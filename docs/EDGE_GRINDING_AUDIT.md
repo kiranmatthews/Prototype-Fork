@@ -108,7 +108,7 @@ Reproduce with `tools/test-course-edge-policy.mjs`,
 `tools/test-edge-grinding-migration.mjs` and
 `tools/test-course-edges-browser.mjs <game URL>`. Supply `PLAYWRIGHT_MODULE`
 when Playwright comes from the bundled runtime. `EDGE_BROWSER_LEVELS` selects
-individual courses; `EDGE_BROWSER_MODE=full` runs only full-render checks.
+individual courses. Browser checks use MAX/native by default. Use `EDGE_BROWSER_MODE=lite` or `both` for a resolution-specific comparison.
 
 
 Rumblewater’s six checkpoint entrance ridges are deliberate exceptions: each

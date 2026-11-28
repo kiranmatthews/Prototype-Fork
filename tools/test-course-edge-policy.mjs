@@ -90,7 +90,7 @@ try{
   for(const entry of BUILTIN_LEVELS.filter(e=>e.id!=='warproom'&&(!requested.length||requested.includes(e.id)))){
     const start=performance.now(),level=new Level(new THREE.Scene(),entry);level.update(0);
     const data=level.builtFromData??level.captureData();
-    const report={id:entry.id,components:data.components.length,disabled:[],meshes:0,boundaries:0,activeRails:0,catches:0,uncaught:[],buildMs:Math.round(performance.now()-start)};
+    const report={id:entry.id,components:data.components.length,disabled:[],meshes:0,boundaries:0,crosswise:0,activeRails:0,catches:0,uncaught:[],buildMs:Math.round(performance.now()-start)};
     try{
       for(const [index,c]of data.components.entries())if(c.edgeGrinding===false){
         const why=reason(c,entry.id);
@@ -105,13 +105,22 @@ try{
         if(mesh.userData.edgeGrinding===false||mesh.userData.finishPad||mesh.userData.startWarpPad)continue;
         // Native analytic transitions have their own authored copings.
         if(mesh.userData.vert===true)continue;
-        const edges=surfaceBoundaryEdges(mesh),owned=level.surfaceEdgeRails.filter(r=>level.surfaceEdgeOwners.get(r)===mesh);
+        const boundaries=surfaceBoundaryEdges(mesh);
+        const edges=boundaries.filter(([a,b])=>level.edgeFollowsTravel(a,b));
+        report.crosswise+=boundaries.length-edges.length;
+        const owned=level.surfaceEdgeRails.filter(r=>level.surfaceEdgeOwners.get(r)===mesh);
         const dynamic=level.dynamicSurfaceEdges.find(b=>b.mesh===mesh);
         if(dynamic&&!dynamic.active()){
-          if(!owned.length||owned.some(r=>r.grindable))failures.push({id:entry.id,name:c?.nm,error:'inactive platform rim missing or still catchable'});
+          if((edges.length&&!owned.length)||owned.some(r=>r.grindable))failures.push({id:entry.id,name:c?.nm,error:'inactive platform rim missing or still catchable'});
           continue;
         }
         report.meshes++;
+        if(!c?.ridgeGrinding)for(const rail of owned){
+          // Generated paths sit 5 cm above the source surface.
+          const points=rail.points.map(p=>p.clone().setY(p.y-.05));
+          if(points.slice(1).some((end,i)=>!level.edgeFollowsTravel(points[i],end)))
+            failures.push({id:entry.id,name:c?.nm??mesh.name,error:'crosswise edge generated a grind'});
+        }
         for(const [a,b]of edges){
           const point=a.clone().lerp(b,.5);point.y+=.05;report.boundaries++;
           if(!live.some(r=>r.closest(point).distance<.211))failures.push({id:entry.id,name:c?.nm??mesh.name,error:'missing grind boundary',point:point.toArray()});
@@ -139,7 +148,7 @@ try{
         assert.equal(data.components.filter(c=>c.edgeGrinding===false&&ordinary.has(c.t)).length,policy.disabledSurfaces,'reference surface policy changed; review explicit coping coverage');
         assert.equal(live.length,policy.activeRails,'reference grind network must remain intact');
       }
-      console.log(`${entry.id}: ${report.meshes} surfaces / ${report.boundaries} boundaries / ${report.catches} catches / ${report.uncaught.length} needs review (${report.buildMs}ms)`);
+      console.log(`${entry.id}: ${report.meshes} surfaces / ${report.boundaries} eligible boundaries / ${report.crosswise} crosswise / ${report.catches} catches / ${report.uncaught.length} needs review (${report.buildMs}ms)`);
     }finally{level.dispose();}
   }
   const output=process.env.COURSE_EDGE_REPORT||join(tmpdir(),'course-edge-policy.json');

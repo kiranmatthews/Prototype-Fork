@@ -8,14 +8,15 @@ const metadata=JSON.parse(await readFile(new URL('../src/edgeGrindingSnapshots.j
 const selected=process.env.EDGE_BROWSER_LEVELS?.split(',');
 const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','slip','dark','descent','beachfront','meshylook-thorns','astra-chimeworks','backport-lab'];
 const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','ghost-train','waterpark-cup','island-hopper','bonus-easy']);
+const mode=process.env.EDGE_BROWSER_MODE??'full';
+assert.ok(['full','lite','both'].includes(mode),'EDGE_BROWSER_MODE must be full, lite or both');
 const output=process.env.EDGE_REVIEW_OUTPUT||join(tmpdir(),'course-edges-browser');await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,channel:'chrome'}),context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.addInitScript(()=>{navigator.getGamepads=()=>[];});
 const results=[],errors=[],cacheResults=[];
 try{
-  for(const lite of [true,false])for(const id of ids){
-    if(process.env.EDGE_BROWSER_MODE==='full'&&lite)continue;
-    if(!lite&&!full.has(id))continue;
+  for(const lite of mode==='both'?[true,false]:[mode==='lite'])for(const id of ids){
+    if(mode==='both'&&!lite&&!selected&&!full.has(id))continue;
     const page=await context.newPage();
     page.on('pageerror',e=>errors.push({id,lite,error:e.message}));
     page.on('console',m=>{if(m.type()==='error')errors.push({id,lite,error:m.text()});});
@@ -68,10 +69,14 @@ try{
           p.pos.copy(position);p.prevPos.copy(position);p.state='air';p.grounded=false;p.freeSkate=p.airFromSkate=true;p.speed=8;p.vVel=0;
           q.rail=rail;g.input.update();q.consume();
         },{i,side});
-        await page.keyboard.down('KeyE');const state=await advance(1);
-        if(state.state!=='grind')continue;
+        await page.keyboard.down('KeyE');
+        // The rider starts above the lip. A held grind may catch on contact
+        // after the first airborne tick.
+        let state=await advance(1);
+        for(let frame=1;frame<8&&state.state==='air';frame++)state=await advance(1);
+        if(state.state!=='grind'||!state.same)continue;
         const end=await advance(12);
-        if(end.state==='grind'&&!end.bail){caught={candidate:candidates[i],state,end};break;}
+        if(end.state==='grind'&&end.same&&!end.bail){caught={candidate:candidates[i],state,end};break;}
       }
       assert.ok(caught,`${id}: no native-keyboard grind catch on ${JSON.stringify(candidates)}`);
       const stamp=await page.locator('.hud-build').textContent();assert.match(stamp,/Codex\/sol fork/);
@@ -91,7 +96,7 @@ try{
     page.on('pageerror',e=>errors.push({id:'cached-bonus',authored,error:e.message}));
     page.on('console',m=>{if(m.type()==='error')errors.push({id:'cached-bonus',authored,error:m.text()});});
     try{
-      await page.goto(`${base}/?playtest&level=bonus-easy&lite`,{timeout:120000});
+      await page.goto(`${base}/?playtest&level=bonus-easy${mode==='lite'?'&lite':''}`,{timeout:120000});
       await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
       const actual=await page.evaluate(()=>{
         const l=window.__game.getLevel();return {rails:l.surfaceEdgeRails.length,
