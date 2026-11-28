@@ -8,11 +8,15 @@ await withBlockworksRuntime(async r=>{
  const {l,THREE}=r,{CINDER_SANCTUM_ROUTE:route}=await r.server.ssrLoadModule('/src/levels/cinder-sanctum.ts');
  const C=route.data.components,crates=C.filter(c=>c.t==='crate'),hits=[];
  const local=p=>route.toLocal(p).map(n=>+n.toFixed(2));
- // 1. No authored rail passes through a crate.
+ // 1. Rails may carry TNT or Nitro. Ride the puzzle to verify its solution.
+ const railExplosives=new Set();
  for(const c of C.filter(c=>c.t==='rail'&&c.pts))for(const k of crates)for(let i=1;i<c.pts.length;i++){
   const a=[c.p[0]+c.pts[i-1][0],c.p[1]+(c.pts[i-1][3]??0),c.p[2]+c.pts[i-1][1]],b=[c.p[0]+c.pts[i][0],c.p[1]+(c.pts[i][3]??0),c.p[2]+c.pts[i][1]];
   const dx=b[0]-a[0],dz=b[2]-a[2],len2=dx*dx+dz*dz,t=len2?Math.max(0,Math.min(1,((k.p[0]-a[0])*dx+(k.p[2]-a[2])*dz)/len2)):0,px=a[0]+dx*t,pz=a[2]+dz*t,py=a[1]+(b[1]-a[1])*t,d=Math.hypot(px-k.p[0],pz-k.p[2]);
-  if(d<SIZE/2+.75&&py>k.p[1]-1.6&&py<k.p[1]+SIZE+2.4)hits.push({rule:'rail through crate',rail:c.nm,crate:k.nm,local:local(k.p)});
+  if(d<SIZE/2+.75&&py>k.p[1]-1.6&&py<k.p[1]+SIZE+2.4){
+   if(k.kind==='tnt'||k.kind==='nitro')railExplosives.add(k);
+   else hits.push({rule:'rail through crate',rail:c.nm,crate:k.nm,local:local(k.p)});
+  }
  }
  // 2. No lamp inside a sentinel's reach; the sentinel's own crown torch is runtime-owned.
  // A brazier standing above the flame's path (the dais fires) is the destination's own light, not guidance.
@@ -31,13 +35,13 @@ await withBlockworksRuntime(async r=>{
   const axis=e.axis,along=axis==='z'?k.p[2]:k.p[0],cross=axis==='z'?k.p[0]:k.p[2],home=axis==='z'?e.group.position.x:e.group.position.z;
   if(along>Math.min(e.x0,e.x1)-1.3&&along<Math.max(e.x0,e.x1)+1.3&&Math.abs(cross-home)<1.6&&Math.abs(k.p[1]-e.group.position.y)<2)hits.push({rule:'crate in a patrol',enemy:e.kind,crate:k.nm,local:local(k.p)});
  }
- // 5. Every crate has floor under it within nine metres (floating rewards included); the crate bridge over the Ravine Break is the one row over a void.
+ // 5. Check floor support for crates other than the authored bridge and explosive rail obstacles.
  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);l.root.updateMatrixWorld(true);
  // Transitions are ridden by the pipe physics, not the ground raycast, so caps above the bowl lips are checked against the bowl's footprint instead.
  const bowl=C.find(c=>c.t==='vertramp'&&c.vkind==='half'&&(c.rise??0)>=5);
  for(const k of crates){
   if(bowl&&Math.abs(k.p[2]-bowl.p[2])<(bowl.w??0)+(bowl.rise??0)+(bowl.deck??0)&&Math.abs(k.p[0]-bowl.p[0])<(bowl.len??0)/2&&k.p[1]>bowl.p[1])continue;
-  if(k.nm?.includes('Crate bridge'))continue;
+  if(railExplosives.has(k)||k.nm?.includes('Crate bridge'))continue;
   ray.set(new THREE.Vector3(k.p[0],k.p[1]+.4,k.p[2]),down);ray.far=9.2;if(!ray.intersectObjects(l.groundMeshes,false)[0])hits.push({rule:'crate without floor',crate:k.nm,local:local(k.p)});
  }
  // 6. Every sentinel head stands on its pedestal with nothing else inside its head volume.

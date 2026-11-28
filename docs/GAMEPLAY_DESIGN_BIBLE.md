@@ -1,13 +1,13 @@
 # Gameplay Design Bible
 
-How the Crash Bandicoot series builds its levels — crates, platforms, gaps, jumps, hazards and enemies —
-measured from maps of 36 real Crash 2, 3 and 4 levels, and how to rebuild that logic in this game, where
-the hero also skates, grinds and plows through crates at speed.
+This guide covers level design for a hero who runs, jumps, skates and grinds. It includes measurements
+from this game and observations from 36 mapped Crash Bandicoot 2, 3 and 4 levels.
 
-**Read this before placing a crate, a gap, a hazard or an enemy.** Agents authoring or reviewing levels
-should treat Part 0 as binding rules; Parts II–XIV as the reasoning and the precedents behind them
-(crates in II–VIII; ground, gaps, jumps, hazards and enemies in IX–XIV); Parts XV–XVII as the engine
-facts and skate patterns; Part XIX as copyable recipes; and Part XX as the review gate.
+Read the laws, engine facts and review checks for the feature in the brief. **Study, cite or apply the
+gap-design principles only when the user explicitly asks for a new section or level from scratch.**
+For edits, fixes and reviews of existing layouts, skip the gap laws, research, recipes and checklist
+items. Parts II–XIV record reference examples. Parts XV–XVII cover the movement and mechanics of this
+game, Part XIX offers authoring examples, and Part XX lists the review checks.
 
 | If you need… | Go to |
 |---|---|
@@ -26,7 +26,7 @@ facts and skate patterns; Part XIX as copyable recipes; and Part XX as the revie
 | Hazards: palette, telegraphs, escalation, explosives as architecture, chases | [Part XII — Obstacles and hazards](#part-xii--obstacles-and-hazards) |
 | Enemies: placement, debuts, ladders, groups, enemies as tools | [Part XIII — Enemies](#part-xiii--enemies) |
 | Section beats, camera modes and route shape | [Part XIV — Section beats, camera and level flow](#part-xiv--section-beats-camera-and-level-flow) |
-| This engine's reach, ranges, gap bands, enemy and hazard timings | [Part XV — Translating Crash geometry into this game](#part-xv--translating-crash-geometry-into-this-game) |
+| This engine's reach, ranges, gap bands, enemy and hazard timings | [Part XV — Movement and geometry in this game](#part-xv--movement-and-geometry-in-this-game) |
 | Grinding, smashing and crate rows | [Part XVI — Skate × crate patterns](#part-xvi--skate--crate-patterns) |
 | Skating with gaps, hazards and enemies | [Part XVII — Skate × ground, hazard and enemy patterns](#part-xvii--skate--ground-hazard-and-enemy-patterns) |
 | What the current levels do differently | [Part XVIII — Diagnosis of the current game](#part-xviii--diagnosis-of-the-current-game) |
@@ -41,7 +41,7 @@ facts and skate patterns; Part XIX as copyable recipes; and Part XX as the revie
 These are distilled from 36 level maps (Part I) and the measured engine (Part XV). Each law links to its
 evidence.
 
-**Crates and the all-box layer**
+### Crates and the all-box layer
 
 1. **Crates are a second game laid over the route.** Reaching the exit and breaking every box are
    different goals with different skills (Crash 2: 37 % of all boxes sit off the normal course).
@@ -65,12 +65,13 @@ evidence.
    dictates. → V.1–V.2
 7. **Price rewards by risk.** Lives sit over Nitro, inside minefields, behind hidden switches and on
    enemy springboards — never on the safe line. Masks sit right before the hardest stretch. → IV.8
-8. **Checkpoints are part of the crate rhythm.** One every 10–12 main-route crates (median),
-   at every mode change, beside every bonus entrance, embedded in crate groups on forced rides,
-   never on a rail. → VI.1
-9. **On fast and forced lines a crate's lane is a steering command.** Crates go on the riding line,
-   density falls as speed rises, boost gates stay clear, landings are marked by single crates, and
-   no explosive sits on a rail. → VIII
+8. **Place checkpoints around level sections and challenging stretches of platforming.** Choose a
+   safe restart that lets the player retry the challenge or bank a hard section they have cleared.
+   Short, easy stretches can share a checkpoint. Keep the spawn on stable ground. → VI.1
+9. **On fast and forced lines a crate's lane is a steering command.** Thin out crates as speed rises,
+   keep boost gates clear and mark landings with single crates. Explosives on grind rails are a core
+   design element. Give the rider a visible, playable solution at approach speed: jump the explosive
+   and land back in a grind, switch rails mid-grind, or solve a puzzle that clears the line. → VIII
 10. **Optional routes carry the hard recombinations** — bonus rounds, secret routes, gem paths —
     and a large share of the boxes. Decide deliberately whether the all-box goal requires the
     no-death route: Crash 2 sometimes couples them (boxes or the only green `!` on the death route,
@@ -79,49 +80,43 @@ evidence.
 11. **Count traps live at attractors**: right after checkpoints, right before exits, behind an
     obstacle you just jumped, behind the start, where momentum carries you past, under ledges,
     toward the camera — and in the switches themselves. Never in arbitrary corners. → IV.7
-12. **Re-measure everything in this engine.** A crate is 1.152 m, the double jump reaches a 3-stack,
-    the board smashes crates only at ≥ 12.5 m/s, and a crate row is a rail that breaks as you ride
-    it. Copy Crash's *relationships*, never its raw distances. → XV, XVI
 
-**Ground, gaps, hazards and enemies**
+### Ground, hazards and enemies
 
-13. **Couple, don't widen.** Crash gaps are short (median 2.5 u, about half a Crash jump) and about three
-    in four are coupled to something: an enemy on the landing, a cycle on the far bank, a footing timer, a
-    pursuer, an explosive on the take-off. This hero jumps 5.1 crates flat, so width alone tests nothing
-    here; put the difficulty on the gap's edges. → X.2–X.3, XV.9
-14. **Every element debuts forgivingly, with a place to stand.** A new gap first appears without a pit or
-    beside the path; a new hazard with a waiting spot in view of a full cycle; a new enemy kind on roomy
-    ground, often with an opt-out, a mask or its counter just given. Couple it to edges later. → X.6, XII.2,
-    XIII.2
-15. **Escalate one variable at a time, then hold.** Debut → repeat without the pause → invert the counter
-    → combine. Footing goes static → moving → sinking → crumbling; landings shrink 4 → 2 → 1 u; patrols go
+12. **Escalate one variable at a time, then hold.** Debut → repeat → invert the counter
+    → combine. Footing goes static → moving → sinking → crumbling. Patrols go
     across the path → along it → onto the landing. Never make every jump slightly harder than the last:
     plateau, rest, then raise. → IX.2–IX.3, XII.2, XIII.3
-16. **Lethal timers telegraph, and the telegraph is geometry.** A rising crusher, a strobing pad, marks on
+13. **Lethal timers telegraph, and the telegraph is geometry.** A rising crusher, a strobing pad, marks on
     the floor under a falling object, a drawn crossbow, a visible approach. Every lethal window must be
     readable, with contrast, from the spot where the player waits. → XII.3
-17. **Rest after 3–5 coupled jumps; checkpoints stand on the widest fixed floors.** Runs average three
-    jumps; climbs of 12–20 have a stable tier every 2–3. Checkpoints sit on floors of about 4 u at
-    transitions, never on timed footing, a ledge or a rail. → XI.1, IX.1
-18. **No-stop comes from footing or a pursuer, never from width.** Sinking, crumbling, moving or burning
+14. **Footing or a pursuer can keep the player moving.** Sinking, crumbling, moving or burning
     floors and chasers forbid stopping. "Keep moving" and "wait" never share a stretch except at a
     deliberate peak, and every timed crossing has a fast line. → XI.3
-19. **Channel the route; spend width on purpose.** Walled lanes keep the line through the challenge;
+15. **Channel the route; spend width on purpose.** Walled lanes keep the line through the challenge;
     lethal space runs beside the line; lanes narrow to a crate or two for chokes and finales; wide space is
     for arenas and deliberate optional routes. → IX.5, XIV.5
-20. **Landing size and landing occupancy are the difficulty dials.** Keep the take-off generous; shrink,
-    occupy or move the landing. Teaching landings are wide, coupled landings 2–4 u. → IX.2, X.4
-21. **Place enemies for their position, and use them as tools.** The same enemy becomes a different
+16. **Place enemies for their position, and use them as tools.** The same enemy becomes a different
     problem on the line, at the take-off, on the landing, between hazards or beside a crate. Enemies are
     also steps, springboards, projectiles and bait. → XIII.1, XIII.5
-22. **Rhythm is measured in seconds and built in metres.** Crash streams run one decision every 2–3 s on
+17. **Rhythm is measured in seconds and built in metres.** Crash streams run one decision every 2–3 s on
     vehicles and one step every 1.5–2 s on timed footing. Convert by speed (24–36 m between decisions at
     board cruise, 13.5–18 m on foot) and phase hazard rows for the approach speed. → XI.4, XV.12, XVII.3
-23. **Each camera mode has its own grammar; change mode only at a one-way transition with a
-    checkpoint.** → IX.6, XIV.3
-24. **Geometry is valid only for the movement model it was built for.** The N. Sane remake kept Naughty
-    Dog's spacing, changed the jump, and the same gaps became harder. Measure every gap, window and patrol
-    in this engine (Part XV); never copy Crash distances. → XV, DEVELOPER_EVIDENCE.md
+18. **Change camera mode at a one-way transition.** Show the axis the player needs to judge. → IX.6, XIV.3
+19. **A movement change can alter how an existing layout plays.** If the movement changes, playtest
+    the obstacles that depend on it. → XV
+
+### Gap design for new sections and levels
+
+Read this group only when the user explicitly requests a new section or level from scratch.
+
+20. **Couple, don't widen.** In the mapped games, about three in four gaps have an enemy on the landing,
+    a cycle on the far bank, a footing timer, a pursuer or an explosive on the take-off. This hero jumps
+    5.1 crates flat. The edges of the gap can carry the challenge. → X.2–X.3, XV.9
+21. **Rest after 3–5 coupled jumps.** The mapped runs average three jumps. Climbs of 12–20 have a
+    stable tier every 2–3. A rest can be an ordinary fixed floor. → XI.1, IX.1
+22. **Landing size and landing occupancy are difficulty dials.** Keep the take-off generous, then
+    shrink, occupy or move the landing. Teaching landings are wide, coupled landings 2–4 u. → IX.2, X.4
 
 ---
 
@@ -229,7 +224,7 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
 | Steel block (ブロック) | unbreakable, uncounted | footing over gaps, the permanent part of a structure, caps that block the easy approach | uncounted | `metal` (12 %) |
 | Life (1UP箱) | extra life ("often hidden in hard-to-find places") | risk prices: over Nitro, between mines, on enemy springboards, inside TNT rings | 1 % / 2 % | `life` |
 | Aku Aku (アクアク箱) | protective mask; three in a row = invincibility (C3) | placed one or two clusters **before** the hardest hazard | 2 % / 1 % | `mask` |
-| Checkpoint (C箱) | respawn point; counts as a box | part of the crate rhythm; at mode changes, bonus pads, after each new idea | 5 % / 4 % | checkpoint crate |
+| Checkpoint (C箱) | respawn point; counts as a box | observed at section boundaries, including docks and bonus pads | 5 % / 4 % | checkpoint crate |
 | TNT (バクダン箱) | stomp → 3-count; side hit → instant blast; clears boxes and enemies | tool, springboard, bridge, key, timer, chain trigger, frame | 6 % / 5 % (C4 11 %) | `tnt` (1 %) |
 | Nitro (ニトロ箱) | explodes on any touch; some hop; destroyed only by the green `!` (or blasts) | lane geometry, frames around a single reward, walls, lids, fields; **counted** | 17 % / 9 % (C4 17 %) | `nitro` (3 %) |
 | `!` switch (!ブロック) | stomp/spin/blast turns its outline crates real; in Crash 3 Egypt it also moves platforms | builds bridges, stairs and reward rows; forces looking around and backtracking | uncounted | `bang` |
@@ -309,15 +304,15 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
 
 ### III.3 Grammar by mode
 
-Checkpoints mark mode changes, and each mode has its own crate grammar
+The mapped levels use different crate patterns for each mode
 ([Air Crash](crate-bible/levels/c2-07-air-crash.md), [Crash Dash](crate-bible/levels/c2-05-crash-dash.md)):
 
 | Mode | Grammar |
 |---|---|
 | On foot, free movement | stacks, blocks, walls, sandwiches, switch rooms, explosive puzzles |
-| Forced ride (bear, tiger, chase) | singles, pairs and loose fields on lanes; stacks only on jump lips; explosives beside the lane, never on it, never in an unstoppable chase |
+| Forced ride (bear, tiger, chase) | singles, pairs and loose fields on lanes, stacks on jump lips, explosives beside the lane in the mapped rides |
 | Vehicle on water (jet board/ski) | steering targets each paired with a hazard; height only through ramps; boost gates kept clear |
-| Rail (Crash 4) | crates above, beside and below the rail; no explosives on rails; checkpoints at entry and dismount |
+| Rail (Crash 4) | crates above, beside and below the rail, with restart points near entry and dismount in A Real Grind |
 | Side-scroll | pockets into the screen, crates hidden by foreground scenery or under ledges |
 | Bonus round | one dense puzzle box: vertical stacks, switch relays, return sweeps, the life crate |
 
@@ -419,6 +414,8 @@ do *here*?". The recurring answers:
 
 ### IV.6 Relative to checkpoints and the bonus
 
+These are placements observed in the mapped games. Choose restart points for this game using VI.1.
+
 - Checkpoints sit **inside** crate groups on forced rides so the same carve collects them
   ([Orient Express](crate-bible/levels/c3-03-orient-express.md): C1 between two crates, C2 the first
   of a five-crate slalom) — a missed checkpoint on a forced ride cannot be fetched.
@@ -499,9 +496,9 @@ the green `!` itself (VI.2).
 - **Walls behind their switch.** The green `!` stands in front of the Nitro wall it clears
   ([Hangin' Out](crate-bible/levels/c2-16-hangin-out.md) S5-c/S5-d); a 2×3 Nitro gate at the goal
   behind the green `!` ([Gee Wiz](crate-bible/levels/c3-06-gee-wiz.md) S4-f).
-- **Tempo rule** ([Bone Yard](crate-bible/levels/c3-04-bone-yard.md), [Gee Wiz](crate-bible/levels/c3-06-gee-wiz.md)):
-  no explosives at all in a chase you cannot stop in; in fast sections Nitro sits *beside* the lane;
-  only where the player can stop is Nitro mixed into ordinary groups.
+- **Tempo in the mapped stages.** Bone Yard uses Nitro beside the chase lane. Gee Wiz mixes it
+  into groups the player can stop to inspect. For explosive puzzles on this game's rails, see VIII.1.
+  [Bone Yard](crate-bible/levels/c3-04-bone-yard.md) · [Gee Wiz](crate-bible/levels/c3-06-gee-wiz.md)
 - **Deferred credit.** Nitro count toward the total, and the green `!` sits where reaching it costs
   nothing: the end of the level (median position 0.73–1.0 along the main route), after the boss, at
   the end of the bonus. It can clear Nitro the player never visits — death-route and secret-route
@@ -569,20 +566,17 @@ an iron-bound crate on a switch that builds a three-crate stair when slammed
 
 ### VI.1 Sections and checkpoints
 
-- **Main-route crates between checkpoints: median 10 (C2), 12 (C3), 11 (C4)**; sections range from
-  a handful on chase stretches to 30–50 in dense rooms. Crash 2 averages 3.4 checkpoints per stage
-  and ≈ 20 boxes per checkpoint over the whole stage including optional routes; Crash 4 levels in
-  the set have 4–5.
-- **Checkpoint placement**: after each new idea and before the next; on entry ledges and landings
-  around rails, never on a rail ([A Real Grind](crate-bible/levels/c4-2-1-a-real-grind.md)); right
-  before every vehicle run ([Jetboard Jetty](crate-bible/levels/c4-3-3-jetboard-jetty.md)); at every
-  dock ([Hang Eight](crate-bible/levels/c2-03-hang-eight.md)); in the shelter at the end of each chase
-  ([Crash Dash](crate-bible/levels/c2-05-crash-dash.md)); beside every bonus pad; mid-ride after the
-  dense half of a bear ride ([Bears Repeating](crate-bible/levels/c4-6-3-bears-repeating.md)); inside
-  crate groups on forced rides ([Orient Express](crate-bible/levels/c3-03-orient-express.md)).
-- **Checkpoint state matters**: a death restores the section's crates, so every irreversible crate
-  puzzle needs a checkpoint before it, and a checkpoint after a destroyed tool can bank a failed
-  all-box state (the player restarts for the gem — acceptable in Crash, but make it visible).
+- **Choose what a death asks the player to repeat.** Place a checkpoint on stable ground at a
+  meaningful section boundary, before a demanding stretch of platforming, or on its safe landing
+  to bank the accomplishment. Several easy stretches can share a restart. A crate-free challenge
+  can earn a checkpoint. A full room of crates, a mode switch or a bonus entrance can pass without one.
+- **Test the retry.** Miss late in the challenge and play again from the checkpoint. The player
+  should reach the intended attempt with room to set up. Check which tools an irreversible crate puzzle restores and
+  make the effect of banking a destroyed tool clear on the all-box route.
+- **Reference observations.** The mapped stages had medians of 10, 12 and 11 main-route crates
+  between checkpoints in Crash 2, 3 and 4. Examples of restart locations include the rail dismount in
+  [A Real Grind](crate-bible/levels/c4-2-1-a-real-grind.md) and the chase shelters in
+  [Crash Dash](crate-bible/levels/c2-05-crash-dash.md).
 
 ### VI.2 Teaching order inside a level
 
@@ -611,7 +605,7 @@ players already know the vocabulary.
 - **Teach → test pairs inside one level** are the norm: iron cube → iron column; a carpet crate
   announced → repeated silently; TNT single → TNT stack; a striped-crate payout pair on safe ground
   → striped crates under lives over a Nitro floor ([Turtle Woods](crate-bible/levels/c2-01-turtle-woods.md)).
-- **New behaviours first appear alone on safe ground** (A1's rule): the first striped pair, the
+- **New crate behaviours first appear alone on safe ground** (A1's rule): the first striped pair, the
   first ice pair, the first slam cube, the first TNT next to a single wood crate with an on-screen
   prompt. **The hard recombinations go into optional routes.**
 - **"Dodge = collect", then decouple** ([A Real Grind](crate-bible/levels/c4-2-1-a-real-grind.md)):
@@ -842,13 +836,13 @@ steers more than they platform. They share one grammar, and it differs sharply f
 3. **Boost gates and launch lines stay clear of crates**; crates sit just before or after them
    (Hang Eight W2-a). Ramps *deliver* crates: on the flight path, on roofs, under landings, behind
    lips (Makin' Waves S2-e, S2-f, S3-e).
-4. **No explosive ever sits on the line you cannot leave.** None in an unstoppable chase, none on a
-   Crash 4 rail; Nitro goes beside the lane as geometry ([Crash Dash](crate-bible/levels/c2-05-crash-dash.md)
-   S3-a), TNT is pre-lit as a timed gate ([Bear It](crate-bible/levels/c2-08-bear-it.md)). Forced
-   lines are *pure reward*, which lets them be dense and strict without costing lives.
+4. **Explosives belong on rails when the rider can solve them.** Show the TNT or Nitro and its
+   solution before the rider must commit. Leave time to jump it and re-grind the same rail, transfer
+   to a reachable parallel rail, or clear it through an earlier puzzle action. Play the approach
+   unmasked at the speeds the section supports and ride through the landing or rejoin.
 5. **Density falls as speed rises**, and difficulty comes from hazards and commitment, not hiding.
-6. **Checkpoints sit right before the run, at landings and docks, and inside crate groups**, never
-   on the moving line itself.
+6. **A checkpoint serving a ride needs a safe restart.** A dock or dismount can bank a completed
+   section. Use the retry test in VI.1 to decide whether the stretch needs a checkpoint.
 7. **The time-trial line is a different line**: stack tops, roofs, ramp arcs, the hard decision.
 
 ### VIII.2 Chases (boulder, dinosaur)
@@ -893,7 +887,7 @@ steers more than they platform. They share one grammar, and it differs sharply f
 - Right after boarding, a forgiving stagger of crates teaches that riding into a crate breaks it
   ([Hang Eight](crate-bible/levels/c2-03-hang-eight.md) W1-a: five boxes in a 2-1-2 stagger; ramming a
   striped crate pays all ten fruit at once).
-- Every run: a checkpoint, then a floating crate line on the boost line read from far away
+- The mapped Jetboard Jetty runs open with a checkpoint and a floating crate line visible from far away
   ([Jetboard Jetty](crate-bible/levels/c4-3-3-jetboard-jetty.md): eight floating crates per run);
   the later run threads the same line between mines — "the crate line is the safe line until it is not".
 - Height only through ramps: a `?` above a ramp arc reachable only with a boost, a moving mine just
@@ -918,8 +912,8 @@ arcs follow the same "crates on the movement path" rule).
   opposite posture (R1-f, R1-g).
 - One crate sits on the rail line itself (R2-d); a `?` on a car bonnet marks the second rail's
   entrance (R2-a).
-- **No TNT or Nitro on rails**; only obstacles kill. **Checkpoints bracket the rails** (entry ledge,
-  landing after the launch, dismount) and never sit on them.
+- A Real Grind uses obstacles for its lethal rail beats and places checkpoints on the entry ledge
+  and dismount. This game's explosive rail puzzles are described in VIII.1 and XVI.10.
 - Density: 26 crates across two rails, about one every 2 seconds; [Crash Compactor](crate-bible/levels/c4-2-2-crash-compactor.md)'s
   rail holds only four, placed at neon cues.
 
@@ -1077,6 +1071,8 @@ current courses are the opposite extreme: their median landing after a gap is 28
 
 ## Part X — Gaps
 
+Study this chapter only when the user explicitly requests a new section or level from scratch.
+
 Every level map lists its gaps with kind, width in crates, height difference, landing, lethality,
 run-up, the move it needs, what it is coupled to and what failure costs. The figures below are
 aggregated in [`GEOMETRY_STATS.md`](crate-bible/GEOMETRY_STATS.md).
@@ -1170,7 +1166,7 @@ stable tier every 2–3 (A Real Grind, Crash Compactor). Drops are one-way doors
 
 ### X.6 Teaching order for a gap type
 
-The maps show the same ladder in every game:
+The mapped stages show one way to introduce a jump:
 
 1. **The move without a pit.** Rude Awakening teaches JUMP on a 0.5–1 u railed step, DOUBLE JUMP up a
    2–3 u dead-end wall and CRAWL under a hut, each with a prompt and nothing lethal; its first forced
@@ -1181,8 +1177,7 @@ The maps show the same ladder in every game:
 4. **The coupled pit.** An enemy on the landing (Turtle Woods G-S1-d), a crusher on the far bank (Snow Go).
 5. **The recombined pit under pressure**, usually at a section's end or on an optional route.
 
-A new gap *shape* follows the same rule: it appears first non-lethal or optional (Turtle Woods' hurdle
-that cannot fail, then mud that only slows), then lethal.
+Turtle Woods also uses a harmless hurdle, then mud that slows the player.
 
 ### X.7 Gaps that are not jumps
 
@@ -1331,10 +1326,9 @@ Counters split into **wait-and-go** (over a third), **jump over** (≈ 30 %) and
 
 ### XII.2 Debut, repeat, invert, combine
 
-Every level introduces its hazards the same way, and the order is the most consistent finding of the
-geometry pass:
+These examples show how the mapped levels vary a hazard across repeated encounters:
 
-1. **Debut alone with a place to stand and watch.** Snow Biz's wooden pillar has a waiting bank, its first
+1. **An encounter with room to watch.** Snow Biz's wooden pillar has a waiting bank, its first
    icicles a flat floor where the guide says "stop and wait", its first disc a waiting spot in front.
    Cold Hard Crash's disc channels have a 1 u curb to wait on; Piston It Away offers a raised piston.
    Crash 4 does the same: every hazard in Draggin' On and Off-Balance appears alone on safe ground before
@@ -1394,7 +1388,7 @@ well as timing.**
 
 Explosive crates are the most common obstacle in the maps, and their job is geometry:
 
-- **Nitro builds lanes, hurdles and edge walls**, never on the required line: The Eel Deal's Nitro room
+- **Nitro builds lanes, hurdles and edge walls.** The Eel Deal's Nitro room
   builds a 1 u lane (a `?` between two Nitro), a 2-high hurdle and the cover for a secret door; Bear It's
   Nitro pairs fix a ≈ 2.5–3 u centre lane; floating Nitro replace stepping stones in an eel pool.
 - **TNT is terrain**: a step, a bridge, a springboard, an ambush (Off-Balance: a strong crate on a TNT is a
@@ -1474,7 +1468,7 @@ they sit above posts 1–1.5 u wide. Ruination narrows the lane to one tile wher
 Roles are spread evenly: `HURDLE`, `TEST`, `TIMING-GATE` and `GUARD` each cover about a fifth of enemies,
 `GATEKEEPER` and `TEACH` an eighth each, and `TOOL/STEP`, `PROJECTILE` and `AMBUSH` the rest.
 
-### XIII.2 Debuts are forgiving, but rarely alone
+### XIII.2 First encounters in the mapped levels
 
 Most level files describe a new enemy kind's first appearance as forgiving. The strict test, alone on
 safe ground, holds for about a third of recorded debuts overall: a fifth in Crash 2, a third in Crash 4
@@ -1577,8 +1571,7 @@ wind-up (Piston It Away; Crash 3's enemies all run on cycles, none chases).
 **In this game:** XV.10 maps the nine engine enemy kinds onto these archetypes with their timings;
 XVII gives the skate-specific placements (the bull alley, the drone over a rail, cover from a sentry,
 the shell spring, the pinball line). Contact with a live enemy on the board is a hit, so place enemies
-on skate lines as hazards with a readable counter, debut each kind on roomy ground off the fast line,
-and climb its placement ladder one rung per appearance.
+on skate lines where their counter is readable at riding speed.
 
 ---
 
@@ -1646,8 +1639,8 @@ footing):
 camera on the south side. Where a route doubles back, the return leg goes into the screen, as Crash 2's
 mountain levels turn from a side-on row into the screen again.
 
-**Mode changes happen at one-way transitions, and each carries a checkpoint**: a lift top, a free-fall
-shaft, a dock, an automatic rail launch onto a pad (Snow Go, Hang Eight, A Real Grind). The camera
+**Change modes at a one-way transition**, such as a lift top, free-fall shaft, dock or automatic
+rail launch onto a pad (Snow Go, Hang Eight, A Real Grind). The camera
 always shows the axis being tested (A Real Grind: rail 1 tests vertical dodges in a side view, rail 2
 lateral switches in a chase view). Where the camera cannot help, signs do (Crash Compactor's neon signs
 cue rail inputs and hidden ledges). Snow Go even uses the vertical framing limit as a design tool, hiding
@@ -1690,15 +1683,14 @@ they combine a clock or a tool with something the player has already learned.
 
 **In this game:** a section of about 9 beats (6–12) at one beat per 1.5–3 s is roughly 10–35 s of play:
 about 80–320 m on foot and 110–430 m at board cruise (XV.12). For comparison, the median current course's longest
-stretch with no beat at all is 130 m (XVIII). Change camera mode only at a one-way transition with a checkpoint (`camnode` and
+stretch with no beat at all is 130 m (XVIII). Change camera mode at a one-way transition (`camnode` and
 `zone` components carry the camera); keep each section to one new element.
 
 ---
 
-## Part XV — Translating Crash geometry into this game
+## Part XV — Movement and geometry in this game
 
-Crash's grammar survives only if its *distances* are re-measured in this engine. Everything below
-was measured in the real Player/Level ([`skate-crate-probe.json`](crate-bible/data/skate-crate-probe.json),
+The measurements below come from this game's Player and Level ([`skate-crate-probe.json`](crate-bible/data/skate-crate-probe.json),
 `node tools/probe-crate-skate-rules.mjs`; jump peaks from [JUMP_MOTION_STUDY.md](JUMP_MOTION_STUDY.md));
 enemy and hazard timings were read from the code named in each table.
 
@@ -1848,7 +1840,7 @@ steel survives, switches flip, other explosives chain). TNT fuse 3 s. Because th
 than cruise, **anything the rider lights while rolling away at ≥ 8 m/s is safe; anything they ride
 through is not.** A blast covers about two crates on each side of the explosive.
 
-### XV.8 Crash rules, re-dimensioned
+### XV.8 Crate and rail mechanics
 
 | Crash relationship | In this engine |
 |---|---|
@@ -1858,14 +1850,13 @@ through is not.** A blast covers about two crates on each side of the explosive.
 | TNT stomp = 3-count, spin = instant | same on foot; on the board a slow bump lights it, a fast hit kills |
 | Crates as stepping stones that break as used | crate rows as grind bridges that break as ridden (one-way) |
 | Ride stack only breaks low tier if you dip | a fast board clears whole 2–3 stacks: stacks are *not* a height check on the board; use floating crates above the line instead (ollie apex 1.7 m, grind-jump 2.4 m) |
-| No explosive on the forced line | keep TNT/Nitro off authored rails and fast lanes; in crate rows they only kill slow grinds |
-| Checkpoint every 10–12 main crates | ditto — and at every mode change (boarding, rails, rides, side-scroll) |
+| Explosives shape the riding line | TNT and Nitro can sit directly on a grind rail. Verify a jump and re-grind, a rail switch, or a puzzle solution at riding speed (XVI.10). |
+| Restarts at section boundaries | Place a checkpoint where a retry should start or a demanding stretch has been cleared (VI.1). |
 
 ### XV.9 Gap-width bands for this game
 
-Crash's gaps are measured in crates in the level maps. Translate the *relationship* (step, plain,
-committed, double, tool) rather than the crate count: this hero jumps 5.1 crates flat on foot and
-7.9 with the double jump, while the Crash 2 median plain gap is 2 crates (X.2). Widths are edge to
+For a requested new section or level, these bands describe moves available to this hero. The hero
+jumps 5.1 crates flat on foot and 7.9 with the double jump. Widths are edge to
 edge along travel, with ≈ 1 m of margin left inside each measured range.
 
 | Band | On foot | On the board | Crash relationship it replaces | Use |
@@ -2026,7 +2017,7 @@ measured, and a layout has to allow for:
 
 Crash's guides give rhythm in seconds: about one decision every 2–3 s on a board or vehicle, one
 step every 1.5–2 s across timed footing, and a rest after 3–5 coupled jumps (XI). This hero is
-faster, so convert by speed rather than copying distances:
+faster. The following distances show how much ground the player covers in one beat.
 
 | Situation | Speed | One beat at 1.5 s | One beat at 2 s | One beat at 3 s |
 |---|---|---|---|---|
@@ -2043,7 +2034,7 @@ sit in: a `crusher` or `phasepad` whose window recurs every 3.2–4 s fits one d
 walk, but a skater at cruise covers 38–48 m per cycle and needs the window aligned with the approach
 (XVII).
 
-### XV.13 Crash geometry relationships, re-dimensioned
+### XV.13 Geometry and encounter examples
 
 | Crash relationship (measured in the maps) | In this engine |
 |---|---|
@@ -2054,8 +2045,6 @@ walk, but a skater at cruise covers 38–48 m per cycle and needs the window ali
 | Coupled landings small (2–4 u), teaching landings wide | landing pads 2.5–4.5 m deep when coupled; ≥ 6 m deep when a lesson is new (coyote and edge catch forgive the take-off, nothing forgives a short landing on the board) |
 | Rest after 3–5 coupled jumps | same count; a rest is a fixed floor at least one beat long with nothing timed on it |
 | No-stop runs come from footing that disappears or a pursuer, never from width | `crumble`, `phasepad`, sinking `mover`, `boulderChase`, `caveCollapse` |
-| A new hazard debuts alone with a place to wait | a fixed floor ≥ 5 m before the first `crusher`, `firetiki`, `phasepad` or `pendulum`, in view of a full cycle |
-| An enemy debuts alone on safe ground, then moves to the take-off, then the landing | the same three steps for each `foe` kind |
 | Enemies as steps or springs (turtle, hippo, frog) | `turtle` shell, a stomped `grunt` carcass as a projectile, `grindosaurus` spine |
 
 ### XV.14 Side-on pipes (measured)
@@ -2071,7 +2060,7 @@ pipe. Measured from a wait at each lip (4 m/s onto the wall) with the stick held
 
 | Fact | Value | What it means for layout |
 |---|---|---|
-| A lip reached on foot | a run is slowed over the last 2 m of the deck; at the coping he is on his board, tail set on it, and waits. Jump or the stick pressed on afresh drops in at 4 m/s; the stick pressed back steps him off | the deck is a mode change and the drop is his decision: the checkpoint goes before it, what he should read is in view of the lip, and the deck is ≥ 3 m |
+| A lip reached on foot | a run is slowed over the last 2 m of the deck; at the coping he is on his board, tail set on it, and waits. Jump or the stick pressed on afresh drops in at 4 m/s; the stick pressed back steps him off | the deck is ≥ 3 m and the rider chooses when to drop in. Keep the entry visible from the lip. If the pipe starts a challenging section, the deck offers a safe restart |
 | Equal 3.5 m walls | 20 m/s across the flat; first far-lip launch 16.5 m/s, a hang 3.5 m over the lip; popped out, it lands 3.9 m past the lip, on the board at 4.5 m/s | exit deck plus the floor behind it ≥ 7 m; braked, that floor is on-foot platforming 0.6 s and 1.7 m later |
 | 2.5 m wall against a 7 m wall | the first swing climbs 3.8 m; the second clears it by 1.8 m (0.85 s in the air); X held on the walls, or a charged approach, clears it at once | a far wall ≥ 2.5 × the entry wall asks for a second swing; pumping is the shortcut, never the only way |
 | Spine into a second pipe (5 m wall, 3.5 m decked far wall) | lands on its near wall at 12.5 m/s, launches off the far lip at 21.7 m/s; popped out, lands 5.3 m past it | the far deck is the spine's landing; the transfer keeps the board, the pop-out ends it |
@@ -2084,7 +2073,7 @@ pipe. Measured from a wait at each lip (4 m/s onto the wall) with the stick held
 | Valley: 7 m drop into a 28 m flat | 27 m/s along the flat | a stack on the line is a smash (≥ 12.5 m/s), an enemy beyond it a spin at twice walking speed |
 | Spine cascade: each floor 7 m under the ridge before it | the first ridge (3.5 m wall into a 5.5 m one) is cleared by 1 m on the first swing, 0.8 s in the air; the hang over the second tops out 6.8 m above it, 1.6 s after the first | chained spines are a staircase down; no pump is needed after the first. A first ridge 2 m over the entry wall is a short window from a standing drop-in, and a miss costs one swing (the next hang is 5.8 m over it) |
 | Short rail (2.6 m down in 3 m, then 1.8 m in 9 m) | 0.93 s, leaves at 20 m/s, needs no balance | the rail's debut; it can end 1.3 m over the flat of the next pipe (8 m flat, 1 m near wall) |
-| Long rail (52 m falling 16 m) | 2.4 s balanced, leaves at 30.5 m/s; on the held travel stick the grind is lost 1.2 s in | the escalation, behind its own checkpoint; a rail over about a second long is a balance exam |
+| Long rail (52 m falling 16 m) | 2.4 s balanced, leaves at 30.5 m/s; on the held travel stick the grind is lost 1.2 s in | a sustained balance challenge. Choose its restart as part of the surrounding section (VI.1) |
 | The air off a rail on a side-on line | the stick toward travel never spins the board | a balanced grind can be followed by "right" without a sideways landing |
 
 Popping out of a pipe lands on the board at about 4.5 m/s, like any other air. He gets off it there as he
@@ -2302,11 +2291,16 @@ Each pattern gives its Crash precedent, the engine rule it relies on, a recipe i
 - **Recipe**: the first crate of each rail move sits where dodging the obstacle puts the rider; the
   test version sits just past the obstacle in the opposite posture.
 
-### XVI.10 Nitro beside the line, never on it
-- **Precedent**: Nitro as lane geometry; no explosives on Crash 4 rails (VIII.1).
-- **Engine**: Nitro kills on any contact at any speed (mask absorbs once).
-- **Recipe**: Nitro beside skate lanes and rails, readable ≥ 1.5 s ahead (≥ 18 m at cruise, ≥ 35 m at
-  charge), with a full lane width (≥ 2 u) of safe line beside it. Never on an authored rail line.
+### XVI.10 Explosive rail puzzles
+
+- **Jump and re-grind.** Put TNT or Nitro on the rail. Show it before the take-off and leave enough
+  rail beyond it to catch the grind again clear of the crate and any active blast.
+- **Switch rails.** Give the rider room to transfer before contact. Make the second rail visible on
+  approach and ride it through to the rejoin or exit.
+- **Clear the line.** For example, place a reachable detonator before a Nitro-blocked rail and let the
+  rider see what it clears. Test the sequence from the section's normal entry and after a retry.
+- **Play the solution.** At the intended approach speeds, an unmasked rider must be able to see the
+  cue, act in time and continue safely. A hit absorbed by a mask does not demonstrate clearance.
 
 ### XVI.11 Fuse kick
 - **Precedent**: TNT as clearer and as pre-lit gate ([Bear It](crate-bible/levels/c2-08-bear-it.md)).
@@ -2361,8 +2355,7 @@ Three engine facts drive every pattern here:
   18 m/s takes ≈ 0.7 s and ≈ 10 m, cruise to 23 m/s ≈ 1.2 s and ≈ 21 m.
 - **Recipe.** Gap 10.5–12 m edge to edge (9–10.5 u), level take-off and landing. A straight,
   empty run-up of ≥ 30 m in clear view, with nothing else to do on it. Landing ≥ 6 m deep and
-  ≥ 5 m wide. Leave a grindable side lip along the direction of travel (XVII.2). Put the gap where a crash costs only the
-  approach: a checkpoint ≤ 1 beat (XV.12) before the run-up.
+  ≥ 5 m wide. Leave a grindable side lip along the direction of travel (XVII.2). Play the retry from the section checkpoint to check that the rider can set up the charge again (VI.1).
 - **Wrong.** Under 9.5 m the gap is not a check; over 13.5 m it is impossible. A hazard on the
   run-up makes two demands at once. A run-up that turns hides the gap until it is too late to charge.
 - **Verify.** In the browser, ride the gap at cruise without charging: it must fail (or catch the
@@ -2500,7 +2493,7 @@ Three engine facts drive every pattern here:
   cruise is 12 m/s and charge 23.
 - **Recipe.** Legs of 10–20 s. Lane 1.3–1.5 × the boulder's diameter, so it can never be passed.
   Hazards that ask for a lateral move or a jump, never a stop (partial holes, half-width fences,
-  full-width pits on the last leg). A checkpoint in every shelter. Set the pace from the slowest
+  full-width pits on the last leg). A shelter can bank a demanding leg (VI.1). Set the pace from the slowest
   required move: a leg with an on-foot jump sequence should be beatable at 8 m/s.
 - **Wrong.** A boulder faster than the slowest required action is a coin toss. A hazard that needs
   a stop (a timing gate) inside a chase cannot be solved.
@@ -2529,7 +2522,7 @@ Three engine facts drive every pattern here:
   cruise peaks at 1.78 m and covers 9.4 m.
 - **Recipe.** A hopper on a board line is a timed hurdle: ollie over it while it crouches, or spin
   it in the air. A spinner on a 6–8 m wide lane is a gate: pass beside it while it is in, or spin
-  it during the 1.35 s window. Debut each alone on a wide floor before it guards a line.
+  it during the 1.35 s window.
 - **Wrong.** A hopper whose leap carries it into the landing zone of a required jump turns two
   readable things into one unreadable one.
 - **Verify.** Pass the hurdle at cruise ten times with only its telegraph to go on.
@@ -2564,7 +2557,7 @@ Bonus rooms, races and free-skate parks were not audited.
 | Single clusters (share of clusters) | 34 / 39 / 46 % | **84 %** | 83 % |
 | Crates that stand alone (share of crates) | 12 / 16 / 17 % | **≈ 58 %** (730 of 1,255 counted) | ≈ 63 % |
 | Main-route crates between checkpoints (median) | 10 / 12 / 11 | **2** (mean 4.4); **82 of 286 sections have none** | 7 |
-| Checkpoint spacing | by crate rhythm and mode change | median **139 m** | 56 m |
+| Checkpoint spacing | measured in boxes, with no comparable metre measurement | median **139 m** | 56 m |
 | Clusters holding TNT or Nitro | 23 / 16 / 19 % | ≈ 4 % (38 of ≈ 945) | 17 % |
 | …of which also hold rewards | 43–45 % | 13 % (5 of 38) | 2 of 10 |
 | Wood share of solid crates | 33–41 % | **63 %** | — |
@@ -2579,9 +2572,8 @@ Bonus rooms, races and free-skate parks were not audited.
 
 The campaign's routes are long and fast, so crates per metre exaggerates the gap; time on route was
 not measured on either side. The measured differences are **structural**: the crates exist, but they
-are spread as singles along long sections (median 2 per checkpoint section, 58 % standing alone)
-instead of being gathered into clusters that pose decisions at a rhythm the checkpoints follow
-(10–12 per section, 12–17 % alone).
+often stand alone (58 % of counted crates in the campaign, 12–17 % in the reference maps).
+This measures how boxes are grouped. Assess checkpoint placement by playing the retry (VI.1).
 
 ### XVIII.2 Anti-patterns found (with locations)
 
@@ -2589,9 +2581,8 @@ instead of being gathered into clusters that pose decisions at a rhythm the chec
    has 16 such runs, the longest 20 crates one every 12 m with 99 % of its clusters single; 22 runs in
    3 courses. Crash never does this on foot; on rides it uses lane beats, landing markers and
    paired hazards instead (VIII).
-2. **Empty sections and empty courses.** 82 checkpoint sections carry no counted crate; Dusty Road,
-   Guptus Eruptus and Torchlight Trouble carry none at all. In Crash every section has a crate
-   rhythm and checkpoints exist *because* of it (VI.1).
+2. **Crate-free stretches.** The audit counted 82 checkpoint sections without boxes. Dusty Road,
+   Guptus Eruptus and Torchlight Trouble had none. A platforming stretch can stand on its own.
 3. **Tools for nothing.** 12 of 26 arrow crates have nothing above them to reach; 6 sit at a drop
    edge or over a void. In Crash an arrow is always the answer to a visible question (V.5).
 4. **No order puzzles.** Tallest collectible stack is 4; only 57 stacks in the campaign; multi-hit
@@ -2623,8 +2614,9 @@ section) and its use of order puzzles.
 1. **Re-cluster before adding.** Merge strings of singles into clusters with a named job at
    decision points (a stack with a target, a wall with a `?`, a pair framing a jump, a row along a
    lane). Target: mean cluster size ≥ 2.5, single crates ≤ 20 % of crates.
-2. **Re-section by rhythm.** Place checkpoints so each main-route section holds ≈ 10–12 crates and
-   every mode change (boarding, rails, rides, side-scroll, bonus entrance) has one. No empty sections.
+2. **Choose the retry for each demanding stretch.** Play from the previous checkpoint. Add a save
+   where it would bank a hard section or get the player back to the challenge they missed. Combine
+   nearby restarts if they only divide easy traversal.
 3. **Give every tool a target** (or delete it): every arrow has a reward above it inside its reach and
    outside double-jump reach (XV.2); every multi-hit crate supports something.
 4. **Stage the explosives**: teach TNT alone with a readable job, then test it; use Nitro as lane
@@ -2654,7 +2646,7 @@ figures are from the 36 level maps (IX–XIV; widths in crates converted at 1.15
 | Gaps per section | median 3 | **103 of 286 sections have no gap**; 0.81 gaps per 100 m | 3.25 per 100 m |
 | Enemies per section | median 2 (Crash 2: 4) | **185 of 286 sections have no enemy**; 10 courses have none on the route | 2.51 per 100 m |
 | Enemy placement | on the line ≈ 25 %, landing ≈ 20 %; ladders across → along → landing | patrols **across the route 129, along it 17**; 48 % within 2 m of a lethal drop | along 13, static 4 |
-| First appearance of an enemy kind | forgiving (alone, opt-out, mask or counter given) | 29 of 64 alone on safe ground; **25 spoiled by a lethal edge** | 9 of 13 |
+| First appearance of an enemy kind | varied settings (XIII.2) | 29 of 64 alone on safe ground, 25 near a lethal edge | 9 of 13 alone on safe ground |
 | Danger hazards on the route | ≈ 2 per section | **74 in 11 courses; 16 courses have none** | none |
 | Footing timers | moving, sinking, crumbling, phase: about a quarter of platforms | movers 134, crumbles 119, phase pads 26 | spin bridges, crumbles, phase pads |
 | Crumble warning | readable (texture code, a shake) | **0.04–2.25 s** (median 0.7 s) | 0.85–1.1 s |
@@ -2687,16 +2679,15 @@ hide.
    `bryce-canyon` runs 4,760 m without a gap and 2,748 m without any beat.
 7. **Enemies stuck on the first rung.** Patrols run across the route (129 of 165 moving patrols); few
    run along it, few wait on landings or between hazards. The placement ladder of XIII.3 is unused.
-8. **First appearances at lethal edges.** 25 of 64 first appearances stand within 2 m of a lethal drop,
-   and 48 % of all on-route enemies do. Crash debuts on roomy ground and couples to edges later (XIII.2).
+8. **Enemies at lethal edges.** 25 of 64 first appearances stand within 2 m of a lethal drop,
+   as do 48 % of all on-route enemies. At such placements, check whether the player can read the counter.
 9. **Hazards confined to a few courses.** 41 % of all danger hazards sit in three courses; 16 courses have
    none. Crash 4 gives each level one hazard family and escalates it (XII.2); Crash 2 and 3 do the same
    per section.
 10. **Warnings that cannot be read.** A crumble pad in `rumblewater-run` shakes for 0.04 s before it drops;
-    campaign crumble warnings range from 0.04 to 2.25 s. A lethal timer needs a readable telegraph (law 16).
-11. **Danger next to a landing without a debut.** A crusher 2.4 m from the landing edge of a 4 m gap in
-    `drowned-crown`: a far-bank crusher is a good Crash pattern (Snow Biz) once the crusher has been met
-    alone with a place to wait.
+    campaign crumble warnings range from 0.04 to 2.25 s. A lethal timer needs a readable telegraph (law 13).
+11. **A crusher on a landing.** In `drowned-crown` a crusher stands 2.4 m from the landing edge of a
+    4 m gap. Check whether its movement is visible before take-off.
 
 What already matches Crash: the puzzle trilogy's density (3.25 gaps, 2.51 enemies and 13.2 beats per
 100 m) and its gaps bridged by spin bridges, outline surfaces and crates; 9 of its 13 first appearances
@@ -2706,20 +2697,22 @@ range.
 
 ### XVIII.6 What to change first (geometry)
 
-1. **Couple before widening.** At each existing test gap, put the difficulty on an edge: an enemy on a
-   2.5–4.5 m landing, a crusher or fire tiki on the far bank after its debut, a footing timer. Bring
-   plain gaps back into the 2.5–4 m band on foot (XV.9).
-2. **Shrink test landings, keep rest floors wide.** Coupled landings 2.5–4.5 m deep; teaching landings
-   ≥ 6 m; checkpoints on floors ≥ 6 m.
+Use the gap and landing suggestions here only for a requested new section or level built from scratch.
+
+1. **Couple before widening.** A landing enemy, far-bank crusher or footing timer can give a new
+   test gap its challenge (XV.9).
+2. **Size landings for the intended move.** A precision landing can be 2.5–4.5 m deep. A rest or
+   checkpoint floor gives the player more room.
 3. **Fill the quiet stretches.** No main-route stretch longer than about one section without a beat;
    target one beat per 13.5–18 m on foot and per 24–36 m at board cruise (XV.12).
-4. **Give every course one hazard family and climb its ladder**: debut alone with a waiting spot, repeat
-   without the pause, invert, combine (XII.2). Raise crumble warnings to ≥ 0.5 s (the 0.85 s default).
-5. **Re-place enemies on the ladder**: debut each kind on roomy ground away from lethal edges, then
-   move it to a take-off, then a landing, then between hazards; use `yaw: 90` for along-lane patrols.
+4. **Vary a hazard family across encounters.** Repeat, invert or combine it (XII.2). Raise crumble
+   warnings to ≥ 0.5 s (the 0.85 s default).
+5. **Vary enemy positions.** A take-off, landing and space between hazards make the same patrol
+   play differently. Use `yaw: 90` for along-lane patrols.
 6. **Build board speed checks deliberately**: a visible 30 m charge lane before every board-only gap,
    and a grindable side lip along travel (XVII.1–XVII.2).
-7. **Audit the 19 unaided impossible gaps** in the browser and fix the route or add the aid.
+7. **Verify a required crossing in play.** The original audit flagged 19 gaps beyond unaided reach.
+   Where a new section relies on an aid, cross it with that aid in the browser.
 8. **Add chokes** (1–2 crates wide, a few seconds long) before mode changes and in finales.
 
 ---
@@ -2837,7 +2830,7 @@ collectable by spinning.
 Check: a cruise grind survives and the blast breaks the target; a 5 m/s catch dies; a spin from the
 deck fires the TNT early (decide whether the target should survive that).
 
-**R10 · Checkpoint inside a fast-line group (VI.1, IV.6).**
+**R10 · A crate group around an existing section checkpoint (VI.1, IV.6).**
 ```js
 {t:'crate', kind:'wood', p:[-1.2, 0, -300]},
 {t:'checkpoint',         p:[ 0,   0, -306]},
@@ -2866,7 +2859,7 @@ const pitGap = (zNear, width, w = 10, x = 0) =>
   ({t:'pit', p:[x, -4, zNear - width / 2], s:[w, 1, width]});
 ```
 
-**RG1 · Gap ladder (X.6, law 14).** Teach a lethal gap in four beats, each one step more lethal.
+**RG1 · Optional gap ladder (X.6).** A four-beat example for a new section built from scratch.
 ```js
 floor(0, 20),                                   // safe start
 {t:'platform', p:[0, -1.1, -21], s:[10, 1, 2]}, // 1 · a 0.6 m trench that cannot kill
@@ -2926,7 +2919,7 @@ takes `phase_1 − Δt / cycle`. Check: stepping pad to pad on each pad's solid 
 pad 2 is a 7 m double-jump gap (XV.9 double band) and works at any time; every pad strobes for 0.9 s
 before it goes dark.
 
-**RG5 · Section beat template (XIV.1).** One section of a Crash-like level, in metres for this hero.
+**RG5 · Section beat template (XIV.1).** One possible section, with distances for this hero.
 
 | Beat | Content | Length at 9 m/s on foot | At 12 m/s on the board |
 |---|---|---|---|
@@ -2986,7 +2979,9 @@ never to the bottom (put fixed floor under the lower half).
 
 ## Part XX — Review checklist
 
-Run per cluster, gap, hazard, enemy, section and level. A level fails review on any unchecked box.
+Use the checks that apply to the requested work. Read or apply gap-design checks only when the
+user explicitly asks for a new section or level from scratch. This includes gap items in mixed
+geometry checks below.
 
 **Per cluster**
 - [ ] It has one named job (Part 0, law 3) and the job is legible from where the player first sees it.
@@ -2996,12 +2991,13 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
 - [ ] If order matters, the tempting wrong order was played and costs what the design intends.
 - [ ] Explosives have a job (V.1–V.2) and a refuge outside 3.25 m of every blast centre.
 - [ ] Any crate row is an intended grind line or deliberately broken up (XV.5).
-- [ ] Any crate on a fast board line is an intended smash/trip check (XV.4); any crate within 1 m of a
-  rail line is an intended speed gate (XV.6).
+- [ ] Each crate on a fast board line or grind rail has an intended effect at approach speed
+  (XV.4, XV.6). For explosive rail puzzles, ride the intended solution through to recovery (XVI.10).
 
 **Per section (checkpoint to checkpoint)**
-- [ ] ≈ 10–12 main-route crates; no empty sections; a checkpoint at every mode change.
-- [ ] A new behaviour appears alone on safe ground before it is combined (VI.2).
+- [ ] Each checkpoint marks a meaningful section boundary or a challenging stretch of platforming.
+  Miss near the end of the stretch and retry from its checkpoint to check the amount of replay (VI.1).
+- [ ] For a new crate behaviour, review its introduction and later combinations (VI.2).
 - [ ] Masks precede the hardest stretch; lives sit on risk, never on the safe line (IV.8).
 - [ ] Timing corridors carry no crates or one per safe window (IV.4).
 
@@ -3014,19 +3010,20 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
 - [ ] Every arrow has a target; every multi-hit crate supports something; every switch's outlines are
   visible (or deliberately hidden with a signpost).
 - [ ] Count traps sit at attractors (IV.7), not in arbitrary corners.
-- [ ] Fast lines obey VIII.1: lanes as commands, no explosive on the forced line, boost gates clear.
+- [ ] Fast lines have clear boost gates. For any on-rail explosive, an unmasked rider can see and
+  complete a jump and re-grind, a mid-grind rail switch, or a puzzle that clears the line (VIII.1).
 - [ ] `node tools/crate-placement-report.mjs --levels <id> --json <scratch>/crates.json --md <scratch>/crates.md`
   (without `--json` and `--md` it overwrites the committed audit) shows mean cluster size ≥ 2.5, single
-  crates ≤ 20 % of counted crates, no section without crates, no arrow without a target.
+  crates ≤ 20 % of counted crates, and a reachable target for each arrow.
 - [ ] `npm run check:levels`, `npm run build`, and a full-render browser pass at MAX/native with
   no console errors; checkpoint restore tested after every irreversible crate puzzle.
 
-**Per gap**
+**Per gap · only for a new section or level built from scratch at the user's request**
 - [ ] Its width sits in the band for its intended move (XV.9), measured edge to edge at the real take-off
   and landing heights; a gap that needs a specific move was crossed in the browser at the slowest
   legitimate speed.
 - [ ] Its difficulty is named: the coupling (landing occupant, cycle, footing timer, pursuer, low ceiling,
-  speed demand), or why it is a step or plain gap. Width is not the only dial (law 13).
+  speed demand), or why it is a step or plain gap (law 20).
 - [ ] Landing depth fits the role: coupled 2.5–4.5 m, teaching ≥ 6 m, checkpoint floor ≥ 6 m; a planned grind save has a clear side lip along travel (XVII.2).
 - [ ] Committed jumps have run-up: ≥ 3.5 m of flat floor on foot; ≥ 30 m of clear straight before a board
   charge gap (XVII.1).
@@ -3034,8 +3031,7 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
   before the gap.
 
 **Per hazard**
-- [ ] It debuts alone with a waiting spot from which a full cycle is visible (XII.2), and its telegraph has
-  contrast against the hero and the ground.
+- [ ] Its telegraph is visible on approach and has contrast against the hero and the ground.
 - [ ] Its window is passable: footprint ÷ speed + 0.3 s fits inside the window at every speed the line
   allows; a row is phased for the approach speed (XVII.3) with the right `phase` unit (XV.11).
 - [ ] Crumble warnings are ≥ 0.5 s; no lethal hazard sits within one beat after a new enemy or explosive
@@ -3045,8 +3041,6 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
   and nothing a walker passes under is lower than 2.6 m (XV.11).
 
 **Per enemy**
-- [ ] Its kind debuts on roomy ground off the fast line and away from lethal edges, or right after its
-  counter is given (XIII.2).
 - [ ] Its placement climbs one rung per appearance (XIII.3), and its role is named.
 - [ ] Its counter is readable at the approach speed: a charger's windup is visible before the dash can
   arrive; a floater swoops while the rider is on its rail (XVII.4–XVII.5).
@@ -3061,16 +3055,16 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
   24–36 m at cruise) without a beat, unless it is a declared breather.
 - [ ] Jump runs of 3–5 with a rest one beat long; no-stop runs only from footing or a pursuer; every timed
   run has a fast line.
-- [ ] The hardest run sits next to a checkpoint, right after it or closing into it.
-- [ ] Any camera-mode change happens at a one-way transition with a checkpoint, and the camera shows the
+- [ ] Fail late in the hardest stretch and check what the player has to repeat (VI.1).
+- [ ] Any camera-mode change happens at a one-way transition, and the camera shows the
   axis being tested.
 - [ ] A side-on pipe that must be read at a glance is about 12 m lip to lip (in frame from its near lip)
   and is left by a pop-out onto a deck (which lands on the board at about 4.5 m/s, with ≥ 7 m of deck
   and floor to brake or roll on) or by a transfer into another pipe; an exit
   that arrives fast (a rail, an open ramp) lands in another pipe or on a clear floor that ends in a
   gate or a pipe, never a step (XV.14).
-- [ ] A rail longer than about a second of grinding is a balance exam: it has a short rail before it and
-  its own checkpoint (XV.14).
+- [ ] A long balance rail has a readable approach. Play its retry when choosing the section's
+  checkpoint (VI.1, XV.14).
 - [ ] On a one-line stretch a stack of boxes stands ≥ 9 m back from a brink or a timed footing, a
   hovering enemy ≥ 10 m, and every place to wait has ≥ 4 m of fixed floor (XV.14).
 - [ ] No step on an on-foot route is taller than 1.6 m unless it is meant to be caught out of a jump, and
@@ -3087,9 +3081,8 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
 - [ ] The main line is channelled; width serves arenas and optional routes; chokes sit before mode changes
   and in the finale.
 - [ ] `node tools/level-geometry-report.mjs --levels <id> --json <scratch>/geo.json --md <scratch>/geo.md` (without
-  `--json` and `--md` it overwrites the committed audit) reports no unaided gap beyond the measured reach,
-  no section without a gap, enemy or hazard unless declared a breather, no crumble warning under 0.5 s and
-  no enemy first appearance at a lethal edge.
+  `--json` and `--md` it overwrites the committed audit) reports crumble warnings of at least 0.5 s.
+  On a requested new build, also review required crossings against the measured reach and available aids.
 
 ---
 

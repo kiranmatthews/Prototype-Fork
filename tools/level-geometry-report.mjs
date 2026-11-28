@@ -1225,7 +1225,7 @@ function notableExamples(levels, C) {
   const firsts = camp.flatMap(l => Object.entries(l.firsts).map(([k, f]) => ({ l, k, f })));
   const firstsT = firsts.filter(x => trusted.includes(x.l)), stacked = firstsT.find(x => x.f.danger.length) ?? firstsT.find(x => x.f.gap) ?? firsts.find(x => x.f.danger.length) ?? firsts.find(x => x.f.gap);
   if (stacked) { const e = stacked.l.enemies[stacked.f.enemy];
-    add(stacked.l, `${at(e.p)}, ${e.s} m along the route`, 'A first appearance that is not alone on safe ground',
+    add(stacked.l, `${at(e.p)}, ${e.s} m along the route`, 'An enemy introduced alongside another obstacle',
       `The course's first ${ENEMY_NAMES[stacked.k]} (${stacked.k}) appears ${stacked.f.danger.length ? `within 8 m of a ${stacked.f.danger.join(' and ')}` : `at a gap ${stacked.f.gap}`}${stacked.f.edge ? ', beside a lethal drop' : ''}. ` +
       `Across the campaign ${firsts.filter(x => x.f.alone && x.f.safe).length} of ${firsts.length} first appearances (per course and kind) are alone on safe ground.`); }
   // 16. Enemy density.
@@ -1395,7 +1395,7 @@ function renderReport(out) {
     row('Patrol axis vs route', a => topOf(a.enemyAxis, 4)),
     row('At gap edges; near crates; beside a danger hazard; at a lethal edge; grouped', a => `${topOf(a.enemiesAtGaps, 3)}; ${a.enemiesNearCrates}; ${a.enemiesWithDanger}; ${a.enemiesOnEdge}; ${a.enemiesGrouped}`),
     row('First appearances: alone / safe / both (of)', a => `${a.firstAlone} / ${a.firstSafe} / ${a.firstAloneSafe} (${a.firsts})`),
-    row('What spoils a first appearance', a => topOf(a.firstBlockers, 4)),
+    row('Features near first appearances', a => topOf(a.firstBlockers, 4)),
   ]), '', '### Rhythm', '', mdTable(['Measure', `Campaign (${A.levels} courses)`, `Puzzle trilogy (${P.levels})`], [
     row('Beats per 100 m: overall; per-course median (range)', a => `${a.beatsPer100m}; ${a.beatsPer100mLevels.median} (${a.beatsPer100mLevels.min}–${a.beatsPer100mLevels.max})`),
     row('Beats per 100 m by kind', a => Object.entries(a.beatsPer100mByKind).map(([k, v]) => `${k} ${v}`).join(', ')),
@@ -1431,7 +1431,7 @@ function renderReport(out) {
       `Crusher cycles run ${rng(A.timing['crusher.cycle'])} s, pendulum periods ${rng(A.timing['pendulum.period'])} s, mover periods ${rng(A.timing['mover.period'])} s.`,
     `- **Enemies.** ${A.levelsWithoutEnemies.length} of ${A.levels} courses have no enemy on the route; ${topOf(A.enemyKindsOnRoute, 3)} make up ${share(sum(Object.entries(kindsOn).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([, v]) => v)), totalOn)}% of on-route enemies. ` +
       `Median patrol ${A.patrolMedian} m, mostly ${topOf(A.enemyAxis, 1).split(' ')[0]} the route. ${share(A.enemiesOnEdge, totalOn)}% of on-route enemies stand within 2 m of a lethal drop, ${share(sum(Object.values(A.enemiesAtGaps)), totalOn)}% at a gap edge and ${share(A.enemiesWithDanger, totalOn)}% beside a danger hazard. ` +
-      `${A.firstAloneSafe} of ${A.firsts} first appearances are alone on safe ground; the others fail on ${topOf(A.firstBlockers, 3)} (a first appearance can fail on several).`,
+      `${A.firstAloneSafe} of ${A.firsts} first appearances are alone on safe ground. Nearby features include ${topOf(A.firstBlockers, 3)}. Several can occur together.`,
     `- **Rhythm.** Per 100 m the campaign averages ${beatOrder.map(([k, v]) => `${v} ${BEAT_NAMES[k]}`).join(', ')}. ` +
       `${A.sectionsNoGap} of ${A.sections} checkpoint sections contain no gap, ${A.sectionsNoEnemy} no enemy and ${A.sectionsNoThreat} neither gap, enemy nor danger hazard. The median course has a ${A.quiet.median} m stretch with no beat.`,
     `- **Puzzle contrast.** The puzzle levels run ${P.per100m} gaps, ${P.enemiesPer100m} enemies and ${P.beatsPer100m} beats per 100 m against ${A.per100m}, ${A.enemiesPer100m} and ${A.beatsPer100m}; their gaps have a median width of ${P.width.median} m and are bridged by ${topOf(P.aids, 3)}.`, '');

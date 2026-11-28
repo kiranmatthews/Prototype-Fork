@@ -419,7 +419,7 @@ posts (controls, camera, enemy budget, testing) and everything else below.
 
 These are design principles that the sources above support. Each lists the claims it rests on. Where a principle
 says how to apply it to this game, that part is our inference and is checked against the engine facts in
-[GAMEPLAY_DESIGN_BIBLE.md Part XV](../GAMEPLAY_DESIGN_BIBLE.md#part-xv--translating-crash-geometry-into-this-game),
+[GAMEPLAY_DESIGN_BIBLE.md Part XV](../GAMEPLAY_DESIGN_BIBLE.md#part-xv--movement-and-geometry-in-this-game),
 not something the developers said.
 
 1. **Channel the route, and keep the immediate goal obvious.** Naughty Dog cut its first two levels
@@ -448,10 +448,9 @@ not something the developers said.
    describes hazards and platforms as a "stream… almost rhythmic in nature" whose mastery becomes flow. Cerny's
    target is a "groove". Space repeated hazards at a learnable beat, then break the beat on purpose at a test.
    Sources: H1, H3, H4, L14 ([Making Crash 4][mc4], [Engadget][engadget20], [Press Start][pressstart], [Tom Chatfield][cernytc]).
-7. **Tune gaps to the movement model actually in the game.** The N. Sane remake kept Naughty Dog's geometry ("the
+7. **How movement changes affected existing gaps.** The N. Sane remake kept Naughty Dog's geometry ("the
    spacing between obstacles") but changed the jump and collision rules, and the same gaps became harder. Gavin says
-   full-height-only jumps left Crash unable to make "half the jumps". When the board, jump or grind tuning changes, measure
-   again before trusting a gap, and never copy Crash distances. Sources: J4, J5, J6, D7 ([Engadget][engadget17],
+   full-height-only jumps left Crash unable to make "half the jumps". Sources: J4, J5, J6, D7 ([Engadget][engadget17],
    [Activision blog][jump17], [Nintendo Life][gavinli]).
 8. **Forgive the input, not the layout.** Cerny asked for "a frame or two" of jump after leaving a ledge, and a
    faster stop. Crash 4's bold landing shadow supports precise 3D landings. Keep layouts exact and make the

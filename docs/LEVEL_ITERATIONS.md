@@ -14795,3 +14795,14 @@ sticky floor.
   the Rotten beam hinge he comes down on a floor 4.4 m lower, 8.5 m behind the hinge, in control. Two
   Waterfall Climb hinges and the lab's leaf leave him 6.4 to 7.5 m behind; the others less.
 - The goo flicks and the wheel coat were not measured as frame time (one draw call each).
+
+### 29 November 2026 · Gameplay guidance review
+
+- Checkpoints follow section boundaries and difficult platforming. Explosives can occupy grind rails
+  when the rider can jump and re-grind, switch rails, or solve a puzzle that clears the line.
+- Retired the instructions to reproduce the reference games' design relationships and to give every
+  new element a forgiving debut. Agents consult the gap principles only when explicitly asked to
+  create a section or level from scratch.
+- About 13 minutes from the checkpoint brief to local verification. Cinder Sanctum's authored level
+  data compared equal before and after the change. Its placement checks accepted an empty checkpoint
+  section and on-rail TNT and Nitro, and still caught an ordinary crate obstructing a rail.

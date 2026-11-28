@@ -750,8 +750,25 @@ export function buildCinderSanctum(): TempleRoute {
   const checks: string[] = [], problems: string[] = [];
   const check = (label: string, body: () => void) => { checks.push(label); body(); };
   const COUNTED = (c: PlacedCrate) => !['bang', 'nitrobang', 'metal', 'metalbounce'].includes(c.kind);
-  check('every crate stands on authored floor', () => { for (const c of crates) { if (c.flags.has('cap') || c.flags.has('suspended') || c.flags.has('bridge')) continue; const y = floorAt(c.s, c.x); if (y === undefined || Math.abs(y - c.y) > .06) problems.push(`${c.nm} at ${c.s}/${c.x} floats (floor ${y}, crate ${c.y})`); } });
-  check('no rail passes through a crate', () => { for (const r of setPieces.rails) for (const c of crates) { if (c.s < r.a - .6 || c.s > r.b + .6) continue; const t = (Math.max(r.a, Math.min(r.b, c.s)) - r.a) / (r.b - r.a || 1), rx = r.x + ((r.xb ?? r.x) - r.x) * t, ry = r.ya + (r.yb - r.ya) * t; if (Math.abs(c.x - rx) < 1.3 && ry > c.y - .3 && ry < c.y + CRATE + .3) problems.push(`${r.name} passes through ${c.nm}`); } });
+  const railExplosives = new Set<PlacedCrate>();
+  check('ordinary crates leave the rail clear', () => {
+    for (const rail of setPieces.rails) for (const crate of crates) {
+      if (crate.s < rail.a - .6 || crate.s > rail.b + .6) continue;
+      const t = (Math.max(rail.a, Math.min(rail.b, crate.s)) - rail.a) / (rail.b - rail.a || 1);
+      const x = rail.x + ((rail.xb ?? rail.x) - rail.x) * t;
+      const y = rail.ya + (rail.yb - rail.ya) * t;
+      if (Math.abs(crate.x - x) >= 1.3 || y <= crate.y - .3 || y >= crate.y + CRATE + .3) continue;
+      if (crate.kind === 'tnt' || crate.kind === 'nitro') railExplosives.add(crate);
+      else problems.push(`${rail.name} passes through ${crate.nm}`);
+    }
+  });
+  check('crates have authored support', () => {
+    for (const crate of crates) {
+      if (railExplosives.has(crate) || crate.flags.has('cap') || crate.flags.has('suspended') || crate.flags.has('bridge')) continue;
+      const y = floorAt(crate.s, crate.x);
+      if (y === undefined || Math.abs(y - crate.y) > .06) problems.push(`${crate.nm} at ${crate.s}/${crate.x} floats (floor ${y}, crate ${crate.y})`);
+    }
+  });
   check('crates stand inside a flame sweep only on purpose', () => {
     for (const f of setPieces.sentinels) for (const c of crates) {
       const hot = Math.abs(c.s - f.s) <= 3.6 && (c.x - f.x) * f.facing > 0 && Math.abs(c.x - f.x) <= 7.1 + 1.6 && Math.abs(c.y - f.y) < 3;
@@ -798,10 +815,6 @@ export function buildCinderSanctum(): TempleRoute {
     if (mean < 2.5) problems.push(`mean crate cluster size is ${mean.toFixed(2)} (${items.length} counted crates in ${clusters} clusters); the bible asks for at least 2.5`);
     if (singles > items.length * .2) problems.push(`${singles} single crates of ${items.length} counted (${(100 * singles / items.length).toFixed(0)} %); the bible allows a fifth`);
   });
-  check('every section carries eight to twenty-four counted crates, except the declared timing peak of the abutment', () => {
-    const bounds = [-Infinity, ...checkpoints.map(q => q.s).sort((a, b) => a - b), Infinity];
-    for (let i = 1; i < bounds.length; i++) { const a = bounds[i - 1], b = bounds[i], n = crates.filter(c => COUNTED(c) && c.s >= a && c.s < b).length, peak = a <= PAIR && PAIR < b; if (n < (peak ? 3 : 8) || n > 24) problems.push(`section ${i} (${a} → ${b}) carries ${n} counted crates`); }
-  });
   check('outline crates belong to the cornice switch group alone, and that group has exactly one switch', () => {
     for (const o of C) if (o.t === 'crate' && o.outline && o.grp !== G.promise) problems.push(`${o.nm} is an outline outside the switch group`);
     const bangs = C.filter(o => o.t === 'crate' && o.kind === 'bang'); if (bangs.length !== 1 || bangs[0].grp !== G.promise) problems.push('the level needs exactly one \'!\' switch, in the promise group');
@@ -811,9 +824,13 @@ export function buildCinderSanctum(): TempleRoute {
       if (!over.some(o => o.y - (a.y + CRATE) >= 3.8 && o.y - (a.y + CRATE) <= 6.4)) problems.push(`${a.nm} has no target in the arrow-and-double-jump window`);
       for (const o of crates) if (o !== a && !over.includes(o) && COUNTED(o) && !o.flags.has('suspended') && Math.hypot(o.s - a.s, o.x - a.x) < 6 && Math.abs(o.y - a.y) < 1) problems.push(`${o.nm} stands within stomping range of the arrow gate at ${a.s}`); }
   });
-  check('a board charge gap has thirty clear metres of run-up and a checkpoint one beat before it', () => {
-    for (const g of gaps) { if (g.b - g.a < 9.5) continue; for (const c of crates) if (c.s > g.a - 30 && c.s < g.a && Math.abs(c.x) < 3) problems.push(`${c.nm} stands on the run-up to the charge gap at ${g.a}`);
-      if (!checkpoints.some(q => q.s >= g.a - 60 && q.s < g.a)) problems.push(`no checkpoint within a beat of the charge gap at ${g.a}`); }
+  check('a board charge gap has thirty clear metres of run-up', () => {
+    for (const gap of gaps) {
+      if (gap.b - gap.a < 9.5) continue;
+      for (const crate of crates) {
+        if (crate.s > gap.a - 30 && crate.s < gap.a && Math.abs(crate.x) < 3) problems.push(`${crate.nm} stands on the run-up to the charge gap at ${gap.a}`);
+      }
+    }
   });
   check('the route turns: every leg joins the next at a right angle inside a court, and no two legs overlap in plan', () => {
     for (let i = 1; i < TEMPLE_LEGS.length; i++) { const a = TEMPLE_LEGS[i - 1], b = TEMPLE_LEGS[i]; if (((b.yaw - a.yaw) % 180 + 180) % 180 !== 90) problems.push(`${a.name} → ${b.name} is not a right-angle turn`); if (a.b !== b.a) problems.push(`${a.name} and ${b.name} do not share a station boundary`); }
