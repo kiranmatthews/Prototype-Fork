@@ -14678,3 +14678,120 @@ They are instanced and culled by 24 m section as before. Frame time was not meas
 - Updated the level, visual-review and asset guidance. The brief selects the level and the available or directed provider can be Tripo or Meshy.
 - About 20 minutes from the start of this review batch at 09:41 NZDT to the first verified browser playtest.
 - The course audit checks eligible lips and excluded crosswise segments separately. Flats and the side-on Wide Bonus Terrace passed 20 eligible-boundary checks and 10 player catches. The four reference skateparks retained their recorded rail counts. The editor’s grind fixture passed both round trips. The broader editor check reproduced its two recorded failures in Test Course enemy placement and Beachfront crate counts.
+
+## 2026-11-28 — Goo that loops and flings, a throw that crashes, and goo under the fourth pendulum
+
+- **Brief** (three notes on the published lab, the second and third sent while the first was in hand): "The
+  goo walk loop can loop more seamlessly and have more expressiveness in the animation. The skate goo loop
+  should be more of a flicking of muck, tires spinning in the mud kind of loop."; "The "Spin bridge that
+  folds up launches a body on it like a slingshot" should have the guy ragdoll flying and spinning through
+  the air to crash and bounce on the floor, not feel like a normal jump with a jump-like idle animation as
+  currently."; "the yellow pad under the pendulum should be the same sticky floor component as used earlier
+  in the level".
+- **Elapsed:** about 2 h 20 min from the first of the three notes (19:35 UTC) to this part published. The second and third came in while it was in hand; the throw was built by a worker in a worktree of its own alongside, and a restart of the session's machine cost a few minutes.
+- **Level:** Side Platform Lab, Pendulums: the deep sand under the fourth pendulum is now the goo of the
+  Sticky floor station, and that pendulum swings slower. Still 1,977 m, 30 stations, 38 checkpoints. No
+  other level's data was edited; every level with goo or a timed spin bridge changes with the runtime.
+- **Runtime:** `src/animation/stickyWalk.ts` (rebuilt; the first walk is kept in `stickyWalkLegacy.ts` to
+  recognise saved copies), `src/animation/solvedLegs.ts` (a pelvis carried forward, both leg bones stretched,
+  keys that go round a loop), the starter catalog (41), `src/stickyGoo.ts` (`MudSpin`, `GooFlicks`,
+  `MudWheels`), `src/player.ts`, `src/skateReferenceLab/playableMotion.ts` (the deck and the rider on goo),
+  `src/skateReferenceLab/boardGrounding.ts` (dressing on a board is not measured), and the throw in
+  `src/player.ts`. No tuning was touched.
+- **Docs:** `docs/SIDE_PLATFORM_LAB.md` (sticky floor, spin bridges, pendulums), design bible XV.11 and its
+  component table.
+
+**The walk.** Measured in the game with the production animation, the first sticky walk hitched twice a
+cycle: as each shoe came free, the pull that drove the chest and the head went from all to nothing in a
+twentieth of the cycle, and the head jumped up to 4 m/s in a single step. Seen over and over, that hitch is
+the loop's. (The clip's own join was not the trouble: a joint's turning changed by 2.4 rad/s across it,
+against 1.6 typically.) And it was a small walk: in a cycle the head travelled 0.19 m along his way and the
+hands 0.24 m, the pelvis hardly at all. It is rebuilt as three things.
+
+- *The strain.* The shoe behind him is stuck and he goes on without it: the pelvis is held back and turned
+  toward it, the chest leans into the pull, and the leg goes straight and then longer than itself, as long as
+  it has to be to hold on (up to a third), solved at each key for the leg as it is then.
+- *The pop.* The whole sole lets go at once, the leg snaps short, the foot is whipped up under him, and
+  everything that was held back goes forward past its place, a moment late each: the pelvis, the chest, the
+  head, the hands. Each of those is a spring drawn after what it hangs from, settled into the cycle, so it
+  follows through and comes back.
+- *The splat.* The foot is slapped down ahead, heel first, and he sinks onto it, the trunk squashed.
+
+It goes round without a hitch: every channel is a curve or a settled spring that goes round the cycle, the
+keys are dense (96 a cycle), position and length keys carry slopes that go round, and the clip's start is in
+the quiet of a carry. In the game nothing above the legs jolts more than 1.4 m/s in a step, at the pop or
+at the join; at the join of the clip itself a joint's turning changes by about 1 rad/s from one sample to
+the next, against 1.3 typically through the cycle and 18.8 at the pop. The head now travels 0.35 m along his way in a cycle and the hands 0.83 m. A planted shoe still
+does not slide (0.1 m/s at the most) and never goes into the floor. A saved suite's untouched copy of the
+first walk is replaced; an edited one is kept.
+
+**A board in goo.** It was stick and slip with strands off the trucks. Now its wheels spin in the stuff.
+
+- *The spin* (`MudSpin`): round and round every 0.95 m. They spin and get nowhere: he is held back up to
+  7 cm, the tail slews out (0.12 rad), the nose lifts, and he crouches into it with his arms up and his head
+  down. Then they bite and let him go: the tail wags back through straight, his chest is thrown on and his
+  head comes up, and it starts again with the tail going the other way. Drawn, not simulated: his pace is
+  the floor's limit throughout, and he stays on the board.
+- *The muck* (`GooFlicks`): gobs of goo are flung up and back off the rear wheels, about 70 a second, in a
+  tail that thickens as they spin up and bursts as they bite; the front wheels throw a little out to the
+  sides. Each flies as a thrown thing does, drawn out along its way, lands as a splat and sinks back into the
+  floor. One instanced mesh of 160.
+- *The wheels* (`MudWheels`): a wheel is one colour all round, and turning it shows nothing. They are coated
+  with goo, and the coat whirls round with them, fast while they spin in place; it wears off over a couple of
+  seconds once he is out. It hangs beside the drawn wheels, so it goes where they go, and the deck's
+  grounding does not measure it.
+
+**The throw.** A folding spin bridge's throw was an ordinary jump: the jumper's air pose all the way, and a
+landing on his feet. It is now a wipeout, on the game's own ragdoll: he leaves the leaf limp, going up and
+back over the hinge and turning head over heels toward the bank, about the hinge's own line with a little
+corkscrew; crashes on the bank 3 m behind the hinge; bounces; lies a moment; and gets up through the bail
+recovery. From beside the hinge he goes 2.5 m up and turns 0.9 of a turn, from the middle of the lab's 10 m
+leaf 4.7 m and 1.5, from its far end 7 m and 2; the first bounce is 0.7, 1.5 and 2.1 m; he is back in
+control 4.7, 5.4 and 6.4 m behind the hinge, 1.8, about 2.9 and about 3.2 s after the throw. A thrown body
+keeps a third of its run at each impact, so the bounces stay on the bank. It costs no mask and no life; a
+rider's deck is thrown separately and he gets up on foot. Where a level's rules make a wipeout something
+else (a skate race's stun), he is thrown as a jumper, as before.
+
+**The pad.** The yellow pad under the fourth pendulum was deep sand (a speed limit of 2.4). It is the goo
+of station 6 now (1.4). At that pace the ball's way across the line takes nearly 2 s to cross, and a
+pendulum as quick as the others would leave 2.1 s between passes, so this one swings slower (a half round of
+3.5 s), which leaves 2.9: the second in hand the sand gave. All of the lab's slow ground is now the one
+sticky floor.
+
+**Checks.**
+
+- Focused tests on the combined tree (the goo, the throw and the pad together): `test-sticky-walk-animation`
+  (new, `check:goo`: every track of the walk ends where it began and its join is no rougher than the rest of
+  the cycle; in the game a planted shoe slides at most 0.1 m/s and never goes into the floor, nothing above
+  the legs jolts more than 1.4 m/s in a step, the head travels 0.35 m and the hands 0.83 m along his way in
+  a cycle, strands are let go; a saved untouched copy of the first walk is replaced and an edited one kept),
+  `test-animation-suite` (catalog 41), `test-character-animation-runtime`, `test-ice-walk-animation`,
+  `test-character-elasticity`, `test-footstep-audio`, `test-ice-skate-animation`, `test-skate-charge-ollie`,
+  `test-timed-spinbridge`, `test-spinbridge`, `test-waterfall-platform-contact`, `test-waterfall-climb`,
+  `test-editor-current-components`, `test-level-security`, `test-procedural-leg-rig`, `test-animation-ik`,
+  `test-jump-arms`: all pass.
+- `tools/test-side-platform-lab.mjs`, before and after merging main's two newer commits: the whole course in
+  one run without a death; the board in goo spins up fully, slews 0.12 rad both ways, flings more than 40
+  gobs a second with 20 and more in the air at once, keeps the floor's pace, and its wheels' coat is going
+  0.75 s after it is out; the spin bridges' throws are tumbling wipeouts that land on the bank and get up.
+  The Pendulums station was also played by the scripted player at nine points of the swings: crossed every
+  time.
+- `npm run check:levels` and `npm run build`: pass.
+- Browser. Filmed a fixed step at a time on the dev build: the walk and the board in goo in lite, and again
+  at native resolution. Then the built page, in lite and at full render (native resolution, now the
+  default), with key presses sent in step with its frames: the walk across the first patch (1.4 m/s, strands
+  let go), a board mounted and ridden across it (full spin, the tail out 0.12 rad each way, 421 gobs flung,
+  the wheels coated), the fourth pendulum crossed on foot over its goo, and a walker thrown from 7.1 m out
+  on the timed leaf (a wipeout: 5.7 m up, four impacts and three rebounds, back in control 3.1 s later 5.8 m
+  behind the hinge, no mask lost). No console errors and no failed requests.
+- The full suite was not run (not asked for).
+
+**Known and left.**
+
+- The ragdoll is the game's stock one, and it looks fairly stiff and spread-eagled in the air.
+- Waterfall Climb's timed hinges were each thrown at in a test: no deaths. Two did something else. At the
+  Bell keeper hinge the tumble is caught in the air about 2.4 m behind the hinge by something there
+  (probably a crate, through the top-down stomp rescue) and he lands on his feet: a bounce, not a crash. At
+  the Rotten beam hinge he comes down on a floor 4.4 m lower, 8.5 m behind the hinge, in control. Two
+  Waterfall Climb hinges and the lab's leaf leave him 6.4 to 7.5 m behind; the others less.
+- The goo flicks and the wheel coat were not measured as frame time (one draw call each).
