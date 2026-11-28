@@ -453,10 +453,20 @@ const SPIN_BRIDGE_SLING = {
   apexPerMetre: 0.55, // ...and more for each metre out along the leaf
   apexMin: 2.6,
   apexMax: 7.5,
-  landing: 3, // he comes down this far behind the hinge, on the bank
-  // The carry that brought him back is spent in the landing: what is left of it, on his feet and on the board.
-  // (Kept whole it is faster than a run, and a walker faster than a run is put on the board: he rolled on
-  // backward, off the back of the bank.)
+  landing: 3, // he first comes down this far behind the hinge, on the bank
+  // He is thrown as a body, not as a jumper: limp and turning the way the leaf that threw him turned, head back
+  // over heels toward the bank. Radians a second, and more for each metre out along the leaf: from the middle of
+  // a 10 m leaf he is round once and half again before he hits.
+  spin: 9.2,
+  spinPerMetre: 0.3,
+  spinJitter: 1.4, // (drawn only: no two throws tumble alike)
+  // The crash is the bank's to end. A tumbling body keeps 0.42 of each fall here (`ragBounce`) and most of
+  // its run, which from a throw this high is five bounces and ten metres: off the back of most banks. A body
+  // thrown by a bridge keeps less of both, at its first impacts only: one bounce to see, a second to hear.
+  bounce: 0.36,
+  carry: 0.42, // the share of his run along the ground that each impact leaves him
+  // Where bail() will not make a body of him (a race stuns its rider instead), he is thrown as he was before:
+  // an ordinary air, and what is left of the carry on landing, on his feet and on the board.
   landingRun: 3.5,
   landingRoll: 6,
 };
@@ -4231,16 +4241,17 @@ export class Player {
   /**
    * Thrown by a sprung spin bridge as it is let go (SPIN_BRIDGE_SLING). On his feet or on the board,
    * crawling, standing or met in the air over it: he leaves it going up and back toward the hinge, at a speed
-   * that brings him down on the bank behind it. Nothing steers the throw; the air after it is an
-   * ordinary one (a second jump is his to take), and the board, if he is on it, stays under him.
+   * that first brings him down on the bank behind it. He is thrown as a BODY: this is a wipeout (`bail`), the
+   * game's own ragdoll, turning the way the leaf turned, and what happens on the bank is its crash, its bounces
+   * and its get-up. Nothing steers it. It costs no mask and no life; a rider's deck is thrown its own way.
    */
   private slingFromSpinBridge(bridge: SpinBridge): void {
     if (this.isBailing) return;
     const along = bridge.receiving(SLING_ALONG), hinge = bridge.pivot.position;
     const out = THREE.MathUtils.clamp((this.pos.x - hinge.x) * along.x + (this.pos.z - hinge.z) * along.z, 0, bridge.span);
     const board = this.freeSkate;
-    const rise = board ? TUNING.boardRiseGravity : TUNING.riseGravity;
-    const fall = board ? TUNING.boardFallGravity : TUNING.fallGravity;
+    // (a body falls as a walker does, whatever he was riding)
+    const rise = TUNING.riseGravity, fall = TUNING.fallGravity;
     const apex = THREE.MathUtils.clamp(SPIN_BRIDGE_SLING.apexBase + SPIN_BRIDGE_SLING.apexPerMetre * out,
       SPIN_BRIDGE_SLING.apexMin, SPIN_BRIDGE_SLING.apexMax);
     const up = Math.sqrt(2 * rise * apex);
@@ -4251,21 +4262,18 @@ export class Player {
     this.slamActive = false; this.slamHangT = 0; this.slamFlatT = 0; this.slamTailT = -1;
     this.charging = false; this.chargePlanted = false; this.chargeTimer = 0; this.jumpBufferT = 0;
     this.crawling = false; this.teetering = false;
-    // A walker on a line keeps facing the way he faced and goes backward; anyone else is turned to go where he is thrown.
-    const facing = this.axisF.x * along.x + this.axisF.z * along.z;
-    if (!board && Math.abs(facing) > 0.7) this.speed = -Math.sign(facing) * back;
-    else {
-      this.axisF.set(-along.x, 0, -along.z);
-      this.axisL.set(this.axisF.z, 0, -this.axisF.x);
-      this.speed = back;
-    }
-    this.walkVelocity.copy(this.axisF).multiplyScalar(this.speed);
+    // Off the leaf and into the air, going where he is thrown, before he is made a body of: a wipeout keeps the
+    // way he is going, and throws a deck from under a rider who had one.
+    this.axisF.set(-along.x, 0, -along.z);
+    this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+    this.speed = back;
+    this.walkVelocity.copy(this.axisF).multiplyScalar(back);
     this.walkIntent.set(0, 0, 0);
     this.vVel = up;
     this.state = 'air';
     this.grounded = false;
     this.airFromSkate = board;
-    this.airGrav = board ? 'board' : 'foot';
+    this.airGrav = 'foot';
     this.airMomentum = true; // the throw carries: nothing he holds shortens or lengthens it
     this.floatAir = false;
     this.trampolineAir = false;
@@ -4279,6 +4287,32 @@ export class Player {
     this.slingAir = true;
     bridge.holdBehind(0);
     sfx.play('woosh2', 0.9, 0.7);
+    this.bail(false, back, 'contact', Math.hypot(back, up));
+    const after: string = this.state; // (a wipeout can end him outright: a kite's tow does)
+    if (after !== 'air') return;
+    if (!this.isBailing) {
+      // No body was made of him (a race stuns its rider and lets him ride on): he is thrown as a jumper.
+      this.airGrav = this.freeSkate ? 'board' : 'foot';
+      this.speed = back; this.vVel = up;
+      this.walkVelocity.copy(this.axisF).multiplyScalar(back);
+      return;
+    }
+    // A wipeout keeps a share of his speed and seeds a tumble of its own. The throw is the bridge's: all of the
+    // speed it gave him, and the turn the leaf had, about the hinge's own line (the leaf's far end came up and
+    // over toward the bank, and so does his head), with a little of the other two so that it corkscrews.
+    this.redirectBailVelocity(BAIL_V.set(-along.x * back, up, -along.z * back));
+    const rate = (SPIN_BRIDGE_SLING.spin + SPIN_BRIDGE_SLING.spinPerMetre * out + (Math.random() - 0.5) * SPIN_BRIDGE_SLING.spinJitter) * TUNING.ragSpin;
+    const twist = (Math.random() - 0.5) * 2.4 * TUNING.ragSpin, roll = (Math.random() - 0.5) * 2.2 * TUNING.ragSpin;
+    this.ragForwardTrip = false;
+    this.ragTripAirDrag = 0;
+    this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN.set(-along.z * rate + along.x * roll, twist, along.x * rate + along.z * roll));
+    this.bailMinimumFallTime = 0.46;
+    if (this.looseBoard) {
+      // (his deck goes up with him and a little wide of him, turning end over end)
+      const wide = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4);
+      this.flyBoardVel.set(-along.x * back * 0.7 - along.z * wide, up * 0.8, -along.z * back * 0.7 + along.x * wide);
+      this.flyBoardAng.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
+    }
   }
 
   private cancelSlideTraversal(keepIceCarry = false): void {
@@ -5431,7 +5465,8 @@ export class Player {
       bridge.holdBehind(clear ? null : Math.atan2(Math.max(0, this.pos.y - hinge.y - 0.25), Math.max(0.01, out)) - 0.14);
       if (clear) this.slingBridge = null;
     }
-    // ...and the throw's carry is spent in the landing (the leaf has long been clear of him by then).
+    // ...and the throw is over when he is down. (It lasts through his bounces: a body that rebounds is still in
+    // the air. Where no body was made of him, what is left of the carry is spent in the landing.)
     if (this.slingAir && (this.grounded || this.state !== 'air')) {
       this.slingAir = false;
       if (this.grounded && this.state === 'ride' && !this.isBailing) {
@@ -11083,7 +11118,13 @@ export class Player {
     this.noteRagdollGroundImpact();
     Player.RAG_IMPULSE.copy(BAIL_V).multiplyScalar(-1);
     const settleSpeed = Math.sqrt(TUNING.riseGravity * TUNING.fallGravity) * CONST.fixedStep + .01;
-    const rebound = resolveBailGroundVelocity(BAIL_V, n, n.y > .6 ? TUNING.ragBounce : 0, settleSpeed) > 0;
+    // (a body thrown by a spin bridge keeps less of its fall and of its run than any other: see SPIN_BRIDGE_SLING)
+    const thrown = this.slingAir;
+    const rebound = resolveBailGroundVelocity(BAIL_V, n, n.y > .6 ? thrown ? SPIN_BRIDGE_SLING.bounce : TUNING.ragBounce : 0, settleSpeed) > 0;
+    if (thrown) {
+      const off = BAIL_V.dot(n);
+      BAIL_V.addScaledVector(n, -off).multiplyScalar(SPIN_BRIDGE_SLING.carry).addScaledVector(n, off);
+    }
     Player.RAG_IMPULSE.add(BAIL_V);
     this.kickRagdollContact(n, Player.RAG_IMPULSE, into);
     // Apply the same outgoing travel on a settle. Previously only rebounds
