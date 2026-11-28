@@ -3,7 +3,7 @@
 This pass fills the previously exposed distance between the nine scene beats.
 The two Meshy jobs use 30 existing credits (351 → 321); no credits were bought.
 `tasks.json` holds stable task/operation IDs. Raw service responses and source
-GLBs stay in the ignored `.img2threejs/treehouse-trials-v3/` authoring directory.
+GLBs stay in the ignored `<local-authoring-cache>/treehouse-trials-v3/` authoring directory.
 Runtime source hashes, topology, texture budgets and billing are in
 `public/treehouse-trials-v3/provenance.json`.
 

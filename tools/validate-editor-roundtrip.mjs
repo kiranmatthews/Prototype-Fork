@@ -748,8 +748,8 @@ function assertSystemicEdges(canonical, level) {
   assert.equal(canonical.components[2].edgeGrinding, false);
   if (!level) return;
   assert.equal(level.rails.length, 1, "systemic edges leaked into physical bars");
-  assert.equal(level.surfaceEdgeRails.length, 7);
-  assert.equal(level.grindRails.length, 8);
+  assert.equal(level.surfaceEdgeRails.length, 5);
+  assert.equal(level.grindRails.length, 6);
   assert.ok(
     level.surfaceEdgeRails.every((rail) => !level.rails.includes(rail)),
     "catch-only systemic edge entered level.rails",

@@ -68,11 +68,11 @@ node tools/jungle-ruins-browser.mjs http://127.0.0.1:5418/
 ```
 
 `PLAYWRIGHT_MODULE` may point to the installed Playwright module.
-`JUNGLE_POLISH_LITE=1` selects the fast rendering path; the default captures
-full rendering at MAX/native resolution as well as the ordinary game camera.
+The gallery and ordinary game camera both use MAX/native.
 `JUNGLE_POLISH_GALLERY_ONLY=1` and `JUNGLE_POLISH_VIEWS=ascent,summit` are useful
-for an art-only review after changing those views. `JUNGLE_POLISH_NORMAL_ONLY=1`
-opens only a fresh 720p session.
+for an art-only review after changing those views. For a resolution-specific task,
+`JUNGLE_POLISH_NORMAL_ONLY=1` selects a fresh 720p session, `JUNGLE_POLISH_LIVE_RESIZE=1`
+tests the switch to 720p, and `JUNGLE_POLISH_LITE=1` selects the reduced-resolution path.
 
 Reports: [level checks](level-checks.json), [build](build.json),
 [native cove](shore.json), [native finale](finale.json),

@@ -11,7 +11,7 @@ Normal Coral Crabs (`grunt`) leave a flattened Meshy carcass after a descending 
 - Final Meshy delivery: **16,160 triangles** and three embedded **2048 × 2048** PBR maps. Every byte of the delivered binary is preserved. No locally authored geometry, texture edits, runtime eye paint, decimation, LOD or texture resizing.
 - A uniform parent transform grounds and sizes the artwork to **2.8 × 0.797 × 2.726 m**. It does not change movement tuning.
 
-The exact final source is stored in the ignored authoring folder `.img2threejs/crab-carcass/crab-stomped-x-only-final/downloads/model.glb`. After restoring that downloaded source, reproduce the packed asset with:
+The exact final source is stored in the ignored authoring folder `<local-authoring-cache>/crab-carcass/crab-stomped-x-only-final/downloads/model.glb`. After restoring that downloaded source, reproduce the packed asset with:
 
 ```sh
 python3 tools/crab-carcass/prepare.py

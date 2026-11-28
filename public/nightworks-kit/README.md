@@ -1,6 +1,6 @@
 # Nightworks floating rock kit
 
-Seven original Meshy smart-topology models, generated and textured from original built-in OpenAI imagegen references for the project owner. This pass used **105 of the authorized 1,000 Meshy credits**. Task handles and budget accounting are in `tools/nightworks-kit/tasks.json`; private signed responses and raw exports stay in the ignored `.img2threejs/nightworks-kit` authoring directory.
+Seven original Meshy smart-topology models, generated and textured from original built-in OpenAI imagegen references for the project owner. This pass used **105 of the authorized 1,000 Meshy credits**. Task handles and budget accounting are in `tools/nightworks-kit/tasks.json`; private signed responses and raw exports stay in the ignored `<local-authoring-cache>/nightworks-kit` authoring directory.
 
 | Model | Use | Near / far triangles |
 | --- | --- | ---: |

@@ -8,14 +8,14 @@ The distant plume is an isolated 96-puff instance of the existing `PuffSystem`, 
 
 Playable tops use the original Nightworks quarry surface in metre-scale coordinates, with restrained warm colour and cool original cliff sides. Ramps and banks share the same treatment; nearby scenery keeps cooler slate. All original collider triangles, dimensions, ground-array order, automatic edge-grind paths, camera volumes, timings, checkpoints and rewards remain intact. Every new visual component explicitly uses `scenerySolid:false`. Both courses reuse the existing six-light torch pool at a higher authored intensity; two additional pooled scarlet spill lights mark the authored chasm vents.
 
-`public/nightworks-kit/caldera-basalt.glb` is a new authorized Meshy smart-topology model generated from `concepts/basalt-reference.png`. It has 6,631 / 1,242 triangles, one shared 2K ETC1S albedo with mipmaps and a JPEG fallback, plus small normal/roughness maps. Its 1.57 MiB transfer is shared across placements through the existing asset cache. Distant terraces borrow the smaller mesh through the same asset lease. Opaque stone blends into a live colour capture of the layered backdrop before its streaming boundary. Task ID, hashes and exact output sizes are in `caldera-basalt.provenance.json`; the private raw export stays under ignored `.img2threejs/nightworks-caldera`.
+`public/nightworks-kit/caldera-basalt.glb` is a new authorized Meshy smart-topology model generated from `concepts/basalt-reference.png`. It has 6,631 / 1,242 triangles, one shared 2K ETC1S albedo with mipmaps and a JPEG fallback, plus small normal/roughness maps. Its 1.57 MiB transfer is shared across placements through the existing asset cache. Distant terraces borrow the smaller mesh through the same asset lease. Opaque stone blends into a live colour capture of the layered backdrop before its streaming boundary. Task ID, hashes and exact output sizes are in `caldera-basalt.provenance.json`; the private raw export stays under ignored `<local-authoring-cache>/nightworks-caldera`.
 
 The earlier `volcano.glb`, its reference and its packing script remain available for old editor data. Neither current course places that model. The previously synthesized broad red bands were removed from its material too; the current art follows the generated scene composition.
 
-To rebuild the basalt after retrieving its source as `.img2threejs/nightworks-caldera/caldera-basalt.glb`:
+To rebuild the basalt, restore `caldera-basalt.glb` in the local directory assigned to `work` in `pack-caldera.py`. Export `JUNGLE_ASSET_WORK` with that directory’s absolute path so baking and packing use the same files.
 
 ```sh
-JUNGLE_ASSET_WORK="$PWD/.img2threejs/nightworks-caldera" blender --background --python tools/nightworks-kit/bake.py -- --spec tools/nightworks-volcano/basalt-spec.json
+blender --background --python tools/nightworks-kit/bake.py -- --spec tools/nightworks-volcano/basalt-spec.json
 JUNGLE_TOKTX=/path/to/toktx python3 tools/nightworks-volcano/pack-caldera.py
 ```
 

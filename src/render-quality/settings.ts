@@ -43,7 +43,7 @@ export type RenderQualityListener = (
 ) => void;
 
 const DEFAULTS: Readonly<RenderQualityState> = Object.freeze({
-  enabled: true,
+  enabled: false, // MAX/native until a fixed-resolution preset is selected.
   baseHeight: 720,
   outputMultiplier: 1,
   fixed60: true,

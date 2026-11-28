@@ -19,7 +19,7 @@ The models have 10,622, 10,837 and 11,737 triangles. Meshy generated 4K source a
 
 ## Reproduction
 
-`meshy_jobs.py` delegates authentication, request journaling and task status to the official CLI. It reserves credits before submission and will not resubmit an already-recorded job. Signed responses and original large models remain in ignored `.img2threejs/moonbone/`; credentials never enter the repository or browser.
+`meshy_jobs.py` delegates authentication, request journaling and task status to the official CLI. It reserves credits before submission and will not resubmit an already-recorded job. Signed responses and original large models remain in ignored `<local-authoring-cache>/moonbone/`; credentials never enter the repository or browser.
 
 Use `python3 tools/moonbone-assets/meshy_jobs.py status <name>` to inspect a recorded task and `download <name>` to recover its source model while the provider retains it. `node tools/moonbone-assets/pack.mjs` rebuilds the portable models. No generation should be repeated for this brief; the task is complete at 45 credits.
 

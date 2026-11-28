@@ -29,8 +29,8 @@ CLI's operation journal and provider task listing before updating its ledger
 record. A wait timeout does not cancel, delete, or restart the provider task.
 
 Raw responses with expiring asset URLs live under ignored
-`.img2threejs/enemies/<kind>/`. Downloads have SHA-256 hashes recorded in the
-ledger. The model is also copied to `.img2threejs/enemies/<kind>.glb` for the
+`<local-authoring-cache>/enemies/<kind>/`. Downloads have SHA-256 hashes recorded in the
+ledger. The model is also copied to `<local-authoring-cache>/enemies/<kind>.glb` for the
 packing stage. The task ledger records the user-authorized account budget (1,691 credits at
 submission). Each model cost 15 credits; all eight consumed 120 credits total.
 Actual provider consumption is recorded by `status`.

@@ -49,7 +49,7 @@ SHA-256 hashes, byte sizes and triangle counts. Modular albedo maps use ETC1S
 KTX2 with mipmaps; 512² normal and 256² roughness maps remain separate. The
 Khronos/Basis transcoder’s Apache notice is retained in `basis/`. `dirt.jpg`
 is the new 1024² generated earth texture. Raw authoring PBR models and signed
-download records remain local under `.img2threejs/jungle-kit/`.
+download records remain local under `<local-authoring-cache>/jungle-kit/`.
 
 Runtime templates share geometry and maps. Modular instances use 20 m cells
 and near/far geometry with a 32 m stone / 48 m canopy transition; other plants use 32 m cells.

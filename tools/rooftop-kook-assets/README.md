@@ -39,7 +39,7 @@ For the optional packing step, install @gltf-transform/core, @gltf-transform/ext
 
 Roof grain is source-aligned, and metal-height.webp supplies simulated seam depth through bump mapping. The skyline uses full Meshy buildings and existing coastal-town/country-club windows, balconies and trees. Added scenery is visual-only; native components own traversal and collision.
 
-Original downloads and Blender renders remain in ignored .img2threejs/rooftop-kook/. Runtime assets live in public/rooftop-kook/; placements are in src/levels/rooftop-kook-art.ts. The ledger refuses duplicate submission of an existing job name.
+Original downloads and Blender renders remain in the local rooftop-kook authoring cache. Runtime assets live in public/rooftop-kook/; placements are in src/levels/rooftop-kook-art.ts. The ledger refuses duplicate submission of an existing job name.
 
 ## Wet-weather character integration
 

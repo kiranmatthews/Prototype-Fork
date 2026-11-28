@@ -15,7 +15,7 @@ This is the Codex/sol fork of
 - [Unity spin effects + orbital-ring lab port](docs/UNITY_SPIN_EFFECTS_WEB_PORT.md)
 - [Unity combo HUD math and text parity](docs/UNITY_COMBO_HUD_PARITY.md)
 - [Authorized Jungle Cliff NST layout port](docs/JUNGLE_CLIFF_PORT.md)
-- [Tripo → img2threejs character pipeline](docs/TRIPO_CHARACTER_PIPELINE.md)
+- [Character asset pipeline for Tripo and Meshy](docs/CHARACTER_ASSET_PIPELINE.md)
 
 A greybox feel prototype for a PS1/PS2-style fake-physics board platformer —
 Crash Bandicoot 2 corridor structure meets Tony Hawk's Pro Skater 2 momentum.
@@ -36,14 +36,10 @@ npm run check:levels
 npm run build
 ```
 
-Timed geometry briefs should start in `src/levels/codex-lab.ts`; it is a small
-source-owned level that hot reloads through the same component pipeline as the
-in-game editor.
+For geometry briefs, follow the [level-authoring guidance](AGENTS.md#fast-path).
+Source-authored data levels use the same component pipeline as the in-game editor.
 
-Character asset experiments use the pinned `vendor/img2threejs` and
-`vendor/img2threejs-showcase` submodules plus the isolated official Tripo CLI
-under `tools/tripo-character`. Tripo credentials and generated assets remain
-outside the published browser bundle.
+Character assets use Tripo or Meshy as directed by the brief or available for the task. Keep provider credentials and private working exports outside the published browser bundle.
 
 ## Labs, tuning and configuration
 
@@ -57,8 +53,7 @@ The developer MENU also links to the directory.
 Published tools open immediately. The **Local dev** entries retain their authoring
 fixtures and run against the development-server URL configured in the directory
 (default `http://localhost:5173/`). Run `npm run dev` in this checkout first.
-Historical font/art proofs can require their original generated working assets;
-CLI-only generation/test scripts and the separate vendor showcase are not game UIs.
+Historical font and art proofs can require their original generated working assets.
 
 Embedded bookmarks use `?playtest&level=codex-lab&tool=tuning&section=grinds`,
 with the appropriate level/tool/section substituted. Studio hash bookmarks such

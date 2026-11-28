@@ -39,7 +39,7 @@ verify the actual opening in the composed browser level.
 4. Refresh `meshy_jobs.py balance`, then `provenance.py` and `validate.py`.
 
 Source GLBs, raw responses, provider billing evidence and two-angle reviews
-remain in ignored `.img2threejs/carlisle-coast/`. Committed provenance contains
+remain in ignored `<local-authoring-cache>/carlisle-coast/`. Committed provenance contains
 only stable task handles, hashes and budgets. `public/carlisle-coast/LICENSE.txt`
 retains conservative Meshy CC BY4 attribution while the account plan tier is
 not captured by task outputs.

@@ -8,7 +8,7 @@ copies and every production model follow those instructions.
 
 Open `docs/coastal-storyboard/index.html` to compare the original view,
 storyboard and rebuilt level. Final review images are WebP. Original
-generated PNGs are retained locally in `.img2threejs/coastal-town/art-originals/`.
+generated PNGs are retained locally in `<local-authoring-cache>/coastal-town/art-originals/`.
 
 ## Editable assembly
 

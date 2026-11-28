@@ -128,7 +128,7 @@ Focused checks:
   sound selection and non-repeating variants with no extra pitch jitter.
 - `npm run check:audio`: existing loop, replay and footstep behavior.
 
-Review at full render resolution as well as the normal game presentation. The
+Review at MAX/native, the normal game resolution. The
 reference is pose/timing guidance, not an assertion that our motion reconstructs
 the original game's renderer, physics, animation blending or effects.
 

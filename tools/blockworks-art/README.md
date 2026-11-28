@@ -12,8 +12,7 @@ clarification is binding: match foreground and nearby props; a single coherent
 skybox and shared mattes own distant scenery. Do not chase differences between
 generated distant castles, islands or rides.
 
-The task checkout is the durable ignored clone at
-`/Users/kiki/Documents/ChatGPT/Prototype Fork/.img2threejs/blockworks-haunted-park`.
+The task uses the local `blockworks-haunted-park` clone.
 The branch is `codex/blockworks-haunted-park`. The original checkout's unrelated
 uncommitted work must remain untouched.
 

@@ -72,7 +72,7 @@ ordinary Three.js image texture. Its source/hash/GPU audit is `loam-manifest.jso
    mip chains, fallbacks, budgets and the exact 25-task credit total.
 
 Source GLBs, signed responses, AO evidence and all two-angle model reviews stay
-in ignored `.img2threejs/treehouse-trials-v2/`. No generative credentials or signed
+in ignored `<local-authoring-cache>/treehouse-trials-v2/`. No generative credentials or signed
 download URLs are published. Source/reference atlas quality is reviewed before
 integration; the final level still requires all-scene browser composition QA.
 

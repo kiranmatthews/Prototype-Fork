@@ -6,9 +6,7 @@ wood paths can also be drawn with the pen tool.
 
 ## Systemic grindable edges
 
-Ordinary solid surface boundaries are grind candidates by default, matching
-Unity commits `7592cc7` and `12493a2`. Boxes expose all four transformed top
-edges. Mesh surfaces weld coincident split vertices to 0.1 mm, retain
+Unity commits `7592cc7` and `12493a2` supplied the boundary extraction. The game uses the local travel zone or level spine to select default grinds. An ordinary edge can be ridden in either direction. Edges within 15° of perpendicular in XZ are excluded. Boxes supply four transformed top edges for this test. Mesh surfaces weld coincident split vertices to 0.1 mm, retain
 sufficiently horizontal triangles, and expose only their outer topological
 boundaries. These generated paths are grind-catch geometry only: the original
 surface remains the sole collision body, so an edge never becomes a duplicate
@@ -22,7 +20,7 @@ the ice authoring helper preserves an explicit `edgeGrinding` choice.
 
 Set `"edgeGrinding": false` on a platform, ramp, wall, terrain, rock, metal
 block, or other eligible static surface to opt out. The editor exposes the same
-setting as **grindable edges**. Explicit rails, coping, crate-top runs and
+setting as **grindable edges**. Enabling it applies the travel-direction test to the surface. Explicit rails, coping, crate-top runs and
 boardwalk handrails are independent and remain available when surface edges
 are disabled. Moving decks, fallaway pads, phase pads, deployed spin bridges,
 switch-created decks and boardwalks now retain the same default. Their derived

@@ -13,7 +13,7 @@ separately billed OpenAI API calls. All four jobs succeeded; do not resubmit the
 submission journal and credit reservation. `prepare_models.py` preserves the
 original UVs and produces actual near/far meshes. `pack_models.py` packs the
 original atlases and writes the measured registration and provenance files.
-The raw downloaded GLBs remain in the ignored `.img2threejs/hollowwake/` directory.
+The raw downloaded GLBs remain in the ignored `<local-authoring-cache>/hollowwake/` directory.
 Preserve that directory separately before archiving this worktree.
 
 The original-UV Merchant Wreck slate, grotto floor and skylight sculptures are

@@ -62,6 +62,6 @@ Enemy patrols are bounded to their receiving surfaces. No enemy is placed direct
 - Both use the existing `sunnycliff`, `sunnyhibiscus`, `baytrunk`, `baycrown`, `bayvine` and `jungleleaf` assets. No new runtime media or model files are needed.
 - Permanent bonus floors become the parent's fitted `sunny-oak` woodpath decks with timber supports and rope rails. Switch-controlled surfaces retain their original groups and activation rules.
 - Rear garden islands and more distant sandstone stacks provide depth without blocking the side camera's view of high crates. Scenery never replaces a required bridge collider.
-- Review includes both normal presentation and MAX/native rendering, with console and failed-asset checks. No distance-based geometry replacement is introduced.
+- Review at MAX/native with console and failed-asset checks. No distance-based geometry replacement is introduced.
 
 Validation results and exact replay coverage are recorded separately in `docs/banana-bay/VALIDATION.md`; the release handoff lists immutable commits and any limits of that evidence.

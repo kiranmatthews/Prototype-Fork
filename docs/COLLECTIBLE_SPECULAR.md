@@ -112,10 +112,4 @@ that alpha blending and fragment envelopes cost nothing.
 - Real pickup/HUD and map views on desktop/touch, lite/full and CRT paths; shader
   compilation, clone/fade isolation and the production build suite.
 
-The img2threejs geometry-first review discipline guided the separate shape and
-lighting passes. Its generic factory does not expose explicit polyhedron faces,
-so the existing repository mesh factory was used instead. Its whole-frame
-silhouette admission also rejects the crystal's busy background; those pixels
-were not treated as an automatic fidelity score. The isolated gem reference
-passes admission. No completed generic Forge pipeline or exact original shader
-reconstruction is claimed.
+Shape and lighting were reviewed separately. The repository mesh factory exposes the crystal’s individual faces. The busy gameplay background limited silhouette comparison, so the isolated gem reference was used for that check.

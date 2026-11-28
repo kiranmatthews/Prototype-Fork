@@ -8,9 +8,9 @@ The chief, throne pavilion and conch brazier were generated from original OpenAI
 | Pavilion | 2,843 | 483,476 | 1024² diffuse JPEG |
 | Brazier | 1,562 | 188,640 | 512² diffuse JPEG |
 
-`rig_chief.py` fits 21 independent semantic bones to the actual generated chief surface. It preserves the source topology/UVs, measures the wide boots through welded surface connectivity, smooths skin boundaries across UV/normal seams and pins the complete boot surfaces. It adds model-specific arms, pincers, head/crown, legs and secondary skirt joints. The runtime uses shared editable elasticity profiles, independent segment deformation and a finite defeat settle. This is a custom fitted skin, not a successful provider auto-rig or a CharacterIR factory.
+`rig_chief.py` fits 21 independent semantic bones to the actual generated chief surface. It preserves the source topology/UVs, measures the wide boots through welded surface connectivity, smooths skin boundaries across UV/normal seams and pins the complete boot surfaces. It adds model-specific arms, pincers, head/crown, legs and secondary skirt joints. The runtime uses shared editable elasticity profiles, independent segment deformation and a finite defeat settle. The final skin uses this custom rig.
 
-`pack_models.py` compacts embedded textures and verifies every original accessor remains identical. `public/boss/*.provenance.json` records source/output hashes and measured budgets. Raw provider responses, signed URLs, task journals and full-size authoring models remain under ignored `.img2threejs/crab-chief/`.
+`pack_models.py` compacts embedded textures and verifies every original accessor remains identical. `public/boss/*.provenance.json` records source/output hashes and measured budgets. Raw provider responses, signed URLs, task journals and full-size authoring models remain under ignored `<local-authoring-cache>/crab-chief/`.
 
 Install the official `@meshy-ai/cli` or set `ENEMY_MESHY_CLI` to its `dist/index.js`, then use `meshy_jobs.py` for future task status/downloads. Authentication stays with the official CLI profile. Do not put any provider credential in a browser or published asset.
 

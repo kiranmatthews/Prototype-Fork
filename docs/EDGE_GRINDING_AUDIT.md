@@ -10,6 +10,8 @@ Scope is the live course registry, shared builders and published playable pack.
 Historical fixtures and frozen provenance/atlas exports retain their captured
 data; they are not silently rewritten as new live defaults.
 
+This audit records whole-surface settings as of October 2026. The current default selects edges by local travel direction. Boundaries within 15° of perpendicular in the horizontal plane are excluded. An explicit `edgeGrinding: false` disables automatic grinds on that surface.
+
 ## Corrected authoring families
 
 | Family | Restored behavior |
@@ -106,7 +108,7 @@ Reproduce with `tools/test-course-edge-policy.mjs`,
 `tools/test-edge-grinding-migration.mjs` and
 `tools/test-course-edges-browser.mjs <game URL>`. Supply `PLAYWRIGHT_MODULE`
 when Playwright comes from the bundled runtime. `EDGE_BROWSER_LEVELS` selects
-individual courses; `EDGE_BROWSER_MODE=full` runs only full-render checks.
+individual courses. Browser checks use MAX/native by default. Use `EDGE_BROWSER_MODE=lite` or `both` for a resolution-specific comparison.
 
 
 Rumblewater’s six checkpoint entrance ridges are deliberate exceptions: each

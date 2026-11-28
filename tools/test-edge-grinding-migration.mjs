@@ -21,14 +21,18 @@ await withSkateRuntime(async ({server})=>{
 
   // A deliberate editor save can match the old defaults exactly. Preserve
   // that new choice, including across export/import and cache revalidation.
+  const canonical=api.normalizeCustomLevelData(clone(legacy.data));
+  assert.ok(canonical);
+  // Crate layout has its own migration. Edge flags must survive it verbatim.
+  assert.deepEqual(canonical.components.map(c=>c.edgeGrinding),legacy.data.components.map(c=>c.edgeGrinding));
   api.saveUserLevel(clone(legacy));
   let edited=api.findLevel(legacy.id);
   assert.equal(edited.data.edgeGrindingRevision,1);
   assert.equal(api.isOverridden(legacy.id),true);
-  assert.deepEqual(edited.data.components,legacy.data.components);
+  assert.deepEqual(edited.data.components,canonical.components);
   const exported=JSON.stringify(api.getUserLevels());
   assert.equal(api.setUserLevels(JSON.parse(exported)),true);
-  edited=api.findLevel(legacy.id);assert.deepEqual(edited.data.components,legacy.data.components);
+  edited=api.findLevel(legacy.id);assert.deepEqual(edited.data.components,canonical.components);
   assert.equal(upgradeKnownEdgeDefaults(edited,builtin),null);
   for(const invalid of [0,2,'1',true])assert.equal(api.normalizeCustomLevelData({...legacy.data,edgeGrindingRevision:invalid}),null);
   api.restoreBuiltin(legacy.id);assert.equal(api.findLevel(legacy.id),builtin);

@@ -15,7 +15,7 @@ in [image-prompts.json](image-prompts.json) and
 Thirteen textured Meshy T2 jobs consumed **195 of the authorized 200 credits**.
 No credits were purchased. [tasks.json](tasks.json) records each provider task,
 actual charge, reference hash and downloaded source hash. Temporary provider
-responses and signed URLs stay in the ignored `.img2threejs/warehouse-art`
+responses and signed URLs stay in the ignored `<local-authoring-cache>/warehouse-art`
 authoring cache. Authentication remains with the existing official Meshy CLI.
 
 The kit contains broken factory windows, a crane hoist, fluorescent fixtures,
