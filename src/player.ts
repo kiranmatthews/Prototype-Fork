@@ -460,11 +460,11 @@ const SPIN_BRIDGE_SLING = {
   spin: 9.2,
   spinPerMetre: 0.3,
   spinJitter: 1.4, // (drawn only: no two throws tumble alike)
-  // The crash is the bank's to end. A tumbling body keeps 0.42 of each fall here (`ragBounce`) and most of
-  // its run, which from a throw this high is five bounces and ten metres: off the back of most banks. A body
-  // thrown by a bridge keeps less of both, at its first impacts only: one bounce to see, a second to hear.
-  bounce: 0.36,
-  carry: 0.42, // the share of his run along the ground that each impact leaves him
+  // The crash is the bank's to end. A tumbling body keeps most of its run at each impact, which from a throw
+  // this high is five bounces and ten metres: off the back of most banks. A body thrown by a bridge bounces as
+  // high as any other (`ragBounce`) and keeps a third of its run along the ground each time it hits: one bounce
+  // to see, a second to hear, and at rest within two metres of where it first came down.
+  carry: 0.33,
   // Where bail() will not make a body of him (a race stuns its rider instead), he is thrown as he was before:
   // an ordinary air, and what is left of the carry on landing, on his feet and on the board.
   landingRun: 3.5,
@@ -3190,7 +3190,7 @@ export class Player {
   /** For tests: a wipeout's tumble (radians a second), its rebounds and impacts so far, and whether a deck has been thrown from under him. */
   get ragdollDiagnostics(): { active: boolean; spin: number; rebounds: number; impacts: number; deckLoose: boolean; thrownByBridge: boolean } {
     return { active: this.ragActive, spin: this.ragActive ? this.ragAngVel.length() : 0, rebounds: this.ragBounces, impacts: this.ragImpacts,
-      deckLoose: this.looseBoard !== null, thrownByBridge: this.slingBail };
+      deckLoose: this.looseBoard !== null, thrownByBridge: this.bridgeThrowActive };
   }
   get ragdollWallImpactCount(): number { return this.ragWallImpacts; }
 
@@ -11130,9 +11130,9 @@ export class Player {
     this.noteRagdollGroundImpact();
     Player.RAG_IMPULSE.copy(BAIL_V).multiplyScalar(-1);
     const settleSpeed = Math.sqrt(TUNING.riseGravity * TUNING.fallGravity) * CONST.fixedStep + .01;
-    // (a body thrown by a spin bridge keeps less of its fall and of its run than any other: see SPIN_BRIDGE_SLING)
+    // (a body thrown by a spin bridge keeps less of its run along the ground than any other: see SPIN_BRIDGE_SLING)
     const thrown = this.slingAir;
-    const rebound = resolveBailGroundVelocity(BAIL_V, n, n.y > .6 ? thrown ? SPIN_BRIDGE_SLING.bounce : TUNING.ragBounce : 0, settleSpeed) > 0;
+    const rebound = resolveBailGroundVelocity(BAIL_V, n, n.y > .6 ? TUNING.ragBounce : 0, settleSpeed) > 0;
     if (thrown) {
       const off = BAIL_V.dot(n);
       BAIL_V.addScaledVector(n, -off).multiplyScalar(SPIN_BRIDGE_SLING.carry).addScaledVector(n, off);
