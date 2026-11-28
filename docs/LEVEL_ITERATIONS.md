@@ -14806,3 +14806,11 @@ sticky floor.
 - About 13 minutes from the checkpoint brief to local verification. Cinder Sanctum's authored level
   data compared equal before and after the change. Its placement checks accepted an empty checkpoint
   section and on-rail TNT and Nitro, and still caught an ordinary crate obstructing a rail.
+
+### 29 November 2026 · Gameplay bible and evidence split
+
+The authoring guide now contains the game rules, movement and component measurements, worked recipes
+and review checks. The companion footnotes hold the mapped precedents, measurement setup, audit
+tables and source index. Removed the original-language glossary and annotations. About ten minutes
+to the local document check, which verified 36 source maps, 19 unchanged code examples and the
+links between the two documents.
