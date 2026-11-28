@@ -31,7 +31,7 @@ balance from **981 to 861**. One initial parameter validation rejection created
 no task and consumed zero credits. Task handles, reference hashes, credit evidence,
 final asset hashes, triangle counts and texture budgets are in
 `public/treehouse-trials/provenance.json`. Signed API responses and source GLBs
-remain in ignored `.img2threejs/treehouse-trials/`.
+remain in ignored `<local-authoring-cache>/treehouse-trials/`.
 
 ## Reproduction
 

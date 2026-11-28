@@ -64,14 +64,12 @@ try {
   await page.screenshot({path:`${out}/${name}.png`});report.views.push({name,...stats});
   console.log('Reviewed MAX/native view:',name);
  }
- // Review normal 720p presentation with a fresh renderer and game camera.
- if(!normalOnly){
-  if(liveResize)await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(720));
-  else{await page.close();page=await openReviewPage(false);}
- }
- for(const [name,p] of [['shore-720',[4,2.4,13]],['play-aqueduct',[0,.1,-774]],['play-ascent',[83,13.3,-1360]]]){
+ // The ordinary game camera uses native resolution unless testing a fixed preset.
+ if(liveResize&&!normalOnly)await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(720));
+ const fixedReview=normalOnly||liveResize;
+ for(const [name,p] of [[fixedReview?'shore-720':'shore-game',[4,2.4,13]],['play-aqueduct',[0,.1,-774]],['play-ascent',[83,13.3,-1360]]]){
   await page.evaluate(({name,p})=>{const g=window.__game;
-   window.__reviewView=name==='shore-720'?{eye:[3,17,6],target:[4,0,40]}:null;
+   window.__reviewView=name.startsWith('shore-')?{eye:[3,17,6],target:[4,0,40]}:null;
    g.player.respawn(g.getLevel(),true,true,{position:g.player.pos.clone().fromArray(p),heading:g.player.pos.clone().set(p[0]>20?1:0,0,p[0]>20?0:-1)});},{name,p});
   await page.waitForTimeout(1800);
   report.normalViews.push(await page.evaluate(name=>{const g=window.__game;return{name,resolution:g.renderQualitySettings.regularResolution,frame:g.getRenderFrameStats(),glError:g.renderer.getContext().getError()};},name));
@@ -81,7 +79,7 @@ try {
  assert.match(report.stamp,/Codex\/sol fork/);
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.failedAssets,[]);
  assert.ok(report.views.every(v=>v.resolution==='max'&&v.grounded&&v.glError===0&&v.assetErrors.length===0));
- assert.ok(report.normalViews.every(v=>v.resolution===720&&v.glError===0));
+ assert.ok(report.normalViews.every(v=>v.resolution===(fixedReview?720:'max')&&v.glError===0));
  console.log('PASS Jungle polish gallery, clean console, assets and WebGL');
 }catch(error){report.failure=await page?.evaluate(()=>{const g=window.__game,p=g?.player;if(!p)return null;const l=g.getLevel();const ray=new p.raycaster.constructor(p.pos.clone().setY(20),p.pos.clone().set(0,-1,0));return{position:p.pos.toArray(),state:p.state,grounded:p.grounded,deaths:p.totalDeaths,blocked:g.gameFlow.blocksGameplay,ground:ray.intersectObjects(l.groundMeshes,false).slice(0,5).map(h=>({point:h.point.toArray(),name:h.object.name})),cove:l.captureData().components.find(c=>c.nm==='Jungle cove beach and seabed')?.p}}).catch(()=>null);await page?.screenshot({path:out+'/failure.png'}).catch(()=>{});throw error;
 }finally{await writeFile(out+'/gallery.json',JSON.stringify(report,null,2)+'\n');await browser.close();}

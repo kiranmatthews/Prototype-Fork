@@ -68,7 +68,7 @@ node tools/ghost-train-assets-v2/capture_proof.mjs
 Use the bundled Python with NumPy/Pillow for packing and measurements. The
 packing step chooses the successful texture-only table result when available.
 Original authoring GLBs and full-resolution atlases stay in ignored
-`.img2threejs/ghost-train-v2/`. `proof/` contains small standalone model images;
+`<local-authoring-cache>/ghost-train-v2/`. `proof/` contains small standalone model images;
 these are model review evidence. Actual gameplay camera evidence is produced
 by `tools/ghost-train-v2-browser.mjs`.
 

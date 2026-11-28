@@ -28,4 +28,4 @@ Original PS1 gameplay reviewed in [Vissar's complete walkthrough](https://www.yo
 
 ## Acceptance
 
-Use production player inputs only for continuous main and bonus journeys; report skating distance, actual grinds, moving-platform rides and bounce contacts, not only a gate flag. Review every set piece in normal and MAX/native full rendering. Test deliberate misses at low and high checkpoints, timer expiry/reset, bonus entry/failure/retry/return and the all-box denominator. Keep TUNING unchanged. Final handoff must explicitly supersede the first design and its old screenshots.
+Use production player inputs only for continuous main and bonus journeys; report skating distance, actual grinds, moving-platform rides and bounce contacts, not only a gate flag. Review every set piece at MAX/native. Test deliberate misses at low and high checkpoints, timer expiry/reset, bonus entry/failure/retry/return and the all-box denominator. Keep TUNING unchanged. Final handoff must explicitly supersede the first design and its old screenshots.

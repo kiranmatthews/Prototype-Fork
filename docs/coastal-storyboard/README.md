@@ -42,4 +42,4 @@ Deployment verified at 2026-10-13T09:14:08.969Z against commit `78903ea769185826
   console or asset errors. `deployment.json` records the exact checks.
 - Source and final asset files are in the chat's attached `coastal-storyboard`
   worktree. A separate original-asset backup is retained in the primary
-  checkout under `.img2threejs/coastal-storyboard-01a1331c/`.
+  checkout under `<local-authoring-cache>/coastal-storyboard-01a1331c/`.

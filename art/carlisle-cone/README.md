@@ -80,11 +80,7 @@ was reused; individual task IDs and actual costs are in the ledger.
 
 Seven focused pipeline tests pass, including no repeated generation on resume,
 refusing ambiguous interrupted submissions, and rejecting an unsuccessful rig
-check before paid rigging. The pinned img2threejs structural payload validator
-passes the legacy bind rig (23 joints, four influences maximum; its non-deforming
-source root is the only warning). The CharacterIR motion seed cannot represent
-scale channels; imported animation stays native to Three.js, and no complete
-CharacterIR/deformation-validation claim is made.
+check before paid rigging. The legacy bind rig passed its structural checks with 23 joints and at most four influences per vertex. Its non-deforming source root produced the only warning. Imported animation stays native to Three.js to preserve scale channels.
 
 All three complete cycles were rendered and recorded at 0°, 40° and 90°;
 31 additional poses per clip/view were checked for finite, changing transforms.
@@ -99,7 +95,7 @@ Request started 2026-10-29 12:11:43 UTC. First complete animated local preview:
 
 ## Local asset recovery
 
-Per `docs/TRIPO_CHARACTER_PIPELINE.md`, generated character GLBs remain local
+Per `docs/CHARACTER_ASSET_PIPELINE.md`, generated character GLBs remain local
 and ignored. The installed runtime is `public/props/carlisle-cone/cone.glb`.
 Raw outputs and seeds are under `tools/tripo-character/work/`. Source references,
 provenance, preparation code and review evidence are tracked. This entire

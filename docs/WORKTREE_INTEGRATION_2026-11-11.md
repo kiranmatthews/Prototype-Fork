@@ -32,12 +32,11 @@ authority. `npm run check:flame-heat` now exposes that existing test directly.
 removed those desert heat bands at the user's request. Their absence is intended;
 this recovery does not restore them.
 
-## Character authority and valid startup fixes
+## Character movement and startup fixes
 
-Claude's latest character movement/animation was explicitly designated as
-authoritative. The integration started from main `91fe4413`, containing Claude's
-idle, charge, skid, slide, low-pose, slam and ledge work. All authored movement,
-animation and tuning files remain unchanged by this recovery.
+The integration started from main `91fe4413`, which included the idle, charge,
+skid, slide, low-pose, slam and ledge work. The recovery preserved the movement,
+animation and tuning files from that revision.
 
 Two valid ordinary-game startup fixes from `d281ae70` are retained:
 
@@ -87,7 +86,7 @@ validation, not an unmerged animation implementation.
 | Original branch/work | Main evidence |
 | --- | --- |
 | Heatwaves / Dusty Road / rope bridge / enemy audit | `afb40ace`, `fa688e9d`, `db001d61`, `84fdb6b7`, `06efc419` are main ancestors |
-| Jump/skate release | `39788711` is a main ancestor; subsequent Claude motion remains authoritative |
+| Jump/skate release | `39788711` is a main ancestor. |
 | Ancient Gates marathon | `b7ef2149`, `f614fcb8`, `d8bea1a2`, `ca668910` |
 | Beach Street kite and course refinements | `48a89b22`, `422bb01b`, `0f892239`, `076b9a96` |
 | Banana Bay and surface verification | `a1cd3fd0`, `783e6cfe` |
@@ -108,9 +107,8 @@ validation, not an unmerged animation implementation.
 
 The shared Documents checkout remains dirty and based on `4e1a78b0`. It is
 preserved, not reset or staged. Clean task worktrees can follow the corrected
-mainline; original checkpoint/rescue refs remain recoverable. No historical
-branch is merged wholesale over Claude's current movement files or the current
-published level pack.
+mainline; original checkpoint/rescue refs remain recoverable. The integration
+preserved the movement files and published level pack from that revision of main.
 
 ## Recovery validation
 

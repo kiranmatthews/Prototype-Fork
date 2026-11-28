@@ -7,7 +7,7 @@ their current gameplay geometry and input camera path. The finale adds a present
 
 ## Execution and evidence
 
-The resumable state is `tools/blockworks-art/job.json`. The recorded phase controls resumption. The prior heartbeat is no longer registered in the app. The isolated checkout is `/Users/kiki/Documents/ChatGPT/Prototype Fork/.img2threejs/blockworks-haunted-park`
+The resumable state is `tools/blockworks-art/job.json`. The recorded phase controls resumption. The prior heartbeat is no longer registered in the app. The isolated checkout is the local `blockworks-haunted-park` worktree
 on `codex/blockworks-haunted-park`; the original working folder has unrelated
 uncommitted work. No publication is complete until the actual deployment is checked.
 

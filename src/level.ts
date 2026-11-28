@@ -886,7 +886,7 @@ export interface CustomComponent {
   // Slip only, 0.02..1: fraction of dry steering/braking/drive. Omitted = ICE_SURFACE.grip.
   iceGrip?: number;
   slipGravity?: number; // slippery surface only, 0..2: gravity-driven vector slide; omitted retains legacy ice
-  edgeGrinding?: boolean; // solid surface boundary grind paths (default true; false = explicit opt-out)
+  edgeGrinding?: boolean; // enable travel-aligned boundary grinds, or opt out for this surface
   ridgeGrinding?: boolean; // mesh: convex creases in the designated top are safe surface grinds
   flatShading?: boolean; // mesh: preserve crisp faces when untextured render vertices are shared
   grindTopTriangles?: number; // mesh / authored moving surface: leading triangles that form the actual deck; excludes decorative body strata from derived edges
@@ -2586,6 +2586,7 @@ export function newLaneCursor(): LaneCursor {
 // scratch for the per-frame translation of travelling rails and rope anchors
 // (update runs every frame — allocating a Vector3 in there is garbage churn)
 const MR_DELTA = new THREE.Vector3();
+const CROSSWISE_EDGE_DOT = Math.sin(Math.PI / 12); // within 15° of perpendicular in XZ
 const LANE_FREE_TRAVEL = 40;
 // What a bigger leap costs, per metre squared. The Slipstream's loop sits 26m
 // from the deck below it and 188m away along the spine: (188-40)^2 * 0.25 is
@@ -4621,6 +4622,7 @@ export class Level {
   private verticalLoopView:VerticalLoopView|null=null;
   get verticalLoopDiagnostics(){return this.verticalLoopView?.diagnostics??null;}
   private fallRecoveryCourse?: RaceCourse;
+  private surfaceEdgeRaceCourse?: RaceCourse;
 
   /** The lane proposes candidates; live floor collision confirms each catch.
    * A generous corridor includes banked road edges and wide landing courts. */
@@ -5842,7 +5844,11 @@ export class Level {
     if (!this.skateRace) this.placeSystemicEndNitroBang();
     if(!EDITOR_BUILD&&this.builtFromData)this.ropeBridges.bind(this.builtFromData,this.root,this.groundMeshes);
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
-    this.buildSystemicSurfaceEdgeRails(); // ordinary solid boundaries grind by default
+    // Legacy native slabs add inset curbs before the whole course is known.
+    // Apply the same travel test here once all zones and camera nodes exist.
+    this.rails = this.rails.filter(rail => !rail.object.userData.automaticCurb ||
+      this.edgeFollowsTravel(rail.points[0], rail.points[rail.points.length - 1]));
+    this.buildSystemicSurfaceEdgeRails();
     for(const edge of this.ropeBridges.edges){this.surfaceEdgeRails.push(edge.rail);this.surfaceEdgeOwners.set(edge.rail,edge.owner);}
     this.dressRails(); // every builder is done adding rails by now
     this.syncTrickPrimitives(new Set<DeckTrickKind>(), false);
@@ -6004,6 +6010,8 @@ export class Level {
   private dynamicSurfaceEdges: {
     mesh: THREE.Mesh; active: () => boolean; matrix: THREE.Matrix4;
     paths: { rail: Rail; local: THREE.Vector3[] }[];
+    boundaries: { local: SurfaceBoundaryEdge; eligible: boolean }[];
+    ridges: SurfaceBoundaryEdge[];
   }[] = [];
   private crateRunOf = new Map<Rail, Crate[]>();
   private crateRailsDirty = true;
@@ -6040,6 +6048,32 @@ export class Level {
     )
       return false;
     return true;
+  }
+
+  private edgeFollowsTravel(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) return false;
+    const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    const zone = this.zoneAt(x, z);
+    let along = dz;
+    if (zone) {
+      if (zone.dir === 'E' || zone.dir === 'W') along = dx;
+    } else {
+      const lane = this.laneDirAt(x, (a.y + b.y) / 2, z);
+      if (lane) along = dx * lane.x + dz * lane.z;
+      else {
+        const line = (this.skateRace ?? this.railNavigation)?.line;
+        if (line && line.length >= 2) {
+          const course = this.surfaceEdgeRaceCourse ??= new RaceCourse(line);
+          const at = this.edgeCourseScratch.set(x, (a.y + b.y) / 2, z);
+          const tangent = course.tangent(course.project(at).s, at);
+          const horizontal = Math.hypot(tangent.x, tangent.z);
+          if (horizontal > 1e-6) along = (dx * tangent.x + dz * tangent.z) / horizontal;
+        }
+      }
+    }
+    return Math.abs(along) > length * (CROSSWISE_EDGE_DOT + 1e-8);
   }
 
   private systemicEdgeAlreadyAuthored(
@@ -6106,11 +6140,11 @@ export class Level {
               mesh.userData.vertComp) as CustomComponent | undefined)
           : this.builtFromData?.components[componentIndex];
       if (!this.componentEdgeGrinding(component)) continue;
+      const boundaries = surfaceBoundaryEdges(mesh);
+      const ridges = component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : [];
+      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b));
       const edges: SurfaceBoundaryEdge[] = [];
-      for (const [rawStart, rawEnd] of [
-        ...surfaceBoundaryEdges(mesh),
-        ...(component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : []),
-      ]) {
+      for (const [rawStart, rawEnd] of [...boundaries.filter((_, i) => eligible[i]), ...ridges]) {
         const start = rawStart.clone();
         const end = rawEnd.clone();
         start.y += 0.05;
@@ -6128,9 +6162,13 @@ export class Level {
         return rail;
       });
       const active = dynamic.get(mesh);
-      if (active && paths.length) {
+      if (active && (boundaries.length || paths.length)) {
         const inverse = mesh.matrixWorld.clone().invert();
-        this.dynamicSurfaceEdges.push({ mesh, active, matrix: mesh.matrixWorld.clone(), paths: paths.map(rail => {
+        const localEdge = ([a,b]: SurfaceBoundaryEdge): SurfaceBoundaryEdge =>
+          [a.clone().applyMatrix4(inverse), b.clone().applyMatrix4(inverse)];
+        this.dynamicSurfaceEdges.push({ mesh, active, matrix: mesh.matrixWorld.clone(),
+          boundaries: boundaries.map((edge, i) => ({ local: localEdge(edge), eligible: eligible[i] })),
+          ridges: ridges.map(localEdge), paths: paths.map(rail => {
           rail.grindable = active();
           return { rail, local: rail.points.map(point => {
             const local = point.clone(); local.y -= .05; return local.applyMatrix4(inverse);
@@ -6149,9 +6187,41 @@ export class Level {
   }
 
   private syncSurfaceEdgeRails(): void {
+    let topologyChanged = false;
     for (const binding of this.dynamicSurfaceEdges) {
       binding.mesh.updateWorldMatrix(true, false);
-      const moved = !binding.matrix.equals(binding.mesh.matrixWorld), active = binding.active();
+      const world = binding.mesh.matrixWorld;
+      const moved = !binding.matrix.equals(world), active = binding.active();
+      if (moved && binding.boundaries.length) {
+        const a = this.edgeStartScratch, b = this.edgeEndScratch;
+        let changed = false;
+        for (const boundary of binding.boundaries) {
+          const eligible = this.edgeFollowsTravel(
+            a.copy(boundary.local[0]).applyMatrix4(world), b.copy(boundary.local[1]).applyMatrix4(world));
+          if (eligible !== boundary.eligible) { boundary.eligible = eligible; changed = true; }
+        }
+        if (changed) {
+          const edges = binding.boundaries.filter(edge => edge.eligible).map(edge => edge.local);
+          const previous = new Set(binding.paths);
+          binding.paths = joinSurfaceBoundaryEdges([...edges, ...binding.ridges]).map(local => {
+            // A mover can cross into a different travel zone. Keep riders on
+            // surviving paths when a different part of the rim changes.
+            const kept = binding.paths.find(path => path.local.length === local.length &&
+              path.local.every((p, i) => p.distanceToSquared(local[i]) < 1e-12));
+            if (kept) { previous.delete(kept); return kept; }
+            const rail = new Rail(local.map(p => p.clone().applyMatrix4(world)), false);
+            this.surfaceEdgeRails.push(rail);
+            this.surfaceEdgeOwners.set(rail, binding.mesh);
+            return { rail, local };
+          });
+          for (const { rail } of previous) {
+            rail.grindable = false;
+            this.surfaceEdgeOwners.delete(rail);
+            this.surfaceEdgeRails.splice(this.surfaceEdgeRails.indexOf(rail), 1);
+          }
+          topologyChanged = true;
+        }
+      }
       for (const { rail, local } of binding.paths) {
         rail.grindable = active;
         if (!moved) continue;
@@ -6162,7 +6232,12 @@ export class Level {
       }
       if (moved) binding.matrix.copy(binding.mesh.matrixWorld);
     }
+    if (topologyChanged) this.refreshGrindRailList();
   }
+
+  private readonly edgeStartScratch = new THREE.Vector3();
+  private readonly edgeEndScratch = new THREE.Vector3();
+  private readonly edgeCourseScratch = new THREE.Vector3();
 
   private rebuildCrateRails(): void {
     this.crateRailsDirty = false;
@@ -6275,6 +6350,10 @@ export class Level {
           this.addCrateRails(run, axis, cross, S, live);
       }
     }
+    this.refreshGrindRailList();
+  }
+
+  private refreshGrindRailList(): void {
     this.grindRailList = this.rails.concat(
       this.surfaceEdgeRails,
       this.crateRails,
@@ -17733,6 +17812,7 @@ export class Level {
         ],
         false,
       );
+      rail.object.userData.automaticCurb = true;
       this.rails.push(rail);
     }
   }

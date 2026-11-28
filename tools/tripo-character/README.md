@@ -1,19 +1,6 @@
 # Tripo character adapter
 
-This directory pins the official `tripo-cli` and composes its documented character workflow for img2threejs:
-
-```text
-image
-  → Tripo P1/H3.1 model
-  → rig-check
-  → v1 humanoid Mixamo rig
-  → selected in-place biped motions
-  → downloaded GLB
-  → img2threejs GLB probe + rig-payload validator
-  → CharacterIR authoring seed
-```
-
-The Tripo CLI owns authentication, task polling, retries, credit handling, and downloads. `tripo_character.py` does not duplicate that logic; it feeds each successful CLI JSON result into the next official CLI command and records hashes/provenance.
+Use this adapter for a character brief using Tripo. It runs image-to-model generation, rig-check, humanoid rigging and selected in-place motions through the official blocking CLI. The CLI handles authentication, polling, retries, credits and downloads. The adapter records hashes and task provenance. For provider choice and the shared rig review, see the [character asset pipeline](../../docs/CHARACTER_ASSET_PIPELINE.md).
 
 ## One-time setup
 
@@ -30,7 +17,7 @@ python3 tools/tripo-character/tripo_character.py doctor
 
 The login command prints a Tripo verification URL and one-time code. The human must sign in, confirm that the browser code matches the terminal, and authorize it. Never paste an API key into chat or commit one. China-mainland accounts use `--region cn`.
 
-`doctor` checks the official CLI authentication/network/balance plus the two pinned submodules and a Python 3.11–3.12 runtime with NumPy/Pillow for img2threejs's GLB surface pipeline.
+`doctor` checks the local CLI, authentication, network, balance and prerequisites for export inspection.
 
 ## Plan without spending credits
 
@@ -56,22 +43,9 @@ python3 tools/tripo-character/tripo_character.py generate \
   --animation preset:biped:victory_celebration
 ```
 
-The default rig is `v1.0-20240301`, `biped`, Mixamo naming, GLB output. That humanoid rig exposes the 90+ biped preset family used for Warrior-like authored actions. Use `tripo-v3.1` only when the higher surface fidelity justifies a much heavier reference mesh. Tripo accepts at most five animations in one retarget batch.
+The default rig is `v1.0-20240301`, `biped`, Mixamo naming, GLB output. This humanoid rig supports the biped preset family. Choose a face limit within the project’s triangle budget and verify the exported mesh. Tripo accepts at most five animations in one retarget batch.
 
-The command is blocking and can take several minutes. Do not stop it after seeing a task ID. On success the output contains:
-
-- `workflow-manifest.json` — source hash, sanitized commands, task results, local file hashes, and provenance boundary;
-- `img2threejs/surface-glb-probe.json` — unrigged surface inventory;
-- `img2threejs/rigged-glb-probe.json` — skin/animation inventory;
-- `img2threejs/characterir-seed/rig-payload.json` — img2threejs structural gate payload;
-- `img2threejs/characterir-seed/characterir-authoring-seed.json` — semantic skeleton/action evidence seed;
-- `img2threejs/characterir-seed/glb-rig-report.json` — mappings, unsupported channels, and remaining authoring work.
-
-All generated work and credentials are gitignored.
-
-## Important boundary
-
-A Tripo GLB can be shipped directly as an external generative asset, or used as evidence for a code-native img2threejs character. Those are different deliverables. The latter still requires the GLB build, polish, and animation gates documented in `vendor/img2threejs/docs/GLB_CHARACTER_*.md`; a generated seed is not a completed CharacterIR rig.
+The command is blocking and can take several minutes. Do not stop it after seeing a task ID. Read `workflow-manifest.json` in the output directory for source and export hashes, sanitized commands and task results. Keep working exports and credentials local. Review each complete motion cycle in the game before approving the rig.
 
 ## Inspect a paid stage before continuing
 

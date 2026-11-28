@@ -45,7 +45,7 @@ tail has a documented small collision-envelope overhang. The turtle's internal
 lining closes source leg-socket cavities exposed by its walk.
 
 Raw provider responses, original GLBs, FBXs and authoring renders stay in ignored
-`.img2threejs/enemies/`. No credentials or signed provider URLs are shipped.
+`<local-authoring-cache>/enemies/`. No credentials or signed provider URLs are shipped.
 
 ## Runtime
 

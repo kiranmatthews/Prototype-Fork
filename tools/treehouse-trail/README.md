@@ -47,7 +47,7 @@ belong in arguments, the repository, browser storage, or public assets.
    audit into the public-safe provenance file.
 
 Raw tasks, signed download URLs, full-resolution GLBs, and review renders
-stay in `.img2threejs/treehouse-trail/`. Final artwork stays in
+stay in `<local-authoring-cache>/treehouse-trail/`. Final artwork stays in
 `public/treehouse-trail/` and the isolated authoring references stay here.
 
 ## Level composition and painted layers

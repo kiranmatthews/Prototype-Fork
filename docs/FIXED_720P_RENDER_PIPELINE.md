@@ -1,13 +1,12 @@
 # Fixed-resolution presentation pipeline
 
-The **RENDER** panel controls a two-resolution presentation path. Its shipped
-default is **720p input → 1× output → fixed 60 FPS**. The game's Options
+The **RENDER** panel controls a two-resolution presentation path. New sessions and Settings reset use **MAX/native** at the viewport’s device pixel ratio (capped at 2), with the 60 FPS limiter enabled. A saved resolution choice takes precedence. The game's Options
 presets (480P, 720P, 1080P) always set both input and output to the named
 physical short edge, with pixel ratio 1 on desktop and touch devices.
 
 ## Resolution graph
 
-For a 16:9 viewport the default graph is:
+A 16:9 viewport with the optional 720p preset uses this graph.
 
 ```text
 World + ocean reflection/refraction + SMAA + optional LOOK bloom/grade

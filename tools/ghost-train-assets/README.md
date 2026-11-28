@@ -10,7 +10,7 @@ The official Meshy CLI owns authentication, transport and task journaling.
 `tasks.json` reserves a stable operation before each submission, records task
 IDs and final provider credit usage, and never contains an API key. All
 expiring signed URLs and full authoring outputs stay in ignored
-`.img2threejs/ghost-train/`.
+`<local-authoring-cache>/ghost-train/`.
 
 ```sh
 python3 tools/ghost-train-assets/meshy_jobs.py preview castle-arch

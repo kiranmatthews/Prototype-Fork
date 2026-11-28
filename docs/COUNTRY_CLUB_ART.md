@@ -32,7 +32,7 @@ Two small shared fixes were necessary: rotate the starting grid with the course 
 
 Meshy spent **45 of 300 authorized existing credits**: 15 on the umbrella pine and 30 on the oak. Runtime manifests retain source hashes and measured bounds. The models use original near geometry and UVs; a separate reduced far mesh and JPEG atlas packing reduce runtime transfer.
 
-The temporary slow-network policy now keeps completed changes and validation local. Defer every push, upload and deployment until the user says the network is good again. Keep the original PNG mockups, intermediate screenshots, reference images and downloaded source GLBs local for now. Do not re-upload them or run new remote asset jobs merely to duplicate existing evidence. Authoring references remain in this task worktree's `tools/country-club-assets/references/` and `.img2threejs/country-club-art/`.
+The temporary slow-network policy now keeps completed changes and validation local. Defer every push, upload and deployment until the user says the network is good again. Keep the original PNG mockups, intermediate screenshots, reference images and downloaded source GLBs local for now. Do not re-upload them or run new remote asset jobs merely to duplicate existing evidence. Authoring references remain in this task worktree's `tools/country-club-assets/references/` and `<local-authoring-cache>/country-club-art/`.
 
 Prompt-to-first complete full-render proof: **479.6 minutes** by UTC wall timestamps (2026-10-17 10:18:47 to 18:18:22). Release integration and the later resume/publish request followed.
 

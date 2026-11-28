@@ -27,11 +27,11 @@ Use `docs/LEVEL_ITERATIONS.md` for the log. Keep one brief per commit where prac
 
 ## Authoring routes
 
-The quickest route is the source-owned data level in `src/levels/codex-lab.ts`. It stays small enough to edit directly, hot reloads through Vite, and uses the same component pipeline as the in-game editor. The component contract is documented directly above `CustomComponent` in `src/level.ts`. Use the shared runtime only when the level needs a primitive the format cannot express.
+The experiment used the source-owned level in `src/levels/codex-lab.ts`. It hot reloaded through Vite and used the same component pipeline as the in-game editor. The component contract is documented directly above `CustomComponent` in `src/level.ts`. Use the shared runtime only when the level needs a primitive the format cannot express.
 
 Useful entry points:
 
-- `src/levels/codex-lab.ts` — default surface for timed geometry briefs.
+- `src/levels/codex-lab.ts` — level used for the original timed geometry briefs.
 - `public/levels.json` — synced published editor snapshot and established levels.
 - `src/level.ts` — component schema, builders, collision surfaces, built-in courses.
 - `src/editor.ts` — in-browser geometry editor.

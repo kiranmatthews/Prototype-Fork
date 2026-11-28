@@ -1790,7 +1790,7 @@ standing jumps were not measured and travel less.
 | Coyote time | 0.28 s after leaving an edge (`coyoteTime`) | ≈ 2.5 m of travel at run speed, ≈ 3.4 m at cruise: a late press still jumps, so a take-off edge is not a precision test |
 | Edge catch | rolling or skating off a lethal edge slower than 6 m/s teeters at the brink (`teeterCatchSpeed`) | slow players are protected at every lethal edge; fast ones are not |
 | Ledge grab | in the air: lips up to 2.4 m above the feet, held up to 6 s (`ledgeReach`, `ledgeGrabTime`), and only where there is room to hang: no ground to stand on within the skater's standing reach (2.55 m, feet to raised fingertips) under the lip. From the ground: only a lip above that reach, which the default reach never is | a jump that falls short of a platform *top* still catches its lip when the drop under it is more than 2.55 m; a lower lip is never hung from (he would be standing on the floor), so a step is jumped clean or bumped and is never a way to stop a board. A tap jump rises 2.1 m and a held one 2.7 m: a wall of 2.1–2.55 m takes the held jump. Platforms and walls only, never crate tops; a vert's lip is caught at any height (XV.16) |
-| Edge grinding | platform and road edges grind by default; rail snap radius 2.1 m (`railSnapDistance`) | a skater who comes up short can save the jump on the far edge's lip, and an edge on the line is always a grind option |
+| Edge grinding | edges along local travel grind by default in either direction, excluding those within 15° of perpendicular in XZ. Rail snap radius is 2.1 m (`railSnapDistance`) | an exposed side lip along the landing can save a short jump |
 
 ### XV.4 The board against single crates (measured)
 
@@ -2358,25 +2358,20 @@ Three engine facts drive every pattern here:
   18 m/s takes ≈ 0.7 s and ≈ 10 m, cruise to 23 m/s ≈ 1.2 s and ≈ 21 m.
 - **Recipe.** Gap 10.5–12 m edge to edge (9–10.5 u), level take-off and landing. A straight,
   empty run-up of ≥ 30 m in clear view, with nothing else to do on it. Landing ≥ 6 m deep and
-  ≥ 5 m wide. The far lip is a grindable edge (XVII.2). Put the gap where a crash costs only the
+  ≥ 5 m wide. Leave a grindable side lip along the direction of travel (XVII.2). Put the gap where a crash costs only the
   approach: a checkpoint ≤ 1 beat (XV.12) before the run-up.
 - **Wrong.** Under 9.5 m the gap is not a check; over 13.5 m it is impossible. A hazard on the
   run-up makes two demands at once. A run-up that turns hides the gap until it is too late to charge.
 - **Verify.** In the browser, ride the gap at cruise without charging: it must fail (or catch the
   lip). Charge from the run-up start: it must clear with ≥ 1 m to spare.
 
-### XVII.2 Edge save — the landing lip is a grind
+### XVII.2 Edge save — a side lip along the landing
 
 - **Precedent.** Crash's generosity is in the failure, not the layout: Turtle Woods punishes its
   first gaps with time, not lives; Crash 4's landing shadow makes landings readable. Snow Go and
   Hang Eight put checkpoints on wide fixed floors, never on timed footing.
-- **Engine.** Platform and road edges grind by default; the grind snap radius is 2.1 m; a lip up to
-  2.4 m above the feet is grabbed out of a jump on foot (never by walking into it). A skater who comes
-  up short and presses Grind catches the near edge of the landing.
-- **Recipe.** Make the landing's near edge a clean straight lip at least 6 m long along travel
-  (perpendicular gaps give a short lip; a gap crossed at an angle gives a long one). Keep that edge
-  free of crates and walls. Use `edgeGrinding: false` only for a deliberate exception such as a
-  slippery or burning surface, and say why in the level notes.
+- **Engine.** Compare each ordinary platform or road edge with the local level spine or travel zone in the horizontal plane. Edges along travel grind in either direction. Exclude edges within 15° of perpendicular. The grind snap radius is 2.1 m. A player jumping on foot can grab a lip up to 2.4 m above their feet.
+- **Recipe.** Give the landing an exposed side lip at least 6 m long along travel. Put it within snap range of a slightly short approach and keep it clear of crates and walls. An explicitly placed rail can author a crosswise grind. Use `edgeGrinding: false` for a deliberate whole-surface exception. Slippery traction does not change eligibility.
 - **Wrong.** A landing flush with a wall, or an edge cluttered with decor, removes the save. A
   landing lip lower than the take-off by more than ≈ 2 m makes the save invisible.
 - **Verify.** Jump the gap 1–2 m short on purpose and press Grind: the rider must catch the lip
@@ -2720,7 +2715,7 @@ range.
 5. **Re-place enemies on the ladder**: debut each kind on roomy ground away from lethal edges, then
    move it to a take-off, then a landing, then between hazards; use `yaw: 90` for along-lane patrols.
 6. **Build board speed checks deliberately**: a visible 30 m charge lane before every board-only gap,
-   and a grindable landing lip (XVII.1–XVII.2).
+   and a grindable side lip along travel (XVII.1–XVII.2).
 7. **Audit the 19 unaided impossible gaps** in the browser and fix the route or add the aid.
 8. **Add chokes** (1–2 crates wide, a few seconds long) before mode changes and in finales.
 
@@ -2735,8 +2730,7 @@ bouncy, metalbounce, metal, tnt, nitro, bang, nitrobang`; `outline:true` makes i
 and touching formations are enlarged ×1.2 about their own centre at build time — so an authored row
 of six (5.76 m) builds 6.91 m long, and pits sized for a bridge must use the enlarged length.
 Corridors run toward −Z; the floor top is `y = 0` in these snippets. Every recipe ends with the
-check it must pass; no recipe is finished until that check has been run in the browser (`/?lite`,
-then one full-render pass).
+check it must pass; no recipe is finished until that check has been run in the full game at MAX/native.
 
 ### XIX.1 Crate recipes
 
@@ -3021,7 +3015,7 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
 - [ ] `node tools/crate-placement-report.mjs --levels <id> --json <scratch>/crates.json --md <scratch>/crates.md`
   (without `--json` and `--md` it overwrites the committed audit) shows mean cluster size ≥ 2.5, single
   crates ≤ 20 % of counted crates, no section without crates, no arrow without a target.
-- [ ] `npm run check:levels`, `npm run build`, and a browser pass (`/?lite` + one full render) with
+- [ ] `npm run check:levels`, `npm run build`, and a full-render browser pass at MAX/native with
   no console errors; checkpoint restore tested after every irreversible crate puzzle.
 
 **Per gap**
@@ -3030,8 +3024,7 @@ Run per cluster, gap, hazard, enemy, section and level. A level fails review on 
   legitimate speed.
 - [ ] Its difficulty is named: the coupling (landing occupant, cycle, footing timer, pursuer, low ceiling,
   speed demand), or why it is a step or plain gap. Width is not the only dial (law 13).
-- [ ] Landing depth fits the role: coupled 2.5–4.5 m, teaching ≥ 6 m, checkpoint floor ≥ 6 m; the landing
-  lip grinds unless it is a stated exception (XVII.2).
+- [ ] Landing depth fits the role: coupled 2.5–4.5 m, teaching ≥ 6 m, checkpoint floor ≥ 6 m; a planned grind save has a clear side lip along travel (XVII.2).
 - [ ] Committed jumps have run-up: ≥ 3.5 m of flat floor on foot; ≥ 30 m of clear straight before a board
   charge gap (XVII.1).
 - [ ] Failure costs what is intended (death, lower route, bonus exit, delay), and respawn returns the player

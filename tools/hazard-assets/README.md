@@ -6,7 +6,7 @@ The weight is 3,600 triangles nearby and 900 at distance. Each instanced chain l
 
 Original built-in ImageGen references: [weight](references/iron-weight.png), [link](references/iron-link.png). The complete final prompts and saved output paths are in [prompts.json](prompts.json). Meshy task IDs, source hashes and costs are in the two `*-task.json` ledgers. Two models cost 30 Meshy credits total; the crusher reuses the already-generated asset.
 
-Reproduce with the official Meshy CLI selected by `MESHY_CLI`: run `generate.py iron-weight iron-link`, then Blender in background mode with `prepare.py -- iron-weight iron-link`, then `pack.py iron-weight iron-link`. The operation ledger prevents duplicate generation on resume. Raw downloads and signed responses stay in ignored `.img2threejs/hazards/`.
+Reproduce with the official Meshy CLI selected by `MESHY_CLI`: run `generate.py iron-weight iron-link`, then Blender in background mode with `prepare.py -- iron-weight iron-link`, then `pack.py iron-weight iron-link`. The operation ledger prevents duplicate generation on resume. Raw downloads and signed responses stay in ignored `<local-authoring-cache>/hazards/`.
 
 Runtime: [hazardVisuals.ts](../../src/hazardVisuals.ts). Assets share the established scenery cache, use automatic near/far LODs, keep visible fallbacks during loading and release their leases with the level. Their meshes explicitly opt out of scenery collision.
 

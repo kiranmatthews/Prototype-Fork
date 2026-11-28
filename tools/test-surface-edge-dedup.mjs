@@ -11,7 +11,7 @@ await withSkateRuntime(async({server,THREE,Level})=>{
  const crossing=rail([[0,0,-8],[0,0,8]]);
  const pointRail=rail([[0,0,0],[0,0,0]]);
  const covered=(authored,surface,start,end)=>Level.prototype.systemicEdgeAlreadyAuthored.call(
-  {rails:authored,surfaceEdgeRails:surface},vector(start),vector(end));
+  Level.prototype,vector(start),vector(end),[...authored,...surface]);
  const cases=[
   ['empty',[],[],[-3,0,0],[3,0,0],false],
   ['authored straight',[straight],[],[-3,0,0],[3,0,0],true],

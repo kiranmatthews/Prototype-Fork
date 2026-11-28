@@ -10,6 +10,8 @@ Scope is the live course registry, shared builders and published playable pack.
 Historical fixtures and frozen provenance/atlas exports retain their captured
 data; they are not silently rewritten as new live defaults.
 
+This audit records whole-surface settings as of October 2026. The current default selects edges by local travel direction. Boundaries within 15° of perpendicular in the horizontal plane are excluded. An explicit `edgeGrinding: false` disables automatic grinds on that surface.
+
 ## Corrected authoring families
 
 | Family | Restored behavior |

@@ -15,5 +15,5 @@ Runtime links to the existing Custard Creek moss-boulder asset for every
 crusher; see ../custard-creek/PROVENANCE.txt for its original provenance.
 
 References, prompts, task ledger, preparation and packing scripts:
-tools/hazard-assets/. Private source downloads are in ignored .img2threejs/.
+tools/hazard-assets/. Private source downloads are in the local authoring cache.
 See each *-manifest.json for hashes, bounds and geometry counts.

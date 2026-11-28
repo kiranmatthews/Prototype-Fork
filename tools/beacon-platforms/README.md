@@ -37,4 +37,4 @@ The reviewed day/night and in-game captures are in `docs/beacon-platforms/`.
 The earlier generation prompts, references, task ledger and generation scripts
 remain as authoring history only. Neither Meshy pair is shipped or loaded.
 Original downloads and the rejected packed models are retained in ignored
-`.img2threejs/beacon-platforms/`; the prior Git commit also preserves them.
+`<local-authoring-cache>/beacon-platforms/`; the prior Git commit also preserves them.

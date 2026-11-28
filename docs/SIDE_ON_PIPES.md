@@ -201,7 +201,7 @@ coping, dropped straight into, or flown off.
 - **Float a `!` on the hang line** (0.08 m inside the lip) and out of on-foot reach, over the lip the
   held-right rider only visits on the swing back. A reward meant for an air that is *ridden* hangs
   1.2 m inside the lip instead.
-- **Every climb is on foot and every stage of it is a different tool.** Debut each tool alone over safe
+- **Side Pipe Lab’s on-foot climb teaches one tool at each stage.** Debut each tool alone over safe
   ground or beside a fixed floor to watch it from, then give it a partner: the lift over a drop, the
   ferry with an enemy at its landing, the crusher pair with a crab behind it.
 - **A checkpoint stands before each lethal stretch**, not only before each pipe: the falling stairs and

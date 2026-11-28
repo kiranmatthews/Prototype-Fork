@@ -10,6 +10,6 @@ publication retains the conservative Meshy attribution basis, CC BY 4.0:
 https://creativecommons.org/licenses/by/4.0/
 
 The original authoring sources and provider responses remain in the ignored
-.img2threejs/carlisle-coast directory. Exact task handles, consumed credits,
+local Carlisle Coast authoring directory. Exact task handles, consumed credits,
 reference/source hashes and packed geometry/texture budgets are recorded in
 provenance.json. No credentials or signed download links are published.

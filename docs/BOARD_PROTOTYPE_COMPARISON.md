@@ -109,9 +109,7 @@ Raw samples: [board-prototype-cpu.json](performance/board-prototype-cpu.json).
 
 The original renders directly, with browser-buffer MSAA and DOM HUD. The fork's
 fixed-resolution path uses HDR composer targets, four SMAA fullscreen draws,
-canvas HUD composition and output transfer. Its desktop default is 720p input
-with 2× output. Touch presentation already forces output to 1×, so removing the
-desktop multiplier would not fix the reported phone problem.
+canvas HUD composition and output transfer. This comparison measured the former desktop default of 720p input with 2× output. Touch used 1× output during the comparison. Fresh sessions now start at MAX/native.
 
 When enabled, the full CRT graph adds substantial intermediate/history storage
 and fullscreen passes. CRT is disabled in factory settings; it is not the cause

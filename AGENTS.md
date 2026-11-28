@@ -4,7 +4,7 @@ This is the Codex/sol browser game prototype. It combines corridor platforming w
 
 ## Fast path
 
-1. Use `src/levels/codex-lab.ts` for timed geometry briefs. It is a small source-owned data level, hot reloads cleanly, and uses the same component pipeline as the in-game editor.
+1. Use the geometry brief to choose which level to create or edit.
 2. Before placing, moving or reviewing crates, platforms, gaps, hazards or enemies, read `docs/GAMEPLAY_DESIGN_BIBLE.md`: its laws (Part 0) and review checklist (Part XX) apply to every layout, and Part XV gives this engine's measured reach, jump and ollie ranges, gap-width bands, smash and grind rules, and enemy and hazard timings. Read the `CustomComponent` contract in `src/level.ts` before introducing a component shape. Prefer existing primitives (`platform`, `ramp`, `terrain`, `vertramp`, `rail`, `wall`, `pit`, `crate`, `checkpoint`, `gate`, `camnode`, and `decor`) over new engine systems.
 3. Put geometry in level data when possible. Change `src/level.ts` only when the shared toolkit cannot express the brief. Level sources in `src/levels/` are the only published copy: the game no longer downloads or syncs a level pack. `public/levels.json` is a frozen snapshot that some older tools still read as test data; do not update it, and point new tools at the level sources.
 4. Run only focused checks relevant to the change (`npm run check:levels` after editing level data) and `npm run build` before handoff. Build type-checks, bundles and prepares the release assets. Normal Pages publishing runs install → build → release-size check → deploy; keep specialized regression suites out of that path. Run the full suite (`npm run check:all`) only when the user explicitly asks. Smoke-test the affected feature in a real browser and check the console for errors; do not rerun unrelated level or system audits for each release.
@@ -27,45 +27,36 @@ as ended when that batch is done.
 - Shared runtime files change often. Merge level sources with care; never
   overwrite another chat's level edits with an older branch's copy.
 - Respect any publication hold the user places on a branch until they lift it.
-- Character movement/animation authority: the user designated Claude's
-  `91fe4413` (11 November 2026) as the current baseline. Preserve it and later
-  mainline animation work when integrating older jump/skate experiments.
-  See `docs/WORKTREE_INTEGRATION_2026-11-11.md` for the audited branch history.
 - `docs/RELEASE_COORDINATION.md` records two one-off coordinated batches
   (October and November 2026). It is history, not current instructions.
 
 ## Guardrails
 
-- **Tripo: SMART MESH ALWAYS. Never use HD Model or Ultra Mesh for game assets.** Use the owner's Tripo account and its credit balance for modelling and rigging in every chat: new props, architecture pieces, enemy skins and rigged characters are generated there rather than box-built or substituted. Use the Tripo web app's plan credits. Set and inspect the polygon budget before submitting each component: **30,000 triangles is the absolute maximum per model.** Use only the detail the piece needs: small props such as a pizza slice should be around 5,000 or fewer, and simpler pieces can be much lower. Verify exported triangle counts before integration. Build simple rectangles, walls, frames, transparent doors and glass manually. Generate complex pieces separately, and run every modelling reference through a Crash 4 aesthetic imagegen pass first. These explicit asset-authoring budgets take precedence over preserving an accidentally generated oversized mesh; retain the final approved geometry at all viewing distances.
+- **Use Tripo or Meshy for modelling and rigging.** Follow the tool named in the brief. When either tool is suitable, use the one available on the owner’s account. On Tripo, use Smart Mesh and the web app’s plan credits. On Meshy, select smart topology and set the target polygon budget. Generate complex props, architecture pieces, enemy skins and characters as separate assets. Build simple rectangles, walls, frames, transparent doors and glass by hand. Use a Crash 4 aesthetic imagegen pass for each modelling reference. Set the budget before generation and check the exported triangle count before integration. **30,000 triangles is the maximum per model.** A small prop such as a pizza slice should use about 5,000 or fewer. Keep the approved geometry at every viewing distance.
 
 - World units are approximately metres; Three.js is right-handed, Y-up, and the normal corridor direction is negative Z.
 - `platform.p` is its centre; its top is `p.y + s.y / 2`. Spawn slightly above supported ground. Ramps rise from +Z toward -Z before yaw, and a rail at yaw `0` runs along Z.
 - Every published level needs one `gate`, a reachable spawn, and `killY` below its playable geometry.
 - Courses that turn or cross themselves need ordered `camnode` components or explicit travel `zone`s.
-- Uphill stretches are played on foot, not on the board. Give every climb platforming content: death pits, platform gaps, height changes and enemies. Put skating lines, grinds and gaps on the flats and descents where speed exists.
 - Preserve the authored movement model. Level-geometry tasks should not retune `src/tuning.ts` unless the brief explicitly asks for feel changes.
-- Ordinary platform and road edges grind by default. Do not blanket-disable them in level helpers; use `edgeGrinding: false` only for a deliberate surface exception. Slippery traction must not change edge-grinding policy.
-- Keep the complete authored asset geometry at every viewing distance, including reflections. Never introduce camera-distance low-poly swaps or mesh-decimation substitutes. Use culling, streaming and instancing without changing visible silhouettes. Review visual work with MAX/native render resolution as well as the normal game presentation.
+- Ordinary platform and road edges that follow the local level spine or travel direction are grindable in either direction. Exclude edges within 15° of perpendicular in the horizontal (XZ) plane. Reserve `edgeGrinding: false` for a deliberate whole-surface exception. Slippery traction does not affect grind eligibility.
+- Keep the complete authored asset geometry at every viewing distance, including reflections. Never introduce camera-distance low-poly swaps or mesh-decimation substitutes. Use culling, streaming and instancing without changing visible silhouettes.
+- Use MAX/native, the normal game resolution, for development, playtesting, captures and visual review. Use a lower resolution only when the task specifically calls for it.
 - The fork uses `solProto*` browser-storage keys so it cannot overwrite the original demo's saved levels or tuning.
 - Deployment is automatic from `main`; the build stamp must say `Codex/sol fork` when verifying the public page.
-- Blender is permitted whenever useful for this project; it is optional, not required. Any earlier project-wide prohibition on Blender is superseded. Existing licensing, security, and character-pipeline safeguards still apply.
 
 ## Smoke test
 
-- Use `/?lite` for fast checks and finish with one full-render pass.
-- Open the MENU and select `Codex Geometry Lab`; `K` and `L` warp between checkpoints during play.
+- Smoke-test the full game at MAX/native. Use `/?lite` only for tasks that specifically require reduced resolution.
+- Open the MENU and select the level under test. `K` and `L` warp between checkpoints during play.
 - If an in-browser edit masks the source version, use the PROJECT panel's restore-original action before judging a code change.
 - Verify supported spawn, intended traversal, collision, pit respawn, checkpoint, and finish-gate behaviour with no console errors.
 
 ## Character asset pipeline
 
 - Stretch, compression and rebound are core principles for every character animation, not optional final polish. Use the shared editable elasticity profiles for new/adapted clips; preserve authored deformation, planted hands/feet and finite settles. Deform segments independently, never by scaling the whole skeleton or changing movement physics.
-- Read `docs/TRIPO_CHARACTER_PIPELINE.md` before character generation or rig work.
-- Use `tools/tripo-character/tripo_character.py`; it composes the official blocking Tripo CLI and must not be replaced by a second polling implementation.
-- Never place `TRIPO_API_KEY` in frontend code, browser storage, logs, screenshots, committed files, or GitHub Pages. Prefer `tripo login` device authorization.
-- The unrigged Tripo GLB is the img2threejs surface measurement instrument. A rigged or animated Tripo GLB is skeleton/motion evidence, not a code-only factory.
-- `characterir-authoring-seed.json` is an authoring seed, not a complete CharacterIR or a validated deformation rig. Model-specific semantic mapping, weights, secondary joints, clearance corrections, and multi-angle motion review remain required.
-- Do not copy `vendor/img2threejs-showcase/src/character` into this Apache-licensed repository; the showcase has no license file. Use the pinned companion checkout until the owner clarifies reuse terms.
+- Follow the [character asset pipeline](docs/CHARACTER_ASSET_PIPELINE.md) for a Tripo or Meshy character. Check the model’s joint mapping, weights, planted contacts and clearance through the full animation cycle from multiple angles.
+- Keep provider credentials, signed download URLs and local account profiles out of the browser, logs, screenshots, commits and GitHub Pages.
 
 ## Player-facing menus
 

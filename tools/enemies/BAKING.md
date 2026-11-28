@@ -1,7 +1,7 @@
 # Enemy surface and rig baking
 
 `bake_assets.py` runs inside Blender. Raw downloaded Meshy files, review renders,
-and intermediate payloads stay in ignored `.img2threejs/enemies/`. It never
+and intermediate payloads stay in ignored `<local-authoring-cache>/enemies/`. It never
 submits provider jobs or reads credentials.
 
 ```sh
@@ -10,7 +10,7 @@ submits provider jobs or reads credentials.
 ```
 
 Inspection emits a geometry/material report and front, quarter, side, back and
-top renders in `.img2threejs/enemies/review/hopper/`. These are required evidence
+top renders in `<local-authoring-cache>/enemies/review/hopper/`. These are required evidence
 for orientation, limb placement and mechanical seams. A neutral front is game
 `+Z`; Blender's equivalent front is `-Y`.
 
@@ -92,7 +92,7 @@ geometry checks, and do not replace a full live motion-cycle review.
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background \
   --python tools/enemies/render_pose.py -- hopper crouch-planted \
-  --pose .img2threejs/enemies/hopper-crouch.json --plant-feet
+  --pose /path/to/hopper-crouch.json --plant-feet
 ```
 
 Final baking produces `public/enemies/<kind>.glb`, an ignored local bake report,

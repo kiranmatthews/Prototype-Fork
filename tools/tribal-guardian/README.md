@@ -18,17 +18,16 @@ clothing, readable hands/feet and separated limbs for rigging.
   Preset motions did not debit additional credits. No API generation was used.
 - 2k colour texture, 65-joint Mixamo-compatible humanoid skin. All final mesh
   geometry remains at every distance and in reflections; no LOD or decimation.
-- Provenance lane: **generative-assist**, using the external GLB directly. This
-  is not a procedural CharacterIR factory or a claim of code-authored geometry.
+- Provenance: **generative-assist**. The game uses the generated GLB directly.
 
 `tripo-web.json` records the source/export hashes. Raw unrigged, walk-only and
-four-clip exports are preserved in the ignored `.img2threejs/enemies/tribal-guardian-tripo-web/`
+four-clip exports are preserved in the ignored `<local-authoring-cache>/enemies/tribal-guardian-tripo-web/`
 working folder. The source reference and final GLB are committed.
 
 ## Motion preparation
 
 ```sh
-node tools/tribal-guardian/prepare.mjs .img2threejs/enemies/tribal-guardian-tripo-web/motion.glb
+node tools/tribal-guardian/prepare.mjs "/path/to/the/downloaded/motion.glb"
 ```
 
 The preparation script preserves every source mesh/skin accessor, vertex,

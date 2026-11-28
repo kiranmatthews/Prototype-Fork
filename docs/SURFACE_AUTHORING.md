@@ -56,7 +56,7 @@ same slippery switch and optional custom grip on every supported ground type.
 
 Give ice a real run-in, enough length to experience carry, and a dry recovery
 landing. Sky Bridge's 14–16 m ice slabs replace its isolated 2 m blue planks.
-Surface boundaries on slippery ground do not generate hidden grind rails.
+Ice uses the same directional grind rule as dry ground. Edges along local travel grind in either direction. Edges within 15° of perpendicular in XZ are excluded from automatic grinds.
 
 ## Validation and publication
 

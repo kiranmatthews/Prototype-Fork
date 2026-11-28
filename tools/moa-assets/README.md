@@ -27,7 +27,7 @@ hidden and never substitute for failed Meshy loading.
 `prepare.py` retains generated UVs and detail, fits each anatomical region to the
 existing controls, writes normalized skin weights, and packs the final GLBs.
 Run it through Blender after downloading the original provider files. Those raw
-files and signed API responses remain in ignored `.img2threejs/moa/`. No new auto
+files and signed API responses remain in ignored `<local-authoring-cache>/moa/`. No new auto
 walk or humanoid retargeting is used. `capture-motion.mjs` is an authoring capture,
 not a command to regenerate the baseline when a regression fails.
 

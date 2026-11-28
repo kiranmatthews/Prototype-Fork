@@ -34,7 +34,7 @@ The built-in **imagegen** tool produced the reference images; no API or CLI Imag
 - [Exported model audit](model-audit.json)
 - [Hull texture-transfer proof](crash-galleon-painted-transfer.json)
 
-Source downloads and unfitted authoring meshes remain in the attached worktree’s ignored `.img2threejs/drowned-crown/excellence/` directory. Keep that directory when archiving the worktree. Original paid assets remain available alongside the selected derivatives.
+Source downloads and unfitted authoring meshes remain in the attached worktree’s ignored `<local-authoring-cache>/drowned-crown/excellence/` directory. Keep that directory when archiving the worktree. Original paid assets remain available alongside the selected derivatives.
 
 ## Geometry and textures
 

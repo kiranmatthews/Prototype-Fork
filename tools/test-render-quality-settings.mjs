@@ -21,11 +21,13 @@ const settings = new api.RenderQualitySettings({
   persistChanges: false,
 });
 assert.deepEqual(settings.snapshot(), {
-  enabled: true,
+  enabled: false,
   baseHeight: 720,
   outputMultiplier: 1,
   fixed60: true,
 });
+assert.equal(settings.regularResolution, "max");
+settings.setRegularResolution(720);
 assert.deepEqual(settings.computeSizes(1280, 720), {
   viewportWidth: 1280,
   viewportHeight: 720,
@@ -97,7 +99,7 @@ assert.equal(settings.regularResolution, "max");
 assert.equal(settings.enabled, false);
 assert.throws(() => settings.setRegularResolution(640), /Unsupported/);
 settings.reset();
-assert.equal(settings.regularResolution, 720);
+assert.equal(settings.regularResolution, "max");
 assert.deepEqual(settings.computeSizes(720,720), {
   viewportWidth:720, viewportHeight:720, inputWidth:720, inputHeight:720,
   outputWidth:720, outputHeight:720,
@@ -130,7 +132,7 @@ for (const enabled of [true, false]) {
   }
 }
 const unreadable = new api.RenderQualitySettings({storage:{getItem:()=>'{broken',setItem:()=>{throw Error('full');}}});
-assert.equal(unreadable.regularResolution,720);
+assert.equal(unreadable.regularResolution,"max");
 assert.doesNotThrow(()=>unreadable.setRegularResolution(480));
 
 settings.setRegularResolution(1080);
