@@ -46,7 +46,7 @@ Distances are from each station's start; heights are over its floor.
 | 21 | The bird | 1166–1200 | a `moa` | spin it |
 | 22 | Ropes | 1200–1270 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
 | 23 | Speed pad | 1270–1374 | a `speedpad` (22 m/s, riders only), its green chevrons running east; a 2×2 wall of boxes; a 3 m ramp down | mounted (Jump held with a direction for 0.55 s), over the pad at 21.9 m/s, through the boxes at 20.9 |
-| 24 | Loops | 1374–1570 | a 4 m loop on the line, a pad (36 m/s) 8 m before its foot; a 4 m way down to a 6 m loop with no pad | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round; see [loops](#loops) |
+| 24 | Loops | 1374–1570 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 6 m one in a dip, a 4 m way down on either side of it | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too: the first from its second checkpoint on the accelerator, the second from its run-out down the far way down. On foot each is a wall you come up short on; see [loops](#loops) |
 | 25 | Ferrying rail | 1570–1620 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | pull back to a stop; jump with Grind as its west end comes to the brink; off its east end onto the floor |
 | 26 | Trick gate and trick rail | 1620–1716 | a `trickgate` (kickflip); a `trickrail` (heelflip) | an ollie and **Spin with the stick at rest** in the air that goes through the gate; an ollie, **Spin with the stick right**, and Grind at the rail the flip makes real |
 | 27 | The spine | 1716–1760 | a 1.2 m step; a `grindosaurus` walking 3 m each way | pull back to a stop and get onto the step; jump with Grind onto its back as it comes west; ride it off the east end |
@@ -258,38 +258,54 @@ at what it can see: shown nothing, it waits.
 
 ### Loops
 
-A loop on one line is a **planar** one: an upright loop with `loopOffset: 0`, entered and left at the same
-point of the same line. Seen from the side every loop looks like this one; this is the one a side-scrolling
-course can carry. (A loop with an offset is entered on one lane and left on the next, and is unchanged.)
+A loop on one line is a **side loop** (`loopSide: true` on the loop `mesh`): from the side a ring standing on
+the floor, entered at its foot and left at its foot. Across the line it is open at both ends, as a loop seen
+from the front is: its way in is a lane behind the line and its way out a lane in front of it (`loopOffset`
+apart, here 3.2 m, a ribbon 2 m wide), so the track never crosses itself. Its ribbon is a floor: its two
+lower quarters are ramps, the near one rising from the way in and the far one from the way out.
 
-- **It is no floor and no wall.** Its ring stands over its own way in and its own way out, so it is ridden
-  by its centreline alone. A walker, a rider too slow for it and a rider coming the other way go along the
-  floor under it, through the ring.
-- **It takes on only a rider it will carry round**, and nobody to be dropped. At its foot he must be fast
-  enough to coast round it, or fast enough for the pump with **Jump held** as he comes to it. Jump is the
-  accelerator on the flat and the pump on the way up.
+- **The game keeps the lanes, not the player.** Within the loop's radius and a metre of its feet he is held
+  exactly in the way in (short of them) or the way out (past them); over the next 8 m he is drawn back to
+  the line, which he joins at the end of that stretch; the play plane's unseen walls stop a metre further
+  out. On the loop's own ribbon he is in the lane of the quarter he is on, and in the air he keeps the lane
+  he left the ground in. Toward or away from the lens the stick does nothing there. He is never anywhere a
+  quarter of the other lane can reach: the ways in and out pass clear of each other at every height.
+- **Ridden from either foot.** On the board he goes onto it at the foot of its way in going forward, or at
+  the foot of its way out going the other way, and round it backwards; he comes off at the other foot, in
+  the other lane, and is drawn back to the line. Jump is the accelerator on the flat and the pump on the way
+  up. To go round, he wants at its foot:
 
   | radius | nothing held | Jump held |
   |---|---|---|
-  | 4 m | 30.4 m/s | 19.6 m/s |
-  | 6 m | 37.4 m/s | 24.2 m/s |
-  | 10 m | 48.9 m/s | 31.7 m/s |
+  | 4 m | 30.4 m/s | 19.7 m/s |
+  | 6 m | 37.5 m/s | 24.3 m/s |
 
-  (15.2 and 9.8 times the root of the radius. A board cruises at 12 m/s and the accelerator alone tops out
-  at 23: a 4 m ring is within its reach, a 6 m one wants a way down or a pad as well.)
-- **On it the stick does nothing**: on a course seen from the side, left and right are the way along the
-  line, not a way across the ribbon. Letting Jump go on the way up, or braking, is his own fall: he comes
-  off it past the upright, inside the ring, and gets up.
-- **He comes off its foot on the line he went onto it**, faster than he went on if he pumped (on at 23.4,
-  off at 32.1 m/s round 4 m), and is not taken on again there.
-- **The view is held on the ring** while he is on it: the course's side view stays as it is, lifted for a
-  tall ring (1 m for the 4 m one, 5 m for the 6 m one), and goes back to him as he leaves. Under a chase
-  camera a planar loop is framed like any other loop.
-- **The first ring** (4 m) has a pad of 36 m/s 8 m before its foot: he goes onto it at 33.7 m/s with
-  nothing held, 8 m up at its top. **The second** (6 m) has none: with Jump held from its checkpoint, 36 m
-  of flat and a way down of 4 m in 14 put him onto it at 27 m/s, from a standstill as from the first ring,
-  and held round it he is 12 m up at its top. With nothing held he rolls under it. On foot both are walked
-  under.
+  (15.2 and 9.8 times the root of the radius, either way round. A board cruises at 12 m/s and the
+  accelerator alone tops out at 23: a 4 m loop is within its reach on the flat, a 6 m one wants a way down
+  or a pad as well.)
+- **A stall rolls back out, as on a vert.** Too slow to reach the upright, he goes up its quarter and rolls
+  back out of the foot he came in at, on the board, in the lane he came in on. Past the upright and too slow
+  to stay on, he falls inside the ring and gets up: a fall, not a death. A board come down on either lower
+  quarter from the air is on the loop there, going whichever way it was.
+- **On foot it is a vert with nothing to hold.** Run at it from either side (or jumped at), it is the vert
+  run-up's come-up-short: up the quarter, a spring as high as the overhang leaves room for, palms on the
+  curve over his head, down the face and over backwards onto his feet. He cannot get past it on foot: this
+  station is ridden.
+- **It is solid.** Nothing goes through it: not him on either side of it, riding it, rolling back out of it
+  or falling inside it, and not the board he loses. If any part of the drawn body would be behind its ribbon
+  (a leg swung on as he comes off it past the upright), the body is drawn back inside the ring.
+- **It reads from the side.** A shell behind the ribbon, a striped rim down each edge of it, and a frame
+  standing behind both lanes (two raking struts, a post outside each flank, a sole plate, ties forward to
+  the shell), none of it solid. **The view is held on it** while he goes round: the course's side view stays
+  as it is, lifted for a tall loop (1 m for the 4 m one, 5 m for the 6 m one), and goes back to him as he
+  leaves.
+- **The first loop** (4 m) has a pad of 36 m/s 8 m before its foot: he goes onto it at 33.7 m/s with nothing
+  held, 8 m up at its top. Backwards, from the checkpoint after it, 36 m of flat on the accelerator put him
+  onto its way out at 23.1 m/s. **The second** (6 m) sits in a dip with a 4 m way down on either side: with
+  Jump held from its checkpoint, 36 m of flat and the way down put him onto it at 27 m/s, from a standstill
+  as from the first loop, and held round it he is 12 m up at its top. Backwards, from its run-out, the far
+  way down does the same (25.2 m/s). With nothing held after the first loop he reaches the second at 25 m/s:
+  past its upright, nowhere near round, and he falls inside it and gets up.
 
 ### The finale
 
@@ -325,8 +341,7 @@ Rules that were not written down before this course was built, each measured her
 
 Four component types are in neither lab: `pipe` and `outline` are old save formats that load as other
 parts; `worldmap` is the campaign's map table; `comboorb` starts a run that has to reach the gate in one
-combo, which a bench of thirty stops cannot honour. Loops with an offset (entered on one lane and left on
-the next) need a second lane, and this course is one line: it carries the planar kind. West, north and
+combo, which a bench of thirty stops cannot honour. West, north and
 south travel zones are camera directions, not objects, and every side-scrolling stretch in this game reads
 left to right.
 

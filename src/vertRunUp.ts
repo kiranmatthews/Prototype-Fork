@@ -162,6 +162,9 @@ export class VertWall {
   readonly runOutY: number;
   /** Standable deck behind the lip, metres. */
   readonly deck: number;
+  /** The farthest the wall reaches along the line. The lip's own `s` on every wall that stands up or leans
+   * away; further than the lip on one that leans back over him at the top (a loop's quarter and its overhang). */
+  readonly maxS: number;
 
   /**
    * `points` run from out on the flat up to the lip, in order; a straight
@@ -177,6 +180,7 @@ export class VertWall {
     const last = points.length - 1;
     this.lipS = this.s[last]; this.lipY = this.y[last]; this.lipLen = total;
     this.deck = deck;
+    this.maxS = Math.max(...this.s);
     // The foot: the last point still on the flat (rising less than 4° to the next).
     let foot = 0;
     for (let i = 0; i < last; i++) {
@@ -280,9 +284,9 @@ export class VertWall {
     return this.at(this.lenAtY(y)).s;
   }
 
-  /** The height of the ground under a point: the surface, or the deck behind the lip. */
+  /** The height of the ground under a point: the surface, or the deck behind the lip. (Under an overhang, the surface below it.) */
   groundAt(s: number): number {
-    if (s >= this.lipS) return this.lipY;
+    if (s >= this.lipS && s >= this.maxS) return this.lipY;
     if (s <= this.s[0]) return this.y[0];
     for (let i = 0; i < this.s.length - 1; i++) {
       if (this.s[i + 1] >= s && this.s[i + 1] > this.s[i]) return lerp(this.y[i], this.y[i + 1], clamp((s - this.s[i]) / (this.s[i + 1] - this.s[i])));

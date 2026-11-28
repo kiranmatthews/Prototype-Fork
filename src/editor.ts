@@ -8331,8 +8331,13 @@ export class Editor {
           c.s = [1, 1, 1];
         };
         num("loop radius", () => c.loopRadius!, value => { c.loopRadius = Math.max(4, Math.min(80, value)); rebuildLoop(); });
-        num("loop width", () => c.w!, value => { c.w = Math.max(2, Math.min(40, value)); rebuildLoop(); });
-        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = Math.max(-80, Math.min(80, value)); rebuildLoop(); });
+        num("loop width", () => c.w!, value => { c.w = Math.max(2, Math.min(40, value)); if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w * 1.6); rebuildLoop(); });
+        // (a side loop's two feet stand side by side across the line: its offset is kept wider than its ribbon)
+        const sideOffset = (): void => { if (c.loopSide && Math.abs(c.loopOffset ?? 0) <= c.w!) c.loopOffset = Math.sign(c.loopOffset || 1) * Math.min(80, c.w! * 1.6); };
+        num("loop exit offset", () => c.loopOffset!, value => { c.loopOffset = Math.max(-80, Math.min(80, value)); sideOffset(); rebuildLoop(); });
+        if (c.loopKind !== 'wall') boolRow("side loop (on a side-scrolling line)", () => c.loopSide === true, value => {
+          if (value) { c.loopSide = true; sideOffset(); rebuildLoop(); } else delete c.loopSide;
+        });
       } else for (const [axis, label] of [[0, "scale x"], [1, "scale y"], [2, "scale z"]] as const)
           num(label, () => c.s?.[axis] ?? 1, value => {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];

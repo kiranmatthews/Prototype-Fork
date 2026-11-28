@@ -2011,17 +2011,26 @@ measured, and a layout has to allow for:
 - **A `trampoline` is a rope net.** It is walked on as a floor and gives under a walker (0.4 m on a 5 m
   pad) where there is room under it; set in a solid floor it does not sag, so give one a bed 0.9 m down or
   stand it on piles. Only a landing is thrown, and a board that rolls onto one trips.
-- **A loop on one line is a planar one**: a loop `mesh` (`createLoopMeshData`, `loopRadius`) with
-  `loopOffset: 0`, stood in the plane of the course with its foot on the floor. It is no floor and no wall
-  (a walker and a slow rider go under it, through the ring) and takes on only a rider it will carry round:
-  15.2 × √radius m/s at its foot with nothing held, 9.8 × √radius with Jump held into it and round it
-  (4 m: 30.4 and 19.6; 6 m: 37.4 and 24.2; 10 m: 48.9 and 31.7). The accelerator alone gives 23 m/s: a
-  4 m ring can be fed by a run on the accelerator or by a pad, and anything bigger wants a way down or a
-  pad as well (here a 6 m ring is fed, from a standstill, by 36 m of flat, a way down of 4 m in 14 and 9 m
-  more with Jump held: 27 m/s at its foot).
-  He comes off its foot on the same line, faster if he pumped: give it a run-out. Under a side view the
-  picture is held on the ring, whose top is twice its radius over the floor.
-
+- **A loop on one line is a side loop**: a loop `mesh` (`createLoopMeshData`, `loopRadius`) with
+  `loopSide: true`, turned a quarter turn (yaw −90 for one entered going east) so its way round runs along
+  the line and its `loopOffset` across it, and placed half its offset behind the line so its middle is on
+  it. Its way in is a lane behind the line and its way out a lane in front; the offset must be more than
+  the ribbon's width (its two feet stand side by side), and 1.6 times it keeps every quarter clear of the
+  other lane at any height (here a 2 m ribbon, 3.2 m apart). The game keeps him in its lanes within its
+  radius and a metre of its feet, and draws him back to the line over 8 m more each side: gap the play
+  plane's unseen walls a metre beyond that, and keep that stretch clear of anything else across the line.
+  Its ribbon is a floor. It is ridden from either foot (backwards from the way out), and wants at its foot
+  15.2 × √radius m/s with nothing held or 9.8 × √radius with Jump held into it and round it (4 m: 30.4
+  and 19.7; 6 m: 37.5 and 24.3). The accelerator alone gives 23 m/s: a 4 m loop can be fed by a run on the
+  accelerator or by a pad, and anything bigger wants a way down or a pad as well (a 6 m loop is fed, from a
+  standstill, by 36 m of flat, a way down of 4 m in 14 and 9 m more with Jump held: 27 m/s at its foot).
+  A speed pad gives its speed whichever way he is going, so a pad by one foot feeds that side only if
+  nothing past the other foot minds a rider at its speed; to feed the backwards way, a way down on the far
+  side does it. Short of the upright a stall rolls back out of the foot it came in at; past it, he falls
+  inside the ring (a fall, not a death). On foot it is a vert with no ledge: he comes up short on it from
+  either side, and cannot pass it, so a station with one is a board station. He comes off it faster if he
+  pumped: give each foot a run-out. Under a side view the picture is held on the loop, whose top is twice
+  its radius over the floor.
 ### XV.12 Rhythm in metres
 
 Crash's guides give rhythm in seconds: about one decision every 2–3 s on a board or vehicle, one

@@ -80,7 +80,7 @@ const ramp = (xLow: number, xHigh: number, base: number, rise: number, nm: strin
     yaw: xHigh > xLow ? -90 : 90, tex: 'stone', color: tint, grp: GR.floor, nm, ...extra });
 const crate = (x: number, y: number, kind: Kind, nm: string, extra: Extra = {}): void =>
   add({ t: 'crate', p: [r(x), r(y), 0], kind, grp: GR.crates, nm, ...extra });
-const fruit = (x: number, y: number): void => add({ t: 'wumpa', p: [r(x), r(y), 0], grp: GR.crates });
+const fruit = (x: number, y: number, z = 0): void => add({ t: 'wumpa', p: [r(x), r(y), r(z)], grp: GR.crates });
 const fruitRow = (x0: number, x1: number, y: number, n: number): void => {
   for (let i = 0; i < n; i++) fruit(x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)), y);
 };
@@ -621,34 +621,49 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
   end(a + 104, t - 3);
 }
 
-// A loop on one line is a planar one (`loopOffset` 0): a ring stood in the plane of the course, its foot on the
-// floor. It is no floor and no wall: a walker, or a rider too slow for it, goes along the floor under it. It
-// takes on a rider who could go round it (19.6 m/s for 4 m of radius, 24.2 for 6, with the accelerator held:
-// 9.8 times the root of the radius) and carries him round and off its foot again, on the line he came on.
-// Jump, the accelerator, is also the pump on the way up. Nothing held, it wants 15.2 times the root.
-const RING = { width: 3, pad: 36, small: 4, big: 6, down: 4 };
+// A loop on one line is a SIDE loop (`loopSide`): from the side a ring stood on the floor, entered at its foot
+// and left at its foot; across the line, two lanes `offset` apart, the way in behind the line and the way out
+// in front of it, so the track never crosses itself. The game keeps the lanes: short of the feet he is drawn
+// into the way in, past them into the way out, and back to the line further off. Its ribbon is a floor: its
+// lower quarters are ramps, ridden from either foot (backwards from the way out), and on foot it is a vert
+// he runs at and comes up short on. Going round wants 15.2 times the root of its radius at the foot with
+// nothing held, 9.8 times with Jump (the accelerator, and the pump on the way up) held into it and round it:
+// 30.4 and 19.7 m/s for 4 m of radius, 37.5 and 24.3 for 6. Short of that he rolls back out, or, past the
+// upright, falls.
+const RING = { width: 2, offset: 3.2, pad: 36, small: 4, big: 6, down: 4 };
 const ring = (x: number, top: number, radius: number, nm: string): void => {
-  // (2 cm over the floor it is tangent to, so the two never share a plane)
-  add({ t: 'mesh', p: [r(x), r(top + 0.02), 0], yaw: -90, ...createLoopMeshData(radius, RING.width, 0, 96), loopRadius: radius, loopOffset: 0, w: RING.width,
+  // (2 cm over the floor it is tangent to, so the two never share a plane; its origin is the entry foot, a
+  // lane behind the line, and its exit foot is a lane in front of it)
+  add({ t: 'mesh', p: [r(x), r(top + 0.02), r(-RING.offset / 2)], yaw: -90, ...createLoopMeshData(radius, RING.width, RING.offset, 128),
+    loopRadius: radius, loopOffset: RING.offset, loopSide: true, w: RING.width,
     tex: 'metal', color: '#9fb2c2', doubleSided: true, edgeGrinding: false, grp: GR.board, nm });
-  // fruit round the inside of it, a stride in from the track: the way round, drawn
-  for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; fruit(x + (radius - 1.1) * Math.sin(a), top + radius - (radius - 1.1) * Math.cos(a)); }
+  // fruit round the inside of it, a stride in from the track and in its lane there: the way round, drawn
+  for (let i = 0; i < 8; i++) {
+    const a = (i + 0.5) / 8 * Math.PI * 2;
+    fruit(x + (radius - 1.1) * Math.sin(a), top + radius - (radius - 1.1) * Math.cos(a), -RING.offset / 2 + RING.offset * a / (Math.PI * 2));
+  }
 };
-{ // ---- LOOPS: one fed by a pad, that asks for nothing; one fed by the accelerator and a way down, that asks for it to be held
+{ // ---- LOOPS: a small one fed by a pad; a big one in a dip, fed by the accelerator. Each is gone round backwards too
   const { a, t, mark, again } = begin('loop', 'Loops', SLATE);
   const low = t - RING.down;
   floor(a, a + 112, t, 'Loops: the strip');
-  // the first: 4 m of radius. Its pad, a few metres before its foot, gives more than it wants with nothing held
+  // the first: 4 m of radius. Its pad, a few metres before its foot, gives more than it wants with nothing held.
+  // (Backwards, from the checkpoint after it, it is the accelerator over 36 m of flat that takes him round it.)
   add({ t: 'speedpad', p: [r(a + 32), r(t + 0.06), 0], s: [5, 0.12, 4], yaw: -90, speed: RING.pad, cycle: 0.6, grp: GR.board, nm: 'Speed pad: enough for the loop' });
   ring(a + 40, t, RING.small, 'Loop: the pad carries you round it');
   again(a + 76, t);
-  // the second: 6 m of radius and no pad. The accelerator held from its checkpoint, a 4 m way down, and held round it
+  // the second: 6 m of radius and no pad, in a dip 4 m deep. The accelerator held from its checkpoint, down
+  // the way down, and held round it; or backwards, the same from the far side.
   floor(a + 112, a + 126, low, 'Under the way down to the big loop');
   ramp(a + 126, a + 112, low, RING.down, 'The way down to the big loop');
-  floor(a + 126, a + 196, low, 'Loops: the big loop and its run-out');
+  // (20 m of floor past its foot before the way up: room for the ollie a rider lets go of Jump into as he leaves it)
+  floor(a + 126, a + 155, low, 'Loops: the big loop\'s dip');
   ring(a + 135, low, RING.big, 'The big loop: hold Jump into it and round it');
-  mark('pad', a + 32); mark('ring1', a + 40); mark('down', a + 112); mark('ring2', a + 135);
-  end(a + 196, low);
+  floor(a + 155, a + 169, low, 'Under the way up from the big loop');
+  ramp(a + 155, a + 169, low, RING.down, 'The way up from the big loop (the way down to it, backwards)');
+  floor(a + 169, a + 196, t, 'Loops: run-out');
+  mark('pad', a + 32); mark('ring1', a + 40); mark('down', a + 112); mark('ring2', a + 135); mark('up', a + 155); mark('low', low);
+  end(a + 196, t);
 }
 
 { // ---- A RAIL THAT TRAVELS: it ferries along the line over a drop
@@ -753,9 +768,20 @@ const X_MIN = START.x0;
 const X_MAX = X;
 const MID = r((X_MIN + X_MAX) / 2);
 const SPAN = r(X_MAX - X_MIN);
-// One plane: nothing on this course is played toward or away from the lens.
-for (const z of [-0.83, 0.83])
-  add({ t: 'wall', p: [MID, 0, z], s: [SPAN + 40, 160, 0.6], invisible: true, grp: GR.camera, nm: 'Single-plane side-scrolling boundary' });
+// One plane: nothing on this course is played toward or away from the lens. Except at a side loop, which takes
+// its way in a lane behind the line and its way out a lane in front of it: there the game keeps him in its
+// lanes (sideLoop.ts: within the loop's radius and a metre of its feet, and over 8 m more each way back to the
+// line, where he is on it again), and the plane has a gap a metre longer than that each end.
+const LOOP_GAPS = STATIONS.filter(s => s.id === 'loop').flatMap(s => [[s.marks.ring1, RING.small], [s.marks.ring2, RING.big]])
+  .map(([x, radius]) => [x - radius - 1 - 8 - 1, x + radius + 1 + 8 + 1]).sort((p, q) => p[0] - q[0]);
+{
+  let from = X_MIN - 20;
+  for (const [x0, x1] of [...LOOP_GAPS, [X_MAX + 20, X_MAX + 20]]) {
+    if (x0 > from) for (const z of [-0.83, 0.83])
+      add({ t: 'wall', p: [r((from + x0) / 2), 0, z], s: [r(x0 - from), 160, 0.6], invisible: true, grp: GR.camera, nm: 'Single-plane side-scrolling boundary' });
+    from = x1;
+  }
+}
 add({ t: 'wall', p: [r(X_MIN - 0.3), START.top + 12, 0], s: [0.6, 40, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
 // (the east end stop is the game's other boundary part, a coast wall)
 add({ t: 'coastwall', p: [r(X_MAX + 0.4), r(TOP), 0], pts: [[0, -4], [0, 4]], w: 0.5, rise: 16, edgeGrinding: false, grp: GR.camera, nm: 'East end stop (coast wall)' });

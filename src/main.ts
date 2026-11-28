@@ -3997,10 +3997,10 @@ function updateCamera(dt: number): void {
   const viewMatch = level.hudMode === 'bonus' ? BONUS_PRESENTATION_VIEW :
     cameraViewAt(level.cameraPresentationViews, rider.x, rider.y, rider.z) ??
     cameraViewAt(level.cameraViews, rider.x, rider.y, rider.z);
-  // A planar loop under a view of the course's own (a side view) keeps that view, held on the ring: the
+  // A side loop under a view of the course's own (a side view) keeps that view, held on the loop: the
   // close loop camera would turn the course on its head, and a view that followed him would swing it
-  // round with him. Under the chase camera a planar loop is framed like any other loop.
-  const ringHold = viewMatch && level.hudMode !== 'bonus' ? player.planarLoopSubject : null;
+  // round with him. Under the chase camera a side loop is framed like any other loop.
+  const ringHold = viewMatch && level.hudMode !== 'bonus' ? player.sideLoopSubject : null;
   const subject = ringHold ?? rider;
   const zoneDirection = level.zoneAt(subject.x, subject.z)?.dir;
   const viewTravel = !viewMatch ? null : zoneDirection === 'E' || zoneDirection === 'W'

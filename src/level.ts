@@ -6,8 +6,8 @@ import './releaseImageUrls';
 import { createCloudRoad, type CloudRoadSection } from './cloudRoad';
 import { SKYSTREAM_SUN } from './skystreamSun';
 import { createCloudPlatform } from './cloudPlatform';
-import { isPlanarLoop, sampleLoop } from './loopRide';
-import { dressPlanarLoop } from './planarLoopVisual';
+import { isSideLoopShape, sampleLoop } from './loopRide';
+import { dressSideLoop } from './sideLoopVisual';
 import { roundCorners } from './pathNodes';
 export { roundCorners } from './pathNodes';
 import {createRallyDirt,createRallyCloth,createRallyLamp,createRallySponsorMaterial} from './rallyMaterials';
@@ -905,7 +905,8 @@ export interface CustomComponent {
   cloudRoad?: boolean; // platform or paired ribbon mesh/vertramp: cloud volume over separate smooth contact
   loopKind?: 'vertical' | 'wall'; // loop orientation; wall is a banked horizontal band
   loopRadius?: number; // mesh: analytic loop matching createLoopMeshData, p = entry feet
-  loopOffset?: number; // loop: entry/exit separation, local +X for vertical or Y for wall loops. 0 on an upright loop makes it PLANAR: left where it was entered, on one line (the loop a side-scrolling course carries). A planar loop is no floor: it is ridden by its centreline, takes on only a rider it will carry round (planarLoopEntry: about 15.2 x sqrt(radius) m/s coasting, 9.8 x with Jump held), and everyone else goes along the floor under it
+  loopOffset?: number; // loop: entry/exit separation, local +X for vertical or Y for wall loops
+  loopSide?: boolean; // upright loop stood across a side-scrolling line (yaw ±90, its offset across the line, more than its width): ridden from either foot, run at on foot like a vert, its two lanes kept by the game (sideLoop.ts)
   gravityTrack?: boolean; // authored ride surface: retain gravity-earned speed above the ordinary cap; never adds speed
   skateCamera?: boolean; // authored mesh/vert surface: use the existing competition vert camera, including its outgoing air
   outOfBounds?: boolean; // solid mesh: break the combo and return to safe ground without a score/death penalty
@@ -2856,7 +2857,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "dir", "gemColour",
-  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "sourceBox", "beachSand", "loopRadius", "loopOffset", "loopKind", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "sourceBox", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3265,7 +3266,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
     "slip", "closed", "vert", "lit", "berms", "outline", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
-    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds",
+    "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
   let aggregateSamples = source.ocean
@@ -3482,6 +3483,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     }
     if(component.wallRise&&(component.wallRise.some(value=>value>0&&value<.5)||Math.max(...component.wallRise)<=0))return null;
     if (component.loopKind !== undefined && (!['vertical','wall'].includes(component.loopKind) || component.loopRadius===undefined)) return null;
+    if (component.loopSide !== undefined && (component.loopRadius === undefined ||
+        !isSideLoopShape({ offset: component.loopOffset ?? 0, width: component.w ?? 0, kind: component.loopKind }))) return null;
     if (component.cloudRoad !== undefined && (!['platform','mesh','vertramp'].includes(component.t) ||
         component.solid===false&&component.t!=='platform' ||
         component.t==='platform'&&(!component.s||component.pts||component.s[0]<2||component.s[0]>32||component.s[2]<2||component.s[2]>24) ||
@@ -7013,10 +7016,6 @@ export class Level {
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
     if (c.outOfBounds) {mesh.userData.outOfBounds = true;this.hasOutOfBoundsSurfaces = true;}
-    // A planar loop (no offset: entered and left at one point of one line) stands over its own way in and
-    // way out, so its ribbon is no floor and no wall: it is ridden by its centreline alone, and a body on
-    // the line goes under it (loopRide.ts). It is given a ring's body to be seen by.
-    const planarLoop = c.loopRadius !== undefined && isPlanarLoop({ offset: c.loopOffset ?? 0, kind: c.loopKind });
     if (c.loopRadius !== undefined) {
       this.loopMeshes.push(mesh);
       mesh.userData.loopKind = c.loopKind;
@@ -7025,11 +7024,11 @@ export class Level {
       mesh.userData.loopWidth = c.w;
       mesh.userData.vert = false;
       mesh.userData.edgeGrinding = false;
-      if (planarLoop) {
-        mesh.userData.planarLoop = true;
-        mesh.userData.visualOnly = true;
-        mesh.userData.solidSurface = 'none';
-        if (!c.cloudRoad && !c.invisible) dressPlanarLoop(mesh, { radius: c.loopRadius, width: c.w!, offset: 0 });
+      // A side loop (stood across a side-scrolling line) is seen edge-on wherever its ribbon is level: it is
+      // given a body that reads from the side. Its ribbon is a floor, as every loop's is.
+      if (c.loopSide) {
+        mesh.userData.sideLoop = true;
+        if (!c.cloudRoad && !c.invisible) dressSideLoop(mesh, { radius: c.loopRadius, width: c.w!, offset: c.loopOffset ?? 0 });
       }
     }
     if(c.cloudRoad){
@@ -7081,7 +7080,7 @@ export class Level {
       this.outlinedSurfaces.push({mesh,component:JSON.parse(JSON.stringify(c)),groups:outlineGroups,
         active:false,opacity:material.opacity,color:material.color.clone(),bridge});
       material.wireframe=true;material.opacity=.22;material.transparent=true;material.depthWrite=false;material.color.set('#e8c86c');
-    }else if (c.solid !== false && !planarLoop) this.groundMeshes.push(mesh);
+    }else if (c.solid !== false) this.groundMeshes.push(mesh);
   }
 
   captureData(): CustomLevelData {

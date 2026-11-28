@@ -8,17 +8,16 @@ export interface LoopSample {
 export const LOOP_TURN = Math.PI * 2;
 
 /**
- * A PLANAR loop: an upright loop with no offset. It is entered and left at the same point of the same line,
- * so the whole ring stands in one vertical plane and the track crosses over its own way in and way out. That
- * is the loop a side-scrolling course can carry (seen from the side, any loop looks like this one).
- *
- * Because its two lower quadrants stand over the approach and the run-out, its ribbon cannot be a floor: a
- * body on the line would meet the back of the quadrant it is meant to come down at the end. A planar loop is
- * therefore ridden by its analytic centreline alone (`stepLoopMotion`), and to everything else it is not
- * there: a walker, or a rider too slow for it, goes along the floor under it. See `planarLoopEntry`.
+ * A SIDE LOOP: an upright loop stood across a side-scrolling line (`loopSide` on its mesh). Seen from the side
+ * it is a ring, entered at its foot and left at its foot; but its way in and its way out are two lanes, one
+ * behind the other (`offset` apart, across the line), so the track never crosses itself. Its riding ribbon is
+ * a floor like any loop's: its lower quarters are ramps, the near one rising from the lane it is entered on
+ * and the far one from the lane it is left on. Ridden from either foot (backwards from the far one, see
+ * `reverse` in the ride), and run at on foot like any vert. The lanes are kept by the player (`sideLoop.ts`).
  */
-export function isPlanarLoop(shape: Pick<LoopShape, 'offset' | 'kind'>): boolean {
-  return shape.kind !== 'wall' && Math.abs(shape.offset) < 1e-6;
+export function isSideLoopShape(shape: Pick<LoopShape, 'offset' | 'kind' | 'width'>): boolean {
+  // (its two feet are side by side on the floor: they must not overlap)
+  return shape.kind !== 'wall' && Math.abs(shape.offset) > shape.width;
 }
 
 export function sampleLoop(shape: LoopShape, angle: number, lateral = 0): LoopSample {
@@ -95,40 +94,48 @@ export function loopContactPressure(shape: LoopShape, angle: number, speed: numb
     + gravity * Math.cos(angle);
 }
 
+/**
+ * One step along the loop. `angle` is how far round from the foot it was entered at (0..2π); speed is along
+ * the track, positive going round. A `recovering` ride (a body that fell onto a lower quarter) may roll back
+ * and out again the way it came, and is not pumped. A `rollBack` ride (a side loop) is ridden as a vert is:
+ * a stall short of the upright rolls back down and out of the foot it was entered at, and only a stall past
+ * it falls; Jump pumps it while it is going round. Either is complete back at angle 0 as well as at 2π.
+ */
 export function stepLoopMotion(shape: LoopShape, motion: LoopMotion, dt: number,
-  charge: number, brake: boolean, forces: LoopForces, recovering = false): LoopMotion & { attached: boolean; complete: boolean } {
+  charge: number, brake: boolean, forces: LoopForces, recovering = false, rollBack = false): LoopMotion & { attached: boolean; complete: boolean } {
   let { angle, speed } = motion;
-  const count = Math.max(1, Math.ceil(dt * 120)), step = dt / count;
+  const count = Math.max(1, Math.ceil(dt * 120)), step = dt / count, back = recovering || rollBack;
   for (let i = 0; i < count; i++) {
     const lengthPerRadian = loopMetric(shape, angle);
     const slope = shape.kind==='wall' ? sampleLoop(shape, angle).tangent[1] : shape.radius * Math.sin(angle) / lengthPerRadian;
     const sign = Math.sign(speed || -slope);
-    const accel = -forces.gravity * slope + (recovering ? 0 : forces.pump * charge * Math.max(0, slope))
+    const pumped = recovering || (rollBack && speed <= 0) ? 0 : forces.pump * charge * Math.max(0, slope);
+    const accel = -forces.gravity * slope + pumped
       - sign * (forces.friction + forces.drag * speed * speed + (brake ? forces.braking : 0));
-    speed = recovering ? speed + accel * step : Math.max(0, speed + accel * step);
+    speed = back ? speed + accel * step : Math.max(0, speed + accel * step);
     angle = Math.max(0, Math.min(LOOP_TURN, angle + speed / lengthPerRadian * step));
-    if ((!recovering && speed < 0.5) || loopContactPressure(shape, angle, speed, forces.gravity) < 0)
+    if ((!back && speed < 0.5) || loopContactPressure(shape, angle, speed, forces.gravity) < 0)
       return { angle, speed, attached: false, complete: false };
-    if (angle >= LOOP_TURN || (recovering && angle <= 0)) return { angle, speed, attached: true, complete: true };
+    if (angle >= LOOP_TURN || (back && angle <= 0)) return { angle, speed, attached: true, complete: true };
   }
   return { angle, speed, attached: true, complete: false };
 }
 
 /**
- * The speeds a planar loop of this radius asks for at its foot, with these forces: `coasting` goes round with
+ * The speeds an upright loop of this shape asks for at its foot, with these forces: `coasting` goes round with
  * nothing held; `pumped` goes round with the charge held from the foot (the pump works only on the way up).
- * Below `pumped` no rider can make it, and a planar loop does not take one on: he goes under it.
- * Found by riding the centreline, so they are the speeds the ride itself agrees with.
+ * Found by riding the centreline, so they are the speeds the ride itself agrees with. (About 15.2 and 9.8
+ * times the root of the radius with the game's forces; a little more on a loop with a long offset.)
  */
-export function planarLoopEntry(radius: number, forces: LoopForces): { coasting: number; pumped: number } {
-  const key = [radius, forces.gravity, forces.pump, forces.friction, forces.drag].join(':');
-  const known = PLANAR_ENTRY.get(key);
+export function loopEntrySpeeds(shape: Pick<LoopShape, 'radius' | 'offset'>, forces: LoopForces): { coasting: number; pumped: number } {
+  const key = [shape.radius, shape.offset, forces.gravity, forces.pump, forces.friction, forces.drag].join(':');
+  const known = ENTRY_SPEEDS.get(key);
   if (known) return known;
-  const shape: LoopShape = { radius, width: 2, offset: 0 };
+  const ridden: LoopShape = { radius: shape.radius, width: 2, offset: shape.offset };
   const rides = (speed: number, charge: number): boolean => {
     let motion: LoopMotion = { angle: 0, speed };
     for (let i = 0; i < 3600; i++) {
-      const next = stepLoopMotion(shape, motion, 1 / 60, charge, false, forces);
+      const next = stepLoopMotion(ridden, motion, 1 / 60, charge, false, forces);
       if (!next.attached) return false;
       if (next.complete) return true;
       motion = next;
@@ -136,13 +143,12 @@ export function planarLoopEntry(radius: number, forces: LoopForces): { coasting:
     return false;
   };
   const least = (charge: number): number => {
-    let low = 0, high = 4 * Math.sqrt(5 * forces.gravity * radius) + 10;
+    let low = 0, high = 4 * Math.sqrt(5 * forces.gravity * shape.radius) + 10;
     for (let i = 0; i < 28; i++) { const mid = (low + high) / 2; if (rides(mid, charge)) high = mid; else low = mid; }
     return high;
   };
   const entry = { coasting: least(0), pumped: least(1) };
-  PLANAR_ENTRY.set(key, entry);
+  ENTRY_SPEEDS.set(key, entry);
   return entry;
 }
-const PLANAR_ENTRY = new Map<string, { coasting: number; pumped: number }>();
-
+const ENTRY_SPEEDS = new Map<string, { coasting: number; pumped: number }>();

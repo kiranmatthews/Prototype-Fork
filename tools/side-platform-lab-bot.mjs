@@ -458,7 +458,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       loop: s => {
         const M = s.marks, st = p.loopStatus, second = p.pos.x > M.ring1 + 20;
         const key = second ? 'ring2' : 'ring1';
-        if (st.active) { api.fact(`${key}In`, log.facts[`${key}In`] ?? +Math.abs(p.speed).toFixed(1)); api.fact(`${key}Top`, Math.max(log.facts[`${key}Top`] ?? 0, +(p.pos.y - (second ? s.endTop : s.top)).toFixed(1))); }
+        if (st.active) { api.fact(`${key}In`, log.facts[`${key}In`] ?? +Math.abs(p.speed).toFixed(1)); api.fact(`${key}Top`, Math.max(log.facts[`${key}Top`] ?? 0, +(p.pos.y - (second ? M.low : s.top)).toFixed(1))); }
         api.fact('rings', st.completed);
         if (!p.freeSkate && p.grounded) return mount();
         if (!second) return run();
@@ -627,7 +627,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         }
       }
 
-      log.reached = Math.max(log.reached, p.pos.x); log.maxZ = Math.max(log.maxZ, Math.abs(p.pos.z));
+      log.reached = Math.max(log.reached, p.pos.x); log.maxZ = Math.max(log.maxZ, Math.abs(p.pos.z - (p.sideLaneZ ?? 0))); // (off the line, or off the lane a side loop holds him in)
       if (p.isBailing && !prevBail) log.bails++;
       prevBail = p.isBailing;
       if (p.state === 'dead' && prevState !== 'dead') { log.died.push({ t: +(k * DT).toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), station: s?.id ?? null }); if (!opts.carryOn) break; }

@@ -38,7 +38,7 @@
 // Not in either lab, and why: `pipe` and `outline` are old save formats that load as other
 // parts; `worldmap` is the campaign's map table; `comboorb` starts a run that must reach the gate
 // in one combo, which a bench of twenty-eight stops cannot honour. Loops are a mesh field, not a
-// type: a loop on one line is a planar one, and this lab carries two (its Loops station).
+// type: a loop on one line is a side loop (`loopSide`), and this lab carries two (its Loops station).
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 import { makeLabBot } from './side-platform-lab-bot.mjs';
@@ -48,7 +48,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const lab = await server.ssrLoadModule('/src/levels/side-platform-lab.ts');
   const pipeLab = await server.ssrLoadModule('/src/levels/side-pipe-lab.ts');
   const { Level, findLevel, normalizeCustomLevelData, CUSTOM_COMPONENT_TYPES } = await server.ssrLoadModule('/src/level.ts');
-  const { planarLoopEntry } = await server.ssrLoadModule('/src/loopRide.ts');
+  const { loopEntrySpeeds } = await server.ssrLoadModule('/src/loopRide.ts');
+  const { sideLoopsOf } = await server.ssrLoadModule('/src/sideLoop.ts');
   const { TUNING } = await server.ssrLoadModule('/src/tuning.ts');
   stock.dispose();
   const { STATIONS, START, ISLAND, SIDE_PLATFORM_LAB_SPAN: SPAN } = lab;
@@ -81,9 +82,17 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   });
   assert.equal(STATIONS.at(-1).x1, SPAN.x1, 'the last ends the course');
   assert.equal(count('checkpoint'), STATIONS.reduce((n, s) => n + s.checkpoints.length, 0), 'every checkpoint belongs to a station');
-  // one line: nothing a body touches is off it but the fire heads, which stand behind the line and breathe across it
-  const offLine = parts.filter(c => Math.abs(c.p[2]) > 0.01 && !['wall', 'platform', 'firetiki', 'torch', 'rope', 'decor'].includes(c.t) && !(c.t === 'pendulum' && !c.yaw));
+  // one line: nothing a body touches is off it but the fire heads, which stand behind the line and breathe across it,
+  // and the side loops, which take their ways in and out a lane either side of it (and the fruit round the inside of
+  // each, on its way round: in the lane it is in there)
+  const loopParts = parts.filter(c => c.loopSide), onTheWayRound = c => c.t === 'wumpa' && loopParts.some(loop => {
+    const r = loop.loopRadius, dx = c.p[0] - loop.p[0], dy = c.p[1] - loop.p[1] - r, a = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
+    return Math.abs(Math.hypot(dx, dy) - (r - 1.1)) < 0.05 && Math.abs(c.p[2] - (loop.p[2] + loop.loopOffset * a / (Math.PI * 2))) < 0.02;
+  });
+  const offLine = parts.filter(c => Math.abs(c.p[2]) > 0.01 && !['wall', 'platform', 'firetiki', 'torch', 'rope', 'decor'].includes(c.t) && !(c.t === 'pendulum' && !c.yaw) &&
+    !c.loopSide && !onTheWayRound(c));
   assert.deepEqual(offLine.map(c => c.nm ?? c.t), [], 'no pickup, crate, enemy or hazard is placed off the play line');
+  assert.equal(parts.filter(onTheWayRound).length, 16, 'the fruit round the inside of the two loops are each on the way round, in its lane there');
 
   // ---- the vocabulary -----------------------------------------------------------
   const pipeParts = pipeLab.SIDE_PIPE_LAB_LEVEL.components;
@@ -123,7 +132,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   has('water that kills', c => c.t === 'mesh' && c.materialStyle === 'water' && c.lethal === true && c.solid === false);
   has('lava', c => c.t === 'mesh' && c.lethal === true && c.solid === true);
   has('a steel block that is not a crate', c => c.t === 'metal');
-  assert.equal(parts.filter(c => c.t === 'mesh' && c.loopRadius > 0 && c.loopOffset === 0).length, 2, 'this lab carries two planar loops');
+  assert.equal(parts.filter(c => c.t === 'mesh' && c.loopRadius > 0 && c.loopSide === true && Math.abs(c.loopOffset) > c.w).length, 2, 'this lab carries two side loops, open at both ends');
   has('a spin bridge that stays down', c => c.t === 'spinbridge' && c.hold === undefined);
   has('a spin bridge that folds again', c => c.t === 'spinbridge' && c.hold > 0);
   has('rope-bridge boards', c => c.t === 'platform' && c.bridgeSpan);
@@ -180,11 +189,13 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const told = log => `reached ${log.reached.toFixed(1)} of ${log.goal.toFixed(1)} in ${log.seconds} s` +
     `${log.died.length ? '; died ' + log.died.map(d => `${d.station} x${d.x} y${d.y} t${d.t}`).join(', ') : ''}; ${JSON.stringify(log.facts)}`;
 
-  // (what the two rings ask for at their feet: loopRide.ts finds them by riding the centreline)
+  // (what the two loops ask for at their feet: loopRide.ts finds them by riding the centreline)
   const loopForces = { gravity: TUNING.groundGravity, pump: TUNING.pipePumpGain + TUNING.chargeBoost, friction: TUNING.pipeFriction, drag: TUNING.windDrag, braking: TUNING.turnaround };
-  const RINGS = { small: planarLoopEntry(4, loopForces), big: planarLoopEntry(6, loopForces) };
-  assert.ok(level.loopMeshes.length === 2 && level.loopMeshes.every(mesh => mesh.userData.planarLoop && !level.groundMeshes.includes(mesh)),
-    'both rings are built as planar loops: ridden by their centrelines, and no floor to anything else');
+  const SIDES = sideLoopsOf(level.loopMeshes);
+  const RINGS = { small: loopEntrySpeeds(SIDES[0].shape, loopForces), big: loopEntrySpeeds(SIDES[1].shape, loopForces) };
+  assert.ok(level.loopMeshes.length === 2 && SIDES.length === 2 && level.loopMeshes.every(mesh => level.groundMeshes.includes(mesh)) &&
+    SIDES.every(loop => loop.dir === 1 && loop.entryZ < 0 && loop.exitZ > 0 && Math.abs(loop.lineZ) < 1e-6),
+    'both loops are side loops, their ribbons floors, their ways in behind the line and their ways out in front of it');
 
   // ---- every station, from its own checkpoint ---------------------------------------
   /** What each station's object is for, and that it was done. */
@@ -477,45 +488,70 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- the loops, met otherwise -------------------------------------------------------------
   {
-    const L = S.loop, M = L.marks, east = p.pos.clone().set(1, 0, 0);
-    const drive = (from, controller, seconds = 30) => {
+    const L = S.loop, M = L.marks, [ring1, ring2] = SIDES;
+    const drive = (from, heading, controller, seconds = 30, until = null) => {
       level.reset(true); level.time = 0;
-      p.respawn(level, true, false, { position: p.pos.clone().set(from[0], from[1] + 0.15, 0), heading: east });
+      p.respawn(level, true, false, { position: p.pos.clone().set(from[0], from[1] + 0.15, 0), heading: p.pos.clone().set(heading, 0, 0) });
       for (let i = 0; i < 20; i++) bot.tick(makeInput());
-      const seen = { bails: 0, fellFrom: null, taken: [] };
-      let jumped = false, bailing = false, active = false;
-      for (let k = 0; k < seconds * 60 && p.state !== 'dead' && p.pos.x < L.x1 - 1; k++) {
-        const want = controller(), input = makeInput({ moveX: want.moveX ?? 1 });
+      const seen = { bails: 0, fellFrom: null, taken: [], runs: [], completed0: p.loopStatus.completed, lanes: 0, behind: 0, reached: [p.pos.x, p.pos.x] };
+      let jumped = false, bailing = false, active = false, running = false;
+      for (let k = 0; k < seconds * 60 && p.state !== 'dead'; k++) {
+        const want = controller(), input = makeInput({ moveX: want.moveX ?? heading });
         input.jumpHeld = !!want.jump; input.jumpPressed = !!want.jump && !jumped; input.jumpReleased = !want.jump && jumped; jumped = !!want.jump;
         const before = p.loopStatus;
         bot.tick(input);
         const now = p.loopStatus;
-        if (now.active && !active) seen.taken.push(+p.speed.toFixed(1));
-        if (!now.active && active && now.completed === before.completed) seen.fellFrom = +(p.pos.y - L.endTop).toFixed(1);
+        if (now.active && !active) seen.taken.push({ v: +p.speed.toFixed(1), reverse: now.reverse, z: +p.pos.z.toFixed(2) });
+        if (!now.active && active) seen.taken.at(-1).out = { z: +p.pos.z.toFixed(2), round: now.completed > before.completed };
+        if (!now.active && active && now.completed === before.completed && !(p.grounded && !p.isBailing)) seen.fellFrom = +(p.pos.y - M.low).toFixed(1);
         if (p.isBailing && !bailing) seen.bails++;
-        active = now.active; bailing = p.isBailing;
+        if (p.vertRun && !running) seen.runs.push({ outcome: p.vertRun.plan.outcome, z: +p.pos.z.toFixed(2) });
+        if (!now.active && !p.vertRun && p.sideLaneZ !== null && p.grounded && !p.isBailing && Math.abs(p.pos.z - p.sideLaneZ) > 0.02) seen.lanes++;
+        seen.behind = Math.max(seen.behind, ring1.behind(p.pos), ring2.behind(p.pos));
+        seen.reached = [Math.min(seen.reached[0], p.pos.x), Math.max(seen.reached[1], p.pos.x)];
+        active = now.active; bailing = p.isBailing; running = !!p.vertRun;
+        if (until?.()) break;
       }
+      seen.round = p.loopStatus.completed - seen.completed0;
       return seen;
     };
     const mounting = () => !p.freeSkate && p.grounded;
-    // on foot: a player who only holds right walks the whole station, under both rings
-    const walked = bot.play({ station: 'loop', naive: true, seconds: 40 });
-    assert.ok(walked.ok && p.loopStatus.completed === 0 && walked.bails === 0, `loop: a player who only holds right walks under both rings (${told(walked)})`);
-    // on the board with nothing held: the pad carries him round the first; the second is not his, and he rolls under it
-    const coasted = drive(L.checkpoints[0], () => ({ jump: mounting() }));
-    assert.ok(p.state !== 'dead' && p.pos.x >= L.x1 - 1 && p.loopStatus.completed === 1 && coasted.taken.length === 1 && coasted.bails === 0,
-      `loop: a rider with nothing held is carried round the first ring by its pad and rolls under the second (taken on at ${coasted.taken} m/s, ${p.loopStatus.completed} round)`);
+    const said = seen => JSON.stringify({ ...seen, reached: seen.reached.map(x => +x.toFixed(1)) });
+    // on foot, from the west: the first loop is a vert he comes up short on, in its way in, and no further
+    const walked = drive(L.checkpoints[0], 1, () => ({ moveX: 1 }), 16);
+    assert.ok(walked.runs.length >= 2 && walked.runs.every(run => run.outcome === 'miss' && Math.abs(run.z - ring1.entryZ) < 0.01) && walked.reached[1] < M.ring1 + ring1.shape.radius &&
+      walked.bails === 0 && p.state !== 'dead' && walked.taken.length === 0 && walked.behind === 0,
+      `loop: a walker who only holds right runs at the first loop and comes up short on it, over and over, in its way in (${said(walked)})`);
+    // on foot, from the east (its checkpoint after the first loop): the same, at the first loop's way out
+    const walkedBack = drive(L.checkpoints[1], -1, () => ({ moveX: -1 }), 14);
+    assert.ok(walkedBack.runs.length >= 2 && walkedBack.runs.every(run => run.outcome === 'miss' && Math.abs(run.z - ring1.exitZ) < 0.01) && walkedBack.reached[0] > M.ring1 - ring1.shape.radius &&
+      walkedBack.bails === 0 && walkedBack.behind === 0, `loop: walking back to it from the east, he comes up short on its way out (${said(walkedBack)})`);
+    // on the board with nothing held: the pad carries him round the first; the second is not his without the accelerator
+    // (he reaches it at 25 m/s, past its upright and far short of going round: a fall inside it, which he gets up from)
+    let second = false;
+    const coasted = drive(L.checkpoints[0], 1, () => ({ jump: mounting() }), 30,
+      () => (second ||= p.loopStatus.active && p.pos.x > M.ring1 + 20) && !p.loopStatus.active && p.grounded && !p.isBailing && p.state === 'ride');
+    assert.ok(p.state !== 'dead' && coasted.round === 1 && coasted.taken.length >= 2 && coasted.taken[0].out?.round && !coasted.taken[1].out?.round && coasted.bails <= 1 && coasted.behind === 0,
+      `loop: a rider with nothing held is carried round the first loop by its pad; the second is not his, and he is up again after it (${said(coasted)})`);
     // from a standstill at the second checkpoint, the accelerator is enough for the second
     const fresh = bot.play({ station: 'loop', from: [L.checkpoints[1][0] + 1.3, L.checkpoints[1][1] + 0.15] });
     assert.ok(fresh.ok && fresh.facts.rings === 1 && fresh.facts.ring2In >= RINGS.big.pumped + 1 && fresh.bails === 0,
-      `loop: from a standstill at its checkpoint, the accelerator and the way down are enough for the second ring (${told(fresh)})`);
+      `loop: from a standstill at its checkpoint, the accelerator and the way down are enough for the second loop (${told(fresh)})`);
+    // backwards: the first from its checkpoint after it, on the accelerator; the second from its run-out, down its far way down
+    const back1 = drive(L.checkpoints[1], -1, () => ({ moveX: -1, jump: true }), 10, () => p.pos.x < M.ring1 - 16);
+    assert.ok(back1.round === 1 && back1.taken.length === 1 && back1.taken[0].reverse && back1.taken[0].v >= RINGS.small.pumped && Math.abs(back1.taken[0].z - ring1.exitZ) < 0.06 &&
+      Math.abs(back1.taken[0].out.z - ring1.entryZ) < 0.06 && back1.bails === 0 && back1.lanes === 0 && back1.behind === 0,
+      `loop: from the east on the accelerator, the first loop is gone round backwards, in at its way out and off at its way in (${said(back1)})`);
+    const back2 = drive([L.x1 - 3, L.endTop], -1, () => ({ moveX: -1, jump: true }), 12, () => p.pos.x < M.ring2 - 16);
+    assert.ok(back2.round === 1 && back2.taken.length === 1 && back2.taken[0].reverse && back2.taken[0].v >= RINGS.big.pumped + 0.5 && back2.bails === 0 && back2.lanes === 0 && back2.behind === 0,
+      `loop: and the second from its run-out, down the far way down, on the accelerator (${said(back2)})`);
     // let go at its foot, he comes off it past the upright and falls inside it: a fall he gets up from
     let onIt = false;
-    const dropped = drive(L.checkpoints[1], () => { onIt ||= p.loopStatus.active; return { jump: !onIt }; }, 26);
-    assert.ok(dropped.taken.length === 1 && dropped.bails === 1 && dropped.fellFrom > 6 && p.state !== 'dead' && p.loopStatus.completed === 0,
-      `loop: the accelerator let go at the second ring's foot is a fall from inside it, and not a death (fell from ${dropped.fellFrom} m, ${p.state})`);
+    const dropped = drive(L.checkpoints[1], 1, () => { onIt ||= p.loopStatus.active; return { jump: !onIt }; }, 26, () => onIt && !p.loopStatus.active && p.grounded && !p.isBailing && p.state === 'ride' && p.pos.y < M.low + 1);
+    assert.ok(dropped.taken.length === 1 && dropped.bails === 1 && dropped.fellFrom > ring2.shape.radius && p.state !== 'dead' && dropped.round === 0 && dropped.behind === 0,
+      `loop: the accelerator let go at the second loop's foot is a fall from inside it past the upright, and not a death (fell from ${dropped.fellFrom} m over its floor, ${p.state})`);
   }
-  console.log('  loops: walked under; the pad carries a rider round the first; the second wants the accelerator, from a standstill too, and drops a rider who lets go');
+  console.log('  loops: come up short on, on foot, from either side; the pad carries a rider round the first; the second wants the accelerator, from a standstill too, and drops a rider without it inside it; both gone round backwards');
 
   // ---- the whole course ------------------------------------------------------------------
   const course = bot.play();
