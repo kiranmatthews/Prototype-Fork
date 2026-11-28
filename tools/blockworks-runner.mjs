@@ -114,7 +114,8 @@ export async function withBlockworksRuntime(run, options = {}) {
     };
     const sampleAt = (sample, index) => typeof sample === 'function' ? sample(context, index) : sample;
     const assertAlive = label => {
-      if (p.isBailing && !(options.allowCheckpointTrips && p.checkpointTripActive) || ['dead', 'gameover'].includes(p.state))
+      // (a run is failed by a wipeout, unless it is one the run has said it is there to meet: a checkpoint's trip, or a spin bridge's throw)
+      if (p.isBailing && !(options.allowCheckpointTrips && p.checkpointTripActive) && !(options.allowBridgeThrows && p.bridgeThrowActive) || ['dead', 'gameover'].includes(p.state))
         throw new Error(`${label}: ${JSON.stringify(snapshot())}`);
     };
     const action = (name, body) => {

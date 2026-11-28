@@ -1611,6 +1611,10 @@ export class Player {
   private slingBridge: SpinBridge | null = null;
   /** In the air from a spin bridge's throw, until he is down. */
   private slingAir = false;
+  /** That throw's wipeout, from the leaf to his feet again: the tumble, the crash, the bounces and the get-up. */
+  private slingBail = false;
+  /** A spin bridge threw him and he is not yet back on his feet. (A scripted run is not failed by it: it is the bridge's doing.) */
+  get bridgeThrowActive(): boolean { return this.slingBail && this.isBailing; }
   /** How far an ice gait has taken the body over from the old running lean and step bounce (0..1). */
   private iceGaitPose = 0;
   /** Goo: the strands that stretch off whatever of his leaves a sticky floor, and the stick and slip of a board or a crawl on it. */
@@ -3183,6 +3187,11 @@ export class Player {
   get ragdollImpactCount(): number {
     return this.ragImpacts;
   }
+  /** For tests: a wipeout's tumble (radians a second), its rebounds and impacts so far, and whether a deck has been thrown from under him. */
+  get ragdollDiagnostics(): { active: boolean; spin: number; rebounds: number; impacts: number; deckLoose: boolean; thrownByBridge: boolean } {
+    return { active: this.ragActive, spin: this.ragActive ? this.ragAngVel.length() : 0, rebounds: this.ragBounces, impacts: this.ragImpacts,
+      deckLoose: this.looseBoard !== null, thrownByBridge: this.slingBail };
+  }
   get ragdollWallImpactCount(): number { return this.ragWallImpacts; }
 
   get ragdollFishJumps(): number {
@@ -4297,6 +4306,7 @@ export class Player {
       this.walkVelocity.copy(this.axisF).multiplyScalar(back);
       return;
     }
+    this.slingBail = true;
     // A wipeout keeps a share of his speed and seeds a tumble of its own. The throw is the bridge's: all of the
     // speed it gave him, and the turn the leaf had, about the hinge's own line (the leaf's far end came up and
     // over toward the bank, and so does his head), with a little of the other two so that it corkscrews.
@@ -5017,6 +5027,7 @@ export class Player {
     this.airMomentum = false;
     this.slingBridge = null;
     this.slingAir = false;
+    this.slingBail = false;
     this.gooStrands?.clear();
     this.stickyStruggle.reset();
     this.airJumpUsed = false;
@@ -5465,6 +5476,7 @@ export class Player {
       bridge.holdBehind(clear ? null : Math.atan2(Math.max(0, this.pos.y - hinge.y - 0.25), Math.max(0.01, out)) - 0.14);
       if (clear) this.slingBridge = null;
     }
+    if (this.slingBail && !this.isBailing) this.slingBail = false;
     // ...and the throw is over when he is down. (It lasts through his bounces: a body that rebounds is still in
     // the air. Where no body was made of him, what is left of the carry is spent in the landing.)
     if (this.slingAir && (this.grounded || this.state !== 'air')) {
