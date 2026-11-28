@@ -37,7 +37,7 @@ Distances are from each station's start; heights are over its floor.
 | 12 | Trampolines | 580–632 | a rope `trampoline` set in the floor; one on four piles over a pit, against a 5 m wall | walk onto the first (it gives 0.4 m under you) and hop on it; jump onto the second with **Jump held at the landing**; see [trampolines](#trampolines) |
 | 13 | Rope swings | 632–740 | a `ropeswing` over a trench; two in a row over a drop, half a round apart; one whose anchor ferries 8 m each way | see [rope swings](#rope-swings) |
 | 14 | Moving decks | 740–832 | a wheel of two decks (`orbit`); a sliding springboard (`bounce`) under a 3 m shelf; a turntable (`spin`); a lift with a brazier (`lit`) | see [moving decks](#moving-decks) |
-| 15 | Pendulums | 832–916 | a ramp up to a ledge; four swinging ACROSS the line (one; two half a beat apart; one over deep sand), then one swinging ALONG it | a running jump off the ledge catches the first one's **chain**: climb it, take the fruit, leap off. Pass each of the four as its bob leaves the line (high is off the line, low is on it); see [pendulums](#pendulums) |
+| 15 | Pendulums | 832–916 | a ramp up to a ledge; four swinging ACROSS the line (one; two half a beat apart; one over sticky floor, slower), then one swinging ALONG it | a running jump off the ledge catches the first one's **chain**: climb it, take the fruit, leap off. Pass each of the four as its bob leaves the line (high is off the line, low is on it); see [pendulums](#pendulums) |
 | 16 | Rolling stones | 916–976 | a `stone` rolling 9 m each way ALONG the line at 5 m/s (`axis` x); one rolling across it at 6 m/s | jump the first as it comes (the top of a tap over it); pass behind the second |
 | 17 | Fire | 976–1030 | two `torch`es; a `firetiki` head breathing across the line; two more out of step, one turning; 4 m of lava | pass each head as its breath stops (a 5 s round: cool for 2.7 s, a warning for 0.8 s, fire for 1.15 s); a tap over the lava |
 | 18 | Thorns | 1030–1070 | three `thorn` patches 7 m apart, the last two wide | a tap over each (a landing has 2 m of run before the next) |
@@ -88,17 +88,31 @@ the lab's piece of it.
 Slow ground painted as goo (`tex: 'goo'` with a `groundSpeedLimit`) is a sticky floor. The pace is the
 limit's, as it is in sand; what changes is what it looks like, and it changes for whatever is on it.
 
-- **On foot** every shoe has to be peeled off it. A planted shoe does not slide (the walk is played at
-  the pace that holds it where it stuck); then its heel comes up while its toe is still stuck, the leg
-  stretches after it, it lets go all at once and is thrown forward, and set down hard. The pelvis is pulled
-  round toward the stuck foot and the chest heaves into each pull.
+- **On foot** a step is a strain, a pop and a splat. The shoe behind him is stuck and he goes on without
+  it: the pelvis is held back and turned toward it, the chest leans into the pull, and the leg goes straight
+  and then longer than itself (up to a third). Then the whole sole lets go at once: the leg snaps short, the
+  foot is whipped up under him, and everything that was held back goes forward past its place, a moment
+  late each (pelvis, chest, head, hands), and comes back. The foot is slapped down ahead, heel first, and he
+  sinks onto it, the trunk squashed by the landing. A planted shoe does not slide (the walk is played at the
+  pace that holds it where it stuck: 0.1 m/s at the most, measured).
+- **It goes round without a hitch.** The first walk hitched twice a cycle: as each shoe came free, the pull
+  that drove the chest and the head went from all to nothing in a twentieth of the cycle, and the head
+  jumped up to 4 m/s in a single step. Now every part of it is a curve or a spring settled into the cycle,
+  each drawn after what it hangs from, and the clip's start is in the quiet of a carry: nothing above the
+  legs jolts more than 1.4 m/s in a step, at the pop or at the join.
 - **Strands.** Whatever of his leaves the goo draws a strand of it after: the heel and the toe of each
-  shoe, his palms and knees when he crawls, the trucks of a board. A strand thins as it is drawn out, lets go at
-  0.46 m and springs back into the floor. A jump out of goo takes its strands up with it until they let go.
-- **A board** rolls on it at the same pace, sticking and slipping: every 0.55 m the floor has it,
-  draws it 2.6 cm back, and lets it go, and the rider's chest is thrown on by each release. He stays on the
-  board. **A crawl** is dragged over it the same way.
-- 1.4 m/s is a trudge with a step every 0.4 s. Goo at a higher limit is walked with the same walk, faster.
+  shoe, and his palms and knees when he crawls. A strand thins as it is drawn out, lets go at 0.46 m and
+  springs back into the floor. A jump out of goo takes its strands up with it until they let go.
+- **A board** goes through it at the same pace with its wheels spinning in it. They spin and get nowhere
+  (he is held back up to 7 cm, the tail slews out, the nose lifts, and he crouches into it with his arms
+  up), then they bite and let him go (the tail wags back past straight and his chest is thrown on), every
+  0.95 m, the tail going the other way each time. Gobs of goo are flung up and back off the rear wheels,
+  60 to 70 a second, in a tail that thickens as they spin up and bursts as they bite, and land as splats
+  that sink back into the floor; the front wheels throw a little out to the sides. The wheels are coated
+  with it and the coat whirls round with them, fast while they spin in place; it wears off over a couple of
+  seconds once he is out. He stays on the board. **A crawl** sticks and slips: every 0.36 m the floor has
+  him, draws him back, and lets go.
+- 1.4 m/s is a trudge with a step every 0.6 s. Goo at a higher limit is walked with the same walk, faster.
 
 ### Spin bridges
 
@@ -112,13 +126,21 @@ A leaf stands upright at a brink and is spun down across the gap. It is a floor 
   and comes down on the leaf.
 - **A timed leaf is a sprung one.** In the last sixth of a second of its hold it is drawn down a little,
   and then it is let go: it whips up, nearly half of the way in the first fifth of its fold.
-- **It throws what it meets**, standing on it or in the air over it, on foot or on the board: up, and back
-  over the hinge, to come down 3 m behind it on the bank it was spun from. The further out he stood the
-  higher he goes: 2.5 m from beside the hinge, 4.7 m from the middle of this 10 m leaf, 7 m from its far
-  end, and down within a second. The carry that brought him back is spent in the landing: a walker stops
-  within a stride of where he comes down, and a rider keeps his board and lands rolling back the way he
-  came at 6 m/s. The leaf comes up behind the body it threw and does not stand upright, a wall again,
-  until he is clear of it.
+- **It throws what it meets**, standing on it or in the air over it, on foot or on the board, as a
+  wipeout: limp, up and back over the hinge, turning head over heels toward the bank, to crash on the bank
+  it was spun from 3 m behind the hinge, bounce, lie for a moment and get up. The further out he stood the
+  higher and the longer the throw:
+
+  | Stood | Up | Turns in the air | First impact | First bounce | Back in control |
+  |---|---|---|---|---|---|
+  | beside the hinge | 2.5 m | 0.9 | 2.97 m behind it, 0.58 s on | 0.7 m | 4.7 m behind it, 1.8 s on |
+  | the middle of this 10 m leaf | 4.7 m | 1.5 | 2.97 m, 0.82 s | 1.5 m | 5.4 m, about 2.9 s |
+  | its far end | 7 m | 2 | 2.92 m, 1.0 s | 2.1 m | 6.4 m, about 3.2 s |
+
+  It costs no mask and no life, and he cannot be hurt while he is down. A rider loses his deck, as in any
+  board wipeout, and gets up on foot. A thrown body keeps a third of its run at each impact, so the bounces
+  stay on the bank: give a bank 7 m of floor behind its hinge. The leaf comes up behind the body it threw
+  and does not stand upright, a wall again, until he is clear of it.
 - **Late for it**, a body that reaches the hinge while the leaf is on its way up is stopped there: the
   hinge is shut again the moment it is let go.
 
@@ -189,6 +211,10 @@ swings 3.4 m each way on a round of 4.6 s.
 - A pendulum at `yaw` 90 swings across the line. From the side its swing cannot be seen, only its height:
   high is off the line, low is on it. Its gallows stands 7.2 m before and behind the line, off any floor
   6 m deep, so each post here has a plinth.
+- **The fourth stands over sticky floor**, the same goo as station 6, and swings slower than the others (a
+  half round of 3.5 s, against 2.5). At a trudge its ball's way on the line takes nearly 2 s to cross; as
+  quick as the others it would leave 2.1 s between its passes, and it leaves 2.9: the second in hand that
+  the sand it replaces gave at its own pace. Wait 2 m short of it and go as the ball leaves the line.
 - **A swinging ball's chain can be held**, like a rope: caught a metre over the feet, climbed with up and
   down at 2.4 m/s, swung with, and left with Jump. The holds run from 1 m below the post down to 3.3 m over
   the ball's centre (on these 6 m chains: 1.0 to 2.7 m down, which is 6.0 to 4.3 m over the floor). At the
