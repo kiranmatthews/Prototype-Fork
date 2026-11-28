@@ -61,3 +61,5 @@ as ended when that batch is done.
 ## Player-facing menus
 
 Follow `docs/MENU_DESIGN.md`: fixed TV-screen segments, no whole-menu scrolling, prompt-kit/comic control hints, and visual collectible ownership (empty sockets or actual earned models). Pause and Level Select are full-screen compositions. Keep game-owned menu artwork below CRT.
+
+Reserve centre-screen and full-screen announcement plates for explicit debug actions such as checkpoint skips while debug controls are visible. Keep ordinary gameplay feedback in the HUD or world, including competition returns and race starts. Keep exits independent of loop completion and discard legacy loop-lock flags during level import.

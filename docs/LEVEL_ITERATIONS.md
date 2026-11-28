@@ -14814,3 +14814,22 @@ and review checks. The companion footnotes hold the mapped precedents, measureme
 tables and source index. Removed the original-language glossary and annotations. About ten minutes
 to the local document check, which verified 36 source maps, 19 unchanged code examples and the
 links between the two documents.
+
+### 29 November 2026 · Debug announcements and riding loops
+
+Ordinary course events no longer request debug plates. Competition and race
+starts use the corner clock. Native Chrome checks covered successful and
+missed rides, a Cup out-of-bounds return with debug hidden and visible, and
+an explicit checkpoint skip. A zero-loop finish reached ordinary results.
+Legacy loop flags now also drop out of exact historical level-pack imports
+and exports. Reimport preserves their riding geometry and stock identity.
+About 15 minutes to the native gameplay check.
+
+### 29 November 2026 · Bonus receipt flights
+
+Only fruit flies between rows on a successful bonus exit. Box and life counts
+update beside their fixed icons. A native 1280×800 bonus return banked 29
+boxes and took the parent from 92 fruit and four lives to 18 fruit and eight
+lives after 26 fruit and three bonus lives. The 90-receipt suite covers both
+play modes, fruit rollover, and reduced motion. About five minutes to the
+native return check.

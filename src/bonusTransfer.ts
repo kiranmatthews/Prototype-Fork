@@ -23,17 +23,15 @@ export function bonusTransferFrame(receipt:BonusReceipt,elapsed:number,reduced=f
 }
 export type BonusTransferFrame=ReturnType<typeof bonusTransferFrame>;
 
-/** Bound the decoration independently of the reward amount, including 100+ fruit. */
-export function bonusTransferFlights(frame:BonusTransferFrame) {
-  if(frame.reduced)return [];
-  const flights:{kind:'fruit'|'boxes'|'lives';progress:number;index:number}[]=[];
-  for(const kind of ['fruit','boxes','lives'] as const){
-    const count=Math.min(12,frame.receipt.bonus[kind]);
-    for(let i=0;i<count;i++){
-      const start=.2+(i+1)/count*1.85;
-      const progress=(frame.elapsed-start)/.42;
-      if(progress>=0&&progress<1)flights.push({kind,progress,index:i});
-    }
+/** Only fruit travels between the two rows. Counts above 12 share visual flights. */
+export function bonusFruitFlights(frame: BonusTransferFrame) {
+  const flights: { progress: number; index: number }[] = [];
+  if (frame.reduced) return flights;
+  const count = Math.min(12, frame.receipt.bonus.fruit);
+  for (let index = 0; index < count; index++) {
+    const start = .2 + (index + 1) / count * 1.85;
+    const progress = (frame.elapsed - start) / .42;
+    if (progress >= 0 && progress < 1) flights.push({progress, index});
   }
   return flights;
 }

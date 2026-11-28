@@ -24,7 +24,7 @@ const code=ts.transpileModule([
  ...['clearBonusDeparture','clearBonusArrival','beginBonusArrival','renderWarpArrival','startBonusDeparture','renderBonusDeparture','presentCampaignResults','enterBonusRound','checkCampaignEntrances','advanceFrame'].map(name=>fn(main,name)),
  'globalThis.FlowForTest=FlowForTest; globalThis.loadingSequence=runLoadingTransition;',
 ].join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
-const server=await createServer({configFile:false,logLevel:'silent',server:{middlewareMode:true,hmr:false}});
+const server=await createServer({configFile:false,logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 const {bonusTransferFrame,BONUS_TRANSFER_SECONDS}=await server.ssrLoadModule('/src/bonusTransfer.ts');
 await server.close();
 const noop=()=>{};
@@ -63,7 +63,7 @@ function fixture(reducedMotion=false){
   input,recorder:{start:noop},endlessDeathsOn:false,
   applyRunModes:noop,applyTheme:noop,applyShadowFlags:noop,prepareActivePresentationAssets:async()=>{},currentHudState:()=>({}),
   reportedPresentationStage:'',recordPresentationStage:noop,graphicsRecovery:{lost:false},allowRenderFrame:()=>true,
-  renderer:{info:{reset:noop}},clock:{getDelta:()=>1/60},animationStudio:null,characterLab:null,
+  renderer:{info:{reset:noop}},clock:{getDelta:()=>1/60},launchReview:null,loadingVortex:{active:false},suspendStormSquall:noop,animationStudio:null,characterLab:null,
   split2p:false,bossUI:{render:noop},editor:{active:false},paused:false,acc:7,sfx:{stopLoops:noop,play:noop},
   renderGameplayScene(){frames.push({renderX:player.group.position.x,renderY:player.group.position.y,physicalY:player.pos.y,time:player.runTime,uber:player.uberTimer,
     active:context.gameFlow.transitionActive,phase:context.gameFlow.loadingPhase});},

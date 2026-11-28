@@ -634,15 +634,8 @@ function loadSky(p: SkyPreset): Promise<void> {
     skyPending.delete(p);
     skyMissing.add(missingKey);
     if (activeSky === p) applyTheme(); // repaint with the gradient fallback
-    // Silently swapping in a gradient reads as "the feature is broken". Say
-    // which file is missing instead — once per preset, since loadSky won't
-    // retry one it has already given up on.
     if (activeSky === p)
-      ui.showMessage(
-        `${p.toUpperCase()} SKY ART MISSING`,
-        `add public/${file} — using the painted gradient for now`,
-        3600,
-      );
+      console.warn(`Missing sky art for ${p}: public/${file}. Using gradient fallback.`);
     settle();
   };
   img.src = releaseImageUrl(import.meta.env.BASE_URL + file);
@@ -1467,7 +1460,7 @@ const closePresentationPanels = (): void => ui.closeDebugPanels();
 const toggleCharacterTailVisibility = (): void => {
   player.toggleCharacterTailVisibility();
   const state = player.characterTailVisibilityState;
-  ui.showMessage('CHARACTER TAIL', state.detail, 1800);
+  ui.showDebugMessage("debug-control", 'CHARACTER TAIL', state.detail, 1800);
 };
 // Full authoring studios remain available inside TUNER; inline debug controls
 // now use the same right-hand tabs on mouse, keyboard and touch devices.
@@ -1984,7 +1977,7 @@ function switchLevel(
     candidate = new Level(scene, entry, level);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "invalid level data";
-    ui.showMessage("LEVEL LOAD FAILED", `${entry.name} · ${detail}`, 3200);
+    console.warn(`Could not load level ${entry.name}: ${detail}`);
     return false;
   } finally {
     if (changedBuildMode) setEditorBuild(!buildForEditor);
@@ -2813,7 +2806,7 @@ function tryBuildEditorLevel(entry: LevelEntry, context: string, buildScene = sc
     ? borrowedValidatedLevelData(entry.data) ?? normalizeCustomLevelData(entry.data)
     : undefined;
   if (entry.data && !safeData) {
-    ui.showMessage(
+    ui.showDebugMessage("editor",
       "EDITOR BUILD REJECTED",
       `${context} · values or geometry exceed safe authoring limits`,
       3200,
@@ -2845,7 +2838,7 @@ function tryBuildEditorLevel(entry: LevelEntry, context: string, buildScene = sc
     for (const child of [...buildScene.children])
       if (!before.has(child)) buildScene.remove(child);
     const detail = error instanceof Error ? error.message : "invalid level data";
-    ui.showMessage("EDITOR BUILD FAILED", `${context} · ${detail}`, 3200);
+    ui.showDebugMessage("editor", "EDITOR BUILD FAILED", `${context} · ${detail}`, 3200);
     return null;
   } finally {
     Math.random = nativeRandom;
@@ -3129,15 +3122,15 @@ const editorHooks: ConstructorParameters<typeof Editor>[4] = {
       if (editorExitAlreadyBuilt) editorExitAlreadyBuilt = false;
       else noOp = closeEditorToPlay();
       if (!noOp && paused)
-        ui.showMessage("PAUSED", "Options / P to resume", 0);
+        ui.showDebugMessage("editor", "PAUSED", "Options / P to resume", 0);
       else if (!noOp)
-        ui.showMessage(
+        ui.showDebugMessage("editor",
           "TEST RUN",
           "press ✎ LEVEL EDITOR to keep editing",
           1600,
         );
     },
-    showMsg: (t, s) => ui.showMessage(t, s ?? "", 1800),
+    showMsg: (t, s) => ui.showDebugMessage("editor", t, s ?? "", 1800),
     // drop fog + extend the far plane on enter, restore on every exit path
     setView: (editing, changed) => setEditorView(editing, changed),
 };
@@ -3166,7 +3159,7 @@ function whenEditorLoaded(action: () => void): void {
   if (loadedEditor) { action(); return; }
   void loadEditor().then(action, error => {
     console.error("Level editor failed to load.", error);
-    ui.showMessage("EDITOR UNAVAILABLE", "the level editor could not load · check the connection", 2600);
+    ui.showDebugMessage("editor", "EDITOR UNAVAILABLE", "the level editor could not load · check the connection", 2600);
   });
 }
 // Open the editor on a level (default: whatever is loaded). A level that has
@@ -3461,9 +3454,9 @@ function openEditor(
 ui.onSideTab = () => {
   if (!editor.active) return;
   const noOp = closeEditorToPlay();
-  if (!noOp && paused) ui.showMessage("PAUSED", "Options / P to resume", 0);
+  if (!noOp && paused) ui.showDebugMessage("editor", "PAUSED", "Options / P to resume", 0);
   else if (!noOp)
-    ui.showMessage(
+    ui.showDebugMessage("editor",
       "EDITOR CLOSED",
       "press ✎ LEVEL EDITOR to keep editing",
       1600,
@@ -3490,7 +3483,7 @@ function editLevel(
   const data = level.captureData();
   data.name = entry.name; // in place — not "(copy)"
   openEditor(entry.id, data, preservedMessage);
-  ui.showMessage(
+  ui.showDebugMessage("editor",
     `EDITING ${entry.name.toUpperCase()}`,
     "original stays untouched · first change creates an editable copy",
     2600,
@@ -3502,10 +3495,10 @@ ui.onLevelNew = () => whenEditorLoaded(() => {
   const data = starterCustomLevel();
   data.name = "New Level";
   const id = saveUserLevel({ id: "", name: data.name, data });
-  if (!findLevel(id)?.data) { ui.showMessage("LEVEL LIMIT REACHED", "export and remove an unused level first", 3000); return; }
+  if (!findLevel(id)?.data) { ui.showDebugMessage("editor", "LEVEL LIMIT REACHED", "export and remove an unused level first", 3000); return; }
   const persisted = userLevelStorageHealthy();
   if (!persisted)
-    ui.showMessage(
+    ui.showDebugMessage("editor",
       "SAVE FAILED",
       "new level is session-only · export before reloading",
       3000,
@@ -3513,7 +3506,7 @@ ui.onLevelNew = () => whenEditorLoaded(() => {
   if (!switchLevel(id)) return;
   ui.refreshLevels(id);
   openEditor(id);
-  ui.showMessage(persisted ? "NEW LEVEL" : "NEW LEVEL · SAVE FAILED", persisted ? "rename it in the editor's PROJECT tab" : "session only · export before reloading", 3000);
+  ui.showDebugMessage("editor", persisted ? "NEW LEVEL" : "NEW LEVEL · SAVE FAILED", persisted ? "rename it in the editor's PROJECT tab" : "session only · export before reloading", 3000);
 });
 // IMPORT: a downloaded level file becomes a new menu row. Accepts both the
 // bare component data the editor exports and a whole {id,name,data} entry.
@@ -3534,17 +3527,17 @@ function importLevelFile(txt: string, fallbackName: string): boolean {
     probe?.dispose(level);
   }
   const id = saveUserLevel({ id: "", name, data: normalized });
-  if (!findLevel(id)?.data) { ui.showMessage("LEVEL LIMIT REACHED", "export and remove an unused level before importing", 3000); return false; }
+  if (!findLevel(id)?.data) { ui.showDebugMessage("editor", "LEVEL LIMIT REACHED", "export and remove an unused level before importing", 3000); return false; }
   const persisted = userLevelStorageHealthy();
   if (!switchLevel(id)) return false;
   ui.refreshLevels(id);
-  ui.showMessage(persisted ? "LEVEL IMPORTED" : "IMPORTED · SAVE FAILED",
+  ui.showDebugMessage("editor", persisted ? "LEVEL IMPORTED" : "IMPORTED · SAVE FAILED",
     persisted ? findLevel(id)?.name ?? name : "session only · export before reloading", 3000);
   return true;
 }
 ui.onLevelImport = (txt: string, filename: string) => {
   if (!importLevelFile(txt, filename))
-    ui.showMessage("BAD LEVEL FILE", "unsupported format, invalid fields or excessive geometry", 3000);
+    ui.showDebugMessage("editor", "BAD LEVEL FILE", "unsupported format, invalid fields or excessive geometry", 3000);
 };
 // Refresh-proof editing: if the page reloads mid-edit, walk straight back into
 // the editor on the SAME level (camera pose restored by Editor.enter()).
@@ -3579,7 +3572,7 @@ function saveReplay(): void {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   const secs = (data.frames / 60).toFixed(0);
-  ui.showMessage(
+  ui.showDebugMessage("replay",
     "REPLAY SAVED",
     `${secs}s of input — drop the file into the chat`,
     2200,
@@ -3590,11 +3583,11 @@ function loadReplay(data: unknown): void {
   // Validate every byte stream and tuning tuple before ending a current take,
   // changing the temporary run rule, or rebuilding the level.
   if (!isReplayFile(data)) {
-    ui.showMessage("BAD REPLAY FILE", "unsupported version or corrupt input data", 2200);
+    ui.showDebugMessage("replay", "BAD REPLAY FILE", "unsupported version or corrupt input data", 2200);
     return;
   }
   if (!findLevel(data.level)) {
-    ui.showMessage("REPLAY LEVEL MISSING", String(data.level), 2200);
+    ui.showDebugMessage("replay", "REPLAY LEVEL MISSING", String(data.level), 2200);
     return;
   }
   if (!switchLevel(data.level, false, false, null, () => {
@@ -3609,7 +3602,7 @@ function loadReplay(data: unknown): void {
   })) return; // clean slate: replay assumes a fresh level load
   replayer.begin(data);
   ui.setReplayBadge(true);
-  ui.showMessage("REPLAY", `${(data.frames / 60).toFixed(0)}s take`, 1400);
+  ui.showDebugMessage("replay", "REPLAY", `${(data.frames / 60).toFixed(0)}s take`, 1400);
 }
 
 // Gameplay video: records the canvas, downloads a .webm on stop.
@@ -3641,11 +3634,11 @@ function toggleVideo(): void {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     videoRec = null;
     ui.setRecBadge(false);
-    ui.showMessage("VIDEO SAVED", "drop the .webm into the chat", 2000);
+    ui.showDebugMessage("capture", "VIDEO SAVED", "drop the .webm into the chat", 2000);
   };
   videoRec.start(1000);
   ui.setRecBadge(true);
-  ui.showMessage("RECORDING VIDEO", "press rec again to stop + save", 1800);
+  ui.showDebugMessage("capture", "RECORDING VIDEO", "press rec again to stop + save", 1800);
 }
 
 ui.onSaveReplay = saveReplay;
@@ -3654,7 +3647,7 @@ ui.onLoadReplay = (text) => {
   try {
     loadReplay(JSON.parse(text) as ReplayFile);
   } catch {
-    ui.showMessage("BAD REPLAY FILE", "", 1400);
+    ui.showDebugMessage("replay", "BAD REPLAY FILE", "", 1400);
   }
 };
 // drag a .json anywhere onto the game: replays play back, levels import
@@ -3676,10 +3669,10 @@ window.addEventListener("drop", (e) => {
         } else if (Array.isArray(obj.b)) {
           loadReplay(obj as ReplayFile);
         } else {
-          ui.showMessage("UNRECOGNIZED FILE", "", 1400);
+          ui.showDebugMessage("editor", "UNRECOGNIZED FILE", "", 1400);
         }
       } catch {
-        ui.showMessage("BAD FILE", "", 1400);
+        ui.showDebugMessage("editor", "BAD FILE", "", 1400);
       }
     });
 });
@@ -3706,7 +3699,7 @@ ui.onLevelSelect = (id) => {
 };
 ui.onToggleRunModes = () => {
   if (!shellBypass) {
-    ui.showMessage(
+    ui.showDebugMessage("debug-control",
       "CAMPAIGN RUN MODES",
       level.allowsCrystal ? "secure the crystal at the level end to unlock time trial and combo" : "finish this level to unlock time trial and combo",
       1800,
@@ -3716,7 +3709,7 @@ ui.onToggleRunModes = () => {
   runModesOn = !runModesOn;
   localStorage.setItem("solProtoRunModes", runModesOn ? "on" : "off");
   applyRunModes();
-  ui.showMessage(
+  ui.showDebugMessage("debug-control",
     runModesOn ? "TIME TRIAL + COMBO ON" : "TIME TRIAL + COMBO OFF",
     runModesOn ? "the stopwatch and the orb are back" : "plain platforming",
     1400,
@@ -3724,7 +3717,7 @@ ui.onToggleRunModes = () => {
 };
 ui.onToggleEndlessDeaths = () => {
   if (!shellBypass) {
-    ui.showMessage("PLAY MODE", "choose Modern or Classic from the Island Map", 1800);
+    ui.showDebugMessage("debug-control", "PLAY MODE", "choose Modern or Classic from the Island Map", 1800);
     return;
   }
   // The click expresses a choice against the rule currently shown. Capture it
@@ -3743,7 +3736,7 @@ ui.onToggleEndlessDeaths = () => {
   player.respawn(level, true);
   ui.setHUD(currentHudState(), 0);
   recorder.start(current.id, endlessDeathsOn);
-  ui.showMessage(
+  ui.showDebugMessage("debug-control",
     endlessDeathsOn ? "ENDLESS DEATHS" : "CLASSIC LIVES",
     endlessDeathsOn
       ? "life rewards remove deaths · 100 wumpa earns a life"
@@ -3754,7 +3747,6 @@ ui.onToggleEndlessDeaths = () => {
 player.onComboBank = (amount, labels) => {
   ui.comboBank(amount, labels);
 };
-player.onCourseHint = (title, sub) => { if (!level.boss) ui.showMessage(title, sub, 2600); };
 player.onComboBail = (labels, points, multiplier) => {
   ui.comboBail(labels, points, multiplier);
 };
@@ -3768,7 +3760,7 @@ ui.onToggleUnlockAllLevels = () => {
     worldMapController.activate(level, campaign.recommendedMapLevelKey());
   syncCampaignPortalProgress();
   gameFlow.refreshCampaignAvailability();
-  ui.showMessage(enabled ? "ALL LEVELS UNLOCKED" : "NORMAL LEVEL UNLOCKS",
+  ui.showDebugMessage("debug-control", enabled ? "ALL LEVELS UNLOCKED" : "NORMAL LEVEL UNLOCKS",
     persisted ? "Saved progress and collectibles unchanged" : "For this session · preference could not be saved", 2200);
 };
 // Debug cheat: clicking the HUD face banks an extra life.
@@ -3801,7 +3793,7 @@ window.addEventListener("keydown", (e) => {
     // Skip up and down the course by checkpoint so a section
     // halfway in doesn't cost a full run to reach
     if (player.warpCheckpoint(level, e.code === "KeyL" ? 1 : -1))
-      ui.showMessage(e.code === "KeyL" ? "WARP →" : "← WARP", "", 700);
+      ui.showDebugMessage("checkpoint-skip", e.code === "KeyL" ? "WARP →" : "← WARP", "", 700);
   }
   if (!shellBypass) return;
   if (!editor.active) {
@@ -4773,7 +4765,7 @@ function advanceFrame(nowMs: number): void {
     // take runs out, reset to a clean level so the next live take is valid.
     if (gameplayStep && replayer.active && !replayer.feed(input, player.camDir)) {
       ui.setReplayBadge(false);
-      ui.showMessage("REPLAY DONE", "", 1200);
+      ui.showDebugMessage("replay", "REPLAY DONE", "", 1200);
       restoreReplayRunRule();
       switchLevel(current.id);
       break;

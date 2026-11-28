@@ -121,6 +121,16 @@ export interface HudState {
 declare const __BUILD_TAG__: string; // injected by vite.config define
 declare const __BUILD_CHANNEL__: string; // identifies the experiment fork
 
+type DebugMessageSource = "checkpoint-skip" | "editor" | "tuning" | "replay" | "capture" | "debug-control";
+
+interface DebugMessageSnapshot {
+  source: DebugMessageSource;
+  generation: number;
+  title: string;
+  sub: string;
+  remainingMs: number;
+}
+
 export class UI {
   readonly raceHud: RaceHud;
   private gameHudLayer: HTMLElement;
@@ -262,7 +272,9 @@ export class UI {
   private lastComboPreviewSequence = -1;
   private msgTimer: number | undefined;
   private debugMessagesEnabled = false;
+  private messageGeneration = 0;
   private messageState: {
+    source: DebugMessageSource;
     title: string;
     sub: string;
     expiresAt: number | null;
@@ -367,11 +379,11 @@ export class UI {
     lvlPick.addEventListener("change", () => {
       const f = lvlPick.files?.[0];
       if (f && f.size > MAX_LEVEL_FILE_BYTES)
-        this.showMessage("FILE TOO LARGE", "level files must be 5 MB or smaller", 3000);
+        this.showDebugMessage("editor", "FILE TOO LARGE", "level files must be 5 MB or smaller", 3000);
       else if (f)
         void f.text().then((txt) => {
           if (this.onLevelImport) this.onLevelImport(txt, f.name);
-        }).catch(() => this.showMessage("READ FAILED", "could not read that level file", 3000));
+        }).catch(() => this.showDebugMessage("editor", "READ FAILED", "could not read that level file", 3000));
       lvlPick.value = ""; // same file twice in a row still fires
     });
     actions.appendChild(lvlPick);
@@ -452,23 +464,23 @@ export class UI {
           defaults: this.defaults,
         }),
       );
-      this.showMessage("TUNING SAVED", "", 800);
+      this.showDebugMessage("tuning", "TUNING SAVED", "", 800);
     });
     mkBtn("reset", () => {
       this.applyTuning(this.readSaved() ?? this.defaults);
-      this.showMessage("TUNING RESET", "", 800);
+      this.showDebugMessage("tuning", "TUNING RESET", "", 800);
     });
     mkBtn("defaults", () => {
       localStorage.removeItem("solProtoTuning");
       this.applyTuning(this.defaults);
-      this.showMessage("BUILD DEFAULTS", "", 800);
+      this.showDebugMessage("tuning", "BUILD DEFAULTS", "", 800);
     });
     // Export the live values: paste the JSON into chat and they can be baked
     // in as the next build's defaults.
     mkBtn("copy", () => {
       const json = JSON.stringify(TUNING, null, 1);
       const done = (): void =>
-        this.showMessage("TUNING COPIED", "paste it into the chat", 1600);
+        this.showDebugMessage("tuning", "TUNING COPIED", "paste it into the chat", 1600);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard
           .writeText(json)
@@ -1508,7 +1520,7 @@ export class UI {
       this.prevHud.lives = lifeReadout;
     }
     this.syncHudVisibility();
-    this.bonusTransferHud.update(this.bonusTransferFrame,{fruit:this.wumpaIcon.getBoundingClientRect(),boxes:this.crateIcon.getBoundingClientRect(),lives:this.lifeFaceEl.getBoundingClientRect()});
+    this.bonusTransferHud.update(this.bonusTransferFrame, this.bonusTransferFrame ? this.wumpaIcon.getBoundingClientRect() : undefined);
     const specialValue = Math.max(0, Math.min(100, s.specialMeter));
     const specialFraction = specialValue / 100;
     this.specialWrap.dataset.value = specialValue.toFixed(4);
@@ -1828,6 +1840,7 @@ export class UI {
 
   /** Oversized announcement plates belong to the M / Show Debug Menus mode. */
   setDebugMessagesEnabled(enabled: boolean): void {
+    if (this.debugMessagesEnabled && !enabled) this.messageGeneration++;
     this.debugMessagesEnabled = enabled;
     if (!enabled) {
       this.hideMessage();
@@ -1836,7 +1849,7 @@ export class UI {
   }
 
   // Debug only; durationMs = 0 keeps the message up until the next show/hide.
-  showMessage(title: string, sub: string, durationMs: number): void {
+  showDebugMessage(source: DebugMessageSource, title: string, sub: string, durationMs: number): void {
     if (!this.debugMessagesEnabled) return;
     // Open the plate BEFORE handing over the title: the label measures a real
     // glyph box, and a box inside a display:none plate measures nothing.
@@ -1846,6 +1859,7 @@ export class UI {
     if (this.msgTimer !== undefined) window.clearTimeout(this.msgTimer);
     this.msgTimer = undefined;
     this.messageState = {
+      source,
       title,
       sub,
       expiresAt: durationMs > 0 ? performance.now() + durationMs : null,
@@ -1862,9 +1876,11 @@ export class UI {
     this.msgTimer = undefined;
   }
 
-  captureMessage(): { title: string; sub: string; remainingMs: number } | null {
+  captureMessage(): DebugMessageSnapshot | null {
     if (!this.messageState) return null;
     return {
+      source: this.messageState.source,
+      generation: this.messageGeneration,
       title: this.messageState.title,
       sub: this.messageState.sub,
       remainingMs:
@@ -1874,11 +1890,9 @@ export class UI {
     };
   }
 
-  restoreMessage(
-    state: { title: string; sub: string; remainingMs: number } | null,
-  ): void {
-    if (!state) this.hideMessage();
-    else this.showMessage(state.title, state.sub, state.remainingMs);
+  restoreMessage(state: DebugMessageSnapshot | null): void {
+    if (!state || state.generation !== this.messageGeneration) this.hideMessage();
+    else this.showDebugMessage(state.source, state.title, state.sub, state.remainingMs);
   }
 
   flash(): void {

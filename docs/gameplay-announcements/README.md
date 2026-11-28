@@ -4,15 +4,16 @@ The 28 October 2026 UTC change removes loop-based exit requirements globally.
 A loop completion produces no title or unlock announcement. Old imported loop
 flags are discarded, while physical riding and competition loop scoring remain.
 
-The shared centre-screen announcement and legacy HUD game-over plate are available
-only with M / Show Debug Menus enabled. The DOM and native CRT painter both reject
-them during normal play. Hiding debug cancels the active notice and its timer;
-restoring an old snapshot cannot reveal it while debug is hidden.
+Only explicit debug actions can request the shared announcement plate while
+**M / Show Debug Menus** is visible. Cup out-of-bounds returns stay silent
+with debug shown or hidden. Competition and race countdowns share the corner
+clock HUD. Closing debug clears the active notice, timer and saved snapshots.
 
-`tools/test-gameplay-announcements-browser.mjs` drives real Chrome against either
-a local dev server or a packaged preview. Set `ANNOUNCEMENTS_FULL=1` for the full
-render path at native 1600×1000. `PLAYWRIGHT_MODULE` can point to the host's supplied
-Playwright installation.
+`tools/test-gameplay-announcements-browser.mjs` drives Chrome at native
+1600×1000 by default. It checks a real checkpoint skip, both debug states on
+a missed Cup landing, the two start clocks, legacy loop import and editor
+controls, and an ordinary finish with zero loops. The captures below record
+the original October pass.
 
 - [Lite report](lite.json) and [packaged full-render report](full.json): empty error consoles, hidden announcements, explicit Canvas rejection, debug-only rendering, immediate clearing, no queued replay, working Pause and normal results.
 - [Normal play](normal-play.png): clear view after disabling debug.

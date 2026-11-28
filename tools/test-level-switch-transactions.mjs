@@ -54,9 +54,10 @@ try {
   const environment = (entry = regular) => {
     puffs.clear(); swirls.clear(); fieldSwirls.clear(); api.setEditorBuild(false);
     const scene = new THREE.Scene(), level = new Level(scene, entry);
-    const events = [], messages = [];
+    const events = [], warnings = [];
     const mark = name => (...args) => { events.push([name, ...args]); };
     const context = {
+      console: { ...console, warn: message => warnings.push(message) },
       THREE, Error, Level, scene, level, current: entry, loadedLevelId: entry.id,
       DEFAULT_LEVEL_ID: regular.id, currentRunBonusBoxes: 7,
       localStorage, findLevel: id => library.get(id),
@@ -81,7 +82,7 @@ try {
         respawn(candidate, hard, inventory) { this.pos.copy(candidate.spawnPos); mark("player.respawn")(candidate, hard, inventory); },
         bankFlyingFruit() { this.fruit += 3; mark("fruit.bank")(); } },
       input: { inventoryHeld: false },
-      ui: { showMessage: (...args) => messages.push(args), hideMessage: mark("message.hide"),
+      ui: { showDebugMessage: () => assert.fail("A level switch cannot request a debug plate"), hideMessage: mark("message.hide"),
         setReplayBadge: mark("replay.badge"), setLevel: mark("ui.level"), setHUD: mark("ui.hud"),
         refreshLevels: mark("ui.refresh") },
       campaign: { active: false, startEphemeral() { this.active = true; mark("campaign.ephemeral")(); },
@@ -99,7 +100,7 @@ try {
       guardGameplayFromMenu: mark("menu.guard"), paused: true, pendingCompletion: { kind: "normal" },
       restoreCommittedRunRewards: mark("rewards.restore"), shellBypass: false,
       prepareActivePresentationAssets: async () => mark("assets.prepare")(),
-      events, messages,
+      events, warnings,
     };
     puffs.attach(scene); swirls.attach(scene); fieldSwirls.attach(scene);
     api.setEditorBuild(true);
@@ -130,8 +131,8 @@ try {
     assert.equal(puffs.liveCount, effects.puffCount);
     assert.equal(swirls.count, 1); assert.equal(fieldSwirls.count, 1);
     assert.equal(effects.swirl.group.parent, context.scene); assert.equal(effects.field.group.parent, context.scene);
-    assert.match(context.messages.at(-1)[0], /LEVEL LOAD FAILED/);
-    assert.match(context.messages.at(-1)[1], /triangle-work limit/);
+    assert.match(context.warnings.at(-1), /Could not load level/);
+    assert.match(context.warnings.at(-1), /triangle-work limit/);
     assert.equal(api.setEditorBuild(true), false, "failed switch changed the editor build mode");
   };
 

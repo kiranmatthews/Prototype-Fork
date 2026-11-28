@@ -20,7 +20,9 @@ try{
   if(builtin?.data){
    assert.equal(selected,builtin,`${entry.id}: old stock won source selection`);
    assert.equal(api.isOverridden(entry.id),false);
-   assert.deepEqual(stored.data,entry.data,`${entry.id}: archived data changed`);
+   const expected=structuredClone(entry.data);
+   for(const c of expected.components)delete c.loopRequired;
+   assert.deepEqual(stored.data,expected,`${entry.id}: archived riding geometry changed`);
    assert.equal(api.borrowedValidatedLevelData(stored.data),null,'archived geometry must not bypass current validation');
   }
   assert.equal(storage.get('solProtoUserLevels'),saved,'lookup wrote to storage');
@@ -42,6 +44,15 @@ try{
   assert.equal(api.commitPreparedUserLevelChange(change).accepted,true);
   assert.equal(api.isOverridden(entry.id),true,'deliberate save must pin even exact stock');
  }
+ const oldCup=JSON.parse(gunzipSync(await readFile(new URL('./fixtures/deadwater-vert-level.json.gz',import.meta.url))));
+ assert.ok(oldCup.data.components.some(c=>c.loopRequired===false));
+ run(oldCup,{kind:'legacy-loop-pack'});
+ const cleanCup=JSON.parse(storage.get('solProtoUserLevels'))[0];
+ assert.ok(cleanCup.data.components.every(c=>!('loopRequired' in c)));
+ run(cleanCup,{kind:'reimported-loop-pack'});
+ const editedCup=structuredClone(cleanCup);
+ editedCup.data.spawn[0]+=.01;
+ assert.equal(isPublishedStockLevel(editedCup),false,'A geometry edit must still disqualify historical stock');
  for(const file of ['stock-archive-ancient-gates.json.gz','stock-archive-rooftop.json.gz']){
   const entry=JSON.parse(gunzipSync(await readFile(new URL('./fixtures/'+file,import.meta.url))));
   run(entry,{kind:'fixture',file});

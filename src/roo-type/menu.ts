@@ -10,7 +10,7 @@ const preparations = new WeakMap<HTMLElement, () => Promise<void>>();
 export const waitForRooMenuText = (root: HTMLElement): Promise<void> => preparations.get(root)?.() ?? menuAssetsReady;
 
 export const rooMenuText=(text:string)=>text.toUpperCase().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/×/g,'X');
-export const rooMenuTitle=(node:Element)=>!!node.closest('.game-logo,.game-panel-title,.game-over-title,.comp-card h1,.comp-countdown>strong');
+export const rooMenuTitle=(node:Element)=>!!node.closest('.game-logo,.game-panel-title,.game-over-title,.comp-card h1');
 export const rooMenuPalette=(node:Element)=>node.closest('.game-logo,.game-menu-button:not(.game-control-hint)')?'counter' as const:rooMenuTitle(node)||!!node.closest('.timber-card,.comp-run-hud>strong')?'bonus' as const:'counter' as const;
 
 /** Decorate the existing semantic menu; hit targets and control hints stay owned by it. */

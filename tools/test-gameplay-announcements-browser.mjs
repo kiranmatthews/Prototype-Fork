@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.argv[2]||'http://127.0.0.1:5187/';
 const output=process.env.ANNOUNCEMENTS_OUTPUT||'/private/tmp/gameplay-announcements';
-const full=process.env.ANNOUNCEMENTS_FULL==='1';
+const full=process.env.ANNOUNCEMENTS_FULL!=='0';
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report={base,full,errors:[]};
@@ -20,15 +20,15 @@ try {
   if(full)await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(null));
   report.hidden=await page.evaluate(()=>{
     const {ui,gameFlow}=window.__game;
-    ui.showMessage('DIAGNOSTIC NOTICE','Hidden during normal play',0);
-    ui.restoreMessage({title:'RESTORED NOTICE',sub:'Still hidden',remainingMs:2000});
+    ui.showDebugMessage('editor','DIAGNOSTIC NOTICE','Hidden during normal play',0);
+    ui.restoreMessage({source:'editor',generation:0,title:'RESTORED NOTICE',sub:'Still hidden',remainingMs:2000});
     ui.showDeathScreen(true);
     return {debug:gameFlow.developerChromeVisible,message:ui.captureMessage(),timer:ui.msgTimer??null,
       display:getComputedStyle(document.querySelector('.hud-msg')).display,
       legacyDeath:getComputedStyle(document.querySelector('.hud-death')).display};
   });
   assert.deepEqual(report.hidden,{debug:false,message:null,timer:null,display:'none',legacyDeath:'none'});
-  // The Canvas painter must also refuse explicit frames that bypass UI.showMessage.
+  // The Canvas painter must also refuse explicit frames that bypass the DOM.
   report.canvas=await page.evaluate(()=>{
     const surface=window.__game.ui.gameHudSurface,draw=surface.drawRooInRect;
     const titles=[];surface.drawRooInRect=function(ctx,text,...args){titles.push(text);return draw.call(this,ctx,text,...args);};
@@ -47,10 +47,20 @@ try {
   await page.keyboard.press('KeyM');
   await page.waitForFunction(()=>window.__game.gameFlow.developerChromeVisible);
   await page.evaluate(()=>{
+    const ui=window.__game.ui,show=ui.showDebugMessage;
+    window.__debugActions=[];
+    ui.showDebugMessage=function(source,...args){
+      window.__debugActions.push(source);
+      return show.call(this,source,...args);
+    };
+  });
+  await page.keyboard.press('KeyL');
+  assert.ok(await page.evaluate(()=>window.__debugActions.includes('checkpoint-skip')),'A real debug checkpoint skip can request a plate');
+  await page.evaluate(()=>{
     const {ui}=window.__game,surface=ui.gameHudSurface,draw=surface.drawRooInRect;
     window.__noticeDraws=0;window.__restoreNoticePainter=()=>{surface.drawRooInRect=draw;};
     surface.drawRooInRect=function(ctx,text,...args){if(text==='DIAGNOSTIC NOTICE')window.__noticeDraws++;return draw.call(this,ctx,text,...args);};
-    ui.showMessage('DIAGNOSTIC NOTICE','Only visible with debug enabled',60000);
+    ui.showDebugMessage('editor','DIAGNOSTIC NOTICE','Only visible with debug enabled',60000);
     window.__savedNotice=ui.captureMessage();
   });
   // RooLabel commits its text on the next animation frame. Lite exposes that
@@ -72,7 +82,11 @@ try {
   });
   assert.deepEqual(report.cleared,{state:null,timer:null,display:'none'});
   await page.keyboard.press('KeyM');
-  assert.equal(await page.evaluate(()=>window.__game.ui.captureMessage()),null,'Reopening debug cannot replay a hidden announcement');
+  assert.equal(await page.evaluate(()=>{
+    const ui=window.__game.ui;
+    ui.restoreMessage(window.__savedNotice);
+    return ui.captureMessage();
+  }),null,'A snapshot from an earlier debug session cannot replay when debug reopens');
   await page.keyboard.press('KeyM');
   await page.keyboard.press('KeyP');
   await page.waitForFunction(()=>window.__game.gameFlow.currentScreen==='pause');
@@ -97,8 +111,96 @@ try {
   report.results=await page.evaluate(()=>({screen:window.__game.gameFlow.currentScreen,message:window.__game.ui.captureMessage(),stamp:document.querySelector('.hud-build')?.textContent}));
   assert.equal(report.results.message,null);assert.match(report.results.stamp,/Codex\/sol fork/);
   await page.screenshot({path:`${output}/ordinary-results.png`});
+  // Import an actual legacy loop through the file UI and inspect its saved/editor forms.
+  report.legacy=await page.evaluate(()=>{
+    const g=window.__game,level=g.getLevel(),data=level.captureData();
+    const loop=data.components.find(c=>c.loopRadius!==undefined);
+    const gate=data.components.find(c=>c.t==='gate');
+    const {x,y,z}=level.spawnPos;
+    data.name='Legacy riding loop';
+    data.components=[{t:'platform',p:[x,y-1,z],s:[18,2,18]}, {...loop,loopRequired:true},gate];
+    g.ui.onLevelImport(JSON.stringify(data),'legacy-loop.json');
+    const entry=g.getCurrentLevel();
+    const saved=JSON.parse(localStorage.getItem('solProtoUserLevels')||'[]').find(e=>e.id===entry.id);
+    const imported=saved?.data.components.find(c=>c.loopRadius!==undefined);
+    if (!imported) throw Error('Loop missing from imported library entry');
+    return {id:entry.id,name:entry.name,radius:imported.loopRadius,locked:'loopRequired' in imported,
+      geometryPreserved:loop.vertices.length>0&&JSON.stringify(imported.vertices)===JSON.stringify(loop.vertices)};
+  });
+  assert.equal(report.legacy.name,'Legacy riding loop');
+  assert.ok(report.legacy.radius>0&&report.legacy.geometryPreserved);
+  assert.equal(report.legacy.locked,false);
+  await page.evaluate(id=>{
+    const entries=JSON.parse(localStorage.getItem('solProtoUserLevels'));
+    entries.find(e=>e.id===id).data.components.find(c=>c.loopRadius!==undefined).loopRequired=true;
+    localStorage.setItem('solProtoUserLevels',JSON.stringify(entries));
+  },report.legacy.id);
+  await page.goto(new URL('?playtest&level='+report.legacy.id,base).href,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(id=>window.__game?.getCurrentLevel().id===id,report.legacy.id);
+  await page.evaluate(()=>window.__game.openEditor());
+  await page.waitForFunction(()=>window.__game.editor.active);
+  report.editor=await page.evaluate(()=>{
+    const ed=window.__game.editor;
+    const index=ed.data.components.findIndex(c=>c.loopRadius!==undefined);
+    ed.select(index);
+    return {properties:ed.propsEl.textContent,locked:'loopRequired' in ed.data.components[index]};
+  });
+  assert.match(report.editor.properties,/loop radius/i);
+  assert.doesNotMatch(report.editor.properties,/loop required|require.*loop|unlock.*exit|lock.*exit/i);
+  assert.equal(report.editor.locked,false,'Opening a legacy browser save also discards the lock');
+
+  await page.waitForFunction(()=>!window.__game.gameFlow.blocksGameplay);
+  assert.ok(await page.evaluate(()=>window.__game.switchLevel('waterpark-cup')));
+  await page.waitForFunction(()=>window.__game?.getCompetition()&&!window.__game.gameFlow.blocksGameplay);
+  report.cupStart=await page.evaluate(()=>{
+    const g=window.__game;
+    g.competitionAction('start');
+    g.competitionUI.render(g.getCompetition());
+    const host=g.competitionUI.element,clock=host.querySelector('.comp-run-hud');
+    const bounds=clock.getBoundingClientRect();
+    return {hud:host.classList.contains('is-running'),role:host.getAttribute('role'),
+      label:clock.getAttribute('aria-label'),corner:bounds.right<innerWidth/2&&bounds.bottom<innerHeight/2};
+  });
+  assert.deepEqual(report.cupStart,{hud:true,role:'status',label:'Run countdown',corner:true});
+  await page.waitForFunction(()=>window.__game.getCompetition().simulating);
+  report.returns=[];
+  for (const debug of [false,true]) {
+    if(debug)await page.keyboard.press('KeyM');
+    await page.waitForFunction(flag=>window.__game.gameFlow.developerChromeVisible===flag,debug);
+    await page.evaluate(()=>{
+      const g=window.__game,p=g.player;
+      window.__cupReturn=null;
+      const observer=p.onCourseHint;
+      p.onCourseHint=(title,sub)=>{
+        observer(title,sub);
+        if(title==='OUT OF BOUNDS'){
+          window.__cupReturn={banked:p.points,combo:p.comboPoints,notice:g.ui.captureMessage(),
+            display:getComputedStyle(document.querySelector('.hud-msg')).display};
+          p.onCourseHint=observer;
+        }
+      };
+      p.pos.set(160,-2,-90);p.prevPos.copy(p.pos);
+      p.grounded=false;p.state='air';p.vVel=-4;
+      p.points=4567;p.comboPoints=800;p.comboMult=3;p.comboHasTrick=true;p.comboTimer=2;
+    });
+    await page.waitForFunction(()=>window.__cupReturn!==null);
+    const returned=await page.evaluate(()=>window.__cupReturn);
+    assert.deepEqual(returned,{banked:4567,combo:0,notice:null,display:'none'});
+    report.returns.push({debug,...returned});
+  }
+  assert.ok(await page.evaluate(()=>window.__game.switchLevel('slipstream-race')));
+  await page.waitForFunction(()=>window.__game?.getSkateRace()?.phase==='grid'&&!window.__game.gameFlow.blocksGameplay);
+  await page.locator('[data-race-action="race"]').click();
+  const countdown=page.locator('[aria-label="Race countdown"]');
+  await countdown.waitFor();
+  assert.ok(await countdown.evaluate(node=>{
+    const bounds=node.getBoundingClientRect();
+    return node.closest('.is-running')&&bounds.right<innerWidth/2&&bounds.bottom<innerHeight/2;
+  }),'Race countdown occupies the corner clock HUD');
+  await page.waitForFunction(()=>document.querySelector('.comp-run-hud [data-race-go]')?.hidden===false);
+  await page.waitForFunction(()=>document.querySelector('.comp-run-hud [data-race-go]')?.hidden===true);
   assert.deepEqual(report.errors,[]);
-  console.log(`PASS ${full?'full/native':'lite'}: debug-only DOM/CRT announcements, immediate clearing, no stale restore, Pause and zero-loop finish/results`);
+  console.log(`PASS ${full?'full/native':'lite'}: explicit debug plates, silent Cup returns with debug on and off, corner starts, legacy loop import/editor, zero-loop finish/results`);
 } finally {
   await writeFile(`${output}/report.json`,JSON.stringify(report,null,2));
   await browser.close();
