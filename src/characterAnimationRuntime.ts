@@ -8,7 +8,7 @@ import { ledgeRebound } from './animation/ledgeMotion';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
-import { STICKY_WALK_CLIP_ID, STICKY_WALK_DURATION, STICKY_WALK_METRES } from './animation/stickyWalk';
+import { STICKY_WALK_CLIP_ID, STICKY_WALK_DURATION, STICKY_WALK_METRES, STICKY_WALK_PLANTED } from './animation/stickyWalk';
 import { SLOPE_SLIDE_CLIP_ID } from './animation/slopeSlide';
 import { LAUNCH_CLIPS, isLaunchClip, tuneLaunchBackLean } from './animation/launchJump';
 import { TUNING } from './tuning';
@@ -1602,9 +1602,9 @@ export class CharacterAnimationRuntime {
     if (this.manualClipId === null && clip.id === ICE_WALK_CLIP_ID)
       return .55 + .55 * motion.normalizedSpeed + .3 * (motion.inputs?.iceEffort ?? 0);
     // The sticky walk is played at the pace at which a planted shoe is carried back under him exactly as fast
-    // as he goes forward: it stays where it stuck. (0.6 of the cycle is planted; see stickyWalk.ts.)
+    // as he goes forward: it stays where it stuck. (See stickyWalk.ts for how much of the cycle is planted.)
     if (this.manualClipId === null && clip.id === STICKY_WALK_CLIP_ID)
-      return MathUtils.clamp((motion.inputs?.stickyPace ?? 0) / (STICKY_WALK_METRES / (0.6 * STICKY_WALK_DURATION)), .4, 2.4);
+      return MathUtils.clamp((motion.inputs?.stickyPace ?? 0) / (STICKY_WALK_METRES / (STICKY_WALK_PLANTED * STICKY_WALK_DURATION)), .4, 2.4);
     // (a faster coast is a busier one: the corrections come quicker)
     if (this.manualClipId === null && clip.id === ICE_GLIDE_CLIP_ID) return .8 + .5 * motion.normalizedSpeed;
     if (this.manualClipId === null && clip.id === 'player.swim')

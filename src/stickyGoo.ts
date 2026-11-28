@@ -9,10 +9,11 @@ import * as THREE from 'three';
  *    away from it (a shoe lifted, a wheel or a hand dragged on), a strand of
  *    goo stretches from where it stuck, thins as it goes, lets go, and springs
  *    back into the floor.
- *  - StickyStruggle: the stick and slip of a body that is rolled or dragged
- *    over it. The walk's own struggle is in its clip (animation/stickyWalk.ts);
- *    a board and a crawl get theirs from this: held back, then let go, with a
- *    chest that is thrown on by each release.
+ *  - StickyStruggle: the stick and slip of a body that is dragged over it (a
+ *    crawl). The walk's own struggle is in its clip (animation/stickyWalk.ts).
+ *  - MudSpin and GooFlicks: a board in it. Its wheels spin in the stuff without
+ *    getting anywhere, flinging gobs of it up behind them, until they bite and
+ *    he is let go; and round again.
  */
 
 export const GOO_COLOUR = 0xff4fa8;
@@ -222,5 +223,259 @@ export class StickyStruggle {
     s.torso = 1 + THREE.MathUtils.clamp(this.lagV * 0.05 - held * 0.03, -0.05, 0.06) * w;
     if (!active && w < 0.002) this.reset();
     return s;
+  }
+}
+
+const smoothstep = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+
+/** What wheels spinning in goo are doing to a board and its rider just now. */
+export interface MudSample {
+  /** Metres he is drawn back of where he is, along his way (never forward of it). */
+  lag: number;
+  /** Radians the chest is thrown on (positive: forward). */
+  pitch: number;
+  /** The torso's length, as a share of its own: short as he crouches into the spin, long as it lets him go. */
+  torso: number;
+  /** Radians the deck's tail is out to one side (it goes the other way each time round). */
+  slew: number;
+  /** Radians the deck's nose is up, as its tail digs in. */
+  nose: number;
+  /** 0..1: how hard the wheels are spinning without getting anywhere. */
+  rev: number;
+  /** 0..1: they are biting just now. */
+  kick: number;
+}
+
+/**
+ * WHEELS SPINNING IN MUD. Round and round, a metre or so at a time: the wheels spin up and get nowhere (he is
+ * held back, the tail slews out, the nose comes up, he crouches into it, and muck goes up behind); then they
+ * bite, and he is let go: he comes forward past his place, the tail wags back through straight, the chest is
+ * thrown on, and it starts again with the tail going the other way. Fed the distance he has really gone, so it
+ * keeps time with his speed and stops when he does. Drawn, not simulated: his pace is the floor's limit throughout.
+ */
+export class MudSpin {
+  private travelled = 0;
+  private weight = 0;
+  private side = 1;
+  private was = 0;
+  private lag = 0;
+  private lagV = 0;
+  private chest = 0;
+  private chestV = 0;
+  private slew = 0;
+  private slewV = 0;
+  private readonly sample: MudSample = { lag: 0, pitch: 0, torso: 1, slew: 0, nose: 0, rev: 0, kick: 0 };
+
+  reset(): void { this.travelled = this.lag = this.lagV = this.chest = this.chestV = this.slew = this.slewV = this.weight = this.was = 0; this.side = 1; }
+
+  step(dt: number, active: boolean, metres: number, stride = 0.95, hold = 0.075): MudSample {
+    const d = Math.max(0, Math.min(0.05, dt));
+    this.weight += ((active ? 1 : 0) - this.weight) * Math.min(1, 9 * d);
+    if (active) this.travelled += Math.abs(metres);
+    const phase = (this.travelled / stride) % 1;
+    if (phase < this.was) this.side = -this.side;
+    this.was = phase;
+    const spinning = phase < 0.62;
+    const rev = spinning ? smoothstep((phase - 0.03) / 0.45) : 1 - smoothstep((phase - 0.62) / 0.1);
+    const bite = phase >= 0.62 && phase < 0.80 ? Math.sin(Math.PI * (phase - 0.62) / 0.18) : 0;
+    const want = active ? -hold * rev * Math.sqrt(rev) : 0;
+    this.lagV += ((want - this.lag) * (spinning ? 260 : 150) - this.lagV * (spinning ? 30 : 10)) * d;
+    this.lag = Math.min(0.03, this.lag + this.lagV * d);
+    // (the tail: out while they spin, and wagged back past straight as they bite)
+    this.slewV += (((active ? this.side * 0.13 * rev : 0) - this.slew) * 120 - this.slewV * (spinning ? 16 : 7)) * d;
+    this.slew += this.slewV * d;
+    // (the chest: leant into the spin, and thrown on a moment after the body is)
+    this.chestV += ((-this.lag * 3.2 + (active ? 0.2 * rev : 0) - this.chest) * 120 - this.chestV * 9) * d;
+    this.chest += this.chestV * d;
+    const s = this.sample, w = this.weight;
+    s.lag = Math.min(0, this.lag) * w;
+    s.pitch = THREE.MathUtils.clamp(this.chest + this.lagV * 0.09, -0.18, 0.42) * w;
+    s.torso = 1 + THREE.MathUtils.clamp(this.lagV * 0.05 - rev * 0.05, -0.06, 0.06) * w;
+    s.slew = this.slew * w;
+    s.nose = (0.05 * rev - 0.035 * bite) * w;
+    s.rev = rev * w;
+    s.kick = bite * w;
+    if (!active && w < 0.002) this.reset();
+    return s;
+  }
+}
+
+interface Gob {
+  live: boolean;
+  /** In the air; or down, and sinking back into the floor. */
+  flying: boolean;
+  at: THREE.Vector3;
+  going: THREE.Vector3;
+  size: number;
+  floor: number;
+  age: number;
+}
+
+const GOB_GRAVITY = 21;
+const SPLAT_SECONDS = 0.55;
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _dir = new THREE.Vector3();
+const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/**
+ * GOBS OF GOO, flung off something that is spinning in it. Each flies as a thrown thing does, drawn out along
+ * its way, lands as a splat, and the splat sinks back into the floor. One instanced mesh; nothing here is
+ * collision, and nothing here feeds the game.
+ */
+export class GooFlicks {
+  readonly group = new THREE.Group();
+  /** For tests and diagnostics: gobs flung so far, in the air now, and splats lying now. */
+  readonly diagnostics = { flung: 0, flying: 0, lying: 0 };
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly gobs: Gob[];
+  private next = 0;
+
+  constructor(parent: THREE.Object3D, count = 160) {
+    this.group.name = 'Goo flicks';
+    this.group.userData.visualOnly = true;
+    const blob = new THREE.SphereGeometry(1, 8, 6);
+    const goo = new THREE.MeshPhongMaterial({ color: 0xffa3d6, specular: 0xffffff, shininess: 110, emissive: GOO_COLOUR, emissiveIntensity: 0.38 });
+    this.mesh = new THREE.InstancedMesh(blob, goo, count);
+    this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = false;
+    this.mesh.userData.visualOnly = true;
+    for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, NOTHING);
+    this.gobs = Array.from({ length: count }, () => ({ live: false, flying: false, at: new THREE.Vector3(), going: new THREE.Vector3(), size: 0.05, floor: 0, age: 0 }));
+    this.group.add(this.mesh);
+    parent.add(this.group);
+  }
+
+  /** Throw one from `from` at `going` (metres a second); it comes down at the height `floor`. */
+  fling(from: THREE.Vector3, going: THREE.Vector3, size: number, floor: number): void {
+    const gob = this.gobs[this.next];
+    this.next = (this.next + 1) % this.gobs.length;
+    gob.live = gob.flying = true; gob.age = 0; gob.size = size; gob.floor = floor;
+    gob.at.copy(from); gob.going.copy(going);
+    this.diagnostics.flung++;
+  }
+
+  update(dt: number): void {
+    const d = Math.max(0, Math.min(0.05, dt));
+    let flying = 0, lying = 0;
+    for (const [i, gob] of this.gobs.entries()) {
+      if (!gob.live) continue;
+      gob.age += d;
+      if (gob.flying) {
+        gob.going.y -= GOB_GRAVITY * d;
+        gob.at.addScaledVector(gob.going, d);
+        if (gob.at.y <= gob.floor + gob.size * 0.4 && gob.going.y < 0) { gob.flying = false; gob.age = 0; gob.at.y = gob.floor; }
+      }
+      if (gob.flying) {
+        flying++;
+        // (drawn out along its way: a streak while it is fast, a ball at the top of its throw)
+        const speed = gob.going.length();
+        _q.setFromUnitVectors(UP, _dir.copy(gob.going).multiplyScalar(1 / Math.max(1e-4, speed)));
+        const long = 1 + Math.min(2.2, speed * 0.16), thin = 1 / Math.sqrt(long);
+        this.mesh.setMatrixAt(i, _m.compose(gob.at, _q, _s.set(gob.size * thin, gob.size * long, gob.size * thin)));
+      } else {
+        const k = gob.age / SPLAT_SECONDS;
+        if (k >= 1) { gob.live = false; this.mesh.setMatrixAt(i, NOTHING); continue; }
+        lying++;
+        // (it spreads as it lands, and is taken back into the floor)
+        const wide = gob.size * (1.3 + 1.2 * Math.min(1, k * 5)) * (1 - 0.35 * k), thick = gob.size * 0.5 * (1 - k);
+        this.mesh.setMatrixAt(i, _m.compose(_p.set(gob.at.x, gob.floor + thick * 0.5, gob.at.z), _q.identity(), _s.set(wide, Math.max(0.004, thick), wide)));
+      }
+    }
+    this.diagnostics.flying = flying; this.diagnostics.lying = lying;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  clear(): void {
+    for (const [i, gob] of this.gobs.entries()) { gob.live = false; this.mesh.setMatrixAt(i, NOTHING); }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.diagnostics.flying = this.diagnostics.lying = 0;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose();
+  }
+}
+
+/**
+ * GOO ON THE WHEELS. While a board is in goo its wheels are coated with it, and the coat goes round with them:
+ * fast while they spin without getting anywhere, so that the spinning can be seen (a wheel is one colour all
+ * round, and turning it shows nothing). It wears off over a few seconds once he is out of it. One instanced
+ * mesh hung beside the wheels, so it goes wherever the drawn wheels go; nothing here is collision, and the
+ * deck's grounding does not measure it (`boardGroundingIgnore`).
+ */
+export class MudWheels {
+  private mesh: THREE.InstancedMesh | null = null;
+  private host: THREE.Object3D | null = null;
+  private wheels: THREE.Mesh[] = [];
+  private turn = 0;
+  private coat = 0;
+  private readonly blobs = Array.from({ length: 7 }, (_, i) => ({ angle: (i + Math.random() * 0.6) * Math.PI * 2 / 7, across: (Math.random() - 0.5) * 0.8, size: 0.75 + 0.5 * Math.random() }));
+  private static readonly M = new THREE.Matrix4();
+  private static readonly B = new THREE.Matrix4();
+  private static readonly Q = new THREE.Quaternion();
+  private static readonly P = new THREE.Vector3();
+  private static readonly S = new THREE.Vector3();
+  private static readonly AXLE = new THREE.Vector3(0, 1, 0);
+
+  /** How thick the coat is just now (0..1). */
+  get thickness(): number { return this.coat; }
+
+  /** The drawn wheels' places in the world, as of the last update (none if there is no board). */
+  wheelPoints(out: THREE.Vector3[]): number {
+    for (const [i, wheel] of this.wheels.entries()) (out[i] ??= new THREE.Vector3()).setFromMatrixPosition(wheel.matrixWorld);
+    return this.wheels.length;
+  }
+
+  private find(board: THREE.Object3D): void {
+    const wheels: THREE.Mesh[] = [];
+    board.traverse(node => { if (node instanceof THREE.Mesh && /^Wheel_/.test(node.name)) wheels.push(node); });
+    const host = wheels[0]?.parent ?? null;
+    if (this.mesh && this.host !== host) { this.mesh.removeFromParent(); }
+    this.wheels = host ? wheels.filter(wheel => wheel.parent === host) : [];
+    this.host = host;
+    if (!host) return;
+    if (!this.mesh) {
+      const goo = new THREE.MeshPhongMaterial({ color: 0xff7cc0, specular: 0xffffff, shininess: 110, emissive: GOO_COLOUR, emissiveIntensity: 0.3 });
+      this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), goo, 4 * this.blobs.length);
+      this.mesh.name = 'Goo on the wheels';
+      this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = false;
+      this.mesh.userData.visualOnly = true; this.mesh.userData.boardGroundingIgnore = true;
+    }
+    if (this.mesh.parent !== host) host.add(this.mesh);
+  }
+
+  /** `spin`: how fast the wheels are turning, radians a second. */
+  update(dt: number, board: THREE.Object3D | null, inGoo: boolean, spin: number): void {
+    const d = Math.max(0, Math.min(0.05, dt));
+    this.coat = inGoo ? Math.min(1, this.coat + d / 0.35) : Math.max(0, this.coat - d / 2.5);
+    if (!board || this.coat <= 0 && !this.mesh?.visible) { if (this.mesh) this.mesh.visible = false; return; }
+    if (!this.host || this.wheels.some(wheel => wheel.parent !== this.host) || !this.wheels.length) this.find(board);
+    const mesh = this.mesh;
+    if (!mesh || !this.wheels.length) return;
+    mesh.visible = this.coat > 0.01;
+    if (!mesh.visible) return;
+    this.turn = (this.turn + spin * d) % (Math.PI * 2);
+    let n = 0;
+    for (const wheel of this.wheels) {
+      const shape = (wheel.geometry as THREE.CylinderGeometry).parameters ?? { radiusTop: 0.071, height: 0.1 };
+      const radius = shape.radiusTop ?? 0.071, width = shape.height ?? 0.1;
+      wheel.updateMatrix();
+      for (const blob of this.blobs) {
+        // On the tread, about the wheel's own axle (its local Y), flattened against it, and as thick as the coat is.
+        const a = blob.angle + this.turn, size = radius * 0.42 * blob.size * this.coat;
+        MudWheels.Q.setFromAxisAngle(MudWheels.AXLE, -a);
+        MudWheels.P.set(Math.cos(a) * radius, blob.across * width * 0.5, Math.sin(a) * radius);
+        MudWheels.B.compose(MudWheels.P, MudWheels.Q, MudWheels.S.set(size * 0.55, size * 1.1, size * 1.25));
+        mesh.setMatrixAt(n++, MudWheels.M.multiplyMatrices(wheel.matrix, MudWheels.B));
+      }
+    }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  clear(): void { this.coat = 0; if (this.mesh) this.mesh.visible = false; }
+
+  dispose(): void {
+    if (!this.mesh) return;
+    this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); this.mesh = null;
   }
 }

@@ -21,7 +21,7 @@ import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, 
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
-import { GooStrands, StickyStruggle, type GooContact } from './stickyGoo';
+import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
 import { SLOPE_SLIDE_CLIP_ID } from './animation/slopeSlide';
 import { LAUNCH_JUMP, LAUNCH_CLIPS, launchRiseProgress, launchClip, isLaunchClip, launchSomersaultWindow, type LaunchClipId, type LaunchPresentation } from './animation/launchJump';
 // Authored fake-physics board movement. No rigidbody, no forces: just a
@@ -463,6 +463,8 @@ const SPIN_BRIDGE_SLING = {
 const SLING_ALONG = new THREE.Vector3();
 const STICKY_HOLD = new THREE.Vector3();
 const GOO_POINT = new THREE.Vector3();
+const GOO_THROW = new THREE.Vector3();
+const GOO_WHEELS: THREE.Vector3[] = [];
 
 const SIDE_ON_DROP_IN = {
   slow: 8,                    // m/s at the start of the set-up: under this he perches and waits
@@ -1607,9 +1609,19 @@ export class Player {
   private gooStrands: GooStrands | null = null;
   private readonly stickyStruggle = new StickyStruggle();
   private readonly gooContacts: GooContact[] = [];
+  /** ...and under a board: its wheels spinning in the stuff, and the gobs of it they fling up behind. */
+  private gooFlicks: GooFlicks | null = null;
+  private readonly mudWheels = new MudWheels();
+  private readonly mudSpin = new MudSpin();
+  private mudRev = 0;
+  private mudKick = 0;
+  private mudSlew = 0;
+  private mudNose = 0;
+  private mudDebt = 0;
   /** For tests: what the goo is doing to him just now. */
-  get gooDiagnostics(): { drawn: number; snapped: number; longest: number; lag: number } {
-    return { ...(this.gooStrands?.diagnostics ?? { drawn: 0, snapped: 0, longest: 0 }), lag: this.stickyLagDrawn };
+  get gooDiagnostics(): { drawn: number; snapped: number; longest: number; lag: number; flung: number; flying: number; rev: number; slew: number; coat: number } {
+    return { ...(this.gooStrands?.diagnostics ?? { drawn: 0, snapped: 0, longest: 0 }), lag: this.stickyLagDrawn,
+      flung: this.gooFlicks?.diagnostics.flung ?? 0, flying: this.gooFlicks?.diagnostics.flying ?? 0, rev: this.mudRev, slew: this.mudSlew, coat: this.mudWheels.thickness };
   }
   private stickyLagDrawn = 0;
   private stickyPitch = 0;
@@ -3947,7 +3959,7 @@ export class Player {
    */
   private updateGoo(): void {
     const hit = this.grounded ? this.groundHit : null, sticky = hit?.sticky === true && this.state !== 'dead';
-    if (!sticky && !this.gooStrands) return;
+    if (!sticky && !this.gooStrands && !this.gooFlicks) return;
     const parent = this.group.parent;
     if (!this.gooStrands) { if (!parent) return; this.gooStrands = new GooStrands(parent); }
     const contacts = this.gooContacts;
@@ -3963,9 +3975,38 @@ export class Player {
       if (c.down) c.point.y = Math.max(c.point.y, c.floor + 0.012);
     };
     if (this.freeSkate && this.state === 'ride') {
-      // (the trucks: a little inboard of each end of the deck, on the floor)
-      for (const end of [-0.3, 0.3]) list(this.pos.x + this.axisF.x * end, this.pos.y + 0.03, this.pos.z + this.axisF.z * end, 0.16, 0.08);
+      // On the board nothing is peeled off the floor: its wheels spin in the stuff and fling it up behind them
+      // (MudSpin says how hard, in syncVisual). Mostly off the back wheels, up and back in a tail that thickens as
+      // they spin up and bursts as they bite; some off the front ones, out to the sides.
+      // The wheels are coated with it, and the coat whirls round with them: fast while they spin in place.
+      const inGoo = sticky && hit !== null && !this.isBailing;
+      this.mudWheels.update(CONST.fixedStep, this.boardG, inGoo, Math.abs(this.speed) / 0.071 + 55 * this.mudRev);
+      if (sticky && hit && !this.isBailing) {
+        if (!this.gooFlicks && parent) this.gooFlicks = new GooFlicks(parent);
+        const way = Math.sign(this.speed) || 1, bx = -this.axisF.x * way, bz = -this.axisF.z * way;
+        // (off the drawn wheels where there are any: the two behind him, and now and then the two in front)
+        const wheels = this.mudWheels.wheelPoints(GOO_WHEELS);
+        const behind = GOO_WHEELS.slice(0, wheels).sort((a, b) => ((b.x - this.pos.x) * bx + (b.z - this.pos.z) * bz) - ((a.x - this.pos.x) * bx + (a.z - this.pos.z) * bz));
+        this.mudDebt += (16 + 95 * this.mudRev * this.mudRev + 190 * this.mudKick) * CONST.fixedStep;
+        while (this.mudDebt >= 1 && this.gooFlicks) {
+          this.mudDebt -= 1;
+          const rear = Math.random() < 0.8, wheel = Math.random() < 0.5 ? -1 : 1, end = rear ? 0.3 : -0.3;
+          const from = wheels === 4 ? behind[(rear ? 0 : 2) + (wheel > 0 ? 1 : 0)] : null;
+          if (from) GOO_POINT.set(from.x, 0, from.z);
+          else GOO_POINT.set(this.pos.x + bx * end + this.axisL.x * wheel * 0.1, 0, this.pos.z + bz * end + this.axisL.z * wheel * 0.1);
+          const floor = this.supportHeight(hit, GOO_POINT);
+          GOO_POINT.y = floor + 0.04;
+          const power = 0.55 + 0.65 * this.mudRev + 0.5 * this.mudKick;
+          const back = rear ? (1.6 + 3.8 * Math.random()) * power : -(0.4 + 0.8 * Math.random());
+          const up = (2.6 + 4.2 * Math.random()) * (rear ? power : 0.6);
+          const out = wheel * (rear ? 0.3 + 1.3 * Math.random() : 1.6 + 1.6 * Math.random());
+          GOO_THROW.set(bx * back + this.axisL.x * out, up, bz * back + this.axisL.z * out);
+          this.gooFlicks.fling(GOO_POINT, GOO_THROW, 0.045 + 0.085 * Math.random() ** 2, floor);
+        }
+      } else this.mudDebt = 0;
     } else {
+      // (off the board: the coat on its wheels wears off where nobody can see it)
+      this.mudWheels.update(CONST.fixedStep, this.boardG, false, 0);
       // On his feet: the ball and the heel of each shoe. Crawling, his shoes are up behind him: what is on the
       // floor is his palms (a hand's length under each wrist) and his knees.
       if (!this.crawling) for (const ankle of [this.ankleL, this.ankleR]) {
@@ -3983,6 +4024,7 @@ export class Player {
     }
     contacts.length = n;
     this.gooStrands.update(CONST.fixedStep, contacts);
+    this.gooFlicks?.update(CONST.fixedStep);
   }
 
   commitRenderStep(level: Level): void {
@@ -4984,7 +5026,11 @@ export class Player {
     this.slingBridge = null;
     this.slingAir = false;
     this.gooStrands?.clear();
+    this.gooFlicks?.clear();
+    this.mudWheels.clear();
     this.stickyStruggle.reset();
+    this.mudSpin.reset();
+    this.mudRev = this.mudKick = this.mudSlew = this.mudNose = this.mudDebt = 0;
     this.airJumpUsed = false;
     this.doubleJumpAir = false;
     this.airborneT = 0;
@@ -23788,27 +23834,31 @@ export class Player {
       const lag = wallPlantPushLag(wallFlight);
       if (lag > 0) this.group.position.add(this.wallPlantHoldBack.copy(this.wallPlantLaunch).multiplyScalar(-lag));
     }
-    // GOO under a board or a crawl: stick and slip. He is drawn a few centimetres back of where he is while the
-    // floor has him, and let go; the chest is thrown on by each release and the torso gives with it. (The walk's
-    // struggle is its own clip's.) The offset is carried the same way the wall plant's is.
+    // GOO under a board or a crawl. A board's wheels spin in it: he is held back while they get nowhere, the tail
+    // slews out and the nose comes up, and he is let go as they bite (MudSpin; the muck they fling is updateGoo's).
+    // A crawl sticks and slips. Either way he is drawn a few centimetres back of where he is and let go, the chest
+    // is thrown on by each release and the torso gives with it. (The walk's struggle is its own clip's.) The offset
+    // is carried the same way the wall plant's is.
     {
       const onGoo = this.grounded && this.state === 'ride' && this.groundHit?.sticky === true && !this.isBailing;
       const rolling = onGoo && this.freeSkate, dragging = onGoo && !this.freeSkate && this.crawling;
       const gone = Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z);
-      const struggle = this.stickyStruggle.step(dt, rolling || dragging, gone, rolling ? 0.55 : 0.36, rolling ? 0.05 : 0.035);
-      this.stickyLagDrawn = struggle.lag;
-      if (struggle.lag < -1e-4) {
+      const mud = this.mudSpin.step(dt, rolling, gone), drag = this.stickyStruggle.step(dt, dragging, gone, 0.36, 0.035);
+      const lag = mud.lag + drag.lag;
+      this.stickyLagDrawn = lag;
+      if (lag < -1e-4) {
         const way = this.freeSkate ? Math.sign(this.speed) || 1 : 1;
         const pace = Math.hypot(this.walkVelocity.x, this.walkVelocity.z) || 1;
         const hx = this.freeSkate ? this.axisF.x * way : this.walkVelocity.x / pace;
         const hz = this.freeSkate ? this.axisF.z * way : this.walkVelocity.z / pace;
-        STICKY_HOLD.set(hx * struggle.lag, 0, hz * struggle.lag);
+        STICKY_HOLD.set(hx * lag, 0, hz * lag);
         this.group.position.add(STICKY_HOLD);
         this.wallPlantHoldBack.add(STICKY_HOLD);
       }
-      // (what it does to the chest and the torso is laid over the finished pose, further down)
-      this.stickyPitch = struggle.pitch * (this.crawling ? 0.5 : 1);
-      this.stickyTorso = struggle.torso;
+      // (what it does to the chest, the torso and the deck is laid over the finished pose, further down)
+      this.stickyPitch = mud.pitch + drag.pitch * 0.5;
+      this.stickyTorso = mud.torso * drag.torso;
+      this.mudRev = mud.rev; this.mudKick = mud.kick; this.mudSlew = mud.slew; this.mudNose = mud.nose;
     }
 
     // Ordinary travel follows velocity; ice and committed run reversals face
@@ -24720,6 +24770,8 @@ export class Player {
       // the style roll is the DECK's, so the board takes more of it than the
       // body does — the opposite split to the balance needle above
       this.boardG.rotation.z = balRoll * 0.34 + this.grindPoseZ * 0.55;
+      // (wheels spinning in goo: the deck's tail is out to one side and its nose is up, about its own axes)
+      if (this.mudSlew !== 0 || this.mudNose !== 0) { this.boardG.rotateY(this.mudSlew); this.boardG.rotateX(-this.mudNose); }
       // x and z are wallride-only offsets, rebuilt from scratch below when a
       // wallride is live — zero them EVERY frame or the .add() accumulates
       this.boardG.position.x = 0;

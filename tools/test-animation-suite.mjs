@@ -344,7 +344,8 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 40);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 41);
+  // (41 rebuilt the sticky walk: strain, pop and splat, and a loop with no join)
   // (40 added the ice glide and the sticky walk, and made the ice walk a sliding stride)
   assert.equal(starterClips.length, 44);
   for (const id of ['player.ice-glide', 'player.sticky-walk']) assert.ok(starterClips.some((clip) => clip.id === id), `missing starter clip ${id}`);

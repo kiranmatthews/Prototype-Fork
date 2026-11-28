@@ -10,6 +10,7 @@ import { RUN_STOP_CLIP_ID, RUN_STOP_DURATION } from './runStop';
 import { buildIceGlideClip, buildIceWalkClip, buildLegacyIceWalkClip, ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './iceWalk';
 import { buildSlopeSlideClip, SLOPE_SLIDE_CLIP_ID } from './slopeSlide';
 import { buildStickyWalkClip, STICKY_WALK_CLIP_ID } from './stickyWalk';
+import { buildLegacyStickyWalkClip } from './stickyWalkLegacy';
 import { buildRollLandingClip, ROLL_LANDING_CLIP_ID } from './rollLanding';
 import { buildVertRunClips, VERT_RUN_CLIP_IDS } from './vertRunUp';
 import { buildLaunchClips, LAUNCH_CLIPS } from './launchJump';
@@ -156,7 +157,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 40;
+export const PLAYER_STARTER_CATALOG_VERSION = 41;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -1916,6 +1917,21 @@ export function reconcilePlayerStarterAnimationSuite(
     const old = clips.find(clip => clip.id === ICE_WALK_CLIP_ID);
     if (old && signature(old) === signature(withCharacterElasticity(buildLegacyIceWalkClip(rig.id, includeTorsoRoot), rig))) {
       const replacement = starters.find(clip => clip.id === ICE_WALK_CLIP_ID)!;
+      clips = clips.map(clip => clip === old ? replacement : clip);
+    }
+  }
+
+  if (previousVersion < 41) {
+    // The sticky walk was rebuilt (strain, pop and splat; a loop with no join). A saved suite's copy of the first
+    // one is replaced only where nobody has touched it.
+    const includeTorsoRoot = rig.joints.some(joint => joint.id === 'torsoRoot');
+    const signature = (clip: AnimationClip) => {
+      const { starterCatalogVersion: _version, ...metadata } = clip.metadata ?? {};
+      return canonicalLegacyStarterClipSignature({ ...clip, metadata });
+    };
+    const old = clips.find(clip => clip.id === STICKY_WALK_CLIP_ID);
+    if (old && signature(old) === signature(withCharacterElasticity(buildLegacyStickyWalkClip(rig.id, includeTorsoRoot), rig))) {
+      const replacement = starters.find(clip => clip.id === STICKY_WALK_CLIP_ID)!;
       clips = clips.map(clip => clip === old ? replacement : clip);
     }
   }

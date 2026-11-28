@@ -320,13 +320,16 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
             return run();
           }
         }
-        for (const x of [s.marks.first, s.marks.pairA, s.marks.pairB, s.marks.sand]) {
+        for (const x of [s.marks.first, s.marks.pairA, s.marks.pairB, s.marks.goo]) {
           if (p.pos.x > x + 1.7) continue;
           if (p.pos.x > x - 1.8) return run(); // under it: keep going
           const bob = pendulumNear(x), z = (bob.box.min.z + bob.box.max.z) / 2, key = `bob${x}`;
-          const out = Math.abs(z) > 1.7 && Math.abs(z) > Math.abs(m[key] ?? z); m[key] = z;
-          if (p.pos.x < x - 2.7) return run();
-          return out || m[`go${x}`] ? (m[`go${x}`] = true, run()) : standAt(x - 2.5);
+          // (over goo the way under it takes most of the time there is: he sets off only as the ball has just left the line)
+          const out = Math.abs(z) > 1.7 && Math.abs(z) > Math.abs(m[key] ?? z) && (x !== s.marks.goo || Math.abs(z) < 3.2); m[key] = z;
+          // (the one over goo is waited for nearer its ball's way: at a trudge, every stride of the run-in is half a second)
+          const wait = x === s.marks.goo ? 1.9 : 2.5;
+          if (p.pos.x < x - wait - 0.2) return run();
+          return out || m[`go${x}`] ? (m[`go${x}`] = true, run()) : standAt(x - wait);
         }
         const X = s.marks.along, along = pendulumNear(X);
         if (p.pos.x < X + 5 && along.yaw === 0) {

@@ -10,7 +10,7 @@
 //     every station;
 //   · THE VOCABULARY: between them the two labs carry every component type the game has (but for
 //     the four named below), every crate kind and every enemy kind, and this lab carries each of
-//     the fields that make an object a different object (ice, deep sand, goo, water to swim, water
+//     the fields that make an object a different object (ice, a sticky floor, water to swim, water
 //     and lava that kill, a wheel, a springboard, a turntable, a lit lift, rope bridges, a rope
 //     whose anchor travels, a rail that travels, a door only the air goes through...). A new
 //     component type added to the game without a place in a lab fails here by name;
@@ -116,8 +116,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   has('a coast wall', c => c.t === 'coastwall');
   has('ice', c => c.t === 'platform' && c.slip === true && c.iceGrip !== undefined);
   has('an ice chute that carries you down', c => c.t === 'ramp' && c.slip === true && c.slipGravity !== undefined);
-  has('deep sand', c => c.groundSpeedLimit !== undefined && c.tex !== 'goo');
   has('a sticky floor', c => c.groundSpeedLimit !== undefined && c.tex === 'goo');
+  assert.equal(count('platform', c => c.groundSpeedLimit !== undefined && c.tex === 'goo'), 3, 'three pads of goo: two in its own station and one under a pendulum');
+  assert.ok(!parts.some(c => c.groundSpeedLimit !== undefined && c.tex !== 'goo'), 'all of the slow ground here is the one sticky floor');
   has('water to swim in', c => c.t === 'mesh' && c.materialStyle === 'water' && c.swimDepth !== undefined && c.solid === false && !c.lethal);
   has('water that kills', c => c.t === 'mesh' && c.materialStyle === 'water' && c.lethal === true && c.solid === false);
   has('lava', c => c.t === 'mesh' && c.lethal === true && c.solid === true);
@@ -433,19 +434,29 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     });
     assert.ok(!chute.fell && !chute.dead && offSlope.length > 10, `the chute is ridden on the board (${offSlope.length} steps on its slope)`);
     assert.ok(Math.max(...offSlope) < 2, `...with the deck lying on the ice (never more than ${Math.max(...offSlope).toFixed(1)} degrees off it)`);
-    // Goo holds a board to its pace too, sticking and slipping, and its trucks draw strands after them.
-    const G = S.sticky.marks, before = p.gooDiagnostics.snapped, paces = [];
-    let held = 0, drawn = 0;
+    // Goo holds a board to its pace too. Its wheels spin in it and get nowhere, then bite and let him go, round
+    // and round: the tail slews out one way and then the other, and the wheels fling gobs of it up behind them.
+    const G = S.sticky.marks, before = p.gooDiagnostics.flung, paces = [], slews = [];
+    let held = 0, spun = 0, coat = 0, inAir = 0;
     const goo = ride(G.from - 7.5, S.sticky.top, () => p.pos.x > G.to - 0.5, () => {
       if (!p.freeSkate || !p.grounded || !p.groundHit?.sticky || p.pos.x < G.from + 2) return;
-      paces.push(Math.abs(p.speed)); held = Math.min(held, p.gooDiagnostics.lag); drawn = Math.max(drawn, p.gooDiagnostics.drawn);
+      const d = p.gooDiagnostics;
+      paces.push(Math.abs(p.speed)); slews.push(d.slew); held = Math.min(held, d.lag); spun = Math.max(spun, d.rev); coat = Math.max(coat, d.coat); inAir = Math.max(inAir, d.flying);
     });
+    const seconds = paces.length * CONST.fixedStep, flung = p.gooDiagnostics.flung - before;
     assert.ok(!goo.fell && !goo.dead && paces.length > 100, `the goo is ridden on the board (${paces.length} steps on it)`);
     assert.ok(Math.max(...paces) <= 1.45, `...at its pace (${Math.max(...paces).toFixed(2)} m/s)`);
-    assert.ok(held < -0.02 && held > -0.08, `...sticking and slipping (drawn back ${(-held * 100).toFixed(1)} cm at the most)`);
-    assert.ok(drawn >= 3 && p.gooDiagnostics.snapped - before >= 6, `...and drawing strands that let go (${p.gooDiagnostics.snapped - before})`);
+    assert.ok(spun > 0.95 && held < -0.04 && held > -0.09, `...its wheels spinning in it and getting nowhere (drawn back ${(-held * 100).toFixed(1)} cm at the most)`);
+    assert.ok(Math.min(...slews) < -0.08 && Math.max(...slews) > 0.08, `...the tail slewing out one way and then the other (${Math.min(...slews).toFixed(2)} to ${Math.max(...slews).toFixed(2)} rad)`);
+    assert.ok(flung / seconds > 40 && inAir >= 20 && coat > 0.99, `...flinging gobs of it up behind (${(flung / seconds).toFixed(0)} a second, ${inAir} in the air at once), its wheels coated in it`);
+    // (out of it, on the firm ground before the second patch: the coat is still on his wheels, and going)
+    for (let i = 0; i < 90 && p.groundHit?.sticky; i++) bot.tick(makeInput({ moveX: 1 }));
+    for (let i = 0; i < 45; i++) bot.tick(makeInput({ moveX: 1 }));
+    const left = p.gooDiagnostics.coat;
+    assert.ok(p.grounded && !p.groundHit?.sticky && p.pos.x < G.second && left < 0.85 && left > 0.5,
+      `...which wears off his wheels over a couple of seconds once he is out of it (${left.toFixed(2)} of it left 0.75 s on, at x ${p.pos.x.toFixed(1)})`);
   }
-  console.log('  a board lies on the ice chute; goo holds a board to its pace, sticking and slipping');
+  console.log('  a board lies on the ice chute; on goo its wheels spin, fling muck and bite, and it keeps the floor\'s pace');
 
   // ---- the loops, met otherwise -------------------------------------------------------------
   {

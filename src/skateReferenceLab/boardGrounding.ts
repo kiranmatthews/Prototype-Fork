@@ -7,6 +7,7 @@ export function boardGroundClearance(board: THREE.Object3D, support: THREE.Plane
   let minimum=Infinity;
   board.traverse(node=>{
     if (!(node instanceof THREE.Mesh)) return;
+    if (node.userData.boardGroundingIgnore) return; // (dressing that hangs off the board, such as goo on its wheels)
     for(let parent: THREE.Object3D|null=node;parent&&parent!==board;parent=parent.parent)
       if(!parent.visible)return;
     const positions=node.geometry.getAttribute('position');

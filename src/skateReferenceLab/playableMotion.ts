@@ -736,6 +736,17 @@ export class PlayableSkateMotion {
     // physical deck independently. Turn it about its own normal so the source
     // pitch, foot placement and hand pickup still follow the sampled motion.
     this.retarget.board.rotateY(p.deckYawOffset);
+    // Wheels spinning in goo: the deck's tail is out to one side and its nose is up, about its own axes (MudSpin).
+    if(p.mudSlew||p.mudNose){this.retarget.board.rotateY(p.mudSlew);this.retarget.board.rotateX(-p.mudNose);}
+    // ...and he fights it: arms up and out as they spin, the high one changing sides with the tail, thrown wider as
+    // they bite; elbows in; head down over the deck and jerked up by the bite.
+    if(p.mudRev||p.mudKick){
+      const joint=(id:string)=>this.retarget.rig.jointsById.get(id)?.node;
+      const wag=THREE.MathUtils.clamp(p.mudSlew/.13,-1,1),up=.30*p.mudRev+.38*p.mudKick;
+      joint('shoulderLeft')?.rotateZ(up+.32*wag);joint('shoulderRight')?.rotateZ(-(up-.32*wag));
+      joint('elbowLeft')?.rotateX(-.38*p.mudRev);joint('elbowRight')?.rotateX(-.38*p.mudRev);
+      joint('head')?.rotateX(.24*p.mudRev-.28*p.mudKick);
+    }
     // The shared profile adds a small, finite chest settle. Source limb stretch
     // stays intact, and no parent/skeleton squash is used.
     const amplitude = characterElasticityAmplitudes(this.phase==='land'?'land':'skate')[0];

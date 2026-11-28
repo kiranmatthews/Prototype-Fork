@@ -44,7 +44,6 @@ const STONE = '#6f7f8a';
 const STONE_DARK = '#596872';
 const EARTH = '#7a6a4f';
 const ICE = '#a9dcf2';
-const SAND = '#c9b27a';
 const TIMBER = '#d7ac71';
 const SLATE = '#5f7186';
 const PEN = '#8a5a4a'; // the floor an enemy owns: stay off it until it is safe
@@ -456,14 +455,14 @@ const CHAIN_LEDGE = { up: 2.4, short: 3.2 };
  * stands exactly in front of the chain as the side view sees it; turned a little (100), the near post stands
  * 1.25 m east of the chain, and a body on the chain can be seen.
  */
-const pendulum = (x: number, top: number, phase: number, nm: string, yaw = 90): void => {
-  add({ t: 'pendulum', p: [r(x), r(top + 7), 0], len: 6, amp: 0.95, speed: 1.25, phase, yaw, grp: GR.hazards, nm });
+const pendulum = (x: number, top: number, phase: number, nm: string, yaw = 90, speed = 1.25): void => {
+  add({ t: 'pendulum', p: [r(x), r(top + 7), 0], len: 6, amp: 0.95, speed, phase, yaw, grp: GR.hazards, nm });
   const turn = yaw * Math.PI / 180;
   for (const side of [-1, 1]) add({ t: 'platform', p: [r(x + side * 7.2 * Math.cos(turn)), r((top + BASE) / 2), r(-side * 7.2 * Math.sin(turn))], s: [2, r(top - BASE), 2],
     tex: 'stone', color: STONE_DARK, grp: GR.floor, nm: `${nm}: plinth under a gallows post` });
 };
 
-{ // ---- PENDULUMS: one, then two half a beat apart, one over ground that holds you to a walk, and one swinging along the line
+{ // ---- PENDULUMS: one, then two half a beat apart, one over sticky floor that holds you to a trudge, and one swinging along the line
   const { a, t, mark } = begin('pendulums', 'Pendulums', STONE_DARK);
   floor(a, a + 38, t, 'Pendulums: ground');
   pendulum(a + 14, t, 0, 'Pendulum: it swings across the line, and its chain can be caught', 100);
@@ -481,16 +480,20 @@ const pendulum = (x: number, top: number, phase: number, nm: string, yaw = 90): 
   fruitRow(a + 13.5, a + 14.5, t + 8.7, 3);
   pendulum(a + 26, t, 0, 'First of two pendulums');
   pendulum(a + 32, t, Math.PI / 2, 'Second of two pendulums, half a beat later');
-  floor(a + 38, a + 50, t - 0.3, 'Under the sand');
-  block(a + 38, a + 50, t - 0.3, t, 'Deep sand under a pendulum', { groundSpeedLimit: 2.4, tex: 'sand', color: SAND });
-  pendulum(a + 44, t, Math.PI, 'Pendulum over deep sand');
+  // ...and one over the sticky floor of station 6: the same goo, at the same pace. At 1.4 m/s the 2.6 m its ball
+  // sweeps on the line take 1.9 s to cross, and a pendulum as quick as the others leaves 2.1 s between passes:
+  // this one swings slower (a half round of 3.5 s), which leaves 2.9 s, the second of margin the sand it
+  // replaces gave at its own pace.
+  floor(a + 38, a + 50, t - 0.3, 'Under the goo');
+  block(a + 38, a + 50, t - 0.3, t, 'Sticky floor under a pendulum', { groundSpeedLimit: GOO.pace, tex: 'goo', color: GOO.colour });
+  pendulum(a + 44, t, Math.PI, 'Pendulum over sticky floor: slower, for the pace', 90, 0.9);
   floor(a + 50, a + 84, t, 'Pendulums: the long one, and the way off');
   // ...and one that swings ALONG the line, where a side view shows all of it. Its bob is at head height or
   // lower for a second in every three (anywhere within 4.7 m of its post), and up out of the way for two:
   // the 9.4 m under it are run while it is up. (It hangs 0.9 m behind the line, so that its posts stand
   // behind him and not through him; its bob is 1.6 m deep and still crosses the line.)
   add({ t: 'pendulum', p: [r(a + 68), r(t + 7), -0.9], len: 6, amp: 1.1, speed: 1, phase: 0, yaw: 0, grp: GR.hazards, nm: 'Pendulum swinging along the line: run under it while it is up' });
-  mark('first', a + 14); mark('ledge', a + 14 - CHAIN_LEDGE.short); mark('pairA', a + 26); mark('pairB', a + 32); mark('sand', a + 44); mark('along', a + 68);
+  mark('first', a + 14); mark('ledge', a + 14 - CHAIN_LEDGE.short); mark('pairA', a + 26); mark('pairB', a + 32); mark('goo', a + 44); mark('along', a + 68);
   end(a + 84, t);
 }
 
