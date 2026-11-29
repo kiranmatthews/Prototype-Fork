@@ -280,7 +280,62 @@ try {
   blast.level.update(CONST.fixedStep);
   blast.player.step(CONST.fixedStep, makeInput(), blast.level);
   assert.equal(blast.crate.alive, false); assert.equal(blast.player.cratesBroken, 1);
-  assert.equal(activeFruit(blast.player), 1, "blast-smash must pay exactly one fruit");
+  assert.equal(activeFruit(blast.player), 0, "a blast counts the box and pays nothing, not even the consolation fruit");
+
+  // A Nitro or TNT blast counts every box it breaks, and pays nothing for them: no fruit, life or mask.
+  const pair = (kinds) => {
+    const scene = new THREE.Scene();
+    const data = levelData(kinds);
+    const level = new Level(scene, { id: `blast-${kinds.join("-")}`, name: data.name, data });
+    const player = new Player(scene);
+    player.respawn(level, true);
+    player.rawInput = makeInput();
+    fixtures.push(level);
+    return { level, player, explosive: level.crates[0], target: level.crates[1] };
+  };
+  const blowUp = (f) => {
+    f.level.detonate(f.explosive);
+    for (let i = 0; i < 60; i++) { f.level.update(CONST.fixedStep); f.player.flushLevelCrateRewards(f.level); }
+  };
+  for (const explosive of ["tnt", "nitro"]) {
+    for (const kind of ["life", "mask", "wood", "mystery", "multihit"]) {
+      const f = pair([explosive, kind]);
+      const lives = f.player.lives, masks = f.player.masks;
+      blowUp(f);
+      const what = `${kind} broken by a ${explosive} blast`;
+      assert.equal(f.target.alive, false, `${what}: the blast reaches it`);
+      assert.equal(f.player.cratesBroken, 2, `${what}: it counts (and so does the ${explosive})`);
+      assert.equal(f.player.lives, lives, `${what}: no life`);
+      assert.equal(f.player.masks, masks, `${what}: no mask`);
+      assert.equal(activeFruit(f.player), 0, `${what}: no fruit`);
+    }
+  }
+  // Modern: a life crate's blast takes no death off the counter either.
+  const modern = pair(["tnt", "life"]);
+  modern.player.endlessDeaths = true; modern.player.totalDeaths = 2;
+  blowUp(modern);
+  assert.equal(modern.player.totalDeaths, 2, "a blasted life crate recovered a death in Modern");
+
+  // What the level breaks for him otherwise still pays as if he had broken it: a boulder, a grind along a row.
+  const crushed = pair(["wood", "life"]);
+  const crushedLives = crushed.player.lives;
+  crushed.level.crushCrate(crushed.target);
+  crushed.player.flushLevelCrateRewards(crushed.level);
+  assert.equal(crushed.player.lives, crushedLives + 1, "a boulder-crushed life crate pays its life");
+  const ground = pair(["wood", "mask"]);
+  ground.level.smashGrindCrate(ground.target);
+  ground.player.flushLevelCrateRewards(ground.level);
+  assert.equal(ground.player.masks, 1, "a grind-smashed mask crate pays its mask");
+  // ...and a box a blast once took pays again when it comes back (a restart) and is broken some other way.
+  const again = pair(["tnt", "life"]);
+  blowUp(again);
+  assert.equal(again.target.lostToBlast, true, "the blast marked the box it took");
+  again.level.reset(true);
+  const againLives = again.player.lives;
+  assert.equal(again.target.alive, true, "the restart did not bring the box back");
+  again.level.crushCrate(again.target);
+  again.player.flushLevelCrateRewards(again.level);
+  assert.equal(again.player.lives, againLives + 1, "a box once lost to a blast stayed marked after it came back");
 
   const checkpoint = create("multihit", { checkpoint: true });
   checkpoint.level.hitMultiCrate(checkpoint.crate);
@@ -302,7 +357,7 @@ try {
   assert.equal(checkpoint.crate.art.root.visible, true, "standard mode lost the wood crate");
   assert.equal(checkpoint.crate.mesh.material.visible, false, "solid proxy cube covers the wood model");
 
-  console.log("Validated life/multi-hit crates, triple-mask SPECIAL, fruit HUD events, rewards, contacts, checkpoints, and capture.");
+  console.log("Validated life/multi-hit crates, triple-mask SPECIAL, fruit HUD events, rewards (a Nitro or TNT blast counts a box and pays nothing), contacts, checkpoints, and capture.");
 } finally {
   // Async fallback asset loaders report their expected failures just after
   // construction. Keep the filter installed until those microtasks/timers

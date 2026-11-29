@@ -422,9 +422,10 @@ export function buildCinderSanctum(): TempleRoute {
   checkpoint(L2 + 61, -4, 8, 'Landing court checkpoint');
   // The mossback debuts on the open court, no lethal edge within reach: stomp it for a springboard, or walk round it.
   patrol(L2 + 65, 5, 8, 'turtle', 1.5, 1.3, 'mossback debut on the open court: stomp it for a springboard onto the TNT');
-  // R4 · TNT clearer with a payout, four metres past the turtle: stomp the stack, retreat 3.5 m, the blast pays the '?'.
+  // R4 · TNT clearer, four metres past the turtle: stomp the stack and retreat 3.5 m. The '?' beside it is inside the
+  // blast: break it first, or the blast counts it and what was in it is lost (a blast pays nothing: bible V.1).
   stack(L2 + 70, 4, 8, 'tnt', 'tnt', 'TNT clearer: stomp it, then retreat', 'fuse');
-  crate(L2 + 70, 4.96, 8, 'mystery', 'Inside the blast: the explosion pays it out', 'blast');
+  crate(L2 + 70, 4.96, 8, 'mystery', 'Inside the blast: break it first, or it counts and its contents are lost', 'blast');
   // R2 · arrow tool gate by the exit: the floating row needs the arrow and the double jump (head 7.6 m); a floor double jump (5.5 m) fails.
   crate(L2 + 80, 8.5, 8, 'bouncy', 'Arrow: the tool for the row above');
   rowAcross(L2 + 80, 7.54, 8 + 6.5, ['wood', 'life', 'wood'], 'Row above the arrow: arrow bounce, then double jump', 'suspended');
@@ -461,9 +462,10 @@ export function buildCinderSanctum(): TempleRoute {
   masonry(L3 + 43, L4, -10, 10, 16, 'The fuse court');
   checkpoint(L3 + 49, 4, 16, 'Fuse court checkpoint');
   stack(L3 + 46, 6.5, 16, 'wood', 'mystery', 'Count trap beside the checkpoint');
-  // B2 · the same silhouette with the TNT on top: stomp the cap, retreat; the blast takes the base and the '?'.
+  // B2 · the same silhouette with the TNT on top: stomp the cap, retreat; the blast takes the base and the '?'
+  // (both count; what was in the '?' is lost with it, unless it is broken first).
   stack(L3 + 55, -4, 16, 'wood', 'tnt', 'TNT on top: the clearer\'s silhouette, the hazard moved', 'fuse');
-  crate(L3 + 55, -3.04, 16, 'mystery', 'Paid out by the blast', 'blast');
+  crate(L3 + 55, -3.04, 16, 'mystery', 'Inside the blast: counted by it, its contents lost unless broken first', 'blast');
   stack(L3 + 59, -3, 16, 'wood', 'mask', 'Mask before the stair');
   rowAcross(L3 + 65, 3.52, 16, ['wood', 'wood'], 'Court pyramid base');
   crate(L3 + 65, 4, 16.96, 'mystery', 'Court pyramid top', 'cap');
@@ -793,9 +795,9 @@ export function buildCinderSanctum(): TempleRoute {
       const f = floors.filter(q => q.kind === 'main' && cp.s >= q.a && cp.s <= q.b).sort((p, q) => (q.b - q.a) - (p.b - p.a))[0]; if (!f || f.b - f.a < 6) problems.push(`${cp.nm} stands on a floor under six metres deep`);
     }
   });
-  check('volatile crates keep their blast away from boxes that are not meant to pay out', () => {
+  check('volatile crates keep their blast away from boxes that are not meant to be in it', () => {
     for (const c of crates) { if (c.kind !== 'nitro' && c.kind !== 'tnt') continue; for (const o of crates) { if (o === c || (o.kind === 'nitro' && c.kind === 'nitro') || (o.s === c.s && o.x === c.x) || o.flags.has('blast')) continue; if (Math.hypot(o.s - c.s, o.x - c.x) < 2.75 + .6 && Math.abs(o.y - c.y) < 3) problems.push(`${o.nm} stands inside the blast of ${c.nm}`); } }
-    for (const c of crates) if (c.flags.has('blast') && !crates.some(o => (o.kind === 'tnt' || o.kind === 'nitro') && Math.hypot(o.s - c.s, o.x - c.x) < 3.35 && Math.abs(o.y - c.y) < 3)) problems.push(`${c.nm} is marked as a blast payout but no explosive reaches it`);
+    for (const c of crates) if (c.flags.has('blast') && !crates.some(o => (o.kind === 'tnt' || o.kind === 'nitro') && Math.hypot(o.s - c.s, o.x - c.x) < 3.35 && Math.abs(o.y - c.y) < 3)) problems.push(`${c.nm} is marked as inside a blast but no explosive reaches it`);
   });
   check('platforming gaps are within a single jump and ledges within a jump\'s height', () => {
     for (const chain of [setPieces.plinths, setPieces.ledges]) {

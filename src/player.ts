@@ -17388,7 +17388,9 @@ export class Player {
   }
 
   // What falls out of a broken box. Mystery crates roll their contents.
-  private crateReward(c: Crate, fruitOverride?: number): void {
+  /** What breaking a crate pays. `blasted`: a Nitro's or a TNT's blast broke it, and whatever was in it went up
+   * with it: no fruit, life or mask (the box still counts; the caller tallies it). */
+  private crateReward(c: Crate, fruitOverride?: number, blasted = false): void {
     if(this.runLevel?.skateRace||c.empty)return;
     // Explosives now count toward the box tally, but blowing one up is not a
     // reward — no fruit falls out of a nitro.
@@ -17405,11 +17407,12 @@ export class Player {
         this.balanceBoostT = Math.min(this.balanceBoostT + 6, 24); // stacks — up to four laps of the ring
         this.emitSparks(10, 0x46e882, 2.2);
         sfx.play('crystalGet', 0.5, 1.2);
-      } else if (c.mask) {
+      } else if (c.mask && !blasted) {
         this.gainMask();
       }
       return;
     }
+    if (blasted) return;
     if (fruitOverride !== undefined) {
       this.spawnFruit(c.box, fruitOverride);
     } else if (c.mask) {
@@ -17417,7 +17420,7 @@ export class Player {
     } else if (c.life) {
       this.gainLife();
     } else if (c.multiHit) {
-      // A force-smash (spin/slam/skate/grind/blast) bypasses the five-hit
+      // A force-smash (spin/slam/skate/grind) bypasses the five-hit
       // sequence and pays the deliberately smaller one-fruit consolation.
       this.spawnFruit(c.box, 1);
     } else if (c.mystery) {
@@ -17479,7 +17482,8 @@ export class Player {
     for (const crate of level.consumeBlastBroken()) {
       this.cratesBroken++;
       this.score(CONST.ptsCrate, 'Box');
-      this.crateReward(crate);
+      // (a box a Nitro or TNT blew up counts, and pays nothing: see Crate.lostToBlast)
+      this.crateReward(crate, undefined, crate.lostToBlast === true);
     }
   }
 

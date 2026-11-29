@@ -333,6 +333,9 @@ export interface Crate {
   timeSecs?: number; // TIME TRIAL: breaking this crate freezes the clock this many seconds
   boost?: "speed" | "balance"; // COMBO RUN: breaking this crate = a speed burst / a perfect-balance window
   ttOrigMap?: THREE.Texture | null; // the normal-mode face, restored when the trial ends
+  // Its last break was a Nitro's or a TNT's blast: it counts toward the box total, but whatever was in it went up
+  // with it (no fruit, life or mask). Set by the blast; every break clears it first (breakCrate).
+  lostToBlast?: boolean;
 }
 
 const NO_BROKEN_CRATES: Crate[] = [];
@@ -11162,9 +11165,13 @@ export class Level {
             else {
               this.breakCrate(c);
               // Plain steel survives a blast. Only a box actually cleared
-              // belongs in the reward/tally queue; otherwise every growing
-              // blast tick could count the same intact steel again.
-              if (!c.alive) this.blastBroken.push(c);
+              // belongs in the tally queue; otherwise every growing blast
+              // tick could count the same intact steel again. It counts, but
+              // its contents went up with it: no fruit, life or mask.
+              if (!c.alive) {
+                c.lostToBlast = true;
+                this.blastBroken.push(c);
+              }
             }
             this.raceActorId=previousActor;
           }
@@ -11406,6 +11413,7 @@ export class Level {
   }
 
   breakCrate(crate: Crate, force = false): void {
+    crate.lostToBlast = undefined; // (what breaks it this time says how; only a blast marks it so)
     this.crateRailsDirty = true; // the ledge this box was part of just changed
     // Ordinary attacks leave metal-family crates intact: the '!' switch fires instead, the
     // metal arrow crate just shrugs it off. Outline ghosts aren't there yet.

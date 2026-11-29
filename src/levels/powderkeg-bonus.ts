@@ -109,14 +109,15 @@ function createPowderkegBonus(): CustomLevelData {
   chasm(L.arrow[1], L.vault[0], 'Gap up to the powder vault');
 
   // Beat 4 · Powder vault (stone). A wooden cap sits on a TNT: stomp the cap,
-  // drop onto the TNT to light it, and retreat to the lamp-lit refuge 4 m back
-  // while the blast pays out the mystery beside it. Further on, a life is
-  // framed by two Nitro and can only be taken from above.
+  // drop onto the TNT to light it, and retreat to the lamp-lit refuge 4 m back.
+  // The mystery beside it is inside the blast: break it first, or the blast
+  // counts it and what was in it is lost. Further on, a life is framed by two
+  // Nitro and can only be taken from above.
   deck(L.vault[0], L.vault[1], L.vault[2], 'Powder vault: fuse refuge, TNT and the Nitro frame', { tex: 'stone', color: ROCK }, 'rock');
   const v = L.vault[2], tnt = POWDERKEG_BONUS_TNT_X, life = POWDERKEG_BONUS_LIFE_X;
   crate('Fuse order (trap): TNT under the cap; light it by stomp, never spin it', tnt, v, 'tnt');
   crate('Fuse order (trap): wooden cap, stomp it first', tnt, v + .96);
-  crate('Fuse order (reward): mystery inside the blast, the explosion pays it out', tnt + 2, v, 'mystery');
+  crate('Fuse order (reward): mystery inside the blast, break it first or its contents are lost', tnt + 2, v, 'mystery');
   lamp(POWDERKEG_BONUS_REFUGE_X - 1, v, 'Fuse refuge lamp: wait here, 4 m from the TNT');
   crate('Nitro frame (risk): near Nitro, jump it', life - 1.92, v, 'nitro');
   crate('Nitro frame (risk): life taken from above only', life, v, 'life');

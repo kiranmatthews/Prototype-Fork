@@ -350,7 +350,8 @@ the green `!` itself (VI.2).
   clusters after an Aku crate ([Bone Yard](crate-bible/levels/c3-04-bone-yard.md) S3-a,
   [Gee Wiz](crate-bible/levels/c3-06-gee-wiz.md) S1-d/S3-d, [Hang 'em High](crate-bible/levels/c3-07-hang-em-high.md)
   S1-d); a mask crate sits in the TNT's blast so the explosion pays it out
-  ([Road to Ruin](crate-bible/levels/c2-14-road-to-ruin.md) S1-d).
+  ([Road to Ruin](crate-bible/levels/c2-14-road-to-ruin.md) S1-d). In this game a blast counts a box and
+  loses what was in it (V.1), so there the mask is taken before the TNT is lit.
 
 ## Note V
 
@@ -594,7 +595,8 @@ S1-e vs S4-a). Loss: life. The player learns to *read* a structure before acting
 **B3 · Light, retreat, let it work.** Stomp the penguin, stomp the `?`, light a TNT in a 2×2
 TNT/`?` pile and retreat ([Cold Hard Crash](crate-bible/levels/c2-18-cold-hard-crash.md) P4); bounce
 off a rat onto a TNT stack whose blast pays out the mask ([Road to Ruin](crate-bible/levels/c2-14-road-to-ruin.md)
-S1-d); light a heavy-capped TNT by jump-attacking its top (Crash 4 lock, III.2). Loss: life.
+S1-d; in this game the blast counts the mask crate and loses the mask, V.1); light a heavy-capped TNT by
+jump-attacking its top (Crash 4 lock, III.2). Loss: life.
 
 **B4 · Time the fuse to a patrol.** A lizard paces between two TNT; light the near TNT as it
 reaches the far end ([Ruination](crate-bible/levels/c2-19-ruination.md) P4). Loss: life / enemy survives.

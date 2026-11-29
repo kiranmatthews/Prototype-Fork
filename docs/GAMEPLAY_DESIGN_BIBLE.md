@@ -102,6 +102,8 @@ On foot, the player can stop, inspect a stack and return. On a fast line, lay gr
 
 Use TNT to clear a group, spring off a lid, provide temporary stepping stones, open a structure, activate a switch, start a timed escape or frame a precise pickup. Specify what the blast must reach and where the player can escape. Test the trigger used on the actual approach. A fast board hit and a stomp have different consequences.
 
+A box a TNT or Nitro blast breaks counts toward the box total, but whatever was in it is lost: no fruit, life or mask. A reward inside a blast is the player's only if they break it before the explosive goes off, so a blast never pays a prize.
+
 ### V.2 Nitro
 
 Use Nitro to shape a lane, frame a reward or block a rail with a solvable obstacle. Show the approach and the safe continuation. The all-box route needs a way to clear counted Nitro. A reachable detonator can be part of the rail solution (XVI.10).
@@ -359,7 +361,7 @@ the row (or a crate stacked on it) ends the rail.
 
 TNT and Nitro share radius **2.75 m**, growing over 0.35 s (front ≈ 7.9 m/s). The rider dies within
 radius + 0.5 m while it grows; crates within ≈ 3.35 m of the centre break (arrow crates are immune,
-steel survives, switches flip, other explosives chain). TNT fuse 3 s. Because the front is slower
+steel survives, switches flip, other explosives chain). A box it breaks counts and pays nothing: no fruit, life or mask. TNT fuse 3 s. Because the front is slower
 than cruise, **anything the rider lights while rolling away at ≥ 8 m/s is safe; anything they ride
 through is not.** A blast covers about two crates on each side of the explosive.
 
@@ -981,15 +983,17 @@ Check: stomp + double jump from the intact top (lid 3.46 m, head ≈ 9.0 m) brea
 spin (the column settles to a 2.30 m lid, head ≈ 7.8 m) or a stomp without the double jump loses it.
 After each stomp the remaining support is lower. Test whether the overhead target is still reachable after a premature spin.
 
-**R4 · TNT clearer with a payout (V.1, B3).** A TNT whose blast pays out a mask and clears a guard.
+**R4 · TNT clearer with a reward to take first (V.1, B3).** A TNT whose blast clears a guard, with a mask
+crate inside the blast: the mask is the player's only if they break its crate before the TNT goes off.
 ```js
 {t:'crate', kind:'tnt',  p:[0,    0,    -80]},
 {t:'crate', kind:'tnt',  p:[0,    0.96, -80], nm:'Lit by stomping from the enemy bounce'},
-{t:'crate', kind:'mask', p:[1.92, 0,    -80], nm:'Inside the 3.35 m blast: the explosion pays it out'},
+{t:'crate', kind:'mask', p:[1.92, 0,    -80], nm:'Inside the 3.35 m blast: take it before the TNT goes off'},
 // enemy patrol 2-3 m in front; refuge platform >= 3.5 m from the TNT centre
 ```
-Check: lighting it and retreating clears the mask crate and the enemy; spinning the mask crate first
-next to the TNT kills; repeat the same layout later without the mask as the test.
+Check: lighting it and retreating clears the enemy, and the mask crate counts but its mask is lost;
+breaking the mask crate first, without touching the TNT, keeps the mask; spinning it next to the TNT
+kills. Repeat the same layout later without the mask as the test.
 
 **R5 · Nitro frame (IV.8, B8).** A single reward approachable only from the open side.
 ```js
@@ -1036,9 +1040,10 @@ collectable by spinning.
 **R9 · Detonator row (XVI.7).**
 ```js
 ...['wood','wood','wood','tnt','wood'].map((kind, i) => ({t:'crate', kind, p:[0, 0, -230 - i*0.96]})),
-{t:'crate', kind:'life', p:[2.5, 1.0, -233.8], nm:'Guarded target within 3 m of the TNT'},
+{t:'crate', kind:'life', p:[2.5, 1.0, -233.8], nm:'Guarded target within 3 m of the TNT: take it first'},
 ```
-Check: a cruise grind survives and the blast breaks the target; a 5 m/s catch dies; a spin from the
+Check: a cruise grind survives, and the blast breaks the target, which counts but loses its life: the
+life is the player's only if they take it before grinding the row. A 5 m/s catch dies; a spin from the
 deck fires the TNT early (decide whether the target should survive that).
 
 **R10 · A crate group around an existing section checkpoint (VI.1, IV.6).**

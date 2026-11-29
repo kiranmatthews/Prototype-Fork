@@ -15054,3 +15054,54 @@ and pose at once. In all nine ollies of the test the drawn body is now at most 0
 - Neither uploaded take can be replayed past its first warp: both were recorded before the warp channels.
 - `test-camera-fall-replay` fails ("real fatal falls lost their hold"), as it does on the published build and the
   commit before it: not this change.
+
+## 2026-11-29 — A crate a Nitro or TNT blows up counts, and pays nothing
+
+- **Brief:** "When a nitro or TNT destroys a crate, it counts towards your box counter, but you don't get the life
+  or fruit or mask." Then: "This is the intended behaviour. Current build awards you the life when it shouldn't."
+- **Elapsed:** about 37 min from the note (22:26 UTC) to playable on the built page (23:03 UTC); published right
+  after.
+
+**What it did.** Every crate the level breaks on his behalf goes into one queue that the player tallies: a grind
+along a row of crates, a spun-away enemy that hits one, a boulder, and the blast of a Nitro or a TNT. Each was
+counted, scored and paid as if he had broken it himself, so a life crate beside a TNT gave a life, a mask crate a
+mask, a wooden box its fruit and a five-hit box its one consolation fruit. Shown on the live page before the fix:
+a TNT blast beside a life crate took lives from 4 to 5, and the wooden cap on the TNT put out three fruit.
+
+**Now.** A crate the expanding blast of a Nitro or a TNT breaks is marked as lost to it. It still counts toward the
+box total and scores as a box, and pays nothing: no fruit, no life (no death off the counter in Modern), no mask.
+The mark is cleared by any later break, so a box that comes back on a restart pays as usual. The grind, the
+flung enemy and the boulder pay as before; so do a time trial's clock crates and a combo run's boost crates, which
+are not contents.
+
+**The levels.** Two layouts were built on a blast paying out: Cinder Sanctum's TNT clearer (R4) and its B2 stack,
+and Powderkeg Peak's bonus, where the fuse-order TNT's blast paid the '?' beside it. Their layouts are unchanged:
+the '?' still counts when the blast takes it, and its contents are the player's only if they break it first. Their
+labels, and Cinder Sanctum's own check, now say so. A scan of every level finds 18 reward crates inside some
+explosive's blast in 8 levels (most are Nitro frames, a reward to be taken with care); none was moved.
+
+**The design bible.** V.1 (TNT) and XV.7 (Explosions) state the rule; recipes R4 and R9 are rewritten for it (the
+reward is taken before the explosive goes off); the two footnotes that cite Road to Ruin's blast-paid mask say this
+game differs.
+
+**Checks.**
+
+- `tools/test-life-multihit-crates.mjs`: a real TNT and a real Nitro detonated beside a life, mask, wooden, '?' and
+  five-hit crate: each breaks, counts (with the explosive) and pays nothing; in Modern no death comes off; a boulder
+  crush still pays a life and a grind smash a mask; a box once lost to a blast, brought back by a restart and
+  crushed, pays its life. The five-hit crate's blast case changes from one fruit to none. It fails on the
+  published build ("life broken by a tnt blast: no life"). Pass.
+- `tools/test-powderkeg-bonus.mjs`: the route's bot had been backing six metres up the powder vault for its run-up,
+  onto the far Nitro of the life's frame, and surviving on the mask the blast had paid out of the '?'. Without it
+  the run-up stops short of the Nitro, backing up gently, and the charge waits until he is running (a charge from a
+  standstill plants him and puts him on the board, which rolls him past the switch). Finished, no deaths, all 17
+  boxes. Pass.
+- `test-nitro-clear-switch`, `test-rumblewater-polish-mechanics`, `test-campaign-performance`,
+  `test-ambush-crate-order`, `test-jungle-sequel-crates`, `test-country-club-race`, `test-cinder-sanctum-encounters`,
+  `test-cinder-vault-bonus`, `test-powderkeg-journey`: pass. `test-cinder-sanctum-journey` fails along the walkway
+  at frame 1063, as it does on the published build: not this change.
+- `npm run check:levels` and `npm run build`: pass.
+- Browser, the built page at full render: Powderkeg Peak's bonus, the '?' beside the fuse-order TNT made a life
+  crate, then a mask crate, and the TNT set off with him far away: three boxes counted (the TNT, its cap and the
+  crate), lives and masks unchanged, no fruit. No console errors and no failed requests.
+- The full suite was not run (not asked for).
