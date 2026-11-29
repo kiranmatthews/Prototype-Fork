@@ -14959,3 +14959,98 @@ forward to the shell), none of it solid. The side view is held on the loop while
 - Backwards round the big loop is 1.4 m/s inside what the accelerator gives: Jump has to be held along its
   run-out from far enough out to be at full speed (36 m from a standstill does it).
 - Loops without `loopSide` keep no lanes, are ridden forward only, and are not dressed, as before.
+
+## 2026-11-29 — Pink bubbles, replays that keep the debug warps, and an ollie that went under the loops
+
+- **Brief** (with a replay of the lab): "Now there's a bug where he litters pink bubbles around the level. Make
+  replays respect debug checkpoint jumps." Then, with a second replay: "This replay shows how a well timed ollie
+  can bypass the loops, patch"
+- **Elapsed:** about 2 h from the first note (08:55 UTC) and 1 h 45 min from the second (09:10 UTC) to playable
+  on the built page (10:54 UTC); the two were published together right after.
+- **The replays.** Both takes were recorded on a build that did not record `K`/`L` warps. The first plays back
+  faithfully as far as the goo, where it throws a board coated in goo (frame 1821), and that was enough to find
+  the bubbles. The second warps to the loops, so from the level's spawn it goes elsewhere and never reaches them;
+  the ollie was reproduced with a probe instead (below).
+
+**Pink bubbles.** The goo coat on the wheels (an instanced mesh of goo blobs) is part of the live board, and a
+board he throws or parks is a copy of the live board, so the copy carried it. When a thrown board comes to rest,
+its pieces are batched into one instanced mesh per material, and an instanced part was batched as a single piece:
+its one blob's geometry, a unit sphere, at the part's own place, not its instances. Each coated board that came to
+rest left a pink ball bigger than the board itself. Now the coat is the live board's only (`riderOnly`) and is left out of
+every copy, thrown or parked; and an instanced part of a board comes to rest as its instances, each where it was
+(its bounds count every instance too). Played back headlessly, the take leaves nothing pink lying and ends where
+it did.
+
+**Replays keep the debug warps.** `K` and `L` now ask for the warp on the input; the next fixed step carries it
+out first thing, and the recorder writes it with that step's buttons as two channels of their own (17 and 18,
+after every older one). A take with warps plays back exactly, warps and all; keys pressed while it plays change
+nothing; a take from before has no warps in it, is still a valid file, and plays as it always did (going
+elsewhere from its first warp). The warp plate is shown by the step that warps, under the same debug-controls
+rule as before.
+
+**The ollie under the loops.** A probe on the published build ollied at both loops from up to 6 m short of a foot:
+over the first loop's pad, at the cruise, backwards from the checkpoint after it on the accelerator, and at the
+second loop. 24 of 40 went under the quarter, up to 0.97 m behind the ribbon, and on past the loop without going
+round it. The landing probe is a ray down from where he is at the end of a step. A board fast enough to cross
+the quarter's face in one step ended the step under the ribbon, and the ray found the floor beneath it. Now the
+flight is swept against a side loop's ribbon, as it already was against vert transitions: a board that meets its
+lower half from inside the ring comes down on it there, and the landing is judged as any landing is (spun off
+line it bails, a flip still turning is sketchy, a grab still held bails). From the touchdown the ride takes him:
+round if he is fast enough, back down and out of the foot he came in at, or off past the upright. Behind that, a
+guard after each step puts any body found behind a ribbon back on its face; it did not have to act in any probe.
+The same probe after, extended to 54 ollies (out to 15 m short, and to 10 m backwards and at the second loop):
+none past a loop without going round it, and none behind a ribbon. With the stick let go in the air, 53 are on the
+loop from the touchdown. With the travel key held through the air, which spins the board in any air, the
+touchdowns on the face are judged, and most bail.
+
+**What the new test found.** The test's new ollies mostly come off the loop past the upright, some going
+backwards and some off its crown. In those falls the drawn body went up to 0.96 m through the ribbon for two to
+four frames. It did on the published build too, whenever a rider fell off backwards past the upright; the old
+test only fell forwards. The tumble that begins as he falls turns about a waist over his feet, and on a loop's
+side or crown that is out past the ribbon. The drawn-body guard saw only a metre behind the ribbon and pushed
+along one line. It now sees a body's length, pushes again straight in from any hand or foot still behind, lets
+go at 4 m/s (it was 1.2), acts only while he is inside the ring (stood on a crown he is drawn standing on it), and
+runs last, on the pose as drawn (the soles and the skate motion moved his feet after it). A ride taken partway up
+a quarter going backwards, from the air, was also eased into from the air's facing and pose over four frames,
+leaning out through the ribbon by up to 0.84 m. A ride taken partway up a quarter now takes the ride's facing
+and pose at once. In all nine ollies of the test the drawn body is now at most 0.1 m behind the ribbon.
+
+**Checks.**
+
+- `tools/test-side-loop.mjs`, new cases: an ollie at the loop from 1.5, 2.5 and 3.5 m short of either foot on the
+  accelerator, one with the stick held through the air, and two off a 36 m/s pad: each met by its face (on the
+  loop from the touchdown, or a judged landing on it), past the loop only round it, and nothing of him behind the
+  ribbon, body or drawn. It fails on the published build at the first ollie (the body 0.79 m behind the ribbon).
+  Pass.
+- `tools/test-replay-warps.mjs` (new): which channels the warps are; a 480-frame take with four warps plays back
+  exactly; keys pressed during playback change nothing; a take without the channels still plays. Pass.
+- `tools/test-discarded-boards.mjs`, new block: the coat is left off a thrown board and a parked one, nothing
+  rests in the coat's material, and an instanced part rests as its instances. Pass.
+- Focused tests: `test-side-platform-lab` (the whole lab, 30 stations, finished without a death), `test-loop-ride`,
+  `test-loop-camera`, `test-skystream-loop-pose`, `test-vert-run-up`, `test-side-pipe-lab`, and
+  `test-jump-cancellation-replay` (its unknown-channel check moved to bit 19, now that 17 and 18 are the warps):
+  pass.
+- `tools/test-gameplay-announcements-browser.mjs` at full render: pass. Its warp step now waits for the next fixed
+  step to ask for the plate (up to 60 s: here, without a GPU, a full-render frame of the Waterpark takes about 3 s).
+- `npm run build`: pass. `npm run check:levels` was not needed (no level data changed).
+- Browser: the built page, at its default full render. An ollie over the first loop's pad is caught by
+  its face 2.5 m past the foot and goes round; one backwards on the accelerator is caught on the exit quarter and
+  falls inside the ring, and he gets up there. A take made with L, L, K has them on the steps they happened (three
+  plates) and plays back to the same place on every frame, warps and all; the user's 08:54 take, played past
+  frame 2700, leaves nothing pink lying. The loops as before: each round forwards and backwards in their lanes,
+  on foot come up short on twice, let go at the second's foot a fall from 7.6 m and up 1.4 s later. No console
+  errors and no failed requests.
+- The full suite was not run (not asked for).
+
+**Known and left.**
+
+- A board met by the quarter loses the speed across the face, as any landing on a slope does: an ollie from a few
+  metres short at the pad's speed is often too slow to go round the 4 m loop afterwards, and he rolls back out
+  or falls inside it.
+- Holding the travel key through an ollie spins the board, as in any air, and the touchdown on the face is judged
+  by the spin: off line, it bails.
+- A bail that slides up a quarter stops where it is unless the face there is steeper than about 74°, as on any
+  transition (the steep-bail rule). He gets up on the face and comes down it by the come-up-short.
+- Neither uploaded take can be replayed past its first warp: both were recorded before the warp channels.
+- `test-camera-fall-replay` fails ("real fatal falls lost their hold"), as it does on the published build and the
+  commit before it: not this change.

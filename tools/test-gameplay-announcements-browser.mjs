@@ -55,8 +55,9 @@ try {
     };
   });
   await page.keyboard.press('KeyL');
-  // (the warp is carried out by the next fixed step, which a replay records: its plate is asked for there)
-  assert.ok(await page.waitForFunction(()=>window.__debugActions.includes('checkpoint-skip'),null,{timeout:5000}).then(()=>true,()=>false),'A real debug checkpoint skip can request a plate');
+  // (the warp is carried out by the next fixed step, which a replay records: its plate is asked for there, a
+  // frame away however slowly the page draws; at full render without a GPU that is seconds)
+  assert.ok(await page.waitForFunction(()=>window.__debugActions.includes('checkpoint-skip'),null,{timeout:60000}).then(()=>true,()=>false),'A real debug checkpoint skip can request a plate');
   await page.evaluate(()=>{
     const {ui}=window.__game,surface=ui.gameHudSurface,draw=surface.drawRooInRect;
     window.__noticeDraws=0;window.__restoreNoticePainter=()=>{surface.drawRooInRect=draw;};
