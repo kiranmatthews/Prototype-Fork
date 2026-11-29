@@ -1,13 +1,46 @@
-import { SKATE_PARK } from './skateParkPhysics';
-import type {ReferenceRailFrame} from './referenceRailCapture';
+import type { ReferenceRailFrame } from '../src/referenceRailCapture';
+import type { SkateReferenceData } from '../src/skateReferenceData';
+export { validSkateReference } from '../src/skateReferenceData';
 
-/** Parameters tied to measured source geometry; absent on existing levels. */
-export interface SkateReferenceData {
-  kind: 'thps1';
-  railCapture?: Omit<ReferenceRailFrame,'unit'>;
-  metresPerUnit: number;
-  stats: { ollie: number; speed: number; air: number; balance?: number };
-}
+// Historical comparison values and offline source-measurement helpers.
+const INCH = 0.0254;
+export const SKATE_PARK = Object.freeze({
+  groundGravity: 1000 * INCH,
+  airGravity: 1350 * INCH,
+  vertGravity: 1350 * INCH / 1.1,
+  standingSpeed: 445 * INCH,
+  crouchingSpeed: 603.5 * INCH,
+  standingAcceleration: 664.5 * INCH,
+  crouchingAcceleration: 1128.5 * INCH,
+  softSpeedLimit: 828.5 * INCH,
+  hardSpeedLimit: 1028.5 * INCH,
+  standingDrag: 0.00001 / INCH,
+  crouchingDrag: 0.000002 / INCH,
+  heavyDrag: 0.0001 / INCH,
+  brake: 900 * INCH,
+  turnRate: 1.8,
+  sharpTurnRate: 3.6,
+  slowSlopeSpeed: 300 * INCH,
+  slowSlopeTurnRate: 3,
+  ollieMin: 350 * INCH,
+  ollieMax: 432 * INCH,
+  vertPopMin: 100 * INCH,
+  vertPopMax: 275 * INCH,
+  chargeSeconds: 0.2,
+  vertClearance: 3 * INCH,
+  trackReach: 30 * INCH,
+  trackUp: 6 * INCH,
+  trackDownStep: 3 * INCH,
+  autoTurnRate: 3,
+  autoTurnMinimum: 5 * Math.PI / 180,
+  spinRate: 7.3,
+  spinDelay: 0.1,
+  autoTurnCancelTime: 0.3,
+  breakWindow: 0.2,
+  breakProbeLength: 24 * INCH,
+  breakOutScale: 0.75,
+  breakUpScale: 0.75,
+});
 
 export type SkateParkParameters = Readonly<{ [K in keyof typeof SKATE_PARK]: number }>;
 export interface SkateReferencePhysics {
@@ -25,23 +58,6 @@ export interface SkateReferencePhysics {
   railCornerAngle: number;
   balanceStat?: number;
   railCapture?: ReferenceRailFrame;
-}
-
-export function validSkateReference(value: unknown): value is SkateReferenceData {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const data = value as SkateReferenceData;
-  if (Object.keys(data).some(k => !['kind', 'metresPerUnit', 'stats', 'railCapture'].includes(k)) ||
-      data.kind !== 'thps1' || !Number.isFinite(data.metresPerUnit) ||
-      data.metresPerUnit < 0.001 || data.metresPerUnit > 1 ||
-      !data.stats || typeof data.stats !== 'object' || Array.isArray(data.stats)) return false;
-  const frame=data.railCapture;
-  if(frame!==undefined&&(!frame||typeof frame!=='object'||Array.isArray(frame)||
-    Object.keys(frame).some(k=>!['origin','axes'].includes(k))||
-    !Array.isArray(frame.origin)||frame.origin.length!==3||!frame.origin.every(n=>Number.isFinite(n)&&Math.abs(n)<1e6)||
-    !Array.isArray(frame.axes)||frame.axes.length!==3||!frame.axes.every(n=>Number.isInteger(n)&&Math.abs(n)>=1&&Math.abs(n)<=3)||new Set(frame.axes.map(Math.abs)).size!==3))return false;
-  return Object.keys(data.stats).every(k => ['ollie', 'speed', 'air', 'balance'].includes(k)) &&
-    [data.stats.ollie, data.stats.speed, data.stats.air].every(n => Number.isInteger(n) && n >= 0 && n <= 10) &&
-    (data.stats.balance === undefined || Number.isInteger(data.stats.balance) && data.stats.balance >= 0 && data.stats.balance <= 10);
 }
 
 /** Our 60 Hz integration of measured 30 Hz/Q12 parameters. This covers

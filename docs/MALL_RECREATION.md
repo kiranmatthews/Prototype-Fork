@@ -38,7 +38,9 @@ Connected wall frames also retain their openings. The fountain previously looked
 
 The separate [scale and physics research](mall/scale-physics-research.json) records the importer's coordinate conversion, the earlier inferred quantization, the newly measured retail registration, and original PS1 charge/gravity/kick calculations. The actor survey separately supports charged-riding scale. The earlier partial flight experiment is superseded by the scoped parameter profile below. The source's `mMaxSpeed` selects stronger drag rather than imposing a universal hard cap.
 
-## Source movement parameters
+## Historical source movement measurements
+
+The following calibration and route timings record an earlier Mall build. The playable Mall now uses the [shared board controls and physics](SKATE_PARK_TUNING.md) on its measured geometry.
 
 Mall alone sets `skateReference` with the measured **0.0180799983 m per original unit** and Tony's first stat-upgrade ollie/speed/air/balance stats **4/8/8/5** (base **3/7/7/4** plus one each). [skateReferencePhysics.ts](../src/skateReferencePhysics.ts) converts the pinned PS1 source's 30 Hz/Q12 parameters into the fork's 60 Hz runtime. Ground gravity is about **25.82 m/s²**, air and vert gravity **51.64 m/s²**, full flat pop **17.09 m/s**, full air-stat pop **17.90 m/s**, and full charge **0.30 s**. Flat and grind ollies use the same stat curve, carrying the supporting surface/rail's vertical velocity into flight.
 

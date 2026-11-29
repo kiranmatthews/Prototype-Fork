@@ -38,7 +38,7 @@ as ended when that batch is done.
 - `platform.p` is its centre; its top is `p.y + s.y / 2`. Spawn slightly above supported ground. Ramps rise from +Z toward -Z before yaw, and a rail at yaw `0` runs along Z.
 - Every published level needs one `gate`, a reachable spawn, and `killY` below its playable geometry.
 - Courses that turn or cross themselves need ordered `camnode` components or explicit travel `zone`s.
-- Preserve the authored movement model. Level-geometry tasks should not retune `src/tuning.ts` unless the brief explicitly asks for feel changes.
+- Preserve the authored movement model. Level-geometry tasks should not retune `src/tuning.ts` unless the brief explicitly asks for feel changes. All mounted skating uses the platforming board physics and shared tuner in every level. See [skateboard physics and tuning](docs/SKATE_PARK_TUNING.md).
 - Ordinary platform and road edges that follow the local level spine or travel direction are grindable in either direction. Exclude edges within 15° of perpendicular in the horizontal (XZ) plane. Reserve `edgeGrinding: false` for a deliberate whole-surface exception. Slippery traction does not affect grind eligibility.
 - Keep the complete authored asset geometry at every viewing distance, including reflections. Never introduce camera-distance low-poly swaps or mesh-decimation substitutes. Use culling, streaming and instancing without changing visible silhouettes.
 - Use MAX/native, the normal game resolution, for development, playtesting, captures and visual review. Use a lower resolution only when the task specifically calls for it.

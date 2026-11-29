@@ -1,4 +1,5 @@
 import { schoolSourcePoint, SCHOOL_SOURCE_SCALE, SCHOOL_SOURCE_RAILS, SCHOOL_GYM_ENTRY } from '../src/levels/school-source';
+import { createSkateReference } from './skate-reference-measurements';
 import { CONST } from '../src/tuning';
 import { createBalancedGrind } from './school-grind-lines';
 import { createSchoolSourceRoute } from './school-source-route';
@@ -116,7 +117,7 @@ export function schoolSourceTrials(p: any, level: any, place: Place, traceRoute 
       const rail = level.rails.find((r: any) => r.points[0].distanceTo(start) < .001 && Math.abs(r.totalLength - length) < .001);
       if (!rail) throw Error(`Missing activated rail ${root}`);
       if (reversal) {
-        const profile = level.skateReferencePhysics;
+        const profile = createSkateReference(level.skateReference);
         const head = profile.finalSpeedLimit ** 2 / (2 * profile.park.airGravity);
         if (rail.points[0].y - rail.points.at(-1).y <= head) throw Error('Reversal fixture must retain the original over-height climb');
       }

@@ -4,12 +4,8 @@ import { TRICK_REPEAT_FACTORS } from './trickScoring';
 // engine anywhere. These values ARE the game feel; everything is exposed on
 // sliders in the debug panel (ui.ts) for live tuning.
 
-// Also seeds replays made before park tuning existed.
-export const PARK_TUNING_DEFAULTS = {
-  parkCruiseSpeed: 12,
-  parkChargeSpeed: 23,
-  parkCruiseAcceleration: 10,
-  parkChargeAcceleration: 9,
+// Camera presentation may differ between venues.
+export const PARK_CAMERA_DEFAULTS = {
   parkCamHeight: 5.1,
   parkCamDist: 5.05,
   parkCamPitch: 25.35,
@@ -19,7 +15,7 @@ export const PARK_TUNING_DEFAULTS = {
 };
 
 export const TUNING = {
-  ...PARK_TUNING_DEFAULTS,
+  ...PARK_CAMERA_DEFAULTS,
   maxSpeed: 23, // top skate speed
   walkSpeed: 9, // full on-foot run speed; also the skate/walk boundary
   walkRampTime: 0.75, // seconds for a fresh walk to build from rest to full walkSpeed
@@ -37,14 +33,14 @@ export const TUNING = {
   // that START ON THE BOARD, so the platforming jump can be reworked on its own
   // without retiming every ollie in the game (and vice versa).
   boardRiseGravity: 33, // BOARD: gravity on the way up. Deliberately identical to riseGravity out of the box, so a board air peaks at exactly the height it always did — anything you could clear, you still clear
-  boardFallGravity: 70, // BOARD: gravity on the way down (vs 119 on foot). THIS is the one that makes a board air float: same peak, longer glide down, and you land at 18 u/s instead of 24 instead of being spiked. NOTE the reference: THPS/THUG air gravity is a single SYMMETRIC number (Physics_Air_Gravity -1350, no up/down branch), which converts to ~34.5 in our units — so the authentic value here is ~36, one rung heavier than boardRiseGravity, matching the reference's own 1.1x ladder (vert 30 / rise 33 / fall 36). 70 is a deliberately conservative half-step that leaves the authored gaps alone; drag it to 36 for the real THPS arc
+  boardFallGravity: 70, // Falling gravity for an ordinary board air. The rise uses boardRiseGravity.
   rampFallGravity: 40, // BOARD, RAMP/DOWNHILL LAUNCHES ONLY: fall gravity for an air that left the ground off a ramp, kicker, or sloped face. Near-symmetric with boardRiseGravity (the THPS ballistic arc) so launched airs glide down instead of being spiked — flat-ground ollies keep boardFallGravity and their tuned snap
   boardApexFloat: 0.35, // BOARD: how much gravity is bled out at the very top of the arc, where the trick reads. Buys hang time exactly where you can see it, and barely lengthens a huge kicker air — so authored gaps stay honest. 0 = off, plain two-value gravity
   boardApexBand: 4.5, // BOARD: how wide the float window is, in up/down speed. The float fades in as you slow toward the peak and fades out as you pick up fall speed, so there is no step anywhere in the arc
   jumpVelocity: 14, // fully-charged jump (hold X)
   jumpMinVelocity: 12, // quick-tap jump
   ollieVelocity: 11, // BOARD OLLIE at full charge — the ollie charges on its own min..max scale, decoupled from the on-foot jump (riding the jumpVelocity scale made accelerating ollies moon jumps)
-  ollieMinVelocity: 6.5, // quick-tap board ollie. NOTE this no longer clears a crate on its own: measured, a tap now peaks at 0.559 against a 0.96 crate (it was 8.25, tuned to peak at exactly 0.962 for that reason). Clearing a crate on the board is a CHARGED ollie now — hold X and the full pop peaks at 1.679. The ramp climb still stacks on top (see chargedJump), so a lip pays out instead of robbing you
+  ollieMinVelocity: 6.5, // quick-tap board ollie. NOTE this no longer clears a crate on its own: a tap clears less height than a 0.96 m crate. Hold Jump before releasing for more pop. The ramp climb still stacks on top (see chargedJump), so a lip pays out instead of robbing you
   ollieDownCouple: 0.65, // DOWNHILL OLLIES ONLY: fraction of the slope's descent rate folded back into the pop, so the arc hugs the hill instead of hanging over it. 0 = old floaty behavior, 1 = airtime matches a flat-ground ollie
   jumpChargeTime: 0.4, // hold this long for full power
   flipHoldTime: 0.18, // legacy saved-tuning/replay key; no longer selects a jump flip
@@ -193,7 +189,7 @@ export const TUNING = {
   bailFriction: 14, // how fast the downed body scrubs that speed off (2x normal friction)
   bailMashWindow: 0.4, // button-edge accumulator half-life while knocked down
   bailMashGain: 0.2, // knockdown clock speed-up per accumulated edge
-  bailMashMax: 1, // cap on that speed-up: 1 = a saturated mash HALVES the lockout (THUG's 1.0-2.0x bash factor)
+  bailMashMax: 1, // cap on that speed-up: 1 = a saturated mash HALVES the lockout
   bailRollOutSpeed: 4, // automatic forward carry as the recovery roll becomes its first running stride
   bailGrace: 0, // no last-chance recovery after the needle reaches either end
   // RAGDOLL WIPEOUTS: every knockdown becomes a tumbling body — it bounces off
@@ -255,7 +251,7 @@ export type TuningKey = keyof typeof TUNING;
 // the keys the user actually MOVED off those defaults are re-applied — every
 // untouched key follows the new build. (The spineDrift saga: a snapshot from
 // an old build silently kept a retired mechanic alive for days.)
-export const TUNING_VERSION = 30; // v30: spring somersault controls; remove bespoke landing rebound
+export const TUNING_VERSION = 31; // v31: one board tuning profile for every level
 // v27: halfpipe high-speed steering endpoint
 // v26: preserve double-jump traversal speed
 // v25: huge-drop bails require 24 m of descent; untouched saved defaults follow this build
@@ -271,10 +267,6 @@ export const TUNING_VERSION = 30; // v30: spring somersault controls; remove bes
 
 // Slider metadata for the debug panel.
 export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: number }> = {
-  parkCruiseSpeed: { min: 6, max: 20, step: 0.5 },
-  parkChargeSpeed: { min: 10, max: 40, step: 0.5 },
-  parkCruiseAcceleration: { min: 0.5, max: 20, step: 0.5 },
-  parkChargeAcceleration: { min: 1, max: 30, step: 0.5 },
   parkCamHeight: { min: 0.5, max: 10, step: 0.1 },
   parkCamDist: { min: 2, max: 16, step: 0.05 },
   parkCamPitch: { min: 0, max: 65, step: 0.05 },
@@ -282,7 +274,7 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   parkCamSpeedFovBoost: { min: 0, max: 20, step: 0.5 },
 
 
-  maxSpeed: { min: 5, max: 60, step: 1 },
+  maxSpeed: { min: 5, max: 60, step: 0.5 },
   walkSpeed: { min: 6, max: 20, step: 0.5 },
   walkRampTime: { min: 0, max: 2, step: 0.05 },
   walkSlowdownTime: { min: 0, max: 2, step: 0.05 },
@@ -303,7 +295,7 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   ollieMinVelocity: { min: 6, max: 18, step: 0.5 }, // floor at 6: below this a tap ollie can't clear a crate
   ollieDownCouple: { min: 0, max: 1, step: 0.05 },
   jumpChargeTime: { min: 0.2, max: 1.5, step: 0.05 },
-  chargeBoost: { min: 0, max: 40, step: 1 },
+  chargeBoost: { min: 0, max: 40, step: 0.5 },
   cruiseSpeed: { min: 6, max: 20, step: 0.5 },
   chargeDecay: { min: 0.5, max: 20, step: 0.5 },
   downhillMax: { min: 10, max: 45, step: 0.5 },
@@ -490,6 +482,12 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
 };
 
 export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
+  cruiseSpeed: 'Board Cruise Speed (m/s)',
+  maxSpeed: 'Board Charged Speed (m/s)',
+  chargeDecay: 'Board Cruise Pickup (m/s²)',
+  chargeBoost: 'Board Charge Acceleration (m/s²)',
+  ollieMinVelocity: 'Board Tap Ollie Pop (m/s)',
+  ollieVelocity: 'Board Charged Ollie Pop (m/s)',
   jumpFlipMinSpeed: 'D Flip Takeoff Speed (m/s)',
   flipHoldTime: 'Legacy Flip Hold (unused)',
   launchBackLean: 'Launch Back Lean',
@@ -514,10 +512,6 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   wallPlantBoardOutMin: 'Board Slowest Exit (m/s)',
   wallPlantLedgeYield: 'Climbable Walls Keep X',
   teeterEdgeDistance: 'Teeter Edge Distance (m)',
-  parkCruiseSpeed: 'Park Cruise Speed (m/s)',
-  parkChargeSpeed: 'Park Charged Speed (m/s)',
-  parkCruiseAcceleration: 'Park Cruise Pickup (m/s²)',
-  parkChargeAcceleration: 'Park Charge Accel (m/s²)',
   parkCamHeight: 'Park Camera Height (m)',
   parkCamDist: 'Park Camera Distance (m)',
   parkCamPitch: 'Park Camera Tilt (°)',
@@ -576,15 +570,11 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   launchSomersaultDeadline: 'Latest rise progress at which reaching Trigger Speed can start a turn. Zero disables new triggers. The deadline stays before Turn Finish so late steering cannot cause an instant flip.',
   launchSomersaultEnd: 'Rise progress at which the complete turn ends upright. A wider Start-to-Finish window gives a slower turn. Finish also bounds the start and trigger deadline; the turn always keeps at least 5% of the rising arc.',
   launchSomersaultEase: 'Zero rotates at a steady rate through the turn window; one eases gently into and out of the turn. Intermediate values blend both. Applies live.',
-  parkCruiseSpeed: 'Skate parks only. Standing speed target while steering without holding X. Default 12 m/s matches platforming. Release all movement input to coast to a stop; the board stays mounted.',
-  parkChargeSpeed: 'Skate parks only. Speed target while holding X. Default 23 m/s matches platforming. Preserves park steering, slope momentum, braking and jump rules.',
-  parkCruiseAcceleration: 'Skate parks only. Standing pickup acceleration, in m/s², while steering below cruise speed. Default 10 matches platforming. Does not change steering or braking.',
-  parkChargeAcceleration: 'Skate parks only. Acceleration toward charged speed while holding X, in m/s². Default 9 matches platforming. Does not change the ollie charge duration or arc.',
   parkCamHeight: 'Skate parks only. Height of the flat park chase shot. The original camera still follows ordinary airs and keeps its calibrated vert swing.',
   parkCamDist: 'Skate parks only. Trailing distance on flat park travel. The calibrated steep/vert frame is unchanged.',
   parkCamPitch: 'Skate parks only. Downward angle of the flat park shot. Fades to the original steep/vert camera frame.',
   parkCamFov: 'Skate parks only. Base vertical field of view on flats and ordinary airs. Vert retains its original lens and swing.',
-  parkCamSpeedFovBoost: 'Skate parks only. Extra FOV degrees between the actual park cruise and charged targets. 0 disables the effect. Steep/vert framing stays unchanged.',
+  parkCamSpeedFovBoost: 'Skate parks only. Extra FOV degrees between the shared board cruise and charged targets. 0 disables the effect. Steep/vert framing stays unchanged.',
 
 
   milkMagnetRange: 'Distance from your current character bounds to a fruit’s centre that starts attraction. Higher reaches farther; 0 requires direct contact. Applies to placed fruit and crate drops, including two-player pickups. Fruit already moving toward you finishes its flight.',
@@ -636,7 +626,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   chargeBoost:
     'THE skate accelerator: holding X builds speed toward maxSpeed at this rate. Also how fast you dig out of a stop.',
   cruiseSpeed:
-    'Baseline skate speed: the board holds this on its own, no input needed. The ladder: cruiseSpeed -> hold X toward maxSpeed -> release decays back at chargeDecay -> downhill/pipes exceed everything up to downhillMax.',
+    'Speed the board approaches on flat ground while steering. Hold Jump to accelerate toward the charged speed. Slopes, boosts and sustained overdrive can carry extra speed.',
   chargeDecay:
     'The PICK-UP rate only: how fast the board eases UP to cruiseSpeed when you are below it — coasting back up to cruise, or recovering after a hill scrubbed you. It no longer drags you DOWN to cruise from above. Bleeding at this rate while you held a direction was HARSHER than letting go of the stick entirely, so steering was punished and holding X forever was the only way to keep a hard-won hill; overspeed now goes through the normal friction model whether you steer or coast.',
   downhillMax:
@@ -932,12 +922,11 @@ export const TUNING_INFO: Record<TuningKey, string> = {
 // Debug-panel layout: sliders grouped under labelled sections, in this order.
 // Every TuningKey should appear exactly once; anything missed lands in OTHER.
 export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
-  { title: 'SKATE PARK · SPEED', keys: ['parkCruiseSpeed', 'parkChargeSpeed', 'parkCruiseAcceleration', 'parkChargeAcceleration'] },
   { title: 'SKATE PARK · CAMERA', keys: ['parkCamHeight', 'parkCamDist', 'parkCamPitch', 'parkCamFov', 'parkCamSpeedFovBoost'] },
   { title: 'WALKING', keys: ['walkSpeed', 'walkRampTime', 'walkSlowdownTime', 'crawlSpeed'] },
   {
     title: 'JUMPS & AIR',
-    keys: ['jumpVelocity', 'jumpMinVelocity', 'ollieVelocity', 'ollieMinVelocity', 'ollieDownCouple', 'jumpChargeTime', 'jumpFlipMinSpeed', 'doubleJump', 'doubleJumpWindow', 'doubleJumpVelocity', 'doubleJumpHorizontalScale', 'boardAbandonSteering', 'riseGravity', 'fallGravity', 'boardRiseGravity', 'boardFallGravity', 'rampFallGravity', 'boardApexFloat', 'boardApexBand', 'airControl'],
+    keys: ['jumpVelocity', 'jumpMinVelocity', 'ollieDownCouple', 'jumpChargeTime', 'jumpFlipMinSpeed', 'doubleJump', 'doubleJumpWindow', 'doubleJumpVelocity', 'doubleJumpHorizontalScale', 'boardAbandonSteering', 'riseGravity', 'fallGravity', 'boardRiseGravity', 'boardFallGravity', 'rampFallGravity', 'boardApexFloat', 'boardApexBand', 'airControl'],
   },
   {
     title: 'TRAMPOLINE · LAUNCH & AIR JUMP',
@@ -948,12 +937,14 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
     keys: ['launchSomersault', 'launchSomersaultMinSpeed', 'launchSomersaultStart', 'launchSomersaultDeadline', 'launchSomersaultEnd', 'launchSomersaultEase'],
   },
   {
-    title: 'SKATING',
+    title: 'SKATING · ALL LEVELS',
     keys: [
-      'maxSpeed',
       'cruiseSpeed',
-      'chargeBoost',
+      'maxSpeed',
       'chargeDecay',
+      'chargeBoost',
+      'ollieMinVelocity',
+      'ollieVelocity',
       'friction',
       'rollFriction',
       'windDrag',
@@ -1089,7 +1080,7 @@ export const CONST = {
   repeatDecay: TRICK_REPEAT_FACTORS, // Current and previously landed combos share run history; bailed attempts are discarded.
   flipTime: DECK_TRICKS[0].duration, // how long a flip trick takes the deck to complete — finish it in the air or the landing goes sketchy and pays nothing
   ptsFlip: DECK_TRICKS[0].points, // base for a flip trick (kickflip family), scored the moment the deck completes mid-air
-  ptsRevert: 100, // R2 within the beat after a transition touchdown: the pivot that keeps a vert combo alive into the manual (THPS3+/THUG's bridge)
+  ptsRevert: 100, // R2 within the beat after a transition touchdown: the pivot that keeps a vert combo alive into the manual
   uberScoreMult: 2, // three masks banked (uber): every trick goes SPECIAL — renamed on the plate and paying this multiple
   hangLatMax: 40, // pipe hang: cap on the off-axis lateral carry. Effectively uncapped now (THPS conserves coping drift — a hard angled carve genuinely flies you down the pipe); out-running the pipe is the hang-end bail's job, not a clamp's
   rollOffLevelTime: 1.5, // riding out a pipe's open END partway up the wall: the body levels from the wall tilt to wheels-down over this many airborne seconds — touch down still tilted (off a saving surface) and it's the bail you were carrying

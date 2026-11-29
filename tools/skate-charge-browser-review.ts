@@ -9,7 +9,7 @@ let mode='Full ollie',frame=0,frozen=false,angle=.7,park=false,stance=-1,stopAt=
 const input=()=>({moveX:0,moveY:1,jumpHeld:false,jumpPressed:false,jumpReleased:false,
   grabHeld:false,grabPressed:false,spinHeld:false,spinPressed:false,grindHeld:false,grindPressed:false,consumeEdges(){}});
 function reset(next=mode){mode=next;frame=0;frozen=false;hadAir=false;landFrame=0;level.skatepark=park;p.respawn(level,true);runtime.restart();
-  p.parkControls=park;p.freeSkate=true;p.speed=12;p.parkVelocity.set(0,0,-12);
+  p.freeSkate=true;p.speed=12;
   p.sidePose=p.deckPose=p.skatePose=1;p.stance=stance;p.skateMountT=-1;
 }
 const native=p.step.bind(p);

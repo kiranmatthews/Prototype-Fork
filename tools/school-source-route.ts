@@ -54,7 +54,7 @@ export function createSchoolSourceRoute(p: any, traceTurn = false) {
       frame: report.frames, position: p.pos.toArray(), heading: p.axisF.toArray(), normal: p.rideNormal.toArray(),
       speed: p.speed, vertical: p.vVel, state: p.state, grounded: p.grounded, manual: p.manualing,
       freeSkate: p.freeSkate, camera: p.camDir.toArray(), ground: p.groundHit?.name,
-      kickClock: p.parkKickGroundSeconds, input: [p.rawInput.moveX, p.rawInput.moveY, p.rawInput.grabHeld],
+      input: [p.rawInput.moveX, p.rawInput.moveY, p.rawInput.grabHeld],
     });
     if (stageFrames > 1800) throw Error(`Campus route stalled before waypoint ${index}`);
     return index === points.length && p.grounded;

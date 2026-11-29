@@ -12,11 +12,11 @@ The arena is a continuous vert bowl with a 3.6 m transition radius, a 0.8 m vert
 
 ## Skating and camera
 
-Jungle Cup is always skate. The board returns automatically as soon as control resumes after a wipeout, on the ground or in the air, preserving the recovery momentum. Extra jump releases cannot abandon the board, and down + Grab remains a board grab rather than an on-foot slam. Left/right steer relative to the rider. Neutral input keeps skating; down or the grab button brakes to a mounted stop. Up during a rising vert air deliberately transfers over the coping. Releasing the brake restores control immediately. Hold Jump (Space / the controller's south face button) to crouch and accelerate; release to ollie. Grind remains E / the north face button. The event introduction displays the connected controller's actual button glyphs.
+Jungle Cup starts the rider on the board and automatically returns the board after a wipeout. Hold Jump while rolling to accelerate and charge an ollie, release to pop, and hold Grab on the ground to brake. Screen-relative steering follows the park camera.
 
 The introduction's **TRICK GUIDE** lists the eight directional flips, eight grabs, grind styles and SPECIAL commands, with their base points. Square/F flips work throughout vert air and can buffer through a catch or grab release. Grab entry direction remains fixed while the rider rotates. Landed combos share trick depreciation for the run (100%, 75%, 50%, 25%, then 10%); duration points obey the same rule. See [TRICK_SYSTEM_AUDIT.md](TRICK_SYSTEM_AUDIT.md) for the source audit, complete controls, animation behavior and scoring examples.
 
-The source-owned `skatepark: true` profile owns these controls, symmetric board-air gravity and the chase camera. Camera lag, right-stick peeking, stored chase toggles and course lanes cannot rotate park steering. Copies retain the profile, and import/restore migration does not manufacture a finish gate, trial clock or combo orb. Ordinary course profiles retain their movement defaults.
+The park shares the campaign’s board speed, pop, braking, gravity and grind tuning. Its chase camera and competition rules are venue-specific. [Shared skateboard physics and controls](SKATE_PARK_TUNING.md)
 
 The skate camera follows a full surface frame, keeping the rider framed as the transition steepens. Vert uses a downward view with the wall normal as screen-up; touchdown restores the ground-following view. The rider keeps the wall frame through apex. Tricks rotate the board independently of the camera.
 
@@ -24,7 +24,7 @@ Flat park travel now uses the main game's live camera height, distance, pitch an
 
 The follow camera reads the live rail tangent during grinds, including reverse travel and curved coping. A rail catch ends the vert camera state immediately, and an angled vert catch preserves its incoming coping speed and direction. Bails on the flat upper deck use the physical surface slope rather than the shared vert feature tag. A supported recovery can finish its roll-up even after its own run-out exceeds the initial settling speed.
 
-Explicit vert meshes attach along the ridden face normal. Swept air contacts catch actual transition triangles before a downward query can select the foundation. Automatic vert begins at the actual lip and preserves the full launch velocity without an extra pop. Charged releases add a separate impulse. Constant gravity controls the arc; source-sized coping feelers follow curved walls with 7.62 cm clearance, without a continuous inward shove. The calibration, actual upstream changes reviewed, reference links and known adaptations are recorded in [THUG_SKATING_REFERENCE.md](THUG_SKATING_REFERENCE.md).
+The same controller handles mesh transitions and halfpipes in every venue. Approach speed, direction, the wall slope and a charged release determine the launch. The shared pipe gravity sets the vert arc. Authored coping supports rail catches and transfers.
 
 ## Judging and tuning
 
@@ -82,7 +82,7 @@ The trophy is a competition/progress award, with no decorative trophy in the ska
 
 ## Verification
 
-`npm run check:competition` covers the event model and the real Level/Player runtime. Skating checks include all sides/corners at three speeds, measured gravity/impulses, true lip launches, curved tracking, landing contact, 19,200 mixed-input frames and all 3,117 frames of the supplied replay. The layout suite adds exact feature heights, outside-bank serialization, nondegenerate surfaces, pocket airs, smooth roll-in, channel traversal, a rhythm jump/grind sequence and both directions on the new rails. Camera checks include complete rider framing, visibility through coping, wall-oriented apex and 30/60/120 Hz equivalence. Event coverage includes 100 simulated minutes of overtime, final bank/bail/same-tick closure, reset/pause, real manual linking, pending flips, and automatic ground/air remounting. Follow-up regressions cover 16 actual rail catches, 553 grind frames and 14 exits, plus 49 deck/corner/lip/air/standable-bank bail cases without input; all recover within 1.73 seconds. Geometry checks cover the actual vertical top, continuous banks, foundation, containment at three heights, rail scoring and editor round trips.
+The competition checks exercise the event model, mounted skating, real wall and coping approaches, camera framing, replay input and park containment. Shared-physics parity runs the same inputs on matched surfaces in campaign, park and measured-course configurations.
 
 For browser review, run Vite and open `/jungle-cup-review.html?lite&playtest&level=jungle-cup`. The local-only review controls run the real game loop through each wall, corners, a carve sequence, the pocket bowl, rhythm line, recovery cases and the attached replay, with an optional pause at the apex. Park overview provides a local-only layout inspection shot. Remove `lite` for the full renderer. This QA entry and its scripted controls are not part of the published build.
 

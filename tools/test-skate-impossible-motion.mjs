@@ -17,7 +17,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level,Player})=>{
   for(const park of (process.env.IMPOSSIBLE_DEBUG?[false]:[false,true]))for(const stance of (process.env.IMPOSSIBLE_DEBUG?[-1]:[-1,1]))for(const reversed of (process.env.IMPOSSIBLE_DEBUG?[false]:[false,true]))for(const delay of (process.env.IMPOSSIBLE_DEBUG?[1]:[1,9])){
     cases++;level.skatepark=park;
     for(const rider of [p,control]){
-      rider.enterLevel('impossible-test');rider.respawn(level,true);rider.parkControls=park;rider.freeSkate=true;rider.speed=8;rider.parkVelocity.set(0,0,-8);
+      rider.enterLevel('impossible-test');rider.respawn(level,true);rider.freeSkate=true;rider.speed=8;
       rider.sidePose=rider.deckPose=rider.skatePose=1;rider.stance=stance;rider.skateMountT=-1;rider.deckYawOffset=reversed?Math.PI:0;
     }
     runtime.restart();const rearSide=stance>0?'left':'right',shins=[];

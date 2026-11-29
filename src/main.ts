@@ -29,7 +29,6 @@ import { configureCityAssetRenderer } from "./cityAssets";
 import {configureWarehouseAssetRenderer} from './warehouseTextureLoader';
 import { addSkateReviewClips, loadSkateReviewCatalog, skateBoardVisibleAt, withSkatePresentationRig } from './animation/skateCatalog';
 import { Halfpipe } from './halfpipe';
-import { parkCruiseSpeed, parkChargedSpeed } from './skateParkTuning';
 import { MenuRewardsPresentation } from "./menuPresentation";
 import { mapSkateboardSettings } from "./skateboard/mapSettings";
 import { isCompetitionLevel, competitionCourse } from './competition/courses';
@@ -4100,8 +4099,8 @@ function updateBaseCamera(dt: number): void {
     const speed = player.cameraSkateSpeed;
     camSpeedFovBoost = stepSpeedSkateFov(camSpeedFovBoost,
       speedSkateFovTarget(speed, speed > 0,
-        level.skatepark ? parkCruiseSpeed() : TUNING.cruiseSpeed,
-        level.skatepark ? parkChargedSpeed() : TUNING.maxSpeed,
+        TUNING.cruiseSpeed,
+        TUNING.maxSpeed,
         level.skatepark ? TUNING.parkCamSpeedFovBoost : TUNING.camSpeedFovBoost),
       dt, snapped);
     if (!level.skatepark) {

@@ -48,7 +48,8 @@ import {HOLLOWWAKE_LEVEL} from './levels/hollowwake-descent';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import {RIPCORD_RIVER_LEVEL,ROLLING_BONES_LEVEL} from './levels/ripcord-river';
 import {RUMBLEWATER_RUN_LEVEL} from './levels/rumblewater-run';
-import { createSkateReference, validSkateReference, type SkateReferenceData, type SkateReferencePhysics } from './skateReferencePhysics';
+import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
+import type { ReferenceRailFrame } from './referenceRailCapture';
 import { MALL_TEXTURE_KINDS, mallArt } from './mallArt';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import {SourceBouncyProps,validSourceBox,type SourceBoxData} from './sourceBouncyProps';
@@ -1277,7 +1278,7 @@ export interface CustomLevelData {
   verticalLoop?: VerticalLoopData;
   /** Source-authored boss, retained by editor copy/export/import. */
   encounter?: 'crab-chief';
-  /** Continuous park: rider-relative skating/chase camera, no automatic run-mode pickups. */
+  /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
   alwaysSkate?: boolean;
@@ -1291,7 +1292,7 @@ export interface CustomLevelData {
   skateCollectathon?: boolean;
   /** Independent crystals in one practice park; archive keeps the exit open. */
   crystalTrials?: "challenge" | "archive";
-  /** Optional source calibration; other levels retain their authored movement. */
+  /** Imported course measurements. Historical rider stats round-trip as metadata. */
   skateReference?: SkateReferenceData;
   /** Bonus stages opt into their distinct persistent collection HUD. */
   hudMode?: "bonus" | "hub";
@@ -4662,7 +4663,7 @@ export class Level {
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
-  skateReferencePhysics: SkateReferencePhysics | undefined;
+  sourcePropFrame: ReferenceRailFrame | undefined;
   // Presentation semantics are authored with data so edited/copied bonus
   // stages retain their HUD without relying on a special registry id.
   hudMode: "standard" | "bonus" | "hub" = "standard";
@@ -7082,7 +7083,7 @@ export class Level {
       this.lethalWater.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld)});
     }
     if(c.breakable)this.breakableScenery.add(mesh,c.breakable,c.breakGroup);
-    if(c.sourceBox&&this.skateReferencePhysics?.railCapture)this.sourceProps.add(mesh,c.sourceBox,this.skateReferencePhysics.railCapture);
+    if(c.sourceBox&&this.sourcePropFrame)this.sourceProps.add(mesh,c.sourceBox,this.sourcePropFrame);
     if(c.outline&&c.solid!==false){
       mesh.userData.outlinedSurface=true;
       this.outlinedSurfaces.push({mesh,component:JSON.parse(JSON.stringify(c)),groups:outlineGroups,
@@ -8035,7 +8036,8 @@ export class Level {
       ? new SkateCollectathon(false, data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
       : data.skateCollectathon ? new SkateCollectathon(data.warehouseArt===true) : null;
     this.skateReference = this.skatepark && data.skateReference ? {...data.skateReference, stats: {...data.skateReference.stats}} : undefined;
-    this.skateReferencePhysics = this.skateReference ? createSkateReference(this.skateReference) : undefined;
+    this.sourcePropFrame = this.skateReference?.railCapture
+      ? { ...this.skateReference.railCapture, unit: this.skateReference.metresPerUnit } : undefined;
     this.allBalanceCrates = data.allBalanceCrates === true;
     this.perfectGrindBoost = data.perfectGrindBoost === true;
     this.hugeDropBail = data.hugeDropBail !== false;

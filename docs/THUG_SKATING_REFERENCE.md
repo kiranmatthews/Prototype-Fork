@@ -1,5 +1,7 @@
 # Jungle Cup skating reference audit — September 8, 2026
 
+This September audit records the source measurements and the park implementation tested at the time. Current gameplay in every venue uses the [shared platforming board physics](SKATE_PARK_TUNING.md).
+
 This audit records the reference actually read for the correction after the first Jungle Cup overhaul was rejected in playtesting. Source inspection establishes the behavior to reproduce; it does not establish that this prototype feels identical to THPS. No external game implementation or comments were imported into this repository.
 
 ## Sources read
@@ -45,11 +47,11 @@ The reference uses inches for physics distances. Conversion is 0.0254 metres per
 | Air rotation | 7.3 rad/s | unchanged |
 | Automatic angled-vert turn | 3 rad/s | unchanged |
 
-## Implementation rules
+## September implementation
 
 Ground velocity is a full surface tangent. On a new ground plane it redirects while preserving magnitude. Gravity is projected onto that plane. Normalized XZ direction is only a control-frame representation; it is never mistaken for the complete velocity. Slow steep riding turns toward the downhill direction so the board can recover instead of welding to the wall.
 
-Neutral input keeps kicking toward the standing target; holding Jump crouches and increases the target. Down brakes; left/right steer in the rider's frame. Up can break vert during the short launch window only after a foot-normal feeler clears the wall. The park's additional Grab brake is a compatibility control. Ordinary course controls and tuning remain separate.
+Neutral input keeps kicking toward the standing target; holding Jump crouches and increases the target. Down brakes; left/right steer in the rider's frame. Up can break vert during the short launch window only after a foot-normal feeler clears the wall. The park's additional Grab brake is a compatibility control. That version used a separate park controller.
 
 A natural vert air begins when support actually ends. It carries the current velocity and receives no free jump impulse. Releasing a charged jump adds the appropriate impulse. Once airborne, vertical position uses `y += vy * dt - gravity * dt² / 2` and velocity uses `vy -= gravity * dt`. There is no apex float. Curved coping tracking follows the actual mesh with source-sized feelers and a small clearance; losing the feeler does not abruptly change the active air's gravity.
 
@@ -57,6 +59,6 @@ Head-on vert does not automatically turn the board. Angled vert turns within the
 
 The camera uses a full orientation frame and quaternion interpolation. Vert targets down with the wall normal as screen-up; touchdown briefly accelerates orientation recovery. The medium reference uses 72° horizontal FOV, 12 ft behind, 4.3 ft above, 0.18 rad tilt, orientation interpolation 0.04 per 60 Hz frame, landing 0.375, position XZ 0.25/Y 0.75, and immediate position follow in vert. Here distance/height are multiplied by 1.25 for the larger character, and the reference 4:3 vertical framing is retained on wide screens. Those art/framing adaptations are explicit, not claimed source parity. Trick-specific zoom and the original animation library are not reproduced.
 
-## Verification boundaries
+## September verification boundaries
 
-The regression suite checks the measured gravity/impulse ranges, actual lip exit, ballistic height over time, approach-angle preservation, curved contact, rider-relative controls, no automatic spin completion, complete rider framing, camera frame-rate equivalence, floor/containment safety, and the supplied replay. These checks reject the previous implementation; they do not substitute for evaluating live motion. Browser review must cover the climb, apex, descent, angled landing, street traversal, bail recovery and final-combo overtime in both lite and full rendering.
+The September regression suite checked the measured gravity/impulse ranges, actual lip exit, ballistic height over time, approach-angle preservation, curved contact, rider-relative controls, no automatic spin completion, complete rider framing, camera frame-rate equivalence, floor/containment safety, and the supplied replay. These checks reject the previous implementation; they do not substitute for evaluating live motion. The review covered or called for coverage of the climb, apex, descent, angled landing, street traversal, bail recovery and final-combo overtime in both lite and full rendering.

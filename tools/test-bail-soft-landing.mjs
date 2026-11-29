@@ -66,13 +66,14 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, pla
 
     // Exercise the whole landing branch with stale board/slide tags. It must
     // not replace the resolved skid with the clean-landing speed projection.
-    for (const parkControls of [false, true]) {
+    for (const park of [false, true]) {
+      level.skatepark = park;
       const actor = new Player(scene); actor.rawInput = input; actor.respawn(level, true);
       actor.step(CONST.fixedStep, input, level); actor.invulnTimer = 0;
       actor.bail(false, 20, 'landing', 2); actor.state = 'air'; actor.grounded = false;
       actor.pos.set(0, .01, 0); actor.prevPos.copy(actor.pos);
       actor.speed = 20; actor.vVel = -.1; actor.airMomentum = true;
-      actor.slideFromWalk = true; actor.parkControls = parkControls; actor.airFromSkate = true;
+      actor.slideFromWalk = true; actor.airFromSkate = true;
       TUNING.ragBounce = 0;
       let expected = null;
       const resolveContact = actor.resolveRagdollGroundBounce.bind(actor);
@@ -86,9 +87,10 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, pla
       actor.step(CONST.fixedStep, input, level);
       assert.ok(Math.abs(actor.speed - expected) < 1, 'the next tick reapplied the walking-speed cutoff');
       assert.equal(actor.slideFromWalk, false, 'bail left a stale slide-landing tag');
-      landingOwnership.push({ parkControls, expected, applied, followingTick: actor.speed });
+      landingOwnership.push({ park, expected, applied, followingTick: actor.speed });
       scene.remove(actor.group);
     }
+    level.skatepark = false;
     Object.assign(TUNING, original);
     for (const contacts of [0, 1]) for (const upward of [false, true]) {
       const actor = new Player(scene); actor.rawInput = input; actor.respawn(level, true);

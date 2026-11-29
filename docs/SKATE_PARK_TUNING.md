@@ -1,27 +1,28 @@
-# Skate-park tuning: preserve the park model
+# Skateboard physics and tuning
 
-The broad platform-motor change in `db1a374` is rolled back. Park skating again uses its established player-relative turn rates, braking, surface projection, slope gravity, ballistic ollies, vert pop, wall tracking and landing behavior. The chase-camera implementation is restored exactly to the pre-tuning version; ordinary airs follow the rider again, and vert retains its original swing.
+The platforming board is the movement baseline for every level. The same rider on the same surface with the same movement intent should reach the same speed, follow the same ollie arc, and enter and leave a grind the same way in a campaign corridor, a skate park or a competition.
 
-Only the park motor's speed/acceleration targets and no-input rollout change. Compared with `3d78c24`, `player.ts` differs only by its tuning-helper import and this small motor block. Platforming code and values remain unchanged.
+## Board controls
 
-**M → TUNER** has two compact park sections, with nine absolute controls:
+Open **M → TUNER → SKATING · ALL LEVELS** to tune the board. A single edit applies everywhere the rider mounts it.
 
-| Control | Default |
-| --- | --- |
-| Cruise speed | 12 m/s |
-| Charged speed | 23 m/s |
-| Cruise pickup acceleration | 10 m/s² |
-| Charged acceleration | 9 m/s² |
-| Camera height | 5.1 m |
-| Camera distance | 5.05 m |
-| Camera tilt | 25.35° |
-| Camera FOV | 49° |
-| Speed FOV | +6° |
+| Control | Factory value |
+| --- | ---: |
+| Board Cruise Speed | 12 m/s |
+| Board Charged Speed | 23 m/s |
+| Board Cruise Pickup | 10 m/s² |
+| Board Charge Acceleration | 9 m/s² |
+| Board Tap Ollie Pop | 6.5 m/s |
+| Board Charged Ollie Pop | 11 m/s |
 
-The four drive defaults match the platforming targets. They do not replace the park motor or change its control response. A direction requests cruise pickup; holding X requests charged acceleration. Releasing both movement and X removes motor drive. On flat/gentle ground the existing platform rollout friction then brings the board to a stop, where it remains mounted. Transitions retain the park's gravity and drag, avoiding the rejected change's new wall friction and pumping rules. Holding a direction or X starts rolling again.
+**JUMPS & AIR** also applies across venues. Full charge takes 0.4 seconds. Board rise gravity starts at 33 m/s² and ordinary board fall gravity at 70 m/s². Apex float, ramp launches and the approach speed and angle affect the resulting arc. On-foot jumps have their own pop and gravity controls.
 
-Camera settings affect the flat/ordinary-air shot and fade out through steep transitions. The full six-degree speed push uses the actual park cruise/charge endpoints. There are no park ollie, gravity, friction, steering-curve or air-follow sliders. The original 0.2-second park ollie charge, 8.89–10.9728 m/s pop and symmetric 34.29 m/s² ordinary-air gravity remain. Defaults describe factory values; existing deliberate edits to retained controls still load through the normal tuner save flow. Removed park keys are ignored in saved tuning and filtered from replay state.
+Use the same steering, braking, rollout, slope response, air control, landing rules and grind balance in every mode. Build different challenges through actual geometry, surface materials and placed features such as boost pads. Imported School and Mall measurements describe the reference courses. They supply no alternate drive, ollie or rail physics.
 
-Scope follows `level.skatepark`, so future skate-only freecam levels receive the same profile. The ordinary platforming chase toggle does not opt into it.
+## Park camera and mounting
 
-Focused validation covers nine controls and slider steps, drive targets/rates, the platform no-input decay curve, a mounted stop and restart, original park turn/brake response, the restored ballistic ollie, platforming isolation and retired-key filtering. Camera checks cover 163 protected steep/vert samples and four actual perimeter return routes. Build and lite/full browser review check the integrated result; no full suite is run for this correction.
+**SKATE PARK · CAMERA** controls framing. Its defaults are 5.1 m height, 5.05 m distance, 25.35° tilt, 49° field of view and up to 6° additional field of view with speed. The camera reads the shared cruise and charged speeds for that effect. Parks can also start the rider on the board and return them to it after a recovery.
+
+## Existing saves and recordings
+
+An edited platforming value takes precedence when an old save contains conflicting drive settings. If only the former park slider was edited, its value becomes the shared setting. Old recordings also map changes to those four sliders onto the shared controls. Recordings made with the former park motor can follow a different route under the shared physics.

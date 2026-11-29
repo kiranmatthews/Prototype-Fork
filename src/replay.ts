@@ -29,7 +29,8 @@
 // consumed are then the same value by construction. Files without `cy` are
 // older takes and simply keep using the live camera.
 
-import { TUNING, PARK_TUNING_DEFAULTS } from './tuning';
+import { LEGACY_DRIVE_DEFAULTS, migrateParkDrive, sharedDriveKey } from './legacyParkTuning';
+import { TUNING, PARK_CAMERA_DEFAULTS } from './tuning';
 import {
   legacyCarveGripEndpointsFromRecord,
   setLegacyCarveGripReplayCurve,
@@ -299,6 +300,7 @@ export class Replayer {
     this.nextRaceSeed=0;
     this.savedTuning = { ...(TUNING as unknown as Record<string, number>) };
     const replayTuning = { ...data.tuning };
+    Object.assign(replayTuning, migrateParkDrive(data.tuning, LEGACY_DRIVE_DEFAULTS));
     this.legacyCameraValues = legacyCameraRigTuning(replayTuning) ? { ...replayTuning } : null;
     const hasDirectCarveGrip =
       Number.isFinite(replayTuning.carveGripLow) &&
@@ -323,7 +325,7 @@ export class Replayer {
     for (const key of Object.keys(replayTuning)) if (retiredParkTuner(key)) delete replayTuning[key];
     // Earlier recordings predate trick rewards and steering tuners. Keep
     // their original trajectories; new takes explicitly record these values.
-    Object.assign(TUNING, PARK_TUNING_DEFAULTS,
+    Object.assign(TUNING, PARK_CAMERA_DEFAULTS,
       { grindTrickBoost: 0, trickLandBoost: 0, pipeTurnRate: 0, boardAbandonSteering: 100 }, replayTuning);
     this.refreshLegacyCarveGrip();
     this.refreshLegacyCamera();
@@ -344,7 +346,8 @@ export class Replayer {
     let refreshLegacyCamera = false;
     const changeBefore = this.nextChange;
     while (this.nextChange < d.tuningChanges.length && d.tuningChanges[this.nextChange][0] === this.frame) {
-      const [, k, v] = d.tuningChanges[this.nextChange++];
+      const [, key, v] = d.tuningChanges[this.nextChange++];
+      const k = sharedDriveKey(key) ?? key;
       if (this.legacyCarveGripValues) {
         this.legacyCarveGripValues[k] = v;
         if (

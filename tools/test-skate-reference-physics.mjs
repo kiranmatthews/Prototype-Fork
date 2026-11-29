@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
 import {withSkateRuntime, makeInput} from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({THREE, server, Player, Level, scene, TUNING, CONST}) => {
-  const {createSkateReference, validSkateReference, referenceKickDuration} = await server.ssrLoadModule('/src/skateReferencePhysics.ts');
+  const {createSkateReference, validSkateReference, referenceKickDuration} = await server.ssrLoadModule('/tools/skate-reference-measurements.ts');
   const {normalizeCustomLevelData} = await server.ssrLoadModule('/src/level.ts');
   const reference = {kind: 'thps1', metresPerUnit: .01808, stats: {ollie: 4, speed: 8, air: 8}};
   const params = createSkateReference(reference), tuning = JSON.stringify(TUNING);
@@ -43,30 +42,18 @@ await withSkateRuntime(async ({THREE, server, Player, Level, scene, TUNING, CONS
   level.update(0); scene.updateMatrixWorld(true);
   assert.deepEqual(level.captureData().skateReference, reference);
   assert.deepEqual(normalizeCustomLevelData(level.captureData()).skateReference, reference);
-  const p = new Player(scene); p.enterLevel('reference-fixture'); p.endlessDeaths = true;
-  const reset = () => {p.rawInput = makeInput(); p.respawn(level, true, false, {
-    position: new THREE.Vector3(0, 0, 100), heading: new THREE.Vector3(0, 0, -1)});};
-  const step = (sample = {}) => {p.step(CONST.fixedStep, makeInput(sample), level); level.update(CONST.fixedStep);};
   try {
-    reset(); for (let i = 0; i < 240; i++) step();
-    const neutralSpeed = p.speed; assert.ok(neutralSpeed > 21 && neutralSpeed < 23, 'Neutral auto-kick must keep rolling');
-    reset(); for (let i = 0; i < 24; i++) step({jumpHeld: true, jumpPressed: i === 0});
-    step({jumpReleased: true}); const launch = p.vVel; near(launch, params.park.ollieMax);
-    const groundClock = p.parkKickGroundSeconds; let peak = p.pos.y;
-    for (let i = 0; i < 100 && !p.grounded; i++) {
-      const vy = p.vVel; step(); peak = Math.max(peak, p.pos.y);
-      if (!p.grounded) {near(p.vVel - vy, -params.park.airGravity * CONST.fixedStep); near(p.parkKickGroundSeconds, groundClock);}
-    }
-    assert.ok(p.grounded && !p.isBailing); assert.ok(peak > 2.65 && peak < 2.9);
-    // A fixture may set initial speed once: strong drag must bleed overspeed,
-    // rather than silently clamp it to either the old cap or source threshold.
-    reset(); p.speed = 45; step(); const overspeed = p.speed;
-    assert.ok(overspeed > 44 && overspeed < 45);
-    reset(); p.speed = 55; step(); near(p.speed, params.finalSpeedLimit);
-    assert.equal(JSON.stringify(TUNING), tuning);
-    const report = {params, neutralSpeed, launch, peak, overspeed, chargeSeconds: params.park.chargeSeconds,
-      pulseFrameRates: [30, 60, 120], editorRoundTrip: true, invalidDataRejected: true, tuningUnchanged: true};
-    await writeFile('/private/tmp/mall-recreation/measured/reference-physics.json', JSON.stringify(report, null, 2));
-    console.log(JSON.stringify(report));
-  } finally {level.dispose();}
+    const p = new Player(scene);
+    const position = new THREE.Vector3(0,0,100), heading = new THREE.Vector3(0,0,-1);
+    p.rawInput=makeInput(); p.respawn(level,true,true,{position,heading});
+    p.pos.copy(position); p.prevPos.copy(position); p.camDir.copy(heading); p.axisF.copy(heading);
+    p.freeSkate=true; p.speed=TUNING.cruiseSpeed; p.groundHit=p.queryGround(level);
+    p.rideNormal.copy(p.groundHit.normal);
+    for(let i=0;i<30;i++) p.step(CONST.fixedStep,makeInput({moveY:1,jumpHeld:true,jumpPressed:i===0}),level);
+    p.step(CONST.fixedStep,makeInput({moveY:1,jumpReleased:true}),level);
+    assert.equal(p.vVel,TUNING.ollieVelocity);
+    assert.notEqual(p.vVel,params.park.ollieMax);
+    assert.equal(JSON.stringify(TUNING),tuning);
+    console.log('PASS historical source coefficients, metadata validation and round-trip, live shared board pop.');
+  } finally { level.dispose(); }
 });

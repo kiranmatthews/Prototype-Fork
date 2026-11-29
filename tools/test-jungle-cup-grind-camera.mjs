@@ -4,7 +4,6 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, server, player, level, step, CONST, TUNING }) => {
   const { SkateChaseCamera, SKATE_CAMERA } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
-  const { SKATE_PARK } = await server.ssrLoadModule('/src/skateParkPhysics.ts');
   // Exercise the same supported-state routing as the shipped render loop.
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   assert.match(main, /grounded: player\.skateCameraSupported/);
@@ -50,7 +49,7 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST, TUNIN
     place(start, approach);
     player.state = 'air'; player.grounded = false; player.vVel = 0;
     const view = makeCamera(); tickCamera(view, true);
-    step(makeInput({ grindHeld: true, grindPressed: true, moveX: .7 }));
+    for (let i=0;i<12 && player.state!=='grind';i++) step(makeInput({ grindHeld:true, grindPressed:i===0, moveX:.7 }));
     assert.equal(player.state, 'grind', 'actual input did not catch the authored rail');
     assert.equal(player.grindRail, rail);
     assert.equal(player.grindDir, dir);
@@ -143,7 +142,7 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST, TUNIN
         }
         assert.equal(player.pipeHang, false);
         assert.equal(player.vertTracked, false);
-        assert.equal(player.parkFlightGravity, SKATE_PARK.airGravity, 'rail exit inherits completed vert gravity');
+        assert.equal(player.vertAir, false, 'catching the coping ends the vert flight');
         caught = true; catches++;
         break;
       }

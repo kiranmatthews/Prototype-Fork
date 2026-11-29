@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput, PERIMETER_APPROACHES } from './jungle-cup-harness.mjs';
 
-await withSkateRuntime(async ({player:p,level,THREE,step,CONST,server})=>{
+await withSkateRuntime(async ({player:p,level,THREE,step,CONST,TUNING,server})=>{
   const tricks=await server.ssrLoadModule('/src/skateTricks.ts');
   const scoring=await server.ssrLoadModule('/src/trickScoring.ts');
   const cases=[
@@ -33,7 +33,7 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,server})=>{
     launch(wall);
     // An unrelated previous attack cooldown cannot eat a fresh deck command.
     p.spinCd=2;
-    const vy=p.vVel,gravity=p.parkFlightGravity;
+    const vy=p.vVel,gravity=p.airGravityAt();
     assert.ok(Number.isFinite(gravity)&&gravity>0);
     step(makeInput({spinHeld:true,spinPressed:true,moveX:x,moveY:y}));
     assert.equal(p.flipKind,kind);assert.equal(p.flipName,label);assert.ok(p.flipT>0);
@@ -54,13 +54,13 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,server})=>{
   }
   assert.ok(maxRiderOffset<1.2,`foot solver dragged the rider during a flip: ${maxRiderOffset}`);
   // A catch finishing on the touchdown tick scores once; an actually
-  // unfinished park flip bails instead of landing with the board mid-turn.
+  // unfinished ordinary flip gets the shared sketchy touchdown and loses its points.
   place();p.pos.y=.02;p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.vVel=-1;
   p.flipKind='kick';p.flipName='Kickflip';p.flipT=CONST.fixedStep;p.flipDuration=.34;
   step(makeInput());assert.equal(p.isBailing,false);assert.equal(p.comboPoints,100);assert.equal(p.flipT,0);
   place();p.pos.y=.02;p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.vVel=-1;
   p.flipKind='kick';p.flipName='Kickflip';p.flipT=.2;p.flipDuration=.34;
-  step(makeInput());assert.equal(p.isBailing,true);assert.equal(p.comboPoints,0);
+  step(makeInput());assert.equal(p.isBailing,false);assert.equal(p.flipT,0);assert.equal(p.comboPoints,0);
   // Specials own their full body rotation and consume their actual command.
   for(const kind of ['flip','grab']){
     launch();p.special.award(1200);
@@ -77,7 +77,7 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,server})=>{
   // The apex uses exactly the same ballistic integration with Square held.
   launch();while(p.vVel>1)step(makeInput());
   const oldVy=p.vVel;step(makeInput({spinPressed:true,spinHeld:true}));
-  assert.ok(Math.abs(p.vVel-(oldVy-31.1727272727*CONST.fixedStep))<1e-8);
+  assert.ok(Math.abs(p.vVel-(oldVy-TUNING.pipeAirGravity*CONST.fixedStep))<1e-8);
   // A second flip can queue in the catch window; its direction is captured
   // on the button edge, even when the stick is released before the catch.
   launch();step(makeInput({spinPressed:true,spinHeld:true}));

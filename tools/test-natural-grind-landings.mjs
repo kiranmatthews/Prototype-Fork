@@ -11,10 +11,8 @@ const reports=[];
 await withSkateRuntime(async({THREE,server,level,scene,Player,CONST,TUNING})=>{
  const {Rail}=await server.ssrLoadModule('/src/rails.ts');
  const {railLandingFraction,naturalRailLandingTime}=await server.ssrLoadModule('/src/grindLanding.ts');
- const {createSkateReference}=await server.ssrLoadModule('/src/skateReferencePhysics.ts');
- const {nearestReferenceRail}=await server.ssrLoadModule('/src/referenceRailCapture.ts');
  const p=new Player(scene),control=new Player(scene);
- const reference=createSkateReference({kind:'thps1',metresPerUnit:.025,stats:{ollie:8,speed:8,air:8},railCapture:{origin:[0,0,0],axes:[1,-2,3]}});
+
  const close=(a,b,label)=>assert.ok(Math.abs(a-b)<1e-7,`${label}: ${a} != ${b}`);
  const snapshot=r=>({pos:r.pos.toArray(),vy:r.vVel,speed:r.speed,state:r.state});
  const scenarios=[
@@ -36,7 +34,7 @@ await withSkateRuntime(async({THREE,server,level,scene,Player,CONST,TUNING})=>{
  ];
  let rail;
  function fixture(mode,angle,dir,c){
-  level.skatepark=mode!=='campaign';level.skateReferencePhysics=mode==='reference'?reference:undefined;
+  level.skatepark=mode!=='campaign';level.sourcePropFrame=mode==='reference'?{unit:.02,origin:[0,0,0],axes:[1,2,3]}:undefined;
   const slope=c.slope??0;
   const points=c.curve?[[0,4,100],[0,4,0],[.5,4,-2],[2,4,-100]]:
    [[0,4-slope*(c.short?2:100),c.short?2:100],[0,4+slope*(c.short?2:100),c.short?-2:-100]];
@@ -55,10 +53,6 @@ await withSkateRuntime(async({THREE,server,level,scene,Player,CONST,TUNING})=>{
    rider.speed=velocity.length();rider.vVel=c.vy;rider.lastVelX=velocity.x;rider.lastVelZ=velocity.z;
    rider.rawInput=makeInput();rider.camDir.copy(heading);rider.airRose=true;
    rider.grindExitAir=!!c.transfer;rider.grindAirLat=(c.transfer??0)*dir;rider.slideAirLat=(c.slide??0)*dir;
-   // Native capture examines the previous travelled sweep. Start with a
-   // real airborne sweep rather than the zero-length one after a respawn.
-   rider.parkRailSweepReady=true;rider.parkRailSweepStart.copy(position).addScaledVector(velocity,-2*CONST.fixedStep);
-   rider.parkRailSweepStart.y+=30*reference.railCapture.unit-c.vy*2*CONST.fixedStep;
    // Physical contact is the subject here; no extra world props/ground edges.
    rider.railCand={rail,sample:rail.closest(position)};
   }
@@ -74,12 +68,7 @@ await withSkateRuntime(async({THREE,server,level,scene,Player,CONST,TUNING})=>{
   // same geometry and still must preserve any predicted natural approach.
   fixture(mode,angle,dir,c);contact=null;let frames=0,flightFrames=0,pressFrame=-1;
   for(;frames<100;frames++){
-   // The imported controller deliberately rejects some quantized sweeps.
-   // Tap when its unchanged query actually offers a catch, then release.
-   const offered=mode!=='reference'||nearestReferenceRail(level.grindRails,p.parkRailSweepStart,
-    p.pos.clone().add(new THREE.Vector3(0,30*reference.railCapture.unit,0)),
-    p.axisF.clone().multiplyScalar(p.speed).setY(p.vVel),reference.railCapture,false);
-   const pressed=pressFrame<0&&!!offered;if(pressed)pressFrame=frames;
+   const pressed=pressFrame<0;if(pressed)pressFrame=frames;
    control.step(CONST.fixedStep,makeInput(),level);
    p.step(CONST.fixedStep,makeInput({grindPressed:pressed,grindHeld:!tap||pressed}),level);
    if(p.state==='grind')break;

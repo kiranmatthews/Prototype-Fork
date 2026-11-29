@@ -33,7 +33,7 @@ const compilerSource=cpp.replace('void Bail(int){mRailBails++;}','void Bail(int)
 await writeFile(`${dir}/oracle.cpp`,compilerSource);
 execFileSync('c++',['-std=c++17','-O2',`${dir}/oracle.cpp`,'-o',`${dir}/oracle`]);
 await withSkateRuntime(async({server,THREE,Player,Level,scene,CONST})=>{
- const {ReferenceRailBalance,validSkateReference,createSkateReference}=await server.ssrLoadModule('/src/skateReferencePhysics.ts');
+ const {ReferenceRailBalance,validSkateReference,createSkateReference}=await server.ssrLoadModule('/tools/skate-reference-measurements.ts');
  const {SCHOOL_SOURCE_SCALE:unit}=await server.ssrLoadModule('/src/levels/school-source.ts');
  const base={kind:'thps1',metresPerUnit:unit,stats:{ollie:4,speed:8,air:8}};
  assert.equal(createSkateReference(base).balanceStat,undefined);

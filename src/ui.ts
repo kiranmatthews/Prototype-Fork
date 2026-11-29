@@ -1,3 +1,4 @@
+import { migrateParkDrive } from './legacyParkTuning';
 import {COLOURED_GEMS,type ColouredGemColour} from './colouredGems';
 import { RaceHud } from './race/hud';
 import type { RaceHudState } from './race/types';
@@ -1609,6 +1610,7 @@ export class UI {
         if (typeof v === "number" && isFinite(v) && v !== raw.defaults[key])
           merged[key] = v;
       }
+      Object.assign(merged, migrateParkDrive(raw.tuning, raw.defaults));
       // v14 and earlier saved a cruise-rate + ratio. Preserve only a
       // DELIBERATE old edit, translating it to the two direct v15 endpoints;
       // an untouched legacy pair follows the new build defaults as usual.

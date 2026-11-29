@@ -60,7 +60,7 @@ These are kinematic estimates from code, not measured guarantees: slope, grip, r
 
 Combos are also much more demanding than simple waypoint circulation. `CONST.comboWindow` is 0.15 seconds; clean landings/reverts refresh `TUNING.manualLandGrace`, currently 0.65 seconds. At cruise the latter represents about 7.8 metres, and at 23 m/s about 15 metres, before a manual or next trick must connect. Air, grind and active manual states hold the combo clock. A meaningful cross-area combo test must exercise these mechanics. A statement such as “obstacle every three seconds” is not itself proof that the obstacles link into one combo.
 
-Park ollies also have their own native charged/tap velocities in `skateParkPhysics.ts` (350–432 inches/second converted to metres) and 0.2-second full charge. Do not infer their trajectory from the non-park ollie tuning. Do not replace challenge design with impossibly tall flat-ground jumps or change jump values to force a route through. Ramp launch, vert pumping and grind departures are existing higher-reach verbs.
+The pre-rebuild park used 350–432 inches/second of ollie pop and a 0.2-second charge. Use the [shared board tuning](../SKATE_PARK_TUNING.md) for current gap measurements.
 
 `warehouseRibbon` is a closed solid ribbon with grindable top boundaries. It samples a Catmull-Rom path approximately every 1.4 m and clamps its Y extent to author control-point minima/maxima. Horizontal turns can still be tighter than the board can follow; clamping Y does not establish safe slope or curvature. `warehouseIsland` is a centre fan with a flat top, surrounding bank and skirt. Its all-around approach is valuable when the next action is actually placed around it.
 

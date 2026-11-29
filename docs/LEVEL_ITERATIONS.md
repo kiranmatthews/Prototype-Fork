@@ -15055,6 +15055,15 @@ and pose at once. In all nine ollies of the test the drawn body is now at most 0
 - `test-camera-fall-replay` fails ("real fatal falls lost their hold"), as it does on the published build and the
   commit before it: not this change.
 
+### 30 November 2026 · Shared skateboard physics
+
+- Campaign courses, parks and competitions use the platforming board controller. Cruise, charged speed, pickup, braking, ollie charge and pop, gravity, rail entry and balance all read the shared settings. Parks keep their camera and mounting rules. Historical School and Mall rider measurements are available in the research tools.
+- The tuner has one set of board controls and five park camera controls. Existing saves and replay inputs map the four old drive controls to their shared settings. When a save contains conflicting edits, the platforming setting wins.
+- Identical fixed-step inputs on matching geometry produced identical positions and velocities in a campaign course, an ordinary park and a park with imported rider stats. Factory cruise and charged speed reached 12 and 23 m/s. A native 1230 × 810 browser run changed charged ollie pop to 14 m/s through the tuner and measured 14 m/s on release in both Codex Geometry Lab and Jungle Cup.
+- Jungle Cup completed 24 real vert returns, a full 3,117-frame legacy recording and 19,200 stress steps. Deadwater covered 51 halfpipe cases. The tests also cover 220 natural rail landings and signed catches on six imported School rails. The outer park wall now catches the deck during a leaning vert air.
+- The game source contains no named Underground references. Three pinned research files were compared against 999 runtime source files, with no matching 24-token code sequences or 14-word comment passages containing at least eight distinct tokens or words. Source links remain in the historical skating audit.
+- Elapsed from the brief to the native browser check and focused validation was approximately 36 minutes.
+
 ## 2026-11-29 — A crate a Nitro or TNT blows up counts, and pays nothing
 
 - **Brief:** "When a nitro or TNT destroys a crate, it counts towards your box counter, but you don't get the life

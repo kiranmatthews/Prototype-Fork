@@ -41,7 +41,7 @@ await withSkateRuntime(async ({ THREE, scene, player, level, step, CONST, TUNING
     assert.ok(player.comboPoints >= combo && player.comboMult > 0, `${label}: lost grind combo`);
     assert.ok(player.pos.distanceTo(start) < .45, `${label}: teleported away from coping`);
     assert.ok(player.pos.y < start.y && player.vVel <= 0, `${label}: upward pop`);
-    assert.ok(player.parkVelocity.y < -1, `${label}: not heading down the wall`);
+    assert.ok(player.surfaceVelocity.y < -1, `${label}: not heading down the wall`);
     let previous = player.pos.clone(), bottom = false;
     for (let f = 0; f < 150; f++) {
       // Keep the failed balance direction held through the initial drop beat.
