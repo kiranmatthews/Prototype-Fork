@@ -563,6 +563,9 @@ export class PlayableSkateMotion {
     this.boardGroundLift=0;
     this.iceFootError=0;
     const p = this.p, mounted = Boolean(p.freeSkate || (!p.grounded && p.airFromSkate));
+    // Come down onto a side loop partway up a quarter: stood on it as it lies at once (Player.takeSideLoopEntryPose).
+    const loopEntry = p.takeSideLoopEntryPose?.() === true;
+    if (loopEntry) this.roadKnown = false;
     // Startup/course reveals may present a mounted rider before its first input.
     const input = p.rawInput ?? {};
     if(this.resetVersion!==p.animationResetVersion){
@@ -791,6 +794,7 @@ export class PlayableSkateMotion {
     this.retarget.board.updateWorldMatrix(true,false);
     const mountBoard=this.phase==='mount'?this.retarget.board.matrixWorld.clone():null;
     const mountHips=mountBoard?this.retarget.rig.jointsById.get('hips')!.node.getWorldPosition(new THREE.Vector3()):null;
+    if (loopEntry) {this.fromPose = this.fromPreviousPose = null; this.fade = 1;}
     this.blendTransition(dt);
     // Body anticipation blends into the hop; the released board follows its
     // source path continuously instead of blending back through a carried pose.

@@ -5,8 +5,11 @@
 //
 // Faithfulness notes: the take starts AT level load, so playback = load the
 // level, apply the recorded tuning, feed the frames. Deaths, checkpoint
-// restarts, tuner drags mid-run — all inside the take. The one exception is
-// the 'Random' level, whose layout rolls fresh dice on every build.
+// restarts, tuner drags mid-run, debug checkpoint warps (K/L: two button
+// channels, carried out by the step they are recorded on) — all inside the
+// take. The one exception is the 'Random' level, whose layout rolls fresh
+// dice on every build. (Takes from before the warp channels have none: a warp
+// made while they were recorded is not in them, and they go elsewhere.)
 //
 // Determinism rests on Player.simRand (see player.ts): every random number
 // that reaches SIM state — the balance needle, trip launches, '?' crate
@@ -60,10 +63,13 @@ const CHANNELS = [
   'raceStartPressed',
   'raceTrialStartPressed',
   'moveAnalog',
+  'warpForwardPressed',
+  'warpBackPressed',
 ] as const;
 
-type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean } &
-  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog'>, boolean>;
+type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean;
+  warpForwardPressed?: boolean; warpBackPressed?: boolean } &
+  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
 type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unknown };
 

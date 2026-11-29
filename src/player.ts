@@ -107,7 +107,7 @@ import {
   SKATEBOARD_GRIP_TOP,
 } from './skateboard/model';
 import { skateboardSettings } from './skateboard/settings';
-import type { DiscardedBoard } from './skateboard/discarded';
+import { stripRiderOnlyParts, type DiscardedBoard } from './skateboard/discarded';
 import {
   ledgeBasis,
   ledgeBlockerIntersects,
@@ -803,7 +803,11 @@ const SIDE_LOCAL = new THREE.Vector3();
 const SIDE_TANGENT = new THREE.Vector3();
 const SIDE_JOINT = new THREE.Vector3();
 const SIDE_BASE = new THREE.Vector3();
+const SIDE_INWARD = new THREE.Vector3();
 const SIDE_TOWARD = new THREE.Vector3();
+const SIDE_WORST = new THREE.Vector3();
+/** keepDrawnInsideSideLoop: how far out a drawn joint is still behind the ribbon (a body's length: m), and how fast a push is let go (m/s). */
+const SIDE_DRAWN = { reach: 2, release: 4 } as const;
 const BAIL_TARGET = new THREE.Vector3();
 const BAIL_DELTA = new THREE.Vector3();
 const BAIL_CONTROL_F = new THREE.Vector3();
@@ -957,6 +961,8 @@ export class Player {
   private racePresentationElapsed = 0;
   private racePresentationPose = '';
   private runLevel: Level | null = null;
+  /** The debug checkpoint warp the last step carried out: 1 on, -1 back, 0 none. */
+  warpedThisStep: -1 | 0 | 1 = 0;
   cratesBroken = 0;
   bonusCrates = 0; // parent-level tally banked from its linked bonus stage
   fruit = 0; // wumpa collected
@@ -2339,6 +2345,11 @@ export class Player {
   /** The drawn joints kept from going through a side loop's ribbon, and how far the drawn body is held in from it. */
   private sideLoopWatch: THREE.Object3D[] | null = null;
   private sideLoopPush = 0;
+  // Taken onto a side loop partway up a quarter (come down on it from the air): drawn facing the ride's way at
+  // once, not turned to it over the next frames (a ride backwards is drawn half a turn round, and turning to it
+  // on a steep face leans the body out through the ribbon).
+  private loopYawSnap = false;
+  private loopEntryPose = false; // ...and the skate motion stands him on it as it lies, at once (takeSideLoopEntryPose)
   private loopFailure: {elapsed:number;tumbleStarted:boolean;side:THREE.Vector3;backward:THREE.Vector3;normal:THREE.Vector3;focus:THREE.Vector3;rollAxis:THREE.Vector3}|null=null;
   private readonly completedLoops = new Set<THREE.Object3D>();
   private parkGoalHintShown = false;
@@ -5201,6 +5212,11 @@ export class Player {
 
   // One deterministic fixed step.
   step(dt: number, input: Input, level: Level): void {
+    // A debug checkpoint warp (K, L) is an input like any other: carried out here, first thing in the step it
+    // was recorded on, a take plays it back where it happened.
+    this.warpedThisStep = 0;
+    const warp = input.warpForwardPressed ? 1 : input.warpBackPressed ? -1 : 0;
+    if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
     this.runLevel = level;
     this.wrapVerticalSpace(level);
@@ -5230,6 +5246,7 @@ export class Player {
     // and right are the way along the line, and its up and down ask for nothing)
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
+    this.holdOutOfSideLoops(level);
     if(capture&&level.sourceProps.objects.length&&(this.state==='ride'||this.state==='air')){
       this.parkPropSweepEnd.copy(this.pos);
       if(this.grounded)this.parkPropSweepEnd.addScaledVector(this.rideNormal,30*capture.unit);
@@ -6931,6 +6948,7 @@ export class Player {
     if (mounted && this.boardG) {
       this.boardG.updateWorldMatrix(true, true);
       this.competitionParkedBoard = this.boardG.clone(true);
+      stripRiderOnlyParts(this.competitionParkedBoard); // (the goo coat on its wheels is the live board's)
       new THREE.Matrix4().copy(this.worldScene.matrixWorld).invert().multiply(this.boardG.matrixWorld)
         .decompose(this.competitionParkedBoard.position,
         this.competitionParkedBoard.quaternion, this.competitionParkedBoard.scale);
@@ -7755,6 +7773,66 @@ export class Player {
     this.sideLane = { loop, lane, residual: z - target, z };
   }
 
+  /**
+   * NOTHING GOES THROUGH A SIDE LOOP. A flight into a lower quarter is met by the sweep of the flight against
+   * the ribbon (sweepTransitionContact) and landed on there, judged as any landing is. This is what is left
+   * over: whatever the step did, a body (the point at his feet) still found behind a side loop's ribbon was
+   * carried through its face this step. It is put back on the face where it went through. On the board he is
+   * then on the loop there, going the way he was going, and the ride takes it from there (round, or back down
+   * and out of the foot he came in at); a flip still turning fizzles, as it does when a grind catches him.
+   * Anything else is stopped against the face as against a wall. Not while the loop carries him, nor in the
+   * run-up, which has its own way up the face.
+   */
+  private holdOutOfSideLoops(level: Level): void {
+    if (this.loopRide || this.vertRun || this.state === 'dead' || this.state === 'finished' || this.state === 'hang' ||
+        this.state === 'rope' || this.state === 'grind' || this.state === 'swim') return;
+    const loops = sideLoopsOf(level.loopMeshes);
+    const loop = loops.length ? loops.find(each => each.holds(this.pos.x)) ?? null : null;
+    if (!loop || loop.behind(this.pos) <= 0) return;
+    const shape = loop.shape, r = shape.radius, local = loop.mesh.worldToLocal(SIDE_LOCAL.copy(this.pos));
+    const dy = local.y - r, dz = local.z, d = Math.hypot(dy, dz) || 1, on = r - 0.02;
+    local.y = r + dy * on / d; local.z = dz * on / d;
+    this.pos.copy(loop.mesh.localToWorld(SIDE_BASE.copy(local)));
+    const raw = Math.max(0, Math.min(LOOP_TURN, loop.angleAt(local)));
+    const sample = sampleLoop(shape, raw);
+    const inward = SIDE_INWARD.set(...sample.normal).transformDirection(loop.mesh.matrixWorld);
+    if (this.freeSkate && !this.isBailing) {
+      const reverse = raw > Math.PI;
+      const tangent = SIDE_TANGENT.set(...sample.tangent).transformDirection(loop.mesh.matrixWorld);
+      if (reverse) tangent.negate();
+      const along = this.axisF.x * this.speed * tangent.x + (this.grounded ? 0 : this.vVel) * tangent.y + this.axisF.z * this.speed * tangent.z;
+      this.loopRide = { mesh: loop.mesh, shape, angle: reverse ? LOOP_TURN - raw : raw, lateral: local.x - shape.offset / LOOP_TURN * raw,
+        recovering: false, reverse, side: loop };
+      this.speed = along;
+      this.vVel = 0;
+      this.state = 'ride';
+      this.grounded = true;
+      this.groundHit = { y: this.pos.y, normal: inward.clone(), name: loop.mesh.name, mesh: loop.mesh, vert: false };
+      this.rideNormal.copy(inward);
+      this.surfaceName = loop.mesh.name;
+      this.airborneT = 0;
+      this.vertAir = this.pipeHang = false;
+      this.endManual();
+      this.clearCoyoteJumpWindow();
+      this.flipT = 0; // (a deck caught mid-flip is on the loop: no corkscrew, no late score)
+      this.specialFlip = null;
+      this.flipDuration = CONST.flipTime;
+      this.loopYawSnap = this.loopEntryPose = true;
+      const anchor = new THREE.Vector3(loop.footX, loop.footY, loop.lineZ);
+      this.sideView = { anchor, slack: this.pos.clone().sub(anchor), radius: r,
+        rise: Math.max(0, Math.min(r, r * 2 - 7)), lift: 0, weight: 1 };
+      this.sideLane = null;
+      return;
+    }
+    // (stopped against it: what was carrying him into it is gone, whatever else he keeps)
+    const into = this.axisF.x * -inward.x + this.axisF.z * -inward.z;
+    if (into * this.speed > 0) this.speed = 0;
+    const walkInto = -(this.walkVelocity.x * inward.x + this.walkVelocity.z * inward.z);
+    if (walkInto > 0) { this.walkVelocity.x += inward.x * walkInto; this.walkVelocity.z += inward.z * walkInto; }
+    if (this.isBailing) { const bailInto = -(this.bailVelocity.x * inward.x + this.bailVelocity.z * inward.z); if (bailInto > 0) this.bailVelocity.addScaledVector(inward, bailInto).setY(0); }
+    if (-inward.y * this.vVel > 0) this.vVel = 0;
+  }
+
   /** Where the lanes of a side loop hold him right now (world z), or the loop's own way round while it carries him. Null away from side loops. */
   get sideLaneZ(): number | null {
     if (this.loopRide?.side) return this.pos.z;
@@ -7786,6 +7864,18 @@ export class Player {
       view.weight = Math.max(0, view.weight - Math.max(0, dt) / 0.35);
       if (view.weight <= 0 && view.lift < 0.01) this.sideView = null;
     }
+  }
+
+  /**
+   * Taken onto a side loop partway up a quarter, from the air (the skate motion asks once a frame): he is stood
+   * on it as it lies at once, with no crossfade from the air's pose and no late coming round to the road. A
+   * ride backwards is drawn half a turn round from the root's own frame, and easing into that on a steep face
+   * leans the body out through the ribbon. True once.
+   */
+  takeSideLoopEntryPose(): boolean {
+    const take = this.loopEntryPose && !!this.loopRide;
+    this.loopEntryPose = false;
+    return take;
   }
 
   /**
@@ -7832,6 +7922,7 @@ export class Player {
       if (this.groundHit?.mesh !== loop.mesh || Math.abs(shape.radius - Math.hypot(local.y - shape.radius, local.z)) > 0.8) return false;
     }
     this.loopRide = { mesh: loop.mesh, shape, angle: Math.max(0, from), lateral, recovering: false, reverse, side: loop };
+    this.loopYawSnap = this.loopEntryPose = from > 0.15;
     this.speed = speed;
     const anchor = new THREE.Vector3(loop.footX, loop.footY, loop.lineZ);
     this.sideView = { anchor, slack: this.pos.clone().sub(anchor), radius: shape.radius,
@@ -19494,40 +19585,62 @@ export class Player {
   }
 
   /**
-   * NOTHING OF HIM IS DRAWN THROUGH A SIDE LOOP. Near one, if any part of the drawn body is behind its ribbon
-   * (outside the ring, within the ribbon's breadth), the drawn body is moved back in toward the ring's middle
-   * by as much, at once, and let back slowly. Presentation only: what meets the world is the controller, which
-   * the ride and the lanes keep in front of the ribbon. (The case is a body come off the ribbon past the
-   * upright: the tumble that begins as his wheels leave it swings his legs on along the way he was going, and
-   * the ribbon curves in away from them.) Not on the ride, whose pose is drawn on the ribbon, nor in the run-up,
-   * whose hands and feet are put on the wall.
+   * NOTHING OF HIM IS DRAWN THROUGH A SIDE LOOP. Near one, while he himself is inside its ring, if any part of
+   * the drawn body is behind its ribbon (outside the ring, within the ribbon's breadth, by as much as a body's
+   * length), the drawn body is moved back in toward the ring's middle by as much, at once, and let back
+   * quickly as the need goes. Presentation only: what meets the world is the controller, which the ride and the
+   * lanes keep in front of the ribbon. (The cases are a body come off the ribbon past the upright, going either
+   * way, or off its crown: the tumble begins from the ride's pose, standing out from the ribbon toward the
+   * ring's middle, but it turns about a waist over his feet, and that is out past the ribbon there; and it
+   * swings his legs on along the way he was going while the ribbon curves in away from them.) Not on the ride,
+   * whose pose is drawn on the ribbon, nor in the run-up, whose hands and feet are put on the wall, nor when he
+   * is out of the ring (stood on its crown, he is drawn standing on it).
    */
   private keepDrawnInsideSideLoop(dt: number): void {
     const level = this.runLevel, parent = this.bodyGroup.parent;
     const loop = level && parent ? sideLoopsOf(level.loopMeshes).find(each => each.holds(this.pos.x)) ?? null : null;
-    let worst = 0;
-    if (loop && !this.loopRide && !this.vertRun) {
-      if (!this.sideLoopWatch) {
-        const names = ['hips', 'chest', 'head', 'wrist-left', 'wrist-right', 'elbow-left', 'elbow-right', 'knee-left', 'knee-right',
-          'socket-foot-left', 'socket-foot-right', 'socket-heel-left', 'socket-heel-right'];
-        const found: THREE.Object3D[] = [];
-        this.animationRig.root.traverse(node => { if (names.includes(node.name)) found.push(node); });
-        this.sideLoopWatch = found;
-      }
-      this.bodyGroup.updateWorldMatrix(true, true);
-      for (const node of this.sideLoopWatch) worst = Math.max(worst, loop.behind(node.getWorldPosition(SIDE_JOINT)));
+    const watching = !!loop && !!parent && !this.loopRide && !this.vertRun && loop.outOfRing(this.pos) < 0.05;
+    if (watching && !this.sideLoopWatch) {
+      const names = ['hips', 'chest', 'head', 'wrist-left', 'wrist-right', 'elbow-left', 'elbow-right', 'knee-left', 'knee-right',
+        'socket-foot-left', 'socket-foot-right', 'socket-heel-left', 'socket-heel-right'];
+      const found: THREE.Object3D[] = [];
+      this.animationRig.root.traverse(node => { if (names.includes(node.name)) found.push(node); });
+      this.sideLoopWatch = found;
     }
-    this.sideLoopPush = worst > this.sideLoopPush ? Math.min(1, worst) : Math.max(worst, this.sideLoopPush - 1.2 * Math.max(0, dt));
+    // (the drawn joint furthest behind the ribbon: how far, and where it is, in SIDE_WORST)
+    const behindest = (): number => {
+      let worst = 0;
+      this.bodyGroup.updateWorldMatrix(true, true);
+      for (const node of this.sideLoopWatch!) {
+        const behind = loop!.behind(node.getWorldPosition(SIDE_JOINT), SIDE_DRAWN.reach);
+        if (behind > worst) { worst = behind; SIDE_WORST.copy(SIDE_JOINT); }
+      }
+      return worst;
+    };
+    // (moved in the ring's plane by `by`, in the world)
+    const shift = (by: THREE.Vector3): void => {
+      this.bodyGroup.getWorldPosition(SIDE_BASE);
+      this.bodyGroup.position.add(parent!.worldToLocal(SIDE_JOINT.copy(SIDE_BASE).add(by)).sub(parent!.worldToLocal(SIDE_BASE)));
+      this.bodyGroup.updateWorldMatrix(true, true);
+    };
+    const worst = watching ? behindest() : 0;
+    this.sideLoopPush = worst > this.sideLoopPush ? Math.min(SIDE_DRAWN.reach, worst) : Math.max(worst, this.sideLoopPush - SIDE_DRAWN.release * Math.max(0, dt));
     if (!loop || !parent || this.sideLoopPush < 1e-4) { if (!loop) this.sideLoopPush = 0; return; }
     // In toward the ring's middle, in the ring's plane, from where his pelvis is drawn.
     const hips = this.animationRig.jointsById.get('hips')?.node;
     const from = hips ? hips.getWorldPosition(SIDE_BASE) : this.bodyGroup.getWorldPosition(SIDE_BASE);
     const toward = loop.centre(SIDE_TOWARD).sub(from).setZ(0);
     if (toward.lengthSq() < 1e-6) return;
-    toward.normalize().multiplyScalar(this.sideLoopPush);
-    this.bodyGroup.getWorldPosition(SIDE_BASE);
-    this.bodyGroup.position.add(parent.worldToLocal(SIDE_JOINT.copy(SIDE_BASE).add(toward)).sub(parent.worldToLocal(SIDE_BASE)));
-    this.bodyGroup.updateWorldMatrix(true, true);
+    shift(toward.normalize().multiplyScalar(this.sideLoopPush));
+    // Whatever is still behind it (a hand or a foot further round the ring than his pelvis, where the ribbon
+    // faces another way) is moved straight in from where it is, by as much.
+    for (let pass = 0; watching && pass < 2; pass++) {
+      const left = behindest();
+      if (left < 1e-3) break;
+      const inward = loop.centre(SIDE_TOWARD).sub(SIDE_WORST).setZ(0);
+      if (inward.lengthSq() < 1e-6) break;
+      shift(inward.normalize().multiplyScalar(left + 1e-3));
+    }
   }
 
   /** One step of the move: the plan says where he is; this hands him on when it ends. */
@@ -21332,7 +21445,10 @@ export class Player {
 
   /** Sweep the completed flight segment against the actual transition
    * triangles. Catches steep angled landings before a down-ray can see the
-   * foundation below; backside/under-shell approaches are never landings. */
+   * foundation below; backside/under-shell approaches are never landings.
+   * A side loop's ribbon is one of them: an ollie into its lower quarter is
+   * come down on there, not flown under it to the floor beyond (its upper
+   * half faces down, and is fallen from, never landed on). */
   private sweepTransitionContact(level: Level): GroundHit | null {
     VERT_RAY_O.copy(this.prevPos).addScaledVector(VERT_UP, 0.025);
     VERT_RAY_D.subVectors(this.pos, VERT_RAY_O);
@@ -21342,7 +21458,9 @@ export class Player {
     this.raycaster.set(VERT_RAY_O, VERT_RAY_D);
     this.raycaster.far = distance + 0.015;
     for (const hit of this.raycaster.intersectObjects(level.groundMeshes, false)) {
-      if (!hit.face || (!hit.object.userData.vertRampMesh && !hit.object.userData.authoredVertMesh) || hit.object.userData.vert !== true) continue;
+      if (!hit.face) continue;
+      const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true;
+      if (!transition && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
       const normal = meshContactNormal(hit);
       if (normal.y < 0 || normal.dot(VERT_RAY_D) >= -1e-4) continue;
       this.pos.copy(hit.point);
@@ -24168,7 +24286,11 @@ export class Player {
       }
     }
     if (this.kiteTowing && this.state !== 'grind') targetYaw *= this.kitePoseMotion;
-    if (this.state === 'hang') {
+    const loopYawSnap = this.loopYawSnap && !!this.loopRide;
+    this.loopYawSnap = false;
+    if (loopYawSnap) {
+      this.visualYaw = targetYaw; // (taken on partway up a side loop's quarter: see loopYawSnap)
+    } else if (this.state === 'hang') {
       this.visualYaw = this.ledgeSourceSeconds>LEDGE_EASE && this.authoredClip('player.hang')?.metadata?.jakLedge
         ? stepFacingYaw(this.visualYaw,targetYaw,8*dt,1) : targetYaw;
     } else if (intentFacing) {
@@ -25724,7 +25846,6 @@ export class Player {
     this.alignHandsToRopeGrip(dt);
     this.alignAuthoredLedgeHands(dt);
     this.alignVertRun(dt);
-    this.keepDrawnInsideSideLoop(dt);
     // Character Lab proportions and authored animation both move endpoints.
     // Plant only after both layers so feet cannot slide away from the deck.
     // The hop needs a fully seated reference from its first frame; the old
@@ -25875,6 +25996,8 @@ export class Player {
     // Mask sockets live under the presentation mount, so sample them only after
     // both the authored head pose and the head profile land.
     this.playerAnimationBridge.applyFinalOverlay(dt);
+    // (last of all, on the pose as it will be drawn: the soles, the deck and the skate motion all move his feet)
+    this.keepDrawnInsideSideLoop(dt);
     this.prepareMaskPresentation();
     if (this.maskMesh) {
       const uber = this.uberTimer > 0;

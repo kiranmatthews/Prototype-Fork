@@ -157,6 +157,41 @@ try {
     assert.equal(resettable.diagnostics.settledPieces, 2, 'breakage no longer works after clearing');
     resettable.clear(); resettable.clear();
     resettable.dispose();
+    // A copy of the rider's board leaves behind what is the live board's alone (`riderOnly`: the goo coat on its
+    // wheels), and an instanced part rests as its instances, never as its bare shape at its own origin (which drew
+    // the coat's unit sphere as a pink ball as big as a board wherever a coated board came to rest).
+    {
+        const { stripRiderOnlyParts } = await server.ssrLoadModule('/src/skateboard/discarded.ts');
+        const ball = new THREE.SphereGeometry(1, 8, 6), pink = new THREE.MeshBasicMaterial({ color: 0xff7cc0 }), grey = new THREE.MeshBasicMaterial({ color: 0x777777 });
+        const coat = new THREE.InstancedMesh(ball, pink, 4); coat.name = 'Goo on the wheels'; coat.userData.riderOnly = true;
+        const bolts = new THREE.InstancedMesh(ball, grey, 3); bolts.name = 'Truck bolts';
+        const small = (x, y, z, r) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(r, r, r));
+        [[-0.17, -0.3], [0.17, -0.3], [-0.17, 0.3], [0.17, 0.3]].forEach(([x, z], i) => coat.setMatrixAt(i, small(x, 0.055, z, 0.03)));
+        for (let i = 0; i < 3; i++) bolts.setMatrixAt(i, small(-0.1 + 0.1 * i, 0.12, 0, 0.012));
+        source.add(coat, bolts);
+        source.position.set(30, 2, 30);
+        const pile = new DiscardedBoards(() => 0.9);
+        const thrown = pile.spawn(source);
+        let carried = 0; thrown.root.traverse(object => { if (object.userData.riderOnly) carried++; });
+        assert.equal(carried, 0, 'a thrown board leaves the rider-only parts (the goo coat) behind');
+        advance(pile);
+        assert.equal(pile.diagnostics.settledPieces, 1, 'the coated board comes to rest');
+        // (a resting batch hangs under what it rests on: the floor here)
+        const batched = [...pile.root.children, ...floor.children].filter(child => child.isInstancedMesh && child.name === 'resting-board-pieces');
+        assert.ok(!batched.some(batch => batch.material === pink), 'nothing rests drawn in the coat');
+        const boltBatch = batched.find(batch => batch.material === grey);
+        assert.ok(boltBatch && boltBatch.count === 3, 'an instanced part rests as its instances');
+        const scale = new THREE.Vector3(), m = new THREE.Matrix4();
+        for (let i = 0; i < boltBatch.count; i++) {
+            boltBatch.getMatrixAt(i, m); m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+            assert.ok(scale.x < 0.05, `...each at its own size, not its bare shape (bolt ${i}: ${scale.x.toFixed(3)})`);
+        }
+        const parked = source.clone(true); stripRiderOnlyParts(parked);
+        let kept = 0; parked.traverse(object => { if (object.userData.riderOnly) kept++; });
+        assert.equal(kept, 0, '...and so does any other copy of the board (the competition\'s parked one)');
+        source.remove(coat, bolts);
+        pile.dispose();
+    }
     persistent.dispose();
     handoff.dispose();
     inactive.dispose();
@@ -165,7 +200,7 @@ try {
     assert.equal(borrowedDisposals, 0, 'level cleanup disposed a live board resource');
     assert.equal(hash(geometry), before, 'debris changed the mounted deck geometry');
     console.log(JSON.stringify({ persistent: stable, broken, borrowedDisposals }, null, 2));
-    console.log('PASS persistent board piles, split/fold breakage, batching, single stepping, interpolation and resource ownership');
+    console.log('PASS persistent board piles, split/fold breakage, batching (instanced parts by instance; rider-only parts left behind), single stepping, interpolation and resource ownership');
 }
 finally {
     await server.close();

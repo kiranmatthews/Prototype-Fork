@@ -114,15 +114,21 @@ export class SideLoop {
 
   /**
    * How far a point in the world is behind the ribbon: outside the ring, within the ribbon's breadth where it
-   * passes (and no more than a metre out: further is not behind it, it is away from it). 0 in front of it, and
-   * short of either foot or past it.
+   * passes (and no more than `reach` out, a metre unless asked: further is not behind it, it is away from it).
+   * 0 in front of it, and short of either foot or past it.
    */
-  behind(world: THREE.Vector3): number {
+  behind(world: THREE.Vector3, reach = 1): number {
     const local = this.mesh.worldToLocal(LOCAL_POINT.copy(world)), a = this.angleAt(local);
     if (a <= 0.02 || a >= LOOP_TURN - 0.02) return 0;
     if (Math.abs(local.x - this.shape.offset / LOOP_TURN * a) > this.shape.width / 2) return 0;
     const out = Math.hypot(local.y - this.shape.radius, local.z) - this.shape.radius;
-    return out > 1e-3 && out < 1 ? out : 0; // (on the ribbon itself, to a millimetre, is on it)
+    return out > 1e-3 && out < reach ? out : 0; // (on the ribbon itself, to a millimetre, is on it)
+  }
+
+  /** How far a point in the world is out from the ring, in its own plane: below 0 inside it, whatever its breadth. */
+  outOfRing(world: THREE.Vector3): number {
+    const local = this.mesh.worldToLocal(LOCAL_POINT.copy(world));
+    return Math.hypot(local.y - this.shape.radius, local.z) - this.shape.radius;
   }
 
   /** World x and y of the ring's middle (its plane is along the line). */

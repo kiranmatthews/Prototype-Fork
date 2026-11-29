@@ -439,6 +439,8 @@ export class MudWheels {
       this.mesh.name = 'Goo on the wheels';
       this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = false;
       this.mesh.userData.visualOnly = true; this.mesh.userData.boardGroundingIgnore = true;
+      // (it is the live board's: a copy of the board, thrown or parked, is made without it. See riderOnlyParts)
+      this.mesh.userData.riderOnly = true;
     }
     if (this.mesh.parent !== host) host.add(this.mesh);
   }

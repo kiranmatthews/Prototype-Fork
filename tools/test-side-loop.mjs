@@ -8,6 +8,8 @@
 //     them), whatever the stick says toward or away from the lens, and is back on the line further off;
 //   · ridden forward from the way in and backwards from the way out: round, and off in the other lane; a stall
 //     short of the upright rolls back out the way it came, and one past it falls inside the ring, and he gets up;
+//   · an ollie into it from short of either foot, at any speed: met by its face, never flown under it to the floor
+//     beyond, and past it only round it;
 //   · on foot, run at from either side or jumped at: the vert run-up's come-up-short, and never through it;
 //   · nothing of him is behind its ribbon at any time: not the body that meets the world, and not the drawn
 //     body either (the run-up's shoes excepted: they are planted as they are on any vert);
@@ -212,6 +214,35 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   for (const log of [forward, backward, coasted, cruise, cruiseBack, letGo])
     assert.ok(log.clipped === 0 && log.drawnClipped < 0.2, `riding it, rolling back or falling, nothing of him goes behind the ribbon (${log.clipped}, drawn ${log.drawnClipped.toFixed(3)})`);
 
+  // ---- an ollie into it from short of a foot: met by its face, never flown under it -------------------------
+  // (the flight is swept against the ribbon: a board that meets a lower quarter comes down on it there, judged as
+  // any landing is, and rides it from there, round or back down. The stick let go in the air, as by a rider who
+  // means to land straight; or held, which spins the board as it does in any air, and the landing is judged so.)
+  const ollieAt = (dir, short, { stick = false, charge = Infinity } = {}) => {
+    let released = false;
+    return q => {
+      if (!q.freeSkate) return { moveX: dir, jump: !released && q.grounded }; // (on the board first)
+      const left = (FOOT - dir * short - q.pos.x) * dir; // metres to go to where Jump is let go
+      if (!released && left <= 0) released = true;
+      return { moveX: released && q.state === 'air' && !stick ? 0 : dir, jump: !released && left < charge };
+    };
+  };
+  const ollies = [];
+  const ollie = (what, dir, short, options = {}) => ollies.push({ what, dir, short, stick: !!options.stick,
+    log: play(ollieAt(dir, short, options), { from: -45 * dir, heading: dir, seconds: 7, until: q => (dir > 0 ? pastEast : pastWest)(q) }) });
+  for (const short of [1.5, 2.5, 3.5]) ollie('from the west, the accelerator held', 1, short);
+  for (const short of [1.5, 2.5, 3.5]) ollie('from the east, the accelerator held', -1, short);
+  ollie('from the west, the stick held through the air', 1, 2.5, { stick: true });
+  build({ pad });
+  for (const short of [2, 4]) ollie(`off the pad of ${pad} m/s`, 1, short, { charge: 1.6 });
+  build();
+  for (const { what, dir, short, stick, log } of ollies) {
+    const round = log.off.some(o => o.round), beyond = log.zAt.some(([x]) => (x - FOOT) * dir > RADIUS + 0.5);
+    if (!stick) assert.ok(log.taken.length >= 1, `an ollie ${short} m short of its foot ${what}: met by its face, and on the loop (${told(log)})`);
+    assert.ok(!log.died && (round || !beyond), `an ollie ${short} m short of its foot ${what}: past it only round it (${told(log)})`);
+    assert.ok(log.clipped === 0 && log.drawnClipped < 0.2, `...and never under its ribbon or through it (body ${log.clipped}, drawn ${log.drawnClipped.toFixed(3)} (${log.drawnWorst}))`);
+  }
+
   // ---- on foot: a vert he comes up short on, from either side, run at or jumped at ---------------------------
   const runAt = (moveX, from, heading) => play(() => ({ moveX }), { from, heading, seconds: 8 });
   const fromWest = runAt(1, FOOT - 12, 1), fromEast = runAt(-1, FOOT + 12, -1);
@@ -232,5 +263,6 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   console.log(`PASS side loop: asks ${asked[4].pumped.toFixed(1)} m/s pumped and ${asked[4].coasting.toFixed(1)} coasting at 4 m of radius (${asked[6].pumped.toFixed(1)} and ${asked[6].coasting.toFixed(1)} at 6 m); ` +
     `held in its way in and its way out, and on the line beyond; the accelerator carries a rider round it forwards (in at ${inF.speed.toFixed(1)} m/s) and backwards (${inB.speed.toFixed(1)}); ` +
     `a pad of ${pad} m/s does it with nothing held; at the cruise he rolls back out; let go at the foot he falls at ${letGo.fellAt.toFixed(0)} degrees and gets up; ` +
+    `an ollie into it from short of either foot is met by its face (${ollies.length} ollies, ${ollies.filter(o => o.log.off.some(off => off.round)).length} of them round); ` +
     `on foot it is come up short on from either side; nothing goes through it; checked in ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }, { animationScheme: 'D' });

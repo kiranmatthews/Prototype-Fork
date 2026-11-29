@@ -3791,9 +3791,11 @@ window.addEventListener("keydown", (e) => {
   ) {
     // Visible-debug warp works in normal gameplay as well as playtest URLs.
     // Skip up and down the course by checkpoint so a section
-    // halfway in doesn't cost a full run to reach
-    if (player.warpCheckpoint(level, e.code === "KeyL" ? 1 : -1))
-      ui.showDebugMessage("checkpoint-skip", e.code === "KeyL" ? "WARP →" : "← WARP", "", 700);
+    // halfway in doesn't cost a full run to reach. It is asked for here and
+    // carried out by the next fixed step (Player.step), so a take records it
+    // on that step and plays it back there.
+    if (e.code === "KeyL") input.warpForwardPressed = true;
+    else input.warpBackPressed = true;
   }
   if (!shellBypass) return;
   if (!editor.active) {
@@ -4787,8 +4789,11 @@ function advanceFrame(nowMs: number): void {
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);
     else if(skateRace.active){ui.raceHud.input(input);skateRace.step(CONST.fixedStep,input);}
-    else
+    else {
       player.step(CONST.fixedStep, input, level);
+      if (player.warpedThisStep)
+        ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
+    }
     if(!skateRace.active)level.update(CONST.fixedStep);
     countryClubCarts.step(CONST.fixedStep,player,skateRace);
     player.flushLevelCrateRewards(level);

@@ -47,6 +47,10 @@ export class Input {
   grabPressed = false;
   transferPressed = false;
   restartPressed = false;
+  /** The visible-debug checkpoint warp (K, L), asked for by main.ts and carried out by the next fixed step, so a
+   * take records it on the step it happened in and plays it back there (replay.ts). */
+  warpForwardPressed = false;
+  warpBackPressed = false;
   pausePressed = false;
   // World-map-only semantic edges. Gameplay ignores them; keeping them here
   // lets keyboard taps survive a render frame exactly like jump/pause edges.
@@ -397,6 +401,7 @@ export class Input {
     this.grabPressed = false;
     this.transferPressed = false;
     this.restartPressed = false;
+    this.warpForwardPressed = this.warpBackPressed = false;
     this.pausePressed = false;
     this.confirmPressed = false;
     this.mapLevelSelectPressed = false;

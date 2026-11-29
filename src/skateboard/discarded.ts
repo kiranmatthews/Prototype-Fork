@@ -58,6 +58,26 @@ const CONTACT_SKIN = .006;
 // can gather while a contact is holding it up.
 const TERMINAL_SPEED = 60;
 const brake = (speed: number, amount: number) => Math.sign(speed) * Math.max(0, Math.abs(speed) - amount);
+/**
+ * Take out of a copy of the rider's board whatever belongs to the live board alone (`userData.riderOnly`: the
+ * goo coat on its wheels, which follows the live wheels' spin and wears off with them). A copy is a thing of its
+ * own, thrown or parked; it does not carry the rider's presentation with it.
+ */
+export function stripRiderOnlyParts(root: THREE.Object3D): void {
+    const parts: THREE.Object3D[] = [];
+    root.traverse(object => { if (object !== root && object.userData.riderOnly) parts.push(object); });
+    for (const part of parts) part.removeFromParent();
+}
+const INSTANCE_MATRIX = new THREE.Matrix4();
+/** Each instance's world matrix of an instanced mesh, or the mesh's own for a plain one. */
+function eachPiece(mesh: THREE.Mesh, visit: (world: THREE.Matrix4) => void): void {
+    const instanced = mesh as THREE.InstancedMesh;
+    if (!instanced.isInstancedMesh) { visit(mesh.matrixWorld); return; }
+    for (let i = 0; i < instanced.count; i++) {
+        instanced.getMatrixAt(i, INSTANCE_MATRIX);
+        visit(INSTANCE_MATRIX.premultiply(mesh.matrixWorld));
+    }
+}
 type SurfaceBounds = { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; bounds: THREE.Box3; epoch: number };
 /** Level-owned decorative debris. Remounting releases the current discard;
  * it never recalls or deletes it. Sleeping pieces are spatially batched, so
@@ -135,6 +155,7 @@ export class DiscardedBoards {
         if (this.disposed)
             return null;
         const root = source.clone(true);
+        stripRiderOnlyParts(root);
         root.name = 'discarded-board';
         root.visible = true;
         source.getWorldPosition(root.position);
@@ -742,8 +763,8 @@ export class DiscardedBoards {
             if (!mesh.isMesh || !mesh.geometry)
                 return;
             if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-            matrix.multiplyMatrices(inverse, mesh.matrixWorld);
-            bounds.union(mesh.geometry.boundingBox!.clone().applyMatrix4(matrix));
+            // (an instanced mesh is as big as its instances, not as its one shape at its own origin)
+            eachPiece(mesh, world => { matrix.multiplyMatrices(inverse, world); bounds.union(mesh.geometry.boundingBox!.clone().applyMatrix4(matrix)); });
         });
         return bounds;
     }
@@ -767,6 +788,9 @@ export class DiscardedBoards {
                 return;
             const materials = Array.isArray(source.material) ? source.material : [source.material];
             const key = `${parent.id}:${cell}:${source.geometry.id}:${materials.map(m => m.id).join(',')}`;
+            // (an instanced part is batched one instance at a time: drawn as its own shape at its own origin it
+            // would be its bare unit geometry, a ball as big as the board)
+            eachPiece(source, world => {
             let batch = this.batches.get(key);
             if (!batch || batch.mesh.count >= batch.capacity) {
                 const capacity = batch ? batch.capacity * 2 : 16;
@@ -793,9 +817,10 @@ export class DiscardedBoards {
             const slot: BatchSlot = { batch, index: batch.mesh.count, name: source.name };
             batch.slots.push(slot);
             board.slots.push(slot);
-            batch.mesh.setMatrixAt(batch.mesh.count++, this.matrix.multiplyMatrices(inverse, source.matrixWorld));
+            batch.mesh.setMatrixAt(batch.mesh.count++, this.matrix.multiplyMatrices(inverse, world));
             batch.mesh.instanceMatrix.needsUpdate = true;
             this.dirtyBatches.add(batch);
+            });
         });
         // All GPU geometry/materials are borrowed by the batches; the transform
         // hierarchy can now go away. Never dispose a live skateboard's resources.
