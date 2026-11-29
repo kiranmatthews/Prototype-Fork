@@ -1,4 +1,4 @@
-/** THUG's five-step repetition curve; counts include this combo and earlier
+/** A trick loses value across five repetitions. Counts include this combo and earlier
  * landed combos in the run. World rewards never enter the trick history. */
 export const TRICK_REPEAT_FACTORS = [1,.75,.5,.25,.1] as const;
 export function trickRepeatFactor(uses:number):number {

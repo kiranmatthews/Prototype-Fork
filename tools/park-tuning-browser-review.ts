@@ -1,8 +1,6 @@
 // Local-only deterministic skating passes. Does not write saved tuning or progress.
 import * as THREE from 'three';
 import {TUNING} from '../src/tuning';
-import {SKATE_PARK} from '../src/skateParkPhysics';
-import {parkCruiseSpeed,parkChargedSpeed} from '../src/skateParkTuning';
 import {JungleCupEvent} from '../src/competition/event';
 const g:any=await new Promise(resolve=>{const poll=()=>{const value=(window as any).__game;if(value)resolve(value);else requestAnimationFrame(poll);};poll();});
 JungleCupEvent.prototype.stepRun=()=>false;g.competitionAction('retry');g.getCompetition().phase='running';
@@ -21,11 +19,11 @@ add('Freeze',()=>freeze=true);add('Resume',()=>freeze=false);
 add('Restore session values',()=>{Object.assign(TUNING,initial);g.ui.syncTuningReadouts();debugView(initialDebug);});
 const native=p.step.bind(p);
 p.step=(dt:number,input:any,level:any)=>{
- if(freeze)return;const command=neutral();command.moveY=mode==='cruise'||mode==='charge'?1:0;command.grabHeld=mode==='brake';command.jumpHeld=mode==='charge'||mode==='vert'||(mode==='ollie'&&frame<Math.ceil(SKATE_PARK.chargeSeconds/dt)+1);command.jumpPressed=frame===0&&command.jumpHeld;command.jumpReleased=mode==='ollie'&&frame===Math.ceil(SKATE_PARK.chargeSeconds/dt)+1;
+ if(freeze)return;const command=neutral();command.moveY=mode==='cruise'||mode==='charge'?1:0;command.grabHeld=mode==='brake';command.jumpHeld=mode==='charge'||mode==='vert'||(mode==='ollie'&&frame<Math.ceil(TUNING.jumpChargeTime/dt)+1);command.jumpPressed=frame===0&&command.jumpHeld;command.jumpReleased=mode==='ollie'&&frame===Math.ceil(TUNING.jumpChargeTime/dt)+1;
  if(command.jumpReleased)takeoff=p.pos.y;native(dt,command,level);frame++;peak=Math.max(peak,p.pos.y-takeoff);
  if((mode==='cruise'||mode==='charge'||mode==='coast')&&frame>=180)freeze=true;
  if(mode==='brake'&&frame>=150)freeze=true;
  if((mode==='ollie'||mode==='vert')&&!p.grounded&&p.vVel<.3&&p.vVel>-.7)freeze=true;
  if(frame>240)freeze=true;
 };
-function report(){view.inert=false;view.removeAttribute('aria-hidden');status.textContent=JSON.stringify({mode,freeze,frame,speed:+p.speed.toFixed(3),cruise:+parkCruiseSpeed().toFixed(3),charge:+parkChargedSpeed().toFixed(3),fov:+g.camera.fov.toFixed(2),eye:g.camera.position.toArray().map((v:number)=>+v.toFixed(2)),pitch:+THREE.MathUtils.radToDeg(Math.asin(-new THREE.Vector3(0,0,-1).applyQuaternion(g.camera.quaternion).y)).toFixed(2),height:+peak.toFixed(3),vert:p.vertAir,bail:p.isBailing,park:g.level.skatepark,mounted:p.freeSkate},null,2);requestAnimationFrame(report);}start('cruise');report();
+function report(){view.inert=false;view.removeAttribute('aria-hidden');status.textContent=JSON.stringify({mode,freeze,frame,speed:+p.speed.toFixed(3),cruise:+TUNING.cruiseSpeed.toFixed(3),charge:+TUNING.maxSpeed.toFixed(3),fov:+g.camera.fov.toFixed(2),eye:g.camera.position.toArray().map((v:number)=>+v.toFixed(2)),pitch:+THREE.MathUtils.radToDeg(Math.asin(-new THREE.Vector3(0,0,-1).applyQuaternion(g.camera.quaternion).y)).toFixed(2),height:+peak.toFixed(3),vert:p.vertAir,bail:p.isBailing,park:g.level.skatepark,mounted:p.freeSkate},null,2);requestAnimationFrame(report);}start('cruise');report();

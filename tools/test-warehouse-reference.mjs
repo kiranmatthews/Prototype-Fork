@@ -51,7 +51,7 @@ await withSkateRuntime(async({THREE,server,scene,Level,player:p,CONST,TUNING})=>
  }
  const recovery={checkpoint,pitContact,recovered,frames:recoveryFrames,deaths:p.totalDeaths-deaths,end:p.pos.toArray()};
  assert.ok(recovered,'Native pit respawn must return to supported checkpoint');assert.equal(recovery.deaths,1);assert.ok(pitContact?.pit>=0);
- const report={tuning:{cruise:TUNING.parkCruiseSpeed,charged:TUNING.parkChargeSpeed},ground,results,recovery};
+ const report={tuning:{cruise:TUNING.cruiseSpeed,charged:TUNING.maxSpeed},ground,results,recovery};
  if(process.env.WAREHOUSE_REPORT)await writeFile(process.env.WAREHOUSE_REPORT,JSON.stringify(report,null,2));
  for(const r of results)console.log(JSON.stringify({...r,trace:undefined}));console.log(JSON.stringify({ground,recovery}));
  assert.equal(JSON.stringify(TUNING),savedTuning,'Never change shared movement tuning');level.dispose();

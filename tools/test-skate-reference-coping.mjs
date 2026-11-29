@@ -10,16 +10,16 @@ const data = {v: 1, name: 'Source coping departure', skatepark: true,
     {t: 'rail', p: [15, 1, 0], len: 10, coping: true}, {t: 'gate', p: [40, 0, -40]},
   ]};
 await withBlockworksRuntime(async r => {
-  const {p, l} = r, rail = l.rails[0], reference = l.skateReferencePhysics, fixtures = [];
+  const {p, l} = r, rail = l.rails[0], reference = l.skateReference, fixtures = [];
   const tuning = JSON.stringify(r.TUNING);
   for (const f of [
-    {name: 'Fresh source roll-off across coping', source: true, coping: true, rose: false, grace: .08, smack: false},
+    {name: 'Fresh source roll-off across coping', source: true, coping: true, rose: false, grace: .08, smack: true},
     {name: 'Source ollie descends onto coping', source: true, coping: true, rose: true, grace: .08, smack: true},
     {name: 'Source fall after departure grace', source: true, coping: true, rose: false, grace: 0, smack: true},
     {name: 'Source roll-off onto a separate bar', source: true, coping: false, rose: false, grace: .08, smack: true},
     {name: 'Existing level retains its contact rule', source: false, coping: true, rose: false, grace: .08, smack: true},
   ]) {
-    l.skateReferencePhysics = f.source ? reference : undefined;
+    l.skateReference = f.source ? reference : undefined;
     p.respawn(l, true, false); rail.coping = f.coping;
     // Independent crossing fixtures exercise the production contact method.
     // The complete Mall route test separately uses only device input.

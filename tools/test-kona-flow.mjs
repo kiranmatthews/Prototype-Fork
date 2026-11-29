@@ -21,7 +21,7 @@ await withBlockworksRuntime(async r=>{
    maxStep=Math.max(maxStep,p.pos.distanceTo(before));
    if(p.grounded&&previousNormal&&p.groundHit)maxNormalStep=Math.max(maxNormalStep,previousNormal.angleTo(p.groundHit.normal)*180/Math.PI);
    previousNormal=p.grounded?p.groundHit?.normal.clone():null;
-   samples.push({frame,p:p.pos.toArray(),normal:p.groundHit?.normal.toArray(),velocity:p.parkVelocity.toArray(),state:p.state,grounded:p.grounded,hang:p.vertAir,tracked:p.vertTracked,break:p.parkBreakHold});
+   samples.push({frame,p:p.pos.toArray(),normal:p.groundHit?.normal.toArray(),velocity:p.surfaceVelocity.toArray(),state:p.state,grounded:p.grounded,hang:p.vertAir,tracked:p.vertTracked});
    if(maxHeight>.7&&p.grounded&&p.pos.y<pipe.centre[1]+.25&&p.groundHit?.vert){returned=true;break;}
    if(p.isBailing||p.totalDeaths)break;
   }

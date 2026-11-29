@@ -1,5 +1,7 @@
 # School source measurements
 
+School uses the [shared skateboard physics](../SKATE_PARK_TUNING.md). The source-stat experiments and route results below document earlier builds. The original dimensions, rails and prop coordinates still describe the imported course.
+
 `source-geometry.json` is decoded geometry and rail data for the local measured School preview. It is derived from the School files retained in the retail THPS2 PC pack, not newly authored replacement geometry. Original game material remains attributable to its owners. This task keeps delivery local.
 
 The source file names, byte sizes and SHA-256 hashes are embedded in the JSON. Archive provenance and pack offsets are recorded in `../performance/school-miami-retail-reference.json`. The files have not been independently hash-matched to a THPS1 disc. No executable, texture, sprite image, game archive or third-party decoder implementation is included.

@@ -18,7 +18,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level,Player})=>{
   for(const kind of ['varial','varial-heel'])for(const park of (process.env.VARIAL_DEBUG?[false]:[false,true]))for(const stance of (process.env.VARIAL_DEBUG?[-1]:[-1,1]))for(const reversed of (process.env.VARIAL_DEBUG?[false]:[false,true]))for(const delay of (process.env.VARIAL_DEBUG?[1]:[1,9])){
     cases++;level.skatepark=park;const sign=kind==='varial'?1:-1,parity=reversed?-1:1;
     for(const rider of [p,control]){
-      rider.enterLevel('varial-test');rider.respawn(level,true);rider.parkControls=park;rider.freeSkate=true;rider.speed=8;rider.parkVelocity.set(0,0,-8);
+      rider.enterLevel('varial-test');rider.respawn(level,true);rider.freeSkate=true;rider.speed=8;
       rider.sidePose=rider.deckPose=rider.skatePose=1;rider.stance=stance;rider.skateMountT=-1;rider.deckYawOffset=reversed?Math.PI:0;
     }
     runtime.restart();let air=0,started=false,landAge=0,scissor=false,tailLoad=false,balanced=false,initialNose=null,initialBody=null,lastYaw=null,lastRoll=null,yawTotal=0,rollTotal=0;const catches=[];

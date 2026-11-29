@@ -72,7 +72,7 @@ await withSkateRuntime(async({player:p,level,step,server,TUNING,THREE})=>{
       setup(23,park);run(10,{moveY:1,jumpHeld:true});p.pos.y=8;p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.vVel=2;
       const ceiling=p.skateOverdriveCeiling;run(8,{moveY:1,jumpHeld:true});near(p.skateOverdriveCeiling,ceiling);
       setup(30,park);p.registerSkateBoost();p.respawn(level,true);near(p.skateOverdriveCeiling,0);
-      const speedKey=park?'parkChargeSpeed':'maxSpeed',originalBase=TUNING[speedKey];
+      const speedKey='maxSpeed',originalBase=TUNING[speedKey];
       try{TUNING[speedKey]=18;setup(18,park);run(15,{moveY:1,jumpHeld:true});near(p.speed,18.1,1e-6);}
       finally{TUNING[speedKey]=originalBase;}
     }

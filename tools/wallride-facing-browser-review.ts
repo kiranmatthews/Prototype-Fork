@@ -10,7 +10,7 @@ const input=()=>({moveX:0,moveY:0,jumpHeld:false,jumpPressed:false,jumpReleased:
   grabHeld:false,grabPressed:false,spinHeld:false,spinPressed:false,transferHeld:false,transferPressed:false,restartPressed:false,consumeEdges(){}});
 function reset(){
   p.respawn(arena,true);game.characterAnimationRuntime.restart();
-  p.freeSkate=p.airFromSkate=true;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;p.parkControls=false;
+  p.freeSkate=p.airFromSkate=true;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;
   p.stance=travel==='Reverse'?-1:1;p.state='air';p.grounded=false;p.speed=0;p.wallriding=false;p.wallridePose=0;
   p.visualYaw=(toward?Math.PI/2:-Math.PI/2)-p.stance*Math.PI/2;
   p.pos.set(999.75+CONST.playerHalf.x-.025,3,0);p.prevPos.copy(p.pos);p.syncVisual(input(),1/60);

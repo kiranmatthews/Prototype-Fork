@@ -40,7 +40,7 @@ await withSkateRuntime(async ({server,THREE,Level,Player})=>{
       level.skatepark=park;
       for(const rider of [p,control]){
         rider.enterLevel('ollie-test');rider.respawn(level,true);
-        rider.parkControls=park;rider.freeSkate=true;rider.speed=12;rider.parkVelocity.set(0,0,-12);
+        rider.freeSkate=true;rider.speed=12;
         rider.sidePose=rider.deckPose=rider.skatePose=1;rider.stance=stance;rider.skateMountT=-1;
       }
       runtime.restart();

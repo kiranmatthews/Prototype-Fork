@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
-await withSkateRuntime(async({server,THREE,Player,Level,scene})=>{
+await withSkateRuntime(async({server,THREE,Player,Level,scene,CONST})=>{
  const {nearestReferenceRail,railPointToNative}=await server.ssrLoadModule('/src/referenceRailCapture.ts');
  const {Rail}=await server.ssrLoadModule('/src/rails.ts');
- const {validSkateReference,createSkateReference}=await server.ssrLoadModule('/src/skateReferencePhysics.ts');
+ const {validSkateReference,createSkateReference}=await server.ssrLoadModule('/tools/skate-reference-measurements.ts');
  const {normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
  const unit=.01808,base={kind:'thps1',metresPerUnit:unit,stats:{ollie:4,speed:8,air:8,balance:5}},frame={origin:[0,0,0],axes:[1,-2,3],unit};
  const reference={...base,railCapture:{origin:frame.origin,axes:frame.axes}};
@@ -28,17 +28,22 @@ await withSkateRuntime(async({server,THREE,Player,Level,scene})=>{
  const p=new Player(scene);p.enterLevel('source-capture');p.rawInput=makeInput();p.respawn(level,true,false);level.rails.push(line);level.grindRails.push(line);
  try{
   assert.deepEqual(level.captureData().skateReference,reference);assert.deepEqual(normalizeCustomLevelData(level.captureData()).skateReference,reference);
-  // Isolated capture fixture: seed the preceding sweep once. Ordinary route
-  // tests separately verify input-only approaches at the real Mall scale.
-  p.pos.set(4,.5,0);p.grounded=false;p.state='air';p.speed=10;p.axisF.set(1,0,0);p.axisL.set(0,0,-1);p.vVel=0;
-  p.parkRailSweepStart.set(-4,.5,0);p.parkRailSweepEnd.set(4,.5,0);p.rawInput=makeInput({grindHeld:true});
-  assert.ok(p.tryGrind(true,level));assert.equal(p.grindRail,line);assert.equal(p.state,'grind');
-  p.exitGrind(0,level);assert.ok(Math.abs(p.regrindCd-5/30)<1e-12);
-  p.grindExitAir=true;p.grindOllieAir=true;p.grindOllieCatchGrace=.2;
-  p.regrindCd=0;p.rawInput=makeInput();
-  assert.equal(p.tryGrind(false,level),false,'A released legacy buffer must not request a source capture');
-  p.rawInput=makeInput({grindHeld:true});assert.ok(p.tryGrind(false,level));
+
+  // Source dimensions belong to the course. Pressing grind at a supported
+  // rail uses the same approach, ride height and regrind timer in both modes.
+  for (const park of [false,true]) {
+    level.skatepark=park;
+    p.respawn(level,true,true);
+    p.pos.copy(line.pointAt(line.totalLength/2)); p.prevPos.copy(p.pos);
+    p.freeSkate=true; p.grounded=true; p.state='ride'; p.speed=10; p.vVel=0;
+    p.axisF.set(0,0,-1); p.axisL.set(1,0,0); p.regrindCd=0;
+    p.rawInput=makeInput({grindHeld:true,grindPressed:true});
+    p.railCand = {rail:line,sample:line.closest(p.pos)};
+    assert.ok(p.tryGrind(true,level)); assert.equal(p.grindRail,line); assert.equal(p.state,'grind');
+    p.exitGrind(0,level); assert.equal(p.regrindCd,CONST.regrindCooldown);
+  }
  }finally{level.dispose();}
- const report={sweptCrossing:true,outsideRadiusRejected:true,groundSideRejected:true,outwardEndpointRejected:true,alternateEligibleChain:true,inwardEndpointAccepted:true,disabledRailRejected:true,sourceFrameMapping:true,editorRoundTrip:true,invalidFramesRejected:true,legacyProfilesOptOut:true,productionCapture:true,heldInputRequired:true,sourceDepartureCooldownSeconds:5/30};
+ const report={sweptCrossing:true,outsideRadiusRejected:true,groundSideRejected:true,outwardEndpointRejected:true,alternateEligibleChain:true,inwardEndpointAccepted:true,disabledRailRejected:true,sourceFrameMapping:true,editorRoundTrip:true,invalidFramesRejected:true,legacyProfilesOptOut:true,productionCapture:true,sharedCooldownSeconds:CONST.regrindCooldown};
+ await mkdir('/private/tmp/mall-recreation/measured',{recursive:true});
  await writeFile('/private/tmp/mall-recreation/measured/capture-integration.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 });

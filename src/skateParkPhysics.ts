@@ -1,47 +1,5 @@
 import * as THREE from 'three';
 
-// Calibration from THUG's original skater_physics and stat-5 parameters,
-// converted from inches to metres. This is our own integration of the rules,
-// not an imported game implementation. See docs/THUG_SKATING_REFERENCE.md.
-const INCH = 0.0254;
-export const SKATE_PARK = Object.freeze({
-  groundGravity: 1000 * INCH,
-  airGravity: 1350 * INCH,
-  vertGravity: 1350 * INCH / 1.1,
-  standingSpeed: 445 * INCH,
-  crouchingSpeed: 603.5 * INCH,
-  standingAcceleration: 664.5 * INCH,
-  crouchingAcceleration: 1128.5 * INCH,
-  softSpeedLimit: 828.5 * INCH,
-  hardSpeedLimit: 1028.5 * INCH,
-  standingDrag: 0.00001 / INCH,
-  crouchingDrag: 0.000002 / INCH,
-  heavyDrag: 0.0001 / INCH,
-  brake: 900 * INCH,
-  turnRate: 1.8,
-  sharpTurnRate: 3.6,
-  slowSlopeSpeed: 300 * INCH,
-  slowSlopeTurnRate: 3,
-  ollieMin: 350 * INCH,
-  ollieMax: 432 * INCH,
-  vertPopMin: 100 * INCH,
-  vertPopMax: 275 * INCH,
-  chargeSeconds: 0.2,
-  vertClearance: 3 * INCH,
-  trackReach: 30 * INCH,
-  trackUp: 6 * INCH,
-  trackDownStep: 3 * INCH,
-  autoTurnRate: 3,
-  autoTurnMinimum: 5 * Math.PI / 180,
-  spinRate: 7.3,
-  spinDelay: 0.1,
-  autoTurnCancelTime: 0.3,
-  breakWindow: 0.2,
-  breakProbeLength: 24 * INCH,
-  breakOutScale: 0.75,
-  breakUpScale: 0.75,
-});
-
 /** Rotate a flat board frame onto its support plane, without foreshortening
  * the approach angle as the wall steepens. In particular, a 90-degree wall
  * still has a well-defined uphill tangent. */

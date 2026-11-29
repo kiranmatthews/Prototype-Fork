@@ -18,7 +18,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level,Player})=>{
   for(const kind of ['kick','heel'])for(const park of [false,true])for(const stance of [-1,1])for(const reversed of [false,true])for(const delay of [1,9]){
     cases++;level.skatepark=park;
     for(const rider of [p,control]){
-      rider.enterLevel('kickflip-test');rider.respawn(level,true);rider.parkControls=park;rider.freeSkate=true;rider.speed=8;rider.parkVelocity.set(0,0,-8);
+      rider.enterLevel('kickflip-test');rider.respawn(level,true);rider.freeSkate=true;rider.speed=8;
       rider.sidePose=rider.deckPose=rider.skatePose=1;rider.stance=stance;rider.skateMountT=-1;rider.deckYawOffset=reversed?Math.PI:0;
     }
     runtime.restart();let air=0,started=false,landAge=0,previous=null,coast=[],catchFrames=[],flicked=false,heelRaised=false;

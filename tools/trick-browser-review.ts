@@ -38,7 +38,7 @@ g.player.step=(dt:number,input:any,level:any)=>{
     p.respawn(level,true,true,{position:new THREE.Vector3(...wall.p),heading:new THREE.Vector3(...wall.h)});
     p.axisF.set(...wall.h);p.axisL.set(wall.h[2],0,-wall.h[0]);p.freeSkate=true;p.speed=15.3;
     p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);placed=true;
-    if(scenario==='flat-flip'){p.pos.set(-10,.1,-28);p.prevPos.copy(p.pos);p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);p.speed=6;p.parkVelocity.set(0,0,-6);p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);}
+    if(scenario==='flat-flip'){p.pos.set(-10,.1,-28);p.prevPos.copy(p.pos);p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);p.speed=6;p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);}
     if(scenario.startsWith('special'))p.special.award(1200);
     if(scenario==='grind'){
       const rail=level.grindRails[3],at=rail.pointAt(2);

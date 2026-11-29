@@ -13,10 +13,7 @@ try {
   // Camera v18 expresses this same captured shot as actual distance + angle.
   // Milk attraction became tunable after this browser capture.
   const expectedTuning = { ...expected.tuning,
-    parkCruiseSpeed: 12,
-    parkChargeSpeed: 23,
-    parkCruiseAcceleration: 10,
-    parkChargeAcceleration: 9,
+    crawlSpeed: 1.1, // Stride-paced crawl introduced after the browser capture.
     parkCamHeight: 5.1,
     parkCamDist: 5.05,
     parkCamPitch: 25.35,
