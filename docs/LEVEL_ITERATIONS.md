@@ -14795,3 +14795,129 @@ sticky floor.
   the Rotten beam hinge he comes down on a floor 4.4 m lower, 8.5 m behind the hinge, in control. Two
   Waterfall Climb hinges and the lab's leaf leave him 6.4 to 7.5 m behind; the others less.
 - The goo flicks and the wheel coat were not measured as frame time (one draw call each).
+
+## 2026-11-28 — Side-scrolling loops: open at both ends, solid, gone round both ways, their lanes kept
+
+- **Brief** (with a replay of the lab): "The side-scroll implementation of loops needs serious attention. They
+  shouldn't be something you can clip through, like in this replay. Climbing them on foot should employ the
+  same stumbling/logic/animations as trying to climb steep verts on foot. They should work both from the
+  left, and coming backwards from the right. They should still have the open on both ends shape as the front
+  facing version, rather than the closed loop design added here, which is illogical/makes no sense. The game
+  should just always keep you in the correct z space so that you're in the middle of the lane for
+  entry/exit."
+- **Elapsed:** about 3 h 20 min from the note (21:52 UTC) to this published. The goo batch in hand was published first (about 10 min of it).
+- **The replay.** A take records the controls, not the `K`/`L` checkpoint warps it was played with: from the
+  level's spawn it goes elsewhere, and is at the rolling stones when the take reaches the loops. It was not
+  reproduced. The description was enough: the planar ring had no collision at all, so anything it did not
+  take on (on foot, too slow, from the right, a jump into it) passed through it.
+- **Level:** Side Platform Lab, Loops. The two planar rings are two side loops (`loopSide`), open at both
+  ends: a ribbon 2 m wide whose way in is a lane 1.6 m behind the line and whose way out is one 1.6 m in front
+  of it. The big loop is 5 m (it was 6): 6 m asks 24.3 m/s with Jump held, more than the accelerator gives
+  on the flat, so it could only be fed backwards by a way down on its far side; and that way down has to be
+  near its foot (a long flat after one bleeds its speed away again) where the forward riders' run-out needs
+  about 25 m of flat for the ollie they let go into. 5 m asks 22.1, which the accelerator gives along its
+  61 m of run-out. The fruit round the inside of each loop follow its way round. The play plane's unseen
+  walls have a gap over each loop's lane stretch. Still 1,977 m, 30 stations, 38 checkpoints. No other level's data was
+  edited, and no other level has a side loop: loops without `loopSide` (Waterpark, Skystream, Motu Festival)
+  are ridden as before.
+- **Runtime:** `src/sideLoop.ts` (new: a side loop as the player meets it: its lanes, the angle round it that
+  tells its two feet apart, the wall a walker meets), `src/loopRide.ts` (a ride that rolls back as a vert
+  does; the entry speeds for any loop; the planar loop removed), `src/sideLoopVisual.ts` (was
+  `planarLoopVisual.ts`: the body follows the ribbon round, and the frame stands behind both lanes),
+  `src/level.ts` (`loopSide`: the contract, its validation, the build), `src/player.ts` (the lanes, the ride
+  from either foot, the stall, the run-up at a loop, the drawn body kept inside the ring), `src/vertRunUp.ts`
+  (a wall may lean back over him at its top: no change for any wall that does not), `src/main.ts` (the side
+  view's hold), `src/editor.ts` (a side-loop switch on a loop). No tuning was touched.
+- **Docs:** `docs/SIDE_PLATFORM_LAB.md` (Loops, and its row), design bible XV.11 (a loop on one line).
+
+**Open at both ends.** Seen from the side a side loop is a ring standing on the floor, entered at its foot and
+left at its foot. Across the line its way in and its way out are two lanes 3.2 m apart, so the track never
+crosses itself: from the side the run-in passes behind the run-out at the feet, as on any loop seen from the
+side. Its ribbon is a floor again, as every other loop's is: its two lower quarters are ramps, the near one
+rising from the way in and the far one from the way out, and its upper half is out of reach of both lanes at
+every height.
+
+**The lanes are the game's.** Within the loop's radius and a metre of its feet he is held exactly in the way in
+(short of the feet) or the way out (past them); over the next 8 m he is drawn back to the line, which he
+joins at the end of that stretch, and the play plane's walls begin a metre beyond. On the loop's ribbon he is
+in the lane of the quarter he is on; in the air he keeps the lane he left the ground in (a jump over the start
+of a quarter comes down on it); put somewhere off his lane (a fall, a respawn) he is eased onto it in a
+fraction of a second; and at speed he follows the lane exactly. Toward or away from the lens the stick does
+nothing there.
+
+**Both ways round.** On the board he goes onto it at the foot of its way in going forward, or at the foot of its
+way out coming the other way, and round it backwards; off the other foot, in the other lane. It asks the same
+either way: 30.4 m/s with nothing held and 19.7 with Jump held for 4 m of radius, 34.1 and 22.1 for 5.
+
+- the small loop: forward over its pad at 33.7 m/s, and backwards from the checkpoint after it on the
+  accelerator at 23.1 m/s; 8 m up at its top;
+- the big loop: forward from its checkpoint down the way down at 27 m/s (it wants the pump: with nothing
+  held, 34.1), and backwards along its run-out on the accelerator at 23.5 m/s; 10 m up at its top.
+
+**A stall, as on a vert.** Short of the upright he rolls back down the quarter and out of the foot he came in
+at, on the board and in his lane. Past it, too slow to stay on, he falls inside the ring and gets up: a
+fall, not a death. A board come down on either lower quarter from the air is on the loop there, going
+whichever way it was.
+
+**On foot, a vert with nothing to hold.** Run at from either side, or jumped at, a quarter is the vert run-up's
+come-up-short: up the face, a spring as high as the overhang leaves him room for, palms on the curve over
+his head, down the face and over backwards onto his feet. The wall the run-up is given is the loop's own
+shape (looking down on it, the crown is in the way), up the quarter and on round over his head for as long as
+the ribbon still hangs over him. He cannot get past it on foot.
+
+**Nothing goes through it.** Not him, on either side, riding it, rolling back or falling inside it; not the
+board he loses; and not the drawn body: as he comes off it past the upright, the tumble swings his legs on
+along the way he was going while the ribbon curves in away from them, and they would be drawn half a metre
+through it for a fifth of a second. Near a side loop any part of the drawn body behind the ribbon now draws
+the whole body back inside the ring by as much (at once, and let go slowly).
+
+**Its body.** A shell behind the ribbon, a striped rim down each edge, and a frame standing in one plane behind
+both lanes (two raking struts, a post outside each flank, a sole plate, a cross member under the crown, ties
+forward to the shell), none of it solid. The side view is held on the loop while he goes round.
+
+**Checks.**
+
+- `tools/test-side-loop.mjs` (new, first in `npm run check:side-platform`, in place of `test-planar-loop.mjs`), on a
+  one-line fixture with the real player: the speeds asked agree with the ride, either way round; a stall short
+  of the upright rolls back and one past it falls; the loop is a floor, dressed, its frame clear of both lanes,
+  saved and read back, and one whose feet overlap is refused; walking in from either side he is on the line,
+  eased into his lane and in it to the foot, and the stick's depth does nothing; the accelerator takes him round
+  forwards and backwards, in and out in the right lanes and back onto the line; a pad does it with nothing held;
+  at the cruise he rolls back out, from either side; let go at the foot he falls at 110 degrees and gets up; on
+  foot, run at from either side or jumped at, it is the come-up-short and he never gets past it; and nothing of
+  him, the body that meets the world or the drawn body, is behind the ribbon (the run-up's hands and shoes on its
+  face excepted, as on a vert). Pass.
+- `tools/test-side-platform-lab.mjs`: every station from its own checkpoint, the whole course in one run without
+  a death, and the loops met otherwise: a walker comes up short on the first loop over and over from the west,
+  and from the east; a rider with nothing held is carried round the first by its pad and falls inside the second;
+  from a standstill the accelerator takes the second; the first backwards from the checkpoint after it (23.1 m/s)
+  and the second backwards along its run-out (23.5); let go at the second's foot, a fall from past its upright
+  that he gets up from. "On the line" there means in the lane the loops hold him to. Pass.
+- Focused tests: `test-loop-ride`, `test-loop-camera`, `test-skystream`, `test-skystream-clouds`,
+  `test-skystream-loop-pose`, `test-motu-festival`, `test-waterpark`, `test-waterpark-hazards`, `test-vert-run-up`,
+  `test-side-pipe-lab`, `test-editor-current-components`, `test-level-security`: pass. `validate-editor-roundtrip`:
+  this lab and both Side Pipe Labs round-trip; its two failures are other levels' data (Test Course's enemy,
+  Beachfront's crates). `test-waterpark-cup` fails on the Waterpark's place on the world map (campaign data
+  untouched since 17 November). `test-course-edge-policy`, new on main today, fails on crosswise grinds in ten
+  levels; in this lab only on the rope-bridge boards. None of those is this change's.
+- `npm run check:levels` and `npm run build`: pass.
+- Browser, with key presses sent in step with the page's frames: the dev build in lite, then the built page in
+  lite and at full render (native resolution, the default): the first loop forwards over its pad and backwards
+  on the accelerator, the second forwards down its way down and backwards along its run-out, each round in its
+  lanes and back onto the line; a walker comes up short on the first loop twice and gets no further than its
+  upright; let go at the second's foot, he falls inside it and is up 1.4 s later. No console errors and no
+  failed requests.
+- The full suite was not run (not asked for).
+
+**Known and left.**
+
+- The run-up's hands and shoes go into the loop's face by up to 0.36 m at its spring and slide (0.23 on a
+  plain vert of the same size; on the loop they are inside its shell and behind its near rim). The first frame
+  of a run-up can find a heel of the running stride 0.36 m in. Both are the run-up's own, and are left.
+- A rider coasting out of the small loop (nothing held) reaches the big one at about 25 m/s: past its
+  upright and nowhere near round, he falls inside it. The station's way is the accelerator, held.
+- Holding Jump round a loop and letting it go as he comes off fires a charged ollie, as it always has off a
+  loop: about 20 m long at 37 m/s. Both loops' run-outs are flat for further than that.
+- Backwards round the big loop is 1.4 m/s inside what the accelerator gives: Jump has to be held along its
+  run-out from far enough out to be at full speed (36 m from a standstill does it).
+- Loops without `loopSide` keep no lanes, are ridden forward only, and are not dressed, as before.

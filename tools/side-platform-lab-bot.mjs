@@ -453,7 +453,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         return run();
       },
 
-      // the first ring is fed by its pad, and nothing is held on it; the second is fed by the accelerator
+      // the first loop is fed by its pad, and nothing is held on it; the second is fed by the accelerator
       // (Jump), held from its checkpoint, down the way down and all the way round
       loop: s => {
         const M = s.marks, st = p.loopStatus, second = p.pos.x > M.ring1 + 20;

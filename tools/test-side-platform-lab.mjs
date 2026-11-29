@@ -235,7 +235,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     speed: (log, e) => { assert.ok(log.facts.padSpeed >= 20, `the pad gives its speed (${log.facts.padSpeed} m/s)`); assert.equal(e.boxes, 4, 'the wall of boxes is ridden through'); },
     loop: log => { assert.equal(log.facts.rings, 2, 'both rings are ridden round');
       assert.ok(log.facts.ring1In >= RINGS.small.coasting + 1 && log.facts.ring1Top > 7.9, `its pad carries him round the first with nothing held (in at ${log.facts.ring1In} m/s, ${log.facts.ring1Top} m up)`);
-      assert.ok(log.facts.ring2In >= RINGS.big.pumped + 1.5 && log.facts.ring2In < RINGS.big.coasting && log.facts.ring2Top > 11.9,
+      assert.ok(log.facts.ring2In >= RINGS.big.pumped + 1.5 && log.facts.ring2In < RINGS.big.coasting && log.facts.ring2Top > SIDES[1].shape.radius * 2 - 0.1,
         `the accelerator and the way down carry him round the second, which nothing but the pump would (in at ${log.facts.ring2In} m/s, ${log.facts.ring2Top} m up)`);
       assert.equal(log.bails, 0, 'without a fall'); },
     ferry: (log, e) => assert.equal(e.grinds, 1, 'the travelling rail is ground'),
@@ -542,9 +542,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     assert.ok(back1.round === 1 && back1.taken.length === 1 && back1.taken[0].reverse && back1.taken[0].v >= RINGS.small.pumped && Math.abs(back1.taken[0].z - ring1.exitZ) < 0.06 &&
       Math.abs(back1.taken[0].out.z - ring1.entryZ) < 0.06 && back1.bails === 0 && back1.lanes === 0 && back1.behind === 0,
       `loop: from the east on the accelerator, the first loop is gone round backwards, in at its way out and off at its way in (${said(back1)})`);
+    // (its run-out is flat: it is the accelerator alone that takes him round it backwards)
     const back2 = drive([L.x1 - 3, L.endTop], -1, () => ({ moveX: -1, jump: true }), 12, () => p.pos.x < M.ring2 - 16);
     assert.ok(back2.round === 1 && back2.taken.length === 1 && back2.taken[0].reverse && back2.taken[0].v >= RINGS.big.pumped + 0.5 && back2.bails === 0 && back2.lanes === 0 && back2.behind === 0,
-      `loop: and the second from its run-out, down the far way down, on the accelerator (${said(back2)})`);
+      `loop: and the second from its run-out, on the accelerator alone (${said(back2)})`);
     // let go at its foot, he comes off it past the upright and falls inside it: a fall he gets up from
     let onIt = false;
     const dropped = drive(L.checkpoints[1], 1, () => { onIt ||= p.loopStatus.active; return { jump: !onIt }; }, 26, () => onIt && !p.loopStatus.active && p.grounded && !p.isBailing && p.state === 'ride' && p.pos.y < M.low + 1);

@@ -46,7 +46,7 @@ Distances are from each station's start; heights are over its floor.
 | 21 | The bird | 1166–1200 | a `moa` | spin it |
 | 22 | Ropes | 1200–1270 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
 | 23 | Speed pad | 1270–1374 | a `speedpad` (22 m/s, riders only), its green chevrons running east; a 2×2 wall of boxes; a 3 m ramp down | mounted (Jump held with a direction for 0.55 s), over the pad at 21.9 m/s, through the boxes at 20.9 |
-| 24 | Loops | 1374–1570 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 6 m one in a dip, a 4 m way down on either side of it | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too: the first from its second checkpoint on the accelerator, the second from its run-out down the far way down. On foot each is a wall you come up short on; see [loops](#loops) |
+| 24 | Loops | 1374–1570 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 4 m way down to a 5 m one with no pad | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too, on the accelerator: the first from its second checkpoint, the second from its run-out. On foot each is a wall you come up short on; see [loops](#loops) |
 | 25 | Ferrying rail | 1570–1620 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | pull back to a stop; jump with Grind as its west end comes to the brink; off its east end onto the floor |
 | 26 | Trick gate and trick rail | 1620–1716 | a `trickgate` (kickflip); a `trickrail` (heelflip) | an ollie and **Spin with the stick at rest** in the air that goes through the gate; an ollie, **Spin with the stick right**, and Grind at the rail the flip makes real |
 | 27 | The spine | 1716–1760 | a 1.2 m step; a `grindosaurus` walking 3 m each way | pull back to a stop and get onto the step; jump with Grind onto its back as it comes west; ride it off the east end |
@@ -278,11 +278,12 @@ lower quarters are ramps, the near one rising from the way in and the far one fr
   | radius | nothing held | Jump held |
   |---|---|---|
   | 4 m | 30.4 m/s | 19.7 m/s |
+  | 5 m | 34.1 m/s | 22.1 m/s |
   | 6 m | 37.5 m/s | 24.3 m/s |
 
   (15.2 and 9.8 times the root of the radius, either way round. A board cruises at 12 m/s and the
-  accelerator alone tops out at 23: a 4 m loop is within its reach on the flat, a 6 m one wants a way down
-  or a pad as well.)
+  accelerator alone tops out at 23: a loop of up to 5 m is within its reach on a long flat, a 6 m one wants
+  a way down or a pad as well.)
 - **A stall rolls back out, as on a vert.** Too slow to reach the upright, he goes up its quarter and rolls
   back out of the foot he came in at, on the board, in the lane he came in on. Past the upright and too slow
   to stay on, he falls inside the ring and gets up: a fall, not a death. A board come down on either lower
@@ -297,15 +298,16 @@ lower quarters are ramps, the near one rising from the way in and the far one fr
 - **It reads from the side.** A shell behind the ribbon, a striped rim down each edge of it, and a frame
   standing behind both lanes (two raking struts, a post outside each flank, a sole plate, ties forward to
   the shell), none of it solid. **The view is held on it** while he goes round: the course's side view stays
-  as it is, lifted for a tall loop (1 m for the 4 m one, 5 m for the 6 m one), and goes back to him as he
+  as it is, lifted for a tall loop (1 m for the 4 m one, 3 m for the 5 m one), and goes back to him as he
   leaves.
 - **The first loop** (4 m) has a pad of 36 m/s 8 m before its foot: he goes onto it at 33.7 m/s with nothing
   held, 8 m up at its top. Backwards, from the checkpoint after it, 36 m of flat on the accelerator put him
-  onto its way out at 23.1 m/s. **The second** (6 m) sits in a dip with a 4 m way down on either side: with
-  Jump held from its checkpoint, 36 m of flat and the way down put him onto it at 27 m/s, from a standstill
-  as from the first loop, and held round it he is 12 m up at its top. Backwards, from its run-out, the far
-  way down does the same (25.2 m/s). With nothing held after the first loop he reaches the second at 25 m/s:
-  past its upright, nowhere near round, and he falls inside it and gets up.
+  onto its way out at 23.1 m/s. **The second** (5 m) has no pad: with Jump held from its checkpoint, 36 m of
+  flat and a way down of 4 m in 14 put him onto it at 27 m/s, from a standstill as from the first loop, and
+  held round it he is 10 m up at its top; it wants the pump (with nothing held it would want 34.1).
+  Backwards, Jump held along its 61 m of flat run-out puts him onto its way out at 23.5 m/s, where it wants
+  22.1. With nothing held after the first loop he reaches the second at about 25 m/s: past its upright,
+  nowhere near round, and he falls inside it and gets up.
 
 ### The finale
 

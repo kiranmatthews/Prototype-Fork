@@ -2021,12 +2021,14 @@ measured, and a layout has to allow for:
   plane's unseen walls a metre beyond that, and keep that stretch clear of anything else across the line.
   Its ribbon is a floor. It is ridden from either foot (backwards from the way out), and wants at its foot
   15.2 × √radius m/s with nothing held or 9.8 × √radius with Jump held into it and round it (4 m: 30.4
-  and 19.7; 6 m: 37.5 and 24.3). The accelerator alone gives 23 m/s: a 4 m loop can be fed by a run on the
-  accelerator or by a pad, and anything bigger wants a way down or a pad as well (a 6 m loop is fed, from a
-  standstill, by 36 m of flat, a way down of 4 m in 14 and 9 m more with Jump held: 27 m/s at its foot).
-  A speed pad gives its speed whichever way he is going, so a pad by one foot feeds that side only if
-  nothing past the other foot minds a rider at its speed; to feed the backwards way, a way down on the far
-  side does it. Short of the upright a stall rolls back out of the foot it came in at; past it, he falls
+  and 19.7; 5 m: 34.1 and 22.1; 6 m: 37.5 and 24.3), either way round. The accelerator alone gives
+  23 m/s: a loop of up to 5 m can be fed by a run on the accelerator (36 m of flat from a standstill) or by
+  a pad, and anything bigger wants a way down or a pad as well (a way down of 4 m in 14 and 9 m more with
+  Jump held, from a standstill 36 m before it: 27 m/s at the foot). A speed pad gives its speed whichever way
+  he is going. The backwards way wants the same as the forward one, from the far side; a way down there
+  bleeds its speed again over a long flat, so keep it near the foot, and leave the forward way's run-out
+  room for the ollie a rider lets go of Jump into as he comes off (about 25 m on the flat at 37 m/s). Short
+  of the upright a stall rolls back out of the foot it came in at; past it, he falls
   inside the ring (a fall, not a death). On foot it is a vert with no ledge: he comes up short on it from
   either side, and cannot pass it, so a station with one is a board station. He comes off it faster if he
   pumped: give each foot a run-out. Under a side view the picture is held on the loop, whose top is twice

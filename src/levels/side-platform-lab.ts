@@ -17,7 +17,7 @@ import { createLoopMeshData } from '../loopRide';
  * stone, the crystal and the gate.
  *
  * It is laid out like the other lab: one east travel zone on a single plane
- * (z = 0), seen from the south through a long lens, so it reads left to right
+ * (z = 0; at its two loops, their two lanes either side of it), seen from the south through a long lens, so it reads left to right
  * and flat. Every station opens on a checkpoint (K and L warp between them),
  * shows its object once where a mistake is cheap, and then once more with
  * something at stake. Nothing here is a level to be beaten in one breath: it
@@ -628,9 +628,9 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 // lower quarters are ramps, ridden from either foot (backwards from the way out), and on foot it is a vert
 // he runs at and comes up short on. Going round wants 15.2 times the root of its radius at the foot with
 // nothing held, 9.8 times with Jump (the accelerator, and the pump on the way up) held into it and round it:
-// 30.4 and 19.7 m/s for 4 m of radius, 37.5 and 24.3 for 6. Short of that he rolls back out, or, past the
+// 30.4 and 19.7 m/s for 4 m of radius, 34.1 and 22.1 for 5. Short of that he rolls back out, or, past the
 // upright, falls.
-const RING = { width: 2, offset: 3.2, pad: 36, small: 4, big: 6, down: 4 };
+const RING = { width: 2, offset: 3.2, pad: 36, small: 4, big: 5, down: 4 };
 const ring = (x: number, top: number, radius: number, nm: string): void => {
   // (2 cm over the floor it is tangent to, so the two never share a plane; its origin is the entry foot, a
   // lane behind the line, and its exit foot is a lane in front of it)
@@ -643,7 +643,7 @@ const ring = (x: number, top: number, radius: number, nm: string): void => {
     fruit(x + (radius - 1.1) * Math.sin(a), top + radius - (radius - 1.1) * Math.cos(a), -RING.offset / 2 + RING.offset * a / (Math.PI * 2));
   }
 };
-{ // ---- LOOPS: a small one fed by a pad; a big one in a dip, fed by the accelerator. Each is gone round backwards too
+{ // ---- LOOPS: a small one fed by a pad; a big one fed by the accelerator and a way down. Each is gone round backwards too
   const { a, t, mark, again } = begin('loop', 'Loops', SLATE);
   const low = t - RING.down;
   floor(a, a + 112, t, 'Loops: the strip');
@@ -652,18 +652,14 @@ const ring = (x: number, top: number, radius: number, nm: string): void => {
   add({ t: 'speedpad', p: [r(a + 32), r(t + 0.06), 0], s: [5, 0.12, 4], yaw: -90, speed: RING.pad, cycle: 0.6, grp: GR.board, nm: 'Speed pad: enough for the loop' });
   ring(a + 40, t, RING.small, 'Loop: the pad carries you round it');
   again(a + 76, t);
-  // the second: 6 m of radius and no pad, in a dip 4 m deep. The accelerator held from its checkpoint, down
-  // the way down, and held round it; or backwards, the same from the far side.
+  // the second: 5 m of radius and no pad. The accelerator held from its checkpoint, down a 4 m way down, and held
+  // round it. (Backwards, the accelerator held along its 61 m of run-out: 23 m/s, where it wants 22.1.)
   floor(a + 112, a + 126, low, 'Under the way down to the big loop');
   ramp(a + 126, a + 112, low, RING.down, 'The way down to the big loop');
-  // (20 m of floor past its foot before the way up: room for the ollie a rider lets go of Jump into as he leaves it)
-  floor(a + 126, a + 155, low, 'Loops: the big loop\'s dip');
+  floor(a + 126, a + 196, low, 'Loops: the big loop and its run-out');
   ring(a + 135, low, RING.big, 'The big loop: hold Jump into it and round it');
-  floor(a + 155, a + 169, low, 'Under the way up from the big loop');
-  ramp(a + 155, a + 169, low, RING.down, 'The way up from the big loop (the way down to it, backwards)');
-  floor(a + 169, a + 196, t, 'Loops: run-out');
-  mark('pad', a + 32); mark('ring1', a + 40); mark('down', a + 112); mark('ring2', a + 135); mark('up', a + 155); mark('low', low);
-  end(a + 196, t);
+  mark('pad', a + 32); mark('ring1', a + 40); mark('down', a + 112); mark('ring2', a + 135); mark('low', low);
+  end(a + 196, low);
 }
 
 { // ---- A RAIL THAT TRAVELS: it ferries along the line over a drop
