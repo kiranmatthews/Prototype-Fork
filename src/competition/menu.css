@@ -70,9 +70,6 @@
 .comp-run-hud > span { font-size:12px; line-height:1.15; white-space:nowrap; }
 .comp-run-hud small { display:block; margin-top:3px; font-size:10px; color:#e8d5ad; }
 .comp-run-hud.urgent > strong { color:#ff8864; }
-.comp-countdown { text-align:center; max-width:86vw; }
-.comp-countdown > span,.comp-countdown > p { display:block; font-size:var(--menu-section); }
-.comp-countdown > strong { display:block; font:clamp(128px,36vmin,380px)/1 Roo,Impact,sans-serif; color:#ffd278; margin:3vh 0; }
 @media(max-aspect-ratio:1/1) {
   .competition-host { padding:3vh 4vw 11vh; }
   .competition-host .comp-card { padding:2vh 2vw; }

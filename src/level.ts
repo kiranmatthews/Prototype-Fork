@@ -3994,6 +3994,11 @@ export function normalizeUserLevelEntries(value: unknown): LevelEntry[] | null {
           isPublishedStockLevel(entry);
         const data = stock ? entry.data : normalizeLevelDataFields(entry.data, true, { crateLayout: false });
         if (!data) return null;
+        // Stock archives bypass geometry migration. Strip their retired finish
+        // rule too, so library export and the next load keep only the ride.
+        if (stock) for (const component of data.components) {
+          if ('loopRequired' in component) delete component.loopRequired;
+        }
         normalized = { id: entry.id, name: cleanLevelName(entry.name), data };
         if (stock) SOURCE_STOCK_ARCHIVES.add(normalized);
         entryBytes = new TextEncoder().encode(JSON.stringify(normalized)).byteLength;

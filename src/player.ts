@@ -1000,6 +1000,7 @@ export class Player {
   onRespawn: () => void = () => {};
   onCheckpoint: () => void = () => {};
   onRelic: (title: string, sub: string) => void = () => {};
+  // Course diagnostics for playtest observers. Ordinary play uses the world and HUD.
   onCourseHint: (title: string, sub: string) => void = () => {};
   onTrickGateBlocked: (trick: DeckTrickKind) => void = () => {};
   // TIME TRIAL: grab the stopwatch at spawn to start the clock, cross the

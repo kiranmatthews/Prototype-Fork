@@ -155,7 +155,8 @@ export class CompetitionPresentation {
     if(this.element.hidden)this.surface.deactivate();
     document.body.classList.toggle('competition-active',!!event);
     if(!event){this.guide?.destroy();this.guide=null;return;}
-    if(event.simulating||event.phase==='countdown')this.guideOpen=false;
+    const showRunHud = event.simulating || event.phase === 'countdown';
+    if (showRunHud) this.guideOpen = false;
     const view=this.guideOpen?'guide':event.phase;
     const bonusAvailable=this.hooks.bonusAvailable?.()===true;
     const key=[bonusAvailable,view,event.runs.length,Math.ceil(event.remaining),Math.ceil(event.countdown),event.revealedJudges,event.bails,event.cupAwarded,event.overtime,event.finalComboActive].join(':');
@@ -163,10 +164,11 @@ export class CompetitionPresentation {
     this.guide?.destroy();this.guide=null;
     const phaseChanged=this.phase!==view;this.phase=view;
     if(phaseChanged)this.seedInput=true;
-    this.element.classList.toggle('is-running',event.simulating);
-    this.element.setAttribute('role',event.simulating?'status':'dialog');
+    this.element.classList.toggle('is-running',showRunHud);
+    this.element.setAttribute('role',showRunHud?'status':'dialog');
     this.element.setAttribute('aria-label',event.course.name+' skate competition');
-    this.element.setAttribute('aria-modal',String(!event.simulating));
+    if (showRunHud) this.element.removeAttribute('aria-modal');
+    else this.element.setAttribute('aria-modal','true');
     const header=`<div class="comp-eyebrow">${esc(event.course.island)} · SKATE COMPETITION</div><h1>${esc(event.course.name.toUpperCase())}</h1>`;
     const bonusButton=bonusAvailable?'<button data-action="bonus">BONUS ROUND</button>':'';
     const button=(label:string,action:CompetitionAction|'guide'|'guide-back',disabled=false)=>`<button data-action="${action}"${disabled?' disabled':''}>${label}</button>`;
@@ -178,7 +180,7 @@ export class CompetitionPresentation {
       const seconds=Math.ceil(event.remaining);
       html=`<div class="comp-run-hud${seconds<=10?' urgent':''}${event.overtime?' overtime':''}"><span>RUN ${event.runNumber}/3${event.overtime&&event.finalComboActive?'<small>FINAL COMBO</small>':''}</span><strong>${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}</strong></div>`;
     } else if(event.phase==='countdown') {
-      html=`<div class="comp-countdown"><span>RUN ${event.runNumber} / 3</span><strong>${Math.max(1,Math.ceil(event.countdown))}</strong><p>MAKE IT COUNT</p></div>`;
+      html=`<div class="comp-run-hud" aria-label="Run countdown"><span>RUN ${event.runNumber}/3</span><strong>${Math.max(1,Math.ceil(event.countdown))}</strong></div>`;
     } else if(event.phase==='intro') {
       html=`<section class="timber-card comp-card comp-intro">${header}<div class="comp-intro-body"><div class="comp-cup">${CUP_TROPHY_SVG}</div><div><h2>BEAT YOUR RIVAL. TAKE THE CUP.</h2><div class="comp-rules"><b>3 RUNS</b><b>60 SECONDS EACH</b><b>BEST 2 COUNT</b></div><p>Link grinds, airs and manuals. Every bail costs judge points; your board returns automatically. Finish your last combo when the clock hits zero.</p><p>Only <strong>1st overall</strong> wins the ${esc(event.course.name)}.</p></div></div><div class="comp-actions">${button('START RUN 1','start')}${button('TRICK GUIDE','guide')}${bonusButton}${button('ISLAND MAP','exit')}</div></section>`;
     } else if(event.phase==='judges') {

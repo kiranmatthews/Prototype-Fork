@@ -105,7 +105,7 @@ function finish({ canonical = false, before = null, runMode = false, totalBoxes 
     },
     { crystal: false, boxGem: false, comboGem: false, ...starting },
     (result) => calls.results.push(result),
-    { showMessage() { assert.fail("Noncanonical finishes must not fall back to a full-screen text popup"); } },
+    { showDebugMessage() { assert.fail("Noncanonical finishes must not fall back to a full-screen text popup"); } },
     [{ progressKey: "jungle" }],
     [],
   );

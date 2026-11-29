@@ -1,15 +1,20 @@
 # BONEMAN menu design
 
-Oversized centre-screen and full-screen gameplay announcement plates are debug
-tools only. The existing **M / Show Debug Menus** switch controls them in both
-DOM and pre-CRT rendering. With debug hidden, discard new announcements and
-immediately clear any active plate; never queue or restore one into normal play.
-Use the persistent gameplay HUD and contextual world feedback for normal play.
-Keep intentional Pause, Options and results screens in the game-owned menu flow.
+Only explicit debug actions, such as skipping a checkpoint with **K / L**, may
+show a centre-screen or full-screen announcement plate. **M / Show Debug Menus**
+must also be on. Hiding debug controls immediately clears the plate in both the
+DOM and pre-CRT HUD and discards any saved copy.
 
-Loops are riding geometry, never finish requirements. Completing a loop does
-not unlock an exit or show an announcement. Old saved loop-lock flags are
-discarded on import, and the editor has no loop requirement control.
+Keep the playfield clear during ordinary gameplay, even with debug controls
+visible. An out-of-bounds return in a skate competition silently moves the
+skater back to safe ground. Competition and race countdowns use the corner
+clock HUD. Use the existing HUD or world feedback for other gameplay events.
+Pause, Options and results are dedicated menu screens.
+
+Loops are riding geometry. Players can finish a course with zero completed
+loops. Completing one can count toward a trick and never changes the exit or
+shows an announcement. Discard legacy `loopRequired` flags when loading saved
+levels or importing files. The editor has no loop requirement control.
 
 Modern mode's gameplay life readout is one Roo PNG line (`3 DEATHS`) centred
 below the portrait/SPECIAL ring. It uses the shared menu action size and the

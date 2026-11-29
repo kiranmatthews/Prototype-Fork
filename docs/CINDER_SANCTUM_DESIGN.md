@@ -64,14 +64,13 @@ under the aqueduct (never over the ravine floor), the cistern drain, under the s
 | 4 Introduce alone, recombine later | Board smashing, TNT, the arrow, the double jump, each sentinel rung and each enemy kind first appear alone where failure is cheap; the fuse court, the abutment and the terrace recombine them. |
 | 5 Order is the puzzle | A one-shot height budget (R3), an arrow gate (R2) and a TNT with its payout beside it have tempting wrong orders that lose a box. |
 | 6–7 Explosives have jobs; price rewards by risk | TNT: a clearer with a payout (teach), then the same silhouette with the TNT on top (test). Nitro: two rows that bound the landing lane behind the dais, counted by the green `!` last. Lives: over the ravine, over a Nitro row, above an arrow gate. Masks: the shrine, and one in the fuse court. |
-| 8 Checkpoints follow the crate rhythm and mode changes | Eleven checkpoints; 7–20 counted crates in every section; one at every board/foot change; four inside fast-line lane groups; one at every corner court; none on a rail, a ledge or timed footing. |
-| 9 Fast lines: lanes as commands, no explosive on the forced line | Smash stacks on the floor and the sluice, a crate bridge over the Ravine Break, a 42 m clear run-up before the charge gap, lane stacks 1.5 m off the line, Nitro only beside the lane where the rider can stop. |
-| 13 Couple, don't widen | Foot gaps 3.5 m (plain band) coupled to a rise, a landing crab or a cycle; the pillar chain's gaps couple to height; the one wide board gap is a deliberate 11 m charge check. |
-| 14–15 Forgiving debuts; one variable at a time | Every enemy kind debuts alone on safe ground (the geometry report: 4 of 4 first appearances alone and safe); sentinels climb debut → repeat → invert → combine → wave. |
-| 16 Lethal timers telegraph, and the telegraph is geometry | The stair slab hangs in view in the side view before it stamps; the cistern censer swings in the hall's open air; every sentinel warns before it breathes. |
-| 17–18 Rest after 3–5 jumps; no-stop only from footing or a pursuer | The pillar chain is two hops, a walkway, a hex pad, two hops; the ledges are two runs of three with a 6 m tier between; nothing forbids stopping except the sentinel pair's cycle. |
-| 20 Landing size and occupancy are the dials | Ledges 4 m deep, one occupied; teaching landings and checkpoint floors ≥ 6 m; the pillar chain's plinths are empty. |
-| 21–22 Place enemies for position; rhythm by speed | Each kind climbs across → along → landing; 95 beats over 830 m (11.5 per 100 m); the terrace heads are phased for 12 m/s. |
+| 8 Checkpoints mark section boundaries and challenging stretches | The ravine corner court gives the player a restart for the pillar chain. The landing court banks the climb before the fallen ledges. Section 4 below records all eleven checkpoints. |
+| 9 Fast-line crates steer the rider | The sluice has smash stacks and the Ravine Break has a crate bridge. This course's Nitro rows frame the landing lane behind the dais. |
+| 12 Escalate one variable at a time | Sentinels progress from a single head to a pair and finally a wave. |
+| 13 Lethal timers telegraph | The stair slab hangs in view before it stamps. The cistern censer swings in the open and each sentinel warns before it breathes. |
+| 14 Footing or a pursuer can keep the player moving | The sentinel pair's cycle is the one stretch that forces the player to keep moving. |
+| 16–17 Place enemies for their position and set rhythm by speed | Patrols cross the path, follow it or occupy a landing. The terrace heads are phased for 12 m/s. |
+| 20–22 Gap design in the original layout | The pillar chain couples height to two pairs of hops with a hex pad between them. The fallen ledges have a 6 m rest tier. The 11 m board gap tests a charged approach. |
 | XVII side view | Leg 4 reads depth from stepped parapets on both edges of every flight; its hazards move in the screen plane (a patrol along the stair, a slab that rises and falls); its breaks are 2.5 m, the plain foot band. |
 
 ## 4. Sections
@@ -216,8 +215,8 @@ line. Corner courts carry their checkpoint inside the walls.
 - `level-geometry-report.mjs --stock --levels jungle-terraces`: 21 lethal gaps, the widest 11 m
   (the declared charge gap), median landing 5.3 m deep; 12 enemies, every first appearance alone and
   safe; 95 beats (11.5 per 100 m); longest quiet stretch 58 m = the declared run-up to the Far Break.
-- The temple's own gates (17 rules at build): the previous sixteen plus "the route turns" (every leg
-  meets the next at a right angle, legs share a boundary station, no two legs overlap in plan).
+- The course checks support, ordinary crate and rail clearance, safe checkpoint spawns and the
+  right-angle joins between legs. For an explosive rail puzzle, verify the rider's solution in play.
 - Runtime: 2,417 support probes over 72 floors and eleven safe checkpoint warps; world collision
   audit 0 hits; the input-only journey from spawn to gate through all seven legs (8,066 steps /
   134.4 s, zero deaths, 69 boxes), and from each room boundary; twelve unmasked encounters; fire

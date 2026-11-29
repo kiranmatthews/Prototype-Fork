@@ -14796,6 +14796,44 @@ sticky floor.
   Waterfall Climb hinges and the lab's leaf leave him 6.4 to 7.5 m behind; the others less.
 - The goo flicks and the wheel coat were not measured as frame time (one draw call each).
 
+### 29 November 2026 · Gameplay guidance review
+
+- Checkpoints follow section boundaries and difficult platforming. Explosives can occupy grind rails
+  when the rider can jump and re-grind, switch rails, or solve a puzzle that clears the line.
+- Retired the instructions to reproduce the reference games' design relationships and to give every
+  new element a forgiving debut. Agents consult the gap principles only when explicitly asked to
+  create a section or level from scratch.
+- About 13 minutes from the checkpoint brief to local verification. Cinder Sanctum's authored level
+  data compared equal before and after the change. Its placement checks accepted an empty checkpoint
+  section and on-rail TNT and Nitro, and still caught an ordinary crate obstructing a rail.
+
+### 29 November 2026 · Gameplay bible and evidence split
+
+The authoring guide now contains the game rules, movement and component measurements, worked recipes
+and review checks. The companion footnotes hold the mapped precedents, measurement setup, audit
+tables and source index. Removed the original-language glossary and annotations. About ten minutes
+to the local document check, which verified 36 source maps, 19 unchanged code examples and the
+links between the two documents.
+
+### 29 November 2026 · Debug announcements and riding loops
+
+Ordinary course events no longer request debug plates. Competition and race
+starts use the corner clock. Native Chrome checks covered successful and
+missed rides, a Cup out-of-bounds return with debug hidden and visible, and
+an explicit checkpoint skip. A zero-loop finish reached ordinary results.
+Legacy loop flags now also drop out of exact historical level-pack imports
+and exports. Reimport preserves their riding geometry and stock identity.
+About 15 minutes to the native gameplay check.
+
+### 29 November 2026 · Bonus receipt flights
+
+Only fruit flies between rows on a successful bonus exit. Box and life counts
+update beside their fixed icons. A native 1280×800 bonus return banked 29
+boxes and took the parent from 92 fruit and four lives to 18 fruit and eight
+lives after 26 fruit and three bonus lives. The 90-receipt suite covers both
+play modes, fruit rollover, and reduced motion. About five minutes to the
+native return check.
+
 ## 2026-11-28 — Side-scrolling loops: open at both ends, solid, gone round both ways, their lanes kept
 
 - **Brief** (with a replay of the lab): "The side-scroll implementation of loops needs serious attention. They
