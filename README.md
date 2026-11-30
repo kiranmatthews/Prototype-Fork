@@ -8,6 +8,7 @@ This is the Codex/sol fork of
 - [Original level-authoring experiment (archived)](docs/CODEX_LEVEL_EXPERIMENT.md)
 - [Iteration log](docs/LEVEL_ITERATIONS.md)
 - [Gameplay design bible](docs/GAMEPLAY_DESIGN_BIBLE.md) covers level-authoring decisions, component measurements and playable recipes. Agents consult its gap-design guidance only for an explicit request to create a new section or level from scratch. [Evidence and footnotes](docs/GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md)
+- [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
 - [Unity-backport level primitives](docs/UNITY_BACKPORT_PRIMITIVES.md)
 - [Level-editor round-trip contract](docs/EDITOR_ROUNDTRIP.md)
 - [Universal ground-query acceleration](docs/GROUND_QUERY_ACCELERATION.md)

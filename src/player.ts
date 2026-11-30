@@ -15617,7 +15617,10 @@ export class Player {
     // A pull-up is an upward body attack. Reuse the normal typed contacts:
     // wood breaks, TNT/Nitro remain dangerous, and steel stays solid.
     const mantleContact = ledgeOnly && this.ledgePhase === 'climb';
-    const crateContactSpeed = this.speed;
+    const ridingWithDirection = (this.freeSkate || this.state === 'grind') &&
+      Boolean(this.rawInput.moveX || this.rawInput.moveY);
+    const boardContactSpeed = this.state === 'grind' ? this.grindVel : Math.abs(this.speed);
+    const canSmashWood = ridingWithDirection || boardContactSpeed >= TUNING.smashSpeed;
     let crateBoardSmashTax = false;
     this.refreshCharacterBounds();
     this.refreshCrateBounds();
@@ -15810,9 +15813,8 @@ export class Player {
             // tumbling body: the trampoline is scenery (no mid-ragdoll Boing)
             if (this.grounded) this.pushOutOfCrate(c.box);
           } else if (this.state === 'grind') {
-            // rail-line obstacle rules, same as plain crates: WOOD smashes at
-            // speed (or a mask pays and breaks it); METAL can't break — a
-            // mask lets you pass, otherwise it knocks you off the rail.
+            // Wood uses the ordinary board contact rule. A mask can absorb
+            // a slow coasting impact on wood or let the rider pass metal.
             //
             // The metal case MUST read the invuln window first. Metal is never
             // removed, so the overlap persists for as many fixed steps as it
@@ -15821,7 +15823,7 @@ export class Player {
             // then bailing anyway. One mask now buys the pass-through and its
             // invuln covers the rest of the contact.
             if (c.bouncy) {
-              if (this.grindVel >= TUNING.smashSpeed || this.spendMask())
+              if (canSmashWood || this.spendMask())
                 this.smashCrate(level, c);
               else this.bailFromRail(0);
             } else if (this.invulnTimer <= 0 && !this.spendMask()) {
@@ -15866,12 +15868,9 @@ export class Player {
           } else if (
             c.bouncy &&
             (this.uberTimer > 0 || mantleContact ||
-              (this.freeSkate && Math.abs(crateContactSpeed) >= TUNING.smashSpeed))
+              (this.freeSkate && canSmashWood))
           ) {
-            // WOOD arrows are still WOOD: fast skating plows straight through
-            // them like any plain box. (They only ever got the metal branch's
-            // wall treatment below, which made them unsmashable on the board
-            // at any speed — a full-tilt line into one was a wall crash.)
+            // A side hit breaks a wooden arrow. Landing on its lid bounces above.
             this.smashCrate(level, c);
             crateBoardSmashTax = true;
           } else if (this.isLatchedCrateTopCarry(c.box)) {
@@ -15985,12 +15984,8 @@ export class Player {
           // Slides and pull-ups smash wood without breaking stride.
           this.smashCrate(level, c);
         } else if (this.state === 'grind') {
-          // Crates on the rail line are obstacles: spin them, hop them, or
-          // hit them FAST enough to shatter straight through — otherwise
-          // they knock you off (a mask absorbs it). Mask crates are the
-          // exception: grinding through one always pops it (it's a reward,
-          // not a trap).
-          if (c.mask || this.grindVel >= TUNING.smashSpeed || this.spendMask()) this.smashCrate(level, c);
+          // Slow coasting can knock the rider off. A mask crate always pays out.
+          if (c.mask || canSmashWood || this.spendMask()) this.smashCrate(level, c);
           else this.bailFromRail(0);
         } else if (crateStompContacts.has(c)) {
           // Crash rules: landing on top breaks it and bounces you — high
@@ -16028,11 +16023,8 @@ export class Player {
             this.smashCrate(level, c);
             this.vVel = Math.min(this.vVel, 2);
           }
-        } else if (this.kiteTowing || Math.abs(crateContactSpeed) >= TUNING.smashSpeed) {
-          // Fast skating plows straight through plain crates — barely
-          // breaking stride. TNT and nitro stay dangerous; this is only
-          // the everyday wood. Kite tension also breaks reward boxes at
-          // cruise/brake speed, so a gust cannot turn a reward into a wall.
+        } else if (this.kiteTowing || canSmashWood) {
+          // Steering, fast coasting and kite tension each break wood on contact.
           this.smashCrate(level, c);
           crateBoardSmashTax = true;
         } else if (this.crateTrip(c.box)) {
@@ -16491,8 +16483,8 @@ export class Player {
         } else if (this.isBonking(cp.box)) {
           this.bankCheckpoint(level, cp);
           this.vVel = Math.min(this.vVel, 2);
-        } else if (Math.abs(this.speed) >= TUNING.smashSpeed) {
-          // Fast skating banks it on the way through, same as plain crates.
+        } else if (ridingWithDirection || Math.abs(this.speed) >= TUNING.smashSpeed) {
+          // A steered board or a fast coasting impact banks the checkpoint.
           this.bankCheckpoint(level, cp);
           this.speed *= 0.92;
         } else if (this.crateTrip(cp.box)) {

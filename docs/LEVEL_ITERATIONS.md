@@ -15114,3 +15114,10 @@ game differs.
   crate, then a mask crate, and the TNT set off with him far away: three boxes counted (the TNT, its cap and the
   crate), lives and masks unchanged, no fruit. No console errors and no failed requests.
 - The full suite was not run (not asked for).
+
+
+## 30 November 2026 — Slow board contact and crystal placement rules
+
+A mounted rider holding any movement direction breaks ordinary wooden crates and banks checkpoints on contact. Chrome at MAX/native registered stick input of ±0.01 in a platforming course and a skate park at 3 m/s. Each crate paid once. Neutral and dead-zone inputs preserved the box. The fixed-step contact cases also cover wood on rails, mask spending, arrow landings, walking contacts, explosives and coasting trips. About 13 minutes from the first branch inspection to the native browser pass (13:05–13:18 NZDT).
+
+Merged the crystal research history into main. The [placement rules](CRYSTAL_DESIGN_BIBLE.md) allow a supported pickup and a single authored route. The [optional footnotes](CRYSTAL_DESIGN_BIBLE_FOOTNOTES.md) retain the THPS evidence and versioned measurements. All eight historical recipes ran against the shared board physics, and the placement report sampled Codex Lab from the published level source.

@@ -309,25 +309,19 @@ standing jumps were not measured and travel less.
 | Ledge grab | in the air: lips up to 2.4 m above the feet, held up to 6 s (`ledgeReach`, `ledgeGrabTime`), and only where there is room to hang: no ground to stand on within the skater's standing reach (2.55 m, feet to raised fingertips) under the lip. From the ground: only a lip above that reach, which the default reach never is | a jump that falls short of a platform *top* still catches its lip when the drop under it is more than 2.55 m; a lower lip is never hung from (he would be standing on the floor), so a step is jumped clean or bumped and is never a way to stop a board. A tap jump rises 2.1 m and a held one 2.7 m: a wall of 2.1–2.55 m takes the held jump. Platforms and walls only, never crate tops; a vert's lip is caught at any height (XV.16) |
 | Edge grinding | edges along local travel grind by default in either direction, excluding those within 15° of perpendicular in XZ. Rail snap radius is 2.1 m (`railSnapDistance`) | an exposed side lip along the landing can save a short jump |
 
-### XV.4 The board against single crates (measured)
+### XV.4 Riding into a crate
 
-| Crate | ≤ 6 m/s | 8–12.5 m/s at contact | ≥ 13 m/s run-up (≥ 12.5 at contact) |
-|---|---|---|---|
-| Wood, `?`, life, mask, multi-hit, wooden arrow | bumps and stops | rider **trips** (bail); crate survives | crate **smashes**; ≈ 19 % of speed lost per contact |
-| 2- or 3-high wood stack | — | trips | **whole stack clears** for one contact's speed cost (the upper boxes fall and break on the rider) |
-| TNT | wall at ≈ 1 m/s; fuse lit from ≈ 3 m/s, rider survives | **fuse lit**; rider bounces off, survives | **detonates on contact — rider dies** |
-| Nitro | **death** | **death** | **death** |
-| Steel | wall | wall | wall **crash** (bail) |
-| `!` / green `!` | triggered by any hit | triggered | triggered |
+Any registered movement direction on a mounted board breaks ordinary wooden crates on side contact, even while creeping. This includes mystery, life, mask, multi-hit and wooden arrow crates. The same contact banks a checkpoint. It works in platforming courses and skate parks.
 
-- Smash speed (12.5 m/s) sits just above cruise (12 m/s): smashing is a **choice** made by charging
-  or descending. A 12.5 m/s start decays below the threshold over a short run-up and trips.
-- Each smash multiplies speed by ≈ 0.81 (13 → 10.4, 18 → 14.6, 23 → 18.6). On flat ground a rider at
-  charge maximum smashes about three crates in a row before dropping under the threshold; holding
-  charge (≈ 9 m/s²) recovers a smash in ≈ 0.3 s, so a sustained smash line needs crates ≥ 5 m apart
-  *and* the player holding charge, or a descent.
-- Landing on a crate from a board air is a true **stomp**: the crate breaks and the rider bounces
-  2.87 m keeping forward speed. Landing on an arrow launches 3.77 m (5.92 m held) and rolls on.
+| Side contact | Result |
+|---|---|
+| Ordinary wood or checkpoint, stick neutral | On a head-on coast, below `crateTripSpeed` (default 6 m/s) a plain box stops the rider. From there up to `smashSpeed` (12.5 m/s) the rider trips. At or above smash speed the board breaks the wood or banks the checkpoint. |
+| Wooden arrow, stick neutral | A slow side contact meets the solid box. A fast side contact breaks it. Landing on its lid launches the rider. |
+| Wood stack | A board can clear several boxes in the same contact. One fixed-step side smash takes 8% of board speed, shared across the overlapping ordinary boxes. |
+| TNT | A slow board bump above 1.5 m/s lights the fuse. A side hit at smash speed detonates it. |
+| Nitro, steel, switches | Nitro detonates on contact. Steel remains solid. Switches keep their own activation rules. |
+
+A landing from a board air uses the crate's lid behavior. An ordinary stomp bounces the rider. A wooden arrow launches them higher, with extra height when Jump is held.
 
 ### XV.5 Crate rows are rails (measured)
 
@@ -347,15 +341,15 @@ Grind speed is the entry speed, so a cruising entry clears an explosive row easi
 deliberate catches die. **An explosive in a row is a minimum-speed check, not a wall.** A gap in
 the row (or a crate stacked on it) ends the rail.
 
-### XV.6 Crates on an authored rail line (measured)
+### XV.6 Crates on an authored rail line
 
-| Crate on the line | < 12.5 m/s | ≥ 12.5 m/s |
-|---|---|---|
-| Plain crate | knocked off the rail (a mask absorbs it); crate survives | smashed; the grind continues |
-| Mask crate | always pops | pops |
-| TNT | knocked off, **not** lit | detonates — rider dies |
-| Steel | knocked off unless masked | knocked off unless masked |
-| `!` | triggered, no bail | triggered |
+| Crate obstructing the grind | Result |
+|---|---|
+| Ordinary wood, including a wooden arrow | Holding any movement direction smashes it at any grind speed. A neutral grind at 12.5 m/s or faster also smashes it. On a slower neutral grind a mask pays for the hit, otherwise the rider falls. |
+| Mask crate | Grinding through it collects it at any speed. |
+| TNT | A slow unprotected rider is knocked off. A fast hit or a mask-paid hit detonates it. |
+| Steel | Knocks the rider off unless protected. |
+| `!` | The grind triggers the switch and continues. |
 
 ### XV.7 Explosions
 
@@ -371,7 +365,7 @@ through is not.** A blast covers about two crates on each side of the explosive.
 |---|---|
 | Height gate | A three-high stack is within double-jump reach. Check the floor, nearby bounce supports and any ceiling when a tool should be necessary (XV.2). |
 | Lid-to-lid chain | Space single crates about five crate widths apart on foot or six on the board at cruise. |
-| Smash or trip | 12.5 m/s is the board smash threshold for ordinary crates. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
+| Smash or trip | Any held direction breaks ordinary crates on a board. A neutral coast breaks them at 12.5 m/s. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
 | TNT approach | A stomp starts the fuse. A fast board hit can detonate TNT immediately. Check the entry and blast escape. |
 | Consumable bridge | A row of crate lids is a one-way grind as the crates break. Test the exit and the retry. |
 | Explosive on a rail | Ride the jump and re-grind, the rail switch, or the puzzle that clears the threat (XVI.10). |
@@ -395,8 +389,7 @@ Two consequences follow from the measured forgiveness:
 1. **The running tap already covers 4.95 m.** With 0.28 s of coyote time and a ledge grab, the landing, cycle or approach often matters more than width.
 
 2. **On the board, width is a speed check.** A full ollie covers 9.4 m from cruise and 13.8 m at the
-   charge maximum, so a board gap between 9.5 and 13 m asks "did you charge?" exactly as the smash
-   threshold does for crates (XV.4). Put the charge run-up in view before the gap.
+   charge maximum. Put the charge run-up in view before a 9.5–13 m board gap.
 
 ### XV.10 Enemy vocabulary (from `src/level.ts` and `src/enemies/`)
 
@@ -468,7 +461,7 @@ by half a cycle: crusher `phase = cycle / 2`; mover `phase = π`; phasepad `phas
 | Pendulums | `yaw: 0` shows the whole swing along a side-scrolling route. At 90° the swing crosses the route and reads as high and low. Leave clearance for its posts, 7.2 m to either side in the standard setup. |
 | Climbable ball chain | Provide at least 4.7 m of chain and a raised approach. The hold extends from 1 m below the post to 3.3 m above the ball. Climb speed is 2.4 m/s. A 2.4 m ledge ending 3.2 m short of the post gives a running tap a catch. At `yaw: 100` the near post leaves the climber visible from the side. |
 | Sentry and overhead cover | A sentry sees 32 m forward and backward and shoots 0.7 m above the floor. A rear wall above its muzzle or a 1.6 m dip can provide cover on one line. Leave at least 2.6 m under a roof for a walking route. |
-| Portals and checkpoints | Sink a grounded portal 0.3 m to meet the walker's feet. A board at 12 m/s cruise will trip on a checkpoint crate. A spin, stomp or board hit at 12.5 m/s or faster banks it. |
+| Portals and checkpoints | Sink a grounded portal 0.3 m to meet the walker's feet. Any movement input on a board banks a checkpoint on contact. A neutral 12 m/s coast can trip over it. A fast coast, spin, slide or stomp also banks it. |
 | Rope and spin bridges (`bridgeSpan`, `spinbridge`) | Allow sag on a rope span. On a 22 m span the centre can drop 1.4 m on a landing. For a folding `spinbridge`, allow 7 m of floor behind the hinge and 8 m overhead. A rider thrown by the leaf loses the board and gets up on the bank. |
 | Boardwalk supports (`woodpath`) | Use `baySpacing` near 4.5 m. Over water or pits, set `supportBaseY` just under the surface for level pile feet. The deck and the end columns supply collision. Keep 2.3 m of under-deck clearance for a walking route. |
 | Sticky ground and ice | Goo uses `tex: 'goo'`, a white tint and `groundSpeedLimit` (1.4 m/s for a trudge). It slows walking, crawling and the board. Time overlying hazards for that speed. A pendulum at `speed: 0.9` allows a 3.5 s half swing. Give ice a run-out for the player's coast. |
@@ -520,9 +513,9 @@ pipe. The table gives the layout consequences for each approach.
 | Hang over the entry lip on the swing back | a crate floated ≥ 5.6 m over a lip is hang-only (a double jump heads 5.5 m), and the first swing back reaches it |
 | Rail caught from a hang | run exit rails downhill, steepest first |
 | Grind button held up the wall | a rail over a lip starts ≥ 3 m above it, so it reads as "press in the air", and nothing behind a bare wall is the stall's fault |
-| A mounted rider's crate-contact box | where a rider arrives still on the board (a rail's landing, an open ramp's run-out) a floor crate or a checkpoint trips him under 12.5 m/s; overhead rows start 3.4 m up |
+| A mounted rider's crate-contact box | a rider holding a direction breaks floor wood and banks a checkpoint, even on a slow run-out. A neutral coast can trip. Overhead rows start 3.4 m up |
 | Deep pipe: 8.5 m entry wall, 3.5 m decked far wall | the severe way down: a plunge by board; hang a reward for the *ridden* air 1.2 m inside the lip, clear of the popped one |
-| Valley: 7 m drop into a 28 m flat | a stack on the line is a smash (≥ 12.5 m/s), an enemy beyond it a spin at twice walking speed |
+| Valley: 7 m drop into a 28 m flat | a held direction or a fast coast smashes the stack, an enemy beyond it a spin at twice walking speed |
 | Spine cascade: each floor 7 m under the ridge before it | chained spines are a staircase down; no pump is needed after the first. A first ridge 2 m over the entry wall is a short window from a standing drop-in, and a miss costs one swing (the next hang is 5.8 m over it) |
 | Short rail (2.6 m down in 3 m, then 1.8 m in 9 m) | the rail's debut; it can end 1.3 m over the flat of the next pipe (8 m flat, 1 m near wall) |
 | Long rail (52 m falling 16 m) | a sustained balance challenge. Choose its restart as part of the surrounding section (VI.1) |
@@ -655,13 +648,9 @@ transfer's.
 
 One crate width is 1.152 m. Author on the 0.96 m grid. Ride each approach at its intended speed and check where the player regains control. [Footnote XVI](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-xvi)
 
-### XVI.1 Smash lane — speed is the key
-- **Engine**: smash at ≥ 12.5 m/s contact, trip at 8–12.5, ×0.81 speed per smash.
-- **Recipe**: 1–3 single plain crates on a straight or descent, ≥ 5 m apart, entered at ≥ 18 m/s;
-  more only with a slope or speed pad between. The first one sits right after a point where speed
-  is naturally high (bottom of a ramp), readable ≥ 1.5 s ahead.
-- **Wrong approach**: cruising trips on the first crate; on foot the player spins them.
-- **Verify**: ride it at cruise (must trip), at charge (must clear), on foot (still collectable).
+### XVI.1 Smash lane
+
+Put a short line of wooden crates on a readable straight or descent. Ride it slowly with a direction held and confirm the boxes break. Coast into the same line at cruise speed to check the trip, then try a fast coast and an on-foot spin. Use the spacing to shape steering and recovery time.
 
 ### XVI.2 Board stomp chain
 - **Engine**: a board landing on a lid is a stomp (2.87 m bounce, speed kept).
@@ -701,10 +690,9 @@ One crate width is 1.152 m. Author on the 0.96 m grid. Ride each approach at its
 - **Recipe**: 4–6 crates with a TNT second from the end; the target (a guarded crate cluster, an
   enemy on a ledge) within 3 m of the TNT, not on the row.
 
-### XVI.8 Speed-gated rail
-- **Engine**: < 12.5 m/s knocks the rider off; ≥ 12.5 smashes through.
-- **Recipe**: authored rail after a descent or speed pad; one plain crate on the line; give the slow
-  rider a grind-jump over it (pop ≈ 2.4 m) or a parallel rail.
+### XVI.8 Wood on a rail
+
+An ordinary crate on the line can be broken by steering, even on a slow grind. A fast neutral grind can also break it. A grind-jump or a parallel rail gives the rider another way past. Use an avoidable explosive when the obstacle needs the player to solve a rail hazard.
 
 ### XVI.9 Three-height rail pickups
 - **Engine**: above — floating crates within grind-jump apex (≈ 2.4 m over the rail) break on contact
@@ -731,7 +719,7 @@ One crate width is 1.152 m. Author on the 0.96 m grid. Ride each approach at its
   thing it should clear; the exit line leads away from it.
 
 ### XVI.12 The tool speed destroys
-- **Engine**: a wooden arrow smashes at ≥ 12.5 m/s contact; landed on from an ollie it launches
+- **Engine**: a side hit while steering, or a neutral coast at ≥ 12.5 m/s, smashes a wooden arrow. Landing on its lid from an ollie launches the rider
   3.77 m (5.92 m held).
 - **Recipe**: wooden arrow on a fast line; reward crate whose lid is 4.7–4.9 m above the arrow's
   floor (5–7 m for the held launch) and beyond double-jump reach. Charging into it destroys the tool.
@@ -838,8 +826,7 @@ Three engine facts drive every pattern here:
   32 m) about every 2.7 s, but only along a clear line: walls, live crates and ground block both the
   aim and the shot.
 - **Recipe.** Put a row of 2–3 crates (1 high on foot, 2 high on the board) between the sentry and
-  the approach, 4–8 m in front of it. The crates are cover and a payout: breaking them (a spin, or a
-  board at ≥ 12.5 m/s) pays and exposes the player. A steel crate is permanent cover. A route that
+  the approach, 4–8 m in front of it. A spin, a steered board or a fast coast breaks the wooden cover, pays out and exposes the player. A steel crate is permanent cover. A route that
   breaks cover just after a shot (the 2.7 s cycle) reaches the sentry safely.
 - **Wrong.** Cover the player cannot see from the approach is not a decision. A sentry facing a
   rail with no cover turns the rail into a shooting gallery.
@@ -1034,8 +1021,7 @@ completes it; falling mid-way and respawning restores it; on foot the lids can b
 {t:'crate', kind:'mystery', p:[0.8, ySlope(6),  -206]},
 {t:'crate', kind:'wood',    p:[0,   ySlope(12), -212]},
 ```
-Check: cruise (12 m/s) trips on the first crate; charged it clears all three; on foot they are
-collectable by spinning.
+Check the first crate with a slow steered board, a neutral cruise and a fast coast. Hold a direction to smash the whole line. On foot, spin the crates.
 
 **R9 · Detonator row (XVI.7).**
 ```js

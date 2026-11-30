@@ -924,7 +924,7 @@ function notableExamples(levels, C) {
   if (fast) { const c = [...fast.crates].filter(x => x.grade !== undefined).sort((a, b) => b.grade - a.grade)[0];
     add(fast, locate(c), `Plain crates on a fast downhill`,
       `${fast.summary.plainOnSpeed} of ${fast.summary.counted} counted crates are plain reward crates where the route falls ≥ ${T.downhill * 100}% (this one ${Math.round(c.grade * 100)}%). ` +
-      `A skater at ≥ ${C.smashSpeed} m/s plows through plain crates. Campaign total: ${camp.reduce((n, lv) => n + lv.summary.plainOnSpeed, 0)}.`); }
+      `A coasting rider at ≥ ${C.smashSpeed} m/s smashes plain crates. Holding a direction breaks them at any board speed. Campaign total: ${camp.reduce((n, lv) => n + lv.summary.plainOnSpeed, 0)}.`); }
   // 17. Crate in an authored grind line.
   const onRail = camp.flatMap(lv => lv.crates.filter(c => c.rail !== undefined && c.rail <= 1).map(c => ({ lv, c }))).sort((a, b) => a.c.rail - b.c.rail)[0];
   if (onRail) add(onRail.lv, locate(onRail.c), `Crate sitting in an authored rail line`,
@@ -996,7 +996,7 @@ function renderReport(out) {
       'Crates within reach are tagged *walk* (resting on ground or on another crate, base no more than 3 m up) or *jump* (unsupported but within 3 m of a standing surface).',
     `- **Explosives and switches.** The blast reach is radius + 0.6 m centre-to-centre (TNT ${C.tntRadius} m, Nitro ${C.nitroRadius} m), as in \`Level.update\`. Arrow and outline crates are immune. ! wiring follows \`Level.activateOutlines\`: shared group ids, or both ungrouped.`,
     '- **Arrows and multi-hit crates.** For each one, the report lists what is above it: crates within its bounce reach (2 m horizontally), fruit, or a surface out of double-jump reach from its floor within 5 m. *gapAnchor* marks arrows over a void or at a drop edge.',
-    `- **Skating.** Crate rails are \`level.crateRails\` grouped by run, as derived by "CRATE RUNS ARE RAILS". A second derivation is also counted with every outline materialised. *On rail* means a crate centre within 1 m of an authored rail line (within 2.5 m: near). *Downhill* means route grade ≥ ${T.downhill * 100}% over ±10 m. *After pad* means within ${T.padRunout} m after a speed pad. Plain crates on such stretches are where fast skating (≥ ${C.smashSpeed} m/s) plows through boxes.`,
+    `- **Skating.** Crate rails are \`level.crateRails\` grouped by run, as derived by "CRATE RUNS ARE RAILS". A second derivation is also counted with every outline materialised. *On rail* means a crate centre within 1 m of an authored rail line (within 2.5 m: near). *Downhill* means route grade ≥ ${T.downhill * 100}% over ±10 m. *After pad* means within ${T.padRunout} m after a speed pad. Plain crates on such stretches are where a neutral coast can reach smash speed (≥ ${C.smashSpeed} m/s). A steered board also breaks plain wood on slower lines.`,
     `- **Enemies and hazards.** Horizontal distance to an enemy patrol segment ≤ ${T.near} m (vertically within 3 m), and box-to-box distance ≤ ${T.near} m to a crusher, pendulum (swing envelope), mover (travel envelope), crumble, phase pad, boulder lane, fire tiki or angry ball body.`, '');
 
   lines.push('## Per-level tables', '', '### Inventory, density and checkpoint sections', '',

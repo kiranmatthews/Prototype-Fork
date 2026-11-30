@@ -1553,7 +1553,7 @@ The following comparisons and pipe measurements accompanied the original authori
 |---|---|
 | A 3-high stack needs a tool | needs ≥ 5 crates (or a ceiling) to defeat the double jump |
 | Bounce chain lid to lid | single crates ≈ 5 crates apart on foot, ≈ 6 on the board at cruise |
-| Ride crates break on contact | board crates break only ≥ 12.5 m/s; below that they trip the rider — decide which you want |
+| Ride crates break on contact | a held movement direction breaks ordinary wood at any board speed. The 12.5 m/s smash threshold applies to a neutral coast |
 | TNT stomp = 3-count, spin = instant | same on foot; on the board a slow bump lights it, a fast hit kills |
 | Crates as stepping stones that break as used | crate rows as grind bridges that break as ridden (one-way) |
 | Ride stack only breaks low tier if you dip | a fast board clears whole 2–3 stacks: stacks are *not* a height check on the board; use floating crates above the line instead (ollie apex 1.7 m, grind-jump 2.4 m) |
@@ -1759,7 +1759,7 @@ measured, and a layout has to allow for:
 
 **Crate and grind precedents**
 
-### XVI.1 Smash lane — speed is the key
+### XVI.1 Smash lane
 
 - **Precedent**: ride crates break on contact; the first crates after mounting teach it
   ([Hang Eight](crate-bible/levels/c2-03-hang-eight.md) W1-a, [Orient Express](crate-bible/levels/c3-03-orient-express.md) S1-a).
@@ -1793,7 +1793,7 @@ measured, and a layout has to allow for:
 - **Precedent**: TNT as clearer and switch-presser (V.1); the TNT bridge with steel footing
   ([Off-Balance](crate-bible/levels/c4-4-3-off-balance.md) bonus).
 
-### XVI.8 Speed-gated rail
+### XVI.8 Wood on a rail
 
 - **Precedent**: a crate on the rail line ([A Real Grind](crate-bible/levels/c4-2-1-a-real-grind.md) R2-d).
 

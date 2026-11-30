@@ -214,7 +214,7 @@ export const TUNING = {
   tripCarryMax: 0.72, // maximum entry-speed fraction carried through a low trip
   hugeDropDistance: 24, // only a truly huge apex-to-touchdown descent can trigger a heavy-landing bail
   hugeDropImpact: 20, // minimum velocity into the landing normal for a heavy-landing bail
-  crateTripSpeed: 6, // skate into a wood crate at or above this (but below smashSpeed) = trip and tumble OVER it
+  crateTripSpeed: 6, // coast into wood between this speed and smashSpeed to trip over it
   // Shared grind/manual/lip dynamics: a controllable middle, escalating edge
   // pull, and carried velocity that requires corrections before the brink.
   balanceInertia: 0.7, // quicker braking, with carried momentum and overshoot
@@ -224,7 +224,7 @@ export const TUNING = {
   balanceNoiseFreq: 6, // how fast the sketch sways (rad/s) — low = a lazy roll, high = a nervous jitter
   balanceSafePeriod: 0.25, // eases outward catch input; inward correction always stays full strength
   crawlSpeed: 1.1, // Crash crouch-crawl speed while holding Circle stopped; a cycle covers CRAWL_STRIDE_METRES (0.9 m), so 1.1 m/s plays 1.2 cycles a second
-  smashSpeed: 12.5, // skating/grinding at or above this speed plows straight through plain crates
+  smashSpeed: 12.5, // speed for a coasting board to smash wood, or a board side hit to detonate TNT
   arrowBounce: 16, // arrow-crate super bounce launch velocity
   arrowBoostMult: 1.25, // holding X on the Arrow-crate impact tick multiplies the launch
   slamRadius: 3.41526, // pancake slam radius: 1.6x the old 2.7-radius affected area
@@ -889,10 +889,10 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   hugeDropImpact:
     'Minimum velocity into the landing surface for a huge-drop bail. A fast but well-aligned transition landing remains safe.',
   crateTripSpeed:
-    'Skate into a plain wood crate or checkpoint at or above this (but below smashSpeed, which plows through) and you trip OVER the box and tumble down the far side. Below it, the crate is a wall.',
+    'Minimum coasting speed for a head-on trip over a plain wooden crate or checkpoint. A slower coast stops at the box. Directional input breaks the wood at any speed.',
   crawlSpeed: 'Movement speed of the all-fours Circle-crawl. The crawl animation keeps pace: one cycle for every 0.9 m covered.',
   smashSpeed:
-    'Skating or grinding at or above this speed plows straight through plain wooden crates and checkpoints (TNT and nitro stay dangerous). Below it, a crate is a wall.',
+    'Speed at which a coasting rider smashes ordinary wood and banks checkpoints. Any movement input also does this on the board. TNT side impacts use this speed for immediate detonation.',
   arrowBounce:
     'Launch velocity of the yellow arrow-crate super bounce. Compare it against the crateBounce slider, which is what a plain crate stomp gives you.',
   arrowBoostMult:
