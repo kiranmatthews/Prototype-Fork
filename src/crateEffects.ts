@@ -75,7 +75,7 @@ export class CrateEffects {
     return batch;
   }
   emit(kind: CrateArtKind, center: THREE.Vector3, size: number, groundY: number, explosion = false, surface?: THREE.MeshStandardMaterial): void {
-    if (this.disposed || kind === 'checkpoint') return;
+    if (this.disposed) return;
     const authored = surface && this.fracture.emit(kind, center, size, surface, explosion);
     const count = authored ? 0 : explosion ? 22 : 15;
     while (this.shards.length + count > MAX_SHARDS) this.retire(this.shards[0]);

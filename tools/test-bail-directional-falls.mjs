@@ -24,6 +24,10 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
       if(mode)fall.copy(travel).multiplyScalar(-needle);else fall.set(-travel.z*needle,0,travel.x*needle);
       p.balance=needle;p.balanceVel=needle*5;p.balanceCritT=TUNING.bailGrace+.05;
       if(mode)p.step(CONST.fixedStep,input,level);else p.bail(false,p.speed,'balance');
+      if(mode && needle===-mode){
+        assert.ok(!p.isBailing && p.manualing===0 && p.grounded && p.freeSkate,'lowering the raised wheels must land');
+        continue;
+      }
       assert.ok(p.isBailing,`manual path did not bail: ${mode}/${needle}/${heading}/${stance}/${seed0}: ${p.state}/${p.speed}/${p.manualing}`);
       p.ragdollWorldSpin(spin); top.crossVectors(spin,new THREE.Vector3(0,1,0));
       const direction=top.dot(fall);assert.ok(direction>1,`body spun away from lost balance: ${mode}/${needle}/${stance}: ${direction}`);

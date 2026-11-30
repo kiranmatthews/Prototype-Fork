@@ -24,6 +24,7 @@ function installHeadlessDom() {
     addEventListener: noop,
     removeEventListener: noop,
     setAttribute: noop,
+    removeAttribute: noop,
     appendChild(child) {
       this.children.push(child);
       return child;

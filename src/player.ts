@@ -1713,12 +1713,10 @@ export class Player {
   // trick-spin that then bails you on the drop-back-in). Deliberate spins off the
   // lip still work via the Square spin button.
   private pipeHang = false;
-  // THPS MANUAL: flick the stick up-then-down (manual, nose up) or down-then-up
-  // (nose manual) while rolling — or finish the flick just before touchdown to
-  // LAND INTO it — and ride on two wheels. The needle lives on the pitch axis
-  // (up/down fights it, reusing the grind balance field + visuals); pegging it
-  // is a bail. It's the combo CONNECTOR: ticks refresh the combo window, and
-  // landing an air into a manual keeps the string alive instead of banking.
+  // Flick up then down for a manual, or down then up for a nose manual.
+  // Finishing the flick just before touchdown links the air into the manual.
+  // Held ticks refresh the combo. At the pitch limit, lowering the raised
+  // wheels banks the combo and tipping past the loaded axle bails.
   manualing: 0 | 1 | -1 = 0; // 0 = four wheels, 1 = manual (nose up), -1 = nose manual
   private manualTickT = 0;
   private manualPitch = 0; // eased visual pitch
@@ -7078,8 +7076,7 @@ export class Player {
     // A crouch that ended within the grace window still counts as a crouch jump.
     const wasCrawling = this.crawling || this.crouchGraceT > 0;
     this.crouchGraceT = 0; // consumed by this jump either way
-    // Ollieing out of a manual is the CLEAN exit — back to four wheels in the
-    // air, combo string still alive (the air refreshes it with the next trick).
+    // Ollieing out of a manual carries the combo into the next air trick.
     if (this.manualing !== 0) this.endManual();
     // The slide boost applies during the slide AND for slideJumpGrace seconds
     // after it ends — the old exact-window timing was nearly unhittable.
@@ -12221,9 +12218,8 @@ export class Player {
     // MANUAL: balanced on two wheels while everything else about riding keeps
     // working (carve, slopes, the combo window). The needle lives on the PITCH
     // axis — up/down on the stick fights it (reusing the grind balance field, so
-    // the balance arms/flail visuals just work). Pegging past the grace = the
-    // honest bail; rolling too slow / steep ground / leaving the deck simply
-    // drops you back onto four wheels, combo timer still running.
+    // the balance arms/flail visuals just work). Lowering the raised wheels
+    // at the meter boundary lands the combo. Going over the loaded axle bails.
     if (this.manualing !== 0) {
       if (this.manualCoyoteT > 0 || !this.grounded) {
         // light over a crest: the coyote window upstairs owns the drop —
@@ -12252,6 +12248,13 @@ export class Player {
           if (Math.sign(this.balanceVel) === this.balance) this.balanceVel = 0;
           this.balanceCritT += dt;
           if (this.balanceCritT > TUNING.bailGrace) {
+            // Negative pitch is forward. The nose comes down on a manual,
+            // and the tail comes down on a nose manual.
+            if (this.balance === -this.manualing) {
+              this.endManual();
+              this.bankCombo();
+              return true;
+            }
             // bail() captures the live needle and manual type before cancelling
             // actions. Its body fall and deck slip must be opposite directions.
             this.bail();
@@ -12326,8 +12329,7 @@ export class Player {
     sfx.play('skateTransition', 0.35);
   }
 
-  // Clean drop back onto four wheels — no bail, and no bank: the combo keeps
-  // riding its own window.
+  // Release the manual. The caller owns whether this closes the combo.
   private endManual(): void {
     if (this.manualing !== 0) this.rememberBalance();
     this.manualing = 0;
@@ -16790,7 +16792,8 @@ export class Player {
       this.cratesBroken++;
       this.score(CONST.ptsCrate, 'Box');
     }
-    level.activateCheckpoint(cp, this.cratesBroken, this.fruit, this.masks, this.points);
+    const impact = this.freeSkate || this.state === 'grind' ? 'smash' : 'pop';
+    level.activateCheckpoint(cp, this.cratesBroken, this.fruit, this.masks, this.points, impact);
     this.onCheckpoint();
   }
 

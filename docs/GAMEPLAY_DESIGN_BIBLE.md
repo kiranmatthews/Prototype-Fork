@@ -313,6 +313,8 @@ standing jumps were not measured and travel less.
 
 Any registered movement direction on a mounted board breaks ordinary wooden crates on side contact, even while creeping. This includes mystery, life, mask, multi-hit and wooden arrow crates. The same contact banks a checkpoint. It works in platforming courses and skate parks.
 
+When a board breaks a crate, play the full smash animation with pieces of its painted shell and impact dust. This also applies to grinds and to checkpoint crates banked by a board impact.
+
 | Side contact | Result |
 |---|---|
 | Ordinary wood or checkpoint, stick neutral | On a head-on coast, below `crateTripSpeed` (default 6 m/s) a plain box stops the rider. From there up to `smashSpeed` (12.5 m/s) the rider trips. At or above smash speed the board breaks the wood or banks the checkpoint. |

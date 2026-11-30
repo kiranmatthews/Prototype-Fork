@@ -62,9 +62,9 @@ The panel separates **GRINDS**, **BALANCE · SHARED**, and **MANUAL & LIP**. Sto
 | `balanceInertia` | Live velocity response; 0 is direct, higher values retain more momentum. |
 | `balanceNoise`, `balanceNoiseFreq` | Live wander amplitude/rate. Rate has no visible effect when amplitude is 0; catch settling also quiets noise. |
 | `balanceSafePeriod` | **Catch Input Ease**: outward input eases in per catch; inward correction is always full. 0 disables it. |
-| `bailGrace` | Live optional time beyond the boundary; 0 remains immediate failure. |
+| `bailGrace` | Time allowed to recover at the meter boundary. At zero the outcome resolves immediately. |
 | `manualMinSpeed` | Start threshold; an existing manual survives down to 70% of it. |
-| `manualDrift`, `manualControl` | Live manual pressure and up/down correction. |
+| `manualDrift`, `manualControl` | Manual drift and up/down correction. At the forward limit of a regular manual or the backward limit of a nose manual, the raised wheels land and the whole combo banks. Crossing the opposite limit bails. |
 | `manualCalm` | Live duration of pressure/noise easing after every manual entry. |
 | `manualFlickWindow` | Maximum interval between the two directional taps. |
 | `manualArmWindow` | **Manual Landing Buffer**, newly exposed from the former fixed 0.35 s constant: how long a completed airborne flick waits for touchdown. |

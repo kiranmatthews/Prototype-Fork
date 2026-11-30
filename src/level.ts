@@ -11440,14 +11440,19 @@ export class Level {
     // Keep the body at full size for the impact render interval, allowing
     // the gable and interpolated feet to reach the lid together before pop.
     if (crate.art) {
-      crate.mesh.visible = false;
-      const at = crate.box.getCenter(new THREE.Vector3());
-      this.crateEffects.emit(crate.art.kind, at, crate.art.size, crate.mesh.userData.groundBaseY ?? crate.box.min.y, false, crate.art.shell.material as THREE.MeshStandardMaterial);
+      this.shatterCrateArt(crate.art, crate.mesh, crate.box);
     } else this.pops.push({ obj: crate.mesh, t: 0.12 + (crate.carton ? CONST.fixedStep : 0) });
     if(force&&(crate.metal||crate.metalBounce||crate.bang||crate.nitroBang)){
       this.playCrateSound(crate,'crunch',.9,.65);const p=crate.mesh.position;
       puffs.burst('dustLandHeavy',p.x,p.y+.3,p.z,{surface:'metal',strength:1.4,count:8});
     }else this.playCrateSound(crate,Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8);
+  }
+
+  private shatterCrateArt(art: CrateArt, mesh: THREE.Mesh, box: THREE.Box3): void {
+    mesh.visible = false;
+    const at = box.getCenter(new THREE.Vector3());
+    this.crateEffects.emit(art.kind, at, art.size, mesh.userData.groundBaseY ?? box.min.y,
+      false, art.shell.material as THREE.MeshStandardMaterial);
   }
 
   private smashChaseHazard(object:THREE.Object3D,box:THREE.Box3):void {
@@ -11740,14 +11745,18 @@ export class Level {
     fruit = 0,
     masks = 0,
     points = 0,
+    impact: 'pop' | 'smash' = 'pop',
   ): void {
+    const firstHit = !cp.active;
     cp.active = true;
     Object.assign(cp, this.bankCheckpointSnapshot(cp.spawnPos, cratesBroken, fruit, masks, points));
     this.activeCheckpoint = cp;
-    cp.mesh.scale.setScalar(1);
-    // Preserve the original quiet scale-pop. Checkpoints do not explode,
-    // shed debris, or leave a floating marker in the world.
-    this.pops.push({ obj: cp.mesh, t: 0.12 });
+    if (firstHit && impact === 'smash' && cp.art) {
+      this.shatterCrateArt(cp.art, cp.mesh, cp.box);
+    } else if (firstHit) {
+      cp.mesh.scale.setScalar(1);
+      this.pops.push({ obj: cp.mesh, t: 0.12 });
+    }
     sfx.play("lifeGet", 0.8);
   }
 

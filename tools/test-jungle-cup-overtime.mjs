@@ -54,6 +54,25 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
   }
   assert.equal(manual.phase,'finishing');manual.stepFinish(.6,true,true);
   assert.equal(manual.phase,'judges');assert.equal(manual.runs[0].gameplayScore,1594);
+  for (const manualType of [1, -1]) {
+    place();
+    step(makeInput());
+    player.enterManual(manualType);
+    player.score(100, 'Kickflip');
+    const expected = player.points + player.comboPoints * player.comboMult;
+    const finalManual = fresh();
+    finalManual.stepRun(60, player.points, player.competitionComboActive);
+    assert.ok(finalManual.overtime);
+    const landingDirection = -manualType;
+    player.balance = landingDirection * .995;
+    player.balanceVel = landingDirection * 2;
+    step(makeInput());
+    assert.equal(player.points, expected);
+    assert.ok(finalManual.stepRun(CONST.fixedStep, player.points, player.competitionComboActive, player.competitionReadyToStop));
+    finalManual.stepFinish(.6, true, true);
+    assert.equal(finalManual.runs[0].gameplayScore, expected, 'judges missed the four-wheel landing');
+    assert.equal(finalManual.runs[0].bails, 0);
+  }
   // Bail at zero loses only the pending combo, includes the last bail, and
   // cannot respawn into another extension of the already-ended run.
   place();seedCombo();player.points=1234;

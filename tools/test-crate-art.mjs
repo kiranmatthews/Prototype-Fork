@@ -78,8 +78,10 @@ try {
   for (let i = 0; i < 200; i++) effects.update(1 / 60, world);
   assert.equal(effects.diagnostics.shards, 0); assert.equal(effects.diagnostics.bursts, 0); assert.equal(effects.diagnostics.drawCalls, 0);
   effects.emit('checkpoint', new THREE.Vector3(0, 1, 0), 1.6, 0);
-  assert.equal(effects.diagnostics.shards, 0, 'checkpoint emitted debris');
-  assert.equal(effects.diagnostics.bursts, 0, 'checkpoint emitted an explosion');
+  assert.ok(effects.diagnostics.shards > 0, 'checkpoint impact missed its wood fragments');
+  assert.equal(effects.diagnostics.bursts, 1, 'checkpoint impact missed its dust burst');
+  assert.ok(effects.vfx.particles.every(particle => particle.tile === 0 || particle.tile === 3),
+    'ordinary checkpoint smash used explosive effects');
   effects.dispose(); solids.dispose();
   assert.equal(sharedDisposed, false, 'disposing fragments destroyed their shared source asset');
   console.log(JSON.stringify({ pass: true, allSixFaces: true, settled, lifetimeAndPool: true, variants: report }, null, 2));

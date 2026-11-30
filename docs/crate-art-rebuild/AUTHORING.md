@@ -79,11 +79,11 @@ Nitro has no fuse. The whole assembled prop stays below 30,000 triangles.
 
 ## Checkpoint correction from the user
 
-Checkpoint crates do not explode and must not leave a 3D symbol. The earlier
-medallion proposal is rejected and removed. Preserve the original short
-scale-pop and existing banking/respawn behavior. No checkpoint debris, VFX
-blast, pedestal, floating medallion, or persistent world marker. The intact
-checkpoint uses the shared wood sculpt and painted C marking.
+The checkpoint uses the shared wood sculpt and painted C marking. Skating
+into it banks the checkpoint and plays the ordinary wood smash with its own
+painted pieces and impact dust. On-foot hits and checkpoint warps use the
+short scale-pop. The consumed crate leaves the space clear. Respawns use the
+banked snapshot.
 
 ## Metal correction from the user
 

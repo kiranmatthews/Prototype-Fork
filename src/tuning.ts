@@ -811,7 +811,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'How strongly you steer after jumping off the skateboard. Release the stick to carry your momentum, pull against travel to brake, or push sideways to turn. 0% carries the takeoff velocity. 25% gives gentle control and 100% responds fastest.',
   manualMinSpeed:
     'Minimum rolling speed to START a manual. An existing manual drops below 70% of this speed, allowing brief speed dips over slopes.',
-  manualDrift: 'How fast the manual balance needle runs away on its own (fought with up/down on the stick). Pegging it = bail.',
+  manualDrift: 'Speed at which manual balance drifts. At the boundary, tipping forward on a manual or backward on a nose manual lands and banks the combo. Tipping the other way bails.',
   manualControl: 'How hard up/down input fights the manual needle.',
   manualCalm: 'Seconds to smoothly bring in natural manual drift, edge pull and noise after EACH entry, including linked manuals. Full inward correction is always available. Reads live; 0 disables settling. Does not erase the retained needle or combo difficulty.',
   manualArmWindow: 'Seconds a completed mid-air manual flick waits for a supported landing. Manual Flick Window controls the gap between its two direction taps; this controls the later touchdown buffer.',

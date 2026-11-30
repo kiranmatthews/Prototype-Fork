@@ -1785,11 +1785,9 @@ export class UI {
     });
   }
 
-  // THPS balance meters. Grinds show the HORIZONTAL bar (left/right needle);
-  // manuals show the VERTICAL one (needle sinks toward the tail as you tip
-  // back, rises toward the nose tipping forward — push the stick up/down
-  // AGAINST it). bal in [-1, 1]; pegging either end is the bail. crit = the
-  // last-chance beat: the needle flashes.
+  // Grinds use the horizontal meter. On the vertical manual meter the
+  // needle rises toward the nose when tipping forward and drops toward
+  // the tail when tipping back. It flashes during the recovery window.
   updateBalance(
     meter: { mode: "grind" | "manual"; bal: number; crit: boolean } | null,
   ): void {

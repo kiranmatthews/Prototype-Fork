@@ -76,13 +76,28 @@ await withSkateRuntime(async ({THREE,server,scene,player:p,level,step,TUNING,CON
     assert.equal(p.balanceBoostT,0);assert.equal(p.uberTimer,0);
   }
   assert.ok(maxBalance<.65 && corrections>20,'controlled test did not actively balance');
-  // Manual and lip use the same immediate boundary rule, with the existing
-  // inward lip release still intentionally dropping into the transition.
-  for(const side of [-1,1]){
+  for(const manual of [1,-1]) for(const side of [-1,1]){
     p.respawn(level,true,true,{position:new THREE.Vector3(0,.1,10),heading:new THREE.Vector3(0,0,-1)});
     p.freeSkate=true;p.speed=12;p.groundHit=p.queryGround(level);p.pos.y=p.groundHit.y;p.rideNormal.copy(p.groundHit.normal);
-    p.enterManual(1);p.balance=side*.995;p.balanceVel=side;
-    step(makeInput());assert.equal(p.isBailing,true,'manual crossing retained a rescue buffer');
+    const banks=[];
+    p.onComboBank=amount=>banks.push(amount);
+    p.enterManual(manual);
+    p.score(100,'Kickflip');
+    const score=p.points, payout=p.comboPoints*p.comboMult;
+    assert.ok(p.comboMult>=2 && payout>0);
+    p.balance=side*.995;p.balanceVel=side;
+    step(makeInput());
+    const lands=manual===1 ? side<0 : side>0;
+    assert.equal(p.isBailing,!lands,'wrong manual wheel contact at the balance boundary');
+    assert.equal(p.manualing,0);
+    if(lands){
+      assert.equal(p.state,'ride');assert.ok(p.grounded && p.freeSkate);
+      assert.equal(p.comboMult,0);assert.equal(p.comboBalance,null);
+      assert.equal(p.points,score+payout);
+      for(let i=0;i<35;i++)step(makeInput());
+      assert.equal(p.points,score+payout,'manual landing paid twice');
+    }else assert.equal(p.points,score,'bail banked the pending manual');
+    assert.deepEqual(banks,lands?[payout]:[]);
   }
   level.buildVertRamp({t:'vertramp',p:[0,0,-50],len:16,w:3,rise:6,vkind:'half'});scene.updateMatrixWorld(true);
   const hp=level.halfpipes.at(-1);
