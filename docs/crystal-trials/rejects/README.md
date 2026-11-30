@@ -1,6 +1,8 @@
 # Preserved challenge attempts
 
-Each rejected layout remains playable. The rejects exit is open. Layout 0 preserves the original eight-station grid separately.
+The rejects corridor contains 88 distinct layouts and its exit is open on arrival. Its picker also offers the original eight-station grid as a separate 0 entry. The 12 promoted layouts appear in the numbered course. The original attempt data includes earlier revisions with the same number and title. [Current numbered lineup](../README.md)
+
+## Original revision notes
 
 | Attempt | Challenge | Reason for revision |
 |---|---|---|
@@ -31,7 +33,7 @@ Each rejected layout remains playable. The rejects exit is open. Layout 0 preser
 | 24-b | 24 / Rails, enemy, spring, rope and timed steps | The gate-clearance camera extended into the upper rope terrace and pushed its receiving platform out of frame. |
 
 
-The archive also preserves three complete collections.
+These were the three earlier collections used to assemble the historical corridor.
 
 | Attempts | Layouts | Reason for revision |
 |---|---|---|
@@ -39,4 +41,34 @@ The archive also preserves three complete collections.
 | 01-s–25-s | First skating studies | Each study isolated a single movement or short combination. |
 | 01-l–25-l | Previous linked skating sequences | The aligned sections repeated their approaches, and the raised finish terraces prevented foot access. |
 
-The phone picker offers 100 individual rejected layouts and the original eight-station grid. **All rejects** places the individual layouts in one corridor.
+## Retired numbered street challenges
+
+All 25 former numbered layouts are playable in the rejects corridor and individually in its picker.
+
+| Attempt | Street challenge |
+| --- | --- |
+| 01-st | Cross a hip onto a bent rail, then cut inside the split plaza. |
+| 02-st | Carve the drainage channel, clear the stair hip and land on the ferry. |
+| 03-st | Grind down the stair flight, switch rails above the trench and bank out. |
+| 04-st | Choose a crescent ledge, outrun two falling tongues and catch the cable. |
+| 05-st | Pump the linked bowls, cross the hip and land a kickflip off the high lip. |
+| 06-st | Drop past the swing, board the cross-ferry and pop onto the stair rail. |
+| 07-st | Catch a pulsing quay, cut across the split and grind the rising seawall. |
+| 08-st | Hit the switch for an inside grind, then carve the sluice into a rebound. |
+| 09-st | Thread two pendulums, cut behind the patrol and kickflip the return hip. |
+| 10-st | Drop onto a sagging cable, air into a landing bowl and split the far ledge. |
+| 11-st | Transfer between offset rails, cut inside the switch and clear the stairwell. |
+| 12-st | Rebound onto the high apron, catch the crest rail and dive onto a moving dock. |
+| 13-st | Ride the cable across the cut, beat the falling shelf and hip onto the upper fork. |
+| 14-st | Read the dock lights, transfer between rails and exit through the swinging bay. |
+| 15-st | Skirt the patrol, open the inside ledge and pop a kickflip over the stair cut. |
+| 16-st | Cross the bowl diagonally, take the ferry and spring onto the cable terrace. |
+| 17-st | Drop down the spillway, cut behind the patrol and carry the hip into offset rails. |
+| 18-st | Grind the curved parapet, land in the bowl, then clear the moving quay and hip. |
+| 19-st | Carry speed over two breakaways, open the short bridge and rebound uphill. |
+| 20-st | Choose the rail chord, cross two pendulums and kickflip from the inside ledge. |
+| 21-st | Hip onto the high line, change rails, carve below the patrol and cross the sluice. |
+| 22-st | Catch the moving dock, clear the lighted sills and thread a cable into the stairs. |
+| 23-st | Open the crate bridge, carve the falling tongue, then take the rail to a rebound. |
+| 24-st | Carve the bowl, dodge the sweep, transfer above the stairwell and flip the last hip. |
+| 25-st | Link a switch shortcut, pulsing dock, cable transfer, two spring beds and a kickflip. |

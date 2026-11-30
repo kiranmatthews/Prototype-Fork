@@ -3,13 +3,14 @@ import { CRYSTAL_TRIALS, trialOrigin } from '../src/levels/crystal-trials';
 
 /** Run the same pilot through the application's ordinary fixed-step loop. */
 export async function installCrystalTrialPilot(id) {
-  const trial = CRYSTAL_TRIALS.find(t => t.id === id);
-  const runCrystalTrial = trial?.line ? (await import('./crystal-street-pilot.mjs')).runStreet : trial?.skateLine
+  const g = window.__game, p = g.player, l = g.getLevel();
+  const index = g.selection?.kind === 'challenge' && g.selection.index !== undefined
+    ? g.selection.index : CRYSTAL_TRIALS.findIndex(t => t.id === id);
+  const trial = CRYSTAL_TRIALS[index];
+  if (!trial || trial.id !== id) throw Error('Unknown or mismatched trial');
+  const runCrystalTrial = trial.line ? (await import('./crystal-street-pilot.mjs')).runStreet : trial.skateLine
     ? (await import('./crystal-skate-pilot.mjs')).runSkateTrial
     : (id > 10 ? await import(`./crystal-trials-pilots/${id}.mjs`) : await import('./crystal-trials-pilot.mjs')).runCrystalTrial;
-  const g = window.__game, p = g.player, l = g.getLevel();
-  const index = CRYSTAL_TRIALS.findIndex(t => t.id === id);
-  if (index < 0) throw Error('Unknown trial');
   const report = window.crystalTrialReport = { id, frame: 0, done: false, failure: null, actions: [], evidence: [] };
   const r = { p, l, trial, report, lanePoint, source: g.getCurrentLevel().data, offset: g.trialOffset ?? trialOrigin(index),
     get frame() { return report.frame; } };

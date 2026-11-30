@@ -22,9 +22,10 @@ await withBlockworksRuntime(
     assert.equal(l.skateCollectathon.tokens.length, 25);
     assert.equal(l.checkpoints.length, 25);
     assert.equal(l.skateCollectathon.exitReady, false);
-    for (const [index, trial] of m.CRYSTAL_TRIALS.entries()) {
+    const origins = m.trialOrigins(m.REJECTED_STREETS);
+    for (const [index, trial] of m.REJECTED_STREETS.entries()) {
       const report = {},
-        offset = m.trialOrigin(index);
+        offset = origins[index];
       for (const input of runStreet(
         {
           p,
@@ -51,7 +52,7 @@ await withBlockworksRuntime(
   },
   {
     modulePath: '/src/levels/crystal-trials.ts',
-    source: (m) => m.CRYSTAL_TRIALS_LEVEL,
+    source: (m) => m.assembleTrialCourse('Archived street challenge routes', m.REJECTED_STREETS),
     levelId: 'crystal-trials',
     endlessDeaths: true,
   },

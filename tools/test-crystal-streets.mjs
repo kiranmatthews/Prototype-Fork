@@ -19,7 +19,7 @@ await withBlockworksRuntime(
     for (const course of [m.CRYSTAL_TRIALS_LEVEL, m.CRYSTAL_REJECTS_LEVEL])
       assert.ok(normalizeCustomLevelData(course), `Invalid ${course.name}`);
     for (const id of ids) {
-      const trial = m.CRYSTAL_TRIALS[id - 1],
+      const trial = m.REJECTED_STREETS[id - 1],
         data = m.trialLevel(trial);
       assert.ok(normalizeCustomLevelData(data));
       for (const mode of modes) {
@@ -122,7 +122,7 @@ await withBlockworksRuntime(
   },
   {
     modulePath: '/src/levels/crystal-trials.ts',
-    source: (m) => m.trialLevel(m.CRYSTAL_TRIALS[0]),
+    source: (m) => m.trialLevel(m.REJECTED_STREETS[0]),
     controlFrame: () => ({ x: 0, z: -1 }),
   },
 );
@@ -157,7 +157,7 @@ for (const id of [7, 8].filter((id) => ids.includes(id))) {
       } else {
         const pit = l.pitBoxes[0],
           centre = pit.getCenter(p.pos.clone());
-        const trial = r.sourceModule.CRYSTAL_TRIALS[id - 1];
+        const trial = r.sourceModule.REJECTED_STREETS[id - 1];
         const to = (target) =>
           r.until(
             () => r.distanceTo(target) < 0.5,
@@ -184,7 +184,7 @@ for (const id of [7, 8].filter((id) => ids.includes(id))) {
     },
     {
       modulePath: '/src/levels/crystal-trials.ts',
-      source: (m) => m.trialLevel(m.CRYSTAL_TRIALS[id - 1]),
+      source: (m) => m.trialLevel(m.REJECTED_STREETS[id - 1]),
       levelId: `street-recovery-${id}`,
       endlessDeaths: true,
       controlFrame: () => ({ x: 0, z: -1 }),

@@ -15131,3 +15131,9 @@ In a platforming course and a skate park, tipping forward from a manual or backw
 ## 30 November 2026 — Arrowless metal crate landings
 
 About 12 minutes from inspection to the MAX/native Chrome playtest (14:14–14:26 NZDT). Placed steel, steel revealed from an outline and both spent switches supported landings with zero upward velocity on foot and on the board, including with Jump held and after a checkpoint restore. Live switches rebounded once on activation. Metal arrow crates launched at 16 m/s, or 20 m/s with Jump held.
+
+## 30 November 2026 — Curated numbered crystal challenges
+
+Moved [the 12 selected layouts](crystal-trials/README.md) from rejects into the numbered course. The first archived 1, 2 and 3 retain their original geometry. The selection includes both number 1 titles, the two-launcher Nitro frames and 13 / Two climbing ropes. Switch, steps and bounce crate uses the revision whose steps become solid when the switch fires. All 25 former street challenges moved to the rejects course. The two pickers share one copy of each number-and-title combination.
+
+About 17 minutes from the selection request to the final native browser pass (14:16–14:33 NZDT). The main course registered all 12 crystals, retained them after a soft reset and opened the exit on the last pickup. The phone picker started both number 1 layouts independently. The rejects corridor loaded 88 crystals with its gate open.

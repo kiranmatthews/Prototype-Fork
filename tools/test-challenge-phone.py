@@ -20,7 +20,7 @@ with sync_playwright() as pw:
   return page.evaluate('''() => [...document.querySelectorAll('#challenge-menu button')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {text:e.textContent,x:r.x,y:r.y,w:r.width,h:r.height}})''')
  try:
   page.goto(url,wait_until='networkidle')
-  assert page.locator('#challenge-options button').count()>=9
+  assert page.locator('#challenge-options button').count()==12
   report['menuBytes']=sum(r['bytes'] for r in resources.values())
   page.screenshot(path=str(out/'menu-portrait.png'));report['portraitButtons']=bounds()
   page.locator('#challenge-play').tap()
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     const g=window.__game, level=g.getLevel(), p=g.player;
     const gate=g.getCurrentLevel().data.components.find(c=>c.t==='gate');
     level.skateCollectathon.collect(level.skateCollectathon.tokens[0].box);
-    const start=p.pos.clone().fromArray(gate.p);start.y+=.8;start.z+=13;
+    const start=p.pos.clone().fromArray(gate.p);start.y+=.15;start.z+=3;
     p.respawn(level,false,false,{position:start,heading:p.axisF.clone().set(0,0,-1)});
   }''')
   cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]})
@@ -93,7 +93,7 @@ with sync_playwright() as pw:
   page.locator('#challenge-tab').tap();page.locator('#challenge-course').tap()
   page.wait_for_function('window.__game.getCurrentLevel().id === "phone-challenge-all" && !window.__game.paused');frames(15)
   report['wholeCourseCrystals']=page.evaluate('window.__game.getLevel().skateCollectathon.tokens.length')
-  assert report['wholeCourseCrystals']==25
+  assert report['wholeCourseCrystals']==12
   page.screenshot(path=str(out/'whole-course.png'))
   # Start just before station 2 with the previous crystal already earned.
   # Bank its crate with normal skating input, then use the actual Retry button.
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
   try: page.wait_for_function('window.__game.getLevel().checkpoints[1].active',timeout=30000)
   finally: page.keyboard.up('ArrowUp');page.keyboard.up('Space')
   hint=page.locator('#challenge-hint').inner_text()
-  assert hint.startswith('2 · '),f'Checkpoint 2 announced {hint!r}'
+  assert hint.startswith('2 / Trampoline and high platform · '),f'Checkpoint 2 announced {hint!r}'
   page.locator('.tc-pause').tap()
   page.wait_for_function('window.__game.paused && !document.getElementById("challenge-menu").hidden')
   retry=page.locator('#challenge-retry').inner_text()
@@ -120,11 +120,11 @@ with sync_playwright() as pw:
   report['checkpointRetry']={'challenge':2,'crystals':1}
   page.locator('.tc-pause').tap();page.wait_for_function('window.__game.paused')
   page.locator('#reject-tab').tap();report['rejectChoices']=page.locator('#challenge-options button').count()
-  assert report['rejectChoices']==101,'Missing preserved layouts in the rejects picker'
+  assert report['rejectChoices']==89,'Unexpected rejects picker including the original grid'
   page.locator('#challenge-course').tap()
   page.wait_for_function('window.__game.getCurrentLevel().id === "phone-reject-all" && !window.__game.paused');frames(15)
   report['archiveCrystals']=page.evaluate('window.__game.getLevel().skateCollectathon.tokens.length')
-  assert report['archiveCrystals']==100,'The rejects course lost a preserved attempt'
+  assert report['archiveCrystals']==report['rejectChoices']-1,'The rejects corridor and picker disagree'
   assert page.evaluate('window.__game.getLevel().skateCollectathon.exitReady')
   page.screenshot(path=str(out/'whole-archive.png'))
   page.wait_for_load_state('networkidle')

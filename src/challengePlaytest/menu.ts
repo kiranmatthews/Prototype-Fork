@@ -1,6 +1,5 @@
 import './menu.css';
-import { CRYSTAL_TRIALS } from '../levels/crystal-trials';
-import { REJECTED_CRYSTAL_TRIALS } from '../levels/crystal-trials/rejects';
+import { CRYSTAL_TRIALS, REJECTED_CRYSTAL_TRIALS } from '../levels/crystal-trials';
 import type { PlaytestRuntime, PlaytestSelection } from './runtime';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -25,10 +24,11 @@ function refresh() {
   $('challenge-tab').setAttribute('aria-pressed', String(!reject));
   $('reject-tab').setAttribute('aria-pressed', String(reject));
   const list = $('challenge-options'); list.replaceChildren();
+  list.classList.toggle('named-layouts', !reject);
   const items = options();
   items.forEach((trial, i) => {
     const button = document.createElement('button');
-    button.textContent = 'attempt' in trial ? String(trial.attempt) : String(trial.id);
+    button.textContent = 'attempt' in trial ? String(trial.attempt) : trial.name;
     button.ariaLabel = trial.name;
     button.onclick = () => select(i);
     list.appendChild(button);

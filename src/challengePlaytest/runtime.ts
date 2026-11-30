@@ -20,8 +20,7 @@ import { releaseLostGraphicsResources } from '../lostGraphicsResources';
 import { afterPresentationPaint, presentationAssets, waitForPresentationGpu } from '../presentationLoading';
 import { sfx } from '../audio';
 import { puffs } from '../puffs';
-import { CRYSTAL_TRIALS, CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID, trialLevel } from '../levels/crystal-trials';
-import { REJECTED_CRYSTAL_TRIALS } from '../levels/crystal-trials/rejects';
+import { CRYSTAL_TRIALS, CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_CRYSTAL_TRIALS, REJECTED_GRID, trialLevel } from '../levels/crystal-trials';
 
 export interface PlaytestSelection { kind: 'challenge' | 'reject' | 'grid'; index?: number }
 export interface PlaytestRuntime {

@@ -1,42 +1,39 @@
 import type { CustomComponent, CustomLevelData } from '../level';
 import { addExitNitroSwitch, deck, type CrystalTrial } from './crystal-trials/types';
-import { TRIAL_01 } from './crystal-trials/01';
-import { TRIAL_02 } from './crystal-trials/02';
-import { TRIAL_03 } from './crystal-trials/03';
-import { TRIAL_04 } from './crystal-trials/04';
-import { TRIAL_05 } from './crystal-trials/05';
-import { TRIAL_06 } from './crystal-trials/06';
-import { TRIAL_07 } from './crystal-trials/07';
-import { TRIAL_08 } from './crystal-trials/08';
-import { TRIAL_09 } from './crystal-trials/09';
-import { TRIAL_10 } from './crystal-trials/10';
-import { TRIAL_11 } from './crystal-trials/11';
-import { TRIAL_12 } from './crystal-trials/12';
-import { TRIAL_13 } from './crystal-trials/13';
-import { TRIAL_14 } from './crystal-trials/14';
-import { TRIAL_15 } from './crystal-trials/15';
-import { TRIAL_16 } from './crystal-trials/16';
-import { TRIAL_17 } from './crystal-trials/17';
-import { TRIAL_18 } from './crystal-trials/18';
-import { TRIAL_19 } from './crystal-trials/19';
-import { TRIAL_20 } from './crystal-trials/20';
-import { TRIAL_21 } from './crystal-trials/21';
-import { TRIAL_22 } from './crystal-trials/22';
-import { TRIAL_23 } from './crystal-trials/23';
-import { TRIAL_24 } from './crystal-trials/24';
-import { TRIAL_25 } from './crystal-trials/25';
-import { REJECTED_CRYSTAL_TRIALS } from './crystal-trials/rejects';
+import { HISTORICAL_ATTEMPTS } from './crystal-trials/rejects';
+import { REJECTED_STREETS } from './crystal-trials/rejected-streets';
+export { REJECTED_STREETS };
 export { REJECTED_GRID } from './crystal-trials/rejected-grid';
 export { trialLevel } from './crystal-trials/types';
 
-export const CRYSTAL_TRIALS: CrystalTrial[] = [TRIAL_01, TRIAL_02, TRIAL_03, TRIAL_04, TRIAL_05, TRIAL_06, TRIAL_07, TRIAL_08, TRIAL_09, TRIAL_10, TRIAL_11, TRIAL_12, TRIAL_13, TRIAL_14, TRIAL_15, TRIAL_16, TRIAL_17, TRIAL_18, TRIAL_19, TRIAL_20, TRIAL_21, TRIAL_22, TRIAL_23, TRIAL_24, TRIAL_25];
+// This is the selected encounter order, including the two distinct number 1s.
+const selectedAttempts = [
+  '01-a', '02-a', '03-a', '06-p', '07-p', '08-p',
+  '04-p', '16-p', '20-p', '13-p', '05-p', '01-s',
+];
+export const CRYSTAL_TRIALS: CrystalTrial[] = selectedAttempts.map(key => {
+  const source = HISTORICAL_ATTEMPTS.find(trial => trial.attempt === key);
+  if (!source) throw new Error(`Missing crystal challenge ${key}`);
+  const { attempt, reason, ...layout } = source;
+  return layout;
+});
+
+const numberAndName = (trial: CrystalTrial) => `${trial.id}/${trial.name}`;
+const listed = new Set(CRYSTAL_TRIALS.map(numberAndName));
+export const REJECTED_CRYSTAL_TRIALS = [...HISTORICAL_ATTEMPTS, ...REJECTED_STREETS].filter(trial => {
+  const key = numberAndName(trial);
+  if (listed.has(key)) return false;
+  listed.add(key);
+  return true;
+});
+
 const stationSpan = (trial: CrystalTrial) => trial.skateLine
   ? Math.max(512, 224 - (trial.exit?.[2] ?? -288)) : 256;
-const originsFor = (trials: CrystalTrial[]) => {
+export const trialOrigins = (trials: CrystalTrial[]) => {
   let z = 0;
   return trials.map(trial => { const origin: [number, number, number] = [0, 0, z]; z -= stationSpan(trial); return origin; });
 };
-const origins = originsFor(CRYSTAL_TRIALS);
+const origins = trialOrigins(CRYSTAL_TRIALS);
 export const trialOrigin = (index: number): [number, number, number] => [...origins[index]];
 
 function placed(trial: CrystalTrial, index: number, offset: [number, number, number]): CustomComponent[] {
@@ -55,11 +52,11 @@ function placed(trial: CrystalTrial, index: number, offset: [number, number, num
   });
 }
 
-function assemble(name: string, trials: CrystalTrial[], archive = false): CustomLevelData {
-  const placements = originsFor(trials);
+export function assembleTrialCourse(name: string, trials: CrystalTrial[], archive = false): CustomLevelData {
+  const placements = trialOrigins(trials);
   const last = Math.max(0, trials.length - 1);
   const finishZ = placements[last][2] + (trials[last].exit?.[2] ?? -168) - 24;
-  const back = finishZ - 32, front = archive ? 96 : 160;
+  const back = finishZ - 32, front = trials[0].line ? 160 : 96;
   const components: CustomComponent[] = [
     deck('Continuous flat recovery floor', 0, -8, (front + back) / 2, 104, front - back, '#929e94'),
     { t: 'gate', nm: 'Exit after the final challenge', p: [0, -8, finishZ] },
@@ -88,7 +85,7 @@ function assemble(name: string, trials: CrystalTrial[], archive = false): Custom
   }
   components.push(...trials.flatMap((trial, index) => placed(trial, index, placements[index])));
   if (!archive) addExitNitroSwitch(components, [0, -8, finishZ]);
-  return { v: 1, name, spawn: [0, -7.85, archive ? 80 : 144], killY: -24, skatepark: false,
+  return { v: 1, name, spawn: [0, -7.85, front - 16], killY: -24, skatepark: false,
     alwaysSkate: false, crystalTrials: archive ? 'archive' : 'challenge',
     startWarpPad: false, hugeDropBail: false, sky: 'sunset',
     groups: trials.flatMap((trial, i) => [...new Set(trial.components.map(c => c.grp ?? 1))]
@@ -96,5 +93,5 @@ function assemble(name: string, trials: CrystalTrial[], archive = false): Custom
     components };
 }
 
-export const CRYSTAL_TRIALS_LEVEL = assemble('Numbered crystal challenges', CRYSTAL_TRIALS);
-export const CRYSTAL_REJECTS_LEVEL = assemble('Rejected challenge layouts', REJECTED_CRYSTAL_TRIALS, true);
+export const CRYSTAL_TRIALS_LEVEL = assembleTrialCourse('Numbered crystal challenges', CRYSTAL_TRIALS);
+export const CRYSTAL_REJECTS_LEVEL = assembleTrialCourse('Rejected challenge layouts', REJECTED_CRYSTAL_TRIALS, true);

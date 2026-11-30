@@ -3,7 +3,7 @@ import { REJECTED_PLATFORMING } from './rejected-platforming';
 import { REJECTED_SEQUENCES } from './rejected-sequences';
 import { REJECTED_SKATING } from './rejected-skating';
 
-/** Abandoned layouts remain playable and editable in the rejects stage. */
+/** Original attempts in encounter order, including the versions later selected for play. */
 const EARLY_REJECTS: RejectedCrystalTrial[] = [
   {
     "id": 1,
@@ -6351,4 +6351,4 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
   }
 ];
 
-export const REJECTED_CRYSTAL_TRIALS: RejectedCrystalTrial[] = [...EARLY_REJECTS, ...REJECTED_PLATFORMING, ...REJECTED_SKATING, ...REJECTED_SEQUENCES];
+export const HISTORICAL_ATTEMPTS: RejectedCrystalTrial[] = [...EARLY_REJECTS, ...REJECTED_PLATFORMING, ...REJECTED_SKATING, ...REJECTED_SEQUENCES];
