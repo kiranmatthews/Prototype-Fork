@@ -15887,27 +15887,19 @@ export class Player {
         }
         continue;
       }
+      if ((c.metal || c.bangUsed) && crateStompContacts.has(c) && !this.isBailing) {
+        // Placed steel, revealed steel and either spent switch support the
+        // same landing. Seat a body slam on the lid before sending its wave.
+        const slamming = this.slamActive;
+        this.standOnCrate(c);
+        if (slamming) this.slamImpact(level);
+        sfx.play('crateBounce', 0.45, 0.7);
+        continue;
+      }
       if (c.metal) {
-        // BLANK METAL: a slab. It never breaks, and — unlike its arrow-faced
-        // cousin and the '!' switch — it does not throw you either. Landing on
-        // one is landing on a lid: the drop stops dead and you are stood on
-        // top of it, which is the whole point of having a metal box that is
-        // not a bounce pad. Everything else it does is what any unbreakable
-        // box does: a headbutt from below is a hard stop, and running into the
-        // side at speed is a wall crash.
         if (crateTouch) {
           if (this.isBailing) {
             if (this.grounded) this.pushOutOfCrate(c.box); // a tumbling body: scenery
-          } else if (crateStompContacts.has(c)) {
-            if (this.slamActive) {
-              // Seat first so the shock origin is the lid contact. The metal
-              // survives; eligible crates below it still receive the wave.
-              this.standOnCrate(c);
-              this.slamImpact(level);
-            } else {
-              this.standOnCrate(c); // NO POP: the difference from every other lid
-            }
-            sfx.play('crateBounce', 0.45, 0.7); // a dull metal thud, not a boing
           } else if (crateBonkContacts.has(c)) {
             this.vVel = Math.min(this.vVel, -1);
           } else if (this.state === 'grind') {
@@ -15928,10 +15920,9 @@ export class Player {
       }
       if (c.bang || c.nitroBang) {
         // '!' SWITCH, either colour: any real hit fires it — spin, stomp,
-        // headbutt, slide, or a grind-through. It stays solid (bounce off the
-        // lid like a box that refuses to break) and never counts toward the
-        // tally. The green one is the same box with a different charge: it
-        // sets off every nitro instead of materializing outlines.
+        // headbutt, slide, or a grind-through. Stomping a live switch gives
+        // its activation rebound. Later stomps land on the spent metal lid.
+        // The green switch sets off every Nitro. Neither switch is counted.
         if (this.spinHitsCrate(level, c)) {
           level.triggerBang(c);
         } else if (crateTouch) {

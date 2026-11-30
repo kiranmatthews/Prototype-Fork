@@ -15127,3 +15127,7 @@ Merged the crystal research history into main. The [placement rules](CRYSTAL_DES
 About 10 minutes from first inspection to the MAX/native Chrome playtest (13:50–14:00 NZDT). A slow steered hit, a fast coast, a grind and an on-foot spin each broke ordinary wood into 22 matching painted pieces with impact dust. A skating checkpoint hit produced its own 14-piece fracture and banked once.
 
 In a platforming course and a skate park, tipping forward from a manual or backward from a nose manual put the rider on four wheels and banked a 400-point combo exactly once. Tipping past the loaded axle in either trick bailed and lost the pending points.
+
+## 30 November 2026 — Arrowless metal crate landings
+
+About 12 minutes from inspection to the MAX/native Chrome playtest (14:14–14:26 NZDT). Placed steel, steel revealed from an outline and both spent switches supported landings with zero upward velocity on foot and on the board, including with Jump held and after a checkpoint restore. Live switches rebounded once on activation. Metal arrow crates launched at 16 m/s, or 20 m/s with Jump held.

@@ -319,6 +319,58 @@ try {
     assert.equal(f.player.grindExitAir, false, "Metal landing left grind-exit air stale");
   }
 
+  // All four ways to get an arrowless metal lid use the same landing,
+  // including after the switches and their outlines return from a checkpoint.
+  {
+    const scene = new THREE.Scene();
+    const data = {
+      ...towerData(),
+      components: [
+        { t: "platform", p: [0, -.5, 0], s: [32, 1, 24] },
+        { t: "crate", kind: "metal", p: [-9, 0, 0] },
+        { t: "crate", kind: "metal", p: [-3, 0, 0], outline: true },
+        { t: "crate", kind: "bang", p: [3, 0, 0] },
+        { t: "crate", kind: "nitrobang", p: [9, 0, 0] },
+        { t: "checkpoint", p: [0, 0, 7] },
+        { t: "gate", p: [0, 0, -8] },
+      ],
+    };
+    const level = new Level(scene, { id: "arrowless-metal", name: data.name, data });
+    fixtures.push(level);
+    const player = new Player(scene);
+    player.respawn(level, true);
+    const [plain, outline, bang, nitroBang] = level.crates;
+    prepareTopContact(player, outline);
+    player.collide(level);
+    assert.ok(outline.pending && player.vVel < 0, "unrevealed outline caught a landing");
+    for (const crate of [bang, nitroBang]) {
+      prepareTopContact(player, crate);
+      player.collide(level);
+      assert.equal(crate.bangUsed, true, "stomp missed the live switch");
+      assert.equal(player.vVel, TUNING.crateBounce, "first switch activation lost its rebound");
+    }
+    assert.equal(outline.pending, false);
+    level.activateCheckpoint(level.checkpoints[0], 0);
+    for (const skate of [false, true]) for (const jumpHeld of [false, true]) {
+      player.respawn(level);
+      assert.ok(!outline.pending && bang.bangUsed && nitroBang.bangUsed);
+      for (const crate of [plain, outline, bang, nitroBang]) {
+        prepareTopContact(player, crate, { skate });
+        player.rawInput = makeInput({ jumpHeld });
+        player.collide(level);
+        assert.equal(player.vVel, 0, `arrowless ${crate.art.kind} launched the player`);
+        assert.equal(player.crateFloor, crate);
+        for (let i = 0; i < 6; i++) {
+          player.step(dt, makeInput({ jumpHeld }), level);
+          level.update(dt);
+        }
+        assert.ok(player.grounded && player.state === "ride", "metal lid did not hold the landing");
+        assert.equal(player.crateFloor, crate);
+        assert.ok(crate.alive);
+      }
+    }
+  }
+
   // A fast fall may miss a crate's top, land on terrain below, then enter
   // collide() as Ride in the same fixed step. A stale previous-foot sample
   // must not retroactively turn that terrain landing into a full-crate upward

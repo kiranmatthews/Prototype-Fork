@@ -58,7 +58,7 @@ The companion file contains the underlying maps, comparisons, campaign audits an
 | `wood`, `mystery` | Breakable supports, stepping stones and rewards. Put the target where the player can see why preserving or breaking its support matters. |
 | `multihit` | A repeatable payout and a support with a finite number of uses. Pair it with a target at a height the remaining support can reach. |
 | `bouncy`, `metalbounce` | A breakable or permanent launcher. Holding Jump at contact gives more height. Check the target against head reach and feet reach separately (XV.2). |
-| `metal` | Permanent, uncounted footing and structural blocks. |
+| `metal` | Permanent, uncounted footing. Landing on an arrowless metal lid stops the fall, including when holding Jump. This applies to placed crates, revealed metal outlines and both spent `!` switches. A stomp on a live switch gives its one-time activation rebound. |
 | `life`, `mask` | Reward a risk or supply protection. Play mode determines how life pickups affect the counter. |
 | `checkpoint` | A restart for the section the player is about to retry. Place on stable ground (VI.1). |
 | `tnt`, `nitro` | Timed and contact explosives. They can remove crates, chain into other explosives or shape a rail puzzle (V, XV.7, XVI.10). |
