@@ -792,7 +792,7 @@ const CRATE_CONTACT_SHIFT = new THREE.Vector3();
 const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 // Procedural bail recovery: the physical ragdoll owns the impact/bounces, then
 // stable ground hands the final beat to a shoulder-roll and moving stand-up.
-const BAIL_RECOVER_TIME = 0.72;
+const BAIL_RECOVER_TIME = 0.62;
 const BAIL_STABLE_TIME = 0.08;
 const BAIL_RECOVER_START_SPEED = 2.8;
 const BAIL_MOVE_START = 0.18;
@@ -6067,7 +6067,7 @@ export class Player {
         this.bailFallAge = 0;
         this.bailMinimumFallTime = .46;
         this.startRagdoll(stagger.pitch > 0 ? 'back' : 'forward', stagger.side, this.riderG ?? this.bodyGroup, true,
-          Player.RAG_WORLD_SPIN.set(dir.z * 6, 0, -dir.x * 6).multiplyScalar(TUNING.ragSpin));
+          Player.RAG_WORLD_SPIN.set(-dir.z, 0, dir.x).multiplyScalar(6 * stagger.pitch * TUNING.ragSpin));
       }
     }
     if (this.bailDownT > 0 && !this.bailStagger.active && this.state !== 'dead' && this.state !== 'gameover') {
@@ -6138,7 +6138,7 @@ export class Player {
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         this.bailFallAge >= this.bailMinimumFallTime &&
-        this.bailFallPose.readyForRecovery(this.bailFallAge) &&
+        (!this.bailBalanceFall || this.bailHasFallen || this.bailFallAge >= .78) &&
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
         (this.bailDownT <= recoverDuration + 1e-6 ||
           Math.abs(this.speed) <= BAIL_RECOVER_START_SPEED);
@@ -10911,7 +10911,7 @@ export class Player {
     this.bailResponse.impact(impact, preparation);
     this.bailKnockdown.impact(impact, normal.y < .35);
     if (this.bailKnockdown.strength > 0)
-      this.bailRecoverDuration = Math.max(this.bailRecoverDuration, BAIL_RECOVER_TIME + .4 * this.bailKnockdown.strength);
+      this.bailRecoverDuration = Math.max(this.bailRecoverDuration, BAIL_RECOVER_TIME + .5 * this.bailKnockdown.strength);
     const contact = this.sampleRagdollContact(normal);
     const spin = this.ragdollWorldSpin(Player.RAG_WORLD_SPIN);
     resolveBailImpactSpin(spin, travel, impulse, normal, contact, this.ragQ, TUNING.ragSpin);
@@ -13521,6 +13521,7 @@ export class Player {
     // its old fixed value only covered the fixed clock, and the last beat of
     // a longer, still-moving knockdown must not slide unprotected into a nitro.
     this.captureWipeoutVelocity(BAIL_V);
+    const entryX = BAIL_V.x, entryZ = BAIL_V.z;
     const entryPlanar = BAIL_V.length();
     const bailDuration =
       (CONST.bailDownTime + Math.min(0.9, entryPlanar * 0.035)) *
@@ -13537,7 +13538,7 @@ export class Player {
     if (cause === 'wall' || cause === 'landing') {
       this.bailKnockdown.impact(impact, cause === 'wall');
       if (this.bailKnockdown.strength > 0)
-        this.bailRecoverDuration = BAIL_RECOVER_TIME + .4 * this.bailKnockdown.strength;
+        this.bailRecoverDuration = BAIL_RECOVER_TIME + .5 * this.bailKnockdown.strength;
     }
     this.invulnTimer = Math.max(CONST.maskInvuln, this.bailDownT + 0.15);
     this.invulnSilent = true; // the ragdoll IS the indicator — no alpha flash
@@ -13554,9 +13555,11 @@ export class Player {
       this.bailBalanceFall = true;
       const kind = manualFailure ? balanceSign > 0 ? 'back' : 'forward' : 'side';
       if (manualFailure) {
-        // The feet lose the deck in the opposite direction. A modest away
-        // drift keeps the backward spill readable while the deck shoots out.
-        this.redirectBailVelocity(BAIL_V.set(fallX, 0, fallZ).multiplyScalar(2.2 + Math.min(24, entryPlanar) * .06));
+        // The feet slip relative to a moving deck. Preserve the rider's world
+        // travel even when the shoulders tip backward over the rear wheels.
+        const slip = Math.min(1.15, entryPlanar * .12);
+        this.redirectBailVelocity(BAIL_V.set(entryX * TUNING.bailSpeedKeep + fallX * slip,
+          this.vVel, entryZ * TUNING.bailSpeedKeep + fallZ * slip));
       }
       this.bailMotion.reset();
       const canStepOff = manualFailure && hadBoard && !masked && this.grounded && this.state === 'ride' &&
@@ -13565,7 +13568,7 @@ export class Player {
       if (canStepOff) {
         this.ragActive = false;
         this.bailDownT = BAIL_STAGGER_SECONDS;
-        this.bailStagger.begin(fallX, fallZ, balanceSign);
+        this.bailStagger.begin(travelX, travelZ, balanceSign);
       } else {
         const rate = (7.3 + Math.random() * 1.4 + Math.min(24, entryPlanar) * .035) * TUNING.ragSpin;
         // World-space fall direction is independent of control-axis handedness,
@@ -13581,8 +13584,9 @@ export class Player {
     if (hadBoard && !masked) {
       this.throwBoard();
       if (manualFailure && this.looseBoard) {
-        const slipSpeed = 9 + entryPlanar * .6;
-        this.flyBoardVel.set(-fallX * slipSpeed, 1.6, -fallZ * slipSpeed);
+        const separation = 4 + Math.min(24, entryPlanar) * .25;
+        this.flyBoardVel.set(this.axisF.x * this.speed - fallX * separation, 1.6,
+          this.axisF.z * this.speed - fallZ * separation);
         this.flyBoardAng.set((Math.random() - .5) * 4, -balanceSign * 18, (Math.random() - .5) * 4);
       }
       // The deck is over THERE. You get up on your feet and walk (or hold X
@@ -13642,10 +13646,8 @@ export class Player {
           ? this.ragAngVel.z
           : Math.sin(this.ragSeedA);
     this.bailRecoverSide = (shoulder >= 0 ? 1 : -1) as -1 | 1;
-    this.bailFallPose.begin(this.ragSeedA, this.bailRecoverSide,
-      this.bailBalanceFall ? this.ragQ : undefined,
-      this.bailBalanceFall ? this.ragdollWorldSpin(Player.RAG_WORLD_SPIN) : undefined,
-      this.bailBalanceFall ? this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP : undefined);
+    if (this.state !== 'dead') this.bailFallPose.begin(this.ragSeedA, this.bailRecoverSide,
+      this.ragQ, this.bailRecoveryMomentum, this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP, this.bailBalanceFall);
   }
 
   private captureRagdollPose(poseSource: THREE.Object3D, preserveTranslation: boolean): void {
@@ -25209,13 +25211,15 @@ export class Player {
     if (batchBailDeformations) this.playerAnimationBridge.beginDeformationBatch();
     if (this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive)
       this.bailFallPose.apply(this.ragdollPoseJoints(), this.bailFallAge,
-        this.bailRecoverT < 0 ? -1 : this.bailRecoverT / Math.max(.05, this.bailRecoverDuration));
+        this.bailRecoverT < 0 ? -1 : this.bailRecoverT / Math.max(.05, this.bailRecoverDuration),
+        dt, this.bailKnockdown.strength, this.grounded && this.ragActive && this.groundHit ? this.ragImpactPose.patch.weights : undefined);
     // An intact spring rig owns secondary motion AFTER editable clips, so a
     // saved Bail clip cannot erase its wrists/elbows/head follow-through. It
     // fades before the planted recovery contacts take the body's weight.
     if (this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive) {
       const weight = Math.min(2, Math.max(0, TUNING.ragFlail)) * this.ragBlend *
-        (1 - THREE.MathUtils.smoothstep(this.bailRecoveryPose, 0, .32)) * (1 - .62 * this.bailFallPose.weight);
+        (1 - THREE.MathUtils.smoothstep(this.bailRecoveryPose, 0, .32)) *
+        (1 - (.22 + .40 * this.bailKnockdown.strength) * this.bailFallPose.weight);
       this.bailMotion.prepareHinge(3, this.elbowL, weight);
       this.bailMotion.prepareHinge(6, this.elbowR, weight);
       this.bailMotion.prepareHinge(9, this.kneeL, weight);

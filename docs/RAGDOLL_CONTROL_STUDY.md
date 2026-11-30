@@ -1,8 +1,16 @@
 # Skater balance, impacts and recovery
 
+## Ordinary skating spills
+
+A rear-manual rider tips behind the deck while both can still travel forward. A nose-manual rider pitches ahead of a board that drops behind. The rider retains a share of the incoming world velocity. The ejected board's speed is relative to the rider. During the fall the near hip and knee fold first. Contact pressure bends the supporting elbow while the other arm can stay clear. A hard impact can still settle into the authored laid-out pose.
+
+Recovery on a supported deck begins after the fall, subject to speed and impact severity. The earlier version also waited for the prerecorded collapse to reach a particular animation frame. Across six matched trials that entered a rear manual at 12 m/s with three seeds and two headings, control returned on simulation tick 65. The previous release took 83–87 ticks. The free leg and the head can finish settling after the player regains control. These runs use the 60 Hz simulation and no recovery button presses.
+
 ## Source study and reuse
 
 The project owner authorized study of the NaturalMotion implementation and explicitly prohibited verbatim reuse of any NaturalMotion code. The game changes are independently written TypeScript. The controller uses Prototype-Fork’s rider, fixed-step collisions, joint springs, and inverse kinematics. The study used a pinned community archive of Morpheme Runtime 5.2 with Euphoria behavior modules. The archive carries NaturalMotion’s rights notice. Endorphin Learning Edition was a separate animation authoring product. [Archive revision](https://github.com/CoolMiddleware/NaturalMotion-MorphemeRuntime-5.2/tree/fd7601312486e4b68c6be039c9c79a09a2e34063) · [Source notice](https://github.com/CoolMiddleware/NaturalMotion-MorphemeRuntime-5.2/blob/fd7601312486e4b68c6be039c9c79a09a2e34063/morpheme/SDK/euphoriaCore/include/euphoria/erBody.h#L1-L9) · [Endorphin Learning Edition announcement](https://www.awn.com/news/endorphin-25-learning-edition-now-available)
+
+For studying GTA IV falls, Delirium's Playroom and SDK list PC builds 1.2.0.59 and 1.0.8.0 and the original Xbox 360 disc. Its loader does not support PS3 disc images. Gameplay recorded from a PS3 can still supply a visual reference for contact order, timing and recovery. This iteration used Prototype-Fork playback. [Delirium compatibility](https://github.com/PVCPC/delirium-physics#readme)
 
 | Observation from the implementation | Independent decision for this game | Source |
 | --- | --- | --- |

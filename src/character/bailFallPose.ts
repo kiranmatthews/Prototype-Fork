@@ -1,73 +1,96 @@
-import { Quaternion, Vector3, MathUtils, type Object3D } from 'three';
+import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three';
 import { QUATERNIUS_DEATH_DURATION, QUATERNIUS_DEATH_ROTATION_KEYS } from '../animation/quaterniusDeath.generated';
 
-// Match the existing impact-joint order, followed by the articulated chest
-// and neck. Root translation and pelvis rotation remain physics-owned.
+// Same anatomical order as the contact solver, then chest and neck.
 const channels = ['spine', 'head', 'shoulderRight', 'elbowRight', 'wristRight',
   'shoulderLeft', 'elbowLeft', 'wristLeft', 'hipRight', 'kneeRight', 'ankleRight',
   'hipLeft', 'kneeLeft', 'ankleLeft', 'chest', 'neck'] as const;
 const reflected = [0, 1, 5, 6, 7, 2, 3, 4, 11, 12, 13, 8, 9, 10, 14, 15];
 const tracks = channels.map(id => QUATERNIUS_DEATH_ROTATION_KEYS[id]);
-const collapseAngles = Float64Array.from(QUATERNIUS_DEATH_ROTATION_KEYS.hips, ([, q]) =>
-  Math.max(0, -Math.atan2(2 * (q[1] * q[2] + q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[2] * q[2])) - .1));
-const smooth = (t: number) => { const u = MathUtils.clamp(t, 0, 1); return u * u * u * (10 + u * (-15 + 6 * u)); };
+const smooth = (x: number, a: number, b: number) => MathUtils.smootherstep(x, a, b);
 
-/** Contact death supplies a coordinated collapse, not independent flailing.
- * Reuse its actual CC0 joint samples: folded knees, curved spine, reaching
- * arms and delayed head. The live ragdoll still owns direction and travel.
- * Mirroring and a small clock variation retain different silhouettes. */
+/** The side going down folds and reaches first. A palm folds at the elbow
+ * under load, the free leg follows, and the head trails the rib cage.
+ * The coordinated laid-out pose also provides a resting shape for hard hits. */
 export class BailFallPose {
   weight = 0;
-  time = 0;
   private rate = 2.4;
-  private mirror = false;
-  private readonly q = new Quaternion();
-  private readonly next = new Quaternion();
-  private readonly entry = new Quaternion();
-  private readonly target = new Quaternion();
+  private side = 1;
+  private forward = 0;
+  private lateral = 0;
+  private lead = 0;
+  private guided = false;
+  private heavy = 0;
+  private readonly armLoad = [0, 0];
+  private readonly legLoad = [0, 0];
   private readonly axis = new Vector3();
   private readonly direction = new Vector3();
   private readonly up = new Vector3();
-  private collapse = false;
-  private remaining = 0;
+  private readonly normal = new Vector3();
+  private readonly q = new Quaternion();
+  private readonly next = new Quaternion();
+  private readonly angles = new Euler();
+  private readonly target = new Quaternion();
+  private readonly targets = new Float64Array(channels.length * 3);
   private readonly applied = new Array<Object3D | null>(channels.length).fill(null);
   private readonly baseline = new Float64Array(channels.length * 4);
 
-  begin(seed: number, side: number, orientation?: Quaternion, spin?: Vector3, normal?: Vector3): void {
-    this.time = this.weight = 0;
+  begin(seed: number, side: number, orientation: Quaternion, spin: Vector3, normal: Vector3, guide: boolean): void {
+    this.weight = this.heavy = 0;
+    this.armLoad.fill(0); this.legLoad.fill(0);
     this.rate = 2.4 + .2 * Math.sin(seed);
-    this.mirror = side < 0;
-    this.collapse = !!(orientation && spin && normal);
-    if (orientation && spin && normal) {
-      this.entry.copy(orientation);
-      this.axis.copy(spin).projectOnPlane(normal).normalize();
-      this.direction.crossVectors(this.axis, normal);
-      this.up.set(0, 1, 0).applyQuaternion(orientation);
-      const initial = Math.atan2(this.up.dot(this.direction), this.up.dot(normal));
-      this.remaining = MathUtils.clamp(Math.PI / 2 - initial, .3, 2.2);
-    }
+    this.side = side;
+    this.normal.copy(normal).normalize();
+    this.axis.copy(spin).projectOnPlane(this.normal);
+    this.guided = guide && this.axis.lengthSq() > .01;
+    this.axis.normalize();
+    this.direction.crossVectors(this.axis, this.normal).applyQuaternion(this.q.copy(orientation).invert());
+    this.forward = this.direction.z;
+    this.lateral = this.direction.x;
+    this.lead = MathUtils.clamp(this.lateral * 1.8 + side * .52, -1, 1);
   }
 
-  readyForRecovery(age: number): boolean { return age * this.rate >= 1.7; }
-
-  /** A lost balance first gives at the knees, then tips. Guide that supported
-   * fall with the source pelvis timing while retaining the actual fall axis,
-   * contact spin and travel. Flight and later rolls have no authored torque. */
+  /** A lost edge leaves the centre of mass outside the feet. Help gravity
+   * finish tipping it if shoe friction arrests the opening spin. A faster
+   * incoming fall keeps its speed and ground contacts own the ensuing roll. */
   steerSupported(spin: Vector3, orientation: Quaternion, age: number, dt: number): void {
-    if (!this.collapse) return;
-    const time = age * this.rate, weight = smooth(age / .08) * (1 - smooth((time - 1.2) / .5));
-    if (weight <= 0) return;
-    const frame = Math.min(71.999, time / QUATERNIUS_DEATH_DURATION * 72), a = Math.floor(frame), mix = frame - a;
-    const scale = this.remaining / collapseAngles[72];
-    const angle = (collapseAngles[a] + (collapseAngles[a + 1] - collapseAngles[a]) * mix) * scale;
-    const rate = (collapseAngles[a + 1] - collapseAngles[a]) * 72 / QUATERNIUS_DEATH_DURATION * this.rate * scale;
-    this.target.setFromAxisAngle(this.axis, angle).multiply(this.entry);
-    this.next.copy(orientation).invert(); this.target.multiply(this.next).normalize();
-    if (this.target.w < 0) this.target.set(-this.target.x, -this.target.y, -this.target.z, -this.target.w);
-    const sine = Math.hypot(this.target.x, this.target.y, this.target.z);
-    const error = (this.target.x * this.axis.x + this.target.y * this.axis.y + this.target.z * this.axis.z) *
-      (sine > 1e-8 ? 2 * Math.atan2(sine, this.target.w) / sine : 2);
-    spin.addScaledVector(this.axis, (100 * error + 18 * (rate - spin.dot(this.axis))) * dt * weight);
+    if (!this.guided || age >= .55) return;
+    const vertical = this.up.set(0, 1, 0).applyQuaternion(orientation).dot(this.normal);
+    if (vertical < .35) { this.guided = false; return; }
+    const tipRate = Math.sqrt(13 + 18 * Math.max(0, 1 - vertical));
+    spin.addScaledVector(this.axis, Math.max(0, tipRate - spin.dot(this.axis)) * (1 - Math.exp(-15 * dt)));
+  }
+
+  private aim(joint: number, pitch: number, yaw = 0, roll = 0): void {
+    const i = joint * 3;
+    this.targets[i] = pitch; this.targets[i + 1] = yaw; this.targets[i + 2] = roll;
+  }
+
+  private shape(age: number): void {
+    const tuck = smooth(age, .055, .24), shoulders = smooth(age, .02, .17);
+    const turn = this.lead * tuck, front = Math.max(0, this.forward), back = Math.max(0, -this.forward);
+    this.aim(0, .19 + (.24 + .19 * back) * tuck, .13 * turn, -.26 * this.lateral * tuck);
+    this.aim(14, .10 + (.22 + .18 * front) * tuck, .23 * turn, -.19 * this.lateral * tuck);
+    this.aim(15, .11 + .22 * back * tuck - .32 * front * smooth(age, .10, .30), -.16 * turn);
+    this.aim(1, .05 + .19 * back * smooth(age, .10, .28), -.08 * turn, .14 * this.lateral * tuck);
+    for (let i = 0; i < 2; i++) {
+      const sign = i === 0 ? -1 : 1, lead = (1 + sign * this.lead) * .5;
+      const arm = 2 + 3 * i, leg = 8 + 3 * i;
+      const reach = shoulders * (.25 + .75 * lead);
+      const catchArm = this.armLoad[i], catchLeg = this.legLoad[i];
+      const fold = smooth(age, .015 + .09 * (1 - lead), .18 + .16 * (1 - lead));
+      // One shoe draws up under the hip while the trailing leg extends.
+      this.aim(leg, -.14 - fold * (1.12 * lead + .32 * back) + .43 * (1 - lead) * tuck - .22 * catchLeg,
+        .18 * sign * lead * tuck, sign * (.09 + .27 * fold));
+      this.aim(leg + 1, .15 + fold * (.27 + 1.38 * lead) + .34 * catchLeg);
+      this.aim(leg + 2, -.12 - .25 * lead * fold + .16 * (1 - lead) * tuck);
+      // Reach in front of a face-first fall, behind a backward slip. The
+      // unloaded arm sweeps across the body as a counterweight.
+      this.aim(arm, -.22 - 1.03 * this.forward * reach - .52 * (1 - lead) * tuck,
+        -sign * .32 * (1 - lead) * tuck, sign * (.18 + .96 * reach + .23 * catchArm));
+      this.aim(arm + 1, -.38 - .94 * (1 - lead) * shoulders + .20 * reach - .82 * catchArm);
+      this.aim(arm + 2, .23 * reach - .29 * catchArm, .15 * sign * reach);
+    }
   }
 
   restore(): void {
@@ -77,26 +100,33 @@ export class BailFallPose {
     }
   }
 
-  apply(joints: readonly (Object3D | null)[], age: number, recoveryPhase: number): void {
-    // Continue the outgoing authored velocity while the get-up takes over;
-    // freezing this clock at entry would abruptly stop the head/shoulders.
-    this.time = Math.min(QUATERNIUS_DEATH_DURATION, age * this.rate);
-    this.weight = smooth(age / .12) * (1 - smooth(Math.max(0, recoveryPhase) / .6));
-    // Native source keys share one 30-Hz clock; one index serves every joint.
-    const frame = this.time / QUATERNIUS_DEATH_DURATION * 72;
+  apply(joints: readonly (Object3D | null)[], age: number, recoveryPhase: number, dt: number,
+    severity: number, support?: ArrayLike<number>): void {
+    const follow = 1 - Math.exp(-16 * dt);
+    for (let i = 0; i < 2; i++) {
+      this.armLoad[i] += ((support?.[2 + i] ?? 0) - this.armLoad[i]) * follow;
+      this.legLoad[i] += ((support?.[4 + i] ?? 0) - this.legLoad[i]) * follow;
+    }
+    this.heavy += (severity - this.heavy) * follow;
+    this.weight = smooth(age, 0, .12) * (1 - smooth(Math.max(0, recoveryPhase), 0, .6));
+    this.shape(age);
+    const frame = Math.min(72, age * this.rate * 72 / QUATERNIUS_DEATH_DURATION);
     const a = Math.min(71, Math.floor(frame)), mix = frame - a;
+    // Retain some coordinated chest/neck motion. Give a heavy knockdown the
+    // full resting shape as it settles. Ordinary limbs stay free to yield.
+    const authored = .16 + .84 * smooth(this.heavy, 0, .8);
     for (let i = 0; i < channels.length; i++) {
       const node = joints[i];
       if (!node) continue;
       this.applied[i] = node; node.quaternion.toArray(this.baseline, i * 4);
-      // The get-up adds chest/neck curl after this layer, even after source
-      // weight reaches zero. Keep restoring their base until the bail ends.
       if (this.weight <= 0) continue;
-      const keys = tracks[this.mirror ? reflected[i] : i];
+      const keys = tracks[this.side < 0 ? reflected[i] : i];
       this.q.fromArray(keys[a][1]); this.next.fromArray(keys[a + 1][1]);
       this.q.slerp(this.next, mix).normalize();
-      if (this.mirror) { this.q.y = -this.q.y; this.q.z = -this.q.z; }
-      node.quaternion.slerp(this.q, this.weight);
+      if (this.side < 0) { this.q.y = -this.q.y; this.q.z = -this.q.z; }
+      const j = i * 3;
+      this.target.setFromEuler(this.angles.set(this.targets[j], this.targets[j + 1], this.targets[j + 2]));
+      node.quaternion.slerp(this.target.slerp(this.q, authored), this.weight);
     }
   }
 }

@@ -33,8 +33,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
       const direction=top.dot(fall);assert.ok(direction>1,`body spun away from lost balance: ${mode}/${needle}/${stance}: ${direction}`);
       let boardDot=null,bodyDot=null;
       if(mode){
-        boardDot=p.flyBoardVel.dot(fall);bodyDot=travel.copy(p.axisF).multiplyScalar(p.speed).dot(fall);
-        assert.ok(boardDot < -8 && bodyDot>.5,`manual body/deck failed to separate: ${bodyDot}/${boardDot}`);
+        boardDot=p.flyBoardVel.dot(fall);bodyDot=p.axisF.dot(fall)*p.speed;
+        assert.ok(p.axisF.dot(travel)*p.speed>2,'the rider reversed world travel when the wheels slipped');
+        assert.ok(bodyDot-boardDot>5,`manual body/deck failed to separate: ${bodyDot}/${boardDot}`);
       }
       let minUp=1,peakFall=0,recoveryAt=null,fallenAtRecovery=false,afterRiseFrames=0,recoilAfter=0,firstFree=null,maxAfterFreeTurn=0;
       const previous=new THREE.Quaternion(),current=new THREE.Quaternion();p.riderG.getWorldQuaternion(previous).normalize();
@@ -50,7 +51,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
       }
       assert.ok(recoveryAt>=.45 && fallenAtRecovery,`recovered without a full fall: ${mode}/${needle}/${heading}/${stance}/${seed0}: ${recoveryAt}/${minUp}`);
       assert.ok(peakFall>.35,`visible body did not fall toward lost balance: ${peakFall}`);
-      assert.ok(firstFree<2.5&&p.grounded&&!p.isBailing,'fall did not finish on supported ground');
+      assert.ok(firstFree < 1.2 && p.grounded && !p.isBailing, 'ordinary supported spill held control past the roll');
       assert.ok(afterRiseFrames>=20&&recoilAfter>.015,'rise motion disappeared at gameplay handoff');
       assert.equal(p.bailRiseAge,-1,'rise motion did not finitely settle');
       assert.ok(maxAfterFreeTurn<.4,'get-up handoff snapped the visible rider');

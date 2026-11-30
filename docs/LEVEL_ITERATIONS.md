@@ -15256,3 +15256,9 @@ Checks:
 A low-speed manual loss can end in two alternating steps on foot. A faster slip becomes a tumble. The rider braces for an approaching floor or straight wall, shares the impact across the limbs that touch, and gets up from the landed pose. A lost foothold releases the rider into the fall.
 
 The original overhaul took about 16 minutes to its first playable two-step recovery. On a flat deck, a 5 m/s manual loss recovered on foot and a 15 m/s loss tumbled. Prepared floor rebound fell from 4.01 to 1.80 m/s in the paired test. [Study, measurements and sources](RAGDOLL_CONTROL_STUDY.md)
+
+## 1 December 2026 — Momentum and timing of ordinary skating bails
+
+A failed manual now carries the rider along the original line as the board slips away. The falling-side knee folds first, the free leg trails, and a loaded palm gives at the elbow. Supported recovery starts when the rider has tipped and slowed enough to rise. Severe knocks retain the longer supported settle.
+
+The first production build was playable about 17 minutes after the prompt. Across six matched rear-manual trials, control returned on tick 65, compared with ticks 83–87 on the previous release. The tests exercised both stances, different headings, hard wall and floor contacts, and the two-step catch at walking speed. [Measurements and reference compatibility](RAGDOLL_CONTROL_STUDY.md)
