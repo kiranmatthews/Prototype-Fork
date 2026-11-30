@@ -15220,3 +15220,33 @@ built page at MAX/native: the stretch in the flat side view (one camera view), t
 at full extension and at the last sliver; the first of the three caught by its west edge on the centre line,
 carried in and knocked off by the cliff 0.6 s into its slide, into the drop; no console errors and no failed
 requests. The full suite was not run (not asked for).
+
+## 1 December 2026 — Brick boulders, the block idol and the wandering wall taken out of the game
+
+About 50 minutes from the brief to the native Chrome playtest (00:16–01:05 NZDT).
+
+- **Side Platform Lab.** Its fourth station is now only its log (`A log`, 24 m; it was `Rocks and a log`,
+  58 m): the four faceted `rock` boulders, the carved block statue (the `idol` decor) and the low stone
+  `wallpath` that wandered across the line are gone, with the fruit that hung over the boulders. Every station
+  after it starts 34 m earlier, and the course is 1,943 m.
+- **Everywhere else.** The `rock` boulder wore the brick masonry (the default `stone` texture) in two more
+  places, both removed: the mossy boulders beside Cinder Sanctum's river (and the footprints its build checks
+  kept for them) and the three mossy stones in Treehouse Trail's opening clearing. No other level placed an
+  `idol`, and no other wall wanders across a line: the stone walls elsewhere are parapets and enclosures that
+  follow their courses.
+- **Kept.** `rock` stays as a type: Cave Collapse's sandstone cave and the waterpark's sand outcrops use it
+  with natural textures, not the brick. The fire tikis are a different model. The editor's palette still
+  offers a rock and the statue.
+
+Checks:
+- `npm run check:levels`: pass.
+- `node tools/test-side-platform-lab.mjs`: pass. 30 stations crossed from their own checkpoints, and the whole
+  course finished in 267.5 s of play without a death; the vocabulary check lists `rock` among the types neither
+  lab carries, with the reason.
+- `node tools/test-cinder-sanctum-journey.mjs` fails at s 170.4 (frame 1063), and unchanged `main` fails the same
+  way at the same frame: not this change.
+- `npm run build`: pass.
+- Browser, the built page at MAX/native: Side Platform Lab, Cinder Sanctum and Treehouse Trail build no rock
+  mesh, no statue and no wandering wall; from its checkpoint the lab's fourth station is the log on open floor.
+  No console errors and no failed requests.
+- The full suite was not run (not asked for).

@@ -84,7 +84,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       note(text) { log.events.push(`t${(k * DT).toFixed(2)} x${p.pos.x.toFixed(1)} ${text}`); },
       S, level,
     };
-    const tap = x => ({ x, hold: 2 }), full = x => ({ x: x - 3.6, hold: 24 });
+    const tap = x => ({ x, hold: 2 });
 
     // ---- the controllers: (station, a = its x0, t = its floor height) -> what to hold this step -------
     const run = () => ({ moveX: 1 });
@@ -96,7 +96,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       ramps: s => { api.plan([tap(s.marks.kicker - 0.8)]); return run(); },
       terrain: run,
       timber: run,
-      rocks: s => { const a = s.x0; api.plan([tap(a + 8.6), tap(a + 15.8), tap(a + 19.6), tap(a + 23.0), full(a + 38.1), tap(a + 46.4)]); return run(); },
+      log: s => { api.plan([tap(s.marks.log - 2.4)]); return run(); },
       ice: s => { api.plan([tap(s.marks.brink - 1.2)]); return run(); },
       // goo: he trudges (the walk that peels each shoe off it), and what he leaves draws strands after it
       sticky: s => {

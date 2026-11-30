@@ -318,9 +318,6 @@ for (const [x, z, size] of [[-30, 7, 1.4], [-24, 9, 1.1], [-26, -1, 1.35], [-9, 
 for (const [i, x] of [-26, -20, -12, -5, 2, 9, 17, 24].entries())
   add({ t: "decor", dkind: "treehousebush", p: [x, 0, -18 + Math.sin(i * 2.3) * 2],
     s: [7.5, 3.5, 6], yaw: i * 71, color: "#7f9f87", nm: "Layered rear undergrowth", grp: G.ground });
-for (const [x, z, size] of [[-26, 8, 2.8], [-22.8, 9, 1.6], [24, -8, 1.8]] as const)
-  add({ t: "rock", p: [x, 0.45, z], s: [size, 1.5, size * 0.8], color: "#6f8987", seed: x * x,
-    edgeGrinding: false, nm: "Mossy opening stones", grp: G.ground });
 add({ t: "decor", dkind: "treehousemattefar", p: [25, -205, -185], s: [960, 400, 1],
   nm: "Distant painted jungle and sky", grp: G.backdrop });
 add({ t: "decor", dkind: "treehousemattemid", p: [-10, -3, -40], s: [80, 33.33, 1],

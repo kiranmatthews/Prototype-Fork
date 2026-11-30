@@ -7,7 +7,7 @@ other platforming object the game has**, one station each, so that each can be p
 
 Direct link: `?playtest&level=side-platform-lab`. In the menu it is `Side Platform Lab`.
 
-It is 1,977 m long and is laid out like the other lab: one east travel zone on a single plane (z = 0,
+It is 1,943 m long and is laid out like the other lab: one east travel zone on a single plane (z = 0,
 held by two unseen walls), seen from the south through the same long lens, so it reads left to right and
 flat. There are **30 stations**. Each opens on a checkpoint (38 in all: `K` and `L` warp between them),
 shows its object once where a mistake is cheap, and then once more with something at stake. Stations 1
@@ -26,33 +26,33 @@ Distances are from each station's start; heights are over its floor.
 | 1 | Ramps | 0–50 | a `ramp` rising east 1.5 m in 6 (yaw −90), a block, a `ramp` falling east (yaw 90); then a 1.3 m kicker to a 4 m gap | walk them; **jump** off the kicker (a walker is not thrown by a ramp: run off it and he falls 0.5 m short) |
 | 2 | Rolling ground | 50–98 | a 32 m `terrain` strip, splined through +0.9, −0.4 and +1.1 m and bumped (no kerbs: seen from the side, the near one hides him to the chest) | run it |
 | 3 | Timber road | 98–144 | a 30 m `woodpath` on its own timber trestle over a pool, humped 1.4 m | run it; boxes on the hump; see [timber road](#timber-road) |
-| 4 | Rocks and a log | 144–202 | a `log` (1.1 m), four `rock` boulders (0.9, 1.7, 2.5, 1.3 m) overlapped into a ridge, an `idol` (1.8 m), a `wallpath` wall (1.1 m) | a tap over the log and up each boulder, a held jump over the statue |
-| 5 | Ice | 202–262 | a 14 m ice sheet (`slip`, `iceGrip` 0.12); an 8 m ice chute down 2 m (`slipGravity`) onto a 10 m run-out and a 3.5 m gap | slide; a tap at the brink; see [ice](#ice) |
-| 6 | Sticky floor | 262–302 | 9 m of goo (`tex: 'goo'` with `groundSpeedLimit` 1.4); then 6 m of it with boxes standing in it | trudge: the 40 m take 13 s; see [sticky floor](#sticky-floor) |
-| 7 | Water | 302–352 | a pool to swim, 22 m long and 2.65 m deep, a ramp in and a ramp out; then 4 m of water that kills | swim; a tap over the second |
-| 8 | Arrows and steel | 352–400 | `empty` boxes, a `multihit` box, a wooden arrow (`bouncy`) at a 4.6 m wall, a deck of three steel crates (`metal`), a steel block (the `metal` part), a steel arrow (`metalbounce`) at a 6 m wall | a hop at each wall comes down on its arrow; **Jump held** onto the steel arrow (20 m/s against 16) |
-| 9 | Explosives | 400–460 | a mask; a `tnt` between four wooden boxes; a `nitro`; a `nitrobang`; a `nitro` under a 2.6 m roof, a life on the roof | jump onto the TNT and leave (3 s: it takes its four neighbours); jump the nitro; **spin the green `!`**, which clears every nitro, the one under the roof included |
-| 10 | Spin bridges | 460–512 | an 8 m `spinbridge` leaf; a 10 m one with `hold` 4 | spin beside each: the first lies down for good, the second for four seconds, and then it is let go; see [spin bridges](#spin-bridges) |
-| 11 | Rope bridges | 512–580 | a 22 m suspended deck (`bridgeSpan` boards, hand ropes, bearer ropes); a 20 m one with two rotten boards (`crumble`) | run: the deck gives 0.5 m under a runner, 0.8 m under a body stood at its middle, 1.4 m when jumped on; a rotten board shakes for 1 s and falls |
-| 12 | Trampolines | 580–632 | a rope `trampoline` set in the floor; one on four piles over a pit, against a 5 m wall | walk onto the first (it gives 0.4 m under you) and hop on it; jump onto the second with **Jump held at the landing**; see [trampolines](#trampolines) |
-| 13 | Rope swings | 632–740 | a `ropeswing` over a trench; two in a row over a drop, half a round apart; one whose anchor ferries 8 m each way | see [rope swings](#rope-swings) |
-| 14 | Moving decks | 740–832 | a wheel of two decks (`orbit`); a sliding springboard (`bounce`) under a 3 m shelf; a turntable (`spin`); a lift with a brazier (`lit`) | see [moving decks](#moving-decks) |
-| 15 | Pendulums | 832–916 | a ramp up to a ledge; four swinging ACROSS the line (one; two half a beat apart; one over sticky floor, slower), then one swinging ALONG it | a running jump off the ledge catches the first one's **chain**: climb it, take the fruit, leap off. Pass each of the four as its bob leaves the line (high is off the line, low is on it); see [pendulums](#pendulums) |
-| 16 | Rolling stones | 916–976 | a `stone` rolling 9 m each way ALONG the line at 5 m/s (`axis` x); one rolling across it at 6 m/s | jump the first as it comes (the top of a tap over it); pass behind the second |
-| 17 | Fire | 976–1030 | two `torch`es; a `firetiki` head breathing across the line; two more out of step, one turning; 4 m of lava | pass each head as its breath stops (a 5 s round: cool for 2.7 s, a warning for 0.8 s, fire for 1.15 s); a tap over the lava |
-| 18 | Thorns | 1030–1070 | three `thorn` patches 7 m apart, the last two wide | a tap over each (a landing has 2 m of run before the next) |
-| 19 | The bull | 1070–1116 | a mask; a `charger` on a 20 m floor of its own | wait off its floor until it has charged; spin it while it stands dizzy (it is harmless then) |
-| 20 | The turret | 1116–1166 | a steel crate; two holes 1.6 m deep; a `sentry`; a wall at its back | see [the turret](#the-turret) |
-| 21 | The bird | 1166–1200 | a `moa` | spin it |
-| 22 | Ropes | 1200–1270 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
-| 23 | Speed pad | 1270–1374 | a `speedpad` (22 m/s, riders only), its green chevrons running east; a 2×2 wall of boxes; a 3 m ramp down | mounted (Jump held with a direction for 0.55 s), over the pad at 21.9 m/s, through the boxes at 20.9 |
-| 24 | Loops | 1374–1570 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 4 m way down to a 5 m one with no pad | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too, on the accelerator: the first from its second checkpoint, the second from its run-out. On foot each is a wall you come up short on; see [loops](#loops) |
-| 25 | Ferrying rail | 1570–1620 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | pull back to a stop; jump with Grind as its west end comes to the brink; off its east end onto the floor |
-| 26 | Trick gate and trick rail | 1620–1716 | a `trickgate` (kickflip); a `trickrail` (heelflip) | an ollie and **Spin with the stick at rest** in the air that goes through the gate; an ollie, **Spin with the stick right**, and Grind at the rail the flip makes real |
-| 27 | The spine | 1716–1760 | a 1.2 m step; a `grindosaurus` walking 3 m each way | pull back to a stop and get onto the step; jump with Grind onto its back as it comes west; ride it off the east end |
-| 28 | The ball | 1760–1791 | a side-on pipe with an `angryball` in it | drop in; spin as the ball comes; pop out east |
-| 29 | Glass and the board trip | 1791–1841 | two glass panes and a hung sign (`breakable`); a `tumblezone` with `checkpointTrip` between two posts | ride through all three; the plane takes your board and puts you on your feet |
-| 30 | Portals and prizes | 1841–1953 | a `returnportal` over a 32 m chasm; an arrow under a door in the air (`airOnly`) to a `cloudRoad` with the blue `colouredgem` and a portal back; a steel arrow up to the ledge the `bonusplatform` stands on; the `crystal`; the `gate` | see [the finale](#the-finale) |
+| 4 | A log | 144–168 | a `log` (1.1 m) | a tap over it |
+| 5 | Ice | 168–228 | a 14 m ice sheet (`slip`, `iceGrip` 0.12); an 8 m ice chute down 2 m (`slipGravity`) onto a 10 m run-out and a 3.5 m gap | slide; a tap at the brink; see [ice](#ice) |
+| 6 | Sticky floor | 228–268 | 9 m of goo (`tex: 'goo'` with `groundSpeedLimit` 1.4); then 6 m of it with boxes standing in it | trudge: the 40 m take 13 s; see [sticky floor](#sticky-floor) |
+| 7 | Water | 268–318 | a pool to swim, 22 m long and 2.65 m deep, a ramp in and a ramp out; then 4 m of water that kills | swim; a tap over the second |
+| 8 | Arrows and steel | 318–366 | `empty` boxes, a `multihit` box, a wooden arrow (`bouncy`) at a 4.6 m wall, a deck of three steel crates (`metal`), a steel block (the `metal` part), a steel arrow (`metalbounce`) at a 6 m wall | a hop at each wall comes down on its arrow; **Jump held** onto the steel arrow (20 m/s against 16) |
+| 9 | Explosives | 366–426 | a mask; a `tnt` between four wooden boxes; a `nitro`; a `nitrobang`; a `nitro` under a 2.6 m roof, a life on the roof | jump onto the TNT and leave (3 s: it takes its four neighbours); jump the nitro; **spin the green `!`**, which clears every nitro, the one under the roof included |
+| 10 | Spin bridges | 426–478 | an 8 m `spinbridge` leaf; a 10 m one with `hold` 4 | spin beside each: the first lies down for good, the second for four seconds, and then it is let go; see [spin bridges](#spin-bridges) |
+| 11 | Rope bridges | 478–546 | a 22 m suspended deck (`bridgeSpan` boards, hand ropes, bearer ropes); a 20 m one with two rotten boards (`crumble`) | run: the deck gives 0.5 m under a runner, 0.8 m under a body stood at its middle, 1.4 m when jumped on; a rotten board shakes for 1 s and falls |
+| 12 | Trampolines | 546–598 | a rope `trampoline` set in the floor; one on four piles over a pit, against a 5 m wall | walk onto the first (it gives 0.4 m under you) and hop on it; jump onto the second with **Jump held at the landing**; see [trampolines](#trampolines) |
+| 13 | Rope swings | 598–706 | a `ropeswing` over a trench; two in a row over a drop, half a round apart; one whose anchor ferries 8 m each way | see [rope swings](#rope-swings) |
+| 14 | Moving decks | 706–798 | a wheel of two decks (`orbit`); a sliding springboard (`bounce`) under a 3 m shelf; a turntable (`spin`); a lift with a brazier (`lit`) | see [moving decks](#moving-decks) |
+| 15 | Pendulums | 798–882 | a ramp up to a ledge; four swinging ACROSS the line (one; two half a beat apart; one over sticky floor, slower), then one swinging ALONG it | a running jump off the ledge catches the first one's **chain**: climb it, take the fruit, leap off. Pass each of the four as its bob leaves the line (high is off the line, low is on it); see [pendulums](#pendulums) |
+| 16 | Rolling stones | 882–942 | a `stone` rolling 9 m each way ALONG the line at 5 m/s (`axis` x); one rolling across it at 6 m/s | jump the first as it comes (the top of a tap over it); pass behind the second |
+| 17 | Fire | 942–996 | two `torch`es; a `firetiki` head breathing across the line; two more out of step, one turning; 4 m of lava | pass each head as its breath stops (a 5 s round: cool for 2.7 s, a warning for 0.8 s, fire for 1.15 s); a tap over the lava |
+| 18 | Thorns | 996–1036 | three `thorn` patches 7 m apart, the last two wide | a tap over each (a landing has 2 m of run before the next) |
+| 19 | The bull | 1036–1082 | a mask; a `charger` on a 20 m floor of its own | wait off its floor until it has charged; spin it while it stands dizzy (it is harmless then) |
+| 20 | The turret | 1082–1132 | a steel crate; two holes 1.6 m deep; a `sentry`; a wall at its back | see [the turret](#the-turret) |
+| 21 | The bird | 1132–1166 | a `moa` | spin it |
+| 22 | Ropes | 1166–1236 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
+| 23 | Speed pad | 1236–1340 | a `speedpad` (22 m/s, riders only), its green chevrons running east; a 2×2 wall of boxes; a 3 m ramp down | mounted (Jump held with a direction for 0.55 s), over the pad at 21.9 m/s, through the boxes at 20.9 |
+| 24 | Loops | 1340–1536 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 4 m way down to a 5 m one with no pad | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too, on the accelerator: the first from its second checkpoint, the second from its run-out. On foot each is a wall you come up short on; see [loops](#loops) |
+| 25 | Ferrying rail | 1536–1586 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | pull back to a stop; jump with Grind as its west end comes to the brink; off its east end onto the floor |
+| 26 | Trick gate and trick rail | 1586–1682 | a `trickgate` (kickflip); a `trickrail` (heelflip) | an ollie and **Spin with the stick at rest** in the air that goes through the gate; an ollie, **Spin with the stick right**, and Grind at the rail the flip makes real |
+| 27 | The spine | 1682–1726 | a 1.2 m step; a `grindosaurus` walking 3 m each way | pull back to a stop and get onto the step; jump with Grind onto its back as it comes west; ride it off the east end |
+| 28 | The ball | 1726–1757 | a side-on pipe with an `angryball` in it | drop in; spin as the ball comes; pop out east |
+| 29 | Glass and the board trip | 1757–1807 | two glass panes and a hung sign (`breakable`); a `tumblezone` with `checkpointTrip` between two posts | ride through all three; the plane takes your board and puts you on your feet |
+| 30 | Portals and prizes | 1807–1919 | a `returnportal` over a 32 m chasm; an arrow under a door in the air (`airOnly`) to a `cloudRoad` with the blue `colouredgem` and a portal back; a steel arrow up to the ledge the `bonusplatform` stands on; the `crystal`; the `gate` | see [the finale](#the-finale) |
 
 ### Timber road
 
@@ -329,9 +329,7 @@ Rules that were not written down before this course was built, each measured her
   short. A row meant to be reached from a bounce hangs 3 m clear of where the next jump begins.
 - **An arrow stands against its wall.** A jump at the wall comes down on it and the bounce goes up the
   face.
-- **Boulders are domes.** A `rock`'s top is a little under its height and its sides fall away: stood in a
-  row they leave crevices, so these overlap by a quarter of a metre. A `log` and an `idol` are obstacles
-  only: neither has a top to stand on.
+- **A log is an obstacle only:** it has no top to stand on.
 - **A checkpoint on a board line.** A board cruises at 12 m/s, and under 12.5 it trips over a checkpoint
   and does not bank it. A rider banks one by spinning it as he passes, by stomping it, or by arriving
   above 12.5 m/s (the pad, a descent, or the accelerator held).
@@ -341,9 +339,12 @@ Rules that were not written down before this course was built, each measured her
 
 ## What is not here
 
-Four component types are in neither lab: `pipe` and `outline` are old save formats that load as other
+Five component types are in neither lab: `pipe` and `outline` are old save formats that load as other
 parts; `worldmap` is the campaign's map table; `comboorb` starts a run that has to reach the gate in one
-combo, which a bench of thirty stops cannot honour. West, north and
+combo, which a bench of thirty stops cannot honour; and `rock`, the faceted boulder, was taken out of the
+game wherever it wore the brick masonry texture (with the carved block statue, `idol`, and the low wall
+that wandered across this line). It is kept only as the sandstone and sand outcrops of Cave Collapse and
+the waterpark. West, north and
 south travel zones are camera directions, not objects, and every side-scrolling stretch in this game reads
 left to right.
 

@@ -6,7 +6,7 @@ import { createLoopMeshData } from '../loopRide';
  * (`side-pipe-lab.ts`) is about halfpipes seen across their section, and
  * carries the handful of platforming objects that fitted between them. This
  * one carries every other object the game has, one station each: ramps,
- * rolling ground, a timber road, rocks, ice, a sticky floor, water to swim and
+ * rolling ground, a timber road, a log, ice, a sticky floor, water to swim and
  * water that kills, arrow crates and steel, explosives, spin bridges, rope
  * bridges, rope trampolines, rope swings, orbiting / bouncing / spinning decks, pendulums
  * (across the line and along it), rolling stones, fire, thorns, and the three
@@ -188,21 +188,13 @@ pyramid(-9, TOP, 'mystery', 'Start: the first boxes');
   end(a + 46, t);
 }
 
-{ // ---- ROCKS: a log to hop, boulders to climb, a statue to vault, a wall that wanders across the line
-  const { a, t, mark } = begin('rocks', 'Rocks and a log', STONE);
-  floor(a, a + 58, t, 'Rocks: ground');
+{ // ---- A LOG to hop. (The boulders, the carved statue and the low wall that wandered across the
+  // line stood here too; they are gone from the game.)
+  const { a, t, mark } = begin('log', 'A log', STONE);
+  floor(a, a + 24, t, 'A log: ground');
   add({ t: 'decor', dkind: 'log', p: [r(a + 11), r(t), 0], len: DEPTH, yaw: 90, grp: GR.floor, nm: 'A log across the line: 1.1 m, hopped' });
-  // (a boulder is a dome, not a box: its top is a little under its height and its sides fall away, so
-  // these overlap by a quarter of a metre and leave no crevice to drop into)
-  const rocks: [number, number][] = [[19, 0.9], [22.4, 1.7], [25.8, 2.5], [29.2, 1.3]];
-  rocks.forEach(([dx, h], i) => add({ t: 'rock', p: [r(a + dx), r(t + h / 2), 0], s: [3.8, h, 4.6], seed: 4100 + i * 37, color: STONE_DARK,
-    grp: GR.floor, nm: `Boulder ${i + 1}: ${h} m` }));
-  fruit(a + 25.8, t + 4.2);
-  add({ t: 'decor', dkind: 'idol', p: [r(a + 41), r(t), 0], w: 0.7, grp: GR.floor, nm: 'A statue in the lane: 1.8 m, vaulted' });
-  add({ t: 'wallpath', p: [r(a + 49), r(t), 0], pts: [[0, -3, 0, 0], [0.9, -1, 0, 0], [-0.3, 1, 0, 0], [0.7, 3, 0, 0]], w: 0.6, rise: 1.1,
-    collisionHeight: 1.1, curve: 'spline', tex: 'stone', color: STONE_DARK, grp: GR.floor, nm: 'A low wall wandering across the line (wallpath)' });
-  mark('log', a + 11); mark('rocks', a + 19); mark('idol', a + 41); mark('wall', a + 49);
-  end(a + 58, t);
+  mark('log', a + 11);
+  end(a + 24, t);
 }
 
 { // ---- ICE: a sheet between two floors, then a chute you cannot stop on and a gap at the end of it

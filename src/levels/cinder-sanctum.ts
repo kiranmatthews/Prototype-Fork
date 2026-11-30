@@ -291,8 +291,6 @@ export function buildCinderSanctum(): TempleRoute {
       const side = i % 2 ? -1 : 1, x = side * (halfAt(s) - 1.6 - rnd(s) * 1.4), kinds: Decor[] = ['trialsv2riverstonea', 'trialsv2riverstoneb', 'trialsv2riverstonec'];
       if (side > 0 && s > 54 && s < 120) continue; // the gutter and its grind line own the right side here
       plant(kinds[i % 3], s, x, floorY(s) - .1, 1.6 + rnd(s * 2) * 1.2, 'River stone', rnd(s * 3) * 360, G.landscape);
-      if (i % 3 === 0) add({ t: 'rock', p: pt(s + 2.5, floorY(s) - .4, x * .75), s: [2.4, 1.3, 2.1], seed: Math.round(s), color: '#8e9a7c', grp: G.landscape, nm: 'Mossy boulder' });
-      if (i % 3 === 0) scenery.push({ s: s + 2.5, x: x * .75, y: floorY(s), radius: 1.3, nm: 'Mossy boulder' });
     }
   };
   const gateway = (s: number, x: number, y: number, width: number, nm: string) => {

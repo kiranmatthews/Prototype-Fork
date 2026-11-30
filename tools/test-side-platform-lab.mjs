@@ -9,7 +9,7 @@
 //     zone on one line, with one gate, one stopwatch behind the spawn, and a checkpoint opening
 //     every station;
 //   · THE VOCABULARY: between them the two labs carry every component type the game has (but for
-//     the four named below), every crate kind and every enemy kind, and this lab carries each of
+//     the five named below), every crate kind and every enemy kind, and this lab carries each of
 //     the fields that make an object a different object (ice, a sticky floor, water to swim, water
 //     and lava that kill, a wheel, a springboard, a turntable, a lit lift, rope bridges, a rope
 //     whose anchor travels, a rail that travels, a door only the air goes through...). A new
@@ -37,7 +37,9 @@
 //
 // Not in either lab, and why: `pipe` and `outline` are old save formats that load as other
 // parts; `worldmap` is the campaign's map table; `comboorb` starts a run that must reach the gate
-// in one combo, which a bench of twenty-eight stops cannot honour. Loops are a mesh field, not a
+// in one combo, which a bench of twenty-eight stops cannot honour; `rock`, the faceted boulder, was
+// taken out of the game wherever it wore the brick masonry and is left only as the sandstone and
+// sand outcrops of Cave Collapse and the waterpark. Loops are a mesh field, not a
 // type: a loop on one line is a side loop (`loopSide`), and this lab carries two (its Loops station).
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
@@ -97,7 +99,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- the vocabulary -----------------------------------------------------------
   const pipeParts = pipeLab.SIDE_PIPE_LAB_LEVEL.components;
   const NOT_PLACED = { pipe: 'an old save format: it loads as a vertramp', outline: 'an old save format: it loads as a wood crate',
-    worldmap: 'the campaign map table', comboorb: 'starts a reach-the-gate-in-one-combo run, which a bench of stops cannot honour' };
+    worldmap: 'the campaign map table', comboorb: 'starts a reach-the-gate-in-one-combo run, which a bench of stops cannot honour',
+    rock: 'the faceted boulder: taken out of the game wherever it wore the brick masonry, it is kept only as the sandstone and sand outcrops of Cave Collapse and the waterpark' };
   const here = new Set(parts.map(c => c.t)), there = new Set(pipeParts.map(c => c.t));
   for (const type of CUSTOM_COMPONENT_TYPES) {
     if (type in NOT_PLACED) { assert.ok(!here.has(type) && !there.has(type), `${type} is in neither lab (${NOT_PLACED[type]})`); continue; }
@@ -118,10 +121,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   has('a ramp that falls east', c => c.t === 'ramp' && c.yaw === 90);
   has('a terrain strip turned east', c => c.t === 'terrain' && c.yaw === -90);
   has('a timber road on its scaffold', c => c.t === 'woodpath' && c.scaffold === true);
-  has('boulders', c => c.t === 'rock');
   has('a log', c => c.t === 'decor' && c.dkind === 'log');
-  has('a statue', c => c.t === 'decor' && c.dkind === 'idol');
-  has('a wall path', c => c.t === 'wallpath');
   has('a coast wall', c => c.t === 'coastwall');
   has('ice', c => c.t === 'platform' && c.slip === true && c.iceGrip !== undefined);
   has('an ice chute that carries you down', c => c.t === 'ramp' && c.slip === true && c.slipGravity !== undefined);
@@ -200,7 +200,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- every station, from its own checkpoint ---------------------------------------
   /** What each station's object is for, and that it was done. */
   const DONE = {
-    ramps: () => {}, terrain: () => {}, timber: () => {}, rocks: () => {}, ice: () => {},
+    ramps: () => {}, terrain: () => {}, timber: () => {}, log: () => {}, ice: () => {},
     sticky: log => { assert.ok(log.seconds > 11, `the goo holds him to a trudge (${log.seconds} s for 40 m, 15 of them goo)`);
       assert.ok(log.facts.gooPace <= 1.45, `...at its pace (${log.facts.gooPace} m/s)`);
       assert.ok(log.facts.stickySteps > 300, `he walks it with the walk that peels each shoe off it (${log.facts.stickySteps} steps of play)`);
