@@ -52,7 +52,12 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    },{label:name,limit:160});
    yield* c.until(()=>p.grounded,()=>c.steer([e.x1+2,e.baseY,0]),{label:`land after ${name}`,limit:180});
    r.report.evidence.push({action:name,kind:e.kind,alive:e.alive});
-  }else yield* c.enemy(e,name);
+  }else{
+   // A Moa at the near end of its patrol pecks whoever walks up to it. Approach while it is in the far half,
+   // whatever moment the route reaches it (the timed steps before it decide that).
+   if(e.kind==='moa')yield* c.until(()=>e.group.position.x>(e.x0+e.x1)/2,{},{label:`${name} turns away`,limit:600});
+   yield* c.enemy(e,name);
+  }
   c.check(p.masks>=masks,`${name} must not spend a mask to conceal contact`);
  };
  const bridge=function*(x,name){const b=l.spinBridges.find(b=>Math.abs(b.component.p[0]-x)<.01);c.check(b,`${name} exists`);
@@ -152,10 +157,20 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* walk(856,6,'read the lantern fire mouth');
    yield* c.until(()=>{const q=(l.time+.15)%4.5;return q<.3;},{},{label:'fresh cool fire-mouth window',limit:600});
    yield* walk(868.8,6,'cross behind cooling flames');yield* hop(877.3,7.4,'reach the lantern staircase');yield* walk(885.8,7.4);
-   yield* c.until(()=>l.phasePads[0].on&&(l.time/10)%1<.05,{},{label:'read a fresh lantern wave',limit:800});
+   // The lanterns take turns up the stair: each appears in the frame the one below it vanishes. Read a fresh
+   // turn of the first, then throw each hop just before a swap (the jump is released 26 frames after the
+   // charge begins), so it leaves the step that is going and lands on the one that has just come.
+   // (state and time to the swap are both read off the clock now: a pad's `on` is the frame before's)
+   const lantern=k=>l.phasePadState(l.phasePads[k],l.time);
+   // (the first hop is thrown as the first lantern is about to come, and lands just after it has)
+   yield* c.until(()=>!lantern(0).on&&lantern(0).untilFlip<1&&lantern(0).untilFlip>.6,{},{label:'read a fresh lantern wave',limit:900});
    yield* hop(894,8,'first lantern step');c.check(p.groundHit?.name==='phase pad','first lantern support');
-   yield* walk(897.8,8);yield* hop(905.7,9,'second lantern step');c.check(p.groundHit?.name==='phase pad','second lantern support');
-   yield* walk(909.8,9);yield* hop(917.7,10,'third lantern step');c.check(p.groundHit?.name==='phase pad','third lantern support');
+   yield* walk(897.8,8);
+   yield* c.until(()=>lantern(0).on&&lantern(0).untilFlip<.9,{},{label:'wait for the second lantern',limit:400});
+   yield* hop(905.7,9,'second lantern step');c.check(p.groundHit?.name==='phase pad'&&l.phasePads[1].on,'second lantern support');
+   yield* walk(909.8,9);
+   yield* c.until(()=>lantern(1).on&&lantern(1).untilFlip<.9,{},{label:'wait for the third lantern',limit:400});
+   yield* hop(917.7,10,'third lantern step');c.check(p.groundHit?.name==='phase pad'&&l.phasePads[2].on,'third lantern support');
    yield* walk(921.8,10);yield* hop(931.3,10,'leave the lantern wave');yield* hit('Lantern keeper cache');yield* checkpoint(945);
   }else if(section===8){
    yield* windBell(963,10);yield* walk(971,10);yield* hop(979.2,11,'first wind-bell tooth');

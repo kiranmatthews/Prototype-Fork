@@ -8,6 +8,11 @@
 //   node tools/test-side-pipe-lab.mjs        (npm run check:side-pipe)
 //
 // What is asserted:
+//   · THE SLOT STEPS at the start: the plane opens to the floors' whole depth
+//     there and funnels back to its line after; a walker by the cliff keeps the
+//     going step's last sliver well after one on the centre line loses it; the
+//     raised long lens frames the stretch and the flat one the first pipe; the
+//     route crosses the debut and hops the three across their swaps;
 //   · the level data survives the same normaliser an imported level does, and
 //     the normaliser refuses the side-on and long-lens fields anywhere they do
 //     not belong;
@@ -98,8 +103,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     'the whole course is one east travel zone, played on one line');
   const blocks = parts.filter(c => c.t === 'platform');
   assert.ok(entry.data.killY < Math.min(...blocks.map(c => c.p[1] - c.s[1] / 2)), 'killY sits below every floor');
-  assert.deepEqual([count('crumble'), count('trampoline'), count('mover'), count('phasepad'), count('crusher'), count('rail'), count('checkpoint')],
-    [4, 1, 3, 3, 2, 2, 12], 'the hazard vocabulary: 4 falling slabs, a trampoline, 2 lifts and a ferry, 3 timed pads, 2 crushers, 2 rails, 12 checkpoints');
+  assert.deepEqual([count('slotstep'), count('crumble'), count('trampoline'), count('mover'), count('phasepad'), count('crusher'), count('rail'), count('checkpoint')],
+    [4, 4, 1, 3, 3, 2, 2, 12], 'the hazard vocabulary: 4 slot steps, 4 falling slabs, a trampoline, 2 lifts and a ferry, 3 timed pads, 2 crushers, 2 rails, 12 checkpoints');
   const foes = parts.filter(c => c.t === 'enemy').map(c => c.foe).sort();
   assert.deepEqual(foes, ['floater', 'floater', 'grunt', 'grunt', 'grunt', 'hopper', 'spiker', 'spiker', 'spinner', 'turtle'],
     'six enemy kinds, ten enemies');
@@ -152,8 +157,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // view it stood 18 m away at 49°; the long lens stands 52 m away at 18°, which
   // is the same height of frame on the play plane with a third of the depth cue.
   {
-    assert.equal(level.cameraPresentationViews.length, 1, 'one camera view frames the whole course');
-    const view = level.cameraPresentationViews[0];
+    // (and the same lens, raised, over the slot steps at the start: section 0 below)
+    assert.equal(level.cameraPresentationViews.length, 2, 'one camera view frames the whole course, and one the slot steps');
+    const view = level.cameraPresentationViews.find(v => v.s[0] > 200);
     assert.ok(view.cameraTelephoto && view.cameraKeepDistance && view.cameraFollowDistance === 52 && view.cameraFov === 18,
       'it is the long lens: 52 m, kept, through 18°');
     const shoot = v => {
@@ -191,12 +197,70 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const cratesAt = (x, y) => level.crates.filter(c => Math.abs(c.mesh.position.x - x) < 0.7 && (y === undefined || Math.abs(c.mesh.position.y - y) < 1.5));
   const f1 = v => v.toFixed(1);
 
+  // ---- 0 · the slot steps: the course in depth, at its start -------------------
+  {
+    const { SLOT, SLOT_DEBUT, SLOT_RUN, SLOT_VIEW, SLOT_LENS, SPAWN_X } = lab;
+    const [debut, ...three] = level.slotSteps;
+    assert.equal(level.slotSteps.length, 4, 'four slot steps at the start');
+    assert.ok(Math.abs(debut.holder.position.x - (SLOT_DEBUT.x0 + SLOT_DEBUT.x1) / 2) < 1e-9 && SLOT_DEBUT.x1 - SLOT_DEBUT.x0 < 4.9 &&
+      debut.cycle === SLOT.debutCycle && debut.slide === 1.5, 'the debut fills a gap a running jump clears anyway, on a slow clock');
+    assert.ok(three.every(q => q.cycle === SLOT.cycle && q.clockPhase === 0 && q.beats === 2 && q.slide === 1.2) && three.map(q => q.beat).join() === '0,1,0',
+      'the three take turns on one clock: the first and the third out together, the middle one between them');
+    assert.ok(level.slotSteps.every(q => q.depth === 6 && Math.abs(q.holder.position.z - SLOT.face) < 1e-9), 'each reaches the whole 6 m from the cliff face');
+    const hold = (input, seconds) => { for (let i = 0; i < Math.round(seconds / CONST.fixedStep); i++) step(makeInput(input)); };
+    const place = (x, z, heading = 1) => {
+      level.reset(true);
+      p.respawn(level, true, false, { position: new THREE.Vector3(x, SLOT_START_TOP + 0.02, z), heading: new THREE.Vector3(heading, 0, 0) });
+      hold({}, 0.3);
+    };
+    const SLOT_START_TOP = lab.SLOT_START_TOP;
+    // In depth, here and only here: up walks to the cliff, down to the front edge.
+    place(SPAWN_X, 0); hold({ moveY: 1 }, 2);
+    const back = p.pos.z; hold({ moveY: -1 }, 3);
+    assert.ok(back < SLOT.face + 0.6 && p.pos.z > -SLOT.face - 0.6, `on the slot stretch the whole depth is play: from z ${f1(back)} by the cliff to ${f1(p.pos.z)} at the front`);
+    place(SLOT_VIEW.x1 + 8, 0); hold({ moveY: 1 }, 1.5);
+    assert.ok(Math.abs(p.pos.z) < 0.6, `past it the plane holds its one line again (z ${p.pos.z.toFixed(2)})`);
+    // Left by the cliff with only right held, the funnel steers him back to the line before the first pipe.
+    place(SLOT_VIEW.x1 - 2.5, SLOT.face + 0.6);
+    let funnelled = false;
+    for (let i = 0; i < 240 && p.pos.x < P0.westLip - 3.5; i++) { step(makeInput({ moveX: 1 })); }
+    funnelled = Math.abs(p.pos.z) < 0.6 && p.pos.x >= P0.westLip - 3.6;
+    assert.ok(funnelled, `walked out of the stretch along the cliff, he is back on the line by the first pipe's deck (x ${f1(p.pos.x)}, z ${p.pos.z.toFixed(2)})`);
+    // THE WALL LINE: on the first of the three as it goes, a walker by the cliff keeps his footing well after one on the centre line.
+    const first = three[0], swap = first.cycle / 2; // it starts into the wall half way round its clock
+    const footing = z => {
+      level.reset(true);
+      level.time = swap - 0.4; level.update(0);
+      p.respawn(level, true, false, { position: new THREE.Vector3((SLOT_RUN[0].x0 + SLOT_RUN[0].x1) / 2, SLOT_START_TOP + 0.02, z), heading: new THREE.Vector3(1, 0, 0) });
+      for (let i = 0; i < 150; i++) {
+        p.step(CONST.fixedStep, makeInput({}), level); level.update(CONST.fixedStep);
+        if (i > 5 && !(p.grounded && p.surfaceName === 'slot step')) return level.time - swap - CONST.fixedStep;
+      }
+      return Infinity;
+    };
+    const centre = footing(0), wall = footing(SLOT.line);
+    measured.slotFooting = `${centre.toFixed(2)} s on the centre line, ${wall.toFixed(2)} s by the cliff`;
+    assert.ok(centre > 0.3 && centre < 0.75 && wall > centre + 0.25, `the going step holds a walker on the centre line ${centre.toFixed(2)} s into its slide and one by the cliff ${wall.toFixed(2)} s`);
+    // THE CAMERA: the raised lens over the stretch, the flat one from the arrival floor on.
+    const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');
+    const views = level.cameraPresentationViews, at = x => cameraViewAt(views, x, SLOT_START_TOP + 1, 0)?.view;
+    const raised = views.find(v => v.s[0] < 200), pitch = v => Math.atan2(v.cameraPosition[1] - v.cameraTarget[1], v.cameraPosition[2] - v.cameraTarget[2]) * 180 / Math.PI;
+    assert.ok(at(SPAWN_X) === raised && at((SLOT_RUN[1].x0 + SLOT_RUN[1].x1) / 2) === raised && at(P0.westLip) !== raised,
+      'the raised lens frames the spawn and the steps; the first pipe is in the flat side view');
+    assert.ok(Math.abs(pitch(raised) - SLOT_LENS.pitch) < 0.5 && raised.cameraFov === 18 && raised.cameraFollowDistance === 52 && raised.cameraTelephoto,
+      `the same long lens, raised to ${pitch(raised).toFixed(1)} degrees`);
+  }
+
+  // The scenarios about the first pipes start on the arrival floor past the slot steps.
+  const ARRIVAL = [-6, lab.SLOT_START_TOP + 0.12];
+
   // ---- 1 · the whole course, the way it is meant to be held ------------------
   const run = play();
   assert.ok(run.finished, `the course finishes on held right (stopped at x ${p.pos.x.toFixed(1)}, t ${run.t.toFixed(1)}; ${run.trouble.join('; ')})`);
   assert.equal(run.deaths + run.bails, 0, `no death or bail on the intended line (${run.trouble.join('; ')})`);
   assert.equal(run.grabs, 0, `nothing on the course is climbed by the hands: every step is jumped (${run.trouble.join('; ')})`);
   assert.ok(run.maxZ < 0.4, `the ride never leaves the play plane (max |z| ${run.maxZ.toFixed(2)})`);
+  assert.equal(run.slots.size, 4, `the start: the debut slot step is walked across and each of the three is stood on (${[...run.slots]})`);
   assert.ok(Math.abs(run.minY - BASIN.top) < 0.05 && run.maxY > VALLEY_BRINK.top + 5,
     `the run goes from the basin floor to well over the valley brink (y ${f1(run.minY)} to ${f1(run.maxY)})`);
   // AT EACH LIP HE WALKS UP TO he is on his board, tail on the coping, and waits there to be told. (He used
@@ -290,7 +354,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // Right is held for a quarter of a minute and Jump never touched: the rider
   // swings wall to wall in the first pipe and is still in it.
   {
-    const held = play({ pop: false, seconds: 15 });
+    const held = play({ from: ARRIVAL, pop: false, seconds: 15 });
     const eastHangs = held.hangs.filter(h => h.pipe === P0.name && h.side === 'east').length;
     assert.ok(eastHangs >= 2, `P0 with no Jump: the rider keeps hanging off the east lip (${eastHangs} times)`);
     assert.ok(!held.exits.has(P0.name) && p.pos.x < P0.eastLip + 0.3 && p.pos.x > P0.westLip - 0.3,
@@ -299,7 +363,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   }
 
   // ---- 3 · pumping is the shortcut -------------------------------------------
-  const pumped = play({ pump: true, until: log => log.transfers.has(P1.name), seconds: 30 });
+  const pumped = play({ from: ARRIVAL, pump: true, until: log => log.transfers.has(P1.name), seconds: 30 });
   assert.ok(pumped.transfers.has(P1.name), 'P1 pumped: the transfer happens');
   assert.equal(pumped.hangs.filter(h => h.pipe === P1.name && h.side === 'west').length, 0,
     'P1 pumped: holding X on the walls clears the east lip on the FIRST swing, with no trip back west');
@@ -313,12 +377,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- 4b · at a lip he walked up to, he waits to be told ---------------------------
   // Not told, he stays: right held for eight seconds leaves him on P0's coping, on the board, at rest.
   {
-    const waiting = play({ go: 'wait', seconds: 8 });
+    const waiting = play({ from: ARRIVAL, go: 'wait', seconds: 8 });
     assert.ok(p.dropInPerch && p.freeSkate && p.grounded && Math.abs(p.pos.x - P0.westLip) < 1e-6 && p.speed === 0 && waiting.mounts.length === 0 && waiting.perches.length === 1,
       `the stick he walked up holding asks for nothing: after eight seconds of it he is still on P0's west coping (x ${p.pos.x.toFixed(2)}${p.dropInPerch ? '' : ', not waiting'})`);
     assert.ok(waiting.perches[0].waited > 5, `(${waiting.perches[0].waited.toFixed(1)} s of the eight there: the rest was the walk to it)`);
     // the stick let go and pressed again is the other way to tell him
-    const pressed = play({ go: 'stick', seconds: 20, until: (log, q) => log.exits.has(P0.name) });
+    const pressed = play({ from: ARRIVAL, go: 'stick', seconds: 20, until: (log, q) => log.exits.has(P0.name) });
     assert.ok(pressed.mounts.some(m => m.pipe === P0.name && m.fromPerch) && pressed.exits.has(P0.name),
       'the stick let go and pressed on again drops him in, and the pipe is ridden and left as before');
   }
@@ -533,7 +597,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // board and step off. Walking back over the EAST coping drops in again,
   // heading west, and Jump + left in the west hang pops out onto the west deck.
   {
-    play({ until: (log, q) => log.exits.get(P0.name)?.onFoot === true && q.grounded && q.pos.x > P0.eastLip + 1.5, seconds: 20 });
+    play({ from: ARRIVAL, until: (log, q) => log.exits.get(P0.name)?.onFoot === true && q.grounded && q.pos.x > P0.eastLip + 1.5, seconds: 20 });
     assert.ok(p.grounded && !p.freeSkate, 'reference: on foot on the deck past P0');
     // (he got off by braking: a stop by the brake holds him for a moment before he can move again)
     for (let k = 0; k < 80; k++) step(makeInput());
@@ -569,7 +633,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // Walked in with the stick held up-and-right the whole time: the drop-in
   // mounts the board from a diagonal stick, and the heading must still be the
   // one line the camera sees.
-  const diagonal = play({ depth: 1, seconds: 20,
+  // (from where the arrival floor has narrowed back to the one line: on the slot stretch up is a walk toward the cliff)
+  const diagonal = play({ from: [-1.5, ARRIVAL[1]], depth: 1, seconds: 20,
     until: (log, q) => q.grounded && q.pos.x > P0.eastLip + 3 });
   assert.ok(p.grounded && p.pos.x > P0.eastLip + 3, `P0 with a diagonal stick: still exits east (${diagonal.trouble.join('; ')})`);
   assert.ok(diagonal.mounts.some(m => m.pipe === P0.name), 'P0 with a diagonal stick: the drop-in still mounts the board at the lip');
@@ -581,7 +646,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // drop-in belongs to the lip. Running at P0's east wall (a 3.5 m curve: its
   // lip is 1.75 m over the last place a foot holds) climbs him out of it, the
   // same way the wall yard's first wall does. No vert is a special kind.
-  const jumped = play({ jumpInAt: P0.westLip, seconds: 20, pop: false,
+  const jumped = play({ from: ARRIVAL, jumpInAt: P0.westLip, seconds: 20, pop: false,
     until: (log, q) => q.grounded && q.pos.x > P0.eastLip + 3 });
   assert.ok(!jumped.mounts.some(m => m.pipe === P0.name), 'P0 jumped into: landing in the pipe does not mount the board');
   assert.ok(p.grounded && !p.freeSkate && p.pos.x > P0.eastLip + 3 && Math.abs(p.pos.y - P0.eastLipY) < 0.1,
@@ -591,12 +656,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // It used to end on foot. Now he gets off the board there the way he does anywhere: by braking, or
   // by letting it roll to a stop. Nothing about leaving a pipe takes it from under him.
   {
-    const kept = play({ ride: true, seconds: 20, until: (log, q) => q.grounded && q.pos.x > P0.eastLip + 2.5 });
+    const kept = play({ from: ARRIVAL, ride: true, seconds: 20, until: (log, q) => q.grounded && q.pos.x > P0.eastLip + 2.5 });
     assert.ok(p.grounded && p.freeSkate && p.pos.x > P0.eastLip + 2.5 && Math.abs(p.pos.y - P0.eastLipY) < 0.1,
       `P0 popped out of with right still held: he lands on the deck and rides on (${p.freeSkate ? 'board' : 'foot'}; ${kept.trouble.join('; ')})`);
     // the stick let go in that air, and nothing pressed: he lands on the board all the same, and rolls
     {
-      const out = play({ ride: true, seconds: 20, until: (log, q) => q.state === 'air' && !q.vertAir && q.freeSkate && q.pos.x > P0.eastLip + 0.3 });
+      const out = play({ from: ARRIVAL, ride: true, seconds: 20, until: (log, q) => q.state === 'air' && !q.vertAir && q.freeSkate && q.pos.x > P0.eastLip + 0.3 });
       assert.ok(p.state === 'air' && p.freeSkate, `reference: in the air out of P0 (${out.trouble.join('; ')})`);
       let landedOn = null, rolled = 0;
       for (let k = 0; k < 240 && rolled < 30; k++) { step(makeInput()); if (p.grounded) { landedOn ??= p.freeSkate ? 'board' : 'foot'; rolled++; } }
@@ -615,7 +680,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // left. With the deck's normal pointing back at that lip the rule used to carry the deck all the way to
   // it, and him with it, for a quarter of a second.
   {
-    const hung = play({ pop: false, seconds: 20, until: (log, q) => q.vertAir && q.pos.x > P0.cross + P0.flatHalf });
+    const hung = play({ from: ARRIVAL, pop: false, seconds: 20, until: (log, q) => q.vertAir && q.pos.x > P0.cross + P0.flatHalf });
     assert.ok(p.vertAir && p.freeSkate, `reference: in the hang over P0's east wall (${hung.trouble.join('; ')})`);
     const drawnDeck = () => p.boardG.getWorldPosition(new THREE.Vector3()).add(p.dropInOffset);
     let heldWas = false, popped = null, landed = false, worst = 0, hang = 0, since = -1, sinceAtPop = -1;

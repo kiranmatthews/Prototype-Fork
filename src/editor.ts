@@ -50,6 +50,7 @@ import {
   groupChainOf,
   TEX_KINDS,
   EMISSIVE_COMPONENT_TYPES,
+  slotStepMaxSlide,
   DECOR_KINDS,
   DECOR_LABELS,
   DecorKind,
@@ -1542,13 +1543,36 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           x.strokeRect(9.5, 8.5, 7, 3);
           glyph(x, "◐", "#ffd08a");
         },
+        // (dropped beside another pad, it takes the next turn of that pad's
+        // clock: see Editor.takeNextTimedTurn)
         make: (at) => ({
           t: "phasepad",
           p: [at.x, at.y, at.z],
           s: [5, 0.6, 5],
           cycle: 4,
-          phase: 0,
-          amp: 0.5,
+        }),
+      },
+      {
+        label: "slot step",
+        icon: (x) => {
+          x.fillStyle = "#2c2a2a"; // the wall and its slot
+          x.fillRect(1, 3, 4, 12);
+          x.fillStyle = "#b48a58"; // the step, half out
+          x.fillRect(5, 8, 9, 3);
+          x.strokeStyle = "#e2a640";
+          x.lineWidth = 1;
+          x.beginPath();
+          x.moveTo(16, 9.5);
+          x.lineTo(12.5, 7.5);
+          x.moveTo(16, 9.5);
+          x.lineTo(12.5, 11.5);
+          x.stroke();
+        },
+        make: (at) => ({
+          t: "slotstep",
+          p: [at.x, at.y, at.z],
+          s: [3, 0.5, 5],
+          cycle: 4,
         }),
       },
       {
@@ -2016,6 +2040,7 @@ const RESIZABLE = new Set([
   "crusher",
   "mover",
   "phasepad",
+  "slotstep",
   "ramp",
   "rail",
   "trickrail",
@@ -3373,6 +3398,31 @@ export class Editor {
 
   private addComponent(c: CustomComponent): void {
     this.addBatch([c]);
+  }
+
+  /**
+   * A timed step dropped near another of its kind joins that step's clock and
+   * takes the turn after it, so by default one appears (or comes out of its
+   * slot) exactly as the other goes. Alone, it keeps the plain clock.
+   */
+  private takeNextTimedTurn(c: CustomComponent): CustomComponent {
+    if (c.t !== "phasepad" && c.t !== "slotstep") return c;
+    let nearest: CustomComponent | null = null, best = 30;
+    for (const other of this.data.components) {
+      if (other.t !== c.t) continue;
+      const d = Math.hypot(other.p[0] - c.p[0], other.p[2] - c.p[2]);
+      if (d < best) { best = d; nearest = other; }
+    }
+    if (!nearest) return c;
+    const beats = nearest.beats ?? 2;
+    return {
+      ...c,
+      cycle: nearest.cycle ?? 4,
+      ...(nearest.phase !== undefined ? { phase: nearest.phase } : {}),
+      ...(beats !== 2 ? { beats } : {}),
+      ...((((nearest.beat ?? 0) + 1) % beats) !== 0 ? { beat: ((nearest.beat ?? 0) + 1) % beats } : {}),
+      ...(nearest.slide !== undefined ? { slide: nearest.slide } : {}),
+    };
   }
 
   // append a batch (duplicate/paste) as ONE undo step and select the copies.
@@ -4736,6 +4786,7 @@ export class Editor {
     if (c.t === "crusher") return [4, 3, 3];
     if (c.t === "mover") return [6, 0.8, 6];
     if (c.t === "phasepad") return [5, 0.6, 5];
+    if (c.t === "slotstep") return [3, 0.5, 5];
     if (c.t === "trampoline" || c.t === "speedpad") return [5, 0.45, 5];
     if (c.t === "returnportal") return [3, 4, 1.2];
     if (c.t === "trickgate") return [12, 8, 0.6];
@@ -5067,6 +5118,7 @@ export class Editor {
       c.t === "crusher" ||
       c.t === "mover" ||
       c.t === "phasepad" ||
+      c.t === "slotstep" ||
       c.t === "trampoline" ||
       c.t === "speedpad" ||
       c.t === "returnportal" ||
@@ -6507,7 +6559,7 @@ export class Editor {
           if (this.snap) {
             at.set(snapHalf(at.x), snapHalf(at.y), snapHalf(at.z));
           }
-          this.addComponent(p.make!(at));
+          this.addComponent(this.takeNextTimedTurn(p.make!(at)));
           b.blur();
         });
         pal.appendChild(b);
@@ -7387,6 +7439,7 @@ export class Editor {
       "wallpath",
       "crumble",
       "spinbridge",
+      "slotstep",
       "rock",
       "rail",
       "trickrail",
@@ -7412,6 +7465,7 @@ export class Editor {
         c.t === "coastwall" ||
         c.t === "mover" ||
         c.t === "phasepad" ||
+        c.t === "slotstep" ||
         c.t === "zone"
       )
         this.materializeDims(c);
@@ -7816,6 +7870,7 @@ export class Editor {
         "pit",
         "crumble",
         "spinbridge",
+        "slotstep",
         "rock",
         "pendulum",
         "ropeswing",
@@ -9644,12 +9699,15 @@ export class Editor {
         (v) => (c.w = Math.max(0.2, v)),
         0.1,
       );
-    } else if (c.t === "phasepad") {
+    } else if (c.t === "phasepad" || c.t === "slotstep") {
       sizeRow(0, "width");
       sizeRow(1, "thickness");
-      sizeRow(2, "depth");
-      if (isNightworksSurface(c.dkind))
+      sizeRow(2, c.t === "slotstep" ? "depth out of the wall" : "depth");
+      if (c.t === "slotstep" || isNightworksSurface(c.dkind))
         num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
+      // TURNS: the cycle is cut into equal turns and this step is solid (or
+      // out of its slot) for one of them. Steps on one clock (same cycle and
+      // phase) hand over in the same frame.
       num(
         "cycle (s)",
         () => c.cycle ?? 4,
@@ -9657,10 +9715,23 @@ export class Editor {
         0.2,
       );
       num(
-        "lit share",
-        () => c.amp ?? 0.5,
-        (v) => (c.amp = Math.min(0.9, Math.max(0.1, v))),
-        0.05,
+        "turns",
+        () => c.beats ?? 2,
+        (v) => {
+          const beats = Math.round(Math.min(8, Math.max(2, v)));
+          if (beats === 2) delete c.beats; else c.beats = beats;
+          if ((c.beat ?? 0) >= beats) c.beat = beats - 1;
+        },
+        1,
+      );
+      num(
+        "its turn",
+        () => c.beat ?? 0,
+        (v) => {
+          const beat = Math.round(Math.min((c.beats ?? 2) - 1, Math.max(0, v)));
+          if (beat === 0) delete c.beat; else c.beat = beat;
+        },
+        1,
       );
       num(
         "phase",
@@ -9668,6 +9739,29 @@ export class Editor {
         (v) => (c.phase = ((v % 1) + 1) % 1),
         0.05,
       );
+      if (c.t === "phasepad") {
+        // An on-share other than one turn would overlap (or leave a gap
+        // before) the next turn's pad. It is for a pad that never hands over.
+        boolRow("lone pad: own lit share", () => c.amp !== undefined, (value) => {
+          if (value) c.amp = 0.5; else delete c.amp;
+          this.renderProps();
+        });
+        if (c.amp !== undefined)
+          num(
+            "lit share",
+            () => c.amp ?? 0.5,
+            (v) => (c.amp = Math.min(0.9, Math.max(0.1, v))),
+            0.05,
+          );
+      } else {
+        num(
+          "slide (s)",
+          () => c.slide ?? (c.cycle ?? 4) / (c.beats ?? 2) / 2,
+          (v) => (c.slide = Math.min(slotStepMaxSlide(c.cycle ?? 4, c.beats ?? 2), Math.max(0.1, v))),
+          0.1,
+        );
+        colorRow();
+      }
     } else if (c.t === "stone") {
       num(
         "patrol ±z",
@@ -9785,7 +9879,7 @@ export class Editor {
       "platform", "thorn", "ramp", "rail", "trickrail", "wall", "pit", "crumble", "spinbridge",
       "rock", "pendulum", "ropeswing", "enemy", "gate", "vertramp", "rope",
       "trampoline", "speedpad", "trickgate", "returnportal", "grindosaurus",
-      "angryball", "decor", "crusher", "mover", "phasepad", "zone", "stone",
+      "angryball", "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",
     ]);
     if (rotatable.has(c.t)) {

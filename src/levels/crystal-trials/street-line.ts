@@ -330,7 +330,8 @@ export function streetLine(
         dynamic('Offset breakaway return', 0.665, 'crumble', width - 0.5, span * 0.19, { shake: 0.7 });
       }
       if (kind === 'tide') {
-        // The short fixed lip lets a rider stay in motion when the first sill flashes off.
+        // The short fixed lip lets a rider stay in motion when the sills flash off.
+        // Both sills are one turn of one clock: they light together and go together.
         slab('Inside takeoff beside the pulsing sill', [
           [0.27, 5.4, hand * 1.6, 0.08],
           [0.37, 4.8, hand * 2.2, 0.2],
@@ -344,7 +345,7 @@ export function streetLine(
         dynamic('Second pulsing sill', 0.665, 'phasepad', width - 0.5, span * 0.19, {
           cycle: 4.4,
           amp: 0.77,
-          phase: 0.01,
+          phase: 0.1,
         });
       }
       slab('Receiving quay', [

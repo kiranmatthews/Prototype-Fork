@@ -796,8 +796,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -813,8 +812,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -830,8 +829,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -1009,8 +1008,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -1026,8 +1024,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -1043,8 +1041,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -1254,8 +1252,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -1271,8 +1268,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -1288,8 +1285,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -4967,8 +4964,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -4984,8 +4980,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -5001,8 +4997,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -5744,8 +5740,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -5761,8 +5756,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -5778,8 +5773,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -6222,8 +6217,7 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -6239,8 +6233,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -6256,8 +6250,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",

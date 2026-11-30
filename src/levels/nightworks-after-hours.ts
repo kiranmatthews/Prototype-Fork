@@ -28,9 +28,11 @@ export const AFTER_HOURS_FERRIES=[
  {p:[-8,12.5,-137] as Point,s:[10,5.5,16] as Point,axis:'x' as const,amp:5,speed:.55,phase:Math.PI+.3},
  {p:[-8,12,-157] as Point,s:[11,6,18] as Point,axis:'y' as const,amp:1.2,speed:.65,phase:Math.PI/2},
 ];
+// Two teams on one 5.2 s clock, swapping sides row by row: in each row one
+// rock appears in the frame the other vanishes.
 export const AFTER_HOURS_PHASES=[-308,-325,-342,-359].flatMap((z,i)=>[
- {p:[15,14,z] as Point,cycle:5.2,phase:i%2===0?0:.5,amp:.58},
- {p:[25,14,z] as Point,cycle:5.2,phase:i%2===0?.5:0,amp:.58},
+ {p:[15,14,z] as Point,cycle:5.2,beat:i%2},
+ {p:[25,14,z] as Point,cycle:5.2,beat:1-i%2},
 ]);
 export const AFTER_HOURS_RAILS=[
  {p:[46,16.1,-375] as Point,len:34,yaw:90,axis:'z' as const,amp:2.2,speed:.6,phase:0},
@@ -132,7 +134,7 @@ export function createNightworksAfterHours():CustomLevelData {
  // 4. Complementary teams give a readable choice, rather than a blind wait.
  // Alternating the teams per station prevents a permanent safe central lane.
  grp=4;
- for(const [i,pad]of AFTER_HOURS_PHASES.entries())add({t:'phasepad',nm:`Shift station ${Math.floor(i/2)+1} ${i%2?'blue':'amber'}`,dkind:'nightphaserock',p:pad.p,s:[8,5.5,i<4?14:11],cycle:pad.cycle,phase:pad.phase,amp:pad.amp});
+ for(const [i,pad]of AFTER_HOURS_PHASES.entries())add({t:'phasepad',nm:`Shift station ${Math.floor(i/2)+1} ${i%2?'blue':'amber'}`,dkind:'nightphaserock',p:pad.p,s:[8,5.5,i<4?14:11],cycle:pad.cycle,...(pad.beat?{beat:pad.beat}:{})});
  island('Counterweight launch dock',[20,14,-386],40,40,12);
  for(const pad of AFTER_HOURS_PHASES)milk(pad.p);
  view('Shift lights: both lanes stay in view',1,38,-371,-288,18);

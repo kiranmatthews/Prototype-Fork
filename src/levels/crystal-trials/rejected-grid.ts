@@ -1039,8 +1039,7 @@ export const REJECTED_GRID: CustomLevelData = {
         4
       ],
       "cycle": 8,
-      "amp": 0.55,
-      "phase": 0,
+      "beats": 3,
       "grp": 601
     },
     {
@@ -1057,8 +1056,8 @@ export const REJECTED_GRID: CustomLevelData = {
         4
       ],
       "cycle": 8,
-      "amp": 0.55,
-      "phase": 0.76,
+      "beats": 3,
+      "beat": 1,
       "grp": 601
     },
     {
@@ -1075,8 +1074,8 @@ export const REJECTED_GRID: CustomLevelData = {
         4
       ],
       "cycle": 8,
-      "amp": 0.55,
-      "phase": 0.52,
+      "beats": 3,
+      "beat": 2,
       "grp": 601
     },
     {

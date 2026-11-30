@@ -211,7 +211,8 @@ c.bridge(59,77,1.6,55,1.6,10,'Fuse-room bridge circuit');
 c.section('3 · Attack rhythm',77,104,1.6,'Stomp-only armor then a retracting spinner; safe wait positions surround both.');
 c.deck(77,104,1.6,'Armor and blade gallery');c.checkpoint(80,1.6);c.enemy(87,1.6,'turtle',2,1.6);c.enemy(97,1.6,'spinner',0,1);
 c.section('4 · Phase windows',104,145,1.6,'Two phased crossings separated by a permanent rest island.');
-for(const [x,phase] of [[107,0],[119,.5]])c.add({t:'phasepad',p:[x,1.6,0],s:[4.2,.6,5.4],cycle:4.8,amp:.68,phase,color:'#d6a25c',grp:4,nm:'Read the pulse from a permanent waiting deck'});
+// One clock, two turns: the far relay appears in the frame the near one vanishes.
+for(const [x,beat] of [[107,0],[119,1]])c.add({t:'phasepad',p:[x,1.6,0],s:[4.2,.6,5.4],cycle:4.8,...(beat?{beat}:{}),color:'#d6a25c',grp:4,nm:'Read the pulse from a permanent waiting deck'});
 c.deck(110,116,1.6,'Phase relay rest island');c.deck(122,145,2.8,'Phase exit and charge apron');c.checkpoint(126,2.8);
 c.flip(110,1.66,6,'Phase relay return shortcut — spin open once',180);
 c.flip(122,2.86,6,'Upper phase return shortcut — spin open once',180);

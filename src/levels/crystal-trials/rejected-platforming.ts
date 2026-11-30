@@ -1072,8 +1072,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -1089,8 +1088,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -1106,8 +1105,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -2449,8 +2448,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -2466,8 +2464,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -2483,8 +2481,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -2515,8 +2513,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -2532,8 +2529,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0.78
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -2549,8 +2546,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0.56
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -5862,8 +5859,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -5879,8 +5875,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -5896,8 +5892,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -7349,8 +7345,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -7366,8 +7361,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -7383,8 +7378,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -8508,8 +8503,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -8525,8 +8519,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.76
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -8542,8 +8536,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 8,
-        "amp": 0.55,
-        "phase": 0.52
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",
@@ -8574,8 +8568,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0
+        "beats": 3
       },
       {
         "t": "phasepad",
@@ -8591,8 +8584,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0.78
+        "beats": 3,
+        "beat": 1
       },
       {
         "t": "phasepad",
@@ -8608,8 +8601,8 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           4
         ],
         "cycle": 9,
-        "amp": 0.55,
-        "phase": 0.56
+        "beats": 3,
+        "beat": 2
       },
       {
         "t": "platform",

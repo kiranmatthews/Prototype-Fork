@@ -34,7 +34,7 @@ interface BoundMesh {surfaces:SolidSurface[];proxies:THREE.Mesh[];native:boolean
 const ACTORS=new Set(['crate','metal','enemy','stone','crusher','pendulum','checkpoint','gate','clock','wumpa','crystal','comboorb','bonusplatform','worldmap','pit','tumblezone','trickgate','returnportal','orb']);
 const HARD_DECOR=new Set(['meshycourtyard','coastalhouse','block','ruinblock','idol','ghostarch','ghostcart','ghostwallbay','ghostbanquettable','ghostchandelier','ghosttrestle','ghostmonsterportal','ghostflagstone','ghostbathwall','ghostbatharch','ghostjunk','ghostboiler','ghostclockwork']);
 export function decorScenerySolid(kind:string):boolean {return HARD_DECOR.has(kind)||['mossrock','jungletree','pine','palm','planter','log','tree','boulder','rocks','trunk','slab'].includes(kind);}
-const CHANGING=new Set(['mover','crumble','spinbridge','phasepad']);
+const CHANGING=new Set(['mover','crumble','spinbridge','phasepad','slotstep']);
 
 /** Binds actual scene geometry once, including asynchronous asset arrivals.
  * Camera visibility and render LOD do not revoke contact. Soft foliage,
@@ -124,7 +124,7 @@ export class WorldSurfaceBinding {
   }
   private bind(mesh:THREE.Mesh):void{
     if(this.bound.has(mesh)||mesh.userData.worldSolidProxy||!mesh.geometry?.getAttribute('position'))return;
-    const c=this.sources.component(mesh),native=this.groundSet.has(mesh)||mesh.userData.outlinedSurface===true||c?.t==='phasepad'||c?.t==='crumble'||c?.t==='spinbridge',role=this.role(mesh,c,native);
+    const c=this.sources.component(mesh),native=this.groundSet.has(mesh)||mesh.userData.outlinedSurface===true||c?.t==='phasepad'||c?.t==='crumble'||c?.t==='spinbridge'||(c?.t==='slotstep'&&mesh.name==='slot step'),role=this.role(mesh,c,native);
     if(role==='none')return;
     const geometry=role==='trunk'?this.trunk(mesh.geometry):mesh.geometry;if(geometry.getAttribute('position').count<3)return;
     const dynamic=mesh.userData.solidDynamic===true||!!c&&CHANGING.has(c.t)||mesh.userData.moverId!==undefined||mesh.userData.crumbleId!==undefined||mesh.userData.phasePadId!==undefined;

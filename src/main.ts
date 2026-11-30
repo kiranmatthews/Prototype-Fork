@@ -1335,7 +1335,9 @@ async function warmDestinationPresentation(): Promise<void> {
     scene.add(...puffPreparation);
     try {
       await warmPresentationScene(renderer,scene,camera,
-        level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
+        [...level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
+          // every ghost outline shares one line program: warming one is enough
+          ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); }
   }

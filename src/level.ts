@@ -523,20 +523,59 @@ interface Torch {
   smokeT: number; // countdown to this torch's next puff (its own irregular clock)
 }
 
-// A platform that FLIPS between real and not. Active: solid, lit, its torch
-// burning. Inactive: a dark ghost you fall straight through. The flip is a
-// membership change in groundMeshes — three.js raycasts do NOT skip invisible
-// meshes, so hiding one would leave an invisible floor in mid-air.
+// A TIMED STEP that flips between real and not. Active: solid. Inactive: a
+// ghost of itself you fall straight through. The flip is a membership change
+// in groundMeshes — three.js raycasts do NOT skip invisible meshes, so hiding
+// one would leave an invisible floor in mid-air.
 interface PhasePad {
   mesh: THREE.Mesh;
-  torches: Torch[];
-  cycle: number; // seconds for one full on->off->on round
-  phase: number; // 0..1 offset into that round
-  duty: number; // share of the round spent SOLID (0.5 = half the time)
+  cycle: number; // seconds for one full round of its clock
+  clockPhase: number; // the authored `phase`: shifts the whole clock (shared by every step that hands over to this one)
+  beats: number; // the round is cut into this many equal turns
+  beat: number; // ...and this pad is solid for this one
+  /** A custom on-share (authored `amp`), for a pad that never hands over; null = exactly one turn. */
+  share: number | null;
+  // Derived for tools: solid while frac(time / cycle + phase) < duty.
+  phase: number;
+  duty: number;
   on: boolean;
   litMat: THREE.Material;
-  ghostMat: THREE.Material;
+  ghostMat: THREE.MeshBasicMaterial;
+  /** The ghost's edges: its outline while off, gathering over the solid deck as it is about to go. */
+  outline: THREE.LineSegments;
+  outlineMat: THREE.LineBasicMaterial;
 }
+// A STEP THAT RECEDES INTO A SLOT (`slotstep`): it slides along its own depth
+// into the wall behind it as the next turn's step slides out, so a body close
+// to the wall keeps its footing on the last sliver. The step's mesh IS its
+// floor: what is out of the wall can be stood on, and what is in the slot is
+// inside the wall. It never carries a rider (no moverId): the deck slides out
+// from under him and he stays where he stood.
+interface SlotStep {
+  holder: THREE.Group; // origin at the slot's mouth, level with the deck top; +Z comes out of the wall
+  mesh: THREE.Mesh; // the step: floor and look, slid along the holder's Z
+  depth: number; // how far it reaches out of the wall
+  cycle: number;
+  clockPhase: number;
+  beats: number;
+  beat: number;
+  slide: number; // seconds for a full journey in, or out
+  out: number; // share of `depth` out of the wall this frame (0..1)
+  moving: -1 | 0 | 1; // receding / still / emerging, so a slide's sound plays as it starts
+}
+const SLOT_STEP = { gap: 0.08, frame: 0.16, solidFrom: 0.02 };
+/** Radians per second a loose fruit turns about its upright: gentle, a full turn in about 4.5 s. */
+const LOOSE_FRUIT_SPIN = 1.4;
+
+// GHOST LOOK, shared by every timed step. The fill and edge opacities rise as
+// the pad's turn comes round (over the warning), so the one due next reads
+// first; the outline gathers over a solid deck in its own last moments. Both
+// ramps are smooth: nothing strobes, and the flip itself is one frame.
+// The blue is saturated rather than pale so a ghost reads against a bright
+// sky as well as a night.
+// `crease` keeps only the edges a shape is drawn by (a rock's small facets would
+// make its outline a cage).
+const PHASE_GHOST = { fill: 0.2, fillDue: 0.42, edge: 0.75, edgeDue: 1, edgeGoing: 0.85, warn: 0.9, fillColor: 0x3a9bff, edgeColor: 0x2b8cff, crease: 40 };
 
 // A grind line that travels. Rail geometry (segment directions, lengths, arc
 // length) is baked at construction and never recomputed, so the ONE motion
@@ -853,7 +892,8 @@ export interface CustomComponent {
     | "spinbridge" // spin-deployed timber: p = hinge/deployed deck height, s = [span,thickness,width], local +X before yaw, cycle = opening seconds; hold = optional deployed seconds before folding, otherwise latches until reset
     | "firetiki" // turning carved head: yaw base direction, amp sweep degrees, range fire reach, cycle/phase seconds
     | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it
-    | "phasepad" // platform that FLIPS between solid+burning and ghost+dark: p = top center, s = [w,-,d], cycle = seconds for a full on/off round, phase offsets it, amp = the on-share of that round (0.5 = half lit). Runs a warning pulse before it goes
+    | "phasepad" // TIMED STEP that flips between solid and a ghost you fall through: p = top center, s = [w,-,d]. Pads TAKE TURNS on one clock: `cycle` seconds is cut into `beats` equal turns (default 2) and the pad is solid for turn `beat` (default 0); `phase` (a fraction of the cycle) shifts the whole clock. Pads that share cycle and phase hand over in the same frame: one appears exactly as the other vanishes. `amp` (an on-share other than one turn) is for a pad that never hands over (alone, or a set all on one turn). While off it shows a ghost; the pad due next brightens, the pad about to go gathers an outline
+    | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver. Never carries a rider; no edge grinds. Leave an opening in the wall for its frame
     | "stone" // rolling boulder: p = [x, floorY, z] (patrol center), range = half the travel along Z, speed, radius
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
     | "ropeswing" // swinging grab-rope: p = [x, anchorY, z], len rope, amp radians, speed (0 = natural pendulum), phase, yaw = swing plane. `range` + `cycle` send the whole anchor TRAVELLING along `axis` — a swing that also ferries
@@ -983,6 +1023,9 @@ export interface CustomComponent {
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
   cycle?: number;
+  beats?: number; // phasepad/slotstep: how many equal turns the cycle is cut into (2..8, default 2)
+  beat?: number; // phasepad/slotstep: the turn (0-based) this step is solid/out for (default 0)
+  slide?: number; // slotstep: seconds to travel all the way into its slot, or back out (default half a turn)
   hold?: number; // spinbridge only: deployed seconds before it folds closed; absent keeps a permanent latch
   phase?: number;
   amp?: number;
@@ -2817,7 +2860,7 @@ function retainUserLevelEntry(entry: LevelEntry): LevelEntry {
 export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "platform", "ramp", "wall", "wallpath", "rail", "pipe", "vertramp", "crumble",
   "pit", "crate", "metal", "rock", "camnode", "outline", "checkpoint",
-  "enemy", "crusher", "mover", "spinbridge", "firetiki", "torch", "phasepad", "stone", "pendulum",
+  "enemy", "crusher", "mover", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
   "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
   "returnportal", "grindosaurus", "angryball", "thorn", "decor", "wumpa", "crystal",
@@ -2857,7 +2900,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
   "lit", "berms", "n", "outline", "range", "speed", "foe", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
-  "cycle", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "spacing",
+  "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "dir", "gemColour",
@@ -2865,6 +2908,29 @@ const COMPONENT_DATA_KEYS = new Set([
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
+
+/** A timed step's turns: `beats` whole turns (2..8) and a `beat` that is one of them. */
+const validTurns = (c: Pick<CustomComponent, "beat" | "beats">): boolean => {
+  const beats = c.beats ?? 2, beat = c.beat ?? 0;
+  return Number.isInteger(beats) && beats >= 2 && beats <= 8 && Number.isInteger(beat) && beat >= 0 && beat < beats;
+};
+/** The longest slide a slot step can make: within its own turn, and back in before the turn comes round again. */
+export const slotStepMaxSlide = (cycle: number, beats: number): number => Math.min(cycle / beats, cycle * (1 - 1 / beats));
+
+/**
+ * WHERE A TIMED STEP'S ROUND STANDS. Every step on one clock (the same `cycle`
+ * and `phase`) reads the same `u` from the same arithmetic, so whole-turn steps
+ * hand over in one frame: the turn index is a single integer, and exactly one
+ * turn holds it. `u` is how far through the round the clock is (0..1); `x` is
+ * how far past the start of this step's own turn.
+ */
+export function timedStepClock(time: number, cycle: number, phase: number, beat: number, beats: number): { u: number; turn: number; x: number } {
+  const v = time / cycle + phase;
+  const u = v - Math.floor(v);
+  const turn = Math.min(beats - 1, Math.floor(u * beats));
+  const w = u - beat / beats;
+  return { u, turn, x: w - Math.floor(w) };
+}
 
 const WALL_SLAB_MAX_DEPTH = 1;
 const WALL_SLAB_MAX_SHIFT = 0.25;
@@ -3096,7 +3162,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     "spin", "bounce",
     "minefieldTrap", "loopRadius", "loopOffset",
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range",
-    "speed", "cycle", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing",
+    "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
     "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
   ];
@@ -3296,7 +3362,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
   const sourceBoxes=new Map<number,string>();
-  const dynamicKinds = new Set(["enemy", "crusher", "mover", "firetiki", "torch", "phasepad",
+  const dynamicKinds = new Set(["enemy", "crusher", "mover", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ropeswing", "grindosaurus", "angryball", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
@@ -3778,11 +3844,20 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       case "phasepad":
         if (
           (component.cycle ?? 4) < 0.5 ||
+          !validTurns(component) ||
           (component.amp ?? 0.5) < 0.1 ||
           (component.amp ?? 0.5) > 0.9
         )
           return null;
         break;
+      case "slotstep": {
+        const size = component.s ?? [3, 0.5, 5], cycle = component.cycle ?? 4;
+        if (cycle < 0.5 || !validTurns(component) || component.amp !== undefined ||
+            size.some((v) => !(v > 0)) || size[0] > 40 || size[1] > 4 || size[2] > 24 ||
+            (component.slide !== undefined && !(component.slide > 0 && component.slide <= slotStepMaxSlide(cycle, component.beats ?? 2))))
+          return null;
+        break;
+      }
       case "crusher":
         if ((component.cycle ?? 3.2) < 0.5) return null;
         break;
@@ -4705,6 +4780,7 @@ export class Level {
   torches: Torch[] = [];
   fireTikis: TempleFireTiki[] = [];
   phasePads: PhasePad[] = [];
+  slotSteps: SlotStep[] = [];
   movingRails: MovingRail[] = [];
   trickGates: TrickGate[] = [];
   trickRails: TrickRail[] = [];
@@ -7654,11 +7730,9 @@ export class Level {
         yaw: mv.restYaw !== undefined ? THREE.MathUtils.radToDeg(mv.restYaw) : mv.mesh.userData.ghostSkin ? THREE.MathUtils.radToDeg(mv.mesh.rotation.y) : undefined,
       });
     }
-    // Torches carried BY a phase pad or riding a mover are that component's
-    // own dressing — it rebuilds them, so capturing them again would double
-    // them up.
+    // Torches riding a mover are that component's own dressing — it rebuilds
+    // them, so capturing them again would double them up.
     const carriedTorches = new Set([
-      ...this.phasePads.flatMap((p) => p.torches),
       ...this.movers.flatMap((m) => (m.torch ? [m.torch] : [])),
     ]);
     for (const tiki of this.fireTikis) C.push(JSON.parse(JSON.stringify(tiki.spec)));
@@ -7689,8 +7763,10 @@ export class Level {
         ],
         s: [r2(par.width), r2(par.height), r2(par.depth)],
         cycle: r2(pad.cycle),
-        phase: r2(pad.phase),
-        amp: r2(pad.duty),
+        phase: pad.clockPhase,
+        ...(pad.beats !== 2 ? { beats: pad.beats } : {}),
+        ...(pad.beat !== 0 ? { beat: pad.beat } : {}),
+        ...(pad.share !== null ? { amp: r2(pad.share) } : {}),
       });
     }
     for (const st of this.stones) {
@@ -9107,17 +9183,10 @@ export class Level {
             this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
           } else if (c.t === "phasepad") {
             const s = c.s ?? [5, 0.6, 5];
-            this.phasePad(
-              c.p[0],
-              c.p[1],
-              c.p[2],
-              s[0],
-              s[2],
-              c.cycle ?? 4,
-              c.phase ?? 0,
-              c.amp ?? 0.5,
-              s[1],
-            );
+            this.phasePad(c.p[0], c.p[1], c.p[2], s[0], s[2],
+              { cycle: c.cycle, phase: c.phase, beat: c.beat, beats: c.beats, amp: c.amp }, s[1]);
+          } else if (c.t === "slotstep") {
+            this.slotStep(c);
           } else if (c.t === "stone") {
             const half = Math.abs(c.range ?? 20);
             if (c.axis === "x")
@@ -9342,6 +9411,10 @@ export class Level {
       this.boulder={st:course.stone,active:false,falling:false,fallV:0,endZ:0,triggerZ:0,h0:0,hStep:1,heights:[0,0],course,cradles};
       this.chaseCam=true;
     }
+    // Timed steps begin in their state for the clock, not all solid and
+    // flipping on the first frame.
+    this.syncPhasePads(false);
+    this.updateSlotSteps(false);
   }
 
   strikeChaseLightning(at:THREE.Vector3):void {
@@ -9437,7 +9510,7 @@ export class Level {
             : [];
         materials.forEach(preserveMaterial);
       });
-      for(const pad of preserveResourcesFrom.phasePads){preserveMaterial(pad.litMat);preserveMaterial(pad.ghostMat);}
+      for(const pad of preserveResourcesFrom.phasePads){preserveMaterial(pad.litMat);preserveMaterial(pad.ghostMat);preserveMaterial(pad.outlineMat);}
     }
     if (this.water) {
       this.root.remove(this.water.group);
@@ -9501,7 +9574,7 @@ export class Level {
     this.replacedSurfaceMaterials.length = 0;
     // Both states own programs once prepared or used, even when only one is
     // attached to the scene. The shared disposal set prevents double release.
-    for(const pad of this.phasePads){disposeMat(pad.litMat);disposeMat(pad.ghostMat);}
+    for(const pad of this.phasePads){disposeMat(pad.litMat);disposeMat(pad.ghostMat);disposeMat(pad.outlineMat);pad.outline.geometry.dispose();}
     this.root.traverse((o) => {
       if((o as THREE.Mesh).isMesh)disposeCarlisleTimberDeck(o as THREE.Mesh);
     });
@@ -10784,33 +10857,9 @@ export class Level {
       rs.pivot.position.add(MR_DELTA);
     }
 
-    // PHASE PADS: solid + burning, then ghost + dark, on their own round.
-    for (const pad of this.phasePads) {
-      const k = (this.time / pad.cycle + pad.phase) % 1;
-      const on = k < pad.duty;
-      // The last beat before it goes is a WARNING, not a surprise: the deck
-      // strobes and the fire gutters, so a fair player can read the flip.
-      const untilOff = on ? (pad.duty - k) * pad.cycle : Infinity;
-      const warn = on && untilOff < 0.9;
-      if (on !== pad.on) {
-        pad.on = on;
-        pad.mesh.material = on ? pad.litMat : pad.ghostMat;
-        for (const child of pad.mesh.children) child.visible=on;
-        const at = this.groundMeshes.indexOf(pad.mesh);
-        if (on) {
-          if (at === -1) this.groundMeshes.push(pad.mesh);
-        } else if (at !== -1) {
-          this.groundMeshes.splice(at, 1);
-        }
-        for (const t of pad.torches) t.wantBurn = on ? 1 : 0;
-        this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40);
-      }
-      if (warn) {
-        // strobe the fire down and back up ~4 times over the last beat
-        const s = 0.45 + 0.55 * Math.abs(Math.sin(untilOff * 12));
-        for (const t of pad.torches) t.wantBurn = s;
-      }
-    }
+    // PHASE PADS: solid, then a ghost, on their turn of the clock.
+    this.syncPhasePads(true);
+    this.updateSlotSteps(true);
 
     // TORCHES: flicker every fire, then aim the small pool of real lights at
     // whichever ones are nearest the skater.
@@ -11092,11 +11141,13 @@ export class Level {
     this.updateEnemies(dt);
     this.updateProjectiles(dt);
     // Complete fruit sculpts retain independent squash, rebound and idle clocks.
+    // Loose fruit also turns gently about its upright, about once every 4.5 s.
     for (const p of this.pickups) {
       if (!p.alive) continue;
       p.mesh.position.y =
         (p.mesh.userData.baseY as number) +
         Math.sin(this.time * 3 + p.mesh.position.z * 0.7) * 0.12;
+      p.mesh.rotation.y = this.time * LOOSE_FRUIT_SPIN + ((p.mesh.userData.spinPhase as number | undefined) ?? 0);
       updateMilkMotion(p.mesh, MILK_IDLE_VELOCITY, dt);
     }
     // The intact checkpoint stays aligned with its real collider.
@@ -12028,16 +12079,10 @@ export class Level {
 
     // Crumble pads grow back whole.
     for (const c of this.crumbles) this.restoreCrumble(c);
-    // Phase pads come back solid and lit; their cycle is driven off level
-    // time, which the reset rewinds, so they re-sync on their own from here.
-    for (const pad of this.phasePads) {
-      pad.on = true;
-      pad.mesh.material = pad.litMat;
-      for (const child of pad.mesh.children) child.visible=true;
-      if (this.groundMeshes.indexOf(pad.mesh) === -1)
-        this.groundMeshes.push(pad.mesh);
-      for (const t of pad.torches) t.wantBurn = 1;
-    }
+    // Timed steps run on the level clock, which a reset does not stop: put
+    // each back in its state for this moment at once, quietly.
+    this.syncPhasePads(false);
+    this.updateSlotSteps(false);
     // Travelling rails back to their build position (nodes AND visual).
     for (const mr of this.movingRails) {
       MR_DELTA.copy(mr.object.position).negate();
@@ -15723,33 +15768,22 @@ export class Level {
     }
   }
 
-  // A PHASE PAD: solid and burning for `duty` of its cycle, a dark ghost you
-  // drop through for the rest. Collision is membership in groundMeshes —
-  // three.js raycasts ignore `visible`, so a hidden pad would still be a floor.
+  // A PHASE PAD: solid for its turn of the clock, a ghost of itself you drop
+  // through for the rest. Collision is membership in groundMeshes — three.js
+  // raycasts ignore `visible`, so a hidden pad would still be a floor.
   private phasePad(
     x: number,
     topY: number,
     z: number,
     w: number,
     d: number,
-    cycle = 4,
-    phase = 0,
-    duty = 0.5,
+    timing: { cycle?: number; phase?: number; beat?: number; beats?: number; amp?: number } = {},
     height = 0.6,
   ): void {
-    // TWO FAMILIES, one metronome. A pad's phase picks its team: near 0 =
-    // AMBER, near a half-turn = COLD BLUE — so "amber lit, blue dark, then
-    // they trade" is something a human reads in one look. Derived from phase
-    // (not authored separately) so it survives capture/rebuild for free.
-    const k = ((phase % 1) + 1) % 1;
-    const coolFam = k >= 0.25 && k < 0.75;
-    // ONE lit look for every pad, both teams: solid warm stone means STAND
-    // HERE, full stop. Giving the teams different SLAB colours made a trade
-    // read as "the platform turned a different colour" rather than "that one
-    // went away" — the flip stopped looking like a disappearance at all
-    // (playtest). The team you belong to lives in the FIRE instead: this
-    // metronome's other half burns cold blue, so you can still see the two
-    // sets at a glance without either of them looking less solid.
+    // ONE lit look for every pad: solid warm stone means STAND HERE, full stop.
+    // Which pads trade with which is told by the ghosts, not by colour: in a
+    // set, the pads you see solid are one turn and the ghosts are the others,
+    // and the ghost due next brightens before it arrives.
     const litMat = this.patterned(
       new THREE.MeshLambertMaterial({ color: 0x9a7f5c, emissive: 0x3a2008 }),
       w,
@@ -15757,35 +15791,189 @@ export class Level {
       "wood",
     );
     const ghostMat = new THREE.MeshBasicMaterial({
-      color: 0x4a6a8c,
+      color: PHASE_GHOST.fillColor,
       transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-      wireframe: true,
-      // fogs like everything else: the ghost only needs to read up close,
-      // where you're judging the next stand — not from across the works
+      opacity: PHASE_GHOST.fill,
+      // It writes depth: with nothing solid behind it, the sky and the
+      // depth-read passes after it would otherwise paint straight over a ghost
+      // that left the depth buffer empty, and it would vanish against open sky.
+      depthWrite: true,
+      // fogs like everything else: the ghost reads where you judge the next stand
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), litMat);
     mesh.position.set(x, topY - height / 2, z);
     mesh.name = "phase pad";
     this.root.add(mesh);
-    this.groundMeshes.push(mesh); // starts solid; update() flips membership
+    this.groundMeshes.push(mesh); // starts solid; syncPhasePads() sets the real state
+    const outlineMat = new THREE.LineBasicMaterial({ color: PHASE_GHOST.edgeColor, transparent: true, opacity: 0, depthWrite: true });
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, PHASE_GHOST.crease), outlineMat);
+    Level.standOffOutline(outline, mesh.geometry);
+    outline.name = "phase pad ghost outline";
+    outline.userData.visualOnly = true;
+    outline.raycast = () => {}; // a drawing, never a floor, a wall or a pick
+    mesh.add(outline);
+    const beats = timing.beats ?? 2, beat = timing.beat ?? 0;
+    const share = timing.amp === undefined ? null : THREE.MathUtils.clamp(timing.amp, 0.1, 0.9);
+    const clockPhase = timing.phase ?? 0, offset = clockPhase - beat / beats;
     const pad: PhasePad = {
       mesh,
-      torches: [
-        // corner braziers, low so they light the deck rather than the eyes —
-        // and these carry the team colour now, warm or cold
-        this.torch(x - w / 2 + 0.45, topY, z - d / 2 + 0.45, 0.5, 0.72, coolFam),
-        this.torch(x + w / 2 - 0.45, topY, z + d / 2 - 0.45, 0.5, 0.72, coolFam),
-      ],
-      cycle: Math.max(0.5, cycle),
-      phase,
-      duty: THREE.MathUtils.clamp(duty, 0.1, 0.9),
+      cycle: Math.max(0.5, timing.cycle ?? 4),
+      clockPhase,
+      beats,
+      beat,
+      share,
+      phase: offset - Math.floor(offset),
+      duty: share ?? 1 / beats,
       on: true,
       litMat,
       ghostMat,
+      outline,
+      outlineMat,
     };
     this.phasePads.push(pad);
+  }
+
+  /** The ghost outline follows the pad's shape (a dressed pad swaps in its own geometry after it is built). */
+  private refreshPhaseGhost(pad: PhasePad): void {
+    pad.outline.geometry.dispose();
+    pad.outline.geometry = new THREE.EdgesGeometry(pad.mesh.geometry, PHASE_GHOST.crease);
+    Level.standOffOutline(pad.outline, pad.mesh.geometry);
+  }
+
+  /** Lines drawn exactly on a face fight it for depth and shimmer: stand them 3 cm off every face. */
+  private static standOffOutline(outline: THREE.LineSegments, geometry: THREE.BufferGeometry): void {
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!, size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+    const k = (v: number): number => 1 + 0.06 / Math.max(v, 0.1);
+    outline.scale.set(k(size.x), k(size.y), k(size.z));
+    outline.position.copy(centre).multiply(new THREE.Vector3(1 - outline.scale.x, 1 - outline.scale.y, 1 - outline.scale.z));
+  }
+
+  /** Is this pad solid at `time`, and how many seconds until it flips? */
+  private phasePadState(pad: PhasePad, time: number): { on: boolean; untilFlip: number } {
+    const { turn, x } = timedStepClock(time, pad.cycle, pad.clockPhase, pad.beat, pad.beats);
+    if (pad.share === null) {
+      // Whole turns: the turn index is one integer for the whole clock, so the
+      // pad going and the pad arriving flip on the same frame.
+      const on = turn === pad.beat;
+      const turnLength = 1 / pad.beats;
+      return { on, untilFlip: (on ? turnLength - x : 1 - x) * pad.cycle };
+    }
+    const on = x < pad.share;
+    return { on, untilFlip: (on ? pad.share - x : 1 - x) * pad.cycle };
+  }
+
+  /** Put a pad in its state: floor or not, its dressing shown or hidden, and the ghost's look for this moment. */
+  private showPhasePad(pad: PhasePad, on: boolean, untilFlip: number, sound: boolean): void {
+    if (on !== pad.on) {
+      pad.on = on;
+      pad.mesh.material = on ? pad.litMat : pad.ghostMat;
+      // A dressed pad (a rock model, carved timber) shows its dressing only
+      // while solid; while off the pad's own shape is the ghost.
+      for (const child of pad.mesh.children) if (child !== pad.outline) child.visible = on;
+      const at = this.groundMeshes.indexOf(pad.mesh);
+      if (on) {
+        if (at === -1) this.groundMeshes.push(pad.mesh);
+      } else if (at !== -1) {
+        this.groundMeshes.splice(at, 1);
+      }
+      if (sound) this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40);
+    }
+    // The warning is a smooth gathering, never a strobe: the ghost due next
+    // fills in, and a solid pad's outline rises over its deck as it goes.
+    const t = THREE.MathUtils.smoothstep(PHASE_GHOST.warn - untilFlip, 0, PHASE_GHOST.warn);
+    if (on) {
+      pad.outlineMat.opacity = PHASE_GHOST.edgeGoing * t;
+    } else {
+      pad.ghostMat.opacity = PHASE_GHOST.fill + (PHASE_GHOST.fillDue - PHASE_GHOST.fill) * t;
+      pad.outlineMat.opacity = PHASE_GHOST.edge + (PHASE_GHOST.edgeDue - PHASE_GHOST.edge) * t;
+    }
+  }
+
+  /** Every timed step to the level clock. `sound` is off for a reset or a build, which are not flips anyone saw. */
+  private syncPhasePads(sound: boolean): void {
+    for (const pad of this.phasePads) {
+      const { on, untilFlip } = this.phasePadState(pad, this.time);
+      this.showPhasePad(pad, on, untilFlip, sound);
+    }
+  }
+
+  // A SLOT STEP. `p` is the top centre of the step when it is all the way
+  // out; its slot is on its -Z side before yaw. The sleeve and frame are
+  // drawings only: the wall the level stands it in is what keeps a body out
+  // of the slot.
+  private slotStep(c: CustomComponent): void {
+    const [w, th, depth] = c.s ?? [3, 0.5, 5];
+    const beats = c.beats ?? 2, cycle = Math.max(0.5, c.cycle ?? 4);
+    const slide = Math.min(c.slide ?? cycle / beats / 2, slotStepMaxSlide(cycle, beats));
+    const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
+    const holder = new THREE.Group();
+    holder.name = c.nm ?? "slot step";
+    const mouth = new THREE.Vector3(0, 0, -depth / 2).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    holder.position.set(c.p[0] + mouth.x, c.p[1], c.p[2] + mouth.z);
+    holder.rotation.y = yaw;
+    this.root.add(holder);
+    const deck = this.patterned(new THREE.MeshLambertMaterial({ color: 0xb48a58 }), w, depth, c.tex ?? "wood");
+    deck.color.set(c.color ?? (c.tex === undefined ? "#b48a58" : "#ffffff"));
+    const geometry = new THREE.BoxGeometry(w, th, depth);
+    geometry.translate(0, -th / 2, depth / 2);
+    const mesh = new THREE.Mesh(geometry, deck);
+    mesh.name = "slot step";
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.edgeGrinding = false; // its rim slides into a wall: no edge to grind
+    mesh.userData.solidDynamic = true;
+    holder.add(mesh);
+    const drawing = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh => {
+      const part = new THREE.Mesh(geo, material);
+      part.position.set(x, y, z);
+      part.userData.visualOnly = true;
+      part.raycast = () => {}; // a drawing: never a floor, a wall or a pick
+      parent.add(part);
+      return part;
+    };
+    // A dark iron nose on the leading edge: where the step ends, at a glance.
+    const iron = new THREE.MeshLambertMaterial({ color: 0x2c2a2a, emissive: 0x0d0b0a });
+    drawing(new THREE.BoxGeometry(w + 0.02, th + 0.02, 0.14), iron, mesh, 0, -th / 2, depth - 0.07).castShadow = true;
+    // The slot: a dark sleeve behind the mouth (seen from inside only, so the
+    // open mouth shows its depth) and an iron frame round the opening.
+    const { gap, frame } = SLOT_STEP, sleeveDepth = depth + 0.3;
+    drawing(new THREE.BoxGeometry(w + 2 * gap, th + 2 * gap, sleeveDepth),
+      new THREE.MeshLambertMaterial({ color: 0x15120f, side: THREE.BackSide }), holder, 0, -th / 2, -sleeveDepth / 2);
+    const outerW = w + 2 * gap + 2 * frame;
+    for (const y of [gap + frame / 2, -th - gap - frame / 2])
+      drawing(new THREE.BoxGeometry(outerW, frame, 0.14), iron, holder, 0, y, 0.05);
+    for (const x of [-(w / 2 + gap + frame / 2), w / 2 + gap + frame / 2])
+      drawing(new THREE.BoxGeometry(frame, th + 2 * gap, 0.14), iron, holder, x, -th / 2, 0.05);
+    this.groundMeshes.push(mesh); // updateSlotSteps() sets how much of it is out
+    this.slotSteps.push({ holder, mesh, depth, cycle, clockPhase: c.phase ?? 0, beats, beat: c.beat ?? 0, slide, out: 1, moving: 0 });
+  }
+
+  /** How far out of its slot a step is at `time` (0..1), and which way it is moving. */
+  slotStepOut(step: Pick<SlotStep, "cycle" | "clockPhase" | "beat" | "beats" | "slide">, time: number): { out: number; moving: -1 | 0 | 1 } {
+    const { x } = timedStepClock(time, step.cycle, step.clockPhase, step.beat, step.beats);
+    const turn = 1 / step.beats, s = step.slide / step.cycle;
+    // Out for its turn; in as the next turn's step comes out. The two slides
+    // are one motion mirrored, so the depth out between them never changes.
+    if (x < s) return { out: THREE.MathUtils.smoothstep(x / s, 0, 1), moving: 1 };
+    if (x < turn) return { out: 1, moving: 0 };
+    if (x < turn + s) return { out: 1 - THREE.MathUtils.smoothstep((x - turn) / s, 0, 1), moving: -1 };
+    return { out: 0, moving: 0 };
+  }
+
+  /** Every slot step to the level clock: slid to its depth out, and a floor only while some of it is out. */
+  private updateSlotSteps(sound: boolean): void {
+    for (const step of this.slotSteps) {
+      const { out, moving } = this.slotStepOut(step, this.time);
+      if (sound && moving !== 0 && moving !== step.moving)
+        this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40);
+      step.moving = moving;
+      step.out = out;
+      step.mesh.position.z = -(1 - out) * step.depth;
+      step.mesh.updateWorldMatrix(true, false);
+      const solid = out > SLOT_STEP.solidFrom, at = this.groundMeshes.indexOf(step.mesh);
+      if (solid && at === -1) this.groundMeshes.push(step.mesh);
+      else if (!solid && at !== -1) this.groundMeshes.splice(at, 1);
+    }
   }
 
   // A grind line that TRAVELS. Only a rigid translation is safe (the rail
@@ -20146,6 +20334,8 @@ export class Level {
     const mesh = milkBlob(MILK_SIZE, this.pickups.length);
     mesh.position.set(x, y, z);
     mesh.userData.baseY = y;
+    // Each turns on its own beat (the golden angle apart), so a row never spins in step.
+    mesh.userData.spinPhase = this.pickups.length * 2.39996;
     this.root.add(mesh);
     this.pickups.push({
       mesh,
@@ -20557,7 +20747,7 @@ export class Level {
       torch.group.rotation.y+=yaw;
       torch.lightAt.sub(origin).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw).add(origin);
     };
-    let mesh:THREE.Mesh,delta=new THREE.Vector3(),active=()=>true;
+    let mesh:THREE.Mesh,delta=new THREE.Vector3(),active=()=>true,nightPad:PhasePad|undefined;
     if(c.t==="mover") {
       this.mover(c.p[0],top,c.p[2],s[0],s[2],c.axis??"x",c.amp??4,c.speed??.6,c.phase??0,!!c.lit,s[1],c.travelSign??1);
       const mover=this.movers[this.movers.length-1];mesh=mover.mesh;delta=mover.lastDelta;
@@ -20565,19 +20755,15 @@ export class Level {
       mesh.material=new THREE.MeshLambertMaterial({color:0xa98258,emissive:0x1e2638});
       if(mover.torch){const shift=new THREE.Vector3(-s[0]*.24+.55,0,-s[2]*.24+.55);mover.torch.group.position.add(shift);mover.torch.lightAt.add(shift);rotateTorch(mover.torch);}
     } else if(c.t==="phasepad") {
-      this.phasePad(c.p[0],top,c.p[2],s[0],s[2],c.cycle??4,c.phase??0,c.amp??.5,s[1]);
-      const pad=this.phasePads[this.phasePads.length-1];mesh=pad.mesh;active=()=>pad.on;
-      for(const [i,torch] of pad.torches.entries()) {
-        const sign=i===0?-1:1,shift=new THREE.Vector3(sign*(-s[0]*.27+.45),0,sign*(-s[2]*.27+.45));
-        torch.group.position.add(shift);torch.lightAt.add(shift);
-        rotateTorch(torch);
-      }
+      this.phasePad(c.p[0],top,c.p[2],s[0],s[2],{cycle:c.cycle,phase:c.phase,beat:c.beat,beats:c.beats,amp:c.amp},s[1]);
+      const pad=this.phasePads[this.phasePads.length-1];mesh=pad.mesh;active=()=>pad.on;nightPad=pad;
       const lit=pad.litMat as THREE.MeshLambertMaterial;lit.map=null;lit.color.setHex(0xa98258);lit.emissive.setHex(0x1e2638);
     } else {
       mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshLambertMaterial({color:0xa98258,emissive:0x1e2638}));
       mesh.position.set(c.p[0],top-s[1]/2,c.p[2]);this.root.add(mesh);this.groundMeshes.push(mesh);
     }
     mesh.geometry.dispose();mesh.geometry=nightworksGeometry(c.dkind,s,c.yaw??0);
+    if(nightPad)this.refreshPhaseGhost(nightPad); // its ghost is the rock's own shape
     mesh.name="floating rock island";mesh.userData.nightworksRock=c.dkind;
     const fallback=mesh.material as THREE.MeshLambertMaterial;
     if(c.color!==undefined)fallback.color.set(c.color);

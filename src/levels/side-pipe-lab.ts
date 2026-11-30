@@ -5,7 +5,9 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  * halfpipes seen across their section.
  *
  * The whole course is one east travel zone on a single plane (z = 0), viewed
- * from the south through a long lens, so it reads left to right and flat.
+ * from the south through a long lens, so it reads left to right and flat —
+ * except its start, where the plane opens to the floors' whole depth for the
+ * slot steps and the lens is raised to show their tops.
  * Between pipes it is on-foot platforming; at a pipe the walker reaches the
  * coping of its west deck and is on his board there, tail set on the coping,
  * waiting: Jump, or the stick pressed on again, drops him in
@@ -21,8 +23,11 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  * list met head-on: no side view, the camera behind the rider.
  *
  * The height of the course is the other subject. It climbs, plunges, bottoms
- * out, climbs half as far again and comes down twice, 830 m in all:
+ * out, climbs half as far again and comes down twice, 860 m in all:
  *
+ *  00  SLOT      steps that slide into the cliff behind them: one met over a
+ *                gap a jump clears, then three taking turns over a drop. A
+ *                walker by the cliff keeps the last sliver of a step going in.
  *   0  ROLL-IN   P0, equal walls, decks both sides: drop in, hold right, pop out.
  *   1  PUMP      P1, a low west wall and a 7 m east wall that is a spine. One
  *                swing falls short; the west hang on the way back buys the
@@ -162,19 +167,83 @@ function fruitOverLip(p: SidePipe, side: -1 | 1, heights: number[]): void {
   for (const h of heights) fruit(x, y + h);
 }
 
+// ======================================================= 00 · SLOT STEPS ==
+// The course begins with steps that RECEDE INTO THE WALL behind them instead of
+// vanishing (`slotstep`). Here, and only here, the course is played in depth:
+// the floors are 6 m deep, a cliff stands along their back edge, and each step
+// slides out of a slot in it and back in. What is still out of the wall can be
+// stood on, so a walker close to the wall keeps the last sliver of a step that
+// is going and lands on the first sliver of one that is coming, where a walker
+// at the front edge has to be in the air across the swap. A steeper lens over
+// this stretch shows the tops of the steps; past it the course narrows back to
+// its one line and the flat view.
+//   · the DEBUT: one step over a gap a running jump clears anyway, on a slow
+//     clock (out 1.5 s, in 1.5 s, sliding 1.5 s each way), to watch;
+//   · the RUN: three steps over a drop, taking turns on one clock: the first
+//     and the third are out together, the middle one in between. Each swap is
+//     one 1.2 s slide, the going step into the wall as the coming one out of
+//     it. On the centre line a hop thrown just as the swap starts crosses it;
+//     by the wall there is time to spare. The fruit hangs on the wall line.
+const START_TOP = 4;
+export const SLOT = { face: -DEPTH / 2, line: -2.2, width: 5, thick: 0.5, cycle: 4.8, debutCycle: 6, gap: 0.08 } as const;
+export const SLOT_START_TOP = START_TOP;
+export const SPAWN_X = -55;
+floor(-61, -47, START_TOP, 'Start: the floor you begin on');
+// On one plane the default stopwatch would stand two strides down the only
+// lane, and a time trial strips the checkpoints. It waits BEHIND the spawn:
+// walking west for it is a decision.
+add({ t: 'clock', p: [SPAWN_X - 4.6, START_TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, behind the start' });
+crate(SPAWN_X + 5.5, START_TOP, 'wood', 'Start: supplies');
+crate(SPAWN_X + 5.5 + G, START_TOP, 'wood', 'Start: supplies');
+crate(SPAWN_X + 5.5 + G, START_TOP + G, 'mystery', 'Start: supplies (cap)');
+export const SLOT_DEBUT = { x0: -47, x1: -43, beat: 0 };
+pit(-47, -43, START_TOP, 'Slot steps: a gap a jump clears, bridged by the first step');
+floor(-43, -35, START_TOP, 'Slot steps: the floor between');
+// Five metres wide with three-metre gaps: a hop from near one edge lands well
+// inside the next step, with room to stop before its far edge.
+export const SLOT_RUN = [
+  { x0: -32, x1: -27, beat: 0 },
+  { x0: -24, x1: -19, beat: 1 },
+  { x0: -16, x1: -11, beat: 0 },
+];
+pit(-35, -8, START_TOP, 'Slot steps: the drop under the three');
+add({ t: 'slotstep', p: [(SLOT_DEBUT.x0 + SLOT_DEBUT.x1) / 2, START_TOP, 0], s: [SLOT_DEBUT.x1 - SLOT_DEBUT.x0, SLOT.thick, DEPTH],
+  cycle: SLOT.debutCycle, grp: GR.hazards, nm: 'Slot step: first met over a gap a jump clears' });
+for (const step of SLOT_RUN)
+  add({ t: 'slotstep', p: [(step.x0 + step.x1) / 2, START_TOP, 0], s: [step.x1 - step.x0, SLOT.thick, DEPTH],
+    cycle: SLOT.cycle, ...(step.beat ? { beat: step.beat } : {}), grp: GR.hazards,
+    nm: 'Slot steps: three taking turns; the coming one slides out as the going one slides in' });
+for (const step of SLOT_RUN) for (const k of [0.3, 0.7]) add({ t: 'wumpa', p: [r(step.x0 + k * (step.x1 - step.x0)), START_TOP + 1.15, SLOT.line], grp: GR.crates });
+floor(-8, 0, START_TOP, 'Start: arrival floor');
+/**
+ * The cliff behind the slot steps: its face along the back edge of the floors,
+ * deep enough to take a step all the way in, with an opening the size of each
+ * step's frame. (Built of plain walls round the openings.)
+ */
+function slotWall(x0: number, x1: number, top: number, openings: { x0: number; x1: number }[]): void {
+  const depth = DEPTH + 0.6, z = r(SLOT.face - depth / 2);
+  const piece = (a: number, b: number, y0: number, y1: number, nm: string): void => {
+    if (b - a > 0.01 && y1 - y0 > 0.01)
+      add({ t: 'wall', p: [r((a + b) / 2), r(y0), z], s: [r(b - a), r(y1 - y0), depth], tex: 'stone', color: STONE_DARK, grp: GR.floor, nm });
+  };
+  const low = r(START_TOP - SLOT.thick - SLOT.gap), high = r(START_TOP + SLOT.gap);
+  let x = x0;
+  for (const o of [...openings].sort((a, b) => a.x0 - b.x0)) {
+    const a = r(o.x0 - SLOT.gap), b = r(o.x1 + SLOT.gap);
+    piece(x, a, BASE, top, 'Slot steps: the cliff');
+    piece(a, b, BASE, low, 'Slot steps: the cliff under a slot');
+    piece(a, b, high, top, 'Slot steps: the cliff over a slot');
+    x = b;
+  }
+  piece(x, x1, BASE, top, 'Slot steps: the cliff');
+}
+export const SLOT_VIEW = { x0: -58, x1: -5 };
+slotWall(-61, SLOT_VIEW.x1, START_TOP + 7, [SLOT_DEBUT, ...SLOT_RUN]);
+
 // ============================================================ 0 · ROLL-IN ==
 // The lesson with nothing attached: walk to the lip and the board is under you,
 // waiting on the coping; Jump drops in, and Jump again in the far hang with
 // right held lands you on its deck.
-const START_TOP = 4;
-floor(-20, 0, START_TOP, 'Start: arrival floor');
-// On one plane the default stopwatch would stand two strides down the only
-// lane, and a time trial strips the checkpoints. It waits BEHIND the spawn:
-// walking west for it is a decision.
-add({ t: 'clock', p: [-18.6, START_TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, behind the start' });
-crate(-10.5, START_TOP, 'wood', 'Start: arrival supplies');
-crate(-10.5 + G, START_TOP, 'wood', 'Start: arrival supplies');
-crate(-10.5 + G, START_TOP + G, 'mystery', 'Start: arrival supplies (cap)');
 for (const x of [-6, -4, -2]) fruit(x, START_TOP + 1.15);
 export const P0 = pipe('P0 roll-in pipe', 4, START_TOP - 3.5, 2.5, [3.5, 3.5], [4, 6]);
 
@@ -209,8 +278,8 @@ export interface YardWall {
   /** The lip's height above the last place a running foot holds. */
   rise: number;
 }
-const YARD_X0 = -26;
-floor(YARD_X0, -20, START_TOP, 'Wall yard: run-up floor behind the start');
+const YARD_X0 = -67;
+floor(YARD_X0, -61, START_TOP, 'Wall yard: run-up floor behind the start');
 export const YARD_VAULT = yardWall('Wall yard 1: vaulted out of', YARD_X0, START_TOP, 0, 7);
 // (overhead, because a deck here is a run-up: a box standing in the lane would stop the run at the wall)
 overhead(YARD_VAULT.lipX - 4.9, YARD_VAULT.lipY, ['wood', 'mystery', 'wood'], 'Wall yard: overhead row on the first deck');
@@ -350,26 +419,27 @@ floor(LEDGE_B.x0, LEDGE_B.x1, LEDGE_B.top, 'Climb: second ledge');
 checkpoint(LEDGE_B.x0 + 3, LEDGE_B.top, 'Checkpoint 5: the top of the first lift');
 pyramid(LEDGE_B.x0 + 5.5, LEDGE_B.top, 'mystery', 'Climb: stack on the second ledge');
 // Timed footing. The first pad bridges a gap a jump clears anyway, in view of
-// a fixed floor to watch a whole cycle from: lit 2.4 s in every 4, strobing
-// through its last 0.9. The pair after it alternates over a drop — when the
-// pad under you starts to strobe, the one ahead has just lit.
-export const PHASE = { cycle: 4, share: 0.6 };
-export const PHASE_DEBUT = { x0: LEDGE_B.x1, x1: LEDGE_B.x1 + 4.5, phase: 0 };
+// a fixed floor to watch a whole cycle from: solid 2 s in every 4, its outline
+// gathering over its last 0.9. The pair after it takes turns over a drop: the
+// pad ahead appears in the very frame the one under you vanishes, so the hop
+// across is thrown just before the swap.
+export const PHASE = { cycle: 4, beats: 2 };
+export const PHASE_DEBUT = { x0: LEDGE_B.x1, x1: LEDGE_B.x1 + 4.5, beat: 0 };
 pit(PHASE_DEBUT.x0, PHASE_DEBUT.x1, LEDGE_B.top, 'Climb: a gap a jump clears, bridged by the first timed pad');
 const REST_X0 = PHASE_DEBUT.x1;
 const REST_X1 = REST_X0 + 12;
 floor(REST_X0, REST_X1, LEDGE_B.top, 'Climb: fixed floor between the timed pads');
 pyramid(REST_X0 + 2.5, LEDGE_B.top, 'wood', 'Climb: stack between the timed pads');
 export const PHASE_PAIR = [
-  { x0: REST_X1 + 0.5, x1: REST_X1 + 5.25, phase: 0 },
-  { x0: REST_X1 + 6.75, x1: REST_X1 + 11.5, phase: 0.5 },
+  { x0: REST_X1 + 0.5, x1: REST_X1 + 5.25, beat: 0 },
+  { x0: REST_X1 + 6.75, x1: REST_X1 + 11.5, beat: 1 },
 ];
 const BANK_X0 = REST_X1 + 12;
 pit(REST_X1, BANK_X0, LEDGE_B.top, 'Climb: the drop under the timed pair');
 for (const pad of [PHASE_DEBUT, ...PHASE_PAIR])
   add({ t: 'phasepad', p: [(pad.x0 + pad.x1) / 2, LEDGE_B.top, 0], s: [pad.x1 - pad.x0, 0.5, DEPTH],
-    cycle: PHASE.cycle, amp: PHASE.share, phase: pad.phase, grp: GR.hazards,
-    nm: pad === PHASE_DEBUT ? 'Timed pad: first met over a gap a jump clears' : 'Timed pair: each lights as the other starts to strobe' });
+    cycle: PHASE.cycle, ...(pad.beat ? { beat: pad.beat } : {}), grp: GR.hazards,
+    nm: pad === PHASE_DEBUT ? 'Timed pad: first met over a gap a jump clears' : 'Timed pair: each appears as the other vanishes' });
 // The lift again, now over a drop: wait on the bank for the deck, ride it up.
 const BANK_X1 = BANK_X0 + 14;
 floor(BANK_X0, BANK_X1, LEDGE_B.top, 'Climb: the bank of the second lift');
@@ -566,10 +636,22 @@ const X_MIN = YARD_MISS.lipX - YARD_MISS.deck;
 const X_MAX = FINISH.x1;
 const MID = (X_MIN + X_MAX) / 2;
 const SPAN = X_MAX - X_MIN;
-// One plane: nothing on this course is ever played toward or away from the lens.
-for (const z of [-0.83, 0.83])
-  add({ t: 'wall', p: [MID, -30, z], s: [SPAN + 40, 90, 0.6], invisible: true, grp: GR.camera,
+// One plane: nothing on this course is played toward or away from the lens,
+// except the slot steps at the start. There the plane opens to the whole depth
+// of the floors (the cliff is the back of it) and funnels back to its line on
+// either side, so a walker who left it by the wall is steered home.
+const PLANE = 0.83, OPEN = DEPTH / 2 + 0.3, FUNNEL = 3;
+const planeWall = (x0: number, x1: number, z: number): void =>
+  add({ t: 'wall', p: [r((x0 + x1) / 2), -30, z], s: [r(x1 - x0), 90, 0.6], invisible: true, grp: GR.camera,
     nm: 'Single-plane side-scrolling boundary' });
+const funnel = (knots: [number, number][], nm: string): void =>
+  add({ t: 'wallpath', p: [knots[0][0], -30, knots[0][1]], pts: knots.map(([x, z]) => [r(x - knots[0][0]), r(z - knots[0][1]), 0, 0]),
+    w: 0.6, rise: 90, collisionHeight: 90, containment: true, invisible: true, grp: GR.camera, nm });
+const W0 = SLOT_VIEW.x0 - FUNNEL, E1 = SLOT_VIEW.x1 + FUNNEL;
+for (const z of [-PLANE, PLANE]) { planeWall(X_MIN - 20, W0, z); planeWall(E1, X_MAX + 20, z); }
+funnel([[W0, PLANE], [SLOT_VIEW.x0, OPEN], [SLOT_VIEW.x1, OPEN], [E1, PLANE]], 'Slot steps: the front of the open stretch, funnelled back to the line');
+funnel([[W0, -PLANE], [SLOT_VIEW.x0, -OPEN]], 'Slot steps: funnel from the line to the cliff (west)');
+funnel([[SLOT_VIEW.x1, -OPEN], [E1, -PLANE]], 'Slot steps: funnel from the cliff back to the line (east)');
 add({ t: 'wall', p: [X_MIN - 0.3, START_TOP + 12, 0], s: [0.6, 40, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
 add({ t: 'wall', p: [X_MAX + 0.3, FINISH_TOP, 0], s: [0.6, 14, DEPTH], invisible: true, grp: GR.camera, nm: 'East end stop' });
 // `sideOn` on the zone: the floors between pipes are one line too, so a board on
@@ -587,6 +669,17 @@ add({ t: 'camnode', p: [X_MAX + 10, FINISH_TOP, 0], radius: 0, grp: GR.camera })
 const LENS = { fov: 18, distance: 52, pitch: 6 };
 const EYE_UP = r(LENS.distance * Math.sin(LENS.pitch * Math.PI / 180));
 const EYE_OUT = r(LENS.distance * Math.cos(LENS.pitch * Math.PI / 180));
+// THE SLOT STEPS' LENS: the same long lens, raised to 30 degrees so the tops of
+// the steps (how far each is out of the wall) and the walker's place between
+// the wall and the front edge read. (It is listed first: inside both volumes,
+// the first full view wins.) Its edges are the ends of the open stretch.
+export const SLOT_LENS = { pitch: 30 };
+const SLOT_MID = (SLOT_VIEW.x0 + SLOT_VIEW.x1) / 2;
+add({ t: 'camnode', p: [SLOT_MID, 6, 0], s: [SLOT_VIEW.x1 - SLOT_VIEW.x0, 160, 18], cameraView: true, cameraPresentationOnly: true,
+  cameraPosition: [SLOT_MID, r(3.4 + LENS.distance * Math.sin(SLOT_LENS.pitch * Math.PI / 180)), r(LENS.distance * Math.cos(SLOT_LENS.pitch * Math.PI / 180))],
+  cameraTarget: [SLOT_MID, 3.4, 0], cameraFollowDistance: LENS.distance, cameraKeepDistance: true, cameraTelephoto: true,
+  cameraFov: LENS.fov, cameraAspect: 16 / 9, radius: 1, grp: GR.camera,
+  nm: 'Slot steps: the long lens raised, to show how far each step is out of the wall' });
 add({ t: 'camnode', p: [MID, 6, 0], s: [SPAN + 60, 160, 18], cameraView: true, cameraPresentationOnly: true,
   cameraPosition: [MID, r(3.4 + EYE_UP), EYE_OUT], cameraTarget: [MID, 3.4, 0], cameraFollowDistance: LENS.distance,
   cameraKeepDistance: true, cameraTelephoto: true, cameraFov: LENS.fov, cameraAspect: 16 / 9, radius: 1, grp: GR.camera,
@@ -599,7 +692,7 @@ const groups: CustomGroup[] = [
   { id: GR.pipes, nm: 'Side-on pipes', editorOnly: true },
   { id: GR.crates, nm: 'Crates and fruit', editorOnly: true },
   { id: GR.enemies, nm: 'Enemies', editorOnly: true },
-  { id: GR.hazards, nm: 'Lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
+  { id: GR.hazards, nm: 'Slot steps, lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
   { id: GR.camera, nm: 'Side view, travel zone and play plane', editorOnly: true },
   { id: GR.switchExit, nm: 'Switch pipe: the ! and its exit slab' },
   { id: GR.finish, nm: 'Exit rail and finish', editorOnly: true },
@@ -608,7 +701,7 @@ const groups: CustomGroup[] = [
 export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
   v: 1,
   name: 'Side Pipe Lab',
-  spawn: [-15, START_TOP + 0.12, 0],
+  spawn: [SPAWN_X, START_TOP + 0.12, 0],
   killY: -32,
   sky: 'day',
   components,
@@ -656,7 +749,7 @@ forwardView.push({ t: 'wall', p: [X_MAX + 0.3, FINISH_TOP, 0], s: [0.6, 14, DEPT
 forwardView.push({ t: 'camnode', p: [X_MIN - 10, START_TOP, 0], radius: 0, grp: GR.camera });
 forwardView.push({ t: 'camnode', p: [X_MAX + 10, FINISH_TOP, 0], radius: 0, grp: GR.camera });
 /** The yard view's east face stands just behind the spawn, and its turn is complete this far in. */
-export const FORWARD_YARD_VIEW = { x1: -15.2, turn: 2.5 };
+export const FORWARD_YARD_VIEW = { x1: r(SPAWN_X - 0.2), turn: 2.5 };
 const YARD_VIEW_X0 = X_MIN - 30;
 forwardView.push({ t: 'camnode', p: [r((YARD_VIEW_X0 + FORWARD_YARD_VIEW.x1) / 2), 0, 0],
   s: [DEPTH + 40, 200, r(FORWARD_YARD_VIEW.x1 - YARD_VIEW_X0)], yaw: 90, cameraView: true, radius: FORWARD_YARD_VIEW.turn,
@@ -665,7 +758,7 @@ forwardView.push({ t: 'camnode', p: [r((YARD_VIEW_X0 + FORWARD_YARD_VIEW.x1) / 2
 export const SIDE_PIPE_LAB_FORWARD_LEVEL: CustomLevelData = {
   v: 1,
   name: 'Side Pipe Lab (Forward)',
-  spawn: [-15, START_TOP + 0.12, 0],
+  spawn: [SPAWN_X, START_TOP + 0.12, 0],
   killY: -32,
   sky: 'day',
   cameraRig: { camDist: 6.5, camHeight: 7.5, camPitch: 34, camFov: 56 },

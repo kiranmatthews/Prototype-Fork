@@ -15137,3 +15137,63 @@ About 12 minutes from inspection to the MAX/native Chrome playtest (14:14–14:2
 Moved [the 12 selected layouts](crystal-trials/README.md) from rejects into the numbered course. The first archived 1, 2 and 3 retain their original geometry. The selection includes both number 1 titles, the two-launcher Nitro frames and 13 / Two climbing ropes. Switch, steps and bounce crate uses the revision whose steps become solid when the switch fires. All 25 former street challenges moved to the rejects course. The two pickers share one copy of each number-and-title combination.
 
 About 17 minutes from the selection request to the final native browser pass (14:16–14:33 NZDT). The main course registered all 12 crystals, retained them after a soft reset and opened the exit on the last pickup. The phone picker started both number 1 layouts independently. The rejects corridor loaded 88 crystals with its gate open.
+
+## 30 November 2026 — Timed steps take turns, and slot steps at the start of Side Pipe Lab
+
+About 2 hours from the brief to the native Chrome playtest (14:30–16:29 NZDT). Three changes, plus one added
+mid-brief.
+
+**Timed steps, game-wide.** A `phasepad` no longer carries its two corner torches (the little lamp on every
+Nightworks rock). While a pad is off it now always shows a ghost of itself: a translucent blue fill and its
+outline, in every art: plain timber, a Nightworks rock (the rock's own shape) and the Ancient Gates timber hung
+in its chains. The old ghost wrote no depth, so wherever only sky lay behind it the sky pass painted over it and
+it vanished; the new one writes depth and reads against open sky and a night alike. Pads now **take turns on one
+clock**: `cycle` is cut into `beats` equal turns (2 unless authored) and a pad is solid for its `beat`; `phase`
+shifts the whole clock. Every pad on a clock reads the same turn index in the same frame, so one appears in
+exactly the frame the other vanishes: no frames with both, none with neither. The warning is now a smooth ramp
+over the last 0.9 s instead of a torch strobe: the going pad's outline gathers over its deck and the ghost due
+next fills in. `amp` (a custom on-share) remains only for a pad that never hands over. The editor shows turns, a
+pad dropped beside another takes the next turn of its clock, and `tools/test-timed-steps.mjs`
+(`npm run check:timed-steps`) holds every station in every level source to one clock and whole turns.
+
+Every station that overlapped was retimed: After Hours' four rows (they overlapped by 0.4 s a swap) and the
+coastal bonus's relays (0.9 s) now alternate on half turns; Side Pipe Lab's pair (0.4 s) too; the Ancient Gates
+lantern steps light in turn up the stair, 4 s each (a 12 s, three-turn clock; they overlapped by 3.7 s); the
+crystal trials' pulsing sills, which switched 0.4 s apart, now go together; the archived three-pad stairs (now
+including the promoted 07 / Vanishing stair) chase each other in three turns. Nightworks' pairs already
+alternated exactly and keep their timing. The lone pads (the Caldera rock, the After Hours approach) keep their
+own on-share. The Ancient Gates and crystal-trial pilots now hop across each swap.
+
+**Slot steps (`slotstep`).** A new step that slides into a slot in the wall behind it instead of vanishing. It
+takes turns like a phase pad: out for its turn, then it slides in over `slide` seconds (half a turn) as the next
+turn's step slides out, so the two depths out always add up to one step. Only what is out of the wall is floor,
+and it never carries a rider: a walker by the wall keeps the last sliver and lands on the first sliver of the one
+coming. Measured on a 6 m step with a 1.2 s slide: a walker on the centre line loses the going step 0.63 s into
+its slide, one by the wall 0.95 s. Its frame and dark sleeve are drawings; the level's wall keeps a body out of
+the slot.
+
+**Side Pipe Lab's start.** The course now opens with slot steps out of a cliff: one met over a 4 m gap a running
+jump clears anyway, on a slow 6 s clock, then three 5 m steps taking turns over a drop (4.8 s clock, 1.2 s
+slides), the fruit hung on the wall line. Here alone the plane opens to the floors' full 6 m depth, with
+invisible funnels steering a walker back to the line on either side, and the long lens is raised to 30° so the
+step tops read. Spawn, stopwatch and wall yard moved 39 m west; the course is now 860 m.
+
+**Loose fruit** turns gently about its upright (1.4 rad/s, a turn every 4.5 s), each on its own beat.
+
+Checks:
+- `npm run check:timed-steps`: every station in every source; exact handover at 30, 50, 60 and 144 Hz; ghosts
+  in every art; no pad torches; slot steps' constant depth, floor membership, no carry, the sliver.
+- `test-side-pipe-lab` and `test-side-pipe-lab-forward`: the station's depth, funnel, wall line and camera; the
+  route bot waits for each slot step and hops across each swap; both courses finish.
+- `test-ancient-gates-journey` (the whole route, 0 deaths, the same 131 boxes as before; its Moa approach now
+  waits for the Moa to turn away, since the lanterns change when the route reaches it),
+  `test-nightworks-after-hours`, `test-clockwork-order`, `test-crystal-street-course`,
+  `test-dynamic-platform-edges`, `test-hazard-audio-distance`, `test-world-surface-binding`, `check:milk`: pass.
+- `test-nightworks` probes each rock team while it is solid (the pads now start in their real state) and finds
+  the same two rejected stepping-rock edges as unchanged `main`; `test-nightworks-challenge-structure` and
+  `test-puzzle-order` fail on unchanged `main` at the same assertions as here: not this change.
+- `npm run check:levels` and `npm run build`: pass.
+- Browser, the built page at MAX/native: Side Pipe Lab starts in the raised view with the debut step coming out
+  of the cliff, the stick walks the depth of the stretch, loose fruit turns; Nightworks, After Hours and the
+  Ancient Gates lanterns show their ghosts against sky and night. No console errors and no failed requests.
+- The full suite was not run (not asked for).

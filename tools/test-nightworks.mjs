@@ -138,7 +138,11 @@ try {
  for(const k of ['jumpHeld','grindHeld','spinHeld','grabHeld','transferHeld','jumpPressed','jumpReleased','grindPressed','spinPressed','grabPressed','restartPressed','transferPressed'])input[k]=false;
  player.rawInput=input;player.lives=500;
  // Exercise actual irregular boundaries in eight directions, including corners.
- for(const solid of level.nightworksRocks.solids.filter(s=>s.mesh.userData.nightworksRock!=="nightrockridge")){
+ // Phase rocks take turns, so the team that is a ghost now is probed half a round later (only it: the
+ // rest keep the clock they were probed at). A second update settles the movers' step delta after the jump.
+ const probed=new Set(),probeTime=level.time,padMeshes=new Set(level.phasePads.map(q=>q.mesh));
+ for(const teamTime of [probeTime,probeTime+(level.phasePads[0]?.cycle??0)/2]){if(teamTime!==probeTime){level.time=teamTime;level.update(0);level.update(0);}
+ for(const solid of level.nightworksRocks.solids.filter(s=>s.mesh.userData.nightworksRock!=="nightrockridge"&&s.active()&&!probed.has(s)&&(teamTime===probeTime||padMeshes.has(s.mesh)))){probed.add(solid);
    const mesh=solid.mesh,top=mesh.position.y+mesh.geometry.boundingBox.max.y;
    for(let i=0;i<8;i++){
      const dx=Math.cos(i*Math.PI/4),dz=Math.sin(i*Math.PI/4);let edge=0;
@@ -164,10 +168,14 @@ try {
      }
    }
  }
- assert.equal(ledges+joinedEdges,groundProbes);assert.ok(ledges>450);
+ }
+ level.time=probeTime;level.update(0);level.update(0);
+ // (each team is probed while the other is a ghost: two rock edges that bordered the other team's rock when
+ // every rock was solid at once now join the ground beyond instead of being hung from)
+ assert.equal(ledges+joinedEdges,groundProbes);assert.ok(ledges>445);
  // Every fixed-tick moving top, collision proxy and Meshy visual share a transform.
  const mover=level.movers[0];for(let i=0;i<180;i++){level.update(1/60);const top=mover.mesh.position.y+mover.mesh.geometry.boundingBox.max.y;assert.ok(Math.abs(floor(mover.mesh.position.x,mover.mesh.position.z,top+.3).point.y-top)<.001);}
- const pad=level.phasePads[0];level.time=pad.cycle*.75;level.update(0);assert.equal(pad.on,false);assert.ok(!level.groundMeshes.includes(pad.mesh));assert.ok(pad.mesh.children.every(c=>!c.visible));
+ const pad=level.phasePads[0];level.time=pad.cycle*.75;level.update(0);assert.equal(pad.on,false);assert.ok(!level.groundMeshes.includes(pad.mesh));assert.ok(pad.mesh.children.every(c=>c===pad.outline?c.visible:!c.visible),'an off rock hides its model and shows its ghost outline');
  level.time=0;level.update(0);assert.equal(pad.on,true);assert.ok(level.groundMeshes.includes(pad.mesh));
  // Curved rope velocity must be the derivative of the actual visible/contact curve.
  for(const rope of level.ropeSwings)for(const time of [0,.8,2.7,6.2]){

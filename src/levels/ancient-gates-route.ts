@@ -102,11 +102,12 @@ foe(768,7.5,'floater',2.1,'Orchard Violet Watcher',1.5);foe(787,8.5,'turtle',2,'
 foe(816,6,'charger',9,'Orchard Russet Bull',2.4);box(830,6,'wood','Bull refuge offering');
 for(const [a,b,y] of [[734,740,8.6],[754,760,8.3],[774,780,8],[794,801,7.2]]){pit(a,b,'Orchard branch opening');fruit(a,b,y);}
 
-// 8: a fire mouth leads to three staggered, disappearing steps.
+// 8: a fire mouth leads to three disappearing steps that light in turn up
+// the stair, four seconds each: each appears in the frame the one below it vanishes.
 group=8;deck(844,870,6,'Fire breath observation court');
 add({t:'firetiki',p:[861,6,-4.3],yaw:0,amp:0,range:8,cycle:4.5,phase:.15,nm:'Lantern mouth crossing',grp:group});
 deck(876,887,7.4,'Lantern crossing launch');
-for(const [i,[x,y]] of [[895,8],[907,9],[919,10]].entries())add({t:'phasepad',p:[x,y,0],s:[6,.65,6.4],cycle:10,phase:i===0?0:1-i*.28,amp:.65,nm:`Lantern step ${i+1}`,grp:group});
+for(const [i,[x,y]] of [[895,8],[907,9],[919,10]].entries())add({t:'phasepad',p:[x,y,0],s:[6,.65,6.4],cycle:12,beats:3,...(i?{beat:i}:{}),nm:`Lantern step ${i+1}`,grp:group});
 deck(930,950,10,'Lantern Crossing refuge');box(938,10,'mystery','Lantern keeper cache');
 pit(870,876,'Fire court break');pit(887,930,'Lantern staircase abyss');fruit(869,877,6.7);fruit(887,895,7.8);fruit(920,931,10);
 

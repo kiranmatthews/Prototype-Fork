@@ -11,8 +11,9 @@ export function createNightworksLevel(): CustomLevelData {
       add({t:"platform",dkind:Math.max(w,d)/Math.min(w,d)>1.35?"nightlongisland":"nightplateau",p:[x,top-h/2,(z0+z1)/2],s:[w,h,d]});
     },
     torch(x:number,y:number,z:number,h=2.2,scale=1) { add({t:"torch",p:[x,y,z],rise:h,w:scale}); },
-    phasePad(x:number,y:number,z:number,w:number,d:number,cycle:number,phase:number,duty:number) {
-      add({t:"phasepad",dkind:"nightphaserock",p:[x,y,z],s:[w,3.8,d],cycle,phase,amp:duty});
+    // Two teams on one clock: a pad of turn 1 appears in the frame a pad of turn 0 vanishes.
+    phasePad(x:number,y:number,z:number,w:number,d:number,cycle:number,beat:0|1) {
+      add({t:"phasepad",dkind:"nightphaserock",p:[x,y,z],s:[w,3.8,d],cycle,...(beat?{beat}:{})});
     },
     mover(x:number,y:number,z:number,w:number,d:number,axis:"x"|"y"|"z",amp:number,speed:number,phase:number,_fire:boolean) {
       add({t:"mover",dkind:"nightsteppingrock",p:[x,y,z],s:[w,Math.min(w,d)*.82,d],axis,amp,speed,phase,lit:true});
@@ -46,9 +47,9 @@ export function createNightworksLevel(): CustomLevelData {
     };
 
     const padA = (x: number, y: number, z: number, s = 5): void =>
-      b.phasePad(x, y, z, s, s, 4.4, 0, 0.5);
+      b.phasePad(x, y, z, s, s, 4.4, 0);
     const padB = (x: number, y: number, z: number, s = 5): void =>
-      b.phasePad(x, y, z, s, s, 4.4, 0.5, 0.5);
+      b.phasePad(x, y, z, s, s, 4.4, 1);
     const fmover = (
       x: number,
       y: number,

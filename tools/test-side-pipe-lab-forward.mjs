@@ -209,8 +209,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   }
 
   // ---- 4 · the whole width is play --------------------------------------------
+  // (on the arrival floor past the slot steps, a short walk from P0)
   {
-    level.reset(true); p.respawn(level, true); resetCamera();
+    const V = p.pos.constructor;
+    level.reset(true); p.respawn(level, true, false, { position: new V(-6, entry.data.spawn[1], 0), heading: new V(1, 0, 0) }); resetCamera();
     for (let i = 0; i < 150; i++) step(makeInput({ moveX: 1, moveY: 0 })); // right of a camera looking east: south
     assert.ok(p.pos.z > 2.2 && p.pos.z < 3, `a walker leaves the centre line and is stopped at the edge of the floor (z ${p.pos.z.toFixed(2)})`);
     assert.ok(p.grounded && Math.abs(p.pos.y - entry.data.spawn[1]) < 0.2, 'still on the floor');

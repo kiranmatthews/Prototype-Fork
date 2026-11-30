@@ -31,7 +31,7 @@ Read the passages and review checks for the feature in the brief. **Read, cite o
 ### Ground, hazards and enemies
 
 12. **Escalate one variable at a time, then hold.** Change the footing, patrol axis or timing window so the player can feel which demand changed. Give the player time at that difficulty before increasing it again. → IX.3, XII.2, XIII.3
-13. **Lethal timers need a visible warning.** Show the crusher rising, the phase pad strobing, the crossbow drawing or the landing shadow moving while the player can still act. → XII.3
+13. **Lethal timers need a visible warning.** Show the crusher rising, the phase pad's outline gathering (and the ghost due next filling in), the slot step starting into its wall, the crossbow drawing or the landing shadow moving while the player can still act. → XII.3
 14. **Footing or a pursuer can keep the player moving.** Sinking ground, a crumbling platform or a chase can deny a stop. Give timed crossings a fast line and reserve a simultaneous stop-or-go decision for a deliberate peak. → XI.3
 15. **Channel the route and spend width on purpose.** Narrow lanes can enforce a challenge. Wider ground suits an arena, a route choice or room to rest. → IX.5, XIV.5
 16. **Place enemies for their position, and use them as tools.** A patrol can guard a take-off, threaten a landing, serve as a springboard or become a projectile. → XIII.1, XIII.5
@@ -171,7 +171,7 @@ Give a chase hazards the player can clear while moving. On a forced ride, arrang
 |---|---|
 | IX.1 Rest floors | Give a restart a stable floor with room to stand clear of hazards. An ordinary rest pad can divide a sequence without creating another checkpoint. |
 | IX.2 Landings | On an explicitly requested new build, choose the landing size, movement and occupancy for the intended jump. See X.4 and XV.9. |
-| IX.3 Timed footing | Change one property at a time when developing a sequence. Moving, sinking, crumbling and phase platforms ask for different timing. Make the needed movement and the warning legible. |
+| IX.3 Timed footing | Change one property at a time when developing a sequence. Moving, sinking, crumbling, phase and slot platforms ask for different timing. Make the needed movement and the warning legible. A slot step asks for depth as well as timing: show the step tops (a raised side view) wherever the sliver by the wall is part of the test. |
 | IX.4 Surface behaviour | Let the material, shape and motion tell the player what a surface does. A slippery floor still follows the normal rules for grindable edges. |
 | IX.5 Lanes and edges | Spend width on rest, an arena or a route choice. Bring boundaries close together when the player needs to commit to a line. Ordinary side edges that follow local travel grind in either direction. |
 | IX.6 Camera | Show the axis that controls the move. A side view reads height and timing, and a chase view reads lateral lane changes. |
@@ -420,7 +420,8 @@ Check that a required enemy counter is available in this roster. A spinner on a 
 | Component | Behaviour and authored fields (defaults) | Timing inside one cycle |
 | --- | --- | --- |
 | `crumble` | breakaway pad; `shake` warning (0.85 s), `speed` fall acceleration (30 m/s²); returns 10 s after dropping | shakes on contact, then falls |
-| `phasepad` | flips between solid + burning and ghost + dark; `cycle` (4 s), `amp` on-share (0.5, range 0.1–0.9), `phase` **as a fraction of the cycle** | solid for `amp × cycle`, strobing for the last 0.9 s; while dark it is not ground |
+| `phasepad` | flips between solid and a ghost of itself. Pads **take turns on one clock**: `cycle` (4 s) is cut into `beats` equal turns (2) and the pad is solid for turn `beat` (0); `phase` **as a fraction of the cycle** shifts the whole clock. `amp` (an on-share other than one turn, 0.1–0.9) only for a pad that never hands over | solid for one turn (`cycle / beats`); pads on one clock hand over **in the same frame**, one appearing as the other vanishes. Over the last 0.9 s the going pad's outline gathers and the ghost due next fills in (smooth ramps, never a strobe). While off it is a ghost (translucent fill and outline) and not ground |
+| `slotstep` | a step that **slides into a slot in the wall behind it** (its −Z side before `yaw`) instead of vanishing: `s = [w, thickness, depth out of the wall]`, turns as on a `phasepad` (`cycle`, `beats`, `beat`, `phase`), `slide` seconds each way (half a turn) | out for its turn; at its end it slides in as the next turn's step slides out, the two depths out always adding up to one step. What is still out is the floor, so a walker by the wall keeps the last sliver (on a 6 m step with a 1.2 s slide: 0.3 s more by the wall than on the centre line) and lands on the first sliver of the one coming. Never carries a rider; no edge grinds |
 | `mover` | platform on an axis: `amp` travel each way (4 m), `speed` in **radians per second** (0.6), `phase` in radians; optional `orbit`, `spin` (degrees per second), `bounce` | sinusoidal: period = 2π / `speed` (10.5 s at the default), peak deck speed = `amp × speed` (2.4 m/s) |
 | `crusher` | stomping block over a deck: `cycle` (3.2 s), `phase` in seconds | hangs 38 % (1.2 s) → **slams 8 %** (0.26 s, lethal) → rests 24 % (0.77 s, a solid block) → rises 30 % (0.96 s) |
 | `pendulum` | swinging bob: `len` (5 m), `amp` radians (1), `speed` radians per second (1.6), `phase` | period 2π / `speed` (3.9 s); the bob crosses the centre line every half period (2.0 s) |
@@ -448,9 +449,12 @@ Check that a required enemy counter is available in this roster. A spinner on a 
   `speed` and `spacing`: a falling-rock pursuer.
 
 **Units differ between primitives.** `phase` is seconds on a `crusher` and a `firetiki`, radians on a
-`mover`, `pendulum` and `ropeswing`, and a *fraction of the cycle* on a `phasepad`. `speed` is m/s on
-a `stone` and an enemy but radians per second on a `mover` and a `pendulum`. To stagger two hazards
-by half a cycle: crusher `phase = cycle / 2`; mover `phase = π`; phasepad `phase = 0.5`.
+`mover`, `pendulum` and `ropeswing`, and a *fraction of the cycle* on a `phasepad` and a `slotstep`.
+`speed` is m/s on a `stone` and an enemy but radians per second on a `mover` and a `pendulum`. To
+stagger two hazards by half a cycle: crusher `phase = cycle / 2`; mover `phase = π`. Timed steps do not
+stagger by phase: two that alternate share one clock (`cycle`, `phase`) and take turns `beat: 0` and
+`beat: 1`; three that chase each other take `beats: 3` and turns 0, 1, 2. A step dropped beside another
+in the editor takes the next turn of its clock.
 
 **Placement and clearance**
 
@@ -775,7 +779,7 @@ Three engine facts drive every pattern here:
 
 - **Engine.** A `crusher` (cycle 3.2 s by default) slams for 0.26 s, rests as a solid block for
   0.77 s and leaves ≈ 2.2 s of passable hang-and-rise. A `firetiki` warns for 1.25 s, then fires for
-  1.8 s of its 7.8 s cycle. A `phasepad` is solid for `amp × cycle`. A rider at speed `v` reaches the
+  1.8 s of its 7.8 s cycle. A `phasepad` is solid for one turn, `cycle / beats`. A rider at speed `v` reaches the
   `i`-th hazard of a row spaced `D` apart `i·D/v` seconds after the first.
 - **Recipe.** For hazards whose `phase` is in seconds (crusher, firetiki), set
   `phase_i = phase_0 − i·D/v` (modulo the cycle) so each one is open as the rider arrives at the
@@ -1111,19 +1115,19 @@ floor(-201.5, 16),
 Check: beat 1 can be passed or spun; beat 3 punishes a stomp; beat 4 punishes a player who stomps
 everything. Do not put beat 3 within one beat (XV.12) of a new hazard.
 
-**RG4 · Timed stepping stones with a skill bypass (IX.3, XI.3).** Three phase pads phased for a
-step every 0.8 s; the double jump can skip the middle pad.
+**RG4 · Timed stepping stones with a skill bypass (IX.3, XI.3).** Three phase pads taking turns up
+the line, one every 1.33 s; the double jump can skip the middle pad.
 ```js
 floor(-230, 10),
-{t:'phasepad', p:[0, 0, -241.5], s:[3, 0.6, 3], cycle:4, amp:0.5, phase:0,   nm:'Pad 1'},
-{t:'phasepad', p:[0, 0, -246.5], s:[3, 0.6, 3], cycle:4, amp:0.5, phase:0.8, nm:'Pad 2 (0.8 s later)'},
-{t:'phasepad', p:[0, 0, -251.5], s:[3, 0.6, 3], cycle:4, amp:0.5, phase:0.6, nm:'Pad 3 (1.6 s later)'},
+{t:'phasepad', p:[0, 0, -241.5], s:[3, 0.6, 3], cycle:4, beats:3,         nm:'Pad 1'},
+{t:'phasepad', p:[0, 0, -246.5], s:[3, 0.6, 3], cycle:4, beats:3, beat:1, nm:'Pad 2 (as pad 1 goes)'},
+{t:'phasepad', p:[0, 0, -251.5], s:[3, 0.6, 3], cycle:4, beats:3, beat:2, nm:'Pad 3 (as pad 2 goes)'},
 pitGap(-240, 13), floor(-253, 10),
 ```
-`phase` on a phase pad is a *fraction of the cycle*: pad `i`, reached `Δt` seconds after pad 1,
-takes `phase_1 − Δt / cycle`. Check: stepping pad to pad on each pad's solid window works; skipping
-pad 2 is a 7 m double-jump gap (XV.9 double band) and works at any time; every pad strobes for 0.9 s
-before it goes dark.
+Pads on one clock hand over in the same frame, so each hop is thrown just before a swap and lands
+just after it. Check: hopping pad to pad across each swap works; skipping pad 2 is a 7 m double-jump
+gap (XV.9 double band) from pad 1's turn to pad 3's; every pad's outline gathers for 0.9 s before it
+goes, and the ghost due next fills in over the same 0.9 s.
 
 **RG5 · Section beat template (XIV.1).** One possible section, with distances for this hero.
 

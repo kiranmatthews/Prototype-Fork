@@ -327,6 +327,10 @@ export function* runCrystalTrial(r, id) {
     for (let i = 0; i < 3; i++) {
       const y = (i + 1) * 1.5, z = -10 - i * 7;
       yield* walk([0, y, z - 1.5], `Cross stair ${i + 1} before its warning ends`);
+      // The stairs take turns: the next appears in the frame this one vanishes. Charge so the jump is
+      // released just before the swap and lands just after it (the balcony is always there).
+      if (i < 2) yield* until(() => { const s = l.phasePadState(pads[i], l.time); return s.on && s.untilFlip < .8; }, {},
+        { label: `Wait on stair ${i + 1} for stair ${i + 2}`, limit: 300 });
       yield* charge(); yield* tick({ jumpReleased: true });
       const target = i === 2 ? [0, 6.2, -30.2] : [0, y + 1.5, z - 5.8];
       yield* until(() => p.grounded, () => alongStairs(target),

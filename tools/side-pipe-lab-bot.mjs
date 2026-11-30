@@ -19,7 +19,7 @@
  */
 export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
   const { P0, P1, L1, DEEP, VALLEY, SWITCH_PIPE, SWITCH_SLAB, C1, C2, C3, RAIL_PIPE, RAIL, RAIL_CATCH, LONG_PIPE, LONG_RAIL, FINISH,
-    CRUMBLE_STAIRS, TRAMPOLINE, LIFT1, LIFT2, PHASE, PHASE_DEBUT, PHASE_PAIR, FERRY, CRUSHERS } = lab;
+    CRUMBLE_STAIRS, TRAMPOLINE, LIFT1, LIFT2, PHASE, PHASE_DEBUT, PHASE_PAIR, FERRY, CRUSHERS, SLOT, SLOT_DEBUT, SLOT_RUN } = lab;
   const PIPES = [P0, P1, L1, DEEP, VALLEY, SWITCH_PIPE, C1, C2, C3, RAIL_PIPE, RAIL_CATCH, LONG_PIPE];
   /** Bare east walls left by the rail over the lip: [pipe, its rail]. */
   const RAILS = [[RAIL_PIPE, RAIL], [LONG_PIPE, LONG_RAIL]];
@@ -46,7 +46,8 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
   // holes crossed in the air (behind a bare east wall) or on a timed tool are never jumped on foot
   const tooled = ([a, b]) => { const m = (a + b) / 2; return inside(m, SWITCH_PIPE.eastLip, SWITCH_SLAB.x1) || inside(m, RAIL_PIPE.eastLip, RAIL_CATCH.westLip) || inside(m, LONG_PIPE.eastLip, FINISH.x0) ||
     inside(m, PHASE_DEBUT.x0, PHASE_DEBUT.x1) || inside(m, PHASE_PAIR[0].x0 - 1, PHASE_PAIR[1].x1 + 1) ||
-    inside(m, LIFT2.x0 - 0.5, LIFT2.x1 + 0.5) || inside(m, FERRY.x0, FERRY.x1); };
+    inside(m, LIFT2.x0 - 0.5, LIFT2.x1 + 0.5) || inside(m, FERRY.x0, FERRY.x1) ||
+    inside(m, SLOT_DEBUT.x0 - 0.5, SLOT_DEBUT.x1 + 0.5) || inside(m, SLOT_RUN[0].x0 - 2, SLOT_RUN.at(-1).x1 + 2); };
   const gaps = pits.filter(g => !tooled(g));
   /** Where a running jump is thrown: 2.4 m short of each of these edges. */
   const edges = [...gaps.map(([a]) => a), ...CRUMBLE_STAIRS.map(s => s.x1)];
@@ -54,8 +55,15 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
   const moverNear = x => level.movers.reduce((best, m) => !best || Math.abs(m.base.x - x) < Math.abs(best.base.x - x) ? m : best, null);
   const lift2 = moverNear((LIFT2.x0 + LIFT2.x1) / 2), ferry = moverNear((FERRY.x0 + FERRY.x1) / 2);
   const moverAt = (m, t) => m.amp * Math.sin(m.speed * t + m.phase); // offset along its axis
-  const padOn = (pad, t) => ((t / PHASE.cycle + pad.phase) % 1) < PHASE.share;
+  const padOn = (pad, t) => { const v = t / PHASE.cycle; return Math.floor((v - Math.floor(v)) * PHASE.beats) === pad.beat; };
   const padOnThrough = (pad, t0, t1) => { for (let t = t0; t <= t1 + 1e-9; t += 0.05) if (!padOn(pad, t)) return false; return padOn(pad, t1); };
+  // SLOT STEPS: a step holds a walker at depth z while more of it is out of the wall than lies between him and it.
+  const [slotDebut, ...slotRun] = level.slotSteps;
+  const slotHolds = (step, t, z = 0) => level.slotStepOut(step, t).out * step.depth >= z - SLOT.face + 0.45;
+  const slotHoldsThrough = (step, t0, t1, z = 0) => { for (let t = t0; t <= t1 + 1e-9; t += 0.05) if (!slotHolds(step, t, z)) return false; return slotHolds(step, t1, z); };
+  /** The run's hops, west to east: [edge, the support he leaves (null = a floor), the support he lands on]. */
+  const SLOT_HOPS = [[SLOT_RUN[0].x0 - 3, null, 0], [SLOT_RUN[0].x1, 0, 1], [SLOT_RUN[1].x1, 1, 2], [SLOT_RUN[2].x1, 2, null]];
+  const SLOT_FLIGHT = 0.62; // a tapped hop from a short run, take-off to touchdown (measured)
   /** A crusher is passable from t0 to t1 if it is never slamming or resting low in between. */
   const crusherClear = (cr, t0, t1) => { for (let t = t0; t <= t1 + 0.04; t += 0.04) { const f = ((t + cr.phase) % cr.cycle) / cr.cycle; if (f > 0.34 && f < 0.86) return false; } return true; };
 
@@ -88,7 +96,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       switchAt: null, grinds: [], maxZ: 0, deaths: 0, bails: 0, grabs: 0, finished: false, t: 0, checkpoints: 0,
       respawns: [], masksSpent: 0, firstEastReach: new Map(), eastmostBeforeSwitch: -Infinity, trouble: [], maxHeadingZ: 0,
       peak: new Map(), bounces: [], rides: [], cratesBroken: 0, topSpeed: new Map(), minY: Infinity, maxY: -Infinity,
-      stairs: new Set(), pads: new Set(), stomps: [] };
+      stairs: new Set(), pads: new Set(), slots: new Set(), stomps: [] };
     let jump = 0, jumpFrames = 14, stuck = 0, lastX = p.pos.x, spinWas = false, spinAge = 0, grindWas = false, grindAge = 0, hang = 0, heldWas = false;
     let perched = 0;
     let prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, masks: p.masks, stall: false, perch: false, pipe: false,
@@ -161,6 +169,18 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
           if (!(FERRY.x1 - bow(now + 0.2) < 0.4 && FERRY.x1 - bow(now + 0.45) < 0.5)) {
             const spot = ferry.mesh.position.x + FERRY.width / 2 - 0.7; moveX = x < spot - 0.15 ? 1 : x > spot + 0.15 ? -1 : 0; standing = moveX === 0;
           }
+        }
+        // SLOT STEPS: the debut is walked across while it will stay out under him; each hop of the run is
+        // thrown when the step he leaves still holds him at take-off and the one ahead will at touchdown
+        if (Math.abs(y - lab.SLOT_START_TOP) < 0.3 && x < SLOT_RUN.at(-1).x1 + 1) {
+          const z = p.pos.z;
+          brink('slot debut', SLOT_DEBUT.x0, () => slotHoldsThrough(slotDebut, now + eta(SLOT_DEBUT.x0 - x, v) - 0.05, now + eta(SLOT_DEBUT.x1 - x, v) + 0.25, z));
+          for (const [k, [edge, from, to]] of SLOT_HOPS.entries()) brink(`slot hop ${k + 1}`, edge, () => {
+            const takeoff = now + eta(edge - 0.9 - x, v), land = takeoff + SLOT_FLIGHT;
+            return (from === null || slotHolds(slotRun[from], takeoff + 0.05, z)) && (to === null || slotHoldsThrough(slotRun[to], land - 0.05, land + 0.35, z));
+          });
+          // (only once that hop's wait is over: landing in the window of the next one is not a reason to go)
+          if (jump === 0 && SLOT_HOPS.some(([edge], k) => committed.has(`slot hop ${k + 1}`) && x > edge - 0.9 && x < edge - 0.3)) startJump(3);
         }
         // TIMED PADS: step on only when the pad will hold for the crossing (and the next one for the landing)
         if (Math.abs(y - LIFT2.low) < 0.3) {
@@ -281,6 +301,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (p.surfaceName === 'moving platform' && prev.surface !== 'moving platform' && p.grounded) log.rides.push({ x: p.pos.x, y: p.pos.y, t: log.t });
       if (p.grounded && p.surfaceName === 'crumble pad') CRUMBLE_STAIRS.forEach((pad, k) => { if (inside(p.pos.x, pad.x0, pad.x1)) log.stairs.add(k); });
       if (p.grounded && p.surfaceName === 'phase pad') [PHASE_DEBUT, ...PHASE_PAIR].forEach((pad, k) => { if (inside(p.pos.x, pad.x0, pad.x1)) log.pads.add(k); });
+      if (p.grounded && p.surfaceName === 'slot step') [SLOT_DEBUT, ...SLOT_RUN].forEach((step, k) => { if (inside(p.pos.x, step.x0, step.x1)) log.slots.add(k); });
       // a bounce off an enemy's back (the Mossback's shell is the tall one)
       if (!p.freeSkate && p.vVel > 10 && prev.vV < -1 && !inside(p.pos.x, TRAMPOLINE.x0, TRAMPOLINE.x1)) {
         const under = level.enemies.find(e => Math.abs(e.group.position.x - p.pos.x) < 1.6 && Math.abs(e.group.position.y - p.pos.y) < 2.5);
