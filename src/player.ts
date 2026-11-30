@@ -510,6 +510,9 @@ const SIDE_ON_HANG_RETURN = {
   fall: 0.55,   // m/s: ...once it is falling in earnest (a touchdown turns a heading down the wall only for more than 0.5)
 };
 const LEDGE_HANG_DEPTH = 1.25;
+/** A body hanging from a slot step is knocked off when it is this close to the face of the wall the step slides into. */
+const SLOT_STEP_WALL_CLEARANCE = CONST.playerHalf.z + 0.05;
+const SLOT_KNOCK = new THREE.Vector3();
 /** Half the width of the column a glove and its forearm need clear under a lip. */
 const LEDGE_HAND_HALF = 0.14;
 const LEDGE_EASE = 0.12;
@@ -747,6 +750,8 @@ interface GroundHit {
 interface LedgeTop {
   y: number;
   moverId?: number;
+  /** A slot step's edge: a hang from it is carried with the step (one standing on it is not). */
+  slotStepId?: number;
   receiverDrop?: number;
   /** The top belongs to a vert: its deck, behind its coping. */
   vert?: boolean;
@@ -1868,6 +1873,8 @@ export class Player {
   private readonly ledgeAnchor = new THREE.Vector3(); // hang position (hands at the lip)
   private readonly ledgeLanding = new THREE.Vector3(); // validated feet point inward of the lip
   private ledgeMoverId: number | undefined; // moving support carried while hanging/climbing
+  /** The slot step whose edge he hangs from: it carries him, and its wall knocks him off. */
+  private ledgeSlotStepId: number | undefined;
   private readonly ledgeFrom = new THREE.Vector3(); // where the catch started (ease origin)
   private ledgeLip = 0; // walkable lip / cabin rim, possibly above its interior landing
   private ledgePose = 0; // visual weight of the hanging pose
@@ -5007,7 +5014,7 @@ export class Player {
     this.ledgeCoolT = 0;
     this.ledgeEaseT = 0;
     this.ledgeLanding.set(0, 0, 0);
-    this.ledgeMoverId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
     this.ledgePose = 0;
     this.ledgePhase = 'grip';
     this.vertRun = null; this.vertRunScan = null; this.vertRunCoolT = 0; this.vertRunStallT = 0; this.vertRunBlend = 0; this.vertRunGripped = false; this.ledgeOnVert = false;
@@ -13369,7 +13376,7 @@ export class Player {
     this.teetering = false;
     this.ropeObj = null;
     this.ledgeT = 0;
-    this.ledgeMoverId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
     this.ledgeClimbQueued = false;
     this.hangClipName = null;
     this.hangExitW = 0;
@@ -18252,6 +18259,7 @@ export class Player {
       return {
         y: hit.point.y,
         moverId: hit.object.userData.moverId as number | undefined,
+        slotStepId: hit.object.userData.slotStepId as number | undefined,
         receiverDrop: data.ledgeReceiverDrop,
         vert,
       };
@@ -18561,7 +18569,7 @@ export class Player {
     if (resolvedLip === null) return false;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId;
+    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeHasHangingRoom(level)) return false;
     return this.commitLedgeCatch(level);
@@ -18710,7 +18718,7 @@ export class Player {
     this.ledgeCaughtVert = resolvedLip.vert === true;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId;
+    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeCaughtVert && !this.ledgeHasHangingRoom(level)) return false;
     return this.commitLedgeCatch(level);
@@ -19030,7 +19038,7 @@ export class Player {
         const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, W.lipY, this.ledgeLanding);
         if (held) {
           this.ledgeNormal.set(basis.nx, 0, basis.nz);
-          this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+          this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
           // (caught from against the face: the catch eases him out from it onto his arms)
           this.pos.x -= dx * 0.2; this.pos.z -= dz * 0.2;
           if (this.commitLedgeCatch(level)) return 'taken';
@@ -19083,7 +19091,7 @@ export class Player {
     plan.sample(0, this.vertRun.frame);
     this.vertRunScan = null;
     this.ledgeLip = W.lipY;
-    this.ledgeMoverId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
     this.ledgePhase = 'vert';
     this.ledgeEaseT = 0; this.ledgeClimbT = 0; this.ledgeClimbK = 0; this.ledgeAwayT = 0; this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false; this.ledgeSourceSeconds = 0; this.ledgeRestSeconds = 0; this.ledgeReachLift = this.ledgeReachNeed = 0;
@@ -19190,7 +19198,7 @@ export class Player {
       this.ledgeAnchor.copy(this.pos);
       const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, run.plan.wall.lipY, this.ledgeLanding);
       if (held) {
-        this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+        this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
         this.commitLedgeCatch(level);
         // The hang's own catch opens by easing a falling body onto the lip and dropping it to its
         // dead hang. He is on the lip and in his dead hang already: it is entered there, and what
@@ -19449,6 +19457,27 @@ export class Player {
         this.ledgeLip += delta.y;
       }
     }
+    // A SLOT STEP's edge carries the hands with it, in and out of its wall.
+    // Carried into the cliff, the hanging body meets the wall under the slot
+    // and is knocked off.
+    if (this.ledgeSlotStepId !== undefined) {
+      const delta = level.slotStepDelta(this.ledgeSlotStepId);
+      if (delta.lengthSq() > 0) {
+        this.pos.add(delta);
+        this.ledgeAnchor.add(delta);
+        this.ledgeLanding.add(delta);
+        this.ledgeFrom.add(delta);
+        this.ledgeClimbFrom.add(delta);
+        this.ledgeClimbTo.add(delta);
+        this.ledgeHands.carry(delta);
+        this.ledgeVisualCentre?.add(delta);
+      }
+      if (level.slotStepWallGap(this.ledgeSlotStepId, this.pos) < SLOT_STEP_WALL_CLEARANCE) {
+        this.knockedOffSlotStep(level, this.ledgeSlotStepId);
+        this.measurePlanar(dt);
+        return;
+      }
+    }
     // state-local timers (uber already advanced before this early route)
     this.spinCd = Math.max(0, this.spinCd - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -19575,7 +19604,7 @@ export class Player {
           this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
           this.ledgeLanding.copy(LEDGE_LANDING);
           this.ledgeLip = lip.y;
-          this.ledgeMoverId = lip.moverId;
+          this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId;
           didShimmy = true;
         }
       }
@@ -19628,7 +19657,7 @@ export class Player {
     this.ledgeAnchor.copy(LEDGE_CANDIDATE);
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = lip.y;
-    this.ledgeMoverId = lip.moverId;
+    this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId;
     this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
     this.ledgeLanding.copy(LEDGE_LANDING);
     this.ledgeClimbFrom.copy(this.pos);
@@ -19794,6 +19823,18 @@ export class Player {
       legL: smp(c.legR), legR: smp(c.legL), kneeL: smp(c.kneeR), kneeR: smp(c.kneeL),
       spine: smp(c.spine), head: smp(c.head),
     };
+  }
+
+  /** Hanging from a slot step as it goes into its wall: the cliff under the slot knocks him off, out of its face. */
+  private knockedOffSlotStep(level: Level, id: number): void {
+    this.ledgeLetGo();
+    // (the let-go drops him from where his hands were; set him clear of the face that knocked him off)
+    const gap = level.slotStepWallGap(id, this.pos);
+    if (gap < SLOT_STEP_WALL_CLEARANCE) {
+      this.pos.addScaledVector(level.slotStepOutward(id, SLOT_KNOCK), SLOT_STEP_WALL_CLEARANCE - gap);
+      this.prevPos.copy(this.pos);
+    }
+    sfx.play('woosh3', 0.45, 0.55);
   }
 
   // The grip gives out: peel off the wall and drop straight down.

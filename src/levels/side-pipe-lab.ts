@@ -7,7 +7,7 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  * The whole course is one east travel zone on a single plane (z = 0), viewed
  * from the south through a long lens, so it reads left to right and flat —
  * except its start, where the plane opens to the floors' whole depth for the
- * slot steps and the lens is raised to show their tops.
+ * slot steps (the same flat view looks on).
  * Between pipes it is on-foot platforming; at a pipe the walker reaches the
  * coping of its west deck and is on his board there, tail set on the coping,
  * waiting: Jump, or the stick pressed on again, drops him in
@@ -174,9 +174,10 @@ function fruitOverLip(p: SidePipe, side: -1 | 1, heights: number[]): void {
 // slides out of a slot in it and back in. What is still out of the wall can be
 // stood on, so a walker close to the wall keeps the last sliver of a step that
 // is going and lands on the first sliver of one that is coming, where a walker
-// at the front edge has to be in the air across the swap. A steeper lens over
-// this stretch shows the tops of the steps; past it the course narrows back to
-// its one line and the flat view.
+// at the front edge has to be in the air across the swap. Their edges are
+// caught like any ledge; a step going into the wall carries whoever hangs from
+// it, and the cliff knocks him off. Past the stretch the course narrows back
+// to its one line. (The view is the course's own flat long lens throughout.)
 //   · the DEBUT: one step over a gap a running jump clears anyway, on a slow
 //     clock (out 1.5 s, in 1.5 s, sliding 1.5 s each way), to watch;
 //   · the RUN: three steps over a drop, taking turns on one clock: the first
@@ -237,6 +238,7 @@ function slotWall(x0: number, x1: number, top: number, openings: { x0: number; x
   }
   piece(x, x1, BASE, top, 'Slot steps: the cliff');
 }
+/** The open stretch: depth is play from x0 to x1, funnelled back to the line on either side. */
 export const SLOT_VIEW = { x0: -58, x1: -5 };
 slotWall(-61, SLOT_VIEW.x1, START_TOP + 7, [SLOT_DEBUT, ...SLOT_RUN]);
 
@@ -669,17 +671,6 @@ add({ t: 'camnode', p: [X_MAX + 10, FINISH_TOP, 0], radius: 0, grp: GR.camera })
 const LENS = { fov: 18, distance: 52, pitch: 6 };
 const EYE_UP = r(LENS.distance * Math.sin(LENS.pitch * Math.PI / 180));
 const EYE_OUT = r(LENS.distance * Math.cos(LENS.pitch * Math.PI / 180));
-// THE SLOT STEPS' LENS: the same long lens, raised to 30 degrees so the tops of
-// the steps (how far each is out of the wall) and the walker's place between
-// the wall and the front edge read. (It is listed first: inside both volumes,
-// the first full view wins.) Its edges are the ends of the open stretch.
-export const SLOT_LENS = { pitch: 30 };
-const SLOT_MID = (SLOT_VIEW.x0 + SLOT_VIEW.x1) / 2;
-add({ t: 'camnode', p: [SLOT_MID, 6, 0], s: [SLOT_VIEW.x1 - SLOT_VIEW.x0, 160, 18], cameraView: true, cameraPresentationOnly: true,
-  cameraPosition: [SLOT_MID, r(3.4 + LENS.distance * Math.sin(SLOT_LENS.pitch * Math.PI / 180)), r(LENS.distance * Math.cos(SLOT_LENS.pitch * Math.PI / 180))],
-  cameraTarget: [SLOT_MID, 3.4, 0], cameraFollowDistance: LENS.distance, cameraKeepDistance: true, cameraTelephoto: true,
-  cameraFov: LENS.fov, cameraAspect: 16 / 9, radius: 1, grp: GR.camera,
-  nm: 'Slot steps: the long lens raised, to show how far each step is out of the wall' });
 add({ t: 'camnode', p: [MID, 6, 0], s: [SPAN + 60, 160, 18], cameraView: true, cameraPresentationOnly: true,
   cameraPosition: [MID, r(3.4 + EYE_UP), EYE_OUT], cameraTarget: [MID, 3.4, 0], cameraFollowDistance: LENS.distance,
   cameraKeepDistance: true, cameraTelephoto: true, cameraFov: LENS.fov, cameraAspect: 16 / 9, radius: 1, grp: GR.camera,

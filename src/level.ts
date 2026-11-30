@@ -562,8 +562,10 @@ interface SlotStep {
   slide: number; // seconds for a full journey in, or out
   out: number; // share of `depth` out of the wall this frame (0..1)
   moving: -1 | 0 | 1; // receding / still / emerging, so a slide's sound plays as it starts
+  /** How far it moved this step (world): what a body HANGING from it is carried by. A body standing on it is not. */
+  lastDelta: THREE.Vector3;
 }
-const SLOT_STEP = { gap: 0.08, frame: 0.16, solidFrom: 0.02 };
+const SLOT_STEP = { gap: 0.08, frame: 0.16, solidFrom: 0.02, inset: 0.015 };
 /** Radians per second a loose fruit turns about its upright: gentle, a full turn in about 4.5 s. */
 const LOOSE_FRUIT_SPIN = 1.4;
 
@@ -893,7 +895,7 @@ export interface CustomComponent {
     | "firetiki" // turning carved head: yaw base direction, amp sweep degrees, range fire reach, cycle/phase seconds
     | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it
     | "phasepad" // TIMED STEP that flips between solid and a ghost you fall through: p = top center, s = [w,-,d]. Pads TAKE TURNS on one clock: `cycle` seconds is cut into `beats` equal turns (default 2) and the pad is solid for turn `beat` (default 0); `phase` (a fraction of the cycle) shifts the whole clock. Pads that share cycle and phase hand over in the same frame: one appears exactly as the other vanishes. `amp` (an on-share other than one turn) is for a pad that never hands over (alone, or a set all on one turn). While off it shows a ghost; the pad due next brightens, the pad about to go gathers an outline
-    | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver. Never carries a rider; no edge grinds. Leave an opening in the wall for its frame
+    | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver; a body standing on it is never carried. Its edges are ledges: a hang rides the step, and when the step goes in, the wall at the slot knocks the hanging body off. Solid sides; no edge grinds. Leave an opening in the wall for its frame
     | "stone" // rolling boulder: p = [x, floorY, z] (patrol center), range = half the travel along Z, speed, radius
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
     | "ropeswing" // swinging grab-rope: p = [x, anchorY, z], len rope, amp radians, speed (0 = natural pendulum), phase, yaw = swing plane. `range` + `cycle` send the whole anchor TRAVELLING along `axis` — a swing that also ferries
@@ -2634,6 +2636,7 @@ export function newLaneCursor(): LaneCursor {
 // scratch for the per-frame translation of travelling rails and rope anchors
 // (update runs every frame — allocating a Vector3 in there is garbage churn)
 const MR_DELTA = new THREE.Vector3();
+const SLOT_OUT = new THREE.Vector3(), SLOT_GAP = new THREE.Vector3();
 const CROSSWISE_EDGE_DOT = Math.sin(Math.PI / 12); // within 15° of perpendicular in XZ
 const LANE_FREE_TRAVEL = 40;
 // What a bigger leap costs, per metre squared. The Slipstream's loop sits 26m
@@ -5996,7 +5999,7 @@ export class Level {
     // ground-membership switch/checkpoint lifecycle, including hard resets.
     this.root.traverse(object=>{
       const mesh=object as THREE.Mesh;
-      const moving=mesh.userData.moverId!==undefined||mesh.userData.bridgeBoard===true;
+      const moving=mesh.userData.moverId!==undefined||mesh.userData.bridgeBoard===true||mesh.userData.slotStepId!==undefined;
       if(mesh.isMesh && (mesh.userData.solidSides || moving) && !mesh.userData.carlisleScenery)
         this.meshSideCollisions.add(mesh,()=>this.groundMeshes.includes(mesh),moving);
     });
@@ -15915,13 +15918,18 @@ export class Level {
     this.root.add(holder);
     const deck = this.patterned(new THREE.MeshLambertMaterial({ color: 0xb48a58 }), w, depth, c.tex ?? "wood");
     deck.color.set(c.color ?? (c.tex === undefined ? "#b48a58" : "#ffffff"));
+    // The leading edge is the box's own front face in dark iron (a material
+    // group, not a second box laid over it: two faces in one plane fight for
+    // the pixel and flicker).
+    const iron = new THREE.MeshLambertMaterial({ color: 0x2c2a2a, emissive: 0x0d0b0a });
     const geometry = new THREE.BoxGeometry(w, th, depth);
     geometry.translate(0, -th / 2, depth / 2);
-    const mesh = new THREE.Mesh(geometry, deck);
+    const mesh = new THREE.Mesh(geometry, [deck, deck, deck, deck, iron, deck]); // +x -x +y -y +z(front) -z
     mesh.name = "slot step";
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.edgeGrinding = false; // its rim slides into a wall: no edge to grind
     mesh.userData.solidDynamic = true;
+    mesh.userData.slotStepId = this.slotSteps.length; // a hang from it rides it (see slotStepDelta)
     holder.add(mesh);
     const drawing = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh => {
       const part = new THREE.Mesh(geo, material);
@@ -15931,21 +15939,22 @@ export class Level {
       parent.add(part);
       return part;
     };
-    // A dark iron nose on the leading edge: where the step ends, at a glance.
-    const iron = new THREE.MeshLambertMaterial({ color: 0x2c2a2a, emissive: 0x0d0b0a });
-    drawing(new THREE.BoxGeometry(w + 0.02, th + 0.02, 0.14), iron, mesh, 0, -th / 2, depth - 0.07).castShadow = true;
     // The slot: a dark sleeve behind the mouth (seen from inside only, so the
-    // open mouth shows its depth) and an iron frame round the opening.
-    const { gap, frame } = SLOT_STEP, sleeveDepth = depth + 0.3;
-    drawing(new THREE.BoxGeometry(w + 2 * gap, th + 2 * gap, sleeveDepth),
+    // open mouth shows its depth) and an iron frame round the opening. Both
+    // stand a little inside the wall's opening (the size of the step plus
+    // `gap` all round), so no face of theirs lies in the plane of one of the
+    // wall's and flickers against it.
+    const { gap, frame, inset } = SLOT_STEP, sleeveDepth = depth + 0.3;
+    drawing(new THREE.BoxGeometry(w + 2 * (gap - inset), th + 2 * (gap - inset), sleeveDepth),
       new THREE.MeshLambertMaterial({ color: 0x15120f, side: THREE.BackSide }), holder, 0, -th / 2, -sleeveDepth / 2);
-    const outerW = w + 2 * gap + 2 * frame;
-    for (const y of [gap + frame / 2, -th - gap - frame / 2])
-      drawing(new THREE.BoxGeometry(outerW, frame, 0.14), iron, holder, 0, y, 0.05);
-    for (const x of [-(w / 2 + gap + frame / 2), w / 2 + gap + frame / 2])
-      drawing(new THREE.BoxGeometry(frame, th + 2 * gap, 0.14), iron, holder, x, -th / 2, 0.05);
+    const lip = gap - 2 * inset, outerW = w + 2 * lip + 2 * frame, frameDepth = 0.42;
+    for (const y of [lip + frame / 2, -th - lip - frame / 2])
+      drawing(new THREE.BoxGeometry(outerW, frame, frameDepth), iron, holder, 0, y, 0.12 - frameDepth / 2);
+    for (const x of [-(w / 2 + lip + frame / 2), w / 2 + lip + frame / 2])
+      drawing(new THREE.BoxGeometry(frame, th + 2 * lip, frameDepth), iron, holder, x, -th / 2, 0.12 - frameDepth / 2);
     this.groundMeshes.push(mesh); // updateSlotSteps() sets how much of it is out
-    this.slotSteps.push({ holder, mesh, depth, cycle, clockPhase: c.phase ?? 0, beats, beat: c.beat ?? 0, slide, out: 1, moving: 0 });
+    this.slotSteps.push({ holder, mesh, depth, cycle, clockPhase: c.phase ?? 0, beats, beat: c.beat ?? 0, slide, out: 1, moving: 0,
+      lastDelta: new THREE.Vector3() });
   }
 
   /** How far out of its slot a step is at `time` (0..1), and which way it is moving. */
@@ -15960,6 +15969,25 @@ export class Level {
     return { out: 0, moving: 0 };
   }
 
+  /** How far slot step `id` moved this step: what a body hanging from its edge is carried by. */
+  slotStepDelta(id: number): THREE.Vector3 {
+    return this.slotSteps[id]?.lastDelta ?? MR_DELTA.set(0, 0, 0);
+  }
+
+  /** The direction slot step `id` comes out of its wall (world, unit), written into `out`. */
+  slotStepOutward(id: number, out: THREE.Vector3): THREE.Vector3 {
+    const step = this.slotSteps[id];
+    return step ? out.set(0, 0, 1).applyQuaternion(step.holder.quaternion) : out.set(0, 0, 1);
+  }
+
+  /** How far `at` stands out from the face of the wall slot step `id` slides into (+ = in front of it). */
+  slotStepWallGap(id: number, at: THREE.Vector3): number {
+    const step = this.slotSteps[id];
+    if (!step) return Infinity;
+    SLOT_OUT.set(0, 0, 1).applyQuaternion(step.holder.quaternion);
+    return SLOT_GAP.copy(at).sub(step.holder.position).dot(SLOT_OUT);
+  }
+
   /** Every slot step to the level clock: slid to its depth out, and a floor only while some of it is out. */
   private updateSlotSteps(sound: boolean): void {
     for (const step of this.slotSteps) {
@@ -15967,8 +15995,11 @@ export class Level {
       if (sound && moving !== 0 && moving !== step.moving)
         this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40);
       step.moving = moving;
+      const z = -(1 - out) * step.depth;
+      // (a reset or a build moves it without carrying anyone: only a live step does)
+      step.lastDelta.set(0, 0, sound ? z - step.mesh.position.z : 0).applyQuaternion(step.holder.quaternion);
       step.out = out;
-      step.mesh.position.z = -(1 - out) * step.depth;
+      step.mesh.position.z = z;
       step.mesh.updateWorldMatrix(true, false);
       const solid = out > SLOT_STEP.solidFrom, at = this.groundMeshes.indexOf(step.mesh);
       if (solid && at === -1) this.groundMeshes.push(step.mesh);

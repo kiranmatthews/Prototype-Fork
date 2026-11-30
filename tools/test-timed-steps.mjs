@@ -21,7 +21,8 @@
 //     changes; it is a floor only while some of it is out; it never carries a
 //     rider; a body standing near the wall keeps its footing well after a body
 //     at the front has fallen, and lands on the sliver of an emerging step that
-//     a body at the front drops past.
+//     a body at the front drops past; its edge is caught like a ledge, and the
+//     step going in carries the hang into the wall, which knocks it off.
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
@@ -168,6 +169,8 @@ await withSkateRuntime(async ({ server, THREE, Level, player: p, level: stock, C
       { t: 'wall', p: [0, 0.08, -6.3], s: [30, 6, 6.6] },
       { t: 'wall', p: [0, -10, -6.3], s: [30, 9.42, 6.6] },
       { t: 'pit', p: [2.5, -12, 0], s: [30, 1, 12] },
+      // (played as a side-scroller travelling east, as slot steps are)
+      { t: 'zone', p: [0, 0, 0], s: [40, 1, 20], dir: 'E' },
     ]);
     try {
       const [A, B] = l.slotSteps;
@@ -223,6 +226,27 @@ await withSkateRuntime(async ({ server, THREE, Level, player: p, level: stock, C
       };
       assert.equal(land(-2.4), 'slot step', 'close to the wall he lands on the sliver of the step coming out');
       assert.equal(land(1.5), 'fell past', 'at the front, at the same moment, there is nothing under him');
+      // Its edge is a ledge: caught, ridden as the step goes in, and knocked off by the wall at the slot.
+      const hang = z => {
+        at(8 + 1); // A is out for another second
+        const position = new THREE.Vector3(-1.5 - 0.55, -1, z);
+        p.respawn(l, true, false, { position, heading: new THREE.Vector3(1, 0, 0) });
+        p.pos.copy(position); p.prevPos.copy(position); p.state = 'air'; p.grounded = false; p.vVel = -1;
+        p.walkVelocity.set(2, 0, 0); p.lastVelX = 2; p.lastVelZ = 0;
+        let caught = null;
+        for (let i = 0; i < 240; i++) {
+          p.step(dt, makeInput({}), l); l.update(dt);
+          if (p.state === 'hang' && !caught) caught = p.pos.clone();
+          if (caught && p.state !== 'hang') return { caught, off: p.pos.clone(), at: l.time - 10, gap: l.slotStepWallGap(0, p.pos) };
+        }
+        return { caught, off: null };
+      };
+      for (const z of [0, 2]) {
+        const { caught, off, at: when, gap } = hang(z);
+        assert.ok(caught && Math.abs(caught.z - z) < 0.05, `a slot step's edge is caught like a ledge (z ${z})`);
+        assert.ok(off && when > 0 && when < 1 && off.z < -3 + 0.6 && gap >= 0.5 - 1e-6,
+          `...the step going in carries the hang into the wall, which knocks it off (${when?.toFixed(2)} s into the slide, z ${off?.z.toFixed(2)})`);
+      }
     } finally { l.dispose(); }
   }
   console.log('timed steps: exact handovers, ghosts in every variant, no torches, and slot steps that leave a sliver by the wall');

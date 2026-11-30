@@ -10,9 +10,11 @@
 // What is asserted:
 //   · THE SLOT STEPS at the start: the plane opens to the floors' whole depth
 //     there and funnels back to its line after; a walker by the cliff keeps the
-//     going step's last sliver well after one on the centre line loses it; the
-//     raised long lens frames the stretch and the flat one the first pipe; the
-//     route crosses the debut and hops the three across their swaps;
+//     going step's last sliver well after one on the centre line loses it; a
+//     step's edge is caught like a ledge, and a step going into the wall carries
+//     the hang into the cliff, which knocks it off; the course's one flat lens
+//     frames the stretch; the route crosses the debut and hops the three across
+//     their swaps;
 //   · the level data survives the same normaliser an imported level does, and
 //     the normaliser refuses the side-on and long-lens fields anywhere they do
 //     not belong;
@@ -157,9 +159,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // view it stood 18 m away at 49°; the long lens stands 52 m away at 18°, which
   // is the same height of frame on the play plane with a third of the depth cue.
   {
-    // (and the same lens, raised, over the slot steps at the start: section 0 below)
-    assert.equal(level.cameraPresentationViews.length, 2, 'one camera view frames the whole course, and one the slot steps');
-    const view = level.cameraPresentationViews.find(v => v.s[0] > 200);
+    assert.equal(level.cameraPresentationViews.length, 1, 'one camera view frames the whole course, the slot steps at its start included');
+    const view = level.cameraPresentationViews[0];
     assert.ok(view.cameraTelephoto && view.cameraKeepDistance && view.cameraFollowDistance === 52 && view.cameraFov === 18,
       'it is the long lens: 52 m, kept, through 18°');
     const shoot = v => {
@@ -199,7 +200,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- 0 · the slot steps: the course in depth, at its start -------------------
   {
-    const { SLOT, SLOT_DEBUT, SLOT_RUN, SLOT_VIEW, SLOT_LENS, SPAWN_X } = lab;
+    const { SLOT, SLOT_DEBUT, SLOT_RUN, SLOT_VIEW, SPAWN_X } = lab;
     const [debut, ...three] = level.slotSteps;
     assert.equal(level.slotSteps.length, 4, 'four slot steps at the start');
     assert.ok(Math.abs(debut.holder.position.x - (SLOT_DEBUT.x0 + SLOT_DEBUT.x1) / 2) < 1e-9 && SLOT_DEBUT.x1 - SLOT_DEBUT.x0 < 4.9 &&
@@ -241,14 +242,33 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     const centre = footing(0), wall = footing(SLOT.line);
     measured.slotFooting = `${centre.toFixed(2)} s on the centre line, ${wall.toFixed(2)} s by the cliff`;
     assert.ok(centre > 0.3 && centre < 0.75 && wall > centre + 0.25, `the going step holds a walker on the centre line ${centre.toFixed(2)} s into its slide and one by the cliff ${wall.toFixed(2)} s`);
-    // THE CAMERA: the raised lens over the stretch, the flat one from the arrival floor on.
+    // THE CAMERA: the course's one flat long lens frames the stretch too.
     const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');
     const views = level.cameraPresentationViews, at = x => cameraViewAt(views, x, SLOT_START_TOP + 1, 0)?.view;
-    const raised = views.find(v => v.s[0] < 200), pitch = v => Math.atan2(v.cameraPosition[1] - v.cameraTarget[1], v.cameraPosition[2] - v.cameraTarget[2]) * 180 / Math.PI;
-    assert.ok(at(SPAWN_X) === raised && at((SLOT_RUN[1].x0 + SLOT_RUN[1].x1) / 2) === raised && at(P0.westLip) !== raised,
-      'the raised lens frames the spawn and the steps; the first pipe is in the flat side view');
-    assert.ok(Math.abs(pitch(raised) - SLOT_LENS.pitch) < 0.5 && raised.cameraFov === 18 && raised.cameraFollowDistance === 52 && raised.cameraTelephoto,
-      `the same long lens, raised to ${pitch(raised).toFixed(1)} degrees`);
+    assert.ok(at(SPAWN_X) === views[0] && at((SLOT_RUN[1].x0 + SLOT_RUN[1].x1) / 2) === views[0] && at(P0.westLip) === views[0],
+      'the slot steps are seen through the same flat long lens as the rest of the course');
+    // A LEDGE: the edge of a step is caught like any other; as the step goes into the wall it carries the
+    // hands with it, and the cliff under the slot knocks the body off.
+    const hang = z => {
+      level.reset(true);
+      level.time = swap - 1; level.update(0); level.update(CONST.fixedStep);
+      p.respawn(level, true, false, { position: new THREE.Vector3(SLOT_RUN[0].x0 - 0.55, SLOT_START_TOP - 1, z), heading: new THREE.Vector3(1, 0, 0) });
+      p.pos.set(SLOT_RUN[0].x0 - 0.55, SLOT_START_TOP - 1, z); p.prevPos.copy(p.pos);
+      p.state = 'air'; p.grounded = false; p.vVel = -1; p.walkVelocity.set(2, 0, 0); p.lastVelX = 2; p.lastVelZ = 0;
+      let caught = null, off = null;
+      for (let i = 0; i < 240 && !off; i++) {
+        p.step(CONST.fixedStep, makeInput({}), level); level.update(CONST.fixedStep);
+        if (p.state === 'hang' && !caught) caught = { z: p.pos.z };
+        if (caught && p.state !== 'hang') off = { at: level.time - swap, z: p.pos.z, gap: level.slotStepWallGap(1, p.pos) };
+      }
+      return { caught, off };
+    };
+    for (const z of [0, SLOT.line]) {
+      const { caught, off } = hang(z);
+      assert.ok(caught && Math.abs(caught.z - z) < 0.05, `the first of the three is caught by its edge at z ${z}`);
+      assert.ok(off && off.at > 0 && off.z < SLOT.face + 0.6 && off.gap >= 0.5,
+        `...carried into the cliff as it goes, and knocked off at its face (${off?.at.toFixed(2)} s into the slide, z ${off?.z.toFixed(2)})`);
+    }
   }
 
   // The scenarios about the first pipes start on the arrival floor past the slot steps.

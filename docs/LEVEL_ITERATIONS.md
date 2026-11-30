@@ -15197,3 +15197,26 @@ Checks:
   of the cliff, the stick walks the depth of the stretch, loose fruit turns; Nightworks, After Hours and the
   Ancient Gates lanterns show their ghosts against sky and night. No console errors and no failed requests.
 - The full suite was not run (not asked for).
+
+## 30 November 2026 — Slot steps: the flat view kept, clean tips, and ledges that knock you off
+
+About 35 minutes from the follow-up to the native Chrome playtest (17:30–18:05 NZDT).
+
+- **Camera.** The raised 30° lens over Side Pipe Lab's slot steps is gone: the course's own flat long lens
+  frames the start again, as it does the rest of the course. The stretch still opens to the floors' full depth.
+- **Flicker on the tips.** The dark nose was a second box whose front face lay in exactly the plane of the
+  step's own front face, with its top 1 cm over the deck: the two fought for the pixel. The leading edge is now
+  the step's own front face, drawn in iron as a material group of the same box. The slot's sleeve and frame now
+  stand clear of the wall's opening faces as well, so nothing at the mouth shares a plane.
+- **Ledges.** A slot step's edges are caught like any ledge (its sides are now solid, as a moving deck's are).
+  A hang rides the step, and as it goes into the wall the hanging body is carried to the cliff, which knocks it
+  off: on the first of the three, from the centre line, 0.57 s into its 1.2 s slide; from the wall line,
+  0.18 s into it. A body standing on a step is still never carried.
+
+Checks: `check:timed-steps` (the catch, the ride and the knock-off on a slot step, from the centre and the
+front) and both Side Pipe Lab route tests (the flat lens over the stretch; the catch and the knock-off at the
+centre and wall lines; both courses finish) pass; `npm run check:levels` and `npm run build` pass. Browser, the
+built page at MAX/native: the stretch in the flat side view (one camera view), the tips clean on a still frame
+at full extension and at the last sliver; the first of the three caught by its west edge on the centre line,
+carried in and knocked off by the cliff 0.6 s into its slide, into the drop; no console errors and no failed
+requests. The full suite was not run (not asked for).
