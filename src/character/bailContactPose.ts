@@ -1,6 +1,9 @@
 import { Matrix3, Quaternion, Vector3, type Object3D } from 'three';
 
+import type { BailContactPatch } from './bailContactPatch';
+
 export interface BailContactPose {
+  readonly patch?: BailContactPatch;
   readonly joints: readonly (Object3D | null)[];
   readonly point: Vector3;
   readonly impulse: Vector3;

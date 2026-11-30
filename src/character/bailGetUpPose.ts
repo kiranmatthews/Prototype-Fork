@@ -23,11 +23,12 @@ export function recoveryStrideMagnitude(wave: number, weight: number): number {
 export class BailGetUpPose {
   curl = 0; sideBend = 0; twist = 0; head = 0;
   gather = 0; press = 0; stride = 0;
+  secondPalm = 0; elbowPost = 0;
   leadHip = 0; trailHip = 0; leadKnee = 0; trailKnee = 0;
   readonly deformations: Record<string, number> = Object.fromEntries(ELASTIC_LENGTH_CONTROLS.map(([id]) => [id, 1]));
   private readonly elasticity = characterElasticityAmplitudes('bail');
 
-  sample(phase: number, side: number, rollSide: number): void {
+  sample(phase: number, side: number, rollSide: number, face = 0): void {
     this.gather = beat(phase, .08, .45, .47, .82);
     this.press = beat(phase, .27, .54, .7, 1);
     this.stride = beat(phase, .62, .82, .82, 1);
@@ -41,6 +42,16 @@ export class BailGetUpPose {
     this.trailHip = -.76 * this.gather + .22 * this.press + .25 * this.stride;
     this.leadKnee = 1.4 * this.gather + .85 * this.press;
     this.trailKnee = 1.15 * this.gather + .65 * this.press;
+    // Belly-down can push through both palms. From the back, roll onto
+    // one elbow and draw the far knee in before loading the forward foot.
+    this.secondPalm = Math.max(0, face) * beat(phase, .09, .37, .52, .82);
+    this.elbowPost = Math.max(0, -face) * beat(phase, .06, .31, .45, .76);
+    this.curl += .28 * this.elbowPost - .10 * this.secondPalm;
+    this.twist += side * (.34 * this.elbowPost - .16 * this.secondPalm);
+    this.sideBend += side * .21 * this.elbowPost;
+    this.trailHip -= .32 * this.elbowPost;
+    this.trailKnee += .24 * this.elbowPost;
+    this.head -= .17 * this.secondPalm;
     for (const [id, part] of ELASTIC_LENGTH_CONTROLS) {
       // Coiling compresses the torso; pushing lengthens it before the rise
       // layer rebounds. Loaded hands/feet retain their segment lengths.

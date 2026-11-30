@@ -15250,3 +15250,9 @@ Checks:
   mesh, no statue and no wandering wall; from its checkpoint the lab's fourth station is the log on open floor.
   No console errors and no failed requests.
 - The full suite was not run (not asked for).
+
+## 1 December 2026 — Skater bails, impact and recovery
+
+A low-speed manual loss can end in two alternating steps on foot. A faster slip becomes a tumble. The rider braces for an approaching floor or straight wall, shares the impact across the limbs that touch, and gets up from the landed pose. A lost foothold releases the rider into the fall.
+
+The original overhaul took about 16 minutes to its first playable two-step recovery. On a flat deck, a 5 m/s manual loss recovered on foot and a 15 m/s loss tumbled. Prepared floor rebound fell from 4.01 to 1.80 m/s in the paired test. [Study, measurements and sources](RAGDOLL_CONTROL_STUDY.md)

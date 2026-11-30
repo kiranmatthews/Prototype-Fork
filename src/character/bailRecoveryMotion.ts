@@ -16,6 +16,7 @@ export class BailRecoveryMotion {
   private rollWindow = .9;
   private pushAngle = 0;
   private pushTravel = 0;
+  private pushLinear = 0;
   private axisX = 1;
   private axisZ = 0;
   private readonly swing = new THREE.Vector3();
@@ -59,12 +60,16 @@ export class BailRecoveryMotion {
     // through the change from upper-body contact to feet instead of driving
     // the fastest part of one cubic straight through that contact switch.
     this.pushTravel = travel > Math.PI ? 1.6 : 0;
-    this.rollWindow = this.pushTravel ? .55 : .9;
+    this.rollWindow = this.pushTravel ? .60 : .9;
     this.pushAngle = this.destination - this.pushTravel;
     this.pitchLinear = pitchRate * duration * this.rollWindow;
     const rollTravel = travel - this.pushTravel;
-    this.pitchQuadratic = 3 * rollTravel - 2 * this.pitchLinear;
-    this.pitchCubic = this.pitchLinear - 2 * rollTravel;
+    // The shoulder-to-foot transfer can briefly slow a long roll, but the
+    // planted hand is still pushing. Carry the same angular rate across it.
+    const through = this.pushTravel ? .65 * Math.min(rollTravel / this.rollWindow, this.pushTravel / (.9 - this.rollWindow)) : 0;
+    this.pushLinear = through * (.9 - this.rollWindow);
+    this.pitchQuadratic = 3 * rollTravel - 2 * this.pitchLinear - through * this.rollWindow;
+    this.pitchCubic = this.pitchLinear + through * this.rollWindow - 2 * rollTravel;
     this.rotation.setFromAxisAngle(this.axis.set(this.axisX, 0, this.axisZ), -this.pitch);
     this.offset.copy(this.rotation).multiply(orientation).normalize();
     if (this.offset.w < 0) this.offset.set(-this.offset.x, -this.offset.y, -this.offset.z, -this.offset.w);
@@ -89,7 +94,8 @@ export class BailRecoveryMotion {
     // Cache the Hermite coefficients once per incident. Horner evaluation and
     // a direct quaternion product avoid temporary transforms on every frame.
     const push = this.pushTravel ? clamp01((phase - this.rollWindow) / (.9 - this.rollWindow)) : 0;
-    const halfPitch = (phase >= this.rollWindow ? this.pushAngle + this.pushTravel * push * push * (3 - 2 * push)
+    const halfPitch = (phase >= this.rollWindow ? this.pushAngle + this.pushTravel * push * push * (3 - 2 * push) +
+        this.pushLinear * push * (1 - push) * (1 - push)
       : this.pitch + roll * (this.pitchLinear + roll * (this.pitchQuadratic + roll * this.pitchCubic))) * .5;
     const sp = Math.sin(halfPitch), cp = Math.cos(halfPitch);
     if (phase >= .82) { out.set(this.axisX * sp, 0, this.axisZ * sp, cp); return; }

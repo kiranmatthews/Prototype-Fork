@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 import { sampleBailJointTorque, sampleBailSegmentLoad, type BailContactPose } from './bailContactPose';
+import { BailProtection } from './bailProtection';
 
 export type BailTumbleKind = 'forward' | 'back' | 'side' | 'air';
 
@@ -56,6 +57,7 @@ const WAVE_SLOTS = 1 + Math.ceil(WAVE_HZ * Math.max(.083,
  * translation/contact/recovery. This tiny spring rig responds to those events,
  * instead of playing a windmill loop unrelated to the crash. */
 export class BailMotion {
+  readonly protection = new BailProtection();
   readonly angles = new Float64Array(JOINTS * 3);
   private readonly velocity = new Float64Array(JOINTS * 3);
   private readonly bias = new Float64Array(JOINTS * 3);
@@ -77,6 +79,8 @@ export class BailMotion {
   private readonly angularChange = new THREE.Vector3();
   private readonly contactWaves = new Float64Array(WAVE_SLOTS * WAVE_STRIDE);
   private readonly contactTorque = new Float64Array(JOINTS * 3);
+  private readonly contactShare = new Float64Array(3);
+  private readonly regionForce = new THREE.Vector3();
   private waveMask = 0;
   private waveTime = 0;
   private waveTick = 0;
@@ -98,6 +102,8 @@ export class BailMotion {
 
   reset(): void {
     this.live = false;
+    this.protection.reset();
+    this.protection.clearUpperBody();
     this.angles.fill(0); this.velocity.fill(0);
     for (let joint = 0; joint < JOINTS; joint++) {
       this.lower[joint] = -LIMITS[joint * 3]; this.upper[joint] = LIMITS[joint * 3];
@@ -120,6 +126,7 @@ export class BailMotion {
 
   begin(kind: BailTumbleKind, spin: THREE.Vector3, seed: number, carryPose = false, travel?: THREE.Vector3): void {
     if (!carryPose) this.reset();
+    else { this.protection.reset(); this.protection.clearUpperBody(); }
     this.live = true;
     this.seed = seed >>> 0 || 1;
     this.previousSpin.copy(spin);
@@ -169,35 +176,46 @@ export class BailMotion {
     const strength = Math.min(1.7, Math.max(.12, speed / 12));
     const origin = contactJoint ?? (contact ? (contact.y > .35 ? 1 : contact.y < -.2 ?
       (contact.x < 0 ? 9 : 12) : Math.abs(contact.x) > .12 ? (contact.x < 0 ? 2 : 5) : 0) : 0);
+    const patch = pose?.patch;
+    const regions = patch ? patch.weights.length : 1;
     if (pose) {
       this.contactTorque.fill(0);
-      // A braced hand loads wrist/elbow/shoulder; a foot loads ankle/knee/hip.
-      // Other limbs receive the delayed loose reaction and body inertia.
-      // The virtual pelvis is handled by whole-body angular momentum.
-      for (let joint = origin; joint >= 0; joint = CONTACT_PARENTS[joint]) {
-        const node = pose.joints[joint];
-        if (joint < JOINTS && node)
-          sampleBailJointTorque(node, pose.point, pose.impulse, this.contactTorque, joint * 3);
+      for (let i = 0; i < regions; i++) {
+        const share = patch ? patch.weights[i] : 1;
+        if (share <= 0) continue;
+        const point = patch ? patch.points[i] : pose.point;
+        this.regionForce.copy(pose.impulse).multiplyScalar(share);
+        const source = patch ? patch.joints[i] : origin;
+        for (let joint = source; joint >= 0; joint = CONTACT_PARENTS[joint]) {
+          const node = pose.joints[joint];
+          if (joint >= JOINTS || !node) continue;
+          sampleBailJointTorque(node, point, this.regionForce, this.contactShare, 0);
+          const distance = CONTACT_DISTANCE[source * JOINTS + joint];
+          const wave = this.contactWaveOffset(distance * .018) + joint * 3;
+          for (let axis = 0; axis < 3; axis++) {
+            const channel = joint * 3 + axis;
+            this.contactTorque[channel] += this.contactShare[axis];
+            const impulse = clamp(this.contactShare[axis] * CONTACT_RESPONSE[joint], LIMITS[channel] * 12 * share);
+            this.contactWaves[wave + axis] = clamp(this.contactWaves[wave + axis] + impulse / (1 + distance * .22), 18);
+          }
+        }
       }
     }
     for (let segment = 0; segment < SEGMENTS; segment++) {
       // A segment can be loaded from either end: a hand strike starts at
       // the forearm, whereas a shoulder strike reaches it a beat later.
-      const distance = SEGMENT_DISTANCE[origin * SEGMENTS + segment];
-      const delay = distance * .022;
-      const wave = this.contactWaveOffset(delay) + JOINTS * 3 + segment;
-      let load = -1;
-      if (pose) {
-        const {joint} = ELASTIC_CHANNELS[segment], row = origin * JOINTS;
+      const { joint } = ELASTIC_CHANNELS[segment];
+      const axial = pose ? sampleBailSegmentLoad(pose.joints[joint], pose.joints[joint + 1], pose.impulse, true) : null;
+      for (let i = 0; i < regions; i++) {
+        const share = patch ? patch.weights[i] : 1;
+        if (share <= 0) continue;
+        const source = patch ? patch.joints[i] : origin, row = source * JOINTS;
+        const distance = SEGMENT_DISTANCE[source * SEGMENTS + segment];
+        const wave = this.contactWaveOffset(distance * .022) + JOINTS * 3 + segment;
         const fromEnd = CONTACT_DISTANCE[row + joint + 1] < CONTACT_DISTANCE[row + joint];
-        const axial = sampleBailSegmentLoad(pose.joints[joint], pose.joints[joint + 1], pose.impulse, fromEnd);
-        // A braced limb crushes then rebounds; a trailing limb can be pulled
-        // long before recoiling. Glancing hits mostly bend, with a small soft
-        // squash. Re-evaluate the posed direction at each subsequent bounce
-        // instead of repeating the same whole-body shrinking pulse.
-        if (axial !== null) load = -.25 + 1.4 * axial;
+        const load = axial === null ? -1 : -.25 + 1.4 * (fromEnd ? axial : -axial);
+        this.contactWaves[wave] = clamp(this.contactWaves[wave] + share * strength * 12 * load / (1 + distance * .55), 20);
       }
-      this.contactWaves[wave] = clamp(this.contactWaves[wave] + strength * 12 * load / (1 + distance * .55), 20);
     }
     this.loosen = Math.max(this.loosen, strength);
     for (let joint = 0; joint < JOINTS; joint++) {
@@ -216,8 +234,7 @@ export class BailMotion {
         const i = joint * 3 + axis, limit = LIMITS[i];
         const directed = !pose && normal ? (axis === 0 ? normal.z * (leg ? -1 : 1) : axis === 2 ? -normal.x : 0) : 0;
         const loose = (this.random() * 2 - 1) * (pose ? .22 : .65);
-        const loaded = pose ? clamp(this.contactTorque[i] * CONTACT_RESPONSE[joint], limit * 12) : 0;
-        const impulse = ((loose + directed * 1.1) * limit * strength * 7 + loaded) * transfer;
+        const impulse = (loose + directed * 1.1) * limit * strength * 7 * transfer;
         // Carry existing spring momentum through the hit. Joint damping and
         // compliant stops dissipate it locally as each new impulse arrives.
         this.contactWaves[wave + axis] = clamp(this.contactWaves[wave + axis] + impulse, 18);
@@ -350,7 +367,9 @@ export class BailMotion {
           const hinge = axis === 0 && (joint === 3 || joint === 6 || joint === 9 || joint === 12);
           let angle = this.angles[i], velocity = this.velocity[i];
           const chain = parent >= 0 ? this.velocity[parent * 3 + axis] * .7 : 0;
-          const target = Math.max(lo, Math.min(hi, clamp(this.bias[i] + this.frameTarget[axis] * limit, limit) * recover));
+          const floorShare = joint >= 2 && joint < 8 ? 1 - this.protection.armPriority : 1;
+          const intent = this.protection.drive[i] * floorShare + this.protection.upperBodyDrive[i];
+          const target = Math.max(lo, Math.min(hi, clamp(this.bias[i] + this.frameTarget[axis] * limit + intent, limit) * recover));
           // Hanging limbs carry through a braking torso; upward spine/head
           // respond oppositely. No clip clock or pose needs to restart.
           const force = stiffness * (target - angle) + chain;
