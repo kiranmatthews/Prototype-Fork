@@ -1,6 +1,30 @@
 # Skater balance, impacts and recovery
 
-## Active rigid-body skater, 1 December 2026
+## Skater motion revision, 1 December 2026
+
+The [rolling release](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=rolling) and [airborne flip](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=flick) open at 1×. **Classic** selects the original bail system. **New** runs the revised controller used in the game. Replay either incident, then switch physics to repeat the same approach. Free skate also accepts ordinary controls.
+
+### What changed after the playtest
+
+The last release matched some travel and contact times while the rider still rotated the wrong way. We compared the visible shoulder-to-hip line, both bent knees, and the direction and height of the limbs at 60 Hz against two measured releases from the local Playroom. The reference was Delirium v0.9.3 running its Skate 3 host, character agent and environment, with both owner-supplied disc images recognized. The host hands position, linear velocity and angular velocity to the physics agent. Its task updates recruit only the joints needed for the current action. Hand placement draws on the approaching surface, while trunk orientation in flight depends on pelvis torque and the time left before contact. The packaged Metal renderer failed on this M1 Pro, so these measurements used the same local simulation headlessly. [Skate host](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/skate.rs) · [Ragdoll handoff](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/main.rs#L2791) · [CatchFall](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium/src/nmcf.rs) · [HighFall](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium/src/nmhf.rs)
+
+| Visible motion at 1× | Playroom | Previous New (d86fe7fb) | Revised New |
+| --- | ---: | ---: | ---: |
+| Rolling trunk angle from upright, 0.40 s | 60° | 27° | 55° |
+| Rolling trunk angle from upright, 0.50 s | 83° | 70° | 83° |
+| Rolling trunk RMS error through 0.75 s | reference | 17.8° | 12.0° |
+| Airborne trunk RMS error through 1.30 s | reference | 93.4° | 8.4° |
+| Peak airborne inclination before landing | 169° | 39° | 177° |
+
+The matched rolling entry has 5.81 m/s forward speed. The flip has 3.98 m/s forward and 5.90 m/s upward speed, with the measured rotation mapped to the game's world axes. These are release conditions only. The game still uses its own charged ollie and trick animation for the approach. The active solver runs freely after separation. It uses the rider's measured torso rotation in ordinary gameplay. The detached deck has its own rotation and momentum. A low rail checks the shins against the rail geometry, a wall takes momentum out of the approaching rider, and a lost grind carries the rider along the rail.
+
+The solver limits joint effort using the two connected bodies' directional inertia and limits friction using the normal impulse at each contact. A rolling foot can slide under a falling rider's weight while the elbows, knees and hips yield independently. Airborne muscles preserve the rotation already underway. The renderer transfers twist down to the hands and shoes. During a prone rise the rider gathers the knees under a low trunk before extending the hips. The animation system receives the pose back when support holds. Neutral input lets the rider get up in place. [Solver](../src/character/skaterRagdoll.ts) · [Motor control](../src/character/bailMotorControl.ts) · [Skin and recovery](../src/character/skaterRagdollRig.ts) · [Game integration](../src/player.ts)
+
+In native Chrome at 1×, the rolling rider touched with a foot, the opposite knee, then a hand. The cross-rail trip struck a knee first, the wall struck an elbow first, and the bridge throw landed on a hand. In this run, full control returned in 1.62 s for the rolling release, 2.47 s for the flip and 0.35 s for a successful slow step-off.
+
+The rolling sole first contacts the ground on frame 5 in both runs. The revised hand lands on frame 24 versus frame 29 in Playroom, and the head lands on frame 31 versus frame 54. The flip lands on the left foot on frame 77, while the reference lands on the right shin and foot on frame 79. The revised roll travels 3.88 m along the approach by one second versus 3.32 m in Playroom. The game and the reference have different skeletons and starting stances. Matching release momentum and trunk angle does not reproduce every knee and wrist path. At 2880 × 1462 on this M1 Pro, three cycles of rolling, rear manual and bridge fling took 6.1 ms of main-thread frame time and 2.16 ms of GPU time at the 95th percentile, with a 16.8 ms display interval. The game releases control earlier than the skating host so a fallen player can act once the rise is supported. The published implementation is independently written and uses the project's existing Three.js and Cannon dependencies. The disc images and reference data stayed local.
+
+## Previous active rigid-body release, 1 December 2026 (d86fe7fb)
 
 The lab opens on the matched rolling release at normal speed. **Classic** selects the original game physics. **New** selects the production articulated skater. Each switch restarts the selected entry. The camera, time scale and frame step operate on the same simulation in both modes. [Rolling release](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=rolling) · [Airborne flip](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=flick) · [Steps](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=stairs)
 

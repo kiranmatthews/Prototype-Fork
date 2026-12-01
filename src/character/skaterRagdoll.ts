@@ -5,6 +5,7 @@ import {
   HingeConstraint,
   Quaternion,
   RaycastResult,
+  RotationalMotorEquation,
   SAPBroadphase,
   Sphere,
   Vec3,
@@ -65,8 +66,10 @@ interface Motor {
   side: number;
   direction: Vec3;
   hinge: HingeConstraint | null;
+  stop: RotationalMotorEquation | null;
   axis: Vec3;
   bend: number;
+  pivot: Vec3;
   effort: number;
 }
 interface Mark {
@@ -77,6 +80,8 @@ interface Mark {
 export class SkaterRagdoll {
   readonly world = new World({ gravity: new Vec3(0, -13.6, 0), allowSleep: false });
   readonly points = new Float64Array(BODY_PARTS.length * 3);
+  readonly jointRotations = new Float64Array(15 * 4);
+  private readonly rigBodies: Body[] = [];
   readonly pressure = new Float64Array(BODY_PARTS.length);
   readonly radii = new Float64Array(BODY_PARTS.length);
   readonly contactTimes = new Float64Array(BODY_PARTS.length);
@@ -123,6 +128,18 @@ export class SkaterRagdoll {
   private readonly lateral = new Vec3();
   private lead = 1;
   private readonly catches = [new RaycastResult(), new RaycastResult()];
+  private readonly legLengths = [0, 0, 0, 0];
+  private readonly elbowAxes = [new Vec3(), new Vec3()];
+  private readonly kneeAxes = [new Vec3(), new Vec3()];
+  private readonly legAim = [new Vec3(), new Vec3()];
+  private readonly legBend = [0, 0];
+  private proneLoad = 0;
+  private readonly legGoals = [new Vec3(), new Vec3()];
+  private readonly effectorVelocity = new Vec3();
+  private readonly muscleForce = new Vec3();
+  private readonly plant = [new Vec3(), new Vec3()];
+  private readonly hasPlant = [false, false];
+  private releasingOnFeet = false;
   private readonly handReach = [0, 0];
   private readonly footSupport = [new Vec3(), new Vec3()];
   private readonly footWeights = [0, 0];
@@ -155,14 +172,17 @@ export class SkaterRagdoll {
     solver.iterations = 11;
     solver.tolerance = 0.001;
     Object.assign(this.world.defaultContactMaterial, {
-      friction: 0.41,
+      // Contact friction is applied from the solved normal impulse below.
+      // A glove and a thigh carrying the same load share the same budget,
+      // independent of their number of sphere/triangle contact equations.
+      friction: 0,
       restitution: 0,
       contactEquationStiffness: 2e6,
       contactEquationRelaxation: 4,
     });
   }
 
-  private part(a: Vec3, b: Vec3, mass: number, r: number, label: number, endLabel = label): Body {
+  private part(a: Vec3, b: Vec3, mass: number, r: number, label: number, endLabel = label, centers = false): Body {
     const middle = along(a, b, 0.5),
       body = new Body({ mass, position: middle, linearDamping: 0.009, angularDamping: 0.085 });
     body.collisionFilterGroup = 1 << this.parts.length;
@@ -171,11 +191,11 @@ export class SkaterRagdoll {
     direction.normalize();
     // Rounded segments carry inertia through their full length. Using spheres
     // also gives the scene adapter native sphere/triangle edge and face contact.
-    const inset = Math.min(length * 0.45, r * 0.7);
+    const inset = centers ? 0 : Math.min(length * 0.45, r * 0.7);
     const first = a.addScaledVector(inset, direction),
       last = b.addScaledVector(-inset, direction);
     const n =
-      length < 1.6 * r ? 1 : Math.min(5, Math.max(2, Math.ceil(first.distanceTo(last) / (1.7 * r)) + 1));
+      length < (centers ? 0.01 : 1.6 * r) ? 1 : Math.min(5, Math.max(2, Math.ceil(first.distanceTo(last) / (1.7 * r)) + 1));
     for (let i = 0; i < n; i++) {
       const shape = new Sphere(r);
       body.addShape(shape, sub(along(first, last, n === 1 ? 0.5 : i / (n - 1)), middle));
@@ -204,6 +224,7 @@ export class SkaterRagdoll {
     let axis = direction.clone(),
       bend = 0,
       hinge: HingeConstraint | null = null;
+    let stop: RotationalMotorEquation | null = null;
     if (upper) {
       const incoming = sub(pivot, upper);
       incoming.normalize();
@@ -221,6 +242,11 @@ export class SkaterRagdoll {
         collideConnected: false,
       });
       hinge.enableMotor();
+      // Joint stops act in the same contact solve as the ground reaction.
+      // The muscle has a finite budget even when the external impact is large.
+      stop = new RotationalMotorEquation(parent, child);
+      stop.enabled = false;
+      hinge.equations.push(stop);
       this.world.addConstraint(hinge);
     } else {
       this.world.addConstraint(
@@ -235,7 +261,9 @@ export class SkaterRagdoll {
         }),
       );
     }
-    this.motors.push({ parent, child, role, side, direction, hinge, axis, bend, effort });
+    if (role === 'elbow') this.elbowAxes[side === 1 ? 0 : 1].copy(axis);
+    if (role === 'knee') this.kneeAxes[side === 1 ? 0 : 1].copy(axis);
+    this.motors.push({ parent, child, role, side, direction, hinge, stop, axis, bend, pivot: c, effort });
   }
 
   begin(
@@ -246,6 +274,7 @@ export class SkaterRagdoll {
     fallX: number,
     fallZ: number,
     travel?: Point3,
+    landmarks?: Float64Array,
   ): void {
     for (const c of [...this.world.constraints]) this.world.removeConstraint(c);
     for (const b of this.parts) this.world.removeBody(b);
@@ -257,6 +286,9 @@ export class SkaterRagdoll {
     this.contactOrder.length = 0;
     this.age = this.speed = this.loadedTime = this.supportWeight = 0;
     this.flying = false;
+    this.releasingOnFeet = kind === 'air' && Math.hypot(spin.x, spin.y, spin.z) < 1.8 && Math.abs(travel?.y ?? 0) < 0.5;
+    this.hasPlant.fill(false);
+    this.proneLoad = 0;
     this.lastHostVy = travel?.y ?? 0;
     this.root.copy(vec(root));
     const m = Array.from({ length: 15 }, (_, i) => new Vec3(pose[3 * i], pose[3 * i + 1], pose[3 * i + 2]));
@@ -288,13 +320,23 @@ export class SkaterRagdoll {
         0.105, 0.145, 0.145,
       ].map((r) => r * s),
     );
+    const landmark = (n: number, fallback: Vec3) =>
+      landmarks && landmarks.length >= n * 3 + 3
+        ? new Vec3(landmarks[3 * n], landmarks[3 * n + 1], landmarks[3 * n + 2])
+        : fallback;
     this.pelvis = this.part(m[8], m[11], 12, 0.225 * s, 0);
     const belly = this.part(hip, waist, 6, 0.178 * s, 0);
     this.chest = this.part(m[2], m[5], 15, 0.229 * s, 15);
-    const neck = along(shoulder, m[1], 0.26),
-      head = this.part(neck, m[1].addScaledVector(0.1 * s, this.top), 5, 0.3 * s, 1);
-    this.joint(this.pelvis, belly, hip, waist, 'spine', 0, 0.52, 54);
-    this.joint(belly, this.chest, waist, shoulder, 'spine', 0, 0.72, 65);
+    const neck = along(shoulder, m[1], 0.26);
+    const headRadius = landmarks && landmarks.length > 30 ? landmarks[30] : 0;
+    const head = headRadius > 0 ?
+      this.part(landmark(8, neck), landmark(9, m[1]), 5, headRadius, 1, 1, true) :
+      this.part(neck, m[1].addScaledVector(0.1 * s, this.top), 5, 0.3 * s, 1);
+    this.rigBodies[0] = belly;
+    this.rigBodies[1] = head;
+    this.rigBodies[14] = this.chest;
+    this.joint(this.pelvis, belly, hip, waist, 'spine', 0, 0.29, 100);
+    this.joint(belly, this.chest, waist, shoulder, 'spine', 0, 0.35, 105);
     this.joint(this.chest, head, neck, m[1], 'neck', 0, 0.9, 20);
     const mark = (i: number, body: Body, world: Vec3) => {
       this.marks[i] = { body, offset: body.pointToLocalFrame(world) };
@@ -307,7 +349,8 @@ export class SkaterRagdoll {
       const i = side === 1 ? 2 : 5,
         k = side === 1 ? 8 : 11;
       const arm = this.part(m[i], m[i + 1], 2.25, 0.105 * s, i, i + 1);
-      const wrist = along(m[i + 1], m[i + 2], 0.77),
+      const h = side === 1 ? 0 : 1;
+      const wrist = landmark(h, along(m[i + 1], m[i + 2], 0.77)),
         fore = this.part(m[i + 1], wrist, 1.55, 0.09 * s, side === 1 ? 16 : 17, i + 1);
       const hand = this.part(wrist, m[i + 2], 0.75, 0.108 * s, i + 2);
       this.handReach[side === 1 ? 0 : 1] = m[i].distanceTo(m[i + 1]) + m[i + 1].distanceTo(m[i + 2]);
@@ -318,17 +361,25 @@ export class SkaterRagdoll {
       mark(i + 1, fore, m[i + 1]);
       mark(i + 2, hand, m[i + 2]);
       mark(side === 1 ? 16 : 17, fore, fore.position);
-      const ankle = m[k + 2].addScaledVector(0.107 * s, this.top);
+      this.rigBodies[i] = arm;
+      this.rigBodies[i + 1] = fore;
+      this.rigBodies[i + 2] = hand;
+      const ankle = landmark(2 + h, m[k + 2].addScaledVector(0.107 * s, this.top));
+      this.legLengths[h * 2] = m[k].distanceTo(m[k + 1]);
+      this.legLengths[h * 2 + 1] = ankle.distanceTo(m[k + 1]);
       const thigh = this.part(m[k], m[k + 1], 7, 0.144 * s, side === 1 ? 18 : 19, k + 1);
       const shin = this.part(m[k + 1], ankle, 3.3, 0.104 * s, k + 1);
-      const sole = ankle.addScaledVector(0.025 * s, this.top);
+      const sole = m[k + 2].addScaledVector(0.103 * s, this.top);
       const foot = this.part(
-        sole.addScaledVector(-0.135 * s, this.anterior),
-        sole.addScaledVector(0.175 * s, this.anterior),
+        landmark(5 + h * 2, m[k + 2].addScaledVector(-0.135 * s, this.anterior)).addScaledVector(0.085 * s, this.top),
+        landmark(4 + h * 2, m[k + 2].addScaledVector(0.175 * s, this.anterior)).addScaledVector(0.085 * s, this.top),
         1.1,
         0.103 * s,
         k + 2,
       );
+      this.rigBodies[k] = thigh;
+      this.rigBodies[k + 1] = shin;
+      this.rigBodies[k + 2] = foot;
       this.joint(this.pelvis, thigh, m[k], m[k + 1], 'leg', side, 1.66, 76);
       this.joint(thigh, shin, m[k + 1], ankle, 'knee', side, 0, 42, m[k]);
       this.joint(shin, foot, ankle, sole.addScaledVector(0.18 * s, this.anterior), 'foot', side, 0.7, 11);
@@ -374,7 +425,7 @@ export class SkaterRagdoll {
     this.writePoints();
     // On a neutral release both soles have just lost board support. Transfer
     // weight down into them; their individual friction supplies the trip.
-    if (kind === 'air' && Math.hypot(spin.x, spin.y, spin.z) < 1.8 && Math.abs(travel?.y ?? 0) < 0.5)
+    if (this.releasingOnFeet)
       for (const b of this.parts) {
         const feet = b === this.marks[10].body || b === this.marks[13].body;
         const shins = b === this.marks[9].body || b === this.marks[12].body;
@@ -497,7 +548,7 @@ export class SkaterRagdoll {
     if (
       !this.flying ||
       !this.feetUnderBody ||
-      this.landingTime > 1.3 ||
+      this.landingTime > 0.19 ||
       this.age < 0.045 ||
       this.sense.bodyLoad > 0.04
     )
@@ -512,7 +563,22 @@ export class SkaterRagdoll {
     this.steerTrunk(this.chest, 175);
   }
 
-  private steerTrunk(body: Body, limit: number): void {
+  private protectTrunk(): void {
+    if (!this.releasingOnFeet || this.flying || this.age < 0.045) return;
+    // When the sole loses traction the hands reach into the path of travel
+    // and the trunk pitches ahead of the hips. The opposite angular impulse
+    // passes through the legs. It resists a knee impact pole-vaulting the
+    // pelvis over the shoulders while the upper body is still upright.
+    const height = (this.center.y - this.floorY) / this.stature;
+    const incline = clamp(1.75 - height * 2.05, 0.27, 1.37);
+    this.want.copy(this.fall);
+    this.want.scale(Math.sin(incline), this.want);
+    this.want.y = Math.cos(incline);
+    this.steerTrunk(this.chest, 125, true);
+    this.steerTrunk(this.pelvis, 90, true);
+  }
+
+  private steerTrunk(body: Body, limit: number, counterLegs = false): void {
     body.quaternion.vmult(this.top, this.current);
     this.current.cross(this.want, this.error);
     const sine = this.error.length();
@@ -526,6 +592,132 @@ export class SkaterRagdoll {
     if (effort < 0.001) return;
     this.force.scale((Math.min(limit * this.scale, effort * 9) / effort) * this.activity, this.force);
     body.torque.vadd(this.force, body.torque);
+    if (counterLegs) {
+      for (let h = 0; h < 2; h++) {
+        const thigh = this.rigBodies[8 + 3 * h], arm = this.rigBodies[2 + 3 * h];
+        const armSupport = Math.min(this.proneLoad, this.sense.upperLoad * 3);
+        thigh.torque.addScaledVector(-0.5 * (1 - armSupport), this.force, thigh.torque);
+        arm.torque.addScaledVector(-0.5 * armSupport, this.force, arm.torque);
+      }
+    }
+  }
+
+  private aimLandingLegs(dt: number): void {
+    if (!this.releasingOnFeet || this.flying) return;
+    const kneeLoad = Math.max(this.pressure[9], this.pressure[12]);
+    if (this.sense.upperLoad > 0.035 || this.sense.upright < 0.35 || kneeLoad > 0.12)
+      this.proneLoad = Math.min(1, this.proneLoad + 8 * dt);
+    for (let h = 0; h < 2; h++) {
+      const k = h === 0 ? 8 : 11;
+      const hip = this.marks[k];
+      hip.body.pointToWorldFrame(hip.offset, this.a);
+      if (!this.hasPlant[h]) {
+        // Let each shoe find its own first landing. A forward-moving hip
+        // subsequently flexes that leg about the planted sole.
+        const shoe = this.marks[k + 2];
+        shoe.body.pointToWorldFrame(shoe.offset, this.plant[h]);
+        this.plant[h].y = this.floorY + 0.09 * this.scale;
+        if (this.footWeights[h] > 0.005) this.hasPlant[h] = true;
+      } else {
+        // A wheel-speed dismount lands on moving shoes. They slide under
+        // the advancing hips before the kneecap takes the remainder.
+        this.plant[h].x += this.velocity.x * dt * 0.70;
+        this.plant[h].z += this.velocity.z * dt * 0.70;
+      }
+      const upper = this.legLengths[h * 2], lower = this.legLengths[h * 2 + 1];
+      const length = upper + lower;
+      this.pelvis.quaternion.vmult(this.across, this.b);
+      // As the knee meets ground the shoe trails, slowing and extending
+      // along the floor. Keep independent lateral clearance for each leg.
+      this.a.addScaledVector(-length * (h === 0 ? 0.85 : 0.71), this.fall, this.want);
+      this.want.addScaledVector((h === 0 ? -0.13 : 0.13) * length, this.b, this.want);
+      this.want.y = this.floorY + 0.11 * this.scale;
+      const unload = clamp((0.53 - (this.a.y - this.floorY) / length) * 3.5, 0, 1);
+      this.plant[h].lerp(this.want, unload, this.want);
+      this.legGoals[h].copy(this.want);
+      this.want.vsub(this.a, this.want);
+      const distance = clamp(this.want.normalize(), Math.abs(upper - lower) + 0.04, length - 0.01);
+      const along = (upper * upper + distance * distance - lower * lower) / (2 * distance);
+      this.pelvis.quaternion.vmult(this.anterior, this.b);
+      this.b.lerp(this.fall, 0.83, this.b);
+      this.b.addScaledVector(-this.b.dot(this.want), this.want, this.b);
+      this.b.normalize();
+      this.want.scale(along, this.legAim[h]);
+      this.legAim[h].addScaledVector(Math.sqrt(Math.max(0, upper * upper - along * along)), this.b, this.legAim[h]);
+      this.legAim[h].normalize();
+      const geometricBend = Math.acos(clamp((distance * distance - upper * upper - lower * lower) / (2 * upper * lower), -1, 1));
+      const compression = clamp((-this.velocity.y - 0.25) * 0.4, 0, 1);
+      const toeLoaded = clamp(this.sense.footLoad * 3 + 0.25, 0, 1);
+      const yielding = clamp(this.sense.upright * 1.6, 0, 1);
+      const buckle = Math.max(geometricBend, (0.80 + compression * (h ? 1.65 : 1.48) * toeLoaded) * yielding);
+      // Once the arms accept the trunk, the thighs slide behind the hips
+      // while each unloaded shin folds freely above its kneecap.
+      this.want.copy(this.fall);
+      this.want.scale(-upper, this.want);
+      this.want.y = clamp(this.floorY + 0.10 * this.scale - this.a.y, -0.75 * upper, 0);
+      this.want.addScaledVector(h ? 0.10 * upper : -0.15 * upper, this.lateral, this.want);
+      this.want.normalize();
+      this.legAim[h].lerp(this.want, this.proneLoad, this.legAim[h]);
+      const folded = (h ? 1.55 : 0.96) + 0.62 * clamp(1 - this.sense.floorSpeed / 4, 0, 1);
+      this.legBend[h] = buckle + (folded - buckle) * this.proneLoad;
+    }
+  }
+
+  private reachEffector(h: number, arm: boolean): void {
+    const index = (arm ? 2 : 8) + 3 * h;
+    const base = this.marks[index], mid = this.marks[index + 1], tip = this.marks[index + 2];
+    const reach = this.catches[h];
+    const carrying = this.sense.upperLoad > 0.04 || this.sense.footLoad > 0.04;
+    const forwardCatch = this.releasingOnFeet && !this.flying;
+    const leading = forwardCatch ? clamp(this.age * 12, 0, 1) * clamp(this.sense.upright + 0.25, 0, 1) : 0;
+    const weight = arm ? Math.max(leading, this.behavior.brace) : (forwardCatch && this.hasPlant[h] ? 1 - this.proneLoad : 0);
+    if (weight < 0.03 || (arm && !forwardCatch && !reach.hasHit)) return;
+    base.body.pointToWorldFrame(base.offset, this.a);
+    tip.body.pointToWorldFrame(tip.offset, this.b);
+    tip.body.getVelocityAtWorldPoint(this.b, this.effectorVelocity);
+    if (arm) {
+      if (forwardCatch) {
+        // Send the palms ahead while the shoulders are high. Once the
+        // surface becomes reachable the hands turn down to receive weight.
+        const armLength = this.handReach[h];
+        const floor = reach.hasHit ? reach.hitPointWorld.y : this.floorY;
+        const high = clamp((this.a.y - floor) / armLength - 0.60, 0, 1);
+        this.want.copy(this.fall);
+        this.want.scale(armLength * (0.55 + 0.43 * high), this.want);
+        this.want.addScaledVector((h ? -0.14 : 0.14) * armLength, this.lateral, this.want);
+        this.want.y = -Math.min(Math.max(0.02, this.a.y - floor - 0.06), armLength * (0.98 - 0.79 * high));
+      } else reach.hitPointWorld.vsub(this.a, this.want);
+      const length = this.want.normalize();
+      this.a.addScaledVector(Math.min(length, this.handReach[h] * 0.96), this.want, this.want);
+      if (reach.hasHit) this.want.addScaledVector(0.07 * this.scale, reach.hitNormalWorld, this.want);
+    } else this.want.copy(this.legGoals[h]);
+    this.want.vsub(this.b, this.muscleForce);
+    const stiffness = arm ? 380 : 550;
+    this.muscleForce.scale(stiffness * weight, this.muscleForce);
+    // In a slide the hand and foot can travel with the body along the
+    // surface. Resist the vertical kick and relative limb velocity.
+    this.effectorVelocity.x -= this.velocity.x * (arm || carrying ? 0.75 : 1);
+    this.effectorVelocity.z -= this.velocity.z * (arm || carrying ? 0.75 : 1);
+    this.muscleForce.addScaledVector(-weight * (arm ? 20 : 32), this.effectorVelocity, this.muscleForce);
+    const effort = this.muscleForce.length();
+    this.muscleForce.scale(this.activity * Math.min(1, (arm ? 185 : 230) / Math.max(0.01, effort)), this.muscleForce);
+    // Transpose of the limb Jacobian. Ground contact still belongs entirely
+    // to the solver and the internal couple conserves angular momentum.
+    for (let j = 0; j < 2; j++) {
+      const joint = j ? mid : base;
+      joint.body.pointToWorldFrame(joint.offset, this.a);
+      this.b.vsub(this.a, this.current);
+      this.current.cross(this.muscleForce, this.force);
+      const child = this.rigBodies[index + j];
+      const parent = j ? this.rigBodies[index] : base.body;
+      if (j) {
+        const axis = arm ? this.elbowAxes[h] : this.kneeAxes[h];
+        parent.vectorToWorldFrame(axis, this.axis);
+        this.axis.scale(this.axis.dot(this.force), this.force);
+      }
+      child.torque.vadd(this.force, child.torque);
+      parent.torque.vsub(this.force, parent.torque);
+    }
   }
 
   private supportError(): number {
@@ -558,15 +750,41 @@ export class SkaterRagdoll {
       const angle = m.bend + Math.atan2(Math.sin(twist), Math.cos(twist));
       const knee = m.role === 'knee',
         maximum = knee ? 2.51 : 2.58;
-      const flex = knee
+      let flex = knee
         ? 0.28 + b.tuck * 0.96 + b.step * (lead ? 0.72 : 0.18) - b.extend * 0.38
         : 0.5 + b.guard * 0.9 + b.tuck * 0.55 - b.brace * (lead ? 0.62 : 0.3);
-      const limit = angle < -0.025 || angle > maximum;
-      const target = limit ? clamp(angle, 0, maximum) : flex;
-      m.hinge.setMotorSpeed(clamp((angle - target) * (limit ? 23 : 9), -12, 12));
-      // The GS equation bounds accumulated impulse in this substep.
-      // Convert the muscle's Nm budget to angular impulse (Nm·s).
-      m.hinge.setMotorMaxForce(h * m.effort * (limit ? 3.4 : (loaded ? 0.13 : 0.6) * gain));
+      if (!knee) {
+        if (this.flying) flex = lead ? 1.30 : 1.72;
+        else if (this.proneLoad > 0) {
+          const hand = m.side === 1 ? 4 : 7;
+          const load = clamp(this.pressure[hand] + 0.45 * this.sense.upperLoad, 0, 1);
+          flex += (1.64 + 0.65 * load - flex) * this.proneLoad;
+        }
+      }
+      if (knee && this.flying && this.feetUnderBody) {
+        // Airborne knees fold independently. Near touchdown both stay
+        // flexed enough to accept load rather than snapping straight.
+        const opening = clamp(1 - this.landingTime / 0.33, 0, 1);
+        flex = (lead ? 0.85 : 1.55) + (lead ? 0.34 : -0.20) * opening;
+      }
+      if (knee && this.releasingOnFeet && !this.flying)
+        flex = this.legBend[m.side === 1 ? 0 : 1];
+      const minimum = knee ? -0.025 : -0.045;
+      const stop = m.stop!;
+      const atExtension = angle < minimum + 0.20;
+      stop.enabled = atExtension || angle > maximum - 0.20;
+      if (stop.enabled) {
+        parent.vectorToWorldFrame(m.axis, stop.axisA);
+        child.vectorToWorldFrame(m.axis, stop.axisB);
+        const clearance = angle - (atExtension ? minimum : maximum);
+        const penetrated = atExtension ? clearance < 0 : clearance > 0;
+        stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;
+        stop.minForce = atExtension ? -1e4 : 0;
+        stop.maxForce = atExtension ? 0 : 1e4;
+      }
+      m.hinge.setMotorSpeed(clamp((angle - flex) * 8, -10, 10));
+      const strength = knee ? (loaded ? 0.90 : 1.20) : (loaded ? 0.35 : 1.10);
+      m.hinge.setMotorMaxForce(h * m.effort * strength * gain);
       return;
     }
     parent.quaternion.vmult(m.direction, this.want);
@@ -594,14 +812,48 @@ export class SkaterRagdoll {
       weight = (loaded ? 0.18 : 0.94) * (1 - 0.72 * palm);
       frequency = 12;
     } else if (m.role === 'leg') {
-      this.want.addScaledVector(b.step * (lead ? 0.8 : -0.32) - b.tuck * 0.23, this.fall, this.want);
-      this.want.scale(1 - b.extend * 0.64, this.want);
-      this.want.y -= b.step * 0.32 + b.extend * 0.95;
-      weight = loaded ? 0.13 : 0.7;
+      // A skating crouch is a release pose, not the hip's neutral position.
+      // Once a sole catches, open the hip as the pelvis passes the planted
+      // knee. On the ground the legs trail the trunk, each at its own angle.
+      this.a.copy(this.top);
+      this.a.scale(-1, this.a);
+      this.a.addScaledVector(lead ? 0.27 : 0.05, this.anterior, this.a);
+      this.a.addScaledVector(-m.side * (lead ? 0.20 : 0.12), this.across, this.a);
+      this.pelvis.quaternion.vmult(this.a, this.b);
+      const open = Math.min(0.96, this.age * (loaded ? 5.5 : 3.5));
+      this.want.lerp(this.b, open, this.want);
+      this.want.addScaledVector(b.step * (lead ? 0.40 : -0.22), this.fall, this.want);
+      this.want.scale(1 - b.extend * 0.45, this.want);
+      this.want.y -= b.extend * 0.65;
+      weight = loaded ? 0.78 : 0.94;
+      frequency = 15;
+      if (this.releasingOnFeet && !this.flying) {
+        this.want.lerp(this.legAim[m.side === 1 ? 0 : 1], Math.min(1, this.age * 18), this.want);
+        frequency = 20;
+        weight = 1;
+        // Rotate the femur around its own long axis so flexion sends the
+        // knee toward the catch instead of buckling sideways across the deck.
+        const h = m.side === 1 ? 0 : 1;
+        child.quaternion.vmult(this.kneeAxes[h], this.a);
+        this.fall.cross(this.current, this.b);
+        if (this.b.normalize() > 0.2) {
+          this.a.cross(this.b, this.axis);
+          const twist = Math.atan2(this.axis.dot(this.current), this.a.dot(this.b));
+          child.angularVelocity.vsub(parent.angularVelocity, this.rate);
+          const strength = clamp(22 * twist - 3 * this.rate.dot(this.current), -26, 26) * gain;
+          child.torque.addScaledVector(strength, this.current, child.torque);
+          parent.torque.addScaledVector(-strength, this.current, parent.torque);
+        }
+      }
     } else if (m.role === 'spine' || m.role === 'neck') {
       this.want.addScaledVector((m.role === 'neck' ? 0.44 : 0.26) * b.guard, this.fall, this.want);
       weight = loaded ? 0.25 : 0.85;
-      frequency = m.role === 'neck' ? 10 : 8;
+      frequency = m.role === 'neck' ? 12 : 15;
+      if (m.role === 'neck' && this.releasingOnFeet && this.sense.floorSpeed > 0.6) {
+        this.want.addScaledVector(0.95 * (1 - this.sense.upright), UP, this.want);
+        weight = 0.9;
+        frequency = 17;
+      }
     } else weight = loaded ? 0.12 : 0.4;
     this.want.normalize();
     this.current.cross(this.want, this.error);
@@ -616,10 +868,38 @@ export class SkaterRagdoll {
     this.force.scale(1 / strength, this.axis);
     parent.invInertiaWorld.vmult(this.axis, this.a);
     child.invInertiaWorld.vmult(this.axis, this.b);
-    const inertia = 1 / Math.max(0.0001, this.axis.dot(this.a) + this.axis.dot(this.b));
+    // The limb accelerates about its joint anchor. The centre-of-mass
+    // inertia alone makes a loaded thigh several times too weak to extend.
+    child.quaternion.vmult(m.pivot, this.want);
+    const offset = this.want.dot(this.axis);
+    const childInertia = 1 / Math.max(0.0001, this.axis.dot(this.b)) +
+      child.mass * Math.max(0, this.want.lengthSquared() - offset * offset);
+    const inertia = 1 / Math.max(0.0001, this.axis.dot(this.a) + 1 / childInertia);
     this.axis.scale(Math.min(m.effort * (0.12 + gain * weight), strength * inertia), this.force);
     child.torque.vadd(this.force, child.torque);
     parent.torque.vsub(this.force, parent.torque);
+  }
+
+  private slideContact(eq: World['contacts'][number], rider: Body, terrainA: boolean, part: number, dt: number): void {
+    const terrain = terrainA ? eq.bi : eq.bj;
+    const r = terrainA ? eq.rj : eq.ri;
+    rider.position.vadd(r, this.a);
+    rider.getVelocityAtWorldPoint(this.a, this.b);
+    terrain.getVelocityAtWorldPoint(this.a, this.current);
+    this.b.vsub(this.current, this.b);
+    this.b.addScaledVector(-eq.ni.dot(this.b), eq.ni, this.b);
+    const slip = this.b.normalize();
+    if (slip < 0.0001) return;
+    r.cross(this.b, this.axis);
+    rider.invInertiaWorld.vmult(this.axis, this.error);
+    const inverseMass = rider.invMass + this.axis.dot(this.error);
+    const shoe = part === 10 || part === 13, glove = part === 4 || part === 7;
+    const bodySupported = clamp(this.sense.bodyLoad, 0, 1);
+    const friction = (shoe ? 0.80 : glove ? 0.90 : 0.74) +
+      0.23 * bodySupported + 0.10 * Math.max(0, 1 - slip / 0.35);
+    const impulse = Math.min(slip / inverseMass, friction * eq.multiplier * dt);
+    this.b.scale(-impulse, this.force);
+    rider.applyImpulse(this.force, r);
   }
 
   private contacts(dt: number): void {
@@ -640,6 +920,7 @@ export class SkaterRagdoll {
       if (id === undefined) continue;
       const ny = (terrainA ? 1 : -1) * eq.ni.y;
       const weight = clamp(eq.multiplier / (this.totalMass * 13.6), 0, 2);
+      this.slideContact(eq, rider, terrainA, id, dt);
       this.pressure[id] = Math.max(this.pressure[id], clamp(weight * 3, 0, 1));
       if (this.contactTimes[id] < 0) {
         this.contactTimes[id] = this.age;
@@ -674,6 +955,15 @@ export class SkaterRagdoll {
   }
 
   private writePoints(): void {
+    // Segments are built directly in the release frame with identity rotations.
+    // These deltas retain axial twist when passed to a differently oriented rig.
+    for (let i = 0; i < this.rigBodies.length; i++) {
+      const q = this.rigBodies[i].quaternion;
+      this.jointRotations[4 * i] = q.x;
+      this.jointRotations[4 * i + 1] = q.y;
+      this.jointRotations[4 * i + 2] = q.z;
+      this.jointRotations[4 * i + 3] = q.w;
+    }
     this.boundsMin.set(Infinity, Infinity, Infinity);
     this.boundsMax.set(-Infinity, -Infinity, -Infinity);
     for (const b of this.parts) {
@@ -715,9 +1005,9 @@ export class SkaterRagdoll {
       dy = root.y - this.root.y,
       dz = root.z - this.root.z;
     this.previousCenter.copy(this.center);
-    // Scripted flight and moving platforms use the host's vertical trajectory.
-    // Remove uniform acceleration in that frame. Relative velocities and all
-    // angular momentum survive the transition back to supported dynamics.
+    // Gameplay owns ballistic flight and pits. After landing, the articulated
+    // contacts own vertical motion: a sole can stay on the previous tread
+    // after the root steps down, and a rising platform can lift one end first.
     if (!grounded) {
       const shift = dy - this.velocity.y * dt;
       for (const b of this.parts) {
@@ -728,15 +1018,10 @@ export class SkaterRagdoll {
     } else if (this.flying) {
       const landing = clamp(this.lastHostVy, -14, 0) - this.velocity.y;
       for (const b of this.parts) b.velocity.y += landing;
-    } else if (Math.abs(dy) > 0.001) {
-      for (const b of this.parts) {
-        b.position.y += dy;
-        b.aabbNeedsUpdate = true;
-      }
     }
     this.flying = !grounded;
     this.world.gravity.y = grounded ? -this.gravity : 0;
-    this.world.frictionGravity ??= new Vec3(0, -13.6, 0);
+
     this.predictHands();
     this.predictLanding(airGravity);
     for (let j = 0; j < steps; j++) {
@@ -761,12 +1046,18 @@ export class SkaterRagdoll {
       this.behavior.evaluate(s, h);
       const settling = bailDrag(s.bodyLoad, s.floorSpeed);
       for (const b of this.parts) b.angularDamping = settling;
+      this.aimLandingLegs(h);
       for (const m of this.motors) this.drive(m, h);
       this.orientInFlight();
+      this.protectTrunk();
+      for (let h = 0; h < 2; h++) {
+        this.reachEffector(h, false);
+        this.reachEffector(h, true);
+      }
       for (let i = 0; i < this.pressure.length; i++) this.pressure[i] *= Math.exp(-h * 12);
       this.world.step(h);
-      this.measure();
       this.contacts(h);
+      this.measure();
     }
     // Position follows the game's collision-authorized travel (walls, ledges,
     // movers). In a supported tumble the game consumes this body's measured

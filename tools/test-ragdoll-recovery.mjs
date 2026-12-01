@@ -451,9 +451,10 @@ try {
   seatedPlayer.grounded = false;seatedPlayer.seatBailOnGround(CONST.fixedStep);
   assert.equal(seatedPlayer.bailSupportOffset, 0, "lost support retained floor correction");
 
-  const createFirstImpact = ({ input = makeInput(), downwardSpeed = 8 } = {}) => {
+  const createFirstImpact = ({ input = makeInput(), downwardSpeed = 8, physics = 'classic' } = {}) => {
     const fixture = createFixture();
     const { player, level } = fixture;
+    player.bailPhysics = physics;
     assert.equal(player.beginPvpKnockdown(0, 1), true, "failed to arm knockdown");
     player.pos.set(0, 0.04, 0);
     player.prevPos.copy(player.pos);
@@ -509,6 +510,10 @@ try {
 
   // Forced success: the next fresh X edge after impact gains upward velocity.
   TUNING.ragFlailJumpChance = 1;
+  const physical = createFirstImpact({ physics: 'active' });
+  assert.equal(physical.player.ragdollImpactCount, 1);
+  physical.player.step(CONST.fixedStep, makeInput({ jumpPressed: true }), physical.level);
+  assert.equal(physical.player.ragdollFishJumps, 0, 'get-up input launched the physical skater');
   const successBeforeVy = armed.player.vVel;
   const successInput = makeInput({ jumpPressed: true });
   const successDraws = installRandomSequence(armed.player, [0.2, 0.5]);

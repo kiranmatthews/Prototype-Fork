@@ -134,7 +134,7 @@ export class CharacterInteractionBounds {
   /** Sparse kinematic pose support for a death or intact supported bail.
    * Caller updates world/bind matrices once; live pickup/attack bounds retain
    * their complete mesh measurement. No world collision or CPU full-skin scan. */
-  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false, ceiling = Infinity): number {
+  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false, ceiling = Infinity, accepts?: (candidate: THREE.Vector3) => boolean): number {
     // A penetration-only query can prune every envelope already above its skin clearance.
     let minimum=ceiling;this.supportSamples=0;bounds?.makeEmpty();
     let nearest: THREE.Mesh | null = null;
@@ -195,7 +195,20 @@ export class CharacterInteractionBounds {
                 if (distance < localMinimum) { localMinimum = distance; best = i; }
               }
               this.supportSamples += indices.length;
-              const distance = localMinimum + offset;
+              let distance = localMinimum + offset;
+              if (accepts && distance < minimum && !accepts(this.point.fromArray(points, best).applyMatrix4(this.world))) {
+                // The lowest vertex hangs beyond the edge. Only seek a
+                // different sample on this mesh when it can beat the best
+                // supported distance on the preceding meshes.
+                distance = minimum;
+                for (let i = 0; i < points.length; i += 3) {
+                  const d = nx * points[i] + ny * points[i + 1] + nz * points[i + 2] + offset;
+                  if (d < distance && accepts(this.point.fromArray(points, i).applyMatrix4(this.world))) {
+                    distance = d;
+                    best = i;
+                  }
+                }
+              }
               if (distance < minimum) {
                 minimum = distance; nearest = node;
                 if (contact) contact.set(points[best], points[best + 1], points[best + 2]).applyMatrix4(this.world);
@@ -237,7 +250,7 @@ export class CharacterInteractionBounds {
               } else node.getVertexPosition(i, this.point);
               this.point.applyMatrix4(this.world);this.supportSamples++;bounds?.expandByPoint(this.point);
               const distance=normal.x*(this.point.x-point.x)+normal.y*(this.point.y-point.y)+normal.z*(this.point.z-point.z);
-              if(distance<minimum){minimum=distance;nearest=node;contact?.copy(this.point);}
+              if(distance<minimum && (!accepts || accepts(this.point))){minimum=distance;nearest=node;contact?.copy(this.point);}
             }
           }
         }

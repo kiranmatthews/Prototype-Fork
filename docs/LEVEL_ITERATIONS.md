@@ -15395,3 +15395,9 @@ Checks:
 - Noticed, not changed: replays stop matching after a bail, because ragdoll and bail motion still draw from
   `Math.random`. Two runs of the Deadwater take split at frame 1,484, during the recovery from a bail at 1,340.
 - The full suite was not run (not asked for).
+
+## 1 December 2026 · Skater fall and get-up motion
+
+- Approximately 24 minutes from the playtest correction to a native, playable rolling release and backward somersault matched against the local Skate 3 Playroom traces. Follow-up checks covered scenery, the rendered rig and interrupted recoveries.
+- Rebuilt joint effort, ground friction, release momentum, pose transfer and the supported rise. The visible rider's trunk-angle error against the two measured takes fell from 17.8° to 12.0° in the ordinary rolling release and from 93.4° to 8.4° in the airborne release. [Motion measurements and limitations](RAGDOLL_CONTROL_STUDY.md)
+- Tested all eleven lab incidents with both physics modes at 1×, free skating, a real masked and unmasked bail, and the full game's manual crash through walking, checkpoint, pit respawn and finish. Native Chrome reported no console errors. The comparison gallery and the local playtest recordings stay outside the published game. [Playable bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=rolling)

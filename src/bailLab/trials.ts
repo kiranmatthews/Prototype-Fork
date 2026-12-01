@@ -59,10 +59,13 @@ interface TrialControls {
   balanceCritT: number;
   invulnTimer: number;
   enterManual(direction: number): void;
-  bail(masked: boolean, speed: number, cause: 'contact', impact: number): void;
+  bail(masked: boolean, speed: number, cause: 'contact', impact: number, spin?: Vector3): void;
   enterGrind(rail: Rail, sample: RailSample, level: Level): void;
 }
 const forward = new Vector3(0, 0, -1);
+// Capture inputs only. The rider and scenery solve the entire fall from here.
+const rollingSpin = new Vector3(-.122, -.068, .338);
+const airborneSpin = new Vector3(4.006, -.806, -1.480);
 const start = new Vector3();
 export class BailTrial {
   frame = 0;
@@ -130,10 +133,10 @@ export class BailTrial {
       // while the trick is still rotating and the board is travelling upward.
       // Playroom's 7.1 m/s figure is the magnitude of the release vector.
       // Its first quarter-second covers about one metre along the deck line.
-      p.speed = 3.95;
+      p.speed = 3.984;
       if (this.frame === 26) {
-        p.vVel = 5.92;
-        c.bail(false, p.speed, 'contact', Math.hypot(p.speed, p.vVel));
+        p.vVel = 5.903;
+        c.bail(false, p.speed, 'contact', Math.hypot(p.speed, p.vVel), airborneSpin);
       } else {
         const previous = [input.jumpPressed, input.jumpHeld, input.jumpReleased, input.spinPressed];
         input.jumpPressed = this.frame === 4;
@@ -154,8 +157,8 @@ export class BailTrial {
       if (this.frame === 14) c.bail(false, p.speed, 'contact', p.speed);
     }
     if (name === 'rolling' && this.frame <= 30) {
-      p.speed = 5.8;
-      if (this.frame === 30) c.bail(false, p.speed, 'contact', p.speed);
+      p.speed = 5.811;
+      if (this.frame === 30) c.bail(false, p.speed, 'contact', p.speed, rollingSpin);
     }
     if (this.frame === 2 && name === 'grind') {
       const rail = this.level.rails[0];

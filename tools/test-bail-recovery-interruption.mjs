@@ -10,7 +10,10 @@ const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(
 
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) => {
   const { BAIL_POSE_CARRY_SECONDS } = await server.ssrLoadModule('/src/character/bailPoseCarry.ts');
+  const { BAIL_RISE_SETTLE_SECONDS } = await server.ssrLoadModule('/src/character/bailRiseMotion.ts');
   const carryFrames = Math.ceil(BAIL_POSE_CARRY_SECONDS / CONST.fixedStep);
+  const controlDeadline = 240;
+  const settleFrames = Math.ceil(BAIL_RISE_SETTLE_SECONDS / CONST.fixedStep) + 1;
   const { RigBinding } = await server.ssrLoadModule('/src/animation/rigBinding.ts');
   const { createPlayerStarterAnimationSuite } = await server.ssrLoadModule('/src/animation/playerCatalog.ts');
   const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
@@ -81,8 +84,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
         } else { p.state = 'air'; p.grounded = false; p.groundHit = null; p.vVel = 4.2; }
         seedSpin = null;
         let entry = null, maxEarlyVelocityChange = 0, maxCarryVelocityChange = 0, maxFreeCarryVelocityChange = 0;
-        let entryImpacts = 0, completed = false, minClearance = Infinity;
-        for (let f = 0; f < 240; f++) {
+        let entryImpacts = 0, controlFrame = -1, completed = false, minClearance = Infinity;
+        for (let f = 0; f < controlDeadline + settleFrames; f++) {
           const recovering = p.bailRecoverT >= 0;
           angular.copy(priorBody).invert().premultiply(body).normalize();
           if (angular.w < 0) angular.set(-angular.x, -angular.y, -angular.z, -angular.w);
@@ -104,9 +107,13 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
             minClearance = Math.min(minClearance, clearance);
           }
           assert.equal(p.breakApartDiagnostics?.active ?? false, false, 'nonfatal interruption detached the body');
-          if (entry && !p.isBailing && p.bailRiseAge < 0) { completed = true; break; }
+          if (entry && !p.isBailing) {
+            if (controlFrame < 0) controlFrame = f;
+            if (p.bailRiseAge < 0) { completed = true; break; }
+          }
+          if (controlFrame < 0 && f + 1 >= controlDeadline) break;
         }
-        const row = { cause, seed: seed0, heading, phase, interruption, entry, maxEarlyVelocityChange, maxCarryVelocityChange, maxFreeCarryVelocityChange, minClearance, completed };
+        const row = { cause, seed: seed0, heading, phase, interruption, entry, maxEarlyVelocityChange, maxCarryVelocityChange, maxFreeCarryVelocityChange, minClearance, controlFrame, completed };
         assert.ok(entry && completed, `incomplete resumed fall: ${JSON.stringify(row)}`);
         assert.ok(minClearance > -.012, `resumed contact penetrated the floor: ${JSON.stringify(row)}`);
         if (!measureOnly) {

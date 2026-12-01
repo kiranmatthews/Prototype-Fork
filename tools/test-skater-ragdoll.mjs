@@ -45,10 +45,32 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         states = new Set();
       const ankle = new THREE.Vector3(),
         old = new THREE.Vector3();
+      const hip = new THREE.Vector3(), lastHip = new THREE.Vector3();
+      const shoulder = new THREE.Vector3(), other = new THREE.Vector3();
+      let peakAirInclination = 0, riseTravel = 0, halfSecondLean = 0;
+      const riseStart = new THREE.Vector3();
+      let lastStairHeight;
       for (let frame = 0; frame < 420; frame++) {
         trial.tick(CONST.fixedStep, input);
         const pos = p.pos;
         assert.ok(Number.isFinite(pos.x + pos.y + pos.z), JSON.stringify([physics, name, frame]));
+        if (physics === 'active' && (p.isBailing || begin >= 0)) {
+          const bones = p.ragdollPoseJoints();
+          bones[8].getWorldPosition(hip).lerp(bones[11].getWorldPosition(other), .5);
+          if (begin >= 0 && (!p.isBailing || p.bailRecoverT >= 0)) {
+            assert.ok(hip.distanceTo(lastHip) < .6, 'Visible pelvis jumped during recovery: ' + name);
+          }
+          lastHip.copy(hip);
+          if (begin >= 0 && (name === 'flick' && frame - begin < 74 || name === 'rolling' && frame - begin === 30)) {
+            bones[2].getWorldPosition(shoulder).lerp(bones[5].getWorldPosition(other), .5);
+            shoulder.sub(hip).normalize();
+            const angle = Math.acos(THREE.MathUtils.clamp(shoulder.y, -1, 1));
+            if (name === 'rolling') halfSecondLean = angle;
+            else peakAirInclination = Math.max(peakAirInclination, angle);
+          }
+          if (p.isBailing && p.bailRecoverT >= 0 && recovery < 0) riseStart.copy(pos);
+          if (recovery >= 0) riseTravel = Math.hypot(pos.x - riseStart.x, pos.z - riseStart.z);
+        }
         if (p.isBailing) {
           p.ankleR.getWorldPosition(ankle);
           if (begin < 0) {
@@ -69,6 +91,11 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
           if (active) {
             const body = p.articulated.body;
             assert.ok(body.points.every(Number.isFinite));
+            if (name === 'stairs' && p.ragActive) {
+              if (lastStairHeight !== undefined)
+                assert.ok(lastStairHeight - body.center.y < .16, 'Rider dropped a tread height in a single tick');
+              lastStairHeight = body.center.y;
+            }
             parts = body.world.bodies.filter((b) => b.mass > 0).length;
             joints = body.world.constraints.length;
             states.add(body.behavior.state);
@@ -117,6 +144,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         parts,
         joints,
         states: [...states],
+        peakAirInclination,
+        halfSecondLean,
+        riseTravel,
       });
     }
   console.table(
@@ -161,7 +191,11 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     half.travel > 1.65 && half.speed > 1.2 && half.height < roll.trajectory[0].height * 0.65,
     JSON.stringify(roll),
   );
+  assert.ok(roll.halfSecondLean > THREE.MathUtils.degToRad(64) && roll.halfSecondLean < THREE.MathUtils.degToRad(110),
+    'Rolling shoulders and hips must have tipped over by 0.5 s: ' + THREE.MathUtils.radToDeg(roll.halfSecondLean));
   assert.ok(roll.recovery > 30 && roll.states.includes('roll'), JSON.stringify(roll));
+  assert.ok(roll.riseTravel < .4, 'Neutral get-up accelerated across the floor: ' + roll.riseTravel);
+  assert.ok(air.peakAirInclination > Math.PI * .76, 'The measured airborne release lost its backward rotation');
   assert.ok(
     air.states.includes('flight') &&
       air.recovery > 45 &&
@@ -201,6 +235,15 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     legs[0].every((length, i) => Math.abs(length - legs[1][i]) < 0.015),
     'A repeated bail changed the rig proportions: ' + JSON.stringify(legs),
   );
+  trial.reset('free');
+  input.moveY = 0;
+  p.bail(true, 6, 'contact', 6);
+  assert.ok(p.isBailing);
+  for (let frame = 0; frame < 240; frame++) {
+    trial.tick(CONST.fixedStep, input);
+    assert.ok(p.freeSkate && p.boardG.visible && !p.ragdollDiagnostics.deckLoose, 'Masked fall lost its deck');
+  }
+  assert.ok(!p.isBailing);
   costs.sort((a, b) => a - b);
   console.log('Articulated simulation and surface sampling per tick', {
     samples: costs.length,

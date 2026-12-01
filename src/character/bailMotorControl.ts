@@ -66,7 +66,10 @@ export class BailMotorControl {
 
     const airborne = this.state === 'flight';
     const yielding = this.state === 'roll' || this.state === 'rest';
-    const brace = yielding ? 0 : approaching * (this.wasFlying ? 1 : slipping);
+    // Receiving weight on a palm keeps that arm available as the trunk
+    // follows. Its brace fades with the slide and the settled support.
+    const slidingBrace = saturate((s.floorSpeed - 0.7) / 3.2) * saturate(s.upright + 0.40);
+    const brace = yielding ? slidingBrace : approaching * (this.wasFlying ? 1 : slipping);
     const tuck = airborne ? saturate(0.3 + s.turning * 0.095) : yielding ? 0.5 : 0.16 + brace * 0.33;
     const step = !this.fell && s.footLoad > 0.015 ? slipping : 0;
     const guard = yielding ? saturate(0.3 + s.speed / 9) : approaching * slipping;
