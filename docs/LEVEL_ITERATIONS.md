@@ -15401,3 +15401,38 @@ Checks:
 - Approximately 24 minutes from the playtest correction to a native, playable rolling release and backward somersault matched against the local Skate 3 Playroom traces. Follow-up checks covered scenery, the rendered rig and interrupted recoveries.
 - Rebuilt joint effort, ground friction, release momentum, pose transfer and the supported rise. The visible rider's trunk-angle error against the two measured takes fell from 17.8° to 12.0° in the ordinary rolling release and from 93.4° to 8.4° in the airborne release. [Motion measurements and limitations](RAGDOLL_CONTROL_STUDY.md)
 - Tested all eleven lab incidents with both physics modes at 1×, free skating, a real masked and unmasked bail, and the full game's manual crash through walking, checkpoint, pit respawn and finish. Native Chrome reported no console errors. The comparison gallery and the local playtest recordings stay outside the published game. [Playable bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=rolling)
+
+## 2 December 2026 — Skater falls: limbs that bend one way, and a get-up in beats
+
+About 64 minutes from the report (09:01 NZDT: limbs bend the wrong way, and the recoveries to his feet are ugly
+and implausible) to the first rebuilt get-ups read back frame by frame from the bail lab (10:05). The new fall
+was kept and repaired rather than discarded; Classic is untouched. [What was wrong, the joint ranges and the
+get-up's beats](RAGDOLL_CONTROL_STUDY.md)
+
+- **Limbs.** A hip or a shoulder was limited by a round cone about wherever the limb pointed when he was
+  released, so a thigh could swing 95° behind him; a knee's or an elbow's hinge was read off the release pose,
+  so a limb released straight got a mirrored hinge and bent backwards for the whole fall. Hips and shoulders now
+  turn in cones that belong to the pelvis and the chest, with stops on the hip's swing out and in and on each
+  limb's turn about its own length; a straight knee or elbow takes the body's own hinge. Through all eleven lab
+  incidents the hips stay within 22° behind the body, 123° in front, 52° out and 30° in.
+- **The get-up.** The whole body swung from lying to standing in 0.43 to 0.68 s while the limbs faded to the
+  standing pose. It is staged now, in 0.55 s (already on his knees) to 1.1 s (flat on the floor): face down,
+  palms down, a press, feet in under the hips, up; face up, heels in, a sit-up off posted hands, forward over
+  the feet, up. Feet stay where they landed until they are brought under him, palms stay on the floor while
+  they bear weight, and the existing crouch, press and stride layer keeps its squash and stretch. Mashing still
+  shortens it.
+
+Checks:
+- `npm run check:skater-bails` (its bound on a manual's whole spill moved from 165 to 195 ticks for the longer
+  get-up; the rolling release is held to tipping over within 0.83 s rather than to an angle at exactly 0.5 s),
+  `npm run check:bail-recovery`, `test-bail-response`, `test-bail-contact-collapse` and
+  `test-bail-recovery-interruption` (120 cases): pass, on a clean checkout of the change.
+- `test-bail-protection` ("gameplay balance loss requests a catch step") and `test-bail-directional-falls`
+  ("ordinary supported spill held control past the roll") fail identically on unchanged `main`: pre-existing,
+  not this change.
+- `npm run build`: pass.
+- Browser, the bail lab stepped one fixed step at a time (the rear manual and the flip on the built page, the
+  others on the dev server): rear manual and rail (on his back), rolling release and flip (face down) and wall
+  (on his knees) each fall with knees and elbows bending the right way and get up through the beats above. No
+  console errors.
+- The full suite was not run (not asked for).
