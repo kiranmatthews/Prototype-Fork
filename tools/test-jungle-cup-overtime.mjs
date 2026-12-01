@@ -113,31 +113,29 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
   player.freeSkate=false;player.airFromSkate=false;player.airGrav='foot';player.vVel=-2;player.boardSnapT=10;
   step(makeInput());assert.equal(player.freeSkate,true,'air recovery retained a foot state');
   assert.equal(player.airFromSkate,true);assert.equal(player.airGrav,'board');assert.equal(player.boardSnapT,0);
-  // A second jump deliberately abandons the board and preserves park recovery.
+  // Abandon Ship is a course move: a second jump in a competition air keeps
+  // the rider on the board, and the air lands mounted.
   place();player.chargeTimer=.4;player.chargedJump(CONST.fixedStep);
   step(makeInput({jumpHeld:true,jumpPressed:true}));
   for(let i=0;i<3;i++)step(makeInput({jumpHeld:true}));
   step(makeInput({jumpReleased:true}));
-  assert.equal(player.lastJumpType,'Emergency Eject');assert.equal(player.emergencyEjectUsed,true);assert.ok(player.vVel>0);
-  assert.equal(player.freeSkate,false);assert.equal(player.emergencyEjectLandingPending,true);
-  for(let i=0;i<3;i++)step(makeInput());
-  assert.equal(player.freeSkate,false,'park recall cancelled intentional airborne abandon');
+  assert.notEqual(player.lastJumpType,'Emergency Eject');assert.equal(player.emergencyEjectUsed,false);
+  assert.equal(player.freeSkate,true,'a competition air abandoned the board');assert.equal(player.emergencyEjectLandingPending,false);
+  assert.equal(player.flyBoard,null,'a competition air threw the board');
   for(let i=0;i<240&&!player.grounded;i++)step(makeInput());
-  assert.equal(player.grounded,true,'park abandon never landed');
-  step(makeInput());assert.equal(player.freeSkate,true,'park did not recall the board after landing');
+  assert.equal(player.grounded,true,'the competition air never landed');assert.equal(player.freeSkate,true,'landed off the board');
   // Circle+down is still a board grab, not the on-foot pancake slam.
   place();player.chargeTimer=.4;player.chargedJump(CONST.fixedStep);
   step(makeInput({moveY:-1,grabHeld:true,grabPressed:true}));
   assert.equal(player.slamActive,false);assert.equal(player.airFromSkate,true);assert.equal(player.grabPhase,'enter');
-  // The park's vert release chain also drops the deck on release three,
-  // including after the wall feeler loses contact. Real ramp takeoff is
-  // covered by test-vert-ollie-sequence; this fixture isolates park recall.
+  // The park's vert release chain spends release three without dropping the
+  // deck. Real ramp takeoff is covered by test-vert-ollie-sequence.
   const {beginVertBoardRelease}=await server.ssrLoadModule('/src/vertBoardRelease.ts');
   place();player.pos.y=20;player.prevPos.copy(player.pos);
   player.state='air';player.grounded=false;player.airFromSkate=true;player.airGrav='board';player.vVel=2;
   beginVertBoardRelease(player.vertBoardRelease);
   for(let i=0;i<2;i++){step(makeInput({jumpHeld:true,jumpPressed:true}));step(makeInput({jumpReleased:true}));}
-  assert.equal(player.vertBoardRelease.stage,3);assert.equal(player.freeSkate,false);assert.equal(player.airFromSkate,false);
-  assert.equal(player.emergencyEjectUsed,true);assert.ok(player.flyBoard);
-  console.log('PASS competition overtime: 100-minute extension, final bank/bail, safe landing/recovery before finishing, reset/pause, real manual linking and pending flips; always-skate neutral bail/board recovery and deliberate second-release abandon and the existing vert transfer chain.');
+  assert.equal(player.vertBoardRelease.stage,3);assert.equal(player.freeSkate,true);assert.equal(player.airFromSkate,true);
+  assert.equal(player.emergencyEjectUsed,false);assert.equal(player.flyBoard,null,'the park vert release threw the board');
+  console.log('PASS competition overtime: 100-minute extension, final bank/bail, safe landing/recovery before finishing, reset/pause, real manual linking and pending flips; always-skate neutral bail/board recovery, and a second release or a vert third release that keeps the board.');
 });

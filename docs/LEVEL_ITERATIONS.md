@@ -15375,7 +15375,17 @@ Checks:
   and `test-waterpark-cup-flow` (bail at the admission bridge) fail identically on unchanged `main`. With only
   those stale campaign and map assertions skipped, `test-waterpark-cup`'s competition physics and scoring
   sections pass on both trees.
+- Two tests asserted Abandon Ship inside a park and now assert the board is kept: `test-board-abandon-steering`'s
+  park run of its pullback case, and `test-jungle-cup-overtime`'s second-release and vert third-release checks.
+  Both pass. `test-board-abandon-axis`, `test-board-abandon-tuning`, `test-air-rescue`,
+  `test-skate-abandon-presentation`, `test-trampoline-controls` and `test-launch-jump` pass;
+  `test-side-scroll-air-rescue` fails identically on unchanged `main` (its recording no longer reproduces the crash).
+- After merging the newer `main` (articulated skater ragdoll): `check:park-vert`, the headbutt test, the crate
+  tests, `test-custard-hang`, `test-skater-ragdoll`, `npm run build` and `check:release` pass.
 - `npm run build`: pass.
+- Browser, the built page (`vite preview`) at native resolution: the Deadwater take played by the game's own loop
+  from a normal competition start locks the frame-918 hang to the coping and lands it back in the transition at
+  frame 1,005; Haunted Hassle loads and plays. No console errors and no failed requests.
 - Browser, dev server, full render at native resolution (1280×720 viewport), the two reported takes stepped
   through the real page: in Haunted Hassle the stack now stays whole while the rider jumps beside it and breaks
   only to four stomps from its top (unchanged `main`: headbutt break at frame 11,383 from 0.54 m beside it,

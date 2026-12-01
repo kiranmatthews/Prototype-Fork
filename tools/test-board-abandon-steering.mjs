@@ -67,7 +67,8 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING})=>{
       assert.ok(Math.abs(run(25,{vert,moveX:0,moveY:-1}).angle)<90,'default cannot almost reverse the jump in 0.2 seconds');
       results.push({vert,rows});
     }
-    for (const park of [false, true]) {
+    // Abandon Ship is a course move: the pullback is measured off a course.
+    for (const park of [false]) {
       const offset = 1.6 * Math.PI / 180;
       const back = replayPullback(offset, -1, park);
       const mirror = replayPullback(-offset, -1, park);
@@ -83,6 +84,24 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING})=>{
       assert.ok(last.forwardSpeed < 0, 'sustained back must be able to reverse');
       assert.ok(last.forward > 0 && last.forward < coast.at(-1).forward / 2,
         'pullback must shorten the net forward jump from the recorded approach speed');
+    }
+    {
+      // Parks and competitions keep the rider on the board: the same second
+      // release is an ordinary skate input there.
+      level.skatepark = true;
+      p.competitionMode = false;
+      p.enterLevel('board-abandon-steering');
+      p.respawn(level, true);
+      p.pos.set(0, 30, 0);
+      p.prevPos.copy(p.pos);
+      Object.assign(p, { state: 'air', grounded: false, groundHit: null, speed: 23,
+        freeSkate: true, airFromSkate: true, airGrav: 'board', boardOllieAir: true, airMomentum: true });
+      p.axisF.set(0, 0, -1);
+      p.axisL.set(p.axisF.z, 0, -p.axisF.x);
+      for (let i = 0; i < 14; i++) p.step(dt, makeInput({ moveY: -1, jumpPressed: i === 0, jumpHeld: true }), level);
+      p.step(dt, makeInput({ moveY: -1, jumpReleased: true }), level);
+      assert.ok(p.freeSkate && !p.boardAbandonActive && !p.looseBoard,
+        'a park keeps the rider on the board through a second release');
     }
     level.skatepark = false;
     run(100);const heading=p.axisF.clone();TUNING.boardAbandonSteering=0;
