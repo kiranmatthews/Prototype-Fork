@@ -35,7 +35,14 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         biggestStep = 0;
       let releaseSpeed = null,
         exitY = null;
-      let lastContact = -1;
+      let lastContact = -1,
+        recovery = -1,
+        releaseX = 0,
+        releaseZ = 0,
+        parts = 0,
+        joints = 0;
+      const trajectory = [],
+        states = new Set();
       const ankle = new THREE.Vector3(),
         old = new THREE.Vector3();
       for (let frame = 0; frame < 420; frame++) {
@@ -46,6 +53,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
           p.ankleR.getWorldPosition(ankle);
           if (begin < 0) {
             begin = frame;
+            releaseX = pos.x;
+            releaseZ = pos.z;
             atImpact = p.speed;
             old.copy(ankle);
           }
@@ -60,6 +69,19 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
           if (active) {
             const body = p.articulated.body;
             assert.ok(body.points.every(Number.isFinite));
+            parts = body.world.bodies.filter((b) => b.mass > 0).length;
+            joints = body.world.constraints.length;
+            states.add(body.behavior.state);
+            if (recovery < 0 && p.bailRecoverT >= 0) recovery = frame - begin;
+            const elapsed = frame - begin;
+            if (elapsed % 15 === 0 && elapsed <= 90)
+              trajectory.push({
+                frame: elapsed,
+                height: body.center.y,
+                travel: Math.hypot(pos.x - releaseX, pos.z - releaseZ),
+                speed: Math.hypot(body.velocity.x, body.velocity.z),
+              });
+
             contacts = p.bailContactOrder.slice();
             lastContact = -1;
             for (const id of body.contactOrder) {
@@ -90,6 +112,11 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         biggestStep,
         releaseSpeed,
         exitY,
+        recovery,
+        trajectory,
+        parts,
+        joints,
+        states: [...states],
       });
     }
   console.table(
@@ -114,9 +141,35 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   for (const name of ['rear', 'nose']) {
     const [classic, active] = rows.filter((r) => r.name === name);
     assert.equal(active.begin, classic.begin);
-    assert.ok(active.ticks + 5 < classic.ticks, JSON.stringify([classic, active]));
+    assert.ok(
+      active.recovery > 15 && active.ticks - active.recovery >= 15 && active.ticks < 165,
+      'The manual must complete its fall and supported rise: ' + JSON.stringify(active),
+    );
+    assert.ok(active.parts >= 15 && active.joints === active.parts - 1);
   }
   const result = (name) => rows.find((r) => r.name === name && r.physics === 'active');
+  const roll = result('rolling'),
+    air = result('flick');
+  assert.ok(
+    roll.contacts[0].endsWith('foot') &&
+      roll.contacts.some((p) => p.includes('knee')) &&
+      roll.contacts.some((p) => p.includes('hand')),
+    JSON.stringify(roll),
+  );
+  const half = roll.trajectory.find((p) => p.frame === 30);
+  assert.ok(
+    half.travel > 1.65 && half.speed > 1.2 && half.height < roll.trajectory[0].height * 0.65,
+    JSON.stringify(roll),
+  );
+  assert.ok(roll.recovery > 30 && roll.states.includes('roll'), JSON.stringify(roll));
+  assert.ok(
+    air.states.includes('flight') &&
+      air.recovery > 45 &&
+      air.trajectory.some((sample) => sample.height > air.trajectory[0].height + 0.45),
+    JSON.stringify(air),
+  );
+  console.log('Rolling release', JSON.stringify(roll.trajectory), 'rise', roll.recovery);
+  console.log('Airborne flip', JSON.stringify(air.trajectory), 'rise', air.recovery);
   assert.ok(result('rear').releaseSpeed > result('rear').atImpact, 'rear slip sends the deck down the line');
   assert.ok(result('nose').releaseSpeed < result('nose').atImpact, 'nose slip leaves the deck behind');
   assert.ok(
@@ -135,6 +188,19 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   );
   assert.ok(result('fling').contacts.length > 0 && result('fling').ticks > result('rear').ticks);
   assert.equal(result('runout').active, false);
+  // The render shortcut must clear the appearance layer before reapplying
+  // physical strain, including consecutive bails without a character reload.
+  const legs = [];
+  for (let repeat = 0; repeat < 2; repeat++) {
+    trial.reset('rolling');
+    input.moveY = 0;
+    for (let frame = 0; frame < 180; frame++) trial.tick(CONST.fixedStep, input);
+    legs.push([p.kneeR.position.length(), p.ankleR.position.length()]);
+  }
+  assert.ok(
+    legs[0].every((length, i) => Math.abs(length - legs[1][i]) < 0.015),
+    'A repeated bail changed the rig proportions: ' + JSON.stringify(legs),
+  );
   costs.sort((a, b) => a - b);
   console.log('Articulated simulation and surface sampling per tick', {
     samples: costs.length,

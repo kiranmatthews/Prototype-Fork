@@ -2,13 +2,10 @@ import { Matrix4, Quaternion, Vector3, type Box3, type Object3D } from 'three';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 import type { Rail } from '../rails';
 import { bailSurfaceHeight, type BailSurface } from './bailSurface';
-import {
-  BODY_PARTS,
-  SkaterRagdoll,
-  type ContactPlane,
-  type FallDirection,
-  type RagdollSurfaces,
-} from './skaterRagdoll';
+import { solveTwoBoneIk } from '../animation/ik';
+import type { WorldSolids } from '../worldSolids';
+import { BailScenery } from './bailScenery';
+import { BODY_PARTS, SkaterRagdoll, type FallDirection } from './skaterRagdoll';
 
 const chains = [
   [0, 1],
@@ -26,21 +23,27 @@ const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
 /** Boundary between articulated world points and the existing editable rig.
  * The rig supplies limb lengths, entry twist and proportions at each release. */
-export class SkaterRagdollRig implements RagdollSurfaces {
+export class SkaterRagdollRig {
   readonly body = new SkaterRagdoll();
   readonly orientation = new Quaternion();
   readonly angularVelocity = new Vector3();
   private readonly riseOrientation = new Quaternion();
+  private readonly uprightTarget = new Quaternion();
+  private riseTargetSet = false;
   private readonly riseHip = new Vector3();
   private readonly riseTarget = new Vector3();
+  private readonly palmPlant = new Vector3();
+  private readonly solePlant = new Vector3();
+  private palm = -1;
+  private sole = -1;
   private readonly before = new Quaternion();
   readonly deformations: Record<string, number> = {};
   active = false;
+  posedPhysics = false;
+  private releaseLengths: Readonly<Record<string, number>> = {};
   rail: Rail | null = null;
   wall: Box3 | null = null;
-  private readonly railSegments: number[] = [];
-  private floor: BailSurface | null = null;
-  private readonly origin = new Vector3();
+  private readonly scenery = new BailScenery(this.body.world);
   private readonly pose = new Float64Array(BODY_PARTS.length * 3);
   private readonly priorRisePose = new Float64Array(BODY_PARTS.length * 3);
   private readonly riseVelocity = new Float64Array(BODY_PARTS.length * 3);
@@ -49,6 +52,10 @@ export class SkaterRagdollRig implements RagdollSurfaces {
   private readonly releasedHead = new Vector3();
   private readonly priorHead = new Vector3();
   private readonly headCarry = new Vector3();
+  private readonly carriedHead = new Vector3();
+  private readonly carriedRate = new Vector3();
+  private trackingRelease = false;
+  private supported = false;
   private lastPoseAge = 0;
   private readonly axes = new Float64Array(9);
   private readonly frame = new Matrix4();
@@ -59,7 +66,6 @@ export class SkaterRagdollRig implements RagdollSurfaces {
   private readonly to = new Vector3();
   private readonly mark = new Vector3();
   private readonly normal = new Vector3();
-  private readonly wallPlane: ContactPlane = { x: 0, y: 0, z: 0, offset: 0 };
   private readonly markers: (Object3D | null)[] = new Array(14).fill(null);
   private readonly entryAngles = Array.from({ length: 16 }, () => new Quaternion());
   private readonly appliedAngles = Array.from({ length: 16 }, () => new Quaternion());
@@ -74,6 +80,7 @@ export class SkaterRagdollRig implements RagdollSurfaces {
     spin: Vector3,
     kind: FallDirection,
     resume = false,
+    travel?: Vector3,
   ): boolean {
     if (joints.slice(0, 14).some((node) => !node)) return false;
     for (let i = 0; i < 14; i++) {
@@ -105,14 +112,18 @@ export class SkaterRagdollRig implements RagdollSurfaces {
       .applyQuaternion(this.orientation)
       .add(this.mark)
       .toArray(this.pose, 42);
+    this.posedPhysics = false;
     this.resuming = resume;
+    this.trackingRelease = resume;
     if (resume) {
       this.lastPoseAge = 0;
       for (let i = 0; i < joints.length; i++) this.appliedAngles[i].copy(this.entryAngles[i]);
       joints[1]!.localToWorld(this.releasedHead.set(0, 0.3, 0)).sub(root);
       if (this.riseSamples < 2) this.headCarry.set(0, 0, 0);
+      this.carriedHead.copy(this.releasedHead);
+      this.carriedRate.copy(this.headCarry);
     }
-    this.body.begin(this.pose, root, spin, kind, -spin.z, spin.x);
+    this.body.begin(this.pose, root, spin, kind, -spin.z, spin.x, travel);
     if (resume && this.riseSamples >= 2) this.body.inheritMotion(this.riseVelocity);
     this.riseSamples = 0;
     this.frameQuaternion(this.bind).invert().multiply(this.orientation);
@@ -123,9 +134,10 @@ export class SkaterRagdollRig implements RagdollSurfaces {
 
   clear(): void {
     this.active = false;
+    this.posedPhysics = false;
     this.rail = null;
     this.wall = null;
-    this.floor = null;
+    this.scenery.clear();
   }
 
   restore(): void {
@@ -151,31 +163,15 @@ export class SkaterRagdollRig implements RagdollSurfaces {
     forecast: number,
     floor: BailSurface | null,
     wall: Box3 | null,
+    solids?: WorldSolids,
+    airGravity?: number,
   ): void {
-    this.origin.copy(root);
-    this.floor = floor;
+    if (dt <= 0) return;
+    this.supported = grounded;
     if (wall) this.wall = wall;
-    this.railSegments.length = 0;
-    if (this.rail?.grindable) {
-      const points = this.rail.points;
-      // Limit the per-joint narrow phase to segments inside the rider's reach.
-      const reach = (2.5 * this.body.radii[1]) / 0.265;
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1],
-          b = points[i];
-        if (
-          root.x >= Math.min(a.x, b.x) - reach &&
-          root.x <= Math.max(a.x, b.x) + reach &&
-          root.z >= Math.min(a.z, b.z) - reach &&
-          root.z <= Math.max(a.z, b.z) + reach &&
-          root.y >= Math.min(a.y, b.y) - reach &&
-          root.y <= Math.max(a.y, b.y) + reach
-        )
-          this.railSegments.push(i);
-      }
-    }
+    this.scenery.update(root, solids, floor, this.wall, this.rail, dt, !grounded);
     this.before.copy(this.orientation).invert();
-    this.body.step(dt, root, grounded, grounded ? 0 : forecast, this);
+    this.body.step(dt, root, grounded, grounded ? 0 : forecast, airGravity);
     this.frameQuaternion(this.orientation).multiply(this.bind);
     if (dt > 0) {
       this.turn.copy(this.orientation).multiply(this.before).normalize();
@@ -187,82 +183,9 @@ export class SkaterRagdollRig implements RagdollSurfaces {
     }
   }
 
-  ground(x: number, y: number, z: number, out: ContactPlane): boolean {
-    const floor = this.floor;
-    if (!floor || floor.normal.y < 0.28) return false;
-    const n = floor.normal;
-    const guess = floor.y - ((x - this.origin.x) * n.x + (z - this.origin.z) * n.z) / n.y;
-    if (y - guess > 0.52 || guess - y > 0.65) return false;
-    const top = bailSurfaceHeight(floor, x, guess, z);
-    if (!Number.isFinite(top)) return false;
-    out.x = n.x;
-    out.y = n.y;
-    out.z = n.z;
-    out.offset = x * n.x + top * n.y + z * n.z;
-    return true;
-  }
-
-  obstacle(x: number, y: number, z: number, radius: number, out: ContactPlane): boolean {
-    let best = Infinity;
-    const wall = this.wall;
-    if (
-      wall &&
-      y >= wall.min.y - radius &&
-      y <= wall.max.y + radius &&
-      x >= wall.min.x - radius &&
-      x <= wall.max.x + radius &&
-      z >= wall.min.z - radius &&
-      z <= wall.max.z + radius
-    ) {
-      // Use the face looking back at the controller. Thin walls then keep
-      // the same side even if a fast-moving wrist has crossed their middle.
-      const w = this.wallPlane;
-      const cx = clamp(this.origin.x, wall.min.x, wall.max.x),
-        cz = clamp(this.origin.z, wall.min.z, wall.max.z);
-      const ax = this.origin.x - cx,
-        az = this.origin.z - cz;
-      if (Math.abs(ax) + Math.abs(az) > 0.0001) {
-        w.x = Math.abs(ax) >= Math.abs(az) ? Math.sign(ax) : 0;
-        w.y = 0;
-        w.z = w.x ? 0 : Math.sign(az);
-        w.offset = cx * w.x + cz * w.z;
-        best = x * w.x + z * w.z - w.offset;
-        out.x = w.x;
-        out.y = 0;
-        out.z = w.z;
-        out.offset = w.offset;
-      }
-    }
-    if (this.rail?.grindable) {
-      // Rail.points are current world points, including a moving rope.
-      const points = this.rail.points;
-      for (const i of this.railSegments) {
-        const a = points[i - 1],
-          b = points[i];
-        const dx = b.x - a.x,
-          dy = b.y - a.y,
-          dz = b.z - a.z;
-        const u = clamp(
-          ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1),
-          0,
-          1,
-        );
-        const cx = a.x + dx * u,
-          cy = a.y + dy * u,
-          cz = a.z + dz * u;
-        const nx = x - cx,
-          ny = y - cy,
-          nz = z - cz,
-          distance = Math.hypot(nx, ny, nz);
-        if (distance > 0.065 + radius + 0.08 || distance - 0.065 >= best || distance < 0.0001) continue;
-        best = distance - 0.065;
-        out.x = nx / distance;
-        out.y = ny / distance;
-        out.z = nz / distance;
-        out.offset = cx * out.x + cy * out.y + cz * out.z + 0.065;
-      }
-    }
-    return Number.isFinite(best);
+  captureLengths(lengths: Readonly<Record<string, number>>): void {
+    this.releaseLengths = { ...lengths };
+    Object.assign(this.deformations, lengths);
   }
 
   strain(): Record<string, number> {
@@ -275,16 +198,85 @@ export class SkaterRagdollRig implements RagdollSurfaces {
         this.body.contactTimes[part] < 0
           ? 0
           : Math.sin(Math.min(Math.PI, elapsed * 13)) * Math.exp(-7 * elapsed);
-      this.deformations[id] = 1 + this.elasticity[region] * (recoil * 0.7 - hit * 0.9);
+      this.deformations[id] =
+        (this.releaseLengths[id] ?? 1) * (1 + this.elasticity[region] * (recoil * 0.7 - hit * 0.9));
     }
     return this.deformations;
   }
 
-  beginRise(joints: readonly (Object3D | null)[], rider: Object3D, root: Vector3): void {
+  beginRise(
+    joints: readonly (Object3D | null)[],
+    rider: Object3D,
+    root: Vector3,
+    floor: BailSurface | null,
+  ): void {
     this.riseSamples = 0;
     rider.getWorldQuaternion(this.riseOrientation);
+    this.riseTargetSet = false;
     joints[8]!.getWorldPosition(this.riseHip);
     this.riseHip.lerp(joints[11]!.getWorldPosition(this.mark), 0.5).sub(root);
+    this.palm = this.sole = -1;
+    if (!floor || floor.normal.y < 0.45) return;
+    const plant = (ends: number[], target: Vector3, foot: boolean) => {
+      let best = Infinity,
+        chosen = -1;
+      for (const i of ends) {
+        this.markers[i]!.getWorldPosition(this.to);
+        if (foot) {
+          // Gather a knee under the pelvis before asking that foot for support.
+          this.mark.copy(this.riseHip).add(root);
+          this.to.x += (this.mark.x - this.to.x) * 0.42;
+          this.to.z += (this.mark.z - this.to.z) * 0.42;
+        }
+        const n = floor.normal;
+        const predicted = floor.y - ((this.to.x - root.x) * n.x + (this.to.z - root.z) * n.z) / n.y;
+        const y = bailSurfaceHeight(floor, this.to.x, predicted, this.to.z);
+        if (!Number.isFinite(y)) continue;
+        const distance = Math.abs(this.to.y - y);
+        if (distance >= best || (!foot && distance > 0.34)) continue;
+        best = distance;
+        chosen = i;
+        target.set(this.to.x, y + (foot ? 0.035 : 0.065), this.to.z);
+      }
+      return chosen;
+    };
+    this.palm = plant([4, 7], this.palmPlant, false);
+    this.sole = plant([10, 13], this.solePlant, true);
+  }
+
+  plantRise(joints: readonly (Object3D | null)[], phase: number): void {
+    const blend = (t: number) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const plant = (i: number, target: Vector3, weight: number) => {
+      if (i < 0 || weight < 0.002) return;
+      const root = joints[i - 2]!,
+        mid = joints[i - 1]!,
+        end = joints[i]!,
+        effector = this.markers[i]!;
+      mid.getWorldPosition(this.normal);
+      // Keep the outgoing bend plane as the elbow or knee carries weight.
+      root.getWorldPosition(this.from);
+      this.normal.sub(this.from).multiplyScalar(1.5).add(this.from);
+      solveTwoBoneIk({
+        root,
+        mid,
+        end,
+        effector,
+        target,
+        pole: this.normal,
+        weight,
+        accountForParentScale: true,
+        tolerance: 0.003,
+      });
+    };
+    plant(this.palm, this.palmPlant, 0.82 * blend(phase / 0.12) * (1 - blend((phase - 0.23) / 0.23)));
+    plant(
+      this.sole,
+      this.solePlant,
+      0.88 * blend((phase - 0.16) / 0.27) * (1 - blend((phase - 0.66) / 0.29)),
+    );
   }
 
   recordRise(root: Vector3, dt: number): void {
@@ -323,8 +315,16 @@ export class SkaterRagdollRig implements RagdollSurfaces {
       this.riseTarget.lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
       this.to.copy(this.riseHip).add(root);
       this.riseTarget.lerp(this.to, 1 - ease);
-      rider.getWorldQuaternion(this.before);
-      this.before.slerp(this.riseOrientation, 1 - ease);
+      rider.getWorldQuaternion(this.turn);
+      if (!this.riseTargetSet) {
+        this.uprightTarget.copy(this.turn);
+        this.riseTargetSet = true;
+      }
+      // Pick the side of the half-turn once. Recomputing the shortest arc
+      // toward a moving authored target can flip it halfway through a rise.
+      this.before.copy(this.riseOrientation).slerp(this.uprightTarget, ease);
+      const follow = clamp((t - 0.48) / 0.52, 0, 1);
+      this.before.slerp(this.turn, follow * follow * (3 - 2 * follow));
     } else {
       this.riseTarget.fromArray(p, 24).lerp(this.from.fromArray(p, 33), 0.5);
       this.before.copy(this.orientation);
@@ -399,6 +399,25 @@ export class SkaterRagdollRig implements RagdollSurfaces {
       rider.parent!.worldToLocal(this.to);
       rider.parent!.worldToLocal(this.mark);
       rider.position.addScaledVector(this.to.sub(this.mark), weight);
+    }
+    if (this.trackingRelease) {
+      if (this.supported || this.body.contactOrder.length) this.trackingRelease = false;
+      else {
+        // Preserve the outgoing derivative while an interrupted get-up is
+        // airborne. A rotating limb can cross a retargeting hemisphere before
+        // any physical impact has supplied the impulse for a visible snap.
+        joints[1]!.localToWorld(this.mark.set(0, 0.3, 0));
+        if (elapsed > 0) {
+          this.to.copy(this.mark).sub(root).sub(this.carriedHead).divideScalar(elapsed);
+          this.to.sub(this.carriedRate).clampLength(0, 145 * elapsed);
+          this.carriedRate.add(this.to);
+          this.carriedHead.addScaledVector(this.carriedRate, elapsed);
+        }
+        this.to.copy(this.carriedHead).add(root);
+        rider.parent!.worldToLocal(this.to);
+        rider.parent!.worldToLocal(this.mark);
+        rider.position.add(this.to.sub(this.mark));
+      }
     }
   }
 

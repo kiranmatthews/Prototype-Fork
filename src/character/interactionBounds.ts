@@ -134,8 +134,9 @@ export class CharacterInteractionBounds {
   /** Sparse kinematic pose support for a death or intact supported bail.
    * Caller updates world/bind matrices once; live pickup/attack bounds retain
    * their complete mesh measurement. No world collision or CPU full-skin scan. */
-  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false): number {
-    let minimum=Infinity;this.supportSamples=0;bounds?.makeEmpty();
+  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false, ceiling = Infinity): number {
+    // A penetration-only query can prune every envelope already above its skin clearance.
+    let minimum=ceiling;this.supportSamples=0;bounds?.makeEmpty();
     let nearest: THREE.Mesh | null = null;
     // The last supporting glove, shoe or shoulder is a useful first bound.
     // Re-evaluate its current pose, never its old distance, then prune higher

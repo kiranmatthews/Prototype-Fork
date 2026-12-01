@@ -10,6 +10,8 @@ export const trials = {
   nose: 'Nose manual',
   runout: 'Slow step-off',
   rolling: 'Rolling release',
+  flick: 'Airborne flip release',
+  stairs: 'Fall down steps',
   grind: 'Grind slip',
   rail: 'Low rail trip',
   wall: 'Wall impact',
@@ -37,6 +39,13 @@ export const yard: CustomLevelData = {
     { t: 'wall', p: [-18, 0, -5], s: [7, 2.7, 0.7], color: '#c96843' },
     { t: 'platform', p: [20, 25.65, 1], s: [5, 0.7, 5], color: '#e5ae5f', edgeGrinding: false },
     { t: 'spinbridge', p: [-2, 0.12, 18], s: [7, 0.32, 4], cycle: 1.2, hold: 0.5 },
+    ...[1.8, 1.44, 1.08, 0.72, 0.36].map((height, i) => ({
+      t: 'platform' as const,
+      p: [14, height / 2, 8 - i * 1.55] as [number, number, number],
+      s: [4.5, height, 1.55] as [number, number, number],
+      color: '#a68169',
+      edgeGrinding: false,
+    })),
     { t: 'checkpoint', p: [-24, 0.04, -22] },
     { t: 'gate', p: [0, 0, -39] },
   ],
@@ -79,6 +88,7 @@ export class BailTrial {
     if (name === 'rail') start.set(8, 0.04, 2);
     if (name === 'wall') start.set(-18, 0.04, 3);
     if (name === 'grind') start.set(-8, 0.04, -1);
+    if (name === 'stairs') start.set(14, 1.82, 8.67);
     if (name === 'drop') start.set(20, 26.02, 1);
     if (name === 'fling') {
       const bridge = level.spinBridges[0];
@@ -115,6 +125,34 @@ export class BailTrial {
       name = this.name;
     this.frame++;
     // As in the reference study, release a neutral moving rider on demand.
+    if (name === 'flick' && this.frame <= 26) {
+      // Charge, pop and flick through the real controls. Release the rider
+      // while the trick is still rotating and the board is travelling upward.
+      // Playroom's 7.1 m/s figure is the magnitude of the release vector.
+      // Its first quarter-second covers about one metre along the deck line.
+      p.speed = 3.95;
+      if (this.frame === 26) {
+        p.vVel = 5.92;
+        c.bail(false, p.speed, 'contact', Math.hypot(p.speed, p.vVel));
+      } else {
+        const previous = [input.jumpPressed, input.jumpHeld, input.jumpReleased, input.spinPressed];
+        input.jumpPressed = this.frame === 4;
+        input.jumpHeld = this.frame >= 4 && this.frame < 23;
+        input.jumpReleased = this.frame === 23;
+        input.spinPressed = this.frame === 24;
+        try {
+          p.step(dt, input, this.level);
+          this.level.update(dt);
+        } finally {
+          [input.jumpPressed, input.jumpHeld, input.jumpReleased, input.spinPressed] = previous;
+        }
+        return;
+      }
+    }
+    if (name === 'stairs' && this.frame <= 14) {
+      p.speed = 6;
+      if (this.frame === 14) c.bail(false, p.speed, 'contact', p.speed);
+    }
     if (name === 'rolling' && this.frame <= 30) {
       p.speed = 5.8;
       if (this.frame === 30) c.bail(false, p.speed, 'contact', p.speed);

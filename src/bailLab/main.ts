@@ -26,28 +26,22 @@ const replay = element<HTMLButtonElement>('replay'),
   pause = element<HTMLButtonElement>('pause'),
   step = element<HTMLButtonElement>('step');
 for (const [id, label] of Object.entries(trials)) incident.add(new Option(label, id));
+const requested = new URLSearchParams(location.search);
+const entry = requested.get('incident') ?? 'rolling';
+incident.value = Object.prototype.hasOwnProperty.call(trials, entry) ? entry : 'rolling';
 
 async function openLab(): Promise<void> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(devicePixelRatio);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd5e5dc);
   scene.fog = new THREE.Fog(0xd5e5dc, 37, 95);
   scene.add(new THREE.HemisphereLight(0xfff6da, 0x83aaa4, 2));
   const sun = new THREE.DirectionalLight(0xffebc1, 2.5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.normalBias = 0.018;
-  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   scene.add(sun, sun.target);
   const level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
   level.setRunModesEnabled(false);
-  scene.traverse((node) => {
-    if (node instanceof THREE.Mesh) node.receiveShadow = true;
-  });
   const marks = new THREE.GridHelper(64, 64, 0x668881, 0x89aba1);
   marks.position.set(0, 0.006, -6);
   marks.material.transparent = true;
@@ -56,11 +50,7 @@ async function openLab(): Promise<void> {
   scene.add(marks);
   const player = new Player(scene);
   player.setCharacterHeadStyle('skull');
-  player.group.traverse((node) => {
-    if (node instanceof THREE.Mesh) node.castShadow = true;
-  });
-  // A soft contact shadow keeps the load-bearing limb and detached deck
-  // readable on the yard's unlit materials, including while frame stepping.
+  // A single contact decal keeps the rider grounded on the yard’s unlit floor.
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = shadowCanvas.height = 64;
   const ctx = shadowCanvas.getContext('2d')!;
@@ -90,7 +80,11 @@ async function openLab(): Promise<void> {
     ),
   );
   const presentation = new GameplayAnimationPresentation(player, scene, assets);
-  const trial = new BailTrial(player, level, 'rear'),
+  if (requested.get('physics') === 'classic') {
+    player.bailPhysics = 'classic';
+    document.querySelector<HTMLInputElement>('input[value=classic]')!.checked = true;
+  }
+  const trial = new BailTrial(player, level, incident.value as Trial),
     live = new Input(false),
     approach = new Input(true);
   const camera = new THREE.PerspectiveCamera(37, 1, 0.04, 160);
@@ -132,9 +126,14 @@ async function openLab(): Promise<void> {
     acc = 0,
     last = 0,
     initialized = false;
+  function restore(): void {
+    player.restoreRenderPose();
+    level.discardedBoards.restoreRenderPose();
+  }
   function reset(): void {
+    restore();
     runtime.restart();
-    presentation.skate.reset();
+    presentation.skate.reset(true);
     trial.reset(incident.value as Trial);
     elapsed = 0;
     began = -1;
@@ -143,14 +142,25 @@ async function openLab(): Promise<void> {
     initialized = false;
     paused = false;
     acc = 0;
+    last = 0;
     pause.textContent = 'Pause';
     canvas.focus();
     refresh();
   }
   function refresh(): void {
-    const labels = Array.from(seen).slice(0, 3).join(' → ');
+    const regions = new Set<string>();
+    const labels = Array.from(seen)
+      .filter((part) => {
+        const region = part.replace(/^(left|right) /, '');
+        if (regions.has(region)) return false;
+        regions.add(region);
+        return true;
+      })
+      .slice(0, 5)
+      .join(' → ');
+    contact.title = Array.from(seen).join(' → ');
     const seconds = returned < 0 ? '' : ((returned - began) * CONST.fixedStep).toFixed(2) + ' s';
-    phase.textContent =
+    const description =
       trial.name === 'free' && began < 0
         ? 'Free skate'
         : returned >= 0
@@ -159,15 +169,19 @@ async function openLab(): Promise<void> {
             ? 'Approach'
             : player.bailRecoveryK > 0
               ? 'Getting up'
-              : 'Bailing';
-    const contactLabel = player.bailPhysics === 'classic' && trial.name !== 'runout' ? 'Estimated contact' : 'Contact';
-    contact.textContent = labels ? contactLabel + ' · ' + labels : '';
-    timing.textContent = seconds
+              : (player.bailMotorState ?? 'Bailing');
+    if (phase.textContent !== description) phase.textContent = description;
+    const contactLabel =
+      player.bailPhysics === 'classic' && trial.name !== 'runout' ? 'Estimated contact' : 'Contact';
+    const chain = labels ? contactLabel + ' · ' + labels : '';
+    if (contact.textContent !== chain) contact.textContent = chain;
+    const time = seconds
       ? seconds + ' to control'
       : began >= 0
         ? ((elapsed - began) * CONST.fixedStep).toFixed(2) + ' s'
         : '';
-    canvas.dataset.phase = phase.textContent;
+    if (timing.textContent !== time) timing.textContent = time;
+    canvas.dataset.phase = description;
     canvas.dataset.seconds = seconds;
     canvas.dataset.grounded = String(player.grounded);
   }
@@ -219,7 +233,7 @@ async function openLab(): Promise<void> {
       if (key) seen.add(key);
     }
     live.consumeEdges();
-    refresh();
+    player.commitRenderStep(level);
   }
   const resize = () => {
     const w = canvas.clientWidth,
@@ -250,7 +264,9 @@ async function openLab(): Promise<void> {
     paused = true;
     pause.textContent = 'Resume';
     acc = 0;
+    restore();
     tick();
+    refresh();
     canvas.focus();
   };
   cameraMenu.onchange = () => {
@@ -260,20 +276,27 @@ async function openLab(): Promise<void> {
   rateMenu.onchange = () => canvas.focus();
   reset();
   function render(now: number): void {
-    const dt = Math.min(0.15, (now - (last || now)) / 1000);
+    const dt = Math.min(4 * CONST.fixedStep, (now - (last || now)) / 1000);
     last = now;
     live.update();
     if (!paused) acc += dt * Number(rateMenu.value);
+    if (acc >= CONST.fixedStep) restore();
+    let advanced = false;
     while (acc >= CONST.fixedStep) {
+      advanced = true;
       tick();
       acc -= CONST.fixedStep;
     }
-    target.copy(player.pos);
+    if (advanced) refresh();
+    const alpha = paused ? 1 : acc / CONST.fixedStep;
+    player.applyRenderInterpolation(alpha);
+    level.discardedBoards.applyRenderInterpolation(alpha);
+    target.copy(player.renderPosition);
     target.y += player.bailTimeLeft > 0 ? 1.05 : 1.43;
     const top = player.groundBelowY;
     shadow.visible = top !== null;
     if (top !== null) {
-      shadow.position.set(player.pos.x, top + 0.016, player.pos.z);
+      shadow.position.set(target.x, top + 0.016, target.z);
       shadow.material.opacity = 1 / (1 + Math.max(0, player.pos.y - top) * 0.65);
     }
     if (!initialized) {
@@ -290,10 +313,10 @@ async function openLab(): Promise<void> {
     sun.position.y += 7;
     sun.position.z += 4;
     sun.target.position.copy(look);
-    scene.updateMatrixWorld(true);
     camera.updateMatrixWorld();
     presentation.prepareRender(camera);
     renderer.render(scene, camera);
+    restore();
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);

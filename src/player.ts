@@ -176,7 +176,7 @@ import { BailRecoveryMotion } from './character/bailRecoveryMotion';
 import { BailPoseCarry, BAIL_POSE_CARRY_SECONDS } from './character/bailPoseCarry';
 import { BailGetUpPose, recoveryStrideMagnitude } from './character/bailGetUpPose';
 import { SkaterRagdollRig } from './character/skaterRagdollRig';
-import { BODY_PARTS, type BailPhysics, type FallDirection } from './character/skaterRagdoll';
+import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
 import { BailKnockdown } from './character/bailKnockdown';
 import { BailContactPatch } from './character/bailContactPatch';
@@ -859,6 +859,8 @@ const LEAN_AXIS = new THREE.Vector3(); // heading, for the carve/balance roll
 const LEAN_Q = new THREE.Quaternion();
 const _renderDelta = new THREE.Vector3(); // post-step root correction
 
+const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
+
 export class Player {
   /** Local comparison opt-in. A selection takes effect at the next foot launch. */
   onFootJumpStudy: Readonly<OnFootJumpStudy> | null = null;
@@ -1392,7 +1394,10 @@ export class Player {
   private readonly previousFlailSpin = new THREE.Vector3();
   private bailSpinSeed = 0;
   private bailSeverity = 0;
+  private readonly lastMountedTorso = new THREE.Quaternion();
+  private readonly mountedTorsoSpin = new THREE.Vector3();
   private feetFirstLanding = false;
+  private detachedJumpBail = false;
   private readonly bailEntryTravel = new THREE.Vector3();
   private bailDownT = 0;
   private bailMash = 0; // button mashing shortens the knockdown
@@ -3212,6 +3217,11 @@ export class Player {
     return this.articulated?.body.contactOrder.map(i => BODY_PARTS[i]) ?? [];
   }
 
+  get bailMotorState(): string | undefined {
+    if (!this.articulated?.active || !this.ragActive) return undefined;
+    return BAIL_MOTOR_LABELS[this.articulated.body.behavior.state];
+  }
+
   get bailPlantedFoot(): string | undefined {
     const step = this.bailStagger;
     if (step.active && step.plants > 0) return step.side * step.positiveSideHip > 0 ? 'left foot' : 'right foot';
@@ -4370,6 +4380,7 @@ export class Player {
     bridge.holdBehind(0);
     sfx.play('woosh2', 0.9, 0.7);
     this.bail(false, back, 'contact', Math.hypot(back, up));
+    this.detachedJumpBail = false; // the bridge owns this launch trajectory
     const after: string = this.state; // (a wipeout can end him outright: a kite's tow does)
     if (after !== 'air') return;
     if (!this.isBailing) {
@@ -4390,7 +4401,7 @@ export class Player {
     this.ragTripAirDrag = 0;
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN.set(-along.z * rate + along.x * roll, twist, along.x * rate + along.z * roll));
     if (this.articulated?.active && this.riderG)
-      this.articulated.begin(this.ragdollPoseJoints(),this.riderG,this.group.position,Player.RAG_WORLD_SPIN,'air');
+      this.articulated.begin(this.ragdollPoseJoints(),this.riderG,this.group.position,Player.RAG_WORLD_SPIN,'air',false,BAIL_V.copy(this.axisF).multiplyScalar(this.speed));
     this.bailMinimumFallTime = 0.46;
     if (this.looseBoard) {
       // (his deck goes up with him and a little wide of him, turning end over end)
@@ -6165,7 +6176,7 @@ export class Player {
         : 0;
       const articulated = this.articulated?.active ? this.articulated.body : null;
       if (articulated && this.bailRecoverT < 0)
-        this.bailRecoverDuration = .34 + .22 * THREE.MathUtils.smoothstep(this.bailSeverity,12,38);
+        this.bailRecoverDuration = .43 + .18 * THREE.MathUtils.smoothstep(this.bailSeverity,12,38);
       const recoverDuration = Math.max(0.05, this.bailRecoverDuration);
       // A recovery is a supported roll, never a mid-air animation.
       // If the support really disappears (a ledge, collapsing platform, or a
@@ -6182,10 +6193,7 @@ export class Player {
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         (articulated
-          ? this.bailFallAge >= .22 && this.bailResponse.shock < .78 &&
-            (articulated.loadedTime >= .055 && articulated.speed < 6 ||
-             this.bailGroundT >= BAIL_STABLE_TIME && this.bailFallAge > .82) &&
-            Math.abs(this.speed) < 7
+          ? (articulated.behavior.ready || (edges > 0 || Math.hypot(input.moveX,input.moveY)>.35) && articulated.behavior.canPush) && this.bailResponse.shock < .72
           : this.bailFallAge >= this.bailMinimumFallTime &&
         (!this.bailBalanceFall || this.bailHasFallen || this.bailFallAge >= .78) &&
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
@@ -6198,7 +6206,7 @@ export class Player {
         if (this.riderG) {
           this.riderG.getWorldQuaternion(this.bailRecoveryOrientation);
           this.bailResponse.startRecovery(this.bailRecoveryOrientation, this.groundHit!.normal);
-          if (articulated) this.articulated!.beginRise(this.ragdollPoseJoints(),this.riderG,this.pos);
+          if (articulated) this.articulated!.beginRise(this.ragdollPoseJoints(),this.riderG,this.pos,this.groundHit);
           this.riderG.localToWorld(this.bailRecoveryAnchor.set(0, this.characterWaistLocal(.82), 0)).sub(this.pos);
           this.ragdollWorldSpin(this.bailRecoverySpin);
           this.bailRecoveryCaptured = true;
@@ -8556,7 +8564,16 @@ export class Player {
         // A bail keeps its momentum and SCRUBS it: crashing at 23 should carry
         // you further than crashing at walking pace. Zeroing made every wipeout
         // the same event regardless of how fast you were going.
-        this.speed -=
+        const falling = this.ragActive && this.articulated?.active ? this.articulated.body : null;
+        if (falling && falling.age > 0) {
+          const velocity = falling.velocity;
+          const planar = Math.hypot(velocity.x, velocity.z);
+          if (planar > .04) {
+            this.axisF.set(velocity.x / planar, 0, velocity.z / planar);
+            this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+          }
+          this.speed = planar;
+        } else if (!falling) this.speed -=
           Math.sign(this.speed) * Math.min(TUNING.bailFriction * dt, Math.abs(this.speed));
         // ...but we're a platformer with LETHAL pits and THPS is not. A downed
         // body with no control must never slide off a brink and cost a life, so
@@ -9814,6 +9831,8 @@ export class Player {
 
   /** Shared by real flight and the short rail-contact forecast. */
   private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT): number {
+    if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
+      return SKATER_FLIGHT_GRAVITY;
     if (this.footJumpStudyPhysics) return this.footJumpStudyPhysics.gravity;
     const board = this.airGrav === 'board';
     let flatG =
@@ -13479,7 +13498,7 @@ export class Player {
     }
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN);
     if (this.articulated?.active && this.riderG)
-      this.articulated.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, Player.RAG_WORLD_SPIN, 'air', true);
+      this.articulated.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, Player.RAG_WORLD_SPIN, 'air', true, BAIL_V.copy(this.axisF).multiplyScalar(this.speed));
     else this.bailMotion.resume(Player.RAG_WORLD_SPIN,
       BAIL_V.set(this.axisF.x * this.speed, this.vVel, this.axisF.z * this.speed));
     this.bailRiseAge = -1;
@@ -13495,7 +13514,7 @@ export class Player {
   private armBailRecovery(duration: number): void {
     this.articulated?.clear();
     this.bailSpinSeed = this.simSeed;
-    this.bailSeverity = 0; this.feetFirstLanding = false;
+    this.bailSeverity = 0; this.feetFirstLanding = false; this.detachedJumpBail = false;
     if (!this.isBailing) this.onWipeout();
     this.bailSupportOffset = 0;
     this.bailRecoveryCaptured = this.bailRecoveryMotionReady = false;
@@ -13609,7 +13628,7 @@ export class Player {
     // Keep (a fraction of) the momentum instead of zeroing it: a 23 u/s crash
     // and a walking-pace crash should not be the same event. vVel is left alone
     // so the fall completes naturally rather than freeze-framing in the air.
-    this.speed *= TUNING.bailSpeedKeep;
+    this.speed *= this.bailPhysics === 'active' ? 1 : TUNING.bailSpeedKeep;
     if (!hadBoard) this.walkVelocity.multiplyScalar(TUNING.bailSpeedKeep);
     this.slideSpd *= TUNING.bailSpeedKeep;
     this.slideAirLat *= TUNING.bailSpeedKeep;
@@ -13619,6 +13638,7 @@ export class Player {
       this.bailEntryTravel.set(entryX, 0, entryZ);
       this.bailSeverity = impact;
       this.feetFirstLanding = cause === 'landing' && !hadBoard;
+      this.detachedJumpBail = cause === 'contact' && hadBoard && !this.grounded && this.state === 'air';
     }
     if (cause === 'wall' || cause === 'landing') {
       this.bailKnockdown.impact(impact, cause === 'wall');
@@ -13640,7 +13660,7 @@ export class Player {
       this.bailBalanceFall = true;
       const kind = manualFailure ? balanceSign > 0 ? 'back' : 'forward' : 'side';
       if (manualFailure) {
-        const carry = this.bailPhysics === 'active' ? TUNING.bailSpeedKeep ** .25 : TUNING.bailSpeedKeep;
+        const carry = this.bailPhysics === 'active' ? 1 : TUNING.bailSpeedKeep;
         // The feet slip relative to a moving deck. Preserve the rider's world
         // travel even when the shoulders tip backward over the rear wheels.
         const slip = Math.min(1.15, entryPlanar * .12);
@@ -13712,10 +13732,16 @@ export class Player {
       const across = kind === 'side';
       const fx = across ? -tz * sign : kind === 'back' ? -tx : tx;
       const fz = across ? tx * sign : kind === 'back' ? -tz : tz;
-      const rate = (kind === 'air' ? 2.8 : 4.8) + Math.min(4, speed * .21);
-      const spin = worldSpin ?? Player.RAG_WORLD_SPIN.set(fz * rate, sign * .55, -fx * rate).multiplyScalar(TUNING.ragSpin);
-      if (this.deckAngleValid) spin.addScaledVector(this.deckSpin, kind === 'air' ? .65 : .18);
-      if (rig.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, spin, kind)) {
+      const rollingRelease = kind === 'air' && this.grounded && !this.feetFirstLanding;
+      const rate = rollingRelease ? .35 : (kind === 'air' ? 2.1 : 4.1) + Math.min(3.2, speed * .16);
+      const spin = worldSpin ?? Player.RAG_WORLD_SPIN.set(fz * rate, sign * (rollingRelease ? .08 : .38), -fx * rate).multiplyScalar(TUNING.ragSpin);
+      if (this.deckAngleValid) {
+        // A kickflip can rotate the deck through a full turn beneath a quiet
+        // torso. Only the remaining foot contact couples that spin to the rider.
+        spin.addScaledVector(this.deckSpin,rollingRelease?.09:this.detachedJumpBail?.11:.18);
+        if (!worldSpin) spin.addScaledVector(this.mountedTorsoSpin,this.detachedJumpBail?.72:.22);
+      }
+      if (rig.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, spin, kind, false, incoming)) {
         this.ragActive = true; this.ragForwardTrip = false; this.ragBlend = 1;
         this.ragRollAcc = this.ragBounces = 0;
         this.riderG.getWorldQuaternion(this.ragQ);
@@ -23405,11 +23431,24 @@ export class Player {
     if (activeRig && this.ragActive) {
       activeRig.body.activity = THREE.MathUtils.clamp(TUNING.ragFlail, 0, 2);
       activeRig.simulate(poseSeconds,this.pos,this.grounded,this.bailResponse.floorTime,
-        this.state === 'dead' ? this.deathSupport : this.groundHit, this.bailResponse.wall);
+        this.state === 'dead' ? this.deathSupport : this.groundHit, this.bailResponse.wall,this.runLevel?.worldSolids,this.airGravityAt());
       this.ragQ.copy(activeRig.orientation);
       this.setRagdollWorldSpin(activeRig.angularVelocity);
     }
-    this.syncVisual(input, poseSeconds);
+    const physicalPose = activeRig && this.ragActive && this.state !== 'dead' && this.state !== 'gameover' && this.riderG;
+    if (physicalPose && activeRig.posedPhysics) {
+      // The first physical frame handles the clip transition and board release.
+      // Subsequent poses come directly from the simulated skeleton. Running
+      // every mounted clip, shoe IK and skin pass here wrote two poses per tick.
+      this.clearCharacterAppearance();
+      activeRig.restore();
+      this.playerAnimationBridge.prepareLegacyPose();
+      this.group.position.copy(this.pos);
+      this.playerAnimationBridge.applyDeformations(activeRig.strain());
+      this.syncCharacterAppearance({deferWorldMatrices:true});
+      this.syncRiggedCartoonHands();
+    } else this.syncVisual(input, poseSeconds);
+    if (activeRig) activeRig.posedPhysics = !!physicalPose;
     if (this.bailPhysics === 'active' && poseSeconds > 0) {
       if (this.freeSkate && this.boardG?.visible && !this.isBailing) {
         this.boardG.getWorldQuaternion(Player.RAG_QT);
@@ -23421,15 +23460,26 @@ export class Player {
           if (sine > 1e-7) this.deckSpin.multiplyScalar(2 * Math.atan2(sine, Math.abs(q.w)) / (sine * poseSeconds)).clampLength(0, 12);
         }
         this.lastDeckAngle.copy(Player.RAG_QT);
+        (this.spineG ?? this.bodyGroup).getWorldQuaternion(Player.RAG_QT);
+        if (this.deckAngleValid) {
+          const q=this.lastMountedTorso.invert().premultiply(Player.RAG_QT).normalize();
+          this.mountedTorsoSpin.set(q.x,q.y,q.z).multiplyScalar(q.w < 0 ? -1 : 1);
+          const sine=this.mountedTorsoSpin.length();
+          if(sine>1e-7)this.mountedTorsoSpin.multiplyScalar(2*Math.atan2(sine,Math.abs(q.w))/(sine*poseSeconds)).clampLength(0,9);
+        }
+        this.lastMountedTorso.copy(Player.RAG_QT);
         this.deckAngleValid = true;
       } else {
         this.deckAngleValid = false;
         this.deckSpin.set(0, 0, 0);
+        this.mountedTorsoSpin.set(0,0,0);
       }
     }
     if (activeRig && this.riderG) {
       activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,this.ragActive ? -1 :
         this.bailRecoverT / Math.max(.05,this.bailRecoverDuration),this.pos);
+      if (!this.ragActive && this.bailRecoverT>=0 && this.grounded)
+        activeRig.plantRise(this.ragdollPoseJoints(),this.bailRecoverT/Math.max(.05,this.bailRecoverDuration));
     }
     this.interactionVersion++;
     if (this.state === 'dead') {
@@ -23449,6 +23499,23 @@ export class Player {
       this.measuredInteractionVersion = this.interactionVersion;
       if (this.grounded && !this.deathRagdoll && this.deathElapsed >= 1.35)
         this.deathPoseFrozen = true;
+    } else if (physicalPose && activeRig) {
+      const height = this.bailSupportHeight();
+      if (Number.isFinite(height)) {
+        // The sparse skin envelopes also index the actual visible support
+        // meshes. Share their traversal with clearance on a supported frame.
+        this.riderG!.parent!.updateWorldMatrix(true,false);
+        this.riderG!.updateMatrixWorld(true);
+        this.refreshCharacterBounds(true);
+        this.seatBailOnGround(dt,true,height);
+      } else {
+        const body=activeRig.body;
+        this.characterBounds.min.set(body.boundsMin.x,body.boundsMin.y,body.boundsMin.z);
+        this.characterBounds.max.set(body.boundsMax.x,body.boundsMax.y,body.boundsMax.z);
+        this.interactionAt.copy(this.pos);
+        this.measuredInteractionVersion=this.interactionVersion;
+        this.bailSupportOffset=0;
+      }
     } else {
       const supportHeight = this.bailSupportHeight();
       const supportedBail = Number.isFinite(supportHeight);
@@ -23510,8 +23577,9 @@ export class Player {
       return;
     }
     if (!measured) this.group.updateMatrixWorld(true);
+    const physical = this.articulated?.active && this.ragActive;
     const distance = this.interactionMeasure.sampledPlaneDistance(this.riderG, support.normal,
-      REACH_C.set(this.pos.x, support.y, this.pos.z), undefined, undefined, measured);
+      REACH_C.set(this.pos.x, support.y, this.pos.z), undefined, undefined, measured, physical ? .012 : Infinity);
     if (!Number.isFinite(distance)) return;
     const rollWeight = rolling ? 1 - THREE.MathUtils.smoothstep(this.rollLandingT / this.rollLandingDuration, .72, .96) :
       !this.isBailing && this.bailRiseAge >= 0 ? 1 - THREE.MathUtils.smoothstep(this.bailRiseAge, .65, BAIL_RISE_SETTLE_SECONDS) : 1;
@@ -23528,15 +23596,16 @@ export class Player {
     // that delay made a grounded roll hover by half a metre. Near the floor,
     // preserve the root's rebound arc and smoothly release the free-air pose;
     // penetration is always corrected. This is absolute, never accumulated.
-    const corrected = this.articulated?.active && this.ragActive ? Math.max(0,(.012-distance)/support.normal.y) :
+    const corrected = physical ? Math.max(0,(.012-distance)/support.normal.y) :
       rolling ? target : Math.max(target, (.025 - distance) / support.normal.y);
     this.bailSupportOffset = corrected * rollWeight;
     if (Math.abs(this.bailSupportOffset) < 1e-5) return;
-    this.bodyGroup.parent.updateWorldMatrix(true, false);
-    _plantInv.copy(this.bodyGroup.parent.matrixWorld).invert();
+    const seated = this.articulated?.active && this.ragActive ? this.riderG : this.bodyGroup;
+    seated.parent!.updateWorldMatrix(true, false);
+    _plantInv.copy(seated.parent!.matrixWorld).invert();
     _plantO.set(0, 0, 0).applyMatrix4(_plantInv);
     _plantC.set(0, this.bailSupportOffset, 0).applyMatrix4(_plantInv).sub(_plantO);
-    this.bodyGroup.position.add(_plantC);
+    seated.position.add(_plantC);
     if (measured) this.characterBounds.translate(this.interactionShift.set(0, this.bailSupportOffset, 0));
   }
 
@@ -25434,8 +25503,10 @@ export class Player {
       if(this.elbowR) this.elbowR.rotation.x-=.38*brace;
       if(this.spineG) this.spineG.rotation.x+=.22*brace;
     }
-    if (this.articulated?.active && this.ragActive && !this.playerAnimationBridge.previewActive)
-      this.playerAnimationBridge.modulateDeformations(this.articulated.strain());
+    if (this.articulated?.active && this.ragActive && !this.playerAnimationBridge.previewActive) {
+      this.articulated.captureLengths(this.playerAnimationBridge.currentDeformations);
+      this.playerAnimationBridge.applyDeformations(this.articulated.strain());
+    }
     if (this.bailStagger.active && !this.playerAnimationBridge.previewActive) this.poseBailStagger();
     if (recover > 0 && !this.playerAnimationBridge.previewActive) {
       const pose = this.bailGetUpPose, side = this.bailRecoverSide;

@@ -1,13 +1,24 @@
-// Metres, seconds, Y up. The host supplies the moving gameplay root and
-// collision samples. This module has no renderer, rig or game dependencies.
-export type FallDirection = 'forward' | 'back' | 'side' | 'air';
+import {
+  Body,
+  ConeTwistConstraint,
+  GSSolver,
+  HingeConstraint,
+  Quaternion,
+  RaycastResult,
+  SAPBroadphase,
+  Sphere,
+  Vec3,
+  World,
+} from 'cannon-es';
+import { BailMotorControl, type BodySense, type FallDirection } from './bailMotorControl';
+
+export type { FallDirection } from './bailMotorControl';
 export type BailPhysics = 'active' | 'classic';
 export interface Point3 {
   x: number;
   y: number;
   z: number;
 }
-
 export const BODY_PARTS = [
   'pelvis',
   'head',
@@ -24,126 +35,207 @@ export const BODY_PARTS = [
   'left knee',
   'left foot',
   'pelvis front',
+  'chest',
+  'right forearm',
+  'left forearm',
+  'right thigh',
+  'left thigh',
 ] as const;
-const count = BODY_PARTS.length;
-const radius = [
-  0.15, 0.265, 0.11, 0.074, 0.073, 0.11, 0.074, 0.073, 0.11, 0.087, 0.035, 0.11, 0.087, 0.035, 0.055,
-];
-const mobility = [0.46, 0.7, 0.7, 1.2, 1.6, 0.7, 1.2, 1.6, 0.52, 0.95, 1.25, 0.52, 0.95, 1.25, 0.55];
-// A small pelvis cage supplies twist; the ribs can turn against it. The
-// last four spans bound elbow/knee extension and prevent complete folding.
-const spans = [
-  [8, 11],
-  [8, 14],
-  [11, 14],
-  [0, 8],
-  [0, 11],
-  [0, 14],
-  [2, 5],
-  [0, 2],
-  [0, 5],
-  [8, 2],
-  [11, 5],
-  [8, 5],
-  [11, 2],
-  [14, 2],
-  [14, 5],
-  [1, 2],
-  [1, 5],
-  [2, 3],
-  [3, 4],
-  [5, 6],
-  [6, 7],
-  [8, 9],
-  [9, 10],
-  [11, 12],
-  [12, 13],
-  [2, 4],
-  [5, 7],
-  [8, 10],
-  [11, 13],
-] as const;
-const lastChain = spans.length - 4;
-const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-
-export interface ContactPlane {
-  x: number;
-  y: number;
-  z: number;
-  offset: number;
+export const SKATER_FLIGHT_GRAVITY = 9.81;
+export const BAIL_SCENERY = 1 << 20;
+const UP = new Vec3(0, 1, 0);
+function bailDrag(load: number, speed: number): number {
+  // Cannon expresses damping as the fraction lost in one second.
+  const grounded = Math.max(0, Math.min(1, load));
+  return 1 - Math.exp(-0.09 - grounded * (speed < 2 ? 4.2 : 1.2));
 }
-export interface RagdollSurfaces {
-  // Fill a unit normal and its dot product with a point on the surface.
-  ground(x: number, y: number, z: number, plane: ContactPlane): boolean;
-  obstacle(x: number, y: number, z: number, radius: number, plane: ContactPlane): boolean;
+const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+const sub = (a: Vec3, b: Vec3) => a.vsub(b);
+const along = (a: Vec3, b: Vec3, k: number) => {
+  const v = new Vec3();
+  a.lerp(b, k, v);
+  return v;
+};
+const vec = (p: Point3) => new Vec3(p.x, p.y, p.z);
+type Role = 'spine' | 'neck' | 'arm' | 'elbow' | 'hand' | 'leg' | 'knee' | 'foot';
+interface Motor {
+  parent: Body;
+  child: Body;
+  role: Role;
+  side: number;
+  direction: Vec3;
+  hinge: HingeConstraint | null;
+  axis: Vec3;
+  bend: number;
+  effort: number;
+}
+interface Mark {
+  body: Body;
+  offset: Vec3;
 }
 
 export class SkaterRagdoll {
-  readonly points = new Float64Array(count * 3);
-  readonly pressure = new Float64Array(count);
-  // First touch of each part in seconds. Feet supporting the rider at release
-  // enter the ledger only after unloading or receiving an actual landing.
-  readonly contactTimes = new Float64Array(count);
+  readonly world = new World({ gravity: new Vec3(0, -13.6, 0), allowSleep: false });
+  readonly points = new Float64Array(BODY_PARTS.length * 3);
+  readonly pressure = new Float64Array(BODY_PARTS.length);
+  readonly radii = new Float64Array(BODY_PARTS.length);
+  readonly contactTimes = new Float64Array(BODY_PARTS.length);
   readonly contactOrder: number[] = [];
-  readonly radii = new Float64Array(count);
+  readonly center = new Vec3();
+  readonly velocity = new Vec3();
+  readonly boundsMin = new Vec3();
+  readonly boundsMax = new Vec3();
+  readonly behavior = new BailMotorControl();
+  readonly sense: BodySense = {
+    age: 0,
+    supported: false,
+    footLoad: 0,
+    bodyLoad: 0,
+    upperLoad: 0,
+    upright: 1,
+    speed: 0,
+    turning: 0,
+    height: 1,
+    timeToHit: 1,
+    outsideSupport: 0,
+    floorSpeed: 0,
+  };
   age = 0;
   loadedTime = 0;
   activity = 1;
   speed = 0;
-  private readonly velocity = new Float64Array(count * 3);
-  private readonly prior = new Float64Array(count * 3);
-  private readonly rest = new Float64Array(count * 3);
-  private readonly bend = new Float64Array(12);
-  private readonly support = new Float64Array(count * 4);
-  private readonly obstacle = new Float64Array(count * 4);
-  private readonly contact = new Uint8Array(count);
-  private readonly released = new Uint8Array(count);
-  private readonly length = new Float64Array(spans.length);
-  private readonly maxLength = new Float64Array(spans.length);
-  private readonly axes = new Float64Array(9);
-  private readonly plane: ContactPlane = { x: 0, y: 0, z: 0, offset: 0 };
-  private rootX = 0;
-  private rootY = 0;
-  private rootZ = 0;
-  private massHeight = 0;
-  private centerX = 0;
-  private centerZ = 0;
-  private dirX = 0;
-  private dirZ = 0;
-  private leadHand = 4;
-  private kind: FallDirection = 'air';
+  get gravity(): number {
+    return 11.8 * this.scale;
+  }
   private scale = 1;
+  private stature = 1;
+  private totalMass = 1;
+  private readonly parts: Body[] = [];
+  private readonly motors: Motor[] = [];
+  private readonly marks: Mark[] = [];
+  private readonly shapeParts = new Map<number, number>();
+  private pelvis!: Body;
+  private chest!: Body;
+  private readonly across = new Vec3();
+  private readonly anterior = new Vec3();
+  private readonly top = new Vec3();
+  private readonly fall = new Vec3();
+  private readonly lateral = new Vec3();
+  private lead = 1;
+  private readonly catches = [new RaycastResult(), new RaycastResult()];
+  private readonly handReach = [0, 0];
+  private readonly footSupport = [new Vec3(), new Vec3()];
+  private readonly footWeights = [0, 0];
+  private readonly rayOptions = { collisionFilterMask: BAIL_SCENERY, skipBackfaces: true };
+  private impactTime = Infinity;
+  private readonly landingProbe = new RaycastResult();
+  private landingTime = Infinity;
+  private feetUnderBody = false;
+  private readonly root = new Vec3();
+  private readonly previousCenter = new Vec3();
+  private readonly support = new Vec3();
+  private floorY = 0;
+  private supportWeight = 0;
+  private flying = false;
+  private lastHostVy = 0;
+  private readonly a = new Vec3();
+  private readonly b = new Vec3();
+  private readonly axis = new Vec3();
+  private readonly want = new Vec3();
+  private readonly current = new Vec3();
+  private readonly error = new Vec3();
+  private readonly rate = new Vec3();
+  private readonly force = new Vec3();
+  private readonly q = new Quaternion();
+  private readonly relative = new Quaternion();
 
-  // Columns of the pelvis frame in world space. The anterior landmark keeps
-  // the frame defined when the chest folds over the hips.
-  basis(out: Float64Array): void {
-    const p = this.points;
-    let x = p[33] - p[24],
-      y = p[34] - p[25],
-      z = p[35] - p[26];
-    const width = Math.hypot(x, y, z) || 1;
-    x /= width;
-    y /= width;
-    z /= width;
-    const a = p[42] - (p[33] + p[24]) * 0.5,
-      b = p[43] - (p[34] + p[25]) * 0.5,
-      c = p[44] - (p[35] + p[26]) * 0.5;
-    let ux = b * z - c * y,
-      uy = c * x - a * z,
-      uz = a * y - b * x;
-    const height = Math.hypot(ux, uy, uz) || 1;
-    ux /= height;
-    uy /= height;
-    uz /= height;
-    out[0] = x;
-    out[1] = y;
-    out[2] = z;
-    out[3] = ux;
-    out[4] = uy;
-    out[5] = uz;
-    out[6] = y * uz - z * uy;
-    out[7] = z * ux - x * uz;
-    out[8] = x * uy - y * ux;
+  constructor() {
+    this.world.broadphase = new SAPBroadphase(this.world);
+    const solver = this.world.solver as GSSolver;
+    solver.iterations = 11;
+    solver.tolerance = 0.001;
+    Object.assign(this.world.defaultContactMaterial, {
+      friction: 0.41,
+      restitution: 0,
+      contactEquationStiffness: 2e6,
+      contactEquationRelaxation: 4,
+    });
+  }
+
+  private part(a: Vec3, b: Vec3, mass: number, r: number, label: number, endLabel = label): Body {
+    const middle = along(a, b, 0.5),
+      body = new Body({ mass, position: middle, linearDamping: 0.009, angularDamping: 0.085 });
+    body.collisionFilterGroup = 1 << this.parts.length;
+    const length = a.distanceTo(b);
+    const direction = sub(b, a);
+    direction.normalize();
+    // Rounded segments carry inertia through their full length. Using spheres
+    // also gives the scene adapter native sphere/triangle edge and face contact.
+    const inset = Math.min(length * 0.45, r * 0.7);
+    const first = a.addScaledVector(inset, direction),
+      last = b.addScaledVector(-inset, direction);
+    const n =
+      length < 1.6 * r ? 1 : Math.min(5, Math.max(2, Math.ceil(first.distanceTo(last) / (1.7 * r)) + 1));
+    for (let i = 0; i < n; i++) {
+      const shape = new Sphere(r);
+      body.addShape(shape, sub(along(first, last, n === 1 ? 0.5 : i / (n - 1)), middle));
+      this.shapeParts.set(shape.id, i === n - 1 ? endLabel : label);
+    }
+    this.world.addBody(body);
+    this.parts.push(body);
+    return body;
+  }
+
+  private joint(
+    parent: Body,
+    child: Body,
+    pivot: Vec3,
+    tip: Vec3,
+    role: Role,
+    side: number,
+    limit: number,
+    effort: number,
+    upper?: Vec3,
+  ): void {
+    const direction = sub(tip, pivot);
+    direction.normalize();
+    const p = parent.pointToLocalFrame(pivot),
+      c = child.pointToLocalFrame(pivot);
+    let axis = direction.clone(),
+      bend = 0,
+      hinge: HingeConstraint | null = null;
+    if (upper) {
+      const incoming = sub(pivot, upper);
+      incoming.normalize();
+      axis = incoming.cross(direction);
+      bend = Math.acos(clamp(incoming.dot(direction), -1, 1));
+      if (axis.normalize() < 0.08) {
+        axis.copy(this.across);
+        if (role === 'elbow') axis.negate(axis);
+      }
+      hinge = new HingeConstraint(parent, child, {
+        pivotA: p,
+        pivotB: c,
+        axisA: axis,
+        axisB: axis,
+        collideConnected: false,
+      });
+      hinge.enableMotor();
+      this.world.addConstraint(hinge);
+    } else {
+      this.world.addConstraint(
+        new ConeTwistConstraint(parent, child, {
+          pivotA: p,
+          pivotB: c,
+          axisA: axis,
+          axisB: axis,
+          angle: limit,
+          twistAngle: Math.min(1.35, limit),
+          collideConnected: false,
+        }),
+      );
+    }
+    this.motors.push({ parent, child, role, side, direction, hinge, axis, bend, effort });
   }
 
   begin(
@@ -153,355 +245,542 @@ export class SkaterRagdoll {
     kind: FallDirection,
     fallX: number,
     fallZ: number,
+    travel?: Point3,
   ): void {
-    this.points.set(pose);
-    this.rootX = root.x;
-    this.rootY = root.y;
-    this.rootZ = root.z;
-    this.centerX = pose[0] - root.x;
-    this.centerZ = pose[2] - root.z;
-    this.kind = kind;
-    const travel = Math.hypot(fallX, fallZ) || 1;
-    this.dirX = fallX / travel;
-    this.dirZ = fallZ / travel;
-    this.leadHand = (pose[6] - pose[15]) * this.dirX + (pose[8] - pose[17]) * this.dirZ >= 0 ? 4 : 7;
-    this.age = this.loadedTime = this.speed = 0;
-    this.released.fill(0);
-    this.contactOrder.length = 0;
+    for (const c of [...this.world.constraints]) this.world.removeConstraint(c);
+    for (const b of this.parts) this.world.removeBody(b);
+    this.parts.length = this.motors.length = this.marks.length = 0;
+    this.shapeParts.clear();
+    this.behavior.reset();
     this.contactTimes.fill(-1);
-    this.contact.fill(0);
     this.pressure.fill(0);
-    this.basis(this.axes);
-    const a = this.axes;
-    let cx = 0,
-      cy = 0,
-      cz = 0,
-      mass = 0;
-    for (let i = 0; i < count - 1; i++) {
-      const j = i * 3,
-        m = 1 / mobility[i];
-      cx += pose[j] * m;
-      cy += pose[j + 1] * m;
-      cz += pose[j + 2] * m;
-      mass += m;
+    this.contactOrder.length = 0;
+    this.age = this.speed = this.loadedTime = this.supportWeight = 0;
+    this.flying = false;
+    this.lastHostVy = travel?.y ?? 0;
+    this.root.copy(vec(root));
+    const m = Array.from({ length: 15 }, (_, i) => new Vec3(pose[3 * i], pose[3 * i + 1], pose[3 * i + 2]));
+    const hip = along(m[8], m[11], 0.5),
+      shoulder = along(m[2], m[5], 0.5),
+      waist = along(hip, shoulder, 0.43);
+    this.across.copy(sub(m[11], m[8]));
+    this.across.normalize();
+    this.anterior.copy(sub(m[14], hip));
+    this.anterior.normalize();
+    this.anterior.cross(this.across, this.top);
+    this.top.normalize();
+    this.across.cross(this.top, this.anterior);
+    this.fall.set(fallX, 0, fallZ);
+    if (this.fall.normalize() < 0.001) {
+      this.fall.copy(this.anterior);
+      this.fall.y = 0;
+      this.fall.normalize();
     }
-    cx /= mass;
-    cy /= mass;
-    cz /= mass;
-    this.massHeight = cy - root.y;
-    for (let i = 0; i < pose.length; i += 3) {
-      const x = pose[i] - pose[0],
-        y = pose[i + 1] - pose[1],
-        z = pose[i + 2] - pose[2];
-      this.rest[i] = x * a[0] + y * a[1] + z * a[2];
-      this.rest[i + 1] = x * a[3] + y * a[4] + z * a[5];
-      this.rest[i + 2] = x * a[6] + y * a[7] + z * a[8];
-      // The chest goes over the planted legs. The travelling root already
-      // supplies the common linear velocity to every segment.
-      const rx = pose[i] - cx,
-        ry = pose[i + 1] - cy,
-        rz = pose[i + 2] - cz;
-      this.velocity[i] = spin.y * rz - spin.z * ry;
-      this.velocity[i + 1] = spin.z * rx - spin.x * rz;
-      this.velocity[i + 2] = spin.x * ry - spin.y * rx;
+    this.fall.cross(UP, this.lateral);
+    this.lead = sub(m[2], m[5]).dot(this.fall) >= 0 ? 1 : -1;
+    this.stature =
+      hip.distanceTo(shoulder) + shoulder.distanceTo(m[1]) + m[8].distanceTo(m[9]) + m[9].distanceTo(m[10]);
+    this.scale = clamp(this.stature / 2.23, 0.55, 1.75);
+    const s = this.scale;
+    this.radii.set(
+      [
+        0.21, 0.32, 0.14, 0.1, 0.13, 0.14, 0.1, 0.13, 0.15, 0.12, 0.09, 0.15, 0.12, 0.09, 0.1, 0.24, 0.105,
+        0.105, 0.145, 0.145,
+      ].map((r) => r * s),
+    );
+    this.pelvis = this.part(m[8], m[11], 12, 0.225 * s, 0);
+    const belly = this.part(hip, waist, 6, 0.178 * s, 0);
+    this.chest = this.part(m[2], m[5], 15, 0.229 * s, 15);
+    const neck = along(shoulder, m[1], 0.26),
+      head = this.part(neck, m[1].addScaledVector(0.1 * s, this.top), 5, 0.3 * s, 1);
+    this.joint(this.pelvis, belly, hip, waist, 'spine', 0, 0.52, 54);
+    this.joint(belly, this.chest, waist, shoulder, 'spine', 0, 0.72, 65);
+    this.joint(this.chest, head, neck, m[1], 'neck', 0, 0.9, 20);
+    const mark = (i: number, body: Body, world: Vec3) => {
+      this.marks[i] = { body, offset: body.pointToLocalFrame(world) };
+    };
+    mark(0, this.pelvis, m[0]);
+    mark(1, head, m[1]);
+    mark(14, this.pelvis, m[14]);
+    mark(15, this.chest, shoulder);
+    for (const side of [1, -1]) {
+      const i = side === 1 ? 2 : 5,
+        k = side === 1 ? 8 : 11;
+      const arm = this.part(m[i], m[i + 1], 2.25, 0.105 * s, i, i + 1);
+      const wrist = along(m[i + 1], m[i + 2], 0.77),
+        fore = this.part(m[i + 1], wrist, 1.55, 0.09 * s, side === 1 ? 16 : 17, i + 1);
+      const hand = this.part(wrist, m[i + 2], 0.75, 0.108 * s, i + 2);
+      this.handReach[side === 1 ? 0 : 1] = m[i].distanceTo(m[i + 1]) + m[i + 1].distanceTo(m[i + 2]);
+      this.joint(this.chest, arm, m[i], m[i + 1], 'arm', side, 2.48, 42);
+      this.joint(arm, fore, m[i + 1], wrist, 'elbow', side, 0, 18, m[i]);
+      this.joint(fore, hand, wrist, m[i + 2], 'hand', side, 0.77, 4);
+      mark(i, this.chest, m[i]);
+      mark(i + 1, fore, m[i + 1]);
+      mark(i + 2, hand, m[i + 2]);
+      mark(side === 1 ? 16 : 17, fore, fore.position);
+      const ankle = m[k + 2].addScaledVector(0.107 * s, this.top);
+      const thigh = this.part(m[k], m[k + 1], 7, 0.144 * s, side === 1 ? 18 : 19, k + 1);
+      const shin = this.part(m[k + 1], ankle, 3.3, 0.104 * s, k + 1);
+      const sole = ankle.addScaledVector(0.025 * s, this.top);
+      const foot = this.part(
+        sole.addScaledVector(-0.135 * s, this.anterior),
+        sole.addScaledVector(0.175 * s, this.anterior),
+        1.1,
+        0.103 * s,
+        k + 2,
+      );
+      this.joint(this.pelvis, thigh, m[k], m[k + 1], 'leg', side, 1.66, 76);
+      this.joint(thigh, shin, m[k + 1], ankle, 'knee', side, 0, 42, m[k]);
+      this.joint(shin, foot, ankle, sole.addScaledVector(0.18 * s, this.anterior), 'foot', side, 0.7, 11);
+      mark(k, this.pelvis, m[k]);
+      mark(k + 1, shin, m[k + 1]);
+      mark(k + 2, foot, m[k + 2]);
+      mark(side === 1 ? 18 : 19, thigh, thigh.position);
     }
-    for (let i = 0; i < spans.length; i++) {
-      const [from, to] = spans[i],
-        j = from * 3,
-        k = to * 3;
-      let min = Math.hypot(pose[j] - pose[k], pose[j + 1] - pose[k + 1], pose[j + 2] - pose[k + 2]),
-        max = min;
-      if (i >= lastChain) {
-        const reach = this.length[17 + 2 * (i - lastChain)] + this.length[18 + 2 * (i - lastChain)];
-        min = reach * 0.24;
-        max = reach * 0.97;
+    // Skin and sockets overlap around the shoulder and hip in a deep manual.
+    // Exclude pairs already touching in the captured pose and direct joint
+    // neighbours. Separated hands, knees, head and torso can collide in flight.
+    for (let i = 0; i < this.parts.length; i++)
+      for (let j = i + 1; j < this.parts.length; j++) {
+        const a = this.parts[i],
+          b = this.parts[j];
+        if (
+          this.motors.some((m) => m.parent === a && m.child === b) ||
+          a.shapeOffsets.some((p, k) =>
+            b.shapeOffsets.some(
+              (q, l) =>
+                a.position.vadd(p).distanceTo(b.position.vadd(q)) <
+                (a.shapes[k] as Sphere).radius + (b.shapes[l] as Sphere).radius,
+            ),
+          )
+        ) {
+          a.collisionFilterMask &= ~b.collisionFilterGroup;
+          b.collisionFilterMask &= ~a.collisionFilterGroup;
+        }
       }
-      this.length[i] = min;
-      this.maxLength[i] = max;
-    }
-    for (let chain = 0; chain < 4; chain++) {
-      const j = (2 + chain * 3) * 3,
-        k = j + 3,
-        l = k + 3,
-        u = chain * 3;
-      const x = this.rest[l] - this.rest[j],
-        y = this.rest[l + 1] - this.rest[j + 1],
-        z = this.rest[l + 2] - this.rest[j + 2];
-      const mx = this.rest[k] - this.rest[j],
-        my = this.rest[k + 1] - this.rest[j + 1],
-        mz = this.rest[k + 2] - this.rest[j + 2];
-      const t = (mx * x + my * y + mz * z) / (x * x + y * y + z * z || 1);
-      const sign = chain < 2 ? -1 : 1;
-      this.bend[u] = mx - x * t + (chain % 2 ? 1 : -1) * 0.035;
-      this.bend[u + 1] = my - y * t;
-      this.bend[u + 2] = mz - z * t + 0.12 * sign;
-    }
-    this.scale = clamp((this.length[21] + this.length[22]) / 0.65, 0.45, 2.5);
-    for (let i = 0; i < count; i++) this.radii[i] = radius[i] * this.scale;
-  }
-
-  inheritMotion(relativeVelocity: Float64Array): void {
-    // The anterior pelvic landmark keeps the incoming angular derivative.
-    this.velocity.set(relativeVelocity.subarray(0, 14 * 3));
+    this.totalMass = this.parts.reduce((sum, b) => sum + b.mass, 0);
+    this.measure();
+    for (const b of this.parts) if (travel) b.velocity.set(travel.x, 0, travel.z);
+    this.addSpin(spin);
+    this.feetUnderBody = this.sense.upright > 0.38 && Math.hypot(spin.x, spin.y, spin.z) < 7;
+    this.sense.footLoad =
+      this.sense.bodyLoad =
+      this.sense.upperLoad =
+      this.sense.outsideSupport =
+      this.sense.turning =
+        0;
+    this.sense.timeToHit = kind === 'air' ? 1 : 0;
+    this.floorY = root.y;
+    this.writePoints();
+    // On a neutral release both soles have just lost board support. Transfer
+    // weight down into them; their individual friction supplies the trip.
+    if (kind === 'air' && Math.hypot(spin.x, spin.y, spin.z) < 1.8 && Math.abs(travel?.y ?? 0) < 0.5)
+      for (const b of this.parts) {
+        const feet = b === this.marks[10].body || b === this.marks[13].body;
+        const shins = b === this.marks[9].body || b === this.marks[12].body;
+        b.velocity.y -= (feet ? 1.95 : shins ? 1.25 : 0.45) * this.scale;
+      }
   }
 
   addSpin(spin: Point3): void {
-    const p = this.points,
-      v = this.velocity;
-    for (let j = 0; j < p.length; j += 3) {
-      const x = p[j] - p[0],
-        y = p[j + 1] - p[1],
-        z = p[j + 2] - p[2];
-      v[j] += spin.y * z - spin.z * y;
-      v[j + 1] += spin.z * x - spin.x * z;
-      v[j + 2] += spin.x * y - spin.y * x;
+    this.axis.set(spin.x, spin.y, spin.z);
+    for (const b of this.parts) {
+      b.angularVelocity.vadd(this.axis, b.angularVelocity);
+      b.position.vsub(this.center, this.a);
+      this.axis.cross(this.a, this.b);
+      b.velocity.vadd(this.b, b.velocity);
     }
   }
 
-  // Apply the velocity change at the exposed side of the body. The link
-  // solve transmits it to neighbouring parts on subsequent steps.
+  inheritMotion(relative: Float64Array): void {
+    for (const m of this.motors) {
+      const id = this.marks.findIndex((p) => p.body === m.child);
+      if (id < 0 || id >= 14) continue;
+      const j = id * 3;
+      m.child.velocity.set(this.velocity.x + relative[j], relative[j + 1], this.velocity.z + relative[j + 2]);
+    }
+  }
+
   strike(normal: Point3, impulse: Point3, feetLanding = false): void {
-    const p = this.points,
-      v = this.velocity;
-    let nearest = Infinity;
-    for (let i = 0; i < count - 1; i++) {
-      const j = i * 3;
-      nearest = Math.min(
-        nearest,
-        p[j] * normal.x + p[j + 1] * normal.y + p[j + 2] * normal.z - this.radii[i],
+    // Normal contact impulses belong to the solver. Gameplay can also deliver
+    // an impulse before a collision pair exists (a kick, launch or wall hit).
+    if (normal.y > 0.45) {
+      if (feetLanding) for (const b of this.parts) b.velocity.y = Math.min(b.velocity.y, -4.4 * this.scale);
+      return;
+    }
+    let lowest = Infinity,
+      body = this.pelvis;
+    this.axis.set(normal.x, normal.y, normal.z);
+    for (const b of this.parts) {
+      const d = b.position.dot(this.axis);
+      if (d < lowest) {
+        lowest = d;
+        body = b;
+      }
+    }
+    this.a.set(impulse.x, impulse.y, impulse.z);
+    const magnitude = this.a.length();
+    if (magnitude < 0.001) return;
+    this.a.scale(Math.min(1, 6 / magnitude) * body.mass, this.a);
+    body.applyImpulse(this.a);
+  }
+
+  basis(out: Float64Array): void {
+    for (const [i, v] of [this.across, this.top, this.anterior].entries()) {
+      this.pelvis.quaternion.vmult(v, this.a);
+      out[3 * i] = this.a.x;
+      out[3 * i + 1] = this.a.y;
+      out[3 * i + 2] = this.a.z;
+    }
+  }
+
+  private measure(): void {
+    this.center.setZero();
+    this.velocity.setZero();
+    for (const b of this.parts) {
+      const w = b.mass / this.totalMass;
+      this.center.addScaledVector(w, b.position, this.center);
+      this.velocity.addScaledVector(w, b.velocity, this.velocity);
+    }
+    this.sense.turning = (this.chest.angularVelocity.length() + this.pelvis.angularVelocity.length()) * 0.5;
+    this.speed = this.velocity.length();
+    this.sense.floorSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    this.chest.quaternion.vmult(this.top, this.a);
+    this.sense.upright = this.a.y;
+  }
+
+  private predictHands(): void {
+    this.impactTime = Infinity;
+    for (let h = 0; h < 2; h++) {
+      const i = h === 0 ? 2 : 5,
+        hit = this.catches[h];
+      hit.reset();
+      const mark = this.marks[i];
+      mark.body.pointToWorldFrame(mark.offset, this.a);
+      mark.body.getVelocityAtWorldPoint(this.a, this.b);
+      // Reach from this shoulder into its impending path. The actual finite
+      // face supplies the wrist target and normal, including a wall or rail.
+      this.want.copy(this.b);
+      this.want.y += this.flying ? this.lastHostVy : 0;
+      this.want.addScaledVector(2.1, this.fall, this.want);
+      this.want.y -= 5.8 * this.scale;
+      const speed = this.want.normalize(),
+        reach = this.handReach[h];
+      this.a.addScaledVector(reach + speed * 0.16, this.want, this.current);
+      if (this.world.raycastClosest(this.a, this.current, this.rayOptions, hit))
+        this.impactTime = Math.min(this.impactTime, Math.max(0, hit.distance - reach) / Math.max(0.1, speed));
+    }
+  }
+
+  private predictLanding(gravity: number): void {
+    this.landingTime = Infinity;
+    if (!this.flying) return;
+    const h = 0.36;
+    this.a.set(
+      this.center.x + this.velocity.x * h,
+      this.center.y + 0.25,
+      this.center.z + this.velocity.z * h,
+    );
+    this.b.copy(this.a);
+    this.b.y -= 13;
+    this.landingProbe.reset();
+    if (
+      !this.world.raycastClosest(this.a, this.b, this.rayOptions, this.landingProbe) ||
+      this.landingProbe.hitNormalWorld.y < 0.35
+    )
+      return;
+    const height = Math.max(0, this.center.y - this.landingProbe.hitPointWorld.y - 0.44 * this.stature);
+    this.landingTime = (this.lastHostVy + Math.sqrt(this.lastHostVy ** 2 + 2 * gravity * height)) / gravity;
+  }
+
+  private orientInFlight(): void {
+    if (
+      !this.flying ||
+      !this.feetUnderBody ||
+      this.landingTime > 1.3 ||
+      this.age < 0.045 ||
+      this.sense.bodyLoad > 0.04
+    )
+      return;
+    // A bounded pelvis assist can right a released, still-upright skater.
+    // If a violent throw has already inverted the trunk, the arm catch and
+    // shoulder roll absorb the landing. No world orientation is assigned.
+    const n = this.landingProbe.hitNormalWorld;
+    this.want.set(n.x + this.fall.x * 0.12, n.y, n.z + this.fall.z * 0.12);
+    this.want.normalize();
+    this.steerTrunk(this.pelvis, 150);
+    this.steerTrunk(this.chest, 175);
+  }
+
+  private steerTrunk(body: Body, limit: number): void {
+    body.quaternion.vmult(this.top, this.current);
+    this.current.cross(this.want, this.error);
+    const sine = this.error.length();
+    if (sine > 1e-5)
+      this.error.scale(Math.atan2(sine, clamp(this.current.dot(this.want), -1, 1)) / sine, this.error);
+    this.rate.copy(body.angularVelocity);
+    this.rate.addScaledVector(-this.rate.dot(this.want), this.want, this.rate);
+    this.error.scale(48, this.force);
+    this.force.addScaledVector(-9.0, this.rate, this.force);
+    const effort = this.force.length();
+    if (effort < 0.001) return;
+    this.force.scale((Math.min(limit * this.scale, effort * 9) / effort) * this.activity, this.force);
+    body.torque.vadd(this.force, body.torque);
+  }
+
+  private supportError(): number {
+    const x = this.center.x + this.velocity.x * 0.14,
+      z = this.center.z + this.velocity.z * 0.14;
+    const right = this.footWeights[0] > 0.005,
+      left = this.footWeights[1] > 0.005;
+    if (!right && !left) return Math.hypot(x - this.support.x, z - this.support.z) / this.stature;
+    const a = this.footSupport[right ? 0 : 1],
+      b = this.footSupport[left ? 1 : 0];
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.max(0, Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - 0.12 * this.scale) / this.stature;
+  }
+
+  private drive(m: Motor, h: number): void {
+    const b = this.behavior,
+      loaded = b.state === 'roll' || b.state === 'rest',
+      lead = m.side === this.lead;
+    const parent = m.parent,
+      child = m.child;
+    const gain = clamp(this.activity, 0, 2);
+    if (m.hinge) {
+      // Signed flexion around the captured anatomical hinge. A fast passive
+      // stop at either end also works when active muscle effort is disabled.
+      parent.quaternion.conjugate(this.q).mult(child.quaternion, this.relative);
+      const r = this.relative;
+      const twist = 2 * Math.atan2(m.axis.x * r.x + m.axis.y * r.y + m.axis.z * r.z, r.w);
+      const angle = m.bend + Math.atan2(Math.sin(twist), Math.cos(twist));
+      const knee = m.role === 'knee',
+        maximum = knee ? 2.51 : 2.58;
+      const flex = knee
+        ? 0.28 + b.tuck * 0.96 + b.step * (lead ? 0.72 : 0.18) - b.extend * 0.38
+        : 0.5 + b.guard * 0.9 + b.tuck * 0.55 - b.brace * (lead ? 0.62 : 0.3);
+      const limit = angle < -0.025 || angle > maximum;
+      const target = limit ? clamp(angle, 0, maximum) : flex;
+      m.hinge.setMotorSpeed(clamp((angle - target) * (limit ? 23 : 9), -12, 12));
+      // The GS equation bounds accumulated impulse in this substep.
+      // Convert the muscle's Nm budget to angular impulse (Nm·s).
+      m.hinge.setMotorMaxForce(h * m.effort * (limit ? 3.4 : (loaded ? 0.13 : 0.6) * gain));
+      return;
+    }
+    parent.quaternion.vmult(m.direction, this.want);
+    child.quaternion.vmult(m.direction, this.current);
+    let weight = 0.55,
+      frequency = 7;
+    if (m.role === 'arm') {
+      const hand = m.side === 1 ? 0 : 1,
+        hit = this.catches[hand];
+      const palm = this.pressure[m.side === 1 ? 4 : 7];
+      const reach = b.brace * (lead ? 1 : 0.78) * (1 - palm * 0.8),
+        protect = b.guard;
+      this.want.scale(1 - 0.8 * Math.max(reach, protect), this.want);
+      this.want.addScaledVector(reach * 0.93, this.fall, this.want);
+      this.want.addScaledVector(-reach * 0.89 + protect * 0.38, UP, this.want);
+      this.want.addScaledVector(m.side * (b.step * 0.38 + reach * 0.12), this.lateral, this.want);
+      if (hit.hasHit && reach > 0.015) {
+        const shoulder = this.marks[m.side === 1 ? 2 : 5];
+        shoulder.body.pointToWorldFrame(shoulder.offset, this.a);
+        hit.hitPointWorld.vsub(this.a, this.b);
+        this.b.addScaledVector(0.095 * this.scale, hit.hitNormalWorld, this.b);
+        this.b.normalize();
+        this.want.lerp(this.b, reach, this.want);
+      }
+      weight = (loaded ? 0.18 : 0.94) * (1 - 0.72 * palm);
+      frequency = 12;
+    } else if (m.role === 'leg') {
+      this.want.addScaledVector(b.step * (lead ? 0.8 : -0.32) - b.tuck * 0.23, this.fall, this.want);
+      this.want.scale(1 - b.extend * 0.64, this.want);
+      this.want.y -= b.step * 0.32 + b.extend * 0.95;
+      weight = loaded ? 0.13 : 0.7;
+    } else if (m.role === 'spine' || m.role === 'neck') {
+      this.want.addScaledVector((m.role === 'neck' ? 0.44 : 0.26) * b.guard, this.fall, this.want);
+      weight = loaded ? 0.25 : 0.85;
+      frequency = m.role === 'neck' ? 10 : 8;
+    } else weight = loaded ? 0.12 : 0.4;
+    this.want.normalize();
+    this.current.cross(this.want, this.error);
+    const sine = this.error.length();
+    if (sine > 1e-6)
+      this.error.scale(Math.atan2(sine, clamp(this.current.dot(this.want), -1, 1)) / sine, this.error);
+    child.angularVelocity.vsub(parent.angularVelocity, this.rate);
+    this.error.scale(frequency * frequency * weight * gain, this.force);
+    this.force.addScaledVector(-frequency * (0.32 + weight * gain), this.rate, this.force);
+    const strength = this.force.length();
+    if (strength < 0.0001) return;
+    this.force.scale(1 / strength, this.axis);
+    parent.invInertiaWorld.vmult(this.axis, this.a);
+    child.invInertiaWorld.vmult(this.axis, this.b);
+    const inertia = 1 / Math.max(0.0001, this.axis.dot(this.a) + this.axis.dot(this.b));
+    this.axis.scale(Math.min(m.effort * (0.12 + gain * weight), strength * inertia), this.force);
+    child.torque.vadd(this.force, child.torque);
+    parent.torque.vsub(this.force, parent.torque);
+  }
+
+  private contacts(dt: number): void {
+    let foot = 0,
+      body = 0,
+      upper = 0;
+    this.footWeights.fill(0);
+    for (const v of this.footSupport) v.setZero();
+    this.supportWeight = 0;
+    this.support.setZero();
+    for (const eq of this.world.contacts) {
+      const terrainA = eq.bi.collisionFilterGroup === BAIL_SCENERY,
+        terrainB = eq.bj.collisionFilterGroup === BAIL_SCENERY;
+      if (terrainA === terrainB || !eq.enabled || eq.multiplier < 0.15) continue;
+      const rider = terrainA ? eq.bj : eq.bi;
+      // The narrow phase can reverse the shape pair for sphere/box contacts.
+      const id = this.shapeParts.get(eq.si.id) ?? this.shapeParts.get(eq.sj.id);
+      if (id === undefined) continue;
+      const ny = (terrainA ? 1 : -1) * eq.ni.y;
+      const weight = clamp(eq.multiplier / (this.totalMass * 13.6), 0, 2);
+      this.pressure[id] = Math.max(this.pressure[id], clamp(weight * 3, 0, 1));
+      if (this.contactTimes[id] < 0) {
+        this.contactTimes[id] = this.age;
+        this.contactOrder.push(id);
+      }
+      if (ny < 0.35) continue;
+      rider.position.vadd(terrainA ? eq.rj : eq.ri, this.a);
+      this.support.addScaledVector(weight, this.a, this.support);
+      this.supportWeight += weight;
+      if (id === 10 || id === 13) {
+        const i = id === 10 ? 0 : 1;
+        foot += weight;
+        this.footWeights[i] += weight;
+        this.footSupport[i].addScaledVector(weight, this.a, this.footSupport[i]);
+      } else {
+        body += weight;
+        if (id !== 9 && id !== 12 && id !== 18 && id !== 19) upper += weight;
+      }
+    }
+    if (this.supportWeight > 0.002) {
+      this.support.scale(1 / this.supportWeight, this.support);
+      this.floorY = this.support.y;
+    }
+    for (let i = 0; i < 2; i++)
+      if (this.footWeights[i] > 0.00001)
+        this.footSupport[i].scale(1 / this.footWeights[i], this.footSupport[i]);
+    const k = 1 - Math.exp(-dt * 36);
+    this.sense.footLoad += (foot - this.sense.footLoad) * k;
+    this.sense.bodyLoad += (body - this.sense.bodyLoad) * k;
+    this.sense.upperLoad += (upper - this.sense.upperLoad) * k;
+    this.loadedTime = body > 0.015 ? this.loadedTime + dt : Math.max(0, this.loadedTime - dt * 0.4);
+  }
+
+  private writePoints(): void {
+    this.boundsMin.set(Infinity, Infinity, Infinity);
+    this.boundsMax.set(-Infinity, -Infinity, -Infinity);
+    for (const b of this.parts) {
+      if (b.aabbNeedsUpdate) b.updateAABB();
+      const lo = b.aabb.lowerBound,
+        hi = b.aabb.upperBound;
+      this.boundsMin.set(
+        Math.min(this.boundsMin.x, lo.x),
+        Math.min(this.boundsMin.y, lo.y),
+        Math.min(this.boundsMin.z, lo.z),
+      );
+      this.boundsMax.set(
+        Math.max(this.boundsMax.x, hi.x),
+        Math.max(this.boundsMax.y, hi.y),
+        Math.max(this.boundsMax.z, hi.z),
       );
     }
-    const strength = Math.min(1, 5 / (Math.hypot(impulse.x, impulse.y, impulse.z) || 1));
-    for (let i = 0; i < count - 1; i++) {
-      const j = i * 3,
-        depth = p[j] * normal.x + p[j + 1] * normal.y + p[j + 2] * normal.z - this.radii[i] - nearest;
-      if (feetLanding && (i === 10 || i === 13) && depth < 0.028 * this.scale && this.contactTimes[i] < 0) {
-        this.contactTimes[i] = this.age;
-        this.contactOrder.push(i);
-      }
-      // The feet have arrested the gameplay root, but the upper body's
-      // downward momentum still has to pass through the bending legs.
-      if (!feetLanding && normal.y > 0.5) {
-        v[j + 1] -= clamp(impulse.y * 0.37, 0, 9) * clamp(depth / (0.5 * this.scale), 0, 1);
-      }
-      if (feetLanding) {
-        const load =
-          clamp(impulse.y * 0.22, 0, 7) * clamp((p[j + 1] - Math.min(p[31], p[40])) / this.scale, 0, 1);
-        v[j + 1] -= load;
-      }
-      const w = (Math.max(0, 1 - depth / (0.28 * this.scale)) - 0.25) * strength;
-      v[j] += impulse.x * w;
-      v[j + 1] += impulse.y * w;
-      v[j + 2] += impulse.z * w;
+    for (let i = 0; i < this.marks.length; i++) {
+      const m = this.marks[i];
+      m.body.pointToWorldFrame(m.offset, this.a);
+      this.points[3 * i] = this.a.x;
+      this.points[3 * i + 1] = this.a.y;
+      this.points[3 * i + 2] = this.a.z;
     }
   }
 
-  step(dt: number, root: Point3, grounded: boolean, timeToFloor: number, surfaces: RagdollSurfaces): void {
-    if (dt <= 0) return;
-    const duration = Math.min(dt, 1 / 15),
-      steps = Math.ceil(duration * 120),
-      h = duration / steps;
-    const dx = (root.x - this.rootX) / steps,
-      dy = (root.y - this.rootY) / steps,
-      dz = (root.z - this.rootZ) / steps;
-    const p = this.points,
-      plane = this.plane;
-    // Sample finite geometry once per fixed tick. All constraint iterations
-    // reuse those planes; no mesh traversals take place in the solver.
-    for (let i = 0; i < count; i++) {
-      const j = i * 3,
-        x = p[j] + dx,
-        y = p[j + 1] + dy,
-        z = p[j + 2] + dz;
-      this.storePlane(this.support, i, surfaces.ground(x, y, z, plane), plane);
-      this.storePlane(this.obstacle, i, surfaces.obstacle(x, y, z, this.radii[i], plane), plane);
-    }
-    for (let i = 0; i < steps; i++) {
-      this.rootX += dx;
-      this.rootY += dy;
-      this.rootZ += dz;
-      this.integrate(h, dx, dy, dz, grounded, timeToFloor);
-    }
-  }
-
-  private storePlane(buffer: Float64Array, i: number, valid: boolean, p: ContactPlane): void {
-    const j = i * 4;
-    buffer[j] = p.x;
-    buffer[j + 1] = p.y;
-    buffer[j + 2] = p.z;
-    buffer[j + 3] = valid ? p.offset : -Infinity;
-  }
-
-  private integrate(
-    h: number,
-    dx: number,
-    dy: number,
-    dz: number,
+  step(
+    dt: number,
+    root: Point3,
     grounded: boolean,
     timeToFloor: number,
+    airGravity = SKATER_FLIGHT_GRAVITY,
   ): void {
-    const p = this.points,
-      v = this.velocity,
-      a = this.axes;
-    this.basis(a);
-    this.prior.set(p);
-    this.age += h;
-    const s = this.scale,
-      brace = clamp((0.29 - timeToFloor) / 0.19, 0, 1);
-    const gravity = grounded ? 24 * s : 0;
-    const pullX = (this.rootX + this.centerX - (p[0] + dx)) * Math.min(1, 5 * h);
-    const pullZ = (this.rootZ + this.centerZ - (p[2] + dz)) * Math.min(1, 5 * h);
-    // Airborne motion follows the controller's ballistic arc. On support,
-    // weight pulls the pelvis down until the actual limb contacts carry it.
-    for (let i = 0; i < count; i++) {
-      const j = i * 3;
-      let gx = p[0] + this.rest[j] * a[0] + this.rest[j + 1] * a[3] + this.rest[j + 2] * a[6];
-      let gy = p[1] + this.rest[j] * a[1] + this.rest[j + 1] * a[4] + this.rest[j + 2] * a[7];
-      let gz = p[2] + this.rest[j] * a[2] + this.rest[j + 1] * a[5] + this.rest[j + 2] * a[8];
-      let drive = 11;
-      if (i === 4 || i === 7) {
-        const reach = brace * (i === this.leadHand ? 1 : 0.52) * Math.min(1, this.age * 12);
-        const shoulder = (i - 2) * 3,
-          arm = s * (this.kind === 'back' ? 0.37 : 0.47);
-        gx += (p[shoulder] + this.dirX * arm - gx) * reach;
-        gz += (p[shoulder + 2] + this.dirZ * arm - gz) * reach;
-        gy += (p[shoulder + 1] - 0.49 * s - gy) * reach;
-        drive = 20 + 50 * reach;
-      } else if (i === 9 || i === 12 || i === 10 || i === 13) {
-        const knee = i === 9 || i === 12;
-        const fold = grounded ? 0.12 : 0.23 * (1 - brace) + 0.08;
-        gy += fold * s;
-        gx += this.dirX * (knee ? 0.16 : -0.19) * s;
-        gz += this.dirZ * (knee ? 0.16 : -0.19) * s;
-        drive = knee ? 24 : 14;
-      } else if (i === 1) {
-        gy -= s * 0.07 * brace;
-        drive = 30;
+    if (dt <= 0) return;
+    dt = Math.min(dt, 1 / 15);
+    const steps = Math.max(1, Math.ceil(dt * 120 - 1e-8)),
+      h = dt / steps;
+    const dx = root.x - this.root.x,
+      dy = root.y - this.root.y,
+      dz = root.z - this.root.z;
+    this.previousCenter.copy(this.center);
+    // Scripted flight and moving platforms use the host's vertical trajectory.
+    // Remove uniform acceleration in that frame. Relative velocities and all
+    // angular momentum survive the transition back to supported dynamics.
+    if (!grounded) {
+      const shift = dy - this.velocity.y * dt;
+      for (const b of this.parts) {
+        b.position.y += shift;
+        b.aabbNeedsUpdate = true;
       }
-      drive *= this.activity;
-      const drag = Math.exp(-(this.contact[i] ? 4.8 : 1.25) * h);
-      v[j] = (v[j] + (gx - p[j]) * drive * h) * drag;
-      v[j + 1] = (v[j + 1] + ((gy - p[j + 1]) * drive - gravity) * h) * drag;
-      v[j + 2] = (v[j + 2] + (gz - p[j + 2]) * drive * h) * drag;
-      p[j] += dx + pullX + v[j] * h;
-      p[j + 1] += dy + v[j + 1] * h;
-      p[j + 2] += dz + pullZ + v[j + 2] * h;
-    }
-    this.contact.fill(0);
-    for (let pass = 0; pass < 5; pass++) {
-      for (let k = 0; k < spans.length; k++) this.solveSpan(k);
-      for (let chain = 0; chain < 4; chain++) this.bendJoint(chain);
-      for (let i = 0; i < count; i++) {
-        this.project(i, this.support, true);
-        this.project(i, this.obstacle, false);
+      this.lastHostVy = dy / dt;
+    } else if (this.flying) {
+      const landing = clamp(this.lastHostVy, -14, 0) - this.velocity.y;
+      for (const b of this.parts) b.velocity.y += landing;
+    } else if (Math.abs(dy) > 0.001) {
+      for (const b of this.parts) {
+        b.position.y += dy;
+        b.aabbNeedsUpdate = true;
       }
     }
-    // A free spin cannot lift the centre of mass above its ballistic arc.
-    // Project out upward drift from internal drives without lifting a body
-    // that is already folding onto a ledge or following a downward impact.
-    if (!grounded && !this.contact.some(Boolean)) {
-      let mass = 0,
-        cy = 0;
-      for (let i = 0; i < count - 1; i++) {
-        const m = 1 / mobility[i];
-        mass += m;
-        cy += p[i * 3 + 1] * m;
-      }
-      const excess = Math.max(0, cy / mass - this.rootY - this.massHeight);
-      for (let j = 1; j < p.length; j += 3) p[j] -= excess;
+    this.flying = !grounded;
+    this.world.gravity.y = grounded ? -this.gravity : 0;
+    this.world.frictionGravity ??= new Vec3(0, -13.6, 0);
+    this.predictHands();
+    this.predictLanding(airGravity);
+    for (let j = 0; j < steps; j++) {
+      this.age += h;
+      const s = this.sense;
+      s.age = this.age;
+      s.supported = this.supportWeight > 0.005;
+      s.height = (this.center.y - this.floorY) / this.stature;
+      s.speed = this.speed;
+      const low = Math.min(this.points[31], this.points[40], this.points[13], this.points[22]);
+      s.timeToHit = grounded
+        ? Math.sqrt((2 * Math.max(0, low - this.floorY)) / this.gravity)
+        : timeToFloor >= 0
+          ? timeToFloor
+          : 2;
+      s.timeToHit = Math.min(s.timeToHit, this.impactTime, this.landingTime);
+      if (s.supported) s.outsideSupport = this.supportError();
+      else
+        s.outsideSupport = grounded
+          ? (Math.hypot(this.velocity.x, this.velocity.z) * 0.13) / this.stature
+          : 0;
+      this.behavior.evaluate(s, h);
+      const settling = bailDrag(s.bodyLoad, s.floorSpeed);
+      for (const b of this.parts) b.angularDamping = settling;
+      for (const m of this.motors) this.drive(m, h);
+      this.orientInFlight();
+      for (let i = 0; i < this.pressure.length; i++) this.pressure[i] *= Math.exp(-h * 12);
+      this.world.step(h);
+      this.measure();
+      this.contacts(h);
     }
-    let bodyLoaded = false,
-      speed2 = 0;
-    for (let i = 0; i < count; i++) {
-      const j = i * 3,
-        touch = this.contact[i],
-        damping = touch ? 0.82 : 1;
-      const vx = (p[j] - this.prior[j]) / h,
-        vy = (p[j + 1] - this.prior[j + 1]) / h,
-        vz = (p[j + 2] - this.prior[j + 2]) / h;
-      // Tangential friction acts on world travel at the touching joint.
-      // Subtract frame transport only after applying it.
-      v[j] = clamp(vx * damping - (dx + pullX) / h, -18, 18);
-      v[j + 1] = clamp(vy - dy / h, -18, 18);
-      v[j + 2] = clamp(vz * damping - (dz + pullZ) / h, -18, 18);
-      this.pressure[i] += (Number(!!touch) - this.pressure[i]) * (1 - Math.exp(-(touch ? 25 : 12) * h));
-      const foot = i === 10 || i === 13;
-      if (!touch && this.age > 0.065) this.released[i] = 1;
-      if (touch && i !== 14 && this.contactTimes[i] < 0 && (!foot || !grounded || this.released[i])) {
-        this.contactTimes[i] = this.age;
-        this.contactOrder.push(i);
-      }
-      if (touch & 1 && !foot && i !== 14) bodyLoaded = true;
-      if (i === 0 || i === 2 || i === 5) speed2 += v[j] ** 2 + v[j + 1] ** 2 + v[j + 2] ** 2;
+    // Position follows the game's collision-authorized travel (walls, ledges,
+    // movers). In a supported tumble the game consumes this body's measured
+    // horizontal velocity for its next sweep. The two solvers share momentum.
+    const cx = dx - (this.center.x - this.previousCenter.x),
+      cz = dz - (this.center.z - this.previousCenter.z);
+    for (const b of this.parts) {
+      b.position.x += cx;
+      b.position.z += cz;
+      b.aabbNeedsUpdate = true;
     }
-    this.speed = Math.sqrt(speed2 / 3);
-    this.loadedTime = bodyLoaded ? this.loadedTime + h : Math.max(0, this.loadedTime - 2 * h);
-  }
-
-  private bendJoint(chain: number): void {
-    const p = this.points,
-      j = (2 + chain * 3) * 3,
-      m = j + 3,
-      k = j + 6,
-      u = chain * 3,
-      a = this.axes;
-    const dx = p[k] - p[j],
-      dy = p[k + 1] - p[j + 1],
-      dz = p[k + 2] - p[j + 2];
-    const bx = this.bend[u],
-      by = this.bend[u + 1],
-      bz = this.bend[u + 2];
-    let x = bx * a[0] + by * a[3] + bz * a[6],
-      y = bx * a[1] + by * a[4] + bz * a[7],
-      z = bx * a[2] + by * a[5] + bz * a[8];
-    const projection = (x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz || 1);
-    x -= projection * dx;
-    y -= projection * dy;
-    z -= projection * dz;
-    const length = Math.hypot(x, y, z);
-    if (length < 0.002) return;
-    const behind = ((p[m] - p[j]) * x + (p[m + 1] - p[j + 1]) * y + (p[m + 2] - p[j + 2]) * z) / length;
-    if (behind >= 0.012 * this.scale) return;
-    const shift = ((0.012 * this.scale - behind) * 0.55) / length;
-    p[m] += x * shift;
-    p[m + 1] += y * shift;
-    p[m + 2] += z * shift;
-  }
-
-  private solveSpan(k: number): void {
-    const [a, b] = spans[k],
-      j = a * 3,
-      l = b * 3,
-      p = this.points;
-    const x = p[l] - p[j],
-      y = p[l + 1] - p[j + 1],
-      z = p[l + 2] - p[j + 2];
-    const length = Math.hypot(x, y, z);
-    if (length < 1e-7) return;
-    const error = length - clamp(length, this.length[k], this.maxLength[k]);
-    const stiffness = k >= 9 && k <= 14 ? 0.47 : 0.92;
-    const factor = (stiffness * error) / (length * (mobility[a] + mobility[b]));
-    const u = factor * mobility[a],
-      w = factor * mobility[b];
-    p[j] += x * u;
-    p[j + 1] += y * u;
-    p[j + 2] += z * u;
-    p[l] -= x * w;
-    p[l + 1] -= y * w;
-    p[l + 2] -= z * w;
-  }
-
-  private project(i: number, plane: Float64Array, floor: boolean): void {
-    const k = i * 4,
-      j = i * 3,
-      p = this.points;
-    const depth =
-      plane[k + 3] + this.radii[i] - (p[j] * plane[k] + p[j + 1] * plane[k + 1] + p[j + 2] * plane[k + 2]);
-    if (depth < -0.0005) return;
-    const push = Math.max(0, depth);
-    p[j] += plane[k] * push;
-    p[j + 1] += plane[k + 1] * push;
-    p[j + 2] += plane[k + 2] * push;
-    this.contact[i] |= floor ? 1 : 2;
+    this.center.x += cx;
+    this.center.z += cz;
+    this.root.set(root.x, root.y, root.z);
+    this.writePoints();
   }
 }

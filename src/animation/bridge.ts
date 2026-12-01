@@ -740,6 +740,8 @@ export class PlayerAnimationBridge {
     this.applyDeformations(this.deformationValues);
   }
 
+  get currentDeformations(): Readonly<Record<string, number>> { return this.deformationValues; }
+
   deformationValue(control: string): number { return this.deformationValues[control] ?? 1; }
 
   private restoreOverlayBaseline(): void {

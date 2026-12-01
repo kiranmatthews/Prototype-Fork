@@ -1,0 +1,236 @@
+import { Body, Box, Quaternion as CQuaternion, Trimesh, Vec3, type World } from 'cannon-es';
+import { Box3, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
+import type { WorldSolids, SolidSurface } from '../worldSolids';
+import type { Rail } from '../rails';
+import type { BailSurface } from './bailSurface';
+import { BAIL_SCENERY } from './skaterRagdoll';
+
+interface Patch {
+  body: Body;
+  matrix: Matrix4;
+  extent: Box3 | null;
+}
+const UP = new Vec3(0, 1, 0);
+const triangleBox = new Box3(),
+  localBox = new Box3(),
+  inverse = new Matrix4();
+const va = new Vector3(),
+  vb = new Vector3(),
+  vc = new Vector3();
+const mid = new Vector3(),
+  size = new Vector3(),
+  position = new Vector3(),
+  scale = new Vector3(),
+  previousScale = new Vector3(),
+  rotation = new Quaternion();
+const identity = new Matrix4();
+const cvec = (v: Vector3) => new Vec3(v.x, v.y, v.z);
+const collider = () =>
+  new Body({ mass: 0, collisionFilterGroup: BAIL_SCENERY, collisionFilterMask: BAIL_SCENERY - 1 });
+
+function boxCollider(bounds: Box3, matrix: Matrix4): Body {
+  matrix.decompose(position, rotation, scale);
+  bounds.getCenter(mid).applyMatrix4(matrix);
+  bounds.getSize(size).multiply(scale);
+  const body = collider();
+  body.position.copy(cvec(mid));
+  body.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+  body.addShape(
+    new Box(
+      new Vec3(
+        Math.max(0.005, Math.abs(size.x) / 2),
+        Math.max(0.005, Math.abs(size.y) / 2),
+        Math.max(0.005, Math.abs(size.z) / 2),
+      ),
+    ),
+  );
+  return body;
+}
+
+function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
+  if (g.type === 'BoxGeometry') {
+    if (!g.boundingBox) g.computeBoundingBox();
+    return { body: boxCollider(g.boundingBox!, matrix), matrix: matrix.clone(), extent: null };
+  }
+  const body = collider();
+  matrix.decompose(position, rotation, scale);
+  body.position.set(position.x, position.y, position.z);
+  body.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+  const extent = region.clone().expandByScalar(3.5).applyMatrix4(inverse.copy(matrix).invert());
+  localBox.copy(extent);
+  // Use the project's existing local BVH for large courses. A contacted
+  // triangle retains its real edges, including the far side of a stair or lip.
+  const vertices: number[] = [],
+    indices: number[] = [];
+  const emit = (a: Vector3, b: Vector3, c: Vector3) => {
+    const i = vertices.length / 3;
+    for (const v of [a, b, c]) {
+      mid.copy(v).multiply(scale);
+      vertices.push(mid.x, mid.y, mid.z);
+    }
+    indices.push(i, i + 1, i + 2);
+    // Cannon stores triangle indices as signed 16-bit values.
+    if (vertices.length >= 90000) {
+      body.addShape(new Trimesh(vertices, indices));
+      vertices.length = indices.length = 0;
+    }
+  };
+  if (g.boundsTree)
+    g.boundsTree.shapecast({
+      intersectsBounds: (b) => b.intersectsBox(localBox),
+      intersectsTriangle: (t) => {
+        emit(t.a, t.b, t.c);
+        return false;
+      },
+    });
+  else {
+    const p = g.getAttribute('position'),
+      idx = g.index,
+      count = idx?.count ?? p?.count ?? 0;
+    for (let i = 0; i + 2 < count; i += 3) {
+      va.fromBufferAttribute(p, idx ? idx.getX(i) : i);
+      vb.fromBufferAttribute(p, idx ? idx.getX(i + 1) : i + 1);
+      vc.fromBufferAttribute(p, idx ? idx.getX(i + 2) : i + 2);
+      triangleBox.makeEmpty().expandByPoint(va).expandByPoint(vb).expandByPoint(vc);
+      if (triangleBox.intersectsBox(localBox)) emit(va, vb, vc);
+    }
+  }
+  if (vertices.length) body.addShape(new Trimesh(vertices, indices));
+  return { body, matrix: matrix.clone(), extent };
+}
+
+export class BailScenery {
+  private readonly region = new Box3();
+  private readonly surfaces = new Set<SolidSurface>();
+  private readonly patches = new Map<object, Patch>();
+  private readonly seen = new Set<object>();
+  private readonly railRotation = new CQuaternion();
+  private readonly railDirection = new Vec3();
+  private readonly rotationDelta = new CQuaternion();
+  private readonly priorRotation = new CQuaternion();
+  private seconds = 1 / 60;
+  constructor(private world: World) {}
+  clear(): void {
+    for (const p of this.patches.values()) this.world.removeBody(p.body);
+    this.patches.clear();
+  }
+  private store(key: object, p: Patch): void {
+    const old = this.patches.get(key);
+    if (old) this.world.removeBody(old.body);
+    this.patches.set(key, p);
+    this.world.addBody(p.body);
+  }
+  private mesh(key: object, g: BufferGeometry, matrix: Matrix4): void {
+    this.seen.add(key);
+    const p = this.patches.get(key);
+    const changed = p && !p.matrix.equals(matrix);
+    const recrop =
+      p?.extent &&
+      !p.extent.containsBox(localBox.copy(this.region).applyMatrix4(inverse.copy(matrix).invert()));
+    if (p && !changed && !recrop) {
+      p.body.velocity.setZero();
+      p.body.angularVelocity.setZero();
+      return;
+    }
+    if (p && changed && !recrop) {
+      previousScale.setFromMatrixScale(p.matrix);
+      matrix.decompose(position, rotation, scale);
+      if (previousScale.distanceToSquared(scale) < 1e-12) {
+        if (g.type === 'BoxGeometry') g.boundingBox!.getCenter(position).applyMatrix4(matrix);
+        const body = p.body;
+        body.velocity.set(
+          (position.x - body.position.x) / this.seconds,
+          (position.y - body.position.y) / this.seconds,
+          (position.z - body.position.z) / this.seconds,
+        );
+        this.rotationDelta.set(rotation.x, rotation.y, rotation.z, rotation.w);
+        body.quaternion.conjugate(this.priorRotation);
+        this.rotationDelta.mult(this.priorRotation, this.rotationDelta);
+        const q = this.rotationDelta,
+          sign = q.w < 0 ? -1 : 1,
+          sine = Math.hypot(q.x, q.y, q.z);
+        const rate = sine > 1e-7 ? (sign * 2 * Math.atan2(sine, Math.abs(q.w))) / (sine * this.seconds) : 0;
+        body.angularVelocity.set(q.x * rate, q.y * rate, q.z * rate);
+        body.position.set(position.x, position.y, position.z);
+        body.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+        body.aabbNeedsUpdate = true;
+        p.matrix.copy(matrix);
+        return;
+      }
+    }
+    this.store(key, meshCollider(g, matrix, this.region));
+  }
+  private box(key: object, bounds: Box3): void {
+    this.seen.add(key);
+    const p = this.patches.get(key);
+    if (!p || !p.extent?.equals(bounds))
+      this.store(key, { body: boxCollider(bounds, identity), matrix: identity, extent: bounds.clone() });
+  }
+  update(
+    root: Vector3,
+    solids: WorldSolids | undefined,
+    floor: BailSurface | null,
+    wall: Box3 | null,
+    rail: Rail | null,
+    dt: number,
+    airborne: boolean,
+  ): void {
+    this.seconds = Math.max(1e-5, dt);
+    this.region.min.copy(root).addScalar(-2.9);
+    this.region.max.copy(root).addScalar(3.4);
+    if (airborne) this.region.min.y -= 8;
+    this.seen.clear();
+    solids?.collectBoxSurfaces(this.region, this.surfaces);
+    let foundFloor = false;
+    if (solids)
+      for (const s of this.surfaces) {
+        if (s.mesh === floor?.mesh) {
+          foundFloor = true;
+          if (floor.lethal || floor.outOfBounds) continue;
+        }
+        this.mesh(s, s.geometry, s.matrix);
+      }
+    if (floor && !floor.lethal && !floor.outOfBounds) {
+      if (!foundFloor && floor.mesh instanceof Mesh)
+        this.mesh(floor.mesh, floor.mesh.geometry, floor.mesh.matrixWorld);
+      if (floor.crate?.alive && !floor.crate.pending) this.box(floor.crate, floor.crate.box);
+    }
+    if (wall && this.region.intersectsBox(wall)) this.box(wall, wall);
+    if (rail?.grindable) {
+      for (let i = 1; i < rail.points.length; i++) {
+        const a = rail.points[i - 1],
+          b = rail.points[i];
+        if (!this.region.intersectsBox(triangleBox.setFromPoints([a, b]).expandByScalar(0.07))) continue;
+        this.seen.add(a);
+        const old = this.patches.get(a);
+        mid.copy(a).lerp(b, 0.5);
+        this.railDirection.set(b.x - a.x, b.y - a.y, b.z - a.z);
+        const length = this.railDirection.normalize();
+        if (length < 0.001) continue;
+        if (
+          old &&
+          old.body.position.almostEquals(cvec(mid)) &&
+          old.matrix.elements[0] === b.x &&
+          old.matrix.elements[1] === b.y &&
+          old.matrix.elements[2] === b.z
+        )
+          continue;
+        const body = collider();
+        body.position.copy(cvec(mid));
+        this.railRotation.setFromVectors(UP, this.railDirection);
+        body.quaternion.copy(this.railRotation);
+        body.addShape(new Box(new Vec3(0.055, length / 2, 0.055)));
+        const matrix = new Matrix4();
+        matrix.elements[0] = b.x;
+        matrix.elements[1] = b.y;
+        matrix.elements[2] = b.z;
+        this.store(a, { body, matrix, extent: null });
+      }
+    }
+    for (const [key, p] of this.patches)
+      if (!this.seen.has(key)) {
+        this.world.removeBody(p.body);
+        this.patches.delete(key);
+      }
+  }
+}
