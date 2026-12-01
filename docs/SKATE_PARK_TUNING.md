@@ -23,6 +23,12 @@ Use the same steering, braking, rollout, slope response, air control, landing ru
 
 **SKATE PARK · CAMERA** controls framing. Its defaults are 5.1 m height, 5.05 m distance, 25.35° tilt, 49° field of view and up to 6° additional field of view with speed. The camera reads the shared cruise and charged speeds for that effect. Parks can also start the rider on the board and return them to it after a recovery.
 
+## Vert hang time and Abandon Ship in parks
+
+Hang time off a park's vert stays on that vert, round its curves as well as along its straights. Every swept vertramp in a skate park holds the hang on its own coping, the same coping lock a course gives a part with `hangLock`; `hangLock: false` opts a park vert out. Park pools built as plain meshes have no coping line, so the hang re-finds their wall every step instead. A coping that runs out ends the hold, not the air.
+
+Abandon Ship is a course move. In a skate park or competition, a second X in a board air stays an ordinary skate input, and a vert air's third release is spent without throwing the board.
+
 ## Existing saves and recordings
 
 An edited platforming value takes precedence when an old save contains conflicting drive settings. If only the former park slider was edited, its value becomes the shared setting. Old recordings also map changes to those four sliders onto the shared controls. Recordings made with the former park motor can follow a different route under the shared physics.

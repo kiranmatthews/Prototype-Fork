@@ -980,7 +980,7 @@ export interface CustomComponent {
   bank?: number; // vertramp: auto-lean into turns, in world units of curvature gain (0 = never lean)
   curve?: "corner" | "spline"; // path primitive: filleted/linear corners or Catmull-Rom; terrain uses linear or spline
   vert?: boolean; // vertramp: carry the vert surface flag (default true; false = an ordinary banked road)
-  hangLock?: boolean; // swept vertramp: retain airborne coping-plane contact around bends
+  hangLock?: boolean; // swept vertramp: retain airborne coping-plane contact around bends (default: on in skateparks, off elsewhere; false opts a park vert out)
   // SIDE-ON PIPE: a straight, axis-aligned 90° vert that the course CROSSES, in over one lip and out over the other (a side-scrolling stretch looks across it; a forward one meets it head-on). It keeps the analytic pipe ride and adds what crossing it needs: the ride is locked to the cross axis (the stick pumps, it never steers along the pipe), a walker who reaches a decked coping along its deck is put on his board there and waits to be told (Jump or the stick pressed on drops in, the stick pressed back steps him off again; a rider who rolls up to it waits on it too, drops straight in or flies off it, by his speed), Jump in the hang with the stick held out over a lip pops the air out across it (onto that wall's deck, where he lands on the board like any other air, or into the pipe mouth beyond a shared ridge), and the open ends show a filled section to the camera. `deck` then reads as the depth of the deck behind each coping.
   // In a side-on zone a vert does not need the flag to be one: ANY straight vertramp standing in it with its section along the line (yaw 0 or 180, arc 90, no outerBank) is seen across its section and rides the same analytic profile, a quarter (one wall, the flat open on the other side) as much as a half, with its `lipRise` and its `deck`. Outside such a zone the flag is what says so, on the same shapes; and it is what lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
   // SIDE-ON ZONE (east/west `zone`): the stretch is played on ONE line. A board there cannot carve a U-turn in depth, so its heading stays on the travel axis and the stick held against travel is the pull-back brake.
@@ -16416,6 +16416,12 @@ export class Level {
     mesh.name = c.vert === false ? "slide deck" : "vertramp";
     mesh.userData.vertRampMesh = true; // capture: its vertramp component rebuilds it
     mesh.userData.hangLock=c.hangLock===true;
+    // Hang time stays on THIS coping, bends included. Courses opt a part in;
+    // a skatepark keeps every swept vert's hang on its coping unless the part
+    // opts out — the curve-following its own vert tracker gave every park air
+    // before one board physics served every venue. (The authored flag alone
+    // still decides the earlier crest and which copings receive a transfer.)
+    mesh.userData.copingHang=c.vert!==false&&(c.hangLock??this.skatepark);
     mesh.userData.gravityTrack = c.gravityTrack === true;
     mesh.userData.skateCamera = c.skateCamera === true;
     if(c.invisible){mesh.visible=false;mesh.userData.editorGhost=true;}

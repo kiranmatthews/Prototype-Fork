@@ -5,6 +5,9 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 // This older replay concatenated menu retries without recording their resets.
 // The final retry starts at 3496 (cancelled jump, spawn-facing camera, fresh run).
 // Reconstruct that explicit starting state; never guess resets in the game.
+// Its second X in a board air at 3793 was an Emergency Eject when it was
+// recorded; a competition keeps the rider on the board now, so the recorded
+// route ends there. The approach up to it must stay clear of the apron.
 const take=JSON.parse(await readFile(new URL('./fixtures/deadwater-apron-replay.json',import.meta.url),'utf8'));
 await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  const {findLevel}=await server.ssrLoadModule('/src/level.ts');
@@ -15,12 +18,12 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  p.enterLevel(take.level);p.competitionMode=true;p.endlessDeaths=true;p.respawn(level,true,true);
  replay.begin(take);replay.frame=3496;
  try {
-  for(let frame=3496;frame<=4199;frame++) {
+  for(let frame=3496;frame<=3793;frame++) {
    assert.ok(replay.feed(input,p.camDir));p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);input.consumeEdges();
    assert.equal(p.isBailing,false,`reported approach hit the apron at replay frame ${frame}`);
   }
-  assert.ok(p.groundHit?.halfpipe===level.halfpipes[4],'recorded approach must reach the first orange pool');
-  console.log('PASS reported final-run approach: no false apron impact at frame 4199.');
+  assert.ok(p.freeSkate&&!p.looseBoard&&p.lastJumpType!=='Emergency Eject','a competition air press must keep the board');
+  console.log('PASS reported final-run approach: no false apron impact up to its air press at frame 3793, which keeps the board.');
   replay.end();
   const hp=level.halfpipes[4];
   const place=(position,heading,speed)=>{

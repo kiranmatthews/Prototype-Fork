@@ -15283,3 +15283,70 @@ Checks:
   outcrop" (`tex: 'sand'`) selects and shows its width, height and depth; the kind dropdown on Side Platform
   Lab's log lists 620 kinds without the statue. No console errors.
 - The full suite was not run (not asked for).
+
+## 1 December 2026 — Park hang time stays on curved vert, no Abandon Ship in parks, headbutts only from under a box
+
+Three briefs from one session, each with a replay. About 2 hours 40 minutes from the first brief (02:16 UTC) to all
+three fixes playable in the real page, most of it spent reproducing the two replays and measuring every park vert.
+
+- **Curved vert hang time (Deadwater Cup replay).** Giving every venue the platforming board physics retired the
+  park's own vert tracker, which had kept every park hang on its wall. Park hangs then flew straight off along their
+  launch tangent. In the reported take, the first hang off the lazy river's curved outer wall (frame 918) ended
+  0.83 m behind the coping, on the deck, instead of dropping back into the transition. Now every swept vert in a
+  skatepark keeps hang time on its own coping, bends included: the platforming coping lock (`hangLock`), on by
+  default in skateparks. `hangLock: false` opts a park vert out; courses still opt in per part, and the authored
+  flag alone still sets the earlier crest. Authored park pools with no coping polyline (Kona, the Mall) re-seat the
+  hang on their wall every step, as the old park tracker did. A park coping that runs out ends the glue, never the
+  air. A closed coping (bowl rims, the looped river) no longer reads its seam as an end.
+- **Abandon Ship is a course move.** In skateparks and competitions, a second X in a board air stays an ordinary
+  skate input, and a vert air's third release is spent without throwing the board. Courses keep both. The eject
+  was reachable in parks before the one-physics change too, so this is a new park rule rather than a restored one.
+- **Headbutts need the body under the box (Haunted Hassle replay).** Since crate contact moved to the posed
+  silhouette in September, any limb overlapping a box's footprint counted as "under" it. In the reported take
+  (frame 11,383) a jump beside a four-crate stack broke its third crate "from below" with the body's centre 0.54 m
+  outside the stack, and the crate above then broke on the head as it dropped into the gap. The silhouette still
+  sets how high the head reaches. Only the body's own column (at least 0.15 m of it, the stomp's allowance) decides
+  whether it is under the box, for a headbutt and for a crate falling onto the head. A box resting on a deck or
+  plank can no longer be hit through it.
+
+Measurements (angled launches from the pool floor, unchanged `main` → this change):
+- Deadwater lazy river, deck or out-of-pipe landings: 21 of 21 and 33 of 47 → none (speeds 28 and 32 m/s).
+- Jungle Cup Jade perimeter bowl 3 → 30 of 30 back in the bowl; kidney bowl 0 → 44 of 44; coral wave wall
+  1 → 27 of 28 (the other flies off the wall's open end and lands on the flat). School Miami deep oval
+  20 → 26 of 26; square pool 12 of 12 both.
+- Kona's authored pools 86 → 96 of 98 back on the transition, bails 2 → 0. The Mall's transitions 127 → 171 of
+  176, bails 46 → 1.
+
+Checks:
+- New `check:park-vert` (`tools/test-park-vert-glue.mjs`): closed-seam unit check; 14 lazy-river, 19 Jade and 20
+  kidney angled hangs locked within 0.12 m and back in the vert; 98 glued Kona hangs, 96 back, no bails; Abandon Ship
+  kept out of park and competition ollies and vert airs, still available on courses: pass.
+- New `tools/test-crate-headbutt-under.mjs`, added to `check:crate-jump`: no break from beside a stack (side and
+  corner), none from crates settling down a stack beside the body, none through a plank, still a break from under
+  and partly under a box: pass. Unchanged `main` fails it.
+- `test-crate-jump-parity`, `test-crate-fast-landing`, `test-life-multihit-crates`, `test-skate-crate-direction` and
+  `test-character-interactions`: pass.
+- Platforming coping lock unchanged: `test-custard-hang` and `test-rumblewater-hangtime` give byte-identical reports
+  before and after (the latter run with its macOS `/private/tmp` report paths pointed at a scratch folder).
+- `test-deadwater-coping-apron`: its fixture take pressed X in a board air at frame 3,793, an Emergency Eject when
+  recorded. The replay section now ends at that press, asserts no apron impact up to it, and asserts that the
+  press keeps the board. The take's eject route had already stopped passing on unchanged `main` (an apron impact
+  at frame 3,895). Its authored apron air at z −167.5 with a release bails at frame 80 on unchanged `main` as well
+  as here: pre-existing, not this change.
+- `check:pipe` (`test-halfpipe-contact`, `validate-halfpipe-safety`, `test-vert-ollie-sequence`): pass.
+  `check:waterpark`: `test-waterpark`, `test-waterpark-vert-input`, `test-loop-ride`, `test-loop-camera`,
+  `test-waterpark-hazards` and `test-park-halfpipe-vert` pass. `test-waterpark-vert` (pilot runs out of frames),
+  `test-waterpark-camera-air` (camera source-text check), `test-waterpark-cup` (stale campaign and map assertions)
+  and `test-waterpark-cup-flow` (bail at the admission bridge) fail identically on unchanged `main`. With only
+  those stale campaign and map assertions skipped, `test-waterpark-cup`'s competition physics and scoring
+  sections pass on both trees.
+- `npm run build`: pass.
+- Browser, dev server, full render at native resolution (1280×720 viewport), the two reported takes stepped
+  through the real page: in Haunted Hassle the stack now stays whole while the rider jumps beside it and breaks
+  only to four stomps from its top (unchanged `main`: headbutt break at frame 11,383 from 0.54 m beside it,
+  falling-crate break at 11,400). In Deadwater Cup the frame-918 hang locks to the coping, stays within 0.12 m of
+  it and lands back in the transition at frame 1,005 (unchanged `main`: on the deck behind the coping at 1,002).
+  No console errors in either.
+- Noticed, not changed: replays stop matching after a bail, because ragdoll and bail motion still draw from
+  `Math.random`. Two runs of the Deadwater take split at frame 1,484, during the recovery from a bail at 1,340.
+- The full suite was not run (not asked for).

@@ -329,6 +329,11 @@ const CROUCH_SPIN_HEIGHT = 0.6;
 // The 1 m-wide baseline sole fits on a 1.152 m crate. Leave at least 0.15 m
 // of sole on an edge catch; overlapping lids still share ONE landing below.
 const CRATE_STOMP_MARGIN = 0.35;
+// The same allowance from below: a headbutt keeps at least 0.15 m of the 1 m
+// body under the box. Pressed against a stack's side, the body's centre is a
+// full half-width outside it, so a rising arm there is never "under" a box.
+const CRATE_BONK_MARGIN = 0.35;
+const BONK_RAY_O = new THREE.Vector3();
 const FRUIT_GRAB = new THREE.Vector3(WUMPA_SIZE, WUMPA_SIZE, WUMPA_SIZE); // physical fruit size; the magnet supplies the generous outer range
 
 export type MoveState = 'ride' | 'swim' | 'air' | 'grind' | 'hang' | 'rope' | 'dead' | 'gameover' | 'finished';
@@ -596,6 +601,12 @@ const VERT_RAY_D = new THREE.Vector3();
 // (a rising lip pulls the hang up), then at, then a short scan below (a
 // dipping lip is re-caught instead of lost)
 const VERT_TRACK_STEPS = [0.15, 0.05, 0, -0.12, -0.26, -0.45, -0.7];
+// Park wall glue (hangs off authored vert meshes, which carry no coping
+// polyline): the park vert tracker's measurements, in metres. The feeler
+// reaches 0.76 m either side of the rider at the remembered lip height, from
+// 15 cm above it down to 76 cm below, and seats the rider 7.6 cm off the face.
+const PARK_WALL_GLUE = { reach: 0.762, clearance: 0.0762, maxTurnDot: 0.5, steepNormalY: 0.5 } as const;
+const PARK_WALL_GLUE_STEPS = [0.1524, 0.0762, 0.0381, 0, ...Array.from({ length: 10 }, (_, i) => -0.0762 * (i + 1))];
 // Under-rail hang: how far the FEET ride below the rail line while hanging
 // underneath (hands + crosswise board grip the rail overhead), and how long
 // the committed swing between top and under takes.
@@ -1707,11 +1718,15 @@ export class Player {
   readonly vertNormal = new THREE.Vector3(); // wall outward normal, horizontal
   readonly vertAnchor = new THREE.Vector3(); // the lip point we launched from
   private lockedCoping:readonly THREE.Vector3[]|null=null;
+  private authoredCopingLock=false; // the lock is the part's own hangLock (its end releases the hang), not a park default
   vertLatVel = 0; // hang-time lateral drift along the coping (from the approach angle)
   // Wall tracking (non-pipe vert airs): the feeler re-finds the
   // wall each frame so the hang follows CURVED walls and bowl corners.
   private vertTracked = false; // the feeler has seen a real vert face this hang
   private vertLossT = 0; // time since a tracked hang last saw its wall
+  // Park hang off an authored vert mesh (no coping polyline to lock to): the
+  // feeler re-seats the rider on the wall each step (see glueParkVertWall).
+  private parkWallGlue = false;
   private vertLandGraceT = 0; // just landed from a vert air: coping rails yield
   private vertLaunchT = 0; // X released while climbing a vert wall: arm a lip launch
   // HALFPIPE stall-flip cooldown: after the pendulum flips your heading down the
@@ -4756,7 +4771,7 @@ export class Player {
     this.naturalGrindRail=null;this.naturalGrindGrace=0;
     this.grindRun=null;this.grindCrate=this.crateFloor=null;
     this.ropeObj=null;this.lipPipe=this.hangPipe=null;
-    this.wallPath=null;this.wallBox=null;this.lockedCoping=null;
+    this.wallPath=null;this.wallBox=null;this.lockedCoping=null;this.parkWallGlue=false;
     this.loopRide=null;this.sideView=null;this.sideLane=null;this.completedLoops.clear();
     for(const fruit of this.fruits)this.retireFruit(fruit);
   }
@@ -4979,6 +4994,7 @@ export class Player {
     this.sideOnCarryArmed = false;
     this.carryLevelT = -1;
     this.lockedCoping=null;
+    this.parkWallGlue=false;
     this.slamSquash = 0;
     this.bailing = false;
     this.deathElapsed = 0;
@@ -6486,13 +6502,15 @@ export class Player {
           // asks for the air out over the lip instead.
           if (!this.tryAdjacentSpineTransfer(level)) this.armSideOnCarry();
         }
-        else if (vertRelease.action === 'abandon')
+        else if (vertRelease.action === 'abandon' && this.boardAbandonAllowed)
           this.performBoardAbandon(vertRelease.charge, 'Board Abandon', this.vertAir);
 
         // Ordinary board airs use their second release to abandon the board.
-        // Vert retains its existing adjacent-spine transfer sequence.
+        // Vert retains its existing adjacent-spine transfer sequence. In a park
+        // or competition the vert's third release is still spent, but keeps
+        // the board.
         const emergencyEjected =
-          vertRelease.action === 'abandon' ? true : this.tickEmergencyBoardEject(dt, input);
+          vertRelease.action === 'abandon' ? this.boardAbandonAllowed : this.tickEmergencyBoardEject(dt, input);
         const jumpActionConsumed = vertRelease.consumed || emergencyEjected;
         if (jumpActionConsumed) {
           input = { ...input, jumpPressed: false, jumpReleased: false } as Input;
@@ -9397,6 +9415,7 @@ export class Player {
       );
       this.enterVertAir(
         input.jumpReleased || this.jumpBufferT > 0 || this.vertLaunchT > 0,
+        previousGroundHit,
       );
       // (no woosh here: this fires on EVERY vert-air entry, so pumping a pipe
       // spammed it into a wind tunnel. The sparks carry the moment.)
@@ -9424,6 +9443,7 @@ export class Player {
       // Approach angle decides straight-in vs a sideways gap (see enterVertAir).
       this.enterVertAir(
         input.jumpReleased || this.jumpBufferT > 0 || this.vertLaunchT > 0,
+        previousGroundHit,
       );
       // (same spam rule as the crest pop: no per-entry woosh)
       this.emitSparks(5, 0xfff3d0, 1.2);
@@ -9522,6 +9542,7 @@ export class Player {
       ) {
         this.enterVertAir(
           input.jumpReleased || this.jumpBufferT > 0 || this.vertLaunchT > 0,
+          previousGroundHit,
         );
         // (same spam rule: vert-air entries are silent, the ride is the sound)
       }
@@ -9633,6 +9654,13 @@ export class Player {
 
 
 
+  /** Abandon Ship — the mounted air eject, and a vert air's board-throwing
+   * third release — is a course move. Park skating and competitions keep the
+   * rider on the board; a fresh X there stays an ordinary skate input. */
+  private get boardAbandonAllowed(): boolean {
+    return this.runLevel?.skatepark !== true && !this.competitionMode;
+  }
+
   private tickEmergencyBoardEject(dt: number, input: Input): boolean {
     // Both spring modes share the fresh press/release air jump. Ordinary
     // board ollies retain their existing Emergency Eject gesture.
@@ -9640,6 +9668,7 @@ export class Player {
     const eligible =
       this.state === 'air' &&
       (springAir || (this.boardOllieAir && this.freeSkate && this.airFromSkate && this.airGrav === 'board')) &&
+      (!this.freeSkate || this.boardAbandonAllowed) && // a park keeps the rider on the board
       !this.emergencyEjectUsed &&
       !this.vertAir &&
       !this.pipeHang &&
@@ -9955,7 +9984,7 @@ export class Player {
     // the stick drifts you along the coping — never away from the wall.
     // Non-pipe hangs first RE-AIM that plane at whatever the wall feeler
     // finds, so curved walls and bowl corners carry the hang around with them.
-    if (this.vertAir && !this.hangPipe && !this.pipeHang) this.trackVertWall(level, dt);
+    if (this.vertAir && !this.hangPipe && !this.pipeHang && !this.parkWallGlue) this.trackVertWall(level, dt);
     if (this.pinSideOnHang()) this.stepSideOnCarry(level);
     if (this.vertAir) {
       // BALLISTIC VERT (THPS): the air is free flight. The launch already did
@@ -10052,6 +10081,11 @@ export class Player {
         this.vertNormal.set(plane.nx,0,plane.nz);
         this.vertAnchor.set(plane.x,plane.y,plane.z);
         this.pos.x=plane.x+plane.nx*.12;this.pos.z=plane.z+plane.nz*.12;
+      }else if(!this.authoredCopingLock){
+        // A skatepark coping that runs out ends the glue, never the air: the
+        // hang flies on along its last plane, as park airs off the end of a
+        // vert always have (and stays clear of that coping's own rail).
+        this.lockedCoping=null;
       }else{
         // Only a real longitudinal end releases the authored hang. Preserve
         // its existing tangent momentum; never launch across the outer wall.
@@ -10060,7 +10094,7 @@ export class Player {
         this.axisL.set(this.axisF.z,0,-this.axisF.x);this.speed=Math.abs(speed);
         this.vertAir=this.pipeHang=false;this.vertLatVel=0;this.airMomentum=true;this.lockedCoping=null;
       }
-    }
+    }else if(this.vertAir&&this.parkWallGlue)this.glueParkVertWall(level,dt);
 
     // On-foot pancake slam requires a fresh Circle press. A held crouch
     // remains a crouch-jump; every skating air keeps Circle for grabs.
@@ -11175,8 +11209,52 @@ export class Player {
     }
   }
 
-  private enterVertAir(launch: boolean): void {
+  // PARK WALL GLUE: a park hang off an authored vert mesh (no coping polyline
+  // to lock to) re-finds its wall each step at the remembered lip height and
+  // re-seats the rider just off the face, re-aiming the hang plane with it.
+  // The conserved coping drift is a speed along that plane, so it bends round
+  // a curved pool with the wall instead of running off on the launch tangent.
+  // This is the park vert tracker from before one board physics served every
+  // venue, now on the shared hang. Losing the wall (a break in the coping, a
+  // roll-in, a corner turned too hard) ends the glue, never the air.
+  private glueParkVertWall(level: Level, dt: number): void {
+    const n = this.vertNormal;
+    VERT_RAY_D.set(-n.x, 0, -n.z);
+    for (const dy of PARK_WALL_GLUE_STEPS) {
+      VERT_RAY_O.set(this.pos.x + n.x * PARK_WALL_GLUE.reach, this.vertAnchor.y + dy,
+        this.pos.z + n.z * PARK_WALL_GLUE.reach);
+      this.raycaster.set(VERT_RAY_O, VERT_RAY_D);
+      this.raycaster.far = PARK_WALL_GLUE.reach * 2;
+      const contact = this.raycaster.intersectObjects(level.groundMeshes, false)
+        .find(h => h.face && h.object.userData.vert === true && !h.object.userData.halfpipe);
+      if (!contact) continue;
+      const normal = meshContactNormal(contact);
+      if (normal.dot(VERT_RAY_D) > 0) normal.negate(); // double-sided: the face toward the rider
+      if (normal.y > PARK_WALL_GLUE.steepNormalY) continue;
+      normal.y = 0;
+      if (normal.lengthSq() < 1e-8) continue;
+      normal.normalize();
+      if (normal.dot(n) < PARK_WALL_GLUE.maxTurnDot) continue;
+      const x = contact.point.x + normal.x * PARK_WALL_GLUE.clearance;
+      const z = contact.point.z + normal.z * PARK_WALL_GLUE.clearance;
+      // An inset roll-in is a break in the coping, not a curve to jump across.
+      if (contact.object.userData.smoothCollision === true &&
+          Math.hypot(x - this.pos.x, z - this.pos.z) > 0.12 + Math.abs(this.vertLatVel) * dt) continue;
+      this.vertNormal.copy(normal);
+      this.vertAnchor.copy(contact.point);
+      this.pos.x = x;
+      this.pos.z = z;
+      return;
+    }
+    this.parkWallGlue = false;
+  }
+
+  /** `wall` is the vert face the rider was riding when the hang began. The
+   * lip can hand groundHit on to a separate surface past the coping. */
+  private enterVertAir(launch: boolean, wall: GroundHit | null = this.groundHit): void {
     this.lockedCoping=null;
+    this.authoredCopingLock=false;
+    this.parkWallGlue=false;
     this.vertLaunchT = 0;
     this.jumpBufferT = 0;
     this.vertTracked = false;
@@ -11203,10 +11281,17 @@ export class Player {
       return; // degenerate lip: plain air
     }
     this.vertNormal.divideScalar(nl);
-    if(this.groundHit?.mesh?.userData.hangLock){
-      const copings=this.groundHit.mesh.userData.vertCopings as THREE.Vector3[][]|undefined;
-      if(copings)this.lockedCoping=nearestCoping(copings,this.pos,this.vertNormal);
+    // Hang time that keeps to its coping, bends included: an authored hangLock,
+    // which every skatepark vertramp carries unless it opts out.
+    const copingMesh=[this.groundHit?.mesh,wall?.mesh].find(mesh=>mesh?.userData.copingHang&&mesh.userData.vertCopings);
+    if(copingMesh){
+      this.lockedCoping=nearestCoping(copingMesh.userData.vertCopings as THREE.Vector3[][],this.pos,this.vertNormal);
+      this.authoredCopingLock=copingMesh.userData.hangLock===true;
     }
+    // A park pool authored as a plain mesh has no coping polyline. Its hang
+    // re-finds the wall every step instead (glueParkVertWall).
+    else if(this.runLevel?.skatepark&&[this.groundHit,wall].some(hit=>hit?.vert===true&&hit.mesh?.userData.authoredVertMesh===true))
+      this.parkWallGlue=true;
     // decompose the entry heading into into-wall vs along-the-coping. `along`
     // is the sideways fraction (0 = dead head-on, ±1 = skimming the coping).
     const tx = -this.vertNormal.z; // coping tangent
@@ -13015,6 +13100,7 @@ export class Player {
     this.pipeHang = false;
     this.hangPipe = null;
     this.lockedCoping = null;
+    this.parkWallGlue = false;
     this.vertLatVel = 0;
     this.vertGravT = TUNING.vertGravityBlend; // ease from vert gravity onto the street arc
     this.airFromSkate = true;
@@ -15350,7 +15436,7 @@ export class Player {
       this.airFromSkate=true;this.bail(false,entrySpeed,'trip',entrySpeed);
       if(this.grindRail)this.railLeft();this.grindRail=null;this.grindRun=null;this.grindCrate=null;
       this.wallriding=false;this.wallPath=null;this.vertAir=this.pipeHang=this.vertTracked=false;
-      this.hangPipe=null;this.lockedCoping=null;this.vertLatVel=0;this.pipeEndFly=false;this.rollOffT=0;
+      this.hangPipe=null;this.lockedCoping=null;this.parkWallGlue=false;this.vertLatVel=0;this.pipeEndFly=false;this.rollOffT=0;
       this.axisF.copy(zone.forward);this.axisL.set(this.axisF.z,0,-this.axisF.x);
       this.speed=this.lowObstacleTripCarry(entrySpeed);this.vVel=this.lowObstacleTripLaunch(entrySpeed);
       this.state='air';this.grounded=false;this.airFromSkate=false;this.airGrav='board';this.airMomentum=true;
@@ -15693,7 +15779,9 @@ export class Player {
       // A descending ordinary wood-family crate meeting the head from above
       // is a real, nonfatal headbutt: it breaks once. Arrow/explosive crates
       // retain their typed rules, while the metal family above stays fatal or
-      // protection-absorbed. Rising and side/lower contacts cannot enter.
+      // protection-absorbed. Rising and side/lower contacts cannot enter, and
+      // neither can a crate dropping down the stack BESIDE the body: only one
+      // coming down over the body's own column lands on the head.
       if (
         !c.metal &&
         !c.metalBounce &&
@@ -15706,7 +15794,8 @@ export class Player {
         c.fallVel !== undefined &&
         c.fallVel > 0 &&
         c.box.min.y > this.pos.y + this.hitboxHalf.y &&
-        crateTouch
+        crateTouch &&
+        this.bodyUnderBox(c.box, CRATE_BONK_MARGIN)
       ) {
         this.smashCrate(level, c);
         this.vVel = Math.min(this.vVel, 2);
@@ -16509,7 +16598,7 @@ export class Player {
           this.state = 'air';
           this.grounded = false;
           this.bounceRefresh();
-        } else if (this.isBonking(cp.box)) {
+        } else if (this.isBonking(cp.box, level)) {
           this.bankCheckpoint(level, cp);
           this.vVel = Math.min(this.vVel, 2);
         } else if (ridingWithDirection || Math.abs(this.speed) >= TUNING.smashSpeed) {
@@ -17622,7 +17711,7 @@ export class Player {
           faces.push({ crate: c, index, face: c.box.max.y, distance: dx * dx + dz * dz });
         }
       } else {
-        if ((solid?this.playerBox:this.crateBodyBox).intersectsBox(c.box) && this.isBonking(c.box,!solid))
+        if ((solid?this.playerBox:this.crateBodyBox).intersectsBox(c.box) && this.isBonking(c.box,level,!solid))
           faces.push({ crate: c, index, face: c.box.min.y, distance: 0 });
       }
     }
@@ -17650,20 +17739,34 @@ export class Player {
   }
 
   // Rising and our head is at the target's bottom face = a headbutt from below.
-  private isBonking(box: THREE.Box3, silhouette=true): boolean {
+  // The posed silhouette decides how HIGH the head reaches (a big head bonks
+  // sooner), but only the body's own column decides whether it is UNDER the
+  // box: a hand, an arm or a board brushing a stack's side from beside it is
+  // not. Nor can the head reach a box that rests on something — the deck or
+  // plank between them is what it meets.
+  private isBonking(box: THREE.Box3, level: Level, silhouette=true): boolean {
     if (this.isBailing || this.state !== 'air' || this.vVel <= 0) return false;
     const currentHead = silhouette?this.crateBodyBox.max.y:this.pos.y+this.hitboxHalf.y*2;
     const previousHead = !silhouette||this.previousCharacterBounds.isEmpty()
       ?currentHead+this.prevPos.y-this.pos.y:this.previousCharacterBounds.max.y;
     if (currentHead < box.min.y || previousHead > box.min.y + 0.75)
       return false;
-    if(!silhouette)return this.pos.x>=box.min.x&&this.pos.x<=box.max.x&&this.pos.z>=box.min.z&&this.pos.z<=box.max.z;
-    return (
-      this.crateBodyBox.max.x >= box.min.x &&
-      this.crateBodyBox.min.x <= box.max.x &&
-      this.crateBodyBox.max.z >= box.min.z &&
-      this.crateBodyBox.min.z <= box.max.z
-    );
+    if (!this.bodyUnderBox(box, silhouette ? CRATE_BONK_MARGIN : 0)) return false;
+    const top = this.pos.y + this.hitboxHalf.y * 2, gap = box.min.y - top;
+    if (gap > 0.02) {
+      BONK_RAY_O.set(this.pos.x, top, this.pos.z);
+      this.raycaster.set(BONK_RAY_O, VERT_UP);
+      this.raycaster.far = gap - 0.01;
+      if (this.raycaster.intersectObjects(level.groundMeshes, false).length) return false;
+    }
+    return true;
+  }
+
+  /** The body's own column (not its posed limbs) stands within this box's
+   * footprint, allowing `margin` past each edge. */
+  private bodyUnderBox(box: THREE.Box3, margin: number): boolean {
+    return this.pos.x >= box.min.x - margin && this.pos.x <= box.max.x + margin &&
+      this.pos.z >= box.min.z - margin && this.pos.z <= box.max.z + margin;
   }
 
   private isCenteredFallingMetalContact(box: THREE.Box3): boolean {

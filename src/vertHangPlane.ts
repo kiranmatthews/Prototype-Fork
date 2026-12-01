@@ -4,6 +4,11 @@ import * as THREE from 'three';
  * or falling rider must retain its independently integrated vertical motion. */
 export function copingPlane(points:readonly THREE.Vector3[],position:Readonly<THREE.Vector3>,normal:Readonly<THREE.Vector3>){
   let best=Infinity,result:null|{x:number;y:number;z:number;nx:number;nz:number;ended:boolean}=null;
+  // A closed coping (a bowl rim, a looped river) has no end to release a hang
+  // at. Its seam is an ordinary vertex: outside that corner the first and last
+  // segments tie, and the first one's clamped start must not read as an end.
+  const first=points[0],last=points[points.length-1];
+  const closed=points.length>2&&(first.x-last.x)**2+(first.z-last.z)**2<1e-6;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,length2=dx*dx+dz*dz;
     if(length2<1e-8)continue;
@@ -12,7 +17,7 @@ export function copingPlane(points:readonly THREE.Vector3[],position:Readonly<TH
     if(d>=best)continue;
     best=d;const length=Math.sqrt(length2),sign=(-dz*normal.x+dx*normal.z)>=0?1:-1;
     result={x,y:a.y+(b.y-a.y)*t,z,nx:-dz/length*sign,nz:dx/length*sign,
-      ended:(i===1&&raw*length<-.005)||(i===points.length-1&&(raw-1)*length>.005)};
+      ended:!closed&&((i===1&&raw*length<-.005)||(i===points.length-1&&(raw-1)*length>.005))};
   }
   return result;
 }
