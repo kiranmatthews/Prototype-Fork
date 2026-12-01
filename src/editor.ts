@@ -516,6 +516,10 @@ const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
     manyDots(x);
   },
 };
+/** Scenery the add panel and the kind dropdown no longer offer: the carved block statue. One already
+ * in an older saved level still draws and still edits; nothing new is made from it. */
+const RETIRED_DECOR = new Set<DecorKind>(["idol"]);
+
 // What a freshly dropped prop looks like: the same numbers the hand-coded
 // levels plant with, so a new one matches the ones already standing there.
 const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
@@ -960,84 +964,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         },
         make: (at) => ({ t: "pit", p: [at.x, at.y, at.z], s: [6, 1, 6] }),
       },
-      {
-        label: "rock",
-        icon: (x) => {
-          x.fillStyle = "#8d8678";
-          x.beginPath();
-          x.moveTo(4, 14);
-          x.lineTo(2, 9);
-          x.lineTo(7, 4);
-          x.lineTo(13, 5);
-          x.lineTo(16, 10);
-          x.lineTo(13, 14);
-          x.closePath();
-          x.fill();
-          x.fillStyle = "#a49c8c";
-          x.beginPath();
-          x.moveTo(7, 4);
-          x.lineTo(13, 5);
-          x.lineTo(10, 9);
-          x.closePath();
-          x.fill();
-        },
-        make: (at) => ({
-          t: "rock",
-          p: [at.x, at.y + 1, at.z],
-          s: [3, 2, 3],
-          seed: Math.floor(Math.random() * 1e6),
-        }),
-      },
-      {
-        label: "boulder",
-        icon: (x) => {
-          x.fillStyle = "#8d8678";
-          x.beginPath();
-          x.arc(9, 10, 7, 0, 7);
-          x.fill();
-          x.fillStyle = "#a49c8c";
-          x.beginPath();
-          x.moveTo(5, 6);
-          x.lineTo(12, 4);
-          x.lineTo(13, 9);
-          x.lineTo(6, 10);
-          x.closePath();
-          x.fill();
-        },
-        make: (at) => ({
-          t: "rock",
-          p: [at.x, at.y + 2, at.z],
-          s: [5.5, 4, 5.5],
-          seed: Math.floor(Math.random() * 1e6),
-        }),
-      },
-      {
-        label: "spire",
-        icon: (x) => {
-          x.fillStyle = "#8d8678";
-          x.beginPath();
-          x.moveTo(9, 2);
-          x.lineTo(13, 12);
-          x.lineTo(12, 16);
-          x.lineTo(6, 16);
-          x.lineTo(5, 11);
-          x.closePath();
-          x.fill();
-          x.fillStyle = "#6e685c";
-          x.beginPath();
-          x.moveTo(9, 2);
-          x.lineTo(13, 12);
-          x.lineTo(10, 14);
-          x.closePath();
-          x.fill();
-        },
-        make: (at) => ({
-          t: "rock",
-          p: [at.x, at.y + 3, at.z],
-          s: [2.5, 6, 2.5],
-          seed: Math.floor(Math.random() * 1e6),
-        }),
-      },
+      // (No rock, boulder or spire: the faceted boulder is no longer offered. The sand and sandstone
+      // outcrops already placed in levels still select, edit and save.)
     ],
   },
   {
@@ -1983,10 +1911,10 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
   },
   {
     title: "SCENERY",
-    // Built straight off DECOR_KINDS, so a prop added to the game shows up in
+    // Built straight off DECOR_KINDS (less RETIRED_DECOR), so a prop added to the game shows up in
     // the add panel the same day. Defaults match what the hand-coded levels
     // plant, so dropping one in looks like the ones already there.
-    items: DECOR_KINDS.map((k) => ({
+    items: DECOR_KINDS.filter((k) => !RETIRED_DECOR.has(k)).map((k) => ({
       label: DECOR_LABELS[k],
       icon: DECOR_ICONS[k],
       make: (at: { x: number; y: number; z: number }) => ({
@@ -9290,6 +9218,7 @@ export class Editor {
       const kindSel = document.createElement("select");
       kindSel.className = "ed-select";
       for (const k of DECOR_KINDS) {
+        if (RETIRED_DECOR.has(k) && (c.dkind ?? "fern") !== k) continue; // offered only to the one it already is
         const o = document.createElement("option");
         o.value = k;
         o.textContent = DECOR_LABELS[k];

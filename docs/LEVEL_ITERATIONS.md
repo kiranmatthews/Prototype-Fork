@@ -15262,3 +15262,24 @@ The original overhaul took about 16 minutes to its first playable two-step recov
 A failed manual now carries the rider along the original line as the board slips away. The falling-side knee folds first, the free leg trails, and a loaded palm gives at the elbow. Supported recovery starts when the rider has tipped and slowed enough to rise. Severe knocks retain the longer supported settle.
 
 The first production build was playable about 17 minutes after the prompt. Across six matched rear-manual trials, control returned on tick 65, compared with ticks 83–87 on the previous release. The tests exercised both stances, different headings, hard wall and floor contacts, and the two-step catch at walking speed. [Measurements and reference compatibility](RAGDOLL_CONTROL_STUDY.md)
+
+## 1 December 2026 — The editor no longer offers the rock or the carved statue
+
+About 13 minutes from the request to the native Chrome check (14:29–14:42 NZDT).
+
+- **Gone from the add panel:** its `rock`, `boulder` and `spire` presets (all three made the faceted `rock`
+  boulder), and the carved block statue from SCENERY. The decor kind dropdown no longer offers the statue
+  either, except to a statue already in an older saved level, which still draws and still edits.
+- **Kept, as asked:** the sand rocks. The waterpark's sand outcrops (and Cave Collapse's sandstone) still load,
+  select and edit: their inspector, resize handles, texture, colour and rotation are untouched. So are the
+  rolling-stone hazard (the `boulder` under HAZARDS & THINGS) and the prop library's `boulder (library)`.
+
+Checks:
+- `test-editor-ux`, `test-editor-current-components` and `test-editor-motion-transforms` (42 of 42, including
+  the rock rotate/resize cases): pass.
+- `npm run build`: pass.
+- Browser, the built page at MAX/native, editor open: no `rock`, `spire` or `carved idol` in any section of the
+  add panel; the only `boulder` left is the rolling stone under HAZARDS & THINGS. A waterpark "Hillside rock
+  outcrop" (`tex: 'sand'`) selects and shows its width, height and depth; the kind dropdown on Side Platform
+  Lab's log lists 620 kinds without the statue. No console errors.
+- The full suite was not run (not asked for).
