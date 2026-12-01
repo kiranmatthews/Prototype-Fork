@@ -47,7 +47,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         old = new THREE.Vector3();
       const hip = new THREE.Vector3(), lastHip = new THREE.Vector3();
       const shoulder = new THREE.Vector3(), other = new THREE.Vector3();
-      let peakAirInclination = 0, riseTravel = 0, halfSecondLean = 0;
+      let peakAirInclination = 0, riseTravel = 0, halfSecondLean = 0, tippedAt = -1;
       const riseStart = new THREE.Vector3();
       let lastStairHeight;
       for (let frame = 0; frame < 420; frame++) {
@@ -61,12 +61,14 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
             assert.ok(hip.distanceTo(lastHip) < .6, 'Visible pelvis jumped during recovery: ' + name);
           }
           lastHip.copy(hip);
-          if (begin >= 0 && (name === 'flick' && frame - begin < 74 || name === 'rolling' && frame - begin === 30)) {
+          if (begin >= 0 && (name === 'flick' && frame - begin < 74 || name === 'rolling' && frame - begin <= 60)) {
             bones[2].getWorldPosition(shoulder).lerp(bones[5].getWorldPosition(other), .5);
             shoulder.sub(hip).normalize();
             const angle = Math.acos(THREE.MathUtils.clamp(shoulder.y, -1, 1));
-            if (name === 'rolling') halfSecondLean = angle;
-            else peakAirInclination = Math.max(peakAirInclination, angle);
+            if (name === 'rolling') {
+              if (frame - begin === 30) halfSecondLean = angle;
+              if (tippedAt < 0 && angle > THREE.MathUtils.degToRad(64)) tippedAt = frame - begin;
+            } else peakAirInclination = Math.max(peakAirInclination, angle);
           }
           if (p.isBailing && p.bailRecoverT >= 0 && recovery < 0) riseStart.copy(pos);
           if (recovery >= 0) riseTravel = Math.hypot(pos.x - riseStart.x, pos.z - riseStart.z);
@@ -146,6 +148,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         states: [...states],
         peakAirInclination,
         halfSecondLean,
+        tippedAt,
         riseTravel,
       });
     }
@@ -172,7 +175,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     const [classic, active] = rows.filter((r) => r.name === name);
     assert.equal(active.begin, classic.begin);
     assert.ok(
-      active.recovery > 15 && active.ticks - active.recovery >= 15 && active.ticks < 165,
+      // (the get-up off the floor is hands down, a press, feet in under him and up: about a second,
+      // where the lever from lying to standing it replaced took under half of one)
+      active.recovery > 15 && active.ticks - active.recovery >= 15 && active.ticks < 195,
       'The manual must complete its fall and supported rise: ' + JSON.stringify(active),
     );
     assert.ok(active.parts >= 15 && active.joints === active.parts - 1);
@@ -191,8 +196,13 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     half.travel > 1.65 && half.speed > 1.2 && half.height < roll.trajectory[0].height * 0.65,
     JSON.stringify(roll),
   );
-  assert.ok(roll.halfSecondLean > THREE.MathUtils.degToRad(64) && roll.halfSecondLean < THREE.MathUtils.degToRad(110),
-    'Rolling shoulders and hips must have tipped over by 0.5 s: ' + THREE.MathUtils.radToDeg(roll.halfSecondLean));
+  // His hips no longer fold backwards, so his legs cannot trail far behind his trunk as it goes
+  // over: it tips a little later than it did, and when depends on the stance he is released in
+  // (41 to 85 degrees at 0.5 s over ten starting moments; past 64 by 0.43 to 0.75 s). What is
+  // held is that he does go over, soon, and has not gone on round by 0.5 s.
+  assert.ok(roll.tippedAt >= 0 && roll.tippedAt <= 50 && roll.halfSecondLean < THREE.MathUtils.degToRad(110),
+    `Rolling shoulders and hips must tip over within 0.83 s (tick ${roll.tippedAt}), and not past flat by 0.5 s: ` +
+    THREE.MathUtils.radToDeg(roll.halfSecondLean));
   assert.ok(roll.recovery > 30 && roll.states.includes('roll'), JSON.stringify(roll));
   assert.ok(roll.riseTravel < .4, 'Neutral get-up accelerated across the floor: ' + roll.riseTravel);
   assert.ok(air.peakAirInclination > Math.PI * .76, 'The measured airborne release lost its backward rotation');

@@ -1,5 +1,46 @@
 # Skater balance, impacts and recovery
 
+## Joints that bend one way, and a get-up in beats, 2 December 2026
+
+Two faults in the articulated skater were plain at normal speed: limbs bent the wrong way, and the rise from
+the floor swung the body from lying to standing as one stiff piece. Both are fixed in the New (default) mode;
+Classic is untouched.
+
+### Joints
+
+| Joint | Before | Now |
+| --- | --- | --- |
+| Hip | a round cone of 95° about wherever the thigh pointed at release: as far behind him as in front | a cone that belongs to the pelvis: 120° forward of standing, 20° back; its swing out to the side (50°) and in across the other leg (29°) and its turn about the thigh's own length (34° each way) each have a stop of their own |
+| Shoulder | a round cone of 142° about the arm's direction at release | a cone that belongs to the chest, centred out to the side, forward and down: straight up and straight down are in it, through the ribs and across the back are not; 75° of turn each way |
+| Knee, elbow | the hinge's direction was read off the pose at release, so a limb released straight, or reading as folded a few degrees backwards, got a mirrored hinge and bent the wrong way for the whole fall | a clearly bent limb (20° or more) still shows its own hinge; a straight one takes the body's (a heel goes back to the seat, a hand comes up to the chest), and the pose's bend is measured about that with its sign |
+
+A limb released outside its joint's range (a leg kicked out in a trick) is brought inside it at 5.5 rad/s, not
+at once. Through all eleven lab incidents the hips now stay within 22° behind the body and 123° in front of
+it, 52° out and 30° in; they reached 95° behind it before.
+
+### The get-up
+
+The rise was a blend: the whole body turned from its landed orientation to upright while the limbs faded to
+the standing pose, in 0.43 to 0.68 s. It is now staged, in 0.55 s (already on his knees or his seat) to 1.1 s
+(flat on the floor), and the mash still shortens it:
+
+- **Face down:** both palms go down beside the chest; he presses his chest up off them; his feet come in under
+  his hips; he comes off his hands onto his feet, and stands.
+- **Face up:** his heels draw in; he sits up off a hand posted behind each hip; he rocks forward over his
+  feet, and stands.
+- **On his knees or his seat:** his feet come under him and he stands.
+
+He comes up facing along the body as it lay, and turns to where the game faces him as he stands. His trunk's
+lean and his hips' height follow a keyed curve for each of the three; each foot is held where it landed and
+then brought in under him to where the standing pose has it, and each palm is held on the floor while it bears
+weight, by two-bone IK solved after the pose. The game's own crouch, press and stride layer (`BailGetUpPose`)
+still bends his back, head and limbs through it, with its editable squash and stretch. The timing table is
+`RISE` in `src/character/skaterRagdollRig.ts`.
+
+`npm run check:skater-bails` holds the fall and the rise; its bound on a manual's whole spill moved from 165
+to 195 ticks for the longer get-up, and the rolling release is now held to tipping over within 0.83 s rather
+than to an angle at exactly 0.5 s (the angle there runs from 41° to 85° with the stance he is released in).
+
 ## Skater motion revision, 1 December 2026
 
 The [rolling release](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=rolling) and [airborne flip](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=flick) open at 1×. **Classic** selects the original bail system. **New** runs the revised controller used in the game. Replay either incident, then switch physics to repeat the same approach. Free skate also accepts ordinary controls.

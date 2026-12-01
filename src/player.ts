@@ -6188,7 +6188,9 @@ export class Player {
       const articulated = this.articulated?.active ? this.articulated.body : null;
       if (articulated && this.bailRecoverT < 0) {
         const laidOut = 1 - THREE.MathUtils.smoothstep(articulated.sense.upright, .1, .85);
-        this.bailRecoverDuration = .43 + .19 * laidOut + .06 * THREE.MathUtils.smoothstep(this.bailSeverity, 12, 38);
+        // Off the floor it is hands down, a press, feet in under him, and up: about a second.
+        // (A lever from lying to standing fitted in under half of one, and looked it.)
+        this.bailRecoverDuration = .55 + .50 * laidOut + .06 * THREE.MathUtils.smoothstep(this.bailSeverity, 12, 38);
       }
       const recoverDuration = Math.max(0.05, this.bailRecoverDuration);
       // A recovery is a supported roll, never a mid-air animation.

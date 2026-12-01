@@ -11,6 +11,78 @@ import { BODY_PARTS, SkaterRagdoll, type FallDirection } from './skaterRagdoll';
 const boneOrder = [0, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
 const loadedPart = [0, 6, 3, 7, 4, 12, 9, 13, 10] as const;
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+const X_AXIS = new Vector3(1, 0, 0);
+const smooth = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+/** One smooth curve through keyed values: a monotone Hermite, so a key is passed through and never stopped at. */
+function through(at: readonly number[], values: readonly number[], t: number): number {
+  let i = 0;
+  while (i < at.length - 2 && t > at[i + 1]) i++;
+  const span = at[i + 1] - at[i];
+  const u = clamp((t - at[i]) / span, 0, 1);
+  const slope = (k: number) => {
+    if (k === 0 || k === at.length - 1) return 0;
+    const a = (values[k] - values[k - 1]) / (at[k] - at[k - 1]);
+    const b = (values[k + 1] - values[k]) / (at[k + 1] - at[k]);
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  return (2 * u * u * u - 3 * u * u + 1) * values[i] + (u * u * u - 2 * u * u + u) * span * slope(i) +
+    (-2 * u * u * u + 3 * u * u) * values[i + 1] + (u * u * u - u * u) * span * slope(i + 1);
+}
+
+/**
+ * GETTING UP. He does not swing from lying to standing as one piece: he gets up the way a body
+ * does, in beats, and each beat is a time in the rise (0..1).
+ *  - face down: both palms go down beside the chest, he presses his chest up off them, his feet
+ *    come in under his hips, he comes off his hands onto his feet, and stands;
+ *  - face up: his heels draw in, he sits up off a hand posted behind each hip, rocks forward over
+ *    his feet, and stands;
+ *  - already on his knees or his seat: his feet come under him and he stands.
+ * The game's own crouch, press and stride pose (BailGetUpPose) bends his back, his head and his
+ * limbs through it; this places his trunk, and holds his hands and his feet on the floor.
+ */
+type RiseMode = 'prone' | 'supine' | 'crouch';
+const RISE = {
+  /** Lying more laid out than this (0 upright .. 1 flat) is a get-up off the floor. */
+  laidOut: 0.35,
+  /** The chest facing the floor less squarely than this is a get-up from his back. */
+  faceUp: 0.3,
+  /** The landed pose is levelled (a roll off his side onto his front or his back) by this time. */
+  level: 0.28,
+  /** His limbs have left the fallen pose for the get-up's by this time. */
+  limbs: 0.3,
+  /** He turns to where the game faces him from this time on, as he stands. */
+  turn: 0.62,
+  prone: {
+    at: [0, 0.14, 0.34, 0.5, 0.7, 1],
+    /** The trunk's lean from upright (radians), after the lean he landed in. */
+    pitch: [1.05, 0.78, 0.42, 0],
+    /** His hips over the floor, as a share of where they stand; after the height they landed at. */
+    hips: [0.4, 0.46, 0.7, 1],
+    hands: [0.09, 0.17, 0.5, 0.6],
+    feet: [0.3, 0.5],
+    lift: 0.16,
+    travel: [0.22, 0.52],
+  },
+  supine: {
+    at: [0, 0.1, 0.36, 0.56, 0.74, 1],
+    // (the game's own gather curls his back over his knees as well: with more lean than this in
+    // the trunk too, his head went to the floor between them)
+    pitch: [-0.62, 0.2, 0.15, 0],
+    hips: [0, 0.5, 0.76, 1],
+    hands: [0.1, 0.18, 0.5, 0.6],
+    feet: [0.08, 0.4],
+    lift: 0,
+    travel: [0.36, 0.58],
+  },
+  crouch: { feet: [0, 0.36], lift: 0.08, travel: [0.05, 0.5] },
+  /** The second foot follows the first by this much of the rise: nothing is done by both sides at once. */
+  stagger: 0.045,
+  /** Feet are held from here (after the limbs have left the fallen pose) to here (the standing pose's own soles). */
+  hold: [0.05, 0.15, 0.94, 1],
+} as const;
 
 /** Boundary between articulated world points and the existing editable rig.
  * The rig supplies limb lengths, entry twist and proportions at each release. */
@@ -19,26 +91,39 @@ export class SkaterRagdollRig {
   readonly orientation = new Quaternion();
   readonly angularVelocity = new Vector3();
   private readonly riseOrientation = new Quaternion();
-  private readonly uprightTarget = new Quaternion();
   private readonly riseNormal = new Vector3(0, 1, 0);
-  private readonly tiltToStand = new Quaternion();
   private readonly riseTrunk = new Vector3();
-  private readonly trunkSwing = new Quaternion();
-  private readonly authoredTrunk = new Vector3();
   private prone = 0;
   private readonly headingTurn = new Quaternion();
-  private riseYaw = 0;
-  private riseTargetSet = false;
   private remainingLimbBlend = 1;
   private readonly riseHip = new Vector3();
   private readonly riseTarget = new Vector3();
-  private readonly palmPlant = new Vector3();
-  private readonly solePlant = new Vector3();
-  private readonly trailPlant = new Vector3();
-  private palm = -1;
-  private sole = -1;
-  private trail = -1;
   private readonly before = new Quaternion();
+  // ---- the get-up (see RISE)
+  private riseMode: RiseMode = 'crouch';
+  private risePitch = 0; // the trunk's lean when the rise began: + onto his front, - onto his back
+  private riseHipHeight = 0; // his hips over the floor then
+  private riseReach = 1; // where his hips stand over the floor: the get-up's unit of length
+  private readonly riseKeys = [0, 0, 0, 0, 0, 0];
+  private riseFloor: BailSurface | null = null;
+  private readonly riseForward = new Vector3(0, 0, 1); // the way he will face as he comes up: along the body as it lies
+  private readonly riseResidual = new Quaternion(); // what the landed pose differs by from lying square along it
+  private readonly riseFrame = new Quaternion(); // upright, facing the way he faces now
+  private readonly riseBody = new Quaternion(); // the trunk, in the world, now
+  private readonly riseRoot = new Vector3();
+  private readonly footFrom = [new Vector3(), new Vector3()]; // each ankle where it landed, from the root
+  private readonly footTo = [new Vector3(), new Vector3()]; // ...and where it stands, in the standing frame
+  private readonly footGoal = [new Vector3(), new Vector3()]; // ...and where it is held now, in the world
+  private readonly footWeight = [0, 0];
+  private readonly footTurn = [0, 0];
+  private readonly footLanded = [new Quaternion(), new Quaternion()]; // each foot as it landed, in the world
+  private readonly footStood = [new Quaternion(), new Quaternion()]; // ...and as it stands, in the standing frame
+  private readonly handGoal = [new Vector3(), new Vector3()]; // each palm on the floor, from the root
+  private handsDown = false;
+  private handWeight = 0;
+  private readonly basisX = new Vector3();
+  private readonly basisZ = new Vector3();
+  private readonly swing = new Quaternion();
   readonly deformations: Record<string, number> = {};
   active = false;
   posedPhysics = false;
@@ -308,6 +393,26 @@ export class SkaterRagdollRig {
     return this.deformations;
   }
 
+  /** The floor's height under a point: the surface the rise began on, or its plane where that has ended. */
+  private floorAt(x: number, z: number, root: Vector3): number {
+    const floor = this.riseFloor;
+    if (!floor) return root.y;
+    const n = floor.normal;
+    const predicted = floor.y - ((x - root.x) * n.x + (z - root.z) * n.z) / n.y;
+    const y = bailSurfaceHeight(floor, x, predicted, z);
+    return Number.isFinite(y) ? y : predicted;
+  }
+
+  /** Upright on the floor, facing along `forward`. */
+  private facing(forward: Vector3, out: Quaternion): Quaternion {
+    const n = this.riseNormal;
+    this.basisZ.copy(forward).addScaledVector(n, -forward.dot(n));
+    if (this.basisZ.lengthSq() < 1e-6) this.basisZ.set(0, 0, 1).addScaledVector(n, -n.z);
+    this.basisZ.normalize();
+    this.basisX.crossVectors(n, this.basisZ).normalize();
+    return out.setFromRotationMatrix(this.frame.makeBasis(this.basisX, n, this.basisZ));
+  }
+
   beginRise(
     joints: readonly (Object3D | null)[],
     rider: Object3D,
@@ -316,82 +421,90 @@ export class SkaterRagdollRig {
   ): void {
     this.riseSamples = 0;
     rider.getWorldQuaternion(this.riseOrientation);
-    this.riseTargetSet = false;
     this.remainingLimbBlend = 1;
     joints.forEach((node, i) => { if (node) this.appliedAngles[i].copy(node.quaternion); });
-    this.riseNormal.copy(floor?.normal ?? Object3D.DEFAULT_UP).normalize();
+    this.riseFloor = floor && floor.normal.y >= 0.45 ? floor : null;
+    const n = this.riseNormal.copy(this.riseFloor?.normal ?? Object3D.DEFAULT_UP).normalize();
     joints[8]!.getWorldPosition(this.riseHip);
-    this.riseHip.lerp(joints[11]!.getWorldPosition(this.mark), 0.5).sub(root);
+    this.riseHip.lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
+    this.riseHipHeight = Math.max(0.04, this.riseHip.y - this.floorAt(this.riseHip.x, this.riseHip.z, root));
+    this.riseHip.sub(root);
     this.riseTrunk.copy(joints[2]!.getWorldPosition(this.from)).lerp(joints[5]!.getWorldPosition(this.to), .5);
     this.riseTrunk.sub(root).sub(this.riseHip).normalize();
-    this.trunkSwing.setFromUnitVectors(this.riseTrunk, this.riseNormal);
-    this.prone = clamp((.78 - this.riseTrunk.dot(this.riseNormal)) / .42, 0, 1);
-    this.palm = this.sole = this.trail = -1;
-    if (!floor || floor.normal.y < 0.45) return;
-    const plant = (ends: number[], target: Vector3, foot: boolean) => {
-      let best = Infinity,
-        chosen = -1;
-      for (const i of ends) {
-        this.markers[i]!.getWorldPosition(this.to);
-        if (foot) {
-          // Gather a knee under the pelvis before asking that foot for support.
-          this.mark.copy(this.riseHip).add(root);
-          this.to.x += (this.mark.x - this.to.x) * 0.42;
-          this.to.z += (this.mark.z - this.to.z) * 0.42;
-        }
-        const n = floor.normal;
-        const predicted = floor.y - ((this.to.x - root.x) * n.x + (this.to.z - root.z) * n.z) / n.y;
-        const y = bailSurfaceHeight(floor, this.to.x, predicted, this.to.z);
-        if (!Number.isFinite(y)) continue;
-        const distance = Math.abs(this.to.y - y);
-        if (distance >= best || (!foot && distance > 0.34)) continue;
-        best = distance;
-        chosen = i;
-        target.set(this.to.x, y + (foot ? 0.035 : 0.065), this.to.z);
-      }
-      return chosen;
-    };
-    this.palm = plant([4, 7], this.palmPlant, false);
-    this.sole = plant([10, 13], this.solePlant, true);
-    if (this.prone > 0 && this.sole >= 0)
-      this.trail = plant([this.sole === 10 ? 13 : 10], this.trailPlant, true);
+    const upright = this.riseTrunk.dot(n);
+    this.prone = clamp((.78 - upright) / .42, 0, 1);
+    // Which way up he lies: his chest to the floor, or his back.
+    const anterior = this.to.set(0, 0, 1).applyQuaternion(this.riseOrientation);
+    const face = anterior.dot(n);
+    this.riseMode = this.prone < RISE.laidOut ? 'crouch' : face < RISE.faceUp ? 'prone' : 'supine';
+    // He comes up facing along the body as it lies: the way his head points off his front, his
+    // feet off his back.
+    this.riseForward.copy(this.riseMode === 'crouch' ? anterior : this.riseTrunk);
+    if (this.riseMode === 'supine') this.riseForward.negate();
+    this.riseForward.addScaledVector(n, -this.riseForward.dot(n));
+    if (this.riseForward.lengthSq() < 0.02) this.riseForward.copy(anterior).addScaledVector(n, -anterior.dot(n));
+    if (this.riseForward.lengthSq() < 0.02) this.riseForward.set(0, 0, 1);
+    this.riseForward.normalize();
+    this.risePitch = Math.acos(clamp(upright, -1, 1)) * (this.riseTrunk.dot(this.riseForward) >= 0 ? 1 : -1);
+    // (lying square along that heading at that lean: what the landed pose differs by is mostly a
+    // roll onto his side, and it is taken out as he gathers himself)
+    this.facing(this.riseForward, this.riseFrame);
+    this.swing.setFromAxisAngle(X_AXIS, this.risePitch);
+    this.riseResidual.copy(this.riseFrame).multiply(this.swing).invert().premultiply(this.riseOrientation);
+    for (let k = 0; k < 2; k++) {
+      const ankle = joints[k ? 13 : 10]!;
+      ankle.getWorldPosition(this.footFrom[k]).sub(root);
+      ankle.getWorldQuaternion(this.footLanded[k]);
+      this.footWeight[k] = 0;
+    }
+    this.handsDown = false;
+    this.handWeight = 0;
   }
 
-  plantRise(joints: readonly (Object3D | null)[], phase: number): void {
-    const blend = (t: number) => {
-      const x = clamp(t, 0, 1);
-      return x * x * (3 - 2 * x);
-    };
-    const plant = (i: number, target: Vector3, weight: number) => {
-      if (i < 0 || weight < 0.002) return;
-      const root = joints[i - 2]!,
-        mid = joints[i - 1]!,
-        end = joints[i]!,
-        effector = this.markers[i]!;
-      mid.getWorldPosition(this.normal);
-      // Keep the outgoing bend plane as the elbow or knee carries weight.
-      root.getWorldPosition(this.from);
-      this.normal.sub(this.from).multiplyScalar(1.5).add(this.from);
+  /** Hold each foot, and each palm while it is down, where the get-up has it. Solved after the
+   * pose and after segment lengths: gameplay never reads it. */
+  plantRise(joints: readonly (Object3D | null)[], _phase: number): void {
+    const reach = this.riseReach;
+    const front = this.normal.set(0, 0, 1).applyQuaternion(this.riseBody);
+    const side = this.basisX.set(1, 0, 0).applyQuaternion(this.riseBody);
+    const top = this.basisZ.set(0, 1, 0).applyQuaternion(this.riseBody);
+    joints[8]!.getWorldPosition(this.mark).lerp(joints[11]!.getWorldPosition(this.to), 0.5);
+    const hipSide = this.mark.dot(side);
+    for (let k = 0; k < 2; k++) {
+      const weight = this.footWeight[k];
+      if (weight < 0.002) continue;
+      const hip = joints[k ? 11 : 8]!, knee = joints[k ? 12 : 9]!, ankle = joints[k ? 13 : 10]!;
+      hip.getWorldPosition(this.from);
+      const out = this.from.dot(side) >= hipSide ? 1 : -1;
+      // A knee points off the front of him: at the floor while he lies on it, ahead of him as he stands.
+      this.to.copy(this.from).addScaledVector(front, 0.9 * reach).addScaledVector(side, out * 0.25 * reach);
       solveTwoBoneIk({
-        root,
-        mid,
-        end,
-        effector,
-        target,
-        pole: this.normal,
-        weight,
-        accountForParentScale: true,
-        tolerance: 0.003,
+        root: hip, mid: knee, end: ankle, effector: ankle, target: this.footGoal[k], pole: this.to,
+        weight, accountForParentScale: true, tolerance: 0.003,
       });
-    };
-    plant(this.palm, this.palmPlant, .91 * blend(phase / .13) * (1 - blend((phase - .33) / .23)));
-    plant(this.trail, this.trailPlant, this.prone * .85 * blend((phase - .1) / .24) *
-      (1 - blend((phase - .46) / .29)));
-    plant(
-      this.sole,
-      this.solePlant,
-      .94 * blend((phase - .10) / .25) * (1 - blend((phase - .72) / .26)),
-    );
+      // The foot itself: as it landed, turning flat and to the front as it comes under him.
+      this.swing.copy(this.riseFrame).multiply(this.footStood[k]);
+      this.turn.copy(this.footLanded[k]).slerp(this.swing, this.footTurn[k]);
+      ankle.parent!.getWorldQuaternion(this.swing).invert();
+      ankle.quaternion.slerp(this.swing.multiply(this.turn), weight);
+    }
+    if (this.handWeight < 0.002) return;
+    joints[2]!.getWorldPosition(this.mark).lerp(joints[5]!.getWorldPosition(this.to), 0.5);
+    const shoulderSide = this.mark.dot(side);
+    for (let i = 0; i < 2; i++) {
+      const shoulder = joints[i ? 5 : 2]!, elbow = joints[i ? 6 : 3]!, wrist = joints[i ? 7 : 4]!;
+      shoulder.getWorldPosition(this.from);
+      const out = this.from.dot(side) >= shoulderSide ? 1 : -1;
+      // Elbows out and back: toward his feet under a press, behind him when he sits up off his hands.
+      this.to.copy(this.from).addScaledVector(side, out * 0.5 * reach)
+        .addScaledVector(top, -(this.riseMode === 'prone' ? 0.35 : 0.15) * reach)
+        .addScaledVector(front, -(this.riseMode === 'prone' ? 0.25 : 0.5) * reach);
+      this.mark.copy(this.handGoal[i]).add(this.riseRoot);
+      solveTwoBoneIk({
+        root: shoulder, mid: elbow, end: wrist, effector: this.markers[i ? 7 : 4]!, target: this.mark, pole: this.to,
+        weight: this.handWeight, accountForParentScale: true, tolerance: 0.003,
+      });
+    }
   }
 
   recordRise(root: Vector3, dt: number): void {
@@ -418,67 +531,21 @@ export class SkaterRagdollRig {
   }
 
   poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3): void {
-    const p = this.body.points;
-    const rising = phase >= 0;
-    const t = clamp(phase, 0, 1);
-    const ease = t * t * (3 - 2 * t);
-    if (rising) {
-      // Keep the landed hip and orientation on the first rise frame. A hand
-      // or knee carries the weight as the torso takes the short arc upright.
-      // Adding another revolution here made an ordinary slip into a headstand.
-      joints[8]!.getWorldPosition(this.riseTarget);
-      this.riseTarget.lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
-      this.authoredTrunk.copy(joints[2]!.getWorldPosition(this.from)).lerp(joints[5]!.getWorldPosition(this.to), .5);
-      this.authoredTrunk.sub(this.riseTarget).normalize();
-      this.to.copy(this.riseHip).add(root);
-      // First roll the rib cage up on its support. The pelvis comes up
-      // later, as the gathered foot starts to bear weight.
-      const lift = clamp((t - .12) / .88, 0, 1);
-      const standHeight = this.riseTarget.y;
-      this.riseTarget.lerp(this.to, 1 - ease);
-      this.riseTarget.y = this.to.y + (standHeight - this.to.y) * lift * lift * (3 - 2 * lift);
-      rider.getWorldQuaternion(this.turn);
-      if (!this.riseTargetSet) {
-        this.uprightTarget.copy(this.turn);
-        this.from.set(0, 1, 0).applyQuaternion(this.riseOrientation);
-        this.tiltToStand.setFromUnitVectors(this.from, this.riseNormal);
-        this.before.copy(this.tiltToStand).multiply(this.riseOrientation);
-        this.normal.set(0, 0, 1).applyQuaternion(this.before);
-        this.normal.addScaledVector(this.riseNormal, -this.normal.dot(this.riseNormal)).normalize();
-        this.from.set(0, 0, 1).applyQuaternion(this.uprightTarget);
-        this.from.addScaledVector(this.riseNormal, -this.from.dot(this.riseNormal)).normalize();
-        this.riseYaw = Math.atan2(this.to.crossVectors(this.normal, this.from).dot(this.riseNormal), this.normal.dot(this.from));
-        this.riseTargetSet = true;
-      }
-      // Pick the side of the half-turn once. Recomputing the shortest arc
-      // toward a moving authored target can flip it halfway through a rise.
-      const righting = clamp(t / .79, 0, 1);
-      this.before.identity().slerp(this.tiltToStand, righting * righting * (3 - 2 * righting));
-      this.before.multiply(this.riseOrientation);
-      const follow = clamp((t - .32) / .68, 0, 1);
-      this.before.premultiply(this.headingTurn.setFromAxisAngle(this.riseNormal, this.riseYaw * follow * follow * (3 - 2 * follow)));
-      const final = clamp((t - .7) / .3, 0, 1);
-      this.before.slerp(this.turn, final * final * (3 - 2 * final));
-    } else {
-      this.riseTarget.fromArray(p, 24).lerp(this.from.fromArray(p, 33), 0.5);
-      this.before.copy(this.orientation);
+    if (phase >= 0) {
+      this.poseRise(joints, rider, clamp(phase, 0, 1), root);
+      return;
     }
-    const limbT = clamp(phase / 0.62, 0, 1);
-    const recoveryWeight = 1 - limbT * limbT * (3 - 2 * limbT);
-    // Advance from the preceding rendered rotation. Slerping from the
-    // original fallen arm every tick can reverse the whole arc when the
-    // moving stand-up target crosses a quaternion half-turn.
-    const advance = this.remainingLimbBlend > 0
-      ? clamp(1 - recoveryWeight / this.remainingLimbBlend, 0, 1) : 1;
-    if (rising) this.remainingLimbBlend = recoveryWeight;
+    // The simulated body: each joint as the solver has it, hung from the pivots it was released on.
+    const p = this.body.points;
+    this.riseTarget.fromArray(p, 24).lerp(this.from.fromArray(p, 33), 0.5);
+    this.before.copy(this.orientation);
     this.posed = joints;
     this.carriers.forEach((node, i) => {
       if (!node) return;
       this.baseCarrierPos[i].copy(node.position);
-      node.position.lerp(this.entryCarrierPos[i], recoveryWeight);
+      node.position.copy(this.entryCarrierPos[i]);
       if (this.baseCarrierQ[i]) {
         this.baseCarrierQ[i].copy(node.quaternion);
-        if (rising) this.entryCarrierQ[i].slerp(this.baseCarrierQ[i], advance);
         node.quaternion.copy(this.entryCarrierQ[i]);
       }
     });
@@ -486,8 +553,7 @@ export class SkaterRagdollRig {
       const node = joints[i];
       if (!node) continue;
       this.saved[i].copy(node.quaternion);
-      if (rising) node.quaternion.copy(this.appliedAngles[i].slerp(this.saved[i], advance));
-      else node.quaternion.copy(this.entryAngles[i]);
+      node.quaternion.copy(this.entryAngles[i]);
     }
     rider.parent!.getWorldQuaternion(this.turn).invert();
     rider.quaternion.copy(this.turn.multiply(this.before));
@@ -498,10 +564,6 @@ export class SkaterRagdollRig {
     rider.parent!.worldToLocal(this.to);
     rider.parent!.worldToLocal(this.mark);
     rider.position.add(this.to.sub(this.mark));
-    if (rising) {
-      if (this.prone > 0) this.pushUp(joints, t);
-      return;
-    }
 
     const elapsed = Math.max(0, this.body.age - this.lastPoseAge);
     this.lastPoseAge = this.body.age;
@@ -566,28 +628,135 @@ export class SkaterRagdollRig {
     }
   }
 
-  private pushUp(joints: readonly (Object3D | null)[], phase: number): void {
-    // A prone skater first draws the knees under the hips while the hands
-    // carry the ribs. Straightening the waist and both knees together pitches
-    // the head toward the floor, followed by a second upward snap.
-    const progress = clamp((phase - .22) / .66, 0, 1);
-    this.turn.identity().slerp(this.trunkSwing, progress * progress * (3 - 2 * progress));
-    this.to.copy(this.riseTrunk).applyQuaternion(this.turn);
-    const finish = clamp((phase - .7) / .3, 0, 1);
-    this.to.lerp(this.authoredTrunk, finish * finish * (3 - 2 * finish)).normalize();
-    joints[8]!.getWorldPosition(this.mark).lerp(joints[11]!.getWorldPosition(this.normal), .5);
-    joints[2]!.getWorldPosition(this.from).lerp(joints[5]!.getWorldPosition(this.normal), .5);
-    this.to.multiplyScalar(this.from.distanceTo(this.mark)).add(this.mark);
-    const spine = joints[0]!;
-    spine.getWorldPosition(this.mark);
-    this.inverse.copy(spine.parent!.matrixWorld).invert();
-    this.from.sub(this.mark).transformDirection(this.inverse);
-    this.to.sub(this.mark).transformDirection(this.inverse);
-    this.turn.setFromUnitVectors(this.from, this.to);
-    // Limit the independent spinal bend. The pelvis supplies the rest of
-    // the righting motion as the leading sole begins to take the load.
-    this.before.identity().rotateTowards(this.turn, this.prone * .96);
-    spine.quaternion.premultiply(this.before);
+  /** One frame of the get-up at time `t` of it (0..1). On arrival the rig holds the game's own
+   * pose for the frame, which is what he is doing when this is over: that is read first. */
+  private poseRise(joints: readonly (Object3D | null)[], rider: Object3D, t: number, root: Vector3): void {
+    const n = this.riseNormal, mode = this.riseMode;
+    this.riseRoot.copy(root);
+    // ---- standing: which way he faces, where his hips are, where and how each foot stands
+    rider.getWorldQuaternion(this.turn);
+    const stoodInverse = this.before.copy(this.turn).invert();
+    joints[8]!.getWorldPosition(this.riseTarget).lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
+    const stoodHeight = Math.max(0.2, this.riseTarget.y - this.floorAt(this.riseTarget.x, this.riseTarget.z, root));
+    this.riseReach = stoodHeight;
+    this.riseTarget.sub(root);
+    for (let k = 0; k < 2; k++) {
+      const ankle = joints[k ? 13 : 10]!;
+      ankle.getWorldPosition(this.footTo[k]).sub(root).applyQuaternion(stoodInverse);
+      ankle.getWorldQuaternion(this.footStood[k]).premultiply(stoodInverse);
+    }
+    this.normal.set(0, 0, 1).applyQuaternion(this.turn);
+    this.normal.addScaledVector(n, -this.normal.dot(n));
+    if (this.normal.lengthSq() < 1e-4) this.normal.copy(this.riseForward);
+    else this.normal.normalize();
+    // ---- the way he faces: along the body as it lay, turning to that as he stands
+    const angle = Math.atan2(this.to.crossVectors(this.riseForward, this.normal).dot(n), this.riseForward.dot(this.normal));
+    this.headingTurn.setFromAxisAngle(n, angle * smooth((t - RISE.turn) / (1 - RISE.turn)));
+    this.from.copy(this.riseForward).applyQuaternion(this.headingTurn);
+    this.facing(this.from, this.riseFrame);
+    // ---- his lean, and his hips over the floor (as a share of where they stand)
+    const lean = this.risePitch, low = this.riseHipHeight / stoodHeight;
+    let pitch: number, hips: number;
+    const keys = this.riseKeys;
+    if (mode === 'prone') {
+      const c = RISE.prone;
+      keys[0] = keys[1] = lean;
+      for (let i = 0; i < 4; i++) keys[i + 2] = Math.min(lean, c.pitch[i]);
+      pitch = through(c.at, keys, t);
+      keys[0] = keys[1] = low;
+      for (let i = 0; i < 4; i++) keys[i + 2] = Math.max(low, c.hips[i]);
+      hips = through(c.at, keys, t);
+    } else if (mode === 'supine') {
+      const c = RISE.supine;
+      keys[0] = keys[1] = lean;
+      keys[2] = Math.max(lean, c.pitch[0]);
+      for (let i = 1; i < 4; i++) keys[i + 2] = c.pitch[i];
+      pitch = through(c.at, keys, t);
+      keys[0] = keys[1] = low;
+      for (let i = 0; i < 4; i++) keys[i + 2] = Math.max(low, c.hips[i]);
+      hips = through(c.at, keys, t);
+    } else {
+      // (on his knees or his seat: over his feet with a little lean into it, and up)
+      pitch = lean * (1 - smooth(t / 0.8)) + 0.2 * Math.sin(Math.PI * smooth(t));
+      hips = low + (1 - low) * smooth((t - 0.12) / 0.88);
+    }
+    const c = RISE[mode];
+    // ---- the trunk: the landed pose levelled, then lying square, leaning as the beat has it
+    this.swing.setFromAxisAngle(X_AXIS, pitch);
+    this.riseBody.identity().slerp(this.riseResidual, 1 - smooth(t / RISE.level)).multiply(this.riseFrame).multiply(this.swing);
+    // ---- his limbs leave the fallen pose for the game's own (its crouch, press and stride)
+    const limbT = clamp(t / RISE.limbs, 0, 1);
+    const recoveryWeight = 1 - limbT * limbT * (3 - 2 * limbT);
+    // Advance from the preceding rendered rotation. Slerping from the
+    // original fallen arm every tick can reverse the whole arc when the
+    // moving stand-up target crosses a quaternion half-turn.
+    const advance = this.remainingLimbBlend > 0 ? clamp(1 - recoveryWeight / this.remainingLimbBlend, 0, 1) : 1;
+    this.remainingLimbBlend = recoveryWeight;
+    this.posed = joints;
+    this.carriers.forEach((node, i) => {
+      if (!node) return;
+      this.baseCarrierPos[i].copy(node.position);
+      node.position.lerp(this.entryCarrierPos[i], recoveryWeight);
+      if (this.baseCarrierQ[i]) {
+        this.baseCarrierQ[i].copy(node.quaternion);
+        this.entryCarrierQ[i].slerp(this.baseCarrierQ[i], advance);
+        node.quaternion.copy(this.entryCarrierQ[i]);
+      }
+    });
+    for (let i = 0; i < joints.length; i++) {
+      const node = joints[i];
+      if (!node) continue;
+      this.saved[i].copy(node.quaternion);
+      node.quaternion.copy(this.appliedAngles[i].slerp(this.saved[i], advance));
+    }
+    rider.parent!.getWorldQuaternion(this.turn).invert();
+    rider.quaternion.copy(this.turn.multiply(this.riseBody));
+    // ---- his hips: from where they landed to where they stand, at the beat's height
+    const travel = smooth((t - c.travel[0]) / (c.travel[1] - c.travel[0]));
+    this.to.copy(this.riseHip).lerp(this.riseTarget, travel).add(root);
+    this.to.y = this.floorAt(this.to.x, this.to.z, root) + hips * stoodHeight;
+    joints[8]!.getWorldPosition(this.from);
+    this.mark.copy(this.from).lerp(joints[11]!.getWorldPosition(this.normal), 0.5);
+    rider.parent!.worldToLocal(this.to);
+    rider.parent!.worldToLocal(this.mark);
+    rider.position.add(this.to.sub(this.mark));
+    // ---- where each foot is held: where it landed, then in under him to where it stands
+    const lead = this.footFrom[0].dot(this.riseForward) >= this.footFrom[1].dot(this.riseForward) ? 0 : 1;
+    const hold = RISE.hold;
+    const held = smooth((t - hold[0]) / (hold[1] - hold[0])) * (1 - smooth((t - hold[2]) / (hold[3] - hold[2])));
+    for (let k = 0; k < 2; k++) {
+      const late = k === lead ? 0 : RISE.stagger;
+      const u = smooth((t - c.feet[0] - late) / (c.feet[1] - c.feet[0]));
+      this.footGoal[k].copy(this.footTo[k]).applyQuaternion(this.riseFrame).lerp(this.footFrom[k], 1 - u).add(root)
+        .addScaledVector(n, c.lift * stoodHeight * Math.sin(Math.PI * u));
+      this.footTurn[k] = u;
+      this.footWeight[k] = held;
+    }
+    // ---- and each palm, while it is down
+    if (mode === 'crouch') {
+      this.handWeight = 0;
+      return;
+    }
+    const h = RISE[mode].hands;
+    this.handWeight = smooth((t - h[0]) / (h[1] - h[0])) * (1 - smooth((t - h[2]) / (h[3] - h[2])));
+    if (this.handsDown || t < h[0]) return;
+    // Where they go down is fixed once, from where his shoulders (or, off his back, his hips) are then.
+    this.handsDown = true;
+    this.basisX.set(1, 0, 0).applyQuaternion(this.riseFrame);
+    joints[2]!.getWorldPosition(this.from);
+    joints[5]!.getWorldPosition(this.to);
+    const first = this.from.dot(this.basisX) >= this.to.dot(this.basisX) ? 1 : -1;
+    joints[8]!.getWorldPosition(this.mark).lerp(joints[11]!.getWorldPosition(this.normal), 0.5);
+    this.basisZ.set(0, 0, 1).applyQuaternion(this.riseFrame);
+    for (let i = 0; i < 2; i++) {
+      const out = i ? -first : first, goal = this.handGoal[i];
+      if (mode === 'prone') goal.copy(i ? this.to : this.from).addScaledVector(this.basisX, out * 0.11 * stoodHeight)
+        .addScaledVector(this.basisZ, 0.05 * stoodHeight);
+      else goal.copy(this.mark).addScaledVector(this.basisX, out * 0.36 * stoodHeight)
+        .addScaledVector(this.basisZ, -0.3 * stoodHeight);
+      goal.y = this.floorAt(goal.x, goal.z, root) + 0.065;
+      goal.sub(root);
+    }
   }
 
 }
