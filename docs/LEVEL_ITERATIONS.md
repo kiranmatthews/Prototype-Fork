@@ -15283,3 +15283,28 @@ Checks:
   outcrop" (`tex: 'sand'`) selects and shows its width, height and depth; the kind dropdown on Side Platform
   Lab's log lists 620 kinds without the statue. No console errors.
 - The full suite was not run (not asked for).
+
+## 1 December 2026 — No brick-textured rocks left anywhere in the game
+
+About 22 minutes from the request to the native Chrome check (15:02–15:24 NZDT).
+
+- **The prop library.** Seven rocks in it wore the brick masonry (the game's `stone` texture) on all or part of
+  their surface, and all seven are gone, from the bake list (`tools/bake-props.mjs`) and the baked data alike:
+  from `boulder`, the standing, leaning and spire stones, the grey boulder and the grey monolith; from `rocks`,
+  the grey rubble and the flagstone chip. `boulder` keeps its round, split and wide boulders, and `rocks` its
+  six natural stones. The `temple slab` family's carved masonry (columns, plinths, ruins) keeps its stone.
+- **Where they stood.** No playable level showed one: Crab Chief's ten shoreline rocks are all natural, and the
+  two on Island Hopper's fourth island are in a retired level whose islands Sunny Beach reuses without their
+  decor. A placement that names a missing variant wraps onto a natural one, as the library always has.
+- **The editor** offers only the natural boulders and rocks; its model list for a rocks prop has six entries.
+- Checked and left alone, none of them brick: the waterpark's sand outcrops, Cave Collapse's sandstone, the world
+  map's mossy boulder, Nightworks' basalt islands and Powder Keg's rock cliffs.
+
+Checks:
+- `npm run check:levels` and `npm run build`: pass.
+- Read from the sources: no `boulder` or `rocks` model wears the `stone` role, and all twenty placed library rocks
+  resolve to natural ones.
+- Browser, the built page at MAX/native: Crab Chief's ten rocks load with their natural variants beside the palms;
+  in the editor, a rocks prop's model list is loose rock, chipped rock, round pebble, flat slabbed rock, capped
+  rock and mossy stub. No console errors and no failed requests.
+- The full suite was not run (not asked for).

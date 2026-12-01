@@ -340,15 +340,14 @@ const ROSTER = {
   },
   boulder: {
     fallback: "stone",
+    // (No standing, leaning or spire stone, grey boulder or grey monolith: on
+    // these the kit's grey stone wore the game's brick masonry, and brick
+    // never reads as rock. Taken out on 1 December 2026; so are the rocks
+    // family's grey rubble and flagstone chip.)
     items: [
       ["rock_largeA", "round boulder"],
       ["rock_largeC", "split boulder"],
       ["rock_largeE", "wide boulder"],
-      ["rock_tallC", "standing stone"],
-      ["rock_tallH", "leaning stone"],
-      ["rock_tallJ", "spire stone"],
-      ["stone_largeB", "grey boulder"],
-      ["stone_tallD", "grey monolith"],
     ],
   },
   rocks: {
@@ -360,8 +359,6 @@ const ROSTER = {
       ["rock_smallFlatB", "flat slabbed rock"],
       ["rock_smallTopA", "capped rock"],
       ["rock_smallTopB", "mossy stub"],
-      ["stone_smallC", "grey rubble"],
-      ["stone_smallFlatA", "flagstone chip"],
     ],
   },
   trunk: {
