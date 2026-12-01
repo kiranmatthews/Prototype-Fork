@@ -15308,3 +15308,9 @@ Checks:
   in the editor, a rocks prop's model list is loose rock, chipped rock, round pebble, flat slabbed rock, capped
   rock and mossy stub. No console errors and no failed requests.
 - The full suite was not run (not asked for).
+
+## 1 December 2026 — Delirium skating bails and playable comparison
+
+The first playable A/B yard was running about 18 minutes after the brief. A rear manual releases the board down the original line, a nose manual leaves it behind, and a low crossbar catches it under the rider. The new body loads the contacting limbs in sequence and rises from its landed pose. The yard also covers a neutral rolling release, two-step runout, grind, wall, high on-foot landing and timed bridge throw.
+
+At normal speed in Chrome the rear manual returned control in 0.60 s against 1.08 s in Classic. The on-foot drop returned control in 0.78 s against 3.53 s. The separately linked GTA IV and Skate 3 reference data stayed local. [Playable lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html) · [Contact measurements and implementation study](RAGDOLL_CONTROL_STUDY.md)

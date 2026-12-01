@@ -1,5 +1,49 @@
 # Skater balance, impacts and recovery
 
+## Delirium skating study and playable comparison, 1 December 2026
+
+[Open the skater bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html). Switch **Classic** and **New** to restart a matched entry at 1×. Rear manual, nose manual, slow step-off, neutral rolling release, grind slip, low rail trip, wall impact, on-foot high drop and bridge fling all use the production player and collisions. Free skate accepts ordinary game input. The readout times the first frame of the wipeout through the first frame of full locomotion. Movement intent can already influence the supported rise. Pause, step and the three cameras make the order of contact visible.
+
+### What the reference did
+
+Delirium Playroom v0.9.3 for Apple Silicon recognized the owner's local Xbox 360 GTA IV image and ran the 160-step headless test. Its Skate 3 setup recognized the separately authorized local Skate 3 image. The packaged graphical Playroom hit a Metal sampler limit on the M1 Pro. A local build with a smaller renderer table also hit Metal shader validation. The skating studies below used the release's skating host, the Playroom simulation driven headlessly, and the upstream skating recording. The disc images, extracted data, binaries and recorded reference transforms stayed outside this repository. [Playroom v0.9.3](https://github.com/PVCPC/delirium-physics/releases/tag/v0.9.3) · [Skating recording](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/docs/skate.gif)
+
+- In the combined Playroom trial the rider left a rolling board at 8.1 m/s. The room selected its grounded catch, carried the rider forward, then shed speed through contact. Centre-of-mass speed measured 7.4 m/s at tick 15 and 2.9 m/s at tick 45. These are measurements from the reference. [Playroom handoff](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/main.rs#L2791-L2816)
+- A second rolling release at 5.8 m/s touched with the feet at ticks 5 and 6, the legs at ticks 18–20, both forearms and hands at tick 29, and the head at tick 45. In a flick trial the host reported a no-comply. The skater released at 7.1 m/s with 4.3 rad/s of spin. The seat and right hand touched together and the right forearm followed ahead of the legs. Both releases selected the catch behavior and produced different contact sequences. The Playroom also reported high-fall behavior during the ensuing airborne sequence. [Pose release and carried velocity](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/skate.rs)
+- In a separate Skate 3 host trial a skater rode off a six-metre pad at 8.1 m/s on tick 130 and landed on the wheels on tick 194. A blocked approach reduced the board to about 0.3 m/s. The Playroom distinguishes a lost grind, a stopped board at a wall, a missed landing and a high fall, and uses the rider's live pose and motion as inputs to the release. A clean drop remained rideable in the host trial. [Skater pose and motion](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/skate.rs) · [Skating incident selection](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/delirium-room/src/main.rs#L2867-L2895)
+- The host's wipeout state follows supported body parts and movement after contact. A rail exit carries travel along the rail while the rider can fall across it. In Prototype-Fork the grind slip and the low crossbar use different board and rider velocities. The airborne, contact and get-up phases of a hard fling remain visible longer than a two-foot runout. [Wipeout updates](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/skate-host/src/physics/wipeout_states/update.rs) · [Grind exits](https://github.com/PVCPC/delirium-physics/blob/v0.9.3/crates/skate-host/src/physics/grind/involuntary.rs)
+
+### Implementation and verification
+
+The new default uses an independently written fifteen-point body in metres and seconds. Each release samples the posed pelvis, shoulders, wrists, soles and head, limb lengths, incoming velocity and board rotation. A virtual pelvis landmark supplies twist. A leading hand reaches for support, knees and elbows bend in their anatomical directions, and impacts load the parts that reach the surface. On a feet-first landing the legs slow before the chest. The get-up starts from the landed pelvis and restores the authored pose on a supported arc. Losing the foothold carries the visible pose and its motion into a fresh fall. Existing mask, loose-board, life, checkpoint and race rules own their respective game outcomes.
+
+The numeric solver has no imports. A port supplies the fixed-step root trajectory and finite support and obstacle planes. The Three.js adapter binds the game's existing rig, board sockets and editable bail elasticity profile. The solver uses reusable typed arrays, two substeps at 60 Hz and five constraint passes per substep. It samples surfaces once per part per gameplay tick and restricts rail checks to segments near the rider. The player allocates the solver on first use. [Portable solver](../src/character/skaterRagdoll.ts) · [Three.js rig adapter](../src/character/skaterRagdollRig.ts)
+
+Run `npm run check:skater-bails` for the matched collisions, contact order, board separation, feet-first landing and simulation timing. Run `node tools/test-bail-recovery-interruption.mjs` for support loss during the rise. The latter supports `--classic` to exercise the earlier spring rig.
+
+### A/B at normal speed
+
+This native-resolution Chrome run used the live animation suite, a 60 Hz simulation, neutral recovery input and the same trial setup for both modes. Full control time is measured from the bail trigger, so the drop row begins on impact and the bridge row begins at launch. The New readout uses physical contact events. Classic estimates contact from visible joints and its impact region.
+
+| Incident | Classic | New | First new contacts shown in this run |
+| --- | ---: | ---: | --- |
+| Rear manual | 1.08 s | 0.60 s | Right hand, right knee, right foot |
+| Nose manual | 1.08 s | 0.67 s | Left hand, left knee, left foot |
+| Slow step-off | 0.43 s | 0.35 s | Right foot, left foot |
+| Rolling release | 0.93 s | 0.60 s | Left foot, left hand, left knee |
+| Grind slip | 1.12 s | 0.77 s | Right hand, head, right shoulder |
+| Low rail trip | 1.37 s | 0.83 s | Left hand, head |
+| Wall impact | 0.95 s | 0.72 s | Left hand, right hand, right elbow |
+| On-foot high drop | 3.53 s | 0.78 s | Right foot, left foot, right knee |
+| Bridge fling | 1.90 s | 1.58 s | Left shoulder, left elbow, head |
+
+A separate fixed-step run measured 0.035 ms median and 0.106 ms at the 95th percentile across 206 ticks of articulated simulation and surface sampling on the study machine. That timing excludes character skinning and rendering. A full-game browser run verified dismount, contact, return to walking, checkpoint, pit respawn and finish on the new default.
+
+### Classic baseline
+
+The earlier releases and their measurements are retained below for the comparison.
+
+
 ## Ordinary skating spills
 
 A rear-manual rider tips behind the deck while both can still travel forward. A nose-manual rider pitches ahead of a board that drops behind. The rider retains a share of the incoming world velocity. The ejected board's speed is relative to the rider. During the fall the near hip and knee fold first. Contact pressure bends the supporting elbow while the other arm can stay clear. A hard impact can still settle into the authored laid-out pose.
