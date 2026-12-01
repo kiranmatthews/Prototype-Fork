@@ -6,6 +6,7 @@ export const siteEntries = {
   jakParticleStudy: 'jak-particle-study.html',
   fireSpriteLab: 'fire-sprite-lab.html',
   jumpReview: 'jump-review.html',
+  bailLab: 'bail-lab.html',
   skatePlaytest: 'skate-playtest.html',
   challengePlaytest: 'challenge-playtest.html',
   skateReferenceLab: 'skate-reference-lab.html',

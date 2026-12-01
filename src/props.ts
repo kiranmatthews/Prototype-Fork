@@ -1,6 +1,6 @@
 // THE PROP LIBRARY.
 //
-// Fifty-six scenery meshes from Kenney's CC0 kits (nature-kit 2.1 and
+// Fifty-five scenery meshes, most from Kenney's CC0 kits (nature-kit 2.1 and
 // graveyard-kit 5.0, kenney.nl), baked into src/prop-data.ts by
 // tools/bake-props.mjs. They were chosen because they suit this game
 // unusually well: eighty to four hundred triangles, and NO TEXTURES —
@@ -12,7 +12,7 @@
 // What this module adds on top of the raw meshes is the VARIETY. A model on
 // its own is one silhouette; the same model with a family scale, a size
 // multiplier, a yaw, a lean in two axes and a tint drawn from a palette is a
-// different plant every time you place it. Six families, fifty-six models,
+// different plant every time you place it. Six families, fifty-five models,
 // five or six tints each — the corridor never has to repeat itself.
 
 import * as THREE from "three";

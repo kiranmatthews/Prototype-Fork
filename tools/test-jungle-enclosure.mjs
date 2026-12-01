@@ -133,7 +133,7 @@ try {
     // after contact had already run; the following tick pushed it below the terrace.
     for(const side of [-1,1])for(const air of [0,8])probe(-442,side,1,air,true);
   }else{
-  for(const z of [4,-22,-52,-74,-120,-150,-254,-277,-308,-326,-390,-417,-453,-468,-510,-540,-590,-633,-681,-705])
+  for(const z of [4,-22,-52,-74,-120,-150,-254,-277,-308,-326,-390,-417,-453,-468,-510,-540,-590,-633,-681,-705,-736])
     for(const side of [-1,1]){probe(z,side);probe(z,side,0,7);}
   for(const side of [-1,1])for(const air of [0,8]){
     probe(12,side,-1,air);probe(-712,side,1,air);

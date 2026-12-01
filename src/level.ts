@@ -1147,7 +1147,7 @@ export const DECOR_KINDS = [
   "braidedrope", // static decorative rope: s = diameter X/Y and length Z, p = centre
   "roadarrow", // graded three-piece route arrow; visual only
   "meshycourtyard", // owner-supplied Ancient Stone Courtyard mesh
-  // THE LIBRARY FAMILIES. Six kinds backed by fifty-six external meshes (see
+  // THE LIBRARY FAMILIES. Six kinds backed by fifty-five external meshes (see
   // props.ts). Each one is a whole species rather than a single shape: pick a
   // model, a tint, a size, a spin and a lean and no two placings match.
   "tree",
@@ -16943,7 +16943,7 @@ export class Level {
   // One material per SURFACE, not per prop and not per colour: every tree in
   // the level shares the bark material and the leaf material, and the colour
   // that makes one tree olive and the next one emerald rides in as a vertex
-  // attribute. Fifty-six models across six tint palettes still costs five
+  // attribute. Fifty-five models across six tint palettes still costs five
   // draw calls a section.
   private propMats = new Map<string, THREE.MeshLambertMaterial | THREE.MeshPhongMaterial>();
   private propMat(role: PropRoleName): THREE.MeshLambertMaterial | THREE.MeshPhongMaterial {

@@ -357,6 +357,7 @@ try {
   // no contact may add linear energy or consume gameplay RNG.
   const contactResponse = createFixture();
   const contactPlayer = contactResponse.player;
+  contactPlayer.bailPhysics = 'classic'; // Exact restitution of the legacy root bounce.
   assert.equal(contactPlayer.beginPvpKnockdown(0, 1), true);
   const contactRng = installRandomSequence(contactPlayer, []);
   for (const normal of [new THREE.Vector3(0, 1, 0),
@@ -401,6 +402,7 @@ try {
   // elasticity are posed. Sparse support is bounded, uses no exact vertex
   // scan and cannot move the gameplay capsule or discarded board.
   const seated = createFixture();
+  seated.player.bailPhysics = 'classic';
   const seatedPlayer = seated.player;
   assert.equal(seatedPlayer.beginPvpKnockdown(0, 1), true);
   seatedPlayer.state = "ride";seatedPlayer.grounded = true;
@@ -449,13 +451,13 @@ try {
   seatedPlayer.grounded = false;seatedPlayer.seatBailOnGround(CONST.fixedStep);
   assert.equal(seatedPlayer.bailSupportOffset, 0, "lost support retained floor correction");
 
-  const createFirstImpact = ({ input = makeInput() } = {}) => {
+  const createFirstImpact = ({ input = makeInput(), downwardSpeed = 8 } = {}) => {
     const fixture = createFixture();
     const { player, level } = fixture;
     assert.equal(player.beginPvpKnockdown(0, 1), true, "failed to arm knockdown");
     player.pos.set(0, 0.04, 0);
     player.prevPos.copy(player.pos);
-    player.vVel = -8;
+    player.vVel = -downwardSpeed;
     player.speed = 0;
     player.state = "air";
     player.grounded = false;
@@ -539,7 +541,7 @@ try {
   // A successful direction pulse responds in the requested screen-right
   // direction, keeps an orthonormal travel frame, and cannot increase a speed
   // that already exceeds downhillMax. That impact cannot steer twice.
-  const steered = createFirstImpact();
+  const steered = createFirstImpact({ downwardSpeed: 25 });
   TUNING.ragFlailSteerChance = 1;
   TUNING.ragFlailSteerJitter = 0;
   steered.player.axisF.set(0, 0, -1);
@@ -613,6 +615,7 @@ try {
   // the exact visible rider orientation AND waist point. Capturing only the
   // quaternion leaves the metre-scale recovery root correction behind.
   const interrupted = createFixture();
+  interrupted.player.bailPhysics = 'classic';
   assert.equal(interrupted.player.beginPvpKnockdown(0, 1), true);
   interrupted.player.state = "ride";
   interrupted.player.grounded = true;
@@ -648,6 +651,7 @@ try {
   // input starts recovery, rolls forward, and hands genuine forward velocity
   // and displacement into the ordinary running state.
   const runOut = createFixture();
+  runOut.player.bailPhysics = 'classic';
   // The roll must close its waist-pivot offset before the later Idle/Walk
   // sole correction seats the upright rider. A seated walk no longer has a
   // zero root translation, so do not conflate those two pose layers. Measure
@@ -695,6 +699,7 @@ try {
     assert.equal(neutral.moveX, 0);
     assert.equal(neutral.moveY, 0);
     assert.equal(neutral.jumpPressed, false);
+    runOut.player.riderG.updateWorldMatrix(true,false);
     waistBeforeRecovery.set(0, runOut.player.characterWaistLocal(.82), 0)
       .applyMatrix4(runOut.player.riderG.matrixWorld);
     positionBeforeRecovery.copy(runOut.player.pos);
@@ -705,6 +710,7 @@ try {
       observedRecovery = true;
       // Recovery carries the existing tilted body offset. Its absolute
       // local translation can be large without a visible waist jump.
+      runOut.player.riderG.updateWorldMatrix(true,false);
       waistAfterRecovery.set(0, runOut.player.characterWaistLocal(.82), 0)
         .applyMatrix4(runOut.player.riderG.matrixWorld);
       recoveryEntryShift = waistAfterRecovery.sub(waistBeforeRecovery)
@@ -729,6 +735,7 @@ try {
   // approach axis. Recovery must canonicalize that exact velocity before its
   // automatic drive, or the roll turns around and runs back into the wall.
   const rebound = createFixture();
+  rebound.player.bailPhysics = 'classic';
   assert.equal(rebound.player.beginPvpKnockdown(0, 1), true);
   rebound.player.state = "ride";
   rebound.player.grounded = true;

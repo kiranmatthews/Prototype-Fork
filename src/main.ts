@@ -2523,7 +2523,16 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     })) return;
     campaign.setMapFocus(destination.progressKey);
     paused = false;
-    await prepareActivePresentationAssets();
+    try {
+      await prepareActivePresentationAssets();
+    } catch (error) {
+      // The destination is already live beneath the menu. A failed asset or
+      // lazy-module load (e.g. a cart-race chunk from an older deploy) must not
+      // leave the confirmation over it, where every retry fails the same way.
+      console.error(`Could not prepare ${destination.name}; returning to the Island Map.`, error);
+      if (!returnToWarpRoom(targetId)) throw error;
+      await prepareActivePresentationAssets();
+    }
     gameFlow.hide();
   });
 }

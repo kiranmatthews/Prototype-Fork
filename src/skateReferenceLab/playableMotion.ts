@@ -329,7 +329,8 @@ export class PlayableSkateMotion {
   }
 
   dispose(): void {this.setActive(false);}
-  reset(): void {
+  reset(rewindClocks = false): void {
+    if (rewindClocks) this.idleClock = this.life.clock = 0;
     this.boardScribble.reset();
     this.nativeOwner=null;
     this.iceBlend=this.iceFootError=0;
