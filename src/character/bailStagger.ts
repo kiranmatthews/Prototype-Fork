@@ -15,6 +15,8 @@ export class BailStagger {
   readonly direction = new Vector3();
   readonly plant = new Vector3();
   private plantAge = 0;
+  duration = BAIL_STAGGER_SECONDS;
+  private responsive = false;
 
   reset(): void {
     this.active = false;
@@ -22,9 +24,11 @@ export class BailStagger {
     this.positiveSideHip = 0;
   }
 
-  begin(directionX: number, directionZ: number, pitch: number): void {
+  begin(directionX: number, directionZ: number, pitch: number, entrySpeed?: number): void {
     this.reset();
     this.active = true;
+    this.responsive = entrySpeed !== undefined;
+    this.duration = this.responsive ? .28 + Math.min(7,entrySpeed!) * .012 : BAIL_STAGGER_SECONDS;
     this.pitch = pitch;
     this.side = pitch > 0 ? 1 : -1;
     this.direction.set(directionX, 0, directionZ).normalize();
@@ -42,10 +46,15 @@ export class BailStagger {
       this.active = false;
       return 'fall';
     }
-    const stepping = (this.plants === 0 && this.age >= .055) || (this.plants === 1 && this.age >= .235);
+    // The second foot swings through when the hips approach the first foot.
+    // Speed and actual distance travelled change the cadence on a moving deck.
+    const ahead = (this.plant.x-pos.x)*this.direction.x+(this.plant.z-pos.z)*this.direction.z;
+    const swing = this.responsive ? this.plantAge>=.10 && (ahead<.10 || this.plantAge>.16) : this.age>=.235;
+    const stepping = (!this.plants && this.age >= (this.responsive?.035:.055)) || (this.plants===1 && swing);
     if (stepping) {
       this.side *= -1;
-      const stride = .10 + Math.min(4, Math.abs(speed)) * .085;
+      const stride = this.responsive ? Math.min(.55,.12 + Math.abs(speed) * .11) :
+        .10 + Math.min(4, Math.abs(speed)) * .085;
       this.plant.copy(pos).addScaledVector(this.direction, stride);
       this.plant.x += this.direction.z * this.side * .16;
       this.plant.z -= this.direction.x * this.side * .16;
@@ -62,7 +71,7 @@ export class BailStagger {
       this.plant.y = top + .035;
       if (stepping) this.plants++;
     }
-    if (this.age < BAIL_STAGGER_SECONDS || this.plants < 2) return 'stepping';
+    if (this.age < this.duration || this.plants < 2 || (this.responsive && this.plantAge < .09)) return 'stepping';
     this.active = false;
     return 'caught';
   }

@@ -21,7 +21,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
     components: [{ t: 'platform', p: [0, -.5, 0], s: [200, 1, 200], edgeGrinding: false },
       { t: 'platform', p: [0, -4.5, 0], s: [200, 1, 200], edgeGrinding: false }, { t: 'gate', p: [70, 0, -70] }],
   } });
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const physics = process.argv.includes('--classic') ? 'classic' : 'active';
+  const p = new Player(scene); p.bailPhysics = physics;
+  const input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
   const pair = createRiggedCartoonHandPairFromScene(gltf.scene);
   attachAndSyncRiggedCartoonHandPair(pair, p.gloveLeft, p.gloveRight);
   p.riggedCartoonHands = pair; p.riggedCartoonHandState = 'ready';
@@ -32,12 +34,20 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
   const random = Math.random, rows = [], head = new THREE.Vector3(), previous = new THREE.Vector3();
   const delta = new THREE.Vector3(), lastDelta = new THREE.Vector3(), body = new THREE.Quaternion(), priorBody = new THREE.Quaternion();
   const angular = new THREE.Quaternion(), expectedSpin = new THREE.Vector3(), actualSpin = new THREE.Vector3();
+  // The articulated solver responds to contacts during this same tick. Observe
+  // the incoming angular velocity at the instant the push releases.
+  let seedSpin = null;
+  const interrupt = p.interruptBailRecovery.bind(p);
+  p.interruptBailRecovery = () => {
+    interrupt();
+    if (p.articulated?.active) seedSpin = p.articulated.angularVelocity.clone();
+  };
   const observe = () => {
     p.group.updateMatrixWorld(true);
     p.headM.localToWorld(head.set(0, .3, 0)).sub(p.pos); delta.copy(head).sub(previous);
     const velocityChange = delta.clone().sub(lastDelta).length();
     previous.copy(head); lastDelta.copy(delta);
-    priorBody.copy(body); p.bodyGroup.getWorldQuaternion(body);
+    priorBody.copy(body); (physics === 'classic' ? p.bodyGroup : p.riderG).getWorldQuaternion(body);
     assert.ok(head.toArray().every(Number.isFinite));
     return velocityChange;
   };
@@ -69,6 +79,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
           level.groundMeshes = grounds.filter(mesh => new THREE.Box3().setFromObject(mesh).max.y < -2);
           level.walls = walls.filter(box => box.max.y < -2);
         } else { p.state = 'air'; p.grounded = false; p.groundHit = null; p.vVel = 4.2; }
+        seedSpin = null;
         let entry = null, maxEarlyVelocityChange = 0, maxCarryVelocityChange = 0, maxFreeCarryVelocityChange = 0;
         let entryImpacts = 0, completed = false, minClearance = Infinity;
         for (let f = 0; f < 240; f++) {
@@ -80,13 +91,13 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
           p.step(CONST.fixedStep, input, level); const velocityChange = observe();
           if (recovering && p.bailRecoverT < 0 && !entry) {
             p.ragdollWorldSpin(actualSpin);
-            entry = { frame: f, headShift: delta.length(), velocityChange, spinError: actualSpin.distanceTo(expectedSpin) };
+            entry = { frame: f, headShift: delta.length(), velocityChange, spinError: (seedSpin ?? actualSpin).distanceTo(expectedSpin) };
             entryImpacts = p.ragImpacts + p.ragWallImpacts;
           }
           if (f < 4) maxEarlyVelocityChange = Math.max(maxEarlyVelocityChange, velocityChange);
           if (entry && f < entry.frame + carryFrames && !p.grounded) {
             maxCarryVelocityChange = Math.max(maxCarryVelocityChange, velocityChange);
-            if (p.ragImpacts + p.ragWallImpacts === entryImpacts) maxFreeCarryVelocityChange = Math.max(maxFreeCarryVelocityChange, velocityChange);
+            if (p.ragImpacts + p.ragWallImpacts === entryImpacts && !p.articulated?.body.contactOrder.length) maxFreeCarryVelocityChange = Math.max(maxFreeCarryVelocityChange, velocityChange);
           }
           if (p.grounded && p.isBailing) {
             const clearance = p.interactionMeasure.sampledPlaneDistance(p.riderG, p.groundHit.normal, new THREE.Vector3(p.pos.x, p.groundHit.y, p.pos.z));

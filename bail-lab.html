@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#192e30" />
+    <title>Skater bail lab · Codex/sol fork</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <a href="./labs/">Labs</a>
+          <h1>Skater bail lab</h1>
+        </div>
+        <fieldset id="physics">
+          <legend>Bail physics</legend>
+          <label><input type="radio" name="physics" value="classic" /> Classic</label
+          ><label><input type="radio" name="physics" value="active" checked /> New</label>
+        </fieldset>
+      </header>
+      <div id="stage">
+        <canvas id="view" tabindex="0" aria-label="Playable bail yard"></canvas>
+        <div id="readout" role="status">
+          <b id="phase">Loading rider…</b><span id="contact"></span><span id="time"></span>
+        </div>
+      </div>
+      <section aria-label="Trial controls">
+        <label>Incident<select id="incident"></select></label>
+        <label
+          >Camera<select id="camera">
+            <option value="side">Trackside</option>
+            <option value="front">Front quarter</option>
+            <option value="chase">Chase</option>
+          </select></label
+        >
+        <label
+          >Speed<select id="rate">
+            <option value="1">1× real time</option>
+            <option value=".5">½ speed</option>
+            <option value=".25">¼ speed</option>
+          </select></label
+        >
+        <div class="transport">
+          <button id="replay" disabled>Replay incident</button><button id="pause" disabled>Pause</button
+          ><button id="step" disabled>Step</button>
+        </div>
+      </section>
+      <footer>
+        <span>Move <kbd>WASD</kbd> or <kbd>↑↓←→</kbd></span
+        ><span>Board / jump <kbd>Space</kbd></span
+        ><span>Grind <kbd>E</kbd></span>
+        <span id="hint">Switch physics to replay the same approach.</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/bailLab/main.ts"></script>
+  </body>
+</html>

@@ -68,16 +68,17 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server }) =
   level.wall(14, -3.0, 8, .5, 0, 4);
   const input = makeInput({ inventoryHeld: true }), rows = [];
   const random = Math.random;
-  function rider(x, yaw = 0) {
+  function rider(x, yaw = 0, physics = 'active') {
     let seed = 139;
     Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const p = new Player(scene);
+    p.bailPhysics = physics;
     p.respawn(level, true, true, { position: v(x, .04, 0), heading: v(Math.sin(yaw), 0, -Math.cos(yaw)) });
     p.step(dt, input, level); p.invulnTimer = 0; p.freeSkate = true; p.masks = 0; p.lives = 4;
     return p;
   }
   function flight(kind, assist) {
-    const p = rider(kind === 'wall' ? 14 : -14);
+    const p = rider(kind === 'wall' ? 14 : -14, 0, 'classic');
     const response = p.bailResponse;
     const method = kind === 'wall' ? 'wallContact' : 'landing', original = response[method].bind(response);
     let first = null, ready = 0, observedWall = false, arm = 0, airborneGuard = 0, regions = 0;
@@ -105,7 +106,8 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server }) =
     return { first, ready, arm, airborneGuard, regions, recoveryFrame: frame };
   }
   function landOnPalms(sideForce) {
-    const p = rider(0);
+    // This fixture measures Classic's six-region spring impulse directly.
+    const p = rider(0, 0, 'classic');
     p.beginPvpKnockdown(5, 1);
     for (const [wrist, x] of [[p.wristL, -.35], [p.wristR, .35]]) {
       wrist.position.copy(wrist.parent.worldToLocal(v(x, -.2, .3)));
