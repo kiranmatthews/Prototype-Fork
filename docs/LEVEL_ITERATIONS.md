@@ -15494,7 +15494,7 @@ Checks:
   date from the articulated fall and are not this change.
 - `validate-editor-roundtrip`: 195 checks pass, the Bone Yard among them with its trip bars. Two fail, both in
   levels this change does not touch (a Test Course enemy the normalizer is expected to correct, and Beachside's
-  source crate count); a comparison run on unchanged `main` had not finished when this was written.
+  source crate count), and both fail identically on unchanged `main`: pre-existing, not this change.
 - Browser, dev server, the real page stepped one fixed step at a time and read back from two cameras: on foot
   the vault plants the left hand on the bar and takes both legs over beside it; on the board the tucked hop
   holds the deck over the bar from nose to tail and rolls on.
