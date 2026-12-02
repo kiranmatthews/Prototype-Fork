@@ -35,7 +35,8 @@ export class BailStagger {
   }
 
   get plantWeight(): number {
-    return this.plants ? MathUtils.smoothstep(this.plantAge, 0, .035) *
+    // (a foot is put down over four frames, not two: put down in two it was thrown there)
+    return this.plants ? MathUtils.smoothstep(this.plantAge, 0, .07) *
       (1 - MathUtils.smoothstep(this.plantAge, .09, .15)) : 0;
   }
 

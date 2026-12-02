@@ -270,7 +270,11 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   for (let repeat = 0; repeat < 2; repeat++) {
     trial.reset('rolling');
     input.moveY = 0;
-    for (let frame = 0; frame < 180; frame++) trial.tick(CONST.fixedStep, input);
+    // (measured once he is up and settled: how long a fall takes is not the same twice, and partway through getting
+    // up his segments are still being given back the lengths he stands with)
+    for (let frame = 0; frame < 420 && (frame < 180 || p.isBailing || p.bailRiseAge >= 0); frame++)
+      trial.tick(CONST.fixedStep, input);
+    assert.ok(!p.isBailing && p.bailRiseAge < 0, 'A rolling release was not over and settled in seven seconds');
     legs.push([p.kneeR.position.length(), p.ankleR.position.length()]);
   }
   assert.ok(

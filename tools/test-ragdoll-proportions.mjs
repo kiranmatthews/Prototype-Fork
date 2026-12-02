@@ -34,6 +34,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const scale = p.riderG.parent.scale;
   assert.ok(Math.abs(scale.y / scale.x - 1) > 0.05, `fixture: the frame he is drawn in is not square (${scale.x.toFixed(2)} across, ${scale.y.toFixed(2)} up)`);
   const column = new THREE.Vector3(), other = new THREE.Vector3();
+  // (a wall can leave him on a knee and a hand at the foot of it rather than flat: most of these lay him out)
+  const turnedOver = [];
+  let laidOut = 0;
   for (const name of ['rear', 'grind', 'rail', 'wall']) {
     trial.reset(name);
     let first = -1, fall = 0, rise = 0, skew = 0, laid = 1, hipsLate = 0;
@@ -58,12 +61,14 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       if (!rising && frame - first >= 24) hipsLate = Math.max(hipsLate, now.hips / rest.hips);
     }
     assert.ok(fall > 20 && rise > 20, `${name}: a fall and a get-up were drawn (${fall} and ${rise} steps)`);
-    assert.ok(laid < 0.6, `${name}: fixture: he was turned well off upright in it (his up axis ${laid.toFixed(2)} of vertical at the least)`);
+    turnedOver.push(`${name} ${laid.toFixed(2)}`);
+    if (laid < 0.6) laidOut++;
     assert.ok(skew < 1e-3, `${name}: the turn of the whole of him is rigid (his axes ${skew.toExponential(1)} off square)`);
     assert.ok(span.fall[0] > 0.86 && span.fall[1] < 1.16, `${name}: his limbs keep their lengths through the fall (${span.fall.map(v => v.toFixed(2)).join(' to ')} of standing; ${worst.fall})`);
     assert.ok(span.rise[0] > 0.8 && span.rise[1] < 1.22, `${name}: his limbs keep their lengths through the get-up (${span.rise.map(v => v.toFixed(2)).join(' to ')} of standing; ${worst.rise})`);
     assert.ok(hipsLate < 1.12, `${name}: his hips are in his pelvis a moment into the fall (${hipsLate.toFixed(2)} of their width apart at the most, 0.4 s in and after)`);
     console.log(`ragdoll proportions, ${name}: limbs ${span.fall.map(v => v.toFixed(2)).join(' to ')} of standing in the fall, ${span.rise.map(v => v.toFixed(2)).join(' to ')} in the get-up; hips ${hipsLate.toFixed(2)} apart; his axes ${skew.toExponential(1)} off square`);
   }
+  assert.ok(laidOut >= 3, `fixture: he was turned well off upright in most of them (his up axis, of vertical, at the least: ${turnedOver.join(', ')})`);
 }, { animationScheme: 'D' });
 console.log('ragdoll proportions: pass');

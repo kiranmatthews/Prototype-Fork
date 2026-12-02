@@ -910,6 +910,14 @@ const BAIL_MAX_STEP = 0.85;
 const RAG_FLAIL_MAX_JUMPS = 2;
 const RAG_FLAIL_MAX_UP_SPEED = 10;
 const BAIL_V = new THREE.Vector3();
+const BAIL_ROOT_BEFORE = new THREE.Vector3();
+/** A hand or a foot is drawn this far clear of the floor it lies on; is brought out of it from no deeper than `REACH`
+ * (deeper, it is over some other floor); and by no more than `MOST`. */
+const BAIL_LIMB_CLEARANCE = 0.012, BAIL_LIMB_REACH = 0.35, BAIL_LIMB_MOST = 0.12;
+/** Stepping off the deck onto his feet takes this long (see Player.carryStepOff). */
+const STEP_OFF_SECONDS = 0.2;
+/** From this far through a get-up, what it arrives at is measured (SkaterRagdollRig's RISE.stand begins after it). */
+const BAIL_HANDOVER_FROM = 0.6;
 const BAIL_WALL_TRAVEL = new THREE.Vector3();
 const SIDE_LOCAL = new THREE.Vector3();
 const SIDE_TANGENT = new THREE.Vector3();
@@ -1492,6 +1500,12 @@ export class Player {
   // roll-up whose latter half accepts movement intent. Non-lethal by itself.
   bailPhysics: BailPhysics = 'active';
   private articulated: SkaterRagdollRig | null = null;
+  private readonly bailPivotHomeMap = new Map<THREE.Object3D, THREE.Vector3>();
+  private readonly stepOffFacing = new THREE.Quaternion(); // how he stood on the deck, in the world
+  private readonly stepOffHips = new THREE.Vector3(); // ...and where his hips were, from the root
+  private readonly stepOffNodes: THREE.Object3D[] = []; // ...and each of his joints,
+  private readonly stepOffPose: THREE.Quaternion[] = []; // turned as it was
+  private stepOffAge = -1;
   private readonly lastDeckAngle = new THREE.Quaternion();
   private readonly deckSpin = new THREE.Vector3();
   private deckAngleValid = false;
@@ -4546,7 +4560,7 @@ export class Player {
     this.ragTripAirDrag = 0;
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN.set(-along.z * rate + along.x * roll, twist, along.x * rate + along.z * roll));
     if (this.articulated?.active && this.riderG)
-      this.articulated.begin(this.ragdollPoseJoints(),this.riderG,this.group.position,Player.RAG_WORLD_SPIN,'air',false,BAIL_V.copy(this.axisF).multiplyScalar(this.speed));
+      this.articulated.begin(this.ragdollPoseJoints(),this.riderG,this.group.position,Player.RAG_WORLD_SPIN,'air',false,BAIL_V.copy(this.axisF).multiplyScalar(this.speed),this.bailPivotHomes());
     this.bailMinimumFallTime = 0.46;
     if (this.looseBoard) {
       // (his deck goes up with him and a little wide of him, turning end over end)
@@ -6629,6 +6643,8 @@ export class Player {
     }
 
     this.applySpeedPad();
+    const fallingBefore = this.isBailing;
+    BAIL_ROOT_BEFORE.copy(this.pos);
     switch (this.state) {
       case 'dead':
         this.advanceDeath(dt, level);
@@ -6748,6 +6764,14 @@ export class Player {
         break;
     }
 
+    // A lost balance ends the step's movement where it is found, before the root has been moved: the root stood
+    // still for the one step the fall began in, and the whole of him was seen to catch in the air and go on. The
+    // root keeps the travel he fell with through that step; collision resolves it below as it does any other.
+    if (!fallingBefore && this.isBailing && this.ragActive && this.articulated?.active &&
+        (this.state === 'ride' || this.state === 'air') && this.pos.distanceToSquared(BAIL_ROOT_BEFORE) < 1e-12) {
+      this.pos.x += this.bailEntryTravel.x * dt;
+      this.pos.z += this.bailEntryTravel.z * dt;
+    }
     this.updateSpin(dt, input);
     // A trick can start on this very tick. Refresh before gate/rail collision
     // so a correctly timed press is never delayed one fixed step.
@@ -6817,8 +6841,11 @@ export class Player {
     // (you get one wallride per air-time — no wall-to-wall chaining).
     if (this.grounded || this.state === 'grind') this.wallrideLatched = false;
 
+    // (a fall this step's collision began: its body is the pose drawn before the root was put where it now is)
+    if (this.articulated?.active && this.ragActive && this.articulated.body.age === 0) this.articulated.body.rebase(this.pos);
     if(interactionPose!==this.interactionPoseKey())this.finishVisualStep(input,0);
     else if(!this.group.position.equals(this.pos)){
+      this.holdBailBody();
       this.group.position.copy(this.pos);this.refreshCharacterBounds();
     }
     if (this.isBailing || this.swimming || !(this.freeSkate || this.airFromSkate || this.state === 'grind'))
@@ -11166,6 +11193,37 @@ export class Player {
     this.bailMotion.impact(impact, Player.RAG_LOCAL_NORMAL, contact, this.ragContactJoint, this.ragImpactPose);
   }
 
+  /**
+   * Where each joint a pose can move on its parent belongs: his hip sockets in his pelvis, the root of his back on
+   * it, and the far end of every segment the pose has drawn long or short at the length it is his own.
+   */
+  private bailPivotHomes(): ReadonlyMap<THREE.Object3D, THREE.Vector3> {
+    const homes = this.bailPivotHomeMap;
+    homes.clear();
+    if (this.legR) homes.set(this.legR, new THREE.Vector3(this.hipBaseR.x, 0, this.hipBaseR.z));
+    if (this.legL) homes.set(this.legL, new THREE.Vector3(this.hipBaseL.x, 0, this.hipBaseL.z));
+    const rig = this.animationRig;
+    const back = this.spineG ? rig.joints.find(joint => joint.node === this.spineG)?.rest.position : undefined;
+    if (back && this.spineG) homes.set(this.spineG, new THREE.Vector3(back[0], back[1], back[2]));
+    const lengths = this.playerAnimationBridge.currentDeformations;
+    for (const policy of rig.deformations) {
+      const length = lengths[policy.controlId] ?? 1;
+      if (!(length > 0.2) || Math.abs(length - 1) < 1e-4) continue;
+      const anchor = rig.jointsById.get(policy.jointId)?.node;
+      const axis = BAIL_V.set(policy.lengthAxis[0], policy.lengthAxis[1], policy.lengthAxis[2]);
+      if (!anchor || axis.lengthSq() < 1e-8) continue;
+      axis.normalize();
+      for (const id of policy.downstreamJointIds) {
+        const end = rig.jointsById.get(id)?.node;
+        if (!end || end.parent !== anchor || homes.has(end)) continue;
+        // (a segment drawn `length` long has its far joint that much further along its axis: at 1 it is here)
+        const along = end.position.dot(axis);
+        homes.set(end, end.position.clone().addScaledVector(axis, along / length - along));
+      }
+    }
+    return homes;
+  }
+
   private ragdollPoseJoints(): readonly (THREE.Object3D | null)[] {
     const joints = this.ragImpactPose.joints;
     joints[0] = this.spineG; joints[1] = this.headM;
@@ -13715,7 +13773,7 @@ export class Player {
     }
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN);
     if (this.articulated?.active && this.riderG)
-      this.articulated.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, Player.RAG_WORLD_SPIN, 'air', true, BAIL_V.copy(this.axisF).multiplyScalar(this.speed));
+      this.articulated.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, Player.RAG_WORLD_SPIN, 'air', true, BAIL_V.copy(this.axisF).multiplyScalar(this.speed), this.bailPivotHomes());
     else this.bailMotion.resume(Player.RAG_WORLD_SPIN,
       BAIL_V.set(this.axisF.x * this.speed, this.vVel, this.axisF.z * this.speed));
     this.bailRiseAge = -1;
@@ -13897,6 +13955,7 @@ export class Player {
         !this.slipping && this.groundHit.normal.y >= .78 && entryPlanar >= .8 && Math.max(entryPlanar, impact) <= 7;
       if (canStepOff) {
         this.ragActive = false;
+        this.beginStepOffCarry();
         this.bailStagger.begin(travelX, travelZ, balanceSign, this.bailPhysics === 'active' ? entryPlanar : undefined);
         this.bailDownT = this.bailStagger.duration;
       } else {
@@ -13968,7 +14027,7 @@ export class Player {
         spin.set(fz * impactTurn, 0, -fx * impactTurn).multiplyScalar(TUNING.ragSpin);
         if (this.deckAngleValid) spin.add(this.mountedTorsoSpin);
       }
-      if (rig.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, spin, kind, false, incoming)) {
+      if (rig.begin(this.ragdollPoseJoints(), this.riderG, this.group.position, spin, kind, false, incoming, this.bailPivotHomes())) {
         this.ragActive = true; this.ragForwardTrip = false; this.ragBlend = 1;
         this.ragRollAcc = this.ragBounces = 0;
         this.riderG.getWorldQuaternion(this.ragQ);
@@ -24215,9 +24274,16 @@ export class Player {
     }
     if (activeRig && this.riderG) {
       const rising = this.ragActive ? -1 : this.bailRecoverT / Math.max(.05,this.bailRecoverDuration);
-      // (The deck's stance had set his hip sockets apart. They are in his pelvis again for the fall: the rig takes them home.)
-      if (this.ragActive) { this.legR?.position.set(this.hipBaseR.x,0,this.hipBaseR.z); this.legL?.position.set(this.hipBaseL.x,0,this.hipBaseL.z); }
-      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos);
+      // What he is handed back as when he is up: the game's own pose, stood on the floor the way the game will stand
+      // it from the next step on. Read from that pose before the get-up has touched it, over the get-up's last part.
+      let seat = 0;
+      if (rising >= BAIL_HANDOVER_FROM && this.grounded && this.groundHit && this.groundHit.normal.y > .3) {
+        this.group.updateMatrixWorld(true);
+        const clear = this.interactionMeasure.sampledPlaneDistance(this.riderG, this.groundHit.normal,
+          REACH_C.set(this.pos.x, this.groundHit.y, this.pos.z));
+        if (Number.isFinite(clear)) seat = (.025 - clear) / this.groundHit.normal.y;
+      }
+      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,poseSeconds);
       if (!this.ragActive && this.bailRecoverT>=0 && this.grounded) activeRig.plantRise(this.ragdollPoseJoints(),rising);
       // Getting up, each segment keeps the length it stands with as it comes round from where it lay, and is the game's
       // own pose's again only as he arrives on his feet (SkaterRagdollRig.rigid). It is measured here, as his hands and
@@ -24255,6 +24321,7 @@ export class Player {
         // meshes. Share their traversal with clearance on a supported frame.
         this.riderG!.parent!.updateWorldMatrix(true,false);
         this.riderG!.updateMatrixWorld(true);
+        if (this.clearBailLimbs()) this.riderG!.updateMatrixWorld(true);
         this.refreshCharacterBounds(true);
         this.seatBailOnGround(dt,true,height);
       } else {
@@ -24275,6 +24342,7 @@ export class Player {
       if (supportedBail) this.group.updateMatrixWorld(true);
       this.refreshCharacterBounds(supportedBail);
       this.seatBailOnGround(dt, supportedBail, supportHeight);
+      this.carryStepOff(dt);
       if (activeProtection && dt > 0)
         this.bailMotion.protection.protectUpperBody(this.ragdollPoseJoints(), this.bailResponse, this.bailSupportOffset);
       if (protectionFloor && dt > 0) {
@@ -24297,6 +24365,95 @@ export class Player {
       this.bailPoseCarry.record(this.ragdollPoseJoints(), activeRig ? this.riderG.matrixWorld : this.bodyGroup.matrixWorld, Player.RAG_CENTER, this.playerAnimationBridge, poseSeconds);
     }
     else if (!this.isBailing || this.playerAnimationBridge.previewActive) this.bailPoseCarry.reset();
+  }
+
+  /**
+   * STEPPING OFF THE DECK. A balance lost at walking pace is two stumbling steps on foot. He was standing on the
+   * deck, side-on to the way he was going and a hand's breadth over the ground; the pose for the steps is on the
+   * ground and faces it. Cut from one to the other he dropped that hand's breadth, slid across the deck's width
+   * and turned a quarter turn in a frame. He is carried from where and how he stood into the steps instead.
+   */
+  private beginStepOffCarry(): void {
+    if (!this.legL || !this.legR) return;
+    this.group.updateMatrixWorld(true);
+    this.bodyGroup.getWorldQuaternion(this.stepOffFacing);
+    this.legL.getWorldPosition(this.stepOffHips).lerp(this.legR.getWorldPosition(BAIL_V), .5).sub(this.group.position);
+    // (and every joint as it was: his arms were out for his balance, and the steps' are a runner's)
+    const joints = this.ragdollPoseJoints();
+    this.stepOffNodes.length = 0;
+    for (const node of [this.riderG, joints[8]?.parent, joints[0]?.parent, joints[2]?.parent, joints[5]?.parent, ...joints])
+      if (node && node !== this.bodyGroup && !this.stepOffNodes.includes(node)) this.stepOffNodes.push(node);
+    this.stepOffNodes.forEach((node, i) => (this.stepOffPose[i] ??= new THREE.Quaternion()).copy(node.quaternion));
+    this.stepOffAge = 0;
+  }
+
+  private carryStepOff(dt: number): void {
+    if (this.stepOffAge < 0) return;
+    const parent = this.bodyGroup.parent;
+    if (!parent || !this.isBailing || this.ragActive || this.articulated?.active || !this.legL || !this.legR ||
+        this.playerAnimationBridge.previewActive) { this.stepOffAge = -1; return; }
+    this.stepOffAge += dt;
+    const weight = 1 - THREE.MathUtils.smoothstep(this.stepOffAge, 0, STEP_OFF_SECONDS);
+    if (weight <= 0) { this.stepOffAge = -1; return; }
+    parent.updateWorldMatrix(true, false);
+    parent.getWorldQuaternion(Player.RAG_QP).invert();
+    this.bodyGroup.quaternion.slerp(Player.RAG_QP.multiply(this.stepOffFacing), weight);
+    this.stepOffNodes.forEach((node, i) => node.quaternion.slerp(this.stepOffPose[i], weight));
+    this.bodyGroup.updateMatrixWorld(true);
+    // (...and his hips from where they were over the deck to where the steps have them)
+    this.legL.getWorldPosition(BAIL_TARGET).lerp(this.legR.getWorldPosition(BAIL_V), .5).sub(this.pos);
+    BAIL_TARGET.subVectors(this.stepOffHips, BAIL_TARGET).multiplyScalar(weight);
+    parent.worldToLocal(BAIL_V.copy(BAIL_TARGET));
+    parent.worldToLocal(Player.RAG_CENTER.set(0, 0, 0));
+    this.bodyGroup.position.add(BAIL_V.sub(Player.RAG_CENTER));
+  }
+
+  /**
+   * A fall is drawn where it is simulated. Collision has just moved the root (pushed it clear of a riser, set it back
+   * from a wall) after this step's body was posed under it; the body does not go with it as one piece. What the root
+   * did reaches him through the solver on the next step, in his own time (SkaterRagdoll's FOLLOW).
+   */
+  private holdBailBody(): void {
+    const rider = this.riderG, parent = rider?.parent;
+    if (!rider || !parent || !this.articulated?.active || !this.articulated.posedPhysics || !this.ragActive ||
+        this.state === 'dead' || this.state === 'gameover') return;
+    parent.updateWorldMatrix(true, false);
+    parent.worldToLocal(BAIL_V.copy(this.group.position).sub(this.pos));
+    parent.worldToLocal(Player.RAG_CENTER.set(0, 0, 0));
+    rider.position.add(BAIL_V.sub(Player.RAG_CENTER));
+  }
+
+  /**
+   * A hand or a foot that is drawn into the floor he lies on is brought out of it by that arm or that leg, and by
+   * nothing else of him. What is drawn of a glove or a shoe is fuller than the spheres that are solved for it, and
+   * an open hand changes shape as it falls; the whole of him used to be raised to clear whichever of them was
+   * lowest, and hung in the air over the floor for it.
+   */
+  private clearBailLimbs(): boolean {
+    const support = this.groundHit;
+    if (!support || !this.grounded || support.normal.y < .5 || this.playerAnimationBridge.previewActive) return false;
+    const plane = REACH_C.set(this.pos.x, support.y, this.pos.z);
+    // (only what of him is over the floor the game has him on: a hand hung over a stair's edge is over the next tread)
+    const finite = !!(support.mesh || support.crate);
+    if (finite) this.bailFootprint.set(support, this.pos);
+    let moved = false;
+    for (const [root, mid, end] of [
+      [this.armL, this.elbowL, this.wristL], [this.armR, this.elbowR, this.wristR],
+      [this.legL, this.kneeL, this.ankleL], [this.legR, this.kneeR, this.ankleR],
+    ] as const) {
+      if (!root || !mid || !end) continue;
+      const under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
+        undefined, undefined, false, Infinity, finite ? this.bailFootprint.contains : undefined);
+      // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
+      if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
+      // (by a hand's breadth at the most: deeper than that it is a blow going through it for a step, and the arm is
+      // not thrown a foot up and back for one)
+      end.getWorldPosition(BAIL_TARGET).addScaledVector(support.normal, Math.min(under, BAIL_LIMB_MOST) / support.normal.y);
+      mid.getWorldPosition(CRAWL_POLE);
+      solveTwoBoneIk({ root, mid, end, target: BAIL_TARGET, pole: CRAWL_POLE, weight: 1, accountForParentScale: true, tolerance: .003 });
+      moved = true;
+    }
+    return moved;
   }
 
   /** Estimate world-space spin from a short history of the drawn poses. A
@@ -24344,7 +24501,8 @@ export class Player {
       return;
     }
     if (!measured) this.group.updateMatrixWorld(true);
-    const physical = this.articulated?.active && this.ragActive;
+    // (the active rig's body is seated by its own contacts, falling and getting up: only its skin's clearance is made up here)
+    const physical = !!this.articulated?.active && (this.ragActive || this.bailRecoverT >= 0);
     const finiteFloor = physical && (support.mesh || support.crate);
     if (finiteFloor) this.bailFootprint.set(support, this.pos);
     const distance = this.interactionMeasure.sampledPlaneDistance(this.riderG, support.normal,
@@ -24366,11 +24524,14 @@ export class Player {
     // that delay made a grounded roll hover by half a metre. Near the floor,
     // preserve the root's rebound arc and smoothly release the free-air pose;
     // penetration is always corrected. This is absolute, never accumulated.
-    const corrected = physical ? this.articulated!.releaseSkinSupport(Math.max(0,(.012-distance)/support.normal.y),dt) :
+    // (getting up, it is let go as he arrives: he is put where the game will stand him, and that is on the floor)
+    const arriving = this.bailRecoverT >= 0 && !this.ragActive
+      ? 1 - THREE.MathUtils.smoothstep(this.bailRecoverT / Math.max(.05, this.bailRecoverDuration), .5, .78) : 1;
+    const corrected = physical ? this.articulated!.releaseSkinSupport(Math.max(0,(.012-distance)/support.normal.y)*arriving,dt) :
       rolling ? target : Math.max(target, (.025 - distance) / support.normal.y);
     this.bailSupportOffset = corrected * rollWeight;
     if (Math.abs(this.bailSupportOffset) < 1e-5) return;
-    const seated = this.articulated?.active && this.ragActive ? this.riderG : this.bodyGroup;
+    const seated = physical ? this.riderG : this.bodyGroup;
     this.liftBailSkin(seated, measured);
   }
 
@@ -24380,7 +24541,6 @@ export class Player {
     _plantO.set(0, 0, 0).applyMatrix4(_plantInv);
     _plantC.set(0, this.bailSupportOffset, 0).applyMatrix4(_plantInv).sub(_plantO);
     seated.position.add(_plantC);
-    this.articulated?.resettle(seated);
     if (measured) this.characterBounds.translate(this.interactionShift.set(0, this.bailSupportOffset, 0));
   }
 

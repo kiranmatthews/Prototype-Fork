@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
+
+// A fall and a get-up are seen as movement, never as a jump. Every bail-lab incident is run a step at a time, and
+// what is DRAWN is measured (the rig's joints in the world), at each step and at the poses the renderer draws
+// between two steps:
+//  - BETWEEN STEPS: the renderer draws a pose part way between two steps by moving every object's position and
+//    turn. What it draws is on the straight line between the two steps' poses (a matrix written once a step, or a
+//    parent turned under a child, draws the whole of him a step ahead of his own limbs in every frame between).
+//  - THE WHOLE OF HIM is not thrown: his joints' centre does not change pace in one step by more than a blow
+//    does. A landing or a wall changes the game's own point and him together; where the game only puts that point
+//    somewhere in a step (clear of a stair's riser, back from a wall) he does not go with it.
+//  - THE SKIN'S CLEARANCE (the whole of him raised to keep what is drawn out of the floor) is a hand's breadth at
+//    the most and never arrives or leaves in a step.
+//  - GETTING UP, no joint is thrown: a knee does not go from over his hip to under it, a held foot or hand does
+//    not jump, and what he arrives at is what the game draws in the next step.
+//  - WHAT IS DRAWN IS WHAT IS SOLVED: his pelvis, hips and shoulders are where the solver has them.
+const NAMES = ['pelvis', 'head', 'right shoulder', 'right elbow', 'right hand', 'left shoulder', 'left elbow', 'left hand',
+  'right hip', 'right knee', 'right foot', 'left hip', 'left knee', 'left foot'];
+const LIMITS = {
+  /** Between two steps: the most any joint is off the straight line (m), at the worst and on average. */
+  between: 0.16, betweenMean: 0.009,
+  /** The whole of him thrown in a step, the game's point's own part and the skin's taken out (m). */
+  thrown: 0.26,
+  /** The skin's clearance: its most, and the most it changes pace in a step (m). */
+  lift: 0.075, liftStep: 0.07,
+  /** Getting up: the most a joint is thrown about his centre in a step (m). */
+  riseLimb: 0.26,
+  /** Handed back: the most the whole of him is thrown in the steps round the end of the get-up (m). */
+  handOver: 0.14,
+  /** Drawn against solved: his pelvis, hips and shoulders, from a quarter of a second into a fall (m). */
+  seated: 0.025,
+};
+await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
+  const { BailTrial, yard, trials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
+  const scene = new THREE.Scene(), level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
+  const p = new Player(scene), trial = new BailTrial(p, level, 'rear');
+  const input = makeInput({ inventoryHeld: true });
+  p.rawInput = input;
+  p.bailPhysics = 'active';
+  const read = () => {
+    p.group.updateMatrixWorld(true);
+    const joints = p.ragdollPoseJoints();
+    return NAMES.map((_, i) => joints[i].getWorldPosition(new THREE.Vector3()));
+  };
+  const centre = (points) => points.reduce((sum, v) => sum.add(v), new THREE.Vector3()).multiplyScalar(1 / points.length);
+  const cm = (metres) => (metres * 100).toFixed(1) + ' cm';
+  for (const name of Object.keys(trials).filter((key) => key !== 'free')) {
+    trial.reset(name);
+    input.moveY = name === 'drop' ? 1 : 0;
+    p.commitRenderStep(level);
+    const steps = [];
+    let first = -1, previous = read();
+    for (let frame = 0; frame < 420; frame++) {
+      trial.tick(CONST.fixedStep, input);
+      p.commitRenderStep(level);
+      const points = read();
+      if (p.isBailing && first < 0) first = frame;
+      const rising = p.isBailing && p.bailRecoverT >= 0;
+      const phase = !p.isBailing ? (first >= 0 ? 'after' : 'before') : rising ? 'rise' : 'fall';
+      let between = 0, betweenJoint = '';
+      if (first >= 0) {
+        for (const alpha of [0.25, 0.5, 0.75]) {
+          p.applyRenderInterpolation(alpha);
+          const drawn = read();
+          p.restoreRenderPose();
+          for (let i = 0; i < drawn.length; i++) {
+            const miss = drawn[i].distanceTo(previous[i].clone().lerp(points[i], alpha));
+            if (miss > between) { between = miss; betweenJoint = NAMES[i]; }
+          }
+        }
+        p.group.updateMatrixWorld(true);
+      }
+      let seated = 0, seatedJoint = '';
+      const rig = p.articulated;
+      if (rig?.active && p.ragActive && rig.posedPhysics && rig.body.age > 0.25) {
+        const lift = p.bailSupportOffset ?? 0;
+        for (const i of [0, 2, 5, 8, 11]) {
+          const off = Math.hypot(points[i].x - rig.body.points[3 * i], points[i].y - lift - rig.body.points[3 * i + 1], points[i].z - rig.body.points[3 * i + 2]);
+          if (off > seated) { seated = off; seatedJoint = NAMES[i]; }
+        }
+      }
+      steps.push({ step: frame, phase, points, centre: centre(points), root: p.pos.clone(), lift: p.bailSupportOffset ?? 0,
+        between, betweenJoint, seated, seatedJoint, physical: !!(rig?.active && p.ragActive), stumble: p.bailStagger.active });
+      previous = points;
+    }
+    assert.ok(first > 0, `${name}: fixture: he fell`);
+    const last = steps.findLastIndex((s) => s.phase !== 'after' && s.phase !== 'before');
+    const rows = steps.slice(Math.max(1, first), Math.min(steps.length - 1, last + 20));
+    let betweenSum = 0;
+    const worst = { between: 0, thrown: 0, lift: 0, liftStep: 0, riseLimb: 0, handOver: 0, seated: 0 }, where = {};
+    const note = (key, value, text) => { if (value > worst[key]) { worst[key] = value; where[key] = text; } };
+    for (const s of rows) {
+      const i = steps.indexOf(s), a = steps[i - 1], b = steps[i + 1], at = `step ${s.step - first}, ${s.phase}`;
+      betweenSum += s.between;
+      note('between', s.between, `${s.betweenJoint} at ${at}`);
+      note('seated', s.seated, `${s.seatedJoint} at ${at}`);
+      const lifted = b.lift - 2 * s.lift + a.lift;
+      const body = b.centre.clone().sub(s.centre).sub(s.centre.clone().sub(a.centre));
+      // (thrown: he neither goes on as he was going, nor changes pace as the game's own point does in that step.
+      // A landing changes both; a point put somewhere else by collision changes only the point.)
+      const alone = body, own = body.clone().sub(b.root.clone().sub(s.root).sub(s.root.clone().sub(a.root)));
+      if (s.phase !== 'after') {
+        note('thrown', Math.min(alone.length(), own.length()), at);
+        // (the classic seating of the stumbling steps and of the steps after a get-up is not the active rig's skin)
+        const rigs = (x) => x.physical || x.phase === 'rise';
+        if (rigs(s)) note('lift', Math.abs(s.lift), at);
+        if (rigs(a) && rigs(s) && rigs(b)) note('liftStep', Math.abs(lifted), at);
+      }
+      if (s.phase === 'rise' && b.phase === 'rise' && a.phase === 'rise')
+        for (let k = 0; k < NAMES.length; k++) {
+          const before = s.points[k].clone().sub(s.centre).sub(a.points[k].clone().sub(a.centre));
+          const after = b.points[k].clone().sub(b.centre).sub(s.points[k].clone().sub(s.centre));
+          note('riseLimb', after.sub(before).length(), `${NAMES[k]} at ${at}`);
+        }
+      if (s.phase !== b.phase && (b.phase === 'after' || s.phase === 'after') || (s.phase === 'rise' && b.phase === 'after') || (a.phase === 'rise' && s.phase === 'after'))
+        note('handOver', body.length(), at);
+    }
+    const mean = betweenSum / rows.length;
+    // (node tools/test-bail-smoothness.mjs --where: which joint and which step each of these was at)
+    if (process.argv.includes('--where')) console.log(`  ${name}: ` + Object.entries(where).map(([key, text]) => `${key} ${cm(worst[key])} (${text})`).join('; '));
+    assert.ok(worst.between < LIMITS.between && mean < LIMITS.betweenMean,
+      `${name}: what is drawn between two steps is on the line between them (${cm(worst.between)} off at the worst, ${where.between}; ${cm(mean)} on average)`);
+    assert.ok(worst.thrown < LIMITS.thrown, `${name}: the whole of him is not thrown in a step (${cm(worst.thrown)}, ${where.thrown})`);
+    assert.ok(worst.lift < LIMITS.lift && worst.liftStep < LIMITS.liftStep,
+      `${name}: his skin's clearance is a hand's breadth and is eased (${cm(worst.lift)} at the most, ${where.lift}; changed pace by ${cm(worst.liftStep)} in a step, ${where.liftStep})`);
+    assert.ok(worst.riseLimb < LIMITS.riseLimb, `${name}: getting up, no joint is thrown (${cm(worst.riseLimb)}, ${where.riseLimb})`);
+    assert.ok(worst.handOver < LIMITS.handOver, `${name}: he is handed back where the game draws him next (${cm(worst.handOver)}, ${where.handOver})`);
+    assert.ok(worst.seated < LIMITS.seated, `${name}: his trunk is drawn where it is solved (${cm(worst.seated)} off, ${where.seated})`);
+    console.log(`bail smoothness, ${name}: between steps ${cm(worst.between)} at the worst (${cm(mean)} mean); thrown ${cm(worst.thrown)}; skin ${cm(worst.lift)}, ${cm(worst.liftStep)} a step; get-up joints ${cm(worst.riseLimb)}; handed back ${cm(worst.handOver)}; trunk ${cm(worst.seated)} off the solver`);
+  }
+}, { animationScheme: 'D' });
+console.log('bail smoothness: pass');
