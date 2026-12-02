@@ -194,6 +194,9 @@ const SKIN = { most: 0.06, down: 12 } as const;
 
 /** What the pose he was let go from had made of his proportions is let go over this long. */
 const RELEASE_SECONDS = 0.22;
+/** A fall taken up again out of a get-up (see pose): how fast a drawn joint comes round to the solver's at first
+ * (rad/s), the time over which that rate grows e-fold (s), and how long until he is simply drawn as solved (s). */
+const RESUME = { rate: 15, grows: 0.08, seconds: 0.3 } as const;
 
 /** How much of a segment's elastic amplitude a landing takes off it, and how much its recoil gives back. */
 const STRAIN = { hit: 0.55, recoil: 0.45 } as const;
@@ -1469,10 +1472,14 @@ export class SkaterRagdollRig {
       this.normal.crossVectors(this.from, this.to).normalize();
       this.from.crossVectors(this.to, this.normal);
       joint.quaternion.setFromRotationMatrix(this.frame.makeBasis(this.from, this.to, this.normal));
-      if (this.resuming) {
-        // A target can cross the opposite hemisphere while the rider spins.
-        // Integrate from the previous visible angle to keep that turn continuous.
-        this.appliedAngles[i].rotateTowards(joint.quaternion, 15 * elapsed);
+      if (this.resuming && this.body.age < RESUME.seconds) {
+        // A fall taken up again out of a get-up: each joint comes round from the turn it was last drawn at, no
+        // faster than this, so that what he was doing is not dropped in a step. That is for its first moments, and
+        // by less and less: the rate grows until it is no limit at all, and from then on he is drawn as he is
+        // solved. (Held to it for the whole of such a fall, his limbs were drawn a long way behind the solver's
+        // whenever they moved fast, which is when they land: an arm the solver had lying on the floor was drawn a
+        // forearm's length off it, with the hand through the floor.)
+        this.appliedAngles[i].rotateTowards(joint.quaternion, RESUME.rate * Math.exp(this.body.age / RESUME.grows) * elapsed);
         joint.quaternion.copy(this.appliedAngles[i]);
       } else this.appliedAngles[i].copy(joint.quaternion);
     }

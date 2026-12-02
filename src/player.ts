@@ -916,6 +916,9 @@ const BAIL_ROOT_BEFORE = new THREE.Vector3();
 const BAIL_LIMB_CLEARANCE = 0.012, BAIL_LIMB_REACH = 0.35, BAIL_LIMB_MOST = 0.18;
 /** A limb whose elbow or knee is this near the line from its root to its end (m) is straight: see clearBailLimbs. */
 const BAIL_LIMB_STRAIGHT = 0.03;
+/** A hand or a foot is turned out of the floor about its own joint by this much at the most (radians), where what
+ * is under the floor is at least `lever` out from that joint across it (m). */
+const BAIL_LIMB_TILT = { most: 0.9, lever: 0.06 } as const;
 const BAIL_TURN = new THREE.Quaternion();
 /** Getting up, his head is tipped back out of the floor about its own joint or about his neck: by this much at the
  * most (radians), where what is under the floor is at least `lever` from that joint across it, coming in over `ease`
@@ -24457,10 +24460,34 @@ export class Player {
     ] as const) {
       limb++;
       if (!root || !mid || !end) continue;
-      const under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-        undefined, undefined, false, Infinity, finite ? this.bailFootprint.contains : undefined);
+      const accepts = finite ? this.bailFootprint.contains : undefined;
+      let under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
+        BAIL_SWING_B, undefined, false, Infinity, accepts);
       // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
       if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
+      // First it is turned about its own joint: a shoe stood on its toe is laid over, and a glove on its
+      // fingertips. What is under the floor is the far end of it, half a metre from his ankle; the solver has a
+      // foot a third of that long. (It used to be raised whole, as it lay: and the foot of a leg he was kneeling
+      // on, raised a hand's breadth toward his hip, put that knee a hand's breadth into the floor.) What is
+      // straight under the joint has no lever to be turned by, and is left to the raising. (Falling only. Getting
+      // up, his hands and feet are laid on the floor by what holds them there: turned by this as well, a foot went
+      // a quarter turn in a step.)
+      if (end.parent && this.ragActive) {
+        const reach = BAIL_SWING_U.subVectors(BAIL_SWING_B, end.getWorldPosition(BAIL_SWING_A));
+        reach.addScaledVector(support.normal, -reach.dot(support.normal));
+        const lever = reach.length(), share = THREE.MathUtils.smoothstep(lever, BAIL_LIMB_TILT.lever, 2.5 * BAIL_LIMB_TILT.lever);
+        if (share > 0) {
+          BAIL_SWING_AXIS.crossVectors(reach, support.normal).multiplyScalar(1 / lever);
+          BAIL_SWING_Q.setFromAxisAngle(BAIL_SWING_AXIS, Math.min(BAIL_LIMB_TILT.most, share * under / lever));
+          end.parent.getWorldQuaternion(BAIL_SWING_P).normalize();
+          end.quaternion.premultiply(BAIL_SWING_P).premultiply(BAIL_SWING_Q).premultiply(BAIL_SWING_P.invert()).normalize();
+          end.updateMatrixWorld(true);
+          moved = true;
+          under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
+            undefined, undefined, false, Infinity, accepts);
+          if (!(under > 0.002)) continue;
+        }
+      }
       // (by a hand's breadth at the most: deeper than that it is a blow going through it for a step, and the arm is
       // not thrown a foot up and back for one)
       const rise = Math.min(under, BAIL_LIMB_MOST) / support.normal.y;

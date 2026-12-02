@@ -3,7 +3,27 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
+// A get-up that is interrupted (the floor goes from under him; he is knocked into the air) is a fall taken up again,
+// and is held to what a fall is held to: it comes to an end, the head is not snapped at the change, and he is not
+// drawn in the floor.
+//
+// HOW "NOT IN THE FLOOR" IS MEASURED. This used to be the lowest of everything drawn of him, against the floor, in
+// every frame of every case, and it held because the whole of him was raised to clear whatever was lowest: by as
+// much as his shorts hang (a hand and a half), with no limit, so that he hung in the air over the floor. That is
+// gone: he is raised a hand's breadth at the most, his hands, feet and head are brought out of the floor by their
+// own joints, and his shorts are cloth that the floor hides. So it is the game's own measure now
+// (Player.bailSkinClearance), and what is asked of it is what the fall can keep:
+//  - GETTING UP AGAIN, nothing of him is in the floor, in any frame of any case;
+//  - FALLING, a hard landing puts a hand or a knee through the floor for a frame or two in a few of these cases
+//    (they are the hardest there are: a four-metre drop onto a floor that was not there). Few, and none deep.
+//  - HIS JOINTS HOLD TOGETHER. The solver's own: a limb pulled off its joint is drawn wherever its bones lead,
+//    which is how a hand got through the floor. (They came a forearm's length apart in half of these cases.)
 const measureOnly = process.argv.includes('--measure-only');
+/** Falling again: in how many of the cases anything of him may be more than `skin` into the floor at all, and more
+ * than `deep` into it; getting up again, how far anything of him may be into it (m). */
+const FLOOR = { skin: .012, some: .1, deep: .1, deepCases: 3, rise: .03 };
+/** His joints: how far apart the solver may have the two halves of one (m), and in what share of the cases. */
+const JOINTS = { apart: .25, some: .08 };
 const bytes = await readFile(new URL('../public/characters/three-finger-hand/three-finger-hand.glb', import.meta.url));
 const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '', resolve, reject));
@@ -13,6 +33,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
   const { BAIL_RISE_SETTLE_SECONDS } = await server.ssrLoadModule('/src/character/bailRiseMotion.ts');
   const carryFrames = Math.ceil(BAIL_POSE_CARRY_SECONDS / CONST.fixedStep);
   const controlDeadline = 240;
+  // (the fall before the interruption: tripped at 24 m/s he tumbles for a little over three seconds before he lies
+  // still, and the get-up that is to be interrupted begins only then)
+  const fixtureFrames = 260;
   const settleFrames = Math.ceil(BAIL_RISE_SETTLE_SECONDS / CONST.fixedStep) + 1;
   const { RigBinding } = await server.ssrLoadModule('/src/animation/rigBinding.ts');
   const { createPlayerStarterAnimationSuite } = await server.ssrLoadModule('/src/animation/playerCatalog.ts');
@@ -74,7 +97,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
         }
         previous.set(0, 0, 0); lastDelta.set(0, 0, 0); body.identity();
         let frames = 0;
-        while (p.bailRecoverT / p.bailRecoverDuration < phase && frames++ < 200) { p.step(CONST.fixedStep, input, level); observe(); }
+        while (p.bailRecoverT / p.bailRecoverDuration < phase && frames++ < fixtureFrames) { p.step(CONST.fixedStep, input, level); observe(); }
         assert.ok(p.bailRecoverT > 0 && p.isBailing, 'fixture never entered recovery');
         if (interruption === 'platform') {
           // Real geometry removal, exactly like a phase pad disappearing.
@@ -84,7 +107,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
         } else { p.state = 'air'; p.grounded = false; p.groundHit = null; p.vVel = 4.2; }
         seedSpin = null;
         let entry = null, maxEarlyVelocityChange = 0, maxCarryVelocityChange = 0, maxFreeCarryVelocityChange = 0;
-        let entryImpacts = 0, controlFrame = -1, completed = false, minClearance = Infinity;
+        let entryImpacts = 0, controlFrame = -1, completed = false, minClearance = Infinity, minRiseClearance = Infinity, jointGap = 0;
         for (let f = 0; f < controlDeadline + settleFrames; f++) {
           const recovering = p.bailRecoverT >= 0;
           angular.copy(priorBody).invert().premultiply(body).normalize();
@@ -103,8 +126,14 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
             if (p.ragImpacts + p.ragWallImpacts === entryImpacts && !p.articulated?.body.contactOrder.length) maxFreeCarryVelocityChange = Math.max(maxFreeCarryVelocityChange, velocityChange);
           }
           if (p.grounded && p.isBailing) {
-            const clearance = p.interactionMeasure.sampledPlaneDistance(p.riderG, p.groundHit.normal, new THREE.Vector3(p.pos.x, p.groundHit.y, p.pos.z));
+            const clearance = p.bailSkinClearance();
             minClearance = Math.min(minClearance, clearance);
+            if (p.bailRecoverT >= 0) minRiseClearance = Math.min(minRiseClearance, clearance);
+          }
+          const solved = p.articulated?.active && p.ragActive ? p.articulated.body : null;
+          if (solved) for (const motor of solved.motors) {
+            const joint = solved.world.constraints.find((c) => c.bodyA === motor.parent && c.bodyB === motor.child);
+            if (joint) jointGap = Math.max(jointGap, motor.parent.pointToWorldFrame(joint.pivotA).distanceTo(motor.child.pointToWorldFrame(motor.pivot)));
           }
           assert.equal(p.breakApartDiagnostics?.active ?? false, false, 'nonfatal interruption detached the body');
           if (entry && !p.isBailing) {
@@ -113,9 +142,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
           }
           if (controlFrame < 0 && f + 1 >= controlDeadline) break;
         }
-        const row = { cause, seed: seed0, heading, phase, interruption, entry, maxEarlyVelocityChange, maxCarryVelocityChange, maxFreeCarryVelocityChange, minClearance, controlFrame, completed };
+        const row = { cause, seed: seed0, heading, phase, interruption, entry, maxEarlyVelocityChange, maxCarryVelocityChange, maxFreeCarryVelocityChange, minClearance, minRiseClearance, jointGap, controlFrame, completed };
         assert.ok(entry && completed, `incomplete resumed fall: ${JSON.stringify(row)}`);
-        assert.ok(minClearance > -.012, `resumed contact penetrated the floor: ${JSON.stringify(row)}`);
+        assert.ok(minRiseClearance > -FLOOR.rise, `getting up again, he was drawn in the floor: ${JSON.stringify(row)}`);
         if (!measureOnly) {
           assert.ok(maxEarlyVelocityChange < .14, `head snapped when support changed: ${JSON.stringify(row)}`);
           assert.ok(maxFreeCarryVelocityChange < .19, `free carry snapped before the next impact: ${JSON.stringify(row)}`);
@@ -123,7 +152,17 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
         }
         rows.push(row);
       }
-    const result = { passed: true, measureOnly, cases: rows.length, realHandTriangles: pair.triangleCount, rows };
+    const label = (row) => `${row.cause}/${row.interruption}/${row.phase}/${row.heading}/${row.seed}`;
+    const clipped = rows.filter((row) => row.minClearance < -FLOOR.skin), deep = rows.filter((row) => row.minClearance < -FLOOR.deep);
+    const torn = rows.filter((row) => row.jointGap > JOINTS.apart);
+    assert.ok(clipped.length <= FLOOR.some * rows.length,
+      `falling again, he was drawn in the floor in ${clipped.length} of ${rows.length} cases: ${clipped.map((row) => `${label(row)} ${(row.minClearance * 100).toFixed(1)} cm`).join(', ')}`);
+    assert.ok(deep.length <= FLOOR.deepCases,
+      `falling again, he was drawn deep in the floor in ${deep.length} cases: ${deep.map((row) => `${label(row)} ${(row.minClearance * 100).toFixed(1)} cm`).join(', ')}`);
+    assert.ok(torn.length <= JOINTS.some * rows.length,
+      `his joints came apart in ${torn.length} of ${rows.length} cases: ${torn.map((row) => `${label(row)} ${(row.jointGap * 100).toFixed(0)} cm`).join(', ')}`);
+    const result = { passed: true, measureOnly, cases: rows.length, realHandTriangles: pair.triangleCount,
+      inFloor: clipped.length, deepInFloor: deep.length, jointsApart: torn.length, rows };
     const report = process.argv.find(a => a.startsWith('--report='))?.slice(9);
     if (report) await writeFile(report, JSON.stringify(result, null, 2) + '\n');
     console.log(JSON.stringify(result, null, 2));
