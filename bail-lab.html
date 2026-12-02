@@ -16,8 +16,11 @@
         </div>
         <fieldset id="physics">
           <legend>Bail physics</legend>
-          <label><input type="radio" name="physics" value="classic" /> Classic</label
-          ><label><input type="radio" name="physics" value="active" checked /> New</label>
+          <label title="The bails as they were before the GTA IV and Delirium study"
+            ><input type="radio" name="physics" value="classic" /> Classic</label
+          ><label title="The latest bails: the articulated skater built after that study"
+            ><input type="radio" name="physics" value="active" checked /> New</label
+          >
         </fieldset>
       </header>
       <div id="stage">
@@ -51,7 +54,10 @@
         <span>Move <kbd>WASD</kbd> or <kbd>↑↓←→</kbd></span
         ><span>Board / jump <kbd>Space</kbd></span
         ><span>Grind <kbd>E</kbd></span>
-        <span id="hint">Switch physics to replay the same approach.</span>
+        <span id="hint"
+          >Classic is the bails from before the GTA IV and Delirium study; New is the latest. Switching replays the
+          same approach.</span
+        >
       </footer>
     </main>
     <script type="module" src="/src/bailLab/main.ts"></script>

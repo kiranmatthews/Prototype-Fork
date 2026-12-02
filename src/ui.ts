@@ -333,6 +333,15 @@ export class UI {
     directory.href = new URL(`${import.meta.env.BASE_URL}labs/`, location.href).href;
     directory.style.cssText = "display:block;text-align:center;text-decoration:none;margin-bottom:10px";
     statsWrap.appendChild(directory);
+    // The bail comparison is a lab of its own (the same falls under either set of bail physics, switched at the
+    // top of its page): one step from the game, where the falls are met.
+    const bails = document.createElement("a");
+    bails.className = "hud-levelbtn";
+    bails.textContent = "BAIL COMPARISON ↗";
+    bails.title = "Classic (the bails before the GTA IV and Delirium study) against New (the latest), on the same falls";
+    bails.href = new URL(`${import.meta.env.BASE_URL}bail-lab.html`, location.href).href;
+    bails.style.cssText = directory.style.cssText;
+    statsWrap.appendChild(bails);
 
     this.unlockAllBtn = document.createElement("button");
     this.unlockAllBtn.className = "hud-levelbtn hud-editbtn";

@@ -15587,6 +15587,7 @@ each thing the measurements showed was traced to where it came from before it wa
 
 What changed (`SkaterRagdollRig`, `SkaterRagdoll`, the bail drawing in `src/player.ts`; the measurements, before
 and after, are in `docs/RAGDOLL_CONTROL_STUDY.md`). Classic is untouched, and no tuning value was changed.
+(Corrected in the next entry: Classic's run-out was changed by this release, and has been put back.)
 - **He is drawn in step with his own limbs.** In every frame between two steps the whole of him was drawn where
   the next step had him and his limbs were not: up to 70 cm off. Now 11 cm at the most, and that is the arc of
   a hard hit's first step.
@@ -15658,3 +15659,44 @@ Checks:
 Not changed: at the end of a get-up at speed the game drops its run lean in one frame (about 10 cm of the whole
 of him, in Classic too); the step-off of the run-out is the classic one. Rare and left: in 3 of the 120
 interrupted cases a solver joint still comes 25 to 32 cm apart for a few steps after a four-metre drop.
+
+## 3 December 2026 — The bail comparison: where it is, and Classic kept as it was
+
+Feedback on the release above, 08:59 NZDT: "There is meant to be comparison toggle between [ragdolls/physics
+prior to studying GTA IV and Delirium] and [latest after version]." Prompt to playable: about 1 h 35 min, most
+of it on proving what Classic is.
+
+- **The toggle exists and works on the live build**: the
+  [bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html), top right, **Classic** (before the
+  study) and **New** (the latest), the same eleven falls under either. The hand-off above did not say so. The lab
+  now says what each side is (the hint under the yard and each button's tooltip), its entry in the labs directory
+  says it is the comparison, and the game's MENU panel has a BAIL COMPARISON link under ALL LABS & TOOLS.
+- **Classic is as it was.** The entry above says this pass left Classic untouched. Measured, that was true of ten
+  lab incidents and not of the run-out, whose step-off both modes share: its first ten steps were eased and its
+  foot put down over four frames instead of two, in Classic as in New. Those two changes are now New's only.
+  Classic is the same as the last release in every step of all eleven incidents (the root and thirteen joints,
+  with the same random numbers); New's run-out is unchanged from the release above.
+- **Classic is the game as it was before the study.** Measured against the last commit before the articulated
+  skater and the lab were built (1 December, 2e6c7951), on the first lab's nine incidents, each run on its own:
+  Classic today is that game in every step of eight (both manuals, the run-out, the rolling release, the low
+  rail's trip, the wall, the drop and the bridge fling). The ninth, the grind slip, is the same from its ninth
+  step on, the whole fall included; before that he is put out from under the grind rail by 35 cm where it was
+  72 cm (the rails release's rule, in both modes). The comparison release's own Classic is that game in all
+  nine. A first attempt ran the incidents one after another in one game and had the wall, the drop and the
+  fling differing by 65 to 86 cm: that was carried over from the rail incidents before them, and is gone when
+  each is run alone.
+- There is no switch inside the levels themselves, and there has not been one: Classic and New are chosen in the
+  lab. One was not added on a guess. It would be a tuner value (replays already record the tuner and every
+  change to it, so a take would play back under the bails it was recorded with), taking effect from the next
+  fall, and it would mean keeping Classic working across every level and not only the lab's yard.
+
+Checks:
+- Classic, step by step (the root and thirteen joints, the same random numbers): against the last release on
+  today's eleven incidents, and against the game before the study on the first lab's nine, as above.
+- `tools/test-bail-smoothness.mjs`, `tools/test-skater-ragdoll.mjs`, `tools/test-tool-directory.mjs`: pass.
+- `npm run build` and `npm run check:release`: pass.
+- Browser, the built page (`vite preview`, build 12-02 21:14 UTC): the game's MENU panel shows the link and it
+  opens the lab; in the lab Classic and New each run the rear manual to "Control returned" (Classic by its
+  estimated contacts, New by its solved ones). No console errors and no failed requests.
+- The live lab was checked before any change (Classic and New both ran) at phone, tablet and laptop sizes: the
+  switch is on screen at all of them.

@@ -17,8 +17,9 @@ eleven bail-lab incidents, and removed what the measurements found. The measures
 | his trunk drawn away from where it is solved | 11 to 60 cm | 0 |
 | a hand, foot or head turned one way and back the next step | 12 to 40 times in five of the incidents | 0 or 1 |
 
-(The 17 cm is the classic step-off of the run-out, which this pass did not change. Between steps, the 9 to 11 cm
-are the first step of a hard hit: a fast arc, not a miss.)
+(The 17 cm is the run-out's step-off, a stumble drawn by the game's own poses: the second foot going down. In New
+its first steps are eased from the pose he rode in; that was 44 cm. Between steps, the 9 to 11 cm are the first
+step of a hard hit: a fast arc, not a miss.)
 
 What was wrong, and what was done about it:
 
@@ -84,7 +85,41 @@ than 2 cm in the floor while he gets up again (0.6 cm at the worst), allows a ha
 through the floor in a tenth of the cases, and holds the solver's joints together.
 
 Not changed: at the end of a get-up at speed the game drops its run lean in one frame (9 to 11 cm of the whole
-of him, in Classic too); the step-off of the run-out is the classic one.
+of him, in Classic too); the run-out is still a stumble drawn by the game's own poses.
+
+### The comparison is kept
+
+The [bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html) switches the same falls between
+**Classic** (the bails as they were before the GTA IV and Delirium study) and **New** (the latest), at the top of
+its page. The game's MENU panel links to it (BAIL COMPARISON) under the labs directory.
+
+Classic has to stay what it was for that to mean anything, so it was measured: every lab incident in Classic,
+step by step (the root and thirteen joints), on this build against the last release, with the same random
+numbers. This pass had changed one thing in it, the run-out's first steps (the step-off was eased from the pose
+he rode in, and its foot put down over four frames). That is now New's only, and Classic is the same in every
+step of all eleven incidents.
+
+It was also measured against the game as it stood before the study: the last commit before the articulated
+skater and the lab were built (1 December, 2e6c7951), driven by the first lab's own nine incidents, each run on
+its own in a fresh game.
+
+| Incident | The comparison release's Classic (d7aee3d1) | Classic today |
+|---|---|---|
+| Rear manual, nose manual, slow step-off, rolling release | the same in every step | the same in every step |
+| Low rail trip | the same in every step | the same in every step (the lab's bar is set as a trip hazard) |
+| Wall impact, tall drop, bridge fling | the same in every step | the same in every step |
+| Grind slip | the same in every step | the same from its ninth step on, the whole fall included |
+
+The grind's first eight steps (0.13 s, as he is put on the rail) differ by 37 cm at the most: the
+fixture stands him under the grind rail for a step before it puts him on it, a rail has always put him out from
+under it, and by how far changed with the rails release (72 cm then, 35 cm now). That is the rail's rule, in
+both modes, and not the bail. The same goes for the low rail under the old fixture: without the trip setting he
+vaults the bar, in both modes.
+
+Two things to know when repeating this. Run one after another in one game, the wall, the drop and the fling
+come out different (65 to 86 cm) once an earlier incident has differed: what a fall leaves behind carries into
+the next, so each is compared on its own. And today's lab hands its rolling release a measured speed and spin
+(5.811 m/s, where the first lab had 5.8 and none), in both modes: an input of the incident, not the bail.
 
 ## His own proportions, whichever way up he is, 2 December 2026
 

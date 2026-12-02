@@ -13968,7 +13968,9 @@ export class Player {
         !this.slipping && this.groundHit.normal.y >= .78 && entryPlanar >= .8 && Math.max(entryPlanar, impact) <= 7;
       if (canStepOff) {
         this.ragActive = false;
-        this.beginStepOffCarry();
+        // (Classic is the game as it was before the falls were studied, kept to be compared with: its step-off
+        // begins as it always did)
+        if (this.bailPhysics === 'active') this.beginStepOffCarry();
         this.bailStagger.begin(travelX, travelZ, balanceSign, this.bailPhysics === 'active' ? entryPlanar : undefined);
         this.bailDownT = this.bailStagger.duration;
       } else {

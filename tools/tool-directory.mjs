@@ -8,7 +8,7 @@ const descriptions = {
   'crt-review.html': ['CRT test-pattern lab', 'Animated colour bars, checkerboards and glow with the complete CRT shader tuner.', 'Labs & studios'],
   'skateboard-lab.html': ['Skateboard shape lab', 'Gameplay and map boards: shape, curves, wheels, trucks, artwork, wear and plywood.', 'Labs & studios'],
   'skate-pose-review.html': ['Skate pose contact sheet', 'Looping, labelled skate captures with transport, views, filters and editable animation studies.', 'Labs & studios'],
-  'bail-lab.html': ['Skater bail lab', 'Ride Bone Man and replay manual slips, rail trips, hard landings and bridge throws with either set of bail physics.', 'Labs & studios'],
+  'bail-lab.html': ['Skater bail lab', 'Bail comparison: replay manual slips, rail trips, hard landings and bridge throws under Classic (the bails before the GTA IV and Delirium study) or New (the latest), switched at the top of the page.', 'Labs & studios'],
   'skate-playtest.html': ['Skate playable motion lab', 'Ride Bone Man with the new Skate motions. Mount, push, jump, land and dismount; punk scribble board effects, original D comparison, slow motion and frame stepping.', 'Labs & studios'],
   'skate-reference-lab.html': ['Skate source-motion lab', 'Browse 218 Skate source clips retargeted to Bone Man: mounts, dismounts, pushes, stances, crouches, flips and landings.', 'Labs & studios'],
   'jump-review.html': ['Jump A/B/C/D playtest', 'Compare Bone Man and Jak jumps, hybrid run, ledges and eco. D also includes Skate mounts, riding, pickups and reversible board scribbles.', 'Labs & studios'],
