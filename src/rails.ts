@@ -64,7 +64,16 @@ export class Rail {
   chiefTongueAssist: ChiefTongueRailAssist | null = null;
   // A ramp's flush lip is a grind target, not a freestanding street barrier.
   coping = false;
+  /** Set as a trip hazard (a crash yard's crossbar): never clambered over. It keeps the older
+   * rule, so a fast skate into it catches a truck and goes over the bars. */
+  trip = false;
   private hasVisual = true;
+  /** A BAR: a rail that draws its own tube and stands free on its posts. A body does not pass
+   * through one. Met across his travel it is clambered over; met along it, it is run into.
+   * A kerb's edge, a ramp's lip, a rope, a berm's top, a handrail drawn by something else and
+   * a bar set as a trip hazard are grind lines, and keep the older rule (a walk is curbed, a
+   * fast skate trips). */
+  get bar(): boolean { return this.hasVisual && !this.coping && !this.trip; }
 
   private segDirs: THREE.Vector3[] = [];
   private segLengths: number[] = [];

@@ -15436,3 +15436,71 @@ Checks:
   (on his knees) each fall with knees and elbows bending the right way and get up through the beats above. No
   console errors.
 - The full suite was not run (not asked for).
+
+## 2 December 2026 — Rails are never passed through: clambered over across your way, run into along it
+
+About 3 hours 25 minutes from the request (08:43 NZDT) to both clambers playing in the real page (12:09). About
+two hours of that went to the fall repair asked for in between (09:01 to 10:58, the entry above); the built
+page's smoke test passed at 12:44.
+
+- **Which rails.** A rail that draws its own tube and stands 0.3 m or more over his feet is a *bar*, and a body
+  does not pass through one. Kerbs, ramp lips, ropes, berm tops and handrails drawn by something else are grind
+  lines and keep the older rule (a walk is curbed, a fast skate trips).
+- **Across your way: a swift clamber, at any speed.** On the board he stays on the board and loses no speed: his
+  knees come up under him with the deck held to his feet in his trailing hand, and he is at his height from the
+  deck's nose reaching the bar until its tail is past it. On foot it is a side vault, a new keyed clip
+  (`player.rail-vault`, with its own squash and stretch): one hand on the bar, both legs swung over level beside
+  it, from a run, a walk or a standing start. Gameplay carries him across and puts his pelvis over the bar; the
+  hand is solved onto the bar's top. Bars up to 1.15 m are clambered, and only with somewhere to come down: a bar
+  at a brink holds him back as it always did, and one with something solid under it is not tried twice.
+- **Along your way, or end-on: you have run into it.** The bar's line through his body puts him beside it. At the
+  wipeout speed on the board (12.5 m/s) that is a fall, into its side or its end; slower, he rebounds off its
+  end or rolls on beside it. On foot at a run it is a fall as well; at a walk it stops him or turns him along it.
+- **In the air.** An ollie that does not clear the bar is a fall, with Grind held or not (a catch that could be
+  made has been made by then); one that clears it is not, and landing on a rail without Grind is as before. On
+  foot, a jump that is not going to clear it becomes the vault before he reaches it.
+- **Bars set as trip hazards** keep tripping: a rail takes `trip: true`, and the Bone Yard's crossbar and
+  clothesline and the bail lab's rail incident carry it. [Level file format](LEVEL_FILE_FORMAT.md)
+- **Drawing.** What draws him up over the bar on the board is a drawn offset, like the drop-in's, so the camera
+  stays with the ground he is crossing and nothing in the pose has to know about it.
+
+Judgement calls, easy to change: on foot the fall needs a run (70% of run speed; a walk into a bar only stops
+you); bars over 1.15 m are not hopped; kerbs, copings and invisible grind lines are untouched.
+
+Checks:
+- New `npm run check:rail-bars` (`tools/test-rail-bars.mjs`, added to `check:all`): 25 rule checks on a yard of
+  bars (across at 25, 15 and 6 m/s with no speed lost against a lane with no bar; on foot from a run, a sidestep
+  and a slow walk; into a bar's side and end at speeds either side of the wipeout speed, on the board and on
+  foot; two ollies that do not clear it and one that does; a trip bar, a chest-high bar, a bar over a wall and a
+  bar at a brink), then the vault as the game's own animation draws it: both feet and both knees over the bar's
+  top (0.05 to 0.34 m) and his hand within a centimetre of it, from a run and from a standing start: pass.
+- `npm run check:levels`, `npm run build` and `npm run check:release`: pass. The level normalizer accepts the
+  Bone Yard with its two trip bars, and rejects `trip` on anything but a rail or as anything but a boolean.
+- `check:skater-bails`: pass, with one assertion changed. The rolling release was held for one sample taken
+  after ten other trials; this change made one of those trials play out differently (it ends beside a rail that
+  is now solid), and the leftover of that was enough to send the rolling fall another way (tip-over at tick 59
+  where it had been inside 50). Run on its own that release is identical before and after this change, so the
+  test now holds it over twelve starting moments from a rider who has done nothing else: always over within
+  1.25 s, at least ten of twelve within 0.83 s, never past flat at 0.5 s.
+- `check:bail-recovery`: pass. Its soft-rebound case off a crosswise rail is now the trip bar's, and a plain bar
+  there is asserted to be clambered. `test-bail-response` and `test-bail-contact-collapse`: pass.
+- `test-animation-suite` and `test-character-animation-runtime` (catalogue 42, 45 starter clips, the new route in
+  the runtime's lists), `test-character-elasticity`, `test-skate-charge-ollie`: pass.
+- `check:rail-air`, `test-side-pipe-lab`, `test-side-pipe-lab-forward` and `test-vert-run-up`: pass.
+- `test-side-loop` (one ollie onto the loop draws a wrist 0.23 m through its ribbon) and `test-side-platform-lab`
+  (the sling's bounce off the bank: 0.09 m up where more than 0.3 m is asserted) fail on unchanged `main` with
+  the same messages. Both already failed on the commit before the fall repair: the wrist by 0.25 m, and the
+  sling identically once an earlier assertion that failed there ("the plane takes his board") is skipped. They
+  date from the articulated fall and are not this change.
+- `validate-editor-roundtrip`: 195 checks pass, the Bone Yard among them with its trip bars. Two fail, both in
+  levels this change does not touch (a Test Course enemy the normalizer is expected to correct, and Beachside's
+  source crate count); a comparison run on unchanged `main` had not finished when this was written.
+- Browser, dev server, the real page stepped one fixed step at a time and read back from two cameras: on foot
+  the vault plants the left hand on the bar and takes both legs over beside it; on the board the tucked hop
+  holds the deck over the bar from nose to tail and rolls on.
+- Browser, the built page (`vite preview`, build 12-02 00:03 UTC) at MAX/native in real time, in the Bone Yard
+  with a bar set across a lane and one along the speed pad's lane: on foot across the bar (the vault, no fall);
+  on the board across it at 14 m/s (the clamber; still on the board at 12.8 m/s after it); on the board into
+  the other bar's end at 16 m/s (a fall, and up again); the yard's own trip bar at 16 m/s (a fall, no clamber).
+  No console errors and no failed requests.
+- The full suite was not run (not asked for).

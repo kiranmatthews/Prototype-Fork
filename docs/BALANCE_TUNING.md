@@ -44,7 +44,7 @@ The panel separates **GRINDS**, **BALANCE · SHARED**, and **MANUAL & LIP**. Sto
 | --- | --- |
 | `railSnapDistance` | Live 3D catch radius; does not influence the balance force. |
 | `grindApproachMargin` | Moving-catch angular eligibility; 0 permits perpendicular approaches. |
-| `railTripSpeed` | Side-impact bail threshold when hitting a rail without a valid grind; not a balance control. |
+| `railTripSpeed` | Bail threshold for running into a rail without a valid grind: a bar along your travel or end-on, a kerb, lip or trip bar side-on. A bar across your travel is clambered at any speed. Not a balance control. |
 | `railSpeedBoost` | Extra speed applied at the next catch. |
 | `grindDrag` | Live speed loss per second, weighted by grind style. |
 | `perfectGrindSpeed`, `perfectGrindHold` | Speed and duration of the earned full-rail reward; not ordinary grind speed or balance immunity. |

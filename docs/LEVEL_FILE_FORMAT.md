@@ -70,6 +70,14 @@ editable. Captured metric UVs and normals survive transforms. `tex: "solid"`
 explicitly requests an untextured surface; leaving `tex` absent retains each
 primitive's existing default.
 
+A `rail` that draws its own tube and stands 0.3 m or more over the ground is a bar: a body does not
+pass through it. Met across his travel it is clambered over (on foot a vault with a hand on it; on the
+board a tucked hop, still on the board and no slower), up to 1.15 m high and only with somewhere to come
+down past it. Met along his travel or end-on he has run into it, and an ollie that does not clear it is
+a fall. `trip: true` sets a rail as a trip hazard (a crash yard's crossbar): it is never clambered and
+keeps the older rule, so a fast skate into it goes over the bars. `coping: true`, `invisible: true`,
+ropes, kerbs and lips are grind lines and keep the older rule as well.
+
 Moving platforms, moving rails and rope ferries accept `travelSign: -1` to
 reverse their axis direction without changing their clock. Omitted or `1`
 means the positive axis. Group quarter-turns rotate that signed direction along

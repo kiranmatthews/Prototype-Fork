@@ -87,7 +87,7 @@ export const TUNING = {
   landGive: 0.35, // landing forgiveness on steep faces (vs 0.35 on flat decks)
   railSnapDistance: 2.1, // forgiving radius for Triangle/E grind snap
   grindApproachMargin: 15, // moving catches must be this many degrees away from a perfectly perpendicular rail hit (0 = legacy behavior)
-  railTripSpeed: 12.5, // side-on into a rail at/above this speed enters the shared obstacle-wipeout vocabulary; slower, the rail blocks
+  railTripSpeed: 12.5, // into a rail at/above this speed enters the shared obstacle-wipeout vocabulary; slower, the rail blocks (a bar across his travel is clambered over at any speed: RAIL_BAR in player.ts)
   grindDrag: 0, // friction a FLAT rail scrubs per second. 0 = a rail holds the speed you brought and only climbs cost you
   railSpeedBoost: 0, // flat speed handed to you on a rail entry. 0 = THPS speed-keep: a grind now KEEPS the speed you carried in (redirected along the rail, whatever the angle), so the rail no longer needs a consolation gift — only DOWNHILL rails add speed (slope gravity works the grind line)
   perfectGrindSpeed: 48, // THE SLIPSTREAM: pop off after riding a rail end to end and you leave at this — well past downhillMax (30.5), so it is comfortably the fastest the board ever goes. It gets its own temporary ceiling while perfectGrindHold runs, so the usual clamps do not eat it
@@ -681,7 +681,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   grindApproachMargin:
     'Moving grind-catch safety margin in degrees away from a perfectly PERPENDICULAR rail hit. The default 15° rejects near-square catches while preserving broad angled approaches; the exact boundary catches. 0° restores the old behavior, including fully perpendicular catches. A stationary eligible catch has no approach angle and remains valid.',
   railTripSpeed:
-    'Running/skating STRAIGHT INTO a rail from the side (no jump, no grind): below this speed the rail simply BLOCKS you like a curb; at or above it you catch the rail and TRIP (bail/stumble). Jump over it or grind it to pass cleanly.',
+    'Running INTO a rail with no grind: below this speed it stops you or turns you along it; at or above it you catch it and TRIP (bail). That is a bar that runs with your travel or is met end-on, and a kerb, lip or trip bar met from the side. A bar that stands ACROSS your way is clambered over at any speed, on the board or on foot.',
   grindDrag:
     'Friction a FLAT rail scrubs off per second. 0 (default) = a rail HOLDS the speed you brought it, and only a climb costs you — the slope works the grind line either way, so downhill rails still feed speed. Dial it up to make long grinds a speed decision again; a crosswise slide scrubs the full amount, a crooked grind about half, a nosegrind least.',
   railSpeedBoost:

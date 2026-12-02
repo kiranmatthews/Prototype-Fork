@@ -36,6 +36,9 @@ const PROFILES:Record<string,Amplitudes> = {
   // Running up a vert on foot: he loads over the planted leg and stretches for the coping; the
   // leap folds right down and goes off the toes at full length; the miss does that, then lands on it.
   'vert-climb':[.12,.06,.09,.10,.13], 'vert-leap':[.15,.09,.14,.14,.18], 'vert-miss':[.15,.09,.14,.12,.16],
+  // Over a bar on foot: he sinks onto the take-off leg, goes long over the planted hand and gives on the landing
+  // foot. Carried over one on the board the deck owns both feet, so the legs keep their lengths.
+  'rail-vault':[.13,.07,.11,.11,.15], 'rail-vault-board':[.10,.07,.11,0,0],
   'launch-rise':[.14,.10,.15,.08,.10], 'launch-float':[.045,.05,.075,.045,.065],
   'launch-gather':[.05,.035,.05,.025,.035],
   'launch-board-rise':[.12,.10,.15,0,0], 'launch-board-float':[.04,.05,.075,0,0],
@@ -100,6 +103,7 @@ export function withCharacterElasticity(clip:AnimationClip,rig?:RigDefinition):A
         :name==='launch-gather'||name==='launch-board-gather'?[[0,0],[.5,-.4],[1,0]]
         :name==='roll-land'?[[0,0],[.10,-.75],[.34,-1],[.53,-.8],[.68,.45],[.84,-.12],[1,0]]
         :name==='vert-climb'?[[0,0],[.09,-.85],[.18,.75],[.26,.2],[.42,-.9],[.58,.55],[.73,-.65],[.87,.7],[1,0]]
+        :name==='rail-vault'?[[0,0],[.11,-.9],[.24,.5],[.48,1],[.68,.5],[.86,-1],[.94,.3],[1,0]]
         :name==='vert-leap'?[[0,0],[.10,-.35],[.25,-1],[.36,.2],[.47,1],[.66,.7],[.86,1],[1,0]]
         :name==='vert-miss'?[[0,0],[.023,-.35],[.058,-1],[.084,.2],[.109,1],[.153,.8],[.20,1],[.222,.5],[.262,.15],[.30,-.6],[.367,.3],[.434,-1],[.524,-.6],[.602,-.85],[.658,.6],[.72,.2],[.793,-.5],[.86,-.3],[.93,.4],[1,0]]
         :name==='slam'?[[0,0],[.60,.35],[.84,-1],[.94,.5],[1,0]]
@@ -177,6 +181,16 @@ export function kiteGrabElasticity(hang:number,pose:number,stance:number,returnA
     [`deform.arm.upper.${grabSide}.length`]:1+.55*pose,
     [`deform.arm.lower.${grabSide}.length`]:1+.65*pose,
   };
+}
+
+/** Carried over a bar on the board (the player's rail clamber): the trunk gathers as the knees come up under
+ * him and the free arm is thrown long; coming down the trunk lets out a little past its length and both are
+ * back at their own as the wheels are. `weight` 0..1 is how far up over the bar he is. */
+export function skateRailVaultElasticity(weight:number,falling:boolean):Record<string,number>{
+  const values:Record<string,number>={},profile=PROFILES['rail-vault-board'];
+  const t=Math.max(0,Math.min(1,weight)),w=t*t*(3-2*t),shape=falling?-.45*Math.sin(Math.PI*w):w;
+  for(const [target,part] of ELASTIC_LENGTH_CONTROLS)values[target]=1+profile[part]*shape*(part===0?-1:1);
+  return values;
 }
 
 /** Independent segment reach supports each conventional grab silhouette;

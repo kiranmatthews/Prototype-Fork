@@ -14,6 +14,7 @@ import { LAUNCH_CLIPS, isLaunchClip, tuneLaunchBackLean } from './animation/laun
 import { TUNING } from './tuning';
 import { ROLL_LANDING_CLIP_ID, ROLL_RUN_BLEND_START } from './animation/rollLanding';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
+import { RAIL_VAULT_CLIP_ID } from './animation/railVault';
 import { RUN_STOP_CLIP_ID, RUN_MOVE_INTENT_INPUT, RUN_STOP_COAST_FRACTION } from './animation/runStop';
 import { jakSkidSize } from './animation/jakSkid';
 import {
@@ -64,6 +65,7 @@ export const ACTION_PROGRESS_TIMELINE_CLIP_IDS = [
   LAUNCH_CLIPS.rise, LAUNCH_CLIPS.gather, LAUNCH_CLIPS.boardRise, LAUNCH_CLIPS.boardGather,
   ROLL_LANDING_CLIP_ID,
   ...Object.values(VERT_RUN_CLIP_IDS),
+  RAIL_VAULT_CLIP_ID,
   'player.rope-climb',
   'player.rope-release',
   'player.slam',
@@ -186,6 +188,9 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   // it the hang takes the leap's last pose, and the run or the idle takes the others'.
   if (isVertRunClip(to)) return .06;
   if (isVertRunClip(from)) return to === 'player.hang' ? .10 : to === 'player.run' ? .10 : .16;
+  // Over a bar: it is met in the run's own stride and left in it, so both hand-overs are short.
+  if (to === RAIL_VAULT_CLIP_ID) return .05;
+  if (from === RAIL_VAULT_CLIP_ID) return to === 'player.run' ? .08 : .12;
   if (to === ROLL_LANDING_CLIP_ID) return .045;
   if (from === ROLL_LANDING_CLIP_ID) return to === 'player.run' ? 0 : .12;
   if (to === STICKY_WALK_CLIP_ID) return .14;
@@ -1755,4 +1760,5 @@ export const PLAYER_STATE_CLIP_IDS: readonly PlayerAnimationClipHint[] = [
   ...Object.values(LAUNCH_CLIPS),
   // (new routes go on the end: positions in this list are leaned on by saved diagnostics and tests)
   ...Object.values(VERT_RUN_CLIP_IDS),
+  RAIL_VAULT_CLIP_ID,
 ];

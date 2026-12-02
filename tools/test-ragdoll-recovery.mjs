@@ -812,15 +812,24 @@ try {
   assert.equal(crawlSpeed.player.boardRolling, true, 'near-stop impact dismounted during its recovery');
   assert.ok(crawlSpeed.player.speed > 0 && crawlSpeed.player.pos.z > 0, 'near-stop rebound lost all motion');
 
+  // (A bar that stands across his way is clambered over, on the board: tools/test-rail-bars.mjs.
+  // One set as a trip hazard keeps the board-preserving rebound below the wipeout speed.)
   for (const component of [
     {t:'wallpath',p:[0,0,-2],pts:[[-5,0,0],[5,0,0]],w:.4,rise:3},
-    {t:'rail',p:[0,.7,-2],len:10,yaw:90},
+    {t:'rail',p:[0,.7,-2],len:10,yaw:90,trip:true},
   ]) {
     const f=createFixture([component]);f.player.freeSkate=true;f.player.speed=8;
     for(let frame=0;frame<90&&f.player.softSkateImpactT<=0;frame++)f.player.step(CONST.fixedStep,makeInput({moveY:1}),f.level);
     assert.ok(f.player.softSkateImpactT>0,component.t+' skipped soft impact');
     assert.equal(f.player.boardRolling,true);assert.equal(f.player.isBailing,false);
     f.player.respawn(f.level,true);assert.equal(f.player.softSkateImpactT,0,'respawn retained impact state');
+  }
+  {
+    const f=createFixture([{t:'rail',p:[0,.7,-2],len:10,yaw:90}]);f.player.freeSkate=true;f.player.speed=8;
+    let clambered=false;
+    for(let frame=0;frame<90;frame++){f.player.step(CONST.fixedStep,makeInput({moveY:1}),f.level);clambered||=f.player.railVaultOwnsRide;}
+    assert.ok(clambered&&f.player.softSkateImpactT<=0&&f.player.pos.z<-3,'a bar across his way was not clambered on the board');
+    assert.equal(f.player.boardRolling,true);assert.equal(f.player.isBailing,false);
   }
 
   console.log(

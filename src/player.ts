@@ -19,7 +19,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
-import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
+import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
 import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
@@ -144,6 +144,7 @@ import {
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
+import { RAIL_VAULT_CLIP_ID, RAIL_VAULT_OVER } from './animation/railVault';
 import { VERT_RUN_UP, VertWall, VertRunPlan, emptyVertRunFrame, type VertRunFrame, type VertRunBeat, type WallPoint } from './vertRunUp';
 import { RopeSwingBody } from './animation/ropeSwingBody';
 import { drawnRopeLocalPoint, flexibleRopePoint } from './ropeGeometry';
@@ -387,6 +388,7 @@ export type PlayerAnimationClipHint =
   | 'player.vert-climb'
   | 'player.vert-leap'
   | 'player.vert-miss'
+  | 'player.rail-vault'
   | 'player.crouch'
   | 'player.crawl'
   | 'player.slide'
@@ -524,6 +526,69 @@ const LEDGE_HANG_DEPTH = 1.25;
 /** A body hanging from a slot step is knocked off when it is this close to the face of the wall the step slides into. */
 const SLOT_STEP_WALL_CLEARANCE = CONST.playerHalf.z + 0.05;
 const SLOT_KNOCK = new THREE.Vector3();
+const RAIL_MEET = new THREE.Vector3();
+/**
+ * RAILS AS BARS. A rail that draws its own tube (`Rail.bar`) and stands this far over his feet is in
+ * his way: he does not pass through it.
+ *  - Met ACROSS his travel: a swift clamber over it. Gameplay keeps him moving through the bar's line
+ *    at his own speed (on the board he is on the board throughout, and no slower after it). On foot
+ *    that is a vault, a hand on the bar (`player.rail-vault`), with his pelvis put over the bar under
+ *    the clip's pose; on the board his knees come up under him with the deck held to his feet, and
+ *    the whole figure is drawn up over the bar. It begins far enough out for him to be at his height
+ *    over the bar at his speed.
+ *  - Met ALONG his travel (the bar's line through his body, or its end head-on): he has run into it.
+ *    At the obstacle wipeout speed on the board, or at a run on foot, that is a fall; slower, it
+ *    stops him or turns him along it.
+ *  - Met in the AIR: on the board after a jump, a fall (an ollie that does not clear it; and, as
+ *    before, a rail landed on with no Grind asked for). On foot, a jump that is not going to clear a
+ *    bar across him becomes the vault.
+ * A bar set as a trip hazard (`Rail.trip`), a bar at his chest, a bar at a brink and a bar with
+ * something solid under it are not clambered: those stop him, or catch him, as rails always did.
+ */
+const RAIL_BAR = {
+  minHeight: 0.3, // m over his feet: lower is a kerb (the older rule)
+  follow: Math.cos(THREE.MathUtils.degToRad(35)), // travel within 35 degrees of the bar's line follows it
+  body: 0.34, // m: the bar's line this close to his own is a bar through his body
+  beyond: 0.08, // m past an end, along the bar: he is at its end and not beside it
+  closing: 1, // m/s into the bar's side that, at the wipeout speed, makes a contact along it a bail...
+  closingShare: 0.1, // ...and no less than this share of his speed (about 6 degrees into it): shallower is a graze, and he is set beside it
+  run: 0.7, // of the on-foot run speed: on foot, this fast into a bar that follows him is a fall over it
+  runClosing: 2.5, // m/s into its side that makes it one (less is a brush along it)
+  nearClear: 0.08, // m: wheels that would only brush its top clear it
+};
+const RAIL_VAULT = {
+  rise: 0.13, // s: he is at his height over the bar this long after he begins, at his speed
+  fall: 0.15, // s: ...and down this long after it
+  near: 0.7, // m: the least run-up (the older contact skin)
+  far: 0.8, // m: the least run-out
+  into: 1, // m/s across the bar that begins it (slower, he is stopped at it)
+  commit: 4.2, // m/s: once begun he crosses at no less (he is never left stood in the bar)
+  clearance: 0.26, // m: what the deck's wheels clear the bar's own line by (its tube is 0.09 of that)
+  boardTuck: 0.95, // m: how far the tucked grab draws the deck up under him by itself (its wheels, measured)
+  boardHalf: 1.0, // m: half the deck's length. On the board he is at his height from its nose reaching the bar until its tail is past
+  least: 0.06, // m: the least he is drawn up for the lowest bar
+  hipsOver: 0.58, // m: on foot, his pelvis passes this far over the top of the bar
+  hipsLeast: 1.0, // m: ...and never lower than this over his feet's ground
+  drop: 2.2, // m: on foot it is begun only with ground to land on, this far down at most
+  settle: 6, // m/s: an abandoned one comes down at this
+  refused: 0.6, // s: put back from a bar part way over, he does not try it again for this long
+};
+interface RailVault {
+  rail: Rail;
+  /** Across the bar, the way he is going. */
+  nx: number; nz: number;
+  /** His run-up and run-out, measured across the bar. */
+  d0: number; d1: number;
+  /** The bar over his feet when it began. */
+  bar: number;
+  /** How far across he was a step ago (negative before the bar). */
+  last: number;
+  skate: boolean;
+  /** How far he is drawn up at the top of it (m). */
+  rise: number;
+  /** How far either side of the bar he is at that height (m): the length of what has to clear it. */
+  halfIn: number; halfOut: number;
+}
 /** Half the width of the column a glove and its forearm need clear under a lip. */
 const LEDGE_HAND_HALF = 0.14;
 const LEDGE_EASE = 0.12;
@@ -2052,6 +2117,8 @@ export class Player {
    * on it, the push and the leap after. The authored skate layer leaves the
    * solved rider and deck alone while it is, as it does through a wallride. */
   get wallPlantOwnsRide(): boolean { return this.wallPlantDeckPose; }
+  /** Carried over a bar on the board: the tuck, with the deck held to his feet, is the pose on show (RAIL_VAULT). */
+  get railVaultOwnsRide(): boolean { return this.railVaultSkate && this.railVaultPose > .001; }
   /** Setting up for a drop-in, stood on the coping for one, or tipping in off it: the stance is the pose (SkatePoseInput.dropIn). */
   get dropInOwnsRide(): boolean {
     if (this.state !== 'ride' || !this.grounded) return false;
@@ -2157,6 +2224,29 @@ export class Player {
   private heldTrickScores = new Map<'grab'|'grind'|'manual'|'lip'|'wallride', HeldTrickScore>();
   private sketchyT = 0; // off-balance shimmy after a SKETCHY landing (kept it, barely)
   private softSkateImpactT = 0;
+  /** The clamber over a bar he is in the middle of (see RAIL_VAULT). */
+  private railVault: RailVault | null = null;
+  /** How far over the bar he is drawn (m), and how much of the clamber's pose he is in (0..1). The
+   * lift is the picture only: the pose is authored at gameplay's own point, which stays on the ground
+   * it is crossing, and is drawn that much higher (the last two render steps' lifts, for interpolation). */
+  private railVaultLift = 0;
+  private railVaultPose = 0;
+  private railVaultLiftDrawn = 0;
+  private railVaultLiftBefore = 0;
+  /** Whether the clamber being drawn is the one on the board, and whether he is past the bar in it. */
+  private railVaultSkate = false;
+  private railVaultFalling = false;
+  /** The on-foot vault clip's progress (0..1): its bar is at RAIL_VAULT_OVER whatever the run-up was. */
+  private railVaultProgress = 0;
+  /** A bar he was put back from part way over (something solid stands under it), and for how long he
+   * does not try it again: it stops him as a kerb does meanwhile. */
+  private railVaultRefused: Rail | null = null;
+  private railVaultRefusedT = 0;
+  /** On foot: the point of the bar nearest him, how far his hand is on the bar (0..1), and how far
+   * his pelvis is where the vault has it and not where the pose alone would (0..1). */
+  private readonly railVaultGrip = new THREE.Vector3();
+  private railVaultReach = 0;
+  private railVaultPlace = 0;
   private softSkateImpactSide = 1;
   private readonly softSkateImpactNormal = new THREE.Vector3();
   private flipT = 0;
@@ -2894,6 +2984,8 @@ export class Player {
     }
     if (this.state === 'hang') return this.ledgePhase === 'climb' ? 'player.climb' : 'player.hang';
     if (this.state === 'grind') return 'player.grind';
+    // Over a bar on foot (on the board the skate pose is his, with its own tuck).
+    if (this.railVault && !this.railVault.skate) return RAIL_VAULT_CLIP_ID;
     if (this.slamActive || this.slamFlatT > 0 || this.slamSquash > 0) return 'player.slam';
     if (this.grabbing || this.grabPose > 0.25 || this.specialGrab !== null) return 'player.grab';
     if (this.specialFlip) return 'player.skate';
@@ -3032,6 +3124,8 @@ export class Player {
       actionProgress = this.rollLandingT / this.rollLandingDuration;
     } else if (isVertRunClip(clipId)) {
       actionProgress = this.vertRun?.frame.progress ?? 1;
+    } else if (clipId === RAIL_VAULT_CLIP_ID) {
+      actionProgress = this.railVaultProgress;
     } else if (clipId === JUMP_CHARGE_CLIP_ID) {
       actionProgress = this.chargePose;
     } else if (clipId === 'player.idle' || clipId === 'player.run' || clipId === 'player.crawl' || clipId === 'player.skate') {
@@ -3911,6 +4005,7 @@ export class Player {
   resetRenderInterpolation(): void {
     this.netRenderOffset.set(0,0,0);this.previousNetRenderOffset.set(0,0,0);
     this.dropInT = -1; this.dropInOffset.set(0,0,0); this.previousDropInOffset.set(0,0,0);
+    this.railVaultLiftDrawn = this.railVaultLiftBefore = 0;
     this.wallPlantHoldBack.set(0,0,0);this.wallPlantHoldBackDrawn.set(0,0,0);this.wallPlantHoldBackBefore.set(0,0,0);
     this.footstepAudio.contacts.reset();
     this.renderInterpolator.snap();
@@ -3922,6 +4017,7 @@ export class Player {
   collapseRenderInterpolation(): void {
     this.previousNetRenderOffset.copy(this.netRenderOffset);
     this.previousDropInOffset.copy(this.dropInOffset);
+    this.railVaultLiftBefore = this.railVaultLiftDrawn;
     this.wallPlantHoldBackBefore.copy(this.wallPlantHoldBackDrawn);
     this.renderInterpolator.collapse();
     this.group.position.copy(this.pos);
@@ -4149,6 +4245,8 @@ export class Player {
     }
 
     this.stepDropInPresentation();
+    this.railVaultLiftBefore = this.railVaultLiftDrawn;
+    this.railVaultLiftDrawn = this.railVaultLift;
 
     const objects = this.renderObjects;
     objects.length = 0;
@@ -4175,6 +4273,8 @@ export class Player {
     this.renderPosition.copy(this.group.position);
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
+    // So is a body drawn up over a bar: the camera stays with the ground he is crossing.
+    this.group.position.y += THREE.MathUtils.lerp(this.railVaultLiftBefore, this.railVaultLiftDrawn, alpha);
   }
 
   /**
@@ -4848,6 +4948,8 @@ export class Player {
     this.skateOverdrive.reset();
     this.softSkateImpactT = 0;
     this.softSkateImpactNormal.set(0, 0, 0);
+    this.railVault = this.railVaultRefused = null;
+    this.railVaultLift = this.railVaultPose = this.railVaultReach = this.railVaultPlace = this.railVaultProgress = this.railVaultRefusedT = 0;
     this.speed = 0;
     this.vVel = 0;
     this.state = 'ride';
@@ -10418,7 +10520,7 @@ export class Player {
     // or pressing Triangle is the ask (tryGrind owns that path, hit or miss);
     // everything else that lands on the line eats it. The pop it fires makes
     // vVel positive, so the landing check below naturally sits this frame out.
-    if (this.railLandSmack(input, level)) {
+    if (this.railLandSmack(input, level) || this.railBarAir(level)) {
       // folded over the bar — the ragdoll owns everything from here
       this.consumeEmergencyEjectLanding();
     }
@@ -13685,6 +13787,7 @@ export class Player {
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.tripObstacle = null;
     this.softSkateImpactT = 0;
+    this.railVault = null; // (what it had drawn him up by comes down with him)
     // capture BEFORE the flags change hands: a bail out of skating throws the
     // deck; the same crash on foot has no deck to throw
     const hadBoard = this.freeSkate || this.airFromSkate;
@@ -16742,6 +16845,8 @@ export class Player {
     // side-on street-rail hit and trip you — you pop over (or grind them with
     // the grind button, which is a separate path). So skip the trip on the pipe.
     const onPipeSurface = this.groundHit !== null && this.groundHit.name.startsWith('halfpipe');
+    // (a clamber over a bar that is under way is carried on first: its own rail is then no barrier)
+    if (this.railVault || this.railVaultLift > 0 || this.railVaultPlace > 0 || this.railVaultRefusedT > 0) this.stepRailVault(dt);
     if (
       this.state === 'ride' &&
       this.grounded &&
@@ -18165,6 +18270,7 @@ export class Player {
     for (const rail of level.rails) {
       if (!rail.grindable) continue;
       if (rail.chiefTongueAssist) continue; // a missed soft tongue catch is a fair fall, not a metal-bar bail
+      if (rail === this.railVault?.rail) continue; // he is being carried over this one
       // A steep source ramp can carry downward speed across its own coping.
       // Within ground-departure grace this is a roll-off, not a rail landing.
       // A jump, later fall or ordinary bar retains the normal smack rule.
@@ -19757,6 +19863,47 @@ export class Player {
   }
 
   /** The glove's grip under a wrist (the gloves are named for the mirrored pivots, so found by parentage). */
+  /**
+   * Drawing, on foot, after the vault's pose. The clip is rotations only, and tips him about his
+   * feet. His pelvis is put where the vault has it: over gameplay's own point, so it is over the bar
+   * exactly when he is, and a set height over the bar's top, so his drawn-up feet clear it whatever
+   * its height. Then his left hand is solved onto the bar while it bears on it, where the bar is
+   * nearest that shoulder and only as far as the arm goes.
+   */
+  private alignRailVault(): void {
+    const place = this.railVaultPlace, grip = this.railVaultReach;
+    if (this.railVaultSkate || (place <= 0.002 && grip <= 0.002)) return;
+    const joints = this.animationRig.jointsById, hips = joints.get('hips')?.node, parent = this.bodyGroup.parent;
+    if (!hips || !parent) return;
+    this.bodyGroup.updateWorldMatrix(true, true);
+    if (place > 0.002) {
+      hips.getWorldPosition(VERT_RUN_AT);
+      const height = Math.max(this.pos.y + RAIL_VAULT.hipsLeast, this.railVaultGrip.y + 0.09 + RAIL_VAULT.hipsOver);
+      VERT_RUN_TO.set(this.pos.x - VERT_RUN_AT.x, height - VERT_RUN_AT.y, this.pos.z - VERT_RUN_AT.z).multiplyScalar(place);
+      this.bodyGroup.getWorldPosition(VERT_RUN_BASE);
+      this.bodyGroup.position.add(parent.worldToLocal(VERT_RUN_TO.add(VERT_RUN_BASE)).sub(parent.worldToLocal(VERT_RUN_BASE)));
+      this.bodyGroup.updateWorldMatrix(true, true);
+    }
+    if (grip <= 0.002) return;
+    const root = joints.get('shoulderLeft')?.node, mid = joints.get('elbowLeft')?.node, end = joints.get('wristLeft')?.node;
+    if (!root || !mid || !end) return;
+    const shoulder = root.getWorldPosition(VERT_RUN_AT);
+    const rail = this.railVault?.rail;
+    // (the top of the tube, 0.09 m over the rail's own line)
+    const target = VERT_RUN_TO.copy(rail ? rail.closestXZ(shoulder).point : this.railVaultGrip);
+    target.y += 0.09;
+    const effector = this.vertRunGrip(end);
+    const reach = mid.getWorldPosition(VERT_RUN_POLE).distanceTo(shoulder) + end.getWorldPosition(RAIL_MEET).distanceTo(VERT_RUN_POLE);
+    const away = target.distanceTo(shoulder);
+    if (away > reach * 1.08) target.sub(shoulder).multiplyScalar(reach * 1.08 / away).add(shoulder);
+    // The elbow stands out behind him and away from his body.
+    const pole = mid.getWorldPosition(VERT_RUN_POLE);
+    const v = this.railVault;
+    if (v) pole.x -= v.nx * 0.3, pole.z -= v.nz * 0.3;
+    pole.y += 0.12;
+    for (let i = 0; i < 3; i++) solveTwoBoneIk({ root, mid, end, effector, target, pole, weight: grip, accountForParentScale: true, tolerance: 0.002 });
+  }
+
   private vertRunGrip(wrist: THREE.Object3D): THREE.Object3D {
     for (const glove of [this.gloveLeft, this.gloveRight]) {
       for (let node: THREE.Object3D | null = glove?.gripSocket ?? null; node; node = node.parent) if (node === wrist) return glove!.gripSocket;
@@ -20895,14 +21042,24 @@ export class Player {
   // this only runs on the ground while riding. Blocking is horizontal only: a
   // rail overhead or well underfoot is ignored, so you never snag on one you can
   // walk beneath or that sits below the deck you're on.
+  //
+  // A BAR (a rail that draws its own tube, standing over his feet) is met by the
+  // rule of RAIL_BAR instead: clambered over across his travel, run into along it.
   private railBlock(level: Level): void {
     const half = this.hitboxHalf;
     const reach = half.x + CONST.railBlockRadius;
+    const mx = this.pos.x - this.prevPos.x;
+    const mz = this.pos.z - this.prevPos.z;
+    const moveMag = Math.hypot(mx, mz);
+    // (a bar is seen coming: the clamber over it begins far enough out to be up over it at his speed)
+    const far = Math.max(reach, moveMag / CONST.fixedStep * RAIL_VAULT.rise + 0.1) + (this.freeSkate ? RAIL_VAULT.boardHalf : 0);
     for (const rail of level.rails) {
       if (!rail.grindable) continue;
       if (rail.chiefTongueAssist) continue; // the low tongue is an offer to grind, never a shin-trip barrier
+      if (rail === this.railVault?.rail) continue; // he is on his way over it
       const s = rail.closestXZ(this.pos);
-      if (s.distXZ > reach) continue;
+      const bar = rail.bar && s.point.y >= this.pos.y + RAIL_BAR.minHeight;
+      if (s.distXZ > (bar ? far : reach)) continue;
       // THPS coping rules: the rail along a lip never fences the transition.
       // Riding the wall beneath it — or landing fresh out of a vert air —
       // passes under/over freely; the rail is a grind target, not a barrier.
@@ -20926,11 +21083,14 @@ export class Player {
       const sidePrev = (this.prevPos.x - s.point.x) * perpX + (this.prevPos.z - s.point.z) * perpZ;
       const sideNow = (this.pos.x - s.point.x) * perpX + (this.pos.z - s.point.z) * perpZ;
       const side = sidePrev !== 0 ? Math.sign(sidePrev) : sideNow !== 0 ? Math.sign(sideNow) : 1;
+      if (bar) {
+        const met = this.railBarMet(level, rail, s, side, mx, mz, moveMag, reach);
+        if (met === 'done') return; // one rail resolves the step
+        if (met === 'clear') continue;
+        // ('kerb': he is at it and is not going over it. It stops him as a kerb does.)
+      }
       // Skimming ALONG the rail (riding beside it) is not a side-on hit — let it
       // pass so a parallel graze never wrestles you.
-      const mx = this.pos.x - this.prevPos.x;
-      const mz = this.pos.z - this.prevPos.z;
-      const moveMag = Math.hypot(mx, mz);
       if (moveMag > 1e-4 && Math.abs(mx * s.tangent.x + mz * s.tangent.z) / moveMag > 0.85) continue;
       // Eject to the near side, a hair past the skin so we don't re-hit next step.
       this.pos.x = s.point.x + perpX * side * (reach + 0.02);
@@ -20946,46 +21106,7 @@ export class Player {
         Math.abs(signedEntrySpeed) >= TUNING.railTripSpeed &&
         intoRail >= THREE.MathUtils.clamp(TUNING.wallBailFrontal, 0, 1)
       ) {
-        const spd = Math.abs(signedEntrySpeed); // entry speed, BEFORE bail() halves it
-        // A LOW line (shin/knee height — the jungle ruins log) TRIPS you: the
-        // body pitches clean OVER it, head first, and the launch scales with
-        // how fast you were going — a full-charge trip flings you well past
-        // the far side, and if a pit is what's over there, that's where you
-        // land: the trip commits you, the throw is the punishment. A rail up
-        // at chest height can't be tumbled over — that one's a clothesline,
-        // the old near-side knockdown, whipped backward.
-        const low = s.point.y < this.pos.y + Math.max(0, TUNING.tripMaxHeight);
-        this.bail(false, signedEntrySpeed, low ? 'trip' : 'wall', spd * intoRail);
-        // Kite contact is fatal. Its collapse owns the state and velocity;
-        // the ordinary caught-truck launch must not revive it as an air state.
-        if ((this.state as MoveState) === 'dead') return;
-        if (this.articulated?.active) {
-          // The moving shins now meet a finite crossbar in the body solver.
-          // A second launch here would lift the whole rider over the contact.
-          this.articulated.rail = rail;
-          this.emitSparks(6, 0xffd166, 1.6);
-          return;
-        }
-        if (low) {
-          this.state = 'air';
-          this.grounded = false;
-          // OVER THE HANDLEBARS. A real launch: the pop scales hard with entry
-          // speed and rolls a ±15% dice, the carry keeps ~60% of the run (not
-          // the generic bail's half-of-half), and the flight falls on BOARD
-          // gravity — the foot fall-rate (119) slammed every trip down in a
-          // third of a second, which is why they all looked identical. Now a
-          // full-charge trip flies well past the log, and no two arcs match.
-          const launch = this.lowObstacleTripLaunch(spd, s.point.y);
-          this.vVel = Math.max(this.vVel, launch);
-          this.speed = this.lowObstacleTripCarry(signedEntrySpeed);
-          this.airFromSkate = false;
-          this.airGrav = 'board'; // floaty crash arc — the flight gets read
-          this.airMomentum = true; // the trip THROWS you — momentum rides the arc
-          this.startRagdoll('forward'); // re-seed: head-over-heels along travel
-        } else {
-          this.startRagdoll('back'); // clotheslined: head snaps back, body drops
-        }
-        this.emitSparks(6, 0xffd166, 1.6);
+        this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.abs(signedEntrySpeed) * intoRail);
       } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, TUNING.railTripSpeed)) {
         // Slow rail contact is a board-preserving rebound, not a curb stop.
       } else if (Math.abs(this.speed) > 0.1) {
@@ -20994,6 +21115,296 @@ export class Player {
       }
       return; // one rail resolves the step
     }
+  }
+
+  /** Knocked down by a rail met on the ground: tripped over a low one, clotheslined by a high one. */
+  private railWipeout(rail: Rail, railY: number, signedEntrySpeed: number, impact: number): void {
+    const spd = Math.abs(signedEntrySpeed); // entry speed, BEFORE bail() halves it
+    // A LOW line (shin/knee height — the jungle ruins log) TRIPS you: the
+    // body pitches clean OVER it, head first, and the launch scales with
+    // how fast you were going — a full-charge trip flings you well past
+    // the far side, and if a pit is what's over there, that's where you
+    // land: the trip commits you, the throw is the punishment. A rail up
+    // at chest height can't be tumbled over — that one's a clothesline,
+    // the old near-side knockdown, whipped backward.
+    const low = railY < this.pos.y + Math.max(0, TUNING.tripMaxHeight);
+    this.bail(false, signedEntrySpeed, low ? 'trip' : 'wall', impact);
+    // Kite contact is fatal. Its collapse owns the state and velocity;
+    // the ordinary caught-truck launch must not revive it as an air state.
+    if ((this.state as MoveState) === 'dead') return;
+    if (this.articulated?.active) {
+      // The moving shins now meet a finite crossbar in the body solver.
+      // A second launch here would lift the whole rider over the contact.
+      this.articulated.rail = rail;
+      this.emitSparks(6, 0xffd166, 1.6);
+      return;
+    }
+    if (low) {
+      this.state = 'air';
+      this.grounded = false;
+      // OVER THE HANDLEBARS. A real launch: the pop scales hard with entry
+      // speed and rolls a ±15% dice, the carry keeps ~60% of the run (not
+      // the generic bail's half-of-half), and the flight falls on BOARD
+      // gravity — the foot fall-rate (119) slammed every trip down in a
+      // third of a second, which is why they all looked identical. Now a
+      // full-charge trip flies well past the log, and no two arcs match.
+      const launch = this.lowObstacleTripLaunch(spd, railY);
+      this.vVel = Math.max(this.vVel, launch);
+      this.speed = this.lowObstacleTripCarry(signedEntrySpeed);
+      this.airFromSkate = false;
+      this.airGrav = 'board'; // floaty crash arc — the flight gets read
+      this.airMomentum = true; // the trip THROWS you — momentum rides the arc
+      this.startRagdoll('forward'); // re-seed: head-over-heels along travel
+    } else {
+      this.startRagdoll('back'); // clotheslined: head snaps back, body drops
+    }
+    this.emitSparks(6, 0xffd166, 1.6);
+  }
+
+  /**
+   * A BAR within his sight on the ground (see RAIL_BAR). 'done': something was done about it this
+   * step. 'clear': he is not into it. 'kerb': he is up against it and is not going over it.
+   */
+  private railBarMet(level: Level, rail: Rail, s: { point: THREE.Vector3; tangent: THREE.Vector3; distXZ: number },
+    side: number, mx: number, mz: number, moveMag: number, reach: number): 'done' | 'clear' | 'kerb' {
+    const length = Math.hypot(s.tangent.x, s.tangent.z);
+    if (length < 1e-4) return 'clear'; // (a post: it has no line to cross)
+    const tx = s.tangent.x / length, tz = s.tangent.z / length; // along the bar
+    const px = tz, pz = -tx; // across it
+    const ox = this.pos.x - s.point.x, oz = this.pos.z - s.point.z;
+    // Off an end, the nearest point of the bar is the end itself and he is some way along from it.
+    const beyond = Math.abs(ox * tx + oz * tz) > RAIL_BAR.beyond;
+    const along = moveMag > 1e-4 ? Math.abs(mx * tx + mz * tz) / moveMag : 1;
+    const planar = moveMag / CONST.fixedStep;
+    if (!beyond && along <= RAIL_BAR.follow) {
+      // ---- ACROSS HIS TRAVEL: over it, if he is going at it and there is somewhere to come down
+      const into = moveMag > 1e-4 ? -(mx * px + mz * pz) * side / CONST.fixedStep : 0; // m/s at the bar's line
+      const out = Math.abs(ox * px + oz * pz);
+      // Too slow into it, a bar up at his chest (which nobody hops), or one he has just been put
+      // back from: he is stopped at it, or caught by it, as he always was.
+      if (into < RAIL_VAULT.into || s.point.y - this.pos.y > Math.max(RAIL_BAR.minHeight, TUNING.tripMaxHeight) ||
+          (rail === this.railVaultRefused && this.railVaultRefusedT > 0))
+        return s.distXZ <= reach ? 'kerb' : 'clear';
+      // (On the board the deck's nose is at the bar a half-length before he is. With Grind held the
+      // grind catch has that distance to itself first: a clamber is what is left if it does not come.)
+      const half = this.freeSkate && !this.rawInput?.grindHeld ? RAIL_VAULT.boardHalf : 0;
+      if (out > Math.max(RAIL_VAULT.near, into * RAIL_VAULT.rise + 0.1) + half) return 'clear'; // (not yet)
+      // His own line has to meet the bar itself, and not the air past its end.
+      const steps = out / (into * CONST.fixedStep);
+      RAIL_MEET.set(this.pos.x + mx * steps, this.pos.y, this.pos.z + mz * steps);
+      if (rail.closestXZ(RAIL_MEET).distXZ <= 0.3) {
+        const run = Math.max(RAIL_VAULT.far, into * RAIL_VAULT.fall) + half;
+        if (this.railVaultLanding(level, -px * side, -pz * side, out + run)) {
+          this.beginRailVault(rail, s.point.y - this.pos.y, -px * side, -pz * side, out, run);
+          return 'done';
+        }
+        // Nowhere to come down past it (a rail at a brink): it holds him back, as it always did.
+        return s.distXZ <= reach ? 'kerb' : 'clear';
+      }
+      // (he is passing its end: only the end itself, through his body, is in his way)
+    }
+    // ---- ALONG HIS TRAVEL, or at its end: only a bar through his body is in his way
+    if (s.distXZ >= RAIL_BAR.body) return 'clear';
+    let nx = px * side, nz = pz * side; // out of it, the way he came
+    if (beyond && s.distXZ > 1e-4) { nx = ox / s.distXZ; nz = oz / s.distXZ; }
+    const closing = -(mx * nx + mz * nz) / CONST.fixedStep; // m/s into it
+    this.pos.x = s.point.x + nx * (RAIL_BAR.body + 0.01);
+    this.pos.z = s.point.z + nz * (RAIL_BAR.body + 0.01);
+    if (closing <= 0.05) return 'done'; // (set clear of it; he was not going into it)
+    // He has RUN INTO it. On the board at the obstacle wipeout speed, or on foot at a run, that is a
+    // fall over it; a graze along its side, a slow roll or a walk into it is not.
+    const signedEntrySpeed = this.freeSkate ? this.speed : Math.sign(this.speed || 1) * Math.max(Math.abs(this.speed), planar);
+    const spd = Math.abs(signedEntrySpeed);
+    const hard = this.freeSkate || spd > TUNING.walkSpeed + 0.5
+      ? spd >= TUNING.railTripSpeed && closing >= (beyond ? spd * 0.5 : Math.max(RAIL_BAR.closing, spd * RAIL_BAR.closingShare))
+      : !this.hubMode && spd >= TUNING.walkSpeed * RAIL_BAR.run && closing >= (beyond ? spd * 0.5 : RAIL_BAR.runClosing);
+    if (hard) {
+      this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.max(closing, spd * (beyond ? 1 : 0.5)));
+      return 'done';
+    }
+    if (this.freeSkate) {
+      // Head-on at its end below the wipeout speed: the board-preserving rebound a wall gives. Along
+      // its side he is set clear of it and rolls on beside it.
+      if (beyond && !this.softSkateImpact(nx, nz, signedEntrySpeed, TUNING.railTripSpeed) &&
+          this.axisF.x * nx + this.axisF.z * nz < -0.35) this.speed = 0;
+    } else {
+      const inward = this.walkVelocity.x * nx + this.walkVelocity.z * nz;
+      if (inward < 0) { this.walkVelocity.x -= nx * inward; this.walkVelocity.z -= nz * inward; }
+      const heading = Math.sign(this.speed || 1);
+      if (beyond && (this.axisF.x * nx + this.axisF.z * nz) * heading < -0.35) this.speed = 0;
+    }
+    return 'done';
+  }
+
+  /**
+   * He goes over a bar only with somewhere to come down: on foot, ground no further down than a
+   * drop he would step off; on the board, any ground that is not a hazard. A rail at a brink still
+   * holds him back from it.
+   */
+  private railVaultLanding(level: Level, nx: number, nz: number, distance: number): boolean {
+    const land = this.queryGround(level, nx * distance, nz * distance);
+    if (land === null || land.lethal || land.outOfBounds || land.y > this.pos.y + 1.2) return false;
+    return this.freeSkate || land.y >= this.pos.y - RAIL_VAULT.drop;
+  }
+
+  private beginRailVault(rail: Rail, bar: number, nx: number, nz: number, runUp: number, runOut: number): void {
+    const skate = this.freeSkate || this.airFromSkate;
+    // On the board the whole figure is drawn up over the bar, the deck with it. On foot nothing is: his
+    // pelvis is placed over the bar under the vault's own pose (alignRailVault).
+    const rise = skate ? Math.max(RAIL_VAULT.least, bar + RAIL_VAULT.clearance - RAIL_VAULT.boardTuck) : 0;
+    const d0 = Math.max(0.05, runUp), half = skate ? RAIL_VAULT.boardHalf : 0;
+    // (begun closer than the deck is long, it is up as soon as it can be)
+    this.railVault = { rail, nx, nz, d0, d1: Math.max(runOut, half + 0.3), bar, last: -runUp, skate, rise, halfIn: Math.min(half, d0 * 0.6), halfOut: half };
+    this.railVaultSkate = skate;
+    this.railVaultFalling = false;
+    this.railVaultProgress = 0;
+    sfx.play('woosh3', 0.32, skate ? 1.25 : 1.4);
+  }
+
+  /**
+   * One step of the clamber over a bar. He is carried across at no less than its pace, and how far
+   * over the bar he is drawn follows from where he is across it, so it is as swift as he is.
+   */
+  private stepRailVault(dt: number): void {
+    const v = this.railVault;
+    let lift = 0, pose = 0, held = false;
+    this.railVaultRefusedT = Math.max(0, this.railVaultRefusedT - dt);
+    if (v) {
+      const s = v.rail.closestXZ(this.pos);
+      let across = (this.pos.x - s.point.x) * v.nx + (this.pos.z - s.point.z) * v.nz;
+      // (something solid under the bar, or a shove the other way, has put him back: he does not go over it)
+      const putBack = across < v.last - 0.03;
+      const alive = v.rail.grindable && !this.isBailing && !this.swimming && !this.sliding && !this.crawling &&
+        (this.state === 'ride' || this.state === 'air') && (this.freeSkate || this.airFromSkate) === v.skate && !putBack;
+      if (!alive) {
+        if (putBack) { this.railVaultRefused = v.rail; this.railVaultRefusedT = RAIL_VAULT.refused; }
+        this.railVault = null;
+      } else {
+        // Committed: once begun he crosses at no less than this (a walker who lets the stick go is
+        // not left stood in the bar).
+        const least = v.last + RAIL_VAULT.commit * dt;
+        if (across < least) {
+          this.pos.x += v.nx * (least - across);
+          this.pos.z += v.nz * (least - across);
+          across = least;
+        }
+        v.last = across;
+        const whole = v.d0 + v.d1, u = THREE.MathUtils.clamp((across + v.d0) / whole, 0, 1), over = v.d0 / whole;
+        // Up over the bar and down the other side: one smooth rise to it and one fall from it, and
+        // at his height for as long as anything of his is over it.
+        pose = across < -v.halfIn ? THREE.MathUtils.smootherstep((across + v.d0) / (v.d0 - v.halfIn), 0, 1)
+          : across > v.halfOut ? 1 - THREE.MathUtils.smootherstep((across - v.halfOut) / (v.d1 - v.halfOut), 0, 1) : 1;
+        lift = v.rise * pose;
+        held = true;
+        this.railVaultFalling = across > 0;
+        // (The pose runs a little ahead of him on the way in: his leading foot reaches the bar before
+        // he does, and from a standing start beside it that is at once.)
+        this.railVaultProgress = u < over ? RAIL_VAULT_OVER * Math.pow(u / over, 0.75)
+          : RAIL_VAULT_OVER + (1 - RAIL_VAULT_OVER) * (u - over) / (1 - over);
+        // On foot his hand is on the bar from a little before he is over it until a little after, and
+        // his pelvis is the vault's own from early in it until late.
+        this.railVaultReach = v.skate ? 0
+          : THREE.MathUtils.smoothstep(u, over * 0.3, over * 0.72) * (1 - THREE.MathUtils.smoothstep(u, over + (1 - over) * 0.16, over + (1 - over) * 0.42));
+        this.railVaultPlace = v.skate ? 0
+          : THREE.MathUtils.smoothstep(u, 0, over * 0.35) * (1 - THREE.MathUtils.smoothstep(u, over + (1 - over) * 0.5, 1));
+        this.railVaultGrip.copy(s.point);
+        if (u >= 1) this.railVault = null;
+      }
+    }
+    if (!held) {
+      // (done, or given up part way: he comes down at a rate and is never dropped)
+      lift = Math.max(0, this.railVaultLift - RAIL_VAULT.settle * dt);
+      pose = Math.max(0, this.railVaultPose - RAIL_VAULT.settle * dt / Math.max(RAIL_VAULT.least, this.railVaultLift) * this.railVaultPose);
+      if (lift <= 0) pose = 0;
+      this.railVaultReach = Math.max(0, this.railVaultReach - 10 * dt);
+      this.railVaultPlace = Math.max(0, this.railVaultPlace - 8 * dt);
+      this.railVaultFalling = true;
+    }
+    this.railVaultLift = lift;
+    this.railVaultPose = pose;
+  }
+
+  /**
+   * A BAR met in the air. On the board after a jump that is an ollie that did not clear it: a
+   * bail. On foot he goes over one that lies across him, hand to it (seen coming, as it is from the
+   * ground, and only if his own jump is not going to clear it), and is turned aside by one that
+   * runs with him.
+   */
+  private railBarAir(level: Level): boolean {
+    if (this.isBailing || this.slamActive || this.vertAir || this.pipeHang || this.swimming) return false;
+    if (this.regrindCd > 0 || this.vertLandGraceT > 0) return false;
+    const skate = this.freeSkate || this.airFromSkate;
+    const mx = this.pos.x - this.prevPos.x, mz = this.pos.z - this.prevPos.z;
+    const moveMag = Math.hypot(mx, mz);
+    if (moveMag < 1e-4) return false;
+    const head = this.pos.y + this.hitboxHalf.y * 2;
+    const hop = Math.max(RAIL_BAR.minHeight, TUNING.tripMaxHeight);
+    const ahead = skate ? RAIL_BAR.body : Math.max(RAIL_VAULT.near, moveMag / CONST.fixedStep * RAIL_VAULT.rise + 0.1);
+    for (const rail of level.rails) {
+      if (!rail.bar || !rail.grindable || rail.chiefTongueAssist || rail === this.railVault?.rail) continue;
+      const s = rail.closestXZ(this.pos);
+      if (s.distXZ >= ahead) continue;
+      const length = Math.hypot(s.tangent.x, s.tangent.z);
+      if (length < 1e-4) continue;
+      // The bar through his body as he is now: its line this close to his own, in his own height,
+      // and clearly over his feet (wheels that would only brush its top clear it).
+      const through = s.distXZ < RAIL_BAR.body && s.point.y >= this.pos.y + RAIL_BAR.nearClear && s.point.y <= head;
+      const tx = s.tangent.x / length, tz = s.tangent.z / length, px = tz, pz = -tx;
+      const sidePrev = (this.prevPos.x - s.point.x) * px + (this.prevPos.z - s.point.z) * pz;
+      const side = sidePrev !== 0 ? Math.sign(sidePrev) : 1;
+      const along = Math.abs(mx * tx + mz * tz) / moveMag;
+      const ox = this.pos.x - s.point.x, oz = this.pos.z - s.point.z;
+      const beyond = Math.abs(ox * tx + oz * tz) > RAIL_BAR.beyond;
+      let nx = px * side, nz = pz * side; // out of it, the way he came
+      if (beyond && s.distXZ > 1e-4) { nx = ox / s.distXZ; nz = oz / s.distXZ; }
+      const closing = -(mx * nx + mz * nz) / CONST.fixedStep;
+      if (closing <= 0.05) continue; // (leaving it)
+      if (skate) {
+        // Only a jump is an ollie: a body rolled off a ledge beside a bar is not thrown by it.
+        // (Grind asked for does not excuse it: a catch that could be made was made before he got here.)
+        if (!through || !this.airRose) continue;
+        this.pos.x = s.point.x + nx * (RAIL_BAR.body + 0.01);
+        this.pos.z = s.point.z + nz * (RAIL_BAR.body + 0.01);
+        const signedEntrySpeed = this.speed;
+        this.bail(false, signedEntrySpeed, 'rail', Math.max(closing, Math.abs(signedEntrySpeed) * 0.6));
+        if ((this.state as MoveState) === 'dead') return true;
+        this.regrindCd = Math.max(this.regrindCd, 0.5);
+        if (this.articulated?.active) this.articulated.rail = rail;
+        else {
+          this.airFromSkate = false;
+          this.airGrav = 'board';
+          this.airMomentum = true;
+          this.startRagdoll('forward');
+        }
+        sfx.play('crunch', 0.8, 0.6);
+        this.emitSparks(8, 0xffd166, 1.8);
+        return true;
+      }
+      if (!beyond && along <= RAIL_BAR.follow) {
+        // On foot, across it. Where his feet will be when he is at it says whether his own jump
+        // clears it; if it does not, and the bar is one a body hops, he goes over it hand to it.
+        const out = Math.abs(ox * px + oz * pz);
+        if (closing >= RAIL_VAULT.into && out <= Math.max(RAIL_VAULT.near, closing * RAIL_VAULT.rise + 0.1)) {
+          const t = out / closing, feet = this.pos.y + this.vVel * t - 0.5 * this.airGravityAt() * t * t;
+          const over = s.point.y - feet;
+          if (over < RAIL_BAR.nearClear) continue; // (he is clearing it himself)
+          const steps = out / (closing * CONST.fixedStep);
+          RAIL_MEET.set(this.pos.x + mx * steps, this.pos.y, this.pos.z + mz * steps);
+          if (over <= hop && rail.closestXZ(RAIL_MEET).distXZ <= 0.3) {
+            this.beginRailVault(rail, s.point.y - this.pos.y, -px * side, -pz * side, Math.max(0.12, out), Math.max(RAIL_VAULT.far, closing * RAIL_VAULT.fall));
+            return false;
+          }
+        }
+      }
+      // On foot, along it, or at one he cannot go over: turned aside by it.
+      if (!through) continue;
+      this.pos.x = s.point.x + nx * (RAIL_BAR.body + 0.01);
+      this.pos.z = s.point.z + nz * (RAIL_BAR.body + 0.01);
+      const inward = this.walkVelocity.x * nx + this.walkVelocity.z * nz;
+      if (inward < 0) { this.walkVelocity.x -= nx * inward; this.walkVelocity.z -= nz * inward; }
+      return false;
+    }
+    return false;
   }
 
   /** Fatal presentation has no live input, rail search, attacks or body scans. */
@@ -25853,6 +26264,8 @@ export class Player {
     });
     if(vertAirPose)this.playerAnimationBridge.modulateDeformations(skateVertAirElasticity(vertAirPose));
     if(this.grabPose>0&&!this.specialGrab&&!this.specialFlip)this.playerAnimationBridge.modulateDeformations(skateGrabTweakElasticity(this.grabKind,this.grabPose,this.stance));
+    if(this.railVaultSkate&&this.railVaultPose>0&&this.grabPose<=0&&this.boardG?.visible)
+      this.playerAnimationBridge.modulateDeformations(skateRailVaultElasticity(this.railVaultPose,this.railVaultFalling));
     if(this.kiteTowing&&this.kiteGrab.hang>0)this.playerAnimationBridge.modulateDeformations(
       kiteGrabElasticity(this.kiteGrab.hang,this.kiteGrab.pose,this.stance,this.kiteGrab.returnAge));
     if(revertMotion)this.playerAnimationBridge.modulateDeformations(skateRevertElasticity(revertMotion,this.revertPoseSign));
@@ -25886,6 +26299,7 @@ export class Player {
     this.alignHandsToRopeGrip(dt);
     this.alignAuthoredLedgeHands(dt);
     this.alignVertRun(dt);
+    this.alignRailVault();
     // Character Lab proportions and authored animation both move endpoints.
     // Plant only after both layers so feet cannot slide away from the deck.
     // The hop needs a fully seated reference from its first frame; the old
@@ -25926,6 +26340,9 @@ export class Player {
       }
       this.skateAnimation ??= new SkateAnimation(this.group, this.bodyGroup, this.riderG, this.boardG);
       const wallPerch = this.wallPlantDeckW > this.wallridePose && this.prepareWallPlantPerch();
+      // Carried over a bar on the board: knees up under him and the deck held to his feet by his
+      // trailing hand. It is the tucked grab's pose and no trick: nothing is scored, held or spun.
+      const vaultTuck = this.railVaultSkate && this.railVaultPose > this.grabPose && !this.specialGrab ? this.railVaultPose : 0;
       skateContactOwned = this.skateAnimation.apply({
         dt, time: this.runTime,
         active: this.boardG.visible && !this.isBailing && !this.slamActive && this.starPose < .01 &&
@@ -25942,8 +26359,9 @@ export class Player {
         underWeight: this.underK,
         underReturning: this.state==='grind'&&!this.railUnder,
         mount: mountPose.tuck + .75 * mountPose.settle,
-        manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabKind, grabWeight: this.grabPose,
-        kiteIndy:this.kiteTowing,
+        manual: this.manualing, grab: vaultTuck > 0 ? 'indy' : this.specialGrab ? 'mute' : this.grabKind,
+        grabWeight: Math.max(this.grabPose, vaultTuck),
+        kiteIndy:this.kiteTowing || vaultTuck > 0,
         nineHundred,
         revert:revertMotion,revertSign:this.revertPoseSign,
         grind: this.state === 'grind' ? this.grindStyle : null, rail: this.grindRail,

@@ -35,7 +35,7 @@ export const yard: CustomLevelData = {
       edgeGrinding: false,
     },
     { t: 'rail', p: [-8, 0.82, -7], len: 15, yaw: 0 },
-    { t: 'rail', p: [8, 0.43, -5], len: 6, yaw: 90 },
+    { t: 'rail', p: [8, 0.43, -5], len: 6, yaw: 90, trip: true },
     { t: 'wall', p: [-18, 0, -5], s: [7, 2.7, 0.7], color: '#c96843' },
     { t: 'platform', p: [20, 25.65, 1], s: [5, 0.7, 5], color: '#e5ae5f', edgeGrinding: false },
     { t: 'spinbridge', p: [-2, 0.12, 18], s: [7, 0.32, 4], cycle: 1.2, hold: 0.5 },

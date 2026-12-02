@@ -18,16 +18,16 @@ export const isVertRunClip = (id: string | null | undefined): id is VertRunClipI
   id === VERT_RUN_CLIP_IDS.climb || id === VERT_RUN_CLIP_IDS.leap || id === VERT_RUN_CLIP_IDS.miss;
 
 /** Euler XYZ per joint. Left is the leading side throughout: its foot is the one planted high, its hand the first on the lip. */
-type Pose = Record<string, Vec3Tuple>;
-interface Beat { p: number; pose: Pose }
+export type Pose = Record<string, Vec3Tuple>;
+export interface Beat { p: number; pose: Pose }
 
 /** One leg: hip (negative lifts the thigh forward), knee (positive bends), ankle (positive points the toes), and how far the thigh stands out. */
-const leg = (side: 'Left' | 'Right', hip: number, knee: number, ankle = 0, out = 0, toe = 0): Pose => {
+export const leg = (side: 'Left' | 'Right', hip: number, knee: number, ankle = 0, out = 0, toe = 0): Pose => {
   const sign = side === 'Left' ? 1 : -1;
   return { [`hip${side}`]: [hip, 0, sign * out], [`knee${side}`]: [knee, 0, 0], [`ankle${side}`]: [ankle, 0, 0], [`toe${side}`]: [toe, 0, 0] };
 };
 /** One arm: shoulder swing (negative reaches forward and on up over the head), how far it stands out, elbow bend, wrist. */
-const arm = (side: 'Left' | 'Right', swing: number, out: number, elbow: number, wrist = 0, twist = 0): Pose => {
+export const arm = (side: 'Left' | 'Right', swing: number, out: number, elbow: number, wrist = 0, twist = 0): Pose => {
   const sign = side === 'Left' ? 1 : -1;
   return { [`shoulder${side}`]: [swing, sign * twist, sign * out], [`elbow${side}`]: [-Math.abs(elbow), 0, 0], [`wrist${side}`]: [wrist, 0, 0],
     [`clavicle${side}`]: [0, 0, sign * Math.max(0, -swing - 1.6) * 0.16] };
@@ -37,14 +37,18 @@ const arm = (side: 'Left' | 'Right', swing: number, out: number, elbow: number, 
  * and head each adding to it; a roll and a turn of the whole of it; and where he LOOKS, which is
  * the neck and head alone (positive is over his left shoulder) with a tilt of the head to go with it.
  */
-const trunk = (pitch: number, spine: number, chest: number, neck: number, head: number, roll = 0, turn = 0, look = 0, tilt = 0): Pose => ({
+export const trunk = (pitch: number, spine: number, chest: number, neck: number, head: number, roll = 0, turn = 0, look = 0, tilt = 0): Pose => ({
   root: [pitch, turn, roll], hips: [0, 0, 0], spine: [spine, turn * 0.3, roll * -0.4], chest: [chest, turn * 0.4, roll * -0.3],
   neck: [neck, look * 0.45, tilt * 0.4], head: [head, turn * -0.5 + look * 0.55, tilt * 0.6], tail: [-(spine + chest) * 0.6, 0, 0],
 });
-const pose = (...parts: Pose[]): Pose => Object.assign({}, ...parts);
+export const pose = (...parts: Pose[]): Pose => Object.assign({}, ...parts);
 
-function build(id: VertRunClipId, name: string, rigId: string, duration: number, beats: Beat[],
-  markers: [string, number][], design: string, samplesPerSecond = 90): AnimationClip {
+/**
+ * A clip from beats: each joint is carried through its beats on one smooth curve, scrubbed by
+ * gameplay's own progress through the move. Shared with the other keyed moves on foot (the rail vault).
+ */
+export function buildBeatClip(id: string, name: string, rigId: string, duration: number, beats: Beat[],
+  markers: [string, number][], tags: string[], metadata: Record<string, string>, samplesPerSecond = 90): AnimationClip {
   const clip = createAnimationClip({ id, name, rigId, duration });
   clip.loop.mode = 'once';
   const joints = [...new Set(beats.flatMap(beat => Object.keys(beat.pose)))];
@@ -67,11 +71,17 @@ function build(id: VertRunClipId, name: string, rigId: string, duration: number,
     })) });
   }
   clip.markers = markers.map(([marker, p]) => ({ id: `${clip.id}:${marker}`, name: marker, time: p * clip.duration }));
-  clip.tags = ['player', 'vert', 'run-up', 'on-foot', 'squash-stretch'];
-  clip.metadata = { progressSource: 'gameplay-actionProgress', motionDesign: design,
-    rootMotion: 'none: gameplay places the pelvis on the wall and pins hands and feet after the pose',
-    contactPolicy: 'hands to the coping, feet to the wall, solved after segment lengths' };
+  clip.tags = tags;
+  clip.metadata = { progressSource: 'gameplay-actionProgress', ...metadata };
   return clip;
+}
+
+function build(id: VertRunClipId, name: string, rigId: string, duration: number, beats: Beat[],
+  markers: [string, number][], design: string, samplesPerSecond = 90): AnimationClip {
+  return buildBeatClip(id, name, rigId, duration, beats, markers, ['player', 'vert', 'run-up', 'on-foot', 'squash-stretch'], {
+    motionDesign: design,
+    rootMotion: 'none: gameplay places the pelvis on the wall and pins hands and feet after the pose',
+    contactPolicy: 'hands to the coping, feet to the wall, solved after segment lengths' }, samplesPerSecond);
 }
 
 // ---- the run pose the wall is met in, shared by all three ------------------

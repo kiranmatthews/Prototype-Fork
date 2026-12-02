@@ -38,8 +38,12 @@ still bends his back, head and limbs through it, with its editable squash and st
 `RISE` in `src/character/skaterRagdollRig.ts`.
 
 `npm run check:skater-bails` holds the fall and the rise; its bound on a manual's whole spill moved from 165
-to 195 ticks for the longer get-up, and the rolling release is now held to tipping over within 0.83 s rather
-than to an angle at exactly 0.5 s (the angle there runs from 41° to 85° with the stance he is released in).
+to 195 ticks for the longer get-up. The rolling release is held over twelve starting moments, from a rider who
+has done nothing else: he always goes over within 1.25 s, in at least ten of the twelve within 0.83 s, and has
+never gone on round by 0.5 s (his trunk is at 27° to 84° at 0.5 s over twenty-four starting moments). It is no
+longer held for the one release that follows the other trials: that fall turns on the smallest difference at
+release, and the same release has run from 26 to 59 ticks with what those trials left behind (the rails change
+of 2 December moved it, with nothing in the fall itself changed).
 
 ## Skater motion revision, 1 December 2026
 

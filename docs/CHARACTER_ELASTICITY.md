@@ -182,6 +182,19 @@ clip's own beats so the deformation lands with the pose and not near it.
 The hands and feet these clips hold (coping, wall, ground) are solved after the segment lengths, so a
 stretched arm still has its palm on the coping. The pelvis is placed by gameplay and is not scaled.
 
+## Rail clamber
+
+Going over a bar that lies across his way (`RAIL_BAR` and `RAIL_VAULT` in `src/player.ts`; the rule is in
+`docs/LEVEL_FILE_FORMAT.md`) has a profile for each way of doing it.
+
+| Profile | Torso, upper arm, forearm, thigh, shin | Where it squashes and stretches |
+|---|---|---|
+| `rail-vault` | .13 .07 .11 .11 .15 | on foot, keyed to `player.rail-vault`'s own beats (`src/animation/railVault.ts`): a squash onto the take-off leg as the hand goes out, a stretch as he goes onto his side over the planted hand, full stretch over the bar, a squash as the landing foot gives, and a small rebound into the stride |
+| `rail-vault-board` | .10 .07 .11 0 0 | on the board (`skateRailVaultElasticity`): the trunk gathers as his knees come up and the free arm is thrown long; coming down the trunk lets out a little past its length, and both are back at their own as the wheels are. The deck owns both feet, so the legs keep their lengths |
+
+The hand on the bar is solved after the segment lengths, as the vert run-up's are; the pelvis is placed by
+gameplay over the bar and is not scaled.
+
 ## Focused verification
 
 - `npm run check:animation`: core suite/migrations, IK, runtime routing, fixed-length
