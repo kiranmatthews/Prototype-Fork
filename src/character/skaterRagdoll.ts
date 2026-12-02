@@ -132,6 +132,16 @@ const FOLLOW = {
   rate: 14,
   /** A root moved further than this in a step has been placed somewhere else (a respawn, a portal): he goes with it. */
   placed: 3,
+  /**
+   * HELD BACK FOR GOOD. The game's point can be stopped where he is not: it runs into a wall low enough for him to
+   * go over the top of. He is held where it is, and until now he kept his pace: he tumbled on the spot at fifteen
+   * metres a second, as on a belt, bounced as high as a room and took four seconds to lie still. Once its point has
+   * made less than `short` of his travel for `grace` seconds on end, what he has of pace that way is taken from
+   * him (to a third of it every `stop` seconds). A step or two short (a riser, a kerb) costs him nothing.
+   */
+  short: 0.3,
+  grace: 0.1,
+  stop: 0.15,
 } as const;
 
 /** Meeting the floor (meetFloor): from this long before the game's point lands, eased in over this long; kept clear by
@@ -217,6 +227,7 @@ export class SkaterRagdoll {
   private readonly root = new Vec3();
   private readonly previousCenter = new Vec3();
   private readonly owed = new Vec3(); // root travel not yet made up (see FOLLOW)
+  private heldBack = 0; // how long the game's point has been stopped short of his travel (s: see FOLLOW)
   private readonly owedRate = new Vec3();
   private readonly support = new Vec3();
   private floorY = 0;
@@ -436,6 +447,7 @@ export class SkaterRagdoll {
     this.fallen = false;
     this.cameDown = 0;
     this.root.copy(vec(root));
+    this.heldBack = 0;
     this.owed.setZero();
     this.owedRate.setZero();
     const m = Array.from({ length: 15 }, (_, i) => new Vec3(pose[3 * i], pose[3 * i + 1], pose[3 * i + 2]));
@@ -1464,6 +1476,16 @@ export class SkaterRagdoll {
         const held = clamp(along, Math.min(0, own - FOLLOW.slack), reach);
         nowX = held * ux + sideX * keep;
         nowZ = held * uz + sideZ * keep;
+        // (and stopped for good, he stops: FOLLOW.short)
+        this.heldBack = own > 0.02 && along < FOLLOW.short * own ? this.heldBack + dt : 0;
+        if (this.heldBack > FOLLOW.grace) {
+          const pace = this.velocity.x * ux + this.velocity.z * uz;
+          const taken = pace > 0 ? -(1 - Math.exp(-dt / FOLLOW.stop)) * pace : 0;
+          for (const b of this.parts) {
+            b.velocity.x += taken * ux;
+            b.velocity.z += taken * uz;
+          }
+        }
       } else {
         const moved = Math.hypot(dx, dz);
         if (moved > reach) {

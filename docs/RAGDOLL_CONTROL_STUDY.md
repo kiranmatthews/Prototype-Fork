@@ -1,5 +1,91 @@
 # Skater balance, impacts and recovery
 
+## Falls and get-ups without throws, pops or flicker, 2 to 3 December 2026
+
+Feedback: bails could still use significant tidying, "especially glitching and sudden flickery movement". This
+pass measured what is drawn, a step at a time and at the poses the renderer draws between two steps, over the
+eleven bail-lab incidents, and removed what the measurements found. The measures are now a regression test,
+`tools/test-bail-smoothness.mjs` (part of `check:skater-bails`).
+
+| Worst over the eleven lab incidents | Last release | Now |
+|---|---|---|
+| what is drawn between two steps, off the straight line between them | 20 to 70 cm | 0.6 to 11 cm |
+| the whole of him thrown in one step | 9 to 44 cm | 2 to 17 cm |
+| the whole of him raised to keep his skin out of the floor | 26 to 48 cm | 1 to 6 cm |
+| that raise arriving or leaving in one step | 13 to 35 cm | 1 to 5 cm |
+| getting up, a joint thrown in one step | 23 to 88 cm | 6 to 19 cm |
+| his trunk drawn away from where it is solved | 11 to 60 cm | 0 |
+| a hand, foot or head turned one way and back the next step | 12 to 40 times in five of the incidents | 0 or 1 |
+
+(The 17 cm is the classic step-off of the run-out, which this pass did not change. Between steps, the 9 to 11 cm
+are the first step of a hard hit: a fast arc, not a miss.)
+
+What was wrong, and what was done about it:
+
+- **He was drawn a step ahead of his own limbs.** His turn is carried in a matrix written once a step, and the
+  renderer moves everything else part of the way between steps. In every frame between two steps the whole of
+  him was where the next step had him and his limbs were not. His turn is now drawn part of the way as well.
+- **He was thrown when the game moved its point.** A stair's riser or a wall puts the game's own point somewhere
+  else in a step. He no longer goes with it as one piece: it reaches him through the solver, in his own time.
+- **The whole of him was raised to clear whatever was lowest**, without limit: a hand and a half over the floor
+  when he sat, because his shorts hang that far. The raise is now a hand's breadth at the most and is eased. His
+  shorts are cloth that the floor hides. A hand or a foot in the floor is brought out by that arm or leg alone
+  (a shoe on its toe or a glove on its fingertips is laid over about its own joint first), and his head by his
+  neck.
+- **One shoe shook through the whole of every fall.** The foot's turn about its own length was held by the
+  solver library's twist limit, which reads ankle swing as twist. That foot turned faster than 40 radians a
+  second (up to 105), there and back, in 300 steps of the lab's falls; his other foot in 11. No joint moves when
+  a shoe does that, so a test of joints did not see it. The foot now has a soft stop of its own (8 steps now,
+  and those are landings).
+- **A limb's twist stop turned the two bodies about different lines.** It took the parent's axis from the pose
+  he was let go in. Once the limb had swung the stop pushed on one body and did not take it from the other, and
+  a foot knocked out of line was spun off its shin. Both are now turned about the limb's own length as it lies.
+- **Getting up, a held limb changed its mind.** The pose under the get-up is the game's own, and a limb's joints
+  are turned from that to where its hand or foot is held. There are two ways round, and which was the short one
+  changed from step to step: an elbow or a knee went half way round in a step, and a hand let go by degrees went
+  most of half a turn in one. Each held limb is now solved from how it was solved last, weighed afterwards, and
+  the weighing follows the same way round. A turn read back from a joint in his frame is not quite a turn (it is
+  a twentieth short for a foot); it is made one before it is written back.
+- **Getting up, things went into the floor on the way.** Feet were taken hold of a tenth of the way in and
+  dipped before that. A knee pointed at the floor went into it when his leg folded. His head went a hand's
+  breadth under when his trunk was laid square. Feet are held from the first step, knees and elbows are turned
+  up clear of the floor about the line of their limb, and the bulk of his head counts when his trunk is laid.
+- **A planted hand passed its own shoulder.** His wrist came within a hand's breadth of the joint, the line of
+  his arm swung a quarter turn in three steps, and his elbow went with it. It is his wrist that is kept clear of
+  his shoulder now (it was his palm, which is a hand's length away), and his elbow is aimed off his arm's true
+  line.
+- **A straight arm with its fingers in the floor swung a foot sideways** to lift them a hand's breadth. A
+  straight limb is now bent the way an elbow or a knee bends.
+- **A fall taken up again out of a get-up lagged the solver.** Every drawn joint was held to 15 radians a second
+  for the whole of such a fall, so limbs were drawn a forearm's length from where the solver had them whenever
+  they moved fast, which is when they land. That limit now lasts the first third of a second.
+- **Stopped for good, he kept his pace.** The game's point runs into a wall low enough for him to go over the top
+  of, and he is held where it is. He tumbled on the spot at fifteen metres a second, bounced as high as a room
+  and took over four seconds to lie still (323 steps for the low wall of `tools/test-break-apart.mjs`, which
+  allows 300; 190 in the last release). Once the game's point has made less than a third of his travel for a
+  tenth of a second, his pace that way is taken from him: 135 steps.
+- **A floor that had gone was still there for the solver.** Dropped through a pad that vanished, he was left
+  hanging from it by whatever had not got through, and never came to rest. What the game's point has fallen
+  through is no floor of his.
+
+Interrupted get-ups (the 120 cases of `tools/test-bail-recovery-interruption.mjs`, measured with the same probe
+on both builds):
+
+| | Last release | Now |
+|---|---|---|
+| the solver's joints more than 25 cm apart | 60 cases | 3 |
+| a foot turning faster than 100 rad/s | 60 cases | 3 |
+| frames to control again, mean and longest | 110 and 232 | 93 and 163 |
+| anything of him more than 1.2 cm in the floor (the game's own measure) | none, by hanging over it | 2 cases, 3.5 cm at most |
+
+That test used to pass because the unlimited raise kept everything out of the floor. It now measures with the
+game's own skin clearance (`Player.bailSkinClearance`: cloth is not counted), asks that nothing of him is in the
+floor while he gets up again, allows a hard landing a hand or a knee through the floor in a tenth of the cases,
+and holds the solver's joints together.
+
+Not changed: at the end of a get-up at speed the game drops its run lean in one frame (9 to 11 cm of the whole
+of him, in Classic too); the step-off of the run-out is the classic one.
+
 ## His own proportions, whichever way up he is, 2 December 2026
 
 Feedback on the fall repair: better, but limbs still deformed beyond what a body shows. Measured, it was not the
