@@ -262,7 +262,15 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     result('drop').exitY !== null && result('drop').exitY < 2,
     'feet-first impact launched the rider',
   );
-  assert.ok(result('fling').contacts.length > 0 && result('fling').ticks > result('rear').ticks);
+  // A fling is a throw: he goes up off the ground, comes down on it, and nothing of his get-up begins before he has.
+  // (It used to be held to last longer than a slip off the tail. Both run for about two and a half seconds, and
+  // which is the longer turns on how each happens to come to rest: 205 ticks against 143 in this order of
+  // incidents and 159 against 150 in another, from one and the same build.)
+  const fling = result('fling');
+  assert.ok(
+    fling.contacts.length > 0 && Math.max(...fling.trajectory.map((sample) => sample.height)) > 3 && fling.recovery > 55,
+    'a fling throws him up, and he has landed before he gets up: ' + JSON.stringify({ recovery: fling.recovery, trajectory: fling.trajectory }),
+  );
   assert.equal(result('runout').active, false);
   // The render shortcut must clear the appearance layer before reapplying
   // physical strain, including consecutive bails without a character reload.

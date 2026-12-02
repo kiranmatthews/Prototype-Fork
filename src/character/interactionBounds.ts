@@ -134,7 +134,7 @@ export class CharacterInteractionBounds {
   /** Sparse kinematic pose support for a death or intact supported bail.
    * Caller updates world/bind matrices once; live pickup/attack bounds retain
    * their complete mesh measurement. No world collision or CPU full-skin scan. */
-  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false, ceiling = Infinity, accepts?: (candidate: THREE.Vector3) => boolean): number {
+  sampledPlaneDistance(root: THREE.Object3D, normal: Readonly<THREE.Vector3>, point: Readonly<THREE.Vector3>, contact?: THREE.Vector3, bounds?: THREE.Box3, measured = false, ceiling = Infinity, accepts?: (candidate: THREE.Vector3) => boolean, ignore?: THREE.Object3D | null): number {
     // A penetration-only query can prune every envelope already above its skin clearance.
     let minimum=ceiling;this.supportSamples=0;bounds?.makeEmpty();
     let nearest: THREE.Mesh | null = null;
@@ -142,13 +142,15 @@ export class CharacterInteractionBounds {
     // Re-evaluate its current pose, never its old distance, then prune higher
     // meshes as usual. Point/bounds callers keep original traversal tie order.
     let hint = !contact && !bounds ? this.supportHint : null;
+    if (hint === ignore) hint = null;
     if (hint) {
       let ancestor: THREE.Object3D | null = hint;
       while (ancestor && ancestor !== root && ancestor.visible) ancestor = ancestor.parent;
       if (ancestor !== root) hint = null;
     }
     const sampleMesh=(node:THREE.Mesh):void=>{
-        if(hasVisibleMaterial(node.material)){
+        // (`ignore`: one mesh that is not counted, e.g. cloth that hangs from him and is not what he rests on)
+        if(node!==ignore&&hasVisibleMaterial(node.material)){
           const indices=this.supportIndices(node.geometry),count=node instanceof THREE.InstancedMesh?node.count:1;
           for(let instance=0;instance<count;instance++){
             this.world.copy(node.matrixWorld);

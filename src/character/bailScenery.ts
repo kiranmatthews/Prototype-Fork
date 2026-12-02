@@ -3,7 +3,7 @@ import { Box3, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 't
 import type { WorldSolids, SolidSurface } from '../worldSolids';
 import type { Rail } from '../rails';
 import type { BailSurface } from './bailSurface';
-import { BAIL_SCENERY } from './skaterRagdoll';
+import { BAIL_SCENERY, BAIL_SCENERY_SHAPE } from './skaterRagdoll';
 
 interface Patch {
   body: Body;
@@ -27,6 +27,11 @@ const identity = new Matrix4();
 const cvec = (v: Vector3) => new Vec3(v.x, v.y, v.z);
 const collider = () =>
   new Body({ mass: 0, collisionFilterGroup: BAIL_SCENERY, collisionFilterMask: BAIL_SCENERY - 1 });
+/** Every shape of the scenery is marked as scenery: see BAIL_SCENERY_SHAPE. */
+function scenery<T extends Box | Trimesh>(shape: T): T {
+  shape.collisionFilterGroup = BAIL_SCENERY_SHAPE;
+  return shape;
+}
 
 function boxCollider(bounds: Box3, matrix: Matrix4): Body {
   matrix.decompose(position, rotation, scale);
@@ -36,11 +41,13 @@ function boxCollider(bounds: Box3, matrix: Matrix4): Body {
   body.position.copy(cvec(mid));
   body.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
   body.addShape(
-    new Box(
-      new Vec3(
-        Math.max(0.005, Math.abs(size.x) / 2),
-        Math.max(0.005, Math.abs(size.y) / 2),
-        Math.max(0.005, Math.abs(size.z) / 2),
+    scenery(
+      new Box(
+        new Vec3(
+          Math.max(0.005, Math.abs(size.x) / 2),
+          Math.max(0.005, Math.abs(size.y) / 2),
+          Math.max(0.005, Math.abs(size.z) / 2),
+        ),
       ),
     ),
   );
@@ -71,7 +78,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
     indices.push(i, i + 1, i + 2);
     // Cannon stores triangle indices as signed 16-bit values.
     if (vertices.length >= 90000) {
-      body.addShape(new Trimesh(vertices, indices));
+      body.addShape(scenery(new Trimesh(vertices, indices)));
       vertices.length = indices.length = 0;
     }
   };
@@ -95,7 +102,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
       if (triangleBox.intersectsBox(localBox)) emit(va, vb, vc);
     }
   }
-  if (vertices.length) body.addShape(new Trimesh(vertices, indices));
+  if (vertices.length) body.addShape(scenery(new Trimesh(vertices, indices)));
   return { body, matrix: matrix.clone(), extent };
 }
 
@@ -219,7 +226,7 @@ export class BailScenery {
         body.position.copy(cvec(mid));
         this.railRotation.setFromVectors(UP, this.railDirection);
         body.quaternion.copy(this.railRotation);
-        body.addShape(new Box(new Vec3(0.055, length / 2, 0.055)));
+        body.addShape(scenery(new Box(new Vec3(0.055, length / 2, 0.055))));
         const matrix = new Matrix4();
         matrix.elements[0] = b.x;
         matrix.elements[1] = b.y;

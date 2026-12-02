@@ -913,7 +913,17 @@ const BAIL_V = new THREE.Vector3();
 const BAIL_ROOT_BEFORE = new THREE.Vector3();
 /** A hand or a foot is drawn this far clear of the floor it lies on; is brought out of it from no deeper than `REACH`
  * (deeper, it is over some other floor); and by no more than `MOST`. */
-const BAIL_LIMB_CLEARANCE = 0.012, BAIL_LIMB_REACH = 0.35, BAIL_LIMB_MOST = 0.12;
+const BAIL_LIMB_CLEARANCE = 0.012, BAIL_LIMB_REACH = 0.35, BAIL_LIMB_MOST = 0.18;
+/** A limb whose elbow or knee is this near the line from its root to its end (m) is straight: see clearBailLimbs. */
+const BAIL_LIMB_STRAIGHT = 0.03;
+const BAIL_TURN = new THREE.Quaternion();
+/** Getting up, his head is tipped back out of the floor about its own joint or about his neck: by this much at the
+ * most (radians), where what is under the floor is at least `lever` from that joint across it, coming in over `ease`
+ * of the get-up. */
+const BAIL_HEAD = { most: 0.7, neck: 0.5, lever: 0.08, ease: 0.12 } as const;
+const BAIL_SWING_A = new THREE.Vector3(), BAIL_SWING_B = new THREE.Vector3(), BAIL_SWING_M = new THREE.Vector3();
+const BAIL_SWING_AXIS = new THREE.Vector3(), BAIL_SWING_U = new THREE.Vector3();
+const BAIL_SWING_W = new THREE.Vector3(), BAIL_SWING_Q = new THREE.Quaternion(), BAIL_SWING_P = new THREE.Quaternion();
 /** Stepping off the deck onto his feet takes this long (see Player.carryStepOff). */
 const STEP_OFF_SECONDS = 0.2;
 /** From this far through a get-up, what it arrives at is measured (SkaterRagdollRig's RISE.stand begins after it). */
@@ -24340,6 +24350,10 @@ export class Player {
       // a world-up translation of the entire rider, so translate the measured
       // box by precisely that offset instead of rewalking/reskinning the rig.
       if (supportedBail) this.group.updateMatrixWorld(true);
+      // (getting up as falling: a hand or a foot drawn into the floor is brought out of it by that limb, and by
+      // nothing else of him. A shoe on its way in under him is still turning flat, and its toe was under the floor.)
+      if (supportedBail && activeRig && this.isBailing && this.bailRecoverT >= 0 && this.clearBailLimbs())
+        this.group.updateMatrixWorld(true);
       this.refreshCharacterBounds(supportedBail);
       this.seatBailOnGround(dt, supportedBail, supportHeight);
       this.carryStepOff(dt);
@@ -24436,11 +24450,12 @@ export class Player {
     // (only what of him is over the floor the game has him on: a hand hung over a stair's edge is over the next tread)
     const finite = !!(support.mesh || support.crate);
     if (finite) this.bailFootprint.set(support, this.pos);
-    let moved = false;
+    let moved = false, limb = -1;
     for (const [root, mid, end] of [
       [this.armL, this.elbowL, this.wristL], [this.armR, this.elbowR, this.wristR],
       [this.legL, this.kneeL, this.ankleL], [this.legR, this.kneeR, this.ankleR],
     ] as const) {
+      limb++;
       if (!root || !mid || !end) continue;
       const under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
         undefined, undefined, false, Infinity, finite ? this.bailFootprint.contains : undefined);
@@ -24448,11 +24463,74 @@ export class Player {
       if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
       // (by a hand's breadth at the most: deeper than that it is a blow going through it for a step, and the arm is
       // not thrown a foot up and back for one)
-      end.getWorldPosition(BAIL_TARGET).addScaledVector(support.normal, Math.min(under, BAIL_LIMB_MOST) / support.normal.y);
-      mid.getWorldPosition(CRAWL_POLE);
+      const rise = Math.min(under, BAIL_LIMB_MOST) / support.normal.y;
+      // (it is raised as it lies. Left to turn with the limb that raises it, a shoe on its toe tipped as it came up:
+      // it came up by more than it was under, and by less the step after.)
+      end.getWorldQuaternion(BAIL_SWING_Q);
+      // A limb that is bent is bent a little more: its hand or foot comes up and its elbow or knee stays the side it
+      // is. A limb that is straight has no such side (asked to bend, it bent whichever way the arithmetic fell, and
+      // the other way a step later: its elbow went half way round it). That one is told the side: an elbow bends
+      // back and a knee forward, as its own upper arm or thigh is turned. (It used to be swung up whole from its
+      // root instead. An arm hung straight down at his side with its fingers in the floor has no reach across the
+      // floor to swing by: it went a foot out sideways in a step to raise them a hand's breadth.)
+      const a = root.getWorldPosition(BAIL_SWING_A), b = end.getWorldPosition(BAIL_SWING_B);
+      const reach = BAIL_SWING_U.subVectors(b, a), length = reach.length();
+      const bent = length > 1e-4
+        ? BAIL_SWING_W.subVectors(mid.getWorldPosition(BAIL_SWING_M), a).cross(reach).length() / length : 1;
+      const bend = THREE.MathUtils.smoothstep(bent, BAIL_LIMB_STRAIGHT, 2.5 * BAIL_LIMB_STRAIGHT);
+      BAIL_TARGET.copy(b).addScaledVector(support.normal, rise);
+      CRAWL_POLE.copy(BAIL_SWING_M);
+      if (bend < 1)
+        CRAWL_POLE.addScaledVector(BAIL_SWING_W.set(0, 0, limb < 2 ? -1 : 1).applyQuaternion(root.getWorldQuaternion(BAIL_TURN)), .3 * (1 - bend));
       solveTwoBoneIk({ root, mid, end, target: BAIL_TARGET, pole: CRAWL_POLE, weight: 1, accountForParentScale: true, tolerance: .003 });
+      end.parent!.getWorldQuaternion(BAIL_SWING_P).invert();
+      end.quaternion.copy(BAIL_SWING_P.multiply(BAIL_SWING_Q)).normalize();
       moved = true;
     }
+    // Getting up there is no solver under him, and what holds his hands and feet says nothing of his head: it is
+    // brought out of the floor by itself, as they are. (His elbows and knees are kept out by where they are pointed:
+    // see SkaterRagdollRig's RISE.elbow. Swung up out of it after the fact as well, they twitched.)
+    if (!this.ragActive && this.bailRecoverT >= 0) {
+      const accepts = finite ? this.bailFootprint.contains : undefined;
+      if (moved) this.riderG?.updateMatrixWorld(true);
+      if (this.clearBailHead(support, plane, accepts)) moved = true;
+    }
+    return moved;
+  }
+
+  /**
+   * His head is tipped back out of the floor about its own joint. It is the largest thing he has, and the get-up's
+   * pose turns it from how it lay to how the game holds it with nothing to say the floor is there: it went a hand
+   * and a half into the floor on the way. (Falling, the solver has its shape. What of it the whole of him is raised
+   * to clear then is handed to this over the get-up's first moments, so that nothing of him is put anywhere.)
+   */
+  private clearBailHead(support: GroundHit, plane: THREE.Vector3, accepts?: (point: THREE.Vector3) => boolean): boolean {
+    const joints = this.ragdollPoseJoints(), head = joints[1], neck = joints[15];
+    if (!head?.parent) return false;
+    const weight = THREE.MathUtils.smoothstep(this.bailRecoverT / Math.max(.05, this.bailRecoverDuration), 0, BAIL_HEAD.ease);
+    if (weight <= 0) return false;
+    let moved = false;
+    for (let pass = 0; pass < 2; pass++)
+      // About his neck where that has the reach across the floor to what is under it (the back of his head, lying
+      // on it, is straight under its own joint: it is his neck that lifts it), and about its own joint for the rest.
+      // Each takes what its reach is good for, by degrees: one or the other outright was a twitch where they met.
+      for (const [joint, most] of [[neck, BAIL_HEAD.neck], [head, BAIL_HEAD.most]] as const) {
+        if (!joint?.parent) continue;
+        if (moved) (neck ?? head).updateMatrixWorld(true);
+        const under = (BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(head, support.normal, plane, BAIL_SWING_B,
+          undefined, false, Infinity, accepts)) * weight;
+        if (!(under > .002) || under > .6) return moved;
+        const reach = BAIL_SWING_U.subVectors(BAIL_SWING_B, joint.getWorldPosition(BAIL_SWING_A));
+        reach.addScaledVector(support.normal, -reach.dot(support.normal));
+        const lever = reach.length(), share = THREE.MathUtils.smoothstep(lever, BAIL_HEAD.lever, BAIL_HEAD.lever * 2.5);
+        if (share <= 0) continue;
+        // (about the line across the floor that is square to where it is under: that end of it comes up)
+        BAIL_SWING_AXIS.crossVectors(reach, support.normal).multiplyScalar(1 / lever);
+        BAIL_SWING_Q.setFromAxisAngle(BAIL_SWING_AXIS, Math.min(most, share * under / lever));
+        joint.parent.getWorldQuaternion(BAIL_SWING_P).normalize();
+        joint.quaternion.premultiply(BAIL_SWING_P).premultiply(BAIL_SWING_Q).premultiply(BAIL_SWING_P.invert()).normalize();
+        moved = true;
+      }
     return moved;
   }
 
@@ -24489,6 +24567,42 @@ export class Player {
     return height >= -.05 && height < .8 ? Math.max(0, height) : Infinity;
   }
 
+  /**
+   * WHAT HE DOES NOT REST ON. His shorts are cloth: wide, and hung from his pelvis to his knees. Sat or squatting,
+   * what hangs between his legs stands straight down through the floor, and lying on a thigh the leg of them round
+   * it is in the floor by half its width. The whole of him used to be raised to keep them out: first by as much as
+   * they hang, a hand and a half over the floor he was sat on; then by the hand's breadth his skin's clearance is
+   * held to, for as long as he was down. Cloth lies flat under him, and the floor hides what of it is drawn below.
+   * His skin's clearance is his hands, his feet, his head, his limbs and his trunk. (The seat of them he does rest
+   * on: the solver has it, a sphere each side of his hips. See SkaterRagdollRig.captureBulk.)
+   */
+  private bailCloth(): THREE.Object3D | null {
+    return this.meshyShorts?.mesh ?? null;
+  }
+
+  /** Only what of him is over the floor the game has him on counts against it: a hand hung over a stair's edge is
+   * over the next tread. */
+  private bailFloorUnder(support: GroundHit): ((point: THREE.Vector3) => boolean) | undefined {
+    if (!support.mesh && !support.crate) return undefined;
+    this.bailFootprint.set(support, this.pos);
+    return this.bailFootprint.contains;
+  }
+
+  /**
+   * How far the lowest of what he rests on is drawn over the floor the game has him on: under it, negative. It is
+   * what a fall and a get-up are held to: his hands, his feet, his head and his trunk are out of the floor (and
+   * not his shorts: see bailCloth).
+   */
+  bailSkinClearance(contact?: THREE.Vector3): number {
+    const support = this.groundHit;
+    if (!support || !this.riderG) return Infinity;
+    this.group.updateMatrixWorld(true);
+    const active = !!this.articulated?.active;
+    return this.interactionMeasure.sampledPlaneDistance(this.riderG, support.normal,
+      REACH_C.set(this.pos.x, support.y, this.pos.z), contact, undefined, false, Infinity,
+      active ? this.bailFloorUnder(support) : undefined, active ? this.bailCloth() : null);
+  }
+
   /** Presentation contact for an intact wipeout. Cached sparse
    * surface probes include head/hands/feet at their actual posed locations;
    * a rotated enclosing box would lift the body onto an empty box corner.
@@ -24503,11 +24617,9 @@ export class Player {
     if (!measured) this.group.updateMatrixWorld(true);
     // (the active rig's body is seated by its own contacts, falling and getting up: only its skin's clearance is made up here)
     const physical = !!this.articulated?.active && (this.ragActive || this.bailRecoverT >= 0);
-    const finiteFloor = physical && (support.mesh || support.crate);
-    if (finiteFloor) this.bailFootprint.set(support, this.pos);
     const distance = this.interactionMeasure.sampledPlaneDistance(this.riderG, support.normal,
       REACH_C.set(this.pos.x, support.y, this.pos.z), undefined, undefined, measured, physical ? .012 : Infinity,
-      finiteFloor ? this.bailFootprint.contains : undefined);
+      physical ? this.bailFloorUnder(support) : undefined, physical ? this.bailCloth() : null);
     if (!Number.isFinite(distance)) return;
     const rollWeight = rolling ? 1 - THREE.MathUtils.smoothstep(this.rollLandingT / this.rollLandingDuration, .72, .96) :
       !this.isBailing && this.bailRiseAge >= 0 ? 1 - THREE.MathUtils.smoothstep(this.bailRiseAge, .65, BAIL_RISE_SETTLE_SECONDS) : 1;

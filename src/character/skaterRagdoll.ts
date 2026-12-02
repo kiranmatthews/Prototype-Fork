@@ -46,6 +46,20 @@ export const BODY_PARTS = [
 export const HEAD_JOINT_POINT = BODY_PARTS.length;
 export const SKATER_FLIGHT_GRAVITY = 9.81;
 export const BAIL_SCENERY = 1 << 20;
+/**
+ * WHAT IS DRAWN BEYOND HIS OWN SHAPE MEETS THE WORLD, NOT HIM. His gloves, the seat of his shorts and the ears and
+ * quiff of his head are given spheres so that they lie on the floor and not in it. They are for the floor, the
+ * walls and the rails: every shape of the scenery is of `BAIL_SCENERY_SHAPE`, and those spheres meet nothing else.
+ * (Met by the rest of him as well, a cuff the width of his thigh was pressed into his own arm with the elbow bent
+ * and held there by the joint: two things that cannot both be had, which he shook between for seconds on end.)
+ */
+export const BAIL_SCENERY_SHAPE = 4;
+const BAIL_DRESS_SHAPE = 2;
+function dress(shape: Sphere): Sphere {
+  shape.collisionFilterGroup = BAIL_DRESS_SHAPE;
+  shape.collisionFilterMask = BAIL_SCENERY_SHAPE;
+  return shape;
+}
 const UP = new Vec3(0, 1, 0);
 function bailDrag(load: number, speed: number): number {
   // Cannon expresses damping as the fraction lost in one second.
@@ -90,6 +104,10 @@ interface ClosingCone {
   joint: ConeTwistConstraint;
   angle: number;
 }
+/** How much harder a foot is turned back about its own length than it is brought back into line with its shin. */
+const FOOT_TWIST = 3;
+/** A foot's stop about its own length: how fast it is brought back from past it (rad/s) and how hard it is held (N m). */
+const FOOT_STOP = { rate: 8, force: 120 } as const;
 /** Under this (the sine of 20 degrees) a knee or an elbow is too straight for its pose to say which way it folds. */
 const HINGE_CLEAR_BEND = 0.342;
 /** A released limb outside its joint's range is brought inside it at this rate (radians a second), not at once. */
@@ -118,7 +136,7 @@ const FOLLOW = {
 
 /** Meeting the floor (meetFloor): from this long before the game's point lands, eased in over this long; kept clear by
  * `skin`; and never by more than `most` in a step (4 m/s: what is left of the way, he falls). */
-const LANDING = { from: 0.3, ease: 0.1, skin: 0.012, most: 0.07 } as const;
+const LANDING = { from: 0.3, ease: 0.1, skin: 0.012, most: 0.07, same: 0.5, through: 0.1, near: 0.12, fall: 3, kept: 0.8, carried: 4 } as const;
 
 /** A glove's spheres, as shares of its length from the wrist to its fingertips: round the cuff, the palm, the fingers. */
 const GLOVE = { cuff: 0.33, palm: 0.27, palmAt: 0.62, fingers: 0.18, fingersAt: 0.58 } as const;
@@ -205,6 +223,8 @@ export class SkaterRagdoll {
   private supportWeight = 0;
   private flying = false;
   private lastHostVy = 0;
+  private fallen = false; // in this flight the game's point has come down at more than LANDING.fall
+  private cameDown = 0; // how fast it came down lately (m/s, negative): see step
   private readonly a = new Vec3();
   private readonly b = new Vec3();
   private readonly axis = new Vec3();
@@ -277,6 +297,7 @@ export class SkaterRagdoll {
       hinge: HingeConstraint | null = null;
     let stop: RotationalMotorEquation | null = null;
     let spread: Motor['spread'] = null;
+    let ownTwist = 0;
     if (upper) {
       const incoming = sub(pivot, upper);
       incoming.normalize();
@@ -313,21 +334,29 @@ export class SkaterRagdoll {
       // twist limit compares a tangent of each axis and reads swing as twist
       // once the two differ, so with a centre it is left open, and the turn
       // about the limb's length is held by a stop of its own in drive().
+      // (A foot's turn about its own length is not left to the library's limit either. Reading its swing at the
+      // ankle as twist, that shook it: one shoe turned a quarter of the way round and back in each step, in the
+      // air, through the whole of every fall. It has a stop of its own like a thigh's, but a soft one (FOOT_STOP):
+      // so light a thing, stopped as hard as a thigh is, threw his shin round with it. A hand is left to the
+      // library's: held by a stop of this kind, it is the hand that shakes.)
       const centre = cone?.centre ?? axis;
       const posed = Math.acos(clamp(centre.dot(axis), -1, 1));
+      ownTwist = cone?.twist ?? (role === 'foot' ? Math.min(1.35, limit) : 0);
       const joint = new ConeTwistConstraint(parent, child, {
         pivotA: p,
         pivotB: c,
         axisA: centre,
         axisB: axis,
         angle: Math.max(limit, posed + 0.04),
-        twistAngle: cone ? Math.PI : Math.min(1.35, limit),
+        twistAngle: ownTwist ? Math.PI : Math.min(1.35, limit),
         collideConnected: false,
       });
-      if (cone) {
+      if (ownTwist) {
         stop = new RotationalMotorEquation(parent, child);
         stop.enabled = false;
         joint.equations.push(stop);
+      }
+      if (cone) {
         if (joint.angle > limit) this.closing.push({ joint, angle: limit });
         if (cone.spread) {
           // (a round cone wide enough for a thigh brought up to the chest is as wide to the side:
@@ -345,7 +374,7 @@ export class SkaterRagdoll {
     }
     if (role === 'elbow') this.elbowAxes[side === 1 ? 0 : 1].copy(axis);
     if (role === 'knee') this.kneeAxes[side === 1 ? 0 : 1].copy(axis);
-    this.motors.push({ parent, child, role, side, direction, hinge, stop, axis, bend, pivot: c, effort, twist: cone?.twist ?? 0, spread });
+    this.motors.push({ parent, child, role, side, direction, hinge, stop, axis, bend, pivot: c, effort, twist: ownTwist, spread });
   }
 
   /** The axis a knee or an elbow folds about under an upper segment along `upper`: the way the body
@@ -404,6 +433,8 @@ export class SkaterRagdoll {
     this.hasPlant.fill(false);
     this.proneLoad = 0;
     this.lastHostVy = travel?.y ?? 0;
+    this.fallen = false;
+    this.cameDown = 0;
     this.root.copy(vec(root));
     this.owed.setZero();
     this.owedRate.setZero();
@@ -457,7 +488,7 @@ export class SkaterRagdoll {
     for (const [body, spheres, label] of [[this.pelvis, bulk?.pelvis, 0], [head, bulk?.head, 1]] as const) {
       if (!spheres) continue;
       for (let k = 0; k + 3 < spheres.length; k += 4) {
-        const shape = new Sphere(spheres[k + 3]);
+        const shape = dress(new Sphere(spheres[k + 3]));
         body.addShape(shape, sub(new Vec3(spheres[k], spheres[k + 1], spheres[k + 2]), body.position));
         this.shapeParts.set(shape.id, label);
       }
@@ -498,7 +529,7 @@ export class SkaterRagdoll {
         const reach = wrist.distanceTo(tip);
         if (reach > 0.2 * s) {
           const glove = (at: Vec3, radius: number): void => {
-            const shape = new Sphere(radius);
+            const shape = dress(new Sphere(radius));
             hand.addShape(shape, sub(at, hand.position));
             this.shapeParts.set(shape.id, i + 2);
           };
@@ -724,15 +755,52 @@ export class SkaterRagdoll {
    * stop and rebound in the air over the floor, and then drop onto it.
    */
   private meetFloor(shift: number, timeToFloor: number, dt: number, root: Point3): number {
+    const coming = timeToFloor >= 0 && timeToFloor < LANDING.from;
+    if (!coming && !this.fallen) return 0;
+    // How far the lowest of him is over the floor under it, and how far the game's point is over the floor under that.
+    const landing = this.floorUnder(root.x, root.y, root.z);
+    if (!Number.isFinite(landing)) return 0;
+    // (the game's point has come down and is at the floor: it bounces there a step or two before the game calls it
+    // landed. He does not go up with it, or hang where it left him. The lowest of him stays down on the floor.)
+    const down = this.fallen && root.y - landing < LANDING.near;
+    if (!coming && !down) return 0;
     const low = this.lowest();
     if (!Number.isFinite(low)) return 0;
-    // How far the lowest of him is over the floor under it, and how far the game's point is over the floor under that.
-    const under = this.floorUnder(this.a.x, low + shift, this.a.z),
-      landing = this.floorUnder(root.x, root.y, root.z);
-    if (!Number.isFinite(under) || !Number.isFinite(landing)) return 0;
-    const apart = low + shift - under - LANDING.skin - (root.y - landing);
-    const lead = clamp((LANDING.from - timeToFloor) / LANDING.ease, 0, 1);
-    return clamp(apart * Math.min(1, dt / Math.max(timeToFloor, dt)) * lead * lead * (3 - 2 * lead), -LANDING.most, LANDING.most);
+    const under = this.sameFloor(this.floorUnder(this.a.x, low + shift, this.a.z), landing);
+    const apart = low + shift - under - LANDING.skin - (down ? 0 : root.y - landing);
+    const lead = down ? 1 : clamp((LANDING.from - timeToFloor) / LANDING.ease, 0, 1);
+    return clamp(apart * (down ? 1 : Math.min(1, dt / Math.max(timeToFloor, dt))) * lead * lead * (3 - 2 * lead), -LANDING.most, LANDING.most);
+  }
+
+  /**
+   * WHAT THE GAME'S POINT FALLS THROUGH IS NOT THERE. The game says where he may go: in the air he is carried by its
+   * point, and that point goes where the game's own collision lets it. Where it has come down through a floor the
+   * solver still has (a pad that has gone from under him, and has not gone from what the solver is told is solid),
+   * that floor is no floor of his for the rest of the fall: nothing of him lands on it or is held by it. (Carried
+   * down through one, he was left hanging from it by whatever of him had not got through: a metre in the air over
+   * the floor the game had landed him on, and never still.)
+   */
+  private passThrough(root: Point3): void {
+    for (let layer = 0; layer < 4; layer++) {
+      this.b.set(this.root.x, this.root.y + 0.3, this.root.z);
+      this.axis.set(root.x, root.y, root.z);
+      this.floorProbe.reset();
+      if (!this.world.raycastClosest(this.b, this.axis, this.rayOptions, this.floorProbe)) return;
+      const hit = this.floorProbe;
+      if (!hit.body || hit.hitNormalWorld.y < 0.35 || hit.hitPointWorld.y - root.y < LANDING.through) return;
+      hit.body.collisionFilterGroup = hit.body.collisionFilterMask = 0;
+    }
+  }
+
+  /**
+   * The floor under a part of him is the floor the game is landing him on, or a step of it (`LANDING.same`): a
+   * stair's next tread, a kerb. Anything else the solver has under him there is not his floor. The game's point
+   * goes where the game's own collision lets it, and it has just gone through that: a platform that is no longer
+   * there, a ledge he is falling past. (Brought down to meet one of those, he was left hanging by it in the air
+   * over the floor the game had landed him on.)
+   */
+  private sameFloor(under: number, landing: number): number {
+    return Number.isFinite(under) && Math.abs(under - landing) <= LANDING.same ? under : landing;
   }
 
   /** The height of the lowest point of him; `this.a` is left at the centre of the sphere it is on. */
@@ -1009,14 +1077,20 @@ export class SkaterRagdoll {
       m.hinge.setMotorMaxForce(h * m.effort * strength * gain);
       return;
     }
-    if (m.stop) {
+    let turned = 0;
+    if (m.twist) {
       // How far the limb has turned about its own length since release: held each way by a stop
-      // in the same solve as the ground, as a knee's or an elbow's ends are.
+      // in the same solve as the ground, as a knee's or an elbow's ends are. (A foot is turned
+      // back by the muscle below as well.)
       parent.quaternion.conjugate(this.q).mult(child.quaternion, this.relative);
       const r = this.relative,
         d = m.direction;
       const turn = 2 * Math.atan2(d.x * r.x + d.y * r.y + d.z * r.z, r.w);
-      const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
+      turned = Math.atan2(Math.sin(turn), Math.cos(turn));
+    }
+    if (m.stop) {
+      const angle = turned,
+        d = m.direction;
       const stop = m.stop,
         low = angle < -m.twist + 0.15;
       stop.enabled = low || angle > m.twist - 0.15;
@@ -1026,8 +1100,12 @@ export class SkaterRagdoll {
         const clearance = angle - (low ? -m.twist : m.twist);
         const penetrated = low ? clearance < 0 : clearance > 0;
         stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;
-        stop.minForce = low ? -1e4 : 0;
-        stop.maxForce = low ? 0 : 1e4;
+        // (a foot comes back from past its stop no faster than this, and is held there no harder)
+        const soft = m.role === 'foot';
+        if (soft && penetrated) stop.targetVelocity = clamp(stop.targetVelocity, -FOOT_STOP.rate, FOOT_STOP.rate);
+        const most = soft ? FOOT_STOP.force : 1e4;
+        stop.minForce = low ? -most : 0;
+        stop.maxForce = low ? 0 : most;
       }
     }
     if (m.spread) {
@@ -1125,6 +1203,8 @@ export class SkaterRagdoll {
     const sine = this.error.length();
     if (sine > 1e-6)
       this.error.scale(Math.atan2(sine, clamp(this.current.dot(this.want), -1, 1)) / sine, this.error);
+    // (a foot is turned back about its own length as well as brought back into line)
+    if (m.role === 'foot') this.error.addScaledVector(-FOOT_TWIST * turned, this.current, this.error);
     child.angularVelocity.vsub(parent.angularVelocity, this.rate);
     this.error.scale(frequency * frequency * weight * gain, this.force);
     this.force.addScaledVector(-frequency * (0.32 + weight * gain), this.rate, this.force);
@@ -1275,16 +1355,25 @@ export class SkaterRagdoll {
     // contacts own vertical motion: a sole can stay on the previous tread
     // after the root steps down, and a rising platform can lift one end first.
     if (!grounded) {
+      this.passThrough(root);
       let shift = dy - this.velocity.y * dt;
-      if (timeToFloor >= 0 && timeToFloor < LANDING.from) shift -= this.meetFloor(shift, timeToFloor, dt, root);
+      this.fallen = (this.flying && this.fallen) || dy / dt < -LANDING.fall;
+      shift -= this.meetFloor(shift, timeToFloor, dt, root);
       for (const b of this.parts) {
         b.position.y += shift;
         b.aabbNeedsUpdate = true;
       }
       this.lastHostVy = dy / dt;
+      // (how fast he came down, kept for the step or two the game's point bounces before the game calls it landed)
+      this.cameDown = Math.min(this.lastHostVy, this.cameDown * LANDING.kept);
     } else if (this.flying) {
-      const landing = clamp(this.lastHostVy, -14, 0) - this.velocity.y;
+      // He lands as he fell. The game's point may have hit the floor a step or two ago and bounced there: what it is
+      // doing now is that bounce, and landed with that he was left to sink onto the floor from rest. He is given
+      // something of how fast he came down instead (`LANDING.carried` at the most: all of a long fall would put him
+      // a third of a metre into the floor before the solver had him out of it).
+      const landing = clamp(Math.min(this.lastHostVy, Math.max(this.cameDown, -LANDING.carried)), -14, 0) - this.velocity.y;
       for (const b of this.parts) b.velocity.y += landing;
+      this.cameDown = 0;
     } else if (this.age === 0 && this.lastHostVy < -3) {
       // Let go in the very step the game's point came down onto the floor (a long drop landed on his feet): he was
       // measured where he was drawn, a step of that fall above it and with his feet tucked up under him. He is on
@@ -1292,8 +1381,7 @@ export class SkaterRagdoll {
       // to be left standing in the air a metre over it, and sank onto it.)
       const low = this.lowest();
       if (Number.isFinite(low)) {
-        const floor = this.floorUnder(this.a.x, low, this.a.z);
-        const down = low - (Number.isFinite(floor) ? floor : root.y) - LANDING.skin;
+        const down = low - this.sameFloor(this.floorUnder(this.a.x, low, this.a.z), root.y) - LANDING.skin;
         if (down > 0)
           for (const b of this.parts) {
             b.position.y -= down;
