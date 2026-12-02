@@ -71,10 +71,13 @@ explicitly requests an untextured surface; leaving `tex` absent retains each
 primitive's existing default.
 
 A `rail` that draws its own tube and stands 0.3 m or more over the ground is a bar: a body does not
-pass through it. Met across his travel it is clambered over (on foot a vault with a hand on it; on the
-board a tucked hop, still on the board and no slower), up to 1.15 m high and only with somewhere to come
-down past it. Met along his travel or end-on he has run into it, and an ollie that does not clear it is
-a fall. `trip: true` sets a rail as a trip hazard (a crash yard's crossbar): it is never clambered and
+pass through it. Met across his travel it is clambered over, up to 1.15 m high and only with somewhere to
+come down past it: a vault with a hand on the bar that takes about 0.9 s (a gather, up and over, down, and
+a landing that gives and comes back up). He crosses the bar slower than he came and has his own pace back
+as he lands. On the board it is the same vault with the deck taken up in his other hand and put back
+under his feet once the whole of it is past the bar: still on the board, and no slower after it. Leave
+about 3 m of clear ground past such a bar for the landing. Met along his travel or end-on he has run into
+it, and an ollie that does not clear it is a fall. `trip: true` sets a rail as a trip hazard (a crash yard's crossbar): it is never clambered and
 keeps the older rule, so a fast skate into it goes over the bars. `coping: true`, `invisible: true`,
 ropes, kerbs and lips are grind lines and keep the older rule as well.
 

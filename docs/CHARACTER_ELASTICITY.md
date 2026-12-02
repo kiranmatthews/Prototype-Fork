@@ -185,15 +185,37 @@ stretched arm still has its palm on the coping. The pelvis is placed by gameplay
 ## Rail clamber
 
 Going over a bar that lies across his way (`RAIL_BAR` and `RAIL_VAULT` in `src/player.ts`; the rule is in
-`docs/LEVEL_FILE_FORMAT.md`) has a profile for each way of doing it.
+`docs/LEVEL_FILE_FORMAT.md`) is one move, on foot and on the board: a side vault off one hand, `player.rail-vault`
+(`src/animation/railVault.ts`). It is given the time a move with weight in it needs, 0.92 s in four parts:
+
+| Part | Seconds | What he does |
+|---|---|---|
+| gather | 0.18 | the take-off foot goes down and holds; he folds over that bent leg, the hand goes out for the bar and the other arm back; lowest at 0.14 s |
+| up | 0.22 | off the foot long, the free arm thrown through; onto the hand and onto his side; over the bar on a straight arm with both legs level beside it |
+| down | 0.20 | the arm gives and pushes; the far leg reaches for the ground; he is upright again as it comes down |
+| land | 0.32 | the landing leg gives, lower than the gather (0.1 s); he comes back up past his height (0.22 s) and settles into the stride |
+
+Gameplay owns the clock, his pace across the bar and his pelvis; the clip is the pose. His pelvis sinks 0.24 m
+in the gather, passes 0.58 m over the bar's top, sinks 0.28 m as the landing gives and comes back 0.05 m past
+standing. Nothing in it is done by both sides at once: the hand leads the chest, one leg the other, the free arm
+is carried round by the turn of his body and comes down behind him, and the arms change over as he comes up.
 
 | Profile | Torso, upper arm, forearm, thigh, shin | Where it squashes and stretches |
 |---|---|---|
-| `rail-vault` | .13 .07 .11 .11 .15 | on foot, keyed to `player.rail-vault`'s own beats (`src/animation/railVault.ts`): a squash onto the take-off leg as the hand goes out, a stretch as he goes onto his side over the planted hand, full stretch over the bar, a squash as the landing foot gives, and a small rebound into the stride |
-| `rail-vault-board` | .10 .07 .11 0 0 | on the board (`skateRailVaultElasticity`): the trunk gathers as his knees come up and the free arm is thrown long; coming down the trunk lets out a little past its length, and both are back at their own as the wheels are. The deck owns both feet, so the legs keep their lengths |
+| `rail-vault` | .14 .08 .12 .12 .15 | keyed to the clip's own beats (`RAIL_VAULT_ELASTIC_BEATS`): the full squash at the bottom of the gather; a stretch off the foot; a little length over the bar; the full stretch reaching down; the full squash as the landing gives; half a stretch at the top of the rebound and a small squash as it is spent |
+| `rail-vault-board` | .12 .08 .12 0 0 | on the board, outside the clip (`skateRailVaultElasticity`, the same curve): the sink on the deck before he steps off it, and the give and the rebound as he comes down on it. The deck owns both feet then, so the legs keep their lengths |
 
-The hand on the bar is solved after the segment lengths, as the vert run-up's are; the pelvis is placed by
-gameplay over the bar and is not scaled.
+The squash shortens his legs, so the gather and the give are deep enough that his knee bends as well.
+
+His take-off foot is held where it was planted until that leg is at its length, his landing foot where it comes
+down, and his hand at one place on the bar while it bears on it; each is solved after the segment lengths and
+only as far as the limb goes. No foot crosses the bar lower than 0.1 m over its top.
+
+On the board he sinks on the deck, steps off it onto his take-off foot with the deck coming up in his other
+hand, and goes over as on foot with the deck carried beside his hip (its nose up as it comes to the bar, level
+over it, its tail up as that follows). Once the whole of the deck is past the bar it goes back under his folded
+legs in the air, he comes down on it with them opening, and the landing's give and rebound are in his knees, his
+back and his arms on the deck. He is skating throughout, and has the speed he came with as he lands.
 
 ## Focused verification
 

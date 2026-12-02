@@ -53,6 +53,17 @@ export interface SkatePoseInput {
    * `wallSeat` from the point midway between the soles and points the knees
    * along `wallKnees`, splayed toward each end of the deck; `wallTurn` is a
    * turn of the whole body, already weighted. */
+  /** The deck taken up in his hand (the clamber over a rail, which he does as he would on foot with the
+   * board carried). `weight` 0..1 puts the deck at `position` and `rotation` in the world and not where it
+   * rides. `offDeck` 0..1 lets go of everything the deck holds: his soles are not solved onto it and his
+   * hips are not seated over it (at 1 this layer places the deck and nothing else). `lift` (m) raises the
+   * deck where it rides: it is under his feet in the air as he comes down, and lands with him; while it
+   * is, his hips are seated over it at `seatY` (a world height, by `seatWeight` 0..1) and not at the
+   * ride's own height, so his legs are as bent as the fall has them. */
+  carry?: { weight: number; offDeck: number; lift: number; seatY: number; seatWeight: number; position: THREE.Vector3; rotation: THREE.Quaternion } | null;
+  /** More knee than the ride has by itself (0..1 or so; a little under 0 stands him taller): the sink
+   * before he goes for a bar and the give and rebound as he comes down on the deck after it. */
+  crouch?: number;
   wallSpot?: THREE.Vector3;
   wallCrouch?: number;
   wallSeat?: THREE.Vector3;
@@ -354,6 +365,8 @@ export class SkateAnimation {
       manual:p.manual !== 0 || !!p.lip || uprightGrind,
     });
     if (p.iceBrace) springFlex = Math.min(1.24, springFlex + clamp(p.iceBrace, 0, .5));
+    if (p.crouch) springFlex = clamp(springFlex + .85 * clamp(p.crouch, -.4, 1.2), .3, 1.72);
+    const carried = clamp(p.carry?.weight ?? 0, 0, 1), offDeck = clamp(p.carry?.offDeck ?? 0, 0, 1);
     const vertLoad=clamp(p.vertPump??0,0,1),transfer=p.spineTransfer;
     if(vertLoad>0||transfer){
       springFlex=Math.min(1.72,springFlex+.52*vertLoad+.48*(transfer?.tuck??0)-.08*(transfer?.rebound??0));
@@ -563,6 +576,9 @@ export class SkateAnimation {
       }
       this.worldRotation(this.body,tipped);
     }
+    // Under his feet in the air it is as high as they are; taken up in his hand, it is wherever the hand has it.
+    if (p.carry?.lift) this.boardP.y += p.carry.lift;
+    if (carried > 0) { this.boardQ.slerp(p.carry!.rotation, carried); this.boardP.lerp(p.carry!.position, carried); }
     // Cancel the body's nonuniform cartoon proportions BEFORE board rotation.
     this.boardMount.scale.copy(this.body.scale).set(1 / this.body.scale.x, 1 / this.body.scale.y, 1 / this.body.scale.z);
     this.board.scale.setScalar(1);
@@ -734,11 +750,13 @@ export class SkateAnimation {
       if(p.grind){pelvis.x=hangAnchor.x;pelvis.z=hangAnchor.z;}
       pelvis.addScaledVector(Y,underMotion.springY);
     }
+    if (p.carry && p.carry.seatWeight > 0) pelvis.y = THREE.MathUtils.lerp(pelvis.y, p.carry.seatY, clamp(p.carry.seatWeight, 0, 1));
     this.hips.getWorldPosition(this.temp);
     const delta = pelvis.clone().sub(this.temp);
     const localZero = this.body.worldToLocal(this.temp.copy(pelvis));
     const oldLocal = this.body.worldToLocal(pelvis.clone().sub(delta));
-    this.rider.position.add(localZero.sub(oldLocal));
+    // (a deck his feet are off seats nothing: his hips are wherever the rest of him has them)
+    this.rider.position.addScaledVector(localZero.sub(oldLocal), 1 - offDeck);
     this.body.updateWorldMatrix(true, true);
     let footError = 0;
     for (let i = 0; i < 2; i++) {
@@ -759,7 +777,7 @@ export class SkateAnimation {
           .addScaledVector(Z.clone().applyQuaternion(this.boardQ),(i===front?1:-1)*footSpan*.65);
         target.lerp(tuck,1-footWeight);
       }
-      const solveWeight=Math.max(footWeight,airFeet);
+      const solveWeight=Math.max(footWeight,airFeet)*(1-offDeck);
       // Shortened Backflip legs need more refinement against the unchanged
       // shoe socket offset; the normal convergence tolerance still exits early.
       if(solveWeight>0){

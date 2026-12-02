@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // A BAR (a rail that draws its own tube, standing over his feet) is never passed through.
-//  - Across his travel it is clambered over: on the board he stays on the board and keeps his
-//    speed; on foot it is a vault with a hand on the bar.
+//  - Across his travel it is clambered over: a vault with a hand on the bar, which is a move
+//    with time and weight in it (a gather, up and over, down, and a landing that gives and comes
+//    back up). On the board it is the same vault with the deck in his hand: he stays on the board
+//    in every sense but the picture, and is no slower after it.
 //  - Along his travel, or met end-on, he has run into it: a fall at the wipeout speed on the
 //    board or at a run on foot, a stop or a turn along it otherwise.
 //  - An ollie that does not clear it is a fall. One that does is not.
@@ -37,15 +39,19 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
     p.freeSkate = p.skateOn = skate; p.speed = speed;
     p.walkVelocity.set(skate ? 0 : hx / n * speed, 0, skate ? 0 : hz / n * speed);
   };
-  const run = (frames, input) => {
-    const seen = { bail: -1, vault: 0, vaulting: false, lift: 0, minX: Infinity, maxX: -Infinity, minZ: Infinity, hints: new Set(), owned: false, deaths: p.totalDeaths };
-    for (let i = 0; i < frames; i++) {
+  // (`frames` steps; with `settle`, on past them until a vault that is under way is over, and that many steps more)
+  const run = (frames, input, settle = 0) => {
+    const seen = { bail: -1, vault: 0, vaulting: false, vaultFrames: 0, carried: 0, minX: Infinity, maxX: -Infinity, minZ: Infinity, hints: new Set(), owned: false, deaths: p.totalDeaths, frames: 0 };
+    let after = settle;
+    for (let i = 0; i < frames || (settle > 0 && i < 900 && (p.railVault || after-- > 0)); i++) {
       const state = makeInput(typeof input === 'function' ? input(i) : input); p.rawInput = state;
       p.step(dt, state, level); level.update(dt);
+      seen.frames++;
       if (p.isBailing && seen.bail < 0) seen.bail = i;
       if (p.railVault && !seen.vaulting) seen.vault++;
       seen.vaulting = !!p.railVault;
-      seen.lift = Math.max(seen.lift, p.railVaultLift);
+      if (p.railVault) seen.vaultFrames++;
+      seen.carried = Math.max(seen.carried, p.railVaultCarry);
       seen.owned ||= p.railVaultOwnsRide;
       if (seen.bail < 0) { seen.minX = Math.min(seen.minX, p.pos.x); seen.maxX = Math.max(seen.maxX, p.pos.x); seen.minZ = Math.min(seen.minZ, p.pos.z); }
       seen.hints.add(p.animationClipHint);
@@ -58,26 +64,28 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   // ---- across his travel: over it
   for (const speed of [25, 15, 6]) {
     place(0, -8, 0, -1, true, speed);
-    const r = run(Math.ceil(22 / speed * 60), {});
+    const r = run(Math.ceil(12 / speed * 60), {}, 12);
     assert.equal(r.bail, -1, `skating at ${speed} across a bar bailed`);
-    assert.ok(r.vault === 1 && r.owned && r.lift > 0, `skating at ${speed} across a bar did not clamber it`);
+    assert.ok(r.vault === 1 && r.owned && r.carried > 0.95, `skating at ${speed} across a bar did not go over it with the deck in his hand (${r.vault} vaults, deck ${r.carried.toFixed(2)} in hand)`);
+    assert.ok(r.vaultFrames >= 51, `skating at ${speed}: the clamber has its time (${r.vaultFrames} steps)`);
     assert.ok(p.freeSkate && p.state === 'ride' && p.pos.z < BAR_Z - 1.5, `skating at ${speed}: not on the board past the bar (${p.state}, z ${p.pos.z.toFixed(2)})`);
-    // He coasts: what the clamber itself costs him is nothing. The same roll down a lane with no bar in it ends as fast.
+    // He coasts: what the clamber itself costs him in speed is nothing. The same roll down a lane with no bar in it, for as long, ends as fast.
     const kept = p.speed;
     place(20, -8, 0, -1, true, speed);
-    run(Math.ceil(22 / speed * 60), {});
+    run(r.frames, {});
     assert.ok(Math.abs(kept - p.speed) < 0.01 * speed, `skating at ${speed}: the bar cost him speed (${kept.toFixed(2)} against ${p.speed.toFixed(2)} with no bar)`);
     checks++;
   }
   place(0, -14, 0, -1, false, 0);
-  let r = run(130, { moveY: 1 });
+  let r = run(130, { moveY: 1 }, 20);
   assert.ok(r.bail < 0 && r.vault === 1 && r.hints.has('player.rail-vault') && !r.owned, 'a run across a bar is a vault on foot');
+  assert.ok(r.vaultFrames >= 51, `the vault has its time (${r.vaultFrames} steps)`);
   assert.ok(!p.freeSkate && p.pos.z < BAR_Z - 3 && Math.abs(p.speed) > 8.5, `the run goes on past the bar (z ${p.pos.z.toFixed(2)}, ${p.speed.toFixed(2)} m/s)`);
   place(-40, -14, 0, -1, false, 0);
-  r = run(130, { moveY: 1 });
+  r = run(130, { moveY: 1 }, 20);
   assert.ok(r.bail < 0 && r.vault === 1 && p.pos.z < BAR_Z - 3, 'a low bar is vaulted too');
   place(40.9, -30, 0, -1, false, 0);
-  r = run(80, { moveX: -1 });
+  r = run(80, { moveX: -1 }, 20);
   assert.ok(r.bail < 0 && r.vault === 1 && p.pos.x < 39, `a sidestep across a bar vaults it (x ${p.pos.x.toFixed(2)})`);
   // A walk that is too slow into it is stopped at it, as it always was.
   place(0, -19, 0, -1, false, 0);
@@ -149,34 +157,76 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   console.log(`rail bars: ${checks} rule checks passed (wipeout speed ${TUNING.railTripSpeed} m/s)`);
 }, { levelEntry: { id: '__rail_bars', name: data.name, data } });
 
-// The vault on foot, as it is drawn by the game's own animation: both feet and both knees go over
-// the top of the bar, and his hand is on it while it bears on it. From a run and from a standing start.
-await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
+// The vault as it is drawn by the game's own animation, on foot and on the board.
+//  - It has weight in it: his pelvis sinks into the gather, goes well over the bar, and after he is down
+//    it sinks again as the landing gives and comes back up past where it was (on foot from a run; on
+//    the board onto the deck).
+//  - Nothing of him goes through the bar: both feet and both knees go over its top, and his hand is on
+//    it while it bears on it. On the board the deck is in his other hand, and neither its nose, its
+//    middle nor its tail is under the bar's top as it crosses.
+await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
   p.competitionMode = false; p.endlessDeaths = true;
   const dt = CONST.fixedStep;
   const at = name => { const node = p.group.getObjectByName(name); assert.ok(node, `rig has no ${name}`); p.group.updateWorldMatrix(true, true); return node.getWorldPosition(new THREE.Vector3()); };
-  for (const [label, startZ] of [['run', -12], ['standing start', BAR_Z + 0.75]]) {
+  const { RAIL_VAULT_PHASES: P, RAIL_VAULT_OVER_AT: OVER, RAIL_VAULT_DOWN_AT: DOWN, RAIL_VAULT_SECONDS: SECONDS } = await server.ssrLoadModule('/src/animation/railVault.ts');
+  assert.ok(SECONDS >= 0.85, `the vault's time budget is a move's, not a hop's (${SECONDS} s)`);
+  for (const [label, startZ, skate, speed] of [['run', -12, false, 0], ['standing start', BAR_Z + 0.75, false, 0], ['board', -8, true, 12]]) {
     p.respawn(level, true, false, { position: new THREE.Vector3(0, 0.05, startZ), heading: new THREE.Vector3(0, 0, -1) });
     p.pos.set(0, 0, startZ); p.prevPos.copy(p.pos); p.state = 'ride'; p.grounded = true; p.groundHit = p.queryGround(level);
-    p.freeSkate = p.skateOn = false; p.speed = 0; p.walkVelocity.set(0, 0, 0);
-    const before = {}, crossed = {}; let hand = Infinity, started = false;
-    for (let i = 0; i < 260; i++) {
-      const state = makeInput({ moveY: 1 }); p.rawInput = state;
+    p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0);
+    p.freeSkate = p.skateOn = skate; p.speed = speed; p.walkVelocity.set(0, 0, 0);
+    const before = {}, crossed = {}; let hand = Infinity, bearing = 0, started = false, frames = 0, deckLow = Infinity, deckCrossed = 0;
+    const hips = []; let began = NaN, ridingBefore = NaN;
+    for (let i = 0; i < 400; i++) {
+      const state = makeInput(skate ? {} : { moveY: 1 }); p.rawInput = state;
+      if (!started) ridingBefore = at('hips').y;
       p.step(dt, state, level); level.update(dt);
-      started ||= !!p.railVault;
+      const v = p.railVault;
+      if (v && !started) { started = true; began = ridingBefore; }
       if (!started) continue;
+      if (v) frames++;
       for (const name of ['socket-foot-left', 'socket-foot-right', 'knee-left', 'knee-right', 'hips']) {
-        const v = at(name);
-        if (before[name] !== undefined && before[name] > BAR_Z && v.z <= BAR_Z) crossed[name] = v.y - TOP;
-        before[name] = v.z;
+        const q = at(name);
+        if (before[name] !== undefined && before[name] > BAR_Z && q.z <= BAR_Z) crossed[name] = q.y - TOP;
+        before[name] = q.z;
       }
-      if (p.railVaultReach > 0.95) { const grip = at('socket-grip-left'); hand = Math.min(hand, Math.hypot(grip.z - BAR_Z, grip.y - TOP)); }
-      if (!p.railVault && p.pos.z < BAR_Z - 1) break;
+      hips.push({ t: v ? v.t : Infinity, y: at('hips').y, past: BAR_Z - p.pos.z });
+      if (v && v.t > P.gather + 0.07 && v.t < OVER + 0.06) { hand = Math.min(hand, at('socket-grip-left').distanceTo(v.hold)); bearing++; }
+      if (skate && v && p.boardG) {
+        // The deck against the bar: its nose, its middle and its tail, as each crosses the bar's plane.
+        p.boardG.updateWorldMatrix(true, false);
+        const middle = p.boardG.getWorldPosition(new THREE.Vector3()), along = new THREE.Vector3(0, 0, 1).transformDirection(p.boardG.matrixWorld);
+        for (const [part, reach] of [['nose', 0.85], ['middle', 0], ['tail', -0.85]]) {
+          const q = middle.clone().addScaledVector(along, reach * (along.z < 0 ? 1 : -1));
+          const key = 'deck ' + part;
+          if (before[key] !== undefined && before[key] > BAR_Z && q.z <= BAR_Z) { deckLow = Math.min(deckLow, q.y - TOP); deckCrossed++; }
+          before[key] = q.z;
+        }
+      }
+      if (!v && p.pos.z < BAR_Z - 1 && hips.length > frames + 6) break;
     }
+    assert.ok(started && !p.isBailing, `${label}: he went over it`);
     for (const name of ['socket-foot-left', 'socket-foot-right', 'knee-left', 'knee-right', 'hips'])
       assert.ok(crossed[name] > 0.02, `${label}: ${name} goes over the bar's top (${crossed[name]?.toFixed(3)} m over it)`);
-    assert.ok(hand < 0.04, `${label}: his hand is on the bar (${hand.toFixed(3)} m off it)`);
-    console.log(`rail vault, ${label}: feet ${crossed['socket-foot-left'].toFixed(2)} and ${crossed['socket-foot-right'].toFixed(2)} m over the bar's top, hand ${hand.toFixed(3)} m off it`);
+    assert.ok(bearing >= 6 && hand < 0.14, `${label}: his hand is on the bar while it bears on it (${hand.toFixed(3)} m off its hold, ${bearing} steps)`);
+    const low = (from, to) => Math.min(...hips.filter(h => h.t >= from && h.t < to).map(h => h.y));
+    const high = (from, to) => Math.max(...hips.filter(h => h.t >= from && h.t < to).map(h => h.y));
+    const gather = low(0, P.gather + 0.06), crest = high(P.gather, DOWN), down = hips.findIndex(h => h.t >= OVER && h.past > 0.3 && h.y < crest - 0.2);
+    const after = hips.slice(Math.max(0, down)), give = Math.min(...after.map(h => h.y)), giveAt = after.findIndex(h => h.y === give);
+    const rebound = Math.max(...after.slice(giveAt).map(h => h.y));
+    if (label !== 'standing start') {
+      assert.ok(frames >= 51, `${label}: the vault has its time (${frames} steps, ${(frames / 60).toFixed(2)} s)`);
+      assert.ok(began - gather > 0.12, `${label}: he sinks into the gather (his pelvis ${(began - gather).toFixed(2)} m under where it rode)`);
+      assert.ok(crest - TOP > 0.45, `${label}: his pelvis goes well over the bar (${(crest - TOP).toFixed(2)} m over its top)`);
+      assert.ok(began - give > 0.12 && rebound - give > 0.15, `${label}: the landing gives and comes back up (down ${(began - give).toFixed(2)} m under where he rode, back up ${(rebound - give).toFixed(2)} m)`);
+    }
+    if (skate) {
+      assert.ok(p.freeSkate && p.state === 'ride', `${label}: on the board after it (${p.state})`);
+      assert.ok(deckCrossed === 3 && deckLow > 0.02, `${label}: the whole of the deck goes over the bar (${deckCrossed} of its nose, middle and tail crossed; lowest ${deckLow.toFixed(2)} m over its top)`);
+    }
+    console.log(`rail vault, ${label}: ${frames} steps; feet ${crossed['socket-foot-left'].toFixed(2)} and ${crossed['socket-foot-right'].toFixed(2)} m over the bar's top, hand ${hand.toFixed(3)} m off its hold; ` +
+      `pelvis ${(began - gather).toFixed(2)} m down in the gather, ${(crest - TOP).toFixed(2)} m over the bar, ${(began - give).toFixed(2)} m down in the landing and ${(rebound - give).toFixed(2)} m back up` +
+      (skate ? `; deck ${deckLow.toFixed(2)} m over the bar at its lowest` : ''));
   }
 }, { animationScheme: 'D', levelEntry: { id: '__rail_bars', name: data.name, data } });
 console.log('rail bars: pass');

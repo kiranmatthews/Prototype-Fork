@@ -15504,3 +15504,76 @@ Checks:
   the other bar's end at 16 m/s (a fall, and up again); the yard's own trip bar at 16 m/s (a fall, no clamber).
   No console errors and no failed requests.
 - The full suite was not run (not asked for).
+
+## 2 December 2026 — The rail vault given its time and weight, on foot and on the board; falls drawn in his own proportions
+
+Feedback on the two releases above, 14:06 NZDT: the on-foot hop-over is the right idea but too swift and robotic
+(more frames, more time for squash, stretch and rebound); the on-board one is unusable and should be much more
+the on-foot one, with the same time budget and rebound; and the ragdoll, though improved, still shows limb
+deformations beyond what you would expect. Prompt to playable: about 2 h 40 min.
+
+What changed:
+- **The vault is a move with time in it** (`src/animation/railVault.ts`, `RAIL_VAULT` in `src/player.ts`). It
+  was a third of a second. It is now 0.92 s in four parts: a gather onto the take-off foot (0.18 s), up onto the
+  hand and over (0.22 s), down (0.20 s), and a landing that gives, comes back up past his height and settles
+  (0.32 s). Gameplay keeps that clock and his pace across the bar (slower over it, his own again through the
+  landing) and places his pelvis: 0.24 m down in the gather, 0.58 m over the bar's top, 0.28 m down as the
+  landing gives, 0.05 m past standing on the rebound. The clip is thirteen beats in which nothing is done by
+  both sides at once (the hand leads the chest, one leg the other, the free arm is carried round by the turn of
+  his body and comes down behind him, the arms change over as he comes up), with its squash and stretch keyed to
+  those beats. His take-off foot is held where it was planted until that leg is at its length, his landing foot
+  where it comes down, his hand at one place on the bar, and no foot crosses the bar under 0.1 m over its top.
+  Begun from a standing start beside the bar he gathers where he stands and leaps; he is never brought in
+  under the bar before he is up over it.
+- **On the board it is that same vault with the deck in his hand.** He sinks on the deck, steps off it onto
+  his take-off foot as the deck comes up in his other hand, and goes over as on foot with it carried beside his
+  hip (nose up as it comes to the bar, level over it, tail up as that follows). The deck is two metres long, so
+  it goes back under his feet only when the whole of it is past the bar: under his folded legs in the air, down
+  with them opening, and the give and the rebound of the landing are in his knees, back and arms on the deck. It
+  takes about a second. He is skating throughout, has the speed he came with by the time he lands (he is given
+  it back as he comes down off the bar), and an ollie thrown in part way is an ollie and is judged as one. The
+  skate pose takes two new inputs for this (`SkatePoseInput.carry`, `.crouch`), and the hand-over between the
+  ride and the vault, both ways, is eased as the vert run-up's are.
+- **Falls are drawn in his own proportions** (`SkaterRagdollRig`; `docs/RAGDOLL_CONTROL_STUDY.md` has the
+  measurements). The cause was not the joints. The rider is drawn inside a node whose scale is 1.18 across and
+  1.36 up, and a turn made inside that is a shear: laid flat he was a seventh shorter and as much thicker, and
+  every limb changed length by up to a fifth as it swung. The turn of the whole of him is now made outside that
+  frame, each segment keeps the length it stands with whichever way it lies (in the fall and through the
+  get-up), and what the pose he fell from had done to him (the skating stance sets his hips a third wider
+  apart) is let go in the first quarter of a second and not held for the whole fall. The squash of a hit is
+  kept at about half what it was. The solver and gameplay are untouched.
+- Sound: the vault's beats are heard (the foot that takes his weight, his hand on the bar, the leap, the landing
+  or the deck coming down).
+- The starter clip catalogue is at 43: a suite saved from the last release holds the vault at its first length,
+  which cannot be played against the new clock, so that copy is replaced on load.
+
+Judgement calls, easy to change: the time budget (`RAIL_VAULT_PHASES`); how much slower he crosses the bar (on
+foot 55% of his pace within 3.2 to 4.8 m/s; on the board 40% within 4.2 to 8 m/s); the deck carried in his right
+hand and his left on the bar whichever way he rides; about 3 m of ground wanted past a bar for the landing.
+
+Checks:
+- `npm run check:rail-bars` (rewritten for this): the 25 rule checks, now with the vault's time asserted (at
+  least 51 steps) and the deck in his hand on the board with no speed lost against a lane with no bar; then the
+  vault as the game's own animation draws it, from a run, from a standing start and on the board: 56, 56 and
+  62 steps; both feet and both knees over the bar's top (feet 0.20 to 0.46 m); his hand on its hold; his pelvis
+  0.23 to 0.32 m down in the gather, 0.58 m over the bar, 0.25 to 0.32 m down in the landing and 0.28 to 0.49 m
+  back up; the deck's nose, middle and tail all over the bar (lowest 0.16 m over its top): pass.
+- New `tools/test-ragdoll-proportions.mjs` (added to `check:skater-bails`): over four incidents his axes are
+  square to 1e-15 through the fall and the get-up, his limbs are 0.93 to 1.11 of their standing lengths in the
+  fall and 0.87 to 1.14 in the get-up, and his hips are within 1.08 of their width from 0.4 s into the fall: pass.
+- `check:skater-bails`, `check:bail-recovery`, `test-bail-response`, `test-bail-contact-collapse`: pass.
+- `test-animation-suite` (catalogue 43; a saved first-length vault is replaced and one at the new length is
+  kept), `test-character-animation-runtime`, `test-character-elasticity`, `test-skate-charge-ollie`,
+  `check:rail-air`, `test-vert-run-up`, `test-side-pipe-lab` and `test-side-pipe-lab-forward`: pass. `test-playable-skate-motion` cannot run in this checkout (it reads a local
+  reference file, `.skate-reference-data/motion.json`, that is not in the repository).
+- `npm run build` and `npm run check:release`: pass. No level data changed, so `check:levels` was not rerun.
+- Browser, dev server, the real page stepped one fixed step at a time and read back from two cameras: the vault
+  on foot from a run and from a standing start, the vault on the board, and three bail-lab incidents (the same
+  `rear` take against the last release shows him as long lying down as he stands).
+- Browser, the built page (`vite preview`, build 12-02 03:17 UTC) at MAX/native in real time, in the Bone Yard
+  with a bar set across a lane and one along the speed pad's lane: on foot across the bar (the vault, 0.92 s on
+  the game's clock, no fall, 9 m/s after); on the board across it at 14 m/s (the vault with the deck in his
+  hand, 1.0 s, still on the board at 12.6 m/s after); on the board into the other bar's end at 16 m/s (a fall
+  drawn rigid, up again, his ordinary matrix back); the yard's own trip bar at 16 m/s (a fall, no clamber). No
+  console errors and no failed requests.
+- The full suite was not run (not asked for).

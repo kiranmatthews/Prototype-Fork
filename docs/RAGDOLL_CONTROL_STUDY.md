@@ -1,5 +1,44 @@
 # Skater balance, impacts and recovery
 
+## His own proportions, whichever way up he is, 2 December 2026
+
+Feedback on the fall repair: better, but limbs still deformed beyond what a body shows. Measured, it was not the
+joints. It was the frame he is drawn in.
+
+The rider sits under a node that carries the character's proportions as a scale, and that scale is not square:
+1.18 across, 1.36 up. Every turn of the rider or of a joint is made inside it. A turn made inside a frame like
+that is not a turn of what is seen, it is a shear. Standing, nothing shows. In a fall it was most of what was
+wrong with the picture:
+
+| What was drawn, against the same segment stood still | Before | After |
+|---|---|---|
+| a thigh or a shin through a fall | 0.81 to 1.03 | 0.90 to 1.06 |
+| an upper arm or a forearm through a fall | 0.85 to 1.05 | 0.93 to 1.11 |
+| any of them through the get-up | 0.76 to 1.09 | 0.87 to 1.14 |
+| his hips apart, falling off a deck | 1.30 to 1.50, for the whole fall | 1.30 as he lets go; 1.08 at most from 0.4 s on |
+
+(Before and after over the eleven bail-lab incidents, with a scratch probe; `tools/test-ragdoll-proportions.mjs`
+now holds four of them to it. What is left is the squash of a landing and the get-up pose's own. The forearm's
+high figure is its length hanging straight, against a resting pose in which it is bent.)
+
+Laid flat he was a seventh shorter and as much thicker than he stands, and each limb grew and shrank as it
+swung. Three things are changed, all in the drawing (`SkaterRagdollRig`); the solver and gameplay are untouched.
+
+- **The turn of the whole of him is made outside the frame.** His own matrix is the turn carried through the
+  scale (inverse scale, turn, scale), so what is seen is his standing shape, turned. It is set wherever the
+  rig poses him, through the fall and the get-up, and he has his ordinary matrix back when the rig is restored.
+- **Each segment keeps the length it stands with**, whichever way it lies in his own frame: its length control
+  makes up what the frame would take or add (`standing`). In the fall that is part of `strain`; in the get-up
+  it is a factor on the pose's own lengths, measured at the end of each frame as his hands and feet have his
+  limbs and applied in the next pose's length pass, and it is handed back to the game's pose over the last
+  fifth of the rise.
+- **What the pose he fell from had done to him is let go.** The skating stance sets his hip sockets a third
+  further apart and can leave a segment stretched or squashed. Those were held for the whole fall. They now go
+  back to the rig's own in its first quarter of a second.
+
+The squash of a hit and the stretch of its recoil are kept, at about half what they were (`STRAIN`): at most a
+twentieth of a segment.
+
 ## Joints that bend one way, and a get-up in beats, 2 December 2026
 
 Two faults in the articulated skater were plain at normal speed: limbs bent the wrong way, and the rise from

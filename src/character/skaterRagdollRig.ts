@@ -84,6 +84,9 @@ const RISE = {
   hold: [0.05, 0.15, 0.94, 1],
 } as const;
 
+/** How much of a segment's elastic amplitude a landing takes off it, and how much its recoil gives back. */
+const STRAIN = { hit: 0.55, recoil: 0.45 } as const;
+
 /** Boundary between articulated world points and the existing editable rig.
  * The rig supplies limb lengths, entry twist and proportions at each release. */
 export class SkaterRagdollRig {
@@ -173,6 +176,12 @@ export class SkaterRagdollRig {
   private readonly baseCarrierQ = Array.from({ length: 4 }, () => new Quaternion());
   private posed: readonly (Object3D | null)[] | null = null;
   private readonly elasticity = characterElasticityAmplitudes('bail');
+  // ---- his own proportions, whichever way up he is (see rigid)
+  private rigidRider: Object3D | null = null;
+  private readonly bodyScale = new Vector3(1, 1, 1);
+  private readonly unturn = new Quaternion();
+  private readonly lie = new Vector3();
+  private readonly riseLengthFactors: Record<string, number> = {};
 
   begin(
     joints: readonly (Object3D | null)[],
@@ -185,6 +194,7 @@ export class SkaterRagdollRig {
   ): boolean {
     if (joints.slice(0, 14).some((node) => !node)) return false;
     this.skinLift = this.skinDropSpeed = 0;
+    if (rider.parent) this.bodyScale.copy(rider.parent.scale);
     for (let i = 0; i < 14; i++) {
       const node = joints[i]!;
       const socket =
@@ -302,6 +312,7 @@ export class SkaterRagdollRig {
   }
 
   clear(): void {
+    this.releaseRigid();
     this.active = false;
     this.posedPhysics = false;
     this.rail = null;
@@ -325,6 +336,7 @@ export class SkaterRagdollRig {
   }
 
   restore(): void {
+    this.releaseRigid();
     if (!this.posed) return;
     for (let i = 0; i < this.posed.length; i++) this.posed[i]?.quaternion.copy(this.saved[i]);
     this.carriers.forEach((node, i) => {
@@ -377,7 +389,57 @@ export class SkaterRagdollRig {
     Object.assign(this.deformations, lengths);
   }
 
+  /**
+   * HIS OWN PROPORTIONS, WHICHEVER WAY UP HE IS. The rider is drawn inside a frame that is not
+   * square: the character's proportions are a scale on the node over him, taller than it is wide.
+   * A turn made inside such a frame is not a turn of what is seen. It is a shear: laid flat he was
+   * a seventh shorter and as much thicker, every limb changed length as it swung through a fall,
+   * and nothing in him stayed square to itself.
+   *  - So the turn of the whole of him is made outside that frame: his own matrix is the turn
+   *    carried through the scale (inverse scale, turn, scale), and what is seen is his standing
+   *    shape, turned. He is given his ordinary matrix back whenever the rig is restored.
+   *  - And each segment that swings on him keeps its standing length, whichever way it lies in his
+   *    own frame (`standing`): its length control makes up what the frame would take or add.
+   */
+  private rigid(rider: Object3D): void {
+    const s = rider.parent?.scale;
+    if (!s || (Math.abs(s.x - s.y) < 1e-5 && Math.abs(s.y - s.z) < 1e-5)) return;
+    rider.matrixAutoUpdate = false;
+    this.rigidRider = rider;
+    const m = rider.matrix.makeRotationFromQuaternion(rider.quaternion).elements;
+    const k = [s.x, s.y, s.z];
+    for (let column = 0; column < 3; column++)
+      for (let row = 0; row < 3; row++) m[column * 4 + row] *= k[column] / k[row];
+    rider.matrix.setPosition(rider.position);
+    rider.matrixWorldNeedsUpdate = true;
+  }
+
+  /** After anything else has moved him this frame (the skin's lift off a floor). */
+  resettle(rider: Object3D): void {
+    if (this.rigidRider === rider) this.rigid(rider);
+  }
+
+  private releaseRigid(): void {
+    if (!this.rigidRider) return;
+    this.rigidRider.matrixAutoUpdate = true;
+    this.rigidRider = null;
+  }
+
+  /** What a segment's length control is to be, for it to be as long as it stands: `along` is its line in the world. */
+  private standing(along: Vector3, turned: Quaternion): number {
+    const s = this.bodyScale;
+    if (Math.abs(s.x - s.y) < 1e-5 && Math.abs(s.y - s.z) < 1e-5) return 1;
+    const length = along.length();
+    if (length < 1e-6) return 1;
+    along.applyQuaternion(turned);
+    return (s.y * Math.hypot(along.x / s.x, along.y / s.y, along.z / s.z)) / length;
+  }
+
   strain(): Record<string, number> {
+    const p = this.body.points;
+    this.unturn.copy(this.orientation).invert();
+    // (what the pose he was in had left in each segment is let go in the first moments of the fall: it is not his for the length of it)
+    const kept = 1 - smooth(this.body.age / 0.18);
     for (let i = 0; i < ELASTIC_LENGTH_CONTROLS.length; i++) {
       const [id, region] = ELASTIC_LENGTH_CONTROLS[i];
       const part = loadedPart[i],
@@ -387,10 +449,35 @@ export class SkaterRagdollRig {
         this.body.contactTimes[part] < 0
           ? 0
           : Math.sin(Math.min(Math.PI, elapsed * 13)) * Math.exp(-7 * elapsed);
+      // The segment's line: the trunk from between his hips to between his shoulders, a limb from its joint to the next.
+      if (i === 0)
+        this.lie.fromArray(p, 6).add(this.mark.fromArray(p, 15)).sub(this.mark.fromArray(p, 24)).sub(this.mark.fromArray(p, 33));
+      else this.lie.fromArray(p, part * 3).sub(this.mark.fromArray(p, (part - 1) * 3));
+      // (A hit shortens the part it lands on and the recoil lengthens it, and no more than a body shows: STRAIN.)
       this.deformations[id] =
-        (this.releaseLengths[id] ?? 1) * (1 + this.elasticity[region] * (recoil * 0.7 - hit * 0.9));
+        (1 + ((this.releaseLengths[id] ?? 1) - 1) * kept) * this.standing(this.lie, this.unturn) *
+        (1 + this.elasticity[region] * (recoil * STRAIN.recoil - Math.min(1, hit) * STRAIN.hit));
     }
     return this.deformations;
+  }
+
+  /**
+   * Getting up, his segments keep their standing lengths as his limbs come round from where they lay
+   * (`weight` 1), and are given back to the game's own pose as he comes onto his feet (0): factors on
+   * the pose's own length controls. Read after the pose, before his hands and feet are held.
+   */
+  riseLengths(joints: readonly (Object3D | null)[], rider: Object3D, weight: number): Readonly<Record<string, number>> {
+    rider.updateWorldMatrix(true, true);
+    rider.getWorldQuaternion(this.unturn).invert();
+    for (let i = 0; i < ELASTIC_LENGTH_CONTROLS.length; i++) {
+      const part = loadedPart[i];
+      if (i === 0) {
+        joints[2]!.getWorldPosition(this.lie).add(joints[5]!.getWorldPosition(this.mark))
+          .sub(joints[8]!.getWorldPosition(this.mark)).sub(joints[11]!.getWorldPosition(this.mark));
+      } else joints[part]!.getWorldPosition(this.lie).sub(joints[part - 1]!.getWorldPosition(this.mark));
+      this.riseLengthFactors[ELASTIC_LENGTH_CONTROLS[i][0]] = 1 + (this.standing(this.lie, this.unturn) - 1) * clamp(weight, 0, 1);
+    }
+    return this.riseLengthFactors;
   }
 
   /** The floor's height under a point: the surface the rise began on, or its plane where that has ended. */
@@ -540,13 +627,19 @@ export class SkaterRagdollRig {
     this.riseTarget.fromArray(p, 24).lerp(this.from.fromArray(p, 33), 0.5);
     this.before.copy(this.orientation);
     this.posed = joints;
+    const elapsed = Math.max(0, this.body.age - this.lastPoseAge);
+    this.lastPoseAge = this.body.age;
+    // The pose he was let go from had moved his pivots (a wide stance on the deck sets his hips a third
+    // wider apart, and shrugs his shoulders). They are not his for the fall: they go back to the rig's own
+    // in its first moments, and his legs and arms hang from where a body has them.
+    const home = 1 - Math.exp(-elapsed / 0.08);
     this.carriers.forEach((node, i) => {
       if (!node) return;
       this.baseCarrierPos[i].copy(node.position);
-      node.position.copy(this.entryCarrierPos[i]);
+      node.position.copy(this.entryCarrierPos[i].lerp(this.baseCarrierPos[i], home));
       if (this.baseCarrierQ[i]) {
         this.baseCarrierQ[i].copy(node.quaternion);
-        node.quaternion.copy(this.entryCarrierQ[i]);
+        node.quaternion.copy(this.entryCarrierQ[i].slerp(this.baseCarrierQ[i], home));
       }
     });
     for (let i = 0; i < joints.length; i++) {
@@ -557,6 +650,7 @@ export class SkaterRagdollRig {
     }
     rider.parent!.getWorldQuaternion(this.turn).invert();
     rider.quaternion.copy(this.turn.multiply(this.before));
+    this.rigid(rider);
     joints[8]!.getWorldPosition(this.from);
     joints[11]!.getWorldPosition(this.to);
     this.mark.copy(this.from).lerp(this.to, 0.5);
@@ -564,9 +658,8 @@ export class SkaterRagdollRig {
     rider.parent!.worldToLocal(this.to);
     rider.parent!.worldToLocal(this.mark);
     rider.position.add(this.to.sub(this.mark));
+    this.rigid(rider);
 
-    const elapsed = Math.max(0, this.body.age - this.lastPoseAge);
-    this.lastPoseAge = this.body.age;
     for (const i of boneOrder) {
       const joint = joints[i];
       if (!joint) continue;
@@ -606,6 +699,7 @@ export class SkaterRagdollRig {
       rider.parent!.worldToLocal(this.to);
       rider.parent!.worldToLocal(this.mark);
       rider.position.addScaledVector(this.to.sub(this.mark), weight);
+      this.rigid(rider);
     }
     if (this.trackingRelease) {
       if (this.supported || (this.body.age >= .075 && this.body.sense.bodyLoad > .04)) this.trackingRelease = false;
@@ -624,6 +718,7 @@ export class SkaterRagdollRig {
         rider.parent!.worldToLocal(this.to);
         rider.parent!.worldToLocal(this.mark);
         rider.position.add(this.to.sub(this.mark));
+        this.rigid(rider);
       }
     }
   }
@@ -711,6 +806,7 @@ export class SkaterRagdollRig {
     }
     rider.parent!.getWorldQuaternion(this.turn).invert();
     rider.quaternion.copy(this.turn.multiply(this.riseBody));
+    this.rigid(rider);
     // ---- his hips: from where they landed to where they stand, at the beat's height
     const travel = smooth((t - c.travel[0]) / (c.travel[1] - c.travel[0]));
     this.to.copy(this.riseHip).lerp(this.riseTarget, travel).add(root);
@@ -720,6 +816,7 @@ export class SkaterRagdollRig {
     rider.parent!.worldToLocal(this.to);
     rider.parent!.worldToLocal(this.mark);
     rider.position.add(this.to.sub(this.mark));
+    this.rigid(rider);
     // ---- where each foot is held: where it landed, then in under him to where it stands
     const lead = this.footFrom[0].dot(this.riseForward) >= this.footFrom[1].dot(this.riseForward) ? 0 : 1;
     const hold = RISE.hold;

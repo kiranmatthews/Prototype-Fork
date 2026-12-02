@@ -344,7 +344,8 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 42);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 43);
+  // (43 gave the rail vault its time: a saved copy at its first length is replaced)
   // (42 added the vault over a rail on foot)
   // (41 rebuilt the sticky walk: strain, pop and splat, and a loop with no join)
   // (40 added the ice glide and the sticky walk, and made the ice walk a sliding stride)
@@ -871,6 +872,19 @@ try {
     'retired Pace Stop was appended');
   assert.equal(findClip(upgradedCatalog, 'player.run'), undefined,
     'a clip from an already-seen revision was resurrected');
+
+  // Catalog v43 gave the rail vault its time. Its clock is gameplay's, so a saved copy at its first
+  // length is replaced whether or not it was touched; one at the new length is left as it is.
+  const railVault = findClip(parsedSuite, 'player.rail-vault');
+  assert.ok(railVault.duration > 0.85, `the rail vault has a move's time (${railVault.duration} s)`);
+  const savedAt42 = (clip) => ({ ...parsedSuite,
+    clips: parsedSuite.clips.map((other) => other.id === railVault.id ? clip : other),
+    metadata: { ...parsedSuite.metadata, playerStarterCatalogVersion: 42 } });
+  const retimed = reconcilePlayerStarterAnimationSuite(savedAt42({ ...railVault, duration: 0.36, name: 'Rail Vault (first)' }), binding.definition);
+  assert.equal(findClip(retimed, 'player.rail-vault').duration, railVault.duration, 'a saved first-length rail vault was kept');
+  assert.equal(retimed.metadata.playerStarterCatalogVersion, PLAYER_STARTER_CATALOG_VERSION);
+  const kept = reconcilePlayerStarterAnimationSuite(savedAt42({ ...railVault, name: 'Rail Vault (mine)' }), binding.definition);
+  assert.equal(findClip(kept, 'player.rail-vault').name, 'Rail Vault (mine)', 'a rail vault at the new length was replaced');
 
   // Catalog v4 makes Jog_Fwd authoritative at `player.run`. The untouched v2
   // starter is replaced directly; a locally edited old Run is retained under
