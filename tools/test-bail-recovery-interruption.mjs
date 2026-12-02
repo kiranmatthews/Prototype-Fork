@@ -21,7 +21,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 const measureOnly = process.argv.includes('--measure-only');
 /** Falling again: in how many of the cases anything of him may be more than `skin` into the floor at all, and more
  * than `deep` into it; getting up again, how far anything of him may be into it (m). */
-const FLOOR = { skin: .012, some: .1, deep: .1, deepCases: 3, rise: .03 };
+const FLOOR = { skin: .012, some: .1, deep: .1, deepCases: 3, rise: .02 };
 /** His joints: how far apart the solver may have the two halves of one (m), and in what share of the cases. */
 const JOINTS = { apart: .25, some: .08 };
 const bytes = await readFile(new URL('../public/characters/three-finger-hand/three-finger-hand.glb', import.meta.url));

@@ -79,9 +79,9 @@ on both builds):
 | anything of him more than 1.2 cm in the floor (the game's own measure) | none, by hanging over it | 2 cases, 3.5 cm at most |
 
 That test used to pass because the unlimited raise kept everything out of the floor. It now measures with the
-game's own skin clearance (`Player.bailSkinClearance`: cloth is not counted), asks that nothing of him is in the
-floor while he gets up again, allows a hard landing a hand or a knee through the floor in a tenth of the cases,
-and holds the solver's joints together.
+game's own skin clearance (`Player.bailSkinClearance`: cloth is not counted), asks that nothing of him is more
+than 2 cm in the floor while he gets up again (0.6 cm at the worst), allows a hard landing a hand or a knee
+through the floor in a tenth of the cases, and holds the solver's joints together.
 
 Not changed: at the end of a get-up at speed the game drops its run lean in one frame (9 to 11 cm of the whole
 of him, in Classic too); the step-off of the run-out is the classic one.
