@@ -15,6 +15,10 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 //  - GETTING UP, no joint is thrown: a knee does not go from over his hip to under it, a held foot or hand does
 //    not jump, and what he arrives at is what the game draws in the next step.
 //  - WHAT IS DRAWN IS WHAT IS SOLVED: his pelvis, hips and shoulders are where the solver has them.
+//  - HIS HANDS, HIS FEET AND HIS HEAD DO NOT FLICKER: none of them is turned most of a quarter turn in a step, and
+//    none is turned one way and back the next step, again and again. (Where his joints are says nothing of this: a
+//    shoe half a metre long, turning a quarter of the way round and back about its own ankle in each step, moves no
+//    joint at all. One shoe did that through the whole of every fall.)
 const NAMES = ['pelvis', 'head', 'right shoulder', 'right elbow', 'right hand', 'left shoulder', 'left elbow', 'left hand',
   'right hip', 'right knee', 'right foot', 'left hip', 'left knee', 'left foot'];
 const LIMITS = {
@@ -30,7 +34,12 @@ const LIMITS = {
   handOver: 0.14,
   /** Drawn against solved: his pelvis, hips and shoulders, from a quarter of a second into a fall (m). */
   seated: 0.025,
+  /** His hands, feet and head: the most one is turned in a step (degrees), and how many times in a fall and a get-up
+   * one is turned a fair way (`flick` degrees or more) and more than half of that back in the next step. */
+  endTurn: 90, endFlicks: 4, flick: 17,
 };
+/** His head, his hands and his feet, among NAMES. */
+const ENDS = [1, 4, 7, 10, 13];
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const { BailTrial, yard, trials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
   const scene = new THREE.Scene(), level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
@@ -44,17 +53,32 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     return NAMES.map((_, i) => joints[i].getWorldPosition(new THREE.Vector3()));
   };
   const centre = (points) => points.reduce((sum, v) => sum.add(v), new THREE.Vector3()).multiplyScalar(1 / points.length);
+  // (how each of his ends is turned in the world. He is drawn in a frame that is not square, and what is read off a
+  // joint in it is a little short of a turn: it is made one.)
+  const facing = () => {
+    const joints = p.ragdollPoseJoints();
+    return ENDS.map((i) => joints[i].getWorldQuaternion(new THREE.Quaternion()).normalize());
+  };
+  // (the turn from one to the next, as a vector along its axis, in radians)
+  const turned = (from, to) => {
+    const d = to.clone().multiply(from.clone().invert());
+    if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+    const sine = Math.hypot(d.x, d.y, d.z);
+    return new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(sine > 1e-9 ? (2 * Math.atan2(sine, d.w)) / sine : 0);
+  };
   const cm = (metres) => (metres * 100).toFixed(1) + ' cm';
   for (const name of Object.keys(trials).filter((key) => key !== 'free')) {
     trial.reset(name);
     input.moveY = name === 'drop' ? 1 : 0;
     p.commitRenderStep(level);
     const steps = [];
-    let first = -1, previous = read();
+    let first = -1, previous = read(), faced = facing();
     for (let frame = 0; frame < 420; frame++) {
       trial.tick(CONST.fixedStep, input);
       p.commitRenderStep(level);
-      const points = read();
+      const points = read(), faces = facing();
+      const turns = faces.map((q, k) => turned(faced[k], q));
+      faced = faces;
       if (p.isBailing && first < 0) first = frame;
       const rising = p.isBailing && p.bailRecoverT >= 0;
       const phase = !p.isBailing ? (first >= 0 ? 'after' : 'before') : rising ? 'rise' : 'fall';
@@ -81,14 +105,15 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         }
       }
       steps.push({ step: frame, phase, points, centre: centre(points), root: p.pos.clone(), lift: p.bailSupportOffset ?? 0,
-        between, betweenJoint, seated, seatedJoint, physical: !!(rig?.active && p.ragActive), stumble: p.bailStagger.active });
+        between, betweenJoint, seated, seatedJoint, turns, physical: !!(rig?.active && p.ragActive), stumble: p.bailStagger.active });
       previous = points;
     }
     assert.ok(first > 0, `${name}: fixture: he fell`);
     const last = steps.findLastIndex((s) => s.phase !== 'after' && s.phase !== 'before');
     const rows = steps.slice(Math.max(1, first), Math.min(steps.length - 1, last + 20));
     let betweenSum = 0;
-    const worst = { between: 0, thrown: 0, lift: 0, liftStep: 0, riseLimb: 0, handOver: 0, seated: 0 }, where = {};
+    const worst = { between: 0, thrown: 0, lift: 0, liftStep: 0, riseLimb: 0, handOver: 0, seated: 0, endTurn: 0 }, where = {};
+    let flicks = 0, flicked = '';
     const note = (key, value, text) => { if (value > worst[key]) { worst[key] = value; where[key] = text; } };
     for (const s of rows) {
       const i = steps.indexOf(s), a = steps[i - 1], b = steps[i + 1], at = `step ${s.step - first}, ${s.phase}`;
@@ -113,12 +138,22 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
           const after = b.points[k].clone().sub(b.centre).sub(s.points[k].clone().sub(s.centre));
           note('riseLimb', after.sub(before).length(), `${NAMES[k]} at ${at}`);
         }
+      if (s.phase !== 'after' && a.phase !== 'after' && a.phase !== 'before')
+        s.turns.forEach((turn, k) => {
+          const angle = turn.length() * 180 / Math.PI, last = a.turns[k], lastAngle = last.length() * 180 / Math.PI;
+          note('endTurn', angle / 100, `${NAMES[ENDS[k]]} at ${at}`);
+          if (angle >= LIMITS.flick && lastAngle >= LIMITS.flick && turn.dot(last) < -0.5 * turn.length() * last.length()) {
+            flicks++;
+            flicked ||= `${NAMES[ENDS[k]]} at ${at}`;
+          }
+        });
       if (s.phase !== b.phase && (b.phase === 'after' || s.phase === 'after') || (s.phase === 'rise' && b.phase === 'after') || (a.phase === 'rise' && s.phase === 'after'))
         note('handOver', body.length(), at);
     }
     const mean = betweenSum / rows.length;
     // (node tools/test-bail-smoothness.mjs --where: which joint and which step each of these was at)
-    if (process.argv.includes('--where')) console.log(`  ${name}: ` + Object.entries(where).map(([key, text]) => `${key} ${cm(worst[key])} (${text})`).join('; '));
+    const degrees = (worst.endTurn * 100).toFixed(0) + '°';
+    if (process.argv.includes('--where')) console.log(`  ${name}: ` + Object.entries(where).map(([key, text]) => `${key} ${key === 'endTurn' ? degrees : cm(worst[key])} (${text})`).join('; ') + `; flicks ${flicks}${flicked ? ' (first: ' + flicked + ')' : ''}`);
     assert.ok(worst.between < LIMITS.between && mean < LIMITS.betweenMean,
       `${name}: what is drawn between two steps is on the line between them (${cm(worst.between)} off at the worst, ${where.between}; ${cm(mean)} on average)`);
     assert.ok(worst.thrown < LIMITS.thrown, `${name}: the whole of him is not thrown in a step (${cm(worst.thrown)}, ${where.thrown})`);
@@ -127,7 +162,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(worst.riseLimb < LIMITS.riseLimb, `${name}: getting up, no joint is thrown (${cm(worst.riseLimb)}, ${where.riseLimb})`);
     assert.ok(worst.handOver < LIMITS.handOver, `${name}: he is handed back where the game draws him next (${cm(worst.handOver)}, ${where.handOver})`);
     assert.ok(worst.seated < LIMITS.seated, `${name}: his trunk is drawn where it is solved (${cm(worst.seated)} off, ${where.seated})`);
-    console.log(`bail smoothness, ${name}: between steps ${cm(worst.between)} at the worst (${cm(mean)} mean); thrown ${cm(worst.thrown)}; skin ${cm(worst.lift)}, ${cm(worst.liftStep)} a step; get-up joints ${cm(worst.riseLimb)}; handed back ${cm(worst.handOver)}; trunk ${cm(worst.seated)} off the solver`);
+    assert.ok(worst.endTurn * 100 < LIMITS.endTurn, `${name}: no hand, foot or head is turned most of a quarter turn in a step (${degrees}, ${where.endTurn})`);
+    assert.ok(flicks <= LIMITS.endFlicks, `${name}: no hand, foot or head flickers (turned one way and back in the next step ${flicks} times; first: ${flicked})`);
+    console.log(`bail smoothness, ${name}: between steps ${cm(worst.between)} at the worst (${cm(mean)} mean); thrown ${cm(worst.thrown)}; skin ${cm(worst.lift)}, ${cm(worst.liftStep)} a step; get-up joints ${cm(worst.riseLimb)}; handed back ${cm(worst.handOver)}; trunk ${cm(worst.seated)} off the solver; hands, feet and head ${degrees} a step at the most, ${flicks} flicker${flicks === 1 ? '' : 's'}`);
   }
 }, { animationScheme: 'D' });
 console.log('bail smoothness: pass');

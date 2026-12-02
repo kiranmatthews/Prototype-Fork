@@ -1095,8 +1095,13 @@ export class SkaterRagdoll {
         low = angle < -m.twist + 0.15;
       stop.enabled = low || angle > m.twist - 0.15;
       if (stop.enabled) {
-        parent.vectorToWorldFrame(d, stop.axisA);
+        // (about the limb's own length as it lies now, for both of them: what the one is turned by, the other is
+        // turned back by. With the parent's taken from the way the limb lay when he was let go, the two were a long
+        // way apart once it had swung: it stopped a turn that was not the limb's, and what it gave the one it did
+        // not take from the other. A foot knocked well out of line was spun up about its length by it, thirty
+        // turns a second, and came off its shin.)
         child.vectorToWorldFrame(d, stop.axisB);
+        stop.axisA.copy(stop.axisB);
         const clearance = angle - (low ? -m.twist : m.twist);
         const penetrated = low ? clearance < 0 : clearance > 0;
         stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;

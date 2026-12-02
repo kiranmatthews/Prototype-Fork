@@ -91,10 +91,13 @@ const RISE = {
    * comes in and not before. */
   lower: 0.35,
   tiptoe: 0.36,
-  /** Feet are held from here (after the limbs have left the fallen pose), and to the end: the game's own get-up
-   * pose stands him on the points of his toes with his legs drawn short until its last moments, and a foot let go
-   * to it before then went up off the floor and then down through it. */
-  hold: [0.05, 0.15],
+  /** Feet are held from the first of the get-up (eased in over these few steps, as his hands are), and to the end:
+   * the game's own get-up pose stands him on the points of his toes with his legs drawn short until its last
+   * moments, and a foot let go to it before then went up off the floor and then down through it. (They used to be
+   * taken hold of a tenth of the way in. Until then a foot went where his leg did as it left the fallen pose for
+   * the game's: a hand's breadth into the floor and out again, and the whole of him was put up a hand's breadth
+   * in a step to clear it.) */
+  hold: [0, 0.05],
   /**
    * COMING IN TO STAND. His feet are wider apart through the squat than he stands (`stance`), and the game may face
    * him another way than he lay. Each foot takes one step from there to under its own hip as the game will stand
@@ -149,14 +152,19 @@ const RISE = {
   /** An elbow of an arm he leans on points up off the floor by this much while that shoulder is at the floor, and
    * by none of it once the shoulder is `low` over it (m): it is not under the floor his hand is on. */
   elbow: { up: 0.8, low: 0.45 },
+  /** His knees and his elbows are not under the floor: the middle of each joint is at least this far over it (m),
+   * which is what there is of him round it. A knee is square off his leg to the front of him, and lying on his front
+   * with his hips a hand's breadth up that is into the floor, by more the more his leg is folded: it is turned up
+   * about the line of his leg until it is clear. */
+  joint: { knee: 0.13, elbow: 0.1 },
   /**
    * HIS TRUNK IS NOT LEANT INTO THE FLOOR. His chest, his neck and his shoulders are kept this far over the floor
-   * (m), by leaning him less: `most` at a time (radians), and only for what is at least `lever` out from his hips
-   * across the floor. (He can come to rest head down with his hips in the air, on his hands and the top of his
+   * (m), and the middle of his head `head` of its own roundness, by leaning him less: `most` at a time (radians),
+   * and only for what is at least `lever` out from his hips across the floor. (He can come to rest head down with his hips in the air, on his hands and the top of his
    * head. Leant on from there as a body lying on its front, with its back curling over, the top of him went half a
    * metre into the floor.)
    */
-  trunk: { clear: 0.13, lever: 0.15, most: 0.5 },
+  trunk: { clear: 0.13, lever: 0.15, most: 0.5, head: 0.9 },
   /** The game moving him along the floor as fast as this (m/s, from..to) lets his feet and hands go to its own stride. */
   moving: [0.5, 1.8],
   /** Over these times, what standing is goes from his own full height to the pose the game has him in at the end.
@@ -236,6 +244,10 @@ export class SkaterRagdollRig {
   private readonly footStand = [new Vector3(), new Vector3()]; // where each foot stands, in that frame, from the root
   private stanceSet = false;
   private readonly kneeAim = [new Vector3(), new Vector3()]; // the way each knee points off the line from its hip to its foot
+  private readonly aimNow = new Vector3(); // (see aimClear)
+  private readonly aimFoot = new Vector3();
+  private readonly aimUp = new Vector3();
+  private readonly aimRest = new Vector3();
   private readonly hipPosed = [new Vector3(), new Vector3()]; // each hip in the game's own pose, in the world
   private readonly footPosed = [new Vector3(), new Vector3()]; // ...and each ankle, stood on the floor as the game will stand it
   private readonly footYaw = [0, 0]; // how far each foot has turned from the way he lay to the way the game faces him
@@ -960,9 +972,12 @@ export class SkaterRagdollRig {
       aim.addScaledVector(along, -aim.dot(along));
       if (aim.lengthSq() > 1e-6) aim.normalize();
       else aim.copy(front).addScaledVector(along, -front.dot(along)).normalize();
-      this.to.copy(this.from).addScaledVector(along, 0.5 * length).addScaledVector(aim, length);
       // (a foot he stands on stays where it is on the floor: his hips have come down to it, above)
       this.within(this.from, goal, length, this.footTurn[k], this.reachMost);
+      // (and his knee is over the floor: RISE.joint)
+      const thigh = this.from.distanceTo(knee.getWorldPosition(this.to));
+      this.aimClear(aim, this.from, along, thigh, length - thigh, this.from.distanceTo(goal), RISE.joint.knee, this.aimNow.copy(side).multiplyScalar(out));
+      this.to.copy(this.from).addScaledVector(along, 0.5 * length).addScaledVector(aim, length);
       this.carryLimb(k, hip, knee, ankle);
       solveTwoBoneIk({
         root: hip, mid: knee, end: ankle, effector: ankle, target: goal, pole: this.to,
@@ -1034,6 +1049,9 @@ export class SkaterRagdollRig {
       aim.addScaledVector(along, -aim.dot(along));
       if (aim.lengthSq() > 1e-6) aim.normalize();
       else aim.copy(side).multiplyScalar(out);
+      // (and his elbow is over the floor: RISE.joint)
+      const upper = this.from.distanceTo(elbow.getWorldPosition(this.to));
+      this.aimClear(aim, this.from, along, upper, length - upper, this.from.distanceTo(wristAt), RISE.joint.elbow, this.aimNow.copy(side).multiplyScalar(out));
       this.to.copy(this.from).addScaledVector(along, 0.3 * reach).addScaledVector(aim, 0.6 * reach);
       this.carryLimb(2 + i, shoulder, elbow, wrist);
       solveTwoBoneIk({
@@ -1046,17 +1064,53 @@ export class SkaterRagdollRig {
     }
   }
 
+  /**
+   * The way a knee or an elbow points (`aim`: square off `along`, the line of its limb from `from`) is turned up
+   * about that line as far as it takes for the joint to be `clear` of the floor. `upper` and `lower` are the lengths
+   * of the limb's two parts and `reach` how far its end is from `from`: together they say where the joint is. It
+   * stays the side of the limb it is (`outward` if it is under the very line), and it is `aim` itself that is turned:
+   * from there it goes on coming round to where it is wanted, and is met by the floor again if that is under it.
+   * (Turned up afresh each step from the way it was wanted, it changed sides as that passed under his leg: his knee
+   * went from one side of him to the other in a step.)
+   */
+  private aimClear(
+    aim: Vector3, from: Vector3, along: Vector3, upper: number, lower: number, reach: number, clear: number, outward: Vector3,
+  ): void {
+    const far = clamp(reach, Math.abs(upper - lower) + 1e-3, upper + lower - 1e-3);
+    const down = (upper * upper - lower * lower + far * far) / (2 * far), off = Math.sqrt(Math.max(0, upper * upper - down * down));
+    if (off < 0.01) return;
+    const n = this.riseNormal, foot = this.aimFoot.copy(from).addScaledVector(along, down);
+    // (how far up the joint can be turned at all: by none if his limb stands straight up from the floor)
+    const up = this.aimUp.copy(n).addScaledVector(along, -n.dot(along)), most = up.length();
+    if (most < 0.05) return;
+    const floor = this.floorAt(foot.x + aim.x * off, foot.z + aim.z * off, this.riseRoot);
+    const need = Math.min((floor + clear - foot.y) / off, 0.999 * most);
+    if (aim.dot(n) >= need) return;
+    up.multiplyScalar(1 / most);
+    const rest = this.aimRest.copy(aim).addScaledVector(up, -aim.dot(up));
+    if (rest.lengthSq() < 1e-6) {
+      rest.crossVectors(along, up);
+      if (rest.dot(outward) < 0) rest.negate();
+    }
+    const share = clamp(need / most, -1, 1);
+    aim.copy(up).multiplyScalar(share).addScaledVector(rest.normalize(), Math.sqrt(1 - share * share));
+  }
+
   /** How much less he is to lean (radians, signed as his lean is) for his chest, neck and shoulders to be out of
    * the floor: see RISE.trunk. */
   private trunkUnder(joints: readonly (Object3D | null)[], root: Vector3): number {
     joints[8]!.getWorldPosition(this.from).lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
     const ahead = this.to.set(0, 0, 1).applyQuaternion(this.riseFrame), rule = RISE.trunk;
     let give = 0;
-    for (const i of [14, 15, 2, 5]) {
-      const joint = joints[i];
+    // (his head with them: it is the largest thing he has, and the middle of it is as far over the floor as it is
+    // round. Lying square on his back with his shoulders a hand's breadth up, the back of it was a hand's breadth
+    // under the floor, and tipping it about his neck does nothing for what is straight under it.)
+    const round = rule.head * this.landmarks[30];
+    for (const i of [14, 15, 2, 5, 1]) {
+      const joint = i === 1 ? (round > 0 ? this.markers[1] : null) : joints[i];
       if (!joint) continue;
       joint.getWorldPosition(this.mark);
-      const short = rule.clear - (this.mark.y - this.floorAt(this.mark.x, this.mark.z, root));
+      const short = (i === 1 ? round : rule.clear) - (this.mark.y - this.floorAt(this.mark.x, this.mark.z, root));
       if (short <= 0) continue;
       const out = this.mark.sub(this.from).dot(ahead), reach = Math.abs(out);
       if (reach < rule.lever) continue;
