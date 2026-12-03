@@ -15763,3 +15763,36 @@ GitHub Pages workflow from `main`.
   beach link with zero completed quests/challenges. No browser or console
   errors, missing assets, external requests or WebSockets. Review captures
   and browser reports remain outside the repository.
+
+## 4 December 2026 — The game camera in the bail lab
+
+Prompt → playable: about 55 minutes, to the built page checked in a browser. Published through `main` and the
+Pages workflow.
+
+- The bail lab opens on **Game camera**: the game's own course camera, read off the tuner (5.1 m up, 5.05 m
+  back, tilted 25.35° down, a 49° lens) and following a fall as it does in play. Hard along the course and
+  gently across it; backed off and lifted while he travels at the lens; anchored to the ground under him, so a
+  throw rises through the frame (the bridge fling leaves the top of it for a moment, as it would in a level);
+  down stairs and the tall drop with him; the lens wider with board speed; the horizon leaning with the grind
+  needle. The lab's three close views (Trackside, Front quarter, Chase) are still in the Camera menu, with their
+  37° lens, and `?camera=game|side|front|chase` opens on one.
+- The game camera moves in play time: at the speed the fall is shown at, not at all while paused, and one
+  step's worth for each single step.
+- `src/corridorCamera.ts` is the course rig of `updateCamera` and `updateBaseCamera` kept as a class a lab can
+  use; the rig in `src/main.ts` is the frame loop's own state and was left as it is. Not in the class, because
+  a plain course has none of them: the chase camera (skate parks), lanes and their look-ahead, side-scroll
+  zones, the boulder shot, loop and launch shots, and views authored into a level.
+- Matched to the game in two ways. Inside the game (Bone Yard, on the dev server), a second camera was driven
+  by the class beside the game's own and compared at the moment the game steps its camera: 0.000 cm, 0.0000°
+  and 0.0000° apart (eye, view, lens) in every frame of standing, running both ways, strafing, jumping, skating
+  fast, three bails, a grind with a lean, a 3.2 m drop and a death in the pit with the shot held. And
+  `tools/test-corridor-camera.mjs`, now in `check:camera-speed`, runs the production rig lifted out of
+  `main.ts` beside the class: 6,872 frames over four courses, 22 movements each, the same eye, view, lens and
+  control frame. Five deliberate changes to the class were each caught by it.
+- Checks: type-check, `tools/test-tool-directory.mjs`, the new test, `npm run build`, release size
+  990,676,423 bytes. The built page in Chromium at 1280×800: opens on Game camera; the standing shot is the
+  tuner's; the wall approach widens the lens to 53.2° and it eases back to 49° after the fall; every incident,
+  the lab views, quarter speed and the link form; no console errors or failed requests.
+- Found while wiring the test in, and not part of this change: `tools/test-camera-fall-replay.mjs` fails on
+  `main` ("real fatal falls lost their hold"), and at every commit tried back to 30 November (7986f8bf). Left
+  as it is.

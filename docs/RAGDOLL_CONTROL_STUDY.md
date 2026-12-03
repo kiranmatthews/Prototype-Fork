@@ -93,6 +93,10 @@ The [bail lab](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html) swi
 **Classic** (the bails as they were before the GTA IV and Delirium study) and **New** (the latest), at the top of
 its page. The game's MENU panel links to it (BAIL COMPARISON) under the labs directory.
 
+It opens on the game's own camera, so either side is seen as it is in play: the course camera, kept for labs in
+`src/corridorCamera.ts` and matched to the game's frame for frame. The Camera menu keeps the lab's closer views
+(trackside, front quarter, chase) for looking at a limb.
+
 Classic has to stay what it was for that to mean anything, so it was measured: every lab incident in Classic,
 step by step (the root and thirteen joints), on this build against the last release, with the same random
 numbers. This pass had changed one thing in it, the run-out's first steps (the step-off was eased from the pose

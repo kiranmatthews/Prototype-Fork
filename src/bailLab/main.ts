@@ -12,6 +12,7 @@ import {
   prepareGameplayAnimationAssets,
 } from '../gameplayAnimationScheme';
 import { BailTrial, trials, yard, type Trial } from './trials';
+import { CorridorCamera } from '../corridorCamera';
 import type { BailPhysics } from '../character/skaterRagdoll';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -87,12 +88,17 @@ async function openLab(): Promise<void> {
   const trial = new BailTrial(player, level, incident.value as Trial),
     live = new Input(false),
     approach = new Input(true);
-  const camera = new THREE.PerspectiveCamera(37, 1, 0.04, 160);
+  // The lab's own views look at him from a set place with a long lens. The game camera is the game's.
+  const LAB_LENS = 37;
+  const camera = new THREE.PerspectiveCamera(LAB_LENS, 1, 0.04, 160);
+  const gameCamera = new CorridorCamera();
   const target = new THREE.Vector3(),
     look = new THREE.Vector3(),
     offset = new THREE.Vector3();
   const cameraMenu = element<HTMLSelectElement>('camera'),
     rateMenu = element<HTMLSelectElement>('rate');
+  const view = requested.get('camera');
+  if (view && Array.from(cameraMenu.options).some((option) => option.value === view)) cameraMenu.value = view;
   const bones = [
     'wrist-right',
     'wrist-left',
@@ -125,6 +131,7 @@ async function openLab(): Promise<void> {
     paused = false,
     acc = 0,
     last = 0,
+    stepped = 0,
     initialized = false;
   function restore(): void {
     player.restoreRenderPose();
@@ -143,6 +150,7 @@ async function openLab(): Promise<void> {
     paused = false;
     acc = 0;
     last = 0;
+    stepped = 0;
     pause.textContent = 'Pause';
     canvas.focus();
     refresh();
@@ -266,6 +274,7 @@ async function openLab(): Promise<void> {
     acc = 0;
     restore();
     tick();
+    stepped++;
     refresh();
     canvas.focus();
   };
@@ -299,15 +308,28 @@ async function openLab(): Promise<void> {
       shadow.position.set(target.x, top + 0.016, target.z);
       shadow.material.opacity = 1 / (1 + Math.max(0, player.pos.y - top) * 0.65);
     }
+    const placed = initialized;
     if (!initialized) {
       look.copy(target);
       initialized = true;
     } else look.lerp(target, 1 - Math.exp(-14 * dt));
-    if (cameraMenu.value === 'side') offset.set(5.45, 1.75, 3.1);
-    else if (cameraMenu.value === 'front') offset.set(2.9, 1.65, -5.6);
-    else offset.set(0, 2.8, 6.3);
-    camera.position.copy(look).add(offset);
-    camera.lookAt(look);
+    // The game camera moves in play time, as it does in the game: at the speed the fall is shown at, not at
+    // all while paused, and one step's worth for each single step.
+    const played = (paused ? 0 : dt * Number(rateMenu.value)) + stepped * CONST.fixedStep;
+    stepped = 0;
+    if (cameraMenu.value === 'game') gameCamera.update(camera, player, level, played, live.lookX, live.lookY, !placed);
+    else {
+      if (camera.fov !== LAB_LENS) {
+        camera.fov = LAB_LENS;
+        camera.updateProjectionMatrix();
+      }
+      if (cameraMenu.value === 'side') offset.set(5.45, 1.75, 3.1);
+      else if (cameraMenu.value === 'front') offset.set(2.9, 1.65, -5.6);
+      else offset.set(0, 2.8, 6.3);
+      camera.position.copy(look).add(offset);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(look);
+    }
     sun.position.copy(look);
     sun.position.x -= 3;
     sun.position.y += 7;
@@ -319,6 +341,8 @@ async function openLab(): Promise<void> {
     restore();
     requestAnimationFrame(render);
   }
+  // Smoke-test / console-poking hook, as the game has.
+  (window as unknown as Record<string, unknown>).__bailLab = { player, level, camera, trial };
   requestAnimationFrame(render);
 }
 openLab().catch((error) => {
