@@ -19,6 +19,8 @@ export class SkateControls {
   private touchX = 0;
   private touchY = 0;
   readonly touch = new Set<string>();
+  private touchPresses = new Set<string>();
+  private touchReleases = new Set<string>();
   pressedButtons: boolean[] = [];
   pad: Gamepad | null = null;
 
@@ -44,9 +46,26 @@ export class SkateControls {
   cancel(): void {
     const charging=this.input.jumpHeld||this.held.has('jump')||this.touchJump;
     this.keys.clear(); this.touch.clear(); this.held.clear();
+    this.touchPresses.clear();this.touchReleases.clear();
     this.keyPresses.clear();this.keyReleases.clear();this.pressedButtons=[];
     this.deviceJump=false;
     this.input.armMenuReleaseGuard();this.input.jumpCancelled||=charging;this.guarded = true;
+  }
+
+  setTouch(action:string,down:boolean,cancelled=false):void {
+    if(down){
+      if(!this.touch.has(action))this.touchPresses.add(action);
+      this.touch.add(action);
+    }else{
+      if(this.touch.delete(action)&&!cancelled)this.touchReleases.add(action);
+      if(cancelled){
+        this.touchPresses.delete(action);this.touchReleases.delete(action);
+        if(action==='jump'){
+          this.input.jumpCancelled=true;this.input.jumpPressed=false;this.input.jumpReleased=false;
+          this.input.jumpHeld=false;this.deviceJump=false;this.held.delete(action);
+        }
+      }
+    }
   }
 
   mergeTouch(touch: {x:number;y:number;crouch:boolean;pressed:boolean}): void {
@@ -87,6 +106,7 @@ export class SkateControls {
       this.waitingForPadRelease=false;
     }
     if (!this.focused || this.guarded) {
+      this.touchPresses.clear();this.touchReleases.clear();
       if (this.focused && !buttons.some(Boolean) && !this.keys.size && !this.touch.size
         && !this.touchJump && Math.hypot(this.touchX,this.touchY)<=.125) this.guarded = false;
       else { input.armMenuReleaseGuard(); this.pressedButtons=[]; return; }
@@ -106,10 +126,10 @@ export class SkateControls {
       // Shopify samples its touch gesture in a separate render callback.
       // Keep that source held until its next sample, including between steps.
       const down = deviceDown || action==='jump'&&this.touchJump;
-      input[`${action}Pressed`] ||= (down || this.keyPresses.has(INPUT_BINDINGS[action].key)) && !this.held.has(action);
+      input[`${action}Pressed`] ||= (down || this.keyPresses.has(INPUT_BINDINGS[action].key) || this.touchPresses.has(action)) && !this.held.has(action);
       if (action === 'jump') {
         if(down)input.jumpReleased=false;
-        else input.jumpReleased ||= this.held.has(action)||this.keyReleases.has(INPUT_BINDINGS[action].key);
+        else input.jumpReleased ||= this.held.has(action)||this.keyReleases.has(INPUT_BINDINGS[action].key)||this.touchReleases.has(action);
       }
       input[`${action}Held`] = down;
       if (down) this.held.add(action); else this.held.delete(action);
@@ -117,5 +137,6 @@ export class SkateControls {
     input.restartPressed ||= (key('KeyR')||this.keyPresses.has('KeyR')) && !this.held.has('restart');
     if (key('KeyR')) this.held.add('restart'); else this.held.delete('restart');
     this.keyPresses.clear();this.keyReleases.clear();
+    this.touchPresses.clear();this.touchReleases.clear();
   }
 }

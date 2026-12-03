@@ -81,6 +81,14 @@ await run('controller',base+'skate/?webgl=true',async(page,wait)=>{
  const riggedCloth=wind.filter(value=>value.skinned);
  console.log('Live cloth materials',riggedCloth);
  assert.equal(new Set(riggedCloth.map(value=>value.name)).size,2);assert.ok(riggedCloth.every(v=>v.wind&&v.sun));
+ await wait(()=>shopifyBoneMan.native.diagnostics.vertexColourMeshes>0&&shopifyBoneMan.native.diagnostics.pendingColourMeshes===0);
+ const paint=await page.evaluate(()=>{const meshes=[];shopifyBoneMan.native.visual.traverse(o=>{
+  if(o.isMesh&&o.userData.vertexColourCharacter)meshes.push({name:o.name,colours:!!o.geometry.attributes.color,
+   materials:(Array.isArray(o.material)?o.material:[o.material]).map(m=>({map:!!m.map,vertex:m.vertexColors,
+    ink:!!m.mrtNode?.outputNodes?.inkInfo,id:!!m.mrtNode?.outputNodes?.idMask})),flags:o.userData.inkFlags});
+ });return meshes;});
+ assert.ok(paint.length>10);assert.ok(paint.every(o=>o.colours&&o.flags===6&&o.materials.every(m=>!m.map&&m.vertex&&m.ink&&m.id)));
+ console.log('Vertex colours and character outline:',paint.length,'meshes; no colour maps');
  assert.equal(await page.evaluate(async()=>{try{await fetch('/not-a-static-asset');return false;}catch{return true;}}),true);
  console.log('Mode return, skinned toon/wind, and network guard',wind);
  report.map=await checkShopifyMap(page);console.log('Real map rails, vert, lips, jump and respawn passed');
@@ -94,7 +102,7 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
  await page.keyboard.down('w');await wait(()=>Math.abs(shopifyBoneMan.native.player.speed)>2);await page.keyboard.up('w');
  await page.evaluate(()=>shopifyBoneMan.setMode(false));await wait(()=>rider.root.visible&&!shopifyBoneMan.native.active);
  await page.evaluate(()=>shopifyBoneMan.setMode(true));await wait(()=>shopifyBoneMan.native.active&&!rider.root.visible);
-});
+},{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 
 await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.diagnostics.steps>120);
@@ -103,15 +111,46 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
  // through several physics steps before the original follow camera catches up.
  const placed=await page.evaluate(()=>{sim.teleported({x:65,y:7.58,z:-10,yawDeg:90});shopifyBoneMan.native.player.speed=0;return shopifyBoneMan.native.steps;});
  await wait(step=>shopifyBoneMan.native.steps>step+120,placed);
- assert.equal(await page.locator('#boneman-touch button').count(),4);
+ assert.equal(await page.locator('#boneman-touch .bm-face').count(),4);
+ assert.equal(await page.locator('#boneman-touch .bm-trigger').count(),1);
  assert.ok(await page.locator('#boneman-touch').isVisible());
  const layout=await page.evaluate(()=>({width:innerWidth,panel:document.querySelector('#boneman-controls').getBoundingClientRect().toJSON(),touch:document.querySelector('#boneman-touch').getBoundingClientRect().toJSON()}));
  assert.ok(layout.panel.top<70&&layout.panel.right<=layout.width);assert.ok(layout.touch.right<=layout.width);
- const button=await page.locator('#boneman-touch button').first().boundingBox(),cdp=await contextSession(page);
+ const diamond=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#boneman-touch .bm-face')].map(b=>{
+  const r=b.getBoundingClientRect();return [b.dataset.action,{x:r.x+r.width/2,y:r.y+r.height/2,width:r.width}];})));
+ assert.ok(diamond.grind.y<diamond.spin.y&&diamond.spin.y===diamond.grab.y&&diamond.jump.y>diamond.grab.y);
+ assert.ok(diamond.spin.x<diamond.jump.x&&diamond.jump.x===diamond.grind.x&&diamond.grab.x>diamond.jump.x);
+ assert.ok(Object.values(diamond).every(b=>b.width>=48));
+ const button=await page.locator('#boneman-touch [data-action=grind]').boundingBox(),cdp=await contextSession(page);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:button.x+button.width/2,y:button.y+button.height/2}]});
  await wait(()=>shopifyBoneMan.controls.input.grindHeld);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await wait(()=>!shopifyBoneMan.controls.input.grindHeld);
+ assert.equal(await page.evaluate(()=>shopifyBoneMan.native.player.boardRolling),false,'BoneMan starts on foot');
+ await page.evaluate(()=>{const p=shopifyBoneMan.native.player,step=p.step.bind(p);window.__touchMovement={launched:0,taps:0};
+  p.step=(dt,input,level)=>{const charged=p.charging,release=input.jumpReleased;
+   if(input.jumpPressed&&input.jumpReleased)__touchMovement.taps++;step(dt,input,level);
+   if(charged&&release&&!p.grounded&&p.vVel>0)__touchMovement.launched++;
+  };
+ });
+ const cross=diamond.jump;
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:cross.x,y:cross.y}]});
+ await wait(()=>shopifyBoneMan.native.player.chargeTimer>=.2);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:cross.x,y:cross.y},{id:2,x:cross.x+5,y:cross.y}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[{id:2,x:cross.x+5,y:cross.y}]});
+ assert.equal(await page.evaluate(()=>shopifyBoneMan.controls.input.jumpHeld),true,'one finger cannot release another held Cross');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await wait(()=>__touchMovement.launched>0);await wait(()=>shopifyBoneMan.native.player.grounded);
+ await page.locator('#boneman-touch [data-action=jump]').dispatchEvent('click',{detail:0});
+ await wait(()=>__touchMovement.taps>0);await wait(()=>shopifyBoneMan.native.player.grounded);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:3,x:cross.x,y:cross.y}]});
+ await wait(()=>shopifyBoneMan.native.player.chargeTimer>=.2);
+ const launches=await page.evaluate(()=>__touchMovement.launched);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+ await wait(()=>!shopifyBoneMan.controls.input.jumpHeld&&!shopifyBoneMan.native.player.charging);
+ assert.equal(await page.evaluate(()=>__touchMovement.launched),launches,'cancelled touches never jump');
+ const settled=await page.evaluate(()=>shopifyBoneMan.native.steps);await wait(n=>shopifyBoneMan.native.steps>n+90,settled);
+ console.log('BoneMan diamond: hold/release jump, multi-touch, quick taps and cancellation');
  const framing=await page.evaluate(()=>{
   const p=shopifyBoneMan.native.player,c=shopifyBoneMan.host.camera(),bounds=p.cameraPoseBounds,V=p.pos.constructor,points=[];
   for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])points.push(new V(x,y,z).project(c));

@@ -35,8 +35,8 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | --- | --- |
 | Left stick / D-pad | Move |
 | Right stick | Shopify camera orbit/look |
-| Cross / Space | Hold to charge, release to jump |
-| Circle / Q | BoneMan grab / brake |
+| Cross / Space | Hold to charge, release to jump; fresh tap in foot air double-jumps |
+| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake / airborne grab |
 | Square / F | BoneMan flip / spin |
 | Triangle / E | BoneMan grind; approach a coping square-on for a lip stall |
 | R2 / T | BoneMan transfer / revert; exit a lip onto its deck |
@@ -46,8 +46,17 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 
 The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
-balance meter. Touch keeps Shopify's movement/jump gestures and adds BoneMan's
-grind, spin, grab and transfer buttons.
+balance meter. BoneMan starts on foot, with his main-game running, charged and
+double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
+Hold Cross plus a direction to mount the board; brake with Circle until he
+steps off. A fresh Cross press/release during board air performs Abandon Ship.
+The shared movement tuning and animation banks are unchanged. Traversal uses
+the existing map's surfaces, rails and copings.
+
+Touch keeps Shopify's left movement gesture and uses BoneMan's circular right
+diamond: Triangle above, Square left, Circle right and Cross below. R2 sits above
+the diamond. Buttons light amber when held. Quick taps survive between frames;
+multiple fingers share a held action, and cancellation does not launch a jump.
 
 The linked URL selects WebGL, the renderer used for browser verification. The
 plain `/Prototype-Fork/skate/` URL retains the captured client's automatic
@@ -108,6 +117,12 @@ and GPU caches. A render proxy shares the complete authored vertex arrays and
 copies animated rig/bone transforms into Shopify's Three classes. It uses
 Shopify's outfit/toon material, sun lighting, outline output and clothing-wind
 vertex node. Camera framing accommodates BoneMan's taller authored model.
+BoneMan's authored albedo is baked once into linear vertex colours when each
+source image loads. The rendered character uses colour attributes with no
+colour-map sampling. Source textures still load for that CPU conversion;
+native-game assets are unchanged. Geometry, skinning and morphs are retained,
+including duplicated seam references where material colours differ. Character
+meshes explicitly write Shopify's surface-ID and ink buffers for outlines.
 Portrait views use additional follow distance. The adapter commits and
 interpolates the same render poses as the main game before copying the rig.
 The original touch stick and crouch gesture remain held across controller polls;
@@ -129,6 +144,8 @@ remain disabled. The build shares BONEMAN's existing chunks and includes a small
 portrait alias required by the shared crate-art module's preload.
 
 Focused checks: `node tools/test-shopify-controls.mjs`,
+`node tools/test-shopify-vertex-colours.mjs`,
+`node tools/test-shopify-movement.mjs`,
 `node tools/test-authored-lip-contact.mjs`,
 `node tools/test-balance-dynamics.mjs`, and
 `node tools/test-world-surface-binding.mjs`. Browser validation must use the

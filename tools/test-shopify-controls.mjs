@@ -72,5 +72,21 @@ try{
  assert.equal(controls.input.jumpReleased,false);
  controls.mergeTouch(touch(false));controls.update();controls.input.consumeEdges();controls.update();
  controls.mergeTouch(touch(true));assert.equal(controls.input.jumpPressed,true,'a fresh touch works after cancellation');
+ controls.mergeTouch(touch(false));controls.input.consumeEdges();controls.update();
+ controls.setTouch('jump',true);controls.setTouch('jump',false);controls.update();
+ assert.equal(controls.input.jumpPressed,true,'a short face-pad tap survives between polls');
+ assert.equal(controls.input.jumpReleased,true,'the short face-pad tap releases its jump');
+ controls.update();assert.equal(controls.input.jumpReleased,true,'touch edges survive until a simulation step');
+ controls.input.consumeEdges();controls.update();
+ controls.setTouch('jump',true);controls.update();controls.input.consumeEdges();
+ controls.setTouch('jump',false,true);controls.update();
+ assert.equal(controls.input.jumpCancelled,true,'pointer cancellation cancels the charge');
+ assert.equal(controls.input.jumpReleased,false,'pointer cancellation never launches a jump');
+ controls.input.consumeEdges();controls.update();
+ for(const action of ['grind','spin','grab','transfer']){
+  controls.setTouch(action,true);controls.setTouch(action,false);controls.update();
+  assert.equal(controls.input[action+'Pressed'],true,action+' tap');
+  assert.equal(controls.input[action+'Held'],false);controls.input.consumeEdges();controls.update();
+ }
  console.log('PASS: DualShock mappings, analog input, edge lifetime, disconnect/reconnect, and merged keyboard/touch release');
 }finally{await server.close();}

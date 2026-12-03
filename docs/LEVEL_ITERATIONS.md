@@ -15826,3 +15826,36 @@ uses the existing GitHub Pages workflow from `main`.
   Atlantis, touch controls and the separate main launch page. Review captures
   remain outside the repository. Physical DualShock hardware and WebGPU were
   not available for verification.
+
+## 3 December 2026 — Vertex-coloured BoneMan, on-foot movement and face pad
+
+Brief → local playable: approximately 30 minutes. Published through the
+existing GitHub Pages workflow; the separate `/skate/` route is retained.
+
+- Bake BoneMan's existing albedo into linear vertex colours for Shopify's
+  renderer, preserving all triangles, skin weights, morphs and clothing wind.
+  Character materials sample no colour maps and explicitly write the surface-ID
+  and character-ink outline buffers. Source images still load once for the CPU
+  bake; the main game's assets are unchanged.
+- Start BoneMan on foot and enable his native run, jumps, crouch, slide/jump,
+  spin, slam, ledge/climb and wall traversal. Keep native mount, brake/dismount,
+  board-ejection, rail and vert rules with unchanged movement tuning. Render
+  discarded boards after ejection. Always-mounted parks retain their guard.
+- Match the main game's right-hand circular diamond: Triangle above, Square
+  left, Circle right, Cross below, plus R2 above the pad. Preserve the original
+  left movement gesture. Retain short-tap edges, shared multi-finger holds and
+  cancelled-jump handling; explain on-foot and skating controls in the panel.
+- Build and release-size checks passed at 990,793,321 bytes. Focused tests cover
+  vertex sampling/seams/skinning, input edges, all newly enabled movement and
+  imported-mesh ledge grabs/climbs. Updated the old ledge fixture to clear the
+  existing standing-reach rule and cover walking-enabled parks.
+- Phone browser checks passed at native resolution: diamond geometry,
+  multi-touch, charge/release, quick taps, cancellation, whole-character framing
+  and clean console/network logs. Desktop checks verified all 71 character
+  meshes use vertex colours and ink outputs, controller/menu flow, three real
+  rails, vert returns, coping stalls/exits and respawn/checkpoints. Atlantis
+  passed at a phone's native viewport; the separate main launch page passed.
+- An existing board wall-plant pose assertion fails identically on the prior
+  published player (`9fb11f6`): palm error 0.116056 m versus a 0.05 m limit.
+  Its preceding on-foot wall-kick cases pass. This update does not change that
+  pose or movement tuning. Review captures remain outside the repository.

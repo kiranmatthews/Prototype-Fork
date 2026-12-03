@@ -70,6 +70,7 @@ export class BoneManRuntime {
     this.player = new Player(this.scene);
     this.player.setCharacterHeadStyle('skull');
     this.player.setCharacterRenderBatching(false);
+    this.player.animationRig.root.userData.vertexColourCharacter=true;
     this.player.endlessDeaths = true;
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
@@ -82,7 +83,7 @@ export class BoneManRuntime {
 
   private makeLevel(): Level {
     return new Level(this.scene,{id:'shopify-skate',name:'Shopify Skate',data:{
-      v:1,name:'Shopify Skate',spawn:[0,0,0],killY:-60,skatepark:true,
+      v:1,name:'Shopify Skate',spawn:[0,0,0],killY:-60,skatepark:true,alwaysSkate:false,
       components:[{t:'gate',p:[0,-10000,0]}],
     }});
   }
@@ -90,6 +91,9 @@ export class BoneManRuntime {
   private collectVisuals(): void {
     for (const object of [...this.scene.children])
       if (object !== this.level.pickRoot) this.sourceVisual.add(object);
+    // Abandon Ship/board bails leave persistent native boards in the level.
+    // They are visuals; the imported collision meshes remain hidden.
+    this.sourceVisual.add(this.level.discardedBoards.root);
   }
 
   private loadMap(): void {
@@ -171,7 +175,7 @@ export class BoneManRuntime {
     p.prevPos.copy(this.spawn);
     p.axisF.set(forward.x,0,-forward.z).normalize();
     p.axisL.set(p.axisF.z,0,-p.axisF.x);
-    p.freeSkate=true;p.speed=Math.min(20,sim.ctrl.Speed);
+    p.speed=0; // Native respawn starts on foot; hold Jump + direction to mount.
     p.group.position.copy(p.pos);
     this.lastPosition.copy(p.pos);
     this.accumulator=0;this.active=true;this.visual.visible=true;
@@ -261,11 +265,12 @@ export class BoneManRuntime {
   get diagnostics() {
     const p=this.player as any;
     return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.toArray(),state:p.state,
-      speed:p.speed,grounded:p.grounded,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
+      speed:p.speed,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
       grinding:p.state==='grind',lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
       colliders:this.colliders.size,rails:this.level.rails.length,
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,
-      windMeshes:this.renderProxy.windMeshes,animation:this.animation.diagnostics,
+      windMeshes:this.renderProxy.windMeshes,vertexColourMeshes:this.renderProxy.vertexColourMeshes,
+      pendingColourMeshes:this.renderProxy.pendingColourMeshes,animation:this.animation.diagnostics,
       motion:this.presentation.skate.diagnostics};
   }
 }

@@ -1,4 +1,5 @@
 import {SkateControls} from './controls';
+import {createTouchPad} from './touchPad';
 import {loadHost, skateWindow, type ShopifyHost} from './host';
 import type {BoneManRuntime} from './native';
 
@@ -9,24 +10,21 @@ let wasPlaying=false;
 let loadError='';
 const panel=document.createElement('aside');
 panel.id='boneman-controls';panel.setAttribute('aria-label','Skater and controller options');
-panel.innerHTML='<button type="button" id="boneman-toggle" aria-pressed="false" disabled>Use BoneMan</button><span id="boneman-status" role="status">Loading skate park…</span><details><summary>Controller controls</summary><p>Left stick / D-pad: move<br>Right stick: camera · Options: pause<br>×: hold to charge, release to jump</p><p class="boneman-only">○: grab / brake · □: flip / spin<br>△: grind / lip · R2: transfer / revert<br>Share: respawn · Touchpad: change skater</p><p>Keyboard: WASD, Space · BoneMan: Q / F / E / T<br>B: change skater</p></details>';
+panel.innerHTML=`<button type="button" id="boneman-toggle" aria-pressed="false" disabled>Use BoneMan</button><span id="boneman-status" role="status">Loading skate park…</span>
+<details><summary>Movement controls</summary><p>Left stick / D-pad: move<br>Right stick: camera · Options: pause<br>×: hold to charge, release to jump</p>
+<p class="boneman-only">On foot: move to run · tap × again for double jump<br>○: crouch / slide; press in air to slam · □: spin<br>Hold × + direction to mount the board<br>On board: ○ brakes to a dismount; in air, grabs<br>Fresh × press/release in board air: Abandon Ship<br>△: grind / lip / wallride · R2: transfer / revert<br>Walk into ledges to grab; × at a wall to kick<br>Share: respawn · Touchpad: change skater</p>
+<p>Keyboard: WASD · × Space · ○ Q · □ F · △ E · R2 T<br>R: respawn · B: change skater</p></details>`;
 const style=document.createElement('style');
-style.textContent='#boneman-controls{position:fixed;z-index:900;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));font:12px/1.5 system-ui,sans-serif;color:#fff;background:#16131deb;border:1px solid #9e8ab3;border-radius:10px;padding:9px 12px;max-width:min(340px,calc(100vw - 48px));box-shadow:0 4px 22px #0005;pointer-events:auto}#boneman-controls button{font:700 13px system-ui;background:#d9b3ff;color:#191220;border:0;border-radius:6px;padding:9px 12px;cursor:pointer}#boneman-controls button:disabled{opacity:.55;cursor:wait}#boneman-controls button:focus-visible,#boneman-controls summary:focus-visible{outline:3px solid #fff;outline-offset:3px}#boneman-status{display:inline-block;margin-left:9px;font-size:11px}#boneman-controls summary{cursor:pointer;margin-top:4px;color:#ddd}#boneman-controls p{margin:6px 0}.boneman-only{display:none}#boneman-controls[data-mode=boneman] .boneman-only{display:block}@media(max-width:600px){#boneman-controls{font-size:10px;padding:6px 8px;bottom:max(8px,env(safe-area-inset-bottom))}#boneman-controls button{font-size:11px;padding:7px 9px}#boneman-controls details{display:none}#boneman-status{max-width:105px;font-size:10px}}';
+style.textContent='#boneman-controls{position:fixed;z-index:900;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));font:12px/1.5 system-ui,sans-serif;color:#fff;background:#16131deb;border:1px solid #9e8ab3;border-radius:10px;padding:9px 12px;max-width:min(340px,calc(100vw - 48px));box-shadow:0 4px 22px #0005;pointer-events:auto}#boneman-controls button{font:700 13px system-ui;background:#d9b3ff;color:#191220;border:0;border-radius:6px;padding:9px 12px;cursor:pointer}#boneman-controls button:disabled{opacity:.55;cursor:wait}#boneman-controls button:focus-visible,#boneman-controls summary:focus-visible{outline:3px solid #fff;outline-offset:3px}#boneman-status{display:inline-block;margin-left:9px;font-size:11px}#boneman-controls summary{cursor:pointer;margin-top:4px;color:#ddd}#boneman-controls p{margin:6px 0}.boneman-only{display:none}#boneman-controls[data-mode=boneman] .boneman-only{display:block}@media(max-width:600px){#boneman-controls{font-size:10px;padding:6px 8px;bottom:max(8px,env(safe-area-inset-bottom))}#boneman-controls button{font-size:11px;padding:7px 9px}#boneman-controls details{max-width:270px}#boneman-status{max-width:105px;font-size:10px}}';
 document.head.append(style);document.body.append(panel);
 const balance=document.createElement('div');balance.id='boneman-balance';balance.hidden=true;
 balance.setAttribute('role','meter');balance.setAttribute('aria-label','Skate balance');balance.setAttribute('aria-valuemin','-1');balance.setAttribute('aria-valuemax','1');
 balance.innerHTML='<span class="balance-label"></span><span class="balance-needle"></span>';
 const balanceNeedle=balance.querySelector<HTMLElement>('.balance-needle')!;
 const balanceLabel=balance.querySelector<HTMLElement>('.balance-label')!;
-const touchActions=document.createElement('div');touchActions.id='boneman-touch';touchActions.hidden=true;
-for(const [action,label] of [['grind','△ Grind'],['spin','□ Spin'],['grab','○ Grab'],['transfer','R2 Transfer']]){
-  const button=document.createElement('button');button.textContent=label;button.setAttribute('aria-label',label);
-  button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);controls.touch.add(action);});
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>controls.touch.delete(action));
-  touchActions.append(button);
-}
-document.body.append(balance,touchActions);
-style.textContent+=' #boneman-balance{position:fixed;z-index:850;pointer-events:none;left:50%;bottom:110px;transform:translateX(-50%);width:180px;height:12px;border:2px solid #201627;border-radius:8px;background:linear-gradient(90deg,#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[hidden],#boneman-touch[hidden]{display:none!important}.balance-needle{position:absolute;left:50%;top:-8px;width:4px;height:28px;background:white;border:1px solid #191220;border-radius:3px;transform:translateX(-50%)}.balance-label{position:absolute;left:50%;top:-30px;white-space:nowrap;transform:translateX(-50%);font:700 12px system-ui;color:white;text-shadow:0 1px 3px #000}#boneman-balance[data-axis=vertical]{left:auto;right:155px;bottom:30%;transform:none;width:12px;height:140px;background:linear-gradient(#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[data-axis=vertical] .balance-needle{width:28px;height:4px;left:-8px;top:50%;transform:translateY(-50%)}#boneman-touch{display:none;position:fixed;z-index:850;right:max(16px,env(safe-area-inset-right));bottom:max(145px,env(safe-area-inset-bottom));grid-template-columns:repeat(2,65px);gap:8px}#boneman-touch button{touch-action:none;user-select:none;font:700 11px system-ui;border:2px solid #201627;border-radius:12px;background:#e6d4f5e8;color:#201627;min-height:44px;padding:4px}#boneman-touch button:active{background:#fff}@media(pointer:coarse){#boneman-touch:not([hidden]){display:grid}#boneman-controls{bottom:auto;top:max(12px,env(safe-area-inset-top))}}';
+const touchPad=createTouchPad(controls);
+document.body.append(balance);
+style.textContent+=' #boneman-balance{position:fixed;z-index:850;pointer-events:none;left:50%;bottom:110px;transform:translateX(-50%);width:180px;height:12px;border:2px solid #201627;border-radius:8px;background:linear-gradient(90deg,#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[hidden],#boneman-touch[hidden]{display:none!important}.balance-needle{position:absolute;left:50%;top:-8px;width:4px;height:28px;background:white;border:1px solid #191220;border-radius:3px;transform:translateX(-50%)}.balance-label{position:absolute;left:50%;top:-30px;white-space:nowrap;transform:translateX(-50%);font:700 12px system-ui;color:white;text-shadow:0 1px 3px #000}#boneman-balance[data-axis=vertical]{left:auto;right:155px;bottom:30%;transform:none;width:12px;height:140px;background:linear-gradient(#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[data-axis=vertical] .balance-needle{width:28px;height:4px;left:-8px;top:50%;transform:translateY(-50%)}';
 const toggle=panel.querySelector<HTMLButtonElement>('button')!;
 const status=panel.querySelector<HTMLElement>('#boneman-status')!;
 
@@ -39,8 +37,9 @@ function modeUI():void{
   toggle.textContent=loading?'Loading BoneMan…':loadError?'Retry BoneMan':active?'Use Shopify skater':'Use BoneMan';
   toggle.disabled=!ready||loading;toggle.setAttribute('aria-pressed',String(active));
   panel.dataset.mode=active?'boneman':'shopify';
-  status.textContent=loadError||(loading?'Preparing character':controls.pad?'Controller connected':active?'BoneMan':'Shopify skater');
-  touchActions.hidden=!active||!host?.playing();
+  const movement=active?(native!.player.boardRolling?'Skating':'On foot'):'';
+  status.textContent=loadError||(loading?'Preparing character':active?(controls.pad?'Controller · ':'')+movement:controls.pad?'Controller connected':'Shopify skater');
+  touchPad.refresh(active&&host?.playing()===true);
   const meter=active&&host?.playing()?native!.player.balanceMeter:null;
   balance.hidden=!meter;
   if(meter){

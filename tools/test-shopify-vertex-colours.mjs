@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createServer} from 'vite';
+
+const server=await createServer({configFile:false,appType:'custom',logLevel:'silent',server:{middlewareMode:true}});
+try{
+ const {VertexColours}=await server.ssrLoadModule('/src/shopifySkate/vertexColours.ts');
+ const {ShopifyRenderProxy}=await server.ssrLoadModule('/src/shopifySkate/renderProxy.ts');
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute([.25,.25,.75,.25,.5,.5],2));
+ geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Uint16Array(12),4));
+ geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
+ geometry.morphAttributes.position=[new THREE.Float32BufferAttribute(new Float32Array(9),3)];
+ geometry.setIndex([0,1,2]);
+ const texture=new THREE.DataTexture(new Uint8Array([255,0,0,255,0,255,0,255,0,0,255,255,255,255,255,255]),2,2);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const material=new THREE.MeshStandardMaterial({map:texture,color:0xffffff});
+ const baker=new VertexColours(),first=baker.get(geometry,material),colour=first.geometry.attributes.color;
+ assert.equal(first.ready,true);assert.equal(colour.count,3);
+ assert.deepEqual(Array.from(colour.array),[1,0,0,0,1,0,.5,.5,.5],'albedo is filtered in linear space and stored on vertices');
+ assert.equal(geometry.getAttribute('color'),undefined,'native source geometry remains untouched');assert.equal(material.map,texture);
+ assert.equal(first.geometry.index,geometry.index);assert.equal(first.geometry.attributes.skinWeight,geometry.attributes.skinWeight);
+ assert.equal(first.geometry.morphAttributes.position,geometry.morphAttributes.position,'authored morphs are retained');
+ geometry.attributes.position.needsUpdate=true;
+ assert.equal(baker.get(geometry,material),first,'animation updates do not rebake static colours');
+ texture.offset.x=.5;texture.wrapS=THREE.RepeatWrapping;
+ const offset=baker.get(geometry,material);assert.notEqual(offset,first);assert.equal(offset.geometry.attributes.color.getY(0),1,'UV transform/wrap is baked');
+ const pending=new THREE.Texture(),pendingMaterial=new THREE.MeshStandardMaterial({map:pending});
+ assert.equal(baker.get(geometry,pendingMaterial).ready,false);
+ pending.image=texture.image;pending.needsUpdate=true;
+ assert.equal(baker.get(geometry,pendingMaterial).ready,true,'asynchronous source images complete the bake');
+ const shared=geometry.clone();shared.setIndex([0,1,2,0,2,1]);shared.clearGroups();shared.addGroup(0,3,0);shared.addGroup(3,3,1);
+ const red=new THREE.MeshStandardMaterial({color:0xff0000}),blue=new THREE.MeshStandardMaterial({color:0x0000ff});
+ const split=baker.get(shared,[red,blue]).geometry;
+ assert.equal(split.index,null);assert.equal(split.attributes.position.count,6,'material seams keep all triangles');
+ assert.equal(split.attributes.color.getX(0),1);assert.equal(split.attributes.color.getZ(3),1);
+ const root=new THREE.Group(),rig=new THREE.Group();rig.userData.vertexColourCharacter=true;root.add(rig);
+ const body=new THREE.Mesh(geometry,material);body.name='body';rig.add(body);
+ const proxy=new ShopifyRenderProxy({renderTypes:THREE,material:source=>source.clone()},root);proxy.sync(0);
+ const rendered=proxy.root.getObjectByName('body');
+ assert.equal(rendered.material.map,null);assert.equal(rendered.material.vertexColors,true);
+ assert.equal(rendered.material.color.getHex(),0xffffff);assert.equal(rendered.userData.inkFlags,6);
+ assert.equal(proxy.vertexColourMeshes,1);assert.equal(proxy.pendingColourMeshes,0);
+ assert.equal(rendered.geometry.attributes.position.array,geometry.attributes.position.array,'full authored geometry is shared');
+ console.log('PASS vertex colour albedo, linear filtering, UV transforms, async loading, material seams, skin/morph preservation and texture-free character proxy');
+}finally{await server.close();}

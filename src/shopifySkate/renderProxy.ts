@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {ShopifyHost} from './host';
+import {VertexColours} from './vertexColours';
 
 /** The archive and BoneMan use different Three versions. Share authored vertex
  * arrays and animated transforms, never renderer-owned objects or GPU caches. */
@@ -9,9 +10,12 @@ export class ShopifyRenderProxy {
   private geometries = new WeakMap<THREE.BufferGeometry,any>();
   private attributes = new WeakMap<object,{target:any;version:number}>();
   private textures = new WeakMap<THREE.Texture,{target:any;version:number}>();
-  private materials = [new WeakMap<THREE.Material,any>(),new WeakMap<THREE.Material,any>()];
+  private materials = Array.from({length:4},()=>new WeakMap<THREE.Material,any>());
+  private colours = new VertexColours();
   private skeletons = new WeakMap<THREE.Skeleton,any>();
   windMeshes = 0;
+  vertexColourMeshes = 0;
+  pendingColourMeshes = 0;
 
   constructor(private host:ShopifyHost,private source:THREE.Group){
     this.root=new host.renderTypes.Group();
@@ -80,12 +84,14 @@ export class ShopifyRenderProxy {
     return target;
   }
 
-  private material(source:THREE.Material,wind:boolean):any{
-    const cache=this.materials[Number(wind)];let target=cache.get(source);
+  private material(source:THREE.Material,wind:boolean,vertexColours:boolean):any{
+    const cache=this.materials[Number(wind)+Number(vertexColours)*2];let target=cache.get(source);
     if(!target){target=this.host.material(source,wind);cache.set(source,target);source.addEventListener('dispose',()=>target.dispose());}
     const value=source as THREE.MeshStandardMaterial;
-    if(value.color)target.color.copy(value.color);
-    const map=this.texture(value.map??null);
+    if(vertexColours)target.color.setRGB(1,1,1);
+    else if(value.color)target.color.copy(value.color);
+    target.vertexColors=vertexColours||value.vertexColors===true;
+    const map=vertexColours?null:this.texture(value.map??null);
     if(target.map!==map){target.map=map;target.needsUpdate=true;}
     for(const key of ['opacity','transparent','alphaTest','depthTest','depthWrite','side','blending','polygonOffset','polygonOffsetFactor','polygonOffsetUnits','visible'] as const)
       target[key]=source[key];
@@ -106,7 +112,7 @@ export class ShopifyRenderProxy {
 
   sync(wind:number):void{
     this.source.updateMatrixWorld(true);
-    const present=new Set<THREE.Object3D>();this.windMeshes=0;
+    const present=new Set<THREE.Object3D>();this.windMeshes=this.vertexColourMeshes=this.pendingColourMeshes=0;
     this.source.traverse(source=>{
       present.add(source);const target=this.object(source);
       if(source!==this.source&&source.parent){const parent=this.object(source.parent);if(target.parent!==parent)parent.add(target);}
@@ -114,11 +120,18 @@ export class ShopifyRenderProxy {
       if(source!==this.source)target.visible=source.visible;
       target.renderOrder=source.renderOrder;target.frustumCulled=source.frustumCulled;
       target.userData=source.userData;
+      // Mark descendants as well, so baked animation trails and discarded
+      // copies inherit the same colour/ink treatment when they leave the rig.
+      if(source.parent?.userData.vertexColourCharacter)source.userData.vertexColourCharacter=true;
       const mesh=source as THREE.Mesh;
       if(!mesh.isMesh)return;
       const cloth=/short|shirt|torso|tail|cloth/i.test(mesh.name);
-      target.geometry=this.geometry(mesh.geometry);
-      target.material=Array.isArray(mesh.material)?mesh.material.map(material=>this.material(material,cloth)):this.material(mesh.material,cloth);
+      const vertexColours=source.userData.vertexColourCharacter===true;
+      const painted=vertexColours?this.colours.get(mesh.geometry,mesh.material):null;
+      if(painted){this.vertexColourMeshes++;if(!painted.ready)this.pendingColourMeshes++;}
+      target.geometry=this.geometry(painted?.geometry??mesh.geometry);
+      target.material=Array.isArray(mesh.material)?mesh.material.map(material=>this.material(material,cloth,vertexColours)):this.material(mesh.material,cloth,vertexColours);
+      if(vertexColours){target.userData.inkCharacter=true;target.userData.inkWobble=false;target.userData.inkFlags=6;}
       target.castShadow=true;target.receiveShadow=false;
       if(cloth){target.userData.clothWind=wind;this.windMeshes++;}
       if(mesh.morphTargetInfluences){target.morphTargetInfluences=mesh.morphTargetInfluences;target.morphTargetDictionary=mesh.morphTargetDictionary;}

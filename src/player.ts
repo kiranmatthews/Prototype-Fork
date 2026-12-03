@@ -9909,10 +9909,10 @@ export class Player {
 
 
   /** Abandon Ship — the mounted air eject, and a vert air's board-throwing
-   * third release — is a course move. Park skating and competitions keep the
-   * rider on the board; a fresh X there stays an ordinary skate input. */
+   * third release — is a course move. Always-mounted parks and competitions
+   * keep the rider on the board; parks allowing walking retain the full suite. */
   private get boardAbandonAllowed(): boolean {
-    return this.runLevel?.skatepark !== true && !this.competitionMode;
+    return this.runLevel?.alwaysSkate !== true && !this.competitionMode;
   }
 
   private tickEmergencyBoardEject(dt: number, input: Input): boolean {
