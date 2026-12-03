@@ -6115,6 +6115,24 @@ export class Level {
     return this.grindRailList;
   }
 
+  /** Adopt an external map's exact collision surfaces and authored rails.
+   * Rendering stays with the importing scene; all normal player contact and
+   * grind queries still go through the shared level systems. */
+  addCollisionSurfaces(meshes: THREE.Mesh[], rails: Rail[]): void {
+    for (const mesh of meshes) {
+      this.root.add(mesh);
+      this.groundMeshes.push(mesh);
+      mesh.updateWorldMatrix(true, false);
+      if (mesh.userData.solidSides)
+        this.meshSideCollisions.add(mesh, () => this.groundMeshes.includes(mesh), mesh.userData.solidDynamic === true);
+    }
+    this.installGroundAcceleration(meshes);
+    this.rails.push(...rails);
+    this.crateRailsDirty = true;
+    this.rebuildCrateRails();
+    this.worldSurfaceBinding?.prepare();
+  }
+
   /** True if this rail is the top of a crate run rather than an authored bar. */
   isCrateRail(rail: Rail): boolean {
     return this.crateRunOf.has(rail);

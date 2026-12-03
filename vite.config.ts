@@ -4,13 +4,14 @@ import { siteEntries } from './tools/site-entries.mjs';
 import { toolDirectory } from './tools/tool-directory.mjs';
 import { ktxFormatPreferences } from './tools/ktx-format-preferences.mjs';
 import { localJakAudio } from './tools/local-jak-audio.mjs';
+import { shopifyBoneManBuild } from './tools/shopify-boneman-build.mjs';
 
 // Relative base so the build works both at a domain root and on a subpath
 // like GitHub Pages (https://<user>.github.io/<repo>/).
 export default defineConfig({
   base: './',
   cacheDir: '.motion-playtest-cache',
-  plugins: [ktxFormatPreferences(), toolDirectory(), releaseBuild(), localJakAudio()],
+  plugins: [ktxFormatPreferences(), toolDirectory(), releaseBuild(), localJakAudio(), shopifyBoneManBuild()],
   build: {
     target: 'es2022',
     rollupOptions: {

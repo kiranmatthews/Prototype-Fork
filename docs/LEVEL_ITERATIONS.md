@@ -15796,3 +15796,33 @@ Pages workflow.
 - Found while wiring the test in, and not part of this change: `tools/test-camera-fall-replay.mjs` fails on
   `main` ("real fatal falls lost their hold"), and at every commit tried back to 30 November (7986f8bf). Left
   as it is.
+
+## 3 December 2026 — BoneMan and PS4 controls in Shopify Skate
+
+Recovered queued brief → local playable: approximately 2 hours, including an
+environment restart and integration of the two renderer versions. Publication
+uses the existing GitHub Pages workflow from `main`.
+
+- Added shared DualShock/Gamepad input to the separate `/skate/` page, including
+  stick/deadzone handling, charged Cross jumps, Options/Cross menu navigation,
+  touchpad switching, Share respawn and disconnect/reconnect guards.
+- Added a saved **Use BoneMan** toggle and `player=boneman` links for the beach
+  and Atlantis. BoneMan uses the main game's player, rig, motion banks, fixed
+  physics and render interpolation. Portrait framing and touch action buttons
+  keep the character and controls usable on a phone-sized screen.
+- Imported Shopify's exact collision shapes and authored rail/coping paths.
+  Opt-in curved lip contacts retain the native balance, bail and exit behavior;
+  existing analytic halfpipes and movement tuning are preserved. Switching
+  in midair keeps the current checkpoint available for recovery.
+- A renderer-version bridge retains authored geometry and copies animated
+  transforms into Shopify's renderer. Its toon material includes the original
+  sunlight, outline and clothing-wind nodes. Static shared model, motion,
+  texture and sound assets remain local; networking and multiplayer stay off.
+- Production build and release-size validation passed at 990,785,475 bytes.
+  Focused input, rotated lip-contact, balance and world-surface checks passed.
+  Input checks include overlapping touch/keyboard/pad holds and release guards.
+  Browser checks covered both skaters, controller menus and jumps, three real
+  rails, three vert returns, three lip stalls/exits, respawn/checkpoint recovery,
+  Atlantis, touch controls and the separate main launch page. Review captures
+  remain outside the repository. Physical DualShock hardware and WebGPU were
+  not available for verification.

@@ -1955,6 +1955,7 @@ export class Player {
   /** The way into the pipe the stance was last set for (level): rolling back off the coping, the same end of the deck stays up. */
   private readonly dropInStanceIn = new THREE.Vector3(0, 0, -1);
   private lipPipe: Halfpipe | null = null;
+  private authoredLip: {center:THREE.Vector3;inward:THREE.Vector3} | null = null;
   private lipSide = 1; // sign of u at the stall (which coping)
   private lipTickT = 0;
   private lipCoolT = 0; // no instant re-catch right after dropping in
@@ -4967,7 +4968,7 @@ export class Player {
     this.railCand=null;this.grindRail=this.lastRail=null;
     this.naturalGrindRail=null;this.naturalGrindGrace=0;
     this.grindRun=null;this.grindCrate=this.crateFloor=null;
-    this.ropeObj=null;this.lipPipe=this.hangPipe=null;
+    this.ropeObj=null;this.lipPipe=this.hangPipe=null;this.authoredLip=null;
     this.wallPath=null;this.wallBox=null;this.lockedCoping=null;this.parkWallGlue=false;
     this.loopRide=null;this.sideView=null;this.sideLane=null;this.completedLoops.clear();
     for(const fruit of this.fruits)this.retireFruit(fruit);
@@ -5189,7 +5190,7 @@ export class Player {
     this.ropeBody.reset();
     this.ropeBodyRope = null;
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0;
     this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInSetup = null; this.dropInFlyPipe = null; this.dropInSetK = 0; this.dropInTipT = -1;
     this.dropInStancePose = this.dropInLeanPose = this.dropInCrouchPose = 0;
@@ -6057,7 +6058,7 @@ export class Player {
       this.slideTimer <= 0 &&
       !this.isBailing &&
       !this.teetering &&
-      this.lipPipe === null &&
+      (this.lipPipe === null && this.authoredLip === null) &&
       !this.wallriding
     ) {
       this.setTravelDir(this.travelDir);
@@ -6679,7 +6680,8 @@ export class Player {
           this.grounded && this.groundHit !== null && this.groundHit.normal.y < 0.9
             ? this.groundHit.halfpipe
             : undefined;
-        const stallApproach = wallPipe !== undefined && this.lipHeadOn(wallPipe);
+        const stallApproach = (wallPipe !== undefined && this.lipHeadOn(wallPipe)) ||
+          (this.grounded && this.groundHit !== null && this.groundHit.normal.y < .9 && this.authoredLipContact(this.groundHit) !== null);
         if (
           this.lipStallT <= 0 &&
           !this.loopRide &&
@@ -6904,7 +6906,7 @@ export class Player {
     this.vertAir = this.pipeHang = this.pipeEndFly = this.wallriding = false;
     this.rollOffT = this.flipTimer = this.flipT = this.spinTimer = 0;
     this.lipStallT = this.manualArmT = this.manualArmed = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.landingAlignPose = this.alignPose = this.slopePose = this.slopeRoll = this.wallridePose = 0;
     this.grabPhase = 'none';
     this.grabPose = 0;
@@ -9641,6 +9643,11 @@ export class Player {
         this.enterLipStall(hpNow);
         return;
       }
+      const authoredLip = this.authoredLipContact(crestHit, true);
+      if (authoredLip && this.lipCoolT <= 0 && this.rawInput.grindHeld) {
+        this.enterLipStall(null, authoredLip);
+        return;
+      }
       this.state = 'air';
       this.grounded = false;
       this.groundHit = meshCrest ? this.groundHit : hit;
@@ -9673,6 +9680,11 @@ export class Player {
       (this.lastTy > TUNING.vertLip || (this.lastTy > 0 && this.rideNormal.y < vertWallY)) &&
       hit.normal.y >= CONST.steepSnapNormal
     ) {
+      const authoredLip = this.authoredLipContact(previousGroundHit, true);
+      if (authoredLip && this.lipCoolT <= 0 && this.rawInput.grindHeld) {
+        this.enterLipStall(null, authoredLip);
+        return;
+      }
       this.state = 'air';
       this.grounded = false;
       this.groundHit = hit;
@@ -12828,6 +12840,30 @@ export class Player {
 
   // --------------------------------------------------------------- lip stall --
 
+  /** Imported transition meshes may supply their own curved coping instead
+   * of an analytic halfpipe. This opt-in affects the lip contact only; the
+   * authored triangle surface still owns every approach and landing. */
+  private authoredLipContact(hit:GroundHit|null,crest=false): {center:THREE.Vector3;inward:THREE.Vector3}|null {
+    const data=hit?.mesh?.userData;
+    if(!data?.authoredLipStalls||!data.vertCopings||!hit)return null;
+    let best=Infinity,result:null|{center:THREE.Vector3;inward:THREE.Vector3}=null;
+    for(const path of data.vertCopings as THREE.Vector3[][]){
+      const contact=copingPlane(path,this.pos,hit.normal);
+      if(!contact||contact.ended)continue;
+      const horizontal=Math.hypot(this.pos.x-contact.x,this.pos.z-contact.z),rise=contact.y-this.pos.y;
+      if(horizontal>(crest?1.25:4)||rise>(crest?1.5:5)||rise<-.4)continue;
+      const across=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
+      if(Math.abs(across)<Math.cos(THREE.MathUtils.degToRad(TUNING.lipAngle)))continue;
+      const score=horizontal*horizontal+rise*rise*.25;
+      if(score>=best)continue;best=score;
+      result={center:new THREE.Vector3(contact.x,contact.y,contact.z),inward:new THREE.Vector3(contact.nx,0,contact.nz)};
+    }
+    return result;
+  }
+
+  private get lipInwardX():number {return this.authoredLip?.inward.x??(this.lipPipe?.axis==='z'?-this.lipSide:0);}
+  private get lipInwardZ():number {return this.authoredLip?.inward.z??(this.lipPipe?.axis==='x'?-this.lipSide:0);}
+
   /** Which wall of a pipe a point is over: -1 / +1 along its cross axis. */
   private pipeSide(hp: Halfpipe, at: THREE.Vector3 = this.pos): 1 | -1 {
     return hp.crossCoord(at.x, at.z) < hp.cross ? -1 : 1;
@@ -12850,9 +12886,8 @@ export class Player {
   // refreshes lipMeterH/lipDispSign (25% hysteresis unless fresh, so a
   // drifting camera can't flicker the meter mid-stall).
   private lipAim(fresh: boolean): number {
-    const hp = this.lipPipe!;
-    const tipX = hp.axis === 'z' ? -this.lipSide : 0; // world dir of leaning INTO the pipe
-    const tipZ = hp.axis === 'z' ? 0 : -this.lipSide;
+    const tipX = this.lipInwardX; // world direction of leaning INTO the transition
+    const tipZ = this.lipInwardZ;
     const dotR = -tipX * this.camDir.z + tipZ * this.camDir.x; // tip . camera-right
     const dotF = tipX * this.camDir.x + tipZ * this.camDir.z; // tip . camera-forward
     const h = Math.abs(dotR);
@@ -12873,18 +12908,24 @@ export class Player {
   // Park on the coping, BALANCING: the needle (shared with the manual meter)
   // tips between the pipe below and the deck behind. Ride-side entry ONLY —
   // climb square holding Triangle through the crest; airs never catch it.
-  private enterLipStall(hp: Halfpipe): void {
+  private enterLipStall(hp: Halfpipe|null,authored: {center:THREE.Vector3;inward:THREE.Vector3}|null=null): void {
     this.dropInPerch = false;
-    const pr = hp.project(hp.crossCoord(this.pos.x, this.pos.z), this.pos.y);
-    this.lipSide = Math.sign(pr ? pr.u : hp.crossCoord(this.pos.x, this.pos.z) - hp.cross) || 1;
+    this.authoredLip=authored;
+    if(hp){
+      const pr = hp.project(hp.crossCoord(this.pos.x, this.pos.z), this.pos.y);
+      this.lipSide = Math.sign(pr ? pr.u : hp.crossCoord(this.pos.x, this.pos.z) - hp.cross) || 1;
+    }
     this.lipPipe = hp;
     this.lipStallT = TUNING.lipMaxTime;
     this.lipTickT = 0;
     // pin exactly on the lip point (stay wherever you are ALONG the pipe)
-    const lipCross = hp.cross + this.lipSide * hp.lipXOf(this.lipSide);
-    if (hp.axis === 'z') this.pos.x = lipCross;
-    else this.pos.z = lipCross;
-    this.pos.y = hp.lipYOf(this.lipSide);
+    if(authored)this.pos.copy(authored.center);
+    else if(hp){
+      const lipCross = hp.cross + this.lipSide * hp.lipXOf(this.lipSide);
+      if (hp.axis === 'z') this.pos.x = lipCross;
+      else this.pos.z = lipCross;
+      this.pos.y = hp.lipYOf(this.lipSide);
+    }
     this.state = 'ride';
     this.grounded = true;
     this.surfaceName = 'coping';
@@ -12912,13 +12953,13 @@ export class Player {
     // caught on a side-on line) it tips nothing until it has been let go. The
     // stall's own drift then settles back INTO the pipe.
     const heldAtStall = this.lipMeterH ? this.rawInput.moveX : this.rawInput.moveY;
-    this.sideOnBalanceLatch = hp.sideOn && Math.abs(heldAtStall) > 0.3 ? Math.sign(heldAtStall) : 0;
+    this.sideOnBalanceLatch = hp?.sideOn && Math.abs(heldAtStall) > 0.3 ? Math.sign(heldAtStall) : 0;
     this.rideNormal.set(0, 1, 0);
     // Either side input requests a tip stall. The physical board end that
     // arrived at the deck determines nose/tail; never turn it to fit a name.
     const rIn = this.rawInput;
     const noseYaw = this.visualYaw + this.deckYawOffset;
-    const noseOut = this.lipSide * (hp.axis === 'z' ? -Math.sin(noseYaw) : -Math.cos(noseYaw));
+    const noseOut = this.lipInwardX*Math.sin(noseYaw)+this.lipInwardZ*Math.cos(noseYaw);
     this.lipStyle =
       rIn.moveY < -0.4
         ? 'rock'
@@ -13015,7 +13056,7 @@ export class Player {
    * goes on as a roll off an edge).
    */
   private tryPipeDropIn(fromX: number, fromZ: number): boolean {
-    if (!this.grounded || this.state !== 'ride' || this.isBailing || this.lipPipe !== null ||
+    if (!this.grounded || this.state !== 'ride' || this.isBailing || (this.lipPipe !== null || this.authoredLip !== null) ||
         this.slideTimer > 0 || this.boardMountBlocked) return false;
     const deck = this.groundHit?.mesh?.userData.pipeDeck as { pipe: Halfpipe; side: 1 | -1 } | undefined;
     if (!deck?.pipe.sideOn) return false;
@@ -13073,7 +13114,7 @@ export class Player {
   private stepDropInSetup(input: Input): void {
     const D = SIDE_ON_DROP_IN;
     this.stepDropInFootArrival();
-    const deck = this.grounded && this.state === 'ride' && this.freeSkate && !this.isBailing && this.lipPipe === null
+    const deck = this.grounded && this.state === 'ride' && this.freeSkate && !this.isBailing && (this.lipPipe === null && this.authoredLip === null)
       ? this.groundHit?.mesh?.userData.pipeDeck as { pipe: Halfpipe; side: 1 | -1 } | undefined : undefined;
     if (!deck?.pipe.sideOn) { this.dropInSetup = null; this.dropInFlyPipe = null; this.dropInSetK = Math.max(0, this.dropInSetK - 0.1); return; }
     const hp = deck.pipe, side = deck.side;
@@ -13128,7 +13169,7 @@ export class Player {
    */
   private stepDropInFootArrival(): void {
     const D = SIDE_ON_DROP_IN;
-    if (!this.grounded || this.state !== 'ride' || this.freeSkate || this.isBailing || this.lipPipe !== null ||
+    if (!this.grounded || this.state !== 'ride' || this.freeSkate || this.isBailing || (this.lipPipe !== null || this.authoredLip !== null) ||
         this.slideTimer > 0 || this.crawling || this.boardMountBlocked) return;
     const deck = this.groundHit?.mesh?.userData.pipeDeck as { pipe: Halfpipe; side: 1 | -1 } | undefined;
     if (!deck?.pipe.sideOn) return;
@@ -13203,7 +13244,7 @@ export class Player {
     this.dropInPerch = this.dropInPerchFromFoot = false;
     this.dropInTipT = -1;
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0.5;
     if (!hp) return;
     if (fromFoot) {
@@ -13256,7 +13297,7 @@ export class Player {
     this.dropInPerch = this.dropInPerchFromFoot = false;
     this.dropInTipT = -1;
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     if (hp) this.seatPipeDropIn(hp, side, this.dropInPerchSpeed, true);
   }
 
@@ -13499,6 +13540,7 @@ export class Player {
   // two pipes sharing the lip line.) Tipping out the "back" there is not a
   // bail: you fall into the OTHER pipe and ride it out.
   private pipeBehindLip(level: Level): Halfpipe | null {
+    if(this.authoredLip)return null;
     const hp = this.lipPipe!;
     const px = this.pos.x + (hp.axis === 'z' ? this.lipSide * 0.9 : 0);
     const pz = this.pos.z + (hp.axis === 'z' ? 0 : this.lipSide * 0.9);
@@ -13520,7 +13562,9 @@ export class Player {
     this.rememberBalance(this.lipDispSign);
     const hp = this.lipPipe!;
     const out = this.lipSide; // away from the pipe centre
-    if (hp.axis === 'z') {
+    if(this.authoredLip){
+      this.axisF.copy(this.authoredLip.inward).negate();this.pos.addScaledVector(this.axisF,.9);
+    } else if (hp.axis === 'z') {
       this.pos.x += out * 0.9;
       this.axisF.set(out, 0, 0);
     } else {
@@ -13528,9 +13572,9 @@ export class Player {
       this.axisF.set(0, 0, out);
     }
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
-    this.pos.y = hp.lipYOf(out) + 0.1;
+    this.pos.y = (this.authoredLip?.center.y??hp.lipYOf(out)) + 0.1;
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0.5;
     this.balance = 0;
     this.balanceCritT = 0;
@@ -13549,7 +13593,9 @@ export class Player {
   private lipBail(): void {
     const hp = this.lipPipe!;
     const out = this.lipSide; // away from the pipe centre
-    if (hp.axis === 'z') {
+    if(this.authoredLip){
+      this.axisF.copy(this.authoredLip.inward).negate();this.pos.addScaledVector(this.axisF,.7);
+    } else if (hp.axis === 'z') {
       this.pos.x += out * 0.7;
       this.axisF.set(out, 0, 0);
     } else {
@@ -13558,7 +13604,7 @@ export class Player {
     }
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0.5;
     this.balance = 0; // the needle is done — a stuck crit flag flails the arms forever
     this.balanceCritT = 0;
@@ -13577,14 +13623,13 @@ export class Player {
   private lipDrop(jumped: boolean, hp: Halfpipe = this.lipPipe!): void {
     this.rememberBalance(this.lipDispSign);
     // toward the target pipe's centre along its cross axis
-    const inward = Math.sign(hp.cross - hp.crossCoord(this.pos.x, this.pos.z)) || 1;
-    if (hp.axis === 'z') this.pos.x += inward * 0.6;
-    else this.pos.z += inward * 0.6;
-    const ix = hp.axis === 'z' ? inward : 0;
-    const iz = hp.axis === 'z' ? 0 : inward;
+    const inward = this.authoredLip?1:Math.sign(hp.cross - hp.crossCoord(this.pos.x, this.pos.z)) || 1;
+    const ix = this.authoredLip?.inward.x??(hp.axis === 'z' ? inward : 0);
+    const iz = this.authoredLip?.inward.z??(hp.axis === 'z' ? 0 : inward);
+    this.pos.x+=ix*.6;this.pos.z+=iz*.6;
     const ridesOn = this.axisF.x * ix + this.axisF.z * iz > 0; // continuing the climb direction
     this.axisF.set(ix, 0, iz);
-    this.pos.y = hp.lipYOf(-inward) - 0.3;
+    this.pos.y = (this.authoredLip?.center.y??hp.lipYOf(-inward)) - 0.3;
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     if (!ridesOn) {
       const oldStance = this.stance;
@@ -13595,7 +13640,7 @@ export class Player {
     this.speed = 4;
     this.lipStallT = 0;
     this.lipCoolT = 0.5;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.balance = 0; // see lipBail: never leak a pegged needle out of the stall
     this.balanceCritT = 0;
     this.pipeRideT = 0.2; // dropping in: a re-crest is a pipe hang
@@ -13701,7 +13746,7 @@ export class Player {
     this.balanceVel = 0;
     this.balanceCritT = 0;
     this.lipStallT = 0;
-    this.lipPipe = null;
+    this.lipPipe = null; this.authoredLip = null;
     this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInSetup = null; this.dropInTipT = -1;
     this.lipCoolT = Math.max(this.lipCoolT, 0.5);
     this.wallriding = false;
@@ -15855,7 +15900,7 @@ export class Player {
         this.rollOffT = 0;
         this.vertGravT = 0;
         this.lipStallT = 0;
-        this.lipPipe = null;
+        this.lipPipe = null; this.authoredLip = null;
         this.boardOllieAir = false;
         this.emergencyEjectCharging = false;
         this.emergencyEjectChargeT = 0;
@@ -26257,9 +26302,9 @@ export class Player {
     // back). The stall faces the deck, so that axis is (nearly) the facing —
     // project it and ride the same eased pitch channel the manual uses.
     let stallLean = 0;
-    if (this.lipStallT > 0 && this.lipPipe) {
-      const tipX = this.lipPipe.axis === 'z' ? -this.lipSide : 0;
-      const tipZ = this.lipPipe.axis === 'z' ? 0 : -this.lipSide;
+    if (this.lipStallT > 0 && (this.lipPipe||this.authoredLip)) {
+      const tipX = this.lipInwardX;
+      const tipZ = this.lipInwardZ;
       stallLean = (tipX * this.axisF.x + tipZ * this.axisF.z) * this.balance * 0.65;
     }
     const manualTarget =
@@ -26865,6 +26910,7 @@ export class Player {
       const droppingIn=this.dropInOwnsRide||this.dropInT>=0;
       const copingPipe=droppingIn ? undefined : this.lipPipe ?? (this.grounded && (input.grindHeld||input.jumpHeld) ? this.groundHit?.halfpipe : undefined);
       let coping: {center:THREE.Vector3;normal:THREE.Vector3}|undefined;
+      if(this.authoredLip&&this.lipStallT>0)coping={center:this.authoredLip.center.clone().add(new THREE.Vector3(0,.05,0)),normal:this.authoredLip.inward.clone().negate()};
       const copingSide=copingPipe?this.pipeSide(copingPipe):1;
       if(copingPipe && !copingPipe.isOpen(copingSide) && this.pos.y>copingPipe.lipYOf(copingSide)-1.8){
         const side=copingSide;
