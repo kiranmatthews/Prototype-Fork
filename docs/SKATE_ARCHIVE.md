@@ -44,3 +44,22 @@ character selection, visible rider and board, advancing simulation, movement,
 Escape/menu/Play navigation, local assets and an error-free browser console.
 Check the root BONEMAN page independently at MAX/native resolution and confirm
 its `Codex/sol fork` build stamp. Review captures are kept outside the repository.
+
+## Current-source audit — 2026-12-03
+
+Re-fetched the original page and all 182 previously captured assets. Every asset
+was byte-identical; the HTML differed only in its anonymous CSRF metadata. A
+syntax-tree scan of module imports and asset strings, plus HTML/CSS references
+and all 43 GLBs, found one omitted resource: `social-share-BTyKkrTx.mp4`, the
+16.73-second video referenced by the page's social-sharing metadata. The video
+is now included. It is not an in-game cutscene or a gameplay dependency.
+
+All 50 captured audio/video containers passed media validation. The GLBs have
+no uncaptured external buffers or images. `threejs-timeline.json` is the optional
+Three.js inspector's export filename, not a missing downloaded resource.
+
+The preserved set now contains 183 source assets. The playable copy continues
+to exclude only the separately identified analytics/bootstrap and commerce-replay
+files (`Dux`, `gameAnalytics`, and `peak-frames`), with networking disabled as
+described above. The combined release, including the video, is 990,672,600 bytes
+within the existing 1,000,000,000-byte Pages budget.

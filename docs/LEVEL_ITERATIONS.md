@@ -15726,3 +15726,22 @@ subdirectory build was playable earlier. Pages deployment: automatic from `main`
   WebGPU/HDR and a complete quest playthrough remain unverified.
 - The built BONEMAN root reached its launch menu at native 1280×800 with the
   `Codex/sol fork` build stamp and no browser, console or HTTP errors.
+
+## 3 December 2026 — Recheck the current Shopify Skate capture
+
+Prompt → playable correction: approximately 12 minutes from the follow-up audit
+request to a validated build containing the omitted media. Pages deployment:
+automatic from `main`.
+
+- Compared the current Shopify HTML and all 182 previously captured assets:
+  assets match byte for byte; only anonymous CSRF metadata differs in the HTML.
+- Audited parsed JavaScript imports/asset references, HTML/CSS references, all
+  43 GLBs and audio/video containers. Recovered the 4,813,840-byte social-preview
+  MP4 referenced in the HTML metadata. No gameplay module or model dependency
+  was missing; the inspector's timeline JSON name is an export target.
+- Added the MP4 to `public/skate/assets/` and documented the audit. Kept the
+  excluded networking, analytics and commerce-statistics systems disabled.
+- Media validation passed for all 50 audio/video files. Production build and
+  release-size check passed at 990,672,600 bytes. The first public release's
+  gameplay, movement and menu routing worked, and the live BONEMAN root reached
+  its launch menu at MAX/native with the expected build stamp and no errors.
