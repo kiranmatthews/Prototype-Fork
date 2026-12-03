@@ -15745,3 +15745,21 @@ automatic from `main`.
   release-size check passed at 990,672,600 bytes. The first public release's
   gameplay, movement and menu routing worked, and the live BONEMAN root reached
   its launch menu at MAX/native with the expected build stamp and no errors.
+
+## 3 December 2026 — Direct Atlantis test link
+
+Prompt → local playable: approximately 5 minutes. Published through the existing
+GitHub Pages workflow from `main`.
+
+- Added `/Prototype-Fork/skate/?webgl=true&level=atlantis` as an optional starting
+  level. It loads the existing Atlantis scene and uses its original spawn;
+  it does not mark quests or challenges complete or write a saved unlock.
+- The regular link starts at the beach with normal progression. Atlantis's
+  return portal and Escape/menu/Play navigation keep working.
+- `npm run build` and `npm run check:release` passed at 990,672,802 bytes.
+  All 184 Skate files match their production copies. Chromium at native
+  1280×800/DPR 1 passed fresh-save Atlantis startup, visible rider/board,
+  keyboard movement, menu/Play, the return portal, and a return to the regular
+  beach link with zero completed quests/challenges. No browser or console
+  errors, missing assets, external requests or WebSockets. Review captures
+  and browser reports remain outside the repository.

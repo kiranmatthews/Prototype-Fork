@@ -2,6 +2,12 @@
 
 Play: <https://kiranmatthews.github.io/Prototype-Fork/skate/?webgl=true>
 
+Start directly in Atlantis:
+<https://kiranmatthews.github.io/Prototype-Fork/skate/?webgl=true&level=atlantis>
+This optional test link loads Atlantis and uses its original spawn. It does not
+complete quests or modify saved unlocks. The regular link still starts at the
+beach with normal progression, and Atlantis's return portal remains available.
+
 The preserved client lives in `public/skate/`. Vite copies this directory into
 `dist/skate/`, and the existing Pages workflow publishes it alongside BONEMAN.
 The BONEMAN entry page, gameplay code and deployment workflow are unchanged.

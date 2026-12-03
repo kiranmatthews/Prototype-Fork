@@ -5256,7 +5256,10 @@ var yu = {
   Tu = [0, 0, 0],
   Eu = (e) => (e === `atlantis` ? wu : Tu),
   Du = (e) => (e < wu[0] / 2 ? `atlantis` : Cu),
-  Ou = Cu,
+  // The optional test link selects the starting level without changing saves.
+  Ou = new URLSearchParams(window.location.search).get(`level`) === `atlantis`
+    ? `atlantis`
+    : Cu,
   ku = i(() => ({ level: Ou })),
   Au = Ou;
 ku.subscribe((e) => (Au = e.level));
