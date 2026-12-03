@@ -15700,3 +15700,29 @@ Checks:
   estimated contacts, New by its solved ones). No console errors and no failed requests.
 - The live lab was checked before any change (Classic and New both ran) at phone, tablet and laptop sizes: the
   switch is on screen at all of them.
+
+## 3 December 2026 — Separate playable BFCM Skate page
+
+Prompt → local playable: approximately 45 minutes from the Pages request to the
+validated integrated build, including the GitHub sign-in wait; the standalone
+subdirectory build was playable earlier. Pages deployment: automatic from `main`.
+
+- Added the preserved Shopify BFCM Skate client and its captured assets under
+  `public/skate/`, served at `/Prototype-Fork/skate/?webgl=true`. Documented its
+  source, renderer choice, browser saves and preservation changes in
+  `docs/SKATE_ARCHIVE.md`.
+- Kept assets and menu/Play history inside the new directory. Multiplayer,
+  analytics startup and commerce-data playback stay disabled; the local-asset
+  guard and CSP travel with the game. The WebGL warmup fix preserves the visible
+  rider and board. BONEMAN's entry page, gameplay source and workflow are unchanged.
+- Production build and release-size check passed: 985,858,760 bytes of the
+  1,000,000,000-byte budget. All 183 skate files (45,337,332 bytes) are identical
+  between `public/skate/` and the built output.
+- Chromium WebGL smoke test at native 1280×800/DPR 1 passed character selection,
+  visible rider/board, advancing simulation and real keyboard movement, plus
+  Escape/menu/Play routing. It loaded 108 local resources with no missing assets,
+  JavaScript errors, console errors, external requests or WebSocket connections.
+  Screenshots and detailed results remain outside the repository. Hardware
+  WebGPU/HDR and a complete quest playthrough remain unverified.
+- The built BONEMAN root reached its launch menu at native 1280×800 with the
+  `Codex/sol fork` build stamp and no browser, console or HTTP errors.

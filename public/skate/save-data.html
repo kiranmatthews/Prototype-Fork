@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Skate save backup</title>
+<style>body{font:18px system-ui;max-width:700px;margin:60px auto;padding:20px;background:#152023;color:#f5f1e6}button,input{font:inherit;margin:12px 0;padding:10px}a{color:#b6f68d}</style>
+<h1>Skate save backup</h1><p>Export your progress from this browser and port. Import merges game save keys from a previous export. It overwrites matching game keys.</p>
+<button id="export">Export save</button><p><label>Choose a saved JSON file <input id="file" type="file" accept="application/json"></label></p><button id="import">Import selected save</button><p id="status" role="status"></p><a href="./">Return to the game</a>
+<script>
+const allowed=k=>/^(skate\.quest\.|skate\.challenges$|skate\.best\.|skate\.outfit)/.test(k);
+document.getElementById('export').onclick=()=>{const data={format:'skate-private-save-v1',values:{}};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(allowed(k))data.values[k]=localStorage.getItem(k)}const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=u;a.download='skate-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+document.getElementById('import').onclick=async()=>{const status=document.getElementById('status');try{const file=document.getElementById('file').files[0];if(!file)throw Error('Choose a file first.');if(file.size>1000000)throw Error('File is too large.');const data=JSON.parse(await file.text());if(data.format!=='skate-private-save-v1'||!data.values||typeof data.values!=='object')throw Error('Not a skate save export.');const entries=Object.entries(data.values);if(entries.some(([k,v])=>!allowed(k)||typeof v!=='string'))throw Error('Invalid save keys.');for(const[k,v]of entries)localStorage.setItem(k,v);status.textContent=`Imported ${entries.length} game save keys. Reload the game.`}catch(e){status.textContent=e.message}};
+</script>
