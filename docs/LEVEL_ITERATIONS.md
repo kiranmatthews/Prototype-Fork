@@ -16002,6 +16002,70 @@ The completed stop, carve and clothing wind changes were playable locally about 
 - Combine steering with speed and measured turn rate. The hips move into the carve and sink through the crouch while two-bone inverse kinematics keeps the shoes on the deck. [Shopify’s animation breakdown](https://x.com/pushmatrix/status/2128134437288484875)
 - Weight the tank top and denim hems for Shopify’s outfit shader. The tank shares a mesh with the ribs, so its red vertex colours identify the fabric. The ribs, shoulder straps and waistband stay pinned. Rolling speed and switch stance drive the flutter. A rope catches the rider’s approach, swings under the trucks and takes an impulse when he pops off. The grind path follows the same spring as the drawn cable. [Shopify’s wind and rope breakdown](https://x.com/pushmatrix/status/2128134439817376060)
 
+## 4 December 2026 — The camera fall replay: the take goes another way, and the camera still holds
+
+Brief → the test passing for a stated reason: about 24 minutes (the failure reproduced and read frame by frame
+in 4, bisected by 17). About 40 minutes to the whole `check:camera-speed` group passing, with the older trees
+and the deliberate faults below checked on the way. A test and this log only: nothing under `src/` changed, so
+there is nothing new to play. `main` moved meanwhile (`6c286fda`, the Shopify chase camera); the change was
+replayed on top of it and the test, the group and the build were run again there, with the take's path
+unchanged. It waits on its own branch (`claude/beautiful-galileo-jkece1`, a fast-forward of `main`) for the
+owner's word to publish.
+
+- **Which it was.** The recorded take flies a different path under the current movement. The camera does not
+  follow a fatal fall, and no game code was changed to make the test pass.
+- **What failed.** `tools/test-camera-fall-replay.mjs` asked for a held shot in all of the last 40 airborne
+  frames before each death of the recorded Slipstream take. The first of today's four deaths (frame 3449) had
+  20 of them live; the other three had none.
+- **What those 20 frames are.** A standing jump on foot off the lip of the deck that receives the Sun Gate leap,
+  taken at 172.36 m. He rises to 175.21, is back at the lip 39 frames later, and 20 frames after that is dead in
+  the Sun Gate's "lethal open water" volume at 157.41, 14.95 m under the lip. The other three deaths fall 226 to
+  236 m to the kill plane. The 20 live frames are the part of the jump at or above its take-off. The hold comes
+  on the first frame under the lip and stays to the death. That is the hold's own rule: a jump over a gap is not
+  frozen for having nothing under it (`tools/test-camera-rig.mjs`, "returning jump above its takeoff was held",
+  in the same check group). In all four deaths the shot is held on every frame more than 0.2 m under the
+  take-off (the hold's allowance for sole height), from the first one: 20, 293, 303 and 281 frames.
+- **Since when, and why.** Bisected over the 228 commits from 10 November (`5253b6d4`, the last change to the
+  test, passes) to 30 November (`7986f8bf`, fails). The first failing commit is `14392bd0`, 24 November 04:58
+  UTC, "Side Pipe Lab: act on the owner's playtest notes"; its parent `f338f261` passes. What matters in it is
+  the shared ledge rule: from the ground a lip is caught only when it stands above his reach (2.55 m), so a wall
+  walked into is a bump. At frame 351 of the take, on the temple climb, the older controller made a grounded
+  catch and mantled. From `14392bd0` he bumps, and the jump release five frames later is a jump. Before, the
+  take never got past the temple's first flight of ledges and fell from it ten times, 195 to 208 m each, every
+  one a full window. Since, it climbs out, rides the aqueduct, takes the Sun Gate at 30.5 m/s, catches the far
+  lip out of the air, mantles, stands there for eleven seconds and jumps off the side into the pit. Then it
+  falls from the aqueduct to the kill plane: four times on 24 November, three times now.
+- **Not the camera.** `src/cameraRig.ts` is byte for byte the same from 10 November to today.
+  `Player.cameraLandingAhead` and `cameraCanRecoverFall` are the same but for a park-only gravity term taken
+  out on 30 November (`99c836aa`). The forecast sees nothing in that fall: it is not asked above the lip, and
+  it finds no landing on any of the 20 frames under it.
+- **What changed, in the test only.** The window is still the last 40 airborne frames before a death, but only
+  those more than half a metre under the height the flight left, which is where the rig's contract first asks
+  for a hold. The test keeps its own record of that height, so a hold whose departure height sank with the body
+  still fails. A pit close under the course gives a shorter window, checked from the lip down (19 frames for the
+  first death); a deep fall gives all 40, as before. The count asks for at least four fatal falls, three of them
+  deep; it asked for four, each of 40 frames. Two controlled fatal falls on the real player now stand beside the
+  controlled lower catches, so both shapes stay covered wherever the take goes next: a board air into the void
+  (92 frames under its take-off, all held, a full window) and a jump on foot over a pit 15 m down (38 frames
+  above its take-off, none held; 19 under it, all held).
+- **That it protects what it did.** Run on older trees, the new file gives the old file's verdicts where the old
+  file passed: ten deaths, ten windows of 40, none missed, on 10 November and on `f338f261`. On `14392bd0` and
+  on 30 November it gives 19 frames and four windows of 40, none missed. Twelve deliberate faults put into the
+  hold or the forecast as the modules load (no file under `src/` edited) are each caught: a hold that never
+  comes; one that comes 6 m late; one that lets go 25 m above the kill plane; one that lets go for a metre, 8 m
+  under the lip; a forecast that always finds a landing; a forecast that finds a floor in the void; a departure
+  height that sinks with the body; two holds above the take-off; and three aimed at the controlled falls, one
+  for each of their assertions. The hold that lets go for a metre passes the old file on `f338f261`: 40 frames
+  at the bottom of a deep fall never looked there. A thirteenth fault, the departure height sinking to a metre
+  above the body, leaves every decision in these runs as it was, and passes.
+- **Checks.** `node tools/test-camera-fall-replay.mjs` passes. `npm run check:camera-speed` passes as a whole,
+  all eight tests. `npm run build` passes and the release is 990,924,882 bytes. All of these were run again on
+  top of `6c286fda`.
+- **Left as it is.** The take. It no longer flies the route it was recorded on (four deaths when recorded in
+  October, ten by 10 November, four now) and it will move again with the controller. If it comes to cover fewer
+  than four fatal falls, or fewer than three deep ones, the count assertion says so by name. The notes of this
+  failure in the entries of 25, 26 and 29 November and of 4 December are this one.
+
 ## 2026-12-06 — Shopify Skate fills an iPhone Home Screen, and touch buttons survive a turn
 
 Published 64 minutes after the request and live on GitHub Pages four minutes later. A first version worked in the built page after 28 minutes and was still being checked when a report from an iPhone Duo arrived: a black bar on the right in landscape, and the face buttons missing their targets there. That report was of the old page, and it changed the fill.
