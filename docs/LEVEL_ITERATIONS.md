@@ -15859,3 +15859,23 @@ existing GitHub Pages workflow; the separate `/skate/` route is retained.
   published player (`9fb11f6`): palm error 0.116056 m versus a 0.05 m limit.
   Its preceding on-foot wall-kick cases pass. This update does not change that
   pose or movement tuning. Review captures remain outside the repository.
+
+## 4 December 2026 — Smoother BoneMan skating on Shopify terrain
+
+About 25 minutes from the brief to a locally verified playable build.
+
+- Replayed the same beach coast with both riders. BoneMan's 60 Hz simulation
+  was drawing from the last 50 Hz Shopify tick. At a simulated 120 Hz that
+  held the character still on 31 of 54 moving frames. Measuring two BoneMan
+  steps as one Shopify step also sent a false speed spike to the camera.
+- Use Shopify's per-frame clock fraction and the last two complete BoneMan
+  poses. The rider and chase camera now sample the same position. Coasting at
+  30, 60, 120 and uneven frame rates reached the same point after 30 physics
+  steps, with zero held frames or measured camera-target offset.
+- Use Shopify's centre and four wheel probes for mounted contact. At the beach
+  plaza wall, the old mesh shading normal tilted 46.58° from the almost-flat
+  top face. The wheel estimate differed by 0.25°. During a 5.84 m coast across
+  ten triangles the board stayed grounded and within 0.52° of the surface.
+- Checked three rail grinds, three vert launches and returns, three coping
+  stalls and exits, jumping, respawn and checkpoint recovery on the beach.
+  Verified on-foot movement and mounting on Atlantis at a phone viewport.

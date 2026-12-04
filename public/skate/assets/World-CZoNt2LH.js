@@ -27,6 +27,25 @@ import {On as boneManMenu, F as boneManInk} from './VirtualShadows-CWvR-76C.js';
 // outline MRT and cloth-wind node. The original game remains the default.
 export const boneManHost = {
   version: 1, fixedStep: bp, bodyOffset: oJ,
+  frameAlpha: () => Sp.alpha,
+  createWheelSampler() {
+    const controller = window.sim.ctrl;
+    // Use Shopify's centre and four wheel rays, including its world filters.
+    // Supply BoneMan's heading without changing the other rider's state.
+    const probe = {heading: Q.forward, castProbe: controller.castProbe.bind(controller)};
+    const readGround = controller.probeGround.bind(probe);
+    return (point, face, heading, collider) => {
+      const up = new Q(face.x, face.y, -face.z);
+      const forward = new Q(heading.x, heading.y, -heading.z);
+      probe.heading = Math.abs(forward.dot(up)) > .9999 ? Q.up : forward;
+      const hit = readGround(new Q(point.x, point.y, -point.z), up);
+      // At a deck edge another collider can lie under the probe. Only the
+      // actual support face supplies the centre. An open edge stays open.
+      if (hit.found && hit.collider === collider && Math.abs(hit.distance) < .05)
+        face.set(hit.normal.x, hit.normal.y, -hit.normal.z);
+      return face;
+    };
+  },
   renderTypes: {
     Group: boneManThree.qt, Bone: boneManThree.C, Skeleton: boneManThree.ca,
     Mesh: boneManThree.ar, SkinnedMesh: boneManThree.ua, InstancedMesh: boneManThree.sn,

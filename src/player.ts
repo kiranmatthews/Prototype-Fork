@@ -9555,21 +9555,22 @@ export class Player {
       VERT_RAY_D.copy(this.rideNormal).negate();
       this.raycaster.set(VERT_RAY_O, VERT_RAY_D);
       this.raycaster.far = 1.5;
-      const compatible = (h: THREE.Intersection): boolean => !!h.face &&
-        h.object.userData.vert === true && meshContactNormal(h).dot(this.rideNormal) > 0.25;
       // Editor mesh chunks are one physical surface. At their shared edges
       // continue the normal feeler into the next chunk before trying world-down.
-      const contact = (mesh.userData.authoredVertMesh
+      const contacts = mesh.userData.authoredVertMesh
         ? this.raycaster.intersectObjects(level.groundMeshes, false)
-        : this.raycaster.intersectObject(mesh, false)).find(compatible);
-      if (contact?.face) {
-        const normal = meshContactNormal(contact);
+        : this.raycaster.intersectObject(mesh, false);
+      for (const contact of contacts) {
+        if (!contact.face || contact.object.userData.vert !== true) continue;
+        const normal = meshContactNormal(contact, this.axisF);
+        if (normal.dot(this.rideNormal) <= 0.25) continue;
         if (normal.y >= 0 && contact.point.distanceTo(this.pos) < 0.7) {
           this.pos.copy(contact.point);
           const support = contact.object;
           hit = { y: contact.point.y, normal, name: support.name, vert: support.userData.vert, gravityTrack:support.userData.gravityTrack===true, skateCamera:support.userData.skateCamera===true, mesh: support };
           this.rideNormal.copy(normal);
         }
+        break;
       }
     }
     if (!hit) hit = this.queryGround(level);
@@ -22230,7 +22231,7 @@ export class Player {
     // the faceted triangle normal — no seams, no wrong-way winding.
     const normal = hp
       ? hp.normalAt(hp.pointToU(hit.point.x, hit.point.z), new THREE.Vector3())
-      : meshContactNormal(hit);
+      : meshContactNormal(hit, this.freeSkate ? this.axisF : undefined);
     const structuralName =
       (hit.object.userData.surfaceName as string | undefined) ??
       hit.object.name;

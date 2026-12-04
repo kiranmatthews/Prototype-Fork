@@ -1,8 +1,12 @@
+import type {Vector3} from 'three';
+
 /** The archived renderer exposes a deliberately narrow, versioned adapter.
  * Its Three/Rapier build is independent from the main game's Three build. */
 export interface ShopifyHost {
   version: number;
   fixedStep: number;
+  frameAlpha(): number;
+  createWheelSampler(): (point: Vector3, face: Vector3, heading: Vector3, collider: number) => Vector3;
   bodyOffset: number;
   playing(): boolean;
   mode(): string;

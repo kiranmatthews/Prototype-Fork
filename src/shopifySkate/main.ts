@@ -127,7 +127,11 @@ async function attach():Promise<void>{
     controls.mergeTouch(host!.touch());
     read(dt);
   };
-  sim.update=(...args:any[])=>{update(...args);native?.frame();};
+  sim.update=(dt:number, position:any, rotation:any)=>{
+    if (!native?.active) return update(dt, position, rotation);
+    native.frame(controls.input, host!.frameAlpha());
+    return update(dt, native.cameraBody, native.cameraRotation);
+  };
   sim.teleported=(...args:any[])=>{teleport(...args);native?.teleport(args[0]);};
   const freeCamera=sim.cam.free,freeUpdate=freeCamera.update.bind(freeCamera);
   const cameraPivot=sim.cam.arm.lookPoint.clone(),cameraDirection=cameraPivot.clone(),cameraPosition=cameraPivot.clone();

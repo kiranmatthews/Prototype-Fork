@@ -3,6 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {checkShopifyMap} from './shopify-map-browser-checks.mjs';
+import {checkShopifyRolling} from './shopify-rolling-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -94,12 +95,30 @@ await run('controller',base+'skate/?webgl=true',async(page,wait)=>{
  report.map=await checkShopifyMap(page);console.log('Real map rails, vert, lips, jump and respawn passed');
 });
 
+await run('rolling',base+'skate/?webgl=true&player=boneman',async(page)=>{
+ await page.waitForFunction(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.steps>30,
+  null,{timeout:process.env.SOFTWARE_GL?360000:180000});
+ report.rolling=await checkShopifyRolling(page);
+ console.log('Matched rolling, camera and wheel contact', JSON.stringify(report.rolling));
+ report.map=await checkShopifyMap(page);
+ console.log('Real rails, vert, lips, jump and respawn passed');
+});
+
 await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.diagnostics.steps>20);
  const state=await page.evaluate(()=>shopifyBoneMan.native.diagnostics);
  assert.equal(state.level,'atlantis');assert.ok(state.colliders>100&&state.rails>10);assert.ok(state.position.every(Number.isFinite));
  console.log('Atlantis map',JSON.stringify({pos:state.position,colliders:state.colliders,rails:state.rails,verts:state.vertMeshes}));
- await page.keyboard.down('w');await wait(()=>Math.abs(shopifyBoneMan.native.player.speed)>2);await page.keyboard.up('w');
+ await page.keyboard.down('w');
+ await wait(()=>Math.abs(shopifyBoneMan.native.player.speed)>2);
+ await page.keyboard.down('Space');
+ await wait(()=>shopifyBoneMan.native.player.boardRolling&&shopifyBoneMan.native.player.grounded);
+ const mounted=await page.evaluate(()=>shopifyBoneMan.native.player.pos.toArray());
+ await wait(start=>{
+  const p=shopifyBoneMan.native.player;
+  return p.boardRolling&&p.grounded&&Math.hypot(p.pos.x-start[0],p.pos.z-start[2])>1;
+ },mounted);
+ await page.keyboard.up('Space');await page.keyboard.up('w');
  await page.evaluate(()=>shopifyBoneMan.setMode(false));await wait(()=>rider.root.visible&&!shopifyBoneMan.native.active);
  await page.evaluate(()=>shopifyBoneMan.setMode(true));await wait(()=>shopifyBoneMan.native.active&&!rider.root.visible);
 },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});

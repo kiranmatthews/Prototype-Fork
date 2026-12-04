@@ -123,14 +123,23 @@ colour-map sampling. Source textures still load for that CPU conversion;
 native-game assets are unchanged. Geometry, skinning and morphs are retained,
 including duplicated seam references where material colours differ. Character
 meshes explicitly write Shopify's surface-ID and ink buffers for outlines.
-Portrait views use additional follow distance. The adapter commits and
-interpolates the same render poses as the main game before copying the rig.
+Portrait views use additional follow distance. Shopify advances Rapier at 50 Hz
+and supplies the fraction of that interval for each draw. BoneMan uses both to
+advance his 60 Hz simulation once per tick. The visible rig and follow camera
+sample the same interpolated pose on every draw. Camera speed comes from the
+distance travelled in one BoneMan tick, including when two ticks fall inside
+one Shopify physics update.
 The original touch stick and crouch gesture remain held across controller polls;
 releases belong to the combined touch/keyboard/pad input, with neutral guards
 after menus, focus changes and disconnects.
 
 Collision comes from Shopify's live Rapier shapes. Rails and copings come from
 its authored paths, with the simulation's Z-axis conversion applied once. The
+board uses Shopify's centre and four wheel probes to find the slope under it.
+This matters at a plaza wall where the normal interpolated across the mesh
+leans about 47° away from the floor. The centre contact still determines the
+board's height and whether it has gone over an edge. If the probes pick up a
+different centre surface, the board uses the face it actually touched. The
 adapter recognizes both the newer `__SURFACE` tags and the older named bowl
 assets. Curved copings opt into the shared player's lip contact extension;
 existing halfpipes keep their original behavior. No movement tuning or map
@@ -157,5 +166,8 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `atlantis`, `mobile`, or `root`); captures default
-to the system temporary directory. Shader startup on software WebGL can be slow.
+selects one case (`controller`, `rolling`, `atlantis`, `mobile`, or `root`).
+The rolling case compares both riders on the same beach plaza, checks camera
+alignment at four frame schedules, and crosses the wall-side triangle seam.
+Captures default to the system temporary directory. Shader startup on software
+WebGL can be slow.

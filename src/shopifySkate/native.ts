@@ -11,6 +11,7 @@ import {type Input} from '../input';
 import {type ShopifyHost, skateWindow, siteRoot} from './host';
 import {releaseImageUrl} from '../releaseImageUrls';
 import {ShopifyRenderProxy} from './renderProxy';
+import {boardNormalSamplers} from '../meshContactNormal';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -52,10 +53,19 @@ export class BoneManRuntime {
   readonly presentation: GameplayAnimationPresentation;
   level: Level;
   active = false;
-  private accumulator = 0;
+  // Both the fixed callback and the render callback can reach the next native
+  // tick. Count ticks from the same origin so each one executes exactly once.
+  private hostTicks = 0;
+  private nativeTicks = 0;
+  private renderAlpha = 0;
+  private readonly previousHeading = new THREE.Quaternion();
+  private readonly currentHeading = new THREE.Quaternion();
+  private readonly stepOrigin = new THREE.Vector3();
+  private readonly velocity = new THREE.Vector3();
+  readonly cameraBody = new THREE.Vector3();
+  readonly cameraRotation = new THREE.Quaternion();
   private levelId = '';
   private colliders = new Map<number,{collider:any;mesh:THREE.Mesh;moving:boolean}>();
-  private lastPosition = new THREE.Vector3();
   private direction = new THREE.Vector3();
   private sourceRailVersion = '';
   private convertedRails: {source:any;rail:Rail}[] = [];
@@ -68,6 +78,7 @@ export class BoneManRuntime {
     this.visual=this.renderProxy.root;
     this.level = this.makeLevel();
     this.player = new Player(this.scene);
+    this.player.onRespawn = () => this.resetMotionSample();
     this.player.setCharacterHeadStyle('skull');
     this.player.setCharacterRenderBatching(false);
     this.player.animationRig.root.userData.vertexColourCharacter=true;
@@ -119,6 +130,7 @@ export class BoneManRuntime {
       this.convertedRails.push({source,rail});
     }
     const mask=sim.world.groups;
+    const sampleWheels = this.host.createWheelSampler();
     sim.world.world.forEachCollider((collider:any)=>{
       if (collider.parent()?.handle===sim.rb.handle || collider.isSensor()) return;
       const groups=collider.collisionGroups();
@@ -151,6 +163,8 @@ export class BoneManRuntime {
       mesh.raycast=acceleratedRaycast;
       const moving=Boolean(collider.parent()&&!collider.parent().isFixed());
       mesh.userData.solidDynamic=moving;
+      boardNormalSamplers.set(mesh, (point, face, heading) =>
+        sampleWheels(point, face, heading, collider.handle));
       this.colliders.set(collider.handle,{collider,mesh,moving});
     });
     this.level.addCollisionSurfaces([...this.colliders.values()].map(value=>value.mesh),this.convertedRails.map(value=>value.rail));
@@ -177,8 +191,11 @@ export class BoneManRuntime {
     p.axisL.set(p.axisF.z,0,-p.axisF.x);
     p.speed=0; // Native respawn starts on foot; hold Jump + direction to mount.
     p.group.position.copy(p.pos);
-    this.lastPosition.copy(p.pos);
-    this.accumulator=0;this.active=true;this.visual.visible=true;
+    this.hostTicks = this.nativeTicks = 0;
+    this.renderAlpha = 0;
+    this.resetMotionSample();
+    this.player.resetRenderInterpolation();
+    this.active=true;this.visual.visible=true;
     this.animation.restart();
     skateWindow.rider.root.visible=false;
   }
@@ -211,22 +228,53 @@ export class BoneManRuntime {
       for(let i=0;i<source.waypoints.length;i++)rail.points[i].copy(worldPoint(source.waypoints[i]));
       rail.rebake();
     }
-    this.accumulator+=this.host.fixedStep;
-    while(this.accumulator+1e-8>=CONST.fixedStep) {
+    this.hostTicks++;
+    this.advancePlayer(this.hostTicks, input);
+    this.syncSource();
+  }
+
+  private captureHeading(): void {
+    const heading = this.player.skateCameraHeading;
+    if (heading.x * heading.x + heading.z * heading.z < 1e-8) return;
+    const halfYaw = Math.atan2(-heading.x, -heading.z) * .5;
+    this.currentHeading.set(0, Math.sin(halfYaw), 0, Math.cos(halfYaw));
+  }
+
+  private resetMotionSample(): void {
+    this.stepOrigin.copy(this.player.pos);
+    this.velocity.set(0, 0, 0);
+    this.captureHeading();
+    this.previousHeading.copy(this.currentHeading);
+    this.previousGrounded = this.player.grounded;
+  }
+
+  /** Advance to the elapsed Shopify time, including its sub-frame fraction.
+   * The returned fraction interpolates the last two complete 60 Hz poses. */
+  private advancePlayer(hostTimeInTicks: number, input: Input): number {
+    const nativeTime = hostTimeInTicks * this.host.fixedStep / CONST.fixedStep;
+    const due = Math.floor(nativeTime + 1e-8);
+    while (this.nativeTicks < due) {
       const camera=this.host.camera();
       if(camera){camera.getWorldDirection(this.direction);this.direction.y=0;this.player.camDir.copy(this.direction.normalize());}
+      this.previousHeading.copy(this.currentHeading);
+      this.stepOrigin.copy(this.player.pos);
       this.player.step(CONST.fixedStep,input,this.level);
       this.level.update(CONST.fixedStep);
       this.player.commitRenderStep(this.level);
-      input.consumeEdges();this.accumulator-=CONST.fixedStep;this.steps++;
+      // Respawns reset the origin. Measure one native tick of real travel,
+      // even when two ticks fit in the same Rapier callback.
+      this.velocity.subVectors(this.player.pos, this.stepOrigin).divideScalar(CONST.fixedStep);
+      this.captureHeading();
+      input.consumeEdges();
+      this.nativeTicks++;
+      this.steps++;
     }
-    this.syncSource();
+    return THREE.MathUtils.clamp(nativeTime - this.nativeTicks, 0, 1);
   }
 
   private syncSource(): void {
     const sim=skateWindow.sim,p=this.player as any,ctrl=sim.ctrl;
-    const velocity=this.direction.copy(p.pos).sub(this.lastPosition).divideScalar(this.host.fixedStep);
-    this.lastPosition.copy(p.pos);
+    const velocity = this.velocity;
     const V=ctrl.body.position.constructor,Q=ctrl.body.rotation.constructor;
     const yaw=Math.atan2(-p.axisF.x,-p.axisF.z),half=yaw*.5;
     ctrl.heading=new V(p.axisF.x,0,-p.axisF.z);
@@ -249,10 +297,17 @@ export class BoneManRuntime {
     sim.stepCount++;
   }
 
-  frame(): void {
+  frame(input: Input, hostAlpha: number): void {
     if(!this.active)return;
-    this.player.applyRenderInterpolation(Math.max(0,Math.min(1,this.accumulator/CONST.fixedStep)));
+    if (this.host.playing())
+      this.renderAlpha = this.advancePlayer(this.hostTicks + hostAlpha, input);
+    this.player.applyRenderInterpolation(this.renderAlpha);
     try{
+      // Shopify's camera expects the centre of an upright kinematic body.
+      // Feed it the exact foot pose and heading this frame's character uses.
+      this.cameraBody.copy(this.player.renderPosition);
+      this.cameraBody.y += this.host.bodyOffset;
+      this.cameraRotation.slerpQuaternions(this.previousHeading, this.currentHeading, this.renderAlpha);
       this.collectVisuals();
       const camera=this.host.camera();
       if(camera)this.presentation.prepareRender(camera);
