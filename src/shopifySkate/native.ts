@@ -12,6 +12,8 @@ import {type ShopifyHost, skateWindow, siteRoot} from './host';
 import {releaseImageUrl} from '../releaseImageUrls';
 import {ShopifyRenderProxy} from './renderProxy';
 import {boardNormalSamplers} from '../meshContactNormal';
+export {installTrickControls} from './trickControls';
+import {MeshCopings} from '../meshCopings';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -116,8 +118,11 @@ export class BoneManRuntime {
     this.level.setRunModesEnabled(false);
     this.level.killY=-60;
     const copingSources=this.host.copings();
-    const copings=copingSources.map(source=>source.waypoints.map(worldPoint) as THREE.Vector3[]);
-    const copingKeys=new Set(copings.map(railKey));
+    const copings=copingSources.map(source=>{
+      const line=source.waypoints.map(worldPoint) as THREE.Vector3[];
+      if(source.isLoop && line.length>2 && line[0].distanceToSquared(line[line.length-1])>1e-8) line.push(line[0].clone());
+      return line;
+    });
     const seen=new Set<string>();
     for (const source of [...copingSources,...this.host.rails()]) {
       const points=source.waypoints.map(worldPoint) as THREE.Vector3[];
@@ -125,7 +130,7 @@ export class BoneManRuntime {
       if (points.length<2 || seen.has(key)) continue;
       seen.add(key);
       const rail=new Rail(points,false,source.isLoop);
-      rail.coping=copingKeys.has(key);
+      rail.coping=copingSources.includes(source);
       rail.object.name=source.name|| (rail.coping?'Shopify coping':'Shopify rail');
       this.convertedRails.push({source,rail});
     }
@@ -156,7 +161,7 @@ export class BoneManRuntime {
       const bounds=new THREE.Box3().setFromObject(mesh);
       const nearCopings=copings.filter(path=>path.some(p=>bounds.distanceToPoint(p)<4));
       const vert=meta.boneManRamp || meta.boneManVert || legacyTransition.test(mesh.name);
-      mesh.userData={authoredGround:true,solidSides:true,smoothCollision:true,
+      mesh.userData={authoredGround:true,solidSides:true,smoothCollision:true,pipeTransition:Boolean(vert&&nearCopings.length),
         vert:Boolean(vert),authoredVertMesh:Boolean(vert),copingHang:Boolean(vert&&nearCopings.length),hangLock:Boolean(vert&&nearCopings.length),
         vertCopings:nearCopings,authoredLipStalls:Boolean(vert&&nearCopings.length),edgeGrinding:false};
       computeBoundsTree.call(geometry);
@@ -168,6 +173,7 @@ export class BoneManRuntime {
       this.colliders.set(collider.handle,{collider,mesh,moving});
     });
     this.level.addCollisionSurfaces([...this.colliders.values()].map(value=>value.mesh),this.convertedRails.map(value=>value.rail));
+    this.level.meshCopings = new MeshCopings(copings.filter((_, i)=>!copingSources[i].step),this.level.groundMeshes);
     this.sourceRailVersion=this.host.rails().length+':'+this.host.copings().length;
   }
 

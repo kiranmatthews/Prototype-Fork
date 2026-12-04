@@ -49,14 +49,29 @@ BoneMan uses his normal balance rules, with a visible horizontal or vertical
 balance meter. BoneMan starts on foot, with his main-game running, charged and
 double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
 Hold Cross plus a direction to mount the board; brake with Circle until he
-steps off. A fresh Cross press/release during board air performs Abandon Ship.
+steps off. A fresh Cross press/release during an ordinary ollie performs
+Abandon Ship. A vert launch counts as the first release. Aim out of the bowl
+on the second to cross a shared spine or clear a deck. A neutral second
+release keeps the vert arc, and a third fresh release abandons the board.
 The shared movement tuning and animation banks are unchanged. Traversal uses
 the existing map's surfaces, rails and copings.
 
 Touch keeps Shopify's left movement gesture and uses BoneMan's circular right
 diamond: Triangle above, Square left, Circle right and Cross below. R2 sits above
 the diamond. Buttons light amber when held. Quick taps survive between frames;
-multiple fingers share a held action, and cancellation does not launch a jump.
+multiple fingers can share a held action. Roll one thumb from Cross to Square
+to release the ollie and flip. The direction at the Square press selects one
+of eight deck tricks. Circle latches the grab direction on entry. A fresh
+Square press can release the grab into a buffered flip, and a Circle press
+near the catch can queue the next grab. **Movement controls** lists the flip,
+grab, grind and SPECIAL recipes from the player's own catalogue.
+
+Approach a bowl from the deck on foot or at a slow roll to set the tail on
+the coping. Centre the stick, then press into the bowl or tap Cross to tip
+in. Press away to back out. At medium speed the rider checks his speed and
+rolls straight into the wall. At 17 m/s or faster he can fly off the lip.
+Approaching from inside the bowl, Triangle held square to the wall starts a
+balanced lip stall. Use Cross to drop back in or R2 to exit over the back.
 
 The linked URL selects WebGL, the renderer used for browser verification. The
 plain `/Prototype-Fork/skate/` URL retains the captured client's automatic
@@ -147,6 +162,14 @@ geometry is simplified. Only the selected controller advances the rider.
 Switching skaters preserves Shopify's current checkpoint, including when the
 switch happens in midair; Share/R can return BoneMan to that supported spawn.
 
+The Shopify adapter supplies local cross-sections of the park's static coping
+paths to the shared Side Pipe Lab controller. The deck, both wall faces and
+their elevations come from collision triangles. The same probes distinguish a
+deck exit from a spine with a receiving transition, and sample moving landing
+platforms at their current position. This lets the player keep the original
+arrival speeds, tail-set and tip timing, held-stick latches, airborne carry and
+transfer pose on curved bowls. The skater can still carve across the full bowl.
+
 The network guard additionally permits the project's same-origin static model,
 texture, motion and sound directories. Multiplayer, telemetry and commerce endpoints
 remain disabled. The build shares BONEMAN's existing chunks and includes a small
@@ -166,7 +189,11 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `atlantis`, `mobile`, or `root`).
+selects one case (`controller`, `rolling`, `tricks`, `atlantis`, `mobile`, or `root`).
+The tricks case rides a real Beach vert for every directional flip, grab
+handoffs and a SPECIAL, walks and rolls onto the plaza coping, and checks both
+neutral and aimed vert releases. The authored-lip test also rides two rotated
+mesh quarterpipes sharing a ridge and checks the receiving wall on landing.
 The rolling case compares both riders on the same beach plaza, checks camera
 alignment at four frame schedules, and crosses the wall-side triangle seam.
 Captures default to the system temporary directory. Shader startup on software

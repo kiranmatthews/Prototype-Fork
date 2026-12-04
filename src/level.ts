@@ -126,6 +126,7 @@ import {
   propTint,
 } from "./props";
 import { Halfpipe } from "./halfpipe";
+import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
 import {
   createWarpPad,
@@ -4642,6 +4643,7 @@ export class Level {
   readonly allowsBonus: boolean;
   boss: CrabChiefEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
+  meshCopings: MeshCopings | null = null;
   readonly carlisleScenery=new CarlisleSceneryCollision();
   readonly worldSolids=new WorldSolids();
   readonly desertContacts:DesertContacts|null;

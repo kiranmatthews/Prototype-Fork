@@ -47,6 +47,7 @@ export const boneManHost = {
     };
   },
   renderTypes: {
+    Sprite: boneManThree.ya, SpriteMaterial: boneManThree.ba,
     Group: boneManThree.qt, Bone: boneManThree.C, Skeleton: boneManThree.ca,
     Mesh: boneManThree.ar, SkinnedMesh: boneManThree.ua, InstancedMesh: boneManThree.sn,
     BufferGeometry: boneManThree.j, BufferAttribute: boneManThree.A, InstancedBufferAttribute: boneManThree.in,

@@ -154,7 +154,8 @@ export async function checkShopifyRolling(page) {
     assert.deepEqual(run.end, result.runs[0].end, 'display rate cannot move the end of the coast');
   }
   assert.equal(result.sourceStalls, 0);
-  assert.ok(result.supportedSteps === 25 && result.seamTravel > 4 && result.triangles >= 2);
+  assert.ok(result.supportedSteps === 25 && result.seamTravel > 4 && result.triangles >= 2,
+    `coasting beside the coping must stay on the plaza: ${JSON.stringify(result)}`);
   assert.ok(result.maxMovingTilt < 5, `plaza rolling tilt: ${result.maxMovingTilt} degrees`);
   assert.ok(result.shadingTilt > 35 && result.seamTilt < 1 && result.wheelError < .01,
     `coast on the measured physical support: ${JSON.stringify(result)}`);

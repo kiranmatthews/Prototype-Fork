@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {checkShopifyMap} from './shopify-map-browser-checks.mjs';
 import {checkShopifyRolling} from './shopify-rolling-browser-checks.mjs';
+import {checkShopifyTricks} from './shopify-trick-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -104,6 +105,12 @@ await run('rolling',base+'skate/?webgl=true&player=boneman',async(page)=>{
  console.log('Real rails, vert, lips, jump and respawn passed');
 });
 
+await run('tricks',base+'skate/?webgl=true&player=boneman',async(page)=>{
+ await page.waitForFunction(()=>window.shopifyBoneMan?.native?.steps>30,null,{timeout:process.env.SOFTWARE_GL?360000:180000});
+ report.tricks=await checkShopifyTricks(page);
+ console.log('Native flips, grab handoffs, perches and vert exits',JSON.stringify(report.tricks));
+});
+
 await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.diagnostics.steps>20);
  const state=await page.evaluate(()=>shopifyBoneMan.native.diagnostics);
@@ -177,6 +184,44 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
  });
  console.log('Portrait framing',framing);
  assert.ok(framing.minX>-.98&&framing.maxX<.98&&framing.minY>-.98&&framing.maxY<.98,'the whole posed hero fits the portrait view');
+ // Start a roll on the supported plaza, then charge and roll one actual
+ // touch contact across the diamond. The lift belongs to Cross and the new
+ // press to Square, even when they arrive within a single physics step.
+ await page.evaluate(()=>{
+   sim.teleported({x:65,y:7.58,z:-10,yawDeg:90});
+   const p=shopifyBoneMan.native.player, step=p.step.bind(p);
+   window.__thumbFlip={started:false,chord:false,flipped:false,landed:false,events:[]};
+   p.step=(dt,input,level)=>{
+     // Set the physical approach on the first real contact. Browser/compositor
+     // latency before touchStart must not let a staged board coast into a wall.
+     if(!__thumbFlip.started&&input.jumpPressed){
+       __thumbFlip.started=true;p.pos.set(65,7,-10);p.prevPos.copy(p.pos);
+       p.axisF.set(0,0,1);p.axisL.set(1,0,0);p.freeSkate=p.grounded=true;p.state='ride';p.speed=4;
+       p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);p.resetRenderInterpolation();
+     }
+     __thumbFlip.chord||=input.jumpReleased&&input.spinPressed;
+     if(input.jumpPressed||input.jumpReleased||input.spinPressed) __thumbFlip.events.push({
+       jump:input.jumpPressed,release:input.jumpReleased,square:input.spinPressed,charging:p.charging,
+       mounted:p.freeSkate,state:p.state,source:shopifyBoneMan.host.touch()});
+     step(dt,input,level);
+     __thumbFlip.flipped||=__thumbFlip.chord&&p.flipKind==='kick'&&p.flipT>0;
+     __thumbFlip.landed||=__thumbFlip.flipped&&p.grounded&&!p.isBailing&&p.comboLabels.includes('Kickflip');
+   };
+ });
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:4,x:cross.x,y:cross.y}]});
+ await page.waitForFunction(()=>shopifyBoneMan.native.player.chargeTimer>=.2,null,{timeout:40000});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:4,x:diamond.spin.x,y:diamond.spin.y}]});
+ await page.waitForFunction(()=>window.__thumbFlip.flipped,null,{timeout:40000}).catch(async error=>{
+   throw new Error(error.message+' '+JSON.stringify(await page.evaluate(()=>window.__thumbFlip)));
+ });
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await wait(()=>window.__thumbFlip.landed);
+ await wait(()=>{
+   const p=shopifyBoneMan.native.player,c=shopifyBoneMan.host.camera();
+   const centre=p.cameraPoseBounds.getCenter(p.pos.clone()).project(c);
+   return centre.z>-1&&centre.z<1&&Math.abs(centre.x)<.92&&Math.abs(centre.y)<.92;
+ });
+ console.log('One thumb rolled Cross into Square and kickflipped the board');
 },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 
 await run('root',base,async(page,wait)=>{

@@ -131,9 +131,15 @@ export class TouchControls {
     { btn: BtnDef['key'] | null; x0: number; y0: number; t0: number; swiped: TriggerKey | null; onBtn: boolean }
   >();
 
-  constructor(private onPause: () => void = () => {}) {
+  constructor(private onPause: () => void = () => {}, private actionHost?: HTMLElement,
+      private onFacePress?: (key: BtnDef['key']) => void) {
     this.enabled = touchControlsRequested();
     if (!this.enabled) return;
+    if (actionHost) {
+      this.buildButtons();
+      this.installReleaseSafety();
+      return;
+    }
     document.body.classList.add('tc-on');
     this.injectStyle();
     this.buildDpad();
@@ -393,7 +399,7 @@ export class TouchControls {
 
   private controlsBlocked(): boolean {
     const body = document.body.classList;
-    return this.mapMode || this.graphicsBlocked || body.contains('world-map-active') ||
+    return this.actionHost?.hidden === true || this.mapMode || this.graphicsBlocked || body.contains('world-map-active') ||
       !this.enabled || document.hidden || body.contains('game-shell-modal') ||
       body.contains('game-shell-transitioning') || body.contains('bonus-travel-active') || body.contains('game-startup-loading') ||
       body.contains('ed-active') || body.contains('tool-panel-open') ||
@@ -420,7 +426,7 @@ export class TouchControls {
 
   private measureLayout(): void {
     if (!this.layoutDirty) return;
-    this.padBounds = this.padEl.getBoundingClientRect();
+    if (this.padEl) this.padBounds = this.padEl.getBoundingClientRect();
     for (const [key, el] of this.btnEls) this.buttonBounds.set(key as BtnDef['key'], el.getBoundingClientRect());
     this.layoutDirty = false;
   }
@@ -629,8 +635,8 @@ export class TouchControls {
   // ---------- FACE BUTTONS + R2 SWIPE (right zone) ----------
 
   private buildButtons(): void {
-    const zone = document.createElement('div');
-    zone.className = 'tc-zone tc-right';
+    const zone = this.actionHost ?? document.createElement('div');
+    zone.classList.add('tc-zone', 'tc-right');
     zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', 'Action controls');
     const cluster = document.createElement('div');
     cluster.className = 'tc-cluster';
@@ -650,6 +656,7 @@ export class TouchControls {
         if (event.detail === 0 && !this.buttonsBlocked()) {
           this.screenAwake.activate(this.pageActive && !this.controlsBlocked());
           const owner = ++this.nextOwner;
+          this.onFacePress?.(b.key);
           this.pressedBtn[b.key].add(owner);
           if (b.key === 'x') this.jumpReleases.add(owner);
         }
@@ -657,7 +664,7 @@ export class TouchControls {
     }
     zone.appendChild(cluster);
     this.buildTriggers(zone);
-    document.body.appendChild(zone);
+    if (!this.actionHost) document.body.appendChild(zone);
 
     const down = (e: PointerEvent): void => {
       if (!this.accepts(e) || this.buttonsBlocked()) return;
@@ -727,6 +734,7 @@ export class TouchControls {
   private buildTriggers(zone: HTMLElement): void {
     const row = document.createElement('div'); row.className = 'tc-triggers';
     for (const [key, glyph, label] of [['inventory', 'L2', 'Inventory'], ['transfer', 'R2', 'Transfer']] as const) {
+      if (this.actionHost && key === 'inventory') continue;
       const el = document.createElement('button'); el.type = 'button'; el.className = 'tc-trigger';
       el.setAttribute('aria-label', label); el.setAttribute('aria-pressed', 'false');
       el.dataset.touchTrigger = key;
@@ -785,6 +793,7 @@ export class TouchControls {
       this.btnEls.get(b.key)!.setAttribute('aria-pressed', String(held[b.key]));
       // audio tick on the press edge only — release stays silent
       if (held[b.key] && !this.prevBtn[b.key]) {
+        this.onFacePress?.(b.key);
         sfx.play('footstep1', 0.28, b.tickRate);
       }
       if (held[b.key] && (!this.prevBtn[b.key] || this.pressedBtn[b.key].size > 0)) {

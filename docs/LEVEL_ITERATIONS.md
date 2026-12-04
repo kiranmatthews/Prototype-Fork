@@ -15879,3 +15879,34 @@ About 25 minutes from the brief to a locally verified playable build.
 - Checked three rail grinds, three vert launches and returns, three coping
   stalls and exits, jumping, respawn and checkpoint recovery on the beach.
   Verified on-foot movement and mounting on Atlantis at a phone viewport.
+
+## 4 December 2026 — BoneMan trick controls and Side Pipe Lab ramps in Shopify
+
+About 41 minutes from the brief to the first passing native-resolution Beach
+trick playtest. Further playtesting covered coasting alongside a lip and
+landing a touch-triggered flip.
+
+- Reused the native face pad, direction on the button press, trick buffers and
+  animated deck. All eight directional flips landed from the plaza vert. The
+  same approach supported an Indy to Pop Shove-It to Tailgrab sequence and
+  the Backflip SPECIAL. A diagonal keyboard chord before an ollie retained
+  its original direction after the keys were released.
+- Connected the Side Pipe Lab controller to the imported coping paths and
+  their collision triangles. Walking or rolling slowly onto the plaza lip
+  sets the tail. The arrival stick must be released before it can tip the
+  rider in. Backing out returns a walker to foot, a medium approach seats
+  the board on the transition, and a fast one carries its speed off the rim.
+  The approach must travel predominantly across the coping to engage.
+- Aimed and neutral vert releases, board abandonment and a mounted deck
+  landing were exercised on Beach. A rotated pair of mesh quarterpipes
+  caught the far-side spine landing. Removing the far face rejected the
+  transfer. A separate check measured a moving, raised landing deck.
+- The on-foot run-up sampled the real plaza wall and selected its shortfall
+  animation. A board coasting beside the coping stayed supported across
+  ten triangles for 5.84 m, with a maximum tilt of 0.52° from the surface.
+  Four render schedules produced the same travel and zero stopped frames.
+- Replayed both complete Side Pipe Lab orientations and the native trick,
+  rail-chord, vert-release and revert checks. The phone pad accepted a
+  single Cross-to-Square slide, kept independent fingers held, and landed
+  a kickflip. The local controls guide and trick readout use the same
+  move catalogue and outcomes as the player.

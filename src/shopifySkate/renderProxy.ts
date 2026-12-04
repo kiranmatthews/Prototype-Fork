@@ -105,6 +105,11 @@ export class ShopifyRenderProxy {
     if((mesh as THREE.SkinnedMesh).isSkinnedMesh)target=new types.SkinnedMesh();
     else if((mesh as THREE.InstancedMesh).isInstancedMesh)target=new types.InstancedMesh(undefined,undefined,(mesh as THREE.InstancedMesh).count);
     else if(mesh.isMesh)target=new types.Mesh();
+    else if((source as THREE.Sprite).isSprite) {
+      const material = new types.SpriteMaterial();
+      target = new types.Sprite(material);
+      (source as THREE.Sprite).material.addEventListener('dispose',()=>material.dispose());
+    }
     else target=(source as THREE.Bone).isBone?new types.Bone():new types.Group();
     target.name=source.name;target.matrixAutoUpdate=false;
     this.objects.set(source,target);return target;
@@ -120,6 +125,17 @@ export class ShopifyRenderProxy {
       if(source!==this.source)target.visible=source.visible;
       target.renderOrder=source.renderOrder;target.frustumCulled=source.frustumCulled;
       target.userData=source.userData;
+      const sprite = source as THREE.Sprite;
+      if (sprite.isSprite) {
+        target.geometry = this.geometry(sprite.geometry);
+        target.center.copy(sprite.center);
+        const ink = sprite.material, material = target.material, map = this.texture(ink.map);
+        if (material.map !== map) { material.map = map; material.needsUpdate = true; }
+        material.color.copy(ink.color);
+        for (const key of ['alphaTest','opacity','transparent','depthTest','depthWrite','blending','rotation','sizeAttenuation','toneMapped','fog'] as const)
+          material[key] = ink[key];
+        return;
+      }
       // Mark descendants as well, so baked animation trails and discarded
       // copies inherit the same colour/ink treatment when they leave the rig.
       if(source.parent?.userData.vertexColourCharacter)source.userData.vertexColourCharacter=true;

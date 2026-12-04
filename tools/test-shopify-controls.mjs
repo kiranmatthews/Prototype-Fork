@@ -88,5 +88,19 @@ try{
   assert.equal(controls.input[action+'Pressed'],true,action+' tap');
   assert.equal(controls.input[action+'Held'],false);controls.input.consumeEdges();controls.update();
  }
+ key('keydown','KeyA');key('keydown','KeyW');key('keydown','KeyF');
+ key('keyup','KeyA');key('keyup','KeyW');key('keyup','KeyF');controls.update();
+ assert.equal(controls.input.spinPressed,true);
+ assert.ok(controls.input.spinDirection.x<-.7&&controls.input.spinDirection.y>.7,'a quick Hardflip keeps its diagonal');
+ assert.equal(controls.input.moveX,0);assert.equal(controls.input.moveY,0,'finishing a chord cannot keep steering');
+ controls.input.consumeEdges();assert.equal(controls.input.spinDirection,undefined);
+ key('keydown','KeyF');controls.update();controls.input.consumeEdges();
+ key('keyup','KeyF');key('keydown','KeyS');key('keydown','KeyF');key('keyup','KeyS');controls.update();
+ assert.equal(controls.input.spinPressed,true,'a released and re-pressed Square reaches the catch even between two polls');
+ assert.equal(controls.input.spinDirection.y,-1,'the second tap keeps its new direction');
+ controls.input.consumeEdges();
+ pad.buttons[2].pressed=true;controls.update();
+ assert.equal(controls.input.spinPressed,false,'a second device holding Square cannot queue a second flip');
+ key('keyup','KeyF');pad.buttons[2].pressed=false;controls.update();controls.input.consumeEdges();
  console.log('PASS: DualShock mappings, analog input, edge lifetime, disconnect/reconnect, and merged keyboard/touch release');
 }finally{await server.close();}

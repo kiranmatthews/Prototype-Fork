@@ -45,6 +45,10 @@ export class Input {
   grindPressed = false;
   spinPressed = false;
   grabPressed = false;
+  // A host can receive a directional face-button chord between physics
+  // samples. Keep its aim with that press without steering the next tick.
+  spinDirection?: {x:number; y:number};
+  grabDirection?: {x:number; y:number};
   transferPressed = false;
   restartPressed = false;
   /** The visible-debug checkpoint warp (K, L), asked for by main.ts and carried out by the next fixed step, so a
@@ -389,6 +393,7 @@ export class Input {
   // Called after the first fixed step of each frame so a single press only
   // fires once.
   consumeEdges(preserveJumpCancellation = false): void {
+    this.spinDirection = this.grabDirection = undefined;
     this.raceSeed=undefined;
     this.itemPressed = false;
     this.raceStartPressed = this.raceTrialStartPressed = false;
