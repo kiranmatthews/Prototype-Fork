@@ -153,6 +153,8 @@ export class PlayableSkateMotion {
   private iceBlend = 0;
   private iceFootError = 0;
   private stop: (() => void) | null = null;
+  /** Park-specific contacts run on the final posed rig, before interpolation captures it. */
+  groundPose?: (dt:number, riding:boolean, phase:Phase) => void;
   // These observations are private in the full game and intentionally exposed
   // only to this opt-in local study, as in jump-browser-review.ts.
   private readonly p: any;
@@ -204,6 +206,8 @@ export class PlayableSkateMotion {
       const previousPhase = this.phase;
       const previousPose = this.lastPose;
       this.update(context);
+      this.groundPose?.(context.deltaSeconds,this.enabled && this.nativeOwner===null &&
+        this.p.freeSkate && this.p.grounded && this.phase!=='dismount',this.phase);
       if(context.deltaSeconds>1e-6){
         this.previousPose=this.lastPose?previousPose:null;
         this.previousDt=context.deltaSeconds;
@@ -411,7 +415,7 @@ export class PlayableSkateMotion {
     const pump=RIDE_LIFE.pump.reduce((sum,[depth,rate,phase])=>sum+depth*Math.sin(life.clock*rate+phase),0);
     // The same carve loads opposite sides of the authored pose in fakie.
     const carveSign=this.sourceStance===DEFAULT_SKATE_STANCE?1:-1;
-    const carve=riding?THREE.MathUtils.clamp((p.lean??0)*RIDE_LIFE.carve*carveSign,-1,1):0;
+    const carve=riding&&!this.groundPose?THREE.MathUtils.clamp((p.lean??0)*RIDE_LIFE.carve*carveSign,-1,1):0;
     const sway=riding&&!charging?RIDE_LIFE.sway.reduce((sum,[size,rate,phase])=>sum+size*Math.sin(life.clock*rate+phase),0):0;
     const breath=riding&&!charging?RIDE_LIFE.breath[0]*(1+Math.sin(life.clock*RIDE_LIFE.breath[1])):0;
     // (A charge taken over from a landing starts where the landing had him, and is not let up to fill again.)

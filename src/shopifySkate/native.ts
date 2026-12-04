@@ -17,6 +17,8 @@ import {ParkCamera} from './camera';
 import {ParkSurfaceIndex} from '../parkSurfaceIndex';
 import {mapParkTransitions} from './parkGeometry';
 import {MeshCopings} from '../meshCopings';
+import {DEFAULT_SKATE_STANCE} from '../skateMount';
+import {ParkRiderPose} from './riderPose';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -68,6 +70,11 @@ export class BoneManRuntime {
   private readonly currentHeading = new THREE.Quaternion();
   private readonly stepOrigin = new THREE.Vector3();
   private readonly velocity = new THREE.Vector3();
+  private clothWind = 0;
+  private readonly groundPose:ParkRiderPose;
+  private activeRope: any = null;
+  private readonly ropePoint = new THREE.Vector3();
+  private readonly ropeVelocity = new THREE.Vector3();
   readonly parkCamera=new ParkCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -105,6 +112,8 @@ export class BoneManRuntime {
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
     this.presentation = new GameplayAnimationPresentation(this.player,this.scene,assets);
+    this.groundPose=new ParkRiderPose(this.player,this.presentation.skate.retarget.board,skateWindow.rider);
+    this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
     this.host.scene().add(this.visual);
     this.collectVisuals();
     this.visual.visible = false;
@@ -315,7 +324,13 @@ export class BoneManRuntime {
       mesh.position.copy(collider.translation());mesh.quaternion.copy(collider.rotation());mesh.updateMatrixWorld(true);
     }
     for (const {source,rail} of this.convertedRails) if (source.step) {
-      for(let i=0;i<source.waypoints.length;i++)rail.points[i].copy(worldPoint(source.waypoints[i]));
+      if(source.isRope && source.u===source.uPrev)continue;
+      for(let i=0;i<source.waypoints.length;i++){
+        const point=rail.points[i];
+        if(source.isRope)source.pointAt(i/(rail.points.length-1),point,source.u);
+        else point.copy(source.waypoints[i]);
+        point.z=-point.z;
+      }
       rail.rebake();
     }
     this.hostTicks++;
@@ -333,6 +348,9 @@ export class BoneManRuntime {
   private resetMotionSample(): void {
     this.stepOrigin.copy(this.player.pos);
     this.velocity.set(0, 0, 0);
+    this.clothWind=0;
+    this.activeRope=null;
+    this.groundPose.reset();
     this.captureHeading();
     this.previousHeading.copy(this.currentHeading);
     this.previousGrounded = this.player.grounded;
@@ -353,6 +371,7 @@ export class BoneManRuntime {
       if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
+      this.ropeVelocity.set(this.velocity.x,this.velocity.y,-this.velocity.z);
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
       this.player.step(CONST.fixedStep,input,this.level);
       this.level.update(CONST.fixedStep);
@@ -360,6 +379,23 @@ export class BoneManRuntime {
       // Respawns reset the origin. Measure one native tick of real travel,
       // even when two ticks fit in the same Rapier callback.
       this.velocity.subVectors(this.player.pos, this.stepOrigin).divideScalar(CONST.fixedStep);
+      const p=this.player as any;
+      const rope=p.state==='grind'?this.convertedRails.find(v=>v.rail===p.grindRail && v.source.isRope)?.source??null:null;
+      if(rope!==this.activeRope){
+        if(this.activeRope && !p.grounded){
+          this.ropePoint.set(this.stepOrigin.x,this.stepOrigin.y,-this.stepOrigin.z);
+          this.activeRope.popKick(this.ropeVelocity.set(this.velocity.x,this.velocity.y,-this.velocity.z),this.ropePoint);
+        }
+        if(rope){
+          this.ropePoint.set(p.pos.x,p.pos.y,-p.pos.z);
+          const beside=(this.stepOrigin.x-p.pos.x)*rope.across.x-(this.stepOrigin.z-p.pos.z)*rope.across.z;
+          rope.catchKick(this.ropeVelocity,rope.across,beside,this.ropePoint);
+        }
+        this.activeRope=rope??null;
+      }
+      const speed=Math.hypot(this.velocity.x,this.velocity.z);
+      const switchStance=p.boardRolling && p.stance!==DEFAULT_SKATE_STANCE;
+      this.clothWind=THREE.MathUtils.damp(this.clothWind,(switchStance?-1:1)*speed/16,4,CONST.fixedStep);
       this.captureHeading();
       input.consumeEdges();
       this.nativeTicks++;
@@ -417,8 +453,7 @@ export class BoneManRuntime {
       this.collectVisuals();
       const camera=this.host.camera();
       if(camera){this.player.cam=camera;this.presentation.prepareRender(camera);}
-      const wind=Math.min(1,Math.abs(this.player.speed)/16);
-      this.renderProxy.sync(wind*.5);
+      this.renderProxy.sync(this.clothWind);
     }finally{this.player.restoreRenderPose();}
     skateWindow.rider.root.visible=false;
   }

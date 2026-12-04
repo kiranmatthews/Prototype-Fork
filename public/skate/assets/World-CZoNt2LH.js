@@ -70,7 +70,7 @@ export const boneManHost = {
     material.map = source.map || null; material.vertexColors = source.vertexColors === true;
     material.transparent = source.transparent; material.opacity = source.opacity;
     material.alphaTest = source.alphaTest; material.side = source.side;
-    material.positionNode = wind ? Q_().positionNode : null;
+    material.positionNode = wind ? Gi.add(Q_().positionNode.sub(Gi).mul(Qi('clothMetres','float'))) : null;
     material.setupPosition = X_; ln(material);
     return material;
   },

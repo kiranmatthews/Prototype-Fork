@@ -1,0 +1,214 @@
+import * as THREE from 'three';
+import type {Player} from '../player';
+import {solveTwoBoneIk} from '../animation/ik';
+import {relativeRotation} from '../skateReferenceLab/retarget';
+import {boardGroundClearance} from '../skateReferenceLab/boardGrounding';
+import {skateboardSettings} from '../skateboard/settings';
+import {evaluateSkateboardSurfaceHeight} from '../skateboard/model';
+
+const clips = {'Brake Frontside':1.4,'Step Off':1.3,'Stand Idle':1,'Stand Pivot':1,'Jump on Board':1.2} as const;
+type StopClip = keyof typeof clips;
+type Side = 'Left'|'Right';
+const sides: Side[] = ['Left','Right'];
+const smooth = THREE.MathUtils.smoothstep;
+
+/** Only the six animated controls used for contacts. Sample Shopify's already
+ * loaded clips on this private rig so the stock rider and its mixer stay independent. */
+class StockFootwork {
+  private root = new THREE.Group();
+  private mixer = new THREE.AnimationMixer(this.root);
+  private actions = new Map<StopClip,THREE.AnimationAction>();
+  private nodes = new Map<string,THREE.Object3D>();
+  current: StopClip | null = null;
+  private action: THREE.AnimationAction | null = null;
+
+  constructor(stock:{root:THREE.Object3D;clips:THREE.AnimationClip[]}) {
+    for(const name of ['Root','Board','Deck','Hip','Leg_IKL','Leg_IKR']){
+      const source=stock.root.getObjectByName(name)!;
+      const copy=new THREE.Group();copy.name=name;
+      copy.position.copy(source.position);copy.quaternion.copy(source.quaternion);copy.scale.copy(source.scale);
+      (this.nodes.get(source.parent!.name)??this.root).add(copy);this.nodes.set(name,copy);
+    }
+    for(const name of Object.keys(clips) as StopClip[]){
+      const source=stock.clips.find(c=>c.name===name)!;
+      const tracks=source.tracks.filter(track=>this.nodes.has(track.name.split('.')[0]));
+      const action=this.mixer.clipAction(new THREE.AnimationClip(name,source.duration,tracks));
+      if(!name.startsWith('Stand')){action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;}
+      this.actions.set(name,action);
+    }
+  }
+
+  reset():void {this.mixer.stopAllAction();this.action=null;this.current=null;}
+  private enter(name:StopClip,fade:number):void {
+    if(this.current===name)return;
+    const next=this.actions.get(name)!;
+    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(clips[name]).play();
+    if(this.action)next.crossFadeFrom(this.action,fade,false);
+    this.current=name;this.action=next;
+  }
+  step(dt:number,input:Player['parkRidePose']):number {
+    if(input.push>=0 && this.current!=='Jump on Board')this.enter('Jump on Board',.15);
+    if(this.current==='Jump on Board'){
+      if(this.action!.time>=this.action!.getClip().duration){this.reset();return 0;}
+    }else if(input.rest>0){
+      if(!this.current)this.enter('Brake Frontside',0);
+      else if(this.current==='Brake Frontside'){
+        if(this.action!.time>=this.action!.getClip().duration-.15 && input.rest>=.49)this.enter('Step Off',.15);
+      }else if(this.current!=='Step Off' || this.action!.time>=this.action!.getClip().duration)
+        this.enter(Math.abs(input.steer)>.3?'Stand Pivot':'Stand Idle',.25);
+    }else{if(this.current)this.reset();return 0;}
+    this.mixer.update(dt);this.root.updateMatrixWorld(true);
+    const t=this.action!.time;
+    if(this.current==='Brake Frontside')return smooth(t,0,.2*clips['Brake Frontside']);
+    if(this.current==='Jump on Board')return 1-smooth(t,.86,this.action!.getClip().duration);
+    return 1;
+  }
+  position(name:string):THREE.Vector3 {return this.nodes.get(name)!.getWorldPosition(new THREE.Vector3());}
+  onBoard(p:THREE.Vector3):THREE.Vector3 {
+    // The deck mesh has a 90-degree modelling rotation under the board control.
+    return p.clone().sub(this.position('Deck')).applyQuaternion(this.nodes.get('Board')!.getWorldQuaternion(new THREE.Quaternion()).invert());
+  }
+  get pitch():number {
+    return Math.asin(THREE.MathUtils.clamp(this.nodes.get('Board')!.getWorldDirection(new THREE.Vector3()).y,-1,1));
+  }
+}
+
+function placeWorld(node:THREE.Object3D,world:THREE.Vector3):void {
+  node.position.copy(node.parent!.worldToLocal(world.clone()));
+  node.updateWorldMatrix(false,true);
+}
+function worldTurn(node:THREE.Object3D,axis:THREE.Vector3,radians:number):void {
+  const local=axis.clone().applyQuaternion(node.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
+  node.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(local,radians));node.updateWorldMatrix(false,true);
+}
+
+/** Distance from the animated socket to the lowest actual outsole vertex. */
+function soleOffset(shoe:THREE.Mesh,socket:THREE.Vector3,up:THREE.Vector3):number {
+  shoe.updateWorldMatrix(true,false);
+  const vertices=shoe.geometry.getAttribute('position'),e=shoe.matrixWorld.elements;
+  const x=up.x*e[0]+up.y*e[1]+up.z*e[2],y=up.x*e[4]+up.y*e[5]+up.z*e[6],z=up.x*e[8]+up.y*e[9]+up.z*e[10];
+  let low=Infinity;
+  for(let i=0;i<vertices.count;i++)low=Math.min(low,x*vertices.getX(i)+y*vertices.getY(i)+z*vertices.getZ(i));
+  return socket.dot(up)-(low+up.x*e[12]+up.y*e[13]+up.z*e[14]);
+}
+
+export class ParkRiderPose {
+  private footwork: StockFootwork;
+  private heading = NaN;
+  private yawRate = 0;
+  private lean = 0;
+  private front:Side = 'Left';
+  private readonly support = new THREE.Plane();
+  private readonly hips:THREE.Object3D;
+  private readonly legs;
+  constructor(private player:Player,private board:THREE.Object3D,stock:ConstructorParameters<typeof StockFootwork>[0]) {
+    this.footwork=new StockFootwork(stock);
+    const rig=player.animationRig, joint=(id:string)=>rig.jointsById.get(id)!.node;
+    this.hips=joint('hips');
+    this.legs=sides.map(side=>{
+      const ankle=joint('ankle'+side);
+      return {side,root:joint('hip'+side),mid:joint('knee'+side),ankle,
+        socket:ankle.getObjectByName('socket-foot-'+side.toLowerCase())!,
+        sole:ankle.getObjectByName('sole-'+side.toLowerCase()) as THREE.Mesh};
+    });
+  }
+
+  reset():void {this.heading=NaN;this.yawRate=this.lean=0;this.footwork.reset();}
+
+  update(dt:number,riding:boolean,phase:string):void {
+    if(!riding){if(Number.isFinite(this.heading))this.reset();return;}
+    const p=this.player, input=p.parkRidePose, up=input.normal.clone().normalize();
+    const heading=Math.atan2(input.forward.x,input.forward.z);
+    const delta=heading-this.heading;
+    const rate=dt>0 && Number.isFinite(delta)?Math.atan2(Math.sin(delta),Math.cos(delta))/dt:0;
+    this.heading=heading;
+    const speed=Math.abs(p.speed);
+    this.yawRate=THREE.MathUtils.damp(this.yawRate,speed>.15 && Math.abs(rate)<6?rate:0,8,dt);
+    // Shopify blends steering and a centripetal lean against 30 m/s² gravity.
+    const physical=THREE.MathUtils.clamp(Math.atan2(speed*this.yawRate,30)/(Math.PI/6),-1,1);
+    const steer=-input.steer*smooth(speed,.3,7);
+    this.lean=THREE.MathUtils.damp(this.lean,THREE.MathUtils.clamp(.7*steer+.7*physical,-1,1),8,dt);
+    const starting=!this.footwork.current;
+    const stop=this.footwork.step(dt,input);
+    const forward=input.forward.clone().projectOnPlane(up).normalize();
+    if(starting && this.footwork.current){
+      const soles=this.legs.map(leg=>leg.socket.getWorldPosition(new THREE.Vector3()));
+      this.front=soles[0].sub(soles[1]).dot(forward)>0?'Left':'Right';
+    }
+    const loaded=phase==='ride' || phase==='charge';
+    const rolling=loaded || phase.startsWith('push');
+    const angle=rolling?this.lean*(Math.PI/6)*.6*(1-stop):0;
+    const crouch=rolling?(.09*input.charge+.042*Math.abs(this.lean))*(1-stop):0;
+    if(!stop && Math.abs(angle)<.0005 && crouch<.0005)return;
+    const side=new THREE.Vector3().crossVectors(up,forward).normalize();
+    const rig=p.animationRig.root, board=this.board;
+    const feet=this.legs.map(leg=>({...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
+      q:relativeRotation(leg.ankle,rig),pole:leg.mid.getWorldPosition(new THREE.Vector3())}));
+    const hip=this.hips.getWorldPosition(new THREE.Vector3());
+    hip.addScaledVector(side,.75*Math.sin(angle)).addScaledVector(up,-crouch);
+    const settings=skateboardSettings.value,scale=settings.overallScale;
+    const deckAt=(x:number,z:number)=>board.localToWorld(new THREE.Vector3(x,
+      (settings.boardToGroundDistance+evaluateSkateboardSurfaceHeight(settings,x/scale,z/scale))*scale,z));
+    if(stop>0){
+      const worldScale=board.getWorldScale(new THREE.Vector3());
+      const boardForward=board.getWorldDirection(new THREE.Vector3()).dot(forward)>=0?1:-1;
+      const stockSide=side.clone().multiplyScalar(this.front==='Left'?-1:1);
+      const longitudinal=(boardForward>0?settings.deckTailLength:settings.deckNoseLength)*scale*worldScale.z/.54;
+      const deck=this.footwork.position('Deck'),stockHips=this.footwork.position('Hip');
+      const boardOrigin=board.getWorldPosition(new THREE.Vector3());
+      boardOrigin.addScaledVector(forward,deck.x*longitudinal*stop).addScaledVector(stockSide,deck.z*stop);
+      placeWorld(board,boardOrigin);
+      worldTurn(board,side,-this.footwork.pitch*stop);
+      this.support.setFromNormalAndCoplanarPoint(up,p.pos);
+      const clearance=boardGroundClearance(board,this.support);
+      placeWorld(board,board.getWorldPosition(boardOrigin).addScaledVector(up,(.002-clearance)*stop));
+
+      hip.addScaledVector(forward,stockHips.x*longitudinal*stop)
+        .addScaledVector(stockSide,(stockHips.z+.06)*stop).addScaledVector(up,(stockHips.y-.93)*stop);
+      for(const foot of feet){
+        const source=this.footwork.position(foot.side===this.front?'Leg_IKL':'Leg_IKR');
+        const deckLocal=this.footwork.onBoard(source);
+        const loose=p.pos.clone().addScaledVector(forward,source.x*longitudinal)
+          .addScaledVector(stockSide,source.z).addScaledVector(up,Math.max(0,source.y-.147)+.003);
+        const deckX=(deckLocal.x-.055)*worldScale.z/worldScale.x*(this.front==='Left'?1:-1)*boardForward;
+        const deckZ=deckLocal.z*longitudinal/worldScale.z*boardForward;
+        const deckTarget=deckAt(deckX,deckZ);
+        const onDeck=(1-smooth(Math.abs(deckLocal.x),.10,.19))*(1-smooth(Math.abs(deckLocal.z),.50,.60))
+          *(1-smooth(deckLocal.y,.255,.33));
+        // The stock controls describe ankles. Fit the visible shoe bottom to
+        // the road (or deck) using this rig's actual shoe and proportions.
+        foot.target.lerp(loose.lerp(deckTarget,onDeck).addScaledVector(up,soleOffset(foot.sole,foot.target,up)),stop);
+      }
+    }else if(loaded){
+      for(const foot of feet){
+        const local=board.worldToLocal(foot.target.clone());
+        const target=deckAt(local.x,local.z).addScaledVector(up,soleOffset(foot.sole,foot.target,up));
+        foot.target.copy(target);
+      }
+    }
+    placeWorld(this.hips,hip);worldTurn(this.hips,forward,-angle);
+    // Let his weight settle when a wide plant or deep carve would otherwise
+    // leave a straight leg just short of its contact.
+    let sink=0;
+    for(const foot of feet){
+      const upper=foot.root.getWorldPosition(new THREE.Vector3()),knee=foot.mid.getWorldPosition(new THREE.Vector3());
+      const ankle=foot.ankle.getWorldPosition(new THREE.Vector3());
+      const reach=(upper.distanceTo(knee)+knee.distanceTo(ankle))*.985;
+      const toHip=upper.clone().sub(ankle.add(foot.target).sub(foot.socket.getWorldPosition(new THREE.Vector3())));
+      const distance=toHip.length();
+      if(distance>reach)sink=Math.max(sink,(distance-reach)/Math.max(.5,toHip.dot(up)/distance));
+    }
+    if(sink>0)placeWorld(this.hips,hip.addScaledVector(up,-Math.min(.22,sink)));
+    for(const foot of feet){
+      for(let pass=0;pass<4;pass++){
+        foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
+        foot.ankle.updateWorldMatrix(true,true);
+        const error=foot.target.clone().sub(foot.socket.getWorldPosition(new THREE.Vector3()));
+        if(error.lengthSq()<.0005**2)break;
+        const target=foot.ankle.getWorldPosition(new THREE.Vector3()).add(error);
+        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole:foot.pole,solveSpace:foot.root.parent!,tolerance:.0005});
+      }
+      foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
+    }
+  }
+}

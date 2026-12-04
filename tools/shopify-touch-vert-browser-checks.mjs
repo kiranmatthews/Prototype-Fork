@@ -16,6 +16,15 @@ export async function checkShopifyTouchVerts(page) {
     const {native, host, controls} = shopifyBoneMan;
     const p = native.player, cam = host.camera();
     const boardAxis=p.pos.clone(), boardRotation=p.group.quaternion.clone();
+    const sole=p.pos.clone();
+    const planted=()=>{
+      const board=native.renderProxy.objects.get(native.presentation.skate.retarget.board);
+      return ['left','right'].some(side=>{
+        native.visual.getObjectByName('socket-foot-'+side).getWorldPosition(sole);
+        const height=sole.y-p.pos.y;
+        return height<.05 && Math.abs(board.worldToLocal(sole).x)>.28;
+      });
+    };
     const step = native.step, frame = native.frame, draw = sim.boneManCamera;
     // Make the event boundaries deterministic even on a slow software GPU.
     // Each tick calls the shipped input sampler, physics, presentation and camera.
@@ -33,7 +42,7 @@ export async function checkShopifyTouchVerts(page) {
           tipping:p.dropInTipT>=0, seated:p.dropInT>=0, stance:p.dropInStancePose, speed:p.speed,
           bail:p.isBailing, pos:p.pos.toArray(), mesh:p.groundHit?.mesh?.name, normal:p.groundHit?.normal.y,
           pitch:view.y, view:view.toArray(), heading:p.axisF.toArray(), deck:boardAxis.toArray(), facing:p.visualYaw, stock, swing:native.parkCamera.swing,
-          standing:p.parkBoardStanding, planted:p.parkFootDown, crawl:p.crawling, state:p.state, phase:p.ledgePhase,
+          standing:p.parkBoardStanding, planted:p.parkBoardStanding && planted(), crawl:p.crawling, state:p.state, phase:p.ledgePhase,
           vertRun:p.vertRun?.plan.outcome, stick:controls.input.moveY, cross:controls.input.jumpHeld};
         history.push(s);
         if (s.bail || until?.(s)) break;
@@ -156,7 +165,7 @@ export async function checkShopifyTouchVerts(page) {
       await place({...flat,coastSpeed:.7});
       const rolling=await wait(18),stopped=await wait(82);
       assert.ok(rolling.board && rolling.speed>0 && rolling.speed<.7 && stockShot(rolling) &&
-        stopped.standing && stopped.planted>.95 && stopped.speed===0 && stockShot(stopped),JSON.stringify({rolling,stopped}));
+        stopped.standing && stopped.planted && stopped.speed===0 && stockShot(stopped),JSON.stringify({rolling,stopped}));
       await turn(side); const aimed=await wait(36);await clear();
       assert.ok(aimed.standing && Math.hypot(...delta(aimed.pos,stopped.pos))<.01 &&
         aimed.heading[0]*side<-.65 && dotXZ(aimed.deck,stopped.deck)<.85,JSON.stringify(aimed));
