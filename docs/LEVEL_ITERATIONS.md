@@ -15941,3 +15941,27 @@ about 55 minutes from the brief.
   desktop Beach and portrait Atlantis. The phone counters clear the map's
   sound and menu buttons. Replayed both Side Pipe Lab orientations and the
   flat-plaza coast across ten triangles at four display schedules.
+
+## 2026-12-04 — Shopify touch vert entries and BoneMan scale
+
+Both parks were playable with the corrected touch entries about 38 minutes
+after the report.
+
+- Reproduced a rebound at the foot of the Beach dock quarter and a missed
+  perch at the Atlantis entrance using the phone stick and face buttons.
+  The dock's skirt hit the rider from the side while the wheels were on the
+  ramp. On the deck, the solid coping stopped the body before its centre
+  crossed the line. The same rail could catch the rear truck just after
+  the drop-in and take a moving board back to zero speed.
+- Let the leading foot or truck set the tail at a measured lip, retain the
+  rail until the rear truck clears, and find the descending face beneath a
+  rounded coping. The original slow, medium and fast approach speeds still
+  select a perch, an immediate drop-in or an air. A sustained mounting push
+  can now enter the slow setup.
+- Treated buried ramp skirts and wheel contact across a seam as part of the
+  ride. Joined the rising shelf and upper face of the Atlantis rock quarter.
+  A real wall above the board delays the vert launch until the wheels reach
+  the lip. Exposed walls and stand-alone rails retain their impact response.
+- Measured 2.72 m for the upright BoneMan rig and about 1.70 m for Shopify's
+  rider. Scaled BoneMan and his board together at the feet. The phone checks
+  compare their posed meshes and start the ramp approaches on foot at rest.

@@ -1,4 +1,4 @@
-import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3} from 'three';
+import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3, type Object3D} from 'three';
 
 export interface ParkWallFace {
   mesh: Mesh; normal: Vector3; point: Vector3; x: number; z: number; t: number;
@@ -68,23 +68,48 @@ export class ParkSurfaceIndex {
    * a deck support just behind the lip. A standing capsule sees both before
    * the wheels reach the curve. Let the board follow the overlying rideable
    * triangles on the front of that object. Its exposed back stays solid. */
-  shieldsRamp=(mesh:Mesh,point:Vector3,normal:Vector3):boolean=>{
+  shieldsRamp(mesh:Mesh,point:Vector3,normal:Vector3,top:number,support?:Object3D):boolean {
+    if (mesh === support && mesh.userData.authoredVertMesh) return true;
     const h=Math.hypot(normal.x,normal.z);if(h<.4)return false;
     const nx=normal.x/h,nz=normal.z/h,near=this.nearby(point.x,point.z);
     for(const offset of [0,.24,-.24,.56,-.56,.82]){
       this.origin.set(point.x+nx*offset,point.y+1.9,point.z+nz*offset);
       this.ray.set(this.origin,this.down);this.ray.near=0;this.ray.far=2.75;
       for(const ramp of near){
-        if(!ramp.userData.vert||ramp.name!==mesh.name)continue;
+        if(!ramp.userData.vert)continue;
         for(const hit of this.ray.intersectObject(ramp,false)){
           if(!hit.face)continue;
           const n=this.slope.copy(hit.face.normal).transformDirection(ramp.matrixWorld);
-          if(n.y>.015 && n.x*nx+n.z*nz>Math.hypot(n.x,n.z)*.55)return true;
+          if(n.y<=.015)continue;
+          // At a join the capsule can catch the corner of the skirt sideways.
+          // Check whether the local riding skin covers that edge. A handrail
+          // or an exposed wall sticking up through the ramp stays solid.
+          if(Math.abs(offset)<=.24 && hit.point.y>=point.y-.12 &&
+              (top<=hit.point.y+.22 || (ramp===support && mesh.name===ramp.name && Math.abs(hit.point.y-point.y)<.25)))return true;
+          if(ramp.name===mesh.name && n.x*nx+n.z*nz>Math.hypot(n.x,n.z)*.55)return true;
         }
       }
     }
     return false;
-  };
+  }
+
+  /** At an open coping end the closest segment may belong to a different
+   * section. Wheels still on a wall with a metre of rideable face overhead
+   * must finish the climb before it can become a vert air. */
+  continuesAbove(at:Vector3, normal:Vector3, support:Object3D):boolean {
+    const h=Math.hypot(normal.x,normal.z);
+    if(h<.3)return false;
+    this.dir.set(-normal.x/h,0,-normal.z/h);
+    this.origin.copy(at).addScaledVector(this.dir,-.65);this.origin.y+=1.15;
+    this.ray.set(this.origin,this.dir);this.ray.near=0;this.ray.far=2.25;
+    for(const mesh of this.nearby(at.x,at.z)){
+      if(!mesh.userData.authoredVertMesh || mesh.name!==support.name)continue;
+      for(const hit of this.ray.intersectObject(mesh,false)){
+        if(hit.face && this.slope.copy(hit.face.normal).transformDirection(mesh.matrixWorld).dot(this.dir)<-.25)return true;
+      }
+    }
+    return false;
+  }
 
   private face(x:number,y:number,z:number,dx:number,dz:number,distance:number) {
     this.ray.set(this.origin.set(x,y,z),this.dir.set(dx,0,dz));

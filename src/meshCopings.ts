@@ -73,7 +73,7 @@ export class MeshCopings {
 
   /** Shoot horizontally underneath the rim. A downward ray misses a vertical
    * face or places the rider metres below a short, steep transition. */
-  private seat(center: Vector3, inward: Vector3): WallSeat | null {
+  private seat(center: Vector3, inward: Vector3, fromDeck = false): WallSeat | null {
     const meshes = this.cellAt(center)?.meshes;
     if (!meshes) return null;
     this.origin.copy(center).addScaledVector(inward, 1.5); this.origin.y -= .38;
@@ -82,8 +82,20 @@ export class MeshCopings {
       if (!hit.face) continue;
       const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       if (normal.dot(inward) <= .4) continue;
-      if (!hit.object.userData.authoredVertMesh || normal.y < -.02 || hit.distance < .6) return null;
+      if (!hit.object.userData.authoredVertMesh || normal.y < -.025) return null;
+      if (!fromDeck && hit.distance < .6) return null;
+      if (hit.distance < .35) break;
       return {point: hit.point, normal, mesh: hit.object as Mesh};
+    }
+    if (!fromDeck) return null;
+    // Some coping strips have a rolled top or a shallow first panel. The
+    // horizontal ray can pass through air there. Seat the wheels on the first
+    // descending transition under the nose, with a measured drop from the deck.
+    for (const offset of [.28, .55, .9, 1.2]) {
+      const face = this.floor(center, inward, offset);
+      if (!face || !face.mesh.userData.authoredVertMesh) continue;
+      const drop = center.y - face.point.y;
+      if (drop >= .14 && drop <= 1.1 && face.normal.dot(inward) > .22) return face;
     }
     return null;
   }
@@ -93,22 +105,23 @@ export class MeshCopings {
     if (!cell) return null;
     let best = APPROACH * APPROACH, result: DropInLip | null = null;
     for (const {path, a, b, dx, dz, length2} of cell.segments) {
-      const t = ((position.x-a.x)*dx+(position.z-a.z)*dz)/length2;
-      if (t < 0 || t > 1) continue;
+      const projection = ((position.x-a.x)*dx+(position.z-a.z)*dz)/length2;
+      const t = Math.max(0, Math.min(1, projection));
+      if ((projection-t)**2 * length2 > .25**2) continue;
       const y = a.y + t*(b.y-a.y);
-      if (Math.abs(position.y-y) > .42) continue;
+      if (Math.abs(position.y-y) > .58) continue;
       const x = a.x+t*dx, z = a.z+t*dz, ex = position.x-x, ez = position.z-z;
       const d2 = ex*ex+ez*ez;
       if (d2 >= best) continue;
       const center = new Vector3(x,y,z), inward = new Vector3(-dz,0,dx).normalize();
       if (d2 < 1e-8 ? inward.dot(heading)<0 : ex*inward.x+ez*inward.z>0) inward.negate();
       // Lab decks end across the line of travel. In a 3D bowl a rider can
-      // also skate alongside that edge. Only the predominantly cross-lip
-      // approach owns braking and alignment for a drop-in.
-      if (heading.dot(inward) <= Math.abs(heading.x*inward.z-heading.z*inward.x)) continue;
+      // also carve alongside the edge. Accept diagonal travel into the bowl
+      // while leaving tangential travel free for a grind.
+      if (heading.dot(inward) <= .42 * Math.hypot(heading.x,heading.z)) continue;
       const deck = this.floor(center, inward, -.45);
-      if (!deck || deck.normal.y < .86 || Math.abs(deck.point.y-y) > .4) continue;
-      const seat = this.seat(center, inward);
+      if (!deck || deck.normal.y < .78 || Math.abs(deck.point.y-y) > .55) continue;
+      const seat = this.seat(center, inward, true);
       if (!seat) continue;
       best = d2;
       result = {key: path, pipe: null, center, inward, seat};

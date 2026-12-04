@@ -94,6 +94,9 @@ export class BoneManRuntime {
     this.visual=this.renderProxy.root;
     this.level = this.makeLevel();
     this.player = new Player(this.scene);
+    // In these parks the stock rider stands 1.70 m board-to-crown. BoneMan's
+    // upright rig measures 2.72 m. Scale at the foot pivot, including the deck.
+    this.player.group.scale.setScalar(1.70 / 2.72);
     this.player.onRespawn = () => this.resetMotionSample();
     this.player.setCharacterHeadStyle('skull');
     this.player.setCharacterRenderBatching(false);
@@ -260,19 +263,21 @@ export class BoneManRuntime {
     this.level.spawnPos.copy(checkpoint);this.level.currentSpawn.copy(checkpoint);
     if(this.played)this.player.bankFlyingFruit();
     const points=this.player.points,deaths=this.player.totalDeaths;
-    this.player.enterLevel('shopify-skate');this.player.respawn(this.level,true,this.played);
+    // Shopify queues a checkpoint's heading for its next controller step.
+    // BoneMan owns that step, so read the new marker on explicit teleports.
+    const forward=placement && sim.marker ? sim.marker.forward : sim.ctrl.Forward;
+    const heading=worldPoint(forward).setY(0).normalize();
+    this.player.enterLevel('shopify-skate');
+    this.player.respawn(this.level,true,this.played,{position:this.spawn,heading});
     if(this.played){this.player.points=points;this.player.totalDeaths=deaths;}
     for(const i of this.claimedFruit.get(this.levelId)??[]){
       const fruit=this.level.pickups[i];if(fruit){fruit.alive=false;fruit.mesh.visible=false;}
     }
     this.played=true;
-    this.player.pos.copy(this.spawn);
-    const forward=sim.ctrl.Forward;
     // The bridge is the only consumer of these controller internals. The
     // movement equations, tricks, rigs and animations remain source-owned.
     const p=this.player as any;
-    p.prevPos.copy(this.spawn);
-    p.axisF.set(forward.x,0,-forward.z).normalize();
+    p.axisF.copy(heading);
     p.axisL.set(p.axisF.z,0,-p.axisF.x);
     p.speed=0; // Native respawn starts on foot; hold Jump + direction to mount.
     p.group.position.copy(p.pos);

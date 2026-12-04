@@ -144,6 +144,7 @@ import {
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
 import type { ParkWallFace } from './parkSurfaceIndex';
+import type { SolidQuery } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SECONDS, RAIL_VAULT_OVER_AT, RAIL_VAULT_DOWN_AT, RAIL_VAULT_MOMENTS, RAIL_VAULT_ELASTIC_BEATS } from './animation/railVault';
@@ -1940,6 +1941,7 @@ export class Player {
   /** The last of a deck before a lip, being slowed for a drop-in (see SIDE_ON_DROP_IN). */
   private dropInDeck: DropInLip | null = null;
   private dropInSetup: { key: DropInLip['key']; v0: number; d0: number; vEnd: number; perch: boolean } | null = null;
+  private dropInExitCoping: THREE.Vector3 | null = null;
   /** How far through that set-up he is (0..1), for the drawing: the crouch, and the nose coming up. */
   private dropInSetK = 0;
   /** A lip he is crossing too fast to drop in over: left alone until he is off this deck. */
@@ -5203,7 +5205,7 @@ export class Player {
     this.lipStallT = 0;
     this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0;
-    this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInDeck = this.dropInSetup = null; this.dropInFlyPipe = null; this.dropInSetK = 0; this.dropInTipT = -1;
+    this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInDeck = this.dropInSetup = null; this.dropInFlyPipe = null; this.dropInExitCoping=null; this.dropInSetK = 0; this.dropInTipT = -1;
     this.dropInStancePose = this.dropInLeanPose = this.dropInCrouchPose = 0;
     this.hangPipe = null;
     this.sideOnSpinLatch = this.sideOnBalanceLatch = 0;
@@ -9484,7 +9486,7 @@ export class Player {
     // its coping. Seat it on the wall, board down, before the ground follow
     // below can read the empty air past the lip as a ledge to fall off.
     this.dropInFlewOff = false;
-    if (this.tryPipeDropIn(stepFromX, stepFromZ) && this.dropInPerch) return; // tail on the coping: he waits there
+    if (this.tryPipeDropIn(stepFromX, stepFromZ) && (this.dropInPerch || !this.dropInDeck?.pipe)) return;
     // At a curved mesh lip the last deck triangle and the first wall triangle
     // can share the takeoff point. Ground follow must yield this tick once
     // the deck crossing has committed a fly-off. Air sweeps own the landing.
@@ -9581,6 +9583,13 @@ export class Player {
       for (const contact of contacts) {
         if (!contact.face || contact.object.userData.vert !== true) continue;
         const normal = meshContactNormal(contact, this.axisF);
+        // Wheels straddling an irregular crown can average to a few degrees
+        // past vertical. Keep the real front face as long as it still supports
+        // the board, otherwise the down-ray finds the foundation inside it.
+        if (level.parkSurfaces && normal.y < 0) {
+          normal.copy(contact.face.normal).transformDirection(contact.object.matrixWorld);
+          if (normal.y >= -.025) normal.setY(0).normalize();
+        }
         if (normal.dot(this.rideNormal) <= 0.25) continue;
         if (normal.y >= 0 && contact.point.distanceTo(this.pos) < 0.7) {
           this.pos.copy(contact.point);
@@ -9645,7 +9654,8 @@ export class Player {
     const crestHit = this.groundHit, crestMesh = crestHit?.mesh;
     const rim=level.parkSurfaces && crestHit?.vert && this.freeSkate && this.lastTy>.3 && this.rideNormal.y<.63
       ? level.meshCopings?.launchRim(crestMesh?.userData.vertCopings??[],this.pos,this.rideNormal) : null;
-    const nearTop=!rim||rim.rise<1.2;
+    const nearTop=rim ? rim.rise<1.2 : !(level.parkSurfaces && crestMesh?.userData.authoredVertMesh &&
+      this.lastTy>.3 && this.rideNormal.y<.63 && level.parkSurfaces.continuesAbove(this.pos,this.rideNormal,crestMesh));
     const meshCrest = this.freeSkate && crestHit?.vert === true && crestMesh &&
       (crestMesh.userData.vertRampMesh || crestMesh.userData.authoredVertMesh) &&
       ((nearTop && this.rideNormal.y<Math.min(.250001,crestMesh.userData.hangLock?.28:.18)) ||
@@ -13086,17 +13096,27 @@ export class Player {
     if (!this.grounded || this.state !== 'ride' || this.isBailing || (this.lipPipe !== null || this.authoredLip !== null) ||
         this.slideTimer > 0 || this.boardMountBlocked) return false;
     const lip = this.dropInDeck;
-    if (!lip) return false;
+    if (!lip || (!lip.pipe && this.lipCoolT>0)) return false;
     const {center, inward} = lip;
     const before = (fromX-center.x)*inward.x + (fromZ-center.z)*inward.z;
     const now = (this.pos.x-center.x)*inward.x + (this.pos.z-center.z)*inward.z;
-    if (before > 0 || now <= 0) return false;
+    const approach = Math.max(Math.abs(this.speed), this.lastPlanar);
+    const setup = this.dropInSetup?.key === lip.key ? this.dropInSetup : null;
+    const fast = this.freeSkate && (this.dropInFlyPipe === lip.key ||
+      (setup?.v0 ?? approach) >= SIDE_ON_DROP_IN.fast);
+    // A real coping has thickness. Its solid face reaches the leading foot
+    // or truck before the rider pivot crosses the line. A fast roll still
+    // flies from the edge itself. Analytic lab decks have no solid rim.
+    const reach = lip.pipe || fast ? 0 :
+      Math.abs(inward.x)*this.hitboxHalf.x + Math.abs(inward.z)*this.hitboxHalf.z + .05;
+    const crossed = before <= 0 && now > 0;
+    const noseAtLip = reach > 0 && before <= .02 && now > before && now >= -reach;
+    if (!crossed && !noseAtLip) return false;
     if (lip.pipe) {
       const along = lip.pipe.alongCoord(this.pos.x, this.pos.z);
       if (along < Math.min(lip.pipe.l0,lip.pipe.l1) || along > Math.max(lip.pipe.l0,lip.pipe.l1)) return false;
       if (lip.pipe.axis === 'z') center.z = this.pos.z; else center.x = this.pos.x;
     }
-    const approach = Math.max(Math.abs(this.speed), this.lastPlanar);
     if (!this.freeSkate) {
       // ON FOOT: he gets on his board at the coping, tail set on it, and waits to be told (Jump, or the
       // stick pressed afresh: the direction he ran up holding asks for nothing until it has been let go).
@@ -13111,7 +13131,6 @@ export class Player {
       return true;
     }
     // On the board: by how fast he came at it (the set-up over the last of the deck decided, if there was one).
-    const setup = this.dropInSetup?.key === lip.key ? this.dropInSetup : null;
     this.dropInSetup = null;
     const came = setup ? setup.v0 : approach;
     if (this.dropInFlyPipe === lip.key || came >= SIDE_ON_DROP_IN.fast) {
@@ -13159,6 +13178,7 @@ export class Player {
 
   private stepDropInSetup(input: Input, level: Level): void {
     const D = SIDE_ON_DROP_IN;
+    if (this.lipCoolT<=0) this.dropInExitCoping=null;
     const lip = this.dropInDeck = this.deckContact(level);
     if (!lip || !this.freeSkate) {
       if (lip) this.stepDropInFootArrival(lip);
@@ -13170,7 +13190,10 @@ export class Player {
     const left = (lip.center.x-this.pos.x)*inX + (lip.center.z-this.pos.z)*inZ;
     const closing = (this.axisF.x * inX + this.axisF.z * inZ) * this.speed;
     const pulledBack = spineTransferDirectionHeld(this.rawInput.moveX, this.rawInput.moveY, this.camDir.x, this.camDir.z, -inX, -inZ);
-    const called = pulledBack || input.grabHeld || this.charging || this.manualing !== 0 || this.slideTimer > 0;
+    // The sustained Cross + stick that mounts the board also pushes it. Let
+    // that push set up at an imported lip. A fresh ollie charge can cancel it.
+    const pushing = !lip.pipe && this.skateOn;
+    const called = pulledBack || input.grabHeld || (this.charging && !pushing) || this.manualing !== 0 || this.slideTimer > 0;
     let setup = this.dropInSetup?.key === lip.key ? this.dropInSetup : null;
     if (setup && (closing < 0.3 || (called && setup.perch) || left < -0.02)) setup = null;
     if (!setup && closing > 1 && !called && left > 0.05 && this.dropInFlyPipe !== lip.key) {
@@ -13238,6 +13261,7 @@ export class Player {
    * by SkateAnimation (SkatePoseInput.dropIn).
    */
   private beginDropInPerch(lip: DropInLip, approach: number): void {
+    this.dropInExitCoping=lip.pipe ? null : lip.center;
     this.dropInPerch = true;
     this.dropInTipT = -1;
     this.dropInPerchSpeed = approach;
@@ -13357,6 +13381,7 @@ export class Player {
    */
   private seatPipeDropIn(lip: DropInLip, approach: number, fromPerch: boolean,
       carry = fromPerch ? SIDE_ON_DROP_IN.perchCarry : Math.max(approach * 0.85, 4)): void {
+    this.dropInExitCoping=lip.pipe ? null : lip.center;
     // Seat on the transition a forearm under the coping: low enough that the
     // body has left the deck, high enough to keep the whole wall's drop.
     this.dropInLead.copy(this.pos);
@@ -16967,7 +16992,19 @@ export class Player {
           (this.state==='air'&&this.rawInput.grindHeld?level.parkSurfaces.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
       const wallMove=!!parkFace && (this.wallPlantTouch(null,level,dt,parkFace)||this.tryWallride(null,level,parkFace)||this.catchLedgeMesh(level,parkFace));
       if(wallMove)this.translateCollisionBoxes(this.pos.x-sideContactX,this.pos.y-sideContactY,this.pos.z-sideContactZ);
-      const rampContact=this.freeSkate&&(this.grounded||this.vertAir)?level.parkSurfaces?.shieldsRamp:undefined;
+      const park = level.parkSurfaces;
+      const deck = this.dropInDeck;
+      const support = this.groundHit?.vert ? this.groundHit.mesh : undefined;
+      // A seam or an open coping end can give the wheels one airborne tick
+      // during re-entry. The same riding skin still owns that contact.
+      const onTransition = this.freeSkate && (this.pipeRideT>0 || this.vertLandGraceT>0 || this.vertAir);
+      const rampContact: SolidQuery['ignoreContact'] = park && (this.grounded || onTransition) &&
+        (this.freeSkate || deck) ? (mesh, point, normal, top) => {
+          if (onTransition && mesh.userData.authoredVertMesh) return true;
+          if (deck && !deck.pipe && mesh === deck.seat.mesh &&
+              Math.abs(point.y-deck.center.y)<.7 && point.distanceToSquared(deck.center)<1.2) return true;
+          return this.freeSkate && park.shieldsRamp(mesh,point,normal,top,support);
+        } : undefined;
       let hitSide=false;
       if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
         hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact)??false;
@@ -21470,6 +21507,12 @@ export class Player {
       // Riding the wall beneath it — or landing fresh out of a vert air —
       // passes under/over freely; the rail is a grind target, not a barrier.
       if (this.vertLandGraceT > 0) continue;
+      // Once the front wheels tip over the edge, deckContact no longer sees
+      // the flat deck. The rear truck still has to clear the very same rail.
+      const lip=this.dropInDeck;
+      const exitingCoping=this.lipCoolT>0 ? this.dropInExitCoping : null;
+      const coping=lip && !lip.pipe ? lip.center : exitingCoping;
+      if (rail.coping && coping && s.point.distanceToSquared(coping)<.65**2) continue;
       // Authored vert ramps keep the flush-coping rule. Park transitions
       // also cross a coping already below the board without tripping. Kite
       // roads retain explicit edge grinds at slab joins; those flush lines

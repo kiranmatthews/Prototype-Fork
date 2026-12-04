@@ -88,7 +88,17 @@ export function mapParkTransitions(group: Mesh[], hinted: boolean): ParkTransiti
   for(const owners of edges.values()) for(let i=0;i<owners.length;i++)for(let j=i+1;j<owners.length;j++){
     const a=faces[owners[i]], b=faces[owners[j]];
     const dot=a.normal.x*b.normal.x+a.normal.z*b.normal.z;
-    if(dot<=0 || a.normal.dot(b.normal)<.62)continue;
+    if(dot<=0)continue;
+    if(a.normal.dot(b.normal)<.62){
+      // A rock quarter can have an upright riser followed by a shallow,
+      // still-rising shelf and a second riser. Across their welded top edge
+      // the dihedral is sharp, but the board is on one continuous uphill line.
+      const low=a.y<b.y?a:b, high=low===a?b:a;
+      const shared=low.ids.filter(k=>high.ids.includes(k));
+      const aligned=dot > .65*Math.hypot(low.normal.x,low.normal.z)*Math.hypot(high.normal.x,high.normal.z);
+      if(shared.length!==2 || !aligned || low.normal.y>.55 || high.normal.y<.75 || high.normal.y>.965 ||
+          high.y<=Math.max(positions[shared[0]].y,positions[shared[1]].y)+.02)continue;
+    }
     a.neighbours.push(owners[j]);b.neighbours.push(owners[i]);
   }
   const visited=new Set<number>(), flagged=new Map<Mesh,Set<number>>(), rims=new Map<Mesh,Vector3[][]>();
