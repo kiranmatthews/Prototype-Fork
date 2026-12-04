@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import {installShopifyCameraFixture} from './shopify-camera-browser-fixture.mjs';
 
 /** Start at measured spots on the shipped maps. Each catch, takeoff, landing,
  * combo award and inventory change must be produced by the shared player. */
 export async function checkShopifyPark(page) {
+  await page.evaluate(installShopifyCameraFixture);
   const result = await page.evaluate(async () => {
     const {native, host, controls} = shopifyBoneMan;
     const p = native.player, level = native.level, V = p.pos.constructor;
@@ -40,12 +42,12 @@ export async function checkShopifyPark(page) {
     const runs = [];
     for (const [name, start, axis, lip, speed] of ramps) {
       const at = new V(...start), h = new V(...axis).normalize();
-      sim.teleported({x:at.x,y:at.y+host.bodyOffset,z:at.z,yawDeg:0});
+      sim.teleported({x:at.x,y:at.y+host.bodyOffset,z:at.z,yawDeg:Math.atan2(-h.x,-h.z)*180/Math.PI});
       controls.input.consumeEdges(); place(at,h,speed,true);
       camera.quaternion.setFromUnitVectors(new V(0,0,-1),h); camera.updateMatrixWorld();
       const run = {name,frames:0,down:0,apex:-Infinity,lowest:0,recovered:false,landing:null};
       for (let i=0;i<180;i++) {
-        native.step(controls.input); native.frame(controls.input,0); sim.boneManCamera(camera,host.fixedStep);
+        native.step(controls.input); native.frame(controls.input,0); window.__presentShopifyCamera(sim.boneManCamera,host.fixedStep);
         const pitch=camera.getWorldDirection(direction).y;
         if (p.vertAir && !run.landing) {
           run.frames++; if(p.vVel<0)run.down++;

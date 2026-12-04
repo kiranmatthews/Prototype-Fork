@@ -74,7 +74,6 @@ export class BoneManRuntime {
   readonly cameraRotation = new THREE.Quaternion();
   private levelId = '';
   private colliders = new Map<number,ImportedCollider>();
-  private direction = new THREE.Vector3();
   private sourceRailVersion = '';
   private convertedRails: {source:any;rail:Rail}[] = [];
   private spawn = new THREE.Vector3();
@@ -285,7 +284,6 @@ export class BoneManRuntime {
     this.renderAlpha = 0;
     this.resetMotionSample();
     this.player.resetRenderInterpolation();
-    this.parkCamera.reset();
     this.active=true;this.visual.visible=true;
     this.animation.restart();
     skateWindow.rider.root.visible=false;
@@ -338,6 +336,12 @@ export class BoneManRuntime {
     this.captureHeading();
     this.previousHeading.copy(this.currentHeading);
     this.previousGrounded = this.player.grounded;
+    this.parkCamera.reset();
+    this.player.camDir.set(0,0,-1).applyQuaternion(this.currentHeading);
+    // The stock chase arm seeds its first shot from speed when moving, or
+    // facing when still. Give it the new body's zero velocity before the snap.
+    this.syncSource(false);
+    skateWindow.sim.cam.snap();
   }
 
   /** Advance to the elapsed Shopify time, including its sub-frame fraction.
@@ -346,9 +350,7 @@ export class BoneManRuntime {
     const nativeTime = hostTimeInTicks * this.host.fixedStep / CONST.fixedStep;
     const due = Math.floor(nativeTime + 1e-8);
     while (this.nativeTicks < due) {
-      const camera=this.host.camera();
       if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
-      else if(camera){camera.getWorldDirection(this.direction);this.direction.y=0;this.player.camDir.copy(this.direction.normalize());}
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
@@ -366,29 +368,38 @@ export class BoneManRuntime {
     return THREE.MathUtils.clamp(nativeTime - this.nativeTicks, 0, 1);
   }
 
-  private syncSource(): void {
+  private syncSource(advanced = true): void {
     const sim=skateWindow.sim,p=this.player as any,ctrl=sim.ctrl;
     const velocity = this.velocity;
     const V=ctrl.body.position.constructor,Q=ctrl.body.rotation.constructor;
-    const yaw=Math.atan2(-p.axisF.x,-p.axisF.z),half=yaw*.5;
-    ctrl.heading=new V(p.axisF.x,0,-p.axisF.z);
+    const heading=p.freeSkate ? p.axisF : this.player.skateCameraHeading;
+    const yaw=Math.atan2(-heading.x,-heading.z),half=yaw*.5;
+    ctrl.heading=new V(heading.x,0,-heading.z);
+    // The quaternion is already the camera's travel bearing, including fakie.
+    ctrl.rollingDirection=1;
     ctrl.body.position=new V(p.pos.x,p.pos.y+ctrl.CapsuleHeight*.5,-p.pos.z);
     ctrl.body.rotation=new Q(0,-Math.sin(half),0,Math.cos(half));
     ctrl.body.linearVelocity=new V(velocity.x,velocity.y,-velocity.z);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
     ctrl.movementState=p.state==='grind'?'Grinding':p.grounded?'Riding':'Airborne';
-    ctrl.spawnPending=false;ctrl.standingOff=false;ctrl.standOffAtSpawn=false;
+    ctrl.spawnPending=false;ctrl.standingOff=this.player.parkBoardStanding;ctrl.standOffAtSpawn=false;
     ctrl.crouchHeld=p.charging;
-    ctrl.airTime=p.grounded?0:ctrl.airTime+this.host.fixedStep;
+    ctrl.airTime=p.grounded || !advanced ? 0 : ctrl.airTime+this.host.fixedStep;
     ctrl.vertAir=p.vertAir;ctrl.copingHanging=p.lipStallT>0;
     ctrl.ridingLine=p.state==='grind'?this.convertedRails.find(value=>value.rail===p.grindRail)?.source??null:null;
     if(this.previousGrounded&&!p.grounded&&p.vVel>0)ctrl.popCount++;
     if(!this.previousGrounded&&p.grounded)ctrl.landingCount++;
     this.previousGrounded=p.grounded;
     sim.holdBody=false;sim.teleportPending=false;sim.awaitWorldStep=false;
-    sim.rb.setNextKinematicTranslation({x:p.pos.x,y:p.pos.y+this.host.bodyOffset,z:p.pos.z});
-    sim.rb.setNextKinematicRotation({x:0,y:Math.sin(half),z:0,w:Math.cos(half)});
-    sim.stepCount++;
+    const position={x:p.pos.x,y:p.pos.y+this.host.bodyOffset,z:p.pos.z};
+    const rotation={x:0,y:Math.sin(half),z:0,w:Math.cos(half)};
+    if (!advanced) {
+      sim.rb.setTranslation(position,true);
+      sim.rb.setRotation(rotation,true);
+    }
+    sim.rb.setNextKinematicTranslation(position);
+    sim.rb.setNextKinematicRotation(rotation);
+    if (advanced) sim.stepCount++;
   }
 
   frame(input: Input, hostAlpha: number): void {

@@ -123,6 +123,7 @@ import {
 import { RUN_REVERSAL_YAW_RATE, stepFacingYaw } from './runFacing';
 import { RUN_MOVE_INTENT_INPUT } from './animation/runStop';
 import { sampleSkateMount, SKATE_MOUNT_DURATION, SKATE_DISMOUNT_DURATION, DEFAULT_SKATE_STANCE } from './skateMount';
+import { parkCoastSpeed, parkPivotAngle, parkPushSpeed, PARK_STEP_ON_SECONDS } from './parkBoardStop';
 import { TreehouseStairInput } from './treehouseStairGuide';
 import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import {
@@ -1845,6 +1846,11 @@ export class Player {
   private readonly sourcePropVelocity = new THREE.Vector3();
   private readonly surfaceVelocity = new THREE.Vector3();
   private readonly parkCameraForward = new THREE.Vector3();
+  private parkRestTime = 0;
+  private parkPushTime = -1;
+  private parkSteerHold = 0;
+  private parkFootDown = 0;
+  get parkBoardStanding(): boolean { return this.parkRestTime >= .5 && this.freeSkate && this.grounded && this.state === 'ride'; }
   // Deliberate dismount (pull-back brake bled to walking pace): drop the
   // skate persistence THIS frame so the feet take the stick immediately.
   private stepOff = false;
@@ -2977,6 +2983,8 @@ export class Player {
 
   /** Heading is simulation-owned; trick/body rotations never steer the lens. */
   get skateCameraHeading(): Readonly<THREE.Vector3> {
+    if (this.runLevel?.parkSurfaces && !this.freeSkate && !this.isBailing)
+      return this.parkCameraForward.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     // The rail owns motion during a grind; axisF still describes the approach
     // until exitGrind. Read the current signed tangent so the lens follows
     // both directions and every bend without following a boardslide pose.
@@ -2990,6 +2998,11 @@ export class Player {
   get authoredSkateCamera(): boolean { return this.grounded ? this.groundHit?.skateCamera === true || this.groundHit?.halfpipe?.object.userData.skateCamera === true : this.skateCameraAir; }
   get skateCameraSupported(): boolean { return this.grounded || this.state === 'grind'; }
   get skateCameraBailing(): boolean { return this.isBailing; }
+  get parkVertCameraWeight(): number {
+    if (this.vertAir && !this.grounded) return 1;
+    if (!this.freeSkate || !this.grounded || !this.groundHit?.vert || this.dropInPerch || this.isBailing) return 0;
+    return 1 - THREE.MathUtils.smoothstep(this.rideNormal.y, .50, .97);
+  }
   private readonly skateCameraUpVector = new THREE.Vector3(0, 1, 0);
   get skateCameraUp(): Readonly<THREE.Vector3> {
     // Match syncVisual's quaternion slerp, including partially level airs.
@@ -5100,6 +5113,8 @@ export class Player {
     this.underCoolT = 0;
     this.boardSnapT = 0;
     this.brakeT = 0;
+    this.parkRestTime = this.parkSteerHold = this.parkFootDown = 0;
+    this.parkPushTime = -1;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
     this.oBrakeHold = false;
@@ -5430,6 +5445,10 @@ export class Player {
     if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
     this.runLevel = level;
+    if ((this.parkPushTime >= 0 || this.parkRestTime > 0) && (!this.freeSkate || !this.grounded || this.state !== 'ride')) {
+      this.parkPushTime = -1;
+      this.parkRestTime = this.parkSteerHold = 0;
+    }
     this.wrapVerticalSpace(level);
     this.naturalGrindGrace = Math.max(0, this.naturalGrindGrace - dt);
     if (!this.naturalGrindGrace || this.state !== 'air' || this.grounded ||
@@ -7805,8 +7824,8 @@ export class Player {
       this.chiefInput.reset();
       // The chase camera follows velocity. Keep a held dismount input in its
       // sampled screen frame while braking or reversing turns the rider.
-      if (this.boardAbandonActive && !this.isBailing)
-        return this.viewInput.sample(this.rawInput.moveX, this.rawInput.moveY, this.camDir);
+      if ((this.boardAbandonActive || (level.parkSurfaces && !this.freeSkate)) && !this.isBailing)
+        return this.viewInput.sample(this.rawInput?.moveX ?? 0, this.rawInput?.moveY ?? 0, this.camDir);
       this.viewInput.reset();
       return null;
     }
@@ -8382,6 +8401,70 @@ export class Player {
     this.onCourseHint('OUT OF BOUNDS','Combo ended — score kept');
   }
 
+  private pivotParkBoard(dt: number, sideways: number, inward?: THREE.Vector3): void {
+    if (Math.abs(sideways) < .2) { this.parkSteerHold = 0; return; }
+    const sign = Math.sign(sideways);
+    this.parkSteerHold = sign * (dt + (Math.sign(this.parkSteerHold) === sign ? Math.abs(this.parkSteerHold) : 0));
+    let yaw = Math.atan2(this.axisF.x, this.axisF.z) + parkPivotAngle(sideways, this.parkSteerHold, dt);
+    if (inward) {
+      const down = Math.atan2(inward.x, inward.z);
+      // Keep the front wheels over this face, up to 75 degrees either side.
+      yaw = down + THREE.MathUtils.clamp(wrapAngle(yaw-down), -Math.PI*5/12, Math.PI*5/12);
+    }
+    this.axisF.set(Math.sin(yaw), 0, Math.cos(yaw));
+    this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+  }
+
+  /** One foot on the ground, one on the deck. Steering turns in place and
+   * a push carries the chosen heading into the ordinary skating motor. */
+  private stepParkBoardStop(dt: number, input: Input): boolean {
+    const canStand = this.freeSkate && this.grounded && this.groundHit && this.rideNormal.y > .94 &&
+      !this.groundHit.mesh?.userData.solidDynamic && !this.isBailing && !this.sliding && !this.manualing &&
+      !this.stepOff && this.lipCoolT <= 0 && this.skateBlockT <= 0;
+    if (!canStand) {
+      this.parkRestTime = 0; this.parkPushTime = -1;
+      return false;
+    }
+    const raw = this.rawInput;
+    if (this.parkPushTime >= 0) {
+      this.parkPushTime += dt;
+      if (input.grabHeld || this.parkPushTime > PARK_STEP_ON_SECONDS) this.parkPushTime = -1;
+      return false;
+    }
+    const push = raw.moveY > .35 || input.jumpPressed;
+    if (Math.abs(this.speed) > .15 || (!this.parkBoardStanding && (push || this.charging) && !input.grabHeld)) {
+      this.parkRestTime = this.parkSteerHold = 0;
+      return false;
+    }
+    if (this.parkBoardStanding && push && !input.grabHeld) {
+      this.parkRestTime = this.parkSteerHold = 0;
+      this.parkPushTime = dt;
+      this.speed = parkPushSpeed(dt);
+      this.skateMountT = 0;
+      this.brakeLockT = this.brakeRampT = 0;
+      this.jumpReleaseRearmRequired = input.jumpHeld;
+      return false;
+    }
+    this.speed = this.vVel = 0;
+    this.surfaceVelocity.set(0,0,0);
+    this.parkRestTime = Math.min(.5, this.parkRestTime + dt);
+    this.brakeT = input.grabHeld ? this.brakeT + dt : 0;
+    if (input.grabHeld) {
+      this.oBrakeHold = true;
+      if (this.brakeT >= .35) {
+        this.parkRestTime = this.parkSteerHold = 0;
+        this.freeSkate = this.skateOn = this.charging = false;
+        this.chargeTimer = this.skateCharge = this.walkRamp = 0;
+        this.walkVelocity.set(0,0,0);
+        this.skateBlockT = .24;
+      }
+    } else {
+      this.oBrakeHold = false;
+      this.pivotParkBoard(dt, raw.moveX);
+    }
+    return true;
+  }
+
   private stepRide(dt: number, input: Input, level: Level): void {
     if (this.stepLoopRide(dt, input, level)) return;
     this.gravityTrackAir = !!this.groundHit?.gravityTrack;
@@ -8409,11 +8492,25 @@ export class Player {
         if (this.dropInTipT >= SIDE_ON_DROP_IN.tipSeconds) this.endDropInPerch();
         return;
       }
-      if (Math.hypot(raw.moveX, raw.moveY) < 0.3) this.dropInPerchLatch = false;
+      const aimable = !!level.parkSurfaces && !lip.pipe;
+      if (aimable && input.grabHeld) {
+        this.brakeT += dt;
+        if (this.brakeT >= .35) {
+          this.dropInPerchFromFoot = true;
+          this.backOutOfDropInPerch();
+          this.freeSkate = this.skateOn = false;
+          this.skateBlockT = .24;
+          this.oBrakeHold = true;
+        }
+        return;
+      }
+      this.brakeT = 0;
+      if (aimable) this.pivotParkBoard(dt, raw.moveX, lip.inward);
+      if ((aimable ? Math.abs(raw.moveY) : Math.hypot(raw.moveX, raw.moveY)) < 0.3) this.dropInPerchLatch = false;
       const {x: inX, z: inZ} = lip.inward;
       const fresh = !this.dropInPerchLatch;
-      const on = fresh && spineTransferDirectionHeld(raw.moveX, raw.moveY, this.camDir.x, this.camDir.z, inX, inZ);
-      const back = fresh && spineTransferDirectionHeld(raw.moveX, raw.moveY, this.camDir.x, this.camDir.z, -inX, -inZ);
+      const on = fresh && (aimable ? raw.moveY > .5 : spineTransferDirectionHeld(raw.moveX, raw.moveY, this.camDir.x, this.camDir.z, inX, inZ));
+      const back = fresh && (aimable ? raw.moveY < -.5 : spineTransferDirectionHeld(raw.moveX, raw.moveY, this.camDir.x, this.camDir.z, -inX, -inZ));
       if (input.jumpPressed || on) { this.dropInTipT = 0; sfx.play('skateTransition', 0.35); }
       else if (back) this.backOutOfDropInPerch();
       return;
@@ -8489,6 +8586,7 @@ export class Player {
     // Flattened after a slam OR knocked down by a bail. A slam stays parked;
     // a bail's latter phase routes held movement through its roll-up below.
     const slamFlat = this.slamFlatT > 0 || this.bailDownT > 0;
+    if (level.parkSurfaces && this.stepParkBoardStop(dt, input)) return;
 
     // Letting go of Circle forgets the slide->crawl chain and lifts the Circle
     // brake's crouch lock (both re-arm only on a fresh press).
@@ -8520,7 +8618,7 @@ export class Player {
           (!this.groundHit?.slippy && this.walkVelocity.length() <= TUNING.walkSpeed + .5))) this.iceSlideCarry = false;
     const wasCrouching = this.crawling;
     if (
-      !slamFlat && !this.alwaysSkate &&
+      !slamFlat && !this.alwaysSkate && !(level.parkSurfaces && this.freeSkate) &&
       input.grabHeld &&
       !this.oBrakeHold &&
       !this.iceSlideCarry && // holding Circle cannot plant a crawl during an ice coast
@@ -8615,7 +8713,7 @@ export class Player {
     // (The air that carries a rider out of a side-on pipe lands like any other air: on the board. He gets
     // off it there the way he gets off it anywhere, by braking or by running out of speed.)
     if(input.grabHeld||this.stepOff||!this.freeSkate||Math.abs(this.speed)>.5)this.raceStartMounted=false;
-    const rollingOut = this.freeSkate && (this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
+    const rollingOut = this.freeSkate && (level.parkSurfaces || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
     this.stepOff = false;
     const looseDeck = !!(this.flyBoard && this.flyBoard.visible);
     // A thrown deck is never recovered by proximity or carried speed. Only
@@ -8977,6 +9075,8 @@ export class Player {
           this.speed =
             this.slideSpd * (this.slideVec.x * this.axisF.x + this.slideVec.z * this.axisF.z);
         }
+      } else if (this.parkPushTime >= 0) {
+        this.speed = Math.max(this.speed, parkPushSpeed(this.parkPushTime));
       } else if (this.freeSkate && input.grabHeld) {
         // O = BRAKE: held on the board it bleeds speed (ignoring the stick) and
         // rolls you to a FULL stop, then steps off at ~0. Two shaping curves:
@@ -9130,7 +9230,9 @@ export class Player {
           // stop, below cruise. Coasting WITH a direction held (above) settles
           // to cruise and holds; letting go completely rolls you out. The pipe
           // keeps its own tiny bleed (the slope response) instead.
-          if (!onPipe) this.frictionBleed(dt, steepGround);
+          if (!onPipe && level.parkSurfaces && this.rideNormal.y > .97 && this.softSkateImpactT <= 0)
+            this.speed = parkCoastSpeed(this.speed, dt);
+          else if (!onPipe) this.frictionBleed(dt, steepGround);
         }
       } else if (this.charging) {
         // build toward maxSpeed in the stick's direction; with no direction
@@ -13272,6 +13374,9 @@ export class Player {
    * by SkateAnimation (SkatePoseInput.dropIn).
    */
   private beginDropInPerch(lip: DropInLip, approach: number): void {
+    this.parkSteerHold = this.parkRestTime = 0;
+    this.parkPushTime = -1;
+    this.brakeT = 0;
     this.dropInExitCoping=lip.pipe ? null : lip.center;
     this.dropInPerch = true;
     this.dropInTipT = -1;
@@ -13416,7 +13521,7 @@ export class Player {
     this.crawling = false;
     this.teetering = false;
     this.skateBlockT = 0;
-    this.axisF.copy(lip.inward);
+    if (!(fromPerch && !lip.pipe && this.runLevel?.parkSurfaces)) this.axisF.copy(lip.inward);
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.speed = carry;
     this.state = 'ride';
@@ -19218,7 +19323,7 @@ export class Player {
     if (this.state === 'ride') {
       // Grounded, this is a bump. It is a catch only when the lip stands
       // higher than the skater's own reach from the floor he is on.
-      const standingReach = LEDGE_STANDING_REACH * this.hitboxHalf.y / CONST.playerHalf.y;
+      const standingReach = this.standingLedgeReach(level);
       if (rise < Math.max(LEDGE_HANG_DEPTH + 0.2, standingReach) || rise > catchEnvelope.reach)
         return false;
     } else {
@@ -19323,7 +19428,7 @@ export class Player {
    * transition, and the hang there lies out along the curve.)
    */
   private ledgeHasHangingRoom(level: Level): boolean {
-    const reach = LEDGE_STANDING_REACH * this.hitboxHalf.y / CONST.playerHalf.y;
+    const reach = this.standingLedgeReach(level);
     return this.probeWalkableLedgeTop(level, this.ledgeAnchor.x, this.ledgeAnchor.z,
       this.ledgeLip - 0.3, this.ledgeLip - reach, this.ledgeLip - reach, this.ledgeLip - 0.3, true) === null;
   }
@@ -19348,6 +19453,10 @@ export class Player {
   }
 
   private ledgeCaughtVert = false;
+  private standingLedgeReach(level: Level): number {
+    const scale = level.parkSurfaces ? this.group.scale.y : 1;
+    return LEDGE_STANDING_REACH * scale * this.hitboxHalf.y / CONST.playerHalf.y;
+  }
   /** He is falling because he let go of a ledge (until he next lands, or catches something). */
   private ledgeDropFall = false;
   /** ...with a direction still held from the hang: it steers nothing until it has been let go. */
@@ -19419,10 +19528,14 @@ export class Player {
         this.pos.y + catchEnvelope.reach,
       )?.y ?? null;
     };
-    const aheadLip = probe(catchEnvelope.forwardProbe);
+    // The contact skin on a diagonal facade is wider than the original
+    // straight-ahead probe. Reach past the measured wall to sample its top.
+    const forward = level.parkSurfaces ? Math.max(catchEnvelope.forwardProbe,
+      Math.abs(hx)*this.hitboxHalf.x + Math.abs(hz)*this.hitboxHalf.z + .24) : catchEnvelope.forwardProbe;
+    const aheadLip = probe(forward);
     if (aheadLip === null) return false;
     const rise = aheadLip - this.pos.y;
-    const minimum=this.grounded?Math.max(LEDGE_HANG_DEPTH+.2,LEDGE_STANDING_REACH*this.hitboxHalf.y/CONST.playerHalf.y):catchEnvelope.minimumAirRise;
+    const minimum=this.grounded?Math.max(LEDGE_HANG_DEPTH+.2,this.standingLedgeReach(level)):catchEnvelope.minimumAirRise;
     if (rise < minimum || rise > catchEnvelope.reach)
       return false;
     // an edge needs OPEN AIR on our side: ground at our own column near that
@@ -19430,8 +19543,8 @@ export class Player {
     const own = probe(0.06);
     if (own !== null && own > aheadLip - 0.45) return false;
     // walk the probe inward to locate the edge (first sample that sees the top)
-    let edgeT = catchEnvelope.forwardProbe;
-    for (let t = 0.14; t < catchEnvelope.forwardProbe + 0.01; t += 0.12) {
+    let edgeT = forward;
+    for (let t = 0.14; t < forward + 0.01; t += 0.12) {
       const y = probe(t);
       if (y !== null && Math.abs(y - aheadLip) <= 0.4) {
         edgeT = t;
@@ -19669,9 +19782,13 @@ export class Player {
         if (!hit || hit.ny < 0.9 || Math.abs(hit.y - lip.y) > 0.15) break;
         deck = depth;
       }
-      if (deck < VERT_RUN_UP.landingDepth) { ledge = false; deck = 0; }
+      // A narrow deck can take both hands without providing the metre of
+      // run-out needed for a running vault.
+      const gripDepth = level.parkSurfaces ? .45 : VERT_RUN_UP.landingDepth;
+      if (deck < gripDepth) { ledge = false; deck = 0; }
       else {
-        LEDGE_LANDING.set(ox + dx * (lip.s + 0.98), lip.y, oz + dz * (lip.s + 0.98));
+        const landingS = lip.s + (level.parkSurfaces ? Math.min(deck,.98) : .98);
+        LEDGE_LANDING.set(ox + dx * landingS, lip.y, oz + dz * landingS);
         if (this.ledgeBodyBlocked(LEDGE_LANDING, lip.y, level)) { ledge = false; deck = 0; }
       }
     }
@@ -19770,7 +19887,7 @@ export class Player {
     if (scan) {
       const W = scan.wall, rise = W.lipY - this.pos.y;
       const lipX = scan.ox + dx * W.lipS, lipZ = scan.oz + dz * W.lipS;
-      if (scan.ledge && rise <= 0.6) {
+      if (scan.ledge && W.deck >= VERT_RUN_UP.landingDepth && rise <= 0.6) {
         // Up, all but a step: onto the deck, still running.
         this.pos.set(lipX + dx * 0.35, W.lipY + 0.02, lipZ + dz * 0.35);
         this.prevPos.copy(this.pos);
@@ -19826,7 +19943,8 @@ export class Player {
     this.ledgeNormal.set(-scan.dx, 0, -scan.dz);
     const basis = ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z);
     const plan = new VertRunPlan(W, { len: fromAir ? W.lenAtY(this.pos.y) : W.lenAtS(Math.min(s, W.maxS - 0.02)), hipS, hipY, velS: speed, velY: climbing,
-      hangSkin: basis.skin, hangDepth: LEDGE_HANG_DEPTH, ledge: scan.ledge, fromAir });
+      hangSkin: basis.skin, hangDepth: LEDGE_HANG_DEPTH, ledge: scan.ledge,
+      gripOnly: !!level.parkSurfaces && scan.ledge && W.deck < VERT_RUN_UP.landingDepth, fromAir });
     if (plan.outcome === 'grab') {
       // A leap for the lip needs a lip the hang can hold: checked now, while he can still simply not go.
       this.ledgeOnVert = true;
@@ -25158,6 +25276,8 @@ export class Player {
     }
     const dismountT = this.competitionFinishT >= 0 ? this.competitionFinishT
       : this.kiteReleased && this.grounded && this.state === 'ride' ? this.kiteReleaseT : -1;
+    const plant = this.parkBoardStanding ? 1 : 0;
+    this.parkFootDown = THREE.MathUtils.damp(this.parkFootDown, plant, plant ? 12 : 18, dt);
     const mountPose = sampleSkateMount(dismountT >= 0
       ? dismountT / SKATE_DISMOUNT_DURATION * SKATE_MOUNT_DURATION : this.skateMountT);
     const characterShape = characterProportionSettings.value;
@@ -25399,6 +25519,8 @@ export class Player {
       this.walkIntent.lengthSq() > 1e-6;
     if (this.state === 'dead' || this.state === 'gameover') {
       targetYaw = this.deathFacingYaw;
+    } else if (this.runLevel?.parkSurfaces && (this.parkBoardStanding || this.dropInPerch)) {
+      targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (this.state === 'hang' || (this.ledgeDropFall && this.state === 'air' && !this.doubleJumpAir)) {
       // The hands own facing from the first catch frame, including shimmy,
       // moving supports and mantle. Velocity is unrelated to the wall normal.
@@ -27153,7 +27275,7 @@ export class Player {
         carry: this.railVaultCarry > 0.002 || this.railVaultOffDeck > 0.002 || this.railVaultBoardLift > 0.002 || this.railVaultSeatWeight > 0.002
           ? { weight: this.railVaultCarry, offDeck: this.railVaultOffDeck, lift: this.railVaultBoardLift, seatY: this.railVaultSeatY,
               seatWeight: this.railVaultSeatWeight, position: this.railVaultBoardAt, rotation: this.railVaultBoardQ } : null,
-        crouch: this.railVaultCrouch,
+        crouch: this.railVaultCrouch, footDown: this.parkFootDown,
         nineHundred,
         revert:revertMotion,revertSign:this.revertPoseSign,
         grind: this.state === 'grind' ? this.grindStyle : null, rail: this.grindRail,

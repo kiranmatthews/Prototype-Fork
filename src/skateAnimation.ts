@@ -29,6 +29,8 @@ export interface SkatePoseInput {
   underWeight?: number;
   underReturning?: boolean;
   manual: number; grab: GrabTrickKind; grabWeight: number;
+  /** Rear foot planted beside the board, ready to push off. */
+  footDown?: number;
   kiteIndy?: boolean;
   grind: GrindStyle | null; rail: Rail | null; railT: number; railDir: number;
   crossDir: number; approachSide: number; crookedSide: number;
@@ -644,6 +646,11 @@ export class SkateAnimation {
           .applyQuaternion(catchQ).add(this.boardP);
         footTargets[i].lerp(underside, dark).addScaledVector(this.up, .22 * darkPop);
       }
+    }
+    if (p.footDown && p.grounded && !p.lip && !p.dropIn && !p.grind) {
+      const plant = new THREE.Vector3((s.deckHalfWidth+.16)*scale*p.stance*parity,.015,-footSpan*.65*parity)
+        .applyQuaternion(catchQ).add(this.boardP);
+      footTargets[back].lerp(plant,p.footDown);
     }
     if(footFlip){
       // Slide the leading shoe along the raised nose and off its edge before

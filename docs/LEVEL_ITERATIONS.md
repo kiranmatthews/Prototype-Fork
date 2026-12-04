@@ -15971,3 +15971,25 @@ after the report.
 - Measured 2.72 m for the upright BoneMan rig and about 1.70 m for Shopify's
   rider. Scaled BoneMan and his board together at the feet. The phone checks
   compare their posed meshes and start the ramp approaches on foot at rest.
+
+## 2026-12-04 — Shopify chase camera and BoneMan board handling
+
+The camera and movement changes were playable on both local maps about 33
+minutes after the request.
+
+- Use Shopify’s chase arm, collision, orbit, speed response and viewport
+  lens while walking and skating. The board’s slope blends in BoneMan’s
+  vert swing, and landing blends back into the live Shopify shot. Keeping
+  BoneMan’s steering frame also keeps a straight push up the Atlantis rock
+  quarter while the camera swings above him.
+- Coasting to rest plants one foot beside the board. The rider can pivot
+  in place and push back onto it along the chosen heading. Forward or ×
+  starts the push. Holding ○ brakes into a full dismount.
+- Left and right turn the perched board up to 75 degrees either side of the
+  fall line. Both × and a fresh forward press drop into the face on that
+  heading. Holding ○ at the lip steps back onto the deck on foot.
+- Give the scaled rider a matching standing reach and probe past the body
+  on diagonal wall contacts. A narrow shelf can take his hands even when
+  it cannot take a running vault. On Beach he catches the warehouse roof
+  lip and mantles. On Atlantis he jumps from the floor, hangs from the
+  8.31-metre ledge and pulls himself onto it.

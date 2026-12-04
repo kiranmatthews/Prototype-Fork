@@ -337,6 +337,8 @@ export interface VertRunStart {
   hangDepth: number;
   /** False when there is nothing behind the lip to stand on or hang from: the wall is only ever come up short on. */
   ledge?: boolean;
+  /** The hands fit, but there is no landing strip for the running vault. */
+  gripOnly?: boolean;
   /**
    * He did not run up it: he met the face in the air (a jump at the wall, a
    * drop from its lip) with the lip out of his reach. There is no leap in it.
@@ -426,7 +428,8 @@ export class VertRunPlan {
   constructor(readonly wall: VertWall, start: VertRunStart) {
     const W = wall, A = VERT_RUN_UP;
     this.start = start;
-    this.outcome = start.fromAir ? 'miss' : vertRunOutcome(W.rise, start.ledge !== false);
+    const outcome = start.fromAir ? 'miss' : vertRunOutcome(W.rise, start.ledge !== false);
+    this.outcome = start.gripOnly && outcome === 'climb' ? 'grab' : outcome;
     this.startClear = start.hipY < W.lipY ? W.faceAt(start.hipY) - start.hipS : Infinity;
     // Where he stands on the wall for it: as high as the run has him, or as high as it would have had him.
     this.stand = Math.max(start.hipY, W.runOutY + A.stanceHips);

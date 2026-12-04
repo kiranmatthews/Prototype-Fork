@@ -16,6 +16,7 @@ export class ParkSurfaceIndex {
   private cache=new Map<string,Mesh[]>();
   private ray=new Raycaster();
   private localBox=new Box3();
+  private clearance=new Box3();
   private inverse=new Matrix4();
   private triangle=new Triangle();
   private origin=new Vector3();
@@ -48,16 +49,19 @@ export class ParkSurfaceIndex {
   }
 
   blocksBody(body:Box3,supportY:number):boolean{
+    this.clearance.copy(body);
+    this.clearance.min.y=Math.max(body.min.y,supportY+.055);
+    if(this.clearance.isEmpty())return false;
     const x=(body.min.x+body.max.x)/2,z=(body.min.z+body.max.z)/2;
     for(const mesh of this.nearby(x,z)){
       const tree=mesh.geometry.boundsTree;if(!tree)continue;
-      this.localBox.copy(body).applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
+      this.localBox.copy(this.clearance).applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
       if(tree.shapecast({
         intersectsBounds:b=>b.intersectsBox(this.localBox),
         intersectsTriangle:t=>{
           const tri=this.triangle.copy(t);
           for(const v of [tri.a,tri.b,tri.c])v.applyMatrix4(mesh.matrixWorld);
-          return Math.max(tri.a.y,tri.b.y,tri.c.y)>supportY+.055&&body.intersectsTriangle(tri);
+          return this.clearance.intersectsTriangle(tri);
         }
       }))return true;
     }
