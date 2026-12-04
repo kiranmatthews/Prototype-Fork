@@ -107,6 +107,8 @@ await run('rolling',base+'skate/?webgl=true&player=boneman',async(page)=>{
 
 await run('tricks',base+'skate/?webgl=true&player=boneman',async(page)=>{
  await page.waitForFunction(()=>window.shopifyBoneMan?.native?.steps>30,null,{timeout:process.env.SOFTWARE_GL?360000:180000});
+ assert.ok(await page.locator('.score-root').evaluateAll(roots=>roots.length>0&&roots.every(el=>getComputedStyle(el).opacity==='0')),
+   'the original auto-trick labels must never show over a BoneMan trick, including animated children');
  report.tricks=await checkShopifyTricks(page);
  console.log('Native flips, grab handoffs, perches and vert exits',JSON.stringify(report.tricks));
 });

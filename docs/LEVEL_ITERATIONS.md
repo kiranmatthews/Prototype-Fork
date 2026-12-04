@@ -15909,4 +15909,6 @@ landing a touch-triggered flip.
   rail-chord, vert-release and revert checks. The phone pad accepted a
   single Cross-to-Square slide, kept independent fingers held, and landed
   a kickflip. The local controls guide and trick readout use the same
-  move catalogue and outcomes as the player.
+  move catalogue and outcomes as the player. Switching to BoneMan also
+  hides Shopify’s animated trick names, which could label that kickflip
+  as a grab.

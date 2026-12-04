@@ -40,7 +40,7 @@ style.textContent += `
 #boneman-controls [data-board-guide] details{max-height:none;overflow:visible;border-top:1px solid #71687e;padding:3px 0}
 #boneman-controls dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0}
 #boneman-controls dt{font-size:.9em;color:#ddc5ff}#boneman-controls dd{margin:0}
-body:has(#boneman-controls[data-mode="boneman"]) .score-root{visibility:hidden}
+body:has(#boneman-controls[data-mode="boneman"]) .score-root{opacity:0!important;visibility:hidden}
 #boneman-trick{position:fixed;z-index:840;left:50%;bottom:56px;transform:translateX(-50%);max-width:min(68vw,640px);
 text-align:center;padding:5px 10px;border-radius:6px;background:#16131de8;color:white;font:600 13px/1.35 system-ui;pointer-events:none}
 #boneman-balance.critical{outline:2px solid #fb624f}
