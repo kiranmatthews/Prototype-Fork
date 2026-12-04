@@ -15962,6 +15962,12 @@ after the report.
   ride. Joined the rising shelf and upper face of the Atlantis rock quarter.
   A real wall above the board delays the vert launch until the wheels reach
   the lip. Exposed walls and stand-alone rails retain their impact response.
+- Both Atlantis rock quarters round off before the top. Give the board its
+  pipe pop at the measured coping and use that rail's tangent for sideways
+  drift. A square approach now hangs over the same spot until re-entry.
+- Checked ten deck approaches with the phone pad, including the narrow dock,
+  warehouse and logistics decks. Each rider held the board on the intended
+  lip, tipped it, and reached a lower point on the ramp still riding.
 - Measured 2.72 m for the upright BoneMan rig and about 1.70 m for Shopify's
   rider. Scaled BoneMan and his board together at the feet. The phone checks
   compare their posed meshes and start the ramp approaches on foot at rest.

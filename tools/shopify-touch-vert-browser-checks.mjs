@@ -98,11 +98,18 @@ export async function checkShopifyTouchVerts(page) {
     {mesh:'rock_quarter',pos:[-2039.758,2.8,-9.067],heading:[-1,0,0],lip:11.94,rollout:5.6,shortAir:true},
   ] : [{mesh:'dock_corner',pos:[125.324,7.05,14.6],heading:[0,0,1],lip:9.45,rollout:7.5}];
   const decks = ctx.atlantis ? [
-    {pos:[-1954.432,5.32,-.30],heading:[-1,0,0],drop:.65},
-    {pos:[-1988.517,6.57,4.4],heading:[0,0,-1],mounted:true},
+    {pos:[-1954.432,5.32,-.30],heading:[-1,0,0],lip:5.81,drop:.65},
+    {pos:[-1988.517,6.57,4.4],heading:[0,0,-1],lip:6.57,mounted:true},
+    {pos:[-2058.430,12.164,-12.957],heading:[.97086,0,.23967],lip:11.91},
+    {pos:[-2062.429,13.802,8.494],heading:[.98983,0,.14227],lip:14.14},
   ] : [
-    {pos:[-4.99,11.01,31.221],heading:[-.87865,0,.47747]},
-    {pos:[125.324,9.46,25.1],heading:[0,0,-1],mounted:true},
+    {pos:[-4.99,11.01,31.221],heading:[-.87865,0,.47747],lip:11.03},
+    {pos:[125.324,9.46,25.1],heading:[0,0,-1],lip:9.45,mounted:true},
+    // These decks are only about one board wide. Start on the actual strip.
+    {pos:[122.941,10.919,57.034],heading:[.06795,0,-.99769],lip:10.92},
+    {pos:[131.009,11.589,32.474],heading:[.17365,0,.98481],lip:11.59},
+    {pos:[143.194,18.350,80.975],heading:[-.60212,0,-.79840],lip:18.35},
+    {pos:[138.191,13.398,-56.771],heading:[.99728,0,-.07365],lip:13.48},
   ];
   const runs=[],drops=[];
   try {
@@ -118,7 +125,7 @@ export async function checkShopifyTouchVerts(page) {
     for(const route of decks){
       await page.evaluate(v=>__phoneVertCheck.place(v),route);await push(route.mounted);
       const at=await page.evaluate(()=>__phoneVertCheck.arrive());
-      assert.ok(at.perch && at.board && !at.bail,JSON.stringify({route,at}));
+      assert.ok(at.perch && at.board && !at.bail && Math.abs(at.pos[1]-route.lip)<.35,JSON.stringify({route,at}));
       const held=await page.evaluate(()=>__phoneVertCheck.wait(30));
       assert.ok(held.perch && held.speed===0 && held.stance>.85 && !held.tipping,JSON.stringify(held));
       await clear();await page.evaluate(()=>__phoneVertCheck.wait(3));

@@ -9652,14 +9652,20 @@ export class Player {
     // Their vertical lip must launch like a swept vertramp, rather than remain
     // glued to the final near-vertical triangle indefinitely.
     const crestHit = this.groundHit, crestMesh = crestHit?.mesh;
-    const rim=level.parkSurfaces && crestHit?.vert && this.freeSkate && this.lastTy>.3 && this.rideNormal.y<.63
+    // Rounded crowns ease out of vertical before the wheels reach the coping.
+    // Match the measured rim through that last incline so it still receives
+    // the same pop as a square-cut pipe. Flat decks cannot start a climb.
+    const rim=level.parkSurfaces && crestHit?.vert && this.freeSkate && this.lastTy>.3 && this.rideNormal.y<.94
       ? level.meshCopings?.launchRim(crestMesh?.userData.vertCopings??[],this.pos,this.rideNormal) : null;
     const nearTop=rim ? rim.rise<1.2 : !(level.parkSurfaces && crestMesh?.userData.authoredVertMesh &&
       this.lastTy>.3 && this.rideNormal.y<.63 && level.parkSurfaces.continuesAbove(this.pos,this.rideNormal,crestMesh));
+    const atRim = rim && (this.rideNormal.y < .63
+      ? rim.rise < .55 && rim.distance < .5
+      : rim.rise < .20 && rim.distance < .20);
     const meshCrest = this.freeSkate && crestHit?.vert === true && crestMesh &&
       (crestMesh.userData.vertRampMesh || crestMesh.userData.authoredVertMesh) &&
       ((nearTop && this.rideNormal.y<Math.min(.250001,crestMesh.userData.hangLock?.28:.18)) ||
-        (rim && rim.rise<.55 && rim.distance<.5)) && this.lastTy>.3;
+        atRim) && this.lastTy>.3;
     if ((hpNow||meshCrest) && this.landingLaunchLockT<=0 && !this.isBailing && this.lastTy>.15 &&
         (meshCrest || (this.rideNormal.y<=.25 && this.pos.y>hpNow!.lipYOf(this.pipeSide(hpNow!))-1.2))) {
       // LIP STALL: reaching the top IS this launch condition — so the stall
@@ -11615,8 +11621,13 @@ export class Player {
         : nearestCoping(paths,this.pos,this.vertNormal);
       this.parkWallGlue = !!this.runLevel?.meshCopings && !this.lockedCoping;
       this.authoredCopingLock=copingMesh.userData.hangLock===true;
-      if (this.runLevel?.meshCopings && this.lockedCoping)
+      if (this.runLevel?.meshCopings && this.lockedCoping) {
+        // The last triangle of a rounded crown can turn away from its rail.
+        // Split the launch along the same coping tangent that guides the hang.
+        const rim = copingPlane(this.lockedCoping, this.pos, this.vertNormal);
+        if (rim && !rim.ended) this.vertNormal.set(rim.nx, 0, rim.nz);
         this.sideOnSpinLatch = this.travelStickAcrossLip(this.vertNormal.x, this.vertNormal.z);
+      }
     }
     // A park pool authored as a plain mesh has no coping polyline. Its hang
     // re-finds the wall every step instead (glueParkVertWall).
