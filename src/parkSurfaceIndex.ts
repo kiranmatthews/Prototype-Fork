@@ -1,0 +1,143 @@
+import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3} from 'three';
+
+export interface ParkWallFace {
+  mesh: Mesh; normal: Vector3; point: Vector3; x: number; z: number; t: number;
+}
+
+const CELL=16;
+const skin=(normal:Vector3,half:{x:number;z:number})=>Math.abs(normal.x)*half.x+Math.abs(normal.z)*half.z+.025;
+
+/** The imported parks contain a thousand independent Rapier colliders. Keep
+ * camera, hand and wall queries on the actual triangles in the rider's area. */
+export class ParkSurfaceIndex {
+  private cells=new Map<string,Mesh[]>();
+  private global:Mesh[]=[];
+  private dynamic:Mesh[]=[];
+  private cache=new Map<string,Mesh[]>();
+  private ray=new Raycaster();
+  private localBox=new Box3();
+  private inverse=new Matrix4();
+  private triangle=new Triangle();
+  private origin=new Vector3();
+  private dir=new Vector3();
+  private down=new Vector3(0,-1,0);
+  private slope=new Vector3();
+  constructor(meshes:Mesh[]){
+    for(const mesh of meshes){
+      if(mesh.userData.solidDynamic){this.dynamic.push(mesh);continue;}
+      const b=new Box3().setFromObject(mesh);
+      const x0=Math.floor(b.min.x/CELL),x1=Math.floor(b.max.x/CELL),z0=Math.floor(b.min.z/CELL),z1=Math.floor(b.max.z/CELL);
+      if((x1-x0+1)*(z1-z0+1)>120){this.global.push(mesh);continue;}
+      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+        const key=x+','+z;let list=this.cells.get(key);
+        if(!list)this.cells.set(key,list=[]);list.push(mesh);
+      }
+    }
+  }
+  nearby(x:number,z:number,radius=2):Mesh[]{
+    const x0=Math.floor((x-radius)/CELL),x1=Math.floor((x+radius)/CELL);
+    const z0=Math.floor((z-radius)/CELL),z1=Math.floor((z+radius)/CELL);
+    const key=[x0,x1,z0,z1].join(',');
+    let result=this.cache.get(key);
+    if(!result){
+      const found=new Set([...this.global,...this.dynamic]);
+      for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)for(const m of this.cells.get(i+','+j)??[])found.add(m);
+      result=[...found];if(this.cache.size>384)this.cache.clear();this.cache.set(key,result);
+    }
+    return result;
+  }
+
+  blocksBody(body:Box3,supportY:number):boolean{
+    const x=(body.min.x+body.max.x)/2,z=(body.min.z+body.max.z)/2;
+    for(const mesh of this.nearby(x,z)){
+      const tree=mesh.geometry.boundsTree;if(!tree)continue;
+      this.localBox.copy(body).applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
+      if(tree.shapecast({
+        intersectsBounds:b=>b.intersectsBox(this.localBox),
+        intersectsTriangle:t=>{
+          const tri=this.triangle.copy(t);
+          for(const v of [tri.a,tri.b,tri.c])v.applyMatrix4(mesh.matrixWorld);
+          return Math.max(tri.a.y,tri.b.y,tri.c.y)>supportY+.055&&body.intersectsTriangle(tri);
+        }
+      }))return true;
+    }
+    return false;
+  }
+
+  /** Quarterpipes commonly have a vertical skirt below their curved skin and
+   * a deck support just behind the lip. A standing capsule sees both before
+   * the wheels reach the curve. Let the board follow the overlying rideable
+   * triangles on the front of that object. Its exposed back stays solid. */
+  shieldsRamp=(mesh:Mesh,point:Vector3,normal:Vector3):boolean=>{
+    const h=Math.hypot(normal.x,normal.z);if(h<.4)return false;
+    const nx=normal.x/h,nz=normal.z/h,near=this.nearby(point.x,point.z);
+    for(const offset of [0,.24,-.24,.56,-.56,.82]){
+      this.origin.set(point.x+nx*offset,point.y+1.9,point.z+nz*offset);
+      this.ray.set(this.origin,this.down);this.ray.near=0;this.ray.far=2.75;
+      for(const ramp of near){
+        if(!ramp.userData.vert||ramp.name!==mesh.name)continue;
+        for(const hit of this.ray.intersectObject(ramp,false)){
+          if(!hit.face)continue;
+          const n=this.slope.copy(hit.face.normal).transformDirection(ramp.matrixWorld);
+          if(n.y>.015 && n.x*nx+n.z*nz>Math.hypot(n.x,n.z)*.55)return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  private face(x:number,y:number,z:number,dx:number,dz:number,distance:number) {
+    this.ray.set(this.origin.set(x,y,z),this.dir.set(dx,0,dz));
+    this.ray.near=0;this.ray.far=distance;
+    const hits=this.ray.intersectObjects(this.nearby(x,z,distance),false);
+    for(const hit of hits){
+      if(!hit.face)continue;
+      const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      if(normal.dot(this.dir)>0)normal.negate();
+      // A wall plant must meet a solid face at chest height. A climbable
+      // transition, a near-horizontal deck or a grazing back edge cannot own it.
+      if(hit.object.userData.vert||Math.abs(normal.y)>.2 || -normal.dot(this.dir)<.055)return null;
+      normal.y=0;normal.normalize();
+      return {mesh:hit.object as Mesh,point:hit.point,normal,distance:hit.distance};
+    }
+    return null;
+  }
+
+  sweepWall(from:Vector3,to:Vector3,half:{x:number;y:number;z:number}):ParkWallFace|null{
+    const dx=to.x-from.x,dz=to.z-from.z,length=Math.hypot(dx,dz);
+    if(length<1e-5)return null;
+    const ux=dx/length,uz=dz/length,limit=length+2;
+    const sample=(y:number)=>this.face(from.x,y,from.z,ux,uz,limit);
+    let hit=sample((from.y+to.y)*.5+half.y);
+    if(!hit)return null;
+    const fraction=()=> (hit!.distance-skin(hit!.normal,half)/-(hit!.normal.x*ux+hit!.normal.z*uz))/length;
+    let t=fraction();
+    if(t>1.01 || t<-.055/length)return null;
+    if(Math.abs(to.y-from.y)>.03){
+      hit=sample(from.y+(to.y-from.y)*Math.max(0,Math.min(1,t))+half.y);if(!hit)return null;
+      t=fraction();if(t>1.01||t<-.055/length)return null;
+    }
+    return {mesh:hit.mesh,normal:hit.normal,point:hit.point,x:from.x+dx*t,z:from.z+dz*t,t:Math.max(0,Math.min(1,t))};
+  }
+
+  holdWall(pos:Vector3,normal:Vector3,half:{x:number;y:number;z:number},reach:number):ParkWallFace|null{
+    const outset=.2,hit=this.face(pos.x+normal.x*outset,pos.y+half.y,pos.z+normal.z*outset,-normal.x,-normal.z,outset+skin(normal,half)+reach);
+    if(!hit||hit.normal.dot(normal)<.65)return null;
+    const distance=skin(hit.normal,half),gap=(pos.x-hit.point.x)*hit.normal.x+(pos.z-hit.point.z)*hit.normal.z-distance;
+    if(gap<-.25||gap>reach)return null;
+    return {mesh:hit.mesh,normal:hit.normal,point:hit.point,x:pos.x-hit.normal.x*gap,z:pos.z-hit.normal.z*gap,t:0};
+  }
+
+  /** A rider can jump vertically or skim parallel while their torso is
+   * already beside the wall. Such a move never crosses its horizontal plane. */
+  besideWall(pos:Vector3,facing:Vector3,half:{x:number;y:number;z:number}):ParkWallFace|null{
+    const length=Math.hypot(facing.x,facing.z);if(length<.01)return null;
+    for(const angle of [0,-Math.PI/4,Math.PI/4]){
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const dx=(facing.x*c-facing.z*s)/length,dz=(facing.z*c+facing.x*s)/length;
+      const hit=this.face(pos.x,pos.y+half.y,pos.z,dx,dz,1.2);
+      if(hit){const face=this.holdWall(pos,hit.normal,half,.08);if(face)return face;}
+    }
+    return null;
+  }
+}

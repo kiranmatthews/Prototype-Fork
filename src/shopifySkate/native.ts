@@ -13,11 +13,15 @@ import {releaseImageUrl} from '../releaseImageUrls';
 import {ShopifyRenderProxy} from './renderProxy';
 import {boardNormalSamplers} from '../meshContactNormal';
 export {installTrickControls} from './trickControls';
+import {ParkCamera} from './camera';
+import {ParkSurfaceIndex} from '../parkSurfaceIndex';
+import {mapParkTransitions} from './parkGeometry';
 import {MeshCopings} from '../meshCopings';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
 const worldPoint = (p: {x:number;y:number;z:number}) => new THREE.Vector3(p.x,p.y,-p.z);
+interface ImportedCollider {collider:any;mesh:THREE.Mesh;moving:boolean;parts:THREE.Mesh[]}
 const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.toFixed(3)).join(',')).join(';');
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
 // actual transition assets, not their adjacent handrails, fences or boosters.
@@ -64,16 +68,26 @@ export class BoneManRuntime {
   private readonly currentHeading = new THREE.Quaternion();
   private readonly stepOrigin = new THREE.Vector3();
   private readonly velocity = new THREE.Vector3();
+  readonly parkCamera=new ParkCamera();
+  readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
   readonly cameraRotation = new THREE.Quaternion();
   private levelId = '';
-  private colliders = new Map<number,{collider:any;mesh:THREE.Mesh;moving:boolean}>();
+  private colliders = new Map<number,ImportedCollider>();
   private direction = new THREE.Vector3();
   private sourceRailVersion = '';
   private convertedRails: {source:any;rail:Rail}[] = [];
   private spawn = new THREE.Vector3();
   private steps = 0;
   private previousGrounded = true;
+  private played=false;
+  private readonly claimedFruit=new Map<string,Set<number>>();
+  private rememberFruit():void{
+    this.player.bankFlyingFruit();
+    const picked=new Set<number>();
+    this.level.pickups.forEach((v,i)=>{if(!v.alive)picked.add(i);});
+    if(this.levelId)this.claimedFruit.set(this.levelId,picked);
+  }
 
   constructor(private host: ShopifyHost, assets: GameplayAnimationAssets) {
     this.renderProxy=new ShopifyRenderProxy(host,this.sourceVisual);
@@ -84,7 +98,7 @@ export class BoneManRuntime {
     this.player.setCharacterHeadStyle('skull');
     this.player.setCharacterRenderBatching(false);
     this.player.animationRig.root.userData.vertexColourCharacter=true;
-    this.player.endlessDeaths = true;
+    this.player.endlessDeaths = false;
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
@@ -111,6 +125,11 @@ export class BoneManRuntime {
 
   private loadMap(): void {
     const sim=skateWindow.sim;
+    if(this.levelId){
+      this.rememberFruit();
+      for(const fruit of this.level.pickups)this.level.pickRoot.add(fruit.mesh);
+      this.level.pickRoot.add(this.level.discardedBoards.root);
+    }
     this.levelId=this.host.level();
     this.level.dispose();
     this.colliders.clear();this.convertedRails=[];
@@ -158,22 +177,75 @@ export class BoneManRuntime {
       mesh.name=meta.boneManName||`Shopify collider ${collider.handle}`;
       mesh.position.copy(collider.translation());mesh.quaternion.copy(collider.rotation());
       mesh.updateMatrixWorld(true);
-      const bounds=new THREE.Box3().setFromObject(mesh);
-      const nearCopings=copings.filter(path=>path.some(p=>bounds.distanceToPoint(p)<4));
-      const vert=meta.boneManRamp || meta.boneManVert || legacyTransition.test(mesh.name);
-      mesh.userData={authoredGround:true,solidSides:true,smoothCollision:true,pipeTransition:Boolean(vert&&nearCopings.length),
-        vert:Boolean(vert),authoredVertMesh:Boolean(vert),copingHang:Boolean(vert&&nearCopings.length),hangLock:Boolean(vert&&nearCopings.length),
-        vertCopings:nearCopings,authoredLipStalls:Boolean(vert&&nearCopings.length),edgeGrinding:false};
-      computeBoundsTree.call(geometry);
-      mesh.raycast=acceleratedRaycast;
       const moving=Boolean(collider.parent()&&!collider.parent().isFixed());
-      mesh.userData.solidDynamic=moving;
-      boardNormalSamplers.set(mesh, (point, face, heading) =>
-        sampleWheels(point, face, heading, collider.handle));
-      this.colliders.set(collider.handle,{collider,mesh,moving});
+      mesh.userData={authoredGround:true,solidSides:true,smoothCollision:true,vert:false,edgeGrinding:false,solidDynamic:moving};
+      this.colliders.set(collider.handle,{collider,mesh,moving,parts:[mesh]});
     });
-    this.level.addCollisionSurfaces([...this.colliders.values()].map(value=>value.mesh),this.convertedRails.map(value=>value.rail));
-    this.level.meshCopings = new MeshCopings(copings.filter((_, i)=>!copingSources[i].step),this.level.groundMeshes);
+    // Shopify authors a bowl, its deck and sometimes its back wall inside the
+    // same named object. Only the measured transition gets vert ownership.
+    const groups=new Map<string,THREE.Mesh[]>();
+    const entries=new Map<THREE.Mesh,ImportedCollider>();
+    for(const entry of this.colliders.values()){
+      const {mesh}=entry;
+      entries.set(mesh,entry);
+      const key=entry.moving ? mesh.uuid : mesh.name;
+      let group=groups.get(key);if(!group)groups.set(key,group=[]);group.push(mesh);
+    }
+    const fixedPaths=copings.filter((_,i)=>!copingSources[i].step);
+    const pathBounds=copings.map(line=>new THREE.Box3().setFromPoints(line));
+    const generated=new Set<THREE.Vector3[]>();
+    for(const group of groups.values()){
+      const hinted=group.some(m=>entries.get(m)!.collider.userData?.boneManRamp || legacyTransition.test(m.name));
+      for(const {mesh,source,paths} of mapParkTransitions(group,hinted)){
+        const owner=entries.get(source)!;
+        if(owner.mesh!==mesh)owner.parts.push(mesh);
+        const bounds=new THREE.Box3().setFromObject(mesh).expandByScalar(2);
+        const nearby=copings.filter((_,i)=>bounds.intersectsBox(pathBounds[i]));
+        const lines=owner.moving?nearby:[...nearby,...paths];
+        if(!owner.moving)for(const path of paths)generated.add(path);
+        Object.assign(mesh.userData,{vert:true,authoredVertMesh:true,pipeTransition:true,
+          copingHang:!!lines.length,hangLock:!!lines.length,vertCopings:lines,authoredLipStalls:!!lines.length});
+      }
+    }
+    const surfaces:THREE.Mesh[]=[];
+    for(const {collider,parts} of this.colliders.values())for(const mesh of parts){
+      computeBoundsTree.call(mesh.geometry);
+      mesh.raycast=acceleratedRaycast;
+      boardNormalSamplers.set(mesh,(point,face,heading)=>sampleWheels(point,face,heading,collider.handle));
+      surfaces.push(mesh);
+    }
+    this.level.addCollisionSurfaces(surfaces,this.convertedRails.map(value=>value.rail));
+    this.level.parkSurfaces=new ParkSurfaceIndex(surfaces);
+    this.level.meshCopings=new MeshCopings([...fixedPaths,...generated],surfaces);
+    // A short native fruit line at the actual park entrance makes the local
+    // inventory usable on both maps. Keep its feet on the spawn's own storey.
+    const marker=sim.marker;
+    if(marker?.foot){
+      const start=worldPoint(marker.foot),forward=worldPoint(marker.forward).setY(0).normalize();
+      const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
+      let trail:THREE.Vector3[]=[];
+      // Some entrances face the edge of a roof. Try the walkable arcs to
+      // either side, preferring the marker's heading when both fit.
+      for(const turn of [0,30,-30,60,-60,90,-90,135,-135,180]){
+        const direction=forward.clone().applyAxisAngle(up,THREE.MathUtils.degToRad(turn));
+        const line:THREE.Vector3[]=[];let y=start.y;
+        for(let step=1;step<=10;step++){
+          const point=start.clone().addScaledVector(direction,1.25*step);
+          const nearby=this.level.parkSurfaces.nearby(point.x,point.z);
+          ray.set(point.clone().addScaledVector(direction,-1.25).setY(y+.75),direction);ray.far=1.25;
+          if(ray.intersectObjects(nearby,false).length)break;
+          ray.set(point.setY(y+1),down);ray.far=step===1?4:1.7;
+          const ground=ray.intersectObjects(nearby,false).find(h=>h.face&&h.face.normal.clone().transformDirection(h.object.matrixWorld).y>.67);
+          if(!ground)break;
+          y=ground.point.y;
+          if(step%2===0)line.push(ground.point);
+        }
+        if(line.length>trail.length)trail=line;
+        if(trail.length===5)break;
+      }
+      for(const point of trail)this.level.pickup(point.x,point.y+.95,point.z);
+      for(const fruit of this.level.pickups)this.sourceVisual.add(fruit.mesh);
+    }
     this.sourceRailVersion=this.host.rails().length+':'+this.host.copings().length;
   }
 
@@ -186,7 +258,14 @@ export class BoneManRuntime {
     // unrecoverable respawn point. Keep Shopify's current checkpoint.
     const checkpoint=sim.marker?.foot?worldPoint(sim.marker.foot):this.spawn;
     this.level.spawnPos.copy(checkpoint);this.level.currentSpawn.copy(checkpoint);
-    this.player.enterLevel('shopify-skate');this.player.respawn(this.level,true);
+    if(this.played)this.player.bankFlyingFruit();
+    const points=this.player.points,deaths=this.player.totalDeaths;
+    this.player.enterLevel('shopify-skate');this.player.respawn(this.level,true,this.played);
+    if(this.played){this.player.points=points;this.player.totalDeaths=deaths;}
+    for(const i of this.claimedFruit.get(this.levelId)??[]){
+      const fruit=this.level.pickups[i];if(fruit){fruit.alive=false;fruit.mesh.visible=false;}
+    }
+    this.played=true;
     this.player.pos.copy(this.spawn);
     const forward=sim.ctrl.Forward;
     // The bridge is the only consumer of these controller internals. The
@@ -201,12 +280,14 @@ export class BoneManRuntime {
     this.renderAlpha = 0;
     this.resetMotionSample();
     this.player.resetRenderInterpolation();
+    this.parkCamera.reset();
     this.active=true;this.visual.visible=true;
     this.animation.restart();
     skateWindow.rider.root.visible=false;
   }
 
   disable(): void {
+    this.rememberFruit();this.parkCamera.reset();
     this.active=false;this.visual.visible=false;
     skateWindow.rider.root.visible=true;
     const p=this.player as any;
@@ -218,7 +299,7 @@ export class BoneManRuntime {
 
   teleport(placement?: {x:number;y:number;z:number}): void {
     if (!this.active) return;
-    this.enable(placement);
+    this.rememberFruit();this.enable(placement);
   }
 
   step(input:Input): void {
@@ -227,7 +308,7 @@ export class BoneManRuntime {
       this.loadMap();this.enable();
     }
     this.host.stepRails(this.host.fixedStep);
-    for (const {collider,mesh,moving} of this.colliders.values()) if (moving&&collider.isValid()) {
+    for (const {collider,parts,moving} of this.colliders.values()) if (moving&&collider.isValid()) for(const mesh of parts) {
       mesh.position.copy(collider.translation());mesh.quaternion.copy(collider.rotation());mesh.updateMatrixWorld(true);
     }
     for (const {source,rail} of this.convertedRails) if (source.step) {
@@ -261,9 +342,11 @@ export class BoneManRuntime {
     const due = Math.floor(nativeTime + 1e-8);
     while (this.nativeTicks < due) {
       const camera=this.host.camera();
-      if(camera){camera.getWorldDirection(this.direction);this.direction.y=0;this.player.camDir.copy(this.direction.normalize());}
+      if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
+      else if(camera){camera.getWorldDirection(this.direction);this.direction.y=0;this.player.camDir.copy(this.direction.normalize());}
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
+      if(input.restartPressed)this.claimedFruit.delete(this.levelId);
       this.player.step(CONST.fixedStep,input,this.level);
       this.level.update(CONST.fixedStep);
       this.player.commitRenderStep(this.level);
@@ -311,12 +394,13 @@ export class BoneManRuntime {
     try{
       // Shopify's camera expects the centre of an upright kinematic body.
       // Feed it the exact foot pose and heading this frame's character uses.
-      this.cameraBody.copy(this.player.renderPosition);
+      this.cameraSubject.copy(this.player.renderPosition);
+      this.cameraBody.copy(this.cameraSubject);
       this.cameraBody.y += this.host.bodyOffset;
       this.cameraRotation.slerpQuaternions(this.previousHeading, this.currentHeading, this.renderAlpha);
       this.collectVisuals();
       const camera=this.host.camera();
-      if(camera)this.presentation.prepareRender(camera);
+      if(camera){this.player.cam=camera;this.presentation.prepareRender(camera);}
       const wind=Math.min(1,Math.abs(this.player.speed)/16);
       this.renderProxy.sync(wind*.5);
     }finally{this.player.restoreRenderPose();}

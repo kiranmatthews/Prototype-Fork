@@ -49,6 +49,7 @@ export interface SolidQuery {
   /** Coping below a mounted board is not an obstruction to the rider. */
   soleClearance?:number;
   ignore?:(surface:SolidSurface)=>boolean;
+  ignoreContact?:(mesh:THREE.Mesh,point:THREE.Vector3,normal:THREE.Vector3)=>boolean;
 }
 
 /** Scene-independent hard-surface queries. Render LOD, visibility and materials
@@ -230,6 +231,7 @@ export class WorldSolids {
       if(distance<=radius+1e-5){
         if(closing<=1e-9&&distance>=radius-.002)return;
         if(t>result.fraction+1e-8)return;
+        if(q.ignoreContact?.(surface.mesh,this.trianglePoint,this.normal))return;
         const depth=Math.max(0,radius-distance);
         if(Math.abs(t-result.fraction)<1e-8&&result.surface&&depth<=result.depth)return;
         result.surface=surface;result.fraction=t;result.depth=depth;result.top=top;

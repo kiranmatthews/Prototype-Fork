@@ -143,6 +143,7 @@ import {
 } from './animation/bridge';
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
+import type { ParkWallFace } from './parkSurfaceIndex';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SECONDS, RAIL_VAULT_OVER_AT, RAIL_VAULT_DOWN_AT, RAIL_VAULT_MOMENTS, RAIL_VAULT_ELASTIC_BEATS } from './animation/railVault';
@@ -2021,6 +2022,7 @@ export class Player {
   wallriding = false;
   private wallTickT = 0; // THPS accrual while wallriding
   private readonly wallNormal = new THREE.Vector3(); // wall outward normal (horizontal, toward the skater)
+  private ridingMeshWall = false;
   private wallBox: THREE.Box3 | null = null; // the wall we're riding (for glue + run-off)
   private wallPath: WallPathRuntime | null = null;
   private wallPathS = 0;
@@ -2112,6 +2114,7 @@ export class Player {
   private wallPlantStickTotal = 0;
   private readonly wallPlantLaunch = new THREE.Vector3(); // exit velocity decided at the plant (y = the pop)
   private wallPlantBoard = false; // the live plant/flight is a board wallplant, not an on-foot kick
+  private wallPlantMesh: ParkWallFace | null = null;
   private wallPlantWall: THREE.Box3 | null = null; // the collider that face belongs to
   private wallKickAir = false; // on-foot flight out of a kick: carried momentum the stick bends
   private wallKickFresh = false; // the launch step: no travel has been measured yet
@@ -2617,6 +2620,11 @@ export class Player {
   /** Viewport aspect, from the last overlay draw — the flight measures its
    *  remaining distance in overlay units, not raw screen fractions. */
   private fruitAspect = 16 / 9;
+  /** The HTML canvas host draws the same screen-space fruit flight without a second WebGL context. */
+  hudFruitFlights(aspect:number,visit:(x:number,y:number)=>void):void {
+    this.fruitAspect=aspect;
+    for(const f of this.fruits)if(f.phase==='fly')visit(f.sx,f.sy);
+  }
   /** Last seen run-mode state, so entering one can clear the loose fruit once. */
   private fruitRunMode = false;
   /** The world scene, kept so a retired fruit can be put back on it. */
@@ -9160,7 +9168,7 @@ export class Player {
       // travel. Bounded ±1, so a vert wall pulls hard but never explodes;
       // sign-safe, so stalling on a ramp rolls you back down it.
       let ty = 0;
-      if (this.groundHit?.gravityTrack && this.onTransition) {
+      if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
         ty=skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal).y;
       } else if (this.groundHit) {
         const n = this.rideNormal;
@@ -9403,9 +9411,9 @@ export class Player {
     // and flat ground keep the crisp planar step (identical math at n.y≈1).
     if (slideStepDistance >= 0) {
       this.pos.addScaledVector(this.slideVec, slideStepDistance);
-    } else if(this.freeSkate&&this.grounded&&this.groundHit?.gravityTrack&&this.onTransition){
-      // A giant authored face carries angled approaches in its own frame;
-      // projection would turn an almost-vertical descent into a sideways skid.
+    } else if(this.freeSkate&&this.grounded&&((this.groundHit?.gravityTrack&&this.onTransition)||(level.parkSurfaces&&meshWall))){
+      // Preserve an angled approach as the wall stands upright. Projecting a
+      // flat heading foreshortens the climb and turns it into a sideways skid.
       this.pos.addScaledVector(skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal),this.speed*dt);
     } else if (this.freeSkate && this.grounded && this.groundHit && this.rideNormal.y < 0.995) {
       const n = this.rideNormal;
@@ -9568,7 +9576,7 @@ export class Player {
       // Editor mesh chunks are one physical surface. At their shared edges
       // continue the normal feeler into the next chunk before trying world-down.
       const contacts = mesh.userData.authoredVertMesh
-        ? this.raycaster.intersectObjects(level.groundMeshes, false)
+        ? this.raycaster.intersectObjects(level.parkSurfaces?.nearby(this.pos.x,this.pos.z)??level.groundMeshes, false)
         : this.raycaster.intersectObject(mesh, false);
       for (const contact of contacts) {
         if (!contact.face || contact.object.userData.vert !== true) continue;
@@ -9635,17 +9643,15 @@ export class Player {
     // Their vertical lip must launch like a swept vertramp, rather than remain
     // glued to the final near-vertical triangle indefinitely.
     const crestHit = this.groundHit, crestMesh = crestHit?.mesh;
+    const rim=level.parkSurfaces && crestHit?.vert && this.freeSkate && this.lastTy>.3 && this.rideNormal.y<.63
+      ? level.meshCopings?.launchRim(crestMesh?.userData.vertCopings??[],this.pos,this.rideNormal) : null;
+    const nearTop=!rim||rim.rise<1.2;
     const meshCrest = this.freeSkate && crestHit?.vert === true && crestMesh &&
       (crestMesh.userData.vertRampMesh || crestMesh.userData.authoredVertMesh) &&
-      this.rideNormal.y < (crestMesh.userData.hangLock?.28:.18) && this.lastTy > 0.3;
-    if (
-      (hpNow || meshCrest) &&
-      this.landingLaunchLockT <= 0 &&
-      !this.isBailing && // a tumbling body must never be thrown into a hang
-      this.lastTy > 0.15 && // heading is still climbing (not dropping back down)
-      this.rideNormal.y <= 0.25 && // at the near-vertical coping stretch
-      (meshCrest || this.pos.y > hpNow!.lipYOf(this.pipeSide(hpNow!)) - 1.2) // and up near the lip
-    ) {
+      ((nearTop && this.rideNormal.y<Math.min(.250001,crestMesh.userData.hangLock?.28:.18)) ||
+        (rim && rim.rise<.55 && rim.distance<.5)) && this.lastTy>.3;
+    if ((hpNow||meshCrest) && this.landingLaunchLockT<=0 && !this.isBailing && this.lastTy>.15 &&
+        (meshCrest || (this.rideNormal.y<=.25 && this.pos.y>hpNow!.lipYOf(this.pipeSide(hpNow!))-1.2))) {
       // LIP STALL: reaching the top IS this launch condition — so the stall
       // check lives here, ahead of the pop. Holding Triangle, SQUARE to the
       // wall (within lipAngle of 90°): park on the coping instead of hanging.
@@ -9687,7 +9693,7 @@ export class Player {
       this.landingLaunchLockT <= 0 &&
       !this.isBailing && // ...same for the general crest
       this.speed > 0.5 &&
-      vertFace(hit) &&
+      nearTop && vertFace(hit) &&
       (this.lastTy > TUNING.vertLip || (this.lastTy > 0 && this.rideNormal.y < vertWallY)) &&
       hit.normal.y >= CONST.steepSnapNormal
     ) {
@@ -13147,7 +13153,7 @@ export class Player {
     }
     if (!level.meshCopings || !this.groundHit || this.groundHit.normal.y < .82) return null;
     MESH_DECK_TRAVEL.copy(this.axisF).multiplyScalar(this.speed);
-    if (!this.freeSkate) MESH_DECK_TRAVEL.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL));
+    if (!this.freeSkate) MESH_DECK_TRAVEL.copy(this.walkVelocity);
     return level.meshCopings.deckAt(this.pos, MESH_DECK_TRAVEL);
   }
 
@@ -13811,6 +13817,7 @@ export class Player {
     this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInDeck = this.dropInSetup = null; this.dropInTipT = -1;
     this.lipCoolT = Math.max(this.lipCoolT, 0.5);
     this.wallriding = false;
+    this.ridingMeshWall = false;
     this.wallBox = null;
     this.wallPath = null;
     this.wallrideLatched = false;
@@ -16952,10 +16959,35 @@ export class Player {
         this.translateCollisionBoxes(this.pos.x-meshContactX,this.pos.y-meshContactY,this.pos.z-meshContactZ);
       }
       const sideContactX=this.pos.x,sideContactY=this.pos.y,sideContactZ=this.pos.z;
-      if (this.state !== 'hang' && level.meshSideCollisions?.resolve(this.prevPos, this.pos, this.hitboxHalf, ROCK_CONTACT)) {
+      // Imported parks supply triangles instead of wall boxes. Give their actual
+      // swept face to the same plant/ride rules before the solid can erase speed.
+      const parkFace=level.parkSurfaces && !this.wallriding&&!this.vertAir&&
+        (this.state==='air'||(this.state==='ride'&&this.grounded&&!this.freeSkate&&!this.dropInDeck)) ?
+        (level.parkSurfaces.sweepWall(this.prevPos,this.pos,this.hitboxHalf) ??
+          (this.state==='air'&&this.rawInput.grindHeld?level.parkSurfaces.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
+      const wallMove=!!parkFace && (this.wallPlantTouch(null,level,dt,parkFace)||this.tryWallride(null,level,parkFace)||this.catchLedgeMesh(level,parkFace));
+      if(wallMove)this.translateCollisionBoxes(this.pos.x-sideContactX,this.pos.y-sideContactY,this.pos.z-sideContactZ);
+      const rampContact=this.freeSkate&&(this.grounded||this.vertAir)?level.parkSurfaces?.shieldsRamp:undefined;
+      let hitSide=false;
+      if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
+        hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact)??false;
+        // Tilted facades can meet the chest sweep without owning a vertical
+        // solid triangle. Clip the inward travel and keep the sideways travel.
+        if(!hitSide&&parkFace){
+          const n=parkFace.normal,penetration=(this.pos.x-parkFace.x)*n.x+(this.pos.z-parkFace.z)*n.z;
+          if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
+        }
+      }
+      if(hitSide){
         const inward = this.walkVelocity.dot(ROCK_CONTACT);
         if (inward < 0) this.walkVelocity.addScaledVector(ROCK_CONTACT, -inward);
-        if (this.freeSkate && this.axisF.dot(ROCK_CONTACT) < -.25) this.speed = 0;
+        const entry=this.speed;
+        const parkImpact=level.parkSurfaces&&!this.vertAir &&
+          (this.resolveBailWallImpact(ROCK_CONTACT.x,ROCK_CONTACT.z)||this.softSkateImpact(ROCK_CONTACT.x,ROCK_CONTACT.z,entry));
+        if(!parkImpact&&this.freeSkate&&this.axisF.dot(ROCK_CONTACT)<-.25){
+          if(level.parkSurfaces&&!this.vertAir)this.wallSmack(sideContactX,sideContactZ,entry);
+          if(!level.parkSurfaces||!this.isBailing)this.speed=0;
+        }
         this.translateCollisionBoxes(this.pos.x - sideContactX, this.pos.y - sideContactY, this.pos.z - sideContactZ);
       }
       this.holdAtFallingLeaf(level);
@@ -18756,7 +18788,7 @@ export class Player {
     return horizontal>1e-4 && -(facing.x*nx+facing.z*nz)/horizontal>Math.max(1e-4,Math.cos(TUNING.wallrideMaxAngle*Math.PI/180));
   }
 
-  private tryWallride(w: THREE.Box3, level: Level): boolean {
+  private tryWallride(w: THREE.Box3 | null, level: Level, meshFace?: ParkWallFace): boolean {
     if (
       this.state !== 'air' ||
       this.isBailing ||
@@ -18772,8 +18804,16 @@ export class Player {
     const vz = this.axisF.z * this.speed;
     const hspeed = Math.hypot(vx, vz);
     if (Math.hypot(hspeed,this.vVel) < TUNING.wallrideMinSpeed) return false;
-    const wallPath = level.wallPathForBox(w);
-    if (wallPath) {
+    const wallPath = w && level.wallPathForBox(w);
+    if (meshFace) {
+      const {normal}=meshFace;
+      if(!this.wallrideFacesWall(normal.x,normal.z))return false;
+      const tangentX=-normal.z,tangentZ=normal.x;
+      const side=vx*tangentX+vz*tangentZ < 0 ? -1 : 1;
+      this.wallPath=null;this.wallNormal.copy(normal);
+      this.axisF.set(tangentX*side,0,tangentZ*side);
+      this.pos.x=meshFace.x;this.pos.z=meshFace.z;
+    } else if (wallPath && w) {
       const contact = level.closestWallPath(
         wallPath,
         this.pos.x,
@@ -18811,7 +18851,7 @@ export class Player {
         Math.abs(contact.nz) * CONST.playerHalf.z;
       this.pos.x = contact.x + contact.nx * (wallPath.halfThickness + playerRadius + 0.05);
       this.pos.z = contact.z + contact.nz * (wallPath.halfThickness + playerRadius + 0.05);
-    } else {
+    } else if(w) {
       if (this.pos.y > w.max.y || this.pos.y + this.hitboxHalf.y * 2 < w.min.y)
         return false;
       const extX = w.max.x - w.min.x;
@@ -18836,6 +18876,8 @@ export class Player {
           (nz > 0 ? w.max.z : w.min.z) + nz * (CONST.playerHalf.z + 0.05);
       }
     }
+    if(!w&&!meshFace)return false;
+    this.ridingMeshWall=!!meshFace;
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.retireHeldVertRelease();
     this.clearCoyoteJumpWindow();
@@ -18892,7 +18934,7 @@ export class Player {
     this.raycaster.set(LEDGE_RAY_ORIGIN.set(x, rayTop, z), LEDGE_DOWN);
     this.raycaster.near = 0;
     this.raycaster.far = Math.max(0.05, rayTop - rayBottom);
-    const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
+    const hits = this.raycaster.intersectObjects(level.parkSurfaces?.nearby(x,z) ?? level.groundMeshes, false);
     for (const hit of hits) {
       const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number };
       const vert = !!data.halfpipe || !!data.pipeDeck || data.vert === true;
@@ -18922,6 +18964,7 @@ export class Player {
     half: { x: number; y: number; z: number } = this.hitboxHalf,
   ): boolean {
     ledgeBodyBox(LEDGE_BODY, feet, half);
+    if(level.parkSurfaces?.blocksBody(LEDGE_BODY,supportY))return true;
     for (const wall of level.walls)
       if (ledgeBlockerIntersects(wall, LEDGE_BODY, supportY)) return true;
     for (const crate of level.crates)
@@ -19269,11 +19312,11 @@ export class Player {
   private ledgeOffRate = 1;
   private ledgeDropPushT = 9;
 
-  private catchLedgeMesh(level: Level): boolean {
+  private catchLedgeMesh(level: Level, face?: ParkWallFace): boolean {
     if (level.kiteTow || level.ledgeGrabs === false) return false;
     if (this.alwaysSkate) return false; // always-mounted parks never enter an on-foot ledge hang
     if (
-      this.state !== 'air' ||
+      (this.state !== 'air' && !(face && this.state==='ride' && this.grounded)) ||
       this.wallriding ||
       this.vertAir ||
       this.pipeHang ||
@@ -19292,7 +19335,7 @@ export class Player {
       level.ledgeAssist,
       this.ledgeEnvelope,
     );
-    if (this.vVel > catchEnvelope.maximumRisingSpeed) return false;
+    if (this.state==='air' && this.vVel > catchEnvelope.maximumRisingSpeed) return false;
     // fall line's horizontal direction: measured travel, else the stick's
     // world direction, else facing (same ladder as the AABB variant)
     const pl = Math.hypot(this.lastVelX, this.lastVelZ);
@@ -19308,6 +19351,11 @@ export class Player {
       const sl = Math.hypot(sx, sz);
       hx = sl > 0.3 ? sx / sl : this.axisF.x;
       hz = sl > 0.3 ? sz / sl : this.axisF.z;
+    }
+    if(face){
+      const into=-(hx*face.normal.x+hz*face.normal.z);
+      if(into<(this.grounded?catchEnvelope.groundedIntoThreshold:catchEnvelope.airIntoThreshold))return false;
+      hx=-face.normal.x;hz=-face.normal.z;
     }
     // standable ground at horizontal offset t along the fall line, between
     // grip height and full reach? (verts and pipes are never "ledges")
@@ -19326,7 +19374,8 @@ export class Player {
     const aheadLip = probe(catchEnvelope.forwardProbe);
     if (aheadLip === null) return false;
     const rise = aheadLip - this.pos.y;
-    if (rise < catchEnvelope.minimumAirRise || rise > catchEnvelope.reach)
+    const minimum=this.grounded?Math.max(LEDGE_HANG_DEPTH+.2,LEDGE_STANDING_REACH*this.hitboxHalf.y/CONST.playerHalf.y):catchEnvelope.minimumAirRise;
+    if (rise < minimum || rise > catchEnvelope.reach)
       return false;
     // an edge needs OPEN AIR on our side: ground at our own column near that
     // same height means we're simply landing on top, not falling past a lip
@@ -19341,8 +19390,8 @@ export class Player {
         break;
       }
     }
-    const fx = this.pos.x + hx * Math.max(0.1, edgeT - 0.06);
-    const fz = this.pos.z + hz * Math.max(0.1, edgeT - 0.06);
+    const fx = face?.point.x ?? this.pos.x + hx * Math.max(0.1, edgeT - 0.06);
+    const fz = face?.point.z ?? this.pos.z + hz * Math.max(0.1, edgeT - 0.06);
     this.ledgeNormal.set(-hx, 0, -hz);
     this.ledgeLip = aheadLip;
     const basis = ledgeBasis(
@@ -19496,13 +19545,15 @@ export class Player {
    */
   private scanVertWall(level: Level, dx: number, dz: number, from?: { x: number; z: number }): { wall: VertWall; ox: number; oz: number; dx: number; dz: number; ledge: boolean } | null {
     const ox = from?.x ?? this.pos.x, oz = from?.z ?? this.pos.z, top = this.pos.y + 11, bottom = this.pos.y - 9, STEP = 0.08;
-    const look = (s: number): { y: number; ny: number } | null => {
-      this.raycaster.set(LEDGE_RAY_ORIGIN.set(ox + dx * s, top, oz + dz * s), LEDGE_DOWN);
+    const surfaces=level.parkSurfaces?.nearby(ox,oz,15) ?? level.groundMeshes;
+    const look = (s: number, ceiling = top): { y: number; ny: number } | null => {
+      this.raycaster.set(LEDGE_RAY_ORIGIN.set(ox + dx * s, ceiling, oz + dz * s), LEDGE_DOWN);
       this.raycaster.near = 0;
-      this.raycaster.far = top - bottom;
-      for (const hit of this.raycaster.intersectObjects(level.groundMeshes, false)) {
+      this.raycaster.far = ceiling - bottom;
+      for (const hit of this.raycaster.intersectObjects(surfaces, false)) {
         if (!hit.face) continue;
         LEDGE_FACE_NORMAL.copy(hit.face.normal).applyNormalMatrix(LEDGE_NORMAL_MATRIX.getNormalMatrix(hit.object.matrixWorld)).normalize();
+        if(level.parkSurfaces && LEDGE_FACE_NORMAL.y<.01)continue;
         return { y: hit.point.y, ny: Math.abs(LEDGE_FACE_NORMAL.y) };
       }
       return null;
@@ -19515,12 +19566,12 @@ export class Player {
         this.raycaster.set(LEDGE_RAY_ORIGIN.set(ox + dx * (s - 1.1), h, oz + dz * (s - 1.1)), VERT_RUN_AT.set(dx, 0, dz));
         this.raycaster.near = 0;
         this.raycaster.far = 1.6;
-        if (!this.raycaster.intersectObjects(level.groundMeshes, false).some(hit => hit.face !== null && hit.face !== undefined)) break;
+        if (!this.raycaster.intersectObjects(surfaces, false).some(hit => hit.face !== null && hit.face !== undefined)) break;
         y = h;
       }
       return y;
     };
-    const here = look(0);
+    const here = look(0,level.parkSurfaces ? this.pos.y+1.0 : top);
     if (!here) return null;
     const up: WallPoint[] = [{ s: 0, y: here.y }];
     let prev = { s: 0, y: here.y, ny: here.ny }, lip: WallPoint | null = null;
@@ -19532,7 +19583,7 @@ export class Player {
     let ledge = true;
     // (closer looks where it is steep, so they stay about as far apart along the wall itself)
     for (let s = STEP; s < 14; s += THREE.MathUtils.clamp(STEP * prev.ny * 1.2, 0.012, STEP)) {
-      const hit = look(s);
+      const hit = look(s,level.parkSurfaces ? Math.min(top,prev.y+3) : top);
       if (!hit || hit.y < prev.y - 0.06) {
         // A hole, or the ground falls away. Off the top of a face that has stood up, that is the
         // far side of a wall with nothing on top of it.
@@ -19541,14 +19592,15 @@ export class Player {
         const y = faceTop(prev.s, prev.y);
         if (y > prev.y + 0.05) up.push({ s: prev.s, y: prev.y });
         lip = { s: prev.s + (y > prev.y + 0.05 ? 0 : 1e-3), y };
-        ledge = false;
+        const deck=level.parkSurfaces ? look(lip.s+.45,lip.y+.45) : null;
+        ledge = !!deck && deck.ny>.7 && Math.abs(deck.y-lip.y)<.24;
         break;
       }
       if (hit.ny > 0.9 && (prev.ny < 0.62 || hit.y - prev.y > 0.25)) {
         // The coping is between the last look at the wall and this one at the deck.
         let lo = prev.s, loY = prev.y, hi = s, hiY = hit.y;
         for (let i = 0; i < 9; i++) {
-          const mid = (lo + hi) / 2, m = look(mid);
+          const mid = (lo + hi) / 2, m = look(mid,level.parkSurfaces ? hiY+.3 : top);
           if (m && m.ny > 0.9 && Math.abs(m.y - hit.y) < 0.08) { hi = mid; hiY = m.y; } else if (m) { lo = mid; loY = m.y; } else return null;
         }
         if (lo > prev.s + 1e-4) up.push({ s: lo, y: loY });
@@ -19565,7 +19617,7 @@ export class Player {
     let deck = 0;
     if (ledge) {
       for (const depth of [0.15, 0.45, 0.9, 1.4, 2.0]) {
-        const hit = look(lip.s + depth);
+        const hit = look(lip.s + depth,level.parkSurfaces ? lip.y+.6 : top);
         if (!hit || hit.ny < 0.9 || Math.abs(hit.y - lip.y) > 0.15) break;
         deck = depth;
       }
@@ -19579,7 +19631,7 @@ export class Player {
     const down: WallPoint[] = [];
     let last = here.y, level0 = 0;
     for (let s = -STEP; s > -9; s -= STEP) {
-      const hit = look(s);
+      const hit = look(s,level.parkSurfaces ? last+.35 : top);
       if (!hit || hit.y > last + 0.03 || hit.y < last - 0.6) break;
       down.push({ s, y: hit.y });
       last = hit.y;
@@ -20742,6 +20794,15 @@ export class Player {
     if (this.wallPath && pathSample) {
       if (this.pos.y > pathSample.y + pathSample.height + 0.25) off = true;
       if (this.pos.y + this.hitboxHalf.y * 2 < pathSample.y - 0.05) off = true;
+    } else if (this.ridingMeshWall) {
+      const face=level.parkSurfaces?.holdWall(this.pos,this.wallNormal,this.hitboxHalf,.32);
+      if(!face)off=true;
+      else {
+        const side=this.axisF.z*this.wallNormal.x-this.axisF.x*this.wallNormal.z < 0 ? -1 : 1;
+        this.wallNormal.copy(face.normal);this.axisF.set(-face.normal.z*side,0,face.normal.x*side);
+        this.axisL.set(this.axisF.z,0,-this.axisF.x);
+        this.pos.x=face.x;this.pos.z=face.z;
+      }
     } else if (w) {
       if (this.wallNormal.x !== 0) {
         this.pos.x = (this.wallNormal.x > 0 ? w.max.x : w.min.x) + this.wallNormal.x * (CONST.playerHalf.x + 0.05);
@@ -20874,13 +20935,24 @@ export class Player {
    * a walkable surface just inside the face, room for the hanging body) so the
    * seam between two stacked blocks of one tall facade is not mistaken for a lip.
    */
-  private wallPlantClimbable(w: THREE.Box3, nx: number, nz: number, level: Level): boolean {
+  private wallPlantClimbable(w: THREE.Box3 | null, nx: number, nz: number, level: Level, meshFace?: ParkWallFace): boolean {
     if (this.freeSkate || TUNING.wallPlantLedgeYield < 0.5) return false;
     const grabs = level.ledgeGrabs !== false && !level.kiteTow && !this.alwaysSkate && !this.comboRun;
     const rise = this.vVel > 0 ? this.vVel * this.vVel / (2 * Math.max(1, this.airGravityAt(1))) : 0;
     const second = this.doubleJumpOpen() && !this.airJumpUsed
       ? TUNING.doubleJumpVelocity ** 2 / (2 * Math.max(1, TUNING.riseGravity)) : 0;
     const reach = grabs ? ledgeCatchEnvelope(TUNING.ledgeReach, level.ledgeAssist, this.ledgeEnvelope).reach : 0;
+    if(meshFace){
+      const max=this.pos.y+rise+second+reach-.1;
+      for(const inset of [.45,.05]){
+        const x=meshFace.point.x-nx*inset,z=meshFace.point.z-nz*inset;
+        const lip=this.probeWalkableLedgeTop(level,x,z,max+.01,this.pos.y+.35,this.pos.y+.35,max);
+        if(lip){LEDGE_PATH.set(meshFace.x,lip.y-LEDGE_HANG_DEPTH,meshFace.z);
+          if(!this.ledgeBodyBlocked(LEDGE_PATH,lip.y,level))return true;}
+      }
+      return false;
+    }
+    if(!w)return false;
     const lipRough = w.max.y;
     // Platform side colliders stop 0.25 short of the deck they belong to.
     if (lipRough - this.pos.y > rise + second + reach - 0.1) return false;
@@ -20981,6 +21053,17 @@ export class Player {
       this.chooseWallPlantSide(face.nx, face.nz, vx, vz);
       return true;
     }
+    if(level.parkSurfaces){
+      const to=LEDGE_PATH.set(toX,this.pos.y+this.vVel*reach-.5*gravity*reach*reach,toZ);
+      const mesh=level.parkSurfaces.sweepWall(this.pos,to,this.hitboxHalf);
+      if(mesh && -(vx*mesh.normal.x+vz*mesh.normal.z)>=TUNING.wallPlantMinSpeed &&
+          !this.wallPlantSameFace(mesh.normal.x,mesh.normal.z) &&
+          !this.wallPlantClimbable(null,mesh.normal.x,mesh.normal.z,level,mesh)){
+        this.wallPlantLeanNormal.copy(mesh.normal);
+        this.wallPlantAheadSpot.set(mesh.x,this.pos.y+this.vVel*mesh.t*reach-.5*gravity*(mesh.t*reach)**2,mesh.z);
+        this.chooseWallPlantSide(mesh.normal.x,mesh.normal.z,vx,vz);return true;
+      }
+    }
     return false;
   }
 
@@ -21003,6 +21086,12 @@ export class Player {
    * spot along with the body, so a late plant stands where the rider now is. */
   private wallPlantOnFace(level: Level): boolean {
     const w = this.wallPlantWall;
+    if(this.wallPlantMesh){
+      const face=level.parkSurfaces?.holdWall(this.pos,this.wallPlantNormal,this.hitboxHalf,CONST.wallPlantReach);
+      if(!face)return false;
+      this.wallPlantMesh=face;this.wallPlantNormal.copy(face.normal);this.wallPlantSpot.set(face.x,this.pos.y,face.z);
+      return true;
+    }
     if (!w) return false;
     const n = this.wallPlantNormal, reach = Math.max(0, CONST.wallPlantReach);
     const path = level.wallPathForBox(w);
@@ -21036,11 +21125,12 @@ export class Player {
    * that was waiting for this wall plants on it here. True = planted, and the
    * wall is resolved: no ledge catch, wallride, stop or wipeout follows.
    */
-  private wallPlantTouch(w: THREE.Box3, level: Level, dt: number): boolean {
-    if (this.wallPlantStickT > 0 || !this.wallPlantAllowed(level) || !level.wallPlantSurface(w)) return false;
+  private wallPlantTouch(w: THREE.Box3 | null, level: Level, dt: number, mesh?: ParkWallFace): boolean {
+    if (this.wallPlantStickT > 0 || !this.wallPlantAllowed(level) || (w && !level.wallPlantSurface(w))) return false;
     const face = Player.WALL_PLANT_FACE;
-    if (!this.wallPlantFace(w, level, this.prevPos.x, this.prevPos.z, this.pos.x, this.pos.z, face)) return false;
-    if (!this.wallPlantBand(this.pos.y, face.bottom, face.top)) return false;
+    if(mesh){face.nx=mesh.normal.x;face.nz=mesh.normal.z;face.x=mesh.x;face.z=mesh.z;}
+    else if(!w || !this.wallPlantFace(w,level,this.prevPos.x,this.prevPos.z,this.pos.x,this.pos.z,face) ||
+          !this.wallPlantBand(this.pos.y,face.bottom,face.top))return false;
     const vx = (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-4);
     const vz = (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-4);
     if (-(vx * face.nx + vz * face.nz) < TUNING.wallPlantMinSpeed) return false;
@@ -21055,7 +21145,8 @@ export class Player {
     const early = this.wallPlantBufferT > 0;
     if (!fresh && !early) return false;
     if (this.wallPlantSameFace(face.nx, face.nz)) return false;
-    if (this.wallPlantClimbable(w, face.nx, face.nz, level)) return false;
+    if (this.wallPlantClimbable(w, face.nx, face.nz, level,mesh)) return false;
+    this.wallPlantMesh=mesh??null;
     this.wallPlantWall = w;
     this.wallPlantNormal.set(face.nx, 0, face.nz);
     this.wallPlantSpot.set(face.x, this.pos.y, face.z);
@@ -21100,8 +21191,7 @@ export class Player {
     // A press inside coyote time is the jump off the edge just left.
     if (this.charging || this.coyotePressOpenThisStep || this.coyoteTimer > 0 ||
         this.coyoteReleaseOpenThisStep || this.coyoteReleaseT > 0) return false;
-    if (this.wallPlantContactT > 0 && this.wallPlantOnFace(level) && !(this.wallPlantWall &&
-        this.wallPlantClimbable(this.wallPlantWall, this.wallPlantNormal.x, this.wallPlantNormal.z, level))) {
+    if (this.wallPlantContactT > 0 && this.wallPlantOnFace(level) && !this.wallPlantClimbable(this.wallPlantWall, this.wallPlantNormal.x, this.wallPlantNormal.z, level,this.wallPlantMesh??undefined)) {
       this.beginWallPlant();
       return true;
     }
@@ -21345,6 +21435,7 @@ export class Player {
     this.wallPlantContactT = 0; this.wallPlantStickT = 0;
     this.wallPlantTouchT = Infinity;
     this.wallPlantTouchNormal.set(0, 0, 0);
+    this.wallPlantMesh = null;
     this.wallPlantWall = null;
     this.wallPlantHasLast = false;
     this.wallPlantChain = 0;
@@ -21383,7 +21474,7 @@ export class Player {
       // also cross a coping already below the board without tripping. Kite
       // roads retain explicit edge grinds at slab joins; those flush lines
       // are not physical hurdles across the otherwise continuous pavement.
-      const authoredVert = this.groundHit?.vert === true;
+      const authoredVert = this.groundHit?.vert === true || (!!level.parkSurfaces && !!this.groundHit);
       if (rail.coping && ((this.kiteTowing && s.point.y <= this.pos.y + 0.2) ||
           (authoredVert && Math.abs(s.point.y - this.pos.y) <= 0.2))) continue;
       if (this.groundHit && this.groundHit.normal.y < TUNING.steepStand) continue;

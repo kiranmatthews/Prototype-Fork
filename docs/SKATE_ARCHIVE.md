@@ -34,11 +34,11 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Input | Action |
 | --- | --- |
 | Left stick / D-pad | Move |
-| Right stick | Shopify camera orbit/look |
+| Right stick | Look around with the selected skater's camera |
 | Cross / Space | Hold to charge, release to jump; fresh tap in foot air double-jumps |
 | Circle / Q | On foot: crouch / slide / airborne slam. On board: brake / airborne grab |
 | Square / F | BoneMan flip / spin |
-| Triangle / E | BoneMan grind; approach a coping square-on for a lip stall |
+| Triangle / E | Grind, stall square-on at a lip, or catch a wallride while facing the wall in the air |
 | R2 / T | BoneMan transfer / revert; exit a lip onto its deck |
 | Share / R | BoneMan respawn (Share also resets the original skater) |
 | Options / P / Escape | Pause; Options or Cross resumes from the menu |
@@ -53,8 +53,11 @@ steps off. A fresh Cross press/release during an ordinary ollie performs
 Abandon Ship. A vert launch counts as the first release. Aim out of the bowl
 on the second to cross a shared spine or clear a deck. A neutral second
 release keeps the vert arc, and a third fresh release abandons the board.
-The shared movement tuning and animation banks are unchanged. Traversal uses
-the existing map's surfaces, rails and copings.
+On a wallride, a quick Cross release gives the standard wallie. Holding Cross
+before release adds lift while carrying speed along the wall. Cross just before
+or after an airborne impact plants the board or kicks off on foot. Alternate
+faces to chain kicks. A reachable top gives the runner a ledge catch. Move
+sideways to shimmy, into the wall to mantle or away to drop.
 
 Touch keeps Shopify's left movement gesture and uses BoneMan's circular right
 diamond: Triangle above, Square left, Circle right and Cross below. R2 sits above
@@ -138,7 +141,9 @@ colour-map sampling. Source textures still load for that CPU conversion;
 native-game assets are unchanged. Geometry, skinning and morphs are retained,
 including duplicated seam references where material colours differ. Character
 meshes explicitly write Shopify's surface-ID and ink buffers for outlines.
-Portrait views use additional follow distance. Shopify advances Rapier at 50 Hz
+BoneMan uses his native chase camera, including the pitch swing over a vert,
+the landing recovery, collision clearance, speed FOV, right-stick look, and
+portrait framing. Shopify advances Rapier at 50 Hz
 and supplies the fraction of that interval for each draw. BoneMan uses both to
 advance his 60 Hz simulation once per tick. The visible rig and follow camera
 sample the same interpolated pose on every draw. Camera speed comes from the
@@ -155,10 +160,11 @@ This matters at a plaza wall where the normal interpolated across the mesh
 leans about 47° away from the floor. The centre contact still determines the
 board's height and whether it has gone over an edge. If the probes pick up a
 different centre surface, the board uses the face it actually touched. The
-adapter recognizes both the newer `__SURFACE` tags and the older named bowl
-assets. Curved copings opt into the shared player's lip contact extension;
-existing halfpipes keep their original behavior. No movement tuning or map
-geometry is simplified. Only the selected controller advances the rider.
+adapter also identifies continuous rising transitions by measuring their
+collision triangles across material boundaries. A lip needs a board-width
+run-in and a real upper edge. The resulting wall and rim supply the native
+vert, stall and walk-up rules on bowls, quarterpipes, spines and rock faces.
+Ordinary walls use their swept triangle normal for wallrides and timed plants.
 Switching skaters preserves Shopify's current checkpoint, including when the
 switch happens in midair; Share/R can return BoneMan to that supported spawn.
 
@@ -169,6 +175,12 @@ deck exit from a spine with a receiving transition, and sample moving landing
 platforms at their current position. This lets the player keep the original
 arrival speeds, tail-set and tip timing, held-stick latches, airborne carry and
 transfer pose on curved bowls. The skater can still carve across the full bowl.
+
+The BoneMan HUD uses the main game's Roo lettering, life portrait, SPECIAL
+ring, balance meters, trick names, score tally and combo cash-in. Local fruit
+trails follow supported ground near the two map entrances. Pickups fly to the
+fruit counter, and every hundred buys a reserve life. The zero-life attempt,
+game over and retry follow the main game's rules.
 
 The network guard additionally permits the project's same-origin static model,
 texture, motion and sound directories. Multiplayer, telemetry and commerce endpoints
@@ -189,7 +201,10 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `atlantis`, `mobile`, or `root`).
+selects one case (`controller`, `rolling`, `tricks`, `park-beach`, `park-atlantis`,
+`atlantis`, `mobile`, or `root`). The park cases exercise camera swing and
+landing, wallride charging and facing, early and late wall plants, on-foot
+vert outcomes, ledge traversal and the fruit and lives HUD.
 The tricks case rides a real Beach vert for every directional flip, grab
 handoffs and a SPECIAL, walks and rolls onto the plaza coping, and checks both
 neutral and aimed vert releases. The authored-lip test also rides two rotated

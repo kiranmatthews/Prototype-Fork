@@ -1,6 +1,6 @@
 import {DECK_TRICKS, GRAB_TRICKS, GRIND_TRICKS} from '../skateTricks';
 import {SPECIAL_TRICKS} from '../specialTricks';
-import {sourceComboLabelLine} from '../comboHud';
+import {installParkHud} from './hud';
 import type {Player} from '../player';
 
 /** Data and move names come from the same catalogue the fixed-step player reads. */
@@ -26,21 +26,9 @@ export function installTrickControls(panel: HTMLElement, player: Player) {
   section('△ Grinds, manuals and reverts', 'Use Triangle or E with a direction to catch a rail. A fresh press can change the grind. Tap up then down, or down then up, for manuals. R2 or T on a vert touchdown reverts into the next combo link.',
     Object.values(GRIND_TRICKS).map(t=>[t.direction,t.label]));
   section('Ramps and coping', 'Walk up from the deck to perch. Let the stick centre, then press into the bowl or tap × to tip in. Press away to back out. A medium roll drops in and a fast one flies off. Carve to build speed and hold × to pump harder. Approach square with △ to stall. × drops back in and R2 exits behind you. In vert air, press and release × toward a deck or across a spine to transfer. The following fresh release abandons the board.');
+  section('Walls and ledges', 'On foot, run straight up a transition. A low lip is vaulted, a reachable lip can be caught and climbed, and a high wall sends you back down. At a ledge, move sideways to shimmy, press into it to climb, or hold away to let go. Hold △ in the air to wallride. Charge × on the wall and release for a higher wallie. For a wall plant, press × just before or just after impact. You can chain kicks between facing walls.');
   section('Specials', 'Build SPECIAL with tricks. When it lights, tap the first direction, then the second with the indicated button.',
     SPECIAL_TRICKS.map(t=>[t.controls,t.label]));
 
-  const readout = document.createElement('output'); readout.id = 'boneman-trick'; readout.hidden = true;
-  document.body.append(readout);
-  let outcome = '', until = 0;
-  const finish = (label: string) => { outcome = label; until = performance.now()+1400; };
-  player.onComboBank = (_, labels) => { if (labels) finish('Landed · '+labels); };
-  player.onComboBail = labels => { if (labels) finish('Bail · '+labels); };
-  return (playing: boolean) => {
-    if (!playing) { readout.hidden = true; until = 0; return; }
-    const trick = player.comboHudPreview?.labels || sourceComboLabelLine(player.comboLabels);
-    const line = trick || (performance.now() < until ? outcome : '');
-    const text = player.specialReady ? [line, 'SPECIAL ready'].filter(Boolean).join(' · ') : line;
-    if (readout.textContent !== text) readout.textContent = text;
-    readout.hidden = !text;
-  };
+  return installParkHud(player);
 }

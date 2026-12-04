@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {checkShopifyMap} from './shopify-map-browser-checks.mjs';
 import {checkShopifyRolling} from './shopify-rolling-browser-checks.mjs';
 import {checkShopifyTricks} from './shopify-trick-browser-checks.mjs';
+import {checkShopifyPark} from './shopify-park-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -112,6 +113,13 @@ await run('tricks',base+'skate/?webgl=true&player=boneman',async(page)=>{
  report.tricks=await checkShopifyTricks(page);
  console.log('Native flips, grab handoffs, perches and vert exits',JSON.stringify(report.tricks));
 });
+
+for(const map of ['beach','atlantis']) {
+ await run('park-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{
+  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+  report['park-'+map]=await checkShopifyPark(page);
+ });
+}
 
 await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.diagnostics.steps>20);

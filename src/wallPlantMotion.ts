@@ -36,7 +36,7 @@ export const WALL_PLANT_PERCH = {
    * radians more than on foot to keep its palm on the face. */
   hug: 0.3,
   /** From the feet point, as on foot: the palm goes higher, up beside the head. */
-  hand: { up: 1.2, along: -0.56 },
+  hand: { up: 1.07, along: -0.52 },
   /** Radians the deck's line leans off level. */
   tilt: 0.35,
   /** The legs fire: the hips drive this far off the soles, out and up the launch line. */

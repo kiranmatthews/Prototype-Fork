@@ -27,24 +27,14 @@ panel.innerHTML=`<button type="button" id="boneman-toggle" aria-pressed="false" 
 const style=document.createElement('style');
 style.textContent='#boneman-controls{position:fixed;z-index:900;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));font:12px/1.5 system-ui,sans-serif;color:#fff;background:#16131deb;border:1px solid #9e8ab3;border-radius:10px;padding:9px 12px;max-width:min(340px,calc(100vw - 48px));box-shadow:0 4px 22px #0005;pointer-events:auto}#boneman-controls button{font:700 13px system-ui;background:#d9b3ff;color:#191220;border:0;border-radius:6px;padding:9px 12px;cursor:pointer}#boneman-controls button:disabled{opacity:.55;cursor:wait}#boneman-controls button:focus-visible,#boneman-controls summary:focus-visible{outline:3px solid #fff;outline-offset:3px}#boneman-status{display:inline-block;margin-left:9px;font-size:11px}#boneman-controls summary{cursor:pointer;margin-top:4px;color:#ddd}#boneman-controls p{margin:6px 0}.boneman-only{display:none}#boneman-controls[data-mode=boneman] .boneman-only{display:block}@media(max-width:600px){#boneman-controls{font-size:10px;padding:6px 8px;bottom:max(8px,env(safe-area-inset-bottom))}#boneman-controls button{font-size:11px;padding:7px 9px}#boneman-controls details{max-width:270px}#boneman-status{max-width:105px;font-size:10px}}';
 document.head.append(style);document.body.append(panel);
-const balance=document.createElement('div');balance.id='boneman-balance';balance.hidden=true;
-balance.setAttribute('role','meter');balance.setAttribute('aria-label','Skate balance');balance.setAttribute('aria-valuemin','-1');balance.setAttribute('aria-valuemax','1');
-balance.innerHTML='<span class="balance-label"></span><span class="balance-needle"></span>';
-const balanceNeedle=balance.querySelector<HTMLElement>('.balance-needle')!;
-const balanceLabel=balance.querySelector<HTMLElement>('.balance-label')!;
 const touchPad=createTouchPad(controls);
-document.body.append(balance);
-style.textContent+=' #boneman-balance{position:fixed;z-index:850;pointer-events:none;left:50%;bottom:110px;transform:translateX(-50%);width:180px;height:12px;border:2px solid #201627;border-radius:8px;background:linear-gradient(90deg,#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[hidden],#boneman-touch[hidden]{display:none!important}.balance-needle{position:absolute;left:50%;top:-8px;width:4px;height:28px;background:white;border:1px solid #191220;border-radius:3px;transform:translateX(-50%)}.balance-label{position:absolute;left:50%;top:-30px;white-space:nowrap;transform:translateX(-50%);font:700 12px system-ui;color:white;text-shadow:0 1px 3px #000}#boneman-balance[data-axis=vertical]{left:auto;right:155px;bottom:30%;transform:none;width:12px;height:140px;background:linear-gradient(#f34b63,#f9d88a 25%,#b0e6bc 42%,#b0e6bc 58%,#f9d88a 75%,#f34b63)}#boneman-balance[data-axis=vertical] .balance-needle{width:28px;height:4px;left:-8px;top:50%;transform:translateY(-50%)}';
 style.textContent += `
 #boneman-controls details[open]{max-height:min(50dvh,400px);overflow:auto;overscroll-behavior:contain}
 #boneman-controls [data-board-guide] details{max-height:none;overflow:visible;border-top:1px solid #71687e;padding:3px 0}
 #boneman-controls dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0}
 #boneman-controls dt{font-size:.9em;color:#ddc5ff}#boneman-controls dd{margin:0}
 body:has(#boneman-controls[data-mode="boneman"]) .score-root{opacity:0!important;visibility:hidden}
-#boneman-trick{position:fixed;z-index:840;left:50%;bottom:56px;transform:translateX(-50%);max-width:min(68vw,640px);
-text-align:center;padding:5px 10px;border-radius:6px;background:#16131de8;color:white;font:600 13px/1.35 system-ui;pointer-events:none}
-#boneman-balance.critical{outline:2px solid #fb624f}
-@media(pointer:coarse),(any-pointer:coarse){#boneman-trick{bottom:calc(min(40dvh,176px) + 36px);max-width:80vw}}
+
 `;
 const toggle=panel.querySelector<HTMLButtonElement>('button')!;
 const status=panel.querySelector<HTMLElement>('#boneman-status')!;
@@ -61,17 +51,7 @@ function modeUI():void{
   const movement=active?(native!.player.boardRolling?'Skating':'On foot'):'';
   status.textContent=loadError||(loading?'Preparing character':active?(controls.pad?'Controller · ':'')+movement:controls.pad?'Controller connected':'Shopify skater');
   touchPad.refresh(active&&host?.playing()===true);
-  const meter=active&&host?.playing()?native!.player.balanceMeter:null;
   updateTricks?.(active && host?.playing() === true);
-  balance.hidden=!meter;
-  if(meter){
-    const horizontal=meter.mode==='grind',percent=50+Math.max(-1,Math.min(1,meter.bal))*46;
-    balance.classList.toggle('critical',meter.crit);
-    balance.dataset.axis=horizontal?'horizontal':'vertical';
-    balanceLabel.textContent=horizontal?'Balance ← →':'Balance ↑ ↓';
-    balanceNeedle.style.left=horizontal?percent+'%':'-8px';balanceNeedle.style.top=horizontal?'-8px':percent+'%';
-    balance.setAttribute('aria-valuenow',meter.bal.toFixed(2));
-  }
 }
 
 async function setMode(on:boolean):Promise<void>{
@@ -166,22 +146,16 @@ async function attach():Promise<void>{
     return update(dt, native.cameraBody, native.cameraRotation);
   };
   sim.teleported=(...args:any[])=>{teleport(...args);native?.teleport(args[0]);};
-  const freeCamera=sim.cam.free,freeUpdate=freeCamera.update.bind(freeCamera);
-  const cameraPivot=sim.cam.arm.lookPoint.clone(),cameraDirection=cameraPivot.clone(),cameraPosition=cameraPivot.clone();
-  freeCamera.update=(dt:number,settings:any)=>{
-    if(native?.active){
-      // BoneMan's authored body is taller. Keep Shopify's follow/orbit logic
-      // and sphere-cast obstruction handling, with enough room for his head.
-      cameraPivot.copy(settings.pivot);cameraPivot.y+=.55;
-      cameraDirection.copy(settings.armPosition).sub(settings.pivot);
-      const aspect=host!.camera()?.aspect??innerWidth/innerHeight;
-      const portraitFit=Math.max(1,Math.min(1.7,.8/aspect));
-      const distance=Math.max(cameraDirection.length()*1.65,3.6)*portraitFit;cameraDirection.normalize();
-      const room=freeCamera.room(settings.body,cameraPivot,cameraDirection,distance);
-      cameraPosition.copy(cameraPivot).addScaledVector(cameraDirection,room);
-      settings={...settings,pivot:cameraPivot,armPosition:cameraPosition};
-    }
-    freeUpdate(dt,settings);
+  // Shopify applies its own portrait shot after sim.update. This final camera
+  // hook runs at the renderer, so no host orbit or pitch can erase the vert swing.
+  sim.boneManCamera=(camera:any,dt:number)=>{
+    if(native?.active && host!.playing())native.parkCamera.draw(camera,dt,native.cameraSubject,native.player,native.level,controls.input);
+    else if(native?.parkCamera.ready)native.parkCamera.reset();
+  };
+  const drag=sim.cam.drag.bind(sim.cam);
+  sim.cam.drag=(dx:number,dy:number,...args:any[])=>{
+    if(native?.active && !(controls.input.lookX||controls.input.lookY))native.parkCamera.pointer(dx,dy);
+    return drag(dx,dy,...args);
   };
   const sourceInput=sim.input,readPad=sourceInput.readPad.bind(sourceInput);
   sourceInput.gamepad=()=>controls.gamepad;

@@ -103,7 +103,9 @@ if (typeof window !== 'undefined') {
     },300);
   });
 }
-function atlasUrl(palette:Palette,frame:number,size:RooAtlasCap){return releaseImageUrl(`${import.meta.env.BASE_URL}fonts/roo-${palette}-v${ROO_ATLAS_METRICS[palette].version}${frame?'-light'+frame:''}${size===512?'':'-cap'+size}.png`);}
+let atlasBase=import.meta.env.BASE_URL;
+export function setRooAtlasBase(base:string):void { atlasBase=base; }
+function atlasUrl(palette:Palette,frame:number,size:RooAtlasCap){return releaseImageUrl(`${atlasBase}fonts/roo-${palette}-v${ROO_ATLAS_METRICS[palette].version}${frame?'-light'+frame:''}${size===512?'':'-cap'+size}.png`);}
 export function rooAtlasUrl(palette:Palette,frame=0){return images[palette][frame]?.src ?? atlasUrl(palette,frame,cap);}
 /** Uses the existing Canvas2D/CRT pass: no new WebGL context, mesh, or per-frame bake. */
 interface RooTextRaster {

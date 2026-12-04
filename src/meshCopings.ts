@@ -123,13 +123,31 @@ export class MeshCopings {
     return deck.point.y;
   }
 
+  launchRim(paths:readonly Vector3[][],at:Vector3,normal:Vector3):{rise:number;distance:number}|null{
+    const horizontal=Math.hypot(normal.x,normal.z);
+    let best=Infinity,result:{rise:number;distance:number}|null=null;
+    for(const path of paths){
+      const rim=copingPlane(path,at,normal);
+      if(!rim||rim.ended)continue;
+      if(rim.nx*normal.x+rim.nz*normal.z<horizontal*.72)continue;
+      const rise=rim.y-at.y,distance=Math.hypot(at.x-rim.x,at.z-rim.z);
+      if(rise<-.6||rise>12||distance>2.4)continue;
+      const cost=distance*distance+rise*rise*.085;
+      if(cost<best){best=cost;result={rise,distance};}
+    }
+    return result;
+  }
+
   hangAt(paths: readonly Vector3[][], at: Vector3, normal: Vector3): readonly Vector3[] | null {
     let best = Infinity, selected: readonly Vector3[] | null = null;
     for (const path of paths) {
       const rim = copingPlane(path, at, normal);
       if (!rim || rim.ended) continue;
       const horizontal = (at.x-rim.x)**2+(at.z-rim.z)**2, rise = rim.y-at.y;
-      if (horizontal > 2*2 || Math.abs(rise) > 2) continue;
+      // A tall near-vertical extension can put the coping several metres
+      // directly above the last wheel contact. Match only its own wall plane.
+      const upperReach=horizontal<.8*.8?6:2;
+      if (horizontal > 2*2 || rise>upperReach || rise< -2 || rim.nx*normal.x+rim.nz*normal.z < .68*Math.hypot(normal.x,normal.z)) continue;
       const cost = horizontal+rise*rise;
       if (cost < best) {best=cost; selected=path;}
     }

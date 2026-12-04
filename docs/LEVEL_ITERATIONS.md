@@ -15912,3 +15912,32 @@ landing a touch-triggered flip.
   move catalogue and outcomes as the player. Switching to BoneMan also
   hides Shopify’s animated trick names, which could label that kickflip
   as a grab.
+
+## 2026-12-04 — BoneMan vert, wall and ledge movement on Shopify Skate
+
+The first playable integration took about 23 minutes from the brief. The
+two-map replay with the native camera, walls, ledges and inventory passed
+about 55 minutes from the brief.
+
+- Measured the live Beach and Atlantis collision triangles to find continuous
+  transitions and their upper edges, including unlabelled quarters. Split the
+  rideable face from its deck and backing. Kept four-wheel ground contact and
+  carried the approach angle up steep faces. Replayed both dock corners, the
+  dock halfpipe, warehouse roof, logistics quarter, Atlantis temple and both
+  rock quarters. The native chase camera pitches over the coping and recovers
+  after landing. The board still perches, tips in, or clears the edge according
+  to arrival speed, approach direction and the player's release.
+- Routed triangle-wall contact through BoneMan's wallride and wall-plant rules.
+  Checked torso facing, loaded versus tapped wallies, early board plants and
+  late foot kicks against a rotated Beach facade and an Atlantis temple wall.
+  The native tests also cover glancing plants, chained kicks, missed inputs,
+  a kickflip–wallplant–kickflip line, hand and deck contact, and recovery.
+- Replayed three adjacent Beach plaza approaches on foot. The low lip vaulted,
+  another approach leapt into a hang, shimmied and mantled, and an unreachable
+  lip ended in a tumble. An Atlantis temple ledge supported a half-metre
+  shimmy and climb onto its 17 m deck.
+- Integrated the native combo, balance, SPECIAL, fruit and lives HUD. Checked
+  pickup flight, inventory through skater switches, and reserve life loss in
+  desktop Beach and portrait Atlantis. The phone counters clear the map's
+  sound and menu buttons. Replayed both Side Pipe Lab orientations and the
+  flat-plaza coast across ten triangles at four display schedules.

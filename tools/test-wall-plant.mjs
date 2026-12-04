@@ -311,7 +311,9 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
 
     // ---- ON THE BOARD ------------------------------------------------------
     const skateIn = (stopZ, lead, hold = {}) => {
-      place(0, 20);
+      // The shorter return wall spans x=-4..4 across the run-in. Start in
+      // the open lane so every timing case reaches the intended end wall.
+      place(-8, 20);
       for (let i = 0; i < 900 && p.pos.z > stopZ; i++) tick({ moveY: 1, jumpHeld: true });
       assert.ok(p.freeSkate && p.grounded, 'the fixture run never mounted the board');
       tick({ moveY: 1 }); // release: ollie

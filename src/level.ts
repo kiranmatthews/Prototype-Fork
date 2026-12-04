@@ -126,6 +126,7 @@ import {
   propTint,
 } from "./props";
 import { Halfpipe } from "./halfpipe";
+import type { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
 import {
@@ -4643,6 +4644,7 @@ export class Level {
   readonly allowsBonus: boolean;
   boss: CrabChiefEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
+  parkSurfaces?: ParkSurfaceIndex;
   meshCopings: MeshCopings | null = null;
   readonly carlisleScenery=new CarlisleSceneryCollision();
   readonly worldSolids=new WorldSolids();
@@ -20388,7 +20390,7 @@ export class Level {
   }
 
   // Complete fruit asset; collection rules retain their existing data IDs.
-  private pickup(x: number, y: number, z: number): void {
+  pickup(x: number, y: number, z: number): void {
     // The legacy editor proxy is retained for capture; live contact uses the
     // character silhouette and MILK_SIZE in Player.
     const mesh = milkBlob(MILK_SIZE, this.pickups.length);
