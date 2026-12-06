@@ -94,12 +94,14 @@ const WALL_AREA = 1.5;
  * more steeply than the last figure. tools/test-shopify-collision.mjs holds
  * these to the engine's own. */
 export const PARK_BODY = {height: .92, side: .5, ball: .52, ballCentre: .58, soleClearance: .25, groundNormalY: .65};
-/** A body on a transition reaches this far from where its wheels touch.
- * Faces inside that reach keep the contact rules tuned for the transition. */
+/** A body on the slope of a transition reaches this far from where its wheels
+ * touch. Faces inside that reach keep the contact rules tuned for the
+ * transition. */
 const TRANSITION_REACH = 1.15;
 /** Flatter ground than this keeps the whole body above it. On a steeper
  * slope the body also reaches the faces that lie under the slope ahead. */
-const SLOPE_NORMAL_Y = .9;
+export const PARK_SLOPE_NORMAL_Y = .9;
+const SLOPE_NORMAL_Y = PARK_SLOPE_NORMAL_Y;
 /** A face no wider than this is judged where its middle is. A wider one is
  * judged towards each corner and each edge as well. */
 const SMALL_FACE = .5;
@@ -118,7 +120,8 @@ const DECK_AREA = .25;
 const FLOOR = 1, WALL = 2, CEILING = 3;
 const UP = new THREE.Vector3(0, 1, 0);
 
-function searchTree(points: number[]): MeshBVH | null {
+/** A search tree over triangles given as nine numbers each. */
+export function searchTree(points: number[]): MeshBVH | null {
   if (!points.length) return null;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
@@ -238,7 +241,8 @@ export function sortParkFaces(colliders: Iterable<ParkCollider>): ParkSolids {
   };
 
   // Every fixed face in the world, and what a board already rides: the
-  // measured transitions and every slope wide enough to hold a rider.
+  // slopes of the measured transitions and every slope wide enough to hold a
+  // rider.
   const parts: Faces[] = [];
   const transitionPoints: number[] = [], slopePoints: number[] = [];
   for (const collider of colliders) if (!collider.moving) for (const mesh of collider.parts) {
@@ -261,7 +265,10 @@ export function sortParkFaces(colliders: Iterable<ParkCollider>): ParkSolids {
       const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, length = Math.sqrt(x * x + y * y + z * z);
       if (length < 2e-8) continue;
       if (vert) {
-        transitionPoints.push(world[ia], world[ia + 1], world[ia + 2], world[ib], world[ib + 1], world[ib + 2], world[ic], world[ic + 1], world[ic + 2]);
+        // A transition keeps the gentle ground that leads to its slopes.
+        // The body stands over that as it does over a floor.
+        if (y <= SLOPE_NORMAL_Y * length)
+          transitionPoints.push(world[ia], world[ia + 1], world[ia + 2], world[ib], world[ib + 1], world[ib + 2], world[ic], world[ic + 1], world[ic + 2]);
         continue;
       }
       normals[t * 3] = x / length; normals[t * 3 + 1] = y / length; normals[t * 3 + 2] = z / length;
