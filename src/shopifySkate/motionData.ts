@@ -1,9 +1,21 @@
-import {siteRoot} from './host';
+import {siteRoot, skateWindow} from './host';
 
-async function packedJson(path: string): Promise<any> {
+/** Downloads public/skate/boneman-loader.js started while the archive was
+ * starting, by path: the file's bytes, or null where one failed. Each is
+ * taken once. */
+const early: Record<string, Promise<ArrayBuffer | null> | undefined> =
+  (skateWindow as {boneManEarly?: {motion?: Record<string, Promise<ArrayBuffer | null>>}}).boneManEarly?.motion ?? {};
+
+async function download(path: string): Promise<ArrayBuffer> {
   const response = await fetch(new URL(path,siteRoot));
   if (!response.ok) throw new Error(`BoneMan motion asset ${path}: ${response.status}`);
-  let bytes = await response.arrayBuffer();
+  return response.arrayBuffer();
+}
+
+async function packedJson(path: string): Promise<any> {
+  const started = early[path];
+  delete early[path];
+  let bytes = await started ?? await download(path);
   const header = new Uint8Array(bytes);
   if (header[0] === 31 && header[1] === 139)
     bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

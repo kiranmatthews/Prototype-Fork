@@ -150,7 +150,18 @@ within the existing 1,000,000,000-byte Pages budget.
 ## BoneMan integration
 
 The adapter loads after Shopify startup; BoneMan's larger runtime and motion
-banks load when selected. The two Three.js versions keep separate render objects
+banks load when selected. When the visit asks for BoneMan, by `?player=boneman`
+or the saved choice, `boneman-loader.js` does that work while Shopify is still
+starting. It fetches the chunks the build lists in
+`skate/assets/boneman-preload.json`. It imports the ones the list names as
+safe to run early, which are the main game's chunks: building the main game's
+levels as its level module loads is most of the wait. It downloads the two
+recorded-motion files, which `src/shopifySkate/motionData.ts` takes over. The
+list sits under `skate/assets/` because the page's network guard rejects a
+fetch from anywhere else in `skate/`. The adapter and its native runtime are
+fetched early and run only when the loader starts the adapter, after Shopify's
+first 120 steps as before. A visit that did not ask for BoneMan fetches none
+of it. The two Three.js versions keep separate render objects
 and GPU caches. A render proxy shares the complete authored vertex arrays and
 copies animated rig/bone transforms into Shopify's Three classes. It uses
 Shopify's outfit/toon material, sun lighting, outline output and clothing-wind
@@ -192,7 +203,16 @@ The original touch stick and crouch gesture remain held across controller polls;
 releases belong to the combined touch/keyboard/pad input, with neutral guards
 after menus, focus changes and disconnects.
 
-Collision comes from Shopify's live Rapier shapes. Rails and copings come from
+Collision comes from Shopify's live Rapier shapes. The archive bakes each
+placed instance into its collider, and a mirrored instance keeps the index
+order of its unmirrored source, so its faces arrive inside out. Rapier does
+not mind. BoneMan's foot ray read such a floor as a ceiling and he dropped
+through it: most of the mall floor, the server roof hip and three kickers
+among eleven Beach colliders. The archive marks a mirrored collider and the
+import turns its faces outwards (`src/shopifySkate/parkColliders.ts`).
+Convex colliders carry corners and no faces, and are imported as their hull.
+Leaning walls and thin sheets are not yet solid to him.
+Rails and copings come from
 its authored paths, with the simulation's Z-axis conversion applied once. The
 board uses Shopify's centre and four wheel probes to find the slope under it.
 This matters at a plaza wall where the normal interpolated across the mesh
@@ -227,6 +247,7 @@ remain disabled. The build shares BONEMAN's existing chunks and includes a small
 portrait alias required by the shared crate-art module's preload.
 
 Focused checks: `node tools/test-shopify-controls.mjs`,
+`node tools/test-shopify-collision.mjs`,
 `node tools/test-shopify-vertex-colours.mjs`,
 `node tools/test-shopify-movement.mjs`,
 `node tools/test-authored-lip-contact.mjs`,

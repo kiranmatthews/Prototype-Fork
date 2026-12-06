@@ -21,15 +21,26 @@ async function run(name,url,check,options={}){
  if(only&&name!==only)return;
  const browser=await chromium.launch(launch),context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1,...options});
  await context.addInitScript(()=>{window.__testPads=[];navigator.getGamepads=()=>window.__testPads;});
+ // How far the archive had run when the page first asked for BoneMan's runtime
+ // chunk, and when the adapter, which adds its panel as it starts, started.
+ await context.addInitScript(()=>{new MutationObserver(records=>{
+  const added=records.flatMap(record=>[...record.addedNodes]);
+  if(window.__runtimePreloadedAtStep===undefined&&added.some(node=>node.rel==='modulepreload'&&/\/assets\/native-/.test(node.href)))
+   window.__runtimePreloadedAtStep=window.sim?.stepCount??0;
+  if(window.__adapterStartedAtStep===undefined&&added.some(node=>node.id==='boneman-controls'))
+   window.__adapterStartedAtStep=window.sim?.stepCount??0;
+ }).observe(document,{childList:true,subtree:true});});
  const page=await context.newPage();page.setDefaultTimeout(30000);
  page.on('pageerror',error=>report.errors.push({name,error:error.message}));
  page.on('console',message=>{if(message.type()==='error'||message.text().startsWith('sfx: failed to load'))report.errors.push({name,error:message.text()});});
  page.on('response',response=>{if(response.status()>=400)report.http.push({name,status:response.status(),url:response.url()});});
  page.on('request',request=>{if(/^https?:/.test(request.url())&&new URL(request.url()).origin!==new URL(base).origin)report.external.push(request.url());});
+ // Every path the page asked for, relative to the site, in order.
+ const asked=[];page.on('request',request=>{if(request.url().startsWith(base))asked.push(request.url().slice(base.length).replace(/[?#].*$/,''));});
  const wait=(code,arg=null)=>page.waitForFunction(code,arg,{timeout:180000,polling:100});
  try{
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});console.log('Loading',name);
-  await check(page,wait);await page.screenshot({path:join(output,name+'.png'),timeout:60000});
+  await check(page,wait,asked);await page.screenshot({path:join(output,name+'.png'),timeout:60000});
   report.cases.push({name,pass:true});console.log('PASS',name);
  }catch(error){report.cases.push({name,pass:false,error:error.message});
   await page.screenshot({path:join(output,name+'-failed.png'),timeout:10000}).catch(()=>{});
@@ -41,9 +52,13 @@ async function run(name,url,check,options={}){
  }finally{await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));await browser.close();}
 }
 
-await run('controller',base+'skate/?webgl=true',async(page,wait)=>{
+// BoneMan's runtime: the chunk the adapter imports, and the main game's level chunk under it.
+const runtimeChunk=/^assets\/(native|level)-[^/]+\.js$/,motionFile=/^motion-study\/.+\.json\.gz$/;
+await run('controller',base+'skate/?webgl=true',async(page,wait,asked)=>{
  await wait(()=>window.shopifyBoneMan?.diagnostics.ready);console.log('Ready: original skater');
  assert.equal(await page.evaluate(()=>shopifyBoneMan.native),null);
+ // A visit that did not ask for BoneMan fetches none of his runtime.
+ assert.deepEqual(asked.filter(path=>runtimeChunk.test(path)||motionFile.test(path)||path.endsWith('boneman-preload.json')),[]);
  await page.evaluate(()=>{__testPads=[null,{id:'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)',index:1,connected:true,mapping:'standard',axes:[.7,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0,touched:false}))}];});
  await wait(()=>shopifyBoneMan.controls.input.claimedSlot===1);
  const neutral=async()=>{await page.evaluate(()=>{__testPads[1].axes.fill(0);__testPads[1].buttons.forEach(b=>{b.pressed=false;b.value=0;});});await wait(()=>Boolean(shopifyBoneMan.controls.gamepad)&&!shopifyBoneMan.controls.input.menuReleaseGuard&&shopifyBoneMan.controls.previousButtons.every(value=>!value));};
@@ -132,8 +147,34 @@ for(const map of ['beach','atlantis']) {
  },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 }
 
-await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',async(page,wait)=>{
+await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',async(page,wait,asked)=>{
+ // A visit that asks for BoneMan fetches his runtime while the archive
+ // starts, and runs the main game's part of it then. The adapter still
+ // starts when the archive is ready for it.
  await wait(()=>window.shopifyBoneMan?.native?.active&&shopifyBoneMan.native.diagnostics.steps>20);
+ const early=await page.evaluate(async()=>{
+  const list=await (await fetch(new URL('assets/boneman-preload.json',location.href))).json();
+  return {list,links:[...document.querySelectorAll('link[rel=modulepreload]')].map(link=>link.href),
+   ran:await window.boneManEarly.runtime.then(count=>count,error=>String(error)),
+   left:Object.keys(window.boneManEarly.motion),preloadedAtStep:window.__runtimePreloadedAtStep,adapterAtStep:window.__adapterStartedAtStep};
+ });
+ const {modules,early:ranEarly}=early.list;
+ assert.ok(modules.length>10&&modules.includes('boneman-runtime.js')&&modules.some(file=>/\/native-/.test(file)),JSON.stringify(early.list));
+ assert.ok(ranEarly.some(file=>/\/level-/.test(file))&&ranEarly.every(file=>modules.includes(file)),'the main game\'s level chunk runs early: '+JSON.stringify(ranEarly));
+ assert.ok(!ranEarly.some(file=>/boneman-runtime|\/native-/.test(file)),'neither the adapter nor its runtime runs early: '+JSON.stringify(ranEarly));
+ const listed=modules.map(file=>new URL(file,base+'skate/').href);
+ assert.deepEqual(listed.filter(href=>!early.links.includes(href)),[],'every listed chunk is preloaded');
+ for(const href of listed){
+  const path=href.slice(base.length),count=asked.filter(each=>each===path).length;
+  assert.equal(count,1,`${path} was fetched ${count} times`);
+ }
+ assert.equal(early.preloadedAtStep,0,'the runtime is asked for before the archive has taken a step');
+ assert.equal(early.ran,ranEarly.length,'the loader ran every early chunk');
+ assert.ok(early.adapterAtStep>120,`the adapter started at step ${early.adapterAtStep}, before the archive had settled`);
+ // His recorded motion is fetched once, by the loader, and taken over.
+ assert.deepEqual(asked.filter(path=>motionFile.test(path)).sort(),['motion-study/jak/motion.json.gz','motion-study/skate/gameplay.json.gz'],'each motion file is fetched once');
+ assert.deepEqual(early.left,[],'the adapter took the early motion downloads');
+ console.log('Early runtime',JSON.stringify({chunks:listed.length,ranEarly:early.ran,preloadedAtStep:early.preloadedAtStep,adapterAtStep:early.adapterAtStep}));
  const state=await page.evaluate(()=>shopifyBoneMan.native.diagnostics);
  assert.equal(state.level,'atlantis');assert.ok(state.colliders>100&&state.rails>10);assert.ok(state.position.every(Number.isFinite));
  console.log('Atlantis map',JSON.stringify({pos:state.position,colliders:state.colliders,rails:state.rails,verts:state.vertMeshes}));
@@ -142,10 +183,23 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
  await page.keyboard.down('Space');
  await wait(()=>shopifyBoneMan.native.player.boardRolling&&shopifyBoneMan.native.player.grounded);
  const mounted=await page.evaluate(()=>shopifyBoneMan.native.player.pos.toArray());
- await wait(start=>{
+ // The spawn faces a ramp eight metres off. Under slow frames he reaches its
+ // lip before × lands and sets the tail there, with × and the stick already
+ // held. The drop-in then waits for a fresh tap, as the controls panel says.
+ const outcome=await (await wait(start=>{
   const p=shopifyBoneMan.native.player;
-  return p.boardRolling&&p.grounded&&Math.hypot(p.pos.x-start[0],p.pos.z-start[2])>1;
- },mounted);
+  if(p.boardRolling&&p.grounded&&Math.hypot(p.pos.x-start[0],p.pos.z-start[2])>1)return 'rolled';
+  return shopifyBoneMan.native.diagnostics.lip!==null&&p.speed===0?'tail set':null;
+ },mounted)).jsonValue();
+ if(outcome==='tail set'){
+  console.log('Atlantis mount set the tail on the lip first');
+  await page.keyboard.up('Space');await wait(()=>!shopifyBoneMan.controls.input.jumpHeld);
+  await page.keyboard.down('Space');
+  await wait(start=>{
+   const p=shopifyBoneMan.native.player;
+   return p.boardRolling&&p.grounded&&Math.hypot(p.pos.x-start[0],p.pos.z-start[2])>1;
+  },mounted);
+ }
  await page.keyboard.up('Space');await page.keyboard.up('w');
  await page.evaluate(()=>shopifyBoneMan.setMode(false));await wait(()=>rider.root.visible&&!shopifyBoneMan.native.active);
  await page.evaluate(()=>shopifyBoneMan.setMode(true));await wait(()=>shopifyBoneMan.native.active&&!rider.root.visible);

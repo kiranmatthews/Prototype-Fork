@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {posix} from 'node:path';
 
 const RUNTIME = 'skate/boneman-runtime.js';
+const PRELOAD = 'skate/assets/boneman-preload.json';
 
 /** Keep the archived app intact; the optional native BoneMan adapter shares
  * the main game's Rollup chunks instead of shipping another copy of it. */
@@ -16,26 +17,35 @@ export function shopifyBoneManBuild() {
       this.emitFile({type:'asset',fileName:'skate/bone-head.png',source:await readFile(new URL('../public/bone-head.png',import.meta.url))});
     },
     generateBundle(_options, bundle) {
-      // BoneMan's code is only imported once the archive has started, and it
-      // is several megabytes. List the chunks that import evaluates, so the
-      // loader can have the browser fetch them while the archive starts.
+      // BoneMan's code is imported only once the archive has started. It is
+      // several megabytes, and the main game's part of it takes seconds to
+      // run. List its chunks, so the loader can fetch them while the archive
+      // starts, and name the ones it can also run then: those that do not
+      // lead back to the adapter, which starts when the loader says. The
+      // page's network guard lets the loader fetch from skate/assets/.
       const runtime = bundle[RUNTIME];
       if (runtime?.type !== 'chunk') return;
       const native = runtime.dynamicImports.map(name => bundle[name])
         .find(chunk => chunk?.type === 'chunk' && chunk.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/shopifySkate/native.ts'));
       // Without the list the park still works; BoneMan only arrives later.
       if (!native) this.warn('The BoneMan adapter no longer imports its native runtime as a chunk of its own: nothing but the adapter is preloaded.');
-      const chunks = new Set();
-      const collect = name => {
-        const chunk = bundle[name];
-        if (chunk?.type !== 'chunk' || chunks.has(name)) return;
-        chunks.add(name);
-        chunk.imports.forEach(collect);
+      /** A chunk and every chunk it imports, directly or not. */
+      const closure = name => {
+        const chunks = new Set();
+        const collect = each => {
+          const chunk = bundle[each];
+          if (chunk?.type !== 'chunk' || chunks.has(each)) return;
+          chunks.add(each);
+          chunk.imports.forEach(collect);
+        };
+        collect(name);
+        return chunks;
       };
-      collect(RUNTIME);
-      if (native) collect(native.fileName);
-      this.emitFile({type: 'asset', fileName: 'skate/boneman-preload.json',
-        source: JSON.stringify([...chunks].map(name => posix.relative('skate', name)))});
+      const modules = new Set([...closure(RUNTIME), ...(native ? closure(native.fileName) : [])]);
+      const early = native ? native.imports.filter(name => bundle[name]?.type === 'chunk' && !closure(name).has(RUNTIME)) : [];
+      const fromPage = name => posix.relative('skate', name);
+      this.emitFile({type: 'asset', fileName: PRELOAD,
+        source: JSON.stringify({modules: [...modules].map(fromPage), early: early.map(fromPage)})});
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
