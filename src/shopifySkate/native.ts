@@ -22,6 +22,7 @@ import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {ParkRiderPose} from './riderPose';
 import {loadMotionData, type MotionData} from './motionData';
 import {PARK_SCALE, RIDER_SCALE} from './riderScale';
+import {followParkSound} from './ownSound';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -117,6 +118,10 @@ export class BoneManRuntime {
   private readonly stepOrigin = new THREE.Vector3();
   private readonly velocity = new THREE.Vector3();
   private clothWind = 0;
+  /** How hard he last came down on a surface, in the park's metres a second. */
+  private landingImpact = 0;
+  /** His own sounds are silenced, as the park's are. */
+  private ownSoundQuiet = false;
   private readonly groundPose:ParkRiderPose;
   private activeRope: any = null;
   private readonly ropePoint = new THREE.Vector3();
@@ -345,6 +350,12 @@ export class BoneManRuntime {
     this.rememberFruit();this.enable(placement);
   }
 
+  /** The board is under him, as he is drawn: riding it or grinding on it. */
+  get boarding(): boolean {
+    const p=this.player as any;
+    return p.state==='grind' || p.freeSkate===true;
+  }
+
   step(input:Input): void {
     if (!this.active || !this.host.playing()) return;
     if (this.levelId!==this.host.level() || this.sourceRailVersion!==this.host.rails().length+':'+this.host.copings().length) {
@@ -409,7 +420,11 @@ export class BoneManRuntime {
       this.stepOrigin.copy(this.player.pos);
       this.parkVector(this.ropeVelocity,this.velocity);
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
+      // The last tick's travel is his fall, if he is in the air.
+      const falling=!this.player.grounded;
       this.player.step(CONST.fixedStep,input,this.level);
+      if(falling&&this.player.grounded)
+        this.landingImpact=Math.max(0,-this.velocity.dot((this.player as any).rideNormal))*RIDER_SCALE;
       this.level.update(CONST.fixedStep);
       this.player.commitRenderStep(this.level);
       // Respawns reset the origin. Measure one native tick of real travel,
@@ -459,8 +474,11 @@ export class BoneManRuntime {
     ctrl.airTime=p.grounded || !advanced ? 0 : ctrl.airTime+this.host.fixedStep;
     ctrl.vertAir=p.vertAir;ctrl.copingHanging=p.lipStallT>0;
     ctrl.ridingLine=p.state==='grind'?this.convertedRails.find(value=>value.rail===p.grindRail)?.source??null:null;
-    if(this.previousGrounded&&!p.grounded&&p.vVel>0)ctrl.popCount++;
-    if(!this.previousGrounded&&p.grounded)ctrl.landingCount++;
+    // Shopify sounds the board's pop and its landing from these counts. A
+    // jump on foot is neither.
+    const boarding=this.boarding;
+    if(this.previousGrounded&&!p.grounded&&p.vVel>0&&boarding)ctrl.popCount++;
+    if(!this.previousGrounded&&p.grounded&&boarding){ctrl.landingCount++;ctrl.lastLandingImpact=this.landingImpact;}
     this.previousGrounded=p.grounded;
     sim.holdBody=false;sim.teleportPending=false;sim.awaitWorldStep=false;
     const position={x,y:y+this.host.bodyOffset,z};
@@ -490,6 +508,9 @@ export class BoneManRuntime {
       this.collectVisuals();
       const camera=this.host.camera();
       if(camera){const lens=this.riderLens(camera);this.player.cam=lens;this.presentation.prepareRender(lens);}
+      // His footsteps come from the shoes as they are drawn this frame.
+      this.ownSoundQuiet=followParkSound();
+      if(!this.ownSoundQuiet&&this.host.playing())this.player.updateFootstepAudio();
       this.renderProxy.sync(this.clothWind);
     }finally{this.player.restoreRenderPose();}
     skateWindow.rider.root.visible=false;
@@ -515,6 +536,7 @@ export class BoneManRuntime {
     return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.clone().multiplyScalar(RIDER_SCALE).toArray(),state:p.state,
       speed:p.speed*RIDER_SCALE,riderScale:RIDER_SCALE,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
       grinding:p.state==='grind',lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
+      boarding:this.boarding,landingImpact:this.landingImpact,ownSoundQuiet:this.ownSoundQuiet,
       colliders:this.colliders.size,rails:this.level.rails.length,
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,
       windMeshes:this.renderProxy.windMeshes,vertexColourMeshes:this.renderProxy.vertexColourMeshes,

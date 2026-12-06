@@ -191,9 +191,11 @@ one up to 2.4 m, and falls back from a higher one. A standing jump reaches a
 ledge about 2.3 m up. Atlantis's tallest rock quarter takes his top speed and
 about 17 m of floor to air out of.
 
-BoneMan uses his native chase camera, including the pitch swing over a vert,
-the landing recovery, collision clearance, speed FOV, right-stick look, and
-portrait framing. Shopify advances Rapier at 50 Hz
+BoneMan rides under Shopify's own chase shot: its arm, collision clearance,
+orbit and lens. On banks and in vert air his native chase camera is blended
+over it by the weight the player reports, which brings his pitch swing over a
+vert and his landing recovery (`ParkCamera` in `src/shopifySkate/camera.ts`).
+Shopify advances Rapier at 50 Hz
 and supplies the fraction of that interval for each draw. BoneMan uses both to
 advance his 60 Hz simulation once per tick. The visible rig and follow camera
 sample the same interpolated pose on every draw. Camera speed comes from the
@@ -268,6 +270,22 @@ trails follow supported ground near the two map entrances. Pickups fly to the
 fruit counter, and every hundred buys a reserve life. The zero-life attempt,
 game over and retry follow the main game's rules.
 
+The main game asks for its balance meter's art beside its own page. The park's
+page is a folder below the site, where that art is not, so the park's HUD
+fetches the same cels and gloved pointer from the site and draws the meter
+itself, in the main game's places: a grind's lies across above the rider and a
+manual's stands beside him (`src/shopifySkate/balanceMeters.ts`). The curve,
+the pointer and the timing still come from the main game's module.
+
+Shopify sounds its board from its controller, which BoneMan drives on foot as
+well as on the board. While no board is under him its sound system hears a
+board at rest, and a jump on foot counts as neither a pop nor a landing
+(`src/shopifySkate/boardSound.ts`). A landing on the board passes on how hard
+it was, in the park's metres a second. His own sounds, his footsteps among
+them, play through the main game's mixer, which follows the park's sound switch
+and the silence the park keeps while paused or hidden
+(`src/shopifySkate/ownSound.ts`).
+
 The network guard additionally permits the project's same-origin static model,
 texture, motion and sound directories. Multiplayer, telemetry and commerce endpoints
 remain disabled. The build shares BONEMAN's existing chunks and includes a small
@@ -288,8 +306,11 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `park-beach`, `park-atlantis`,
-`atlantis`, `mobile`, or `root`). The mobile case ends by turning the phone,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `park-beach`,
+`park-atlantis`, `atlantis`, `mobile`, or `root`). The sound case runs, jumps
+and mounts on the Beach and reads what Shopify's sound system is told and what
+both mixers start. The meters case checks that a grind and a manual each report
+a meter and that the HUD paints it from the site's art. The mobile case ends by turning the phone,
 moving a status rail from one side to the other and reporting a viewport
 narrower than the screen, tapping every button where it is drawn. The park cases exercise camera swing and
 landing, wallride charging and facing, early and late wall plants, on-foot

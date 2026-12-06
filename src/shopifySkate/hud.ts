@@ -4,6 +4,7 @@ import {advanceComboCashInDisplay,advanceLiveComboTicker,COMBO_CASH_IN_EXTRA_HOL
 import {setRooAtlasBase} from '../roo-type/atlas';
 import type {Player} from '../player';
 import {siteRoot} from './host';
+import {drawParkBalanceMeter,loadParkBalanceMeter,parkBalanceMeterCel} from './balanceMeters';
 import './hud.css';
 
 const fruitSheet=new URL('./fruit-hud.webp',import.meta.url).href;
@@ -21,6 +22,9 @@ export function installParkHud(player:Player){
   const accessible=document.createElement('output');accessible.id='boneman-trick';accessible.setAttribute('aria-live','polite');root.append(accessible);
   const counters=anchor('sr'),balance=anchor('sr');
   balance.setAttribute('role','meter');balance.setAttribute('aria-valuemin','-1');balance.setAttribute('aria-valuemax','1');balance.hidden=true;
+  // Where each meter is drawn: a grind's lies across, a manual's stands.
+  const grindMeter=anchor('balance'),manualMeter=anchor('vbalance');
+  void loadParkBalanceMeter();
   const surface=new GameHudSurface({lifeFaceUrl:new URL('bone-head.png',siteRoot).href,
     elements:{viewport:root,fruitIcon:fruit,fruitValue,lifeFace,lifeValue,trickLine,trickTotal,scoreValue:score}});
   root.prepend(surface.displayCanvas);document.body.append(root);
@@ -60,15 +64,26 @@ export function installParkHud(player:Player){
     balance.hidden=!meter;
     if(meter){balance.setAttribute('aria-label',meter.mode+' balance');balance.setAttribute('aria-valuenow',meter.bal.toFixed(2));}
     const frame:GameHudFrameState={life:{value:player.lives},fruit:{value:player.fruit},score:shownScore>0?{value:Math.round(shownScore)}:null,
-      special:{value:player.specialMeter,ready:player.specialReady},trick,balance:meter?{mode:meter.mode,value:meter.bal,critical:meter.crit}:null,
+      // The surface would ask for the meter's art beside this page, where it is not. It is drawn below.
+      special:{value:player.specialMeter,ready:player.specialReady},trick,balance:null,
       death:player.state==='gameover'?{title:'GAME OVER',sub:'Press Share or R to retry'}:null};
     const flights:number[]=[];
     player.hudFruitFlights(w/h,(x,y)=>flights.push(x,y));
-    if(flights.length&&flying.naturalWidth)frame.drawExtra=(ctx,size)=>{
-      const cap=Math.min(size.width,size.height)*.052,cell=flying.naturalHeight,source=Math.floor(now*.00305)%32;
-      for(let i=0;i<flights.length;i+=2)ctx.drawImage(flying,source*cell,0,cell,cell,flights[i]*size.width-cap/2,flights[i+1]*size.height-cap/2,cap,cap);
+    const track=meter?(meter.mode==='grind'?grindMeter:manualMeter):null,cel=track?parkBalanceMeterCel(now):-1;
+    for(const each of [grindMeter,manualMeter]){
+      if(each===track&&cel>=0)each.dataset.artFrame=String(cel);else delete each.dataset.artFrame;
+    }
+    const box=track&&cel>=0?track.getBoundingClientRect():null,origin=box&&root.getBoundingClientRect();
+    if((flights.length&&flying.naturalWidth)||box)frame.drawExtra=(ctx,size)=>{
+      if(flights.length&&flying.naturalWidth){
+        const cap=Math.min(size.width,size.height)*.052,cell=flying.naturalHeight,source=Math.floor(now*.00305)%32;
+        for(let i=0;i<flights.length;i+=2)ctx.drawImage(flying,source*cell,0,cell,cell,flights[i]*size.width-cap/2,flights[i+1]*size.height-cap/2,cap,cap);
+      }
+      if(box&&origin&&meter)drawParkBalanceMeter(ctx,{x:(box.left-origin.left)*ratio,y:(box.top-origin.top)*ratio,width:box.width*ratio,height:box.height*ratio},
+        {mode:meter.mode,value:meter.bal,critical:meter.crit,nowMs:now});
     };
-    const state=[flights.join(','),w,h,fruit.offsetLeft,lifeFace.offsetLeft,score.offsetLeft,reading,spoken,lastTotal,meter?.bal,player.specialMeter,player.state==='gameover',surface.diagnostics.rooAtlasReady,surface.diagnostics.lifeFaceReady,surface.diagnostics.rooFontReady].join('|');
+    const state=[flights.join(','),w,h,fruit.offsetLeft,lifeFace.offsetLeft,score.offsetLeft,reading,spoken,lastTotal,meter?.mode,meter?.bal,meter?.crit,cel,box?.left,box?.top,box?.width,
+      player.specialMeter,player.state==='gameover',surface.diagnostics.rooAtlasReady,surface.diagnostics.lifeFaceReady,surface.diagnostics.rooFontReady].join('|');
     if(state!==lastState||(player.specialReady&&now-lastPaint>50)){
       surface.draw({width:w,height:h},frame);lastPaint=now;lastState=state;
     }
