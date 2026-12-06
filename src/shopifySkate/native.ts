@@ -16,7 +16,7 @@ export {installTrickControls} from './trickControls';
 import {ParkCamera} from './camera';
 import {ParkSurfaceIndex} from '../parkSurfaceIndex';
 import {mapPark} from './parkGeometry';
-import {parkColliderGeometry,parkColliderMesh,sortParkFaces,type ParkCollider} from './parkColliders';
+import {boundParkRaycast,parkColliderGeometry,parkColliderMesh,sortParkFaces,type ParkCollider} from './parkColliders';
 import {MeshCopings} from '../meshCopings';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {ParkRiderPose} from './riderPose';
@@ -54,6 +54,8 @@ export function adoptPark(level: Level, colliders: Iterable<ParkCollider>, rails
   const faces=[...surfaces,...solids];
   level.parkSurfaces=new ParkSurfaceIndex(faces);
   level.meshCopings=new MeshCopings(copings,faces);
+  // Last, over whatever raycast the level has given each mesh.
+  for(const mesh of faces)boundParkRaycast(mesh);
   return solids;
 }
 

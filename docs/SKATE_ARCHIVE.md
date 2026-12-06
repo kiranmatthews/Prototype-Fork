@@ -223,6 +223,10 @@ sweep. Decks of one collider with a ledge between them become separate
 meshes. Faces within a body's reach of a transition's slope keep the contact
 they were imported with, so a wall at the foot of a rock that is itself a
 transition is still not solid, and neither is a thin sheet met from below.
+The engine offers every ground ray to every ground mesh of the park, and
+sorting leaves more than twice as many small ones. Each mesh therefore tests
+a ray against the box of its own triangles before it is asked about it
+(`boundParkRaycast`).
 
 Rails and copings come from
 its authored paths, with the simulation's Z-axis conversion applied once. The
