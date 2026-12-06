@@ -37,7 +37,7 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
   globalThis.location = window.location;
   const {BoneManRuntime, adoptPark, enlargePark, ownTransition} = await server.ssrLoadModule('/src/shopifySkate/native.ts');
   const {RIDER_SCALE} = await server.ssrLoadModule('/src/shopifySkate/riderScale.ts');
-  const {parkColliderGeometry, parkColliderMesh, PARK_WALL_NORMAL_Y, PARK_BODY} = await server.ssrLoadModule('/src/shopifySkate/parkColliders.ts');
+  const {boundParkRaycast, parkColliderGeometry, parkColliderMesh, PARK_WALL_NORMAL_Y, PARK_BODY} = await server.ssrLoadModule('/src/shopifySkate/parkColliders.ts');
   const {mapPark, PARK_FOLLOWED_BEND} = await server.ssrLoadModule('/src/shopifySkate/parkGeometry.ts');
   const {ParkSurfaceIndex} = await server.ssrLoadModule('/src/parkSurfaceIndex.ts');
   const {MeshCopings} = await server.ssrLoadModule('/src/meshCopings.ts');
@@ -391,6 +391,86 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
       // To the seabed's own bank: ground, the seabed over the rock, ground again, the bank.
       const bank = ride(-6, 480);
       check('the bank of a seabed is reached across its ground', bank.furthest < -30 && bank.under < .3, bank.text);
+    }
+
+    // 15. A mesh is asked about a ray only where the ray reaches it, and answers as it did.
+    {
+      // A leaning, turned block, the mesh the adapter would make of it.
+      // It is one that moves: the adapter measures a fixed collider's box once.
+      const block = parkColliderMesh(parkColliderGeometry(box(-2, 2, 0, 1.5, -3, 3)), 'block', true);
+      block.position.set(40, 2, -15); block.rotation.set(.3, .7, -.2); block.updateMatrixWorld(true);
+      let asked = 0;
+      const stock = block.raycast;
+      block.raycast = function (ray, hits) { asked++; stock.call(this, ray, hits); };
+      boundParkRaycast(block);
+      const ray = new THREE.Raycaster(), origin = new THREE.Vector3(), direction = new THREE.Vector3();
+      const cast = (limit = Infinity) => { ray.set(origin, direction); ray.near = 0; ray.far = limit; return ray.intersectObject(block, false); };
+      direction.set(0, -1, 0);
+      origin.set(40, 20, -15);
+      const over = cast().length;
+      asked = 0; origin.set(60, 20, -15); const beside = cast().length, besideAsked = asked;
+      asked = 0; origin.set(40, 20, -15); const short = cast(10).length, shortAsked = asked;
+      check('a ray that misses a mesh does not ask it', over > 0 && beside === 0 && besideAsked === 0 && short === 0 && shortAsked === 0,
+        `hits from above ${over}; beside it ${beside} hits, asked ${besideAsked} times; stopping short ${short} hits, asked ${shortAsked} times`);
+      // Rays from every side, at every angle, with and without an end: the same hits as the mesh gives unasked.
+      let seed = 11, differences = 0, hits = 0, skipped = 0;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const same = () => {
+        for (let i = 0; i < 4000; i++) {
+          origin.set(random() - .5, random() - .5, random() - .5).multiplyScalar(24).add(block.position);
+          // Straight down, level, and towards somewhere near the block.
+          if (i % 5 === 0) direction.set(0, -1, 0);
+          else direction.set(random() - .5, random() - .5, random() - .5).multiplyScalar(8).add(block.position).sub(origin);
+          if (i % 5 === 1) direction.y = 0;
+          direction.normalize();
+          const limit = i % 3 === 0 ? Infinity : random() * 20;
+          asked = 0;
+          const bounded = cast(limit).map(hit => hit.distance.toFixed(6)).join();
+          if (!asked) skipped++;
+          ray.set(origin, direction); ray.near = 0; ray.far = limit;
+          const unbounded = []; stock.call(block, ray, unbounded);
+          const exact = unbounded.sort((a, b) => a.distance - b.distance).map(hit => hit.distance.toFixed(6)).join();
+          if (exact) hits++;
+          if (exact !== bounded) differences++;
+        }
+      };
+      same();
+      // The box follows a collider that moves.
+      block.position.set(-30, 5, 22); block.rotation.set(-.5, 1.9, .4); block.updateMatrixWorld(true);
+      same();
+      check('a mesh behind its box answers every ray as it did', differences === 0 && hits > 1000 && skipped > 4000,
+        `${differences} of 8000 rays answered differently, ${hits} of them hit, ${skipped} never reached the mesh`);
+      // A fixed collider, as the adapter hands it over: a part cut from a
+      // wider collider, bounded by its own triangles and not by the corners
+      // it shares.
+      const wide = parkColliderGeometry(join(box(-2, 2, 0, 1.5, -3, 3), box(30, 34, 0, 1.5, -3, 3)));
+      const part = parkColliderMesh(wide.clone(), 'part');
+      part.geometry.setIndex([...wide.index.array].slice(0, wide.index.count / 2));
+      part.position.set(10, 1, 4); part.rotation.set(.2, -.4, .1); part.updateMatrixWorld(true);
+      const whole = part.raycast;
+      part.raycast = function (ray, hits) { asked++; whole.call(this, ray, hits); };
+      boundParkRaycast(part);
+      let wrong = 0, reached = 0, struck = 0;
+      for (let i = 0; i < 4000; i++) {
+        origin.set(random() - .5, random() - .5, random() - .5).multiplyScalar(24).add(part.position);
+        if (i % 4 === 0) direction.set(0, -1, 0);
+        else direction.set(random() - .5, random() - .5, random() - .5).multiplyScalar(8).add(part.position).sub(origin);
+        direction.normalize();
+        ray.set(origin, direction); ray.near = 0; ray.far = i % 3 === 0 ? Infinity : random() * 20;
+        asked = 0;
+        const bounded = ray.intersectObject(part, false).map(hit => hit.distance.toFixed(6)).join();
+        if (asked) reached++;
+        const unbounded = []; whole.call(part, ray, unbounded);
+        const exact = unbounded.sort((a, b) => a.distance - b.distance).map(hit => hit.distance.toFixed(6)).join();
+        if (exact) struck++;
+        if (exact !== bounded) wrong++;
+      }
+      // Over the far half of the collider, which this part does not hold.
+      direction.set(0, -1, 0); origin.set(32, 0, 0).applyMatrix4(part.matrixWorld).setY(30);
+      ray.set(origin, direction); ray.near = 0; ray.far = Infinity; asked = 0;
+      const far = ray.intersectObject(part, false).length;
+      check('a part is bounded by its own triangles', wrong === 0 && struck > 500 && reached < 3000 && far === 0 && asked === 0,
+        `${wrong} of 4000 rays answered differently, ${struck} hit, ${reached} reached the part; over the collider's other half ${far} hits, asked ${asked} times`);
     }
 
     // The sorter reasons about the engine's own body. Hold its figures to the engine's.

@@ -66,6 +66,52 @@ export function parkColliderMesh(geometry: THREE.BufferGeometry, name: string, m
   return mesh;
 }
 
+/** Ask a park mesh about a ray only where the ray reaches the mesh's box.
+ * The engine offers every ground ray to every mesh of the park, several times
+ * a step, and three-mesh-bvh inverts a mesh's matrix before it looks at its
+ * tree. Most colliders are small and nowhere near the ray. A hit lies on a
+ * triangle, and so inside the box of the mesh's own triangles: a ray that
+ * misses the box has no hit, and the answers are unchanged. The box of a
+ * moving collider follows it; a fixed one is measured where it stands. */
+export function boundParkRaycast(mesh: THREE.Mesh): void {
+  const exact = mesh.raycast, own = new THREE.Box3(), box = new THREE.Box3(), placed = new THREE.Matrix4();
+  const position = mesh.geometry.getAttribute('position'), index = mesh.geometry.index, corner = new THREE.Vector3();
+  // A part shares its collider's corners. Its box is that of the ones it uses.
+  if (index) for (let i = 0; i < index.count; i++) own.expandByPoint(corner.fromBufferAttribute(position, index.getX(i)));
+  else own.setFromBufferAttribute(position as THREE.BufferAttribute);
+  const moving = mesh.userData.solidDynamic === true;
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0, z0 = 0, z1 = 0;
+  const place = () => {
+    placed.copy(mesh.matrixWorld);
+    // Wider by a hair, so that rounding can keep a mesh and never drop one.
+    box.copy(own).applyMatrix4(placed).expandByScalar(1e-4);
+    ({x: x0, y: y0, z: z0} = box.min); ({x: x1, y: y1, z: z1} = box.max);
+  };
+  place();
+  mesh.raycast = function (this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]) {
+    if (moving && !placed.equals(this.matrixWorld)) place();
+    const {origin, direction} = raycaster.ray;
+    let from = raycaster.near, to = raycaster.far;
+    if (direction.x === 0) { if (origin.x < x0 || origin.x > x1) return; }
+    else {
+      const a = (x0 - origin.x) / direction.x, b = (x1 - origin.x) / direction.x;
+      from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b));
+    }
+    if (direction.z === 0) { if (origin.z < z0 || origin.z > z1) return; }
+    else {
+      const a = (z0 - origin.z) / direction.z, b = (z1 - origin.z) / direction.z;
+      from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b));
+    }
+    if (direction.y === 0) { if (origin.y < y0 || origin.y > y1) return; }
+    else {
+      const a = (y0 - origin.y) / direction.y, b = (y1 - origin.y) / direction.y;
+      from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b));
+    }
+    if (from > to) return;
+    exact.call(this, raycaster, hits);
+  };
+}
+
 /** One imported collider and the meshes BoneMan's engine reads it through:
  * what is left of the collider's own mesh, then any measured transition. */
 export interface ParkCollider { moving: boolean; parts: THREE.Mesh[] }
