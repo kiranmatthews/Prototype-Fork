@@ -8,6 +8,8 @@ import {checkShopifyTricks} from './shopify-trick-browser-checks.mjs';
 import {checkShopifyPark} from './shopify-park-browser-checks.mjs';
 import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
 import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
+import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
+import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -129,6 +131,18 @@ await run('tricks',base+'skate/?webgl=true&player=boneman',async(page)=>{
    'the original auto-trick labels must never show over a BoneMan trick, including animated children');
  report.tricks=await checkShopifyTricks(page);
  console.log('Native flips, grab handoffs, perches and vert exits',JSON.stringify(report.tricks));
+});
+
+await run('sound',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.sound=await checkShopifySound(page);
+ console.log('Board sounds on the board only, footsteps and the sound switch',JSON.stringify(report.sound));
+});
+
+await run('meters',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait,asked)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.meters=await checkShopifyBalanceMeters(page,asked);
+ console.log('Balance meters drawn from the site\'s art for grinds and manuals',JSON.stringify(report.meters));
 });
 
 for(const map of ['beach','atlantis']) {

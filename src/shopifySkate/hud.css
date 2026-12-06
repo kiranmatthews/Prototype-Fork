@@ -14,6 +14,9 @@
 .bm-hud-score{right:calc(var(--bm-right) + 100px);top:calc(var(--bm-top) + var(--bm-icon) + 26px);height:clamp(24px,4vh,42px)}
 .bm-hud-trick-line,.bm-hud-trick-total{left:max(3%,env(safe-area-inset-left,0px));right:max(3%,calc(env(safe-area-inset-right,0px) - var(--skate-over-x,0px)));height:clamp(28px,5vh,54px);bottom:max(66px,10vh)}
 .bm-hud-trick-total{bottom:max(24px,4vh)}
+/* The main game's places for its meters: a grind's above the rider, a manual's beside him. */
+.bm-hud-balance{left:50%;top:35%;width:clamp(220px,25vw,320px);aspect-ratio:1390/700;transform:translate(-50%,-50%)}
+.bm-hud-vbalance{left:calc(50% - clamp(105px,14vw,215px));top:49%;height:clamp(220px,37vh,290px);aspect-ratio:700/1390;transform:translate(-50%,-50%)}
 #boneman-hud #boneman-trick,.bm-hud-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (pointer:coarse),(any-pointer:coarse){
  #boneman-hud{--bm-top:max(83px,calc(env(safe-area-inset-top) + 70px));--bm-icon:clamp(35px,8vmin,56px)}

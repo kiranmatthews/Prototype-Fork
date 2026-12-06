@@ -25,6 +25,8 @@ export interface ShopifyHost {
 export interface ShopifyWindow extends Window {
   sim?: any;
   rider?: any;
+  /** Shopify's board sounds, and the mixer they play through. */
+  skateSfx?: any;
   shopifyBoneMan?: any;
 }
 

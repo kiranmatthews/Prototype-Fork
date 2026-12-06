@@ -3,11 +3,13 @@ import {createTouchPad} from './touchPad';
 import {loadHost, skateWindow, type ShopifyHost} from './host';
 import type {BoneManRuntime} from './native';
 import {loadMotionData} from './motionData';
+import {quietBoardWhileAway} from './boardSound';
 
 const controls=new SkateControls();
 let host:ShopifyHost|null=null,native:BoneManRuntime|null=null,loading=false,ready=false;
 let nativePromise:Promise<BoneManRuntime>|null=null;
 let wasPlaying=false;
+let boardSound=false;
 let sampledFrame: CSSNumberish | null = null;
 function sampleControls():void {
   // Rapier may step before our own RAF, or a 60 Hz BoneMan tick may fall
@@ -200,6 +202,8 @@ function frame():void{
   }
   if(!native?.active)controls.input.consumeEdges();
   if(ready&&!loading)modeUI();
+  // Shopify's sound system mounts with its scene, which can be after this.
+  if(ready&&!boardSound)boardSound=quietBoardWhileAway(()=>native?.active===true && !native.boarding);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
