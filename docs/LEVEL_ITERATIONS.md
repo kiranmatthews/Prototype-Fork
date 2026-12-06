@@ -16137,7 +16137,7 @@ Published about an hour and a half after the entry above, whose face sorting it 
 
 ## 2026-12-06 — BoneMan's balance meters and his sounds in Shopify Skate
 
-Published about an hour after the request for the balance meters. The sound faults were found in the review of the port that followed the entry above.
+Published about three quarters of an hour after the request for the balance meters. The sound faults were found in the review of the port that followed the entry above.
 
 - The park's HUD already handed BoneMan's balance reading to the main game's HUD surface, and the painted meter never showed. The main game asks for its meter art beside its own page. From the park's page, a folder below the site, those five requests, four cels and the gloved pointer, returned 404. The park drew the plain fallback bar, and the first grind or manual of a visit logged five failed requests.
 - The park's HUD now fetches the same five files from the site when BoneMan starts and draws the meter itself (`src/shopifySkate/balanceMeters.ts`), in the main game's places: a grind's lies across above the rider and a manual's stands beside him. The cels, the curve, the pointer's tip and the timing come from the main game's module and asset table. Only the canvas calls that place them are repeated in the fork, because that module keeps its images to itself and no engine file changed.
