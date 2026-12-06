@@ -2,6 +2,7 @@ import {SkateControls} from './controls';
 import {createTouchPad} from './touchPad';
 import {loadHost, skateWindow, type ShopifyHost} from './host';
 import type {BoneManRuntime} from './native';
+import {loadMotionData} from './motionData';
 
 const controls=new SkateControls();
 let host:ShopifyHost|null=null,native:BoneManRuntime|null=null,loading=false,ready=false;
@@ -61,11 +62,15 @@ async function setMode(on:boolean):Promise<void>{
   if(on){
     loading=true;loadError='';modeUI();
     try{
-      nativePromise??=import('./native').then(async module=>{
-        const rider = await module.createBoneMan(host!);
-        updateTricks = module.installTrickControls(panel,rider.player);
-        return rider;
-      }).catch(error=>{nativePromise=null;throw error;});
+      if(!nativePromise){
+        // The recorded motion downloads while the runtime's code is fetched and run.
+        const motion=loadMotionData();
+        nativePromise=import('./native').then(async module=>{
+          const rider = await module.createBoneMan(host!,motion);
+          updateTricks = module.installTrickControls(panel,rider.player);
+          return rider;
+        }).catch(error=>{nativePromise=null;throw error;});
+      }
       native=await nativePromise;native.enable();
     }catch(error){
       console.error('BoneMan integration failed',error);
