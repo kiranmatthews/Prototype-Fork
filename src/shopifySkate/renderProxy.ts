@@ -12,6 +12,7 @@ export class ShopifyRenderProxy {
   private textures = new WeakMap<THREE.Texture,{target:any;version:number}>();
   private materials = Array.from({length:4},()=>new WeakMap<THREE.Material,any>());
   private colours = new VertexColours();
+  private clothMasks = new WeakMap<object,any>();
   private skeletons = new WeakMap<THREE.Skeleton,any>();
   windMeshes = 0;
   vertexColourMeshes = 0;
@@ -84,6 +85,35 @@ export class ShopifyRenderProxy {
     return target;
   }
 
+  private weightCloth(geometry:any,tank:boolean):void {
+    // Shopify packs wind into COLOR_1.a, from 0 at a seam to 127 at a free
+    // edge. Its upper byte range has a different meaning in the outfit shader.
+    const position=geometry.getAttribute('position'),colour=geometry.getAttribute('color');
+    // The tank and exposed ribs share one textured skin. VertexColours
+    // replaces its paint attribute when the source image finishes loading.
+    const key=tank&&colour?colour:position;
+    let cloth=this.clothMasks.get(key);
+    if(!cloth){
+      let bottom=Infinity,top=-Infinity;
+      for(let i=0;i<position.count;i++){const y=position.getY(i);bottom=Math.min(bottom,y);top=Math.max(top,y);}
+      const bytes=new Uint8Array(position.count*4);
+      for(let i=0;i<position.count;i++){
+        const loose=THREE.MathUtils.smoothstep((top-position.getY(i))/(top-bottom||1),.22,.94);
+        let fabric=1;
+        if(tank){
+          const red=colour?.getX(i)??0,other=colour?Math.max(colour.getY(i),colour.getZ(i)):0;
+          fabric=THREE.MathUtils.smoothstep((red-other)/Math.max(.003,red),.30,.72);
+        }
+        bytes[i*4+3]=Math.round(127*loose*fabric);
+      }
+      if(!geometry.hasAttribute('normal'))geometry.computeVertexNormals();
+      cloth={mask:new this.host.renderTypes.BufferAttribute(bytes,4,true),normal:geometry.getAttribute('normal')};
+      this.clothMasks.set(key,cloth);
+    }
+    geometry.setAttribute('color_1',cloth.mask);
+    geometry.setAttribute('normal',cloth.normal);
+  }
+
   private material(source:THREE.Material,wind:boolean,vertexColours:boolean):any{
     const cache=this.materials[Number(wind)+Number(vertexColours)*2];let target=cache.get(source);
     if(!target){target=this.host.material(source,wind);cache.set(source,target);source.addEventListener('dispose',()=>target.dispose());}
@@ -141,15 +171,23 @@ export class ShopifyRenderProxy {
       if(source.parent?.userData.vertexColourCharacter)source.userData.vertexColourCharacter=true;
       const mesh=source as THREE.Mesh;
       if(!mesh.isMesh)return;
-      const cloth=/short|shirt|torso|tail|cloth/i.test(mesh.name);
+      const tank=mesh.userData.characterPart==='torso-surface';
+      const cloth=tank || mesh.userData.characterPart==='shorts-surface';
       const vertexColours=source.userData.vertexColourCharacter===true;
       const painted=vertexColours?this.colours.get(mesh.geometry,mesh.material):null;
       if(painted){this.vertexColourMeshes++;if(!painted.ready)this.pendingColourMeshes++;}
       target.geometry=this.geometry(painted?.geometry??mesh.geometry);
+      if(cloth)this.weightCloth(target.geometry,tank);
       target.material=Array.isArray(mesh.material)?mesh.material.map(material=>this.material(material,cloth,vertexColours)):this.material(mesh.material,cloth,vertexColours);
       if(vertexColours){target.userData.inkCharacter=true;target.userData.inkWobble=false;target.userData.inkFlags=6;}
       target.castShadow=true;target.receiveShadow=false;
-      if(cloth){target.userData.clothWind=wind;this.windMeshes++;}
+      if(cloth){
+        target.userData.clothWind=wind;
+        // The outfit shader displaces in model units. This garment is smaller
+        // in the park's world than its authoring mesh.
+        target.userData.clothMetres=1/(Math.hypot(source.matrixWorld.elements[0],source.matrixWorld.elements[1],source.matrixWorld.elements[2])||1);
+        this.windMeshes++;
+      }
       if(mesh.morphTargetInfluences){target.morphTargetInfluences=mesh.morphTargetInfluences;target.morphTargetDictionary=mesh.morphTargetDictionary;}
       const instance=mesh as THREE.InstancedMesh;
       if(instance.isInstancedMesh){target.count=instance.count;target.instanceMatrix=this.attribute(instance.instanceMatrix);target.instanceColor=instance.instanceColor?this.attribute(instance.instanceColor):null;}

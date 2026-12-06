@@ -1849,8 +1849,11 @@ export class Player {
   private parkRestTime = 0;
   private parkPushTime = -1;
   private parkSteerHold = 0;
-  private parkFootDown = 0;
   get parkBoardStanding(): boolean { return this.parkRestTime >= .5 && this.freeSkate && this.grounded && this.state === 'ride'; }
+  get parkRidePose() {
+    return {rest:this.parkRestTime, push:this.parkPushTime, steer:this.rawInput?.moveX??0,
+      forward:this.axisF, normal:this.groundHit?.normal??this.rideNormal, charge:this.chargePose, stance:this.stance};
+  }
   // Deliberate dismount (pull-back brake bled to walking pace): drop the
   // skate persistence THIS frame so the feet take the stick immediately.
   private stepOff = false;
@@ -5113,7 +5116,7 @@ export class Player {
     this.underCoolT = 0;
     this.boardSnapT = 0;
     this.brakeT = 0;
-    this.parkRestTime = this.parkSteerHold = this.parkFootDown = 0;
+    this.parkRestTime = this.parkSteerHold = 0;
     this.parkPushTime = -1;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
@@ -25276,8 +25279,6 @@ export class Player {
     }
     const dismountT = this.competitionFinishT >= 0 ? this.competitionFinishT
       : this.kiteReleased && this.grounded && this.state === 'ride' ? this.kiteReleaseT : -1;
-    const plant = this.parkBoardStanding ? 1 : 0;
-    this.parkFootDown = THREE.MathUtils.damp(this.parkFootDown, plant, plant ? 12 : 18, dt);
     const mountPose = sampleSkateMount(dismountT >= 0
       ? dismountT / SKATE_DISMOUNT_DURATION * SKATE_MOUNT_DURATION : this.skateMountT);
     const characterShape = characterProportionSettings.value;
@@ -27275,7 +27276,7 @@ export class Player {
         carry: this.railVaultCarry > 0.002 || this.railVaultOffDeck > 0.002 || this.railVaultBoardLift > 0.002 || this.railVaultSeatWeight > 0.002
           ? { weight: this.railVaultCarry, offDeck: this.railVaultOffDeck, lift: this.railVaultBoardLift, seatY: this.railVaultSeatY,
               seatWeight: this.railVaultSeatWeight, position: this.railVaultBoardAt, rotation: this.railVaultBoardQ } : null,
-        crouch: this.railVaultCrouch, footDown: this.parkFootDown,
+        crouch: this.railVaultCrouch,
         nineHundred,
         revert:revertMotion,revertSign:this.revertPoseSign,
         grind: this.state === 'grind' ? this.grindStyle : null, rail: this.grindRail,

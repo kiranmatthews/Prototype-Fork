@@ -15994,6 +15994,14 @@ minutes after the request.
   lip and mantles. On Atlantis he jumps from the floor, hangs from the
   8.31-metre ledge and pulls himself onto it.
 
+## 2026-12-04 — Shopify foot plant, carve and wind for BoneMan
+
+The completed stop, carve and clothing wind changes were playable locally about 32 minutes after the request.
+
+- Sample Shopify’s Brake Frontside, Step Off, Stand Idle, Stand Pivot and Jump on Board clips on a small set of animation controls. BoneMan’s final pose fits the rear outsole to the pavement and the lead shoe to his own rocking deck. The same clips drive the weight transfer when he pivots or pushes off.
+- Combine steering with speed and measured turn rate. The hips move into the carve and sink through the crouch while two-bone inverse kinematics keeps the shoes on the deck. [Shopify’s animation breakdown](https://x.com/pushmatrix/status/2128134437288484875)
+- Weight the tank top and denim hems for Shopify’s outfit shader. The tank shares a mesh with the ribs, so its red vertex colours identify the fabric. The ribs, shoulder straps and waistband stay pinned. Rolling speed and switch stance drive the flutter. A rope catches the rider’s approach, swings under the trucks and takes an impulse when he pops off. The grind path follows the same spring as the drawn cable. [Shopify’s wind and rope breakdown](https://x.com/pushmatrix/status/2128134439817376060)
+
 ## 4 December 2026 — The camera fall replay: the take goes another way, and the camera still holds
 
 Brief → the test passing for a stated reason: about 24 minutes (the failure reproduced and read frame by frame

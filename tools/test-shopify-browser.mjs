@@ -7,6 +7,7 @@ import {checkShopifyRolling} from './shopify-rolling-browser-checks.mjs';
 import {checkShopifyTricks} from './shopify-trick-browser-checks.mjs';
 import {checkShopifyPark} from './shopify-park-browser-checks.mjs';
 import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
+import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -116,6 +117,11 @@ await run('tricks',base+'skate/?webgl=true&player=boneman',async(page)=>{
 });
 
 for(const map of ['beach','atlantis']) {
+ await run('rider-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{
+  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+  report['rider-'+map]=await checkShopifyRider(page);
+  report['wind-'+map]=await checkShopifyWindPixels(page);
+ },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await run('park-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{
   await wait(()=>window.shopifyBoneMan?.native?.steps>30);
   report['park-'+map]=await checkShopifyPark(page);
