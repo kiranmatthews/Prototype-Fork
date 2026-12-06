@@ -2,9 +2,7 @@ import * as THREE from 'three';
 import { WorldSolids, solidContact, type SolidQuery } from './worldSolids';
 
 /** Authored mesh walls and native moving-deck sides. Floors, ceilings and scenery retain
- * their existing native player contact paths. A mesh that names its own wall
- * tilt (`userData.wallNormalY`, an imported park collider) also gives up every
- * face that leans less than that: tilted walls, overhangs and undersides. */
+ * their existing native player contact paths. */
 export class MeshSideCollisions {
   private readonly solids = new WorldSolids();
   private readonly geometries: THREE.BufferGeometry[] = [];
@@ -15,15 +13,11 @@ export class MeshSideCollisions {
     const count = index?.count ?? positions.count, vertices: number[] = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const triangle = new THREE.Triangle(a, b, c), normal = new THREE.Vector3();
-    const wall = mesh.userData.wallNormalY as number | undefined;
-    if (wall !== undefined) mesh.updateWorldMatrix(true, false);
     for (let i = 0; i + 2 < count; i += 3) {
       a.fromBufferAttribute(positions, index ? index.getX(i) : i);
       b.fromBufferAttribute(positions, index ? index.getX(i + 1) : i + 1);
       c.fromBufferAttribute(positions, index ? index.getX(i + 2) : i + 2);
-      if (triangle.getArea() < 1e-8) continue;
-      triangle.getNormal(normal);
-      if (wall === undefined ? Math.abs(normal.y) > .01 : normal.transformDirection(mesh.matrixWorld).y > wall) continue;
+      if (triangle.getArea() < 1e-8 || Math.abs(triangle.getNormal(normal).y) > .01) continue;
       vertices.push(...a.toArray(), ...b.toArray(), ...c.toArray());
     }
     if (!vertices.length) return;

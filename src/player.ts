@@ -665,8 +665,6 @@ const LEDGE_FRAME_DIRECTIONS = [
 const HANG_BOX = new THREE.Box3();
 const ROPE_P = new THREE.Vector3();
 const ROCK_CONTACT = new THREE.Vector3();
-const PARK_SNAP_TO = new THREE.Vector3();
-const PARK_SNAP_NORMAL = new THREE.Vector3();
 const ROPE_V = new THREE.Vector3();
 /** Fingers round a swing rope: well curled but not a fist, for a rope as thick as the wrist. */
 const ROPE_GLOVE_POSE = blendCartoonGlovePose(CARTOON_GLOVE_POSES.curl, CARTOON_GLOVE_POSES.grab, .35);
@@ -9722,14 +9720,8 @@ export class Player {
     // beside the wall, whose sweep then pushed it back UNDER the same deck.
     // Keep ordinary seam following on the mesh, and use the shared airborne
     // path for a real drop past its rim.
-    // An imported park draws many ledges inside one collider. A step down
-    // one is the same rim when the body's sweep would meet the face it has
-    // just rolled over, and turn the snapped body back into the solid.
-    const parkStep = hit?.mesh !== undefined && hit.mesh === previousGroundHit?.mesh &&
-      hit.mesh.userData.wallNormalY !== undefined && this.pos.y - hit.y > .25 &&
-      this.snapMeetsParkWall(level, hit.y);
     const leavingMeshRim = previousGroundHit?.mesh?.userData.solidSides &&
-      (hit?.mesh !== previousGroundHit.mesh || parkStep);
+      hit?.mesh !== previousGroundHit.mesh;
     // A down-ray can jump metres down an authored near-vertical lip after
     // moving only centimetres off its deck. Let the normal airborne/swept
     // contact path catch the transition instead of snapping down the face.
@@ -17142,13 +17134,7 @@ export class Player {
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
         }
       }
-      // An imported park's undersides are swept too. One met from below is a
-      // ceiling: it ends the rise and is not a wall to bounce or bail off.
-      const parkCeiling=hitSide&&!!level.parkSurfaces&&ROCK_CONTACT.y<-.65;
-      if(parkCeiling){
-        if(this.vVel>0)this.vVel=0;
-        this.translateCollisionBoxes(this.pos.x - sideContactX, this.pos.y - sideContactY, this.pos.z - sideContactZ);
-      }else if(hitSide){
+      if(hitSide){
         const inward = this.walkVelocity.dot(ROCK_CONTACT);
         if (inward < 0) this.walkVelocity.addScaledVector(ROCK_CONTACT, -inward);
         const entry=this.speed;
@@ -22514,10 +22500,7 @@ export class Player {
         const normal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
         const normalY = closedDeck ? normal.y : Math.abs(normal.y);
         const reach = normalY < CONST.steepSnapNormal ? TUNING.wallStick : .8;
-        // An imported park says how far a face may lean and still be a wall.
-        // The body's sweep owns those faces; standing on one led into the solid.
-        const wall = (h.object.userData.wallNormalY as number | undefined) ?? .01;
-        if ((closedDeck && normal.y <= wall) || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
+        if ((closedDeck && normal.y <= .01) || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
       }
       if (h.object.userData.loopRadius && h.face &&
           h.face.normal.clone().transformDirection(h.object.matrixWorld).y <= 0.05) continue;
@@ -22619,15 +22602,6 @@ export class Player {
       halfpipe: hp,
       mesh: hit.object,
     };
-  }
-
-  /** A ground snap moves the feet down beside whatever they rolled off. In
-   * an imported park that is often a wall of the same collider. Would the
-   * body's sweep to the snapped point be turned back by one? */
-  private snapMeetsParkWall(level: Level, y: number): boolean {
-    PARK_SNAP_TO.set(this.pos.x, y, this.pos.z);
-    if (!level.meshSideCollisions?.resolve(this.prevPos, PARK_SNAP_TO, this.hitboxHalf, PARK_SNAP_NORMAL)) return false;
-    return PARK_SNAP_NORMAL.x * (this.pos.x - this.prevPos.x) + PARK_SNAP_NORMAL.z * (this.pos.z - this.prevPos.z) < 0;
   }
 
   /**
