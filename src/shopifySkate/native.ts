@@ -16,9 +16,11 @@ export {installTrickControls} from './trickControls';
 import {ParkCamera} from './camera';
 import {ParkSurfaceIndex} from '../parkSurfaceIndex';
 import {mapParkTransitions} from './parkGeometry';
+import {parkColliderGeometry,parkColliderMesh} from './parkColliders';
 import {MeshCopings} from '../meshCopings';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {ParkRiderPose} from './riderPose';
+import {loadMotionData, type MotionData} from './motionData';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -29,23 +31,12 @@ const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.
 // actual transition assets, not their adjacent handrails, fences or boosters.
 const legacyTransition = /^(?:PoolTransition|plaza pool|docks_pool|(?:dock|spiral|logistics|mall_roof|server_torus|toilet|server_roof)_bowl|receipt_side_ramp|wavy_ramp)(?:\.\d+)?$/i;
 
-async function packedJson(path: string): Promise<any> {
-  const response = await fetch(new URL(path,siteRoot));
-  if (!response.ok) throw new Error(`BoneMan motion asset ${path}: ${response.status}`);
-  let bytes = await response.arrayBuffer();
-  const header = new Uint8Array(bytes);
-  if (header[0] === 31 && header[1] === 139)
-    bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
-
-export async function createBoneMan(host: ShopifyHost): Promise<BoneManRuntime> {
+export async function createBoneMan(host: ShopifyHost, motion: Promise<MotionData> = loadMotionData()): Promise<BoneManRuntime> {
   // Only this entry's Three singleton uses the modifier; the archived
   // Shopify renderer owns a separate loader and remains untouched.
   THREE.DefaultLoadingManager.setURLModifier(url=>releaseImageUrl(new URL(url,siteRoot).href));
-  const [jak,skate,ink] = await Promise.all([
-    packedJson('motion-study/jak/motion.json.gz'),
-    packedJson('motion-study/skate/gameplay.json.gz'),
+  const [{jak,skate},ink] = await Promise.all([
+    motion,
     new THREE.TextureLoader().loadAsync(new URL('../skateReferenceLab/assets/board-scribble.png',import.meta.url).href),
   ]);
   return new BoneManRuntime(host,{jak,skate,ink});
@@ -170,26 +161,13 @@ export class BoneManRuntime {
       if (collider.parent()?.handle===sim.rb.handle || collider.isSensor()) return;
       const groups=collider.collisionGroups();
       if (!((groups>>>16)&(mask&65535)) || !((mask>>>16)&(groups&65535))) return;
-      const shape=collider.shape;
-      let geometry:THREE.BufferGeometry;
-      if (shape.vertices?.length && shape.indices?.length) {
-        geometry=new THREE.BufferGeometry();
-        geometry.setAttribute('position',new THREE.Float32BufferAttribute(shape.vertices.slice(),3));
-        geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(shape.indices),1));
-        geometry.computeVertexNormals();
-      } else if (shape.halfExtents) {
-        const h=shape.halfExtents; geometry=new THREE.BoxGeometry(h.x*2,h.y*2,h.z*2);
-      } else if (shape.radius && shape.halfHeight) {
-        geometry=new THREE.CylinderGeometry(shape.radius,shape.radius,shape.halfHeight*2,24);
-      } else if (shape.radius) geometry=new THREE.SphereGeometry(shape.radius,16,12);
-      else return;
-      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
       const meta=collider.userData??{};
-      mesh.name=meta.boneManName||`Shopify collider ${collider.handle}`;
+      const geometry=parkColliderGeometry(collider.shape,meta.boneManMirrored===true);
+      if(!geometry)return;
+      const moving=Boolean(collider.parent()&&!collider.parent().isFixed());
+      const mesh=parkColliderMesh(geometry,meta.boneManName||`Shopify collider ${collider.handle}`,moving);
       mesh.position.copy(collider.translation());mesh.quaternion.copy(collider.rotation());
       mesh.updateMatrixWorld(true);
-      const moving=Boolean(collider.parent()&&!collider.parent().isFixed());
-      mesh.userData={authoredGround:true,solidSides:true,smoothCollision:true,vert:false,edgeGrinding:false,solidDynamic:moving};
       this.colliders.set(collider.handle,{collider,mesh,moving,parts:[mesh]});
     });
     // Shopify authors a bowl, its deck and sometimes its back wall inside the
@@ -214,7 +192,9 @@ export class BoneManRuntime {
         const nearby=copings.filter((_,i)=>bounds.intersectsBox(pathBounds[i]));
         const lines=owner.moving?nearby:[...nearby,...paths];
         if(!owner.moving)for(const path of paths)generated.add(path);
-        Object.assign(mesh.userData,{vert:true,authoredVertMesh:true,pipeTransition:true,
+        // A measured transition is ridden up to vertical. It keeps the vert
+        // contact rules and gives up the park's wall tilt.
+        Object.assign(mesh.userData,{vert:true,authoredVertMesh:true,pipeTransition:true,wallNormalY:undefined,
           copingHang:!!lines.length,hangLock:!!lines.length,vertCopings:lines,authoredLipStalls:!!lines.length});
       }
     }
