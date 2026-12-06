@@ -6,6 +6,11 @@ export async function checkShopifyTricks(page) {
   const result = await page.evaluate(() => {
     const {native, controls, host} = window.shopifyBoneMan;
     const p = native.player, level = native.level, V = p.pos.constructor;
+    // BoneMan moves in rider space, the park enlarged to his size. Fixtures
+    // are park coordinates; K takes them to his. A launch up the same wall
+    // needs sqrt(K) times the speed under his own gravity, and the same
+    // stretch of park takes him proportionally longer to cross.
+    const K = 1 / native.diagnostics.riderScale, climb = Math.sqrt(K);
     const neutral = [0,0], pressed = new Set();
     const pad = {id:'Standard Wireless Controller',index:0,mapping:'standard',connected:true,
       axes:[.7,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0,touched:false}))};
@@ -27,9 +32,9 @@ export async function checkShopifyTricks(page) {
       for (const code of [...pressed]) key(code,false);
       poll(); controls.input.consumeEdges();
       sim.teleported({x:at.x,y:at.y+host.bodyOffset,z:at.z,yawDeg:0});
-      p.pos.copy(at);p.axisF.copy(heading).setY(0).normalize();p.axisL.set(p.axisF.z,0,-p.axisF.x);
+      p.pos.copy(at).multiplyScalar(K);p.axisF.copy(heading).setY(0).normalize();p.axisL.set(p.axisF.z,0,-p.axisF.x);
       p.freeSkate=mounted;p.grounded=true;p.state='ride';p.speed=speed;
-      p.groundHit=p.queryGround(level,0,0,at.y+.5);
+      p.groundHit=p.queryGround(level,0,0,at.y*K+.5);
       expect(p.groundHit,'fixture has no physical support');
       p.pos.y=p.groundHit.y;p.rideNormal.copy(p.groundHit.normal);p.prevPos.copy(p.pos);
       p.resetRenderInterpolation();
@@ -39,8 +44,8 @@ export async function checkShopifyTricks(page) {
     };
     const approach=new V(42.8148706442,7.0101424011,48.5344340225), forward=new V(-.01904416464,0,.99981864345);
     const launch = () => {
-      place(approach,forward,19);
-      for(let i=0;i<110&&!p.vertAir;i++)step();
+      place(approach,forward,19*climb);
+      for(let i=0;i<110*climb&&!p.vertAir;i++)step();
       expect(p.vertAir&&!p.grounded,'actual plaza transition did not launch');
     };
     try {
@@ -65,7 +70,7 @@ export async function checkShopifyTricks(page) {
         };
         try {native.frame(controls.input,0);} finally {proxy.sync=sync;}
         expect(poseCopied,'deck pose failed to cross the render bridge');
-        for(let f=0;f<180&&!p.grounded;f++)step(neutral,[2]);
+        for(let f=0;f<180*climb&&!p.grounded;f++)step(neutral,[2]);
         expect(p.grounded&&!p.isBailing&&p.flipT===0&&p.comboLabels.includes(name)&&p.comboMult===1,
           'uncaught or repeated '+name+' '+JSON.stringify([p.state,p.comboLabels,p.comboMult]));
         flips.push(name);
@@ -98,7 +103,7 @@ export async function checkShopifyTricks(page) {
       const startDeck=(mounted,speed,offset)=>place(deckCenter.clone().addScaledVector(into,-offset),into,speed,mounted);
       const arrive=(mounted,speed,offset)=>{
         startDeck(mounted,speed,offset);
-        for(let i=0;i<180&&!p.dropInPerch&&p.dropInT<0&&p.grounded;i++)step(mounted?neutral:[0,1]);
+        for(let i=0;i<180*K&&!p.dropInPerch&&p.dropInT<0&&p.grounded;i++)step(mounted?neutral:[0,1]);
         return {perched:p.dropInPerch,seated:p.dropInT>=0,air:!p.grounded,y:p.pos.y,speed:p.speed};
       };
       const walk=arrive(false,0,1.45);
@@ -120,7 +125,7 @@ export async function checkShopifyTricks(page) {
       // Walk up a real transition from below. The native run-up samples the
       // slope, lip and available ledge to select its authored outcome.
       place(approach,forward,0,false);
-      for(let f=0;f<180&&!p.vertRun;f++)step([0,1]);
+      for(let f=0;f<180*K&&!p.vertRun;f++)step([0,1]);
       expect(p.vertRun&&!p.freeSkate,'on-foot vert approach missed the wall run');
       const onFootWall=p.vertRun.plan.outcome;
 
@@ -133,7 +138,7 @@ export async function checkShopifyTricks(page) {
       release([0,1]);step([0,1]);
       const deckExit = !p.vertAir&&p.airFromSkate&&p.vertBoardRelease.stage===2;
       expect(deckExit,'aimed deck release did not leave the plaza coping');
-      for(let f=0;f<180&&!p.grounded;f++)step();
+      for(let f=0;f<180*climb&&!p.grounded;f++)step();
       expect(p.grounded&&p.freeSkate&&!p.isBailing,'deck exit did not land on board');
       return {flips,handoff:['Indy','Pop Shove-It','Tailgrab'],special:'Backflip',
         keyboard:'buffered Hardflip',walk,slow,medium,fast,onFootWall,deckExit};

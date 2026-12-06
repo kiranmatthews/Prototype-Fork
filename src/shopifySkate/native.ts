@@ -19,10 +19,13 @@ import {mapParkTransitions} from './parkGeometry';
 import {MeshCopings} from '../meshCopings';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {ParkRiderPose} from './riderPose';
+import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
 const worldPoint = (p: {x:number;y:number;z:number}) => new THREE.Vector3(p.x,p.y,-p.z);
+// The same point in rider space, where BoneMan and all he touches are kept.
+const riderPoint = (p: {x:number;y:number;z:number}) => worldPoint(p).multiplyScalar(PARK_SCALE);
 interface ImportedCollider {collider:any;mesh:THREE.Mesh;moving:boolean;parts:THREE.Mesh[]}
 const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.toFixed(3)).join(',')).join(';');
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
@@ -76,6 +79,7 @@ export class BoneManRuntime {
   private readonly ropePoint = new THREE.Vector3();
   private readonly ropeVelocity = new THREE.Vector3();
   readonly parkCamera=new ParkCamera();
+  private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
   readonly cameraRotation = new THREE.Quaternion();
@@ -96,13 +100,10 @@ export class BoneManRuntime {
   }
 
   constructor(private host: ShopifyHost, assets: GameplayAnimationAssets) {
-    this.renderProxy=new ShopifyRenderProxy(host,this.sourceVisual);
+    this.renderProxy=new ShopifyRenderProxy(host,this.sourceVisual,RIDER_SCALE);
     this.visual=this.renderProxy.root;
     this.level = this.makeLevel();
     this.player = new Player(this.scene);
-    // In these parks the stock rider stands 1.70 m board-to-crown. BoneMan's
-    // upright rig measures 2.72 m. Scale at the foot pivot, including the deck.
-    this.player.group.scale.setScalar(1.70 / 2.72);
     this.player.onRespawn = () => this.resetMotionSample();
     this.player.setCharacterHeadStyle('skull');
     this.player.setCharacterRenderBatching(false);
@@ -121,7 +122,7 @@ export class BoneManRuntime {
 
   private makeLevel(): Level {
     return new Level(this.scene,{id:'shopify-skate',name:'Shopify Skate',data:{
-      v:1,name:'Shopify Skate',spawn:[0,0,0],killY:-60,skatepark:true,alwaysSkate:false,
+      v:1,name:'Shopify Skate',spawn:[0,0,0],killY:-60*PARK_SCALE,skatepark:true,alwaysSkate:false,
       components:[{t:'gate',p:[0,-10000,0]}],
     }});
   }
@@ -146,7 +147,7 @@ export class BoneManRuntime {
     this.colliders.clear();this.convertedRails=[];
     this.level=this.makeLevel();
     this.level.setRunModesEnabled(false);
-    this.level.killY=-60;
+    this.level.killY=-60*PARK_SCALE;
     const copingSources=this.host.copings();
     const copings=copingSources.map(source=>{
       const line=source.waypoints.map(worldPoint) as THREE.Vector3[];
@@ -155,7 +156,7 @@ export class BoneManRuntime {
     });
     const seen=new Set<string>();
     for (const source of [...copingSources,...this.host.rails()]) {
-      const points=source.waypoints.map(worldPoint) as THREE.Vector3[];
+      const points=source.waypoints.map(riderPoint) as THREE.Vector3[];
       const key=railKey(points);
       if (points.length<2 || seen.has(key)) continue;
       seen.add(key);
@@ -218,11 +219,31 @@ export class BoneManRuntime {
           copingHang:!!lines.length,hangLock:!!lines.length,vertCopings:lines,authoredLipStalls:!!lines.length});
       }
     }
+    // Everything above measured the park in its own metres. Enlarge it into
+    // rider space: each collider part about the world's origin, and each
+    // coping line with it. Parts cut from one collider share their vertices.
+    const enlarged=new Set<object>();
+    for(const {parts} of this.colliders.values())for(const mesh of parts){
+      const vertices=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      if(!enlarged.has(vertices)){
+        enlarged.add(vertices);
+        const array=vertices.array as Float32Array;
+        for(let i=0;i<array.length;i++)array[i]*=PARK_SCALE;
+        vertices.needsUpdate=true;
+      }
+      mesh.geometry.boundingBox=null;mesh.geometry.boundingSphere=null;
+      mesh.position.multiplyScalar(PARK_SCALE);mesh.updateMatrixWorld(true);
+    }
+    for(const line of [...copings,...generated])for(const point of line)
+      if(!enlarged.has(point)){enlarged.add(point);point.multiplyScalar(PARK_SCALE);}
     const surfaces:THREE.Mesh[]=[];
+    const parkPoint=new THREE.Vector3();
     for(const {collider,parts} of this.colliders.values())for(const mesh of parts){
       computeBoundsTree.call(mesh.geometry);
       mesh.raycast=acceleratedRaycast;
-      boardNormalSamplers.set(mesh,(point,face,heading)=>sampleWheels(point,face,heading,collider.handle));
+      // Shopify's wheel rays read its own colliders, at the park's scale.
+      boardNormalSamplers.set(mesh,(point,face,heading)=>
+        sampleWheels(parkPoint.copy(point).multiplyScalar(RIDER_SCALE),face,heading,collider.handle));
       surfaces.push(mesh);
     }
     this.level.addCollisionSurfaces(surfaces,this.convertedRails.map(value=>value.rail));
@@ -232,7 +253,7 @@ export class BoneManRuntime {
     // inventory usable on both maps. Keep its feet on the spawn's own storey.
     const marker=sim.marker;
     if(marker?.foot){
-      const start=worldPoint(marker.foot),forward=worldPoint(marker.forward).setY(0).normalize();
+      const start=riderPoint(marker.foot),forward=worldPoint(marker.forward).setY(0).normalize();
       const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
       let trail:THREE.Vector3[]=[];
       // Some entrances face the edge of a roof. Try the walkable arcs to
@@ -265,9 +286,10 @@ export class BoneManRuntime {
     const sim=skateWindow.sim,foot=sim.ctrl.FootPosition;
     if(placement)this.spawn.set(placement.x,placement.y-this.host.bodyOffset,placement.z);
     else this.spawn.set(foot.x,foot.y,-foot.z);
+    this.spawn.multiplyScalar(PARK_SCALE);
     // Switching while airborne must not turn that air position into an
     // unrecoverable respawn point. Keep Shopify's current checkpoint.
-    const checkpoint=sim.marker?.foot?worldPoint(sim.marker.foot):this.spawn;
+    const checkpoint=sim.marker?.foot?riderPoint(sim.marker.foot):this.spawn;
     this.level.spawnPos.copy(checkpoint);this.level.currentSpawn.copy(checkpoint);
     if(this.played)this.player.bankFlyingFruit();
     const points=this.player.points,deaths=this.player.totalDeaths;
@@ -304,7 +326,7 @@ export class BoneManRuntime {
     skateWindow.rider.root.visible=true;
     const p=this.player as any;
     const sim=skateWindow.sim,checkpoint=sim.marker;
-    sim.teleported({x:p.pos.x,y:p.pos.y+this.host.bodyOffset,z:p.pos.z,
+    sim.teleported({x:p.pos.x*RIDER_SCALE,y:p.pos.y*RIDER_SCALE+this.host.bodyOffset,z:p.pos.z*RIDER_SCALE,
       yawDeg:THREE.MathUtils.radToDeg(Math.atan2(-p.axisF.x,-p.axisF.z))});
     if(checkpoint)sim.marker=checkpoint;
   }
@@ -321,7 +343,7 @@ export class BoneManRuntime {
     }
     this.host.stepRails(this.host.fixedStep);
     for (const {collider,parts,moving} of this.colliders.values()) if (moving&&collider.isValid()) for(const mesh of parts) {
-      mesh.position.copy(collider.translation());mesh.quaternion.copy(collider.rotation());mesh.updateMatrixWorld(true);
+      mesh.position.copy(collider.translation()).multiplyScalar(PARK_SCALE);mesh.quaternion.copy(collider.rotation());mesh.updateMatrixWorld(true);
     }
     for (const {source,rail} of this.convertedRails) if (source.step) {
       if(source.isRope && source.u===source.uPrev)continue;
@@ -329,13 +351,18 @@ export class BoneManRuntime {
         const point=rail.points[i];
         if(source.isRope)source.pointAt(i/(rail.points.length-1),point,source.u);
         else point.copy(source.waypoints[i]);
-        point.z=-point.z;
+        point.z=-point.z;point.multiplyScalar(PARK_SCALE);
       }
       rail.rebake();
     }
     this.hostTicks++;
     this.advancePlayer(this.hostTicks, input);
     this.syncSource();
+  }
+
+  /** A rider-space point or velocity as Shopify's simulation reads it. */
+  private parkVector(target:THREE.Vector3,source:THREE.Vector3):THREE.Vector3 {
+    return target.set(source.x,source.y,-source.z).multiplyScalar(RIDER_SCALE);
   }
 
   private captureHeading(): void {
@@ -371,7 +398,7 @@ export class BoneManRuntime {
       if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
-      this.ropeVelocity.set(this.velocity.x,this.velocity.y,-this.velocity.z);
+      this.parkVector(this.ropeVelocity,this.velocity);
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
       this.player.step(CONST.fixedStep,input,this.level);
       this.level.update(CONST.fixedStep);
@@ -383,12 +410,11 @@ export class BoneManRuntime {
       const rope=p.state==='grind'?this.convertedRails.find(v=>v.rail===p.grindRail && v.source.isRope)?.source??null:null;
       if(rope!==this.activeRope){
         if(this.activeRope && !p.grounded){
-          this.ropePoint.set(this.stepOrigin.x,this.stepOrigin.y,-this.stepOrigin.z);
-          this.activeRope.popKick(this.ropeVelocity.set(this.velocity.x,this.velocity.y,-this.velocity.z),this.ropePoint);
+          this.activeRope.popKick(this.parkVector(this.ropeVelocity,this.velocity),this.parkVector(this.ropePoint,this.stepOrigin));
         }
         if(rope){
-          this.ropePoint.set(p.pos.x,p.pos.y,-p.pos.z);
-          const beside=(this.stepOrigin.x-p.pos.x)*rope.across.x-(this.stepOrigin.z-p.pos.z)*rope.across.z;
+          this.parkVector(this.ropePoint,p.pos);
+          const beside=((this.stepOrigin.x-p.pos.x)*rope.across.x-(this.stepOrigin.z-p.pos.z)*rope.across.z)*RIDER_SCALE;
           rope.catchKick(this.ropeVelocity,rope.across,beside,this.ropePoint);
         }
         this.activeRope=rope??null;
@@ -413,9 +439,10 @@ export class BoneManRuntime {
     ctrl.heading=new V(heading.x,0,-heading.z);
     // The quaternion is already the camera's travel bearing, including fakie.
     ctrl.rollingDirection=1;
-    ctrl.body.position=new V(p.pos.x,p.pos.y+ctrl.CapsuleHeight*.5,-p.pos.z);
+    const x=p.pos.x*RIDER_SCALE,y=p.pos.y*RIDER_SCALE,z=p.pos.z*RIDER_SCALE;
+    ctrl.body.position=new V(x,y+ctrl.CapsuleHeight*.5,-z);
     ctrl.body.rotation=new Q(0,-Math.sin(half),0,Math.cos(half));
-    ctrl.body.linearVelocity=new V(velocity.x,velocity.y,-velocity.z);
+    ctrl.body.linearVelocity=new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
     ctrl.movementState=p.state==='grind'?'Grinding':p.grounded?'Riding':'Airborne';
     ctrl.spawnPending=false;ctrl.standingOff=this.player.parkBoardStanding;ctrl.standOffAtSpawn=false;
@@ -427,7 +454,7 @@ export class BoneManRuntime {
     if(!this.previousGrounded&&p.grounded)ctrl.landingCount++;
     this.previousGrounded=p.grounded;
     sim.holdBody=false;sim.teleportPending=false;sim.awaitWorldStep=false;
-    const position={x:p.pos.x,y:p.pos.y+this.host.bodyOffset,z:p.pos.z};
+    const position={x,y:y+this.host.bodyOffset,z};
     const rotation={x:0,y:Math.sin(half),z:0,w:Math.cos(half)};
     if (!advanced) {
       sim.rb.setTranslation(position,true);
@@ -446,22 +473,38 @@ export class BoneManRuntime {
     try{
       // Shopify's camera expects the centre of an upright kinematic body.
       // Feed it the exact foot pose and heading this frame's character uses.
+      // The subject stays in rider space for BoneMan's own wall camera.
       this.cameraSubject.copy(this.player.renderPosition);
-      this.cameraBody.copy(this.cameraSubject);
+      this.cameraBody.copy(this.cameraSubject).multiplyScalar(RIDER_SCALE);
       this.cameraBody.y += this.host.bodyOffset;
       this.cameraRotation.slerpQuaternions(this.previousHeading, this.currentHeading, this.renderAlpha);
       this.collectVisuals();
       const camera=this.host.camera();
-      if(camera){this.player.cam=camera;this.presentation.prepareRender(camera);}
+      if(camera){const lens=this.riderLens(camera);this.player.cam=lens;this.presentation.prepareRender(lens);}
       this.renderProxy.sync(this.clothWind);
     }finally{this.player.restoreRenderPose();}
     skateWindow.rider.root.visible=false;
   }
 
+  /** Shopify's camera as it stands in rider space: the same view of the
+   * enlarged park, for whatever BoneMan aims or projects through the lens. */
+  private riderLens(camera:any):THREE.PerspectiveCamera {
+    const lens=this.lens,world=lens.matrixWorld.fromArray(camera.matrixWorld.elements),e=world.elements;
+    e[12]*=PARK_SCALE;e[13]*=PARK_SCALE;e[14]*=PARK_SCALE;
+    world.decompose(lens.position,lens.quaternion,lens.scale);
+    lens.matrix.copy(world);lens.matrixWorldInverse.copy(world).invert();
+    lens.projectionMatrix.fromArray(camera.projectionMatrix.elements);
+    lens.projectionMatrixInverse.fromArray(camera.projectionMatrixInverse.elements);
+    lens.fov=camera.fov;lens.aspect=camera.aspect;lens.zoom=camera.zoom;
+    lens.near=camera.near*PARK_SCALE;lens.far=camera.far*PARK_SCALE;
+    return lens;
+  }
+
+  /** Positions and speeds here are the park's, as a player of it sees them. */
   get diagnostics() {
     const p=this.player as any;
-    return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.toArray(),state:p.state,
-      speed:p.speed,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
+    return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.clone().multiplyScalar(RIDER_SCALE).toArray(),state:p.state,
+      speed:p.speed*RIDER_SCALE,riderScale:RIDER_SCALE,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
       grinding:p.state==='grind',lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
       colliders:this.colliders.size,rails:this.level.rails.length,
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,

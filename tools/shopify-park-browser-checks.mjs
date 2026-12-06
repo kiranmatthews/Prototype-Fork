@@ -9,6 +9,10 @@ export async function checkShopifyPark(page) {
     const {native, host, controls} = shopifyBoneMan;
     const p = native.player, level = native.level, V = p.pos.constructor;
     const beach = native.diagnostics.level === 'beach', dt = 1/60;
+    // The fixtures are park coordinates. BoneMan moves in rider space, the
+    // park enlarged K times, so a wall K times taller needs sqrt(K) the speed.
+    const R = native.diagnostics.riderScale, K = 1 / R, climb = Math.sqrt(K);
+    const rider = (...park) => new V(...park).multiplyScalar(K);
     const camera = host.camera(), direction = new V();
     const neutral = {moveX:0, moveY:0, lookX:0, lookY:0, jumpHeld:false, jumpPressed:false,
       jumpReleased:false, grindHeld:false, spinHeld:false, grabHeld:false, transferHeld:false, consumeEdges(){}};
@@ -17,7 +21,7 @@ export async function checkShopifyPark(page) {
       p.respawn(level, true, true, {position:at, heading});
       p.pos.copy(at); p.axisF.copy(heading); p.axisL.set(heading.z,0,-heading.x); p.camDir.copy(heading);
       p.freeSkate = mounted; p.grounded = !air; p.state = air ? 'air' : 'ride'; p.speed = speed;
-      p.groundHit = air ? null : p.queryGround(level,0,0,at.y+1.3);
+      p.groundHit = air ? null : p.queryGround(level,0,0,at.y+1.3*K);
       if (p.groundHit) {p.pos.y = p.groundHit.y; p.rideNormal.copy(p.groundHit.normal);}
       p.prevPos.copy(p.pos); p.resetRenderInterpolation();
       if (air) {
@@ -36,22 +40,23 @@ export async function checkShopifyPark(page) {
       ['logistics_quarter',[145.78803,7.428,-59.92584],[-.39453,0,-.918883],11.6932,21],
     ] : [
       ['atlantis',[-1988.5174,2.477,-2.57812],[0,0,1],6.5686,21],
-      ['rock_quarter',[-2051.53689,3.583,-11.25563],[-.970855,0,-.239666],11.9058,31],
-      ['rock_quarter.001',[-2055.4017,5.821,9.50409],[-.989828,0,-.142271],14.14385,31],
+      // The rock quarters are the tallest walls: his roll gives up more on the longer climb.
+      ['rock_quarter',[-2051.53689,3.583,-11.25563],[-.970855,0,-.239666],11.9058,35],
+      ['rock_quarter.001',[-2055.4017,5.821,9.50409],[-.989828,0,-.142271],14.14385,35],
     ];
     const runs = [];
     for (const [name, start, axis, lip, speed] of ramps) {
       const at = new V(...start), h = new V(...axis).normalize();
       sim.teleported({x:at.x,y:at.y+host.bodyOffset,z:at.z,yawDeg:Math.atan2(-h.x,-h.z)*180/Math.PI});
-      controls.input.consumeEdges(); place(at,h,speed,true);
+      controls.input.consumeEdges(); place(rider(...start),h,speed*climb,true);
       camera.quaternion.setFromUnitVectors(new V(0,0,-1),h); camera.updateMatrixWorld();
       const run = {name,frames:0,down:0,apex:-Infinity,lowest:0,recovered:false,landing:null};
-      for (let i=0;i<180;i++) {
+      for (let i=0;i<180*climb;i++) {
         native.step(controls.input); native.frame(controls.input,0); window.__presentShopifyCamera(sim.boneManCamera,host.fixedStep);
         const pitch=camera.getWorldDirection(direction).y;
         if (p.vertAir && !run.landing) {
           run.frames++; if(p.vVel<0)run.down++;
-          run.apex=Math.max(run.apex,p.pos.y-lip); run.lowest=Math.min(run.lowest,pitch);
+          run.apex=Math.max(run.apex,p.pos.y*R-lip); run.lowest=Math.min(run.lowest,pitch);
         } else if (run.frames && p.grounded) {
           run.landing??=p.groundHit?.mesh?.name;
           if (p.rideNormal.y>.85 && pitch>-.75) {run.recovered=true;break;}
@@ -60,7 +65,8 @@ export async function checkShopifyPark(page) {
       runs.push(run);
     }
 
-    const wall = beach ? new V(246.39,17.1,-145.76) : new V(-1934,9.05,21.89);
+    // The approaches are BoneMan's own: his reach from the wall, at his speeds.
+    const wall = beach ? rider(246.39,17.1,-145.76) : rider(-1934,9.05,21.89);
     const out = beach ? new V(.9981,0,-.0617).normalize() : new V(1,0,0);
     const along = new V(-out.z,0,out.x);
     function approach(mounted, ride=false) {
@@ -101,17 +107,25 @@ export async function checkShopifyPark(page) {
       rides.push({caught,travel:p.pos.dot(along)-before,pop:p.vVel,latched:p.wallrideLatched});
     }
 
+    // His reach sorts the lips: one within 3 of his metres of the run-out is
+    // climbed, one within 3.9 is leapt for and caught, a higher one is missed.
     const walks = beach ? [
-      ['grab',[-9.841373,7.05387,36.45298],[.958284,0,-.285818]],
-      ['climb',[-11.60876,7.22723,32.99749],[.747493,0,-.66427]],
+      ['grab',[-12.3786,7.2,32.4347],[.66913,0,-.74314]],
+      ['climb',[125.40049,7,18.22496],[.553302,0,.832981]],
+      ['miss',[-9.841373,7.05387,36.45298],[.958284,0,-.285818]],
       ['miss',[-35.09557,6.70596,21.84997],[-.533759,0,-.845637]],
-    ] : [['climb',[-1988.51739,2.477,-2.57812],[0,0,1]]];
+    ] : [
+      ['climb',[-1951.3404,5.1,9.4296],[1,0,0]],
+      ['miss',[-1988.51739,2.477,-2.57812],[0,0,1]],
+    ];
     const feet=[];
     for(const [expected,position,axis] of walks) {
-      const h=new V(...axis).normalize(),at=new V(...position).addScaledVector(h,-1.4);
+      const h=new V(...axis).normalize(),at=new V(...position).addScaledVector(h,-1.4).multiplyScalar(K);
       place(at,h,0,false);
+      // Let go first. A stick still held from the last climb keeps its bearing.
+      p.camDir.copy(h);step();
       let outcome=null;
-      for(let i=0;i<240;i++) {
+      for(let i=0;i<240*K;i++) {
         p.camDir.copy(h);step({moveY:outcome?0:1});
         if(p.vertRun)outcome=p.vertRun.plan.outcome;
         else if(outcome)break;
@@ -129,7 +143,7 @@ export async function checkShopifyPark(page) {
 
     const pickup=level.pickups.find(f=>f.alive), before=p.fruit, lives=p.lives;
     const at=pickup.mesh.position.clone(); at.y-=.95;
-    sim.teleported({x:at.x,y:at.y+host.bodyOffset,z:at.z,yawDeg:0});
+    sim.teleported({x:at.x*R,y:at.y*R+host.bodyOffset,z:at.z*R,yawDeg:0});
     let flight=false;
     for(let i=0;i<180&&p.fruit===before;i++) {
       native.step(controls.input); p.hudFruitFlights(innerWidth/innerHeight,()=>{flight=true;});

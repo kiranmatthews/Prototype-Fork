@@ -10,6 +10,9 @@ export async function checkShopifyRolling(page) {
     const Vector = player.pos.constructor;
     const SourceVector = controller.FootPosition.constructor;
     const fixed = host.fixedStep;
+    // BoneMan moves in rider space, the park enlarged to his size. R brings a
+    // length of his back to the park's metres; K takes a park length to his.
+    const R = native.diagnostics.riderScale, K = 1 / R;
     const forward = new Vector(0, 0, 1);
     const renderedRoot = native.renderProxy.objects.get(player.group);
     const toSource = v => new SourceVector(v.x, v.y, -v.z);
@@ -22,7 +25,7 @@ export async function checkShopifyRolling(page) {
       player.state = 'ride';
       player.grounded = player.freeSkate = true;
       player.speed = 12;
-      player.groundHit = player.queryGround(native.level, 0, 0, position.y + .5);
+      player.groundHit = player.queryGround(native.level, 0, 0, position.y * K + .5);
       player.pos.y = player.groundHit.y;
       player.rideNormal.copy(player.groundHit.normal);
       player.prevPos.copy(player.pos);
@@ -43,7 +46,7 @@ export async function checkShopifyRolling(page) {
       start(plaza);
       const startSteps = native.steps, speeds = [], reported = [];
       let previousDraw = null, maxCameraError = 0, frame = 0, elapsed = 0;
-      let currentBody = player.pos.clone();
+      let currentBody = player.pos.clone().multiplyScalar(R);
       currentBody.y += host.bodyOffset;
       const previousBody = currentBody.clone();
       phase = 0;
@@ -81,13 +84,13 @@ export async function checkShopifyRolling(page) {
       const seam = new Vector(61.6, 8.932, 52.9);
       start(seam);
       const support = player.groundHit;
-      player.raycaster.set(seam.clone().add(new Vector(0, .4, 0)), new Vector(0, -1, 0));
+      player.raycaster.set(seam.clone().multiplyScalar(K).add(new Vector(0, .4, 0)), new Vector(0, -1, 0));
       player.raycaster.far = 1;
       const intersection = player.raycaster.intersectObject(support.mesh, false)[0];
       const face = intersection.face.normal.clone().transformDirection(support.mesh.matrixWorld);
       const shading = intersection.normal.clone().transformDirection(support.mesh.matrixWorld);
       const sourceProbe = controller.probeGround.call({heading: toSource(forward), castProbe: controller.castProbe.bind(controller)},
-        toSource(intersection.point), toSource(face));
+        toSource(intersection.point.clone().multiplyScalar(R)), toSource(face));
       if (!sourceProbe.found) throw new Error('Shopify lost the centre of the plaza seam');
       const degrees = 180 / Math.PI;
       const wheelError = support.normal.angleTo(fromSource(sourceProbe.normal)) * degrees;
@@ -101,7 +104,10 @@ export async function checkShopifyRolling(page) {
       start(seam);
       let maxMovingTilt = 0, supportedSteps = 0;
       const triangles = new Set();
-      for (let i = 0; i < 25; i++) {
+      // His own 12 m/s is slower across the park, so the same stretch of
+      // plaza takes proportionally more steps.
+      const coast = Math.round(25 * K);
+      for (let i = 0; i < coast; i++) {
         sim.fixedUpdate();
         if (!player.grounded || player.state !== 'ride') continue;
         supportedSteps++;
@@ -114,12 +120,12 @@ export async function checkShopifyRolling(page) {
         const physical = hit.face.normal.clone().transformDirection(mesh.matrixWorld);
         maxMovingTilt = Math.max(maxMovingTilt, physical.angleTo(player.rideNormal) * degrees);
       }
-      const seamTravel = player.pos.distanceTo(seam);
+      const seamTravel = player.pos.clone().multiplyScalar(R).distanceTo(seam);
       forward.set(0, 0, 1);
 
       // Same start, speed, collision map and half-second run using the original
       // rider. Shopify interpolates the two physical endpoints at each draw.
-      controller.respawn(toSource(plaza), toSource(forward), toSource(forward.clone().multiplyScalar(12)), true);
+      controller.respawn(toSource(plaza), toSource(forward), toSource(forward.clone().multiplyScalar(12 * R)), true);
       controller.applySpawn();
       controller.standingOff = false;
       let current = fromSource(controller.FootPosition), previous = current.clone(), last = null, sourceStalls = 0;
@@ -137,7 +143,7 @@ export async function checkShopifyRolling(page) {
         if (i > 5 && last && drawn.distanceTo(last) < 1e-6) sourceStalls++;
         last = drawn;
       }
-      return {runs, sourceStalls, wheelError, seamTilt, shadingTilt,
+      return {runs, sourceStalls, wheelError, seamTilt, shadingTilt, scale: R, coast,
         supportedSteps, seamTravel, triangles: triangles.size, maxMovingTilt};
     } finally {
       host.frameAlpha = realAlpha;
@@ -148,13 +154,14 @@ export async function checkShopifyRolling(page) {
   for (const run of result.runs) {
     assert.equal(run.steps, 30, 'each replay covers exactly 30 native ticks');
     assert.equal(run.stalls, 0, 'the rendered rider advances on every moving frame');
-    assert.ok(run.minSpeed > 11 && run.maxSpeed < 12.1, `rendered coast speed: ${JSON.stringify(run)}`);
-    assert.ok(run.reportedSpread < .5, 'the 50 Hz host sees the actual coasting velocity');
+    // He coasts at 12 m/s of his own, which the park sees at his scale.
+    assert.ok(run.minSpeed > 11 * result.scale && run.maxSpeed < 12.1 * result.scale, `rendered coast speed: ${JSON.stringify(run)}`);
+    assert.ok(run.reportedSpread < .5 * result.scale, 'the 50 Hz host sees the actual coasting velocity');
     assert.ok(run.maxCameraError < 1e-4, 'the camera follows the drawn foot pose');
     assert.deepEqual(run.end, result.runs[0].end, 'display rate cannot move the end of the coast');
   }
   assert.equal(result.sourceStalls, 0);
-  assert.ok(result.supportedSteps === 25 && result.seamTravel > 4 && result.triangles >= 2,
+  assert.ok(result.supportedSteps === result.coast && result.seamTravel > 4 && result.triangles >= 2,
     `coasting beside the coping must stay on the plaza: ${JSON.stringify(result)}`);
   assert.ok(result.maxMovingTilt < 5, `plaza rolling tilt: ${result.maxMovingTilt} degrees`);
   assert.ok(result.shadingTilt > 35 && result.seamTilt < 1 && result.wheelError < .01,

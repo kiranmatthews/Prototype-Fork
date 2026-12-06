@@ -18,9 +18,11 @@ export class ShopifyRenderProxy {
   vertexColourMeshes = 0;
   pendingColourMeshes = 0;
 
-  constructor(private host:ShopifyHost,private source:THREE.Group){
+  /** `scale` draws the whole source scene smaller: park metres per source metre. */
+  constructor(private host:ShopifyHost,private source:THREE.Group,private scale=1){
     this.root=new host.renderTypes.Group();
     this.root.name='BoneMan · Shopify renderer';
+    this.root.scale.setScalar(scale);
     this.objects.set(source,this.root);
   }
 
@@ -151,7 +153,8 @@ export class ShopifyRenderProxy {
     this.source.traverse(source=>{
       present.add(source);const target=this.object(source);
       if(source!==this.source&&source.parent){const parent=this.object(source.parent);if(target.parent!==parent)parent.add(target);}
-      target.matrix.copy(source.matrix);target.matrixWorldNeedsUpdate=true;
+      if(source!==this.source)target.matrix.copy(source.matrix);
+      target.matrixWorldNeedsUpdate=true;
       if(source!==this.source)target.visible=source.visible;
       target.renderOrder=source.renderOrder;target.frustumCulled=source.frustumCulled;
       target.userData=source.userData;
@@ -185,7 +188,7 @@ export class ShopifyRenderProxy {
         target.userData.clothWind=wind;
         // The outfit shader displaces in model units. This garment is smaller
         // in the park's world than its authoring mesh.
-        target.userData.clothMetres=1/(Math.hypot(source.matrixWorld.elements[0],source.matrixWorld.elements[1],source.matrixWorld.elements[2])||1);
+        target.userData.clothMetres=1/(this.scale*Math.hypot(source.matrixWorld.elements[0],source.matrixWorld.elements[1],source.matrixWorld.elements[2])||1);
         this.windMeshes++;
       }
       if(mesh.morphTargetInfluences){target.morphTargetInfluences=mesh.morphTargetInfluences;target.morphTargetDictionary=mesh.morphTargetDictionary;}

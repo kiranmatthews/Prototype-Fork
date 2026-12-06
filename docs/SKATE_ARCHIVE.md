@@ -91,7 +91,8 @@ sides fires none.
 Approach a bowl from the deck on foot or at a slow roll to set the tail on
 the coping. Centre the stick, then press into the bowl or tap Cross to tip
 in. Press away to back out. At medium speed the rider checks his speed and
-rolls straight into the wall. At 17 m/s or faster he can fly off the lip.
+rolls straight into the wall. At 17 m/s of his own or faster, about 10.6 m/s
+across the park, he can fly off the lip.
 Approaching from inside the bowl, Triangle held square to the wall starts a
 balanced lip stall. Use Cross to drop back in or R2 to exit over the back.
 
@@ -160,6 +161,25 @@ colour-map sampling. Source textures still load for that CPU conversion;
 native-game assets are unchanged. Geometry, skinning and morphs are retained,
 including duplicated seam references where material colours differ. Character
 meshes explicitly write Shopify's surface-ID and ink buffers for outlines.
+BoneMan is drawn at the stock rider's 1.70 m. His authored rig stands 2.72 m,
+and his speeds, jumps, gravity and reach are written at that size. Shrinking
+the model alone left him moving 1.6 times too fast and too far for the figure
+on screen. He now moves in rider space: the park enlarged 1.6 times about the
+world's origin (`src/shopifySkate/riderScale.ts`). Colliders, rails, copings,
+checkpoints and moving platforms are enlarged on the way in. His position,
+velocity and camera are reduced on the way out, and the renderer draws his
+whole scene at 0.625 of its size. Every length in his tuning is 0.625 of its
+value in park metres, with its timing unchanged. He runs at 5.6 m/s, pushes up
+to 14.4 m/s on the flat and rises 1.6 m from a standing jump, in the same 37 frames as
+before. Shopify's own values, such as the carve lean and the wheel probes,
+still read park metres.
+
+The park's walls are as tall to him as they look. On foot he climbs out over a
+lip up to 1.9 m above the point where the wall turns steep, leaps and catches
+one up to 2.4 m, and falls back from a higher one. A standing jump reaches a
+ledge about 2.3 m up. Atlantis's tallest rock quarter takes his top speed and
+about 17 m of floor to air out of.
+
 BoneMan uses his native chase camera, including the pitch swing over a vert,
 the landing recovery, collision clearance, speed FOV, right-stick look, and
 portrait framing. Shopify advances Rapier at 50 Hz
@@ -232,5 +252,8 @@ neutral and aimed vert releases. The authored-lip test also rides two rotated
 mesh quarterpipes sharing a ridge and checks the receiving wall on landing.
 The rolling case compares both riders on the same beach plaza, checks camera
 alignment at four frame schedules, and crosses the wall-side triangle seam.
+Check fixtures are park coordinates. `diagnostics.riderScale` converts between
+them and BoneMan's rider space, and `diagnostics.position` and `speed` report
+park metres.
 Captures default to the system temporary directory. Shader startup on software
 WebGL can be slow.

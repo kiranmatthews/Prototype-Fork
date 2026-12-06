@@ -5,6 +5,7 @@ import {relativeRotation} from '../skateReferenceLab/retarget';
 import {boardGroundClearance} from '../skateReferenceLab/boardGrounding';
 import {skateboardSettings} from '../skateboard/settings';
 import {evaluateSkateboardSurfaceHeight} from '../skateboard/model';
+import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 
 const clips = {'Brake Frontside':1.4,'Step Off':1.3,'Stand Idle':1,'Stand Pivot':1,'Jump on Board':1.2} as const;
 type StopClip = keyof typeof clips;
@@ -122,7 +123,9 @@ export class ParkRiderPose {
     const delta=heading-this.heading;
     const rate=dt>0 && Number.isFinite(delta)?Math.atan2(Math.sin(delta),Math.cos(delta))/dt:0;
     this.heading=heading;
-    const speed=Math.abs(p.speed);
+    // Shopify's lean and stop are written in the park's metres. BoneMan's
+    // rig and speed are in rider space, so its lengths are enlarged to his.
+    const speed=Math.abs(p.speed)*RIDER_SCALE,m=PARK_SCALE;
     this.yawRate=THREE.MathUtils.damp(this.yawRate,speed>.15 && Math.abs(rate)<6?rate:0,8,dt);
     // Shopify blends steering and a centripetal lean against 30 m/s² gravity.
     const physical=THREE.MathUtils.clamp(Math.atan2(speed*this.yawRate,30)/(Math.PI/6),-1,1);
@@ -145,7 +148,7 @@ export class ParkRiderPose {
     const feet=this.legs.map(leg=>({...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
       q:relativeRotation(leg.ankle,rig),pole:leg.mid.getWorldPosition(new THREE.Vector3())}));
     const hip=this.hips.getWorldPosition(new THREE.Vector3());
-    hip.addScaledVector(side,.75*Math.sin(angle)).addScaledVector(up,-crouch);
+    hip.addScaledVector(side,.75*m*Math.sin(angle)).addScaledVector(up,-crouch*m);
     const settings=skateboardSettings.value,scale=settings.overallScale;
     const deckAt=(x:number,z:number)=>board.localToWorld(new THREE.Vector3(x,
       (settings.boardToGroundDistance+evaluateSkateboardSurfaceHeight(settings,x/scale,z/scale))*scale,z));
@@ -156,20 +159,20 @@ export class ParkRiderPose {
       const longitudinal=(boardForward>0?settings.deckTailLength:settings.deckNoseLength)*scale*worldScale.z/.54;
       const deck=this.footwork.position('Deck'),stockHips=this.footwork.position('Hip');
       const boardOrigin=board.getWorldPosition(new THREE.Vector3());
-      boardOrigin.addScaledVector(forward,deck.x*longitudinal*stop).addScaledVector(stockSide,deck.z*stop);
+      boardOrigin.addScaledVector(forward,deck.x*longitudinal*stop).addScaledVector(stockSide,deck.z*m*stop);
       placeWorld(board,boardOrigin);
       worldTurn(board,side,-this.footwork.pitch*stop);
       this.support.setFromNormalAndCoplanarPoint(up,p.pos);
       const clearance=boardGroundClearance(board,this.support);
-      placeWorld(board,board.getWorldPosition(boardOrigin).addScaledVector(up,(.002-clearance)*stop));
+      placeWorld(board,board.getWorldPosition(boardOrigin).addScaledVector(up,(.002*m-clearance)*stop));
 
       hip.addScaledVector(forward,stockHips.x*longitudinal*stop)
-        .addScaledVector(stockSide,(stockHips.z+.06)*stop).addScaledVector(up,(stockHips.y-.93)*stop);
+        .addScaledVector(stockSide,(stockHips.z+.06)*m*stop).addScaledVector(up,(stockHips.y-.93)*m*stop);
       for(const foot of feet){
         const source=this.footwork.position(foot.side===this.front?'Leg_IKL':'Leg_IKR');
         const deckLocal=this.footwork.onBoard(source);
         const loose=p.pos.clone().addScaledVector(forward,source.x*longitudinal)
-          .addScaledVector(stockSide,source.z).addScaledVector(up,Math.max(0,source.y-.147)+.003);
+          .addScaledVector(stockSide,source.z*m).addScaledVector(up,(Math.max(0,source.y-.147)+.003)*m);
         const deckX=(deckLocal.x-.055)*worldScale.z/worldScale.x*(this.front==='Left'?1:-1)*boardForward;
         const deckZ=deckLocal.z*longitudinal/worldScale.z*boardForward;
         const deckTarget=deckAt(deckX,deckZ);
@@ -198,7 +201,7 @@ export class ParkRiderPose {
       const distance=toHip.length();
       if(distance>reach)sink=Math.max(sink,(distance-reach)/Math.max(.5,toHip.dot(up)/distance));
     }
-    if(sink>0)placeWorld(this.hips,hip.addScaledVector(up,-Math.min(.22,sink)));
+    if(sink>0)placeWorld(this.hips,hip.addScaledVector(up,-Math.min(.22*m,sink)));
     for(const foot of feet){
       for(let pass=0;pass<4;pass++){
         foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);

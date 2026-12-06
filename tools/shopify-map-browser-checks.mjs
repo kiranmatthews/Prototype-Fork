@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 export async function checkShopifyMap(page){
  const result=await page.evaluate(()=>{
   const n=shopifyBoneMan.native,p=n.player,l=n.level,V=p.pos.constructor;
+  // BoneMan moves in rider space, the park enlarged to his size. The fixtures
+  // below are park coordinates; K takes them to his, and a launch that has to
+  // climb the same wall needs sqrt(K) times the speed under his own gravity.
+  const K=1/n.diagnostics.riderScale,climb=Math.sqrt(K),park=(x,y,z)=>new V(x,y,z).multiplyScalar(K);
   const blank=()=>({moveAnalog:false,moveX:0,moveY:0,lookX:0,lookY:0,jumpHeld:false,jumpPressed:false,jumpReleased:false,jumpCancelled:false,
    grindHeld:false,grindPressed:false,spinHeld:false,spinPressed:false,grabHeld:false,grabPressed:false,transferHeld:false,transferPressed:false,restartPressed:false,consumeEdges(){}});
   const place=(position,heading,speed)=>{
@@ -15,7 +19,7 @@ export async function checkShopifyMap(page){
   };
   const step=(input=blank())=>{l.update(1/60);p.step(1/60,input,l);};
   const rails=[];
-  for(const rail of l.rails.filter(r=>!r.coping&&r.totalLength>5).slice(0,3)){
+  for(const rail of l.rails.filter(r=>!r.coping&&r.totalLength>5*K).slice(0,3)){
    const at=rail.pointAt(rail.totalLength*.4),heading=rail.tangentAt(rail.totalLength*.4);
    place(at.clone().add(new V(0,.25,0)),heading,8);p.pos.copy(at);p.pos.y+=.18;
    p.grounded=false;p.state='air';p.airFromSkate=true;p.airGrav='board';p.vVel=-1;
@@ -30,23 +34,23 @@ export async function checkShopifyMap(page){
   ];
   const verts=[],lips=[];
   for(const [position,heading] of approaches){
-   place(new V(...position),new V(...heading),19);let hang=false,returned=false;
-   for(let f=0;f<200;f++){step();hang||=p.vertAir;if(hang&&!p.vertAir&&p.grounded){returned=true;break;}}
+   place(park(...position),new V(...heading),19*climb);let hang=false,returned=false;
+   for(let f=0;f<260;f++){step();hang||=p.vertAir;if(hang&&!p.vertAir&&p.grounded){returned=true;break;}}
    verts.push({position,hang,returned,bail:p.isBailing});
-   place(new V(...position),new V(...heading),24);let stall=false;
-   for(let f=0;f<140;f++){step({...blank(),grindHeld:true,grindPressed:f===0});if(p.lipStallT>0){stall=true;break;}}
+   place(park(...position),new V(...heading),24*climb);let stall=false;
+   for(let f=0;f<180;f++){step({...blank(),grindHeld:true,grindPressed:f===0});if(p.lipStallT>0){stall=true;break;}}
    const at=p.pos.toArray(),meter=p.balanceMeter;
    if(stall)step({...blank(),transferPressed:true});
    lips.push({position,stall,at,meter,exited:stall&&p.lipStallT===0&&p.state==='air'&&!p.isBailing});
   }
-  place(new V(65,7,-10),new V(1,0,0),6);let peak=7;
-  for(let f=0;f<100;f++){step({...blank(),jumpHeld:f<16,jumpPressed:f===0,jumpReleased:f===16});peak=Math.max(peak,p.pos.y);}
+  place(park(65,7,-10),new V(1,0,0),6);let peak=7;
+  for(let f=0;f<100;f++){step({...blank(),jumpHeld:f<16,jumpPressed:f===0,jumpReleased:f===16});peak=Math.max(peak,p.pos.y/K);}
   const jump={peak,landed:p.grounded};
   step({...blank(),restartPressed:true});const reset=p.pos.distanceTo(l.currentSpawn)<1;
-  const marker=sim.marker,expected=new V(marker.foot.x,marker.foot.y,-marker.foot.z);
-  p.pos.set(400,-20,400);n.syncSource();n.disable();
+  const marker=sim.marker,expected=park(marker.foot.x,marker.foot.y,-marker.foot.z);
+  p.pos.copy(park(400,-20,400));n.syncSource();n.disable();
   const markerKept=sim.marker===marker;n.enable();
-  const nativeCheckpoint=l.currentSpawn.distanceTo(expected)<1e-6;
+  const nativeCheckpoint=l.currentSpawn.distanceTo(expected)<1e-5;
   step({...blank(),restartPressed:true});
   const checkpoint=markerKept&&nativeCheckpoint&&p.pos.distanceTo(expected)<1;
   sim.teleported({x:65,y:7.58,z:-10,yawDeg:90});
