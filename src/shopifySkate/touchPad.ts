@@ -23,8 +23,8 @@ export function createTouchPad(controls:SkateControls):{refresh(active:boolean):
     #boneman-touch {
       --bm-size: min(clamp(144px, 40dvh, 176px), calc((100vw - 48px) / 2));
       display:none;position:fixed;z-index:850;
-      right:max(16px,calc(env(safe-area-inset-right) + 8px));
-      bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));
+      right:max(16px,calc(env(safe-area-inset-right) + 8px - var(--skate-over-x,0px)));
+      bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px - var(--skate-over-y,0px)));
       width:var(--bm-size);height:var(--bm-size);pointer-events:auto;touch-action:none;
     }
     #boneman-touch[hidden]{display:none!important}
@@ -49,6 +49,22 @@ export function createTouchPad(controls:SkateControls):{refresh(active:boolean):
     }
   `;
   document.head.append(style);document.body.append(root);
+  // The pad measures its buttons once and again after a resize event. A phone
+  // that is turned or unfolded moves them later than that: its safe areas
+  // arrive a style flush after the event, and a status rail that changes
+  // sides changes no size at all. So the pad measures again whenever a finger
+  // lands, and whenever it or the safe areas change under a held one.
+  const remeasure=()=>{pad['layoutDirty']=true;};
+  for(const landing of ['pointerdown','touchstart'])window.addEventListener(landing,remeasure,{capture:true,passive:true});
+  if(typeof ResizeObserver==='function'){
+    // As wide and as tall as the safe areas are deep, each side weighted apart.
+    const safe=document.createElement('div');safe.setAttribute('aria-hidden','true');
+    safe.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;'
+      +'width:calc(1px + env(safe-area-inset-left,0px) + 2*env(safe-area-inset-right,0px));'
+      +'height:calc(1px + env(safe-area-inset-top,0px) + 2*env(safe-area-inset-bottom,0px))';
+    document.body.append(safe);
+    const moved=new ResizeObserver(remeasure);moved.observe(safe);moved.observe(root);
+  }
   return {refresh(active){
     if (root.hidden === !active) return;
     root.hidden = !active;

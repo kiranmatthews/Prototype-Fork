@@ -16065,3 +16065,15 @@ owner's word to publish.
   October, ten by 10 November, four now) and it will move again with the controller. If it comes to cover fewer
   than four fatal falls, or fewer than three deep ones, the count assertion says so by name. The notes of this
   failure in the entries of 25, 26 and 29 November and of 4 December are this one.
+
+## 2026-12-06 — Shopify Skate fills an iPhone Home Screen, and touch buttons survive a turn
+
+Published about 75 minutes after the request. A first version worked in the built page after 28 minutes and was still being checked when a report from an iPhone Duo arrived: a black bar on the right in landscape, and the face buttons missing their targets there. That report was of the old page, and it changed the fill.
+
+- Saved to the Home Screen, the skate page now draws behind the status bar and camera. Without that setting iOS keeps a web app clear of the status bar.
+- iOS can still tell a Home Screen app about a viewport that stops short of the screen and paint nothing beyond it. The main game already sizes itself past the viewport for this at the bottom of an upright phone. `public/skate/screen-fill.js` does the same on either axis: when the screen is wider or taller than the viewport by no more than the safe areas on that axis, the game is sized to the screen. A page the system keeps clear of the status bar has the same gap with no safe area beside it, and keeps its size.
+- BoneMan’s HUD, the controls panel and the diamond stay inside the reported viewport and clear of a status rail on either side.
+- The shared touch pad measured its buttons once and again only after a resize event. A turned or unfolded phone delivers its new safe areas after that event, and a rail that changes sides fires none. With an 84-point rail arriving after a turn, Cross and Circle registered as Square, and Square and Triangle did nothing. The diamond now measures again each time a finger lands, and whenever it or the safe areas move under a held thumb.
+- `&screeninfo` on the address prints the viewport, screen and safe areas the device reports.
+- Checked in Chromium phone emulation in the built page, with a clean console: a Home Screen app 84 px short on the right with the rail on either side, one 59 px short at the bottom, a whole viewport, a page kept clear of the rail, and the browser. Every face button answered where it was drawn in each. The packaged `mobile` case gained the same steps, but in this container it stops earlier, at its existing kickflip landing; the published page stops there too when served from here.
+- No iPhone Duo was available. The fill follows the main game’s portrait workaround and published descriptions of the device, not a measurement on one. An icon saved before this change keeps the old status-bar setting until it is deleted and saved again.
