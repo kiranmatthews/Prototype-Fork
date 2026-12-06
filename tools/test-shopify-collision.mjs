@@ -288,6 +288,31 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
       let highest = -Infinity, deepest = Infinity;
       run(150, {moveY: 1}, () => { highest = Math.max(highest, p.pos.y); deepest = Math.min(deepest, p.pos.z); });
       check('the wall above a curve is ridden', highest > 3.2 && deepest > -7.3, `highest ${highest.toFixed(2)}, deepest z ${deepest.toFixed(2)}, ends ${at()}`);
+
+      // The same curve under a flat wall with an arched top, cut the way the
+      // archive cuts the front of a ramp: as a fan. The sliver under the
+      // arch's right shoulder lies beside the triangle that leads up to it,
+      // with its middle the lower of the two.
+      const arch = [[-4, 3], [-3, 4.3], [-1.5, 4.42], [0, 4.5], [1.5, 4.4], [2.6, 4.15], [3.6, 3.4], [4, 3]];
+      const [left, right, ...top] = [16, 17, 18, 19, 20, 21, 22, 23], corner = [left, ...top, right];
+      const fan = [[0, 7, 6], [0, 6, 1], [1, 6, 4], [4, 6, 5], [1, 4, 2], [2, 4, 3]];
+      const front = {
+        vertices: [...vertices.slice(0, 18), ...arch.slice(1, 7).map(([x, y]) => [x, y, -7])].flat(),
+        indices: [...indices.slice(0, 48), ...fan.flat().map(i => corner[i])],
+      };
+      const fanned = park([{name: 'floor', shape: FLOOR}, {name: 'arched quarter', shape: front}], {ramps: ['arched quarter']});
+      const whole = fanned.entries[1].parts.filter(mesh => mesh.userData.vert === true);
+      check('a flat wall cut as a fan stays whole in its transition', triangles(whole) === 14 + fan.length,
+        `${triangles(whole)} of ${16 + fan.length} triangles, ${14 + fan.length} expected`);
+      // Straight up under the shoulder and back down the same line. Left out
+      // of the transition, the sliver stands in the wall he is on as a wall
+      // of its own, and turns him aside as he reaches it.
+      place(2.6, .1, 2);
+      roll(10);
+      let over = -Infinity;
+      run(170, {}, () => { if (p.pos.z < -6.8) over = Math.max(over, p.pos.y); });
+      check('a sliver of a fan is ridden with the rest of its wall', over > 4.2 && Math.abs(p.pos.x - 2.6) < .5,
+        `highest on the wall ${over.toFixed(2)}, the sliver's top 4.15, ends ${at()}`);
     }
 
     // Forty metres of ground climbing gently towards a quarter, in strips.

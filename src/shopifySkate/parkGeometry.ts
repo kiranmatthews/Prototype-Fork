@@ -16,6 +16,9 @@ interface MeasuredTransition extends ParkTransition { far: number[] }
  * next around a bend, while the two normals agree by more than this.
  * tools/test-shopify-collision.mjs holds the figure to the engine's own. */
 export const PARK_FOLLOWED_BEND = .25;
+/** Two triangles that share an edge lie in one flat face where their normals
+ * agree by more than this: within about a degree. */
+const FLAT = .9998;
 /** A transition keeps the gentle ground that leads to its slopes this far
  * from them, in the park's metres. */
 const RUN_IN = 4;
@@ -194,14 +197,30 @@ export function mapParkTransitions(group: Mesh[], hinted: boolean): MeasuredTran
   // link to a transition by their tops or their flanks. Left in it, each
   // offered a drop-in from the deck above and a ride straight down into
   // whatever stands against it, and a rock face could be ridden through.
+  // A wall lies above the face that feeds it where its middle is the higher.
+  // Within one flat wall the middles do not tell: the archive cuts the front
+  // of a ramp as a fan, whose slivers lie beside each other. There the next
+  // triangle is above where it rises from the edge the two share.
   const ridden=new Uint8Array(faces.length),climb:number[]=[];
   for(let i=0;i<faces.length;i++)if(transition[i]&&faces[i].normal.y>PARK_WALL_NORMAL_Y){ridden[i]=1;climb.push(i);}
+  const along=new Vector3(),apex=new Vector3();
   for(let at=0;at<climb.length;at++){
-    const face=faces[climb[at]];
-    for(let e=0;e<3;e++)for(const k of edges.get(edgeKey(face.ids[e],face.ids[(e+1)%3]))!){
-      const wall=faces[k];
-      if(!transition[k]||ridden[k]||wall.y<=face.y+.002||wall.normal.dot(face.normal)<=PARK_FOLLOWED_BEND)continue;
-      ridden[k]=1;climb.push(k);
+    const face=faces[climb[at]],wall=face.normal.y<=PARK_WALL_NORMAL_Y;
+    for(let e=0;e<3;e++){
+      const ia=face.ids[e],ib=face.ids[(e+1)%3],a=positions[ia];
+      for(const k of edges.get(edgeKey(ia,ib))!){
+        const next=faces[k];
+        if(!transition[k]||ridden[k])continue;
+        const bend=next.normal.dot(face.normal);
+        let above=next.y>face.y+.002&&bend>PARK_FOLLOWED_BEND;
+        if(!above&&wall&&bend>FLAT){
+          along.subVectors(positions[ib],a);
+          apex.subVectors(positions[next.ids.find(id=>id!==ia&&id!==ib)!],a);
+          above=apex.y-along.y*apex.dot(along)/along.lengthSq()>.002;
+        }
+        if(!above)continue;
+        ridden[k]=1;climb.push(k);
+      }
     }
   }
   // The run-in of a transition's slopes, measured from the middle of a gentle
