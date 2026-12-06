@@ -5,6 +5,9 @@ export async function sampleShopifyRider(page) {
   return page.evaluate(()=>{
     const {native:n,host,controls}=shopifyBoneMan,p=n.player,m=n.presentation.skate;
     const step=n.step.bind(n),frame=n.frame.bind(n),v=()=>p.pos.clone();
+    // The drawn rider is measured, in park metres. The player's own position
+    // and the rails he rides are in rider space, K times larger.
+    const R=n.diagnostics.riderScale,K=1/R;
     const input=Object.assign(Object.create(controls.input),{moveX:0,moveY:0,jumpHeld:false,jumpPressed:false,grabHeld:false});
     const flat=host.level()==='atlantis'?[-1952.7404,5.10,9.4296]:[125.324,7.05,14.6];
     const shoeRay=new p.raycaster.constructor(),down=v().set(0,-1,0);
@@ -24,7 +27,7 @@ export async function sampleShopifyRider(page) {
         const socket=n.visual.getObjectByName('socket-foot-'+s).getWorldPosition(v());
         shoeRay.set(socket.clone().addScaledVector(down,-1),down);
         const top=shoeRay.intersectObject(deck,false)[0]?.point.y;
-        return {side:s,local:b.worldToLocal(socket.clone()).toArray(),world:socket.toArray(),clearance:min-p.pos.y,deckGap:top===undefined?null:min-top};
+        return {side:s,local:b.worldToLocal(socket.clone()).toArray(),world:socket.toArray(),clearance:min-p.pos.y*R,deckGap:top===undefined?null:min-top};
       });
       const joint=id=>n.renderProxy.objects.get(p.animationRig.jointsById.get(id).node).getWorldPosition(v());
       const middle=v().fromArray(feet[0].world).add(v().fromArray(feet[1].world)).multiplyScalar(.5);
@@ -46,7 +49,7 @@ export async function sampleShopifyRider(page) {
       // Join the normal animation overlay already rolling so the pickup
       // animation does not consume the first metres of the measured carve.
       m.setActive(false);p.state='ride';p.skateOn=p.freeSkate=p.grounded=true;p.speed=speed;
-      p.axisF.set(0,0,1);p.axisL.set(1,0,0);p.groundHit=p.queryGround(n.level,0,0,pos[1]+.5);
+      p.axisF.set(0,0,1);p.axisL.set(1,0,0);p.groundHit=p.queryGround(n.level,0,0,(pos[1]+.5)*K);
       p.pos.y=p.groundHit.y;p.rideNormal.copy(p.groundHit.normal);p.resetRenderInterpolation();
       m.setActive(true);input.moveX=steer;input.jumpHeld=charge;tick(23);return view();
     };
@@ -55,8 +58,8 @@ export async function sampleShopifyRider(page) {
     const ropes=n.convertedRails.filter(r=>r.source.isRope);
     let rope=null;
     if(ropes.length){
-      const {source,rail}=ropes.find(r=>r.rail.totalLength>10)??ropes[0],at=rail.pointAt(rail.totalLength*.45),dir=rail.tangentAt(rail.totalLength*.45);
-      sim.teleported({x:at.x,y:at.y+.18+host.bodyOffset,z:at.z,yawDeg:Math.atan2(-dir.x,-dir.z)*180/Math.PI});
+      const {source,rail}=ropes.find(r=>r.rail.totalLength>10*K)??ropes[0],at=rail.pointAt(rail.totalLength*.45),dir=rail.tangentAt(rail.totalLength*.45);
+      sim.teleported({x:at.x*R,y:(at.y+.18)*R+host.bodyOffset,z:at.z*R,yawDeg:Math.atan2(-dir.x,-dir.z)*180/Math.PI});
       frame(input,0);p.mountBoardFromFoot();p.pos.copy(at);p.pos.y+=.18;p.axisF.copy(dir);p.speed=8;
       p.grounded=false;p.state='air';p.airFromSkate=true;p.airGrav='board';p.vVel=-1;
       Object.assign(input,{jumpHeld:false,moveX:0,moveY:0,grindHeld:true,grindPressed:true});
@@ -66,7 +69,7 @@ export async function sampleShopifyRider(page) {
         max=Math.max(max,Math.abs(source.u));if(last*source.u<0)reverse=true;
         if(Math.abs(source.u)>.001)last=source.u;
         const index=Math.floor(rail.points.length/2),support=source.pointAt(index/(rail.points.length-1),v(),source.u);
-        support.z=-support.z;lineError=Math.max(lineError,support.distanceTo(rail.points[index]));
+        support.z=-support.z;lineError=Math.max(lineError,support.distanceTo(v().copy(rail.points[index]).multiplyScalar(R)));
       }
       rope={caught,max,lineError,reverse};
     }

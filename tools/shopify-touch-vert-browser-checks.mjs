@@ -15,13 +15,16 @@ export async function checkShopifyTouchVerts(page) {
   const ctx = await page.evaluate(() => {
     const {native, host, controls} = shopifyBoneMan;
     const p = native.player, cam = host.camera();
+    // BoneMan moves in rider space. Routes, lips and reported positions are
+    // park metres; his speeds and his own reach stay in his metres.
+    const R = native.diagnostics.riderScale, K = 1 / R;
     const boardAxis=p.pos.clone(), boardRotation=p.group.quaternion.clone();
     const sole=p.pos.clone();
     const planted=()=>{
       const board=native.renderProxy.objects.get(native.presentation.skate.retarget.board);
       return ['left','right'].some(side=>{
         native.visual.getObjectByName('socket-foot-'+side).getWorldPosition(sole);
-        const height=sole.y-p.pos.y;
+        const height=sole.y-p.pos.y*R;
         return height<.05 && Math.abs(board.worldToLocal(sole).x)>.28;
       });
     };
@@ -40,7 +43,7 @@ export async function checkShopifyTouchVerts(page) {
         boardAxis.set(0,0,1).applyQuaternion(p.boardG.getWorldQuaternion(boardRotation)).setY(0).normalize();
         const s = {board:p.boardRolling, grounded:p.grounded, air:p.vertAir, perch:p.dropInPerch,
           tipping:p.dropInTipT>=0, seated:p.dropInT>=0, stance:p.dropInStancePose, speed:p.speed,
-          bail:p.isBailing, pos:p.pos.toArray(), mesh:p.groundHit?.mesh?.name, normal:p.groundHit?.normal.y,
+          bail:p.isBailing, pos:p.pos.clone().multiplyScalar(R).toArray(), mesh:p.groundHit?.mesh?.name, normal:p.groundHit?.normal.y,
           pitch:view.y, view:view.toArray(), heading:p.axisF.toArray(), deck:boardAxis.toArray(), facing:p.visualYaw, stock, swing:native.parkCamera.swing,
           standing:p.parkBoardStanding, planted:p.parkBoardStanding && planted(), crawl:p.crawling, state:p.state, phase:p.ledgePhase,
           vertRun:p.vertRun?.plan.outcome, stick:controls.input.moveY, cross:controls.input.jumpHeld};
@@ -60,7 +63,7 @@ export async function checkShopifyTouchVerts(page) {
       },
       climb({mesh,rollout}) {
         let hang=false, landing=null;
-        tick(280, s => {
+        tick(280*K, s => {
           hang ||= s.air;
           if(hang && s.grounded) landing??=s.mesh;
           return landing && s.grounded && s.normal>.85 && s.pos[1]<rollout;
@@ -74,12 +77,12 @@ export async function checkShopifyTouchVerts(page) {
           bail:history.some(s=>s.bail), last:history.at(-1)};
       },
       arrive() {
-        tick(160, s=>s.perch || s.seated || s.bail);
+        tick(160*K, s=>s.perch || s.seated || s.bail);
         return history.at(-1);
       },
       wait(count) {tick(count); return history.at(-1);},
       grip() {
-        tick(220,s=>s.state==='hang' && s.phase==='grip' && !s.vertRun);
+        tick(220*K,s=>s.state==='hang' && s.phase==='grip' && !s.vertRun);
         return {last:history.at(-1), approach:history.find(s=>s.vertRun)?.vertRun};
       },
       mantle() {
@@ -87,7 +90,7 @@ export async function checkShopifyTouchVerts(page) {
         return history.at(-1);
       },
       descend(target) {
-        tick(185,s=>s.grounded && s.board && s.pos[1]<target);
+        tick(185*K,s=>s.grounded && s.board && s.pos[1]<target);
         return {tipped:history.some(s=>s.tipping),seated:history.some(s=>s.seated),
           bail:history.some(s=>s.bail),last:history.at(-1)};
       },
@@ -111,11 +114,12 @@ export async function checkShopifyTouchVerts(page) {
       const r=document.querySelector('#boneman-touch [data-action='+action+']').getBoundingClientRect();
       return {id:2,x:r.x+r.width*.5,y:r.y+r.height*.5};
     };
-    return {atlantis:host.level()==='atlantis',height,stock,
+    return {atlantis:host.level()==='atlantis',height,stock,scale:R,
       thumb:{id:1,x:zone.x+zone.width*.45,y:zone.y+zone.height*.70},
       cross:button('jump'),circle:button('grab')};
   });
-  const {thumb,cross}=ctx, up={...thumb,y:thumb.y-66};
+  // One of BoneMan's own metres, in the park metres positions are reported in.
+  const {thumb,cross,scale:own}=ctx, up={...thumb,y:thumb.y-66};
   const turn=async side=>{
     await send('touchStart',[thumb]);await send('touchMove',[{...thumb,x:thumb.x+66*side}]);
   };
@@ -129,9 +133,10 @@ export async function checkShopifyTouchVerts(page) {
   };
   const roll = ctx.atlantis ? [
     {mesh:'atlantis',pos:[-1988.517,5.08,-14.578],heading:[0,0,1],lip:6.57,rollout:3.2},
-    // The central riser and the inclined shelf form one climb. This angled
-    // line leaves the short coping sideways and comes back onto the shelf.
-    {mesh:'rock_quarter',pos:[-2039.758,2.8,-9.067],heading:[-1,0,0],lip:11.94,rollout:5.6,shortAir:true},
+    // The central riser and the inclined shelf form one climb, the tallest in
+    // the park. It takes his top speed: the push starts 17 m out, on the
+    // wall's own fall line, and the air comes back onto the shelf.
+    {mesh:'rock_quarter',pos:[-2035.032,3.4,-7.181],heading:[-.970855,0,-.239666],lip:11.94,rollout:5.6},
   ] : [{mesh:'dock_corner',pos:[125.324,7.05,14.6],heading:[0,0,1],lip:9.45,rollout:7.5}];
   const decks = ctx.atlantis ? [
     {pos:[-1954.432,5.32,-.30],heading:[-1,0,0],lip:5.81,drop:.65},
@@ -145,7 +150,8 @@ export async function checkShopifyTouchVerts(page) {
     {pos:[122.941,10.919,57.034],heading:[.06795,0,-.99769],lip:10.92},
     {pos:[131.009,11.589,32.474],heading:[.17365,0,.98481],lip:11.59},
     {pos:[143.194,18.350,80.975],heading:[-.60212,0,-.79840],lip:18.35},
-    {pos:[138.191,13.398,-56.771],heading:[.99728,0,-.07365],lip:13.48},
+    // The warehouse wall stands in front of most of this lip. Start where it ends.
+    {pos:[138.95,13.37,-51.3],heading:[.993,0,-.115],lip:13.37},
   ];
   const runs=[],drops=[];
   const flat = {pos:ctx.atlantis?[-1952.7404,5.10,9.4296]:[125.324,7.05,14.6],heading:[0,0,1]};
@@ -159,7 +165,7 @@ export async function checkShopifyTouchVerts(page) {
     await place(flat);await turn(-1);const walking=await wait(32);await clear();
     const facing=await wait(60);
     const lookLength=Math.hypot(facing.view[0],facing.view[2]);
-    assert.ok(walking.pos[0]>flat.pos[0]+1 && !facing.board && stockShot(facing) &&
+    assert.ok(walking.pos[0]>flat.pos[0]+own && !facing.board && stockShot(facing) &&
       dotXZ(facing.view,[-Math.sin(facing.facing),0,-Math.cos(facing.facing)])/lookLength>.96,JSON.stringify(facing));
     for (const [side,button] of [[1,true],[-1,false]]) {
       await place({...flat,coastSpeed:.7});
@@ -175,12 +181,13 @@ export async function checkShopifyTouchVerts(page) {
       await wait(4);await clear();
       const pushed=await wait(20);
       assert.ok(pushed.board && pushed.grounded && !pushed.standing && pushed.speed>3.5 &&
-        dotXZ(delta(pushed.pos,aimed.pos),aimed.heading)>.7,JSON.stringify(pushed));
+        dotXZ(delta(pushed.pos,aimed.pos),aimed.heading)>.7*own,JSON.stringify(pushed));
     }
     await place({...flat,coastSpeed:.3});await wait(95);
     await send('touchStart',[ctx.circle]);const dismounted=await wait(29);await clear();
     assert.ok(!dismounted.board && !dismounted.crawl && dismounted.grounded,'holding Circle dismounts');
-    const ledge = ctx.atlantis ? {pos:[-1941.5892,5.1014,17.5335],heading:[0,0,-1],top:8.306} :
+    // A standing jump now reaches a ledge of about 2.4 m: the back of the big ramp's deck.
+    const ledge = ctx.atlantis ? {pos:[-1988.75,4.25,8.5],heading:[0,0,-1],top:6.569} :
       {pos:[139.64134,15.35,76.2648],heading:[.60212,0,.7984],top:18.35};
     await place(ledge);
     if(ctx.atlantis){await send('touchStart',[cross]);await wait(5);await clear();}
@@ -188,14 +195,14 @@ export async function checkShopifyTouchVerts(page) {
     assert.ok(grip.last.state==='hang' && grip.last.phase==='grip' && !grip.last.board &&
       (ctx.atlantis || grip.approach==='grab'),JSON.stringify(grip));
     const settled=await wait(21);
-    assert.ok(settled.state==='hang' && Math.abs(settled.pos[1]-(ledge.top-1.25))<.18,JSON.stringify(settled));
+    assert.ok(settled.state==='hang' && Math.abs(settled.pos[1]-(ledge.top-1.25*own))<.18*own,JSON.stringify(settled));
     await push(false);const climbed=await page.evaluate(()=>__phoneVertCheck.mantle());await clear();
     assert.ok(climbed.state==='ride' && climbed.grounded && Math.abs(climbed.pos[1]-ledge.top)<.15,JSON.stringify(climbed));
     for(const route of roll){
       await page.evaluate(v=>__phoneVertCheck.place(v),route);await push(true);
       const r=await page.evaluate(route=>__phoneVertCheck.climb(route),route);
       await clear();
-      assert.ok(r.mounted && r.hang>8 && r.apex>route.lip && r.pitch<(route.shortAir?-.4:-.85) && r.landed && r.flat && !r.bail &&
+      assert.ok(r.mounted && r.hang>8 && r.apex>route.lip && r.pitch<-.85 && r.landed && r.flat && !r.bail &&
         r.lensError<1e-6 && r.blends>5 && r.largestBlendStep<.35,
         route.mesh+' '+JSON.stringify(r));
       runs.push({mesh:route.mesh,hang:r.hang,apex:r.apex});

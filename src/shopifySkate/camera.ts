@@ -4,6 +4,7 @@ import {CameraLookOffset} from '../cameraLook';
 import type {Player} from '../player';
 import type {Level} from '../level';
 import type {Input} from '../input';
+import {RIDER_SCALE} from './riderScale';
 
 /** The host has composed its chase shot, orbit, collision arm and viewport
  * lens before draw runs. Only banks and vert air need BoneMan's wall frame. */
@@ -13,6 +14,7 @@ export class ParkCamera {
   private look = new CameraLookOffset();
   private drag = new Vector2();
   private direction = new Vector3();
+  private parkPosition = new Vector3();
   private snap = -1;
   private swing = 0;
   private trackingBoard = false;
@@ -30,6 +32,7 @@ export class ParkCamera {
     this.look.reset(); this.drag.set(0,0);
   }
 
+  /** `subject` and `level` are in rider space; `target` is the host's camera. */
   draw(target:PerspectiveCamera, dt:number, subject:Vector3, p:Player, level:Level, input:Input) {
     const snap = this.snap !== p.renderSnapVersion;
     this.snap = p.renderSnapVersion;
@@ -52,7 +55,8 @@ export class ParkCamera {
     }
     if (this.swing > 0) {
       this.look.apply(this.lens,this.rig.aim);
-      target.position.lerp(this.lens.position,this.swing);
+      // The rig frames him in rider space. The host's camera is the park's.
+      target.position.lerp(this.parkPosition.copy(this.lens.position).multiplyScalar(RIDER_SCALE),this.swing);
       target.quaternion.slerp(this.lens.quaternion,this.swing);
       target.updateMatrixWorld();
     }

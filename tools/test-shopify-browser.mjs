@@ -199,8 +199,9 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
  const settled=await page.evaluate(()=>shopifyBoneMan.native.steps);await wait(n=>shopifyBoneMan.native.steps>n+90,settled);
  console.log('BoneMan diamond: hold/release jump, multi-touch, quick taps and cancellation');
  const framing=await page.evaluate(()=>{
-  const p=shopifyBoneMan.native.player,c=shopifyBoneMan.host.camera(),bounds=p.cameraPoseBounds,V=p.pos.constructor,points=[];
-  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])points.push(new V(x,y,z).project(c));
+  // His pose bounds are in rider space; the park camera sees them R times smaller.
+  const p=shopifyBoneMan.native.player,c=shopifyBoneMan.host.camera(),bounds=p.cameraPoseBounds,V=p.pos.constructor,points=[],R=shopifyBoneMan.native.diagnostics.riderScale;
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])points.push(new V(x,y,z).multiplyScalar(R).project(c));
   return {minX:Math.min(...points.map(v=>v.x)),maxX:Math.max(...points.map(v=>v.x)),minY:Math.min(...points.map(v=>v.y)),maxY:Math.max(...points.map(v=>v.y))};
  });
  console.log('Portrait framing',framing);
@@ -216,7 +217,7 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
      // Set the physical approach on the first real contact. Browser/compositor
      // latency before touchStart must not let a staged board coast into a wall.
      if(!__thumbFlip.started&&input.jumpPressed){
-       __thumbFlip.started=true;p.pos.set(65,7,-10);p.prevPos.copy(p.pos);
+       __thumbFlip.started=true;p.pos.set(65,7,-10).divideScalar(shopifyBoneMan.native.diagnostics.riderScale);p.prevPos.copy(p.pos);
        p.axisF.set(0,0,1);p.axisL.set(1,0,0);p.freeSkate=p.grounded=true;p.state='ride';p.speed=4;
        p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);p.resetRenderInterpolation();
      }
@@ -239,7 +240,7 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
  await wait(()=>window.__thumbFlip.landed);
  await wait(()=>{
    const p=shopifyBoneMan.native.player,c=shopifyBoneMan.host.camera();
-   const centre=p.cameraPoseBounds.getCenter(p.pos.clone()).project(c);
+   const centre=p.cameraPoseBounds.getCenter(p.pos.clone()).multiplyScalar(shopifyBoneMan.native.diagnostics.riderScale).project(c);
    return centre.z>-1&&centre.z<1&&Math.abs(centre.x)<.92&&Math.abs(centre.y)<.92;
  });
  console.log('One thumb rolled Cross into Square and kickflipped the board');
