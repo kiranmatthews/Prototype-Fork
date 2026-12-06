@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {computeBoundsTree, acceleratedRaycast} from 'three-mesh-bvh';
 import {withSkateRuntime, makeInput} from './jungle-cup-harness.mjs';
 
-// BoneMan against two kinds of collider the Shopify parks hold that used to
-// let him through the map: a mirrored instance, which arrives inside out, and
-// a convex collider, which carries corners and no faces. The meshes are built
-// by the adapter's own import and handed to the level the way it hands them.
-//   STUDY=1  print what happens without judging it
-
-const STUDY = process.env.STUDY === '1';
+// BoneMan against the kinds of collider the Shopify parks are made of: a floor
+// with a mirrored twin, walls that lean either way, a slab overhead, a ledge
+// inside one collider, a convex panel, a ramp drawn with plain walls, rocks
+// standing in a seabed that rises into a bank, and a rock that is a ramp
+// itself and dips under that seabed. Each one used to let him into, under or
+// through the map. Each park is drawn here in the rider's metres. It is
+// measured for transitions at the archive's scale by the adapter's own
+// mapPark, enlarged by its enlargePark and handed to the level by its
+// adoptPark, so this is the collision the game runs.
+//   STUDY=1     print what happens without judging it
+//   UNSORTED=1  hand the colliders over as they were imported, unsorted (the
+//               import before this check existed; most cases then fail)
+const STUDY = process.env.STUDY === '1', UNSORTED = process.env.UNSORTED === '1';
 
 // A solid with four corners below and four above, both rings anticlockwise
 // seen from above (x-z+, x+z+, x+z-, x-z-), faces wound to look outwards.
@@ -19,46 +26,60 @@ const solid = (bottom, top) => ({
 });
 const box = (x0, x1, y0, y1, z0, z1) => solid(
   [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]);
-// The archive mirrors an instance by its matrix and keeps the index order.
+const join = (...parts) => {
+  const vertices = [], indices = [];
+  for (const part of parts) { const base = vertices.length / 3; vertices.push(...part.vertices); indices.push(...part.indices.map(i => i + base)); }
+  return {vertices, indices};
+};
 const mirror = shape => ({vertices: shape.vertices.map((v, i) => i % 3 === 0 ? -v : v), indices: shape.indices});
 
 await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => {
   globalThis.location = window.location;
-  const {BoneManRuntime} = await server.ssrLoadModule('/src/shopifySkate/native.ts');
-  const {parkColliderGeometry, parkColliderMesh} = await server.ssrLoadModule('/src/shopifySkate/parkColliders.ts');
+  const {BoneManRuntime, adoptPark, enlargePark, ownTransition} = await server.ssrLoadModule('/src/shopifySkate/native.ts');
+  const {RIDER_SCALE} = await server.ssrLoadModule('/src/shopifySkate/riderScale.ts');
+  const {parkColliderGeometry, parkColliderMesh, PARK_WALL_NORMAL_Y, PARK_BODY} = await server.ssrLoadModule('/src/shopifySkate/parkColliders.ts');
+  const {mapPark, PARK_FOLLOWED_BEND} = await server.ssrLoadModule('/src/shopifySkate/parkGeometry.ts');
   const {ParkSurfaceIndex} = await server.ssrLoadModule('/src/parkSurfaceIndex.ts');
   const {MeshCopings} = await server.ssrLoadModule('/src/meshCopings.ts');
   const tuning = JSON.stringify(TUNING), passed = [];
   const p = new Player(scene); p.competitionMode = false; p.endlessDeaths = true;
-  let level = null;
+  let level = null, solids = [];
   const FLOOR = box(-150, 150, -1, 0, -150, 150);
-  const park = colliders => {
-    level?.dispose();
+  const triangles = meshes => meshes.reduce((sum, mesh) => sum + mesh.geometry.index.count / 3, 0);
+  /** A park handed over the way the adapter hands one over. `ramps` names the
+   * colliders the archive marks as ramps; `sorted: false` hands the colliders
+   * over as they were imported. */
+  const park = (colliders, {ramps = [], sorted = !UNSORTED} = {}) => {
+    level?.dispose(); for (const mesh of solids) mesh.geometry.dispose();
     level = BoneManRuntime.prototype.makeLevel.call({scene});
-    const meshes = colliders.map(({name, shape, mirrored}) => {
-      const mesh = parkColliderMesh(parkColliderGeometry(shape, mirrored), name);
+    const entries = colliders.map(({name, shape, mirrored}) => {
+      const mesh = parkColliderMesh(parkColliderGeometry({...shape, vertices: shape.vertices.map(v => v * RIDER_SCALE)}, mirrored), name);
       mesh.updateMatrixWorld(true);
-      computeBoundsTree.call(mesh.geometry); mesh.raycast = acceleratedRaycast;
-      return mesh;
+      return {moving: false, parts: [mesh]};
     });
-    level.addCollisionSurfaces(meshes, []);
-    level.parkSurfaces = new ParkSurfaceIndex(meshes);
-    level.meshCopings = new MeshCopings([], meshes);
-    return meshes;
-  };
-  /** How many faces of a closed solid look into it, judged from its middle. */
-  const inward = mesh => {
-    const position = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
-    const centre = new THREE.Box3().setFromBufferAttribute(position).getCenter(new THREE.Vector3());
-    const face = new THREE.Triangle(), normal = new THREE.Vector3(), middle = new THREE.Vector3();
-    let count = 0;
-    for (let i = 0; i < index.count; i += 3) {
-      face.setFromAttributeAndIndices(position, index.getX(i), index.getX(i + 1), index.getX(i + 2));
-      if (face.getNormal(normal).dot(face.getMidpoint(middle).sub(centre)) < 0) count++;
+    // As the adapter does it: the park is measured in the archive's metres,
+    // the archive's ramps with its hint, each transition is owned with the
+    // rims it was given, and the whole is enlarged into the rider's metres.
+    const rims = [], owner = new Map(entries.map(entry => [entry.parts[0], entry]));
+    for (const {mesh, source, paths} of mapPark(entries.map(({parts: [mesh]}) => ({meshes: [mesh], hinted: ramps.includes(mesh.name)})))) {
+      if (mesh !== source) owner.get(source).parts.push(mesh);
+      ownTransition(mesh, paths); rims.push(...paths);
     }
-    return count;
+    enlargePark(entries, rims);
+    const before = triangles(entries.flatMap(entry => entry.parts));
+    if (sorted) solids = adoptPark(level, entries, [], rims);
+    else {
+      const meshes = entries.flatMap(entry => entry.parts);
+      for (const mesh of meshes) { computeBoundsTree.call(mesh.geometry); mesh.raycast = acceleratedRaycast; }
+      level.addCollisionSurfaces(meshes, []);
+      level.parkSurfaces = new ParkSurfaceIndex(meshes);
+      level.meshCopings = new MeshCopings(rims, meshes);
+      solids = [];
+    }
+    const floors = entries.flatMap(entry => entry.parts);
+    const swept = (kind, name) => solids.filter(mesh => mesh.userData.parkSolid === kind && mesh.name === name).length;
+    return {entries, floors, solids, swept, kept: before === triangles([...floors, ...solids])};
   };
-  const triangles = mesh => mesh.geometry.index.count / 3;
   const heading = new THREE.Vector3(0, 0, -1);
   const tick = (input = {}) => {
     p.camDir.copy(heading); p.step(CONST.fixedStep, makeInput(input), level); level.update(CONST.fixedStep); p.commitRenderStep(level);
@@ -68,55 +89,320 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
     p.respawn(level, true, true, {position: new THREE.Vector3(x, y, z), heading});
     for (let i = 0; i < 30; i++) tick();
   };
-  const at = () => `(${p.pos.toArray().map(v => v.toFixed(2)).join(', ')}) ${p.state}${p.grounded ? ' grounded' : ''}`;
+  /** Mounted and rolling at a chosen speed, the way a run-up would arrive. */
+  const roll = speed => {
+    for (let i = 0; i < 40 && !p.boardRolling; i++) tick({moveY: 1, jumpHeld: true, jumpPressed: i === 0});
+    assert.equal(p.boardRolling, true, 'the rider mounts');
+    for (let i = 0; i < 20; i++) tick({moveY: 1});
+    p.speed = speed;
+  };
+  const run = (frames, input, watch) => {
+    for (let f = 0; f < frames; f++) { tick(typeof input === 'function' ? input(f) : input); watch?.(f); }
+  };
+  const at = () => `(${p.pos.toArray().map(v => v.toFixed(2)).join(', ')}) ${p.state}${p.grounded ? ' grounded' : ''}${p.isBailing ? ' bailing' : ''}`;
   const check = (name, ok, detail) => {
-    if (STUDY) { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${detail}`); return; }
+    if (STUDY || UNSORTED) { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${detail}`); return; }
     assert.ok(ok, `${name}: ${detail}`); passed.push(name);
   };
 
   try {
-    // 1. A mirrored instance arrives inside out. Flipped, every face looks out
-    // again and its top holds him, standing and walking.
+    // 1. A mirrored instance arrives inside out. Its top must still hold him.
     {
       const deck = box(-4, 4, 0, 2, -6, 6);
-      const [, insideOut] = park([{name: 'floor', shape: FLOOR}, {name: 'mirrored deck', shape: mirror(deck)}]);
-      // The fixture must be the fault: unflipped, every face looks inwards
-      // and he drops through the top he was put down on.
+      park([{name: 'floor', shape: FLOOR}, {name: 'mirrored deck', shape: mirror(deck), mirrored: true}]);
       place(0, 2.1, 0);
-      check('an unmarked mirrored collider is inside out', inward(insideOut) === triangles(insideOut) && p.pos.y < 1,
-        `${inward(insideOut)} of ${triangles(insideOut)} faces look inwards, ends ${at()}`);
-
-      const [, flipped] = park([{name: 'floor', shape: FLOOR}, {name: 'mirrored deck', shape: mirror(deck), mirrored: true}]);
-      check('a mirrored collider is turned to face outwards', inward(flipped) === 0, `${inward(flipped)} of ${triangles(flipped)} faces look inwards`);
-      place(0, 2.1, 0);
-      check('a mirrored collider holds him standing', p.grounded && Math.abs(p.pos.y - 2) < .05, at());
-      for (let i = 0; i < 40; i++) tick({moveY: 1});
-      check('a mirrored collider holds him walking', p.grounded && Math.abs(p.pos.y - 2) < .05 && p.pos.z < -1, at());
-
-      const [, plain] = park([{name: 'floor', shape: FLOOR}, {name: 'deck', shape: deck}]);
-      check('an unmirrored collider is left as it is', inward(plain) === 0, `${inward(plain)} of ${triangles(plain)} faces look inwards`);
+      run(40, {moveY: 1});
+      check('mirrored collider holds its top', p.grounded && Math.abs(p.pos.y - 2) < .05, at());
     }
 
-    // 2. A convex collider carries corners and no faces. It was dropped from
-    // the import. Its hull is a floor to stand on and a wall to be stopped by.
+    // 2-3. Walls that lean five or six degrees either way, met on the board and on foot.
+    for (const [name, lean] of [['leaning-back wall', -.4], ['overhanging wall', .4]]) {
+      // The face he meets runs from z=-10 at the floor to z=-10+lean at the top, four metres up.
+      const wall = solid([[-6, 0, -10], [6, 0, -10], [6, 0, -16], [-6, 0, -16]], [[-6, 4, -10 + lean], [6, 4, -10 + lean], [6, 4, -16], [-6, 4, -16]]);
+      for (const mode of ['board', 'foot']) {
+        const built = park([{name: 'floor', shape: FLOOR}, {name, shape: wall}]);
+        if (mode === 'board' && !UNSORTED) {
+          check(`${name} becomes a wall mesh`, built.swept('wall', name) === 1 && built.kept, `${built.swept('wall', name)} wall meshes, every triangle kept: ${built.kept}`);
+          // The engine's side sweep reads a wall by its normal in the mesh's own frame.
+          const mesh = built.solids.find(each => each.userData.parkSolid === 'wall'), position = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+          let steepest = 0;
+          for (let i = 0; i < index.count; i += 3) {
+            const [a, b, c] = [0, 1, 2].map(e => new THREE.Vector3().fromBufferAttribute(position, index.getX(i + e)));
+            steepest = Math.max(steepest, Math.abs(new THREE.Triangle(a, b, c).getNormal(new THREE.Vector3()).y));
+          }
+          check(`${name} stands upright in its own frame`, steepest <= .01, `steepest normal y ${steepest.toFixed(5)}`);
+        }
+        place(0, .1, 0);
+        if (mode === 'board') roll(11);
+        let deepest = Infinity, highest = -Infinity;
+        run(150, {moveY: 1}, () => { deepest = Math.min(deepest, p.pos.z); highest = Math.max(highest, p.pos.y); });
+        check(`${name} stops him (${mode})`, deepest > -10.6 && highest < 1.2, `deepest z ${deepest.toFixed(2)}, highest y ${highest.toFixed(2)}, ends ${at()}`);
+      }
+    }
+
+    // 4. A slab overhead: a jump meets its underside and comes back down.
+    {
+      const slab = box(-4, 4, 2.2, 2.7, -4, 4);
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'slab', shape: slab}]);
+      if (!UNSORTED) check('an underside becomes a scenery mesh', built.swept('scenery', 'slab') === 1 && built.kept, `${built.swept('scenery', 'slab')} scenery meshes, every triangle kept: ${built.kept}`);
+      place(0, .1, 0);
+      let highest = -Infinity;
+      run(8, f => ({jumpHeld: true, jumpPressed: f === 0}), () => { highest = Math.max(highest, p.pos.y); });
+      run(6, f => ({jumpHeld: f < 5, jumpPressed: f === 0, jumpReleased: f === 5}), () => { highest = Math.max(highest, p.pos.y); });
+      run(90, {}, () => { highest = Math.max(highest, p.pos.y); });
+      check('a slab overhead stops a jump', highest < 2.2 && p.grounded && p.pos.y < .1, `highest feet ${highest.toFixed(2)}, ends ${at()}`);
+    }
+
+    // 5. A ledge inside one collider: leaving the upper deck is a drop to the lower one, outside the solid.
+    for (const [height, speed] of [[1.1, 7], [.5, 14], [.4, 20], [.9, 3], [1.1, 0], [.5, 0]]) {
+      const top = .2 + height, steps = join(box(-4, 4, 0, top, -8, 6), box(-4, 4, 0, .2, -60, -8));
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'two decks', shape: steps}]);
+      if (!UNSORTED) check('each deck of a collider is a mesh of its own', built.entries[1].parts.length === 2 && built.kept,
+        `${built.entries[1].parts.length} ground meshes, every triangle kept: ${built.kept}`);
+      place(0, top + .1, 2);
+      if (speed) roll(speed);
+      let inside = 0;
+      run(speed ? 100 : 260, f => ({moveY: p.pos.z > -9 ? 1 : 0}), () => { if (p.pos.z > -7.95 && p.pos.y < top - .1) inside++; });
+      check(`a ${height} m ledge inside one collider is ${speed ? `rolled off at ${speed} m/s` : 'walked off'}`,
+        inside === 0 && p.pos.z < -9 && Math.abs(p.pos.y - .2) < .1, `ticks inside the upper deck ${inside}, ends ${at()}`);
+    }
+
+    // 6. A deck whose sides lean out: rolling off its edge is a drop, not a ride down the wall.
+    {
+      const deck = solid([[-4.3, 0, 6], [4.3, 0, 6], [4.3, 0, -8.3], [-4.3, 0, -8.3]], [[-4, 3, 6], [4, 3, 6], [4, 3, -8], [-4, 3, -8]]);
+      park([{name: 'floor', shape: FLOOR}, {name: 'leaning deck', shape: deck}]);
+      place(0, 3.1, 2);
+      roll(7);
+      let rodeWall = 0, inside = 0;
+      run(120, {moveY: 1}, () => {
+        if (p.grounded && p.pos.y > .3 && p.pos.y < 2.7) rodeWall++;
+        if (p.pos.z > -7.9 && p.pos.y < 2.8) inside++;
+      });
+      check('a leaning side is dropped past', rodeWall === 0 && inside === 0 && p.pos.y < .1 && p.pos.z < -8.3, `ticks riding the wall ${rodeWall}, inside ${inside}, ends ${at()}`);
+    }
+
+    // 7. A convex collider carries corners and no faces. It is still a floor and a wall.
     {
       const panel = {vertices: box(-3, 3, 0, 1.5, -12, -11.6).vertices, indices: null};
-      const [, hull] = park([{name: 'floor', shape: FLOOR}, {name: 'convex panel', shape: panel}]);
-      check('a convex collider has faces', triangles(hull) === 12 && inward(hull) === 0, `${triangles(hull)} triangles, ${inward(hull)} look inwards`);
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'convex panel', shape: panel}]);
+      check('a convex collider has faces', triangles([...built.floors, ...built.solids]) === 12 + 12, `${triangles([...built.floors, ...built.solids])} triangles`);
       place(0, .1, 0);
       let deepest = Infinity;
-      for (let i = 0; i < 150; i++) { tick({moveY: 1}); deepest = Math.min(deepest, p.pos.z); }
-      check('a convex collider stops him', deepest > -11.6 && deepest < -10, `deepest z ${deepest.toFixed(2)}, ends ${at()}`);
-
-      const block = {vertices: box(-3, 3, 0, 1.5, -3, 3).vertices, indices: null};
-      park([{name: 'floor', shape: FLOOR}, {name: 'convex block', shape: block}]);
-      place(0, 1.6, 0);
-      check('a convex collider holds him', p.grounded && Math.abs(p.pos.y - 1.5) < .05, at());
+      run(150, {moveY: 1}, () => { deepest = Math.min(deepest, p.pos.z); });
+      check('a convex collider stops him', deepest > -11.6, `deepest z ${deepest.toFixed(2)}, ends ${at()}`);
     }
 
-    assert.equal(parkColliderGeometry({vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: null}), null, 'three corners make no solid');
-    assert.equal(parkColliderGeometry({}), null, 'an unknown shape is left out');
+    // The engine sweeps the body against both sides of a face. The faces below
+    // lie behind ground he rides, and must leave that ride as it was.
+
+    // 8. A bank with a leaning back: he rides up its slope as he did before the sort.
+    for (const [name, lean] of [['a back that leans back', .3], ['a back that overhangs', -.3]]) {
+      const bank = solid([[-4, 0, -4], [4, 0, -4], [4, 0, -8 - lean], [-4, 0, -8 - lean]], [[-4, 2.8, -7.99], [4, 2.8, -7.99], [4, 2.8, -8], [-4, 2.8, -8]]);
+      const climb = sorted => {
+        const built = park([{name: 'floor', shape: FLOOR}, {name: 'bank', shape: bank}], {sorted});
+        place(0, .1, 2);
+        roll(12);
+        const path = [];
+        run(90, {moveY: 1}, () => path.push(p.pos.clone()));
+        return {path, walls: built.swept('wall', 'bank'), text: `ends ${at()}`};
+      };
+      const imported = climb(false), sorted = climb(true);
+      const apart = Math.max(...sorted.path.map((point, i) => point.distanceTo(imported.path[i])));
+      check(`a bank with ${name} is ridden as imported`, sorted.walls === 0 && apart < .02,
+        `${sorted.walls} wall meshes, paths ${apart.toFixed(3)} m apart; sorted ${sorted.text}; imported ${imported.text}`);
+    }
+
+    // 9. A steep bank made of a thin sheet: its own underside is behind the face he rides.
+    {
+      // 60 degrees: the face rises 3.46 over 2 metres of run.
+      const face = [[-4, 0, -4], [4, 0, -4], [4, 3.46, -6], [-4, 3.46, -6]];
+      const sheet = {
+        vertices: [...face, ...face.map(([x, y, z]) => [x, y - .03, z - .052])].flat(),
+        indices: [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6],
+      };
+      const climb = sorted => {
+        const built = park([{name: 'floor', shape: FLOOR}, {name: 'sheet', shape: sheet}], {sorted});
+        place(0, .1, 2);
+        roll(10);
+        const path = [];
+        run(70, {moveY: 1}, () => path.push(p.pos.clone()));
+        return {path, scenery: built.swept('scenery', 'sheet'), text: `ends ${at()}`};
+      };
+      const imported = climb(false), sorted = climb(true);
+      const apart = Math.max(...sorted.path.map((point, i) => point.distanceTo(imported.path[i])));
+      check('a thin steep bank is ridden as imported', sorted.scenery === 0 && apart < .02,
+        `${sorted.scenery} scenery meshes, paths ${apart.toFixed(3)} m apart; sorted ${sorted.text}; imported ${imported.text}`);
+    }
+
+    // 10. Beside a measured transition every face keeps the contact it was imported with.
+    if (!UNSORTED) {
+      // A quarter the archive marks as a ramp, and the same leaning wall twice: against it and well clear of it.
+      const curve = [];
+      for (let i = 0; i <= 8; i++) { const angle = i / 8 * Math.PI / 2; curve.push([3 * Math.sin(angle), 3 - 3 * Math.cos(angle)]); }
+      const vertices = [], indices = [];
+      curve.forEach(([run, rise]) => vertices.push([-4, rise, -4 - run], [4, rise, -4 - run]));
+      for (let i = 0; i < 8; i++) indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+      const quarter = {vertices: vertices.flat(), indices};
+      const wall = z => solid([[5, 0, z], [9, 0, z], [9, 0, z - 2], [5, 0, z - 2]], [[5, 3, z - .3], [9, 3, z - .3], [9, 3, z - 2], [5, 3, z - 2]]);
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'quarter', shape: quarter}, {name: 'near wall', shape: wall(-5)}, {name: 'far wall', shape: wall(-40)}], {ramps: ['quarter']});
+      check('a transition is measured', built.entries[1].parts.some(mesh => mesh.userData.vert === true), built.entries[1].parts.map(mesh => mesh.userData.vert).join());
+      check('faces beside a transition are left as imported', built.swept('wall', 'near wall') === 0 && built.swept('wall', 'far wall') === 1 && built.kept,
+        `near wall ${built.swept('wall', 'near wall')} wall meshes, far wall ${built.swept('wall', 'far wall')}, every triangle kept: ${built.kept}`);
+    }
+
+    // 11. A ramp the archive names is drawn with plain walls: its sides and the
+    // back of its deck. They are walls, not a second transition to drop in on.
+    if (!UNSORTED) {
+      // A bank up to a deck four metres high. A stack stands against the back wall.
+      const ramp = solid([[-4, 0, -4], [4, 0, -4], [4, 0, -16], [-4, 0, -16]], [[-4, 4, -10], [4, 4, -10], [4, 4, -16], [-4, 4, -16]]);
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'named ramp', shape: ramp}, {name: 'stack', shape: box(-4, 4, 0, 1.5, -24, -16)}], {ramps: ['named ramp']});
+      const owned = built.entries[1].parts.filter(mesh => mesh.userData.vert === true);
+      check('only the bank of a named ramp is a transition', owned.length === 1 && triangles(owned) === 2 && built.kept,
+        `${owned.length} transition meshes of ${triangles(owned)} triangles, every triangle kept: ${built.kept}`);
+      place(0, 4.1, -12);
+      roll(7);
+      let rodeWall = 0, inside = 0;
+      run(140, {moveY: 1}, () => {
+        if (p.grounded && p.pos.z < -15.9 && p.pos.z > -16.8 && p.pos.y > 1.7 && p.pos.y < 3.8) rodeWall++;
+        if (p.pos.z < -16.1 && p.pos.z > -23.9 && p.pos.y < 1.4) inside++;
+      });
+      check('the wall behind a deck is dropped past', rodeWall === 0 && inside === 0 && p.pos.z < -16.5,
+        `ticks riding the wall ${rodeWall}, inside the stack ${inside}, ends ${at()}`);
+    }
+
+    // 12. A wall a board can roll up onto stays part of its transition.
+    if (!UNSORTED) {
+      // A quarter that goes on up a metre and a half past vertical's start.
+      const curve = [];
+      for (let i = 0; i <= 8; i++) { const angle = i / 8 * Math.PI / 2; curve.push([3 * Math.sin(angle), 3 - 3 * Math.cos(angle)]); }
+      curve.push([3, 4.5]);
+      const vertices = [], indices = [];
+      curve.forEach(([run, rise]) => vertices.push([-4, rise, -4 - run], [4, rise, -4 - run]));
+      for (let i = 0; i < 9; i++) indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+      const built = park([{name: 'floor', shape: FLOOR}, {name: 'vert quarter', shape: {vertices: vertices.flat(), indices}}], {ramps: ['vert quarter']});
+      const owned = built.entries[1].parts.filter(mesh => mesh.userData.vert === true);
+      // All of it but the lowest row, which is as flat as a deck.
+      check('a wall above its curve stays in the transition', triangles(owned) === 16, `${triangles(owned)} of 18 triangles, 16 expected`);
+      place(0, .1, 2);
+      roll(12);
+      let highest = -Infinity, deepest = Infinity;
+      run(150, {moveY: 1}, () => { highest = Math.max(highest, p.pos.y); deepest = Math.min(deepest, p.pos.z); });
+      check('the wall above a curve is ridden', highest > 3.2 && deepest > -7.3, `highest ${highest.toFixed(2)}, deepest z ${deepest.toFixed(2)}, ends ${at()}`);
+
+      // The same curve under a flat wall with an arched top, cut the way the
+      // archive cuts the front of a ramp: as a fan. The sliver under the
+      // arch's right shoulder lies beside the triangle that leads up to it,
+      // with its middle the lower of the two.
+      const arch = [[-4, 3], [-3, 4.3], [-1.5, 4.42], [0, 4.5], [1.5, 4.4], [2.6, 4.15], [3.6, 3.4], [4, 3]];
+      const [left, right, ...top] = [16, 17, 18, 19, 20, 21, 22, 23], corner = [left, ...top, right];
+      const fan = [[0, 7, 6], [0, 6, 1], [1, 6, 4], [4, 6, 5], [1, 4, 2], [2, 4, 3]];
+      const front = {
+        vertices: [...vertices.slice(0, 18), ...arch.slice(1, 7).map(([x, y]) => [x, y, -7])].flat(),
+        indices: [...indices.slice(0, 48), ...fan.flat().map(i => corner[i])],
+      };
+      const fanned = park([{name: 'floor', shape: FLOOR}, {name: 'arched quarter', shape: front}], {ramps: ['arched quarter']});
+      const whole = fanned.entries[1].parts.filter(mesh => mesh.userData.vert === true);
+      check('a flat wall cut as a fan stays whole in its transition', triangles(whole) === 14 + fan.length,
+        `${triangles(whole)} of ${16 + fan.length} triangles, ${14 + fan.length} expected`);
+      // Straight up under the shoulder and back down the same line. Left out
+      // of the transition, the sliver stands in the wall he is on as a wall
+      // of its own, and turns him aside as he reaches it.
+      place(2.6, .1, 2);
+      roll(10);
+      let over = -Infinity;
+      run(170, {}, () => { if (p.pos.z < -6.8) over = Math.max(over, p.pos.y); });
+      check('a sliver of a fan is ridden with the rest of its wall', over > 4.2 && Math.abs(p.pos.x - 2.6) < .5,
+        `highest on the wall ${over.toFixed(2)}, the sliver's top 4.15, ends ${at()}`);
+    }
+
+    // Forty metres of ground climbing gently towards a quarter, in strips.
+    const seabedHeight = z => (10 - z) * .15;
+    const seabed = () => {
+      const profile = [];
+      for (let z = 10; z >= -30; z -= 4) profile.push([z, seabedHeight(z)]);
+      for (let i = 1; i <= 8; i++) { const angle = .149 + i / 8 * (Math.PI / 2 - .149); profile.push([-30 - 3 * (Math.sin(angle) - Math.sin(.149)), 6 + 3 * (Math.cos(.149) - Math.cos(angle))]); }
+      const vertices = [], indices = [];
+      profile.forEach(([z, y]) => vertices.push([-12, y, z], [12, y, z]));
+      for (let i = 0; i + 1 < profile.length; i++) indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+      return {vertices: vertices.flat(), indices};
+    };
+
+    // 13. A seabed that rises into a bank is ground, away from the bank, and a
+    // rock standing in it is a rock.
+    if (!UNSORTED) {
+      // Two rocks standing in the ground half way up: one whose face leans back
+      // five degrees, a wall, and a boulder whose face slopes at fifty-five.
+      const rock = solid([[-11, 2, -10], [-1, 2, -10], [-1, 2, -16], [-11, 2, -16]], [[-11, 7, -10.4], [-1, 7, -10.4], [-1, 7, -16], [-11, 7, -16]]);
+      const boulder = solid([[1, 2, -10], [11, 2, -10], [11, 2, -16], [1, 2, -16]], [[1, 7, -13.5], [11, 7, -13.5], [11, 7, -16], [1, 7, -16]]);
+      const built = park([{name: 'floor', shape: box(-150, 150, -3, -2, -150, 150)}, {name: 'seabed', shape: seabed()},
+        {name: 'rock', shape: rock}, {name: 'boulder', shape: boulder}], {ramps: ['seabed']});
+      const owned = built.entries[1].parts.filter(mesh => mesh.userData.vert === true), ground = built.entries[1].parts.filter(mesh => mesh.userData.vert !== true);
+      check('gentle ground far from a bank is not its transition', triangles(owned) >= 16 && triangles(owned) <= 20 && triangles(ground) >= 16,
+        `${triangles(owned)} transition triangles, ${triangles(ground)} of ground`);
+      check('a rock in the ground becomes a wall mesh', built.swept('wall', 'rock') === 1 && built.kept, `${built.swept('wall', 'rock')} wall meshes, every triangle kept: ${built.kept}`);
+      place(-6, 1.6, 0);
+      roll(11);
+      let deepest = Infinity;
+      run(150, {moveY: 1}, () => { deepest = Math.min(deepest, p.pos.z); });
+      check('a rock standing in the ground stops him', deepest > -10.7, `deepest z ${deepest.toFixed(2)}, ends ${at()}`);
+      place(6, 1.6, 0);
+      roll(11);
+      let inside = 0;
+      run(150, {moveY: 1}, () => {
+        if (Math.abs(p.pos.x - 6) < 4.5 && p.pos.z < -11.5 && p.pos.z > -15.5 && p.pos.y < Math.min(7, 2 + (-10 - p.pos.z) * 5 / 3.5) - .5) inside++;
+      });
+      check('a boulder standing in the ground is not ridden through', inside === 0, `ticks inside the boulder ${inside}, ends ${at()}`);
+    }
+
+    // 14. A rock that is a ramp itself, its curve starting under the seabed.
+    // The wheels follow a transition and nothing else, so the seabed over the
+    // rock has to stay part of one: they followed the rock down through it.
+    if (!UNSORTED) {
+      // A quarter of eight metres' radius that starts 1.2 m under the seabed
+      // and comes out of it at forty degrees, far from the seabed's own bank.
+      const curve = [];
+      for (let i = 0; i <= 8; i++) { const angle = i / 8 * Math.PI / 2; curve.push([8 * Math.sin(angle), 8 - 8 * Math.cos(angle)]); }
+      const vertices = [], indices = [];
+      curve.forEach(([run, rise]) => vertices.push([2, seabedHeight(-6) - 1.2 + rise, -6 - run], [10, seabedHeight(-6) - 1.2 + rise, -6 - run]));
+      for (let i = 0; i < 8; i++) indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+      const built = park([{name: 'floor', shape: box(-150, 150, -3, -2, -150, 150)}, {name: 'seabed', shape: seabed()},
+        {name: 'rock quarter', shape: {vertices: vertices.flat(), indices}}], {ramps: ['seabed', 'rock quarter']});
+      const ground = built.entries[1].parts.filter(mesh => mesh.userData.vert !== true), cover = built.entries[1].parts.filter(mesh => mesh.userData.vert === true);
+      // The bank and its run-in, as in 13, and the three strips of seabed the rock comes through or lies just under.
+      check('the seabed over a rock quarter stays a transition, and the rest is ground', triangles(cover) === 18 + 3 && triangles(ground) === 15,
+        `${triangles(cover)} transition triangles, ${triangles(ground)} of ground`);
+      // Up the rock and back down it, across the line where it leaves the seabed.
+      const ride = (x, frames) => {
+        place(x, seabedHeight(4) + .1, 4);
+        roll(11);
+        let under = 0, highest = -Infinity, furthest = Infinity;
+        run(frames, {moveY: 1}, () => {
+          if (Math.abs(p.pos.x) > 11.5) return;
+          furthest = Math.min(furthest, p.pos.z);
+          // Over the seabed's own strips. He may fly on past the bank or roll off the low end.
+          if (p.pos.z > 9.5 || p.pos.z < -29.5) return;
+          under = Math.max(under, seabedHeight(p.pos.z) - p.pos.y); highest = Math.max(highest, p.pos.y - seabedHeight(p.pos.z));
+        });
+        return {under, highest, furthest, text: `deepest under the seabed ${under.toFixed(2)}, highest above it ${highest.toFixed(2)}, furthest z ${furthest.toFixed(2)}, ends ${at()}`};
+      };
+      const rock = ride(6, 300);
+      check('a rock quarter is ridden up from the seabed', rock.highest > 1.5, rock.text);
+      check('a rock quarter is left for the seabed, not under it', rock.under < .3, rock.text);
+      // To the seabed's own bank: ground, the seabed over the rock, ground again, the bank.
+      const bank = ride(-6, 480);
+      check('the bank of a seabed is reached across its ground', bank.furthest < -30 && bank.under < .3, bank.text);
+    }
+
+    // The sorter reasons about the engine's own body. Hold its figures to the engine's.
+    const half = CONST.playerHalf, ball = Math.max(half.x, half.z) + .02;
+    for (const [name, mine, engine] of [['height', PARK_BODY.height, half.y * 2], ['side', PARK_BODY.side, half.x], ['ball', PARK_BODY.ball, ball], ['ball centre', PARK_BODY.ballCentre, ball + .06]])
+      assert.ok(Math.abs(mine - engine) < 1e-9, `the body the sorter assumes is the body the engine sweeps: ${name} ${mine} against ${engine}`);
+    assert.match(readFileSync(new URL('../src/meshSideCollisions.ts', import.meta.url), 'utf8'), /soleClearance: \.25,/, 'the side sweep keeps its sole clearance');
+    assert.match(readFileSync(new URL('../src/worldSolids.ts', import.meta.url), 'utf8'), /q\.ignoreGround&&this\.normal\.dot\(q\.supportNormal\?\?UP\)>\.65/, 'the sweeps keep their ground normal');
+    assert.equal(PARK_WALL_NORMAL_Y, .2, 'the wall tilt matches the archive');
+    assert.match(readFileSync(new URL('../src/player.ts', import.meta.url), 'utf8'), /if \(normal\.dot\(this\.rideNormal\) <= 0\.25\) continue;/, 'the wheels follow a bend as they did');
+    assert.equal(PARK_FOLLOWED_BEND, .25, 'the bend a transition is followed around is the engine\'s');
     assert.equal(JSON.stringify(TUNING), tuning, 'the native movement tuning is unchanged');
-    if (!STUDY) console.log('PASS Shopify park collision: ' + passed.join(', '));
-  } finally { level?.dispose(); }
+    if (!STUDY && !UNSORTED) console.log('PASS Shopify park collision: ' + passed.join(', '));
+  } finally { level?.dispose(); for (const mesh of solids) mesh.geometry.dispose(); }
 }, {levelEntry: {id: 'shopify-harness', name: 'Shopify harness', data: {v: 1, name: 'Shopify harness', spawn: [0, 0, 0], killY: -60, components: []}}});

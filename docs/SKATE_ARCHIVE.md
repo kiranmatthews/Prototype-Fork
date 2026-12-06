@@ -211,7 +211,19 @@ through it: most of the mall floor, the server roof hip and three kickers
 among eleven Beach colliders. The archive marks a mirrored collider and the
 import turns its faces outwards (`src/shopifySkate/parkColliders.ts`).
 Convex colliders carry corners and no faces, and are imported as their hull.
-Leaning walls and thin sheets are not yet solid to him.
+
+An imported collider is one mesh. BoneMan stands on a mesh's faces and is
+stopped by the ones that are upright in the mesh's own frame, so a wall that
+leaned, an overhang and the underside of a deck stopped nothing, and a step
+down a ledge inside one collider was followed as a seam. `sortParkFaces`
+sorts the faces of every fixed collider by what they are to a body. Leaning
+walls go to the side sweep, in meshes turned until they stand upright.
+Undersides, and leaning shapes too broken up to be a wall, go to the scenery
+sweep. Decks of one collider with a ledge between them become separate
+meshes. Faces within a body's reach of a transition's slope keep the contact
+they were imported with, so a wall at the foot of a rock that is itself a
+transition is still not solid, and neither is a thin sheet met from below.
+
 Rails and copings come from
 its authored paths, with the simulation's Z-axis conversion applied once. The
 board uses Shopify's centre and four wheel probes to find the slope under it.
@@ -223,6 +235,17 @@ adapter also identifies continuous rising transitions by measuring their
 collision triangles across material boundaries. A lip needs a board-width
 run-in and a real upper edge. The resulting wall and rim supply the native
 vert, stall and walk-up rules on bowls, quarterpipes, spines and rock faces.
+On a transition the wheels follow its next face and nothing else, so what
+counts as one is kept narrow (`mapPark` in `src/shopifySkate/parkGeometry.ts`).
+A wall belongs to a transition only where a board can roll up onto it from a
+face below: the plain walls a named bowl is drawn with each offered a drop-in
+and a ride down through whatever stood against them. Which of two triangles
+in one flat wall is the lower is read from the edge they share: the archive
+cuts the front of a ramp as a fan, and a sliver left out of the wall it lies
+in turned him aside as he dropped in. Gentle ground belongs to
+one within 4 m of its slopes, and where a transition comes through it or lies
+just under it: the Atlantis seabed was measured as one transition, and the
+rocks standing in it were ridden through.
 Ordinary walls use their swept triangle normal for wallrides and timed plants.
 Switching skaters preserves Shopify's current checkpoint, including when the
 switch happens in midair; Share/R can return BoneMan to that supported spawn.

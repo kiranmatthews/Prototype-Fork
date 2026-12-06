@@ -15,8 +15,8 @@ import {boardNormalSamplers} from '../meshContactNormal';
 export {installTrickControls} from './trickControls';
 import {ParkCamera} from './camera';
 import {ParkSurfaceIndex} from '../parkSurfaceIndex';
-import {mapParkTransitions} from './parkGeometry';
-import {parkColliderGeometry,parkColliderMesh} from './parkColliders';
+import {mapPark} from './parkGeometry';
+import {parkColliderGeometry,parkColliderMesh,sortParkFaces,type ParkCollider} from './parkColliders';
 import {MeshCopings} from '../meshCopings';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {ParkRiderPose} from './riderPose';
@@ -33,6 +33,56 @@ const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
 // actual transition assets, not their adjacent handrails, fences or boosters.
 const legacyTransition = /^(?:PoolTransition|plaza pool|docks_pool|(?:dock|spiral|logistics|mall_roof|server_torus|toilet|server_roof)_bowl|receipt_side_ramp|wavy_ramp)(?:\.\d+)?$/i;
+
+/** Hand an imported park to the level. Each kind of face goes to the engine
+ * system that owns that contact: ground and upright walls to the collision
+ * surfaces, leaning walls to the side sweep, undersides and the leaning faces
+ * of broken-up shapes to the scenery sweep.
+ * Chest rays and copings still see every triangle. Returns the meshes the
+ * level does not own, for the caller to dispose of. */
+export function adoptPark(level: Level, colliders: Iterable<ParkCollider>, rails: Rail[], copings: THREE.Vector3[][]): THREE.Mesh[] {
+  const list=[...colliders];
+  const {walls,scenery}=sortParkFaces(list);
+  const surfaces=list.flatMap(collider=>collider.parts),solids=[...walls,...scenery];
+  for(const mesh of [...surfaces,...solids]){
+    computeBoundsTree.call(mesh.geometry);
+    mesh.raycast=acceleratedRaycast;
+  }
+  level.addCollisionSurfaces(surfaces,rails);
+  for(const wall of walls)level.meshSideCollisions.add(wall,()=>true);
+  for(const mesh of scenery)level.carlisleScenery.addMesh(mesh);
+  const faces=[...surfaces,...solids];
+  level.parkSurfaces=new ParkSurfaceIndex(faces);
+  level.meshCopings=new MeshCopings(copings,faces);
+  return solids;
+}
+
+/** Enlarge a park from its own metres into rider space: each collider part
+ * about the world's origin, and each coping line with it. Parts cut from one
+ * collider share their vertices. */
+export function enlargePark(colliders: Iterable<ParkCollider>, lines: Iterable<THREE.Vector3[]>): void {
+  const enlarged=new Set<object>();
+  for(const {parts} of colliders)for(const mesh of parts){
+    const vertices=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    if(!enlarged.has(vertices)){
+      enlarged.add(vertices);
+      const array=vertices.array as Float32Array;
+      for(let i=0;i<array.length;i++)array[i]*=PARK_SCALE;
+      vertices.needsUpdate=true;
+    }
+    mesh.geometry.boundingBox=null;mesh.geometry.boundingSphere=null;
+    mesh.position.multiplyScalar(PARK_SCALE);mesh.updateMatrixWorld(true);
+  }
+  for(const line of lines)for(const point of line)
+    if(!enlarged.has(point)){enlarged.add(point);point.multiplyScalar(PARK_SCALE);}
+}
+
+/** Give a measured transition the engine's vert ownership, with the rims a
+ * board can leave it by, hang from and stall on. */
+export function ownTransition(mesh: THREE.Mesh, rims: THREE.Vector3[][]): void {
+  Object.assign(mesh.userData,{vert:true,authoredVertMesh:true,pipeTransition:true,
+    copingHang:!!rims.length,hangLock:!!rims.length,vertCopings:rims,authoredLipStalls:!!rims.length});
+}
 
 export async function createBoneMan(host: ShopifyHost, motion: Promise<MotionData> = loadMotionData()): Promise<BoneManRuntime> {
   // Only this entry's Three singleton uses the modifier; the archived
@@ -76,6 +126,8 @@ export class BoneManRuntime {
   readonly cameraRotation = new THREE.Quaternion();
   private levelId = '';
   private colliders = new Map<number,ImportedCollider>();
+  /** Walls and undersides the level sweeps without owning their meshes. */
+  private solids: THREE.Mesh[] = [];
   private sourceRailVersion = '';
   private convertedRails: {source:any;rail:Rail}[] = [];
   private spawn = new THREE.Vector3();
@@ -135,7 +187,8 @@ export class BoneManRuntime {
     }
     this.levelId=this.host.level();
     this.level.dispose();
-    this.colliders.clear();this.convertedRails=[];
+    for(const mesh of this.solids)mesh.geometry.dispose();
+    this.solids=[];this.colliders.clear();this.convertedRails=[];
     this.level=this.makeLevel();
     this.level.setRunModesEnabled(false);
     this.level.killY=-60*PARK_SCALE;
@@ -184,49 +237,25 @@ export class BoneManRuntime {
     const fixedPaths=copings.filter((_,i)=>!copingSources[i].step);
     const pathBounds=copings.map(line=>new THREE.Box3().setFromPoints(line));
     const generated=new Set<THREE.Vector3[]>();
-    for(const group of groups.values()){
-      const hinted=group.some(m=>entries.get(m)!.collider.userData?.boneManRamp || legacyTransition.test(m.name));
-      for(const {mesh,source,paths} of mapParkTransitions(group,hinted)){
-        const owner=entries.get(source)!;
-        if(owner.mesh!==mesh)owner.parts.push(mesh);
-        const bounds=new THREE.Box3().setFromObject(mesh).expandByScalar(2);
-        const nearby=copings.filter((_,i)=>bounds.intersectsBox(pathBounds[i]));
-        const lines=owner.moving?nearby:[...nearby,...paths];
-        if(!owner.moving)for(const path of paths)generated.add(path);
-        Object.assign(mesh.userData,{vert:true,authoredVertMesh:true,pipeTransition:true,
-          copingHang:!!lines.length,hangLock:!!lines.length,vertCopings:lines,authoredLipStalls:!!lines.length});
-      }
+    const measured=[...groups.values()].map(meshes=>({meshes,
+      hinted:meshes.some(m=>entries.get(m)!.collider.userData?.boneManRamp || legacyTransition.test(m.name))}));
+    for(const {mesh,source,paths} of mapPark(measured)){
+      const owner=entries.get(source)!;
+      if(owner.mesh!==mesh)owner.parts.push(mesh);
+      const bounds=new THREE.Box3().setFromObject(mesh).expandByScalar(2);
+      const nearby=copings.filter((_,i)=>bounds.intersectsBox(pathBounds[i]));
+      const lines=owner.moving?nearby:[...nearby,...paths];
+      if(!owner.moving)for(const path of paths)generated.add(path);
+      ownTransition(mesh,lines);
     }
-    // Everything above measured the park in its own metres. Enlarge it into
-    // rider space: each collider part about the world's origin, and each
-    // coping line with it. Parts cut from one collider share their vertices.
-    const enlarged=new Set<object>();
-    for(const {parts} of this.colliders.values())for(const mesh of parts){
-      const vertices=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      if(!enlarged.has(vertices)){
-        enlarged.add(vertices);
-        const array=vertices.array as Float32Array;
-        for(let i=0;i<array.length;i++)array[i]*=PARK_SCALE;
-        vertices.needsUpdate=true;
-      }
-      mesh.geometry.boundingBox=null;mesh.geometry.boundingSphere=null;
-      mesh.position.multiplyScalar(PARK_SCALE);mesh.updateMatrixWorld(true);
-    }
-    for(const line of [...copings,...generated])for(const point of line)
-      if(!enlarged.has(point)){enlarged.add(point);point.multiplyScalar(PARK_SCALE);}
-    const surfaces:THREE.Mesh[]=[];
+    // Everything above measured the park in its own metres.
+    enlargePark(this.colliders.values(),[...copings,...generated]);
+    this.solids=adoptPark(this.level,this.colliders.values(),this.convertedRails.map(value=>value.rail),[...fixedPaths,...generated]);
     const parkPoint=new THREE.Vector3();
-    for(const {collider,parts} of this.colliders.values())for(const mesh of parts){
-      computeBoundsTree.call(mesh.geometry);
-      mesh.raycast=acceleratedRaycast;
-      // Shopify's wheel rays read its own colliders, at the park's scale.
+    // Shopify's wheel rays read its own colliders, at the park's scale.
+    for(const {collider,parts} of this.colliders.values())for(const mesh of parts)
       boardNormalSamplers.set(mesh,(point,face,heading)=>
         sampleWheels(parkPoint.copy(point).multiplyScalar(RIDER_SCALE),face,heading,collider.handle));
-      surfaces.push(mesh);
-    }
-    this.level.addCollisionSurfaces(surfaces,this.convertedRails.map(value=>value.rail));
-    this.level.parkSurfaces=new ParkSurfaceIndex(surfaces);
-    this.level.meshCopings=new MeshCopings([...fixedPaths,...generated],surfaces);
     // A short native fruit line at the actual park entrance makes the local
     // inventory usable on both maps. Keep its feet on the spawn's own storey.
     const marker=sim.marker;
@@ -241,7 +270,7 @@ export class BoneManRuntime {
         const line:THREE.Vector3[]=[];let y=start.y;
         for(let step=1;step<=10;step++){
           const point=start.clone().addScaledVector(direction,1.25*step);
-          const nearby=this.level.parkSurfaces.nearby(point.x,point.z);
+          const nearby=this.level.parkSurfaces!.nearby(point.x,point.z);
           ray.set(point.clone().addScaledVector(direction,-1.25).setY(y+.75),direction);ray.far=1.25;
           if(ray.intersectObjects(nearby,false).length)break;
           ray.set(point.setY(y+1),down);ray.far=step===1?4:1.7;
