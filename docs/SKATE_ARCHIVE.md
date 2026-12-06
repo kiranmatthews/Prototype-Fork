@@ -69,6 +69,25 @@ Square press can release the grab into a buffered flip, and a Circle press
 near the catch can queue the next grab. **Movement controls** lists the flip,
 grab, grind and SPECIAL recipes from the player's own catalogue.
 
+Saved to an iPhone's Home Screen, the page draws behind the status bar and
+camera. iOS can still tell such an app about a viewport that stops short of
+the screen's far edge, and it paints nothing in the strip beyond. The main game
+meets this at the bottom of an upright phone; the skate page met it on the
+right of an iPhone Duo held on its side. `public/skate/screen-fill.js` compares
+the viewport with the screen and sizes the game past the viewport to the
+screen's edge, on either axis, when the gap is no deeper than the safe areas on
+that axis. A page the system keeps clear of the status bar has the same gap
+with no safe area beside it, and keeps its size. The HUD, the controls panel
+and the diamond stay inside the reported viewport, clear of a status rail on
+either side. Add `&screeninfo` to the address to print what the device reports
+about its viewport, screen and safe areas.
+
+The diamond measures its buttons again each time a finger lands, and whenever
+it or the safe areas move under a held thumb, so the buttons answer where they
+are drawn after the phone is turned, unfolded or flipped end for end. The safe
+areas reach the page a moment after the resize event, and a rail that changes
+sides fires none.
+
 Approach a bowl from the deck on foot or at a slow roll to set the tail on
 the coping. Centre the stick, then press into the bowl or tap Cross to tip
 in. Press away to back out. At medium speed the rider checks his speed and
@@ -202,7 +221,9 @@ controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons an
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
 selects one case (`controller`, `rolling`, `tricks`, `park-beach`, `park-atlantis`,
-`atlantis`, `mobile`, or `root`). The park cases exercise camera swing and
+`atlantis`, `mobile`, or `root`). The mobile case ends by turning the phone,
+moving a status rail from one side to the other and reporting a viewport
+narrower than the screen, tapping every button where it is drawn. The park cases exercise camera swing and
 landing, wallride charging and facing, early and late wall plants, on-foot
 vert outcomes, ledge traversal and the fruit and lives HUD.
 The tricks case rides a real Beach vert for every directional flip, grab

@@ -1,23 +1,26 @@
-#boneman-hud{--bm-icon:clamp(40px,7.8vh,76px);--bm-edge:clamp(12px,2.8vw,42px);--bm-top:max(18px,env(safe-area-inset-top));position:fixed;inset:0;z-index:820;pointer-events:none;overflow:hidden}
+#boneman-hud{--bm-icon:clamp(40px,7.8vh,76px);--bm-edge:clamp(12px,2.8vw,42px);--bm-top:max(18px,env(safe-area-inset-top));
+ --bm-left:max(var(--bm-edge),calc(env(safe-area-inset-left,0px) + 8px));--bm-right:max(var(--bm-edge),calc(env(safe-area-inset-right,0px) + 8px - var(--skate-over-x,0px)));
+ position:fixed;inset:0;z-index:820;pointer-events:none;overflow:hidden}
 #boneman-hud[hidden]{display:none!important}
 #boneman-hud canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #boneman-hud>span{position:absolute;pointer-events:none}
 .bm-hud-fruit,.bm-hud-life-face{width:var(--bm-icon);height:var(--bm-icon);top:var(--bm-top)}
-.bm-hud-fruit{left:var(--bm-edge);background-size:3200% 100%;animation:bm-fruit-turn 10.472s steps(32,end) infinite}
+.bm-hud-fruit{left:var(--bm-left);background-size:3200% 100%;animation:bm-fruit-turn 10.472s steps(32,end) infinite}
 @keyframes bm-fruit-turn{from{background-position-x:0%}to{background-position-x:103.2258%}}
 .bm-hud-fruit-value,.bm-hud-life-value,.bm-hud-score{width:min(140px,24vw);height:var(--bm-icon);top:var(--bm-top)}
-.bm-hud-fruit-value{left:calc(var(--bm-edge) + var(--bm-icon))}
-.bm-hud-life-face{right:calc(var(--bm-edge) + 100px)}
-.bm-hud-life-value{right:calc(var(--bm-edge) + 104px + var(--bm-icon))}
-.bm-hud-score{right:calc(var(--bm-edge) + 100px);top:calc(var(--bm-top) + var(--bm-icon) + 26px);height:clamp(24px,4vh,42px)}
-.bm-hud-trick-line,.bm-hud-trick-total{left:3%;width:94%;height:clamp(28px,5vh,54px);bottom:max(66px,10vh)}
+.bm-hud-fruit-value{left:calc(var(--bm-left) + var(--bm-icon))}
+.bm-hud-life-face{right:calc(var(--bm-right) + 100px)}
+.bm-hud-life-value{right:calc(var(--bm-right) + 104px + var(--bm-icon))}
+.bm-hud-score{right:calc(var(--bm-right) + 100px);top:calc(var(--bm-top) + var(--bm-icon) + 26px);height:clamp(24px,4vh,42px)}
+.bm-hud-trick-line,.bm-hud-trick-total{left:max(3%,env(safe-area-inset-left,0px));right:max(3%,calc(env(safe-area-inset-right,0px) - var(--skate-over-x,0px)));height:clamp(28px,5vh,54px);bottom:max(66px,10vh)}
 .bm-hud-trick-total{bottom:max(24px,4vh)}
 #boneman-hud #boneman-trick,.bm-hud-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (pointer:coarse),(any-pointer:coarse){
  #boneman-hud{--bm-top:max(83px,calc(env(safe-area-inset-top) + 70px));--bm-icon:clamp(35px,8vmin,56px)}
- .bm-hud-life-face{left:clamp(134px,37vw,190px);right:auto}
- .bm-hud-life-value{left:calc(clamp(134px,37vw,190px) - 50px);right:auto;width:46px}
- .bm-hud-score{left:var(--bm-edge);right:auto;width:calc(2 * var(--bm-icon) + 22px)}
+ #boneman-hud{--bm-life:calc(var(--bm-left) - var(--bm-edge) + clamp(134px,37vw,190px))}
+ .bm-hud-life-face{left:var(--bm-life);right:auto}
+ .bm-hud-life-value{left:calc(var(--bm-life) - 50px);right:auto;width:46px}
+ .bm-hud-score{left:var(--bm-left);right:auto;width:calc(2 * var(--bm-icon) + 22px)}
  .bm-hud-trick-line{bottom:calc(min(40dvh,176px) + 66px)}
  .bm-hud-trick-total{bottom:calc(min(40dvh,176px) + 30px)}
 }

@@ -68,7 +68,7 @@ export function installParkHud(player:Player){
       const cap=Math.min(size.width,size.height)*.052,cell=flying.naturalHeight,source=Math.floor(now*.00305)%32;
       for(let i=0;i<flights.length;i+=2)ctx.drawImage(flying,source*cell,0,cell,cell,flights[i]*size.width-cap/2,flights[i+1]*size.height-cap/2,cap,cap);
     };
-    const state=[flights.join(','),w,h,reading,spoken,lastTotal,meter?.bal,player.specialMeter,player.state==='gameover',surface.diagnostics.rooAtlasReady,surface.diagnostics.lifeFaceReady,surface.diagnostics.rooFontReady].join('|');
+    const state=[flights.join(','),w,h,fruit.offsetLeft,lifeFace.offsetLeft,score.offsetLeft,reading,spoken,lastTotal,meter?.bal,player.specialMeter,player.state==='gameover',surface.diagnostics.rooAtlasReady,surface.diagnostics.lifeFaceReady,surface.diagnostics.rooFontReady].join('|');
     if(state!==lastState||(player.specialReady&&now-lastPaint>50)){
       surface.draw({width:w,height:h},frame);lastPaint=now;lastState=state;
     }

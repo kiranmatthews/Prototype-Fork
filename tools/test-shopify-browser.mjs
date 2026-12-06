@@ -243,6 +243,58 @@ await run('mobile',base+'skate/?webgl=true&player=boneman',async(page,wait)=>{
    return centre.z>-1&&centre.z<1&&Math.abs(centre.x)<.92&&Math.abs(centre.y)<.92;
  });
  console.log('One thumb rolled Cross into Square and kickflipped the board');
+ // A turned phone moves the diamond, and its safe areas arrive after the
+ // resize event: a status rail appears beside it, then changes sides. Every
+ // button must answer where it is drawn, and a held thumb must follow it.
+ const rail=async insets=>{
+  try{await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});}
+  catch{await page.evaluate(right=>{let style=document.querySelector('#test-rail');if(!style){style=document.createElement('style');style.id='test-rail';document.head.append(style);}
+   style.textContent=`#boneman-touch{right:${right}px!important}`;},Math.max(16,insets.right+8));}
+  await page.waitForTimeout(400);
+ };
+ const centre=async action=>{const box=await page.locator(`#boneman-touch [data-action=${action}]`).boundingBox();return {x:box.x+box.width/2,y:box.y+box.height/2};};
+ const held=(action,timeout=10000)=>page.waitForFunction(action=>shopifyBoneMan.controls.input[action+'Held'],action,{timeout});
+ const answers=async label=>{
+  for(const action of ['jump','grab','spin','grind']){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await centre(action)]});
+   await held(action).catch(()=>{throw new Error(`${label}: ${action} did not answer where it is drawn`);});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await wait(action=>!shopifyBoneMan.controls.input[action+'Held'],action);
+  }
+ };
+ await page.setViewportSize({width:844,height:390});await page.waitForTimeout(400);await answers('Turned on its side');
+ await rail({top:0,left:0,bottom:21,right:84});await answers('Rail on the right');
+ assert.ok(await page.evaluate(()=>document.querySelector('#boneman-touch').getBoundingClientRect().right<=innerWidth-84),'the diamond stays clear of the rail');
+ await rail({top:0,left:84,bottom:21,right:0});await answers('Rail on the left');
+ assert.ok(await page.evaluate(()=>document.querySelector('#boneman-hud .bm-hud-fruit').getBoundingClientRect().left>=84),'the HUD stays clear of the rail');
+ assert.deepEqual(await page.evaluate(()=>{const r=document.querySelector('#root').getBoundingClientRect();return [r.left,r.top,r.width,r.height];}),[0,0,844,390],'the page reaches every edge');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:9,...await centre('jump')}]});await held('jump');
+ await rail({top:0,left:0,bottom:21,right:84});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:9,...await centre('spin')}]});
+ await held('spin').catch(()=>{throw new Error('A held thumb lost Square when the rail moved the diamond');});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.setViewportSize({width:390,height:844});await rail({top:59,left:0,bottom:34,right:0});await answers('Upright again');
+ console.log('The diamond answers where it is drawn through turns and a moving status rail');
+ // A Home Screen app can be told about a viewport that stops short of the
+ // screen: here 84 px short on the right, behind a status rail. The game
+ // reaches the screen's edge; the controls keep to the viewport and answer.
+ const device=async(app,size)=>{await page.evaluate(([app,[width,height]])=>{
+  Object.defineProperty(navigator,'standalone',{get:()=>app,configurable:true});
+  Object.defineProperty(screen,'width',{get:()=>width,configurable:true});Object.defineProperty(screen,'height',{get:()=>height,configurable:true});
+ },[app,size]);};
+ const game=()=>page.evaluate(()=>{const box=q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round);};
+  return {root:box('#root'),canvas:box('#root canvas'),pad:box('#boneman-touch'),inner:[innerWidth,innerHeight]};});
+ await device(true,[626,890]);await page.setViewportSize({width:806,height:626});await rail({top:0,left:0,bottom:21,right:84});await page.waitForTimeout(1200);
+ let filled=await game();
+ if(filled.root.join()!=='0,0,890,626'||filled.canvas.join()!=='0,0,890,626')throw new Error(`The game stopped short of the screen: ${JSON.stringify(filled)}`);
+ if(filled.pad[0]+filled.pad[2]>806)throw new Error(`The diamond left the viewport: ${JSON.stringify(filled)}`);
+ await answers('Viewport short of the screen');
+ // A page the system keeps clear of the rail has the same gap and no safe
+ // area beside it. Nothing it draws could reach in, so it keeps its size.
+ await rail({top:0,left:0,bottom:21,right:0});await page.waitForTimeout(1200);filled=await game();
+ if(filled.root.join()!=='0,0,806,626')throw new Error(`A page kept clear of the rail was sized past it: ${JSON.stringify(filled)}`);
+ await device(false,[390,844]);await page.setViewportSize({width:390,height:844});await rail({top:59,left:0,bottom:34,right:0});await answers('Back in the browser');
+ console.log('A Home Screen app fills a screen wider than its reported viewport');
 },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 
 await run('root',base,async(page,wait)=>{
