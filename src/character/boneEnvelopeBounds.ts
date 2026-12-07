@@ -29,7 +29,7 @@ export class BoneEnvelopeBounds {
   private readonly base = new THREE.Matrix4();
   private readonly result = new THREE.Box3();
 
-  measure(mesh: THREE.SkinnedMesh): THREE.Box3 | null {
+  measure(mesh: THREE.SkinnedMesh, out?: THREE.Box3): THREE.Box3 | null {
     if (mesh.getVertexPosition !== THREE.SkinnedMesh.prototype.getVertexPosition ||
       !affine(mesh.bindMatrix) || !affine(mesh.bindMatrixInverse)) return null;
     const geometry = mesh.geometry, positions = geometry.getAttribute('position');
@@ -95,6 +95,6 @@ export class BoneEnvelopeBounds {
     // Allow roundoff in normalized float skin weights without shrinking the
     // silhouette, including large characters and translated parent frames.
     this.result.expandByScalar(1e-4);
-    return (mesh.boundingBox ??= new THREE.Box3()).copy(this.result);
+    return (out ?? (mesh.boundingBox ??= new THREE.Box3())).copy(this.result);
   }
 }

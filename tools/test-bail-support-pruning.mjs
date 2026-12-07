@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 
 const server = await createServer({ appType:'custom', logLevel:'silent', server:{middlewareMode:true} });
@@ -93,8 +94,32 @@ try {
   assert.equal(measure.measuredSupportRoot, null, 'ordinary bounds retained a support hierarchy');
   assert.equal(measure.measuredSupportMeshes.length, 0, 'ordinary bounds retained removed support meshes');
   assert.ok(savedSamples > 5000, 'fixture did not exercise skipped morph probes');
+  // The first crash queries a posed artist glove separately from the torso.
+  // Check both sides of a finite ledge, bending a finger between each pair
+  // of probes so a stale bone envelope could conceal a genuine penetration.
+  const bytes = await readFile(new URL('../public/characters/three-finger-hand/three-finger-hand.glb', import.meta.url));
+  const { scene: glove } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  const bones = [];
+  glove.traverse(node => { if (node.isBone) bones.push(node); });
+  const finger = bones.at(-2), floor = new THREE.Vector3(0, 1, 0), end = new THREE.Vector3(), target = new THREE.Vector3();
+  const before = new CharacterInteractionBounds(), after = new CharacterInteractionBounds(), ceiling = .012;
+  let savedGloveSamples = 0, penetrating = 0;
+  for (let i = 0; i < 64; i++) {
+    finger.rotation.x = .48 * Math.sin(i);
+    glove.rotation.z = i * .11;
+    glove.position.y = i % 2 ? 3 : -0.3;
+    glove.updateMatrixWorld(true);
+    const finite = v => (i % 4 < 2 ? v.x : -v.x) <= .1;
+    const reference = before.sampledPlaneDistance(glove, floor, origin, end, undefined, false, Infinity, finite);
+    const clipped = after.sampledPlaneDistance(glove, floor, origin, target, undefined, false, ceiling, finite);
+    assert.equal(clipped, Math.min(reference, ceiling));
+    if (reference < ceiling) { assert.deepEqual(target, end); penetrating++; }
+    savedGloveSamples += before.supportSamples - after.supportSamples;
+  }
+  assert.ok(penetrating > 0 && savedGloveSamples > 10000, 'exercise exact contacts and whole-glove rejection');
   const result = { passed:true, cases, animatedPoses:180, instancedPoses:180, exactDistanceAndContact:true,
-    liveAttributeAndMorphEdits:true, warmBoundsRecordsReused:true, savedMorphSamples:savedSamples };
+    liveAttributeAndMorphEdits:true, warmBoundsRecordsReused:true, savedMorphSamples:savedSamples,
+    artistGlovePoses:64, savedGloveSamples, penetratingGlovePoses:penetrating };
   const report = process.argv.find(a => a.startsWith('--report='))?.slice(9);
   if (report) await writeFile(report, JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));

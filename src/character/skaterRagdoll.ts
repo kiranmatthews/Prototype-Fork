@@ -11,6 +11,7 @@ import {
   Vec3,
   World,
 } from 'cannon-es';
+import { BailJointFrame, type BailJointAxes } from './bailJointFrame';
 import { BailMotorControl, type BodySense, type FallDirection } from './bailMotorControl';
 
 export type { FallDirection } from './bailMotorControl';
@@ -89,13 +90,20 @@ interface Motor {
   effort: number;
   /** A ball joint's turn about the limb's own length, each way (radians). Its `stop` holds it. */
   twist: number;
-  /** A hip's swing out to the side and in across the other leg, each held by a stop of its own. */
+  /** The actual anatomical axes in the release pose, before the solver bodies turn. */
+  childAxis: Vec3;
+  parentAxis: Vec3;
+  jointRotation: Quaternion | null;
+  swing: { cone: ConeTwistConstraint; stop: RotationalMotorEquation } | null;
+  /** A narrower lateral interval inside the swing cone, measured in the parent's reference frame. */
   spread: { outward: Vec3; out: number; in: number; stops: [RotationalMotorEquation, RotationalMotorEquation] } | null;
 }
 /** How a ball joint is limited: a cone about `centre`, a direction fixed in the parent's own frame. */
 interface JointCone {
   centre: Vec3;
   twist: number;
+  frames: [BailJointFrame, BailJointFrame];
+  longitudinal: 'up' | 'down' | 'forward';
   /** Out to the side (a direction of the parent), and how far the limb may swing toward it and away from it. */
   spread?: { outward: Vec3; out: number; in: number };
 }
@@ -106,8 +114,9 @@ interface ClosingCone {
 }
 /** How much harder a foot is turned back about its own length than it is brought back into line with its shin. */
 const FOOT_TWIST = 3;
-/** A foot's stop about its own length: how fast it is brought back from past it (rad/s) and how hard it is held (N m). */
-const FOOT_STOP = { rate: 8, force: 120 } as const;
+/** Correction speed for an already violated stop (rad/s), and maximum impulse at a small end joint. */
+const STOP_RATE = 8;
+const END_STOP_IMPULSE = 120;
 /** Under this (the sine of 20 degrees) a knee or an elbow is too straight for its pose to say which way it folds. */
 const HINGE_CLEAR_BEND = 0.342;
 /** A released limb outside its joint's range is brought inside it at this rate (radians a second), not at once. */
@@ -298,6 +307,7 @@ export class SkaterRagdoll {
     effort: number,
     upper?: Vec3,
     cone?: JointCone,
+    foldAxis?: Vec3,
   ): void {
     const direction = sub(tip, pivot);
     direction.normalize();
@@ -307,21 +317,21 @@ export class SkaterRagdoll {
       bend = 0,
       hinge: HingeConstraint | null = null;
     let stop: RotationalMotorEquation | null = null;
-    let spread: Motor['spread'] = null;
-    let ownTwist = 0;
+    let spread: Motor['spread'] = null, swing: Motor['swing'] = null;
+    let ownTwist = 0, childAxis = direction, parentAxis = direction;
+    let jointRotation: Quaternion | null = null;
     if (upper) {
       const incoming = sub(pivot, upper);
       incoming.normalize();
       const posed = incoming.cross(direction);
       const sine = posed.normalize();
-      const natural = this.flexionAxis(role, side, incoming);
-      // A limb that is clearly bent shows which way it folds. One released
-      // straight, or one that reads as folded backwards, does not: taking its
-      // hinge from that pose mirrored the joint, and the knee or elbow then
-      // bent the wrong way for the whole fall. There the body's own direction
-      // is the hinge, and the pose's bend is measured about it, with its sign.
-      const clear = sine >= HINGE_CLEAR_BEND && (role !== 'knee' || posed.dot(natural) > 0.15);
-      axis = clear ? posed : natural;
+      const natural = foldAxis?.clone() ?? this.flexionAxis(role, side, incoming);
+      natural.addScaledVector(-natural.dot(incoming), incoming, natural);
+      if (natural.normalize() < 0.05) natural.copy(this.flexionAxis(role, side, incoming));
+      // A clearly folded limb supplies its plane. Its parent bone determines which side of
+      // that plane is flexion, even on a backwards release or an arm raised overhead.
+      axis = sine >= HINGE_CLEAR_BEND && Math.abs(posed.dot(natural)) > 0.25
+        ? (posed.dot(natural) >= 0 ? posed : posed.negate()) : natural;
       bend = Math.atan2(incoming.cross(direction).dot(axis), incoming.dot(direction));
       hinge = new HingeConstraint(parent, child, {
         pivotA: p,
@@ -338,54 +348,52 @@ export class SkaterRagdoll {
       hinge.equations.push(stop);
       this.world.addConstraint(hinge);
     } else {
-      // A hip or a shoulder turns inside a cone that belongs to the BODY: its
-      // centre is a direction of the pelvis or the chest, so a thigh goes far
-      // forward and hardly back. (A cone about the limb's own direction at
-      // release let it swing as far behind him as in front.) The library's
-      // twist limit compares a tangent of each axis and reads swing as twist
-      // once the two differ, so with a centre it is left open, and the turn
-      // about the limb's length is held by a stop of its own in drive().
-      // (A foot's turn about its own length is not left to the library's limit either. Reading its swing at the
-      // ankle as twist, that shook it: one shoe turned a quarter of the way round and back in each step, in the
-      // air, through the whole of every fall. It has a stop of its own like a thigh's, but a soft one (FOOT_STOP):
-      // so light a thing, stopped as hard as a thigh is, threw his shin round with it. A hand is left to the
-      // library's: held by a stop of this kind, it is the hand that shakes.)
-      const centre = cone?.centre ?? axis;
-      const posed = Math.acos(clamp(centre.dot(axis), -1, 1));
-      ownTwist = cone?.twist ?? (role === 'foot' ? Math.min(1.35, limit) : 0);
+      if (!cone) throw new Error('A ball joint needs an anatomical frame.');
+      const [parentFrame, childFrame] = cone.frames;
+      const longitudinal = (frame: BailJointFrame) => cone.longitudinal === 'forward'
+        ? frame.z : cone.longitudinal === 'up' ? frame.y : frame.y.negate();
+      childAxis = longitudinal(childFrame);
+      const centre = cone.centre;
+      parentAxis = longitudinal(parentFrame);
+      jointRotation = childFrame.rotation.mult(parentFrame.rotation.conjugate());
+      const posed = Math.acos(clamp(centre.dot(childAxis), -1, 1));
+      ownTwist = cone.twist;
       const joint = new ConeTwistConstraint(parent, child, {
         pivotA: p,
         pivotB: c,
         axisA: centre,
-        axisB: axis,
+        axisB: childAxis,
         angle: Math.max(limit, posed + 0.04),
-        twistAngle: ownTwist ? Math.PI : Math.min(1.35, limit),
+        twistAngle: Math.PI,
         collideConnected: false,
       });
-      if (ownTwist) {
-        stop = new RotationalMotorEquation(parent, child);
-        stop.enabled = false;
-        joint.equations.push(stop);
+      if (role === 'spine' || role === 'neck') {
+        // A cosine cone loses leverage as its aperture narrows. The trunk sockets need
+        // their full angular leverage against the combined load of shoulders and pelvis.
+        joint.coneEquation.enabled = false;
+        swing = { cone: joint, stop: new RotationalMotorEquation(parent, child) };
+        swing.stop.enabled = false;
+        joint.equations.push(swing.stop);
       }
-      if (cone) {
-        if (joint.angle > limit) this.closing.push({ joint, angle: limit });
-        if (cone.spread) {
-          // (a round cone wide enough for a thigh brought up to the chest is as wide to the side:
-          // the splits. Its sideways swing has ends of its own.)
-          const stops: [RotationalMotorEquation, RotationalMotorEquation] =
-            [new RotationalMotorEquation(parent, child), new RotationalMotorEquation(parent, child)];
-          for (const s of stops) {
-            s.enabled = false;
-            joint.equations.push(s);
-          }
-          spread = { ...cone.spread, stops };
+      joint.twistEquation.enabled = false;
+      stop = new RotationalMotorEquation(parent, child);
+      stop.enabled = false;
+      joint.equations.push(stop);
+      if (joint.angle > limit) this.closing.push({ joint, angle: limit });
+      if (cone.spread) {
+        const stops: [RotationalMotorEquation, RotationalMotorEquation] =
+          [new RotationalMotorEquation(parent, child), new RotationalMotorEquation(parent, child)];
+        for (const s of stops) {
+          s.enabled = false;
+          joint.equations.push(s);
         }
+        spread = { ...cone.spread, stops };
       }
       this.world.addConstraint(joint);
     }
     if (role === 'elbow') this.elbowAxes[side === 1 ? 0 : 1].copy(axis);
     if (role === 'knee') this.kneeAxes[side === 1 ? 0 : 1].copy(axis);
-    this.motors.push({ parent, child, role, side, direction, hinge, stop, axis, bend, pivot: c, effort, twist: ownTwist, spread });
+    this.motors.push({ parent, child, role, side, direction, hinge, stop, axis, bend, pivot: c, effort, twist: ownTwist, childAxis, parentAxis, jointRotation, spread, swing });
   }
 
   /** The axis a knee or an elbow folds about under an upper segment along `upper`: the way the body
@@ -429,6 +437,7 @@ export class SkaterRagdoll {
     landmarks?: Float64Array,
     fingertips?: Float64Array,
     bulk?: { readonly pelvis: readonly number[]; readonly head: readonly number[]; readonly headJoint?: readonly number[] },
+    axes?: BailJointAxes,
   ): void {
     for (const c of [...this.world.constraints]) this.world.removeConstraint(c);
     for (const b of this.parts) this.world.removeBody(b);
@@ -505,9 +514,6 @@ export class SkaterRagdoll {
         this.shapeParts.set(shape.id, label);
       }
     }
-    this.joint(this.pelvis, belly, hip, waist, 'spine', 0, 0.29, 100);
-    this.joint(belly, this.chest, waist, shoulder, 'spine', 0, 0.35, 105);
-    this.joint(this.chest, head, neck, m[1], 'neck', 0, 0.9, 20);
     const mark = (i: number, body: Body, world: Vec3) => {
       this.marks[i] = { body, offset: body.pointToLocalFrame(world) };
     };
@@ -519,6 +525,17 @@ export class SkaterRagdoll {
     if (chestAnterior.normalize() < 0.05) chestAnterior.copy(this.anterior);
     const chestTop = chestAnterior.cross(chestAcross);
     chestTop.normalize();
+    const pelvisFrame = new BailJointFrame(this.across, this.top);
+    const bellyFrame = BailJointFrame.posed(axes, 0, chestAcross, sub(waist, hip));
+    const chestFrame = BailJointFrame.posed(axes, 14, chestAcross, chestTop);
+    const headFrame = BailJointFrame.posed(axes, 1, chestAcross, sub(m[1], neck));
+    this.joint(this.pelvis, belly, hip, waist, 'spine', 0, 0.32, 100, undefined,
+      { centre: pelvisFrame.y, twist: 0.22, frames: [pelvisFrame, bellyFrame], longitudinal: 'up' });
+    this.joint(belly, this.chest, waist, shoulder, 'spine', 0, 0.38, 105, undefined,
+      { centre: bellyFrame.y, twist: 0.32, frames: [bellyFrame, chestFrame], longitudinal: 'up' });
+    this.joint(this.chest, head, neck, m[1], 'neck', 0, 0.95, 20, undefined,
+      { centre: chestFrame.y, twist: 1.14, frames: [chestFrame, headFrame], longitudinal: 'up',
+        spread: { outward: chestFrame.x, out: 0.70, in: 0.70 } });
     mark(0, this.pelvis, m[0]);
     mark(1, head, m[1]);
     mark(HEAD_JOINT_POINT, head, bulk?.headJoint ? new Vec3(bulk.headJoint[0], bulk.headJoint[1], bulk.headJoint[2]) : m[1]);
@@ -551,12 +568,19 @@ export class SkaterRagdoll {
         }
       }
       this.handReach[side === 1 ? 0 : 1] = m[i].distanceTo(m[i + 1]) + m[i + 1].distanceTo(m[i + 2]);
-      // A shoulder: anywhere but through his own ribs and across his back. The cone is centred out
-      // to the side, forward and down, and is 120 degrees: straight up and straight down are both in it.
-      this.joint(this.chest, arm, m[i], m[i + 1], 'arm', side, 2.09, 42, undefined,
-        { centre: this.bodyDirection(chestAcross, chestAnterior, chestTop, side, 0.762, 0.457, -0.457), twist: 1.3 });
-      this.joint(arm, fore, m[i + 1], wrist, 'elbow', side, 0, 18, m[i]);
-      this.joint(fore, hand, wrist, m[i + 2], 'hand', side, 0.77, 4);
+      // The shoulder socket opens out and forward. It admits an almost overhead arm while
+      // keeping the swing-twist singularity (straight above the shoulder) outside the cone.
+      const upperArm = sub(m[i], m[i + 1]), lowerArm = sub(m[i + 1], wrist);
+      const armFrame = BailJointFrame.posed(axes, i, chestAcross, upperArm);
+      const foreFrame = BailJointFrame.posed(axes, i + 1, armFrame.x, lowerArm);
+      const handFrame = BailJointFrame.posed(axes, i + 2, foreFrame.x, sub(wrist, m[i + 2]));
+      this.joint(this.chest, arm, m[i], m[i + 1], 'arm', side, 2.02, 42, undefined,
+        { centre: this.bodyDirection(chestAcross, chestAnterior, chestTop, side, 0.71, 0.43, -0.55), twist: 1.40,
+          frames: [chestFrame, armFrame], longitudinal: 'down' });
+      this.joint(arm, fore, m[i + 1], wrist, 'elbow', side, 0, 18, m[i], undefined, axes ? armFrame.x.negate() : undefined);
+      this.joint(fore, hand, wrist, m[i + 2], 'hand', side, 1.32, 4, undefined,
+        { centre: foreFrame.y.negate(), twist: 0.65, frames: [foreFrame, handFrame], longitudinal: 'down',
+          spread: { outward: foreFrame.z, out: 0.43, in: 0.60 } });
       mark(i, this.chest, m[i]);
       mark(i + 1, fore, m[i + 1]);
       mark(i + 2, hand, m[i + 2]);
@@ -582,11 +606,18 @@ export class SkaterRagdoll {
       this.rigBodies[k + 2] = foot;
       // A hip: 120 degrees forward of standing and 20 back, and less than 50 out to the side. The cone
       // is centred 50 degrees forward of straight down, a little out, and is 70 degrees.
+      const thighFrame = BailJointFrame.posed(axes, k, this.across, sub(m[k], m[k + 1]));
+      const shinFrame = BailJointFrame.posed(axes, k + 1, thighFrame.x, sub(m[k + 1], ankle));
+      const footFrame = BailJointFrame.posed(axes, k + 2, shinFrame.x, this.top);
       this.joint(this.pelvis, thigh, m[k], m[k + 1], 'leg', side, 1.22, 76, undefined,
-        { centre: this.bodyDirection(this.across, this.anterior, this.top, side, 0.12, 0.766, -0.643), twist: 0.6,
+        { centre: this.bodyDirection(this.across, this.anterior, this.top, side, 0.12, 0.766, -0.643), twist: 0.65,
+          frames: [pelvisFrame, thighFrame], longitudinal: 'down',
           spread: { outward: this.bodyDirection(this.across, this.anterior, this.top, side, 1, 0, 0), out: 0.87, in: 0.5 } });
-      this.joint(thigh, shin, m[k + 1], ankle, 'knee', side, 0, 42, m[k]);
-      this.joint(shin, foot, ankle, sole.addScaledVector(0.18 * s, this.anterior), 'foot', side, 0.7, 11);
+      this.joint(thigh, shin, m[k + 1], ankle, 'knee', side, 0, 42, m[k], undefined, axes ? thighFrame.x : undefined);
+      this.joint(shin, foot, ankle, sole.addScaledVector(0.18 * s, this.anterior), 'foot', side, 0.72, 11, undefined,
+        { centre: this.bodyDirection(shinFrame.x, shinFrame.z, shinFrame.y, side, 0, 0.98, -0.20), twist: 0.45,
+          frames: [shinFrame, footFrame], longitudinal: 'forward',
+          spread: { outward: shinFrame.x, out: 0.40, in: 0.40 } });
       mark(k, this.pelvis, m[k]);
       mark(k + 1, shin, m[k + 1]);
       mark(k + 2, foot, m[k + 2]);
@@ -1043,15 +1074,19 @@ export class SkaterRagdoll {
     const parent = m.parent,
       child = m.child;
     const gain = clamp(this.activity, 0, 2);
+    // Open a stop early enough to catch a fast-moving limb in this very substep.
+    const margin = Math.max(0.15, h * parent.angularVelocity.distanceTo(child.angularVelocity));
     if (m.hinge) {
       // Signed flexion around the captured anatomical hinge. A fast passive
       // stop at either end also works when active muscle effort is disabled.
       parent.quaternion.conjugate(this.q).mult(child.quaternion, this.relative);
       const r = this.relative;
       const twist = 2 * Math.atan2(m.axis.x * r.x + m.axis.y * r.y + m.axis.z * r.z, r.w);
-      const angle = m.bend + Math.atan2(Math.sin(twist), Math.cos(twist));
-      const knee = m.role === 'knee',
-        maximum = knee ? 2.51 : 2.58;
+      const knee = m.role === 'knee', minimum = knee ? -0.025 : -0.045, maximum = knee ? 2.51 : 2.58;
+      // Wrap around the middle of the allowed interval. A deeply backwards release can
+      // travel more than half a turn before full flexion and still reach the same end stop.
+      const middle = (minimum + maximum) * 0.5, delta = m.bend + twist - middle;
+      const angle = middle + Math.atan2(Math.sin(delta), Math.cos(delta));
       let flex = knee
         ? 0.28 + b.tuck * 0.96 + b.step * (lead ? 0.72 : 0.18) - b.extend * 0.38
         : 0.5 + b.guard * 0.9 + b.tuck * 0.55 - b.brace * (lead ? 0.62 : 0.3);
@@ -1071,16 +1106,16 @@ export class SkaterRagdoll {
       }
       if (knee && this.releasingOnFeet && !this.flying)
         flex = this.legBend[m.side === 1 ? 0 : 1];
-      const minimum = knee ? -0.025 : -0.045;
       const stop = m.stop!;
-      const atExtension = angle < minimum + 0.20;
-      stop.enabled = atExtension || angle > maximum - 0.20;
+      const atExtension = angle < middle;
+      const approach = Math.max(0.20, margin);
+      stop.enabled = atExtension ? angle < minimum + approach : angle > maximum - approach;
       if (stop.enabled) {
         parent.vectorToWorldFrame(m.axis, stop.axisA);
         child.vectorToWorldFrame(m.axis, stop.axisB);
         const clearance = angle - (atExtension ? minimum : maximum);
         const penetrated = atExtension ? clearance < 0 : clearance > 0;
-        stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;
+        stop.targetVelocity = penetrated ? clamp(0.4 * clearance / h, -STOP_RATE, STOP_RATE) : clearance / h;
         stop.minForce = atExtension ? -1e4 : 0;
         stop.maxForce = atExtension ? 0 : 1e4;
       }
@@ -1091,58 +1126,67 @@ export class SkaterRagdoll {
     }
     let turned = 0;
     if (m.twist) {
-      // How far the limb has turned about its own length since release: held each way by a stop
-      // in the same solve as the ground, as a knee's or an elbow's ends are. (A foot is turned
-      // back by the muscle below as well.)
       parent.quaternion.conjugate(this.q).mult(child.quaternion, this.relative);
-      const r = this.relative,
-        d = m.direction;
+      this.relative.mult(m.jointRotation!, this.relative);
+      const r = this.relative, d = m.parentAxis;
       const turn = 2 * Math.atan2(d.x * r.x + d.y * r.y + d.z * r.z, r.w);
       turned = Math.atan2(Math.sin(turn), Math.cos(turn));
     }
     if (m.stop) {
-      const angle = turned,
-        d = m.direction;
+      const angle = turned;
       const stop = m.stop,
-        low = angle < -m.twist + 0.15;
-      stop.enabled = low || angle > m.twist - 0.15;
+        low = angle < 0;
+      stop.enabled = Math.abs(angle) > m.twist - margin;
       if (stop.enabled) {
-        // (about the limb's own length as it lies now, for both of them: what the one is turned by, the other is
-        // turned back by. With the parent's taken from the way the limb lay when he was let go, the two were a long
-        // way apart once it had swung: it stopped a turn that was not the limb's, and what it gave the one it did
-        // not take from the other. A foot knocked well out of line was spun up about its length by it, thirty
-        // turns a second, and came off its shin.)
-        child.vectorToWorldFrame(d, stop.axisB);
-        stop.axisA.copy(stop.axisB);
+        // Swing-twist's angular gradient lies on the bisector of the two longitudinal
+        // axes. Both bodies take opposite impulses about that same world line.
+        parent.vectorToWorldFrame(m.parentAxis, this.a);
+        child.vectorToWorldFrame(m.childAxis, this.b);
+        this.a.vadd(this.b, stop.axisA);
+        const scale = stop.axisA.normalize() / 2;
+        if (scale < 0.015) stop.enabled = false;
+        stop.axisB.copy(stop.axisA);
         const clearance = angle - (low ? -m.twist : m.twist);
         const penetrated = low ? clearance < 0 : clearance > 0;
-        stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;
-        // (a foot comes back from past its stop no faster than this, and is held there no harder)
-        const soft = m.role === 'foot';
-        if (soft && penetrated) stop.targetVelocity = clamp(stop.targetVelocity, -FOOT_STOP.rate, FOOT_STOP.rate);
-        const most = soft ? FOOT_STOP.force : 1e4;
+        stop.targetVelocity = penetrated ? clamp(0.4 * clearance / h, -STOP_RATE, STOP_RATE) : clearance / h;
+        stop.targetVelocity *= scale;
+        const most = m.role === 'foot' || m.role === 'hand' ? END_STOP_IMPULSE : 1e4;
         stop.minForce = low ? -most : 0;
         stop.maxForce = low ? 0 : most;
       }
     }
+    if (m.swing) {
+      const { cone, stop } = m.swing;
+      parent.vectorToWorldFrame(cone.axisA, this.a);
+      child.vectorToWorldFrame(cone.axisB, this.b);
+      const angle = Math.acos(clamp(this.a.dot(this.b), -1, 1));
+      stop.enabled = angle > cone.angle - margin;
+      if (stop.enabled) {
+        this.a.cross(this.b, stop.axisA);
+        if (stop.axisA.normalize() < 1e-5) stop.enabled = false;
+        stop.axisB.copy(stop.axisA);
+        const clearance = angle - cone.angle;
+        stop.targetVelocity = clearance > 0 ? Math.min(STOP_RATE, 0.4 * clearance / h) : clearance / h;
+        stop.minForce = 0;
+      }
+    }
     if (m.spread) {
-      // Out to the side of the body, and in across the other leg: the angle the limb makes with
-      // the plane that splits him front to back, stopped at each end.
+      // Signed deviation from the parent's plane, independently of forward bend.
       parent.quaternion.vmult(m.spread.outward, this.a);
-      child.quaternion.vmult(m.direction, this.b);
+      child.quaternion.vmult(m.childAxis, this.b);
       const out = Math.asin(clamp(this.a.dot(this.b), -1, 1));
       this.b.cross(this.a, this.axis);
       const turning = this.axis.normalize() > 0.05;
       for (let end = 0; end < 2; end++) {
         const stop = m.spread.stops[end],
           limit = end ? -m.spread.in : m.spread.out;
-        stop.enabled = turning && (end ? out < limit + 0.15 : out > limit - 0.15);
+        stop.enabled = turning && (end ? out < limit + margin : out > limit - margin);
         if (!stop.enabled) continue;
         stop.axisA.copy(this.axis);
         stop.axisB.copy(this.axis);
         const clearance = out - limit;
         const penetrated = end ? clearance < 0 : clearance > 0;
-        stop.targetVelocity = clearance * (penetrated ? 0.4 : 1) / h;
+        stop.targetVelocity = penetrated ? clamp(0.4 * clearance / h, -STOP_RATE, STOP_RATE) : clearance / h;
         stop.minForce = end ? -1e4 : 0;
         stop.maxForce = end ? 0 : 1e4;
       }
@@ -1221,7 +1265,10 @@ export class SkaterRagdoll {
     if (sine > 1e-6)
       this.error.scale(Math.atan2(sine, clamp(this.current.dot(this.want), -1, 1)) / sine, this.error);
     // (a foot is turned back about its own length as well as brought back into line)
-    if (m.role === 'foot') this.error.addScaledVector(-FOOT_TWIST * turned, this.current, this.error);
+    if (m.role === 'foot') {
+      child.vectorToWorldFrame(m.childAxis, this.b);
+      this.error.addScaledVector(-FOOT_TWIST * turned, this.b, this.error);
+    }
     child.angularVelocity.vsub(parent.angularVelocity, this.rate);
     this.error.scale(frequency * frequency * weight * gain, this.force);
     this.force.addScaledVector(-frequency * (0.32 + weight * gain), this.rate, this.force);
