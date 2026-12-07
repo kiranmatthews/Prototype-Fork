@@ -372,6 +372,12 @@ const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
     x.fillStyle = "#ffc754";
     x.fillRect(3, 13, 2, 4);
   },
+  trashcan: (x) => {
+    x.fillStyle = "#829b9e"; x.beginPath(); x.moveTo(3,6); x.lineTo(15,6);
+    x.lineTo(13,17); x.lineTo(5,17); x.fill();
+    x.fillStyle = "#cbd8d3"; x.fillRect(2,4,14,2); x.fillRect(7,2,4,2);
+    x.fillStyle = "#4a646a"; x.fillRect(6,8,1,7); x.fillRect(9,8,1,7); x.fillRect(12,8,1,7);
+  },
   waterparkportal: (x) => {
     x.strokeStyle='#ddcfaa';x.lineWidth=3;x.beginPath();x.ellipse(9,15,6,12,0,Math.PI,Math.PI*2);x.stroke();
     x.fillStyle='#875b48';for(const [px,py]of [[3,14],[5,6],[9,3],[13,6],[15,14]])x.fillRect(px-.7,py-.7,1.4,1.4);
@@ -568,6 +574,7 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   block: { s: [10, 8, 10], yaw: 0, color: "#6b5232", tex: "dirt" },
   coastalhouse: { s: [11.5, 10, 39], tn: 0, vr: 0 },
   roadarrow: { amp: 0, yaw: 0 },
+  trashcan: { w: 1, yaw: 0 },
   braidedrope: { s: [.24,.24,8], yaw: 0 },
   waterparkportal: { w:22, rise:12, bank:0, yaw:0, seed:0, solid:false, scenerySolid:false },
   meshycourtyard: { w: 11.52, yaw: 90, amp: 6 },
@@ -9390,12 +9397,16 @@ export class Editor {
         if (dk === "carvedlog" || dk === "thornroots")
           boolRow(dk === "thornroots" ? "hazard collision" : "solid collision", () => c.solid ?? dk === "carvedlog", value => { c.solid = value;c.scenerySolid=value; });
       }
-      if(!isCityAsset(dk)&&!isJungleAsset(dk)&&dk!=="waterparkportal")boolRow("solid scenery",()=>c.scenerySolid??decorScenerySolid(dk),value=>{c.scenerySolid=value;});
+      if(!isCityAsset(dk)&&!isJungleAsset(dk)&&dk!=="waterparkportal"&&dk!=="trashcan")boolRow("solid scenery",()=>c.scenerySolid??decorScenerySolid(dk),value=>{c.scenerySolid=value;});
       if(isCityAsset(dk)){if(CITY_ASSETS[dk].ground||dk==="cityfence")num("rise along tile (m)",()=>c.amp??0,v=>{c.amp=v;},.1);num("yaw °",()=>c.yaw??0,v=>{c.yaw=v;},15);sizeRow(0,"width");sizeRow(1,"height");sizeRow(2,"depth");boolRow("solid collision",()=>c.scenerySolid??true,v=>{c.solid=v;c.scenerySolid=v;});}
       if (dk === "coastalhouse") {
         sizeRow(0, "width"); sizeRow(1, "height"); sizeRow(2, "depth");
         num("district colour", () => c.tn ?? 0, v => { c.tn = THREE.MathUtils.clamp(Math.round(v), 0, 6); }, 1);
         num("roof variation", () => c.vr ?? 0, v => { c.vr = Math.max(0, Math.round(v)); }, 1);
+      }
+      if (dk === 'trashcan') {
+        num("scale", () => c.w ?? 1, v => { c.w = THREE.MathUtils.clamp(v, .25, 4); }, .1);
+        num("yaw °", () => c.yaw ?? 0, v => { c.yaw = v; }, 15);
       }
       if (dk === 'waterparkportal') {
         num('arch width',()=>c.w??22,v=>{c.w=THREE.MathUtils.clamp(v,2,120);},.5);
@@ -9462,6 +9473,7 @@ export class Editor {
       note.className = "ed-dim";
       note.textContent =
         isCityAsset(dk) ? (CITY_ASSETS[dk].ground ? "Modular city surface — collision follows the tile shape." : "City prop — fitted dimensions and optional solid collision.") :
+        dk === "trashcan" ? "Ride into the side to tip it, or land on the lid to crush it." :
         dk === "waterparkportal" ? "Decorative tunnel frame; adds no collision." :
         dk === "meshycourtyard"
           ? "compressed owner-supplied Meshy bridge — visual only; keep a separate ride hull"

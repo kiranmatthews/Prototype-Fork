@@ -268,6 +268,10 @@ archived reference uses the same conservative owner-supplied Meshy attribution:
 **model created with
 [Meshy](https://www.meshy.ai/) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).**
 
+## Crushable trashcan recordings
+
+Glitchedtones recorded the crumple, craigsmith recorded the falling metal can, and pel2na recorded the spinning trashcan lid. All three Freesound recordings are available under CC0 1.0. [Sources and edit details](public/sfx/trashcan/CREDITS.md)
+
 ## Everything else
 
 The Jungle Ruins modular Sunstone kit in `public/jungle-kit/` was generated with

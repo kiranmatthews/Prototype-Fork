@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f1f0e9">
+  <link rel="icon" href="data:,">
+  <title>Trashcan · Prototype-Fork</title>
+  <style>
+    * { box-sizing: border-box }
+    html, body { height: 100%; margin: 0; background: #f1f0e9; color: #173031; font-family: system-ui, sans-serif }
+    main { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+    header, footer { padding: clamp(14px, 3vw, 30px) max(18px, env(safe-area-inset-left)); position: relative }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 1px solid #c7cdc3 }
+    h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.8rem); line-height: 1.04; letter-spacing: -.065em }
+    header span { font-size: .86rem; color: #405958 }
+    canvas { display: block; height: 100%; width: 100%; touch-action: none; cursor: grab }
+    canvas:active { cursor: grabbing }
+    footer { border-top: 1px solid #c7cdc3; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
+    #controls, .fine { display: flex; justify-content: center; align-items: baseline; gap: 8px }
+    button { appearance: none; cursor: pointer; border: 1px solid #52635c; border-radius: 5px; background: transparent;
+      color: #193a35; padding: 12px clamp(10px, 2.5vw, 26px); min-height: 46px; font: 650 .94rem system-ui, sans-serif }
+    button:first-child { background: #19483f; border-color: #19483f; color: white }
+    button:active { transform: translateY(1px) }
+    :focus-visible { outline: 3px solid #bd6c26; outline-offset: 2px }
+    .fine { gap: 16px; flex-wrap: wrap; font-size: .78rem; color: #4c5a54; margin-top: 10px }
+    summary { cursor: pointer }
+    details[open] { position: absolute; bottom: 100%; right: 8px; max-width: 95vw; border: 1px solid #bac3b8;
+      border-radius: 5px; padding: 12px 15px; background: #f1f0e9; box-shadow: 0 3px 12px #14292225 }
+    a { color: #19483f } details p { line-height: 1.7; margin: 7px 0 0 }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Trashcan</h1><span>Prototype-Fork</span></header>
+    <canvas tabindex="0" aria-label="Rotatable 3D view of the metal trashcan. Use the arrow keys or drag to rotate."></canvas>
+    <footer>
+      <div id="controls">
+        <button data-mode="side">Side hit</button><button data-mode="top">Land on lid</button><button data-mode="reset">Reset</button>
+      </div>
+      <div class="fine">
+        <span id="hint" role="status">Drag to rotate. Tap a hit to hear it.</span>
+        <details><summary>Sound credits</summary><p>
+          <a href="https://freesound.org/people/Glitchedtones/sounds/322427/">Crush · Glitchedtones</a><br>
+          <a href="https://freesound.org/people/craigsmith/sounds/481843/">Trashcan · craigsmith</a><br>
+          <a href="https://freesound.org/people/pel2na/sounds/255732/">Lid · pel2na</a><br>
+          <a href="https://creativecommons.org/publicdomain/zero/1.0/">All recordings · CC0 1.0</a>
+        </p></details>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="/src/trashcanPlaytest.ts"></script>
+</body>
+</html>

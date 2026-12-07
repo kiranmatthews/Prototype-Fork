@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 
-const source = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
-const code = ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ES2020}}).outputText
-  .replaceAll('import.meta.url',JSON.stringify(new URL('../src/audio.ts',import.meta.url).href));
+const audioUrl = new URL('../src/audio.ts', import.meta.url);
+const bundle = await build({
+  entryPoints: [fileURLToPath(audioUrl)], bundle: true, write: false, format: 'esm', target: 'es2020',
+  define: { 'import.meta.url': JSON.stringify(audioUrl.href) },
+});
+const code = bundle.outputFiles[0].text;
 const sources=[],tones=[];let decoding=0,peakDecoding=0,rejectResume=false,initialState='running';
 class BufferSource {
   playbackRate={value:1}; loop=false; loopStart=0; loopEnd=0;
@@ -37,6 +40,11 @@ await Promise.all([sfx.prepare(['carlisleWater','carlisleWind']),sfx.prepare(['c
 assert.equal(fetched.length,initialRequests+2,'repeated level preparation duplicated its downloads');
 assert.ok(sfx.buffers.has('carlisleWater')&&sfx.buffers.has('carlisleWind'));
 assert.ok(peakDecoding<=2,'deferred ambience exceeded the decoder limit');
+const trashcanCues = ['trashcanCrush', 'trashcanFall', 'trashcanLid'];
+assert.ok(trashcanCues.every(cue => !sfx.buffers.has(cue)), 'other courses skip the trashcan recordings');
+await sfx.prepare(trashcanCues);
+assert.ok(trashcanCues.every(cue => sfx.buffers.has(cue)), 'a trashcan course decodes all three recordings');
+
 sfx.countdownBeep();
 assert.equal(tones[0].type,'sine');assert.equal(tones[0].frequency.value,880);
 assert.ok(Math.abs(tones[0].stopped-tones[0].started-.15)<1e-9);

@@ -16378,6 +16378,18 @@ export class Player {
     this.refreshCharacterBounds();
     this.refreshCrateBounds();
     level.breakableScenery.touch(this.crateBodyBox, this.prevPos, this.pos);
+    if (!ledgeOnly && level.trashcans?.length) {
+      let brushedCan = false;
+      for (const can of level.trashcans) {
+        const contact = can.touch(this.prevPos, this.pos, half, this.axisF, dt);
+        if (contact === 'side') brushedCan = true;
+      }
+      if (brushedCan) {
+        this.speed *= .90;
+        this.walkVelocity.multiplyScalar(.90);
+        if (this.state === 'grind') this.grindVel *= .90;
+      }
+    }
     level.pressCartonTops(this.pos, CONST.playerHalf, this.vVel);
     const singleCrateLanding = this.state === 'air' && this.vVel < 0 &&
       !this.spinning && !this.slamActive;

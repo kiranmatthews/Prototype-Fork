@@ -8,6 +8,7 @@ export const siteEntries = {
   jumpReview: 'jump-review.html',
   bailLab: 'bail-lab.html',
   skatePlaytest: 'skate-playtest.html',
+  trashcanPlaytest: 'trashcan-playtest.html',
   challengePlaytest: 'challenge-playtest.html',
   skateReferenceLab: 'skate-reference-lab.html',
   golfCartLab: 'golf-cart-lab.html',
