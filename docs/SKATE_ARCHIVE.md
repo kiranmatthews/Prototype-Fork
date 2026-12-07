@@ -183,14 +183,19 @@ mid-take changes. Its `level` reads `shopify-skate:<map>`. A `shopify` block
 - where he entered, with his facing, checkpoint, score and picked fruit;
 - every Shopify placement mid-take, by frame (checkpoints and portals);
 - the direction each flip or grab press brought;
+- the ticks before the camera had drawn him after a placement, when his stick
+  is not read against the screen;
 - his position after every 30th frame, which playback checks itself against.
 
 The live run consumes the stick, those directions and the camera yaw at the
-stored precision, so playback feeds back exactly what the run used. Moving
-colliders, stepping rails and ropes run on Shopify's own clock, which a take
-cannot rewind; the file counts them in `shopify.moving`. If a take passes near
-one, playback can part from the run there. The panel then shows when it left,
-and the playback report gives the frame.
+stored precision, so playback feeds back exactly what the run used. On foot
+his stick is read against that stored yaw, not the live camera. The automatic
+vert grab picks its grab from a seeded stream that restarts wherever he
+enters, so playback picks the same grabs. Moving colliders, stepping rails and
+ropes run on Shopify's own clock, which a take cannot rewind; the file counts
+them in `shopify.moving`. If a take passes near one, playback can part from the
+run there. The panel then shows when it left, and the playback report gives the
+frame.
 
 To study a take, serve `dist/` at `/Prototype-Fork/` and run:
 
@@ -201,9 +206,11 @@ node tools/shopify-replay.mjs replay-ShopifySkate-beach-….json [site] --shots 
 It opens the take's map, plays the file in real time on the park's clock, and
 writes a report with a sample every 30 frames, each state change (grounded,
 board, lip, bail, vert air) and each respawn or placement. It also says whether
-playback kept to the trail. The `replay` case of `tools/test-shopify-browser.mjs`
-records a varied run on the Beach and saves it with F8. It loads the file with
-**Load replay** and requires playback to retrace every fixed step.
+playback kept to the trail. Each picture asked for with `--shots` holds
+BoneMan's playback at that frame until it is taken. The `replay` case of
+`tools/test-shopify-browser.mjs` records a varied run on the Beach and saves it
+with F8. It loads the file with **Load replay** and requires playback to retrace
+every fixed step.
 
 ## BoneMan integration
 

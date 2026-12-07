@@ -13,6 +13,7 @@ const LET_GO = .45;
 const KINDS: readonly GrabTrickKind[] = ['indy', 'melon', 'method', 'mute', 'nose', 'stalefish', 'japan', 'tail'];
 /** The stick this far out is his own hang-time spin. */
 const STILL = .3;
+const PICK_SEED = 0x2545f491;
 
 /** Shopify's automatic grab, for BoneMan in Shopify's parks.
  *
@@ -36,6 +37,8 @@ export class AutoGrabs {
   /** Unasked grabs begun, and the last one's kind, for the browser checks. */
   count = 0;
   kind = '';
+  /** The pick's own seeded stream: a replay of the run picks the same grabs. */
+  private seed = PICK_SEED;
 
   constructor(private readonly player: unknown) {
     const p = player as any, own = p.awardHeldScore;
@@ -44,6 +47,23 @@ export class AutoGrabs {
       if (kind === 'grab' && this.holding) return;
       return own.call(p, kind, ...rest);
     };
+  }
+
+  /** Start the pick's stream and the air's judgement again: the runtime calls
+   * this wherever it places him, so a take starts from the same state. */
+  restart(): void {
+    this.seed = PICK_SEED;
+    this.holding = this.judged = false;
+    this.airTime = this.launchY = 0;
+  }
+
+  /** The next pick in [0, 1), from mulberry32 as the engine's own sim stream. */
+  private pick(): number {
+    this.seed = (this.seed + 0x6d2b79f5) | 0;
+    let t = this.seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
   /** Seconds until he is back down to the height he left from. */
@@ -69,7 +89,7 @@ export class AutoGrabs {
     if (!this.judged && this.airTime >= JUDGE) {
       this.judged = true;
       if (this.airTime + this.airLeft() >= LONG && this.airLeft() > LET_GO + .2) {
-        const kind = KINDS[Math.floor(Math.random() * KINDS.length)], score = p.score;
+        const kind = KINDS[Math.floor(this.pick() * KINDS.length)], score = p.score;
         p.score = () => ({shown: undefined, pay: 0});
         try { p.startGrab(kind); } finally { p.score = score; }
         this.holding = true;

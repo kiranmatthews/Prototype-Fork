@@ -399,6 +399,7 @@ export class BoneManRuntime {
       const fruit=this.level.pickups[i];if(fruit){fruit.alive=false;fruit.mesh.visible=false;}
     }
     this.played=true;
+    this.autoGrab.restart();
     // The bridge is the only consumer of these controller internals. The
     // movement equations, tricks, rigs and animations remain source-owned.
     const p=this.player as any;
@@ -561,11 +562,12 @@ export class BoneManRuntime {
    * in a frame its latch took at the press, and Shopify's arm swings behind
    * him under it: held left, he ran straight up the screen. Its latch is
    * handed the walker's frame instead. A rider thrown off the board, and a
-   * fallen one, keep the engine's own. */
-  private readStick(input: Input): void {
-    if(!this.parkCamera.ready)return;
-    const p=this.player as any,screen=this.parkCamera.heading;
-    this.player.camDir.copy(screen);
+   * fallen one, keep the engine's own.
+   * The screen is `camDir`, the camera's heading as a take stores it. `seen`:
+   * the camera has drawn him since he was last placed (a take records it). */
+  private readStick(input: Input, seen: boolean): void {
+    if(!seen)return;
+    const p=this.player as any,screen=this.player.camDir;
     const walking=!p.freeSkate && !p.boardAbandonActive && !p.isBailing &&
       (p.state==='ride' || p.state==='air' || p.state==='swim');
     if(!walking){this.walkFrame.reset();return;}
@@ -580,15 +582,18 @@ export class BoneManRuntime {
     const nativeTime = hostTimeInTicks * this.host.fixedStep / CONST.fixedStep;
     const due = Math.floor(nativeTime + 1e-8);
     while (this.nativeTicks < due) {
-      if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
+      // The screen the stick is read against, once the camera has drawn him.
+      let seen=this.parkCamera.ready;
+      if(seen)this.player.camDir.copy(this.parkCamera.heading);
       if(this.takes.replaying){
         // A placement resets the tick count, as a live one does between ticks.
         let placed=false;
         for(let entry=this.takes.placementDue();entry;entry=this.takes.placementDue()){this.enter(entry);placed=true;}
         if(placed)return 0;
         if(!this.takes.feed(input,this.player.camDir)){this.replayEnded=true;return 0;}
-      }else this.takes.record(input,this.player.camDir);
-      this.readStick(input);
+        seen=this.takes.cameraSeen;
+      }else this.takes.record(input,this.player.camDir,seen);
+      this.readStick(input,seen);
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
       this.parkVector(this.ropeVelocity,this.velocity);

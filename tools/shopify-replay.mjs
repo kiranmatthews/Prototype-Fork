@@ -50,6 +50,12 @@ try{
     const park=v=>v.toArray().map(value=>+(value*scale).toFixed(3));
     const report=window.__replay={samples:[],events:[]},before=p.pos.clone();
     let last=null;
+    // A picture holds his ticks after its frame until it has been taken: a
+    // software renderer takes seconds to draw one. Playback is fed by input
+    // frame, so it carries on exactly where it was held.
+    const advance=n.advancePlayer.bind(n);
+    window.__hold=null;
+    n.advancePlayer=(time,input)=>window.__hold!==null&&n.takes.replaying&&n.takes.frame-1>=window.__hold?1:advance(time,input);
     // One reading per fixed step, by the input frame playback fed it.
     p.step=(dt,input,level)=>{
       before.copy(p.pos);
@@ -70,13 +76,17 @@ try{
   console.log(`Playing ${take.frames} frames (${(take.frames/60).toFixed(1)} s) recorded ${take.date} on ${take.shopify.map}`);
   const pictures=[];
   for(const frame of shots){
-    const reached=await page.waitForFunction(frame=>{const t=shopifyBoneMan.native.takes;return !t.replaying?-1:t.frame>=frame?t.frame:0;},
+    await page.evaluate(frame=>{window.__hold=frame;},frame);
+    const reached=await page.waitForFunction(frame=>{const t=shopifyBoneMan.native.takes;return !t.replaying?{end:true}:t.frame-1>=frame?{frame:t.frame-1}:null;},
       frame,{timeout:take.frames/60*1000*10+120000,polling:16}).then(handle=>handle.jsonValue());
-    if(reached<0)break;
-    const path=join(out,`${basename(file,'.json')}-frame-${reached}.png`);
-    await page.screenshot({path});pictures.push({asked:frame,frame:reached,path});
-    console.log('Picture at frame',reached,path);
+    if(reached.end)break;
+    const path=join(out,`${basename(file,'.json')}-frame-${reached.frame}.png`);
+    await page.screenshot({path});
+    await page.evaluate(()=>{window.__hold=null;});
+    pictures.push({asked:frame,frame:reached.frame,path});
+    console.log('Picture at frame',reached.frame,path);
   }
+  await page.evaluate(()=>{window.__hold=null;});
   await page.waitForFunction(()=>!shopifyBoneMan.native.takes.replaying,null,{timeout:take.frames/60*1000*10+120000,polling:250});
   const played=await page.evaluate(()=>({...window.__replay,divergence:shopifyBoneMan.native.takes.divergence,maxDistance:shopifyBoneMan.native.takes.maxDistance}));
   const report={file,site:base,map:take.shopify.map,date:take.date,frames:take.frames,seconds:+(take.frames/60).toFixed(2),truncated:take.truncated,

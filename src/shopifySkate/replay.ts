@@ -1,4 +1,4 @@
-import {Recorder, Replayer, camYawOf, isReplayFile, type ReplayFile} from '../replay';
+import {CAM_YAW_Q, Recorder, Replayer, isReplayFile, type ReplayFile} from '../replay';
 import type {Input} from '../input';
 
 type Point = [number, number, number];
@@ -29,6 +29,9 @@ export interface ParkTake {
   placements: Array<[number, ParkEntry]>;
   /** A flip or grab press that brought its own direction: [frame, 0 flip or 1 grab, x, y]. */
   directions: Array<[number, 0 | 1, number, number]>;
+  /** Frames before which the camera had not yet drawn him since he was
+   * placed: the stick was not read against the screen. */
+  blind: number[];
   /** His rider-space position after every TRAIL_EVERY-th input frame. Playback
    * compares itself with these to show where, if anywhere, it left the run. */
   trail: Array<[number, number, number, number]>;
@@ -43,6 +46,11 @@ export interface ParkReplayFile extends ReplayFile {
 
 export const TRAIL_EVERY = 30;
 const MAX_LIST = 60 * 60 * 20;
+/** The yaw grid's last step inside ±π. Its end points, ±3.1416, lie just
+ * past ±π: an aim drawn at one reads back as the other, so a camera facing
+ * straight down -Z was recorded 1.5e-5 rad from the aim the run used. The
+ * take keeps to the steps inside, each of which reads back as itself. */
+const YAW_END = Math.floor(Math.PI * CAM_YAW_Q);
 const round = (value: number, places: number) => Math.round(value * places) / places;
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, any> =>
@@ -77,7 +85,9 @@ export function isParkReplay(value: unknown): value is ParkReplayFile {
     && framed(take.placements, frames, entry => entry.length === 2 && isEntry(entry[1]))
     && framed(take.directions, frames - 1, entry => entry.length === 4 && (entry[1] === 0 || entry[1] === 1)
       && finite(entry[2]) && finite(entry[3]) && Math.abs(entry[2]) <= 1.5 && Math.abs(entry[3]) <= 1.5)
-    && framed(take.trail, frames - 1, entry => entry.length === 4 && entry.every(finite));
+    && framed(take.trail, frames - 1, entry => entry.length === 4 && entry.every(finite))
+    && Array.isArray(take.blind) && take.blind.length <= MAX_LIST
+    && take.blind.every((frame, i, list) => Number.isInteger(frame) && frame >= 0 && frame < frames && (i === 0 || frame > list[i - 1]));
 }
 
 /** The file name the main game gives a take, with the park's map in it. */
@@ -97,6 +107,9 @@ export class ParkTakes {
   private nextPlacement = 0;
   private nextDirection = 0;
   private nextTrail = 0;
+  private nextBlind = 0;
+  /** Playback: whether the camera had drawn him before the frame just fed. */
+  cameraSeen = true;
   /** The first trail point playback missed by more than a centimetre, in park metres. */
   divergence: {frame: number; distance: number} | null = null;
   /** The furthest playback has been from the trail so far, in park metres. */
@@ -114,7 +127,7 @@ export class ParkTakes {
   /** A fresh take, from where the runtime has just placed him. */
   start(map: string, entry: ParkEntry, moving: number): void {
     this.recorder.start(`shopify-skate:${map}`, false);
-    this.take = {v: 1, map, entry, placements: [], directions: [], trail: [], moving};
+    this.take = {v: 1, map, entry, placements: [], directions: [], blind: [], trail: [], moving};
   }
 
   /** Shopify moved him mid-take; playback places him there at the same frame. */
@@ -124,11 +137,13 @@ export class ParkTakes {
 
   /** Before a live tick. Rounds the stick, each press's direction and the
    * camera aim to the precision the take stores, so the run consumes exactly
-   * what playback will feed, then records them. */
-  record(input: Input, aim: Aim): void {
+   * what playback will feed, then records them, with whether the camera had
+   * drawn him (`seen`). */
+  record(input: Input, aim: Aim, seen = true): void {
     this.recorded = false;
     if (!this.take) return;
-    const yaw = camYawOf(aim);
+    const step = Math.round(Math.atan2(aim.x, aim.z) * CAM_YAW_Q);
+    const yaw = Math.max(-YAW_END, Math.min(YAW_END, step)) / CAM_YAW_Q;
     aim.set(Math.sin(yaw), 0, Math.cos(yaw));
     input.moveX = round(input.moveX, 100);
     input.moveY = round(input.moveY, 100);
@@ -136,6 +151,7 @@ export class ParkTakes {
     this.recorder.record(input, aim);
     if (this.recorder.frames === frame) return; // The take has reached its length.
     this.recorded = true;
+    if (!seen) this.take.blind.push(frame);
     (['spin', 'grab'] as const).forEach((action, kind) => {
       const direction = input[`${action}Direction`];
       if (!input[`${action}Pressed`] || !direction) return;
@@ -162,6 +178,8 @@ export class ParkTakes {
       return false;
     }
     const frame = this.replayer.frame - 1;
+    this.cameraSeen = take.blind[this.nextBlind] !== frame;
+    if (!this.cameraSeen) this.nextBlind++;
     input.spinDirection = input.grabDirection = undefined;
     for (let next = take.directions[this.nextDirection]; next?.[0] === frame; next = take.directions[++this.nextDirection])
       input[next[1] ? 'grabDirection' : 'spinDirection'] = {x: next[2], y: next[3]};
@@ -191,7 +209,8 @@ export class ParkTakes {
     this.replayer.begin(file);
     this.playing = file.shopify;
     this.take = null;
-    this.nextPlacement = this.nextDirection = this.nextTrail = 0;
+    this.nextPlacement = this.nextDirection = this.nextTrail = this.nextBlind = 0;
+    this.cameraSeen = true;
     this.divergence = null;
     this.maxDistance = 0;
   }
