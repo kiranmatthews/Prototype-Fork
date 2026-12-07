@@ -161,7 +161,9 @@ export class BoneManRuntime {
     this.level = this.makeLevel();
     this.player = new Player(this.scene);
     this.player.onRespawn = () => this.resetMotionSample();
-    this.player.setCharacterHeadStyle('skull');
+    // The park's BoneMan wears the skull. The main game's own choice of head
+    // shares this page's storage; wearing it here must not overwrite it.
+    this.player.setCharacterHeadStyle('skull', false);
     this.player.setCharacterRenderBatching(false);
     this.player.animationRig.root.userData.vertexColourCharacter=true;
     this.player.endlessDeaths = false;
