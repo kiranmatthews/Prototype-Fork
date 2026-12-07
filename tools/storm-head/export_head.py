@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 import numpy as np
 
 PARTS = (
@@ -81,13 +81,17 @@ def channel_poses():
     return poses
 
 
+def head_coordinates(world):
+    world = np.array(world, copy=True)
+    world[..., 2] -= .982
+    return (world * 1.058).astype(np.float32)
+
+
 def coordinates(mesh, matrix):
     co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
     mesh.vertices.foreach_get("co", co)
     world = co.reshape(-1, 3) @ np.array(matrix.to_3x3()).T + np.array(matrix.translation)
-    # Centre the underside of the jaw on Bone Man's existing head joint.
-    world[:, 2] -= .982
-    return (world * 1.058).astype(np.float32)
+    return head_coordinates(world)
 
 
 def hidden_dental_vertices(mesh, world):
@@ -231,6 +235,10 @@ for part in parts.values():
         if mod.type == "SUBSURF":
             mod.show_viewport = False
 bpy.context.view_layer.update()
+# Preserve the cranial pivot from the neutral Blender rig before evaluating
+# any expression. These landmarks have no jaw or lip weights.
+ear_bases = {side: head_coordinates(rig.matrix_world @ rig.pose.bones["DEF-Ear_base." + side].head)
+             for side in ("L", "R")}
 baked = {name: neutral_part(name, obj.evaluated_get(graph)) for name, obj in parts.items()}
 
 for name, controls in channel_poses().items():
@@ -284,10 +292,16 @@ def fit_to_bone_man(objects):
     for obj, _ in objects.values():
         obj.data.transform(matrix, shape_keys=True)
         obj.data.update()
+    return matrix
 
 
-fit_to_bone_man(baked)
+fit = fit_to_bone_man(baked)
 bpy.ops.object.select_all(action="DESELECT")
+for side, point in ear_bases.items():
+    socket = bpy.data.objects.new("Storm-ear-" + side, None)
+    socket.location = fit @ Vector(point)
+    bpy.context.scene.collection.objects.link(socket)
+    socket.select_set(True)
 for obj, _ in baked.values():
     obj.select_set(True)
 out = Path(sys.argv[sys.argv.index("--") + 1])

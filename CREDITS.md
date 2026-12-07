@@ -288,4 +288,4 @@ are original to this project.
 
 ## Storm dialogue cutscene
 
-Storm Rig (CC) Blender Foundation | studio.blender.org. The head and portrait are adapted from Storm v1.1 under CC BY 4.0. The temporary recording, captions and facial performance come from *Tears of Steel*, (CC) Blender Foundation | mango.blender.org, under CC BY 3.0. [Sources, licences and adaptations](public/characters/storm-head/NOTICE.txt)
+Storm Rig (CC) Blender Foundation | studio.blender.org. The head and portrait are adapted from Storm v1.1 under CC BY 4.0. The project owner supplied the *Rusty Rails* dialogue and ElevenLabs voice recording. The facial and upper-body animation was authored for the line. [Sources, licences and adaptations](public/characters/storm-head/NOTICE.txt)
