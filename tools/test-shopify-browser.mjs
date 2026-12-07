@@ -11,6 +11,13 @@ import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyReplay} from './shopify-replay-browser-checks.mjs';
+import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
+import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
+import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
+import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAutoGrab} from './shopify-transfer-browser-checks.mjs';
+import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
+import {checkShopifyOwnDefaults} from './shopify-defaults-browser-checks.mjs';
+import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -72,7 +79,18 @@ await run('controller',base+'skate/?webgl=true',async(page,wait,asked)=>{
  await neutral();
  await page.evaluate(()=>{__testPads[1].axes[1]=-.8;});
  await wait(()=>!sim.ctrl.StandingOff&&sim.ctrl.Speed>2);await neutral();
- await press(0);await wait(()=>sim.ctrl.CrouchHeld);
+ // Pushed off the spawn platform, Shopify's skater can fly off the drop in front of it, where Cross is not
+ // read, and fall back to a standing start. Cross is pressed with his wheels down, after a fresh push if need be.
+ const pressRiding=async button=>{
+  for(let tries=0;tries<5;tries++){
+   await wait(()=>sim.ctrl.State==='Riding'||sim.ctrl.StandingOff);
+   if(await page.evaluate(button=>{if(sim.ctrl.State!=='Riding'||sim.ctrl.StandingOff)return false;
+    __testPads[1].buttons[button].pressed=true;__testPads[1].buttons[button].value=1;return true;},button))return;
+   await page.evaluate(()=>{__testPads[1].axes[1]=-.8;});await wait(()=>!sim.ctrl.StandingOff&&sim.ctrl.Speed>2);await neutral();
+  }
+  throw new Error('Shopify\'s skater never rode on the ground to press Cross');
+ };
+ await pressRiding(0);await wait(()=>sim.ctrl.CrouchHeld);
  const pop=await page.evaluate(()=>sim.ctrl.popCount);await neutral();await wait(pop=>sim.ctrl.popCount>pop,pop);console.log('Original controller jump');
  await press(17);await wait(()=>shopifyBoneMan.native?.active);await neutral();console.log('Touchpad selected BoneMan');
  assert.equal(await page.evaluate(()=>rider.root.visible),false);
@@ -153,6 +171,66 @@ await run('replay',base+'skate/?webgl=true&player=boneman&level=beach',async(pag
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.replay=await checkShopifyReplay(page,output);
  console.log('Recorded, saved, loaded and retraced a take',JSON.stringify(report.replay));
+});
+
+await run('stick',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.stick=await checkShopifyStick(page);
+ console.log('On foot a stick held to one side comes round with the camera, and one held forward or back keeps its line',JSON.stringify(report.stick));
+});
+
+await run('framing',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.framing=await checkShopifyFraming(page);
+ console.log('Shopify\'s arm keeps its own low angle for BoneMan, further out',JSON.stringify(report.framing));
+});
+
+await run('walls',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.walls=await checkShopifyBoardWalls(page);
+ console.log('Cross plants him on a wall from the board, and bumps glance him off',JSON.stringify(report.walls));
+});
+
+await run('spine',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.spine=await checkShopifySpineTransfer(page);
+ console.log('He crosses the Beach spines by himself from a square launch, or with R2 or Cross from the climb to the descent, somersaulting as Shopify would',JSON.stringify(report.spine));
+});
+
+await run('landings',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.landings=await checkShopifyLandings(page);
+ console.log('Grabs and spins held into a vert landing come back under him, and he lands a big drop on foot',JSON.stringify(report.landings));
+});
+
+await run('slideback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.slideback=await checkShopifyGrindSlideBack(page);
+ console.log('A grind that stalls on a climb slides back down',JSON.stringify(report.slideback));
+});
+
+await run('defaults',base+'skate/?webgl=true',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.diagnostics.ready);
+ report.defaults=await checkShopifyOwnDefaults(page);
+ console.log('Shopify\'s skater reads the pad and frames the camera as the original game does',JSON.stringify(report.defaults));
+});
+
+await run('rollback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.rollback=await checkShopifyWallRollBack(page);
+ console.log('Too slow for a wall, he stops on it and rolls back down backwards',JSON.stringify(report.rollback));
+});
+
+await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.railhop=await checkShopifyRailHop(page);
+ console.log('He goes over a freestanding rail hand to it, run at, hopped into or rolled at on the board, and the handrails at his chest too',JSON.stringify(report.railhop));
+});
+
+await run('autograb',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.autograb=await checkShopifyAutoGrab(page);
+ console.log('Left alone in a long vert air he grabs as Shopify\'s skater does, for nothing, and lets go to land',JSON.stringify(report.autograb));
 });
 
 for(const map of ['beach','atlantis']) {

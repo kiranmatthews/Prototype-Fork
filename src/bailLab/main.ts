@@ -13,6 +13,7 @@ import {
 } from '../gameplayAnimationScheme';
 import { BailTrial, trials, yard, type Trial } from './trials';
 import { CorridorCamera } from '../corridorCamera';
+import { CameraHeroFraming } from '../cameraHeroFraming';
 import type { BailPhysics } from '../character/skaterRagdoll';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -41,14 +42,19 @@ async function openLab(): Promise<void> {
   scene.add(new THREE.HemisphereLight(0xfff6da, 0x83aaa4, 2));
   const sun = new THREE.DirectionalLight(0xffebc1, 2.5);
   scene.add(sun, sun.target);
-  const level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
+  const boardwalk = incident.value === 'boardwalk';
+  const level = new Level(scene, boardwalk
+    ? { id: 'beachfront', name: 'Beachside Run' }
+    : { id: 'bail-yard', name: yard.name, data: yard });
   level.setRunModesEnabled(false);
-  const marks = new THREE.GridHelper(64, 64, 0x668881, 0x89aba1);
-  marks.position.set(0, 0.006, -6);
-  marks.material.transparent = true;
-  marks.material.opacity = 0.48;
-  marks.material.depthWrite = false;
-  scene.add(marks);
+  if (!boardwalk) {
+    const marks = new THREE.GridHelper(64, 64, 0x668881, 0x89aba1);
+    marks.position.set(0, 0.006, -6);
+    marks.material.transparent = true;
+    marks.material.opacity = 0.48;
+    marks.material.depthWrite = false;
+    scene.add(marks);
+  }
   const player = new Player(scene);
   player.setCharacterHeadStyle('skull');
   // A single contact decal keeps the rider grounded on the yard’s unlit floor.
@@ -92,6 +98,7 @@ async function openLab(): Promise<void> {
   const LAB_LENS = 37;
   const camera = new THREE.PerspectiveCamera(LAB_LENS, 1, 0.04, 160);
   const gameCamera = new CorridorCamera();
+  const railFraming = new CameraHeroFraming();
   const target = new THREE.Vector3(),
     look = new THREE.Vector3(),
     offset = new THREE.Vector3();
@@ -209,14 +216,15 @@ async function openLab(): Promise<void> {
     if (began >= 0 && returned < 0 && player.bailTimeLeft <= 0) returned = elapsed;
     if (began >= 0 && returned < 0) {
       // The new rig records actual contact events. Classic supplies a sparse
-      // impact region and visible bone heights above this flat yard.
+      // impact region and visible bone heights above the floor.
 
       const foot = player.bailPlantedFoot;
       if (foot) seen.add(foot);
       const physical = player.bailPhysics === 'active' && trial.name !== 'runout';
       if (physical) {
         for (const label of player.bailContactOrder) seen.add(label);
-      } else
+      } else {
+        const floor = boardwalk ? player.groundBelowY : 0;
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
           if (
@@ -227,8 +235,9 @@ async function openLab(): Promise<void> {
             continue;
           node.getWorldPosition(point);
           const n = node.getWorldScale(offset).length() / Math.sqrt(3);
-          if (point.y < heights[i] * n + 0.065) seen.add(descriptions[bones[i]]);
+          if (floor !== null && point.y < floor + heights[i] * n + 0.065) seen.add(descriptions[bones[i]]);
         }
+      }
     }
     if (
       player.bailPhysics === 'classic' &&
@@ -260,7 +269,18 @@ async function openLab(): Promise<void> {
         reset();
       }),
   );
-  incident.onchange = reset;
+  incident.onchange = () => {
+    if ((incident.value === 'boardwalk') === boardwalk) {
+      reset();
+      return;
+    }
+    // Only load the full Beachside course when its incident is selected.
+    const url = new URL(location.href);
+    url.searchParams.set('incident', incident.value);
+    url.searchParams.set('physics', player.bailPhysics);
+    url.searchParams.set('camera', cameraMenu.value);
+    location.assign(url);
+  };
   replay.onclick = reset;
   pause.onclick = () => {
     paused = !paused;
@@ -308,6 +328,13 @@ async function openLab(): Promise<void> {
       shadow.position.set(target.x, top + 0.016, target.z);
       shadow.material.opacity = 1 / (1 + Math.max(0, player.pos.y - top) * 0.65);
     }
+    // Over the boardwalk rope the hips can be well above the controller on
+    // the planks. Keep the whole rider and the contact beneath him in view.
+    const railBounds = boardwalk && cameraMenu.value !== 'game' ? player.cameraPoseBounds : null;
+    if (railBounds) {
+      railBounds.getCenter(target);
+      if (top !== null) target.y -= THREE.MathUtils.clamp((railBounds.min.y - top) * .5, 0, 1);
+    }
     const placed = initialized;
     if (!initialized) {
       look.copy(target);
@@ -326,9 +353,11 @@ async function openLab(): Promise<void> {
       if (cameraMenu.value === 'side') offset.set(5.45, 1.75, 3.1);
       else if (cameraMenu.value === 'front') offset.set(2.9, 1.65, -5.6);
       else offset.set(0, 2.8, 6.3);
+      if (boardwalk) offset.multiplyScalar(1.35);
       camera.position.copy(look).add(offset);
       camera.up.set(0, 1, 0);
       camera.lookAt(look);
+      if (railBounds) railFraming.apply(camera, railBounds, played, !placed);
     }
     sun.position.copy(look);
     sun.position.x -= 3;

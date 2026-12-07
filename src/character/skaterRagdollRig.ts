@@ -456,7 +456,8 @@ export class SkaterRagdollRig {
     const catchAlongTravel = travel && !resume && (kind === 'air' || kind === 'forward') &&
       Math.hypot(travel.x, travel.z) > .4 && Math.hypot(spin.x, spin.z) < 1.5;
     this.body.begin(this.pose, root, spin, kind,
-      catchAlongTravel ? travel.x : -spin.z, catchAlongTravel ? travel.z : spin.x, travel, landmarks, fingertips, bulk);
+      catchAlongTravel ? travel.x : -spin.z, catchAlongTravel ? travel.z : spin.x, travel, landmarks, fingertips, bulk,
+      { x: this.entryX, y: this.entryY });
     if (resume && this.riseSamples >= 2) this.body.inheritMotion(this.riseVelocity);
     this.riseSamples = 0;
     this.frameQuaternion(this.bind).invert().multiply(this.orientation);
@@ -766,10 +767,11 @@ export class SkaterRagdollRig {
         this.body.contactTimes[part] < 0
           ? 0
           : Math.sin(Math.min(Math.PI, elapsed * 13)) * Math.exp(-7 * elapsed);
-      // The segment's line: the trunk from between his hips to between his shoulders, a limb from its joint to the next.
+      // Use the limb's own solved axis, the same one poseRig draws. Its contact marker
+      // may lie past the wrist or ankle and turn independently with the hand or shoe.
       if (i === 0)
         this.lie.fromArray(p, 6).add(this.mark.fromArray(p, 15)).sub(this.mark.fromArray(p, 24)).sub(this.mark.fromArray(p, 33));
-      else this.lie.fromArray(p, part * 3).sub(this.mark.fromArray(p, (part - 1) * 3));
+      else this.lie.copy(this.entryY[part - 1]).applyQuaternion(this.turn.fromArray(this.body.jointRotations, 4 * (part - 1)));
       // (A hit shortens the part it lands on and the recoil lengthens it, and no more than a body shows: STRAIN.)
       this.deformations[id] =
         (1 + ((this.releaseLengths[id] ?? 1) - 1) * kept) * this.standing(this.lie, this.unturn) *
@@ -1638,6 +1640,12 @@ export class SkaterRagdollRig {
       // (on his knees or his seat: over his feet with a little lean into it, and up)
       pitch = lean * (1 - smooth(t / 0.8)) + 0.2 * Math.sin(Math.PI * smooth(t));
       hips = low + (1 - low) * smooth((t - 0.12) / 0.88);
+    }
+    if (mode !== 'crouch' && low > 1) {
+      // A rail can leave the hips above their full standing height on the floor below.
+      // Give up that excess as the feet take weight so the final pose meets the walk.
+      const beats = RISE[mode].at;
+      hips -= (low - 1) * smooth((t - beats[1]) / (beats[4] - beats[1]));
     }
     const c = RISE[mode];
     // ---- his limbs leave the fallen pose for the game's own (its crouch, press and stride)

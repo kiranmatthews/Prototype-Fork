@@ -27,6 +27,15 @@ interface CachedSkinVertices extends SkinBoundsVertices {
   bind: number[];
 }
 const NO_MORPHS: readonly number[] = [];
+// The whole rider and each limb use the same topology-derived sample set.
+// Share it so the first impact never re-scans a glove measured during skating.
+type VertexAttribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+const supportIndicesByGeometry = new WeakMap<THREE.BufferGeometry, {
+  position: VertexAttribute; positionVersion: number;
+  bones?: VertexAttribute; boneVersion: number; weights?: VertexAttribute; weightVersion: number;
+  indices: Uint32Array;
+}>();
+const bailEnvelopes = new BoneEnvelopeBounds();
 const attributeVersion=(a:THREE.BufferAttribute|THREE.InterleavedBufferAttribute)=>'version' in a?a.version:a.data.version;
 function hasVisibleMaterial(material: THREE.Material | THREE.Material[]): boolean {
   if (!Array.isArray(material)) return material.visible && material.opacity > 0;
@@ -39,7 +48,7 @@ function hasVisibleMaterial(material: THREE.Material | THREE.Material[]): boolea
  * siblings. Hidden comparison meshes cannot inflate it. */
 export class CharacterInteractionBounds {
   constructor(private readonly boundsKernel:SkinBoundsKernel|null=sharedSkinBoundsKernel) {}
-  private readonly bailEnvelopes = new BoneEnvelopeBounds();
+  private readonly limbEnvelope = new THREE.Box3();
   private readonly warmedBailSkins = new WeakSet<THREE.SkinnedMesh>();
   private readonly cache = new WeakMap<THREE.Mesh,CachedMeshBounds>();
   private readonly point = new THREE.Vector3();
@@ -53,7 +62,6 @@ export class CharacterInteractionBounds {
   private readonly skinPoint = new THREE.Vector3();
   meshCount = 0;
   supportSamples = 0;
-  private readonly supportCache = new WeakMap<THREE.BufferGeometry, Uint32Array>();
   private readonly rigidSupportCache = new WeakMap<THREE.Mesh, CachedSupportPoints>();
   private supportHint: THREE.Mesh | null = null;
   private readonly measuredSupportMeshes: THREE.Mesh[] = [];
@@ -71,14 +79,18 @@ export class CharacterInteractionBounds {
    * measured. Skin-weight hulls preserve bent limbs without scanning a skin
    * again during its fatal animation. Topology, not pose, owns these indices. */
   private supportIndices(geometry: THREE.BufferGeometry): Uint32Array {
-    let cached=this.supportCache.get(geometry);if(cached)return cached;
     const p=geometry.getAttribute('position');
     if(!p)return new Uint32Array();
-    if(p.count<=70){cached=Uint32Array.from({length:p.count},(_,i)=>i);}
+    const skin=geometry.getAttribute('skinIndex'),weights=geometry.getAttribute('skinWeight');
+    const positionVersion=attributeVersion(p),boneVersion=skin?attributeVersion(skin):0,weightVersion=weights?attributeVersion(weights):0;
+    const cached=supportIndicesByGeometry.get(geometry);
+    if(cached && cached.position===p && cached.positionVersion===positionVersion && cached.bones===skin &&
+      cached.boneVersion===boneVersion && cached.weights===weights && cached.weightVersion===weightVersion) return cached.indices;
+    let sampled: Uint32Array;
+    if(p.count<=70){sampled=Uint32Array.from({length:p.count},(_,i)=>i);}
     else {
       const best=new Float64Array(this.directions.length).fill(-Infinity),indices=new Uint32Array(this.directions.length);
       const skinGroups=new Map<string,{best:Float64Array;indices:Uint32Array}>();
-      const skin=geometry.getAttribute('skinIndex'),weights=geometry.getAttribute('skinWeight');
       for(let i=0;i<p.count;i++){
         const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
         for(let d=0;d<this.directions.length;d++){
@@ -103,9 +115,10 @@ export class CharacterInteractionBounds {
           }
         }
       }
-      cached=Uint32Array.from(new Set([...indices,...Array.from({length:32},(_,i)=>Math.floor(i*(p.count-1)/31)),...[...skinGroups.values()].flatMap(b=>Array.from(b.indices))]));
+      sampled=Uint32Array.from(new Set([...indices,...Array.from({length:32},(_,i)=>Math.floor(i*(p.count-1)/31)),...[...skinGroups.values()].flatMap(b=>Array.from(b.indices))]));
     }
-    this.supportCache.set(geometry,cached);return cached;
+    supportIndicesByGeometry.set(geometry,{position:p,positionVersion,bones:skin,boneVersion,weights,weightVersion,indices:sampled});
+    return sampled;
   }
 
   /** Rigid surface hulls change with geometry, not the current root
@@ -155,9 +168,15 @@ export class CharacterInteractionBounds {
           for(let instance=0;instance<count;instance++){
             this.world.copy(node.matrixWorld);
             if(node instanceof THREE.InstancedMesh){node.getMatrixAt(instance,this.instance);this.world.multiply(this.instance);}
-            const measuredBox = !bounds && measured ? node instanceof THREE.SkinnedMesh
+            let measuredBox = !bounds && measured ? node instanceof THREE.SkinnedMesh
               ? node.boundingBox : node.getVertexPosition === THREE.Mesh.prototype.getVertexPosition
                 ? this.cache.get(node)?.box : null : null;
+            // A finite clearance needs no vertex from an articulated glove
+            // entirely above the plane. Refit its bone envelopes to this pose
+            // before testing, including the second probe after an IK turn.
+            if (!measured && !bounds && Number.isFinite(ceiling) && indices.length > 256 &&
+                node instanceof THREE.SkinnedMesh && node.applyBoneTransform === THREE.SkinnedMesh.prototype.applyBoneTransform)
+              measuredBox = bailEnvelopes.measure(node, this.limbEnvelope);
             if (measuredBox) {
               // The immediately preceding bounds pass measured this pose.
               // Its local box includes the current morph/skin pose, so
@@ -314,7 +333,7 @@ export class CharacterInteractionBounds {
           if (collectSupport) this.measuredSupportMeshes[supportCount++] = node;
           this.supportIndices(node.geometry);
           const box=intactBail && node instanceof THREE.SkinnedMesh
-            ? this.bailEnvelopes.measure(node) ?? this.localBounds(node) : this.localBounds(node);
+            ? bailEnvelopes.measure(node) ?? this.localBounds(node) : this.localBounds(node);
           if(box&&!box.isEmpty()){
             if(node instanceof THREE.InstancedMesh){
               for(let i=0;i<node.count;i++){
@@ -479,7 +498,7 @@ export class CharacterInteractionBounds {
     // measurement, never on the first crash frame. Later shape edits still
     // invalidate the envelope through attribute versions and bind transforms.
     if (!this.warmedBailSkins.has(mesh)) {
-      this.bailEnvelopes.measure(mesh);
+      bailEnvelopes.measure(mesh);
       this.warmedBailSkins.add(mesh);
     }
     const skeleton=mesh.skeleton;

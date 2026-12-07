@@ -22,10 +22,14 @@ try {
   const first = createCrateArt('life');
   await first.ready;
   assert.ok(painted.at(-1).endsWith(LIFE_PORTRAITS.skull.file), 'default Life face must be the HUD skull');
-  assert.deepEqual(Object.keys(LIFE_PORTRAITS), ['skull'], 'a removed head came back as a Life face');
+  assert.deepEqual(Object.keys(LIFE_PORTRAITS), ['skull', 'storm'], 'a removed head came back as a Life face');
   const texture = first.marks.material.map;
-  // Skull is the only head: choosing it again paints and uploads nothing, and every Life crate
-  // made afterwards shares the one decal.
+  // All Life crates must share one decal even when the active character changes.
+  setLifePortraitStyle('storm');
+  await createCrateArt('life').ready;
+  assert.ok(painted.at(-1).endsWith(LIFE_PORTRAITS.storm.file));
+  setLifePortraitStyle('skull');
+  await createCrateArt('life').ready;
   for (let again = 0; again < 2; again++) {
     const version = texture.version, paints = painted.length;
     setLifePortraitStyle('skull');

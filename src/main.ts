@@ -41,6 +41,8 @@ import { CompetitionPresentation, type CompetitionAction } from "./competition/p
 // fixed-step game loop.
 
 import * as THREE from "three";
+import { StormReplayHint } from './stormDialogue/replayHint';
+import { DEFAULT_STORM_TAKE, stormTake, type StormTake } from './stormDialogue/takes';
 import { installSkyProjection } from "./skyProjection";
 import { CloudPathPass } from "./cloudPathPass";
 import {DesertHeatMirage} from './desertHeatMirage';
@@ -1004,7 +1006,7 @@ function renderPrimaryScene(
   // Fit only the rendered gameplay view, after every shared/level camera
   // layer. Restore before simulation, editor snapshots, and the next frame.
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION &&
-    !level.isCampaignMap && current.id !== "warproom" && !editorViewActive && !characterLab && !animationStudio &&
+    !level.isCampaignMap && current.id !== "warproom" && !editorViewActive && !characterLab && !animationStudio && !stormCutscene &&
     !(resultsPresentation && gameFlow.currentScreen === "results"));
   try {
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
@@ -1989,6 +1991,7 @@ function switchLevel(
   // Menu inventory/pause changes must precede respawn, but only after the
   // destination exists. A refused load leaves that live run state untouched.
   beforeSwitch?.();
+  stormCutscene?.close(false);
   ui.hideMessage();
   if (bonusSession) discardSuspendedBonus();
   clearResultsPresentation();
@@ -2514,6 +2517,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
   if (!destination || !campaign.levelPlayable(destination.progressKey)) return;
   if (level.isCampaignMap) campaignMapOriginId = current.id;
   if (!forfeitCurrentRun) campaign.updateInventory(player.lives, player.fruit);
+  let introLevel: Level | undefined;
   void gameFlow.transition(async () => {
     if (!switchLevel(targetId, false, true, null, () => {
       // Commit the forfeiture only after the destination successfully builds.
@@ -2528,6 +2532,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     paused = false;
     try {
       await prepareActivePresentationAssets();
+      if (current.id === "beachfront") introLevel = level;
     } catch (error) {
       // The destination is already live beneath the menu. A failed asset or
       // lazy-module load (e.g. a cart-race chunk from an older deploy) must not
@@ -2537,6 +2542,8 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
       await prepareActivePresentationAssets();
     }
     gameFlow.hide();
+  }).then(() => {
+    if (level === introLevel) return openStormDialogue();
   });
 }
 
@@ -3181,8 +3188,58 @@ function whenEditorLoaded(action: () => void): void {
 // Character Lab owns the procedural rest silhouette while gameplay is frozen.
 // It is lazy so the authoring UI and OrbitControls cost nothing during play.
 let characterLab: import('./characterLab').CharacterLabHandle | null = null;
+let stormCutscene: import('./stormDialogue/main').StormCutscene | null = null;
+let stormCutsceneOpening = false;
+let lastStormLevel: typeof level | null = null;
+let lastStormTake: StormTake = DEFAULT_STORM_TAKE;
+let lastStormCompare = false;
+let stormReplayHint: StormReplayHint | undefined;
+function replayStormDialogue(): void {
+  if (lastStormLevel === level) void openStormDialogue(lastStormTake, lastStormCompare);
+  else if (current.id === 'beachfront') void openStormDialogue();
+}
+async function openStormDialogue(take: StormTake = DEFAULT_STORM_TAKE, compare = false): Promise<void> {
+  if (stormCutscene || stormCutsceneOpening || animationStudio || level.isCampaignMap || current.id === 'warproom') return;
+  stormCutsceneOpening = true;
+  try {
+    const owner = level;
+    const {startStormCutscene} = await import('./stormDialogue/main');
+    if (owner !== level) return;
+    characterLab?.close();
+    if (paused) resumeFromPause();
+    input.consumeEdges(true);
+    lastStormLevel = level;
+    lastStormTake = take;
+    lastStormCompare = compare;
+    stormReplayHint?.update(0, null, player.pos, false);
+    stormCutscene = startStormCutscene({
+      player, scene, camera, binding: playerAnimationBinding,
+      take, compare, onTake: selected => { lastStormTake = selected; },
+      idle: playerAnimationDocument.clips.find(clip => clip.id === 'player.idle'),
+      volume: gameAudioOptions.sfxVolume,
+      onFinish(restart) {
+        stormCutscene = null;
+        if (!restart || level !== owner) return;
+        player.respawn(level, true, true);
+        adoptCommittedCampaignProgress(current.id);
+        characterAnimationRuntime.restart();
+        scene.updateMatrixWorld(true);
+        player.commitRenderStep(level);
+        ui.resetHudTransients(player.fruitCollectionRevision, false);
+        ui.setHUD(currentHudState(), 0);
+        input.armMenuReleaseGuard();
+        acc = 0;
+        recorder.start(current.id, endlessDeathsOn);
+        updateCamera(1);
+      },
+    });
+  } finally {
+    stormCutsceneOpening = false;
+  }
+}
+
 async function openCharacterLabTool(): Promise<void> {
-  if (characterLab || animationStudio) return;
+  if (characterLab || animationStudio || stormCutscene) return;
   player.setCharacterUpperArmRestAngleWeight(1);
   const rig = player.enterAnimationPreview();
   try {
@@ -3193,6 +3250,8 @@ async function openCharacterLabTool(): Promise<void> {
       camera,
       player,
       rigRoot: rig.root,
+      openDialogue: level.isCampaignMap || current.id === 'warproom' ? undefined : () => void openStormDialogue(),
+      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,
@@ -3214,7 +3273,7 @@ async function openCharacterLabTool(): Promise<void> {
 let animationStudio: import('./animationStudio').AnimationStudioHandle | null = null;
 let animationStudioOpening = false;
 async function openAnimationStudioTool(): Promise<void> {
-  if (animationStudio || characterLab || animationStudioOpening) return;
+  if (animationStudio || characterLab || animationStudioOpening || stormCutscene) return;
   animationStudioOpening = true;
   await animationPreparation;
   const rig = player.enterAnimationPreview();
@@ -4588,6 +4647,11 @@ function advanceFrame(nowMs: number): void {
   renderer.info.reset();
   const rawDt = clock.getDelta();
   const dt = launchReview ? (launchReview.rate === 0 ? launchReview.advance : Math.min(rawDt, .1)*launchReview.rate) : Math.min(rawDt, 0.1);
+  const replayAvailable = (current.id === 'beachfront' || lastStormLevel === level) && !!level.startWarpPosition &&
+    !stormCutscene && !stormCutsceneOpening && !characterLab && !animationStudio && !editor.active && !paused &&
+    !gameFlow.blocksGameplay && !loadingVortex.active && !bonusArrival &&
+    player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished';
+  if (!replayAvailable) stormReplayHint?.update(0, null, player.pos, false);
   // The worker owns loading pixels even while this thread parses assets or
   // warms the destination. Avoid rendering a second hidden vortex/CRT graph.
   if (loadingVortex.active && gameFlow.loadingPhase !== 'reveal') {
@@ -4596,6 +4660,17 @@ function advanceFrame(nowMs: number): void {
     return;
   }
   if(launchReview)launchReview.advance=0;
+  if (stormCutscene) {
+    input.update();
+    stormCutscene.update();
+    input.consumeEdges(true);
+    acc = 0;
+    sky.position.copy(camera.position);
+    skyMist.position.copy(camera.position);
+    updateSeaHorizon();
+    if (stormCutscene) renderGameplayScene(dt, true, false);
+    return;
+  }
   // Animation Studio owns only presentation. Its chosen clip speed advances
   // this preview clock without advancing movement, collisions, replay, or AI.
   if (animationStudio) {
@@ -4613,6 +4688,14 @@ function advanceFrame(nowMs: number): void {
     return;
   }
   input.update();
+  if (replayAvailable) {
+    stormReplayHint ??= new StormReplayHint(replayStormDialogue);
+    if (stormReplayHint.update(dt, level.startWarpPosition, player.pos, input.grindPressed)) {
+      input.consumeEdges(true);
+      replayStormDialogue();
+      return;
+    }
+  }
   skateRace.attach(level,current.id);
   countryClubCarts.attach(level,current.id);
   countryClubCarts.setVisible(!editor.active);
@@ -5150,7 +5233,9 @@ async function prepareStartupPresentation(): Promise<void> {
   gameFlow.setStartupLoading(false);
   recordPresentationStage('startup:ready');
   finishStartup();
-  await openLinkedTool();
+  if (playtestRequested && playtestParams.get('cutscene') === 'storm')
+    await openStormDialogue(stormTake(playtestParams.get('take')), playtestParams.has('compare'));
+  else await openLinkedTool();
   startGameUpdateChecks();
 }
 void prepareStartupPresentation().catch(error=>{

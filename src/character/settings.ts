@@ -38,7 +38,7 @@ export interface CharacterProportionSettingsValue {
 
 export type CharacterProportionKey = keyof CharacterProportionSettingsValue;
 
-export const CHARACTER_HEAD_PROFILE_IDS = ['skull'] as const;
+export const CHARACTER_HEAD_PROFILE_IDS = ['skull', 'storm'] as const;
 export type CharacterHeadProfileId = (typeof CHARACTER_HEAD_PROFILE_IDS)[number];
 
 export const CHARACTER_HEAD_PROFILE_KEYS = [
@@ -184,6 +184,10 @@ export const DEFAULT_CHARACTER_HEAD_PROFILES: ReadonlyCharacterHeadProfiles =
       headForwardOffset: -0.105,
       headRestPitch: 0,
     }),
+    storm: Object.freeze({
+      headSize: 1.64, headWidth: 1.04, headDepth: 1.06,
+      neckLength: .01, headForwardOffset: -.045, headRestPitch: 0,
+    }),
   });
 
 export const CHARACTER_PROPORTION_CONTROLS: readonly CharacterProportionControl[] =
@@ -310,6 +314,7 @@ function copyCharacterHeadProfiles(
 ): CharacterHeadProfiles {
   return {
     skull: copyCharacterHeadProfile(value.skull),
+    storm: copyCharacterHeadProfile(value.storm),
   };
 }
 
@@ -372,7 +377,8 @@ export class CharacterProportionSettings {
     this.current = clampCharacterProportions(value);
     const profile = characterHeadProfileFrom(this.current);
     this.headProfileValues = {
-      skull: copyCharacterHeadProfile(profile),
+      ...this.headProfileValues,
+      [this.activeHeadProfileValue]: copyCharacterHeadProfile(profile),
     };
     this.persistAndNotify();
   }
@@ -472,6 +478,7 @@ export class CharacterProportionSettings {
         legacyProfile,
         migrateStoredDefaults,
       ),
+      storm: clampCharacterHeadProfile(savedProfiles?.storm, DEFAULT_CHARACTER_HEAD_PROFILES.storm),
     };
     return {
       value: applyCharacterHeadProfile(

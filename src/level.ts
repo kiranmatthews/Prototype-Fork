@@ -50,6 +50,7 @@ import { validSkateReference, type SkateReferenceData } from './skateReferenceDa
 import type { ReferenceRailFrame } from './referenceRailCapture';
 import { MALL_TEXTURE_KINDS, mallArt } from './mallArt';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
+import { Trashcan } from './trashcan';
 import {SourceBouncyProps,validSourceBox,type SourceBoxData} from './sourceBouncyProps';
 import { kineticPose } from './kineticPlatforms';
 import { custardWaterfallMaterial } from './custardWaterfall';
@@ -137,6 +138,7 @@ import {DesertContacts,hasDesertContacts,isDesertRock} from './desertContacts';
 import {MeshSideCollisions} from "./meshSideCollisions";
 import {WorldSurfaceBinding,meshScenerySolid} from "./worldSurfaceBinding";
 import { sfx } from "./audio";
+import { TRASHCAN_SOUNDS } from "./trashcanSounds";
 import { rooReady, rooLoaded } from "./roofont"; // crate stencils are set in Roo
 import { puffs, PUFF_PRESETS } from "./puffs";
 import { swirls, SWIRL_PRESETS, type Swirl } from "./swirls";
@@ -1104,6 +1106,7 @@ export const DECOR_KINDS = [
   "block", // plain textured hard massing; scenerySolid:false for painted backdrops
   "coastalhouse", // batched Coastal Street facade module
   "waterparkportal", // beveled visual arch: w = clear width, rise = height, bank = half foot-height difference
+  "trashcan", // ground-based crushable metal prop, w = uniform scale
   "braidedrope", // static decorative rope: s = diameter X/Y and length Z, p = centre
   "roadarrow", // graded three-piece route arrow; visual only
   "meshycourtyard", // owner-supplied Ancient Stone Courtyard mesh
@@ -1146,6 +1149,7 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   block: "scenery block",
   coastalhouse: "coastal house",
   roadarrow: "road arrow",
+  trashcan: "crushable trashcan",
   braidedrope: "braided support rope",
   waterparkportal: "weathered waterpark portal",
   meshycourtyard: "Meshy stone courtyard",
@@ -3559,6 +3563,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     aggregateSamples += cachedVisual ? 32 : component.t === "decor" ? 64 : dynamic
       ? 128 : ["crate", "outline", "metal"].includes(component.t) ? 32 : 8;
     if (component.t === "decor" && decorKind === "junglecup") aggregateSamples += 1100;
+    // Each crushable shell owns its vertices so dents stay local to that can.
+    if (component.t === "decor" && decorKind === "trashcan") aggregateSamples += 7_300;
     if (component.t === "decor" && decorKind === "waterparkportal") {
       if ((component.w??22)<2 || (component.w??22)>120 || (component.rise??12)<1 ||
           (component.rise??12)>80 || Math.abs(component.bank??0)>30 ||
@@ -4838,6 +4844,7 @@ export class Level {
   readonly discardedBoards = new DiscardedBoards();
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
+  readonly trashcans: Trashcan[] = [];
   readonly sourceProps = new SourceBouncyProps();
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
@@ -9372,6 +9379,8 @@ export class Level {
     this.carlisleScenery.dispose();
     this.worldSurfaceBinding?.dispose();this.worldSurfaceBinding=null;
     this.breakableScenery.dispose();
+    for (const can of this.trashcans) can.stopSounds();
+    this.trashcans.length = 0;
     this.sourceProps.dispose();
     this.boss?.dispose();
     this.boss = null; // Meshy leases are released before the ordinary root traversal.
@@ -10478,6 +10487,7 @@ export class Level {
     this.standingWaterClock.value+=Math.max(0,Math.min(dt,0.1));
     this.nightworksPlume?.advance(dt);
     this.breakableScenery.update(dt);
+    for (const can of this.trashcans) can.update(dt, this);
     this.sourceProps.update(dt,this.groundMeshes,this.killY);
     for (const bridge of this.spinBridges) bridge.update(dt);
     this.syncSpinBridgeFloors();
@@ -11840,6 +11850,7 @@ export class Level {
     this.discardedBoards.clear(); // no debris from the previous life/run
     this.crateEffects.clear();
     this.breakableScenery.reset(hard);
+    if (hard) for (const can of this.trashcans) can.reset();
     this.sourceProps.reset(hard);
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
@@ -17193,6 +17204,14 @@ export class Level {
   }
 
   private buildDecorProp(c: CustomComponent): void {
+    if (c.dkind === 'trashcan') {
+      const can = new Trashcan(c.p, c.w ?? 1, c.yaw ?? 0, (cue, gain, rate) => sfx.play(cue, gain, rate, .025));
+      this.root.add(can.root);
+      this.trashcans.push(can);
+      this.noteDecor(c.dkind, ...c.p, { w: c.w, yaw: c.yaw });
+      if (!EDITOR_BUILD) void sfx.prepare(TRASHCAN_SOUNDS);
+      return;
+    }
     if(c.dkind==='waterparkportal') {
       this.noteDecor(c.dkind,...c.p,{w:c.w,rise:c.rise,bank:c.bank,yaw:c.yaw,s:c.s,seed:c.seed,color:c.color,castShadow:c.castShadow,solid:false,scenerySolid:false});
       this.root.add(createWaterparkPortal(c));return;

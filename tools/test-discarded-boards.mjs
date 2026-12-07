@@ -23,6 +23,26 @@ try {
         half.dispose();
     }
     assert.equal(hash(geometry), before, 'fracturing mutated the original deck');
+    // Original textured clipper's exact vertex order on two crossing faces,
+    // including a vertex on the cut and a normalized wear-texture channel.
+    const seam = new THREE.BufferGeometry();
+    seam.setAttribute('position', new THREE.Float32BufferAttribute([-1,0,-1, 1,0,1, 0,1,1, 2,-1,-1, 3,1,0], 3));
+    seam.setAttribute('uv', new THREE.Float32BufferAttribute([0,0, 1,0, .5,1, .125,.25, .2,.6], 2));
+    seam.setAttribute('wearUv', new THREE.Uint8BufferAttribute([0,6, 255,64, 127,32, 192,16, 12,96], 2, true));
+    seam.setIndex([0,1,2, 1,3,4]); seam.addGroup(0, 3, 3); seam.addGroup(3, 3, 5);
+    for (const [side, firstCount, expected] of [
+        [-1, 3, '88b1213cb926794b3002ba5c68910deba5e8bb3d81bbeefaa1a363bff392cf31'],
+        [1, 6, 'f4e81a48397dfa85103b7a32bcd91ee7f99a8644444e2931c2632eb24f6f471d'],
+    ]) {
+        const half = sliceBoardGeometry(seam, side), digest = createHash('sha256');
+        for (const name of ['position', 'normal', 'uv', 'wearUv'])
+            digest.update(Buffer.from(half.attributes[name].array.buffer));
+        assert.equal(digest.digest('hex'), expected);
+        assert.deepEqual(half.groups, [{ start: 0, count: firstCount, materialIndex: 3 },
+            { start: firstCount, count: 6, materialIndex: 5 }]);
+        half.dispose();
+    }
+    seam.dispose();
     const materials = Array.from({ length: 7 }, (_, i) => new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf0a536 : 0x303030 }));
     const source = new THREE.Group();
     source.position.set(12, 2, 12);

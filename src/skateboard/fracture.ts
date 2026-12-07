@@ -3,46 +3,60 @@ import type { SkateboardSettingsValue } from './settings';
 /** Cut the actual textured deck, preserving every UV channel and material
  * group. The source geometry is borrowed and is never changed or disposed. */
 export function sliceBoardGeometry(source: THREE.BufferGeometry, side: -1 | 1): THREE.BufferGeometry {
-    const names = Object.keys(source.attributes);
-    const output = Object.fromEntries(names.map(name => [name, [] as number[]]));
-    const position = source.getAttribute('position');
-    const index = source.getIndex();
+    const attributes = Object.entries(source.attributes).map(([name, attribute]) => ({
+        name, attribute, values: [] as number[],
+    }));
+    const position = source.getAttribute('position'), index = source.getIndex();
     const groups = source.groups.length ? source.groups : [{ start: 0, count: index?.count ?? position.count, materialIndex: 0 }];
     const result = new THREE.BufferGeometry();
-    type Vertex = Record<string, number[]>;
-    const read = (i: number): Vertex => Object.fromEntries(names.map(name => {
-        const a = source.getAttribute(name);
-        return [name, Array.from({ length: a.itemSize }, (_, c) => a.getComponent(i, c))];
-    }));
-    for (const group of groups) {
-        const start = output.position.length / 3;
-        for (let i = group.start; i < group.start + group.count; i += 3) {
-            const triangle = [0, 1, 2].map(j => read(index ? index.getX(i + j) : i + j));
-            const clipped: Vertex[] = [];
-            for (let j = 0; j < 3; j++) {
-                const a = triangle[j], b = triangle[(j + 1) % 3];
-                const da = a.position[2] * side, db = b.position[2] * side;
-                if (da >= 0)
-                    clipped.push(a);
-                if ((da >= 0) !== (db >= 0)) {
-                    const t = da / (da - db);
-                    clipped.push(Object.fromEntries(names.map(name => [name,
-                        a[name].map((v, k) => v + (b[name][k] - v) * t),
-                    ])));
-                }
-            }
-            for (let j = 1; j < clipped.length - 1; j++) {
-                for (const v of [clipped[0], clipped[j], clipped[j + 1]])
-                    for (const name of names)
-                        output[name].push(...v[name]);
+    const triangle = [0, 0, 0], distance = [0, 0, 0];
+    // A triangle clipped by one plane is at most a quad. Keep its source
+    // indices and cut fractions; read attributes only for vertices we emit.
+    const from = [0, 0, 0, 0], to = [0, 0, 0, 0], fraction = [0, 0, 0, 0];
+    let emitted = 0;
+    function vertex(a: number, b: number, t: number): void {
+        for (const { attribute, values } of attributes) {
+            for (let c = 0; c < attribute.itemSize; c++) {
+                const v = attribute.getComponent(a, c);
+                values.push(a === b ? v : v + (attribute.getComponent(b, c) - v) * t);
             }
         }
-        const count = output.position.length / 3 - start;
-        if (count)
-            result.addGroup(start, count, group.materialIndex);
+        emitted++;
     }
-    for (const name of names)
-        result.setAttribute(name, new THREE.Float32BufferAttribute(output[name], source.getAttribute(name).itemSize));
+    for (const group of groups) {
+        const start = emitted;
+        for (let i = group.start; i < group.start + group.count; i += 3) {
+            let inside = 0;
+            for (let j = 0; j < 3; j++) {
+                triangle[j] = index ? index.getX(i + j) : i + j;
+                distance[j] = position.getZ(triangle[j]) * side;
+                if (distance[j] >= 0) inside++;
+            }
+            if (!inside) continue;
+            if (inside === 3) {
+                for (const id of triangle) vertex(id, id, 0);
+                continue;
+            }
+            let count = 0;
+            for (let j = 0; j < 3; j++) {
+                const k = (j + 1) % 3, da = distance[j], db = distance[k];
+                if (da >= 0) {
+                    from[count] = to[count] = triangle[j]; fraction[count++] = 0;
+                }
+                if ((da >= 0) !== (db >= 0)) {
+                    from[count] = triangle[j]; to[count] = triangle[k]; fraction[count++] = da / (da - db);
+                }
+            }
+            for (let j = 1; j < count - 1; j++) {
+                vertex(from[0], to[0], fraction[0]);
+                vertex(from[j], to[j], fraction[j]);
+                vertex(from[j + 1], to[j + 1], fraction[j + 1]);
+            }
+        }
+        if (emitted > start) result.addGroup(start, emitted - start, group.materialIndex);
+    }
+    for (const { name, attribute, values } of attributes)
+        result.setAttribute(name, new THREE.Float32BufferAttribute(values, attribute.itemSize));
     result.computeVertexNormals();
     result.computeBoundingBox();
     result.computeBoundingSphere();

@@ -1,0 +1,17 @@
+.storm-dialogue-ui {position:fixed;inset:0;z-index:80;pointer-events:none}
+.storm-subtitle,.storm-cutscene-buttons {position:absolute;bottom:max(28px,env(safe-area-inset-bottom));display:flex;align-items:center;min-height:44px}
+.storm-subtitle {left:50%;transform:translateX(-50%);justify-content:center;max-width:calc(100% - 220px)}
+.storm-cutscene-buttons {right:max(24px,env(safe-area-inset-right));gap:12px;pointer-events:auto}
+.storm-cutscene-buttons [hidden] {display:none!important}
+.storm-dialogue-active :is(.game-hud-layer,.hud-tl,.hud-tr,.hud-trickplate,.hud-msg,.hud-boosts,.hud-balance,.hud-vbalance,.hud-ttclock,.side-wrap,.tc-zone,.tc-look,.tc-pause,.game-cartoon-cursor){display:none!important}
+@media(max-width:800px),(max-height:540px){
+  .storm-subtitle {bottom:max(54px,calc(48px + env(safe-area-inset-bottom)));max-width:calc(100% - 20px)}
+  .storm-cutscene-buttons {bottom:max(5px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right))}
+}
+.storm-replay-ui {position:fixed;z-index:65;left:50%;transform:translateX(-50%);bottom:max(28px,env(safe-area-inset-bottom));pointer-events:none}
+.storm-replay-ui[hidden] {display:none!important}
+.storm-replay-ui button {pointer-events:auto}
+.storm-replay-ui button:disabled {pointer-events:none}
+.storm-take-picker {position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:auto;white-space:nowrap}
+.storm-take-picker .world-map-action {min-height:44px}
+@media(max-width:600px){.storm-take-picker{gap:6px}.storm-take-picker .secondary-silver{font-size:clamp(15px,3.5vw,21px)}}

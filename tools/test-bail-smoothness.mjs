@@ -41,7 +41,7 @@ const LIMITS = {
 /** His head, his hands and his feet, among NAMES. */
 const ENDS = [1, 4, 7, 10, 13];
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
-  const { BailTrial, yard, trials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
+  const { BailTrial, yard, yardTrials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
   const scene = new THREE.Scene(), level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
   const p = new Player(scene), trial = new BailTrial(p, level, 'rear');
   const input = makeInput({ inventoryHeld: true });
@@ -67,7 +67,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     return new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(sine > 1e-9 ? (2 * Math.atan2(sine, d.w)) / sine : 0);
   };
   const cm = (metres) => (metres * 100).toFixed(1) + ' cm';
-  for (const name of Object.keys(trials).filter((key) => key !== 'free')) {
+  for (const name of Object.keys(yardTrials).filter((key) => key !== 'free')) {
     trial.reset(name);
     input.moveY = name === 'drop' ? 1 : 0;
     p.commitRenderStep(level);

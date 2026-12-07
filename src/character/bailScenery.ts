@@ -1,4 +1,4 @@
-import { Body, Box, Quaternion as CQuaternion, Trimesh, Vec3, type World } from 'cannon-es';
+import { Body, Box, Quaternion as CQuaternion, Trimesh, Vec3, type AABB, type World } from 'cannon-es';
 import { Box3, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { WorldSolids, SolidSurface } from '../worldSolids';
 import type { Rail } from '../rails';
@@ -54,6 +54,70 @@ function boxCollider(bounds: Box3, matrix: Matrix4): Body {
   return body;
 }
 
+// Every emitted face owns three consecutive vertices, already scaled into
+// Cannon space. Build exactly its edge list without string-keying, parsing
+// or deduplicating it, and measure the local box from the packed positions.
+class BailPatchMesh extends Trimesh {
+  override updateEdges(): void {
+    const edges = this.edges = new Int16Array(this.indices.length * 2);
+    for (let i = 0, e = 0; i < this.indices.length; i += 3, e += 6) {
+      edges[e] = i; edges[e + 1] = i + 1;
+      edges[e + 2] = i + 1; edges[e + 3] = i + 2;
+      edges[e + 4] = i; edges[e + 5] = i + 2;
+    }
+  }
+
+  override computeLocalAABB(box: AABB): void {
+    const { vertices, scale } = this;
+    const lo = box.lowerBound, hi = box.upperBound;
+    lo.set(Infinity, Infinity, Infinity); hi.set(-Infinity, -Infinity, -Infinity);
+    for (let i = 0; i < vertices.length; i += 3) {
+      const x = vertices[i] * scale.x, y = vertices[i + 1] * scale.y, z = vertices[i + 2] * scale.z;
+      lo.x = Math.min(lo.x, x); hi.x = Math.max(hi.x, x);
+      lo.y = Math.min(lo.y, y); hi.y = Math.max(hi.y, y);
+      lo.z = Math.min(lo.z, z); hi.z = Math.max(hi.z, z);
+    }
+  }
+}
+
+// Cannon's default octree walks even disjoint subtrees. It also gives every
+// triangle stored across an octant boundary to every query in that octant.
+// A sandy bank has many such triangles. Keep Cannon's traversal/contact order
+// and its narrow phase, but reject disjoint triangle bounds before it runs.
+function sceneryTrimesh(vertices: number[], indices: number[]): Trimesh {
+  const shape = scenery(new BailPatchMesh(vertices, indices));
+  const bounds = new Float32Array(indices.length * 2);
+  // meshCollider emits three distinct, already scaled vertices per face.
+  // Use the same rounded vertices that Cannon actually collides against.
+  const points = shape.vertices;
+  for (let i = 0, dst = 0; i < points.length; i += 9, dst += 6) {
+    for (let axis = 0; axis < 3; axis++) {
+      const a = points[i + axis], b = points[i + axis + 3], c = points[i + axis + 6];
+      bounds[dst + axis] = Math.min(a, b, c);
+      bounds[dst + axis + 3] = Math.max(a, b, c);
+    }
+  }
+  const tree = shape.tree;
+  const stack: (typeof tree.children)[number][] = [];
+  tree.aabbQuery = (box, result) => {
+    const lo = box.lowerBound, hi = box.upperBound;
+    stack.push(tree);
+    while (stack.length) {
+      const node = stack.pop()!;
+      if (!node.aabb.overlaps(box)) continue;
+      for (const id of node.data) {
+        const i = id * 6;
+        if (bounds[i] <= hi.x && bounds[i + 3] >= lo.x &&
+            bounds[i + 1] <= hi.y && bounds[i + 4] >= lo.y &&
+            bounds[i + 2] <= hi.z && bounds[i + 5] >= lo.z) result.push(id);
+      }
+      for (const child of node.children) stack.push(child);
+    }
+    return result;
+  };
+  return shape;
+}
+
 function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
   if (g.type === 'BoxGeometry') {
     if (!g.boundingBox) g.computeBoundingBox();
@@ -71,14 +135,12 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
     indices: number[] = [];
   const emit = (a: Vector3, b: Vector3, c: Vector3) => {
     const i = vertices.length / 3;
-    for (const v of [a, b, c]) {
-      mid.copy(v).multiply(scale);
-      vertices.push(mid.x, mid.y, mid.z);
-    }
+    vertices.push(a.x * scale.x, a.y * scale.y, a.z * scale.z,
+      b.x * scale.x, b.y * scale.y, b.z * scale.z, c.x * scale.x, c.y * scale.y, c.z * scale.z);
     indices.push(i, i + 1, i + 2);
     // Cannon stores triangle indices as signed 16-bit values.
     if (vertices.length >= 90000) {
-      body.addShape(scenery(new Trimesh(vertices, indices)));
+      body.addShape(sceneryTrimesh(vertices, indices));
       vertices.length = indices.length = 0;
     }
   };
@@ -102,7 +164,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
       if (triangleBox.intersectsBox(localBox)) emit(va, vb, vc);
     }
   }
-  if (vertices.length) body.addShape(scenery(new Trimesh(vertices, indices)));
+  if (vertices.length) body.addShape(sceneryTrimesh(vertices, indices));
   return { body, matrix: matrix.clone(), extent };
 }
 

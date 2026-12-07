@@ -576,7 +576,7 @@ try {
   near(Math.abs(shoulderLeft.quaternion.dot(shoulderLeftDefault)), 1);
   near(Math.abs(shoulderRight.quaternion.dot(shoulderRightDefault)), 1);
 
-  // Skull is the only head. A style an older build offered (BoolieRoo's 'alternate', Cargo Roo's
+  // A style an older build offered (BoolieRoo's 'alternate', Cargo Roo's
   // 'cargo'), asked for by a stale script, leaves him and his split-screen peer the Skull and its
   // head sliders where they were.
   player.setCharacterProportions({ headSize: 2.1, headRestPitch: 14, torsoWidth: 1.2 });
@@ -591,7 +591,7 @@ try {
     near(player.characterProportions.headRestPitch, 14);
     near(player.characterProportions.torsoWidth, 1.2);
   }
-  assert.deepEqual(Object.keys(player.characterHeadProfiles), ['skull']);
+  assert.deepEqual(Object.keys(player.characterHeadProfiles), ['skull', 'storm']);
   player.resetCharacterProportions();
   player.setCharacterHeadStyle('skull');
   assert.equal(profilePeer.characterHeadStyle, 'skull');

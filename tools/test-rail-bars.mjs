@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withBlockworksRuntime } from './blockworks-runner.mjs';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // A BAR (a rail that draws its own tube, standing over his feet) is never passed through.
@@ -229,4 +230,31 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       (skate ? `; deck ${deckLow.toFixed(2)} m over the bar at its lowest` : ''));
   }
 }, { animationScheme: 'D', levelEntry: { id: '__rail_bars', name: data.name, data } });
+// Use the published Bone Yard layout too. A trip flag on its low crossbar
+// bypasses the vault even when every isolated movement and animation check passes.
+await withBlockworksRuntime(async ({ p, l, THREE, tick }) => {
+  const approach = (x, mounted) => {
+    const heading = new THREE.Vector3(0, 0, -1);
+    p.respawn(l, true, true, { position: new THREE.Vector3(x, .05, -49), heading });
+    p.freeSkate = p.skateOn = mounted;
+    p.speed = mounted ? 15 : 0;
+    const input = mounted ? {} : { moveY: 1 };
+    let vaulted = false, carried = false;
+    for (let frame = 0; frame < 150; frame++) {
+      tick(input);
+      vaulted ||= !!p.railVault;
+      carried ||= p.railVaultCarry > .95;
+      if (p.isBailing || (!p.railVault && p.pos.z < -57 && p.grounded)) break;
+    }
+    return { vaulted, carried, bailed: p.isBailing, crossed: p.pos.z < -57 && p.grounded };
+  };
+  for (const mounted of [false, true]) {
+    const pass = approach(-7, mounted);
+    assert.deepEqual(pass, { vaulted: true, carried: mounted, bailed: false, crossed: true },
+      `Bone Yard low crossbar, ${mounted ? 'on the board' : 'on foot'}`);
+    assert.equal(p.freeSkate, mounted, 'rider keeps the approach mode after landing');
+  }
+  const clothesline = approach(7, true);
+  assert.ok(clothesline.bailed && !clothesline.vaulted, 'Bone Yard high clothesline still causes a wipeout');
+}, { modulePath: '/src/levels/bone-yard.ts', source: module => module.BONE_YARD_LEVEL, levelId: 'bone-yard' });
 console.log('rail bars: pass');

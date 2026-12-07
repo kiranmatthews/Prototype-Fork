@@ -184,6 +184,7 @@ import { SkaterRagdollRig } from './character/skaterRagdollRig';
 import { BailSurfaceFootprint } from './character/bailSurface';
 import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
+import { BailObstruction } from './character/bailObstruction';
 import { BailKnockdown } from './character/bailKnockdown';
 import { BailContactPatch } from './character/bailContactPatch';
 import { BailResponse } from './character/bailResponse';
@@ -266,10 +267,11 @@ import {
   type ProceduralFootwearComponent,
 } from './character/proceduralFootwear';
 
+import { createStormHead, type StormHead } from './character/stormHead';
+
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
-/** The heads he can wear. Skull is the only one; the setting and its saved key stay, so another can be added. */
-export type CharacterHeadStyle = 'skull';
+export type CharacterHeadStyle = CharacterHeadProfileId;
 const CHARACTER_HEAD_STYLE_PLAYERS = new Set<Player>();
 let sharedCharacterHeadStyle: CharacterHeadStyle | null = null;
 
@@ -1553,6 +1555,7 @@ export class Player {
   private readonly bailPoseCarry = new BailPoseCarry();
   private readonly bailGetUpPose = new BailGetUpPose();
   private readonly bailFallPose = new BailFallPose();
+  private readonly bailObstruction = new BailObstruction();
   private readonly bailKnockdown = new BailKnockdown();
   private readonly bailResponse = new BailResponse();
   private readonly bailStagger = new BailStagger();
@@ -2412,6 +2415,9 @@ export class Player {
   private meshyTorso: MeshyTorsoComponent | null = null;
   private rivalShirt: RaceRivalShirt | null = null;
   private meshyHead: MeshyHeadComponent | null = null;
+  private stormHead: StormHead | null = null;
+  private stormHeadRequest: Promise<StormHead> | null = null;
+  private stormHeadError = '';
   private characterHeadStyleValue: CharacterHeadStyle = DEFAULT_CHARACTER_HEAD_STYLE;
   private characterUpperArmRestAngleWeight = 1;
   private meshyShorts: MeshyShortsComponent | null = null;
@@ -3705,15 +3711,17 @@ export class Player {
     return this.characterHeadStyleValue;
   }
 
-  setCharacterHeadStyle(style: CharacterHeadStyle): void {
-    // (a head an older build offered, asked for by a stale script or hook, is the source-owned one now)
-    const normalized: CharacterHeadStyle = style === 'skull' ? style : DEFAULT_CHARACTER_HEAD_STYLE;
+  setCharacterHeadStyle(style: CharacterHeadStyle, remember = true): void {
+    const normalized = style === 'storm' ? 'storm' : DEFAULT_CHARACTER_HEAD_STYLE;
     sharedCharacterHeadStyle = normalized;
-    for (const player of CHARACTER_HEAD_STYLE_PLAYERS) player.characterHeadStyleValue = normalized;
+    for (const player of CHARACTER_HEAD_STYLE_PLAYERS) {
+      player.characterHeadStyleValue = normalized;
+      if (player.stormHeadError) { player.stormHeadRequest = null; player.stormHeadError = ''; }
+    }
     // Each head owns the head profile of its own name.
     characterProportionSettings.setActiveHeadProfile(normalized);
     try {
-      localStorage.setItem(CHARACTER_HEAD_STYLE_STORAGE_KEY, normalized);
+      if (remember) localStorage.setItem(CHARACTER_HEAD_STYLE_STORAGE_KEY, normalized);
     } catch {
       // Private browsing can disable persistence without disabling the option.
     }
@@ -3904,10 +3912,11 @@ export class Player {
       try {
         // (a head an older build saved here, and this one no longer has, leaves the source-owned one)
         const saved = localStorage.getItem(CHARACTER_HEAD_STYLE_STORAGE_KEY);
-        if (saved === 'skull') restored = saved;
+        if (saved === 'storm' || saved === 'skull') restored = saved;
       } catch {
         // Keep the source-owned head style when persistence is blocked.
       }
+      if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('head') === 'storm') restored = 'storm';
       sharedCharacterHeadStyle = restored;
     }
     for (const player of CHARACTER_HEAD_STYLE_PLAYERS) {
@@ -3917,9 +3926,42 @@ export class Player {
     for (const player of CHARACTER_HEAD_STYLE_PLAYERS) player.syncCharacterHeadStyle();
   }
 
-  /** One head: there is none to show or hide. What was measured off the drawn body is stale all the same. */
+  get stormHeadTriangles(): number { return this.stormHead?.triangles ?? 0; }
+
+  get stormHeadStatus(): string {
+    return this.stormHeadError || (this.stormHead ? 'ready' : this.stormHeadRequest ? 'loading' : 'idle');
+  }
+
+  loadStormHead(): Promise<StormHead> {
+    const mount = this.meshyHead?.mesh.parent;
+    if (!mount) return Promise.reject(new Error('This rider has no interchangeable head mount.'));
+    return this.stormHeadRequest ??= createStormHead().then(face => {
+      mount.add(face.root);
+      this.stormHead = face;
+      this.syncCharacterHeadStyle();
+      return face;
+    }).catch(error => {
+      this.stormHeadError = error instanceof Error ? error.message : String(error);
+      throw error;
+    });
+  }
+
   private syncCharacterHeadStyle(): void {
     this.interactionVersion++;
+    if (!this.meshyHead) return;
+    const active = this.characterHeadStyleValue === 'storm';
+    if (active && !this.stormHeadRequest) void this.loadStormHead().catch(() => {});
+    this.meshyHead.mesh.visible = !(active && this.stormHead);
+    if (this.stormHead) this.stormHead.root.visible = active;
+    if (this.headLookSocket && this.headVisualCenter) {
+      if (active && this.stormHead) {
+        this.headLookSocket.position.copy(this.stormHead.lookPosition);
+        this.stormHead.bounds.getCenter(this.headVisualCenter.position);
+      } else {
+        this.headLookSocket.position.set(0, MESHY_HEAD_EYE_CENTER_Y, .19);
+        this.headVisualCenter.position.set(0, MESHY_HEAD_VISUAL_CENTER_Y, 0);
+      }
+    }
   }
 
   private syncCharacterTailVisibility(): void {
@@ -5139,6 +5181,7 @@ export class Player {
     this.slamHangT = 0;
     this.bailDownT = 0;
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.deckAngleValid = false;
     this.deckSpin.set(0, 0, 0);
@@ -6365,21 +6408,22 @@ export class Player {
       // A supported active rider spends recovery input on the push to stand.
       // Classic retains its original mid-crash jump and steering impulses.
       if (!this.articulated?.active) this.stepRagdollFlailInput(input, level);
-      const stableGround =
-        this.grounded &&
-        this.state === 'ride' &&
-        this.groundHit !== null &&
-        !this.slipping &&
-        this.rideNormal.y >= TUNING.footGrip - 0.03 &&
-        // A moving tumble must settle before rolling up on a bank. Once the
-        // roll has started, its own run-out can exceed that entry speed;
-        // only losing usable support may interrupt the recovery.
-        !(this.bailRecoverT < 0 && this.onTransition &&
-          this.rideNormal.y < 0.97 && Math.abs(this.speed) > 3);
-      this.bailGroundT = stableGround
-        ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt)
-        : 0;
       const articulated = this.articulated?.active ? this.articulated.body : null;
+      const askingToRise = edges > 0 || Math.hypot(input.moveX, input.moveY) > .35;
+      const footing = this.grounded && this.state === 'ride' && this.groundHit !== null &&
+        !this.slipping &&
+        this.rideNormal.y >= TUNING.footGrip - .03;
+      const pinned = !!articulated && this.ragActive && this.bailRecoverT < 0 &&
+        this.bailObstruction.stalled(dt, this.pos, articulated.center, articulated.sense.upright,
+          this.groundHit?.mesh,
+          footing && !this.groundHit?.lethal && !this.groundHit?.outOfBounds && articulated.age > .32 &&
+          (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12),
+          this.hitboxHalf.y / CONST.playerHalf.y, askingToRise);
+      // Sliding down a bank still needs to settle. A rider whose gameplay hull
+      // and torso are pinned to the same place has already stopped travelling.
+      const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
+        !this.onTransition || this.rideNormal.y >= .97 || Math.abs(this.speed) <= 3);
+      this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
       if (articulated && this.bailRecoverT < 0) {
         const laidOut = 1 - THREE.MathUtils.smoothstep(articulated.sense.upright, .1, .85);
         // Off the floor it is hands down, a press, feet in under him, and up: about a second.
@@ -6402,13 +6446,21 @@ export class Player {
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         (articulated
-          ? (articulated.behavior.ready || (edges > 0 || Math.hypot(input.moveX,input.moveY)>.35) && articulated.behavior.canPush) && this.bailResponse.shock < .72
+          ? pinned || (this.bailResponse.shock < .72 &&
+            (articulated.behavior.ready || (askingToRise && articulated.behavior.canPush)))
           : this.bailFallAge >= this.bailMinimumFallTime &&
         (!this.bailBalanceFall || this.bailHasFallen || this.bailFallAge >= .78) &&
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
         (this.bailDownT <= recoverDuration + 1e-6 ||
           Math.abs(this.speed) <= BAIL_RECOVER_START_SPEED));
       if (canStartRecovery) {
+        // The ordinary recovery plants at the collision-resolved player position.
+        // Discard the blocked velocity so the first push cannot re-enter the rail.
+        if (pinned) {
+          this.speed = 0;
+          this.vVel = 0;
+          this.bailExitSpeed = 0;
+        }
         this.bailRecoverT = 0;
         this.bailRecoveryBlend = this.ragBlend;
         this.bailRecoverySprawl = this.dropPose;
@@ -14018,6 +14070,7 @@ export class Player {
   }
 
   private interruptBailRecovery(): void {
+    this.bailObstruction.reset();
     this.bailRecoverT = -1;
     this.bailRecoveryPose = 0;
     this.bailGroundT = 0;
@@ -14058,6 +14111,7 @@ export class Player {
 
   private armBailRecovery(duration: number): void {
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailSpinSeed = this.simSeed;
     this.bailSeverity = 0; this.feetFirstLanding = false; this.detachedJumpBail = false;
@@ -16193,6 +16247,41 @@ export class Player {
         }
       }
     }
+    if (!ledgeOnly && level.trashcans?.length) {
+      const riding = this.freeSkate || this.airFromSkate || this.state === 'grind';
+      const deck = riding && !this.isBailing ? skateboardSettings.value : undefined;
+      const move = { player: true, riding: !!deck,
+        deckLength: deck && Math.max(deck.deckNoseLength,deck.deckTailLength) * deck.overallScale,
+        deckWidth: deck && deck.deckHalfWidth * deck.overallScale,
+        spin: this.spinning ? this.debrisSpinToken : undefined, reach: CONST.spinReach,
+        slam: this.slamActive || (this.slamFlatT > 0 && this.prevPos.y > this.pos.y) ? this.debrisSlamToken : undefined };
+      for (const can of level.trashcans) {
+        const hit = can.touch(this.prevPos, this.pos, half, this.axisF, dt, move);
+        if (hit === 'trip') {
+          const speed = this.state === 'grind' ? this.grindVel : this.speed;
+          this.airFromSkate = true;
+          this.bail(false, speed, 'trip', Math.abs(speed));
+          this.tripObstacle = can.tripBounds;
+          if (this.grindRail) { this.railLeft(); this.grindRail = null; this.grindRun = null; this.grindCrate = null; }
+          if (this.articulated?.active) this.articulated.wall = this.tripObstacle;
+          else {
+            this.startRagdoll('forward');
+            this.speed = this.lowObstacleTripCarry(speed);
+            this.vVel = this.lowObstacleTripLaunch(speed);
+            this.state = 'air'; this.grounded = false; this.airGrav = 'board'; this.airMomentum = true;
+          }
+          return;
+        }
+        if ((hit === 'top' || hit === 'support' || hit === 'slam') && this.vVel <= 0) {
+          this.vVel = 0; this.grounded = true;
+          if (this.state === 'air') this.state = 'ride';
+          if (hit === 'slam' && this.slamActive) this.slamImpact(level);
+        } else if (hit === 'side') {
+          this.speed *= .85; this.walkVelocity.multiplyScalar(.85);
+          if (this.state === 'grind') this.grindVel *= .85;
+        }
+      }
+    }
     const center = new THREE.Vector3(this.pos.x, this.pos.y + half.y, this.pos.z);
     this.playerBox.setFromCenterAndSize(center, new THREE.Vector3(half.x * 2, half.y * 2, half.z * 2));
     if (this.kiteTowing) {
@@ -17464,6 +17553,7 @@ export class Player {
 
     this.bailDownT = 0;
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailRecoverT = -1;
     this.bailRecoverDuration = BAIL_RECOVER_TIME;
@@ -24838,7 +24928,7 @@ export class Player {
       if (!root || !mid || !end) continue;
       const accepts = finite ? this.bailFootprint.contains : undefined;
       let under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-        BAIL_SWING_B, undefined, false, Infinity, accepts);
+        BAIL_SWING_B, undefined, false, BAIL_LIMB_CLEARANCE, accepts);
       // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
       if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
       // First it is turned about its own joint: a shoe stood on its toe is laid over, and a glove on its
@@ -24860,7 +24950,7 @@ export class Player {
           end.updateMatrixWorld(true);
           moved = true;
           under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-            undefined, undefined, false, Infinity, accepts);
+            undefined, undefined, false, BAIL_LIMB_CLEARANCE, accepts);
           if (!(under > 0.002)) continue;
         }
       }
@@ -24921,7 +25011,7 @@ export class Player {
         if (!joint?.parent) continue;
         if (moved) (neck ?? head).updateMatrixWorld(true);
         const under = (BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(head, support.normal, plane, BAIL_SWING_B,
-          undefined, false, Infinity, accepts)) * weight;
+          undefined, false, BAIL_LIMB_CLEARANCE, accepts)) * weight;
         if (!(under > .002) || under > .6) return moved;
         const reach = BAIL_SWING_U.subVectors(BAIL_SWING_B, joint.getWorldPosition(BAIL_SWING_A));
         reach.addScaledVector(support.normal, -reach.dot(support.normal));
@@ -27439,7 +27529,8 @@ export class Player {
     if (this.headVisualCenter) this.headVisualCenter.getWorldPosition(this.maskAnchor);
     else if (this.headM) this.headM.getWorldPosition(this.maskAnchor);
     else this.maskAnchor.set(this.group.position.x, this.group.position.y + 1.42, this.group.position.z);
-    const head = this.meshyHead?.mesh;
+    const face = this.stormHead?.root.visible ? this.stormHead : null;
+    const head = face?.root ?? this.meshyHead?.mesh;
     mask.position.set(0, 0, 0);
     if (worn) {
       if (this.headLookSocket) {
@@ -27462,7 +27553,7 @@ export class Player {
       this.maskAnchor.y += 0.03 + Math.sin(this.runTime * 9) * 0.03;
       const back = -this.maskProjectionEdge(mask, this.headForward, false) * 1.05;
       const clearance = head
-        ? this.maskProjectionEdge(head, this.headForward, true) - this.maskAnchor.dot(this.headForward) + back + 0.035
+        ? this.maskProjectionEdge(head, this.headForward, true, face?.bounds) - this.maskAnchor.dot(this.headForward) + back + 0.035
         : 0.42;
       mask.position.copy(this.maskAnchor).addScaledVector(this.headForward, Math.max(0.42, clearance));
     } else {
@@ -27481,7 +27572,7 @@ export class Player {
       this.maskAnchor.addScaledVector(this.maskViewForward, -0.18);
       const left = -this.maskProjectionEdge(mask, this.maskViewRight, false) * 1.05;
       const clearance = head
-        ? this.maskProjectionEdge(head, this.maskViewRight, true) - this.maskAnchor.dot(this.maskViewRight) + left + 0.16
+        ? this.maskProjectionEdge(head, this.maskViewRight, true, face?.bounds) - this.maskAnchor.dot(this.maskViewRight) + left + 0.16
         : 0.95;
       mask.position.copy(this.maskAnchor).addScaledVector(this.maskViewRight, Math.max(0.95, clearance));
     }
@@ -27489,10 +27580,10 @@ export class Player {
 
   /** Project a rigid surface's cached local box without scanning its vertices.
    * Keeps both head profiles and their editable proportions clear of the mask. */
-  private maskProjectionEdge(mesh: THREE.Mesh, axis: THREE.Vector3, maximum: boolean): number {
-    const geometry = mesh.geometry;
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+  private maskProjectionEdge(mesh: THREE.Object3D, axis: THREE.Vector3, maximum: boolean, bounds?: THREE.Box3): number {
+    const geometry = (mesh as THREE.Mesh).geometry;
+    if (!bounds && !geometry.boundingBox) geometry.computeBoundingBox();
+    const box = bounds ?? geometry.boundingBox!;
     mesh.updateWorldMatrix(true, false);
     box.getCenter(this.maskBoundCenter).applyMatrix4(mesh.matrixWorld);
     box.getSize(this.maskBoundSize).multiplyScalar(0.5);
