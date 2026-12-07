@@ -184,6 +184,7 @@ import { SkaterRagdollRig } from './character/skaterRagdollRig';
 import { BailSurfaceFootprint } from './character/bailSurface';
 import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
+import { BailObstruction } from './character/bailObstruction';
 import { BailKnockdown } from './character/bailKnockdown';
 import { BailContactPatch } from './character/bailContactPatch';
 import { BailResponse } from './character/bailResponse';
@@ -1554,6 +1555,7 @@ export class Player {
   private readonly bailPoseCarry = new BailPoseCarry();
   private readonly bailGetUpPose = new BailGetUpPose();
   private readonly bailFallPose = new BailFallPose();
+  private readonly bailObstruction = new BailObstruction();
   private readonly bailKnockdown = new BailKnockdown();
   private readonly bailResponse = new BailResponse();
   private readonly bailStagger = new BailStagger();
@@ -5179,6 +5181,7 @@ export class Player {
     this.slamHangT = 0;
     this.bailDownT = 0;
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.deckAngleValid = false;
     this.deckSpin.set(0, 0, 0);
@@ -6405,21 +6408,22 @@ export class Player {
       // A supported active rider spends recovery input on the push to stand.
       // Classic retains its original mid-crash jump and steering impulses.
       if (!this.articulated?.active) this.stepRagdollFlailInput(input, level);
-      const stableGround =
-        this.grounded &&
-        this.state === 'ride' &&
-        this.groundHit !== null &&
-        !this.slipping &&
-        this.rideNormal.y >= TUNING.footGrip - 0.03 &&
-        // A moving tumble must settle before rolling up on a bank. Once the
-        // roll has started, its own run-out can exceed that entry speed;
-        // only losing usable support may interrupt the recovery.
-        !(this.bailRecoverT < 0 && this.onTransition &&
-          this.rideNormal.y < 0.97 && Math.abs(this.speed) > 3);
-      this.bailGroundT = stableGround
-        ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt)
-        : 0;
       const articulated = this.articulated?.active ? this.articulated.body : null;
+      const askingToRise = edges > 0 || Math.hypot(input.moveX, input.moveY) > .35;
+      const footing = this.grounded && this.state === 'ride' && this.groundHit !== null &&
+        !this.slipping &&
+        this.rideNormal.y >= TUNING.footGrip - .03;
+      const pinned = !!articulated && this.ragActive && this.bailRecoverT < 0 &&
+        this.bailObstruction.stalled(dt, this.pos, articulated.center, articulated.sense.upright,
+          this.groundHit?.mesh,
+          footing && !this.groundHit?.lethal && !this.groundHit?.outOfBounds && articulated.age > .32 &&
+          (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12),
+          this.hitboxHalf.y / CONST.playerHalf.y, askingToRise);
+      // Sliding down a bank still needs to settle. A rider whose gameplay hull
+      // and torso are pinned to the same place has already stopped travelling.
+      const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
+        !this.onTransition || this.rideNormal.y >= .97 || Math.abs(this.speed) <= 3);
+      this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
       if (articulated && this.bailRecoverT < 0) {
         const laidOut = 1 - THREE.MathUtils.smoothstep(articulated.sense.upright, .1, .85);
         // Off the floor it is hands down, a press, feet in under him, and up: about a second.
@@ -6442,13 +6446,21 @@ export class Player {
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         (articulated
-          ? (articulated.behavior.ready || (edges > 0 || Math.hypot(input.moveX,input.moveY)>.35) && articulated.behavior.canPush) && this.bailResponse.shock < .72
+          ? pinned || (this.bailResponse.shock < .72 &&
+            (articulated.behavior.ready || (askingToRise && articulated.behavior.canPush)))
           : this.bailFallAge >= this.bailMinimumFallTime &&
         (!this.bailBalanceFall || this.bailHasFallen || this.bailFallAge >= .78) &&
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
         (this.bailDownT <= recoverDuration + 1e-6 ||
           Math.abs(this.speed) <= BAIL_RECOVER_START_SPEED));
       if (canStartRecovery) {
+        // The ordinary recovery plants at the collision-resolved player position.
+        // Discard the blocked velocity so the first push cannot re-enter the rail.
+        if (pinned) {
+          this.speed = 0;
+          this.vVel = 0;
+          this.bailExitSpeed = 0;
+        }
         this.bailRecoverT = 0;
         this.bailRecoveryBlend = this.ragBlend;
         this.bailRecoverySprawl = this.dropPose;
@@ -14058,6 +14070,7 @@ export class Player {
   }
 
   private interruptBailRecovery(): void {
+    this.bailObstruction.reset();
     this.bailRecoverT = -1;
     this.bailRecoveryPose = 0;
     this.bailGroundT = 0;
@@ -14098,6 +14111,7 @@ export class Player {
 
   private armBailRecovery(duration: number): void {
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailSpinSeed = this.simSeed;
     this.bailSeverity = 0; this.feetFirstLanding = false; this.detachedJumpBail = false;
@@ -17539,6 +17553,7 @@ export class Player {
 
     this.bailDownT = 0;
     this.bailKeepsBoard = false;
+    this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailRecoverT = -1;
     this.bailRecoverDuration = BAIL_RECOVER_TIME;
@@ -24913,7 +24928,7 @@ export class Player {
       if (!root || !mid || !end) continue;
       const accepts = finite ? this.bailFootprint.contains : undefined;
       let under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-        BAIL_SWING_B, undefined, false, Infinity, accepts);
+        BAIL_SWING_B, undefined, false, BAIL_LIMB_CLEARANCE, accepts);
       // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
       if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
       // First it is turned about its own joint: a shoe stood on its toe is laid over, and a glove on its
@@ -24935,7 +24950,7 @@ export class Player {
           end.updateMatrixWorld(true);
           moved = true;
           under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-            undefined, undefined, false, Infinity, accepts);
+            undefined, undefined, false, BAIL_LIMB_CLEARANCE, accepts);
           if (!(under > 0.002)) continue;
         }
       }
@@ -24996,7 +25011,7 @@ export class Player {
         if (!joint?.parent) continue;
         if (moved) (neck ?? head).updateMatrixWorld(true);
         const under = (BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(head, support.normal, plane, BAIL_SWING_B,
-          undefined, false, Infinity, accepts)) * weight;
+          undefined, false, BAIL_LIMB_CLEARANCE, accepts)) * weight;
         if (!(under > .002) || under > .6) return moved;
         const reach = BAIL_SWING_U.subVectors(BAIL_SWING_B, joint.getWorldPosition(BAIL_SWING_A));
         reach.addScaledVector(support.normal, -reach.dot(support.normal));

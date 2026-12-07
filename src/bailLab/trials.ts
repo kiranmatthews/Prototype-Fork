@@ -5,7 +5,7 @@ import type { Player } from '../player';
 import type { Rail, RailSample } from '../rails';
 import { TUNING } from '../tuning';
 
-export const trials = {
+export const yardTrials = {
   rear: 'Rear manual',
   nose: 'Nose manual',
   runout: 'Slow step-off',
@@ -19,7 +19,9 @@ export const trials = {
   fling: 'Bridge fling',
   free: 'Free skate',
 };
+export const trials = { ...yardTrials, boardwalk: 'Beachside rope rail' };
 export type Trial = keyof typeof trials;
+const boardwalkHeading = new Vector3(.90, 0, -.615).normalize();
 export const yard: CustomLevelData = {
   v: 1,
   name: 'Bail yard',
@@ -85,7 +87,7 @@ export class BailTrial {
     const p = this.player,
       level = this.level;
     level.discardedBoards.clear();
-    p.enterLevel('bail-yard');
+    p.enterLevel(name === 'boardwalk' ? 'beachfront' : 'bail-yard');
     p.respawn(level, true);
     start.set(0, 0.04, 5);
     if (name === 'rail') start.set(8, 0.04, 2);
@@ -99,7 +101,9 @@ export class BailTrial {
       level.update(bridge.foldSeconds);
       start.set(2, 0.16, 18);
     }
-    p.resetRacePosition(level, start, forward, name === 'drop');
+    if (name === 'boardwalk') start.set(-13.48, 2.152, -61.1);
+    p.resetRacePosition(level, start, name === 'boardwalk' ? boardwalkHeading : forward, name === 'drop');
+    if (name === 'boardwalk') p.speed = 17;
     p.endlessDeaths = true;
     p.masks = 0;
     this.controls.invulnTimer = 0;
@@ -127,6 +131,22 @@ export class BailTrial {
       c = this.controls,
       name = this.name;
     this.frame++;
+    if (name === 'boardwalk' && this.frame <= 4 && p.bailTimeLeft <= 0) {
+      // This line into the recording's seaward rope leaves the torso
+      // supported above the planks. The collision itself starts the bail.
+      const x = input.moveX, held = input.jumpHeld;
+      input.moveX = 1;
+      input.jumpHeld = true;
+      p.camDir.set(-.119, 0, -.993).normalize();
+      try {
+        p.step(dt, input, this.level);
+        this.level.update(dt);
+      } finally {
+        input.moveX = x;
+        input.jumpHeld = held;
+      }
+      return;
+    }
     // As in the reference study, release a neutral moving rider on demand.
     if (name === 'flick' && this.frame <= 26) {
       // Charge, pop and flick through the real controls. Release the rider

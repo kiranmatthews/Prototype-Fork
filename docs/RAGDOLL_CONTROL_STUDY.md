@@ -1,5 +1,32 @@
 # Skater balance, impacts and recovery
 
+## Beachside rope-rail recovery and joint limits, 7 December 2026
+
+The Beachside Run recording contains 5,204 input frames. On a fresh load both wooden-boardwalk crashes recovered. A change of less than a metre at the second approach reproduced the reported lock on the seaward rope. The rider hung head-down, with his torso carrying the load and his feet off the planks. His root travelled less than three centimetres while the solver reported over four metres per second. The previous active solver was still refusing to get up after 720 steps (12 seconds).
+
+New measures the motion of the gameplay hull and the physical centre of mass relative to the supporting surface. A sustained load with little displacement or change in posture starts the existing get-up. Steering or recovery input shortens the wait. Leaving the floor or continuing to roll resets it. Replaying the previous solver’s captured entry pose and momentum, the rider stood on the same planks in about 2.3 seconds, kept his life and could steer inland and back. The hips now lower as the feet take weight even when the hips start above full standing height. The vertical jump at the handoff to locomotion fell from 63 cm to about 1 cm.
+
+The permanent test also drives a fresh collision into the rope with the production animation and its bone axes. With the rider’s hips 32 cm above standing height and controls released, the rise began on step 105. Full steering returned on step 168, 2.75 seconds after impact. The largest vertical handoff shift among the pelvis, head and both ankles was 0.9 cm. Disabling obstruction recovery leaves this rider pinned. Removing only the elevated-hip correction makes the ankle miss the handoff limit. The rope can still pass through the right hand briefly during the push-off.
+
+Knees and elbows now fold around the posed joint’s anatomical axis. For joints that move in several directions, the solver measures bend, sideways movement and axial twist separately in the parent bone’s frame. A backward or deeply folded entry pose converges toward the stop under load. The fall retargeter also measures a forearm or shin along its own bone, so turning a hand or shoe preserves the limb’s length.
+
+| Joint | Measured travel under opposing test impulses |
+| --- | --- |
+| Knee and elbow | Knee −2° to 144°. Elbow −3° to 148°. Off-axis yield about 1°. |
+| Hip and shoulder | Hip flexion 122°, extension 22°, inward/outward spread 29°/50°, axial twist 38°. Shoulder axial twist 81°. |
+| Wrist and ankle | Wrist flexion/extension 76°, sideways 25°/35°, twist 38°. Ankle pitch 30°/54°, yaw 23°, roll 26°. |
+| Spine and neck | Lower and upper spine swing 19° and 23°, twist 13° and 19°. Neck pitch 55°, sideways 41°, twist 66°. |
+
+These are the results of 160 isolated two-body trials at 120 Hz. Whole-body collisions can briefly push a joint past those angles. The solver corrects it over subsequent steps. The smoothness and proportion checks also measure the drawn skeleton through manual, grind, rail and wall bails.
+
+### CPU cost on Beachside Run
+
+Chrome rendered at the native 2,880 × 1,462 game resolution with the production rider and all 19,932 registered course solids. Across 96 common falling ticks in the recording’s two boardwalk incidents, median player-update time fell from 10.15 to 3.15 ms and p95 from 20.3 to 5.4 ms. The first post-impact tick fell from 108.0 to 41.1 ms. Those timings cover the CPU time in `Player.step`. The first impact can still miss a 60 Hz frame.
+
+The detached board now clips the triangles crossing its fracture plane directly, retaining its vertex data and material groups. Nearby collision meshes build their edges in one pass. Queries skip disjoint subtrees and triangles before the narrow-phase solve. The comparison matched 900 ray casts and 2,036 ordered contacts while reducing candidate triangles from 402,496 to 19,304. Finite foot, glove and head clearance checks reject geometry entirely above the plane. On 64 glove poses this avoided 222,658 skin samples and preserved the contact results.
+
+The playable lab includes the rope from the production Beachside course. Select **Beachside rope rail** and switch between **Classic** and **New** to repeat the approach. The normal rolling, manual, stair, airborne and other trials remain in the small yard. [Play the rope rail](https://kiranmatthews.github.io/Prototype-Fork/bail-lab.html?incident=boardwalk&camera=side)
+
 ## Falls and get-ups without throws, pops or flicker, 2 to 3 December 2026
 
 Feedback: bails could still use significant tidying, "especially glitching and sudden flickery movement". This

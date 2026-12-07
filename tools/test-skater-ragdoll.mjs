@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
-  const { BailTrial, yard, trials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
+  const { BailTrial, yard, yardTrials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
   const scene = new THREE.Scene(),
     level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
   const p = new Player(scene),
@@ -20,7 +20,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     return out;
   };
   for (const physics of ['classic', 'active'])
-    for (const name of Object.keys(trials).filter((k) => k !== 'free')) {
+    for (const name of Object.keys(yardTrials).filter((k) => k !== 'free')) {
       p.bailPhysics = physics;
       trial.reset(name);
       input.moveY = name === 'drop' ? 1 : 0;
