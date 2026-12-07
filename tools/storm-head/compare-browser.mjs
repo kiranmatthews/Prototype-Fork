@@ -81,13 +81,14 @@ export async function checkComparison(page, url, root, start, atStart) {
       const wrist=s=>g.player.riderRef.getObjectByName('wrist-'+s), shoulder=s=>g.player.riderRef.getObjectByName('shoulder-'+s);
       const rel=(from,to)=>world(to).sub(world(from));
       const home=shoulder('left').parent.parent.parent.parent;
-      const measures={};let drift=0,minSmile=1,high=-10,cross=0,maxAbove=0;
+      const measures={};let drift=0,minSmile=1,high=-10,cross=0,maxAbove=0,settledHands=-10;
       for(let i=0;i<277;i++){
         audio.currentTime=i/30;await wait();
         const rootMid=mid();drift=Math.max(drift,rootMid.distanceTo(ref));
         for(const s of ['left','right']){
           const a=home.worldToLocal(world(wrist(s))), b=home.worldToLocal(world(shoulder(s)));
           high=Math.max(high,a.y-b.y);
+          if(i>264)settledHands=Math.max(settledHands,a.y-b.y);
           if(s==='left')cross=Math.max(cross,-a.x);
         }
         if(i===55)maxAbove=Math.min(rel(shoulder('left'),wrist('left')).y,rel(shoulder('right'),wrist('right')).y);
@@ -98,7 +99,7 @@ export async function checkComparison(page, url, root, start, atStart) {
       if(stats[name]){
         for(const i of [55,197,211])if(measures[i].some((n,k)=>Math.abs(n-stats[name].measures[i][k])>.0001))throw Error('previous take leaked into '+name);
       }
-      stats[name]={drift,minSmile,high,cross,maxAbove,measures};
+      stats[name]={drift,minSmile,high,cross,maxAbove,settledHands,measures};
       const saved=audio.currentTime;next.click();
       if(audio.currentTime!==saved||!audio.paused)throw Error('switching moved the playhead');
     }
@@ -109,6 +110,7 @@ export async function checkComparison(page, url, root, start, atStart) {
   });
   for(const stats of Object.values(result.takes))assert.ok(stats.drift<1e-5 && stats.minSmile>.6,JSON.stringify(result));
   assert.ok(result.takes.avatar.maxAbove>.16 && result.takes.avatar.cross>.06,JSON.stringify(result));
+  assert.ok(result.takes.avatar.settledHands<-.28,'both hands settle below the rib cage during the closing smile');
   assert.ok(result.takes.avatar.high > result.takes.audio.high + .25,JSON.stringify(result));
   assert.ok(result.facialDifferences.every(n=>n>.10),JSON.stringify(result));
   await page.keyboard.press('ArrowLeft');

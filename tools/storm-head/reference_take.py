@@ -89,6 +89,18 @@ def retarget_body(raw, source_time):
             el, wr = sh+2, sh+4
             upper = aim(sh, el)
             lower = aim(el, wr, im[wr,1] < -.95 and im[wr,3] < .60)
+            # Both hands hang below the portrait before the first lift and
+            # after the cross-chest sweep. The detector can fold a hidden
+            # forearm upwards, so settle it along the visible hanging sleeve.
+            bookend = max(1-smooth((source[i]-.08)/.22), smooth((source[i]-6.55)/.39))
+            hidden = not f[side.lower()] and im[wr,1] < -.92 and im[wr,3] < .60
+            settle = bookend if hidden else 0
+            if hidden:
+                hang = smooth((-upper[1]-.38)/.43) * smooth((-im[wr,1]-.88)/.23)
+                hang *= 1-smooth((im[wr,3]-.23)/.37)
+                blend = max(settle, hang)
+                lower = unit((1-blend)*lower + blend*np.array([.06*sign,-.95,.30]))
+                upper = unit((1-.6*settle)*upper + .6*settle*np.array([.18*sign,-.97,.14]))
             # Bone Man's head is wider than the actor's. Open the outside arc
             # of the raised arms, leaving the cross-chest gesture untouched.
             outside = smooth((sign * (im[wr,0] - im[sh,0]) - .015)/.18)
@@ -128,7 +140,7 @@ def retarget_body(raw, source_time):
                 curls = [.10, .13, .17, .16]
             forearm = arm * elbow
             palm = basis(knuckles, -forward)
-            below = smooth((-im[wr,1]-.93)/.20) * (1-smooth((im[wr,3]-.15)/.50))
+            below = max(settle, smooth((-im[wr,1]-.93)/.20) * (1-smooth((im[wr,3]-.15)/.50)))
             if not hand and below:
                 relaxed = basis(np.cross(-lower, [sign,0,0]), -lower)
                 palm = palm * amount(palm.inv() * relaxed, below)
