@@ -131,6 +131,36 @@ export class SkateAnimation {
   private turnAxis = new THREE.Vector3();
   private turnQ = new THREE.Quaternion();
   private turnMatrix = new THREE.Matrix4();
+  // Working storage for `solve` and the sole-plane fit. A limb is solved a
+  // couple of hundred passes a step: nothing in there is allocated per pass.
+  private alignUp = new THREE.Vector3();
+  private alignAhead = new THREE.Vector3();
+  private alignNormal = new THREE.Vector3();
+  private alignForward = new THREE.Vector3();
+  private alignRight = new THREE.Vector3();
+  private alignLinear = new THREE.Matrix3();
+  private alignMatrix = new THREE.Matrix4();
+  private solvePath: THREE.Object3D[] = [];
+  private solveDesired = new THREE.Quaternion();
+  private solveFrameDesired = new THREE.Quaternion();
+  private solveChain = new THREE.Quaternion();
+  private solveTurn = new THREE.Quaternion();
+  private solveUp = new THREE.Vector3();
+  private solveAhead = new THREE.Vector3();
+  private solveGoal = new THREE.Vector3();
+  private solveSocket = new THREE.Vector3();
+  private solveEndpoint = new THREE.Vector3();
+  private solveWrist = new THREE.Vector3();
+  private solveFrom = new THREE.Vector3();
+  private solveTo = new THREE.Vector3();
+  private solveRootTo = new THREE.Vector3();
+  private solveInverse = new THREE.Matrix4();
+  private solveRootInverse = new THREE.Matrix4();
+  // The Euler mirror of the three solved joints, held off while they turn.
+  private heldQuaternions: THREE.Quaternion[] = [];
+  private heldMirrors: Array<() => void> = [];
+  private heldWritten = [false, false, false];
+  private readonly heldMarks = [0, 1, 2].map(i => () => { this.heldWritten[i] = true; });
 
   constructor(private group: THREE.Group, private body: THREE.Group,
     private rider: THREE.Group, private board: THREE.Group) {
@@ -177,14 +207,8 @@ export class SkateAnimation {
 
   private worldRotation(node: THREE.Object3D, rotation: THREE.Quaternion, orientationFrame?:THREE.Object3D, surfaceAligned=false): void {
     if(surfaceAligned){
-      // A plane normal transforms by the inverse transpose, not the world
-      // quaternion. Preserve the sole plane through independently scaled legs.
       node.parent!.updateWorldMatrix(true,false);
-      const parent=node.parent!.matrixWorld;
-      const normal=Y.clone().applyQuaternion(rotation).applyMatrix3(new THREE.Matrix3().setFromMatrix4(parent).transpose()).normalize();
-      const forward=Z.clone().applyQuaternion(rotation).transformDirection(new THREE.Matrix4().copy(parent).invert());
-      const right=normal.clone().cross(forward).normalize();forward.crossVectors(right,normal).normalize();
-      node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,normal,forward));
+      this.alignInParent(node,this.alignUp.copy(Y).applyQuaternion(rotation),this.alignAhead.copy(Z).applyQuaternion(rotation));
       return;
     }
     if(orientationFrame){
@@ -198,6 +222,18 @@ export class SkateAnimation {
     // knee's is sheared, and reading a rotation out of it put the sole on one
     // of two attitudes some ten degrees apart, chosen by a branch (rotationOf).
     node.quaternion.copy(this.rotationOf(node.parent!,this.q).invert()).multiply(rotation).normalize();
+  }
+
+  /** Lay a joint's own plane on a plane given in the world: `up` its normal,
+   * `ahead` its heading. A plane normal transforms by the inverse transpose,
+   * not the world quaternion, which preserves the sole plane through
+   * independently scaled legs. The parent's world matrix has to be current. */
+  private alignInParent(node: THREE.Object3D, up: THREE.Vector3, ahead: THREE.Vector3): void {
+    const parent=node.parent!.matrixWorld;
+    const normal=this.alignNormal.copy(up).applyMatrix3(this.alignLinear.setFromMatrix4(parent).transpose()).normalize();
+    const forward=this.alignForward.copy(ahead).transformDirection(this.alignMatrix.copy(parent).invert());
+    const right=this.alignRight.copy(normal).cross(forward).normalize();forward.crossVectors(right,normal).normalize();
+    node.quaternion.setFromRotationMatrix(this.alignMatrix.makeBasis(right,normal,forward));
   }
 
   /** A node's rotation in the world as its joints give it: every turn from the
@@ -231,7 +267,132 @@ export class SkateAnimation {
     this.board.updateWorldMatrix(true, true);
   }
 
+  /** Put a limb's socket on `target` with its end joint turned to `rotation`:
+   * two analytic two-bone solves, then CCD in each joint's parent to 1 mm or
+   * the pass bound. Returns how far the socket is left from the target.
+   *
+   * Only the limb's own joints turn while it is solved, so only their world
+   * matrices are rebuilt, each from its parent: one walk to the scene root
+   * settles everything above the limb, and it stays settled. The arithmetic,
+   * its order and the matrices left behind are those of `solveByWalking`,
+   * which rebuilds the whole way up for every reading; the joints end on the
+   * same bits either way (tools/test-skate-solve-parity.mjs holds that). */
   private solve(limb: Limb, target: THREE.Vector3, rotation: THREE.Quaternion,
+    pole: THREE.Vector3, weight = 1, iterations = 64, orientationFrame?:THREE.Object3D, surfaceAligned=false): number {
+    // The joints from the limb's root down to its socket, parents first.
+    const path=this.solvePath;path.length=0;
+    for(let node:THREE.Object3D|null=limb.socket;node;node=node.parent){path.push(node);if(node===limb.root)break;}
+    path.reverse();
+    const midAt=path.indexOf(limb.mid),endAt=path.indexOf(limb.end);
+    // Not one line of joints under a parent: nothing here can be skipped.
+    if(path[0]!==limb.root||!limb.root.parent||midAt<1||endAt<=midAt)
+      return this.solveByWalking(limb,target,rotation,pole,weight,iterations,orientationFrame,surfaceAligned);
+    this.holdEulerMirror(limb);
+    try{return this.solveOnPath(limb,target,rotation,pole,weight,iterations,midAt,endAt,orientationFrame,surfaceAligned);}
+    finally{this.releaseEulerMirror();}
+  }
+
+  /** The body of `solve`, on the path it found from the root to the socket. */
+  private solveOnPath(limb: Limb, target: THREE.Vector3, rotation: THREE.Quaternion, pole: THREE.Vector3,
+    weight: number, iterations: number, midAt: number, endAt: number, orientationFrame:THREE.Object3D|undefined, surfaceAligned: boolean): number {
+    const path=this.solvePath,last=path.length-1;
+    // The socket is offset from the ankle/wrist. Restore its orientation after
+    // each two-bone solve, then remeasure the offset (also handles scaled rigs).
+    const desired=this.rotationOf(limb.end,this.solveDesired).slerp(rotation,weight);
+    const frameDesired=orientationFrame?this.rotationOf(orientationFrame,this.solveFrameDesired).invert().multiply(desired):null;
+    if(surfaceAligned){this.solveUp.copy(Y).applyQuaternion(desired);this.solveAhead.copy(Z).applyQuaternion(desired);}
+    const tip=limb.socket,endpoint=this.solveEndpoint,socket=this.solveSocket,wristTarget=this.solveWrist;
+    // The one walk to the scene root.
+    const goal=tip.getWorldPosition(this.solveGoal).lerp(target,weight);
+    for(let i=0;i<2;i++){
+      this.orientEnd(limb.end,desired,orientationFrame,frameDesired,surfaceAligned);
+      this.refreshPath(endAt,last);
+      endpoint.setFromMatrixPosition(limb.end.matrixWorld);socket.setFromMatrixPosition(tip.matrixWorld);
+      wristTarget.copy(goal).sub(socket).add(endpoint);
+      solveTwoBoneIk({ root: limb.root, mid: limb.mid, end: limb.end, target: wristTarget,
+        pole, tolerance: .001, accountForParentScale: true, chainOnly: true });
+    }
+    // What hangs off the limb (toes, shoe, glove) is brought up to date here,
+    // on the analytic pose, and not again: the refinement below moves only
+    // the path, and whoever reads the rest afterwards rebuilds it to do so.
+    limb.root.updateWorldMatrix(false,true);
+    // Refine in each joint's parent coordinates: a world-space analytical
+    // two-bone solve alone leaves centimetres of error under the stretched
+    // cartoon torso. Local CCD respects those actual affine transforms.
+    const from=this.solveFrom,to=this.solveTo,turn=this.solveTurn,inverse=this.solveInverse;
+    const midParent=path[midAt-1];
+    // The root's parent does not move, so the goal as the root sees it is fixed.
+    const rootInverse=this.solveRootInverse.copy(limb.root.parent!.matrixWorld).invert();
+    const rootTo=this.solveRootTo.copy(goal).applyMatrix4(rootInverse).sub(limb.root.position).normalize();
+    this.orientEnd(limb.end,desired,orientationFrame,frameDesired,surfaceAligned);
+    this.refreshPath(endAt,last);socket.setFromMatrixPosition(tip.matrixWorld);
+    // Nearly straight legs converge more slowly than trick tucks. Allow the
+    // shallow charge/takeoff pose to finish the same socket solve; most limbs
+    // still exit at the 1 mm tolerance before reaching this bound.
+    for(let i=0;i<iterations;i++){
+      if(socket.distanceTo(goal)<.001)break;
+      inverse.copy(midParent.matrixWorld).invert();
+      from.copy(socket).applyMatrix4(inverse).sub(limb.mid.position).normalize();
+      to.copy(goal).applyMatrix4(inverse).sub(limb.mid.position).normalize();
+      limb.mid.quaternion.premultiply(turn.setFromUnitVectors(from,to));
+      this.refreshPath(midAt,endAt-1);this.orientEnd(limb.end,desired,orientationFrame,frameDesired,surfaceAligned);
+      this.refreshPath(endAt,last);socket.setFromMatrixPosition(tip.matrixWorld);
+      from.copy(socket).applyMatrix4(rootInverse).sub(limb.root.position).normalize();
+      limb.root.quaternion.premultiply(turn.setFromUnitVectors(from,rootTo));
+      this.refreshPath(0,endAt-1);this.orientEnd(limb.end,desired,orientationFrame,frameDesired,surfaceAligned);
+      this.refreshPath(endAt,last);socket.setFromMatrixPosition(tip.matrixWorld);
+    }
+    return socket.distanceTo(target);
+  }
+
+  /** three.js mirrors every write to a joint's quaternion into its Euler
+   * `rotation`, with a matrix and an arcsine each time: a sixth of a solve,
+   * which writes its three joints hundreds of times. Nothing reads those
+   * angles until the solve is over (the arm pose after it does), and they
+   * follow from the last quaternion alone, so the mirror is held off and run
+   * once for each joint that was written: the angles every write would have
+   * left. A joint never written keeps the angles it had. */
+  private holdEulerMirror(limb: Limb): void {
+    const joints=[limb.root.quaternion,limb.mid.quaternion,limb.end.quaternion];
+    for(let i=0;i<3;i++){
+      this.heldQuaternions[i]=joints[i];this.heldMirrors[i]=joints[i]._onChangeCallback;this.heldWritten[i]=false;
+      joints[i]._onChange(this.heldMarks[i]);
+    }
+  }
+
+  private releaseEulerMirror(): void {
+    for(let i=0;i<3;i++){
+      const quaternion=this.heldQuaternions[i];
+      quaternion._onChange(this.heldMirrors[i]);
+      if(this.heldWritten[i])quaternion._onChangeCallback();
+    }
+  }
+
+  /** Rebuild the world matrices of a run of `solvePath`, each from its parent. */
+  private refreshPath(from: number, to: number): void {
+    const path=this.solvePath;
+    for(let i=from;i<=to;i++)path[i].updateWorldMatrix(false,false);
+  }
+
+  /** Turn a solved limb's end joint back to the attitude asked of it. Each way
+   * of saying that attitude reads the joints above the end, never the end
+   * itself, so it need only be done again once one of those has turned. */
+  private orientEnd(end: THREE.Object3D, desired: THREE.Quaternion, frame: THREE.Object3D|undefined,
+    frameDesired: THREE.Quaternion|null, surfaceAligned: boolean): void {
+    if(surfaceAligned){this.alignInParent(end,this.solveUp,this.solveAhead);return;}
+    if(!frame||!frameDesired){this.worldRotation(end,desired);return;}
+    // Cancel joint rotations inside the character frame, before its
+    // nonuniform scale. World quaternion decomposition loses this basis.
+    const chain=this.solveChain.identity();
+    for(let parent=end.parent;parent&&parent!==frame;parent=parent.parent)chain.premultiply(parent.quaternion);
+    end.quaternion.copy(chain.invert()).multiply(frameDesired).normalize();
+  }
+
+  /** `solve` as it was first written, every reading taken through a walk to the
+   * scene root. Kept as the statement of what a solve leaves behind: the
+   * parity check runs both, and a limb that is not one line of joints is
+   * solved here. */
+  private solveByWalking(limb: Limb, target: THREE.Vector3, rotation: THREE.Quaternion,
     pole: THREE.Vector3, weight = 1, iterations = 64, orientationFrame?:THREE.Object3D, surfaceAligned=false): number {
     // The socket is offset from the ankle/wrist. Restore its orientation after
     // each two-bone solve, then remeasure the offset (also handles scaled rigs).
