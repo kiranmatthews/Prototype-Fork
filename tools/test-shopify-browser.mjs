@@ -13,10 +13,11 @@ import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
-import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAutoGrab} from './shopify-transfer-browser-checks.mjs';
+import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn} from './shopify-transfer-browser-checks.mjs';
 import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
-import {checkShopifyOwnDefaults} from './shopify-defaults-browser-checks.mjs';
+import {checkShopifyOwnDefaults,checkShopifyBoardBrake} from './shopify-defaults-browser-checks.mjs';
 import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
+import {checkShopifyClamber} from './shopify-clamber-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -184,7 +185,13 @@ await run('walls',base+'skate/?webgl=true&player=boneman&level=beach',async(page
 await run('spine',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.spine=await checkShopifySpineTransfer(page);
- console.log('He crosses the Beach spines by himself from a square launch, or with R2 or Cross from the climb to the descent, somersaulting as Shopify would',JSON.stringify(report.spine));
+ console.log('The Side Pipe Lab release flies him across the Beach spines and out over lips with no spine, never by itself',JSON.stringify(report.spine));
+});
+
+await run('airturn',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.airturn=await checkShopifyAirTurn(page);
+ console.log('Through a vert air he turns half round as Shopify\'s skater does and lands facing down the wall',JSON.stringify(report.airturn));
 });
 
 await run('landings',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
@@ -205,6 +212,18 @@ await run('defaults',base+'skate/?webgl=true',async(page,wait)=>{
  console.log('Shopify\'s skater reads the pad and frames the camera as the original game does',JSON.stringify(report.defaults));
 });
 
+await run('brake',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.brake=await checkShopifyBoardBrake(page);
+ console.log('L2 brakes the board to a stop as Circle does, and starts no grab in the air',JSON.stringify(report.brake));
+});
+
+await run('clamber',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.clamber=await checkShopifyClamber(page);
+ console.log('On foot he clambers up blocks, boxes and platforms too high to step onto and too low to catch',JSON.stringify(report.clamber));
+});
+
 await run('rollback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.rollback=await checkShopifyWallRollBack(page);
@@ -215,12 +234,6 @@ await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.railhop=await checkShopifyRailHop(page);
  console.log('He goes over a freestanding rail hand to it, run at, hopped into or rolled at on the board, and the handrails at his chest too',JSON.stringify(report.railhop));
-});
-
-await run('autograb',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
- await wait(()=>window.shopifyBoneMan?.native?.steps>30);
- report.autograb=await checkShopifyAutoGrab(page);
- console.log('Left alone in a long vert air he grabs as Shopify\'s skater does, for nothing, and lets go to land',JSON.stringify(report.autograb));
 });
 
 for(const map of ['beach','atlantis']) {

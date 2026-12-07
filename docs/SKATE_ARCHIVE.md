@@ -301,13 +301,6 @@ freestanding rail, its tube and posts, lets him through while he vaults that
 rail. On the board the ground probe found the top of the tube part way over
 and stood him on it, 1.7 m up (`src/shopifySkate/railBars.ts`).
 
-Left alone through a vert air of 0.85 s or more, Shopify's skater grabs its
-board by itself, a grab picked at random, and lets go 0.45 s before it lands;
-over a spine it grabs through its somersault. The grab is only its look and
-scores nothing. BoneMan does the same with one of his own eight grabs, scoring
-nothing. The air is his the moment the player does anything: a grab, a spin, a
-jump or a flip (`src/shopifySkate/autoGrab.ts`).
-
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
 order of its unmirrored source, so its faces arrive inside out. Rapier does
@@ -411,7 +404,7 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `defaults`, `railhop`, `rollback`, `autograb`,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `defaults`, `railhop`, `rollback`,
 `rider-beach`, `park-beach`, `touch-vert-beach`, `rider-atlantis`, `park-atlantis`, `touch-vert-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
 left and then up, and pulls it back, on foot on the Beach, and measures where he
 runs against the camera on the screen. The framing case measures the arm's
@@ -427,8 +420,6 @@ up the Beach crane boom until he stalls and slides back. The defaults case reads
 the pad as Shopify's skater plays and as BoneMan plays. The railhop case runs at
 and hops into the Beach globe plaza rail on foot and rolls into it on the board,
 then runs and rolls at the handrail beside the plaza's ramp, at his chest.
-The autograb case airs out of the Beach dock corner quarter at 19 m/s left alone,
-spinning, and at 13 m/s, for a 0.53 s air.
 The rollback case rolls up the Beach dock corner quarter at 7 m/s and 10 m/s, and
 at 8 m/s with the stick held up it.
 The sound case runs, jumps

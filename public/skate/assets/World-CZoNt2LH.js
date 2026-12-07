@@ -55,6 +55,8 @@ export const boneManHost = {
   },
   playing: ri, mode: () => oi.getState().mode, setMenu: boneManMenu, touch: () => Fa, level: Xr, rails: () => id.all(), copings: () => rd.all(),
   stepRails: dt => id.step(dt),
+  // The sea's height over a point (in the simulation's own x and z), or null where there is none.
+  sea: (x, z) => HO(x, z),
   camera: () => window.__shopifyBoneManCamera,
   scene: () => { let root = window.rider?.root; while (root?.parent) root = root.parent; return root; },
   material: (source, wind = false) => {

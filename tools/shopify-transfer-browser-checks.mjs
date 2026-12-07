@@ -8,6 +8,13 @@ const SPINES = {
   long: {x: 13.7, z: 47.39, inward: [-.09, .95], back: 6},
   short: {x: 142.86, z: -39.57, inward: [-.57, .77], back: 6},
 };
+// Beach lips with no coping behind them: one with a deck at its own height
+// behind, and one with the ground 10.7 m below behind it. Ridden from 4 m
+// back; `y` is the coping's height, the floor is found under it.
+const LIPS = {
+  deck: {x: 122.26, z: 65.93, inward: [.62, .78], back: 4, y: 9},
+  drop: {x: 186.54, z: -13.11, inward: [-.83, -.55], back: 4, y: 9.04},
+};
 // The Beach dock corner quarter's fall line, from the plaza.
 const QUARTER = {foot: [125.40049, 7, 18.22496], heading: [.553302, 0, .832981]};
 
@@ -36,83 +43,133 @@ function installRig() {
   window.__rig = {n, p, R, K, input, tick, ride, level, host};
 }
 
-/** Shopify's somersault for a flight of `time` seconds: turns at 350 degrees a
- * second, at most three, the rate kept within 0.6 and 1.4 of that. */
-function shopifyTurns(time) {
-  let turns = Math.round(time * 350 / 360);
-  if (turns > 3) return 3;
-  if (turns < 1) return 0;
-  if (turns * 360 / time > 350 * 1.4) turns--;
-  return Math.max(0, turns);
-}
-
-/** BoneMan crosses the Beach's spines as Shopify's skater does, by himself
- * from a launch square to the spine, and not from one well off square; and
- * from any launch with his own controls, asked for at any time from the climb
- * to the lip until he comes back down: R2, or Cross released with the stick
- * up or toward the far bowl on screen. He goes over the top and rides out on
- * the far side, front flipping as many times as Shopify's skater would in the
- * air he has left. (Ridden up the plaza spine 22 degrees off its fall line, he
- * leaves the lip 37 degrees off square.) */
+/** The Side Pipe Lab's move over a lip, in Shopify's parks. A fresh Cross
+ * press and release in a vert hang with the stick over the lip (as it lies on
+ * the screen, or straight up) flies BoneMan across a spine onto the far wall,
+ * at the plaza pool and at the spiral bowl, early or late in the air; with no
+ * spine behind the lip it flies him out onto a deck at the coping's height, or
+ * onto ground 10.7 m below. He travels there: no step moves him more than a
+ * fifth of a metre. Without the combo nothing crosses: an air left alone and a
+ * release with the stick at rest come back down the wall they left. */
 export async function checkShopifySpineTransfer(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
-  const runs = await page.evaluate(spines => {
+  const runs = await page.evaluate(([spines, lips]) => {
     const {n, p, R, input, tick, ride} = window.__rig;
-    const run = (S, how, when, pace, skew = 0) => {
+    const run = (S, how, when, pace = 16) => {
       const l = Math.hypot(S.inward[0], S.inward[1]), ix = S.inward[0] / l, iz = S.inward[1] / l;
       const side = () => (p.pos.x * R - S.x) * ix + (p.pos.z * R - S.z) * iz;
-      // (skew: degrees off the wall's fall line he rides up it at)
-      const c = Math.cos(skew * Math.PI / 180), s = Math.sin(skew * Math.PI / 180);
-      ride([S.x + ix * S.back, 7, S.z + iz * S.back], [-ix * c - iz * s, 0, -iz * c + ix * s], pace);
+      ride([S.x + ix * S.back, S.y ?? 7, S.z + iz * S.back], [-ix, 0, -iz], pace);
       // A trick's score waits in the running combo until the combo is banked.
-      const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine?.count ?? 0, points = scored();
-      let pressed = false, aired = 0, landed = null;
-      for (let i = 0; i < 400; i++) {
+      const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine.count, exits = n.spine.exits, points = scored();
+      let pressed = false, aired = 0, landed = null, most = 0, last = '';
+      for (let i = 0; i < 420; i++) {
         const air = p.vertAir && !p.grounded;
         if (air) aired++;
-        const climbing = !aired && p.grounded && p.freeSkate && p.lastTy > .3 && p.rideNormal.y < .8;
-        const now = !pressed && when !== 'never' && (when === 'climb' ? climbing : air && (when === 'lip' ? aired === 3 : when === 'top' ? p.vVel < 1.5 : p.vVel < -2));
+        const now = !pressed && how !== 'none' && air && (when === 'lip' ? aired === 3 : when === 'top' ? p.vVel < 1.5 : p.vVel < -2);
         if (now) {
           pressed = true;
-          if (how === 'r2') input.transferPressed = true;
-          else if (how === 'up') Object.assign(input, {jumpPressed: true, jumpReleased: true, moveX: 0, moveY: 1});
-          else {
+          const stick = how === 'up' ? {moveX: 0, moveY: 1} : how === 'rest' ? {moveX: 0, moveY: 0} : (() => {
             // Over the lip, read through the camera the player is looking along.
             const tx = -p.vertNormal.x, tz = -p.vertNormal.z, fl = Math.hypot(p.camDir.x, p.camDir.z), fx = p.camDir.x / fl, fz = p.camDir.z / fl;
             const up = tx * fx + tz * fz, right = tz * fx - tx * fz, m = Math.hypot(up, right);
-            Object.assign(input, {jumpPressed: true, jumpReleased: true, moveX: right / m, moveY: up / m});
-          }
+            return {moveX: right / m, moveY: up / m};
+          })();
+          Object.assign(input, {jumpPressed: true, jumpReleased: true}, stick);
         } else Object.assign(input, {moveX: 0, moveY: 0});
+        const before = p.pos.clone();
         tick();
-        if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing};
+        if (pressed && !landed) most = Math.max(most, Math.hypot(p.pos.x - before.x, p.pos.z - before.z) * R);
+        if (n.spine.last) last = n.spine.last;
+        if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
         if (landed) break;
       }
       for (let i = 0; i < 30; i++) tick();
-      return {transfers: (n.spine?.count ?? 0) - count, points: scored() - points, flight: +(n.spine?.flight ?? 0).toFixed(2), flips: n.spine?.flips ?? 0,
-        unasked: !!n.spine?.unasked, landed, out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
+      return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3),
+        landed, out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
     };
     const {long, short} = spines;
     return {
-      ridden: {auto: run(long, 'none', 'never', 16), shortAuto: run(short, 'none', 'never', 16), skewR2: run(long, 'r2', 'lip', 16, 22),
-        climbR2: run(long, 'r2', 'climb', 16), lipUp: run(long, 'up', 'lip', 16), topR2: run(long, 'r2', 'top', 16),
-        downScreen: run(long, 'screen', 'down', 16), flip: run(long, 'r2', 'climb', 19),
-        shortR2: run(short, 'r2', 'top', 16), shortUp: run(short, 'up', 'lip', 16)},
-      skew: run(long, 'none', 'never', 16, 22)};
-  }, SPINES);
+      stay: run(long, 'none', 'never'), rest: run(long, 'rest', 'top'),
+      topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
+      shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'),
+      deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'),
+    };
+  }, [SPINES, LIPS]);
   const text = JSON.stringify(runs);
-  assert.ok(runs.skew.transfers === 0 && runs.skew.landed && !runs.skew.landed.bail && !runs.skew.bail,
-    'launched well off square to the spine and not asked, he does not transfer by himself: ' + text);
-  for (const name of ['auto', 'shortAuto'])
-    assert.ok(runs.ridden[name].unasked, `${name}: launched square to the spine, he goes over it by himself: ${text}`);
-  assert.ok(!runs.ridden.skewR2.unasked, 'launched off square, he goes over when he asks: ' + text);
-  for (const [name, run] of Object.entries(runs.ridden)) {
-    assert.ok(run.transfers === 1 && run.points >= 250, `${name}: he transfers over the spine and scores it: ${text}`);
-    assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
-      `${name}: he lands beyond the far coping and rides away on his board: ${text}`);
-    assert.equal(run.flips, shopifyTurns(run.flight), `${name}: he somersaults as many times as Shopify's skater would: ${text}`);
+  for (const name of ['stay', 'rest']) {
+    const run = runs[name];
+    assert.ok(run.transfers === 0 && run.exits === 0 && run.landed && run.landed.side > 0 && !run.bail,
+      `${name}: without the combo he comes back down the wall he left: ${text}`);
   }
-  assert.ok(runs.ridden.flip.flips >= 1, 'on a big air he front flips over the spine: ' + text);
+  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'shortTop', 'shortUp']) {
+    const run = runs[name];
+    assert.ok(run.transfers === 1 && run.points >= 250, `${name}: the combo takes him over the spine and scores it: ${text}`);
+    assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
+      `${name}: he lands past the far coping and rides away into the far bowl on his board: ${text}`);
+    assert.ok(run.most < .2, `${name}: he flies across, no step a teleport: ${text}`);
+  }
+  for (const name of ['deck', 'drop']) {
+    const run = runs[name];
+    assert.ok(run.exits === 1 && run.transfers === 0, `${name}: with no spine behind the lip the combo takes him out over it: ${text}`);
+    assert.ok(run.landed && run.landed.side < -.3 && !run.landed.bail && !run.bail && run.board, `${name}: he lands beyond the lip on his board: ${text}`);
+  }
+  return runs;
+}
+
+/** Through a vert air BoneMan turns half round, as Shopify's skater does, and
+ * comes back down the wall facing down it: nothing relabels the landing, he
+ * does not swing round on the wall after it, and he lands clean. A grab held
+ * through the turn keeps it; a spin of the player's own takes it over; an air
+ * drifting along the coping is left to the engine. */
+export async function checkShopifyAirTurn(page) {
+  await page.evaluate(installShopifyCameraFixture);
+  await page.evaluate(installRig);
+  const runs = await page.evaluate(([Q, S]) => {
+    const {n, p, input, tick, ride} = window.__rig;
+    const vert = (hold, skew = 0) => {
+      if (skew) {
+        // Up the plaza pool wall off its fall line: the air drifts along the coping.
+        const l = Math.hypot(S.inward[0], S.inward[1]), ix = S.inward[0] / l, iz = S.inward[1] / l;
+        const c = Math.cos(skew * Math.PI / 180), s = Math.sin(skew * Math.PI / 180);
+        ride([S.x + ix * S.back, 7, S.z + iz * S.back], [-ix * c - iz * s, 0, -iz * c + ix * s], 16);
+      } else {
+        const foot = [Q.foot[0] - 4 * Q.heading[0], Q.foot[1], Q.foot[2] - 4 * Q.heading[2]];
+        ride(foot, Q.heading, 16);
+      }
+      const count = n.airTurn.count;
+      let aired = 0, launchYaw = null, launchStance = null, last = null, landed = null, after = null;
+      for (let i = 0; i < 400; i++) {
+        const air = p.vertAir && !p.grounded;
+        if (air && !aired) { launchYaw = p.visualYaw; launchStance = p.stance; if (hold === 'grab') input.grabPressed = true; }
+        if (air) aired++;
+        if (aired && !landed) { input.grabHeld = hold === 'grab'; input.moveX = hold === 'spin' && aired > 10 && aired < 32 ? 1 : 0; }
+        tick();
+        if (aired && !p.grounded) last = {yaw: p.visualYaw, turned: n.airTurn.angle, stance: p.stance,
+          // facing down the wall: the drawn heading for travel into the bowl
+          off: Math.abs(Math.atan2(Math.sin(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI), Math.cos(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI)))};
+        if (aired && p.grounded && !landed) landed = {yaw: p.visualYaw, stance: p.stance, bail: p.isBailing};
+        if (landed) break;
+      }
+      Object.assign(input, {grabHeld: false, moveX: 0});
+      const settled = p.visualYaw;
+      for (let i = 0; i < 10; i++) tick();
+      after = {drift: Math.abs(Math.atan2(Math.sin(p.visualYaw - settled), Math.cos(p.visualYaw - settled)))};
+      for (let i = 0; i < 20; i++) tick();
+      return {turns: n.airTurn.count - count, turnedBeforeLanding: +(last?.turned ?? 0).toFixed(2), offDownWall: last ? +last.off.toFixed(2) : null,
+        stanceKept: landed ? landed.stance === launchStance : null, settleAfter: +after.drift.toFixed(3), landed, bail: p.isBailing, board: n.boarding};
+    };
+    return {plain: vert('none'), grab: vert('grab'), spin: vert('spin'), drift: vert('none', 15)};
+  }, [QUARTER, SPINES.long]);
+  const text = JSON.stringify(runs);
+  for (const name of ['plain', 'grab']) {
+    const run = runs[name];
+    assert.ok(run.turns === 1 && run.turnedBeforeLanding > 2 && run.offDownWall < .1, `${name}: he turns round through the air to face down the wall: ${text}`);
+    assert.ok(run.landed && !run.landed.bail && !run.bail && run.board && run.stanceKept, `${name}: he lands facing down the wall, nothing relabelled, clean: ${text}`);
+    assert.ok(run.settleAfter < .1, `${name}: he does not swing round on the wall after landing: ${text}`);
+  }
+  assert.ok(runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail, 'a spin of his own takes the turn over and lands: ' + text);
+  assert.ok(runs.drift.turns === 0 && runs.drift.landed && !runs.drift.bail, 'an air drifting along the coping is left to the engine: ' + text);
   return runs;
 }
 
@@ -154,43 +211,6 @@ export async function checkShopifyLandings(page) {
   assert.ok(runs.grab.aired && runs.grab.grabbed && runs.grab.landed && !runs.grab.bail, 'a grab held into a vert landing lets go in time: ' + text);
   assert.ok(runs.spin.aired && runs.spin.spun >= 180 && runs.spin.landed && !runs.spin.bail, 'a spin held into a vert landing settles onto his line: ' + text);
   assert.ok(runs.drop.landed && !runs.drop.bail, 'on foot he lands a drop of 18 m: ' + text);
-  return runs;
-}
-
-/** Left alone through a long vert air, BoneMan grabs as Shopify's skater
- * does, a grab picked for him that scores nothing, and lets go to land
- * clean; a spin of his own is his own, with no grab put in. */
-export async function checkShopifyAutoGrab(page) {
-  await page.evaluate(installShopifyCameraFixture);
-  await page.evaluate(installRig);
-  const runs = await page.evaluate(Q => {
-    const {n, p, input, tick, ride} = window.__rig;
-    const vert = (spin, pace) => {
-      const foot = [Q.foot[0] - 4 * Q.heading[0], Q.foot[1], Q.foot[2] - 4 * Q.heading[2]];
-      ride(foot, Q.heading, pace);
-      const count = n.autoGrab.count, scored = () => p.points + (p.comboPoints ?? 0);
-      let aired = 0, landed = null, grabbed = 0, lastGrab = -1, points = null;
-      for (let i = 0; i < 400; i++) {
-        const air = p.vertAir && !p.grounded;
-        if (air && !aired) points = scored();
-        if (air) aired++;
-        if (aired && !landed) input.moveX = spin ? 1 : 0;
-        tick();
-        if (p.grabbing && air) { grabbed++; lastGrab = aired; }
-        if (aired && p.grounded && !landed) landed = {bail: p.isBailing, air: aired};
-        if (landed) break;
-      }
-      input.moveX = 0; for (let i = 0; i < 20; i++) tick();
-      return {grabs: n.autoGrab.count - count, kind: n.autoGrab.kind, grabbed, letGoBefore: landed && lastGrab >= 0 ? +((landed.air - lastGrab) / 60).toFixed(2) : null,
-        air: landed ? +(landed.air / 60).toFixed(2) : null, gained: points === null ? null : scored() - points, landed, bail: p.isBailing};
-    };
-    return {still: vert(false, 19), spin: vert(true, 19), short: vert(false, 13)};
-  }, QUARTER);
-  const text = JSON.stringify(runs);
-  assert.ok(runs.still.grabs === 1 && runs.still.grabbed > 10, 'left alone in a long vert air, he grabs by himself: ' + text);
-  assert.ok(runs.still.landed && !runs.still.landed.bail && !runs.still.bail && runs.still.letGoBefore >= .3, 'he lets go of it in time to land clean: ' + text);
-  assert.ok(runs.spin.grabs === 0 && runs.spin.landed, 'spinning by himself, he is left to it: ' + text);
-  assert.ok(runs.short.grabs === 0 && runs.short.air > 0 && runs.short.air < .85, 'a short vert air has no grab put in: ' + text);
   return runs;
 }
 
