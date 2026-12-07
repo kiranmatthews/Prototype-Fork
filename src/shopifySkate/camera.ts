@@ -5,6 +5,26 @@ import type {Player} from '../player';
 import type {Level} from '../level';
 import type {Input} from '../input';
 import {RIDER_SCALE} from './riderScale';
+import {TUNING} from '../tuning';
+
+/** Shopify's chase arm as its client builds it: 2.95 m out, 28 degrees above
+ * a point 0.4 m over the feet, aimed 1 m over the feet. */
+const SHOPIFY_ARM = {distance: 2.95, elevation: 28, base: .4, look: 1};
+
+/** Where Shopify's arm stands for BoneMan. His vert swing was made to meet his
+ * own park camera, which stands `parkCamDist` behind and `parkCamHeight` above
+ * his feet and looks down `parkCamPitch` at his head. The arm is moved there,
+ * in park metres, and keeps its collision, orbit, speed response and lens.
+ * Shopify's client scales its distance and height cap and lifts its elevation
+ * and aim by these while they are set on the arm. */
+export function boneManArmFraming() {
+  const back = TUNING.parkCamDist * RIDER_SCALE, eye = TUNING.parkCamHeight * RIDER_SCALE;
+  const look = eye - back * Math.tan(MathUtils.degToRad(TUNING.parkCamPitch));
+  const elevation = Math.atan2(eye - SHOPIFY_ARM.base, back);
+  const distance = back / Math.cos(elevation) / SHOPIFY_ARM.distance;
+  return {distance, height: distance, look: look / SHOPIFY_ARM.look,
+    elevation: MathUtils.radToDeg(elevation) - SHOPIFY_ARM.elevation};
+}
 
 /** The host has composed its chase shot, orbit, collision arm and viewport
  * lens before draw runs. Only banks and vert air need BoneMan's wall frame. */

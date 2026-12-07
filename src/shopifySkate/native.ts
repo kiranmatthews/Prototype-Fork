@@ -13,7 +13,7 @@ import {releaseImageUrl} from '../releaseImageUrls';
 import {ShopifyRenderProxy} from './renderProxy';
 import {boardNormalSamplers} from '../meshContactNormal';
 export {installTrickControls} from './trickControls';
-import {ParkCamera} from './camera';
+import {ParkCamera, boneManArmFraming} from './camera';
 import {ParkSurfaceIndex} from '../parkSurfaceIndex';
 import {mapPark} from './parkGeometry';
 import {boundParkRaycast,parkColliderGeometry,parkColliderMesh,sortParkFaces,type ParkCollider} from './parkColliders';
@@ -24,6 +24,8 @@ import {loadMotionData, type MotionData} from './motionData';
 import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 import {followParkSound} from './ownSound';
 import {WalkFrame} from './walkFrame';
+import {claimBoardPlant} from './boardPlant';
+import {installParkImpacts} from './parkImpacts';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -128,6 +130,8 @@ export class BoneManRuntime {
   private readonly ropePoint = new THREE.Vector3();
   private readonly ropeVelocity = new THREE.Vector3();
   readonly parkCamera=new ParkCamera();
+  /** Where Shopify's chase arm stands while he plays (`boneManArmFraming`). */
+  readonly armFraming=boneManArmFraming();
   readonly walkFrame=new WalkFrame();
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
@@ -161,6 +165,7 @@ export class BoneManRuntime {
     this.player.setCharacterRenderBatching(false);
     this.player.animationRig.root.userData.vertexColourCharacter=true;
     this.player.endlessDeaths = false;
+    installParkImpacts(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
@@ -444,6 +449,7 @@ export class BoneManRuntime {
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
       // The last tick's travel is his fall, if he is in the air.
       const falling=!this.player.grounded;
+      claimBoardPlant(this.player,this.level,input);
       this.player.step(CONST.fixedStep,input,this.level);
       if(falling&&this.player.grounded)
         this.landingImpact=Math.max(0,-this.velocity.dot((this.player as any).rideNormal))*RIDER_SCALE;

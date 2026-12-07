@@ -11,6 +11,8 @@ import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
+import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
+import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -150,6 +152,18 @@ await run('stick',base+'skate/?webgl=true&player=boneman&level=beach',async(page
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.stick=await checkShopifyStick(page);
  console.log('On foot a stick held to one side comes round with the camera, and one held forward or back keeps its line',JSON.stringify(report.stick));
+});
+
+await run('framing',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.framing=await checkShopifyFraming(page);
+ console.log('Shopify\'s arm stands where BoneMan\'s own park camera would',JSON.stringify(report.framing));
+});
+
+await run('walls',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.walls=await checkShopifyBoardWalls(page);
+ console.log('Cross plants him on a wall from the board, and bumps glance him off',JSON.stringify(report.walls));
 });
 
 for(const map of ['beach','atlantis']) {

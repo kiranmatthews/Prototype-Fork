@@ -148,7 +148,10 @@ async function attach():Promise<void>{
     read(dt);
   };
   sim.update=(dt:number, position:any, rotation:any)=>{
-    if (!native?.active) return update(dt, position, rotation);
+    // Shopify's arm stands where BoneMan's own park camera would while he plays.
+    const arm=sim.cam?.arm;
+    if (!native?.active) { if (arm) delete arm.boneMan; return update(dt, position, rotation); }
+    if (arm) arm.boneMan=native.armFraming;
     sampleControls();
     native.frame(controls.input, host!.frameAlpha());
     return update(dt, native.cameraBody, native.cameraRotation);
