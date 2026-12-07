@@ -10,6 +10,7 @@ import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
 import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
+import {checkShopifyReplay} from './shopify-replay-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -146,6 +147,12 @@ await run('meters',base+'skate/?webgl=true&player=boneman&level=beach',async(pag
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.meters=await checkShopifyBalanceMeters(page,asked);
  console.log('Balance meters drawn from the site\'s art for grinds and manuals',JSON.stringify(report.meters));
+});
+
+await run('replay',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.replay=await checkShopifyReplay(page,output);
+ console.log('Recorded, saved, loaded and retraced a take',JSON.stringify(report.replay));
 });
 
 for(const map of ['beach','atlantis']) {

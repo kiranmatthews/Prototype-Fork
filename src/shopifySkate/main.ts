@@ -24,10 +24,11 @@ let loadError='';
 const panel=document.createElement('aside');
 panel.id='boneman-controls';panel.setAttribute('aria-label','Skater and controller options');
 panel.innerHTML=`<button type="button" id="boneman-toggle" aria-pressed="false" disabled>Use BoneMan</button><span id="boneman-status" role="status">Loading skate park…</span>
+<div class="boneman-only" id="boneman-replay"><button type="button" data-replay="save" title="Save this take as a replay file (F8)">Save replay</button> <button type="button" data-replay="load" title="Play a replay file. You can also drop one on the page.">Load replay</button><input type="file" accept=".json,application/json" hidden><span data-replay-status role="status"></span></div>
 <details><summary>Movement controls</summary><p>Left stick / D-pad: move<br>Right stick: camera · Options: pause<br>×: hold to charge, release to jump</p>
 <p class="boneman-only">On foot: move to run · tap × again for double jump<br>○: crouch / slide; press in air to slam · □: spin<br>Hold × + direction to mount the board<br>
 Walk or roll slowly to a vert lip to set the tail. Left and right aim the board. Tap × or push forward again to drop in.<br>At a stop, steer to pivot. Push forward or tap × to ride again. Hold ○ to brake and dismount.<br>In air, ○ grabs and □ flips the deck<br>A fresh × press and release ejects from an ordinary ollie<br>△ grinds, stalls or wallrides · R2 reverts<br>Walk or jump into a reachable edge to grab. Push up again to climb. Tap × at a wall to kick<br>Share: respawn · Touchpad: change skater</p>
-<p>Keyboard: WASD · × Space · ○ Q · □ F · △ E · R2 T<br>R: respawn · B: change skater</p><div class="boneman-only" data-board-guide></div></details>`;
+<p>Keyboard: WASD · × Space · ○ Q · □ F · △ E · R2 T<br>R: respawn · B: change skater · F8: save replay</p><div class="boneman-only" data-board-guide></div></details>`;
 const style=document.createElement('style');
 style.textContent='#boneman-controls{position:fixed;z-index:900;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));font:12px/1.5 system-ui,sans-serif;color:#fff;background:#16131deb;border:1px solid #9e8ab3;border-radius:10px;padding:9px 12px;max-width:min(340px,calc(100vw - 48px));box-shadow:0 4px 22px #0005;pointer-events:auto}#boneman-controls button{font:700 13px system-ui;background:#d9b3ff;color:#191220;border:0;border-radius:6px;padding:9px 12px;cursor:pointer}#boneman-controls button:disabled{opacity:.55;cursor:wait}#boneman-controls button:focus-visible,#boneman-controls summary:focus-visible{outline:3px solid #fff;outline-offset:3px}#boneman-status{display:inline-block;margin-left:9px;font-size:11px}#boneman-controls summary{cursor:pointer;margin-top:4px;color:#ddd}#boneman-controls p{margin:6px 0}.boneman-only{display:none}#boneman-controls[data-mode=boneman] .boneman-only{display:block}@media(max-width:600px){#boneman-controls{font-size:10px;padding:6px 8px;bottom:max(8px,env(safe-area-inset-bottom))}#boneman-controls button{font-size:11px;padding:7px 9px}#boneman-controls details{max-width:270px}#boneman-status{max-width:105px;font-size:10px}}';
 document.head.append(style);document.body.append(panel);
@@ -37,11 +38,18 @@ style.textContent += `
 #boneman-controls [data-board-guide] details{max-height:none;overflow:visible;border-top:1px solid #71687e;padding:3px 0}
 #boneman-controls dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0}
 #boneman-controls dt{font-size:.9em;color:#ddc5ff}#boneman-controls dd{margin:0}
+#boneman-controls #boneman-replay{margin-top:6px}
+#boneman-controls #boneman-replay button{font:600 11px system-ui;padding:5px 8px;background:#3a3147;color:#f3e8ff;border:1px solid #9e8ab3}
+#boneman-controls [data-replay-status]{margin-left:6px;font-size:11px}
+@media(max-width:600px){#boneman-controls #boneman-replay button{font-size:10px;padding:4px 6px}#boneman-controls [data-replay-status]{display:block;margin:3px 0 0;font-size:10px}}
 body:has(#boneman-controls[data-mode="boneman"]) .score-root{opacity:0!important;visibility:hidden}
 
 `;
 const toggle=panel.querySelector<HTMLButtonElement>('button')!;
 const status=panel.querySelector<HTMLElement>('#boneman-status')!;
+const replaySave=panel.querySelector<HTMLButtonElement>('[data-replay=save]')!;
+const replayStatus=panel.querySelector<HTMLElement>('[data-replay-status]')!;
+const replayPicker=panel.querySelector<HTMLInputElement>('#boneman-replay input')!;
 
 function savedMode(): boolean {
   if(new URLSearchParams(location.search).get('player')==='boneman')return true;
@@ -56,7 +64,78 @@ function modeUI():void{
   status.textContent=loadError||(loading?'Preparing character':active?(controls.pad?'Controller · ':'')+movement:controls.pad?'Controller connected':'Shopify skater');
   touchPad.refresh(active&&host?.playing()===true);
   updateTricks?.(active && host?.playing() === true);
+  replayUI();
 }
+
+// Replays: BoneMan's fixed-step input, saved as the main game saves its takes,
+// so a run can be dropped into a chat and played back exactly.
+const PENDING_REPLAY='solProtoShopifyPendingReplay';
+let replayNote='',replayNoteUntil=0;
+/** A take waiting for the park: dropped before it was ready, or one that reopened the page on its map. */
+let pendingReplay:{data:unknown;reopened:boolean}|null=null;
+function noteReplay(text:string,ms=5000):void{replayNote=text;replayNoteUntil=performance.now()+ms;replayUI();}
+function replayUI():void{
+  const takes=native?.takes,playing=takes?.replaying===true;
+  const label=playing?'Stop replay':'Save replay';
+  if(replaySave.textContent!==label)replaySave.textContent=label;
+  let text=performance.now()<replayNoteUntil?replayNote:'';
+  if(playing){
+    const divergence=takes!.divergence;
+    text=`Replay ${(takes!.frame/60).toFixed(1)} / ${(takes!.frames/60).toFixed(1)} s`+
+      (divergence?` · left the run at ${(divergence.frame/60).toFixed(1)} s`:'');
+  }
+  if(replayStatus.textContent!==text)replayStatus.textContent=text;
+}
+function saveReplay():void{
+  if(native?.takes.replaying){native.stopReplay(true);return;}
+  const take=native?.takeFile();
+  if(!take){noteReplay('Skate as BoneMan first, then save the replay');return;}
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([take.text],{type:'application/json'}));
+  link.download=take.name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+  noteReplay(`Replay saved · ${(take.frames/60).toFixed(1)} s of input. Drop the file into the chat`,8000);
+}
+/** Play a parsed take. One recorded on another map reopens the page there and
+ * plays once that map is ready; `reopened` stops a second reload. */
+async function loadReplay(data:unknown,reopened=false):Promise<void>{
+  const take=data as {b?:unknown;level?:unknown;shopify?:{map?:unknown}}|null;
+  if(!take||typeof take!=='object'||!Array.isArray(take.b)){noteReplay('That file is not a replay');return;}
+  const map=take.shopify?.map;
+  if(typeof map!=='string'){
+    noteReplay(`That replay is from the main game${typeof take.level==='string'?` (${take.level})`:''}. Load it there`,8000);return;
+  }
+  if(!host||!ready){pendingReplay={data,reopened};return;}
+  if(map!==host.level()){
+    if(reopened){noteReplay(`This page could not open the ${map} map for that replay`,8000);return;}
+    try{sessionStorage.setItem(PENDING_REPLAY,JSON.stringify(data));}
+    catch{noteReplay(`Open the ${map} map, then load that replay again`,8000);return;}
+    const url=new URL(location.href);url.searchParams.set('level',map);url.searchParams.set('player','boneman');
+    noteReplay(`Opening the ${map} map for that replay…`,30000);location.assign(url.href);return;
+  }
+  if(!native?.active)await setMode(true);
+  if(!native?.active)return;
+  try{native.playFile(data);noteReplay('');}
+  catch(error){noteReplay(error instanceof Error?error.message:'That replay could not be played',8000);}
+}
+async function readReplay(file:File):Promise<void>{
+  let data:unknown;
+  try{data=JSON.parse(await file.text());}catch{noteReplay('That file is not a replay');return;}
+  await loadReplay(data);
+}
+replaySave.addEventListener('click',saveReplay);
+panel.querySelector('[data-replay=load]')!.addEventListener('click',()=>replayPicker.click());
+replayPicker.addEventListener('change',()=>{const file=replayPicker.files?.[0];replayPicker.value='';if(file)void readReplay(file);});
+addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault();});
+addEventListener('drop',event=>{
+  const file=event.dataTransfer?.files[0];
+  if(!file)return;
+  event.preventDefault();void readReplay(file);
+});
+try{
+  const text=sessionStorage.getItem(PENDING_REPLAY);
+  if(text){sessionStorage.removeItem(PENDING_REPLAY);pendingReplay={data:JSON.parse(text),reopened:true};}
+}catch{/* No storage: nothing is waiting. */}
 
 async function setMode(on:boolean):Promise<void>{
   if(!host||!ready||loading)return;
@@ -73,7 +152,9 @@ async function setMode(on:boolean):Promise<void>{
           return rider;
         }).catch(error=>{nativePromise=null;throw error;});
       }
-      native=await nativePromise;native.enable();
+      native=await nativePromise;
+      native.onReplayEnded=reason=>noteReplay(reason==='done'?'Replay done':'Replay stopped');
+      native.enable();
     }catch(error){
       console.error('BoneMan integration failed',error);
       loadError='Could not load BoneMan. Retry.';
@@ -90,6 +171,7 @@ addEventListener('keydown',event=>{
     event.preventDefault();void setMode(!native?.active);
   }
   if(event.code==='KeyP'&&!event.repeat&&!(event.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]'))key('Escape');
+  if(event.code==='F8'&&!event.repeat){event.preventDefault();saveReplay();}
 });
 
 function key(code:string):void{
@@ -182,7 +264,7 @@ async function attach():Promise<void>{
   };
   ready=true;modeUI();
   skateWindow.shopifyBoneMan={
-    setMode,controls,
+    setMode,controls,saveReplay,loadReplay,exportReplay:()=>native?.exportTake()??null,
     get native(){return native;},get host(){return host;},
     get diagnostics(){return {mode:native?.active?'boneman':'shopify',controller:controls.pad?.id??null,
       slot:controls.input.claimedSlot,loading,ready,native:native?.diagnostics??null};},
@@ -202,6 +284,11 @@ function frame():void{
   }
   if(!native?.active)controls.input.consumeEdges();
   if(ready&&!loading)modeUI();
+  // A take that reopened the page on its own map plays once BoneMan is there.
+  if(pendingReplay&&ready&&!loading&&host?.playing()&&(native?.active||!pendingReplay.reopened)){
+    const {data,reopened}=pendingReplay;pendingReplay=null;
+    void loadReplay(data,reopened);
+  }
   // Shopify's sound system mounts with its scene, which can be after this.
   if(ready&&!boardSound)boardSound=quietBoardWhileAway(()=>native?.active===true && !native.boarding);
   requestAnimationFrame(frame);

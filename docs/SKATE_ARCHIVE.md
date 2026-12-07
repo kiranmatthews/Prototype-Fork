@@ -43,6 +43,7 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Share / R | BoneMan respawn (Share also resets the original skater) |
 | Options / P / Escape | Pause; Options or Cross resumes from the menu |
 | Touchpad / B | Switch skater |
+| F8 | Save BoneMan's replay (also **Save replay** in the panel) |
 
 The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
@@ -146,6 +147,53 @@ to exclude only the separately identified analytics/bootstrap and commerce-repla
 files (`Dux`, `gameAnalytics`, and `peak-frames`), with networking disabled as
 described above. The combined release, including the video, is 990,672,600 bytes
 within the existing 1,000,000,000-byte Pages budget.
+
+## BoneMan replays
+
+BoneMan records his input as he skates, as the main game does. Press **F8**, or
+choose **Save replay** in the bottom-left panel, to download the take as
+`replay-ShopifySkate-<map>-<date>.json`. Drop that file into the chat to report
+a run. A take starts each time BoneMan enters the park: when he is chosen, when
+the map changes, and when a replay hands control back. To start a fresh one
+just before a moment you want to report, press **B** twice. A take keeps its
+first 20 minutes.
+
+**Load replay** in the panel, or a replay file dropped on the page, plays a take
+back from its start. A take recorded on the other map reopens the page there
+and then plays. Playback replaces the live controls. It ends at the last
+recorded frame, or when you choose **Stop replay**. He then carries on where the
+take left him, in a fresh take. A main-game take is refused with the name of its
+level.
+
+The file is the main game's replay format (`src/replay.ts`, version 2). It holds
+every fixed step's stick, buttons and camera yaw, and the tuning with its
+mid-take changes. Its `level` reads `shopify-skate:<map>`. A `shopify` block
+(`src/shopifySkate/replay.ts`) adds what the park supplies:
+
+- where he entered, with his facing, checkpoint, score and picked fruit;
+- every Shopify placement mid-take, by frame (checkpoints and portals);
+- the direction each flip or grab press brought;
+- his position after every 30th frame, which playback checks itself against.
+
+The live run consumes the stick, those directions and the camera yaw at the
+stored precision, so playback feeds back exactly what the run used. Moving
+colliders, stepping rails and ropes run on Shopify's own clock, which a take
+cannot rewind; the file counts them in `shopify.moving`. If a take passes near
+one, playback can part from the run there. The panel then shows when it left,
+and the playback report gives the frame.
+
+To study a take, serve `dist/` at `/Prototype-Fork/` and run:
+
+```bash
+node tools/shopify-replay.mjs replay-ShopifySkate-beach-….json [site] --shots 600,1200
+```
+
+It opens the take's map, plays the file in real time on the park's clock, and
+writes a report with a sample every 30 frames, each state change (grounded,
+board, lip, bail, vert air) and each respawn or placement. It also says whether
+playback kept to the trail. The `replay` case of `tools/test-shopify-browser.mjs`
+records a varied run on the Beach and saves it with F8. It loads the file with
+**Load replay** and requires playback to retrace every fixed step.
 
 ## BoneMan integration
 
