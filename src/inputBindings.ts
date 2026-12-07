@@ -4,6 +4,7 @@ export const INPUT_BINDINGS = {
   spin: { key: 'KeyF', button: 2 }, grind: { key: 'KeyE', button: 3 },
   inventory: { key: 'KeyI', button: 6 }, transfer: { key: 'KeyT', button: 7 },
   restart: { key: 'KeyR', button: 8 }, pause: { key: 'KeyP', button: 9 },
+  cutsceneSkip: { key: 'Escape', button: 3 },
   confirm: { key: 'Enter', button: 0 }, back: { key: 'Escape', button: 1 },
   mapEnter: { key: 'Enter', button: 0 }, mapProgress: { key: 'KeyI', button: 3 },
   mapOptions: { key: 'KeyP', button: 9 }, mapSaveLoad: { key: 'KeyL', button: 2 },

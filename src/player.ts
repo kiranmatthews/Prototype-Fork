@@ -266,10 +266,11 @@ import {
   type ProceduralFootwearComponent,
 } from './character/proceduralFootwear';
 
+import { createStormHead, type StormHead } from './character/stormHead';
+
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
-/** The heads he can wear. Skull is the only one; the setting and its saved key stay, so another can be added. */
-export type CharacterHeadStyle = 'skull';
+export type CharacterHeadStyle = CharacterHeadProfileId;
 const CHARACTER_HEAD_STYLE_PLAYERS = new Set<Player>();
 let sharedCharacterHeadStyle: CharacterHeadStyle | null = null;
 
@@ -2412,6 +2413,9 @@ export class Player {
   private meshyTorso: MeshyTorsoComponent | null = null;
   private rivalShirt: RaceRivalShirt | null = null;
   private meshyHead: MeshyHeadComponent | null = null;
+  private stormHead: StormHead | null = null;
+  private stormHeadRequest: Promise<StormHead> | null = null;
+  private stormHeadError = '';
   private characterHeadStyleValue: CharacterHeadStyle = DEFAULT_CHARACTER_HEAD_STYLE;
   private characterUpperArmRestAngleWeight = 1;
   private meshyShorts: MeshyShortsComponent | null = null;
@@ -3705,15 +3709,17 @@ export class Player {
     return this.characterHeadStyleValue;
   }
 
-  setCharacterHeadStyle(style: CharacterHeadStyle): void {
-    // (a head an older build offered, asked for by a stale script or hook, is the source-owned one now)
-    const normalized: CharacterHeadStyle = style === 'skull' ? style : DEFAULT_CHARACTER_HEAD_STYLE;
+  setCharacterHeadStyle(style: CharacterHeadStyle, remember = true): void {
+    const normalized = style === 'storm' ? 'storm' : DEFAULT_CHARACTER_HEAD_STYLE;
     sharedCharacterHeadStyle = normalized;
-    for (const player of CHARACTER_HEAD_STYLE_PLAYERS) player.characterHeadStyleValue = normalized;
+    for (const player of CHARACTER_HEAD_STYLE_PLAYERS) {
+      player.characterHeadStyleValue = normalized;
+      if (player.stormHeadError) { player.stormHeadRequest = null; player.stormHeadError = ''; }
+    }
     // Each head owns the head profile of its own name.
     characterProportionSettings.setActiveHeadProfile(normalized);
     try {
-      localStorage.setItem(CHARACTER_HEAD_STYLE_STORAGE_KEY, normalized);
+      if (remember) localStorage.setItem(CHARACTER_HEAD_STYLE_STORAGE_KEY, normalized);
     } catch {
       // Private browsing can disable persistence without disabling the option.
     }
@@ -3904,10 +3910,11 @@ export class Player {
       try {
         // (a head an older build saved here, and this one no longer has, leaves the source-owned one)
         const saved = localStorage.getItem(CHARACTER_HEAD_STYLE_STORAGE_KEY);
-        if (saved === 'skull') restored = saved;
+        if (saved === 'storm' || saved === 'skull') restored = saved;
       } catch {
         // Keep the source-owned head style when persistence is blocked.
       }
+      if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('head') === 'storm') restored = 'storm';
       sharedCharacterHeadStyle = restored;
     }
     for (const player of CHARACTER_HEAD_STYLE_PLAYERS) {
@@ -3917,9 +3924,34 @@ export class Player {
     for (const player of CHARACTER_HEAD_STYLE_PLAYERS) player.syncCharacterHeadStyle();
   }
 
-  /** One head: there is none to show or hide. What was measured off the drawn body is stale all the same. */
+  get stormHeadTriangles(): number { return this.stormHead?.triangles ?? 0; }
+
+  get stormHeadStatus(): string {
+    return this.stormHeadError || (this.stormHead ? 'ready' : this.stormHeadRequest ? 'loading' : 'idle');
+  }
+
+  loadStormHead(): Promise<StormHead> {
+    const mount = this.meshyHead?.mesh.parent;
+    if (!mount) return Promise.reject(new Error('This rider has no interchangeable head mount.'));
+    return this.stormHeadRequest ??= createStormHead().then(face => {
+      mount.add(face.root);
+      this.stormHead = face;
+      this.syncCharacterHeadStyle();
+      return face;
+    }).catch(error => {
+      this.stormHeadError = error instanceof Error ? error.message : String(error);
+      throw error;
+    });
+  }
+
   private syncCharacterHeadStyle(): void {
     this.interactionVersion++;
+    if (!this.meshyHead) return;
+    const active = this.characterHeadStyleValue === 'storm';
+    if (active && !this.stormHeadRequest) void this.loadStormHead().catch(() => {});
+    this.meshyHead.mesh.visible = !(active && this.stormHead);
+    if (this.stormHead) this.stormHead.root.visible = active;
+    if (this.headLookSocket) this.headLookSocket.position.set(0, active ? .106 : MESHY_HEAD_EYE_CENTER_Y, active ? .106 : .19);
   }
 
   private syncCharacterTailVisibility(): void {
@@ -27474,7 +27506,8 @@ export class Player {
     if (this.headVisualCenter) this.headVisualCenter.getWorldPosition(this.maskAnchor);
     else if (this.headM) this.headM.getWorldPosition(this.maskAnchor);
     else this.maskAnchor.set(this.group.position.x, this.group.position.y + 1.42, this.group.position.z);
-    const head = this.meshyHead?.mesh;
+    const face = this.stormHead?.root.visible ? this.stormHead : null;
+    const head = face?.root ?? this.meshyHead?.mesh;
     mask.position.set(0, 0, 0);
     if (worn) {
       if (this.headLookSocket) {
@@ -27497,7 +27530,7 @@ export class Player {
       this.maskAnchor.y += 0.03 + Math.sin(this.runTime * 9) * 0.03;
       const back = -this.maskProjectionEdge(mask, this.headForward, false) * 1.05;
       const clearance = head
-        ? this.maskProjectionEdge(head, this.headForward, true) - this.maskAnchor.dot(this.headForward) + back + 0.035
+        ? this.maskProjectionEdge(head, this.headForward, true, face?.bounds) - this.maskAnchor.dot(this.headForward) + back + 0.035
         : 0.42;
       mask.position.copy(this.maskAnchor).addScaledVector(this.headForward, Math.max(0.42, clearance));
     } else {
@@ -27516,7 +27549,7 @@ export class Player {
       this.maskAnchor.addScaledVector(this.maskViewForward, -0.18);
       const left = -this.maskProjectionEdge(mask, this.maskViewRight, false) * 1.05;
       const clearance = head
-        ? this.maskProjectionEdge(head, this.maskViewRight, true) - this.maskAnchor.dot(this.maskViewRight) + left + 0.16
+        ? this.maskProjectionEdge(head, this.maskViewRight, true, face?.bounds) - this.maskAnchor.dot(this.maskViewRight) + left + 0.16
         : 0.95;
       mask.position.copy(this.maskAnchor).addScaledVector(this.maskViewRight, Math.max(0.95, clearance));
     }
@@ -27524,10 +27557,10 @@ export class Player {
 
   /** Project a rigid surface's cached local box without scanning its vertices.
    * Keeps both head profiles and their editable proportions clear of the mask. */
-  private maskProjectionEdge(mesh: THREE.Mesh, axis: THREE.Vector3, maximum: boolean): number {
-    const geometry = mesh.geometry;
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+  private maskProjectionEdge(mesh: THREE.Object3D, axis: THREE.Vector3, maximum: boolean, bounds?: THREE.Box3): number {
+    const geometry = (mesh as THREE.Mesh).geometry;
+    if (!bounds && !geometry.boundingBox) geometry.computeBoundingBox();
+    const box = bounds ?? geometry.boundingBox!;
     mesh.updateWorldMatrix(true, false);
     box.getCenter(this.maskBoundCenter).applyMatrix4(mesh.matrixWorld);
     box.getSize(this.maskBoundSize).multiplyScalar(0.5);

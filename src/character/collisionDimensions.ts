@@ -18,6 +18,7 @@ export const BASE_CHARACTER_HITBOX_HEIGHT = 0.92;
 
 const HEAD_REST_HEIGHT: Readonly<Record<CharacterHeadProfileId, number>> = {
   skull: MESHY_HEAD_REST_HEIGHT,
+  storm: MESHY_HEAD_REST_HEIGHT, // Both cosmetic heads share Bone Man’s gameplay clearance.
 };
 
 /**

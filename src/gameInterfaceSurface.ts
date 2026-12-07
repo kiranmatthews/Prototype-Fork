@@ -11,7 +11,7 @@ import type { BossPresentation } from './boss/presentation';
 
 // The black transition curtain is compositor-owned. Copying it into this
 // texture froze its opacity whenever the world stopped rendering.
-const INK = ".world-map-ui, .tc-zone, .tc-look, .tc-pause, .game-cartoon-cursor, .input-glyph, .input-prompt-row, .competition-host";
+const INK = ".storm-dialogue-ui, .world-map-ui, .tc-zone, .tc-look, .tc-pause, .game-cartoon-cursor, .input-glyph, .input-prompt-row, .competition-host";
 
 // Include only semantic nodes whose ink the painters below actually read.
 // Layout/style values are sampled every rendered frame: CSS transitions and
@@ -182,7 +182,7 @@ export class GameInterfaceSurface {
     ctx.restore();
   }
   private paintMap(ctx: CanvasRenderingContext2D): void {
-    const root = document.querySelector(".world-map-ui");
+    const root = document.querySelector(".storm-dialogue-ui") ?? document.querySelector(".world-map-ui");
     if (!this.visible(root)) return;
     const islandName = root.querySelector<HTMLElement>(".world-map-island-name");
     if (this.visible(islandName)) this.text(ctx, islandName, undefined, 4);

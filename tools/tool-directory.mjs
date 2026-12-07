@@ -4,6 +4,7 @@ import { siteEntries } from './site-entries.mjs';
 import { localReviewAsset } from './release-assets.mjs';
 
 const descriptions = {
+  'storm-dialogue.html': ['Storm dialogue cutscene', 'Play the subtitled dialogue cutscene on Bone Man’s body, then play Beachside Run.', 'Labs & studios'],
   'index.html': ['Game', 'Launch the game, campaign and player menus.', 'Game & configuration'],
   'crt-review.html': ['CRT test-pattern lab', 'Animated colour bars, checkerboards and glow with the complete CRT shader tuner.', 'Labs & studios'],
   'skateboard-lab.html': ['Skateboard shape lab', 'Gameplay and map boards: shape, curves, wheels, trucks, artwork, wear and plywood.', 'Labs & studios'],

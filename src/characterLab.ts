@@ -22,6 +22,7 @@ export interface CharacterLabContext {
   player: Player;
   rigRoot: THREE.Object3D;
   onClose(): void;
+  openDialogue?: () => void;
 }
 
 export interface CharacterLabDiagnostics {
@@ -324,7 +325,7 @@ class CharacterLab implements CharacterLabHandle {
     this.panel.appendChild(element('div', 'clab-section', 'Character appearance'));
     const headStyles = element('div', 'clab-actions');
     for (const [style, label] of [
-      ['skull', 'Skull'],
+      ['skull', 'Skull'], ['storm', 'Storm'],
     ] as const) {
       const button = element('button', 'clab-button', label);
       button.type = 'button';
@@ -337,6 +338,17 @@ class CharacterLab implements CharacterLabHandle {
       this.headStyleButtons.set(style, button);
       headStyles.appendChild(button);
     }
+    if (this.ctx.openDialogue) {
+      const dialogue = element('button', 'clab-button', 'Play dialogue');
+      dialogue.type = 'button';
+      dialogue.onclick = this.ctx.openDialogue;
+      headStyles.appendChild(dialogue);
+    }
+    const credits = element('a', 'clab-note', 'Cutscene credits');
+    credits.href = import.meta.env.BASE_URL + 'characters/storm-head/NOTICE.txt';
+    credits.target = '_blank';
+    credits.rel = 'noopener';
+    headStyles.appendChild(credits);
     this.panel.appendChild(headStyles);
     this.panel.appendChild(element(
       'div',
@@ -517,7 +529,8 @@ class CharacterLab implements CharacterLabHandle {
   }
 
   private headBounds(): THREE.Box3 {
-    const head = this.ctx.rigRoot.getObjectByName('meshy-head-surface');
+    const storm = this.ctx.rigRoot.getObjectByName('storm-head-surface');
+    const head = storm?.visible ? storm : this.ctx.rigRoot.getObjectByName('meshy-head-surface');
     return head ? new THREE.Box3().setFromObject(head) : this.characterBounds();
   }
 
@@ -572,7 +585,8 @@ class CharacterLab implements CharacterLabHandle {
         ? 'Meshy torso ready'
         : `Meshy torso geometry ready · textures ${torso.textureState}`
       : 'Meshy torso missing';
-    const headStatus = head.ready
+    const storm = this.ctx.player.characterHeadStyle === 'storm';
+    const headStatus = storm ? `Storm head · ${this.ctx.player.stormHeadStatus}` : head.ready
       ? head.textureState === 'ready'
         ? 'Meshy head ready'
         : `Meshy head geometry ready · textures ${head.textureState}`
@@ -595,8 +609,8 @@ class CharacterLab implements CharacterLabHandle {
       `${torsoStatus} · ${torso.triangles.toLocaleString()} tris\n` +
       `${shortsStatus} · ${shorts.triangles.toLocaleString()} tris\n` +
       `${footwearStatus} · ${footwear.triangles.toLocaleString()} tris\n` +
-      `${headStatus} · ${head.triangles.toLocaleString()} tris\n` +
-      `Head style Skull · profile ${characterProportionSettings.activeHeadProfile}\n` +
+      `${headStatus} · ${(storm ? this.ctx.player.stormHeadTriangles : head.triangles).toLocaleString()} tris\n` +
+      `Head style ${this.ctx.player.characterHeadStyle} · profile ${characterProportionSettings.activeHeadProfile}\n` +
       `${handStatus} · fallback meshes visible ${proceduralHandMeshesVisible}`;
   }
 

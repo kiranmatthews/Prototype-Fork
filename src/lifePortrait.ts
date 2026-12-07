@@ -1,7 +1,8 @@
 /** The HUD and Life crates use the same artwork and active-head selection. */
-export type LifePortraitStyle = 'skull';
+export type LifePortraitStyle = keyof typeof LIFE_PORTRAITS;
 export const LIFE_PORTRAITS = {
   skull: { file: 'bone-head.png', label: 'Bone Head' },
+  storm: { file: 'characters/storm-head/portrait.png', label: 'Storm' },
 } as const;
 
 let activeStyle: LifePortraitStyle = 'skull';
