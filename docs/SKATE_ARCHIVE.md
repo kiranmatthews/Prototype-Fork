@@ -51,8 +51,9 @@ double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
 Hold Cross plus a direction to mount the board; brake with Circle until he
 steps off. A fresh Cross press/release during an ordinary ollie performs
 Abandon Ship. A vert launch counts as the first release. Aim out of the bowl
-on the second to cross a shared spine or clear a deck. A neutral second
-release keeps the vert arc, and a third fresh release abandons the board.
+on the second to cross a shared spine or clear a deck; at a spine, R2 crosses
+it too. A neutral second release keeps the vert arc, and a third fresh release
+abandons the board.
 On a wallride, a quick Cross release gives the standard wallie. Holding Cross
 before release adds lift while carrying speed along the wall. Cross just before
 or after an airborne impact plants the board or kicks off on foot. Alternate
@@ -231,6 +232,23 @@ off along the wall, on the ground and in the air, as Shopify's skater does; only
 a near head-on smack at 13.5 m/s or more still wipes him out
 (`src/shopifySkate/parkImpacts.ts`).
 
+A spine is found as Shopify's skater finds one: a second coping 0.25 m to 1.5 m
+behind the lip, facing the other way. The engine's own probes reach only 0.9 of
+BoneMan's metres past the coping, which none of the Beach's three spines meet.
+A transfer moves his hang onto the far coping and lets the engine's own
+transfer score it and turn him over the top, nose first; he is drawn carried
+across, and an air that gives the turn 0.6 s or more takes a front flip with it
+(`src/shopifySkate/spineTransfer.ts`). R2 needs no direction. Cross needs the
+stick toward the far side as it lies on the screen, as in the main game, and
+in vert air the camera swings out beside the wall, so that is often to the
+side rather than straight up. In the last quarter second before a board
+landing a held grab is let go and a held spin released, so the engine's own
+release and its snap to the nearest half turn bring the board back under him
+(`src/shopifySkate/landingAssist.ts`). The parks have no fall bail on foot or on
+the board. A grind that runs out of speed up a rail slides back down it, riding
+backwards; flat rail keeps the engine's grind floor
+(`src/shopifySkate/grindSlideBack.ts`).
+
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
 order of its unmirrored source, so its faces arrive inside out. Rapier does
@@ -332,12 +350,17 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `park-beach`,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `park-beach`,
 `park-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
 left and then up, and pulls it back, on foot on the Beach, and measures where he
 runs against the camera on the screen. The framing case measures where Shopify's
 arm stands for BoneMan on foot. The walls case plants him on the Beach logistics
 roof wall from a real ollie and bumps him into it on the ground and in the air.
+The spine case crosses the Beach plaza pool's spine and the spiral bowl's short
+one with R2 and with Cross toward the far side on screen, and on a long air with
+a front flip. The landings case holds a grab and a spin
+into a vert landing and drops him 18 m on foot. The slideback case grinds him
+up the Beach crane boom until he stalls and slides back.
 The sound case runs, jumps
 and mounts on the Beach and reads what Shopify's sound system is told and what
 both mixers start. The meters case checks that a grind and a manual each report

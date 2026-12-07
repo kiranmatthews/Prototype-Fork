@@ -26,6 +26,9 @@ import {followParkSound} from './ownSound';
 import {WalkFrame} from './walkFrame';
 import {claimBoardPlant} from './boardPlant';
 import {installParkImpacts} from './parkImpacts';
+import {SpineTransfers} from './spineTransfer';
+import {settleBoardLanding} from './landingAssist';
+import {GrindSlideBack} from './grindSlideBack';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -133,6 +136,10 @@ export class BoneManRuntime {
   /** Where Shopify's chase arm stands while he plays (`boneManArmFraming`). */
   readonly armFraming=boneManArmFraming();
   readonly walkFrame=new WalkFrame();
+  /** Shopify's spines, crossed BoneMan's way (`SpineTransfers`). */
+  readonly spine: SpineTransfers;
+  /** Grinds that run out of speed up a rail slide back down it (`GrindSlideBack`). */
+  readonly slideBack: GrindSlideBack;
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -168,6 +175,8 @@ export class BoneManRuntime {
     this.player.animationRig.root.userData.vertexColourCharacter=true;
     this.player.endlessDeaths = false;
     installParkImpacts(this.player);
+    this.spine = new SpineTransfers(this.player); this.spine.install();
+    this.slideBack = new GrindSlideBack(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
@@ -182,6 +191,8 @@ export class BoneManRuntime {
   private makeLevel(): Level {
     return new Level(this.scene,{id:'shopify-skate',name:'Shopify Skate',data:{
       v:1,name:'Shopify Skate',spawn:[0,0,0],killY:-60*PARK_SCALE,skatepark:true,alwaysSkate:false,
+      // Shopify's parks have no fall bail: he lands on his feet or his wheels from any drop.
+      hugeDropBail:false,
       components:[{t:'gate',p:[0,-10000,0]}],
     }});
   }
@@ -302,6 +313,7 @@ export class BoneManRuntime {
       for(const fruit of this.level.pickups)this.sourceVisual.add(fruit.mesh);
     }
     this.sourceRailVersion=this.host.rails().length+':'+this.host.copings().length;
+    this.spine.load(copingSources,this.level);
   }
 
   enable(placement?: {x:number;y:number;z:number}): void {
@@ -451,8 +463,12 @@ export class BoneManRuntime {
       if(input.restartPressed)this.claimedFruit.delete(this.levelId);
       // The last tick's travel is his fall, if he is in the air.
       const falling=!this.player.grounded;
+      this.spine.beforeStep(input);
       claimBoardPlant(this.player,this.level,input);
+      settleBoardLanding(this.player,this.level,input);
+      this.slideBack.beforeStep();
       this.player.step(CONST.fixedStep,input,this.level);
+      this.slideBack.afterStep();
       if(falling&&this.player.grounded)
         this.landingImpact=Math.max(0,-this.velocity.dot((this.player as any).rideNormal))*RIDER_SCALE;
       this.level.update(CONST.fixedStep);
@@ -527,6 +543,7 @@ export class BoneManRuntime {
     if (this.host.playing())
       this.renderAlpha = this.advancePlayer(this.hostTicks + hostAlpha, input);
     this.player.applyRenderInterpolation(this.renderAlpha);
+    this.spine.present();
     try{
       // Shopify's camera expects the centre of an upright kinematic body.
       // Feed it the exact foot pose and heading this frame's character uses.

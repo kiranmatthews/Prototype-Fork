@@ -13,6 +13,7 @@ import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
+import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack} from './shopify-transfer-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -164,6 +165,24 @@ await run('walls',base+'skate/?webgl=true&player=boneman&level=beach',async(page
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.walls=await checkShopifyBoardWalls(page);
  console.log('Cross plants him on a wall from the board, and bumps glance him off',JSON.stringify(report.walls));
+});
+
+await run('spine',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.spine=await checkShopifySpineTransfer(page);
+ console.log('He crosses both Beach spines with R2, or Cross toward the far bowl on screen, and front flips on a long air',JSON.stringify(report.spine));
+});
+
+await run('landings',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.landings=await checkShopifyLandings(page);
+ console.log('Grabs and spins held into a vert landing come back under him, and he lands a big drop on foot',JSON.stringify(report.landings));
+});
+
+await run('slideback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.slideback=await checkShopifyGrindSlideBack(page);
+ console.log('A grind that stalls on a climb slides back down',JSON.stringify(report.slideback));
 });
 
 for(const map of ['beach','atlantis']) {
