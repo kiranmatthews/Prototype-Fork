@@ -10,6 +10,7 @@ import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
 import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
+import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -143,6 +144,12 @@ await run('meters',base+'skate/?webgl=true&player=boneman&level=beach',async(pag
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.meters=await checkShopifyBalanceMeters(page,asked);
  console.log('Balance meters drawn from the site\'s art for grinds and manuals',JSON.stringify(report.meters));
+});
+
+await run('stick',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.stick=await checkShopifyStick(page);
+ console.log('On foot a stick held to one side comes round with the camera, and one held forward or back keeps its line',JSON.stringify(report.stick));
 });
 
 for(const map of ['beach','atlantis']) {

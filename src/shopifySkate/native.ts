@@ -23,6 +23,7 @@ import {ParkRiderPose} from './riderPose';
 import {loadMotionData, type MotionData} from './motionData';
 import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 import {followParkSound} from './ownSound';
+import {WalkFrame} from './walkFrame';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -127,6 +128,7 @@ export class BoneManRuntime {
   private readonly ropePoint = new THREE.Vector3();
   private readonly ropeVelocity = new THREE.Vector3();
   readonly parkCamera=new ParkCamera();
+  readonly walkFrame=new WalkFrame();
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -401,12 +403,32 @@ export class BoneManRuntime {
     this.captureHeading();
     this.previousHeading.copy(this.currentHeading);
     this.previousGrounded = this.player.grounded;
-    this.parkCamera.reset();
+    this.parkCamera.reset();this.walkFrame.reset();
     this.player.camDir.set(0,0,-1).applyQuaternion(this.currentHeading);
     // The stock chase arm seeds its first shot from speed when moving, or
     // facing when still. Give it the new body's zero velocity before the snap.
     this.syncSource(false);
     skateWindow.sim.cam.snap();
+  }
+
+  /** The frames this tick's stick is read in. The camera's is the screen's
+   * (on the board, the camera's damped travel frame), for every reading of
+   * the stick against the view: ledges, lips, transfers. A walker's own
+   * travel is read in the walker's frame. The engine holds his pressed stick
+   * in a frame its latch took at the press, and Shopify's arm swings behind
+   * him under it: held left, he ran straight up the screen. Its latch is
+   * handed the walker's frame instead. A rider thrown off the board, and a
+   * fallen one, keep the engine's own. */
+  private readStick(input: Input): void {
+    if(!this.parkCamera.ready)return;
+    const p=this.player as any,screen=this.parkCamera.heading;
+    this.player.camDir.copy(screen);
+    const walking=!p.freeSkate && !p.boardAbandonActive && !p.isBailing &&
+      (p.state==='ride' || p.state==='air' || p.state==='swim');
+    if(!walking){this.walkFrame.reset();return;}
+    const frame=this.walkFrame.step(input.moveX,input.moveY,screen,p.grounded || p.state==='swim',CONST.fixedStep);
+    // A latch that takes its frame now holds it for the rest of this tick.
+    p.viewInput.reset();p.viewInput.sample(input.moveX,input.moveY,frame);
   }
 
   /** Advance to the elapsed Shopify time, including its sub-frame fraction.
@@ -415,7 +437,7 @@ export class BoneManRuntime {
     const nativeTime = hostTimeInTicks * this.host.fixedStep / CONST.fixedStep;
     const due = Math.floor(nativeTime + 1e-8);
     while (this.nativeTicks < due) {
-      if(this.parkCamera.ready)this.player.camDir.copy(this.parkCamera.heading);
+      this.readStick(input);
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
       this.parkVector(this.ropeVelocity,this.velocity);

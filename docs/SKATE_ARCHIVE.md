@@ -205,6 +205,18 @@ The original touch stick and crouch gesture remain held across controller polls;
 releases belong to the combined touch/keyboard/pad input, with neutral guards
 after menus, focus changes and disconnects.
 
+The stick is read against the camera on the screen. On the board it steers in
+BoneMan's own damped travel frame, the frame his camera keeps in the main game.
+On foot, Shopify's arm swings behind him within a second. The engine holds a
+pressed stick in the frame it was pressed in, so a stick held left ran him
+straight up the screen once the arm had come round. A walker's stick now takes
+the screen's frame when it is pressed, and again by as much as it moves
+(`WalkFrame` in `src/shopifySkate/walkFrame.ts`). Held to one side, its frame
+follows the screen as the camera comes round, no faster than the same stick
+turns his standing board, so he keeps running to that side and circles. Held
+forward or back it keeps his line while the camera comes round. Ledges, lips,
+transfers and walls still read the stick against the screen.
+
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
 order of its unmirrored source, so its faces arrive inside out. Rapier does
@@ -306,8 +318,10 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `park-beach`,
-`park-atlantis`, `atlantis`, `mobile`, or `root`). The sound case runs, jumps
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `park-beach`,
+`park-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
+left and then up, and pulls it back, on foot on the Beach, and measures where he
+runs against the camera on the screen. The sound case runs, jumps
 and mounts on the Beach and reads what Shopify's sound system is told and what
 both mixers start. The meters case checks that a grind and a manual each report
 a meter and that the HUD paints it from the site's art. The mobile case ends by turning the phone,
