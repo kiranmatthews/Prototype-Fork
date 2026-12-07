@@ -5,6 +5,9 @@ import { createSkystreamSun } from './skystreamSun';
 import { installBananaBaySkySun } from './bananaBaySkySun';
 import { presentStartupFrame, finishStartup, failStartup, startupFailed } from "./startupScreen";
 import { LazyCountryClubCarts } from './golf-cart/lazyCarts';
+// Every built-in level's source: the game reads the registry from here on.
+// Keep it ahead of the imports that reach the toolkit (src/levelSources.ts).
+import './builtinLevels';
 import { SkateRace } from './race/runtime';
 import {BoulderChaseCamera} from './boulderChase';
 import {CrackedDisplay} from './crackedDisplay';

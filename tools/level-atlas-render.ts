@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+// This review builds built-in levels: load their sources (src/levelSources.ts).
+import '../src/builtinLevels';
 import {Level,findLevel,getUserLevels,setUserLevels,setEditorBuild} from '../src/level';
 import {configureJungleAssetRenderer} from '../src/jungleAssets';
 import {configureCityAssetRenderer} from '../src/cityAssets';

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+// This review builds built-in levels: load their sources (src/levelSources.ts).
+import "../src/builtinLevels.ts";
 import { Editor } from "../src/editor.ts";
 import {
   Level, findLevel, getUserLevels, setUserLevels, setEditorBuild,

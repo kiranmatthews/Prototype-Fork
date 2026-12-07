@@ -241,7 +241,7 @@ try {
   await mkdir(OUT,{recursive:true});
   const provenance = {schema:1, generatedAt:new Date().toISOString(), gitHead:execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT}).toString().trim(),
     workingTree:true, registry:'public/levels.json + source built-ins, resolved by levelList()',
-    sourceHashes:Object.fromEntries(await Promise.all(['src/level.ts','src/campaign.ts','public/levels.json'].map(async p=>[p,hash(await readFile(new URL(p,ROOT),'utf8'))])))};
+    sourceHashes:Object.fromEntries(await Promise.all(['src/level.ts','src/builtinLevels.ts','src/campaign.ts','public/levels.json'].map(async p=>[p,hash(await readFile(new URL(p,ROOT),'utf8'))])))};
   const summaries=[];
   for(const [order,def] of defs.entries()) {
     const entry=mod.findLevel(def.levelId);

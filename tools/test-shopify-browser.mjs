@@ -54,8 +54,11 @@ async function run(name,url,check,options={}){
  }finally{await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));await browser.close();}
 }
 
-// BoneMan's runtime: the chunk the adapter imports, and the main game's level chunk under it.
+// BoneMan's runtime: the chunk the adapter imports, and the level toolkit's chunk under it.
 const runtimeChunk=/^assets\/(native|level)-[^/]+\.js$/,motionFile=/^motion-study\/.+\.json\.gz$/;
+// Every built-in level's source (src/builtinLevels.ts) is bundled with the main
+// game's own chunk. BoneMan builds his park with the toolkit and loads neither.
+const levelSourcesChunk=/^assets\/(main|builtinLevels)-[^/]+\.js$/;
 await run('controller',base+'skate/?webgl=true',async(page,wait,asked)=>{
  await wait(()=>window.shopifyBoneMan?.diagnostics.ready);console.log('Ready: original skater');
  assert.equal(await page.evaluate(()=>shopifyBoneMan.native),null);
@@ -174,7 +177,7 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
  });
  const {modules,early:ranEarly}=early.list;
  assert.ok(modules.length>10&&modules.includes('boneman-runtime.js')&&modules.some(file=>/\/native-/.test(file)),JSON.stringify(early.list));
- assert.ok(ranEarly.some(file=>/\/level-/.test(file))&&ranEarly.every(file=>modules.includes(file)),'the main game\'s level chunk runs early: '+JSON.stringify(ranEarly));
+ assert.ok(ranEarly.some(file=>/\/level-/.test(file))&&ranEarly.every(file=>modules.includes(file)),'the level toolkit\'s chunk runs early: '+JSON.stringify(ranEarly));
  assert.ok(!ranEarly.some(file=>/boneman-runtime|\/native-/.test(file)),'neither the adapter nor its runtime runs early: '+JSON.stringify(ranEarly));
  const listed=modules.map(file=>new URL(file,base+'skate/').href);
  assert.deepEqual(listed.filter(href=>!early.links.includes(href)),[],'every listed chunk is preloaded');
@@ -182,6 +185,10 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
   const path=href.slice(base.length),count=asked.filter(each=>each===path).length;
   assert.equal(count,1,`${path} was fetched ${count} times`);
  }
+ // The list is all of the site's code he loads, and the level sources are not on it.
+ const scripts=asked.filter(path=>/^assets\/[^/]+\.js$/.test(path));
+ assert.deepEqual(scripts.filter(path=>!listed.includes(base+path)),[],'every script the visit fetched is listed');
+ assert.deepEqual([...listed.map(href=>href.slice(base.length)),...scripts].filter(path=>levelSourcesChunk.test(path)),[],'the main game\'s level sources stay out of BoneMan\'s runtime');
  assert.equal(early.preloadedAtStep,0,'the runtime is asked for before the archive has taken a step');
  assert.equal(early.ran,ranEarly.length,'the loader ran every early chunk');
  assert.ok(early.adapterAtStep>120,`the adapter started at step ${early.adapterAtStep}, before the archive had settled`);

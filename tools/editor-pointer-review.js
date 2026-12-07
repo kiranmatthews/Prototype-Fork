@@ -1,4 +1,6 @@
 import * as THREE from "three";
+// The editor reads the registry: load the built-in level sources (src/levelSources.ts).
+import "../src/builtinLevels.ts";
 import { Editor } from "../src/editor.ts";
 import { migrateCustomLevel } from "../src/level.ts";
 

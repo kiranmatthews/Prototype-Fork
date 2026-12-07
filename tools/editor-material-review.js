@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+// This review builds built-in levels: load their sources (src/levelSources.ts).
+import '../src/builtinLevels.ts';
 import {Level, normalizeCustomLevelData} from '../src/level.ts';
 
 // Separate visual-QA page: no main game singleton, editor registry, or storage

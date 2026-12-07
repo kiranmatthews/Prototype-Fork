@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {UnityOcean} from '../src/unityOcean';
+// This review builds built-in levels: load their sources (src/levelSources.ts).
+import '../src/builtinLevels';
 import {Level,BUILTIN_LEVELS} from '../src/level';
 import {createUnitySandMaterial} from '../src/unitySandMaterial';
 import {createStandingWaterMaterial} from '../src/standingWater';

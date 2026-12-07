@@ -184,7 +184,9 @@ kicker ramp with a gap (carry speed!) → finish gate.
 - `src/input.ts` — Gamepad API (DualShock 4 mapping) + keyboard
 - `src/player.ts` — authored movement: heading/speed/fake gravity/spin
 - `src/rails.ts` — polyline grind rails; the rail owns the player
-- `src/level.ts` — every level, plus the toolkit they are built from
+- `src/level.ts` — the level registry, plus the toolkit every level is built from
+- `src/builtinLevels.ts` — every built-in level, with the sources it imports;
+  the main game loads it, a page that needs only the toolkit does not
 - `src/groundAcceleration.ts` — per-geometry BVHs for universal ground queries
 - `src/tuning.ts` — every feel number in the game
 - `src/ui.ts` — debug stats + live tuning sliders

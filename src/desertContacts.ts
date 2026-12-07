@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {WorldSolids,solidContact,type SolidSurface,type SolidQuery} from './worldSolids';
 import {DESERT_VISTA_ASSETS} from './desertVistaCatalog';
-import {elevationAtZ} from './levels/desert-canyon';
+import {levelSources} from './levelSources';
+import '#level-sources';
 import {isDesertCactus} from './desertPlants';
 export const hasDesertContacts=(id:string)=>
   id==='bryce-canyon'||id==='bonus:bryce-canyon'||id==='bonus-bryce-canyon';
@@ -21,7 +22,7 @@ export function isDesertRock(mesh:THREE.Mesh):boolean {
  * on the left of this boundary. Height is relative to the descending rim. */
 export function inDesertValleyDrop(position:{x:number;y:number;z:number}):boolean {
   if(position.z> -2380||position.z< -5024)return false;
-  const rim=elevationAtZ(position.z);
+  const rim=levelSources().elevationAtZ(position.z);
   return position.x>rim.x+20&&position.y<rim.y-3;
 }
 

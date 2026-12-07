@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { sfx } from '../audio';
-import { REEF } from '../levels/crab-chief';
+import { levelSources } from '../levelSources';
+import '#level-sources';
 import { ChiefPhaseGeometry } from './phaseGeometry';
 import type { Rail } from '../rails';
 import { MeshyChiefModel } from './meshyChiefModel';
 import { ReefScenery } from './reefScenery';
 import { ReefGeometry, REEF_COLORS as C } from './reefGeometry';
+
+// The reef's layout belongs to the Tidebreak level source.
+const reef = () => levelSources().REEF;
 
 export type ChiefState = 'waiting' | 'intro' | 'idle' | 'slam-tell' | 'slam' | 'volley-tell' |
   'volley' | 'sweep-tell' | 'sweep' | 'recover' | 'tongue-form' | 'tongue-open' | 'ramp-form' | 'ramp-open' | 'hurt' | 'phase' | 'defeated';
@@ -36,7 +40,7 @@ export class CrabChiefEncounter {
   readonly phaseGeometry = new ChiefPhaseGeometry(this.root);
   readonly scenery = new ReefScenery();
   readonly target = new THREE.Vector3(0, 0, -14);
-  readonly pearl = new THREE.Vector3(...REEF.pearl);
+  readonly pearl = new THREE.Vector3(...reef().pearl);
   readonly bodyBox = new THREE.Box3();
   state: ChiefState = 'waiting';
   stateTime = 0;
@@ -82,8 +86,8 @@ export class CrabChiefEncounter {
       const tooth = this.kit.mesh(this.marker, 'cone', C.cream, [Math.sin(a) * 3.15, .05, Math.cos(a) * 3.15], [.18, .65, .18], .3);
       tooth.rotation.x = Math.PI / 2; tooth.rotation.z = -a; }
     this.opening = torus(2.65, .1, C.gold); this.opening.rotation.x = Math.PI / 2;
-    this.opening.position.set(0, .06, REEF.pearl[2]); this.root.add(this.opening);
-    this.sweep = new THREE.Group(); this.sweep.position.set(0, .07, REEF.chiefZ); this.root.add(this.sweep);
+    this.opening.position.set(0, .06, reef().pearl[2]); this.root.add(this.opening);
+    this.sweep = new THREE.Group(); this.sweep.position.set(0, .07, reef().chiefZ); this.root.add(this.sweep);
     this.kit.mesh(this.sweep, 'box', '#ff7564', [0, 0, 11], [.35, .04, 20], .7);
     for (const side of [-1, 1]) for (let i = 0; i < 15; i++) {
       const a = side * (i / 14) * 1.3;
@@ -203,7 +207,7 @@ export class CrabChiefEncounter {
       case 'sweep-tell': if (t > 1.4) this.enter('sweep'); break;
       case 'sweep': {
         const angle = -1.3 + clamp(t / 1.8, 0, 1) * 2.6;
-        const dx = p.position.x, dz = p.position.z - REEF.chiefZ, distance = Math.hypot(dx, dz), a = Math.atan2(dx, dz);
+        const dx = p.position.x, dz = p.position.z - reef().chiefZ, distance = Math.hypot(dx, dz), a = Math.atan2(dx, dz);
         if (p.position.y < 1.05 && distance > 6 && distance < 21 && a > this.sweepPrevious - .09 && a < angle + .09) danger = true;
         if (this.sweepPrevious < 0 && angle >= 0) this.emitWave(new THREE.Vector3(0, 0, -23), 11);
         this.sweepPrevious = angle;

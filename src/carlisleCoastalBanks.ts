@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {AssetCache,disposeTextures} from './assetLifetime';
 import {sceneryLoads} from './assetLoadQueue';
-import {carlislePoint} from './levels/carlisle-tidal-relay';
+import {levelSources} from './levelSources';
+import '#level-sources';
 
 type Kind='dune-bank'|'marsh-bank';
 export type CoastalBank={kind:Kind;station:number;offset:number;width:number;turn:number;submerge:number};
@@ -121,6 +122,7 @@ export class CarlisleCoastalBanks{
     this.diagnostics.status='loading';
     try{
       const kinds:Kind[]=['dune-bank','marsh-bank'],assets=await Promise.all(kinds.map(k=>this.assets.load(k)));if(this.disposed)return;
+      const {carlislePoint}=levelSources();
       const water=coastalWaterProfile(sea);
       for(let i=0;i<kinds.length;i++){
         const gltf=assets[i],bounds=new THREE.Box3().setFromObject(gltf.scene,true),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());

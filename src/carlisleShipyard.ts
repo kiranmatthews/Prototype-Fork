@@ -5,7 +5,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { AssetCache, disposeTextures } from './assetLifetime';
 import { sceneryLoads } from './assetLoadQueue';
 import type { CustomComponent, CustomLevelData } from './level';
-import { carlislePoint, CARLISLE_RELAY_SECTIONS, CARLISLE_RELAY_STOPS } from './levels/carlisle-tidal-relay';
+import { levelSources, type LevelSources } from './levelSources';
+import '#level-sources';
 import { harbourSurface, harbourOcean, harbourSky, harbourContactFoam } from './carlisleShipyardMaterials';
 import { CarlisleMarineNet, marineFrameHeight } from './carlisleMarineNet';
 import { CarlisleBoardwalk, carlisleDeckBoundary, type DeckTriangle } from './carlisleBoardwalk';
@@ -20,6 +21,8 @@ import { CarlisleDeckMachinery } from './carlisleDeckMachinery';
 import { sfx } from './audio';
 
 type P = [number, number, number];
+// Carlisle Coast's route comes from its level source, attached by the main game.
+const carlislePoint: LevelSources['carlislePoint'] = (...args) => levelSources().carlislePoint(...args);
 const v = (p: P) => new THREE.Vector3(...p);
 const names = ['net-housing','dock-winch','rotary-hub','work-skiff','cargo-crane','counterweight-hoist',
   'piling-fender','boathouse','cable-spool','dredger-pump','harbour-beacon','dock-lantern','fish-market','repair-shed'] as const;
@@ -339,6 +342,7 @@ export class CarlisleShipyard {
   }
   private mainYard() {
     // Each section is authored as an identifiable working yard, not a repeated backdrop.
+    const { CARLISLE_RELAY_SECTIONS, CARLISLE_RELAY_STOPS } = levelSources();
     const motifs:Kit[][]=[['boathouse','cargo-crane'],['cargo-crane','rotary-hub'],['counterweight-hoist','work-skiff'],
       ['boathouse','piling-fender'],['dock-winch','dock-winch'],['harbour-beacon','cargo-crane'],
       ['dredger-pump','rotary-hub'],['rotary-hub','cargo-crane'],['dredger-pump','dredger-pump'],

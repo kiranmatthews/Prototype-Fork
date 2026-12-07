@@ -40,8 +40,11 @@ for(const [at,revision]of revisions.entries()){
     }
     return blobs.get(oid);
   };
-  if(!tree.has('src/level.ts')){results.push({revision,status:'pre-source-registry'});continue;}
-  const source=content('src/level.ts'),ast=ts.createSourceFile('level.ts',source,ts.ScriptTarget.Latest,true);
+  // The registry literal and its source imports moved from src/level.ts to
+  // src/builtinLevels.ts in December 2026; both sit in src/, so imports resolve alike.
+  const registry=['src/builtinLevels.ts','src/level.ts'].find(name=>tree.has(name));
+  if(!registry){results.push({revision,status:'pre-source-registry'});continue;}
+  const source=content(registry),ast=ts.createSourceFile(path.posix.basename(registry),source,ts.ScriptTarget.Latest,true);
   let declaration;
   for(const statement of ast.statements)if(ts.isVariableStatement(statement))
     for(const variable of statement.declarationList.declarations)if(variable.name.getText(ast)==='BUILTIN_LEVELS')declaration=variable;
