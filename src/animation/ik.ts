@@ -92,6 +92,13 @@ export interface TwoBoneIkOptions {
   /** Measure lengths in a common ancestor's affine space. This avoids using
    * changing world lengths beneath a non-uniform character proportion scale. */
   solveSpace?: THREE.Object3D;
+  /** Bring world matrices up to date only on the joints from root down to the
+   * effector, leaving root's ancestors and whatever else hangs under it alone.
+   * For a caller that solves one limb many times in a step: it vouches that
+   * the world matrix of root's parent is current, and refreshes the rest of
+   * the subtree itself when it is done. The rotations solved are the same
+   * either way; only how many matrices are rebuilt to find them differs. */
+  chainOnly?: boolean;
   root: THREE.Object3D;
   mid: THREE.Object3D;
   end: THREE.Object3D;
@@ -199,12 +206,30 @@ function isDescendant(node: THREE.Object3D, ancestor: THREE.Object3D): boolean {
   return false;
 }
 
-function refreshHierarchy(root: THREE.Object3D): void {
-  root.updateWorldMatrix(true, true);
+/** The joints from `root` down to `tip`, parents first; null when `tip` is not under `root`. */
+function jointsBetween(root: THREE.Object3D, tip: THREE.Object3D): THREE.Object3D[] | null {
+  const joints: THREE.Object3D[] = [];
+  for (let node: THREE.Object3D | null = tip; node; node = node.parent) {
+    joints.push(node);
+    if (node === root) return joints.reverse();
+  }
+  return null;
 }
 
-function safeWorldPosition(node: THREE.Object3D, out: THREE.Vector3): boolean {
-  node.getWorldPosition(out);
+/** Rebuild world matrices after a joint has turned: root's ancestors and whole
+ * subtree, or just `chain` (see `chainOnly`), each joint from its own parent. */
+function refreshHierarchy(root: THREE.Object3D, chain: readonly THREE.Object3D[] | null = null): void {
+  if (!chain) {
+    root.updateWorldMatrix(true, true);
+    return;
+  }
+  for (const joint of chain) joint.updateWorldMatrix(false, false);
+}
+
+/** `current`: the node's world matrix is already up to date, so read it as it stands. */
+function safeWorldPosition(node: THREE.Object3D, out: THREE.Vector3, current = false): boolean {
+  if (current) out.setFromMatrixPosition(node.matrixWorld);
+  else node.getWorldPosition(out);
   return finiteVector(out);
 }
 
@@ -359,7 +384,9 @@ export function solveTwoBoneIk(options: TwoBoneIkOptions): IkSolveResult {
   const effector = options.effector ?? end;
   const target = new THREE.Vector3();
   const pole = new THREE.Vector3();
-  refreshHierarchy(root);
+  const chain = options.chainOnly ? jointsBetween(root, effector) : null;
+  const current = chain !== null;
+  refreshHierarchy(root, chain);
 
   if (root === mid || mid === end || !isDescendant(mid, root)
     || !isDescendant(end, mid) || !isDescendant(effector, mid)) {
@@ -377,7 +404,7 @@ export function solveTwoBoneIk(options: TwoBoneIkOptions): IkSolveResult {
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
-  if (!safeWorldPosition(root, a) || !safeWorldPosition(mid, b) || !safeWorldPosition(effector, c)) {
+  if (!safeWorldPosition(root, a, current) || !safeWorldPosition(mid, b, current) || !safeWorldPosition(effector, c, current)) {
     return resultForFailure('invalid', 'IK hierarchy produced a non-finite world transform', effector, target);
   }
 
@@ -456,17 +483,17 @@ export function solveTwoBoneIk(options: TwoBoneIkOptions): IkSolveResult {
   if (!rootWrite.ok) {
     root.quaternion.copy(rootStart);
     mid.quaternion.copy(midStart);
-    refreshHierarchy(root);
+    refreshHierarchy(root, chain);
     return resultForFailure('invalid', 'IK root correction produced an invalid rotation', effector, target);
   }
 
-  refreshHierarchy(root);
+  refreshHierarchy(root, chain);
   const solvedMid = new THREE.Vector3();
   const afterRootEnd = new THREE.Vector3();
-  if (!safeWorldPosition(mid, solvedMid) || !safeWorldPosition(effector, afterRootEnd)) {
+  if (!safeWorldPosition(mid, solvedMid, current) || !safeWorldPosition(effector, afterRootEnd, current)) {
     root.quaternion.copy(rootStart);
     mid.quaternion.copy(midStart);
-    refreshHierarchy(root);
+    refreshHierarchy(root, chain);
     return resultForFailure('invalid', 'IK root correction produced a non-finite hierarchy', effector, target);
   }
   const currentLower = afterRootEnd.clone().sub(solvedMid);
@@ -474,7 +501,7 @@ export function solveTwoBoneIk(options: TwoBoneIkOptions): IkSolveResult {
   if (currentLower.lengthSq() <= EPSILON * EPSILON || desiredLower.lengthSq() <= EPSILON * EPSILON) {
     root.quaternion.copy(rootStart);
     mid.quaternion.copy(midStart);
-    refreshHierarchy(root);
+    refreshHierarchy(root, chain);
     return resultForFailure('degenerate', 'IK lower segment could not establish a solve direction', effector, target);
   }
   currentLower.normalize();
@@ -484,17 +511,17 @@ export function solveTwoBoneIk(options: TwoBoneIkOptions): IkSolveResult {
   if (!midWrite.ok) {
     root.quaternion.copy(rootStart);
     mid.quaternion.copy(midStart);
-    refreshHierarchy(root);
+    refreshHierarchy(root, chain);
     return resultForFailure('invalid', 'IK middle-joint correction produced an invalid rotation', effector, target);
   }
 
-  refreshHierarchy(root);
+  refreshHierarchy(root, chain);
   const endPosition = new THREE.Vector3();
-  if (!safeWorldPosition(effector, endPosition)
+  if (!safeWorldPosition(effector, endPosition, current)
     || !finiteQuaternion(root.quaternion) || !finiteQuaternion(mid.quaternion)) {
     root.quaternion.copy(rootStart);
     mid.quaternion.copy(midStart);
-    refreshHierarchy(root);
+    refreshHierarchy(root, chain);
     return resultForFailure('invalid', 'IK solve produced a non-finite result and was rolled back', effector, target);
   }
 
