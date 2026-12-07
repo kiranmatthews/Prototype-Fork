@@ -9473,7 +9473,7 @@ export class Editor {
       note.className = "ed-dim";
       note.textContent =
         isCityAsset(dk) ? (CITY_ASSETS[dk].ground ? "Modular city surface — collision follows the tile shape." : "City prop — fitted dimensions and optional solid collision.") :
-        dk === "trashcan" ? "Ride into the side to tip it, or land on the lid to crush it." :
+        dk === "trashcan" ? "Hits stack dents. Body slam to flatten the can or spin to launch it." :
         dk === "waterparkportal" ? "Decorative tunnel frame; adds no collision." :
         dk === "meshycourtyard"
           ? "compressed owner-supplied Meshy bridge — visual only; keep a separate ride hull"

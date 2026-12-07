@@ -16193,6 +16193,41 @@ export class Player {
         }
       }
     }
+    if (!ledgeOnly && level.trashcans?.length) {
+      const riding = this.freeSkate || this.airFromSkate || this.state === 'grind';
+      const deck = riding && !this.isBailing ? skateboardSettings.value : undefined;
+      const move = { player: true, riding: !!deck,
+        deckLength: deck && Math.max(deck.deckNoseLength,deck.deckTailLength) * deck.overallScale,
+        deckWidth: deck && deck.deckHalfWidth * deck.overallScale,
+        spin: this.spinning ? this.debrisSpinToken : undefined, reach: CONST.spinReach,
+        slam: this.slamActive || (this.slamFlatT > 0 && this.prevPos.y > this.pos.y) ? this.debrisSlamToken : undefined };
+      for (const can of level.trashcans) {
+        const hit = can.touch(this.prevPos, this.pos, half, this.axisF, dt, move);
+        if (hit === 'trip') {
+          const speed = this.state === 'grind' ? this.grindVel : this.speed;
+          this.airFromSkate = true;
+          this.bail(false, speed, 'trip', Math.abs(speed));
+          this.tripObstacle = can.tripBounds;
+          if (this.grindRail) { this.railLeft(); this.grindRail = null; this.grindRun = null; this.grindCrate = null; }
+          if (this.articulated?.active) this.articulated.wall = this.tripObstacle;
+          else {
+            this.startRagdoll('forward');
+            this.speed = this.lowObstacleTripCarry(speed);
+            this.vVel = this.lowObstacleTripLaunch(speed);
+            this.state = 'air'; this.grounded = false; this.airGrav = 'board'; this.airMomentum = true;
+          }
+          return;
+        }
+        if ((hit === 'top' || hit === 'support' || hit === 'slam') && this.vVel <= 0) {
+          this.vVel = 0; this.grounded = true;
+          if (this.state === 'air') this.state = 'ride';
+          if (hit === 'slam' && this.slamActive) this.slamImpact(level);
+        } else if (hit === 'side') {
+          this.speed *= .85; this.walkVelocity.multiplyScalar(.85);
+          if (this.state === 'grind') this.grindVel *= .85;
+        }
+      }
+    }
     const center = new THREE.Vector3(this.pos.x, this.pos.y + half.y, this.pos.z);
     this.playerBox.setFromCenterAndSize(center, new THREE.Vector3(half.x * 2, half.y * 2, half.z * 2));
     if (this.kiteTowing) {
@@ -16378,18 +16413,6 @@ export class Player {
     this.refreshCharacterBounds();
     this.refreshCrateBounds();
     level.breakableScenery.touch(this.crateBodyBox, this.prevPos, this.pos);
-    if (!ledgeOnly && level.trashcans?.length) {
-      let brushedCan = false;
-      for (const can of level.trashcans) {
-        const contact = can.touch(this.prevPos, this.pos, half, this.axisF, dt);
-        if (contact === 'side') brushedCan = true;
-      }
-      if (brushedCan) {
-        this.speed *= .90;
-        this.walkVelocity.multiplyScalar(.90);
-        if (this.state === 'grind') this.grindVel *= .90;
-      }
-    }
     level.pressCartonTops(this.pos, CONST.playerHalf, this.vVel);
     const singleCrateLanding = this.state === 'air' && this.vVel < 0 &&
       !this.spinning && !this.slamActive;

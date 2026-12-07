@@ -16183,3 +16183,7 @@ Published when the merge was asked for, about two and a half hours after the req
 About 19 minutes from the brief to the first playable impact in Bone Yard. A 4,716-triangle galvanized can sits to the right of the starting lane, clear of the time-trial watch. A side strike dents the near wall, a landing folds the body down farther, and both send the loose lid spinning. The level editor exposes the prop's scale and yaw.
 
 The crush, body fall and lid spin use three CC0 field recordings, 60,317 bytes of MP3s combined. Each sound starts on its physical contact. The standalone phone playtest loads the same obstacle and recordings and offers both hits. [Recording credits](../public/sfx/trashcan/CREDITS.md)
+
+## 2026-12-07 · Trashcan contact and stacked damage
+
+About 10 minutes to the first verified playable follow-up. The can is 60% larger in all three dimensions. Its collision follows the dented shell, loose lid and board nose. Successive hits leave creases in the same mesh, a body slam presses even a sideways can into a roughly 15 cm sheet, and a spin throws that sheet or the intact can. The phone playtest preserves damage between actions until Reset.

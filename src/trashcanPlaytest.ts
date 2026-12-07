@@ -60,25 +60,24 @@ const can = new Trashcan([0, 0, 0], 1, -15, (cue, volume, rate) => {
 });
 scene.add(can.root);
 const world = { killY: -12, raycastGround: (ray: THREE.Raycaster) => ray.intersectObject(floor) };
-const target = new THREE.Vector3(0, .55, 0), centre = new THREE.Vector3(), lid = new THREE.Vector3();
+const target = new THREE.Vector3(0, .9, 0), centre = new THREE.Vector3(), lid = new THREE.Vector3();
 const heading = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3();
 const half = { x: .5, y: .46, z: .5 };
-let azimuth = .7, elevation = .36, distance = 3.5;
-let playing = false, elapsed = 0, previous = 0, frame = 0;
+let azimuth = .7, elevation = .36, distance = 4.6;
+let playing = false, previous = 0, frame = 0;
 
 function draw(time: number): void {
   const dt = THREE.MathUtils.clamp((time - previous) / 1000, 0, .15);
   previous = time;
   if (playing) {
     can.update(dt, world);
-    can.parts.body.localToWorld(centre.set(0, .39, 0));
+    can.root.localToWorld(can.bodyHull.center(centre));
     can.parts.lid.getWorldPosition(lid);
-    target.copy(centre).lerp(lid, .38);
+    target.copy(centre).add(lid.sub(centre).clampLength(0,1.4).multiplyScalar(.28));
     target.y = Math.max(.34, target.y);
-    const fit = Math.min(6.2, 3.4 + .70 * centre.distanceTo(lid));
+    const fit = 4.6 + lid.length() * .5;
     distance += (fit - distance) * (1 - Math.exp(-3 * dt));
-    elapsed += dt;
-    if (elapsed > 5.4) playing = false;
+    playing = can.moving;
   }
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
   camera.aspect = aspect;
@@ -97,27 +96,28 @@ let action = 0;
 for (const button of document.querySelectorAll<HTMLButtonElement>('#controls button')) {
   button.onclick = async () => {
     const mode = button.dataset.mode, token = ++action;
-    can.reset();
-    target.set(0, .55, 0);
-    distance = 3.5;
-    elapsed = 0;
-    playing = false;
-    redraw();
-    if (mode === 'reset') return;
+    if (mode === 'reset') {
+      can.reset(); target.set(0,.9,0); distance = 4.6; playing = false; redraw();
+      return;
+    }
     const hint = document.getElementById('hint')!;
     try { await unlockAudio(); hint.textContent = 'Drag to rotate. Tap a hit to hear it.'; }
     catch { hint.textContent = 'Sound unavailable. Tap again to retry.'; }
     if (token !== action) return;
-    if (mode === 'side') {
-      heading.set(-.91, 0, -.415);
-      from.copy(heading).multiplyScalar(-.99);
-      to.copy(heading).multiplyScalar(-.82);
+    // Every press approaches the current piece of metal, wherever the last hit left it.
+    can.root.localToWorld(can.bodyHull.center(centre));
+    heading.set(-Math.sin(azimuth),0,-Math.cos(azimuth));
+    from.copy(centre).addScaledVector(heading,-3.5);
+    to.copy(centre);
+    if (mode === 'side' || mode === 'spin') {
+      to.y = from.y = can.root.position.y + can.bodyHull.bottom * can.root.scale.y + .02;
     } else {
-      heading.set(.60, 0, -.8);
-      from.set(.08, 1.26, .06);
-      to.set(.08, 1.03, .06);
+      from.copy(centre); from.y = can.root.position.y + can.bodyHull.top * can.root.scale.y + .8;
+      to.copy(from); to.y -= 1.2;
     }
-    can.touch(from, to, half, heading, 1/60);
+    can.touch(from,from.clone(),half,heading,1/60);
+    can.touch(from,to,half,heading,mode === 'side' ? .36 : .09,
+      { spin: mode === 'spin' ? {} : undefined, slam: mode === 'slam' ? {} : undefined });
     previous = performance.now();
     playing = true;
     redraw();

@@ -18,6 +18,7 @@
     canvas:active { cursor: grabbing }
     footer { border-top: 1px solid #c7cdc3; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
     #controls, .fine { display: flex; justify-content: center; align-items: baseline; gap: 8px }
+    #controls { flex-wrap: wrap }
     button { appearance: none; cursor: pointer; border: 1px solid #52635c; border-radius: 5px; background: transparent;
       color: #193a35; padding: 12px clamp(10px, 2.5vw, 26px); min-height: 46px; font: 650 .94rem system-ui, sans-serif }
     button:first-child { background: #19483f; border-color: #19483f; color: white }
@@ -36,7 +37,8 @@
     <canvas tabindex="0" aria-label="Rotatable 3D view of the metal trashcan. Use the arrow keys or drag to rotate."></canvas>
     <footer>
       <div id="controls">
-        <button data-mode="side">Side hit</button><button data-mode="top">Land on lid</button><button data-mode="reset">Reset</button>
+        <button data-mode="side">Side hit</button><button data-mode="top">Land</button>
+        <button data-mode="slam">Body slam</button><button data-mode="spin">Spin</button><button data-mode="reset">Reset</button>
       </div>
       <div class="fine">
         <span id="hint" role="status">Drag to rotate. Tap a hit to hear it.</span>
