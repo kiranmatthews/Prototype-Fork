@@ -1,8 +1,14 @@
+import {readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {posix} from 'node:path';
 
 const RUNTIME = 'skate/boneman-runtime.js';
 const PRELOAD = 'skate/assets/boneman-preload.json';
+/** crateArt preloads every life portrait with an Image (outside Three's URL
+ * modifier), relative to the page, even in a map without crates. The park's
+ * page is a folder below the site, so it needs its own copy of each one. */
+const PORTRAITS = [...readFileSync(new URL('../src/lifePortrait.ts', import.meta.url), 'utf8')
+  .matchAll(/\bfile:\s*'([^']+)'/g)].map(match => match[1]);
 
 /** Keep the archived app intact; the optional native BoneMan adapter shares
  * the main game's Rollup chunks instead of shipping another copy of it. */
@@ -12,9 +18,8 @@ export function shopifyBoneManBuild() {
     async buildStart() {
       if (this.meta.watchMode) return;
       this.emitFile({type: 'chunk', id: 'src/shopifySkate/main.ts', fileName: RUNTIME});
-      // crateArt preloads the shared life portrait with an Image (outside
-      // Three's URL modifier), even in a map without crates.
-      this.emitFile({type:'asset',fileName:'skate/bone-head.png',source:await readFile(new URL('../public/bone-head.png',import.meta.url))});
+      for (const file of PORTRAITS)
+        this.emitFile({type:'asset',fileName:'skate/'+file,source:await readFile(new URL('../public/'+file,import.meta.url))});
     },
     generateBundle(_options, bundle) {
       // BoneMan's code is imported only once the archive has started. It is
@@ -59,7 +64,7 @@ export function shopifyBoneManBuild() {
           return;
         }
         if (url.pathname === '/skate/boneman-runtime.js') req.url = '/src/shopifySkate/main.ts' + url.search;
-        if (url.pathname === '/skate/bone-head.png') req.url = '/bone-head.png';
+        if (url.pathname.startsWith('/skate/') && PORTRAITS.includes(url.pathname.slice(7))) req.url = url.pathname.slice(6);
         next();
       });
     },
