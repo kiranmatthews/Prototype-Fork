@@ -184,7 +184,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   text('Loading dialogue…');
 
   async function prepare() {
-    const choices = STORM_TAKES.filter(entry => compare || entry.id === take);
+    const choices = STORM_TAKES.filter(entry => compare || entry.id === take || entry.id === 'audio');
     const [face, tracks, cues] = await Promise.all([player.loadStormHead(),
       Promise.all(choices.map(entry => readJson(entry.file))), readJson('dialogue.json')]);
     if (closed) return;
@@ -211,32 +211,34 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     player.syncCharacterAppearance();
     readEar(restEar);
     for (const performance of performances.values()) performance.bindBody(binding);
-    const bounds = face.bounds.clone().applyMatrix4(face.root.matrixWorld);
-    const direction = new THREE.Vector3(compare ? .04 : .17, .04, 1).transformDirection(face.root.matrixWorld);
-    sample = time => {
-      const performance = performances.get(take)!;
+    const poseTake = (time: number, id: StormTake = take) => {
+      const performance = performances.get(id)!;
       poseBody(time, performance);
       performance.sample(time);
       chest.quaternion.multiply(performance.chestRotation);
       headBone.quaternion.multiply(performance.rotation);
       face.apply(performance.weights);
-      player.syncCharacterAppearance(take === 'avatar' ? {upperArmRestAngleWeight: 0} : undefined);
+      player.syncCharacterAppearance(id === 'avatar' ? {upperArmRestAngleWeight: 0} : undefined);
       readEar(currentEar);
       headBone.position.add(earOffset.subVectors(restEar, currentEar));
       headBone.updateWorldMatrix(true, true);
       text(subtitles.find(line => time >= line.start && time < line.end)?.text ?? '');
     };
     cleanupFace = () => face.apply({});
-    sample(0);
-    // Keep the opening composition while Storm turns through the line.
+    sample = poseTake;
+    // Frame every take from the original performance's opening pose.
+    poseTake(0, 'audio');
+    const bounds = face.bounds.clone().applyMatrix4(face.root.matrixWorld);
     const height = bounds.max.y - bounds.min.y;
     const center = bounds.getCenter(new THREE.Vector3());
-    center.y -= height * (compare ? .63 : .19);
+    center.y -= height * .19;
+    const direction = new THREE.Vector3(.17, .04, 1).transformDirection(face.root.matrixWorld);
     camera.fov = 34; camera.near = .025;
-    const fit = height * (compare ? Math.max(2.94, 3.05 / camera.aspect) : Math.max(1.78, 1.24 / camera.aspect));
+    const fit = height * Math.max(1.78, 1.24 / camera.aspect);
     camera.position.copy(center).addScaledVector(direction, fit / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
     camera.lookAt(center); camera.updateProjectionMatrix();
     key.position.copy(camera.position).add(new THREE.Vector3(-.6, 1, 0));
+    if (take !== 'audio') poseTake(0);
     ready = true;
     void playVoice();
   }
