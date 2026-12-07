@@ -29,6 +29,8 @@ import {installParkImpacts} from './parkImpacts';
 import {SpineTransfers} from './spineTransfer';
 import {settleBoardLanding} from './landingAssist';
 import {GrindSlideBack} from './grindSlideBack';
+import {standRailsFree} from './railBars';
+import {WallRollBack} from './wallRollBack';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -125,6 +127,9 @@ export class BoneManRuntime {
   private readonly velocity = new THREE.Vector3();
   private clothWind = 0;
   /** How hard he last came down on a surface, in the park's metres a second. */
+  /** How hard he came down at his last touchdown, measured every native tick... */
+  private touchImpact = 0;
+  /** ...and at the last landing on the board Shopify's controller hears, once a step. */
   private landingImpact = 0;
   /** His own sounds are silenced, as the park's are. */
   private ownSoundQuiet = false;
@@ -140,6 +145,8 @@ export class BoneManRuntime {
   readonly spine: SpineTransfers;
   /** Grinds that run out of speed up a rail slide back down it (`GrindSlideBack`). */
   readonly slideBack: GrindSlideBack;
+  /** A climb that runs out of speed rolls back down the wall (`WallRollBack`). */
+  readonly rollBack: WallRollBack;
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -150,6 +157,8 @@ export class BoneManRuntime {
   private solids: THREE.Mesh[] = [];
   private sourceRailVersion = '';
   private convertedRails: {source:any;rail:Rail}[] = [];
+  /** Shopify rails that stand free, bars he goes over on foot, for the browser checks. */
+  freeRails=0;
   private spawn = new THREE.Vector3();
   private steps = 0;
   private previousGrounded = true;
@@ -177,6 +186,7 @@ export class BoneManRuntime {
     installParkImpacts(this.player);
     this.spine = new SpineTransfers(this.player); this.spine.install();
     this.slideBack = new GrindSlideBack(this.player);
+    this.rollBack = new WallRollBack(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
@@ -278,6 +288,8 @@ export class BoneManRuntime {
     // Everything above measured the park in its own metres.
     enlargePark(this.colliders.values(),[...copings,...generated]);
     this.solids=adoptPark(this.level,this.colliders.values(),this.convertedRails.map(value=>value.rail),[...fixedPaths,...generated]);
+    // Shopify's freestanding rails are bars he goes over on foot (`standRailsFree`).
+    this.freeRails=standRailsFree(this.level,this.convertedRails.filter(value=>!value.source.step).map(value=>value.rail),this.player);
     const parkPoint=new THREE.Vector3();
     // Shopify's wheel rays read its own colliders, at the park's scale.
     for(const {collider,parts} of this.colliders.values())for(const mesh of parts)
@@ -467,10 +479,12 @@ export class BoneManRuntime {
       claimBoardPlant(this.player,this.level,input);
       settleBoardLanding(this.player,this.level,input);
       this.slideBack.beforeStep();
+      this.rollBack.beforeStep(input);
       this.player.step(CONST.fixedStep,input,this.level);
+      this.rollBack.afterStep();
       this.slideBack.afterStep();
       if(falling&&this.player.grounded)
-        this.landingImpact=Math.max(0,-this.velocity.dot((this.player as any).rideNormal))*RIDER_SCALE;
+        this.touchImpact=Math.max(0,-this.velocity.dot((this.player as any).rideNormal))*RIDER_SCALE;
       this.level.update(CONST.fixedStep);
       this.player.commitRenderStep(this.level);
       // Respawns reset the origin. Measure one native tick of real travel,
@@ -524,7 +538,9 @@ export class BoneManRuntime {
     // jump on foot is neither.
     const boarding=this.boarding;
     if(this.previousGrounded&&!p.grounded&&p.vVel>0&&boarding)ctrl.popCount++;
-    if(!this.previousGrounded&&p.grounded&&boarding){ctrl.landingCount++;ctrl.lastLandingImpact=this.landingImpact;}
+    // A touchdown inside one step from a single tick off the ground (a seam)
+    // is neither heard nor counted.
+    if(!this.previousGrounded&&p.grounded&&boarding){ctrl.landingCount++;this.landingImpact=this.touchImpact;ctrl.lastLandingImpact=this.landingImpact;}
     this.previousGrounded=p.grounded;
     sim.holdBody=false;sim.teleportPending=false;sim.awaitWorldStep=false;
     const position={x,y:y+this.host.bodyOffset,z};

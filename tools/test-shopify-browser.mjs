@@ -14,6 +14,9 @@ import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
 import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack} from './shopify-transfer-browser-checks.mjs';
+import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
+import {checkShopifyOwnDefaults} from './shopify-defaults-browser-checks.mjs';
+import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -183,6 +186,24 @@ await run('slideback',base+'skate/?webgl=true&player=boneman&level=beach',async(
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.slideback=await checkShopifyGrindSlideBack(page);
  console.log('A grind that stalls on a climb slides back down',JSON.stringify(report.slideback));
+});
+
+await run('defaults',base+'skate/?webgl=true',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.diagnostics.ready);
+ report.defaults=await checkShopifyOwnDefaults(page);
+ console.log('Shopify\'s skater reads the pad and frames the camera as the original game does',JSON.stringify(report.defaults));
+});
+
+await run('rollback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.rollback=await checkShopifyWallRollBack(page);
+ console.log('Too slow for a wall, he stops on it and rolls back down backwards',JSON.stringify(report.rollback));
+});
+
+await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.railhop=await checkShopifyRailHop(page);
+ console.log('On foot he goes over a freestanding rail, run at or hopped into, and the board keeps its rail rules',JSON.stringify(report.railhop));
 });
 
 for(const map of ['beach','atlantis']) {
