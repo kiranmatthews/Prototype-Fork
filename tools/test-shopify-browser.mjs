@@ -75,7 +75,18 @@ await run('controller',base+'skate/?webgl=true',async(page,wait,asked)=>{
  await neutral();
  await page.evaluate(()=>{__testPads[1].axes[1]=-.8;});
  await wait(()=>!sim.ctrl.StandingOff&&sim.ctrl.Speed>2);await neutral();
- await press(0);await wait(()=>sim.ctrl.CrouchHeld);
+ // Pushed off the spawn platform, Shopify's skater can fly off the drop in front of it, where Cross is not
+ // read, and fall back to a standing start. Cross is pressed with his wheels down, after a fresh push if need be.
+ const pressRiding=async button=>{
+  for(let tries=0;tries<5;tries++){
+   await wait(()=>sim.ctrl.State==='Riding'||sim.ctrl.StandingOff);
+   if(await page.evaluate(button=>{if(sim.ctrl.State!=='Riding'||sim.ctrl.StandingOff)return false;
+    __testPads[1].buttons[button].pressed=true;__testPads[1].buttons[button].value=1;return true;},button))return;
+   await page.evaluate(()=>{__testPads[1].axes[1]=-.8;});await wait(()=>!sim.ctrl.StandingOff&&sim.ctrl.Speed>2);await neutral();
+  }
+  throw new Error('Shopify\'s skater never rode on the ground to press Cross');
+ };
+ await pressRiding(0);await wait(()=>sim.ctrl.CrouchHeld);
  const pop=await page.evaluate(()=>sim.ctrl.popCount);await neutral();await wait(pop=>sim.ctrl.popCount>pop,pop);console.log('Original controller jump');
  await press(17);await wait(()=>shopifyBoneMan.native?.active);await neutral();console.log('Touchpad selected BoneMan');
  assert.equal(await page.evaluate(()=>rider.root.visible),false);
