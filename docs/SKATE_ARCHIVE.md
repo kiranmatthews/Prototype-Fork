@@ -195,6 +195,11 @@ BoneMan rides under Shopify's own chase shot: its arm, collision clearance,
 orbit and lens. On banks and in vert air his native chase camera is blended
 over it by the weight the player reports, which brings his pitch swing over a
 vert and his landing recovery (`ParkCamera` in `src/shopifySkate/camera.ts`).
+While he plays, the arm stands where his own park camera would, the shot his
+vert swing was made to meet: 3.16 m behind and 3.19 m above his feet in park
+metres, aimed at his head (`boneManArmFraming`). A small hook in Shopify's
+client scales the arm's distance and height cap and lifts its elevation and
+aim while that framing is set on it; Shopify's own skater keeps Shopify's shot.
 Shopify advances Rapier at 50 Hz
 and supplies the fraction of that interval for each draw. BoneMan uses both to
 advance his 60 Hz simulation once per tick. The visible rig and follow camera
@@ -216,6 +221,15 @@ follows the screen as the camera comes round, no faster than the same stick
 turns his standing board, so he keeps running to that side and circles. Held
 forward or back it keeps his line while the camera comes round. Ledges, lips,
 transfers and walls still read the stick against the screen.
+
+On the board, Cross plants him on a wall from an ollie, as it does on foot. The
+engine claims a press for the wall only within a fifth of a second of travel,
+and earlier a press and release in an ollie's air is the emergency eject, so a
+press in a board air now claims any wall he would plant on along the next 0.6 s
+of his arc (`src/shopifySkate/boardPlant.ts`). A bump on the board glances him
+off along the wall, on the ground and in the air, as Shopify's skater does; only
+a near head-on smack at 13.5 m/s or more still wipes him out
+(`src/shopifySkate/parkImpacts.ts`).
 
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
@@ -318,10 +332,13 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `park-beach`,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `park-beach`,
 `park-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
 left and then up, and pulls it back, on foot on the Beach, and measures where he
-runs against the camera on the screen. The sound case runs, jumps
+runs against the camera on the screen. The framing case measures where Shopify's
+arm stands for BoneMan on foot. The walls case plants him on the Beach logistics
+roof wall from a real ollie and bumps him into it on the ground and in the air.
+The sound case runs, jumps
 and mounts on the Beach and reads what Shopify's sound system is told and what
 both mixers start. The meters case checks that a grind and a manual each report
 a meter and that the HUD paints it from the site's art. The mobile case ends by turning the phone,
