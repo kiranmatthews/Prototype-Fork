@@ -1,0 +1,19 @@
+Storm Rig (CC) Blender Foundation | studio.blender.org
+Storm v1.1 was created by Blender Studio and is licensed under CC BY 4.0.
+https://studio.blender.org/characters/storm/v1/
+https://creativecommons.org/licenses/by/4.0/
+
+The game uses the head, hair, eyes, visible teeth, gums and tongue from the
+supplied Storm asset. This adaptation removes the neck, seals the underside of
+the jaw, matches the size of Bone Man’s skull and bakes the evaluated facial
+controls into 48 real-time morph targets. The portrait was rendered from the adapted mesh.
+
+Tears of Steel — (CC) Blender Foundation | mango.blender.org
+https://mango.blender.org/sharing/
+https://creativecommons.org/licenses/by/3.0/
+
+The temporary 3.75-second dialogue recording, subtitles and facial performance
+are adapted from Tears of Steel, 00:05:24.500 to 00:05:28.250. The recording is
+a mono excerpt. The captions are retimed from the official English subtitles.
+Speech cues and head, eye and expression motion were derived for this scene.
+https://download.blender.org/demo/movies/ToS/

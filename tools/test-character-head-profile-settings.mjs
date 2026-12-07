@@ -41,9 +41,8 @@ const {
     clampCharacterProportions,
 } = await loadSettingsModule();
 
-  // Skull is the only head. BoolieRoo's 'roo' profile went with BoolieRoo; the per-head profile
-  // envelope stays, so a browser that saved under it still loads and another head can be added.
-  assert.deepEqual(CHARACTER_HEAD_PROFILE_IDS, ['skull']);
+  // Both selectable heads have independent settings in the existing storage envelope.
+  assert.deepEqual(CHARACTER_HEAD_PROFILE_IDS, ['skull', 'storm']);
   assert.deepEqual(CHARACTER_HEAD_PROFILE_KEYS, [
     'headSize',
     'headWidth',
@@ -69,7 +68,7 @@ const {
 
   assert.equal(Object.isFrozen(DEFAULT_CHARACTER_HEAD_PROFILES), true);
   assert.equal(Object.isFrozen(DEFAULT_CHARACTER_HEAD_PROFILES.skull), true);
-  assert.deepEqual(Object.keys(DEFAULT_CHARACTER_HEAD_PROFILES), ['skull'],
+  assert.deepEqual(Object.keys(DEFAULT_CHARACTER_HEAD_PROFILES), ['skull', 'storm'],
     'the removed BoolieRoo profile must not come back as an authored default');
   assert.deepEqual(DEFAULT_CHARACTER_HEAD_PROFILES.skull, {
     headSize: DEFAULT_CHARACTER_PROPORTIONS.headSize,
@@ -127,7 +126,7 @@ const {
     'Player head style remains the sole persisted profile selector');
   assert.equal(persisted.settings.headRestPitch, 18,
     'flat settings must continue to describe the active profile');
-  assert.deepEqual(Object.keys(persisted.headProfiles), ['skull']);
+  assert.deepEqual(Object.keys(persisted.headProfiles), ['skull', 'storm']);
   assert.equal(persisted.headProfiles.skull.headRestPitch, 18);
 
   const reloaded = new CharacterProportionSettings(storage);
@@ -135,6 +134,13 @@ const {
   assert.equal(reloaded.value.headRestPitch, 18);
   assert.equal(reloaded.value.shoulderWidth, 1.18);
   assert.deepEqual(reloaded.headProfiles, settings.headProfiles);
+
+  reloaded.setActiveHeadProfile('storm');
+  assert.deepEqual(reloaded.getHeadProfile('storm'), DEFAULT_CHARACTER_HEAD_PROFILES.storm);
+  reloaded.patch({ headRestPitch: -7 });
+  reloaded.setActiveHeadProfile('skull');
+  assert.equal(reloaded.value.headRestPitch, 18);
+  assert.equal(reloaded.getHeadProfile('storm').headRestPitch, -7);
 
   // A browser that last ran a build with BoolieRoo selected: the flat settings describe the head
   // that no longer exists, and the envelope carries its profile beside the Skull's. He comes back
@@ -167,7 +173,7 @@ const {
   });
   const retired = new CharacterProportionSettings(retiredStorage);
   assert.equal(retired.activeHeadProfile, 'skull');
-  assert.deepEqual(Object.keys(retired.headProfiles), ['skull'],
+  assert.deepEqual(Object.keys(retired.headProfiles), ['skull', 'storm'],
     'a stored profile for a removed head must not be revived');
   assert.deepEqual(retired.headProfiles.skull, tunedSkull);
   assert.deepEqual(retired.value, { ...DEFAULT_CHARACTER_PROPORTIONS, ...tunedSkull, torsoWidth: 1.27 },
@@ -176,7 +182,7 @@ const {
   assert.throws(() => retired.getHeadProfile('roo'), /Unknown character head profile/);
   retired.patch({ hipWidth: 1.08 });
   const resaved = JSON.parse(retiredStorage.values.get(CHARACTER_PROPORTION_STORAGE_KEY));
-  assert.deepEqual(Object.keys(resaved.headProfiles), ['skull'],
+  assert.deepEqual(Object.keys(resaved.headProfiles), ['skull', 'storm'],
     'the next save must drop the removed head\'s profile');
   assert.equal(resaved.settings.headRestPitch, 18);
   assert.equal(resaved.settings.hipWidth, 1.08);
@@ -284,7 +290,7 @@ const {
     settings: { ...DEFAULT_CHARACTER_PROPORTIONS, ...retiredRoo, torsoWidth: 1.27 },
     headProfiles: { skull: tunedSkull, roo: retiredRoo },
   }));
-  assert.deepEqual(Object.keys(retiredImport.headProfiles), ['skull']);
+  assert.deepEqual(Object.keys(retiredImport.headProfiles), ['skull', 'storm']);
   assert.deepEqual(retiredImport.value, { ...DEFAULT_CHARACTER_PROPORTIONS, ...tunedSkull, torsoWidth: 1.27 });
 
   imported.reset();

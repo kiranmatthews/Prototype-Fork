@@ -3,7 +3,10 @@
 // managed loop channels cover skating and grinding. All fire-and-forget:
 // audio must never break the sim, so everything is wrapped in try/catch.
 
+import { TRASHCAN_FILES, TRASHCAN_SOUNDS } from './trashcanSounds';
+
 const FILES: Record<string, string> = {
+  ...TRASHCAN_FILES,
   bridgeStepLeft:'rope-bridge/step-left.wav',bridgeStepRight:'rope-bridge/step-right.wav',bridgeLand:'rope-bridge/land.wav',
   kartLanding:'karts/landing-crunch-v1.wav',kartEngine:'karts/engine-rattle-v2.wav', kartSkid:'karts/skid.m4a', kartCrash:'karts/crash.wav',
   kartExplosion:'karts/explosion.m4a', kartFire:'karts/fire-crackle-v2.wav',
@@ -87,7 +90,7 @@ const FILES: Record<string, string> = {
 
 // Long environment beds are requested by their owning scenery, rather than
 // adding several megabytes to every level's initial sound bank.
-const DEFERRED = new Set(['carlisleWater', 'carlisleWind','bridgeStepLeft','bridgeStepRight','bridgeLand']);
+const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'carlisleWater', 'carlisleWind','bridgeStepLeft','bridgeStepRight','bridgeLand']);
 
 interface LoopChannel {
   src: AudioBufferSourceNode;

@@ -268,6 +268,10 @@ archived reference uses the same conservative owner-supplied Meshy attribution:
 **model created with
 [Meshy](https://www.meshy.ai/) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).**
 
+## Crushable trashcan recordings
+
+Glitchedtones recorded the crumple, craigsmith recorded the falling metal can, and pel2na recorded the spinning trashcan lid. All three Freesound recordings are available under CC0 1.0. [Sources and edit details](public/sfx/trashcan/CREDITS.md)
+
 ## Everything else
 
 The Jungle Ruins modular Sunstone kit in `public/jungle-kit/` was generated with
@@ -281,3 +285,7 @@ are retained in that directory.
 
 The remaining levels, physics, character rig, surface textures, editor and UI
 are original to this project.
+
+## Storm dialogue cutscene
+
+Storm Rig (CC) Blender Foundation | studio.blender.org. The head and portrait are adapted from Storm v1.1 under CC BY 4.0. The temporary recording, captions and facial performance come from *Tears of Steel*, (CC) Blender Foundation | mango.blender.org, under CC BY 3.0. [Sources, licences and adaptations](public/characters/storm-head/NOTICE.txt)

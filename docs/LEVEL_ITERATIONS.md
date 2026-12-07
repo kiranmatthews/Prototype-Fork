@@ -16177,3 +16177,27 @@ Published when the merge was asked for, about two and a half hours after the req
 - `npm run check:animation` passes, with the parity check. So do the planted-contact check (`tools/test-skate-contacts.mjs`) and the vert air, kickflip, tornado twist, hang Darkslide, Backflip stall, wall plant, rail bar, grind head stability, stance continuity and balance arm checks. `npm run build` passes, and its bundle matches the measured one apart from the build stamp. The release is 990,971,622 bytes of the 1,000,000,000 budget. Fourteen of the 46 checks used for the bit comparison fail the same way on the untouched source and with the change: the eight grab motion checks and the grab definitions, Backflip motion, Waterpark vert, side loop, grind posture and Jungle Cup lip recovery.
 - Smoke test on Kona in both release builds at 1280×800, through the game's own pad input (the snake, rail and vert cases of `tools/kona-review-controller.mjs`). The run has about 1,120 ticks down the snake run, a grind along a bench and four vert airs, with no bails and a clean console. The soles stay within 1.4 mm of their targets on the snake, 1.35 mm in the grind and 2.6 mm on the vert, against the contact check's 6 mm. A sole standing on the deck moves across it by a median 0.01 to 0.03 mm a tick in the grind and the airs, and never more than 1.0 mm a tick on the vert. Photographs eight ticks apart show the shoes on the deck. Both builds give the same figures. In the snake run the rear foot leaves the deck to push.
 - The smoke test also caught two snaps at the ends of the grind. Both builds show them alike, and neither comes from the solve. The review controller's rail case catches the grind from the ground: in its first tick the rider and board are drawn on the bench 1.3 m above his physics body, which rises to them over the next ticks. Leaving the bench, the board jumps 0.71 m forward to his physics point in one tick while his feet move 0.43 m, so they land 27 cm further back on the deck.
+
+## 2026-12-07 · Storm dialogue on Bone Man
+
+About 35 minutes from the brief to the first verified speaking take in the game. The neckless version followed about five minutes later. Storm’s head uses Bone Man’s head joint, with a sealed underside that follows the animated jaw. The 28,266-triangle head has 48 morph targets and also works during ordinary play.
+
+Beachside Run opens with a 3.75-second performance from *Tears of Steel*. The audio clock drives the mouth, face, head turn and two live subtitle cues. Subtitles and Skip use the map’s bottom-hint lettering and existing input artwork. Character Lab can replay the take in another playable scene. At MAX/native in Chrome, Skip after a checkpoint 98.68 metres from the Beachside entrance restored the authored start. Keyboard, controller input, the on-screen button and natural completion all returned control. The same test covered Carlisle Coast and the normal campaign Level Select entrance. [Asset credits](../public/characters/storm-head/NOTICE.txt)
+
+The skull-size and clearance revision took about ten minutes from the sizing request to the verified fit. With its hair included, Storm matches the original skull on all three mounted axes. Across all 90 frames of the take, the central jaw stayed 1.4–3.2% of head height above the top vertebra. The resting pose and the open vowel both show a narrow gap.
+
+## 2026-12-07 · Crushable trashcan
+
+About 19 minutes from the brief to the first playable impact in Bone Yard. A 4,716-triangle galvanized can sits to the right of the starting lane, clear of the time-trial watch. A side strike dents the near wall, a landing folds the body down farther, and both send the loose lid spinning. The level editor exposes the prop's scale and yaw.
+
+The crush, body fall and lid spin use three CC0 field recordings, 60,317 bytes of MP3s combined. Each sound starts on its physical contact. The standalone phone playtest loads the same obstacle and recordings and offers both hits. [Recording credits](../public/sfx/trashcan/CREDITS.md)
+
+## 2026-12-07 · Trashcan contact and stacked damage
+
+About 10 minutes to the first verified playable follow-up. The can is 60% larger in all three dimensions. Its collision follows the dented shell, loose lid and board nose. Successive hits leave creases in the same mesh, a body slam presses even a sideways can into a roughly 15 cm sheet, and a spin throws that sheet or the intact can. The phone playtest preserves damage between actions until Reset.
+
+## 2026-12-07 · Bone Yard rail vault
+
+About 11 minutes to the first successful crossings on foot and on the board. Both Bone Yard crossbars had been marked as trip hazards. The 0.62 m left crossbar now uses the original hand-planted vault. The rider takes the deck in hand during a mounted crossing and lands back on it. The right clothesline now sits at 1.18 m, above vault height and within reach of the default rider.
+
+The rail regression now drives both approaches through Bone Yard’s actual layout and checks the right-lane wipeout at 15 m/s.

@@ -637,9 +637,9 @@ try {
     'meshyBoolieRooHead', 'cargoRider', 'CargoRider']) {
     assert.equal(playerSource.includes(forbidden), false, `Player still contains ${forbidden}`);
   }
-  assert.match(playerSource, /export type CharacterHeadStyle = 'skull';/,
-    'Skull is the only head: BoolieRoo and Cargo Roo were removed');
-  assert.match(playerSource, /if \(saved === 'skull'\) restored = saved;/,
+  assert.match(playerSource, /export type CharacterHeadStyle = CharacterHeadProfileId;/,
+    'the player exposes the supported head profiles');
+  assert.match(playerSource, /if \(saved === 'storm' \|\| saved === 'skull'\) restored = saved;/,
     'a head style saved by an older build must fall back to the source-owned one');
   assert.equal(studioSource.includes('presentationSurface'), false,
     'Animation Studio still exposes removed comparison surfaces');
@@ -652,6 +652,8 @@ try {
     /createCharacterAnimationRuntime\(player,\s*playerAnimationDocument\)/,
     'Character appearances must use the active player animation document');
   assert.match(labSource, /\['skull', 'Skull'\]/, 'Character Lab must still offer the Skull');
+  assert.match(labSource, /\['storm', 'Storm'\]/);
+  assert.match(labSource, /Play dialogue/);
   for (const gone of ['BoolieRoo', 'Cargo Roo', 'cargoRider', "'alternate'", "'cargo'"]) {
     assert.equal(labSource.includes(gone), false, `Character Lab still offers ${gone}`);
   }

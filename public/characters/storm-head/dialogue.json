@@ -1,0 +1,99 @@
+{
+  "metadata": {
+    "duration": 3.75
+  },
+  "mouthCues": [
+    {
+      "start": 0.0,
+      "end": 0.69,
+      "value": "X"
+    },
+    {
+      "start": 0.69,
+      "end": 1.32,
+      "value": "B"
+    },
+    {
+      "start": 1.32,
+      "end": 1.39,
+      "value": "C"
+    },
+    {
+      "start": 1.39,
+      "end": 1.74,
+      "value": "B"
+    },
+    {
+      "start": 1.74,
+      "end": 1.81,
+      "value": "F"
+    },
+    {
+      "start": 1.81,
+      "end": 1.88,
+      "value": "D"
+    },
+    {
+      "start": 1.88,
+      "end": 1.96,
+      "value": "A"
+    },
+    {
+      "start": 1.96,
+      "end": 2.19,
+      "value": "B"
+    },
+    {
+      "start": 2.19,
+      "end": 2.33,
+      "value": "D"
+    },
+    {
+      "start": 2.33,
+      "end": 2.47,
+      "value": "B"
+    },
+    {
+      "start": 2.47,
+      "end": 2.55,
+      "value": "A"
+    },
+    {
+      "start": 2.55,
+      "end": 2.69,
+      "value": "B"
+    },
+    {
+      "start": 2.69,
+      "end": 2.77,
+      "value": "A"
+    },
+    {
+      "start": 2.77,
+      "end": 2.97,
+      "value": "C"
+    },
+    {
+      "start": 2.97,
+      "end": 3.74,
+      "value": "B"
+    },
+    {
+      "start": 3.74,
+      "end": 3.75,
+      "value": "X"
+    }
+  ],
+  "subtitles": [
+    {
+      "start": 0.58,
+      "end": 1.85,
+      "text": "And I just want to be"
+    },
+    {
+      "start": 1.85,
+      "end": 3.53,
+      "text": "awesome in space."
+    }
+  ]
+}
