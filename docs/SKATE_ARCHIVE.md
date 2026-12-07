@@ -44,6 +44,14 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Options / P / Escape | Pause; Options or Cross resumes from the menu |
 | Touchpad / B | Switch skater |
 
+The table is BoneMan's layout. While Shopify's own skater plays, the page keeps
+the original game's gameplay and camera exactly, for comparison: its first
+connected pad, Jump on every face and shoulder button but Triangle, Triangle for
+interactions, push and brake past half the stick, and its own deadzone, camera
+arm and tuning. The page adds only controller menus, pause, respawn and the
+skater switch, which the original lacks
+(`src/shopifySkate/main.ts`, `checkShopifyOwnDefaults`).
+
 The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
 balance meter. BoneMan starts on foot, with his main-game running, charged and
@@ -253,6 +261,25 @@ the board. A grind that runs out of speed up a rail slides back down it, riding
 backwards; flat rail keeps the engine's grind floor
 (`src/shopifySkate/grindSlideBack.ts`).
 
+A climb too slow for its wall slows to a stop on the transition and rolls
+back down it riding backwards, as Shopify's skater does. The engine keeps
+board speed along the heading and never below zero, so below 2 m/s of his own
+it swung him down the fall line at 1.5 m/s and turned him round, a kick turn
+at the top of every wall. While he climbs slower than that, the engine is
+handed its turning speed for its step and his own speed is kept and travelled
+at; when it runs out the stance turns fakie with the facing kept, as the
+engine does for a fakie drop in. A stick held up the wall through the stop is
+left out until it is let go or moved: read through a camera still coming round,
+it braked him on the wall and then carved him back up it
+(`src/shopifySkate/wallRollBack.ts`).
+
+On foot, Shopify's freestanding rails are bars, as the main game's drawn rails
+are: run at one, or hop into one below its top, and he vaults it with a hand
+on it. A rail with a ledge, seat, box or wall top within 0.25 m of its line is
+a grind edge and keeps the older rules, and on the board every rail does.
+Shopify's collider for a freestanding rail, its tube and posts, lets him
+through while he vaults that rail (`src/shopifySkate/railBars.ts`).
+
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
 order of its unmirrored source, so its faces arrive inside out. Rapier does
@@ -329,7 +356,9 @@ Shopify sounds its board from its controller, which BoneMan drives on foot as
 well as on the board. While no board is under him its sound system hears a
 board at rest, and a jump on foot counts as neither a pop nor a landing
 (`src/shopifySkate/boardSound.ts`). A landing on the board passes on how hard
-it was, in the park's metres a second. His own sounds, his footsteps among
+it was, in the park's metres a second. The controller hears once a step, and a
+step can hold two of BoneMan's ticks, so a touchdown from a single tick off the
+ground at a seam is neither heard nor reported. His own sounds, his footsteps among
 them, play through the main game's mixer, which follows the park's sound switch
 and the silence the park keeps while paused or hidden
 (`src/shopifySkate/ownSound.ts`).
@@ -354,7 +383,7 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `park-beach`,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `defaults`, `railhop`, `rollback`, `park-beach`,
 `park-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
 left and then up, and pulls it back, on foot on the Beach, and measures where he
 runs against the camera on the screen. The framing case measures where Shopify's
@@ -364,7 +393,11 @@ The spine case crosses the Beach plaza pool's spine and the spiral bowl's short
 one with R2 and with Cross toward the far side on screen, and on a long air with
 a front flip. The landings case holds a grab and a spin
 into a vert landing and drops him 18 m on foot. The slideback case grinds him
-up the Beach crane boom until he stalls and slides back.
+up the Beach crane boom until he stalls and slides back. The defaults case reads
+the pad as Shopify's skater plays and as BoneMan plays. The railhop case runs at
+and hops into the Beach globe plaza rail on foot, and rolls into it on the board.
+The rollback case rolls up the Beach dock corner quarter at 7 m/s and 10 m/s, and
+at 8 m/s with the stick held up it.
 The sound case runs, jumps
 and mounts on the Beach and reads what Shopify's sound system is told and what
 both mixers start. The meters case checks that a grind and a manual each report

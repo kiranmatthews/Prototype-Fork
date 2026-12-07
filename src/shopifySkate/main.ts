@@ -168,12 +168,17 @@ async function attach():Promise<void>{
     if(native?.active && !(controls.input.lookX||controls.input.lookY))native.parkCamera.pointer(dx,dy);
     return drag(dx,dy,...args);
   };
-  const sourceInput=sim.input,readPad=sourceInput.readPad.bind(sourceInput);
-  sourceInput.gamepad=()=>controls.gamepad;
+  const sourceInput=sim.input,readPad=sourceInput.readPad.bind(sourceInput),firstPad=sourceInput.gamepad.bind(sourceInput);
+  // While Shopify's own skater plays, the pad is read exactly as the original
+  // game reads it: its first connected pad, Jump on every face and shoulder
+  // button but Triangle, push and brake past half the stick, its own deadzone.
+  // BoneMan's pad claim, deadzone and PS4 layout apply only while he plays.
+  sourceInput.gamepad=()=>native?.active?controls.gamepad:firstPad();
   sourceInput.readPad=(...args:any[])=>{
-    const result=readPad(...args),pad=controls.gamepad;
-    // Shopify originally treats several face buttons as Jump. Cross now owns
-    // Jump exclusively, matching BoneMan, and both modes share its deadzone.
+    const result=readPad(...args);
+    if(!native?.active)return result;
+    const pad=controls.gamepad;
+    // Cross owns Jump exclusively, matching BoneMan, with his deadzone.
     result.padJump=Boolean(pad&&controls.input.jumpHeld);
     if(pad){
       const input=controls.input;
