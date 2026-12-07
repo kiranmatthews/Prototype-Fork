@@ -7,9 +7,10 @@ import { inputPrompts } from '../inputPrompts';
 import { createInputGlyph } from '../inputPromptUI';
 import { silverSecondaryLabel } from '../secondaryText';
 import { DialoguePerformance } from './performance';
+import { STORM_TAKES, type StormTake } from './takes';
 
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
-const takeRevision = '?take=rusty-rails-v1';
+const takeRevision = '?take=rusty-rails-v2';
 
 async function readJson(name: string) {
   const response = await fetch(base + name + takeRevision);
@@ -29,14 +30,18 @@ interface CutsceneContext {
   binding: RigBinding;
   idle?: AnimationClip;
   volume: number;
+  take: StormTake;
+  compare: boolean;
+  onTake(take: StormTake): void;
   onFinish(restart: boolean): void;
 }
 
-export function startStormCutscene({player, scene, camera, binding, idle, volume, onFinish}: CutsceneContext): StormCutscene {
+export function startStormCutscene({player, scene, camera, binding, idle, volume, take, compare, onTake, onFinish}: CutsceneContext): StormCutscene {
   const initial = {position: camera.position.clone(), rotation: camera.quaternion.clone(), fov: camera.fov, near: camera.near};
   const root = document.createElement('section');
   root.className = 'storm-dialogue-ui';
   root.setAttribute('aria-label', 'Storm dialogue');
+  root.dataset.take = take;
   const caption = document.createElement('div');
   caption.className = 'world-map-action storm-subtitle';
   caption.setAttribute('role', 'status');
@@ -55,6 +60,30 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   const skip = button('cutsceneSkip', 'Skip', () => close());
   play.hidden = true;
   root.append(caption, buttons);
+  const takeName = document.createElement('div');
+  const reviewActions: Array<[InputAction, () => void]> = [
+    ['left', () => changeTake(-1)], ['right', () => changeTake(1)], ['restart', replay],
+  ];
+  if (compare) {
+    const picker = document.createElement('div');
+    picker.className = 'storm-take-picker';
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', 'Compare dialogue performances');
+    takeName.className = 'world-map-action';
+    takeName.setAttribute('aria-live', 'polite');
+    for (const [action, run] of reviewActions) {
+      const control = document.createElement('button');
+      control.type = 'button'; control.className = 'world-map-action';
+      control.setAttribute('aria-label', action === 'left' ? 'Previous take' : action === 'right' ? 'Next take' : 'Replay take');
+      control.append(createInputGlyph(action, action === 'left' ? '‹' : action === 'right' ? '›' : undefined));
+      if (action === 'restart') control.append(silverSecondaryLabel('Replay', false));
+      control.onclick = run;
+      picker.append(control);
+      if (action === 'left') picker.append(takeName);
+    }
+    root.append(picker);
+    labelTake();
+  }
   document.body.append(root);
   document.body.classList.add('storm-dialogue-active');
 
@@ -76,8 +105,27 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   let closed = false, ready = false, lastText = '', timePainted = -1;
   let skipDown = actionButtonDown(inputPrompts.gamepad, 'cutsceneSkip');
   let confirmDown = actionButtonDown(inputPrompts.gamepad, 'confirm');
+  const reviewHeld = reviewActions.map(([action]) => actionButtonDown(inputPrompts.gamepad, action));
   let sample: ((t: number) => void) | undefined;
   let cleanupFace: (() => void) | undefined;
+  function labelTake() {
+    const selected = STORM_TAKES.find(entry => entry.id === take)!;
+    takeName.replaceChildren(silverSecondaryLabel(selected.label, false));
+    root.dataset.take = take;
+  }
+  function changeTake(direction: number) {
+    if (!ready || closed) return;
+    const index = STORM_TAKES.findIndex(entry => entry.id === take);
+    take = STORM_TAKES[(index + direction + STORM_TAKES.length) % STORM_TAKES.length].id;
+    labelTake(); onTake(take);
+    sample?.(voice.currentTime);
+  }
+  function replay() {
+    if (!ready || closed) return;
+    voice.currentTime = 0;
+    sample?.(0);
+    void playVoice();
+  }
   function text(value: string) {
     if (lastText === value) return;
     lastText = value;
@@ -93,6 +141,13 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     }
   }
   function keyDown(event: KeyboardEvent) {
+    const reviewAction = compare && reviewActions.find(([action]) => event.code === INPUT_BINDINGS[action].key);
+    if (reviewAction) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (!event.repeat) reviewAction[1]();
+      return;
+    }
+    if (compare && event.code === 'Enter' && document.activeElement?.closest('.storm-take-picker')) return;
     if (event.code !== INPUT_BINDINGS.cutsceneSkip.key && event.code !== INPUT_BINDINGS.confirm.key) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (event.repeat) return;
@@ -129,22 +184,25 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   text('Loading dialogue…');
 
   async function prepare() {
-    const [face, acting, cues] = await Promise.all([player.loadStormHead(), readJson('performance.json'), readJson('dialogue.json')]);
+    const choices = STORM_TAKES.filter(entry => compare || entry.id === take || entry.id === 'audio');
+    const [face, tracks, cues] = await Promise.all([player.loadStormHead(),
+      Promise.all(choices.map(entry => readJson(entry.file))), readJson('dialogue.json')]);
     if (closed) return;
-    const performance = new DialoguePerformance(acting, cues);
+    const performances = new Map(choices.map((entry, i) => [entry.id, new DialoguePerformance(tracks[i], cues)]));
     const subtitles: Array<{start: number; end: number; text: string}> = cues.subtitles;
     const motion = createProceduralMotionContext();
     const restEar = new THREE.Vector3();
     const currentEar = new THREE.Vector3();
     const earOffset = new THREE.Vector3();
     const readEar = (target: THREE.Vector3) => neck.worldToLocal(face.root.localToWorld(target.copy(face.earMidpoint)));
-    const poseBody = (time: number) => {
+    const poseBody = (time: number, performance?: DialoguePerformance) => {
       if (idle) {
         const pose = sampleComposedClip(idle, clipTimeAt(idle, time), motion);
         binding.applyPose(pose, {resetUnspecified: true, strict: false});
-        player.applyAnimationDeformations(pose.scalars);
+        player.applyAnimationDeformations(performance?.bodyDeformations(time, pose.scalars) ?? pose.scalars);
       } else {
         binding.resetPose();
+        player.applyAnimationDeformations(performance?.bodyDeformations(time, {}) ?? {});
       }
     };
     // The two ear bases define the pivot in the fitted, resting head. Store
@@ -152,21 +210,24 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     poseBody(0);
     player.syncCharacterAppearance();
     readEar(restEar);
-    sample = time => {
-      poseBody(time);
+    for (const performance of performances.values()) performance.bindBody(binding);
+    const poseTake = (time: number, id: StormTake = take) => {
+      const performance = performances.get(id)!;
+      poseBody(time, performance);
       performance.sample(time);
       chest.quaternion.multiply(performance.chestRotation);
       headBone.quaternion.multiply(performance.rotation);
       face.apply(performance.weights);
-      player.syncCharacterAppearance();
+      player.syncCharacterAppearance(id === 'avatar' ? {upperArmRestAngleWeight: 0} : undefined);
       readEar(currentEar);
       headBone.position.add(earOffset.subVectors(restEar, currentEar));
       headBone.updateWorldMatrix(true, true);
       text(subtitles.find(line => time >= line.start && time < line.end)?.text ?? '');
     };
     cleanupFace = () => face.apply({});
-    sample(0);
-    // Keep the opening composition while Storm turns through the line.
+    sample = poseTake;
+    // Frame every take from the original performance's opening pose.
+    poseTake(0, 'audio');
     const bounds = face.bounds.clone().applyMatrix4(face.root.matrixWorld);
     const height = bounds.max.y - bounds.min.y;
     const center = bounds.getCenter(new THREE.Vector3());
@@ -177,6 +238,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     camera.position.copy(center).addScaledVector(direction, fit / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
     camera.lookAt(center); camera.updateProjectionMatrix();
     key.position.copy(camera.position).add(new THREE.Vector3(-.6, 1, 0));
+    if (take !== 'audio') poseTake(0);
     ready = true;
     void playVoice();
   }
@@ -194,6 +256,11 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
       if (north && !skipDown) { close(); return; }
       if (south && !confirmDown && !play.hidden) void playVoice();
       skipDown = north; confirmDown = south;
+      if (compare) reviewActions.forEach(([action, run], i) => {
+        const down = actionButtonDown(pad, action);
+        if (down && !reviewHeld[i]) run();
+        reviewHeld[i] = down;
+      });
       if (sample && timePainted !== voice.currentTime) {
         timePainted = voice.currentTime;
         sample(timePainted);

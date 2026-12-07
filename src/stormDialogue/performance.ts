@@ -1,4 +1,6 @@
-import { MathUtils, Quaternion } from 'three';
+import { MathUtils, Quaternion, type Object3D } from 'three';
+import type { RigBinding } from '../animation';
+import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 
 interface ActingTrack {
   channels: string[];
@@ -6,6 +8,8 @@ interface ActingTrack {
   weights: number[][];
   rotations: number[][];
   chestRotations?: number[][];
+  bodyRotations?: Record<string, number[][]>;
+  bodyAccents?: {torso: number[]; left: number[]; right: number[]};
   tracked?: boolean[];
 }
 interface Cue { start: number; end: number; value: string; strength?: number }
@@ -27,6 +31,8 @@ export class DialoguePerformance {
   readonly chestRotation = new Quaternion();
   private readonly nextRotation = new Quaternion();
   private readonly cueTimes: number[];
+  private readonly body: Array<{joint: Object3D; keys: number[][]; mountInverse?: Quaternion}> = [];
+  private readonly elasticity = characterElasticityAmplitudes('storm-avatar');
 
   constructor(private readonly acting: ActingTrack, private readonly speech: MouthTrack) {
     if (!acting.times.length || acting.weights.length !== acting.times.length ||
@@ -40,6 +46,30 @@ export class DialoguePerformance {
     for (const shape of 'ABCDEFGH') this.weights['viseme_' + shape] = 0;
   }
 
+  bodyDeformations(time: number, idle: Record<string, number>): Record<string, number> {
+    const {times, bodyAccents} = this.acting;
+    if (!bodyAccents) return idle;
+    const a = sampleIndex(times, time), b = Math.min(a + 1, times.length - 1);
+    const mix = a === b ? 0 : MathUtils.clamp((time-times[a])/(times[b]-times[a]), 0, 1);
+    const result = {...idle};
+    for (const [control, part] of ELASTIC_LENGTH_CONTROLS) {
+      if (part > 2) continue;
+      const values = part === 0 ? bodyAccents.torso : control.includes('.left.') ? bodyAccents.left : bodyAccents.right;
+      result[control] = (idle[control] ?? 1) * (1 + this.elasticity[part] * MathUtils.lerp(values[a], values[b], mix));
+    }
+    return result;
+  }
+
+  bindBody(binding: RigBinding): void {
+    for (const [name, keys] of Object.entries(this.acting.bodyRotations ?? {})) {
+      const palm = name.startsWith('palm');
+      const joint = binding.getJoint(palm ? name.replace('palm', 'wrist') : name);
+      if (!joint || keys.length !== this.acting.times.length) throw new Error('Invalid Storm body track ' + name);
+      const mount = palm ? joint.getObjectByName('hand-rest-orientation-' + name.slice(4).toLowerCase()) : undefined;
+      this.body.push({joint, keys, mountInverse: mount?.quaternion.clone().invert()});
+    }
+  }
+
   sample(time: number): void {
     const {times, weights, channels, rotations, chestRotations, tracked} = this.acting;
     const a = sampleIndex(times, time), b = Math.min(a + 1, times.length - 1);
@@ -49,6 +79,10 @@ export class DialoguePerformance {
     }
     this.rotation.fromArray(rotations[a]).slerp(this.nextRotation.fromArray(rotations[b]), mix);
     if (chestRotations) this.chestRotation.fromArray(chestRotations[a]).slerp(this.nextRotation.fromArray(chestRotations[b]), mix);
+    for (const {joint, keys, mountInverse} of this.body) {
+      joint.quaternion.fromArray(keys[a]).slerp(this.nextRotation.fromArray(keys[b]), mix);
+      if (mountInverse) joint.quaternion.multiply(mountInverse);
+    }
     // Keep the speaker's acting and gaze. The dialogue cues own the lip
     // contacts and most of the aperture, so a closed M/B/P stays closed.
     const mouthClose = this.weights.mouthClose || 0;
@@ -79,6 +113,9 @@ export class DialoguePerformance {
     if (other && other.value !== 'X') this.weights['viseme_' + other.value] += (other.strength ?? fallback) * blend;
     const seal = this.weights.viseme_A;
     this.weights.jawOpen *= 1 - seal;
+    for (const name of ['mouthPucker','mouthFunnel','mouthUpperUpLeft','mouthUpperUpRight','mouthLowerDownLeft','mouthLowerDownRight']) {
+      if (name in this.weights) this.weights[name] *= 1 - seal;
+    }
     // A grin stays in the cheeks and eyes while the lips seal for M/B/P or
     // round forward for OO. Restore the complete acting pose in quiet beats.
     const cornerFreedom = 1 - Math.max(seal, this.weights.viseme_F * .8, this.weights.viseme_E * .5);

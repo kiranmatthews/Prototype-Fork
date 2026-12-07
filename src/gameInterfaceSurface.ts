@@ -11,7 +11,7 @@ import type { BossPresentation } from './boss/presentation';
 
 // The black transition curtain is compositor-owned. Copying it into this
 // texture froze its opacity whenever the world stopped rendering.
-const INK = ".storm-dialogue-ui, .world-map-ui, .tc-zone, .tc-look, .tc-pause, .game-cartoon-cursor, .input-glyph, .input-prompt-row, .competition-host";
+const INK = ".storm-dialogue-ui, .storm-replay-ui, .world-map-ui, .tc-zone, .tc-look, .tc-pause, .game-cartoon-cursor, .input-glyph, .input-prompt-row, .competition-host";
 
 // Include only semantic nodes whose ink the painters below actually read.
 // Layout/style values are sampled every rendered frame: CSS transitions and
@@ -182,7 +182,7 @@ export class GameInterfaceSurface {
     ctx.restore();
   }
   private paintMap(ctx: CanvasRenderingContext2D): void {
-    const root = document.querySelector(".storm-dialogue-ui") ?? document.querySelector(".world-map-ui");
+    const root = document.querySelector(".storm-dialogue-ui, .storm-replay-ui:not([hidden])") ?? document.querySelector(".world-map-ui");
     if (!this.visible(root)) return;
     const islandName = root.querySelector<HTMLElement>(".world-map-island-name");
     if (this.visible(islandName)) this.text(ctx, islandName, undefined, 4);
@@ -203,6 +203,7 @@ export class GameInterfaceSurface {
       if (this.visible(label)) {
         const { rect: r, style } = this.measure(label);
         ctx.save();
+        if (root.classList.contains('storm-replay-ui')) ctx.globalAlpha *= Number(this.measure(root).style.opacity);
         if (button.matches(":hover")) ctx.filter = "brightness(1.2)";
         paintSilverSecondaryText(ctx,label.firstChild?.textContent ?? "",r.x,r.y,parseFloat(style.fontSize));
         ctx.restore();

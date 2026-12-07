@@ -38,6 +38,8 @@ import { CompetitionPresentation, type CompetitionAction } from "./competition/p
 // fixed-step game loop.
 
 import * as THREE from "three";
+import { StormReplayHint } from './stormDialogue/replayHint';
+import { DEFAULT_STORM_TAKE, stormTake, type StormTake } from './stormDialogue/takes';
 import { installSkyProjection } from "./skyProjection";
 import { CloudPathPass } from "./cloudPathPass";
 import {DesertHeatMirage} from './desertHeatMirage';
@@ -3185,7 +3187,15 @@ function whenEditorLoaded(action: () => void): void {
 let characterLab: import('./characterLab').CharacterLabHandle | null = null;
 let stormCutscene: import('./stormDialogue/main').StormCutscene | null = null;
 let stormCutsceneOpening = false;
-async function openStormDialogue(): Promise<void> {
+let lastStormLevel: typeof level | null = null;
+let lastStormTake: StormTake = DEFAULT_STORM_TAKE;
+let lastStormCompare = false;
+let stormReplayHint: StormReplayHint | undefined;
+function replayStormDialogue(): void {
+  if (lastStormLevel === level) void openStormDialogue(lastStormTake, lastStormCompare);
+  else if (current.id === 'beachfront') void openStormDialogue();
+}
+async function openStormDialogue(take: StormTake = DEFAULT_STORM_TAKE, compare = false): Promise<void> {
   if (stormCutscene || stormCutsceneOpening || animationStudio || level.isCampaignMap || current.id === 'warproom') return;
   stormCutsceneOpening = true;
   try {
@@ -3195,8 +3205,13 @@ async function openStormDialogue(): Promise<void> {
     characterLab?.close();
     if (paused) resumeFromPause();
     input.consumeEdges(true);
+    lastStormLevel = level;
+    lastStormTake = take;
+    lastStormCompare = compare;
+    stormReplayHint?.update(0, null, player.pos, false);
     stormCutscene = startStormCutscene({
       player, scene, camera, binding: playerAnimationBinding,
+      take, compare, onTake: selected => { lastStormTake = selected; },
       idle: playerAnimationDocument.clips.find(clip => clip.id === 'player.idle'),
       volume: gameAudioOptions.sfxVolume,
       onFinish(restart) {
@@ -3233,6 +3248,7 @@ async function openCharacterLabTool(): Promise<void> {
       player,
       rigRoot: rig.root,
       openDialogue: level.isCampaignMap || current.id === 'warproom' ? undefined : () => void openStormDialogue(),
+      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,
@@ -4628,6 +4644,11 @@ function advanceFrame(nowMs: number): void {
   renderer.info.reset();
   const rawDt = clock.getDelta();
   const dt = launchReview ? (launchReview.rate === 0 ? launchReview.advance : Math.min(rawDt, .1)*launchReview.rate) : Math.min(rawDt, 0.1);
+  const replayAvailable = (current.id === 'beachfront' || lastStormLevel === level) && !!level.startWarpPosition &&
+    !stormCutscene && !stormCutsceneOpening && !characterLab && !animationStudio && !editor.active && !paused &&
+    !gameFlow.blocksGameplay && !loadingVortex.active && !bonusArrival &&
+    player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished';
+  if (!replayAvailable) stormReplayHint?.update(0, null, player.pos, false);
   // The worker owns loading pixels even while this thread parses assets or
   // warms the destination. Avoid rendering a second hidden vortex/CRT graph.
   if (loadingVortex.active && gameFlow.loadingPhase !== 'reveal') {
@@ -4664,6 +4685,14 @@ function advanceFrame(nowMs: number): void {
     return;
   }
   input.update();
+  if (replayAvailable) {
+    stormReplayHint ??= new StormReplayHint(replayStormDialogue);
+    if (stormReplayHint.update(dt, level.startWarpPosition, player.pos, input.grindPressed)) {
+      input.consumeEdges(true);
+      replayStormDialogue();
+      return;
+    }
+  }
   skateRace.attach(level,current.id);
   countryClubCarts.attach(level,current.id);
   countryClubCarts.setVisible(!editor.active);
@@ -5201,7 +5230,8 @@ async function prepareStartupPresentation(): Promise<void> {
   gameFlow.setStartupLoading(false);
   recordPresentationStage('startup:ready');
   finishStartup();
-  if (playtestRequested && playtestParams.get('cutscene') === 'storm') await openStormDialogue();
+  if (playtestRequested && playtestParams.get('cutscene') === 'storm')
+    await openStormDialogue(stormTake(playtestParams.get('take')), playtestParams.has('compare'));
   else await openLinkedTool();
   startGameUpdateChecks();
 }
