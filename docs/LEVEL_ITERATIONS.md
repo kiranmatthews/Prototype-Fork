@@ -16195,3 +16195,9 @@ The crush, body fall and lid spin use three CC0 field recordings, 60,317 bytes o
 ## 2026-12-07 · Trashcan contact and stacked damage
 
 About 10 minutes to the first verified playable follow-up. The can is 60% larger in all three dimensions. Its collision follows the dented shell, loose lid and board nose. Successive hits leave creases in the same mesh, a body slam presses even a sideways can into a roughly 15 cm sheet, and a spin throws that sheet or the intact can. The phone playtest preserves damage between actions until Reset.
+
+## 2026-12-07 · Bone Yard rail vault
+
+About 11 minutes to the first successful crossings on foot and on the board. Both Bone Yard crossbars had been marked as trip hazards. The 0.62 m left crossbar now uses the original hand-planted vault. The rider takes the deck in hand during a mounted crossing and lands back on it. The right clothesline now sits at 1.18 m, above vault height and within reach of the default rider.
+
+The rail regression now drives both approaches through Bone Yard’s actual layout and checks the right-lane wipeout at 15 m/s.
