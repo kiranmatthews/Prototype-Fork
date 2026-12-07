@@ -16,3 +16,9 @@ decoded mono audio and adds 0.80 seconds of silence at each end. The facial
 and upper-body acting was authored for this take. Mouth cues follow the
 phonemes of the supplied performance. The two original ear-base landmarks
 define the head's pivot on Bone Man.
+
+The project owner also supplied a Kling performance of Storm and an
+ElevenLabs / HeyGen grown-avatar performance of the same line. The Kling
+take retargets facial expressions and head rotation. The grown-avatar take
+also retargets the spine, chest, shoulders, arms, wrists and fingers. The
+game contains the derived animation tracks and plays the shared recording.

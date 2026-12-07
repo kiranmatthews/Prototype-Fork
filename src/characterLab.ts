@@ -23,6 +23,7 @@ export interface CharacterLabContext {
   rigRoot: THREE.Object3D;
   onClose(): void;
   openDialogue?: () => void;
+  compareDialogue?: () => void;
 }
 
 export interface CharacterLabDiagnostics {
@@ -343,6 +344,11 @@ class CharacterLab implements CharacterLabHandle {
       dialogue.type = 'button';
       dialogue.onclick = this.ctx.openDialogue;
       headStyles.appendChild(dialogue);
+      if (this.ctx.compareDialogue) {
+        const compare = element('button', 'clab-button', 'Compare takes');
+        compare.type = 'button'; compare.onclick = this.ctx.compareDialogue;
+        headStyles.appendChild(compare);
+      }
     }
     const credits = element('a', 'clab-note', 'Cutscene credits');
     credits.href = import.meta.env.BASE_URL + 'characters/storm-head/NOTICE.txt';

@@ -4,8 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="data:,">
-    <meta http-equiv="refresh" content="0;url=./?playtest&amp;level=beachfront&amp;cutscene=storm">
     <title>Storm dialogue · Bone Man</title>
+    <script>
+      const options = new URLSearchParams(location.search);
+      const game = new URL('./?playtest&level=beachfront&cutscene=storm', location.href);
+      if (options.has('compare') || options.has('take')) game.searchParams.set('compare', '1');
+      if (options.has('take')) game.searchParams.set('take', options.get('take'));
+      location.replace(game.href);
+    </script>
   </head>
   <body><a href="./?playtest&amp;level=beachfront&amp;cutscene=storm">Play Storm’s dialogue in Beachside Run</a></body>
 </html>

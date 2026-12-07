@@ -288,4 +288,4 @@ are original to this project.
 
 ## Storm dialogue cutscene
 
-Storm Rig (CC) Blender Foundation | studio.blender.org. The head and portrait are adapted from Storm v1.1 under CC BY 4.0. The project owner supplied the *Rusty Rails* dialogue and ElevenLabs voice recording. The facial and upper-body animation was authored for the line. [Sources, licences and adaptations](public/characters/storm-head/NOTICE.txt)
+Storm Rig (CC) Blender Foundation | studio.blender.org. The head and portrait are adapted from Storm v1.1 under CC BY 4.0. The project owner supplied the *Rusty Rails* dialogue, ElevenLabs voice recording and both performance references. The audio-only take has original acting. The two alternatives use motion retargeted from Kling and ElevenLabs / HeyGen. [Sources, licences and adaptations](public/characters/storm-head/NOTICE.txt)

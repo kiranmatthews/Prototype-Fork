@@ -16192,6 +16192,12 @@ About 11 minutes from receiving the recording to seeing Storm perform it in Beac
 
 The head turns about the midpoint of the two ear-base bones on Storm’s Blender rig. At MAX/native in Chrome, the midpoint held its position in the rider’s neck frame through all 277 displayed poses. The facial shapes left the rendered ear vertices in place while the chin moved through the spoken line. Both quiet beats held the smile. Skip and natural completion returned the player to the entrance of the same level.
 
+## 2026-12-07 · Rusty Rails performance comparison and pad replay
+
+About nine minutes from receiving both reference videos to the first three native in-game takes. Switching among Audio only, Kling and ElevenLabs avatar holds the voice, captions, audio position and camera. The grown avatar’s bilateral lift, alternating reaches, forward lean and cross-chest sweep drive Bone Man’s spine, shoulders, elbows, wrists and fingers. A small outward adjustment clears his larger head. Segment stretch follows the reaches and settles as the arms come down. All three takes retain the ear pivot and the smiling beats.
+
+About 11 minutes from the replay request to verifying the prompt on the Beachside Run start pad. The bottom hint uses the map lettering and north-face prompt artwork. Chrome at MAX/native verified replay with keyboard and controller, a visible fade on walking off, returning to the pad and repeating the selected take. Holding Triangle after Skip left the player at the level entrance until the next press.
+
 ## 2026-12-07 · Crushable trashcan
 
 About 19 minutes from the brief to the first playable impact in Bone Yard. A 4,716-triangle galvanized can sits to the right of the starting lane, clear of the time-trial watch. A side strike dents the near wall, a landing folds the body down farther, and both send the loose lid spinning. The level editor exposes the prop's scale and yaw.
