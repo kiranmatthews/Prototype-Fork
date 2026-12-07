@@ -16200,6 +16200,8 @@ About 11 minutes from the replay request to verifying the prompt on the Beachsid
 
 The original camera angle and close-up framing were restored for all three takes in about a minute. The opening pose of the audio-only performance sets the shot for campaign playback, direct links and pad replays.
 
+About seven minutes from the smoothing request to playing the revised ElevenLabs / HeyGen take in Beachside Run. It now opens the level. The wrists ease into and out of view where the reference loses finger tracking. Centered smoothing on the head and upper body keeps the forward lean on “shred” at 6.47 seconds. The largest elbow rotation over a 1/30-second interval fell from 41° to 8°. The joint track plays at 60 Hz with the original close-up, speech timing and smiling pauses.
+
 ## 2026-12-07 · Crushable trashcan
 
 About 19 minutes from the brief to the first playable impact in Bone Yard. A 4,716-triangle galvanized can sits to the right of the starting lane, clear of the time-trial watch. A side strike dents the near wall, a landing folds the body down farther, and both send the loose lid spinning. The level editor exposes the prop's scale and yaw.

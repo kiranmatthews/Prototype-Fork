@@ -5,7 +5,8 @@ export const STORM_TAKES = [
 ] as const;
 
 export type StormTake = typeof STORM_TAKES[number]['id'];
+export const DEFAULT_STORM_TAKE: StormTake = 'avatar';
 
 export function stormTake(value: string | null): StormTake {
-  return STORM_TAKES.find(take => take.id === value)?.id ?? 'audio';
+  return STORM_TAKES.find(take => take.id === value)?.id ?? DEFAULT_STORM_TAKE;
 }

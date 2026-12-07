@@ -114,7 +114,7 @@ try {
     const p = window.__game.player, face = await p.loadStormHead();
     const audio = document.querySelector('.storm-dialogue-ui audio');
     const takeAsset = path => fetch(new URL(path + new URL(audio.currentSrc).search, audio.currentSrc)).then(r => r.json());
-    const [acting, speech] = await Promise.all([takeAsset('performance.json'), takeAsset('dialogue.json')]);
+    const [acting, speech] = await Promise.all([takeAsset('performance-avatar.json'), takeAsset('dialogue.json')]);
     const skin = face.root.getObjectByName('Storm-head'), neck = p.riderRef.getObjectByName('neck');
     const ears = ['Storm-ear-L', 'Storm-ear-R'].map(name => face.root.getObjectByName(name));
     const v = p.pos.clone(), positions = skin.geometry.attributes.position;
@@ -228,6 +228,7 @@ try {
     if (await select.count()) await select.click();
   }
   await start.waitFor({state: 'visible', timeout: 180000});
+  assert.equal(await root.getAttribute('data-take'), 'avatar', 'the campaign intro uses the ElevenLabs performance');
   await page.keyboard.press('Escape');
   await atStart('beachfront');
   const replayPad = await checkPad(page, root, start, atStart);

@@ -10,7 +10,7 @@ import { DialoguePerformance } from './performance';
 import { STORM_TAKES, type StormTake } from './takes';
 
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
-const takeRevision = '?take=rusty-rails-v1';
+const takeRevision = '?take=rusty-rails-v2';
 
 async function readJson(name: string) {
   const response = await fetch(base + name + takeRevision);

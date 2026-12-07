@@ -23,9 +23,11 @@ python tools/storm-head/author_rusty_rails.py /path/to/recording.mp3 /path/to/rh
 
 ### Compare performances
 
-Open `storm-dialogue.html?compare` or choose **Compare takes** in Character Lab. Left and right switch the performance at the current word. Replay restarts the voice. Direct links also accept `?take=audio`, `?take=kling` and `?take=avatar`. All three use the original Beachside Run close-up. The campaign opens with the audio-only performance. On the Beachside Run start pad, **Replay cutscene** repeats the last selected take. The north face button or E activates the hint, which fades on leaving the pad.
+Open `storm-dialogue.html?compare` or choose **Compare takes** in Character Lab. Left and right switch the performance at the current word. Replay restarts the voice. Direct links also accept `?take=audio`, `?take=kling` and `?take=avatar`. All three use the original Beachside Run close-up. Beachside Run opens with the smoothed ElevenLabs / HeyGen performance. On the start pad, **Replay cutscene** repeats the last selected take. The north face button or E activates the hint, which fades on leaving the pad.
 
 The owner supplied both synchronized reference videos. Eight speech windows from each video correlated above 0.99 with the original audio at the same timestamps. Video time zero maps to the end of the game's 0.80-second leading pad. The face tracker found Storm in all 247 Kling frames and the grown avatar in all 188 ElevenLabs / HeyGen frames. The grown avatar's torso and arms were tracked through all 188 frames. Detailed hand landmarks were available for 53 left-hand and 27 right-hand frames. Where the portrait cuts off a hand, the retargeter uses the visible arm motion, the pose tracker’s palm estimate and a relaxed wrist as it drops out of view. The three takes share the recording, lip contacts, caption times, ear pivot and smiling bookends.
+
+The grown-avatar take eases between finger tracking and the arm estimate as each hand enters or leaves the portrait. The baker smooths the head, gaze, torso and arms around their recorded timestamps, then samples the joint rotations at 60 Hz. The recording still drives lip contacts and blinks at their original times.
 
 Run the face capture on each source with PyAV, SciPy and MediaPipe 0.10.21. The body capture uses the full holistic model bundled with MediaPipe. [Face Landmarker model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
 

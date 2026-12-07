@@ -39,7 +39,7 @@ import { CompetitionPresentation, type CompetitionAction } from "./competition/p
 
 import * as THREE from "three";
 import { StormReplayHint } from './stormDialogue/replayHint';
-import { stormTake, type StormTake } from './stormDialogue/takes';
+import { DEFAULT_STORM_TAKE, stormTake, type StormTake } from './stormDialogue/takes';
 import { installSkyProjection } from "./skyProjection";
 import { CloudPathPass } from "./cloudPathPass";
 import {DesertHeatMirage} from './desertHeatMirage';
@@ -3188,14 +3188,14 @@ let characterLab: import('./characterLab').CharacterLabHandle | null = null;
 let stormCutscene: import('./stormDialogue/main').StormCutscene | null = null;
 let stormCutsceneOpening = false;
 let lastStormLevel: typeof level | null = null;
-let lastStormTake: StormTake = 'audio';
+let lastStormTake: StormTake = DEFAULT_STORM_TAKE;
 let lastStormCompare = false;
 let stormReplayHint: StormReplayHint | undefined;
 function replayStormDialogue(): void {
   if (lastStormLevel === level) void openStormDialogue(lastStormTake, lastStormCompare);
   else if (current.id === 'beachfront') void openStormDialogue();
 }
-async function openStormDialogue(take: StormTake = 'audio', compare = false): Promise<void> {
+async function openStormDialogue(take: StormTake = DEFAULT_STORM_TAKE, compare = false): Promise<void> {
   if (stormCutscene || stormCutsceneOpening || animationStudio || level.isCampaignMap || current.id === 'warproom') return;
   stormCutsceneOpening = true;
   try {
@@ -3248,7 +3248,7 @@ async function openCharacterLabTool(): Promise<void> {
       player,
       rigRoot: rig.root,
       openDialogue: level.isCampaignMap || current.id === 'warproom' ? undefined : () => void openStormDialogue(),
-      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : 'audio', true),
+      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,

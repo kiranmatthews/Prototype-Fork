@@ -57,7 +57,7 @@ export async function checkComparison(page, url, root, start, atStart) {
   await page.evaluate(async () => {window.stormTestVoice=false;await window.__game.openCharacterLab();});
   await page.getByRole('button',{name:'Compare takes'}).click();
   await start.waitFor({state:'visible'});
-  assert.equal(await root.getAttribute('data-take'),'audio');
+  assert.equal(await root.getAttribute('data-take'),'avatar');
   await page.keyboard.press('Escape');
   await atStart('beachfront');
   const link=new URL(url);link.searchParams.set('take','avatar');
