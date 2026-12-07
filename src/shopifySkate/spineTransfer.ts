@@ -27,12 +27,14 @@ interface Partner { at: THREE.Vector3; inward: THREE.Vector3; coping: Coping }
 
 /** Spine transfers for BoneMan, in Shopify's style.
  *
- * The engine transfers from a vert air only where its own probes find the far
- * wall within 0.9 of his metres of the coping. The Beach's spines sit 0.54 m
- * and 1.02 m apart, so a transfer never came, and R2, the touch pad's
- * Transfer button, did nothing in the air. Shopify's skater finds a spine as a
- * second coping close behind the lip facing the other way, and goes over the
- * top nose first; on a long air it front flips over it.
+ * The engine looks for the far transition 1.2 of his metres past the coping,
+ * 0.75 park metres, facing away and at least 0.45 m below the lip. On the
+ * Beach's plaza pool spine, copings 1.02 m apart, that point is still on the
+ * deck between them; behind the spiral bowl's 0.54 m spines it is the bowl's
+ * flat floor. So a transfer never came, and R2, the touch pad's Transfer
+ * button, did nothing in the air. Shopify's skater finds a spine as a second
+ * coping close behind the lip facing the other way, and goes over the top
+ * nose first; on a long air it front flips over it.
  *
  * Here a spine is found Shopify's way. In vert air R2, or Cross released
  * across the spine as the engine asks, moves his hang onto the far coping, and

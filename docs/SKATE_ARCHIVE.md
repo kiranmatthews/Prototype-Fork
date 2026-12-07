@@ -233,8 +233,12 @@ a near head-on smack at 13.5 m/s or more still wipes him out
 (`src/shopifySkate/parkImpacts.ts`).
 
 A spine is found as Shopify's skater finds one: a second coping 0.25 m to 1.5 m
-behind the lip, facing the other way. The engine's own probes reach only 0.9 of
-BoneMan's metres past the coping, which none of the Beach's three spines meet.
+behind the lip, facing the other way. The engine's own probe looks for a far
+transition 1.2 of BoneMan's metres (0.75 m) past the coping. On the Beach that
+point is the deck between the plaza pool's copings, 1.02 m apart, or the flat
+floor behind the spiral bowl's two 0.54 m spines, so none of the three ever
+transferred. Those two have a steep back rather than a transition: he comes
+down it and rides off across the bowl floor.
 A transfer moves his hang onto the far coping and lets the engine's own
 transfer score it and turn him over the top, nose first; he is drawn carried
 across, and an air that gives the turn 0.6 s or more takes a front flip with it
