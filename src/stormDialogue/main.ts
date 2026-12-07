@@ -9,9 +9,10 @@ import { silverSecondaryLabel } from '../secondaryText';
 import { DialoguePerformance } from './performance';
 
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
+const takeRevision = '?take=rusty-rails-v1';
 
 async function readJson(name: string) {
-  const response = await fetch(base + name);
+  const response = await fetch(base + name + takeRevision);
   if (!response.ok) throw new Error(`Could not load ${name} (${response.status})`);
   return response.json();
 }
@@ -60,6 +61,8 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   player.setCharacterHeadStyle('storm', false);
   const rig = player.enterAnimationPreview();
   const headBone = rig.root.getObjectByName('head')!;
+  const neck = headBone.parent!;
+  const chest = rig.root.getObjectByName('chest')!;
   const board = rig.root.getObjectByName('board');
   const boardVisible = board?.visible;
   if (board) board.visible = false;
@@ -122,16 +125,20 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   document.addEventListener('visibilitychange', visibility);
   voice.onended = () => close();
   voice.onerror = () => { play.hidden = true; text('Dialogue audio unavailable'); };
-  voice.src = base + 'dialogue.wav';
+  voice.src = base + 'dialogue.wav' + takeRevision;
   text('Loading dialogue…');
 
   async function prepare() {
-    const [face, capture, cues] = await Promise.all([player.loadStormHead(), readJson('performance.json'), readJson('dialogue.json')]);
+    const [face, acting, cues] = await Promise.all([player.loadStormHead(), readJson('performance.json'), readJson('dialogue.json')]);
     if (closed) return;
-    const performance = new DialoguePerformance(capture, cues);
+    const performance = new DialoguePerformance(acting, cues);
     const subtitles: Array<{start: number; end: number; text: string}> = cues.subtitles;
     const motion = createProceduralMotionContext();
-    sample = time => {
+    const restEar = new THREE.Vector3();
+    const currentEar = new THREE.Vector3();
+    const earOffset = new THREE.Vector3();
+    const readEar = (target: THREE.Vector3) => neck.worldToLocal(face.root.localToWorld(target.copy(face.earMidpoint)));
+    const poseBody = (time: number) => {
       if (idle) {
         const pose = sampleComposedClip(idle, clipTimeAt(idle, time), motion);
         binding.applyPose(pose, {resetUnspecified: true, strict: false});
@@ -139,24 +146,27 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
       } else {
         binding.resetPose();
       }
+    };
+    // The two ear bases define the pivot in the fitted, resting head. Store
+    // it in neck space so the whole performance still follows the rider.
+    poseBody(0);
+    player.syncCharacterAppearance();
+    readEar(restEar);
+    sample = time => {
+      poseBody(time);
       performance.sample(time);
+      chest.quaternion.multiply(performance.chestRotation);
       headBone.quaternion.multiply(performance.rotation);
       face.apply(performance.weights);
       player.syncCharacterAppearance();
-      player.group.updateWorldMatrix(true, true);
-      // Leave a sliver above the central vertebra. The jaw remains free to
-      // articulate, with the floating head giving only as far as it needs to.
-      const lift = .009 - face.chinHeightIn(headBone.parent!);
-      if (lift > 0) {
-        headBone.position.y += lift;
-        headBone.updateWorldMatrix(false, true);
-      }
+      readEar(currentEar);
+      headBone.position.add(earOffset.subVectors(restEar, currentEar));
+      headBone.updateWorldMatrix(true, true);
       text(subtitles.find(line => time >= line.start && time < line.end)?.text ?? '');
     };
     cleanupFace = () => face.apply({});
     sample(0);
-    // Lock the camera to the opening composition in this level. The head can
-    // turn within the frame, just as the reference actor did.
+    // Keep the opening composition while Storm turns through the line.
     const bounds = face.bounds.clone().applyMatrix4(face.root.matrixWorld);
     const height = bounds.max.y - bounds.min.y;
     const center = bounds.getCenter(new THREE.Vector3());

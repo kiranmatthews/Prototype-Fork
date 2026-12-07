@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 let template: Promise<THREE.Group> | undefined;
 
 async function loadTemplate(): Promise<THREE.Group> {
-  const response = await fetch(import.meta.env.BASE_URL + 'characters/storm-head/head.glb.gz');
+  const response = await fetch(import.meta.env.BASE_URL + 'characters/storm-head/head.glb.gz?mount=ears-v1');
   if (!response.ok) throw new Error(`Storm head download failed (${response.status})`);
   const bytes = await response.arrayBuffer();
   const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
@@ -19,10 +19,7 @@ export class StormHead {
   readonly bounds = new THREE.Box3();
   readonly triangles: number;
   readonly lookPosition = new THREE.Vector3();
-  private chinSkin?: THREE.Mesh;
-  private readonly chinVertices: number[] = [];
-  private readonly collarSpace = new THREE.Matrix4();
-  private readonly chinPoint = new THREE.Vector3();
+  readonly earMidpoint = new THREE.Vector3();
   readonly channels = new Map<string, Array<{values: number[]; index: number}>>();
 
   constructor(readonly root: THREE.Group) {
@@ -30,6 +27,12 @@ export class StormHead {
     root.userData.characterPart = 'head-surface';
     root.userData.explodeWithParent = true;
     root.updateMatrixWorld(true);
+    const leftEar = root.getObjectByName('Storm-ear-L');
+    const rightEar = root.getObjectByName('Storm-ear-R');
+    if (!leftEar || !rightEar) throw new Error('Storm head is missing its ear-base sockets.');
+    leftEar.getWorldPosition(this.earMidpoint);
+    this.earMidpoint.lerp(rightEar.getWorldPosition(new THREE.Vector3()), .5);
+    root.worldToLocal(this.earMidpoint);
     let triangles = 0;
     const eyes = new THREE.Box3();
     root.traverse(node => {
@@ -40,15 +43,6 @@ export class StormHead {
       // Use the neutral fit for wearables. glTF morph envelopes include poses
       // that can never be active together, including opposing gaze directions.
       const box = new THREE.Box3().setFromBufferAttribute(node.geometry.attributes.position);
-      if (node.name === 'Storm-head') {
-        this.chinSkin = node;
-        const positions = node.geometry.attributes.position;
-        const chinTop = box.min.y + (box.max.y - box.min.y) * .025;
-        const halfWidth = (box.max.x - box.min.x) * .14;
-        for (let i = 0; i < positions.count; i++) {
-          if (positions.getY(i) <= chinTop && Math.abs(positions.getX(i)) < halfWidth) this.chinVertices.push(i);
-        }
-      }
       box.applyMatrix4(node.matrixWorld);
       this.bounds.union(box);
       if (node.name.startsWith('Storm-eye_dots')) eyes.union(box);
@@ -60,19 +54,6 @@ export class StormHead {
     });
     this.triangles = triangles;
     eyes.getCenter(this.lookPosition);
-  }
-
-  /** Lowest animated point on the underside of the chin in neck-joint space. */
-  chinHeightIn(neck: THREE.Object3D): number {
-    const skin = this.chinSkin;
-    if (!skin) return Infinity;
-    this.collarSpace.copy(neck.matrixWorld).invert().multiply(skin.matrixWorld);
-    let lowest = Infinity;
-    for (const vertex of this.chinVertices) {
-      skin.getVertexPosition(vertex, this.chinPoint).applyMatrix4(this.collarSpace);
-      lowest = Math.min(lowest, this.chinPoint.y);
-    }
-    return lowest;
   }
 
   apply(weights: Readonly<Record<string, number>>): void {

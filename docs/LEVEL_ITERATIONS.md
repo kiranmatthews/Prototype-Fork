@@ -16186,6 +16186,12 @@ Beachside Run opens with a 3.75-second performance from *Tears of Steel*. The au
 
 The skull-size and clearance revision took about ten minutes from the sizing request to the verified fit. With its hair included, Storm matches the original skull on all three mounted axes. Across all 90 frames of the take, the central jaw stayed 1.4–3.2% of head height above the top vertebra. The resting pose and the open vowel both show a narrow gap.
 
+## 2026-12-07 · Storm’s Rusty Rails dialogue
+
+About 11 minutes from receiving the recording to seeing Storm perform it in Beachside Run. The supplied ElevenLabs take plays for 9.23 seconds with 0.80 seconds of added silence at either end. Storm opens with an asymmetric grin, glances down on the cup line, then turns toward the rails and settles back into a smile. The audio clock drives 74 lip cues, the hand-keyed acting and six live subtitle cues.
+
+The head turns about the midpoint of the two ear-base bones on Storm’s Blender rig. At MAX/native in Chrome, the midpoint held its position in the rider’s neck frame through all 277 displayed poses. The facial shapes left the rendered ear vertices in place while the chin moved through the spoken line. Both quiet beats held the smile. Skip and natural completion returned the player to the entrance of the same level.
+
 ## 2026-12-07 · Crushable trashcan
 
 About 19 minutes from the brief to the first playable impact in Bone Yard. A 4,716-triangle galvanized can sits to the right of the starting lane, clear of the time-trial watch. A side strike dents the near wall, a landing folds the body down farther, and both send the loose lid spinning. The level editor exposes the prop's scale and yaw.

@@ -75,10 +75,10 @@ try {
   await start.click();
   await page.waitForFunction(() => {
     const audio = document.querySelector('.storm-dialogue-ui audio');
-    if (audio?.currentTime >= 1.12) { audio.pause(); return true; }
+    if (audio?.currentTime >= 1.25) { audio.pause(); return true; }
     return false;
   });
-  await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'And I just want to be');
+  await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'Alright dudes,');
   const proof = await page.evaluate(async () => {
     const g = window.__game, head = g.player.riderRef.getObjectByName('storm-head-surface');
     const map = document.querySelector('.world-map-ui .world-map-action strong');
@@ -109,50 +109,80 @@ try {
   assert.ok(proof.facialMeshes.length >= 4);
   assert.deepEqual(proof.captionFont, proof.mapFont);
   assert.ok(proof.bottom >= 0 && proof.bottom < 110);
-  const clearance = await page.evaluate(async () => {
-    const p = window.__game.player;
-    const {times} = await (await fetch(new URL('characters/storm-head/performance.json', document.baseURI))).json();
-    const skin = p.riderRef.getObjectByName('Storm-head');
-    const torso = p.riderRef.getObjectByName('meshy-torso-surface');
-    const neck = p.riderRef.getObjectByName('neck');
+  const performanceCheck = await page.evaluate(async () => {
+    const p = window.__game.player, face = await p.loadStormHead();
     const audio = document.querySelector('.storm-dialogue-ui audio');
-    const vertex = p.pos.clone(), matrix = neck.matrixWorld.clone(), inverse = matrix.clone();
-    const candidates = [];
-    const positions = skin.geometry.attributes.position;
+    const takeAsset = path => fetch(new URL(path + new URL(audio.currentSrc).search, audio.currentSrc)).then(r => r.json());
+    const [acting, speech] = await Promise.all([takeAsset('performance.json'), takeAsset('dialogue.json')]);
+    const skin = face.root.getObjectByName('Storm-head'), neck = p.riderRef.getObjectByName('neck');
+    const ears = ['Storm-ear-L', 'Storm-ear-R'].map(name => face.root.getObjectByName(name));
+    const v = p.pos.clone(), positions = skin.geometry.attributes.position;
+    const earVertices = ears.map(ear => {
+      const point = skin.worldToLocal(ear.getWorldPosition(v.clone()));
+      let nearest = -1, distance = Infinity;
+      for (let i = 0; i < positions.count; i++) {
+        const d = v.fromBufferAttribute(positions, i).distanceToSquared(point);
+        if (d < distance) { nearest = i; distance = d; }
+      }
+      return nearest;
+    });
+    let chin = 0, bottom = Infinity;
     for (let i = 0; i < positions.count; i++) {
-      if (Math.abs(positions.getX(i)) < .07 && positions.getY(i) < .09) candidates.push(i);
+      v.fromBufferAttribute(positions, i);
+      if (Math.abs(v.x) < .04 && v.z > 0 && v.y < bottom) { chin = i; bottom = v.y; }
     }
-    let minimum = Infinity, maximum = -Infinity;
-    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
-    for (const t of times) {
+    const pivot = () => neck.worldToLocal(ears[0].getWorldPosition(v.clone()).lerp(ears[1].getWorldPosition(v), .5));
+    const rest = pivot();
+    const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const shown = new Set(), smile = [], quiet = [];
+    let pivotDrift = 0, renderedEarDrift = 0, minChin = Infinity, maxChin = -Infinity;
+    const meshPoint = v.clone();
+    for (const t of acting.times.slice(0, -1)) {
       audio.currentTime = t;
-      await frame();
-      await frame();
-      inverse.copy(neck.matrixWorld).invert();
-      matrix.copy(inverse).multiply(skin.matrixWorld);
-      let chin = Infinity, vertebra = -Infinity;
-      for (const i of candidates) {
-        skin.getVertexPosition(i, vertex).applyMatrix4(matrix);
-        if (Math.abs(vertex.x) < .07) chin = Math.min(chin, vertex.y);
+      await frames();
+      pivotDrift = Math.max(pivotDrift, pivot().distanceTo(rest));
+      for (const i of earVertices) {
+        const drift = skin.getVertexPosition(i, meshPoint).distanceTo(v.fromBufferAttribute(positions, i));
+        renderedEarDrift = Math.max(renderedEarDrift, drift);
       }
-      matrix.copy(inverse).multiply(torso.matrixWorld);
-      for (let i = 0; i < torso.geometry.attributes.position.count; i++) {
-        torso.getVertexPosition(i, vertex).applyMatrix4(matrix);
-        if (Math.abs(vertex.x) < .07) vertebra = Math.max(vertebra, vertex.y);
+      const y = skin.getVertexPosition(chin, v).y;
+      minChin = Math.min(minChin, y); maxChin = Math.max(maxChin, y);
+      const caption = document.querySelector('.storm-subtitle strong')?.firstChild?.textContent || '';
+      if (caption) shown.add(caption);
+      if (t < .55 || t > audio.duration - .52) {
+        smile.push(skin.morphTargetInfluences[skin.morphTargetDictionary.Face_Smile]);
+        const speaking = 'ABCDEFGH'.split('').some(k => skin.morphTargetInfluences[skin.morphTargetDictionary['viseme_' + k]] > .001);
+        quiet.push(!speaking && caption === '');
       }
-      minimum = Math.min(minimum, chin - vertebra);
-      maximum = Math.max(maximum, chin - vertebra);
     }
-    return {frames: times.length, minimum, maximum};
+    // Articulate a single jaw shape while the head pose and body are held.
+    face.apply({viseme_A: 1});
+    const closedChin = skin.getVertexPosition(chin, v.clone());
+    const closedEars = earVertices.map(i => skin.getVertexPosition(i, v.clone()));
+    face.apply({viseme_D: 1});
+    const jawTravel = closedChin.y - skin.getVertexPosition(chin, v).y;
+    const earsDuringJaw = Math.max(...earVertices.map((i, n) => skin.getVertexPosition(i, v).distanceTo(closedEars[n])));
+    return {frames: acting.times.length - 1, duration: audio.duration, pivotDrift, renderedEarDrift, earsDuringJaw,
+      jawTravel, performedChinTravel: maxChin - minChin, quietBookends: quiet.every(Boolean),
+      minimumBookendSmile: Math.min(...smile), captions: [...shown], speechStart: speech.metadata.speechStart,
+      speechEnd: speech.metadata.speechEnd};
   });
-  assert.ok(clearance.minimum > .003 && clearance.maximum < .026, JSON.stringify(clearance));
-  await page.evaluate(() => { document.querySelector('.storm-dialogue-ui audio').currentTime = 2.25; });
-  await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'awesome in space.');
+  assert.ok(performanceCheck.pivotDrift < .00001, JSON.stringify(performanceCheck));
+  assert.ok(performanceCheck.renderedEarDrift < .003 && performanceCheck.earsDuringJaw < .0005, JSON.stringify(performanceCheck));
+  assert.ok(performanceCheck.jawTravel > .018 && performanceCheck.performedChinTravel > .012, JSON.stringify(performanceCheck));
+  assert.ok(performanceCheck.quietBookends && performanceCheck.minimumBookendSmile > .6);
+  assert.ok(performanceCheck.speechStart >= .8 && performanceCheck.duration - performanceCheck.speechEnd >= .8);
+  assert.equal(performanceCheck.captions.join(' '), "Alright dudes, time to slurp back a hot cup of mama June's hot boilene and shred these rusty rails");
+  await page.evaluate(() => { document.querySelector('.storm-dialogue-ui audio').currentTime = 6.74; });
+  await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'and shred these');
   for (const [family, glyph] of [['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)', 'Triangle'],
       ['DualSense Wireless Controller', 'Triangle'], ['Xbox Wireless Controller', 'Y'],
       ['Nintendo Switch Pro Controller', 'X'], ['Steam Deck Controller', 'Y'], ['DualSense Wireless Controller', 'Triangle']]) {
     await page.evaluate(id => { window.stormTestPad = id; }, family);
-    await page.waitForFunction(label => document.querySelector('[data-input-action="cutsceneSkip"]')?.getAttribute('aria-label') === label, glyph);
+    await page.waitForFunction(label => {
+      const host = document.querySelector('[data-input-action="cutsceneSkip"]'), img = host?.querySelector('img');
+      return host?.getAttribute('aria-label') === label && img?.complete && img.naturalWidth > 0;
+    }, glyph);
   }
   if (process.env.STORM_CAPTURE) await page.screenshot({path: process.env.STORM_CAPTURE});
   await page.keyboard.press('Escape');
@@ -200,7 +230,7 @@ try {
   await page.keyboard.press('Escape');
   await atStart('beachfront');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({level, checkpointDistance: checkpoint, clearance, ...proof,
+  console.log(JSON.stringify({level, checkpointDistance: checkpoint, performanceCheck, ...proof,
     exits: ['keyboard', 'north button after checkpoint', 'natural end', 'on-screen Skip', 'Carlisle Coast', 'campaign level select']}));
 } finally {
   await browser.close();
