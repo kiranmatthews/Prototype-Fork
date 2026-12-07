@@ -144,6 +144,13 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
       face.apply(performance.weights);
       player.syncCharacterAppearance();
       player.group.updateWorldMatrix(true, true);
+      // Leave a sliver above the central vertebra. The jaw remains free to
+      // articulate, with the floating head giving only as far as it needs to.
+      const lift = .009 - face.chinHeightIn(headBone.parent!);
+      if (lift > 0) {
+        headBone.position.y += lift;
+        headBone.updateWorldMatrix(false, true);
+      }
       text(subtitles.find(line => time >= line.start && time < line.end)?.text ?? '');
     };
     cleanupFace = () => face.apply({});

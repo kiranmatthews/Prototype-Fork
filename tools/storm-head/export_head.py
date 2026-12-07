@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import bpy
+from mathutils import Matrix
 import numpy as np
 
 PARTS = (
@@ -253,6 +254,39 @@ for action in sorted((a for a in bpy.data.actions if a.name.startswith("Face_") 
     rig.pose.apply_pose_from_action(action, evaluation_time=1)
     sample(action.name)
 
+def fit_to_bone_man(objects):
+    # Match the visible rest vertices. The intentionally unused neck and dental
+    # vertices still have source indices for sampling morphs, but never render.
+    visible = []
+    for obj, positions in objects.values():
+        indices = np.fromiter((loop.vertex_index for loop in obj.data.loops), dtype=int)
+        visible.append(positions[np.unique(indices)])
+    surface = np.concatenate(visible)
+    low, high = surface.min(axis=0), surface.max(axis=0)
+
+    reference = Path(__file__).resolve().parents[2] / "public/characters/meshy-head/provenance.json"
+    mapping = json.loads(reference.read_text())["runtimeMapping"]
+    bounds = mapping["runtimeBounds"]
+    skull_min = np.array(bounds["min"]) * mapping["restScale"]
+    skull_max = np.array(bounds["max"]) * mapping["restScale"]
+    # Convert Three.js X/Y/Z to Blender X/-Z/Y and undo the two heads'
+    # independent Character Lab width/depth controls in the shared mount.
+    ratio = np.array([1.18 / 1.04, 1.30 / 1.06, 1.0])
+    target_size = (skull_max - skull_min)[[0, 2, 1]] * ratio
+    target_low = np.array([skull_min[0], -skull_max[2], skull_min[1]]) * ratio
+    target_low[1] += (.105 - .045) / (1.64 * 1.06)  # match the skull's fore-aft centre
+    target_low[2] += .008  # narrow neutral gap above the top vertebra
+    scale = target_size / (high - low)
+    transform = np.eye(4)
+    transform[:3, :3] = np.diag(scale)
+    transform[:3, 3] = target_low - low * scale
+    matrix = Matrix(transform.tolist())
+    for obj, _ in objects.values():
+        obj.data.transform(matrix, shape_keys=True)
+        obj.data.update()
+
+
+fit_to_bone_man(baked)
 bpy.ops.object.select_all(action="DESELECT")
 for obj, _ in baked.values():
     obj.select_set(True)

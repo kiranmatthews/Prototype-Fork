@@ -79,24 +79,73 @@ try {
     return false;
   });
   await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'And I just want to be');
-  const proof = await page.evaluate(() => {
+  const proof = await page.evaluate(async () => {
     const g = window.__game, head = g.player.riderRef.getObjectByName('storm-head-surface');
     const map = document.querySelector('.world-map-ui .world-map-action strong');
     const caption = document.querySelector('.storm-subtitle strong');
     const fonts = element => { const s = getComputedStyle(element); return [s.fontFamily, s.fontWeight, s.fontSize, s.lineHeight]; };
+    const p = g.player, face = await p.loadStormHead();
+    const skull = p.riderRef.getObjectByName('meshy-head-surface');
+    const mountedSize = (bounds, profile, scale) => {
+      const v = bounds.getSize(p.pos.clone()).multiplyScalar(profile.headSize);
+      if (scale) v.multiply(scale);
+      return [v.x * profile.headWidth, v.y, v.z * profile.headDepth];
+    };
+    const stormSize = mountedSize(face.bounds, p.characterHeadProfiles.storm);
+    const skullSize = mountedSize(skull.geometry.boundingBox, p.characterHeadProfiles.skull, skull.scale);
     const facialMeshes = [];
     head.traverse(mesh => { if (mesh.morphTargetInfluences?.some(w => w > .02)) facialMeshes.push(mesh.name); });
-    return {mount: head.parent.name, triangles: g.player.stormHeadTriangles, facialMeshes, captionFont: fonts(caption),
+    return {stamp: document.querySelector('.hud-build')?.textContent, stormSize, skullSize, mount: head.parent.name, triangles: g.player.stormHeadTriangles, facialMeshes, captionFont: fonts(caption),
       mapFont: fonts(map), bottom: innerHeight - caption.getBoundingClientRect().bottom, resolution: g.renderQualitySettings.regularResolution,
       framebuffer: [g.renderer.domElement.width, g.renderer.domElement.height]};
   });
   assert.equal(proof.resolution, 'max');
   assert.deepEqual(proof.framebuffer, [1440, 900]);
+  assert.ok(proof.stamp.includes('Codex/sol fork'));
+  assert.ok(proof.stormSize.every((n, i) => Math.abs(n - proof.skullSize[i]) < .00001),
+    'the complete neutral silhouette must match the canonical skull on each axis');
   assert.equal(proof.mount, 'head-presentation');
   assert.equal(proof.triangles, 28266);
   assert.ok(proof.facialMeshes.length >= 4);
   assert.deepEqual(proof.captionFont, proof.mapFont);
   assert.ok(proof.bottom >= 0 && proof.bottom < 110);
+  const clearance = await page.evaluate(async () => {
+    const p = window.__game.player;
+    const {times} = await (await fetch(new URL('characters/storm-head/performance.json', document.baseURI))).json();
+    const skin = p.riderRef.getObjectByName('Storm-head');
+    const torso = p.riderRef.getObjectByName('meshy-torso-surface');
+    const neck = p.riderRef.getObjectByName('neck');
+    const audio = document.querySelector('.storm-dialogue-ui audio');
+    const vertex = p.pos.clone(), matrix = neck.matrixWorld.clone(), inverse = matrix.clone();
+    const candidates = [];
+    const positions = skin.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      if (Math.abs(positions.getX(i)) < .07 && positions.getY(i) < .09) candidates.push(i);
+    }
+    let minimum = Infinity, maximum = -Infinity;
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    for (const t of times) {
+      audio.currentTime = t;
+      await frame();
+      await frame();
+      inverse.copy(neck.matrixWorld).invert();
+      matrix.copy(inverse).multiply(skin.matrixWorld);
+      let chin = Infinity, vertebra = -Infinity;
+      for (const i of candidates) {
+        skin.getVertexPosition(i, vertex).applyMatrix4(matrix);
+        if (Math.abs(vertex.x) < .07) chin = Math.min(chin, vertex.y);
+      }
+      matrix.copy(inverse).multiply(torso.matrixWorld);
+      for (let i = 0; i < torso.geometry.attributes.position.count; i++) {
+        torso.getVertexPosition(i, vertex).applyMatrix4(matrix);
+        if (Math.abs(vertex.x) < .07) vertebra = Math.max(vertebra, vertex.y);
+      }
+      minimum = Math.min(minimum, chin - vertebra);
+      maximum = Math.max(maximum, chin - vertebra);
+    }
+    return {frames: times.length, minimum, maximum};
+  });
+  assert.ok(clearance.minimum > .003 && clearance.maximum < .026, JSON.stringify(clearance));
   await page.evaluate(() => { document.querySelector('.storm-dialogue-ui audio').currentTime = 2.25; });
   await page.waitForFunction(() => document.querySelector('.storm-subtitle strong')?.firstChild?.textContent === 'awesome in space.');
   for (const [family, glyph] of [['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)', 'Triangle'],
@@ -151,7 +200,7 @@ try {
   await page.keyboard.press('Escape');
   await atStart('beachfront');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({level, checkpointDistance: checkpoint, ...proof,
+  console.log(JSON.stringify({level, checkpointDistance: checkpoint, clearance, ...proof,
     exits: ['keyboard', 'north button after checkpoint', 'natural end', 'on-screen Skip', 'Carlisle Coast', 'campaign level select']}));
 } finally {
   await browser.close();

@@ -4,7 +4,7 @@ Enter Beachside Run from the campaign map or open `storm-dialogue.html` to start
 
 ## Character
 
-The exporter was run with Blender 5.2 and the supplied Storm v1.1 file, SHA-256 `4e8982c789d7608ba46b05a01bb8fef38193c760cd42d33f74457e0ff89b4872`. It evaluates the existing facial rig and its correctives on the animation mesh. The eight speech poses, 33 tracking poses and seven authored expressions share the same vertices. The jaw rim follows the original rig during speech. Its new underside closes the opening left by removing the neck.
+The exporter was run with Blender 5.2 and the supplied Storm v1.1 file, SHA-256 `4e8982c789d7608ba46b05a01bb8fef38193c760cd42d33f74457e0ff89b4872`. It evaluates the existing facial rig and its correctives on the animation mesh. The eight speech poses, 33 tracking poses and seven authored expressions share the same vertices. The exporter seals the underside and fits the complete neutral silhouette, including the hair, to the height, width and depth of Bone Man’s skull. It reads the original skull bounds from its provenance file and accounts for each head’s Character Lab proportions. During speech the jaw follows the facial rig and the head rises only enough to clear the top vertebra.
 
 ```sh
 blender --background --disable-autoexec storm_v1.1.blend --python-exit-code 1 \

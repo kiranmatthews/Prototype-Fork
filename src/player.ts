@@ -3951,7 +3951,15 @@ export class Player {
     if (active && !this.stormHeadRequest) void this.loadStormHead().catch(() => {});
     this.meshyHead.mesh.visible = !(active && this.stormHead);
     if (this.stormHead) this.stormHead.root.visible = active;
-    if (this.headLookSocket) this.headLookSocket.position.set(0, active ? .106 : MESHY_HEAD_EYE_CENTER_Y, active ? .106 : .19);
+    if (this.headLookSocket && this.headVisualCenter) {
+      if (active && this.stormHead) {
+        this.headLookSocket.position.copy(this.stormHead.lookPosition);
+        this.stormHead.bounds.getCenter(this.headVisualCenter.position);
+      } else {
+        this.headLookSocket.position.set(0, MESHY_HEAD_EYE_CENTER_Y, .19);
+        this.headVisualCenter.position.set(0, MESHY_HEAD_VISUAL_CENTER_Y, 0);
+      }
+    }
   }
 
   private syncCharacterTailVisibility(): void {

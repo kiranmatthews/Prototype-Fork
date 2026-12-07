@@ -16180,9 +16180,11 @@ Published when the merge was asked for, about two and a half hours after the req
 
 ## 2026-12-07 · Storm dialogue on Bone Man
 
-About 35 minutes from the brief to the first verified speaking take in the game. The neckless version followed about five minutes later. Storm’s jaw sits on Bone Man’s head joint, with a sealed underside that follows the animated jaw. The 28,266-triangle head has 48 morph targets and also works during ordinary play.
+About 35 minutes from the brief to the first verified speaking take in the game. The neckless version followed about five minutes later. Storm’s head uses Bone Man’s head joint, with a sealed underside that follows the animated jaw. The 28,266-triangle head has 48 morph targets and also works during ordinary play.
 
 Beachside Run opens with a 3.75-second performance from *Tears of Steel*. The audio clock drives the mouth, face, head turn and two live subtitle cues. Subtitles and Skip use the map’s bottom-hint lettering and existing input artwork. Character Lab can replay the take in another playable scene. At MAX/native in Chrome, Skip after a checkpoint 98.68 metres from the Beachside entrance restored the authored start. Keyboard, controller input, the on-screen button and natural completion all returned control. The same test covered Carlisle Coast and the normal campaign Level Select entrance. [Asset credits](../public/characters/storm-head/NOTICE.txt)
+
+The skull-size and clearance revision took about ten minutes from the sizing request to the verified fit. With its hair included, Storm matches the original skull on all three mounted axes. Across all 90 frames of the take, the central jaw stayed 1.4–3.2% of head height above the top vertebra. The resting pose and the open vowel both show a narrow gap.
 
 ## 2026-12-07 · Crushable trashcan
 
