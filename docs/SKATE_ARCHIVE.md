@@ -36,7 +36,8 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Left stick / D-pad | Move |
 | Right stick | Look around with the selected skater's camera |
 | Cross / Space | Hold to charge, release to jump; fresh tap in foot air double-jumps |
-| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake / airborne grab |
+| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake and dismount / airborne grab |
+| L2 / I | On board: smooth brake to a stop while staying mounted on the board |
 | Square / F | BoneMan flip / spin |
 | Triangle / E | Grind, stall square-on at a lip, or catch a wallride while facing the wall in the air |
 | R2 / T | BoneMan transfer / revert; exit a lip onto its deck |
@@ -57,14 +58,18 @@ The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
 balance meter. BoneMan starts on foot, with his main-game running, charged and
 double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
-Hold Cross plus a direction to mount the board; brake with Circle or L2 until
-he steps off. A fresh Cross press/release during an ordinary ollie performs
+Hold Cross plus a direction to mount the board; hold L2 (or I) to brake smoothly
+to a stop while staying mounted on the board, or hold Circle to brake and dismount.
+A fresh Cross press/release during an ordinary ollie performs
 Abandon Ship. A vert launch counts as the first release. As in the Side Pipe
 Lab, a second fresh release with the stick over the lip, or straight up,
 crosses a spine or clears the lip onto what lies beyond it; nothing crosses
-by itself. A neutral second release keeps the vert arc, and a third fresh
-release abandons the board. On foot, push into a block, box or platform too
-high to step onto and he clambers up it.
+by itself, and BoneMan's board and body pitch smoothly into the landing surface
+from live trajectory projection. A neutral second release keeps the vert arc,
+and a third fresh release abandons the board. Automatic grabs are removed; user-initiated
+grabs remain available during airtime. On foot, push into a block, box or platform too
+high to step onto and he clambers up it (`player.box-clamber` for low/mid boxes up to
+1.08 m, `player.vert-climb` for taller ledges up to 1.9 m).
 On a wallride, a quick Cross release gives the standard wallie. Holding Cross
 before release adds lift while carrying speed along the wall. Cross just before
 or after an airborne impact plants the board or kicks off on foot. Alternate
@@ -540,18 +545,20 @@ releases at it with the stick at rest, and neither crosses. It then makes the
 release with the stick over the lip on screen or up, early, at the top and
 late, across the plaza spine and the spiral bowl's short one; he lands past
 the far coping and rides away, no step moving him a fifth of a metre, his
-heading come round smoothly to face down the far wall and his stance kept. At
+heading and board tilt come round smoothly via live landing projection to meet
+the far wall and his stance kept. At
 a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
-below, the release takes him out over the lip, facing out. The airturn case airs out of the dock corner
-quarter plain, with a grab, spinning early and spinning late, and up the
-plaza pool wall 15 degrees off its fall line. The attitude case ollies on the plaza and throws
-him up off it and from 12.5 m over it. The brake case presses the pad's L2,
-then rolls on the plaza with it held and not, ollies with it and the stick
-held, and has the ground fall away under him as it brakes him with the stick
-held. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
-box 0.87 m high, a platform 1.05 m and a ledge 1.77 m high, letting go on the
-way up, holds on at one, and pushes into a pink grind box with a step on its
-top just behind and a mall bench, which have no room for him to stand. The landings case holds a grab and a spin
+below, the release takes him out over the lip, facing out and lining up with
+the landing surface. The airturn case airs out of the dock corner
+quarter plain (verifying zero automatic grabs), with a user-initiated grab, spinning early and spinning late, and up the
+plaza pool wall 15 degrees off its fall line (smoothly aligning along the curved-wall landing parabola). The attitude case ollies on the plaza and throws
+him up off it and from 12.5 m over it. The brake case tests analog and full L2 plus keyboard `I`,
+rolls on the plaza with L2 held (stopping smoothly while staying mounted on the board) vs Circle (dismounting),
+ollies and rolls off an edge with L2 and the stick held without starting any grab, and records/replays an L2 brake
+run deterministically through `ParkTakes`. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
+box 0.46 m high, a pink grind box 0.87 m high and a platform 1.05 m high (all using `player.box-clamber`), plus a
+mall bench 1.26 m high and a ledge 1.77 m high (using `player.vert-climb`), letting go on the way up, holding on at
+one, and refusing a tall unbroken wall (>1.9 m). The landings case holds a grab and a spin
 into a vert landing and drops him 18 m on foot. The slideback case grinds him
 up the Beach crane boom until he stalls and slides back. The defaults case reads
 the pad as Shopify's skater plays and as BoneMan plays. The railhop case runs at

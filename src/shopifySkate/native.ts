@@ -28,6 +28,7 @@ import {WalkFrame} from './walkFrame';
 import {claimBoardPlant} from './boardPlant';
 import {installParkImpacts} from './parkImpacts';
 import {SpineTransfers} from './spineTransfer';
+import {AirProjector} from './airProjection';
 import {settleBoardLanding} from './landingAssist';
 import {GrindSlideBack} from './grindSlideBack';
 import {standRailsFree, RailHops} from './railBars';
@@ -44,27 +45,44 @@ const worldPoint = (p: {x:number;y:number;z:number}) => new THREE.Vector3(p.x,p.
 const riderPoint = (p: {x:number;y:number;z:number}) => worldPoint(p).multiplyScalar(PARK_SCALE);
 interface ImportedCollider {collider:any;mesh:THREE.Mesh;moving:boolean;parts:THREE.Mesh[]}
 const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.toFixed(3)).join(',')).join(';');
-/** L2 brakes the board as Circle does. The engine brakes a board on the
- * ground while Grab is held; L2 is its inventory button, which BoneMan has
- * no use for here. It is handed the engine as Grab for the step only while
- * he rolls on the ground, and the engine's grab is held off for that step:
- * the step he rolls off a lip or a kicker in, or loses the ground at a seam,
- * still has it, and with the stick held it started a grab, scored, that a
- * seam's touchdown the next tick bailed. Returns whether it was handed, for
- * the caller to let go after the step with `releaseBoardBrake`. */
-function boardBrake(player: unknown, input: Input): boolean {
+/** Saved state while L2 brakes BoneMan's board on the ground without dismounting or grabbing. */
+interface BoardBrakeState {
+  mode: 'rolling' | 'stopped';
+  prevBlocked: boolean;
+  prevOBreak: boolean;
+  prevMoveY: number;
+}
+/** L2 brakes BoneMan smoothly to a stop ON the board without triggering Circle's
+ * air grab or Circle's 0.35 s at-rest dismount. Circle (`○`) retains brake-and-dismount. */
+function boardBrake(player: unknown, input: Input): BoardBrakeState | null {
   const p = player as any;
-  if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return false;
-  if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing) return false;
+  if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
+  if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing || p.dropInPerch) return null;
+  if (Math.abs(p.speed) <= .15) {
+    // Already at rest on the board: keep him mounted in Shopify's foot-down Stand Idle
+    // instead of feeding `grabHeld` into `stepParkBoardStanding`'s 0.35 s dismount.
+    const prevMoveY = input.moveY;
+    input.moveY = 0;
+    p.speed = 0;
+    p.brakeT = 0;
+    return {mode: 'stopped', prevBlocked: !!p.grabBlockedUntilRelease, prevOBreak: !!p.oBrakeHold, prevMoveY};
+  }
+  const prevBlocked = !!p.grabBlockedUntilRelease;
+  const prevOBreak = !!p.oBrakeHold;
   input.grabHeld = true;
   p.grabBlockedUntilRelease = true;
-  return true;
+  return {mode: 'rolling', prevBlocked, prevOBreak, prevMoveY: input.moveY};
 }
-/** Let go of the brake handed for a step: Grab itself was not held, which
- * the engine reads as letting go of any hold on its grab. */
-function releaseBoardBrake(player: unknown, input: Input): void {
+/** Restore input and grab-guard state after the L2 brake step. */
+function releaseBoardBrake(player: unknown, input: Input, state: BoardBrakeState): void {
+  const p = player as any;
+  if (state.mode === 'stopped') {
+    input.moveY = state.prevMoveY;
+    return;
+  }
   input.grabHeld = false;
-  (player as any).grabBlockedUntilRelease = false;
+  p.grabBlockedUntilRelease = state.prevBlocked;
+  if (!state.prevOBreak) p.oBrakeHold = false;
 }
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
 // actual transition assets, not their adjacent handrails, fences or boosters.
@@ -227,14 +245,23 @@ export class BoneManRuntime {
     this.player.animationRig.root.userData.vertexColourCharacter=true;
     this.player.endlessDeaths = false;
     installParkImpacts(this.player);
-    this.spine = new SpineTransfers(this.player); this.spine.install();
+    const projector = new AirProjector();
+    const sea = (x: number, z: number) => {
+      const y = this.host.sea?.(x * RIDER_SCALE, -z * RIDER_SCALE);
+      return typeof y === 'number' && Number.isFinite(y) ? y * PARK_SCALE : null;
+    };
+    this.spine = new SpineTransfers(this.player, projector); this.spine.install();
     this.slideBack = new GrindSlideBack(this.player);
     this.rollBack = new WallRollBack(this.player);
     this.railHops = new RailHops(this.player);
-    this.airTurn = new AirTurn(this.player, this.spine);
+    this.airTurn = new AirTurn(this.player, this.spine, () => this.level, projector);
     this.spine.onFly = () => this.airTurn.flyBegan();
-    this.airAttitude = new AirAttitude(this.player, () => this.level); this.airAttitude.install();
-    // (after the line-up's hook: the turn's runs last before the engine's facing)
+    this.airAttitude = new AirAttitude(this.player, () => this.level, projector, {
+      crossingActive: () => this.spine.crossingActive,
+      yawOwned: () => this.airTurn.active,
+      sea,
+    }); this.airAttitude.install();
+    // (after the spine tilt and air attitude hooks: the turn's runs last before the engine's facing)
     this.airTurn.install();
     this.clamber = new BoxClambers(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
@@ -654,7 +681,7 @@ export class BoneManRuntime {
       this.player.step(CONST.fixedStep,input,this.level);
       this.airTurn.afterStep();
       this.clamber.afterStep(input,this.walkFrame.forward);
-      if(l2Brake)releaseBoardBrake(this.player,input);
+      if(l2Brake)releaseBoardBrake(this.player,input,l2Brake);
       this.railHops.afterStep();
       this.rollBack.afterStep();
       this.slideBack.afterStep();

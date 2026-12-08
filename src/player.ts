@@ -149,6 +149,7 @@ import type { ParkWallFace } from './parkSurfaceIndex';
 import type { SolidQuery } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
+import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
 import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SECONDS, RAIL_VAULT_OVER_AT, RAIL_VAULT_DOWN_AT, RAIL_VAULT_MOMENTS, RAIL_VAULT_ELASTIC_BEATS } from './animation/railVault';
 import { VERT_RUN_UP, VertWall, VertRunPlan, emptyVertRunFrame, throughKeys, type VertRunFrame, type VertRunBeat, type WallPoint } from './vertRunUp';
 import { RopeSwingBody } from './animation/ropeSwingBody';
@@ -393,6 +394,7 @@ export type PlayerAnimationClipHint =
   | 'player.fall'
   | 'player.roll-land'
   | 'player.vert-climb'
+  | 'player.box-clamber'
   | 'player.vert-leap'
   | 'player.vert-miss'
   | 'player.rail-vault'
@@ -2049,6 +2051,8 @@ export class Player {
   private readonly vertAirMotion = new VertAirMotion();
   private vertAirVariant = 0;
   private vertAirOwned = false;
+  /** Optional signed turn lead (-1..1) fed by skatepark aerial turnaround so the head spots the landing. */
+  airTurnLead = 0;
   // Where the follow camera is AIMING (XZ-projected, unit), fed by main every
   // frame. The lip stall projects its tip axis onto this so the balance meter
   // and the stick axis that fights it match what's on screen.
@@ -3136,7 +3140,9 @@ export class Player {
     }
     if (this.state === 'hang' && this.ledgePhase === 'vert' && this.vertRun) {
       const outcome = this.vertRun.plan.outcome;
-      return outcome === 'climb' ? VERT_RUN_CLIP_IDS.climb : outcome === 'grab' ? VERT_RUN_CLIP_IDS.leap : VERT_RUN_CLIP_IDS.miss;
+      return outcome === 'climb'
+        ? (this.vertRun.plan.boxLow ? BOX_CLAMBER_CLIP_ID : VERT_RUN_CLIP_IDS.climb)
+        : outcome === 'grab' ? VERT_RUN_CLIP_IDS.leap : VERT_RUN_CLIP_IDS.miss;
     }
     if (this.state === 'hang') return this.ledgePhase === 'climb' ? 'player.climb' : 'player.hang';
     if (this.state === 'grind') return 'player.grind';
@@ -3280,7 +3286,7 @@ export class Player {
         ? launch?.gather ?? 0 : launch?.rise ?? 0;
     } else if (clipId === ROLL_LANDING_CLIP_ID) {
       actionProgress = this.rollLandingT / this.rollLandingDuration;
-    } else if (isVertRunClip(clipId)) {
+    } else if (isVertRunClip(clipId) || clipId === BOX_CLAMBER_CLIP_ID) {
       actionProgress = this.vertRun?.frame.progress ?? 1;
     } else if (clipId === RAIL_VAULT_CLIP_ID) {
       actionProgress = this.railVaultProgress;
@@ -20286,7 +20292,12 @@ export class Player {
     return null;
   }
 
-  private beginVertRun(level: Level, scan: NonNullable<Player['vertRunScan']>, s: number, fromAir = false): boolean {
+  private beginVertRun(
+    level: Level,
+    scan: NonNullable<Player['vertRunScan']> & { boxClamber?: { landingS: number; low: boolean } },
+    s: number,
+    fromAir = false,
+  ): boolean {
     const W = scan.wall;
     // Where his pelvis is drawn right now, in the wall's plane.
     let hipS = s - 0.1, hipY = this.pos.y + 0.86;
@@ -20303,7 +20314,8 @@ export class Player {
     const basis = ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z);
     const plan = new VertRunPlan(W, { len: fromAir ? W.lenAtY(this.pos.y) : W.lenAtS(Math.min(s, W.maxS - 0.02)), hipS, hipY, velS: speed, velY: climbing,
       hangSkin: basis.skin, hangDepth: LEDGE_HANG_DEPTH, ledge: scan.ledge,
-      gripOnly: !!level.parkSurfaces && scan.ledge && W.deck < VERT_RUN_UP.landingDepth, fromAir });
+      gripOnly: !scan.boxClamber && !!level.parkSurfaces && scan.ledge && W.deck < VERT_RUN_UP.landingDepth,
+      boxClamber: scan.boxClamber, fromAir });
     if (plan.outcome === 'grab') {
       // A leap for the lip needs a lip the hang can hold: checked now, while he can still simply not go.
       this.ledgeOnVert = true;
@@ -27575,7 +27587,7 @@ export class Player {
     this.vertAirOwned = vertAirOwned;
     const vertAirPose = this.vertAirMotion.step(dt, {
       active:vertAirOwned, verticalVelocity:this.vVel, launchVelocity:this.launchVy, busy:spineMotion?.busy??0,
-      variant:this.vertAirVariant, time:this.runTime,
+      variant:this.vertAirVariant, time:this.runTime, turnLead:this.airTurnLead,
       reset:this.playerAnimationBridge.previewActive || this.worldMapBaseScale!==null ||
         this.isBailing || this.state==='dead' || this.state==='gameover',
     });

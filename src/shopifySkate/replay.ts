@@ -32,6 +32,9 @@ export interface ParkTake {
   /** Frames before which the camera had not yet drawn him since he was
    * placed: the stick was not read against the screen. */
   blind: number[];
+  /** Frames on which L2 board brake (`inventoryHeld`) was held. Optional for
+   * backwards compatibility with older v1 takes. */
+  brakes?: number[];
   /** His rider-space position after every TRAIL_EVERY-th input frame. Playback
    * compares itself with these to show where, if anywhere, it left the run. */
   trail: Array<[number, number, number, number]>;
@@ -87,7 +90,9 @@ export function isParkReplay(value: unknown): value is ParkReplayFile {
       && finite(entry[2]) && finite(entry[3]) && Math.abs(entry[2]) <= 1.5 && Math.abs(entry[3]) <= 1.5)
     && framed(take.trail, frames - 1, entry => entry.length === 4 && entry.every(finite))
     && Array.isArray(take.blind) && take.blind.length <= MAX_LIST
-    && take.blind.every((frame, i, list) => Number.isInteger(frame) && frame >= 0 && frame < frames && (i === 0 || frame > list[i - 1]));
+    && take.blind.every((frame, i, list) => Number.isInteger(frame) && frame >= 0 && frame < frames && (i === 0 || frame > list[i - 1]))
+    && (take.brakes === undefined || (Array.isArray(take.brakes) && take.brakes.length <= MAX_LIST
+      && take.brakes.every((frame, i, list) => Number.isInteger(frame) && frame >= 0 && frame < frames && (i === 0 || frame > list[i - 1]))));
 }
 
 /** The file name the main game gives a take, with the park's map in it. */
@@ -108,6 +113,7 @@ export class ParkTakes {
   private nextDirection = 0;
   private nextTrail = 0;
   private nextBlind = 0;
+  private nextBrake = 0;
   /** Playback: whether the camera had drawn him before the frame just fed. */
   cameraSeen = true;
   /** The first trail point playback missed by more than a centimetre, in park metres. */
@@ -127,7 +133,7 @@ export class ParkTakes {
   /** A fresh take, from where the runtime has just placed him. */
   start(map: string, entry: ParkEntry, moving: number): void {
     this.recorder.start(`shopify-skate:${map}`, false);
-    this.take = {v: 1, map, entry, placements: [], directions: [], blind: [], trail: [], moving};
+    this.take = {v: 1, map, entry, placements: [], directions: [], blind: [], brakes: [], trail: [], moving};
   }
 
   /** Shopify moved him mid-take; playback places him there at the same frame. */
@@ -152,6 +158,7 @@ export class ParkTakes {
     if (this.recorder.frames === frame) return; // The take has reached its length.
     this.recorded = true;
     if (!seen) this.take.blind.push(frame);
+    if (input.inventoryHeld) (this.take.brakes ??= []).push(frame);
     (['spin', 'grab'] as const).forEach((action, kind) => {
       const direction = input[`${action}Direction`];
       if (!input[`${action}Pressed`] || !direction) return;
@@ -180,6 +187,9 @@ export class ParkTakes {
     const frame = this.replayer.frame - 1;
     this.cameraSeen = take.blind[this.nextBlind] !== frame;
     if (!this.cameraSeen) this.nextBlind++;
+    const braking = take.brakes?.[this.nextBrake] === frame;
+    input.inventoryHeld = braking;
+    if (braking) this.nextBrake++;
     input.spinDirection = input.grabDirection = undefined;
     for (let next = take.directions[this.nextDirection]; next?.[0] === frame; next = take.directions[++this.nextDirection])
       input[next[1] ? 'grabDirection' : 'spinDirection'] = {x: next[2], y: next[3]};
@@ -209,7 +219,7 @@ export class ParkTakes {
     this.replayer.begin(file);
     this.playing = file.shopify;
     this.take = null;
-    this.nextPlacement = this.nextDirection = this.nextTrail = this.nextBlind = 0;
+    this.nextPlacement = this.nextDirection = this.nextTrail = this.nextBlind = this.nextBrake = 0;
     this.cameraSeen = true;
     this.divergence = null;
     this.maxDistance = 0;

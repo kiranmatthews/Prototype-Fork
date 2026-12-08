@@ -109,7 +109,7 @@ export async function checkShopifySpineTransfer(page) {
       // way the board rides, a little)
       const back = turns.slice(1, down), settle = turns.slice(down).reduce((a, t) => a + Math.abs(t), 0);
       return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3), settled,
-        landed, stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
+        landed, landErrorDeg: +(n.spine.lastLandingError * 180 / Math.PI).toFixed(1), stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
         wobble: +(back.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(back.reduce((a, t) => a + t, 0))).toFixed(2),
         sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), settle: +settle.toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
     };
@@ -204,6 +204,7 @@ export async function checkShopifyAirTurn(page) {
     assert.ok(run.landed && !run.landed.bail && !run.bail && run.board && run.stanceKept, `${name}: he lands facing down the wall, nothing relabelled, clean: ${text}`);
     assert.ok(run.settleAfter < .1, `${name}: he does not swing round on the wall after landing: ${text}`);
   }
+  assert.ok(runs.plain.grabbing === 0, 'plain vert air triggers zero automatic grabs: ' + text);
   assert.ok(runs.grab.grabbing > 10, 'the grab he asks for is his through the turned air: ' + text);
   assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && runs.spin.turnedBeforeLanding < .05 && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail,
     'a spin of his own takes the turn back out and lands as his own: ' + text);
@@ -212,7 +213,8 @@ export async function checkShopifyAirTurn(page) {
     runs.lateSpin.offDownWall < .1 && runs.lateSpin.stanceKept && runs.lateSpin.settleAfter < .1,
     'a spin of his own made late in the air lands as his own, facing down the wall, with no swing after: ' + text);
   assert.ok(runs.spin.settleAfter < .1 && runs.spin.stanceKept, 'a half turn of his own lands him riding on, with no swing after: ' + text);
-  assert.ok(runs.drift.turns === 0 && runs.drift.landed && !runs.drift.bail, 'an air drifting along the coping is left to the engine: ' + text);
+  assert.ok(runs.drift.turns === 1 && runs.drift.turnedBeforeLanding > .15 && runs.drift.landed && !runs.drift.bail && runs.drift.settleAfter < .15,
+    'an angled carve drifting along the coping still turns smoothly along its landing parabola: ' + text);
   return runs;
 }
 

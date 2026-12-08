@@ -111,6 +111,8 @@ export interface VertAirInput {
   variant:number;
   /** Seconds, for the slow drift that never repeats inside one air. */
   time:number;
+  /** Optional signed turn lead (-1..1) while smoothly turning toward the landing: spots the landing and leads the shoulders. */
+  turnLead?:number;
   reset?:boolean;
 }
 export interface VertAirArm {
@@ -256,12 +258,13 @@ export class VertAirMotion {
     const brace=smooth((fall-A.brace[0])/A.brace[1]),trailing=fall*(1-A.brace[4]*brace);
     const lean=this.lean.step(own*(-A.lean[0]*drag+A.lean[1]*trailing+.05*float*drift(21)),t);
     const bow=this.bow.step(own*(-A.bow[0]*drag+A.bow[1]*trailing+.05*float*v(11)),t);
-    const twist=this.twist.step(own*(A.twist*u+.04*float*drift(22)),t);
+    const turnLead = clamp(p.turnLead ?? 0, -1, 1);
+    const twist=this.twist.step(own*(A.twist*u+.04*float*drift(22)+.22*turnLead),t);
     const crouch=this.crouch.step(own*float*(A.crouch+.03*drift(23)),t);
     // He looks where he is going, and that is the lip well before he gets to the top.
     const along=A.look[0]*rise-A.look[1]*smooth((.25-u)/.6);
     const head=this.head.step(own*(along-A.level*(lean+bow)),t);
-    const look=this.look.step(own*.10*float*drift(24),t);
+    const look=this.look.step(own*(.10*float*drift(24)+.28*turnLead),t);
     const knee=this.knee.step(own*(A.tuck*float-A.reach*fall),t);
     const hipAlong=this.hipAlong.step(own*(-A.hips[0]*drag+A.hips[1]*fall),t);
     const hipAcross=this.hipAcross.step(own*float*(A.hips[2]+.015*drift(25)),t);

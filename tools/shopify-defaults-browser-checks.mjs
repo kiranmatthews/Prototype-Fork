@@ -70,7 +70,11 @@ export async function checkShopifyBoardBrake(page) {
   });
   await page.waitForFunction(() => shopifyBoneMan.controls.input.claimedSlot === 1, null, {timeout: 60000, polling: 100});
   await page.evaluate(() => { __testPads[1].axes.fill(0); });
-  // The pad's L2 is the controls' inventory button.
+  // The pad's L2 is the controls' inventory button (both digital press and analog squeeze).
+  await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = .5; });
+  await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === true, null, {timeout: 30000, polling: 50});
+  await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = 0; });
+  await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === false, null, {timeout: 30000, polling: 50});
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = true; b.value = 1; });
   await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === true, null, {timeout: 30000, polling: 50});
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = 0; });
@@ -104,6 +108,13 @@ export async function checkShopifyBoardBrake(page) {
       return out;
     };
     const coast = ride(false), braked = ride(true);
+    // Circle held through rest still dismounts to on-foot, unlike L2 which stays mounted.
+    roll(6);
+    input.grabHeld = true;
+    for (let i = 1; i <= 200; i++) tick();
+    input.grabHeld = false;
+    const circleDismount = {board: n.boarding, state: p.state};
+    for (let i = 0; i < 20; i++) tick();
     // An ollie with L2 and the stick held through the run-up, the pop and the air: no grab.
     roll(6); input.inventoryHeld = true; input.moveY = 1;
     for (let i = 0; i < 4; i++) tick();
@@ -125,12 +136,61 @@ export async function checkShopifyBoardBrake(page) {
     const rollOff = {aired: off, grabs: grabs - offBefore, bail: p.isBailing};
     Object.assign(input, {inventoryHeld: false, moveY: 0, moveX: 0}); for (let i = 0; i < 30; i++) tick();
     p.startGrab = startGrab;
-    return {coast, braked, ollie, rollOff};
+    // Keyboard KeyI also drives L2 brake, and ParkTakes records/replays L2 deterministically.
+    window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyI', bubbles: true}));
+    controls.update();
+    const keyIDown = controls.input.inventoryHeld;
+    window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyI', bubbles: true}));
+    controls.update();
+    const keyIUp = controls.input.inventoryHeld;
+    sim.teleported({x: S.x, y: S.y + host.bodyOffset, z: S.z, yawDeg: S.yawDeg});
+    n.frame(input, 0);
+    for (let i = 0; i < 15; i++) tick();
+    // Start a fresh take right where sim.teleported placed him on the clear Beach plaza.
+    n.enable();
+    for (let i = 0; i < 10; i++) tick();
+    // Mount board along clear Beach plaza heading (hold X+stick past skateHoldTime=0.55 s),
+    // accelerate to rolling speed, then brake to rest on the board with L2.
+    input.moveY = 1; input.jumpHeld = true; input.jumpPressed = true;
+    for (let i = 0; i < 80; i++) {
+      tick();
+      input.jumpPressed = false;
+      if (n.boarding && p.grounded && Math.abs(p.speed) * R > 5) break;
+    }
+    for (let i = 0; i < 10; i++) tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick(); input.jumpReleased = false;
+    for (let i = 0; i < 50; i++) { tick(); if (p.grounded && n.boarding) break; }
+    const boardBefore = n.boarding;
+    const speedBefore = +(Math.abs(p.speed) * R).toFixed(2);
+    input.moveY = 0; input.inventoryHeld = true;
+    for (let i = 0; i < 110; i++) tick();
+    const speedAfter = +(Math.abs(p.speed) * R).toFixed(2);
+    const boardAfter = n.boarding;
+    input.inventoryHeld = false;
+    for (let i = 0; i < 10; i++) tick();
+    const take = n.exportTake();
+    const recordedBrakes = take?.shopify?.brakes?.length ?? 0;
+    let replayOk = false, maxDistance = null, divergence = null;
+    if (take) {
+      n.playFile(take);
+      for (let i = 0; i < take.frames + 10 && n.takes.replaying; i++) tick();
+      maxDistance = +n.takes.maxDistance.toFixed(5);
+      divergence = n.takes.divergence;
+      replayOk = !divergence && maxDistance < .01;
+    }
+    return {coast, braked, circleDismount, ollie, rollOff,
+      keyboardAndReplay: {keyIDown, keyIUp, boardBefore, speedBefore, speedAfter, boardAfter, recordedBrakes, replayOk, maxDistance, divergence}};
   }, FLAT);
   const text = JSON.stringify(runs);
   assert.ok(runs.coast.speed > 3 && runs.coast.stopped === null, 'left alone on the board he coasts on: ' + text);
-  assert.ok(runs.braked.stopped !== null && runs.braked.stopped < 1.5, 'with L2 held he is braked to a stop within a second and a half: ' + text);
+  assert.ok(runs.braked.stopped !== null && runs.braked.stopped < 1.5 && runs.braked.board, 'with L2 held he is braked to a stop within a second and a half and stays on the board: ' + text);
+  assert.ok(!runs.circleDismount.board, 'Circle held through rest still dismounts him off the board: ' + text);
   assert.ok(runs.ollie.aired && runs.ollie.grabs === 0, 'L2 and the stick held into an ollie start no grab: ' + text);
   assert.ok(runs.rollOff.aired && runs.rollOff.grabs === 0 && !runs.rollOff.bail, 'rolling off an edge with L2 and the stick held starts no grab: ' + text);
+  assert.ok(runs.keyboardAndReplay.keyIDown && !runs.keyboardAndReplay.keyIUp, 'keyboard I toggles the L2 board brake: ' + text);
+  assert.ok(runs.keyboardAndReplay.boardBefore && runs.keyboardAndReplay.speedBefore > 3 && runs.keyboardAndReplay.speedAfter < .05 && runs.keyboardAndReplay.boardAfter,
+    'L2 brakes a live mounted run to rest on the board: ' + text);
+  assert.ok(runs.keyboardAndReplay.recordedBrakes > 0 && runs.keyboardAndReplay.replayOk,
+    'ParkTakes records and replays L2 board braking deterministically: ' + text);
   return runs;
 }

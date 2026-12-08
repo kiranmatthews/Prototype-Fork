@@ -5,6 +5,7 @@ import type { AnimationClip, AnimationTrack, RigDefinition } from './types';
 import { sampleUnderRailMotion, sampleSkateRevert } from '../skateBodyMotion';
 import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
+import { BOX_CLAMBER_ELASTIC_BEATS } from './boxClamber';
 import type { SpineTransferMotion, VertAirPose } from '../vertSkateMotion';
 
 export const CHARACTER_ELASTICITY_REVISION = 1;
@@ -38,6 +39,7 @@ const PROFILES:Record<string,Amplitudes> = {
   // Running up a vert on foot: he loads over the planted leg and stretches for the coping; the
   // leap folds right down and goes off the toes at full length; the miss does that, then lands on it.
   'vert-climb':[.12,.06,.09,.10,.13], 'vert-leap':[.15,.09,.14,.14,.18], 'vert-miss':[.15,.09,.14,.12,.16],
+  'box-clamber':[.11,.05,.08,.09,.12],
   // Over a bar: he squashes onto the take-off leg, goes long off it and over the planted hand, reaches long for
   // the ground, squashes again as the landing leg gives and comes back a little past his length. On the board the
   // deck owns both feet before he takes it up and after he is back on it, so there the legs keep their lengths.
@@ -106,6 +108,7 @@ export function withCharacterElasticity(clip:AnimationClip,rig?:RigDefinition):A
         :name==='launch-gather'||name==='launch-board-gather'?[[0,0],[.5,-.4],[1,0]]
         :name==='roll-land'?[[0,0],[.10,-.75],[.34,-1],[.53,-.8],[.68,.45],[.84,-.12],[1,0]]
         :name==='vert-climb'?[[0,0],[.09,-.85],[.18,.75],[.26,.2],[.42,-.9],[.58,.55],[.73,-.65],[.87,.7],[1,0]]
+        :name==='box-clamber'?BOX_CLAMBER_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
         :name==='rail-vault'?RAIL_VAULT_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
         :name==='vert-leap'?[[0,0],[.10,-.35],[.25,-1],[.36,.2],[.47,1],[.66,.7],[.86,1],[1,0]]
         :name==='vert-miss'?[[0,0],[.023,-.35],[.058,-1],[.084,.2],[.109,1],[.153,.8],[.20,1],[.222,.5],[.262,.15],[.30,-.6],[.367,.3],[.434,-1],[.524,-.6],[.602,-.85],[.658,.6],[.72,.2],[.793,-.5],[.86,-.3],[.93,.4],[1,0]]

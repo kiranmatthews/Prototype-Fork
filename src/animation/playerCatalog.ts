@@ -14,6 +14,7 @@ import { buildLegacyStickyWalkClip } from './stickyWalkLegacy';
 import { buildRollLandingClip, ROLL_LANDING_CLIP_ID } from './rollLanding';
 import { buildVertRunClips, VERT_RUN_CLIP_IDS } from './vertRunUp';
 import { buildRailVaultClip, RAIL_VAULT_CLIP_ID, RAIL_VAULT_SECONDS } from './railVault';
+import { buildBoxClamberClip, BOX_CLAMBER_CLIP_ID } from './boxClamber';
 import { buildLaunchClips, LAUNCH_CLIPS } from './launchJump';
 import { QUATERNIUS_IDLE_DURATION, QUATERNIUS_IDLE_ROOT_KEYS,
   QUATERNIUS_IDLE_ROTATION_KEYS, QUATERNIUS_IDLE_SOURCE } from './quaterniusIdle.generated';
@@ -132,6 +133,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
   'player.land',
   ROLL_LANDING_CLIP_ID,
   ...Object.values(VERT_RUN_CLIP_IDS),
+  BOX_CLAMBER_CLIP_ID,
   RAIL_VAULT_CLIP_ID,
   'player.crouch-enter',
   'player.crouch',
@@ -159,7 +161,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 43;
+export const PLAYER_STARTER_CATALOG_VERSION = 44;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -437,6 +439,7 @@ const PLAYER_STARTER_CLIP_INTRODUCED_IN_VERSION: Record<
   'player.land': 1,
   [ROLL_LANDING_CLIP_ID]: 33,
   [VERT_RUN_CLIP_IDS.climb]: 39, [VERT_RUN_CLIP_IDS.leap]: 39, [VERT_RUN_CLIP_IDS.miss]: 39,
+  [BOX_CLAMBER_CLIP_ID]: 44,
   [RAIL_VAULT_CLIP_ID]: 42,
   'player.crouch-enter': 23,
   'player.crouch': 1,
@@ -1580,6 +1583,7 @@ function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: b
     buildLand(rigId),
     buildRollLandingClip(rigId),
     ...buildVertRunClips(rigId),
+    buildBoxClamberClip(rigId),
     buildRailVaultClip(rigId),
     buildQuaterniusCrouchTransition(rigId, includeTorsoRoot, true),
     buildQuaterniusLowPose(rigId, includeTorsoRoot, false),

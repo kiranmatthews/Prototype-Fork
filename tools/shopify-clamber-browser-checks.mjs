@@ -6,17 +6,16 @@ import {installShopifyCameraFixture} from './shopify-camera-browser-fixture.mjs'
 // the teleport takes them) and how high the top is over the floor in front
 // (his metres).
 const SPOTS = {
-  low: {name: 'lifeguard_hut', at: {x: 39.547, y: -1.709, z: 82.694}, yawDeg: -105, rise: .518},
-  box: {name: 'grind_pink_box.002', at: {x: 91.731, y: 7, z: 17.174}, yawDeg: 44.5, rise: .866},
-  platform: {name: 'Cube.011', at: {x: 130.007, y: 7, z: -38.207}, yawDeg: 176.4, rise: 1.052},
-  ledge: {name: 'plaza pool', at: {x: -43.794, y: 13, z: 14.568}, yawDeg: -151.1, rise: 1.77},
+  low: {name: 'lifeguard_hut', at: {x: 39.547, y: -1.709, z: 82.694}, yawDeg: -105, rise: .518, low: true},
+  step: {name: 'grind_pink_box', at: {x: 153.495, y: 7, z: -15.137}, yawDeg: 114.1, rise: .46, low: true},
+  box: {name: 'grind_pink_box.002', at: {x: 91.731, y: 7, z: 17.174}, yawDeg: 44.5, rise: .866, low: true},
+  platform: {name: 'Cube.011', at: {x: 130.007, y: 7, z: -38.207}, yawDeg: 176.4, rise: 1.052, low: true},
+  bench: {name: 'mall_bench', at: {x: 61.62, y: 11, z: -29.351}, yawDeg: 60.6, rise: 1.26, low: false},
+  ledge: {name: 'plaza pool', at: {x: -43.794, y: 13, z: 14.568}, yawDeg: -151.1, rise: 1.77, low: false},
 };
-// Tops he has no room to stand on where the climb would stand him up: a pink
-// grind box 0.46 m high with a step up on its top just behind, which would
-// hold him off as he stood, and a mall bench 1.26 m high.
+// A tall plumb wall of the Beach logistics roof (>1.9 m) that cannot be clambered.
 const REFUSED = {
-  step: {name: 'grind_pink_box', at: {x: 153.495, y: 7, z: -15.137}, yawDeg: 114.1},
-  bench: {name: 'mall_bench', at: {x: 61.62, y: 11, z: -29.351}, yawDeg: 60.6},
+  wall: {name: 'logistics_roof_wall', at: {x: 166, y: 9.96, z: -69.37}, yawDeg: 180},
 };
 
 /** On foot, pushing into a block, box or platform too high to step onto and
@@ -71,15 +70,16 @@ export async function checkShopifyClamber(page) {
   const text = JSON.stringify(runs);
   for (const [name, S] of Object.entries(SPOTS)) {
     const run = runs[name];
-    assert.ok(run.clambers === 1 && run.clip === 'player.vert-climb' && run.seconds > .3 && run.seconds < 1, `${name}: pushing into the ${S.name}, he clambers up it: ${text}`);
+    const wantClip = S.low ? 'player.box-clamber' : 'player.vert-climb';
+    assert.ok(run.clambers === 1 && run.clip === wantClip && run.seconds > .25 && run.seconds < 1, `${name}: pushing into the ${S.name}, he clambers up it with ${wantClip}: ${text}`);
     assert.ok(Math.abs(run.atTop.rise - S.rise) < .1 && run.atTop.grounded && run.atTop.state === 'ride' && !run.bail, `${name}: he ends standing on its top: ${text}`);
     assert.ok(run.atTop.speed < .5, `${name}: let go of the stick on the way up, he stops on the top: ${text}`);
     assert.ok(run.atTop.put > -.02, `${name}: nothing puts him back where he stands up: ${text}`);
   }
   for (const [name, S] of Object.entries(REFUSED)) {
     const run = runs[name];
-    assert.ok(run.clambers === 0 && run.last === 'no room to stand' && run.atTop.rise < .05 && !run.bail,
-      `${name}: with no room to stand on the ${S.name}'s top he does not climb it: ${text}`);
+    assert.ok(run.clambers === 0 && run.atTop.rise < .05 && !run.bail,
+      `${name}: at a tall/obstructed face like ${S.name} he does not clamber: ${text}`);
   }
   assert.ok(runs.runOn.clambers === 1 && runs.runOn.atTop.speed > 1, 'holding the stick on, he runs on across the top: ' + text);
   return runs;

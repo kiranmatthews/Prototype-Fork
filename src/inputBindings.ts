@@ -17,5 +17,9 @@ export type InputAction = keyof typeof INPUT_BINDINGS;
 export function actionButtonDown(pad: Gamepad | null, action: InputAction): boolean {
   if (action === 'mapLevelSelect')
     return pad?.buttons[17]?.pressed === true || pad?.buttons[8]?.pressed === true;
+  if (action === 'inventory') {
+    const button = pad?.buttons[INPUT_BINDINGS.inventory.button];
+    return button?.pressed === true || (button?.value ?? 0) > 0.2;
+  }
   return pad?.buttons[INPUT_BINDINGS[action].button]?.pressed === true;
 }
