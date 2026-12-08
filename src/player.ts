@@ -19,7 +19,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
-import { RAIL_TIGHTROPE, sampleTightropeMotion, sampleRailWreckMotion, type TightropeMotionSample, type RailWreckMotionSample } from './railTightropeMotion';
+import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
@@ -1671,7 +1671,7 @@ export class Player {
   // ever fire — but now that bails carry momentum a tumbling body would sail up
   // a pipe wall and get thrown into a hang mid-wipeout.
   private get isBailing(): boolean {
-    return this.bailDownT > 0 || this.tightropeWreckT > 0;
+    return this.bailDownT > 0;
   }
 
   // ---- the SIM's own random stream -----------------------------------------
@@ -2394,13 +2394,10 @@ export class Player {
   private tightropePose = 0; // 0..1 visual blend into the tightrope pose
   private tightropePhase = 0; // continuous visual balance clock
   private tightropeWobble = 0; // 0..1 visual panic wobble ramp during slip beat
-  private tightropeJumpRail: Rail | null = null; // rail jumped off on foot: re-landing on foot wrecks you!
+  private tightropeJumpRail: Rail | null = null; // rail jumped off on foot: re-landing on foot triggers a ragdoll nutshot
   private tightropeRelandGraceT = 0; // brief post-jump clearance off the rail top
-  private tightropeWreckT = 0; // remaining seconds of the slapstick straddle-crunch beat
-  private tightropeWreckRail: Rail | null = null;
-  private tightropeWreckArcT = 0;
-  private tightropeWreckSide = 1;
-  private readonly tightropeWreckTangent = new THREE.Vector3(0, 0, -1);
+  private railBailRef: Rail | null = null; // rail owned by an active ragdoll rail bail (nutshot, slam or slip)
+  private railBailKind: 'none' | 'nutshot' | 'slam' | 'slip' = 'none';
   private readonly tightropeRay = new THREE.Raycaster();
   private softSkateImpactSide = 1;
   private readonly softSkateImpactNormal = new THREE.Vector3();
@@ -2923,14 +2920,19 @@ export class Player {
 
   /** Current tightrope phase for diagnostics and adapters. */
   get tightropeState(): 'none' | 'steady' | 'wobble' | 'wreck' {
-    if (this.tightropeWreckT > 0) return 'wreck';
+    if (this.isBailing && this.railBailKind === 'nutshot') return 'wreck';
     if (!this.tightropeRail) return 'none';
     return this.tightropeAge >= this.tightropeDuration ? 'wobble' : 'steady';
   }
 
-  /** True during the hilarious rail-wreck straddle crunch right before the catapult ragdoll. */
+  /** True during an active ragdoll nutshot rail bail after jumping and re-landing on foot. */
   get tightropeWreckActive(): boolean {
-    return this.tightropeWreckT > 0;
+    return this.isBailing && this.railBailKind === 'nutshot';
+  }
+
+  /** Kind of active ragdoll rail bail, if any. */
+  get railBailType(): 'none' | 'nutshot' | 'slam' | 'slip' {
+    return this.isBailing ? this.railBailKind : 'none';
   }
 
   /** The rail currently being tightrope-walked, if any. */
@@ -2938,9 +2940,9 @@ export class Player {
     return this.tightropeRail;
   }
 
-  /** The rail currently owning the straddle-crunch rail wreck, if any. */
+  /** The rail currently owning an active ragdoll rail bail, if any. */
   get tightropeWreckRailRef(): Rail | null {
-    return this.tightropeWreckT > 0 ? this.tightropeWreckRail : null;
+    return this.isBailing ? this.railBailRef : null;
   }
 
   /** Remaining steady balance seconds before wobble begins on the current tightrope rail. */
@@ -5227,10 +5229,8 @@ export class Player {
     this.tightropePose = 0;
     this.tightropePhase = 0;
     this.tightropeWobble = 0;
-    this.tightropeWreckT = 0;
-    this.tightropeWreckRail = null;
-    this.tightropeWreckArcT = 0;
-    this.tightropeWreckSide = 1;
+    this.railBailRef = null;
+    this.railBailKind = 'none';
     if (clearJumpRail) {
       this.tightropeJumpRail = null;
       this.tightropeRelandGraceT = 0;
@@ -6264,7 +6264,7 @@ export class Player {
     // Keep the launch's controls while Carlisle's independently orbitable
     // shot is active; the receiving platform resumes the authored lane.
     const mazeSpringAir = this.state === 'air' && this.trampolineAir && level.verticalLoop?.launchCamera;
-    const tightropeOwnsAxes = this.tightropeRail !== null || this.tightropeWreckT > 0;
+    const tightropeOwnsAxes = this.tightropeRail !== null;
     const laneDir =
       this.state !== 'grind' && !this.freeSkate && !mazeSpringAir && !tightropeOwnsAxes
         ? (this.courseInputDirection(level) ??
@@ -6641,9 +6641,15 @@ export class Player {
       // Low speed alone must not turn a fresh spill into an upright kneel.
       // Reserve time for the fall without letting cosmetic pose/randomness
       // change the controller clock or hold a wedged body indefinitely.
+      const stillOnRail =
+        this.railBailRef !== null &&
+        !!articulated &&
+        articulated.age < 1.25 &&
+        (articulated.perchedOnRail || this.railBailRef.closestXZ(this.pos).distXZ < 0.34);
       const canStartRecovery =
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
+        !stillOnRail &&
         (articulated
           ? pinned || (this.bailResponse.shock < .72 &&
             (articulated.behavior.ready || (askingToRise && articulated.behavior.canPush)))
@@ -6653,6 +6659,23 @@ export class Player {
         (this.bailDownT <= recoverDuration + 1e-6 ||
           Math.abs(this.speed) <= BAIL_RECOVER_START_SPEED));
       if (canStartRecovery) {
+        if (this.railBailRef) {
+          const rs = this.railBailRef.closestXZ(this.pos);
+          if (rs.distXZ < 0.44 && Math.abs(rs.point.y - this.pos.y) < 1.4) {
+            const tLen = Math.hypot(rs.tangent.x, rs.tangent.z) || 1;
+            const px = -rs.tangent.z / tLen, pz = rs.tangent.x / tLen;
+            const dx = this.pos.x - rs.point.x, dz = this.pos.z - rs.point.z;
+            const dot = dx * px + dz * pz;
+            const side = Math.abs(dot) > 0.01 ? Math.sign(dot) : (this.tightropeSlipSide || 1);
+            const targetX = rs.point.x + px * side * 0.46;
+            const targetZ = rs.point.z + pz * side * 0.46;
+            const sideGround = this.queryGround(level, targetX - this.pos.x, targetZ - this.pos.z, this.pos.y + 0.5);
+            if (sideGround && Math.abs(sideGround.y - this.pos.y) < 0.5) {
+              this.pos.x = targetX;
+              this.pos.z = targetZ;
+            }
+          }
+        }
         // The ordinary recovery plants at the collision-resolved player position.
         // Discard the blocked velocity so the first push cannot re-enter the rail.
         if (pinned) {
@@ -6727,6 +6750,8 @@ export class Player {
       if (this.bailKeepsBoard && this.freeSkate) this.raceStartMounted = true;
       this.bailKeepsBoard = false;
       this.ragActive = false;
+      this.railBailRef = null;
+      this.railBailKind = 'none';
       this.articulated?.clear();
     } // the get-up owns the body again
     // A bail's tumble steers axisF/axisL down the fall line (free-skate
@@ -6946,10 +6971,7 @@ export class Player {
     this.applySpeedPad();
     const fallingBefore = this.isBailing;
     BAIL_ROOT_BEFORE.copy(this.pos);
-    if (this.tightropeWreckT > 0 && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished') {
-      this.runTime += dt;
-      this.stepTightropeWreck(dt, level);
-    } else switch (this.state) {
+    switch (this.state) {
       case 'dead':
         this.advanceDeath(dt, level);
         break;
@@ -10853,7 +10875,25 @@ export class Player {
       sfx.play('woosh3', 0.8);
     }
 
-    if (this.slamActive) {
+    const railRagdoll =
+      this.isBailing && this.ragActive && this.articulated?.active && this.articulated.body.railFree
+        ? this.articulated.body
+        : null;
+    if (railRagdoll) {
+      // Cannon-es owns 3D gravity and rail-bar contact while folding/sliding off
+      // the bar; sync Player's root and velocity from the solved articulated body.
+      if (railRagdoll.age > 0) {
+        this.pos.set(railRagdoll.center.x, railRagdoll.boundsMin.y, railRagdoll.center.z);
+        this.vVel = railRagdoll.velocity.y;
+        const planar = Math.hypot(railRagdoll.velocity.x, railRagdoll.velocity.z);
+        if (planar > 0.04) {
+          this.axisF.set(railRagdoll.velocity.x / planar, 0, railRagdoll.velocity.z / planar);
+          this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+        }
+        this.speed = planar;
+        this.walkVelocity.set(railRagdoll.velocity.x, 0, railRagdoll.velocity.z);
+      }
+    } else if (this.slamActive) {
       if (this.slamHangT > 0) {
         // the cartoon hang: no gravity, forward motion screeches off
         this.slamHangT -= dt;
@@ -10915,7 +10955,7 @@ export class Player {
     // It is independent of the skate airControl tuner (which may legitimately
     // be zero) and leaves vertical gravity untouched. An active on-foot spin
     // glide after Abandon Ship regains full 360-degree helicopter steering.
-    const rescueAirControl = this.loopFailure ? true : (this.airSpinGlideActive && !this.isBailing ? false : this.stepAirRescueControl(dt, level));
+    const rescueAirControl = railRagdoll ? false : this.loopFailure ? true : (this.airSpinGlideActive && !this.isBailing ? false : this.stepAirRescueControl(dt, level));
     // A wall kick flies on its own momentum; the stick bends it (see steerWallKick).
     const wallKickFlight = this.wallKickAir && !rescueAirControl && !this.isBailing && !this.slamActive &&
       this.steerWallKick(dt, input);
@@ -11016,13 +11056,15 @@ export class Player {
       }
     }
 
-    this.pos.addScaledVector(this.axisF, this.speed * dt);
-    // A side-hop is a launch impulse, independent of later spin/grab input.
-    // Both campaign and park controls carry it through the complete flight.
-    const railTransferAir = this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
-    if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
-    if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
-    this.pos.y += this.vVel * dt;
+    const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
+    if (!railRagdoll) {
+      this.pos.addScaledVector(this.axisF, this.speed * dt);
+      // A side-hop is a launch impulse, independent of later spin/grab input.
+      // Both campaign and park controls carry it through the complete flight.
+      if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
+      if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
+      this.pos.y += this.vVel * dt;
+    }
     const incomingPlanarX = (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-6);
     const incomingPlanarZ = (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-6);
     this.airPeakY = Math.max(this.airPeakY, this.pos.y);
@@ -11041,8 +11083,8 @@ export class Player {
 
     if (this.tryNaturalGrindLanding(dt, input, level)) return;
     // SKINNY RAIL TIGHTROPE LANDING: on foot, descending onto a raised dedicated
-    // skinny rail starts a tightrope walk — or triggers the hilarious rail wreck
-    // if you jumped off this rail and tried to land back on it on foot.
+    // skinny rail starts a tightrope walk — or triggers a physical ragdoll bail
+    // (nutshot on second-jump re-land, or high-impact slam bail on a body slam).
     if (this.tryTightropeLand(input, level)) return;
     // On foot, a vert's face is met by his body, an arm's length before the point under his feet
     // would reach it: he is stopped at it, not eased back out of it.
@@ -11106,13 +11148,14 @@ export class Player {
         : hit && hit.normal.y < CONST.steepSnapNormal
           ? TUNING.landGive
           : 0.35;
+    const landMaxVy = railRagdoll ? 0.25 : 0;
     let landNow =
       hit !== null &&
       (pipeCatch !== null || transitionCatch !== null || // swept contacts already resolved the contact exactly
-        (this.vVel <= 0 &&
+        (this.vVel <= landMaxVy &&
           this.pos.y <= hit.y + 0.05 &&
           (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive)));
-    if (!landNow && this.vVel <= 0) {
+    if (!landNow && this.vVel <= landMaxVy) {
       // After a forward low-obstacle trip, the obstacle's standable top can
       // remain the first down-ray result even after the body is below it. Pick
       // the highest surface this completed step could actually have crossed,
@@ -11790,8 +11833,22 @@ export class Player {
     n.normalize();
     BAIL_V.set(this.axisF.x * this.speed, this.vVel, this.axisF.z * this.speed);
     const into = -BAIL_V.dot(n);
-    if (into <= 0) return false;
+    const railDriven = !!this.articulated?.active && this.articulated.body.railFree;
+    if (into <= 0 && !railDriven) return false;
     this.noteRagdollGroundImpact();
+    if (railDriven) {
+      this.articulated!.body.railFree = false;
+      this.pos.y = hit.y;
+      if (into > 3.2) {
+        puffs.burst('dustLand', this.pos.x, this.pos.y + 0.04, this.pos.z, {
+          dir: n,
+          surface: surfaceFromName(hit.name),
+          groundY: this.pos.y,
+          strength: Math.min(2.2, 0.3 + (into - 3.2) / 9),
+        });
+      }
+      return false;
+    }
     Player.RAG_IMPULSE.copy(BAIL_V).multiplyScalar(-1);
     const settleSpeed = Math.sqrt(TUNING.riseGravity * TUNING.fallGravity) * CONST.fixedStep + .01;
     // (a body thrown by a spin bridge keeps less of its run along the ground than any other: see SPIN_BRIDGE_SLING)
@@ -22120,7 +22177,7 @@ export class Player {
       if (!rail.grindable) continue;
       if (rail.chiefTongueAssist) continue; // the low tongue is an offer to grind, never a shin-trip barrier
       if (rail === this.railVault?.rail) continue; // he is on his way over it
-      if (rail === this.tightropeRail || rail === this.tightropeWreckRail) continue; // standing on top of or wrecked on this bar
+      if (rail === this.tightropeRail || rail === this.railBailRef) continue; // standing on top of or bailing on this bar
       const s = rail.closestXZ(this.pos);
       const bar = rail.bar && s.point.y >= this.pos.y + RAIL_BAR.minHeight;
       if (s.distXZ > (bar ? far : reach)) continue;
@@ -22584,14 +22641,17 @@ export class Player {
   }
 
   /** On-foot air landing onto a raised skinny rail: starts a tightrope walk on
-   * first touchdown, or triggers the slapstick rail-wreck bail if BoneMan
-   * jumped off this same rail and tried to land back on it on foot. */
+   * first touchdown, enters a physical ragdoll nutshot if BoneMan jumped off
+   * this same rail and re-lands on foot, or enters a high-impact ragdoll rail
+   * slam if BoneMan body-slams onto the bar. */
   private tryTightropeLand(input: Input, level: Level): boolean {
     if (this.freeSkate || this.airFromSkate || this.alwaysSkate) return false;
-    if (this.isBailing || this.slamActive || this.wallriding || this.vertAir || this.pipeHang || this.railVault || this.loopFailure)
+    if (this.isBailing || this.wallriding || this.vertAir || this.pipeHang || this.railVault || this.loopFailure)
       return false;
+    const slamming = this.slamActive && this.slamHangT <= 0;
+    if (this.slamActive && !slamming) return false; // let the slam hang beat finish before plummeting into the bar
     if (this.vVel > 0.15) return false;
-    if (this.grindRequested(input)) return false;
+    if (!slamming && this.grindRequested(input)) return false;
     if (this.regrindCd > 0 || this.vertLandGraceT > 0) return false;
 
     let bestRail: Rail | null = null;
@@ -22605,11 +22665,12 @@ export class Player {
       const ox = this.pos.x - s.point.x, oz = this.pos.z - s.point.z;
       if (Math.abs(ox * tx + oz * tz) > RAIL_BAR.beyond) continue;
       const topY = s.point.y + RAIL_TIGHTROPE.tubeRadius;
-      if (!this.airRose && this.prevPos.y < topY + 0.18) continue;
+      if (!slamming && !this.airRose && this.prevPos.y < topY + 0.18) continue;
+      const swept = slamming || this.tightropeJumpRail === rail;
       if (
-        this.prevPos.y < topY - 0.06 ||
+        this.prevPos.y < topY - (swept ? 0.08 : 0.06) ||
         this.pos.y > topY + RAIL_TIGHTROPE.topToleranceAbove ||
-        this.pos.y < topY - 0.48
+        (!swept && this.pos.y < topY - 0.48)
       ) continue;
       if (this.tightropeJumpRail === rail && this.tightropeRelandGraceT > 0) continue;
       if (!bestSample || s.distXZ < bestSample.distXZ) {
@@ -22620,7 +22681,11 @@ export class Player {
     if (!bestRail || !bestSample) return false;
 
     if (this.tightropeJumpRail === bestRail) {
-      this.beginTightropeWreck(bestRail, bestSample);
+      this.beginRailNutshotBail(bestRail, bestSample, level);
+      return true;
+    }
+    if (slamming) {
+      this.beginRailSlamBail(bestRail, bestSample, level);
       return true;
     }
     this.enterTightrope(bestRail, bestSample);
@@ -22784,7 +22849,7 @@ export class Player {
         sfx.play('woosh2', 0.38, 1.42);
       }
       if (this.tightropeAge >= this.tightropeDuration + RAIL_TIGHTROPE.slipDuration) {
-        this.slipOffTightrope(rail, railFx, railFz);
+        this.slipOffTightrope(rail, railFx, railFz, level);
         return;
       }
     } else {
@@ -22905,14 +22970,14 @@ export class Player {
     sfx.playJump(false);
   }
 
-  private slipOffTightrope(rail: Rail, railFx: number, railFz: number): void {
+  private slipOffTightrope(rail: Rail, railFx: number, railFz: number, level: Level): void {
     const side = this.tightropeSlipSide < 0 ? -1 : 1;
-    // Perpendicular off the bar toward the slip side.
+    const tan = rail.tangentAt(this.tightropeT);
     const perpX = -railFz * side;
     const perpZ = railFx * side;
-    const carryX = this.walkVelocity.x * 0.5 + perpX * RAIL_TIGHTROPE.slipLaunchSide;
-    const carryZ = this.walkVelocity.z * 0.5 + perpZ * RAIL_TIGHTROPE.slipLaunchSide;
-    const mag = Math.hypot(carryX, carryZ) || RAIL_TIGHTROPE.slipLaunchSide;
+    const carryX = this.walkVelocity.x * 0.8 + perpX * 1.45;
+    const carryZ = this.walkVelocity.z * 0.8 + perpZ * 1.45;
+    const mag = Math.hypot(carryX, carryZ) || 1.45;
 
     this.tightropeRail = null;
     this.tightropeJumpRail = null;
@@ -22925,47 +22990,81 @@ export class Player {
     this.airFromSkate = false;
     this.airGrav = 'board';
     this.airMomentum = true;
-    this.pos.x += perpX * 0.22;
-    this.pos.z += perpZ * 0.22;
-    this.vVel = RAIL_TIGHTROPE.slipLaunchUp;
+    // Slight slip off the slick round tube crown — no synthetic upward bounce.
+    this.pos.x += perpX * 0.07;
+    this.pos.z += perpZ * 0.07;
+    this.vVel = 0;
     this.axisF.set(carryX / mag, 0, carryZ / mag);
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     this.speed = mag;
     this.walkVelocity.set(carryX, 0, carryZ);
+    this.groundHit = this.queryGround(level);
+    this.group.position.copy(this.pos);
+    this.group.updateMatrixWorld(true);
 
-    // Roll violently sideways off the bar about the rail's tangent axis.
     const releaseSpin = Player.RAG_WORLD_SPIN.set(
-      railFx * side * 7.4 * TUNING.ragSpin,
-      side * 2.2 * TUNING.ragSpin,
-      railFz * side * 7.4 * TUNING.ragSpin,
+      railFx * side * 2.8 * TUNING.ragSpin,
+      side * 0.8 * TUNING.ragSpin,
+      railFz * side * 2.8 * TUNING.ragSpin,
     );
-    this.bail(false, mag, 'rail', Math.max(7, mag), releaseSpin);
+    this.bail(false, mag, 'rail', Math.max(6, mag), releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
-    this.vVel = Math.max(this.vVel, RAIL_TIGHTROPE.slipLaunchUp);
-    this.speed = Math.max(this.speed, mag * 0.8);
-    this.airGrav = 'board';
-    this.airMomentum = true;
+    this.railBailRef = rail;
+    this.railBailKind = 'slip';
     this.regrindCd = Math.max(this.regrindCd, 0.5);
-    if (this.articulated?.active) this.articulated.rail = rail;
-    sfx.play('woosh3', 0.72, 0.92);
-    sfx.play('railLand', 0.48, 0.7);
-    this.emitSparks(8, 0xffd166, 1.8);
+    if (this.articulated?.active) {
+      this.articulated.rail = rail;
+      this.articulated.body.applyRailImpact('slip', 0, tan, side);
+      this.vVel = Math.min(0, this.articulated.body.velocity.y);
+    } else {
+      this.vVel = 0;
+      this.airGrav = 'board';
+      this.airMomentum = true;
+    }
+    sfx.play('woosh3', 0.65, 0.94);
+    sfx.play('railLand', 0.44, 0.72);
+    this.emitSparks(6, 0xffd166, 1.5);
   }
 
-  /** Hilarious slapstick rail wreck: jumped off a tightrope rail and tried to
-   * land back on it on foot! Straddle-crunches on the steel bar, then
-   * springboard-catapults into a wild spinning ragdoll. */
-  private beginTightropeWreck(
+  /** Second jump on foot back onto a skinny rail: ALWAYS results in a physical
+   * nutshot using the game's active ragdoll (`SkaterRagdoll` + `BailScenery`)
+   * with zero artificial upward bounce, playing out differently each time from
+   * real rail shape, slope, curve, approach direction, offset and fall momentum. */
+  private beginRailNutshotBail(
     rail: Rail,
     sample: { point: THREE.Vector3; tangent: THREE.Vector3; distXZ: number },
+    level: Level,
   ): void {
+    const wasSlam = this.slamActive;
+    const entryVy = this.vVel;
+    const fallSpeed = Math.max(0, -entryVy);
+    const hasWalkVel = this.walkVelocity.lengthSq() > 1e-4;
+    const entryVx = hasWalkVel ? this.walkVelocity.x : this.axisF.x * this.speed;
+    const entryVz = hasWalkVel ? this.walkVelocity.z : this.axisF.z * this.speed;
+    const planarSpeed = Math.hypot(entryVx, entryVz);
+
     const closest = rail.closest(sample.point);
+    const pt = rail.pointAt(closest.t);
     const tan = rail.tangentAt(closest.t);
     const lenXZ = Math.hypot(tan.x, tan.z) || 1;
     let tx = tan.x / lenXZ, tz = tan.z / lenXZ;
     const faceX = -Math.sin(this.visualYaw), faceZ = -Math.cos(this.visualYaw);
     if (faceX * tx + faceZ * tz < 0) { tx = -tx; tz = -tz; }
+    // Right of oriented rail tangent (matches T x UP for corridor -Z).
+    const perpX = -tz, perpZ = tx;
+    const vAlong = entryVx * tx + entryVz * tz;
+    const vAcross = entryVx * perpX + entryVz * perpZ;
+    const rawLat = (this.pos.x - pt.x) * perpX + (this.pos.z - pt.z) * perpZ;
+    let latBias = THREE.MathUtils.clamp(rawLat * 0.25, -0.055, 0.055);
+    if (Math.abs(latBias) < 0.014 && Math.abs(vAcross) < 0.25) {
+      // Tiny postural asymmetry when dropping mathematically dead-center so
+      // gravity tips him organically off one side of the pipe.
+      latBias = (this.simRand() < 0.5 ? -1 : 1) * 0.024;
+    }
 
+    this.slamActive = false;
+    this.slamHangT = 0;
+    this.slamDropT = 0;
     this.endAirSpinGlide(false);
     this.spinTimer = 0;
     this.spinAngle = 0;
@@ -22973,96 +23072,251 @@ export class Player {
     this.charging = false;
     this.chargeTimer = 0;
     this.clearCoyoteJumpWindow();
-    this.loseCombo();
-
     this.tightropeRail = null;
     this.tightropeJumpRail = null;
     this.tightropeWobble = 0;
-    this.tightropeWreckRail = rail;
-    this.tightropeWreckArcT = closest.t;
-    this.tightropeWreckT = RAIL_TIGHTROPE.wreckFreeze;
-    this.tightropeWreckSide = this.simRand() < 0.5 ? -1 : 1;
-    this.tightropeWreckTangent.set(tx, 0, tz);
 
-    const pt = rail.pointAt(closest.t);
-    this.pos.set(pt.x, pt.y + 0.02, pt.z);
-    this.axisF.set(tx, 0, tz);
-    this.axisL.set(-tz, 0, tx);
+    const floorBelow = this.queryGround(level, pt.x - this.pos.x, pt.z - this.pos.z, pt.y + 0.04);
+    const clearance = floorBelow ? pt.y - floorBelow.y : 2.5;
+
+    // Seed the one-frame straddle contact pose right before SkaterRagdollRig.begin()
+    // captures the live joints: pelvis seated right atop the steel bar with legs
+    // cleanly parted on opposite sides (within anatomical hip spread) so every
+    // second-jump re-land is a true physical nutshot with zero penetration pop.
+    const railYaw = wrapAngle(Math.atan2(tx, tz) - Math.PI);
+    const alignDot = Math.abs(faceX * tx + faceZ * tz);
+    if (alignDot < 0.65) {
+      this.visualYaw = wrapAngle(this.visualYaw + wrapAngle(railYaw - this.visualYaw) * 0.78);
+    }
+    if (this.riderG) {
+      this.riderG.position.set(0, 0, 0);
+      this.riderG.rotation.set(0, 0, 0);
+    }
+    this.bodyGroup.rotation.set(0, this.visualYaw, 0);
+    if (this.legs) this.legs.rotation.set(0, 0, 0);
+    const legSpread = 0.54; // ~31 deg outward: cleanly clears the 0.055 m bar inside the 50 deg hip limit
+    const kneeFlex = clearance < 1.05 ? 0.66 : 0.42;
+    if (this.legL && this.legR) {
+      this.legL.rotation.set(-0.22, 0, -legSpread);
+      this.legR.rotation.set(-0.22, 0, legSpread);
+    }
+    if (this.kneeL && this.kneeR) {
+      this.kneeL.rotation.set(kneeFlex, 0, 0);
+      this.kneeR.rotation.set(kneeFlex, 0, 0);
+    }
+    if (this.ankleL && this.ankleR) {
+      this.ankleL.rotation.set(0.28, 0, 0);
+      this.ankleR.rotation.set(0.28, 0, 0);
+    }
+    if (this.spineG) {
+      const entryPitch = 0.14 + Math.min(0.24, fallSpeed * 0.006);
+      this.spineG.rotation.set(entryPitch, 0, THREE.MathUtils.clamp(latBias * 2.2, -0.15, 0.15));
+    }
+    if (this.headM) this.headM.rotation.set(0.14, 0, 0);
+    if (wasSlam) {
+      // Unfold the deep slam cannonball tuck for the impact frame so his pelvis
+      // meets the steel bar first while his upper body whips downward over it.
+      if (this.armL) this.armL.rotation.set(-0.35, 0, -0.78);
+      if (this.armR) this.armR.rotation.set(-0.35, 0, 0.78);
+      if (this.elbowL) this.elbowL.rotation.set(-0.45, 0, 0);
+      if (this.elbowR) this.elbowR.rotation.set(-0.45, 0, 0);
+    }
+    this.group.position.set(pt.x + perpX * latBias, pt.y, pt.z + perpZ * latBias);
+    this.group.updateMatrixWorld(true);
+    let hipLocalY = 0.94;
+    if (this.legL && this.legR) {
+      const lHip = _plantV, rHip = _plantO;
+      this.legL.getWorldPosition(lHip);
+      this.legR.getWorldPosition(rHip);
+      hipLocalY = Math.max(0.45, (lHip.y + rHip.y) * 0.5 - this.group.position.y);
+    }
+    // Pelvis sits cleanly on top of the BailScenery bar (0.055 m half-height + ~0.225 m pelvis radius + tiny clearance).
+    const targetPelvisY = pt.y + 0.055 + 0.24;
+    const seatedRootY = Math.max(floorBelow ? floorBelow.y + 0.02 : -Infinity, targetPelvisY - hipLocalY);
+    this.pos.set(pt.x + perpX * latBias, seatedRootY, pt.z + perpZ * latBias);
+    this.group.position.copy(this.pos);
+    this.group.updateMatrixWorld(true);
+
     this.state = 'air';
     this.grounded = false;
     this.freeSkate = false;
     this.airFromSkate = false;
-    this.vVel = 0;
-    this.speed = 0;
-    this.walkVelocity.set(0, 0, 0);
-    this.regrindCd = Math.max(this.regrindCd, 0.65);
+    this.airGrav = 'board';
+    this.airMomentum = true;
+    this.groundHit = floorBelow;
+    // Dead-stop vertical impact on the bar — NO upward bounce off the nutshot!
+    this.vVel = Math.min(0, entryVy * 0.06);
+    if (planarSpeed > 0.05) {
+      this.axisF.set(entryVx / planarSpeed, 0, entryVz / planarSpeed);
+      this.axisL.set(-this.axisF.z, 0, this.axisF.x);
+      this.speed = planarSpeed;
+      this.walkVelocity.set(entryVx, 0, entryVz);
+    } else {
+      this.axisF.set(tx, 0, tz);
+      this.axisL.set(-tz, 0, tx);
+      this.speed = 0;
+      this.walkVelocity.set(0, 0, 0);
+    }
 
-    sfx.play('railLand', 0.95, 0.52);
-    sfx.play('crunch', 1.0, 0.46);
-    sfx.play('takeDamage', 0.9, 1.38);
-    this.emitSparks(16, 0xffd166, 2.8);
-    this.emitSparks(8, 0xff5a5f, 2.2);
-    puffs.burst('dustRing', this.pos.x, this.pos.y + 0.35, this.pos.z, {
+    // Impact angular velocity driven solely by real fall speed, travel direction, slope, and lateral offset.
+    const tipSide = Math.abs(vAcross) > 0.35 ? Math.sign(vAcross) : Math.sign(latBias || 1);
+    const orientedTanY = (tan.x * tx + tan.z * tz < 0 ? -tan.y : tan.y);
+    const foldSign = Math.abs(vAlong) >= 0.6 ? (vAlong < 0 ? -1 : 1)
+      : (Math.abs(orientedTanY) > 0.05 ? (orientedTanY > 0 ? -1 : 1) : 1);
+    const foldPitch = THREE.MathUtils.clamp(0.7 + fallSpeed * 0.15 + Math.abs(vAlong) * 0.12, 0.7, 5.0) * foldSign;
+    const sideRoll = THREE.MathUtils.clamp(vAcross * 0.45 + tipSide * (0.45 + Math.abs(latBias) * 6 + (wasSlam ? 1.1 : 0)), -4.2, 4.2);
+    const releaseSpin = Player.RAG_WORLD_SPIN.set(
+      (-perpX * foldPitch + tx * sideRoll) * TUNING.ragSpin,
+      THREE.MathUtils.clamp(vAcross * 0.25 + (wasSlam ? tipSide * 0.9 : 0), -2.2, 2.2) * TUNING.ragSpin,
+      (-perpZ * foldPitch + tz * sideRoll) * TUNING.ragSpin,
+    );
+    const impact = Math.max(fallSpeed, planarSpeed, wasSlam ? CONST.slamSpeed : 8);
+    this.bail(false, planarSpeed, 'rail', impact, releaseSpin);
+    if ((this.state as MoveState) === 'dead') return;
+    this.railBailRef = rail;
+    this.railBailKind = 'nutshot';
+    this.regrindCd = Math.max(this.regrindCd, 0.65);
+    if (fallSpeed > 14 || wasSlam) {
+      this.bailKnockdown.impact(impact, false);
+      if (this.bailKnockdown.strength > 0)
+        this.bailRecoverDuration = Math.max(this.bailRecoverDuration, BAIL_RECOVER_TIME + .5 * this.bailKnockdown.strength);
+      this.bailDownT = Math.max(this.bailDownT, CONST.bailDownTime + Math.min(1.05, (fallSpeed - 10) * 0.038));
+      this.invulnTimer = Math.max(this.invulnTimer, this.bailDownT + 0.15);
+    }
+    if (this.articulated?.active) {
+      this.articulated.rail = rail;
+      this.articulated.body.applyRailImpact('nutshot', entryVy, tan, tipSide);
+      this.vVel = Math.min(0, this.articulated.body.velocity.y);
+      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y);
+    } else {
+      // Classic ragdoll fallback: no upward bounce, tip off the bar using real momentum & offset.
+      const classicVx = entryVx * 0.75 + perpX * tipSide * (1.1 + Math.min(1.4, fallSpeed * 0.05));
+      const classicVz = entryVz * 0.75 + perpZ * tipSide * (1.1 + Math.min(1.4, fallSpeed * 0.05));
+      const classicMag = Math.hypot(classicVx, classicVz);
+      this.vVel = Math.min(0, entryVy * 0.06);
+      if (classicMag > 0.05) {
+        this.axisF.set(classicVx / classicMag, 0, classicVz / classicMag);
+        this.axisL.set(-this.axisF.z, 0, this.axisF.x);
+        this.speed = classicMag;
+        this.walkVelocity.set(classicVx, 0, classicVz);
+      }
+      this.airGrav = 'board';
+      this.airMomentum = true;
+    }
+
+    const heavy = wasSlam || fallSpeed >= 16;
+    sfx.play('railLand', heavy ? 1.0 : 0.85, heavy ? 0.44 : 0.56);
+    sfx.play('crunch', heavy ? 1.0 : 0.88, heavy ? 0.4 : 0.5);
+    sfx.play('takeDamage', heavy ? 1.0 : 0.85, heavy ? 1.28 : 1.38);
+    this.emitSparks(heavy ? 18 : 12, 0xffd166, heavy ? 3.0 : 2.3);
+    if (heavy) this.emitSparks(8, 0xff5a5f, 2.4);
+    puffs.burst('dustRing', pt.x, pt.y + 0.25, pt.z, {
       dir: PUFF_UP,
-      strength: 1,
+      strength: heavy ? 1.35 : 0.85,
     });
   }
 
-  private stepTightropeWreck(dt: number, _level: Level): void {
-    const rail = this.tightropeWreckRail;
-    this.tightropeWreckT = Math.max(0, this.tightropeWreckT - dt);
-    if (rail && rail.grindable) {
-      const pt = rail.pointAt(this.tightropeWreckArcT);
-      this.pos.set(pt.x, pt.y + 0.02, pt.z);
-    }
-    this.vVel = 0;
-    this.speed = 0;
-    this.walkVelocity.set(0, 0, 0);
-    if (this.tightropeWreckT > 0) return;
+  /** Airborne Body Slam straight onto a raised skinny rail: releases BoneMan's
+   * live slam pose straight into the game's active ragdoll against the steel bar
+   * with full slam downward momentum for a brutal, dynamic impact. */
+  private beginRailSlamBail(
+    rail: Rail,
+    sample: { point: THREE.Vector3; tangent: THREE.Vector3; distXZ: number },
+    level: Level,
+  ): void {
+    const entryVy = this.vVel;
+    const fallSpeed = Math.max(CONST.slamSpeed * 0.75, -entryVy);
+    const hasWalkVel = this.walkVelocity.lengthSq() > 1e-4;
+    const entryVx = hasWalkVel ? this.walkVelocity.x : this.axisF.x * this.speed;
+    const entryVz = hasWalkVel ? this.walkVelocity.z : this.axisF.z * this.speed;
+    const planarSpeed = Math.hypot(entryVx, entryVz);
 
-    // SPRINGBOARD CATAPULT OFF THE RAIL!
-    const side = this.tightropeWreckSide < 0 ? -1 : 1;
-    const tx = this.tightropeWreckTangent.x;
-    const tz = this.tightropeWreckTangent.z;
-    const perpX = -tz * side;
-    const perpZ = tx * side;
-    const flingX = perpX * RAIL_TIGHTROPE.wreckLaunchSide + tx * RAIL_TIGHTROPE.wreckLaunchAlong;
-    const flingZ = perpZ * RAIL_TIGHTROPE.wreckLaunchSide + tz * RAIL_TIGHTROPE.wreckLaunchAlong;
-    const flingMag = Math.hypot(flingX, flingZ) || RAIL_TIGHTROPE.wreckLaunchSide;
+    const closest = rail.closest(sample.point);
+    const pt = rail.pointAt(closest.t);
+    const tan = rail.tangentAt(closest.t);
+    const lenXZ = Math.hypot(tan.x, tan.z) || 1;
+    const tx = tan.x / lenXZ, tz = tan.z / lenXZ;
+    const perpX = -tz, perpZ = tx;
+    const rawLat = (this.pos.x - pt.x) * perpX + (this.pos.z - pt.z) * perpZ;
+    const floorBelow = this.queryGround(level, pt.x - this.pos.x, pt.z - this.pos.z, pt.y + 0.04);
 
-    this.tightropeWreckRail = null;
+    this.slamActive = false;
+    this.slamHangT = 0;
+    this.slamDropT = 0;
+    this.endAirSpinGlide(false);
+    this.spinTimer = 0;
+    this.spinAngle = 0;
+    this.consumeEmergencyEjectLanding();
+    this.charging = false;
+    this.chargeTimer = 0;
+    this.clearCoyoteJumpWindow();
+    this.tightropeRail = null;
+    this.tightropeJumpRail = null;
+    this.tightropeWobble = 0;
+
+    // Keep BoneMan's live slam pose right at bar contact so SkaterRagdoll folds
+    // his torso/limbs violently around the steel bar from full slam momentum.
+    const slamRootY = Math.max(floorBelow ? floorBelow.y + 0.02 : -Infinity, pt.y + 0.08);
+    this.pos.y = slamRootY;
+    this.group.position.copy(this.pos);
+    this.group.updateMatrixWorld(true);
+
     this.state = 'air';
     this.grounded = false;
     this.freeSkate = false;
     this.airFromSkate = false;
     this.airGrav = 'board';
     this.airMomentum = true;
-    this.axisF.set(flingX / flingMag, 0, flingZ / flingMag);
-    this.axisL.set(-this.axisF.z, 0, this.axisF.x);
-    this.speed = flingMag;
-    this.vVel = RAIL_TIGHTROPE.wreckLaunchUp;
-    this.walkVelocity.set(flingX, 0, flingZ);
+    this.groundHit = floorBelow;
+    this.vVel = Math.min(-3, entryVy * 0.25);
 
-    // Wild head-over-heels + sideways corkscrew tumble spin.
+    const sideSign = Math.abs(rawLat) > 0.02 ? Math.sign(rawLat) : (this.simRand() < 0.5 ? -1 : 1);
+    const slamSpin = THREE.MathUtils.clamp(2.4 + fallSpeed * 0.12, 2.4, 6.0);
     const releaseSpin = Player.RAG_WORLD_SPIN.set(
-      (this.axisF.z * 9.5 + tx * side * 7.2) * TUNING.ragSpin,
-      side * 4.5 * TUNING.ragSpin,
-      (-this.axisF.x * 9.5 + tz * side * 7.2) * TUNING.ragSpin,
+      (tx * sideSign * slamSpin - perpX * 1.8) * TUNING.ragSpin,
+      sideSign * 1.4 * TUNING.ragSpin,
+      (tz * sideSign * slamSpin - perpZ * 1.8) * TUNING.ragSpin,
     );
-    this.bail(false, flingMag, 'rail', 14, releaseSpin);
+    const impact = Math.max(fallSpeed, planarSpeed, CONST.slamSpeed);
+    this.bail(false, planarSpeed, 'rail', impact, releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
-    this.vVel = Math.max(this.vVel, RAIL_TIGHTROPE.wreckLaunchUp);
-    this.speed = Math.max(this.speed, flingMag * 0.9);
-    this.airGrav = 'board';
-    this.airMomentum = true;
-    this.regrindCd = Math.max(this.regrindCd, 0.55);
-    if (this.articulated?.active && rail) this.articulated.rail = rail;
-    this.pos.x += flingX * dt;
-    this.pos.z += flingZ * dt;
-    this.pos.y += this.vVel * dt;
-    sfx.play('woosh3', 0.85, 1.45);
-    sfx.play('bouncyBounce', 0.6, 1.35);
-    this.emitSparks(10, 0xffe066, 2.4);
+    this.railBailRef = rail;
+    this.railBailKind = 'slam';
+    this.regrindCd = Math.max(this.regrindCd, 0.65);
+    this.bailKnockdown.impact(impact, false);
+    if (this.bailKnockdown.strength > 0)
+      this.bailRecoverDuration = Math.max(this.bailRecoverDuration, BAIL_RECOVER_TIME + .5 * this.bailKnockdown.strength);
+    this.bailDownT = Math.max(this.bailDownT, CONST.bailDownTime + 0.85);
+    this.invulnTimer = Math.max(this.invulnTimer, this.bailDownT + 0.15);
+    if (this.articulated?.active) {
+      this.articulated.rail = rail;
+      this.articulated.body.applyRailImpact('slam', entryVy, tan, sideSign);
+      this.vVel = Math.min(0, this.articulated.body.velocity.y);
+      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y);
+    } else {
+      const classicVx = entryVx * 0.65 + perpX * sideSign * 2.4;
+      const classicVz = entryVz * 0.65 + perpZ * sideSign * 2.4;
+      const classicMag = Math.hypot(classicVx, classicVz);
+      this.vVel = Math.min(-2, entryVy * 0.18);
+      if (classicMag > 0.05) {
+        this.axisF.set(classicVx / classicMag, 0, classicVz / classicMag);
+        this.axisL.set(-this.axisF.z, 0, this.axisF.x);
+        this.speed = classicMag;
+        this.walkVelocity.set(classicVx, 0, classicVz);
+      }
+      this.airGrav = 'board';
+      this.airMomentum = true;
+    }
+
+    sfx.play('railLand', 1.0, 0.42);
+    sfx.play('crunch', 1.0, 0.38);
+    sfx.play('takeDamage', 1.0, 1.2);
+    this.emitSparks(20, 0xffd166, 3.2);
+    this.emitSparks(10, 0xff5a5f, 2.6);
+    puffs.burst('dustRing', pt.x, pt.y + 0.2, pt.z, {
+      dir: PUFF_UP,
+      strength: 1.5,
+    });
   }
 
   /** Fatal presentation has no live input, rail search, attacks or body scans. */
@@ -24100,27 +24354,6 @@ export class Player {
     this.riderG.position.add(_plantC);
   }
 
-  /** Hilarious slapstick straddle-crunch pose right on top of the steel bar
-   * during the impact freeze beat before the springboard ragdoll launch. */
-  private poseRailWreck(sample: RailWreckMotionSample): void {
-    if (!this.legs || !this.riderG || !this.legL || !this.legR ||
-        !this.kneeL || !this.kneeR || !this.ankleL || !this.ankleR) return;
-    this.legs.rotation.set(0, 0, 0);
-    this.bodyGroup.rotation.x = 0;
-    this.bodyGroup.rotation.z = 0;
-    this.legL.position.set(this.hipBaseL.x * 1.15, this.legL.position.y, 0);
-    this.legR.position.set(this.hipBaseR.x * 1.15, this.legR.position.y, 0);
-    this.legL.rotation.set(sample.legPitch, 0, -sample.legSpread);
-    this.legR.rotation.set(sample.legPitch, 0, sample.legSpread);
-    this.kneeL.rotation.set(sample.kneeFlex, 0, 0);
-    this.kneeR.rotation.set(sample.kneeFlex, 0, 0);
-    this.ankleL.rotation.set(sample.anklePitch, 0, 0);
-    this.ankleR.rotation.set(sample.anklePitch, 0, 0);
-    this.riderG.position.x += sample.shudderX;
-    this.riderG.position.y -= sample.hipDrop - sample.shudderY;
-    this.riderG.updateWorldMatrix(true, true);
-  }
-
   private pancakeSlamClip():AnimationClip|null {
     const clip=this.authoredClip('player.slam');
     return clip?.metadata?.pancakeSlam?clip:null;
@@ -25080,7 +25313,7 @@ export class Player {
   private onFootSeatDrop(): number | null {
     const rg = this.riderG;
     if (!rg?.parent || this.proceduralFootwear.length !== 2 || !this.grounded || this.freeSkate ||
-        this.tightropePose > 0.01 || this.tightropeWreckT > 0) return null;
+        this.tightropePose > 0.01) return null;
     const hint = this.animationClipHint;
     // (a slope glide and both ice gaits keep both shoes on the surface: they are seated on it both ways, at full weight)
     const slopeGlide = hint === SLOPE_SLIDE_CLIP_ID || hint === ICE_WALK_CLIP_ID || hint === ICE_GLIDE_CLIP_ID || hint === STICKY_WALK_CLIP_ID;
@@ -26461,7 +26694,7 @@ export class Player {
     const teeterAllowed = !this.isBailing && !this.slamActive && !this.grabbing &&
       !this.spinning && !this.manualing && !this.wallriding && this.lipStallT <= 0 &&
       !this.crawling && this.slideTimer <= 0 && !this.resultsPose &&
-      !this.tightropeRail && this.tightropeWreckT <= 0 &&
+      !this.tightropeRail &&
       !this.playerAnimationBridge.previewActive && this.worldMapBaseScale === null &&
       (this.state === 'ride' || edgeGrace);
     const teeterActive = teeterAllowed && (this.teetering || edgeGrace);
@@ -26702,8 +26935,6 @@ export class Player {
       // step the hands open in still moved him with the rope, and read as
       // travel it turned a body let go on the backswing half round and back.
       targetYaw = this.ropeFaceYaw;
-    } else if (this.tightropeWreckT > 0) {
-      targetYaw = wrapAngle(Math.atan2(this.tightropeWreckTangent.x, this.tightropeWreckTangent.z) - Math.PI);
     } else if (this.tightropeRail !== null) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (teeterActive && this.teetering) {
@@ -26800,8 +27031,6 @@ export class Player {
       const rate = this.wallPlantStickT > 0 ? 55
         : this.wallPlantSeatW > 0 || this.wallPlantSoleW > 0 || this.wallPlantPerchW > 0 ? 26 : 20;
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, rate * dt);
-    } else if (this.tightropeWreckT > 0) {
-      this.visualYaw = targetYaw;
     } else if (this.tightropeRail !== null) {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 24 * dt);
     } else {
@@ -28088,18 +28317,18 @@ export class Player {
     // so pose and deformation writes cannot accumulate into gameplay.
     // These layers only write joint angles and length factors. Resolve their
     // combined segment strain once, before later pose/contact solvers read it.
-    const batchBailDeformations = (this.isBailing && this.tightropeWreckT <= 0 || this.bailRiseAge >= 0) && !this.playerAnimationBridge.previewActive;
+    const batchBailDeformations = (this.isBailing || this.bailRiseAge >= 0) && !this.playerAnimationBridge.previewActive;
     this.advanceJakSlide(dt);
     this.playerAnimationBridge.applyOverlay(dt, batchBailDeformations);
     if (batchBailDeformations) this.playerAnimationBridge.beginDeformationBatch();
-    if (!this.articulated?.active && this.isBailing && this.tightropeWreckT <= 0 && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive)
+    if (!this.articulated?.active && this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive)
       this.bailFallPose.apply(this.ragdollPoseJoints(), this.bailFallAge,
         this.bailRecoverT < 0 ? -1 : this.bailRecoverT / Math.max(.05, this.bailRecoverDuration),
         dt, this.bailKnockdown.strength, this.grounded && this.ragActive && this.groundHit ? this.ragImpactPose.patch.weights : undefined);
     // An intact spring rig owns secondary motion AFTER editable clips, so a
     // saved Bail clip cannot erase its wrists/elbows/head follow-through. It
     // fades before the planted recovery contacts take the body's weight.
-    if (!this.articulated?.active && this.isBailing && this.tightropeWreckT <= 0 && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive) {
+    if (!this.articulated?.active && this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive) {
       const weight = Math.min(2, Math.max(0, TUNING.ragFlail)) * this.ragBlend *
         (1 - THREE.MathUtils.smoothstep(this.bailRecoveryPose, 0, .32)) *
         (1 - (.22 + .40 * this.bailKnockdown.strength) * this.bailFallPose.weight);
@@ -28276,18 +28505,6 @@ export class Player {
       }
       this.playerAnimationBridge.modulateDeformations(tightropeSample.deformations);
     }
-    let railWreckSample: RailWreckMotionSample | null = null;
-    if (this.tightropeWreckT > 0 && !this.playerAnimationBridge.previewActive) {
-      const progress = 1 - this.tightropeWreckT / Math.max(RAIL_TIGHTROPE.wreckFreeze, 0.001);
-      railWreckSample = sampleRailWreckMotion(progress, this.tightropeWreckSide);
-      if (this.spineG) this.spineG.rotation.set(railWreckSample.spinePitch, 0, railWreckSample.spineRoll);
-      if (this.headM) this.headM.rotation.set(railWreckSample.headPitch, 0, railWreckSample.headRoll);
-      if (this.armL) this.armL.rotation.set(railWreckSample.armSwing, 0, -railWreckSample.armSpread);
-      if (this.armR) this.armR.rotation.set(railWreckSample.armSwing, 0, railWreckSample.armSpread);
-      if (this.elbowL) this.elbowL.rotation.set(railWreckSample.elbowFlex, 0, 0);
-      if (this.elbowR) this.elbowR.rotation.set(railWreckSample.elbowFlex, 0, 0);
-      this.playerAnimationBridge.modulateDeformations(railWreckSample.deformations);
-    }
 
     // WALL PLANT: the coil on the face, the stretch of the push and the leap
     // that follows it. The contacts themselves are pinned later, once every
@@ -28431,7 +28648,7 @@ export class Player {
     this.syncCharacterAppearance({ upperArmRestAngleWeight: this.resultsPose ? 0 : undefined,
       // The finite rise still ends with a complete pose/support measurement.
       // Its exact gameplay skin bounds need that pass, not a second one here.
-      deferWorldMatrices: (this.isBailing && this.tightropeWreckT <= 0) || this.bailRiseAge >= 0 && Number.isFinite(this.bailSupportHeight()) });
+      deferWorldMatrices: this.isBailing || this.bailRiseAge >= 0 && Number.isFinite(this.bailSupportHeight()) });
     if (this.authoredCrawlContactPhase !== null) {
       this.alignCrawlHandsToGround(
         crawlMove * this.authoredCrawlContactWeight,
@@ -28542,8 +28759,6 @@ export class Player {
       this.plantTeeterToes(this.teeterPose);
     if (tightropeSample && this.tightropePose > 0 && this.grounded)
       this.plantTightropeFeet(this.tightropePose, tightropeSample);
-    if (railWreckSample && this.tightropeWreckT > 0)
-      this.poseRailWreck(railWreckSample);
     this.presentJakSlide(dt);
     this.advanceKeyedSoles(dt);
     this.footSeatSeconds = dt > 0 ? dt : 0;

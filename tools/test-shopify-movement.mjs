@@ -78,18 +78,33 @@ await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
   assert.ok(gotGrind,'jump off tightrope into Triangle grind on Shopify rail');
   assert.ok(gotUnder,'pressing Circle while grinding a high Shopify rail must hang underneath it');
   passed.push('tightrope -> grind + under-rail hang');
-  // Jump off tightrope -> re-land on foot -> hilarious rail wreck!
+  // Jump off tightrope -> re-land on foot -> zero-bounce physical ragdoll nutshot!
   place();dropOnRail();assert.equal(p.tightropeWalking,true);
   for(let i=0;i<6;i++)tick();
   tick({jumpPressed:true,jumpHeld:true});for(let i=0;i<4;i++)tick({jumpHeld:true});tick({jumpReleased:true});
-  let sawWreck=false,sawCatapult=false;
-  for(let i=0;i<110;i++){
+  let sawNutshot=false,nutshotRagdoll=false,nutshotPeakVy=-Infinity;
+  for(let i=0;i<140;i++){
    tick();
-   if(p.tightropeWreckActive)sawWreck=true;
-   if(sawWreck&&!p.tightropeWreckActive&&p.isBailing){sawCatapult=true;break;}
+   if(!sawNutshot&&p.isBailing&&p.tightropeWreckActive&&p.railBailType==='nutshot'){
+    sawNutshot=true;
+    nutshotRagdoll=p.articulated?.active===true&&p.articulated.rail===freeRail;
+   }
+   if(sawNutshot)nutshotPeakVy=Math.max(nutshotPeakVy,p.vVel);
   }
-  assert.ok(sawWreck&&sawCatapult,'re-landing on foot on freestanding Shopify rail must wreck and catapult');
-  passed.push('rail-wreck bail');
+  assert.ok(sawNutshot&&nutshotRagdoll&&nutshotPeakVy<=0.7,`re-landing on foot on freestanding Shopify rail must trigger zero-bounce ragdoll nutshot (saw=${sawNutshot}, rag=${nutshotRagdoll}, peakVy=${nutshotPeakVy.toFixed(2)})`);
+  passed.push('rail ragdoll nutshot');
+  // First-jump Body Slam directly onto freestanding Shopify rail -> heavy ragdoll slam bail!
+  place();
+  p.pos.set(-20,7.2,-10);p.prevPos.copy(p.pos);p.axisF.set(0,0,-1);p.axisL.set(1,0,0);
+  p.state='air';p.grounded=false;p.freeSkate=false;p.airFromSkate=false;p.airGrav='foot';p.airRose=true;p.vVel=0.2;p.speed=0;p.walkVelocity.set(0,0,0);
+  p.resetRenderInterpolation();
+  let sawRailSlam=false,slamSeverity=0;
+  for(let i=0;i<90;i++){
+   tick(i===1?{grabPressed:true,grabHeld:true}:{});
+   if(p.isBailing&&p.railBailType==='slam'){sawRailSlam=p.articulated?.active===true&&p.articulated.rail===freeRail;slamSeverity=p.bailSeverity;break;}
+  }
+  assert.ok(sawRailSlam&&slamSeverity>=20,`Body Slam onto freestanding Shopify rail must trigger heavy ragdoll slam bail (saw=${sawRailSlam}, sev=${slamSeverity.toFixed(2)})`);
+  passed.push('rail body-slam bail');
   place();p.pos.set(30,2.5,.4);p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.vVel=-1;p.lastVelZ=-5;
   p.rawInput=makeInput({moveY:1});assert.equal(p.tryLedgeGrabMesh(level),true);assert.equal(p.state,'hang');passed.push('imported mesh ledge grab');
   for(let i=0;i<300&&p.state==='hang';i++)tick({jumpPressed:i===12,jumpHeld:i>=12&&i<24,moveY:i>=12?1:0});

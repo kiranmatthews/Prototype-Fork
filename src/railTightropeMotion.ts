@@ -30,15 +30,6 @@ export const RAIL_TIGHTROPE = {
   minHorizontalTangent: 0.35,
   /** Brief grace after jumping off a tightrope rail so takeoff never re-hits. */
   relandGrace: 0.12,
-  /** Slapstick straddle-crunch beat (s) on re-landing on foot before catapult. */
-  wreckFreeze: 0.16,
-  /** Catapult velocities (m/s) out of the hilarious rail-wreck straddle. */
-  wreckLaunchUp: 7.0,
-  wreckLaunchSide: 5.4,
-  wreckLaunchAlong: 2.2,
-  /** Slip-off wipeout velocities (m/s) when balance runs out. */
-  slipLaunchUp: 2.8,
-  slipLaunchSide: 4.0,
 } as const;
 
 export interface TightropeArmPose {
@@ -187,87 +178,6 @@ export function sampleTightropeMotion(
     headRoll,
     arms,
     legs,
-    deformations,
-  };
-}
-
-export interface RailWreckMotionSample {
-  hipDrop: number;
-  shudderX: number;
-  shudderY: number;
-  spinePitch: number;
-  spineRoll: number;
-  headPitch: number;
-  headRoll: number;
-  legSpread: number;
-  legPitch: number;
-  kneeFlex: number;
-  anklePitch: number;
-  armSwing: number;
-  armSpread: number;
-  elbowFlex: number;
-  deformations: Record<string, number>;
-}
-
-/**
- * Hilarious cartoon straddle-crunch beat right before getting catapulted off
- * the skinny rail when re-landing on foot. Independent segment squash/stretch
- * drives the accordion crunch and spring-loaded launch rebound.
- */
-export function sampleRailWreckMotion(progress: number, side: number): RailWreckMotionSample {
-  const u = Math.max(0, Math.min(1, progress));
-  const s = side < 0 ? -1 : 1;
-  // High-frequency comic impact shudder that decays as the catapult builds.
-  const shudder = Math.sin(u * Math.PI * 6) * (1 - u * 0.65);
-  // Sharp crunch down on the bar (u=0..0.45), then spring-loaded shock pop (u=0.65..1).
-  const crunch = Math.sin(Math.min(1, u / 0.55) * Math.PI);
-  const pop = u > 0.55 ? (u - 0.55) / 0.45 : 0;
-
-  const hipDrop = 0.46 + 0.14 * crunch - 0.24 * pop;
-  const shudderX = shudder * 0.055 * s;
-  const shudderY = Math.abs(shudder) * 0.035;
-
-  // Jackknife forward on impact, then snap upright in cartoonish shock right as it springs.
-  const spinePitch = 0.56 * crunch - 0.24 * pop;
-  const spineRoll = s * (0.16 + 0.24 * pop + 0.1 * shudder);
-  const headPitch = -0.36 - 0.14 * crunch + 0.22 * pop; // chin thrown up in cartoon shock while staying seated on neck
-  const headRoll = -s * (0.18 + 0.14 * shudder);
-
-  // Legs splayed hilariously wide on either side of the steel rail!
-  const legSpread = 0.7 + 0.14 * crunch;
-  const legPitch = -0.3 + 0.2 * pop;
-  const kneeFlex = 0.52 + 0.34 * crunch;
-  const anklePitch = 0.42;
-
-  // Arms jerk wide in shock then flail outward as the catapult fires (keeping humeral heads seated in sockets).
-  const armSwing = -0.38 * crunch - 0.62 * pop;
-  const armSpread = 1.08 + 0.36 * pop + 0.14 * Math.abs(shudder);
-  const elbowFlex = -(0.85 * crunch + 0.32 * (1 - pop));
-
-  const amplitudes = characterElasticityAmplitudes('rail-wreck');
-  const deformations: Record<string, number> = {};
-  const elasticWave = -1.0 * crunch + 0.95 * pop;
-  for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
-    if (!amplitudes[part]) continue;
-    const factor = part === 0 ? elasticWave : part >= 3 ? -0.55 * crunch + 0.85 * pop : 0.75 * crunch + 0.9 * pop;
-    deformations[target] = 1 + amplitudes[part] * factor;
-  }
-
-  return {
-    hipDrop,
-    shudderX,
-    shudderY,
-    spinePitch,
-    spineRoll,
-    headPitch,
-    headRoll,
-    legSpread,
-    legPitch,
-    kneeFlex,
-    anklePitch,
-    armSwing,
-    armSpread,
-    elbowFlex,
     deformations,
   };
 }

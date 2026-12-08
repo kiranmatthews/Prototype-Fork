@@ -53,7 +53,6 @@ const PROFILES:Record<string,Amplitudes> = {
   slide:[.050,.025,.035,.020,.035], skate:[.020,.012,.020,.010,.015],
   teeter:[.060,.035,.080,0,0], // chest/arms rebound; planted legs keep their lengths
   tightrope:[.055,.045,.085,0,0], // balancing torso and wide arms stretch/rebound; planted shoes keep rail-top lengths
-  'rail-wreck':[.13,.11,.16,.12,.15], // snappy cartoon straddle-crunch squash and catapult rebound
   // Wall plant: the whole body loads into the face and springs off it. On the
   // board the deck owns both foot contacts, so the legs keep their lengths.
   'wall-plant':[.16,.07,.12,.20,.26], 'wall-plant-board':[.12,.07,.12,0,0],

@@ -55,6 +55,8 @@ export const BAIL_SCENERY = 1 << 20;
  * and held there by the joint: two things that cannot both be had, which he shook between for seconds on end.)
  */
 export const BAIL_SCENERY_SHAPE = 4;
+/** Rail bar collider bodies owned by BailScenery, kept distinct from floors. */
+export const BAIL_RAIL_BODIES = new WeakSet<Body>();
 const BAIL_DRESS_SHAPE = 2;
 function dress(shape: Sphere): Sphere {
   shape.collisionFilterGroup = BAIL_DRESS_SHAPE;
@@ -192,6 +194,8 @@ export class SkaterRagdoll {
   loadedTime = 0;
   activity = 1;
   speed = 0;
+  /** True while airborne contact with a rail bar owns full 3D Cannon-es gravity until ground takes over. */
+  railFree = false;
   get gravity(): number {
     return 11.8 * this.scale;
   }
@@ -245,6 +249,14 @@ export class SkaterRagdoll {
   private lastHostVy = 0;
   private fallen = false; // in this flight the game's point has come down at more than LANDING.fall
   private cameDown = 0; // how fast it came down lately (m/s, negative): see step
+  private readonly railPerp = new Vec3(1, 0, 0);
+  private railContact = false;
+  private railPerchAge = 0;
+  private railBiasSign = 1;
+  /** True while the ragdoll is still resting atop a `BAIL_RAIL_BODIES` steel bar. */
+  get perchedOnRail(): boolean {
+    return this.railContact;
+  }
   private readonly a = new Vec3();
   private readonly b = new Vec3();
   private readonly axis = new Vec3();
@@ -449,6 +461,10 @@ export class SkaterRagdoll {
     this.contactOrder.length = 0;
     this.age = this.speed = this.loadedTime = this.supportWeight = 0;
     this.flying = false;
+    this.railFree = false;
+    this.railContact = false;
+    this.railPerchAge = 0;
+    this.railBiasSign = 1;
     this.releasingOnFeet = kind === 'air' && Math.hypot(spin.x, spin.y, spin.z) < 1.8 && Math.abs(travel?.y ?? 0) < 0.5;
     this.hasPlant.fill(false);
     this.proneLoad = 0;
@@ -722,6 +738,91 @@ export class SkaterRagdoll {
     body.applyImpulse(this.a);
   }
 
+  /**
+   * Release into real-gravity 3D Cannon-es contact against the rail bar in
+   * `BailScenery` until the ground takes over. Preserves the real fall momentum,
+   * horizontal travel and rail slope/curve with zero synthetic upward bounce.
+   */
+  applyRailImpact(mode: 'nutshot' | 'slam' | 'slip', fallVy: number, railTangent: Point3, sideBias = 0): void {
+    this.railFree = true;
+    this.railContact = true;
+    this.railPerchAge = 0;
+    this.flying = false;
+    this.releasingOnFeet = false;
+    const tXZ = Math.hypot(railTangent.x, railTangent.z);
+    if (tXZ > 1e-4) this.railPerp.set(-railTangent.z / tXZ, 0, railTangent.x / tXZ);
+    else this.railPerp.copy(this.lateral);
+    this.railBiasSign = sideBias !== 0 ? Math.sign(sideBias) : this.lead;
+    const down = Math.min(0, fallVy);
+    const speedDown = -down;
+    if (mode === 'nutshot') {
+      const pelvisVy = clamp(down * 0.03, -0.7, 0);
+      const bellyVy = clamp(down * 0.18, -7.5, 0);
+      const upperVy = clamp(down * 0.42, -21.0, 0);
+      const armVy = clamp(down * 0.46, -22.0, 0);
+      const legVy = clamp(down * 0.22, -9.5, 0);
+      // Heavy impacts (like a 46 m/s Body Slam) shear off the curved top of a round pipe
+      // instead of delicately balancing dead-square along Cannon-es's flat box collider.
+      const slamShear = speedDown > 24 ? clamp((speedDown - 24) * 0.085, 0, 1.95) * this.railBiasSign : 0;
+      const belly = this.rigBodies[0];
+      const head = this.rigBodies[1];
+      const chest = this.rigBodies[14];
+      for (const b of this.parts) {
+        if (b === this.pelvis) {
+          b.velocity.x *= 0.86;
+          b.velocity.z *= 0.86;
+          b.velocity.y = pelvisVy;
+          if (slamShear !== 0) {
+            b.velocity.x += this.railPerp.x * slamShear * 0.35;
+            b.velocity.z += this.railPerp.z * slamShear * 0.35;
+          }
+        } else if (b === belly) {
+          b.velocity.y = Math.min(0, b.velocity.y + bellyVy);
+          if (slamShear !== 0) {
+            b.velocity.x += this.railPerp.x * slamShear * 0.65;
+            b.velocity.z += this.railPerp.z * slamShear * 0.65;
+          }
+        } else if (b === chest || b === head) {
+          b.velocity.y = Math.min(0.15, b.velocity.y + upperVy);
+          if (slamShear !== 0) {
+            b.velocity.x += this.railPerp.x * slamShear;
+            b.velocity.z += this.railPerp.z * slamShear;
+          }
+        } else if (
+          b === this.rigBodies[2] || b === this.rigBodies[3] || b === this.rigBodies[4] ||
+          b === this.rigBodies[5] || b === this.rigBodies[6] || b === this.rigBodies[7]
+        ) {
+          b.velocity.y = Math.min(0.25, b.velocity.y + armVy);
+        } else {
+          b.velocity.y = Math.min(0, b.velocity.y + legVy);
+        }
+      }
+      if (Math.abs(railTangent.y) > 0.05) {
+        const slopeKick = clamp(speedDown * 0.14, 0.35, 2.8) * (railTangent.y < 0 ? 1 : -1);
+        for (const b of this.parts) {
+          b.velocity.x += railTangent.x * slopeKick;
+          b.velocity.z += railTangent.z * slopeKick;
+        }
+      }
+      this.lastHostVy = Math.min(0, down * 0.45);
+    } else if (mode === 'slam') {
+      const slamVy = clamp(down * 0.62, -18.0, -4.5);
+      const slamShear = clamp(speedDown * 0.05, 0.8, 2.2) * this.railBiasSign;
+      for (const b of this.parts) {
+        b.velocity.y = Math.min(0, b.velocity.y + slamVy);
+        b.velocity.x += this.railPerp.x * slamShear * (b === this.pelvis ? 0.45 : 0.85);
+        b.velocity.z += this.railPerp.z * slamShear * (b === this.pelvis ? 0.45 : 0.85);
+      }
+      this.lastHostVy = slamVy;
+    } else {
+      const slipVy = clamp(down, -4.0, 0);
+      for (const b of this.parts) b.velocity.y = Math.min(0.1, b.velocity.y + slipVy);
+      this.lastHostVy = slipVy;
+    }
+    this.measure();
+    this.writePoints();
+  }
+
   basis(out: Float64Array): void {
     for (const [i, v] of [this.across, this.top, this.anterior].entries()) {
       this.pelvis.quaternion.vmult(v, this.a);
@@ -830,7 +931,7 @@ export class SkaterRagdoll {
       this.floorProbe.reset();
       if (!this.world.raycastClosest(this.b, this.axis, this.rayOptions, this.floorProbe)) return;
       const hit = this.floorProbe;
-      if (!hit.body || hit.hitNormalWorld.y < 0.35 || hit.hitPointWorld.y - root.y < LANDING.through) return;
+      if (!hit.body || BAIL_RAIL_BODIES.has(hit.body) || hit.hitNormalWorld.y < 0.35 || hit.hitPointWorld.y - root.y < LANDING.through) return;
       hit.body.collisionFilterGroup = hit.body.collisionFilterMask = 0;
     }
   }
@@ -869,12 +970,20 @@ export class SkaterRagdoll {
 
   /** The floor's height under a point, looked for from a little over it down. */
   private floorUnder(x: number, y: number, z: number): number {
-    this.b.set(x, y + 0.6, z);
-    this.axis.set(x, y - 40, z);
-    this.floorProbe.reset();
-    return this.world.raycastClosest(this.b, this.axis, this.rayOptions, this.floorProbe) && this.floorProbe.hitNormalWorld.y >= 0.35
-      ? this.floorProbe.hitPointWorld.y
-      : NaN;
+    let startY = y + 0.6;
+    const endY = y - 40;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      this.b.set(x, startY, z);
+      this.axis.set(x, endY, z);
+      this.floorProbe.reset();
+      if (!this.world.raycastClosest(this.b, this.axis, this.rayOptions, this.floorProbe)) return NaN;
+      if (this.floorProbe.body && BAIL_RAIL_BODIES.has(this.floorProbe.body)) {
+        startY = this.floorProbe.hitPointWorld.y - 0.14;
+        continue;
+      }
+      return this.floorProbe.hitNormalWorld.y >= 0.35 ? this.floorProbe.hitPointWorld.y : NaN;
+    }
+    return NaN;
   }
 
   private orientInFlight(): void {
@@ -1315,6 +1424,7 @@ export class SkaterRagdoll {
     let foot = 0,
       body = 0,
       upper = 0;
+    let onRail = false;
     this.footWeights.fill(0);
     for (const v of this.footSupport) v.setZero();
     this.supportWeight = 0;
@@ -1324,6 +1434,7 @@ export class SkaterRagdoll {
         terrainB = eq.bj.collisionFilterGroup === BAIL_SCENERY;
       if (terrainA === terrainB || !eq.enabled || eq.multiplier < 0.15) continue;
       const rider = terrainA ? eq.bj : eq.bi;
+      const scenery = terrainA ? eq.bi : eq.bj;
       // The narrow phase can reverse the shape pair for sphere/box contacts.
       const id = this.shapeParts.get(eq.si.id) ?? this.shapeParts.get(eq.sj.id);
       if (id === undefined) continue;
@@ -1336,6 +1447,7 @@ export class SkaterRagdoll {
         this.contactOrder.push(id);
       }
       if (ny < 0.35) continue;
+      if (BAIL_RAIL_BODIES.has(scenery)) onRail = true;
       rider.position.vadd(terrainA ? eq.rj : eq.ri, this.a);
       this.support.addScaledVector(weight, this.a, this.support);
       this.supportWeight += weight;
@@ -1349,6 +1461,8 @@ export class SkaterRagdoll {
         if (id !== 9 && id !== 12 && id !== 18 && id !== 19) upper += weight;
       }
     }
+    this.railContact = onRail;
+    this.railPerchAge = onRail && this.speed < 1.25 ? this.railPerchAge + dt : Math.max(0, this.railPerchAge - dt * 2);
     if (this.supportWeight > 0.002) {
       this.support.scale(1 / this.supportWeight, this.support);
       this.floorY = this.support.y;
@@ -1415,10 +1529,14 @@ export class SkaterRagdoll {
       dy = root.y - this.root.y,
       dz = root.z - this.root.z;
     this.previousCenter.copy(this.center);
-    // Gameplay owns ballistic flight and pits. After landing, the articulated
-    // contacts own vertical motion: a sole can stay on the previous tread
-    // after the root steps down, and a rising platform can lift one end first.
-    if (!grounded) {
+    const railDriven = !grounded && this.railFree;
+    if (grounded) this.railFree = false;
+    // Gameplay owns ballistic flight and pits. After landing (or while in direct
+    // 3D rail-bar contact), the articulated contacts own vertical motion: a sole
+    // can stay on the previous tread after the root steps down, a pelvis can fold
+    // over a steel rail without being teleported through it, and a rising platform
+    // can lift one end first.
+    if (!grounded && !railDriven) {
       this.passThrough(root);
       let shift = dy - this.velocity.y * dt;
       this.fallen = (this.flying && this.fallen) || dy / dt < -LANDING.fall;
@@ -1430,7 +1548,7 @@ export class SkaterRagdoll {
       this.lastHostVy = dy / dt;
       // (how fast he came down, kept for the step or two the game's point bounces before the game calls it landed)
       this.cameDown = Math.min(this.lastHostVy, this.cameDown * LANDING.kept);
-    } else if (this.flying) {
+    } else if (grounded && this.flying) {
       // He lands as he fell. The game's point may have hit the floor a step or two ago and bounced there: what it is
       // doing now is that bounce, and landed with that he was left to sink onto the floor from rest. He is given
       // something of how fast he came down instead (`LANDING.carried` at the most: all of a long fall would put him
@@ -1438,7 +1556,7 @@ export class SkaterRagdoll {
       const landing = clamp(Math.min(this.lastHostVy, Math.max(this.cameDown, -LANDING.carried)), -14, 0) - this.velocity.y;
       for (const b of this.parts) b.velocity.y += landing;
       this.cameDown = 0;
-    } else if (this.age === 0 && this.lastHostVy < -3) {
+    } else if (grounded && this.age === 0 && this.lastHostVy < -3) {
       // Let go in the very step the game's point came down onto the floor (a long drop landed on his feet): he was
       // measured where he was drawn, a step of that fall above it and with his feet tucked up under him. He is on
       // the floor with the point: the lowest of him is put on it, and the landing is taken from there. (He used
@@ -1453,8 +1571,8 @@ export class SkaterRagdoll {
           }
       }
     }
-    this.flying = !grounded;
-    this.world.gravity.y = grounded ? -this.gravity : 0;
+    this.flying = !grounded && !railDriven;
+    this.world.gravity.y = grounded || railDriven ? -this.gravity : 0;
 
     this.predictHands();
     this.predictLanding(airGravity);
@@ -1490,10 +1608,28 @@ export class SkaterRagdoll {
         this.reachEffector(h, false);
         this.reachEffector(h, true);
       }
+      if (this.railContact && this.railPerchAge > 0.22) {
+        // BailScenery approximates a round steel rail as a flat-topped box; a body
+        // perched nearly motionless on a real round pipe rolls off whichever side it leans.
+        this.chest.position.vsub(this.pelvis.position, this.a);
+        const lean = this.a.dot(this.railPerp);
+        const tipSign = Math.abs(lean) > 0.02 ? Math.sign(lean) : this.railBiasSign;
+        const ramp = clamp((this.railPerchAge - 0.22) * 2.2, 0.25, 1);
+        const force = tipSign * (110 + 140 * ramp) * this.scale;
+        this.chest.force.addScaledVector(force, this.railPerp, this.chest.force);
+        this.pelvis.force.addScaledVector(force * 0.4, this.railPerp, this.pelvis.force);
+      }
       for (let i = 0; i < this.pressure.length; i++) this.pressure[i] *= Math.exp(-h * 12);
       this.world.step(h);
       this.contacts(h);
       this.measure();
+    }
+    if (railDriven) {
+      // Cannon-es owns 3D motion while the body folds/slides/tips off the rail;
+      // Player tracks center and lowest point until the real floor takes over.
+      this.root.set(root.x, root.y, root.z);
+      this.writePoints();
+      return;
     }
     // Position follows the game's collision-authorized travel (walls, ledges,
     // movers). In a supported tumble the game consumes this body's measured

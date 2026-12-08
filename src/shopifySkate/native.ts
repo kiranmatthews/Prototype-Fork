@@ -809,7 +809,7 @@ export class BoneManRuntime {
       speed:p.speed*RIDER_SCALE,riderScale:RIDER_SCALE,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
       grinding:p.state==='grind',railUnder:Boolean(p.railUnder),lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
       tightrope:Boolean(p.tightropeWalking),tightropeState:p.tightropeState,tightropeWreck:Boolean(p.tightropeWreckActive),
-      spinGliding:Boolean(p.airSpinGliding),bailing:Boolean(p.isBailing),
+      railBailType:p.railBailType,spinGliding:Boolean(p.airSpinGliding),bailing:Boolean(p.isBailing),
       boarding:this.boarding,landingImpact:this.landingImpact,ownSoundQuiet:this.ownSoundQuiet,
       colliders:this.colliders.size,rails:this.level.rails.length,
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,

@@ -3,7 +3,7 @@ import { Box3, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 't
 import type { WorldSolids, SolidSurface } from '../worldSolids';
 import type { Rail } from '../rails';
 import type { BailSurface } from './bailSurface';
-import { BAIL_SCENERY, BAIL_SCENERY_SHAPE } from './skaterRagdoll';
+import { BAIL_RAIL_BODIES, BAIL_SCENERY, BAIL_SCENERY_SHAPE } from './skaterRagdoll';
 
 interface Patch {
   body: Body;
@@ -285,6 +285,7 @@ export class BailScenery {
         )
           continue;
         const body = collider();
+        BAIL_RAIL_BODIES.add(body);
         body.position.copy(cvec(mid));
         this.railRotation.setFromVectors(UP, this.railDirection);
         body.quaternion.copy(this.railRotation);

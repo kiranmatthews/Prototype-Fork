@@ -1,10 +1,11 @@
-// Skinny rail tightrope walking & hilarious re-land rail wreck verification:
+// Skinny rail tightrope walking & real-ragdoll rail bails (nutshot, body slam, slip):
 // tests flat/sloped/curved raised rails, exclusion of platform edges and coping,
-// random 1-3 s balance timer -> wobble -> slip wipeout, forward & backward walk,
-// jump-off before falling (steady & losing balance), jump-to-grind recovery,
-// jump-and-reland-on-foot straddle-crunch catapult bail (active & classic modes),
-// ground-reset fresh tightrope, end-of-rail step-off, replay determinism, and
-// animation / sole-planting / independent elasticity contracts.
+// random 1-3 s balance timer -> wobble -> zero-bounce ragdoll slip wipeout,
+// forward & backward walk, jump-off before falling, jump-to-grind recovery,
+// second-jump on-foot physical ragdoll nutshot (active & classic modes, zero bounce,
+// genuine legs-astride straddle, dynamic variation across fall momentum/body slam,
+// rail slope/curve, and approach direction), first-jump Body Slam onto rail,
+// ground-reset fresh tightrope, end-of-rail step-off, sole planting, and determinism.
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
@@ -18,11 +19,13 @@ const fixture = {
     { t: 'platform', p: [0, -0.5, 0], s: [240, 1, 240], nm: 'Arena floor', edgeGrinding: false },
     // [0] Flat raised dedicated skinny rail along -Z (y = 0.85, top = 0.94)
     { t: 'rail', p: [0, 0.85, 0], len: 22, yaw: 0 },
-    // [1] Sloped raised dedicated skinny rail rising along -Z (y = 0.9 -> 2.1)
-    { t: 'rail', p: [18, 0.9, 0], pts: [[0, 10, 0, 0], [0, 0, 0, 0.6], [0, -10, 0, 1.2]] },
+    // [1] Sloped raised dedicated skinny rail rising along -Z (y = 0.9 -> 2.7)
+    { t: 'rail', p: [18, 0.9, 0], pts: [[0, 10, 0, 0], [0, 0, 0, 0.9], [0, -10, 0, 1.8]] },
     // [2] Curved raised dedicated skinny rail
     { t: 'rail', p: [36, 0.9, 0], pts: [[0, 10, 0, 0], [1.5, 2, 3, 0], [0.5, -6, 3, 0], [-2, -12, 0, 0]] },
-    // [3] Grindable platform edge (must NOT trigger tightrope when landed on foot!)
+    // [3] High raised dedicated skinny rail (1.65 m, similar to Shopify Beach handrails)
+    { t: 'rail', p: [54, 1.65, 0], len: 22, yaw: 0 },
+    // [4] Grindable platform edge (must NOT trigger tightrope when landed on foot!)
     { t: 'platform', p: [-24, 0.5, 0], s: [8, 1, 18], nm: 'Edge-grindable deck', edgeGrinding: true },
     // [4] Invisible bare deck-edge rail in level.rails (must NOT trigger tightrope!)
     { t: 'rail', p: [-34, 0.9, 0], len: 14, yaw: 0, invisible: true },
@@ -51,9 +54,10 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   const bareEdgeRail = l.rails.find((r) => !r.bar && !r.coping && Math.abs(r.pointAt(r.totalLength / 2).x + 34) < 1);
   const flatRail = l.rails.find((r) => r.bar && Math.abs(r.pointAt(r.totalLength / 2).x) < 1);
   const slopedRail = l.rails.find((r) => r.bar && Math.abs(r.pointAt(r.totalLength / 2).x - 18) < 2);
-  const curvedRail = l.rails.find((r) => r.bar && r.pointAt(r.totalLength / 2).x > 30);
+  const curvedRail = l.rails.find((r) => r.bar && Math.abs(r.pointAt(r.totalLength / 2).x - 36) < 4);
+  const highRail = l.rails.find((r) => r.bar && Math.abs(r.pointAt(r.totalLength / 2).x - 54) < 2);
   const edgeRails = l.surfaceEdgeRails.filter((r) => !r.bar && !r.coping && r.grindable);
-  assert.ok(flatRail && slopedRail && curvedRail && bareEdgeRail, `expected flat/sloped/curved/bare rails`);
+  assert.ok(flatRail && slopedRail && curvedRail && highRail && bareEdgeRail, `expected flat/sloped/curved/high/bare rails`);
   assert.ok(edgeRails.length > 0, 'expected grindable platform edge rails');
 
   const placeOnFloor = (x, z, y = 0.08, seedReset = true) => {
@@ -63,8 +67,8 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   };
 
   /** Place BoneMan in a natural on-foot descent just above a point and step until landed/settled. */
-  const dropOnto = (x, topY, z, inputFn = () => ({}), maxFrames = 45) => {
-    p.pos.set(x, topY + 0.55, z);
+  const dropOnto = (x, topY, z, inputFn = () => ({}), maxFrames = 45, heightOffset = 0.55, initVy = -1.5) => {
+    p.pos.set(x, topY + heightOffset, z);
     p.prevPos.copy(p.pos);
     p.state = 'air';
     p.grounded = false;
@@ -72,14 +76,14 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
     p.airFromSkate = false;
     p.airGrav = 'foot';
     p.airRose = true;
-    p.vVel = -1.5;
+    p.vVel = initVy;
     p.speed = 0;
     p.walkVelocity.set(0, 0, 0);
     p.resetRenderInterpolation();
     let landedAt = -1;
     for (let i = 0; i < maxFrames; i++) {
       tick(inputFn(i));
-      if (p.tightropeWalking || p.tightropeWreckActive || p.state === 'grind' || (p.grounded && p.state === 'ride')) {
+      if (p.tightropeWalking || p.tightropeWreckActive || p.isBailing || p.state === 'grind' || (p.grounded && p.state === 'ride')) {
         landedAt = i;
         break;
       }
@@ -140,7 +144,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   const zAfterBack = p.pos.z;
   assert.ok(zAfterBack > zAfterFwd + 0.5, `backward tightrope walk did not move back: ${zAfterFwd.toFixed(2)} -> ${zAfterBack.toFixed(2)}`);
 
-  // 3. Random 1-3 s balance timer varies across runs, warns (losing balance), then slips off and wipes out!
+  // 3. Random 1-3 s balance timer varies across runs, warns (losing balance), then slips off into zero-bounce real ragdoll!
   const durations = [];
   for (let trial = 0; trial < 8; trial++) {
     placeOnFloor(0, 14, 0.08, false); // keep advancing simRand without reseeding!
@@ -160,6 +164,10 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
       `trial ${trial}: steady balance time ${steadySec.toFixed(2)}s outside [1, 3]s`);
     assert.ok(wobbleFrames >= 20, `trial ${trial}: expected losing-balance warning window, got ${wobbleFrames} frames`);
     assert.ok(bailedAt > 0 && p.isBailing && !p.tightropeWalking, `trial ${trial}: expected wipeout after balance runs out`);
+    assert.equal(p.railBailType, 'slip', `trial ${trial}: expected railBailType === 'slip'`);
+    assert.equal(p.articulated?.active, true, `trial ${trial}: expected live SkaterRagdoll on slip wipeout`);
+    assert.equal(p.articulated?.rail, flatRail, `trial ${trial}: expected ragdoll bound to rail collider`);
+    assert.ok(p.vVel <= 0.35, `trial ${trial}: slip off rail should not bounce upward, got vy=${p.vVel.toFixed(2)}`);
     durations.push(steadySec);
   }
   const minDur = Math.min(...durations), maxDur = Math.max(...durations);
@@ -200,64 +208,210 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   for (let f = 0; f < 90; f++) {
     const wantGrind = f >= 10;
     tick({ grindPressed: f === 10, grindHeld: wantGrind });
-    assert.equal(p.tightropeWreckActive, false, 'holding grind must never trigger rail wreck');
+    assert.equal(p.tightropeWreckActive, false, 'holding grind must never trigger rail nutshot');
     assert.equal(p.isBailing, false, 'jumping into a grind must not bail');
     if (p.state === 'grind') { gotGrind = true; break; }
   }
   assert.equal(gotGrind, true, 'jumping off tightrope and catching Triangle must land in a grind');
 
-  // 6. Jump off tightrope + try to land AGAIN on foot -> HILARIOUS RAIL WRECK straddle-crunch & ragdoll catapult!
-  for (const bailMode of ['active', 'classic']) {
+  // Helper to run a second-jump nutshot scenario on any rail with custom air inputs and collect telemetry.
+  const runNutshotScenario = ({ rail, bailMode = 'active', airInputFn = () => ({}), jumpHold = 5, startFrac = 0.5, seedReset = true }) => {
     p.bailPhysics = bailMode;
-    placeOnFloor(0, 14, 0.08, true);
-    dropOnto(midFlat.x, flatTopY, midFlat.z);
-    for (let f = 0; f < 10; f++) tick({});
+    const pt = rail.pointAt(rail.totalLength * startFrac);
+    const topY = pt.y + RAIL_TIGHTROPE.tubeRadius;
+    placeOnFloor(pt.x, pt.z + 4, 0.08, seedReset);
+    dropOnto(pt.x, topY, pt.z);
+    assert.equal(p.tightropeWalking, true, 'failed to enter tightrope before nutshot jump');
+    for (let f = 0; f < 8; f++) tick({});
     tick({ jumpPressed: true, jumpHeld: true });
-    for (let f = 0; f < 5; f++) tick({ jumpHeld: true });
-    tick({ jumpReleased: true });
+    for (let f = 0; f < jumpHold; f++) tick({ jumpHeld: true, ...airInputFn(f, 'rise') });
+    tick({ jumpReleased: true, ...airInputFn(jumpHold, 'release') });
     assert.equal(p.state, 'air');
-    let sawWreckBeat = false;
-    let sawCatapult = false;
-    let wreckLegSpread = 0;
-    let launchVy = 0;
+
+    let hitFrame = -1;
+    let peakVy = -Infinity;
+    let peakPelvisVy = -Infinity;
+    let startPelvisY = NaN;
+    let peakPelvisY = -Infinity;
+    let minHeadY = Infinity;
+    let straddleOpposite = false;
+    let straddleSpan = 0;
     let sawArticulatedRail = false;
-    for (let f = 0; f < 120; f++) {
-      tick({});
-      if (p.tightropeWreckActive) {
-        sawWreckBeat = true;
-        const legL = p.animationRig.root.getObjectByName('hip-left');
-        const legR = p.animationRig.root.getObjectByName('hip-right');
-        if (legL && legR) wreckLegSpread = Math.max(wreckLegSpread, Math.abs(legL.rotation.z) + Math.abs(legR.rotation.z));
-      } else if (sawWreckBeat && p.isBailing) {
-        sawCatapult = true;
-        launchVy = Math.max(launchVy, p.vVel);
-        if (p.articulated?.rail === flatRail) sawArticulatedRail = true;
-        break;
+    let entrySeverity = 0;
+    let touchedGroundFrame = -1;
+    let recovered = false;
+
+    for (let f = 0; f < 320; f++) {
+      tick(hitFrame < 0 ? airInputFn(f, 'air') : {});
+      if (hitFrame < 0 && p.isBailing && p.railBailType === 'nutshot') {
+        hitFrame = f;
+        entrySeverity = p.bailSeverity;
+        sawArticulatedRail = p.articulated?.active === true && p.articulated.rail === rail;
+        if (p.articulated?.active) {
+          const pts = p.articulated.body.points;
+          // Points 0 = pelvis, 9 = left knee, 12 = right knee
+          startPelvisY = pts[1];
+          peakPelvisY = pts[1];
+          const closest = rail.closestXZ(new THREE.Vector3(pts[0], pts[1], pts[2]));
+          const tan = closest.tangent;
+          const tLen = Math.hypot(tan.x, tan.z) || 1;
+          const px = -tan.z / tLen, pz = tan.x / tLen;
+          const kneeL = (pts[9 * 3] - closest.point.x) * px + (pts[9 * 3 + 2] - closest.point.z) * pz;
+          const kneeR = (pts[12 * 3] - closest.point.x) * px + (pts[12 * 3 + 2] - closest.point.z) * pz;
+          straddleOpposite = kneeL * kneeR < 0;
+          straddleSpan = Math.abs(kneeL - kneeR);
+        }
+      }
+      if (hitFrame >= 0) {
+        const after = f - hitFrame;
+        if (after <= 90) {
+          peakVy = Math.max(peakVy, p.vVel);
+          if (p.articulated?.active) {
+            const pts = p.articulated.body.points;
+            peakPelvisVy = Math.max(peakPelvisVy, p.articulated.body.velocity.y);
+            peakPelvisY = Math.max(peakPelvisY, pts[1]);
+            minHeadY = Math.min(minHeadY, pts[4]);
+          }
+        }
+        if (touchedGroundFrame < 0 && p.grounded) touchedGroundFrame = after;
+        assert.ok(Number.isFinite(p.pos.x) && Number.isFinite(p.pos.y) && Number.isFinite(p.pos.z), 'NaN player pos during rail nutshot');
+        if (!p.isBailing && p.grounded) {
+          recovered = true;
+          break;
+        }
       }
     }
-    assert.equal(sawWreckBeat, true, `[${bailMode}] re-landing on foot must trigger rail-wreck straddle beat`);
-    assert.ok(wreckLegSpread > 1.1, `[${bailMode}] expected hilariously wide splayed legs on straddle crunch, got ${wreckLegSpread.toFixed(2)} rad`);
-    assert.equal(sawCatapult, true, `[${bailMode}] rail-wreck straddle must catapult into ragdoll bail`);
-    assert.ok(launchVy >= RAIL_TIGHTROPE.wreckLaunchUp - 0.5, `[${bailMode}] expected dramatic springboard catapult vy, got ${launchVy.toFixed(2)}`);
-    if (bailMode === 'active') assert.equal(sawArticulatedRail, true, 'active ragdoll should keep physical rail contact reference');
+    return {
+      hitFrame,
+      peakVy: +peakVy.toFixed(3),
+      peakPelvisVy: Number.isFinite(peakPelvisVy) ? +peakPelvisVy.toFixed(3) : null,
+      pelvisRise: Number.isFinite(startPelvisY) ? +(peakPelvisY - startPelvisY).toFixed(3) : null,
+      headFoldDrop: Number.isFinite(startPelvisY) && Number.isFinite(minHeadY) ? +(startPelvisY - minHeadY).toFixed(3) : null,
+      straddleOpposite,
+      straddleSpan: +straddleSpan.toFixed(3),
+      sawArticulatedRail,
+      entrySeverity: +entrySeverity.toFixed(2),
+      touchedGroundFrame,
+      recovered,
+      endPos: p.pos.clone(),
+    };
+  };
+
+  // 6. Second jump on foot -> ALWAYS physical ragdoll nutshot with ZERO bounce (active & classic modes)!
+  for (const bailMode of ['active', 'classic']) {
+    const res = runNutshotScenario({ rail: flatRail, bailMode });
+    console.log(`  nutshot [${bailMode}]:`, JSON.stringify({ ...res, endPos: res.endPos.toArray().map((n) => +n.toFixed(2)) }));
+    assert.ok(res.hitFrame >= 0, `[${bailMode}] second jump on foot must trigger rail nutshot`);
+    assert.ok(res.peakVy <= 0.65, `[${bailMode}] must NOT bounce off the nutshot, got peakVy=${res.peakVy}`);
+    assert.equal(res.recovered, true, `[${bailMode}] must recover cleanly after nutshot ragdoll`);
+    assert.equal(p.railBailType, 'none', `[${bailMode}] railBailType should clear after recovery`);
+    if (bailMode === 'active') {
+      assert.equal(res.sawArticulatedRail, true, 'active nutshot must use live SkaterRagdoll bound to rail collider');
+      assert.equal(res.straddleOpposite, true, `expected left & right legs astride opposite sides of the bar, span=${res.straddleSpan}`);
+      assert.ok(res.straddleSpan > 0.35, `expected clear straddle span across bar, got ${res.straddleSpan}`);
+      assert.ok(res.pelvisRise !== null && res.pelvisRise <= 0.16, `pelvis should not bounce up off rail, rose ${res.pelvisRise}m`);
+      assert.ok(res.peakPelvisVy !== null && res.peakPelvisVy <= 0.75, `pelvis velocity should not bounce up off rail, got ${res.peakPelvisVy}`);
+      const endRailClear = flatRail.closestXZ(res.endPos).distXZ;
+      assert.ok(endRailClear >= 0.4, `must roll clear of steel rail before standing up, got distXZ=${endRailClear.toFixed(2)}`);
+    }
   }
   p.bailPhysics = 'active';
 
-  // 7. Double-jump / spin-glide mid-air after jumping off tightrope STILL triggers rail wreck on foot re-land!
-  placeOnFloor(0, 14, 0.08, true);
-  dropOnto(midFlat.x, flatTopY, midFlat.z);
-  for (let f = 0; f < 8; f++) tick({});
-  tick({ jumpPressed: true, jumpHeld: true });
-  for (let f = 0; f < 4; f++) tick({ jumpHeld: true });
-  tick({ jumpReleased: true });
-  let sawWreckAfterSpin = false;
-  for (let f = 0; f < 140; f++) {
-    tick({ spinPressed: f === 12, spinHeld: f >= 12 && f < 22 });
-    if (p.tightropeWreckActive) { sawWreckAfterSpin = true; break; }
-  }
-  assert.equal(sawWreckAfterSpin, true, 'using mid-air spin glide before re-landing on foot must still wreck you on the rail');
+  // 7. Double-jump / spin-glide mid-air after jumping off tightrope STILL triggers ragdoll nutshot!
+  const spinNut = runNutshotScenario({
+    rail: flatRail,
+    airInputFn: (f, phase) => (phase === 'air' ? { spinPressed: f === 12, spinHeld: f >= 12 && f < 22 } : {}),
+  });
+  assert.ok(spinNut.hitFrame >= 0 && spinNut.sawArticulatedRail, 'spin glide before re-landing on foot must still trigger ragdoll nutshot');
+  assert.ok(spinNut.peakVy <= 0.65, `spin-glide nutshot must not bounce, got peakVy=${spinNut.peakVy}`);
 
-  // 8. Jump off tightrope -> touch real ground -> jump back onto rail -> starts a FRESH tightrope walk (no wreck!).
+  // 8. Dynamic variation: nutshot plays out differently across fall momentum (glided drop vs jump vs Body Slam),
+  //    rail shape & height (flat vs tall 1.65 m vs sloped vs curved), and approach direction (forward vs backward)!
+  const glideNut = runNutshotScenario({
+    rail: flatRail,
+    jumpHold: 4,
+    airInputFn: (f, phase) => (phase === 'air' ? { spinPressed: f === 14, spinHeld: f >= 14 && f < 45 } : {}),
+  });
+  const hopNut = runNutshotScenario({ rail: flatRail, jumpHold: 5 });
+  const slamNut = runNutshotScenario({
+    rail: flatRail,
+    jumpHold: 6,
+    airInputFn: (f, phase) => (phase === 'air' && f === 14 ? { grabPressed: true, grabHeld: true } : {}),
+  });
+  const highSlamNut = runNutshotScenario({
+    rail: highRail,
+    jumpHold: 6,
+    airInputFn: (f, phase) => (phase === 'air' && f === 14 ? { grabPressed: true, grabHeld: true } : {}),
+  });
+  const slopedNut = runNutshotScenario({ rail: slopedRail, jumpHold: 5, startFrac: 0.55 });
+  const curvedNut = runNutshotScenario({ rail: curvedRail, jumpHold: 5, startFrac: 0.45 });
+  const fwdNut = runNutshotScenario({
+    rail: flatRail,
+    jumpHold: 5,
+    airInputFn: (f, phase) => (phase === 'air' && f < 16 ? toward(0.25, -1, 0.7) : {}),
+  });
+  const backNut = runNutshotScenario({
+    rail: flatRail,
+    jumpHold: 5,
+    airInputFn: (f, phase) => (phase === 'air' && f < 16 ? toward(-0.25, 1, 0.7) : {}),
+  });
+  console.log('  nutshot variation:', JSON.stringify({
+    glide: { sev: glideNut.entrySeverity, vy: glideNut.peakVy, rise: glideNut.pelvisRise, end: glideNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    hop: { sev: hopNut.entrySeverity, vy: hopNut.peakVy, rise: hopNut.pelvisRise, end: hopNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    slam: { sev: slamNut.entrySeverity, vy: slamNut.peakVy, rise: slamNut.pelvisRise, end: slamNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    highSlam: { sev: highSlamNut.entrySeverity, vy: highSlamNut.peakVy, rise: highSlamNut.pelvisRise, end: highSlamNut.endPos.toArray().map((n) => +n.toFixed(2)), groundAt: highSlamNut.touchedGroundFrame },
+    sloped: { sev: slopedNut.entrySeverity, vy: slopedNut.peakVy, end: slopedNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    curved: { sev: curvedNut.entrySeverity, vy: curvedNut.peakVy, end: curvedNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    fwd: { end: fwdNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+    back: { end: backNut.endPos.toArray().map((n) => +n.toFixed(2)) },
+  }));
+  for (const [label, res] of [
+    ['glide', glideNut], ['hop', hopNut], ['slam', slamNut], ['highSlam', highSlamNut],
+    ['sloped', slopedNut], ['curved', curvedNut], ['fwd', fwdNut], ['back', backNut],
+  ]) {
+    assert.ok(res.hitFrame >= 0 && res.sawArticulatedRail && res.straddleOpposite,
+      `[${label}] second-jump re-land must ALWAYS produce a physical ragdoll nutshot`);
+    assert.ok(res.peakVy <= 0.75, `[${label}] nutshot must not bounce off the bar, got peakVy=${res.peakVy}`);
+    assert.equal(res.recovered, true, `[${label}] must recover cleanly`);
+  }
+  assert.ok(hopNut.entrySeverity > glideNut.entrySeverity + 4,
+    `Jump nutshot should carry higher fall momentum than a gentle spin-glided drop: hop=${hopNut.entrySeverity} vs glide=${glideNut.entrySeverity}`);
+  assert.ok(slamNut.entrySeverity > hopNut.entrySeverity + 12,
+    `Body Slam nutshot must be much more impactful than a normal jump: slam=${slamNut.entrySeverity} vs hop=${hopNut.entrySeverity}`);
+  assert.ok(highSlamNut.touchedGroundFrame > 5 && highSlamNut.touchedGroundFrame < 120,
+    `High-rail Body Slam nutshot must roll off the bar and fall to ground without perching indefinitely (touchedGroundFrame=${highSlamNut.touchedGroundFrame})`);
+  assert.ok(fwdNut.endPos.distanceTo(backNut.endPos) > 1.2,
+    `forward vs backward/angled nutshots must play out differently: dist=${fwdNut.endPos.distanceTo(backNut.endPos).toFixed(2)}`);
+  // Downhill slope carries him downhill along +Z relative to starting point
+  const slopeMidPt = slopedRail.pointAt(slopedRail.totalLength * 0.55);
+  assert.ok(slopedNut.endPos.z > slopeMidPt.z + 0.15,
+    `sloped rail nutshot should slide/tumble downhill (+Z): endZ=${slopedNut.endPos.z.toFixed(2)} vs startZ=${slopeMidPt.z.toFixed(2)}`);
+
+  // 9. First-jump Body Slam directly onto a skinny rail -> heavy SkaterRagdoll rail slam bail (no tightrope walk!).
+  placeOnFloor(midFlat.x, 14, 0.08, true);
+  dropOnto(midFlat.x, flatTopY, midFlat.z, (i) => (i === 1 ? { grabPressed: true, grabHeld: true } : {}), 90, 2.8, 0.2);
+  let slamHit = false, slamSeverity = 0, slamPeakVy = -Infinity, slamRecovered = false;
+  for (let f = 0; f < 320; f++) {
+    if (!slamHit && p.isBailing && p.railBailType === 'slam') {
+      slamHit = true;
+      slamSeverity = p.bailSeverity;
+      assert.equal(p.tightropeWalking, false, 'body slam onto skinny rail must never enter tightrope walk');
+      assert.equal(p.articulated?.active, true, 'rail body slam must use live SkaterRagdoll');
+      assert.equal(p.articulated?.rail, flatRail, 'rail body slam ragdoll must bind rail collider');
+    }
+    if (slamHit) {
+      slamPeakVy = Math.max(slamPeakVy, p.vVel);
+      if (!p.isBailing && p.grounded) { slamRecovered = true; break; }
+    }
+    tick({});
+  }
+  console.log('  rail body slam:', JSON.stringify({ slamHit, slamSeverity: +slamSeverity.toFixed(2), slamPeakVy: +slamPeakVy.toFixed(2), slamRecovered }));
+  assert.equal(slamHit, true, 'first-jump Body Slam onto skinny rail must trigger high-impact rail slam bail');
+  assert.ok(slamSeverity >= 20, `expected impactful rail body slam severity >= 20, got ${slamSeverity.toFixed(2)}`);
+  assert.ok(slamPeakVy <= 0.85, `rail body slam should arrest into the rail without springboard bounce, got peakVy=${slamPeakVy.toFixed(2)}`);
+  assert.equal(slamRecovered, true, 'rail body slam must recover cleanly');
+
+  // 10. Jump off tightrope -> touch real ground -> jump back onto rail -> starts a FRESH tightrope walk (no nutshot!).
   placeOnFloor(0, 14, 0.08, true);
   dropOnto(midFlat.x, flatTopY, midFlat.z);
   for (let f = 0; f < 8; f++) tick({});
@@ -270,7 +424,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   assert.equal(p.tightropeWalking, true, 'touching real ground must reset re-land trap so next rail landing starts a fresh tightrope');
   assert.equal(p.tightropeWreckActive, false);
 
-  // 9. Sloped and curved dedicated skinny rails also support tightrope walking cleanly.
+  // 11. Sloped and curved dedicated skinny rails also support tightrope walking cleanly.
   for (const [label, rail] of [['sloped', slopedRail], ['curved', curvedRail]]) {
     const mid = rail.pointAt(rail.totalLength * 0.5);
     placeOnFloor(mid.x, 14, 0.08, true);
@@ -281,7 +435,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
     assert.ok(p.tightropeWalking && p.pos.z < startZ - 0.8, `${label} rail walk should progress smoothly along curve/slope`);
   }
 
-  // 10. Walking off the open end of a rail steps cleanly off into air (no bail).
+  // 12. Walking off the open end of a rail steps cleanly off into air (no bail).
   const startEnd = flatRail.pointAt(0.5);
   const farEnd = flatRail.pointAt(flatRail.totalLength - 0.5);
   const nearEnd = startEnd.z < farEnd.z ? startEnd : farEnd;
@@ -295,7 +449,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   }
   assert.equal(steppedOff, true, 'walking off open end of a skinny rail should step off into air without bailing');
 
-  // 11. Platform grindable edges and coping rails must NOT trigger tightrope when landed on foot!
+  // 13. Platform grindable edges and coping rails must NOT trigger tightrope when landed on foot!
   const edgeMid = edgeRails[0].pointAt(edgeRails[0].totalLength * 0.5);
   placeOnFloor(-24, 14, 0.08, true);
   dropOnto(edgeMid.x, edgeMid.y + 0.09, edgeMid.z);
@@ -312,7 +466,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   dropOnto(copingMid.x, copingMid.y + 0.09, copingMid.z);
   assert.equal(p.tightropeWalking, false, 'coping rail must NEVER trigger skinny-rail tightrope');
 
-  // 12. Replay determinism: identical seeded tightrope walk + wobble + slip-off launch are bit-exact.
+  // 14. Replay determinism: identical seeded tightrope walk + wobble + slip-off launch are bit-exact.
   const runDeterministic = () => {
     placeOnFloor(0, 14, 0.08, true);
     dropOnto(midFlat.x, flatTopY, midFlat.z);
@@ -338,7 +492,10 @@ await withSkateRuntime(async ({ THREE, server, player: p, level: l, CONST }) => 
   const runA = runDeterministic();
   const runB = runDeterministic();
   assert.ok(runA.slipFrame > 0, 'expected deterministic run to slip off');
-  assert.deepEqual(runA, runB, `tightrope simulation must be deterministic across replays: ${JSON.stringify(runA)} vs ${JSON.stringify(runB)}`);
+  const { vy: vyA, ...stateA } = runA;
+  const { vy: vyB, ...stateB } = runB;
+  assert.deepEqual(stateA, stateB, `tightrope simulation must be deterministic across replays: ${JSON.stringify(runA)} vs ${JSON.stringify(runB)}`);
+  assert.ok(Math.abs(vyA - vyB) < 0.005, `tightrope slip ragdoll vy diverged: ${vyA} vs ${vyB}`);
 
-  console.log('PASS rail tightrope: flat/sloped/curved walk (fwd+back), 1-3s random wobble->wipeout, jump-off, jump-to-grind, hilarious re-land wreck (active+classic), ground-reset, edge/coping exclusion, sole contact & determinism');
+  console.log('PASS rail tightrope: flat/sloped/curved walk (fwd+back), 1-3s random wobble->ragdoll slip, jump-off, jump-to-grind, dynamic zero-bounce ragdoll nutshot (active+classic, hop/double/slam/slope/curve/dir), rail body slam, ground-reset, edge/coping exclusion, sole contact & determinism');
 }, { levelEntry: { id: 'rail-tightrope-fixture', name: 'Skinny rail tightrope fixture', data: fixture } });

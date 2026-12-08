@@ -139,7 +139,7 @@ function railColliderYields(p: any, rail: Rail): boolean {
   ) return true;
   if (!p.freeSkate && !p.airFromSkate && !p.grounded && p.state === 'air' && !p.isBailing && p.vVel <= 0.15) {
     const line = rail.closestXZ(p.pos);
-    if (line.distXZ <= 0.55 && p.pos.y >= line.point.y - 0.15) return true;
+    if (line.distXZ <= 0.55 && Math.max(p.pos.y, p.prevPos.y) >= line.point.y - 0.15) return true;
   }
   return false;
 }
@@ -240,7 +240,8 @@ export class RailHops {
     const vault = p.railVault;
     const activeRail = (vault && this.rails.includes(vault.rail)) ||
       (p.tightropeRailRef && this.rails.includes(p.tightropeRailRef)) ||
-      (p.tightropeWreckRailRef && this.rails.includes(p.tightropeWreckRailRef));
+      (p.tightropeWreckRailRef && this.rails.includes(p.tightropeWreckRailRef)) ||
+      (p.isBailing && p.articulated?.rail && this.rails.includes(p.articulated.rail));
     this.clearT = activeRail ? CLEAR_AFTER : Math.max(0, this.clearT - CONST.fixedStep);
     if (this.kept === null) return;
     (TUNING as {tripMaxHeight: number}).tripMaxHeight = this.kept;

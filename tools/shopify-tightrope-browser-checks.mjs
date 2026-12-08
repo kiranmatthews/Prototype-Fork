@@ -142,20 +142,52 @@ export async function checkShopifyTightrope(page) {
       if (p.state === 'grind') { landedGrind = true; break; }
     }
 
-    // 4. Jump off tightrope + try to land back on foot -> hilarious rail-wreck straddle + catapult ragdoll!
+    // 4. Jump off tightrope + try to land back on foot -> zero-bounce physical ragdoll nutshot!
     placeAboveRail(low, 0.5);
     resetInput();
     for (let i = 0; i < 6; i++) tick();
     input.jumpPressed = true; input.jumpHeld = true; tick();
     for (let i = 0; i < 5; i++) tick();
     input.jumpHeld = false; input.jumpReleased = true; tick();
-    let sawWreck = false, sawWreckCatapult = false, wreckVy = 0;
+    let sawNutshot = false, nutshotRagdoll = false, nutshotPeakVy = -Infinity;
     for (let i = 0; i < 120; i++) {
       tick();
-      if (p.tightropeWreckActive && n.diagnostics.tightropeWreck) sawWreck = true;
-      if (sawWreck && !p.tightropeWreckActive && p.isBailing) {
-        sawWreckCatapult = true;
-        wreckVy = Math.max(wreckVy, p.vVel);
+      if (!sawNutshot && p.isBailing && p.tightropeWreckActive && n.diagnostics.tightropeWreck && n.diagnostics.railBailType === 'nutshot') {
+        sawNutshot = true;
+        nutshotRagdoll = Boolean(p.articulated?.active && p.articulated.rail === low.rail);
+      }
+      if (sawNutshot) nutshotPeakVy = Math.max(nutshotPeakVy, p.vVel);
+    }
+
+    // 4b. First-jump Body Slam directly onto Beach freestanding rail -> heavy ragdoll rail slam!
+    resetInput();
+    const slamPt = low.rail.pointAt(low.rail.totalLength * 0.5);
+    const slamTan = low.rail.tangentAt(low.rail.totalLength * 0.5);
+    const slamLen = Math.hypot(slamTan.x, slamTan.z) || 1;
+    const slamHeading = new V(slamTan.x / slamLen, 0, slamTan.z / slamLen);
+    p.respawn(level, true, true, {position: new V(slamPt.x, slamPt.y + 2.7, slamPt.z), heading: slamHeading});
+    p.pos.set(slamPt.x, slamPt.y + 2.7, slamPt.z);
+    p.prevPos.copy(p.pos);
+    p.axisF.copy(slamHeading);
+    p.axisL.set(-slamHeading.z, 0, slamHeading.x);
+    p.state = 'air';
+    p.grounded = false;
+    p.freeSkate = false;
+    p.airFromSkate = false;
+    p.airGrav = 'foot';
+    p.airRose = true;
+    p.vVel = 0.2;
+    p.speed = 0;
+    p.walkVelocity.set(0, 0, 0);
+    p.resetRenderInterpolation();
+    let sawRailSlam = false, railSlamSeverity = 0;
+    for (let i = 0; i < 90; i++) {
+      if (i === 1) { input.grabPressed = true; input.grabHeld = true; }
+      else { input.grabHeld = false; }
+      tick();
+      if (p.isBailing && n.diagnostics.railBailType === 'slam') {
+        sawRailSlam = Boolean(p.articulated?.active && p.articulated.rail === low.rail);
+        railSlamSeverity = p.bailSeverity;
         break;
       }
     }
@@ -273,9 +305,11 @@ export async function checkShopifyTightrope(page) {
       slippedBail,
       landedGrind,
       grindWrecked,
-      sawWreck,
-      sawWreckCatapult,
-      wreckVy: +wreckVy.toFixed(2),
+      sawNutshot,
+      nutshotRagdoll,
+      nutshotPeakVy: Number.isFinite(nutshotPeakVy) ? +nutshotPeakVy.toFixed(2) : null,
+      sawRailSlam,
+      railSlamSeverity: +railSlamSeverity.toFixed(2),
       grindingTall,
       sawUnderRail,
       sawSpinGlide,
@@ -293,7 +327,10 @@ export async function checkShopifyTightrope(page) {
   assert.ok(result.stillWalkingAfterBack && result.backDist > 0.2, `backward tightrope walk failed: ${text}`);
   assert.ok(result.sawWobble && result.slippedBail, `expected wobble then slip wipeout after balance runs out: ${text}`);
   assert.ok(result.landedGrind && !result.grindWrecked, `expected clean jump-to-grind recovery off tightrope: ${text}`);
-  assert.ok(result.sawWreck && result.sawWreckCatapult && result.wreckVy > 4.5, `expected hilarious rail-wreck straddle + catapult on foot re-land: ${text}`);
+  assert.ok(result.sawNutshot && result.nutshotRagdoll && result.nutshotPeakVy !== null && result.nutshotPeakVy <= 0.7,
+    `expected zero-bounce physical ragdoll nutshot on foot re-land: ${text}`);
+  assert.ok(result.sawRailSlam && result.railSlamSeverity >= 20,
+    `expected impactful rail Body Slam ragdoll bail on Beach rail: ${text}`);
   assert.ok(result.grindingTall && result.sawUnderRail, `expected under-rail hang on tall Beach freestanding rail: ${text}`);
   assert.ok(result.sawSpinGlide && result.minGlideVy > -6 && result.glideDrift > 1.2, `expected on-foot mid-air Spin Glide with steering in Shopify Skate: ${text}`);
   assert.ok(result.abandoned && result.sawAbandonGlide, `expected Abandon Ship -> Spin Glide in Shopify Skate: ${text}`);
