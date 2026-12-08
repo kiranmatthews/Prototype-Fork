@@ -316,7 +316,9 @@ his raised fingertips with room to hang under it. Pushing into a block, box or
 platform whose top is 0.25 to 1.9 of his metres up, at least shoulder-wide
 along the face, with nothing standing over its edge (a railing, a fence, a
 wall or a solid stacked on it), a standable top at least 1.05 m deep and room
-over the edge and where he stands up, he now clambers up it square to the
+over the edge and where he stands up (nothing rising more than a quarter of
+his metre over the top within half a metre of where the climb stands him, or
+the walls would put him back as he stood), he now clambers up it square to the
 face with the engine's own climb out over a lip, the move he makes running up
 a transition: the pelvis's path planned, hands set on the edge and feet on
 the face, its own clip, beats and settle. The stick is read in the frame the
@@ -480,9 +482,10 @@ degrees off its fall line. The attitude case ollies on the plaza and throws
 him up off it and from 12.5 m over it. The brake case presses the pad's L2,
 then rolls on the plaza with it held and not, ollies with it and the stick
 held, and has the ground fall away under him as it brakes him with the stick
-held. The clamber case pushes into a pink grind box 0.46 m and one 0.87 m
-high, a platform 1.05 m and a ledge 1.77 m high, letting go on the way up,
-and holds on at one. The landings case holds a grab and a spin
+held. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
+box 0.87 m high, a platform 1.05 m and a ledge 1.77 m high, letting go on the
+way up, holds on at one, and pushes into a pink grind box with a step on its
+top just behind and a mall bench, which have no room for him to stand. The landings case holds a grab and a spin
 into a vert landing and drops him 18 m on foot. The slideback case grinds him
 up the Beach crane boom until he stalls and slides back. The defaults case reads
 the pad as Shopify's skater plays and as BoneMan plays. The railhop case runs at

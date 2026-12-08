@@ -20,9 +20,11 @@ const DECK = 1.05, LEVEL = .15;
 /** ...nothing standing over the edge: looked for this high over the top, out to this far past the face... */
 const OVER = [.25, .7, 1.3], PAST = .4;
 /** ...and room for him up to this high over the top: over the edge from just over it, and where the climb
- * stands him, this far past the face (the climb's own end, his metres), from his waist up. (A low step
- * there is no bar: the walls ease him off it.) */
-const ROOM = {to: 1.9, edge: .2, stands: .98, waist: .5};
+ * stands him, this far past the face (the climb's own end, his metres), as far round as the walls hold him
+ * off a face (half a metre) and from as high as they let him walk over (`RISE.least`). A step up on the
+ * top closer than that held him off it as he stood: the climb ended with him put back half a metre in a
+ * tick. */
+const ROOM = {to: 1.9, edge: .2, stands: .98, clear: 1, sole: RISE.least};
 /** Seconds after a clamber before another. */
 const COOL = .4;
 
@@ -162,9 +164,8 @@ export class BoxClambers {
       if (y === null || Math.abs(y - top) > LEVEL) { this.last = 'shallow'; return; }
     }
     // Room for him over the edge, and where the climb stands him up.
-    if (this.blocked(level, ex, ez, .3, .6, top, ROOM.edge) || this.blocked(level, ex, ez, ROOM.stands, .9, top, ROOM.waist)) {
-      this.last = 'no headroom'; return;
-    }
+    if (this.blocked(level, ex, ez, .3, .6, top, ROOM.edge)) { this.last = 'no headroom'; return; }
+    if (this.blocked(level, ex, ez, ROOM.stands, ROOM.clear, top, ROOM.sole)) { this.last = 'no room to stand'; return; }
     // The engine's climb, with the face for its wall: flat to the face, straight up it, the top behind.
     const y0 = p.pos.y;
     const wall = new VertWall([{s: -1, y: y0}, {s: -.5, y: y0}, {s: 0, y: y0}, {s: reach, y: y0}, {s: reach, y: top}], DECK);
