@@ -27,6 +27,11 @@ await withBlockworksRuntime(async r => {
   const flights=[];let flight=null,lastGroundY=r.p.pos.y;
   let deaths = 0, takeoffY = r.p.pos.y;
   const trajectory = createHash('sha256');
+  // Freeze the varied bail poses for this historical input-only take, as
+  // test-grind-head-stability does. Its route now has one hard knock, and how
+  // soon that body lies still sets the frame the get-up hands control back.
+  const cosmeticRandom = Math.random; let cosmeticSeed = 0xC0DE;
+  Math.random = () => ((cosmeticSeed = (Math.imul(cosmeticSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
   replayer.begin(replay);
   try {
     for (let f = 0; f < replay.frames; f++) {
@@ -56,7 +61,7 @@ await withBlockworksRuntime(async r => {
         if (r.p.state !== 'dead' && r.p.state !== 'gameover') takeoffY = r.p.pos.y;
       }
     }
-  } finally { replayer.end(); }
+  } finally { replayer.end(); Math.random = cosmeticRandom; }
   // This historical recording no longer reaches the same shelves at the same
   // frames under the current controller. Test actual lower landings and fatal
   // flights, then reproduce the old false-freeze trigger in controlled drops.
