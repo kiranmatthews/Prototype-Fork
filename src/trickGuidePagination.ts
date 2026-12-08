@@ -1,4 +1,6 @@
 import { setPromptText } from './inputPromptUI';
+import { inputPrompts } from './inputPrompts';
+import { controllerDiagramMarkup } from './controllerDiagram';
 import { trickGuidePages } from './skateTrickGuide';
 
 interface GuidePage {
@@ -56,6 +58,14 @@ export class TrickGuidePagination {
       setPromptText(prompt, prompt.dataset.guidePrompt!);
     }
     const pages: GuidePage[] = [];
+    const model = inputPrompts.controllerModel;
+    if (model) {
+      const article = document.createElement('article');
+      article.className = 'controller-guide-page';
+      article.innerHTML = controllerDiagramMarkup(model, 'skate');
+      // Keep the text/trick entry IDs stable through a hot-plug or a resize.
+      pages.push({ article, entries: [-1] });
+    }
     const style = getComputedStyle(this.content);
     const bottom = this.content.getBoundingClientRect().bottom - parseFloat(style.paddingBottom);
     let entry = 0;
@@ -101,9 +111,10 @@ export class TrickGuidePagination {
         }
       }
     }
+    const justConnectedAtStart = model && this.page === 0 && this.pages[0]?.entries[0] === 0;
     this.pages = pages;
     const anchoredPage = anchor === undefined ? -1 : pages.findIndex(page => page.entries.includes(anchor));
-    this.page = anchoredPage >= 0 ? anchoredPage : Math.min(this.page, pages.length - 1);
+    this.page = justConnectedAtStart ? 0 : anchoredPage >= 0 ? anchoredPage : Math.min(this.page, pages.length - 1);
     this.show();
   }
 

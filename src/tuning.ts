@@ -99,6 +99,17 @@ export const TUNING = {
   underRailCooldown: 1.5, // seconds between under-rail hang switches (Circle on a rail)
   spinDuration: 0.3,
   spinAirCorrection: 0.5, // small vertical stall from spinning in air (not a rescue)
+  // MID-AIR SPIN GLIDE (on-foot only, off the skateboard): spinning in mid-air
+  // catches your fall with a light buoyant hover and slows descent so you can
+  // stretch forward, backward or lateral distance. Tap for a quick burst or
+  // hold Spin up to spinGlideDuration; release early to drop cleanly on target.
+  spinGlide: 1, // 1 = enabled, 0 = legacy spinAirCorrection only
+  spinGlideDuration: 0.75, // max total spin-glide air time per air (re-arms on landing, bounce, ledge, rope or wall kick)
+  spinGlideLift: 1.8, // gentle buoyant catch velocity on entry near apex or while falling (capped so vertical height gates stay honest)
+  spinGlideGravity: 15, // slowed descent gravity while spin-gliding (vs fallGravity 119)
+  spinGlideMaxFall: 3.2, // soft helicopter terminal fall speed while actively spin-gliding
+  spinGlideControl: 1.05, // forward/backward/lateral direct air-speed multiplier while spin-gliding
+  spinGlideEase: 0.14, // seconds to blend fallGravity smoothly back in when a glide releases or runs out
   turnaround: 35, // PULL-BACK BRAKE: bleed rate when yanking the stick against travel (the dismount)
   brakeRampTime: 0.4, // Circle brake on the board: seconds of HOLDING before the slow-down reaches full force (eases in, so a tap barely bites)
   brakeLockTime: 0.6, // after a brake (Circle or pull-back) stops you, movement stays LOCKED this long (measured from when you release the brake) — no instant reverse-run / insta-crouch
@@ -251,7 +262,8 @@ export type TuningKey = keyof typeof TUNING;
 // the keys the user actually MOVED off those defaults are re-applied — every
 // untouched key follows the new build. (The spineDrift saga: a snapshot from
 // an old build silently kept a retired mechanic alive for days.)
-export const TUNING_VERSION = 31; // v31: one board tuning profile for every level
+export const TUNING_VERSION = 32; // v32: on-foot mid-air spin glide (slowed descent + extended air time off the board)
+// v31: one board tuning profile for every level
 // v27: halfpipe high-speed steering endpoint
 // v26: preserve double-jump traversal speed
 // v25: huge-drop bails require 24 m of descent; untouched saved defaults follow this build
@@ -351,6 +363,13 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   launchSomersaultEnd: { min: 5, max: 100, step: 1 },
   launchSomersaultEase: { min: 0, max: 1, step: .05 },
   spinAirCorrection: { min: 0, max: 12, step: 0.5 },
+  spinGlide: { min: 0, max: 1, step: 1 },
+  spinGlideDuration: { min: 0.2, max: 2, step: 0.05 },
+  spinGlideLift: { min: 0, max: 6, step: 0.2 },
+  spinGlideGravity: { min: 4, max: 80, step: 1 },
+  spinGlideMaxFall: { min: 1, max: 15, step: 0.2 },
+  spinGlideControl: { min: 0.5, max: 1.5, step: 0.05 },
+  spinGlideEase: { min: 0, max: 0.4, step: 0.02 },
   turnaround: { min: 5, max: 300, step: 1 },
   brakeRampTime: { min: 0.1, max: 6, step: 0.05 },
   brakeLockTime: { min: 0, max: 2, step: 0.05 },
@@ -511,6 +530,13 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   wallPlantBoardKeep: 'Board Speed Kept',
   wallPlantBoardOutMin: 'Board Slowest Exit (m/s)',
   wallPlantLedgeYield: 'Climbable Walls Keep X',
+  spinGlide: 'Mid-Air Spin Glide',
+  spinGlideDuration: 'Max Glide Time (s)',
+  spinGlideLift: 'Air Catch Lift (m/s)',
+  spinGlideGravity: 'Glide Gravity (m/s²)',
+  spinGlideMaxFall: 'Glide Fall Cap (m/s)',
+  spinGlideControl: 'Glide Air Speed (×)',
+  spinGlideEase: 'Glide Release Ease (s)',
   teeterEdgeDistance: 'Teeter Edge Distance (m)',
   parkCamHeight: 'Park Camera Height (m)',
   parkCamDist: 'Park Camera Distance (m)',
@@ -699,7 +725,21 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   underRailCooldown: 'Cooldown between Circle switches on a rail (grind top <-> hanging underneath).',
   spinDuration: 'How long the Square spin attack stays active per press.',
   spinAirCorrection:
-    'Small upward stall from spinning in the air (capped, never a full rescue) — Crash-style ledge save.',
+    'Small upward stall from spinning in the air (capped, never a full rescue) — legacy nudge when Mid-Air Spin Glide is off.',
+  spinGlide:
+    'ON FOOT ONLY (never on the skateboard). Spinning in mid-air catches your fall and slows your descent so you can stretch forward, backward or lateral distance. Tap for a quick glide burst or hold Spin to keep helicopter-spinning up to Max Glide Time; release early to drop cleanly onto a landing.',
+  spinGlideDuration:
+    'Maximum total spin-glide duration per air while holding Spin. Re-arms on landing, crate/enemy bounces, wall kicks, ledges and ropes.',
+  spinGlideLift:
+    'Buoyant catch velocity applied when a mid-air spin begins near the apex or while falling. Never boosts an already-faster upward rise, and tapers gently during deep plummets.',
+  spinGlideGravity:
+    'Reduced downward gravity while spin-gliding (compared to normal on-foot fallGravity). Lower values float longer before reaching the fall cap.',
+  spinGlideMaxFall:
+    'Slowed terminal descent speed while actively spin-gliding. Lower values produce a flatter helicopter glide ratio across gaps.',
+  spinGlideControl:
+    'Horizontal air-steering speed multiplier (forward, backward and sideways) while spin-gliding on foot.',
+  spinGlideEase:
+    'Seconds over which full on-foot fall gravity smoothly blends back in when you release Spin or run out of glide time, preventing a sudden gravity cliff.',
   turnaround:
     'PULL-BACK BRAKE (still live!): carving handles all turning now, but yanking the stick (near-)opposite your travel bleeds speed at this rate — the intentional slow-down-and-dismount. Also the FULL-FORCE rate the Circle brake ramps up to. Higher = harder stops.',
   brakeRampTime:
@@ -1005,6 +1045,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
     title: 'MANUAL & LIP',
     keys: ['manualMinSpeed', 'manualDrift', 'manualControl', 'manualCalm', 'manualFlickWindow', 'manualArmWindow', 'manualLandGrace', 'manualCoyote', 'lipAngle', 'lipMaxTime', 'lipDrift', 'lipControl'],
   },
+  { title: 'SPIN GLIDE', keys: ['spinGlide', 'spinGlideDuration', 'spinGlideLift', 'spinGlideGravity', 'spinGlideMaxFall', 'spinGlideControl', 'spinGlideEase'] },
   { title: 'TRICKS', keys: ['spinDuration', 'spinAirCorrection', 'trickLandBoost', 'trickLandBoostMax', 'trickLandBoostHold', 'grabBoost', 'landPumpBoost', 'grabSpinRate', 'grabRelease', 'spinTolerance', 'sketchyTolerance', 'slamRadius', 'bailSpeedKeep', 'bailFriction', 'bailMashWindow', 'bailMashGain', 'bailMashMax'] },
   {
     title: 'WIPEOUTS',

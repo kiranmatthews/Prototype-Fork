@@ -48,6 +48,7 @@ import { BONE_YARD_LEVEL } from "./levels/bone-yard";
 import { TREEHOUSE_TRAIL_LEVEL } from "./levels/treehouse-trail";
 import { BACKPORT_LAB_LEVEL } from "./levels/backport-lab";
 import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
+import { SPIN_GLIDE_LAB_LEVEL } from "./levels/spin-glide-lab";
 import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
 import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
@@ -134,6 +135,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
     data: BACKPORT_LAB_LEVEL,
   }, // reusable Unity-backport mechanics and procedural-path validation course
   { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
+  { id: "spin-glide-lab", name: SPIN_GLIDE_LAB_LEVEL.name, data: SPIN_GLIDE_LAB_LEVEL }, // on-foot mid-air spin glide practice & showcase stations
 ];
 
 // What the toolkit and the presentation modules read once this is attached.

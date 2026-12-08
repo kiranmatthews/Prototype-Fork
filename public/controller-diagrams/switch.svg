@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="384" viewBox="0 0 640 384" role="img" aria-labelledby="title desc">
+<title id="title">Nintendo Switch Pro Controller</title>
+<desc id="desc">Original Nintendo Switch Pro Controller front layout. Left stick high and right stick low. X above, A right, B below and Y left. Minus and Plus sit above Capture and HOME. ZL and ZR sit behind L and R.</desc>
+<defs>
+  <linearGradient id="shell" x2=".24" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b9cbd0"/><stop offset=".45" stop-color="#94acb6"/><stop offset="1" stop-color="#68818e"/></linearGradient>
+  <linearGradient id="dark" x2=".22" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#627984"/><stop offset=".54" stop-color="#415661"/><stop offset="1" stop-color="#263a45"/></linearGradient>
+  <linearGradient id="white" x2=".25" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f4f4e9"/><stop offset=".5" stop-color="#dce4e1"/><stop offset="1" stop-color="#a7bac3"/></linearGradient>
+  <linearGradient id="cap" x2=".2" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#4b606b"/><stop offset=".6" stop-color="#2b404c"/><stop offset="1" stop-color="#20323d"/></linearGradient>
+  <pattern id="dots" patternUnits="userSpaceOnUse" width="7" height="7"><circle cx="2" cy="2" r=".9" fill="#aec0c5"/></pattern>
+</defs>
+<g transform="translate(162 8) scale(1)">
+<path d="M-36.27 34V13Q-36.27 2 -21.39 2H21.39Q36.27 2 36.27 13V34Z" fill="#293d49" stroke="#aec2c7" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">ZL</text>
+<path d="M-51.150000000000006 63V40Q-51.150000000000006 29 -37.2 29H37.2Q51.150000000000006 29 51.150000000000006 40V63Z" fill="#4d6470" stroke="#c4d4d6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="47" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">L</text>
+</g>
+<g transform="translate(478 8) scale(1)">
+<path d="M-36.27 34V13Q-36.27 2 -21.39 2H21.39Q36.27 2 36.27 13V34Z" fill="#293d49" stroke="#aec2c7" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">ZR</text>
+<path d="M-51.150000000000006 63V40Q-51.150000000000006 29 -37.2 29H37.2Q51.150000000000006 29 51.150000000000006 40V63Z" fill="#4d6470" stroke="#c4d4d6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="47" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">R</text>
+</g>
+<path d="M110 90Q125 65 158 63Q190 61 222 74Q247 79 275 78H365Q393 79 418 74Q450 61 482 63Q515 65 530 90Q551 124 561 169Q580 232 584 311Q588 355 568 365Q549 374 530 351L461 274Q447 263 425 263H215Q193 263 179 274L110 351Q91 374 72 365Q52 355 56 311Q60 232 79 169Q89 124 110 90Z" fill="url(#dark)" stroke="#101a23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M110 90Q125 65 158 63Q190 61 222 74Q247 79 275 78H365Q393 79 418 74Q450 61 482 63Q515 65 530 90Q551 124 561 169Q580 232 584 311Q588 355 568 365Q549 374 530 351L461 274Q447 263 425 263H215Q193 263 179 274L110 351Q91 374 72 365Q52 355 56 311Q60 232 79 169Q89 124 110 90Z" fill="none" stroke="#d4e3e3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M77 182Q92 206 124 211Q146 213 154 237L170 284L106 357Q92 373 77 365Q55 357 59 314Q63 245 77 182Z" fill="#30434f" stroke="#243944" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M563 182Q548 206 516 211Q494 213 486 237L470 284L534 357Q548 373 563 365Q585 357 581 314Q577 245 563 182Z" fill="#30434f" stroke="#243944" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246" y="112" width="23" height="7" rx="2" fill="#263946" stroke="#94a9b1" stroke-width="1.7"/>
+<path d="M380 105H386V112H393V118H386V125H380V118H373V112H380Z" fill="#263946" stroke="#94a9b1" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="278" y="137" width="18" height="18" rx="3" fill="#263946" stroke="#91a5ae" stroke-width="1.3"/>
+<circle cx="287" cy="146" r="4.4" fill="none" stroke="#aebfc4" stroke-width="1.5"/>
+<circle cx="353" cy="146" r="10" fill="#283d48" stroke="#94aab2" stroke-width="2"/>
+<path d="M348 145L353 141L358 145V151H348Z" fill="none" stroke="#c2d0d0" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(160 144) scale(1)">
+<circle cx="0" cy="0" r="38" fill="#4d6471" stroke="#142029" stroke-width="3"/>
+<circle cx="0" cy="-1" r="32" fill="#14212b" stroke="#839aa4" stroke-width="2"/>
+<circle cx="0" cy="-3" r="27" fill="url(#cap)" stroke="#344855" stroke-width="2"/>
+<circle cx="0" cy="-3" r="19" fill="none" stroke="#81949a" stroke-width="1.6"/>
+<text x="0" y="3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#f6f7e8">LS</text>
+</g>
+<g transform="translate(241 218) scale(0.98)">
+<path d="M-10 -30H10V-10H30V10H10V30H-10V10H-30V-10H-10Z" fill="url(#cap)" stroke="#a4bac2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(403 218) scale(1)">
+<circle cx="0" cy="0" r="38" fill="#4d6471" stroke="#142029" stroke-width="3"/>
+<circle cx="0" cy="-1" r="32" fill="#14212b" stroke="#839aa4" stroke-width="2"/>
+<circle cx="0" cy="-3" r="27" fill="url(#cap)" stroke="#344855" stroke-width="2"/>
+<circle cx="0" cy="-3" r="19" fill="none" stroke="#81949a" stroke-width="1.6"/>
+<text x="0" y="3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#f6f7e8">RS</text>
+</g>
+<g transform="translate(478 143) scale(1)">
+<g transform="translate(0 -31) scale(1)">
+<circle cx="0" cy="0" r="17" fill="url(#cap)" stroke="#142029" stroke-width="2"/>
+<text x="0" y="7.65" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21.08" font-weight="700" fill="#eef3ed">X</text>
+</g>
+<g transform="translate(31 0) scale(1)">
+<circle cx="0" cy="0" r="17" fill="url(#cap)" stroke="#142029" stroke-width="2"/>
+<text x="0" y="7.65" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21.08" font-weight="700" fill="#eef3ed">A</text>
+</g>
+<g transform="translate(0 31) scale(1)">
+<circle cx="0" cy="0" r="17" fill="url(#cap)" stroke="#142029" stroke-width="2"/>
+<text x="0" y="7.65" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21.08" font-weight="700" fill="#eef3ed">B</text>
+</g>
+<g transform="translate(-31 0) scale(1)">
+<circle cx="0" cy="0" r="17" fill="url(#cap)" stroke="#142029" stroke-width="2"/>
+<text x="0" y="7.65" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21.08" font-weight="700" fill="#eef3ed">Y</text>
+</g>
+</g>
+</svg>

@@ -1,4 +1,6 @@
 import { createInputGlyph, setPromptText } from '../inputPromptUI';
+import { inputPrompts } from '../inputPrompts';
+import { controllerDiagramMarkup } from '../controllerDiagram';
 import type * as THREE from 'three';
 import type { Input } from '../input';
 import { CompetitionSurface } from '../competition/surface';
@@ -75,7 +77,8 @@ export class RaceHud {
     const previous=this.state;this.state=s;this.element.hidden=!s?.visible||this.blocked;
     if(!s)return;
     if(this.line&&this.line!==s.line)this.key='';
-    const key=[s.title,s.phase,s.mode,s.timeTrialUnlocked,s.phase==='countdown'?Math.ceil(s.countdown):'',s.phase==='finished'?s.racers.map(r=>`${r.id}:${r.finish}`).join(','):''].join('|');
+    const diagramModel = s.phase === 'grid' && (s.vehicle || s.railTransfers !== undefined) ? inputPrompts.controllerModel : null;
+    const key=[s.title,s.phase,s.mode,s.timeTrialUnlocked,diagramModel,s.phase==='countdown'?Math.ceil(s.countdown):'',s.phase==='finished'?s.racers.map(r=>`${r.id}:${r.finish}`).join(','):''].join('|');
     if(key!==this.key){
       const focus=this.element.contains(document.activeElement);this.key=key;
       if(previous?.phase!==s.phase)this.selected=s.mode==='time-trial'?1:0;
@@ -178,9 +181,26 @@ export class RaceHud {
       for(const [label,slot] of slots){const row=document.createElement('div');row.className='comp-cup game-results-medal';const caption=document.createElement('strong');caption.textContent=label;if(label==='BOX GEM'){const count=document.createElement('small');count.textContent=`${s.boxes} / ${s.totalBoxes}`;caption.append(document.createElement('br'),count);}row.append(slot,caption);awards.append(row);}
     }
     const railControls=this.element.querySelector<HTMLElement>('[data-rail-controls]');
-    if(railControls)setPromptText(railControls,(s.railChoices?'Choose your thread on each platform. ':'')+'Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.');
     const controls=this.element.querySelector<HTMLElement>('[data-cart-controls]');
-    if(controls){setPromptText(controls,'Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon');const note=document.createElement('p');setPromptText(note,'Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.');controls.after(note);}
+    const briefing = (controls ?? railControls)?.closest('.comp-content');
+    const model = briefing && inputPrompts.controllerModel;
+    if (model && briefing) {
+      briefing.classList.add('race-controller-grid');
+      briefing.insertAdjacentHTML('beforeend', controllerDiagramMarkup(model, controls ? 'cart' : 'rail'));
+      if (controls) controls.textContent = 'Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.';
+      if (railControls) {
+        if (s.railChoices) railControls.textContent = 'Choose your thread on each platform.';
+        else railControls.remove();
+      }
+    } else {
+      if (railControls) setPromptText(railControls,(s.railChoices?'Choose your thread on each platform. ':'')+'Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.');
+      if (controls) {
+        setPromptText(controls,'Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon');
+        const note=document.createElement('p');
+        setPromptText(note,'Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.');
+        controls.after(note);
+      }
+    }
     this.element.setAttribute('aria-label',s.vehicle?'Golf cart race':'Skate race');
     this.surface.invalidate();
   }

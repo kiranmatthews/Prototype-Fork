@@ -1,4 +1,5 @@
 import { INPUT_BINDINGS, type InputAction } from './inputBindings';
+import { detectControllerModel } from './controllerHardware';
 
 export const CONTROLLER_FAMILIES = ['xbox', 'ps4', 'ps5', 'steamdeck', 'switch'] as const;
 export type ControllerFamily = typeof CONTROLLER_FAMILIES[number];
@@ -93,6 +94,7 @@ export class InputPromptSystem {
   }
   get family(): PromptFamily { return this.hostFamily ?? (this.pad ? this.override ?? detectControllerFamily(this.pad.id) : this.touch ? 'touch' : 'keyboard'); }
   get gamepad(): Gamepad | null { return this.pad; }
+  get controllerModel() { return detectControllerModel(this.pad, this.hostFamily); }
   get controllerOverride(): ControllerFamily | null { return this.override; }
   get revision(): number { return this.revisionValue; }
   update(pad: Gamepad | null, touch: boolean): void {

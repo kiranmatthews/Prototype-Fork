@@ -309,6 +309,10 @@ export class GameFlowUI {
       this.invalidatePreCrt();
     });
     window.addEventListener("input-prompts-changed", () => this.invalidatePreCrt());
+    this.panel.addEventListener('load', event => {
+      if (event.target instanceof HTMLImageElement && event.target.closest('.controller-diagram'))
+        this.invalidatePreCrt();
+    }, true);
     window.addEventListener("resize", () => this.invalidatePreCrt());
     window.visualViewport?.addEventListener("resize", () => this.invalidatePreCrt());
     window.visualViewport?.addEventListener("scroll", () => this.invalidatePreCrt());
