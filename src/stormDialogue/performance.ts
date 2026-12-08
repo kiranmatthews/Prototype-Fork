@@ -61,6 +61,7 @@ export class DialoguePerformance {
   }
 
   bindBody(binding: RigBinding): void {
+    this.body.length = 0;
     for (const [name, keys] of Object.entries(this.acting.bodyRotations ?? {})) {
       const palm = name.startsWith('palm');
       const joint = binding.getJoint(palm ? name.replace('palm', 'wrist') : name);

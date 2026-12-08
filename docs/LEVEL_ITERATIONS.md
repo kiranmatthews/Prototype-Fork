@@ -16703,3 +16703,14 @@ below.
   #3 of Side Pipe Lab, at x 192, is never banked by the course bot), and `check:look` and `check:camera-speed`
   (test expectations from before the Storm head profile and the Storm cutscene). None is in the publish path.
   The scratch copies used to see past the first were not kept.
+
+## Cutscene hand and palm orientation fix (2026-12-08)
+
+Asked at 04:20 UTC: fix Storm's cutscene arms/hands appearing inside-out with palms facing the wrong way. First verified local build and MAX/native Chrome visual check completed ~33 minutes after the request (~39 minutes including rebase and re-verification on `origin/main`).
+
+- **Root cause**: `src/cutscene/sequencer.ts` called `actor.setPerformances()` (`DialoguePerformance.bindBody()`) before `actor.captureRestEarPivot()` (`player.syncCharacterAppearance()`). Because `enterAnimationPreview()` temporarily clears `hand-rest-orientation-left/right` to its raw `-90°/+90°` yaw while factory proportions apply `wristRestYaw = -167°` (`+103°/-103°` net), `bindBody()` inverted the cleared mount instead of the active synced mount, leaving both of Storm's hands rotated ~167° backwards (dorsal black `X` facing the camera, thumbs outward) on every frame.
+- **Fix** (`src/cutscene/actorRig.ts`, `src/cutscene/sequencer.ts`, `src/stormDialogue/performance.ts`):
+  - Synced `poseIdle(0)` + `player.syncCharacterAppearance()` inside `CutsceneActorInstance.setPerformances()` before binding `DialoguePerformance` tracks, moved `captureRestEarPivot()` ahead of performance binding in `sequencer.ts`, and made `DialoguePerformance.bindBody()` clear prior bindings before rebinding.
+  - Added smooth wrist supination for supporting-cast procedural gestures in `CutsceneActorInstance.sample()` so mid-chest greeting waves open palm-up and overhead cheers open palms cleanly forward (`palm·fwd ≈ 0.97`, thumbs inward).
+- **Verification** (`tools/cutscene/test-sequencer.mjs`): added real-`Player` palm-normal regression assertions for Storm at `1.55 s` and supporting cast waves (`1.55 s`) and cheers (`7.74 s`). Rebased onto `origin/main` (`9a197b1e`); `node tools/cutscene/test-sequencer.mjs`, `node tools/storm-head/test-performance.mjs`, `npm run build`, and `npm run check:release` (`996,205,992 / 1,000,000,000` bytes) all pass. MAX/native 1440×900 Chrome capture of `storm-dialogue.html?compare` confirmed smooth palms forward, thumbs inward, zero backwards dorsal `X` across `1.55 s Crew Wide`, `3.15 s Slurp OTS`, and `7.80 s Crew Hype`, `camDrift: 0`, `Codex/sol fork` stamp, clean `Esc` disposal, and 0 console/page/HTTP errors.
+

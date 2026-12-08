@@ -447,6 +447,8 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       ? loadedSeq.subtitles
       : (speechData?.subtitles ?? []);
 
+    for (const actor of cast) actor.captureRestEarPivot();
+
     // Bind performances to primary hero (and any supporting actors that define their own performanceFile).
     if (speechData && takeTracks.length > 0) {
       const perfMap = new Map<string, DialoguePerformance>();
@@ -469,8 +471,6 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
         actor.setPerformances(new Map([['default', new DialoguePerformance(trackData, actorSpeech)]]), 'default');
       }
     }
-
-    for (const actor of cast) actor.captureRestEarPivot();
 
     // Instantiate the authored 3-point lighting rig.
     for (const lightSpec of loadedSeq.lights) {

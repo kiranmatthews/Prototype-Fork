@@ -122,7 +122,13 @@ await withSkateRuntime(async ({ server }) => {
   assert.ok(diffPeak > 0.5, `Expected strongly distinct expressions between Storm Left & Right, got ${diffPeak}`);
   assert.ok(maxLid <= 1.02, `Supporting Storm eyelid closure must never overshoot: ${maxLid}`);
 
-  // 6. Real detached Player actor lifecycle & head-style isolation
+  // 6. Real detached Player actor lifecycle, head-style isolation & palm-orientation regression guard
+  const { RigBinding } = await server.ssrLoadModule('/src/animation/index.ts');
+  const { DialoguePerformance } = await server.ssrLoadModule('/src/stormDialogue/performance.ts');
+  const [avatarTrack, dialogueCues] = await Promise.all([
+    readFile(resolve(repoRoot, 'public/characters/storm-head/performance-avatar.json'), 'utf8').then(JSON.parse),
+    readFile(resolve(repoRoot, 'public/characters/storm-head/dialogue.json'), 'utf8').then(JSON.parse),
+  ]);
   const testScene = new THREE.Scene();
   const primary = new Player(testScene);
   primary.setCharacterHeadStyle('storm', false);
@@ -135,6 +141,59 @@ await withSkateRuntime(async ({ server }) => {
   const childBefore = testScene.children.length;
   detached.disposeDetachedActor();
   assert.equal(testScene.children.length, childBefore - 1, 'disposeDetachedActor must detach actor from scene');
+
+  // Verify CutsceneActorInstance binds hand-rest-orientation AFTER syncCharacterAppearance
+  // so Storm's raised hands at t=1.55s face palms forward (dorsal +Z pointing away from camera).
+  const primaryBinding = RigBinding.fromSculptRuntime(primary.animationRig.root);
+  const leadActor = new cutscene.CutsceneActorInstance({
+    spec: rustyRails.actors[0],
+    scene: testScene,
+    primaryPlayer: primary,
+    primaryBinding,
+  });
+  const buddyActor = new cutscene.CutsceneActorInstance({
+    spec: rustyRails.actors[1],
+    scene: testScene,
+    primaryPlayer: primary,
+    primaryBinding,
+  });
+  const perf = new DialoguePerformance(avatarTrack, dialogueCues);
+  leadActor.setPerformances(new Map([['avatar', perf]]), 'avatar');
+  const testStage = {
+    origin: primary.group.position.clone(),
+    quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI),
+    heroHeadCenter: new THREE.Vector3(0, 1.88, 0),
+    heroHeadHeight: 0.656,
+  };
+  const liveAnchors = new Map();
+  leadActor.sample(1.55, testStage, liveAnchors);
+  leadActor.writeAnchors(liveAnchors);
+  primary.group.updateMatrixWorld(true);
+  // Hero faces -Z world (camera sits in front at -Z), so palm forward means dorsal +Z points toward +Z world (> 0).
+  for (const side of ['left', 'right']) {
+    const mount = primary.animationRig.root.getObjectByName(`hand-rest-orientation-${side}`);
+    const dorsalWorld = new THREE.Vector3(0, 0, 1).transformDirection(mount.matrixWorld);
+    assert.ok(dorsalWorld.z > 0.35, `Storm ${side} hand must face palm forward at t=1.55s (dorsal.z=${dorsalWorld.z.toFixed(2)})`);
+  }
+  buddyActor.sample(1.55, testStage, liveAnchors);
+  buddyActor.player.group.updateMatrixWorld(true);
+  const buddyForward = new THREE.Vector3(0, 0, 1).transformDirection(buddyActor.player.group.matrixWorld);
+  {
+    const mount = buddyActor.player.animationRig.root.getObjectByName('hand-rest-orientation-right');
+    const dorsalWorld = new THREE.Vector3(0, 0, 1).transformDirection(mount.matrixWorld);
+    assert.ok(dorsalWorld.y < -0.6 && dorsalWorld.dot(buddyForward) < -0.25,
+      `Supporting buddy right wave palm must open up/forward at t=1.55s (dorsal=[${dorsalWorld.toArray().map(v => v.toFixed(2))}])`);
+  }
+  buddyActor.sample(7.74, testStage, liveAnchors);
+  buddyActor.player.group.updateMatrixWorld(true);
+  for (const side of ['left', 'right']) {
+    const mount = buddyActor.player.animationRig.root.getObjectByName(`hand-rest-orientation-${side}`);
+    const dorsalWorld = new THREE.Vector3(0, 0, 1).transformDirection(mount.matrixWorld);
+    assert.ok(dorsalWorld.dot(buddyForward) < -0.85,
+      `Supporting buddy ${side} cheer palm must face forward (dorsal·fwd=${dorsalWorld.dot(buddyForward).toFixed(2)})`);
+  }
+  buddyActor.dispose();
+  leadActor.dispose();
 
   // 7. 3-point light track evaluation
   for (const light of rustyRails.lights) {

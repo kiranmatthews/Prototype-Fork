@@ -253,6 +253,8 @@ export class CutsceneActorInstance {
   private readonly shoulderRight: THREE.Object3D | null;
   private readonly elbowLeft: THREE.Object3D | null;
   private readonly elbowRight: THREE.Object3D | null;
+  private readonly wristLeft: THREE.Object3D | null;
+  private readonly wristRight: THREE.Object3D | null;
   private readonly board: THREE.Object3D | null;
   private readonly boardInitiallyVisible?: boolean;
   private readonly restEar = new THREE.Vector3();
@@ -290,6 +292,8 @@ export class CutsceneActorInstance {
       this.shoulderRight = rig.root.getObjectByName('shoulder-right') ?? null;
       this.elbowLeft = rig.root.getObjectByName('elbow-left') ?? null;
       this.elbowRight = rig.root.getObjectByName('elbow-right') ?? null;
+      this.wristLeft = rig.root.getObjectByName('wrist-left') ?? null;
+      this.wristRight = rig.root.getObjectByName('wrist-right') ?? null;
       this.board = rig.root.getObjectByName('board') ?? null;
       this.boardInitiallyVisible = this.board?.visible;
       if (this.board) this.board.visible = !!opts.spec.appearance.showBoard;
@@ -314,6 +318,8 @@ export class CutsceneActorInstance {
       this.shoulderRight = rig.root.getObjectByName('shoulder-right') ?? null;
       this.elbowLeft = rig.root.getObjectByName('elbow-left') ?? null;
       this.elbowRight = rig.root.getObjectByName('elbow-right') ?? null;
+      this.wristLeft = rig.root.getObjectByName('wrist-left') ?? null;
+      this.wristRight = rig.root.getObjectByName('wrist-right') ?? null;
       this.board = rig.root.getObjectByName('board') ?? null;
       if (this.board) this.board.visible = !!opts.spec.appearance.showBoard;
       if (opts.spec.scale && opts.spec.scale !== 1) {
@@ -336,6 +342,11 @@ export class CutsceneActorInstance {
   setPerformances(map: Map<string, DialoguePerformance>, activeTakeId: string): void {
     this.performances = map;
     this.activeTakeId = activeTakeId;
+    // Restore active wristRestYaw/Pitch/Roll on hand-rest-orientation-left/right
+    // before bindBody snapshots mountInverse; otherwise enterAnimationPreview()'s
+    // cleared -90° rest mount flips both palms ~180° inside-out.
+    this.poseIdle(0);
+    this.player.syncCharacterAppearance();
     for (const perf of this.performances.values()) {
       perf.bindBody(this.binding);
     }
@@ -497,6 +508,20 @@ export class CutsceneActorInstance {
       if (this.elbowRight && Math.abs(beat.rightElbowBendDeg) > 0.1) {
         _euler.set(THREE.MathUtils.degToRad(-beat.rightElbowBendDeg), 0, 0, 'YXZ');
         this.elbowRight.quaternion.multiply(_qDelta.setFromEuler(_euler));
+      }
+      // Open raised palms naturally: palm-up during mid-chest gestures, palm-forward during overhead cheers.
+      const wristTwistDeg = (raise: number): number => {
+        const lift = THREE.MathUtils.smoothstep(raise, 0.08, 0.35);
+        const overhead = THREE.MathUtils.smoothstep(raise, 0.52, 0.80);
+        return lift * THREE.MathUtils.lerp(62, -45, overhead);
+      };
+      if (this.wristLeft && beat.leftArmRaise > 0.08) {
+        _euler.set(0, THREE.MathUtils.degToRad(wristTwistDeg(beat.leftArmRaise)), 0, 'YXZ');
+        this.wristLeft.quaternion.multiply(_qDelta.setFromEuler(_euler));
+      }
+      if (this.wristRight && beat.rightArmRaise > 0.08) {
+        _euler.set(0, THREE.MathUtils.degToRad(-wristTwistDeg(beat.rightArmRaise)), 0, 'YXZ');
+        this.wristRight.quaternion.multiply(_qDelta.setFromEuler(_euler));
       }
       if (armActive) hasBodyMotion = true;
 
