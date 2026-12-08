@@ -21,5 +21,5 @@ The project owner also supplied a Kling performance of Storm and an
 ElevenLabs / HeyGen grown-avatar performance of the same line. The Kling
 take retargets facial expressions and head rotation. The grown-avatar take
 also retargets the spine, chest, shoulders, arms, wrists and fingers.
-Beachside Run opens with a smoothed version of this performance. The game
+Beachside Run opens with a smoothed, cartoon-refined version of this performance. The game
 contains the derived animation tracks and plays the shared recording.

@@ -10,7 +10,7 @@ import { DialoguePerformance } from './performance';
 import { STORM_TAKES, type StormTake } from './takes';
 
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
-const takeRevision = '?take=rusty-rails-v2';
+const takeRevision = '?take=rusty-rails-v3';
 
 async function readJson(name: string) {
   const response = await fetch(base + name + takeRevision);
@@ -103,6 +103,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   const key = new THREE.PointLight(0xffead5, 2.2, 4);
   scene.add(key);
   let closed = false, ready = false, lastText = '', timePainted = -1;
+  let playhead = 0, lastVoiceTime = 0, lastClockMs = 0;
   let skipDown = actionButtonDown(inputPrompts.gamepad, 'cutsceneSkip');
   let confirmDown = actionButtonDown(inputPrompts.gamepad, 'confirm');
   const reviewHeld = reviewActions.map(([action]) => actionButtonDown(inputPrompts.gamepad, action));
@@ -118,11 +119,14 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     const index = STORM_TAKES.findIndex(entry => entry.id === take);
     take = STORM_TAKES[(index + direction + STORM_TAKES.length) % STORM_TAKES.length].id;
     labelTake(); onTake(take);
-    sample?.(voice.currentTime);
+    const t = voice.paused ? voice.currentTime : playhead;
+    timePainted = t;
+    sample?.(t);
   }
   function replay() {
     if (!ready || closed) return;
     voice.currentTime = 0;
+    playhead = 0; lastVoiceTime = 0; lastClockMs = 0; timePainted = 0;
     sample?.(0);
     void playVoice();
   }
@@ -135,7 +139,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     if (!ready || closed) return;
     try {
       await voice.play();
-      if (!closed) play.hidden = true;
+      if (!closed) { play.hidden = true; lastClockMs = 0; }
     } catch {
       if (!closed) play.hidden = false;
     }
@@ -157,6 +161,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
   function visibility() {
     if (document.hidden && !voice.paused) {
       voice.pause();
+      lastClockMs = 0;
       play.hidden = false;
     }
   }
@@ -218,7 +223,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
       chest.quaternion.multiply(performance.chestRotation);
       headBone.quaternion.multiply(performance.rotation);
       face.apply(performance.weights);
-      player.syncCharacterAppearance(id === 'avatar' ? {upperArmRestAngleWeight: 0} : undefined);
+      player.syncCharacterAppearance(performance.hasBodyMotion ? {upperArmRestAngleWeight: 0} : undefined);
       readEar(currentEar);
       headBone.position.add(earOffset.subVectors(restEar, currentEar));
       headBone.updateWorldMatrix(true, true);
@@ -237,7 +242,7 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
     const fit = height * Math.max(1.78, 1.24 / camera.aspect);
     camera.position.copy(center).addScaledVector(direction, fit / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
     camera.lookAt(center); camera.updateProjectionMatrix();
-    key.position.copy(camera.position).add(new THREE.Vector3(-.6, 1, 0));
+    key.position.copy(camera.position).add(new THREE.Vector3(-.6, 1, 0).applyQuaternion(camera.quaternion));
     if (take !== 'audio') poseTake(0);
     ready = true;
     void playVoice();
@@ -261,8 +266,34 @@ export function startStormCutscene({player, scene, camera, binding, idle, volume
         if (down && !reviewHeld[i]) run();
         reviewHeld[i] = down;
       });
-      if (sample && timePainted !== voice.currentTime) {
-        timePainted = voice.currentTime;
+      if (!sample) return;
+      const audioTime = voice.currentTime;
+      if (voice.paused || voice.ended) {
+        // Paused or scrubbed playback samples exact voice.currentTime deterministically.
+        playhead = audioTime;
+        lastVoiceTime = audioTime;
+        lastClockMs = 0;
+      } else {
+        // Advance smoothly at display refresh rate and phase-lock to the audio
+        // clock so coarse browser audio callbacks never stairstep 60 Hz motion.
+        const now = performance.now();
+        const jumped = audioTime < lastVoiceTime - .02 || Math.abs(audioTime - lastVoiceTime) > .15;
+        if (lastClockMs === 0 || jumped) {
+          playhead = audioTime;
+        } else {
+          const dt = Math.min(.05, Math.max(0, (now - lastClockMs) / 1000));
+          playhead += dt;
+          const drift = audioTime - playhead;
+          if (Math.abs(drift) > .045) playhead = audioTime;
+          else playhead += drift * Math.min(1, dt * 12);
+        }
+        if (Number.isFinite(voice.duration)) playhead = Math.min(voice.duration, playhead);
+        playhead = Math.max(0, playhead);
+        lastVoiceTime = audioTime;
+        lastClockMs = now;
+      }
+      if (timePainted !== playhead) {
+        timePainted = playhead;
         sample(timePainted);
       }
     },
