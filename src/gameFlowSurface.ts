@@ -117,6 +117,7 @@ export interface GameFlowSurfaceRenderState {
   texts: readonly GameFlowSurfaceText[];
   progress: GameFlowSurfaceProgress | null;
   thumbnail: GameFlowSurfaceThumbnail | null;
+  controllerImage?: { rect: GameFlowSurfaceRect; source: HTMLImageElement };
   slotPreviews?: readonly GameFlowSurfaceThumbnail[];
   sockets?: readonly {rect: GameFlowSurfaceRect; kind:string}[];
   rules?: readonly GameFlowSurfaceRect[];
@@ -166,6 +167,7 @@ interface GameFlowSurfaceResources {
 }
 
 const TEXT_SELECTOR = [
+  '.controller-diagram figcaption, .controller-diagram dt, .controller-diagram dd',
   '.game-trick-intro, .game-trick-pager > span, .game-trick-content p, .game-trick-content h3:not([data-guide-prompt]), .game-trick-content th, .game-trick-content td:not([data-guide-prompt])',
   ".game-control-hint .secondary-silver",
   ".game-level-text",
@@ -413,7 +415,7 @@ export function snapshotGameFlowSurface(
         wrap:
           node.classList.contains("game-panel-subtitle") ||
           node.classList.contains("game-input-hint") || node.classList.contains("game-level-text") ||
-          node.matches('.game-trick-intro, .game-trick-content p, .game-trick-content td, .game-slot-level'),
+          node.matches('.game-trick-intro, .game-trick-content p, .game-trick-content td, .game-slot-level, .controller-diagram dt, .controller-diagram dd'),
       }),
     );
   }
@@ -491,6 +493,8 @@ export function snapshotGameFlowSurface(
     : null;
 
   const preview = source.panel.querySelector<HTMLImageElement>(".game-level-preview");
+  const diagram = source.panel.querySelector<HTMLImageElement>('.controller-diagram img');
+  const diagramRect = diagram?.naturalWidth ? rectFrom(diagram, origin) : null;
   const image = preview ?? source.thumbnail;
   const thumbnailNode = preview?.closest<HTMLElement>('.game-level-preview-frame') ?? image;
   const thumbnailRect = thumbnailNode
@@ -518,6 +522,7 @@ export function snapshotGameFlowSurface(
 
   return Object.freeze({
     visible: true,
+    controllerImage: diagram && diagramRect ? {rect:diagramRect, source:diagram} : undefined,
     screen: source.screen,
     sourceWidth,
     sourceHeight,
@@ -753,6 +758,14 @@ export class GameFlowSurface {
     for (const well of state.rewardWells ?? []) clipped(well.rect, () => paintMenuRewardWell(ctx,well.rect,well.earned));
     for (const block of state.blocks) clipped(block, () => this.paintBlock(ctx, block));
     if (state.thumbnail) clipped(state.thumbnail.rect, () => this.paintThumbnail(ctx, state.thumbnail!));
+    const diagram = state.controllerImage;
+    if (diagram) clipped(diagram.rect, () => {
+      const { source, rect } = diagram;
+      const scale = Math.min(rect.width / source.naturalWidth, rect.height / source.naturalHeight);
+      const w = source.naturalWidth * scale, h = source.naturalHeight * scale;
+      ctx.drawImage(source, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, w, h);
+      this.primitiveCount++;
+    });
     for (const button of state.buttons) clipped(button.rect, () => this.paintButton(ctx, button));
     for (const socket of state.sockets ?? []) clipped(socket.rect, () => this.paintSocket(ctx, socket.rect, socket.kind));
     if (state.progress) this.paintProgress(ctx, state.progress);

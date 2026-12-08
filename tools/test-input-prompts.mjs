@@ -11,6 +11,24 @@ try {
  for(const [id,family] of cases)assert.equal(detectControllerFamily(id),family);
  const pad=(id,mapping='standard')=>({id,mapping,connected:true,index:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))});
  const model=new InputPromptSystem();
+ const {detectControllerModel}=await server.ssrLoadModule('/src/controllerHardware.ts');
+ const hardware=[
+  ['Xbox Wireless Controller','xbox'],['XInput (Vendor: 045e Product: 0b13)','xbox'],
+  ['Xbox 360 Controller','standard'],
+  ['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)','dualshock'],
+  ['DualSense Wireless Controller','dualsense'],['057e-2009-Pro Controller','switch'],
+  ['Valve Neptune','deck'],['28de-1205-Controller','deck'],['Unknown gamepad','standard'],
+  ['Joy-Con (R)',null],['Xbox Adaptive Controller',null],
+ ];
+ for(const [id,expected] of hardware)assert.equal(detectControllerModel(pad(id)),expected,id);
+ assert.equal(detectControllerModel(pad('DualSense','')),null,'raw button ordering is unknown');
+ assert.equal(detectControllerModel(null),null);
+ assert.equal(detectControllerModel(null,'ps5'),'dualsense','integrated console controller');
+ assert.equal(detectControllerModel(pad('Xbox Wireless Controller'),'ps5'),'xbox','external controller is the active hardware');
+ model.setHostFamily('steamdeck');model.update(pad('XInput STANDARD GAMEPAD'),false);
+ assert.equal(model.controllerModel,'deck','console identifies an opaque integrated gamepad');
+ model.setHostFamily(null);assert.equal(model.controllerModel,'standard','clearing the host restores positional labels');
+ model.update(null,false);
  assert.equal(model.family,'keyboard');assert.match(model.resolve('mapProgress').url,/T_I_Key_Dark/);
  for(const [id,family] of cases){model.update(pad(id),false);assert.equal(model.family,family);for(const action of Object.keys(INPUT_BINDINGS))assert.equal(model.resolve(action).family,family);}
  model.update(pad('DualShock 4'),false);assert.match(model.resolve('jump').url,/Cross_Color_Stylized/);
@@ -19,7 +37,8 @@ try {
  model.update(pad('Xbox'),false);model.setControllerOverride('steamdeck');assert.equal(model.family,'steamdeck');assert.equal(model.resolve('transfer').label,'R2');assert.match(model.resolve('jump').url,/_A_White/);
  const restored=new InputPromptSystem();restored.update(pad('Generic standard gamepad'),false);assert.equal(restored.family,'steamdeck','prompt override did not persist');
  model.update(null,false);assert.equal(model.family,'keyboard','controller override leaked into keyboard-only play');
- model.update(null,true);assert.equal(model.family,'touch');assert.equal(model.resolve('mapOptions'),null);
+ assert.equal(model.controllerModel,null,'a saved prompt style cannot attach hardware');
+ model.update(null,true);assert.equal(model.family,'touch');assert.equal(model.controllerModel,null);assert.equal(model.resolve('mapOptions'),null);
  model.setControllerOverride(null);model.update(pad('Unknown raw device',''),false);assert.equal(model.resolve('jump').label,'Button 1');assert.ok(model.resolve('jump').fallback);
  model.setHostFamily('ps5');model.update(null,false);assert.equal(model.family,'ps5');model.setHostFamily(null);assert.equal(model.family,'keyboard');
  assert.throws(()=>model.setHostFamily('bad'));assert.throws(()=>model.setControllerOverride('bad'));

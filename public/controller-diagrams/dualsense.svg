@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="384" viewBox="0 0 640 384" role="img" aria-labelledby="title desc">
+<title id="title">DualSense wireless controller</title>
+<desc id="desc">PlayStation 5 front layout. Create and Options flank the touch pad. Both sticks are below the directional buttons and face buttons. Triangle is above, circle right, cross below, square left. L2 and R2 sit behind L1 and R1.</desc>
+<defs>
+  <linearGradient id="shell" x2=".24" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b9cbd0"/><stop offset=".45" stop-color="#94acb6"/><stop offset="1" stop-color="#68818e"/></linearGradient>
+  <linearGradient id="dark" x2=".22" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#627984"/><stop offset=".54" stop-color="#415661"/><stop offset="1" stop-color="#263a45"/></linearGradient>
+  <linearGradient id="white" x2=".25" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f4f4e9"/><stop offset=".5" stop-color="#dce4e1"/><stop offset="1" stop-color="#a7bac3"/></linearGradient>
+  <linearGradient id="cap" x2=".2" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#4b606b"/><stop offset=".6" stop-color="#2b404c"/><stop offset="1" stop-color="#20323d"/></linearGradient>
+  <pattern id="dots" patternUnits="userSpaceOnUse" width="7" height="7"><circle cx="2" cy="2" r=".9" fill="#aec0c5"/></pattern>
+</defs>
+<g transform="translate(156 8) scale(1)">
+<path d="M-36.27 34V13Q-36.27 2 -21.39 2H21.39Q36.27 2 36.27 13V34Z" fill="#293d49" stroke="#aec2c7" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">L2</text>
+<path d="M-51.150000000000006 63V40Q-51.150000000000006 29 -37.2 29H37.2Q51.150000000000006 29 51.150000000000006 40V63Z" fill="#4d6470" stroke="#c4d4d6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="47" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">L1</text>
+</g>
+<g transform="translate(484 8) scale(1)">
+<path d="M-36.27 34V13Q-36.27 2 -21.39 2H21.39Q36.27 2 36.27 13V34Z" fill="#293d49" stroke="#aec2c7" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="22" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">R2</text>
+<path d="M-51.150000000000006 63V40Q-51.150000000000006 29 -37.2 29H37.2Q51.150000000000006 29 51.150000000000006 40V63Z" fill="#4d6470" stroke="#c4d4d6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="0" y="47" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#eef3ed">R1</text>
+</g>
+<path d="M98 111Q110 73 144 65Q166 61 203 67Q251 75 277 69Q320 65 363 69Q389 75 437 67Q474 61 496 65Q530 73 542 111Q561 155 573 234L591 338Q593 359 580 365Q567 373 551 357L477 284Q447 261 413 256H227Q193 261 163 284L89 357Q73 373 60 365Q47 359 49 338L67 234Q79 155 98 111Z" fill="url(#white)" stroke="#101a23" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M98 111Q110 73 144 65Q166 61 203 67Q251 75 277 69Q320 65 363 69Q389 75 437 67Q474 61 496 65Q530 73 542 111Q561 155 573 234L591 338Q593 359 580 365Q567 373 551 357L477 284Q447 261 413 256H227Q193 261 163 284L89 357Q73 373 60 365Q47 359 49 338L67 234Q79 155 98 111Z" fill="none" stroke="#d4e3e3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 224Q116 245 158 211Q182 190 203 169Q227 146 251 151Q320 173 389 151Q413 146 437 169Q458 190 482 211Q524 245 560 224Q535 232 519 260Q501 287 513 319L477 284Q447 261 413 256H227Q193 261 163 284L127 319Q139 287 121 260Q105 232 80 224Z" fill="url(#dark)" stroke="#142029" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M234 89Q320 73 406 89L398 140Q394 157 376 160Q320 168 264 160Q246 157 242 140Z" fill="#5ca6c0" stroke="#142029" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M235 86Q320 70 405 86L397 138Q392 151 377 153Q320 161 263 153Q248 151 243 138Z" fill="url(#white)" stroke="#839ba7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="213" y="101" width="12" height="23" rx="6" fill="url(#white)" stroke="#596e78" stroke-width="1.8"/>
+<rect x="415" y="101" width="12" height="23" rx="6" fill="url(#white)" stroke="#596e78" stroke-width="1.8"/>
+<path d="M214 93L211 90M219 92V87M224 93L227 89M416 89H425M416 92H425M416 95H425" fill="none" stroke="#4c6573" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="174" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="308" cy="180" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="314" cy="174" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="314" cy="180" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="320" cy="174" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="320" cy="180" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="326" cy="174" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="326" cy="180" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="332" cy="174" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<circle cx="332" cy="180" r="1.5" fill="#142029" stroke="none" stroke-width="2"/>
+<text x="320" y="214" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#eef3ed">PS</text>
+<rect x="309" y="222" width="22" height="6" rx="3" fill="#273944" stroke="#94a8b1" stroke-width="1.2"/>
+<g transform="translate(146 146) scale(1)">
+<g transform="rotate(0)"><path d="M-9 -33Q-12 -33 -12 -29V-17L0 -5L12 -17V-29Q12 -33 9 -33Z" fill="#354751" stroke="#14212b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="rotate(90)"><path d="M-9 -33Q-12 -33 -12 -29V-17L0 -5L12 -17V-29Q12 -33 9 -33Z" fill="#354751" stroke="#14212b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="rotate(180)"><path d="M-9 -33Q-12 -33 -12 -29V-17L0 -5L12 -17V-29Q12 -33 9 -33Z" fill="#354751" stroke="#14212b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="rotate(270)"><path d="M-9 -33Q-12 -33 -12 -29V-17L0 -5L12 -17V-29Q12 -33 9 -33Z" fill="#354751" stroke="#14212b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g>
+<g transform="translate(494 146) scale(1)">
+<g transform="translate(0 -30) scale(1)">
+<circle cx="0" cy="0" r="16.3" fill="url(#white)" stroke="#142029" stroke-width="2"/>
+<path d="M0 -7.824L7.824 5.4768H-7.824Z" fill="none" stroke="#2b3d46" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(30 0) scale(1)">
+<circle cx="0" cy="0" r="16.3" fill="url(#white)" stroke="#142029" stroke-width="2"/>
+<circle cx="0" cy="0" r="6.88512" fill="none" stroke="#2b3d46" stroke-width="2.6"/>
+</g>
+<g transform="translate(0 30) scale(1)">
+<circle cx="0" cy="0" r="16.3" fill="url(#white)" stroke="#142029" stroke-width="2"/>
+<path d="M-6.572159999999999 -6.572159999999999L6.572159999999999 6.572159999999999M6.572159999999999 -6.572159999999999L-6.572159999999999 6.572159999999999" fill="none" stroke="#2b3d46" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(-30 0) scale(1)">
+<circle cx="0" cy="0" r="16.3" fill="url(#white)" stroke="#142029" stroke-width="2"/>
+<rect x="-6.2592" y="-6.2592" width="12.5184" height="12.5184" rx="0.3" fill="none" stroke="#2b3d46" stroke-width="2.6"/>
+</g>
+</g>
+<g transform="translate(229 218) scale(1)">
+<circle cx="0" cy="0" r="38" fill="#4d6471" stroke="#142029" stroke-width="3"/>
+<circle cx="0" cy="-1" r="32" fill="#14212b" stroke="#839aa4" stroke-width="2"/>
+<circle cx="0" cy="-3" r="27" fill="url(#cap)" stroke="#344855" stroke-width="2"/>
+<circle cx="0" cy="-3" r="19" fill="none" stroke="#81949a" stroke-width="1.6"/>
+<text x="0" y="3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#f6f7e8">L3</text>
+</g>
+<g transform="translate(411 218) scale(1)">
+<circle cx="0" cy="0" r="38" fill="#4d6471" stroke="#142029" stroke-width="3"/>
+<circle cx="0" cy="-1" r="32" fill="#14212b" stroke="#839aa4" stroke-width="2"/>
+<circle cx="0" cy="-3" r="27" fill="url(#cap)" stroke="#344855" stroke-width="2"/>
+<circle cx="0" cy="-3" r="19" fill="none" stroke="#81949a" stroke-width="1.6"/>
+<text x="0" y="3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#f6f7e8">R3</text>
+</g>
+<path d="M249 38V43L219 101" fill="none" stroke="#20313d" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M249 38V43L219 101" fill="none" stroke="#c7d5db" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="219" cy="101" r="2" fill="#d9e5e5" stroke="#273841" stroke-width="1"/>
+<text x="249" y="31" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#f1f4ed">Create</text>
+<path d="M391 38V43L421 101" fill="none" stroke="#20313d" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M391 38V43L421 101" fill="none" stroke="#c7d5db" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="421" cy="101" r="2" fill="#d9e5e5" stroke="#273841" stroke-width="1"/>
+<text x="391" y="31" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#f1f4ed">Options</text>
+<text x="320" y="125" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#304550">Touch pad</text>
+</svg>

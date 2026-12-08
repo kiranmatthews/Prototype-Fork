@@ -16364,3 +16364,9 @@ Asked for an on-foot mid-air spin glide mechanic (off the skateboard) that adds 
     - **4**: 7 m Sky Perch drop across a 14.5 m chasm (~4 m beyond plain double jump) weaving laterally around a floating 3-high Nitro pillar.
     - **5A / 5B**: 22 m mega-chasm split by a mid-air `metalbounce` re-arm pad, followed by a gentle lateral moving ferry to Victory Plaza (`nitrobang` detonator + Finish Gate).
 - **Checks & release**: `npm run check:spin-glide` (Phase 1 mechanics + Phase 2 full Stations 1A–5B & Finish Gate traversal), `npm run check:spin-effects`, `npm run check:crouch-jump`, `npm run check:wall-plant`, `npm run check:air-rescue`, `validate-levels`, `test-lazy-source`, Design Bible crate & geometry reports, live MAX/native browser smoke test (`?playtest&level=spin-glide-lab`, 0 console errors), `npm run build`, and `npm run check:release` all pass. The release is 996,061,208 bytes of the 1,000,000,000 budget.
+
+## 2026-12-08 — Controller diagrams in the Trick Guide and race briefings
+
+The first 1080p controller page was playable about 10 minutes after the request. Options and both Cups share a controller page ahead of the trick topics. Spaghetti Rails shows the timing and rail-catch bindings, and Coconut Cart Rally shows driving, weapons and cart interactions. Each legend resolves actions through the same button bindings as gameplay. Connecting or disconnecting a pad updates an open guide. Keyboard and touch-only input retain the original guide.
+
+The six original diagrams cover Xbox, DualShock 4, DualSense, Switch Pro, Steam Deck and the standard Gamepad layout. Artwork follows the [hardware references](CONTROLLER_DIAGRAMS.md). Chrome verification uses simulated Gamepad API devices, including device changes while the game is running. The local 1080p player menu atlas includes the new control screens and one representative of each distinct level-list highlight and reward treatment.
