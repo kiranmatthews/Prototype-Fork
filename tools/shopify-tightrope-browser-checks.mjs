@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import {installShopifyCameraFixture} from './shopify-camera-browser-fixture.mjs';
+
+// Real Beach freestanding rails (same rails verified by shopify-rail-hop-browser-checks.mjs).
+const LOW = {name: 'grind_Skate Rail.011', length: 26.5};
+const TALL = {name: 'grind_Skate Rail.011', length: 25.9};
+
+/** Verifies BoneMan's synced movement mechanics in the live Shopify Skate park:
+ *  - Skinny-rail tightrope walk (forward + backward, 1–3 s wobble -> slip wipeout,
+ *    jump-off into Triangle grind, jump-off and re-land on foot -> hilarious rail wreck)
+ *  - On-foot mid-air Spin Glide (including after Abandon Ship, with 360° steering)
+ *  - Under-Rail Hang (Circle/Q) while grinding a high freestanding rail */
+export async function checkShopifyTightrope(page) {
+  await page.evaluate(installShopifyCameraFixture);
+  const result = await page.evaluate(([LOW, TALL]) => {
+    const {native: n, host, controls} = shopifyBoneMan;
+    const p = n.player, R = n.diagnostics.riderScale, K = 1 / R, draw = sim.boneManCamera, level = n.level;
+    const V = p.pos.constructor;
+    const input = Object.assign(Object.create(controls.input), {
+      moveX: 0, moveY: 0,
+      jumpHeld: false, jumpPressed: false, jumpReleased: false, jumpCancelled: false,
+      grabHeld: false, grabPressed: false,
+      spinHeld: false, spinPressed: false,
+      grindHeld: false, grindPressed: false,
+      transferPressed: false, transferHeld: false,
+      lookX: 0, lookY: 0,
+    });
+    const resetInput = () => Object.assign(input, {
+      moveX: 0, moveY: 0,
+      jumpHeld: false, jumpPressed: false, jumpReleased: false, jumpCancelled: false,
+      grabHeld: false, grabPressed: false,
+      spinHeld: false, spinPressed: false,
+      grindHeld: false, grindPressed: false,
+      transferPressed: false, transferHeld: false,
+    });
+    const tick = () => {
+      n.step(input);
+      n.frame(input, 0);
+      window.__presentShopifyCamera(draw, host.fixedStep);
+      input.jumpPressed = input.jumpReleased = input.jumpCancelled = false;
+      input.grabPressed = input.spinPressed = input.grindPressed = input.transferPressed = false;
+    };
+    const pick = (S) => {
+      const rail = level.rails
+        .filter((r) => r.object.name === S.name)
+        .sort((a, b) => Math.abs(a.totalLength * R - S.length) - Math.abs(b.totalLength * R - S.length))[0];
+      if (!rail || Math.abs(rail.totalLength * R - S.length) > 0.35) return null;
+      const midT = rail.totalLength * 0.5;
+      const mid = rail.pointAt(midT), tan = rail.tangentAt(midT);
+      const len = Math.hypot(tan.x, tan.z) || 1;
+      return {rail, mid, fx: tan.x / len, fz: tan.z / len};
+    };
+
+    const placeAboveRail = (pickInfo, frac = 0.5) => {
+      resetInput();
+      const t = pickInfo.rail.totalLength * frac;
+      const pt = pickInfo.rail.pointAt(t), tan = pickInfo.rail.tangentAt(t);
+      const len = Math.hypot(tan.x, tan.z) || 1;
+      const fx = tan.x / len, fz = tan.z / len;
+      const heading = new V(fx, 0, fz);
+      // Place camera looking along the rail first so walkFrame/camDir align cleanly.
+      const ground = p.queryGround(level, pt.x - p.pos.x, pt.z - p.pos.z, pt.y + 1);
+      const baseY = ground ? ground.y : pt.y - 1.2;
+      sim.teleported({
+        x: pt.x * R,
+        y: baseY * R + host.bodyOffset,
+        z: pt.z * R,
+        yawDeg: Math.atan2(-fx, -fz) * 180 / Math.PI,
+      });
+      n.frame(input, 0);
+      window.__presentShopifyCamera(draw, host.fixedStep);
+      for (let i = 0; i < 6; i++) tick();
+
+      // Now drop BoneMan on foot straight onto the rail top from 0.55 m above it.
+      const topY = pt.y + 0.09;
+      p.respawn(level, true, true, {position: new V(pt.x, topY + 0.55, pt.z), heading});
+      p.pos.set(pt.x, topY + 0.55, pt.z);
+      p.prevPos.copy(p.pos);
+      p.axisF.copy(heading);
+      p.axisL.set(-heading.z, 0, heading.x);
+      p.state = 'air';
+      p.grounded = false;
+      p.freeSkate = false;
+      p.airFromSkate = false;
+      p.airGrav = 'foot';
+      p.airRose = true;
+      p.vVel = -1.5;
+      p.speed = 0;
+      p.walkVelocity.set(0, 0, 0);
+      p.resetRenderInterpolation();
+      for (let i = 0; i < 45; i++) {
+        tick();
+        if (p.tightropeWalking || p.tightropeWreckActive || (p.grounded && p.state === 'ride')) break;
+      }
+      return {fx, fz, topY};
+    };
+
+    const low = pick(LOW);
+    const tall = pick(TALL);
+    if (!low || !tall) return {missing: {low: Boolean(low), tall: Boolean(tall)}};
+
+    // 1. Tightrope walk forward + backward on real Beach freestanding rail.
+    const {fx, fz} = placeAboveRail(low, 0.5);
+    const walkStart = p.pos.clone();
+    const enteredTightrope = p.tightropeWalking && p.tightropeState === 'steady' && n.diagnostics.tightrope;
+    const clearCamera = n.armFraming.clear;
+    resetInput();
+    input.moveY = 1;
+    for (let i = 0; i < 20 && p.tightropeWalking; i++) tick();
+    const afterFwd = p.pos.clone();
+    const fwdDist = ((afterFwd.x - walkStart.x) * fx + (afterFwd.z - walkStart.z) * fz) * R;
+    const stillWalkingAfterFwd = p.tightropeWalking;
+    input.moveY = -1;
+    for (let i = 0; i < 20 && p.tightropeWalking; i++) tick();
+    const afterBack = p.pos.clone();
+    const backDist = ((afterFwd.x - afterBack.x) * fx + (afterFwd.z - afterBack.z) * fz) * R;
+    const stillWalkingAfterBack = p.tightropeWalking;
+
+    // 2. Wait out balance -> losing-balance wobble -> slip wipeout.
+    placeAboveRail(low, 0.5);
+    resetInput();
+    let sawWobble = false, slippedBail = false;
+    for (let i = 0; i < 260; i++) {
+      tick();
+      if (p.tightropeLosingBalance && n.diagnostics.tightropeState === 'wobble') sawWobble = true;
+      if (p.isBailing && !p.tightropeWalking) { slippedBail = true; break; }
+    }
+
+    // 3. Jump off tightrope + press/hold Triangle -> lands in a grind without wrecking.
+    placeAboveRail(low, 0.5);
+    resetInput();
+    for (let i = 0; i < 6; i++) tick();
+    input.jumpPressed = true; input.jumpHeld = true; tick();
+    for (let i = 0; i < 5; i++) tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick();
+    let landedGrind = false, grindWrecked = false;
+    for (let i = 0; i < 80; i++) {
+      if (i === 8) input.grindPressed = true;
+      input.grindHeld = i >= 8;
+      tick();
+      if (p.tightropeWreckActive || p.isBailing) grindWrecked = true;
+      if (p.state === 'grind') { landedGrind = true; break; }
+    }
+
+    // 4. Jump off tightrope + try to land back on foot -> hilarious rail-wreck straddle + catapult ragdoll!
+    placeAboveRail(low, 0.5);
+    resetInput();
+    for (let i = 0; i < 6; i++) tick();
+    input.jumpPressed = true; input.jumpHeld = true; tick();
+    for (let i = 0; i < 5; i++) tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick();
+    let sawWreck = false, sawWreckCatapult = false, wreckVy = 0;
+    for (let i = 0; i < 120; i++) {
+      tick();
+      if (p.tightropeWreckActive && n.diagnostics.tightropeWreck) sawWreck = true;
+      if (sawWreck && !p.tightropeWreckActive && p.isBailing) {
+        sawWreckCatapult = true;
+        wreckVy = Math.max(wreckVy, p.vVel);
+        break;
+      }
+    }
+
+    // 5. Under-Rail Hang (press Circle/Q) on a real high-clearance Beach rail!
+    resetInput();
+    let highSpot = null;
+    for (const rail of level.rails) {
+      if (rail.coping || rail.trip || rail.totalLength < 4) continue;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const prevT = p.grindT;
+        p.grindT = rail.totalLength * frac;
+        const ok = p.underClearance(rail, level);
+        p.grindT = prevT;
+        if (ok) { highSpot = {rail, frac, pt: rail.pointAt(rail.totalLength * frac)}; break; }
+      }
+      if (highSpot) break;
+    }
+    let grindingTall = false, sawUnderRail = false;
+    if (highSpot) {
+      const t = highSpot.rail.totalLength * highSpot.frac;
+      const tallMid = highSpot.rail.pointAt(t);
+      const tallTan = highSpot.rail.tangentAt(t);
+      const tLen = Math.hypot(tallTan.x, tallTan.z) || 1;
+      const tHeading = new V(tallTan.x / tLen, 0, tallTan.z / tLen);
+      sim.teleported({
+        x: tallMid.x * R,
+        y: (tallMid.y + 0.4) * R + host.bodyOffset,
+        z: tallMid.z * R,
+        yawDeg: Math.atan2(-tHeading.x, -tHeading.z) * 180 / Math.PI,
+      });
+      n.frame(input, 0);
+      window.__presentShopifyCamera(draw, host.fixedStep);
+      p.respawn(level, true, true, {position: new V(tallMid.x, tallMid.y + 0.65, tallMid.z), heading: tHeading});
+      p.pos.set(tallMid.x, tallMid.y + 0.65, tallMid.z);
+      p.prevPos.copy(p.pos);
+      p.axisF.copy(tHeading);
+      p.axisL.set(-tHeading.z, 0, tHeading.x);
+      p.state = 'air';
+      p.grounded = false;
+      p.freeSkate = true;
+      p.airFromSkate = true;
+      p.speed = 9;
+      p.vVel = -1;
+      p.resetRenderInterpolation();
+      let underTapped = false;
+      for (let i = 0; i < 80; i++) {
+        if (!grindingTall) {
+          input.grindPressed = i === 0;
+          input.grindHeld = true;
+        } else {
+          input.grindHeld = false;
+          input.grabPressed = !underTapped;
+          input.grabHeld = true;
+          underTapped = true;
+        }
+        tick();
+        if (p.state === 'grind') grindingTall = true;
+        if (p.railUnder && n.diagnostics.railUnder) { sawUnderRail = true; break; }
+      }
+    }
+
+    // 6. Mid-Air Spin Glide on open plaza (normal foot jump + after Abandon Ship).
+    resetInput();
+    sim.teleported({x: 65, y: 7.58, z: -10, yawDeg: 90});
+    n.frame(input, 0);
+    window.__presentShopifyCamera(draw, host.fixedStep);
+    for (let i = 0; i < 20; i++) tick();
+    input.jumpPressed = true; input.jumpHeld = true; tick();
+    for (let i = 0; i < 12; i++) tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick();
+    let sawSpinGlide = false, minGlideVy = Infinity;
+    const glideStart = p.pos.clone();
+    for (let i = 0; i < 90 && !p.grounded; i++) {
+      if (!sawSpinGlide && p.vVel <= 0.4) { input.spinPressed = true; input.spinHeld = true; }
+      if (input.spinHeld) input.moveX = 1;
+      tick();
+      if (p.airSpinGliding && n.diagnostics.spinGliding) {
+        sawSpinGlide = true;
+        minGlideVy = Math.min(minGlideVy, p.vVel);
+      }
+    }
+    const glideDrift = Math.hypot(p.pos.x - glideStart.x, p.pos.z - glideStart.z) * R;
+
+    // Abandon Ship -> Mid-Air Spin Glide
+    resetInput();
+    sim.teleported({x: 65, y: 7.58, z: -10, yawDeg: 90});
+    n.frame(input, 0);
+    window.__presentShopifyCamera(draw, host.fixedStep);
+    for (let i = 0; i < 12; i++) tick();
+    input.moveY = 1; input.jumpPressed = true; input.jumpHeld = true; tick();
+    for (let i = 0; i < 36; i++) tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick(); // ollie
+    input.moveY = 0;
+    for (let i = 0; i < 4; i++) tick();
+    input.jumpPressed = true; input.jumpHeld = true; tick();
+    tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick(); // Abandon Ship!
+    const abandoned = p.emergencyEjectLandingPending && !p.boardRolling;
+    let sawAbandonGlide = false;
+    for (let i = 0; i < 80 && !p.grounded; i++) {
+      if (i === 4) { input.spinPressed = true; input.spinHeld = true; input.moveX = -1; }
+      tick();
+      if (p.airSpinGliding) { sawAbandonGlide = true; break; }
+    }
+
+    return {
+      enteredTightrope,
+      clearCamera,
+      fwdDist: +fwdDist.toFixed(2),
+      stillWalkingAfterFwd,
+      backDist: +backDist.toFixed(2),
+      stillWalkingAfterBack,
+      sawWobble,
+      slippedBail,
+      landedGrind,
+      grindWrecked,
+      sawWreck,
+      sawWreckCatapult,
+      wreckVy: +wreckVy.toFixed(2),
+      grindingTall,
+      sawUnderRail,
+      sawSpinGlide,
+      minGlideVy: +minGlideVy.toFixed(2),
+      glideDrift: +glideDrift.toFixed(2),
+      abandoned,
+      sawAbandonGlide,
+    };
+  }, [LOW, TALL]);
+
+  const text = JSON.stringify(result);
+  assert.ok(!result.missing, `Beach freestanding rails missing: ${text}`);
+  assert.ok(result.enteredTightrope && result.clearCamera, `failed to enter tightrope walk on Beach rail: ${text}`);
+  assert.ok(result.stillWalkingAfterFwd && result.fwdDist > 0.3, `forward tightrope walk failed: ${text}`);
+  assert.ok(result.stillWalkingAfterBack && result.backDist > 0.2, `backward tightrope walk failed: ${text}`);
+  assert.ok(result.sawWobble && result.slippedBail, `expected wobble then slip wipeout after balance runs out: ${text}`);
+  assert.ok(result.landedGrind && !result.grindWrecked, `expected clean jump-to-grind recovery off tightrope: ${text}`);
+  assert.ok(result.sawWreck && result.sawWreckCatapult && result.wreckVy > 4.5, `expected hilarious rail-wreck straddle + catapult on foot re-land: ${text}`);
+  assert.ok(result.grindingTall && result.sawUnderRail, `expected under-rail hang on tall Beach freestanding rail: ${text}`);
+  assert.ok(result.sawSpinGlide && result.minGlideVy > -6 && result.glideDrift > 1.2, `expected on-foot mid-air Spin Glide with steering in Shopify Skate: ${text}`);
+  assert.ok(result.abandoned && result.sawAbandonGlide, `expected Abandon Ship -> Spin Glide in Shopify Skate: ${text}`);
+  return result;
+}

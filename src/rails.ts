@@ -73,6 +73,7 @@ export class Rail {
    * A kerb's edge, a ramp's lip, a rope, a berm's top, a handrail drawn by something else and
    * a bar set as a trip hazard are grind lines, and keep the older rule (a walk is curbed, a
    * fast skate trips). */
+  get hasBarVisual(): boolean { return this.hasVisual; }
   get bar(): boolean { return this.hasVisual && !this.coping && !this.trip; }
 
   private segDirs: THREE.Vector3[] = [];

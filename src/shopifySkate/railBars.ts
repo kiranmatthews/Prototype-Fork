@@ -125,6 +125,25 @@ const CLEAR_AFTER = .35;
  * tube and posts, where the engine's bar has none; it stopped the vault part
  * way over, and on the board stood him on the tube, so it lets him through
  * while he goes over that rail. Returns the rails that stand free. */
+/** True when Shopify's own tube/post collider for `rail` must yield so BoneMan's
+ * native bar moves (rail vault, skinny-rail tightrope walk, rail-wreck straddle
+ * and ragdoll, under-rail hang while grinding, and on-foot landing descent onto
+ * the bar top) own the rail cleanly without double-collision. */
+function railColliderYields(p: any, rail: Rail): boolean {
+  if (
+    p.railVault?.rail === rail ||
+    p.tightropeRailRef === rail ||
+    p.tightropeWreckRailRef === rail ||
+    (p.isBailing && p.articulated?.rail === rail) ||
+    (p.state === 'grind' && p.grindRail === rail)
+  ) return true;
+  if (!p.freeSkate && !p.airFromSkate && !p.grounded && p.state === 'air' && !p.isBailing && p.vVel <= 0.15) {
+    const line = rail.closestXZ(p.pos);
+    if (line.distXZ <= 0.55 && p.pos.y >= line.point.y - 0.15) return true;
+  }
+  return false;
+}
+
 export function standRailsFree(level: Level, rails: readonly Rail[], player: unknown): Rail[] {
   const p = player as any, ray = new THREE.Raycaster(), free: Rail[] = [];
   ray.far = 3;
@@ -144,13 +163,13 @@ export function standRailsFree(level: Level, rails: readonly Rail[], player: unk
       get: () => !rail.coping && !rail.trip && !p.airFromSkate && (!p.freeSkate || p.grounded)});
     for (const surface of standOf(level, rail)) {
       const active = surface.active;
-      surface.active = () => p.railVault?.rail !== rail && (active ? active() : true);
+      surface.active = () => !railColliderYields(p, rail) && (active ? active() : true);
     }
     // (on the board, the ground probe found the top of the tube under him part way over, and stood him on it)
     for (const mesh of meshesOf(level, rail)) {
       const own = mesh.raycast;
       mesh.raycast = function (this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]) {
-        if (p.railVault?.rail !== rail) own.call(this, raycaster, hits);
+        if (!railColliderYields(p, rail)) own.call(this, raycaster, hits);
       };
     }
   }
@@ -205,7 +224,7 @@ export class RailHops {
   beforeStep(): void {
     const p = this.player as any;
     this.kept = null;
-    if (p.isBailing || p.state === 'grind' || TUNING.tripMaxHeight >= HOP_REACH) return;
+    if (p.isBailing || p.state === 'grind' || p.tightropeWalking || p.tightropeWreckActive || TUNING.tripMaxHeight >= HOP_REACH) return;
     this.at.copy(p.pos);
     for (const rail of this.rails) {
       const line = rail.closestXZ(this.at);
@@ -217,13 +236,17 @@ export class RailHops {
   }
 
   afterStep(): void {
-    const vault = (this.player as any).railVault;
-    this.clearT = vault && this.rails.includes(vault.rail) ? CLEAR_AFTER : Math.max(0, this.clearT - CONST.fixedStep);
+    const p = this.player as any;
+    const vault = p.railVault;
+    const activeRail = (vault && this.rails.includes(vault.rail)) ||
+      (p.tightropeRailRef && this.rails.includes(p.tightropeRailRef)) ||
+      (p.tightropeWreckRailRef && this.rails.includes(p.tightropeWreckRailRef));
+    this.clearT = activeRail ? CLEAR_AFTER : Math.max(0, this.clearT - CONST.fixedStep);
     if (this.kept === null) return;
     (TUNING as {tripMaxHeight: number}).tripMaxHeight = this.kept;
     this.kept = null;
   }
 
-  /** He is going over a freestanding rail, or has just gone over one. */
+  /** He is going over or balancing on a freestanding rail, or has just left one. */
   get clear(): boolean { return this.clearT > 0; }
 }

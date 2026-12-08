@@ -36,9 +36,9 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Left stick / D-pad | Move |
 | Right stick | Look around with the selected skater's camera |
 | Cross / Space | Hold to charge, release to jump; fresh tap in foot air double-jumps |
-| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake and dismount / airborne grab |
+| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake and dismount / airborne grab / hang under high rails during a grind |
 | L2 / I | On board: smooth brake to a stop while staying mounted on the board |
-| Square / F | BoneMan flip / spin |
+| Square / F | BoneMan flip / spin; press or hold in foot air for mid-air Spin Glide |
 | Triangle / E | Grind, stall square-on at a lip, or catch a wallride while facing the wall in the air |
 | R2 / T | BoneMan transfer / revert; exit a lip onto its deck |
 | Share / R | BoneMan respawn (Share also resets the original skater) |
@@ -57,19 +57,26 @@ skater switch, which the original lacks
 The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
 balance meter. BoneMan starts on foot, with his main-game running, charged and
-double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
-Hold Cross plus a direction to mount the board; hold L2 (or I) to brake smoothly
-to a stop while staying mounted on the board, or hold Circle to brake and dismount.
-A fresh Cross press/release during an ordinary ollie performs
-Abandon Ship. A vert launch counts as the first release. As in the Side Pipe
-Lab, a second fresh release with the stick over the lip, or straight up,
-crosses a spine or clears the lip onto what lies beyond it; nothing crosses
-by itself, and BoneMan's board and body pitch smoothly into the landing surface
-from live trajectory projection. A neutral second release keeps the vert arc,
-and a third fresh release abandons the board. Automatic grabs are removed; user-initiated
-grabs remain available during airtime. On foot, push into a block, box or platform too
-high to step onto and he clambers up it (`player.box-clamber` for low/mid boxes up to
-1.08 m, `player.vert-climb` for taller ledges up to 1.9 m).
+double jumps, mid-air Spin Glide (press or hold Square in foot air, including
+after Abandon Ship, to slow descent and steer freely), crouch, slide/jump, spin,
+slam, ledge grab/climb, wall moves, and skinny-rail tightrope walking. Jumping
+and landing on foot atop a freestanding rail starts a 1–3 second tightrope walk
+(forward or backward) before he loses balance and slips off; jumping off and
+catching the rail with Triangle enters a grind, while jumping and re-landing on
+foot wrecks him off the bar. Press Circle while grinding a high rail with clear
+air below to swing underneath it. Hold Cross plus a direction to mount the board;
+hold L2 (or I) to brake smoothly to a stop while staying mounted on the board,
+or hold Circle to brake and dismount. A fresh Cross press/release during an
+ordinary ollie performs Abandon Ship. A vert launch counts as the first release.
+As in the Side Pipe Lab, a second fresh release with the stick over the lip, or
+straight up, crosses a spine or clears the lip onto what lies beyond it; nothing
+crosses by itself, and BoneMan's board and body pitch smoothly into the landing
+surface from live trajectory projection. A neutral second release keeps the vert
+arc, and a third fresh release abandons the board. Automatic grabs are removed;
+user-initiated grabs remain available during airtime. On foot, push into a block,
+box or platform too high to step onto and he clambers up it (`player.box-clamber`
+for low/mid boxes up to 1.08 m, `player.vert-climb` for taller ledges up to
+1.9 m).
 On a wallride, a quick Cross release gives the standard wallie. Holding Cross
 before release adds lift while carrying speed along the wall. Cross just before
 or after an airborne impact plants the board or kicks off on foot. Alternate

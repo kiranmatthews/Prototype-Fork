@@ -131,7 +131,7 @@ export class BoxClambers {
     if (this.ours && !this.active) this.ours = false;
     if (this.cool > 0 || !level.parkSurfaces || typeof p.beginVertRun !== 'function') return;
     if (p.freeSkate || p.airFromSkate || p.boardAbandonActive) return;
-    if (p.isBailing || p.sliding || p.crawling || p.swimming || p.teetering || p.slamActive || p.ledgeCoolT > 0 || p.vertRun) return;
+    if (p.isBailing || p.sliding || p.crawling || p.swimming || p.teetering || p.slamActive || p.ledgeCoolT > 0 || p.vertRun || p.tightropeWalking || p.tightropeWreckActive || p.airSpinGliding) return;
     if (p.charging || p.spinTimer > 0 || p.railVault || p.wallriding) return;
     if (p.slideTimer > 0 || p.slideEndPending || p.slideGraceT > 0 || p.slideRecoverT > 0) return;
 

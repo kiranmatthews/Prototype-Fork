@@ -16,6 +16,7 @@ import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
 import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn,checkShopifyAirAttitude} from './shopify-transfer-browser-checks.mjs';
 import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
+import {checkShopifyTightrope} from './shopify-tightrope-browser-checks.mjs';
 import {checkShopifyOwnDefaults,checkShopifyBoardBrake} from './shopify-defaults-browser-checks.mjs';
 import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
 import {checkShopifyClamber} from './shopify-clamber-browser-checks.mjs';
@@ -251,6 +252,12 @@ await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.railhop=await checkShopifyRailHop(page);
  console.log('He goes over a freestanding rail hand to it, run at, hopped into or rolled at on the board, and the handrails at his chest too',JSON.stringify(report.railhop));
+});
+
+await run('tightrope',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.tightrope=await checkShopifyTightrope(page);
+ console.log('BoneMan tightrope-walks freestanding skinny rails, grinds out of hops, wrecks on foot re-land, spin-glides in foot air, and hangs under high rails',JSON.stringify(report.tightrope));
 });
 
 await run('sparks',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{

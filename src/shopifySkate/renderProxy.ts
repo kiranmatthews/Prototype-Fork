@@ -175,6 +175,7 @@ export class ShopifyRenderProxy {
       // Mark descendants as well, so baked animation trails and discarded
       // copies inherit the same colour/ink treatment when they leave the rig.
       if(source.parent?.userData.vertexColourCharacter)source.userData.vertexColourCharacter=true;
+      if(source.parent?.userData.noShadow)source.userData.noShadow=true;
       const mesh=source as THREE.Mesh;
       if(!mesh.isMesh)return;
       const tank=mesh.userData.characterPart==='torso-surface';
@@ -186,7 +187,7 @@ export class ShopifyRenderProxy {
       if(cloth)this.weightCloth(target.geometry,tank);
       target.material=Array.isArray(mesh.material)?mesh.material.map(material=>this.material(material,cloth,vertexColours)):this.material(mesh.material,cloth,vertexColours);
       if(vertexColours){target.userData.inkCharacter=true;target.userData.inkWobble=false;target.userData.inkFlags=6;}
-      target.castShadow=true;target.receiveShadow=false;
+      target.castShadow=!source.userData.noShadow;target.receiveShadow=false;
       if(cloth){
         target.userData.clothWind=wind;
         // The outfit shader displaces in model units. This garment is smaller

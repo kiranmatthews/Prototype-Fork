@@ -640,7 +640,8 @@ export class BoneManRuntime {
     const walking=!p.freeSkate && !p.boardAbandonActive && !p.isBailing &&
       (p.state==='ride' || p.state==='air' || p.state==='swim');
     if(!walking){this.walkFrame.reset();return;}
-    const frame=this.walkFrame.step(input.moveX,input.moveY,screen,p.grounded || p.state==='swim',CONST.fixedStep);
+    const turning=(p.grounded && !p.tightropeWalking) || p.state==='swim' || p.airSpinGliding;
+    const frame=this.walkFrame.step(input.moveX,input.moveY,screen,turning,CONST.fixedStep);
     // A latch that takes its frame now holds it for the rest of this tick.
     p.viewInput.reset();p.viewInput.sample(input.moveX,input.moveY,frame);
   }
@@ -731,8 +732,8 @@ export class BoneManRuntime {
     ctrl.body.rotation=new Q(0,-Math.sin(half),0,Math.cos(half));
     ctrl.body.linearVelocity=new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
-    // (climbing a box is not an air: Shopify's camera would hold its aim at the floor he left)
-    const riding=p.grounded||this.clamber.active;
+    // (climbing a box or tightrope-walking a rail is not an air: Shopify's camera would hold its aim at the floor he left)
+    const riding=p.grounded||this.clamber.active||p.tightropeWalking;
     ctrl.movementState=p.state==='grind'?'Grinding':riding?'Riding':'Airborne';
     ctrl.spawnPending=false;ctrl.standingOff=this.player.parkBoardStanding;ctrl.standOffAtSpawn=false;
     ctrl.crouchHeld=p.charging;
@@ -806,7 +807,9 @@ export class BoneManRuntime {
     const p=this.player as any;
     return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.clone().multiplyScalar(RIDER_SCALE).toArray(),state:p.state,
       speed:p.speed*RIDER_SCALE,riderScale:RIDER_SCALE,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
-      grinding:p.state==='grind',lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
+      grinding:p.state==='grind',railUnder:Boolean(p.railUnder),lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
+      tightrope:Boolean(p.tightropeWalking),tightropeState:p.tightropeState,tightropeWreck:Boolean(p.tightropeWreckActive),
+      spinGliding:Boolean(p.airSpinGliding),bailing:Boolean(p.isBailing),
       boarding:this.boarding,landingImpact:this.landingImpact,ownSoundQuiet:this.ownSoundQuiet,
       colliders:this.colliders.size,rails:this.level.rails.length,
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,
