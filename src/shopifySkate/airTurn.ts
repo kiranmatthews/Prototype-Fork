@@ -56,12 +56,14 @@ export interface SpineMove {
  * the ground, and is held there until he lands, whether he had begun to turn
  * or not; not left to each tick's travel, which over a crossing his drift
  * along the coping turns toward the coping. What is not round by touchdown
- * goes on round on the ground at that rate. A spin of the player's own takes
- * the turn back out to facing up the wall, so the spin is the player's alone,
- * scored and judged as it always was, and a half turn of his lands him facing
- * down the wall. A special grab or a flip does the same where that fits
- * before the landing; later in the air the turn goes on to its end instead,
- * and the landing still reads forward.
+ * goes on round on the ground at that rate. A spin of the player's own is
+ * drawn on top of the heading and lands on the half turn it snaps to, so
+ * through it the turn makes for facing down the wall less those half turns:
+ * up the wall under a half turn of his, down it under none or a whole one, and
+ * the two together land him facing down it. The spin is his alone, scored and
+ * judged as it always was. A special grab or a flip takes the turn back out to
+ * facing up the wall where that fits before the landing; later in the air the
+ * turn goes on to its end instead, and the landing still reads forward.
  *
  * Through the turn the drawn heading is the turn's alone. The engine turns it
  * toward his travel over the last tick, in the air and on a board on the
@@ -248,17 +250,14 @@ export class AirTurn {
     const drifting = Math.abs(p.vertLatVel) >= DRIFT;
     if (this.stage === 'turning') {
       if (flying) { this.comeBack('travel'); this.stepBack(dt); return; }
-      // A spin of his own is drawn on top of the heading, and lands on the half turn it snaps to: the turn
-      // goes back to facing up the wall, so a half turn of his lands him facing down it.
-      if (spinning) { this.comeBack('start'); this.stepBack(dt); return; }
-      if (p.specialGrab || p.flipT > 0) {
+      if (!spinning && (p.specialGrab || p.flipT > 0)) {
         // Back to facing up the wall where that fits before the landing at Shopify's rate; later in the air,
         // on to the end of the turn instead, and the landing still reads forward.
         const back = Math.abs(wrap(this.start - p.visualYaw));
         if (back <= FASTEST * Math.max(0, this.timeToLand() - FINISH_BEFORE)) { this.comeBack('start'); this.stepBack(dt); return; }
       }
       // (drifting along the coping, the engine faces him along it)
-      else if (drifting) { this.unflip(); this.stage = 'done'; return; }
+      else if (!spinning && drifting) { this.unflip(); this.stage = 'done'; return; }
     }
     if (this.stage === 'none') {
       // From the tick after the launch, which still carries his travel across the lip.
@@ -275,14 +274,28 @@ export class AirTurn {
       this.began = true;
       this.count++;
     }
-    // What is left of the turn, the chosen way round.
-    let left = wrap(this.target - p.visualYaw) * this.sign;
-    if (left < 0) left += Math.PI * 2;
-    if (left < DONE || left > Math.PI * 2 - DONE) { this.hold(p.visualYaw); return; }
+    // A spin of his own is drawn on top of the heading and lands on the half turn it snaps to: the turn makes
+    // for facing down the wall less those half turns, so the two together land him facing down it (up the
+    // wall under a half turn of his, down it under none or a whole one). What is left, the chosen way round
+    // toward facing down the wall, the shorter way back toward facing up it.
+    const odd = Math.abs(Math.round(p.grabSpinAngle / Math.PI)) % 2 === 1;
+    let left: number, way: number;
+    if (odd) { const d = wrap(this.start - p.visualYaw); left = Math.abs(d); way = Math.sign(d); }
+    else { left = wrap(this.target - p.visualYaw) * this.sign; if (left < 0) left += Math.PI * 2; way = this.sign; }
+    if (left < DONE || left > Math.PI * 2 - DONE) { this.hold(p.visualYaw); this.flipFor(p.visualYaw); return; }
     const step = Math.min(left * Math.min(1, dt / Math.max(this.timeToLand() - FINISH_BEFORE, .05)), FASTEST * dt);
-    this.turned += step;
-    if (!this.flipped && left - step < Math.PI / 2) { p.axisF.negate(); p.axisL.negate(); this.flipped = true; }
-    this.hold(p.visualYaw + this.sign * step);
+    this.turned = Math.max(0, this.turned + way * this.sign * step);
+    this.hold(p.visualYaw + way * step);
+    this.flipFor(p.visualYaw);
+  }
+
+  /** His travel heading reversed while he faces more down the wall than up it, and the engine's own while he
+   * faces more up it: the touchdown is read forward either way, with a half turn of his own judged on top. */
+  private flipFor(yaw: number): void {
+    const p = this.player as any, down = Math.abs(wrap(yaw - this.target)) < Math.PI / 2;
+    if (down === this.flipped) return;
+    p.axisF.negate(); p.axisL.negate();
+    this.flipped = down;
   }
 
   /** Run after the engine's step: his travel put back as it was, and the

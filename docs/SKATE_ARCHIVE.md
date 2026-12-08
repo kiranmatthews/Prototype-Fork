@@ -290,17 +290,25 @@ as forward. The landing judge and the score never read the drawn heading: a
 grab held through it is untouched. Shopify aims the turn at the surface it
 will land on, so a crossing or an exit brings his heading round to the way he
 lands riding, down the far wall or out over the lip, at the same steady rate
-(half as fast again for a crossing made too late for that), done before the
-far wall or the ground, and holds it there until he lands, whether or not he
-had begun to turn; a spin of his own, a special grab or a flip takes the turn
-back out to the heading it began from, so a spin is his alone, scored and
-judged as it always was. Through the turn and its return the drawn heading is
-the turn's alone: the engine eases it toward his travel in the air (the
-coping re-seating him on the first ticks, the flight over a crossing), and
-where that travel is known ahead the engine is handed the heading its easing
-turns onto the turn's, so the rig is drawn on it; otherwise the easing is
-taken back out after each step. Airs too short to finish it and airs drifting along the coping are left
-as they were (`src/shopifySkate/airTurn.ts`). In a board air off anything else Shopify
+(half as fast again for a release made too late for that), done before the
+far wall or the ground by their landing times, and holds it there until he
+lands, whether or not he had begun to turn; what is not round by touchdown
+goes on round on the ground at that rate rather than swung round at the
+engine's. A wall ride or a wall plant out of an exit hands him back to the
+engine. A spin of his own is drawn on top of the heading and lands on the
+half turn it snaps to, so through it the turn makes for facing down the wall
+less those half turns, up the wall under a half turn of his and down it under
+none or a whole one, and the two together land him facing down it; the spin
+is his alone, scored and judged as it always was. A special grab or a flip
+takes the turn back out to facing up the wall where that fits before the
+landing, and later in the air finishes it. Through the turn the drawn heading
+is the turn's alone: the engine turns it toward his travel over the last
+tick (the coping re-seating him on the first ticks of the hang, the flight
+over a crossing), and just before it does that travel is pointed along the
+turn's heading, as long as it was, so the rig, the board and the skull are
+drawn on it; it is put back after the step. Airs too short to finish it and
+airs drifting along the coping are left as they were
+(`src/shopifySkate/airTurn.ts`). In a board air off anything else Shopify
 plots its landing every 0.06 s, pitches the board with its flight (a share of
 the flight path's angle, at most 30 degrees), lines it up with the landing
 surface from 60% of the way, and turns it flush with that surface over the
@@ -321,9 +329,11 @@ his metre over the top within half a metre of where the climb stands him, or
 the walls would put him back as he stood), he now clambers up it square to the
 face with the engine's own climb out over a lip, the move he makes running up
 a transition: the pelvis's path planned, hands set on the edge and feet on
-the face, its own clip, beats and settle. The stick is read in the frame the
-walk itself reads it in. A jump, a charge, a slide, a spin or a rail vault of
-his own near a box stays his own. Let go of the stick on the way up and he
+the face, its own clip, beats and settle. The face is checked all the way up
+for an overhang, and he climbs once the walls hold him to it. The stick is
+read in the frame the walk itself reads it in. A jump, a charge, a landing
+jump asked for in the air, a slide and its end, a spin or a rail vault of his
+own near a box stays his own. Let go of the stick on the way up and he
 stops on the top; held on, he runs on (`src/shopifySkate/boxClamber.ts`). L2
 brakes the board as Circle does, and steps him off at a stop; the engine's
 grab is held off in the step it brakes, so rolling off an edge or a seam with
@@ -475,10 +485,10 @@ release with the stick over the lip on screen or up, early, at the top and
 late, across the plaza spine and the spiral bowl's short one; he lands past
 the far coping and rides away, no step moving him a fifth of a metre, his
 heading come round smoothly to face down the far wall and his stance kept. At
-a lip with a deck behind it and one with the sand 10.7 m below, the release
-takes him out over the lip, facing out. The airturn case airs out of the dock corner
-quarter plain, with a grab and spinning, and up the plaza pool wall 15
-degrees off its fall line. The attitude case ollies on the plaza and throws
+a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
+below, the release takes him out over the lip, facing out. The airturn case airs out of the dock corner
+quarter plain, with a grab, spinning early and spinning late, and up the
+plaza pool wall 15 degrees off its fall line. The attitude case ollies on the plaza and throws
 him up off it and from 12.5 m over it. The brake case presses the pad's L2,
 then rolls on the plaza with it held and not, ollies with it and the stick
 held, and has the ground fall away under him as it brakes him with the stick

@@ -9,9 +9,9 @@ import type {Level} from '../level';
  * Shopify's freestanding rails at (`HOP_REACH`). */
 const RISE = {least: .25, most: 1.9};
 /** How far along the stick a face is looked for (his metres), and how near square to it he must be: the
- * walls hold him off a face by his box's reach toward it (half a metre square to the world's axes, 0.71 m at
- * 45 degrees to them), and he climbs once they do, within this. */
-const NEAR = 1.1, PRESSED = .12;
+ * walls hold him off a face by about his box's reach toward it (half a metre square to the world's axes,
+ * 0.71 m at 45 degrees to them), and a little more off some colliders; he climbs within this of that. */
+const NEAR = 1.35, PRESSED = .3;
 /** The stick, held at least this far, within this of square to the face. */
 const STICK = .5, SQUARE = Math.cos(THREE.MathUtils.degToRad(40));
 /** The face must be at least this wide either side of where he meets it, along the face, as far off as
@@ -141,7 +141,8 @@ export class BoxClambers {
     const d = this.dir.set(-this.normal.x, 0, -this.normal.z).normalize(), t = this.along.set(-d.z, 0, d.x);
     const reach = (first!.point.x - p.pos.x) * d.x + (first!.point.z - p.pos.z) * d.z;
     // (pressed to it, as the walls hold him off it)
-    if (!(reach > 0) || reach > CONST.playerHalf.x * Math.abs(d.x) + CONST.playerHalf.z * Math.abs(d.z) + PRESSED) return;
+    if (!(reach > 0)) return;
+    if (reach > CONST.playerHalf.x * Math.abs(d.x) + CONST.playerHalf.z * Math.abs(d.z) + PRESSED) { this.last = 'not yet at it'; return; }
     const ex = p.pos.x + d.x * reach, ez = p.pos.z + d.z * reach;
     const top = this.top(level, ex + d.x * .3, ez + d.z * .3, p.pos.y + 2.4, p.pos.y + .2);
     if (top === null) return;

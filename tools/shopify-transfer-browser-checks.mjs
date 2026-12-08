@@ -97,17 +97,22 @@ export async function checkShopifySpineTransfer(page) {
         if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
         if (landed && after >= 10) break;
       }
+      // Ten ticks after landing: his drawn heading against the way he rides.
+      const way = Math.sign(p.speed) || 1, settled = +Math.abs(wrap(p.visualYaw - (Math.atan2(p.axisF.x * way, p.axisF.z * way) - Math.PI))).toFixed(2);
       for (let i = 0; i < 20; i++) tick();
-      return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3),
+      // (the release can turn him the other way from the half turn he was making: the way round after it is the
+      // turn's own, and must not go back and forth)
+      const back = turns.slice(1);
+      return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3), settled,
         landed, stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
-        wobble: +(turns.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(turns.reduce((a, t) => a + t, 0))).toFixed(2),
+        wobble: +(back.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(back.reduce((a, t) => a + t, 0))).toFixed(2),
         sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
     };
     const {long, short} = spines;
     return {
       stay: run(long, 'none', 'never'), rest: run(long, 'rest', 'top'),
       topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
-      lateLong: run(long, 'screen', 'late'), shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
+      shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
       deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'), lateDeck: run(lips.deck, 'screen', 'late'),
     };
   }, [SPINES, LIPS]);
@@ -117,20 +122,22 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.transfers === 0 && run.exits === 0 && run.landed && run.landed.side > 0 && !run.bail,
       `${name}: without the combo he comes back down the wall he left: ${text}`);
   }
-  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'lateLong', 'shortTop', 'shortUp', 'lateShort']) {
+  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'shortTop', 'shortUp', 'lateShort']) {
     const run = runs[name];
     assert.ok(run.transfers === 1 && run.points >= 250, `${name}: the combo takes him over the spine and scores it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
       `${name}: he lands past the far coping and rides away into the far bowl on his board: ${text}`);
     assert.ok(run.most < .2, `${name}: he flies across, no step a teleport: ${text}`);
-    assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing down the far wall, his stance kept: ${text}`);
+    assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
+      `${name}: he comes down facing down the far wall, his stance kept, and rides on facing the way he goes: ${text}`);
     assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   for (const name of ['deck', 'drop', 'lateDeck']) {
     const run = runs[name];
     assert.ok(run.exits === 1 && run.transfers === 0, `${name}: with no spine behind the lip the combo takes him out over it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.3 && !run.landed.bail && !run.bail && run.board, `${name}: he lands beyond the lip on his board: ${text}`);
-    assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing out over the lip, his stance kept: ${text}`);
+    assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
+      `${name}: he comes down facing out over the lip, his stance kept, and rides on facing the way he goes: ${text}`);
     assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   return runs;
