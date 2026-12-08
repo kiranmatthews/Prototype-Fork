@@ -69,6 +69,11 @@ export class BoxClambers {
 
   constructor(private readonly player: unknown) {}
 
+  /** Let go of any climb's cool-down: the runtime calls this wherever it places him, so a take starts from the same state. */
+  restart(): void {
+    this.cool = 0; this.ours = false; this.last = '';
+  }
+
   /** Climbing a box now. */
   get active(): boolean {
     const p = this.player as any;

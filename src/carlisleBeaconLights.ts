@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { carlislePoint } from './levels/carlisle-tidal-relay';
+import { levelSources } from './levelSources';
+import '#level-sources';
 
 type P = [number, number, number];
 const count = 4;
@@ -81,6 +82,7 @@ export class CarlisleBeaconLights {
     // model, fitting transform, window frames and painted glass intact.
     const origin = this.origins[i].set(p[0], p[1] + size[1] * .785, p[2], size[1] * .06);
     let nearest = new THREE.Vector3(), distance = Infinity;
+    const { carlislePoint } = levelSources();
     for (let station = 0; station <= 4000; station += 10) {
       const q = new THREE.Vector3(...carlislePoint(station, 0));
       const d = (q.x - p[0]) ** 2 + (q.z - p[2]) ** 2;

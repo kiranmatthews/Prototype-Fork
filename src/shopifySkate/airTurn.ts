@@ -103,6 +103,14 @@ export class AirTurn {
 
   constructor(private readonly player: unknown, private readonly spine: SpineMove) {}
 
+  /** Let go of any turn under way: the runtime calls this wherever it places him (his travel heading is set
+   * afresh there), so a take starts from the same state. */
+  restart(): void {
+    this.stage = 'none'; this.aim = 'start'; this.turned = 0; this.sign = 1; this.target = this.start = 0;
+    this.flipped = false; this.ticks = 0; this.began = false; this.grounded = 0;
+    this.held = null; this.stepping = false; this.travel = null; this.flyingIn = false;
+  }
+
   /** Hook the engine's facing. Installed after the line-up through board airs, so it runs last before the facing. */
   install(): void {
     const p = this.player as any, own = p.updateSurfaceAlignment;

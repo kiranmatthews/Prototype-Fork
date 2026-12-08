@@ -3,9 +3,12 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { characterElasticityAmplitudes } from '../animation/elasticity';
 import { enemyElasticPulse } from '../enemies/elasticity';
 import { chiefAssets, bossAssetUrl } from './meshyAssets';
-import { REEF } from '../levels/crab-chief';
+import { levelSources } from '../levelSources';
+import '#level-sources';
 import type { ChiefPose } from './crabChiefModel';
 
+// The reef's layout belongs to the Tidebreak level source.
+const reef=()=>levelSources().REEF;
 type RigMetadata={joints:Record<string,number[]>;segments:Record<string,[number[],number[]]>};
 const UP=new THREE.Vector3(0,1,0), ease=(t:number)=>{const u=THREE.MathUtils.clamp(t,0,1);return u*u*(3-2*u);};
 const point=(a:readonly number[])=>new THREE.Vector3(a[0],a[1],a[2]);
@@ -15,8 +18,8 @@ const point=(a:readonly number[])=>new THREE.Vector3(a[0],a[1],a[2]);
 export class MeshyChiefModel {
   readonly root=new THREE.Group();
   readonly ready:Promise<void>;
-  readonly pearl=new THREE.Vector3(...REEF.pearl);
-  readonly cameraTop=new THREE.Vector3(0,8.2,REEF.chiefZ);
+  readonly pearl=new THREE.Vector3(...reef().pearl);
+  readonly cameraTop=new THREE.Vector3(0,8.2,reef().chiefZ);
   readonly arms=[{side:-1,wrist:new THREE.Vector3(-3,2.7,0)},{side:1,wrist:new THREE.Vector3(3,2.7,0)}];
   private readonly lease=chiefAssets.acquire(bossAssetUrl('crab-chief.glb'));
   private metadata:RigMetadata|null=null;
@@ -25,11 +28,11 @@ export class MeshyChiefModel {
   private model:THREE.Object3D|null=null;
   private disposed=false;
   private lastState='';
-  private startRoot=new THREE.Vector3(0,0,REEF.chiefZ);
+  private startRoot=new THREE.Vector3(0,0,reef().chiefZ);
   private startWrists=this.arms.map(arm=>arm.wrist.clone());
   private latest:ChiefPose={time:0,stateTime:0,phase:1,state:'waiting',target:new THREE.Vector3(0,0,-14),left:true,exposed:false,defeated:false};
   constructor() {
-    this.root.name='Meshy Tidebreak chief · fitted deformation rig';this.root.position.z=REEF.chiefZ;
+    this.root.name='Meshy Tidebreak chief · fitted deformation rig';this.root.position.z=reef().chiefZ;
     this.ready=this.lease.promise.then(asset=>{
       if(this.disposed)return;
       this.model=cloneSkeleton(asset.scene);this.root.add(this.model);
@@ -60,7 +63,7 @@ export class MeshyChiefModel {
     this.latest=frame;
     const {state,stateTime:t,time}=frame;
     if(state!==this.lastState){this.startRoot.copy(this.root.position);this.startWrists=this.arms.map(arm=>arm.wrist.clone());this.lastState=state;}
-    let desired=new THREE.Vector3(0,0,REEF.chiefZ);
+    let desired=new THREE.Vector3(0,0,reef().chiefZ);
     const sign=frame.left?-1:1, tellDuration=frame.phase===3?.95:1.3;
     if(state==='slam-tell'||state==='slam')desired.set(frame.target.x-sign*2.2,0,frame.target.z-3.4);
     else if(state==='recover'||state==='hurt'||state.startsWith('tongue')||state.startsWith('ramp'))desired.set(0,0,-24);

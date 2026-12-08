@@ -35,29 +35,24 @@ import { MotuBeachPresentation } from './motuBeachPresentation';
 import { NightworksPlume } from './nightworksPlume';
 import { NightworksFogVisibility } from './nightworksFog';
 import { addNightworksStoneLook, createNightworksMagma, NIGHTWORKS_VOLCANO_TEXTURES } from './nightworksMagma';
-import { SKY_BRIDGE_LEVEL } from './levels/sky-bridge';
-import { COCONUT_CART_RALLY_LEVEL } from './levels/coconut-cart-rally';
-import { SKYSTREAM_LEVEL } from './levels/skystream';
+import { levelSources, onLevelSources } from './levelSources';
+// Node (Vite's SSR loader, which every tool uses) attaches the built-in level
+// sources here; in a browser this resolves to ./levelSources and does nothing.
+import '#level-sources';
 import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
 import {CaveCollapse,validCaveCollapse,type CaveCollapseData} from './caveCollapse';
-import {HOLLOWWAKE_LEVEL} from './levels/hollowwake-descent';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
-import {RIPCORD_RIVER_LEVEL,ROLLING_BONES_LEVEL} from './levels/ripcord-river';
-import {RUMBLEWATER_RUN_LEVEL} from './levels/rumblewater-run';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import type { ReferenceRailFrame } from './referenceRailCapture';
 import { MALL_TEXTURE_KINDS, mallArt } from './mallArt';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { Trashcan } from './trashcan';
 import {SourceBouncyProps,validSourceBox,type SourceBoxData} from './sourceBouncyProps';
-import { CARLISLE_COAST_LEVEL } from "./levels/carlisle-coast";
 import { kineticPose } from './kineticPlatforms';
-import { CARLISLE_TIDAL_RELAY_LEVEL } from './levels/codex-lab';
-import { CUSTARD_CREEK_LEVEL } from "./levels/custard-creek";
 import { custardWaterfallMaterial } from './custardWaterfall';
 import {createWaterfallClimbCurtain} from './waterfallClimbMaterials';
 import { HazardVisuals } from './hazardVisuals';
@@ -71,7 +66,6 @@ import { AncientGatesMechanisms } from './ancientGatesMechanisms';
 import { isOriginalTestCourse } from "./levels/carlisleLegacy";
 import { upgradeKnownEdgeDefaults } from './edgeGrindingMigration';
 import { isPublishedStockLevel } from './stockLevelArchive';
-import { FLATS_LEVEL } from './levels/flats';
 import { CityAssetKit, CITY_ASSETS, CITY_ASSET_KINDS, CITY_ASSET_LABELS, isCityAsset, cityMatrix, cityCollisionGeometry, cityRailVisual, accelerateCityGround } from "./cityAssets";
 import { updateExplosiveBundle, disposeExplosiveBundle, type ExplosiveBundle } from "./explosiveBundle";
 import { setWoodCrateState, disposeWoodCrate, woodCrateTexture, type WoodCrate } from "./woodCrate";
@@ -83,7 +77,8 @@ import { isCompetitionLevel } from './competition/courses';
 import { cameraViewDirection, type CameraView } from "./cameraViews";
 import { SpinBridge } from './spinBridge';
 import { SpeedPadLook } from './speedPadVisual';
-// Every level in the game, plus the toolkit they are all assembled from.
+// The level registry and the toolkit every level is assembled from; the
+// built-in entries and their sources are in builtinLevels.ts.
 // Built-ins are hand-coded builders picked by id; user levels carry component
 // data and build through the same pipeline the editor writes. Courses run
 // along -Z: a corridor of decks, gaps, rails, crates and set pieces, with a
@@ -106,7 +101,6 @@ import { CASTLE_TEXTURE_KINDS, isCastleTexture, createCastleMaterial, prepareCas
 import { COASTAL_TOWN_TEXTURES } from './coastalTownPalette';
 import { ROOFTOP_KOOK_TEXTURES, applyKookPolygonUVs } from './rooftopKookAssets';
 import {HeightFog} from './heightFog';
-import { GHOST_TRAIN_LEVEL } from './levels/ghost-train';
 import type { EnemyKind, EnemyVisual } from "./enemies/types";
 export type { EnemyKind } from "./enemies/types";
 import { resolveLevelAtmosphere, validAtmosphere, CUSTOM_LEVEL_THEME, JUNGLE_THEME_OVERRIDES, NIGHTWORKS_THEME_OVERRIDES,
@@ -167,57 +161,21 @@ import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nigh
 import { GOBLIN, isNightworksGoblin, stepNightworksGoblin, hitNightworksGoblin, resetNightworksGoblin } from './enemies/nightworksGoblin';
 import { TRIBAL_GUARDIAN, isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
-import { NIGHTWORKS_LEVEL } from "./levels/nightworks";
-import { NIGHTWORKS_AFTER_HOURS_LEVEL } from "./levels/nightworks-after-hours";
 import { migrateSlipstreamCamera } from "./levels/slipstream-camera";
 import { migrateDrownedCamera } from "./levels/pirate-camera";
-import { SLIPSTREAM_LEVEL } from "./levels/slipstream";
 import { isRetiredSlipstreamSnapshot, isLegacySlipstreamId, archivedSlipstreamEntry, SLIPSTREAM_COURSE_ID } from "./levels/slipstream-migration";
-import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
-import { JUNGLE_TERRACES_LEVEL } from "./levels/jungle-sequels";
-import { CINDER_SANCTUM_LEVEL } from './levels/cinder-sanctum';
-import { PIRATE_WRECK_LEVEL } from './levels/pirate-wreck';
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
-import { DESERT_CANYON_LEVEL, SPAGHETTI_RAILS_LEVEL, SPAGHETTI_RAILS_PLATFORMING_LEVEL, CAVE_COLLAPSE_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, WAREHOUSE_REFERENCE_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
-import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
-import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
-import { COUNTRY_CLUB_LEVEL } from "./levels/country-club";
 import { isPreviousCountryClubStock } from "./levels/country-club-stock";
 import { SkateCollectathon } from './skateCollectathon';
-import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
 import {WarehouseArt,WAREHOUSE_DECOR_KINDS,WAREHOUSE_DECOR_LABELS} from './warehouseArt';
 import {warehouseContactMesh} from './warehouseContacts';
-import { MALL_LEVEL } from './levels/mall';
-import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
-import { KONA_LEVEL } from "./levels/kona";
-import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
-import { CRAB_CHIEF_LEVEL } from './levels/crab-chief';
 import { CrabChiefEncounter } from './boss/crabChief';
-import { WATERPARK_LEVEL } from "./levels/waterpark";
-import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
-import { BONE_YARD_LEVEL } from "./levels/bone-yard";
-import { TREEHOUSE_TRAIL_LEVEL } from "./levels/treehouse-trail";
-import { BACKPORT_LAB_LEVEL } from "./levels/backport-lab";
-import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
-import { EMBER_COURT_LEVEL } from './levels/ember-court';
-import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
-import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { EmberCourtPresentation } from './fire-lab/game-court';
-import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
-import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
-import { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH } from './levels/banana-bay-water';
-import { WATERPARK_ISLAND_OCEAN_LOOK } from './levels/slipstream-island';
-import { UNITY_PORT_LEVELS } from "./levels/unity-ports";
-import { EASY_BONUS_LEVEL } from "./levels/bonus-easy";
-import { BONUS_LEVEL_ENTRIES, bonusCrateCount } from "./levels/themed-bonuses";
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix } from "./jungleAssets";
 import { createHoldShadowOccluder, type PlanarShadowOccluder } from "./planarShadowOcclusion";
-import { jungleShore } from "./levels/jungle-shore";
-import { jungleRuinsDressing } from "./levels/jungle-ruins-art";
 import { isJungleAssembly, jungleAssemblyWork } from "./jungleAssemblies";
-import { jungleRuinsFinale } from "./levels/jungle-ruins-finale";
 import { createJungleShoulder, addJungleDepthFade } from "./jungleGround";
 import {
   CAMPAIGN_LEVELS,
@@ -294,7 +252,6 @@ import {
 } from "./unitySandMaterial";
 
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
-import { jungleFruitClusters } from "./levels/fruit-clusters";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
@@ -2747,79 +2704,30 @@ export interface LevelEntry {
   data?: CustomLevelData; // user levels only — built-ins have none
 }
 
-export const BUILTIN_LEVELS: LevelEntry[] = [
-  { id: "treehouse-trail", name: TREEHOUSE_TRAIL_LEVEL.name, data: TREEHOUSE_TRAIL_LEVEL },
-  { id: "jungle", name: "Jungle Ruins" }, // enclosed corridor: pit hops, a trunk grind, a temple climb
-  { id: "jungle-terraces", name: JUNGLE_TERRACES_LEVEL.name, data: JUNGLE_TERRACES_LEVEL },
-  { id: 'cinder-sanctum', name: CINDER_SANCTUM_LEVEL.name, data: CINDER_SANCTUM_LEVEL },
-  { id: "flats", name: "Flats & Pipes", data: FLATS_LEVEL }, // sky-deck runway opening into the transition yard
-  { id: 'country-club', name: COUNTRY_CLUB_LEVEL.name, data: COUNTRY_CLUB_LEVEL },
-  { id: "sky", name: "Sky Bridge", data: SKY_BRIDGE_LEVEL },
-  { id: 'skystream', name: SKYSTREAM_LEVEL.name, data: SKYSTREAM_LEVEL },
-  { id: 'coconut-cart-rally', name: COCONUT_CART_RALLY_LEVEL.name, data: COCONUT_CART_RALLY_LEVEL },
-  { id: SLIPSTREAM_COURSE_ID, name: SLIPSTREAM_LEVEL.name, data: SLIPSTREAM_LEVEL },
-  {id:"test",name:CARLISLE_COAST_LEVEL.name,data:CARLISLE_COAST_LEVEL},
-  {id:'carlisle-coast',name:CARLISLE_TIDAL_RELAY_LEVEL.name,data:CARLISLE_TIDAL_RELAY_LEVEL},
-  {id:"custard-creek",name:CUSTARD_CREEK_LEVEL.name,data:CUSTARD_CREEK_LEVEL},
-  {id:'tribal-run',name:TRIBAL_RUN_LEVEL.name,data:TRIBAL_RUN_LEVEL},
-  {id:"rumblewater-run",name:RIPCORD_RIVER_LEVEL.name,data:RIPCORD_RIVER_LEVEL},
-  {id:"rolling-bones",name:ROLLING_BONES_LEVEL.name,data:ROLLING_BONES_LEVEL},
-  {id:"hollowwake-descent",name:HOLLOWWAKE_LEVEL.name,data:HOLLOWWAKE_LEVEL},
-  { id: "dark", name: "The Nightworks" }, // cycling platforms, phase rocks and torch-lit ferries
-  { id: "nightworks-after-hours", name: NIGHTWORKS_AFTER_HOURS_LEVEL.name, data: NIGHTWORKS_AFTER_HOURS_LEVEL },
-  { id: 'spaghetti-rails', name: SPAGHETTI_RAILS_LEVEL.name, data: SPAGHETTI_RAILS_LEVEL },
-  { id: 'spaghetti-rails-platforming', name: SPAGHETTI_RAILS_PLATFORMING_LEVEL.name, data: SPAGHETTI_RAILS_PLATFORMING_LEVEL },
-  { id: "warproom", name: "Island World Map" }, // legacy id, graph-driven map runtime
-  { id: "beachfront", name: "Beachside Run" },
-  { id: "bryce-canyon", name: DESERT_CANYON_LEVEL.name, data: DESERT_CANYON_LEVEL },
-  ...UNITY_PORT_LEVELS,
-  { id: 'drowned-crown', name: PIRATE_WRECK_LEVEL.name, data: PIRATE_WRECK_LEVEL },
-  { id: "bonus-easy", name: EASY_BONUS_LEVEL.name, data: EASY_BONUS_LEVEL },
-  ...BONUS_LEVEL_ENTRIES,
-  { id: 'crab-chief', name: CRAB_CHIEF_LEVEL.name, data: CRAB_CHIEF_LEVEL },
-  { id:'ghost-train', name:GHOST_TRAIN_LEVEL.name, data:GHOST_TRAIN_LEVEL },
-  {
-    id: "codex-lab",
-    name: CODEX_LAB_LEVEL.name,
-    data: CODEX_LAB_LEVEL,
-  }, // source-owned long course for fast, isolated geometry iterations
-  { id: 'side-pipe-lab', name: SIDE_PIPE_LAB_LEVEL.name, data: SIDE_PIPE_LAB_LEVEL }, // side-scrolling course through halfpipes seen across their section
-  { id: 'side-pipe-lab-forward', name: SIDE_PIPE_LAB_FORWARD_LEVEL.name, data: SIDE_PIPE_LAB_FORWARD_LEVEL }, // the same course met head-on, the camera behind the rider
-  { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
-  {id:'ember-court',name:EMBER_COURT_LEVEL.name,data:EMBER_COURT_LEVEL},
-  { id: "cave-collapse", name: CAVE_COLLAPSE_LEVEL.name, data: CAVE_COLLAPSE_LEVEL },
-  { id: 'waterfall-climb', name: WATERFALL_CLIMB_LEVEL.name, data: WATERFALL_CLIMB_LEVEL },
-  { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },
-  { id: "jungle-minefield", name: JUNGLE_MINEFIELD_LEVEL.name, data: JUNGLE_MINEFIELD_LEVEL },
-  { id: "rooftop-relay", name: ROOFTOP_RELAY_LEVEL.name, data: ROOFTOP_RELAY_LEVEL },
-  { id: 'mayfield-mall', name: MAYFIELD_MALL_LEVEL.name, data: MAYFIELD_MALL_LEVEL },
-  { id: 'mall', name: MALL_LEVEL.name, data: MALL_LEVEL },
-  { id: "school-miami", name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL },
-
-  { id: "warehouse-reference", name: WAREHOUSE_REFERENCE_LEVEL.name, data: WAREHOUSE_REFERENCE_LEVEL },
-  { id: "kona", name: KONA_LEVEL.name, data: KONA_LEVEL },
-  { id: "jungle-cup", name: JUNGLE_CUP_LEVEL.name, data: JUNGLE_CUP_LEVEL },
-  { id: 'warehouse', name: WAREHOUSE_PARK_LEVEL.name, data: WAREHOUSE_PARK_LEVEL },
-  { id: 'crystal-trials', name: CRYSTAL_TRIALS_LEVEL.name, data: CRYSTAL_TRIALS_LEVEL },
-  { id: 'crystal-trials-rejects', name: CRYSTAL_REJECTS_LEVEL.name, data: CRYSTAL_REJECTS_LEVEL },
-  { id: 'crystal-trials-grid-reject', name: REJECTED_GRID.name, data: REJECTED_GRID },
-  { id: "bone-yard", name: BONE_YARD_LEVEL.name, data: BONE_YARD_LEVEL },
-  { id: "waterpark", name: WATERPARK_LEVEL.name, data: WATERPARK_LEVEL },
-  { id: 'waterpark-cup', name: WATERPARK_CUP_LEVEL.name, data: WATERPARK_CUP_LEVEL },
-  {
-    id: "backport-lab",
-    name: BACKPORT_LAB_LEVEL.name,
-    data: BACKPORT_LAB_LEVEL,
-  }, // reusable Unity-backport mechanics and procedural-path validation course
-  { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
-];
+// The entries themselves, with every level source they import, live in
+// builtinLevels.ts, so importing the toolkit alone (the Shopify fork's BoneMan
+// runtime does) no longer downloads or builds every level. This list fills
+// when a page attaches those sources (see levelSources.ts): the main game
+// before it reads the registry, Node tools as they load the toolkit.
+export const BUILTIN_LEVELS: LevelEntry[] = [];
 export const DEFAULT_LEVEL_ID = "treehouse-trail";
-const BUILTIN_IDS = new Set(BUILTIN_LEVELS.map((l) => l.id));
-const RETIRED_PUZZLE_IDS = new Set(PUZZLE_LEVELS.flatMap(({id}) => [id, `bonus-${id}`]));
+const BUILTIN_IDS = new Set<string>();
+const RETIRED_PUZZLE_IDS = new Set<string>();
+onLevelSources(sources => {
+  BUILTIN_LEVELS.push(...sources.BUILTIN_LEVELS);
+  for (const { id } of BUILTIN_LEVELS) BUILTIN_IDS.add(id);
+  for (const { id } of sources.PUZZLE_LEVELS) RETIRED_PUZZLE_IDS.add(id).add(`bonus-${id}`);
+});
+/** The built-in entries; throws on a page that has not loaded the level sources. */
+function builtins(): LevelEntry[] {
+  levelSources();
+  return BUILTIN_LEVELS;
+}
 const RETIRED_ISLAND_HOPPER_IDS = new Set(['island-hopper', 'bonus-island-hopper']);
 const RETIRED_DESCENT_IDS = new Set(['descent', 'bonus-descent']);
 const RETIRED_ROOM_IDS = new Set(['inside-your-room']);
 export function isBuiltin(id: string): boolean {
+  levelSources();
   return BUILTIN_IDS.has(id);
 }
 
@@ -4082,7 +3990,7 @@ export function normalizeUserLevelEntries(value: unknown): LevelEntry[] | null {
         // Compare stock fingerprints before changing crate coordinates or
         // their revision. The chosen runtime/editor copy expands afterwards;
         // registry reads and saves keep the recoverable authoring archive.
-        const stock = BUILTIN_LEVELS.some(builtin => builtin.id === entry.id && builtin.data) &&
+        const stock = builtins().some(builtin => builtin.id === entry.id && builtin.data) &&
           isPublishedStockLevel(entry);
         const data = stock ? entry.data : normalizeLevelDataFields(entry.data, true, { crateLayout: false });
         if (!data) return null;
@@ -4291,12 +4199,12 @@ const originalRipcordSnapshots = new Map<boolean, string>();
 const ORIGINAL_RIPCORD_CACHE = new WeakMap<CustomLevelData, boolean>();
 /** Only an exact untouched former river follows the easier source in its slot. */
 export function isOriginalRipcordRiver(entry: LevelEntry): boolean {
-  if (entry.id !== 'rumblewater-run' || entry.name !== RUMBLEWATER_RUN_LEVEL.name || !entry.data) return false;
+  if (entry.id !== 'rumblewater-run' || entry.name !== levelSources().RUMBLEWATER_RUN_LEVEL.name || !entry.data) return false;
   const cacheable = CANONICAL_USER_DATA.has(entry.data), cached = ORIGINAL_RIPCORD_CACHE.get(entry.data);
   if (cacheable && cached !== undefined) return cached;
   const crateLayout = entry.data.crateLayoutRevision === 1;
   if (!originalRipcordSnapshots.has(crateLayout)) originalRipcordSnapshots.set(crateLayout,
-    JSON.stringify(normalizeLevelDataFields(cloneBoundedLevelJson(RUMBLEWATER_RUN_LEVEL), true, { crateLayout })));
+    JSON.stringify(normalizeLevelDataFields(cloneBoundedLevelJson(levelSources().RUMBLEWATER_RUN_LEVEL), true, { crateLayout })));
   const pristine = JSON.stringify(entry.data) === originalRipcordSnapshots.get(crateLayout);
   if (cacheable) ORIGINAL_RIPCORD_CACHE.set(entry.data, pristine);
   return pristine;
@@ -4304,7 +4212,7 @@ export function isOriginalRipcordRiver(entry: LevelEntry): boolean {
 
 const EDGE_DEFAULT_UPGRADES = new WeakMap<CustomLevelData, {id:string;name:string;value:LevelEntry|null}>();
 function edgeDefaultUpgrade(entry: LevelEntry): LevelEntry | null {
-  const builtin = BUILTIN_LEVELS.find(level => level.id === entry.id);
+  const builtin = builtins().find(level => level.id === entry.id);
   if (!builtin || !entry.data) return null;
   const cacheable = CANONICAL_USER_DATA.has(entry.data), cached = EDGE_DEFAULT_UPGRADES.get(entry.data);
   if (cacheable && cached?.id === entry.id && cached.name === entry.name) return cached.value;
@@ -4330,7 +4238,7 @@ function followsBuiltinSource(entry: LevelEntry, builtin: LevelEntry): boolean {
 export function levelList(): LevelEntry[] {
   const user = getUserLevels();
   const edited = new Map(user.map((l) => [l.id, l]));
-  const out = BUILTIN_LEVELS.map((builtin) => {
+  const out = builtins().map((builtin) => {
     let override = edited.get(builtin.id);
     if (!override || followsBuiltinSource(override, builtin)) return builtin;
     // Rename the stock title on older editor overrides while keeping their geometry.
@@ -4365,7 +4273,7 @@ export function levelList(): LevelEntry[] {
 
 /** True when this built-in has been edited and is building from data. */
 export function isOverridden(id: string): boolean {
-  const builtin = BUILTIN_LEVELS.find(entry => entry.id === id);
+  const builtin = builtins().find(entry => entry.id === id);
   return !!builtin && getUserLevels().some(entry => entry.id === id &&
     !followsBuiltinSource(entry, builtin) && edgeDefaultUpgrade(entry) !== builtin);
 }
@@ -4757,7 +4665,7 @@ export class Level {
   // Presentation semantics are authored with data so edited/copied bonus
   // stages retain their HUD without relying on a special registry id.
   hudMode: "standard" | "bonus" | "hub" = "standard";
-  name = BUILTIN_LEVELS[0].name;
+  name = "";
   // Boulder-chase machinery (Boulder Dash). player.step reports its position
   // here each step so the chase can trigger, rubber-band, and reset fairly.
   playerPos = new THREE.Vector3(0, 0, -1e9);
@@ -5864,11 +5772,11 @@ export class Level {
 
   constructor(
     scene: THREE.Scene,
-    entry: LevelEntry = BUILTIN_LEVELS[0],
+    entry: LevelEntry = builtins()[0],
     preserveResourcesOnFailure?: Level,
   ) {
     if (!entry.data && isLegacySlipstreamId(entry.id))
-      entry = { id: SLIPSTREAM_COURSE_ID, name: SLIPSTREAM_LEVEL.name, data: SLIPSTREAM_LEVEL };
+      entry = { id: SLIPSTREAM_COURSE_ID, name: levelSources().SLIPSTREAM_LEVEL.name, data: levelSources().SLIPSTREAM_LEVEL };
     this.scene = scene;
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
@@ -5940,7 +5848,7 @@ export class Level {
     }
     // The entrance and the parent gem tally resolve the same authored room.
     // Explicit editor entrances use the fallback when their parent is unknown.
-    if (this.bonusPlatform) this.bonusCrateTotal = bonusCrateCount(entry.id);
+    if (this.bonusPlatform) this.bonusCrateTotal = levelSources().bonusCrateCount(entry.id);
     // Nitro belongs to the Level instance that owns it. Derive its clear
     // switch after every builder has finished so ordinary courses, published
     // replacements, user levels, and the separately-constructed bonus stage
@@ -8081,8 +7989,8 @@ export class Level {
         Object.assign(this.water.params,createDrownedHarbourOceanLook());
         this.water.markWavesDirty();
       }
-      if(spec.look==='sunny-beach')Object.assign(this.water.params,structuredClone(SUNNY_BEACH_OCEAN_LOOK));
-      if(spec.look==='waterpark-island')Object.assign(this.water.params,structuredClone(WATERPARK_ISLAND_OCEAN_LOOK));
+      if(spec.look==='sunny-beach')Object.assign(this.water.params,structuredClone(levelSources().SUNNY_BEACH_OCEAN_LOOK));
+      if(spec.look==='waterpark-island')Object.assign(this.water.params,structuredClone(levelSources().WATERPARK_ISLAND_OCEAN_LOOK));
       // Authored coast order and side are independent of shader coordinates.
       // Orient each water triangle upwards so either seaward side remains
       // visible, including winding changes along an edited shoreline.
@@ -12201,6 +12109,7 @@ export class Level {
    * then build the extended sunny route through the shared component toolkit.
    */
   private buildBeachsideGameplayOverlay(): void {
+    const { SUNNY_BEACH_LEVEL } = levelSources();
     this.buildCustom(SUNNY_BEACH_LEVEL);
     // This native course also owns the exact source sand and coastal boundary.
     // Native capture includes those surfaces alongside every editable prop.
@@ -12370,6 +12279,8 @@ export class Level {
   }
 
   private buildUnityBeachfront(): void {
+    const { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH, BEACHFRONT_RUN_LEVEL,
+      SUNNY_BEACH_END_Z, SUNNY_BEACH_OCEAN_LOOK } = levelSources();
     this.killY = -12;
     this.skyPreset = "coast";
     this.noFogLevel = false;
@@ -13220,6 +13131,7 @@ export class Level {
   }
 
   private buildJungle(): void {
+    const { jungleRuinsDressing, jungleShore, jungleFruitClusters, jungleRuinsFinale } = levelSources();
     this.jungleAtmosphere = true;
     this.keepPlayFog = true;
     this.wallTint = 0xa79f7e; // ruin masonry, sandstone rather than slate
@@ -20782,7 +20694,7 @@ export class Level {
   // Sky Bridge uses the same editable component and surface pipeline as every
   // source-authored course. Keep this fallback for native callers and tools.
   private buildSkyBridge(): void {
-    this.buildCustom(JSON.parse(JSON.stringify(SKY_BRIDGE_LEVEL)) as CustomLevelData);
+    this.buildCustom(JSON.parse(JSON.stringify(levelSources().SKY_BRIDGE_LEVEL)) as CustomLevelData);
   }
 
   // ---- THE NIGHTWORKS: platforming in the dark ---------------------------
@@ -20862,7 +20774,7 @@ export class Level {
   }
 
   private buildNightworks(): void {
-    this.buildCustom(JSON.parse(JSON.stringify(NIGHTWORKS_LEVEL)) as CustomLevelData);
+    this.buildCustom(JSON.parse(JSON.stringify(levelSources().NIGHTWORKS_LEVEL)) as CustomLevelData);
   }
 
   private boulderGroundY(z: number): number {
@@ -20876,7 +20788,7 @@ export class Level {
 
   private buildSlipstream(): void {
     // ID-only construction must use the same three-act data as the registry.
-    this.buildCustom(migrateCustomLevel(JSON.parse(JSON.stringify(SLIPSTREAM_LEVEL)) as CustomLevelData));
+    this.buildCustom(migrateCustomLevel(JSON.parse(JSON.stringify(levelSources().SLIPSTREAM_LEVEL)) as CustomLevelData));
   }
 
   private placeStartWarpPad():void {

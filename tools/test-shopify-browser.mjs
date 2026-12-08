@@ -10,6 +10,7 @@ import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
 import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
+import {checkShopifyReplay} from './shopify-replay-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
@@ -18,6 +19,7 @@ import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
 import {checkShopifyOwnDefaults,checkShopifyBoardBrake} from './shopify-defaults-browser-checks.mjs';
 import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
 import {checkShopifyClamber} from './shopify-clamber-browser-checks.mjs';
+import {checkShopifyGrindSparks,checkShopifyBoardTrail} from './shopify-spark-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -62,8 +64,11 @@ async function run(name,url,check,options={}){
  }finally{await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));await browser.close();}
 }
 
-// BoneMan's runtime: the chunk the adapter imports, and the main game's level chunk under it.
+// BoneMan's runtime: the chunk the adapter imports, and the level toolkit's chunk under it.
 const runtimeChunk=/^assets\/(native|level)-[^/]+\.js$/,motionFile=/^motion-study\/.+\.json\.gz$/;
+// Every built-in level's source (src/builtinLevels.ts) is bundled with the main
+// game's own chunk. BoneMan builds his park with the toolkit and loads neither.
+const levelSourcesChunk=/^assets\/(main|builtinLevels)-[^/]+\.js$/;
 await run('controller',base+'skate/?webgl=true',async(page,wait,asked)=>{
  await wait(()=>window.shopifyBoneMan?.diagnostics.ready);console.log('Ready: original skater');
  assert.equal(await page.evaluate(()=>shopifyBoneMan.native),null);
@@ -164,6 +169,12 @@ await run('meters',base+'skate/?webgl=true&player=boneman&level=beach',async(pag
  console.log('Balance meters drawn from the site\'s art for grinds and manuals',JSON.stringify(report.meters));
 });
 
+await run('replay',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.replay=await checkShopifyReplay(page,output);
+ console.log('Recorded, saved, loaded and retraced a take',JSON.stringify(report.replay));
+});
+
 await run('stick',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.stick=await checkShopifyStick(page);
@@ -242,6 +253,20 @@ await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
  console.log('He goes over a freestanding rail hand to it, run at, hopped into or rolled at on the board, and the handrails at his chest too',JSON.stringify(report.railhop));
 });
 
+await run('sparks',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.sparks=await checkShopifyGrindSparks(page);
+ console.log('Shopify\'s grind sparks come off his board where it meets the rail, from the contact his grind loads',JSON.stringify(report.sparks));
+});
+
+// Shopify's fire trail, chosen as its deck shop leaves it.
+const fireTrail={storageState:{cookies:[],origins:[{origin:new URL(base).origin,localStorage:[{name:'skate.trail',value:'1'}]}]}};
+await run('trail',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.trail=await checkShopifyBoardTrail(page);
+ console.log('Shopify\'s board trail throws its sparks from his wheels',JSON.stringify(report.trail));
+},fireTrail);
+
 for(const map of ['beach','atlantis']) {
  await run('rider-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{
   await wait(()=>window.shopifyBoneMan?.native?.steps>30);
@@ -271,7 +296,7 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
  });
  const {modules,early:ranEarly}=early.list;
  assert.ok(modules.length>10&&modules.includes('boneman-runtime.js')&&modules.some(file=>/\/native-/.test(file)),JSON.stringify(early.list));
- assert.ok(ranEarly.some(file=>/\/level-/.test(file))&&ranEarly.every(file=>modules.includes(file)),'the main game\'s level chunk runs early: '+JSON.stringify(ranEarly));
+ assert.ok(ranEarly.some(file=>/\/level-/.test(file))&&ranEarly.every(file=>modules.includes(file)),'the level toolkit\'s chunk runs early: '+JSON.stringify(ranEarly));
  assert.ok(!ranEarly.some(file=>/boneman-runtime|\/native-/.test(file)),'neither the adapter nor its runtime runs early: '+JSON.stringify(ranEarly));
  const listed=modules.map(file=>new URL(file,base+'skate/').href);
  assert.deepEqual(listed.filter(href=>!early.links.includes(href)),[],'every listed chunk is preloaded');
@@ -279,6 +304,10 @@ await run('atlantis',base+'skate/?webgl=true&level=atlantis&player=boneman',asyn
   const path=href.slice(base.length),count=asked.filter(each=>each===path).length;
   assert.equal(count,1,`${path} was fetched ${count} times`);
  }
+ // The list is all of the site's code he loads, and the level sources are not on it.
+ const scripts=asked.filter(path=>/^assets\/[^/]+\.js$/.test(path));
+ assert.deepEqual(scripts.filter(path=>!listed.includes(base+path)),[],'every script the visit fetched is listed');
+ assert.deepEqual([...listed.map(href=>href.slice(base.length)),...scripts].filter(path=>levelSourcesChunk.test(path)),[],'the main game\'s level sources stay out of BoneMan\'s runtime');
  assert.equal(early.preloadedAtStep,0,'the runtime is asked for before the archive has taken a step');
  assert.equal(early.ran,ranEarly.length,'the loader ran every early chunk');
  assert.ok(early.adapterAtStep>120,`the adapter started at step ${early.adapterAtStep}, before the archive had settled`);

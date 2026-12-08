@@ -69,6 +69,12 @@ export class AirAttitude {
 
   constructor(private readonly player: unknown, private readonly level: () => Level | null) {}
 
+  /** Let go of any air under way: the runtime calls this wherever it places him, so a take starts from the same state. */
+  restart(): void {
+    this.flying = false; this.snap = -1; this.landsIn = Infinity; this.plotIn = 0; this.airTime = 0;
+    this.up.set(0, 1, 0); this.landing.set(0, 1, 0); this.plotted = false;
+  }
+
   install(): void {
     const p = this.player as any, own = p.updateSurfaceAlignment;
     if (typeof own !== 'function') return;

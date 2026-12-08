@@ -295,7 +295,9 @@ for (let index = 0; index < fruit.length; index++) {
 // support; several now sit on sand after the supporting boardwalk was moved.
 
 const runtimeSource = readFileSync(path.join(root, "src/level.ts"), "utf8");
-assert.match(runtimeSource, /\{ id: "beachfront", name: "Beachside Run" \}/);
+const registrySource = readFileSync(path.join(root, "src/builtinLevels.ts"), "utf8");
+assert.match(registrySource, /\{ id: "beachfront", name: "Beachside Run" \}/);
+assert.doesNotMatch(registrySource, /name: "Unity Beachfront Run"/);
 assert.doesNotMatch(runtimeSource, /name: "Unity Beachfront Run"/);
 assert.match(runtimeSource, /buildBeachsideGameplayOverlay\(\)/);
 assert.match(runtimeSource, /buildBeachsideCoastContainment\(reference\.shore\)/);

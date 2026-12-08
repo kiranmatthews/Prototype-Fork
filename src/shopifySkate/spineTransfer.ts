@@ -131,6 +131,15 @@ export class SpineTransfers {
   /** Told as a crossing or the exit's carry sets off: from inside the engine's step on the release. */
   onFly: (() => void) | null = null;
 
+  /** Let go of any crossing, exit or grace under way: the runtime calls this wherever it places him, so a
+   * take starts from the same state. */
+  restart(): void {
+    this.crossing = this.exit = this.carry = null;
+    this.pending = false;
+    this.railGrace = 0;
+    this.last = '';
+  }
+
   /** The vert release over a lip reaches the fork before the engine's own. */
   install(): void {
     const p = this.player as any, own = p.tryAdjacentSpineTransfer.bind(p);

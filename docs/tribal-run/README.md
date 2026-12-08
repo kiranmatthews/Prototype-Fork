@@ -10,7 +10,7 @@ The Resonance Vault is a twenty-crate side-view bonus. A large bounce drum leads
 
 - `src/levels/tribal-run.ts` owns the main geometry and route metadata; `tribal-run-route.ts` supplies its metre-based swept surfaces.
 - `src/levels/tribal-run-bonus.ts` owns the bonus. `tribal-run-art.ts` dresses both without adding gameplay collision.
-- The existing campaign slot becomes playable after Sunset Safari. `src/level.ts` registers the level and three image-backed surface materials; `src/levels/themed-bonuses.ts` connects the bonus. No player or tuning code changes.
+- The existing campaign slot becomes playable after Sunset Safari. `src/builtinLevels.ts` registers the level and `src/level.ts` its three image-backed surface materials; `src/levels/themed-bonuses.ts` connects the bonus. No player or tuning code changes.
 - The shared published `public/levels.json` is unchanged. The level is a source-owned builtin, available through the campaign and playtest ID `tribal-run`; the standalone bonus ID is `bonus-tribal-run`.
 - Existing Meshy stone, pavilion and plant geometry is reused at full fidelity. The three new raster assets were generated with the built-in imagegen tool after the greybox phase. Exact prompts are in `imagegen-prompts.json`; dimensions, hashes and encoding provenance are in `public/tribal-run/provenance.json`.
 

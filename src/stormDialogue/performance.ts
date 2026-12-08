@@ -70,6 +70,10 @@ export class DialoguePerformance {
     }
   }
 
+  get hasBodyMotion(): boolean {
+    return this.body.length > 0;
+  }
+
   sample(time: number): void {
     const {times, weights, channels, rotations, chestRotations, tracked} = this.acting;
     const a = sampleIndex(times, time), b = Math.min(a + 1, times.length - 1);
@@ -91,36 +95,64 @@ export class DialoguePerformance {
     this.weights.mouthFunnel = (this.weights.mouthFunnel || 0) * .5;
     for (const shape of 'ABCDEFGH') this.weights['viseme_' + shape] = 0;
     const cues = this.speech.mouthCues;
-    const index = sampleIndex(this.cueTimes, time);
+    // Lead lip articulation by ~22 ms so visual mouth shapes anticipate the
+    // audible consonant/vowel instead of lagging behind the voice.
+    const speechTime = time + .022;
+    const index = sampleIndex(this.cueTimes, speechTime);
     const cue = cues[index];
-    if (!cue || time < cue.start || time >= cue.end) return;
+    if (!cue || speechTime < cue.start || speechTime >= cue.end) return;
 
-    // Center the transition on the phoneme boundary and keep a plateau even
-    // on short closures. Seeking samples exactly the same pose as playback.
+    // Smoothstep crossfade centered on each phoneme boundary eliminates linear
+    // velocity kinks while keeping bilabial M/B/P seals crisp. Seeking samples
+    // the exact same deterministic pose as playback.
     const prev = cues[index - 1], next = cues[index + 1];
-    const half = (c: Cue) => Math.min(.042, (cue.end - cue.start) * .35, (c.end - c.start) * .35);
+    const ease = (u: number) => { const c = MathUtils.clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const half = (c: Cue) => {
+      const cap = cue.value === 'A' || c.value === 'A' ? .034 : .052;
+      return Math.min(cap, (cue.end - cue.start) * .40, (c.end - c.start) * .40);
+    };
     let other: Cue | undefined;
     let blend = 0;
-    if (prev && time - cue.start < half(prev)) {
+    if (prev && speechTime - cue.start < half(prev)) {
       other = prev;
-      blend = (1 - (time - cue.start) / half(prev)) * .5;
-    } else if (next && cue.end - time < half(next)) {
+      blend = ease(.5 - .5 * ((speechTime - cue.start) / half(prev)));
+    } else if (next && cue.end - speechTime < half(next)) {
       other = next;
-      blend = (1 - (cue.end - time) / half(next)) * .5;
+      blend = ease(.5 - .5 * ((cue.end - speechTime) / half(next)));
     }
     const fallback = tracked?.[a] ? .84 : 1;
     if (cue.value !== 'X') this.weights['viseme_' + cue.value] = (cue.strength ?? fallback) * (1 - blend);
     if (other && other.value !== 'X') this.weights['viseme_' + other.value] += (other.strength ?? fallback) * blend;
     const seal = this.weights.viseme_A;
-    this.weights.jawOpen *= 1 - seal;
+    const wideOpen = this.weights.viseme_D;
+    this.weights.jawOpen *= 1 - Math.max(seal, wideOpen * .75);
     for (const name of ['mouthPucker','mouthFunnel','mouthUpperUpLeft','mouthUpperUpRight','mouthLowerDownLeft','mouthLowerDownRight']) {
       if (name in this.weights) this.weights[name] *= 1 - seal;
     }
-    // A grin stays in the cheeks and eyes while the lips seal for M/B/P or
-    // round forward for OO. Restore the complete acting pose in quiet beats.
-    const cornerFreedom = 1 - Math.max(seal, this.weights.viseme_F * .8, this.weights.viseme_E * .5);
+    // Keep warm cheek crinkle alive when lips seal for M/B/P or round forward
+    // for OO so the upper face never pops flat between syllables.
+    const cornerFreedom = 1 - Math.max(seal, this.weights.viseme_F * .8, this.weights.viseme_E * .45);
+    const smileCarry = (this.weights.Face_Smile || 0) * (1 - cornerFreedom) * .45;
+    if (smileCarry > 0) {
+      if ('cheekSquintLeft' in this.weights) this.weights.cheekSquintLeft = Math.min(1, this.weights.cheekSquintLeft + smileCarry);
+      if ('cheekSquintRight' in this.weights) this.weights.cheekSquintRight = Math.min(1, this.weights.cheekSquintRight + smileCarry);
+    }
     for (const name of ['Face_Smile', 'Face_Smirk', 'mouthSmileLeft', 'mouthSmileRight', 'mouthStretchLeft', 'mouthStretchRight']) {
       if (name in this.weights) this.weights[name] *= cornerFreedom;
+    }
+    // Prevent jaw-opening library poses from parting sealed M/B/P lips, and
+    // keep wide vowels from stacking extra jaw drop on top of Face_Smile.
+    if (seal > 0) {
+      for (const name of ['Face_Concerned', 'Face_Scared']) {
+        if (name in this.weights) this.weights[name] *= 1 - seal;
+      }
+    }
+    if (wideOpen > 0 && 'Face_Smile' in this.weights) {
+      const trim = wideOpen * .32;
+      const moved = this.weights.Face_Smile * trim;
+      this.weights.Face_Smile *= 1 - trim;
+      if ('mouthSmileLeft' in this.weights) this.weights.mouthSmileLeft = Math.min(1, this.weights.mouthSmileLeft + moved * .45);
+      if ('mouthSmileRight' in this.weights) this.weights.mouthSmileRight = Math.min(1, this.weights.mouthSmileRight + moved * .45);
     }
   }
 }

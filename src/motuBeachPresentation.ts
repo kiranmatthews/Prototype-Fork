@@ -3,13 +3,15 @@ import {Lensflare,LensflareElement} from 'three/examples/jsm/objects/Lensflare.j
 import type {CustomComponent} from './level';
 import {WarehouseMaterials,warehouseSurfaceUV} from './warehouseMaterials';
 import {StadiumCrowd,type CrowdSection} from './golf-cart/stadiumCrowd';
-import {MOTU_STANDS,MOTU_SUN,motuStandPoint} from './levels/motu-beach-art';
-import {MOTU_SIGNS,MOTU_PALETTE} from './levels/motu-festival';
+import {levelSources} from './levelSources';
+import '#level-sources';
 import {MOTU_FLOODS,motuHeatLook,type MotuHeatLook} from './motuLighting';
 import {MotuSky} from './motuSky';
 import type {CoastWater,OceanColor} from './water';
 
+// Signs, stands and sun come from the Motu Beach level sources.
 function festivalGraphic(key:string):THREE.CanvasTexture{
+  const {MOTU_SIGNS,MOTU_PALETTE}=levelSources();
   const art=MOTU_SIGNS[key]??MOTU_SIGNS.welcome,canvas=document.createElement('canvas');canvas.width=1536;canvas.height=384;
   const ctx=canvas.getContext('2d')!;
   ctx.fillStyle=art.color;ctx.fillRect(0,0,1536,384);
@@ -27,6 +29,7 @@ function festivalGraphic(key:string):THREE.CanvasTexture{
 }
 
 export function motuCrowdLayout():CrowdSection[]{
+  const {MOTU_STANDS,motuStandPoint}=levelSources();
   return MOTU_STANDS.map((stand,section)=>({name:`Motu ${section+1}`,seats:
     Array.from({length:stand.rows*stand.columns},(_,index)=>{
       const row=Math.floor(index/stand.columns),column=index%stand.columns;
@@ -73,7 +76,7 @@ export class MotuBeachPresentation {
   private marqueeTexture:THREE.CanvasTexture|undefined;
   private readonly graphicTextures=new Map<string,THREE.CanvasTexture>();
   private readonly sun=new THREE.Group();
-  private readonly direction=new THREE.Vector3(...MOTU_SUN).normalize();
+  private readonly direction=new THREE.Vector3(...levelSources().MOTU_SUN).normalize();
   private readonly flare=new Lensflare();
   private readonly flareElements:LensflareElement[]=[];
   private readonly moonMap=moonTexture();

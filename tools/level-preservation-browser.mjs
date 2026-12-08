@@ -14,7 +14,8 @@ if(only)assert.equal(entries.length,new Set(only).size,'Unknown audit level');
 // Compile the checked-out definitions independently in the browser's own JS
 // engine. This verifies full data, including topology, without weakening exact
 // comparisons for Node/Chrome differences in generated mesh subdivision.
-const fixture=await build({stdin:{contents:"export {BUILTIN_LEVELS,migrateCustomLevel} from './src/level';",resolveDir:process.cwd()},bundle:true,write:false,format:'iife',globalName:'levelAuditSource',logLevel:'error',platform:'browser',loader:{'.css':'empty'},define:{'import.meta.env.BASE_URL':JSON.stringify(new URL(base).pathname),'import.meta.env.PROD':'true','import.meta.env.DEV':'false'}});
+// The registry fills from src/builtinLevels.ts (the toolkit alone has no built-ins).
+const fixture=await build({stdin:{contents:"import './src/builtinLevels';export {BUILTIN_LEVELS,migrateCustomLevel} from './src/level';",resolveDir:process.cwd()},bundle:true,write:false,format:'iife',globalName:'levelAuditSource',logLevel:'error',platform:'browser',loader:{'.css':'empty'},define:{'import.meta.env.BASE_URL':JSON.stringify(new URL(base).pathname),'import.meta.env.PROD':'true','import.meta.env.DEV':'false'}});
 const report={base,full,native,levels:[],errors:[],assets:[]};const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
  for(let at=0;at<entries.length;at+=full?1:8){

@@ -23,6 +23,7 @@ import {ParkRiderPose} from './riderPose';
 import {loadMotionData, type MotionData} from './motionData';
 import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 import {followParkSound} from './ownSound';
+import {ParkTakes, isParkReplay, replayFileName, type ParkEntry, type ParkReplayFile} from './replay';
 import {WalkFrame} from './walkFrame';
 import {claimBoardPlant} from './boardPlant';
 import {installParkImpacts} from './parkImpacts';
@@ -34,6 +35,7 @@ import {AirTurn} from './airTurn';
 import {AirAttitude} from './airAttitude';
 import {BoxClambers} from './boxClamber';
 import {WallRollBack} from './wallRollBack';
+import {BoardSparks} from './boardSparks';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -180,6 +182,8 @@ export class BoneManRuntime {
   readonly airAttitude: AirAttitude;
   /** On foot, up blocks, boxes and platforms too low to catch and too high to step (`BoxClambers`). */
   readonly clamber: BoxClambers;
+  /** His board, for Shopify's grind sparks, wire arcs and board trail (`BoardSparks`). */
+  readonly boardSparks: BoardSparks;
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -196,6 +200,12 @@ export class BoneManRuntime {
   private steps = 0;
   private previousGrounded = true;
   private played=false;
+  /** BoneMan's input take since he last entered this map, or the take playing. */
+  readonly takes=new ParkTakes(PARK_SCALE);
+  /** Playback reached its end inside a tick; he is placed after the tick loop. */
+  private replayEnded=false;
+  /** The take stopped playing: it reached its end, or a live entry ended it. */
+  onReplayEnded?: (reason:'done'|'stopped')=>void;
   private readonly claimedFruit=new Map<string,Set<number>>();
   private rememberFruit():void{
     this.player.bankFlyingFruit();
@@ -232,6 +242,8 @@ export class BoneManRuntime {
     this.animation = createCharacterAnimationRuntime(this.player,document);
     this.presentation = new GameplayAnimationPresentation(this.player,this.scene,assets);
     this.groundPose=new ParkRiderPose(this.player,this.presentation.skate.retarget.board,skateWindow.rider);
+    const board=this.presentation.skate.retarget.board;
+    this.boardSparks=new BoardSparks(this.player,board,()=>this.renderProxy.drawn(board));
     this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
     this.host.scene().add(this.visual);
     this.collectVisuals();
@@ -372,29 +384,64 @@ export class BoneManRuntime {
     });
   }
 
+  /** Put him in the park where Shopify's rider is, or at a placement, and
+   * begin a fresh take there. Ends any take that is playing. */
   enable(placement?: {x:number;y:number;z:number}): void {
+    this.stopReplay();
+    const entry=this.entryFrom(placement);
+    this.enter(entry);
+    this.takes.start(this.levelId,entry,this.movingParts());
+  }
+
+  /** Where Shopify would place him: everything `enter` needs, read from the park. */
+  private entryFrom(placement?: {x:number;y:number;z:number}): ParkEntry {
     if (this.levelId!==this.host.level() || !this.colliders.size) this.loadMap();
-    const sim=skateWindow.sim,foot=sim.ctrl.FootPosition;
-    if(placement)this.spawn.set(placement.x,placement.y-this.host.bodyOffset,placement.z);
-    else this.spawn.set(foot.x,foot.y,-foot.z);
-    this.spawn.multiplyScalar(PARK_SCALE);
+    const sim=skateWindow.sim,foot=sim.ctrl.FootPosition,spawn=new THREE.Vector3();
+    if(placement)spawn.set(placement.x,placement.y-this.host.bodyOffset,placement.z);
+    else spawn.set(foot.x,foot.y,-foot.z);
+    spawn.multiplyScalar(PARK_SCALE);
     // Switching while airborne must not turn that air position into an
     // unrecoverable respawn point. Keep Shopify's current checkpoint.
-    const checkpoint=sim.marker?.foot?riderPoint(sim.marker.foot):this.spawn;
-    this.level.spawnPos.copy(checkpoint);this.level.currentSpawn.copy(checkpoint);
+    const checkpoint=sim.marker?.foot?riderPoint(sim.marker.foot):spawn;
     if(this.played)this.player.bankFlyingFruit();
-    const points=this.player.points,deaths=this.player.totalDeaths;
     // Shopify queues a checkpoint's heading for its next controller step.
     // BoneMan owns that step, so read the new marker on explicit teleports.
     const forward=placement && sim.marker ? sim.marker.forward : sim.ctrl.Forward;
     const heading=worldPoint(forward).setY(0).normalize();
+    return {position:spawn.toArray(),heading:[heading.x,heading.z],checkpoint:checkpoint.toArray(),played:this.played,
+      points:this.player.points,deaths:this.player.totalDeaths,claimed:[...this.claimedFruit.get(this.levelId)??[]]};
+  }
+
+  /** Where he stands now, as an entry: playback hands control back here. */
+  private entryHere(): ParkEntry {
+    const p=this.player as any,heading=new THREE.Vector3(p.axisF.x,0,p.axisF.z);
+    if(heading.lengthSq()<1e-6)heading.copy(this.player.skateCameraHeading).setY(0);
+    if(heading.lengthSq()<1e-6)heading.set(0,0,-1);
+    heading.normalize();
+    if(this.played)this.player.bankFlyingFruit();
+    this.rememberFruit();
+    return {position:p.pos.toArray(),heading:[heading.x,heading.z],checkpoint:this.level.currentSpawn.toArray(),played:this.played,
+      points:this.player.points,deaths:this.player.totalDeaths,claimed:[...this.claimedFruit.get(this.levelId)??[]]};
+  }
+
+  /** Place him from an entry: a live one, or one a take recorded. */
+  private enter(entry: ParkEntry): void {
+    if (this.levelId!==this.host.level() || !this.colliders.size) this.loadMap();
+    if(this.played)this.player.bankFlyingFruit();
+    this.spawn.fromArray(entry.position);
+    this.level.spawnPos.fromArray(entry.checkpoint);this.level.currentSpawn.fromArray(entry.checkpoint);
+    const heading=new THREE.Vector3(entry.heading[0],0,entry.heading[1]);
     this.player.enterLevel('shopify-skate');
-    this.player.respawn(this.level,true,this.played,{position:this.spawn,heading});
-    if(this.played){this.player.points=points;this.player.totalDeaths=deaths;}
-    for(const i of this.claimedFruit.get(this.levelId)??[]){
+    this.player.respawn(this.level,true,entry.played,{position:this.spawn,heading});
+    if(entry.played){this.player.points=entry.points;this.player.totalDeaths=entry.deaths;}
+    const claimed=new Set(entry.claimed);
+    this.claimedFruit.set(this.levelId,claimed);
+    for(const i of claimed){
       const fruit=this.level.pickups[i];if(fruit){fruit.alive=false;fruit.mesh.visible=false;}
     }
     this.played=true;
+    // (whatever of the last run these carry over is let go, so a take starts from the same state)
+    this.spine.restart();this.airTurn.restart();this.airAttitude.restart();this.clamber.restart();
     // The bridge is the only consumer of these controller internals. The
     // movement equations, tricks, rigs and animations remain source-owned.
     const p=this.player as any;
@@ -412,6 +459,7 @@ export class BoneManRuntime {
   }
 
   disable(): void {
+    this.stopReplay();
     this.rememberFruit();this.parkCamera.reset();
     this.active=false;this.visual.visible=false;
     skateWindow.rider.root.visible=true;
@@ -423,8 +471,70 @@ export class BoneManRuntime {
   }
 
   teleport(placement?: {x:number;y:number;z:number}): void {
-    if (!this.active) return;
-    this.rememberFruit();this.enable(placement);
+    // A take that is playing places him itself, at the frame it recorded.
+    if (!this.active || this.takes.replaying) return;
+    this.rememberFruit();
+    const entry=this.entryFrom(placement);
+    this.enter(entry);
+    this.takes.place(entry);
+  }
+
+  /** Moving colliders and stepping rails: they run on Shopify's clock. */
+  private movingParts(): number {
+    let count=0;
+    for(const {moving} of this.colliders.values())if(moving)count++;
+    for(const {source} of this.convertedRails)if(source.step)count++;
+    return count;
+  }
+
+  /** The take since he last entered this map, ready to save; null before he has played. */
+  exportTake(): ParkReplayFile | null {
+    return this.takes.export();
+  }
+
+  /** The take as a file to save, named as the main game names its takes. */
+  takeFile(): {name:string;text:string;frames:number} | null {
+    const take=this.takes.export();
+    return take&&take.frames?{name:replayFileName(take),text:JSON.stringify(take),frames:take.frames}:null;
+  }
+
+  /** Check a parsed replay file, then play it. Throws a message for the player. */
+  playFile(data: unknown): void {
+    if (!isParkReplay(data)) throw new Error('That replay file is damaged or from another version');
+    this.play(data);
+  }
+
+  /** Play a validated take of this map back from its start. The live take ends. */
+  play(file: ParkReplayFile): void {
+    if (!this.active) throw new Error('BoneMan is not in the park');
+    if (file.shopify.map!==this.host.level()) throw new Error(`This replay was recorded on ${file.shopify.map}`);
+    this.replayEnded=false;
+    // The recorded tuning applies before he is placed, as it did live.
+    this.takes.begin(file);
+    this.enter(file.shopify.entry);
+  }
+
+  /** End playback early. With `handBack` he carries on from where it left
+   * him, in a fresh take; otherwise the caller places him itself. */
+  stopReplay(handBack=false): void {
+    if (!this.takes.replaying) return;
+    this.takes.stop();this.replayEnded=false;
+    if(handBack)this.handBack();
+    this.onReplayEnded?.('stopped');
+  }
+
+  /** The take ran out inside a tick. */
+  private finishReplay(): void {
+    this.replayEnded=false;
+    this.handBack();
+    this.onReplayEnded?.('done');
+  }
+
+  /** Give the player control where playback left him, in a fresh take. */
+  private handBack(): void {
+    const entry=this.entryHere();
+    this.enter(entry);
+    this.takes.start(this.levelId,entry,this.movingParts());
   }
 
   /** The board is under him, as he is drawn: riding it or grinding on it. */
@@ -454,6 +564,7 @@ export class BoneManRuntime {
     }
     this.hostTicks++;
     this.advancePlayer(this.hostTicks, input);
+    if(this.replayEnded)this.finishReplay();
     this.syncSource();
   }
 
@@ -493,11 +604,12 @@ export class BoneManRuntime {
    * in a frame its latch took at the press, and Shopify's arm swings behind
    * him under it: held left, he ran straight up the screen. Its latch is
    * handed the walker's frame instead. A rider thrown off the board, and a
-   * fallen one, keep the engine's own. */
-  private readStick(input: Input): void {
-    if(!this.parkCamera.ready)return;
-    const p=this.player as any,screen=this.parkCamera.heading;
-    this.player.camDir.copy(screen);
+   * fallen one, keep the engine's own.
+   * The screen is `camDir`, the camera's heading as a take stores it. `seen`:
+   * the camera has drawn him since he was last placed (a take records it). */
+  private readStick(input: Input, seen: boolean): void {
+    if(!seen)return;
+    const p=this.player as any,screen=this.player.camDir;
     const walking=!p.freeSkate && !p.boardAbandonActive && !p.isBailing &&
       (p.state==='ride' || p.state==='air' || p.state==='swim');
     if(!walking){this.walkFrame.reset();return;}
@@ -512,7 +624,18 @@ export class BoneManRuntime {
     const nativeTime = hostTimeInTicks * this.host.fixedStep / CONST.fixedStep;
     const due = Math.floor(nativeTime + 1e-8);
     while (this.nativeTicks < due) {
-      this.readStick(input);
+      // The screen the stick is read against, once the camera has drawn him.
+      let seen=this.parkCamera.ready;
+      if(seen)this.player.camDir.copy(this.parkCamera.heading);
+      if(this.takes.replaying){
+        // A placement resets the tick count, as a live one does between ticks.
+        let placed=false;
+        for(let entry=this.takes.placementDue();entry;entry=this.takes.placementDue()){this.enter(entry);placed=true;}
+        if(placed)return 0;
+        if(!this.takes.feed(input,this.player.camDir)){this.replayEnded=true;return 0;}
+        seen=this.takes.cameraSeen;
+      }else this.takes.record(input,this.player.camDir,seen);
+      this.readStick(input,seen);
       this.previousHeading.copy(this.currentHeading);
       this.stepOrigin.copy(this.player.pos);
       this.parkVector(this.ropeVelocity,this.velocity);
@@ -559,6 +682,7 @@ export class BoneManRuntime {
       const switchStance=p.boardRolling && p.stance!==DEFAULT_SKATE_STANCE;
       this.clothWind=THREE.MathUtils.damp(this.clothWind,(switchStance?-1:1)*speed/16,4,CONST.fixedStep);
       this.captureHeading();
+      this.takes.after(this.player.pos);
       input.consumeEdges();
       this.nativeTicks++;
       this.steps++;
@@ -610,8 +734,10 @@ export class BoneManRuntime {
 
   frame(input: Input, hostAlpha: number): void {
     if(!this.active)return;
-    if (this.host.playing())
+    if (this.host.playing()) {
       this.renderAlpha = this.advancePlayer(this.hostTicks + hostAlpha, input);
+      if(this.replayEnded)this.finishReplay();
+    }
     this.player.applyRenderInterpolation(this.renderAlpha);
     this.spine.present(this.renderAlpha);
     this.armFraming.clear=this.railHops.clear;
@@ -659,6 +785,8 @@ export class BoneManRuntime {
       vertMeshes:this.level.groundMeshes.filter(m=>m.userData.vert).length,
       windMeshes:this.renderProxy.windMeshes,vertexColourMeshes:this.renderProxy.vertexColourMeshes,
       pendingColourMeshes:this.renderProxy.pendingColourMeshes,animation:this.animation.diagnostics,
+      replay:{playing:this.takes.replaying,frame:this.takes.replaying?this.takes.frame:this.takes.frames,frames:this.takes.frames,
+        divergence:this.takes.divergence,maxDistance:this.takes.maxDistance},
       motion:this.presentation.skate.diagnostics};
   }
 }

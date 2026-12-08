@@ -3,6 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "imports": {
+    "#level-sources": {
+      "node": "./src/builtinLevels.ts",
+      "default": "./src/levelSources.ts"
+    }
+  },
   "scripts": {
     "check:flame-heat": "node tools/flame-heat/test.mjs",
     "check:motion-assets": "node tools/test-motion-study-assets.mjs && node tools/test-skate-gameplay-motion.mjs && node tools/test-gameplay-animation-lifecycle.mjs",
