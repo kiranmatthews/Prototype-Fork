@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {VertWall} from '../vertRunUp';
+import {VERT_RUN_UP, VertWall} from '../vertRunUp';
 import {CONST} from '../tuning';
 import type {Input} from '../input';
 import type {Level} from '../level';
@@ -8,23 +8,24 @@ import type {Level} from '../level';
  * park's walls let him walk over (their sole clearance) to the reach he vaults
  * Shopify's freestanding rails at (`HOP_REACH`). */
 const RISE = {least: .25, most: 1.9};
-/** How far ahead a face is looked for (his metres): the walls hold him half a metre off a face. */
-const NEAR = .8;
+/** How far along the stick a face is looked for (his metres), and how near square to it he must be: the
+ * walls hold him off a face by his box's reach toward it (half a metre square to the world's axes, 0.71 m at
+ * 45 degrees to them), and he climbs once they do, within this. */
+const NEAR = 1.1, PRESSED = .12;
 /** The stick, held at least this far, within this of square to the face. */
 const STICK = .5, SQUARE = Math.cos(THREE.MathUtils.degToRad(40));
-/** The face must be at least this wide either side of where he meets it, along the face, and as far
- * off as where he meets it within this (his metres)... */
-const WIDE = .32, FLUSH = .1;
+/** The face must be at least this wide either side of where he meets it, along the face, as far off as
+ * where he meets it within this, and so all the way up, looked at every so often (his metres)... */
+const WIDE = .32, FLUSH = .1, UP_EVERY = .4;
 /** ...the top this deep beyond its edge, level within this... */
 const DECK = 1.05, LEVEL = .15;
 /** ...nothing standing over the edge: looked for this high over the top, out to this far past the face... */
 const OVER = [.25, .7, 1.3], PAST = .4;
 /** ...and room for him up to this high over the top: over the edge from just over it, and where the climb
- * stands him, this far past the face (the climb's own end, his metres), as far round as the walls hold him
- * off a face (half a metre) and from as high as they let him walk over (`RISE.least`). A step up on the
- * top closer than that held him off it as he stood: the climb ended with him put back half a metre in a
- * tick. */
-const ROOM = {to: 1.9, edge: .2, stands: .98, clear: 1, sole: RISE.least};
+ * stands him (0.98 m past the face, and the step that hands him back on), as far round as the walls hold him
+ * off a face (half a metre) and from as high as they let him walk over (`RISE.least`). A step up on the top
+ * closer than that held him off it as he stood: the climb ended with him put back half a metre in a tick. */
+const ROOM = {to: 1.9, edge: .2, stands: .98 + VERT_RUN_UP.climbExitSpeed * CONST.fixedStep, clear: 1, sole: RISE.least};
 /** Seconds after a clamber before another. */
 const COOL = .4;
 
@@ -128,8 +129,10 @@ export class BoxClambers {
     if (this.cool > 0 || !level.parkSurfaces || typeof p.beginVertRun !== 'function') return;
     if (p.freeSkate || p.airFromSkate || p.boardAbandonActive || p.state !== 'ride' || !p.grounded) return;
     if (p.isBailing || p.sliding || p.crawling || p.swimming || p.teetering || p.slamActive || p.ledgeCoolT > 0 || p.vertRun) return;
-    // (a jump, a charge, a slide, a spin or a rail vault of his own is his, not a climb)
-    if (input.jumpPressed || input.jumpHeld || p.charging || p.spinTimer > 0 || p.slideTimer > 0 || p.railVault) return;
+    // (a jump, a charge, a landing jump asked for in the air, a slide and its end, a spin or a rail vault of
+    // his own is his, not a climb)
+    if (input.jumpPressed || input.jumpHeld || p.charging || p.jumpBufferT > 0 || p.spinTimer > 0 || p.railVault) return;
+    if (p.slideTimer > 0 || p.slideEndPending || p.slideGraceT > 0 || p.slideRecoverT > 0) return;
     if (!this.stick(input, frame, this.dir)) return;
     // The face he pushes into...
     const first = this.cast(level, p.pos.x, p.pos.y + .18, p.pos.z, this.dir, NEAR);
@@ -137,7 +140,8 @@ export class BoxClambers {
     // ...and from here on everything square to it: his line onto it, and along it.
     const d = this.dir.set(-this.normal.x, 0, -this.normal.z).normalize(), t = this.along.set(-d.z, 0, d.x);
     const reach = (first!.point.x - p.pos.x) * d.x + (first!.point.z - p.pos.z) * d.z;
-    if (!(reach > 0)) return;
+    // (pressed to it, as the walls hold him off it)
+    if (!(reach > 0) || reach > CONST.playerHalf.x * Math.abs(d.x) + CONST.playerHalf.z * Math.abs(d.z) + PRESSED) return;
     const ex = p.pos.x + d.x * reach, ez = p.pos.z + d.z * reach;
     const top = this.top(level, ex + d.x * .3, ez + d.z * .3, p.pos.y + 2.4, p.pos.y + .2);
     if (top === null) return;
@@ -148,8 +152,11 @@ export class BoxClambers {
       const hit = this.cast(level, p.pos.x + t.x * aside, p.pos.y + .18, p.pos.z + t.z * aside, d, reach + FLUSH + .05);
       if (!this.climbable(hit, d, this.seen) || Math.abs(hit!.distance - reach) > FLUSH) { this.last = 'narrow'; return; }
     }
-    if (rise > .5) {
-      const hit = this.cast(level, p.pos.x, p.pos.y + Math.min(rise - .1, 1.2), p.pos.z, d, reach + FLUSH + .05);
+    // The face goes on up to the top, nothing overhanging him on the way: looked at every so often, and
+    // just under the top.
+    const highest = rise - .08, looks = Math.max(1, Math.ceil((highest - .18) / UP_EVERY));
+    for (let k = 1; k <= looks; k++) {
+      const hit = this.cast(level, p.pos.x, p.pos.y + .18 + (highest - .18) * k / looks, p.pos.z, d, reach + FLUSH + .05);
       if (!this.climbable(hit, d, this.seen) || Math.abs(hit!.distance - reach) > FLUSH) { this.last = 'not a face'; return; }
     }
     // The face ends at that top: a railing, a fence or a wall standing on its edge, or a solid

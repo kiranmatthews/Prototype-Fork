@@ -92,8 +92,9 @@ export class SpineTransfers {
   private hangPaths: THREE.Vector3[][] = [];
   private crossing: Crossing | null = null;
   private exit: Exit | null = null;
-  /** The engine's carry out over the lip under way, the way it flies, until he lands. */
-  private carry: THREE.Vector3 | null = null;
+  /** The engine's carry out over the lip under way, the way it flies and the seconds until it lands:
+   * until he lands, or a wall ride, a wall plant or his own steering takes him another way. */
+  private carry: {out: THREE.Vector3; landsIn: number} | null = null;
   /** A release made on the way up before he was high enough: it goes as soon as he is. */
   private pending = false;
   private railGrace = 0;
@@ -364,7 +365,7 @@ export class SpineTransfers {
     p.carryLevelFrom = p.landingAlignPose; p.carryLevelT = 0;
     sfx.play('woosh2', .5);
     this.railGrace = RAIL_GRACE;
-    this.carry = exit.out.clone();
+    this.carry = {out: exit.out.clone(), landsIn: due};
     this.exit = null;
     this.exits++;
     this.last = 'exit';
@@ -380,7 +381,12 @@ export class SpineTransfers {
       if (!rim || rim.ended || p.vVel <= 0) { this.pending = false; if (this.last === 'waiting') this.last = 'too early'; }
       else if (p.pos.y >= rim.y - UNDER) { this.pending = false; this.decide(rim); }
     }
-    if (this.carry && (p.grounded || p.isBailing || p.state !== 'air' || p.vertAir)) this.carry = null;
+    if (this.carry) {
+      this.carry.landsIn = Math.max(0, this.carry.landsIn - dt);
+      const out = this.carry.out, along = p.axisF.x * out.x + p.axisF.z * out.z;
+      if (p.grounded || p.isBailing || p.state !== 'air' || p.vertAir || p.wallriding || p.wallPlantStickT > 0 || p.wallPlantAge >= 0 ||
+        along < .95) this.carry = null;
+    }
     const crossing = this.crossing;
     if (crossing) {
       if (!p.vertAir || p.grounded || p.isBailing || p.state !== 'air') this.crossing = null;
@@ -397,14 +403,16 @@ export class SpineTransfers {
   /** The way he lands riding, once a crossing is under way or an exit armed, until he lands: down the far
    * wall into the far bowl (his drift along the coping is let out by then), or out over the lip. */
   get heading(): {x: number; z: number} | null {
-    return this.crossing ? this.crossing.across : this.exit ? this.exit.out : this.carry;
+    return this.crossing ? this.crossing.across : this.exit ? this.exit.out : this.carry?.out ?? null;
   }
 
   /** A crossing or the exit's carry is under way: it sets his travel itself. */
   get steering(): boolean { return this.crossing !== null || this.carry !== null; }
 
-  /** Seconds until the crossing under way lands on the far wall. */
-  get landsIn(): number | null { return this.crossing ? Math.max(0, this.crossing.time - this.crossing.t) : null; }
+  /** Seconds until the crossing under way lands on the far wall, or the exit's carry on the ground beyond the lip. */
+  get landsIn(): number | null {
+    return this.crossing ? Math.max(0, this.crossing.time - this.crossing.t) : this.carry ? this.carry.landsIn : null;
+  }
 
   /** Nothing is drawn by the fork: the engine draws the turn. */
   present(_alpha = 0): void {}

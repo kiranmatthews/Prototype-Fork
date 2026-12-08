@@ -65,14 +65,15 @@ export async function checkShopifySpineTransfer(page) {
       // A trick's score waits in the running combo until the combo is banked.
       const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine.count, exits = n.spine.exits, points = scored();
       const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-      // His drawn heading against the way he lands riding (down the far wall, or out over the lip), and the
-      // rig's own turn tick by tick from the release to the landing.
-      let pressed = false, aired = 0, landed = null, most = 0, last = '', stance = null, faced = null, aim = null, rig = null, turns = [];
+      // His drawn heading against the way he lands riding (down the far wall, or out over the lip), and its
+      // turn tick by tick from the tick before the release until ten ticks after he lands.
+      let pressed = false, aired = 0, landed = null, most = 0, last = '', stance = null, faced = null, aim = null, yaw = null, after = 0;
+      const turns = [];
       for (let i = 0; i < 420; i++) {
         const air = p.vertAir && !p.grounded;
         if (air) aired++;
         if (air && aired === 1) stance = p.stance;
-        const now = !pressed && how !== 'none' && air && (when === 'lip' ? aired === 3 : when === 'top' ? p.vVel < 1.5 : p.vVel < -2);
+        const now = !pressed && how !== 'none' && air && (when === 'lip' ? aired === 3 : when === 'top' ? p.vVel < 1.5 : when === 'late' ? p.vVel < -5 : p.vVel < -2);
         if (now) {
           pressed = true;
           const stick = how === 'up' ? {moveX: 0, moveY: 1} : how === 'rest' ? {moveX: 0, moveY: 0} : (() => {
@@ -89,15 +90,14 @@ export async function checkShopifySpineTransfer(page) {
         if (n.spine.last) last = n.spine.last;
         const h = n.spine.heading;
         if (pressed && h) aim = Math.atan2(h.x, h.z) - Math.PI;
-        if (pressed && aired && !landed) {
-          if (rig !== null) turns.push(wrap(p.bodyGroup.rotation.y - rig));
-          rig = p.bodyGroup.rotation.y;
-          if (!p.grounded && aim !== null) faced = +Math.abs(wrap(p.visualYaw - aim)).toFixed(2);
-        }
+        if (pressed && after < 10 && yaw !== null) turns.push(wrap(p.visualYaw - yaw));
+        yaw = p.visualYaw;
+        if (landed) after++;
+        if (pressed && aired && !landed && !p.grounded && aim !== null) faced = +Math.abs(wrap(p.visualYaw - aim)).toFixed(2);
         if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
-        if (landed) break;
+        if (landed && after >= 10) break;
       }
-      for (let i = 0; i < 30; i++) tick();
+      for (let i = 0; i < 20; i++) tick();
       return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3),
         landed, stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
         wobble: +(turns.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(turns.reduce((a, t) => a + t, 0))).toFixed(2),
@@ -107,8 +107,8 @@ export async function checkShopifySpineTransfer(page) {
     return {
       stay: run(long, 'none', 'never'), rest: run(long, 'rest', 'top'),
       topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
-      shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'),
-      deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'),
+      lateLong: run(long, 'screen', 'late'), shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
+      deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'), lateDeck: run(lips.deck, 'screen', 'late'),
     };
   }, [SPINES, LIPS]);
   const text = JSON.stringify(runs);
@@ -117,7 +117,7 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.transfers === 0 && run.exits === 0 && run.landed && run.landed.side > 0 && !run.bail,
       `${name}: without the combo he comes back down the wall he left: ${text}`);
   }
-  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'shortTop', 'shortUp']) {
+  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'lateLong', 'shortTop', 'shortUp', 'lateShort']) {
     const run = runs[name];
     assert.ok(run.transfers === 1 && run.points >= 250, `${name}: the combo takes him over the spine and scores it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
@@ -126,11 +126,12 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing down the far wall, his stance kept: ${text}`);
     assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
-  for (const name of ['deck', 'drop']) {
+  for (const name of ['deck', 'drop', 'lateDeck']) {
     const run = runs[name];
     assert.ok(run.exits === 1 && run.transfers === 0, `${name}: with no spine behind the lip the combo takes him out over it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.3 && !run.landed.bail && !run.bail && run.board, `${name}: he lands beyond the lip on his board: ${text}`);
     assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing out over the lip, his stance kept: ${text}`);
+    assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   return runs;
 }
@@ -161,7 +162,10 @@ export async function checkShopifyAirTurn(page) {
         const air = p.vertAir && !p.grounded;
         if (air && !aired) { launchYaw = p.visualYaw; launchStance = p.stance; if (hold === 'grab') input.grabPressed = true; }
         if (air) aired++;
-        if (aired && !landed) { input.grabHeld = hold === 'grab'; input.moveX = hold === 'spin' && aired > 10 && aired < 32 ? 1 : 0; }
+        if (aired && !landed) {
+          input.grabHeld = hold === 'grab';
+          input.moveX = hold === 'spin' && aired > 10 && aired < 32 || hold === 'lateSpin' && aired > 30 && aired < 46 ? 1 : 0;
+        }
         tick();
         if (aired && !p.grounded) { if (p.grabbing) grabbing++; spin = Math.max(spin, Math.abs(p.grabSpinAngle)); }
         if (aired && !p.grounded) last = {yaw: p.visualYaw, turned: n.airTurn.angle, stance: p.stance,
@@ -179,7 +183,7 @@ export async function checkShopifyAirTurn(page) {
         stanceKept: landed ? landed.stance === launchStance : null, settleAfter: +after.drift.toFixed(3), grabbing, spin: +spin.toFixed(2),
         landed, bail: p.isBailing, board: n.boarding};
     };
-    return {plain: vert('none'), grab: vert('grab'), spin: vert('spin'), drift: vert('none', 15)};
+    return {plain: vert('none'), grab: vert('grab'), spin: vert('spin'), lateSpin: vert('lateSpin'), drift: vert('none', 15)};
   }, [QUARTER, SPINES.long]);
   const text = JSON.stringify(runs);
   for (const name of ['plain', 'grab']) {
@@ -191,6 +195,8 @@ export async function checkShopifyAirTurn(page) {
   assert.ok(runs.grab.grabbing > 10, 'the grab he asks for is his through the turned air: ' + text);
   assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && runs.spin.turnedBeforeLanding < .05 && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail,
     'a spin of his own takes the turn back out and lands as his own: ' + text);
+  assert.ok(runs.lateSpin.turns === 1 && runs.lateSpin.spin > 1 && runs.lateSpin.landed && !runs.lateSpin.landed.bail && !runs.lateSpin.bail,
+    'a spin of his own made late in the air lands as his own: ' + text);
   assert.ok(runs.drift.turns === 0 && runs.drift.landed && !runs.drift.bail, 'an air drifting along the coping is left to the engine: ' + text);
   return runs;
 }

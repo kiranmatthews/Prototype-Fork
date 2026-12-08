@@ -224,6 +224,8 @@ export class BoneManRuntime {
     this.airTurn = new AirTurn(this.player, this.spine);
     this.spine.onFly = () => this.airTurn.flyBegan();
     this.airAttitude = new AirAttitude(this.player, () => this.level); this.airAttitude.install();
+    // (after the line-up's hook: the turn's runs last before the engine's facing)
+    this.airTurn.install();
     this.clamber = new BoxClambers(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
