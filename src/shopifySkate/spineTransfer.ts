@@ -37,8 +37,9 @@ const CARRY_LEVEL = {byLanding: .8, least: .18, most: .3};
 /** Seconds after leaving a lip in which its coping's rail does not catch the
  * board: Shopify's copings are grindable rails, the lab's are not. */
 const RAIL_GRACE = .35;
-/** The fastest he is sent out over a lip (his metres a second). */
-const EXIT_FASTEST = 9;
+/** The fastest he is sent out over a lip onto lower ground, and the slowest
+ * (his metres a second): it carries him to the ground the search checked. */
+const EXIT_FASTEST = 9, EXIT_SLOWEST = 2;
 
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 const smooth = (s: number) => s * s * (3 - 2 * s);
@@ -58,7 +59,7 @@ interface Crossing {
   /** The wall he left: the vert camera keeps framing him on it until he lands. */
   from: THREE.Vector3;
 }
-interface Exit { rim: Rim; out: THREE.Vector3; landingY: number; distance: number }
+interface Exit { rim: Rim; out: THREE.Vector3; landingY: number; distance: number; deck: boolean }
 
 /** The Side Pipe Lab's move over a lip, for BoneMan in Shopify's parks.
  *
@@ -91,6 +92,8 @@ export class SpineTransfers {
   private hangPaths: THREE.Vector3[][] = [];
   private crossing: Crossing | null = null;
   private exit: Exit | null = null;
+  /** The engine's carry out over the lip under way, the way it flies, until he lands. */
+  private carry: THREE.Vector3 | null = null;
   /** A release made on the way up before he was high enough: it goes as soon as he is. */
   private pending = false;
   private railGrace = 0;
@@ -119,14 +122,20 @@ export class SpineTransfers {
     for (const mesh of level.groundMeshes) for (const path of (mesh.userData.vertCopings ?? []) as THREE.Vector3[][]) seen.add(path);
     this.hangPaths = [...seen];
     this.level = level;
-    this.crossing = this.exit = null;
+    this.crossing = this.exit = this.carry = null;
     this.pending = false;
     this.railGrace = 0;
   }
 
+  /** Told as a crossing or the exit's carry sets off: from inside the engine's step on the release. */
+  onFly: (() => void) | null = null;
+
   /** The vert release over a lip reaches the fork before the engine's own. */
   install(): void {
     const p = this.player as any, own = p.tryAdjacentSpineTransfer.bind(p);
+    // The stick that aimed a release taken spins nothing until it is let go once, as the engine's own
+    // stick aiming an exit out of a side-on pipe does: over the lip on screen is often mostly sideways.
+    const latch = (): void => { const x = p.rawInput?.moveX ?? 0; if (Math.abs(x) > .3) p.sideOnSpinLatch = Math.sign(x); };
     p.tryAdjacentSpineTransfer = (level: Level): boolean => {
       // (an authored halfpipe is the engine's own)
       if (p.hangPipe) return own(level);
@@ -138,8 +147,13 @@ export class SpineTransfers {
       // Made on the way up before he is high enough, it waits for him; made
       // falling back past it, it is spent. Either way it never falls through to
       // the engine's own, which lands him on the top of a spine.
-      if (p.pos.y < rim.y - UNDER) { this.pending = p.vVel > 0; this.last = this.pending ? 'waiting' : 'too low'; return true; }
+      if (p.pos.y < rim.y - UNDER) {
+        this.pending = p.vVel > 0; this.last = this.pending ? 'waiting' : 'too low';
+        if (this.pending) latch();
+        return true;
+      }
       this.decide(rim);
+      if (this.crossing || this.exit || this.carry) latch();
       return true;
     };
     const smack = p.railLandSmack;
@@ -251,40 +265,53 @@ export class SpineTransfers {
     p.emitSparks?.(8, 0xa0e8ff, 2);
     this.count++;
     this.last = eased ? 'spine' : 'spine at speed';
+    this.onFly?.();
   }
 
-  /** This tick's planar velocity across the spine: the engine moves him along it in the air. */
+  /** This tick's planar velocity across the spine: the engine moves him along it in the air. His drift
+   * along the coping goes on from what it was and is let out by the time he is across, all of it still
+   * covered (1 + 2s - 3s^2 of it, s the share of the crossing gone): left on to the landing, it was all of
+   * his travel once he was across, and swung the way he moved from the far wall onto the coping. */
   private steer(crossing: Crossing, t: number): void {
     const p = this.player as any;
     const s = Math.min(1, Math.max(0, t) / crossing.time);
     const speed = s >= 1 ? 0 : crossing.eased ? crossing.distance / crossing.time * 6 * s * (1 - s) : crossing.distance / crossing.time;
-    const hx = crossing.across.x * speed + crossing.drift.x, hz = crossing.across.z * speed + crossing.drift.z, h = Math.hypot(hx, hz);
+    const keep = s >= 1 ? 0 : 1 + 2 * s - 3 * s * s;
+    const hx = crossing.across.x * speed + crossing.drift.x * keep, hz = crossing.across.z * speed + crossing.drift.z * keep, h = Math.hypot(hx, hz);
     if (h > 1e-4) { p.axisF.set(hx / h, 0, hz / h); p.axisL.set(p.axisF.z, 0, -p.axisF.x); }
     p.speed = h;
   }
 
-  /** The ground beyond a lip with no spine behind it: a deck at the coping's
-   * height, as the engine finds one, or lower ground further out. */
-  private beyond(rim: Rim, out: THREE.Vector3): {y: number; distance: number} | null {
+  /** Ground to land on `reach` out over a lip (his metres), or null: the
+   * first surface down there, standable, not a hazard, not much over the
+   * coping and not the bed of the sea (Shopify's own rule for ground to
+   * stand on). */
+  private groundAt(rim: Rim, out: THREE.Vector3, reach: number): number | null {
     const level = this.level, p = this.player as any;
     if (!level) return null;
-    const center = new THREE.Vector3(rim.x, rim.y, rim.z);
-    const deck = level.meshCopings?.landingBeyond(center, out, p.pos.y) ?? null;
-    if (deck !== null) return {y: deck, distance: 1.2};
     const killY = (level as any).killY ?? -Infinity;
+    this.probe.set(rim.x + out.x * reach, Math.max(rim.y, p.pos.y) + 2.5, rim.z + out.z * reach);
+    this.ray.set(this.probe, DOWN);
+    this.ray.far = this.probe.y - (rim.y - BEYOND.deepest);
+    const hit = this.ray.intersectObjects(level.parkSurfaces?.nearby(this.probe.x, this.probe.z) ?? level.groundMeshes, false)[0];
+    if (!hit?.face) return null;
+    const data = hit.object.userData, sea = this.sea(hit.point.x, hit.point.z);
+    if (data.lethal || data.outOfBounds || hit.point.y > rim.y + BEYOND.rise || hit.point.y < killY + 1) return null;
+    if (sea !== null && hit.point.y < sea) return null;
+    const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    return normal.y < BEYOND.steepest ? null : hit.point.y;
+  }
+
+  /** The ground beyond a lip with no spine behind it: a deck at the coping's
+   * height, as the engine finds one, or lower ground further out. */
+  private beyond(rim: Rim, out: THREE.Vector3): {y: number; distance: number; deck: boolean} | null {
+    const level = this.level, p = this.player as any;
+    if (!level) return null;
+    const deck = level.meshCopings?.landingBeyond(new THREE.Vector3(rim.x, rim.y, rim.z), out, p.pos.y) ?? null;
+    if (deck !== null) return {y: deck, distance: 1.2, deck: true};
     for (const reach of BEYOND.reach) {
-      this.probe.set(rim.x + out.x * reach, Math.max(rim.y, p.pos.y) + 2.5, rim.z + out.z * reach);
-      this.ray.set(this.probe, DOWN);
-      this.ray.far = this.probe.y - (rim.y - BEYOND.deepest);
-      const hit = this.ray.intersectObjects(level.parkSurfaces?.nearby(this.probe.x, this.probe.z) ?? level.groundMeshes, false)[0];
-      if (!hit?.face) continue;
-      const data = hit.object.userData, sea = this.sea(hit.point.x, hit.point.z);
-      if (data.lethal || data.outOfBounds || hit.point.y > rim.y + BEYOND.rise || hit.point.y < killY + 1) continue;
-      // (not the bed of the sea: Shopify's own rule for ground to stand on)
-      if (sea !== null && hit.point.y < sea) continue;
-      const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-      if (normal.y < BEYOND.steepest) continue;
-      return {y: hit.point.y, distance: reach};
+      const y = this.groundAt(rim, out, reach);
+      if (y !== null) return {y, distance: reach, deck: false};
     }
     return null;
   }
@@ -294,7 +321,7 @@ export class SpineTransfers {
     const out = new THREE.Vector3(-rim.nx, 0, -rim.nz);
     const landing = this.beyond(rim, out);
     if (!landing) { this.last = 'nowhere beyond'; return; }
-    this.exit = {rim, out, landingY: landing.y, distance: landing.distance};
+    this.exit = {rim, out, landingY: landing.y, distance: landing.distance, deck: landing.deck};
     this.last = 'exit armed';
     this.stepExit();
   }
@@ -311,9 +338,20 @@ export class SpineTransfers {
       return;
     }
     const g = TUNING.pipeAirGravity;
-    const due = (p.vVel + Math.sqrt(Math.max(0, p.vVel * p.vVel + 2 * g * (p.pos.y - exit.landingY)))) / g;
+    const due = Math.max(.05, (p.vVel + Math.sqrt(Math.max(0, p.vVel * p.vVel + 2 * g * (p.pos.y - exit.landingY)))) / g);
     const toCoping = Math.max(0, (exit.rim.x - p.pos.x) * exit.out.x + (exit.rim.z - p.pos.z) * exit.out.z);
-    const speed = THREE.MathUtils.clamp((toCoping + exit.distance) / Math.max(due, .05), TUNING.vertDrift, EXIT_FASTEST);
+    let speed = TUNING.vertDrift;
+    if (!exit.deck) {
+      // Onto lower ground: at the speed that comes down on the ground the search found, or
+      // slow enough to clear the lip, and only where the ground it comes down on is ground too.
+      speed = (toCoping + exit.distance) / due;
+      if (speed > EXIT_FASTEST) { this.exit = null; this.last = 'too far'; return; }
+      if (speed < EXIT_SLOWEST) {
+        speed = EXIT_SLOWEST;
+        const reach = speed * due - toCoping, y = this.groundAt(exit.rim, exit.out, reach);
+        if (y === null || Math.abs(y - exit.landingY) > 1.5) { this.exit = null; this.last = 'nowhere to land'; return; }
+      }
+    }
     p.vertAir = false; p.pipeHang = false; p.hangPipe = null; p.lockedCoping = null; p.parkWallGlue = false; p.vertLatVel = 0;
     p.vertGravT = TUNING.vertGravityBlend;
     p.airFromSkate = true; p.airGrav = 'board'; p.floatAir = true; p.airMomentum = true;
@@ -326,9 +364,11 @@ export class SpineTransfers {
     p.carryLevelFrom = p.landingAlignPose; p.carryLevelT = 0;
     sfx.play('woosh2', .5);
     this.railGrace = RAIL_GRACE;
+    this.carry = exit.out.clone();
     this.exit = null;
     this.exits++;
     this.last = 'exit';
+    this.onFly?.();
   }
 
   /** Run before the engine's step: the crossing's velocity for this tick, an armed exit, the rail's grace. */
@@ -340,6 +380,7 @@ export class SpineTransfers {
       if (!rim || rim.ended || p.vVel <= 0) { this.pending = false; if (this.last === 'waiting') this.last = 'too early'; }
       else if (p.pos.y >= rim.y - UNDER) { this.pending = false; this.decide(rim); }
     }
+    if (this.carry && (p.grounded || p.isBailing || p.state !== 'air' || p.vertAir)) this.carry = null;
     const crossing = this.crossing;
     if (crossing) {
       if (!p.vertAir || p.grounded || p.isBailing || p.state !== 'air') this.crossing = null;
@@ -353,8 +394,17 @@ export class SpineTransfers {
    * camera, which takes that normal for its up, swung round in the air. */
   get crossingNormal(): THREE.Vector3 | null { return this.crossing ? this.crossing.from : null; }
 
-  /** A crossing or an exit is under way, armed or waiting. */
-  get busy(): boolean { return this.crossing !== null || this.exit !== null || this.pending; }
+  /** The way he lands riding, once a crossing is under way or an exit armed, until he lands: down the far
+   * wall into the far bowl (his drift along the coping is let out by then), or out over the lip. */
+  get heading(): {x: number; z: number} | null {
+    return this.crossing ? this.crossing.across : this.exit ? this.exit.out : this.carry;
+  }
+
+  /** A crossing or the exit's carry is under way: it sets his travel itself. */
+  get steering(): boolean { return this.crossing !== null || this.carry !== null; }
+
+  /** Seconds until the crossing under way lands on the far wall. */
+  get landsIn(): number | null { return this.crossing ? Math.max(0, this.crossing.time - this.crossing.t) : null; }
 
   /** Nothing is drawn by the fork: the engine draws the turn. */
   present(_alpha = 0): void {}

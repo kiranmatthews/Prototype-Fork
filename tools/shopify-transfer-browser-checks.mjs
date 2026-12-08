@@ -62,10 +62,14 @@ export async function checkShopifySpineTransfer(page) {
       ride([S.x + ix * S.back, S.y ?? 7, S.z + iz * S.back], [-ix, 0, -iz], pace);
       // A trick's score waits in the running combo until the combo is banked.
       const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine.count, exits = n.spine.exits, points = scored();
-      let pressed = false, aired = 0, landed = null, most = 0, last = '';
+      const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      // His drawn heading against the way he lands riding (down the far wall, or out over the lip), and the
+      // rig's own turn tick by tick from the release to the landing.
+      let pressed = false, aired = 0, landed = null, most = 0, last = '', stance = null, faced = null, aim = null, rig = null, turns = [];
       for (let i = 0; i < 420; i++) {
         const air = p.vertAir && !p.grounded;
         if (air) aired++;
+        if (air && aired === 1) stance = p.stance;
         const now = !pressed && how !== 'none' && air && (when === 'lip' ? aired === 3 : when === 'top' ? p.vVel < 1.5 : p.vVel < -2);
         if (now) {
           pressed = true;
@@ -81,12 +85,21 @@ export async function checkShopifySpineTransfer(page) {
         tick();
         if (pressed && !landed) most = Math.max(most, Math.hypot(p.pos.x - before.x, p.pos.z - before.z) * R);
         if (n.spine.last) last = n.spine.last;
+        const h = n.spine.heading;
+        if (pressed && h) aim = Math.atan2(h.x, h.z) - Math.PI;
+        if (pressed && aired && !landed) {
+          if (rig !== null) turns.push(wrap(p.bodyGroup.rotation.y - rig));
+          rig = p.bodyGroup.rotation.y;
+          if (!p.grounded && aim !== null) faced = +Math.abs(wrap(p.visualYaw - aim)).toFixed(2);
+        }
         if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
         if (landed) break;
       }
       for (let i = 0; i < 30; i++) tick();
       return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3),
-        landed, out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
+        landed, stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
+        wobble: +(turns.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(turns.reduce((a, t) => a + t, 0))).toFixed(2),
+        sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
     };
     const {long, short} = spines;
     return {
@@ -138,13 +151,14 @@ export async function checkShopifyAirTurn(page) {
         ride(foot, Q.heading, 16);
       }
       const count = n.airTurn.count;
-      let aired = 0, launchYaw = null, launchStance = null, last = null, landed = null, after = null;
+      let aired = 0, launchYaw = null, launchStance = null, last = null, landed = null, after = null, grabbing = 0, spin = 0;
       for (let i = 0; i < 400; i++) {
         const air = p.vertAir && !p.grounded;
         if (air && !aired) { launchYaw = p.visualYaw; launchStance = p.stance; if (hold === 'grab') input.grabPressed = true; }
         if (air) aired++;
         if (aired && !landed) { input.grabHeld = hold === 'grab'; input.moveX = hold === 'spin' && aired > 10 && aired < 32 ? 1 : 0; }
         tick();
+        if (aired && !p.grounded) { if (p.grabbing) grabbing++; spin = Math.max(spin, Math.abs(p.grabSpinAngle)); }
         if (aired && !p.grounded) last = {yaw: p.visualYaw, turned: n.airTurn.angle, stance: p.stance,
           // facing down the wall: the drawn heading for travel into the bowl
           off: Math.abs(Math.atan2(Math.sin(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI), Math.cos(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI)))};
@@ -157,7 +171,8 @@ export async function checkShopifyAirTurn(page) {
       after = {drift: Math.abs(Math.atan2(Math.sin(p.visualYaw - settled), Math.cos(p.visualYaw - settled)))};
       for (let i = 0; i < 20; i++) tick();
       return {turns: n.airTurn.count - count, turnedBeforeLanding: +(last?.turned ?? 0).toFixed(2), offDownWall: last ? +last.off.toFixed(2) : null,
-        stanceKept: landed ? landed.stance === launchStance : null, settleAfter: +after.drift.toFixed(3), landed, bail: p.isBailing, board: n.boarding};
+        stanceKept: landed ? landed.stance === launchStance : null, settleAfter: +after.drift.toFixed(3), grabbing, spin: +spin.toFixed(2),
+        landed, bail: p.isBailing, board: n.boarding};
     };
     return {plain: vert('none'), grab: vert('grab'), spin: vert('spin'), drift: vert('none', 15)};
   }, [QUARTER, SPINES.long]);
@@ -168,7 +183,9 @@ export async function checkShopifyAirTurn(page) {
     assert.ok(run.landed && !run.landed.bail && !run.bail && run.board && run.stanceKept, `${name}: he lands facing down the wall, nothing relabelled, clean: ${text}`);
     assert.ok(run.settleAfter < .1, `${name}: he does not swing round on the wall after landing: ${text}`);
   }
-  assert.ok(runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail, 'a spin of his own takes the turn over and lands: ' + text);
+  assert.ok(runs.grab.grabbing > 10, 'the grab he asks for is his through the turned air: ' + text);
+  assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && runs.spin.turnedBeforeLanding < .05 && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail,
+    'a spin of his own takes the turn back out and lands as his own: ' + text);
   assert.ok(runs.drift.turns === 0 && runs.drift.landed && !runs.drift.bail, 'an air drifting along the coping is left to the engine: ' + text);
   return runs;
 }

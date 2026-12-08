@@ -45,14 +45,24 @@ const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.
 /** L2 brakes the board as Circle does. The engine brakes a board on the
  * ground while Grab is held; L2 is its inventory button, which BoneMan has
  * no use for here. It is handed the engine as Grab for the step only while
- * he rolls on the ground, so it never starts a grab in the air. Returns
- * whether it was, for the caller to let go after the step. */
+ * he rolls on the ground, and the engine's grab is held off for that step:
+ * the step he rolls off a lip or a kicker in, or loses the ground at a seam,
+ * still has it, and with the stick held it started a grab, scored, that a
+ * seam's touchdown the next tick bailed. Returns whether it was handed, for
+ * the caller to let go after the step with `releaseBoardBrake`. */
 function boardBrake(player: unknown, input: Input): boolean {
   const p = player as any;
   if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return false;
   if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing) return false;
   input.grabHeld = true;
+  p.grabBlockedUntilRelease = true;
   return true;
+}
+/** Let go of the brake handed for a step: Grab itself was not held, which
+ * the engine reads as letting go of any hold on its grab. */
+function releaseBoardBrake(player: unknown, input: Input): void {
+  input.grabHeld = false;
+  (player as any).grabBlockedUntilRelease = false;
 }
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
 // actual transition assets, not their adjacent handrails, fences or boosters.
@@ -211,7 +221,8 @@ export class BoneManRuntime {
     this.slideBack = new GrindSlideBack(this.player);
     this.rollBack = new WallRollBack(this.player);
     this.railHops = new RailHops(this.player);
-    this.airTurn = new AirTurn(this.player, () => this.spine.busy);
+    this.airTurn = new AirTurn(this.player, this.spine);
+    this.spine.onFly = () => this.airTurn.flyBegan();
     this.airAttitude = new AirAttitude(this.player, () => this.level); this.airAttitude.install();
     this.clamber = new BoxClambers(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
@@ -514,10 +525,11 @@ export class BoneManRuntime {
       this.railHops.beforeStep();
       const l2Brake=boardBrake(this.player,input);
       this.airTurn.beforeStep(input);
-      this.clamber.beforeStep(input,this.level);
+      this.clamber.beforeStep(input,this.level,this.walkFrame.forward);
       this.player.step(CONST.fixedStep,input,this.level);
-      this.clamber.afterStep(input);
-      if(l2Brake)input.grabHeld=false;
+      this.airTurn.afterStep();
+      this.clamber.afterStep(input,this.walkFrame.forward);
+      if(l2Brake)releaseBoardBrake(this.player,input);
       this.railHops.afterStep();
       this.rollBack.afterStep();
       this.slideBack.afterStep();

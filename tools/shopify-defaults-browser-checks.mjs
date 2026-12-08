@@ -61,8 +61,8 @@ const FLAT = {x: 125.324, y: 7.05, z: 14.6, yawDeg: 67.5};
 
 /** L2 brakes BoneMan's board as Circle does: the pad's L2 reaches his
  * controls, and rolling on the plaza he is braked to a stop where he would
- * otherwise coast on; in the air it starts no grab. Stepped at the park's
- * fixed step. */
+ * otherwise coast on. Held with the stick into an ollie, or as the ground
+ * falls away under him, it starts no grab. Stepped at the park's fixed step. */
 export async function checkShopifyBoardBrake(page) {
   await page.evaluate(() => {
     __testPads = [null, {id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', index: 1, connected: true, mapping: 'standard',
@@ -88,27 +88,49 @@ export async function checkShopifyBoardBrake(page) {
       p.groundHit = p.queryGround(level, 0, 0, at.y + 1.3 * K); if (p.groundHit) { p.pos.y = p.groundHit.y; p.rideNormal.copy(p.groundHit.normal); }
       p.prevPos.copy(p.pos); p.resetRenderInterpolation(); p.skateMountT = -1; p.sidePose = p.deckPose = p.skatePose = 1; tick();
     };
+    // Every grab the engine starts, counted on every tick.
+    let grabs = 0;
+    const startGrab = p.startGrab;
+    p.startGrab = function (...args) { grabs++; return startGrab.apply(this, args); };
+    // (one call of tick() is one host step of Shopify's park)
     const ride = l2 => {
       roll(6);
       input.inventoryHeld = l2;
       let stopped = null;
-      for (let i = 0; i < 150; i++) { tick(); if (stopped === null && Math.abs(p.speed) * R < .05) stopped = +(i / 60).toFixed(2); }
+      for (let i = 1; i <= 200; i++) { tick(); if (stopped === null && Math.abs(p.speed) * R < .05) stopped = +(i * host.fixedStep).toFixed(2); }
       input.inventoryHeld = false;
       const out = {speed: +(Math.abs(p.speed) * R).toFixed(2), stopped, board: n.boarding, grabbing: !!p.grabbing};
       for (let i = 0; i < 30; i++) tick();
       return out;
     };
     const coast = ride(false), braked = ride(true);
-    // An ollie with L2 held: no grab in the air.
-    roll(6); input.inventoryHeld = true; input.jumpHeld = true; tick(); input.jumpHeld = false; input.jumpReleased = true; tick();
-    let grabbed = false, aired = false;
-    for (let i = 0; i < 60; i++) { tick(); if (!p.grounded) { aired = true; grabbed ||= !!p.grabbing; } }
-    input.inventoryHeld = false; for (let i = 0; i < 30; i++) tick();
-    return {coast, braked, air: {aired, grabbed}};
+    // An ollie with L2 and the stick held through the run-up, the pop and the air: no grab.
+    roll(6); input.inventoryHeld = true; input.moveY = 1;
+    for (let i = 0; i < 4; i++) tick();
+    const before = grabs;
+    input.jumpHeld = true; input.jumpPressed = true; tick(); tick(); input.jumpHeld = false; input.jumpReleased = true; tick();
+    let aired = false;
+    for (let i = 0; i < 60; i++) { aired ||= !p.grounded; tick(); }
+    const ollie = {aired, grabs: grabs - before, bail: p.isBailing};
+    Object.assign(input, {inventoryHeld: false, moveY: 0}); for (let i = 0; i < 30; i++) tick();
+    // Rolling off an edge with L2 and the stick held: the ground falls away
+    // under him in the step L2 brakes him in, and that step starts no grab.
+    roll(6); input.inventoryHeld = true; input.moveY = 1; input.moveX = .8;
+    for (let i = 0; i < 4; i++) tick();
+    const offBefore = grabs;
+    p.pos.y += 2 * K; p.prevPos.y += 2 * K; p.resetRenderInterpolation();
+    tick();
+    let off = !p.grounded;
+    for (let i = 0; i < 40; i++) { tick(); off ||= !p.grounded; }
+    const rollOff = {aired: off, grabs: grabs - offBefore, bail: p.isBailing};
+    Object.assign(input, {inventoryHeld: false, moveY: 0, moveX: 0}); for (let i = 0; i < 30; i++) tick();
+    p.startGrab = startGrab;
+    return {coast, braked, ollie, rollOff};
   }, FLAT);
   const text = JSON.stringify(runs);
   assert.ok(runs.coast.speed > 3 && runs.coast.stopped === null, 'left alone on the board he coasts on: ' + text);
-  assert.ok(runs.braked.stopped !== null && runs.braked.stopped < 2.5, 'with L2 held he is braked to a stop: ' + text);
-  assert.ok(!runs.air.grabbed, 'L2 held into an ollie starts no grab: ' + text);
+  assert.ok(runs.braked.stopped !== null && runs.braked.stopped < 1.5, 'with L2 held he is braked to a stop within a second and a half: ' + text);
+  assert.ok(runs.ollie.aired && runs.ollie.grabs === 0, 'L2 and the stick held into an ollie start no grab: ' + text);
+  assert.ok(runs.rollOff.aired && runs.rollOff.grabs === 0 && !runs.rollOff.bail, 'rolling off an edge with L2 and the stick held starts no grab: ' + text);
   return runs;
 }

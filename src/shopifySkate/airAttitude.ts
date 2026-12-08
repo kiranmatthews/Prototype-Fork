@@ -57,6 +57,8 @@ export class AirAttitude {
   private readonly ray = new THREE.Raycaster();
   private readonly lie = new THREE.Quaternion();
   private flying = false;
+  /** The engine's snap count when this air began: a respawn changes it. */
+  private snap = -1;
   private landsIn = Infinity;
   private plotIn = 0;
   private airTime = 0;
@@ -87,14 +89,15 @@ export class AirAttitude {
 
   private before(): void {
     const p = this.player as any;
-    if (!this.flying) return;
-    if (p.grounded && p.state !== 'air') {
-      // Touchdown: the engine eases on from the board flush with the ground, not from upright.
-      this.lastLandingError = this.up.angleTo(p.rideNormal ?? UP);
-      p.landingAlignPose = 1;
-      p.alignNormal.copy(this.up);
-      this.flying = false;
-    } else if (!this.ours()) this.flying = false;
+    if (!this.flying || this.ours()) return;
+    this.flying = false;
+    // (a respawn starts him afresh: nothing of this air carries over)
+    if (p.renderSnapVersion !== this.snap || p.isBailing) return;
+    // Touchdown, or a grind, a wallride or a hang taking the air over: the
+    // engine eases on from the board as it is, not from upright.
+    if (p.grounded) this.lastLandingError = this.up.angleTo(p.rideNormal ?? UP);
+    p.landingAlignPose = 1;
+    p.alignNormal.copy(this.up);
   }
 
   /** Where the flight comes down: the time to it and the surface's up, or no landing within the horizon. */
@@ -157,7 +160,10 @@ export class AirAttitude {
       this.lie.setFromUnitVectors(UP, p.alignNormal);
       this.up.copy(UP).applyQuaternion(this.turn.identity().slerp(this.lie, Math.min(1, Math.max(0, p.alignPose ?? 0))));
       this.flying = true; this.airTime = 0; this.plotIn = 0; this.landsIn = Infinity; this.count++;
+      this.snap = p.renderSnapVersion;
     }
+    // (the engine re-poses without time passing: the board stays as it is)
+    if (!(dt > 0)) { p.alignNormal.copy(this.up); p.alignPose = 1; return; }
     this.airTime += dt;
     const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z, travel = Math.hypot(vx, vz);
     if (travel > 1e-5) this.heading.set(vx / travel, 0, vz / travel);
@@ -168,7 +174,7 @@ export class AirAttitude {
     if (landing && this.landsIn <= LINE_UP.late) {
       // The last of the air: flush with the landing at one steady rate.
       this.target.copy(this.landing);
-      step = Math.min(this.up.angleTo(this.target) * dt / Math.max(this.landsIn - FLUSH_BEFORE, dt), FASTEST * dt);
+      step = Math.min(this.up.angleTo(this.target) * dt / Math.max(this.landsIn - FLUSH_BEFORE, dt, 1e-3), FASTEST * dt);
     } else {
       // Lined up with the flight: nose up as he rises, down as he falls.
       const speed = travel / CONST.fixedStep;
