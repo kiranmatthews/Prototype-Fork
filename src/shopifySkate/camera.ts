@@ -51,8 +51,10 @@ export class ParkCamera {
     this.look.reset(); this.drag.set(0,0);
   }
 
-  /** `subject` and `level` are in rider space; `target` is the host's camera. */
-  draw(target:PerspectiveCamera, dt:number, subject:Vector3, p:Player, level:Level, input:Input) {
+  /** `subject` and `level` are in rider space; `target` is the host's camera.
+   * `vertNormal`, when given, is the wall the vert frame keeps in place of his
+   * own (a spine crossing keeps the wall he left until he lands). */
+  draw(target:PerspectiveCamera, dt:number, subject:Vector3, p:Player, level:Level, input:Input, vertNormal?:Vector3|null) {
     const snap = this.snap !== p.renderSnapVersion;
     this.snap = p.renderSnapVersion;
     const wanted = p.parkVertCameraWeight;
@@ -68,7 +70,7 @@ export class ParkCamera {
       // to show the landing. Advance the wall swing slightly during that air.
       const swingStep = p.vertAir && !p.grounded ? dt * 1.12 : dt;
       this.rig.update(this.lens,{position:subject,heading:p.skateCameraHeading,up:p.skateCameraUp,
-        vertAir:p.vertAir,vertNormal:p.vertNormal,verticalSpeed:p.vVel,speed:p.cameraSkateSpeed,
+        vertAir:p.vertAir,vertNormal:vertNormal??p.vertNormal,verticalSpeed:p.vVel,speed:p.cameraSkateSpeed,
         grounded:p.skateCameraSupported,bailing:p.skateCameraBailing},swingStep,!this.trackingBoard,
         this.swing>0 ? level.parkSurfaces?.nearby(subject.x,subject.z,30) ?? level.groundMeshes : []);
     }

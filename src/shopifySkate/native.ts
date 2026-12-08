@@ -31,7 +31,9 @@ import {SpineTransfers} from './spineTransfer';
 import {settleBoardLanding} from './landingAssist';
 import {GrindSlideBack} from './grindSlideBack';
 import {standRailsFree, RailHops} from './railBars';
-import {AutoGrabs} from './autoGrab';
+import {AirTurn} from './airTurn';
+import {AirAttitude} from './airAttitude';
+import {BoxClambers} from './boxClamber';
 import {WallRollBack} from './wallRollBack';
 import {BoardSparks} from './boardSparks';
 
@@ -42,6 +44,28 @@ const worldPoint = (p: {x:number;y:number;z:number}) => new THREE.Vector3(p.x,p.
 const riderPoint = (p: {x:number;y:number;z:number}) => worldPoint(p).multiplyScalar(PARK_SCALE);
 interface ImportedCollider {collider:any;mesh:THREE.Mesh;moving:boolean;parts:THREE.Mesh[]}
 const railKey = (points: THREE.Vector3[]) => points.map(p=>p.toArray().map(n=>n.toFixed(3)).join(',')).join(';');
+/** L2 brakes the board as Circle does. The engine brakes a board on the
+ * ground while Grab is held; L2 is its inventory button, which BoneMan has
+ * no use for here. It is handed the engine as Grab for the step only while
+ * he rolls on the ground, and the engine's grab is held off for that step:
+ * the step he rolls off a lip or a kicker in, or loses the ground at a seam,
+ * still has it, and with the stick held it started a grab, scored, that a
+ * seam's touchdown the next tick bailed. Returns whether it was handed, for
+ * the caller to let go after the step with `releaseBoardBrake`. */
+function boardBrake(player: unknown, input: Input): boolean {
+  const p = player as any;
+  if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return false;
+  if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing) return false;
+  input.grabHeld = true;
+  p.grabBlockedUntilRelease = true;
+  return true;
+}
+/** Let go of the brake handed for a step: Grab itself was not held, which
+ * the engine reads as letting go of any hold on its grab. */
+function releaseBoardBrake(player: unknown, input: Input): void {
+  input.grabHeld = false;
+  (player as any).grabBlockedUntilRelease = false;
+}
 // Older Shopify meshes predate the __SURFACE authoring tag. These are the
 // actual transition assets, not their adjacent handrails, fences or boosters.
 const legacyTransition = /^(?:PoolTransition|plaza pool|docks_pool|(?:dock|spiral|logistics|mall_roof|server_torus|toilet|server_roof)_bowl|receipt_side_ramp|wavy_ramp)(?:\.\d+)?$/i;
@@ -152,8 +176,12 @@ export class BoneManRuntime {
   readonly rollBack: WallRollBack;
   /** Shopify's freestanding rails gone over hand to them, its handrails too (`RailHops`). */
   readonly railHops: RailHops;
-  /** Shopify's grab, by itself, in a long vert air left alone (`AutoGrabs`). */
-  readonly autoGrab: AutoGrabs;
+  /** Shopify's half turn through a vert air, so he comes down facing down the wall (`AirTurn`). */
+  readonly airTurn: AirTurn;
+  /** Shopify's line-up through a board air, flush with the landing (`AirAttitude`). */
+  readonly airAttitude: AirAttitude;
+  /** On foot, up blocks, boxes and platforms too low to catch and too high to step (`BoxClambers`). */
+  readonly clamber: BoxClambers;
   /** His board, for Shopify's grind sparks, wire arcs and board trail (`BoardSparks`). */
   readonly boardSparks: BoardSparks;
   private readonly lens=new THREE.PerspectiveCamera();
@@ -203,7 +231,12 @@ export class BoneManRuntime {
     this.slideBack = new GrindSlideBack(this.player);
     this.rollBack = new WallRollBack(this.player);
     this.railHops = new RailHops(this.player);
-    this.autoGrab = new AutoGrabs(this.player);
+    this.airTurn = new AirTurn(this.player, this.spine);
+    this.spine.onFly = () => this.airTurn.flyBegan();
+    this.airAttitude = new AirAttitude(this.player, () => this.level); this.airAttitude.install();
+    // (after the line-up's hook: the turn's runs last before the engine's facing)
+    this.airTurn.install();
+    this.clamber = new BoxClambers(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);
     this.animation = createCharacterAnimationRuntime(this.player,document);
@@ -345,7 +378,10 @@ export class BoneManRuntime {
       for(const fruit of this.level.pickups)this.sourceVisual.add(fruit.mesh);
     }
     this.sourceRailVersion=this.host.rails().length+':'+this.host.copings().length;
-    this.spine.load(copingSources,this.level);
+    this.spine.load(copingSources,this.level,(x,z)=>{
+      const sea=this.host.sea?.(x*RIDER_SCALE,-z*RIDER_SCALE);
+      return sea===null||sea===undefined?null:sea*PARK_SCALE;
+    });
   }
 
   /** Put him in the park where Shopify's rider is, or at a placement, and
@@ -404,7 +440,8 @@ export class BoneManRuntime {
       const fruit=this.level.pickups[i];if(fruit){fruit.alive=false;fruit.mesh.visible=false;}
     }
     this.played=true;
-    this.autoGrab.restart();
+    // (whatever of the last run these carry over is let go, so a take starts from the same state)
+    this.spine.restart();this.airTurn.restart();this.airAttitude.restart();this.clamber.restart();
     // The bridge is the only consumer of these controller internals. The
     // movement equations, tricks, rigs and animations remain source-owned.
     const p=this.player as any;
@@ -611,9 +648,13 @@ export class BoneManRuntime {
       this.slideBack.beforeStep();
       this.rollBack.beforeStep(input);
       this.railHops.beforeStep();
-      this.autoGrab.beforeStep(input,CONST.fixedStep);
+      const l2Brake=boardBrake(this.player,input);
+      this.airTurn.beforeStep(input);
+      this.clamber.beforeStep(input,this.level,this.walkFrame.forward);
       this.player.step(CONST.fixedStep,input,this.level);
-      this.autoGrab.afterStep(input);
+      this.airTurn.afterStep();
+      this.clamber.afterStep(input,this.walkFrame.forward);
+      if(l2Brake)releaseBoardBrake(this.player,input);
       this.railHops.afterStep();
       this.rollBack.afterStep();
       this.slideBack.afterStep();
@@ -663,10 +704,12 @@ export class BoneManRuntime {
     ctrl.body.rotation=new Q(0,-Math.sin(half),0,Math.cos(half));
     ctrl.body.linearVelocity=new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
-    ctrl.movementState=p.state==='grind'?'Grinding':p.grounded?'Riding':'Airborne';
+    // (climbing a box is not an air: Shopify's camera would hold its aim at the floor he left)
+    const riding=p.grounded||this.clamber.active;
+    ctrl.movementState=p.state==='grind'?'Grinding':riding?'Riding':'Airborne';
     ctrl.spawnPending=false;ctrl.standingOff=this.player.parkBoardStanding;ctrl.standOffAtSpawn=false;
     ctrl.crouchHeld=p.charging;
-    ctrl.airTime=p.grounded || !advanced ? 0 : ctrl.airTime+this.host.fixedStep;
+    ctrl.airTime=riding || !advanced ? 0 : ctrl.airTime+this.host.fixedStep;
     ctrl.vertAir=p.vertAir;ctrl.copingHanging=p.lipStallT>0;
     ctrl.ridingLine=p.state==='grind'?this.convertedRails.find(value=>value.rail===p.grindRail)?.source??null:null;
     // Shopify sounds the board's pop and its landing from these counts. A
