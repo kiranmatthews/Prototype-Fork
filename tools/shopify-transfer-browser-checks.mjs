@@ -49,8 +49,10 @@ function installRig() {
  * at the plaza pool and at the spiral bowl, early or late in the air; with no
  * spine behind the lip it flies him out onto a deck at the coping's height, or
  * onto ground 10.7 m below. He travels there: no step moves him more than a
- * fifth of a metre. Without the combo nothing crosses: an air left alone and a
- * release with the stick at rest come back down the wall they left. */
+ * fifth of a metre. His heading comes round smoothly to the way he lands
+ * riding, down the far wall or out over the lip, and he lands so, his stance
+ * kept. Without the combo nothing crosses: an air left alone and a release
+ * with the stick at rest come back down the wall they left. */
 export async function checkShopifySpineTransfer(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
@@ -121,11 +123,14 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
       `${name}: he lands past the far coping and rides away into the far bowl on his board: ${text}`);
     assert.ok(run.most < .2, `${name}: he flies across, no step a teleport: ${text}`);
+    assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing down the far wall, his stance kept: ${text}`);
+    assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   for (const name of ['deck', 'drop']) {
     const run = runs[name];
     assert.ok(run.exits === 1 && run.transfers === 0, `${name}: with no spine behind the lip the combo takes him out over it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.3 && !run.landed.bail && !run.bail && run.board, `${name}: he lands beyond the lip on his board: ${text}`);
+    assert.ok(run.stanceKept && run.offBeforeLanding < .15, `${name}: he comes down facing out over the lip, his stance kept: ${text}`);
   }
   return runs;
 }

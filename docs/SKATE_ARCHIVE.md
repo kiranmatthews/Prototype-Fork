@@ -259,9 +259,13 @@ found as Shopify's skater finds one: a second coping 0.25 m to 1.5 m behind
 the lip, facing the other way. He flies across it for real, the coping's hold
 let go: an arc eased in and out, or at one steady speed when released late,
 that clears the spine and brings him down past the far coping onto the far
-wall. The engine's own drawing turns his board from the near wall through
+wall. His drift along the coping goes on from what it was and is let out by
+the time he is across, all of it still covered, so he lands riding down the
+far wall. The engine's own drawing turns his board from the near wall through
 wheels-down to the far one, finishing as he lands, and its transfer scores
-it; the vert camera keeps the wall he left until he lands. With no spine
+it; the vert camera keeps the wall he left until he lands. The stick that
+aimed the release, often sideways on screen, spins nothing until it is let
+go, as the engine's own stick aiming an exit out of a side-on pipe does. With no spine
 behind the lip he flies out over it onto what lies beyond, as the engine's
 side-on carry does: a deck at the coping's height, or lower ground up to 6 m
 out and out of the sea. With nowhere to go the release is spent and he comes
@@ -284,14 +288,18 @@ Shopify's rate, the shorter way round, to face down the wall; once he faces
 more down than up, his travel heading turns with him, so the landing is read
 as forward. The landing judge and the score never read the drawn heading: a
 grab held through it is untouched. Shopify aims the turn at the surface it
-will land on, so a crossing or an exit brings it back round to the way he
-flies over or out, at the same steady rate, done before the far wall or the
-ground; a spin of his own, a special grab or a flip takes it back out to the
-heading it began from, so a spin is his alone, scored and judged as it always
-was. Through the turn and its return the drawn heading is the turn's alone:
-the engine's easing toward his travel in the air (the coping re-seating him
-on the first ticks, the flight over a crossing) is taken back out after each
-step. Airs too short to finish it and airs drifting along the coping are left
+will land on, so a crossing or an exit brings his heading round to the way he
+lands riding, down the far wall or out over the lip, at the same steady rate
+(half as fast again for a crossing made too late for that), done before the
+far wall or the ground, and holds it there until he lands, whether or not he
+had begun to turn; a spin of his own, a special grab or a flip takes the turn
+back out to the heading it began from, so a spin is his alone, scored and
+judged as it always was. Through the turn and its return the drawn heading is
+the turn's alone: the engine eases it toward his travel in the air (the
+coping re-seating him on the first ticks, the flight over a crossing), and
+where that travel is known ahead the engine is handed the heading its easing
+turns onto the turn's, so the rig is drawn on it; otherwise the easing is
+taken back out after each step. Airs too short to finish it and airs drifting along the coping are left
 as they were (`src/shopifySkate/airTurn.ts`). In a board air off anything else Shopify
 plots its landing every 0.06 s, pitches the board with its flight (a share of
 the flight path's angle, at most 30 degrees), lines it up with the landing
@@ -463,9 +471,10 @@ The spine case leaves a vert air at the Beach plaza pool's spine alone and
 releases at it with the stick at rest, and neither crosses. It then makes the
 release with the stick over the lip on screen or up, early, at the top and
 late, across the plaza spine and the spiral bowl's short one; he lands past
-the far coping and rides away, no step moving him a fifth of a metre. At a
-lip with a deck behind it and one with the sand 10.7 m below, the release
-takes him out over the lip. The airturn case airs out of the dock corner
+the far coping and rides away, no step moving him a fifth of a metre, his
+heading come round smoothly to face down the far wall and his stance kept. At
+a lip with a deck behind it and one with the sand 10.7 m below, the release
+takes him out over the lip, facing out. The airturn case airs out of the dock corner
 quarter plain, with a grab and spinning, and up the plaza pool wall 15
 degrees off its fall line. The attitude case ollies on the plaza and throws
 him up off it and from 12.5 m over it. The brake case presses the pad's L2,
