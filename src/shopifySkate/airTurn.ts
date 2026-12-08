@@ -72,8 +72,10 @@ export interface SpineMove {
  * pointed along the turn's heading, as long as it was, so its easing leaves
  * the heading where the turn put it and the rig, the board and the skull are
  * drawn on it; how far he went is untouched for everything else that reads
- * it, and the travel is put back after the step. Airs too short to finish the
- * turn and airs drifting along the coping are left to the engine. */
+ * it, and the travel is put back after the step. The step he lands in is the
+ * engine's: it folds a spin into the heading there, and may relabel the
+ * landing. Airs too short to finish the turn and airs drifting along the
+ * coping are left to the engine. */
 export class AirTurn {
   /** Turned so far this air (radians), which way, the drawn heading it ends on and the one it began from. */
   private turned = 0;
@@ -94,6 +96,8 @@ export class AirTurn {
   private held: number | null = null;
   private stepping = false;
   private travel: {x: number; z: number} | null = null;
+  /** In the air as the step began: a step he lands in is the engine's (it folds a spin into the heading, and may relabel the landing). */
+  private flyingIn = false;
   /** Turns made, for the browser checks. */
   count = 0;
 
@@ -189,7 +193,7 @@ export class AirTurn {
    * last tick is pointed along the turn's heading, as long as it was. */
   private beforeFacing(): void {
     const p = this.player as any, held = this.held;
-    if (held === null || p.isBailing || p.loopRide || this.onAWall()) return;
+    if (held === null || p.isBailing || p.loopRide || this.onAWall() || this.flyingIn && p.grounded) return;
     p.visualYaw = held;
     const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z, length = Math.hypot(vx, vz);
     if (length < 1e-9) return;
@@ -204,6 +208,7 @@ export class AirTurn {
     const p = this.player as any, dt = CONST.fixedStep;
     this.held = null;
     this.stepping = true;
+    this.flyingIn = !p.grounded;
     const air = p.vertAir && p.pipeHang && !p.grounded && p.state === 'air' && p.freeSkate && p.airFromSkate && !p.isBailing;
     if (!air) {
       const airborne = !p.grounded && !p.isBailing && p.state === 'air';
@@ -305,7 +310,7 @@ export class AirTurn {
     if (this.travel) { p.prevPos.x = this.travel.x; p.prevPos.z = this.travel.z; this.travel = null; }
     this.held = null;
     this.stepping = false;
-    if (held === null || p.isBailing || p.loopRide || this.onAWall()) return;
+    if (held === null || p.isBailing || p.loopRide || this.onAWall() || this.flyingIn && p.grounded) return;
     if (p.state !== 'air' && !(p.grounded && p.state === 'ride')) return;
     p.visualYaw = held;
   }

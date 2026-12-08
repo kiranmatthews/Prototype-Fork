@@ -36,7 +36,9 @@ export async function checkShopifyClamber(page) {
       sim.teleported({x: S.at.x, y: S.at.y + host.bodyOffset, z: S.at.z, yawDeg: S.yawDeg});
       n.frame(input, 0); window.__presentShopifyCamera(draw, host.fixedStep);
       Object.assign(input, {moveX: 0, moveY: 0}); for (let i = 0; i < 40; i++) tick();
+      // (each push is judged on its own outcome, not the one before it)
       const floor = p.pos.y, count = n.clamber.count;
+      n.clamber.last = '';
       const speed = () => +Math.hypot(p.walkVelocity?.x ?? 0, p.walkVelocity?.z ?? 0).toFixed(2);
       let began = null, ended = null, clip = null, bail = false, onTop = null, held = null, put = null;
       input.moveY = 1;
@@ -47,9 +49,10 @@ export async function checkShopifyClamber(page) {
         bail ||= p.isBailing;
         if (n.clamber.active) { began ??= i; clip = p.animationClipHint; held = p.pos.clone(); }
         // (his pace the moment the climb hands him back, before the walk's own slowing could tell, and how far
-        // he moved in that step: a wall holding him off where he stood up would put him back here)
+        // on along the climb he went in that step: a wall holding him off where he stood up puts him back)
         if (began !== null && !n.clamber.active && ended === null) {
-          ended = i; onTop = speed(); put = held ? +(Math.hypot(p.pos.x - held.x, p.pos.z - held.z) * n.diagnostics.riderScale).toFixed(2) : null;
+          const d = n.clamber.dir;
+          ended = i; onTop = speed(); put = held ? +(((p.pos.x - held.x) * d.x + (p.pos.z - held.z) * d.z) * n.diagnostics.riderScale).toFixed(2) : null;
         }
         if (ended !== null && i >= ended + 25) break;
       }
@@ -71,7 +74,7 @@ export async function checkShopifyClamber(page) {
     assert.ok(run.clambers === 1 && run.clip === 'player.vert-climb' && run.seconds > .3 && run.seconds < 1, `${name}: pushing into the ${S.name}, he clambers up it: ${text}`);
     assert.ok(Math.abs(run.atTop.rise - S.rise) < .1 && run.atTop.grounded && run.atTop.state === 'ride' && !run.bail, `${name}: he ends standing on its top: ${text}`);
     assert.ok(run.atTop.speed < .5, `${name}: let go of the stick on the way up, he stops on the top: ${text}`);
-    assert.ok(run.atTop.put < .15, `${name}: nothing holds him off where he stands up: ${text}`);
+    assert.ok(run.atTop.put > -.02, `${name}: nothing puts him back where he stands up: ${text}`);
   }
   for (const [name, S] of Object.entries(REFUSED)) {
     const run = runs[name];

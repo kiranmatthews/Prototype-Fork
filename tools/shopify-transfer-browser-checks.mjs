@@ -67,7 +67,7 @@ export async function checkShopifySpineTransfer(page) {
       const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
       // His drawn heading against the way he lands riding (down the far wall, or out over the lip), and its
       // turn tick by tick from the tick before the release until ten ticks after he lands.
-      let pressed = false, aired = 0, landed = null, most = 0, last = '', stance = null, faced = null, aim = null, yaw = null, after = 0;
+      let pressed = false, aired = 0, landed = null, most = 0, last = '', stance = null, faced = null, aim = null, yaw = null, after = 0, down = 0;
       const turns = [];
       for (let i = 0; i < 420; i++) {
         const air = p.vertAir && !p.grounded;
@@ -94,19 +94,24 @@ export async function checkShopifySpineTransfer(page) {
         yaw = p.visualYaw;
         if (landed) after++;
         if (pressed && aired && !landed && !p.grounded && aim !== null) faced = +Math.abs(wrap(p.visualYaw - aim)).toFixed(2);
-        if (aired && p.grounded && !landed) landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
+        if (aired && p.grounded && !landed) {
+          landed = {side: +side().toFixed(2), bail: p.isBailing, ny: +(p.groundHit?.normal.y ?? 1).toFixed(2), stance: p.stance};
+          // (the step he lands in is the engine's, which folds a spin into his heading there: it counts toward the settle)
+          down = turns.length - 1;
+        }
         if (landed && after >= 10) break;
       }
       // Ten ticks after landing: his drawn heading against the way he rides.
       const way = Math.sign(p.speed) || 1, settled = +Math.abs(wrap(p.visualYaw - (Math.atan2(p.axisF.x * way, p.axisF.z * way) - Math.PI))).toFixed(2);
       for (let i = 0; i < 20; i++) tick();
-      // (the release can turn him the other way from the half turn he was making: the way round after it is the
-      // turn's own, and must not go back and forth)
-      const back = turns.slice(1);
+      // (the release can turn him the other way from the half turn he was making: the way round after it, to
+      // the landing, is the turn's own and must not go back and forth; after the landing he settles onto the
+      // way the board rides, a little)
+      const back = turns.slice(1, down), settle = turns.slice(down).reduce((a, t) => a + Math.abs(t), 0);
       return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3), settled,
         landed, stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
         wobble: +(back.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(back.reduce((a, t) => a + t, 0))).toFixed(2),
-        sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
+        sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), settle: +settle.toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
     };
     const {long, short} = spines;
     return {
@@ -130,7 +135,7 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.most < .2, `${name}: he flies across, no step a teleport: ${text}`);
     assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
       `${name}: he comes down facing down the far wall, his stance kept, and rides on facing the way he goes: ${text}`);
-    assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
+    assert.ok(run.wobble < .1 && run.sharpest < .5 && run.settle < .3, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   for (const name of ['deck', 'drop', 'lateDeck']) {
     const run = runs[name];
@@ -138,7 +143,7 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.landed && run.landed.side < -.3 && !run.landed.bail && !run.bail && run.board, `${name}: he lands beyond the lip on his board: ${text}`);
     assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
       `${name}: he comes down facing out over the lip, his stance kept, and rides on facing the way he goes: ${text}`);
-    assert.ok(run.wobble < .2 && run.sharpest < .5, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
+    assert.ok(run.wobble < .1 && run.sharpest < .5 && run.settle < .3, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
   }
   return runs;
 }
@@ -202,8 +207,11 @@ export async function checkShopifyAirTurn(page) {
   assert.ok(runs.grab.grabbing > 10, 'the grab he asks for is his through the turned air: ' + text);
   assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && runs.spin.turnedBeforeLanding < .05 && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail,
     'a spin of his own takes the turn back out and lands as his own: ' + text);
-  assert.ok(runs.lateSpin.turns === 1 && runs.lateSpin.spin > 1 && runs.lateSpin.landed && !runs.lateSpin.landed.bail && !runs.lateSpin.bail,
-    'a spin of his own made late in the air lands as his own: ' + text);
+  // (the landing settle lets a late spin go a quarter second before touchdown, and it snaps back to none)
+  assert.ok(runs.lateSpin.turns === 1 && runs.lateSpin.spin > .5 && runs.lateSpin.landed && !runs.lateSpin.landed.bail && !runs.lateSpin.bail &&
+    runs.lateSpin.offDownWall < .1 && runs.lateSpin.stanceKept && runs.lateSpin.settleAfter < .1,
+    'a spin of his own made late in the air lands as his own, facing down the wall, with no swing after: ' + text);
+  assert.ok(runs.spin.settleAfter < .1 && runs.spin.stanceKept, 'a half turn of his own lands him riding on, with no swing after: ' + text);
   assert.ok(runs.drift.turns === 0 && runs.drift.landed && !runs.drift.bail, 'an air drifting along the coping is left to the engine: ' + text);
   return runs;
 }
