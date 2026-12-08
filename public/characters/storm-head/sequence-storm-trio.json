@@ -1,0 +1,354 @@
+{
+  "version": 2,
+  "metadata": {
+    "id": "storm_trio_test",
+    "title": "Storm Trio · Multi-Cam Multi-Storm Test Scene",
+    "duration": 9.228,
+    "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {
+      "axisConversion": "three-yup-m-to-ue-zup-cm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "targetEngine": "Unreal Engine 5.4+ Sequencer"
+    }
+  },
+  "actors": [
+    {
+      "id": "storm-lead",
+      "displayName": "Storm (Lead)",
+      "role": "primary-player",
+      "appearance": {
+        "head": "storm",
+        "showBoard": false
+      },
+      "offset": [0, 0, 0],
+      "yawDeg": 0,
+      "snapToGround": false,
+      "idleClipId": "player.idle",
+      "performanceFile": "performance-avatar.json",
+      "speechFile": "dialogue.json",
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Lead"
+    },
+    {
+      "id": "storm-left",
+      "displayName": "Storm (Hype Buddy)",
+      "role": "spawnable",
+      "appearance": {
+        "head": "storm",
+        "showBoard": false
+      },
+      "offset": [-1.08, 0, 0.30],
+      "yawDeg": 42,
+      "scale": 0.96,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "idleTimeOffset": 0.85,
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Left",
+      "proceduralActing": {
+        "lookAtTarget": "actor:storm-lead:head",
+        "breathRateHz": 0.43,
+        "breathPhase": 0.25,
+        "breathAmp": 1.0,
+        "blinkTimes": [1.02, 2.74, 4.68, 6.45, 8.62],
+        "beats": [
+          {
+            "t": 0.00,
+            "headPitchDeg": -2, "headRollDeg": 4, "torsoYawDeg": 4, "lookWeight": 0.72,
+            "gaze": [0.16, 0.02],
+            "face": { "Face_Smile": 0.65, "cheekSquintLeft": 0.42, "cheekSquintRight": 0.38, "browOuterUpLeft": 0.35, "browOuterUpRight": 0.20, "mouthSmileLeft": 0.38, "mouthSmileRight": 0.34 }
+          },
+          {
+            "t": 1.35,
+            "headPitchDeg": 8, "headRollDeg": 7, "torsoPitchDeg": 4, "rightArmRaise": 0.46, "rightArmOut": 0.34, "rightElbowBendDeg": 56, "torsoElastic": 0.42, "armElastic": 0.34, "lookWeight": 0.75,
+            "gaze": [0.22, 0.04],
+            "face": { "Face_Smile": 0.84, "cheekSquintLeft": 0.72, "cheekSquintRight": 0.68, "browInnerUp": 0.42, "browOuterUpLeft": 0.85, "browOuterUpRight": 0.78, "jawOpen": 0.22, "mouthSmileLeft": 0.52, "mouthSmileRight": 0.48 }
+          },
+          {
+            "t": 2.48,
+            "headPitchDeg": 3, "headRollDeg": -10, "torsoPitchDeg": 3, "rightArmRaise": 0.14, "rightArmOut": 0.14, "rightElbowBendDeg": 24, "torsoElastic": -0.22, "lookWeight": 0.62,
+            "gaze": [0.28, -0.04],
+            "face": { "Face_Smile": 0.34, "Face_Smirk": 0.66, "cheekSquintLeft": 0.56, "cheekSquintRight": 0.62, "browOuterUpLeft": 0.90, "browDownRight": 0.36, "mouthSmileLeft": 0.48, "mouthSmileRight": 0.14 }
+          },
+          {
+            "t": 3.08,
+            "headPitchDeg": 7, "headRollDeg": 9, "torsoPitchDeg": 6, "leftArmRaise": 0.22, "leftElbowBendDeg": 40, "torsoElastic": -0.44, "lookWeight": 0.55,
+            "gaze": [0.18, -0.10],
+            "face": { "Face_Compressed": 0.32, "Face_Smirk": 0.46, "cheekPuff": 0.82, "cheekSquintLeft": 0.74, "cheekSquintRight": 0.72, "browInnerUp": 0.12, "browOuterUpRight": 0.68, "browDownLeft": 0.26, "mouthPucker": 0.58 }
+          },
+          {
+            "t": 3.72,
+            "headPitchDeg": -6, "headRollDeg": -5, "torsoPitchDeg": -3, "leftArmRaise": 0.06, "rightArmRaise": 0.06, "torsoElastic": 0.34, "lookWeight": 0.78,
+            "gaze": [0.20, 0.06],
+            "face": { "Face_Smile": 0.78, "cheekSquintLeft": 0.66, "cheekSquintRight": 0.64, "browInnerUp": 0.50, "browOuterUpLeft": 0.86, "browOuterUpRight": 0.80, "jawOpen": 0.18 }
+          },
+          {
+            "t": 5.35,
+            "headPitchDeg": -7, "headRollDeg": 8, "torsoPitchDeg": -4, "rightArmRaise": 0.42, "rightArmOut": 0.32, "rightElbowBendDeg": 50, "torsoElastic": 0.46, "armElastic": 0.36, "lookWeight": 0.72,
+            "gaze": [0.18, 0.02],
+            "face": { "Face_Smile": 0.86, "cheekSquintLeft": 0.78, "cheekSquintRight": 0.76, "browInnerUp": 0.38, "browOuterUpLeft": 0.78, "browOuterUpRight": 0.72, "jawOpen": 0.20, "mouthSmileLeft": 0.54, "mouthSmileRight": 0.50 }
+          },
+          {
+            "t": 6.45,
+            "headPitchDeg": 9, "headRollDeg": -6, "torsoPitchDeg": 10, "rightArmRaise": 0.18, "rightElbowBendDeg": 34, "torsoElastic": -0.46, "lookWeight": 0.74,
+            "gaze": [0.22, 0.14],
+            "face": { "Face_Angry": 0.44, "Face_Smirk": 0.52, "cheekSquintLeft": 0.74, "cheekSquintRight": 0.76, "browDownLeft": 0.36, "browDownRight": 0.44, "mouthStretchLeft": 0.36, "mouthStretchRight": 0.34, "mouthUpperUpLeft": 0.24 }
+          },
+          {
+            "t": 7.68,
+            "headPitchDeg": -9, "headYawDeg": 8, "headRollDeg": 8, "torsoPitchDeg": -6, "leftArmRaise": 0.86, "rightArmRaise": 0.90, "leftArmOut": 0.86, "rightArmOut": 0.88, "leftElbowBendDeg": 20, "rightElbowBendDeg": 18, "torsoElastic": 0.64, "armElastic": 0.58, "lookWeight": 0.35,
+            "gaze": [0.10, 0.08],
+            "face": { "Face_Smile": 0.88, "Face_Smirk": 0.26, "cheekSquintLeft": 0.80, "cheekSquintRight": 0.78, "browInnerUp": 0.52, "browOuterUpLeft": 0.94, "browOuterUpRight": 0.86, "jawOpen": 0.36, "mouthSmileLeft": 0.58, "mouthSmileRight": 0.54 }
+          },
+          {
+            "t": 8.65,
+            "headPitchDeg": -2, "headRollDeg": 4, "torsoYawDeg": 4, "leftArmRaise": 0, "rightArmRaise": 0, "leftArmOut": 0, "rightArmOut": 0, "leftElbowBendDeg": 0, "rightElbowBendDeg": 0, "torsoElastic": 0, "armElastic": 0, "lookWeight": 0.55,
+            "gaze": [0.06, 0.02],
+            "face": { "Face_Smile": 0.76, "Face_Smirk": 0.24, "cheekSquintLeft": 0.48, "cheekSquintRight": 0.44, "browOuterUpLeft": 0.42, "browOuterUpRight": 0.22, "mouthSmileLeft": 0.42, "mouthSmileRight": 0.36 }
+          },
+          {
+            "t": 9.23,
+            "headPitchDeg": -2, "headRollDeg": 4, "torsoYawDeg": 4, "lookWeight": 0.55,
+            "gaze": [0.06, 0.02],
+            "face": { "Face_Smile": 0.76, "Face_Smirk": 0.24, "cheekSquintLeft": 0.48, "cheekSquintRight": 0.44, "browOuterUpLeft": 0.42, "browOuterUpRight": 0.22, "mouthSmileLeft": 0.42, "mouthSmileRight": 0.36 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storm-right",
+      "displayName": "Storm (Skeptic Buddy)",
+      "role": "spawnable",
+      "appearance": {
+        "head": "storm",
+        "showBoard": false
+      },
+      "offset": [1.06, 0, 0.26],
+      "yawDeg": -44,
+      "scale": 0.95,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "idleTimeOffset": 1.62,
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Right",
+      "proceduralActing": {
+        "lookAtTarget": "actor:storm-lead:head",
+        "breathRateHz": 0.37,
+        "breathPhase": 0.71,
+        "breathAmp": 1.0,
+        "blinkTimes": [0.78, 2.12, 4.92, 6.72, 8.28],
+        "beats": [
+          {
+            "t": 0.00,
+            "headPitchDeg": -1, "headRollDeg": -4, "torsoYawDeg": -4, "lookWeight": 0.72,
+            "gaze": [-0.16, 0.02],
+            "face": { "Face_Smile": 0.52, "Face_Smirk": 0.38, "cheekSquintLeft": 0.36, "cheekSquintRight": 0.40, "browOuterUpLeft": 0.56, "browDownRight": 0.18, "mouthSmileLeft": 0.40, "mouthSmileRight": 0.22 }
+          },
+          {
+            "t": 1.55,
+            "headPitchDeg": 6, "headRollDeg": -8, "torsoPitchDeg": 3, "leftArmRaise": 0.42, "leftArmOut": 0.28, "leftElbowBendDeg": 58, "torsoElastic": 0.34, "armElastic": 0.30, "lookWeight": 0.76,
+            "gaze": [-0.24, 0.04],
+            "face": { "Face_Smile": 0.42, "Face_Smirk": 0.72, "cheekSquintLeft": 0.52, "cheekSquintRight": 0.58, "browOuterUpLeft": 0.92, "browDownRight": 0.38, "mouthSmileLeft": 0.50, "mouthSmileRight": 0.14 }
+          },
+          {
+            "t": 3.20,
+            "headPitchDeg": 4, "headRollDeg": 8, "torsoPitchDeg": 4, "leftArmRaise": 0.06, "leftElbowBendDeg": 12, "torsoElastic": -0.20, "lookWeight": 0.84,
+            "gaze": [-0.28, -0.06],
+            "face": { "Face_Annoyed": 0.28, "Face_Smirk": 0.62, "cheekSquintLeft": 0.58, "cheekSquintRight": 0.60, "browOuterUpRight": 0.84, "browDownLeft": 0.32, "mouthPucker": 0.28 }
+          },
+          {
+            "t": 4.78,
+            "headPitchDeg": -5, "headRollDeg": -10, "torsoPitchDeg": -2, "leftArmRaise": 0.24, "leftArmOut": 0.22, "leftElbowBendDeg": 46, "torsoElastic": 0.30, "lookWeight": 0.58,
+            "gaze": [-0.14, 0.06],
+            "face": { "Face_Smile": 0.74, "Face_Smirk": 0.48, "cheekSquintLeft": 0.76, "cheekSquintRight": 0.72, "browOuterUpLeft": 0.88, "browOuterUpRight": 0.30, "browDownRight": 0.22, "jawOpen": 0.22, "mouthSmileLeft": 0.54, "mouthSmileRight": 0.36 }
+          },
+          {
+            "t": 5.42,
+            "headPitchDeg": 9, "headRollDeg": 6, "torsoPitchDeg": 5, "leftArmRaise": 0.48, "leftArmOut": 0.36, "leftElbowBendDeg": 54, "torsoElastic": 0.50, "armElastic": 0.40, "lookWeight": 0.52,
+            "gaze": [-0.08, 0.04],
+            "face": { "Face_Smile": 0.88, "cheekSquintLeft": 0.82, "cheekSquintRight": 0.80, "browInnerUp": 0.54, "browOuterUpLeft": 0.92, "browOuterUpRight": 0.86, "jawOpen": 0.34, "mouthSmileLeft": 0.58, "mouthSmileRight": 0.54 }
+          },
+          {
+            "t": 6.55,
+            "headPitchDeg": 7, "headRollDeg": 5, "torsoPitchDeg": 11, "leftArmRaise": 0.20, "leftElbowBendDeg": 32, "torsoElastic": -0.44, "lookWeight": 0.72,
+            "gaze": [-0.26, 0.16],
+            "face": { "Face_Angry": 0.38, "Face_Smirk": 0.58, "cheekSquintLeft": 0.70, "cheekSquintRight": 0.74, "browDownLeft": 0.40, "browDownRight": 0.32, "mouthStretchLeft": 0.34, "mouthStretchRight": 0.32, "mouthUpperUpRight": 0.22 }
+          },
+          {
+            "t": 7.80,
+            "headPitchDeg": -10, "headYawDeg": -8, "headRollDeg": -8, "torsoPitchDeg": -6, "leftArmRaise": 0.90, "rightArmRaise": 0.84, "leftArmOut": 0.88, "rightArmOut": 0.84, "leftElbowBendDeg": 18, "rightElbowBendDeg": 20, "torsoElastic": 0.66, "armElastic": 0.58, "lookWeight": 0.32,
+            "gaze": [-0.08, 0.08],
+            "face": { "Face_Smile": 0.90, "Face_Smirk": 0.24, "cheekSquintLeft": 0.82, "cheekSquintRight": 0.80, "browInnerUp": 0.56, "browOuterUpLeft": 0.94, "browOuterUpRight": 0.90, "jawOpen": 0.38, "mouthSmileLeft": 0.60, "mouthSmileRight": 0.56 }
+          },
+          {
+            "t": 8.70,
+            "headPitchDeg": -1, "headRollDeg": -4, "torsoYawDeg": -4, "leftArmRaise": 0, "rightArmRaise": 0, "leftArmOut": 0, "rightArmOut": 0, "leftElbowBendDeg": 0, "rightElbowBendDeg": 0, "torsoElastic": 0, "armElastic": 0, "lookWeight": 0.52,
+            "gaze": [-0.06, 0.02],
+            "face": { "Face_Smile": 0.74, "Face_Smirk": 0.32, "cheekSquintLeft": 0.46, "cheekSquintRight": 0.50, "browOuterUpLeft": 0.50, "browOuterUpRight": 0.24, "mouthSmileLeft": 0.44, "mouthSmileRight": 0.34 }
+          },
+          {
+            "t": 9.23,
+            "headPitchDeg": -1, "headRollDeg": -4, "torsoYawDeg": -4, "lookWeight": 0.52,
+            "gaze": [-0.06, 0.02],
+            "face": { "Face_Smile": 0.74, "Face_Smirk": 0.32, "cheekSquintLeft": 0.46, "cheekSquintRight": 0.50, "browOuterUpLeft": 0.50, "browOuterUpRight": 0.24, "mouthSmileLeft": 0.44, "mouthSmileRight": 0.34 }
+          }
+        ]
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam_lead",
+      "label": "Lead Storm CU",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0.00, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "linear" },
+        { "t": 0.45, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "smoothstep" },
+        { "t": 1.05, "target": "hero-head", "lookAtOffset": [0, -0.18, 0], "positionOffset": [0.12, 0.05, 1], "fitHeightMul": 1.66, "fitAspectWidthMul": 1.16, "fovDeg": 32.5, "rollDeg": 0.8, "apertureFStop": 2.2, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_trio_wide",
+      "label": "3-Storm Wide",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 1.05, "target": "group-center", "lookAtOffset": [0, 0.14, 0], "positionOffset": [-0.32, 0.16, 3.05], "fovDeg": 42, "rollDeg": -1.0, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.008, "frequencyHz": 0.55, "rollDeg": 0.25 }, "easing": "smoothstep" },
+        { "t": 2.35, "target": "group-center", "lookAtOffset": [0.02, 0.13, 0], "positionOffset": [0.32, 0.12, 2.94], "fovDeg": 40, "rollDeg": 0.8, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.008, "frequencyHz": 0.55, "rollDeg": 0.25 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_storm_left_react",
+      "label": "Left Storm CU",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 2.35, "target": "actor:storm-left:head", "lookAtOffset": [0.02, -0.04, 0], "positionOffset": [0.64, 0.05, 2.02], "fovDeg": 31.5, "rollDeg": 1.6, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.60, "rollDeg": 0.2 }, "easing": "smoothstep" },
+        { "t": 3.45, "target": "actor:storm-left:head", "lookAtOffset": [0.00, -0.04, 0], "positionOffset": [0.50, 0.02, 1.92], "fovDeg": 30.0, "rollDeg": -0.8, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.60, "rollDeg": 0.2 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_lead_ots",
+      "label": "Lead OTS",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 3.45, "target": "hero-head", "lookAtOffset": [-0.04, -0.08, 0], "positionOffset": [0.70, 0.07, 2.16], "fovDeg": 31.5, "rollDeg": 1.2, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.62, "rollDeg": 0.2 }, "easing": "smoothstep" },
+        { "t": 4.55, "target": "hero-head", "lookAtOffset": [-0.02, -0.08, 0], "positionOffset": [0.54, 0.03, 2.04], "fovDeg": 30.0, "rollDeg": -0.6, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.62, "rollDeg": 0.2 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_storm_right_react",
+      "label": "Right Storm CU",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 4.55, "target": "actor:storm-right:head", "lookAtOffset": [-0.02, -0.04, 0], "positionOffset": [-0.70, 0.05, 2.02], "fovDeg": 31.5, "rollDeg": -1.4, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.56, "rollDeg": 0.2 }, "easing": "smoothstep" },
+        { "t": 5.75, "target": "actor:storm-right:head", "lookAtOffset": [0.00, -0.04, 0], "positionOffset": [-0.56, 0.09, 1.90], "fovDeg": 30.0, "rollDeg": 0.8, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.56, "rollDeg": 0.2 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_shred_low",
+      "label": "Shred Low",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 5.75, "target": "hero-head", "lookAtOffset": [0.02, -0.08, 0], "positionOffset": [-0.30, -0.34, 2.16], "fovDeg": 29.5, "rollDeg": -5.2, "apertureFStop": 1.8, "handheld": { "amplitudeM": 0.010, "frequencyHz": 0.85, "rollDeg": 0.4 }, "easing": "easeOut" },
+        { "t": 6.95, "target": "hero-head", "lookAtOffset": [0.04, -0.07, 0], "positionOffset": [0.22, -0.26, 1.98], "fovDeg": 27.5, "rollDeg": -3.2, "apertureFStop": 1.8, "handheld": { "amplitudeM": 0.010, "frequencyHz": 0.85, "rollDeg": 0.4 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_trio_orbit",
+      "label": "3-Storm Hype",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 6.95, "target": "group-center", "lookAtOffset": [0.02, 0.16, 0], "positionOffset": [0.46, -0.04, 2.94], "fovDeg": 40, "rollDeg": 2.4, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.009, "frequencyHz": 0.65, "rollDeg": 0.3 }, "easing": "easeOut" },
+        { "t": 8.35, "target": "group-center", "lookAtOffset": [0, 0.14, 0], "positionOffset": [-0.30, 0.12, 3.04], "fovDeg": 41, "rollDeg": 0, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.45, "rollDeg": 0.15 }, "easing": "smoothstep" },
+        { "t": 9.228, "target": "group-center", "lookAtOffset": [0, 0.13, 0], "positionOffset": [0.0, 0.14, 3.06], "fovDeg": 40.5, "rollDeg": 0, "apertureFStop": 4.0, "easing": "smoothstep" }
+      ]
+    }
+  ],
+  "cameraCuts": [
+    { "start": 0.00, "end": 1.05, "cameraId": "cam_lead", "blendInSec": 0, "label": "Lead Storm Opening" },
+    { "start": 1.05, "end": 2.35, "cameraId": "cam_trio_wide", "blendInSec": 0, "label": "Three Storms Reveal" },
+    { "start": 2.35, "end": 3.45, "cameraId": "cam_storm_left_react", "blendInSec": 0, "label": "Left Storm Puff Reaction" },
+    { "start": 3.45, "end": 4.55, "cameraId": "cam_lead_ots", "blendInSec": 0, "label": "Lead Storm OTS" },
+    { "start": 4.55, "end": 5.75, "cameraId": "cam_storm_right_react", "blendInSec": 0, "label": "Right Storm Smirk Reaction" },
+    { "start": 5.75, "end": 6.95, "cameraId": "cam_shred_low", "blendInSec": 0, "label": "Shred Low Action" },
+    { "start": 6.95, "end": 9.228, "cameraId": "cam_trio_orbit", "blendInSec": 0, "label": "Three Storms Celebration" }
+  ],
+  "lights": [
+    {
+      "id": "key_warm",
+      "label": "California Surfer Key",
+      "type": "point",
+      "space": "camera",
+      "distance": 7.0,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [-0.60, 1.00, 0.15], "color": "#ffead5", "intensity": 2.25 },
+        { "t": 6.45, "offset": [-0.45, 0.85, 0.25], "color": "#ffdfba", "intensity": 2.55 },
+        { "t": 9.228, "offset": [-0.60, 1.00, 0.15], "color": "#ffead5", "intensity": 2.25 }
+      ]
+    },
+    {
+      "id": "rim_ocean",
+      "label": "Ocean Sky Rim",
+      "type": "point",
+      "space": "stage",
+      "distance": 8.0,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [-1.60, 2.35, -1.40], "color": "#7ce6ff", "intensity": 1.40 },
+        { "t": 6.50, "offset": [-1.35, 2.15, -1.45], "color": "#64dcff", "intensity": 1.70 },
+        { "t": 9.228, "offset": [-1.60, 2.35, -1.40], "color": "#7ce6ff", "intensity": 1.40 }
+      ]
+    },
+    {
+      "id": "fill_sand",
+      "label": "Beach Sand Bounce",
+      "type": "point",
+      "space": "stage",
+      "distance": 6.5,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [1.30, 0.78, 1.50], "color": "#ffd6a8", "intensity": 0.70 },
+        { "t": 5.45, "offset": [1.15, 0.88, 1.55], "color": "#ffddb4", "intensity": 0.85 },
+        { "t": 9.228, "offset": [1.30, 0.78, 1.50], "color": "#ffd6a8", "intensity": 0.70 }
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "id": "voice_storm",
+      "src": "dialogue.wav",
+      "start": 0.0,
+      "volume": 1.0,
+      "masterClock": true
+    }
+  ],
+  "directorCues": [
+    { "t": 0.00, "name": "shot_lead_opening", "notes": "Lead Storm hero close-up" },
+    { "t": 1.05, "name": "shot_trio_reveal", "notes": "Wide 3-Storm reveal proving 3 independent StormHead instances" },
+    { "t": 2.35, "name": "shot_left_storm_react", "notes": "Tight reaction close-up on Storm Left (cheek puff + independent blink)" },
+    { "t": 3.45, "name": "shot_lead_ots", "notes": "OTS onto Lead Storm" },
+    { "t": 4.55, "name": "shot_right_storm_react", "notes": "Tight reaction close-up on Storm Right (asymmetric smirk + chuckle)" },
+    { "t": 5.75, "name": "shot_shred_low", "notes": "Low-angle Dutch-tilt push on Lead Storm" },
+    { "t": 6.95, "name": "shot_trio_celebration", "notes": "Dynamic wide 3-Storm celebration finish" }
+  ]
+}

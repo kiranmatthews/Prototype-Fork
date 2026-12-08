@@ -2656,6 +2656,9 @@ export class Player {
   private fruitRunMode = false;
   /** The world scene, kept so a retired fruit can be put back on it. */
   private worldScene!: THREE.Scene;
+  private localHeadStyleOverride: CharacterHeadStyle | null = null;
+  private proportionUnsubscribe: (() => void) | null = null;
+  private detachedDisposed = false;
 
   constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null) {
     this.group = new THREE.Group();
@@ -2678,7 +2681,8 @@ export class Player {
     this.rebuildHumanoidSkeleton();
     this.playerAnimationBridge = new PlayerAnimationBridge(this.group, this.bodyGroup);
     this.characterProportionLayer = new CharacterProportionLayer(this.bodyGroup);
-    characterProportionSettings.subscribe(() => {
+    this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
+      if (this.detachedDisposed) return;
       this.breakApart?.reset();
       this.syncCharacterHitboxDimensions();
       this.syncCharacterAppearance();
@@ -3753,6 +3757,34 @@ export class Player {
     }
   }
 
+  /**
+   * Pin an auxiliary cutscene actor to a local head style without mutating the
+   * player's saved preference or broadcasting to other live characters.
+   */
+  setDetachedHeadStyle(style: CharacterHeadStyle): void {
+    const normalized = style === 'storm' ? 'storm' : DEFAULT_CHARACTER_HEAD_STYLE;
+    CHARACTER_HEAD_STYLE_PLAYERS.delete(this);
+    this.localHeadStyleOverride = normalized;
+    this.characterHeadStyleValue = normalized;
+    if (this.stormHeadError) { this.stormHeadRequest = null; this.stormHeadError = ''; }
+    this.syncCharacterAppearance();
+    this.resetRenderInterpolation();
+  }
+
+  /** Release subscriptions, render batches and scene nodes for a temporary cutscene actor. */
+  disposeDetachedActor(): void {
+    if (this.detachedDisposed) return;
+    this.detachedDisposed = true;
+    CHARACTER_HEAD_STYLE_PLAYERS.delete(this);
+    this.proportionUnsubscribe?.();
+    this.proportionUnsubscribe = null;
+    this.characterRenderBatches?.dispose();
+    this.characterRenderBatches = null;
+    this.humanoidSkeleton?.dispose();
+    this.humanoidSkeleton = null;
+    this.group.removeFromParent();
+  }
+
   private characterLegHeightDelta(): number {
     const shape = characterProportionSettings.value;
     return (
@@ -3857,7 +3889,11 @@ export class Player {
     const upperArmRestAngleWeight = Number.isFinite(options.upperArmRestAngleWeight)
       ? THREE.MathUtils.clamp(options.upperArmRestAngleWeight as number, 0, 1)
       : this.characterUpperArmRestAngleWeight;
-    this.characterProportionLayer.apply(characterProportionSettings.value, {
+    const baseProportions = characterProportionSettings.value;
+    const proportions = this.localHeadStyleOverride
+      ? { ...baseProportions, ...characterProportionSettings.headProfiles[this.localHeadStyleOverride] }
+      : baseProportions;
+    this.characterProportionLayer.apply(proportions, {
       upperArmRestAngleWeight,
       crawlPalmWeight: options.crawlPalmWeight ?? this.authoredCrawlPalmWeight,
     });
@@ -3876,7 +3912,7 @@ export class Player {
   }
 
   private async installRiggedCartoonHands(): Promise<void> {
-    if (this.riggedCartoonHandState !== 'idle' || !this.gloveLeft || !this.gloveRight) return;
+    if (this.detachedDisposed || this.riggedCartoonHandState !== 'idle' || !this.gloveLeft || !this.gloveRight) return;
     const left = this.gloveLeft;
     const right = this.gloveRight;
     this.riggedCartoonHandState = 'loading';
@@ -3884,6 +3920,7 @@ export class Player {
     let pendingPair: RiggedCartoonHandPair | null = null;
     try {
       pendingPair = await loadRiggedCartoonHandPair();
+      if (this.detachedDisposed) return;
       attachAndSyncRiggedCartoonHandPair(pendingPair, left, right);
       this.bodyGroup.updateMatrixWorld(true);
       this.riggedCartoonHands = pendingPair;
