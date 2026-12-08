@@ -147,6 +147,9 @@ export class ShopifyRenderProxy {
     this.objects.set(source,target);return target;
   }
 
+  /** What the park draws for a source object, as of the last `sync`. */
+  drawn(source:THREE.Object3D):any{return this.objects.get(source);}
+
   sync(wind:number):void{
     this.source.updateMatrixWorld(true);
     const present=new Set<THREE.Object3D>();this.windMeshes=this.vertexColourMeshes=this.pendingColourMeshes=0;

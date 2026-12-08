@@ -18,6 +18,7 @@ import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBac
 import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
 import {checkShopifyOwnDefaults} from './shopify-defaults-browser-checks.mjs';
 import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
+import {checkShopifyGrindSparks,checkShopifyBoardTrail} from './shopify-spark-browser-checks.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv[2]||'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/,'/');
 const output=process.env.SHOPIFY_REVIEW_OUTPUT||join(tmpdir(),'shopify-boneman-review');
@@ -232,6 +233,20 @@ await run('autograb',base+'skate/?webgl=true&player=boneman&level=beach',async(p
  report.autograb=await checkShopifyAutoGrab(page);
  console.log('Left alone in a long vert air he grabs as Shopify\'s skater does, for nothing, and lets go to land',JSON.stringify(report.autograb));
 });
+
+await run('sparks',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.sparks=await checkShopifyGrindSparks(page);
+ console.log('Shopify\'s grind sparks come off his board where it meets the rail, from the contact his grind loads',JSON.stringify(report.sparks));
+});
+
+// Shopify's fire trail, chosen as its deck shop leaves it.
+const fireTrail={storageState:{cookies:[],origins:[{origin:new URL(base).origin,localStorage:[{name:'skate.trail',value:'1'}]}]}};
+await run('trail',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.trail=await checkShopifyBoardTrail(page);
+ console.log('Shopify\'s board trail throws its sparks from his wheels',JSON.stringify(report.trail));
+},fireTrail);
 
 for(const map of ['beach','atlantis']) {
  await run('rider-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{

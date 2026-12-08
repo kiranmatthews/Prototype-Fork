@@ -239,6 +239,8 @@ async function attach():Promise<void>{
     return update(dt, native.cameraBody, native.cameraRotation);
   };
   sim.teleported=(...args:any[])=>{teleport(...args);native?.teleport(args[0]);};
+  // Shopify's grind sparks, wire arcs and board trail ask here for the board they follow.
+  sim.boneManBoard=(source:any)=>native?.active?native.boardSparks.read(source):null;
   // Shopify applies its own portrait shot after sim.update. This final camera
   // hook runs at the renderer, so no host orbit or pitch can erase the vert swing.
   sim.boneManCamera=(camera:any,dt:number)=>{

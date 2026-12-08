@@ -33,6 +33,7 @@ import {GrindSlideBack} from './grindSlideBack';
 import {standRailsFree, RailHops} from './railBars';
 import {AutoGrabs} from './autoGrab';
 import {WallRollBack} from './wallRollBack';
+import {BoardSparks} from './boardSparks';
 
 // Both games author metres, Y-up. Only Shopify's simulation-facing rail data
 // uses the opposite Z sign; Rapier/world rendering coordinates already agree.
@@ -153,6 +154,8 @@ export class BoneManRuntime {
   readonly railHops: RailHops;
   /** Shopify's grab, by itself, in a long vert air left alone (`AutoGrabs`). */
   readonly autoGrab: AutoGrabs;
+  /** His board, for Shopify's grind sparks, wire arcs and board trail (`BoardSparks`). */
+  readonly boardSparks: BoardSparks;
   private readonly lens=new THREE.PerspectiveCamera();
   readonly cameraSubject=new THREE.Vector3();
   readonly cameraBody = new THREE.Vector3();
@@ -206,6 +209,8 @@ export class BoneManRuntime {
     this.animation = createCharacterAnimationRuntime(this.player,document);
     this.presentation = new GameplayAnimationPresentation(this.player,this.scene,assets);
     this.groundPose=new ParkRiderPose(this.player,this.presentation.skate.retarget.board,skateWindow.rider);
+    const board=this.presentation.skate.retarget.board;
+    this.boardSparks=new BoardSparks(this.player,board,()=>this.renderProxy.drawn(board));
     this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
     this.host.scene().add(this.visual);
     this.collectVisuals();

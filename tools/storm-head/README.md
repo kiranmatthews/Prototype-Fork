@@ -27,7 +27,7 @@ Open `storm-dialogue.html?compare` or choose **Compare takes** in Character Lab.
 
 The owner supplied both synchronized reference videos. Eight speech windows from each video correlated above 0.99 with the original audio at the same timestamps. Video time zero maps to the end of the game's 0.80-second leading pad. The face tracker found Storm in all 247 Kling frames and the grown avatar in all 188 ElevenLabs / HeyGen frames. The grown avatar's torso and arms were tracked through all 188 frames. Detailed hand landmarks were available for 53 left-hand and 27 right-hand frames. Where the portrait cuts off a hand, the retargeter uses the visible arm motion, the pose tracker’s palm estimate and a relaxed wrist as it drops out of view. The three takes share the recording, lip contacts, caption times, ear pivot and smiling bookends.
 
-The grown-avatar take eases between finger tracking and the arm estimate as each hand enters or leaves the portrait. The baker smooths the head, gaze, torso and arms around their recorded timestamps, then samples the joint rotations at 60 Hz. The recording still drives lip contacts and blinks at their original times.
+The grown-avatar take eases between finger tracking and the arm estimate as each hand enters or leaves the portrait. The baker smooths the head, gaze, torso and arms around their recorded timestamps, then samples the joint rotations at 60 Hz. A second pure-Python cartoon acting pass (`tools/storm-head/polish_avatar_take.py`) caps joint velocity spikes, adds hierarchical spine-to-finger follow-through, clears the hot-cup glove away from the face, keeps a finishing flourish through "rusty rails", bounds head pitch to keep the underside seal hidden, and layers Storm's cartoon facial morphs (asymmetric brows, Duchenne cheek squints, comic squash/compression, slurp cheek puff, stoked skate grit, crisp eye saccades and five natural blinks) plus torso/arm elasticity. Runtime playback smoothly phase-locks to the audio clock, eases visemes with smoothstep anticipation, and preserves cheek warmth across bilabial lip seals.
 
 Run the face capture on each source with PyAV, SciPy and MediaPipe 0.10.21. The body capture uses the full holistic model bundled with MediaPipe. [Face Landmarker model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
 
@@ -37,6 +37,8 @@ python tools/storm-head/reference_take.py kling /tmp/storm-kling-face.json
 python tools/storm-head/capture.py avatar.mp4 face_landmarker.task /tmp/storm-avatar-face.json
 python tools/storm-head/capture_body.py avatar.mp4 /tmp/storm-avatar-body.json
 python tools/storm-head/reference_take.py avatar /tmp/storm-avatar-face.json --body /tmp/storm-avatar-body.json
+python3 tools/storm-head/polish_avatar_take.py public/characters/storm-head/performance-avatar.json
+node tools/storm-head/test-performance.mjs
 ```
 
 [Asset credits](../../public/characters/storm-head/NOTICE.txt)
