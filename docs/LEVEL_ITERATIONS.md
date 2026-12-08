@@ -16693,6 +16693,12 @@ below.
       - a fall below `killY` dies and respawns;
       - no console error.
     - `npm run check:release`: 996.2 MB of the 1,000 MB hosting budget.
+- **Published.** The Pages deploy of `e9044759` finished at 04:35 UTC, 56 minutes after the first request. On the
+  published page:
+  - BoneMan's preload list matches the checked build file for file;
+  - `root`, `replay` (a 1,200-frame take retraced with no drift) and `clamber` pass;
+  - in Side Pipe Lab the drawn board lies on the curve to the same digits as on the checked build, with no console
+    error.
 - **Known and left.** Three checks fail on `main` before and after these merges: `check:side-pipe` (checkpoint
   #3 of Side Pipe Lab, at x 192, is never banked by the course bot), and `check:look` and `check:camera-speed`
   (test expectations from before the Storm head profile and the Storm cutscene). None is in the publish path.
