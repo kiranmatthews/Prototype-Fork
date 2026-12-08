@@ -16602,3 +16602,79 @@ About 100 minutes from prompt to the last passing check, half of them inside ful
   moves this take's route may leave it short again.
 - `hand-built capture:beachfront` ends on the same advisory "contract differs" warning as the other
   hand-built levels. It did before the Banana Bay refresh too; only `--strict-hand-built` gates it.
+
+## 2026-12-08 — Three finished branches through `main`: the deck on a side-on pipe, five stale checks, and BoneMan's clambers and transfers in Shopify Skate
+
+Asked at 03:39 UTC: merge `claude/relaxed-mayer-fu1iv8` and `claude/vibrant-brahmagupta-parf26` into `main` and
+publish. At 04:04 UTC the owner added `claude/beautiful-galileo-jkece1`. Pushed to `main` at 04:27 UTC, 47
+minutes after the first request and 22 after the third branch was added. Most of that time went into the checks
+below.
+
+- **What went in.**
+  - `claude/relaxed-mayer-fu1iv8`: on a side-on pipe the board's deck is drawn on the curve it rides, down the
+    wall and out along the deck below, and back up. Its own entry is "The foot of a transition: the deck on the
+    ground it is riding", above.
+  - `claude/vibrant-brahmagupta-parf26`: five checks in `check:all` brought up to date with deliberate changes.
+    Its own entry is "Five stale checks in `check:all` brought up to date", above.
+  - `claude/beautiful-galileo-jkece1`, commits from 23:58 to 03:07 UTC with two review rounds, and a merge of
+    `main` at 03:48:
+    - Side Pipe Lab spine transfers and vert exits in Shopify Skate;
+    - Shopify's half turn in vert air;
+    - clambers on foot up boxes and platforms;
+    - L2 braking as Circle does;
+    - Shopify's line-up of the board through airs.
+    It replaces `src/shopifySkate/autoGrab.ts` with `airTurn.ts` and `airAttitude.ts`, adds `boxClamber.ts` and
+    rewrites much of `spineTransfer.ts`. `docs/SKATE_ARCHIVE.md` describes it. Its first commit says that its
+    iteration entry was to follow with its release, and the branch has none. This entry records the merge, not
+    that session's brief or timings.
+  - `main`'s cutscene sequencer (`f1b0bec2`), which landed during the merge.
+- **Conflicts and how each was settled.**
+  - `docs/LEVEL_ITERATIONS.md`, at both merges with `main`: both sides kept, `main`'s entries first.
+  - `src/player.ts`: `main`'s `parkVertCameraWeight` and its renamed source-prop fields stay. The branch's
+    `easedLieUp` and its drawn-lie fields sit beside them, and `lieUp` and `lieSurface` join the directions
+    turned when the world wraps.
+  - `src/skateReferenceLab/playableMotion.ts`: one hand-over table holds `main`'s rail clamber (0.07 s) and the
+    branch's vert and transition owner (0.2 s).
+  - `tools/test-camera-fall-replay.mjs`: `main` fixed the same check its own way on 4 December (`65986a41`),
+    judging a fall under its take-off. `main`'s version is kept. The branch's seeded `Math.random` for the
+    playback is kept with it, since the knock-down's get-up still depends on it.
+  - `claude/beautiful-galileo-jkece1` and the sequencer merged without conflict. No file is shared with the other
+    two branches.
+- **Checks on the merged tree.**
+  - `npm run build` passes, type check included. `check:pipe` passes. `test-halfpipe-contact`,
+    `test-vert-air-motion` and `test-vert-run-up` pass, the last with the branch's new assertions.
+  - `test-side-pipe-lab` and `test-side-pipe-lab-forward` stop on a fault already on `main`: the course bot
+    banks 11 of the 12 checkpoints, missing #3 at x 192, the same on untouched `main` (`8846a891`). Scratch copies
+    that report that count instead of asserting it were run and not kept. On both trees, every other
+    assertion in both files passes, the branch's two new yard wall 2 checks included. The measured line (flat
+    speeds, pop-outs, ridge crossings, rails, the hang back onto a face) is identical to `main`'s to the printed
+    digit. The one addition is the branch's own new figure: the board against the curve at its foot is 0.34°
+    off it and 0.07 m out.
+  - The five checks the stale-check branch updated:
+    - `check:landing-x`, `check:editor-roundtrip` (199 passes) and `check:unity-ports` pass.
+    - `check:look` fails again on newer work in `main`: the captured factory defaults have no `storm` head
+      profile.
+    - `check:camera-speed` fails the same way: `test-camera-portrait` evaluates `renderPrimaryScene` without the
+      `stormCutscene` flag that `main.ts` now reads.
+    - Both fail identically on untouched `main`. The camera checks after the portrait one in that chain
+      (landing forecast, fall replay, corridor camera) pass when run on their own.
+  - Browser checks, on the release build with a software renderer at 1280×800:
+    - Shopify Skate: all eleven cases run pass:
+      - `replay`: a 1,142-frame take with a restart, a placement, two directions and 25 camera yaws retraced
+        with no drift, through the new air turn, attitude and clamber;
+      - `spine`, `airturn`, `attitude`, `landings`, `slideback`, `clamber`, `brake`, `defaults` and `stick`;
+      - `root`, with the "Codex/sol fork" stamp.
+    - Side Pipe Lab at native size:
+      - the spawn is supported;
+      - from the lab test's start, with right held and Jump untouched, he waits on his board at the first
+        coping, drops in and swings wall to wall for 24 s without a death or a bail;
+      - frozen four times on the curve, up the east wall and down the west, the drawn board lies on the wall
+        under it: the board's up is the contact normal on the lower curve and within 5° of it near the top;
+      - K and L land on checkpoints 0 to 2 and back;
+      - a fall below `killY` dies and respawns;
+      - no console error.
+    - `npm run check:release`: 996.2 MB of the 1,000 MB hosting budget.
+- **Known and left.** Three checks fail on `main` before and after these merges: `check:side-pipe` (checkpoint
+  #3 of Side Pipe Lab, at x 192, is never banked by the course bot), and `check:look` and `check:camera-speed`
+  (test expectations from before the Storm head profile and the Storm cutscene). None is in the publish path.
+  The scratch copies used to see past the first were not kept.
