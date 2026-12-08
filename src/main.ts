@@ -3193,12 +3193,19 @@ let stormCutsceneOpening = false;
 let lastStormLevel: typeof level | null = null;
 let lastStormTake: StormTake = DEFAULT_STORM_TAKE;
 let lastStormCompare = false;
+let lastStormSequence: import('./stormDialogue/main').StormSequenceId = 'rusty-rails';
+let lastStormCameraMode: 'auto' | string = 'auto';
 let stormReplayHint: StormReplayHint | undefined;
 function replayStormDialogue(): void {
-  if (lastStormLevel === level) void openStormDialogue(lastStormTake, lastStormCompare);
+  if (lastStormLevel === level) void openStormDialogue(lastStormTake, lastStormCompare, lastStormSequence, lastStormCameraMode);
   else if (current.id === 'beachfront') void openStormDialogue();
 }
-async function openStormDialogue(take: StormTake = DEFAULT_STORM_TAKE, compare = false): Promise<void> {
+async function openStormDialogue(
+  take: StormTake = DEFAULT_STORM_TAKE,
+  compare = false,
+  sequence: import('./stormDialogue/main').StormSequenceId = 'rusty-rails',
+  cameraMode: 'auto' | string = 'auto',
+): Promise<void> {
   if (stormCutscene || stormCutsceneOpening || animationStudio || level.isCampaignMap || current.id === 'warproom') return;
   stormCutsceneOpening = true;
   try {
@@ -3211,10 +3218,24 @@ async function openStormDialogue(take: StormTake = DEFAULT_STORM_TAKE, compare =
     lastStormLevel = level;
     lastStormTake = take;
     lastStormCompare = compare;
+    lastStormSequence = sequence;
+    lastStormCameraMode = cameraMode;
     stormReplayHint?.update(0, null, player.pos, false);
+    const groundRay = new THREE.Raycaster();
+    const groundOrigin = new THREE.Vector3();
+    const groundDown = new THREE.Vector3(0, -1, 0);
     stormCutscene = startStormCutscene({
       player, scene, camera, binding: playerAnimationBinding,
-      take, compare, onTake: selected => { lastStormTake = selected; },
+      take, compare, sequence, cameraMode,
+      sampleGroundY: (x, z, fallbackY) => {
+        groundOrigin.set(x, fallbackY + 2.5, z);
+        groundRay.set(groundOrigin, groundDown);
+        groundRay.near = 0;
+        groundRay.far = 5.5;
+        const hit = owner.raycastGround(groundRay)[0];
+        return hit && Math.abs(hit.point.y - fallbackY) <= 1.25 ? hit.point.y : fallbackY;
+      },
+      onTake: selected => { lastStormTake = selected; },
       idle: playerAnimationDocument.clips.find(clip => clip.id === 'player.idle'),
       volume: gameAudioOptions.sfxVolume,
       onFinish(restart) {
@@ -3251,7 +3272,8 @@ async function openCharacterLabTool(): Promise<void> {
       player,
       rigRoot: rig.root,
       openDialogue: level.isCampaignMap || current.id === 'warproom' ? undefined : () => void openStormDialogue(),
-      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true),
+      compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'rusty-rails'),
+      openStormTrio: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'storm-trio'),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,
@@ -5194,6 +5216,15 @@ requestAnimationFrame(frame);
   GLTFLoader, // debug: inspect model files from the console/harness
   openCharacterLab: openCharacterLabTool,
   openAnimationStudio: openAnimationStudioTool,
+  openStormCutscene: (
+    sequence: import('./stormDialogue/main').StormSequenceId = 'rusty-rails',
+    compare = true,
+    cameraMode: 'auto' | string = 'auto',
+  ) => openStormDialogue(DEFAULT_STORM_TAKE, compare, sequence, cameraMode),
+  getCutsceneDiagnostics: () => stormCutscene?.getDiagnostics() ?? null,
+  setCutsceneCameraMode: (mode: 'auto' | string) => stormCutscene?.setCameraMode(mode),
+  exportUnrealCutsceneManifest: () => stormCutscene?.exportUnrealManifest() ?? null,
+  exportUnrealCutscenePython: () => stormCutscene?.exportUnrealPython() ?? null,
   characterAnimationRuntime,
 };
 
@@ -5233,9 +5264,15 @@ async function prepareStartupPresentation(): Promise<void> {
   gameFlow.setStartupLoading(false);
   recordPresentationStage('startup:ready');
   finishStartup();
-  if (playtestRequested && playtestParams.get('cutscene') === 'storm')
-    await openStormDialogue(stormTake(playtestParams.get('take')), playtestParams.has('compare'));
-  else await openLinkedTool();
+  const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
+  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio') {
+    await openStormDialogue(
+      stormTake(playtestParams.get('take')),
+      playtestParams.has('compare'),
+      requestedCutscene === 'storm-trio' ? 'storm-trio' : 'rusty-rails',
+      playtestParams.get('cam') ?? 'auto',
+    );
+  } else await openLinkedTool();
   startGameUpdateChecks();
 }
 void prepareStartupPresentation().catch(error=>{

@@ -1,0 +1,261 @@
+{
+  "version": 2,
+  "metadata": {
+    "id": "rusty_rails",
+    "title": "Storm's Rusty Rails",
+    "duration": 9.228,
+    "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {
+      "axisConversion": "three-yup-m-to-ue-zup-cm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "targetEngine": "Unreal Engine 5.4+ Sequencer"
+    }
+  },
+  "actors": [
+    {
+      "id": "storm",
+      "displayName": "Storm",
+      "role": "primary-player",
+      "appearance": {
+        "head": "storm",
+        "showBoard": false
+      },
+      "offset": [0, 0, 0],
+      "yawDeg": 0,
+      "snapToGround": false,
+      "idleClipId": "player.idle",
+      "performanceFile": "performance-avatar.json",
+      "speechFile": "dialogue.json",
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm"
+    },
+    {
+      "id": "skully",
+      "displayName": "Bone Buddy",
+      "role": "spawnable",
+      "appearance": {
+        "head": "skull",
+        "showBoard": false
+      },
+      "offset": [-1.14, 0, 0.28],
+      "yawDeg": 38,
+      "scale": 0.96,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "idleTimeOffset": 0.74,
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Skull",
+      "proceduralActing": {
+        "lookAtTarget": "actor:storm:head",
+        "breathRateHz": 0.41,
+        "breathPhase": 0.32,
+        "breathAmp": 1.0,
+        "beats": [
+          { "t": 0.00, "headPitchDeg": -2, "headRollDeg": 3, "torsoYawDeg": 4, "lookWeight": 0.75 },
+          { "t": 0.92, "headPitchDeg": -6, "headRollDeg": -3, "torsoPitchDeg": -3, "torsoElastic": 0.22, "lookWeight": 0.82 },
+          { "t": 1.45, "headPitchDeg": 10, "headRollDeg": 6, "torsoPitchDeg": 5, "rightArmRaise": 0.38, "rightArmOut": 0.32, "rightElbowBendDeg": 52, "torsoElastic": 0.38, "armElastic": 0.30, "lookWeight": 0.78 },
+          { "t": 1.98, "headPitchDeg": -5, "headRollDeg": -6, "torsoPitchDeg": -2, "rightArmRaise": 0.22, "rightArmOut": 0.20, "rightElbowBendDeg": 36, "torsoElastic": 0.14, "lookWeight": 0.80 },
+          { "t": 2.55, "headPitchDeg": 2, "headRollDeg": 9, "torsoYawDeg": 6, "rightArmRaise": 0.04, "rightArmOut": 0.06, "rightElbowBendDeg": 10, "lookWeight": 0.85 },
+          { "t": 3.18, "headPitchDeg": 8, "headRollDeg": -8, "torsoPitchDeg": 4, "torsoElastic": -0.24, "lookWeight": 0.88 },
+          { "t": 4.25, "headPitchDeg": -4, "headRollDeg": 5, "torsoPitchDeg": -2, "torsoElastic": 0.18, "lookWeight": 0.82 },
+          { "t": 4.88, "headPitchDeg": 12, "headRollDeg": -4, "torsoPitchDeg": 5, "torsoElastic": -0.18, "lookWeight": 0.80 },
+          { "t": 5.64, "headPitchDeg": -8, "headRollDeg": 7, "torsoPitchDeg": -4, "rightArmRaise": 0.44, "rightArmOut": 0.34, "rightElbowBendDeg": 56, "torsoElastic": 0.48, "armElastic": 0.35, "lookWeight": 0.72 },
+          { "t": 6.26, "headPitchDeg": 7, "headRollDeg": -4, "torsoPitchDeg": 9, "rightArmRaise": 0.12, "rightElbowBendDeg": 24, "torsoElastic": -0.38, "lookWeight": 0.80 },
+          { "t": 7.05, "headPitchDeg": -3, "headYawDeg": 28, "headRollDeg": -6, "torsoYawDeg": 12, "torsoPitchDeg": 4, "lookWeight": 0.12 },
+          { "t": 7.74, "headPitchDeg": -10, "headYawDeg": 8, "headRollDeg": 8, "torsoPitchDeg": -6, "leftArmRaise": 0.84, "rightArmRaise": 0.90, "leftArmOut": 0.84, "rightArmOut": 0.88, "leftElbowBendDeg": 20, "rightElbowBendDeg": 18, "torsoElastic": 0.62, "armElastic": 0.56, "lookWeight": 0.45 },
+          { "t": 8.42, "headPitchDeg": 3, "headRollDeg": 2, "torsoPitchDeg": 2, "leftArmRaise": 0.16, "rightArmRaise": 0.18, "leftArmOut": 0.12, "rightArmOut": 0.12, "leftElbowBendDeg": 16, "rightElbowBendDeg": 16, "torsoElastic": -0.14, "lookWeight": 0.72 },
+          { "t": 8.85, "headPitchDeg": -2, "headRollDeg": 3, "torsoYawDeg": 4, "leftArmRaise": 0, "rightArmRaise": 0, "leftArmOut": 0, "rightArmOut": 0, "leftElbowBendDeg": 0, "rightElbowBendDeg": 0, "torsoElastic": 0, "armElastic": 0, "lookWeight": 0.75 },
+          { "t": 9.23, "headPitchDeg": -2, "headRollDeg": 3, "torsoYawDeg": 4, "lookWeight": 0.75 }
+        ]
+      }
+    },
+    {
+      "id": "blue-rider",
+      "displayName": "Reef Rider",
+      "role": "spawnable",
+      "appearance": {
+        "head": "rival",
+        "rivalColor": "#1fa9d8",
+        "showBoard": false
+      },
+      "offset": [1.10, 0, 0.24],
+      "yawDeg": -40,
+      "scale": 0.95,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "idleTimeOffset": 1.52,
+      "unrealAssetPath": "/Game/Characters/Rivals/SK_Rival_Reef",
+      "proceduralActing": {
+        "lookAtTarget": "actor:storm:head",
+        "breathRateHz": 0.36,
+        "breathPhase": 0.68,
+        "breathAmp": 1.0,
+        "beats": [
+          { "t": 0.00, "headPitchDeg": -1, "headRollDeg": -3, "torsoYawDeg": -4, "lookWeight": 0.74 },
+          { "t": 1.12, "headPitchDeg": -5, "headRollDeg": 4, "torsoPitchDeg": -2, "torsoElastic": 0.20, "lookWeight": 0.80 },
+          { "t": 1.62, "headPitchDeg": 9, "headRollDeg": -6, "torsoPitchDeg": 4, "leftArmRaise": 0.44, "leftArmOut": 0.30, "leftElbowBendDeg": 58, "torsoElastic": 0.36, "armElastic": 0.32, "lookWeight": 0.76 },
+          { "t": 2.28, "headPitchDeg": -3, "headRollDeg": 5, "leftArmRaise": 0.08, "leftArmOut": 0.08, "leftElbowBendDeg": 14, "lookWeight": 0.82 },
+          { "t": 3.05, "headPitchDeg": 5, "headRollDeg": -9, "torsoPitchDeg": 5, "torsoElastic": -0.22, "lookWeight": 0.88 },
+          { "t": 3.88, "headPitchDeg": -6, "headRollDeg": 6, "torsoPitchDeg": -3, "torsoElastic": 0.24, "lookWeight": 0.84 },
+          { "t": 5.05, "headPitchDeg": 11, "headRollDeg": -5, "torsoPitchDeg": 5, "torsoElastic": -0.20, "lookWeight": 0.82 },
+          { "t": 5.78, "headPitchDeg": -7, "headRollDeg": -7, "torsoPitchDeg": -4, "leftArmRaise": 0.50, "leftArmOut": 0.36, "leftElbowBendDeg": 54, "torsoElastic": 0.46, "armElastic": 0.38, "lookWeight": 0.74 },
+          { "t": 6.45, "headPitchDeg": 8, "headRollDeg": 4, "torsoPitchDeg": 10, "leftArmRaise": 0.14, "leftElbowBendDeg": 22, "torsoElastic": -0.42, "lookWeight": 0.78 },
+          { "t": 7.16, "headPitchDeg": -2, "headYawDeg": -24, "headRollDeg": 5, "torsoYawDeg": -10, "lookWeight": 0.16 },
+          { "t": 7.82, "headPitchDeg": -11, "headYawDeg": -6, "headRollDeg": -8, "torsoPitchDeg": -6, "leftArmRaise": 0.90, "rightArmRaise": 0.82, "leftArmOut": 0.88, "rightArmOut": 0.82, "leftElbowBendDeg": 18, "rightElbowBendDeg": 22, "torsoElastic": 0.64, "armElastic": 0.58, "lookWeight": 0.42 },
+          { "t": 8.48, "headPitchDeg": 2, "headRollDeg": -2, "torsoPitchDeg": 2, "leftArmRaise": 0.14, "rightArmRaise": 0.12, "leftArmOut": 0.10, "rightArmOut": 0.10, "leftElbowBendDeg": 14, "rightElbowBendDeg": 14, "torsoElastic": -0.12, "lookWeight": 0.72 },
+          { "t": 8.88, "headPitchDeg": -1, "headRollDeg": -3, "torsoYawDeg": -4, "leftArmRaise": 0, "rightArmRaise": 0, "leftArmOut": 0, "rightArmOut": 0, "leftElbowBendDeg": 0, "rightElbowBendDeg": 0, "torsoElastic": 0, "armElastic": 0, "lookWeight": 0.74 },
+          { "t": 9.23, "headPitchDeg": -1, "headRollDeg": -3, "torsoYawDeg": -4, "lookWeight": 0.74 }
+        ]
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam_hero",
+      "label": "Hero CU",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0.00, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "linear" },
+        { "t": 0.45, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "smoothstep" },
+        { "t": 1.15, "target": "hero-head", "lookAtOffset": [0, -0.18, 0], "positionOffset": [0.13, 0.05, 1], "fitHeightMul": 1.66, "fitAspectWidthMul": 1.16, "fovDeg": 32.5, "rollDeg": 0.8, "apertureFStop": 2.2, "easing": "smoothstep" },
+        { "t": 8.55, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.18, 0.04, 1], "fitHeightMul": 1.82, "fitAspectWidthMul": 1.26, "fovDeg": 34.4, "rollDeg": 0, "apertureFStop": 2.4, "easing": "smoothstep" },
+        { "t": 8.70, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "linear" },
+        { "t": 9.228, "target": "hero-head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0.17, 0.04, 1], "fitHeightMul": 1.78, "fitAspectWidthMul": 1.24, "fovDeg": 34, "rollDeg": 0, "apertureFStop": 2.4, "easing": "linear" }
+      ]
+    },
+    {
+      "id": "cam_crew_wide",
+      "label": "Crew wide",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 1.15, "target": "group-center", "lookAtOffset": [0, 0.14, 0], "positionOffset": [-0.30, 0.16, 3.05], "fovDeg": 42, "rollDeg": -1.2, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.008, "frequencyHz": 0.55, "rollDeg": 0.25 }, "easing": "smoothstep" },
+        { "t": 2.55, "target": "group-center", "lookAtOffset": [0.04, 0.12, 0], "positionOffset": [0.34, 0.12, 2.92], "fovDeg": 40, "rollDeg": 0.8, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.008, "frequencyHz": 0.55, "rollDeg": 0.25 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_slurp_ots",
+      "label": "Slurp OTS",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 2.55, "target": "hero-head", "lookAtOffset": [-0.04, -0.09, 0], "positionOffset": [0.72, 0.07, 2.18], "fovDeg": 31.5, "rollDeg": 1.4, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.62, "rollDeg": 0.2 }, "easing": "smoothstep" },
+        { "t": 4.35, "target": "hero-head", "lookAtOffset": [-0.02, -0.08, 0], "positionOffset": [0.52, 0.03, 2.06], "fovDeg": 30.0, "rollDeg": -0.9, "apertureFStop": 2.0, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.62, "rollDeg": 0.2 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_warm_two",
+      "label": "Warm 2-shot",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 4.35, "target": "hero-head", "lookAtOffset": [-0.18, -0.11, 0], "positionOffset": [-0.74, 0.05, 2.26], "fovDeg": 34.5, "rollDeg": -1.2, "apertureFStop": 2.8, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.50, "rollDeg": 0.2 }, "easing": "smoothstep" },
+        { "t": 6.22, "target": "hero-head", "lookAtOffset": [-0.12, -0.09, 0], "positionOffset": [-0.54, 0.14, 2.10], "fovDeg": 32.5, "rollDeg": 0.6, "apertureFStop": 2.4, "handheld": { "amplitudeM": 0.007, "frequencyHz": 0.50, "rollDeg": 0.2 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_shred_low",
+      "label": "Shred low",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 6.22, "target": "hero-head", "lookAtOffset": [0.02, -0.08, 0], "positionOffset": [-0.30, -0.34, 2.16], "fovDeg": 29.5, "rollDeg": -5.2, "apertureFStop": 1.8, "handheld": { "amplitudeM": 0.010, "frequencyHz": 0.85, "rollDeg": 0.4 }, "easing": "easeOut" },
+        { "t": 7.42, "target": "hero-head", "lookAtOffset": [0.04, -0.07, 0], "positionOffset": [0.24, -0.26, 1.98], "fovDeg": 27.5, "rollDeg": -3.2, "apertureFStop": 1.8, "handheld": { "amplitudeM": 0.010, "frequencyHz": 0.85, "rollDeg": 0.4 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_crew_hype",
+      "label": "Crew hype",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 7.42, "target": "group-center", "lookAtOffset": [0.02, 0.16, 0], "positionOffset": [0.36, -0.04, 2.94], "fovDeg": 40, "rollDeg": 2.4, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.009, "frequencyHz": 0.65, "rollDeg": 0.3 }, "easing": "easeOut" },
+        { "t": 8.55, "target": "group-center", "lookAtOffset": [0, 0.14, 0], "positionOffset": [-0.20, 0.10, 3.06], "fovDeg": 41, "rollDeg": 0, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.006, "frequencyHz": 0.45, "rollDeg": 0.15 }, "easing": "smoothstep" }
+      ]
+    }
+  ],
+  "cameraCuts": [
+    { "start": 0.00, "end": 1.15, "cameraId": "cam_hero", "blendInSec": 0, "label": "Hero Opening" },
+    { "start": 1.15, "end": 2.55, "cameraId": "cam_crew_wide", "blendInSec": 0, "label": "Crew Reveal" },
+    { "start": 2.55, "end": 4.35, "cameraId": "cam_slurp_ots", "blendInSec": 0, "label": "Slurp Close OTS" },
+    { "start": 4.35, "end": 6.22, "cameraId": "cam_warm_two", "blendInSec": 0, "label": "Mama June's 2-Shot" },
+    { "start": 6.22, "end": 7.42, "cameraId": "cam_shred_low", "blendInSec": 0, "label": "Shred Low Action" },
+    { "start": 7.42, "end": 8.55, "cameraId": "cam_crew_hype", "blendInSec": 0, "label": "Rusty Rails Hype" },
+    { "start": 8.55, "end": 9.228, "cameraId": "cam_hero", "blendInSec": 0, "label": "Hero Closing Grin" }
+  ],
+  "lights": [
+    {
+      "id": "key_warm",
+      "label": "California Surfer Key",
+      "type": "point",
+      "space": "camera",
+      "distance": 6.5,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [-0.60, 1.00, 0.10], "color": "#ffead5", "intensity": 2.2 },
+        { "t": 5.65, "offset": [-0.55, 1.05, 0.15], "color": "#fff0dc", "intensity": 2.35 },
+        { "t": 6.62, "offset": [-0.45, 0.85, 0.25], "color": "#ffdfba", "intensity": 2.55 },
+        { "t": 7.82, "offset": [-0.55, 1.05, 0.20], "color": "#ffe9cf", "intensity": 2.45 },
+        { "t": 9.228, "offset": [-0.60, 1.00, 0.10], "color": "#ffead5", "intensity": 2.2 }
+      ]
+    },
+    {
+      "id": "rim_ocean",
+      "label": "Ocean Sky Rim",
+      "type": "point",
+      "space": "stage",
+      "distance": 7.5,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [-1.55, 2.35, -1.35], "color": "#7ce6ff", "intensity": 1.35 },
+        { "t": 6.62, "offset": [-1.35, 2.15, -1.45], "color": "#64dcff", "intensity": 1.65 },
+        { "t": 9.228, "offset": [-1.55, 2.35, -1.35], "color": "#7ce6ff", "intensity": 1.35 }
+      ]
+    },
+    {
+      "id": "fill_sand",
+      "label": "Beach Sand Bounce",
+      "type": "point",
+      "space": "stage",
+      "distance": 6.0,
+      "decay": 2,
+      "keys": [
+        { "t": 0.00, "offset": [1.25, 0.75, 1.45], "color": "#ffd6a8", "intensity": 0.65 },
+        { "t": 5.65, "offset": [1.15, 0.85, 1.50], "color": "#ffddb4", "intensity": 0.80 },
+        { "t": 9.228, "offset": [1.25, 0.75, 1.45], "color": "#ffd6a8", "intensity": 0.65 }
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "id": "voice_storm",
+      "src": "dialogue.wav",
+      "start": 0.0,
+      "volume": 1.0,
+      "masterClock": true
+    }
+  ],
+  "directorCues": [
+    { "t": 0.72, "name": "beat_inhale", "notes": "Anticipatory inhale and subtle hero push-in" },
+    { "t": 1.15, "name": "cut_crew_reveal", "notes": "Cut wide to 3-character beach skate crew on Alright dudes" },
+    { "t": 2.55, "name": "cut_slurp_ots", "notes": "Over-the-shoulder tight shot for puffy-cheek slurp gag" },
+    { "t": 4.35, "name": "cut_mama_junes", "notes": "Warm opposite 3/4 two-shot with Bone Buddy reacting" },
+    { "t": 6.14, "name": "beat_gearshift_blink", "notes": "Flush blink before dramatic tonal pivot" },
+    { "t": 6.22, "name": "cut_shred_low", "notes": "Low-angle Dutch-tilt action push on and SHRED these" },
+    { "t": 7.42, "name": "cut_crew_hype", "notes": "Wide celebration shot as whole crew cheers rusty rails" },
+    { "t": 8.55, "name": "cut_hero_return", "notes": "Return to signature hero close-up for warm closing grin" }
+  ]
+}
