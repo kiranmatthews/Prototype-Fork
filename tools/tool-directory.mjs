@@ -4,7 +4,8 @@ import { siteEntries } from './site-entries.mjs';
 import { localReviewAsset } from './release-assets.mjs';
 
 const descriptions = {
-  'storm-dialogue.html': ['Storm dialogue cutscene', 'Play the subtitled dialogue cutscene on Bone Man’s body, then play Beachside Run.', 'Labs & studios'],
+  'storm-dialogue.html': ['Storm dialogue cutscene', 'Play the multi-character, multi-camera Unreal-compatible Rusty Rails cutscene, then play Beachside Run.', 'Labs & studios'],
+  'storm-multicam.html': ['Storm Trio multi-cam test', 'Test three independent Storm instances with separate cartoon expressions, blinks, 7 CineCameras and Unreal Sequencer export.', 'Labs & studios'],
   'index.html': ['Game', 'Launch the game, campaign and player menus.', 'Game & configuration'],
   'crt-review.html': ['CRT test-pattern lab', 'Animated colour bars, checkerboards and glow with the complete CRT shader tuner.', 'Labs & studios'],
   'skateboard-lab.html': ['Skateboard shape lab', 'Gameplay and map boards: shape, curves, wheels, trucks, artwork, wear and plywood.', 'Labs & studios'],

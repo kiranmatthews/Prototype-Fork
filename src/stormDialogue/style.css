@@ -14,4 +14,5 @@
 .storm-replay-ui button:disabled {pointer-events:none}
 .storm-take-picker {position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:auto;white-space:nowrap}
 .storm-take-picker .world-map-action {min-height:44px}
-@media(max-width:600px){.storm-take-picker{gap:6px}.storm-take-picker .secondary-silver{font-size:clamp(15px,3.5vw,21px)}}
+.storm-cam-toggle {margin-left:6px}
+@media(max-width:720px){.storm-take-picker{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px);gap:6px 10px}.storm-take-picker .secondary-silver{font-size:clamp(15px,3.5vw,21px)}.storm-cam-toggle{margin-left:0}}

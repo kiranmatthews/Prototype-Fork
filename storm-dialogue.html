@@ -8,8 +8,9 @@
     <script>
       const options = new URLSearchParams(location.search);
       const game = new URL('./?playtest&level=beachfront&cutscene=storm', location.href);
-      if (options.has('compare') || options.has('take')) game.searchParams.set('compare', '1');
+      if (options.has('compare') || options.has('take') || options.has('cam')) game.searchParams.set('compare', '1');
       if (options.has('take')) game.searchParams.set('take', options.get('take'));
+      if (options.has('cam')) game.searchParams.set('cam', options.get('cam'));
       location.replace(game.href);
     </script>
   </head>

@@ -3,6 +3,7 @@ export const siteEntries = {
   index: 'index.html',
   labs: 'labs/index.html',
   stormDialogue: 'storm-dialogue.html',
+  stormMulticam: 'storm-multicam.html',
   jakLab: 'jak-lab.html',
   jakParticleStudy: 'jak-particle-study.html',
   fireSpriteLab: 'fire-sprite-lab.html',

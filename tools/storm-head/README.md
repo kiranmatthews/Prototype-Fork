@@ -41,4 +41,20 @@ python3 tools/storm-head/polish_avatar_take.py public/characters/storm-head/perf
 node tools/storm-head/test-performance.mjs
 ```
 
+### Multi-character, multi-camera sequencer (Unreal-forward-compatible)
+
+Cutscenes run through the reusable data-driven sequencer (`src/cutscene/`), modeled after Unreal Engine 5 Sequencer (`ULevelSequence`): stage-local multi-character bindings (`primary-player` possessable + detached `spawnable` cast), named `CineCamera` rigs (36×20.25 mm filmback focal lengths, look-at target tracking, Dutch roll, focus distance and aperture metadata), a master `cameraCuts` track, a 3-point animated lighting rig, audio/subtitle tracks and director beat markers.
+
+- **Beachside Run Rusty Rails** (`storm-dialogue.html` → `public/characters/storm-head/sequence-rusty-rails.json`): 3-character cast (Storm + Bone Buddy + Reef Rider), 6 CineCameras across 7 cuts and 3-point beach lighting, preserving identical opening/closing hero bookend framing for take comparisons.
+- **Multi-Storm Test Scene** (`storm-multicam.html` or Character Lab → **Multi-Storm test** → `public/characters/storm-head/sequence-storm-trio.json`): spawns **three independent instances of Storm** sharing the cached glTF mesh while driving completely separate 48-morph facial acting, independent blinks, gaze, body reactions and 7 CineCameras (including dedicated reaction close-ups on each supporting Storm).
+- In `?compare` review mode, press `↑` (D-pad Up) or `C` (or pass `?cam=<cameraId>`) to cycle between **Multi-cam** auto cuts and any individual CineCamera.
+
+Export any sequence to an Unreal Engine 5 Z-up centimetre manifest + ready-to-run UE5 Editor Python Sequencer importer:
+
+```sh
+node tools/cutscene/test-sequencer.mjs
+node tools/cutscene/export-unreal.mjs public/characters/storm-head/sequence-rusty-rails.json /tmp/unreal-export
+node tools/cutscene/export-unreal.mjs public/characters/storm-head/sequence-storm-trio.json /tmp/unreal-export
+```
+
 [Asset credits](../../public/characters/storm-head/NOTICE.txt)
