@@ -31,6 +31,7 @@ import {settleBoardLanding} from './landingAssist';
 import {GrindSlideBack} from './grindSlideBack';
 import {standRailsFree, RailHops} from './railBars';
 import {AirTurn} from './airTurn';
+import {AirAttitude} from './airAttitude';
 import {BoxClambers} from './boxClamber';
 import {WallRollBack} from './wallRollBack';
 
@@ -165,6 +166,8 @@ export class BoneManRuntime {
   readonly railHops: RailHops;
   /** Shopify's half turn through a vert air, so he comes down facing down the wall (`AirTurn`). */
   readonly airTurn: AirTurn;
+  /** Shopify's line-up through a board air, flush with the landing (`AirAttitude`). */
+  readonly airAttitude: AirAttitude;
   /** On foot, up blocks, boxes and platforms too low to catch and too high to step (`BoxClambers`). */
   readonly clamber: BoxClambers;
   private readonly lens=new THREE.PerspectiveCamera();
@@ -209,6 +212,7 @@ export class BoneManRuntime {
     this.rollBack = new WallRollBack(this.player);
     this.railHops = new RailHops(this.player);
     this.airTurn = new AirTurn(this.player, () => this.spine.busy);
+    this.airAttitude = new AirAttitude(this.player, () => this.level); this.airAttitude.install();
     this.clamber = new BoxClambers(this.player);
     const binding = RigBinding.fromSculptRuntime(this.player.animationRig.root,{strict:false});
     const document = gameplayAnimationDocument(createPlayerStarterAnimationSuite(binding.definition),binding.definition,assets.jak);

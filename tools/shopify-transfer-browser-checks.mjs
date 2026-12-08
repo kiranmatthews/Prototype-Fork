@@ -173,6 +173,62 @@ export async function checkShopifyAirTurn(page) {
   return runs;
 }
 
+/** Through a board air off anything but vert, BoneMan's board lines up with
+ * its flight as Shopify's does and turns flush with the ground before his
+ * wheels meet it. An ollie's air is all inside Shopify's last 0.6 s, so its
+ * board stays flush with the plaza throughout. A long launch up off the plaza
+ * pitches nose up as he rises; a long fall onto it noses down as he falls. */
+export async function checkShopifyAirAttitude(page) {
+  await page.evaluate(installShopifyCameraFixture);
+  await page.evaluate(installRig);
+  const runs = await page.evaluate(() => {
+    const {n, p, K, input, tick, ride} = window.__rig;
+    const yaw = 67.5 * Math.PI / 180, heading = [-Math.sin(yaw), 0, -Math.cos(yaw)], plaza = [125.324, 7.05, 14.6];
+    const fly = (how) => {
+      ride(plaza, heading, how.pace);
+      for (let i = 0; i < 6; i++) tick();
+      if (how.ollie) { input.jumpHeld = true; input.jumpPressed = true; tick(); input.jumpHeld = false; input.jumpReleased = true; }
+      else {
+        // Thrown into a board air: up off the plaza, or from high over it.
+        p.pos.y += how.height * K; p.vVel = how.up * K;
+        p.state = 'air'; p.grounded = false; p.airFromSkate = true; p.airGrav = 'board'; p.floatAir = false;
+        p.prevPos.copy(p.pos).addScaledVector(p.axisF, -p.speed * (1 / 60)); p.resetRenderInterpolation();
+      }
+      const count = n.airAttitude.count;
+      let aired = 0, most = 0, least = 0, last = null, landed = null;
+      for (let i = 0; i < 240; i++) {
+        tick();
+        const air = !p.grounded && p.state === 'air';
+        if (air) {
+          aired++;
+          const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z, l = Math.hypot(vx, vz) || 1;
+          const up = p.alignNormal.clone().normalize();
+          // nose up is the up leaning back against his travel
+          const pitch = Math.atan2(-(up.x * vx + up.z * vz) / l, up.y) * 180 / Math.PI;
+          if (p.vVel > 0) most = Math.max(most, pitch); else least = Math.min(least, pitch);
+          last = {up, pose: p.alignPose};
+        }
+        if (aired && p.grounded && !landed) {
+          const ground = (p.groundHit?.normal ?? p.rideNormal).clone().normalize();
+          landed = {error: +(last.up.angleTo(ground) * 180 / Math.PI).toFixed(1), pose: last.pose, bail: p.isBailing};
+        }
+        if (landed) break;
+      }
+      for (let i = 0; i < 20; i++) tick();
+      return {lined: n.airAttitude.count - count, aired, noseUp: +most.toFixed(1), noseDown: +least.toFixed(1), landed, bail: p.isBailing, board: n.boarding};
+    };
+    return {ollie: fly({pace: 9, ollie: true}), launch: fly({pace: 8, height: .3, up: 9}), fall: fly({pace: 8, height: 12.5, up: 0})};
+  });
+  const text = JSON.stringify(runs);
+  assert.ok(runs.launch.lined === 1 && runs.launch.noseUp > 3, 'launched up off the plaza, his board noses up with the flight: ' + text);
+  assert.ok(runs.fall.lined === 1 && runs.fall.noseDown < -2, 'falling onto the plaza, his board noses down with the fall: ' + text);
+  for (const name of ['ollie', 'launch', 'fall']) {
+    const run = runs[name];
+    assert.ok(run.lined === 1 && run.landed && run.landed.error < 4 && !run.landed.bail && !run.bail && run.board, `${name}: his wheels meet the ground flush, and he rides away: ${text}`);
+  }
+  return runs;
+}
+
 /** Coming back down from vert with a grab or a spin still held, the board
  * comes back under him; and on foot he lands a drop of 18 m. */
 export async function checkShopifyLandings(page) {

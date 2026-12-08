@@ -13,7 +13,7 @@ import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
-import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn} from './shopify-transfer-browser-checks.mjs';
+import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn,checkShopifyAirAttitude} from './shopify-transfer-browser-checks.mjs';
 import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
 import {checkShopifyOwnDefaults,checkShopifyBoardBrake} from './shopify-defaults-browser-checks.mjs';
 import {checkShopifyWallRollBack} from './shopify-rollback-browser-checks.mjs';
@@ -192,6 +192,12 @@ await run('airturn',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.airturn=await checkShopifyAirTurn(page);
  console.log('Through a vert air he turns half round as Shopify\'s skater does and lands facing down the wall',JSON.stringify(report.airturn));
+});
+
+await run('attitude',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.attitude=await checkShopifyAirAttitude(page);
+ console.log('Through a board air his board lines up with its flight and lands flush, as Shopify\'s does',JSON.stringify(report.attitude));
 });
 
 await run('landings',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
