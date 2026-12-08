@@ -39,6 +39,7 @@ import { setLegacyVisualSurfaceFrictionReplay } from './surfaceFriction';
 import { setLegacySwimmingReplay } from './swimming';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
+import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 
 const retiredParkTuner = (key:string):boolean => key.startsWith('park') && !Object.prototype.hasOwnProperty.call(TUNING,key);
@@ -101,6 +102,8 @@ export interface ReplayFile {
   skateOverdrivePolicy?: 1;
   /** A timed X at a wall plants on it (wall kick / wallplant). */
   wallPlantPolicy?: 1;
+  /** On-foot mid-air spin glide slows descent and extends air time. */
+  spinGlidePolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
 }
@@ -139,6 +142,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.surfaceFrictionPolicy !== undefined && value.surfaceFrictionPolicy !== 1) return false;
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
+  if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
@@ -268,6 +272,7 @@ export class Recorder {
       swimmingControlsPolicy: 1,
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
+      spinGlidePolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
     };
   }
@@ -314,6 +319,7 @@ export class Replayer {
     setLegacySwimmingReplay(data.swimmingControlsPolicy !== 1);
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
+    setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
     delete replayTuning.carveGrip;
@@ -395,6 +401,7 @@ export class Replayer {
     setLegacySwimmingReplay(false);
     setLegacySkateOverdriveReplay(false);
     setLegacyWallPlantReplay(false);
+    setLegacySpinGlideReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();
   }

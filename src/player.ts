@@ -18,6 +18,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
+import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
@@ -1300,6 +1301,15 @@ export class Player {
   private debrisSpinToken: object = {};
   private debrisSlamToken: object = {};
   private spinCd = 0;
+  // On-foot mid-air spin glide: catches fall with a light buoyant hover and
+  // slows descent while holding Spin (up to TUNING.spinGlideDuration per air).
+  private airSpinGlideFuel = 0;
+  private airSpinGlideActive = false;
+  private airSpinGlideAge = 0;
+  private airSpinGlideEaseT = 0;
+  private airSpinGlideCatches = 0;
+  private airSpinGlidePulseIndex = 0;
+  private airSpinGlidePuffT = 0;
   // "A crate lid is ground right now" — see CRATE_STAND_GRACE.
   private crateFloorT = 0;
   private crateFloor: Crate | null = null;
@@ -2824,6 +2834,16 @@ export class Player {
     return this.spinTimer > 0;
   }
 
+  /** True while the on-foot mid-air spin glide is actively slowing descent. */
+  get airSpinGliding(): boolean {
+    return this.airSpinGlideActive;
+  }
+
+  /** Remaining mid-air spin-glide budget (seconds) for the current air. */
+  get airSpinGlideRemaining(): number {
+    return this.airSpinGlideFuel;
+  }
+
   // The third mask is represented by the timed uber state, not masks === 3:
   // the two banked masks remain in `masks` while this temporary state runs.
   // Keep this as context supplied to SpecialSystem rather than minting earned
@@ -3193,7 +3213,9 @@ export class Player {
       1,
     );
     const spinProgress = this.spinTimer > 0
-      ? THREE.MathUtils.clamp(1 - this.spinTimer / Math.max(TUNING.spinDuration, 0.001), 0, 1)
+      ? this.airSpinGlideActive
+        ? (this.airSpinGlideAge / Math.max(TUNING.spinDuration, 0.001)) % 1
+        : THREE.MathUtils.clamp(1 - this.spinTimer / Math.max(TUNING.spinDuration, 0.001), 0, 1)
       : this.flipT > 0
         ? THREE.MathUtils.clamp(1 - this.flipT / Math.max(this.flipDuration, 0.001), 0, 1)
         : 0;
@@ -4617,6 +4639,7 @@ export class Player {
     this.clearCoyoteJumpWindow();
     this.airJumpUsed = false;
     this.doubleJumpAir = false;
+    this.rearmAirSpinGlide();
     this.airborneT = 0;
     this.airPeakY = this.pos.y;
     this.slingBridge = bridge;
@@ -5370,6 +5393,7 @@ export class Player {
     this.mudRev = this.mudKick = this.mudSlew = this.mudNose = this.mudDebt = 0;
     this.airJumpUsed = false;
     this.doubleJumpAir = false;
+    this.rearmAirSpinGlide();
     this.airborneT = 0;
     this.airPeakY = this.pos.y;
     this.jumpBufferT = 0;
@@ -6245,6 +6269,7 @@ export class Player {
     if (this.grounded || this.state === 'grind') {
       this.airJumpUsed = false; // double jump re-arms on any contact
       this.doubleJumpAir = false;
+      this.rearmAirSpinGlide();
       this.airborneT = 0; // the double-jump window clock starts at takeoff
       this.airPeakY = this.pos.y;
       this.bounceJump = false;
@@ -6983,6 +7008,7 @@ export class Player {
     this.boardOllieAir = this.doubleJumpAir = false;
     this.swimJumpAir = false;
     this.airJumpUsed = false;
+    this.rearmAirSpinGlide();
     this.airTapT = this.airborneT = 0;
     this.airGrav = 'foot';
     this.airMomentum = this.floatAir = this.grindExitAir = false;
@@ -10231,6 +10257,47 @@ export class Player {
     return true;
   }
 
+  /** On-foot air spin glide eligibility (never on the skateboard or during climbs/slams/bails). */
+  private isOnFootAirSpinEligible(): boolean {
+    return (
+      !legacySpinGlideReplay() &&
+      TUNING.spinGlide > 0.5 &&
+      this.state === 'air' &&
+      !this.grounded &&
+      !this.airFromSkate &&
+      !this.freeSkate &&
+      !this.alwaysSkate &&
+      !this.isBailing &&
+      !this.slamActive &&
+      !this.wallriding &&
+      !this.vertAir &&
+      !this.pipeHang &&
+      !this.loopFailure &&
+      !this.footJumpStudyPhysics
+    );
+  }
+
+  private rearmAirSpinGlide(): void {
+    this.airSpinGlideFuel = TUNING.spinGlideDuration;
+    this.airSpinGlideActive = false;
+    this.airSpinGlideAge = 0;
+    this.airSpinGlideEaseT = 0;
+    this.airSpinGlideCatches = 0;
+    this.airSpinGlidePulseIndex = 0;
+    this.airSpinGlidePuffT = 0;
+  }
+
+  private endAirSpinGlide(easeGravity: boolean): void {
+    if (!this.airSpinGlideActive) return;
+    this.airSpinGlideActive = false;
+    this.airSpinGlideAge = 0;
+    this.airSpinGlidePuffT = 0;
+    this.airSpinGlideEaseT =
+      easeGravity && this.state === 'air' && !this.grounded && TUNING.spinGlideEase > 0
+        ? TUNING.spinGlideEase
+        : 0;
+  }
+
   /** Shared by real flight and the short rail-contact forecast. */
   private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT): number {
     if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
@@ -10247,6 +10314,16 @@ export class Player {
             ? TUNING.rampFallGravity // ramp/downhill launch: ballistic fall, THPS-style
             : TUNING.boardFallGravity
           : TUNING.fallGravity;
+    // ON-FOOT SPIN GLIDE: slowed helicopter descent while spinning off the
+    // board, with a smooth ease back to snappy fallGravity when released.
+    if (!board && verticalSpeed <= 0 && !this.isBailing) {
+      if (this.airSpinGlideActive) {
+        flatG = TUNING.spinGlideGravity;
+      } else if (this.airSpinGlideEaseT > 0 && TUNING.spinGlideEase > 0) {
+        const k = THREE.MathUtils.clamp(this.airSpinGlideEaseT / TUNING.spinGlideEase, 0, 1);
+        flatG = THREE.MathUtils.lerp(TUNING.fallGravity, TUNING.spinGlideGravity, k * k);
+      }
+    }
     // APEX FLOAT (board only): bleed a slice of gravity out of the top of the
     // arc and hand it straight back on the way down. The hang lands where the
     // player is actually reading the trick, and because the window is a fixed
@@ -10399,6 +10476,14 @@ export class Player {
         this.airTapT = 0;
         this.airJumpUsed = true;
         this.doubleJumpAir = true;
+        // Double jump cleanly takes over from an active spin glide, preserving
+        // any remaining glide budget for the second apex.
+        if (this.airSpinGlideActive) {
+          this.endAirSpinGlide(false);
+          this.spinTimer = 0;
+          this.spinAngle = 0;
+        }
+        this.airSpinGlideEaseT = 0;
         const study = this.footJumpStudyPhysics;
         this.vVel = study ? studyJumpVelocity(THREE.MathUtils.lerp(
           study.doubleMinimumHeight ?? study.doubleHeight, study.doubleHeight, this.footStudyCharge),
@@ -10557,6 +10642,10 @@ export class Player {
       input.grabPressed;
     if (slamNow) {
       this.retireWallKickFlight(); // the slam reads momentum as axisF * speed
+      this.endAirSpinGlide(false);
+      this.airSpinGlideEaseT = 0;
+      this.spinTimer = 0;
+      this.spinAngle = 0;
       this.slamActive = true;
       this.debrisSlamToken = {};
       this.vertAir = false; // the slam plummets straight down, no wall glue
@@ -10620,8 +10709,20 @@ export class Player {
       // ramp launch read as short, spitting you at the floor at 24-46 u/s.
       // The mode was decided at LAUNCH (see airGrav), never re-derived here,
       // or gravity would flip mid-arc.
+      if (!this.airSpinGlideActive && this.airSpinGlideEaseT > 0) {
+        this.airSpinGlideEaseT = Math.max(0, this.airSpinGlideEaseT - dt);
+      }
       const g = this.airGravityAt();
       this.vVel -= g * dt;
+      // Soft helicopter descent cap while spin-gliding on foot. Eases in
+      // smoothly so catching a fast fall feels cushioned rather than snapped.
+      if (this.airSpinGlideActive) {
+        const glideFloor = -Math.max(0.5, TUNING.spinGlideMaxFall);
+        if (this.vVel < glideFloor) {
+          this.vVel += (glideFloor - this.vVel) * Math.min(1, 22 * dt);
+          if (Math.abs(this.vVel - glideFloor) < 0.05) this.vVel = glideFloor;
+        }
+      }
       // Terminal velocity: cap the fall so one step can never drop farther
       // than the ground ray can reach up (2.5u) — otherwise a fast fall
       // tunnels straight through a deck and you die under the level.
@@ -10662,20 +10763,29 @@ export class Player {
       !this.vertAir &&
       !this.loopFall &&
       !this.grindExitAir &&
-      !this.slideJumpAir
+      (!this.slideJumpAir || this.airSpinGlideActive)
     ) {
+      const glideScale = this.airSpinGlideActive ? TUNING.spinGlideControl : 1;
       const footAir =
         (!this.airFromSkate || this.bounceJump) && // slow ollies keep momentum; crate bounces regain foot control
         (!this.freeSkate || this.bounceJump) &&
         !this.charging &&
-        !this.airMomentum && // grind/slide exits keep flying, even when slow
-        Math.abs(this.speed) <= (this.footJumpStudyFlight?.runSpeed ?? TUNING.walkSpeed) + 0.5;
+        (!this.airMomentum || this.airSpinGlideActive) && // grind/slide exits keep flying, even when slow; active foot spin glide restores 360° steering
+        (this.airSpinGlideActive ||
+          Math.abs(this.speed) <= (this.footJumpStudyFlight?.runSpeed ?? TUNING.walkSpeed) + 0.5);
       const study = footAir ? this.footJumpStudyFlight : null;
       const doubleScale = this.doubleJumpAir ? TUNING.doubleJumpHorizontalScale : 1;
       const springControl = this.trampolineAir && this.bounceJump ? this.trampolineAirStrength : 0;
-      const lateralSpeed = TUNING.walkSpeed * (1 + .6 * springControl);
-      // Digital diagonals in the air get the same normalization as the walk.
-      const diag = !level.boss && footAir && input.moveX !== 0 && input.moveY !== 0 ? Math.SQRT1_2 : 1;
+      const forwardSpeed = TUNING.walkSpeed * glideScale;
+      const lateralSpeed = TUNING.walkSpeed * (1 + .6 * springControl) * glideScale;
+      // Digital diagonals in the air get the same normalization as the walk;
+      // while spin-gliding, normalize cleanly to the unit circle so both
+      // keyboard and analog sticks keep full 360° speed when curving laterally.
+      const diag = this.airSpinGlideActive
+        ? 1 / Math.max(1, Math.hypot(input.moveX, input.moveY))
+        : !level.boss && footAir && input.moveX !== 0 && input.moveY !== 0
+          ? Math.SQRT1_2
+          : 1;
       if (footAir) {
         // On-foot air control is DIRECT DRIVE like the walk: zero inertia, so
         // precision hops (bouncy crates!) never drift. After a double jump the
@@ -10696,7 +10806,7 @@ export class Player {
           this.walkVelocity.z += (this.axisF.z * forward + this.axisL.z * sideways - this.walkVelocity.z) * blend;
           this.speed = this.walkVelocity.dot(this.axisF);
         } else {
-          this.speed = input.moveY * TUNING.walkSpeed * diag * doubleScale;
+          this.speed = input.moveY * forwardSpeed * diag * doubleScale;
           this.walkVelocity.copy(this.axisF).multiplyScalar(this.speed)
             .addScaledVector(this.axisL, input.moveX * lateralSpeed * diag * doubleScale);
         }
@@ -12096,6 +12206,7 @@ export class Player {
       this.walkIntent.set(0, 0, 0);
       this.airJumpUsed = false; // a solid grip re-arms the double jump
       this.doubleJumpAir = false;
+      this.rearmAirSpinGlide();
       this.wallrideLatched = false;
       this.grabPhase = 'none';
       this.grabT = 0;
@@ -12257,6 +12368,7 @@ export class Player {
     this.airRose = false;
     this.airJumpUsed = false;
     this.doubleJumpAir = false;
+    this.rearmAirSpinGlide();
     this.jumpBufferT = 0;
     this.airTapT = 0;
     this.clearCoyoteJumpWindow();
@@ -15668,8 +15780,30 @@ export class Player {
       this.spinTimer = TUNING.spinDuration;
       this.debrisSpinToken = {};
       sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5);
-      if (this.state === 'air' && !this.airFromSkate && this.vVel < 7) {
-        // Tiny Crash-style stall. Never boosts an already-rising jump.
+      if (this.isOnFootAirSpinEligible()) {
+        if (this.airSpinGlideFuel > 0.02) {
+          this.airSpinGlideActive = true;
+          this.airSpinGlideAge = 0;
+          this.airSpinGlideEaseT = 0;
+          this.airSpinGlidePulseIndex = 0;
+          this.airSpinGlidePuffT = 0;
+          this.slideJumpAir = false;
+          // Crisp buoyant air-catch: arrests downward fall cleanly without
+          // boosting an already-faster upward jump or breaking vertical gates.
+          const catchScale = this.airSpinGlideCatches === 0 ? 1 : 0.4;
+          const fallDamp = Math.max(0, -this.vVel - 8) * 0.1;
+          const targetVy = Math.max(0.25, TUNING.spinGlideLift * catchScale - fallDamp);
+          if (this.vVel < targetVy) this.vVel = targetVy;
+          this.airSpinGlideCatches++;
+          sfx.play('woosh', 0.36, 1.24);
+          puffs.burst('spinGlideBurst', this.pos.x, this.pos.y + 0.32, this.pos.z, {
+            dir: PUFF_UP,
+            strength: 1,
+            parentVel: this.vel3(PUFF_VEL),
+          });
+        }
+      } else if (this.state === 'air' && !this.airFromSkate && this.vVel < 7) {
+        // Legacy Crash-style stall when Mid-Air Spin Glide is disabled or in old replays.
         this.vVel = Math.min(this.vVel + TUNING.spinAirCorrection, 7);
       }
       // Outside skate parks the hybrid game retains its ordinary attack.
@@ -15704,13 +15838,68 @@ export class Player {
       this.ollieDeckTrickBufferT=0;this.queuedFlip=null;
     }
     if (this.spinTimer > 0) {
-      this.spinTimer -= dt;
-      const progress = 1 - Math.max(this.spinTimer, 0) / TUNING.spinDuration;
-      this.spinAngle = progress * Math.PI * 2;
+      if (this.airSpinGlideActive) {
+        if (!this.isOnFootAirSpinEligible()) {
+          this.endAirSpinGlide(false);
+          this.spinTimer -= dt;
+          const progress = 1 - Math.max(this.spinTimer, 0) / Math.max(TUNING.spinDuration, 0.001);
+          this.spinAngle = progress * Math.PI * 2;
+        } else {
+          this.airSpinGlideAge += dt;
+          this.airSpinGlideFuel = Math.max(0, this.airSpinGlideFuel - dt);
+          const pastMinSpin = this.airSpinGlideAge >= TUNING.spinDuration;
+          const keepGliding = input.spinHeld && this.airSpinGlideFuel > 0;
+          if (keepGliding) {
+            // Hold Spin past spinDuration to keep helicoptering smoothly up to
+            // the air's glide budget; releasing ends it immediately.
+            this.spinTimer = Math.max(this.spinTimer - dt, Math.min(0.05, this.airSpinGlideFuel));
+          } else if (pastMinSpin) {
+            // Released Spin (or ran out of fuel) after the minimum spin beat:
+            // instant release-to-drop precision onto the target below.
+            this.spinTimer = 0;
+          } else {
+            this.spinTimer -= dt;
+          }
+          const windDown = THREE.MathUtils.clamp(this.airSpinGlideFuel / 0.18, 0, 1);
+          const spinRate = ((Math.PI * 2) / Math.max(TUNING.spinDuration, 0.05)) * (0.72 + 0.28 * windDown);
+          this.spinAngle = (this.spinAngle + spinRate * dt) % (Math.PI * 2);
+          // Rhythmic tornado-air flutter cues while holding an extended glide.
+          const nextPulseAt = 0.26 * (this.airSpinGlidePulseIndex + 1);
+          if (keepGliding && this.airSpinGlideFuel > 0.08 && this.airSpinGlideAge >= nextPulseAt) {
+            this.airSpinGlidePulseIndex++;
+            const pitch = Math.max(0.88, 1.32 - (this.airSpinGlidePulseIndex - 1) * 0.14);
+            sfx.play('woosh2', 0.24, pitch);
+          }
+          // Subtle swirling air puffs beneath BoneMan that taper as fuel runs low.
+          this.airSpinGlidePuffT += dt;
+          if (this.airSpinGlidePuffT >= 0.055) {
+            this.airSpinGlidePuffT = 0;
+            const r = 0.44;
+            const px = this.pos.x + Math.cos(this.spinAngle) * r;
+            const pz = this.pos.z + Math.sin(this.spinAngle) * r;
+            puffs.burst('spinGlideTrail', px, this.pos.y + 0.22, pz, {
+              dir: PUFF_UP,
+              strength: 0.38 + 0.58 * windDown,
+              parentVel: this.vel3(PUFF_VEL),
+            });
+          }
+          if (this.airSpinGlideFuel <= 0) {
+            this.endAirSpinGlide(true);
+            if (pastMinSpin) this.spinTimer = 0;
+          }
+        }
+      } else {
+        this.spinTimer -= dt;
+        const progress = 1 - Math.max(this.spinTimer, 0) / TUNING.spinDuration;
+        this.spinAngle = progress * Math.PI * 2;
+      }
       if (this.spinTimer <= 0) {
+        this.endAirSpinGlide(true);
         this.spinAngle = 0;
         this.spinCd = CONST.spinCooldown;
       }
+    } else if (this.airSpinGlideActive) {
+      this.endAirSpinGlide(true);
     }
     // The deck completes its flip: still airborne = the trick is THROWN and
     // scores now (a later bail wipes the combo, same as a started grab).
@@ -17645,6 +17834,7 @@ export class Player {
     this.clearCoyoteJumpWindow();
     this.airJumpUsed = false;
     this.doubleJumpAir = false;
+    this.rearmAirSpinGlide();
     this.wallKickAir = false; // a bounce is a fresh foot air: direct control again
     this.rearmWallPlant();
     this.airborneT = 0;
@@ -19736,6 +19926,7 @@ export class Player {
     this.teetering = false;
     this.airJumpUsed = false; // a grip is solid contact: the double jump re-arms
     this.doubleJumpAir = false;
+    this.rearmAirSpinGlide();
     this.wallrideLatched = false;
     this.setHangClip('catch', 0.45); // the reach-and-grab plays over the settle
     if (this.manualing !== 0) this.endManual();
@@ -21591,6 +21782,7 @@ export class Player {
       this.airMomentum = false;
       this.wallKickAir = true;
       this.wallKickFresh = true;
+      this.rearmAirSpinGlide();
       // Presentation: the kick is a fresh upright launch for the authored jump,
       // from its first frame. Movement stays on the live tuning either way.
       if (this.onFootJumpStudy) {
