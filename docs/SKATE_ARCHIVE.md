@@ -57,13 +57,14 @@ The original skater retains Shopify's automatic tricks/grinds and interactions.
 BoneMan uses his normal balance rules, with a visible horizontal or vertical
 balance meter. BoneMan starts on foot, with his main-game running, charged and
 double jumps, crouch, slide/jump, spin, slam, ledge grab/climb and wall moves.
-Hold Cross plus a direction to mount the board; brake with Circle until he
-steps off. A fresh Cross press/release during an ordinary ollie performs
-Abandon Ship. A vert launch counts as the first release. A launch within 30
-degrees of square to a spine crosses it by itself, as Shopify's skater does.
-From any launch, aim out of the bowl on the second release to cross a shared
-spine or clear a deck; at a spine, R2 crosses it too. A neutral second release
-keeps the vert arc, and a third fresh release abandons the board.
+Hold Cross plus a direction to mount the board; brake with Circle or L2 until
+he steps off. A fresh Cross press/release during an ordinary ollie performs
+Abandon Ship. A vert launch counts as the first release. As in the Side Pipe
+Lab, a second fresh release with the stick over the lip, or straight up,
+crosses a spine or clears the lip onto what lies beyond it; nothing crosses
+by itself. A neutral second release keeps the vert arc, and a third fresh
+release abandons the board. On foot, push into a block, box or platform too
+high to step onto and he clambers up it.
 On a wallride, a quick Cross release gives the standard wallie. Holding Cross
 before release adds lift while carrying speed along the wall. Cross just before
 or after an airborne impact plants the board or kicks off on foot. Alternate
@@ -189,9 +190,10 @@ mid-take changes. Its `level` reads `shopify-skate:<map>`. A `shopify` block
 
 The live run consumes the stick, those directions and the camera yaw at the
 stored precision, so playback feeds back exactly what the run used. On foot
-his stick is read against that stored yaw, not the live camera. The automatic
-vert grab picks its grab from a seeded stream that restarts wherever he
-enters, so playback picks the same grabs. Moving colliders, stepping rails and
+his stick is read against that stored yaw, not the live camera. The vert half
+turn, the line-up through board airs, the clamber and the spine crossing let
+go of whatever of the last run they carry over wherever he enters, so
+playback starts them from the same state. Moving colliders, stepping rails and
 ropes run on Shopify's own clock, which a take cannot rewind; the file counts
 them in `shopify.moving`. If a take passes near one, playback can part from the
 run there. The panel then shows when it left, and the playback report gives the
@@ -299,32 +301,99 @@ off along the wall, on the ground and in the air, as Shopify's skater does; only
 a near head-on smack at 13.5 m/s or more still wipes him out
 (`src/shopifySkate/parkImpacts.ts`).
 
-A spine is found as Shopify's skater finds one: a second coping 0.25 m to 1.5 m
-behind the lip, facing the other way. The engine's own probe looks for a far
-transition 1.2 of BoneMan's metres (0.75 m) past the coping. On the Beach that
-point is the deck between the plaza pool's copings, 1.02 m apart, or the flat
-floor behind the spiral bowl's two 0.54 m spines, so none of the three ever
-transferred. Those two have a steep back rather than a transition: he comes
-down it and rides off across the bowl floor.
-Shopify's skater goes over a spine by itself, once an air, from a launch
-within 30 degrees of square to it; BoneMan does too. Ridden up the plaza spine
-more than about 20 degrees off its fall line, he leaves the lip more than 30
-degrees off square and carries over its top on his own wheels instead.
-From any launch he can ask for the transfer, at any time from the climb to the
-lip until he comes back down. A transfer moves his hang onto the far coping
-and lets the engine's own transfer score it and turn him over the top, nose
-first. He is drawn carried across, and a flight that gives the turn 0.52 s or
-more takes Shopify's front flip with it: as many turns as fit at 350 degrees
-a second, at most three (`src/shopifySkate/spineTransfer.ts`). R2 needs no
-direction. Cross needs the stick toward the far side as it lies on the screen,
-as in the main game, and in vert air the camera swings out beside the wall, so
-that is often to the side rather than straight up. In the last quarter second before a board
+The vert release over a lip is the Side Pipe Lab's: a fresh Cross press and
+release in a vert hang, with the stick over the lip as it lies on the screen
+or straight up, made from 0.5 m under the coping up. One made lower on the
+way up waits until he is that high. In Shopify's parks the engine reached
+neither of the lab's outcomes. Every hang there is locked to a coping that
+re-seats him 0.12 m inside it each step. The engine's probe for a pipe behind
+looks 1.2 of his metres past the coping: at the plaza pool's spine, copings
+1.02 m apart, it found the spine's flat top, and its mirror at the spiral
+bowl's 0.54 m spines moved him a few centimetres onto that top. Its exit
+landed only on a deck at the coping's height within 0.75 m. A spine is now
+found as Shopify's skater finds one: a second coping 0.25 m to 1.5 m behind
+the lip, facing the other way. He flies across it for real, the coping's hold
+let go: an arc eased in and out, or at one steady speed when released late,
+that clears the spine and brings him down past the far coping onto the far
+wall. His drift along the coping goes on from what it was and is let out by
+the time he is across, all of it still covered, so he lands riding down the
+far wall. The engine's own drawing turns his board from the near wall through
+wheels-down to the far one, finishing as he lands, and its transfer scores
+it; the vert camera keeps the wall he left until he lands. The stick that
+aimed the release, often sideways on screen, spins nothing until it is let
+go, as the engine's own stick aiming an exit out of a side-on pipe does. With no spine
+behind the lip he flies out over it onto what lies beyond, as the engine's
+side-on carry does: a deck at the coping's height, or lower ground up to 6 m
+out and out of the sea. With nowhere to go the release is spent and he comes
+back down the wall (`src/shopifySkate/spineTransfer.ts`). In the last quarter
+second before a board
 landing a held grab is let go and a held spin released, so the engine's own
 release and its snap to the nearest half turn bring the board back under him
 (`src/shopifySkate/landingAssist.ts`). The parks have no fall bail on foot or on
 the board. A grind that runs out of speed up a rail slides back down it, riding
 backwards; flat rail keeps the engine's grind floor
 (`src/shopifySkate/grindSlideBack.ts`).
+
+In a vert air Shopify's skater keeps its board on the wall and turns its
+heading half round about the wall's normal, at one steady rate worked out
+from the time it will land, done 0.15 s before it does, so it comes back
+down facing down the wall. BoneMan's engine faced him up the wall through the
+apex, brought him down backwards and relabelled the landing a fakie, swinging
+the deck end for end in one tick. His drawn heading now turns the same way at
+Shopify's rate, the shorter way round, to face down the wall; once he faces
+more down than up, his travel heading turns with him, so the landing is read
+as forward. The landing judge and the score never read the drawn heading: a
+grab held through it is untouched. Shopify aims the turn at the surface it
+will land on, so a crossing or an exit brings his heading round to the way he
+lands riding, down the far wall or out over the lip, at the same steady rate
+(half as fast again for a release made too late for that), done before the
+far wall or the ground by their landing times, and holds it there until he
+lands, whether or not he had begun to turn; what is not round by touchdown
+goes on round on the ground at that rate rather than swung round at the
+engine's. A wall ride or a wall plant out of an exit hands him back to the
+engine. A spin of his own is drawn on top of the heading and lands on the
+half turn it snaps to, so through it the turn makes for facing down the wall
+less those half turns, up the wall under a half turn of his and down it under
+none or a whole one, and the two together land him facing down it; the spin
+is his alone, scored and judged as it always was. A special grab or a flip
+takes the turn back out to facing up the wall where that fits before the
+landing, and later in the air finishes it. Through the turn the drawn heading
+is the turn's alone: the engine turns it toward his travel over the last
+tick (the coping re-seating him on the first ticks of the hang, the flight
+over a crossing), and just before it does that travel is pointed along the
+turn's heading, as long as it was, so the rig, the board and the skull are
+drawn on it; it is put back after the step. Airs too short to finish it and
+airs drifting along the coping are left as they were
+(`src/shopifySkate/airTurn.ts`). In a board air off anything else Shopify
+plots its landing every 0.06 s, pitches the board with its flight (a share of
+the flight path's angle, at most 30 degrees), lines it up with the landing
+surface from 60% of the way, and turns it flush with that surface over the
+last 0.6 s. BoneMan's engine stood him upright in every such air. His landing
+is now plotted the same way with his own gravity, the engine's lie of the rig
+follows Shopify's board, and at touchdown the engine eases on from the board
+flush with the ground (`src/shopifySkate/airAttitude.ts`). Grabs are the
+player's own: nothing grabs by itself.
+
+On foot, a face more than a quarter of his metre over his feet stopped him
+dead: every Shopify collider has solid sides, and a ledge catch needs a lip at
+his raised fingertips with room to hang under it. Pushing into a block, box or
+platform whose top is 0.25 to 1.9 of his metres up, at least shoulder-wide
+along the face, with nothing standing over its edge (a railing, a fence, a
+wall or a solid stacked on it), a standable top at least 1.05 m deep and room
+over the edge and where he stands up (nothing rising more than a quarter of
+his metre over the top within half a metre of where the climb stands him, or
+the walls would put him back as he stood), he now clambers up it square to the
+face with the engine's own climb out over a lip, the move he makes running up
+a transition: the pelvis's path planned, hands set on the edge and feet on
+the face, its own clip, beats and settle. The face is checked all the way up
+for an overhang, and he climbs once the walls hold him to it. The stick is
+read in the frame the walk itself reads it in. A jump, a charge, a landing
+jump asked for in the air, a slide and its end, a spin or a rail vault of his
+own near a box stays his own. Let go of the stick on the way up and he
+stops on the top; held on, he runs on (`src/shopifySkate/boxClamber.ts`). L2
+brakes the board as Circle does, and steps him off at a stop; the engine's
+grab is held off in the step it brakes, so rolling off an edge or a seam with
+L2 and the stick held starts no grab.
 
 A climb too slow for its wall slows to a stop on the transition and rolls
 back down it riding backwards, as Shopify's skater does. The engine keeps
@@ -355,13 +424,6 @@ that high; falls keep the engine's own heights. Shopify's collider for a
 freestanding rail, its tube and posts, lets him through while he vaults that
 rail. On the board the ground probe found the top of the tube part way over
 and stood him on it, 1.7 m up (`src/shopifySkate/railBars.ts`).
-
-Left alone through a vert air of 0.85 s or more, Shopify's skater grabs its
-board by itself, a grab picked at random, and lets go 0.45 s before it lands;
-over a spine it grabs through its somersault. The grab is only its look and
-scores nothing. BoneMan does the same with one of his own eight grabs, scoring
-nothing. The air is his the moment the player does anything: a grab, a spin, a
-jump or a flip (`src/shopifySkate/autoGrab.ts`).
 
 Collision comes from Shopify's live Rapier shapes. The archive bakes each
 placed instance into its collider, and a mirrored instance keeps the index
@@ -466,24 +528,35 @@ mapping and transitions; it does not substitute for a physical controller test.
 controller flow, actual beach rail/vert/lip contacts, Atlantis, touch buttons and
 the separate main-game entry. Supply `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH`
 when Playwright/Chromium are installed outside this project. `SHOPIFY_CASE`
-selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `landings`, `slideback`, `defaults`, `railhop`, `rollback`, `autograb`,
+selects one case (`controller`, `rolling`, `tricks`, `sound`, `meters`, `stick`, `framing`, `walls`, `spine`, `airturn`, `attitude`, `landings`, `slideback`, `defaults`, `brake`, `clamber`, `railhop`, `rollback`,
 `rider-beach`, `park-beach`, `touch-vert-beach`, `rider-atlantis`, `park-atlantis`, `touch-vert-atlantis`, `atlantis`, `mobile`, or `root`). The stick case holds the stick
 left and then up, and pulls it back, on foot on the Beach, and measures where he
 runs against the camera on the screen. The framing case measures the arm's
 angle over BoneMan, standing and running, against its angle over Shopify's own
 skater on the same spot, and how much further out it stands. The walls case plants him on the Beach logistics
 roof wall from a real ollie and bumps him into it on the ground and in the air.
-The spine case crosses the Beach plaza pool's spine and the spiral bowl's short
-one: by himself from a square launch, with R2, with Cross toward the far side
-on screen, and on a long air with a front flip. Ridden up 22 degrees off
-the fall line, he does not transfer by himself, and does when he presses R2. The landings case holds a grab and a spin
+The spine case leaves a vert air at the Beach plaza pool's spine alone and
+releases at it with the stick at rest, and neither crosses. It then makes the
+release with the stick over the lip on screen or up, early, at the top and
+late, across the plaza spine and the spiral bowl's short one; he lands past
+the far coping and rides away, no step moving him a fifth of a metre, his
+heading come round smoothly to face down the far wall and his stance kept. At
+a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
+below, the release takes him out over the lip, facing out. The airturn case airs out of the dock corner
+quarter plain, with a grab, spinning early and spinning late, and up the
+plaza pool wall 15 degrees off its fall line. The attitude case ollies on the plaza and throws
+him up off it and from 12.5 m over it. The brake case presses the pad's L2,
+then rolls on the plaza with it held and not, ollies with it and the stick
+held, and has the ground fall away under him as it brakes him with the stick
+held. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
+box 0.87 m high, a platform 1.05 m and a ledge 1.77 m high, letting go on the
+way up, holds on at one, and pushes into a pink grind box with a step on its
+top just behind and a mall bench, which have no room for him to stand. The landings case holds a grab and a spin
 into a vert landing and drops him 18 m on foot. The slideback case grinds him
 up the Beach crane boom until he stalls and slides back. The defaults case reads
 the pad as Shopify's skater plays and as BoneMan plays. The railhop case runs at
 and hops into the Beach globe plaza rail on foot and rolls into it on the board,
 then runs and rolls at the handrail beside the plaza's ramp, at his chest.
-The autograb case airs out of the Beach dock corner quarter at 19 m/s left alone,
-spinning, and at 13 m/s, for a 0.53 s air.
 The rollback case rolls up the Beach dock corner quarter at 7 m/s and 10 m/s, and
 at 8 m/s with the stick held up it.
 The sound case runs, jumps

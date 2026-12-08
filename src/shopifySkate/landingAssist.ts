@@ -19,6 +19,10 @@ export const LANDING_SETTLE = .25;
 export function settleBoardLanding(player: unknown, level: Level, input: Input): boolean {
   const p = player as any;
   if (!input.grabHeld && Math.abs(input.moveX) <= .3) return false;
+  // A vert release due this tick reads the stick over the lip, which on the
+  // screen is often mostly sideways: it is left alone for it.
+  const release = p.vertBoardRelease;
+  if (input.jumpReleased && release?.stage === 1 && (release.pressArmed || input.jumpPressed)) return false;
   if (!p.freeSkate || p.grounded || p.state !== 'air' || p.isBailing || p.vVel > 0) return false;
   const vert = p.vertAir || p.pipeHang;
   const floor: number | null = vert ? p.vertAnchor.y : p.cameraLandingAhead(level);
