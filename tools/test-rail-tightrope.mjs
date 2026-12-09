@@ -1049,7 +1049,86 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
       assert.ok(span2GrindTicks >= 20, `expected sustained grind on exposed Span 2 bearer rope, got ${span2GrindTicks} ticks`);
       assert.equal(span2Bearer.rail.grindable, true, 'structural bearer rope must never snap while grinding');
 
-      console.log('PASS Sky Bridge rope bridge side ropes & lower bearer ropes (tightrope, grind, sag, plank step-up/pop-up, crumble-drop catch)');
+      // 20c. Rope balance-loss fall physics: steep downward drop (NOT flung horizontally!),
+      //      zero upward rope-recoil ping, and natural mix of tight side-slips, nutshots,
+      //      and tummy-shots — ALL falling cleanly toward tightropeSlipSide!
+      {
+        const seenVariants = new Set();
+        let sawNutshotStraddle = false;
+        let sawTummyContact = false;
+        const ropeTargets = [
+          { label: 'Sky hand rope', rail: sideRope, radius: RAIL_TIGHTROPE.ropeRadius, z: -11.2 },
+          { label: 'Sky bearer rope', rail: span1Bearer.rail, radius: span1Bearer.radius, z: -11.2 },
+        ];
+        for (const target of ropeTargets) {
+          for (let trial = 0; trial < 9; trial++) {
+            skyLevel.reset();
+            kp.respawn(skyLevel, true, false);
+            for (let k = 0; k < trial * 3 + (target.label.includes('bearer') ? 2 : 0); k++) kp.simRand();
+            for (let i = 0; i < 6; i++) kTick({});
+            const approx = target.rail.closest(new THREE.Vector3(target.rail.pointAt(target.rail.totalLength * 0.5).x, 0, target.z)).point;
+            kp.pos.set(approx.x, approx.y + target.radius + 0.45, target.z);
+            kp.prevPos.copy(kp.pos);
+            kp.state = 'air'; kp.grounded = false; kp.freeSkate = false; kp.airFromSkate = false;
+            kp.airGrav = 'foot'; kp.airRose = true; kp.vVel = -1.8; kp.speed = 0; kp.walkVelocity.set(0, 0, 0);
+            kp.resetRenderInterpolation();
+            for (let f = 0; f < 40; f++) {
+              kTick({});
+              if (kp.tightropeWalking) break;
+            }
+            assert.equal(kp.tightropeWalking, true, `${target.label} trial ${trial}: expected tightrope entry`);
+            const slipSide = -1; // outward into chasm so free-fall trajectory is unobstructed
+            kp.tightropeSlipSide = slipSide;
+            kp.tightropeDuration = 0.25;
+            const perpX = -kp.axisF.z * slipSide;
+            const perpZ = kp.axisF.x * slipSide;
+            let startPos = null, variant = 'none', peakVy = -Infinity, disp12 = 0, contactFrames = 0;
+            let bailF = 0;
+            for (let f = 0; f < 160; f++) {
+              kTick({});
+              if (!startPos && kp.isBailing) {
+                startPos = kp.pos.clone();
+                variant = kp.railSlipVariant;
+                seenVariants.add(variant);
+                if (variant === 'nutshot' && kp.articulated?.active) {
+                  const pts = kp.articulated.body.points;
+                  const rs = target.rail.closestXZ(new THREE.Vector3(pts[0], pts[1], pts[2]));
+                  const kl = (pts[27] - rs.point.x) * perpX + (pts[29] - rs.point.z) * perpZ;
+                  const kr = (pts[36] - rs.point.x) * perpX + (pts[38] - rs.point.z) * perpZ;
+                  if (kl * kr < 0) sawNutshotStraddle = true;
+                }
+              }
+              if (startPos) {
+                bailF++;
+                peakVy = Math.max(peakVy, kp.vVel);
+                if (kp.articulated?.body.perchedOnRail) contactFrames++;
+                if (bailF === 12) disp12 = (kp.pos.x - startPos.x) * perpX + (kp.pos.z - startPos.z) * perpZ;
+                if (bailF >= 60 || kp.grounded || kp.state === 'dead') break;
+              }
+            }
+            assert.ok(startPos, `${target.label} trial ${trial}: expected balance-loss bail`);
+            assert.ok(variant === 'side' || variant === 'nutshot' || variant === 'tummy',
+              `${target.label} trial ${trial}: unexpected railSlipVariant=${variant}`);
+            if (variant === 'tummy' && contactFrames >= 4) sawTummyContact = true;
+            assert.ok(peakVy <= 0.35,
+              `${target.label} trial ${trial} (${variant}): rope slip must not bounce or get pinged upward (peakVy=${peakVy.toFixed(2)})`);
+            assert.ok(disp12 > 0.11,
+              `${target.label} trial ${trial} (${variant}): must fall toward tightropeSlipSide (disp12=${disp12.toFixed(3)})`);
+            const dXZ = Math.hypot(kp.pos.x - startPos.x, kp.pos.z - startPos.z);
+            const dropY = startPos.y - kp.pos.y;
+            assert.ok(dropY > 2.8,
+              `${target.label} trial ${trial} (${variant}): expected brisk downward drop over 1 s, got dropY=${dropY.toFixed(2)}`);
+            assert.ok(dXZ < 1.15 && dropY > dXZ * 3.0,
+              `${target.label} trial ${trial} (${variant}): rope fall must drop steeply down without horizontal fling (dXZ=${dXZ.toFixed(2)}, dropY=${dropY.toFixed(2)})`);
+          }
+        }
+        assert.ok(seenVariants.has('side') && seenVariants.has('nutshot') && seenVariants.has('tummy'),
+          `expected all 3 rope slip variants (side, nutshot, tummy), saw [${[...seenVariants].join(', ')}]`);
+        assert.equal(sawNutshotStraddle, true, 'balance-loss rope nutshot must physically straddle the rope');
+        assert.equal(sawTummyContact, true, 'balance-loss rope tummy-shot must physically catch belly on the rope');
+      }
+
+      console.log('PASS Sky Bridge rope bridge side ropes & lower bearer ropes (tightrope, grind, sag, plank step-up/pop-up, crumble-drop catch, steep rope-slip/nutshot/tummy falls)');
     } finally {
       skyLevel.dispose();
     }
