@@ -16947,3 +16947,63 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - **Verification.** `tools/test-spine-transfer-flip.mjs` now rides the cascade four times in one session with nothing put in place (plain, over, plain, over; the hop never counted), and the park's `spine` browser case asserts a crossing with no room uses up no turn. `tools/test-vert-air-motion.mjs`: pass. `npm run build` and `npm run check:release` (`3715 files, 996,334,456 / 1,000,000,000 bytes`): pass. Packaged `dist/` (`Codex/sol fork · build 12-09 17:31 UTC`), MAX/native, 0 console/page errors: Side Pipe Lab from a fresh page, the cascade four times through, plain, over, plain, over (360°; 573° and 569° drawn for a 179° turn, 13.3° a frame at most), every time paying the transfers' 250 and 188 and no other trick, the same plain or over; the park's `spine` and `attitude` cases pass; five crossings from a fresh park page go plain, over, plain (a late one with 0.43 s to turn in, not counted), plain, over, 250 points each. Validated 17:58 UTC.
   - **Published pages** (`Codex/sol fork · build 12-09 18:06 UTC`, live 18:09 UTC), nothing put in place, 0 console/page errors. Side Pipe Lab's cascade from a fresh page: plain the first time through and over forwards the second (573° drawn for a 179° turn, 13.3° a frame), paying the transfers' 250 and 188 both times. Five crossings from a fresh park page: plain, over, plain (late, not counted), plain, over, 250 points each. 8 wall rides on each page and the roll-off past the coping's end read as before. The push's own deploy failed at `deploy-pages` on the artifact race (as had both runs for the log note before it, at 16:56 and 17:01); a fresh `workflow_dispatch` run deployed each time.
 - **Left as it was.** In Side Pipe Lab's long second transfer the flip is round about 0.3 s before the far wall (its clock is capped at 1.15 s, as the plain transfer's is at 1.05 s). An angled vert air that lands back on its own wall still has its stance relabelled at touchdown (flagged separately). `test-side-pipe-lab`, `test-side-pipe-lab-forward` (11 of 12 checkpoints banked: the last one is missed) and `test-vert-run-up` (feet 0.77 m apart on a slow roll-up) fail identically on untouched `main`, so `npm run check:side-pipe` stops at the first of them; flagged separately.
+
+### 2026-12-09 — `check:side-pipe` runs to the end again: three failing checks traced to the change that broke each
+
+- **Brief:** three node checks failed on `main` (seen at `8facf5d2`), so `npm run check:side-pipe` stopped at
+  the first and the checks after it never ran. For each, find out whether the level, the game or the test's
+  expectation changed, using `git log` and `git bisect` with the single test, and fix the real cause without
+  weakening an assertion. Done when `test-side-pipe-lab`, `test-side-pipe-lab-forward` and `test-vert-run-up`
+  exit 0, `check:side-pipe` runs to the end and `npm run build` passes.
+- **Elapsed:** about 43 min from the prompt (20:14 UTC) to all of that validated, the release-build browser
+  check included (20:57 UTC). Each bisect step ran in a sparse scratch worktree, so this checkout was never
+  switched.
+- **Side Pipe Lab, both views: 11 of 12 checkpoints.** The checkpoint missed was not the last one. It was
+  Checkpoint 4 at x 192, the bottom of the plunge. The 8 December merge entry had it right ("missing #3 at
+  x 192", counted from 0). The wall-ride entry above calls it "the last one", as section 11's message did ("the
+  last checkpoint is banked on the way to the long rail"), but that assertion counts all twelve.
+  - *What changed:* the game, by design. The level source has no change in this clone's history, which reaches
+    back to 3 December. The first bad commit is `241d77f1`, the on-foot mid-air spin glide asked for on
+    8 December. Its parent `f1da3baf` banks 12 and `241d77f1` banks 11. On today's tree the same run with
+    `spinGlide` set to 0 banks 12.
+  - *Why:* the course bot spun at a checkpoint whenever one was within 2 m of his height. So it spun as he came
+    down from his jump off the last falling slab, while his feet were still 0.9 m above the top of the box. A
+    spin reaches out to the sides and never below his feet, so that spin could not touch the box yet. With the
+    glide off he fell on into the box three frames later, and the spin, still going, swept it. Now that spin is
+    a glide. It catches the fall (−18.0 m/s to +0.6) and slows it to about 3.6 m/s while Spin is held. That
+    carries him over the box, 0.8 m above it, and he comes down at x 194.3, against the stack of crates after it.
+  - *Fix (`tools/side-pipe-lab-bot.mjs`):* the bot spins at a checkpoint once it is level with him (his feet
+    below its top), as a player does. It now catches Checkpoint 4 as he comes down beside it, at x 191.0. Game,
+    level and tuning are unchanged. Otherwise the run reads as it did before the glide. Its flat speeds, pop-out
+    carries, plunge air, ridge, rail, held-bounce and hang figures match `f1da3baf`'s to the printed digit, and
+    a pop-out's first frame is within 0.1° and 0.01 m. The course takes 832 m in 140.3 s, against 140.8 s then.
+  - The three checkpoint-count assertions now name any checkpoint left unbanked, by number and x, and
+    section 11's message says what it counts ("every checkpoint, the last one included"). What they assert is
+    unchanged.
+- **`test-vert-run-up`: "his feet are about as far apart as he rides (0.77 m; riding, 0.50 m)".**
+  - *What changed:* the test's sample, not his stance. The first bad commit is `8f8b93e7`, the 180 ollie as one
+    continuous motion; its parent `fa6e0232` passes. Perched on the coping his feet are 0.77 m apart, as
+    designed on 26 November, at both commits. Riding they are 0.75 m at both. The test took "how he rides" from
+    the first deck frame after it places him on the board. That frame is the touchdown of the mount's own
+    ollie, which the game counts as a sketchy landing. `8f8b93e7` eases into a sketchy landing over 0.1 s where
+    it used to cut, so the first four frames now come out of the air pose: 0.50, 0.59, 0.68 and 0.73 m, then
+    0.75 m. From the fifth frame on, his stance and hip height are the same as at the parent, frame by frame.
+  - *Fix (`tools/test-vert-run-up.mjs`):* "how he rides" is now the step before he is brought to the coping, as
+    he rolls up to it, and the test asserts that it is a deck frame. That frame is used for all three
+    comparisons that read it. Every limit is unchanged. Against the old frame at `fa6e0232`, two of the three
+    comparisons now have less slack and the third has the same. On the coping his hips are 0.14 m lower than he
+    rides (0.09 m before, limit 0.3). His head is turned 0.63 rad from where it rides (1.16 before, at least 0.3
+    required). His feet are 0.77 m apart against 0.75 m (×1.03 both times, limit ×1.45). The corrected test
+    passes at `fa6e0232` and on today's tree.
+- **Checks:**
+  - The three tests above each exit 0.
+  - `npm run check:side-pipe` runs to the end and passes, in 6 min 36 s: halfpipe contact, both labs, vert air
+    motion, spine-transfer flip and vert run-up. The vert air and spine-transfer checks also drive the course
+    bot, and `check:side-pipe` had not reached them since it began stopping at the first failure.
+  - `npm run build`: pass.
+  - The release build (`Codex/sol fork · build 12-09 20:52 UTC`) at 1440×900 in Chromium, with Side Pipe Lab
+    from `?playtest&level=side-pipe-lab`. The spawn is supported. L lands on each of the twelve checkpoints in
+    order, grounded on its floor each time, Checkpoint 4 at (192, −2.4) among them, and K steps back. There were
+    no console errors and no failed requests.
+  - Only tools and this log changed, so the shipped game is the same code. `public/levels.json` and the tuning
+    are untouched.
