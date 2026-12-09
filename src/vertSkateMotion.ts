@@ -45,7 +45,7 @@ export interface SpineTransferMotion {
  * down the far wall. It is the transfer drawn another way and nothing else:
  * no grab is taken, no trick is called and nothing more is scored.
  * `least` is the flight (seconds, to the landing) there has to be for it;
- * `odds` how many of the transfers go over, given it; the turn is made
+ * `odds` how many of the transfers that have it go over; the turn is made
  * between `from` and `to` of the transfer's own progress, gathering pace over
  * `ease` of that at each end and steady between; `settle` is how long before
  * the landing the transfer's clock has run out, with him the right way up and
@@ -53,16 +53,19 @@ export interface SpineTransferMotion {
  * round at no less than `finish` radians a second, in `finishIn` seconds. */
 export const SPINE_FLIP = {least:.62,odds:1/3,from:.07,to:.90,ease:.16,settle:.06,finish:9,finishIn:.12};
 
-/** Whole forward turns the transfer numbered `variant` adds to its own, with
- * `flight` seconds to land in. Which transfers go over is fixed by their
- * number, as the rest of what varies between them is: one of every three
- * (`odds`), and which of the three changes from one three to the next, so it
- * is never more than two in a row and never more than four without. Of a
- * session's first three it is the third; the fourth goes as well. */
-export function spineTransferFlips(variant:number,flight:number):number {
-  if(flight<SPINE_FLIP.least||variant<1)return 0;
-  const every=Math.max(1,Math.round(1/SPINE_FLIP.odds)),group=Math.floor((variant-1)/every);
-  return (variant-1)%every===Math.min(every-1,Math.floor(every*(.5+.5*scatter(group,9))))?1:0;
+/** Whole forward turns a transfer adds to its own, with `flight` seconds to
+ * land in. `chance` is its number among the session's transfers that had the
+ * flight for one: a hop too short to go over is not counted, so it cannot use
+ * up the turn of one that would have. Which of them go over is fixed by that
+ * number, as the rest of what varies between transfers is by theirs: one of
+ * every three (`odds`), and which of the three changes from one three to the
+ * next, so it is never more than two in a row and never more than four
+ * without. A session's first is plain; its second and its fourth go over. */
+export function spineTransferFlips(chance:number,flight:number):number {
+  if(flight<SPINE_FLIP.least||chance<1)return 0;
+  const every=Math.max(1,Math.round(1/SPINE_FLIP.odds)),group=Math.floor((chance-1)/every);
+  // (the scatter is read from its fourth three on: from there a session's first is plain and its second goes over)
+  return (chance-1)%every===Math.min(every-1,Math.floor(every*(.5+.5*scatter(group+3,9))))?1:0;
 }
 
 /** Share of those turns made at `progress` of the transfer: from rest, at a steady pace, to rest. */

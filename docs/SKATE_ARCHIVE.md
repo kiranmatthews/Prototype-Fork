@@ -399,9 +399,11 @@ flight: the turn back to his travel is paced on that plotted landing instead
 of hurried round at 540 degrees a second and held.
 
 A crossing with the flight for it (0.62 s to the far wall or more) may go
-over forwards as well: the third and fourth of a session, then one of every
-three, by the transfer's number, as Shopify's skater throws a front flip on
-one spine crossing in three. It is the transfer's own half turn with a whole
+over forwards as well: of the crossings with that flight, the second and
+fourth of a session, then one of every three, by the crossing's number among
+them, as Shopify's skater throws a front flip on one spine crossing in
+three. A crossing too short for it is not counted, so it cannot use up the
+turn of one that would have gone over. It is the transfer's own half turn with a whole
 one more in the same sense, board and rider about his hips, tucked through
 the middle and opened for the far wall (`spineTransferFlips` in
 `src/vertSkateMotion.ts`, see `docs/CHARACTER_ELASTICITY.md`). It is drawn
@@ -580,7 +582,7 @@ a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
 below, the release takes him out over the lip, facing out and lining up with
 the landing surface. Crossings numbered to go over forwards do, a whole turn
 more than the lie beneath them, with no grab, no trick and the plain
-transfer's score; one with no room for it stays plain. The airturn case airs out of the dock corner
+transfer's score; one with no room for it stays plain and is not counted towards the next. The airturn case airs out of the dock corner
 quarter plain (verifying zero automatic grabs), with a user-initiated grab, spinning early and spinning late, and up the
 plaza pool wall 15 degrees off its fall line (smoothly aligning along the curved-wall landing parabola). The attitude case ollies on the plaza and throws
 him up off it and from 12.5 m over it, and rides him up the short spine ramp near one end of its coping with a drift

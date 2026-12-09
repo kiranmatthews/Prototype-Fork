@@ -2058,6 +2058,8 @@ export class Player {
    * and how far round them the drawn rig is, in radians. */
   private spinePoseFlips = 0;
   private spineFlipAngle = 0;
+  /** How many of the session's transfers have had the flight to go over forwards (spineFlipsFor). */
+  private spineFlipChances = 0;
   // A vert air nobody is steering: the loose body, and which air this is.
   private readonly vertAirMotion = new VertAirMotion();
   private vertAirVariant = 0;
@@ -14245,7 +14247,7 @@ export class Player {
       2*TUNING.pipeAirGravity*Math.max(0,this.pos.y-lipY))) / Math.max(1,TUNING.pipeAirGravity);
     this.spinePoseVariant++;
     // One with the flight for it may go over forwards as well; then the turn has the whole of the flight.
-    this.spinePoseFlips = spineTransferFlips(this.spinePoseVariant, fallTime);
+    this.spinePoseFlips = this.spineFlipsFor(fallTime);
     this.spinePoseDuration = this.spinePoseFlips > 0 ? THREE.MathUtils.clamp(fallTime-SPINE_FLIP.settle,.3,1.15)
       : THREE.MathUtils.clamp(fallTime*.75,.3,1.05);
     this.vertNormal.negate(); // the far pipe's wall faces the other way
@@ -14264,6 +14266,14 @@ export class Player {
     sfx.play('woosh2', 0.7);
     this.emitSparks(8, 0xa0e8ff, 2);
     return true;
+  }
+
+  /** Whole forward turns the transfer now starting makes as well as crossing, with `flight` seconds to
+   * land in (spineTransferFlips). Only a transfer with the flight for one is counted towards the next:
+   * a hop too short to go over leaves the count where it was. The park's crossing asks here too. */
+  private spineFlipsFor(flight: number): number {
+    if (flight < SPINE_FLIP.least) return 0;
+    return spineTransferFlips(++this.spineFlipChances, flight);
   }
 
   // Is another vert's mouth right behind this coping? (A spine/ridge stall —

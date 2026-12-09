@@ -53,23 +53,25 @@ function installRig() {
  * riding, down the far wall or out over the lip, and he lands so, his stance
  * kept. Without the combo nothing crosses: an air left alone and a release
  * with the stick at rest come back down the wall they left.
- * A transfer with the flight for it sometimes goes over forwards as well (the
- * session's third and fourth do, then one in every few): the drawn body makes
- * a whole turn more than the lie the simulation and the camera keep, about
- * his hips, and is round and still before he lands. It is the transfer drawn
- * another way: nothing is grabbed, no trick is called, and it scores the
- * transfer's 250 and no more. One with too little flight never does. */
+ * A transfer with the flight for it sometimes goes over forwards as well (of
+ * those, the session's second and fourth do, then one of every three): the
+ * drawn body makes a whole turn more than the lie the simulation and the
+ * camera keep, about his hips, and is round and still before he lands. It is
+ * the transfer drawn another way: nothing is grabbed, no trick is called, and
+ * it scores the transfer's 250 and no more. One with too little flight never
+ * does, and is not counted towards the next that will. */
 export async function checkShopifySpineTransfer(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
   const runs = await page.evaluate(([spines, lips]) => {
     const {n, p, R, input, tick, ride} = window.__rig;
-    const run = (S, how, when, pace = 16, number = 1) => {
+    const run = (S, how, when, pace = 16, number = 1, chance = 1) => {
       const l = Math.hypot(S.inward[0], S.inward[1]), ix = S.inward[0] / l, iz = S.inward[1] / l;
       const side = () => (p.pos.x * R - S.x) * ix + (p.pos.z * R - S.z) * iz;
       ride([S.x + ix * S.back, S.y ?? 7, S.z + iz * S.back], [-ix, 0, -iz], pace);
-      // Which transfer of the session this one is: what varies between transfers is fixed by their number.
-      p.spinePoseVariant = number - 1;
+      // Which transfer of the session this one is (what varies between transfers is fixed by their number),
+      // and which of those with the flight to go over forwards (which of them do is fixed by that).
+      p.spinePoseVariant = number - 1; p.spineFlipChances = chance - 1;
       const lie = new p.pos.constructor(), lieWas = new p.pos.constructor(), body = new p.pos.constructor(), bodyWas = new p.pos.constructor();
       let flips = 0, lieSwept = 0, bodySwept = 0, bodySharpest = 0, flipMost = 0, flipLeft = null, grabbed = 0, tricked = 0, measured = false;
       // A trick's score waits in the running combo until the combo is banked.
@@ -139,7 +141,7 @@ export async function checkShopifySpineTransfer(page) {
         // (degrees: the whole turn the flip adds, how far the lie and the body went, the body's most in one tick, and what of the flip was left at the landing)
         flips, flipMost: +(flipMost * 180 / Math.PI).toFixed(0), lieSwept: +(lieSwept * 180 / Math.PI).toFixed(0), bodySwept: +(bodySwept * 180 / Math.PI).toFixed(0),
         bodySharpest: +(bodySharpest * 180 / Math.PI).toFixed(1), flipLeft: flipLeft === null ? null : +(Math.min(flipLeft, 2 * Math.PI - flipLeft) * 180 / Math.PI).toFixed(1),
-        grabbed: +grabbed.toFixed(2), tricked: +tricked.toFixed(2)};
+        grabbed: +grabbed.toFixed(2), tricked: +tricked.toFixed(2), chances: p.spineFlipChances};
     };
     const {long, short} = spines;
     return {
@@ -147,9 +149,9 @@ export async function checkShopifySpineTransfer(page) {
       topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
       shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
       deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'), lateDeck: run(lips.deck, 'screen', 'late'),
-      // The session's third and fourth transfers go over forwards, given the flight; its first never does.
-      flipShort: run(short, 'up', 'lip', 16, 3), flipLong: run(long, 'up', 'lip', 16, 4), flipBig: run(long, 'screen', 'top', 19, 3),
-      plainShort: run(short, 'up', 'lip', 16, 1), flipNoRoom: run(long, 'screen', 'down', 16, 3),
+      // Of the transfers with the flight for it, the session's second and fourth go over forwards; its first never does.
+      flipShort: run(short, 'up', 'lip', 16, 3, 2), flipLong: run(long, 'up', 'lip', 16, 4, 4), flipBig: run(long, 'screen', 'top', 19, 3, 2),
+      plainShort: run(short, 'up', 'lip', 16, 1, 1), flipNoRoom: run(long, 'screen', 'down', 16, 3, 2),
     };
   }, [SPINES, LIPS]);
   const text = JSON.stringify(runs);
@@ -173,8 +175,10 @@ export async function checkShopifySpineTransfer(page) {
   for (const name of level) {
     const run = runs[name];
     assert.ok(run.flips === 0 && run.flipMost === 0 && run.bodySwept < run.lieSwept + 60,
-      `${name}: a transfer that does not go over is drawn as it was (${name === 'flipNoRoom' ? 'and with too little flight the third does not' : 'as the first is'}): ${text}`);
+      `${name}: a transfer that does not go over is drawn as it was (${name === 'flipNoRoom' ? 'and with too little flight one whose turn it would be does not' : 'as the first is'}): ${text}`);
   }
+  assert.ok(runs.flipNoRoom.chances === 1 && runs.flipShort.chances === 2 && runs.plainShort.chances === 1,
+    `a transfer with the flight for it takes its turn whether it goes over or not, and one too short uses up none: ${text}`);
   for (const name of over) {
     const run = runs[name];
     assert.ok(run.flips === 1 && run.flipMost === 360 && run.bodySwept > run.lieSwept + 300,

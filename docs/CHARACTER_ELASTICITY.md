@@ -97,9 +97,13 @@ which a skate camera reads) stays the even one. The uneven turn is one extra
 rotation of the drawn rider (`spineTransferTurnOffset`), zero at both ends.
 
 **One transfer in three goes over forwards as well** (`spineTransferFlips`),
-given 0.62 s or more of flight to the far wall: the third and the fourth of a
-session, then one of every three, chosen by the transfer's number so that a
-replay draws the same one. The transfer is already half a turn forwards about
+given 0.62 s or more of flight to the far wall: of the transfers with that
+flight, the second and the fourth of a session, then one of every three,
+chosen by the transfer's number among them so that a replay draws the same
+one. A hop too short for it is not counted (`Player.spineFlipsFor`), so where
+short hops and long transfers alternate, as in Side Pipe Lab's cascade, the
+long ones still go over one time in three and never more than four go by
+without. The transfer is already half a turn forwards about
 its own axis; the flip is a whole turn more in the same sense, from rest to
 rest at a steady pace (`spineTransferFlipTurn`), and has the whole flight
 less 0.06 s instead of the plain transfer's three quarters of it. It turns
