@@ -36,6 +36,7 @@ export interface CutsceneMetadata {
 
 export interface CutsceneActorAppearance {
   readonly head: 'storm' | 'skull' | 'rival';
+  readonly stormSculpt?: import('../character/stormFaceSculpt').StormFaceDesign;
   readonly rivalColor?: string;
   readonly showBoard?: boolean;
 }
@@ -102,6 +103,8 @@ export interface CutsceneActorSpec {
   readonly idleTimeOffset?: number;
   /** Optional baked 60 Hz performance asset path (relative to sequence asset base). */
   readonly performanceFile?: string;
+  /** Play the primary actor's selected take on this actor's own binding. */
+  readonly sharePrimaryPerformance?: boolean;
   readonly speechFile?: string;
   /** Optional procedural reaction acting for supporting cast members. */
   readonly proceduralActing?: ProceduralActingTrack;
@@ -204,6 +207,7 @@ export interface DirectorCue {
 
 export interface CutsceneSequence {
   readonly version: 2;
+  readonly faceComparison?: boolean;
   readonly metadata: CutsceneMetadata;
   readonly actors: readonly CutsceneActorSpec[];
   readonly cameras: readonly CutsceneCameraSpec[];

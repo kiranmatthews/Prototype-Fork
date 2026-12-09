@@ -1,0 +1,73 @@
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import type { CutsceneActorSpec } from '../cutscene/schema';
+
+export function faceComparisonControls(root: HTMLElement, actors: readonly CutsceneActorSpec[],
+  voice: HTMLAudioElement, duration: number, play: () => void, replay: () => void,
+  refresh: () => void, exit: () => void) {
+  root.classList.add('storm-face-study');
+  const labels = actors.map(actor => {
+    const label = document.createElement('span');
+    label.className = 'storm-face-label';
+    label.textContent = actor.displayName;
+    root.append(label);
+    return {anchor: 'actor:' + actor.id + ':head', label};
+  });
+  const panel = document.createElement('div');
+  panel.className = 'storm-face-transport';
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Face comparison playback');
+  const button = (text: string, action: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.onclick = action;
+    panel.append(b);
+    return b;
+  };
+  const toggle = button('Play', () => {
+    if (voice.ended) replay();
+    else if (voice.paused) play();
+    else voice.pause();
+  });
+  button('Replay', replay);
+  const scrub = document.createElement('input');
+  scrub.type = 'range'; scrub.min = '0'; scrub.max = String(duration); scrub.step = '0.001'; scrub.value = '0';
+  scrub.setAttribute('aria-label', 'Dialogue time');
+  scrub.oninput = () => { voice.pause(); voice.currentTime = Number(scrub.value); refresh(); };
+  panel.append(scrub);
+  const clock = document.createElement('output');
+  clock.className = 'storm-face-time'; panel.append(clock);
+  const angles = [{name: 'Front view', yaw: 0}, {name: '¾ view', yaw: -32}, {name: 'Profile', yaw: -78}];
+  let angle = 0;
+  const view = button(angles[0].name, () => {
+    angle = (angle + 1) % angles.length;
+    view.textContent = angles[angle].name;
+    refresh();
+  });
+  view.setAttribute('aria-label', 'Change viewing angle');
+  button('Exit', exit);
+  root.append(panel);
+  const projected = new Vector3();
+  const updatePlay = () => { toggle.textContent = voice.paused || voice.ended ? 'Play' : 'Pause'; };
+  voice.addEventListener('play', updatePlay);
+  voice.addEventListener('pause', updatePlay);
+  voice.addEventListener('ended', updatePlay);
+  window.addEventListener('resize', refresh);
+  return {
+    get yaw() { return MathUtils.degToRad(angles[angle].yaw); },
+    update(time: number, anchors: ReadonlyMap<string, Vector3>, camera: PerspectiveCamera, headHeight: number) {
+      for (const {anchor, label} of labels) {
+        const position = anchors.get(anchor);
+        if (!position) continue;
+        projected.copy(position); projected.y += headHeight * .57; projected.project(camera);
+        label.style.left = `${(1 + projected.x) * 50}%`;
+        label.style.top = `max(6px, ${(1 - projected.y) * 50}% - 25px)`;
+      }
+      scrub.value = String(time);
+      clock.value = `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+    },
+    dispose() {
+      window.removeEventListener('resize', refresh);
+      voice.removeEventListener('play', updatePlay); voice.removeEventListener('pause', updatePlay);
+      voice.removeEventListener('ended', updatePlay);
+    },
+  };
+}

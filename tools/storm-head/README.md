@@ -58,3 +58,11 @@ node tools/cutscene/export-unreal.mjs public/characters/storm-head/sequence-stor
 ```
 
 [Asset credits](../../public/characters/storm-head/NOTICE.txt)
+
+### Compare character designs
+
+Open `/?playtest&level=beachfront&cutscene=storm-face-study` or choose **Compare face sculpts** in Character Lab. Original, Middle and Extreme perform the current Rusty Rails take together. Play or pause, drag the time slider, replay the line or switch between front, three-quarter and profile views. Exit returns to the level.
+
+Each head has the original 28,266 triangles, 48 named facial shapes and both ear sockets. The edited designs share a continuous sculpt through the jaw, eyelids, lips, teeth, gums and tongue. Each shape is evaluated on its posed geometry so eyelids and lips can still meet. The oval pupils follow the existing gaze shapes. The game derives both new heads from the cached Storm download. A spawnable Storm actor can select `appearance.stormSculpt` and use `sharePrimaryPerformance` to play the same take on its own body and face rig.
+
+Run `node tools/storm-head/test-face-sculpts.mjs` to check the published source mesh and both designs.

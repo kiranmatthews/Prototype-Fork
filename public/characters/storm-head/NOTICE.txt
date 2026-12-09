@@ -7,6 +7,9 @@ The game uses the head, hair, eyes, visible teeth, gums and tongue from the
 supplied Storm asset. This adaptation removes the neck, seals the underside of
 the jaw, matches the size of Bone Man’s skull and bakes the evaluated facial
 controls into 48 real-time morph targets. The portrait was rendered from the adapted mesh.
+The Middle and Extreme character designs reshape this same head, its eyelids and
+oral meshes, retarget its facial shapes and replace the painted irises with black
+cartoon pupils. These adapted head designs are also available under CC BY 4.0.
 
 Rusty Rails dialogue
 

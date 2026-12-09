@@ -3274,6 +3274,7 @@ async function openCharacterLabTool(): Promise<void> {
       openDialogue: level.isCampaignMap || current.id === 'warproom' ? undefined : () => void openStormDialogue(),
       compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'rusty-rails'),
       openStormTrio: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'storm-trio'),
+      compareStormFaces: () => void openStormDialogue(DEFAULT_STORM_TAKE, false, 'storm-face-study'),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,
@@ -5265,11 +5266,11 @@ async function prepareStartupPresentation(): Promise<void> {
   recordPresentationStage('startup:ready');
   finishStartup();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
-  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio') {
+  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study') {
     await openStormDialogue(
       stormTake(playtestParams.get('take')),
       playtestParams.has('compare'),
-      requestedCutscene === 'storm-trio' ? 'storm-trio' : 'rusty-rails',
+      requestedCutscene === 'storm' ? 'rusty-rails' : requestedCutscene,
       playtestParams.get('cam') ?? 'auto',
     );
   } else await openLinkedTool();

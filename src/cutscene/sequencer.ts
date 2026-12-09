@@ -7,6 +7,7 @@ import { createInputGlyph } from '../inputPromptUI';
 import type { Player } from '../player';
 import { silverSecondaryLabel } from '../secondaryText';
 import { DialoguePerformance } from '../stormDialogue/performance';
+import { faceComparisonControls } from '../stormDialogue/faceComparison';
 import { CutsceneActorInstance } from './actorRig';
 import {
   evaluateCutsceneCamera,
@@ -238,6 +239,8 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   let confirmDown = actionButtonDown(inputPrompts.gamepad, 'confirm');
   const reviewHeld = reviewActions.map(([action]) => actionButtonDown(inputPrompts.gamepad, action));
   let sampleAt: ((t: number) => void) | undefined;
+  let faceControls: ReturnType<typeof faceComparisonControls> | undefined;
+  const initialActorRotation = player.group.quaternion.clone();
 
   function labelTake(): void {
     const selected = takes.find(entry => entry.id === activeTakeId) ?? takes[0];
@@ -298,6 +301,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   }
 
   function keyDown(event: KeyboardEvent): void {
+    if (faceControls && event.target instanceof HTMLElement && event.target.closest('.storm-face-transport')) return;
     if (compare && event.code === 'KeyC') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -339,6 +343,10 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     voice.load();
     window.removeEventListener('keydown', keyDown, true);
     document.removeEventListener('visibilitychange', visibility);
+    if (faceControls) {
+      faceControls.dispose();
+      player.group.quaternion.copy(initialActorRotation);
+    }
 
     for (const actor of cast) actor.dispose();
     cast.length = 0;
@@ -363,7 +371,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
   window.addEventListener('keydown', keyDown, true);
   document.addEventListener('visibilitychange', visibility);
-  voice.onended = () => close();
+  voice.onended = () => { if (!faceControls) close(); };
   voice.onerror = () => {
     play.hidden = true;
     setCaptionText('Dialogue audio unavailable');
@@ -451,17 +459,18 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
     // Bind performances to primary hero (and any supporting actors that define their own performanceFile).
     if (speechData && takeTracks.length > 0) {
-      const perfMap = new Map<string, DialoguePerformance>();
-      if (takeChoices.length > 0) {
-        takeChoices.forEach((entry, i) => perfMap.set(entry.id, new DialoguePerformance(takeTracks[i], speechData)));
-      } else {
-        perfMap.set(activeTakeId, new DialoguePerformance(takeTracks[0], speechData));
+      for (const actor of cast) {
+        if (actor !== primaryActor && !actor.spec.sharePrimaryPerformance) continue;
+        const perfMap = new Map<string, DialoguePerformance>();
+        takeTracks.forEach((track, i) => {
+          perfMap.set(takeChoices[i]?.id ?? activeTakeId, new DialoguePerformance(track, speechData));
+        });
+        actor.setPerformances(perfMap, activeTakeId);
       }
-      primaryActor.setPerformances(perfMap, activeTakeId);
     }
 
     for (const actor of cast) {
-      if (actor === primaryActor || !actor.spec.performanceFile) continue;
+      if (actor === primaryActor || actor.spec.sharePrimaryPerformance || !actor.spec.performanceFile) continue;
       const [trackData, actorSpeech] = await Promise.all([
         readJson(actor.spec.performanceFile),
         actor.spec.speechFile ? readJson(actor.spec.speechFile) : Promise.resolve(speechData),
@@ -528,17 +537,30 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       heroHeadCenter,
       heroHeadHeight,
     };
+    if (loadedSeq.faceComparison) {
+      faceControls = faceComparisonControls(root, loadedSeq.actors, voice, loadedSeq.metadata.duration,
+        () => void playVoice(), replay, () => { timePainted = -1; }, () => close());
+    }
+    const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const turnForComparison = (actor: CutsceneActorInstance) => {
+      if (!faceControls || !stage) return;
+      turn.setFromAxisAngle(up, faceControls.yaw);
+      actor.player.group.quaternion.copy(stage.quaternion).multiply(turn);
+      actor.player.group.updateWorldMatrix(true, true);
+    };
 
     const evaluateFrame = (time: number) => {
       if (!sequence || !stage) return;
 
       // 1. Pose primary actor first and publish its live anchors so supporting cast can look at them.
       primaryActor.sample(time, stage, anchors);
+      turnForComparison(primaryActor);
       primaryActor.writeAnchors(anchors);
 
       // 2. Pose all supporting actors in stage space.
       for (let i = 1; i < cast.length; i++) {
         cast[i].sample(time, stage, anchors);
+        turnForComparison(cast[i]);
         cast[i].writeAnchors(anchors);
       }
 
@@ -577,6 +599,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
       camera.far = camPose.far;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld(true);
+      faceControls?.update(time, anchors, camera, stage.heroHeadHeight);
 
       root.dataset.camera = camPose.activeCameraId;
       root.dataset.shot = camPose.activeShotLabel;

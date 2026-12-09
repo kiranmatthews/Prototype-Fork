@@ -271,6 +271,7 @@ import {
 } from './character/proceduralFootwear';
 
 import { createStormHead, type StormHead } from './character/stormHead';
+import type { StormFaceDesign } from './character/stormFaceSculpt';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -2720,7 +2721,8 @@ export class Player {
   private proportionUnsubscribe: (() => void) | null = null;
   private detachedDisposed = false;
 
-  constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null) {
+  constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null,
+    private readonly stormFaceDesign: StormFaceDesign = 'original') {
     this.group = new THREE.Group();
     this.bodyGroup = this.buildVisual();
     CHARACTER_HEAD_STYLE_PLAYERS.add(this);
@@ -4101,7 +4103,7 @@ export class Player {
   loadStormHead(): Promise<StormHead> {
     const mount = this.meshyHead?.mesh.parent;
     if (!mount) return Promise.reject(new Error('This rider has no interchangeable head mount.'));
-    return this.stormHeadRequest ??= createStormHead().then(face => {
+    return this.stormHeadRequest ??= createStormHead(this.stormFaceDesign).then(face => {
       mount.add(face.root);
       this.stormHead = face;
       this.syncCharacterHeadStyle();

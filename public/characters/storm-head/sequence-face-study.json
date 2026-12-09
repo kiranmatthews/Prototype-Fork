@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "faceComparison": true,
+  "metadata": {
+    "id": "storm_face_study", "title": "Storm face sculpts", "duration": 9.228, "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {"axisConversion":"three-yup-m-to-ue-zup-cm","sensorWidthMm":36,"sensorHeightMm":20.25,"targetEngine":"Unreal Engine 5.4+ Sequencer"}
+  },
+  "actors": [
+    {"id":"original","displayName":"Original","role":"primary-player","appearance":{"head":"storm"},"offset":[0,0,0],"yawDeg":0,"snapToGround":false,"idleClipId":"player.idle","performanceFile":"performance-avatar.json","speechFile":"dialogue.json"},
+    {"id":"middle","displayName":"Middle","role":"spawnable","appearance":{"head":"storm","stormSculpt":"middle"},"offset":[1.14,0,0],"yawDeg":0,"snapToGround":false,"idleClipId":"player.idle","sharePrimaryPerformance":true},
+    {"id":"extreme","displayName":"Extreme","role":"spawnable","appearance":{"head":"storm","stormSculpt":"extreme"},"offset":[2.28,0,0],"yawDeg":0,"snapToGround":false,"idleClipId":"player.idle","sharePrimaryPerformance":true}
+  ],
+  "cameras": [
+    {"id":"front","label":"Front","near":0.02,"far":1000,"keys":[{"t":0,"target":"actor:middle:head","lookAtOffset":[0,-0.024,0],"positionOffset":[0,0.025,1],"fitHeightMul":1.53,"fitAspectWidthMul":3.52,"fovDeg":13,"apertureFStop":8}]}
+  ],
+  "cameraCuts": [{"start":0,"end":9.228,"cameraId":"front","label":"Face comparison"}],
+  "lights": [
+    {"id":"key","label":"Soft key","type":"directional","space":"hero-head","keys":[{"t":0,"offset":[-1.9,2.6,3.0],"color":"#fff2e4","intensity":1.25}]},
+    {"id":"fill","label":"Fill","type":"directional","space":"hero-head","keys":[{"t":0,"offset":[2.0,0.8,2.6],"color":"#dce6f6","intensity":0.65}]},
+    {"id":"rim","label":"Hair rim","type":"directional","space":"hero-head","keys":[{"t":0,"offset":[0.5,1.8,-1.9],"color":"#ffdfbc","intensity":0.85}]}
+  ],
+  "audio": [{"id":"voice","src":"dialogue.wav","start":0,"volume":1,"masterClock":true}]
+}

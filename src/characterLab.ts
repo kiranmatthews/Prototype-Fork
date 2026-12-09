@@ -25,6 +25,7 @@ export interface CharacterLabContext {
   openDialogue?: () => void;
   compareDialogue?: () => void;
   openStormTrio?: () => void;
+  compareStormFaces?: () => void;
 }
 
 export interface CharacterLabDiagnostics {
@@ -354,6 +355,11 @@ class CharacterLab implements CharacterLabHandle {
         const trio = element('button', 'clab-button', 'Multi-Storm test');
         trio.type = 'button'; trio.onclick = this.ctx.openStormTrio;
         headStyles.appendChild(trio);
+      }
+      if (this.ctx.compareStormFaces) {
+        const study = element('button', 'clab-button', 'Compare face sculpts');
+        study.type = 'button'; study.onclick = this.ctx.compareStormFaces;
+        headStyles.appendChild(study);
       }
     }
     const credits = element('a', 'clab-note', 'Cutscene credits');

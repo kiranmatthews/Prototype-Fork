@@ -306,7 +306,7 @@ export class CutsceneActorInstance {
       const rivalColor = opts.spec.appearance.head === 'rival'
         ? (opts.spec.appearance.rivalColor ?? '#1fa9d8')
         : null;
-      this.player = new Player(this.actorScene, rivalColor);
+      this.player = new Player(this.actorScene, rivalColor, opts.spec.appearance.stormSculpt);
       this.player.setDetachedHeadStyle(opts.spec.appearance.head === 'storm' ? 'storm' : 'skull');
       const rig = this.player.enterAnimationPreview();
       this.binding = RigBinding.fromSculptRuntime(rig.root);
