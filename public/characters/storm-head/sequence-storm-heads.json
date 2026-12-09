@@ -1,0 +1,197 @@
+{
+  "version": 2,
+  "faceComparison": true,
+  "metadata": {
+    "id": "storm_head_designs",
+    "title": "Storm Head Designs · Original, In the Middle, Extreme",
+    "duration": 9.228,
+    "fps": 60,
+    "coordinateSystem": "three-rh-yup-m",
+    "unrealTarget": {
+      "axisConversion": "three-yup-m-to-ue-zup-cm",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "targetEngine": "Unreal Engine 5.4+ Sequencer"
+    }
+  },
+  "actors": [
+    {
+      "id": "storm-original",
+      "displayName": "Original",
+      "role": "spawnable",
+      "appearance": {
+        "head": "storm",
+        "showBoard": false
+      },
+      "offset": [-1.1, 0, 0],
+      "yawDeg": 0,
+      "scale": 1,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "sharePrimaryPerformance": true,
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Original"
+    },
+    {
+      "id": "storm-middle",
+      "displayName": "In the middle",
+      "role": "primary-player",
+      "appearance": {
+        "head": "storm",
+        "stormSculpt": "middle-b",
+        "showBoard": false
+      },
+      "offset": [0, 0, 0],
+      "yawDeg": 0,
+      "snapToGround": false,
+      "idleClipId": "player.idle",
+      "performanceFile": "performance-avatar.json",
+      "speechFile": "dialogue.json",
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Middle"
+    },
+    {
+      "id": "storm-extreme",
+      "displayName": "Extreme",
+      "role": "spawnable",
+      "appearance": {
+        "head": "storm",
+        "stormSculpt": "extreme-b",
+        "showBoard": false
+      },
+      "offset": [1.1, 0, 0],
+      "yawDeg": 0,
+      "scale": 1,
+      "snapToGround": true,
+      "idleClipId": "player.idle",
+      "sharePrimaryPerformance": true,
+      "unrealAssetPath": "/Game/Characters/BoneMan/SK_BoneMan_Storm_Extreme"
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam_lineup",
+      "label": "All three",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.42, 0], "positionOffset": [0, -0.04, 1], "fitHeightMul": 2.048, "fitAspectWidthMul": 3.07, "fovDeg": 30, "rollDeg": 0, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.42, 0], "positionOffset": [0, -0.04, 1], "fitHeightMul": 1.965, "fitAspectWidthMul": 3.07, "fovDeg": 30, "rollDeg": 0, "apertureFStop": 4.0, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_original",
+      "label": "Original close-up",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-original:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.141, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-original:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.086, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_middle",
+      "label": "In the middle close-up",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.141, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.086, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_extreme",
+      "label": "Extreme close-up",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-extreme:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.141, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-extreme:head", "lookAtOffset": [0, -0.19, 0], "positionOffset": [0, -0.064, 1], "fitHeightMul": 1.086, "fitAspectWidthMul": 0.98, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_original_side",
+      "label": "Original three-quarter",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-original:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.127, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-original:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.079, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_middle_side",
+      "label": "In the middle three-quarter",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.127, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-middle:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.079, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_extreme_side",
+      "label": "Extreme three-quarter",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "actor:storm-extreme:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.127, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "actor:storm-extreme:head", "lookAtOffset": [0, -0.19, 0.04], "positionOffset": [0.725, -0.07, 1], "fitHeightMul": 1.079, "fitAspectWidthMul": 1.12, "fovDeg": 25, "rollDeg": 0, "apertureFStop": 2.2, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    },
+    {
+      "id": "cam_wide",
+      "label": "All three, full figure",
+      "sensorWidthMm": 36,
+      "sensorHeightMm": 20.25,
+      "near": 0.025,
+      "far": 1000,
+      "keys": [
+        { "t": 0, "target": "group-center", "lookAtOffset": [0, -0.25, 0], "positionOffset": [0, -0.042, 1], "fitHeightMul": 3.398, "fitAspectWidthMul": 3.72, "fovDeg": 38, "rollDeg": 0, "apertureFStop": 5.6, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "linear" },
+        { "t": 9.228, "target": "group-center", "lookAtOffset": [0, -0.25, 0], "positionOffset": [0, -0.042, 1], "fitHeightMul": 3.257, "fitAspectWidthMul": 3.72, "fovDeg": 38, "rollDeg": 0, "apertureFStop": 5.6, "handheld": { "amplitudeM": 0.004, "frequencyHz": 0.45, "rollDeg": 0.1 }, "easing": "smoothstep" }
+      ]
+    }
+  ],
+  "cameraCuts": [
+    { "start": 0.0, "end": 2.3, "cameraId": "cam_lineup", "blendInSec": 0, "label": "All three" },
+    { "start": 2.3, "end": 3.5, "cameraId": "cam_original", "blendInSec": 0, "label": "Original" },
+    { "start": 3.5, "end": 4.7, "cameraId": "cam_middle", "blendInSec": 0, "label": "In the middle" },
+    { "start": 4.7, "end": 5.9, "cameraId": "cam_extreme", "blendInSec": 0, "label": "Extreme" },
+    { "start": 5.9, "end": 7.3, "cameraId": "cam_extreme_side", "blendInSec": 0, "label": "Extreme three-quarter" },
+    { "start": 7.3, "end": 9.228, "cameraId": "cam_lineup", "blendInSec": 0, "label": "All three" }
+  ],
+  "lights": [
+    { "id": "key_warm", "label": "Warm key", "type": "point", "space": "camera", "distance": 9.0, "decay": 2, "keys": [{ "t": 0.0, "offset": [-0.6, 1.0, 0.15], "color": "#ffead5", "intensity": 2.6 }] },
+    { "id": "rim_ocean", "label": "Ocean sky rim", "type": "point", "space": "stage", "distance": 9.0, "decay": 2, "keys": [{ "t": 0.0, "offset": [-0.9, 2.6, -1.8], "color": "#7ce6ff", "intensity": 2.0 }] },
+    { "id": "fill_sand", "label": "Beach sand bounce", "type": "point", "space": "stage", "distance": 8.0, "decay": 2, "keys": [{ "t": 0.0, "offset": [0.6, 0.8, 2.4], "color": "#ffd6a8", "intensity": 1.0 }] }
+  ],
+  "audio": [
+    {
+      "id": "voice_storm",
+      "src": "dialogue.wav",
+      "start": 0.0,
+      "volume": 1.0,
+      "masterClock": true
+    }
+  ],
+  "directorCues": [
+    { "t": 0.0, "name": "shot_lineup", "notes": "Original, in-the-middle and extreme heads in a row, performing the same take in step" },
+    { "t": 2.3, "name": "shot_original", "notes": "Close-up on the supplied head" },
+    { "t": 3.5, "name": "shot_middle", "notes": "Close-up on the in-the-middle design, same lens and offset" },
+    { "t": 4.7, "name": "shot_extreme", "notes": "Close-up on the extreme design, same lens and offset" },
+    { "t": 5.9, "name": "shot_extreme_side", "notes": "Three-quarter view of the extreme design for the jaw line" },
+    { "t": 7.3, "name": "shot_lineup_out", "notes": "Back to the row for the last line" }
+  ]
+}

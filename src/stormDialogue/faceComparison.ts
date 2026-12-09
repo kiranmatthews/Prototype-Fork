@@ -3,7 +3,7 @@ import type { CutsceneActorSpec } from '../cutscene/schema';
 
 export function faceComparisonControls(root: HTMLElement, actors: readonly CutsceneActorSpec[],
   voice: HTMLAudioElement, duration: number, play: () => void, replay: () => void,
-  refresh: () => void, exit: () => void) {
+  refresh: () => void, exit: () => void, cameras?: {label(): string; next(): void}) {
   root.classList.add('storm-face-study');
   const labels = actors.map(actor => {
     const label = document.createElement('span');
@@ -53,6 +53,12 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
     refresh();
   });
   view.setAttribute('aria-label', 'Change viewing angle');
+  // A sequence shot from several cameras can hold on any one of them.
+  const shot = cameras && button(cameras.label(), () => { cameras.next(); refresh(); });
+  if (shot) {
+    shot.className = 'storm-face-camera';
+    shot.setAttribute('aria-label', 'Change camera');
+  }
   button('Exit', exit);
   root.append(panel);
   const projected = new Vector3();
@@ -77,6 +83,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
       }
       scrub.value = String(time);
       clock.value = `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
+      if (shot && cameras && shot.textContent !== cameras.label()) shot.textContent = cameras.label();
     },
     dispose() {
       window.removeEventListener('resize', refresh);

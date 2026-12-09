@@ -34,5 +34,5 @@
   .storm-face-transport {width:max-content;gap:2px;padding:4px;font-size:13px}
   .storm-face-transport button {padding:0 7px;min-height:36px}
   .storm-face-transport button:first-child {min-width:47px}
-  .storm-face-time {display:none}
+  .storm-face-time, .storm-face-camera {display:none}
 }

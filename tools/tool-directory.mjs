@@ -6,6 +6,7 @@ import { localReviewAsset } from './release-assets.mjs';
 const descriptions = {
   'storm-dialogue.html': ['Storm dialogue cutscene', 'Play the multi-character, multi-camera Unreal-compatible Rusty Rails cutscene, then play Beachside Run.', 'Labs & studios'],
   'storm-multicam.html': ['Storm Trio multi-cam test', 'Test three independent Storm instances with separate cartoon expressions, blinks, 7 CineCameras and Unreal Sequencer export.', 'Labs & studios'],
+  'storm-heads.html': ['Storm head designs', 'Compare the original Storm head with a second study of the in-the-middle and extreme redesigns, side by side on one shared facial rig and performance.', 'Labs & studios'],
   'index.html': ['Game', 'Launch the game, campaign and player menus.', 'Game & configuration'],
   'crt-review.html': ['CRT test-pattern lab', 'Animated colour bars, checkerboards and glow with the complete CRT shader tuner.', 'Labs & studios'],
   'skateboard-lab.html': ['Skateboard shape lab', 'Gameplay and map boards: shape, curves, wheels, trucks, artwork, wear and plywood.', 'Labs & studios'],

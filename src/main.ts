@@ -3275,6 +3275,7 @@ async function openCharacterLabTool(): Promise<void> {
       compareDialogue: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'rusty-rails'),
       openStormTrio: () => void openStormDialogue(lastStormLevel === level ? lastStormTake : DEFAULT_STORM_TAKE, true, 'storm-trio'),
       compareStormFaces: () => void openStormDialogue(DEFAULT_STORM_TAKE, false, 'storm-face-study'),
+      compareStormHeads: () => void openStormDialogue(DEFAULT_STORM_TAKE, false, 'storm-heads'),
       onClose: () => {
         player.setCharacterUpperArmRestAngleWeight(
           player.animationClipHint === 'player.idle' ? 1 : 0,
@@ -5266,7 +5267,7 @@ async function prepareStartupPresentation(): Promise<void> {
   recordPresentationStage('startup:ready');
   finishStartup();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
-  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study') {
+  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
     await openStormDialogue(
       stormTake(playtestParams.get('take')),
       playtestParams.has('compare'),

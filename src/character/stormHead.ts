@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { StormFaceDesign } from './stormFaceSculpt';
+import type { StormHeadSculptDesign } from './stormHeadSculpt';
+
+/** Every design of the Storm head a character can wear. All of them share the one facial rig. */
+export type StormHeadDesign = StormFaceDesign | StormHeadSculptDesign;
 
 let template: Promise<THREE.Group> | undefined;
-const sculptedTemplates = new Map<StormFaceDesign, Promise<THREE.Group>>();
+const sculptedTemplates = new Map<StormHeadDesign, Promise<THREE.Group>>();
 
 async function loadTemplate(): Promise<THREE.Group> {
   const response = await fetch(import.meta.env.BASE_URL + 'characters/storm-head/head.glb.gz?mount=ears-v1');
@@ -69,15 +73,19 @@ export class StormHead {
   }
 }
 
-export async function createStormHead(design: StormFaceDesign = 'original'): Promise<StormHead> {
+export async function createStormHead(design: StormHeadDesign = 'original'): Promise<StormHead> {
   template ??= loadTemplate().catch(error => { template = undefined; throw error; });
   let selected = template;
   if (design !== 'original') {
     let sculpted = sculptedTemplates.get(design);
     if (!sculpted) {
-      sculpted = Promise.all([template, import('./stormFaceSculpt')])
-        .then(([source, {sculptStormTemplate}]) => sculptStormTemplate(source, design))
-        .catch(error => { sculptedTemplates.delete(design); throw error; });
+      // Each study sculpts its own designs from the one cached download.
+      sculpted = (design === 'middle' || design === 'extreme'
+        ? Promise.all([template, import('./stormFaceSculpt')])
+          .then(([source, {sculptStormTemplate}]) => sculptStormTemplate(source, design))
+        : Promise.all([template, import('./stormHeadSculpt')])
+          .then(([source, {sculptStormHeadTemplate}]) => sculptStormHeadTemplate(source, design))
+      ).catch(error => { sculptedTemplates.delete(design); throw error; });
       sculptedTemplates.set(design, sculpted);
     }
     selected = sculpted;

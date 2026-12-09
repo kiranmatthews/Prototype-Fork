@@ -539,7 +539,8 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     };
     if (loadedSeq.faceComparison) {
       faceControls = faceComparisonControls(root, loadedSeq.actors, voice, loadedSeq.metadata.duration,
-        () => void playVoice(), replay, () => { timePainted = -1; }, () => close());
+        () => void playVoice(), replay, () => { timePainted = -1; }, () => close(),
+        loadedSeq.cameras.length > 1 ? {label: cameraModeDisplayLabel, next: cycleCameraMode} : undefined);
     }
     const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const turnForComparison = (actor: CutsceneActorInstance) => {

@@ -270,8 +270,7 @@ import {
   type ProceduralFootwearComponent,
 } from './character/proceduralFootwear';
 
-import { createStormHead, type StormHead } from './character/stormHead';
-import type { StormFaceDesign } from './character/stormFaceSculpt';
+import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -2727,7 +2726,7 @@ export class Player {
   private detachedDisposed = false;
 
   constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null,
-    private readonly stormFaceDesign: StormFaceDesign = 'original') {
+    private stormFaceDesign: StormHeadDesign = 'original') {
     this.group = new THREE.Group();
     this.bodyGroup = this.buildVisual();
     CHARACTER_HEAD_STYLE_PLAYERS.add(this);
@@ -4105,18 +4104,40 @@ export class Player {
     return this.stormHeadError || (this.stormHead ? 'ready' : this.stormHeadRequest ? 'loading' : 'idle');
   }
 
+  get stormHeadDesign(): StormHeadDesign { return this.stormFaceDesign; }
+
+  /**
+   * Change which design of the Storm head this character wears. The designs
+   * share one rig, so a performance carries over unchanged. This is local to
+   * the character and is not saved.
+   */
+  setStormHeadDesign(design: StormHeadDesign): void {
+    if (design === this.stormFaceDesign) return;
+    this.stormFaceDesign = design;
+    this.stormHead?.root.removeFromParent();
+    this.stormHead = null;
+    this.stormHeadRequest = null;
+    this.stormHeadError = '';
+    this.syncCharacterHeadStyle();
+  }
+
   loadStormHead(): Promise<StormHead> {
     const mount = this.meshyHead?.mesh.parent;
     if (!mount) return Promise.reject(new Error('This rider has no interchangeable head mount.'));
-    return this.stormHeadRequest ??= createStormHead(this.stormFaceDesign).then(face => {
+    if (this.stormHeadRequest) return this.stormHeadRequest;
+    const request: Promise<StormHead> = createStormHead(this.stormFaceDesign).then(face => {
+      // Another design was chosen while this one loaded.
+      if (this.stormHeadRequest !== request) return this.loadStormHead();
       mount.add(face.root);
       this.stormHead = face;
       this.syncCharacterHeadStyle();
       return face;
     }).catch(error => {
-      this.stormHeadError = error instanceof Error ? error.message : String(error);
+      if (this.stormHeadRequest === request) this.stormHeadError = error instanceof Error ? error.message : String(error);
       throw error;
     });
+    this.stormHeadRequest = request;
+    return request;
   }
 
   private syncCharacterHeadStyle(): void {
