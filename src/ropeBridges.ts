@@ -51,6 +51,7 @@ interface Instances {mesh:THREE.InstancedMesh; base:THREE.Matrix4[]; world:THREE
 interface Deck {mesh:THREE.Mesh;geometry:THREE.BufferGeometry;colliders:THREE.Mesh[];span:RopeBridgeSpan;}
 interface Contact {span:RopeBridgeSpan;previous:THREE.Matrix4;current:THREE.Matrix4;owner:THREE.Mesh;}
 interface Edge {rail:Rail;owner:THREE.Mesh;rest:THREE.Matrix4;points:THREE.Vector3[];span:RopeBridgeSpan;}
+export interface BearerRope {rail:Rail;radius:number;span:RopeBridgeSpan;rest:THREE.Vector3[];}
 interface Rider {mesh:THREE.Object3D|null;velocity:number;slam:boolean;position:THREE.Vector3;carried:number;}
 
 /** Creaky wood is contact foley in Jak's effect-control.gc, not an idle
@@ -60,6 +61,8 @@ export const ropeBridgeContacts=new WeakMap<THREE.Object3D,{step(side:'left'|'ri
 export class RopeBridges {
   readonly spans:RopeBridgeSpan[]=[];
   readonly edges:Edge[]=[];
+  readonly bearerRopes:BearerRope[]=[];
+  private readonly bearerByRail=new Map<Rail,BearerRope>();
   private readonly byAnchors=new Map<string,RopeBridgeSpan>();
   private readonly decks:Deck[]=[];
   private readonly poses:Pose[]=[];
@@ -91,6 +94,9 @@ export class RopeBridges {
   pressEdge(rail:Rail,position:THREE.Vector3,rider:object=rail):void {
     const edge=this.edges.find(e=>e.rail===rail);edge?.span.press(rider,position);
   }
+  bearerRopeFor(rail:Rail):BearerRope|undefined {
+    return this.bearerByRail.get(rail);
+  }
   readonly diagnostics={decks:0,boards:0,landings:0,steps:0,carried:0};
   span(anchors:BridgeAnchors,gain=1):RopeBridgeSpan {
     const key=JSON.stringify(anchors);let span=this.byAnchors.get(key);
@@ -108,6 +114,16 @@ export class RopeBridges {
       const rope=braidedRopeOwners.get(object);
       if(rope){
         const rest=object.matrixWorld.clone(),inverse=rest.clone().invert(),length=rope.len;
+        const segments=Math.max(16,Math.min(64,Math.ceil(length/0.8)));
+        const radius=Math.max(0.05,Math.min(0.4,(c.s?.[1]??0.24)*0.5));
+        const restPts:THREE.Vector3[]=[];
+        for(let i=0;i<=segments;i++){
+          restPts.push(new THREE.Vector3(0,0,length/2-(i/segments)*length).applyMatrix4(rest));
+        }
+        const rail=new Rail(restPts.map(v=>v.clone()),false);
+        const bearer:BearerRope={rail,radius,span,rest:restPts};
+        this.bearerRopes.push(bearer);
+        this.bearerByRail.set(rail,bearer);
         this.cables.push({span,update:()=>rope.update((d,out)=>{
           out.set(0,0,length/2-d).applyMatrix4(rest);
           const s=span.distance(out),pose=span.physics.sample(s);
@@ -271,6 +287,17 @@ export class RopeBridges {
       binding.mesh.instanceMatrix.needsUpdate=true;binding.mesh.computeBoundingBox();binding.mesh.computeBoundingSphere();
     }
     for(const cable of this.cables)if(changed.has(cable.span))cable.update();
+    for(const bearer of this.bearerRopes){
+      if(!changed.has(bearer.span))continue;
+      for(let i=0;i<bearer.rest.length;i++){
+        const rest=bearer.rest[i];
+        const s=bearer.span.distance(rest);
+        bearer.span.physics.sample(s,sample);
+        bearer.rail.points[i].copy(rest).addScaledVector(bearer.span.direction,sample.along*bearer.span.gain);
+        bearer.rail.points[i].y+=sample.height*bearer.span.gain;
+      }
+      bearer.rail.rebake();
+    }
     for(const edge of this.edges){
       edge.rail.grindable=this.ground.includes(edge.owner);
       if(!changed.has(edge.span)&&edge.owner.userData.crumbleId===undefined)continue;

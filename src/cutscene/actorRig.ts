@@ -8,7 +8,7 @@ import {
   type ProceduralMotionContext,
 } from '../animation';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
-import type { StormHead } from '../character/stormHead';
+import type { StormHead, StormHeadDesign } from '../character/stormHead';
 import { Player } from '../player';
 import { DialoguePerformance } from '../stormDialogue/performance';
 import {
@@ -262,6 +262,8 @@ export class CutsceneActorInstance {
   private readonly earOffset = new THREE.Vector3();
   private readonly sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
   private readonly initialScale = new THREE.Vector3();
+  /** The hero's own head design, to put back when the sequence lets go of it. */
+  private heroHeadDesign: StormHeadDesign | null = null;
 
   private stormFace: StormHead | null = null;
   private performances = new Map<string, DialoguePerformance>();
@@ -280,6 +282,11 @@ export class CutsceneActorInstance {
       this.actorScene = null;
       this.player = opts.primaryPlayer;
       if (opts.spec.appearance.head === 'storm') {
+        // The hero can wear a design for the length of the sequence, like any other actor.
+        if (opts.spec.appearance.stormSculpt) {
+          this.heroHeadDesign = this.player.stormHeadDesign;
+          this.player.setStormHeadDesign(opts.spec.appearance.stormSculpt);
+        }
         this.player.setCharacterHeadStyle('storm', false);
       }
       const rig = this.player.enterAnimationPreview();
@@ -306,7 +313,7 @@ export class CutsceneActorInstance {
       const rivalColor = opts.spec.appearance.head === 'rival'
         ? (opts.spec.appearance.rivalColor ?? '#1fa9d8')
         : null;
-      this.player = new Player(this.actorScene, rivalColor);
+      this.player = new Player(this.actorScene, rivalColor, opts.spec.appearance.stormSculpt);
       this.player.setDetachedHeadStyle(opts.spec.appearance.head === 'storm' ? 'storm' : 'skull');
       const rig = this.player.enterAnimationPreview();
       this.binding = RigBinding.fromSculptRuntime(rig.root);
@@ -594,6 +601,7 @@ export class CutsceneActorInstance {
       }
       this.player.group.scale.copy(this.initialScale);
       this.player.exitAnimationPreview();
+      if (this.heroHeadDesign) this.player.setStormHeadDesign(this.heroHeadDesign);
     }
   }
 }

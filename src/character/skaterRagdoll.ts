@@ -13,6 +13,7 @@ import {
 } from 'cannon-es';
 import { BailJointFrame, type BailJointAxes } from './bailJointFrame';
 import { BailMotorControl, type BodySense, type FallDirection } from './bailMotorControl';
+import { installFastRagdollNarrowphase } from './fastRagdollNarrowphase';
 
 export type { FallDirection } from './bailMotorControl';
 export type BailPhysics = 'active' | 'classic';
@@ -252,6 +253,7 @@ export class SkaterRagdoll {
   private readonly railPerp = new Vec3(1, 0, 0);
   private railContact = false;
   private railPerchAge = 0;
+  private railAirTime = 0;
   private railBiasSign = 1;
   /** True while the ragdoll is still resting atop a `BAIL_RAIL_BODIES` steel bar. */
   get perchedOnRail(): boolean {
@@ -270,6 +272,7 @@ export class SkaterRagdoll {
 
   constructor() {
     this.world.broadphase = new SAPBroadphase(this.world);
+    installFastRagdollNarrowphase(this.world);
     const solver = this.world.solver as GSSolver;
     solver.iterations = 11;
     solver.tolerance = 0.001;
@@ -464,6 +467,7 @@ export class SkaterRagdoll {
     this.railFree = false;
     this.railContact = false;
     this.railPerchAge = 0;
+    this.railAirTime = 0;
     this.railBiasSign = 1;
     this.releasingOnFeet = kind === 'air' && Math.hypot(spin.x, spin.y, spin.z) < 1.8 && Math.abs(travel?.y ?? 0) < 0.5;
     this.hasPlant.fill(false);
@@ -642,24 +646,54 @@ export class SkaterRagdoll {
     // Skin and sockets overlap around the shoulder and hip in a deep manual.
     // Exclude pairs already touching in the captured pose and direct joint
     // neighbours. Separated hands, knees, head and torso can collide in flight.
-    for (let i = 0; i < this.parts.length; i++)
+    for (let k = 0; k < this.motors.length; k++) {
+      const a = this.motors[k].parent,
+        b = this.motors[k].child;
+      a.collisionFilterMask &= ~b.collisionFilterGroup;
+      b.collisionFilterMask &= ~a.collisionFilterGroup;
+    }
+    for (let i = 0; i < this.parts.length; i++) {
+      const a = this.parts[i];
+      const apx = a.position.x,
+        apy = a.position.y,
+        apz = a.position.z;
+      const aOff = a.shapeOffsets,
+        aShapes = a.shapes;
+      const aCount = aOff.length;
       for (let j = i + 1; j < this.parts.length; j++) {
-        const a = this.parts[i],
-          b = this.parts[j];
-        if (
-          this.motors.some((m) => m.parent === a && m.child === b) ||
-          a.shapeOffsets.some((p, k) =>
-            b.shapeOffsets.some(
-              (q, l) =>
-                a.position.vadd(p).distanceTo(b.position.vadd(q)) <
-                (a.shapes[k] as Sphere).radius + (b.shapes[l] as Sphere).radius,
-            ),
-          )
-        ) {
+        const b = this.parts[j];
+        if (!(a.collisionFilterMask & b.collisionFilterGroup)) continue;
+        const bpx = b.position.x,
+          bpy = b.position.y,
+          bpz = b.position.z;
+        const bOff = b.shapeOffsets,
+          bShapes = b.shapes;
+        const bCount = bOff.length;
+        let overlap = false;
+        outer: for (let k = 0; k < aCount; k++) {
+          const p = aOff[k];
+          const ax = apx + p.x,
+            ay = apy + p.y,
+            az = apz + p.z;
+          const ar = (aShapes[k] as Sphere).radius;
+          for (let l = 0; l < bCount; l++) {
+            const q = bOff[l];
+            const dx = ax - (bpx + q.x);
+            const dy = ay - (bpy + q.y);
+            const dz = az - (bpz + q.z);
+            const rSum = ar + (bShapes[l] as Sphere).radius;
+            if (dx * dx + dy * dy + dz * dz < rSum * rSum) {
+              overlap = true;
+              break outer;
+            }
+          }
+        }
+        if (overlap) {
           a.collisionFilterMask &= ~b.collisionFilterGroup;
           b.collisionFilterMask &= ~a.collisionFilterGroup;
         }
       }
+    }
     this.totalMass = this.parts.reduce((sum, b) => sum + b.mass, 0);
     this.measure();
     for (const b of this.parts) if (travel) b.velocity.set(travel.x, 0, travel.z);
@@ -743,10 +777,17 @@ export class SkaterRagdoll {
    * `BailScenery` until the ground takes over. Preserves the real fall momentum,
    * horizontal travel and rail slope/curve with zero synthetic upward bounce.
    */
-  applyRailImpact(mode: 'nutshot' | 'slam' | 'slip', fallVy: number, railTangent: Point3, sideBias = 0): void {
+  applyRailImpact(
+    mode: 'nutshot' | 'slam' | 'tummy' | 'slip',
+    fallVy: number,
+    railTangent: Point3,
+    sideBias = 0,
+    sideTip = 0,
+  ): void {
     this.railFree = true;
     this.railContact = true;
     this.railPerchAge = 0;
+    this.railAirTime = 0;
     this.flying = false;
     this.releasingOnFeet = false;
     const tXZ = Math.hypot(railTangent.x, railTangent.z);
@@ -764,6 +805,7 @@ export class SkaterRagdoll {
       // Heavy impacts (like a 46 m/s Body Slam) shear off the curved top of a round pipe
       // instead of delicately balancing dead-square along Cannon-es's flat box collider.
       const slamShear = speedDown > 24 ? clamp((speedDown - 24) * 0.085, 0, 1.95) * this.railBiasSign : 0;
+      const tipLateral = sideTip * this.railBiasSign;
       const belly = this.rigBodies[0];
       const head = this.rigBodies[1];
       const chest = this.rigBodies[14];
@@ -776,11 +818,19 @@ export class SkaterRagdoll {
             b.velocity.x += this.railPerp.x * slamShear * 0.35;
             b.velocity.z += this.railPerp.z * slamShear * 0.35;
           }
+          if (tipLateral !== 0) {
+            b.velocity.x += this.railPerp.x * tipLateral * 0.28;
+            b.velocity.z += this.railPerp.z * tipLateral * 0.28;
+          }
         } else if (b === belly) {
           b.velocity.y = Math.min(0, b.velocity.y + bellyVy);
           if (slamShear !== 0) {
             b.velocity.x += this.railPerp.x * slamShear * 0.65;
             b.velocity.z += this.railPerp.z * slamShear * 0.65;
+          }
+          if (tipLateral !== 0) {
+            b.velocity.x += this.railPerp.x * tipLateral * 0.72;
+            b.velocity.z += this.railPerp.z * tipLateral * 0.72;
           }
         } else if (b === chest || b === head) {
           b.velocity.y = Math.min(0.15, b.velocity.y + upperVy);
@@ -788,13 +838,25 @@ export class SkaterRagdoll {
             b.velocity.x += this.railPerp.x * slamShear;
             b.velocity.z += this.railPerp.z * slamShear;
           }
+          if (tipLateral !== 0) {
+            b.velocity.x += this.railPerp.x * tipLateral;
+            b.velocity.z += this.railPerp.z * tipLateral;
+          }
         } else if (
           b === this.rigBodies[2] || b === this.rigBodies[3] || b === this.rigBodies[4] ||
           b === this.rigBodies[5] || b === this.rigBodies[6] || b === this.rigBodies[7]
         ) {
           b.velocity.y = Math.min(0.25, b.velocity.y + armVy);
+          if (tipLateral !== 0) {
+            b.velocity.x += this.railPerp.x * tipLateral * 0.85;
+            b.velocity.z += this.railPerp.z * tipLateral * 0.85;
+          }
         } else {
           b.velocity.y = Math.min(0, b.velocity.y + legVy);
+          if (tipLateral !== 0) {
+            b.velocity.x += this.railPerp.x * tipLateral * 0.15;
+            b.velocity.z += this.railPerp.z * tipLateral * 0.15;
+          }
         }
       }
       if (Math.abs(railTangent.y) > 0.05) {
@@ -805,6 +867,48 @@ export class SkaterRagdoll {
         }
       }
       this.lastHostVy = Math.min(0, down * 0.45);
+    } else if (mode === 'tummy') {
+      // Belly-first catch across the rope/bar: abdomen stops dead on the crown
+      // while upper torso & arms jackknife down toward railBiasSign and legs
+      // drape behind before following over the bar into a steep drop.
+      const bellyVy = clamp(down * 0.08, -0.8, -0.15);
+      const upperVy = clamp(down * 0.56, -7.2, -3.2);
+      const armVy = clamp(down * 0.62, -7.8, -3.6);
+      const pelvisVy = clamp(down * 0.24, -3.0, -1.2);
+      const legVy = clamp(down * 0.34, -4.4, -1.8);
+      const tipSign = this.railBiasSign;
+      const belly = this.rigBodies[0];
+      const head = this.rigBodies[1];
+      const chest = this.rigBodies[14];
+      for (const b of this.parts) {
+        if (b === belly) {
+          b.velocity.x *= 0.82;
+          b.velocity.z *= 0.82;
+          b.velocity.y = bellyVy;
+          b.velocity.x += this.railPerp.x * 0.34 * tipSign;
+          b.velocity.z += this.railPerp.z * 0.34 * tipSign;
+        } else if (b === chest || b === head) {
+          b.velocity.y = Math.min(0, b.velocity.y + upperVy);
+          b.velocity.x += this.railPerp.x * 0.72 * tipSign;
+          b.velocity.z += this.railPerp.z * 0.72 * tipSign;
+        } else if (
+          b === this.rigBodies[2] || b === this.rigBodies[3] || b === this.rigBodies[4] ||
+          b === this.rigBodies[5] || b === this.rigBodies[6] || b === this.rigBodies[7]
+        ) {
+          b.velocity.y = Math.min(0, b.velocity.y + armVy);
+          b.velocity.x += this.railPerp.x * 0.65 * tipSign;
+          b.velocity.z += this.railPerp.z * 0.65 * tipSign;
+        } else if (b === this.pelvis) {
+          b.velocity.y = Math.min(0, b.velocity.y + pelvisVy);
+          b.velocity.x += this.railPerp.x * 0.40 * tipSign;
+          b.velocity.z += this.railPerp.z * 0.40 * tipSign;
+        } else {
+          b.velocity.y = Math.min(0, b.velocity.y + legVy);
+          b.velocity.x += this.railPerp.x * 0.34 * tipSign;
+          b.velocity.z += this.railPerp.z * 0.34 * tipSign;
+        }
+      }
+      this.lastHostVy = Math.min(-1.0, down * 0.35);
     } else if (mode === 'slam') {
       const slamVy = clamp(down * 0.62, -18.0, -4.5);
       const slamShear = clamp(speedDown * 0.05, 0.8, 2.2) * this.railBiasSign;
@@ -815,9 +919,23 @@ export class SkaterRagdoll {
       }
       this.lastHostVy = slamVy;
     } else {
+      // Controlled balance-loss tipping couple: tips shoulders gently toward railBiasSign
+      // and drops straight downward past the rope/rail without horizontal catapulting.
       const slipVy = clamp(down, -4.0, 0);
-      for (const b of this.parts) b.velocity.y = Math.min(0.1, b.velocity.y + slipVy);
-      this.lastHostVy = slipVy;
+      const belly = this.rigBodies[0];
+      const chest = this.rigBodies[14];
+      const head = this.rigBodies[1];
+      for (const b of this.parts) {
+        const upper = b === chest || b === head ||
+          b === this.rigBodies[2] || b === this.rigBodies[3] || b === this.rigBodies[4] ||
+          b === this.rigBodies[5] || b === this.rigBodies[6] || b === this.rigBodies[7];
+        const dropBoost = upper ? -0.95 : b === belly ? -0.75 : b === this.pelvis ? -0.65 : -0.55;
+        b.velocity.y = Math.min(0, b.velocity.y + slipVy + dropBoost);
+        const sideKick = (upper ? 0.24 : b === belly ? 0.10 : b === this.pelvis ? 0 : -0.14) * this.railBiasSign;
+        b.velocity.x += this.railPerp.x * sideKick;
+        b.velocity.z += this.railPerp.z * sideKick;
+      }
+      this.lastHostVy = Math.min(-0.65, slipVy);
     }
     this.measure();
     this.writePoints();
@@ -1607,6 +1725,13 @@ export class SkaterRagdoll {
       for (let h = 0; h < 2; h++) {
         this.reachEffector(h, false);
         this.reachEffector(h, true);
+      }
+      if (railDriven) {
+        if (this.railContact || this.supportWeight >= 0.005) this.railAirTime = 0;
+        else this.railAirTime += h;
+        const freeFallG = clamp(airGravity * 0.58, this.gravity, 22);
+        const dropRamp = clamp((this.railAirTime - 0.06) / 0.2, 0, 1);
+        this.world.gravity.y = -(this.gravity + (freeFallG - this.gravity) * dropRamp);
       }
       if (this.railContact && this.railPerchAge > 0.22) {
         // BailScenery approximates a round steel rail as a flat-topped box; a body

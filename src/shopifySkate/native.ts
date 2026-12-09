@@ -261,6 +261,8 @@ export class BoneManRuntime {
       yawOwned: () => this.airTurn.active,
       sea,
     }); this.airAttitude.install();
+    this.airTurn.upOwned = () => this.airAttitude.levelling;
+    this.airTurn.landingIn = () => this.airAttitude.landsWithin;
     // (after the spine tilt and air attitude hooks: the turn's runs last before the engine's facing)
     this.airTurn.install();
     this.clamber = new BoxClambers(this.player);

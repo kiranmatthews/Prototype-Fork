@@ -19,9 +19,10 @@ await withSkateRuntime(async ({ server }) => {
   ]);
   const cutscene = { ...schema, ...camEval, ...actorRig, ...unreal };
 
-  const [rustyRails, stormTrio] = await Promise.all([
+  const [rustyRails, stormTrio, stormHeads] = await Promise.all([
     readFile(resolve(repoRoot, 'public/characters/storm-head/sequence-rusty-rails.json'), 'utf8').then(JSON.parse),
     readFile(resolve(repoRoot, 'public/characters/storm-head/sequence-storm-trio.json'), 'utf8').then(JSON.parse),
+    readFile(resolve(repoRoot, 'public/characters/storm-head/sequence-storm-heads.json'), 'utf8').then(JSON.parse),
   ]);
 
   // 1. Validate both Unreal-compatible sequence definitions
@@ -94,6 +95,52 @@ await withSkateRuntime(async ({ server }) => {
     trioCams.add(cutscene.evaluateCutsceneCamera(stormTrio, t, st.stage, st.anchors, 1440 / 900).activeCameraId);
   }
   assert.equal(trioCams.size, 7, `Expected all 7 cameras visited in Storm Trio, got ${[...trioCams]}`);
+
+  // 4b. Head designs: the original, in-the-middle and extreme heads side by side on one performance
+  assert.deepEqual(cutscene.validateCutsceneSequence(stormHeads), [], 'sequence-storm-heads.json must validate cleanly');
+  const sh = makeStage(stormHeads, 0);
+  const headCams = [];
+  for (const t of [0.5, 2.9, 4.1, 5.3, 6.6, 8.5]) {
+    headCams.push(cutscene.evaluateCutsceneCamera(stormHeads, t, sh.stage, sh.anchors, 16 / 9).activeCameraId);
+  }
+  assert.deepEqual(headCams, ['cam_lineup', 'cam_original', 'cam_middle', 'cam_extreme', 'cam_extreme_side', 'cam_lineup']);
+  for (const actor of stormHeads.actors) {
+    const head = sh.anchors.get(`actor:${actor.id}:head`);
+    const design = actor.id.replace('storm-', '');
+    for (const id of [`cam_${design}`, `cam_${design}_side`]) {
+      const pose = cutscene.evaluateCutsceneCamera(stormHeads, 3, sh.stage, sh.anchors, 16 / 9, { lockedCameraId: id });
+      assert.equal(pose.activeCameraId, id);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(pose.quaternion);
+      assert.ok(forward.dot(head.clone().sub(pose.position).normalize()) > 0.99, `${id} frames ${actor.id}`);
+    }
+  }
+  // On a narrow screen the cameras pull back instead of cropping: the row keeps all three heads and a
+  // close-up keeps the whole of its own. The stage's head-height unit is the one the game measures for
+  // this scene (the in-the-middle head in the framing take's opening pose), and a head is 0.87 m across
+  // its hair and ears.
+  const fitStage = { ...sh.stage, heroHeadHeight: 1.0762 };
+  const headHalfWidth = 0.433;
+  const across = new THREE.Vector3(1, 0, 0).applyQuaternion(fitStage.quaternion);
+  const frameEdge = (id, aspect, time, anchor) => {
+    const pose = cutscene.evaluateCutsceneCamera(stormHeads, time, fitStage, sh.anchors, aspect, { lockedCameraId: id });
+    const view = new THREE.PerspectiveCamera(pose.fovDeg, aspect, 0.1, 100);
+    view.position.copy(pose.position);
+    view.quaternion.copy(pose.quaternion);
+    view.updateMatrixWorld(true);
+    return Math.max(...[-headHalfWidth, headHalfWidth].map(side =>
+      Math.abs(anchor.clone().addScaledVector(across, side).project(view).x)));
+  };
+  for (const aspect of [16 / 9, 4 / 3, 9 / 19.5]) {
+    for (const time of [0, stormHeads.metadata.duration]) {
+      for (const actor of stormHeads.actors) {
+        const head = sh.anchors.get(`actor:${actor.id}:head`);
+        for (const id of ['cam_lineup', 'cam_wide', `cam_${actor.id.replace('storm-', '')}`]) {
+          const edge = frameEdge(id, aspect, time, head);
+          assert.ok(edge < 0.97, `${id} keeps the whole of ${actor.id} in frame at aspect ${aspect.toFixed(2)} (edge at ${edge.toFixed(2)})`);
+        }
+      }
+    }
+  }
 
   // 5. Supporting Storm facial acting: independent morphs, distinct blinks, zero eyelid over-closure
   const leftActor = stormTrio.actors.find(a => a.id === 'storm-left');
@@ -195,6 +242,27 @@ await withSkateRuntime(async ({ server }) => {
   buddyActor.dispose();
   leadActor.dispose();
 
+  // A head design belongs to the actor: the hero wears it for the cutscene and gets its own head back after.
+  assert.equal(primary.stormHeadDesign, 'original');
+  const middleActor = new cutscene.CutsceneActorInstance({
+    spec: stormHeads.actors.find(a => a.role === 'primary-player'),
+    scene: testScene,
+    primaryPlayer: primary,
+    primaryBinding,
+  });
+  assert.equal(primary.stormHeadDesign, 'middle-b', 'The hero wears the design its actor asks for');
+  const extremeActor = new cutscene.CutsceneActorInstance({
+    spec: stormHeads.actors.find(a => a.appearance.stormSculpt === 'extreme-b'),
+    scene: testScene,
+    primaryPlayer: primary,
+    primaryBinding,
+  });
+  assert.equal(extremeActor.player.stormHeadDesign, 'extreme-b');
+  assert.equal(primary.stormHeadDesign, 'middle-b', 'A supporting actor\'s design must not reach the hero');
+  extremeActor.dispose();
+  middleActor.dispose();
+  assert.equal(primary.stormHeadDesign, 'original', 'The hero gets its own head design back');
+
   // 7. 3-point light track evaluation
   for (const light of rustyRails.lights) {
     const sample = cutscene.sampleLightKey(light, 6.62);
@@ -209,7 +277,7 @@ await withSkateRuntime(async ({ server }) => {
 
   const tmp = await mkdtemp(join(tmpdir(), 'ue-seq-test-'));
   try {
-    for (const [label, seq, ctx] of [['rusty-rails', rustyRails, rr], ['storm-trio', stormTrio, st]]) {
+    for (const [label, seq, ctx] of [['rusty-rails', rustyRails, rr], ['storm-trio', stormTrio, st], ['storm-heads', stormHeads, sh]]) {
       const manifest = cutscene.buildUnrealLevelSequenceManifest(seq, ctx.stage, ctx.anchors);
       assert.equal(manifest.displayRateFps, 60);
       assert.equal(manifest.actors.length, 3);
@@ -226,5 +294,5 @@ await withSkateRuntime(async ({ server }) => {
     await rm(tmp, { recursive: true, force: true });
   }
 
-  console.log(`PASS Cutscene sequencer & Unreal UE5 export suite (Rusty Rails: 3 actors / 6 cams / 7 cuts; Storm Trio: 3 Storm instances / 7 cams / 7 cuts; maxLid=${maxLid.toFixed(3)})`);
+  console.log(`PASS Cutscene sequencer & Unreal UE5 export suite (Rusty Rails: 3 actors / 6 cams / 7 cuts; Storm Trio: 3 Storm instances / 7 cams / 7 cuts; Head designs: 3 designs / ${stormHeads.cameras.length} cams / ${stormHeads.cameraCuts.length} cuts; maxLid=${maxLid.toFixed(3)})`);
 });

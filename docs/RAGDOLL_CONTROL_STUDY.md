@@ -1,5 +1,33 @@
 # Skater balance, impacts and recovery
 
+## SkaterRagdoll performance pass on latest rail tightrope (`perf/skater-ragdoll`), 9 December 2026
+
+Branched cleanly from `origin/main` (`4e4c9fc2`, including skinny-rail tightrope walking, zero-bounce live-ragdoll rail nutshots, rail Body Slams, and Shopify Skate sync) to optimize the production Cannon-es `New` / `Previous` ragdoll (`SkaterRagdoll`, `BailScenery`, `SkaterRagdollRig`) with zero visual, joint-limit, or rail-bail behavior regressions.
+
+### Key optimizations
+
+- **Flat CSR 3D spatial grid & static patch cache** (`src/character/bailScenery.ts`): Replaced Cannon's recursive `Trimesh.updateTree()` octree build inside exported `BailPatchMesh` with a flat CSR 3D uniform spatial grid (keeping `[0..triCount-1]` in `tree.data` and ascending order in `tree.aabbQuery` so `tools/test-bail-scenery-pruning.mjs` matches 900 rays and 2,036 ordered contacts bit-for-bit at 1.9% retained candidates), added scratch vertex/index reuse, and added a bounded LRU static patch cache (`STATIC_CACHE_MAX = 24`, invalidated on `WorldSolids` change, restoring `BAIL_SCENERY` collision masks after `passThrough()` and excluding `BAIL_RAIL_BODIES` and moving patches).
+- **Zero-allocation scalar ragdoll narrowphase** (`src/character/fastRagdollNarrowphase.ts`, `src/character/skaterRagdoll.ts`): Installed a specialized scalar narrowphase for `Sphere-Sphere`, `Sphere-Box` (identity + rotated), and `Sphere-BailPatchMesh` (direct flat-grid traversal, Ericson closest-point-on-triangle, and coplanar contact merging at `dot > 0.96`), pre-transforming ragdoll sphere world centers once per substep and delegating thin steel rail bars (`BAIL_RAIL_BODIES`) and non-standard shapes to Cannon's stock narrowphase to preserve exact zero-bounce rail nutshot tuning. Replaced `SkaterRagdoll.begin()`'s `.some()`/`.vadd()` self-collision mask pass with a zero-allocation scalar loop.
+- **Exact pose-accurate `captureBulk` & top-down `poseRig`** (`src/character/skaterRagdollRig.ts`): Precomputed bone-to-hips skinning matrices with exact scalar morph-target evaluation and an O(1) rigid-vertex box cache (keyed on bone0 matrix and morph influences) for shorts bulk capture, unrolled scalar world-space skull support scanning, added non-null-only socket lookup caching (`getCachedSocket`), and replaced 16 scene-root-walking `updateWorldMatrix(true, false)` calls per frame in `begin()`, `poseRig()`, and `seatJoints()` with top-down `updateMatrixWorldToStop(node, rider)`.
+
+### Measured CPU speedups (headless Node benchmark, `origin/main` `4e4c9fc2` → `perf/skater-ragdoll`)
+
+| Benchmark metric | Before (`origin/main`) | After (`perf/skater-ragdoll`) | Speedup |
+| --- | ---: | ---: | ---: |
+| Bail Yard `narrow` (per substep median / sum) | 0.265 ms / 507.3 ms | 0.027 ms / 120.7 ms | **9.8× med / 4.2× sum** |
+| Bail Yard `worldStep` (median / p95 / max) | 0.569 / 1.628 / 48.25 ms | 0.299 / 0.808 / 6.76 ms | **1.90× / 2.01× / 7.1×** |
+| Bail Yard `bodyStep` (median / p95 / max) | 1.434 / 3.687 / 53.25 ms | 0.902 / 2.168 / 9.60 ms | **1.59× / 1.70× / 5.5×** |
+| Bail Yard `captureBulk` (median / max) | 1.677 / 10.47 ms | 0.701 / 2.50 ms | **2.39× / 4.2×** |
+| Bail Yard `poseRig` (p95 / max) | 0.419 / 38.25 ms | 0.325 / 4.40 ms | **1.29× / 8.7×** |
+| Beachside Run (19,932 solids) `firstImpact` tick | 92.29 ms | 36.25 ms | **2.55×** |
+| Beachside Run `firstImpact` `rigBegin` | 25.79 ms | 6.18 ms | **4.17×** |
+| Beachside Run `captureBulk` (cold bail #1) | 14.76 ms | 4.87 ms | **3.03×** |
+| Beachside Run `bodyBegin` | 10.48 ms | 0.99 ms | **10.6×** |
+| Beachside Run `bodyStep` (p95 / max) | 2.520 / 15.24 ms | 1.277 / 6.50 ms | **1.97× / 2.34×** |
+| Beachside Run `playerStep` (median / max) | 6.66 / 92.29 ms | 4.93 / 41.64 ms | **1.35× / 2.22×** |
+
+All 13 focused regression suites (`test-rail-tightrope`, `test-bail-scenery-pruning`, `test-skater-ragdoll`, `test-ragdoll-proportions`, `test-bail-smoothness`, `test-bail-obstruction`, `test-skater-joint-limits`, `test-bail-support-pruning`, `test-ragdoll-recovery`, `test-bail-recovery-interruption` 120/120 cases, `test-break-apart`, `test-wipeout-policy`, `validate-ledge-traversal`), `tsc --noEmit`, `vite build`, `check-release-size.mjs` (`996,270,503 / 1,000,000,000` bytes), and MAX/native Chrome smoke tests on `/bail-lab.html` (`New` mode) and `/skate/` passed with zero console errors.
+
 ## Beachside rope-rail recovery and joint limits, 7 December 2026
 
 The Beachside Run recording contains 5,204 input frames. On a fresh load both wooden-boardwalk crashes recovered. A change of less than a metre at the second approach reproduced the reported lock on the seaward rope. The rider hung head-down, with his torso carrying the load and his feet off the planks. His root travelled less than three centimetres while the solver reported over four metres per second. The previous active solver was still refusing to get up after 720 steps (12 seconds).

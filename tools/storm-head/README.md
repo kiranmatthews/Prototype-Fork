@@ -58,3 +58,21 @@ node tools/cutscene/export-unreal.mjs public/characters/storm-head/sequence-stor
 ```
 
 [Asset credits](../../public/characters/storm-head/NOTICE.txt)
+
+### Compare character designs
+
+Open `/?playtest&level=beachfront&cutscene=storm-face-study` or choose **Compare face sculpts** in Character Lab. Original, Middle and Extreme perform the current Rusty Rails take together. Play or pause, drag the time slider, replay the line or switch between front, three-quarter and profile views. Exit returns to the level.
+
+Each head has the original 28,266 triangles, 48 named facial shapes and both ear sockets. The edited designs share a continuous sculpt through the jaw, eyelids, lips, teeth, gums and tongue. Each shape is evaluated on its posed geometry so eyelids and lips can still meet. The oval pupils follow the existing gaze shapes. The game derives both new heads from the cached Storm download. A spawnable Storm actor can select `appearance.stormSculpt` and use `sharePrimaryPerformance` to play the same take on its own body and face rig.
+
+Run `node tools/storm-head/test-face-sculpts.mjs` to check the published source mesh and both designs.
+
+### A second study of the designs
+
+Open `storm-heads.html`, `/?playtest&level=beachfront&cutscene=storm-heads`, or choose **Compare head designs** in Character Lab. Original, In the middle and Extreme stand in a row and perform the take together, with the same play, pause, slider, replay and viewing-angle controls. This sequence is shot from eight cameras, so the controls gain a camera button on wider screens. It steps from the edited multi-camera cut through each single camera: the row, a close-up and a three-quarter view of each head, and the full figures. On a narrow or portrait screen every camera pulls back until its subject fits the width, so the row still shows all three heads. `?take=` and `?cam=<cameraId>` choose the take and the camera to open on.
+
+These designs are `appearance.stormSculpt` `middle-b` and `extreme-b`, built by `src/character/stormHeadSculpt.ts`. One amount runs the whole design, from the supplied head at 0 to the extreme at 1, and the in-between is the same sculpt followed half way. Soft handles scale and shift the eyes, the mouth and everything in it, the lower face, the jaw and the chin. The surface follows them in small steps, so it cannot fold. Each facial shape is carried by the handles its vertices passed through. The lower teeth and their gum move as one hard piece, and everything the jaw carries opens by the jaw's own scale, so the gums and tongue stay inside the longer chin. The eyes keep their own geometry and gaze shapes: the iris is repainted as a plain black pupil, the catch-light is removed, and each eye rests turned part of the way out so that the pupils do not read cross-eyed. The restyled eyes have their own matte material, because a highlight across a black pupil reads as grey. No take needed editing.
+
+The hero can wear a design too. A `primary-player` actor with `appearance.stormSculpt` wears it for the length of the sequence and gets its own head back afterwards.
+
+Run `node tools/storm-head/test-head-designs.mjs` to check the sculpt on the published mesh, the mounted designs and the sequence. After changing a handle, also play the take and look under the chin and the nose, where a tooth or gum would show first.

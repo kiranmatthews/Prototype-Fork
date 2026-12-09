@@ -52,7 +52,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'crouch-enter':[.035,0,.012,.016,.016], 'crouch-exit':[.035,0,.012,.016,.016],
   slide:[.050,.025,.035,.020,.035], skate:[.020,.012,.020,.010,.015],
   teeter:[.060,.035,.080,0,0], // chest/arms rebound; planted legs keep their lengths
-  tightrope:[.055,.045,.085,0,0], // balancing torso and wide arms stretch/rebound; planted shoes keep rail-top lengths
+  tightrope:[.075,.065,.11,0,0], // balancing/flailing torso and wide arms stretch/rebound; planted shoes keep rail-top lengths
   // Wall plant: the whole body loads into the face and springs off it. On the
   // board the deck owns both foot contacts, so the legs keep their lengths.
   'wall-plant':[.16,.07,.12,.20,.26], 'wall-plant-board':[.12,.07,.12,0,0],

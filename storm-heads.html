@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Storm Head Designs · Bone Man</title>
+    <script>
+      const options = new URLSearchParams(location.search);
+      const level = options.get('level') || 'beachfront';
+      const game = new URL('./?playtest&cutscene=storm-heads', location.href);
+      game.searchParams.set('level', level);
+      if (options.has('take')) game.searchParams.set('take', options.get('take'));
+      if (options.has('cam')) game.searchParams.set('cam', options.get('cam'));
+      location.replace(game.href);
+    </script>
+  </head>
+  <body><a href="./?playtest&amp;level=beachfront&amp;cutscene=storm-heads">Open the Storm head design comparison</a></body>
+</html>

@@ -54,7 +54,36 @@ await withSkateRuntime(async({server,player:p,level,THREE})=>{
     if(baseline)assert.deepEqual(result.physics,baseline.cases[cases.length-1].physics,
       'presentation polish changed gameplay movement');
   }
+  // A spin that cuts the somersault stands the body up, and the double jump
+  // out of that spin has no turn left to finish: it must not throw him back
+  // over to the angle the roll would have reached underneath.
+  const spins=[];
+  for(const [spinAt,doubleAt] of [[3,12],[8,16],[14,20]]) {
+    p.enterLevel('jak-double');p.respawn(level,true,true);p.freeSkate=false;
+    p.onFootJumpStudy={...JAK_DIRECT_PHYSICS,flip:true};runtime.restart();
+    let second=-1,flipped=false,spun=false,previous=null,upright=1,turn=0;
+    for(let f=0;f<140;f++) {
+      const air=f-48,input={moveY:1,jumpPressed:f===30||air===doubleAt,jumpHeld:f>=30&&f<48||air===doubleAt,
+        jumpReleased:f===48||air===doubleAt+1,spinPressed:air===spinAt,spinHeld:air===spinAt};
+      p.camDir.set(0,0,-1);p.step(1/60,makeInput(input),level);level.update(1/60);p.commitRenderStep(level);
+      flipped||=runtime.activeClipId==='player.jak-flip';
+      spun||=flipped&&runtime.activeClipId==='player.spin';
+      if(p.doubleJumpAir&&second<0)second=f;
+      const spine=point('chest').sub(point('hips')).normalize();
+      // (Later in its fall the double jump leans forward of its own accord.)
+      if(second>=0&&f<second+12)upright=Math.min(upright,spine.y);
+      if(second>=0&&!p.grounded)turn=Math.max(turn,spine.angleTo(previous));
+      previous=spine;
+    }
+    const result={spinAt,doubleAt,second,flipped,spun,upright,turn};
+    spins.push(result);
+    assert.ok(flipped&&spun&&second>0,`the spin did not cut a somersault before the double jump: ${JSON.stringify(result)}`);
+    if(!process.argv.includes('--measure')) {
+      assert.ok(result.upright>.7,`a double jump out of a spin threw him over: ${JSON.stringify(result)}`);
+      assert.ok(result.turn<.65,`a double jump out of a spin snapped the trunk round: ${JSON.stringify(result)}`);
+    }
+  }
   runtime.dispose();
-  console.log(JSON.stringify({cases},null,2));
+  console.log(JSON.stringify({cases,spins},null,2));
 },{levelEntry:{id:'jak-double',name:'Double jump',data:{v:1,name:'Double jump',spawn:[0,.02,0],killY:-30,
   components:[{t:'platform',p:[0,-.5,0],s:[500,1,500]},{t:'gate',p:[0,0,-200]}]}}});

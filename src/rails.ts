@@ -323,15 +323,26 @@ export class Rail {
 const railBoundsEnd = new THREE.Vector3();
 
 // Nearest rail to a position across a set of rails.
-export function nearestRail(rails: Rail[], pos: THREE.Vector3): { rail: Rail; sample: RailSample } | null {
-  let best: Rail | null = null, distance = Infinity;
+export function nearestRail(
+  rails: Rail[],
+  pos: THREE.Vector3,
+  accept?: (rail: Rail, sample: RailSample) => boolean,
+): { rail: Rail; sample: RailSample } | null {
+  let best: Rail | null = null, bestSample: RailSample | null = null, distance = Infinity;
   for (const rail of rails) {
     if (!rail.grindable) continue; // a snapped rope is not a rail right now
     // Strict rejection retains the first rail at equal distance. An invalid
     // bound falls through to the existing exact query rather than hiding it.
     if (best && rail.distanceLowerBound(pos) > distance) continue;
     const candidate = rail.closestDistance(pos);
-    if (!best || candidate < distance) { best = rail; distance = candidate; }
+    if (best && candidate >= distance) continue;
+    if (accept) {
+      const sample = rail.closest(pos);
+      if (!accept(rail, sample)) continue;
+      best = rail; bestSample = sample; distance = candidate;
+    } else {
+      best = rail; distance = candidate;
+    }
   }
-  return best ? { rail: best, sample: best.closest(pos) } : null;
+  return best ? { rail: best, sample: bestSample ?? best.closest(pos) } : null;
 }

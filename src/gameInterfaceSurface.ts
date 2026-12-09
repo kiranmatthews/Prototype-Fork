@@ -16,7 +16,7 @@ const INK = ".storm-dialogue-ui, .storm-replay-ui, .world-map-ui, .tc-zone, .tc-
 // Include only semantic nodes whose ink the painters below actually read.
 // Layout/style values are sampled every rendered frame: CSS transitions and
 // hover/focus never wait for a mutation observer or a lower-rate UI clock.
-const PAINT_NODES = ".world-map-ui, .world-map-island-name, .world-map-level-card, .world-map-enter-touch, .world-map-action, .world-map-action .secondary-silver, .world-map-action > span, .world-map-action kbd, .tc-zone, .tc-pad, .tc-btn, .tc-trigger, .tc-glyph, .tc-label, .tc-contact, .tc-look-cue, .tc-pause, .tc-arrow, .tc-pause span, .game-cartoon-cursor";
+const PAINT_NODES = ".world-map-ui, .world-map-island-name, .world-map-level-card, .world-map-enter-touch, .world-map-action, .world-map-action .secondary-silver, .world-map-action > span, .world-map-action kbd, .storm-face-label, .storm-face-transport, .storm-face-transport > *, .tc-zone, .tc-pad, .tc-btn, .tc-trigger, .tc-glyph, .tc-label, .tc-contact, .tc-look-cue, .tc-pause, .tc-arrow, .tc-pause span, .game-cartoon-cursor";
 const PAINT_STYLES = [
   'display', 'opacity', 'backgroundColor', 'borderTopWidth', 'borderTopColor',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius',
@@ -106,6 +106,7 @@ export class GameInterfaceSurface {
       const { rect, style } = this.measure(element);
       inputs.push(element.tagName, element.className, rect.x, rect.y, rect.width, rect.height, element.textContent ?? '', element.firstChild?.textContent ?? '',
         element.matches(':hover'), element.matches(':focus-visible'));
+      if (element instanceof HTMLInputElement && element.type === 'range') inputs.push(element.value);
       for (const property of PAINT_STYLES) inputs.push(style[property]);
     }
     inputs.push(...prompts.inputs);
@@ -184,6 +185,7 @@ export class GameInterfaceSurface {
   private paintMap(ctx: CanvasRenderingContext2D): void {
     const root = document.querySelector(".storm-dialogue-ui, .storm-replay-ui:not([hidden])") ?? document.querySelector(".world-map-ui");
     if (!this.visible(root)) return;
+    if (root.classList.contains('storm-face-study')) this.paintFaceStudy(ctx, root);
     const islandName = root.querySelector<HTMLElement>(".world-map-island-name");
     if (this.visible(islandName)) this.text(ctx, islandName, undefined, 4);
     const card = root.querySelector<HTMLElement>(".world-map-level-card");
@@ -217,6 +219,30 @@ export class GameInterfaceSurface {
       if (button.matches(":focus-visible")) {
         const { rect: r } = this.measure(button); ctx.save(); ctx.strokeStyle="#e8f0f4"; ctx.lineWidth=2; ctx.strokeRect(r.x-4,r.y-4,r.width+8,r.height+8); ctx.restore();
       }
+    }
+  }
+  private paintFaceStudy(ctx: CanvasRenderingContext2D, root: HTMLElement): void {
+    for (const element of root.querySelectorAll<HTMLElement>('.storm-face-label, .storm-face-transport, .storm-face-transport > *')) {
+      if (!this.visible(element)) continue;
+      const { rect, style } = this.measure(element);
+      ctx.save();
+      if (element instanceof HTMLInputElement) {
+        const x = rect.x + 7, width = Math.max(0, rect.width - 14), y = rect.y + rect.height / 2;
+        const progress = width * element.valueAsNumber / Number(element.max);
+        ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#727579';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + width, y); ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle = style.accentColor;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + progress, y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + progress, y, 6, 0, Math.PI * 2); ctx.fill();
+      } else {
+        this.box(ctx, element);
+        if (!element.classList.contains('storm-face-transport')) this.text(ctx, element);
+      }
+      if (element.matches(':focus-visible')) {
+        ctx.strokeStyle = '#ffe7a3'; ctx.lineWidth = 2;
+        ctx.strokeRect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2);
+      }
+      ctx.restore();
     }
   }
   private paintTouch(ctx: CanvasRenderingContext2D): void {

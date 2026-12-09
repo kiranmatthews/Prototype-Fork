@@ -117,6 +117,38 @@ try {
   pooledHistory.apply(0.2);
   near(pooled.position.x, 50, 1e-6, "visible-edge snap");
 
+  // The same picture written another way round: a root turned half about, and
+  // what it carries turned back under it. Each half turn drawn part-way can go
+  // either way round, so the child is drawn up to half a turn from where both
+  // steps have it. Held for the step that rewrites them, both are drawn where
+  // that step has them; the step after is ordinary motion again.
+  const flipped = new THREE.Group();
+  const carried = new THREE.Group();
+  flipped.add(carried);
+  const rewrite = new RenderInterpolator();
+  const up = new THREE.Vector3(0, 1, 0);
+  const facing = () => {
+    flipped.updateMatrixWorld(true);
+    return new THREE.Vector3().setFromMatrixColumn(carried.matrixWorld, 2);
+  };
+  rewrite.capture([flipped, carried]);
+  flipped.quaternion.setFromAxisAngle(up, Math.PI);
+  carried.quaternion.setFromAxisAngle(up, Math.PI);
+  carried.position.x = 1;
+  rewrite.hold([flipped, carried]);
+  rewrite.capture([flipped, carried]);
+  for (const alpha of [0.25, 0.5, 0.75]) {
+    rewrite.apply(alpha);
+    assert.ok(facing().z > 0.999999, `held rewrite drawn part-way round at ${alpha}`);
+    near(carried.position.x, 1, 1e-6, "held rewrite position");
+    rewrite.restore();
+  }
+  carried.quaternion.setFromAxisAngle(up, Math.PI + 0.2);
+  rewrite.capture([flipped, carried]);
+  rewrite.apply(0.5);
+  near(Math.atan2(facing().x, facing().z), 0.1, 1e-6, "motion after a held rewrite");
+  rewrite.restore();
+
   // Semantic snap restores an installed presentation pose before discarding
   // history, then the next capture seeds both endpoints at the destination.
   root.position.x = 4;
@@ -171,7 +203,7 @@ try {
   near(accumulator, 0, 1e-9, "120 Hz accumulator drift");
 
   console.log(
-    "Validated render interpolation: hierarchy, morph targets, catch-up, slerp, restore, visibility, teleports and accumulator cadence.",
+    "Validated render interpolation: hierarchy, morph targets, catch-up, slerp, restore, visibility, held rewrites, teleports and accumulator cadence.",
   );
 } finally {
   await server.close();

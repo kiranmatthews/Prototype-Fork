@@ -1,35 +1,42 @@
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 
 /**
- * Tightrope walking on raised skinny rails (on foot only) and the comedic
- * rail-wreck straddle bail when trying to jump and land back on the same rail
- * on foot without grinding.
+ * Tightrope walking on raised skinny rails and ropes (on foot only).
+ * All rail bails (nutshot, body slam, balance slip-off) route through the
+ * game's live ragdoll system (`Player.bail` / `SkaterRagdoll`).
  */
 export const RAIL_TIGHTROPE = {
   /** Radius of a dedicated rail tube (matches Rail.buildVisual & RAIL_VAULT). */
   tubeRadius: 0.09,
-  /** Random tightrope window (s) before losing balance begins. */
+  /** Radius of a braided rope (matches BraidedRope radius 0.11 in level.ts). */
+  ropeRadius: 0.105,
+  /** Random steady tightrope window (s) on a static rail before losing balance. */
   minDuration: 1.0,
   maxDuration: 3.0,
-  /** Panic wobble / slipping-off beat (s) before tumbling into wipeout. */
-  slipDuration: 0.55,
+  /** Balance window multiplier on moving rails or swaying ropes (slightly worse balance). */
+  movingDurationScale: 0.82,
+  /** Extra balance drain rate while a rope/rail is actively moving or swaying. */
+  movingBurnRate: 0.35,
+  /** Panic flailing / slipping-off beat (s) before tumbling off the bar/rope. */
+  slipDuration: 0.62,
   /** Careful tightrope pace forward and backward (m/s, in rider space). */
   walkSpeed: 3.4,
   backSpeed: 2.75,
   /** Stumble speed multiplier while actively losing balance. */
-  wobbleSpeedScale: 0.38,
-  /** Horizontal catch skin (m) for landing on foot atop a skinny bar. */
+  wobbleSpeedScale: 0.34,
+  /** Horizontal catch skin (m) for landing on foot atop a skinny bar or rope. */
   catchRadius: 0.42,
-  /** Vertical landing band around railY + tubeRadius (m). */
+  /** Vertical landing band around railY + radius (m). */
   topToleranceAbove: 0.14,
   topToleranceBelow: 0.18,
-  /** Minimum clearance beneath the rail line (m) for non-park levels so flush
-   * edges/curbs embedded on decks are excluded. */
+  /** Minimum clearance beneath a non-rope rail line (m) so flush deck edges are excluded. */
   minClearance: 0.25,
   /** Minimum horizontal tangent component (excludes vertical poles). */
   minHorizontalTangent: 0.35,
   /** Brief grace after jumping off a tightrope rail so takeoff never re-hits. */
   relandGrace: 0.12,
+  /** Brief grace after walking off an open rail end so the bar tip never snags. */
+  stepOffGrace: 0.28,
 } as const;
 
 export interface TightropeArmPose {
@@ -48,7 +55,7 @@ export interface TightropeLegTarget {
   aside: number;
   /** Ankle/toe pitch (rad). */
   toePitch: number;
-  /** Sideways ankle roll (rad) as the shoe slips off the round tube. */
+  /** Sideways ankle roll (rad) as the shoe slips off the round tube/rope. */
   footRoll: number;
 }
 
@@ -67,9 +74,13 @@ export interface TightropeMotionSample {
 }
 
 /**
- * Presentation-only tightrope balance and inline heel-to-toe walking pose.
- * Legs keep zero length deformation so soles stay locked onto the skinny bar;
- * torso and outstretched balancing arms carry stretch, compression and rebound.
+ * Presentation-only tightrope balance, inline heel-to-toe walking, and frantic
+ * out-of-control loss-of-balance flailing pose.
+ *
+ * `localSlipSide` (+1 or -1) is in rig-local +X space so the visual lean, hip
+ * drift, and foot slip ALWAYS match the exact world side of the upcoming bail.
+ * Legs keep zero length deformation so planted soles stay locked onto the bar;
+ * torso and flailing arms carry independent stretch, compression and rebound.
  */
 export function sampleTightropeMotion(
   time: number,
@@ -77,83 +88,161 @@ export function sampleTightropeMotion(
   weight: number,
   speedRatio: number,
   wobble: number,
-  slipSide: number,
+  localSlipSide: number,
   landAge: number,
   charge: number,
+  instability = 0,
 ): TightropeMotionSample {
   const w = Math.max(0, Math.min(1, weight));
   const wb = Math.max(0, Math.min(1, wobble));
+  const wb2 = wb * wb;
+  const inst = Math.max(0, Math.min(1, instability));
   const move = Math.max(-1, Math.min(1, speedRatio));
   const moveMag = Math.abs(move);
   const backing = move < -0.08 ? Math.min(1, (-move - 0.08) / 0.5) : 0;
-  const side = slipSide < 0 ? -1 : 1;
+  const side = localSlipSide < 0 ? -1 : 1;
 
   // Cushioned touchdown settle: quick knee/torso give, light rebound, finite settle.
   const landU = Math.max(0, Math.min(1, landAge / 0.28));
   const landGive = Math.sin(landU * Math.PI) * (1 - landU) * 1.35;
   const landRebound = landU > 0.45 ? Math.sin(((landU - 0.45) / 0.55) * Math.PI) * 0.28 : 0;
 
-  // Calm nervous seesaw while steady; escalating frantic windmilling as balance slips.
-  const swayCycle = time * Math.PI * 2 * (0.72 + 0.35 * moveMag);
-  const panicCycle = time * Math.PI * 2 * 2.35;
-  const sway = Math.sin(swayCycle) * (1 - wb * 0.4) + Math.sin(panicCycle) * wb * 0.95;
+  // Steady tightrope counterbalance (livelier when standing on a swaying rope/moving rail),
+  // escalating into frantic, erratic, asymmetrical flailing once balance breaks!
+  const swayCycle = time * Math.PI * 2 * (0.72 + 0.35 * moveMag + 0.38 * inst);
+  const panicFast = time * Math.PI * 2 * 3.45;
+  const panicWhip = time * Math.PI * 2 * 5.25;
+  const swayAmp = 1 + 0.55 * inst;
+  const sway =
+    Math.sin(swayCycle) * swayAmp * (1 - wb * 0.45) +
+    (Math.sin(panicFast) * 1.15 + Math.sin(panicWhip + 0.9) * 0.65) * wb;
 
-  // Arms stay wide like a circus tightrope walker, seesawing for counterbalance
-  // and windmilling out of phase when losing balance.
+  // Arms: wide circus tightrope counterbalance while steady; wild, asymmetrical,
+  // out-of-control overhead windmilling and elbow whipping when losing balance!
   const arms: [TightropeArmPose, TightropeArmPose] = [-1, 1].map((armSign) => {
     const isRight = armSign === 1;
-    const windmill = wb * Math.sin(panicCycle + (isRight ? Math.PI : 0));
-    const spreadBase = 1.24 + 0.14 * landGive - 0.16 * charge;
-    const seesaw = armSign * sway * (0.28 + 0.42 * wb);
-    const spread = armSign * Math.max(0.55, Math.min(1.62, spreadBase + seesaw + wb * 0.22 * (armSign === side ? -0.4 : 0.6)));
+    const isFallArm = armSign === side;
+    const phaseA = panicFast + (isRight ? 2.35 : 0.0);
+    const phaseB = panicWhip + (isRight ? 0.65 : 2.85);
+    const windmill = wb * (Math.sin(phaseA) * 1.15 + Math.cos(phaseB) * 0.65);
+    const overheadFlail = wb * (0.62 * Math.sin(phaseA * 0.85 + 0.4) + 0.42 * Math.sin(phaseB));
+    const spreadBase = 1.24 + 0.14 * landGive + 0.08 * inst - 0.16 * charge;
+    const seesaw = armSign * sway * (0.28 + 0.14 * inst + 0.45 * wb);
+    // Counter-arm whips high upward trying to grab thin air; fall-side arm reaches & flails out wildly.
+    const panicSpreadBias = wb * (isFallArm ? 0.18 + 0.45 * Math.cos(phaseB) : 0.62 + 0.52 * Math.sin(phaseA));
+    const spread =
+      armSign *
+      Math.max(
+        0.35,
+        Math.min(2.35, spreadBase + seesaw + panicSpreadBias + overheadFlail),
+      );
     const swing =
-      (-0.14 + 0.22 * Math.cos(swayCycle + (isRight ? Math.PI : 0)) * (0.45 + 0.55 * moveMag) +
-        0.95 * windmill +
+      (-0.14 +
+        0.22 * Math.cos(swayCycle + (isRight ? Math.PI : 0)) * (0.45 + 0.55 * moveMag + 0.35 * inst) +
+        1.55 * windmill +
+        (isFallArm ? 0.35 * wb : -0.45 * wb) +
         0.18 * backing) *
       w;
-    const elbow = -(0.26 + 0.14 * moveMag + 0.28 * wb * (0.5 + 0.5 * Math.cos(panicCycle + (isRight ? 1.4 : 0))) + 0.2 * charge) * w;
-    const wrist = (0.34 + 0.22 * Math.sin(swayCycle - 0.5 + (isRight ? 1.3 : 0)) + 0.3 * wb) * w;
+    const elbowPanic = wb * (0.55 + 0.65 * Math.abs(Math.sin(phaseB + (isRight ? 1.1 : 0))));
+    const elbow = -(0.26 + 0.14 * moveMag + 0.1 * inst + elbowPanic + 0.2 * charge) * w;
+    const wrist =
+      (0.34 +
+        0.22 * Math.sin(swayCycle - 0.5 + (isRight ? 1.3 : 0)) +
+        0.85 * wb * Math.sin(phaseB + 0.7)) *
+      w;
     return { swing, spread: spread * w, elbow, wrist };
   }) as [TightropeArmPose, TightropeArmPose];
 
-  // Inline heel-to-toe tightrope steps: left and right feet step along the bar's
-  // center line (tiny lateral stagger, never a wide straddle while walking).
-  const strideLen = 0.24 * moveMag * (1 - 0.45 * wb);
-  const liftPeak = (0.11 * moveMag + 0.05 * wb) * w;
+  // Inline heel-to-toe tightrope steps while steady; panicked slipping, churning
+  // counter-foot kick, and ankle roll toward the actual fall side during wobble!
+  const strideLen = 0.24 * moveMag * (1 - 0.55 * wb);
+  const liftPeak = (0.11 * moveMag + 0.04 * inst) * w;
   const legs: [TightropeLegTarget, TightropeLegTarget] = [0, 1].map((idx) => {
-    const legSign = idx === 0 ? -1 : 1; // 0 = left, 1 = right
+    const legSign = idx === 0 ? -1 : 1; // 0 = left (-X local), 1 = right (+X local)
     const phase = stepPhase + (idx === 1 ? Math.PI : 0);
     const s = Math.sin(phase);
     const c = Math.cos(phase);
     const swingUp = Math.max(0, c);
-    // One foot leads slightly even at idle (natural tightrope tandem stance).
     const idleStagger = (idx === 0 ? 0.08 : -0.08) * (1 - moveMag);
-    const ahead = (s * strideLen + idleStagger) * w;
-    const lift = swingUp * swingUp * liftPeak;
-    // Foot slips sideways off the rounded tube as wobble climbs toward 1.
-    const slipLeg = legSign === side ? 1 : 0.35;
-    const aside = (legSign * 0.022 + side * wb * wb * 0.11 * slipLeg) * w;
-    const toePitch = (0.08 * swingUp + 0.16 * wb * slipLeg - 0.06 * backing) * w;
-    const footRoll = -side * wb * wb * 0.52 * slipLeg * w;
+    const isFallFoot = legSign === side;
+    // As balance completely gives way, the off-side foot kicks wildly off the bar
+    // while the fall-side foot slips/rolls outward off the round edge!
+    const panicStepKick = !isFallFoot && wb > 0.28
+      ? Math.pow((wb - 0.28) / 0.72, 1.35) * (0.14 + 0.12 * Math.abs(Math.sin(panicFast + idx * 1.4)))
+      : 0;
+    const panicAhead = wb * (isFallFoot ? 0.08 : -0.14) * Math.sin(panicFast * 0.8 + idx * 2.1);
+    const ahead = (s * strideLen + idleStagger + panicAhead) * w;
+    const lift = (swingUp * swingUp * liftPeak + panicStepKick * w);
+    const slipLeg = isFallFoot ? 1 : 0.45;
+    const aside =
+      (legSign * 0.022 +
+        side * wb2 * 0.17 * slipLeg +
+        (!isFallFoot ? -side * wb2 * 0.09 * Math.abs(Math.sin(panicFast)) : 0)) *
+      w;
+    const toePitch =
+      (0.08 * swingUp +
+        (isFallFoot ? 0.28 : -0.35) * wb +
+        0.16 * wb * Math.sin(panicWhip + idx) -
+        0.06 * backing) *
+      w;
+    const footRoll = -side * wb2 * 0.78 * slipLeg * w;
     return { ahead, lift, aside, toePitch, footRoll };
   }) as [TightropeLegTarget, TightropeLegTarget];
 
-  // Pelvis sits slightly crouched for stability (deeper on touchdown/charge),
-  // shifting toward the slip side as footing gives way.
-  const hipDrop = (0.075 + 0.10 * landGive - 0.03 * landRebound + 0.13 * charge + 0.07 * wb * wb) * w;
-  const hipAside = (sway * 0.045 + side * wb * wb * 0.14) * w;
+  // Pelvis crouches for stability, lurching noticeably toward `side` as footing gives way.
+  const hipDrop =
+    (0.075 +
+      0.10 * landGive -
+      0.03 * landRebound +
+      0.035 * inst +
+      0.13 * charge +
+      0.11 * wb2 +
+      0.035 * wb * Math.sin(panicFast)) *
+    w;
+  const hipAside =
+    (sway * (0.045 + 0.025 * inst) +
+      side * (0.06 * wb + 0.18 * wb2) +
+      0.04 * wb * Math.sin(panicWhip)) *
+    w;
 
-  // Torso pitches slightly forward (more when backpedaling carefully) and tilts
-  // hard into the slip during wobble while fighting back in panic.
-  const spinePitch = (0.14 + 0.14 * backing + 0.18 * landGive + 0.22 * charge + 0.16 * wb) * w;
-  const spineRoll = (-sway * 0.13 - side * wb * (0.44 + 0.22 * Math.sin(panicCycle))) * w;
-  const spineYaw = (backing * 0.18 * side + 0.1 * Math.sin(stepPhase) * moveMag) * w;
+  // Torso pitches & twists frantically in panic while leaning hard into `side`
+  // (negative Z rotation leans local +Y torso toward local +X!).
+  const spinePitch =
+    (0.14 +
+      0.14 * backing +
+      0.18 * landGive +
+      0.22 * charge +
+      0.24 * wb +
+      0.26 * wb * Math.sin(panicFast + 0.5) +
+      0.12 * wb * Math.cos(panicWhip)) *
+    w;
+  const spineRoll =
+    (-sway * (0.13 + 0.07 * inst) -
+      side * wb * (0.58 + 0.28 * wb + 0.34 * Math.sin(panicFast) + 0.16 * Math.sin(panicWhip))) *
+    w;
+  const spineYaw =
+    (backing * 0.18 * side +
+      0.1 * Math.sin(stepPhase) * moveMag +
+      wb * (0.46 * Math.sin(panicFast + 0.8) + 0.22 * Math.cos(panicWhip) - 0.24 * side)) *
+    w;
 
-  // Head stays level looking down along the rail, snapping down in alarm on slip.
-  const headPitch = (0.24 + 0.26 * wb - 0.08 * landRebound) * w;
-  const headYaw = (-backing * 0.36 * side + 0.18 * wb * Math.sin(panicCycle * 0.7)) * w;
-  const headRoll = (-spineRoll * 0.55 + 0.12 * wb * Math.cos(panicCycle)) * w;
+  // Head whips wildly trying to fight the tip before losing control.
+  const headPitch =
+    (0.24 +
+      0.34 * wb +
+      0.24 * wb * Math.cos(panicFast) -
+      0.08 * landRebound) *
+    w;
+  const headYaw =
+    (-backing * 0.36 * side +
+      wb * (0.52 * Math.sin(panicFast * 1.15 - 0.4) + 0.22 * side)) *
+    w;
+  const headRoll =
+    (-spineRoll * 0.48 +
+      wb * (0.34 * Math.cos(panicWhip) - 0.22 * side * wb)) *
+    w;
 
+  // Independent segment elasticity (torso & flailing arms stretch/rebound; planted legs stay 0).
   const amplitudes = characterElasticityAmplitudes('tightrope');
   const deformations: Record<string, number> = {};
   for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
@@ -162,8 +251,16 @@ export function sampleTightropeMotion(
     const opposite = target.includes('.right.') ? Math.PI : 0;
     const pulse =
       part === 0
-        ? -1.15 * landGive + 0.55 * landRebound - 0.75 * charge + 0.45 * Math.sin(swayCycle) + 0.65 * wb * Math.sin(panicCycle)
-        : 0.45 * landGive + 0.55 * Math.sin(swayCycle - lag + opposite) + 0.9 * wb * Math.sin(panicCycle - lag + opposite);
+        ? -1.15 * landGive +
+          0.55 * landRebound -
+          0.75 * charge +
+          0.45 * swayAmp * Math.sin(swayCycle) +
+          1.25 * wb * Math.sin(panicFast) +
+          0.55 * wb * Math.cos(panicWhip)
+        : 0.45 * landGive +
+          0.55 * swayAmp * Math.sin(swayCycle - lag + opposite) +
+          1.45 * wb * Math.sin(panicFast - lag + opposite) +
+          0.65 * wb * Math.cos(panicWhip - lag);
     deformations[target] = 1 + amplitudes[part] * w * pulse;
   }
 

@@ -16,3 +16,23 @@
 .storm-take-picker .world-map-action {min-height:44px}
 .storm-cam-toggle {margin-left:6px}
 @media(max-width:720px){.storm-take-picker{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px);gap:6px 10px}.storm-take-picker .secondary-silver{font-size:clamp(15px,3.5vw,21px)}.storm-cam-toggle{margin-left:0}}
+
+.storm-face-study .storm-cutscene-buttons, .storm-face-study .storm-take-picker {display:none}
+.storm-face-study .storm-subtitle {bottom:max(77px, calc(66px + env(safe-area-inset-bottom)));max-width:92%}
+.storm-face-study .storm-subtitle:empty {visibility:hidden}
+.storm-face-label, .storm-face-transport {color:#fff8ea;background:#191b20ed;font:600 15px/1.2 system-ui,sans-serif;box-shadow:0 2px 10px #16191d40}
+.storm-face-label {position:absolute;transform:translateX(-50%);border-radius:4px;padding:5px 12px;white-space:nowrap}
+.storm-face-transport {position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:8px;pointer-events:auto;max-width:calc(100% - 14px)}
+.storm-face-transport button {min-height:38px;padding:0 11px;border:0;border-radius:4px;color:inherit;background:transparent;cursor:pointer;font:inherit;white-space:nowrap}
+.storm-face-transport button:first-child {min-width:67px;background:#f4cb75;color:#262021}
+.storm-face-transport button:hover {background:#4a4643;color:white}
+.storm-face-transport :focus-visible {outline:2px solid #ffe7a3;outline-offset:1px}
+.storm-face-transport input {width:clamp(80px,19vw,290px);min-width:0;accent-color:#f4cb75;cursor:pointer}
+.storm-face-time {min-width:77px;text-align:center;font:500 13px/1.2 ui-monospace,monospace;white-space:nowrap}
+@media(max-width:600px) {
+  .storm-face-label {font-size:12px;padding:4px 8px}
+  .storm-face-transport {width:max-content;gap:2px;padding:4px;font-size:13px}
+  .storm-face-transport button {padding:0 7px;min-height:36px}
+  .storm-face-transport button:first-child {min-width:47px}
+  .storm-face-time, .storm-face-camera {display:none}
+}

@@ -8,6 +8,8 @@
  * Light tracks, Morph Target / Skeletal tracks, Audio & Director Cue markers).
  */
 
+import type { StormHeadDesign } from '../character/stormHead';
+
 export type Vec3Tuple = [number, number, number];
 
 export type EasingName =
@@ -36,6 +38,11 @@ export interface CutsceneMetadata {
 
 export interface CutsceneActorAppearance {
   readonly head: 'storm' | 'skull' | 'rival';
+  /**
+   * Which design of the Storm head to wear. The designs share one facial rig,
+   * so any performance plays on any of them. Defaults to the supplied head.
+   */
+  readonly stormSculpt?: StormHeadDesign;
   readonly rivalColor?: string;
   readonly showBoard?: boolean;
 }
@@ -102,6 +109,8 @@ export interface CutsceneActorSpec {
   readonly idleTimeOffset?: number;
   /** Optional baked 60 Hz performance asset path (relative to sequence asset base). */
   readonly performanceFile?: string;
+  /** Play the primary actor's selected take on this actor's own binding. */
+  readonly sharePrimaryPerformance?: boolean;
   readonly speechFile?: string;
   /** Optional procedural reaction acting for supporting cast members. */
   readonly proceduralActing?: ProceduralActingTrack;
@@ -204,6 +213,7 @@ export interface DirectorCue {
 
 export interface CutsceneSequence {
   readonly version: 2;
+  readonly faceComparison?: boolean;
   readonly metadata: CutsceneMetadata;
   readonly actors: readonly CutsceneActorSpec[];
   readonly cameras: readonly CutsceneCameraSpec[];
@@ -253,6 +263,11 @@ export function evalEasing(u: number, easing: EasingName = 'smoothstep'): number
   }
 }
 
+/** Keyed by design, so a design added to the head has to be listed here too. */
+const STORM_SCULPTS: Readonly<Record<StormHeadDesign, true>> = {
+  original: true, middle: true, extreme: true, 'middle-b': true, 'extreme-b': true,
+};
+
 export function validateCutsceneSequence(seq: CutsceneSequence): string[] {
   const errors: string[] = [];
   if (seq.version !== 2) errors.push(`Expected sequence version 2, got ${String(seq.version)}`);
@@ -266,6 +281,10 @@ export function validateCutsceneSequence(seq: CutsceneSequence): string[] {
     if (actorIds.has(actor.id)) errors.push(`Duplicate actor id: ${actor.id}`);
     actorIds.add(actor.id);
     if (actor.role === 'primary-player') primaryCount++;
+    const sculpt = actor.appearance?.stormSculpt;
+    if (sculpt !== undefined && !Object.prototype.hasOwnProperty.call(STORM_SCULPTS, sculpt)) {
+      errors.push(`Actor ${actor.id} has unknown stormSculpt ${String(sculpt)}`);
+    }
   }
   if (primaryCount !== 1) errors.push(`Expected exactly 1 primary-player actor, got ${primaryCount}`);
 

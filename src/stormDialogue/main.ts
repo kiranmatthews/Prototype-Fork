@@ -10,11 +10,13 @@ import { STORM_TAKES, type StormTake } from './takes';
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
 const takeRevision = '?take=rusty-rails-v4';
 
-export type StormSequenceId = 'rusty-rails' | 'storm-trio';
+export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads';
 
 export const STORM_SEQUENCES: Record<StormSequenceId, string> = {
   'rusty-rails': 'sequence-rusty-rails.json',
   'storm-trio': 'sequence-storm-trio.json',
+  'storm-face-study': 'sequence-face-study.json',
+  'storm-heads': 'sequence-storm-heads.json',
 };
 
 export type StormCutscene = CutsceneHandle;

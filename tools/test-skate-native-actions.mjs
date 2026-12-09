@@ -79,8 +79,18 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
   rejoined();
   run('repeat grounded spin',()=>{},p=>p.spinning,f=>({moveY:1,spinPressed:f===0||f===55,spinHeld:f===0||f===55}),100);
   rejoined();
-  for(const direction of [-1,1])run(`bare air spin ${direction}`,air,
-    p=>!p.grounded&&Math.abs(p.grabSpinAngle)>.001,f=>({moveX:f<18?direction:0}),55);
+  // A bare stick spin is not a native action: the library keeps its own air
+  // pose and turns it (test-skate-spin-continuity), where it used to be cut
+  // to the controller's as the spin began.
+  for(const direction of [-1,1]){
+    reset();players.forEach(air);let spun=0;
+    for(let f=0;f<55;f++){
+      step({moveX:f<18?direction:0});
+      if(p.grounded||Math.abs(p.grabSpinAngle)<=.001)continue;
+      spun++;assert.equal(motion.diagnostics.nativeOwner,null,`bare air spin ${direction}: the pose was taken from the library`);
+    }
+    assert.ok(spun>0,`bare air spin ${direction}: fixture never spun`);
+  }
   for(const [x,y] of [[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]])
     run(`deck trick ${x},${y}`,air,p=>p.flipT>0,f=>({spinPressed:f===0,spinHeld:f===0,moveX:f===0?x:0,moveY:f===0?y:0}),55);
   for(const [x,y] of [[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]])
@@ -149,7 +159,8 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
   // Protect native pose owners even if the state stays ride/air and the hint
   // remains player.skate. Inspect the actual solved pose on the final boundary.
   for(const [name,setup,owns] of [
-    ['sketchy landing',p=>{p.sketchyT=.6;},p=>p.sketchyT>0],
+    // (the wobble is come to out of the library's pose over a tenth of a second; after that it is the controller's alone)
+    ['sketchy landing',p=>{p.sketchyT=.6;},p=>p.sketchyT>0&&p.sketchyT<.48],
     ['wallride release',p=>{air(p);p.wallridePose=1;p.wallNormal.set(1,0,0);},p=>p.wallridePose>.001],
     ['spring flight',p=>{air(p);p.trampolineAir=p.bounceJump=true;p.trampolineLaunchSpeed=56;},p=>p.trampolineAir],
   ])run(name,setup,owns,()=>({}),35);

@@ -96,6 +96,28 @@ The simulation's own turn (`spineTransferNormal`, which eases `alignNormal` and
 which a skate camera reads) stays the even one. The uneven turn is one extra
 rotation of the drawn rider (`spineTransferTurnOffset`), zero at both ends.
 
+**One transfer in three goes over forwards as well** (`spineTransferFlips`),
+given 0.62 s or more of flight to the far wall: of the transfers with that
+flight, the second and the fourth of a session, then one of every three,
+chosen by the transfer's number among them so that a replay draws the same
+one. A hop too short for it is not counted (`Player.spineFlipsFor`), so where
+short hops and long transfers alternate, as in Side Pipe Lab's cascade, the
+long ones still go over one time in three and never more than four go by
+without. The transfer is already half a turn forwards about
+its own axis; the flip is a whole turn more in the same sense, from rest to
+rest at a steady pace (`spineTransferFlipTurn`), and has the whole flight
+less 0.06 s instead of the plain transfer's three quarters of it. It turns
+board and rider together about his posed hips, the way the launch somersault
+does, so the hips stay over the board's place and the soles stay on the grip.
+The body is the somersault's, through the same inputs: thrown into it with the
+arms high, tucked hard while it turns (the `spine-transfer` profile shortens
+the trunk and the knees fold), opened late with the arms out for the far wall,
+then the transfer's own rebound. Cut short by an early landing it finishes
+the nearer way in about a tenth of a second; a bail drops it at once.
+It is drawn only: no grab, no trick, no points beyond the transfer's, and the
+simulation's lie and a camera's up know nothing of it. It is the same in a
+side-on pipe pair (Side Pipe Lab) and in a 360 park (the Beach spines).
+
 Two rules that both layers depend on:
 
 1. **Turn a joint in its parent, never through a world quaternion.** Under the
@@ -225,7 +247,10 @@ back and his arms on the deck. He is skating throughout, and has the speed he ca
   side-on hang (3,603 orientations, a thousandth of a radian apart): the solved
   hip and knee do not change and the foot turns with the rig, to 1e-6 rad.
 - `npm run check:vert-air`: the vert-air idle and the spine transfer, as curves
-  and on the real rig in Side Pipe Lab's pipes (see above).
+  and on the real rig in Side Pipe Lab's pipes (see above), and the transfer
+  that goes over forwards (`tools/test-spine-transfer-flip.mjs`): which
+  transfers do, the turn's curve, and on the rig a whole turn more than the
+  lie about his hips, no grab or trick, the plain transfer's score.
 - `npm run check:vert-run-up`: the three vert run-up clips on the real rig on
   eleven fixture walls: hands on the coping, pelvis on its path, nothing popping.
 - `tools/test-skate-contacts.mjs`: 13,382 contact/trick frames; 1.99 mm maximum
