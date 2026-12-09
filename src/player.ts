@@ -2409,6 +2409,7 @@ export class Player {
   private readonly tightropeOrientedTan = new THREE.Vector3();
   private railBailRef: Rail | null = null; // rail owned by an active ragdoll rail bail (nutshot, slam or slip)
   private railBailKind: 'none' | 'nutshot' | 'slam' | 'slip' = 'none';
+  private railSlipOutcome: 'none' | 'side' | 'nutshot' | 'tummy' = 'none';
   private readonly tightropeRay = new THREE.Raycaster();
   private softSkateImpactSide = 1;
   private readonly softSkateImpactNormal = new THREE.Vector3();
@@ -2945,6 +2946,11 @@ export class Player {
   /** Kind of active ragdoll rail bail, if any. */
   get railBailType(): 'none' | 'nutshot' | 'slam' | 'slip' {
     return this.isBailing ? this.railBailKind : 'none';
+  }
+
+  /** Balance-loss slip outcome ('side', 'nutshot', or 'tummy'), if currently slipping off a rail/rope. */
+  get railSlipVariant(): 'none' | 'side' | 'nutshot' | 'tummy' {
+    return this.isBailing && this.railBailKind === 'slip' ? this.railSlipOutcome : 'none';
   }
 
   /** The rail currently being tightrope-walked, if any. */
@@ -5269,6 +5275,7 @@ export class Player {
     this.tightropeRailVel.set(0, 0, 0);
     this.railBailRef = null;
     this.railBailKind = 'none';
+    this.railSlipOutcome = 'none';
     if (clearJumpRail) {
       this.tightropeJumpRail = null;
       this.tightropeRelandGraceT = 0;
@@ -6814,6 +6821,7 @@ export class Player {
       this.ragActive = false;
       this.railBailRef = null;
       this.railBailKind = 'none';
+      this.railSlipOutcome = 'none';
       this.articulated?.clear();
     } // the get-up owns the body again
     // A bail's tumble steers axisF/axisL down the fall line (free-skate
@@ -10958,6 +10966,24 @@ export class Player {
         }
         this.speed = planar;
         this.walkVelocity.set(railRagdoll.velocity.x, 0, railRagdoll.velocity.z);
+      }
+      if (this.railBailRef && this.articulated?.rail === this.railBailRef && level.isRopeRail(this.railBailRef)) {
+        const rs = this.railBailRef.closestXZ(this.pos);
+        const nearRopeTop =
+          railRagdoll.perchedOnRail ||
+          (rs.distXZ < 0.42 &&
+            railRagdoll.boundsMax.y > rs.point.y - 0.08 &&
+            railRagdoll.center.y > rs.point.y - 0.30);
+        if (nearRopeTop) {
+          level.pressTightropeRope(this.railBailRef, this.pos, 0, this);
+        } else if (
+          railRagdoll.center.y < rs.point.y - 0.28 ||
+          (rs.distXZ > 0.52 && railRagdoll.age > 0.14)
+        ) {
+          // Once BoneMan has slipped below or clear of a flexible rope, let the
+          // rope recoil freely overhead without pinging or snagging trailing limbs.
+          this.articulated.rail = null;
+        }
       }
     } else if (this.slamActive) {
       if (this.slamHangT > 0) {
@@ -23257,19 +23283,38 @@ export class Player {
     isMovingRail = false,
   ): void {
     const side = this.tightropeSlipSide < 0 ? -1 : 1;
+    const pt = rail.pointAt(this.tightropeT);
     const tan = rail.tangentAt(this.tightropeT);
     const orientedTan = this.tightropeOrientedTan.set(railFx, tan.y * this.tightropeDir, railFz);
     const perpX = -railFz * side;
     const perpZ = railFx * side;
-    const carryX =
-      this.walkVelocity.x * 0.75 +
-      (isMovingRail ? this.tightropeRailVel.x : 0) +
-      perpX * 1.45;
-    const carryZ =
-      this.walkVelocity.z * 0.75 +
-      (isMovingRail ? this.tightropeRailVel.z : 0) +
-      perpZ * 1.45;
-    const mag = Math.hypot(carryX, carryZ) || 1.45;
+    const isRope = level.isRopeRail(rail);
+    const slipRoll = this.simRand();
+    const outcome: 'side' | 'nutshot' | 'tummy' =
+      slipRoll < 0.45 ? 'side' : slipRoll < 0.73 ? 'nutshot' : 'tummy';
+
+    // Keep horizontal travel tight so losing balance drops BoneMan steeply beside
+    // or across the rope/rail instead of flinging him sideways across the level.
+    const walkAlong = THREE.MathUtils.clamp(
+      this.walkVelocity.x * railFx + this.walkVelocity.z * railFz,
+      -3.5,
+      3.5,
+    );
+    const walkKeep = outcome === 'side' ? (isRope ? 0.34 : 0.44) : (isRope ? 0.24 : 0.32);
+    const alongCarry = THREE.MathUtils.clamp(walkAlong * walkKeep, -1.25, 1.25);
+    const railVx = isMovingRail ? this.tightropeRailVel.x * 0.55 : 0;
+    const railVz = isMovingRail ? this.tightropeRailVel.z * 0.55 : 0;
+    const latSpeed =
+      outcome === 'side'
+        ? (isRope ? 0.68 : 0.78)
+        : outcome === 'nutshot'
+          ? (isRope ? 0.44 : 0.50)
+          : (isRope ? 0.38 : 0.44);
+    const carryX = railFx * alongCarry + railVx + perpX * latSpeed;
+    const carryZ = railFz * alongCarry + railVz + perpZ * latSpeed;
+    const mag = Math.hypot(carryX, carryZ) || latSpeed;
+    const floorBelow = this.queryGround(level, pt.x - this.pos.x, pt.z - this.pos.z, pt.y + 0.04);
+    const clearance = floorBelow ? pt.y - floorBelow.y : 2.5;
 
     this.tightropeRail = null;
     this.tightropeJumpRail = null;
@@ -23283,40 +23328,184 @@ export class Player {
     this.airFromSkate = false;
     this.airGrav = 'board';
     this.airMomentum = true;
-    // Tip off the slick round tube/rope crown in the EXACT side of balance loss — zero upward bounce.
-    this.pos.x += perpX * 0.09;
-    this.pos.z += perpZ * 0.09;
-    this.vVel = 0;
+
+    if (outcome === 'nutshot') {
+      // Feet slip off opposite sides of the rope/rail: drop straight onto the bar
+      // in an anatomical straddle before tipping off toward the exact balance-loss side.
+      level.pressTightropeRope(rail, pt, 7.5, this);
+      this.visualYaw = wrapAngle(Math.atan2(railFx, railFz) - Math.PI);
+      if (this.riderG) {
+        this.riderG.position.set(0, 0, 0);
+        this.riderG.rotation.set(0, 0, 0);
+      }
+      this.bodyGroup.rotation.set(0, this.visualYaw, 0);
+      if (this.legs) this.legs.rotation.set(0, 0, 0);
+      const legSpread = 0.54;
+      const kneeFlex = clearance < 1.05 ? 0.66 : 0.46;
+      if (this.legL && this.legR) {
+        this.legL.rotation.set(-0.22, 0, -legSpread);
+        this.legR.rotation.set(-0.22, 0, legSpread);
+      }
+      if (this.kneeL && this.kneeR) {
+        this.kneeL.rotation.set(kneeFlex, 0, 0);
+        this.kneeR.rotation.set(kneeFlex, 0, 0);
+      }
+      if (this.ankleL && this.ankleR) {
+        this.ankleL.rotation.set(0.28, 0, 0);
+        this.ankleR.rotation.set(0.28, 0, 0);
+      }
+      if (this.spineG) this.spineG.rotation.set(0.24, 0, side * 0.16);
+      if (this.headM) this.headM.rotation.set(0.18, 0, 0);
+      this.group.position.set(pt.x + perpX * 0.042, pt.y, pt.z + perpZ * 0.042);
+      this.group.updateMatrixWorld(true);
+      let hipLocalY = 0.94;
+      if (this.legL && this.legR) {
+        const lHip = _plantV, rHip = _plantO;
+        this.legL.getWorldPosition(lHip);
+        this.legR.getWorldPosition(rHip);
+        hipLocalY = Math.max(0.45, (lHip.y + rHip.y) * 0.5 - this.group.position.y);
+      }
+      const targetPelvisY = pt.y + 0.055 + 0.24;
+      const seatedRootY = Math.max(floorBelow ? floorBelow.y + 0.02 : -Infinity, targetPelvisY - hipLocalY);
+      this.pos.set(pt.x + perpX * 0.042, seatedRootY, pt.z + perpZ * 0.042);
+      this.vVel = -0.3;
+    } else if (outcome === 'tummy') {
+      // Pitch forward/sideways onto the rope/rail so BoneMan's stomach catches
+      // cleanly across the bar, folding head & legs downward before tipping to side.
+      level.pressTightropeRope(rail, pt, 7.0, this);
+      const bellyDirX = perpX * 0.92 + railFx * 0.39;
+      const bellyDirZ = perpZ * 0.92 + railFz * 0.39;
+      this.visualYaw = wrapAngle(Math.atan2(bellyDirX, bellyDirZ) - Math.PI);
+      this.bodyGroup.rotation.set(0, this.visualYaw, 0);
+      if (this.riderG) {
+        this.riderG.position.set(0, 0, 0);
+        this.riderG.rotation.set(1.32, 0, 0);
+      }
+      if (this.legs) this.legs.rotation.set(0, 0, 0);
+      if (this.legL && this.legR) {
+        this.legL.rotation.set(0.16, 0, -0.16);
+        this.legR.rotation.set(0.16, 0, 0.16);
+      }
+      if (this.kneeL && this.kneeR) {
+        this.kneeL.rotation.set(0.54, 0, 0);
+        this.kneeR.rotation.set(0.54, 0, 0);
+      }
+      if (this.ankleL && this.ankleR) {
+        this.ankleL.rotation.set(0.22, 0, 0);
+        this.ankleR.rotation.set(0.22, 0, 0);
+      }
+      if (this.spineG) this.spineG.rotation.set(0.24, 0, 0);
+      if (this.headM) this.headM.rotation.set(-0.22, 0, 0);
+      if (this.armL && this.armR) {
+        this.armL.rotation.set(-0.32, 0, -0.62);
+        this.armR.rotation.set(-0.32, 0, 0.62);
+      }
+      if (this.elbowL && this.elbowR) {
+        this.elbowL.rotation.set(-0.38, 0, 0);
+        this.elbowR.rotation.set(-0.38, 0, 0);
+      }
+      this.group.position.set(pt.x, pt.y, pt.z);
+      this.group.updateMatrixWorld(true);
+      let bellyOffX = 0, bellyOffY = 0.92, bellyOffZ = 0;
+      if (this.legL && this.legR && this.armL && this.armR) {
+        const hipMid = _plantV, shMid = _plantO;
+        this.legL.getWorldPosition(hipMid);
+        this.legR.getWorldPosition(shMid);
+        hipMid.lerp(shMid, 0.5);
+        this.armL.getWorldPosition(BAIL_V);
+        this.armR.getWorldPosition(shMid);
+        shMid.lerp(BAIL_V, 0.5);
+        // Belly center sits ~22% from hips toward shoulders (matching SkaterRagdoll.begin).
+        hipMid.lerp(shMid, 0.22);
+        bellyOffX = hipMid.x - this.group.position.x;
+        bellyOffY = hipMid.y - this.group.position.y;
+        bellyOffZ = hipMid.z - this.group.position.z;
+      }
+      const targetBellyY = pt.y + 0.055 + 0.255;
+      const seatedRootY = Math.max(floorBelow ? floorBelow.y + 0.02 : -Infinity, targetBellyY - bellyOffY);
+      this.pos.set(
+        pt.x + perpX * 0.055 - bellyOffX,
+        seatedRootY,
+        pt.z + perpZ * 0.055 - bellyOffZ,
+      );
+      this.vVel = -0.35;
+    } else {
+      // Tip off the slick round tube/rope crown in the EXACT side of balance loss — zero upward bounce.
+      level.pressTightropeRope(rail, pt, 0, this);
+      this.pos.x += perpX * 0.075;
+      this.pos.z += perpZ * 0.075;
+      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.02 : -Infinity, this.pos.y - 0.06);
+      this.vVel = -0.5;
+    }
+
     this.axisF.set(carryX / mag, 0, carryZ / mag);
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     this.speed = mag;
     this.walkVelocity.set(carryX, 0, carryZ);
-    this.groundHit = this.queryGround(level);
+    this.groundHit = floorBelow;
     this.group.position.copy(this.pos);
     this.group.updateMatrixWorld(true);
 
-    const releaseSpin = Player.RAG_WORLD_SPIN.set(
-      railFx * side * 3.4 * TUNING.ragSpin,
-      side * 0.9 * TUNING.ragSpin,
-      railFz * side * 3.4 * TUNING.ragSpin,
-    );
-    this.bail(false, mag, 'rail', Math.max(6, mag), releaseSpin);
+    const releaseSpin =
+      outcome === 'nutshot'
+        ? Player.RAG_WORLD_SPIN.set(
+            (railFx * side * 2.1 - perpX * 1.3) * TUNING.ragSpin,
+            side * 0.5 * TUNING.ragSpin,
+            (railFz * side * 2.1 - perpZ * 1.3) * TUNING.ragSpin,
+          )
+        : outcome === 'tummy'
+          ? Player.RAG_WORLD_SPIN.set(
+              railFx * side * 2.4 * TUNING.ragSpin,
+              side * 0.4 * TUNING.ragSpin,
+              railFz * side * 2.4 * TUNING.ragSpin,
+            )
+          : Player.RAG_WORLD_SPIN.set(
+              railFx * side * 1.05 * TUNING.ragSpin,
+              side * 0.35 * TUNING.ragSpin,
+              railFz * side * 1.05 * TUNING.ragSpin,
+            );
+    this.bail(false, mag, 'rail', Math.max(outcome === 'side' ? 6 : 8, mag), releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
     this.railBailRef = rail;
     this.railBailKind = 'slip';
+    this.railSlipOutcome = outcome;
     this.regrindCd = Math.max(this.regrindCd, 0.5);
     if (this.articulated?.active) {
       this.articulated.rail = rail;
-      this.articulated.body.applyRailImpact('slip', 0, orientedTan, side);
+      if (outcome === 'nutshot') {
+        this.articulated.body.applyRailImpact('nutshot', -5.8, orientedTan, side, 0.56);
+      } else if (outcome === 'tummy') {
+        this.articulated.body.applyRailImpact('tummy', -5.5, orientedTan, side);
+      } else {
+        this.articulated.body.applyRailImpact('slip', -0.4, orientedTan, side);
+      }
       this.vVel = Math.min(0, this.articulated.body.velocity.y);
+      this.pos.set(
+        this.articulated.body.center.x,
+        Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y),
+        this.articulated.body.center.z,
+      );
+      this.prevPos.copy(this.pos);
     } else {
-      this.vVel = 0;
+      this.vVel = -0.45;
       this.airGrav = 'board';
       this.airMomentum = true;
     }
-    sfx.play('woosh3', 0.65, 0.94);
-    sfx.play('railLand', 0.44, 0.72);
-    this.emitSparks(6, 0xffd166, 1.5);
+    if (outcome === 'nutshot') {
+      sfx.play('railLand', 0.72, 0.56);
+      sfx.play('crunch', 0.78, 0.52);
+      sfx.play('takeDamage', 0.72, 1.36);
+      this.emitSparks(10, 0xffd166, 2.0);
+    } else if (outcome === 'tummy') {
+      sfx.play('railLand', 0.68, 0.62);
+      sfx.play('crunch', 0.65, 0.64);
+      sfx.play('woosh3', 0.55, 0.88);
+      this.emitSparks(8, 0xffd166, 1.8);
+    } else {
+      sfx.play('woosh3', 0.65, 0.94);
+      sfx.play('railLand', 0.44, 0.72);
+      this.emitSparks(6, 0xffd166, 1.5);
+    }
   }
 
   /** Second jump on foot back onto a skinny rail: ALWAYS results in a physical

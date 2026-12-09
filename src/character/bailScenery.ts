@@ -508,18 +508,34 @@ export class BailScenery {
           old.matrix.elements[0] === b.x &&
           old.matrix.elements[1] === b.y &&
           old.matrix.elements[2] === b.z
-        )
+        ) {
+          old.body.velocity.setZero();
+          old.body.angularVelocity.setZero();
           continue;
+        }
+        this.railRotation.setFromVectors(UP, this.railDirection);
+        if (old && Math.abs(old.matrix.elements[3] - length) < 0.04) {
+          old.body.position.set(mid.x, mid.y, mid.z);
+          old.body.quaternion.copy(this.railRotation);
+          old.body.velocity.setZero();
+          old.body.angularVelocity.setZero();
+          old.body.aabbNeedsUpdate = true;
+          old.matrix.elements[0] = b.x;
+          old.matrix.elements[1] = b.y;
+          old.matrix.elements[2] = b.z;
+          old.matrix.elements[3] = length;
+          continue;
+        }
         const body = collider();
         BAIL_RAIL_BODIES.add(body);
         body.position.set(mid.x, mid.y, mid.z);
-        this.railRotation.setFromVectors(UP, this.railDirection);
         body.quaternion.copy(this.railRotation);
         body.addShape(scenery(new Box(new Vec3(0.055, length / 2, 0.055))));
         const matrix = new Matrix4();
         matrix.elements[0] = b.x;
         matrix.elements[1] = b.y;
         matrix.elements[2] = b.z;
+        matrix.elements[3] = length;
         this.store(a, { body, matrix, extent: null });
       }
     }
