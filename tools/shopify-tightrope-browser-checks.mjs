@@ -116,14 +116,68 @@ export async function checkShopifyTightrope(page) {
     const backDist = ((afterFwd.x - afterBack.x) * fx + (afterFwd.z - afterBack.z) * fz) * R;
     const stillWalkingAfterBack = p.tightropeWalking;
 
-    // 2. Wait out balance -> losing-balance wobble -> slip wipeout.
+    // 2. Wait out balance -> wild flailing wobble -> same-direction slip wipeout.
     placeAboveRail(low, 0.5);
     resetInput();
+    const headNode = p.animationRig?.root?.getObjectByName('head') ?? p.headM;
+    const armLNode = p.animationRig?.root?.getObjectByName('shoulder-left');
     let sawWobble = false, slippedBail = false;
+    let wobbleLeanSum = 0, wobbleLeanSamples = 0;
+    let minArmSwing = Infinity, maxArmSwing = -Infinity;
+    let slipPerpX = 0, slipPerpZ = 0, slipStartX = 0, slipStartZ = 0;
+    const headWorld = new V();
     for (let i = 0; i < 260; i++) {
       tick();
-      if (p.tightropeLosingBalance && n.diagnostics.tightropeState === 'wobble') sawWobble = true;
-      if (p.isBailing && !p.tightropeWalking) { slippedBail = true; break; }
+      if (p.tightropeLosingBalance && n.diagnostics.tightropeState === 'wobble') {
+        sawWobble = true;
+        const side = p.tightropeSlipSide < 0 ? -1 : 1;
+        slipPerpX = -p.axisF.z * side;
+        slipPerpZ = p.axisF.x * side;
+        if (p.tightropeWobble > 0.5 && headNode) {
+          p.group.updateMatrixWorld(true);
+          headNode.getWorldPosition(headWorld);
+          wobbleLeanSum += (headWorld.x - p.pos.x) * slipPerpX + (headWorld.z - p.pos.z) * slipPerpZ;
+          wobbleLeanSamples++;
+        }
+        if (armLNode) {
+          minArmSwing = Math.min(minArmSwing, armLNode.rotation.x);
+          maxArmSwing = Math.max(maxArmSwing, armLNode.rotation.x);
+        }
+      }
+      if (p.isBailing && !p.tightropeWalking) {
+        slippedBail = true;
+        slipStartX = p.pos.x;
+        slipStartZ = p.pos.z;
+        break;
+      }
+    }
+    for (let i = 0; i < 12 && slippedBail; i++) tick();
+    const wobbleLean = wobbleLeanSamples > 0 ? wobbleLeanSum / wobbleLeanSamples : 0;
+    const slipDisp = slippedBail ? (p.pos.x - slipStartX) * slipPerpX + (p.pos.z - slipStartZ) * slipPerpZ : 0;
+    const flailArmSpan = Number.isFinite(minArmSwing) ? maxArmSwing - minArmSwing : 0;
+    const slipSameSide = wobbleLean > 0.05 && slipDisp > 0.08;
+
+    // 2b. Walk cleanly off both ends of a Beach freestanding rail (forward and backward).
+    let walkOffFwdOk = false, walkOffBackOk = false;
+    const endFrac = Math.min(0.15, 0.5 / Math.max(2, low.rail.totalLength));
+    for (const [isFwd, frac, moveY] of [[true, 1 - endFrac, 1], [false, endFrac, -1]]) {
+      placeAboveRail(low, frac);
+      resetInput();
+      input.moveY = moveY;
+      let stepped = false;
+      for (let i = 0; i < 70; i++) {
+        tick();
+        if (!p.tightropeWalking) {
+          stepped = p.state === 'air' && !p.isBailing && p.animationClipHint === 'player.fall';
+          for (let k = 0; k < 6 && stepped; k++) {
+            tick();
+            if (p.tightropeWalking || p.isBailing) stepped = false;
+          }
+          break;
+        }
+      }
+      if (isFwd) walkOffFwdOk = stepped;
+      else walkOffBackOk = stepped;
     }
 
     // 3. Jump off tightrope + press/hold Triangle -> lands in a grind without wrecking.
@@ -303,6 +357,12 @@ export async function checkShopifyTightrope(page) {
       stillWalkingAfterBack,
       sawWobble,
       slippedBail,
+      wobbleLean: +wobbleLean.toFixed(3),
+      slipDisp: +slipDisp.toFixed(3),
+      flailArmSpan: +flailArmSpan.toFixed(2),
+      slipSameSide,
+      walkOffFwdOk,
+      walkOffBackOk,
       landedGrind,
       grindWrecked,
       sawNutshot,
@@ -325,7 +385,10 @@ export async function checkShopifyTightrope(page) {
   assert.ok(result.enteredTightrope && result.clearCamera, `failed to enter tightrope walk on Beach rail: ${text}`);
   assert.ok(result.stillWalkingAfterFwd && result.fwdDist > 0.3, `forward tightrope walk failed: ${text}`);
   assert.ok(result.stillWalkingAfterBack && result.backDist > 0.2, `backward tightrope walk failed: ${text}`);
-  assert.ok(result.sawWobble && result.slippedBail, `expected wobble then slip wipeout after balance runs out: ${text}`);
+  assert.ok(result.sawWobble && result.slippedBail && result.slipSameSide && result.flailArmSpan > 0.8,
+    `expected frantic flailing wobble then same-direction slip wipeout: ${text}`);
+  assert.ok(result.walkOffFwdOk && result.walkOffBackOk,
+    `expected clean forward & backward end-of-rail walk-off on Beach rail: ${text}`);
   assert.ok(result.landedGrind && !result.grindWrecked, `expected clean jump-to-grind recovery off tightrope: ${text}`);
   assert.ok(result.sawNutshot && result.nutshotRagdoll && result.nutshotPeakVy !== null && result.nutshotPeakVy <= 0.7,
     `expected zero-bounce physical ragdoll nutshot on foot re-land: ${text}`);

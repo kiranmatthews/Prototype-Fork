@@ -243,6 +243,7 @@ export class BailScenery {
     rail: Rail | null,
     dt: number,
     airborne: boolean,
+    skipSurface?: (surface: SolidSurface) => boolean,
   ): void {
     this.seconds = Math.max(1e-5, dt);
     this.region.min.copy(root).addScalar(-2.9);
@@ -253,6 +254,7 @@ export class BailScenery {
     let foundFloor = false;
     if (solids)
       for (const s of this.surfaces) {
+        if (skipSurface?.(s)) continue;
         if (s.mesh === floor?.mesh) {
           foundFloor = true;
           if (floor.lethal || floor.outOfBounds) continue;

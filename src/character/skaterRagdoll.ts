@@ -816,7 +816,17 @@ export class SkaterRagdoll {
       this.lastHostVy = slamVy;
     } else {
       const slipVy = clamp(down, -4.0, 0);
-      for (const b of this.parts) b.velocity.y = Math.min(0.1, b.velocity.y + slipVy);
+      const chest = this.rigBodies[14];
+      const head = this.rigBodies[1];
+      for (const b of this.parts) {
+        b.velocity.y = Math.min(0, b.velocity.y + slipVy);
+        const upper = b === chest || b === head ||
+          b === this.rigBodies[2] || b === this.rigBodies[3] || b === this.rigBodies[4] ||
+          b === this.rigBodies[5] || b === this.rigBodies[6] || b === this.rigBodies[7];
+        const sideKick = (upper ? 0.95 : b === this.pelvis ? 0.35 : -0.25) * this.railBiasSign;
+        b.velocity.x += this.railPerp.x * sideKick;
+        b.velocity.z += this.railPerp.z * sideKick;
+      }
       this.lastHostVy = slipVy;
     }
     this.measure();

@@ -3,7 +3,7 @@ import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../anima
 import type { Rail } from '../rails';
 import { bailSurfaceHeight, type BailSurface } from './bailSurface';
 import { solveTwoBoneIk } from '../animation/ik';
-import type { WorldSolids } from '../worldSolids';
+import type { SolidSurface, WorldSolids } from '../worldSolids';
 import { BailScenery } from './bailScenery';
 import { BODY_PARTS, HEAD_JOINT_POINT, SkaterRagdoll, type FallDirection } from './skaterRagdoll';
 
@@ -686,11 +686,12 @@ export class SkaterRagdollRig {
     wall: Box3 | null,
     solids?: WorldSolids,
     airGravity?: number,
+    skipSurface?: (surface: SolidSurface) => boolean,
   ): void {
     if (dt <= 0) return;
     this.supported = grounded;
     if (wall) this.wall = wall;
-    this.scenery.update(root, solids, floor, this.wall, this.rail, dt, !grounded);
+    this.scenery.update(root, solids, floor, this.wall, this.rail, dt, !grounded, skipSurface);
     this.before.copy(this.orientation).invert();
     this.body.step(dt, root, grounded, grounded ? 0 : forecast, airGravity);
     this.frameQuaternion(this.orientation).multiply(this.bind);

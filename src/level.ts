@@ -548,6 +548,7 @@ const PHASE_GHOST = { fill: 0.2, fillDue: 0.42, edge: 0.75, edgeDue: 1, edgeGoin
 interface MovingRail extends Cycle {
   rail: Rail;
   object: THREE.Group; // the visual, whose children are baked at world coords
+  lastDelta: THREE.Vector3;
 }
 
 // All fallaway pads return ten seconds after dropping, including editor levels.
@@ -4621,6 +4622,8 @@ export class Level {
   currentSpawn = new THREE.Vector3(0, 0.1, 0); // last activated checkpoint
   activeCheckpoint: CheckpointSnapshot | null = null; // crate or completed bonus
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
+  readonly invisibleWalls = new WeakSet<THREE.Box3>();
+  isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
   containmentWalls: THREE.Box3[] = []; // closed-course safety barriers; resolved together at corners
   vertBacks: THREE.Box3[] = []; // accepted analytic-pipe backing slabs
   vertBacksSkipped = 0; // exact swept-transition intersections rejected at build time
@@ -8425,6 +8428,7 @@ export class Level {
             this.root.add(mesh);
             this.obstacleEdgeMeshes.push(mesh);
             if (!c.invisible) this.groundMeshes.push(mesh); // visible wall top is standable
+            const wallBefore = this.walls.length;
             this.fillWallSlabs(
               polyPts,
               c.p[0],
@@ -8432,6 +8436,9 @@ export class Level {
               c.p[1],
               collisionHeight,
             );
+            if (c.invisible) {
+              for (let wi = wallBefore; wi < this.walls.length; wi++) this.invisibleWalls.add(this.walls[wi]);
+            }
           } else if (c.t === "pit" && polyPts) {
             // drawn death pool: dark polygon visual; the kill volume is the
             // bounding box gated by a true point-in-polygon test (see
@@ -8664,7 +8671,9 @@ export class Level {
             };
             if (c.invisible) {
               // collider only + an editor-mode ghost so it stays selectable
+              const wallBefore = this.walls.length;
               wallCollider();
+              for (let wi = wallBefore; wi < this.walls.length; wi++) this.invisibleWalls.add(this.walls[wi]);
               const ghost = new THREE.Mesh(
                 new THREE.BoxGeometry(s[0], s[1], s[2]),
                 new THREE.MeshBasicMaterial({
@@ -10782,7 +10791,11 @@ export class Level {
       MR_DELTA.copy(mr.axisV)
         .multiplyScalar(s)
         .sub(mr.object.position); // object.position IS the accumulated offset
-      if (MR_DELTA.lengthSq() < 1e-12) continue;
+      if (MR_DELTA.lengthSq() < 1e-12) {
+        mr.lastDelta.set(0, 0, 0);
+        continue;
+      }
+      mr.lastDelta.copy(MR_DELTA);
       mr.object.position.add(MR_DELTA);
       mr.rail.translate(MR_DELTA);
     }
@@ -15408,6 +15421,7 @@ export class Level {
         kerb.name = "continuous berm";
         this.root.add(kerb);
         const lip = new Rail(pts, false); // the grindable lip, bent to match
+        lip.object.userData.automaticCurb = true;
         this.rails.push(lip);
         this.terrainRails.add(lip); // the strip regrows it; capture must not
       }
@@ -15435,6 +15449,7 @@ export class Level {
         ],
         false,
       );
+      lip.object.userData.automaticCurb = true;
       this.rails.push(lip);
       this.terrainRails.add(lip); // ...same for a straight strip's lip
     }
@@ -15477,6 +15492,53 @@ export class Level {
         return;
       }
     }
+  }
+
+  /** True when `rail` belongs to an active rope bridge side rope or standalone rope. */
+  isRopeRail(rail: Rail): boolean {
+    for (const r of this.ropes) if (r.rail === rail) return true;
+    return false;
+  }
+
+  /** Load a suspension rope's spring chain during on-foot tightrope walking
+   * without triggering the grind-only snap timer, and report live rope sway. */
+  pressTightropeRope(
+    rail: Rail,
+    position: THREE.Vector3,
+    impactSpeed = 0,
+    rider: object = rail,
+  ): { isRope: boolean; moving: boolean; motion: number } {
+    for (const r of this.ropes) {
+      if (r.rail !== rail) continue;
+      if (r.state === "idle" || r.state === "sag") {
+        r.bridge.press(rider, position);
+        const dist = r.bridge.distance(position);
+        if (impactSpeed > 0.4) r.bridge.physics.impact(dist, impactSpeed, false);
+        const s = r.bridge.physics.sample(dist);
+        const motion = THREE.MathUtils.clamp(
+          Math.abs(s.velocity) * Math.abs(r.bridge.gain) * 0.45 +
+            Math.abs(s.height) * Math.abs(r.bridge.gain) * 1.4,
+          0,
+          1,
+        );
+        const moving = r.sagAmt > 0.02 || r.bridge.physics.awake || motion > 0.03;
+        return { isRope: true, moving, motion };
+      }
+      return { isRope: true, moving: true, motion: 1 };
+    }
+    return { isRope: false, moving: false, motion: 0 };
+  }
+
+  /** Instantaneous velocity of a travelling rail (for tightrope carry and motion instability). */
+  movingRailVelocity(rail: Rail, out: THREE.Vector3, dt = 1 / 60): boolean {
+    for (const mr of this.movingRails) {
+      if (mr.rail !== rail) continue;
+      if (dt > 1e-6) out.copy(mr.lastDelta).divideScalar(dt);
+      else out.set(0, 0, 0);
+      return true;
+    }
+    out.set(0, 0, 0);
+    return false;
   }
 
   // Repoint a rope's visual segments onto its live (sagged) grind nodes.
@@ -15997,6 +16059,7 @@ export class Level {
     this.movingRails.push({
       rail,
       object: rail.object,
+      lastDelta: new THREE.Vector3(),
       base: new THREE.Vector3(0, 0, 0), // offsets are tracked from zero
       axisV: new THREE.Vector3(
         axis === "x" ? travelSign : 0,
