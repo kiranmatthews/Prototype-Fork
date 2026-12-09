@@ -39,12 +39,48 @@ export interface SpineTransferMotion {
   hold:number;
 }
 
+/** A transfer with the flight for it sometimes goes over forwards as well: a
+ * whole turn more about the transfer's own axis, the way it was turning
+ * already, so the nose that led him over the spine goes on round and leads him
+ * down the far wall. It is the transfer drawn another way and nothing else:
+ * no grab is taken, no trick is called and nothing more is scored.
+ * `least` is the flight (seconds, to the landing) there has to be for it;
+ * `odds` how many of the transfers go over, given it; the turn is made
+ * between `from` and `to` of the transfer's own progress, gathering pace over
+ * `ease` of that at each end and steady between; `settle` is how long before
+ * the landing the transfer's clock has run out, with him the right way up and
+ * looking at it; and a turn the landing cuts short is brought the nearer way
+ * round at no less than `finish` radians a second, in `finishIn` seconds. */
+export const SPINE_FLIP = {least:.62,odds:1/3,from:.07,to:.90,ease:.16,settle:.06,finish:9,finishIn:.12};
+
+/** Whole forward turns the transfer numbered `variant` adds to its own, with
+ * `flight` seconds to land in. Which transfers go over is fixed by their
+ * number, as the rest of what varies between them is: one of every three
+ * (`odds`), and which of the three changes from one three to the next, so it
+ * is never more than two in a row and never more than four without. Of a
+ * session's first three it is the third; the fourth goes as well. */
+export function spineTransferFlips(variant:number,flight:number):number {
+  if(flight<SPINE_FLIP.least||variant<1)return 0;
+  const every=Math.max(1,Math.round(1/SPINE_FLIP.odds)),group=Math.floor((variant-1)/every);
+  return (variant-1)%every===Math.min(every-1,Math.floor(every*(.5+.5*scatter(group,9))))?1:0;
+}
+
+/** Share of those turns made at `progress` of the transfer: from rest, at a steady pace, to rest. */
+export function spineTransferFlipTurn(progress:number):number {
+  const u=clamp((progress-SPINE_FLIP.from)/(SPINE_FLIP.to-SPINE_FLIP.from)),r=SPINE_FLIP.ease;
+  return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)*(1-u)/(2*r*(1-r)):(u-r/2)/(1-r);
+}
+
 /** One finite gather, rollover and extension into the receiving transition.
  * It is thrown, not turned: a wind-up against the turn, the head and chest
  * going over first with the arms, the deck dragged round after them, too far,
  * and caught. `variant` (a whole number, one per transfer) moves the timing
- * and the size of each part a little, so two in a row are not the same. */
-export function sampleSpineTransfer(elapsed:number,duration:number,variant=0):SpineTransferMotion {
+ * and the size of each part a little, so two in a row are not the same.
+ * With `flips` (spineTransferFlips) he goes over forwards as well, and the
+ * body is a somersault's: the arms are thrown into it and brought in, he is
+ * folded small while it goes round, and he opens out of it, arms wide, to
+ * stop it and meet the wall. */
+export function sampleSpineTransfer(elapsed:number,duration:number,variant=0,flips=0):SpineTransferMotion {
   const p=clamp(elapsed/Math.max(.001,duration));
   const a=scatter(variant,1),b=scatter(variant,2),c=scatter(variant,3);
   // The upper body runs a little early in one transfer and a little late in the next.
@@ -55,12 +91,34 @@ export function sampleSpineTransfer(elapsed:number,duration:number,variant=0):Sp
   // the hardest moment (the catch) near three times as hard, at any length.
   const size=clamp(duration/.5,.5,1.2),lag=Math.min(1,size);
   const drive=smooth(Math.pow(clamp((p-.11*lag)/(1-.31*lag)),1.14));
+  // (the small beat on top of the drive is the hitch of a body that is being heaved, not spun)
+  const turn=drive-.024*size*hump(p,0,.26)+(.058+.014*b)*size*hump(p,.70,1)+.011*Math.sin(2*Math.PI*2.4*p+Math.PI*c)*hump(p,.14,.92);
+  if(flips>0){
+    // The throw that starts it, and the opening that ends it.
+    const thrown=hump(q,.02,.40),open=hump(q,.62,1);
+    return {progress:p,
+      // (folded by the time it is turning, and held so until the wall is coming round)
+      tuck:smooth(p/.14)*(1-smooth((p-.60)/.28)),
+      reach:smooth((p-.50)/.28)*(1-smooth((p-.80)/.20)),
+      rebound:Math.sin(Math.PI*clamp((p-.72)/.28))*(1-smooth((p-.86)/.14)),
+      turn,
+      lead:(.40+.07*b)*hump(q,.02,.50)-(.19+.04*a)*hump(q,.62,1),
+      // (chin in as it goes; then he looks round it for the wall, well before he is facing it)
+      head:.34*hump(q,0,.42)+.24*hump(q,.56,.98),
+      arms:[(1.30+.20*c)*thrown+(1.05+.15*c)*open,(.55+.12*b)*hump(q,.10,.46)+(.92+.10*b)*open],
+      fore:[.40*thrown+.20*open,-.50*hump(q,.10,.46)-.25*open],
+      boardLag:.16*hump(p,.10,.62)-.07*hump(p,.66,1),
+      wobble:.5*(.085+.03*b)*Math.sin(2*Math.PI*1.35*p+(c>0?0:Math.PI))*Math.sqrt(hump(p,0,1)),
+      twist:.6*(a>0?1:-1)*(.10+.06*Math.abs(b))*hump(p,.12,.78),
+      busy:smooth(p/.06)*(1-smooth((p-.88)/.12)),
+      hold:smooth(p/.18)*(1-smooth((p-.86)/.14)),
+    };
+  }
   return {progress:p,
     tuck:smooth(p/.18)*(1-smooth((p-.44)/.42)),
     reach:smooth(p/.30)*(1-smooth((p-.72)/.28)),
     rebound:Math.sin(Math.PI*clamp((p-.72)/.28))*(1-smooth((p-.86)/.14)),
-    // (the small beat on top of the drive is the hitch of a body that is being heaved, not spun)
-    turn:drive-.024*size*hump(p,0,.26)+(.058+.014*b)*size*hump(p,.70,1)+.011*Math.sin(2*Math.PI*2.4*p+Math.PI*c)*hump(p,.14,.92),
+    turn,
     lead:(.40+.07*b)*hump(q,.02,.62)-(.19+.04*a)*hump(q,.60,1),
     head:.30*hump(q,0,.56)-.08*hump(q,.60,1),
     arms:[(1.40+.20*c)*hump(q,.05,.80)-.14*hump(q,0,.24)-.12*hump(q,.82,1),

@@ -92,6 +92,10 @@ export class AirTurn {
   };
   private readonly targetWallNormal = new THREE.Vector3(0, 1, 0);
   private hasCurvedNormal = false;
+  /** The board's lie is being turned onto a landing off this wall (`AirAttitude`): its up is not nudged from here. */
+  upOwned: (() => boolean) | null = null;
+  /** Seconds until the landing that turn is fitted to, where one is plotted: his heading comes round in the same time. */
+  landingIn: (() => number | null) | null = null;
   /** Signed yaw rate of the active graceful aerial turn (rad/s). */
   turnRate = 0;
   /** Turns made, for the browser checks. */
@@ -226,7 +230,8 @@ export class AirTurn {
     if (this.aim === 'travel') {
       const h = this.spine.heading ?? p.axisF;
       if (Math.hypot(h.x, h.z) > 1e-6) to = Math.atan2(h.x, h.z) - Math.PI;
-      time = this.spine.landsIn;
+      // (let go of by the hang past the end of its wall, the flight left is the one his board is being levelled over)
+      time = this.spine.landsIn ?? this.landingIn?.() ?? null;
     } else if (p.vertAir) time = this.timeToLand();
     let d = wrap(to - p.visualYaw);
     if (!this.spine.steering && this.sign !== 0 && Math.abs(d) > .9 * Math.PI && Math.sign(d) === this.sign) d -= this.sign * Math.PI * 2;
@@ -259,6 +264,7 @@ export class AirTurn {
       this.stage === 'turning' &&
       this.hasCurvedNormal &&
       !this.spine.crossingActive &&
+      !this.upOwned?.() &&
       p.vertAir &&
       !p.grounded &&
       !p.isBailing &&

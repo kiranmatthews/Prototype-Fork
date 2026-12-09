@@ -52,16 +52,26 @@ function installRig() {
  * fifth of a metre. His heading comes round smoothly to the way he lands
  * riding, down the far wall or out over the lip, and he lands so, his stance
  * kept. Without the combo nothing crosses: an air left alone and a release
- * with the stick at rest come back down the wall they left. */
+ * with the stick at rest come back down the wall they left.
+ * A transfer with the flight for it sometimes goes over forwards as well (the
+ * session's third and fourth do, then one in every few): the drawn body makes
+ * a whole turn more than the lie the simulation and the camera keep, about
+ * his hips, and is round and still before he lands. It is the transfer drawn
+ * another way: nothing is grabbed, no trick is called, and it scores the
+ * transfer's 250 and no more. One with too little flight never does. */
 export async function checkShopifySpineTransfer(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
   const runs = await page.evaluate(([spines, lips]) => {
     const {n, p, R, input, tick, ride} = window.__rig;
-    const run = (S, how, when, pace = 16) => {
+    const run = (S, how, when, pace = 16, number = 1) => {
       const l = Math.hypot(S.inward[0], S.inward[1]), ix = S.inward[0] / l, iz = S.inward[1] / l;
       const side = () => (p.pos.x * R - S.x) * ix + (p.pos.z * R - S.z) * iz;
       ride([S.x + ix * S.back, S.y ?? 7, S.z + iz * S.back], [-ix, 0, -iz], pace);
+      // Which transfer of the session this one is: what varies between transfers is fixed by their number.
+      p.spinePoseVariant = number - 1;
+      const lie = new p.pos.constructor(), lieWas = new p.pos.constructor(), body = new p.pos.constructor(), bodyWas = new p.pos.constructor();
+      let flips = 0, lieSwept = 0, bodySwept = 0, bodySharpest = 0, flipMost = 0, flipLeft = null, grabbed = 0, tricked = 0, measured = false;
       // A trick's score waits in the running combo until the combo is banked.
       const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine.count, exits = n.spine.exits, points = scored();
       const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -87,6 +97,20 @@ export async function checkShopifySpineTransfer(page) {
         const before = p.pos.clone();
         tick();
         if (pressed && !landed) most = Math.max(most, Math.hypot(p.pos.x - before.x, p.pos.z - before.z) * R);
+        // What is drawn, from the release to the landing: the lie the rig is laid on, and the body on it.
+        p.group.updateMatrixWorld(true);
+        lie.set(0, 1, 0).applyQuaternion(p.group.quaternion); body.setFromMatrixColumn(p.bodyGroup.matrixWorld, 1).normalize();
+        if (pressed && !landed && !p.grounded) {
+          if (measured) {
+            const turn = body.angleTo(bodyWas);
+            lieSwept += lie.angleTo(lieWas); bodySwept += turn; bodySharpest = Math.max(bodySharpest, turn);
+          }
+          measured = true;
+          flips = Math.max(flips, p.spinePoseFlips); flipMost = Math.max(flipMost, p.spineFlipAngle);
+          grabbed = Math.max(grabbed, p.grabPose); tricked = Math.max(tricked, p.flipT);
+          flipLeft = p.spineFlipAngle % (2 * Math.PI);
+        }
+        lieWas.copy(lie); bodyWas.copy(body);
         if (n.spine.last) last = n.spine.last;
         const h = n.spine.heading;
         if (pressed && h) aim = Math.atan2(h.x, h.z) - Math.PI;
@@ -111,7 +135,11 @@ export async function checkShopifySpineTransfer(page) {
       return {transfers: n.spine.count - count, exits: n.spine.exits - exits, points: scored() - points, last, most: +most.toFixed(3), settled,
         landed, landErrorDeg: +(n.spine.lastLandingError * 180 / Math.PI).toFixed(1), stanceKept: landed ? landed.stance === stance : null, offBeforeLanding: faced,
         wobble: +(back.reduce((a, t) => a + Math.abs(t), 0) - Math.abs(back.reduce((a, t) => a + t, 0))).toFixed(2),
-        sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), settle: +settle.toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding};
+        sharpest: +Math.max(0, ...turns.map(Math.abs)).toFixed(2), settle: +settle.toFixed(2), out: +side().toFixed(2), bail: p.isBailing, board: n.boarding,
+        // (degrees: the whole turn the flip adds, how far the lie and the body went, the body's most in one tick, and what of the flip was left at the landing)
+        flips, flipMost: +(flipMost * 180 / Math.PI).toFixed(0), lieSwept: +(lieSwept * 180 / Math.PI).toFixed(0), bodySwept: +(bodySwept * 180 / Math.PI).toFixed(0),
+        bodySharpest: +(bodySharpest * 180 / Math.PI).toFixed(1), flipLeft: flipLeft === null ? null : +(Math.min(flipLeft, 2 * Math.PI - flipLeft) * 180 / Math.PI).toFixed(1),
+        grabbed: +grabbed.toFixed(2), tricked: +tricked.toFixed(2)};
     };
     const {long, short} = spines;
     return {
@@ -119,6 +147,9 @@ export async function checkShopifySpineTransfer(page) {
       topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
       shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
       deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'), lateDeck: run(lips.deck, 'screen', 'late'),
+      // The session's third and fourth transfers go over forwards, given the flight; its first never does.
+      flipShort: run(short, 'up', 'lip', 16, 3), flipLong: run(long, 'up', 'lip', 16, 4), flipBig: run(long, 'screen', 'top', 19, 3),
+      plainShort: run(short, 'up', 'lip', 16, 1), flipNoRoom: run(long, 'screen', 'down', 16, 3),
     };
   }, [SPINES, LIPS]);
   const text = JSON.stringify(runs);
@@ -127,7 +158,8 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.transfers === 0 && run.exits === 0 && run.landed && run.landed.side > 0 && !run.bail,
       `${name}: without the combo he comes back down the wall he left: ${text}`);
   }
-  for (const name of ['topScreen', 'lipUp', 'downScreen', 'big', 'shortTop', 'shortUp', 'lateShort']) {
+  const over = ['flipShort', 'flipLong', 'flipBig'], level = ['topScreen', 'lipUp', 'downScreen', 'big', 'shortTop', 'shortUp', 'lateShort', 'plainShort', 'flipNoRoom'];
+  for (const name of [...level, ...over]) {
     const run = runs[name];
     assert.ok(run.transfers === 1 && run.points >= 250, `${name}: the combo takes him over the spine and scores it: ${text}`);
     assert.ok(run.landed && run.landed.side < -.5 && run.out < -1 && !run.landed.bail && !run.bail && run.board,
@@ -136,6 +168,18 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
       `${name}: he comes down facing down the far wall, his stance kept, and rides on facing the way he goes: ${text}`);
     assert.ok(run.wobble < .1 && run.sharpest < .5 && run.settle < .3, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
+    assert.ok(run.grabbed < .01 && run.tricked === 0 && run.points === 250, `${name}: nothing is grabbed, no trick is called, and it scores the transfer alone: ${text}`);
+  }
+  for (const name of level) {
+    const run = runs[name];
+    assert.ok(run.flips === 0 && run.flipMost === 0 && run.bodySwept < run.lieSwept + 60,
+      `${name}: a transfer that does not go over is drawn as it was (${name === 'flipNoRoom' ? 'and with too little flight the third does not' : 'as the first is'}): ${text}`);
+  }
+  for (const name of over) {
+    const run = runs[name];
+    assert.ok(run.flips === 1 && run.flipMost === 360 && run.bodySwept > run.lieSwept + 300,
+      `${name}: with the flight for it he goes over forwards as well, a whole turn more than the lie he is kept on: ${text}`);
+    assert.ok(run.flipLeft < .5 && run.bodySharpest < 45, `${name}: the turn is round before he lands, and is not a snap: ${text}`);
   }
   for (const name of ['deck', 'drop', 'lateDeck']) {
     const run = runs[name];
@@ -222,7 +266,14 @@ export async function checkShopifyAirTurn(page) {
  * its flight as Shopify's does and turns flush with the ground before his
  * wheels meet it. An ollie's air is all inside Shopify's last 0.6 s, so its
  * board stays flush with the plaza throughout. A long launch up off the plaza
- * pitches nose up as he rises; a long fall onto it noses down as he falls. */
+ * pitches nose up as he rises; a long fall onto it noses down as he falls.
+ * A vert air that is carried past the end of its coping comes down on the flat
+ * beside the ramp, not on the wall it left. Its landing is plotted from the
+ * take-off, as Shopify's is, and he is brought level in one eased turn fitted
+ * to the flight: begun while he still hangs on the wall's plane, unbroken
+ * where the hang lets go of him, and done before his wheels meet the ground.
+ * (He used to hold the wall's lie until the hang let go, drop a third of the
+ * way in two steps, and run the rest out at an even pace.) */
 export async function checkShopifyAirAttitude(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
@@ -262,9 +313,63 @@ export async function checkShopifyAirAttitude(page) {
       for (let i = 0; i < 20; i++) tick();
       return {lined: n.airAttitude.count - count, aired, noseUp: +most.toFixed(1), noseDown: +least.toFixed(1), landed, bail: p.isBailing, board: n.boarding};
     };
-    return {ollie: fly({pace: 9, ollie: true}), launch: fly({pace: 8, height: .3, up: 9}), fall: fly({pace: 8, height: 12.5, up: 0})};
+    // Up the short spine ramp near one end of its coping, and carried along it past that end.
+    const offTheEnd = (from, drift) => {
+      const end = {x: 142.86, y: 11, z: -39.57}, along = [-.8, 0, -.6], inward = [-.6, 0, .8], lip = [end.x - along[0] * from, 7, end.z - along[2] * from];
+      ride([lip[0] + inward[0] * 6, 7, lip[2] + inward[2] * 6], [-inward[0], 0, -inward[2]], 16);
+      const levelled = n.airAttitude.levelled, up = new p.pos.constructor(), tilts = [], yaws = [];
+      let aired = 0, landed = null, onWall = 0, released = -1;
+      for (let i = 0; i < 300; i++) {
+        tick();
+        const air = !p.grounded && p.state === 'air';
+        if (air) aired++;
+        // (the hang's own drift along the coping: what a skewed take-off gives it, more of it)
+        if (air && aired === 2) p.vertLatVel = drift * K * (Math.sign(-p.vertNormal.z * along[0] + p.vertNormal.x * along[2]) || 1);
+        if (!air && !aired) continue;
+        up.set(0, 1, 0).applyQuaternion(p.rootSurfaceAlignment);
+        if (air) {
+          tilts.push(Math.acos(Math.max(-1, Math.min(1, up.y))) * 180 / Math.PI); yaws.push(p.visualYaw);
+          if (p.vertAir) onWall++; else if (released < 0) released = tilts.length - 1;
+        }
+        if (aired && p.grounded && !landed) {
+          const ground = (p.groundHit?.normal ?? p.rideNormal).clone().normalize();
+          landed = {error: +(up.angleTo(ground) * 180 / Math.PI).toFixed(1), flat: ground.y > .98 && p.pos.y / K < 7.3, bail: p.isBailing,
+            // (degrees: his drawn heading against the way he rides away)
+            heading: +Math.abs(Math.atan2(Math.sin(p.visualYaw - Math.atan2(p.axisF.x, p.axisF.z) + Math.PI), Math.cos(p.visualYaw - Math.atan2(p.axisF.x, p.axisF.z) + Math.PI)) * 180 / Math.PI).toFixed(1)};
+          break;
+        }
+      }
+      for (let i = 0; i < 20; i++) tick();
+      const steps = tilts.slice(1).map((t, i) => tilts[i] - t), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const level = tilts.findIndex(t => t < 3);
+      // (his heading's turn in each tick of the air, from after the drift was put on him: that one tick is the test's own doing)
+      const turns = yaws.slice(4).map((y, i) => Math.abs(wrap(y - yaws[i + 3]))), last = turns.findLastIndex(t => t > .009);
+      return {levelled: n.airAttitude.levelled - levelled, aired, onWall, released, landed, bail: p.isBailing, board: n.boarding,
+        // (degrees: his lie's tilt at take-off and where the hang let go; its most in one tick, the most it ever went back, and its change over that release)
+        from: +Math.max(...tilts).toFixed(1), atRelease: released >= 0 ? +tilts[released].toFixed(1) : null,
+        sharpest: +Math.max(0, ...steps).toFixed(1), back: +Math.max(0, ...steps.slice(4).map(s => -s)).toFixed(1),
+        overRelease: released > 0 ? +(tilts[released - 1] - tilts[released]).toFixed(1) : null,
+        levelBefore: level < 0 ? -1 : tilts.length - level,
+        // (radians: the most his heading turned in a tick; and the ticks it was round for before he landed)
+        yawSharpest: +Math.max(0, ...turns).toFixed(2), roundBefore: turns.length - 1 - last};
+    };
+    return {ollie: fly({pace: 9, ollie: true}), launch: fly({pace: 8, height: .3, up: 9}), fall: fly({pace: 8, height: 12.5, up: 0}),
+      offTheEnd: offTheEnd(2.5, 7), offTheEndLate: offTheEnd(4, 9)};
   });
   const text = JSON.stringify(runs);
+  for (const name of ['offTheEnd', 'offTheEndLate']) {
+    const run = runs[name];
+    assert.ok(run.landed && run.landed.flat && run.released > 0 && run.onWall > 5 && run.from > 80,
+      `${name}: reference: from a hang on the wall he is carried past the end of the coping and comes down on the flat: ${text}`);
+    assert.ok(run.levelled === 1 && run.atRelease < run.from - 8,
+      `${name}: his landing is plotted from the take-off, and he is already turning level while he hangs on the wall's plane: ${text}`);
+    assert.ok(run.sharpest < 7 && run.overRelease < 7 && run.back < 1.5,
+      `${name}: it is one eased turn, unbroken where the hang lets go of him (two steps of it at most in a tick), and never goes back: ${text}`);
+    assert.ok(run.levelBefore >= 2 && run.landed.error < 4 && !run.landed.bail && !run.bail && run.board,
+      `${name}: he is level before his wheels meet the ground, lands flush and rides away: ${text}`);
+    assert.ok(run.yawSharpest < .2 && run.roundBefore >= 2 && run.roundBefore <= 12 && run.landed.heading < 3,
+      `${name}: and his heading comes round with it in the flight he has left: no hurry where the hang lets go, and round just before he lands: ${text}`);
+  }
   assert.ok(runs.launch.lined === 1 && runs.launch.noseUp > 3, 'launched up off the plaza, his board noses up with the flight: ' + text);
   assert.ok(runs.fall.lined === 1 && runs.fall.noseDown < -2, 'falling onto the plaza, his board noses down with the fall: ' + text);
   for (const name of ['ollie', 'launch', 'fall']) {

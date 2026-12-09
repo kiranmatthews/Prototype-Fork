@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {copingPlane} from '../vertHangPlane';
 import {spineTransferDirectionHeld} from '../vertBoardRelease';
+import {spineTransferFlips} from '../vertSkateMotion';
 import {CONST, TUNING} from '../tuning';
 import {sfx} from '../audio';
 import type {Input} from '../input';
@@ -327,6 +328,8 @@ export class SpineTransfers {
     if (p.spinePoseAxis.lengthSq() > 1e-6) p.spinePoseAxis.normalize(); else p.spinePoseAxis.set(0, 0, 0);
     p.spinePoseTurn = p.spinePoseFrom.angleTo(UP) + landNormal.angleTo(UP);
     p.spinePoseVariant++;
+    // (one with the flight for it goes over forwards as well, as in the engine's own transfer: drawn, not scored)
+    p.spinePoseFlips = spineTransferFlips(p.spinePoseVariant, landTime);
     p.vertAnchor.copy(far.at);
     p.transferCoolT = .3;
     p.score(CONST.ptsSpine, 'Spine Transfer');

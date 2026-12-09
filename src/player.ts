@@ -51,7 +51,7 @@ import type { BonusAlignmentPose } from './bonusDeparture';
 import { TUNING, CONST } from './tuning';
 import { GRIND_TRICKS, GRIND_CONTACTS, LIP_CONTACTS, grabTrickInfo, grabTrickFromInput, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { SkateAnimation } from './skateAnimation';
-import { sampleSpineTransfer, spineTransferNormal, spineTransferTurnOffset, VertAirMotion, type SpineTransferMotion } from './vertSkateMotion';
+import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferNormal, spineTransferTurnOffset, SPINE_FLIP, VertAirMotion, type SpineTransferMotion } from './vertSkateMotion';
 import { SkateOllieMotion } from './skateOllieMotion';
 import { IceSkateMotion } from './iceSkateMotion';
 import { trickRepeatFactor, extendHeldTrick, type HeldTrickScore } from './trickScoring';
@@ -2054,6 +2054,10 @@ export class Player {
   private readonly spinePoseAxis = new THREE.Vector3();
   private spinePoseTurn = 0;
   private spinePoseVariant = 0;
+  /** Whole turns the transfer in the air goes over forwards as well as crossing (spineTransferFlips),
+   * and how far round them the drawn rig is, in radians. */
+  private spinePoseFlips = 0;
+  private spineFlipAngle = 0;
   // A vert air nobody is steering: the loose body, and which air this is.
   private readonly vertAirMotion = new VertAirMotion();
   private vertAirVariant = 0;
@@ -14239,14 +14243,17 @@ export class Player {
     this.spinePoseElapsed = 0;
     const fallTime = (this.vVel + Math.sqrt(this.vVel*this.vVel +
       2*TUNING.pipeAirGravity*Math.max(0,this.pos.y-lipY))) / Math.max(1,TUNING.pipeAirGravity);
-    this.spinePoseDuration = THREE.MathUtils.clamp(fallTime*.75,.3,1.05);
+    this.spinePoseVariant++;
+    // One with the flight for it may go over forwards as well; then the turn has the whole of the flight.
+    this.spinePoseFlips = spineTransferFlips(this.spinePoseVariant, fallTime);
+    this.spinePoseDuration = this.spinePoseFlips > 0 ? THREE.MathUtils.clamp(fallTime-SPINE_FLIP.settle,.3,1.15)
+      : THREE.MathUtils.clamp(fallTime*.75,.3,1.05);
     this.vertNormal.negate(); // the far pipe's wall faces the other way
     // The drawn turn goes from this wall's normal through wheels-down to the
     // far wall's: about this axis, by this much.
     this.spinePoseAxis.crossVectors(this.spinePoseFrom, VERT_UP);
     if (this.spinePoseAxis.lengthSq() > 1e-6) this.spinePoseAxis.normalize(); else this.spinePoseAxis.set(0, 0, 0);
     this.spinePoseTurn = this.spinePoseFrom.angleTo(VERT_UP) + this.vertNormal.angleTo(VERT_UP);
-    this.spinePoseVariant++;
     // ...and the coping tangent is derived FROM the normal (tx=-n.z, tz=n.x),
     // so the mirror flips it — negate the drift scalar too or the same
     // along-the-ridge momentum reverses world direction on the far side.
@@ -24598,6 +24605,19 @@ export class Player {
     _trickFrameQ.setFromAxisAngle(VERT_UP,side);
     _trickRotationQ.setFromAxisAngle(_trickRight,rotation);
     _trickRotationQ.premultiply(_trickFrameQ).multiply(_trickFrameQ.invert());
+    this.turnAttachedBodyAtHips();
+  }
+
+  /** Turn the board and the rider together about their posed hips, by `angle` about an axis given
+   * in the frame his lie is kept in (the root's parent: the world's). */
+  private rotateAttachedBodyAbout(axis:THREE.Vector3,angle:number):void {
+    _trickFrameQ.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion).invert();
+    _trickRotationQ.setFromAxisAngle(_trickOffset.copy(axis).applyQuaternion(_trickFrameQ).normalize(),angle);
+    this.turnAttachedBodyAtHips();
+  }
+
+  /** Apply `_trickRotationQ` (a rotation in the body's own frame) to the body, the hips staying where they are. */
+  private turnAttachedBodyAtHips():void {
     // Rotate the attached board and rider around their posed hips.
     if (this.legs) {
       this.legs.getWorldPosition(_trickPivot);
@@ -27023,11 +27043,37 @@ export class Player {
     this.group.updateMatrixWorld(true);
   }
 
+  /** Which side of a chest turned into the wall the ride along it runs: his
+   * left (1) or his right (-1). `axisF` is the way he travels along the wall. */
+  private wallTravelSide(): 1 | -1 {
+    return this.axisF.z * this.wallNormal.x - this.axisF.x * this.wallNormal.z < 0 ? -1 : 1;
+  }
+
   /** The spine transfer in progress, while nothing else (a grab, a flip, a bail) owns the body. */
   private spineTransferMotion(): SpineTransferMotion | null {
     return this.spinePoseDuration>0 && this.spinePoseElapsed<this.spinePoseDuration &&
       this.vertAir && !this.isBailing && this.grabPose<.01 && this.flipT<=0
-      ? sampleSpineTransfer(this.spinePoseElapsed,this.spinePoseDuration,this.spinePoseVariant) : null;
+      ? sampleSpineTransfer(this.spinePoseElapsed,this.spinePoseDuration,this.spinePoseVariant,this.spinePoseFlips) : null;
+  }
+
+  /** Radians the drawn rig has gone over forwards in a transfer that does (spinePoseFlips). In the air
+   * that is where the transfer's own clock has it, whatever else has his body (a grab he takes goes
+   * round with him). A landing that comes before it is round has it finished the nearer way. */
+  private stepSpineFlip(dt: number): number {
+    const whole = 2 * Math.PI * this.spinePoseFlips;
+    if (whole <= 0 || this.isBailing || (this.state !== 'air' && this.state !== 'ride')) {
+      this.spinePoseFlips = 0;
+      return this.spineFlipAngle = 0;
+    }
+    if (this.spinePoseDuration > 0)
+      return this.spineFlipAngle = whole * spineTransferFlipTurn(this.spinePoseElapsed / this.spinePoseDuration);
+    const left = (this.spineFlipAngle < whole / 2 ? 0 : whole) - this.spineFlipAngle;
+    const step = Math.max(SPINE_FLIP.finish, Math.abs(left) / SPINE_FLIP.finishIn) * dt;
+    if (Math.abs(left) <= step + 1e-6) {
+      this.spinePoseFlips = 0;
+      return this.spineFlipAngle = 0;
+    }
+    return this.spineFlipAngle += Math.sign(left) * step;
   }
 
   private updateSurfaceAlignment(dt: number): void {
@@ -27998,8 +28044,14 @@ export class Player {
     // where his head used to whip across at touchdown. (A wall air has no
     // line of travel to spot, and a spin under the kite is unwound before he
     // lands: it never changes his stance.)
-    const lookSide = -this.stance * this.sidePose *
+    const rideLook = -this.stance * this.sidePose *
       Math.cos(this.state === 'air' && !this.vertAir && !this.pipeHang && !this.kiteTowing ? this.grabSpinAngle : 0);
+    // On a wall his chest is turned into it, whichever foot leads, and the
+    // ride runs off to one side of him: that is the shoulder he looks over,
+    // along the wall the way he is going. (Taken from his stance it was right
+    // for half the walls there are, and had him watching where he had been on
+    // the others.) It comes on and goes off with the wall ride's own pose.
+    const lookSide = rideLook + (this.wallTravelSide() - rideLook) * this.wallridePose;
     if (this.upperG) {
       const fwS = 1 - this.sidePose;
       let stance =
@@ -28319,7 +28371,7 @@ export class Player {
     let wallRoll = 0;
     let wallSide = 0;
     if (this.wallridePose > 0.01) {
-      wallSide = Math.sign(this.axisF.z * this.wallNormal.x - this.axisF.x * this.wallNormal.z) || 1;
+      wallSide = this.wallTravelSide();
       wallRoll = this.wallridePose * -wallSide * 0.32; // body hangs slightly OUT, torso upright, head up (~18°)
     }
     // OFF BALANCE. The needle is a number on the HUD; this is the same number
@@ -29318,6 +29370,12 @@ export class Player {
         THREE.MathUtils.clamp(TUNING.launchSomersaultEase,0,1))*Math.PI*2;
       this.rotateAttachedBodyAtHips(turn,-this.stance*Math.PI/2*this.sidePose);
     }
+    // A transfer that goes over forwards as well: the whole of him, board and all, about his hips and
+    // the transfer's own axis, on top of everything it is already doing. The lie the simulation keeps
+    // (and a camera reads for its up) knows nothing of it.
+    const spineFlip=this.stepSpineFlip(dt);
+    if(spineFlip>1e-4&&spineFlip<2*Math.PI*this.spinePoseFlips-1e-4&&this.spinePoseAxis.lengthSq()>.5)
+      this.rotateAttachedBodyAbout(this.spinePoseAxis,spineFlip);
     if(this.kiteDock && this.riderG)this.kiteDock.pose(this.bodyGroup,this.riderG,this.boardG);
     if (this.kiteTowing) {
       this.kiteVisual ??= new KiteTowVisual();

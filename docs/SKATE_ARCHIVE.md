@@ -386,6 +386,28 @@ follows Shopify's board, and at touchdown the engine eases on from the board
 flush with the ground (`src/shopifySkate/airAttitude.ts`). Grabs are the
 player's own: nothing grabs by itself.
 
+A vert air that will not come back down its own wall is levelled the same
+way. Its landing is plotted from the take-off, while he still hangs on the
+wall's plane; where that landing lies more than 35 degrees off his wall (the
+flat past the end of the coping he drifted along, a deck, another ramp) his
+board is turned from the wall's lie onto it in one eased turn fitted to the
+flight that is left, begun on the wall and unbroken where the hang lets go of
+him, level before his wheels meet the ground. Before, the engine held him
+flat to the wall until it let go, dropped him 26 degrees in two ticks and ran
+the rest out at one rate. His heading comes round over the same
+flight: the turn back to his travel is paced on that plotted landing instead
+of hurried round at 540 degrees a second and held.
+
+A crossing with the flight for it (0.62 s to the far wall or more) may go
+over forwards as well: the third and fourth of a session, then one of every
+three, by the transfer's number, as Shopify's skater throws a front flip on
+one spine crossing in three. It is the transfer's own half turn with a whole
+one more in the same sense, board and rider about his hips, tucked through
+the middle and opened for the far wall (`spineTransferFlips` in
+`src/vertSkateMotion.ts`, see `docs/CHARACTER_ELASTICITY.md`). It is drawn
+only: it is not a trick, takes no grab and scores nothing beyond the
+transfer's own 250.
+
 On foot, a face more than a quarter of his metre over his feet stopped him
 dead: every Shopify collider has solid sides, and a ledge catch needs a lip at
 his raised fingertips with room to hang under it. Pushing into a block, box or
@@ -556,10 +578,14 @@ heading and board tilt come round smoothly via live landing projection to meet
 the far wall and his stance kept. At
 a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
 below, the release takes him out over the lip, facing out and lining up with
-the landing surface. The airturn case airs out of the dock corner
+the landing surface. Crossings numbered to go over forwards do, a whole turn
+more than the lie beneath them, with no grab, no trick and the plain
+transfer's score; one with no room for it stays plain. The airturn case airs out of the dock corner
 quarter plain (verifying zero automatic grabs), with a user-initiated grab, spinning early and spinning late, and up the
 plaza pool wall 15 degrees off its fall line (smoothly aligning along the curved-wall landing parabola). The attitude case ollies on the plaza and throws
-him up off it and from 12.5 m over it. The brake case tests analog and full L2 plus keyboard `I`,
+him up off it and from 12.5 m over it, and rides him up the short spine ramp near one end of its coping with a drift
+that carries him past that end: he comes down on the flat beside it, levelled in one turn that never goes back, with
+his heading round just before he lands. The brake case tests analog and full L2 plus keyboard `I`,
 rolls on the plaza with L2 held (stopping smoothly while staying mounted on the board) vs Circle (dismounting),
 ollies and rolls off an edge with L2 and the stick held without starting any grab, and records/replays an L2 brake
 run deterministically through `ParkTakes`. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
