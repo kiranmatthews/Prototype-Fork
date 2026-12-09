@@ -14,7 +14,7 @@ import {checkShopifyReplay} from './shopify-replay-browser-checks.mjs';
 import {checkShopifyStick} from './shopify-stick-browser-checks.mjs';
 import {checkShopifyFraming} from './shopify-framing-browser-checks.mjs';
 import {checkShopifyBoardWalls} from './shopify-board-wall-browser-checks.mjs';
-import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn,checkShopifyAirAttitude} from './shopify-transfer-browser-checks.mjs';
+import {checkShopifySpineTransfer,checkShopifyLandings,checkShopifyGrindSlideBack,checkShopifyAirTurn,checkShopifyAngledAir,checkShopifyAirAttitude} from './shopify-transfer-browser-checks.mjs';
 import {checkShopifyRailHop} from './shopify-rail-hop-browser-checks.mjs';
 import {checkShopifyTightrope} from './shopify-tightrope-browser-checks.mjs';
 import {checkShopifyOwnDefaults,checkShopifyBoardBrake} from './shopify-defaults-browser-checks.mjs';
@@ -204,6 +204,14 @@ await run('airturn',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.airturn=await checkShopifyAirTurn(page);
  console.log('Through a vert air he turns half round as Shopify\'s skater does and lands facing down the wall',JSON.stringify(report.airturn));
+});
+
+await run('angledair',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
+ await wait(()=>window.shopifyBoneMan?.native?.steps>30);
+ report.angledair=await checkShopifyAngledAir(page);
+ // (each run's stance, heading and body turn in every tick are in the report file)
+ const brief=Object.fromEntries(Object.entries(report.angledair).map(([name,run])=>[name,{drift:run.drift,stanceKept:run.stanceKept,jump:run.jump,sharpest:run.sharpest,carried:run.carried}]));
+ console.log('A vert air taken at an angle lands him facing the way he rides away, his stance kept, and nothing turns him on the wall',JSON.stringify(brief));
 });
 
 await run('attitude',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{

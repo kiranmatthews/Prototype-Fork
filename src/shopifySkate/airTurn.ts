@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {CONST, TUNING} from '../tuning';
 import type {Input} from '../input';
 import type {Level} from '../level';
+import {skateSurfaceDirection, skateSurfaceHeading} from '../skateParkPhysics';
 import {AirProjector, shopifyEaseTurn, smoothS, type PredictedLanding} from './airProjection';
 
 /** Shopify finishes the turn this long before the board lands (its `lHe`)... */
@@ -78,7 +79,7 @@ export class AirTurn {
   /** Drawn heading held for this step, step active flag, and saved `prevPos` travel. */
   private held: number | null = null;
   private stepping = false;
-  private travel: {x: number; z: number} | null = null;
+  private travel: {x: number; y: number; z: number} | null = null;
   private flyingIn = false;
   /** Curved-bowl landing projection cache for drifting vert airs. */
   private plotIn = 0;
@@ -92,6 +93,10 @@ export class AirTurn {
   };
   private readonly targetWallNormal = new THREE.Vector3(0, 1, 0);
   private hasCurvedNormal = false;
+  /** Scratch: a heading, a travel in a wall's plane, and a wall's normal. */
+  private readonly heading = new THREE.Vector3();
+  private readonly along = new THREE.Vector3();
+  private readonly wall = new THREE.Vector3();
   /** The board's lie is being turned onto a landing off this wall (`AirAttitude`): its up is not nudged from here. */
   upOwned: (() => boolean) | null = null;
   /** Seconds until the landing that turn is fitted to, where one is plotted: his heading comes round in the same time. */
@@ -160,8 +165,8 @@ export class AirTurn {
     }
   }
 
-  /** Predicted ride-out yaw on the receiving wall, using true 3D velocity projection
-   * onto the curved wall normal so angled bowl carves land flush with zero post-landing snap. */
+  /** Predicted ride-out yaw on the receiving wall: his landing velocity read in that (curved) wall's own
+   * frame, so angled bowl carves land flush with zero post-landing snap. */
   private computeLandingYaw(): number {
     const p = this.player as any, g = TUNING.pipeAirGravity;
     const t = this.timeToLand();
@@ -179,15 +184,13 @@ export class AirTurn {
     }
     const lat = p.vertLatVel ?? 0;
     if (Math.abs(lat) < .35) return wrap(Math.atan2(nx, nz) - Math.PI);
-    // Project 3D landing velocity (lateral coping drift + downward fall) onto the receiving wall plane:
-    // v_proj = v - (v · n) * n. Its horizontal component is the exact ride-out heading at touchdown.
+    // His landing velocity (the coping drift and the fall) read in the receiving wall's own frame, as the
+    // engine reads the landing there and rides and faces him down the wall after it. (The flat run of that
+    // velocity is not his heading on a wall: it holds all of the drift beside a fifth of the fall.)
     const tx = -p.vertNormal.z, tz = p.vertNormal.x;
-    const vx = tx * lat, vy = p.vVel - g * t, vz = tz * lat;
-    const vDotN = vx * nx + vy * ny + vz * nz;
-    const rx = vx - nx * vDotN;
-    const rz = vz - nz * vDotN;
-    if (Math.hypot(rx, rz) < 1e-4) return wrap(Math.atan2(nx, nz) - Math.PI);
-    return wrap(Math.atan2(rx, rz) - Math.PI);
+    skateSurfaceHeading(this.heading, this.along.set(tx * lat, p.vVel - g * t, tz * lat), this.wall.set(nx, ny, nz));
+    if (this.heading.lengthSq() < 1e-8) return wrap(Math.atan2(nx, nz) - Math.PI);
+    return wrap(Math.atan2(this.heading.x, this.heading.z) - Math.PI);
   }
 
   /** A wall ride or a wall plant faces him to the wall and out of it itself. */
@@ -195,6 +198,13 @@ export class AirTurn {
     const p = this.player as any;
     return p.wallriding || p.wallPlantStickT > 0 || p.wallPlantSeatW > 0 || p.wallPlantSoleW > 0 || p.wallPlantPerchW > 0 ||
       p.wallPlantAge >= 0 && p.wallPlantAge < .3;
+  }
+
+  /** In a hang that drifts along its coping, before its turn is decided. */
+  private driftingHang(): boolean {
+    const p = this.player as any;
+    return this.stage === 'none' && p.vertAir && p.pipeHang && !p.grounded && p.state === 'air' && p.freeSkate && p.airFromSkate &&
+      !p.isBailing && Math.abs(p.vertLatVel) >= SQUARE_DRIFT && this.spine.heading === null && !this.spine.steering;
   }
 
   /** Put the reversed travel heading back the way the engine left it. */
@@ -258,7 +268,14 @@ export class AirTurn {
   /** Inside the engine's step, just before its facing: point travel along the turn's heading,
    * and on curved-bowl drifting airs gently align `alignNormal` toward the predicted wall normal. */
   private beforeFacing(dt: number): void {
-    const p = this.player as any, held = this.held;
+    const p = this.player as any;
+    // The step that takes him off the lip into a drifting hang, and the one after it, are not his to be
+    // turned by. Their travel is the hang seating him off the wall beside his drift, and read as his heading
+    // it turned him up to 44 degrees in a tick before the turn had begun: he came up the wall facing the way
+    // he rode, where the flat read of that climb used to bring him to the lip already turned to the coping.
+    // He keeps the heading he climbed with, and the turn starts from it. (A square launch is left as it was.)
+    if (this.held === null && !this.flyingIn && this.driftingHang()) this.held = p.visualYaw;
+    const held = this.held;
     // Gently align board up toward predicted curved bowl wall near touchdown on drifting vert airs.
     if (
       this.stage === 'turning' &&
@@ -278,9 +295,17 @@ export class AirTurn {
     }
     if (held === null || p.isBailing || p.loopRide || this.onAWall() || this.flyingIn && p.grounded) return;
     p.visualYaw = held;
-    const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z, length = Math.hypot(vx, vz);
+    // On a park wall the engine reads his travel in the wall's own frame: there the travel that reads as
+    // this heading lies in the wall's plane, the same length.
+    const wall = p.facesInWallFrame === true;
+    const vx = p.pos.x - p.prevPos.x, vy = wall ? p.pos.y - p.prevPos.y : 0, vz = p.pos.z - p.prevPos.z, length = Math.hypot(vx, vy, vz);
     if (length < 1e-9) return;
-    this.travel ??= {x: p.prevPos.x, z: p.prevPos.z};
+    this.travel ??= {x: p.prevPos.x, y: p.prevPos.y, z: p.prevPos.z};
+    if (wall) {
+      skateSurfaceDirection(this.along, this.heading.set(-Math.sin(held), 0, -Math.cos(held)), p.rideNormal);
+      p.prevPos.copy(p.pos).addScaledVector(this.along, -length);
+      return;
+    }
     p.prevPos.x = p.pos.x + Math.sin(held) * length;
     p.prevPos.z = p.pos.z + Math.cos(held) * length;
   }
@@ -376,7 +401,11 @@ export class AirTurn {
     }
 
     if (this.stage === 'none') {
-      if (this.ticks < 2) return;
+      if (this.ticks < 2) {
+        // (kept to the heading he climbed with until the turn is decided: see beforeFacing)
+        if (this.driftingHang()) this.hold(p.visualYaw, dt);
+        return;
+      }
       if (spinning || flying || p.specialGrab || p.flipT > 0 || p.vVel <= 0) { this.stage = 'done'; return; }
       const landT = this.timeToLand();
       if (landT < MIN_AIR) { this.stage = 'done'; return; }
@@ -460,7 +489,7 @@ export class AirTurn {
   /** Restore saved `prevPos` travel and keep the turn's drawn heading. */
   afterStep(): void {
     const p = this.player as any, held = this.held;
-    if (this.travel) { p.prevPos.x = this.travel.x; p.prevPos.z = this.travel.z; this.travel = null; }
+    if (this.travel) { p.prevPos.set(this.travel.x, this.travel.y, this.travel.z); this.travel = null; }
     this.held = null;
     this.stepping = false;
     if (held === null || p.isBailing || p.loopRide || this.onAWall() || this.flyingIn && p.grounded) return;
