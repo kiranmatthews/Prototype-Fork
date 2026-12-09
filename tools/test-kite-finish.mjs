@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
-const out=process.env.BEACH_OUTPUT??'docs/beach-street/wind-finish';await mkdir(out,{recursive:true});
+// Writes its report only when BEACH_OUTPUT names a folder; the reports under docs/ are dated evidence.
+const out=process.env.BEACH_OUTPUT;if(out)await mkdir(out,{recursive:true});
 const report={started:new Date().toISOString()};
 const data={v:1,name:'Kite release fixture',kiteTow:true,startWarpPad:false,spawn:[0,.1,0],killY:-15,components:[
  {t:'platform',p:[0,-.5,-60],s:[26,1,160]}, {t:'gate',p:[0,0,-100]}]};
@@ -43,4 +44,4 @@ try{await withSkateRuntime(async({THREE,Level,Player,scene})=>{
  }finally{l.dispose();}
 });report.pass=true;console.log('PASS kite release, intact flyaway, fresh-jump rearm, walking/standing, intentional finish and retry reset');}
 catch(e){report.pass=false;report.error=e.stack;throw e;}
-finally{report.finished=new Date().toISOString();await writeFile(`${out}/native-finish.json`,JSON.stringify(report,null,2)+'\n');}
+finally{report.finished=new Date().toISOString();if(out)await writeFile(`${out}/native-finish.json`,JSON.stringify(report,null,2)+'\n');}
