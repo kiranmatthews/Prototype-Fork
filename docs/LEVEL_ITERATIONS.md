@@ -17020,7 +17020,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 ### 2026-12-09 — A grab, a deck flip and the specials out of an ollie: come to by degrees (main game and Shopify Skate)
 
 - **Brief.** "Starting a **grab** or a **deck flip** from an ollie still cuts the rider to a different pose in one fixed step. Make that hand-over continuous, in the main game and in Shopify Skate." The follow-up to the 180 ollie entry above, which left exactly this as it was. Presentation only: no tuning, no gameplay.
-- **Elapsed time.** ~2 h 45 min prompt-to-playable (`20:13–22:55 UTC`, validated 22:55; including context compactions, two production builds, a merge of `main` and MAX/native review of both pages on the packaged build). Push and go-live times are in the last verification note.
+- **Elapsed time.** ~2 h 45 min prompt-to-playable (`20:13–22:55 UTC`: validated 22:55, pushed 22:56, live 23:01, ~2 h 48 min from the prompt; including context compactions, two production builds, a merge of `main` and MAX/native review of both pages on the packaged build).
 - **What was wrong.** Measured headless on the real `Level`, `Player` and default D runtime, a flat ollie at speed 12, both stances:
   - A plain ollie's worst step through the air is 3.5° and 8.5 cm at the head.
   - A grab pressed at air frame 8 turned his head 53° and put it 64 cm from where it had been in its first step (hips 23°). A flip at air frame 6: 58° and 69 cm (hips 22°).
@@ -17054,6 +17054,9 @@ The face-sculpt regression measures the original, middle and extreme eye opening
     - Main game (`/?playtest`, a flat fixture level, both stances). Grab: first step 3.5° and 4.7 cm, then at most 11.6° and 15.2 cm a step through its reach, soles 24.3–28.4 cm over the deck. Flip: first step 0.8° and 1.1 cm, then at most 6.5° and 7.3 cm, the deck rolling from its first frame. Backflip (meter armed and the air lengthened through the page's handle; ← → and F as keys): first step 7.4° and 6.3 cm, at most 8.0° and 18.8 cm, soles 24.0–27.4 cm over the deck all the way.
     - Shopify Skate (`skate/?player=boneman&level=beach`, the flat run of the plaza, both stances; rider-space metres, the park draws him at 0.625). Grab: 3.5° and 4.7 cm, then at most 11.6° and 15.2 cm. Flip: 0.8° and 1.1 cm, then at most 6.5° and 7.2 cm.
     - Frame sequences of each trick on each page reviewed outside the repo: he folds into the grab and comes up out of it by degrees, the flip's deck turns from its first frame under a body that eases up, and the Backflip goes over with the deck under his feet.
+  - Published pages. The push's own run (48425403155) built 22:56–23:00 UTC and deployed, live 23:01. The same scripts against the published pages (`Codex/sol fork · build 12-09 22:58 UTC`, Chromium at MAX/native 1440×900, real keys), 0 console or page errors, no bail:
+    - Main game, both stances. Grab: first step 3.5° and 4.7 cm, then at most 11.8° and 15.3 cm through its reach, soles 24.3–28.6 cm over the deck. Flip: 0.8° and 1.0 cm, then at most 6.4° and 7.2 cm. Backflip: 7.3° and 6.3 cm, then at most 8.1° and 18.8 cm, soles 24.0–27.5 cm over the deck.
+    - `skate/?player=boneman&level=beach`, both stances. Grab: 3.5° and 4.7 cm, then at most 11.6° and 15.2 cm. Flip: 0.8° and 1.0 cm, then at most 6.4° and 7.2 cm.
 - **Against the aim** (head under about 15° and 10 cm in any one step).
   - The first step meets it for both tricks in both stances: 3.5° and 4.7 cm for a grab, 0.8° and 1.1 cm for a flip.
   - A flip meets it on every step (6.8°, 7.3 cm).
