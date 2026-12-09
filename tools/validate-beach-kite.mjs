@@ -4,7 +4,8 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 const out=resolve(process.env.BEACH_OUTPUT??'docs/beach-street/kite-controls');mkdirSync(out,{recursive:true});
 const pkg=JSON.parse(readFileSync('package.json','utf8'));
-const env={...process.env,PATH:`${dirname(process.execPath)}:${resolve('node_modules/.bin')}:${process.env.PATH??''}`};
+// The focused kite tests write their reports only when BEACH_OUTPUT names a folder.
+const env={...process.env,BEACH_OUTPUT:out,PATH:`${dirname(process.execPath)}:${resolve('node_modules/.bin')}:${process.env.PATH??''}`};
 const buildOnly=process.argv.includes('--build-only');
 const releaseOnly=process.argv.includes('--release-only');
 const steps=[['motion','node tools/test-kite-motion.mjs',30000],['native','node tools/test-beach-kite.mjs',180000],

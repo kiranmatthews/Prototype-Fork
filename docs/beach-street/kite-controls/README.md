@@ -66,7 +66,10 @@ Reproduce with the focused `tools/test-kite-motion.mjs`,
 `tools/test-kite-controls.mjs`, `tools/test-beach-kite.mjs`,
 `tools/review-beach-kite-pacing.mjs`, `tools/kite-controls-browser.mjs` and
 `tools/beach-kite-browser.mjs` entrypoints. `BEACH_BASE` selects the local server;
-`BEACH_OUTPUT` selects an evidence folder for browser/route checks.
+`BEACH_OUTPUT` selects an evidence folder for browser/route checks. Since
+9 December 2026 `test-kite-motion.mjs` and `test-kite-controls.mjs` write their
+JSON only when `BEACH_OUTPUT` is set (`validate-beach-kite.mjs` sets it), so a
+plain run leaves these dated reports untouched.
 `tools/validate-beach-kite.mjs --release-only` runs level checks and build;
 `--build-only` records a later build. Run heavy jobs through the shared release
 queue's `run_heavy.py` guard. Do not run `check:all` for this increment.

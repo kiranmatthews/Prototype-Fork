@@ -11,10 +11,9 @@ on:
         type: boolean
         default: false
 
+# Each job adds only the access it uses.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -22,11 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: read # configure-pages looks up the site
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,5 +62,21 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  # Deploy in its own job. Straight after an upload, the run's artifact list
+  # can still be empty, and deploy-pages then fails with "Found 0 artifact(s)".
+  # If this job fails, use "Re-run failed jobs": it reuses the uploaded
+  # artifact. Re-running the build job uploads a second one, and deploy-pages
+  # then fails on "Multiple artifacts".
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # create the Pages deployment
+      id-token: write # prove the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
