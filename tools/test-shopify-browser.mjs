@@ -210,7 +210,7 @@ await run('angledair',base+'skate/?webgl=true&player=boneman&level=beach',async(
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.angledair=await checkShopifyAngledAir(page);
  // (each run's stance, heading and body turn in every tick are in the report file)
- const brief=Object.fromEntries(Object.entries(report.angledair).map(([name,run])=>[name,{drift:run.drift,takeoff:run.takeoff,stanceKept:run.stanceKept,jump:run.jump,sharpest:run.sharpest,carried:run.carried}]));
+ const brief=Object.fromEntries(Object.entries(report.angledair).map(([name,run])=>[name,{drift:run.drift,takeoff:run.takeoff,stanceKept:run.stanceKept,jump:run.jump,sharpest:run.sharpest,skeleton:run.skeleton,carried:run.carried}]));
  console.log('A vert air taken at an angle lands him facing the way he rides away, his stance kept, and nothing turns him on the wall',JSON.stringify(brief));
 });
 

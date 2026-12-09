@@ -292,10 +292,13 @@ export async function checkShopifyAirTurn(page) {
  * and coming round again all the way down.)
  * Recorded from the last tick of the air to 20 ticks after the landing: his
  * stance, his heading, and the angle the drawn body's forward axis turns in
- * each tick. The turn is judged while he rides the wall he landed on: where
- * the ramp runs out into the floor the riding pose hands the side-on quarter
- * turn from the body to the skeleton, 9 to 13 degrees a tick of this axis
- * after a square landing as well, which is no part of the landing.
+ * each tick. That axis is judged while he rides the wall he landed on: where
+ * the ramp runs out into the floor the riding pose hands a quarter turn from
+ * the body group to the skeleton, up to 23 degrees a tick of this axis after
+ * a square landing as well (and before this fix), which is no part of the
+ * landing and turns nothing he is drawn with. So the drawn skeleton is
+ * recorded beside it, by the line through his shoulders, and judged over all
+ * 20 ticks, the run out onto the floor included.
  * The take-off is judged over the first five ticks of an air that drifts. (A
  * square launch's first tick is still the hang's own: seating him off the wall
  * reads as travel and turns him 41 degrees, as it did. The measured approach
@@ -311,6 +314,9 @@ export async function checkShopifyAngledAir(page) {
     const {n, p, R, host, tick, ride} = window.__rig;
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), deg = r => +(r * 180 / Math.PI).toFixed(1);
     const facing = new p.pos.constructor(), was = new p.pos.constructor();
+    // (the drawn skeleton's shoulder joints, and the line through them)
+    const shoulders = [p.armL, p.armR], across = new p.pos.constructor(), acrossWas = new p.pos.constructor(), joint = new p.pos.constructor();
+    if (!shoulders.every(bone => bone?.isBone)) throw new Error('the rider has no shoulder bones to read');
     const fly = ({skew, from}) => {
       // Up the wall is against `inward`; the approach is that turned by the skew, a positive one carrying him up the coping.
       const c = Math.cos(skew * Math.PI / 180), s = Math.sin(skew * Math.PI / 180);
@@ -328,10 +334,12 @@ export async function checkShopifyAngledAir(page) {
         // The drawn body's forward axis, in the world.
         p.group.updateMatrixWorld(true);
         facing.setFromMatrixColumn(p.bodyGroup.matrixWorld, 2).normalize();
-        const turn = measured ? facing.angleTo(was) : 0; measured = true; was.copy(facing);
+        const turn = measured ? facing.angleTo(was) : 0; was.copy(facing);
+        shoulders[0].getWorldPosition(across).sub(shoulders[1].getWorldPosition(joint)).normalize();
+        const skeleton = measured ? across.angleTo(acrossWas) : 0; measured = true; acrossWas.copy(across);
         if (!aired) continue;
         if (p.grounded && landed < 0) landed = rows.length;
-        rows.push({stance: p.stance, yaw: p.visualYaw, turn, grounded: p.grounded, bail: p.isBailing,
+        rows.push({stance: p.stance, yaw: p.visualYaw, turn, skeleton, grounded: p.grounded, bail: p.isBailing,
           wall: p.grounded && (p.groundHit?.normal.y ?? 1) < .97, at: (p.pos.x * R - W.x) * W.along[0] + (p.pos.z * R - W.z) * W.along[1]});
       }
       if (landed < 1 || rows.length < landed + 21) return {skew, from, aired, landed: false};
@@ -344,6 +352,8 @@ export async function checkShopifyAngledAir(page) {
         jump: deg(Math.abs(wrap(after[0].yaw - span[0].yaw))),
         // (degrees: the most his drawn body turns in a tick on the wall he landed on, the landing's tick included; and the ticks he rides it for)
         sharpest: Math.max(0, ...onWall.map(r => deg(r.turn))), onWall: onWall.length,
+        // (degrees: what the line through his drawn shoulders turns in each of those 20 ticks, and the most of them)
+        shoulders: after.map(r => deg(r.skeleton)), skeleton: Math.max(...after.map(r => deg(r.skeleton))),
         // (degrees: the most it turns in a tick over the first five ticks of the air, and in any tick of the air)
         takeoff: Math.max(...rows.slice(0, 5).map(r => deg(r.turn))), air: Math.max(...rows.slice(0, landed).map(r => deg(r.turn))),
         // (park m/s up the coping over his first five ticks down the wall: what he lands carrying of the drift)
@@ -360,6 +370,7 @@ export async function checkShopifyAngledAir(page) {
       assert.ok(run.takeoff < 10, 'the turn starts from the heading he climbed with: nothing turns him as he leaves the lip: ' + text);
     assert.ok(run.stanceKept && run.jump < 5, 'nothing relabels the landing: his stance and his heading are kept across touchdown: ' + text);
     assert.ok(run.sharpest < 10, 'nothing turns him on the wall after it: his drawn body turns less than 10 degrees in any tick: ' + text);
+    assert.ok(run.skeleton < 10, 'nor on out onto the floor: his drawn skeleton turns less than 10 degrees in any of the 20 ticks: ' + text);
     assert.ok(Math.abs(run.carried - run.drift) < Math.max(.6, Math.abs(run.drift) * .5),
       'he rides away down the wall with the drift he landed with, not along the coping: ' + text);
     assert.ok(run.rode && run.board && !run.bail, 'he lands clean and rides away: ' + text);
