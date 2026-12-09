@@ -677,7 +677,9 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
         });
       }
       if (!sampleAt) return;
-      const audioTime = voice.currentTime;
+      // A touch browser can delay media metadata until the first Play gesture.
+      // The review slider still poses all three actors at its exact frame.
+      const audioTime = voice.paused && faceControls ? faceControls.pausedTime : voice.currentTime;
       if (voice.paused || voice.ended) {
         // Paused or scrubbed playback samples exact voice.currentTime deterministically.
         playhead = audioTime;

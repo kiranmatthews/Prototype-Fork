@@ -22,16 +22,26 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
     panel.append(b);
     return b;
   };
+  let scrubTime: number | null = null;
+  const seekAudio = () => {
+    if (scrubTime !== null && voice.readyState >= HTMLMediaElement.HAVE_METADATA) voice.currentTime = scrubTime;
+  };
+  const restart = () => { scrubTime = null; replay(); };
   const toggle = button('Play', () => {
-    if (voice.ended) replay();
+    if (voice.ended) restart();
     else if (voice.paused) play();
     else voice.pause();
   });
-  button('Replay', replay);
+  button('Replay', restart);
   const scrub = document.createElement('input');
   scrub.type = 'range'; scrub.min = '0'; scrub.max = String(duration); scrub.step = '0.001'; scrub.value = '0';
   scrub.setAttribute('aria-label', 'Dialogue time');
-  scrub.oninput = () => { voice.pause(); voice.currentTime = Number(scrub.value); refresh(); };
+  scrub.oninput = () => {
+    voice.pause();
+    scrubTime = scrub.valueAsNumber;
+    seekAudio();
+    refresh();
+  };
   panel.append(scrub);
   const clock = document.createElement('output');
   clock.className = 'storm-face-time'; panel.append(clock);
@@ -47,12 +57,16 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
   root.append(panel);
   const projected = new Vector3();
   const updatePlay = () => { toggle.textContent = voice.paused || voice.ended ? 'Play' : 'Pause'; };
+  const resume = () => { scrubTime = null; };
+  voice.addEventListener('loadedmetadata', seekAudio);
+  voice.addEventListener('playing', resume);
   voice.addEventListener('play', updatePlay);
   voice.addEventListener('pause', updatePlay);
   voice.addEventListener('ended', updatePlay);
   window.addEventListener('resize', refresh);
   return {
     get yaw() { return MathUtils.degToRad(angles[angle].yaw); },
+    get pausedTime() { return scrubTime ?? voice.currentTime; },
     update(time: number, anchors: ReadonlyMap<string, Vector3>, camera: PerspectiveCamera, headHeight: number) {
       for (const {anchor, label} of labels) {
         const position = anchors.get(anchor);
@@ -66,6 +80,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
     },
     dispose() {
       window.removeEventListener('resize', refresh);
+      voice.removeEventListener('loadedmetadata', seekAudio); voice.removeEventListener('playing', resume);
       voice.removeEventListener('play', updatePlay); voice.removeEventListener('pause', updatePlay);
       voice.removeEventListener('ended', updatePlay);
     },
