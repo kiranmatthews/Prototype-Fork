@@ -16990,7 +16990,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 ### 2026-12-09 — Six failing regression tests: four stale, two game bugs, and kite reports written only when asked
 
 - **Brief.** Six regression tests fail on an untouched checkout of `main`, identically at `fa6e0232`: `test-character-animation-runtime`, `test-kite-controls` and `test-trampoline-contact` (inside `npm run check:animation-d`), and `test-bare-spins`, `test-skate-indy-motion` and `test-skate-grind-posture`. For each, decide whether the test is stale or the game has a bug and fix whichever side is wrong, without weakening, skipping or deleting a test. Separately, four kite tests rewrite committed reports on every run: make the reports deterministic, or write them only when asked, after checking whether any page or tool reads them.
-- **Elapsed time.** ~1 h 30 min prompt-to-validated (`20:15–21:45 UTC`, including one context compaction, one production build and a frame-stepped MAX/native check of the packaged build); go-live is recorded below.
+- **Elapsed time.** ~1 h 45 min prompt-to-playable (`20:15–22:00 UTC`: validated 21:45, pushed 21:49, live 22:00; including one context compaction, two production builds and a frame-stepped MAX/native check of the packaged build).
 - **Verdicts.** Each failure was traced to the commit that moved it.
 
   | Test | Verdict | Moved by | Now |
@@ -17014,6 +17014,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
     - Two vert 180s, turning right and left: in the air the trick plate shows `SWITCH 180°` and `80 ×1` with the score still 0. Each banks 80 within 94 steps of the turn, into the run's live score.
     - Grind tapped 0.9 m above a raised rail with Up, Down and no direction, keys released on the step the tap is accepted: caught five steps later as a nose grind (HUD `NOSEGRIND 125 ×1`), a five-0 and a 50-50. A control case blanks the carried stick (what the catch read before the fix), and the Up tap comes down a 50-50.
     - 0 console or page errors, no failed requests.
+- **Published page.** Rebased onto the two-board litter limit; on the merged tree `npm run build`, `npm run check:release` (`3715 files, 996,336,699 / 1,000,000,000 bytes`), `test-bare-spins` and `test-skate-grind-posture` pass again. Pushed 21:49 UTC (`f62e2728`); the push's own run (48413369817) built 21:49–21:52 and deployed, live 22:00 UTC. The same script against the published page (`Codex/sol fork · build 12-09 21:50 UTC`, Chromium at MAX/native 1440×900): both vert 180s show `SWITCH 180°` and `80 ×1` in the air and bank 80 within 94 steps; the grind taps come down a nose grind, a five-0 and a 50-50, and the control a 50-50. 0 console or page errors, no failed requests.
 - **Left as it was.** `tools/test-school-default-transfers.mjs`, which no suite runs, runs out of memory here: the kernel kills it at about 13.7 GB, and with untouched `main`'s `src/player.ts` it passes 8 GB within a minute too; flagged separately. Under the kite a rail's side is still fatal, with no scrape grace (a wall's is 0.5 s). Coastal Street Run, the only kite course, has no rail he can reach from the side.
 
 ### 2026-12-09 — Shopify Skate: an angled vert air lands facing the way he rides, his stance kept
