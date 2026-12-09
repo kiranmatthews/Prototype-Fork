@@ -2303,6 +2303,9 @@ export class Player {
   private snapEase = 1; // 0 -> 1 over railSnapEase seconds after a grind starts
   private naturalGrindRail: Rail | null = null;
   private naturalGrindGrace = 0; // preserve an accepted tap until its natural landing
+  // ...and the grind trick chosen with it: the stick as the request was made, so a tapped
+  // direction released before the board reaches the rail still picks its grind
+  private readonly naturalGrindStick = { moveX: 0, moveY: 0 };
   private readonly naturalGrindVelocity = new THREE.Vector3();
   private readonly naturalGrindEnd = new THREE.Vector3();
   private prevPos = new THREE.Vector3(); // for travel-direction facing
@@ -3020,7 +3023,8 @@ export class Player {
       // like a flip preview. It also owns the clock's final-combo extension.
       const halves = Math.floor((Math.abs(this.grabSpinAngle) +
         THREE.MathUtils.degToRad(TUNING.spinTolerance)) / Math.PI);
-      const minimum = this.pipeHang ? CONST.vertSpinMin : 1;
+      // (the landing's own rule, below: a skate park pays from the first player-controlled 180)
+      const minimum = this.pipeHang && !this.runLevel?.skatepark ? CONST.vertSpinMin : 1;
       if (!this.airFromSkate || this.slamActive || this.wallriding ||
           this.airGrabShown || this.specialGrabLanding || halves < minimum) return null;
       let switchLanding = halves % 2 !== 0;
@@ -11685,10 +11689,11 @@ export class Player {
           this.speed = THREE.MathUtils.clamp(this.speed, -cap, cap);
           landedTrick = true;
         }
-        // Park auto-turn is separate from grabSpinAngle: these are earned
-        // player rotations, so the first 180 pays even in vert. Legacy
-        // non-park pipes retain their authored minimum.
-        if (!completedSpecialGrab && halves >= (wasPipeHang ? CONST.vertSpinMin : 1)) {
+        // A vert air's own turn back down the wall is not in grabSpinAngle (a
+        // hang starts un-spun), so these are earned player rotations: in a
+        // skate park the first 180 pays even in vert (TRICK_SYSTEM_AUDIT.md).
+        // Legacy non-park pipes retain their authored minimum.
+        if (!completedSpecialGrab && halves >= (wasPipeHang && !this.runLevel?.skatepark ? CONST.vertSpinMin : 1)) {
           const deg = halves * 180;
           const spinBase = Math.round(halves * CONST.ptsSpin * (sketchy ? 0.5 : 1));
           const spinName = `${sketchy ? 'Sketchy ' : ''}${isSwitch ? 'Switch ' : ''}${deg}°`;
@@ -15365,8 +15370,11 @@ export class Player {
     if (time === null || time <= 1e-7) return false;
     // A tap already accepted by the normal capture rules must survive the
     // frames we deliberately leave airborne. It only arms this same rail.
-    if (this.naturalGrindRail !== rail || this.rawInput.grindPressed || this.rawInput.grindHeld)
+    if (this.naturalGrindRail !== rail || this.rawInput.grindPressed || this.rawInput.grindHeld) {
       this.naturalGrindGrace = time + 2 * CONST.fixedStep;
+      this.naturalGrindStick.moveX = this.rawInput.moveX;
+      this.naturalGrindStick.moveY = this.rawInput.moveY;
+    }
     this.naturalGrindRail = rail;
     return true;
   }
@@ -15523,8 +15531,7 @@ export class Player {
     return Math.abs(alignment) > 0.1 ? side * Math.sign(alignment) : side;
   }
 
-  private pickGrindStyle(overTop: boolean): void {
-    const rIn = this.rawInput;
+  private pickGrindStyle(overTop: boolean, rIn: { readonly moveX: number; readonly moveY: number } = this.rawInput): void {
     const mxA = Math.abs(rIn.moveX) > 0.4;
     if (rIn.moveY > 0.4) this.grindStyle = mxA ? 'crook' : 'nose';
     else if (rIn.moveY < -0.4)
@@ -15538,6 +15545,11 @@ export class Player {
 
   private enterGrind(rail: Rail, sample: RailSample, level?: Level): void {
     this.clearTightropeState(true);
+    // A catch a natural landing completes once Grind is no longer pressed or held takes the
+    // trick chosen with the request it carried (deferNaturalGrind), not the stick at contact.
+    const carriedRequest = this.naturalGrindRail === rail && this.naturalGrindGrace > 0 &&
+      !this.rawInput.grindPressed && !this.rawInput.grindHeld;
+    const entryStick = carriedRequest ? { ...this.naturalGrindStick } : this.rawInput;
     this.naturalGrindRail = null; this.naturalGrindGrace = 0;
     this.sideOnCarryArmed = false; // a rail keeps the board
     if (this.manualing !== 0) this.endManual();
@@ -15635,13 +15647,13 @@ export class Player {
     // caught it moving AWAY from the line = you crossed over it = lipslide
     const overTop = sideNow * crossVel > 0.01;
     this.grindApproachSide = Math.sign(sideNow * this.grindDir) || -Math.sign(crossVel * this.grindDir) || this.stance;
-    this.pickGrindStyle(overTop);
+    this.pickGrindStyle(overTop, entryStick);
     const entrySpecial = this.pendingSpecialGrind;
     this.specialGrind = entrySpecial;
     if (entrySpecial) {
       this.pendingSpecialGrind = null;
       this.grindStyle = 'board';
-      this.grindYawDir = this.rawInput.moveX >= 0 ? 1 : -1;
+      this.grindYawDir = entryStick.moveX >= 0 ? 1 : -1;
       this.grindCrossDir = this.resolveCrossGrindDirection(this.grindYawDir);
       this.confirmSpecial(entrySpecial);
     }
