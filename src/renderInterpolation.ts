@@ -58,6 +58,7 @@ export class RenderInterpolator {
   private snapPending = true;
   private ready = false;
   private presentationApplied = false;
+  private readonly held = new Set<THREE.Object3D>();
 
   get hasPose(): boolean {
     return this.ready;
@@ -87,6 +88,18 @@ export class RenderInterpolator {
     }
   }
 
+  /**
+   * Name objects the step being simulated writes another way round under an
+   * unchanged picture: a root turned half about, with what it carries turned
+   * back under it. Those are two half turns that cancel only at the steps
+   * themselves. Drawn part-way, each goes round its own way and the picture
+   * between the two steps is neither of them. The next capture holds the
+   * named objects where that step has them, and they are drawn from there.
+   */
+  hold(objects: Iterable<THREE.Object3D>): void {
+    for (const object of objects) this.held.add(object);
+  }
+
   /** Discard history at a semantic teleport/pause boundary. */
   snap(): void {
     // A DOM/input callback can request a respawn between RAFs. Fail safe even
@@ -94,6 +107,7 @@ export class RenderInterpolator {
     this.restore();
     this.tracks.clear();
     this.seen.clear();
+    this.held.clear();
     this.snapPending = true;
     this.ready = false;
   }
@@ -173,8 +187,9 @@ export class RenderInterpolator {
       }
       // Visibility is intentionally discrete. Collapse transform history on a
       // hide/show edge so a reused pooled object cannot reappear at the stale
-      // place it occupied before it was hidden.
-      if (track.visible !== object.visible) {
+      // place it occupied before it was hidden. An object held for this step
+      // (see hold) has no motion to draw across it either.
+      if (track.visible !== object.visible || this.held.has(object)) {
         track.previousPosition.copy(object.position);
         track.currentPosition.copy(object.position);
         track.previousQuaternion.copy(object.quaternion);
@@ -229,6 +244,7 @@ export class RenderInterpolator {
     for (const object of this.tracks.keys()) {
       if (!this.seen.has(object)) this.tracks.delete(object);
     }
+    this.held.clear();
     this.snapPending = false;
     this.ready = true;
   }

@@ -1,0 +1,213 @@
+// A stick-spun ollie, frame by frame. The half turn that flips his stance must
+// not cut to another pose as the spin starts, whip his head or whirl the deck
+// as he lands, or come down any rougher than the same ollie without the spin;
+// and the rail it may come down on instead must take him without a cut either.
+// Nor may a frame drawn between two of those steps show him anywhere but between them.
+//   --observe  the measurements behind the summary line
+//   --trace    every frame of every run
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {gunzipSync} from 'node:zlib';
+import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
+
+const bank=async name=>JSON.parse(gunzipSync(await readFile(new URL(`../public/motion-study/${name}/motion.json.gz`,import.meta.url))));
+const [skate,jak]=await Promise.all([bank('skate'),bank('jak')]);
+const observe=process.argv.includes('--observe'),trace=process.argv.includes('--trace');
+// A lane of open floor, and beside it one with a rail to come down on.
+const RAIL_LANE=40;
+await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
+  const {PlayableSkateMotion}=await server.ssrLoadModule('/src/skateReferenceLab/playableMotion.ts');
+  const {RigBinding,createPlayerStarterAnimationSuite}=await server.ssrLoadModule('/src/animation/index.ts');
+  const {createJakDirectSuite,JAK_DIRECT_PHYSICS}=await server.ssrLoadModule('/tools/jak-direct-motion.ts');
+  const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  // The game's rider (the motion library over the controller) and the controller's own pose beside it.
+  const players=[new Player(scene),new Player(scene)],[p,native]=players;
+  const runtimes=players.map((player,i)=>{
+    const binding=RigBinding.fromSculptRuntime(player.animationRig.root),base=createPlayerStarterAnimationSuite(binding.definition);
+    return createCharacterAnimationRuntime(player,i===0?createJakDirectSuite(base,binding.definition,jak):base);
+  });
+  p.onFootJumpStudy={...JAK_DIRECT_PHYSICS,flip:true};
+  const source=new PlayableSkateMotion(p,skate,{continuousTransitions:true});
+  const deg=THREE.MathUtils.radToDeg,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),yaw=v=>Math.atan2(v.x,v.z);
+  const joint=(player,id)=>player.animationRig.jointsById.get(id).node;
+  const column=(node,at)=>new THREE.Vector3().fromArray(node.matrixWorld.elements,at).normalize();
+  // A joint's facing and its up, off the drawn matrix (the scaled rig shears a decomposed turn).
+  const axes=node=>[column(node,8),column(node,4)];
+  const turned=(a,b)=>deg(Math.max(a[0].angleTo(b[0]),a[1].angleTo(b[1])));
+  const sample=player=>{
+    player.group.updateMatrixWorld(true);
+    const travel=yaw(player.axisF)+(player.speed<0?Math.PI:0),deck=player.boardG;
+    const nose=column(deck,8),deckAt=deck.getWorldPosition(new THREE.Vector3());
+    return {head:axes(joint(player,'head')),hips:axes(joint(player,'hips')),nose,
+      headAt:joint(player,'head').getWorldPosition(new THREE.Vector3()).sub(player.pos),
+      gaze:deg(wrap(yaw(column(player.riderG.getObjectByName('socket-look'),8))-travel)),
+      noseYaw:deg(wrap(yaw(nose)-travel)),
+      // How high each ankle stands off the deck's own plane.
+      feet:['ankleLeft','ankleRight'].map(id=>joint(player,id).getWorldPosition(new THREE.Vector3()).sub(deckAt).dot(column(deck,4))),
+      lead:joint(player,'ankleRight').getWorldPosition(new THREE.Vector3()).sub(joint(player,'ankleLeft').getWorldPosition(new THREE.Vector3())).dot(player.axisF)};
+  };
+  // What is drawn between two steps is each joint part-way from the one to the other. It must lie
+  // between them: no further round from either than they are from each other.
+  const drawnBetween=(player,before,after)=>{
+    let excess=0;
+    for(const alpha of [.25,.5,.75]){
+      player.applyRenderInterpolation(alpha);const mid=sample(player);player.restoreRenderPose();
+      for(const key of ['head','hips'])excess=Math.max(excess,Math.max(turned(mid[key],before[key]),turned(mid[key],after[key]))-turned(after[key],before[key]));
+      excess=Math.max(excess,deg(Math.max(mid.nose.angleTo(before.nose),mid.nose.angleTo(after.nose))-after.nose.angleTo(before.nose)));
+    }
+    return excess;
+  };
+  let between=0;
+  /** One ollie off the flat. `stick(airFrame, spun)` is the stick while he is in
+   * the air; `rail` has him reach for the rail beside the open lane; `lift`
+   * adds height, for a turn a flat ollie has no time for. */
+  const fly=({stance,stick=()=>0,deckYaw=0,rail=false,lift=0})=>{
+    source.setActive(false);
+    players.forEach((player,i)=>{
+      player.enterLevel('spin-flow');player.respawn(level,true,true,{position:new THREE.Vector3(rail?RAIL_LANE:0,.02,0),heading:new THREE.Vector3(0,0,-1)});runtimes[i].restart();
+      player.freeSkate=player.airFromSkate=true;player.skateMountT=-1;player.sidePose=player.deckPose=player.skatePose=1;
+      player.stance=stance;player.deckYawOffset=deckYaw;player.state='ride';player.grounded=true;player.speed=12;player.camDir.set(0,0,-1);
+    });
+    source.setActive(true);
+    const input=makeInput(),frames=[];
+    let air=-1,landed=-1,caught=-1,previous=null;
+    const step=()=>{
+      for(const player of players){player.rawInput=input;player.step(CONST.fixedStep,input,level);player.commitRenderStep(level);}
+      level.update(CONST.fixedStep);input.consumeEdges();
+      assert.ok(p.pos.distanceTo(native.pos)<1e-8&&p.state===native.state&&p.stance===native.stance&&p.deckYawOffset===native.deckYawOffset,'presentation changed gameplay');
+    };
+    for(let f=0;f<120;f++)step();
+    input.jumpHeld=true;input.jumpPressed=true;for(let f=0;f<18;f++)step();
+    input.jumpHeld=false;input.jumpReleased=true;
+    for(let f=0;f<320;f++){
+      const airborne=p.state==='air'&&!p.grounded,airFrame=air<0?0:frames.length-air;
+      input.moveX=airborne?stick(airFrame,Math.abs(p.grabSpinAngle)):0;
+      const reach=rail&&airborne&&airFrame>=16;
+      input.grindPressed=reach&&!input.grindHeld;input.grindHeld=reach||p.state==='grind';
+      step();
+      if(air<0&&p.state==='air'&&!p.grounded){air=frames.length;if(lift)for(const player of players)player.vVel+=lift;}
+      if(air>=0&&landed<0&&p.grounded)landed=frames.length;
+      if(caught<0&&p.state==='grind')caught=frames.length;
+      const s=[sample(p),sample(native)],[lib,own]=s,d=source.diagnostics;
+      frames.push({drawn:previous?drawnBetween(p,previous[0],lib):0,nativeDrawn:previous?drawnBetween(native,previous[1],own):0,spin:p.grabSpinAngle,owner:d.nativeOwner,across:d.across,gaze:lib.gaze,noseYaw:lib.noseYaw,feet:lib.feet,lead:[lib.lead,own.lead],
+        // (their decks may tip differently; it is the way each points that must agree)
+        noseAgreement:Math.cos(yaw(lib.nose)-yaw(own.nose)),
+        head:previous?turned(lib.head,previous[0].head):0,hips:previous?turned(lib.hips,previous[0].hips):0,
+        headStep:previous?lib.headAt.distanceTo(previous[0].headAt):0,nose:previous?deg(lib.nose.angleTo(previous[0].nose)):0,
+        nativeHead:previous?turned(own.head,previous[1].head):0,nativeNose:previous?deg(own.nose.angleTo(previous[1].nose)):0});
+      previous=s;
+      if(Math.max(landed,caught)>=0&&frames.length-Math.max(landed,caught)>40)break;
+    }
+    assert.ok(air>=0&&(rail?caught:landed)>air,rail?'the ollie did not come down on the rail':'the ollie did not leave the ground and come back');
+    assert.equal(p.isBailing,false,'he bailed');
+    // A flipped stance writes the same rider under a root turned half round: the frame drawn between
+    // the last step of the air and the first of the landing had him or his deck part-way about.
+    for(const [key,whose] of [['drawn','he'],['nativeDrawn','the controller\'s own pose']]){
+      const worst=frames.reduce((a,b)=>a[key]>b[key]?a:b),at=frames.indexOf(worst);
+      assert.ok(worst[key]<1,`stance ${stance}${rail?', rail':''}: ${whose} was drawn ${worst[key].toFixed(1)} deg outside the two steps it lay between (frame ${at}, air ${air}, ${rail?`caught ${caught}`:`landed ${landed}`})`);
+      between=Math.max(between,worst[key]);
+    }
+    const run={frames,air,landed,caught,stance:p.stance,deckYaw:p.deckYawOffset,style:p.grindStyle};
+    if(trace)console.log(`stance ${stance}${rail?', rail':''}: air ${air}, ${rail?`caught ${caught} (${run.style})`:`landed ${landed}`}\n`+frames.slice(air,(rail?caught:landed)+14).map((f,i)=>
+      `${String(air+i).padStart(3)} spin ${f.spin.toFixed(2)} across ${f.across.toFixed(3)} owner ${f.owner} | gaze ${f.gaze.toFixed(1)} nose ${f.noseYaw.toFixed(1)} | head ${f.head.toFixed(1)} hips ${f.hips.toFixed(1)} step ${f.headStep.toFixed(3)} deck ${f.nose.toFixed(1)} drawn ${f.drawn.toFixed(2)} native ${f.nativeDrawn.toFixed(2)} | feet ${f.feet.map(v=>v.toFixed(3)).join(' ')}`).join('\n'));
+    return run;
+  };
+  const peak=(frames,key,from,to)=>Math.max(...frames.slice(from,to).map(frame=>frame[key]));
+  const halfTurn=direction=>(airFrame,spun)=>spun<Math.PI-.02?direction:0;
+  const results=[],rails=[];
+  for(const stance of [-1,1]){
+    const plain=fly({stance});
+    assert.equal(plain.stance,stance);assert.equal(plain.deckYaw,0);
+    const settle=[plain.landed,plain.landed+14];
+    const standing=plain.frames.slice(plain.air,plain.landed+14).flatMap(frame=>frame.feet),low=Math.min(...standing),high=Math.max(...standing);
+    for(const direction of [-1,1]){
+      const run=fly({stance,stick:halfTurn(direction)}),{frames,air,landed}=run,label=`stance ${stance}, stick ${direction}`;
+      const first=frames.findIndex(frame=>frame.spin!==0),open=Math.sign(frames[first].spin)===-stance;
+      // The controller: a landed half turn is switch, on a deck that stays turned under him.
+      assert.equal(run.stance,-stance,`${label}: the half turn did not land switch`);
+      assert.ok(Math.cos(run.deckYaw)<-.999,`${label}: the deck was put back the other way round at the landing`);
+      // The library keeps the pose the whole way: no other owner is cut to for the spin.
+      assert.ok(frames.slice(air+1,landed+14).every(frame=>frame.owner===null),`${label}: the spin was handed to another pose`);
+      assert.ok(frames[first].headStep<.08&&frames[first].head<6,
+        `${label}: cut to another pose as the spin began (${frames[first].headStep.toFixed(3)} m, ${frames[first].head.toFixed(1)} deg)`);
+      // He is across to his landing stance by the half turn...
+      assert.ok(frames[landed-1].across>.999,`${label}: not yet in his landing stance at touchdown`);
+      // ...so touching down changes nothing, and what follows is the plain ollie's own landing.
+      for(const key of ['head','hips','nose'])
+        assert.ok(frames[landed][key]<1,`${label}: ${key} jumped ${frames[landed][key].toFixed(2)} deg in the touchdown frame`);
+      for(const key of ['head','hips','headStep']){
+        const mine=peak(frames,key,landed,landed+14),usual=peak(plain.frames,key,...settle);
+        assert.ok(mine<usual*1.1+.01,`${label}: ${key} comes down rougher than a plain ollie (${mine.toFixed(3)} against ${usual.toFixed(3)})`);
+      }
+      // Through the air his head comes round with the turn (the long way, turning blind)...
+      const headPeak=peak(frames,'head',air,landed);
+      assert.ok(headPeak<(open?12:21),`${label}: head whipped ${headPeak.toFixed(1)} deg in a frame`);
+      // ...and lands looking where his new stance looks: the plain ollie's look, mirrored.
+      const mirrored=deg(wrap(THREE.MathUtils.degToRad(frames[landed].gaze+plain.frames[plain.landed].gaze)));
+      assert.ok(Math.abs(mirrored)<3,`${label}: landed looking ${mirrored.toFixed(1)} deg off his new stance's line`);
+      // The deck goes round with him and stays there, pointing where the controller's own has it,
+      const deckPeak=peak(frames,'nose',air,landed+30);
+      assert.ok(deckPeak<18,`${label}: the deck whirled ${deckPeak.toFixed(1)} deg in a frame`);
+      assert.ok(Math.abs(frames[landed+30].noseYaw)>170,`${label}: the deck did not stay turned`);
+      assert.ok(frames.every(frame=>frame.noseAgreement>.8),`${label}: the deck turned around under the rider`);
+      // his feet no further off it, or into it, than a plain ollie has them,
+      const feet=frames.slice(air,landed+14).flatMap(frame=>frame.feet);
+      assert.ok(Math.min(...feet)>low-.03&&Math.max(...feet)<high+.03,
+        `${label}: feet left the deck (${Math.min(...feet).toFixed(3)}..${Math.max(...feet).toFixed(3)} m over it, against ${low.toFixed(3)}..${high.toFixed(3)})`);
+      // and the same foot leading as the controller's pose has.
+      for(const at of [air,landed+20])assert.ok(frames[at].lead[0]*frames[at].lead[1]>0,`${label}: lead foot inverted`);
+      // The controller's own pose (grabs, flips, the other schemes) lands the same turn without a whip either.
+      assert.ok(frames[landed].nativeHead<6,`${label}: native head whipped ${frames[landed].nativeHead.toFixed(1)} deg at touchdown`);
+      assert.ok(peak(frames,'nativeNose',air,landed+10)<12,`${label}: native deck flipped at touchdown`);
+      results.push({stance,direction,side:open?'open':'blind',firstSpinHead:+frames[first].head.toFixed(2),firstSpinStep:+frames[first].headStep.toFixed(3),
+        airHeadPeak:+headPeak.toFixed(2),touchdownHead:+frames[landed].head.toFixed(3),landingHeadPeak:+peak(frames,'head',landed,landed+14).toFixed(2),
+        plainLandingHeadPeak:+peak(plain.frames,'head',...settle).toFixed(2),deckPeak:+deckPeak.toFixed(2),nativeTouchdownHead:+frames[landed].nativeHead.toFixed(2)});
+    }
+    // The stick let go early: the spin runs on to the half turn by itself, faster, and lands the same.
+    // Begun late, with the take-off's own blend done: he is turned from the frame it starts, and lands the same.
+    for(const [name,stick] of [['flicked',f=>f<12?1:0],['late',(f,spun)=>f>=8&&spun<Math.PI-.02?1:0]]){
+      const {frames,air,landed,stance:after}=fly({stance,stick});
+      assert.equal(after,-stance,`${name} half turn did not land switch`);
+      assert.ok(frames.slice(air+1,landed+14).every(frame=>frame.owner===null),`${name} half turn was handed to another pose`);
+      for(const key of ['head','hips','nose'])assert.ok(frames[landed][key]<1.5,`${name} half turn: ${key} jumped ${frames[landed][key].toFixed(2)} deg at touchdown`);
+      assert.ok(peak(frames,'head',air,landed)<21&&peak(frames,'nose',air,landed)<20,`${name} half turn whipped in the air`);
+    }
+    // A full turn brings him back to his own stance, his deck as it was.
+    for(const deckYaw of [0,Math.PI]){
+      const full=fly({stance,stick:(f,spun)=>spun<Math.PI*2-.02?1:0,deckYaw,lift:4.5}),{frames,landed}=full;
+      assert.equal(full.stance,stance,'a full turn changed his stance');
+      assert.ok(Math.abs(Math.cos(full.deckYaw)-Math.cos(deckYaw))<1e-9,'a full turn turned his deck');
+      assert.ok(frames.some(frame=>frame.across>.999),'a full turn never passed through his other stance');
+      assert.ok(frames[landed-1].across<.01,'a full turn did not bring him back to his own stance');
+      assert.ok(frames[landed].head<1&&frames[landed].nose<1,'a full turn jumped at touchdown');
+      assert.ok(frames.every(frame=>frame.noseAgreement>.8),'the deck turned around under a full turn');
+    }
+    // Down on a rail instead. Straight on to it, turned or not, he is taken as he
+    // comes: no cut to the grind's pose, and the deck left the way round it was.
+    for(const direction of [0,-1,1]){
+      const {frames,caught,stance:after,deckYaw,style}=fly({stance,stick:direction?halfTurn(direction):undefined,rail:true}),label=`stance ${stance}, stick ${direction}, rail`;
+      assert.equal(style,'normal',`${label}: not the plain grind this case is about`);
+      assert.equal(after,direction?-stance:stance,`${label}: wrong stance on the rail`);
+      assert.ok(direction?Math.cos(deckYaw)<-.999:deckYaw===0,`${label}: the deck was turned round under him on the catch`);
+      assert.ok(frames[caught].head<8&&frames[caught].headStep<.1,`${label}: cut to the grind's pose (${frames[caught].head.toFixed(1)} deg, ${frames[caught].headStep.toFixed(3)} m)`);
+      const head=peak(frames,'head',caught,caught+14),hips=peak(frames,'hips',caught,caught+14),deck=peak(frames,'nose',caught,caught+14);
+      assert.ok(head<18&&hips<8&&deck<3,`${label}: head ${head.toFixed(1)}, hips ${hips.toFixed(1)}, deck ${deck.toFixed(1)} deg in a frame as he was taken`);
+      rails.push({stance,direction,catchHead:+frames[caught].head.toFixed(2),head:+head.toFixed(2),hips:+hips.toFixed(2),deck:+deck.toFixed(2)});
+    }
+    // Reaching across it for a slide part-way through the turn, the rail has to bring him round
+    // a long way. He is brought round: never thrown the other way about in a frame.
+    for(const direction of [-1,1])for(const from of [15,11]){
+      const {frames,caught,style}=fly({stance,stick:f=>f>=from?direction:0,rail:true}),label=`stance ${stance}, stick ${direction} from ${from}, rail`;
+      assert.ok(style==='board'||style==='lip',`${label}: not the slide this case is about (${style})`);
+      assert.ok(frames[caught].head<14&&frames[caught].hips<14&&frames[caught].nose<14,`${label}: thrown round on the catch`);
+      const head=peak(frames,'head',caught,caught+14),hips=peak(frames,'hips',caught,caught+14),deck=peak(frames,'nose',caught,caught+14);
+      assert.ok(head<60&&hips<45&&deck<45,`${label}: head ${head.toFixed(1)}, hips ${hips.toFixed(1)}, deck ${deck.toFixed(1)} deg in a frame as he was brought round`);
+      rails.push({stance,direction,from,style,catchHead:+frames[caught].head.toFixed(2),head:+head.toFixed(2),hips:+hips.toFixed(2),deck:+deck.toFixed(2)});
+    }
+  }
+  source.dispose();runtimes.forEach(r=>r.dispose());
+  if(observe)console.log(JSON.stringify({results,rails},null,2));
+  const most=(rows,key)=>Math.max(...rows.map(row=>row[key]));
+  console.log(`PASS ${results.length} landed half turns (both stances, both ways), 4 flicked or late, 4 full turns: no cut as the spin starts (head <= ${most(results,'firstSpinHead')} deg, ${most(results,'firstSpinStep')} m), head <= ${most(results,'airHeadPeak')} deg/step through the air, touchdown <= ${most(results,'touchdownHead')} deg, landing no rougher than a plain ollie, deck <= ${most(results,'deckPeak')} deg/step and left turned, native touchdown <= ${most(results,'nativeTouchdownHead')} deg. ${rails.length} rail catches: head <= ${most(rails.filter(r=>!r.style),'catchHead')} deg on the catch of a plain grind, deck <= ${most(rails.filter(r=>!r.style),'deck')} deg/step; slides brought round at hips <= ${most(rails.filter(r=>r.style),'hips')} deg/step. Every frame drawn between two steps lies between them (within ${between.toFixed(2)} deg).`);
+},{levelEntry:{id:'spin-flow',name:'Spin continuity',data:{v:1,name:'Spin continuity',spawn:[0,.02,0],killY:-30,
+  components:[{t:'platform',p:[0,-.5,0],s:[400,1,2000],edgeGrinding:false},{t:'rail',p:[RAIL_LANE,.8,-50],len:40,yaw:0},{t:'gate',p:[0,0,-900]}]}}});

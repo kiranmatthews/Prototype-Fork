@@ -4351,6 +4351,15 @@ export class Player {
     this.renderPosition.copy(this.pos);
   }
 
+  /**
+   * Joints the pose being authored writes another way round under the same
+   * picture (a flipped stance turns the rider's root half about and his hips
+   * and deck back under it): drawn where this step has them, not part-way.
+   */
+  holdRenderRewrite(objects: Iterable<THREE.Object3D>): void {
+    this.renderInterpolator.hold(objects);
+  }
+
   /** Freeze both endpoints at current without introducing resume latency. */
   collapseRenderInterpolation(): void {
     this.previousNetRenderOffset.copy(this.netRenderOffset);
@@ -11426,7 +11435,8 @@ export class Player {
       // going up forward and coming down IS riding away fakie. Flip the stance
       // and absorb the 180 into the facing yaw so the body pose is continuous:
       // no slow turn-around animation, no phantom "stance switch" beat.
-      if (wasPipeHang && this.axisF.x * preFx + this.axisF.z * preFz < -0.2) {
+      const fakieDropIn = wasPipeHang && this.axisF.x * preFx + this.axisF.z * preFz < -0.2;
+      if (fakieDropIn) {
         const oldStance = this.stance;
         this.stance = -this.stance as 1 | -1;
         this.visualYaw = wrapAngle(this.visualYaw + oldStance * Math.PI * this.sidePose);
@@ -11609,7 +11619,15 @@ export class Player {
         // actually held a rotation — the snap-on-release lands sub-90 spins at 0.)
         // A sketchy landing reads its stance off the NEAREST line instead.
         const isSwitch = spun && (sketchy ? devPi < dev0 : devPi <= tol);
-        if (isSwitch) this.stance = -this.stance as 1 | -1; // vert already resolved the actual board frame
+        if (isSwitch) {
+          this.stance = -this.stance as 1 | -1;
+          // The deck turned with him and stays turned: the end he popped off
+          // now trails, as it does after a revert. (Coming back down a wall
+          // the travel reversed under the deck as well, and the two half
+          // turns leave it leading again.) Without this the board was drawn
+          // the other way round from the frame he touched down.
+          if (!fakieDropIn) this.deckYawOffset = wrapAngle(this.deckYawOffset + Math.PI);
+        }
         if (sketchy) {
           // Kept it — barely. The wobble scrubs speed and shakes the body for
           // a beat; the spin below pays half. Riding away is the reward.
@@ -15542,7 +15560,11 @@ export class Player {
       const TAU = Math.PI * 2;
       const a2 = ((this.grabSpinAngle % TAU) + TAU) % TAU;
       const isSwitch = Math.abs(a2 - Math.PI) < Math.min(a2, TAU - a2);
-      if (isSwitch) this.stance = -this.stance as 1 | -1; // caught the rail riding fakie
+      if (isSwitch) {
+        this.stance = -this.stance as 1 | -1; // caught the rail riding fakie
+        // (and on a deck that came round with him: see the ground landing)
+        this.deckYawOffset = wrapAngle(this.deckYawOffset + Math.PI);
+      }
       const halves = Math.round(Math.abs(this.grabSpinAngle) / Math.PI);
       if (halves >= 1)
         this.score(halves * CONST.ptsSpin, `${isSwitch ? 'Switch ' : ''}${halves * 180}°`);
@@ -27969,6 +27991,15 @@ export class Player {
     // Shoulders open toward travel while the hips stay aligned with the
     // planted shoes. The head shares the remaining look over the shoulder.
     const maxCrossGrindHeadYaw = 1.45;
+    // Which shoulder he looks over. Riding, that is his lead shoulder. A spun
+    // board air brings it round with the turn: square to his chest at the
+    // quarter, over the other shoulder at the half, where the stance he
+    // lands in looks. So a landed 180 arrives already looking where it will,
+    // where his head used to whip across at touchdown. (A wall air has no
+    // line of travel to spot, and a spin under the kite is unwound before he
+    // lands: it never changes his stance.)
+    const lookSide = -this.stance * this.sidePose *
+      Math.cos(this.state === 'air' && !this.vertAir && !this.pipeHang && !this.kiteTowing ? this.grabSpinAngle : 0);
     if (this.upperG) {
       const fwS = 1 - this.sidePose;
       let stance =
@@ -27976,8 +28007,8 @@ export class Player {
           (this.state === 'grind' && this.grindStyle !== 'board' && this.grindStyle !== 'lip'
             ? 0.45 * this.stance
             : 0)) *
-          fwS -
-        0.35 * this.stance * this.sidePose;
+          fwS +
+        0.35 * lookSide;
       // The deck-aligned hips can face away from travel during a cross
       // grind. Share that look over the shoulder with the torso, rather than
       // pinning the neck at its limit while the eyes point across the rail.
@@ -28028,7 +28059,7 @@ export class Player {
       // line of travel (the body faces across the board; the eyes don't).
       // Idling, she glances around the scene slowly instead.
       const ordinaryHeadYaw =
-        -0.85 * this.stance * this.sidePose +
+        0.85 * lookSide +
         0.17 * Math.sin((this.runTime+this.idlePresentationOffset) * 0.55) * idleW;
       let grindTravelYaw = this.visualYaw;
       if (this.state === 'grind' && this.grindRail) {
