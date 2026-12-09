@@ -75,6 +75,18 @@ new discards. A successful bonus detour preserves the parent's pile, while a
 bonus death clears it on return. Unloading also clears the collection. Debris
 falling out of the playable world is removed below the kill plane.
 
+A level keeps at most two discarded boards (`MAX_LITTERED_BOARDS` in
+`src/skateboard/discarded.ts`). A third throw sends the oldest away: it fades
+out over 0.7 s and is then removed, wherever it lies and whether it is at rest
+or still tumbling. The two halves of a snapped board are one board, so they
+fade together, and two snapped boards (four halves) may stay. A board lost
+below the kill plane or cleared by a spin leaves its place free. A sleeping
+board is taken out of its shared batch to fade, in see-through copies of its
+own materials; the borrowed materials are never changed. A fading board keeps
+its physics, so it rides a moving platform to the end, but it no longer breaks
+or goes back to sleep, and a spin simply clears it. The copies are kept and
+reused by later fades, and disposed with the level.
+
 Spin attacks interact with awake and batched sleeping boards: an intact deck
 snaps into two bouncing pieces; an already snapped/folded piece poofs away.
 Fragments inherit the attacking gesture's token so one spin cannot both create

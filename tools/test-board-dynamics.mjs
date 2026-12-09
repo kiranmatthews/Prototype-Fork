@@ -144,7 +144,7 @@ try {
   const meshes=[floor];for(let i=0;i<600;i++){
     const mesh=new THREE.Mesh(floor.geometry);mesh.position.set(350+(i%30)*250,0,350+Math.floor(i/30)*250);mesh.updateMatrixWorld(true);meshes.push(mesh);
   }
-  const perf=new DiscardedBoards(()=>.9);let narrowPhase=0;const originals=meshes.map(m=>m.raycast);
+  const perf=new DiscardedBoards(()=>.9,Infinity);let narrowPhase=0;const originals=meshes.map(m=>m.raycast);
   meshes.forEach((m,i)=>m.raycast=function(...args){narrowPhase++;return originals[i].apply(this,args);});
   const world={groundMeshes:meshes,crumbles:[],killY:-30};source.rotation.set(0,0,0);source.position.set(0,2,0);
   for(let i=0;i<40;i++){const b=perf.spawn(source);b.velocity.set(2,4,-12);b.angular.set(4+i*.1,8,3);}
