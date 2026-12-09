@@ -5858,6 +5858,7 @@ export class Level {
     // all get the same rule without hard-coded level lists.
     if (!this.skateRace) this.placeSystemicEndNitroBang();
     if(!EDITOR_BUILD&&this.builtFromData)this.ropeBridges.bind(this.builtFromData,this.root,this.groundMeshes);
+    for(const bearer of this.ropeBridges.bearerRopes)this.rails.push(bearer.rail);
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
     // Legacy native slabs add inset curbs before the whole course is known.
     // Apply the same travel test here once all zones and camera nodes exist.
@@ -7452,6 +7453,7 @@ export class Level {
         pts.length < 2 ||
         isCoping(pts) ||
         ropeRails.has(rail) ||
+        this.isBearerRopeRail(rail) ||
         movingRailSet.has(rail) ||
         this.terrainRails.has(rail)
       )
@@ -15483,7 +15485,8 @@ export class Level {
   }
 
   // The player grinds a rope this frame — flag its rope so the update loop sags
-  // it and counts down to the snap. No-op for ordinary rails.
+  // it and counts down to the snap. Bearer ropes under bridge boards share the
+  // bridge's live suspension physics without breaking away. No-op for ordinary rails.
   grindRope(rail: Rail,position=this.playerPos,rider:object=rail): void {
     for (const r of this.ropes) {
       if (r.rail === rail && (r.state === "idle" || r.state === "sag")) {
@@ -15492,16 +15495,29 @@ export class Level {
         return;
       }
     }
+    const bearer = this.ropeBridges.bearerRopeFor(rail);
+    if (bearer) bearer.span.press(rider, position);
   }
 
-  /** True when `rail` belongs to an active rope bridge side rope or standalone rope. */
+  /** True when `rail` belongs to a rope bridge's lower boardwalk bearer rope. */
+  isBearerRopeRail(rail: Rail): boolean {
+    return !!this.ropeBridges.bearerRopeFor(rail);
+  }
+
+  /** Visual crest radius of a rope-bridge bearer rope rail, or null for non-bearers. */
+  bearerRopeRadius(rail: Rail): number | null {
+    return this.ropeBridges.bearerRopeFor(rail)?.radius ?? null;
+  }
+
+  /** True when `rail` belongs to an active rope bridge rope (hand or bearer) or standalone rope. */
   isRopeRail(rail: Rail): boolean {
     for (const r of this.ropes) if (r.rail === rail) return true;
-    return false;
+    return !!this.ropeBridges.bearerRopeFor(rail);
   }
 
   /** Load a suspension rope's spring chain during on-foot tightrope walking
-   * without triggering the grind-only snap timer, and report live rope sway. */
+   * (or bearer-rope landing impact) without triggering the grind-only snap
+   * timer, and report live rope sway. */
   pressTightropeRope(
     rail: Rail,
     position: THREE.Vector3,
@@ -15525,6 +15541,20 @@ export class Level {
         return { isRope: true, moving, motion };
       }
       return { isRope: true, moving: true, motion: 1 };
+    }
+    const bearer = this.ropeBridges.bearerRopeFor(rail);
+    if (bearer) {
+      bearer.span.press(rider, position);
+      const dist = bearer.span.distance(position);
+      if (impactSpeed > 0.4) bearer.span.physics.impact(dist, impactSpeed, false);
+      const s = bearer.span.physics.sample(dist);
+      const motion = THREE.MathUtils.clamp(
+        Math.abs(s.velocity) * Math.abs(bearer.span.gain) * 0.45 +
+          Math.abs(s.height) * Math.abs(bearer.span.gain) * 1.4,
+        0,
+        1,
+      );
+      return { isRope: true, moving: true, motion };
     }
     return { isRope: false, moving: false, motion: 0 };
   }

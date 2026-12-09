@@ -863,14 +863,21 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
         assert.equal(sawDead, true, 'SidePlatformLab long pit sole rope slip must fall cleanly into pit and die');
       }
 
-      // 19d. SidePlatformLab rope bridge hand rope triggers tightrope!
+      // 19d. SidePlatformLab rope bridge hand ropes AND lower bearer ropes are bound!
       {
         const handRope = bridgeHandRopes[0].rail;
         const mid = handRope.pointAt(handRope.totalLength * 0.5).clone();
         assert.equal(sp.isTightropeRail(handRope, sideLevel, mid, handRope.tangentAt(handRope.totalLength * 0.5)), true,
           'SidePlatformLab rope bridge hand rope must be eligible for tightrope');
+        assert.equal(sideLevel.ropeBridges.bearerRopes.length, 4,
+          `expected 4 rope bridge lower bearer ropes in SidePlatformLab, got ${sideLevel.ropeBridges.bearerRopes.length}`);
+        for (const bearer of sideLevel.ropeBridges.bearerRopes) {
+          assert.equal(sideLevel.isBearerRopeRail(bearer.rail), true);
+          assert.equal(sideLevel.isRopeRail(bearer.rail), true);
+          assert.equal(sideLevel.grindRails.includes(bearer.rail), true);
+        }
       }
-      console.log('PASS SidePlatformLab tightrope: moving ferry rail (walk E/W + end walk-offs + clean pit death), sole ropes (trench recovery + pit death) & bridge hand ropes');
+      console.log('PASS SidePlatformLab tightrope: moving ferry rail (walk E/W + end walk-offs + clean pit death), sole ropes (trench recovery + pit death), bridge hand & bearer ropes');
     } finally {
       sideLevel.dispose();
     }
@@ -914,7 +921,135 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
       }
       assert.equal(kp.tightropeWalking, true, 'Sky Bridge rope bridge side rope MUST trigger tightrope when landed on foot');
       assert.equal(kp.surfaceName, 'rope');
-      console.log('PASS Sky Bridge rope bridge side rope tightrope');
+
+      // 20b. Real Sky Bridge rope bridge LOWER BEARER ROPES (the ropes boardwalks rest on!):
+      assert.ok(skyLevel.ropeBridges.bearerRopes.length >= 16,
+        `expected >=16 lower bearer ropes in Sky Bridge, got ${skyLevel.ropeBridges.bearerRopes.length}`);
+      // Span 1 left bearer rope (x = -1.72, z = -2.35..-36.65; open gap at z = -10..-12.5, intact boards at z = -12.5..-17.5).
+      const span1Bearer = skyLevel.ropeBridges.bearerRopes.find((b) => {
+        const p0 = b.rest[0], p1 = b.rest[b.rest.length - 1];
+        return Math.abs(p0.x + 1.72) < 0.05 && Math.max(p0.z, p1.z) > -5 && Math.min(p0.z, p1.z) < -34;
+      });
+      assert.ok(span1Bearer, 'expected Span 1 left lower bearer rope at x=-1.72');
+      assert.equal(skyLevel.isBearerRopeRail(span1Bearer.rail), true);
+      assert.equal(skyLevel.isRopeRail(span1Bearer.rail), true);
+      assert.equal(skyLevel.grindRails.includes(span1Bearer.rail), true);
+
+      // (i) Covered by intact plank at z = -15: landing on foot lands on the plank (NOT tightrope),
+      //     and pressing Grind does NOT steal onto the buried bearer rope beneath the plank.
+      skyLevel.reset();
+      kp.respawn(skyLevel, true, false);
+      for (let i = 0; i < 6; i++) kTick({});
+      kp.pos.set(-1.72, 0.45, -15);
+      kp.prevPos.copy(kp.pos);
+      kp.state = 'air'; kp.grounded = false; kp.freeSkate = false; kp.airFromSkate = false; kp.airGrav = 'foot'; kp.airRose = true; kp.vVel = -1.8;
+      kp.walkVelocity.set(0, 0, 0); kp.speed = 0; kp.resetRenderInterpolation();
+      for (let f = 0; f < 30; f++) { kTick({}); if (kp.grounded) break; }
+      assert.equal(kp.grounded, true, 'should land normally on intact Sky Bridge plank above bearer rope');
+      assert.equal(kp.tightropeWalking, false, 'intact plank above bearer rope must NOT trigger tightrope');
+      kTick({ grindPressed: true, grindHeld: true });
+      assert.notEqual(kp.grindRail, span1Bearer.rail, 'pressing Grind on intact plank must NOT snap down onto buried bearer rope');
+
+      // (ii) Open gap at z = -11.2: landing on foot enters tightrope on the bearer rope, sags the bridge,
+      //      and walking forward into the intact plank at z = -12.5 smoothly steps UP onto the plank!
+      skyLevel.reset();
+      kp.respawn(skyLevel, true, false);
+      for (let i = 0; i < 6; i++) kTick({});
+      const restGapY = span1Bearer.rail.closest(new THREE.Vector3(-1.72, -0.3, -11.2)).point.y;
+      kp.pos.set(-1.72, restGapY + span1Bearer.radius + 0.55, -11.2);
+      kp.prevPos.copy(kp.pos);
+      kp.state = 'air'; kp.grounded = false; kp.freeSkate = false; kp.airFromSkate = false; kp.airGrav = 'foot'; kp.airRose = true; kp.vVel = -2.0;
+      kp.walkVelocity.set(0, 0, 0); kp.speed = 0; kp.resetRenderInterpolation();
+      for (let f = 0; f < 45; f++) {
+        kTick({});
+        if (kp.tightropeWalking) break;
+      }
+      assert.equal(kp.tightropeWalking, true, 'open gap bearer rope MUST trigger tightrope on foot');
+      assert.equal(kp.tightropeRail, span1Bearer.rail, 'should tightrope on Span 1 bearer rope');
+      assert.equal(kp.surfaceName, 'rope');
+      let minSagGapY = restGapY;
+      let steppedOntoPlank = false;
+      for (let f = 0; f < 80; f++) {
+        kTick({ moveY: 1 });
+        minSagGapY = Math.min(minSagGapY, span1Bearer.rail.closest(new THREE.Vector3(-1.72, -0.3, -11.2)).point.y);
+        if (!kp.tightropeWalking && kp.grounded && kp.state === 'ride' && kp.pos.z <= -12.3 && !kp.isBailing) {
+          steppedOntoPlank = true;
+          break;
+        }
+      }
+      assert.ok(minSagGapY < restGapY - 0.02, `bearer rope should sag under tightrope footsteps (rest=${restGapY.toFixed(3)}, min=${minSagGapY.toFixed(3)})`);
+      assert.equal(steppedOntoPlank, true, `walking along bearer rope into intact plank should smoothly step up onto plank, got state=${kp.state} grounded=${kp.grounded} pos=${kp.pos.toArray().map((n) => +n.toFixed(2))}`);
+
+      // (iii) Open gap at z = -10.8: pressing/holding Grind catches and grinds the bearer rope, sags the bridge,
+      //       and cleanly pops up onto the intact plank at z = -12.5 instead of clipping through it!
+      skyLevel.reset();
+      kp.respawn(skyLevel, true, false);
+      for (let i = 0; i < 6; i++) kTick({});
+      const restGrindY = span1Bearer.rail.closest(new THREE.Vector3(-1.72, -0.3, -10.6)).point.y;
+      kp.pos.set(-1.72, restGrindY + 0.45, -10.6);
+      kp.prevPos.copy(kp.pos);
+      kp.axisF.set(0, 0, -1); kp.axisL.set(1, 0, 0);
+      kp.state = 'air'; kp.grounded = false; kp.freeSkate = true; kp.airFromSkate = true; kp.airGrav = 'board'; kp.airRose = true;
+      kp.speed = 6.5; kp.vVel = -1.6; kp.walkVelocity.set(0, 0, -6.5); kp.resetRenderInterpolation();
+      let groundBearer = false, poppedOntoPlank = false, minGrindY = restGrindY;
+      for (let f = 0; f < 80; f++) {
+        kTick({ moveY: 1, grindPressed: f === 1, grindHeld: !groundBearer || f < 6 });
+        if (kp.state === 'grind' && kp.grindRail === span1Bearer.rail) {
+          groundBearer = true;
+          minGrindY = Math.min(minGrindY, span1Bearer.rail.closest(kp.pos).point.y);
+        } else if (groundBearer && !kp.isBailing && kp.pos.z <= -12.2) {
+          const ropeYHere = span1Bearer.rail.closest(kp.pos).point.y;
+          if (kp.pos.y > ropeYHere + span1Bearer.radius) {
+            poppedOntoPlank = true;
+            break;
+          }
+        }
+      }
+      assert.equal(groundBearer, true, 'open gap bearer rope MUST allow grinding');
+      assert.ok(minGrindY < restGrindY - 0.01, `bearer rope should sag while grinding (rest=${restGrindY.toFixed(3)}, min=${minGrindY.toFixed(3)})`);
+      assert.equal(poppedOntoPlank, true, `grinding bearer rope into intact plank should cleanly pop up onto the plank (state=${kp.state} bail=${kp.isBailing} pos=${kp.pos.toArray().map((n) => +n.toFixed(2))})`);
+
+      // (iv) Rotten crumble span (Span 2, z = -49.5, x = -1.72): when the rotten boards collapse beneath
+      //      BoneMan's feet, he drops 18 cm straight onto the exposed bearer rope in tightrope mode!
+      //      And grinding a bearer rope never snaps it after 3 s.
+      const span2Bearer = skyLevel.ropeBridges.bearerRopes.find((b) => {
+        const p0 = b.rest[0], p1 = b.rest[b.rest.length - 1];
+        return Math.abs(p0.x + 1.72) < 0.05 && Math.max(p0.z, p1.z) > -46 && Math.min(p0.z, p1.z) < -62;
+      });
+      assert.ok(span2Bearer, 'expected Span 2 left lower bearer rope at x=-1.72');
+      skyLevel.reset();
+      kp.respawn(skyLevel, true, false);
+      for (let i = 0; i < 6; i++) kTick({});
+      kp.pos.set(-1.72, 0.08, -49.5);
+      kp.prevPos.copy(kp.pos);
+      kp.state = 'ride'; kp.grounded = true; kp.freeSkate = false; kp.vVel = 0; kp.speed = 0; kp.walkVelocity.set(0, 0, 0);
+      kp.resetRenderInterpolation();
+      let caughtAfterCrumble = false;
+      for (let f = 0; f < 140; f++) {
+        kTick({});
+        if (kp.tightropeWalking && kp.tightropeRail === span2Bearer.rail) {
+          caughtAfterCrumble = true;
+          break;
+        }
+      }
+      assert.equal(caughtAfterCrumble, true, 'standing at x=-1.72 when rotten bridge boards crumble must catch the exposed lower bearer rope in tightrope mode');
+      assert.equal(span2Bearer.rail.grindable, true, 'bearer rope remains grindable after rotten boards fall');
+
+      // Verify grinding the exposed Span 2 bearer rope works across the fallen rotten section & never breaks!
+      kp.pos.set(-1.72, span2Bearer.rail.closest(new THREE.Vector3(-1.72, -0.3, -47.0)).point.y + 0.3, -47.0);
+      kp.prevPos.copy(kp.pos);
+      kp.axisF.set(0, 0, -1); kp.axisL.set(1, 0, 0);
+      kp.tightropeRail = null; kp.state = 'air'; kp.grounded = false; kp.freeSkate = true; kp.airFromSkate = true;
+      kp.speed = 4.5; kp.vVel = -1.2; kp.walkVelocity.set(0, 0, -4.5); kp.resetRenderInterpolation();
+      let span2GrindTicks = 0;
+      for (let f = 0; f < 100; f++) {
+        kTick({ moveX: Math.max(-1, Math.min(1, -kp.balance * 8 - kp.balanceVel * 0.8)), grindPressed: f === 1, grindHeld: true });
+        if (kp.state === 'grind' && kp.grindRail === span2Bearer.rail) span2GrindTicks++;
+      }
+      assert.ok(span2GrindTicks >= 20, `expected sustained grind on exposed Span 2 bearer rope, got ${span2GrindTicks} ticks`);
+      assert.equal(span2Bearer.rail.grindable, true, 'structural bearer rope must never snap while grinding');
+
+      console.log('PASS Sky Bridge rope bridge side ropes & lower bearer ropes (tightrope, grind, sag, plank step-up/pop-up, crumble-drop catch)');
     } finally {
       skyLevel.dispose();
     }

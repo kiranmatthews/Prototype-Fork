@@ -5830,7 +5830,7 @@ export class Player {
       :this.kiteGrab.phase==='return'?'exit':'none';
     this.grabPose=this.kiteGrab.pose;this.grabSpinAngle=this.kiteGrab.angle;
     if(this.kiteGrab.active){input={...input,spinPressed:false,spinHeld:false} as Input;this.queuedFlip=null;}
-    this.railCand = nearestRail(level.grindRails, this.pos);
+    this.railCand = this.findRailCandidate(level);
     this.railCandidateDist = this.railCand ? this.railCand.sample.distance : Infinity;
     if (!grinding && this.kiteMotion.started && this.grindRequested(input)) this.tryGrind(input.grindPressed, level);
     if (this.state === 'grind') {
@@ -7015,7 +7015,7 @@ export class Player {
       this.grindLatched = false;
       this.lastRail = null;
     }
-    this.railCand = nearestRail(level.grindRails, this.pos);
+    this.railCand = this.findRailCandidate(level);
     this.railCandidateDist = this.railCand ? this.railCand.sample.distance : Infinity;
 
     if (input.restartPressed) {
@@ -15120,18 +15120,31 @@ export class Player {
       // Ran off the end of the rail: small pop, keep carrying grind speed.
       this.grindT = THREE.MathUtils.clamp(this.grindT, 0, rail.totalLength);
       this.placeOnRail(rail);
+      const endCoverY = this.bearerRopeCoverY(rail, rail.pointAt(this.grindT), level);
+      if (endCoverY !== null) this.pos.y = Math.max(this.pos.y, endCoverY + 0.04);
       // One last look at what is underfoot before the exit: running off the
       // end must still retire the box you rode off AND the one you finish on,
       // or a full-length grind quietly leaves the last of them standing.
       this.tickGrindCrate(level);
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
-      this.exitGrind(this.underK > 0.5 ? 0.8 : 2.5, level); // from under, no pop up through the rail
+      this.exitGrind(this.underK > 0.5 && endCoverY === null ? 0.8 : 2.5, level); // from under, no pop up through the rail
       if (perfect) this.applyPerfectGrind();
       return;
     }
 
     this.placeOnRail(rail);
+    if (!this.railUnder && this.underK < 0.25 && level.isBearerRopeRail(rail)) {
+      const coverY = this.bearerRopeCoverY(rail, rail.pointAt(this.grindT), level);
+      if (coverY !== null) {
+        // Reached an intact boardwalk plank or stone landing resting on top of
+        // the bearer rope: pop cleanly up onto the deck instead of clipping through it.
+        this.pos.y = Math.max(this.pos.y, coverY + 0.04);
+        this.exitGrind(2.5, level);
+        sfx.play('railLand', 0.42, 1.25);
+        return;
+      }
+    }
     this.tickGrindCrate(level);
     this.speed = this.grindVel;
     this.surfaceName = 'rail (' + this.grindTrickName() + ')';
@@ -15328,6 +15341,7 @@ export class Player {
     // position so a fast step snaps onto the point actually under our feet,
     // not where we were 1-2 units ago.
     const s = landing?.sample ?? candidate.rail.closest(this.pos);
+    if (this.bearerRopeCoverY(candidate.rail, s.point, level) !== null) return false;
     if (returningOllie) {
       // Catch the return at rail height, never cancel the rising pop or
       // magnet a side-exit back onto its source. Endpoint run-offs retain
@@ -15602,6 +15616,9 @@ export class Player {
       this.pos.z - sample.point.z,
     );
     this.snapEase = 0;
+    if (level?.isBearerRopeRail(rail)) {
+      level.pressTightropeRope(rail, sample.point, Math.max(0, -this.vVel), this);
+    }
     this.placeOnRail(rail);
   }
 
@@ -19275,9 +19292,7 @@ export class Player {
       if (s.distXZ > smackReach) continue; // past the skin is a genuine graze
       // the fall must cross the rail line THIS step
       if (!(this.prevPos.y > s.point.y + 0.02 && this.pos.y <= s.point.y + 0.02)) continue;
-      let isRope = false;
-      for (const r of level.ropes) if (r.rail === rail) isRope = true;
-      if (isRope) continue;
+      if (level.isRopeRail(rail)) continue;
       this.pos.y = s.point.y + 0.02; // folded over the bar
       const signedEntrySpeed = this.speed;
       this.bail(false, signedEntrySpeed, 'rail', Math.max(-this.vVel, Math.abs(signedEntrySpeed))); // preserve the incoming contact before launch
@@ -22240,6 +22255,7 @@ export class Player {
     for (const rail of level.rails) {
       if (!rail.grindable) continue;
       if (rail.chiefTongueAssist) continue; // the low tongue is an offer to grind, never a shin-trip barrier
+      if (level.isBearerRopeRail(rail)) continue; // lower bridge bearer ropes are soft cables under the planks
       if (rail === this.railVault?.rail) continue; // he is on his way over it
       if (rail === this.tightropeRail || rail === this.railBailRef) continue; // standing on top of or bailing on this bar
       if (rail === this.tightropeStepOffRail && this.tightropeStepOffGraceT > 0) continue; // just stepped cleanly off this bar end
@@ -22670,8 +22686,45 @@ export class Player {
     return false;
   }
 
+  /** Top height of any intact boardwalk plank or stone landing resting directly
+   * on top of a rope-bridge bearer rope at `point`, or `null` when exposed. */
+  private bearerRopeCoverY(rail: Rail, point: THREE.Vector3, level: Level): number | null {
+    if (!level.isBearerRopeRail(rail) || level.groundMeshes.length === 0) return null;
+    const radius = level.bearerRopeRadius(rail) ?? RAIL_TIGHTROPE.ropeRadius;
+    const crestY = point.y + radius;
+    const probeTop = crestY + 0.9;
+    this.tightropeRay.near = 0;
+    this.tightropeRay.far = 0.9 + radius;
+    this.tightropeRay.set(RAIL_MEET.set(point.x, probeTop, point.z), LEDGE_DOWN);
+    const hits = this.tightropeRay.intersectObjects(level.groundMeshes, false);
+    let coverY: number | null = null;
+    for (const hit of hits) {
+      if (!hit.object.visible || !hit.face) continue;
+      if (hit.point.y < crestY + 0.03) continue;
+      const up = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y;
+      if (up <= 0.45) continue;
+      if (coverY === null || hit.point.y > coverY) coverY = hit.point.y;
+    }
+    return coverY;
+  }
+
+  /** Nearest grindable rail to BoneMan, skipping rope-bridge bearer ropes
+   * wherever intact planks or anchor islands currently rest directly above them. */
+  private findRailCandidate(level: Level): { rail: Rail; sample: RailSample } | null {
+    if (level.ropeBridges.bearerRopes.length === 0) {
+      return nearestRail(level.grindRails, this.pos);
+    }
+    return nearestRail(
+      level.grindRails,
+      this.pos,
+      (rail, sample) => !level.isBearerRopeRail(rail) || this.bearerRopeCoverY(rail, sample.point, level) === null,
+    );
+  }
+
   /** Top-of-line offset for tightrope standing (braided rope vs dedicated tube). */
   private tightropeRadius(rail: Rail, level: Level): number {
+    const bearerRadius = level.bearerRopeRadius(rail);
+    if (bearerRadius !== null) return bearerRadius;
     return level.isRopeRail(rail) ? RAIL_TIGHTROPE.ropeRadius : RAIL_TIGHTROPE.tubeRadius;
   }
 
@@ -22691,9 +22744,9 @@ export class Player {
   }
 
   /** True when `rail` is a non-edge rail or rope that supports on-foot tightrope
-   * walking (dedicated bars, moving rails, rope bridge side ropes, standalone
-   * ropes, woodpath handrails, raised skatepark rails — excluding grindable
-   * platform/road edges, coping lips, berms, crates, and dinosaur spines). */
+   * walking (dedicated bars, moving rails, rope bridge hand/bearer ropes,
+   * standalone ropes, woodpath handrails, raised skatepark rails — excluding
+   * grindable platform/road edges, coping lips, berms, crates, and dinosaur spines). */
   private isTightropeRail(
     rail: Rail,
     level: Level,
@@ -22708,7 +22761,12 @@ export class Player {
     // In imported skateparks (Shopify Skate), standRailsFree already verified
     // >= 0.25m clearance around every freestanding bar/rope and tagged `rail.bar`.
     if (level.parkSurfaces) return rail.bar;
-    // All active rope bridge side ropes and sole/standalone ropes support tightrope walking.
+    // Rope-bridge lower bearer ropes support tightrope walking wherever no intact
+    // board or anchor landing currently covers them from above.
+    if (level.isBearerRopeRail(rail)) {
+      return this.bearerRopeCoverY(rail, samplePoint, level) === null;
+    }
+    // All active rope bridge hand ropes and sole/standalone ropes support tightrope walking.
     if (level.isRopeRail(rail)) return true;
     // Authored non-edge rails (bars, moving rails, woodpath handrails, ravine log,
     // ported skatepark rails): verify the bar is raised above solid ground rather
@@ -22761,11 +22819,14 @@ export class Player {
       const tx = s.tangent.x / lenXZ, tz = s.tangent.z / lenXZ;
       const ox = this.pos.x - s.point.x, oz = this.pos.z - s.point.z;
       if (Math.abs(ox * tx + oz * tz) > RAIL_BAR.beyond) continue;
-      const topY = s.point.y + this.tightropeRadius(rail, level);
-      if (!slamming && !this.airRose && this.prevPos.y < topY + 0.18) continue;
+      const topOff = this.tightropeRadius(rail, level);
+      const topY = s.point.y + topOff;
+      const isBearer = level.isBearerRopeRail(rail);
+      if (!slamming && !this.airRose && !isBearer && this.prevPos.y < topY + 0.18) continue;
       const swept = slamming || this.tightropeJumpRail === rail;
+      const belowTol = isBearer ? topOff + 0.04 : swept ? 0.08 : 0.06;
       if (
-        this.prevPos.y < topY - (swept ? 0.08 : 0.06) ||
+        this.prevPos.y < topY - belowTol ||
         this.pos.y > topY + RAIL_TIGHTROPE.topToleranceAbove ||
         (!swept && this.pos.y < topY - 0.48)
       ) continue;
@@ -23068,6 +23129,35 @@ export class Player {
 
     this.tightropeT = rail.wrapDistance(nextT);
     const pt = rail.pointAt(this.tightropeT);
+    if (level.isBearerRopeRail(rail)) {
+      const coverY = this.bearerRopeCoverY(rail, pt, level);
+      if (coverY !== null) {
+        // Walked along the bearer rope right up to an intact boardwalk plank or
+        // anchor island: step cleanly up onto the deck instead of clipping through it.
+        this.pos.set(pt.x, coverY, pt.z);
+        this.tightropeStepOffRail = rail;
+        this.tightropeStepOffGraceT = RAIL_TIGHTROPE.stepOffGrace;
+        this.tightropeRail = null;
+        this.tightropeWobble = 0;
+        this.tightropePose = 0;
+        this.tightropeMove = 0;
+        this.tightropeInstability = 0;
+        this.charging = false;
+        this.chargeTimer = 0;
+        this.restorePostTightropeFrame(level);
+        this.vVel = 0;
+        this.freeSkate = false;
+        this.airFromSkate = false;
+        this.airGrav = 'foot';
+        this.groundHit = this.queryGround(level);
+        this.grounded = this.groundHit !== null;
+        this.state = this.grounded ? 'ride' : 'air';
+        this.walkVelocity.set(railFx * targetSpeed, 0, railFz * targetSpeed);
+        this.speed = this.walkVelocity.dot(this.axisF);
+        sfx.play('footstep2', 0.45, 1.05);
+        return;
+      }
+    }
     const nextTan = rail.tangentAt(this.tightropeT);
     const nextLenXZ = Math.hypot(nextTan.x, nextTan.z) || 1;
     this.axisF.set((nextTan.x / nextLenXZ) * this.tightropeDir, 0, (nextTan.z / nextLenXZ) * this.tightropeDir);
