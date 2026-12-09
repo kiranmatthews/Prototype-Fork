@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { Box3, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 import type { Rail } from '../rails';
 import { bailSurfaceHeight, type BailSurface } from './bailSurface';
@@ -188,6 +188,73 @@ function rigidMatrix(this: Object3D): void {
 /** The ways a head's surface is looked along for what stands out of its spheres: along each axis, and between them. */
 const BULK_DIRECTIONS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => new Vector3(x, y, z))))
   .filter((v) => v.lengthSq() > 0).map((v) => v.normalize());
+const BULK_DIR_COUNT = BULK_DIRECTIONS.length;
+const BULK_DIR_X = new Float64Array(BULK_DIR_COUNT);
+const BULK_DIR_Y = new Float64Array(BULK_DIR_COUNT);
+const BULK_DIR_Z = new Float64Array(BULK_DIR_COUNT);
+for (let d = 0; d < BULK_DIR_COUNT; d++) {
+  BULK_DIR_X[d] = BULK_DIRECTIONS[d].x;
+  BULK_DIR_Y[d] = BULK_DIRECTIONS[d].y;
+  BULK_DIR_Z[d] = BULK_DIRECTIONS[d].z;
+}
+const bulkBestReach = new Float64Array(BULK_DIR_COUNT);
+const bulkBestX = new Float64Array(BULK_DIR_COUNT);
+const bulkBestY = new Float64Array(BULK_DIR_COUNT);
+const bulkBestZ = new Float64Array(BULK_DIR_COUNT);
+const bulkScratchMatA = new Matrix4();
+const bulkScratchMatB = new Matrix4();
+let bulkBoneMats = new Float64Array(32 * 16);
+
+interface ShortsVertexTable {
+  step: number;
+  rigid: Int32Array;
+  blended: Int32Array;
+}
+
+interface RigidBoxCache {
+  geo: BufferGeometry;
+  bone0Mat: Float64Array;
+  morphInf: Float64Array;
+  box: Box3;
+}
+
+const shortsVertexTables = new WeakMap<BufferGeometry, ShortsVertexTable>();
+const shortsRigidBoxes = new WeakMap<SkinnedMesh, RigidBoxCache>();
+
+const socketCacheMap = new WeakMap<Object3D, Map<string, Object3D>>();
+function getCachedSocket(root: Object3D, name: string): Object3D | undefined {
+  let map = socketCacheMap.get(root);
+  if (!map) {
+    map = new Map();
+    socketCacheMap.set(root, map);
+  }
+  const cached = map.get(name);
+  if (cached && cached.parent !== null) return cached;
+  const found = root.getObjectByName(name);
+  if (found) map.set(name, found);
+  return found;
+}
+
+const poseAncestors: Object3D[] = [];
+function updateMatrixWorldToStop(node: Object3D, stopAt: Object3D): void {
+  if (node === stopAt) return;
+  let len = 0;
+  let cur: Object3D | null = node;
+  while (cur && cur !== stopAt) {
+    poseAncestors[len++] = cur;
+    cur = cur.parent;
+  }
+  if (cur !== stopAt) {
+    node.updateWorldMatrix(true, false);
+    return;
+  }
+  for (let k = len - 1; k >= 0; k--) {
+    const n = poseAncestors[k];
+    if (n.matrixAutoUpdate) n.updateMatrix();
+    n.matrixWorld.multiplyMatrices(n.parent!.matrixWorld, n.matrix);
+    n.matrixWorldNeedsUpdate = false;
+  }
+}
 
 /** The most the whole of him is raised to keep his skin out of the floor, and how fast that is let go (1/s). */
 const SKIN = { most: 0.06, down: 12 } as const;
@@ -357,6 +424,9 @@ export class SkaterRagdollRig {
   private readonly unturn = new Quaternion();
   private readonly lie = new Vector3();
   private readonly riseLengthFactors: Record<string, number> = {};
+  private readonly cachedPelvisOut: number[] = [];
+  private readonly cachedHeadOut: number[] = [];
+  private readonly cachedHeadJointOut: number[] = [0, 0, 0];
 
   begin(
     joints: readonly (Object3D | null)[],
@@ -413,14 +483,15 @@ export class SkaterRagdollRig {
                 : i === 13
                   ? 'socket-foot-left'
                   : null;
-      const marker = socket ? (node.getObjectByName(socket) ?? node) : node;
+      const marker = socket ? (getCachedSocket(node, socket) ?? node) : node;
       this.markers[i] = marker;
       marker.getWorldPosition(this.mark).toArray(this.pose, i * 3);
     }
+    rider.updateWorldMatrix(true, false);
     for (const i of boneOrder) {
       const node = joints[i];
       if (!node) continue;
-      node.updateWorldMatrix(true, false);
+      updateMatrixWorldToStop(node, rider);
       this.entryAngles[i].copy(node.quaternion);
       this.entryX[i].setFromMatrixColumn(node.matrixWorld, 0);
       this.entryY[i].setFromMatrixColumn(node.matrixWorld, 1);
@@ -474,71 +545,273 @@ export class SkaterRagdollRig {
    *    sphere under that.
    */
   private captureBulk(joints: readonly (Object3D | null)[], rider: Object3D): { pelvis: number[]; head: number[]; headJoint: number[] } {
-    const pelvis: number[] = [], head: number[] = [];
-    const headJoint = joints[1]!.getWorldPosition(this.mark).toArray();
+    const pelvis = this.cachedPelvisOut;
+    const head = this.cachedHeadOut;
+    pelvis.length = 0;
+    head.length = 0;
+    joints[1]!.getWorldPosition(this.mark);
+    const headJoint = this.cachedHeadJointOut;
+    headJoint[0] = this.mark.x; headJoint[1] = this.mark.y; headJoint[2] = this.mark.z;
+
     const hips = joints[8]!.parent!;
     hips.updateWorldMatrix(true, false);
     this.inverse.copy(hips.matrixWorld).invert();
     const scale = this.to.setFromMatrixScale(hips.matrixWorld), wide = scale.x, tall = scale.y, deep = scale.z;
+
     rider.traverseVisible((part) => {
       if (!(part instanceof SkinnedMesh) || part.skeleton.bones[0] !== hips) return;
       const position = part.geometry.getAttribute('position'), weights = part.geometry.getAttribute('skinWeight');
       if (!position || !weights) return;
-      this.meshBox.makeEmpty();
+      const skinIndex = part.geometry.getAttribute('skinIndex');
       const step = Math.max(1, Math.floor(position.count / 2400));
-      for (let i = 0; i < position.count; i += step) {
-        if (weights.getX(i) < 0.5) continue;
-        part.getVertexPosition(i, this.mark).applyMatrix4(part.matrixWorld).applyMatrix4(this.inverse);
-        this.meshBox.expandByPoint(this.mark);
+
+      let table = shortsVertexTables.get(part.geometry);
+      if (!table || table.step !== step) {
+        const rigidTmp: number[] = [];
+        const blendedTmp: number[] = [];
+        for (let i = 0; i < position.count; i += step) {
+          const w0 = weights.getX(i);
+          if (w0 < 0.5) continue;
+          if (skinIndex && w0 >= 0.9999 && skinIndex.getX(i) === 0) rigidTmp.push(i);
+          else blendedTmp.push(i);
+        }
+        table = { step, rigid: new Int32Array(rigidTmp), blended: new Int32Array(blendedTmp) };
+        shortsVertexTables.set(part.geometry, table);
       }
-      if (this.meshBox.isEmpty()) return;
-      const box = this.meshBox;
-      const half = 0.5 * (box.max.x - box.min.x) * wide, depth = 0.5 * (box.max.z - box.min.z) * deep;
+
+      const rigid = table.rigid;
+      const blended = table.blended;
+      if (rigid.length === 0 && blended.length === 0) return;
+
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+      if (!skinIndex) {
+        bulkScratchMatA.multiplyMatrices(this.inverse, part.matrixWorld);
+        for (let k = 0; k < rigid.length; k++) {
+          part.getVertexPosition(rigid[k], this.mark).applyMatrix4(bulkScratchMatA);
+          const x = this.mark.x, y = this.mark.y, z = this.mark.z;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+        for (let k = 0; k < blended.length; k++) {
+          part.getVertexPosition(blended[k], this.mark).applyMatrix4(bulkScratchMatA);
+          const x = this.mark.x, y = this.mark.y, z = this.mark.z;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+      } else {
+        const morphPosition = part.geometry.morphAttributes.position;
+        const morphInfluences = part.morphTargetInfluences;
+        const morphRelative = part.geometry.morphTargetsRelative;
+        const activeMorphInf: number[] = [];
+        const activeMorphAttr: (typeof position)[] = [];
+        if (morphPosition && morphInfluences) {
+          for (let mi = 0; mi < morphPosition.length; mi++) {
+            const inf = morphInfluences[mi];
+            if (inf) {
+              activeMorphInf.push(inf);
+              activeMorphAttr.push(morphPosition[mi]);
+            }
+          }
+        }
+        const activeMorphCount = activeMorphInf.length;
+
+        // M_pre = hipsInv * part.matrixWorld * part.bindMatrixInverse
+        bulkScratchMatA.multiplyMatrices(this.inverse, part.matrixWorld).multiply(part.bindMatrixInverse);
+        const bones = part.skeleton.bones;
+        const inverses = part.skeleton.boneInverses;
+        const boneCount = bones.length;
+        if (bulkBoneMats.length < boneCount * 16) bulkBoneMats = new Float64Array(boneCount * 16);
+        for (let b = 0; b < boneCount; b++) {
+          bulkScratchMatB.multiplyMatrices(bones[b].matrixWorld, inverses[b]).multiply(part.bindMatrix);
+          bulkScratchMatB.premultiply(bulkScratchMatA);
+          const e = bulkScratchMatB.elements;
+          const off = b * 16;
+          for (let j = 0; j < 16; j++) bulkBoneMats[off + j] = e[j];
+        }
+
+        if (rigid.length > 0) {
+          const infLen = morphInfluences ? morphInfluences.length : 0;
+          let rCache = shortsRigidBoxes.get(part);
+          let rHit = rCache !== undefined && rCache.geo === part.geometry && rCache.morphInf.length === infLen;
+          if (rHit && rCache) {
+            const prev = rCache.bone0Mat;
+            for (let j = 0; j < 16; j++) {
+              if (Math.abs(prev[j] - bulkBoneMats[j]) > 1e-6) {
+                rHit = false;
+                break;
+              }
+            }
+            if (rHit && morphInfluences) {
+              for (let mi = 0; mi < infLen; mi++) {
+                if (Math.abs(rCache.morphInf[mi] - morphInfluences[mi]) > 1e-6) {
+                  rHit = false;
+                  break;
+                }
+              }
+            }
+          }
+          if (rHit && rCache) {
+            minX = rCache.box.min.x; minY = rCache.box.min.y; minZ = rCache.box.min.z;
+            maxX = rCache.box.max.x; maxY = rCache.box.max.y; maxZ = rCache.box.max.z;
+          } else {
+            const m0 = bulkBoneMats[0], m4 = bulkBoneMats[4], m8 = bulkBoneMats[8], m12 = bulkBoneMats[12];
+            const m1 = bulkBoneMats[1], m5 = bulkBoneMats[5], m9 = bulkBoneMats[9], m13 = bulkBoneMats[13];
+            const m2 = bulkBoneMats[2], m6 = bulkBoneMats[6], m10 = bulkBoneMats[10], m14 = bulkBoneMats[14];
+            for (let k = 0; k < rigid.length; k++) {
+              const i = rigid[k];
+              let vx = position.getX(i), vy = position.getY(i), vz = position.getZ(i);
+              if (activeMorphCount > 0) {
+                let mx = 0, my = 0, mz = 0;
+                for (let mi = 0; mi < activeMorphCount; mi++) {
+                  const inf = activeMorphInf[mi], attr = activeMorphAttr[mi];
+                  if (morphRelative) {
+                    mx += attr.getX(i) * inf; my += attr.getY(i) * inf; mz += attr.getZ(i) * inf;
+                  } else {
+                    mx += (attr.getX(i) - vx) * inf; my += (attr.getY(i) - vy) * inf; mz += (attr.getZ(i) - vz) * inf;
+                  }
+                }
+                vx += mx; vy += my; vz += mz;
+              }
+              const x = m0 * vx + m4 * vy + m8 * vz + m12;
+              const y = m1 * vx + m5 * vy + m9 * vz + m13;
+              const z = m2 * vx + m6 * vy + m10 * vz + m14;
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+              if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            }
+            if (!rCache || rCache.morphInf.length !== infLen) {
+              rCache = { geo: part.geometry, bone0Mat: new Float64Array(16), morphInf: new Float64Array(infLen), box: new Box3() };
+              shortsRigidBoxes.set(part, rCache);
+            }
+            rCache.geo = part.geometry;
+            for (let j = 0; j < 16; j++) rCache.bone0Mat[j] = bulkBoneMats[j];
+            if (morphInfluences) for (let mi = 0; mi < infLen; mi++) rCache.morphInf[mi] = morphInfluences[mi];
+            rCache.box.min.set(minX, minY, minZ);
+            rCache.box.max.set(maxX, maxY, maxZ);
+          }
+        }
+
+        for (let k = 0; k < blended.length; k++) {
+          const i = blended[k];
+          let vx = position.getX(i), vy = position.getY(i), vz = position.getZ(i);
+          if (activeMorphCount > 0) {
+            let mx = 0, my = 0, mz = 0;
+            for (let mi = 0; mi < activeMorphCount; mi++) {
+              const inf = activeMorphInf[mi], attr = activeMorphAttr[mi];
+              if (morphRelative) {
+                mx += attr.getX(i) * inf; my += attr.getY(i) * inf; mz += attr.getZ(i) * inf;
+              } else {
+                mx += (attr.getX(i) - vx) * inf; my += (attr.getY(i) - vy) * inf; mz += (attr.getZ(i) - vz) * inf;
+              }
+            }
+            vx += mx; vy += my; vz += mz;
+          }
+          let sx = 0, sy = 0, sz = 0;
+          const w0 = weights.getX(i);
+          if (w0 !== 0) {
+            const o = skinIndex.getX(i) * 16;
+            sx += w0 * (bulkBoneMats[o] * vx + bulkBoneMats[o + 4] * vy + bulkBoneMats[o + 8] * vz + bulkBoneMats[o + 12]);
+            sy += w0 * (bulkBoneMats[o + 1] * vx + bulkBoneMats[o + 5] * vy + bulkBoneMats[o + 9] * vz + bulkBoneMats[o + 13]);
+            sz += w0 * (bulkBoneMats[o + 2] * vx + bulkBoneMats[o + 6] * vy + bulkBoneMats[o + 10] * vz + bulkBoneMats[o + 14]);
+          }
+          const w1 = weights.getY(i);
+          if (w1 !== 0) {
+            const o = skinIndex.getY(i) * 16;
+            sx += w1 * (bulkBoneMats[o] * vx + bulkBoneMats[o + 4] * vy + bulkBoneMats[o + 8] * vz + bulkBoneMats[o + 12]);
+            sy += w1 * (bulkBoneMats[o + 1] * vx + bulkBoneMats[o + 5] * vy + bulkBoneMats[o + 9] * vz + bulkBoneMats[o + 13]);
+            sz += w1 * (bulkBoneMats[o + 2] * vx + bulkBoneMats[o + 6] * vy + bulkBoneMats[o + 10] * vz + bulkBoneMats[o + 14]);
+          }
+          const w2 = weights.getZ(i);
+          if (w2 !== 0) {
+            const o = skinIndex.getZ(i) * 16;
+            sx += w2 * (bulkBoneMats[o] * vx + bulkBoneMats[o + 4] * vy + bulkBoneMats[o + 8] * vz + bulkBoneMats[o + 12]);
+            sy += w2 * (bulkBoneMats[o + 1] * vx + bulkBoneMats[o + 5] * vy + bulkBoneMats[o + 9] * vz + bulkBoneMats[o + 13]);
+            sz += w2 * (bulkBoneMats[o + 2] * vx + bulkBoneMats[o + 6] * vy + bulkBoneMats[o + 10] * vz + bulkBoneMats[o + 14]);
+          }
+          const w3 = weights.getW(i);
+          if (w3 !== 0) {
+            const o = skinIndex.getW(i) * 16;
+            sx += w3 * (bulkBoneMats[o] * vx + bulkBoneMats[o + 4] * vy + bulkBoneMats[o + 8] * vz + bulkBoneMats[o + 12]);
+            sy += w3 * (bulkBoneMats[o + 1] * vx + bulkBoneMats[o + 5] * vy + bulkBoneMats[o + 9] * vz + bulkBoneMats[o + 13]);
+            sz += w3 * (bulkBoneMats[o + 2] * vx + bulkBoneMats[o + 6] * vy + bulkBoneMats[o + 10] * vz + bulkBoneMats[o + 14]);
+          }
+          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+          if (sz < minZ) minZ = sz; if (sz > maxZ) maxZ = sz;
+        }
+      }
+
+      if (minX > maxX) return;
+      const half = 0.5 * (maxX - minX) * wide, depth = 0.5 * (maxZ - minZ) * deep;
       const seat = Math.min(depth, half, 0.22);
       if (seat < 0.08 || half - seat < 0.04) return;
       // (only what is beside his hips. The same surface hangs as stiff as a bucket to his knees, and spheres for
       // the whole of that would be a thing he could not sit, kneel or fold over: it is let into the floor instead.)
-      const middle = 0.5 * (box.max.x + box.min.x), centre = 0.5 * (box.max.z + box.min.z);
+      const middle = 0.5 * (maxX + minX), centre = 0.5 * (maxZ + minZ);
       for (const side of [-1, 1]) {
         hips.localToWorld(this.mark.set(middle + side * (half - seat) / wide, -0.4 * seat / tall, centre));
         pelvis.push(this.mark.x, this.mark.y, this.mark.z, seat);
       }
     });
+
     // ---- his head
     const skull = joints[1]!;
     skull.updateWorldMatrix(true, true);
     const radius = this.landmarks[30];
     if (radius > 0) {
-      const cores = [this.from.fromArray(this.landmarks, 24).clone(), this.from.fromArray(this.landmarks, 27).clone()];
-      const support = BULK_DIRECTIONS.map(() => ({ reach: -Infinity, at: new Vector3() }));
+      const c0x = this.landmarks[24], c0y = this.landmarks[25], c0z = this.landmarks[26];
+      const c1x = this.landmarks[27], c1y = this.landmarks[28], c1z = this.landmarks[29];
+      for (let d = 0; d < BULK_DIR_COUNT; d++) bulkBestReach[d] = -Infinity;
       skull.traverseVisible((part) => {
         if (!(part instanceof Mesh) || part instanceof SkinnedMesh) return;
         const position = part.geometry.getAttribute('position');
         if (!position) return;
+        const m = part.matrixWorld.elements;
+        const m0 = m[0], m4 = m[4], m8 = m[8], m12 = m[12];
+        const m1 = m[1], m5 = m[5], m9 = m[9], m13 = m[13];
+        const m2 = m[2], m6 = m[6], m10 = m[10], m14 = m[14];
         const step = Math.max(1, Math.floor(position.count / 2400));
         for (let i = 0; i < position.count; i += step) {
-          this.mark.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
-          for (let d = 0; d < BULK_DIRECTIONS.length; d++) {
-            const reach = this.mark.dot(BULK_DIRECTIONS[d]);
-            if (reach > support[d].reach) {
-              support[d].reach = reach;
-              support[d].at.copy(this.mark);
+          const vx = position.getX(i), vy = position.getY(i), vz = position.getZ(i);
+          const wx = m0 * vx + m4 * vy + m8 * vz + m12;
+          const wy = m1 * vx + m5 * vy + m9 * vz + m13;
+          const wz = m2 * vx + m6 * vy + m10 * vz + m14;
+          for (let d = 0; d < BULK_DIR_COUNT; d++) {
+            const reach = wx * BULK_DIR_X[d] + wy * BULK_DIR_Y[d] + wz * BULK_DIR_Z[d];
+            if (reach > bulkBestReach[d]) {
+              bulkBestReach[d] = reach;
+              bulkBestX[d] = wx;
+              bulkBestY[d] = wy;
+              bulkBestZ[d] = wz;
             }
           }
         }
       });
       const small = 0.32 * radius;
-      const covered = (at: Vector3, by: number): boolean => {
-        for (const core of cores) if (at.distanceTo(core) < radius + by) return true;
-        for (let k = 0; k + 3 < head.length; k += 4)
-          if (at.distanceTo(this.to.set(head[k], head[k + 1], head[k + 2])) < head[k + 3] + by) return true;
-        return false;
-      };
-      support.forEach((s, d) => {
-        if (!Number.isFinite(s.reach) || covered(s.at, 0.03)) return;
-        this.mark.copy(s.at).addScaledVector(BULK_DIRECTIONS[d], -small);
-        head.push(this.mark.x, this.mark.y, this.mark.z, small);
-      });
+      const rCoverSq = (radius + 0.03) * (radius + 0.03);
+      const sCoverSq = (small + 0.03) * (small + 0.03);
+      for (let d = 0; d < BULK_DIR_COUNT; d++) {
+        if (!Number.isFinite(bulkBestReach[d])) continue;
+        const ax = bulkBestX[d], ay = bulkBestY[d], az = bulkBestZ[d];
+        let dx = ax - c0x, dy = ay - c0y, dz = az - c0z;
+        if (dx * dx + dy * dy + dz * dz < rCoverSq) continue;
+        dx = ax - c1x; dy = ay - c1y; dz = az - c1z;
+        if (dx * dx + dy * dy + dz * dz < rCoverSq) continue;
+        let dup = false;
+        for (let k = 0; k < head.length; k += 4) {
+          dx = ax - head[k]; dy = ay - head[k + 1]; dz = az - head[k + 2];
+          if (dx * dx + dy * dy + dz * dz < sCoverSq) {
+            dup = true;
+            break;
+          }
+        }
+        if (dup) continue;
+        head.push(ax - BULK_DIR_X[d] * small, ay - BULK_DIR_Y[d] * small, az - BULK_DIR_Z[d] * small, small);
+      }
     }
     return { pelvis, head, headJoint };
   }
@@ -551,8 +824,8 @@ export class SkaterRagdollRig {
   private captureFingertips(joints: readonly (Object3D | null)[]): Float64Array | undefined {
     for (let h = 0; h < 2; h++) {
       const wrist = joints[h ? 7 : 4]!, side = h ? 'left' : 'right';
-      const tip = wrist.getObjectByName('socket-finger-middle-' + side);
-      const knuckle = wrist.getObjectByName('finger-middle-proximal-' + side);
+      const tip = getCachedSocket(wrist, 'socket-finger-middle-' + side);
+      const knuckle = getCachedSocket(wrist, 'finger-middle-proximal-' + side);
       if (!tip || !knuckle) return undefined;
       let finger = 0;
       tip.getWorldPosition(this.from);
@@ -579,8 +852,8 @@ export class SkaterRagdollRig {
     for (let side = 0; side < 2; side++) {
       const foot = joints[side === 0 ? 10 : 13]!;
       const name = side === 0 ? 'right' : 'left';
-      const toe = foot.getObjectByName('socket-toe-' + name);
-      const heel = foot.getObjectByName('socket-heel-' + name);
+      const toe = getCachedSocket(foot, 'socket-toe-' + name);
+      const heel = getCachedSocket(foot, 'socket-heel-' + name);
       if (!toe || !heel) return this.landmarks.subarray(0, 12);
       toe.getWorldPosition(this.mark).toArray(this.landmarks, 12 + 6 * side);
       heel.getWorldPosition(this.mark).toArray(this.landmarks, 15 + 6 * side);
@@ -1000,10 +1273,11 @@ export class SkaterRagdollRig {
       // not quite the turn that is seen. Each time takes out what the last left: a foot turned to where he will
       // face was a tenth of a turn off flat, with its toe in the floor.)
       const name = k ? 'left' : 'right', flat = this.footTurn[k];
+      const heelSocket = getCachedSocket(ankle, 'socket-heel-' + name);
       for (let pass = 0; pass < 5; pass++)
-        this.layFlat(ankle, ankle.getObjectByName('socket-heel-' + name), this.markers[k ? 13 : 10]!,
+        this.layFlat(ankle, heelSocket, this.markers[k ? 13 : 10]!,
           this.markers[k ? 13 : 10]!, flat, this.footYaw[k]);
-      const toe = ankle.getObjectByName('toe-' + name);
+      const toe = getCachedSocket(ankle, 'toe-' + name);
       if (toe && flat * weight > 0.002) toe.quaternion.slerp(this.before.identity(), flat * weight);
       this.weighLimb(k, hip, knee, ankle, weight);
     }
@@ -1336,7 +1610,7 @@ export class SkaterRagdollRig {
     const at = wrist.getWorldPosition(this.from);
     this.palmGrip[hand].copy(this.markers[hand ? 7 : 4]!.getWorldPosition(this.mark)).sub(at)
       .applyQuaternion(this.before.copy(landed).invert());
-    const knuckle = wrist.getObjectByName('finger-middle-proximal-' + (hand ? 'left' : 'right'));
+    const knuckle = getCachedSocket(wrist, 'finger-middle-proximal-' + (hand ? 'left' : 'right'));
     if (!knuckle) return;
     const length = knuckle.getWorldPosition(this.to).sub(at), facing = this.mark.sub(at);
     if (length.lengthSq() < 1e-8) return;
@@ -1457,6 +1731,7 @@ export class SkaterRagdollRig {
     rider.position.add(this.to.sub(this.mark));
     this.rigid(rider);
 
+    rider.updateWorldMatrix(true, false);
     for (const i of boneOrder) {
       const joint = joints[i];
       if (!joint) continue;
@@ -1466,8 +1741,9 @@ export class SkaterRagdollRig {
         // supplies its full orientation when the head itself is written.
         this.turn.fromArray(frames, 14 * 4).slerp(this.before.fromArray(frames, 4), .55);
       } else this.turn.fromArray(frames, i * 4);
-      joint.parent!.updateWorldMatrix(true, false);
-      this.inverse.copy(joint.parent!.matrixWorld).invert();
+      const parent = joint.parent!;
+      updateMatrixWorldToStop(parent, rider);
+      this.inverse.copy(parent.matrixWorld).invert();
       // Transport two posed axes so palms, shoes and the chest keep their
       // physical twist. Invert the scaled parent before orthonormalizing.
       this.to.copy(this.entryY[i]).applyQuaternion(this.turn).transformDirection(this.inverse);
@@ -1485,8 +1761,11 @@ export class SkaterRagdollRig {
         this.appliedAngles[i].rotateTowards(joint.quaternion, RESUME.rate * Math.exp(this.body.age / RESUME.grows) * elapsed);
         joint.quaternion.copy(this.appliedAngles[i]);
       } else this.appliedAngles[i].copy(joint.quaternion);
+      if (joint.matrixAutoUpdate) joint.updateMatrix();
+      joint.matrixWorld.multiplyMatrices(parent.matrixWorld, joint.matrix);
+      joint.matrixWorldNeedsUpdate = false;
     }
-    this.seatJoints(joints);
+    this.seatJoints(joints, rider);
     if (this.resuming && this.body.age < 0.22) {
       // The old pushing pose can have a compressed neck and spine. Carry its
       // visible motion while those segments return to the free-body pose.
@@ -1532,27 +1811,27 @@ export class SkaterRagdollRig {
    * his trunk folded his shoulders, his head and his hands were drawn a hand's breadth or two from the spheres
    * that were keeping them out of the floor, and went into it.
    */
-  private seatJoints(joints: readonly (Object3D | null)[]): void {
+  private seatJoints(joints: readonly (Object3D | null)[], rider: Object3D): void {
     // (in the fall's first moments he is still going from the pose he was let go from to his own proportions, which
     // are the solver's: what is drawn comes onto what is solved over them, and is on it from then on)
     const weight = smooth(this.body.age / RELEASE_SECONDS);
-    this.seat(0, joints[0]!, this.markers[0]!.getWorldPosition(this.mark), 0, weight);
+    this.seat(0, joints[0]!, this.markers[0]!.getWorldPosition(this.mark), 0, weight, rider);
     const chest = joints[14];
     if (chest) {
       joints[2]!.getWorldPosition(this.mark).lerp(joints[5]!.getWorldPosition(this.to), 0.5);
-      this.seat(14, chest, this.mark, 15, weight);
+      this.seat(14, chest, this.mark, 15, weight, rider);
     }
     // His shoulders and his hips, where his chest and his pelvis carry them, and the joint his head turns on. His
     // arms and his legs hang from those by their own bones, each turned as the solver has it: a limb's joints put
     // where the solver has them would be as far apart as its joints have given under a blow, and no limb does that.
-    for (const i of [2, 5, 8, 11] as const) this.seat(i, joints[i]!, joints[i]!.getWorldPosition(this.mark), i, weight);
-    this.seat(1, joints[1]!, joints[1]!.getWorldPosition(this.mark), HEAD_JOINT_POINT, weight);
+    for (const i of [2, 5, 8, 11] as const) this.seat(i, joints[i]!, joints[i]!.getWorldPosition(this.mark), i, weight, rider);
+    this.seat(1, joints[1]!, joints[1]!.getWorldPosition(this.mark), HEAD_JOINT_POINT, weight, rider);
   }
 
   /** Move a joint on its parent so that what is drawn at `drawn` is at the solver's point. */
-  private seat(index: number, joint: Object3D, drawn: Vector3, point: number, weight: number): void {
+  private seat(index: number, joint: Object3D, drawn: Vector3, point: number, weight: number, rider: Object3D): void {
     const parent = joint.parent!;
-    parent.updateWorldMatrix(true, false);
+    updateMatrixWorldToStop(parent, rider);
     parent.worldToLocal(this.normal.fromArray(this.body.points, 3 * point));
     parent.worldToLocal(drawn);
     joint.position.addScaledVector(this.normal.sub(drawn), weight);

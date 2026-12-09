@@ -13,6 +13,7 @@ import {
 } from 'cannon-es';
 import { BailJointFrame, type BailJointAxes } from './bailJointFrame';
 import { BailMotorControl, type BodySense, type FallDirection } from './bailMotorControl';
+import { installFastRagdollNarrowphase } from './fastRagdollNarrowphase';
 
 export type { FallDirection } from './bailMotorControl';
 export type BailPhysics = 'active' | 'classic';
@@ -270,6 +271,7 @@ export class SkaterRagdoll {
 
   constructor() {
     this.world.broadphase = new SAPBroadphase(this.world);
+    installFastRagdollNarrowphase(this.world);
     const solver = this.world.solver as GSSolver;
     solver.iterations = 11;
     solver.tolerance = 0.001;
@@ -642,24 +644,54 @@ export class SkaterRagdoll {
     // Skin and sockets overlap around the shoulder and hip in a deep manual.
     // Exclude pairs already touching in the captured pose and direct joint
     // neighbours. Separated hands, knees, head and torso can collide in flight.
-    for (let i = 0; i < this.parts.length; i++)
+    for (let k = 0; k < this.motors.length; k++) {
+      const a = this.motors[k].parent,
+        b = this.motors[k].child;
+      a.collisionFilterMask &= ~b.collisionFilterGroup;
+      b.collisionFilterMask &= ~a.collisionFilterGroup;
+    }
+    for (let i = 0; i < this.parts.length; i++) {
+      const a = this.parts[i];
+      const apx = a.position.x,
+        apy = a.position.y,
+        apz = a.position.z;
+      const aOff = a.shapeOffsets,
+        aShapes = a.shapes;
+      const aCount = aOff.length;
       for (let j = i + 1; j < this.parts.length; j++) {
-        const a = this.parts[i],
-          b = this.parts[j];
-        if (
-          this.motors.some((m) => m.parent === a && m.child === b) ||
-          a.shapeOffsets.some((p, k) =>
-            b.shapeOffsets.some(
-              (q, l) =>
-                a.position.vadd(p).distanceTo(b.position.vadd(q)) <
-                (a.shapes[k] as Sphere).radius + (b.shapes[l] as Sphere).radius,
-            ),
-          )
-        ) {
+        const b = this.parts[j];
+        if (!(a.collisionFilterMask & b.collisionFilterGroup)) continue;
+        const bpx = b.position.x,
+          bpy = b.position.y,
+          bpz = b.position.z;
+        const bOff = b.shapeOffsets,
+          bShapes = b.shapes;
+        const bCount = bOff.length;
+        let overlap = false;
+        outer: for (let k = 0; k < aCount; k++) {
+          const p = aOff[k];
+          const ax = apx + p.x,
+            ay = apy + p.y,
+            az = apz + p.z;
+          const ar = (aShapes[k] as Sphere).radius;
+          for (let l = 0; l < bCount; l++) {
+            const q = bOff[l];
+            const dx = ax - (bpx + q.x);
+            const dy = ay - (bpy + q.y);
+            const dz = az - (bpz + q.z);
+            const rSum = ar + (bShapes[l] as Sphere).radius;
+            if (dx * dx + dy * dy + dz * dz < rSum * rSum) {
+              overlap = true;
+              break outer;
+            }
+          }
+        }
+        if (overlap) {
           a.collisionFilterMask &= ~b.collisionFilterGroup;
           b.collisionFilterMask &= ~a.collisionFilterGroup;
         }
       }
+    }
     this.totalMass = this.parts.reduce((sum, b) => sum + b.mass, 0);
     this.measure();
     for (const b of this.parts) if (travel) b.velocity.set(travel.x, 0, travel.z);
