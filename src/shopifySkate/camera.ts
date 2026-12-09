@@ -25,6 +25,33 @@ export function boneManArmFraming() {
   return {distance, height: distance, look: 1, elevation: 0, clear: false};
 }
 
+/** Keep Shopify's chase arm horizontally aligned with its free-look orbit while
+ * the player is looking around at a standstill. When they start moving in any
+ * direction (screen-forward, sideways, or directly into the camera), the chase
+ * arm begins from their chosen look angle instead of whipping 100°–280° back to
+ * the stale pre-look arm, and running into the camera engages the arm's natural
+ * slack/pass-by behavior before normal chase follow resumes. */
+export function syncChaseArmToFreeOrbit(cam: any): void {
+  const arm = cam?.arm, free = cam?.free;
+  if (!arm || !free || !free.active || free.returning) return;
+  const pivot = arm.lookPoint, ground = arm.ground;
+  if (!pivot || !ground || !Number.isFinite(free.yaw)) return;
+  const rad = MathUtils.degToRad(free.yaw);
+  const curDist = Math.hypot(ground.x - pivot.x, ground.z - pivot.z);
+  const dist = Number.isFinite(curDist) && curDist > 1.0 && curDist < 12.0 ? curDist : 3.5;
+  const gx = pivot.x + Math.sin(rad) * dist;
+  const gz = pivot.z + Math.cos(rad) * dist;
+  ground.x = gx;
+  ground.y = 0;
+  ground.z = gz;
+  if (arm.trk) { arm.trk.x = gx; arm.trk.z = gz; }
+  if (arm.trkVel) { arm.trkVel.x = 0; arm.trkVel.z = 0; }
+  if (arm.lastDesired) { arm.lastDesired.x = gx; arm.lastDesired.z = gz; }
+  arm.lastWantYaw = NaN;
+  arm.slack = false;
+  arm.standing = 0;
+}
+
 /** The host has composed its chase shot, orbit, collision arm and viewport
  * lens before draw runs. Only banks and vert air need BoneMan's wall frame. */
 export class ParkCamera {
@@ -82,11 +109,11 @@ export class ParkCamera {
       target.updateMatrixWorld();
     }
     this.trackingBoard = tracking;
-    // Preserve BoneMan's damped travel frame through curved faces. Using the
-    // instantaneous surface tangent here steers a straight push across a wall.
-    // At a standstill the pivot itself sets the line of the next push.
+    // Preserve BoneMan's damped travel frame through curved vert/bank faces.
+    // On flat ground, read the live rendered camera direction so board carving
+    // and pull-back braking always match what is on screen.
     if (p.parkBoardStanding) this.direction.copy(p.skateCameraHeading);
-    else if (tracking) this.direction.copy(this.rig.forward);
+    else if (this.swing > .25) this.direction.copy(this.rig.forward);
     else target.getWorldDirection(this.direction);
     this.direction.y = 0;
     if (this.direction.lengthSq() > .0025) this.heading.copy(this.direction).normalize();

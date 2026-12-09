@@ -3,7 +3,7 @@ import {MeshBVH} from 'three-mesh-bvh';
 import {boundedAcceleratedRaycast} from './groundAcceleration';
 import type {CustomComponent} from './level';
 import {CARLISLE_CONTACTS} from './carlisleContacts.generated';
-import {WorldSolids,solidContact} from './worldSolids';
+import {WorldSolids,solidContact,type SolidQuery} from './worldSolids';
 
 // Immutable, process-bounded geometry/BVH templates, shared by every
 // placement and level. No texture, LOD swap or camera cutaway owns collision.
@@ -50,12 +50,12 @@ export class CarlisleSceneryCollision {
  addMesh(mesh:THREE.Mesh):void {this.meshes.push(mesh);this.solids.add(mesh);}
  /** Keep ordinary floor following; sweep walls and ceilings continuously so
   * a step across overlapping cliff faces cannot tunnel into the rock body. */
- resolve(from:THREE.Vector3,to:THREE.Vector3,radius:number,height:number,grounded=false):
+ resolve(from:THREE.Vector3,to:THREE.Vector3,radius:number,height:number,grounded=false,ignoreContact?:SolidQuery['ignoreContact']):
   {x:number;y:number;z:number;normal:THREE.Vector3;box:THREE.Box3}|null {
   if(!this.meshes.length)return null;
   this.resolved.copy(to);
   if(!this.solids.resolve(from,this.resolved,{low:radius+.06,high:Math.max(radius+.06,height-radius),radius,
-   ignoreGround:true,groundStep:grounded ? .8 : 0},this.contact))return null;
+   ignoreGround:true,groundStep:grounded ? .8 : 0,ignoreContact},this.contact))return null;
   if(this.resolved.distanceToSquared(to)<1e-10)return null;
   return {x:this.resolved.x,y:this.resolved.y,z:this.resolved.z,normal:this.contact.normal,box:this.contact.surface!.bounds};
  }

@@ -94,6 +94,7 @@ export class AirAttitude {
   private ours(): boolean {
     const p = this.player as any;
     if (this.guards?.crossingActive?.()) return false;
+    if (p.shopifyBoardWallPlant && (p.wallPlantStickT > 0 || (p.wallPlantBoard && p.wallPlantAge >= 0 && p.wallPlantAge < .28))) return false;
     return p.state === 'air' && !p.grounded && p.airFromSkate && !p.vertAir && !p.pipeHang && !p.isBailing && !p.loopRide &&
       !p.pipeEndFly && !p.wallriding && !(p.lipStallT > 0) && !p.slamActive && !(p.spinePoseDuration > 0);
   }

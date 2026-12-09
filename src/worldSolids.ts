@@ -93,6 +93,7 @@ export class WorldSolids {
   private readonly trianglePoint=new THREE.Vector3();
   private readonly axisPoint=new THREE.Vector3();
   private readonly normal=new THREE.Vector3();
+  private readonly faceNormal=new THREE.Vector3();
   private readonly separation=new THREE.Vector3();
   private readonly rootFrom=new THREE.Vector3();
   private readonly current=new THREE.Vector3();
@@ -214,6 +215,8 @@ export class WorldSolids {
     }
     const top=Math.max(this.tri.a.y,this.tri.b.y,this.tri.c.y);
     if(q.soleClearance!==undefined&&top<=Math.min(from.y,to.y)+q.soleClearance)return;
+    const oneSidedWall=surface.mesh.userData.solidSides===true;
+    if(oneSidedWall){this.tri.getNormal(this.faceNormal);if(surface.matrix.determinant()<0)this.faceNormal.negate();}
     let t=0;
     for(let iteration=0;iteration<32;iteration++){
       this.segment.start.copy(this.fromA).addScaledVector(this.deltaA,t);
@@ -229,6 +232,10 @@ export class WorldSolids {
       const radius=q.supportRadius?.(this.normal)??q.radius;
       const closing=Math.max(-this.normal.dot(this.deltaA),-this.normal.dot(this.deltaB));
       if(distance<=radius+1e-5){
+        // Walking off a closed solid's sloped deck or rim puts the capsule on
+        // the interior side of its outer vertical skirt. A one-sided closed
+        // wall only blocks from its outward face, never from behind.
+        if(oneSidedWall&&Math.abs(this.faceNormal.y)<.55&&this.normal.dot(this.faceNormal)<-.15)return;
         if(closing<=1e-9&&distance>=radius-.002)return;
         if(t>result.fraction+1e-8)return;
         if(q.ignoreContact?.(surface.mesh,this.trianglePoint,this.normal,top))return;

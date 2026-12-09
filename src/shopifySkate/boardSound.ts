@@ -12,6 +12,7 @@ interface BoardSoundState {
 }
 
 let boardAway: () => boolean = () => false;
+let brakeOverride: () => boolean | null = () => null;
 let patched: object | null = null;
 
 /** Shopify sounds its board from its controller, and BoneMan drives that
@@ -19,8 +20,9 @@ let patched: object | null = null;
  * roll: the wheel loop and the pavement seams played at running speed, and
  * wheels spun in the air of a jump. While `away` holds, the sound system
  * hears a board at rest. Returns false until that system exists. */
-export function quietBoardWhileAway(away: () => boolean): boolean {
+export function quietBoardWhileAway(away: () => boolean, braking?: () => boolean | null): boolean {
   boardAway = away;
+  brakeOverride = braking ?? (() => null);
   const sound = skateWindow.skateSfx, type = sound && Object.getPrototypeOf(sound);
   if (!type || typeof type.update !== 'function') return false;
   // The page makes a new sound system when its scene mounts again. Every one
@@ -32,6 +34,9 @@ export function quietBoardWhileAway(away: () => boolean): boolean {
       state.state = 'ride';
       state.speed = state.groundSpeed = state.steering = 0;
       state.braking = state.manual = state.casper = false;
+    } else {
+      const b = brakeOverride();
+      if (b !== null) state.braking = b;
     }
     return update.call(this, state, dt);
   };

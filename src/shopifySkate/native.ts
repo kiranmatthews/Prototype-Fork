@@ -29,7 +29,6 @@ import {claimBoardPlant} from './boardPlant';
 import {installParkImpacts} from './parkImpacts';
 import {SpineTransfers} from './spineTransfer';
 import {AirProjector} from './airProjection';
-import {settleBoardLanding} from './landingAssist';
 import {GrindSlideBack} from './grindSlideBack';
 import {standRailsFree, RailHops} from './railBars';
 import {AirTurn} from './airTurn';
@@ -182,6 +181,7 @@ export class BoneManRuntime {
   private activeRope: any = null;
   private readonly ropePoint = new THREE.Vector3();
   private readonly ropeVelocity = new THREE.Vector3();
+  private readonly walkHeading = new THREE.Vector3(0,0,-1);
   readonly parkCamera=new ParkCamera();
   /** Where Shopify's chase arm stands while he plays (`boneManArmFraming`). */
   readonly armFraming=boneManArmFraming();
@@ -271,7 +271,16 @@ export class BoneManRuntime {
     this.groundPose=new ParkRiderPose(this.player,this.presentation.skate.retarget.board,skateWindow.rider);
     const board=this.presentation.skate.retarget.board;
     this.boardSparks=new BoardSparks(this.player,board,()=>this.renderProxy.drawn(board));
+    this.player.shopifyBoardWallPlant = true;
     this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
+    this.presentation.skate.wallPlantPose=dt=>this.groundPose.updateWallPlant(dt);
+    this.presentation.skate.holdRidePose=()=>this.groundPose.ownsRidePose;
+    this.presentation.skate.standDismount={
+      canBegin:()=>this.groundPose.canStandDismount(),
+      begin:()=>this.groundPose.beginStandDismount(),
+      cancel:()=>this.groundPose.cancelStandDismount(),
+      step:dt=>this.groundPose.stepStandDismount(dt),
+    };
     this.host.scene().add(this.visual);
     this.collectVisuals();
     this.visual.visible = false;
@@ -570,6 +579,11 @@ export class BoneManRuntime {
     return p.state==='grind' || p.freeSkate===true;
   }
 
+  /** Tail-scrape braking is actively dragging on the pavement (for Shopify's brake SFX). */
+  get brakeScraping(): boolean {
+    return this.boarding && this.groundPose.brakeScraping;
+  }
+
   step(input:Input): void {
     if (!this.active || !this.host.playing()) return;
     if (this.levelId!==this.host.level() || this.sourceRailVersion!==this.host.rails().length+':'+this.host.copings().length) {
@@ -672,7 +686,6 @@ export class BoneManRuntime {
       const falling=!this.player.grounded;
       this.spine.beforeStep(input);
       claimBoardPlant(this.player,this.level,input);
-      settleBoardLanding(this.player,this.level,input);
       this.slideBack.beforeStep();
       this.rollBack.beforeStep(input);
       this.railHops.beforeStep();
@@ -722,7 +735,11 @@ export class BoneManRuntime {
     const sim=skateWindow.sim,p=this.player as any,ctrl=sim.ctrl;
     const velocity = this.velocity;
     const V=ctrl.body.position.constructor,Q=ctrl.body.rotation.constructor;
-    const heading=p.freeSkate ? p.axisF : this.player.skateCameraHeading;
+    const walkX=p.walkVelocity?.x??0,walkZ=p.walkVelocity?.z??0;
+    const walkLen=!p.freeSkate && !p.isBailing ? Math.hypot(walkX,walkZ) : 0;
+    const heading=p.freeSkate ? p.axisF
+      : walkLen > .5 ? this.walkHeading.set(walkX/walkLen,0,walkZ/walkLen)
+      : this.player.skateCameraHeading;
     const yaw=Math.atan2(-heading.x,-heading.z),half=yaw*.5;
     ctrl.heading=new V(heading.x,0,-heading.z);
     // The quaternion is already the camera's travel bearing, including fakie.

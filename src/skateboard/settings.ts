@@ -86,7 +86,7 @@ export const SKATEBOARD_TRUCK_GLTF_REFERENCE_SCALE = 2.2098000049591066;
 // and plywood finish; older Unity/browser defaults are intentionally obsolete.
 export const DEFAULT_SKATEBOARD_SETTINGS: Readonly<SkateboardSettingsValue> =
   Object.freeze({
-    overallScale: 1,
+    overallScale: 0.74,
     deckHalfWidth: 0.23761481046676637,
     deckTailLength: 0.991284191608429,
     deckNoseLength: 0.991284191608429,

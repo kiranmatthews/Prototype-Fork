@@ -50,7 +50,7 @@ export class ParkSurfaceIndex {
 
   blocksBody(body:Box3,supportY:number):boolean{
     this.clearance.copy(body);
-    this.clearance.min.y=Math.max(body.min.y,supportY+.055);
+    this.clearance.min.y=Math.max(body.min.y,supportY+.20);
     if(this.clearance.isEmpty())return false;
     const x=(body.min.x+body.max.x)/2,z=(body.min.z+body.max.z)/2;
     for(const mesh of this.nearby(x,z)){
@@ -122,6 +122,9 @@ export class ParkSurfaceIndex {
     for(const hit of hits){
       if(!hit.face)continue;
       const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      // Walking off a closed solid's rim sweeps outward through its own outer
+      // skirt back face; never flip a closed solid's back face into an inward wall.
+      if(hit.object.userData.solidSides&&normal.dot(this.dir)>.15)continue;
       if(normal.dot(this.dir)>0)normal.negate();
       // A wall plant must meet a solid face at chest height. A climbable
       // transition, a near-horizontal deck or a grazing back edge cannot own it.
