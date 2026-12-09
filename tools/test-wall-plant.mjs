@@ -617,8 +617,32 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       assert.equal(p.wallPlantChain, 1, 'the fixture early press did not plant');
       assert.ok(reached > .15 || pose().seat > .9, `no reach for the wall on the way in: ${reached}`);
       assert.equal(pose().side, early, 'the chest changed sides between the reach and the plant');
+      // A running jump's somersault keeps the trunk while it turns: part of
+      // the crouch under a body going head over heels changes sides as it
+      // passes upside down, and throws him belly up. The face is not braced
+      // on until the turn is round, and the plant still takes the whole body.
+      const { JAK_DIRECT_PHYSICS } = await server.ssrLoadModule('/src/animation/jakDirectMotion.ts');
+      p.onFootJumpStudy = { ...JAK_DIRECT_PHYSICS, flip: true };
+      try {
+        place(24.8, -10);
+        runJump(1, 0, 36, 8);
+        assert.ok(p.footJumpStudyLaunch?.flip, 'the fixture run-up did not commit a somersault');
+        fly(toward(1, 0), onFace, 60, 'somersault to the lone wall');
+        for (let i = 0; i < 8; i++) {
+          tick(toward(1, 0));
+          d = pose();
+          assert.ok(onFace() && p.footStudyFlipProgress < 1, 'the fixture somersault was round before the window closed');
+          assert.ok(off() && d.cling === 0 && d.look === 0, `the wall was braced on under a somersault: ${JSON.stringify(d)}`);
+        }
+        tick({ ...toward(1, 0), jumpHeld: true });
+        tick({ jumpHeld: true });
+        tick({});
+        d = pose();
+        assert.ok(p.wallPlantStickT > 0, 'the fixture plant out of a somersault did not hold');
+        assert.ok(d.seat > .99 && d.soles > .99 && d.palm > .99, `the plant out of a somersault is not fully drawn: ${JSON.stringify(d)}`);
+      } finally { p.onFootJumpStudy = null; }
     }
-    report.push('three-point crouch: brace, pinned soles and palm, push, leap, reach');
+    report.push('three-point crouch: brace, pinned soles and palm, push, leap, reach, somersault');
 
     // 20. Deterministic: the same inputs make the same run.
     const record = () => {

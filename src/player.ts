@@ -1058,6 +1058,12 @@ export class Player {
       !(this.onFootJumpStudy?.direct && this.nativeAirPresentation)
       ? this.footJumpStudyLaunch : null;
   }
+  /** The jump in flight is still turning the drawn body head over heels. */
+  private get somersaulting(): boolean {
+    if (this.footJumpStudyFlight?.flip && this.footStudyFlipProgress < 1) return true;
+    const turn = this.forwardRollPresentation().rotationPhase;
+    return turn > 0 && turn < 1;
+  }
   private get footJumpStudyPhysics() {
     const study = this.footJumpStudyFlight;
     return study && !study.nativePhysics ? study : null;
@@ -10701,7 +10707,11 @@ export class Player {
     if (directStudy) {
       this.footStudyApexY = Math.max(this.footStudyApexY, this.pos.y);
       if (this.footJumpStudyFlight?.flip)
-        this.footStudyFlipProgress = Math.min(2, this.footStudyFlipProgress + dt / Math.max(.001, this.footStudyFlipDuration));
+        // A spin stands him up out of the roll, and that is the end of it. Left
+        // running underneath, the roll's clock is the angle the next clip (the
+        // jump again, or a double jump) throws the upright body over to.
+        this.footStudyFlipProgress = this.spinTimer > 0 ? 2
+          : Math.min(2, this.footStudyFlipProgress + dt / Math.max(.001, this.footStudyFlipDuration));
       const remaining = 20 - this.footStudyFrame;
       this.footStudyFrame += !this.doubleJumpAir && this.footStudyFrame >= 2 && this.vVel > 0 && remaining > 0
         ? Math.min(3, remaining, remaining / Math.max(.001, this.vVel / this.airGravityAt() * 60)) : 1;
@@ -27083,8 +27093,13 @@ export class Player {
     const wallPeel = this.wallPlantBoard && wallFlight >= 0
       ? THREE.MathUtils.smoothstep(wallFlight, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_FROM + WALL_PLANT_PEEL_SECONDS) : 0;
     const wallLeaving = wallPushing || this.wallPlantBoard && wallFlight >= 0 && wallPeel < 1;
-    const wallBracing = !wallPlanted && !wallLeaving && wallAir && !this.freeSkate && this.wallPlantContactT > 0;
-    const wallReaching = !wallPlanted && !wallBracing && !wallLeaving && wallAir && this.wallPlantBufferT > 0;
+    // A somersault keeps the trunk until it is round: the hold and the reach
+    // only lean the body part of the way to the crouch, and part of the way
+    // from upside down changes sides as he turns, throwing him belly up. The
+    // plant itself ends the turn and takes the whole body.
+    const wallLoose = !wallPlanted && !wallLeaving && wallAir && !this.somersaulting;
+    const wallBracing = wallLoose && !this.freeSkate && this.wallPlantContactT > 0;
+    const wallReaching = wallLoose && !wallBracing && this.wallPlantBufferT > 0;
     // On foot the soles go on the wall. On the board the deck does, flat on
     // the face under both feet, and the skate contact layer keeps them on it.
     const wallCrouch = wallPlanted || wallLeaving ? !this.wallPlantBoard : !this.freeSkate;
