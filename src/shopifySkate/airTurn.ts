@@ -165,7 +165,7 @@ export class AirTurn {
     }
   }
 
-  /** Predicted ride-out yaw on the receiving wall: his landing velocity read in that (curved) wall's own
+  /** Predicted ride-out yaw. On a receiving wall it is his landing velocity read in that (curved) wall's own
    * frame, so angled bowl carves land flush with zero post-landing snap. */
   private computeLandingYaw(): number {
     const p = this.player as any, g = TUNING.pipeAirGravity;
@@ -184,13 +184,24 @@ export class AirTurn {
     }
     const lat = p.vertLatVel ?? 0;
     if (Math.abs(lat) < .35) return wrap(Math.atan2(nx, nz) - Math.PI);
-    // His landing velocity (the coping drift and the fall) read in the receiving wall's own frame, as the
-    // engine reads the landing there and rides and faces him down the wall after it. (The flat run of that
-    // velocity is not his heading on a wall: it holds all of the drift beside a fifth of the fall.)
     const tx = -p.vertNormal.z, tz = p.vertNormal.x;
-    skateSurfaceHeading(this.heading, this.along.set(tx * lat, p.vVel - g * t, tz * lat), this.wall.set(nx, ny, nz));
-    if (this.heading.lengthSq() < 1e-8) return wrap(Math.atan2(nx, nz) - Math.PI);
-    return wrap(Math.atan2(this.heading.x, this.heading.z) - Math.PI);
+    const vx = tx * lat, vy = p.vVel - g * t, vz = tz * lat;
+    // Back down a wall: his landing velocity (the coping drift and the fall) read in that wall's own frame, as
+    // the engine reads the landing there and rides and faces him down the wall after it. (The flat run of that
+    // velocity is not his heading on a wall: it holds all of the drift beside a fifth of the fall.)
+    if (this.hasCurvedNormal || !this.predicted) {
+      skateSurfaceHeading(this.heading, this.along.set(vx, vy, vz), this.wall.set(nx, ny, nz));
+      if (this.heading.lengthSq() < 1e-8) return wrap(Math.atan2(nx, nz) - Math.PI);
+      return wrap(Math.atan2(this.heading.x, this.heading.z) - Math.PI);
+    }
+    // A landing plotted off the wall (a drift that carries him past the end of his coping and down onto the
+    // flat) is in no wall's frame. As it was: the flat run of that velocity along the wall he left, which lies
+    // near his drift; his heading comes round to his travel once the hang lets go of him.
+    const vDotN = vx * nx + vy * ny + vz * nz;
+    const rx = vx - nx * vDotN;
+    const rz = vz - nz * vDotN;
+    if (Math.hypot(rx, rz) < 1e-4) return wrap(Math.atan2(nx, nz) - Math.PI);
+    return wrap(Math.atan2(rx, rz) - Math.PI);
   }
 
   /** A wall ride or a wall plant faces him to the wall and out of it itself. */

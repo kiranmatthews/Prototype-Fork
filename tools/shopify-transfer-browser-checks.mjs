@@ -335,13 +335,13 @@ export async function checkShopifyAngledAir(page) {
           wall: p.grounded && (p.groundHit?.normal.y ?? 1) < .97, at: (p.pos.x * R - W.x) * W.along[0] + (p.pos.z * R - W.z) * W.along[1]});
       }
       if (landed < 1 || rows.length < landed + 21) return {skew, from, aired, landed: false};
-      const window = rows.slice(landed - 1, landed + 21), after = window.slice(1), onWall = after.filter(r => r.wall);
+      const span = rows.slice(landed - 1, landed + 21), after = span.slice(1), onWall = after.filter(r => r.wall);
       return {skew, from, aired, landed: true, turns: n.airTurn.count - count, drift: +launch.drift.toFixed(2),
         // from the last tick of the air to 20 ticks after the landing
-        stance: window.map(r => r.stance), yaw: window.map(r => deg(r.yaw)), turn: after.map(r => deg(r.turn)),
-        stanceKept: window.every(r => r.stance === launch.stance),
+        stance: span.map(r => r.stance), yaw: span.map(r => deg(r.yaw)), turn: after.map(r => deg(r.turn)),
+        stanceKept: span.every(r => r.stance === launch.stance),
         // (degrees: his heading's change over the tick that lands him)
-        jump: deg(Math.abs(wrap(after[0].yaw - window[0].yaw))),
+        jump: deg(Math.abs(wrap(after[0].yaw - span[0].yaw))),
         // (degrees: the most his drawn body turns in a tick on the wall he landed on, the landing's tick included; and the ticks he rides it for)
         sharpest: Math.max(0, ...onWall.map(r => deg(r.turn))), onWall: onWall.length,
         // (degrees: the most it turns in a tick over the first five ticks of the air, and in any tick of the air)
