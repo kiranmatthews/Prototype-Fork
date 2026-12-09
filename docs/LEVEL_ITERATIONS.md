@@ -16951,7 +16951,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 ### 2026-12-09 — Pages deploy in its own job, clear of the artifact listing race
 
 - **Brief.** Make `.github/workflows/deploy.yml` robust against the race between uploading the Pages artifact and deploying it, so a push to `main` does not need manual re-dispatching.
-- **Elapsed time.** Prompt 20:13 UTC; workflow change validated 20:24 UTC. Go-live is recorded below.
+- **Elapsed time.** ~16 min prompt-to-live (20:13–20:29 UTC: pushed 20:24, live 20:29), plus the two manual runs below.
 - **What was wrong.** One job uploaded the ~910 MB `github-pages` artifact and ran `deploy-pages` in the next step, under a second after the upload was finalised. The run's artifact list could still be empty then: "Found 0 artifact(s)", then "No artifacts named "github-pages" were found for this workflow run". Four runs failed this way on 12-09: the pushes of `8f8b93e7` (12:57 UTC, run 48307079091), `4035c522` (16:56, run 48355329386) and `447f2d2c` (17:59, run 48368354933), and a dispatch for `4035c522` (17:01, run 48356513117). Three dispatches on 24–25 November failed the same way (runs 45391323661, 45569286594, 45591014546). "Re-run failed jobs" re-ran the whole job, uploading a second artifact into the run ("Found 2 artifact(s)", attempt 2 of run 48307079091). Only a fresh dispatch recovered, and the race could hit that run too.
 - **Change** (`.github/workflows/deploy.yml` only). A `build` job runs the old steps unchanged, in order, up to and including `upload-pages-artifact`: sparse checkout, the explicit-only full suite, `npm ci`, `npm run build`, `npm run check:release` and `configure-pages`. A `deploy` job (`needs: build`, `github-pages` environment) runs only `deploy-pages`, so the list has the job boundary to settle. Permissions are per job:
   - `build` gets `contents: read` and `pages: read`, for `configure-pages`' site lookup. The job that runs `npm ci` and the build can no longer deploy or mint an OIDC token.
@@ -16960,3 +16960,11 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **If the deploy job fails,** use "Re-run failed jobs". It re-runs only `deploy`, against the artifact already uploaded (kept for a day). "Re-run all jobs" would upload a second artifact and fail on "Multiple artifacts".
 - **Release path** is unchanged: install → build → release-size check → deploy. `AGENTS.md` and the README keep their wording.
 - **Verification before publishing.** actionlint 1.7.12 reports nothing. Compared as YAML with the old file, triggers, input, concurrency, environment and every step match, in the same order.
+- **Published** (`de4f5b17`, push run 48397199467).
+  - `build` ran 20:24–20:28 UTC with both full-suite steps skipped. Its token had contents, metadata and Pages read.
+  - `deploy` started 12 s after the upload. It found the artifact ("Found 1 artifact(s)") 12.6 s after it was finalised and reported success at 20:28:58. Its token had metadata read and Pages write.
+  - Published page, in a fresh Chromium at 1920 × 1080 without `?lite`: `Codex/sol fork · build 12-09 20:26 UTC`. No console or page errors, no failed requests.
+- **Manual runs.**
+  - Dispatch without `full_suite` (run 48398397371): both full-suite steps skipped. The artifact was found 15.7 s after it was finalised. Live as `Codex/sol fork · build 12-09 20:32 UTC`, with no console or page errors.
+  - Dispatch with `full_suite` (run 48399538095): the restore step fetched the whole tree in 68 s and the suite started. It stopped at its fourth command: `tools/test-swim-death-polish.mjs:56` expects no ragdoll on death, and `player.ragActive` is true. The test fails the same way locally on this source.
+  - The rest of the build and the whole `deploy` job were skipped, so the live page stayed on the previous build. The gate behaves as before. Until that test is fixed, along with the `check:side-pipe` failures recorded in the entry above, a `full_suite` run cannot deploy.
