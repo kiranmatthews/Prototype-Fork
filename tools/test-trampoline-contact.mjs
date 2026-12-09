@@ -53,7 +53,12 @@ await withSkateRuntime(async ({ player: p, level, CONST, THREE, TUNING }) => {
     assert.ok(p.groundHit.trampolineRim); assert.equal(p.trampolineLaunchId, rimId);
     reset(0, 18, true); const entryId = p.trampolineLaunchId;
     for (let f = 0; f < 100 && !p.isBailing; f++) tick();
-    assert.ok(p.isBailing && p.ragForwardTrip && !p.freeSkate);
+    assert.ok(p.isBailing && !p.freeSkate, 'wheels caught in the net did not throw him off the deck');
+    // The caught wheels pitch him forward along his travel. Read the fall's world spin: `ragForwardTrip` is
+    // only the classic tumble's spin-frame flag, and the default articulated fall is handed a world spin instead.
+    const tripSpin = p.ragdollWorldSpin(new THREE.Vector3());
+    assert.ok((tripSpin.x * p.axisF.z - tripSpin.z * p.axisF.x) * Math.sign(p.speed || 1) > 0,
+      `net trip did not pitch forward along travel: ${JSON.stringify(tripSpin.toArray())}`);
     assert.equal(bails.length, 1); assert.equal(bails[0][2], 'trip'); assert.equal(p.trampolineLaunchId, entryId);
     for (let f = 0; f < 30; f++) tick();
     assert.equal(p.trampolineLaunchId, entryId, 'ragdoll bounced off the net');

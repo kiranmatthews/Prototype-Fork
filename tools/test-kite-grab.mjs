@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 const data={v:1,name:'Kite Indy fixture',kiteTow:true,startWarpPad:false,spawn:[0,.12,0],killY:-30,
@@ -108,6 +110,9 @@ await withSkateRuntime(async({player:p,level,step,TUNING,server,THREE,Level})=>{
   }finally{ordinary.dispose();}
   report.pass=true;
 },{levelEntry:{id:'kite-indy-fixture',name:data.name,data}});
-await mkdir('docs/kite-indy',{recursive:true});
-await writeFile('docs/kite-indy/runtime-check.json',JSON.stringify(report,null,2)+'\n');
+// The report goes to a temporary folder; BEACH_OUTPUT=docs/kite-indy refreshes the docs copy.
+const out=process.env.BEACH_OUTPUT??join(tmpdir(),'kite-indy');
+await mkdir(out,{recursive:true});
+await writeFile(join(out,'runtime-check.json'),JSON.stringify(report,null,2)+'\n');
+console.log(`Report: ${join(out,'runtime-check.json')}`);
 console.log('PASS kite Indy input, full-turn unwind/overshoot, landing risk, contacts, additive speed and ordinary-level isolation');
