@@ -60,8 +60,8 @@ await withSkateRuntime(async ({player:p,level,THREE,server,step})=>{
     reset(stance,tangent);p.state='grind';p.grindRail=rail;p.grindT=t;p.grindDir=dir;p.grindStyle=style;
     p.grindApproachSide=stance;p.grindCrossDir=dir;p.grindYawDir=stance;p.pos.copy(rail.pointAt(t)).addScaledVector(up,.15);p.prevPos.copy(p.pos);
     settle();
-    const s=p.boardG.userData.settings,top=rail.pointAt(t).addScaledVector(normal,.09),hy=s.wheelRadius-s.truckHangerRadius;
-    const front=world(0,hy,s.frontTruckLocalZ),rear=world(0,hy,s.rearTruckLocalZ);
+    const s=p.boardG.userData.settings,sc=s.overallScale,top=rail.pointAt(t).addScaledVector(normal,.09),hy=(s.wheelRadius-s.truckHangerRadius)*sc;
+    const front=world(0,hy,s.frontTruckLocalZ*sc),rear=world(0,hy,s.rearTruckLocalZ*sc);
     const height=point=>point.clone().sub(top).dot(normal);
     const locked=point=>{assert.ok(Math.abs(height(point))<.002,`${style}: wrong hanger height`);assert.ok(Math.abs(point.clone().sub(top).dot(right))<.002,`${style}: hanger off rail`);};
     if(style==='normal'){locked(front);locked(rear);}
@@ -72,7 +72,7 @@ await withSkateRuntime(async ({player:p,level,THREE,server,step})=>{
       assert.ok(front.clone().sub(rear).dot(right)*stance*(style==='smith'?1:-1)>.2,'Smith/Feeble must use approach/opposite sides');
     }
     if(style==='board'||style==='lip'){
-      const belly=world(0,s.boardToGroundDistance-s.deckThickness,0);assert.ok(belly.distanceTo(top)<.002,'slide must contact the deck belly');
+      const belly=world(0,(s.boardToGroundDistance-s.deckThickness)*sc,0);assert.ok(belly.distanceTo(top)<.002,'slide must contact the deck belly');
       const forward=front.clone().sub(rear).normalize().dot(tangent);
       assert.ok(Math.abs(forward-(style==='board'?1:-1)*Math.sin(Math.PI/18))<.002,'slide deck must sit 10 degrees off crosswise with the correct end leading');
     }
@@ -82,7 +82,7 @@ await withSkateRuntime(async ({player:p,level,THREE,server,step})=>{
       p.deckYawOffset=Math.PI;settle();
       const noseDirection=world(0,0,1).sub(world(0,0,0)).normalize();
       assert.ok(Math.abs(noseDirection.dot(tangent)-(style==='board'?-1:1)*Math.sin(Math.PI/18))<.002,'reversed deck lost its opposing leading end');
-      assert.ok(world(0,s.boardToGroundDistance-s.deckThickness,0).distanceTo(top)<.002,'reversed slide lost its belly contact');
+      assert.ok(world(0,(s.boardToGroundDistance-s.deckThickness)*sc,0).distanceTo(top)<.002,'reversed slide lost its belly contact');
       checkFeet(`${style} reversed deck`);
     }
   }
@@ -94,20 +94,20 @@ await withSkateRuntime(async ({player:p,level,THREE,server,step})=>{
     const leading=stance>0?'right':'left',trailing=stance>0?'left':'right';
     assert.equal(info.hand,`socket-grip-${expected[grab.kind][0]==='leading'?leading:trailing}`);
     const palm=p.riderG.getObjectByName(info.hand).getWorldPosition(v());
-    const local=p.boardG.worldToLocal(palm.clone()),s=p.boardG.userData.settings;
+    const local=p.boardG.worldToLocal(palm.clone()),s=p.boardG.userData.settings,sc=s.overallScale;
     const edge=expected[grab.kind][1];
-    if(edge==='nose')assert.ok(local.z>s.deckNoseLength*.9,'nosegrab misses nose');
-    else if(edge==='tail')assert.ok(local.z<-s.deckTailLength*.9,'tailgrab misses tail');
-    else {assert.ok(local.x*stance*(edge==='toe'?1:-1)>s.deckHalfWidth*.9,`${grab.kind}: wrong edge`);assert.ok(Math.abs(local.z)<.3,'edge grab must be between feet');}
+    if(edge==='nose')assert.ok(local.z>s.deckNoseLength*sc*.9,'nosegrab misses nose');
+    else if(edge==='tail')assert.ok(local.z<-s.deckTailLength*sc*.9,'tailgrab misses tail');
+    else {assert.ok(local.x*stance*(edge==='toe'?1:-1)>s.deckHalfWidth*sc*.9,`${grab.kind}: wrong edge`);assert.ok(Math.abs(local.z)<.3,'edge grab must be between feet');}
     const err=palm.distanceTo(v(...info.target));maxHand=Math.max(maxHand,err);assert.ok(err<.006,`${grab.kind}/${stance}: hand gap ${err}`);
     checkFeet(grab.kind);grabs++;
     p.grabPhase='none';settle(24);assert.equal(p.boardG.userData.skateGrab,undefined,'release keeps holding');checkFeet('released grab');
   }
   for(const stance of [-1,1])for(const type of [-1,1])for(const bal of [-.8,0,.8]){
     reset(stance);p.state='ride';p.grounded=true;p.manualing=type;p.balance=bal;settle();
-    const s=p.boardG.userData.settings;
-    const front=world(0,s.wheelRadius,s.frontTruckLocalZ).y-s.wheelRadius-p.pos.y;
-    const rear=world(0,s.wheelRadius,s.rearTruckLocalZ).y-s.wheelRadius-p.pos.y;
+    const s=p.boardG.userData.settings,sc=s.overallScale;
+    const front=world(0,s.wheelRadius*sc,s.frontTruckLocalZ*sc).y-s.wheelRadius*sc-p.pos.y;
+    const rear=world(0,s.wheelRadius*sc,s.rearTruckLocalZ*sc).y-s.wheelRadius*sc-p.pos.y;
     assert.ok(Math.abs(type>0?rear:front)<.009,'manual wheels lost ground');
     assert.ok((type>0?front:rear)>.10,'manual changed into the opposite trick');checkFeet('manual');
     const joint=name=>p.riderG.getObjectByName(name).getWorldPosition(v());
@@ -132,15 +132,15 @@ await withSkateRuntime(async ({player:p,level,THREE,server,step})=>{
     p.state='grind';p.grindRail=rail;p.grindT=10;p.grindDir=1;p.grindStyle='board';p.grindCrossDir=1;p.specialGrind={id:'darkslide'};settle();
     const s=p.boardG.userData.settings,normal=world(0,1,0).sub(world(0,0,0)).normalize();
     assert.ok(normal.y<-.999,'Darkslide must be grip down');
-    assert.ok(Math.abs(world(0,s.boardToGroundDistance,0).y-5.09)<.002,'griptape must contact rail');checkFeet('Darkslide');
+    assert.ok(Math.abs(world(0,s.boardToGroundDistance*s.overallScale,0).y-5.09)<.002,'griptape must contact rail');checkFeet('Darkslide');
   }
   for(const lip of ['axle','rock','nose','tail']){
     reset();p.state='ride';p.grounded=true;p.lipStyle=lip;p.lipStallT=5;settle();
-    const s=p.boardG.userData.settings,c=contact();
+    const s=p.boardG.userData.settings,sc=s.overallScale,c=contact();
     assert.ok(world(...c.local).y>=p.pos.y+.088,`${lip} stall sinks through the coping`);
     if(lip==='axle')assert.ok(Math.abs(world(0,0,1).sub(world(0,0,0)).normalize().z)<.002,'axle stall must turn along coping');
-    if(lip==='nose')assert.ok(c.local[2]>.9*s.deckNoseLength);
-    if(lip==='tail')assert.ok(c.local[2]<-.9*s.deckTailLength);checkFeet(`${lip} stall`);
+    if(lip==='nose')assert.ok(c.local[2]>.9*s.deckNoseLength*sc);
+    if(lip==='tail')assert.ok(c.local[2]<-.9*s.deckTailLength*sc);checkFeet(`${lip} stall`);
   }
   for(const stance of [-1,1])for(const normal of [v(1,0,0),v(-1,0,0)]){
     reset(stance);p.wallNormal.copy(normal);p.wallriding=true;p.wallridePose=1;settle();
