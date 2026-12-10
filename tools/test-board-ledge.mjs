@@ -1,0 +1,331 @@
+import assert from 'node:assert/strict';
+import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
+
+// A LEDGE met on the board is gone up with the board (BOARD_LEDGE in src/player.ts): he is not
+// taken off it to hang there, and a top he could have run up on foot does not stop him.
+//  - A top between a kerb and his chest (0.27..1.25 m over his wheels) is CLAMBERED: ridden into
+//    on the ground, or met in a board air that came up short of it. A hand on the top, the deck
+//    in the other, up and over, and the deck is back under his feet as he comes down on the top.
+//  - A lip over that, within the reach a ledge was always caught at, is a LEDGE GRAB with the
+//    board, in the air only: one hand on the lip, his feet on the face, up and over the same way.
+//  - Both keep him skating: he is on the board in every sense but the picture the whole way
+//    (never the on-foot hang), and he rides on along the top at about the pace he came with.
+//  - What is not a ledge is not gone up, and what was asked for another way is answered that
+//    way: a kerb, a top too high for the ground, a wall with no top in reach, a top too thin or
+//    with something standing on it, a bar along its lip, a slow roll into it, a glancing line,
+//    Grind held, a level that has no ledge grabs or keeps him on the board, and anyone on foot.
+const FACE_Z = -24, FLOOR = 0;
+const LANES = [
+  ['kerb', 0.2], ['shin', 0.3], ['knee', 0.6], ['waist', 1.0], ['chest', 1.2], ['head', 1.6],
+  ['over', 2.0], ['high', 2.4], ['tall', 3.0], ['wall', 5.5],
+  ['thin', 1.0], ['topped', 1.0], ['barred', 1.0], ['open', 0],
+];
+const laneX = name => -168 + LANES.findIndex(lane => lane[0] === name) * 24;
+const laneTop = name => LANES.find(lane => lane[0] === name)[1];
+const data = { v: 1, name: 'Board ledges', spawn: [0, .1, 12], killY: -30, components: [
+  { t: 'platform', p: [0, FLOOR - .5, 0], s: [420, 1, 240] },
+  // (each ledge: 10 m wide, its face at FACE_Z looking back up the lane, its top 60 m deep)
+  ...LANES.filter(([name, h]) => h > 0 && name !== 'thin').map(([name, h]) => ({ t: 'platform', p: [laneX(name), FLOOR + h / 2, FACE_Z - 30], s: [10, h, 60] })),
+  // A wall with a top too thin to ride away along.
+  { t: 'platform', p: [laneX('thin'), FLOOR + .5, FACE_Z - .25], s: [10, 1, .5] },
+  // Something standing on the top, just inside its lip.
+  { t: 'platform', p: [laneX('topped'), FLOOR + 1 + .7, FACE_Z - .9], s: [10, 1.4, .4] },
+  // A bar along the lip, over the top.
+  { t: 'rail', p: [laneX('barred'), FLOOR + 1.8, FACE_Z - .3], len: 10, yaw: 90 },
+  { t: 'gate', p: [0, 0, 100] },
+] };
+const levelEntry = { id: '__board_ledge', name: data.name, data };
+
+await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
+  p.competitionMode = false; p.endlessDeaths = true;
+  const dt = CONST.fixedStep;
+  const place = (x, z, hx, hz, skate, speed) => {
+    p.respawn(level, true, false, { position: new THREE.Vector3(x, FLOOR + 0.05, z), heading: new THREE.Vector3(hx, 0, hz) });
+    p.pos.set(x, FLOOR, z); p.prevPos.copy(p.pos); p.state = 'ride'; p.grounded = true; p.groundHit = p.queryGround(level);
+    p.invulnTimer = 0; p.masks = 0;
+    const n = Math.hypot(hx, hz);
+    p.axisF.set(hx / n, 0, hz / n); p.axisL.set(p.axisF.z, 0, -p.axisF.x);
+    p.freeSkate = p.skateOn = skate; p.speed = speed;
+    p.walkVelocity.set(skate ? 0 : hx / n * speed, 0, skate ? 0 : hz / n * speed);
+  };
+  // (`frames` steps; with `settle`, on past them until a move that is under way is over, and that many steps more)
+  const run = (frames, input, settle = 0) => {
+    const seen = { bail: -1, moves: 0, moving: false, moveFrames: 0, kinds: new Set(), carried: 0, owned: false, hints: new Set(), states: new Set(),
+      offBoard: 0, minZ: Infinity, maxY: -Infinity, deaths: p.totalDeaths, frames: 0, entry: Math.abs(p.speed), slowest: Infinity };
+    let after = settle;
+    for (let i = 0; i < frames || (settle > 0 && i < 900 && (p.boardLedge || after-- > 0)); i++) {
+      const state = makeInput(typeof input === 'function' ? input(i) : input); p.rawInput = state;
+      p.step(dt, state, level); level.update(dt);
+      seen.frames++;
+      if (p.isBailing && seen.bail < 0) seen.bail = i;
+      if (p.boardLedge && !seen.moving) { seen.moves++; seen.entry = Math.abs(p.speed); }
+      seen.moving = !!p.boardLedge;
+      if (p.boardLedge) { seen.moveFrames++; seen.kinds.add(p.boardLedge.kind); seen.slowest = Math.min(seen.slowest, Math.abs(p.speed)); }
+      seen.carried = Math.max(seen.carried, p.boardLedgeCarry);
+      seen.owned ||= p.boardLedgeOwnsRide;
+      seen.hints.add(p.animationClipHint);
+      seen.states.add(p.state);
+      if (!p.freeSkate) seen.offBoard++;
+      if (seen.bail < 0) { seen.minZ = Math.min(seen.minZ, p.pos.z); seen.maxY = Math.max(seen.maxY, p.pos.y); }
+    }
+    seen.died = p.totalDeaths > seen.deaths;
+    return seen;
+  };
+  const say = r => `${r.moves} moves [${[...r.kinds]}] over ${r.moveFrames} steps, bail ${r.bail}, states ${[...r.states]}, ends ${p.state}${p.grounded ? ' grounded' : ''}${p.freeSkate ? ' on the board' : ' on foot'} at y ${p.pos.y.toFixed(2)} z ${p.pos.z.toFixed(2)}, ${p.speed.toFixed(2)} m/s`;
+  // He went up it with the board, and rides on along its top.
+  const wentUp = (label, r, kind, top, clip, keeps, pace) => {
+    assert.equal(r.bail, -1, `${label}: bailed (${say(r)})`);
+    assert.ok(r.moves === 1 && r.kinds.size === 1 && r.kinds.has(kind), `${label}: not one ${kind} (${say(r)})`);
+    assert.ok(r.owned && r.carried > 0.95, `${label}: the deck was not in his hand through it (${r.carried.toFixed(2)})`);
+    assert.ok(r.hints.has(clip), `${label}: ${clip} was never asked for`);
+    assert.ok(r.offBoard === 0 && !r.states.has('hang') && !r.states.has('climb'), `${label}: he was taken off the board (${say(r)})`);
+    assert.ok(p.freeSkate && p.state === 'ride' && p.grounded && !r.died, `${label}: not riding after it (${say(r)})`);
+    assert.ok(Math.abs(p.pos.y - top) < 0.05 && p.pos.z < FACE_Z - 0.6, `${label}: not on its top (${say(r)})`);
+    assert.ok(Math.abs(p.speed) >= keeps * pace, `${label}: he was slowed by it (${Math.abs(p.speed).toFixed(2)} of ${pace} m/s)`);
+  };
+  const notGoneUp = (label, r) => assert.ok(r.moves === 0 && !r.owned && r.carried === 0 && !r.hints.has('player.board-clamber') && !r.hints.has('player.board-ledge-grab'), `${label}: gone up with the board (${say(r)})`);
+  let checks = 0;
+
+  // ---- ridden into on the ground: clambered
+  for (const speed of [6, 10, 16, 24]) {
+    place(laneX('waist'), FACE_Z + 7, 0, -1, true, speed);
+    const r = run(Math.ceil(9 / speed * 60), {}, 30);
+    wentUp(`skating at ${speed} into a 1.0 m ledge`, r, 'clamber', 1.0, 'player.board-clamber', 0.9, Math.min(speed, 16));
+    // It is quick: a hand on the top and over, in about half a second, and never a stop on the way.
+    assert.ok(r.moveFrames >= 22 && r.moveFrames <= 36, `skating at ${speed}: the clamber takes ${r.moveFrames} steps`);
+    assert.ok(r.slowest > 1.5, `skating at ${speed}: he all but stops in it (${r.slowest.toFixed(2)} m/s at its slowest)`);
+    checks++;
+  }
+  for (const name of ['shin', 'knee', 'chest']) {
+    place(laneX(name), FACE_Z + 7, 0, -1, true, 10);
+    const r = run(60, {}, 30);
+    wentUp(`skating at 10 into a ${laneTop(name)} m ledge`, r, 'clamber', laneTop(name), 'player.board-clamber', 0.9, 10);
+    checks++;
+  }
+  // Coming at it on a slant he goes up it on his own line.
+  place(laneX('waist') + 3, FACE_Z + 5, -0.6, -1, true, 10);
+  let r = run(60, {}, 30);
+  wentUp('skating at 10 into a 1.0 m ledge on a slant', r, 'clamber', 1.0, 'player.board-clamber', 0.9, 10);
+  assert.ok(p.pos.x < laneX('waist') + 0.6, `on a slant: he kept his line over it (x ${p.pos.x.toFixed(2)})`);
+  checks++;
+
+  // ---- ...and what is not
+  place(laneX('kerb'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, {}, 30);
+  notGoneUp('a 0.2 m kerb', r);
+  place(laneX('waist'), FACE_Z + 2.2, 0, -1, true, 2);
+  r = run(120, {});
+  notGoneUp('a roll at 2 m/s into a 1.0 m ledge', r);
+  assert.ok(r.bail < 0 && p.freeSkate && p.pos.y < 0.3 && r.minZ > FACE_Z + 0.4, `a slow roll into it is stopped by it, on the board (${say(r)})`);
+  for (const name of ['head', 'over', 'wall']) {
+    place(laneX(name), FACE_Z + 7, 0, -1, true, 8);
+    r = run(80, {});
+    notGoneUp(`from the ground, a ${laneTop(name)} m ledge`, r);
+    assert.ok(r.maxY < 0.5 && r.minZ > FACE_Z + 0.4, `from the ground a ${laneTop(name)} m ledge is a wall (${say(r)})`);
+    checks++;
+  }
+  for (const name of ['thin', 'topped', 'barred']) {
+    place(laneX(name), FACE_Z + 7, 0, -1, true, 8);
+    r = run(80, {});
+    notGoneUp(`a ${name} top`, r);
+    checks++;
+  }
+  // A glancing line is turned along the face, as it was.
+  place(laneX('waist') + 4, FACE_Z + 3, -1, -0.5, true, 10);
+  r = run(50, {});
+  notGoneUp('a glancing line', r);
+  // Grind held asks for the face itself.
+  place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, { grindHeld: true });
+  notGoneUp('Grind held', r);
+  // On foot it is his own two hands' business, as it was.
+  place(laneX('waist'), FACE_Z + 7, 0, -1, false, 0);
+  r = run(100, { moveY: 1 });
+  notGoneUp('a run at it on foot', r);
+  // A level that has no ledge grabs, and one that keeps him on the board.
+  level.ledgeGrabs = false;
+  place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, {});
+  level.ledgeGrabs = true;
+  notGoneUp('a level with no ledge grabs', r);
+  level.skatepark = true; // (a skate park keeps him on the board unless its data says otherwise: Level.alwaysSkate)
+  assert.ok(level.alwaysSkate, 'fixture: a skate park is always-skate');
+  place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, {});
+  level.skatepark = false;
+  notGoneUp('an always-skate park', r);
+  checks += 7;
+
+  // ---- met in a board air
+  // (X pressed `from` m out from the face and held for `hold` steps)
+  const ollie = (name, speed, hold, from, extra = {}) => {
+    place(laneX(name), FACE_Z + from + 0.56, 0, -1, true, speed);
+    return run(100, i => ({ jumpHeld: i < hold, jumpPressed: i === 0, jumpReleased: i === hold, ...extra }), 30);
+  };
+  // An ollie that comes up short of a top: clambered from the air.
+  r = ollie('head', 10, 8, 4);
+  wentUp('an ollie short of a 1.6 m top', r, 'clamber', 1.6, 'player.board-clamber', 0.9, 10);
+  r = ollie('chest', 10, 2, 2.2);
+  wentUp('a tapped ollie short of a 1.2 m top', r, 'clamber', 1.2, 'player.board-clamber', 0.9, 10);
+  // (...as is a top over his head on the ground that a full ollie brings down to his chest)
+  r = ollie('over', 10, 10, 4);
+  wentUp('a full ollie short of a 2.0 m top', r, 'clamber', 2.0, 'player.board-clamber', 0.9, 10);
+  checks += 3;
+  // A lip over his chest as he meets it: caught, and gone up, with the board.
+  for (const [name, speed, hold, from] of [['over', 10, 2, 2.2], ['high', 10, 12, 4], ['high', 14, 12, 5], ['high', 6, 12, 3], ['tall', 10, 14, 4]]) {
+    r = ollie(name, speed, hold, from);
+    // (it costs him a little of his pace: he is let go at 85% of what he met it with)
+    wentUp(`an ollie at ${speed} to a ${laneTop(name)} m lip`, r, 'grab', laneTop(name), 'player.board-ledge-grab', 0.75, speed);
+    assert.ok(r.moveFrames >= 26 && r.moveFrames <= 46, `an ollie at ${speed} to a ${laneTop(name)} m lip: the grab takes ${r.moveFrames} steps`);
+    checks++;
+  }
+  // One that clears the top is an ollie onto it.
+  r = ollie('knee', 10, 12, 4);
+  notGoneUp('an ollie that clears a 0.6 m top', r);
+  assert.ok(r.bail < 0 && p.freeSkate && Math.abs(p.pos.y - 0.6) < 0.05, `an ollie that clears a 0.6 m top lands on it (${say(r)})`);
+  // A wall with no top in reach is a wall.
+  r = ollie('wall', 10, 12, 4);
+  notGoneUp('an ollie into a 5.5 m wall', r);
+  // Grind held in the air asks for the face (a wallride), and a level with no ledge grabs has none on the board either.
+  r = ollie('high', 10, 12, 4, { grindHeld: true });
+  notGoneUp('an ollie to a 2.4 m lip with Grind held', r);
+  level.ledgeGrabs = false;
+  r = ollie('high', 10, 12, 4);
+  level.ledgeGrabs = true;
+  notGoneUp('an ollie to a 2.4 m lip in a level with no ledge grabs', r);
+  checks += 4;
+  console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);
+}, { levelEntry });
+// The two moves as the game's own animation draws them (the clamber from the ground, the clamber
+// from a board air, and the ledge grab).
+//  - He is on the board before and after, and the deck is in his right hand between: nothing of
+//    it, nor of him, is through the ledge or the ground on the way.
+//  - His left hand is on the top while it bears on it. From the ground he steps off the deck
+//    onto his left foot, beside it: his feet are on the deck until he does, and that foot stays
+//    where it comes down while his weight is on it.
+//  - It has weight in it: from the ground he sinks as he rolls in and goes on down onto that
+//    foot, where he is lowest; his pelvis goes well over the top; and the landing on the deck
+//    gives and comes back up.
+//  - It is one movement: nothing of him is somewhere else from one frame to the next, and his
+//    pelvis is never moved further in a frame than a body moves.
+//  - Its squash and stretch are its own: rolling in, his legs are no shorter than its clip keys
+//    them (a board air's tuck is not his, on the ground); and the landing on the deck squashes
+//    his trunk once, by the move's own give, and leaves his legs their length.
+// (When his hand bears on the top, of the way through: after its clip's plant or catch and
+// before he is over, BOARD_CLAMBER_MOMENTS and BOARD_LEDGE_GRAB_MOMENTS in
+// src/animation/boardLedge.ts. He pushes off it as his pelvis goes over the lip.)
+const BEARS = { clamber: [0.45, 0.57], grab: [0.21, 0.76] };
+// (...and when the foot he stepped off onto has his weight: from a moment after it is down until his hand is on the top.)
+const PLANTED = { after: 0.035, plant: 0.27, past: 0.02 };
+const LENGTHS = ['deform.torso.length', 'deform.leg.upper.left.length', 'deform.leg.lower.left.length', 'deform.leg.upper.right.length', 'deform.leg.lower.right.length'];
+await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
+  p.competitionMode = false; p.endlessDeaths = true;
+  const dt = CONST.fixedStep, V3 = THREE.Vector3;
+  const joints = p.animationRig.jointsById;
+  const at = name => { const node = joints.get(name)?.node ?? p.group.getObjectByName(name); assert.ok(node, `rig has no ${name}`); return node.getWorldPosition(new V3()); };
+  // (what of him is looked at, and how thick it is about its joint, m)
+  const BODY = [['hips', .06], ['chest', .06], ['head', .06], ['kneeLeft', .06], ['kneeRight', .06], ['elbowLeft', .06], ['elbowRight', .06],
+    ['socket-foot-left', 0], ['socket-foot-right', 0], ['socket-heel-left', 0], ['socket-heel-right', 0], ['toeLeft', 0], ['toeRight', 0],
+    ['socket-toe-left', 0], ['socket-toe-right', 0], ['socket-grip-left', 0], ['socket-grip-right', 0]];
+  // (...and of the deck, in its own frame: its nose and tail, its wheels, and along its plank)
+  const DECK = [['nose', 0, .2, .99], ['tail', 0, .2, -.99], ['front left wheel', -.2, 0, .62], ['front right wheel', .2, 0, .62], ['back left wheel', -.2, 0, -.62], ['back right wheel', .2, 0, -.62],
+    ['middle', 0, .05, 0], ['front', 0, .08, .5], ['back', 0, .08, -.5]];
+  const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
+  for (const [label, name, speed, ollie] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['ledge grab', 'high', 10, [12, 4]]]) {
+    const x = laneX(name), top = FLOOR + laneTop(name);
+    // (6 m of ordinary riding first: what he is drawn as when it begins is the ride's own picture)
+    const z0 = FACE_Z + (ollie ? ollie[1] + 0.56 : 3.2) + 6;
+    p.respawn(level, true, false, { position: new V3(x, FLOOR + 0.05, z0), heading: new V3(0, 0, -1) });
+    p.pos.set(x, FLOOR, z0); p.prevPos.copy(p.pos); p.state = 'ride'; p.grounded = true; p.groundHit = p.queryGround(level);
+    p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.freeSkate = p.skateOn = true; p.speed = speed;
+    // How far into the solid a point is (the ground in front of the face, the ledge behind it), m.
+    const inSolid = (q, r) => { const inside = FACE_Z - q.z; return inside > 0 ? Math.min(top - (q.y - r), inside + r) : FLOOR - (q.y - r); };
+    let f0 = -1, kind = '', seen = false, frames = 0, offBoard = 0, before = null, rode = NaN, riding = NaN;
+    const worst = { body: -Infinity, bodyAt: '', deck: -Infinity, deckAt: '', hand: -Infinity, bearing: 0, plant: Infinity, held: -Infinity, holding: 0, jump: 0, jumpAt: '', sole: 0, soled: 0,
+      rolled: 0, rolling: 0, slid: 0, planted: 0, tucked: Infinity, squashed: Infinity, shortened: Infinity };
+    const hips = [];
+    for (let i = 0; i < 500; i++) {
+      if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
+      const j = f0 < 0 ? -1 : i - f0;
+      if (f0 < 0) p.speed = speed;
+      const state = makeInput(ollie && j >= 0 ? { jumpHeld: j < ollie[0], jumpPressed: j === 0, jumpReleased: j === ollie[0] } : {}); p.rawInput = state;
+      if (!seen) riding = at('hips').y - p.pos.y;
+      p.step(dt, state, level); level.update(dt);
+      if (j < 0) continue;
+      const b = p.boardLedge;
+      if (b && !seen) { seen = true; kind = b.kind; rode = riding; }
+      if (!seen) continue;
+      if (b) frames++;
+      if (!p.freeSkate) offBoard++;
+      p.group.updateWorldMatrix(true, true);
+      const where = b ? `${(b.t / b.seconds).toFixed(2)} of the way through` : `${p.boardLedgeAfterT >= 0 ? 'landing' : 'riding'} after it`;
+      // Him, and the deck, against the ledge and the ground.
+      const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
+      for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
+      const M = p.boardG.matrixWorld, inverse = new THREE.Matrix4().copy(M).invert();
+      for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q; }
+      const lengths = LENGTHS.map(control => p.playerAnimationBridge.deformationValue(control));
+      const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - .234), Math.max(0, Math.abs(q.x) - .2376), Math.max(0, Math.abs(q.z) - .99)); };
+      // His hands: the left on the top while it bears on it, the right on the deck while it carries it.
+      if (b) {
+        // Rolling in he is on the deck yet, at his legs' own lengths or near them; and the foot he steps off onto stays where it comes down.
+        if (b.grounded && b.t < b.off) { worst.rolled = Math.max(worst.rolled, offDeck('left'), offDeck('right')); worst.tucked = Math.min(worst.tucked, ...lengths.slice(1)); worst.rolling++; }
+        if (b.plant && b.t >= b.off + PLANTED.after && b.t <= PLANTED.plant * b.seconds + PLANTED.past) {
+          const sole = points['socket-foot-left']; worst.slid = Math.max(worst.slid, Math.hypot(sole.x - b.plant.x, sole.z - b.plant.z)); worst.planted++;
+        }
+        const [bearsFrom, bearsTo] = BEARS[b.kind];
+        if (b.t >= bearsFrom * b.seconds && b.t <= bearsTo * b.seconds) { worst.hand = Math.max(worst.hand, points['socket-grip-left'].distanceTo(b.hold)); worst.bearing++; }
+        if (b.plant) worst.plant = Math.min(worst.plant, points['socket-foot-left'].distanceTo(b.plant));
+        if (b.t >= b.off + 0.1 && b.t <= b.seconds - 0.18) {
+          const q = points['socket-grip-right'].clone().applyMatrix4(inverse);
+          worst.held = Math.max(worst.held, box(q, -.2376, .2376, .204, .234, -.99, .99)); worst.holding++;
+        }
+      } else {
+        // ...and his feet on it once it is back under them.
+        for (const side of ['left', 'right']) { worst.sole = Math.max(worst.sole, offDeck(side)); worst.soled++; }
+        // (the landing's lengths, while it is the move's to key)
+        if (p.boardLedgeAfterT >= 0) { worst.squashed = Math.min(worst.squashed, lengths[0]); worst.shortened = Math.min(worst.shortened, ...lengths.slice(1)); }
+      }
+      // One movement: where each part of him is from him (the point he is moved by), frame to frame.
+      const from = Object.fromEntries(Object.entries(points).map(([part, q]) => [part, q.clone().sub(p.pos)]));
+      if (before) for (const part of Object.keys(from)) { const d = from[part].distanceTo(before[part]); if (d > worst.jump) { worst.jump = d; worst.jumpAt = `${part}, ${where}`; } }
+      before = from;
+      hips.push({ t: b ? b.t : Infinity, off: b ? b.off : 0, y: points.hips.y, over: points.hips.y - p.pos.y, landed: !b && p.grounded });
+      if (!b && p.grounded && p.boardLedgeAfterT < 0 && hips.filter(h => h.landed).length > 30) break;
+    }
+    assert.ok(seen && kind === (label === 'ledge grab' ? 'grab' : 'clamber'), `${label}: it was not begun (${kind || 'nothing'})`);
+    assert.ok(!p.isBailing && offBoard === 0 && p.freeSkate && p.state === 'ride' && p.grounded && Math.abs(p.pos.y - top) < 0.05, `${label}: he is not riding on its top after it (${p.state}, y ${p.pos.y.toFixed(2)})`);
+    assert.ok(worst.body < 0.08, `${label}: he goes through the ledge or the ground (${worst.body.toFixed(3)} m in: ${worst.bodyAt})`);
+    assert.ok(worst.deck < 0.08, `${label}: the deck goes through the ledge or the ground (${worst.deck.toFixed(3)} m in: its ${worst.deckAt})`);
+    assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < 0.06, `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
+    assert.ok(worst.holding >= 5 && worst.held < 0.1, `${label}: the deck is not in his right hand (${worst.held.toFixed(3)} m from it at the worst of ${worst.holding} steps)`);
+    if (!ollie) assert.ok(worst.plant < 0.06, `${label}: his left foot does not come down beside the deck where he steps off it (${worst.plant.toFixed(3)} m off)`);
+    if (!ollie) {
+      assert.ok(worst.rolling >= 2 && worst.rolled < 0.06, `${label}: his feet are not on the deck as he rolls in (${worst.rolled.toFixed(3)} m off it at the worst of ${worst.rolling} steps)`);
+      assert.ok(worst.tucked > 0.87, `${label}: his legs are keyed short as he rolls in (${worst.tucked.toFixed(3)} of their length)`);
+      assert.ok(worst.planted >= 2 && worst.slid < 0.05, `${label}: the foot he stepped off onto does not stay where it came down (${worst.slid.toFixed(3)} m from it at the worst of ${worst.planted} steps)`);
+    }
+    assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
+    assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
+    assert.ok(worst.jump < 0.75, `${label}: a part of him is somewhere else from one frame to the next (${worst.jump.toFixed(3)} m: ${worst.jumpAt})`);
+    // Its weight.
+    const during = hips.filter(h => h.t < Infinity), after = hips.filter(h => h.t === Infinity);
+    const crest = Math.max(...during.map(h => h.y)) - top;
+    const landed = after.filter(h => h.landed), give = Math.min(...landed.map(h => h.over)), giveAt = landed.findIndex(h => h.over === give);
+    const rebound = Math.max(...landed.slice(giveAt).map(h => h.over));
+    // (from the ground: down from where he rode, onto the foot he steps off the deck onto, and up off it)
+    const lowest = during.reduce((low, h) => (h.y < low.y ? h : low), during[0]);
+    const sink = ollie ? NaN : FLOOR + rode - lowest.y, lowAt = lowest.t / during[during.length - 1].t;
+    if (!ollie) assert.ok(sink > 0.15 && lowAt > 0.15 && lowAt < 0.4, `${label}: he does not sink onto the foot he steps off onto (${sink.toFixed(2)} m under where he rode, ${lowAt.toFixed(2)} of the way through)`);
+    assert.ok(crest > 0.85, `${label}: his pelvis does not go well over the top (${crest.toFixed(2)} m over it)`);
+    assert.ok(rode - give > 0.1 && rebound - give > 0.1, `${label}: the landing does not give and come back up (down ${(rode - give).toFixed(2)} m under where he rode, back up ${(rebound - give).toFixed(2)} m)`);
+    // No part of his pelvis's way up is a lurch: it never goes further in a frame than a body can.
+    let lurch = 0;
+    for (let k = 1; k < during.length; k++) lurch = Math.max(lurch, Math.abs(during[k].y - during[k - 1].y));
+    assert.ok(lurch < 0.16, `${label}: his pelvis lurches (${lurch.toFixed(3)} m in a frame)`);
+    console.log(`board ${label}: ${frames} steps; ${worst.body.toFixed(3)} m of him and ${worst.deck.toFixed(3)} m of the deck in the ledge or the ground at the worst; left hand ${worst.hand.toFixed(3)} m off its hold, deck ${worst.held.toFixed(3)} m from his right; ` +
+      (ollie ? '' : `left foot ${worst.plant.toFixed(3)} m off its plant, pelvis ${sink.toFixed(2)} m down onto it; `) +
+      `pelvis ${crest.toFixed(2)} m over the top, ${(rode - give).toFixed(2)} m down in the landing and ${(rebound - give).toFixed(2)} m back up, never more than ${lurch.toFixed(3)} m in a frame; soles ${worst.sole.toFixed(3)} m off the deck after; largest frame-to-frame move ${worst.jump.toFixed(3)} m (${worst.jumpAt})`);
+  }
+}, { animationScheme: 'D', levelEntry });
+console.log('board ledge: pass');

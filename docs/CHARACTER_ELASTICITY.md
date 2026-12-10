@@ -239,6 +239,73 @@ over it, its tail up as that follows). Once the whole of the deck is past the ba
 legs in the air, he comes down on it with them opening, and the landing's give and rebound are in his knees, his
 back and his arms on the deck. He is skating throughout, and has the speed he came with as he lands.
 
+## Board clamber and board ledge grab
+
+A ledge met on the board that is too high to roll onto, and within reach, is gone up with the board
+(`BOARD_LEDGE` in `src/player.ts`; the rule is in `docs/LEVEL_FILE_FORMAT.md`). There are two moves, and he is
+skating before, during and after both: `player.board-clamber` and `player.board-ledge-grab`
+(`src/animation/boardLedge.ts`). Gameplay owns the clock, his way up the face and over the lip, and his pelvis;
+the clips are the pose, scrubbed by that clock. Each is as long as its ledge asks: the clamber 0.36 s and 0.1 s
+for each metre it rises (0.46 s onto a 1 m top); the grab 0.5 s and 0.12 s for each metre over 1.25 m.
+
+The clamber, as shares of its length:
+
+| Part | Share | What he does |
+|---|---|---|
+| roll in | 0–0.12 | from the ground only: still on the deck and sinking on it, the right hand going down for the deck's edge and the left out for the top |
+| step off | 0.12–0.27 | the left foot goes straight down to the ground beside the deck, toes first, and takes his weight, and the deck's nose comes up into his right hand; he is lowest as the foot is loaded, 0.3 m under where he rode, and its knee gives (about 30°) and straightens again as he goes up off it |
+| up and over | 0.27–0.64 | up off that foot with his hand on the top; the right knee leads the left over the lip; his hips pass 0.62 m over the top on that arm, the deck on its edge at his right hip with its wheels out |
+| put | 0.64–1 | the arm pushes him on and trails; his legs open down and the deck goes level under them; he is let go just over the top |
+
+Met in the air (an ollie that came up short) there is no roll in and no foot on the ground: the deck is in his
+hand from the first frame, his pelvis is held no more than 0.33 m over the top while his hand bears on it, and
+he goes over as he does from the ground. Come to it higher than his arm reaches down, he folds over the lip and
+the hand goes with him without bearing.
+
+The ledge grab, for a lip over his chest that an ollie has brought within reach:
+
+| Part | Share | What he does |
+|---|---|---|
+| off | 0–0.07 | in the air over the deck with the left arm thrown up for the lip; the deck is taken in his right hand |
+| catch | 0.07–0.17 | his fingers are over the lip and he is at his full length under it (his pelvis no more than 1.05 m under the top), his legs still trailing the way he came |
+| gather | 0.17–0.38 | his weight comes onto the arm and his legs swing in to the face, the left foot first; gathered against it with his knees up |
+| drive | 0.38–0.62 | the left leg throws him up the face and the right knee comes up for the top; the pull turns into a press with his chest at the lip |
+| over | 0.62–0.82 | hips over the lip on a straight arm, knees under his chest, the deck level at his hip |
+| put | 0.82–1 | the arm pushes and trails; his legs open down for the deck going under them |
+
+Both end the same way. He comes down onto the top as off a kerb, and gameplay keys the landing on the deck
+(`BOARD_LEDGE_AFTER`, 0.36 s): he is let go folded over the deck, his pelvis 0.23 m under his riding height;
+it gives to 0.31 m under it by 0.12 s, is back up at it by 0.24 s and settles. That is as deep as an ordinary
+ollie's landing and twice as quick.
+
+| Profile | Torso, upper arm, forearm, thigh, shin | Where it squashes and stretches |
+|---|---|---|
+| `board-clamber` | .12 .07 .11 .10 .13 | keyed to the clip's own beats (`BOARD_CLAMBER_ELASTIC_BEATS`): a squash building as he sinks on the deck, fullest as he steps off it; all but his own length again as the foot is loaded; a stretch going up off it onto his arm, fullest as the foot leaves the ground; a squash folded over his hand at the lip; a stretch as his legs open down for the deck and a small squash on it. Gameplay keys the same lengths while he is still rolling in (`skateBoardClamberElasticity`), so the sink is one curve across the frame the clip becomes his pose |
+| `board-ledge-grab` | .13 .11 .15 .11 .14 | keyed to `BOARD_LEDGE_GRAB_ELASTIC_BEATS`: a little length as the deck is taken; the full stretch at the catch, his whole weight on one arm; the full squash gathered against the face; long again up it; a squash over his hand at the lip; a stretch opening down for the deck and a small squash on it |
+| `board-ledge-board` | .12 .08 .12 0 0 | back on the deck after either (`skateBoardLedgeElasticity`): the give and the rebound as he lands on the top, his trunk to 0.88 of its length by 0.12 s and 1.06 by 0.24 s. The deck owns both feet then, so the legs keep their lengths |
+
+Two things about these lengths are not what they look like. A limb that holds something is keyed short only
+where it has room to be: his pelvis is where its path has it, so a planted leg keyed short under it is a
+straighter leg, and one keyed long is a more bent one. That is why the clamber is nearly at his own length as
+the foot is loaded, and its knee is what gives. And the board air's own lengths (`SKATE_OLLIE_LENGTH_KEYS`: its
+tuck, and its landing's catch) are not these moves': rolling in he is on the deck, not in the air, and that
+tuck is not applied (it cut his legs by a fifth, and lifted his feet off the deck); the landing on the top is
+keyed by `board-ledge-board` alone (with the air's catch over it his trunk was squashed to two thirds of its
+length).
+
+What is held is solved after the segment lengths and only as far as the limb goes: his left hand at one place
+on the top while it bears on it, the foot he stepped off onto where it came down, each foot where it is set on
+the face in the grab, and his right hand under the deck's rail while it carries it. Nothing of him or of the
+deck is in the ledge or the ground on the way: his soles, heels and toes, his knees and his palm are kept out
+of both, his feet are level on what they are on, and the deck's nose, tail and wheels clear the lip and the
+ground. Nothing is somewhere else from one frame to the next either: a foot or a hand goes no further in a
+frame than a limb swings (15 m/s), no foot is tipped faster than a foot turns, a knee is turned out of the
+ledge over three frames and let back over as many, and his pelvis is on one path from the frame the move
+begins. The foot he steps off onto reaches for its place at the leg's full length from the frame it leaves the
+deck (his pelvis is still too high for it to be down), and what keeps a foot out of the ground or the ledge
+moves it there in a line: a leg solved part of the way to a place swings its knee part of the way round, and
+slid the planted foot.
+
 ## Focused verification
 
 - `npm run check:animation`: core suite/migrations, IK, runtime routing, fixed-length
@@ -253,6 +320,13 @@ back and his arms on the deck. He is skating throughout, and has the speed he ca
   lie about his hips, no grab or trick, the plain transfer's score.
 - `npm run check:vert-run-up`: the three vert run-up clips on the real rig on
   eleven fixture walls: hands on the coping, pelvis on its path, nothing popping.
+- `npm run check:board-ledge` (`tools/test-board-ledge.mjs`): the board clamber
+  and the board ledge grab on fourteen fixture ledges. 33 rule checks (which
+  tops are gone up from the ground and from a board air, at what pace, and what
+  is left alone), then the three performances on the real rig: on the board
+  before and after, nothing in the ledge or the ground, the left hand on its
+  hold and the deck in the right, the sink, the crest and the landing's give
+  and rebound, and no part of him further in a frame than a body moves.
 - `tools/test-skate-contacts.mjs`: 13,382 contact/trick frames; 1.99 mm maximum
   sole and 1.00 mm palm error in the fixture. 552 of them are settled poses
   (air, ride, charge, manual and every grab, in both stances) turned on the

@@ -81,6 +81,32 @@ it, and an ollie that does not clear it is a fall. `trip: true` sets a rail as a
 keeps the older rule, so a fast skate into it goes over the bars. `coping: true`, `invisible: true`,
 ropes, kerbs and lips are grind lines and keep the older rule as well.
 
+A ledge met on the board that is too high to roll onto is gone up with the board, and he is skating
+before, during and after it (`BOARD_LEDGE` in `src/player.ts`). No level data asks for it: it is read
+from the geometry, wherever on-foot ledge grabs are allowed.
+
+- **Clamber.** A top 0.27–1.25 m over his wheels. Ridden into from the ground (within about 53° of
+  square to its face, closing on it at 2.5 m/s or more) or met in a board air (an ollie that came up
+  short). He steps off onto one foot with a hand on the top and the deck in the other hand, goes over,
+  and the deck is back under his feet as he tops out: about 0.4–0.5 s. He is let go at the pace he
+  came with, within 6–16 m/s.
+- **Ledge grab.** A lip more than 1.25 m over his wheels, up to 0.25 m past the on-foot ledge-catch
+  reach (2.65 m at the default `ledgeReach`; `ledgeAssist` widens it as it does on foot). In a board
+  air only: from the ground a face that high is a wall, and needs an ollie first. One hand catches the
+  lip, his feet kick up the face, and he pulls over with the deck in his other hand: about 0.5–0.7 s,
+  and he is let go at 85% of his pace.
+- **What the top must be.** Level, standable and still, at least about 0.8 m deep along his line, with
+  nothing standing on it in his way and no bar along its lip (that is the rail rule above). Leave 2–3 m
+  of clear top past the lip at speed. A box's straight face is read, and an edge with no wall under it
+  the way a ledge catch finds one; `wallpath` and invisible walls are not gone up, and neither are
+  crates, moving platforms, slot steps or vert.
+- **Where it does not happen.** In levels with `ledgeGrabs: false`, kite tows, boss levels, the hub
+  and always-skate parks; while Grind is held (that asks for the wallride or the lip's own grind), a
+  wall plant has been pressed, or he is grabbing, in a manual, on vert or in a pipe. There the older
+  rule holds: a slow ride into a face stops against it and a fast one is a fall.
+
+A top lower than 0.27 m is rolled or ollied onto as before, and an ollie that clears a top lands on it.
+
 Moving platforms, moving rails and rope ferries accept `travelSign: -1` to
 reverse their axis direction without changing their clock. Omitted or `1`
 means the positive axis. Group quarter-turns rotate that signed direction along
