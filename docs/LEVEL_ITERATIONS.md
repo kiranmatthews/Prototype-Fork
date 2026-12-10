@@ -17319,7 +17319,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 ### 2026-12-10 — Mute, Nosegrab, Tailgrab and the grab definitions: stale run-ups replaced by the park's clear lanes
 
 - **Brief.** Four standalone grab pose tests failed on `main` (seen at `d42e18af`) before asserting any pose, each at `assert.ok(p.vertAir)`: `tools/test-skate-mute-motion.mjs` (line 31), `test-skate-nosegrab-motion.mjs` (20), `test-skate-tailgrab-motion.mjs` (20) and `test-skate-grab-definitions.mjs` (33). Reproduce each and confirm the lanes are the cause. Move them to the shared harness's `PERIMETER_APPROACHES` without changing an assertion or tolerance. If a check past the launch then fails on its merits, look at the pose in the game before deciding whether the pose or the limit is out of date. Done when all four exit 0 and `test-skate-indy-motion` and `test-skate-contacts` still pass.
-- **Elapsed time.** ~20 min prompt-to-validated (`10:16–10:36 UTC`, including one production build).
+- **Elapsed time.** ~20 min prompt-to-validated (`10:16–10:36 UTC`, including one production build); pushed 10:39, live 10:44, ~28 min from the prompt.
 - **Verdict: stale lanes, not a game bug.** All four stop on `d42e18af` at those lines, about 30 s in. They rode the four hard-coded run-ups to the Jungle Cup park's perimeter walls that the Indy test had until `f62e2728` and the Backflip test until `77a307ae`. Ridden with the tests' own setup (their animation runtime, speed 15.3, jump held), in both stances and both deck directions:
   - Up −Z from (28, −90), he stops dead at step 43, 13.5 m in, against the closed end of the competition halfpipe at z = −104. Its mesh `Motu / closed ramp end / Motu / competition halfpipe / 2` is the first surface straight ahead of him at shin and at chest height.
   - Along −X from (−28, −70), he stops dead at step 57, 20.2 m in, from 23.1 m/s to 0 in one step. He is against the rim of the planted circular skate ledge at (−50, −66), radius 3.8 m, which his line passes 0.73 m to the side. Nothing else is within 1.5 m of him.
@@ -17349,6 +17349,7 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - With `b78e69c8` applied, the four tests and `test-skate-contacts` print exactly what they print without it. Its waist correction does not run in these grabs' held frames.
   - `npm run build` and `npm run check:release` (`3716 files, 996,429,720 / 1,000,000,000 bytes`): pass.
   - No game code changed, so there was no browser playtest.
+- **Published.** Pushed to `main` at 10:39 UTC (`16b6e59b`, a fast-forward from `d42e18af`). The push's own run (48527348843) built 10:40–10:43 UTC and deployed, live 10:44. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-10 10:41 UTC`, and the main game and `skate/?player=boneman&level=beach` load with 0 console or page errors and no failed requests.
 - **Left as it was.** `test-skate-indy-motion` fails on `main` until `b78e69c8` lands. These eight grab tests, like the Indy, Backflip and contact tests, are still in no npm suite, so nothing ran them when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
 
 ### 2026-12-10 — Design bible: the board clamber and board ledge grab
