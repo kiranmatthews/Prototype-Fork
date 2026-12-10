@@ -398,17 +398,22 @@ the rest out at one rate. His heading comes round over the same
 flight: the turn back to his travel is paced on that plotted landing instead
 of hurried round at 540 degrees a second and held.
 
+He is drawn across as Shopify's skater is: crouched from the lip, folded
+small in a grab with the board brought up to him, let go for the far wall
+with his legs still bent, and the wall taking his knees up. The grab is drawn
+and never taken (see `docs/CHARACTER_ELASTICITY.md`).
+
 A crossing with the flight for it (0.62 s to the far wall or more) may go
-over forwards as well: of the crossings with that flight, the second and
-fourth of a session, then one of every three, by the crossing's number among
-them, as Shopify's skater throws a front flip on one spine crossing in
-three. A crossing too short for it is not counted, so it cannot use up the
-turn of one that would have gone over. It is the transfer's own half turn with a whole
-one more in the same sense, board and rider about his hips, tucked through
-the middle and opened for the far wall (`spineTransferFlips` in
-`src/vertSkateMotion.ts`, see `docs/CHARACTER_ELASTICITY.md`). It is drawn
-only: it is not a trick, takes no grab and scores nothing beyond the
-transfer's own 250.
+over forwards as well: of the crossings with that flight, the first of a
+session, then its fifth and its eighth, one of every three, by the crossing's
+number among them, as Shopify's skater throws a front flip on one spine
+crossing in three. A crossing too short for it is not counted, so it cannot
+use up the turn of one that would have gone over. It is the transfer's own
+half turn with a whole one more in the same sense at one steady pace, board
+and rider about his hips, in that same grab and let go for the far wall
+(`spineTransferFlips` in `src/vertSkateMotion.ts`). It is drawn only: it is
+not a trick, no grab is taken and it scores nothing beyond the transfer's
+own 250.
 
 On foot, a face more than a quarter of his metre over his feet stopped him
 dead: every Shopify collider has solid sides, and a ledge catch needs a lip at
@@ -580,9 +585,11 @@ heading and board tilt come round smoothly via live landing projection to meet
 the far wall and his stance kept. At
 a lip with a deck behind it, at the top and late, and one with the sand 10.7 m
 below, the release takes him out over the lip, facing out and lining up with
-the landing surface. Crossings numbered to go over forwards do, a whole turn
-more than the lie beneath them, with no grab, no trick and the plain
-transfer's score; one with no room for it stays plain and is not counted towards the next. The airturn case airs out of the dock corner
+the landing surface. Every crossing is drawn folded in its grab (knees past
+two radians, the drawn grab full) and let go by the landing with his knees
+still bent; none takes a grab, calls a trick or scores more than the
+transfer's 250. Crossings numbered to go over forwards do, a whole turn
+more than the lie beneath them; one with no room for it stays plain and is not counted towards the next. The airturn case airs out of the dock corner
 quarter plain (verifying zero automatic grabs), with a user-initiated grab, spinning early and spinning late, and up the
 plaza pool wall 15 degrees off its fall line (smoothly aligning along the curved-wall landing parabola). The attitude case ollies on the plaza and throws
 him up off it and from 12.5 m over it, and rides him up the short spine ramp near one end of its coping with a drift

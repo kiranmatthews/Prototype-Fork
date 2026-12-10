@@ -7,13 +7,16 @@ import {skateboardSettings} from '../skateboard/settings';
 import {evaluateSkateboardSurfaceHeight} from '../skateboard/model';
 import {SkateRetargeter, clipDuration, relativeRotation, type MotionData, type SourceClip} from './retarget';
 import {BoardScribbleSequence, MOUNT_CLEAR_DURATION, SCRIBBLE_DURATION, type BoardScribbleEffect} from './boardScribble';
-import {TUNING} from '../tuning';
+import {CONST,TUNING} from '../tuning';
 import {groundSpeedLimit} from '../softGround';
 import {groundBoard,boardGroundClearance} from './boardGrounding';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 
 type Pose = {p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3}[];
 type FootContact = {side:'Left'|'Right';p:THREE.Vector3;q:THREE.Quaternion};
+/** A trick's hand-over: how far it has come for the share of its seconds gone, the controller's root as
+ * the last step had it, whether the deck is eased with him, and where his feet stood on the deck he is leaving. */
+type TrickHandover = {arrived: (share: number) => number; root: THREE.Quaternion; deck: boolean; feet: FootContact[] | null};
 type Phase = 'foot' | 'mount' | 'ride' | 'push-enter' | 'push' | 'push-recover' | 'charge' | 'air' | 'land' | 'dismount';
 const smooth = (x: number) => {x = THREE.MathUtils.clamp(x, 0, 1); return x*x*(3-2*x);};
 const WALLPLANT_OWNER = 'wallplant / release';
@@ -36,6 +39,30 @@ const GRIND_OWNER = 'grind';
 // (a spun air is the library's own now, so the wobble of a landing just off its line is come to out of it)
 // (and so is the rail it comes down on: cut, a plain ollie's catch turned his head 52 degrees and put a hand 1.27 m from where it had been, in the one step)
 const HANDOVER_SECONDS: Readonly<Record<string, number>> = {[WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2, [RAIL_VAULT_OWNER]: .07, [BOARD_LEDGE_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1};
+const SPIN_OWNER = 'spin';
+const DECK_TRICK_OWNER = 'deck trick';
+const GRAB_OWNER = 'grab / release';
+/** A trick begun in a board air: the seconds his body takes to come to the
+ * controller's pose for it out of the library's air, and how far it has come
+ * for the share of them gone. Cut, as it was, the first step of a grab turned
+ * his head 53 degrees and put it 0.64 m from where it had been, and of a flip
+ * 58 degrees and 0.69 m: through an ollie the controller's own rider is
+ * stretched up off the deck, half a metre and more above the library's.
+ *
+ * A flip's lean is thrown in three steps and taken back, and with the stick
+ * held his head goes on turning away from where the library had it. So its
+ * body is eased in and out over a quarter of a second, most of the flip; its
+ * deck is never eased (see blendTrick).
+ *
+ * A grab is the controller's whole by the time its hand is on the deck, which
+ * is its own reach. That reach is fastest half-way (0.22 m a step at his
+ * head), where an ease in and out is steepest too: the two together moved his
+ * head 0.19 m in a step. A little slow to begin and then nearly straight, it
+ * is 0.16. */
+const FLIP_HANDOVER = {seconds: .25, arrived: smooth};
+const TRICK_HANDOVER: Readonly<Record<string, {seconds: number; arrived: (share: number) => number}>> = {
+  [SPIN_OWNER]: FLIP_HANDOVER, [DECK_TRICK_OWNER]: FLIP_HANDOVER,
+  [GRAB_OWNER]: {seconds: CONST.grabTransition, arrived: share => share**1.25}};
 const rideNames = {Relaxed:'R_IDLE_RIDE_N_0_CYC', Loose:'R_IDLE_RIDE_LOOSE_0_CYC', Aggressive:'R_IDLE_RIDE_AGGR_0_CYC'};
 /** Riding is never a held pose. The source's own ride loops barely move, and
  * its charge was one frame held still, so the rider stands on a few springs:
@@ -126,6 +153,10 @@ export class PlayableSkateMotion {
   private readonly upperBodyNodes: ReadonlySet<THREE.Object3D>;
   private lastPose: Pose | null = null;
   private previousPose: Pose | null = null;
+  // Pure pre-groundPose poses for transitions that stay under park contacts
+  // (avoids applying additive park lean/crouch twice across ride -> push-enter).
+  private lastBasePose: Pose | null = null;
+  private previousBasePose: Pose | null = null;
   private fromPose: Pose | null = null;
   private fromPreviousPose: Pose | null = null;
   private previousDt = 1/60;
@@ -172,11 +203,15 @@ export class PlayableSkateMotion {
   private handover: Pose | null = null;
   private handoverAge = 0;
   private handoverSeconds = .08;
+  // (set as well while that hand-over is a trick's)
+  private trickHandover: TrickHandover | null = null;
   private iceBlend = 0;
   private iceFootError = 0;
   private stop: (() => void) | null = null;
   /** Park-specific contacts run on the final posed rig, before interpolation captures it. */
   groundPose?: (dt:number, riding:boolean, phase:Phase) => void;
+  /** True while park stop/step-on footwork owns the push and rest stance. */
+  groundPoseOwnsPush?: () => boolean;
   // These observations are private in the full game and intentionally exposed
   // only to this opt-in local study, as in jump-browser-review.ts.
   private readonly p: any;
@@ -232,11 +267,37 @@ export class PlayableSkateMotion {
     this.stop = this.p.setFinalPoseOverlay((context: PlayerAnimationOverlayContext) => {
       const previousPhase = this.phase;
       const previousPose = this.lastPose;
+      const previousBasePose = this.lastBasePose;
       this.update(context);
-      this.groundPose?.(context.deltaSeconds,this.enabled && this.nativeOwner===null &&
-        this.p.freeSkate && this.p.grounded && this.phase!=='dismount',this.phase);
+      this.lastBasePose = this.lastPose;
+      const groundActive = this.enabled && this.nativeOwner===null &&
+        this.p.freeSkate && this.p.grounded && this.phase!=='dismount';
+      if (this.groundPose) {
+        if (groundActive && this.lastPose && this.lastPose !== previousPose) {
+          const synced = this.capture();
+          this.groundPose(context.deltaSeconds, true, this.phase);
+          // Keep lastBasePose clean for in-park transitions while folding park
+          // contact edits (board, hips, leg IK) into a separate lastPose used
+          // when leaving park footwork (put-away, ollie, native handover).
+          const delta = new THREE.Quaternion();
+          this.lastPose = this.nodes.map((node, i) => {
+            const base = this.lastBasePose![i], before = synced[i];
+            const p = base.p.clone();
+            if (node.position.distanceToSquared(before.p) > 1e-12) p.add(node.position).sub(before.p);
+            const q = base.q.clone();
+            if (1 - Math.abs(node.quaternion.dot(before.q)) > 1e-12) {
+              delta.copy(before.q).invert().multiply(node.quaternion);
+              q.multiply(delta).normalize();
+            }
+            return {p, q, s: base.s.clone()};
+          });
+        } else {
+          this.groundPose(context.deltaSeconds, false, this.phase);
+        }
+      }
       if(context.deltaSeconds>1e-6){
         this.previousPose=this.lastPose?previousPose:null;
+        this.previousBasePose=this.lastBasePose?previousBasePose:null;
         this.previousDt=context.deltaSeconds;
       }
       this.baselineBoardVisible = this.retarget.board.visible;
@@ -269,9 +330,9 @@ export class PlayableSkateMotion {
     if(!['ride','air'].includes(p.state))return p.state;
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||p.bailRiseAge>=0)return 'bail recovery';
     if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
-    if(p.spinning)return 'spin';
-    if(p.flipT>0||p.specialFlip)return 'deck trick';
-    if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return 'grab / release';
+    if(p.spinning)return SPIN_OWNER;
+    if(p.flipT>0||p.specialFlip)return DECK_TRICK_OWNER;
+    if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return GRAB_OWNER;
     // (a rig whose hips and deck cannot be carried round has no way across to its other stance: its spun air is the controller's, as it was)
     if(!this.carried.length&&!p.grounded&&Math.abs(p.grabSpinAngle)>.0001)return 'air spin';
     if(p.manualing||Math.abs(p.manualPitch)>.001)return 'manual / release';
@@ -381,7 +442,7 @@ export class PlayableSkateMotion {
     this.dismountRunBlend=0;
     Object.assign(this.life,{down:0,downSpeed:0,lean:0,leanSpeed:0,bump:0,bumpSpeed:0,height:Number.NaN,climb:0,held:0,kicked:0,pumping:0});
     this.roadKnown=false;
-    this.lastPose = this.previousPose = this.fromPose = this.fromPreviousPose = this.handover = null; this.fade = 1;
+    this.lastPose = this.previousPose = this.lastBasePose = this.previousBasePose = this.fromPose = this.fromPreviousPose = this.handover = this.trickHandover = null; this.fade = 1;
     this.poseYaw=null;this.across=0;
     this.transitionAge=0;
     this.wasMounted = false; this.wasGrounded = true; this.opacity(1);
@@ -441,6 +502,80 @@ export class PlayableSkateMotion {
    * was drawn turned a quarter to a half round for a frame. They are drawn as this step has them. */
   private drawRerooted(): void {
     this.p.holdRenderRewrite?.(this.rerooted);
+  }
+  /** A deck flip turns the deck out from under his feet. The Backflip turns him over with his deck
+   * under them: that deck is ridden all the way round, as a grabbed one is. */
+  private get deckFlipped(): boolean {return this.p.flipT>0&&!this.p.specialFlip;}
+  /** A trick in a board air is come to out of the pose the library had him in. The library writes his
+   * root along his heading and puts the side-on turn of his stance in his hips; the controller turns
+   * the root itself a quarter round. So the pose he is leaving is written the controller's way round
+   * first, as it stood, and it is that the controller's is blended with (see blendTrick). */
+  private beginTrick(arrived: TrickHandover['arrived']): void {
+    const p=this.p,leaving=this.handover=this.handover!.map(({p,q,s})=>({p:p.clone(),q:q.clone(),s:s.clone()}));
+    // (the stick has turned him in the step: the pose goes round with his heading, as the library would have had it)
+    if(this.poseYaw!==null)leaving[0].q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,wrap(this.heading-this.poseYaw)));
+    this.turnRoot(leaving,wrap(yawOf(leaving[0].q)-yawOf(this.body.quaternion)));
+    const flipped=this.deckFlipped;
+    this.trickHandover={arrived,root:this.body.quaternion.clone(),deck:!flipped,feet:null};
+    this.drawRerooted();
+    // (a flipped deck is the controller's at once, under its own mount: that is not drawn part-way either)
+    if(flipped)p.holdRenderRewrite?.([this.boardMount]);
+  }
+  /** One step of a trick's hand-over: the controller's pose, as it stands on the rig, `arrived` of the
+   * way from the pose he is leaving.
+   *
+   * His root goes on turning under him (the stick spins him at 9 rad/s through a grab or a flip), and
+   * the pose he is leaving is carried round with it: left where it stood, the blend lagged the turn
+   * and then made it up, and a spin of his whole body would be blended the short way back.
+   *
+   * A flipped deck is the controller's from its first step, where and as it is in the world. Only his
+   * body is eased: a deck blended out of the still one he stood on would be a flip that had not begun.
+   * A grabbed deck is carried up to his hand with him, in the root's own space: the library scales the
+   * deck itself where the controller scales its mount, and blended part by part the two scales made
+   * its place a curve that left his feet.
+   *
+   * The controller's stretch is its own layer over the pose. The poses are blended without it and the
+   * lengths between them put on once, or the joints a length moves would take the stretch twice.
+   *
+   * On a deck that is eased with him his feet are stood where they belong on it: between where they
+   * were on the one he is leaving and where the controller has them. Blended joint by joint, they
+   * went 3.5 cm down through the deck on their way to it. A flipped deck is not stood on. The
+   * Backflip's is: eased as a flipped deck, his body came after it with one foot 11 cm through it. */
+  private blendTrick(leaving: Pose, trick: TrickHandover, arrived: number,
+      applyDeformations: PlayerAnimationOverlayContext['applyDeformations']): void {
+    const p=this.p,board=this.retarget.board,mount=this.boardMount;
+    const turned=this.body.quaternion.clone().multiply(trick.root.invert());
+    leaving[0].q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,2*Math.atan2(turned.y,turned.w)));
+    trick.root.copy(this.body.quaternion);
+    if(this.deckFlipped)trick.deck=false;
+    board.updateWorldMatrix(true,false);
+    const deck=board.matrixWorld.clone();
+    const held={p:mount.position.clone(),q:mount.quaternion.clone(),s:mount.scale.clone()};
+    const inRoot=(value:THREE.Vector3,scale:THREE.Vector3)=>value.clone().multiply(scale);
+    const place=inRoot(board.position,held.s),size=inRoot(board.scale,held.s);
+    const bridge=p.playerAnimationBridge;
+    const lengths=ELASTIC_LENGTH_CONTROLS.map(([id])=>[id,bridge.deformationValue(id) as number] as const);
+    const feet=trick.deck?this.captureFootContacts():null;
+    applyDeformations({});
+    if(feet&&!trick.feet){
+      // (where they stood is read off the pose he is leaving, put on the rig for the reading)
+      const own=this.capture();
+      this.blend(leaving,0);trick.feet=this.captureFootContacts();
+      this.nodes.forEach((node,i)=>{node.position.copy(own[i].p);node.quaternion.copy(own[i].q);node.scale.copy(own[i].s);});
+    }
+    this.blend(leaving,arrived);
+    if(trick.deck){
+      const [mountIndex,boardIndex]=this.carried[1];
+      const was=leaving[boardIndex],under=leaving[mountIndex].s;
+      board.position.copy(inRoot(was.p,under).lerp(place,arrived)).divide(mount.scale);
+      board.scale.copy(inRoot(was.s,under).lerp(size,arrived)).divide(mount.scale);
+    }else{
+      mount.position.copy(held.p);mount.quaternion.copy(held.q);mount.scale.copy(held.s);
+      mount.updateWorldMatrix(true,false);
+      new THREE.Matrix4().copy(mount.matrixWorld).invert().multiply(deck).decompose(board.position,board.quaternion,board.scale);
+    }
+    applyDeformations(Object.fromEntries(lengths.map(([id,length])=>[id,THREE.MathUtils.lerp(1,length,arrived)])));
+    if(feet&&trick.feet&&trick.deck)this.fitBlendedFeet(trick.feet,feet,arrived);
   }
   private opacity(alpha: number): void {
     this.boardAlpha = alpha;
@@ -551,12 +686,17 @@ export class PlayableSkateMotion {
     return {down:+life.down.toFixed(4),lean:+life.lean.toFixed(4),bump:+life.bump.toFixed(4)};
   }
 
-  private startTransition(): void {
-    this.fromPose = this.lastPose ?? this.capture(); this.fade = 0;
-    this.fromPreviousPose=this.previousPose;this.transitionDt=this.previousDt;this.transitionAge=0;
+  private startTransition(keepGroundPose = false): void {
+    const outgoing = keepGroundPose ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
+    const prev = keepGroundPose ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
+    this.fromPose = outgoing ?? this.capture(); this.fade = 0;
+    this.fromPreviousPose=prev;this.transitionDt=this.previousDt;this.transitionAge=0;
   }
   private enter(phase: Phase, name = ''): void {
-    this.startTransition();
+    const staysOnGroundPose = Boolean(this.groundPose) && this.enabled && this.nativeOwner===null &&
+      Boolean(this.p.freeSkate) && Boolean(this.p.grounded) &&
+      phase!=='dismount' && phase!=='air' && phase!=='foot';
+    this.startTransition(staysOnGroundPose);
     this.phase = phase; this.time = 0; this.sourceName = name;
     if(phase==='dismount')this.dismountRunBlend=0;
     this.clip = name ? this.clips.get(name)! : null;
@@ -646,8 +786,9 @@ export class PlayableSkateMotion {
     // X already powers the native controller. Show that effort with the push
     // cycle below cruising speed, including a neutral/sideways stick. Separate
     // enter/exit thresholds prevent a low-speed boundary from chattering.
+    const parkFootworkOwnsPush = Boolean(this.enabled && mounted && p.grounded && this.groundPoseOwnsPush?.());
     const recoverySpeed=Math.max(0,Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed,groundSpeedLimit(p.groundHit)));
-    const recoveryEligible=this.enabled&&mounted&&p.grounded&&input.jumpHeld
+    const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&input.jumpHeld
       &&!input.jumpCancelled&&!input.grabHeld;
     const finishingPush=this.speedRecoveryPush&&(this.phase==='push-enter'||
       this.phase==='push'&&this.clip!==null&&this.time+dt<clipDuration(this.clip));
@@ -659,18 +800,25 @@ export class PlayableSkateMotion {
     if(mounted)this.sourceStance=p.stance;
     const previousOwner=this.nativeOwner;
     this.nativeOwner=this.nativePoseOwner;
-    const handoverSeconds=this.nativeOwner===null?undefined:HANDOVER_SECONDS[this.nativeOwner];
-    if(handoverSeconds===undefined)this.handover=null;
-    else if(previousOwner===null&&this.phase!=='foot'&&this.lastPose){
-      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;
+    const leavingLibrary=previousOwner===null&&this.phase!=='foot'&&this.lastPose!==null;
+    // A trick is eased into only out of a board air, by a rig whose root can be written the controller's
+    // way round (a spin on the ground, or on foot, is a cut as it was). Begun, it is seen through
+    // whichever of them owns him: a flip is the spin's for its first 0.3 s and its own after.
+    const trick=this.nativeOwner===null?undefined:TRICK_HANDOVER[this.nativeOwner];
+    const handoverSeconds=this.nativeOwner===null?undefined:HANDOVER_SECONDS[this.nativeOwner]
+      ??(this.trickHandover||leavingLibrary&&mounted&&!p.grounded&&this.carried.length?trick?.seconds:undefined);
+    if(handoverSeconds===undefined)this.handover=this.trickHandover=null;
+    else if(leavingLibrary){
+      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
+      if(trick)this.beginTrick(trick.arrived);
       // A rail turns him as it takes him: across it for a slide, and along it
       // from wherever a spin had left him. Joint by joint, his root and what
       // it holds would each go their own way round to that, and the long way
       // (a slide caught two thirds through a half turn whirled him 157
       // degrees in a step). So the pose he is leaving is put under the root
       // the controller has him under, as it stood, and only that is blended.
-      if(this.nativeOwner===GRIND_OWNER&&this.carried.length){
-        this.handover=this.handover.map(({p,q,s})=>({p:p.clone(),q:q.clone(),s:s.clone()}));
+      else if(this.nativeOwner===GRIND_OWNER&&this.carried.length){
+        this.handover=this.handover!.map(({p,q,s})=>({p:p.clone(),q:q.clone(),s:s.clone()}));
         this.turnRoot(this.handover,wrap(yawOf(this.handover[0].q)-yawOf(this.body.quaternion)));
         this.drawRerooted();
       }
@@ -692,8 +840,12 @@ export class PlayableSkateMotion {
       p.clearCharacterAppearance();
       if(this.handover){
         this.handoverAge+=Math.max(0,dt);
-        const arrived=smooth(this.handoverAge/this.handoverSeconds);
-        if(arrived<1){
+        const trick=this.trickHandover,share=this.handoverAge/this.handoverSeconds;
+        // (a grab that is in is the controller's whole, however long its reach is tuned to be: its hand is on the deck)
+        const arrived=trick?(share>1-1e-6||p.grabPose>1-1e-6?1:trick.arrived(share)):smooth(share);
+        if(arrived>=1)this.handover=this.trickHandover=null;
+        else if(trick)this.blendTrick(this.handover,trick,arrived,applyDeformations);
+        else{
           // A deck he has in his hand is where his hand has it. Eased there from under his feet with the
           // rest of him, it lagged its own pop by three frames, and its nose went through the face it was
           // being stood in front of. It is kept, in the world, through the blend.
@@ -710,7 +862,7 @@ export class PlayableSkateMotion {
             new THREE.Matrix4().copy(mount.matrixWorld).invert().multiply(world).decompose(board.position,board.quaternion,board.scale);
             board.scale.copy(own[1].s);
           }
-        }else this.handover=null;
+        }
       }
       this.lastPose=this.capture();p.syncCharacterAppearance();
       this.poseYaw=null;this.across=0;
@@ -787,8 +939,8 @@ export class PlayableSkateMotion {
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
       if (!input.jumpHeld) this.mountHold = false;
-      const charge = input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
-      const pushing = !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
+      const charge = !parkFootworkOwnsPush && input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
+      const pushing = !parkFootworkOwnsPush && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
       // to the other is not a cut, so nothing is faded.
@@ -812,7 +964,10 @@ export class PlayableSkateMotion {
 
     // A rolling reversal can keep the same clip and clock, even mid-charge.
     // Carry the outgoing pose across when the phase did not start its own fade.
-    if(stanceChanged && this.fade>0 && this.phase!=='foot')this.startTransition();
+    if(stanceChanged && this.fade>0 && this.phase!=='foot') {
+      this.startTransition(Boolean(this.groundPose) && this.enabled && this.nativeOwner===null &&
+        Boolean(p.freeSkate) && Boolean(p.grounded) && this.phase!=='dismount' && this.phase!=='air');
+    }
     // The controller turns his heading half round under a flipped stance (a landed half turn, a roll
     // back down a ramp), and the two stances are sampled from mirrored sources: the outgoing pose is
     // the same rider written the other way round. Write it this way round before it is blended from.

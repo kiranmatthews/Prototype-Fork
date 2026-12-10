@@ -20,9 +20,8 @@ export interface SkatePoseInput {
   iceBrace?: number; // cosmetic knee bend; sole targets remain unchanged
   vertPump?: number;
   spineTransfer?: SpineTransferMotion | null;
-  /** The world axis a spine transfer turns about, in the sense of the turn.
-   * With it the transfer is thrown: chest, head and arms go over ahead of the
-   * deck, which is dragged round after them. */
+  /** The world axis a spine transfer turns about, in the sense of the turn:
+   * what his head looks round and his freed arms stand off about. */
   spineAxis?: THREE.Vector3 | null;
   /** The loose body of a vert air with nothing asked of it. */
   vertAir?: VertAirPose | null;
@@ -75,6 +74,24 @@ export interface SkatePoseInput {
 /** Final contact layer for the procedural skater. Physics never reads it.
  * Board transforms live in an un-stretched frame; endpoints use measured rig
  * lengths. This keeps the same contacts after character/board lab edits. */
+/** A spine transfer's own stance, in the rig's terms (see SpineTransferMotion).
+ * Knee flex, radians: `crouch` from the lip to the far wall, `small` more as
+ * he makes himself small, `reach` less with his legs gone out for the wall,
+ * and `ball` in the grab (hips down on the deck, knees by his chest: the
+ * same grab stands a good deal taller as a trick). `splay` is how much wider
+ * apart his knees go, metres at the pole. `waist` is the fold at the waist in
+ * that ball and `lift` the metres more the board is brought up to him. Out of
+ * the grab he is folded `waistLean` at the waist and `lean` at the back
+ * (`fold` more as he tucks), his arms `armOut` off his sides, `armFore`
+ * forward and bent `elbow` (radians). When the far wall has him his knees
+ * take up `absorb` more and come back out of it, over the `fade` seconds the
+ * stance is given back in. */
+export const SPINE_TRANSFER_STANCE = {crouch:1.40,small:.25,reach:.06,ball:2.15,splay:.30,waist:.90,lift:.28,
+  waistLean:.55,lean:.18,fold:.20,armOut:.40,armFore:.15,elbow:.35,absorb:.40,fade:.22} as const;
+function fadedTransfer(m:SpineTransferMotion,w:number):SpineTransferMotion {
+  return {...m,grab:0,crouch:m.crouch*w,tuck:m.tuck*w,reach:m.reach*w,rebound:m.rebound*w,head:m.head*w,arms:[m.arms[0]*w,m.arms[1]*w],busy:m.busy*w,hold:m.hold*w};
+}
+
 export class SkateAnimation {
   readonly boardMount: THREE.Group;
   private feet: [Limb, Limb] | null;
@@ -94,6 +111,10 @@ export class SkateAnimation {
   private chestBefore: THREE.Quaternion | null = null;
   private headBefore: THREE.Quaternion | null = null;
   private armBefore: [THREE.Quaternion | null, THREE.Quaternion | null] = [null, null];
+  // The transfer last drawn: it is given back over a moment once the far wall has him, not in a frame.
+  private transferLast: SpineTransferMotion | null = null;
+  private transferAxis = new THREE.Vector3();
+  private transferFade = 0;
   private key = '';
   private age = 0;
   private airAge = 0;
@@ -189,7 +210,7 @@ export class SkateAnimation {
     this.chest = rider.getObjectByName('chest');
   }
 
-  reset(): void { this.impossibleActive=false; this.deckCaught=false; this.shoveDeckYaw=null; this.footFlipAir=false; this.key = ''; this.lastActive = false; this.coping=undefined;this.copingAge=1;this.age = this.airAge = this.darkWeight = this.darkPop = this.locomotionWeight = this.manualWeight = this.manualBalance = 0; this.darkExitOffset.set(0,0,0); this.bounceAge = 1; this.wasGrounded = true; this.bodySpring.reset(); }
+  reset(): void { this.impossibleActive=false; this.deckCaught=false; this.shoveDeckYaw=null; this.footFlipAir=false; this.key = ''; this.lastActive = false; this.coping=undefined;this.copingAge=1;this.age = this.airAge = this.darkWeight = this.darkPop = this.locomotionWeight = this.manualWeight = this.manualBalance = 0; this.darkExitOffset.set(0,0,0); this.bounceAge = 1; this.wasGrounded = true; this.bodySpring.reset(); this.transferLast = null; this.transferFade = 0; }
 
   /** Restore the legacy sibling frame before it authors its fallback pose. */
   prepare(): void {
@@ -529,12 +550,29 @@ export class SkateAnimation {
     if (p.iceBrace) springFlex = Math.min(1.24, springFlex + clamp(p.iceBrace, 0, .5));
     if (p.crouch) springFlex = clamp(springFlex + .85 * clamp(p.crouch, -.4, 1.2), .3, 1.72);
     const carried = clamp(p.carry?.weight ?? 0, 0, 1), offDeck = clamp(p.carry?.offDeck ?? 0, 0, 1);
-    const vertLoad=clamp(p.vertPump??0,0,1),transfer=p.spineTransfer;
+    const vertLoad=clamp(p.vertPump??0,0,1);
+    const ST=SPINE_TRANSFER_STANCE;
+    // A transfer the far wall has just taken gives its stance back over a moment, under the wall's own compression.
+    if(p.spineTransfer){
+      // (a transfer comes in on its own ease; one his body was taken from part-way, by a flip of the board say, is given back on this one)
+      this.transferFade=p.spineTransfer.crouch<1?1:Math.min(1,this.transferFade+p.dt/ST.fade);
+      this.transferLast=p.spineTransfer;if(p.spineAxis)this.transferAxis.copy(p.spineAxis);
+    }
+    else if(this.transferFade>0)this.transferFade=Math.max(0,this.transferFade-p.dt/ST.fade);
+    const transfer=this.transferFade>0&&this.transferLast?(p.spineTransfer&&this.transferFade>=1?p.spineTransfer:fadedTransfer(this.transferLast,smooth(this.transferFade))):null;
+    const spineAxis=p.spineTransfer?p.spineAxis:transfer?this.transferAxis:null;
+    // (in a transfer the deck is brought up to him on an ease: that grab is a fold he makes, not a snatch at the board)
+    const deckGrab=transfer?smooth(gw):gw;
     if(vertLoad>0||transfer){
-      springFlex=Math.min(1.72,springFlex+.52*vertLoad+.48*(transfer?.tuck??0)-.08*(transfer?.rebound??0));
+      springFlex=Math.min(1.72,springFlex+.52*vertLoad);
+      // His knees through a transfer are the transfer's: bent over the board from the lip, further with it in his
+      // hand, and gone out for the far wall (never straight) once he has let it go.
+      if(transfer)springFlex+=(ST.crouch+ST.small*transfer.tuck-ST.reach*transfer.reach-.08*transfer.rebound-springFlex)*transfer.crouch;
+      // (the far wall has him: his knees take it up, and come back out of it, as the stance is given back)
+      if(!p.spineTransfer&&transfer&&p.grounded)springFlex=Math.min(1.72,springFlex+ST.absorb*Math.sin(Math.PI*(1-this.transferFade)));
       if(this.spine){
         this.spineBefore??=this.spine.quaternion.clone();
-        this.spine.rotation.x+=.24*vertLoad+.16*(transfer?.tuck??0);
+        this.spine.rotation.x+=.24*vertLoad+(transfer?ST.lean*transfer.crouch+ST.fold*transfer.tuck:0);
       }
     }
     // A vert air nobody is steering. A grab or a flip that begins in it takes
@@ -542,8 +580,12 @@ export class SkateAnimation {
     // from wherever the body is); a new frame of reference ends it at once.
     const air=p.vertAir&&p.vertAir.weight>.001&&!p.grind&&!p.lip&&!p.manual&&
       !p.nineHundred&&!p.revert&&p.wallWeight<.01&&underProgress<=0?p.vertAir:null;
-    if(air)springFlex=clamp(springFlex+air.knee*air.weight,.55,1.72);
-    const bodyFlex=waistGrab?THREE.MathUtils.lerp(springFlex,kiteIndy?1.65:method?1.10:stalefish?1.05:melon||mute?.95:endGrab?1.05:.65,stalefish?smooth(gw/.65):smooth(gw)):backflip?THREE.MathUtils.lerp(springFlex,.62,backflip.compression):impossible?THREE.MathUtils.lerp(springFlex,.65,impossible.wrap):p.revert?Math.min(1.24,springFlex+.10*p.revert.knee):springFlex;
+    if(air)springFlex=clamp(springFlex+air.knee*air.weight*(1-(transfer?.hold??0)),.55,1.72);
+    // In a transfer the grab is made small: knees to chest and the board brought up to him (`ball`), not the
+    // stood-up reach the same grab is as a trick.
+    const ball=transfer&&waistGrab&&!kiteIndy?clamp(transfer.tuck,0,1):0;
+    const grabFlex=kiteIndy?1.65:method?1.10:stalefish?1.05:melon||mute?.95:endGrab?1.05:.65;
+    const bodyFlex=waistGrab?THREE.MathUtils.lerp(springFlex,grabFlex+(ST.ball-grabFlex)*ball,stalefish?smooth(gw/.65):smooth(gw)):backflip?THREE.MathUtils.lerp(springFlex,.62,backflip.compression):impossible?THREE.MathUtils.lerp(springFlex,.65,impossible.wrap):p.revert?Math.min(1.24,springFlex+.10*p.revert.knee):springFlex;
     if(p.nineHundred && gw>0 && this.spine){
       this.spineBefore=this.spine.quaternion.clone();
       this.spine.rotation.x-=.50*smooth(gw);
@@ -568,7 +610,9 @@ export class SkateAnimation {
     // `airFacing` is 1 facing across the wall one way, -1 the other, 0 between.
     const airChest=this.right.clone().multiplyScalar(p.stance),airFacing=clamp(airChest.dot(airAcross),-1,1);
     const airFold=airUp.clone().cross(airChest).normalize();
-    const thrown=transfer&&p.spineAxis&&p.spineAxis.lengthSq()>.5&&gw<.01&&!p.flip&&!p.grind&&!p.lip&&underProgress<=0?transfer:null;
+    // A transfer's arms and head are its own only as far as they are free of the board: in its grab they are the grab's.
+    const freed=transfer&&spineAxis&&spineAxis.lengthSq()>.5&&!p.flip&&!p.grind&&!p.lip&&underProgress<=0?1-smooth(gw/.45):0;
+    const thrown=freed>.001?transfer:null;
     let pitch = 0, yaw = 0, roll = 0, pivotY = 0, pivotZ = 0;
     // The drop-in stance (see SkatePoseInput.dropIn). Whichever end of the deck is toward the pipe is the one that goes up.
     // It comes on in two movements, as it does on a real coping. Over the first half the deck rocks back on its
@@ -644,12 +688,11 @@ export class SkateAnimation {
     }
     this.lastActive = true;
     this.boardQ.copy(this.frame).multiply(this.q.setFromAxisAngle(Y, p.deckYaw + this.grindYaw + (tweak?tweak.boardYaw*p.stance*tweakWeight:0)))
-      .multiply(this.q.setFromAxisAngle(X, this.pitch + (backflip?0:tweak?tweak.boardPitch*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.pitch*gw)))
-      .multiply(this.q.setFromAxisAngle(Z, roll + Math.PI * dark + (backflip?0:tweak?tweak.boardRoll*p.stance*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.roll*p.stance*gw)));
-    // The deck is loose under a floating rider, and hangs behind a thrown one.
+      .multiply(this.q.setFromAxisAngle(X, this.pitch + (backflip?0:tweak?tweak.boardPitch*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.pitch*deckGrab)))
+      .multiply(this.q.setFromAxisAngle(Z, roll + Math.PI * dark + (backflip?0:tweak?tweak.boardRoll*p.stance*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.roll*p.stance*deckGrab)));
+    // The deck is loose under a floating rider.
     if(airW>0)this.boardQ.premultiply(this.q.setFromAxisAngle(airAcross,air!.boardPitch*airW))
       .premultiply(this.q.setFromAxisAngle(airAlong,air!.boardRoll*airW)).premultiply(this.q.setFromAxisAngle(airUp,air!.boardYaw*airW));
-    if(thrown)this.boardQ.premultiply(this.q.setFromAxisAngle(p.spineAxis!,-thrown.boardLag));
     // The support point is geometric, not the rig origin. Rocking the deck
     // cannot bury one truck or lift the one the named grind is loading.
     this.temp.set(0, this.supportY, this.supportZ).applyQuaternion(this.boardQ);
@@ -657,7 +700,7 @@ export class SkateAnimation {
     if (!p.grind && !p.manual && !p.lip && setW <= 0) this.boardP.copy(this.support).addScaledVector(this.darkExitOffset,dark);
     if(p.grind && p.darkslide)this.darkExitOffset.copy(this.boardP).sub(this.group.getWorldPosition(new THREE.Vector3()));
     // A real exit ollie already supplies lift; do not add a second flip pop.
-    this.boardP.addScaledVector(this.up, (backflip||tweak?0:(kiteIndy?.5:.30)*gw) + .18 * darkPop);
+    this.boardP.addScaledVector(this.up, (backflip||tweak?0:((kiteIndy?.5:.30)+ST.lift*ball)*deckGrab) + .18 * darkPop);
     if(tweak)this.boardP.addScaledVector(grabForward,tweak.boardForward*tweakWeight).addScaledVector(this.up,tweak.boardLift*tweakWeight);
     if(footFlip){
       const centreY=surface(0,0)-s.deckThickness*scale*.5;
@@ -725,17 +768,11 @@ export class SkateAnimation {
 
     // The body tips over a deck that stays where it is: turned here, before the
     // deck is placed under him and the legs are solved to it.
-    if(airW>0||thrown){
+    if(airW>0){
       const tipped=this.rotationOf(this.body);
-      if(airW>0)tipped.premultiply(this.q.setFromAxisAngle(airAcross,air!.lean*airW))
+      tipped.premultiply(this.q.setFromAxisAngle(airAcross,air!.lean*airW))
         .premultiply(this.q.setFromAxisAngle(airFold,air!.crouch*airW))
         .premultiply(this.q.setFromAxisAngle(airUp,-airFacing*.5*air!.twist*airW));
-      if(thrown){
-        const rock=p.spineAxis!.clone().cross(airUp);
-        tipped.premultiply(this.q.setFromAxisAngle(p.spineAxis!,.45*thrown.lead));
-        if(rock.lengthSq()>1e-4)tipped.premultiply(this.q.setFromAxisAngle(rock.normalize(),thrown.wobble));
-        tipped.premultiply(this.q.setFromAxisAngle(airUp,.5*thrown.twist));
-      }
       this.worldRotation(this.body,tipped);
     }
     // Under his feet in the air it is as high as they are; taken up in his hand, it is wherever the hand has it.
@@ -928,7 +965,7 @@ export class SkateAnimation {
       const kneeForward=tweak?grabForward:waistGrab||p.lip||uprightGrind||backflip||footFlip||impossible||this.deckCaught?Z.clone().applyQuaternion(footQ):this.right.clone().multiplyScalar(p.stance);
       if (p.wallCrouch && p.wallKnees) kneeForward.lerp(p.wallKnees, p.wallCrouch).normalize();
       const pole = this.feet[i].root.getWorldPosition(new THREE.Vector3())
-        .addScaledVector(kneeForward, .65).addScaledVector(this.forward, i === front ? .12 : -.12);
+        .addScaledVector(kneeForward, .65).addScaledVector(this.forward, (i === front ? 1 : -1) * (.12 + ST.splay*(transfer?.crouch??0)));
       // Perched on a wall each knee goes out over its own end of the deck.
       if (p.wallCrouch && p.wallKnees) pole.addScaledVector(this.forward, (i === front ? 1 : -1) * parity * 1.4 * p.wallCrouch);
       if(tweak)pole.addScaledVector(grabForward,(tweak.kneeForward-.65)*tweakWeight).addScaledVector(this.up,-tweak.kneeDown*tweakWeight).addScaledVector(X.clone().applyQuaternion(grabFrame),tweak.kneeSide*p.stance*tweakWeight);
@@ -1003,12 +1040,21 @@ export class SkateAnimation {
         }
       }
     }
-    if((vertLoad>0||transfer)&&gw<.01&&!p.flip&&!p.grind){
+    // (a hand that is on the board, or on its way to or from it, is the grab's: these come in as it is freed)
+    const handsFree=1-smooth(gw/(transfer?.9:.45));
+    // Out of the grab he is folded over the board at the waist: the grab's own hinge takes over from this as its hand goes down.
+    if(transfer&&this.waist&&!p.flip&&!p.grind){
+      this.waistBefore??=this.waist.quaternion.clone();
+      this.waist.quaternion.slerp(this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(ST.waistLean,0,0,'ZXY'))),transfer.crouch);
+    }
+    if((vertLoad>0||transfer)&&handsFree>.001&&!p.flip&&!p.grind){
       for(let i=0;i<2;i++){
         const hand=this.hands[i],side=i===0?1:-1;
-        hand.root.rotation.z+=side*(.16*vertLoad+.28*(transfer?.reach??0));
-        hand.root.rotation.x+=.18*vertLoad+(i===front?.23:-.16)*(transfer?.reach??0);
-        hand.mid.rotation.x+=.48*vertLoad+.34*(transfer?.tuck??0);
+        hand.root.rotation.z+=side*(.16*vertLoad+.28*(transfer?.reach??0))*handsFree;
+        hand.root.rotation.x+=(.18*vertLoad+(i===front?.23:-.16)*(transfer?.reach??0))*handsFree;
+        hand.mid.rotation.x+=(.48*vertLoad+.34*(transfer?.tuck??0))*handsFree;
+        // (in a transfer his free arms are out and forward of him, elbows bent: ready for the wall, not hung at his sides)
+        if(transfer){hand.root.rotation.z+=side*ST.armOut*transfer.crouch*handsFree;hand.root.rotation.x+=ST.armFore*transfer.crouch*handsFree;hand.mid.rotation.x+=ST.elbow*transfer.crouch*handsFree;}
       }
     }
     if(airW>0||thrown){
@@ -1028,20 +1074,15 @@ export class SkateAnimation {
         turnJoint(this.spine,airUp,-airFacing*.5*air!.twist*airW);
         turnJoint(this.chest,airAcross,.45*air!.bow*airW);
       }
-      if(thrown){
-        turnJoint(this.spine,p.spineAxis!,.30*thrown.lead);
-        turnJoint(this.spine,airUp,.5*thrown.twist);
-        turnJoint(this.chest,p.spineAxis!,.25*thrown.lead);
-        turnJoint(this.head,p.spineAxis!,thrown.head);
-      }
+      if(thrown)turnJoint(this.head,spineAxis!,thrown.head*freed);
       if(airW>0){
         turnJoint(this.head,airAcross,air!.head*airW);
         turnJoint(this.head,airUp,-airFacing*air!.look*airW);
       }
       const shoulders=[this.hands[0].root.getWorldPosition(new THREE.Vector3()),this.hands[1].root.getWorldPosition(new THREE.Vector3())];
       const between=shoulders[0].clone().sub(shoulders[1]),half=Math.max(.05,between.length()*.5);
-      // The way the head is going over in a transfer: the arm on that side leads.
-      const over=thrown?p.spineAxis!.clone().cross(airUp):null;
+      // The way he is going over in a transfer: the arm on that side leads.
+      const over=thrown?spineAxis!.clone().cross(airUp):null;
       for(const i of [0,1] as const){
         const hand=this.hands[i],offset=between.clone().multiplyScalar(i?-.5:.5);
         this.armBefore[i]??=hand.root.quaternion.clone();
@@ -1055,14 +1096,11 @@ export class SkateAnimation {
           hand.end.rotation.x+=mix(upper.wrist,lower.wrist)*airW;
         }
         if(thrown&&over){
-          // Each arm stands off the body on its own side: up and over for the
-          // leading one, which is also carried forward of the chest while the
-          // trailing one goes behind, and each folds at the elbow as it comes out.
+          // Let go of the board, each arm stands off the body on its own side
+          // (the leading one further), folding at the elbow as it comes out.
           const ahead=clamp(offset.dot(over)/half,-1,1),lead=.5+.5*ahead;
-          const stand=thrown.arms[1]+(thrown.arms[0]-thrown.arms[1])*lead;
-          turnJoint(hand.root,p.spineAxis!,-ahead*stand);
-          const toward=Math.sign(airUp.clone().cross(offset).dot(this.right)*p.stance)||1;
-          turnJoint(hand.root,airUp,toward*Math.abs(ahead)*(thrown.fore[1]+(thrown.fore[0]-thrown.fore[1])*lead));
+          const stand=(thrown.arms[1]+(thrown.arms[0]-thrown.arms[1])*lead)*freed;
+          turnJoint(hand.root,spineAxis!,-ahead*stand);
           hand.mid.rotation.x-=.32*Math.max(0,stand);
         }
       }
@@ -1165,7 +1203,8 @@ export class SkateAnimation {
       if(waistGrab&&this.spine&&this.waist){
         this.spineBefore??=this.spine.quaternion.clone();
         this.waistBefore??=this.waist.quaternion.clone();
-        const hinge=this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(kiteIndy?.45:tweak?tweak.waistPitch:mute?1.40:endGrab?.30:1.82,tweak?tweak.waistTwist*p.stance:0,endGrab?(parity*endDirection<0?1.185:1.38)*p.stance*parity*endDirection:(kiteIndy?-.32:tweak?tweak.waistBank:mute?.62:-.58)*p.stance,'ZXY')));
+        const waistPitch=kiteIndy?.45:tweak?tweak.waistPitch:mute?1.40:endGrab?.30:1.82;
+        const hinge=this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(endGrab||tweak?waistPitch:waistPitch+(ST.waist-waistPitch)*ball,tweak?tweak.waistTwist*p.stance:0,endGrab?(parity*endDirection<0?1.185:1.38)*p.stance*parity*endDirection:(kiteIndy?-.32:tweak?tweak.waistBank:mute?.62:-.58)*p.stance,'ZXY')));
         const spineFold=tweak?this.spineRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X,tweak.spinePitch)):mute?this.spineRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X,.22)):this.spineRest;
         this.spine.quaternion.slerp(spineFold,smooth(gw));
         this.waist.quaternion.slerp(hinge,grabFold);

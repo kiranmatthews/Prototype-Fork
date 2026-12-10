@@ -2,143 +2,149 @@ import * as THREE from 'three';
 
 const clamp = (v:number,a=0,b=1) => Math.max(a,Math.min(b,v));
 const smooth = (v:number) => {const t=clamp(v);return t*t*(3-2*t);};
-/** A hump: nothing at `a` and at `b`, one midway, and level at both ends. */
-const hump = (p:number,a:number,b:number) => {const s=Math.sin(Math.PI*clamp((p-a)/(b-a)));return s*s;};
 /** The same -1..1 every time for the same whole number: what makes one air unlike the next. */
 const scatter = (n:number,salt:number) => {const x=Math.sin(n*12.9898+salt*78.233)*43758.5453;return 2*(x-Math.floor(x))-1;};
 
+/** A spine transfer is drawn the way the Shopify skater makes his, and nothing
+ * in it is thrown. Off the lip he pulls his knees up and takes hold of the
+ * board; he is carried over the spine small and still, while his lie turns
+ * evenly from the one wall to the other; with the far wall coming he lets go,
+ * his legs go out to it, and he rides it out. The grab is the pose and nothing
+ * else: none is taken, none is called and none is scored. */
 export interface SpineTransferMotion {
   progress:number;
+  /** 0..1: how far into the grab he is asked to be. The rider's own grab pose
+   * goes to it at its own pace, so this is a step: taken, and let go. */
+  grab:number;
+  /** 0..1: the stance that is the transfer's own, crouched over the board. It
+   * comes on off the lip and he keeps it to the far wall: he is never stood
+   * straight in one. */
+  crouch:number;
+  /** 0..1: how small he has made himself, knees to chest, with the board in his hand. */
   tuck:number;
+  /** 0..1: his legs gone out for the far wall once the board is let go (still bent: the wall takes them up). */
   reach:number;
+  /** 0..1 and back: the length he comes out to as they go, given up again by the landing. */
   rebound:number;
-  /** Share of the turn the body has made. It goes against the turn first, is
-   * driven late and hard, runs past the far wall and comes back to it. */
+  /** Share of the turn the body has made (spineTransferTurn of the progress). */
   turn:number;
-  /** Radians the chest is ahead of the deck about the turn's axis: the throw.
-   * Negative late on, when it is held back to stop the turn. */
-  lead:number;
-  /** Radians the head is ahead of the chest again: it finds the landing first. */
+  /** Radians the head has gone ahead of the chest about the turn's axis: it finds the landing first. */
   head:number;
-  /** Radians the leading and the trailing arm stand off the body. The leading
-   * one goes up and over toward the far side and reaches for it; the trailing
-   * one comes out late, half as far, and is left behind him. They are never
-   * level: `fore` carries the first forward of the chest and the second back. */
+  /** Radians the leading and the trailing arm stand off the body once they are free of the board. */
   arms:[number,number];
-  fore:[number,number];
-  /** Radians the deck hangs behind the feet's own turn, then whips through. */
-  boardLag:number;
-  /** Radians the body rocks out of the plane of the turn. */
-  wobble:number;
-  /** Radians the shoulders come round about the body's own length. */
-  twist:number;
   /** 0..1: the transfer owns the upper body, and the hang's idle stops adding to it. */
   busy:number;
-  /** 0..1: how much of what the idle was still doing has been taken off him.
-   * Slower than `busy`: his arms were swinging, and they are not cut off. */
+  /** 0..1: how much of what the idle was still doing has been taken off him. */
   hold:number;
 }
 
-/** A transfer with the flight for it sometimes goes over forwards as well: a
- * whole turn more about the transfer's own axis, the way it was turning
- * already, so the nose that led him over the spine goes on round and leads him
- * down the far wall. It is the transfer drawn another way and nothing else:
- * no grab is taken, no trick is called and nothing more is scored.
+/** When the board is taken and let go, in seconds. The Shopify skater has it
+ * .05 s off the lip and lets it go .45 s from the landing, under little more
+ * than half the gravity BoneMan flies in: his same air is over in about seven
+ * tenths of the time, and the times here are cut to it. A flight too short
+ * for a whole grab is given part of one (`least` to `full`): a hop over a
+ * spine is a pull of the knees and a hand going down, no more. He is in his
+ * crouch `crouchIn` seconds after the transfer starts. `settle` is how long
+ * before the landing his turn is made and his clock has run out. */
+export const SPINE_TRANSFER = {grabAfter:.03,release:.32,releaseShare:.46,letGo:.20,least:.20,full:.52,crouchIn:.15,settle:.05};
+
+/** The grabs he is drawn in, one to a transfer (`variant`: its number in the
+ * session). The Shopify skater takes one of his ten at random; these are
+ * BoneMan's own of the same names that fold up small the way his do (the
+ * others are stood-up tweaks, which is not what a transfer is carried in), in
+ * an order that never repeats one in the next transfer. A session's first is
+ * the Indy. */
+export const SPINE_TRANSFER_GRABS = ['indy','mute','nose','tail'] as const;
+export type SpineTransferGrab = (typeof SPINE_TRANSFER_GRABS)[number];
+/** Which of the grabs the `at`-th transfer of a round is in: each time round the
+ * list it is read from another place and the other way, so the run of them is
+ * not a tune. */
+function transferGrabAt(round:number,at:number):number {
+  const n=SPINE_TRANSFER_GRABS.length;
+  if(round===0)return at;
+  const turn=Math.floor(n*(.5+.5*scatter(round,5)))%n;
+  return (turn+(round%2?n-1-at:at))%n;
+}
+export function spineTransferGrab(variant:number):SpineTransferGrab {
+  const n=SPINE_TRANSFER_GRABS.length,k=Math.max(0,Math.floor(variant)-1),round=Math.floor(k/n);
+  let at=k%n;
+  // (a round that would open on the grab the last one closed on opens on its second instead)
+  if(at<2&&round>0&&transferGrabAt(round,0)===transferGrabAt(round-1,n-1))at=1-at;
+  return SPINE_TRANSFER_GRABS[transferGrabAt(round,at)];
+}
+
+/** A transfer with the flight for it sometimes goes over forwards as well, as
+ * the Shopify skater's does: whole turns more about the transfer's own axis,
+ * the way it was turning already, in the grab he has, at one steady pace from
+ * the lip to the landing. It is the transfer drawn another way and nothing
+ * else: no trick is called and nothing more is scored.
  * `least` is the flight (seconds, to the landing) there has to be for it;
- * `odds` how many of the transfers that have it go over; the turn is made
- * between `from` and `to` of the transfer's own progress, gathering pace over
- * `ease` of that at each end and steady between; `settle` is how long before
- * the landing the transfer's clock has run out, with him the right way up and
- * looking at it; and a turn the landing cuts short is brought the nearer way
- * round at no less than `finish` radians a second, in `finishIn` seconds. */
-export const SPINE_FLIP = {least:.62,odds:1/3,from:.07,to:.90,ease:.16,settle:.06,finish:9,finishIn:.12};
+ * `odds` how many of the transfers that have it go over (his: one in three).
+ * He turns at `rate` degrees a second where the flight lets him, which makes
+ * it one turn in most and two in a long one (never more than `most`, and
+ * never an extra one that would have to go faster than `fastest` times that).
+ * The pace is gathered and lost over `ease` of the flight at each end; and a
+ * turn the landing cuts short is brought the nearer way round at no less than
+ * `finish` radians a second, in `finishIn` seconds. */
+export const SPINE_FLIP = {least:.62,odds:1/3,rate:350,most:3,fastest:1.4,ease:.07,finish:9,finishIn:.12};
 
 /** Whole forward turns a transfer adds to its own, with `flight` seconds to
  * land in. `chance` is its number among the session's transfers that had the
  * flight for one: a hop too short to go over is not counted, so it cannot use
  * up the turn of one that would have. Which of them go over is fixed by that
- * number, as the rest of what varies between transfers is by theirs: one of
- * every three (`odds`), and which of the three changes from one three to the
- * next, so it is never more than two in a row and never more than four
- * without. A session's first is plain; its second and its fourth go over. */
+ * number: one of every three (`odds`), and which of the three changes from one
+ * three to the next, so it is never more than two running and never more than
+ * four without. A session's first goes over; then its fifth and its eighth. */
 export function spineTransferFlips(chance:number,flight:number):number {
   if(flight<SPINE_FLIP.least||chance<1)return 0;
   const every=Math.max(1,Math.round(1/SPINE_FLIP.odds)),group=Math.floor((chance-1)/every);
-  // (the scatter is read from its fourth three on: from there a session's first is plain and its second goes over)
-  return (chance-1)%every===Math.min(every-1,Math.floor(every*(.5+.5*scatter(group+3,9))))?1:0;
+  // (the scatter is read from its second three on: from there a session's first goes over)
+  if((chance-1)%every!==Math.min(every-1,Math.floor(every*(.5+.5*scatter(group+1,9)))))return 0;
+  let turns=Math.max(1,Math.min(SPINE_FLIP.most,Math.round(flight*SPINE_FLIP.rate/360)));
+  while(turns>1&&turns*360/flight>SPINE_FLIP.rate*SPINE_FLIP.fastest)turns--;
+  return turns;
 }
 
-/** Share of those turns made at `progress` of the transfer: from rest, at a steady pace, to rest. */
+/** Share of those turns made at `progress` of the transfer: one steady pace, gathered and lost at the ends. */
 export function spineTransferFlipTurn(progress:number):number {
-  const u=clamp((progress-SPINE_FLIP.from)/(SPINE_FLIP.to-SPINE_FLIP.from)),r=SPINE_FLIP.ease;
+  const u=clamp(progress),r=SPINE_FLIP.ease;
   return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)*(1-u)/(2*r*(1-r)):(u-r/2)/(1-r);
 }
 
-/** One finite gather, rollover and extension into the receiving transition.
- * It is thrown, not turned: a wind-up against the turn, the head and chest
- * going over first with the arms, the deck dragged round after them, too far,
- * and caught. `variant` (a whole number, one per transfer) moves the timing
- * and the size of each part a little, so two in a row are not the same.
- * With `flips` (spineTransferFlips) he goes over forwards as well, and the
- * body is a somersault's: the arms are thrown into it and brought in, he is
- * folded small while it goes round, and he opens out of it, arms wide, to
- * stop it and meet the wall. */
-export function sampleSpineTransfer(elapsed:number,duration:number,variant=0,flips=0):SpineTransferMotion {
-  const p=clamp(elapsed/Math.max(.001,duration));
-  const a=scatter(variant,1),b=scatter(variant,2),c=scatter(variant,3);
-  // The upper body runs a little early in one transfer and a little late in the next.
-  const q=Math.pow(p,1+.10*a);
-  // A short transfer has no time for a long wind-up or a long way past: what
-  // it would have to do in three frames it does less of, and it starts its
-  // drive sooner. Measured against an even turn of the same length this keeps
-  // the hardest moment (the catch) near three times as hard, at any length.
-  const size=clamp(duration/.5,.5,1.2),lag=Math.min(1,size);
-  const drive=smooth(Math.pow(clamp((p-.11*lag)/(1-.31*lag)),1.14));
-  // (the small beat on top of the drive is the hitch of a body that is being heaved, not spun)
-  const turn=drive-.024*size*hump(p,0,.26)+(.058+.014*b)*size*hump(p,.70,1)+.011*Math.sin(2*Math.PI*2.4*p+Math.PI*c)*hump(p,.14,.92);
-  if(flips>0){
-    // The throw that starts it, and the opening that ends it.
-    const thrown=hump(q,.02,.40),open=hump(q,.62,1);
-    return {progress:p,
-      // (folded by the time it is turning, and held so until the wall is coming round)
-      tuck:smooth(p/.14)*(1-smooth((p-.60)/.28)),
-      reach:smooth((p-.50)/.28)*(1-smooth((p-.80)/.20)),
-      rebound:Math.sin(Math.PI*clamp((p-.72)/.28))*(1-smooth((p-.86)/.14)),
-      turn,
-      lead:(.40+.07*b)*hump(q,.02,.50)-(.19+.04*a)*hump(q,.62,1),
-      // (chin in as it goes; then he looks round it for the wall, well before he is facing it)
-      head:.34*hump(q,0,.42)+.24*hump(q,.56,.98),
-      arms:[(1.30+.20*c)*thrown+(1.05+.15*c)*open,(.55+.12*b)*hump(q,.10,.46)+(.92+.10*b)*open],
-      fore:[.40*thrown+.20*open,-.50*hump(q,.10,.46)-.25*open],
-      boardLag:.16*hump(p,.10,.62)-.07*hump(p,.66,1),
-      wobble:.5*(.085+.03*b)*Math.sin(2*Math.PI*1.35*p+(c>0?0:Math.PI))*Math.sqrt(hump(p,0,1)),
-      twist:.6*(a>0?1:-1)*(.10+.06*Math.abs(b))*hump(p,.12,.78),
-      busy:smooth(p/.06)*(1-smooth((p-.88)/.12)),
-      hold:smooth(p/.18)*(1-smooth((p-.86)/.14)),
-    };
-  }
+/** One transfer, `elapsed` seconds into a clock of `duration`, with `flight`
+ * seconds from its start to the landing (the clock runs out just before it).
+ * The same whether he goes over forwards as well or not: the flip is the
+ * whole of him turned, in this pose. Nothing is handed back before the
+ * landing: he arrives in the transfer's own stance, and the wall has it from there. */
+export function sampleSpineTransfer(elapsed:number,duration:number,flight=duration):SpineTransferMotion {
+  const T=Math.max(.001,duration,flight),t=clamp(elapsed,0,T),left=T-t,p=clamp(t/Math.max(.001,duration));
+  // How much of a grab there is the flight for, and when it is let go.
+  const size=smooth((T-SPINE_TRANSFER.least)/(SPINE_TRANSFER.full-SPINE_TRANSFER.least));
+  const before=Math.min(SPINE_TRANSFER.release,SPINE_TRANSFER.releaseShare*T),letGo=Math.min(SPINE_TRANSFER.letGo,.6*before);
+  const taken=t>=Math.min(SPINE_TRANSFER.grabAfter,.1*T)&&left>before;
+  // Small while it is held, out of it as it is let go, and the legs gone out to the wall from there to the landing.
+  const out=smooth((before-left)/letGo),small=smooth((t-SPINE_TRANSFER.grabAfter)/Math.min(.16,.3*T))*(1-out);
   return {progress:p,
-    tuck:smooth(p/.18)*(1-smooth((p-.44)/.42)),
-    reach:smooth(p/.30)*(1-smooth((p-.72)/.28)),
-    rebound:Math.sin(Math.PI*clamp((p-.72)/.28))*(1-smooth((p-.86)/.14)),
-    turn,
-    lead:(.40+.07*b)*hump(q,.02,.62)-(.19+.04*a)*hump(q,.60,1),
-    head:.30*hump(q,0,.56)-.08*hump(q,.60,1),
-    arms:[(1.40+.20*c)*hump(q,.05,.80)-.14*hump(q,0,.24)-.12*hump(q,.82,1),
-      (.55+.12*b)*hump(q,.16,.88)-.20*hump(q,.02,.30)],
-    fore:[.40*hump(q,.05,.70),-.62*hump(q,.16,.90)],
-    boardLag:.16*hump(p,.10,.62)-.07*hump(p,.66,1),
-    wobble:(.085+.03*b)*Math.sin(2*Math.PI*1.35*p+(c>0?0:Math.PI))*Math.sqrt(hump(p,0,1)),
-    twist:(a>0?1:-1)*(.10+.06*Math.abs(b))*hump(p,.12,.78),
-    busy:smooth(p/.06)*(1-smooth((p-.88)/.12)),
-    hold:smooth(p/.26)*(1-smooth((p-.84)/.16)),
+    grab:taken?size:0,
+    crouch:smooth(t/Math.min(SPINE_TRANSFER.crouchIn,.25*T)),
+    tuck:(.45+.55*size)*small,
+    reach:out,
+    rebound:Math.sin(Math.PI*clamp((before-left)/before)),
+    turn:spineTransferTurn(p),
+    head:.20*out,
+    arms:[.55*out,.38*out],
+    busy:smooth(t/.05),
+    hold:smooth(t/.12),
   };
 }
 
-/** How far the drawn turn is ahead of (or behind) the even one the simulation
- * and the camera follow, as a share of the whole turn. */
-export function spineTransferTurnOffset(motion:SpineTransferMotion):number {
-  return motion.turn-smooth(motion.progress);
+/** Share of the transfer's turn made at `progress` of its clock. The Shopify
+ * skater's goes at very nearly one pace from the lip to the far wall, only
+ * half eased at each end: he is turning as he leaves and still turning as he
+ * arrives, never held on one wall and then swung to the other. */
+export function spineTransferTurn(progress:number):number {
+  const u=clamp(progress);
+  return .5*(u+smooth(u));
 }
 
 /** Interpolate rotations through wheels-down, never normalize a lerp between
@@ -147,7 +153,7 @@ export function spineTransferNormal(from:THREE.Vector3,to:THREE.Vector3,progress
   const up=new THREE.Vector3(0,1,0);
   const a=new THREE.Quaternion().setFromUnitVectors(up,from);
   const b=new THREE.Quaternion().setFromUnitVectors(up,to);
-  return out.copy(up).applyQuaternion(a.slerp(b,smooth(progress))).normalize();
+  return out.copy(up).applyQuaternion(a.slerp(b,spineTransferTurn(progress))).normalize();
 }
 
 // ------------------------------------------------------------ the vert air --

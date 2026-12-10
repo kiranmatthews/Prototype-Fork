@@ -78,45 +78,67 @@ deck contact owns the feet, so the legs keep their lengths. A grab, a flip, a li
 trick or a bail fades the idle out by its own weight; it is over within a second
 of the air ending and the next one starts from rest.
 
-**A spine transfer** (`sampleSpineTransfer`) is thrown, not turned. The gather,
-reach and rebound that the knees and the `spine-transfer` profile read are
-unchanged. Added to them, per transfer and seeded per transfer:
+**A spine transfer** (`sampleSpineTransfer`) is drawn the way the Shopify
+skater makes his: crouched from the lip, folded small in a grab, let go for
+the far wall. It is timed to the wall he actually meets (a hand's width inside
+the far lip, where the wall is all but upright, so a metre or more below it),
+not to the lip.
 
-- the drawn turn winds up against itself, is driven late and about half again
-  as fast as an even turn, runs 5–12° past the far wall and is caught. The
-  hardest moment (the catch) is near three times an even turn's at any length;
-  a short transfer winds up and overshoots less and starts its drive sooner;
-- the chest and head go over ahead of the deck and are held back at the end,
-  the deck drags behind the feet and whips through, the body rocks a little out
-  of the plane of the turn and the shoulders come round;
-- the arms have different jobs: the leading one goes up and over and forward of
-  the chest, the trailing one half as far and behind, both folding at the elbow.
+- **The turn** (`spineTransferTurn`) goes from one wall's normal to the other's
+  at very nearly one pace, half linear and half eased, so he is turning as he
+  leaves and as he arrives. It never winds up and never runs past the far
+  wall. The simulation's own lie (`spineTransferNormal`, which eases
+  `alignNormal` and which a skate camera reads) is the same turn: the drawn
+  body is on it at every frame.
+- **The crouch** comes in over the first sixth of a second and is his to the
+  landing: knees bent over the board, arms out and forward, folded a little at
+  the waist. He is never handed back stood straight.
+- **The grab** is taken at once and let go a third of a second before the wall
+  (sooner in a hop). In it he is a ball: hips down on the deck, knees folded
+  past two radians, the board brought up to him. The grabs are the four of his
+  that fold up small (Indy, Mute, Nose, Tail), a session's first the Indy and
+  never the same twice running. A hop of under half a second gets part of a
+  grab; under a fifth, the crouch alone.
+- **For the wall**: letting go of the board he opens out of the ball only as
+  far as that crouch, so he comes to the wall low over bent knees (about 1.3
+  radians, where his ride stands at 0.65), as the Shopify skater does, and
+  not stood up into the hang he left in (the `spine-transfer` profile reads
+  the tuck and the rebound out of it). On the wall his knees take the landing
+  up and come back out of it while the stance fades.
 
-The simulation's own turn (`spineTransferNormal`, which eases `alignNormal` and
-which a skate camera reads) stays the even one. The uneven turn is one extra
-rotation of the drawn rider (`spineTransferTurnOffset`), zero at both ends.
+The grab is drawn only. The rig is given its own drawn kind
+(`Player.grabDrawnKind`); the trick system's grab is never set, no grab phase
+is entered, nothing is named, scored or judged at the landing, and the tuner's
+release slider (the bail window of a grab that was taken) does not slow it. A
+grab or a board flip the player takes part-way through is theirs: a flip takes
+the stance away and it is eased back after; a grab in another style is reached
+for once the drawn one has been let go.
+
+The fold into the grab and out of it is the game's own grab transition (nine
+frames each way, with the hang's leg stretch given up as the grab clip comes
+in), so it is as quick as his other grabs and no quicker.
 
 **One transfer in three goes over forwards as well** (`spineTransferFlips`),
 given 0.62 s or more of flight to the far wall: of the transfers with that
-flight, the second and the fourth of a session, then one of every three,
-chosen by the transfer's number among them so that a replay draws the same
-one. A hop too short for it is not counted (`Player.spineFlipsFor`), so where
-short hops and long transfers alternate, as in Side Pipe Lab's cascade, the
-long ones still go over one time in three and never more than four go by
-without. The transfer is already half a turn forwards about
-its own axis; the flip is a whole turn more in the same sense, from rest to
-rest at a steady pace (`spineTransferFlipTurn`), and has the whole flight
-less 0.06 s instead of the plain transfer's three quarters of it. It turns
-board and rider together about his posed hips, the way the launch somersault
-does, so the hips stay over the board's place and the soles stay on the grip.
-The body is the somersault's, through the same inputs: thrown into it with the
-arms high, tucked hard while it turns (the `spine-transfer` profile shortens
-the trunk and the knees fold), opened late with the arms out for the far wall,
-then the transfer's own rebound. Cut short by an early landing it finishes
-the nearer way in about a tenth of a second; a bail drops it at once.
-It is drawn only: no grab, no trick, no points beyond the transfer's, and the
-simulation's lie and a camera's up know nothing of it. It is the same in a
-side-on pipe pair (Side Pipe Lab) and in a 360 park (the Beach spines).
+flight, the first of a session, then its fifth and its eighth, one of every
+three, chosen by the transfer's number among them so that a replay draws the
+same one. A hop too short for it is not counted (`Player.spineFlipsFor`).
+Timed to the real touchdown, Side Pipe Lab's cascade hop has just enough
+flight when it is made at the lip, so a fresh session's first transfer there
+goes over; made late, by hand, it has not and never does.
+The transfer is already half a turn forwards about its own axis; the flip is
+whole turns more in the same sense (one in most flights, two from about a
+second and a half, never more than three and never faster than he can turn),
+at one steady pace from the lip to the landing (`spineTransferFlipTurn`), as
+the Shopify skater's is. It turns board and rider together about his posed
+hips, so the hips stay over the board's place and the soles stay on the grip.
+He goes round in the transfer's own grab, folded small, and lets go for the
+wall as a plain transfer does. Cut short by an early landing it finishes the
+nearer way in about a tenth of a second; a bail drops it at once.
+It is drawn only: no grab taken, no trick, no points beyond the transfer's,
+and the simulation's lie and a camera's up know nothing of it. It is the same
+in a side-on pipe pair (Side Pipe Lab) and in a 360 park (the Beach spines),
+where the park's own landing prediction re-times it as he flies.
 
 Two rules that both layers depend on:
 
@@ -314,10 +336,13 @@ slid the planted foot.
   side-on hang (3,603 orientations, a thousandth of a radian apart): the solved
   hip and knee do not change and the foot turns with the rig, to 1e-6 rad.
 - `npm run check:vert-air`: the vert-air idle and the spine transfer, as curves
-  and on the real rig in Side Pipe Lab's pipes (see above), and the transfer
-  that goes over forwards (`tools/test-spine-transfer-flip.mjs`): which
-  transfers do, the turn's curve, and on the rig a whole turn more than the
-  lie about his hips, no grab or trick, the plain transfer's score.
+  and on the real rig in Side Pipe Lab's pipes (see above: the body on the
+  eased turn, the clock on the real touchdown, the grab drawn and never taken,
+  hand on the board, hips on the deck, knees never straight, the wall taking
+  them up), and the transfer that goes over forwards
+  (`tools/test-spine-transfer-flip.mjs`): which transfers do, the turn's
+  curve, and on the rig a whole turn more than the lie about his hips, in the
+  grab, no grab taken or trick called, the plain transfer's score.
 - `npm run check:vert-run-up`: the three vert run-up clips on the real rig on
   eleven fixture walls: hands on the coping, pelvis on its path, nothing popping.
 - `npm run check:board-ledge` (`tools/test-board-ledge.mjs`): the board clamber

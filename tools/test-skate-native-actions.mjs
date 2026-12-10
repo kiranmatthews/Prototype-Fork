@@ -71,6 +71,17 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
     results.push({name,frames:current.checked});
     console.log(JSON.stringify({name,frames:current.checked,maxOriginalDelta:current.maxOriginalDelta,failure:failures.get(name)}));current=null;
   };
+  // A grab or a deck flip out of the library's air is come to by degrees: a grab over its own reach
+  // (0.15 s), a flip over a quarter of a second (test-skate-spin-continuity follows both). From then
+  // on its pose is the controller's alone, as every other action's is from its first frame.
+  const settled=(owns,seconds)=>{
+    let since=-1;
+    return player=>{
+      if(!owns(player)){since=-1;return false;}
+      if(since<0)since=frames;
+      return frames-since>seconds*60+.5;
+    };
+  };
   const rejoined=()=>{
     assert.equal(motion.diagnostics.nativeOwner,null,'completed action still suppresses the new suite');
     assert.ok(motion.sourceName,'completed action did not resume the source motion');
@@ -92,9 +103,9 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
     assert.ok(spun>0,`bare air spin ${direction}: fixture never spun`);
   }
   for(const [x,y] of [[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]])
-    run(`deck trick ${x},${y}`,air,p=>p.flipT>0,f=>({spinPressed:f===0,spinHeld:f===0,moveX:f===0?x:0,moveY:f===0?y:0}),55);
+    run(`deck trick ${x},${y}`,air,settled(p=>p.flipT>0,.25),f=>({spinPressed:f===0,spinHeld:f===0,moveX:f===0?x:0,moveY:f===0?y:0}),55);
   for(const [x,y] of [[0,0],[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]])
-    run(`grab including release ${x},${y}`,air,p=>p.grabPhase!=='none'||p.grabPose>.001,
+    run(`grab including release ${x},${y}`,air,settled(p=>p.grabPhase!=='none'||p.grabPose>.001,.15),
       f=>({grabPressed:f===2,grabHeld:f>=2&&f<16,moveX:f===2?x:0,moveY:f===2?y:0}),55);
   run('revert into fakie',p=>{p.revertT=.3;},p=>p.revertPoseT>0,
     f=>({transferPressed:f===0}),75);
@@ -115,7 +126,7 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
   assert.equal(motion.boardScribble.disappearances,0);
   // The next fakie ollie can still hand both the reach and release to a grab.
   players.forEach(air);
-  current={name:'fakie grab',owns:player=>player.grabPhase!=='none'||player.grabPose>.001,checked:0};
+  current={name:'fakie grab',owns:settled(player=>player.grabPhase!=='none'||player.grabPose>.001,.15),checked:0};
   for(let f=0;f<125;f++)step({grabPressed:f===2,grabHeld:f>=2&&f<16});
   assert.ok(current.checked>0);
   results.push({name:current.name,frames:current.checked});current=null;

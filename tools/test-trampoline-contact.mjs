@@ -53,10 +53,22 @@ await withSkateRuntime(async ({ player: p, level, CONST, THREE, TUNING }) => {
     assert.ok(p.groundHit.trampolineRim); assert.equal(p.trampolineLaunchId, rimId);
     reset(0, 18, true); const entryId = p.trampolineLaunchId;
     for (let f = 0; f < 100 && !p.isBailing; f++) tick();
-    assert.ok(p.isBailing && p.ragForwardTrip && !p.freeSkate);
+    assert.ok(p.isBailing && !p.freeSkate);
+    // A caught deck pitches him forward over it. The classic tumble flags that as ragForwardTrip. The
+    // live skater ragdoll (the default bail physics since 2026-12-01) never sets that flag: it is seeded
+    // with a pitch about the axis across his travel (-Z here, so about -X), and his head then goes over
+    // in front of him.
+    const liveRagdoll = !!p.articulated?.active, headAtTrip = p.headM.getWorldPosition(new THREE.Vector3());
+    if (liveRagdoll) assert.ok(p.bailRecoveryMomentum.x < -.5, `trip not pitched along travel: ${p.bailRecoveryMomentum.toArray()}`);
+    else assert.ok(p.ragForwardTrip, 'classic trip was not a forward trip');
     assert.equal(bails.length, 1); assert.equal(bails[0][2], 'trip'); assert.equal(p.trampolineLaunchId, entryId);
     for (let f = 0; f < 30; f++) tick();
     assert.equal(p.trampolineLaunchId, entryId, 'ragdoll bounced off the net');
+    if (liveRagdoll) {
+      const head = p.headM.getWorldPosition(new THREE.Vector3());
+      assert.ok(head.z < p.pos.z - .3 && head.y < headAtTrip.y - 1,
+        `trip did not go over forward: ${JSON.stringify({ head: head.toArray(), at: p.pos.toArray(), headAtTrip: headAtTrip.toArray() })}`);
+    }
 
     jumpFromNet(); const first = p.trampolineLaunchId;
     for (let f = 0; f < 360 && p.trampolineLaunchId === first; f++) tick();

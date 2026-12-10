@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
 const near = (a, b, message, tolerance = 1e-8) => assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} != ${b}`);
 try {
-    const { DiscardedBoards } = await server.ssrLoadModule('/src/skateboard/discarded.ts');
+    const { DiscardedBoards, MAX_LITTERED_BOARDS } = await server.ssrLoadModule('/src/skateboard/discarded.ts');
     const { sliceBoardGeometry } = await server.ssrLoadModule('/src/skateboard/fracture.ts');
     const { buildSkateboardDeckGeometry } = await server.ssrLoadModule('/src/skateboard/model.ts');
     const { DEFAULT_SKATEBOARD_SETTINGS: settings } = await server.ssrLoadModule('/src/skateboard/settings.ts');
@@ -70,7 +70,9 @@ try {
     let borrowedDisposals = 0;
     for (const resource of [geometry, wheelGeometry, ...materials, wheelMaterial])
         resource.addEventListener('dispose', () => borrowedDisposals++);
-    const persistent = new DiscardedBoards(() => 0.9);
+    // The batching below is measured on piles far past the game's litter limit (see LITTER LIMIT further down),
+    // so these piles are built without one.
+    const persistent = new DiscardedBoards(() => 0.9, Infinity);
     for (let i = 0; i < 120; i++) {
         source.position.set(10 + (i % 10) * 0.3, 2, 10 + Math.floor(i / 10) * 0.3);
         const body = persistent.spawn(source);
@@ -90,7 +92,7 @@ try {
     const broken = [];
     for (const [style, roll, pieces] of [['snap', 0.05, 2], ['fold', 0.2, 1]]) {
         source.position.set(12, 3, 12);
-        const pile = new DiscardedBoards(() => roll);
+        const pile = new DiscardedBoards(() => roll, Infinity);
         pile.spawn(source);
         advance(pile);
         assert.equal(pile.diagnostics[style === 'snap' ? 'snapped' : 'folded'], 1);
@@ -107,7 +109,7 @@ try {
     const handoff = new DiscardedBoards(() => 0.9);
     // Exercise batched records after growth/compaction: remove a middle board,
     // then hit the board whose GPU slots moved into the holes.
-    const attackPile = new DiscardedBoards(() => 0.9);
+    const attackPile = new DiscardedBoards(() => 0.9, Infinity);
     const attackBoards = [];
     for (let i = 0; i < 24; i++) {
         source.position.set(-24 + i * 2, 2, 0);
@@ -165,7 +167,7 @@ try {
     resettable.update(1 / 60, world);
     resettable.applyRenderInterpolation(0.5);
     resettable.clear();
-    assert.deepEqual(resettable.diagnostics, { thrown: 0, snapped: 0, folded: 0, active: 0, settledPieces: 0, batches: 0, lost: 0, poofed: 0 });
+    assert.deepEqual(resettable.diagnostics, { thrown: 0, snapped: 0, folded: 0, active: 0, settledPieces: 0, batches: 0, lost: 0, poofed: 0, purged: 0, fading: 0 });
     assert.equal(resettable.root.parent, host, 'respawn detached the reusable pile owner');
     assert.equal(stale.root.visible, false);
     resettable.step(stale, 1 / 60, world);
@@ -212,6 +214,93 @@ try {
         source.remove(coat, bolts);
         pile.dispose();
     }
+    // LITTER LIMIT: a level keeps its newest two thrown boards. A third throw sends the oldest away, fading out
+    // in see-through copies of its own materials (the borrowed ones are the rider's live board's, and every other
+    // discard's), and then it is gone: its meshes, its batch slots and its physics.
+    {
+        assert.equal(MAX_LITTERED_BOARDS, 2, 'a level keeps two thrown boards');
+        const borrowed = [...materials, wheelMaterial];
+        const throwAt = (pile, x, y = 2) => { source.position.set(x, y, 40); return pile.spawn(source); };
+        const meshesOf = body => { const found = []; body.root.traverse(object => { if (object.isMesh) found.push(object); }); return found; };
+        const drawnWith = body => meshesOf(body).flatMap(mesh => mesh.material);
+        const restingAt = () => { // where the resting batches still draw a deck (along this block's own row, z = 40)
+            const xs = [], m = new THREE.Matrix4(), at = new THREE.Vector3();
+            for (const batch of floor.children) {
+                if (!batch.isInstancedMesh || batch.geometry !== geometry) continue;
+                for (let i = 0; i < batch.count; i++) {
+                    batch.getMatrixAt(i, m); at.setFromMatrixPosition(m);
+                    if (Math.abs(at.z - 40) < 2) xs.push(Math.round(at.x));
+                }
+            }
+            return xs.sort((a, b) => a - b);
+        };
+        const pile = new DiscardedBoards(() => 0.9);
+        const first = throwAt(pile, 40); advance(pile);
+        const second = throwAt(pile, 44); advance(pile);
+        assert.equal(pile.diagnostics.settledPieces, 2, 'two boards lie about');
+        assert.equal(pile.diagnostics.purged, 0, '...and neither is sent away');
+        assert.deepEqual(restingAt(), [40, 44]);
+        const third = throwAt(pile, 48);
+        assert.deepEqual({ purged: pile.diagnostics.purged, fading: pile.diagnostics.fading }, { purged: 1, fading: 1 }, 'a third throw sends one away');
+        assert.ok(first.fade && !second.fade && !third.fade, '...the oldest, not a newer one');
+        assert.deepEqual(restingAt(), [44], 'the fading board is out of its resting batch (which draws solid)');
+        assert.ok(first.root.visible && meshesOf(first).length > 0, '...and has meshes of its own back to fade');
+        assert.ok(drawnWith(first).every(material => material.transparent && !borrowed.includes(material)), 'it fades in copies of its materials');
+        assert.ok(borrowed.every(material => !material.transparent && material.opacity === 1), '...and never in the borrowed ones');
+        advance(pile, 21); // half of the 0.7 s fade
+        assert.ok(drawnWith(first).every(material => Math.abs(material.opacity - 0.5) < 1e-6), 'half way through it is half there');
+        assert.equal(pile.diagnostics.fading, 1);
+        assert.ok(pile.root.children.includes(first.root), '...still in the level, awake rather than back in a batch');
+        advance(pile, 22);
+        assert.equal(pile.diagnostics.fading, 0, 'the fade ends');
+        assert.ok(!first.root.visible && first.root.children.length === 0 && !first.root.parent, '...and the board is gone');
+        assert.ok(first.remaining <= 0, 'a rider still holding it as their loose deck lets go');
+        advance(pile);
+        assert.deepEqual({ active: pile.diagnostics.active, settledPieces: pile.diagnostics.settledPieces }, { active: 0, settledPieces: 2 }, 'the newest two stay, at rest');
+        assert.deepEqual(restingAt(), [44, 48]);
+        const stable = pile.diagnostics;
+        advance(pile, 60 * 40);
+        assert.deepEqual(pile.diagnostics, stable, 'the boards that stay never expire');
+        // Throw after throw, the level never holds more than two; a second fade reuses the first one's copies.
+        const copies = new Set(drawnWith(first));
+        for (let i = 0; i < 6; i++) { const body = throwAt(pile, 16 + i * 4); if (i === 0) { for (const material of drawnWith(second)) copies.add(material); } pile.release(body); advance(pile); }
+        assert.deepEqual({ thrown: pile.diagnostics.thrown, purged: pile.diagnostics.purged, settledPieces: pile.diagnostics.settledPieces }, { thrown: 9, purged: 7, settledPieces: 2 });
+        assert.deepEqual(restingAt(), [32, 36]);
+        // Three thrown in a breath: the first goes while it is still tumbling, and never comes to rest.
+        const quick = new DiscardedBoards(() => 0.9);
+        const tumbling = throwAt(quick, 40, 6); throwAt(quick, 44, 6); throwAt(quick, 48, 6);
+        assert.ok(tumbling.fade && !tumbling.rest, 'a board in the air fades where it is');
+        advance(quick);
+        assert.deepEqual({ settledPieces: quick.diagnostics.settledPieces, purged: quick.diagnostics.purged, lost: quick.diagnostics.lost }, { settledPieces: 2, purged: 1, lost: 0 });
+        // A snapped board is one board: both halves go together, and two snapped boards (four halves) may stay.
+        const snapping = new DiscardedBoards(() => 0.05);
+        throwAt(snapping, 40, 3); advance(snapping);
+        throwAt(snapping, 44, 3); advance(snapping);
+        assert.deepEqual({ snapped: snapping.diagnostics.snapped, settledPieces: snapping.diagnostics.settledPieces, purged: snapping.diagnostics.purged }, { snapped: 2, settledPieces: 4, purged: 0 });
+        throwAt(snapping, 48, 3);
+        assert.deepEqual({ settledPieces: snapping.diagnostics.settledPieces, fading: snapping.diagnostics.fading, active: snapping.diagnostics.active }, { settledPieces: 2, fading: 1, active: 3 }, 'both halves of the oldest fade as one board');
+        advance(snapping);
+        assert.deepEqual({ snapped: snapping.diagnostics.snapped, settledPieces: snapping.diagnostics.settledPieces, purged: snapping.diagnostics.purged }, { snapped: 3, settledPieces: 4, purged: 1 });
+        // A board on its way out neither breaks nor comes back: a spin clears it, and a respawn clears the fade too.
+        const spun = new DiscardedBoards(() => 0.9);
+        const goner = throwAt(spun, 40); advance(spun); throwAt(spun, 44); advance(spun); throwAt(spun, 48);
+        const reach = new THREE.Box3().setFromCenterAndSize(goner.root.position.clone(), new THREE.Vector3(1.6, 2, 2));
+        assert.equal(spun.spinAttack(reach, {}), 1);
+        assert.deepEqual({ snapped: spun.diagnostics.snapped, poofed: spun.diagnostics.poofed }, { snapped: 0, poofed: 1 }, 'a spin clears a fading board whole');
+        advance(spun);
+        assert.equal(spun.diagnostics.settledPieces, 2);
+        throwAt(spun, 36);
+        assert.equal(spun.diagnostics.fading, 1);
+        spun.clear();
+        assert.deepEqual(spun.diagnostics, { thrown: 0, snapped: 0, folded: 0, active: 0, settledPieces: 0, batches: 0, lost: 0, poofed: 0, purged: 0, fading: 0 });
+        advance(spun, 60);
+        assert.equal(spun.root.children.length, 0, 'a cleared fade resurrected its board');
+        let copyDisposals = 0;
+        for (const material of copies) material.addEventListener('dispose', () => copyDisposals++);
+        assert.ok(copies.size > 0 && copies.size <= borrowed.length, 'one copy a material, shared by fade after fade');
+        for (const each of [pile, quick, snapping, spun]) each.dispose();
+        assert.equal(copyDisposals, copies.size, 'the level takes its fade copies with it');
+    }
     persistent.dispose();
     handoff.dispose();
     inactive.dispose();
@@ -220,7 +309,7 @@ try {
     assert.equal(borrowedDisposals, 0, 'level cleanup disposed a live board resource');
     assert.equal(hash(geometry), before, 'debris changed the mounted deck geometry');
     console.log(JSON.stringify({ persistent: stable, broken, borrowedDisposals }, null, 2));
-    console.log('PASS persistent board piles, split/fold breakage, batching (instanced parts by instance; rider-only parts left behind), single stepping, interpolation and resource ownership');
+    console.log('PASS board piles, the two-board litter limit and its fade, split/fold breakage, batching (instanced parts by instance; rider-only parts left behind), single stepping, interpolation and resource ownership');
 }
 finally {
     await server.close();

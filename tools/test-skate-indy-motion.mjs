@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
+import {withSkateRuntime,makeInput,PERIMETER_APPROACHES} from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   const a=await server.ssrLoadModule('/src/animation/index.ts');
@@ -8,7 +8,9 @@ await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   const runtime=createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(a.RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const v=(...xyz)=>new THREE.Vector3(...xyz),at=name=>p.riderG.getObjectByName(name).getWorldPosition(v());
   const shorts=p.riderG.getObjectByName('meshy-shorts-surface'),point=v(),matrix=new THREE.Matrix4();
-  const walls=[[[0,.1,10],[0,0,1]],[[28,.1,-90],[0,0,-1]],[[28,.1,-42],[1,0,0]],[[-28,.1,-70],[-1,0,0]]];
+  // The current park's clear lanes to its perimeter walls (the shared harness's; the four this test
+  // was written with now run into the Motu course's street features before reaching a wall).
+  const walls=PERIMETER_APPROACHES;
   const shoes=['left','right'].flatMap(side=>['shoe','sole','shoe-foxing'].map(part=>p.riderG.getObjectByName(`${part}-${side}`)));
   const heads=[];p.headM.traverse(n=>{if(!n.isMesh)return;for(let q=n;q&&q!==p.headM.parent;q=q.parent)if(!q.visible)return;heads.push(n);});
   let cases=0,frames=0,vertices=0,heldFrames=0,minShorts=Infinity,minShoe=Infinity,minHead=Infinity,minHip=Infinity,minWaist=Infinity,maxKnee=0,maxFoot=0,maxHand=0,maxSpineStep=0,maxWaistStep=0;const errors=[];
