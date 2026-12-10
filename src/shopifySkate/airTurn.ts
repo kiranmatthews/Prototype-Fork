@@ -342,6 +342,22 @@ export class AirTurn {
         return;
       }
       if (airborne && (this.stage === 'turning' || this.stage === 'returning' || this.spine.steering)) {
+        const releasing = input.jumpPressed || input.jumpReleased;
+        const spinPressed = !releasing && Math.abs(input.moveX) > SPIN &&
+          (p.sideOnSpinLatch === 0 || Math.sign(input.moveX) !== p.sideOnSpinLatch);
+        const spinning = p.grabSpinAngle !== 0 || spinPressed;
+        if (spinning && !this.spine.steering) {
+          const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z;
+          const h = Math.hypot(vx, vz) > 1.5 * dt ? {x: vx, z: vz} : (this.spine.heading ?? p.axisF);
+          const baseYaw = Math.hypot(h.x, h.z) > 1e-6 ? wrap(Math.atan2(h.x, h.z) - Math.PI) : p.visualYaw;
+          const carry = wrap(p.visualYaw - baseYaw);
+          this.flipped = false;
+          p.visualYaw = baseYaw;
+          p.grabSpinAngle += carry;
+          this.stage = 'done';
+          if ('airTurnLead' in p) p.airTurnLead = 0;
+          return;
+        }
         if (this.stage !== 'returning' || this.aim !== 'travel') { this.flipped = false; this.aim = 'travel'; this.stage = 'returning'; }
         if (!this.began) this.sign = 0;
         this.grounded = 0;

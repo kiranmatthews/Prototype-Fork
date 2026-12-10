@@ -223,7 +223,7 @@ await run('attitude',base+'skate/?webgl=true&player=boneman&level=beach',async(p
 await run('landings',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.landings=await checkShopifyLandings(page);
- console.log('Grabs and spins held into a vert landing come back under him, and he lands a big drop on foot',JSON.stringify(report.landings));
+ console.log('Grabs and spins held into touchdown bail honestly on flat ollies and vert airs, while a big drop on foot still lands',JSON.stringify(report.landings));
 });
 
 await run('slideback',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{

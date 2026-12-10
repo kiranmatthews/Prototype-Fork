@@ -17300,3 +17300,18 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - `checkShopifyRider` (`lean: [+0.215, +0.010, -0.331]`, `crouch: 0.242 m`, `plant: 0.0036 m`) and `checkShopifyStopTransitions` (86/86 permutations pass: `minHipsY: 0.751`, `maxBPos: 0.130`, `maxBQ: 0.237`, `maxHipP: 0.105`, `maxFoot: 0.147`, `maxLeg: 0.785`): pass.
   - Main-game regressions: `node tools/test-skate-life.mjs` (30/60/120 Hz: `carve` leans `[0.687, -0.685]`, hip crouch drop `[0.099 m, 0.169 m]`, max head step `0.034 m < 0.06 m`), `node tools/test-skate-stance-continuity.mjs` (3,640 frames across 30/60/120 Hz & both stances/decks, `maxFootError: 0`), `node tools/test-skate-gameplay-motion.mjs` (26/218 clips unchanged): all pass.
   - `npm run build` (`tsc --noEmit` + `vite build`) and `npm run check:release` pass cleanly after merging `909e49a7`.
+
+### 2026-12-10 — Shopify Skate BoneMan ollie rotation spin-bail cleanup & regression coverage
+
+- **Brief.** User reported that Shopify Skate ollie rotations with BoneMan selected still seemed to have inherited a landing rotation-stop that prevents bails.
+- **Elapsed time.** ~33 minutes prompt-to-validated packaged build (`06:08–06:41 UTC`).
+- **Root cause & state found.**
+  - `src/shopifySkate/landingAssist.ts` (`settleBoardLanding`) zeroed `input.moveX` and released `input.grabHeld` whenever estimated time-to-land fell below `0.25 s`—covering the entire `~0.17 s` descent of every flat ollie so rotation stopped cold and snapped onto 180° instead of bailing.
+  - That call had been live on `cb66d58a` until `06:05:34 UTC` (2 minutes before the report) and remained in older local checkouts; `27c5ebb7` (merging `4fe4d6e8`) removed the call from `src/shopifySkate/native.ts` but left dead `src/shopifySkate/landingAssist.ts` in place, left `checkShopifyLandings` and `checkShopifyAirTurn` failing on `main` (still asserting auto-released grabs/spins), had no flat/drop ollie spin-bail regression coverage, and left `AirTurn`'s off-coping `!air && airborne` return path without a manual-spin handoff guard.
+- **Changes.**
+  - Deleted `src/shopifySkate/landingAssist.ts`.
+  - `src/shopifySkate/airTurn.ts`: when leaving a vert wall into non-vert airborne flight (`!air && airborne` outside a spine transfer), fold any partial `AirTurn` heading into `grabSpinAngle` and release `AirTurn` (`stage = 'done'`) as soon as manual spin input starts, matching vert-air handoff.
+  - `tools/shopify-transfer-browser-checks.mjs`, `tools/test-shopify-browser.mjs`: updated `checkShopifyAirTurn` (grab released in time before touchdown; manual spins release `AirTurn` cleanly) and expanded `checkShopifyLandings` to verify zero stopped-spin ticks (`zeroSpinTicks === 0`) and honest bails across flat ollie right/left spins, 4 m drop ollie spin, flat ollie grab+spin, clean released flat ollie spin, vert held grab, vert held spin, and 18 m on-foot drop.
+- **Verification.**
+  - `npm run build` (`tsc --noEmit` + `vite build`) and `npm run check:release` (`3716 files, 996,389,963 / 1,000,000,000 bytes`): pass.
+  - Packaged `dist/` in Chrome at MAX/native (1280×800, `Codex/sol fork · build 12-10 06:34 UTC`): `checkShopifyLandings` (all 8 cases: `ollieSpinRight/Left` `266°` bail, `ollieDropSpin` `447°` bail, `ollieGrabSpin` `309°` bail, `ollieCleanSpin` `180°` clean, `vertGrab` bail, `vertSpin` `464°` bail, `0` stopped-spin ticks, 18 m foot drop clean), `checkShopifyAirTurn`, `checkShopifyAirAttitude` (5 off-end + ollie/launch/fall), `checkShopifyAngledAir` (16 runs), and real-keyboard flat ollie spin bail (`Space` + `KeyD`, `-266.4°`, `zeroSpinTicks: 0`, `bailed: true`): all pass with 0 console/page/HTTP errors.

@@ -217,9 +217,10 @@ export async function checkShopifySpineTransfer(page) {
 
 /** Through a vert air BoneMan turns half round, as Shopify's skater does, and
  * comes back down the wall facing down it: nothing relabels the landing, he
- * does not swing round on the wall after it, and he lands clean. A grab held
- * through the turn keeps it; a spin of the player's own takes it over; an air
- * drifting along the coping is left to the engine. */
+ * does not swing round on the wall after it, and he lands clean. A grab
+ * released in time keeps the turn; a spin of the player's own hands full
+ * rotation and landing judgment straight to Player; an air drifting along
+ * the coping turns smoothly along its landing parabola. */
 export async function checkShopifyAirTurn(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
@@ -242,12 +243,13 @@ export async function checkShopifyAirTurn(page) {
         if (air && !aired) { launchYaw = p.visualYaw; launchStance = p.stance; if (hold === 'grab') input.grabPressed = true; }
         if (air) aired++;
         if (aired && !landed) {
-          input.grabHeld = hold === 'grab';
+          // Release grab ~0.25 s before touchdown (> TUNING.grabRelease) so a properly timed grab lands clean.
+          input.grabHeld = hold === 'grab' && aired < 36;
           input.moveX = hold === 'spin' && aired > 10 && aired < 32 || hold === 'lateSpin' && aired > 30 && aired < 46 ? 1 : 0;
         }
         tick();
         if (aired && !p.grounded) { if (p.grabbing) grabbing++; spin = Math.max(spin, Math.abs(p.grabSpinAngle)); }
-        if (aired && !p.grounded) last = {yaw: p.visualYaw, turned: n.airTurn.angle, stance: p.stance,
+        if (aired && !p.grounded) last = {yaw: p.visualYaw, turned: n.airTurn.angle, active: n.airTurn.active, stance: p.stance,
           // facing down the wall: the drawn heading for travel into the bowl
           off: Math.abs(Math.atan2(Math.sin(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI), Math.cos(p.visualYaw - Math.atan2(p.vertNormal.x, p.vertNormal.z) + Math.PI)))};
         if (aired && p.grounded && !landed) landed = {yaw: p.visualYaw, stance: p.stance, bail: p.isBailing};
@@ -258,8 +260,9 @@ export async function checkShopifyAirTurn(page) {
       for (let i = 0; i < 10; i++) tick();
       after = {drift: Math.abs(Math.atan2(Math.sin(p.visualYaw - settled), Math.cos(p.visualYaw - settled)))};
       for (let i = 0; i < 20; i++) tick();
-      return {turns: n.airTurn.count - count, turnedBeforeLanding: +(last?.turned ?? 0).toFixed(2), offDownWall: last ? +last.off.toFixed(2) : null,
-        stanceKept: landed ? landed.stance === launchStance : null, settleAfter: +after.drift.toFixed(3), grabbing, spin: +spin.toFixed(2),
+      return {turns: n.airTurn.count - count, turnedBeforeLanding: +(last?.turned ?? 0).toFixed(2), activeAtLand: Boolean(last?.active),
+        offDownWall: last ? +last.off.toFixed(2) : null, stanceKept: landed ? landed.stance === launchStance : null,
+        settleAfter: +after.drift.toFixed(3), grabbing, spin: +spin.toFixed(2),
         landed, bail: p.isBailing, board: n.boarding};
     };
     return {plain: vert('none'), grab: vert('grab'), spin: vert('spin'), lateSpin: vert('lateSpin'), drift: vert('none', 15)};
@@ -273,13 +276,12 @@ export async function checkShopifyAirTurn(page) {
   }
   assert.ok(runs.plain.grabbing === 0, 'plain vert air triggers zero automatic grabs: ' + text);
   assert.ok(runs.grab.grabbing > 10, 'the grab he asks for is his through the turned air: ' + text);
-  assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && runs.spin.turnedBeforeLanding < .05 && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail,
-    'a spin of his own takes the turn back out and lands as his own: ' + text);
-  // (the landing settle lets a late spin go a quarter second before touchdown, and it snaps back to none)
-  assert.ok(runs.lateSpin.turns === 1 && runs.lateSpin.spin > .5 && runs.lateSpin.landed && !runs.lateSpin.landed.bail && !runs.lateSpin.bail &&
-    runs.lateSpin.offDownWall < .1 && runs.lateSpin.stanceKept && runs.lateSpin.settleAfter < .1,
-    'a spin of his own made late in the air lands as his own, facing down the wall, with no swing after: ' + text);
-  assert.ok(runs.spin.settleAfter < .1 && runs.spin.stanceKept, 'a half turn of his own lands him riding on, with no swing after: ' + text);
+  assert.ok(runs.spin.turns === 1 && runs.spin.spin > 1 && !runs.spin.activeAtLand && runs.spin.landed && !runs.spin.landed.bail && !runs.spin.bail &&
+    runs.spin.settleAfter < .1,
+    'a manual spin releases AirTurn and lands cleanly as his own rotation: ' + text);
+  assert.ok(runs.lateSpin.turns === 1 && runs.lateSpin.spin > .5 && !runs.lateSpin.activeAtLand && runs.lateSpin.landed && !runs.lateSpin.landed.bail && !runs.lateSpin.bail &&
+    runs.lateSpin.settleAfter < .1,
+    'a late manual spin released in time hands off cleanly without swinging after landing: ' + text);
   assert.ok(runs.drift.turns === 1 && runs.drift.turnedBeforeLanding > .15 && runs.drift.landed && !runs.drift.bail && runs.drift.settleAfter < .15,
     'an angled carve drifting along the coping still turns smoothly along its landing parabola: ' + text);
   return runs;
@@ -508,31 +510,79 @@ export async function checkShopifyAirAttitude(page) {
   return runs;
 }
 
-/** Coming back down from vert with a grab or a spin still held, the board
- * comes back under him; and on foot he lands a drop of 18 m. */
+/** Held spins and grabs never auto-release or stop rotating before touchdown on
+ * either street ollies or vert airs: landing off-axis or mid-grab bails honestly,
+ * releasing in time lands clean, and on foot BoneMan still lands an 18 m drop. */
 export async function checkShopifyLandings(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
   const runs = await page.evaluate(Q => {
-    const {n, p, R, K, input, tick, ride} = window.__rig;
+    const {n, p, K, input, tick, ride} = window.__rig;
     const vert = hold => {
       const foot = [Q.foot[0] - 4 * Q.heading[0], Q.foot[1], Q.foot[2] - 4 * Q.heading[2]];
       ride(foot, Q.heading, 15);
-      let aired = false, landed = null, grabbed = false, spun = 0;
+      let aired = 0, landed = null, grabbed = false, spun = 0, zeroSpinTicks = 0;
       for (let i = 0; i < 400; i++) {
         const air = p.vertAir && !p.grounded;
-        if (air && !aired) { aired = true; if (hold.includes('grab')) input.grabPressed = true; }
-        // The player keeps holding through the landing.
+        if (air && !aired) { if (hold.includes('grab')) input.grabPressed = true; }
+        if (air) aired++;
+        // Keep holding through the landing: nothing may cancel the grab or zero moveX before touchdown.
         if (aired && !landed) { input.grabHeld = hold.includes('grab'); input.moveX = hold.includes('spin') ? 1 : 0; }
+        const preSpin = p.grabSpinAngle ?? 0;
         tick();
-        grabbed ||= p.grabbing; if (air) spun = Math.max(spun, Math.abs(p.grabSpinAngle ?? 0));
-        if (aired && p.grounded && !landed) landed = {bail: p.isBailing};
+        grabbed ||= p.grabbing;
+        if (aired && !p.grounded && !p.isBailing) {
+          const cur = p.grabSpinAngle ?? 0;
+          spun = Math.max(spun, Math.abs(cur));
+          if (hold.includes('spin') && aired > 1 && Math.abs(cur - preSpin) < .05) zeroSpinTicks++;
+        }
+        if (aired && (p.grounded || p.isBailing) && !landed) landed = {bail: p.isBailing};
         if (landed) break;
       }
       Object.assign(input, {grabHeld: false, moveX: 0}); for (let i = 0; i < 20; i++) tick();
-      return {aired, grabbed, spun: Math.round(spun * 180 / Math.PI), landed, bail: p.isBailing};
+      return {aired: aired > 0, grabbed, spun: Math.round(spun * 180 / Math.PI), zeroSpinTicks, landed, bail: p.isBailing};
     };
-    const result = {grab: vert('grab'), spin: vert('spin')};
+    const ollie = ({charge = 12, spinX = 1, grab = false, releaseAt = 999, extraDrop = 0}) => {
+      ride([125.324, 7.05, 14.6], [-Math.sin(67.5 * Math.PI / 180), 0, -Math.cos(67.5 * Math.PI / 180)], 9);
+      for (let i = 0; i < charge; i++) {
+        input.jumpPressed = i === 0; input.jumpHeld = true; input.jumpReleased = false;
+        input.moveX = 0; input.moveY = 1; input.grabHeld = false;
+        tick();
+      }
+      input.jumpPressed = false; input.jumpHeld = false; input.jumpReleased = true;
+      input.moveX = spinX; input.moveY = 0;
+      if (grab) { input.grabPressed = true; input.grabHeld = true; }
+      tick();
+      if (extraDrop > 0) { p.pos.y += extraDrop * K; p.prevPos.y = p.pos.y; }
+      let aired = 0, landed = null, grabbed = false, spun = 0, zeroSpinTicks = 0;
+      for (let t = 1; t <= 160; t++) {
+        const holding = t < releaseAt;
+        input.jumpPressed = input.jumpHeld = input.jumpReleased = false;
+        input.moveX = holding ? spinX : 0; input.moveY = 0;
+        input.grabHeld = grab && holding;
+        const preSpin = p.grabSpinAngle ?? 0;
+        tick();
+        grabbed ||= p.grabbing;
+        if (!p.grounded && !p.isBailing) {
+          aired++;
+          const cur = p.grabSpinAngle ?? 0;
+          spun = Math.max(spun, Math.abs(cur));
+          if (holding && Math.abs(spinX) > .3 && Math.abs(cur - preSpin) < .05) zeroSpinTicks++;
+        }
+        if (aired > 0 && (p.grounded || p.isBailing)) { landed = {bail: p.isBailing}; break; }
+      }
+      Object.assign(input, {grabHeld: false, moveX: 0, moveY: 0}); for (let i = 0; i < 20; i++) tick();
+      return {aired, grabbed, spun: Math.round(spun * 180 / Math.PI), zeroSpinTicks, landed, bail: p.isBailing};
+    };
+    const result = {
+      ollieSpinRight: ollie({charge: 12, spinX: 1}),
+      ollieSpinLeft: ollie({charge: 12, spinX: -1}),
+      ollieDropSpin: ollie({charge: 24, spinX: 1, extraDrop: 4}),
+      ollieGrabSpin: ollie({charge: 24, spinX: 1, grab: true}),
+      ollieCleanSpin: ollie({charge: 24, spinX: 1, releaseAt: 14}),
+      vertGrab: vert('grab'),
+      vertSpin: vert('spin'),
+    };
     // On foot, from 18 m above the plaza.
     sim.teleported({x: 125.324, y: 7.05 + window.__rig.host.bodyOffset, z: 14.6, yawDeg: 67.5}); n.frame(input, 0); for (let i = 0; i < 30; i++) tick();
     p.pos.y += 18 * K; p.prevPos.copy(p.pos); p.grounded = false; p.state = 'air'; p.vVel = 0; p.airGrav = 'foot'; p.airFromSkate = false; p.resetRenderInterpolation();
@@ -543,8 +593,21 @@ export async function checkShopifyLandings(page) {
     return result;
   }, QUARTER);
   const text = JSON.stringify(runs);
-  assert.ok(runs.grab.aired && runs.grab.grabbed && runs.grab.landed && !runs.grab.bail, 'a grab held into a vert landing lets go in time: ' + text);
-  assert.ok(runs.spin.aired && runs.spin.spun >= 180 && runs.spin.landed && !runs.spin.bail, 'a spin held into a vert landing settles onto his line: ' + text);
+  for (const name of ['ollieSpinRight', 'ollieSpinLeft']) {
+    const r = runs[name];
+    assert.ok(r.aired >= 20 && r.zeroSpinTicks === 0 && r.spun >= 230 && r.landed && r.bail,
+      `${name}: holding spin through an off-axis flat ollie keeps rotating to touchdown and bails honestly: ${text}`);
+  }
+  assert.ok(runs.ollieDropSpin.aired >= 35 && runs.ollieDropSpin.zeroSpinTicks === 0 && runs.ollieDropSpin.spun >= 360 && runs.ollieDropSpin.landed && runs.ollieDropSpin.bail,
+    'holding spin through an off-axis drop ollie keeps rotating and bails honestly: ' + text);
+  assert.ok(runs.ollieGrabSpin.grabbed && runs.ollieGrabSpin.zeroSpinTicks === 0 && runs.ollieGrabSpin.landed && runs.ollieGrabSpin.bail,
+    'holding grab+spin into a flat ollie touchdown keeps both active and bails honestly: ' + text);
+  assert.ok(runs.ollieCleanSpin.aired >= 20 && runs.ollieCleanSpin.spun >= 140 && runs.ollieCleanSpin.landed && !runs.ollieCleanSpin.bail,
+    'releasing a flat ollie spin in time snaps onto 180 and lands clean: ' + text);
+  assert.ok(runs.vertGrab.aired && runs.vertGrab.grabbed && runs.vertGrab.landed && runs.vertGrab.bail,
+    'a grab held into a vert landing bails honestly without auto-release: ' + text);
+  assert.ok(runs.vertSpin.aired && runs.vertSpin.zeroSpinTicks === 0 && runs.vertSpin.spun >= 180 && runs.vertSpin.landed && runs.vertSpin.bail,
+    'a spin held off-axis into a vert landing keeps rotating and bails honestly: ' + text);
   assert.ok(runs.drop.landed && !runs.drop.bail, 'on foot he lands a drop of 18 m: ' + text);
   return runs;
 }
