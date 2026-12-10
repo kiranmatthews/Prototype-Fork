@@ -255,7 +255,7 @@ const BEARS = { clamber: [0.45, 0.57], grab: [0.21, 0.76] };
 // (...and when the foot he stepped off onto has his weight: from a moment after it is down until his hand is on the top.)
 const PLANTED = { after: 0.035, plant: 0.27, past: 0.02 };
 const LENGTHS = ['deform.torso.length', 'deform.leg.upper.left.length', 'deform.leg.lower.left.length', 'deform.leg.upper.right.length', 'deform.leg.lower.right.length'];
-await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
+await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
   p.competitionMode = false; p.endlessDeaths = true;
   const dt = CONST.fixedStep, V3 = THREE.Vector3;
   const joints = p.animationRig.jointsById;
@@ -264,14 +264,18 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
   const BODY = [['hips', .06], ['chest', .06], ['head', .06], ['kneeLeft', .06], ['kneeRight', .06], ['elbowLeft', .06], ['elbowRight', .06],
     ['socket-foot-left', 0], ['socket-foot-right', 0], ['socket-heel-left', 0], ['socket-heel-right', 0], ['toeLeft', 0], ['toeRight', 0],
     ['socket-toe-left', 0], ['socket-toe-right', 0], ['socket-grip-left', 0], ['socket-grip-right', 0]];
-  // (...and of the deck, in its own frame: its nose and tail, its wheels, and along its plank)
-  const DECK = [['nose', 0, .2, .99], ['tail', 0, .2, -.99], ['front left wheel', -.2, 0, .62], ['front right wheel', .2, 0, .62], ['back left wheel', -.2, 0, -.62], ['back right wheel', .2, 0, -.62],
-    ['middle', 0, .05, 0], ['front', 0, .08, .5], ['back', 0, .08, -.5]];
+  // (...and of the deck, in its own frame, at the size the board is built at: its nose and tail, its wheels, and along its plank)
+  const { skateboardSettings } = await server.ssrLoadModule('/src/skateboard/settings.ts');
+  const board = skateboardSettings.value, size = board.overallScale;
+  const DECK_HALF = Math.max(board.deckNoseLength, board.deckTailLength) * size, DECK_WIDE = board.deckHalfWidth * size, DECK_TOP = board.boardToGroundDistance * size, DECK_THICK = board.deckThickness * size;
+  const TRUCK = Math.max(Math.abs(board.frontTruckLocalZ), Math.abs(board.rearTruckLocalZ)) * size, TRACK = board.wheelTrackHalfWidth * size;
+  const DECK = [['nose', 0, DECK_TOP - DECK_THICK, DECK_HALF], ['tail', 0, DECK_TOP - DECK_THICK, -DECK_HALF], ['front left wheel', -TRACK, 0, TRUCK], ['front right wheel', TRACK, 0, TRUCK], ['back left wheel', -TRACK, 0, -TRUCK], ['back right wheel', TRACK, 0, -TRUCK],
+    ['middle', 0, .05 * size, 0], ['front', 0, .08 * size, DECK_HALF / 2], ['back', 0, .08 * size, -DECK_HALF / 2]];
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
   // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
   // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
   for (const [label, name, speed, ollie, flip, late] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
-    ['ledge grab popped at the wall', 'high', 10, [18, 4], undefined, true]]) {
+    ['ledge grab popped at the wall', 'high', 10, [20, 4], undefined, true]]) {
     const x = laneX(name), top = FLOOR + laneTop(name);
     // (6 m of ordinary riding first: what he is drawn as when it begins is the ride's own picture)
     const z0 = FACE_Z + (ollie ? ollie[1] + 0.56 : 3.2) + 6;
@@ -282,7 +286,8 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
     const inSolid = (q, r) => { const inside = FACE_Z - q.z; return inside > 0 ? Math.min(top - (q.y - r), inside + r) : FLOOR - (q.y - r); };
     let f0 = -1, kind = '', seen = false, frames = 0, offBoard = 0, before = null, rode = NaN, riding = NaN;
     const worst = { body: -Infinity, bodyAt: '', deck: -Infinity, deckAt: '', hand: -Infinity, bearing: 0, plant: Infinity, held: -Infinity, holding: 0, jump: 0, jumpAt: '', sole: 0, soled: 0,
-      rolled: 0, rolling: 0, slid: 0, planted: 0, tucked: Infinity, squashed: Infinity, shortened: Infinity };
+      rolled: 0, rolling: 0, slid: 0, planted: 0, tucked: Infinity, squashed: Infinity, shortened: Infinity, dipped: 0 };
+    let deckWas = 0;
     const hips = [];
     for (let i = 0; i < 500; i++) {
       if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
@@ -303,9 +308,11 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
       for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
       const M = p.boardG.matrixWorld, inverse = new THREE.Matrix4().copy(M).invert();
-      for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck && !(late && frames <= 2)) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q; }
+      for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck && !(late && frames <= 2)) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q;
+        // (taken up from where the ride had it, its middle only goes up on its way to his hand)
+        if (part === 'middle' && b && frames <= 6) { if (frames > 1) worst.dipped = Math.max(worst.dipped, deckWas - q.y); deckWas = q.y; } }
       const lengths = LENGTHS.map(control => p.playerAnimationBridge.deformationValue(control));
-      const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - .234), Math.max(0, Math.abs(q.x) - .2376), Math.max(0, Math.abs(q.z) - .99)); };
+      const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - DECK_TOP), Math.max(0, Math.abs(q.x) - DECK_WIDE), Math.max(0, Math.abs(q.z) - DECK_HALF)); };
       // His hands: the left on the top while it bears on it, the right on the deck while it carries it.
       if (b) {
         // Rolling in he is on the deck yet, at his legs' own lengths or near them; and the foot he steps off onto stays where it comes down.
@@ -318,7 +325,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
         if (b.plant) worst.plant = Math.min(worst.plant, points['socket-foot-left'].distanceTo(b.plant));
         if (b.t >= b.off + 0.1 && b.t <= b.seconds - 0.18) {
           const q = points['socket-grip-right'].clone().applyMatrix4(inverse);
-          worst.held = Math.max(worst.held, box(q, -.2376, .2376, .204, .234, -.99, .99)); worst.holding++;
+          worst.held = Math.max(worst.held, box(q, -DECK_WIDE, DECK_WIDE, DECK_TOP - DECK_THICK, DECK_TOP, -DECK_HALF, DECK_HALF)); worst.holding++;
         }
       } else {
         // ...and his feet on it once it is back under them.
@@ -349,6 +356,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
     assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
     assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
     assert.ok(worst.jump < 0.75, `${label}: a part of him is somewhere else from one frame to the next (${worst.jump.toFixed(3)} m: ${worst.jumpAt})`);
+    if (late) assert.ok(worst.dipped < 0.03, `${label}: the deck is thrown up the face as he takes it up, and comes back down (${worst.dipped.toFixed(3)} m)`);
     // Its weight.
     const during = hips.filter(h => h.t < Infinity), after = hips.filter(h => h.t === Infinity);
     const crest = Math.max(...during.map(h => h.y)) - top;
@@ -359,7 +367,8 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
     const sink = ollie ? NaN : FLOOR + rode - lowest.y, lowAt = lowest.t / during[during.length - 1].t;
     if (!ollie) assert.ok(sink > 0.15 && lowAt > 0.15 && lowAt < 0.4, `${label}: he does not sink onto the foot he steps off onto (${sink.toFixed(2)} m under where he rode, ${lowAt.toFixed(2)} of the way through)`);
     assert.ok(crest > 0.85, `${label}: his pelvis does not go well over the top (${crest.toFixed(2)} m over it)`);
-    assert.ok(rode - give > 0.1 && rebound - give > 0.1, `${label}: the landing does not give and come back up (down ${(rode - give).toFixed(2)} m under where he rode, back up ${(rebound - give).toFixed(2)} m)`);
+    // (popped at the wall he was crouched over a held X as it began: where he rode then is not his riding height)
+    assert.ok((late || rode - give > 0.1) && rebound - give > 0.1, `${label}: the landing does not give and come back up (down ${(rode - give).toFixed(2)} m under where he rode, back up ${(rebound - give).toFixed(2)} m)`);
     // No part of his pelvis's way up is a lurch: it never goes further in a frame than a body can.
     let lurch = 0;
     for (let k = 1; k < during.length; k++) lurch = Math.max(lurch, Math.abs(during[k].y - during[k - 1].y));

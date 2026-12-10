@@ -331,8 +331,16 @@ slid the planted foot.
 An ollie popped right at the wall takes the deck up with its nose already in the face: the ride draws it there
 as he rolls in. It is not thrown up the face for that. The lift it was owed as it was last drawn is given as it
 goes out from under his feet (the first half of its 0.12 s to his hand), and by then its nose has been popped
-up out of the face, two frames. Given at once, that lift put the deck 0.6 m up the face for one frame and
-brought it back down.
+up out of the face, two or three frames. Given at once, that lift put the deck up the face for one frame and
+brought it back down: 0.6 m with the board at full size. The deck's reach is the board's own
+(`skateboardSettings`), so at 0.74 of that size its nose is less far into the face and the throw is smaller;
+the check holds the deck's middle to coming back down no more than 0.03 m over the move's first six frames, and
+reads 0.08 m without this.
+
+Popped there he is hardly off the ground either. Met in the air he is off the deck from the move's first frame,
+his legs hanging as long as they are, so the ground he left is kept under his feet from that frame. (From the
+ground it is kept under them once he has stepped off the deck: until then they are on it.) With the board at
+0.74 the deck rides lower, and without this his toes were 0.13 m under the ground for that frame.
 
 Met in the middle of a trick, the move has all of him from its first frame. A deck mid-flip is caught in his
 hand, and the spin a flip is begun with (or one he was in on the ground) ends there: left running, it turned
@@ -370,7 +378,9 @@ wall's or the hang's.
   ground, the left hand on its hold and the deck in the right, feet on the deck
   rolling in and the planted foot still, the sink, the crest and the landing's
   give and rebound, its squash the move's own, and no part of him further in a
-  frame than a body moves.
+  frame than a body moves. The deck's measures are read from the board's
+  settings, at whatever size it is; popped at the wall, the deck is not thrown
+  up the face and brought back down.
 - `tools/test-skate-contacts.mjs`: 13,382 contact/trick frames; 1.99 mm maximum
   sole and 1.00 mm palm error in the fixture. 552 of them are settled poses
   (air, ride, charge, manual and every grab, in both stances) turned on the

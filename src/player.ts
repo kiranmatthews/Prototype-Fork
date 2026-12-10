@@ -22042,7 +22042,10 @@ export class Player {
     // No foot is in the ledge: a sole, a heel or a toe the pose has under its top and inside its face is brought up
     // and out of it, the short way; nor is one through the ground he left, nor in the deck while it is flat under him.
     const guard = (which: 'Left' | 'Right', socket: THREE.Object3D, heelAt: THREE.Object3D, toe: THREE.Object3D): void => {
-      if (clear > 0.002) {
+      // (Met in the air he is off the deck from the first frame, and the ground he left is under his feet from that
+      // frame: popped at the wall he is hardly off it, and his legs hang as long as they are.)
+      const grounding = b.grounded ? clear : 1;
+      if (grounding > 0.002) {
         socket.getWorldPosition(sole);
         let moved = 0, lift = 0;
         for (let i = 0; i < 3; i++) {
@@ -22053,8 +22056,8 @@ export class Player {
         }
         // (As much of the way as it is asked, in a line: a leg solved part of the way to a place swings its knee
         // part of the way round to it, and the foot it had planted slid a hand's width for a frame.)
-        if (moved > 0) { const share = moved * clear * Math.min(1, moved / 0.04); sole.y += share * 1.3; sole.x += b.nx * share; sole.z += b.nz * share; reachTo(which, 'leg', sole, 1); }
-        else if (lift > 0) { sole.y += lift * clear * Math.min(1, lift / 0.04); reachTo(which, 'leg', sole, 1); }
+        if (moved > 0) { if (clear > 0.002) { const share = moved * clear * Math.min(1, moved / 0.04); sole.y += share * 1.3; sole.x += b.nx * share; sole.z += b.nz * share; reachTo(which, 'leg', sole, 1); } }
+        else if (lift > 0) { sole.y += lift * grounding * Math.min(1, lift / 0.04); reachTo(which, 'leg', sole, 1); }
       }
       if (deckUnder > 0.002) {
         socket.getWorldPosition(sole);
