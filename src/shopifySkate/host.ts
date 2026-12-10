@@ -20,7 +20,7 @@ export interface ShopifyHost {
   renderTypes: Record<string, any>;
   material(source: any, wind: boolean): any;
   stepRails(dt: number): void;
-  /** The sea's height (park metres) over a point in the simulation's own x and z, or null. */
+  /** The sea's height (park metres) over a point in its colliders' own x and z (the scene's), or null. */
   sea?(x: number, z: number): number | null;
 }
 

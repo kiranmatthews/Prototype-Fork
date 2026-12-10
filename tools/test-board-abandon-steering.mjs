@@ -3,7 +3,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 const data={v:1,name:'Board abandon steering',spawn:[0,.05,0],killY:-40,
   components:[{t:'platform',p:[0,-.5,0],s:[200,1,200]},{t:'gate',p:[0,0,-90]}]};
-await withSkateRuntime(async({player:p,level,CONST,TUNING})=>{
+await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
   const original=TUNING.boardAbandonSteering,dt=CONST.fixedStep;
   const run=(strength,{vert=false,moveX=1,moveY=0}={})=>{
     TUNING.boardAbandonSteering=strength;p.competitionMode=false;p.enterLevel('board-abandon-steering');p.respawn(level,true);
@@ -86,22 +86,31 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING})=>{
         'pullback must shorten the net forward jump from the recorded approach speed');
     }
     {
-      // Parks and competitions keep the rider on the board: the same second
-      // release is an ordinary skate input there.
-      level.skatepark = true;
-      p.competitionMode = false;
-      p.enterLevel('board-abandon-steering');
-      p.respawn(level, true);
-      p.pos.set(0, 30, 0);
-      p.prevPos.copy(p.pos);
-      Object.assign(p, { state: 'air', grounded: false, groundHit: null, speed: 23,
-        freeSkate: true, airFromSkate: true, airGrav: 'board', boardOllieAir: true, airMomentum: true });
-      p.axisF.set(0, 0, -1);
-      p.axisL.set(p.axisF.z, 0, -p.axisF.x);
-      for (let i = 0; i < 14; i++) p.step(dt, makeInput({ moveY: -1, jumpPressed: i === 0, jumpHeld: true }), level);
-      p.step(dt, makeInput({ moveY: -1, jumpReleased: true }), level);
-      assert.ok(p.freeSkate && !p.boardAbandonActive && !p.looseBoard,
-        'a park keeps the rider on the board through a second release');
+      // A park lets him abandon ship as any course does. A judged competition
+      // run keeps him on the board, and so does a take recorded before parks
+      // let him off it: the same second release is an ordinary skate input there.
+      const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+      const secondRelease = (competition, legacy) => {
+        setLegacyBoardRulesReplay(legacy);
+        try {
+          level.skatepark = true;
+          p.competitionMode = competition;
+          p.enterLevel('board-abandon-steering');
+          p.respawn(level, true);
+          p.pos.set(0, 30, 0);
+          p.prevPos.copy(p.pos);
+          Object.assign(p, { state: 'air', grounded: false, groundHit: null, speed: 23,
+            freeSkate: true, airFromSkate: true, airGrav: 'board', boardOllieAir: true, airMomentum: true });
+          p.axisF.set(0, 0, -1);
+          p.axisL.set(p.axisF.z, 0, -p.axisF.x);
+          for (let i = 0; i < 14; i++) p.step(dt, makeInput({ moveY: -1, jumpPressed: i === 0, jumpHeld: true }), level);
+          p.step(dt, makeInput({ moveY: -1, jumpReleased: true }), level);
+          return p.freeSkate && !p.boardAbandonActive && !p.looseBoard;
+        } finally { setLegacyBoardRulesReplay(false); p.competitionMode = false; }
+      };
+      assert.equal(secondRelease(false, false), false, 'a park did not let the rider abandon ship');
+      assert.equal(secondRelease(true, false), true, 'a competition run keeps the rider on the board through a second release');
+      assert.equal(secondRelease(false, true), true, 'an older take keeps the rider on the board through a second release');
     }
     level.skatepark = false;
     run(100);const heading=p.axisF.clone();TUNING.boardAbandonSteering=0;

@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+import type {Level} from './level';
+import {adoptPackedPark, loadPackedPark} from './shopifyParkCollision';
+import {loadShopifyParkVisual, type ShopifyParkVisual} from './shopifyParkVisual';
+
+/** The parks of the archived Shopify skate build a level can be built from (`shopifyPark` in its data). */
+export const SHOPIFY_PARKS: ReadonlySet<string> = new Set(['beach']);
+
+/** A level's Shopify park: that build's own ground, rails and copings (shopifyParkCollision.ts) under its own
+ * picture (shopifyParkVisual.ts), with none of its goals, characters, menus or music. Both arrive after the
+ * level is built: until then the level has no ground, and `pending` holds its rider where he is. */
+export class ShopifyParkLevel {
+  readonly ready: Promise<void>;
+  /** The park has not been handed to the level yet. */
+  pending = true;
+  /** Why it never will be, where loading failed. */
+  failed: string | null = null;
+  /** Where a rider starts in it, and the way he faces: the archive's own start. */
+  spawn: THREE.Vector3 | null = null;
+  heading: THREE.Vector3 | null = null;
+  private visual: ShopifyParkVisual | null = null;
+  private solids: THREE.Mesh[] = [];
+  private arrived = false;
+  private disposed = false;
+  diagnostics: {colliders: number; faces: number; rails: number; drawn: number; triangles: number} | null = null;
+
+  constructor(private readonly level: Level, private readonly root: THREE.Object3D, readonly name: string) {
+    this.ready = this.load().catch(error => {
+      this.failed = error instanceof Error ? error.message : String(error);
+      console.warn(`Shopify park "${name}" could not be loaded: ${this.failed}`);
+    }).finally(() => { this.pending = false; });
+  }
+
+  private async load(): Promise<void> {
+    const base = import.meta.env.BASE_URL;
+    // The ground matters more than its picture: a park whose picture cannot be had is still ridden.
+    const [ground, picture] = await Promise.allSettled([loadPackedPark(`${base}shopify-park/${this.name}.park.gz`), loadShopifyParkVisual(this.name)]);
+    const visual = picture.status === 'fulfilled' ? picture.value : null;
+    if (this.disposed || ground.status === 'rejected') {
+      visual?.dispose();
+      if (ground.status === 'rejected') throw ground.reason;
+      return;
+    }
+    const adopted = adoptPackedPark(this.level, ground.value);
+    this.solids = adopted.solids;
+    this.level.parkRideSources = {copings: adopted.copings, sea: adopted.sea};
+    this.level.parkRevision++;
+    this.spawn = adopted.spawn; this.heading = adopted.heading;
+    if (visual) { this.visual = visual; this.root.add(visual.root); }
+    else console.warn(`Shopify park "${this.name}" has no picture: ${picture.status === 'rejected' ? picture.reason : ''}`);
+    this.diagnostics = {colliders: adopted.colliders, faces: adopted.faces, rails: adopted.rails,
+      drawn: visual?.drawn ?? 0, triangles: visual?.triangles ?? 0};
+    this.arrived = true;
+  }
+
+  /** True once, when the park has just been handed over: the level's rider is put at its start then. */
+  consumeArrival(): boolean {
+    const arrived = this.arrived;
+    this.arrived = false;
+    return arrived;
+  }
+
+  update(dt: number): void { this.visual?.update(dt); }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const mesh of this.solids) mesh.geometry.dispose();
+    this.solids = [];
+    this.visual?.root.removeFromParent();
+    this.visual?.dispose();
+    this.visual = null;
+  }
+}

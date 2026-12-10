@@ -29,9 +29,9 @@ const RULED = [
 /** The rules among them that only a Shopify park's own geometry has a use for. */
 const PARK_ONLY: ReadonlySet<string> = new Set(['tryAdjacentSpineTransfer']);
 
-/** The rails that stand free in each Shopify park, found once: finding them
- * teaches the level's rails and their colliders to yield to the rider. */
-const freeRails = new WeakMap<Level, Rail[]>();
+/** The rails that stand free in each Shopify park, found once for each park the level is handed: finding
+ * them teaches the level's rails and their colliders to yield to the rider. */
+const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]}>();
 
 /** The board rules BoneMan learned in Shopify's skate park, for every level.
  *
@@ -60,6 +60,8 @@ export class BoardRideRules {
   readonly clamber: BoxClambers;
   private readonly grindFloor = CONST.grindMinSpeed;
   private level: Level | null = null;
+  /** The level's count of parks handed to it when it was last read (a park that arrives late is read again). */
+  private revision = 0;
   private snap = -1;
   /** This step is run under the rules, and in a Shopify park. */
   private on = false;
@@ -98,7 +100,7 @@ export class BoardRideRules {
   }
 
   private sources(): ParkRideSources | null {
-    return (this.level as {parkRideSources?: ParkRideSources} | null)?.parkRideSources ?? null;
+    return this.level?.parkRideSources ?? null;
   }
 
   /** Let go of everything under way: a new level, a respawn, a warp. */
@@ -108,15 +110,16 @@ export class BoardRideRules {
 
   private load(level: Level): void {
     this.level = level;
+    this.revision = level.parkRevision;
     this.park = level.parkSurfaces !== undefined;
     const sources = this.sources();
     this.spine.load(this.park ? sources?.copings ?? [] : [], level, sources?.sea ?? (() => null));
     let free = freeRails.get(level);
-    if (!free) {
-      free = this.park ? standRailsFree(level, level.rails, this.player) : [];
+    if (!free || free.revision !== level.parkRevision) {
+      free = {revision: level.parkRevision, rails: this.park ? standRailsFree(level, level.rails, this.player) : []};
       freeRails.set(level, free);
     }
-    this.railHops.load(free);
+    this.railHops.load(free.rails);
     this.restart();
   }
 
@@ -127,7 +130,7 @@ export class BoardRideRules {
   begin(input: Input, level: Level): void {
     const p = this.player as any;
     this.on = true;
-    if (level !== this.level) this.load(level);
+    if (level !== this.level || level.parkRevision !== this.revision) this.load(level);
     if (this.snap !== p.renderSnapVersion) { this.snap = p.renderSnapVersion; this.restart(); }
     this.stepping = true;
     if (this.park) this.spine.beforeStep(input);

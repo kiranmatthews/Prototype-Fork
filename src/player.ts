@@ -2472,6 +2472,16 @@ export class Player {
   /** The Shopify page wraps this player's step with its own copies of the board
    * rules, and reads the walker's stick frame itself, with its own camera. */
   hostRideRules = false;
+  private readonly grindSparkView = {tangent: new THREE.Vector3(), dir: 1};
+  /** The rail his board grinds this step, for the sparks it strikes: its line there and his way along
+   * it. Null off a rail, and on a rope, which strikes none. */
+  get grindSparkRail(): {tangent: THREE.Vector3; dir: number} | null {
+    const rail = this.grindRail;
+    if (this.state !== 'grind' || !rail || this.isBailing || this.runLevel?.isRopeRail(rail)) return null;
+    const view = this.grindSparkView;
+    view.tangent.copy(rail.tangentAt(this.grindT)); view.dir = this.grindDir;
+    return view;
+  }
   /** The board rules run round this player's own step, once a level has them. */
   private rideRules: BoardRideRules | null = null;
   /** What the park camera reads of those rules. */
@@ -5395,7 +5405,10 @@ export class Player {
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
     this.recoveryAnchor.copy(level.spawnPos);this.recoveryCandidate.copy(level.spawnPos);
-    this.recoveryHeading.set(0,0,-1);this.recoveryCandidateHeading.copy(this.recoveryHeading);this.recoverySampleTime=0;
+    this.recoveryHeading.set(0,0,-1);
+    // (a park's start faces the way its zone turns him, and so does a return to it)
+    if (level.parkCamera) this.recoveryHeading.set(-Math.sin(this.visualYaw),0,-Math.cos(this.visualYaw));
+    this.recoveryCandidateHeading.copy(this.recoveryHeading);this.recoverySampleTime=0;
     this.onRespawn();
   }
 
@@ -5919,8 +5932,14 @@ export class Player {
     this.greaseT = 0;
     const zn = level.zoneAt(this.pos.x, this.pos.z);
     this.setTravelDir(zn ? zn.dir : 'S');
+    const travelYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
+    // Under the park camera a travel zone is only the way he faces at the start. His frame on foot is the
+    // camera's (stick-up is screen-up whichever way it looks), never a turned stretch's swapped sticks.
+    if (level.parkCamera) { this.travelDir = 'S'; this.axisL.set(-this.axisF.z, 0, this.axisF.x); }
     // a camera lane owns the course frame: spawn facing straight down it
-    const lf0 = this.courseInputDirection(level);
+    // (a park has no lane, and its walker's frame is wherever the camera was last looking: he starts as
+    // its zone faces him, on the board or off it, and the camera comes round behind that)
+    const lf0 = level.parkCamera ? null : this.courseInputDirection(level);
     if (lf0) {
       this.axisF.set(lf0.x, 0, lf0.z);
       this.axisL.set(-this.axisF.z, 0, this.axisF.x);
@@ -5954,9 +5973,11 @@ export class Player {
     this.grabGraceTimer = 0;
     this.grabSpinAngle = 0;
     this.spinAngle = 0;
+    // The park camera films him from behind his facing, on foot as on the board: with nothing else to face,
+    // he starts a park facing the way its travel zone points him (his frame there is the camera's, not the zone's).
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
-      : 0;
+      : level.parkCamera ? travelYaw : 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
     this.balance = 0;
@@ -9159,6 +9180,9 @@ export class Player {
   }
 
   private returnFromOutOfBounds(level:Level):void {
+    // Out over a park's sea, he goes in with the game's own splash.
+    const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
+    if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
     this.loseCombo();this.grindBoostT=0;
     this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();this.chiefInput.reset();
     this.settle(level,this.recoveryHeading);
@@ -15263,6 +15287,8 @@ export class Player {
     // capture BEFORE the flags change hands: a bail out of skating throws the
     // deck; the same crash on foot has no deck to throw
     const hadBoard = this.freeSkate || this.airFromSkate;
+    // (a park hands the board back after a wipeout taken on it: `ensureParkSkating`)
+    if ((hadBoard || this.state === 'grind') && this.runLevel?.mountedStart && this.boardRules(this.runLevel)) this.parkBoardOwed = true;
     const manualFailure = cause === 'balance' && this.manualing !== 0;
     const balanceSign = cause === 'balance' ? Math.sign(this.balance || this.manualing) ||
       (this.bailPhysics === 'active' ? this.stance : Math.random() < .5 ? -1 : 1) : 1;

@@ -413,12 +413,23 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       report.push(`glancing board plant ${into.toFixed(1)} into / ${along.toFixed(1)} along`);
     }
 
-    // 16. No press is the same wipeout it always was; so is a press far too early.
+    // 16. No press is the same wipeout it always was. A press well before the wall is in reach now: the
+    // board rules he brought back from the Shopify park reach for a wall from 0.6 s out. A take recorded
+    // before them plays by the old buffer, where that press was far too early.
     skateIn(-62, null);
     assert.equal(p.isBailing, true, 'an unplanted wall hit no longer wipes out');
     assert.equal(p.wallPlantChain, 0);
     skateIn(-62, .45);
-    assert.equal(p.wallPlantChain, 0, 'a press far outside the buffer still planted');
+    assert.equal(p.wallPlantChain, 1, 'a press 0.45 s before the wall is inside the board rules\' reach, and did not plant');
+    assert.equal(p.isBailing, false, 'that early plant wiped out');
+    {
+      const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+      setLegacyBoardRulesReplay(true);
+      try {
+        skateIn(-62, .45);
+        assert.equal(p.wallPlantChain, 0, 'a take from before the board rules planted from a press far outside its buffer');
+      } finally { setLegacyBoardRulesReplay(false); }
+    }
 
     // 17. A trick, a plant and another trick are three entries on one plate.
     {

@@ -27,7 +27,7 @@ const code=ts.transpileModule([
 const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false}});
 try {
  const dependencies={THREE};
- for(const module of ['tuning','cameraRig','cameraLook','cameraSpeedEffect','skateChaseCamera','cameraHeroFraming','launchCamera'])
+ for(const module of ['tuning','cameraRig','cameraLook','cameraSpeedEffect','skateChaseCamera','parkChaseCamera','cameraHeroFraming','launchCamera'])
   Object.assign(dependencies,await server.ssrLoadModule(`/src/${module}.ts`));
  const makeRig=(yaw=0)=>{
   const rider=()=>({renderPosition:new THREE.Vector3(4,2,-6),renderSnapVersion:1,

@@ -141,6 +141,9 @@ import { CameraHeroFraming } from "./cameraHeroFraming";
 import { CameraPortraitFraming } from "./cameraPortraitFraming";
 import { SkateChaseCamera, SkateChaseCameraOverlay } from "./skateChaseCamera";
 import { ParkChaseCamera } from "./parkChaseCamera";
+import { ParkRiderPose } from "./shopifySkate/riderPose";
+import { loadParkRiderStock } from "./parkRiderStock";
+import { GrindSparks } from "./grindSparks";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
@@ -891,6 +894,15 @@ async function prepareActivePresentationAssets(): Promise<void> {
   await presentationAssets.waitUntilSettled();
   level.prepareWarehouseEnvironment(renderer);
   await graphicsRecovery.ready();
+  settleParkArrival();
+}
+
+/** A Shopify park's ground arrives after its level is built (shopifyParkLevel.ts). Its rider was stood over the
+ * hole where it would be and nothing was stepped meanwhile: he is stood again, now that there is ground to find. */
+function settleParkArrival(): void {
+  if (!level.shopifyPark?.consumeArrival()) return;
+  player.respawn(level, true, true);
+  updateCamera(1);
 }
 
 function updateWaterPresentation(dt: number): void {
@@ -1067,6 +1079,9 @@ function drawPrimaryScene(
  */
 function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void {
   gameplayAnimation?.prepareRender(camera);
+  // His board is posed for this frame: the rail sparks are struck from where it rides.
+  grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
+    level.boardRules ? player.grindSparkRail : null);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
   const wantsPreCrtUi = coastPost?.active ?? false;
@@ -1681,6 +1696,28 @@ try {
 const characterAnimationRuntime: CharacterAnimationRuntime =
   createCharacterAnimationRuntime(player, playerAnimationDocument);
 let gameplayAnimation:GameplayAnimationPresentation|null=null;
+// The standing board's footwork, as the Shopify park draws it: the slow stop,
+// the stand, the pivot, the step off and on, and the board's wall kick.
+// Shopify's rider clips arrive after the game has started; until they do, he
+// stands on the stopped board in his riding pose.
+let parkRiderPose:ParkRiderPose|null=null;
+function attachParkRiderPose(presentation:GameplayAnimationPresentation):void{
+  loadParkRiderStock().then(stock=>{
+    const skate=presentation.skate,pose=new ParkRiderPose(player,skate.retarget.board,stock);
+    skate.groundPose=(dt,riding,phase)=>pose.update(dt,riding,phase);
+    skate.groundCarve=()=>pose.carveLean;
+    skate.wallPlantPose=dt=>pose.updateWallPlant(dt);
+    skate.holdRidePose=()=>pose.ownsRidePose;
+    skate.groundPoseOwnsPush=()=>pose.ownsPush;
+    skate.standDismount={
+      canBegin:()=>pose.canStandDismount(),
+      begin:()=>pose.beginStandDismount(),
+      cancel:()=>pose.cancelStandDismount(),
+      step:dt=>pose.stepStandDismount(dt),
+    };
+    parkRiderPose=pose;
+  }).catch(error=>console.warn('The standing board footwork could not be loaded.',error));
+}
 // The comparison lab owns A/B/C/D selection. Every ordinary game entry uses D.
 const comparisonAnimation=/\/(jump-review|skate-playtest)\.html$/.test(location.pathname);
 let animationPreparation: Promise<void> = Promise.resolve();
@@ -1708,6 +1745,7 @@ if(!comparisonAnimation){
     playerAnimationDocument=gameplayAnimationDocument(playerAnimationDocument,playerAnimationBinding.definition,assets.jak);
     characterAnimationRuntime.setDocument(playerAnimationDocument);
     gameplayAnimation=new GameplayAnimationPresentation(player,scene,assets);
+    attachParkRiderPose(gameplayAnimation);
   });
 }
 
@@ -3930,6 +3968,7 @@ player.onFinish = () => {
 };
 player.onBonusDeath = () => returnFromBonus(false);
 player.onRespawn = () => {
+  parkRiderPose?.reset();
   crackedDisplay.reset();if(level.boulder?.course)crackedDisplay.prepare();
   if (!bonusSession && (isCampaignLevel(current.id) || !!level.bonusPlatformDiagnostics))
     player.bonusCrates = currentRunBonusBoxes;
@@ -4046,6 +4085,9 @@ const parkChaseCamera = new ParkChaseCamera();
 
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
+// Shopify's rail sparks, struck from his board wherever it grinds.
+const grindSparks = new GrindSparks();
+scene.add(grindSparks.mesh);
 const cameraFallHold = new CameraFallHold();
 const carlisleSceneryCamera = new CarlisleSceneryCamera();
 const chiefCamera = new ChiefCamera();
@@ -4529,6 +4571,11 @@ function updateAudio(): void {
     0.85 + speedAbs / 120,
   );
   sfx.setLoop("grind", "grindLoop", !vehicleOwnsMovement && player.state === "grind", 0.55, 1);
+  // The slow stop drags the board's tail along the road. The Shopify park has its own sound for that; here it
+  // is the game's own scrape (the kite's), quieter and lower as he slows.
+  const tailScrape = skatingNow && player.state === "ride" && player.grounded &&
+    speedAbs > .4 && parkRiderPose?.brakeScraping === true;
+  sfx.setLoop('tail-scrape', 'grindLoop', tailScrape, Math.min(.34, .08 + speedAbs / 45), .62 + speedAbs / 70);
   sfx.setLoop('kite-scrape','grindLoop',!vehicleOwnsMovement && player.kiteScraping,.65,.78);
   // Wallride: the skating loop while stuck to a wall, pitched up a touch.
   sfx.setLoop("wallride", "wallrideLoop", !vehicleOwnsMovement && player.wallriding, 0.5, 1.15);
@@ -4887,7 +4934,9 @@ function advanceFrame(nowMs: number): void {
     player.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
   }
 
-  acc += dt;
+  settleParkArrival();
+  // (nothing is stepped over the hole where a Shopify park's ground will be)
+  acc = level.parkPending ? 0 : acc + dt;
   let simSteps = 0;
   // Tiny epsilon prevents an exact half+half tick from being stranded one RAF
   // by binary floating-point error (the visible symptom is another repeated
@@ -4919,6 +4968,8 @@ function advanceFrame(nowMs: number): void {
       restartCurrentRun();
       break;
     }
+    // The board's wall kick as the Shopify park draws it, wherever its rules hold.
+    player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);
     else if(skateRace.active){
@@ -5147,6 +5198,7 @@ requestAnimationFrame(frame);
   competitionJudges: JUDGES,
   competitionAction: handleCompetitionAction,
   getLevel: () => level,
+  grindSparks,
   input,
   TUNING,
   switchLevel,

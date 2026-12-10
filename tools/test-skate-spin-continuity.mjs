@@ -46,8 +46,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
     player.group.updateMatrixWorld(true);
     const travel=yaw(player.axisF)+(player.speed<0?Math.PI:0),deck=player.boardG;
     const nose=column(deck,8),deckAt=deck.getWorldPosition(new THREE.Vector3()),hold=deck.userData.skateGrab;
-    return {head:axes(joint(player,'head')),hips:axes(joint(player,'hips')),nose,
-      headAt:joint(player,'head').getWorldPosition(new THREE.Vector3()).sub(player.pos),
+    // The whole of him is laid onto his board's lie: the ground's while he rides it, and in a board air
+    // the line of his flight. His pose is told in his own frame, with that lie taken off him.
+    const lie=player.rootSurfaceAlignment.clone(),upright=lie.clone().invert(),headAt=joint(player,'head').getWorldPosition(new THREE.Vector3()).sub(player.pos);
+    return {head:axes(joint(player,'head')),hips:axes(joint(player,'hips')),nose,headAt,
+      lie,headOwn:axes(joint(player,'head')).map(v=>v.applyQuaternion(upright)),headAtOwn:headAt.clone().applyQuaternion(upright),
       deck:deck.matrixWorld.clone(),pose:POSE.map(id=>joint(player,id).matrixWorld.clone()),
       // How high each sole stands off the deck, in the deck's own frame,
       soles:['left','right'].map(side=>deck.worldToLocal(player.riderG.getObjectByName(`socket-foot-${side}`).getWorldPosition(new THREE.Vector3())).y),
@@ -70,7 +73,7 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
     }
     return excess;
   };
-  let between=0;
+  let between=0,lies=0;
   /** One ollie off the flat. `stick(airFrame, spun)` is the stick while he is in
    * the air and `press(input, airFrame)` the buttons; `rail` has him reach for
    * the rail beside the open lane; `lift` adds height, for a turn a flat ollie
@@ -110,6 +113,8 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
         noseAgreement:Math.cos(yaw(lib.nose)-yaw(own.nose)),
         head:previous?turned(lib.head,previous[0].head):0,hips:previous?turned(lib.hips,previous[0].hips):0,
         headStep:previous?lib.headAt.distanceTo(previous[0].headAt):0,nose:previous?deg(lib.nose.angleTo(previous[0].nose)):0,
+        headOwn:previous?turned(lib.headOwn,previous[0].headOwn):0,headStepOwn:previous?lib.headAtOwn.distanceTo(previous[0].headAtOwn):0,
+        lie:previous?deg(lib.lie.angleTo(previous[0].lie)):0,
         nativeHead:previous?turned(own.head,previous[1].head):0,nativeNose:previous?deg(own.nose.angleTo(previous[1].nose)):0,
         nativeHeadStep:previous?own.headAt.distanceTo(previous[1].headAt):0,
         // How unlike the controller's own his deck and his pose are, where the pose is meant to be the controller's.
@@ -120,6 +125,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
     }
     assert.ok(air>=0&&(rail?caught:landed)>air,rail?'the ollie did not come down on the rail':'the ollie did not leave the ground and come back');
     assert.equal(p.isBailing,false,'he bailed');
+    // The lie he is laid onto comes round by degrees too: lined up with his flight at no more than the
+    // 360 degrees a second the line-up is allowed (6 a step), and never cut to.
+    const lie=Math.max(...frames.map(frame=>frame.lie));
+    assert.ok(lie<6.5,`stance ${stance}${rail?', rail':''}: the lie he is laid onto turned ${lie.toFixed(1)} deg in a step`);
+    lies=Math.max(lies,lie);
     // A flipped stance writes the same rider under a root turned half round: the frame drawn between
     // the last step of the air and the first of the landing had him or his deck part-way about.
     for(const [key,whose] of [['drawn','he'],['nativeDrawn','the controller\'s own pose']]){
@@ -201,9 +211,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
     assert.equal(frames[first].owner,owner,`${label}: not the special this case is about`);
     const back=frames.findIndex((frame,i)=>i>first&&frame.owner===null);
     assert.ok(back>first+steps&&back<landed,`${label}: the special was not over before he landed`);
-    // (the stick that calls it turns him 8.6 degrees in the step it begins)
-    assert.ok(frames[first].head<12&&frames[first].headStep<.1,
-      `${label}: cut to the special's pose as it began (${frames[first].head.toFixed(1)} deg, ${frames[first].headStep.toFixed(3)} m)`);
+    // (the stick that calls it turns him 8.6 degrees in the step it begins. It is told in his own frame: these
+    // airs are steepened a step after they begin, and his board is brought into line with the steeper flight
+    // from the next time its landing is plotted, which is this same step.)
+    assert.ok(frames[first].headOwn<12&&frames[first].headStepOwn<.1,
+      `${label}: cut to the special's pose as it began (${frames[first].headOwn.toFixed(1)} deg, ${frames[first].headStepOwn.toFixed(3)} m)`);
     const head=peak(frames,'head',first,first+steps),headStep=peak(frames,'headStep',first,first+steps);
     assert.ok(head<25&&headStep<.22,`${label}: head ${head.toFixed(1)} deg and ${headStep.toFixed(3)} m in a step on the way into the special`);
     const between=[...frames[first-1].soles,...frames.slice(first,first+steps).flatMap(frame=>frame.nativeSoles)],low=Math.min(...between),high=Math.max(...between);
@@ -320,5 +332,6 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
   if(observe)console.log(JSON.stringify({results,rails,tricks,specials},null,2));
   const most=(rows,key)=>Math.max(...rows.map(row=>row[key]));
   console.log(`PASS ${results.length} landed half turns (both stances, both ways), 4 flicked or late, 4 full turns: no cut as the spin starts (head <= ${most(results,'firstSpinHead')} deg, ${most(results,'firstSpinStep')} m), head <= ${most(results,'airHeadPeak')} deg/step through the air, touchdown <= ${most(results,'touchdownHead')} deg, landing no rougher than a plain ollie, deck <= ${most(results,'deckPeak')} deg/step and left turned, native touchdown <= ${most(results,'nativeTouchdownHead')} deg. ${rails.length} rail catches: head <= ${most(rails.filter(r=>!r.style),'catchHead')} deg on the catch of a plain grind, deck <= ${most(rails.filter(r=>!r.style),'deck')} deg/step; slides brought round at hips <= ${most(rails.filter(r=>r.style),'hips')} deg/step. ${tricks.length} grabs and flips out of the ollie: no cut as one begins (head <= ${most(tricks.filter(t=>!t.spun),'firstHead')} deg, ${most(tricks.filter(t=>!t.spun),'firstStep')} m), a flip's body eased in at head <= ${most(tricks.filter(t=>t.kind==='flip'&&!t.spun),'headStep')} m/step under the controller's own deck, a grab reached at head <= ${most(tricks.filter(t=>t.kind==='grab'&&!t.spun),'headStep')} m/step (the controller's own rider ${most(tricks.filter(t=>t.kind==='grab'&&!t.spun),'nativeHeadStep')}) and the controller's whole once it is in. ${specials.length} specials: begun at head <= ${most(specials,'firstHead')} deg, ${most(specials,'firstStep')} m, feet on the deck throughout. Every frame drawn between two steps lies between them (within ${between.toFixed(2)} deg).`);
+  console.log(`The lie he is laid onto turned ${lies.toFixed(1)} deg in a step at most.`);
 },{levelEntry:{id:'spin-flow',name:'Spin continuity',data:{v:1,name:'Spin continuity',spawn:[0,.02,0],killY:-30,
   components:[{t:'platform',p:[0,-.5,0],s:[400,1,2000],edgeGrinding:false},{t:'rail',p:[RAIL_LANE,.8,-50],len:40,yaw:0},{t:'gate',p:[0,0,-900]}]}}});

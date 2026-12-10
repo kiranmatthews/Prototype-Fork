@@ -107,12 +107,26 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
   assert.equal(player.freeSkate,true,'recovered on foot');assert.equal(player.boardSnapT,0);
   assert.equal(player.flyBoard,null,'loose board still owned the mounted rider');
   assert.equal(player.totalDeaths,0);
+  // Off the board any other way, he is on foot until he mounts again: a
+  // competition lets him walk, as a park does. A take from before they did
+  // still recalls the board at once.
+  const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   place();player.throwBoard(true);player.freeSkate=false;player.boardSnapT=10;player.skateBlockT=10;
-  step(makeInput());assert.equal(player.freeSkate,true,'other board loss was not recalled');assert.equal(player.boardSnapT,0);
+  step(makeInput());assert.equal(player.freeSkate,false,'a board put away was handed straight back');
   place();player.pos.y=5;player.prevPos.copy(player.pos);player.state='air';player.grounded=false;
   player.freeSkate=false;player.airFromSkate=false;player.airGrav='foot';player.vVel=-2;player.boardSnapT=10;
-  step(makeInput());assert.equal(player.freeSkate,true,'air recovery retained a foot state');
-  assert.equal(player.airFromSkate,true);assert.equal(player.airGrav,'board');assert.equal(player.boardSnapT,0);
+  step(makeInput());assert.equal(player.freeSkate,false,'a walker in the air was put on a board');
+  assert.equal(player.airFromSkate,false);assert.equal(player.airGrav,'foot');
+  setLegacyBoardRulesReplay(true);
+  try{
+    assert.equal(level.alwaysSkate,true,'an older take no longer holds him on the board');
+    place();player.throwBoard(true);player.freeSkate=false;player.boardSnapT=10;player.skateBlockT=10;
+    step(makeInput());assert.equal(player.freeSkate,true,'other board loss was not recalled');assert.equal(player.boardSnapT,0);
+    place();player.pos.y=5;player.prevPos.copy(player.pos);player.state='air';player.grounded=false;
+    player.freeSkate=false;player.airFromSkate=false;player.airGrav='foot';player.vVel=-2;player.boardSnapT=10;
+    step(makeInput());assert.equal(player.freeSkate,true,'air recovery retained a foot state');
+    assert.equal(player.airFromSkate,true);assert.equal(player.airGrav,'board');assert.equal(player.boardSnapT,0);
+  }finally{setLegacyBoardRulesReplay(false);}
   // Abandon Ship is a course move: a second jump in a competition air keeps
   // the rider on the board, and the air lands mounted.
   place();player.chargeTimer=.4;player.chargedJump(CONST.fixedStep);

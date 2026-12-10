@@ -24,15 +24,21 @@ export class ParkSurfaceIndex {
   private down=new Vector3(0,-1,0);
   private slope=new Vector3();
   constructor(meshes:Mesh[]){
-    for(const mesh of meshes){
-      if(mesh.userData.solidDynamic){this.dynamic.push(mesh);continue;}
-      const b=new Box3().setFromObject(mesh);
-      const x0=Math.floor(b.min.x/CELL),x1=Math.floor(b.max.x/CELL),z0=Math.floor(b.min.z/CELL),z1=Math.floor(b.max.z/CELL);
-      if((x1-x0+1)*(z1-z0+1)>120){this.global.push(mesh);continue;}
-      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
-        const key=x+','+z;let list=this.cells.get(key);
-        if(!list)this.cells.set(key,list=[]);list.push(mesh);
-      }
+    for(const mesh of meshes)this.place(mesh);
+  }
+  /** Ground of the level's own that stands in the park (the pad he leaves by): found like any of the park's. */
+  add(mesh:Mesh):void{
+    mesh.updateWorldMatrix(true,false);
+    this.place(mesh);this.cache.clear();
+  }
+  private place(mesh:Mesh):void{
+    if(mesh.userData.solidDynamic){this.dynamic.push(mesh);return;}
+    const b=new Box3().setFromObject(mesh);
+    const x0=Math.floor(b.min.x/CELL),x1=Math.floor(b.max.x/CELL),z0=Math.floor(b.min.z/CELL),z1=Math.floor(b.max.z/CELL);
+    if((x1-x0+1)*(z1-z0+1)>120){this.global.push(mesh);return;}
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const key=x+','+z;let list=this.cells.get(key);
+      if(!list)this.cells.set(key,list=[]);list.push(mesh);
     }
   }
   nearby(x:number,z:number,radius=2):Mesh[]{

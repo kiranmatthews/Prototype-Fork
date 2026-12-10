@@ -215,7 +215,8 @@ export class AirTurn {
   private driftingHang(): boolean {
     const p = this.player as any;
     return this.stage === 'none' && p.vertAir && p.pipeHang && !p.grounded && p.state === 'air' && p.freeSkate && p.airFromSkate &&
-      !p.isBailing && Math.abs(p.vertLatVel) >= SQUARE_DRIFT && this.spine.heading === null && !this.spine.steering;
+      !p.isBailing && Math.abs(p.vertLatVel) >= SQUARE_DRIFT && this.spine.heading === null && !this.spine.steering &&
+      p.hangPipe?.sideOn !== true;
   }
 
   /** Put the reversed travel heading back the way the engine left it. */
@@ -329,7 +330,10 @@ export class AirTurn {
     this.flyingIn = !p.grounded;
     this.turnRate = 0;
 
-    const air = p.vertAir && p.pipeHang && !p.grounded && p.state === 'air' && p.freeSkate && p.airFromSkate && !p.isBailing;
+    // A pipe that a side-scrolling stretch looks across is ridden as the one line the camera can see, and its
+    // swing only ever reverses: he comes back down that wall tail first, and its hang is the engine's own.
+    const sideOn = p.hangPipe?.sideOn === true;
+    const air = p.vertAir && p.pipeHang && !p.grounded && p.state === 'air' && p.freeSkate && p.airFromSkate && !p.isBailing && !sideOn;
     if (!air) {
       this.predicted = null;
       this.hasCurvedNormal = false;
@@ -389,6 +393,13 @@ export class AirTurn {
 
     const flying = this.spine.heading !== null;
     if (this.spine.steering && !spinning && (this.stage === 'none' || this.stage === 'done')) this.comeBack('travel');
+    // The engine's own crossing of a spine (two of its own pipes back to back) carries him over facing the way he
+    // went up, which is down the far wall, and turns the whole of him itself. A turn begun before it comes back
+    // round to that heading in the flight that is left; none is begun in it.
+    if (p.spinePoseDuration > 0 && !this.spine.steering && !flying) {
+      if (this.stage === 'turning') this.comeBack('start');
+      else if (this.stage !== 'returning') this.stage = 'done';
+    }
     if (this.stage === 'done') {
       if ('airTurnLead' in p) p.airTurnLead = 0;
       return;

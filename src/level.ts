@@ -122,6 +122,8 @@ import {
 } from "./props";
 import { Halfpipe } from "./halfpipe";
 import type { ParkSurfaceIndex } from "./parkSurfaceIndex";
+import type { ParkRideSources } from "./boardRideRules";
+import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { legacyBoardRulesReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -1293,6 +1295,9 @@ export interface CustomLevelData {
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
   alwaysSkate?: boolean;
+  /** A park of the archived Shopify skate build (shopifyParkLevel.ts): its own ground, rails, copings and
+   * picture arrive after the level is built, and the components here only add to them. */
+  shopifyPark?: string;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
   /** Derelict warehouse art owner; all native gameplay surfaces are retained. */
@@ -2812,7 +2817,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "skateRace", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase", "caveCollapse",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase", "caveCollapse",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce",
@@ -3100,6 +3105,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     return null;
   if (source.hudMode !== undefined && source.hudMode !== "bonus" && source.hudMode !== "hub") return null;
   if (source.skateReference !== undefined && (!source.skatepark || !validSkateReference(source.skateReference))) return null;
+  if (source.shopifyPark !== undefined &&
+      (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
   for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "warehouseArt", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
@@ -4561,6 +4568,14 @@ export class Level {
   boss: CrabChiefEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
   parkSurfaces?: ParkSurfaceIndex;
+  /** A Shopify park's own copings and sea, read by the board rules that only such a park has (boardRideRules.ts). */
+  parkRideSources?: ParkRideSources;
+  /** Counts each park handed to the level after it was built: whoever read its surfaces before reads them again. */
+  parkRevision = 0;
+  /** The Shopify park this level is built from, where its data names one. */
+  shopifyPark: ShopifyParkLevel | null = null;
+  /** The park's ground has not arrived yet: nothing may be stepped over the hole where it will be. */
+  get parkPending(): boolean { return this.shopifyPark?.pending === true; }
   meshCopings: MeshCopings | null = null;
   readonly carlisleScenery=new CarlisleSceneryCollision();
   readonly worldSolids=new WorldSolids();
@@ -8103,6 +8118,7 @@ export class Level {
     this.batchDecor = !EDITOR_BUILD;
 
     this.buildCustomComponents(data);
+    if (data.shopifyPark) this.shopifyPark = new ShopifyParkLevel(this, this.root, data.shopifyPark);
     if (!EDITOR_BUILD) {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
@@ -9431,6 +9447,7 @@ export class Level {
     this.jungleAssets = null;
     this.carlisleCones?.dispose();this.carlisleCones=null;
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
+    this.shopifyPark?.dispose();this.shopifyPark=null;
     this.tribalTrampolines?.dispose();this.tribalTrampolines=null;
     this.spaghettiSprings?.dispose();this.spaghettiSprings=null;
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
@@ -10503,6 +10520,7 @@ export class Level {
     this.minefields?.update(dt);
     this.carlisleCones?.update(dt,this.playerPos);
     this.carlisleShipyard?.update(dt,this.playerPos);
+    this.shopifyPark?.update(dt);
     this.tribalTrampolines?.update(dt);
     this.spaghettiSprings?.update(dt);
     this.ropeTrampolines?.update(dt);
@@ -17202,7 +17220,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.emberCourt?.ready,this.tribalTrampolines?.ready,this.spaghettiSprings?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.spaghettiSprings?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   async prepareGhostTrainAssets():Promise<void> {await Promise.all([this.ghostTrainAssets?.ready(),prepareCastleTextures(),...this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>e.visual.ready)]);}
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   get ghostTrainDiagnostics() {return {scenery:this.ghostTrainAssets?.diagnostics??null,textures:castleTextureDiagnostics(),enemies:this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>({skin:e.group.userData.ghostSkin,...e.visual.diagnostics,articulation:e.group.userData.ghostArticulation,contacts:e.group.userData.ghostFootContacts,servo:e.group.userData.ghostServo,height:e.group.userData.ghostHeight}))};}

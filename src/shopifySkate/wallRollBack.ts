@@ -63,6 +63,11 @@ export class WallRollBack {
     return p.groundHit.mesh?.userData.pipeTransition === true || n.y < TUNING.steepStand;
   }
 
+  /** On a halfpipe the course crosses from lip to lip (the main game's side-on pipes). */
+  private acrossPipe(): boolean {
+    return (this.player as any).groundHit?.halfpipe?.sideOn === true;
+  }
+
   /** Leave out a stick still held from the climb. */
   private leaveStale(input: Input): void {
     const stale = this.stale;
@@ -70,7 +75,7 @@ export class WallRollBack {
     const p = this.player as any, x = input.moveX, y = input.moveY, held = Math.hypot(x, y);
     stale.t += CONST.fixedStep;
     const turned = held > STICK ? Math.abs(wrap(Math.atan2(x, y) - Math.atan2(stale.x, stale.y))) : Math.PI;
-    if (turned > TURNED || stale.t > STALE || !p.freeSkate || p.isBailing) { this.stale = null; return; }
+    if (turned > TURNED || stale.t > STALE || !p.freeSkate || p.isBailing || this.acrossPipe()) { this.stale = null; return; }
     this.kept = {input, x, y};
     input.moveX = input.moveY = 0;
   }
@@ -144,8 +149,10 @@ export class WallRollBack {
     this.own = null;
     this.rolling = true;
     // The stick held now is the climb's.
+    // (Across a pipe the course crosses, no camera comes round to turn its meaning: held there it is the
+    // way on down the course, and holding it is the pump that carries him out. It is left in.)
     const stick = p.rawInput as Input | undefined;
-    this.stale = stick && Math.hypot(stick.moveX, stick.moveY) > STICK ? {x: stick.moveX, y: stick.moveY, t: 0} : null;
+    this.stale = !this.acrossPipe() && stick && Math.hypot(stick.moveX, stick.moveY) > STICK ? {x: stick.moveX, y: stick.moveY, t: 0} : null;
     this.count++;
     return true;
   }

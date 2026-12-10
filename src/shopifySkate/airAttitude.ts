@@ -150,8 +150,12 @@ export class AirAttitude {
     const p = this.player as any;
     if (this.guards?.crossingActive?.()) return false;
     if (p.shopifyBoardWallPlant && (p.wallPlantStickT > 0 || (p.wallPlantBoard && p.wallPlantAge >= 0 && p.wallPlantAge < .28))) return false;
+    // (the air out over the lip of a pipe a side-scrolling stretch looks across comes up off its wall on the
+    // engine's own curve, timed to the air it has: that lie is the engine's until the curve is done. And a
+    // ledge he takes with the board in his hand is a move of its own, with its hands and feet on their holds.)
     return p.state === 'air' && !p.grounded && p.airFromSkate && !p.isBailing && !p.loopRide &&
-      !p.pipeEndFly && !p.wallriding && !(p.lipStallT > 0) && !p.slamActive && !(p.spinePoseDuration > 0);
+      !p.pipeEndFly && !p.wallriding && !(p.lipStallT > 0) && !p.slamActive && !(p.spinePoseDuration > 0) &&
+      !(p.carryLevelT >= 0) && !p.boardLedge;
   }
 
   /** Any non-vert board air (including unpaired lip exits and roll-offs), excluding active spine crossings. */
@@ -267,7 +271,9 @@ export class AirAttitude {
   /** Turn the board toward `to` by at most `step` radians. Returns what it turned. */
   private turnToward(to: THREE.Vector3, step: number): number {
     const angle = this.up.angleTo(to);
-    if (angle <= 1e-5) return 0;
+    // (on it, or reaching it this step: the board lies as the target does, not as a turn's rounding of it.
+    // What a turn leaves over is far too small to see, but a wipeout's rag doll starts from how he is drawn.)
+    if (angle <= 1e-5 || step >= angle) { this.up.copy(to).normalize(); return angle <= 1e-5 ? 0 : angle; }
     this.axis.crossVectors(this.up, to);
     if (this.axis.lengthSq() <= 1e-10) return 0;
     const by = Math.min(step, angle);

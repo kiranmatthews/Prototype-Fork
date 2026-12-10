@@ -958,8 +958,11 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       if (onWall) log.climbed = Math.max(log.climbed, p.pos.y);
       // (back down: out of the hang that met the wall again, or, short of any hang, off the wall he rolled back down)
       log.down ||= (!!log.met || (!log.launch && log.climbed > 0)) && p.grounded && p.freeSkate && p.pos.x < WALL_X - 0.5 && Math.abs(p.pos.y) < 0.05;
-      // (lying: how far over onto the wall the whole of him is laid, 1 along it and 0 on his wheels; ground: the normal of what is under the board)
-      log.rows.push({ x: p.pos.x - WALL_X, y: p.pos.y - lipY, vV: p.vVel, speed: p.speed, vert: p.vertAir, wall: onWall, hips: world(node('hips')).add(p.dropInOffset), ...deckDrawn(), lying: p.alignPose,
+      // (lying: how far over onto the wall the whole of him is laid, 1 along it and 0 on his wheels; ground: the normal of what is under the board.
+      // It is read off the lie he is drawn with: the share of the turn from upright to `alignNormal` that `alignPose` has made, as a
+      // quarter turn. Against a wall that is `alignPose` itself. The board rules' line-up of an air keeps the whole lie in the normal.)
+      log.rows.push({ x: p.pos.x - WALL_X, y: p.pos.y - lipY, vV: p.vVel, speed: p.speed, vert: p.vertAir, wall: onWall, hips: world(node('hips')).add(p.dropInOffset), ...deckDrawn(),
+        lying: p.alignPose * Math.acos(THREE.MathUtils.clamp(p.alignNormal.y, -1, 1)) / (Math.PI / 2),
         ground: p.grounded && p.groundHit ? p.groundHit.normal.clone() : null });
       if (log.down) ranOut++;
       if (ranOut > runOut || (log.landed && n > log.landed.step + 12)) break;

@@ -43,6 +43,9 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
   const {MeshCopings} = await server.ssrLoadModule('/src/meshCopings.ts');
   const tuning = JSON.stringify(TUNING), passed = [];
   const p = new Player(scene); p.competitionMode = false; p.endlessDeaths = true;
+  // The colliders are tried under the engine alone, as they were before the main game took the board
+  // rules: the Shopify page marks its rider this way and wraps his step with its own copies of them.
+  p.hostRideRules = true;
   let level = null, solids = [];
   const FLOOR = box(-150, 150, -1, 0, -150, 150);
   const triangles = meshes => meshes.reduce((sum, mesh) => sum + mesh.geometry.index.count / 3, 0);

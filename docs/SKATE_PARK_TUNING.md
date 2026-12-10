@@ -19,16 +19,38 @@ Open **M → TUNER → SKATING · ALL LEVELS** to tune the board. A single edit 
 
 Use the same steering, braking, rollout, slope response, air control, landing rules and grind balance in every mode. Build different challenges through actual geometry, surface materials and placed features such as boost pads. Imported School and Mall measurements describe the reference courses. They supply no alternate drive, ollie or rail physics.
 
+## Board rules in every level
+
+The board rules BoneMan plays under in the Shopify skate park (`src/boardRideRules.ts`) apply wherever he rides: campaign corridors, side-scrolling stretches, parks and competitions.
+
+- **A board that stops is still stood on.** He waits with one foot down. Nothing dismounts him for standing still.
+- **The stick turns a stood board where it stands**, and then pushes off. Behind a park's chase camera the stick is read against the camera. On a linear course the board turns on the spot until it points within about 25° of the stick, then pushes. On a side-scrolling stretch the board only ever points up the line or down it: pulling back brakes to a stop, and a fresh press against the way it points turns him right round where he stands (through facing the camera) before he pushes back along the line.
+- **Circle steps off.** Rolling, Circle is the brake. Held for 0.35 s on a stood board it puts the board away. L2 is a second brake outside races, where it stays the item button.
+- **X held with the stick mounts** from foot, as before.
+- A wall glances him off instead of stopping him dead, and only a near head-on hit at 21.6 m/s or more wipes him out. A grind that runs out of speed up a rail slides back down it. A climb that runs out of speed on a transition rolls back down it fakie. A stick still held up the wall is left out of that roll until it is let go or moved, so it neither brakes him nor carves him back up; on a pipe that a course crosses from lip to lip (`sideOn`) it stays in, because held there it is the pump that carries him out.
+- A board air is lined up with its flight and its landing. An unspun vert air of 0.3 s or more comes round to ride out forwards, except on a pipe that a side-scrolling stretch looks across and during a spine transfer.
+- A press in a board air reaches for a wall from 0.6 s out.
+
+A level built from a Shopify park's own meshes (`shopifyPark` in level data, the Shopify Beach) adds what those meshes need: crossings and exits over its copings, its freestanding rails as bars, and the clamber onto its boxes.
+
+Rail grinds strike Shopify's continuous sparks from the board (`src/grindSparks.ts`) on top of the game's own bursts. Ropes strike none.
+
 ## Park camera and mounting
 
-**SKATE PARK · CAMERA** controls framing. Its defaults are 5.1 m height, 5.05 m distance, 25.35° tilt, 49° field of view and up to 6° additional field of view with speed. The camera reads the shared cruise and charged speeds for that effect. Parks can also start the rider on the board and return them to it after a recovery.
+Park and competition levels are filmed by the Shopify park camera (`src/parkChaseCamera.ts`): Shopify's chase arm on the flat and on foot, its orbit on the right stick while he stands still, and BoneMan's own wall frame blended over both on banks and in vert air by how steep he stands. Boulder chases keep their own camera, and linear levels keep the course camera.
+
+The lens there is Shopify's 66.67°. **SKATE PARK · CAMERA** still sets how far the arm stands from him through Park Camera Height and Park Camera Distance, and a level's own camera rig takes precedence over both. Park Camera Tilt, FOV and Speed FOV now shape only the former park camera, which still films takes recorded before these rules. The wall frame keeps its own calibrated lens and swing.
+
+A park starts its rider on the board unless its data says `alwaysSkate: false`, and hands the board back after a wipeout taken on it. It no longer holds him there: he can step off, walk, climb and catch ledges in any park or competition, and mount again with X and the stick. A start that stands in a turned travel zone faces him, and points his board, along that zone; after that his frame on foot is the camera's.
 
 ## Vert hang time and Abandon Ship in parks
 
 Hang time off a park's vert stays on that vert, round its curves as well as along its straights. Every swept vertramp in a skate park holds the hang on its own coping, the same coping lock a course gives a part with `hangLock`; `hangLock: false` opts a park vert out. Park pools built as plain meshes have no coping line, so the hang re-finds their wall every step instead. A coping that runs out ends the hold, not the air.
 
-Abandon Ship is a course move. In a skate park or competition, a second X in a board air stays an ordinary skate input, and a vert air's third release is spent without throwing the board.
+Abandon Ship works in a free-roam park as it does on a course. In a judged competition run, a second X in a board air stays an ordinary skate input, and a vert air's third release is spent without throwing the board; he may still put the board away at a standstill.
 
 ## Existing saves and recordings
 
 An edited platforming value takes precedence when an old save contains conflicting drive settings. If only the former park slider was edited, its value becomes the shared setting. Old recordings also map changes to those four sliders onto the shared controls. Recordings made with the former park motor can follow a different route under the shared physics.
+
+A take recorded before the board rules plays back without them (`setLegacyBoardRulesReplay` in `src/boardRulesPolicy.ts`): its parks keep him on the board, a stopped board dismounts as it did, and the former park camera films it.
