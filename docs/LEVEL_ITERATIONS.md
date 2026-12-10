@@ -17230,3 +17230,56 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - **The ride down the wall.** The engine keeps his heading's angle off the fall line while gravity changes his speed, so the sideways share grows with it on the way down (3.6 m/s at the landing to 6.2 m/s at the foot on the 35° run, the mirror of the climb): the authored ride, untouched.
   - **`touch-vert-atlantis`** fails at its on-foot ledge grab (`tools/shopify-touch-vert-browser-checks.mjs:195`: he ends standing on the ledge on his board, `state: ride`, where a hang is expected) on this build and identically on the source before this change (`5debc0bc`); flagged separately.
 - **Published pages.** Held on its branch (`claude/affectionate-heisenberg-3i0in5`) until the owner's go-ahead at 03:01 UTC on 10 December. `main` had moved thirteen commits on by then: the trick hand-over, the spine transfer's redraw and the park stop transitions in the engine, the rest tests and log. On the merge with `1814c095`, which holds all of those engine changes, `npm run build` and `npm run check:release` (`3715 files, 996,344,409 / 1,000,000,000 bytes`) pass, and on its packaged build (`Codex/sol fork · build 12-10 03:03 UTC`) `angledair`, `airturn`, `landings`, `spine`, `attitude`, `rollback`, `walls`, `park-beach`, `park-atlantis`, `touch-vert-beach` and `root` pass, each with a clean console; `angledair` reads as above (its shoulder line 5.2–7.6° a tick). The five commits `main` gained during that run (to `f97146e8`) change only tests and the log. Pushed to `main` at 03:14 UTC (`03142852`); the push's own deploy succeeded and the page was live at 03:19 UTC as `Codex/sol fork · build 12-10 03:16 UTC`. On the published pages, in Chromium: `root`, `angledair`, `airturn`, `landings`, `spine` and `attitude` pass, each with a clean console and no failed or external request. `angledair` reads there as it did on the packaged build: all 16 runs keep the stance, heading 0.1–0.9° across the landing tick, the body's axis at most 1.4–3.2° a tick on the wall, the shoulder line at most 5.0–7.6° a tick over all 20, drifting take-offs 2.1–4.7° a tick, the measured approach away at 1.49 m/s for its 1.5. (The shoulder line's reading moves a couple of tenths of a degree between runs of the same build in two of the 16; the body's axis, the heading and the stance read the same on all three builds.)
+
+### 2026-12-10 — `check:swimming` runs to the end again: a fatal fall is the authored collapse first, under either bail physics
+
+- **Brief:** `node tools/test-swim-death-polish.mjs` failed at line 56 (`player.ragActive` true after `die()`), so
+  `check:swimming` stopped there, and with it any `full_suite` Pages run. Find whether the test or the game
+  changed and fix the real cause without weakening an assertion. Done when that test exits 0, `check:swimming`
+  runs to the end and `npm run build` passes.
+- **Elapsed:** about 30 min from the go-ahead (04:39 UTC) to validated (05:10 UTC), the browser comparison
+  included.
+- **What changed:** the game, by accident. The first bad commit is `d7aee3d1` (1 December), "Build an articulated
+  skater ragdoll and playable bail comparison lab". It made the articulated body (`bailPhysics = 'active'`) the
+  default. In the same commit it changed when the death step hands a corpse to the ragdoll, from 1.2 s to 0 s
+  under that default: `deathElapsed >= (bailPhysics === 'active' && !breakApart?.active ? 0 : 1.2)`. Its parent
+  `83a6dd75` passes the test (960 fatal-fall pose samples) and `d7aee3d1` fails at line 56. This clone reaches back
+  only to 3 December, where the test already fails. So the commit was found by reading `src/player.ts` through the
+  GitHub API across the 300 commits before that, then fetching the two commits by SHA to run the test.
+  - `test-death-performance`, the next check in `check:swimming`, failed on `main` for the same reason. Its deep
+    fall was a ragdoll at once, where it expects the authored collapse for 65 steps first (line 33). It passes at
+    `83a6dd75`.
+- **Why it is a regression and not a stale test:** a fatal fall is the CC0 Death01 collapse, held on its last
+  frame (row 114, when the owner asked for a simple fatal fall). Row 121 followed the owner's report of death lag
+  and request for canned grounded deaths, with physics kept for unsupported falls. It was built so that only a body
+  still unsupported after the 1.2 s collapse goes to the ragdoll. `docs/SWIMMING.md` (Fatal falls) and the comment
+  over the changed line ("Finish the canned fall first") still say so. `d7aee3d1`'s log entry and study cover
+  skating bails only and say nothing about deaths. Under the 0 s rule, a death that begins in the air never
+  reaches the held final pose (row 121's saving), or the head-and-heel settle that keeps the corpse out of the
+  floor. Both wait for a death that is not a ragdoll.
+  - The test's floor death became a ragdoll too. The test calls `die()` without a step first, so there is no
+    ground hit and the first death step takes the unsupported branch. Under the 0 s rule that one frame was enough.
+- **Fix (`src/player.ts`):** the ragdoll takes over at 1.2 s under either bail physics, as it did before
+  `d7aee3d1`. Under the articulated default it is the articulated body that takes over. Bails, the bail lab's
+  Classic/New comparison and the tuning are unchanged, and neither test changed.
+- **Checks:**
+  - `npm run check:swimming` runs to the end and passes, in 3 min 39 s: swim controls, swimming, swim death polish
+    (960 samples, minimum clearance 0.033 m) and death performance, its canned-to-ragdoll airborne hand-over
+    included.
+  - `test-camera-fall-replay`, `test-slippery-slope-motion`, `test-character-animation-runtime` and
+    `test-skater-ragdoll` pass, as they do on `main`.
+  - `npm run build` and `npm run check:release` (3715 files, 996,344,351 / 1,000,000,000 bytes): pass.
+  - Browser, Chromium at MAX/native 1440×900 on Side Pipe Lab's start floor: a death 5 m up and one 150 m up, with
+    game time read on every drawn frame.
+    - The published page without the fix (`build 12-10 03:31 UTC`): both are a ragdoll from the first frame
+      (0.1 s). The 5 m one lands at 0.3 s and is still a ragdoll at 3.1 s, never held.
+    - The release build with the fix (`build 12-10 04:58 UTC`): the 5 m death falls in Death01, is the canned
+      corpse on the floor from 0.3 s and is held from 1.4 s, never a ragdoll. The 150 m one falls in Death01 to
+      1.1 s and is a ragdoll from 1.2 s, 98 m up.
+    - On the floor at 1.3 s, the published page's corpse lies on its side with its legs in the air. The fixed
+      build's lies face down in Death01's final pose. There were no console errors and no failed requests on either.
+    - In headless software GL the death fade, a CSS transition timed by the wall clock (1.5 s), covers the screen
+      before 0.3 s of game time. The frames were taken with the fade hidden.
+- **Left as it was:** `test-slippery-slope-motion` rewrites `docs/carlisle-relay/slope-motion/native.json` every
+  time it runs (the committed copy still names `player.slide` where the game now plays `player.slope-slide`). The
+  rewritten copy was put back, not committed. Whether the rest of `check:all` passes was not checked here.

@@ -24003,9 +24003,11 @@ export class Player {
     }
     this.grounded = false;
     this.deathPoseFrozen = false;
-    // Finish the canned fall first. Only a continuing unsupported drop gets
+    // Finish the canned fall first (Death01 runs 1.2 s), under either bail
+    // physics: a death is not a bail, and the articulated body is only the
+    // tumble that takes over after it. Only a continuing unsupported drop gets
     // the existing tumble, with no recovery/second damage or life charge.
-    if (!this.deathRagdoll && this.deathElapsed >= (this.bailPhysics === 'active' && !this.breakApart?.active ? 0 : 1.2)) {
+    if (!this.deathRagdoll && this.deathElapsed >= 1.2) {
       this.deathRagdoll = true;
       // Keep Death01's finished joints while the existing bail tumble owns
       // outer motion; selecting a fresh bail clip would stand the corpse up.
