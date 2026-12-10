@@ -251,6 +251,7 @@ Dimensions and timings here apply to this game's player, board and components. [
 | Board ollie, tap | ≈ 0.56 m | cannot clear a crate |
 | Grind jump (pop 12.5 m/s) | ≈ 2.4 m above the rail | a row one crate higher |
 | Ledge grab out of a jump (lip ≤ 2.4 m above the feet) | platform lips to ≈ 5.2 m (full jump) / ≈ 7.0 m (double) | never crate tops; never from the ground (XV.3) |
+| Board clamber or board ledge grab (XV.3) | from the ground, a top up to 1.25 m over the wheels; out of an ollie, a lip up to 2.65 m over the wheels as he meets its face | never crate tops; the board ledge grab never from the ground |
 
 The double jump fires after *any* launch (floor, crate bounce, arrow) and adds ≈ 1.74 m; all values
 in the table assume the listed input.
@@ -300,13 +301,13 @@ Holding Jump accelerates the board during the charge. Use the speed at take-off 
 floor. A gap that needs the full running distance needs that much flat run-up in front of it;
 standing jumps were not measured and travel less.
 
-**Forgiveness the level can count on** (all from `src/tuning.ts`; do not retune them for a level):
+**Forgiveness the level can count on** (all from `src/tuning.ts`, and the board's ledge moves from `BOARD_LEDGE` in `src/player.ts`; do not retune them for a level):
 
 | Rule | Value | What it means for layout |
 |---|---|---|
 | Coyote time | 0.28 s after leaving an edge (`coyoteTime`) | ≈ 2.5 m of travel at run speed, ≈ 3.4 m at cruise: a late press still jumps, so a take-off edge is not a precision test |
 | Edge catch | rolling or skating off a lethal edge slower than 6 m/s teeters at the brink (`teeterCatchSpeed`) | slow players are protected at every lethal edge; fast ones are not |
-| Ledge grab | in the air: lips up to 2.4 m above the feet, held up to 6 s (`ledgeReach`, `ledgeGrabTime`), and only where there is room to hang: no ground to stand on within the skater's standing reach (2.55 m, feet to raised fingertips) under the lip. From the ground: only a lip above that reach, which the default reach never is | a jump that falls short of a platform *top* still catches its lip when the drop under it is more than 2.55 m; a lower lip is never hung from (he would be standing on the floor), so a step is jumped clean or bumped and is never a way to stop a board. A tap jump rises 2.1 m and a held one 2.7 m: a wall of 2.1–2.55 m takes the held jump. Platforms and walls only, never crate tops; a vert's lip is caught at any height (XV.16) |
+| Ledge grab, and ledges on the board | **The hang**, on foot, or in a board air where neither board move takes the lip (the board is put away for it): in the air, lips up to 2.4 m above the feet, held up to 6 s (`ledgeReach`, `ledgeGrabTime`), and only where there is room to hang: no ground to stand on within the skater's standing reach (2.55 m, feet to raised fingertips) under the lip. From the ground: only a lip above that reach, which the default reach never is. **On the board** a ledge is gone up with the board instead, and he is skating before, during and after it (`BOARD_LEDGE` in `src/player.ts`): the board clamber for a top 0.27–1.25 m over his wheels, from the ground or in a board air; the board ledge grab for a lip over 1.25 m and up to 0.25 m past the catch reach (2.65 m by default), in a board air only. What the top must be, and where neither move happens: [LEVEL_FILE_FORMAT.md](LEVEL_FILE_FORMAT.md#authored-values) ("A ledge met on the board…") | On foot, a jump that falls short of a platform *top* still catches its lip when the drop under it is more than 2.55 m; a lower lip is never hung from (he would be standing on the floor), so a step is jumped clean or bumped. A tap jump rises 2.1 m and a held one 2.7 m: a wall of 2.1–2.55 m takes the held jump. On the board a step is not only jumped clean or bumped: a 0.27–1.25 m top ridden into within about 53° of square, at 2.5 m/s or more into its face, is clambered; an ollie that comes up short of a step is clambered or caught with the board ledge grab; either way he rides on along the top. A slower roll or a glancing line meets the face as it always did, and from the ground a face over 1.25 m is a wall that needs an ollie first. Platforms and walls only, never crate tops; on foot a vert's lip is caught at any height (XV.16), but no vert is gone up with the board |
 | Edge grinding | edges along local travel grind by default in either direction, excluding those within 15° of perpendicular in XZ. Rail snap radius is 2.1 m (`railSnapDistance`) | an exposed side lip along the landing can save a short jump |
 
 ### XV.4 Riding into a crate
@@ -530,9 +531,15 @@ pipe. The table gives the layout consequences for each approach.
 Popping out of a pipe lands on the board at about 4.5 m/s, like any other air. He gets off it there as he
 does anywhere, by braking or by rolling to a stop (the brake has him on his feet 0.6 s and 1.7 m after
 the touchdown), so the stretch after a pipe can still be plain platforming: steps of 1.6 m or less
-(a tap jump rises 2.1 m), gaps, boxes to spin. Nothing there is climbed by the hands: a lip lower than
-the skater's standing reach above the floor under it (2.55 m) is a bump from the ground and is not caught
-out of a jump or an ollie either (XV.3), so a step cannot be used to stop a board.
+(a tap jump rises 2.1 m), gaps, boxes to spin. On foot nothing there is climbed by the hands: a lip lower
+than the skater's standing reach above the floor under it (2.55 m) is a bump from the ground and is not
+hung from out of a jump either (XV.3). A rider who stays on the board goes up such a step with the board
+instead (XV.3) and rides on along the top, meeting what stands on it as any mounted rider does (the
+crate-contact row above). Ollied into, a 1.6 m step is clambered where his wheels are within 1.25 m of
+its top as he meets the face, with his left hand on the top and the deck in his right, and caught with
+the board ledge grab where they are lower; an ollie that clears it lands on it, as before. Ridden into
+from the ground it is still a wall: the board clamber takes tops up to 1.25 m over his wheels. To play
+the stretch on foot he brakes or rolls to a stop first.
 
 **Approach and recovery.** A jump leaves the ground when Jump is *let go*: a tap carries 5.25 m, a 14-frame hold 5.3 m (5.85 m
 to a landing 1.5 m lower) after 2.1 m of run. A full stop from a run takes 1.9 m, so a waiting place is
@@ -600,8 +607,9 @@ cannot be climbed this way.
 - **It does not refresh the double jump**, and it does not spend it.
 
 **On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (any
-airborne hit at more than about 8 m/s into the face); below that speed the 0.2 s after the touch counts
-too. For the same 0.08 s hold the deck is slapped flat on the face under both feet and the rider clings on
+airborne hit at more than about 8 m/s into the face; a face whose top is a ledge he goes up with the board,
+XV.3, is gone up instead unless the plant was pressed first); below that speed the 0.2 s after the touch
+counts too. For the same 0.08 s hold the deck is slapped flat on the face under both feet and the rider clings on
 it, chest to the wall. It returns 90 % of the speed carried into the wall (never less than 8 m/s) and pops at 10 m/s.
 From a full-charge ollie at 23.9 m/s: out at 21.4 m/s, apex 3.2 m, touchdown 14 m back from the wall,
 riding. A deck mid-flip is caught by the plant and the air after it is a fresh one for tricks, so
@@ -1275,8 +1283,9 @@ geometry checks below.
 - [ ] On a one-line stretch a stack of boxes stands ≥ 9 m back from a brink or a timed footing, a
   hovering enemy ≥ 10 m, and every place to wait has ≥ 4 m of fixed floor (XV.14).
 - [ ] No step on an on-foot route is taller than 1.6 m unless it is meant to be caught out of a jump, and
-  a lip meant to be caught has more than the skater's reach (2.55 m) of drop under it: nothing lower is
-  hung from, from the ground or in the air (XV.3).
+  a lip meant to be caught has more than the skater's reach (2.55 m) of drop under it: on foot nothing
+  lower is hung from, from the ground or in the air (XV.3). A rider who arrives on the board goes up such
+  a step with the board where it is within the board-ledge envelope (XV.3).
 - [ ] Every side-scroll stretch reads left to right (owner's rule, November 2026): its travel zone heads
   east (`dir: 'E'`), any fixed side view over it looks from the south, and bonus rounds run toward +X. A
   route that doubles back plays the westward leg into the screen, never side-on (Powderkeg Peak's upper

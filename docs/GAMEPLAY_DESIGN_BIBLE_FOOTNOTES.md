@@ -1651,9 +1651,15 @@ pipe. Measured from a wait at each lip (4 m/s onto the wall) with the stick held
 Popping out of a pipe lands on the board at about 4.5 m/s, like any other air. He gets off it there as he
 does anywhere, by braking or by rolling to a stop (the brake has him on his feet 0.6 s and 1.7 m after
 the touchdown), so the stretch after a pipe can still be plain platforming: steps of 1.6 m or less
-(a tap jump rises 2.1 m), gaps, boxes to spin. Nothing there is climbed by the hands: a lip lower than
-the skater's standing reach above the floor under it (2.55 m) is a bump from the ground and is not caught
-out of a jump or an ollie either (XV.3), so a step cannot be used to stop a board.
+(a tap jump rises 2.1 m), gaps, boxes to spin. On foot nothing there is climbed by the hands: a lip lower
+than the skater's standing reach above the floor under it (2.55 m) is a bump from the ground and is not
+hung from out of a jump either (XV.3). A rider who stays on the board goes up such a step with the board
+instead (XV.3) and rides on along the top, meeting what stands on it as any mounted rider does (the
+crate-contact row above). Ollied into, a 1.6 m step is clambered where his wheels are within 1.25 m of
+its top as he meets the face, with his left hand on the top and the deck in his right, and caught with
+the board ledge grab where they are lower; an ollie that clears it lands on it, as before. Ridden into
+from the ground it is still a wall: the board clamber takes tops up to 1.25 m over his wheels. To play
+the stretch on foot he brakes or rolls to a stop first.
 
 Additional measurements and reproductions are recorded in [Side Platform Lab](SIDE_PLATFORM_LAB.md), [Side-on Pipes](SIDE_ON_PIPES.md) and [Vert Run-up](VERT_RUN_UP.md). The wall kick and Wallplant measurements come from `tools/test-wall-plant.mjs`.
 
