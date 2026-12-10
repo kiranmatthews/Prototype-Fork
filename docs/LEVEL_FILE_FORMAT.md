@@ -102,8 +102,12 @@ from the geometry, wherever on-foot ledge grabs are allowed.
   crates, moving platforms, slot steps or vert.
 - **Where it does not happen.** In levels with `ledgeGrabs: false`, kite tows, boss levels, the hub
   and always-skate parks; while Grind is held (that asks for the wallride or the lip's own grind), a
-  wall plant has been pressed, or he is grabbing, in a manual, on vert or in a pipe. There the older
-  rule holds: a slow ride into a face stops against it and a fast one is a fall.
+  wall plant has been pressed, or he is in a grab (held, or still being let go), in a manual, on vert
+  or in a pipe. There the older rule holds: a slow ride into a face stops against it and a fast one is
+  a fall.
+- **In the middle of a trick.** A flip or a spin in progress ends as the ledge takes him (the deck is
+  caught in his hand), and no trick of that air is landed through the move: a grab let go in time pays
+  no speed burst on the top.
 
 A top lower than 0.27 m is rolled or ollied onto as before, and an ollie that clears a top lands on it.
 

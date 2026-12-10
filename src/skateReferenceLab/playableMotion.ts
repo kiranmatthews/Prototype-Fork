@@ -330,6 +330,9 @@ export class PlayableSkateMotion {
     if(!['ride','air'].includes(p.state))return p.state;
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||p.bailRiseAge>=0)return 'bail recovery';
     if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
+    // (a ledge he is going up with the board has all of him, whatever he was in the middle of as it took him: a grab
+    // he was letting go of is not still his pose's owner)
+    if(p.boardLedgeOwnsRide)return BOARD_LEDGE_OWNER;
     if(p.spinning)return SPIN_OWNER;
     if(p.flipT>0||p.specialFlip)return DECK_TRICK_OWNER;
     if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return GRAB_OWNER;
@@ -341,7 +344,6 @@ export class PlayableSkateMotion {
     if(p.wallPlantOwnsRide)return WALLPLANT_OWNER;
     if(p.dropInOwnsRide)return DROP_IN_OWNER;
     if(p.railVaultOwnsRide)return RAIL_VAULT_OWNER;
-    if(p.boardLedgeOwnsRide)return BOARD_LEDGE_OWNER;
     if(p.lipStallT>0||Math.abs(p.lipYawPose)>.001)return 'lip stall / release';
     if(p.vertAir||p.pipeHang||p.freeSkate&&p.grounded&&p.onTransition)return TRANSITION_OWNER;
     if(p.nativeAirPresentation||p.launchPresentation)return 'special launch';
@@ -822,6 +824,12 @@ export class PlayableSkateMotion {
         this.turnRoot(this.handover,wrap(yawOf(this.handover[0].q)-yawOf(this.body.quaternion)));
         this.drawRerooted();
       }
+    }
+    // A ledge that takes him with the board out of another of the controller's own poses (a flip he was in the
+    // middle of, a grab he was letting go of) is come to out of the pose he was last drawn in, and that one's own
+    // hand-over is over: a trick's would go on standing his feet on a deck that is in his hand now.
+    else if(this.nativeOwner===BOARD_LEDGE_OWNER&&previousOwner!==null&&previousOwner!==BOARD_LEDGE_OWNER&&this.lastPose){
+      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
     }
     if(!mounted||!p.grounded||!this.enabled)this.iceBlend=0;
     const ice=this.nativeOwner==='ice balance';

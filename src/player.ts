@@ -23754,10 +23754,16 @@ export class Player {
     this.pipeEndFly = false; this.rollOffT = 0; this.vertGravT = 0;
     this.flipTimer = 0; this.starTimer = 0; this.doubleJumpAir = false;
     // A deck mid-flip is caught in his hand, and a rotation in progress is settled where it is.
+    // (...and the spin a flip is begun with, or one he was in on the ground, is over: he does not go on round through it)
+    this.endAirSpinGlide(false);
+    this.spinTimer = 0; this.spinAngle = 0;
     this.flipT = 0; this.specialFlip = null; this.flipDuration = CONST.flipTime;
     this.deckTricksThisAir.clear();
     this.grindAirTrickCompleted = false;
     this.queuedFlip = null; this.queuedGrab = null;
+    // (...and no trick of the air before it is landed through it: a grab let go in time pays no burst on the top.
+    // His pace off it is its own.)
+    this.grabGraceTimer = 0;
     this.visualYaw = wrapAngle(this.visualYaw + this.grabSpinAngle);
     this.grabSpinAngle = 0;
     this.wallKickAir = false;
@@ -30434,11 +30440,13 @@ export class Player {
     if(this.railVault?.skate&&!this.railVaultOnHand&&this.grabPose<=0)
       this.playerAnimationBridge.modulateDeformations(skateRailVaultElasticity(throughKeys(RAIL_VAULT_BEAT_AT,RAIL_VAULT_BEAT_AMOUNT,this.railVaultProgress)));
     // (On the deck either side of a ledge gone up with it. Rolling in, he sinks as the clamber's own picture has him:
-    // its lengths begin there. Back on the deck he is squashed in the landing's give, and long in its rebound.)
+    // its lengths begin there. Back on the deck he is squashed in the landing's give, and long in its rebound: that
+    // squash comes on from his own length, where its picture left him, and is whole as the landing has given.)
     if(this.boardLedgeRolling)this.playerAnimationBridge.modulateDeformations(skateBoardClamberElasticity(this.boardLedgeProgress));
     else if(this.boardLedgeCrouch!==0&&!this.boardLedgeOnHand&&this.freeSkate&&this.grabPose<=0)
       this.playerAnimationBridge.modulateDeformations(skateBoardLedgeElasticity(
-        this.boardLedgeCrouch>0?-Math.min(1,this.boardLedgeCrouch):Math.min(1,-this.boardLedgeCrouch*3)));
+        (this.boardLedgeCrouch>0?-Math.min(1,this.boardLedgeCrouch):Math.min(1,-this.boardLedgeCrouch*3))*
+        (this.boardLedgeAfterT>=0?THREE.MathUtils.smoothstep(this.boardLedgeAfterT,0,BOARD_LEDGE_AFTER.give):1)));
     if(this.kiteTowing&&this.kiteGrab.hang>0)this.playerAnimationBridge.modulateDeformations(
       kiteGrabElasticity(this.kiteGrab.hang,this.kiteGrab.pose,this.stance,this.kiteGrab.returnAge));
     if(revertMotion)this.playerAnimationBridge.modulateDeformations(skateRevertElasticity(revertMotion,this.revertPoseSign));

@@ -14,6 +14,9 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 //    way: a kerb, a top too high for the ground, a wall with no top in reach, a top too thin or
 //    with something standing on it, a bar along its lip, a slow roll into it, a glancing line,
 //    Grind held, a level that has no ledge grabs or keeps him on the board, and anyone on foot.
+//  - Met in the middle of a trick it has all of him: a deck mid-flip is caught in his hand and
+//    the spin it was begun with is over, as is one he was in on the ground; no trick of the air
+//    before it is landed through it. A grab he has not finished letting go of keeps its own ending.
 const FACE_Z = -24, FLOOR = 0;
 const LANES = [
   ['kerb', 0.2], ['shin', 0.3], ['knee', 0.6], ['waist', 1.0], ['chest', 1.2], ['head', 1.6],
@@ -51,7 +54,8 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   // (`frames` steps; with `settle`, on past them until a move that is under way is over, and that many steps more)
   const run = (frames, input, settle = 0) => {
     const seen = { bail: -1, moves: 0, moving: false, moveFrames: 0, kinds: new Set(), carried: 0, owned: false, hints: new Set(), states: new Set(),
-      offBoard: 0, minZ: Infinity, maxY: -Infinity, deaths: p.totalDeaths, frames: 0, entry: Math.abs(p.speed), slowest: Infinity };
+      offBoard: 0, minZ: Infinity, maxY: -Infinity, deaths: p.totalDeaths, frames: 0, entry: Math.abs(p.speed), slowest: Infinity,
+      flipped: false, spun: false, grabbed: false, tricked: 0 };
     let after = settle;
     for (let i = 0; i < frames || (settle > 0 && i < 900 && (p.boardLedge || after-- > 0)); i++) {
       const state = makeInput(typeof input === 'function' ? input(i) : input); p.rawInput = state;
@@ -61,6 +65,9 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
       if (p.boardLedge && !seen.moving) { seen.moves++; seen.entry = Math.abs(p.speed); }
       seen.moving = !!p.boardLedge;
       if (p.boardLedge) { seen.moveFrames++; seen.kinds.add(p.boardLedge.kind); seen.slowest = Math.min(seen.slowest, Math.abs(p.speed)); }
+      // (the trick he was in before it, and any he is still in as he goes up it)
+      if (p.boardLedge) { if (p.spinning || p.flipT > 0 || p.grabPhase !== 'none') seen.tricked++; }
+      else if (seen.moves === 0) { seen.flipped ||= p.flipT > 0; seen.spun ||= p.spinning; seen.grabbed ||= p.grabPhase !== 'none'; }
       seen.carried = Math.max(seen.carried, p.boardLedgeCarry);
       seen.owned ||= p.boardLedgeOwnsRide;
       seen.hints.add(p.animationClipHint);
@@ -160,7 +167,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   // (X pressed `from` m out from the face and held for `hold` steps)
   const ollie = (name, speed, hold, from, extra = {}) => {
     place(laneX(name), FACE_Z + from + 0.56, 0, -1, true, speed);
-    return run(100, i => ({ jumpHeld: i < hold, jumpPressed: i === 0, jumpReleased: i === hold, ...extra }), 30);
+    return run(100, i => ({ jumpHeld: i < hold, jumpPressed: i === 0, jumpReleased: i === hold, ...(typeof extra === 'function' ? extra(i) : extra) }), 30);
   };
   // An ollie that comes up short of a top: clambered from the air.
   r = ollie('head', 10, 8, 4);
@@ -194,10 +201,37 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   level.ledgeGrabs = true;
   notGoneUp('an ollie to a 2.4 m lip in a level with no ledge grabs', r);
   checks += 4;
+
+  // ---- met in the middle of a trick
+  // A flip begun as he comes to it (Square, `at` steps after X): the deck is caught in his hand, and neither the flip
+  // nor the spin it was begun with goes on through the move.
+  for (const [name, hold, from, at, kind, clip] of [['head', 8, 4, 12, 'clamber', 'player.board-clamber'], ['high', 12, 4, 14, 'grab', 'player.board-ledge-grab']]) {
+    r = ollie(name, 10, hold, from, i => ({ spinPressed: i === at, spinHeld: i === at }));
+    assert.ok(r.flipped && r.spun, `a flip into a ${laneTop(name)} m ledge: fixture, no flip was begun before it (${say(r)})`);
+    wentUp(`a flip into a ${laneTop(name)} m ledge`, r, kind, laneTop(name), clip, 0.75, 10);
+    assert.equal(r.tricked, 0, `a flip into a ${laneTop(name)} m ledge: he is still in it as he goes up (${r.tricked} steps)`);
+    checks++;
+  }
+  // A spin he is in on the ground as he rides into one is over as he steps off for it.
+  place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, i => ({ spinPressed: i === 28, spinHeld: i === 28 }), 30);
+  assert.ok(r.spun, `a spin into a 1.0 m ledge: fixture, he was not spinning before it (${say(r)})`);
+  wentUp('a spin into a 1.0 m ledge', r, 'clamber', 1.0, 'player.board-clamber', 0.9, 10);
+  assert.equal(r.tricked, 0, `a spin into a 1.0 m ledge: he is still spinning as he goes up (${r.tricked} steps)`);
+  // A grab let go in time before it is not landed through it: its burst is not paid on the top.
+  r = ollie('head', 10, 8, 4, i => ({ grabHeld: i >= 9 && i < 12, grabPressed: i === 9 }));
+  assert.ok(r.grabbed, `a grab let go before a 1.6 m ledge: fixture, no grab was taken (${say(r)})`);
+  wentUp('a grab let go before a 1.6 m ledge', r, 'clamber', 1.6, 'player.board-clamber', 0.9, 10);
+  assert.ok(Math.abs(p.speed) < 12.5, `a grab let go before a 1.6 m ledge: its burst was paid on the top (${Math.abs(p.speed).toFixed(2)} m/s)`);
+  // ...and one he has not let go of, or is still letting go of (its release is its bail window), keeps its own
+  // ending, the wall's or the hang's: he is not gone up with the board.
+  r = ollie('head', 10, 8, 4, i => ({ grabHeld: i >= 10 && i < 14, grabPressed: i === 10 }));
+  notGoneUp('a grab being let go at a 1.6 m ledge', r);
+  checks += 3;
   console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);
 }, { levelEntry });
 // The two moves as the game's own animation draws them (the clamber from the ground, the clamber
-// from a board air, and the ledge grab).
+// from a board air, the same out of a flip begun just before it, and the ledge grab).
 //  - He is on the board before and after, and the deck is in his right hand between: nothing of
 //    it, nor of him, is through the ledge or the ground on the way.
 //  - His left hand is on the top while it bears on it. From the ground he steps off the deck
@@ -231,7 +265,8 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
   const DECK = [['nose', 0, .2, .99], ['tail', 0, .2, -.99], ['front left wheel', -.2, 0, .62], ['front right wheel', .2, 0, .62], ['back left wheel', -.2, 0, -.62], ['back right wheel', .2, 0, -.62],
     ['middle', 0, .05, 0], ['front', 0, .08, .5], ['back', 0, .08, -.5]];
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
-  for (const [label, name, speed, ollie] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['ledge grab', 'high', 10, [12, 4]]]) {
+  // (`flip`: Square is pressed that many steps after X)
+  for (const [label, name, speed, ollie, flip] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]]]) {
     const x = laneX(name), top = FLOOR + laneTop(name);
     // (6 m of ordinary riding first: what he is drawn as when it begins is the ride's own picture)
     const z0 = FACE_Z + (ollie ? ollie[1] + 0.56 : 3.2) + 6;
@@ -248,7 +283,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
       if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
       const j = f0 < 0 ? -1 : i - f0;
       if (f0 < 0) p.speed = speed;
-      const state = makeInput(ollie && j >= 0 ? { jumpHeld: j < ollie[0], jumpPressed: j === 0, jumpReleased: j === ollie[0] } : {}); p.rawInput = state;
+      const state = makeInput(ollie && j >= 0 ? { jumpHeld: j < ollie[0], jumpPressed: j === 0, jumpReleased: j === ollie[0], spinPressed: j === flip, spinHeld: j === flip } : {}); p.rawInput = state;
       if (!seen) riding = at('hips').y - p.pos.y;
       p.step(dt, state, level); level.update(dt);
       if (j < 0) continue;

@@ -302,9 +302,9 @@ ollie's landing and twice as quick.
 
 | Profile | Torso, upper arm, forearm, thigh, shin | Where it squashes and stretches |
 |---|---|---|
-| `board-clamber` | .12 .07 .11 .10 .13 | keyed to the clip's own beats (`BOARD_CLAMBER_ELASTIC_BEATS`): a squash building as he sinks on the deck, fullest as he steps off it; all but his own length again as the foot is loaded; a stretch going up off it onto his arm, fullest as the foot leaves the ground; a squash folded over his hand at the lip; a stretch as his legs open down for the deck and a small squash on it. Gameplay keys the same lengths while he is still rolling in (`skateBoardClamberElasticity`), so the sink is one curve across the frame the clip becomes his pose |
-| `board-ledge-grab` | .13 .11 .15 .11 .14 | keyed to `BOARD_LEDGE_GRAB_ELASTIC_BEATS`: a little length as the deck is taken; the full stretch at the catch, his whole weight on one arm; the full squash gathered against the face; long again up it; a squash over his hand at the lip; a stretch opening down for the deck and a small squash on it |
-| `board-ledge-board` | .12 .08 .12 0 0 | back on the deck after either (`skateBoardLedgeElasticity`): the give and the rebound as he lands on the top, his trunk to 0.88 of its length by 0.12 s and 1.06 by 0.24 s. The deck owns both feet then, so the legs keep their lengths |
+| `board-clamber` | .12 .07 .11 .10 .13 | keyed to the clip's own beats (`BOARD_CLAMBER_ELASTIC_BEATS`): a squash building as he sinks on the deck, fullest as he steps off it; all but his own length again as the foot is loaded; a stretch going up off it onto his arm, fullest as the foot leaves the ground; a squash folded over his hand at the lip; a stretch as his legs open down for the deck, and his own length again as it is under his feet. Gameplay keys the same lengths while he is still rolling in (`skateBoardClamberElasticity`), so the sink is one curve across the frame the clip becomes his pose |
+| `board-ledge-grab` | .13 .11 .15 .11 .14 | keyed to `BOARD_LEDGE_GRAB_ELASTIC_BEATS`: a little length as the deck is taken; the full stretch at the catch, his whole weight on one arm; the full squash gathered against the face; long again up it; a squash over his hand at the lip; a stretch opening down for the deck, and his own length again as it is under his feet |
+| `board-ledge-board` | .12 .08 .12 0 0 | back on the deck after either (`skateBoardLedgeElasticity`): the give and the rebound as he lands on the top, his trunk to 0.88 of its length by 0.12 s and 1.06 by 0.24 s. The squash comes on from his own length, where the clip leaves him (each clip's lengths end as they begin, at 1), and is whole as the landing has given. The deck owns both feet then, so the legs keep their lengths |
 
 Two things about these lengths are not what they look like. A limb that holds something is keyed short only
 where it has room to be: his pelvis is where its path has it, so a planted leg keyed short under it is a
@@ -327,6 +327,15 @@ begins. The foot he steps off onto reaches for its place at the leg's full lengt
 deck (his pelvis is still too high for it to be down), and what keeps a foot out of the ground or the ledge
 moves it there in a line: a leg solved part of the way to a place swings its knee part of the way round, and
 slid the planted foot.
+
+Met in the middle of a trick, the move has all of him from its first frame. A deck mid-flip is caught in his
+hand, and the spin a flip is begun with (or one he was in on the ground) ends there: left running, it turned
+him a whole turn round through the clamber with his hand 1.2 m off the top. The playable-motion overlay comes
+to the move out of the pose he was last drawn in, over its own 0.07 s, whatever hand-over the trick was still
+in (a trick's goes on standing his feet on a deck that is in his hand now). No trick of the air before it is
+landed through it: a grab let go in time pays no burst on the top, and his pace off it is the move's own. A
+grab he has not finished letting go of (its 0.15 s release is its bail window) keeps its own ending, the
+wall's or the hang's.
 
 ## Focused verification
 

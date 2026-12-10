@@ -158,15 +158,16 @@ export function buildBoardLedgeGrabClip(rigId: string): AnimationClip {
  * The clamber: the sink on the deck, fullest as he steps off it; all but his own length again as the
  * foot he stepped onto is loaded (his pelvis is lowest then, and a leg keyed short there would be
  * a straight one: its knee is what gives); long going up off it onto his arm; folded over the hand;
- * opening down for the deck, and a little folded on it. The grab: at his full length at the catch
- * (it is his whole weight on one arm), squashed against the face, long again up it, and over as the
- * clamber is. Gameplay keys the landing's give and rebound on the deck after it itself.
+ * opening down for the deck, and his own length again as it is under his feet. The grab: at his full
+ * length at the catch (it is his whole weight on one arm), squashed against the face, long again up
+ * it, and over as the clamber is. Each ends as it began, at his own length: gameplay keys the
+ * landing's give and rebound on the deck after it itself, from there.
  */
 export const BOARD_CLAMBER_ELASTIC_BEATS: readonly (readonly [number, number])[] = [
   [0, 0], [BOARD_CLAMBER_MOMENTS.off, -.8], [BOARD_CLAMBER_MOMENTS.plant, -.25], [.44, .9], [BOARD_CLAMBER_MOMENTS.over, -.55],
-  [.84, .7], [1, -.2],
+  [.84, .7], [1, 0],
 ];
 export const BOARD_LEDGE_GRAB_ELASTIC_BEATS: readonly (readonly [number, number])[] = [
   [0, 0], [BOARD_LEDGE_GRAB_MOMENTS.off, .3], [BOARD_LEDGE_GRAB_MOMENTS.catch, 1], [.27, .35], [BOARD_LEDGE_GRAB_MOMENTS.kick, -1],
-  [.50, .85], [BOARD_LEDGE_GRAB_MOMENTS.pull, .4], [BOARD_LEDGE_GRAB_MOMENTS.over, -.55], [.92, .7], [1, -.2],
+  [.50, .85], [BOARD_LEDGE_GRAB_MOMENTS.pull, .4], [BOARD_LEDGE_GRAB_MOMENTS.over, -.55], [.92, .7], [1, 0],
 ];
