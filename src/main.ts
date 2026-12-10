@@ -4044,6 +4044,11 @@ player.onGameOver = () => {
   gameFlow.showGameOver(currentCampaignName());
 };
 
+// Shopify's rail sparks, struck from his board wherever it grinds.
+// (Declared ahead of the camera's own state: tools lift that block out whole to run the camera alone.)
+const grindSparks = new GrindSparks();
+scene.add(grindSparks.mesh);
+
 // --- Crash-style corridor camera -------------------------------------------
 // Hard-locked to the course axis: it only translates, never yaws, so screen
 // left/right always equal world left/right. Crash 2 framing: close and low,
@@ -4085,9 +4090,6 @@ const parkChaseCamera = new ParkChaseCamera();
 
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
-// Shopify's rail sparks, struck from his board wherever it grinds.
-const grindSparks = new GrindSparks();
-scene.add(grindSparks.mesh);
 const cameraFallHold = new CameraFallHold();
 const carlisleSceneryCamera = new CarlisleSceneryCamera();
 const chiefCamera = new ChiefCamera();
@@ -4153,14 +4155,18 @@ function updateCamera(dt: number): void {
   loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
   if(!player.authoredSkateCamera&&level.cameraAirLift===1&&player.vertAir&&loopCameraFraming.active)cameraOverlayHeroFraming.apply(camera,player.cameraPoseBounds,dt,framingSnap);
   else cameraOverlayHeroFraming.reset();
-  authoredSkateCamera.apply(camera, player.authoredSkateCamera ? {
+  // A park filmed by the park camera has its own wall frame on banks and in vert air, at its own lens
+  // (ParkChaseCamera). The vert camera a level's surfaces ask for stands down there: it would cut to
+  // another rig and another lens wherever one of those surfaces begins.
+  const authoredVert = player.authoredSkateCamera && !level.parkCamera;
+  authoredSkateCamera.apply(camera, authoredVert ? {
     position:subject,heading:player.skateCameraHeading,up:player.skateCameraUp,
     vertAir:player.vertAir,vertNormal:player.vertNormal,verticalSpeed:player.vVel,
     speed:player.cameraSkateSpeed,grounded:player.skateCameraSupported,bailing:player.skateCameraBailing,
   } : null,dt,framingSnap,level.groundMeshes,{
     camDist:level.cameraRig?.camDist??TUNING.parkCamDist,camHeight:level.cameraRig?.camHeight??TUNING.parkCamHeight,camPitch:level.cameraRig?.camPitch??TUNING.parkCamPitch,camFov:level.cameraRig?.camFov??TUNING.parkCamFov,
   });
-  if(player.authoredSkateCamera)cameraLook.apply(camera,authoredSkateCamera.aim);
+  if(authoredVert)cameraLook.apply(camera,authoredSkateCamera.aim);
   chiefCamera.apply(camera,level.boss,subject,dt,framingSnap);
   if(level.boss)camControlDir.copy(chiefCamera.heading);
   launchCamera.apply(camera,subject,level.verticalLoop&&!level.verticalLoop.launchCamera?null:player.launchCameraPresentation,dt,framingSnap,input.lookX);

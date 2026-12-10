@@ -19,6 +19,35 @@ const wanted = process.argv[3] || 'beach';
 const launch = {headless: true, ...(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {}),
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']};
 
+const joined = (parts, Type, count) => { const all = new Type(count); let at = 0; for (const part of parts) { all.set(part, at); at += part.length; } return all; };
+// Corners: the three axes apart, every number as its step from the one before (as the 32 bits it is stored
+// in), and the four bytes of every step apart. Neighbouring corners share most of their bits, so the steps
+// are mostly zeros.
+const packCorners = floats => {
+  const words = new Uint32Array(floats.buffer, floats.byteOffset, floats.length), count = words.length;
+  const apart = new Uint32Array(count);
+  let at = 0;
+  for (let axis = 0; axis < 3; axis++) for (let i = axis; i < count; i += 3) apart[at++] = words[i];
+  const out = Buffer.alloc(count * 4);
+  for (let i = 0, previous = 0; i < count; i++) {
+    const step = (apart[i] - previous) >>> 0; previous = apart[i];
+    out[i] = step & 255; out[count + i] = step >>> 8 & 255; out[2 * count + i] = step >>> 16 & 255; out[3 * count + i] = step >>> 24;
+  }
+  return out;
+};
+// Faces: every index as its step from the one before (down as odd numbers, up as even), in as few bytes as
+// it needs, seven bits to a byte.
+const packFaces = indices => {
+  const out = [];
+  for (let i = 0, previous = 0; i < indices.length; i++) {
+    const step = indices[i] - previous; previous = indices[i];
+    let code = step < 0 ? -step * 2 - 1 : step * 2;
+    while (code >= 128) { out.push(code % 128 + 128); code = Math.floor(code / 128); }
+    out.push(code);
+  }
+  return Buffer.from(out);
+};
+
 const browser = await chromium.launch(launch);
 try {
   const page = await browser.newPage({viewport: {width: 640, height: 360}, deviceScaleFactor: 1, serviceWorkers: 'block'});
@@ -128,7 +157,9 @@ try {
   });
   if (park.map !== wanted) throw new Error(`The archive opened on "${park.map}", not "${wanted}"`);
 
-  // One file: a JSON header, then every collider's corners (32-bit floats) and faces (32-bit indices).
+  // One file: a JSON header, then every collider's corners (32-bit floats) and faces (32-bit indices),
+  // each packed so the file is about half the size and unpacks to the same numbers
+  // (src/shopifyParkCollision.ts, `unpackCorners` and `unpackFaces`).
   const floats = [], indices = [];
   let floatCount = 0, indexCount = 0;
   const unpack = (text, Type) => { const bytes = Buffer.from(text, 'base64'); return new Type(bytes.buffer, bytes.byteOffset, bytes.byteLength / Type.BYTES_PER_ELEMENT); };
@@ -144,13 +175,12 @@ try {
   }
   const round = value => Math.round(value * 1e5) / 1e5;
   for (const line of [...park.rails, ...park.copings]) { line.points = line.points.map(round); if (line.rights) line.rights = line.rights.map(round); }
-  const header = Buffer.from(JSON.stringify({version: 1, ...park, floats: floatCount, indices: indexCount}));
+  const corners = packCorners(joined(floats, Float32Array, floatCount)), faces = packFaces(joined(indices, Uint32Array, indexCount));
+  const header = Buffer.from(JSON.stringify({version: 2, ...park, floats: floatCount, indices: indexCount, indexBytes: faces.length}));
   const padded = Math.ceil(header.length / 4) * 4;
-  const out = Buffer.alloc(8 + padded + floatCount * 4 + indexCount * 4);
+  const out = Buffer.alloc(8 + padded + corners.length + faces.length);
   out.write('BMPK', 0, 'latin1'); out.writeUInt32LE(padded, 4); header.copy(out, 8); out.fill(32, 8 + header.length, 8 + padded);
-  let offset = 8 + padded;
-  for (const data of floats) { Buffer.from(data.buffer, data.byteOffset, data.byteLength).copy(out, offset); offset += data.byteLength; }
-  for (const data of indices) { Buffer.from(data.buffer, data.byteOffset, data.byteLength).copy(out, offset); offset += data.byteLength; }
+  corners.copy(out, 8 + padded); faces.copy(out, 8 + padded + corners.length);
   const packed = gzipSync(out, {level: 9});
   const folder = new URL('../public/shopify-park/', import.meta.url);
   await mkdir(folder, {recursive: true});

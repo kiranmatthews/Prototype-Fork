@@ -127,6 +127,35 @@ not been verified. Saves remain in this browser under the game's `skate.*` keys,
 separate from BONEMAN's `solProto*` keys. Localhost progress does not automatically
 transfer to GitHub Pages; `skate/save-data.html` provides save export/import.
 
+## The beach as a BONEMAN level
+
+The beach park is also a level of the main game (**Shopify Beach**, `shopify-beach`,
+`src/levels/shopify-beach.ts`). It is the park alone: its ground, walls, rails, copings and sea, drawn
+with its own surfaces, with none of the archive's goals, characters, pickups, menus or music, and none of
+the archive's code running beside it.
+
+- **Ground and rails.** The archive builds its colliders, rails and copings at run time from its level
+  model. `tools/extract-shopify-park.mjs` reads them once from the running page, exactly as the adapter
+  reads them each visit, and packs them into `public/shopify-park/beach.park.gz` (about 1.2 MB).
+  `src/shopifyParkCollision.ts` hands that pack to the level through the same measuring and adoption the
+  adapter uses (`src/shopifySkate/parkAdoption.ts`), so BoneMan rides the same park in both. Run the tool
+  again only when the archive under `public/skate` changes:
+
+  ```sh
+  node tools/extract-shopify-park.mjs http://127.0.0.1:4173/Prototype-Fork/ beach
+  ```
+
+- **Picture.** `src/shopifyParkVisual.ts` draws the archive's own level model from `public/skate/assets`
+  (the merged surface, decal, glass and plant meshes), and `src/shopifyParkShaders.ts` writes the
+  archive's surface looks again for the main game's renderer from the tables that model carries. The
+  main game supplies the sun, shadows, sky and sea.
+- **What the level adds.** A start on foot on the receipt above the plaza, facing down it; an exit pad at
+  the plaza corner; no checkpoints. Out over the sea he is returned to the last safe ground.
+- **Rules.** The level plays under the board rules of every level plus the ones only a Shopify park's
+  meshes need (`docs/SKATE_PARK_TUNING.md`), and is filmed by the park camera.
+
+`npm run check:shopify-beach` rides it: the start, the roll-in, the sea return, a rail grind and the exit.
+
 ## Source and changes
 
 Captured from <https://bfcm.shopify.com/skate> on 2026-12-02 UTC. This is the

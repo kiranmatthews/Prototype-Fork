@@ -39,7 +39,9 @@ Rail grinds strike Shopify's continuous sparks from the board (`src/grindSparks.
 
 Park and competition levels are filmed by the Shopify park camera (`src/parkChaseCamera.ts`): Shopify's chase arm on the flat and on foot, its orbit on the right stick while he stands still, and BoneMan's own wall frame blended over both on banks and in vert air by how steep he stands. Boulder chases keep their own camera, and linear levels keep the course camera.
 
-The lens there is Shopify's 66.67°. **SKATE PARK · CAMERA** still sets how far the arm stands from him through Park Camera Height and Park Camera Distance, and a level's own camera rig takes precedence over both. Park Camera Tilt, FOV and Speed FOV now shape only the former park camera, which still films takes recorded before these rules. The wall frame keeps its own calibrated lens and swing.
+The lens there is Shopify's 66.67°, on the flat, on banks and in vert air alike. **SKATE PARK · CAMERA** still sets how far the arm stands from him through Park Camera Height and Park Camera Distance, and a level's own camera rig takes precedence over both. Park Camera Tilt, FOV and Speed FOV now shape only the former park camera, which still films takes recorded before these rules. The wall frame keeps its own calibrated swing.
+
+A surface that asks for the vert camera (`skateCamera` on a part: Kona's pools and basin, the School's and the Mall's transitions) gets the park camera's wall frame on these levels. The separate vert rig and its own lens (Park Camera FOV, 49° from the factory) would cut in wherever such a surface begins, so it stands down wherever the park camera films; it still films those surfaces on a level the park camera does not film and in a take recorded before these rules.
 
 A park starts its rider on the board unless its data says `alwaysSkate: false`, and hands the board back after a wipeout taken on it. It no longer holds him there: he can step off, walk, climb and catch ledges in any park or competition, and mount again with X and the stick. A start that stands in a turned travel zone faces him, and points his board, along that zone; after that his frame on foot is the camera's.
 

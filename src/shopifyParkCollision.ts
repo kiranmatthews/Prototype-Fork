@@ -33,6 +33,8 @@ interface PackedHeader {
   colliders: PackedCollider[]; rails: PackedLine[]; copings: PackedLine[];
   water?: PackedWater[];
   floats: number; indices: number;
+  /** How many bytes its faces are packed into. */
+  indexBytes: number;
 }
 export interface PackedPark { header: PackedHeader; floats: Float32Array; indices: Uint32Array }
 
@@ -57,15 +59,41 @@ export interface AdoptedPark {
   colliders: number; faces: number; rails: number;
 }
 
+// A pack keeps its corners and faces as tools/extract-shopify-park.mjs packs them (`packCorners`,
+// `packFaces`): the same numbers in about half the bytes, because the site has a size budget.
+/** Corners: the three axes apart, every number as its step from the one before (as the 32 bits it is stored
+ * in), and the four bytes of every step apart. */
+function unpackCorners(bytes: Uint8Array, count: number): Float32Array {
+  const apart = new Uint32Array(count);
+  for (let i = 0, previous = 0; i < count; i++)
+    apart[i] = previous = (previous + (bytes[i] | bytes[count + i] << 8 | bytes[2 * count + i] << 16 | bytes[3 * count + i] << 24)) >>> 0;
+  const words = new Uint32Array(count);
+  let at = 0;
+  for (let axis = 0; axis < 3; axis++) for (let i = axis; i < count; i += 3) words[i] = apart[at++];
+  return new Float32Array(words.buffer);
+}
+/** Faces: every index as its step from the one before (down as odd numbers, up as even), seven bits to a byte. */
+function unpackFaces(bytes: Uint8Array, count: number): Uint32Array {
+  const indices = new Uint32Array(count);
+  for (let i = 0, at = 0, previous = 0; i < count; i++) {
+    let code = 0, scale = 1, byte: number;
+    do { byte = bytes[at++]; code += (byte & 127) * scale; scale *= 128; } while (byte & 128);
+    indices[i] = previous += code % 2 ? -(code + 1) / 2 : code / 2;
+  }
+  return indices;
+}
+
 /** A packed park from its unpacked bytes. */
 export function parsePackedPark(bytes: ArrayBuffer): PackedPark {
   const view = new DataView(bytes);
   if (bytes.byteLength < 8 || String.fromCharCode(...new Uint8Array(bytes, 0, 4)) !== 'BMPK') throw new Error('not a packed park');
   const length = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, length))) as PackedHeader;
-  if (header.version !== 1) throw new Error(`packed park version ${header.version}`);
-  const floats = new Float32Array(bytes.slice(8 + length, 8 + length + header.floats * 4));
-  const indices = new Uint32Array(bytes.slice(8 + length + header.floats * 4, 8 + length + header.floats * 4 + header.indices * 4));
+  if (header.version !== 2) throw new Error(`packed park version ${header.version}`);
+  const corners = 8 + length, faces = corners + header.floats * 4;
+  if (bytes.byteLength < faces + header.indexBytes) throw new Error('packed park cut short');
+  const floats = unpackCorners(new Uint8Array(bytes, corners, header.floats * 4), header.floats);
+  const indices = unpackFaces(new Uint8Array(bytes, faces, header.indexBytes), header.indices);
   return {header, floats, indices};
 }
 

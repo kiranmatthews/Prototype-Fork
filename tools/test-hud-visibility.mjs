@@ -206,10 +206,12 @@ const frame = (overrides = {}) => ({
   );
   const replay = await text("src/replay.ts");
   const channels = replay.match(/const CHANNELS = \[[\s\S]*?\] as const;/)?.[0] ?? "";
-  assert.doesNotMatch(
+  // L2 was presentation only while all it did was open the inventory. It is the board's brake now (the
+  // board rules of every level), so a take has to carry it or a braked run plays back unbraked.
+  assert.match(
     channels,
-    /inventoryHeld/,
-    "presentation-only inventory input leaked into deterministic replay channels",
+    /'inventoryHeld'/,
+    "L2 brakes the board: a take that leaves it out replays a braked run unbraked",
   );
 
   const level = await text("src/level.ts");

@@ -790,7 +790,17 @@ try {
   for(let frame=0;frame<180;frame++)soft.player.step(CONST.fixedStep,makeInput({grabHeld:true}),soft.level);
   assert.equal(soft.player.boardRolling,false,'impact grace prevented an intentional brake/dismount');
 
-  const fast=createFixture([wall]);fast.player.freeSkate=true;fast.player.speed=TUNING.wallBailSpeed+5;
+  // The board rules of every level (src/shopifySkate/parkImpacts.ts): a wall glances him off at any speed
+  // short of a near head-on smack at PARK_SMACK_SPEED park metres a second, which still wipes him out.
+  const {PARK_SMACK_SPEED}=await server.ssrLoadModule('/src/shopifySkate/parkImpacts.ts');
+  const {RIDER_SCALE}=await server.ssrLoadModule('/src/shopifySkate/riderScale.ts');
+  const smack=PARK_SMACK_SPEED/RIDER_SCALE;
+  assert.ok(smack>TUNING.wallBailSpeed+5,'the smack speed is above the engine\'s own wall threshold');
+  const glance=createFixture([wall]);glance.player.freeSkate=true;glance.player.speed=TUNING.wallBailSpeed+5;
+  for(let frame=0;frame<90&&glance.player.softSkateImpactT<=0&&!glance.player.isBailing;frame++)glance.player.step(CONST.fixedStep,makeInput(),glance.level);
+  assert.equal(glance.player.isBailing,false,'a wall met square below the smack speed wiped him out');
+  assert.ok(glance.player.softSkateImpactT>0&&glance.player.boardRolling,'a wall met square below the smack speed did not glance him off on his board');
+  const fast=createFixture([wall]);fast.player.freeSkate=true;fast.player.speed=smack+1;
   for(let frame=0;frame<90&&!fast.player.isBailing;frame++)fast.player.step(CONST.fixedStep,makeInput(),fast.level);
   assert.equal(fast.player.isBailing,true,'high-speed wall bail was replaced with a soft hit');
   assert.equal(fast.player.softSkateImpactT,0);
@@ -810,7 +820,10 @@ try {
   assert.equal(crawlSpeed.player.softSkateImpact(0, 1, 0.11), true);
   for (let frame = 0; frame < 15; frame++) crawlSpeed.player.step(CONST.fixedStep, makeInput(), crawlSpeed.level);
   assert.equal(crawlSpeed.player.boardRolling, true, 'near-stop impact dismounted during its recovery');
-  assert.ok(crawlSpeed.player.speed > 0 && crawlSpeed.player.pos.z > 0, 'near-stop rebound lost all motion');
+  // A board this slow is stood on where it is, one foot down (the board rules of every level: a board that
+  // stops is not left). It used to creep on at 5 cm/s to hold off the dismount a stop then brought.
+  assert.ok(crawlSpeed.player.freeSkate && crawlSpeed.player.speed === 0 && crawlSpeed.player.pos.z >= 0 && crawlSpeed.player.softSkateImpactT > 0,
+    'near-stop impact did not leave him stood on his board, clear of the obstacle, with its brace still playing');
 
   // (A bar that stands across his way is clambered over, on the board: tools/test-rail-bars.mjs.
   // One set as a trip hazard keeps the board-preserving rebound below the wipeout speed.)
