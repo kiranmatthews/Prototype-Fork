@@ -32,6 +32,8 @@ A nosegrind uses the front truck; pressing the deck tip is a different contact. 
 
 The hand mapping is stance-relative; anatomical left/right alone cannot define a grab. The rig's existing `stance = +1` is right-foot-forward. The viewer names the actual leading foot. Grab and stall terminology was cross-checked against the [skateboarding glossary](https://skateglossary.com/).
 
+The free arm follows the same rule. Each grab's arm swing in `GRAB_TRICKS` (`rightArm` / `leftArm`) is authored for the default mount, `stance = -1` with the deck nose first. `grabArmsMirrored` mirrors it whenever the board is in the other hand: in the other stance, or in a Nosegrab or Tailgrab with the deck reversed. Each grab's free arm is therefore the same in either stance and either way round the deck; the Indy's is raised behind his back in both.
+
 | Flip / special | Motion |
 | --- | --- |
 | Kickflip / Heelflip | Opposite full longitudinal flips |
