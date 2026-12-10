@@ -782,8 +782,8 @@ interface BoardLedge {
   footLeft: THREE.Vector3 | null; footRight: THREE.Vector3 | null;
   /** What is under him in front of the face (world height; far below where nothing is). */
   ground: number;
-  /** Drawing, the deck: as it was under his feet when he took it up (from his feet; how it was turned; which end led), and how far to his right it is carried. */
-  deckAt: THREE.Vector3 | null; deckQ: THREE.Quaternion | null; deckSign: number; aside: number;
+  /** Drawing, the deck: as it was under his feet when he took it up (from his feet; how it was turned; which end led), how far to his right it is carried, and how far it was owed up out of the face as it was last drawn (m; NaN until it is drawn). */
+  deckAt: THREE.Vector3 | null; deckQ: THREE.Quaternion | null; deckSign: number; aside: number; deckOwed: number;
   /** Drawing: how flat each foot still is on what it was last on (0..1). */
   flatLeft: number; flatRight: number;
   /** Drawing: how far the ledge has the deck's nose popped up (rad). */
@@ -21720,12 +21720,18 @@ export class Player {
     const at = LEDGE_DECK_AT.copy(grip).sub(VERT_RUN_AT.copy(rail).applyQuaternion(q));
     // (As it rolls under him its wheels are on the ground; it is clear of it by a little as it comes up off it.)
     const off = B.deckFloor * step(up, 0, 0.35);
-    let sunk = 0;
+    let sunk = 0, inFace = 0;
     for (let i = 0; i < 8; i++) {
       const point = LEDGE_DECK_POINT.set((i & 1 ? 1 : -1) * (i < 4 ? wide : track), i < 4 ? railY : 0, (i & 2 ? 1 : -1) * (i < 4 ? half * 0.98 : truck)).applyQuaternion(q).add(at);
       const inside = inLedge(point);
-      sunk = Math.max(sunk, inside > 0 ? Math.min(top + room - point.y, inside * 3 + off) : floor + off - point.y);
+      if (inside > 0) inFace = Math.max(inFace, Math.min(top + room - point.y, inside * 3 + off));
+      else sunk = Math.max(sunk, floor + off - point.y);
     }
+    // (A deck that was in the face already as he took it up (ridden in nose first, and popped there) is not thrown up
+    // the face for it: what it was owed as it was last drawn is given as it goes out from under his feet, and by then
+    // its nose is up out of the face.)
+    if (!late && Number.isNaN(b.deckOwed)) b.deckOwed = inFace;
+    sunk = Math.max(sunk, inFace - (Number.isNaN(b.deckOwed) ? 0 : b.deckOwed) * (1 - step(up, 0, 0.5)));
     if (sunk > 0) { grip.y += sunk; at.y += sunk; }
     // (the deck is where it was put, and his hand is under its rail there)
     if (late) { at.copy(this.boardLedgeBoardAt); q.copy(this.boardLedgeBoardQ); grip.copy(VERT_RUN_AT.copy(rail).applyQuaternion(q)).add(at); }
@@ -23728,7 +23734,7 @@ export class Player {
     const under = grounded ? null : this.queryGround(level, 0, 0);
     this.beginBoardLedge({ kind, nx, nz, fx, fz, sign, fromX: sx, fromY: this.pos.y, fromZ: sz, top: top.y, lipX, lipZ, grounded,
       t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null, handTo: hold.clone(), footLeft: null, footRight: null,
-      ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, flatLeft: 0, flatRight: 0, lipTurn: 0,
+      ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, flatLeft: 0, flatRight: 0, lipTurn: 0,
       pitch: { Left: Number.NaN, Right: Number.NaN }, pitchWas: { Left: Number.NaN, Right: Number.NaN }, knee: { Left: 0, Right: 0 }, kneeWas: { Left: 0, Right: 0 }, soleLeft: null, soleRight: null, drawnAt: null });
     return true;
   }

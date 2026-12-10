@@ -17,6 +17,8 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 //  - Met in the middle of a trick it has all of him: a deck mid-flip is caught in his hand and
 //    the spin it was begun with is over, as is one he was in on the ground; no trick of the air
 //    before it is landed through it. A grab he has not finished letting go of keeps its own ending.
+//  - An ollie popped right at the wall is one movement too: the deck is taken up from where the
+//    ride had it, its nose in the face, and is not thrown up the face on its way to his hand.
 const FACE_Z = -24, FLOOR = 0;
 const LANES = [
   ['kerb', 0.2], ['shin', 0.3], ['knee', 0.6], ['waist', 1.0], ['chest', 1.2], ['head', 1.6],
@@ -231,7 +233,8 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);
 }, { levelEntry });
 // The two moves as the game's own animation draws them (the clamber from the ground, the clamber
-// from a board air, the same out of a flip begun just before it, and the ledge grab).
+// from a board air, the same out of a flip begun just before it, the ledge grab, and the ledge
+// grab from an ollie popped right at the wall).
 //  - He is on the board before and after, and the deck is in his right hand between: nothing of
 //    it, nor of him, is through the ledge or the ground on the way.
 //  - His left hand is on the top while it bears on it. From the ground he steps off the deck
@@ -265,8 +268,10 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
   const DECK = [['nose', 0, .2, .99], ['tail', 0, .2, -.99], ['front left wheel', -.2, 0, .62], ['front right wheel', .2, 0, .62], ['back left wheel', -.2, 0, -.62], ['back right wheel', .2, 0, -.62],
     ['middle', 0, .05, 0], ['front', 0, .08, .5], ['back', 0, .08, -.5]];
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
-  // (`flip`: Square is pressed that many steps after X)
-  for (const [label, name, speed, ollie, flip] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]]]) {
+  // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
+  // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
+  for (const [label, name, speed, ollie, flip, late] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
+    ['ledge grab popped at the wall', 'high', 10, [18, 4], undefined, true]]) {
     const x = laneX(name), top = FLOOR + laneTop(name);
     // (6 m of ordinary riding first: what he is drawn as when it begins is the ride's own picture)
     const z0 = FACE_Z + (ollie ? ollie[1] + 0.56 : 3.2) + 6;
@@ -298,7 +303,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
       for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
       const M = p.boardG.matrixWorld, inverse = new THREE.Matrix4().copy(M).invert();
-      for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q; }
+      for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck && !(late && frames <= 2)) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q; }
       const lengths = LENGTHS.map(control => p.playerAnimationBridge.deformationValue(control));
       const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - .234), Math.max(0, Math.abs(q.x) - .2376), Math.max(0, Math.abs(q.z) - .99)); };
       // His hands: the left on the top while it bears on it, the right on the deck while it carries it.
@@ -328,11 +333,12 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST }) => {
       hips.push({ t: b ? b.t : Infinity, off: b ? b.off : 0, y: points.hips.y, over: points.hips.y - p.pos.y, landed: !b && p.grounded });
       if (!b && p.grounded && p.boardLedgeAfterT < 0 && hips.filter(h => h.landed).length > 30) break;
     }
-    assert.ok(seen && kind === (label === 'ledge grab' ? 'grab' : 'clamber'), `${label}: it was not begun (${kind || 'nothing'})`);
+    assert.ok(seen && kind === (label.startsWith('ledge grab') ? 'grab' : 'clamber'), `${label}: it was not begun (${kind || 'nothing'})`);
     assert.ok(!p.isBailing && offBoard === 0 && p.freeSkate && p.state === 'ride' && p.grounded && Math.abs(p.pos.y - top) < 0.05, `${label}: he is not riding on its top after it (${p.state}, y ${p.pos.y.toFixed(2)})`);
     assert.ok(worst.body < 0.08, `${label}: he goes through the ledge or the ground (${worst.body.toFixed(3)} m in: ${worst.bodyAt})`);
     assert.ok(worst.deck < 0.08, `${label}: the deck goes through the ledge or the ground (${worst.deck.toFixed(3)} m in: its ${worst.deckAt})`);
-    assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < 0.06, `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
+    // (from the ground at the wall his hand has the whole of the face to go up to the lip, at no more than a hand's pace: it is on its hold a frame late)
+    assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < (late ? 0.1 : 0.06), `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
     assert.ok(worst.holding >= 5 && worst.held < 0.1, `${label}: the deck is not in his right hand (${worst.held.toFixed(3)} m from it at the worst of ${worst.holding} steps)`);
     if (!ollie) assert.ok(worst.plant < 0.06, `${label}: his left foot does not come down beside the deck where he steps off it (${worst.plant.toFixed(3)} m off)`);
     if (!ollie) {

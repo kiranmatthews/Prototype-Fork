@@ -328,6 +328,12 @@ deck (his pelvis is still too high for it to be down), and what keeps a foot out
 moves it there in a line: a leg solved part of the way to a place swings its knee part of the way round, and
 slid the planted foot.
 
+An ollie popped right at the wall takes the deck up with its nose already in the face: the ride draws it there
+as he rolls in. It is not thrown up the face for that. The lift it was owed as it was last drawn is given as it
+goes out from under his feet (the first half of its 0.12 s to his hand), and by then its nose has been popped
+up out of the face, two frames. Given at once, that lift put the deck 0.6 m up the face for one frame and
+brought it back down.
+
 Met in the middle of a trick, the move has all of him from its first frame. A deck mid-flip is caught in his
 hand, and the spin a flip is begun with (or one he was in on the ground) ends there: left running, it turned
 him a whole turn round through the clamber with his hand 1.2 m off the top. The playable-motion overlay comes
@@ -355,12 +361,16 @@ wall's or the hang's.
 - `npm run check:vert-run-up`: the three vert run-up clips on the real rig on
   eleven fixture walls: hands on the coping, pelvis on its path, nothing popping.
 - `npm run check:board-ledge` (`tools/test-board-ledge.mjs`): the board clamber
-  and the board ledge grab on fourteen fixture ledges. 33 rule checks (which
-  tops are gone up from the ground and from a board air, at what pace, and what
-  is left alone), then the three performances on the real rig: on the board
-  before and after, nothing in the ledge or the ground, the left hand on its
-  hold and the deck in the right, the sink, the crest and the landing's give
-  and rebound, and no part of him further in a frame than a body moves.
+  and the board ledge grab on fourteen fixture ledges. 38 rule checks (which
+  tops are gone up from the ground and from a board air, at what pace, what
+  is left alone, and what a flip, a spin or a grab he was in comes to), then
+  five performances on the real rig (the clamber from the ground, from a board
+  air and out of a flip, the ledge grab, and the ledge grab from an ollie popped
+  right at the wall): on the board before and after, nothing in the ledge or the
+  ground, the left hand on its hold and the deck in the right, feet on the deck
+  rolling in and the planted foot still, the sink, the crest and the landing's
+  give and rebound, its squash the move's own, and no part of him further in a
+  frame than a body moves.
 - `tools/test-skate-contacts.mjs`: 13,382 contact/trick frames; 1.99 mm maximum
   sole and 1.00 mm palm error in the fixture. 552 of them are settled poses
   (air, ride, charge, manual and every grab, in both stances) turned on the
