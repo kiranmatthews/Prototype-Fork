@@ -5,6 +5,7 @@ import {relativeRotation} from '../skateReferenceLab/retarget';
 import {boardGroundClearance} from '../skateReferenceLab/boardGrounding';
 import {skateboardSettings} from '../skateboard/settings';
 import {evaluateSkateboardSurfaceHeight} from '../skateboard/model';
+import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {PARK_SCALE, RIDER_SCALE} from './riderScale';
 
 const clips = {'Brake Frontside':1.4,'Step Off':1.3,'Stand Idle':1,'Stand Pivot':1,'Jump on Board':1.2} as const;
@@ -12,6 +13,9 @@ type StopClip = keyof typeof clips;
 type Side = 'Left'|'Right';
 const sides: Side[] = ['Left','Right'];
 const smooth = THREE.MathUtils.smoothstep;
+const RELEASE_FADE_SECONDS = .20;
+const BRAKE_ENTRY_SECONDS = .20;
+const STEP_OFF_TILT_THRESHOLD = .25;
 
 /** Only the six animated controls used for contacts. Sample Shopify's already
  * loaded clips on this private rig so the stock rider and its mixer stay independent. */
@@ -22,6 +26,8 @@ class StockFootwork {
   private nodes = new Map<string,THREE.Object3D>();
   current: StopClip | null = null;
   private action: THREE.AnimationAction | null = null;
+  weight = 0;
+  releasing = false;
 
   constructor(stock:{root:THREE.Object3D;clips:THREE.AnimationClip[]}) {
     for(const name of ['Root','Board','Deck','Hip','Leg_IKL','Leg_IKR']){
@@ -39,7 +45,7 @@ class StockFootwork {
     }
   }
 
-  reset():void {this.mixer.stopAllAction();this.action=null;this.current=null;}
+  reset():void {this.mixer.stopAllAction();this.action=null;this.current=null;this.weight=0;this.releasing=false;}
   private enter(name:StopClip,fade:number):void {
     if(this.current===name)return;
     const next=this.actions.get(name)!;
@@ -47,22 +53,59 @@ class StockFootwork {
     if(this.action)next.crossFadeFrom(this.action,fade,false);
     this.current=name;this.action=next;
   }
-  step(dt:number,input:Player['parkRidePose']):number {
-    if(input.push>=0 && this.current!=='Jump on Board')this.enter('Jump on Board',.15);
+  step(dt:number,input:Player['parkRidePose'],phase:string):number {
+    const canStart=phase!=='land' && phase!=='mount';
+    const tiltedStepOff=this.current==='Step Off' && this.pitch>=STEP_OFF_TILT_THRESHOLD;
+    const canStepOn=this.current==='Stand Idle' || this.current==='Stand Pivot' || tiltedStepOff;
+    if(input.push>=0 && !this.releasing && canStepOn){
+      this.enter('Jump on Board',this.current==='Step Off'?.18:.15);
+    }
     if(this.current==='Jump on Board'){
-      if(this.action!.time>=this.action!.getClip().duration){this.reset();return 0;}
+      if(input.rest>0 && input.push<0){
+        this.releasing=false;
+        this.enter('Brake Frontside',.22);
+      }else if(this.action!.time>=this.action!.getClip().duration){
+        this.reset();return 0;
+      }
     }else if(input.rest>0){
-      if(!this.current)this.enter('Brake Frontside',0);
-      else if(this.current==='Brake Frontside'){
+      if(!this.current){
+        if(!canStart)return 0;
+        this.enter('Brake Frontside',0);
+        this.weight=0;
+      }else if(this.current==='Brake Frontside'){
         if(this.action!.time>=this.action!.getClip().duration-.15 && input.rest>=.49)this.enter('Step Off',.15);
-      }else if(this.current!=='Step Off' || this.action!.time>=this.action!.getClip().duration)
+      }else if(this.current!=='Step Off' || this.action!.time>=this.action!.getClip().duration){
         this.enter(Math.abs(input.steer)>.3?'Stand Pivot':'Stand Idle',.25);
-    }else{if(this.current)this.reset();return 0;}
+      }
+      this.releasing=false;
+    }else if(this.current){
+      // Early relaunch during Brake Frontside or flat Step Off: fade the foot
+      // smoothly back onto the deck instead of snapping stop 1 -> 0 in one tick.
+      this.releasing=true;
+    }else{
+      return 0;
+    }
+
+    if(this.releasing){
+      this.weight=Math.max(0,this.weight-Math.max(0,dt)/RELEASE_FADE_SECONDS);
+      if(this.weight<=0){this.reset();return 0;}
+      this.root.updateMatrixWorld(true);
+      return smooth(this.weight,0,1);
+    }
+
     this.mixer.update(dt);this.root.updateMatrixWorld(true);
     const t=this.action!.time;
-    if(this.current==='Brake Frontside')return smooth(t,0,.2*clips['Brake Frontside']);
-    if(this.current==='Jump on Board')return 1-smooth(t,.86,this.action!.getClip().duration);
-    return 1;
+    if(this.current==='Jump on Board'){
+      const fadeOut=1-smooth(t,.86,this.action!.getClip().duration);
+      this.weight=fadeOut;
+      return fadeOut;
+    }
+    if(this.current==='Brake Frontside'){
+      this.weight=Math.min(1,this.weight+Math.max(0,dt)/BRAKE_ENTRY_SECONDS);
+      return smooth(this.weight,0,1);
+    }
+    this.weight=Math.min(1,this.weight+Math.max(0,dt)/BRAKE_ENTRY_SECONDS);
+    return smooth(this.weight,0,1);
   }
   position(name:string):THREE.Vector3 {return this.nodes.get(name)!.getWorldPosition(new THREE.Vector3());}
   onBoard(p:THREE.Vector3):THREE.Vector3 {
@@ -114,6 +157,17 @@ export class ParkRiderPose {
     });
   }
 
+  /** True while park footwork owns rest, step-on push, or its release back to ride. */
+  get ownsPush():boolean {
+    const input=this.player.parkRidePose;
+    if(input.rest>0)return true;
+    const cur=this.footwork.current;
+    if(cur==='Jump on Board')return true;
+    if(input.push>=0 && (cur==='Stand Idle' || cur==='Stand Pivot' || (cur==='Step Off' && this.footwork.pitch>=STEP_OFF_TILT_THRESHOLD)))
+      return true;
+    return this.footwork.weight>=.25;
+  }
+
   reset():void {this.heading=NaN;this.yawRate=this.lean=0;this.footwork.reset();}
 
   update(dt:number,riding:boolean,phase:string):void {
@@ -132,11 +186,10 @@ export class ParkRiderPose {
     const steer=-input.steer*smooth(speed,.3,7);
     this.lean=THREE.MathUtils.damp(this.lean,THREE.MathUtils.clamp(.7*steer+.7*physical,-1,1),8,dt);
     const starting=!this.footwork.current;
-    const stop=this.footwork.step(dt,input);
+    const stop=this.footwork.step(dt,input,phase);
     const forward=input.forward.clone().projectOnPlane(up).normalize();
     if(starting && this.footwork.current){
-      const soles=this.legs.map(leg=>leg.socket.getWorldPosition(new THREE.Vector3()));
-      this.front=soles[0].sub(soles[1]).dot(forward)>0?'Left':'Right';
+      this.front=input.stance===DEFAULT_SKATE_STANCE?'Left':'Right';
     }
     const loaded=phase==='ride' || phase==='charge';
     const rolling=loaded || phase.startsWith('push');
@@ -144,9 +197,28 @@ export class ParkRiderPose {
     const crouch=rolling?(.09*input.charge+.042*Math.abs(this.lean))*(1-stop):0;
     if(!stop && Math.abs(angle)<.0005 && crouch<.0005)return;
     const side=new THREE.Vector3().crossVectors(up,forward).normalize();
+    const stockSide=side.clone().multiplyScalar(this.front==='Left'?-1:1);
     const rig=p.animationRig.root, board=this.board;
-    const feet=this.legs.map(leg=>({...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
-      q:relativeRotation(leg.ankle,rig),pole:leg.mid.getWorldPosition(new THREE.Vector3())}));
+    const leanTurn=new THREE.Quaternion().setFromAxisAngle(forward,-angle);
+    const feet=this.legs.map(leg=>{
+      const rootPos=leg.root.getWorldPosition(new THREE.Vector3());
+      const midPos=leg.mid.getWorldPosition(new THREE.Vector3());
+      const endPos=leg.ankle.getWorldPosition(new THREE.Vector3());
+      const chord=endPos.sub(rootPos), chordLenSq=chord.lengthSq();
+      const poleDir=midPos.sub(rootPos);
+      if(chordLenSq>1e-6)poleDir.addScaledVector(chord,-poleDir.dot(chord)/chordLenSq);
+      if(poleDir.lengthSq()>1e-6)poleDir.normalize().applyQuaternion(leanTurn);
+      else poleDir.copy(stockSide);
+      if(stop>0){
+        // Keep the knee bend plane cleanly on the toeside hemisphere as hips
+        // shift and feet stride along travel, avoiding 2-bone IK pole flips.
+        poleDir.lerp(stockSide,stop*.65);
+        if(poleDir.dot(stockSide)<.35)poleDir.addScaledVector(stockSide,.35-poleDir.dot(stockSide));
+        poleDir.normalize();
+      }
+      return {...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
+        q:relativeRotation(leg.ankle,rig),poleDir};
+    });
     const hip=this.hips.getWorldPosition(new THREE.Vector3());
     hip.addScaledVector(side,.75*m*Math.sin(angle)).addScaledVector(up,-crouch*m);
     const settings=skateboardSettings.value,scale=settings.overallScale;
@@ -155,23 +227,35 @@ export class ParkRiderPose {
     if(stop>0){
       const worldScale=board.getWorldScale(new THREE.Vector3());
       const boardForward=board.getWorldDirection(new THREE.Vector3()).dot(forward)>=0?1:-1;
-      const stockSide=side.clone().multiplyScalar(this.front==='Left'?-1:1);
       const longitudinal=(boardForward>0?settings.deckTailLength:settings.deckNoseLength)*scale*worldScale.z/.54;
+      // Scale pelvis and off-board stride to BoneMan's actual leg length so
+      // cartoon proportions never over-stretch into a sink collapse on Jump on Board.
+      const legReach=feet.reduce((min,foot)=>{
+        const u=foot.root.getWorldPosition(new THREE.Vector3()),k=foot.mid.getWorldPosition(new THREE.Vector3());
+        const a=foot.ankle.getWorldPosition(new THREE.Vector3());
+        return Math.min(min,u.distanceTo(k)+k.distanceTo(a));
+      },Infinity);
+      const strideScale=Math.min(m,legReach/.783);
       const deck=this.footwork.position('Deck'),stockHips=this.footwork.position('Hip');
       const boardOrigin=board.getWorldPosition(new THREE.Vector3());
       boardOrigin.addScaledVector(forward,deck.x*longitudinal*stop).addScaledVector(stockSide,deck.z*m*stop);
       placeWorld(board,boardOrigin);
-      worldTurn(board,side,-this.footwork.pitch*stop);
+      // Shopify's Jump on Board grabs the nose to 77 deg; without hand retargeting
+      // that pitches the deck vertically through BoneMan's torso. Soft-cap past
+      // the Stand Idle tail-rest angle (0.45 rad) so the kick-forward stays clear.
+      const rawPitch=this.footwork.pitch;
+      const pitch=rawPitch<=.45?rawPitch:.45+.08*Math.tanh((rawPitch-.45)/.45);
+      worldTurn(board,side,-pitch*stop);
       this.support.setFromNormalAndCoplanarPoint(up,p.pos);
       const clearance=boardGroundClearance(board,this.support);
       placeWorld(board,board.getWorldPosition(boardOrigin).addScaledVector(up,(.002*m-clearance)*stop));
 
-      hip.addScaledVector(forward,stockHips.x*longitudinal*stop)
-        .addScaledVector(stockSide,(stockHips.z+.06)*m*stop).addScaledVector(up,(stockHips.y-.93)*m*stop);
+      hip.addScaledVector(forward,stockHips.x*strideScale*stop)
+        .addScaledVector(stockSide,(stockHips.z+.06)*m*stop).addScaledVector(up,(stockHips.y-.93)*strideScale*stop);
       for(const foot of feet){
         const source=this.footwork.position(foot.side===this.front?'Leg_IKL':'Leg_IKR');
         const deckLocal=this.footwork.onBoard(source);
-        const loose=p.pos.clone().addScaledVector(forward,source.x*longitudinal)
+        const loose=p.pos.clone().addScaledVector(forward,source.x*strideScale)
           .addScaledVector(stockSide,source.z*m).addScaledVector(up,(Math.max(0,source.y-.147)+.003)*m);
         const deckX=(deckLocal.x-.055)*worldScale.z/worldScale.x*(this.front==='Left'?1:-1)*boardForward;
         const deckZ=deckLocal.z*longitudinal/worldScale.z*boardForward;
@@ -203,13 +287,14 @@ export class ParkRiderPose {
     }
     if(sink>0)placeWorld(this.hips,hip.addScaledVector(up,-Math.min(.22*m,sink)));
     for(const foot of feet){
+      const pole=foot.root.getWorldPosition(new THREE.Vector3()).addScaledVector(foot.poleDir,2*m);
       for(let pass=0;pass<4;pass++){
         foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
         foot.ankle.updateWorldMatrix(true,true);
         const error=foot.target.clone().sub(foot.socket.getWorldPosition(new THREE.Vector3()));
         if(error.lengthSq()<.0005**2)break;
         const target=foot.ankle.getWorldPosition(new THREE.Vector3()).add(error);
-        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole:foot.pole,solveSpace:foot.root.parent!,tolerance:.0005});
+        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole,solveSpace:foot.root.parent!,tolerance:.0005});
       }
       foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
     }
