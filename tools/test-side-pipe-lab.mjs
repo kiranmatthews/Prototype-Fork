@@ -485,20 +485,26 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     // the board into the course's 1.6 m step came up short and left him hanging from it, feet a hand's
     // breadth off the floor, for six seconds.) Jumped at, such a wall stops him and he is back on the
     // floor. A lip above his reach is still caught by a jump that comes up short, as it always was.
-    const leap = (height, mounted) => {
+    // On the board, a step whose top he can ride away along is gone up WITH the board now (BOARD_LEDGE in
+    // src/player.ts, tools/test-board-ledge.mjs), the take's own among them: that ollie is a board clamber
+    // and never comes to the hang. So the rule is held on the board where that move stands aside, on a
+    // step whose top is too thin to ride away along (0.5 m, as that test's own thin lane): the same face
+    // under the same lip, where the same ollie, with the rule taken out, hangs him as the take did.
+    // (`depth`: how far the step's top goes on from its lip, along his line.)
+    const leap = (height, mounted, depth = 20) => {
       const fixture = new Level(scene, { id: '__side_pipe_leap', name: 'side pipe leap', data: { v: 1, name: 'side pipe leap',
         spawn: [-12, 0.12, 0], killY: -20, components: [
           { t: 'platform', p: [-5, -0.5, 0], s: [50, 1, 6] },
-          { t: 'platform', p: [15, height / 2, 0], s: [20, height, 6] },
+          { t: 'platform', p: [5 + depth / 2, height / 2, 0], s: [depth, height, 6] },
           { t: 'zone', p: [0, 0, 0], s: [80, 1, 18], dir: 'E', sideOn: true },
           { t: 'camnode', p: [-40, 0, 0] }, { t: 'camnode', p: [40, 0, 0] },
-          { t: 'gate', p: [20, height, 0], yaw: 90 },
+          { t: 'gate', p: [20, 5 + depth > 20 ? height : 0, 0], yaw: 90 }, // (on the step's top, or on the floor past a thin one)
           ...[-0.83, 0.83].map(z => ({ t: 'wall', p: [0, -14, z], s: [80, 60, 0.6], invisible: true })),
         ] } });
       scene.updateMatrixWorld(true);
       p.respawn(fixture, true);
       const input = makeInput();
-      let hung = 0, bailed = false, apex = 0, jumped = -1, met = false, was = false, coasting = false;
+      let hung = 0, bailed = false, apex = 0, jumped = -1, met = false, was = false, coasting = false, moved = '';
       for (let k = 0; k < 60 * 6; k++) {
         // On the board, as in the take: after the push-off he is coasting at 5.5 m/s with the stick at rest,
         // and Jump is held for ten frames and let go 1.7 m short of the face.
@@ -512,17 +518,23 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
         input.jumpPressed = held && !was; input.jumpReleased = !held && was; input.jumpHeld = held; was = held;
         p.step(CONST.fixedStep, input, fixture); fixture.update(CONST.fixedStep); input.consumeEdges();
         if (p.state === 'hang') hung++;
+        moved ||= p.boardLedge?.kind ?? ''; // (gone up with the board: 'clamber' or 'grab')
         bailed ||= p.isBailing;
         if (jumped >= 0 && !p.grounded) { apex = Math.max(apex, p.pos.y); met ||= p.pos.x > 5 - 0.56; }
       }
-      const end = { hung, bailed, apex, met, jumped: jumped >= 0, x: p.pos.x, y: p.pos.y, grounded: p.grounded, board: p.freeSkate };
+      const end = { hung, bailed, apex, met, moved, jumped: jumped >= 0, x: p.pos.x, y: p.pos.y, grounded: p.grounded, board: p.freeSkate };
       fixture.dispose();
       return end;
     };
-    const ollied = leap(1.6, true);
-    assert.ok(ollied.jumped && ollied.met && ollied.apex > 0.7 && ollied.apex < 1.3, `reference: an ollie on the board meets the face of a 1.6 m step below its lip (rose ${ollied.apex.toFixed(2)} m; the take's rose 1.03)`);
+    const ollied = leap(1.6, true, 0.5);
+    assert.ok(ollied.jumped && ollied.met && !ollied.moved && ollied.apex > 0.7 && ollied.apex < 1.3,
+      `reference: an ollie on the board meets the face of a 1.6 m step below its lip, a top too thin to be gone up with the board (rose ${ollied.apex.toFixed(2)} m${ollied.moved ? `, gone up by a board ${ollied.moved}` : ''}; the take's rose 1.03)`);
     assert.ok(ollied.hung === 0 && ollied.grounded && ollied.y < 0.3 && ollied.x < 5,
       `an ollie that comes up short on a 1.6 m step does not hang from it: he is back on the floor (hung ${ollied.hung} steps, ended x ${ollied.x.toFixed(2)} y ${ollied.y.toFixed(2)})`);
+    // ...and on the take's own step, a top he can ride away along, that ollie is gone up with the board: never hung from either.
+    const ontoTop = leap(1.6, true);
+    assert.ok(ontoTop.jumped && ontoTop.met && ontoTop.hung === 0,
+      `an ollie on the board into a 1.6 m step he can ride away along does not hang from it either (hung ${ontoTop.hung} steps${ontoTop.moved ? `; gone up by a board ${ontoTop.moved}` : ''})`);
     const jumpedLow = leap(2.4, false);
     assert.ok(jumpedLow.jumped && jumpedLow.met && jumpedLow.apex < 2.4, `reference: a tap jump on foot comes up short of a 2.4 m wall (rose ${jumpedLow.apex.toFixed(2)} m)`);
     assert.ok(jumpedLow.hung === 0, `...and a 2.4 m wall, still inside his standing reach, is not hung from either (hung ${jumpedLow.hung} steps)`);
