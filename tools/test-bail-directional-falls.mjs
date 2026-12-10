@@ -8,7 +8,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
   const { BailRiseMotion, BAIL_RISE_SETTLE_SECONDS } = await server.ssrLoadModule('/src/character/bailRiseMotion.ts');
   const scene = new THREE.Scene(), level = new Level(scene, {id:'balance-fall',name:'Balance fall',data:{v:1,name:'Balance fall',spawn:[0,.04,0],killY:-100,
     components:[{t:'platform',p:[0,-.5,0],s:[200,1,200],edgeGrinding:false},{t:'gate',p:[70,0,-70]}]}});
-  const p = new Player(scene), input = makeInput({inventoryHeld:true}); p.rawInput = input; p.respawn(level,true);
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input; p.respawn(level,true);
   const runtime = createCharacterAnimationRuntime(p,createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   let boardAge=0; const boardSounds=[], boardRows=[];
   level.discardedBoards.onImpact=()=>boardSounds.push(boardAge);

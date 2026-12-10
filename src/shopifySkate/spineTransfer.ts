@@ -144,6 +144,14 @@ export class SpineTransfers {
     this.railGrace = 0;
   }
 
+  /** Let go of the level last loaded: a rider placed on another level, or parked with none, keeps nothing of it. */
+  release(): void {
+    this.copings = []; this.hangPaths = [];
+    this.level = null;
+    this.sea = () => null;
+    this.restart();
+  }
+
   /** Notifies `AirTurn` the moment a crossing or exit carry launches inside `player.step`. */
   onFly: (() => void) | null = null;
 

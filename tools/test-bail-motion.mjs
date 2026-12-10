@@ -77,7 +77,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     v: 1, name: 'Intact bail', spawn: [0, .04, 0], killY: -40,
     components: [{ t: 'platform', p: [0, -.5, 0], s: [100, 1, 100], edgeGrinding: false }, { t: 'gate', p: [40, 0, -40] }],
   } });
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input; p.respawn(level, true);
   const runtime = createCharacterAnimationRuntime(p, createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const parents = p.animationRig.joints.map(j => j.node.parent), measure = p.interactionMeasure;
   let fullSkinScans = 0, exactSupportScans = 0, maxSupportSamples = 0, supportedShadowQueries = 0;

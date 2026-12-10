@@ -170,6 +170,9 @@ export class AirAttitude {
     return this.airborne() && p.vertAir && !p.hangPipe;
   }
 
+  /** The board's lie is drawn here and not by the engine: a board air lined up with its flight and its landing,
+   * or a fitted turn. */
+  get owning(): boolean { return this.flying === 'board' || this.fitted !== null; }
   /** The fitted turn owns the board's lie: a vert air being levelled off its wall, or an exit over a lip. */
   get levelling(): boolean { return this.fitted !== null; }
   /** Seconds until the landing that turn is fitted to, while it is being made onto one that is plotted. */

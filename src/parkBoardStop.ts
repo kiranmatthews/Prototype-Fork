@@ -5,6 +5,9 @@ export function parkCoastSpeed(speed: number, dt: number): number {
   return Math.sign(speed) * Math.max(0, v - drag * dt);
 }
 
+/** A stopped board is stood on where the ground under it stands at least this upright (about 20 degrees). */
+export const PARK_STAND_NORMAL = .94;
+
 // The original Jump on Board push track plays at 1.2x speed.
 const stepOn = [[0,0],[.08,.3],[.15,1.2],[.18,2.1],[.25,2.9],[.28,3],[.44,3],[.5,3.9]] as const;
 export const PARK_STEP_ON_SECONDS = .5 / 1.2;

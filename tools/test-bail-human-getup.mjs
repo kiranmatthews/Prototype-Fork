@@ -35,7 +35,7 @@ await withSkateRuntime(async({THREE,server,Player,Level,CONST,TUNING})=>{
     {t:'platform',p:[0,-.5,0],s:[200,1,200],edgeGrinding:false},
     {t:'platform',p:[0,2,-10],s:[12,4,1],edgeGrinding:false},{t:'gate',p:[70,0,-70]},
   ]}});
-  const p=new Player(scene),input=makeInput({inventoryHeld:true});p.rawInput=input;p.respawn(level,true);
+  const p=new Player(scene),input=makeInput({});p.rawInput=input;p.respawn(level,true);
   const pair=createRiggedCartoonHandPairFromScene(gltf.scene);attachAndSyncRiggedCartoonHandPair(pair,p.gloveLeft,p.gloveRight);
   p.riggedCartoonHands=pair;p.riggedCartoonHandState='ready';removeProceduralCartoonGloveSurface(p.gloveLeft);removeProceduralCartoonGloveSurface(p.gloveRight);
   p.rebuildCharacterRenderBatches();p.syncCharacterAppearance();

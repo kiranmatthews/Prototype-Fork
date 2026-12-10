@@ -13,7 +13,8 @@ try {
  player.feed(out);assert.equal(out.jumpCancelled,true);assert.equal(out.jumpReleased,false);player.end();
  const legacy={...take,b:[1,1<<5]};assert.ok(isReplayFile(legacy));player.begin(legacy);player.feed(out);assert.equal(out.jumpCancelled,false);
  player.feed(out);assert.equal(out.jumpCancelled,false);assert.equal(out.jumpReleased,true);player.end();
- // Bits 13–16 append item/race/trial and analogue movement, 17–18 the debug checkpoint warps; bit 19 remains undeclared.
- assert.equal(isReplayFile({...take,b:[0,1<<19]}),false,'undeclared channel accepted');
+ // Bits 13–16 append item/race/trial and analogue movement, 17–18 the debug checkpoint warps, 19 L2 (the board brake); bit 20 remains undeclared.
+ assert.equal(isReplayFile({...take,b:[0,1<<19]}),true,'L2 channel refused');
+ assert.equal(isReplayFile({...take,b:[0,1<<20]}),false,'undeclared channel accepted');
  console.log('PASS append-only cancellation replay bit, faithful abort playback, legacy lift semantics and unknown-bit rejection');
 } finally {await server.close();}

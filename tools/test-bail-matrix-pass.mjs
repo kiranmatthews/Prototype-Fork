@@ -17,7 +17,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
   const { RigBinding } = await server.ssrLoadModule('/src/animation/rigBinding.ts');
   const { createPlayerStarterAnimationSuite } = await server.ssrLoadModule('/src/animation/playerCatalog.ts');
   const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
-  const random = Math.random, input = makeInput({ inventoryHeld: true });
+  const random = Math.random, input = makeInput({});
   let drawSeed = 7721;
   Math.random = () => ((drawSeed = (Math.imul(drawSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const actors = [];

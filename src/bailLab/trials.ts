@@ -3,6 +3,8 @@ import type { Input } from '../input';
 import type { CustomLevelData, Level } from '../level';
 import type { Player } from '../player';
 import type { Rail, RailSample } from '../rails';
+import { PARK_SMACK_SPEED } from '../shopifySkate/parkImpacts';
+import { RIDER_SCALE } from '../shopifySkate/riderScale';
 import { TUNING } from '../tuning';
 
 export const yardTrials = {
@@ -134,9 +136,13 @@ export class BailTrial {
     if (name === 'boardwalk' && this.frame <= 4 && p.bailTimeLeft <= 0) {
       // This line into the recording's seaward rope leaves the torso
       // supported above the planks. The collision itself starts the bail.
-      const x = input.moveX, held = input.jumpHeld;
+      // (Under the board rules this hit glances him off below their smack speed, and at that speed the
+      // fall carries him on into the pier's explosive crates. The lab stages this one contact under the
+      // engine's own wall rule, as it was recorded; the fall and the get-up run under the board rules.)
+      const x = input.moveX, held = input.jumpHeld, hosted = p.hostRideRules;
       input.moveX = 1;
       input.jumpHeld = true;
+      p.hostRideRules = true;
       p.camDir.set(-.119, 0, -.993).normalize();
       try {
         p.step(dt, input, this.level);
@@ -144,6 +150,7 @@ export class BailTrial {
       } finally {
         input.moveX = x;
         input.jumpHeld = held;
+        p.hostRideRules = hosted;
       }
       return;
     }
@@ -200,9 +207,12 @@ export class BailTrial {
       c.balanceVel = 6;
       c.balanceCritT = TUNING.bailGrace + 0.05;
     }
+    // (under the board rules a wall wipes him out only square on and at their own speed; slower, it glances him off)
     if ((name === 'rail' || name === 'wall') && this.frame <= 60 && !p.bailTimeLeft)
       p.speed =
-        name === 'wall' ? Math.max(19, TUNING.wallBailSpeed + 1) : Math.max(12, TUNING.railTripSpeed + 1);
+        name === 'wall'
+          ? Math.max(19, TUNING.wallBailSpeed + 1, this.level.boardRules ? PARK_SMACK_SPEED / RIDER_SCALE + 1 : 0)
+          : Math.max(12, TUNING.railTripSpeed + 1);
     p.step(dt, input, this.level);
     this.level.update(dt);
   }

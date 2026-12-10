@@ -7,7 +7,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
   const p = new Player(scene),
     trial = new BailTrial(p, level, 'rear');
-  const input = makeInput({ inventoryHeld: true });
+  const input = makeInput({});
   p.rawInput = input;
   const rows = [];
   const costs = [];
@@ -206,7 +206,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   // moments; past 64 by 0.43 to 0.78 s.)
   {
     const fresh = new Player(scene), stage = new BailTrial(fresh, level, 'free');
-    const calm = makeInput({ inventoryHeld: true });
+    const calm = makeInput({});
     fresh.rawInput = calm; fresh.bailPhysics = 'active';
     const hips = new THREE.Vector3(), chest = new THREE.Vector3(), side = new THREE.Vector3();
     const spread = [];

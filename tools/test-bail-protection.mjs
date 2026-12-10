@@ -86,7 +86,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   function ride(mode, active, yaw) {
     let seed = 737;
     Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const rider = new Player(scene), input = makeInput({ inventoryHeld: true });
+    const rider = new Player(scene), input = makeInput({});
     rider.respawn(level, true, true, { position: new THREE.Vector3(0, .04, 0), heading: new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw)) });
     rider.step(CONST.fixedStep, input, level);
     rider.freeSkate = true; rider.speed = 12; rider.balance = 1; rider.invulnTimer = 0;
@@ -123,7 +123,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       assert.ok(widening > .01 && reach > .025, `missing physical limb response: stance ${widening}, palm ${reach}`);
       console.log(JSON.stringify({ yaw, widerStanceMetres: widening, extraHandReachMetres: reach }));
     }
-    const rider = new Player(scene), input = makeInput({ inventoryHeld: true });
+    const rider = new Player(scene), input = makeInput({});
     rider.respawn(level, true);
     rider.step(CONST.fixedStep, input, level);
     rider.masks = 0; rider.lives = 4; rider.invulnTimer = 0;

@@ -63,7 +63,7 @@ try {
   const scene = new THREE.Scene();
   level = new Level(scene, { id: 'bail-profile', name: 'Bail profile', data: { v: 1, name: 'Bail profile', spawn: [0, .05, 0], killY: -100,
     components: [{ t: 'platform', p: [0, -.5, 0], s: [200, 1, 200], edgeGrinding: false }, { t: 'gate', p: [70, 0, -70] }] } });
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input; p.respawn(level, true);
   let handTriangles = 0;
   if (realHands) {
     navigator.userAgent ??= 'Node bail profiler';

@@ -37,14 +37,17 @@ const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]}>();
  *
  * The Shopify page wraps the engine's step with them from outside. Here the
  * player owns one set and runs it round its own step, in the page's order:
- * a wall glances him off instead of stopping him dead; a grind that runs out
- * of speed up a rail slides back down it; a climb that runs out of speed on a
- * transition rolls back down it fakie; a board air is lined up with its flight
- * and its landing; an unspun vert air comes round to ride out forwards; and a
- * press in a board air reaches for a wall from further out. A level built
- * from a Shopify park (`parkSurfaces`) adds what its meshes need: crossings
- * and exits over its copings, its freestanding rails as bars, and the clamber
- * onto its boxes.
+ * a wall glances him off instead of stopping him dead; a climb that runs out
+ * of speed on a transition rolls back down it fakie; a board air is lined up
+ * with its flight and its landing; an unspun vert air comes round to ride out
+ * forwards; and a press in a board air reaches for a wall from further out.
+ * A level built from a Shopify park (`parkSurfaces`) adds what its meshes
+ * need: crossings and exits over its copings, its freestanding rails as bars,
+ * the clamber onto its boxes, and the grind that runs out of speed up a rail
+ * and slides back down it. (BoneMan's own levels are built on the engine's
+ * grind floor: their rails carry him up climbs no grind's speed would last,
+ * 10 m between the terraces of the Temple of Embers, and a grind that stalled
+ * and slid back would make dead ends of them.)
  *
  * A take recorded before these rules plays back without them: every method
  * the rules stand in front of is the engine's own again while the level has
@@ -123,6 +126,18 @@ export class BoardRideRules {
     this.restart();
   }
 
+  /** Let go of the level the rules were last read for, unless it is `level`: a rider placed on another level,
+   * or parked with none, keeps nothing of the one he left. His next step reads the level it is run on. */
+  release(level: Level | null = null): void {
+    if (this.level === null || this.level === level) return;
+    this.level = null;
+    this.revision = 0;
+    this.park = false;
+    this.spine.release();
+    this.railHops.load([]);
+    this.restart();
+  }
+
   /** The level has no board rules for this step (a take from before them). */
   idle(): void { this.on = false; }
 
@@ -135,7 +150,7 @@ export class BoardRideRules {
     this.stepping = true;
     if (this.park) this.spine.beforeStep(input);
     claimBoardPlant(p, level, input);
-    this.slideBack.beforeStep();
+    if (this.park) this.slideBack.beforeStep();
     this.rollBack.beforeStep(input);
     if (this.park) this.railHops.beforeStep();
   }
@@ -158,11 +173,13 @@ export class BoardRideRules {
     this.stepping = false;
     if (this.park) this.railHops.afterStep();
     this.rollBack.afterStep();
-    this.slideBack.afterStep();
+    if (this.park) this.slideBack.afterStep();
     // (the grind floor is the engine's own again for every other rider's step)
     (CONST as {grindMinSpeed: number}).grindMinSpeed = this.grindFloor;
   }
 
+  /** The rules draw this step's lie: a board air lined up with its flight and its landing. */
+  get liningUp(): boolean { return this.on && this.airAttitude.owning; }
   /** He is going over or balancing on a freestanding rail, or has just left one: the camera sees through it. */
   get clear(): boolean { return this.railHops.clear; }
   /** Climbing a box now: the camera reads him as on the ground. */

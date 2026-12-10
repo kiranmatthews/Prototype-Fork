@@ -39,7 +39,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     components: [{ t: 'platform', p: [0, -.5, 0], s: [200, 1, 200], edgeGrinding: false }, { t: 'gate', p: [70, 0, -70] }],
   } });
   level.ramp('bail-roll-bank', -16, 6, -28, 0, 12, new THREE.MeshLambertMaterial(), 85); level.groundMeshes.at(-1).userData.vert = true;
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input; p.respawn(level, true);
   const runtime = createCharacterAnimationRuntime(p, createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const previous = new THREE.Quaternion(), current = new THREE.Quaternion(), waist = new THREE.Vector3(), lastWaist = new THREE.Vector3();
   const incomingSpin = new THREE.Vector3(), predicted = new THREE.Quaternion(), advance = new THREE.Quaternion();

@@ -32,7 +32,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
     v: 1, name: 'Recovery continuity', spawn: [0, .04, 0], killY: -100,
     components: [{ t: 'platform', p: [0, -.5, 0], s: [200, 1, 200], edgeGrinding: false }, { t: 'gate', p: [70, 0, -70] }],
   } });
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input; p.respawn(level, true);
   const runtime = createCharacterAnimationRuntime(p, createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const random = Math.random, head = new THREE.Vector3(), previous = new THREE.Vector3(), delta = new THREE.Vector3(), lastDelta = new THREE.Vector3(), rows = [];
   try {

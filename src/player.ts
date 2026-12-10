@@ -125,7 +125,7 @@ import {
 import { RUN_REVERSAL_YAW_RATE, stepFacingYaw } from './runFacing';
 import { RUN_MOVE_INTENT_INPUT } from './animation/runStop';
 import { sampleSkateMount, SKATE_MOUNT_DURATION, SKATE_DISMOUNT_DURATION, DEFAULT_SKATE_STANCE } from './skateMount';
-import { parkCoastSpeed, parkPivotAngle, parkPushSpeed, PARK_STEP_ON_SECONDS } from './parkBoardStop';
+import { parkCoastSpeed, parkPivotAngle, parkPushSpeed, PARK_STAND_NORMAL, PARK_STEP_ON_SECONDS } from './parkBoardStop';
 import { WalkFrame } from './parkWalkFrame';
 import { BoardRideRules } from './boardRideRules';
 /** Under a camera that does not follow the board, a standing board pushes
@@ -558,6 +558,7 @@ const PIPE_LIE = {
   settled: 1e-4, // rad, and share: this near the eased lie again, the drawn lie is the eased one
 };
 const LIE_WAS = new THREE.Vector3();
+const CAMERA_LIE = new THREE.Vector3();
 const LIE_NOW = new THREE.Vector3();
 const LIE_TURN = new THREE.Quaternion();
 // A HANG OFF A STRAIGHT FACE comes back down that face's own plane (sideOnHangFaceReturn).
@@ -2548,6 +2549,15 @@ export class Player {
   // Gameplay owns its own copy of the eased surface tilt. Touchdown judging
   // reads this, never a transform that Animation Studio is allowed to edit.
   private landingAlignPose = 0;
+  // The engine's own easing this step: where it was taking the lie and how fast, and the normal it left it on.
+  private lieTarget = 0;
+  private lieTargetNormal: THREE.Vector3 | null = null;
+  private lieEase = 12;
+  private readonly lieEngineNormal = new THREE.Vector3(0, 1, 0);
+  // What the chase rigs stand on while the drawn lie is the board rules' own (`followCameraLie`).
+  private readonly cameraLieNormal = new THREE.Vector3(0, 1, 0);
+  private cameraLiePose = 0;
+  private cameraLieOwn = false;
   readonly alignNormal = new THREE.Vector3(0, 1, 0); // eased surface normal the rig lies on
   // THE LIE AS IT IS DRAWN ON A PIPE (PIPE_LIE). While it is his own the rig is
   // drawn stood on `lieUp` and not on the eased tilt above; off the pipe it is
@@ -3466,15 +3476,20 @@ export class Player {
     return 1 - THREE.MathUtils.smoothstep(this.rideNormal.y, .50, .97);
   }
   private readonly skateCameraUpVector = new THREE.Vector3(0, 1, 0);
-  get skateCameraUp(): Readonly<THREE.Vector3> { return this.easedLieUp(this.skateCameraUpVector); }
+  get skateCameraUp(): Readonly<THREE.Vector3> {
+    return this.cameraLieOwn ? this.lieUpOf(this.skateCameraUpVector, this.cameraLieNormal, this.cameraLiePose)
+      : this.easedLieUp(this.skateCameraUpVector);
+  }
   /** The up the eased tilt stands him on: `alignPose` of the way from level to `alignNormal`. */
-  private easedLieUp(out: THREE.Vector3): THREE.Vector3 {
+  private easedLieUp(out: THREE.Vector3): THREE.Vector3 { return this.lieUpOf(out, this.alignNormal, this.alignPose); }
+  /** The up a lie stands him on: `pose` of the way from level to `normal`. */
+  private lieUpOf(out: THREE.Vector3, normal: THREE.Vector3, pose: number): THREE.Vector3 {
     // Match syncVisual's quaternion slerp, including partially level airs.
-    const angle = Math.acos(THREE.MathUtils.clamp(this.alignNormal.y, -1, 1)) * this.alignPose;
-    const horizontal = Math.hypot(this.alignNormal.x, this.alignNormal.z);
+    const angle = Math.acos(THREE.MathUtils.clamp(normal.y, -1, 1)) * pose;
+    const horizontal = Math.hypot(normal.x, normal.z);
     if (horizontal < 1e-6) return out.copy(VERT_UP);
     const scale = Math.sin(angle) / horizontal;
-    return out.set(this.alignNormal.x * scale, Math.cos(angle), this.alignNormal.z * scale);
+    return out.set(normal.x * scale, Math.cos(angle), normal.z * scale);
   }
 
   get sliding(): boolean {
@@ -5584,6 +5599,7 @@ export class Player {
   releaseRaceLevel():void {
     this.raceHooks=null;
     this.runLevel=null;
+    this.rideRules?.release();
     this.releaseDiscardedBoard();this.discardedBoardLevel=null;
     this.groundHit=this.deathSupport=null;
     this.railCand=null;this.grindRail=this.lastRail=null;
@@ -5642,6 +5658,7 @@ export class Player {
 
   private settle(level: Level, facing?: THREE.Vector3): void {
     this.runLevel = level;
+    this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteReleaseT = -1; this.kiteFinishJump = false;
     this.racePresentationElapsed=0;this.racePresentationPose='';
@@ -5926,6 +5943,7 @@ export class Player {
     this.alignPose = 0;
     this.landingAlignPose = 0;
     this.alignNormal.set(0, 1, 0);
+    this.cameraLieOwn = false;
     this.lieOwn = this.lieSurfaceKnown = this.lieOnPipe = false;
     this.slipping = false;
     this.slipClamp = false;
@@ -7722,7 +7740,7 @@ export class Player {
     this.rollOffT = this.flipTimer = this.flipT = this.spinTimer = 0;
     this.lipStallT = this.manualArmT = this.manualArmed = 0;
     this.lipPipe = null; this.authoredLip = null;
-    this.landingAlignPose = this.alignPose = this.slopePose = this.slopeRoll = this.wallridePose = 0;
+    this.landingAlignPose = this.alignPose = this.slopePose = this.slopeRoll = this.wallridePose = 0; this.cameraLieOwn = false;
     this.lieOwn = this.lieSurfaceKnown = this.lieOnPipe = false;
     this.grabPhase = 'none';
     this.grabPose = 0;
@@ -9211,6 +9229,10 @@ export class Player {
 
   /** L2 holds the stopped board where it stands: the stick turns it and pushes nothing off. */
   private parkBrakeHold = false;
+  /** Seconds a course's board has been held at rest by a hill it can neither climb nor be stood on. */
+  private boardStallT = 0;
+  /** This step the stick asked a board at rest to go before its stand had settled: its own roll is to take him. */
+  private parkPushAsked = false;
 
   /** Shopify skate's board rules are live on this level (boardRulesPolicy). */
   private boardRules(level: Level | null | undefined): boolean { return level?.boardRules === true; }
@@ -9236,7 +9258,8 @@ export class Player {
   /** One foot on the ground, one on the deck. Steering turns in place and
    * a push carries the chosen heading into the ordinary skating motor. */
   private stepParkBoardStop(dt: number, input: Input, level: Level): boolean {
-    const canStand = this.freeSkate && this.grounded && this.groundHit && this.rideNormal.y > .94 &&
+    this.parkPushAsked = false;
+    const canStand = this.freeSkate && this.grounded && this.groundHit && this.rideNormal.y > PARK_STAND_NORMAL &&
       !this.groundHit.mesh?.userData.solidDynamic && !this.isBailing && !this.sliding && !this.manualing &&
       !this.stepOff && this.lipCoolT <= 0 && this.skateBlockT <= 0;
     if (!canStand) {
@@ -9267,6 +9290,9 @@ export class Player {
     const asked = frame === 'screen' ? held > .35 && Math.abs(Math.atan2(side, ahead)) < PARK_PUSH_CONE : ahead > .35;
     const push = !turning && (input.jumpPressed || (asked && !this.parkBrakeHold));
     if (Math.abs(this.speed) > .15 || (!this.parkBoardStanding && (push || this.charging) && !input.grabHeld)) {
+      // (asked to go from rest by the stick alone, the board's own roll takes him: where a hill beats it,
+      // stepRide steps a course's rider off)
+      this.parkPushAsked = Math.abs(this.speed) <= .15 && push && !this.charging;
       this.endParkBoardStop();
       return false;
     }
@@ -9605,7 +9631,19 @@ export class Player {
     // (The air that carries a rider out of a side-on pipe lands like any other air: on the board. He gets
     // off it there the way he gets off it anywhere, by braking or by running out of speed.)
     if(input.grabHeld||this.stepOff||!this.freeSkate||Math.abs(this.speed)>.5)this.raceStartMounted=false;
-    const rollingOut = this.freeSkate && (this.boardRules(level) || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
+    // Under the board rules a board that stops is stood on. Where it cannot be, a stop is still stepped off:
+    // Circle held on a stopped board puts it away on any slope. And on a course, where every stop was once
+    // stepped off, two still are, and he walks: a climb the board's own roll cannot make while the stick
+    // still asks for it, and ground too steep to stand a board on. (A park never stepped him off a bank, and
+    // a transition rolls him back down it.)
+    const boardStopped = this.boardRules(level) && this.freeSkate && this.grounded && Math.abs(this.speed) <= 0.08 &&
+      !this.raceStartMounted && !this.parkBoardStanding && this.parkPushTime < 0 && this.softSkateImpactT <= 0 &&
+      !steepGround && !onPipe && !this.onTransition;
+    const hillStall = boardStopped && !level.mountedStart && !level.parkSurfaces &&
+      (this.rideNormal.y <= PARK_STAND_NORMAL || (this.lastTy > 0.02 && this.parkPushAsked));
+    this.boardStallT = hillStall ? this.boardStallT + dt : 0;
+    const steppedOff = boardStopped && ((input.grabHeld && this.brakeT >= .35) || this.boardStallT >= .2);
+    const rollingOut = this.freeSkate && ((this.boardRules(level) && !steppedOff) || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
     this.stepOff = false;
     const looseDeck = !!(this.flyBoard && this.flyBoard.visible);
     // A thrown deck is never recovered by proximity or carried speed. Only
@@ -25740,7 +25778,7 @@ export class Player {
     this.flipTimer = this.flipT = this.spinTimer = this.grabPose = 0;
     this.grabPhase = 'none'; this.slamActive = false;
     this.cancelSlideTraversal(); this.crawling = false;
-    this.slopePose = this.slopeRoll = this.landingAlignPose = this.alignPose = 0;
+    this.slopePose = this.slopeRoll = this.landingAlignPose = this.alignPose = 0; this.cameraLieOwn = false;
     this.lieOwn = this.lieSurfaceKnown = this.lieOnPipe = false;
     this.manualing = 0; this.lipStallT = 0; this.wallriding = false;
     this.wallKickAir = false; this.rearmWallPlant();
@@ -28186,6 +28224,7 @@ export class Player {
       (!this.grounded || this.state !== 'ride' || !this.groundHit || this.slipping ||
         this.rideNormal.y < TUNING.footGrip - .03)) this.interruptBailRecovery();
     this.updateSurfaceAlignment(dt);
+    this.followCameraLie(dt);
     this.racePresentationElapsed += dt;
     const racePose=[this.state,this.grounded,this.isBailing,this.freeSkate,this.wallriding,this.slamActive,this.flipT>0,this.spinning,this.crawling].join(':');
     if(this.racePresentationInterval>0&&this.racePresentationElapsed<this.racePresentationInterval&&
@@ -28798,7 +28837,35 @@ export class Player {
     // (where the eased tilt stood him before this step: what was drawn, unless the drawn lie was his own)
     const easedWas = this.easedLieUp(LIE_WAS), weightWas = this.alignPose;
     this.easeSurfaceAlignment(dt);
+    this.lieEngineNormal.copy(this.alignNormal);
     this.followPipeSurface(dt, easedWas, weightWas);
+  }
+
+  /** Keeps what the chase rigs stand on (`skateCameraUp`) as the engine's own easing draws it, through a board
+   * air the board rules line up with its flight and its landing, and after it until the drawn lie is the same
+   * again. A rig's frame never pitched with the board in the air: it came level from the lie he left the ground
+   * with, and went over to the ground he landed on from there. (A level the park camera films frames its airs
+   * itself, on the drawn lie.) */
+  private followCameraLie(dt: number): void {
+    const lined = this.rideRules?.liningUp === true && this.runLevel !== null && !this.runLevel.parkCamera;
+    if (!lined && !this.cameraLieOwn) return;
+    if (this.loopRide || this.carryLevelT >= 0 || this.isBailing) { this.cameraLieOwn = false; return; }
+    if (!this.cameraLieOwn) {
+      // (the rules wrote the drawn lie after the engine eased its own this step: it begins as the engine's)
+      this.cameraLieOwn = true;
+      this.cameraLieNormal.copy(this.lieEngineNormal);
+      this.cameraLiePose = this.landingAlignPose;
+      return;
+    }
+    const k = Math.min(1, this.lieEase * dt);
+    this.cameraLiePose += (this.lieTarget - this.cameraLiePose) * k;
+    if (this.lieTargetNormal) {
+      this.cameraLieNormal.lerp(this.lieTargetNormal, k);
+      if (this.cameraLieNormal.lengthSq() < 1e-6) this.cameraLieNormal.copy(this.lieTargetNormal);
+      this.cameraLieNormal.normalize();
+    }
+    if (!lined && this.lieUpOf(CAMERA_LIE, this.cameraLieNormal, this.cameraLiePose).angleTo(this.easedLieUp(LIE_NOW)) < .01)
+      this.cameraLieOwn = false;
   }
 
   /** The lie the rig is DRAWN with on a pipe (PIPE_LIE): the ground's own turn
@@ -28868,6 +28935,7 @@ export class Player {
       alignTarget = (this.runLevel?.skatepark || this.raceHooks || this.groundHit.gravityTrack || this.groundHit.slippy) && this.freeSkate ? 1 : t * t * (3 - 2 * t);
       targetNormal = this.rideNormal;
     }
+    this.lieTarget = alignTarget; this.lieTargetNormal = targetNormal; this.lieEase = 12;
     if (this.loopRide) {
       this.landingAlignPose = this.alignPose = 1;
       this.alignNormal.copy(this.rideNormal);
@@ -28892,6 +28960,7 @@ export class Player {
     // (a rider on slick ground comes round to it as fast as he does to a pipe's wall: the deck is on the ice within a board's length)
     const slick = this.freeSkate && this.grounded && this.state === 'ride' && this.groundHit?.slippy === true;
     const ease = this.dropInT >= 0 ? SIDE_ON_DROP_IN_ALIGN_EASE : onPipe || this.pipeHang || slick ? 24 : 12;
+    this.lieEase = ease;
     this.landingAlignPose +=
       (alignTarget - this.landingAlignPose) * Math.min(1, ease * dt);
     // Public/debug presentation mirrors the simulation state, but gameplay

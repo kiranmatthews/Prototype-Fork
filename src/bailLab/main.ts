@@ -205,7 +205,6 @@ async function openLab(): Promise<void> {
     const automatic = trial.name !== 'free' && began < 0;
     const input = automatic ? approach : live;
     approach.moveY = trial.name === 'drop' ? 1 : 0;
-    approach.inventoryHeld = true;
     player.camDir.set(0, 0, -1);
     trial.tick(CONST.fixedStep, input);
     if (player.bailTimeLeft > 0 && (began < 0 || returned >= 0)) {

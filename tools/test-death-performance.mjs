@@ -5,7 +5,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  const {createPlayerStarterAnimationSuite}=await server.ssrLoadModule('/src/animation/playerCatalog.ts');
  const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
  const scene=new THREE.Scene(),level=new Level(scene,{id:'death-cost',name:'Death cost',data:{v:1,name:'Death cost',spawn:[0,.1,0],killY:-300,components:[{t:'platform',p:[0,-.5,0],s:[40,1,40]},{t:'gate',p:[0,0,-16]}]}});
- const p=new Player(scene),input=makeInput({inventoryHeld:true});p.rawInput=input;p.respawn(level,true);
+ const p=new Player(scene),input=makeInput({});p.rawInput=input;p.respawn(level,true);
  const runtime=createCharacterAnimationRuntime(p,createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));
  const floorMeshes=[...level.groundMeshes];
  let exact=0,fullBounds=0,ground=0,samples=0,indicatorRays=0;const measure=p.interactionMeasure;

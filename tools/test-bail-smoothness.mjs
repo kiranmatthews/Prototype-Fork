@@ -44,7 +44,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const { BailTrial, yard, yardTrials } = await server.ssrLoadModule('/src/bailLab/trials.ts');
   const scene = new THREE.Scene(), level = new Level(scene, { id: 'bail-yard', name: yard.name, data: yard });
   const p = new Player(scene), trial = new BailTrial(p, level, 'rear');
-  const input = makeInput({ inventoryHeld: true });
+  const input = makeInput({});
   p.rawInput = input;
   p.bailPhysics = 'active';
   const read = () => {

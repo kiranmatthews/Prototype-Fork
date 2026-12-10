@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, Player, Level, CONST, player }) => {
-  const input = makeInput({ inventoryHeld: true }), rows = [];
+  const input = makeInput({}), rows = [];
   // Real missed jumps into a platform face, followed through every bounce
   // and the supported get-up. No forced collision calls or catch suppression.
   const cases = [0, .48, -.48].flatMap(angle => [false, true].map(alreadyBailing => ({angle, alreadyBailing, catchExpected:false})));
@@ -21,9 +21,12 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player }) => {
     const p = new Player(scene); p.rawInput = input; p.respawn(level, true);
     p.axisF.set(Math.sin(angle), 0, -Math.cos(angle)); p.axisL.set(p.axisF.z, 0, -p.axisF.x);
     p.pos.set(0, catchExpected ? -1.15 : -2, 0); p.prevPos.copy(p.pos);
-    p.invulnTimer = 0; p.speed = 24; p.state = 'air'; p.grounded = false; p.vVel = -4;
+    // (the face is met at 24 m/s into it at every angle: under the board rules a hit that is slower into a wall
+    // than their wipeout speed glances him along it)
+    const speed = 24 / Math.cos(angle);
+    p.invulnTimer = 0; p.speed = speed; p.state = 'air'; p.grounded = false; p.vVel = -4;
     p.freeSkate = p.airFromSkate = p.airMomentum = true; p.airGrav = 'board';
-    if (alreadyBailing) { p.bail(false, 24, 'landing', 20); p.speed = 24; }
+    if (alreadyBailing) { p.bail(false, 24, 'landing', 20); p.speed = speed; }
     let bounced = false, recovered = false, floorContacts = 0, last = 0, first = null;
     const before = new THREE.Vector3(), spin = new THREE.Vector3();
     try {

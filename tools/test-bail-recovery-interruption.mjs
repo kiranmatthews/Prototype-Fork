@@ -49,7 +49,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
   } });
   const physics = process.argv.includes('--classic') ? 'classic' : 'active';
   const p = new Player(scene); p.bailPhysics = physics;
-  const input = makeInput({ inventoryHeld: true }); p.rawInput = input; p.respawn(level, true);
+  const input = makeInput({}); p.rawInput = input; p.respawn(level, true);
   const pair = createRiggedCartoonHandPairFromScene(gltf.scene);
   attachAndSyncRiggedCartoonHandPair(pair, p.gloveLeft, p.gloveRight);
   p.riggedCartoonHands = pair; p.riggedCartoonHandState = 'ready';

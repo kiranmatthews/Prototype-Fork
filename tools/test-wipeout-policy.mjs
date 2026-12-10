@@ -17,7 +17,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     components: [{ t: 'platform', p: [0, -.5, 0], s: [100, 1, 100], edgeGrinding: false },
       { t: 'gate', p: [35, 0, -40] }],
   } });
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true }); p.rawInput = input;
+  const p = new Player(scene), input = makeInput({}); p.rawInput = input;
   const reset = () => {
     p.respawn(level, true); p.invulnTimer = p.uberTimer = p.masks = 0; p.lives = 5;
     scene.updateMatrixWorld(true); p.step(CONST.fixedStep, input, level);

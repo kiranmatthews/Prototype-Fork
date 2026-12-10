@@ -66,7 +66,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server }) =
     ],
   } });
   level.wall(14, -3.0, 8, .5, 0, 4);
-  const input = makeInput({ inventoryHeld: true }), rows = [];
+  const input = makeInput({}), rows = [];
   const random = Math.random;
   function rider(x, yaw = 0, physics = 'active') {
     let seed = 139;

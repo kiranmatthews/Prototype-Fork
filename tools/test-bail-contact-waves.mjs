@@ -60,7 +60,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     components: [{ t: 'platform', p: [0, -.5, 0], s: [40, 1, 40] }, { t: 'gate', p: [15, 0, -15] }],
   } });
   try {
-    const p = new Player(scene), input = makeInput({ inventoryHeld: true });
+    const p = new Player(scene), input = makeInput({});
     p.rawInput = input; p.respawn(level, true); p.step(CONST.fixedStep, input, level);
     p.invulnTimer = 0; p.beginPvpKnockdown(5, 1); p.syncVisual(input, CONST.fixedStep);
     const actual = p.bailMotion.impact.bind(p.bailMotion); let struck = -1;

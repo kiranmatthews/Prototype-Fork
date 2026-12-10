@@ -11,7 +11,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
     v: 1, name: 'Death profile', spawn: [0, .1, 0], killY: -60,
     components: [{ t: 'platform', p: [0, -.5, 0], s: [100, 1, 100] }, { t: 'gate', p: [0, 0, -40] }],
   }});
-  const p = new Player(scene), input = makeInput({ inventoryHeld: true });
+  const p = new Player(scene), input = makeInput({});
   p.rawInput = input; p.respawn(level, true);
   const runtime = createCharacterAnimationRuntime(p,
     createPlayerStarterAnimationSuite(RigBinding.fromSculptRuntime(p.animationRig.root).definition));

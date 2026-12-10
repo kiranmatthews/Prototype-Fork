@@ -8,9 +8,11 @@ await withBlockworksRuntime(async r=>{
  assert.ok(normalizeCustomLevelData(r.source),'Pool level must survive strict import');
  assert.equal(r.source.components.filter(c=>c.swimDepth).length,8);
  const race=new SkateRace(r.scene,r.p,false,()=>true);race.attach(r.l,'slipstream-race');const reports=[];
+ // Circle held for 0.35 s puts a stopped board away (a tap no longer steps off it).
+ const stepOffBoard=()=>{let held={};for(let k=0;k<24;k++){held=normalizeGameInput({grabHeld:true},held);race.step(r.dt,held);}};
  for(const [i,pool] of r.sourceModule.SLIPSTREAM_RACE_STATS.pools.entries()){
   race.start('time-trial');race.phase='running';const a=race.riders[0],jump={s:race.course.project(new r.THREE.Vector3(...pool.takeoff)).s,end:race.course.project(new r.THREE.Vector3(...pool.landing)).s},s=jump.s-4;
-  const probe=race.course.sample(s,i>=6?8:0),at=race.course.supportAt(r.l,probe);assert.ok(at);r.p.resetRacePosition(r.l,at,race.course.tangent(s));a.progress=a.previousProgress=a.anchorProgress=s;a.anchor.copy(at);race.step(r.dt,normalizeGameInput({grabHeld:true}));
+  const probe=race.course.sample(s,i>=6?8:0),at=race.course.supportAt(r.l,probe);assert.ok(at);r.p.resetRacePosition(r.l,at,race.course.tangent(s));a.progress=a.previousProgress=a.anchorProgress=s;a.anchor.copy(at);stepOffBoard();
   let previous={},swam=false,exited=false,frames=0,swimFrames=0,exitFrame=-1,hopCharge=-1,hopped=false;
   for(;frames<1800;frames++){
    const sample=hopCharge>=0&&hopCharge<24?{jumpHeld:true}:{moveY:1};
@@ -28,7 +30,7 @@ await withBlockworksRuntime(async r=>{
  // The same production rival steering must swim out, release the swim stroke,
  // and deliberately mount the board again on the downhill road.
  race.start('time-trial');race.phase='running';const a=race.riders[0],jump=race.jumps[3];
- const position=race.course.support(r.l,jump.s-4);r.p.resetRacePosition(r.l,position,race.course.tangent(jump.s));a.progress=a.anchorProgress=jump.s-4;a.anchor.copy(position);race.step(r.dt,normalizeGameInput({grabHeld:true}));
+ const position=race.course.support(r.l,jump.s-4);r.p.resetRacePosition(r.l,position,race.course.tangent(jump.s));a.progress=a.anchorProgress=jump.s-4;a.anchor.copy(position);stepOffBoard();
  let swimming=false,remounted=false;
  for(let f=0;f<1800;f++){
   const input=swimming?race.drive(0):normalizeGameInput({moveY:1});r.scene.updateMatrixWorld(true);race.step(r.dt,input);r.p.commitRenderStep(r.l);race.commitRenderStep();

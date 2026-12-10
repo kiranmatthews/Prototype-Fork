@@ -3,7 +3,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 const reportOnly = process.argv.includes('--report');
 await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, player: p }) => {
-  const input = makeInput({ inventoryHeld: true });
+  const input = makeInput({});
   p.rawInput = input; p.invulnTimer = 0; p.beginPvpKnockdown(0, 1);
   p.syncVisual(input, 0); p.group.updateMatrixWorld(true);
   p.simRand = () => { throw new Error('floor response consumed gameplay randomness'); };

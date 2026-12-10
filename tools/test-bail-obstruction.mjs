@@ -40,7 +40,7 @@ await withSkateRuntime(async ({ THREE, server, player, level, CONST }) => {
   // axes and scenery. Once pinned, he must rise with the controls neutral.
   player.bailPhysics = 'active';
   trial.reset('boardwalk');
-  const passive = makeInput({ inventoryHeld: true });
+  const passive = makeInput({});
   player.rawInput = passive;
   const livesAtRail = player.lives;
   const point = new THREE.Vector3();
@@ -82,7 +82,7 @@ await withSkateRuntime(async ({ THREE, server, player, level, CONST }) => {
   for (const mode of ['classic', 'active']) {
     player.bailPhysics = mode;
     trial.reset('boardwalk');
-    const input = makeInput({ inventoryHeld: true });
+    const input = makeInput({});
     player.rawInput = input;
     const lives = player.lives;
     let contact = -1, restored = -1;

@@ -4,7 +4,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 // Actual collision -> launch -> airborne travel -> first impact -> recovery.
 // Checking only isBailing misses a trip whose speed is erased one tick later.
 await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPlayer }) => {
-  const input = makeInput({ inventoryHeld: true }), rows = [];
+  const input = makeInput({}), rows = [];
   async function run({ kind = 'wall', height = .5, speed = 24, seed = 1, angle = 0, blocker = false, cosmetic }) {
     const travel = new THREE.Vector3(Math.sin(angle), 0, -Math.cos(angle));
     const scene = new THREE.Scene();
@@ -80,13 +80,16 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPla
       rows.push({ kind, height, speed, seed, angle, blocker, impactZ: +firstImpact[2].toFixed(3), apex: +apex.toFixed(3), minimumBodyLead });
     } finally { Math.random = random; level.dispose(); }
   }
-  for (const height of [.5, 1.1]) for (const speed of [13, 24]) for (const seed of [1, 71, 9301]) await run({ height, speed, seed });
+  // Under the board rules a wall trips him from their smack speed (21.6 m/s); slower, it glances him off.
+  // Rails and crates keep the engine's own speeds.
+  const wallTrip = 22;
+  for (const height of [.5, 1.1]) for (const speed of [wallTrip, 24]) for (const seed of [1, 71, 9301]) await run({ height, speed, seed });
   for (const angle of [.45, Math.PI]) await run({ height: 1.1, angle });
   for (const height of [.5, 1.1]) for (const speed of [13, 24]) await run({ kind: 'rail', height, speed });
   for (const speed of [6.5, 10]) await run({ kind: 'crate', speed });
   await run({ height: .5, blocker: true });
   for (const cosmetic of [0, .999]) {
-    await run({ height: .5, speed: 13, cosmetic });
+    await run({ height: .5, speed: wallTrip, cosmetic });
     await run({ kind: 'rail', height: 1.1, speed: 24, cosmetic });
   }
   // Camera-frame handedness and signed travel must not reverse the fold.
