@@ -16,6 +16,7 @@ import { ROLL_LANDING_CLIP_ID, ROLL_RUN_BLEND_START } from './animation/rollLand
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { RAIL_VAULT_CLIP_ID } from './animation/railVault';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
+import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, isBoardLedgeClip } from './animation/boardLedge';
 import { RUN_STOP_CLIP_ID, RUN_MOVE_INTENT_INPUT, RUN_STOP_COAST_FRACTION } from './animation/runStop';
 import { jakSkidSize } from './animation/jakSkid';
 import {
@@ -68,6 +69,8 @@ export const ACTION_PROGRESS_TIMELINE_CLIP_IDS = [
   ...Object.values(VERT_RUN_CLIP_IDS),
   BOX_CLAMBER_CLIP_ID,
   RAIL_VAULT_CLIP_ID,
+  BOARD_CLAMBER_CLIP_ID,
+  BOARD_LEDGE_GRAB_CLIP_ID,
   'player.rope-climb',
   'player.rope-release',
   'player.slam',
@@ -196,6 +199,10 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   // that stride), so both hand-overs are short; on the board it is left for the skate pose's crouch.
   if (to === RAIL_VAULT_CLIP_ID) return .07;
   if (from === RAIL_VAULT_CLIP_ID) return to === 'player.run' ? .09 : .12;
+  // Up a ledge with the board: met in the skate pose's crouch over the deck and left folded over the deck again
+  // (the clips begin and end there), so both hand-overs are short.
+  if (isBoardLedgeClip(to)) return .06;
+  if (isBoardLedgeClip(from)) return .1;
   if (to === ROLL_LANDING_CLIP_ID) return .045;
   if (from === ROLL_LANDING_CLIP_ID) return to === 'player.run' ? 0 : .12;
   if (to === STICKY_WALK_CLIP_ID) return .14;
@@ -1767,4 +1774,6 @@ export const PLAYER_STATE_CLIP_IDS: readonly PlayerAnimationClipHint[] = [
   ...Object.values(VERT_RUN_CLIP_IDS),
   RAIL_VAULT_CLIP_ID,
   BOX_CLAMBER_CLIP_ID,
+  BOARD_CLAMBER_CLIP_ID,
+  BOARD_LEDGE_GRAB_CLIP_ID,
 ];

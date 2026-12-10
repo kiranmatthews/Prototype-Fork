@@ -22,6 +22,7 @@ const smooth = (x: number) => {x = THREE.MathUtils.clamp(x, 0, 1); return x*x*(3
 const WALLPLANT_OWNER = 'wallplant / release';
 const DROP_IN_OWNER = 'drop-in / release';
 const RAIL_VAULT_OWNER = 'rail clamber / release';
+const BOARD_LEDGE_OWNER = 'ledge clamber / release';
 const TRANSITION_OWNER = 'vert / transition';
 const SKETCHY_OWNER = 'sketchy landing';
 // (Player's own state: any state but riding and the air is its owner by name)
@@ -34,9 +35,10 @@ const GRIND_OWNER = 'grind';
  * in the step he rolled onto the foot of one). Any other native owner is a
  * cut, as it always was. */
 // (a clamber over a bar is begun from the ride: the library pose is carried into its tuck, and is not cut to)
+// (so is going up a ledge with the board: the clamber onto its top, and the catch of its lip out of an ollie)
 // (a spun air is the library's own now, so the wobble of a landing just off its line is come to out of it)
 // (and so is the rail it comes down on: cut, a plain ollie's catch turned his head 52 degrees and put a hand 1.27 m from where it had been, in the one step)
-const HANDOVER_SECONDS: Readonly<Record<string, number>> = {[WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2, [RAIL_VAULT_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1};
+const HANDOVER_SECONDS: Readonly<Record<string, number>> = {[WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2, [RAIL_VAULT_OWNER]: .07, [BOARD_LEDGE_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1};
 const SPIN_OWNER = 'spin';
 const DECK_TRICK_OWNER = 'deck trick';
 const GRAB_OWNER = 'grab / release';
@@ -368,6 +370,9 @@ export class PlayableSkateMotion {
     if(!['ride','air'].includes(p.state))return p.state;
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||p.bailRiseAge>=0)return 'bail recovery';
     if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
+    // (a ledge he is going up with the board has all of him, whatever he was in the middle of as it took him: a grab
+    // he was letting go of is not still his pose's owner)
+    if(p.boardLedgeOwnsRide)return BOARD_LEDGE_OWNER;
     if(p.spinning)return SPIN_OWNER;
     if(p.flipT>0||p.specialFlip)return DECK_TRICK_OWNER;
     if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return GRAB_OWNER;
@@ -865,6 +870,12 @@ export class PlayableSkateMotion {
         this.drawRerooted();
       }
     }
+    // A ledge that takes him with the board out of another of the controller's own poses (a flip he was in the
+    // middle of, a grab he was letting go of) is come to out of the pose he was last drawn in, and that one's own
+    // hand-over is over: a trick's would go on standing his feet on a deck that is in his hand now.
+    else if(this.nativeOwner===BOARD_LEDGE_OWNER&&previousOwner!==null&&previousOwner!==BOARD_LEDGE_OWNER&&this.lastPose){
+      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
+    }
     if(!mounted||!p.grounded||!this.enabled)this.iceBlend=0;
     const ice=this.nativeOwner==='ice balance';
     if(this.nativeOwner!==null&&(!ice||!this.enabled)){
@@ -888,7 +899,24 @@ export class PlayableSkateMotion {
         const arrived=trick?(share>1-1e-6||p.grabPose>1-1e-6?1:trick.arrived(share)):smooth(share);
         if(arrived>=1)this.handover=this.trickHandover=null;
         else if(trick)this.blendTrick(this.handover,trick,arrived,applyDeformations);
-        else this.blend(this.handover,arrived);
+        else{
+          // A deck he has in his hand is where his hand has it. Eased there from under his feet with the
+          // rest of him, it lagged its own pop by three frames, and its nose went through the face it was
+          // being stood in front of. It is kept, in the world, through the blend.
+          const board=this.nativeOwner===BOARD_LEDGE_OWNER&&p.boardLedgeHoldsDeck?this.retarget.board:null,mount=board?.parent??null;
+          let world:THREE.Matrix4|null=null;
+          const own=board&&mount?[mount,board].map(n=>({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()})):null;
+          if(board){board.updateWorldMatrix(true,false);world=board.matrixWorld.clone();}
+          this.blend(this.handover,arrived);
+          if(board&&mount&&world&&own){
+            // (Its mount and its size are its own from the first frame: eased as well, they sheared it, and its tail
+            // was a hand's width under the ground for the two frames it was being stood up.)
+            mount.position.copy(own[0].p);mount.quaternion.copy(own[0].q);mount.scale.copy(own[0].s);
+            mount.updateWorldMatrix(true,false);
+            new THREE.Matrix4().copy(mount.matrixWorld).invert().multiply(world).decompose(board.position,board.quaternion,board.scale);
+            board.scale.copy(own[1].s);
+          }
+        }
       }
       this.lastPose=this.capture();p.syncCharacterAppearance();
       this.poseYaw=null;this.across=0;

@@ -21,7 +21,7 @@ import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
-import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
+import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
 import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
@@ -152,6 +152,7 @@ import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
 import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SECONDS, RAIL_VAULT_OVER_AT, RAIL_VAULT_DOWN_AT, RAIL_VAULT_MOMENTS, RAIL_VAULT_ELASTIC_BEATS } from './animation/railVault';
+import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, BOARD_CLAMBER_MOMENTS, BOARD_LEDGE_GRAB_MOMENTS } from './animation/boardLedge';
 import { VERT_RUN_UP, VertWall, VertRunPlan, emptyVertRunFrame, throughKeys, type VertRunFrame, type VertRunBeat, type WallPoint } from './vertRunUp';
 import { RopeSwingBody } from './animation/ropeSwingBody';
 import { drawnRopeLocalPoint, flexibleRopePoint } from './ropeGeometry';
@@ -399,6 +400,8 @@ export type PlayerAnimationClipHint =
   | 'player.vert-leap'
   | 'player.vert-miss'
   | 'player.rail-vault'
+  | 'player.board-clamber'
+  | 'player.board-ledge-grab'
   | 'player.crouch'
   | 'player.crawl'
   | 'player.slide'
@@ -651,6 +654,173 @@ interface RailVault {
   /** Where on the bar his hand goes, and where his take-off foot and his landing foot are planted. */
   hold: THREE.Vector3; plant: THREE.Vector3 | null; landing: THREE.Vector3 | null;
 }
+/**
+ * LEDGES ON THE BOARD. A ledge too high to roll onto, met on the board, used to end the skate: its
+ * face was a wall (a stop, a trip or a bail), and its lip, caught in the air, was a hang on foot with
+ * the board put away. He now goes up it WITH the board, and is skating before it and after it:
+ *  - THE CLAMBER (`player.board-clamber`), for a top up to his chest over his wheels: a hand to the
+ *    top, the deck taken up in the other, up and over that hand, and the deck back under his feet as
+ *    he tops out. Ridden into on the ground it is begun far enough out for the hand to be going down
+ *    as he arrives; met in the air (an ollie that came up short) it begins where he is.
+ *  - THE LEDGE GRAB (`player.board-ledge-grab`), for a lip over his chest that the air has brought
+ *    within the ledge reach of his wheels: one hand catches the lip, his feet kick up the face, he
+ *    pulls and presses over, and the deck is back under his feet as he tops out.
+ * Either is a board air that gameplay flies for him: it keeps the clock, brings him to the face, up
+ * it and over the lip along his own line, and lets him go just over the top at his pace, where the
+ * ordinary landing sets him down. He is on the board in every sense but the picture throughout: no
+ * dismount, no mount, and the combo he was in is judged by that landing as any air's is.
+ * Only a LEDGE is gone up: a level top that can be stood on, with room on it for him and the deck.
+ * A bare wall, a fence, a crate, a top too thin or with something standing on it, a vert's deck and
+ * anything that moves stop him as they did. So does any ledge with Grind held (the face is the
+ * wallride's), with a wall plant asked for, in a held grab, on a glancing line, and in a skate park
+ * that keeps him on the board (those have their own wall rules).
+ */
+const BOARD_LEDGE = {
+  least: 0.27, // m over his wheels: a lower top is a kerb, and is rolled up or bumped as it was
+  clamber: 1.25, // m over his wheels: a top up to here is clambered; over it the lip is caught (in the air, within the ledge reach)
+  into: 0.6, // from the ground, this share of his travel is into the face (within about 53 degrees of square on)...
+  airInto: 0.4, // ...and in the air (a lip the air would have had him hang from is taken on any line a hang was: LedgeCatchEnvelope)...
+  // ...where a line less into it than the ground's is turned in toward the face until it is: he goes up it, not along it.
+  under: 0.25, // m: a wall's own top is this far under the top it belongs to, and a hang's reach was measured to that
+  closing: 2.5, // m/s into the face that begins it from the ground (slower is a bump)
+  standOff: CONST.playerHalf.z + 0.06, // m out from the face: he is no nearer than this until he goes over the lip
+  // The clamber at pace: his hand goes to the top from further out, this much for each m/s he closes at over this, up to this (m).
+  // He is carried past the hand and not stopped at it.
+  reachPace: 0.07, reachFrom: 4, reachMost: 0.5,
+  over: 0.12, // m in over the lip: where his middle is as his hips go over it
+  put: 0.62, // m in over the lip: he is let go no nearer the lip than this (the whole of the deck is on the top)
+  room: 0.2, // m: the top goes on this much further than where he is let go
+  aside: 0.3, // m: ...and is this wide to each side of his line
+  level: 0.2, // m: ...and level to within this all the way
+  // How long each takes (s): this, and this much more for each metre the top is over his wheels.
+  clamberSeconds: 0.36, clamberPerMetre: 0.1,
+  grabSeconds: 0.5, grabPerMetre: 0.12,
+  lead: 0.85, // from the ground it is begun this share of (his pace x the time his hand takes to plant) out from the stand-off
+  airLead: 0.7, // ...and in the air, this share of the same...
+  airReach: 0.4, // ...or this far out from the stand-off (m), whichever is further: his arms are out in front of him in an air, and are not flown into the face first
+  // The pace he is let go at: this share of the pace he came with, and within these (m/s).
+  clamberKeep: 1, grabKeep: 0.85, exitLeast: 6, exitMost: 16,
+  paceShare: 2.2, // no pace on its path is more than this times the mean pace of the stretch beside it (it never doubles back)
+  exitShare: 1.45, // he is let go far enough in that his pace then is this times the mean pace of the last of it, where the top goes on that far
+  clear: 0.03, // m over the top: where he is let go...
+  fall: 1, // m/s: ...and how fast he is coming down then
+  cool: 0.08, // s after one before another, or a hang, is begun (a flight of tall steps is gone up one after another)
+  // The picture (m). His pelvis: over the top as he goes over the lip, never lower than this over the ground he
+  // left, over the deck when it is back under his folded legs; and, in the grab, under the lip at the catch (his
+  // full length: as far under it as his hand on its top still reaches from), gathered on the face, and with his chest at the lip.
+  hipsOver: 0.62, hipsLeast: 1.0, stood: 1.04, tuck: 0.95, hang: 1.05, gathered: 1.24, chest: 0.5,
+  // ...over the ground as the foot he steps off onto takes his weight (he comes down onto it, and goes up off it);
+  // and, met in the air, over the top while his hand bears on it: no higher than his arm is long, and he comes down
+  // no further than this to it.
+  planted: 0.9, bear: 0.33, bearDip: 0.12,
+  rollIn: 0.4, // how far he sinks on the deck as he rolls in (of the ride's own crouch): the rest of the way down is onto his foot
+  handIn: 0.13, handAside: 0.34, handUp: 0.03, // his hand on the top: in from the lip, to his left of his line, over the top
+  footOut: 0.08, footOver: 0.05, // a sole is no nearer the face than this, nor lower than this over the top
+  shoe: 0.13, heel: 0.03, // ...and his shoe goes on this far past his toes, and his heel: no more of his foot is in the ledge or the ground than his sole is
+  toeOff: 0.07, // s: a foot that leaves what it was on rolls off its toes in this
+  footAhead: 0.05, // s: his feet are coming level for the top from this long before they are at the face
+  toesDown: 0.85, // his toes are no further down than this (sine), and less as his foot comes up to the top
+  trail: 0.16, trailShare: 0.85, // s, 0..1: a foot let go of what held it follows him from there over this, by this share of where it was each frame
+  footTurn: 24, // rad/s: no foot is tipped up or down faster than this
+  onFace: 0.9, // a foot set on the face has its toes this far up it (sine)
+  kicked: 0.08, driven: 0.45, // the grab: how much of his way up to over the lip he has come as his feet are set on the face, and as his chest is at it
+  footPace: 15, // m/s: no sole goes further than this in a frame (over the ground or with him, whichever is less)
+  handPace: 15, // ...nor a hand
+  knee: 0.09, // m: no knee is nearer the inside of the ledge than this
+  kneePace: 20, // 1/s: ...and how fast one is turned out of it (all the way in three frames)
+  footAside: 0.13, // the grab: each foot is set on the face this far to its own side of his line...
+  footUnder: 0.5, footStagger: 0.16, // ...this far under his pelvis as he is gathered, the right foot this much higher
+  plantAside: 0.34, // from the ground: the foot he steps off the deck onto is this far to his left of his line (clear of the deck)
+  // The deck in his right hand. It is long and wide, and is carried as a board that size is: on its edge beside
+  // him, its top to him and its wheels out, its lower rail in his hand by his hip, along his way. From his pelvis:
+  // this far to his right (more where his right leg is out that way: this clear of it, and no more than this),
+  // this far up and ahead.
+  deckAside: 0.33, deckLegRoom: 0.13, deckAsideMost: 0.6, deckUp: -0.12, deckAhead: -0.05,
+  deckRoom: 0.05, // nothing of it is nearer the ledge than this...
+  deckFloor: 0.02, // ...nor nearer what is under it
+  offLeast: 0.02, // s: from the ground he is on the deck at least this long (longer where its nose has further to roll to the face, up to the clip's own moment)
+  pickUp: 0.12, // s: it goes out from under his feet and up into his hand in this...
+  pop: 26, popAhead: 0.05, // rad/s, s: its nose is popped up in front of a face it would be in no faster than this; this long before it would be
+  letDown: 13, // rad/s: ...and let down again, as it goes over the lip, no faster than this
+  putBack: 0.19, // ...and from this long before he is let go it is going back under them...
+  setDown: 0.02, // ...where it is this long before he is
+  turnBack: 0.12, // s before he is let go: he is turning back side-on to his travel, into his stance
+};
+/** The deck's nose in his hand (rad up) at the clip's moments, before the ledge asks for more: up as he lifts it, level as it goes over. */
+const BOARD_LEDGE_NOSE = { clamber: [0.1, 0.4, 0.03], grab: [0.3, 0.6, 0.35, 0.03] } as const;
+/** After he is let go on the top (s): his feet are on the deck, his pelvis is the ride's again, and the landing gives, comes back up a little past, and settles. */
+const BOARD_LEDGE_AFTER = { seat: 0.1, down: 0.03, give: 0.12, rebound: 0.24, settle: 0.36, crouch: [0.6, 0.7, 1.0, -0.18, 0] };
+interface BoardLedge {
+  kind: 'clamber' | 'grab';
+  /** Out of the face, and his way over it (both level, unit). */
+  nx: number; nz: number; fx: number; fz: number;
+  /** Which way along his travel axis that is (1 or -1). */
+  sign: number;
+  /** Where he began (his feet). */
+  fromX: number; fromY: number; fromZ: number;
+  /** The top's height, and where his line crosses its lip. */
+  top: number; lipX: number; lipZ: number;
+  /** Begun from the ground: he rolls in on the deck first, and steps off it onto his foot. */
+  grounded: boolean;
+  /** Seconds into it, how long it is, and when his feet leave the deck. Its clip's progress is t / seconds. */
+  t: number; seconds: number; off: number;
+  /** Its path along his way: times (s), metres from where he began, and his pace at each (m/s). */
+  at: number[]; along: number[]; pace: number[];
+  /** ...and in height: times (s), his feet's height (world) and its rate at each (m/s). */
+  riseAt: number[]; height: number[]; rate: number[];
+  /** The pace he is let go at (m/s). */
+  exit: number;
+  /** Where his hand is on the top; and, from the ground, where the foot he steps off the deck onto is planted. */
+  hold: THREE.Vector3; plant: THREE.Vector3 | null;
+  /** Drawing: his pelvis's height when the clip was first on show (world; NaN until it is), how far off the controller point it was drawn then, and how fast it was going up over that point (m/s). */
+  hips: number; hipsX: number; hipsZ: number; hipsRate: number;
+  /** Drawing: where his pelvis was put this frame (world; null until it is). */
+  pelvisAt: THREE.Vector3 | null;
+  /** Drawing: where his left hand is going this frame (world). */
+  handTo: THREE.Vector3;
+  /** Drawing, the grab: where each foot is set on the face (null until it is). */
+  footLeft: THREE.Vector3 | null; footRight: THREE.Vector3 | null;
+  /** What is under him in front of the face (world height; far below where nothing is). */
+  ground: number;
+  /** Drawing, the deck: as it was under his feet when he took it up (from his feet; how it was turned; which end led), how far to his right it is carried, and how far it was owed up out of the face as it was last drawn (m; NaN until it is drawn). */
+  deckAt: THREE.Vector3 | null; deckQ: THREE.Quaternion | null; deckSign: number; aside: number; deckOwed: number;
+  /** Drawing: how flat each foot still is on what it was last on (0..1). */
+  flatLeft: number; flatRight: number;
+  /** Drawing: how far the ledge has the deck's nose popped up (rad). */
+  lipTurn: number;
+  /** Drawing: how each foot was last tipped, toes up (rad; NaN until it is drawn), and as the frame before had it. */
+  pitch: { Left: number; Right: number }; pitchWas: { Left: number; Right: number };
+  /** Drawing: how far each knee is turned out of the ledge (0..1), and as the frame before had it. */
+  knee: { Left: number; Right: number }; kneeWas: { Left: number; Right: number };
+  /** Drawing: where each sole was last drawn, and where he was then (world; null until they are). */
+  soleLeft: THREE.Vector3 | null; soleRight: THREE.Vector3 | null; drawnAt: THREE.Vector3 | null;
+}
+/**
+ * throughKeys, leaving its first key at `rate` and not from rest (no faster than still has it short of its next
+ * key): what was already moving when it began goes on from there.
+ */
+function throughKeysFrom(at: readonly number[], values: readonly number[], rate: number, x: number): number {
+  const n = at.length;
+  const rates = at.map((_, k) => {
+    if (k === n - 1) return 0;
+    const b = (values[k + 1] - values[k]) / Math.max(1e-6, at[k + 1] - at[k]);
+    if (k === 0) return b * rate <= 0 ? 0 : Math.sign(b) * Math.min(Math.abs(rate), 3 * Math.abs(b));
+    const a = (values[k] - values[k - 1]) / Math.max(1e-6, at[k] - at[k - 1]);
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  });
+  return throughKeysAt(at, values, rates, x);
+}
+/** A path through keys, with the rate it is passed at each: position and rate are both continuous (cubic Hermite). Past its last key it stays there. */
+function throughKeysAt(at: readonly number[], values: readonly number[], rates: readonly number[], x: number): number {
+  const n = at.length;
+  if (x <= at[0]) return values[0];
+  if (x >= at[n - 1]) return values[n - 1];
+  let i = 0;
+  while (i < n - 2 && x > at[i + 1]) i++;
+  const span = Math.max(1e-6, at[i + 1] - at[i]), u = (x - at[i]) / span;
+  return (2 * u * u * u - 3 * u * u + 1) * values[i] + (u * u * u - 2 * u * u + u) * span * rates[i] +
+    (-2 * u * u * u + 3 * u * u) * values[i + 1] + (u * u * u - u * u) * span * rates[i + 1];
+}
 /** Half the width of the column a glove and its forearm need clear under a lip. */
 const LEDGE_HAND_HALF = 0.14;
 const LEDGE_EASE = 0.12;
@@ -671,6 +841,15 @@ const LEDGE_RAY_ORIGIN = new THREE.Vector3();
 const LEDGE_LANDING = new THREE.Vector3();
 const VERT_RUN_AT = new THREE.Vector3();
 const VERT_HANDOVER_Q = new THREE.Quaternion();
+const HANDOVER_DECK = new THREE.Vector3(), HANDOVER_DECK_Q = new THREE.Quaternion(), HANDOVER_HIPS = new THREE.Vector3();
+const HANDOVER_SIDES = ['Left', 'Right'] as const;
+const LEDGE_FOOT_ALONG = new THREE.Vector3(), LEDGE_FOOT_TOP = new THREE.Vector3(), LEDGE_FOOT_TO = new THREE.Vector3();
+const LEDGE_FOOT_AT = new THREE.Vector3(), LEDGE_FOOT_KEPT = new THREE.Vector3();
+const LEDGE_FOOT_TURN = new THREE.Quaternion(), LEDGE_FOOT_ROLL = new THREE.Quaternion(), LEDGE_FOOT_ABOVE = new THREE.Quaternion();
+const LEDGE_DECK_HIPS = new THREE.Vector3(), LEDGE_DECK_SIDE = new THREE.Vector3(), LEDGE_DECK_GRIP = new THREE.Vector3(), LEDGE_DECK_NOSE = new THREE.Vector3();
+const LEDGE_DECK_OUT = new THREE.Vector3(), LEDGE_DECK_RAIL = new THREE.Vector3(), LEDGE_DECK_AT = new THREE.Vector3(), LEDGE_DECK_POINT = new THREE.Vector3();
+const LEDGE_DECK_Q = new THREE.Quaternion(), LEDGE_DECK_TO = new THREE.Quaternion(), LEDGE_DECK_TURN = new THREE.Quaternion();
+const LEDGE_DECK_KEPT = new THREE.Vector3();
 // The ledge dismount (Jak's edge-grab-off, 0.4 s): the part of the clip played on the wall and how long that
 // takes; the hop and the drift out that the push is worth.
 const LEDGE_OFF = { clipSeconds: 0.4, windClip: 0.2, windSeconds: 0.15, hop: 2.4, push: 0.3, pushSeconds: 0.16 };
@@ -2215,6 +2394,8 @@ export class Player {
   private wallKickAir = false; // on-foot flight out of a kick: carried momentum the stick bends
   private wallKickFresh = false; // the launch step: no travel has been measured yet
   private static readonly WALL_PLANT_FACE = { nx: 0, nz: 0, x: 0, z: 0, bottom: 0, top: 0, t: 0 };
+  private static readonly BOARD_LEDGE_FACE = { nx: 0, nz: 0, x: 0, z: 0, bottom: 0, top: 0, t: 0 };
+  private static readonly BOARD_LEDGE_WAY = { x: 0, z: 0, into: 0, own: 0 };
   private wallPlantChain = 0; // plants since the last real contact
   private wallPlantAge = -1; // seconds since the last launch; -1 = none this air (presentation)
   private wallPlantPose = 0; // radians the rig is leant off the face, eased (presentation)
@@ -2308,6 +2489,14 @@ export class Player {
     const v = this.railVault;
     return !!v && (!v.skate || (v.t >= RAIL_VAULT_BOARD.off && !(v.t >= v.cleared + 0.02)));
   }
+  /** Going up a ledge with the board: the roll in on the deck, the climb with it in his hand and the landing on the top are the pose on show (BOARD_LEDGE). */
+  get boardLedgeOwnsRide(): boolean { return this.boardLedge !== null || this.boardLedgeAfterT >= 0 || this.boardLedgeCarry > .001 || this.boardLedgeOffDeck > .001; }
+  /** Its clip is on show: from his feet leaving the deck until he is let go on the top. */
+  private get boardLedgeOnHand(): boolean { const b = this.boardLedge; return !!b && b.t >= b.off; }
+  /** Going up a ledge, is the deck in his hand? Then it is where that picture has it, whole: nothing eases it there from under his feet. */
+  get boardLedgeHoldsDeck(): boolean { return this.boardLedgeOnHand && this.boardLedgeCarry > 0.999; }
+  /** Begun from the ground, he is still rolling in on the deck. */
+  private get boardLedgeRolling(): boolean { const b = this.boardLedge; return !!b && b.grounded && b.t < b.off; }
   /** Setting up for a drop-in, stood on the coping for one, or tipping in off it: the stance is the pose (SkatePoseInput.dropIn). */
   get dropInOwnsRide(): boolean {
     if (this.state !== 'ride' || !this.grounded) return false;
@@ -2450,6 +2639,23 @@ export class Player {
   private railVaultCrouch = 0;
   private readonly railVaultBoardAt = new THREE.Vector3();
   private readonly railVaultBoardQ = new THREE.Quaternion();
+  /** The ledge he is going up with the board (see BOARD_LEDGE), and how far through its clip he is (0..1): the move's own clock. */
+  private boardLedge: BoardLedge | null = null;
+  private boardLedgeProgress = 0;
+  /** Seconds until another may begin; and seconds since he was let go on the top (< 0: none in hand). */
+  private boardLedgeCoolT = 0;
+  private boardLedgeAfterT = -1;
+  /** What its placement is adding to his drawn pelvis. One that is broken off lets it go over a moment. */
+  private readonly boardLedgeOffset = new THREE.Vector3();
+  /** The deck in his hand and his feet off it (0..1 each), his pelvis over it as it comes back under him (a world
+   * height, and by how much), and the crouch on the deck before and after (as railVaultCarry and the rest are). */
+  private boardLedgeCarry = 0;
+  private boardLedgeOffDeck = 0;
+  private boardLedgeSeatY = 0;
+  private boardLedgeSeatWeight = 0;
+  private boardLedgeCrouch = 0;
+  private readonly boardLedgeBoardAt = new THREE.Vector3();
+  private readonly boardLedgeBoardQ = new THREE.Quaternion();
   // TIGHTROPE RAIL WALK (on-foot landing on a raised dedicated skinny rail):
   // BoneMan balances along the rail for a random 1..3s window before losing
   // balance and slipping off into a wipeout. Jumping off and landing back on
@@ -3301,6 +3507,8 @@ export class Player {
     if (this.tightropeRail !== null) return 'player.idle';
     // Over a bar: the vault, on foot or with the deck in his hand (before and after that the skate pose is his).
     if (this.railVaultOnHand) return RAIL_VAULT_CLIP_ID;
+    // Up a ledge with the board in his hand (before and after that the skate pose is his).
+    if (this.boardLedgeOnHand) return this.boardLedge!.kind === 'grab' ? BOARD_LEDGE_GRAB_CLIP_ID : BOARD_CLAMBER_CLIP_ID;
     if (this.slamActive || this.slamFlatT > 0 || this.slamSquash > 0) return 'player.slam';
     if (this.grabbing || this.grabPose > 0.25 || this.specialGrab !== null) return 'player.grab';
     if (this.specialFlip) return 'player.skate';
@@ -3448,6 +3656,8 @@ export class Player {
       actionProgress = this.vertRun?.frame.progress ?? 1;
     } else if (clipId === RAIL_VAULT_CLIP_ID) {
       actionProgress = this.railVaultProgress;
+    } else if (clipId === BOARD_CLAMBER_CLIP_ID || clipId === BOARD_LEDGE_GRAB_CLIP_ID) {
+      actionProgress = this.boardLedgeProgress;
     } else if (clipId === JUMP_CHARGE_CLIP_ID) {
       actionProgress = this.chargePose;
     } else if (clipId === 'player.idle' || clipId === 'player.run' || clipId === 'player.crawl' || clipId === 'player.skate') {
@@ -5410,6 +5620,10 @@ export class Player {
     this.railVault = this.railVaultRefused = null;
     this.railVaultProgress = this.railVaultRefusedT = this.railVaultCarry = this.railVaultOffDeck = this.railVaultBoardLift = this.railVaultSeatWeight = this.railVaultCrouch = 0;
     this.railVaultOffset.set(0, 0, 0);
+    this.boardLedge = null;
+    this.boardLedgeProgress = this.boardLedgeCoolT = this.boardLedgeCarry = this.boardLedgeOffDeck = this.boardLedgeSeatWeight = this.boardLedgeCrouch = 0;
+    this.boardLedgeAfterT = -1;
+    this.boardLedgeOffset.set(0, 0, 0);
     this.clearTightropeState(true);
     this.speed = 0;
     this.vVel = 0;
@@ -7185,6 +7399,8 @@ export class Player {
       }
       case 'air': {
         this.runTime += dt;
+        // (a ledge being gone up with the board is flown for him: nothing pressed steers it, or is kept for after it)
+        if (this.boardLedge) { this.stepBoardLedge(dt, level); break; }
         // The wall reads X first: a press timed at a wall is a plant, and must
         // not also arm the double jump, the board eject or a landing hop.
         if (this.routeWallPlantInput(dt, input, level)) {
@@ -7268,6 +7484,9 @@ export class Player {
       this.pos.x += this.bailEntryTravel.x * dt;
       this.pos.z += this.bailEntryTravel.z * dt;
     }
+    // (his hands are on the ledge and the deck: no trick begins while he goes up it)
+    if (this.boardLedge) input = { ...input, jumpPressed: false, jumpReleased: false, grindPressed: false, spinPressed: false,
+      grabPressed: false, grabHeld: false, transferPressed: false } as Input;
     this.updateSpin(dt, input);
     // A trick can start on this very tick. Refresh before gate/rail collision
     // so a correctly timed press is never delayed one fixed step.
@@ -14857,6 +15076,7 @@ export class Player {
     this.tripObstacle = null;
     this.softSkateImpactT = 0;
     this.railVault = null; // (what it had drawn him up by comes down with him)
+    this.boardLedge = null; this.boardLedgeAfterT = -1; // (and a ledge he was part way up with the board is let go of)
     this.clearTightropeState(true);
     // capture BEFORE the flags change hands: a bail out of skating throws the
     // deck; the same crash on foot has no deck to throw
@@ -17934,10 +18154,14 @@ export class Player {
       if (this.state !== 'grind') this.pushOutOf(cr.box);
     }
 
+    // A ledge he goes up WITH THE BOARD (BOARD_LEDGE) is seen coming, and begun before its face is a wall to him.
+    // While he goes up one its path is his: it was read clear, and no wall is met along it.
+    const boardLedgeOpen = this.boardLedgeOpen(level);
+    if (boardLedgeOpen) this.boardLedgeAhead(level);
     // Solid walls: shove out, full stop, nothing breaks. NEVER while
     // grinding — the rail owns the position, and a wall collider brushing
     // the rail line (berm lips!) must not wrestle you off it.
-    if (this.state !== 'grind' && !this.wallriding) {
+    if (this.state !== 'grind' && !this.wallriding && !this.boardLedge) {
       const yieldedRail = this.activeYieldedBarRail();
       const railIgnore: SolidQuery['ignoreContact'] | undefined = yieldedRail
         ? (_mesh, point, _normal, top) => {
@@ -18114,6 +18338,7 @@ export class Player {
             if (!resolved) this.wallSmack(bx, bz, bs, w);
             break; // one logical path resolves once, never once per broadphase slice
           }
+          if (boardLedgeOpen && this.tryBoardLedge(w, level)) break; // its top is a ledge: up it with the board
           if (this.tryLedgeGrab(w, level)) break; // caught its lip — hanging
           const bx = this.pos.x;
           const bz = this.pos.z;
@@ -18128,7 +18353,7 @@ export class Player {
           this.state === 'air' &&
           this.vVel <= ledgeEnvelope.maximumRisingSpeed &&
           this.ledgeContactInReach(w, ledgeEnvelope.reach, ledgeEnvelope.nearMiss) &&
-          this.tryLedgeGrab(w, level)
+          ((boardLedgeOpen && this.tryBoardLedge(w, level)) || this.tryLedgeGrab(w, level))
         )
           break;
       }
@@ -18137,7 +18362,7 @@ export class Player {
       // displaced strips and polygon platforms have no wall colliders at
       // their gap faces, so falling past them was ungrabbable by the loop
       // above no matter how clean the reach was.
-      if (this.state === 'air') this.tryLedgeGrabMesh(level);
+      if (this.state === 'air' && !this.boardLedge) this.tryLedgeGrabMesh(level);
       if(this.state!=='hang'&&level.resolveBonusPlatformContact?.(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT)){
         const inward=this.walkVelocity.dot(ROCK_CONTACT);
         if(inward<0)this.walkVelocity.addScaledVector(ROCK_CONTACT,-inward);
@@ -18170,6 +18395,7 @@ export class Player {
     const onPipeSurface = this.groundHit !== null && this.groundHit.name.startsWith('halfpipe');
     // (a clamber over a bar that is under way is carried on first: its own rail is then no barrier)
     this.stepRailVault(level, dt);
+    this.stepBoardLedgeAfter(dt);
     if (
       this.state === 'ride' &&
       this.grounded &&
@@ -20509,6 +20735,15 @@ export class Player {
       this.ledgeLanding,
     );
     if (resolvedLip === null) return false;
+    // (met on the board, a ledge he can go up with it is gone up with it: he is not taken off it to hang)
+    if (this.boardLedgeOpen(level)) {
+      const bx = this.pos.x, bz = this.pos.z;
+      if (this.planBoardLedge(level, basis.nx, basis.nz, fx, fz, resolvedLip, false)) {
+        // (a park face's caller moves his boxes by all he has moved)
+        if (face) this.translateCollisionBoxes(bx - this.pos.x, 0, bz - this.pos.z);
+        return true;
+      }
+    }
     this.ledgeCaughtVert = resolvedLip.vert === true;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
@@ -21234,6 +21469,27 @@ export class Player {
   private handoverWas = '';
   /** Through a drop from a hang, his pelvis comes across with the fall itself (see below). */
   private handoverFalling = false;
+  /** The deck is placed by what draws it and stays there: the body is eased across beside it (going up a ledge with the board). */
+  private handoverKeepsDeck = false;
+  /** ...and back on it, his feet are where the ride has them on it from the first: the rest of him is eased across over them. */
+  private handoverKeepsFeet = false;
+  /** His pelvis is where what draws him has it from the first frame: only his joints are eased across (going up a ledge with the board). */
+  private handoverKeepsHips = false;
+  private readonly handoverSoles = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly handoverAnkles = [new THREE.Quaternion(), new THREE.Quaternion()];
+  /** The deck as it was last drawn: where, from the controller point, and how it was turned (the world's). */
+  private readonly drawnDeckAt = new THREE.Vector3();
+  private readonly drawnDeckQ = new THREE.Quaternion();
+  /** His pelvis over the controller point as the whole of the last frame drew it (after the layers that seat him on a deck in the air; NaN before any). */
+  private drawnPelvisY = Number.NaN;
+  /** ...and how fast that was changing (m/s; 0 where the frame before drew none). */
+  private drawnPelvisRate = 0;
+  /** Where his palms were last drawn (world), and where he was then. */
+  private readonly drawnPalmLeft = new THREE.Vector3();
+  private readonly drawnPalmRight = new THREE.Vector3();
+  private readonly drawnPalmsAt = new THREE.Vector3();
+  private drawnPelvisX = 0;
+  private drawnPelvisZ = 0;
 
   private handOverPlacedPose(dt: number): void {
     const hips = this.animationRig.jointsById.get('hips')?.node, parent = this.bodyGroup.parent;
@@ -21242,7 +21498,7 @@ export class Player {
     const run = this.state === 'hang' && this.ledgePhase === 'vert' ? this.vertRun : null;
     const now = run ? (run.plan.fromAir ? 'run-air' : run.plan.boxStep ? 'run-step' : 'run') : this.state === 'hang' ? 'hang' : this.isBailing || this.state === 'dead' || this.state === 'gameover' ? 'out'
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
-      : this.railVault?.skate && this.railVaultOnHand ? 'vault' : 'free';
+      : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedgeOnHand ? 'ledge' : 'free';
     const was = this.handoverWas;
     this.handoverWas = now;
     if (now !== was && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
@@ -21257,6 +21513,8 @@ export class Player {
         : was === 'perch' && now === 'free' && this.dropInSteppedOff ? 0.2 // ...and back off it onto his feet
         : was === 'free' && now === 'vault' ? 0.1                    // off the deck to go over a bar with it in his hand
         : was === 'vault' && now === 'free' ? 0.16                   // ...and back onto it in the air past the bar
+        : was === 'free' && now === 'ledge' ? 0.08                   // off the deck to go up a ledge with it in his hand
+        : was === 'ledge' && now === 'free' ? 0.14                   // ...and back onto it on the top
         : 0;
       this.dropInSteppedOff = false;
       if (seconds > 0) {
@@ -21273,23 +21531,69 @@ export class Player {
         // fixed time first hangs in the air and then drops. It is carried across by the fall instead:
         // as far through that as the controller point is through its own drop, so he simply falls.
         this.handoverFalling = was === 'hang' && now === 'drop';
-      } else { this.handoverT = -1; this.handoverFalling = false; }
+        this.handoverKeepsDeck = was === 'ledge' || now === 'ledge';
+        this.handoverKeepsFeet = was === 'ledge' && now === 'free';
+        // (going up a ledge his pelvis is on that picture's own path, which begins where it was drawn: it is not
+        // carried there from over a controller point that is already on its way up the face, and stays on it as
+        // his joints are eased across)
+        this.handoverKeepsHips = now === 'ledge';
+      } else { this.handoverT = -1; this.handoverFalling = false; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
     }
-    if (now === 'out') { this.handoverT = -1; this.handoverFalling = false; }
+    if (now === 'out') { this.handoverT = -1; this.handoverFalling = false; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
+    if (now !== 'ledge') this.handoverKeepsHips = false;
+    if (now !== 'free') this.handoverKeepsFeet = false;
     if (this.handoverFalling && now !== 'drop') this.handoverFalling = false;
     const through = this.handoverFalling ? THREE.MathUtils.clamp((this.ledgeDropFromY - this.pos.y) / Math.max(0.3, this.ledgeDropFromY - this.ledgeDropToY), 0, 1) : 1;
     if (this.handoverT >= 0 && (this.handoverT < this.handoverSeconds || (this.handoverFalling && through < 1))) {
       const k = Math.min(1, this.handoverT / this.handoverSeconds), w = k * k * k * (k * (k * 6 - 15) + 10); // eased at both ends
+      // (his feet as the new pose has them, before he is eased: where his soles are, and how his feet are turned in the world)
+      const joints = this.animationRig.jointsById, feet = this.handoverKeepsFeet && w < 1;
+      const worldTurn = (node: THREE.Object3D, target: THREE.Quaternion): THREE.Quaternion => {
+        target.copy(node.quaternion);
+        for (let above = node.parent; above; above = above.parent) target.premultiply(above.quaternion);
+        return target;
+      };
+      if (feet) HANDOVER_SIDES.forEach((side, i) => {
+        const ankle = joints.get(`ankle${side}`)?.node, socket = soleSockets(ankle ?? null).foot;
+        if (!ankle || !socket) return;
+        socket.getWorldPosition(this.handoverSoles[i]);
+        worldTurn(ankle, this.handoverAnkles[i]);
+      });
+      // (the deck hangs from his body in the scene: where it has been placed, and as it has been turned, it is kept)
+      const board = this.handoverKeepsDeck && this.boardG?.parent ? this.boardG : null;
+      if (board) { this.bodyGroup.updateWorldMatrix(true, true); board.getWorldPosition(HANDOVER_DECK); worldTurn(board, HANDOVER_DECK_Q); }
+      // (...and his pelvis, where what draws him has put it on its own path: easing his joints across tips it off that, and it is put back)
+      const placed = this.handoverKeepsHips ? hips.getWorldPosition(HANDOVER_HIPS) : null;
       if (w < 1) for (const [node, from] of this.handoverPose) node.quaternion.copy(VERT_HANDOVER_Q.copy(from).slerp(node.quaternion, w));
       this.bodyGroup.updateWorldMatrix(true, true);
       hips.getWorldPosition(VERT_RUN_AT);
-      VERT_RUN_TO.copy(this.pos).add(this.handoverHips).sub(VERT_RUN_AT).multiplyScalar(1 - (this.handoverFalling ? through : w));
+      if (placed) VERT_RUN_TO.copy(placed).sub(VERT_RUN_AT);
+      else VERT_RUN_TO.copy(this.pos).add(this.handoverHips).sub(VERT_RUN_AT).multiplyScalar(1 - (this.handoverFalling ? through : w));
       this.bodyGroup.getWorldPosition(VERT_RUN_BASE);
       this.bodyGroup.position.add(parent.worldToLocal(VERT_RUN_TO.add(VERT_RUN_BASE)).sub(parent.worldToLocal(VERT_RUN_POLE.copy(VERT_RUN_BASE))));
+      if (board?.parent) {
+        board.quaternion.copy(worldTurn(board.parent, VERT_HANDOVER_Q).invert().multiply(HANDOVER_DECK_Q)).normalize();
+        this.bodyGroup.updateWorldMatrix(true, true);
+        board.position.copy(board.parent.worldToLocal(HANDOVER_DECK));
+      }
+      // (...and his feet are put back where the ride had them, turned as it had them: his knees take up what is between)
+      if (feet) HANDOVER_SIDES.forEach((side, i) => {
+        const root = joints.get(`hip${side}`)?.node, mid = joints.get(`knee${side}`)?.node, end = joints.get(`ankle${side}`)?.node;
+        const effector = soleSockets(end ?? null).foot;
+        if (!root || !mid || !end?.parent || !effector) return;
+        for (let pass = 0; pass < 2; pass++) {
+          end.quaternion.copy(worldTurn(end.parent, VERT_HANDOVER_Q).invert().multiply(this.handoverAnkles[i])).normalize();
+          solveTwoBoneIk({ root, mid, end, effector, target: this.handoverSoles[i], pole: mid.getWorldPosition(VERT_RUN_POLE), weight: 1, accountForParentScale: true, tolerance: 0.002 });
+        }
+      });
       this.handoverT += dt;
-    } else this.handoverT = -1;
+    } else { this.handoverT = -1; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
     // ...and this frame, as drawn, is what the next such moment starts from.
     this.bodyGroup.updateWorldMatrix(true, true);
+    if (this.boardG) {
+      this.boardG.getWorldPosition(this.drawnDeckAt).sub(this.pos);
+      this.boardG.getWorldQuaternion(this.drawnDeckQ);
+    }
     for (const joint of this.animationRig.jointsById.values()) {
       let drawn = this.drawnPose.get(joint.node);
       if (!drawn) this.drawnPose.set(joint.node, drawn = new THREE.Quaternion());
@@ -21439,6 +21743,502 @@ export class Player {
         grip.addScaledVector(across, (across.y <= 0 ? 1 : -1) * RAIL_VAULT.boardGrip);
       }
     }
+  }
+
+  /**
+   * Going up a ledge with the board, as it is drawn. Gameplay has his root on the move's path (it is his feet's);
+   * its clip has his pose. This puts his pelvis where the move has it (over his root, at the height each of its
+   * moments asks), his hand on the top while it bears him, his feet on the face (the grab) and never in the ledge,
+   * and the deck in his other hand. It is eased in off the ride's pose and out onto the deck: nothing moves in a frame.
+   */
+  private alignBoardLedge(dt: number, late = false): void {
+    const b = this.boardLedge, offset = this.boardLedgeOffset;
+    const joints = this.animationRig.jointsById, hips = joints.get('hips')?.node, parent = this.bodyGroup.parent;
+    if (!hips || !parent) return;
+    const shown = b !== null && this.boardLedgeOnHand, rolling = b !== null && this.boardLedgeRolling;
+    // (`late`: again, last of all. He is eased across from the pose he was in, by the placed hand-over and by the
+    // ride's own motion as it lets go of him, and that pose knew nothing of the ledge: what this keeps out of it is
+    // kept out of it again, in the pose as it will be drawn. It places nothing.)
+    if (late && !shown) return;
+    if (!shown && !rolling && offset.lengthSq() < 1e-8) return;
+    this.bodyGroup.updateWorldMatrix(true, true);
+    const B = BOARD_LEDGE, step = THREE.MathUtils.smoothstep;
+    let gathered = 0;
+    if ((shown || rolling) && !late) {
+      const t = b.t, s = b.seconds, top = b.top;
+      hips.getWorldPosition(VERT_RUN_AT);
+      // (where his pelvis was as it began, as it was drawn, and how it was moving: its path begins there. From the
+      // ground that is as he rolls in on the deck; in the air, as his feet leave it.)
+      const drawn = !Number.isNaN(this.drawnPelvisY);
+      if (Number.isNaN(b.hips)) {
+        b.hips = drawn ? this.pos.y + this.drawnPelvisY : VERT_RUN_AT.y;
+        b.hipsRate = drawn ? THREE.MathUtils.clamp(this.drawnPelvisRate, -8, 4) : 0;
+      }
+      // (...and, as his feet leave the deck, how far off the point he is carried by it was drawn)
+      if (shown && Number.isNaN(b.hipsX)) { b.hipsX = drawn ? this.drawnPelvisX : VERT_RUN_AT.x - this.pos.x; b.hipsZ = drawn ? this.drawnPelvisZ : VERT_RUN_AT.z - this.pos.z; }
+      const from = b.hips, end = top + B.clear + B.tuck;
+      let pelvis: number;
+      if (b.kind === 'clamber') {
+        const M = BOARD_CLAMBER_MOMENTS;
+        if (b.grounded) {
+          // Down onto his foot as it takes his weight, his hand going to the top; up off it, long; over the lip on his
+          // arm; and down over the deck.
+          const ground = b.height[0], over = Math.max(top + B.hipsOver, ground + B.hipsLeast);
+          // (He sinks on the deck as he rolls in and goes on down onto that foot, one way down: it is on the ground
+          // beside the deck, a deck's height under where he stood, and it is where he is lowest.)
+          pelvis = throughKeysFrom([0, M.plant * s, M.over * s, s], [from, Math.min(ground + B.planted, over - 0.05), over, end], b.hipsRate, t);
+        } else {
+          // (He was on his way up, or down, as he met it. His hand bears on the top as he comes to it, and he is no
+          // higher over it then than his arm is long: come to it a little higher, he comes down onto his hand. Come
+          // to it higher than that, his wheels are all that is under it: he folds over it, and his hand goes with him.)
+          const over = top + B.hipsOver, bear = Math.max(top + B.bear, from - B.bearDip);
+          pelvis = bear < over - 0.02
+            ? throughKeysFrom([b.off, (M.plant + M.over) * 0.5 * s, M.over * s, s], [from, bear, over, end], b.rate[0], t)
+            : throughKeysFrom([b.off, M.over * s, s], [from, over, end], b.rate[0], t);
+        }
+      } else {
+        // At his length under the lip (as near it as the air had him), gathered on the face, chest to the lip, and over.
+        const M = BOARD_LEDGE_GRAB_MOMENTS;
+        // (Caught high, there is no hang to gather from: he is on his way up from the catch, and by as much at each moment.)
+        const caught = Math.max(from, top - B.hang), up = Math.max(caught + 0.3, top + B.hipsOver), way = up - caught;
+        const pull = Math.min(Math.max(top - B.chest, caught + B.driven * way), up - 0.1);
+        gathered = Math.min(Math.max(top - B.gathered, caught + B.kicked * way), pull - 0.1);
+        pelvis = throughKeysFrom([b.off, M.catch * s, M.kick * s, M.pull * s, M.over * s, s], [from, caught, gathered, pull, up, end], b.rate[0], t);
+      }
+      this.boardLedgeSeatY = pelvis;
+      // (rolling in, he is on the deck yet: it seats him there, SkateAnimation's carry, and nothing else of this is his)
+      if (rolling) return;
+      // (its height is the path's from the first frame, which begins where it was drawn; across, it comes in over the
+      // point he is carried by from where it was drawn off that)
+      const aside = 1 - step(t, b.off, b.off + 0.08);
+      b.pelvisAt = (b.pelvisAt ?? new THREE.Vector3()).set(this.pos.x + b.hipsX * aside, pelvis, this.pos.z + b.hipsZ * aside);
+      offset.copy(b.pelvisAt).sub(VERT_RUN_AT);
+    }
+    if (late && b && b.pelvisAt) {
+      // (...and his pelvis is where this put it. The ride's own layer, as it takes his feet back, and what eases him
+      // across had it a hand's width off that for a frame. The deck is not moved with it.)
+      const shift = VERT_RUN_TO.copy(b.pelvisAt).sub(hips.getWorldPosition(VERT_RUN_AT));
+      if (shift.lengthSq() > 1e-10) {
+        const deck = this.boardG?.parent ? this.boardG : null, deckAt = deck ? deck.getWorldPosition(LEDGE_DECK_KEPT) : null;
+        this.bodyGroup.getWorldPosition(VERT_RUN_BASE);
+        this.bodyGroup.position.add(parent.worldToLocal(VERT_RUN_AT.copy(VERT_RUN_BASE).add(shift)).sub(parent.worldToLocal(VERT_RUN_BASE)));
+        this.bodyGroup.updateWorldMatrix(true, true);
+        if (deck && deckAt) { deck.position.copy(deck.parent!.worldToLocal(deckAt)); deck.updateWorldMatrix(false, true); }
+      }
+    }
+    if (!late) {
+      this.bodyGroup.getWorldPosition(VERT_RUN_BASE);
+      this.bodyGroup.position.add(parent.worldToLocal(VERT_RUN_TO.copy(VERT_RUN_BASE).add(offset)).sub(parent.worldToLocal(VERT_RUN_BASE)));
+      this.bodyGroup.updateWorldMatrix(true, true);
+    }
+    if (!shown) return;
+    const t = b.t, s = b.seconds, top = b.top, clamber = b.kind === 'clamber';
+    const hand = (clamber ? BOARD_CLAMBER_MOMENTS.plant : BOARD_LEDGE_GRAB_MOMENTS.catch) * s;
+    const over = (clamber ? BOARD_CLAMBER_MOMENTS.over : BOARD_LEDGE_GRAB_MOMENTS.over) * s;
+    // A hand or a foot held on something: only as far as the limb goes (past that it has let go, and is not stretched
+    // to it). `after`: it goes on after a thing it is letting go of, at its length, and is not dropped where that is
+    // out of its reach.
+    const reachTo = (side: 'Left' | 'Right', limb: 'arm' | 'leg', target: THREE.Vector3, weight: number, after = false, out = 0): void => {
+      if (weight <= 0.002) return;
+      const root = joints.get(`${limb === 'arm' ? 'shoulder' : 'hip'}${side}`)?.node;
+      const mid = joints.get(`${limb === 'arm' ? 'elbow' : 'knee'}${side}`)?.node;
+      const end = joints.get(`${limb === 'arm' ? 'wrist' : 'ankle'}${side}`)?.node;
+      if (!root || !mid || !end) return;
+      const effector = limb === 'arm' ? this.vertRunGrip(end) : soleSockets(end).foot ?? end;
+      const from = root.getWorldPosition(VERT_RUN_BASE);
+      const length = mid.getWorldPosition(VERT_RUN_POLE).distanceTo(from) + effector.getWorldPosition(RAIL_MEET).distanceTo(VERT_RUN_POLE);
+      const away = target.distanceTo(from), within = after ? 1 : 1 - step(away / length, 1.0, 1.32);
+      if (within <= 0.002) return;
+      VERT_RUN_TO.copy(target);
+      if (away > length * 1.04) VERT_RUN_TO.sub(from).multiplyScalar(length * 1.04 / away).add(from);
+      // His elbow stands out behind him; his knee goes the way he is going (and, as he turns side-on to it, the way his toes do on the deck).
+      const pole = mid.getWorldPosition(VERT_RUN_POLE);
+      if (limb === 'arm') { pole.x -= b.fx * 0.3; pole.z -= b.fz * 0.3; pole.y += 0.12; }
+      else {
+        const turned = this.sidePose, toes = -this.stance * turned * 0.5 * (1 - out), on = 0.5 * (1 - turned) * (1 - out);
+        pole.x += b.fx * on - b.fz * toes; pole.z += b.fz * on + b.fx * toes; pole.y += 0.15;
+        // (`out`: off the face and to its own side, where it would be in the ledge)
+        if (out > 0) { const own = (side === 'Left' ? 0.6 : -0.6) * out; pole.x += b.nx * 0.6 * out + b.fz * own; pole.z += b.nz * 0.6 * out - b.fx * own; }
+      }
+      // (three passes, for the foot or the hand the limb ends in; each is its share of the whole, so that all three are as much as was asked)
+      const each = 1 - Math.cbrt(1 - Math.min(1, weight * within));
+      for (let i = 0; i < 3; i++) solveTwoBoneIk({ root, mid, end, effector, target: VERT_RUN_TO, pole, weight: each, accountForParentScale: true, tolerance: 0.002 });
+    };
+    // What holds a foot. From the ground: the foot he stepped off the deck onto stays down until his leg is at its
+    // length (reachTo lets it go). In the grab: his feet are set on the face as his legs swing in, the left first, and
+    // stay where they are set; he goes up off the left, and the right comes off it for the top.
+    const sides = ['Left', 'Right'] as const;
+    const heldAt: { Left: THREE.Vector3 | null; Right: THREE.Vector3 | null } = { Left: null, Right: null };
+    const heldBy = { Left: 0, Right: 0 }, onFace = { Left: 0, Right: 0 }; // (...and how far its toes are turned up the face it is on)
+    // (it goes straight there from the deck, as a foot steps: it is not first swung to where the pose has it)
+    if (b.plant) { heldAt.Left = b.plant; heldBy.Left = step(t, b.off - 0.02, b.off + 0.015) * (1 - step(t, hand + 0.03, hand + 0.09)); }
+    if (!clamber) {
+      const M = BOARD_LEDGE_GRAB_MOMENTS, lx = b.fz, lz = -b.fx;
+      for (const side of sides) {
+        const left = side === 'Left', on = (left ? 0.27 : 0.33) * s, away = (left ? M.pull - 0.03 : 0.47) * s;
+        if (t < on - 0.09 || t > away + Math.max(0.06, B.trail)) continue;
+        let at = left ? b.footLeft : b.footRight;
+        if (!at) {
+          const aside = (left ? 1 : -1) * B.footAside;
+          // (the ball of his foot is off the face by what a foot is kept off it: its toes are up it, and on it)
+          const off = B.footOut + 0.005;
+          at = new THREE.Vector3(b.lipX + b.nx * off + lx * aside, Math.min(top - 0.14, gathered - B.footUnder + (left ? 0 : B.footStagger)), b.lipZ + b.nz * off + lz * aside);
+          if (left) b.footLeft = at; else b.footRight = at;
+        }
+        heldAt[side] = at; heldBy[side] = step(t, on - 0.04, on + 0.02) * (1 - step(t, away, away + 0.06));
+        // (its toes are coming up for the face as it swings in to it: they are not turned up it as it lands)
+        onFace[side] = step(t, on - 0.09, on - 0.01) * (1 - step(t, away, away + B.trail));
+      }
+    }
+    // (Stepping down onto it his leg is at its length for it, until his pelvis has come down far enough for it to be
+    // on the ground: it is not half let go, back to where the pose has it, in the frame it comes off the deck.)
+    const stepping = { Left: b.plant !== null && t < hand, Right: false };
+    if (!late) for (const side of sides) { const at = heldAt[side]; if (at) reachTo(side, 'leg', at, heldBy[side], stepping[side]); }
+    // (the frame before this one is what no foot is turned further from than a foot turns)
+    if (!late) { b.pitchWas.Left = b.pitch.Left; b.pitchWas.Right = b.pitch.Right; }
+    // (when each begins to be let go)
+    const freed = { Left: b.plant ? hand + 0.03 : clamber ? Infinity : (BOARD_LEDGE_GRAB_MOMENTS.pull - 0.03) * s, Right: clamber ? Infinity : 0.47 * s };
+
+    // The deck. It is long and wide, and he carries it as a board that size is carried: on its edge beside him, its
+    // top to him and its wheels out, its lower rail in his right hand by his hip, along his way and clear of his
+    // legs. It goes out from under his feet to that side, turns up onto that rail and is lifted; it is lowered
+    // beside him, laid flat, and goes back in under his feet. Its nose is up as he lifts it, and as far up as the
+    // ledge asks while his hand is under the lip: stood in front of the face, then fed over the lip as he comes up.
+    // Nothing of it is in the ledge or the ground, and no foot is in it.
+    const spec = skateboardSettings.value, size = spec.overallScale;
+    const half = Math.max(spec.deckNoseLength, spec.deckTailLength) * size, wide = spec.deckHalfWidth * size, railY = spec.boardToGroundDistance * size;
+    const truck = Math.max(Math.abs(spec.frontTruckLocalZ), Math.abs(spec.rearTruckLocalZ)) * size, track = spec.wheelTrackHalfWidth * size;
+    if (!b.deckQ || !b.deckAt) {
+      // (as it was last drawn under him: it is taken up from there, and carried the way round it was ridden)
+      b.deckQ = this.drawnDeckQ.clone(); b.deckAt = this.drawnDeckAt.clone();
+      b.deckSign = VERT_RUN_AT.set(0, 0, 1).applyQuaternion(b.deckQ).dot(VERT_RUN_BASE.set(b.fx, 0, b.fz)) < 0 ? -1 : 1;
+    }
+    const sigma = b.deckSign, rx = -b.fz, rz = b.fx, room = B.deckRoom;
+    // (his right, leaning as his pelvis leans; out past his right leg wherever the pose has it)
+    const hipsAt = hips.getWorldPosition(LEDGE_DECK_HIPS), side = LEDGE_DECK_SIDE.set(-1, 0, 0).applyQuaternion(hips.getWorldQuaternion(VERT_HANDOVER_Q));
+    const lean = side.x * rx + side.z * rz > 0.3 ? Math.asin(THREE.MathUtils.clamp(side.y, -0.7, 0.7)) : 0;
+    side.set(rx * Math.cos(lean), Math.sin(lean), rz * Math.cos(lean));
+    let aside: number = B.deckAside;
+    for (const name of ['kneeRight', 'ankleRight', 'toeRight']) {
+      const joint = joints.get(name)?.node;
+      if (joint) aside = Math.max(aside, joint.getWorldPosition(VERT_RUN_AT).sub(hipsAt).dot(side) + B.deckLegRoom);
+    }
+    aside = Math.min(aside, B.deckAsideMost);
+    if (!late) b.aside = Number.isNaN(b.aside) ? aside : b.aside + THREE.MathUtils.clamp(aside - b.aside, -1.2 * dt, 5 * dt);
+    const grip = LEDGE_DECK_GRIP.copy(hipsAt).addScaledVector(side, b.aside);
+    grip.x += b.fx * B.deckAhead; grip.z += b.fz * B.deckAhead; grip.y += B.deckUp;
+    const hipX = grip.x, hipZ = grip.z; // (where his hand has it, beside his hip)
+    // In his hand: its top in, to him; its length along his way, nose up.
+    const keys = clamber ? BOARD_LEDGE_NOSE.clamber : BOARD_LEDGE_NOSE.grab;
+    const tip = throughKeys(clamber ? [b.off, hand, over] : [b.off, hand, BOARD_LEDGE_GRAB_MOMENTS.pull * s, over], keys, t);
+    const nose = LEDGE_DECK_NOSE.set(b.fx * Math.cos(tip), Math.sin(tip), b.fz * Math.cos(tip));
+    const inward = LEDGE_DECK_OUT.copy(side).addScaledVector(nose, -side.dot(nose)).normalize().negate();
+    const basis = (target: THREE.Quaternion, y: THREE.Vector3, z: THREE.Vector3): THREE.Quaternion =>
+      target.setFromRotationMatrix(WP_M.makeBasis(VERT_RUN_POLE.crossVectors(y, z), y, z));
+    const q = basis(LEDGE_DECK_Q, inward, VERT_RUN_AT.copy(nose).multiplyScalar(sigma));
+    // (the rail his hand is under, in the deck's own frame: his left one as he rides it, the lower one as he carries it)
+    const rail = LEDGE_DECK_RAIL.set(wide * sigma, railY, 0);
+    // Out from under his feet: it goes to his right where it is, turns up onto its rail there, and is lifted.
+    const up = step(t, b.off, b.off + B.pickUp), down = step(t, s - B.putBack, s - B.setDown);
+    if (up < 1) {
+      const from = VERT_RUN_AT.copy(rail).applyQuaternion(b.deckQ).add(b.deckAt).add(this.pos);
+      const across = step(up, 0, 0.5), lift = step(up, 0.35, 1);
+      grip.set(THREE.MathUtils.lerp(from.x, grip.x, across), THREE.MathUtils.lerp(from.y, grip.y, lift), THREE.MathUtils.lerp(from.z, grip.z, across));
+      q.copy(LEDGE_DECK_TO.copy(b.deckQ).slerp(q, step(up, 0.2, 0.8)));
+    }
+    // ...and back under them: lowered beside him on its rail and laid flat, and in under his feet (it is the ride's again as it gets there).
+    if (down > 0) {
+      const flat = basis(LEDGE_DECK_TO, VERT_RUN_BASE.set(0, 1, 0), VERT_RUN_AT.set(b.fx * sigma, 0, b.fz * sigma));
+      const to = VERT_RUN_AT.copy(rail).applyQuaternion(flat).add(this.pos);
+      const lower = step(down, 0, 0.6), across = step(down, 0.6, 1);
+      grip.set(THREE.MathUtils.lerp(grip.x, to.x, across), THREE.MathUtils.lerp(grip.y, to.y, lower), THREE.MathUtils.lerp(grip.z, to.z, across));
+      q.slerp(flat, step(down, 0.15, 0.6));
+    }
+    // The ledge. While his hand is under the lip and the deck would reach the face, its nose is up: far enough that
+    // it stands in front of the face, or that its rail goes over the lip, whichever is less.
+    // (It is up in time: where he is going to be in a moment is what asks.)
+    const soon = throughKeysAt(b.at, b.along, b.pace, Math.min(s, t + B.popAhead)) - throughKeysAt(b.at, b.along, b.pace, t);
+    const before = (grip.x - b.lipX) * b.nx + (grip.z - b.lipZ) * b.nz, run = (before - room) / Math.max(0.3, -(b.fx * b.nx + b.fz * b.nz)) - soon;
+    // (It is popped up to that, and let down from it: no faster than a deck is.)
+    const lead = VERT_RUN_AT.set(0, 0, sigma).applyQuaternion(q), have = Math.asin(THREE.MathUtils.clamp(lead.y, -1, 1));
+    const about = VERT_RUN_BASE.set(-lead.z, 0, lead.x); // (level, across its length: turning about it lifts its leading end)
+    let asked = 0;
+    if (grip.y < top + room && run < half) {
+      const need = run > 0.02 ? Math.min(Math.acos(Math.min(1, run / half)), Math.atan2(top + room - grip.y, run), 1.45) : 1.45;
+      asked = Math.max(0, need - have);
+    }
+    if (!late) b.lipTurn += THREE.MathUtils.clamp(asked - b.lipTurn, -B.letDown * dt, B.pop * dt);
+    if (b.lipTurn > 1e-4 && about.lengthSq() > 1e-6) q.premultiply(LEDGE_DECK_TURN.setFromAxisAngle(about.normalize(), b.lipTurn));
+    // ...and where any of it would still be in the ledge or the ground (its rails' ends, its wheels), it is that much higher.
+    const inLedge = (point: THREE.Vector3): number => -((point.x - b.lipX) * b.nx + (point.z - b.lipZ) * b.nz); // (m in over the lip; under 0, out in front of the face)
+    const floor = b.grounded ? b.height[0] : b.ground;
+    const at = LEDGE_DECK_AT.copy(grip).sub(VERT_RUN_AT.copy(rail).applyQuaternion(q));
+    // (As it rolls under him its wheels are on the ground; it is clear of it by a little as it comes up off it.)
+    const off = B.deckFloor * step(up, 0, 0.35);
+    let sunk = 0, inFace = 0;
+    for (let i = 0; i < 8; i++) {
+      const point = LEDGE_DECK_POINT.set((i & 1 ? 1 : -1) * (i < 4 ? wide : track), i < 4 ? railY : 0, (i & 2 ? 1 : -1) * (i < 4 ? half * 0.98 : truck)).applyQuaternion(q).add(at);
+      const inside = inLedge(point);
+      if (inside > 0) inFace = Math.max(inFace, Math.min(top + room - point.y, inside * 3 + off));
+      else sunk = Math.max(sunk, floor + off - point.y);
+    }
+    // (A deck that was in the face already as he took it up (ridden in nose first, and popped there) is not thrown up
+    // the face for it: what it was owed as it was last drawn is given as it goes out from under his feet, and by then
+    // its nose is up out of the face.)
+    if (!late && Number.isNaN(b.deckOwed)) b.deckOwed = inFace;
+    sunk = Math.max(sunk, inFace - (Number.isNaN(b.deckOwed) ? 0 : b.deckOwed) * (1 - step(up, 0, 0.5)));
+    if (sunk > 0) { grip.y += sunk; at.y += sunk; }
+    // (the deck is where it was put, and his hand is under its rail there)
+    if (late) { at.copy(this.boardLedgeBoardAt); q.copy(this.boardLedgeBoardQ); grip.copy(VERT_RUN_AT.copy(rail).applyQuaternion(q)).add(at); }
+    else { this.boardLedgeBoardAt.copy(at); this.boardLedgeBoardQ.copy(q); }
+
+    // His feet. No foot is in the ledge: a sole the pose has under its top and inside its face is brought up and out
+    // of it, the short way; nor is one through the ground he left, nor in the deck while it is flat under him (it
+    // goes out from under his feet, and comes back in under them). Over the top they come up to where the deck is
+    // going to be, and are on it as it gets there.
+    // (What is under a foot: the ground, the top; and, in front of the face, what his foot is on its way up to, from
+    // further out the faster he is closing on it. His feet come level for the top before they are at it.)
+    const runUp = Math.max(0.15, Math.abs(this.speed) * B.footAhead);
+    const supportAt = (point: THREE.Vector3): number => THREE.MathUtils.lerp(floor, top, step(inLedge(point), -runUp, 0));
+    const clear = step(t, b.off, b.off + 0.04);
+    const deckUnder = clear * step(LEDGE_DECK_POINT.set(0, 1, 0).applyQuaternion(q).y, 0.7, 0.85), deckUp = LEDGE_DECK_POINT.y;
+    const undo = LEDGE_DECK_TO.copy(q).invert();
+    const rides = this.pos.y + railY + 0.008, onto = step(t, over, Math.max(over + 0.04, s - 0.08)), seat = step(t, s - 0.06, s - 0.01);
+    // (how far along it each foot rides, his left's way: SkateAnimation's stance, where the right foot leads at stance +1)
+    const span = Math.min((spec.frontTruckLocalZ - spec.rearTruckLocalZ) * size * 0.4, 0.5) * 0.75 * -this.stance * sigma * (Math.cos(this.deckYawOffset) >= 0 ? 1 : -1);
+    const sole = RAIL_VAULT_SOLE;
+    // Where the pose has a foot, what holds it, and the deck it is going back onto.
+    const seek = (which: 'Left' | 'Right', socket: THREE.Object3D): void => {
+      const held = heldAt[which];
+      if (held) reachTo(which, 'leg', held, heldBy[which], stepping[which]);
+      // (A foot that was on something is not whisked off it to where the pose has it: it follows him from there.)
+      const last = which === 'Left' ? b.soleLeft : b.soleRight, from = freed[which];
+      if (last && t > from) {
+        const share = B.trailShare * (1 - step(t, from, from + B.trail));
+        if (share > 0.002) { socket.getWorldPosition(sole); sole.lerp(last, share); reachTo(which, 'leg', sole, 1, true); }
+      }
+      if (onto > 0.002) {
+        socket.getWorldPosition(sole);
+        const along = span * (which === 'Left' ? 1 : -1), toward = seat * 0.9;
+        sole.set(THREE.MathUtils.lerp(sole.x, this.pos.x + b.fx * along, toward), THREE.MathUtils.lerp(sole.y, rides, sole.y < rides ? onto : seat),
+          THREE.MathUtils.lerp(sole.z, this.pos.z + b.fz * along, toward));
+        reachTo(which, 'leg', sole, 1);
+      }
+    };
+    // No foot is anywhere in a frame. From where it was last drawn it goes no further than a leg swings: over the
+    // ground or along with him, whichever is the less.
+    const swing = (which: 'Left' | 'Right', socket: THREE.Object3D): void => {
+      const last = which === 'Left' ? b.soleLeft : b.soleRight;
+      if (!last || !b.drawnAt) return;
+      socket.getWorldPosition(sole);
+      const most = B.footPace * dt;
+      const world = LEDGE_FOOT_TO.copy(sole).sub(last), carried = LEDGE_FOOT_AT.copy(world).sub(this.pos).add(b.drawnAt);
+      const far = world.length(), farCarried = carried.length();
+      if (Math.min(far, farCarried) <= most) return;
+      if (farCarried <= far) sole.copy(last).add(this.pos).sub(b.drawnAt).addScaledVector(carried, most / farCarried);
+      else sole.copy(last).addScaledVector(world, most / far);
+      reachTo(which, 'leg', sole, 1, true);
+    };
+    // No foot is in the ledge: a sole, a heel or a toe the pose has under its top and inside its face is brought up
+    // and out of it, the short way; nor is one through the ground he left, nor in the deck while it is flat under him.
+    const guard = (which: 'Left' | 'Right', socket: THREE.Object3D, heelAt: THREE.Object3D, toe: THREE.Object3D): void => {
+      // (Met in the air he is off the deck from the first frame, and the ground he left is under his feet from that
+      // frame: popped at the wall he is hardly off it, and his legs hang as long as they are.)
+      const grounding = b.grounded ? clear : 1;
+      if (grounding > 0.002) {
+        socket.getWorldPosition(sole);
+        let moved = 0, lift = 0;
+        for (let i = 0; i < 3; i++) {
+          const point = i === 0 ? sole : (i === 1 ? heelAt : toe).getWorldPosition(LEDGE_FOOT_TO);
+          const inside = inLedge(point), under = top + (i === 0 ? B.footOver : 0.01) - point.y, out = inside + (i === 0 ? B.footOut : 0.02);
+          if (under > 0 && out > 0) moved = Math.max(moved, Math.min(under / 1.3, out));
+          else if (inside < 0 && point.y < floor - (i === 0 ? 0 : 0.02)) lift = Math.max(lift, floor - (i === 0 ? 0 : 0.02) - point.y);
+        }
+        // (As much of the way as it is asked, in a line: a leg solved part of the way to a place swings its knee
+        // part of the way round to it, and the foot it had planted slid a hand's width for a frame.)
+        if (moved > 0) { if (clear > 0.002) { const share = moved * clear * Math.min(1, moved / 0.04); sole.y += share * 1.3; sole.x += b.nx * share; sole.z += b.nz * share; reachTo(which, 'leg', sole, 1); } }
+        else if (lift > 0) { sole.y += lift * grounding * Math.min(1, lift / 0.04); reachTo(which, 'leg', sole, 1); }
+      }
+      if (deckUnder > 0.002) {
+        socket.getWorldPosition(sole);
+        const local = LEDGE_DECK_POINT.copy(sole).sub(at).applyQuaternion(undo);
+        const under = (railY + 0.008 - local.y) * (1 - step(Math.abs(local.x), wide, wide + 0.08));
+        if (under > 0 && under < 0.3 && Math.abs(local.z) < half) { sole.y += under / deckUp * deckUnder * Math.min(1, under / 0.03); reachTo(which, 'leg', sole, 1); }
+      }
+    };
+    // His feet are as long as they are: no more of one is in the ledge or the ground than its sole is. Its toes are
+    // no lower than what is under them and its heel no lower than what is under it, so the foot he pushes off is
+    // flat on the ground until its heel comes up, a foot on the face has its toes up it, and over the lip his feet
+    // are level; and on what is under it, or nearly, a foot is the right way up. (As much as is needed: a foot that
+    // is clear is the pose's.)
+    const level = (which: 'Left' | 'Right', socket: THREE.Object3D, heelAt: THREE.Object3D, flat: number, wall = 0): boolean => {
+      const ankle = joints.get(`ankle${which}`)?.node, toe = joints.get(`toe${which}`)?.node;
+      if (!ankle?.parent || !toe || clear <= 0.002) return false;
+      socket.getWorldPosition(sole);
+      const heel = heelAt.getWorldPosition(LEDGE_FOOT_TO), toes = toe.getWorldPosition(LEDGE_FOOT_AT);
+      const along = LEDGE_FOOT_ALONG.copy(toes).sub(heel);
+      if (along.lengthSq() < 1e-6) return false;
+      along.normalize();
+      const ahead = toes.distanceTo(sole) + B.shoe, behind = heel.distanceTo(sole) + B.heel;
+      const upward = ankle.getWorldPosition(LEDGE_FOOT_TOP).sub(sole);
+      upward.addScaledVector(along, -upward.dot(along));
+      if (upward.lengthSq() < 1e-6) return false;
+      upward.normalize();
+      // (its heading: its own, level; his way where it has none, or next to none. A foot that is straight up or down,
+      // or near it, tips over toward where he is going: one coming off the face it was set on does not go over backwards.)
+      // (...and so does one at the face, under its top: it is going up it, toes first, and its heel is not turned in to it.)
+      const atFace = (1 - step(-inLedge(sole), 0.15, 0.45)) * (1 - step(sole.y, top - 0.05, top + 0.1));
+      const own = 0.08 + 0.7 * step(Math.abs(along.y), 0.6, 0.95) + 1.2 * atFace;
+      let hx = along.x + b.fx * own, hz = along.z + b.fz * own;
+      const run = Math.hypot(hx, hz);
+      if (run < 1e-4) return false;
+      hx /= run; hz /= run;
+      const toesOn = supportAt(LEDGE_FOOT_AT.copy(sole).addScaledVector(along, ahead)), heelOn = supportAt(LEDGE_FOOT_AT.copy(sole).addScaledVector(along, -behind));
+      // (...nor, just off what it was on, lower than a foot rolling off its toes has them; nor further down than a foot coming up to the top does)
+      // (...and set on the face, its toes are up it)
+      const least = Math.max(THREE.MathUtils.clamp((toesOn + 0.005 - sole.y) / ahead, -1, 0.96), THREE.MathUtils.lerp(-1, -0.12, flat),
+        THREE.MathUtils.lerp(-B.toesDown, -0.1, step(sole.y, top - 0.55, top - 0.1)), THREE.MathUtils.lerp(-1, B.onFace, wall));
+      const most = Math.max(least, THREE.MathUtils.clamp((sole.y - heelOn - 0.005) / behind, -0.96, 1));
+      let pitch = THREE.MathUtils.clamp(along.y, least, most);
+      // No foot is flipped in a frame: from how it was last drawn it is tipped no faster than a foot is. But never
+      // into what is really there, however it is tipped: its toes are over the ground, and short of the face or
+      // over the top; its heel is over what is under it.
+      const was = b.pitchWas[which];
+      if (!Number.isNaN(was)) {
+        const out = -inLedge(sole), into = -(hx * b.nx + hz * b.nz) * ahead, overTop = (top + 0.005 - sole.y) / ahead;
+        let toesIn = (floor + 0.005 - sole.y) / ahead;
+        if (out <= 0) toesIn = Math.max(toesIn, overTop);
+        else if (into > out) toesIn = Math.max(toesIn, Math.min(overTop, Math.sqrt(1 - (out / into) * (out / into))));
+        toesIn = THREE.MathUtils.clamp(toesIn, -1, 0.96);
+        const heelOver = inLedge(LEDGE_FOOT_AT.copy(sole).addScaledVector(along, -behind)) > 0 ? top : floor;
+        const heelIn = Math.max(toesIn, THREE.MathUtils.clamp((sole.y - heelOver - 0.005) / behind, -0.96, 1));
+        const turnMost = B.footTurn * dt, to = Math.asin(THREE.MathUtils.clamp(pitch, -1, 1));
+        pitch = THREE.MathUtils.clamp(Math.sin(was + THREE.MathUtils.clamp(to - was, -turnMost, turnMost)), toesIn, heelIn);
+      }
+      const turn = LEDGE_FOOT_TURN.identity();
+      let turned = false;
+      if (Math.abs(pitch - along.y) > 1e-4) {
+        const level = Math.sqrt(Math.max(0, 1 - pitch * pitch)), to = LEDGE_FOOT_AT.set(hx * level, pitch, hz * level);
+        turn.setFromUnitVectors(along, to);
+        upward.applyQuaternion(turn); along.copy(to);
+        turned = true;
+      }
+      const near = 1 - step(sole.y - supportAt(sole), 0.04, 0.22);
+      if (near > 0.002) {
+        // (the right way up: its top up; out from the face, where its toes are up it)
+        const level = Math.sqrt(Math.max(0, 1 - along.y * along.y)), wall = step(along.y, 0.5, 0.9);
+        const want = LEDGE_FOOT_AT.set(-hx * along.y, level, -hz * along.y).multiplyScalar(1 - wall);
+        want.x += b.nx * wall; want.z += b.nz * wall;
+        want.addScaledVector(along, -want.dot(along));
+        if (want.lengthSq() > 1e-4) {
+          const angle = Math.atan2(LEDGE_FOOT_TO.crossVectors(upward, want.normalize()).dot(along), upward.dot(want));
+          if (Math.abs(angle) > 1e-3) { turn.premultiply(LEDGE_FOOT_ROLL.setFromAxisAngle(along, angle * near)); turned = true; }
+        }
+      }
+      if (!turned) return false;
+      if (clear < 1) turn.copy(LEDGE_FOOT_ROLL.identity().slerp(turn, clear));
+      // (turned in the world, at his ankle)
+      const above = LEDGE_FOOT_ABOVE.identity();
+      for (let node: THREE.Object3D | null = ankle.parent; node; node = node.parent) above.premultiply(node.quaternion);
+      ankle.quaternion.premultiply(above).premultiply(turn).premultiply(above.invert()).normalize();
+      return true;
+    };
+    for (const which of sides) {
+      const sockets = soleSockets(joints.get(`ankle${which}`)?.node ?? null), toe = joints.get(`toe${which}`)?.node;
+      if (!sockets.foot || !sockets.heel || !toe) continue;
+      if (!late) { seek(which, sockets.foot); swing(which, sockets.foot); }
+      else {
+        // (his soles are where this put them, before he was eased across: only what is between them and his pelvis gives)
+        const placed = which === 'Left' ? b.soleLeft : b.soleRight;
+        if (placed) reachTo(which, 'leg', LEDGE_FOOT_KEPT.copy(placed), 1, true);
+      }
+      // (how flat it still is on what it was last on: it rolls off its toes over a moment, and is not pointed in a frame)
+      sockets.foot.getWorldPosition(sole);
+      const flat = late ? (which === 'Left' ? b.flatLeft : b.flatRight)
+        : Math.max(1 - step(sole.y - supportAt(sole), 0.02, 0.1), (which === 'Left' ? b.flatLeft : b.flatRight) - dt / B.toeOff);
+      if (which === 'Left') b.flatLeft = flat; else b.flatRight = flat;
+      // (where that has its sole is where it stays: turning his foot at the ankle moves it, and his leg takes that up)
+      const kept = LEDGE_FOOT_KEPT;
+      const wall = onFace[which];
+      // (It is turned first, to what it is on or coming to, and then kept out of things as it is turned: a foot the
+      // pose has pointing down through the ground is flat on it, and is not lifted off it by its toes.)
+      for (let round = 0; round < 3; round++) {
+        sockets.foot.getWorldPosition(kept);
+        for (let pass = 0; pass < 3 && level(which, sockets.foot, sockets.heel, flat, wall); pass++) reachTo(which, 'leg', kept, 1);
+        if (round < 2) guard(which, sockets.foot, sockets.heel, toe);
+      }
+      // Nor is his knee in the ledge: one the pose has in it goes off the face and out to its own side, about the
+      // line from his hip to his foot (as a knee does, going up a face it is against).
+      const knee = joints.get(`knee${which}`)?.node;
+      let kneeOut = 0;
+      // (It is turned out over a few frames, and let back over as many: a knee passing the lip's corner is at the
+      // face and under its top for one frame, and turned right out for that frame it was thrown back off the ledge
+      // and forward over it again in the next.)
+      if (!late) b.kneeWas[which] = b.knee[which];
+      const kneeMost = b.kneeWas[which] + B.kneePace * dt, kneeLeast = Math.max(0, b.kneeWas[which] - B.kneePace * dt);
+      if (knee && clear > 0.002) {
+        for (let pass = 0; pass < 2; pass++) {
+          knee.getWorldPosition(LEDGE_FOOT_TO);
+          // (a knee that is over the top's level is going over its lip: turned out about that line it would only
+          // come down against it, and it is left where the pose has it)
+          const under = top - LEDGE_FOOT_TO.y, deep = (Math.min(inLedge(LEDGE_FOOT_TO), under) + B.knee) * step(under, -0.03, 0.04);
+          const next = THREE.MathUtils.clamp(Math.max(kneeOut, deep > 0 ? clear * Math.min(1, (pass + 1) * deep / 0.1) : 0), kneeLeast, kneeMost);
+          if (next <= 0.002 || next === kneeOut) break;
+          kneeOut = next;
+          reachTo(which, 'leg', kept, 1, false, kneeOut);
+        }
+      }
+      if (!late) b.knee[which] = kneeOut;
+      // (...and his foot, which his shin took round with it, is turned to what it is on again)
+      if (kneeOut > 0) for (let pass = 0; pass < 3 && level(which, sockets.foot, sockets.heel, flat, wall); pass++) reachTo(which, 'leg', kept, 1, false, kneeOut);
+      // (how it is tipped, as drawn)
+      const tipped = toe.getWorldPosition(LEDGE_FOOT_TO).sub(sockets.heel.getWorldPosition(LEDGE_FOOT_AT));
+      if (tipped.lengthSq() > 1e-6) b.pitch[which] = Math.asin(THREE.MathUtils.clamp(tipped.y / tipped.length(), -1, 1));
+      const drawn = sockets.foot.getWorldPosition(sole);
+      if (which === 'Left') b.soleLeft = (b.soleLeft ?? new THREE.Vector3()).copy(drawn); else b.soleRight = (b.soleRight ?? new THREE.Vector3()).copy(drawn);
+    }
+    b.drawnAt = (b.drawnAt ?? new THREE.Vector3()).copy(this.pos);
+
+    // His hands. The left is on the top from as it lands there until he is over it: it pushes off, and trails. The
+    // right is under the deck's rail from as it comes up beside him until he has put it down: it goes down after it
+    // as far as his arm does, and lets go.
+    // (It goes there in a line from where it was last drawn, and is there at its moment: it is not blended onto it
+    // out of a pose whose own arm is swinging somewhere else. The grab's is long to a lip it has not come up to yet.)
+    if (!late) {
+      if (t < hand) b.handTo.copy(this.drawnPalmLeft).lerp(b.hold, Math.min(1, dt / Math.max(dt, hand - t + dt))); else b.handTo.copy(b.hold);
+    }
+    // No hand is anywhere in a frame: from where it was last drawn it goes no further than an arm is thrown, over the
+    // ground or along with him, whichever is the less. (To a lip well over his head his hand is a few frames getting
+    // there; and the hand that has put the deck down is not whipped back up to where the pose has it.)
+    const paced = (which: 'Left' | 'Right'): void => {
+      const end = joints.get(`wrist${which}`)?.node;
+      if (!end) return;
+      const last = which === 'Left' ? this.drawnPalmLeft : this.drawnPalmRight;
+      const palm = this.vertRunGrip(end).getWorldPosition(LEDGE_FOOT_AT), most = B.handPace * dt;
+      const world = LEDGE_FOOT_TO.copy(palm).sub(last), carried = LEDGE_FOOT_KEPT.copy(world).sub(this.pos).add(this.drawnPalmsAt);
+      const far = world.length(), farCarried = carried.length();
+      if (Math.min(far, farCarried) <= most) return;
+      if (farCarried <= far) palm.copy(last).add(this.pos).sub(this.drawnPalmsAt).addScaledVector(carried, most / farCarried);
+      else palm.copy(last).addScaledVector(world, most / far);
+      reachTo(which, 'arm', palm, 1, true);
+    };
+    reachTo('Left', 'arm', b.handTo, 1 - step(t, over + 0.02, over + 0.12), !clamber || t > over);
+    if (late) paced('Left');
+    // (...and is over the top on its way to it, and as it leaves it: never in the ledge, whatever it was paced to)
+    const wrist = joints.get('wristLeft')?.node;
+    if (wrist) {
+      const palm = this.vertRunGrip(wrist).getWorldPosition(LEDGE_FOOT_AT);
+      const under = top + B.handUp - palm.y, out = inLedge(palm) + 0.03;
+      if (under > 0.002 && out > 0) {
+        const moved = Math.min(under / 1.3, out);
+        palm.y += moved * 1.3; palm.x += b.nx * moved; palm.z += b.nz * moved;
+        reachTo('Left', 'arm', palm, 1, true);
+      }
+    }
+    const letGo = s - B.putBack;
+    // (...and down for it as it comes up to him: his arm is long to it before it is in his reach, and is not snapped onto it as it gets there)
+    reachTo('Right', 'arm', LEDGE_FOOT_AT.set(hipX, grip.y, hipZ), step(t, b.off - 0.01, b.off + 0.09) * (1 - step(t, letGo + 0.02, letGo + 0.1)), true);
+    if (late) paced('Right');
   }
 
   private vertRunGrip(wrist: THREE.Object3D): THREE.Object3D {
@@ -22986,6 +23786,363 @@ export class Player {
     this.railVaultCarry = Math.max(0, this.railVaultCarry - dt / 0.1);
     this.railVaultOffDeck = Math.max(0, this.railVaultOffDeck - dt / 0.1);
     this.railVaultCrouch = Math.abs(this.railVaultCrouch) > 0.002 ? this.railVaultCrouch * Math.exp(-dt / 0.06) : 0;
+  }
+
+  /** May a ledge be gone up with the board at all this step? (What the ledge itself must be is planBoardLedge's.) */
+  private boardLedgeOpen(level: Level): boolean {
+    if (this.boardLedge || this.boardLedgeCoolT > 0 || this.ledgeCoolT > 0) return false;
+    if (level.kiteTow || level.ledgeGrabs === false || this.alwaysSkate || this.hubMode || level.boss) return false;
+    if (!this.freeSkate || this.isBailing || this.wallriding || this.vertAir || this.pipeHang || this.slamActive ||
+        this.sliding || this.crawling || this.grabbing || this.grabPhase !== 'none' || this.manualing !== 0 ||
+        this.wallPlantStickT > 0 || this.wallPlantBufferT > 0 || this.railVault || this.loopRide || this.loopFall ||
+        this.gravityTrackAir || this.dropInDeck || this.competitionFinishT >= 0 ||
+        this.rawInput.grindHeld) // (Grind asks for the face itself: the wallride's, or the rail along its lip)
+      return false;
+    if (this.state === 'ride') return this.grounded && !this.onTransition && this.pipeRideT <= 0;
+    return this.state === 'air' && !this.grounded && this.airFromSkate && this.vertLandGraceT <= 0;
+  }
+
+  /**
+   * Looked for along his way, before he is in its face: a ledge he goes up with the board is begun while there is
+   * still room for his hand to go to it as he arrives (planBoardLedge says when).
+   */
+  private boardLedgeAhead(level: Level): boolean {
+    const pace = Math.abs(this.speed);
+    if (pace < 1.5) return false;
+    const sign = Math.sign(this.speed) || 1, fx = this.axisF.x * sign, fz = this.axisF.z * sign;
+    const far = pace * 0.14 + 0.8; // (m: further than any is begun from)
+    const toX = this.pos.x + fx * far, toZ = this.pos.z + fz * far;
+    const hx = CONST.playerHalf.x + 0.03, hz = CONST.playerHalf.z + 0.03;
+    const loX = Math.min(this.pos.x, toX) - hx, hiX = Math.max(this.pos.x, toX) + hx;
+    const loZ = Math.min(this.pos.z, toZ) - hz, hiZ = Math.max(this.pos.z, toZ) + hz;
+    for (const w of level.walls) {
+      if (w.max.x < loX || w.min.x > hiX || w.max.z < loZ || w.min.z > hiZ) continue;
+      if (this.tryBoardLedge(w, level, far)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * This wall, met on the board (`far` 0: he is in its face, or a hair off it) or seen `far` metres along his way:
+   * is its top a ledge he goes up with the board? Then it is begun. Only a straight box's face is read here: a
+   * bendy wall's is not, and an edge with no wall under it is the mesh catch's to find (catchLedgeMesh).
+   */
+  private tryBoardLedge(w: THREE.Box3, level: Level, far = 0): boolean {
+    if (level.wallPathForBox(w) || level.isInvisibleWall(w) || w === this.tripObstacle) return false;
+    const sign = Math.sign(this.speed) || 1, fx = this.axisF.x * sign, fz = this.axisF.z * sign;
+    const face = Player.BOARD_LEDGE_FACE;
+    let nx = 0, nz = 0;
+    if (far > 0) {
+      if (!this.wallPlantFace(w, level, this.pos.x, this.pos.z, this.pos.x + fx * far, this.pos.z + fz * far, face)) return false;
+      nx = face.nx; nz = face.nz;
+    } else if (this.wallPlantFace(w, level, this.prevPos.x, this.prevPos.z, this.pos.x, this.pos.z, face)) {
+      nx = face.nx; nz = face.nz;
+    } else {
+      // (already in it, or beside it: the face he is least far into, as a ledge catch reads it)
+      const cx = (w.min.x + w.max.x) / 2, cz = (w.min.z + w.max.z) / 2;
+      const penX = CONST.playerHalf.x + (w.max.x - w.min.x) / 2 - Math.abs(this.pos.x - cx);
+      const penZ = CONST.playerHalf.z + (w.max.z - w.min.z) / 2 - Math.abs(this.pos.z - cz);
+      if (penX < penZ) nx = Math.sign(this.pos.x - cx) || 1; else nz = Math.sign(this.pos.z - cz) || 1;
+    }
+    const way = this.boardLedgeWay(nx, nz, this.state === 'ride' ? BOARD_LEDGE.into : 0.08);
+    if (!way) return false;
+    const into = way.into, wx = way.x, wz = way.z;
+    // A point on the face's plane, how far out from it he is, and where his way meets it.
+    const ex = nx !== 0 ? (nx > 0 ? w.max.x : w.min.x) : this.pos.x, ez = nz !== 0 ? (nz > 0 ? w.max.z : w.min.z) : this.pos.z;
+    const out = (this.pos.x - ex) * nx + (this.pos.z - ez) * nz;
+    const lipX = this.pos.x + wx * (out / into), lipZ = this.pos.z + wz * (out / into);
+    // (his line meets this box's own face, and not the air past its end)
+    if (nx !== 0 ? lipZ < w.min.z - 0.05 || lipZ > w.max.z + 0.05 : lipX < w.min.x - 0.05 || lipX > w.max.x + 0.05) return false;
+    // (seen coming, it is a face his body is going to meet: not a top he will be over, nor a soffit he will be under)
+    const arrive = far > 0 ? Math.max(0, out - BOARD_LEDGE.standOff) / Math.max(0.5, into * Math.abs(this.speed)) : 0;
+    const feet = this.state === 'air' ? this.pos.y + this.vVel * arrive - 0.5 * this.airGravityAt() * arrive * arrive : this.pos.y;
+    if (far > 0 && (w.max.y <= feet || w.min.y >= feet + this.hitboxHalf.y * 2)) return false;
+    // The top just inside the face, under his line: the box's own top is tucked under the surface it belongs to.
+    const rough = w.max.y;
+    // (no top it could have is in the band: nothing is looked for)
+    if (rough + 0.75 - feet < BOARD_LEDGE.least || rough - 0.05 - feet > (this.state === 'ride' ? BOARD_LEDGE.clamber : TUNING.ledgeReach + 1.2)) return false;
+    const top = this.probeWalkableLedgeTop(level, lipX + wx * (0.45 / into), lipZ + wz * (0.45 / into), rough + 1.6, rough - 1, rough - 0.05, rough + 0.75);
+    return top !== null && this.planBoardLedge(level, nx, nz, ex, ez, top, far > 0);
+  }
+
+  /**
+   * His way over a lip whose face looks out along `(nx, nz)`: his own line where that is into the face as a ride
+   * into it must be, and turned in toward the face until it is where it is not (an air that is glancing along it).
+   * Null: his line is not `least` into it.
+   */
+  private boardLedgeWay(nx: number, nz: number, least: number): { x: number; z: number; into: number; own: number } | null {
+    const sign = Math.sign(this.speed) || 1, fx = this.axisF.x * sign, fz = this.axisF.z * sign;
+    const own = -(fx * nx + fz * nz), out = Player.BOARD_LEDGE_WAY;
+    if (own < least) return null;
+    out.own = own;
+    if (own >= BOARD_LEDGE.into) { out.x = fx; out.z = fz; out.into = own; return out; }
+    const tx = -nz, tz = nx, side = fx * tx + fz * tz < 0 ? -1 : 1, along = Math.sqrt(1 - BOARD_LEDGE.into * BOARD_LEDGE.into);
+    out.x = -nx * BOARD_LEDGE.into + tx * side * along; out.z = -nz * BOARD_LEDGE.into + tz * side * along; out.into = BOARD_LEDGE.into;
+    return out;
+  }
+
+  /**
+   * A lip found on the board: `(nx, nz)` out of its face, `(ex, ez)` a point on its edge, `top` the top inside it.
+   * Is it a ledge he goes up with the board (BOARD_LEDGE), and is this the moment? Then it is begun: the clamber for
+   * a top up to his chest, the ledge grab for a lip over that (in the air only). `ahead`: it was seen coming, and
+   * is begun only when he is near enough for his hand to be going to it as he arrives.
+   */
+  private planBoardLedge(level: Level, nx: number, nz: number, ex: number, ez: number, top: LedgeTop, ahead: boolean): boolean {
+    const B = BOARD_LEDGE;
+    if (top.moverId !== undefined || top.slotStepId !== undefined || top.vert) return false;
+    const grounded = this.state === 'ride';
+    const sign = Math.sign(this.speed) || 1, pace = Math.abs(this.speed);
+    const way = this.boardLedgeWay(nx, nz, grounded ? B.into : 0.08);
+    if (!way) return false;
+    const fx = way.x, fz = way.z, into = way.into, own = way.own;
+    if (grounded && pace * into < B.closing) return false;
+    // Where he is from the face. Flown into it, he begins where his own line met it, a hair clear.
+    let sx = this.pos.x, sz = this.pos.z, out = (sx - ex) * nx + (sz - ez) * nz;
+    const skin = Math.abs(nx) * CONST.playerHalf.x + Math.abs(nz) * CONST.playerHalf.z + 0.03;
+    if (out < skin) {
+      if (ahead || out < skin - 0.6) return false; // (seen coming he is not yet in it; and this deep in it, it is not a face he has just met)
+      sx -= fx * (skin - out) / into; sz -= fz * (skin - out) / into; out = skin;
+    }
+    const near = Math.max(0, (out - B.standOff) / into), soon = ahead ? near / Math.max(pace, 0.5) : 0;
+    const feet = ahead && !grounded ? this.pos.y + this.vVel * soon - 0.5 * this.airGravityAt() * soon * soon : this.pos.y;
+    const rise = top.y - feet;
+    const hang = ledgeCatchEnvelope(TUNING.ledgeReach, level.ledgeAssist, this.ledgeEnvelope);
+    if (rise < B.least || rise > (grounded ? B.clamber : hang.reach + B.under)) return false;
+    // (in the air, on any line a hang would have been caught on if it is a lip he would have hung from: he is not taken off the board for it)
+    if (!grounded && own < (this.vVel <= hang.maximumRisingSpeed && rise >= hang.minimumAirRise + B.under ? Math.min(B.airInto, hang.airIntoThreshold) : B.airInto)) return false;
+    const kind = rise <= B.clamber ? 'clamber' as const : 'grab' as const;
+    // (a hang is against the face; a clamber at pace has his hand out to the top before he is)
+    const standOff = B.standOff + (kind === 'clamber' ? Math.min(B.reachMost, B.reachPace * Math.max(0, pace * into - B.reachFrom)) : 0);
+    const toStand = Math.max(0, (out - standOff) / into);
+    const seconds = kind === 'clamber' ? B.clamberSeconds + B.clamberPerMetre * rise : B.grabSeconds + B.grabPerMetre * (rise - B.clamber);
+    let off = (kind === 'clamber' ? BOARD_CLAMBER_MOMENTS.off : BOARD_LEDGE_GRAB_MOMENTS.off) * seconds;
+    const deckSpec = skateboardSettings.value, noseReach = Math.max(deckSpec.deckNoseLength, deckSpec.deckTailLength) * deckSpec.overallScale;
+    // (he is off the deck no later than its nose is at the face: coming slowly he is nearer it, and steps off at once)
+    if (grounded) off = THREE.MathUtils.clamp((out - noseReach * into - B.deckRoom) / Math.max(pace * into, 0.5), B.offLeast, off);
+    const hand = (kind === 'clamber' ? BOARD_CLAMBER_MOMENTS.plant : BOARD_LEDGE_GRAB_MOMENTS.catch) * seconds;
+    const over = (kind === 'clamber' ? BOARD_CLAMBER_MOMENTS.over : BOARD_LEDGE_GRAB_MOMENTS.over) * seconds;
+    // (in the air the deck is taken up at once: there is no roll in)
+    const t0 = grounded ? 0 : off;
+    // (not yet: his hand has no need to be going to it. But from the ground it is begun no later than the deck's nose
+    // is at the face, which coming slowly is first: he steps off it there, and it is not ridden on into the face.)
+    // (...and in the air no later than a hand he has out in front of him would be at it.)
+    if (ahead && toStand > Math.max((grounded ? B.lead : B.airLead) * pace * (hand - t0), grounded ? 0 : B.airReach) &&
+        !(grounded && out - noseReach * into - B.deckRoom <= pace * into * CONST.fixedStep)) return false;
+
+    // His line crosses the lip here. The top goes on from it, level, with room on it for him and for the deck.
+    const lipX = sx + fx * (out / into), lipZ = sz + fz * (out / into);
+    const tx = -nz, tz = nx; // (along the lip, to his left)
+    const stands = (depth: number, aside = 0): boolean => {
+      const hit = this.probeWalkableLedgeTop(level, lipX + fx * (depth / into) + tx * aside, lipZ + fz * (depth / into) + tz * aside,
+        top.y + 1.2, top.y - 0.6, top.y - B.level, top.y + B.level);
+      return hit !== null && hit.moverId === undefined && hit.slotStepId === undefined && !hit.vert;
+    };
+    // The pace he is let go at, and how far in: far enough that the last of it is not a lurch. A top that does not
+    // go on so far lets him go nearer its lip, and slower.
+    const last = seconds - over;
+    let exit = THREE.MathUtils.clamp(pace * (kind === 'clamber' ? B.clamberKeep : B.grabKeep), B.exitLeast, B.exitMost);
+    let put = Math.max(B.put, B.over + exit * into * last / B.exitShare);
+    let deep = -1;
+    for (let depth = B.over; ; depth = Math.min(put + B.room, depth + 0.25)) {
+      if (!stands(depth)) break;
+      deep = depth;
+      if (depth >= put + B.room) break;
+    }
+    if (deep < B.put + B.room) return false;
+    if (deep < put + B.room) put = deep - B.room;
+    if (!stands(B.over, B.aside) || !stands(B.over, -B.aside) || !stands(put, B.aside) || !stands(put, -B.aside)) return false;
+    // Nothing stands where he goes: in front of the face as he comes up it, over the lip, or on the top.
+    const blocked = (depth: number, y: number): boolean => {
+      if (this.ledgeBodyBlocked(LEDGE_PATH.set(lipX + fx * (depth / into), y, lipZ + fz * (depth / into)), top.y, level)) return true;
+      for (const crate of level.crates) if (crate.alive && !crate.pending && ledgeBlockerIntersects(crate.box, LEDGE_BODY, top.y)) return true;
+      return false;
+    };
+    if (blocked(-B.standOff, top.y - 0.9) || blocked(-B.standOff, top.y + 0.02) || blocked(B.over, top.y + 0.02) ||
+        blocked((B.over + put) / 2, top.y + 0.02) || blocked(put, top.y + 0.02)) return false;
+    // (nor a bar along the lip, or across the top: that is a rail's to answer, RAIL_BAR)
+    for (const rail of level.rails) {
+      if (!rail.bar || !rail.grindable) continue;
+      const s = rail.closestXZ(LEDGE_PATH.set(lipX + fx * (put / into) * 0.5, top.y, lipZ + fz * (put / into) * 0.5));
+      if (s.distXZ < (put / into) * 0.5 + 0.5 && s.point.y > top.y + 0.12 && s.point.y < top.y + 1.8) return false;
+    }
+
+    // Its path along his way (m from where he begins): to the stand-off as his hand goes to the top, in over the
+    // lip as his hips go over it, and on to where he is let go. In the grab he is drawn in against the face between.
+    const aOver = (out + B.over) / into, aPut = (out + put) / into;
+    const at = kind === 'clamber' ? [t0, hand, over, seconds] : [t0, hand, BOARD_LEDGE_GRAB_MOMENTS.pull * seconds, over, seconds];
+    const along = kind === 'clamber' ? [0, toStand, aOver, aPut] : [0, toStand, toStand + 0.12 / into, aOver, aPut];
+    const n = at.length, mean = (i: number): number => (along[i + 1] - along[i]) / Math.max(1e-4, at[i + 1] - at[i]);
+    const paces = along.map((_, i) => {
+      if (i === 0) return Math.min(pace, B.paceShare * mean(0));
+      if (i === n - 1) return Math.min(exit, B.paceShare * mean(n - 2));
+      const a = mean(i - 1), c = mean(i);
+      return a > 0 && c > 0 ? 2 * a * c / (a + c) : 0;
+    });
+    exit = paces[n - 1];
+    // ...and in height (his feet): from where they are to just over the top as his hips go over the lip, and down
+    // onto it. From the ground he rolls in on the deck first.
+    const overY = top.y + 0.09, putY = top.y + B.clear;
+    const riseAt = grounded ? [0, off, over, seconds] : [t0, over, seconds];
+    const height = grounded ? [this.pos.y, this.pos.y, overY, putY] : [this.pos.y, overY, putY];
+    const rate = grounded ? [0, 0, 0, -B.fall] : [THREE.MathUtils.clamp(this.vVel, -3, 6), 0, -B.fall];
+    // His hand goes to the top a little to his left of where he crosses the lip (nearer his line where the top ends).
+    const hold = new THREE.Vector3();
+    for (const aside of [B.handAside, 0.18, 0]) {
+      hold.set(lipX + tx * aside - nx * B.handIn, top.y + B.handUp, lipZ + tz * aside - nz * B.handIn);
+      if (this.probeWalkableLedgeTop(level, hold.x, hold.z, top.y + 0.6, top.y - 0.4, top.y - B.level, top.y + B.level)) break;
+    }
+    // From the ground he steps off the deck onto his left foot, beside it, and goes up off that.
+    let plant: THREE.Vector3 | null = null;
+    if (grounded) {
+      const a = throughKeysAt(at, along, paces, (off + hand) * 0.5), lx = fz, lz = -fx;
+      plant = new THREE.Vector3(sx + fx * a + lx * B.plantAside, this.pos.y, sz + fz * a + lz * B.plantAside);
+    }
+    const under = grounded ? null : this.queryGround(level, 0, 0);
+    this.beginBoardLedge({ kind, nx, nz, fx, fz, sign, fromX: sx, fromY: this.pos.y, fromZ: sz, top: top.y, lipX, lipZ, grounded,
+      t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null, handTo: hold.clone(), footLeft: null, footRight: null,
+      ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, flatLeft: 0, flatRight: 0, lipTurn: 0,
+      pitch: { Left: Number.NaN, Right: Number.NaN }, pitchWas: { Left: Number.NaN, Right: Number.NaN }, knee: { Left: 0, Right: 0 }, kneeWas: { Left: 0, Right: 0 }, soleLeft: null, soleRight: null, drawnAt: null });
+    return true;
+  }
+
+  /** It begins: a board air that is flown for him. Whatever the air or the ride before it left pending is over, as a wall plant has it. */
+  private beginBoardLedge(b: BoardLedge): void {
+    const dx = b.fromX - this.pos.x, dz = b.fromZ - this.pos.z;
+    this.pos.x += dx; this.pos.z += dz;
+    this.translateCollisionBoxes(dx, 0, dz);
+    this.retireHeldVertRelease();
+    this.clearCoyoteJumpWindow();
+    this.charging = false; this.chargeTimer = 0; this.jumpBufferT = this.jumpBufferCharge = 0;
+    this.airTapT = 0;
+    // (X held through it is not a jump when it is let go)
+    if (this.rawInput.jumpHeld) this.jumpReleaseRearmRequired = true;
+    this.boardOllieAir = false;
+    this.emergencyEjectCharging = false; this.emergencyEjectChargeT = 0;
+    this.emergencyEjectUsed = false; this.emergencyEjectLandingPending = false;
+    this.trampolineAir = false; this.bounceJump = false;
+    this.slideJumpAir = false; this.slideAirLat = 0; this.slideFromWalk = false;
+    this.grindExitAir = false; this.grindOllieAir = false; this.grindOllieCatchArmed = false;
+    this.grindOllieCatchGrace = 0; this.grindAirLat = this.grindSpinInput = 0;
+    this.pipeEndFly = false; this.rollOffT = 0; this.vertGravT = 0;
+    this.flipTimer = 0; this.starTimer = 0; this.doubleJumpAir = false;
+    // A deck mid-flip is caught in his hand, and a rotation in progress is settled where it is.
+    // (...and the spin a flip is begun with, or one he was in on the ground, is over: he does not go on round through it)
+    this.endAirSpinGlide(false);
+    this.spinTimer = 0; this.spinAngle = 0;
+    this.flipT = 0; this.specialFlip = null; this.flipDuration = CONST.flipTime;
+    this.deckTricksThisAir.clear();
+    this.grindAirTrickCompleted = false;
+    this.queuedFlip = null; this.queuedGrab = null;
+    // (...and no trick of the air before it is landed through it: a grab let go in time pays no burst on the top.
+    // His pace off it is its own.)
+    this.grabGraceTimer = 0;
+    this.visualYaw = wrapAngle(this.visualYaw + this.grabSpinAngle);
+    this.grabSpinAngle = 0;
+    this.wallKickAir = false;
+    this.wallPlantBufferT = 0; this.wallPlantBufferTap = false; this.wallPlantFallbackTap = false;
+    this.wallPlantContactT = 0;
+    this.softSkateImpactT = 0;
+    this.state = 'air'; this.grounded = false;
+    this.airFromSkate = true; this.airGrav = 'board'; this.airMomentum = true; this.floatAir = false;
+    this.airRose = false;
+    this.airborneT = Number.EPSILON; // (no launch for the air clock to read off it)
+    this.launchVy = 0; this.airPeakY = this.pos.y;
+    this.vVel = b.rate[0];
+    this.speed = b.sign * b.pace[0];
+    this.boardLedge = b;
+    this.boardLedgeProgress = b.t / b.seconds;
+    this.boardLedgeAfterT = -1;
+    this.boardLedgeOffset.set(0, 0, 0);
+    if (!b.grounded) sfx.play('woosh3', 0.3, b.kind === 'grab' ? 1.0 : 1.15);
+  }
+
+  /**
+   * One step of going up a ledge with the board. Its clock runs, and he is where its path has him: brought to the
+   * face, up it, and in over the lip. At its end he is let go just over the top, coming down at his pace: a board
+   * air like any other, a step from its landing.
+   */
+  private stepBoardLedge(dt: number, level: Level): void {
+    const b = this.boardLedge!;
+    const before = b.t, S = THREE.MathUtils.smoothstep;
+    const t = b.t = Math.min(b.seconds, b.t + dt);
+    const beat = (at: number): boolean => before < at && t >= at;
+    const fromX = this.pos.x, fromY = this.pos.y, fromZ = this.pos.z;
+    const along = throughKeysAt(b.at, b.along, b.pace, t);
+    this.pos.x = b.fromX + b.fx * along;
+    this.pos.z = b.fromZ + b.fz * along;
+    if (b.grounded && t < b.off) {
+      // (still rolling in on the deck: the ground he is on is what is under his wheels)
+      const ground = this.queryGround(level, 0, 0);
+      if (ground && Math.abs(ground.y - this.pos.y) < 0.35) this.pos.y = ground.y;
+      b.height[0] = b.height[1] = this.pos.y;
+      if (b.plant) b.plant.y = this.pos.y;
+    } else this.pos.y = throughKeysAt(b.riseAt, b.height, b.rate, t);
+    // (what reads his travel reads the path's: his facing, the camera, a trail)
+    this.speed = b.sign * ((this.pos.x - fromX) * b.fx + (this.pos.z - fromZ) * b.fz) / dt;
+    this.vVel = (this.pos.y - fromY) / dt;
+    this.airPeakY = Math.max(this.airPeakY, this.pos.y);
+    this.boardLedgeProgress = t / b.seconds;
+    // The deck goes to his hand as his feet leave it, and back under them as he tops out; from the ground he sinks
+    // on it as he rolls in.
+    // (in his hand the deck is wherever its picture has it, from the frame his feet leave it to the frame they are on it again: alignBoardLedge)
+    const back = b.seconds - BOARD_LEDGE.putBack;
+    // (...and it is back under them, and they are on it, as he is let go: the last of the picture is the ride's own)
+    this.boardLedgeOffDeck = S(t, b.off - 0.02, b.off + 0.05) * (1 - S(t, b.seconds - 0.035, b.seconds - 0.002));
+    // (it is taken up from where it was last drawn, so it is his hand's from the first frame his feet are leaving it)
+    this.boardLedgeCarry = t >= b.off ? 1 - S(t, b.seconds - BOARD_LEDGE.setDown, b.seconds - 0.002) : 0;
+    // (...and rolling in, he is seated where its picture's path has his pelvis: he sinks on the deck as one with what follows)
+    this.boardLedgeSeatWeight = b.grounded && t < b.off ? 1 : S(t, back - 0.02, back + 0.03);
+    this.boardLedgeCrouch = (b.grounded ? BOARD_LEDGE.rollIn * S(t, 0, b.off) * (1 - S(t, b.off, b.off + 0.08)) : 0) + BOARD_LEDGE_AFTER.crouch[0] * S(t, back, b.seconds);
+    // Its beats are heard: the foot he steps off onto, his hand on the top, his feet on the face, and the swing over.
+    const M = BOARD_LEDGE_GRAB_MOMENTS;
+    if (b.grounded && beat(b.off + 0.02)) { sfx.play('footstep2', 0.5, 1.15); this.emitDust(2); }
+    if (beat((b.kind === 'grab' ? M.catch : BOARD_CLAMBER_MOMENTS.plant) * b.seconds)) sfx.play('ledgeGrab', b.kind === 'grab' ? 0.65 : 0.45, 1.1);
+    if (b.kind === 'grab' && beat(M.kick * b.seconds)) {
+      sfx.play('footstep1', 0.6, 0.9);
+      puffs.burst('dustStep', b.lipX, this.pos.y + 0.4, b.lipZ, { count: 4, dir: LEDGE_FACE_NORMAL.set(b.nx, 0, b.nz), strength: 1.2 });
+    }
+    if (beat((b.kind === 'grab' ? M.over : BOARD_CLAMBER_MOMENTS.over) * b.seconds)) sfx.play('woosh3', 0.3, 1.15);
+    if (t < b.seconds) return;
+    // Let go, over the top: the deck is under his feet and the landing is the ordinary one.
+    this.boardLedge = null;
+    this.boardLedgeAfterT = 0;
+    this.boardLedgeCoolT = BOARD_LEDGE.cool;
+    this.ledgeCoolT = Math.max(this.ledgeCoolT, BOARD_LEDGE.cool);
+    this.speed = b.sign * b.exit;
+    this.vVel = -BOARD_LEDGE.fall;
+    this.airRose = false; // (he comes down onto the top as off a kerb: its edge is not a rail he has fallen onto)
+    this.launchVy = 0;
+    this.lastJumpType = b.kind === 'grab' ? 'Board Ledge Grab' : 'Board Clamber';
+  }
+
+  /** What going up a ledge with the board leaves behind it: the landing's give on the top, and anything its picture was adding, let go over a moment. */
+  private stepBoardLedgeAfter(dt: number): void {
+    this.boardLedgeCoolT = Math.max(0, this.boardLedgeCoolT - dt);
+    if (this.boardLedge) {
+      if (this.state === 'air' && this.freeSkate && !this.isBailing && !this.grounded) return;
+      // (something else has him: a fall, a death, a portal. It is over where it was.)
+      this.boardLedge = null;
+      this.boardLedgeCoolT = BOARD_LEDGE.cool;
+    }
+    const A = BOARD_LEDGE_AFTER, S = THREE.MathUtils.smoothstep;
+    if (this.boardLedgeOffset.lengthSq() > 1e-8) this.boardLedgeOffset.multiplyScalar(Math.exp(-dt / 0.04)); else this.boardLedgeOffset.set(0, 0, 0);
+    if (this.boardLedgeAfterT >= 0 && this.freeSkate && !this.isBailing && (this.state === 'ride' || this.state === 'air')) {
+      // The deck takes his feet, his pelvis is the ride's again, and the landing gives, comes back a little past, and settles.
+      const before = this.boardLedgeAfterT, t = this.boardLedgeAfterT += dt;
+      this.boardLedgeCarry = 0;
+      this.boardLedgeOffDeck = 0;
+      this.boardLedgeSeatWeight = 1 - S(t, 0, A.seat);
+      this.boardLedgeSeatY = this.pos.y + BOARD_LEDGE.tuck;
+      this.boardLedgeCrouch = throughKeys([0, A.down, A.give, A.rebound, A.settle], A.crouch, t);
+      if (before < A.down && t >= A.down && this.grounded) this.emitDust(3);
+      if (t >= A.settle) { this.boardLedgeAfterT = -1; this.boardLedgeCrouch = 0; }
+      return;
+    }
+    this.boardLedgeAfterT = -1;
+    this.boardLedgeCarry = Math.max(0, this.boardLedgeCarry - dt / 0.1);
+    this.boardLedgeOffDeck = Math.max(0, this.boardLedgeOffDeck - dt / 0.1);
+    this.boardLedgeSeatWeight = Math.max(0, this.boardLedgeSeatWeight - dt / 0.1);
+    this.boardLedgeCrouch = Math.abs(this.boardLedgeCrouch) > 0.002 ? this.boardLedgeCrouch * Math.exp(-dt / 0.06) : 0;
   }
 
   /**
@@ -24995,7 +26152,8 @@ export class Player {
       (1 - this.grabPose) *
       (1 - this.slidePose) *
       (1 - this.ledgePose) *
-      (1 - this.railVaultOffDeck); // (the deck in his hand, going over a bar)
+      (1 - this.railVaultOffDeck) * // (the deck in his hand, going over a bar...
+      (1 - this.boardLedgeOffDeck); // ...or up a ledge)
     if (!legs || !bg || !legR || !legL || !kneeR || !kneeL || w <= 0.002) {
       return;
     }
@@ -28140,12 +29298,14 @@ export class Player {
     // Their hand/foot identity must not change when the body starts a trick.
     // (Vaulting a bar with the deck in his hand he is square to his travel, as he is on foot; he turns
     // to it as he leaves the deck and back as he comes down on it, and quicker than a mount does.)
-    const vaulting = this.railVault?.skate === true && this.railVaultOnHand;
+    // (and going up a ledge with it: he turns to it as he rolls in, and back as the deck goes back under his feet, so he lands in his stance)
+    const vaulting = (this.railVault?.skate === true && this.railVaultOnHand) ||
+      (this.boardLedge !== null && this.boardLedge.t < this.boardLedge.seconds - BOARD_LEDGE.turnBack);
     const sideOn =
       !vaulting && (onBoard ||
       this.state === 'grind' ||
       (this.state === 'air' && this.airFromSkate && !this.slamActive));
-    this.sidePose += ((sideOn ? 1 : 0) - this.sidePose) * Math.min(1, (this.railVault?.skate ? 20 : 8) * dt);
+    this.sidePose += ((sideOn ? 1 : 0) - this.sidePose) * Math.min(1, (this.railVault?.skate || this.boardLedgeOwnsRide ? 20 : 8) * dt);
     // Deck-stand: any time the board is glued under the feet — rolling, plain
     // skate airs, every grind (boardslides included) — conventional knee flex
     // and the measured sole solver keep the feet on the grip.
@@ -29254,8 +30414,10 @@ export class Player {
     // Going over a bar on the board: the sink on the deck before it, and the give and the rebound as he comes down on
     // it after, are in his arms and his back as well as his knees. His arms come down and in as his weight goes down
     // and are thrown up and out as it comes back, and his back folds over the give. (SkatePoseInput.crouch has the knees.)
-    if (this.railVaultCrouch !== 0 && this.freeSkate && !this.railVaultOnHand) {
-      const give = Math.max(0, this.railVaultCrouch), k = this.railVaultCrouch;
+    // (So are they going up a ledge with the board: the sink as he rolls in to it, and the landing on its top.)
+    const deckGive = this.railVaultOnHand || this.boardLedgeOnHand ? 0 : this.railVaultCrouch + this.boardLedgeCrouch;
+    if (deckGive !== 0 && this.freeSkate) {
+      const give = Math.max(0, deckGive), k = deckGive;
       if (this.armL) { this.armL.rotation.z -= 0.34 * k; this.armL.rotation.x -= 0.22 * give; }
       if (this.armR) { this.armR.rotation.z += 0.34 * k; this.armR.rotation.x -= 0.22 * give; }
       if (this.elbowL) this.elbowL.rotation.x -= 0.3 * give;
@@ -29512,7 +30674,8 @@ export class Player {
     const ollieMotion = this.skateOllieMotion.step(dt, {
       active:this.animationClipHint==='player.skate' && this.freeSkate &&
         this.competitionFinishT<0 && !this.resultsPose,
-      grounded:this.grounded, verticalVelocity:this.vVel, launchVelocity:this.launchVy,
+      // (rolling in to a ledge he is going up with the board, he is on the deck yet: BOARD_LEDGE)
+      grounded:this.grounded||this.boardLedgeRolling, verticalVelocity:this.vVel, launchVelocity:this.launchVy,
       airborneSeconds:this.airborneT, fallReferenceVelocity:TUNING.hugeDropImpact,time:this.runTime,
       reset:this.playerAnimationBridge.previewActive || this.worldMapBaseScale!==null ||
         this.isBailing || this.state==='dead' || this.state==='gameover',
@@ -29521,7 +30684,9 @@ export class Player {
       const lengths=this.specialFlip
         ?skateBackflipElasticity(sampleBackflip(1-this.flipT/this.flipDuration),this.stance,ollieMotion.deformations)
         :this.flipT>0&&(this.flipKind==='kick'||this.flipKind==='heel'||this.flipKind==='shove'||this.flipKind==='varial'||this.flipKind==='varial-heel'||this.flipKind==='hardflip'||this.flipKind==='inward-heel')?skateFootFlipElasticity(sampleFootFlip(this.flipKind,1-this.flipT/this.flipDuration),ollieMotion.deformations,this.stance):this.flipT>0&&this.flipKind==='imposs'?skateImpossibleElasticity(sampleImpossible(1-this.flipT/this.flipDuration),ollieMotion.deformations,this.stance):ollieMotion.deformations;
-      this.playerAnimationBridge.modulateDeformations(lengths);
+      // (Back on the deck on top of a ledge he has gone up with it, the landing's give and rebound are that move's
+      // own, BOARD_LEDGE_AFTER: this catch's lengths over them squashed him twice.)
+      if(this.boardLedgeAfterT<0)this.playerAnimationBridge.modulateDeformations(lengths);
       if(this.spineG)this.spineG.rotation.x+=ollieMotion.spine;
       for(const [arm,elbow,wrist,side] of [[this.armR,this.elbowR,this.wristR,1],[this.armL,this.elbowL,this.wristL,-1]] as const){
         if(arm){arm.rotation.x+=ollieMotion.arms;arm.rotation.z+=side*ollieMotion.flare;}
@@ -29587,6 +30752,14 @@ export class Player {
     if(this.grabPose>0&&!this.specialGrab&&!this.specialFlip)this.playerAnimationBridge.modulateDeformations(skateGrabTweakElasticity(this.grabDrawnKind(),this.grabPose,this.stance));
     if(this.railVault?.skate&&!this.railVaultOnHand&&this.grabPose<=0)
       this.playerAnimationBridge.modulateDeformations(skateRailVaultElasticity(throughKeys(RAIL_VAULT_BEAT_AT,RAIL_VAULT_BEAT_AMOUNT,this.railVaultProgress)));
+    // (On the deck either side of a ledge gone up with it. Rolling in, he sinks as the clamber's own picture has him:
+    // its lengths begin there. Back on the deck he is squashed in the landing's give, and long in its rebound: that
+    // squash comes on from his own length, where its picture left him, and is whole as the landing has given.)
+    if(this.boardLedgeRolling)this.playerAnimationBridge.modulateDeformations(skateBoardClamberElasticity(this.boardLedgeProgress));
+    else if(this.boardLedgeCrouch!==0&&!this.boardLedgeOnHand&&this.freeSkate&&this.grabPose<=0)
+      this.playerAnimationBridge.modulateDeformations(skateBoardLedgeElasticity(
+        (this.boardLedgeCrouch>0?-Math.min(1,this.boardLedgeCrouch):Math.min(1,-this.boardLedgeCrouch*3))*
+        (this.boardLedgeAfterT>=0?THREE.MathUtils.smoothstep(this.boardLedgeAfterT,0,BOARD_LEDGE_AFTER.give):1)));
     if(this.kiteTowing&&this.kiteGrab.hang>0)this.playerAnimationBridge.modulateDeformations(
       kiteGrabElasticity(this.kiteGrab.hang,this.kiteGrab.pose,this.stance,this.kiteGrab.returnAge));
     if(revertMotion)this.playerAnimationBridge.modulateDeformations(skateRevertElasticity(revertMotion,this.revertPoseSign));
@@ -29621,6 +30794,7 @@ export class Player {
     this.alignAuthoredLedgeHands(dt);
     this.alignVertRun(dt);
     this.alignRailVault();
+    this.alignBoardLedge(dt);
     // Character Lab proportions and authored animation both move endpoints.
     // Plant only after both layers so feet cannot slide away from the deck.
     // The hop needs a fully seated reference from its first frame; the old
@@ -29668,7 +30842,7 @@ export class Player {
           this.slidePose < .001 && this.ledgePose < .001 &&
           this.competitionFinishT < 0 && !this.resultsPose && this.worldMapBaseScale === null &&
           (this.state === 'ride' || this.state === 'air' || this.state === 'grind'),
-        grounded: this.grounded, stance: this.stance,
+        grounded: this.grounded || this.boardLedgeRolling, stance: this.stance,
         yaw: this.visualYaw + (boardRoutedSpin ? 0 : this.spinAngle) + this.grabSpinAngle + revertYaw +
           (0),
         deckYaw: this.deckYawOffset, speed: this.speed, charge: this.chargePose, balance: this.balance,
@@ -29681,10 +30855,14 @@ export class Player {
         manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabDrawnKind(), grabWeight: this.grabPose,
         kiteIndy:this.kiteTowing,
         // (going over a bar on the board: the deck in his hand, and back under his feet as he comes down)
-        carry: this.railVaultCarry > 0.002 || this.railVaultOffDeck > 0.002 || this.railVaultBoardLift > 0.002 || this.railVaultSeatWeight > 0.002
+        // (...or up a ledge: in his hand up its face, and under his feet again on its top)
+        carry: this.boardLedgeCarry > 0.002 || this.boardLedgeOffDeck > 0.002 || this.boardLedgeSeatWeight > 0.002
+          ? { weight: this.boardLedgeCarry, offDeck: this.boardLedgeOffDeck, lift: 0, seatY: this.boardLedgeSeatY,
+              seatWeight: this.boardLedgeSeatWeight, position: this.boardLedgeBoardAt, rotation: this.boardLedgeBoardQ, freeFeet: true }
+          : this.railVaultCarry > 0.002 || this.railVaultOffDeck > 0.002 || this.railVaultBoardLift > 0.002 || this.railVaultSeatWeight > 0.002
           ? { weight: this.railVaultCarry, offDeck: this.railVaultOffDeck, lift: this.railVaultBoardLift, seatY: this.railVaultSeatY,
               seatWeight: this.railVaultSeatWeight, position: this.railVaultBoardAt, rotation: this.railVaultBoardQ } : null,
-        crouch: this.railVaultCrouch,
+        crouch: this.railVaultCrouch + this.boardLedgeCrouch,
         nineHundred,
         revert:revertMotion,revertSign:this.revertPoseSign,
         grind: this.state === 'grind' ? this.grindStyle : null, rail: this.grindRail,
@@ -29785,8 +30963,21 @@ export class Player {
     // Mask sockets live under the presentation mount, so sample them only after
     // both the authored head pose and the head profile land.
     this.playerAnimationBridge.applyFinalOverlay(dt);
+    // (going up a ledge: what is kept out of it is kept out of it in the pose as it will be drawn)
+    this.alignBoardLedge(dt, true);
     // (last of all, on the pose as it will be drawn: the soles, the deck and the skate motion all move his feet)
     this.keepDrawnInsideSideLoop(dt);
+    // (...and where that has his pelvis over the controller point: a picture that takes him over begins from there)
+    const pelvis = this.animationRig.jointsById.get('hips')?.node, pelvisWas = this.drawnPelvisY;
+    this.drawnPelvisY = pelvis ? pelvis.getWorldPosition(VERT_RUN_AT).y - this.pos.y : Number.NaN;
+    this.drawnPelvisRate = pelvis && !Number.isNaN(pelvisWas) && dt > 1e-6 ? (this.drawnPelvisY - pelvisWas) / dt : 0;
+    if (pelvis) { this.drawnPelvisX = VERT_RUN_AT.x - this.pos.x; this.drawnPelvisZ = VERT_RUN_AT.z - this.pos.z; }
+    const leftWrist = this.animationRig.jointsById.get('wristLeft')?.node, rightWrist = this.animationRig.jointsById.get('wristRight')?.node;
+    if (leftWrist) this.vertRunGrip(leftWrist).getWorldPosition(this.drawnPalmLeft);
+    if (rightWrist) this.vertRunGrip(rightWrist).getWorldPosition(this.drawnPalmRight);
+    this.drawnPalmsAt.copy(this.pos);
+    // (...and the deck, as it will be drawn: a hand that takes it up takes it from there)
+    if (this.boardG) { this.boardG.getWorldPosition(this.drawnDeckAt).sub(this.pos); this.boardG.getWorldQuaternion(this.drawnDeckQ); }
     this.prepareMaskPresentation();
     if (this.maskMesh) {
       const uber = this.uberTimer > 0;

@@ -58,8 +58,9 @@ export interface SkatePoseInput {
    * hips are not seated over it (at 1 this layer places the deck and nothing else). `lift` (m) raises the
    * deck where it rides: it is under his feet in the air as he comes down, and lands with him; while it
    * is, his hips are seated over it at `seatY` (a world height, by `seatWeight` 0..1) and not at the
-   * ride's own height, so his legs are as bent as the fall has them. */
-  carry?: { weight: number; offDeck: number; lift: number; seatY: number; seatWeight: number; position: THREE.Vector3; rotation: THREE.Quaternion } | null;
+   * ride's own height, so his legs are as bent as the fall has them. `freeFeet`: while they are off it his
+   * feet are turned as the rest of him has them, and not to the top of a deck that is not under them. */
+  carry?: { weight: number; offDeck: number; lift: number; seatY: number; seatWeight: number; position: THREE.Vector3; rotation: THREE.Quaternion; freeFeet?: boolean } | null;
   /** More knee than the ride has by itself (0..1 or so; a little under 0 stands him taller): the sink
    * before he goes for a bar and the give and rebound as he comes down on the deck after it. */
   crouch?: number;
@@ -891,10 +892,13 @@ export class SkateAnimation {
         // cartoon scale underestimate the height of a standing-idle stance.
         const upper = leg.mid.position.length() * leg.root.scale.y * scaleY;
         const lower = leg.end.position.length() * leg.mid.scale.y * scaleY;
+        // (a foot that is off a deck in his hand, and is its own, is turned to the deck only to be measured)
+        const own = offDeck > 0 && p.carry?.freeFeet ? leg.end.quaternion.clone() : null;
         this.worldRotation(leg.end, soleRotations[i],footFrame,waistGrab||!!footFlip||!!impossible||this.deckCaught);
         leg.end.updateWorldMatrix(true, true);
         const ankleOffset = leg.end.getWorldPosition(new THREE.Vector3())
           .sub(leg.socket.getWorldPosition(new THREE.Vector3()));
+        if (own) leg.end.quaternion.copy(own);
         const hipOffset = leg.root.getWorldPosition(new THREE.Vector3()).sub(hipWorld);
         const delta = footTargets[i].clone().add(ankleOffset).sub(pelvis).sub(hipOffset);
         const vertical = delta.dot(this.up);
