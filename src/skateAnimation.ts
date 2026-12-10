@@ -1254,12 +1254,32 @@ export class SkateAnimation {
       if(waistGrab&&gw>.95&&this.waist){
         // A small waist adjustment absorbs the changing segment elasticity;
         // it cannot collapse the legs or turn into the old deep spine fold.
-        for(let attempt=0;attempt<(scale<.95?5:3)&&handError>.003;attempt++){
-          const wristGoal=target.clone().sub(hand.socket.getWorldPosition(new THREE.Vector3())).add(hand.end.getWorldPosition(new THREE.Vector3()));
-          const a=this.waist.parent!.worldToLocal(hand.root.getWorldPosition(new THREE.Vector3())).sub(this.waist.position).normalize();
-          const b=this.waist.parent!.worldToLocal(wristGoal).sub(this.waist.position).normalize();
-          const bend=new THREE.Quaternion().setFromUnitVectors(a,b),angle=new THREE.Quaternion().angleTo(bend);
-          this.waist.quaternion.premultiply(new THREE.Quaternion().slerp(bend,Math.min(1,(scale<.95?.035:.025)/Math.max(.001,angle))));
+        // The turn is measured where it can be: below the visual's uneven
+        // scale the arm keeps its length, so in the waist's parent space the
+        // triangle waist, shoulder, wrist goal gives the swing that leaves
+        // the goal one arm's length from the shoulder. The hand error cannot
+        // size it, because an arm that is out of reach solves to a bent pose
+        // whose error is several times the gap. On the 0.74 board the hinge
+        // always ends a little short of the smaller deck; fixed steps overshot
+        // that need and jumped a whole step whenever it grew during the hold.
+        // The fixed step is kept for an arm that should reach and still
+        // misses, and the total turn keeps the bound those steps had.
+        const waist=this.waist,parent=waist.parent!,attempts=scale<.95?5:3,step=scale<.95?.035:.025;
+        const fromWaist=(world:THREE.Vector3)=>parent.worldToLocal(world.clone()).sub(waist.position);
+        let budget=attempts*step;
+        for(let attempt=0;attempt<attempts&&budget>1e-4&&handError>.003;attempt++){
+          const wrist=hand.end.getWorldPosition(new THREE.Vector3());
+          const wristGoal=target.clone().sub(hand.socket.getWorldPosition(new THREE.Vector3())).add(wrist);
+          const shoulder=fromWaist(hand.root.getWorldPosition(new THREE.Vector3())),goal=fromWaist(wristGoal);
+          const bend=new THREE.Quaternion().setFromUnitVectors(shoulder.clone().normalize(),goal.clone().normalize()),angle=new THREE.Quaternion().angleTo(bend);
+          // Just short of straight: a locked elbow leaves the arm solve no triangle.
+          const elbow=fromWaist(hand.mid.getWorldPosition(new THREE.Vector3()));
+          const reach=(shoulder.distanceTo(elbow)+elbow.distanceTo(fromWaist(wrist)))*.998;
+          const needed=angle-Math.acos(clamp((shoulder.lengthSq()+goal.lengthSq()-reach*reach)/(2*shoulder.length()*goal.length()),-1,1));
+          const turn=Math.min(needed>1e-4?needed:step,budget,angle);
+          if(turn<1e-5)break;
+          budget-=turn;
+          waist.quaternion.premultiply(new THREE.Quaternion().slerp(bend,turn/Math.max(.001,angle)));
           handError=this.solve(hand,target,handQ,pole,1,192,this.body,true);
         }
       }
