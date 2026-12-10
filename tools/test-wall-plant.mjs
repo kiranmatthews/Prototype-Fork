@@ -422,7 +422,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
 
     // 17. A trick, a plant and another trick are three entries on one plate.
     {
-      place(0, 20);
+      place(-8, 20);
       for (let i = 0; i < 900 && p.pos.z > -62; i++) tick({ moveY: 1, jumpHeld: true });
       tick({ moveY: 1 });
       tick({ spinHeld: true }); tick({});

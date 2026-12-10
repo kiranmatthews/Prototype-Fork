@@ -207,11 +207,26 @@ export class PlayableSkateMotion {
   private trickHandover: TrickHandover | null = null;
   private iceBlend = 0;
   private iceFootError = 0;
+  private standDismountActive = false;
   private stop: (() => void) | null = null;
   /** Park-specific contacts run on the final posed rig, before interpolation captures it. */
   groundPose?: (dt:number, riding:boolean, phase:Phase) => void;
+  /** Park-specific on-board Wallkick overlay running in air right after PlayableSkateMotion. */
+  wallPlantPose?: (dt:number) => void;
+  /** While true, groundPose owns the full-body park stop/stand/step-on/brake clip,
+   * so PlayableSkateMotion stays cleanly in Ride Idle underneath instead of starting
+   * a conflicting push-enter cycle on top of Jump on Board or Slow Stop. */
+  holdRidePose?: () => boolean;
   /** True while park stop/step-on footwork owns the push and rest stance. */
   groundPoseOwnsPush?: () => boolean;
+  /** Optional grounded Stand Idle -> put-away handler so stopped dismounts flow out of Stand Idle
+   * without disturbing Stand Idle itself or Jump on Board. */
+  standDismount?: {
+    canBegin(): boolean;
+    begin(): boolean;
+    cancel(): void;
+    step(dt: number): {active: boolean; boardVisible: boolean; boardAlpha: number; triggerInk: boolean};
+  };
   // These observations are private in the full game and intentionally exposed
   // only to this opt-in local study, as in jump-browser-review.ts.
   private readonly p: any;
@@ -270,8 +285,8 @@ export class PlayableSkateMotion {
       const previousBasePose = this.lastBasePose;
       this.update(context);
       this.lastBasePose = this.lastPose;
-      const groundActive = this.enabled && this.nativeOwner===null &&
-        this.p.freeSkate && this.p.grounded && this.phase!=='dismount';
+      const groundActive = this.enabled && this.nativeOwner === null &&
+        this.p.freeSkate && this.p.grounded && this.phase !== 'dismount';
       if (this.groundPose) {
         if (groundActive && this.lastPose && this.lastPose !== previousPose) {
           const synced = this.capture();
@@ -293,6 +308,27 @@ export class PlayableSkateMotion {
           });
         } else {
           this.groundPose(context.deltaSeconds, false, this.phase);
+        }
+      }
+      if (this.enabled && this.nativeOwner === null && this.p.freeSkate && !this.p.grounded) {
+        this.wallPlantPose?.(context.deltaSeconds);
+      } else {
+        this.wallPlantPose?.(-1);
+      }
+      if (this.standDismountActive && this.standDismount) {
+        const step = this.standDismount.step(context.deltaSeconds);
+        this.retarget.board.visible = step.boardVisible;
+        this.opacity(step.boardAlpha);
+        if (step.triggerInk && !this.dismountInkStarted) {
+          this.boardScribble.start(false, .22, 3);
+          this.dismountInkStarted = true;
+        }
+        if (!step.active) {
+          this.standDismountActive = false;
+          this.phase = 'foot';
+          this.sourceName = '';
+          this.retarget.board.visible = false;
+          this.opacity(1);
         }
       }
       if(context.deltaSeconds>1e-6){
@@ -362,7 +398,7 @@ export class PlayableSkateMotion {
    * ground between fixed ticks. Re-solve only the displayed prop/contacts;
    * Player.restoreRenderPose restores the authoritative fixed pose afterward. */
   constrainRenderPose(): void {
-    if(!this.active||!this.p.grounded||!['mount','dismount'].includes(this.phase))return;
+    if(!this.active||!this.p.grounded||!['mount','dismount'].includes(this.phase)||this.standDismountActive)return;
     this.boardSupport.setFromNormalAndCoplanarPoint(this.p.groundHit?.normal??new THREE.Vector3(0,1,0),this.p.pos);
     if(boardGroundClearance(this.retarget.board,this.boardSupport)<.002)this.fitEquipmentGround();
   }
@@ -447,7 +483,7 @@ export class PlayableSkateMotion {
     this.lastPose = this.previousPose = this.lastBasePose = this.previousBasePose = this.fromPose = this.fromPreviousPose = this.handover = this.trickHandover = null; this.fade = 1;
     this.poseYaw=null;this.across=0;
     this.transitionAge=0;
-    this.wasMounted = false; this.wasGrounded = true; this.opacity(1);
+    this.wasMounted = false; this.wasGrounded = true; this.standDismountActive = false; this.standDismount?.cancel(); this.opacity(1);
   }
   private capture(): Pose {return this.nodes.map(n => ({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()}));}
   private blend(from: Pose, weight: number): void {
@@ -837,6 +873,7 @@ export class PlayableSkateMotion {
       // Do not even clear/reapply proportions under a different pose owner.
       // Clear outgoing source poses immediately; recovery blends from the
       // current native pose without inventing a mount, pickup or ink event.
+      if(this.standDismountActive){this.standDismountActive=false;this.standDismount?.cancel();}
       this.phase='foot';this.sourceName='';this.clip=null;this.time=0;this.fade=1;
       this.fromPose=this.fromPreviousPose=null;
       // Whatever ground he comes back to, he comes back lying on it: the lie
@@ -890,6 +927,32 @@ export class PlayableSkateMotion {
     }
     if(!this.enabled && this.phase==='foot' && this.fade>=1) {
       this.wasMounted=mounted;this.wasGrounded=p.grounded;this.lastPose=null;this.poseYaw=null;this.across=0;return;
+    }
+    // Grounded Stand Idle -> put-away runs directly in post-appearance space via
+    // standDismount, preserving Player's live native on-foot idle/run pose underneath.
+    if(this.standDismountActive){
+      const abort=!this.enabled || mounted || !p.grounded;
+      if(!abort){
+        this.wasMounted=mounted;this.wasGrounded=p.grounded;
+        this.idleClock+=dt;this.time+=dt;
+        return;
+      }
+      this.standDismountActive=false;
+      this.standDismount?.cancel();
+      this.phase='foot';this.sourceName='';this.clip=null;this.time=0;this.fade=1;
+      this.fromPose=this.fromPreviousPose=null;
+    }
+    const enteringStandDismount = this.enabled && !mounted && this.wasMounted && p.grounded &&
+      p.walkVelocity.length() <= 2 && Boolean(this.standDismount?.canBegin());
+    if (enteringStandDismount && this.standDismount!.begin()) {
+      this.wasMounted = mounted; this.wasGrounded = p.grounded;
+      this.idleClock += dt; this.time = 0; this.fade = 1;
+      this.phase = 'dismount'; this.sourceName = 'STAND_IDLE_PUT_AWAY'; this.clip = null;
+      this.fromPose = this.fromPreviousPose = null;
+      this.dismountInkStarted = false;
+      this.standDismountActive = true;
+      this.visits.set('dismount', (this.visits.get('dismount') ?? 0) + 1);
+      return;
     }
     // Crossfades store animation-space transforms. Capturing the persistent
     // Character Lab offsets here would apply the neck/hip offsets twice at
@@ -947,12 +1010,17 @@ export class PlayableSkateMotion {
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
       if (!input.jumpHeld) this.mountHold = false;
+      const parkHeld = Boolean(this.holdRidePose?.()) || parkFootworkOwnsPush;
       const charge = !parkFootworkOwnsPush && input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
-      const pushing = !parkFootworkOwnsPush && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
+      const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
       // to the other is not a cut, so nothing is faded.
-      if (charge && this.phase !== 'charge') {
+      if (parkHeld && this.phase !== 'ride') {
+        const wasCharge = this.phase === 'charge';
+        this.ride();
+        if (wasCharge) {this.fromPose = null; this.fade = 1;}
+      } else if (charge && !parkHeld && this.phase !== 'charge') {
         const riding = this.phase === 'ride';
         this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
         if (riding) {this.fromPose = null; this.fade = 1;}

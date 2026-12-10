@@ -36,7 +36,7 @@ assert.deepEqual(
   authoredBoard.settings,
   "shipped defaults must exactly match the approved Board Lab JSON",
 );
-assert.equal(defaults.overallScale, 1);
+assert.equal(defaults.overallScale, 0.74);
 assert.equal(defaults.artworkScaleX, 1.37);
 assert.equal(defaults.artworkScaleY, 1.37);
 assert.equal("artworkScale" in defaults, false);
@@ -85,7 +85,7 @@ assert.equal(migrated.frontTruckRotationXDegrees, 90);
 assert.equal(migrated.rearTruckRotationXDegrees, 90);
 assert.equal(migrated.frontTruckRotationYDegrees, 0);
 assert.equal(migrated.rearTruckRotationYDegrees, 0);
-assert.equal(migrated.overallScale, 1);
+assert.equal(migrated.overallScale, 0.74);
 assert.equal(migrated.artworkScaleX, 1.37);
 assert.equal(migrated.artworkScaleY, 1.37);
 const legacyArtwork = settingsApi.clampSkateboardSettings({
@@ -148,7 +148,7 @@ const modelApi = compileCommonJs(modelSource, (specifier) => {
 });
 
 const geometry = modelApi.buildSkateboardDeckGeometry(defaults);
-assert.equal(modelApi.SKATEBOARD_GRIP_TOP, 0.234);
+assert.equal(modelApi.SKATEBOARD_GRIP_TOP, 0.234 * 0.74);
 assert.deepEqual(
   modelApi.skateboardArtworkUvTransform(
     defaults.artworkScaleX,
@@ -398,7 +398,7 @@ assert.match(
 assert.doesNotMatch(modelSource, /texture\.source = loaded\.source/);
 
 const expectedAssets = new Map([
-  ["public/skateboard/surf-cruiser-board.json", "9767e03ba2fd951e46924477cd762ee3565ff3ac563b586fdd20c170fefaa040"],
+  ["public/skateboard/surf-cruiser-board.json", "ebe8f386af73ee9fcca80f2db29776bf9163afeac17bc42232a7ad9ef557af7e"],
   ["public/skateboard/skateboard-truck.glb", "20d30d6fb2f594549db6ff219bfa8d925540c8dcdbd912f1116bef8e194b05c7"],
   ["public/skateboard/skateboard-truck.webp", "eb263b1250367575f5666838e8c30253e5344492d0ec1e474ef5829cd631a905"],
   ["public/skateboard/surf-cruiser-orange-sun.webp", "d24e9e704a626fdb7b3e4d26fd35dc9d5760de728c9e8d2e17843cea64ba9ff9"],

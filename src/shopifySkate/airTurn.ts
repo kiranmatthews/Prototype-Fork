@@ -366,12 +366,34 @@ export class AirTurn {
     this.airTime += dt;
     this.refreshProjection(dt);
 
+    const releasing = input.jumpPressed || input.jumpReleased;
+    const spinPressed = !releasing && Math.abs(input.moveX) > SPIN &&
+      (p.sideOnSpinLatch === 0 || Math.sign(input.moveX) !== p.sideOnSpinLatch);
+    const spinning = p.grabSpinAngle !== 0 || spinPressed;
+
     const flying = this.spine.heading !== null;
-    if (this.spine.steering && (this.stage === 'none' || this.stage === 'done')) this.comeBack('travel');
+    if (this.spine.steering && !spinning && (this.stage === 'none' || this.stage === 'done')) this.comeBack('travel');
     if (this.stage === 'done') {
       if ('airTurnLead' in p) p.airTurnLead = 0;
       return;
     }
+
+    // If the player takes manual rotation control mid-vert-air (outside a spine transfer),
+    // fold any partial AirTurn rotation seamlessly into `grabSpinAngle` (0.0° visual pop)
+    // and hand full rotation + miss/bail judgment straight to Player like the full game.
+    if (spinning && !this.spine.steering && (this.stage === 'turning' || this.stage === 'returning')) {
+      const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z;
+      const baseYaw = this.squareLaunch
+        ? (this.flipped ? this.target : this.start)
+        : (Math.hypot(vx, vz) > 1.5 * dt ? wrap(Math.atan2(vx, vz) - Math.PI) : this.target);
+      const carry = wrap(p.visualYaw - baseYaw);
+      p.visualYaw = baseYaw;
+      p.grabSpinAngle += carry;
+      this.stage = 'done';
+      if ('airTurnLead' in p) p.airTurnLead = 0;
+      return;
+    }
+
     if (this.stage === 'returning') {
       if (this.aim === 'travel' && !flying) this.stage = this.began ? 'turning' : 'done';
       else {
@@ -385,8 +407,6 @@ export class AirTurn {
       }
     }
 
-    const releasing = input.jumpPressed || input.jumpReleased;
-    const spinning = p.grabSpinAngle !== 0 || !releasing && Math.abs(input.moveX) > SPIN && !p.sideOnSpinLatch;
     if (this.stage === 'turning') {
       if (flying) {
         this.comeBack('travel');
@@ -394,7 +414,7 @@ export class AirTurn {
         if ('airTurnLead' in p) p.airTurnLead = THREE.MathUtils.clamp(this.turnRate / FASTEST, -1, 1);
         return;
       }
-      if (!spinning && (p.specialGrab || p.flipT > 0)) {
+      if (p.specialGrab || p.flipT > 0) {
         const back = Math.abs(wrap(this.start - p.visualYaw));
         if (back <= FASTEST * Math.max(0, this.timeToLand() - FINISH_BEFORE)) {
           this.comeBack('start');
@@ -434,23 +454,16 @@ export class AirTurn {
       this.count++;
     }
 
-    // Track user spins on top of the graceful turnaround so the sum always lands clean.
-    const odd = this.squareLaunch && Math.abs(Math.round(p.grabSpinAngle / Math.PI)) % 2 === 1;
+    // Unspun graceful vert turnaround toward the predicted landing heading.
+    const raw = wrap(this.target - p.visualYaw);
     let left: number, way: number;
-    if (odd) {
-      const d = wrap(this.start - p.visualYaw);
-      left = Math.abs(d);
-      way = Math.sign(d) || this.sign;
+    if (this.squareLaunch) {
+      left = raw * this.sign;
+      if (left < 0) left += Math.PI * 2;
+      way = this.sign;
     } else {
-      const raw = wrap(this.target - p.visualYaw);
-      if (this.squareLaunch) {
-        left = raw * this.sign;
-        if (left < 0) left += Math.PI * 2;
-        way = this.sign;
-      } else {
-        left = Math.abs(raw);
-        way = Math.sign(raw) || this.sign;
-      }
+      left = Math.abs(raw);
+      way = Math.sign(raw) || this.sign;
     }
     if (left < DONE || left > Math.PI * 2 - DONE) {
       this.hold(p.visualYaw, dt);
@@ -461,23 +474,18 @@ export class AirTurn {
 
     const timeLeft = Math.max(this.timeToLand() - FINISH_BEFORE, .05);
     const maxRate = this.startDelta > FASTEST * Math.max(this.turnTotal, .1) ? HURRIED : FASTEST;
-    let step: number;
-    if (!odd && !spinning) {
-      // Shopify-style smooth ease-in/out through the air arc (gentle out of takeoff,
-      // smooth flow through apex, finishing cleanly 0.15 s before touchdown).
-      const total = Math.max(this.airTime + timeLeft, .15);
-      const pNow = Math.min(1, this.airTime / total);
-      const pNext = Math.min(1, (this.airTime + dt) / total);
-      const easedTarget = this.startDelta * shopifyEaseTurn(pNext, .45);
-      const easedDelta = Math.max(0, easedTarget - this.turned);
-      const steady = left * Math.min(1, dt / timeLeft);
-      // Blend toward steady catch-up near landing so we always finish flush on time.
-      const blend = smoothS((pNow - .55) / .35);
-      step = Math.min(left, Math.min(maxRate * dt, easedDelta * (1 - blend) + steady * blend));
-      if (step < steady * .45) step = Math.min(left, Math.min(maxRate * dt, steady));
-    } else {
-      step = Math.min(left, left * Math.min(1, dt / timeLeft), maxRate * dt);
-    }
+    // Shopify-style smooth ease-in/out through the air arc (gentle out of takeoff,
+    // smooth flow through apex, finishing cleanly 0.15 s before touchdown).
+    const total = Math.max(this.airTime + timeLeft, .15);
+    const pNow = Math.min(1, this.airTime / total);
+    const pNext = Math.min(1, (this.airTime + dt) / total);
+    const easedTarget = this.startDelta * shopifyEaseTurn(pNext, .45);
+    const easedDelta = Math.max(0, easedTarget - this.turned);
+    const steady = left * Math.min(1, dt / timeLeft);
+    // Blend toward steady catch-up near landing so we always finish flush on time.
+    const blend = smoothS((pNow - .55) / .35);
+    let step = Math.min(left, Math.min(maxRate * dt, easedDelta * (1 - blend) + steady * blend));
+    if (step < steady * .45) step = Math.min(left, Math.min(maxRate * dt, steady));
 
     this.turned = Math.max(0, this.turned + (way === this.sign ? step : -step));
     this.hold(p.visualYaw + way * step, dt);

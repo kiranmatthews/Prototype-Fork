@@ -340,8 +340,10 @@ export interface VertRunStart {
   /** The hands fit, but there is no landing strip for the running vault. */
   gripOnly?: boolean;
   /** Clambering up a block, box or platform: adapt landing depth to the real top,
-   * and use the snappy step-up/low-clamber motion for low-to-waist boxes. */
-  boxClamber?: { landingS: number; low: boolean };
+   * and use the snappy step-up/low-clamber motion for low-to-waist boxes. Optional
+   * `landingY` supports clambering over a thin crest (planter wall, bench back)
+   * directly onto a lower standable floor behind it without popping. */
+  boxClamber?: { landingS: number; low: boolean; landingY?: number };
   /**
    * He did not run up it: he met the face in the air (a jump at the wall, a
    * drop from its lip) with the lip out of his reach. There is no leap in it.
@@ -404,8 +406,13 @@ export class VertRunPlan {
   readonly outcome: VertRunOutcome;
   /** True when this climb uses the dedicated low-to-waist box clamber motion. */
   readonly boxLow: boolean;
+  /** True when the height is low enough (<= 0.92 m) to step straight up inside
+   * the regular `player.run` cycle as an extended running stride. */
+  readonly boxStep: boolean;
   /** How far past the lip the climb lands his feet (m). */
   private readonly endOffset: number;
+  /** Pelvis height above feet used by `boxLow` / `boxStep` to match live run height. */
+  private stepStandH: number = VERT_RUN_UP.hipStand;
   /** Seconds the whole of it takes (for a grab: until the hands have the lip). */
   duration = 0;
   /** Where the controller point ends: on the deck, in the hang, or on the flat he fell back to. */
@@ -438,14 +445,24 @@ export class VertRunPlan {
     const outcome = start.fromAir ? 'miss' : vertRunOutcome(W.rise, start.ledge !== false);
     this.outcome = start.gripOnly && outcome === 'climb' ? 'grab' : outcome;
     this.boxLow = this.outcome === 'climb' && start.boxClamber?.low === true;
-    this.endOffset = start.boxClamber ? clamp(start.boxClamber.landingS, 0.46, 0.98) : 0.98;
+    this.boxStep = this.boxLow && W.rise <= 0.92;
+    this.endOffset = start.boxClamber
+      ? clamp(start.boxClamber.landingS, 0.36, 0.98)
+      : W.deck > 0 && W.deck < 0.98
+        ? clamp(W.deck, 0.34, 0.98)
+        : 0.98;
+    const endY = start.boxClamber?.landingY !== undefined
+      ? Math.min(W.lipY, start.boxClamber.landingY)
+      : W.lipY;
     this.startClear = start.hipY < W.lipY ? W.faceAt(start.hipY) - start.hipS : Infinity;
     // Where he stands on the wall for it: as high as the run has him, or as high as it would have had him.
     this.stand = Math.max(start.hipY, W.runOutY + A.stanceHips);
     // He arrives going far faster than a body can be read at. What carries into the move is a
-    // stride's worth: enough that the first frames go on the way he was going, not enough to
-    // throw him past where the move wants him and back.
-    const speed = Math.hypot(start.velS, start.velY), keep = speed > 3.4 ? 3.4 / speed : 1;
+    // stride's worth: low extended steps preserve running speed so they flow right through
+    // the regular run cycle without braking at the lip.
+    const lowFactor = this.boxLow ? clamp((Math.max(0.25, W.lipY - W.footY) - 0.50) / 0.62, 0, 1) : 1;
+    const maxCarry = this.boxStep ? 6.6 : this.boxLow ? lerp(5.4, 3.8, lowFactor) : 3.4;
+    const speed = Math.hypot(start.velS, start.velY), keep = speed > maxCarry ? maxCarry / speed : 1;
     const v0s = start.velS * keep, v0y = start.velY * keep;
     const first: Key = { t: 0, s: start.hipS, y: start.hipY, vs: v0s, vy: v0y };
     if (start.fromAir) {
@@ -457,28 +474,39 @@ export class VertRunPlan {
     }
     if (this.outcome === 'climb') {
       if (this.boxLow) {
-        // Low-to-waist box clamber: snappy step-up straight onto the top without
-        // an overhead press dip. Lands at the real measured clear top depth.
+        // Low-to-waist step-up: one continuous, fluid forward-and-up pelvis arc that
+        // flows straight through the regular run stride on low heights (boxStep) and
+        // scales smoothly up to a waist-high clamber above 0.92 m.
         const rise = Math.max(0.25, W.lipY - W.footY);
         const endOffset = this.endOffset;
-        const stepS = W.lipS + Math.min(0.32, endOffset * 0.55);
-        const t1 = clamp(0.10 + rise * 0.075, 0.11, 0.18);
-        const t2 = t1 + clamp(0.13 + rise * 0.085, 0.14, 0.22);
-        const T = t2 + 0.14;
-        const y1 = Math.max(start.hipY + 0.04, W.lipY + 0.46);
-        const s1 = Math.max(start.hipS + 0.06, W.lipS - 0.22);
-        const y2 = W.lipY + A.hipStand - 0.08;
-        const exitSpeed = A.climbExitSpeed * Math.min(1, endOffset / 0.85);
+        const travelS = Math.max(0.55, W.lipS + endOffset - start.hipS);
+        const T = this.boxStep
+          ? clamp(0.26 + rise * 0.12 + travelS * 0.06, 0.34, 0.45)
+          : clamp(0.32 + rise * 0.12 + travelS * 0.08, 0.40, 0.56);
+        const t1 = T * 0.35;
+        const t2 = T * 0.70;
+        // Preserve BoneMan's real live running pelvis height on `boxStep` so there
+        // is zero crouch dip or exit pop when stepping straight through `player.run`.
+        const standH = this.boxStep ? clamp(start.hipY - W.footY, A.hipStand, 1.24) : A.hipStand;
+        this.stepStandH = standH;
+        const targetEndY = endY + standH;
+        const s1 = lerp(start.hipS, W.lipS + endOffset, 0.36);
+        const y1 = Math.max(start.hipY + 0.02, lerp(start.hipY, targetEndY, 0.40));
+        const s2 = lerp(start.hipS, W.lipS + endOffset, 0.72);
+        const y2 = lerp(W.lipY, endY, 0.45) + standH - (this.boxStep ? 0.015 : lerp(0.02, 0.05, lowFactor));
+        const baseExit = this.boxStep ? Math.max(5.2, Math.min(6.4, v0s)) : lerp(4.8, A.climbExitSpeed, lowFactor);
+        const exitSpeed = baseExit * clamp(endOffset / 0.72, 0.58, 1);
         const k1: Key = { t: t1, s: s1, y: y1, vs: 0, vy: 0 };
-        const k2: Key = { t: t2, s: stepS, y: y2, vs: 0, vy: 0 };
-        const k3: Key = { t: T, s: W.lipS + endOffset, y: W.lipY + A.hipStand, vs: exitSpeed, vy: 0 };
-        k1.vs = 0.45 * (k2.s - first.s) / t2;
-        k1.vy = 0.85 * (k2.y - first.y) / t2;
-        k2.vs = Math.max(0.9, 2 * (k3.s - k2.s) / (T - t2) - k3.vs);
+        const k2: Key = { t: t2, s: s2, y: y2, vs: 0, vy: 0 };
+        const k3: Key = { t: T, s: W.lipS + endOffset, y: targetEndY, vs: exitSpeed, vy: 0 };
+        // Smooth continuous tangents through k1 and k2 with steady forward stride speed.
+        k1.vs = Math.max(1.2, (k2.s - first.s) / t2);
+        k1.vy = (k2.y - first.y) / t2;
+        k2.vs = Math.max(1.2, (k3.s - k1.s) / (T - t1));
         k2.vy = 0.55 * (k3.y - k1.y) / (T - t1);
         this.keys.push(first, k1, k2, k3);
         this.handsAt = t1; this.overAt = t2;
-        this.duration = T; this.endS = k3.s; this.endY = W.lipY;
+        this.duration = T; this.endS = k3.s; this.endY = endY;
         return;
       }
       // Hands on the coping. Under a high lip that is a pull-up's worth below it; he has run up a
@@ -493,14 +521,14 @@ export class VertRunPlan {
       const k2: Key = { t: t2, s: W.lipS + Math.min(0.12, this.endOffset * 0.2), y: overY, vs: 0, vy: 0 };
       // stood up and running
       const exitSpeed = A.climbExitSpeed * Math.min(1, this.endOffset / 0.90);
-      const k3: Key = { t: T, s: W.lipS + this.endOffset, y: W.lipY + A.hipStand, vs: exitSpeed, vy: 0 };
+      const k3: Key = { t: T, s: W.lipS + this.endOffset, y: endY + A.hipStand, vs: exitSpeed, vy: 0 };
       k1.vs = 0.25 * (k2.s - first.s) / t2; k1.vy = 0.9 * (k2.y - first.y) / t2;
       // He comes over the edge already going the way he will run: one even gathering of speed
       // from there to the stride, never a pause on the deck.
       k2.vs = Math.max(1.2, 2 * (k3.s - k2.s) / (T - t2) - k3.vs); k2.vy = 0.55 * (k3.y - k1.y) / (T - t1);
       this.keys.push(first, k1, k2, k3);
       this.handsAt = t1; this.overAt = t2;
-      this.duration = T; this.endS = k3.s; this.endY = W.lipY;
+      this.duration = T; this.endS = k3.s; this.endY = endY;
       return;
     }
     // A leap. A beat to load his legs against the wall, then up: thrown from the load at one
@@ -602,32 +630,36 @@ export class VertRunPlan {
     if (this.outcome === 'climb') {
       const T = this.duration, C = A.climb;
       if (this.boxLow) {
-        const p = t <= this.handsAt ? 0.30 * t / this.handsAt
-          : t <= this.overAt ? lerp(0.30, 0.68, (t - this.handsAt) / (this.overAt - this.handsAt))
-          : lerp(0.68, 1, (t - this.overAt) / (T - this.overAt));
+        // Uniform smooth progress through the extended step-up (zero velocity kink at beats).
+        const p = clamp(t / Math.max(1e-6, T));
         along(this.keys, t, h);
-        this.clear(h, this.easeIn(0.22, t));
+        this.clear(h, this.easeIn(0.18, t));
         out.progress = p;
-        out.beat = p < 0.26 ? 'step' : p < 0.68 ? 'press' : 'over';
-        // Trailing foot drives off the floor, then lands on the top at the end of the step-up.
-        const trailTop = { s: W.lipS + this.endOffset, y: W.lipY };
-        out.feet[1] = p >= 0.68
-          ? { weight: smooth((p - 0.68) / 0.10) * reach(trailTop), s: trailTop.s, y: trailTop.y }
-          : { weight: reach(foot) * (1 - smooth((p - 0.22) / 0.10)), s: foot.s, y: foot.y };
-        // Leading foot plants directly onto the top edge and drives the hips up.
-        const leadTop = { s: W.lipS + Math.min(0.34, this.endOffset * 0.58), y: W.lipY };
-        const leadOn = smooth((p - 0.20) / 0.09) * (1 - smooth((p - 0.78) / 0.12));
-        out.feet[0] = { weight: leadOn * reach(leadTop), s: leadTop.s, y: leadTop.y };
-        // Waist-high boxes (0.56..1.05 m) get a brief low stabilizing palm touch on the real edge;
-        // lower curbs/boxes keep both hands free and natural.
-        const brace = smooth((W.rise - 0.54) / 0.28);
-        const touch = brace * smooth((p - 0.16) / 0.10) * (1 - smooth((p - 0.42) / 0.10));
-        out.hands = { weight: touch, s: grip.s, y: grip.y };
-        out.secondHand = touch * 0.55;
-        out.look = smooth(p / 0.08) * (1 - smooth((p - 0.34) / 0.14));
+        out.beat = p < 0.34 ? 'step' : p < 0.72 ? 'press' : 'over';
+        // Trailing foot drives smoothly off the floor, then swings through and lands on top.
+        // In run-cycle step-up mode (`boxStep`), keep IK slightly softer so the live run
+        // stride keeps its natural spring while clearly planting each foot on the step.
+        const ikGain = this.boxStep ? 0.85 : 1;
+        const trailTop = { s: W.lipS + this.endOffset, y: this.endY };
+        out.feet[1] = p >= 0.58
+          ? { weight: smooth((p - 0.58) / 0.28) * reach(trailTop) * ikGain, s: trailTop.s, y: trailTop.y }
+          : { weight: reach(foot) * (1 - smooth((p - 0.12) / 0.24)) * ikGain, s: foot.s, y: foot.y };
+        // Leading foot plants gently onto the top edge and smoothly drives the hips up.
+        const leadTop = { s: W.lipS + Math.min(0.28, this.endOffset * 0.54), y: this.endY < W.lipY - 0.1 ? this.endY : W.lipY };
+        const leadOn = smooth((p - 0.18) / 0.22) * (1 - smooth((p - 0.66) / 0.26));
+        out.feet[0] = { weight: leadOn * reach(leadTop) * ikGain, s: leadTop.s, y: leadTop.y };
+        // Low extended steps (`boxStep`, <= 0.92 m) stay in the regular run cycle with
+        // completely free swinging arms; taller waist-high edges get a light brush.
+        const brace = this.boxStep ? 0 : smooth((W.rise - 0.90) / 0.22);
+        const touch = brace * smooth((p - 0.20) / 0.18) * (1 - smooth((p - 0.48) / 0.20));
+        out.hands = { weight: touch * 0.68, s: grip.s, y: grip.y };
+        out.secondHand = touch * 0.20;
+        out.look = (this.boxStep ? 0.22 : 1) * smooth(p / 0.16) * (1 - smooth((p - 0.36) / 0.24));
         const from = W.at(this.start.len);
-        out.posY = lerp(from.y, this.endY, smooth(p / 0.52));
-        out.posS = lerp(from.s, this.endS, smooth((p - 0.18) / 0.82));
+        out.posY = this.endY < W.lipY - 0.05
+          ? (p < 0.56 ? lerp(from.y, W.lipY, smooth(p / 0.56)) : lerp(W.lipY, this.endY, smooth((p - 0.56) / 0.44)))
+          : clamp(h.y - this.stepStandH, Math.min(from.y, this.endY), Math.max(from.y, this.endY));
+        out.posS = lerp(from.s, this.endS, smooth(p));
       } else {
         // The clip is authored to the plan's own moments, wherever a higher or a lower lip puts them in time.
         const p = t <= this.handsAt ? C.hands * t / this.handsAt
@@ -642,7 +674,7 @@ export class VertRunPlan {
         const planted = smooth(p / 0.06) * reach(lead) * (1 - smooth((p - 0.34) / 0.08));
         // (on the deck it holds for as long as his leg reaches it, like every other planted foot: he steps off it, it is not let go of)
         // (a long step over the edge: scaled to the available landing strip when clambering narrower ledges)
-        const onDeck = { s: W.lipS + Math.min(0.80, this.endOffset * 0.82), y: W.lipY };
+        const onDeck = { s: W.lipS + Math.min(0.80, this.endOffset * 0.82), y: this.endY };
         const landed = smooth((p - 0.63) / 0.07) * reach(onDeck);
         out.feet[0] = p >= 0.63 ? { weight: landed, s: onDeck.s, y: onDeck.y } : { weight: planted, s: lead.s, y: lead.y };
         // The hands come up outside the edge and down onto the coping, never through its corner; one, then the other.
@@ -658,7 +690,9 @@ export class VertRunPlan {
         out.look = smooth(p / 0.06) * (1 - smooth((p - 0.30) / 0.14));
         // The controller point goes up the face first and over the lip after, rounding the corner.
         const from = W.at(this.start.len);
-        out.posY = lerp(from.y, this.endY, smooth(p / 0.60));
+        out.posY = this.endY < W.lipY - 0.05
+          ? (p < 0.58 ? lerp(from.y, W.lipY, smooth(p / 0.58)) : lerp(W.lipY, this.endY, smooth((p - 0.58) / 0.42)))
+          : lerp(from.y, this.endY, smooth(p / 0.60));
         out.posS = lerp(from.s, this.endS, smooth((p - 0.32) / 0.68));
       }
     } else if (this.leapSeconds > 0 && t <= this.leapSeconds) {
@@ -716,6 +750,7 @@ export class VertRunPlan {
    */
   private clear(h: { s: number; y: number }, out: number): void {
     const W = this.wall, near = Math.min(out, 0.16);
+    if (h.s > W.lipS + 0.12) return; // already past the lip descending onto a lower landing
     if (h.y < W.lipY) h.s = Math.min(h.s, W.faceAt(h.y) - lerp(out, near, smooth((h.y - (W.lipY - 0.35)) / 0.35)));
     else if (h.y < W.lipY + 0.3) h.s = Math.min(h.s, W.lipS - near + 2.2 * smooth((h.y - W.lipY) / 0.3));
   }

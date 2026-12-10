@@ -100,7 +100,12 @@ export class ShopifyRenderProxy {
       for(let i=0;i<position.count;i++){const y=position.getY(i);bottom=Math.min(bottom,y);top=Math.max(top,y);}
       const bytes=new Uint8Array(position.count*4);
       for(let i=0;i<position.count;i++){
-        const loose=THREE.MathUtils.smoothstep((top-position.getY(i))/(top-bottom||1),.22,.94);
+        const frac=(top-position.getY(i))/(top-bottom||1);
+        // Heavy denim shorts stay almost still (only a faint whisper on the bottom cuff);
+        // the tank top flows freely below the pinned shoulders/neck straps.
+        const loose=tank
+          ? THREE.MathUtils.smoothstep(frac,.22,.94)
+          : THREE.MathUtils.smoothstep(frac,.68,.98)*.12;
         let fabric=1;
         if(tank){
           const red=colour?.getX(i)??0,other=colour?Math.max(colour.getY(i),colour.getZ(i)):0;
@@ -190,9 +195,12 @@ export class ShopifyRenderProxy {
       target.castShadow=!source.userData.noShadow;target.receiveShadow=false;
       if(cloth){
         target.userData.clothWind=wind;
+        // Larger, broader cloth ripples (~1.4x wave size) and slight tank fullness.
+        target.userData.clothRippleFreq=1/1.4;
         // The outfit shader displaces in model units. This garment is smaller
         // in the park's world than its authoring mesh.
-        target.userData.clothMetres=1/(this.scale*Math.hypot(source.matrixWorld.elements[0],source.matrixWorld.elements[1],source.matrixWorld.elements[2])||1);
+        const amp=tank?.85:1;
+        target.userData.clothMetres=amp/(this.scale*Math.hypot(source.matrixWorld.elements[0],source.matrixWorld.elements[1],source.matrixWorld.elements[2])||1);
         this.windMeshes++;
       }
       if(mesh.morphTargetInfluences){target.morphTargetInfluences=mesh.morphTargetInfluences;target.morphTargetDictionary=mesh.morphTargetDictionary;}

@@ -1204,7 +1204,9 @@ export class SkateAnimation {
         this.spineBefore??=this.spine.quaternion.clone();
         this.waistBefore??=this.waist.quaternion.clone();
         const waistPitch=kiteIndy?.45:tweak?tweak.waistPitch:mute?1.40:endGrab?.30:1.82;
-        const hinge=this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(endGrab||tweak?waistPitch:waistPitch+(ST.waist-waistPitch)*ball,tweak?tweak.waistTwist*p.stance:0,endGrab?(parity*endDirection<0?1.185:1.38)*p.stance*parity*endDirection:(kiteIndy?-.32:tweak?tweak.waistBank:mute?.62:-.58)*p.stance,'ZXY')));
+        const ballWaist=mute?ST.waist:Math.min(waistPitch,ST.waist+Math.max(0,1-scale)*1.20);
+        const indyBank=-.58-Math.max(0,1-scale)*1.25*ball;
+        const hinge=this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(endGrab||tweak?waistPitch:waistPitch+(ballWaist-waistPitch)*ball,tweak?tweak.waistTwist*p.stance:0,endGrab?(parity*endDirection<0?1.185:1.38)*p.stance*parity*endDirection:(kiteIndy?-.32:tweak?tweak.waistBank:mute?.62:indyBank)*p.stance,'ZXY')));
         const spineFold=tweak?this.spineRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X,tweak.spinePitch)):mute?this.spineRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X,.22)):this.spineRest;
         this.spine.quaternion.slerp(spineFold,smooth(gw));
         this.waist.quaternion.slerp(hinge,grabFold);
@@ -1252,12 +1254,12 @@ export class SkateAnimation {
       if(waistGrab&&gw>.95&&this.waist){
         // A small waist adjustment absorbs the changing segment elasticity;
         // it cannot collapse the legs or turn into the old deep spine fold.
-        for(let attempt=0;attempt<3&&handError>.003;attempt++){
+        for(let attempt=0;attempt<(scale<.95?5:3)&&handError>.003;attempt++){
           const wristGoal=target.clone().sub(hand.socket.getWorldPosition(new THREE.Vector3())).add(hand.end.getWorldPosition(new THREE.Vector3()));
           const a=this.waist.parent!.worldToLocal(hand.root.getWorldPosition(new THREE.Vector3())).sub(this.waist.position).normalize();
           const b=this.waist.parent!.worldToLocal(wristGoal).sub(this.waist.position).normalize();
           const bend=new THREE.Quaternion().setFromUnitVectors(a,b),angle=new THREE.Quaternion().angleTo(bend);
-          this.waist.quaternion.premultiply(new THREE.Quaternion().slerp(bend,Math.min(1,.025/Math.max(.001,angle))));
+          this.waist.quaternion.premultiply(new THREE.Quaternion().slerp(bend,Math.min(1,(scale<.95?.035:.025)/Math.max(.001,angle))));
           handError=this.solve(hand,target,handQ,pole,1,192,this.body,true);
         }
       }
@@ -1285,11 +1287,12 @@ export class SkateAnimation {
         const mount=this.rotationOf(free.end).invert().multiply(this.rotationOf(free.socket));
         const y=direction.clone().negate(),x=y.clone().cross(this.up).normalize();
         const rotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y).normalize())).multiply(mount.invert());
-        const freeJoints=[free.root,free.mid,free.end],freeBase=method?freeJoints.map(joint=>joint.quaternion.clone()):null;
-        this.solve(free,shoulder.clone().addScaledVector(direction,length+.08),rotation,shoulder.clone().addScaledVector(toe,method?.35:-.4).addScaledVector(this.up,method?-.55:.2),method?1:smooth(gw),128,this.body,true);
-        // Fade Method's full arm chain; blending only its target can swing
-        // the elbow across the head as the arched torso releases.
-        if(freeBase)for(let i=0;i<freeJoints.length;i++)freeJoints[i].quaternion.slerpQuaternions(freeBase[i],freeJoints[i].quaternion.clone(),smooth(gw/.65));
+        const chainFade=method||(mute&&Boolean(transfer));
+        const freeJoints=[free.root,free.mid,free.end],freeBase=chainFade?freeJoints.map(joint=>joint.quaternion.clone()):null;
+        this.solve(free,shoulder.clone().addScaledVector(direction,length+.08),rotation,shoulder.clone().addScaledVector(toe,method?.35:-.4).addScaledVector(this.up,method?-.55:.2),chainFade?1:smooth(gw),128,this.body,true);
+        // Fade the full arm chain; blending only its target can swing
+        // the elbow across the head as the arched torso folds or releases.
+        if(freeBase)for(let i=0;i<freeJoints.length;i++)freeJoints[i].quaternion.slerpQuaternions(freeBase[i],freeJoints[i].quaternion.clone(),method?smooth(gw/.65):smooth(gw));
       }
       this.board.userData.skateGrab = { kind: grabKind, hand: hand.socket.name, target: target.toArray(), error: handError };
     } else delete this.board.userData.skateGrab;

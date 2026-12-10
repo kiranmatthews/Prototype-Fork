@@ -4,6 +4,7 @@ import {loadHost, skateWindow, type ShopifyHost} from './host';
 import type {BoneManRuntime} from './native';
 import {loadMotionData} from './motionData';
 import {quietBoardWhileAway} from './boardSound';
+import {syncChaseArmToFreeOrbit} from './camera';
 
 const controls=new SkateControls();
 let host:ShopifyHost|null=null,native:BoneManRuntime|null=null,loading=false,ready=false;
@@ -236,6 +237,7 @@ async function attach():Promise<void>{
     if (arm) arm.boneMan=native.armFraming;
     sampleControls();
     native.frame(controls.input, host!.frameAlpha());
+    syncChaseArmToFreeOrbit(sim.cam);
     return update(dt, native.cameraBody, native.cameraRotation);
   };
   sim.teleported=(...args:any[])=>{teleport(...args);native?.teleport(args[0]);};
@@ -300,7 +302,10 @@ function frame():void{
     void loadReplay(data,reopened);
   }
   // Shopify's sound system mounts with its scene, which can be after this.
-  if(ready&&!boardSound)boardSound=quietBoardWhileAway(()=>native?.active===true && !native.boarding);
+  if(ready&&!boardSound)boardSound=quietBoardWhileAway(
+    ()=>native?.active===true && !native.boarding,
+    ()=>native?.active===true ? native.brakeScraping : null,
+  );
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

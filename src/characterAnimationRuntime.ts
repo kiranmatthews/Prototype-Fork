@@ -193,8 +193,8 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   // it the hang takes the leap's last pose, and the run or the idle takes the others'.
   if (isVertRunClip(to)) return .06;
   if (isVertRunClip(from)) return to === 'player.hang' ? .10 : to === 'player.run' ? .10 : .16;
-  if (to === BOX_CLAMBER_CLIP_ID) return .06;
-  if (from === BOX_CLAMBER_CLIP_ID) return to === 'player.run' ? .08 : .11;
+  if (to === BOX_CLAMBER_CLIP_ID) return .14;
+  if (from === BOX_CLAMBER_CLIP_ID) return to === 'player.run' ? .16 : .18;
   // Over a bar: it is met in the run's own stride and left in it (the vault's first and last beats are
   // that stride), so both hand-overs are short; on the board it is left for the skate pose's crouch.
   if (to === RAIL_VAULT_CLIP_ID) return .07;

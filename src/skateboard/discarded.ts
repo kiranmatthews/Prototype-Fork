@@ -861,6 +861,7 @@ export class DiscardedBoards {
         }
         else {
             this.folded++;
+            const oldRadius = this.supportRadius(board, this.normal);
             const pivot = Number(board.root.userData.gripTop ?? 0.2);
             board.root.clear();
             for (let i = 0; i < 2; i++) {
@@ -874,9 +875,18 @@ export class DiscardedBoards {
             board.root.name = 'taco-board';
             board.bounds = this.localBounds(board.root);
             this.measureBody(board);
+            // Folding turns the flat deck into a tall V-shape and shifts its
+            // centre of mass: keep the folded hull on the outward side of the
+            // impact normal so an inverted fold never pokes through a thin wall.
+            const newRadius = this.supportRadius(board, this.normal);
+            if (newRadius > oldRadius) this.center.addScaledVector(this.normal, newRadius - oldRadius);
+            this.placeRoot(board);
             board.supported = false; board.contactTime = 0; board.airTime = 1;
             board.velocity.multiplyScalar(0.4);
-            board.velocity.y = Math.min(3, 1 + impact * 0.12);
+            const intoSurface = board.velocity.dot(this.normal);
+            if (intoSurface < 0) board.velocity.addScaledVector(this.normal, -intoSurface);
+            board.velocity.addScaledVector(this.normal, Math.min(2.5, 0.8 + impact * 0.10));
+            board.velocity.y = Math.max(board.velocity.y, Math.min(3, 1 + impact * 0.12));
             board.angular.multiplyScalar(0.4);
         }
     }

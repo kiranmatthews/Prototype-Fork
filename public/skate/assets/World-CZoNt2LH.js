@@ -25,6 +25,20 @@ import * as boneManThree from './three.core-BpIcZScr.js';
 import {On as boneManMenu, F as boneManInk} from './VirtualShadows-CWvR-76C.js';
 // Optional BoneMan integration: use this renderer's own toon material, sun,
 // outline MRT and cloth-wind node. The original game remains the default.
+let boneManClothPosition = null;
+function boneManClothNode() {
+  return boneManClothPosition || (boneManClothPosition = Ti(() => {
+    let e = Qi(Hh, 'float'), t = zpe.mul(xi(W(e), 1.5)), n = wi(e), r = Gi, i = Ni.normalize(),
+      a = H(V_ / Ipe).mul(Qi('clothRippleFreq', 'float')),
+      o = r.z.mul(n).add(r.y.mul(.5)).mul(a), s = r.x.mul(a),
+      c = V(W_.quick.add(o)).mul(.65).add(V(W_.quick2.add(o.mul(1.7)).add(s)).mul(.35)),
+      l = V(W_.lazy.add(o.mul(.5))).mul(.7).add(V(W_.lazy2.add(s.mul(.6)).add(1.3)).mul(.3)),
+      u = X(l, c, ka(W(e))), d = ka(i.z.mul(n).negate().mul(.5).add(.5)), f = u.mul(.5).add(.5),
+      p = i.mul(f.mul(jpe).mul(X(H(Mpe), H(1), d))), m = Y(0, 0, n.negate()).mul(Npe),
+      h = m.sub(i.mul(xi(ki(m, i), 0)));
+    return r.add(p.add(h).mul(t).mul(Qi('clothMetres', 'float')));
+  })());
+}
 export const boneManHost = {
   version: 1, fixedStep: bp, bodyOffset: oJ,
   frameAlpha: () => Sp.alpha,
@@ -72,7 +86,7 @@ export const boneManHost = {
     material.map = source.map || null; material.vertexColors = source.vertexColors === true;
     material.transparent = source.transparent; material.opacity = source.opacity;
     material.alphaTest = source.alphaTest; material.side = source.side;
-    material.positionNode = wind ? Gi.add(Q_().positionNode.sub(Gi).mul(Qi('clothMetres','float'))) : null;
+    material.positionNode = wind ? boneManClothNode() : null;
     material.setupPosition = X_; ln(material);
     return material;
   },

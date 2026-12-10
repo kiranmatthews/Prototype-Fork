@@ -2084,10 +2084,12 @@ export class Player {
   private parkRestTime = 0;
   private parkPushTime = -1;
   private parkSteerHold = 0;
+  private parkBraking = false;
   get parkBoardStanding(): boolean { return this.parkRestTime >= .5 && this.freeSkate && this.grounded && this.state === 'ride'; }
   get parkRidePose() {
     return {rest:this.parkRestTime, push:this.parkPushTime, steer:this.rawInput?.moveX??0,
-      forward:this.axisF, normal:this.groundHit?.normal??this.rideNormal, charge:this.chargePose, stance:this.stance};
+      forward:this.axisF, normal:this.groundHit?.normal??this.rideNormal, charge:this.chargePose, stance:this.stance,
+      braking:this.parkBraking && this.freeSkate && this.grounded && this.state==='ride'};
   }
   // Deliberate dismount (pull-back brake bled to walking pace): drop the
   // skate persistence THIS frame so the feet take the stick immediately.
@@ -2235,6 +2237,9 @@ export class Player {
   private readonly dropInSlip = new THREE.Vector3();
   private readonly dropInOffset = new THREE.Vector3();
   private readonly previousDropInOffset = new THREE.Vector3();
+  private stepRenderOffsetY = 0;
+  private previousStepRenderOffsetY = 0;
+  private teeterPushT = 0;
   private spinePoseElapsed = 0;
   private spinePoseDuration = 0;
   /** Seconds from the start of the transfer in the air to the landing it expects (its clock runs out just before). */
@@ -2319,7 +2324,7 @@ export class Player {
   // (nothing else steps the body) as the phase 'vert'. The wall plane is
   // (ox + dx·s, y, oz + dz·s).
   private vertRun: { plan: VertRunPlan; t: number; frame: VertRunFrame; beat: VertRunBeat | '';
-    ox: number; oz: number; dx: number; dz: number } | null = null;
+    ox: number; oz: number; dx: number; dz: number; leadRight?: boolean } | null = null;
   // The wall ahead, read once per approach.
   private vertRunScan: { wall: VertWall; ox: number; oz: number; dx: number; dz: number; ledge: boolean } | null = null;
   private vertRunCoolT = 0;
@@ -2446,6 +2451,33 @@ export class Player {
   /** Presentation only: how fully the camera should rise with the rider while a
    * wall-kick chain climbs. The ground-anchored rig would let a third kick leave the frame. */
   get wallPlantCameraLift(): number { return this.wallPlantLift; }
+  /** Opt-in: when true (Shopify Skate), on-board wallplants are driven by Shopify's
+   * full-body Wallkick motion template instead of the native palm-on-wall spider perch.
+   * On-foot wall kicks remain untouched. */
+  shopifyBoardWallPlant = false;
+  get parkWallPlant() {
+    const air = this.state === 'air' && !this.grounded && !this.isBailing && this.freeSkate;
+    const planted = air && this.wallPlantStickT > 0;
+    const age = !planted && air && this.wallPlantBoard && this.wallPlantAge >= 0 ? this.wallPlantAge : -1;
+    const reaching = !planted && age < 0 && air && this.wallPlantBufferT > 0;
+    const active = planted || reaching || (age >= 0 && age < 0.44);
+    const hasPlant = planted || age >= 0;
+    return {
+      active,
+      planted,
+      reaching,
+      age,
+      stickT: this.wallPlantStickT,
+      stickTotal: this.wallPlantStickTotal,
+      bufferT: this.wallPlantBufferT,
+      normal: hasPlant ? this.wallPlantNormal : this.wallPlantLeanNormal,
+      spot: hasPlant ? this.wallPlantSpot : this.wallPlantAheadSpot,
+      side: this.wallPlantDrawSide,
+      stance: this.stance,
+      launchDir: this.wallPlantLaunch,
+      tricking: this.grabbing || this.grabPose > 0.05 || this.flipT > 0 || Boolean(this.specialFlip) || Boolean(this.specialGrab) || Math.abs(this.grabSpinAngle) > 0.08,
+    };
+  }
   /** A board wallplant is the pose on show: the reach for the face, the hold
    * on it, the push and the leap after. The authored skate layer leaves the
    * solved rider and deck alone while it is, as it does through a wallride. */
@@ -2892,6 +2924,7 @@ export class Player {
   private brakeT = 0; // how long Circle has been held as a brake on the board (eases the slow-down in)
   private brakeLockT = 0; // pull-back-brake RUN lock timer; refreshed while braking near a stop, counts down once the brake releases (then eases the walk back)
   private brakeRampT = 0; // after the run lock, walk/sidestep ease-back timer (counts down; movement scales 0->1 over brakeLockRamp)
+  private pullbackBrakeLatched = false; // chase-cam board pull-back brake latch: prevents minor thumb drift from popping into an infinite carve loop
   private oBrakeHold = false; // Circle brake CROUCH lock: no crawl until you release Circle (the classic lock-til-release, kept separate from the run lock)
   private walkRamp = 0; // regular-walk intent fraction (0->1 over walkRampTime, then eases down over walkSlowdownTime)
   private walkVelocity = new THREE.Vector3(); // physical on-foot momentum, including sidesteps and release coast
@@ -3466,7 +3499,7 @@ export class Player {
     if (this.state === 'hang' && this.ledgePhase === 'vert' && this.vertRun) {
       const outcome = this.vertRun.plan.outcome;
       return outcome === 'climb'
-        ? (this.vertRun.plan.boxLow ? BOX_CLAMBER_CLIP_ID : VERT_RUN_CLIP_IDS.climb)
+        ? (this.vertRun.plan.boxStep ? 'player.run' : this.vertRun.plan.boxLow ? BOX_CLAMBER_CLIP_ID : VERT_RUN_CLIP_IDS.climb)
         : outcome === 'grab' ? VERT_RUN_CLIP_IDS.leap : VERT_RUN_CLIP_IDS.miss;
     }
     if (this.state === 'hang') return this.ledgePhase === 'climb' ? 'player.climb' : 'player.hang';
@@ -3562,7 +3595,12 @@ export class Player {
     // The feet keep running toward intent while momentum slides the other way.
     // Physical speed still owns collisions, movement and ordinary stop coasts.
     const slopeMotion = this.slipperySlopeFootMotion;
-    const planarSpeed = slopeMotion === 'uphill' && clipId === 'player.run'
+    const stepRunSpeed = this.state === 'hang' && this.ledgePhase === 'vert' && this.vertRun?.plan.boxStep
+      ? Math.max(TUNING.walkSpeed * 0.78, Math.hypot(this.vertRun.frame.velS, this.vertRun.frame.velY))
+      : 0;
+    const planarSpeed = stepRunSpeed > 0
+      ? stepRunSpeed
+      : slopeMotion === 'uphill' && clipId === 'player.run'
       ? TUNING.walkSpeed
       : this.walkTurnaround && clipId === 'player.run'
       ? Math.max(this.animationPlanarSpeed, TUNING.walkSpeed * this.walkRamp)
@@ -4590,6 +4628,7 @@ export class Player {
   resetRenderInterpolation(): void {
     this.netRenderOffset.set(0,0,0);this.previousNetRenderOffset.set(0,0,0);
     this.dropInT = -1; this.dropInOffset.set(0,0,0); this.previousDropInOffset.set(0,0,0);
+    this.stepRenderOffsetY = 0; this.previousStepRenderOffsetY = 0;
     this.wallPlantHoldBack.set(0,0,0);this.wallPlantHoldBackDrawn.set(0,0,0);this.wallPlantHoldBackBefore.set(0,0,0);
     this.footstepAudio.contacts.reset();
     this.renderInterpolator.snap();
@@ -4610,6 +4649,7 @@ export class Player {
   collapseRenderInterpolation(): void {
     this.previousNetRenderOffset.copy(this.netRenderOffset);
     this.previousDropInOffset.copy(this.dropInOffset);
+    this.previousStepRenderOffsetY = this.stepRenderOffsetY;
     this.wallPlantHoldBackBefore.copy(this.wallPlantHoldBackDrawn);
     this.renderInterpolator.collapse();
     this.group.position.copy(this.pos);
@@ -4837,6 +4877,12 @@ export class Player {
     }
 
     this.stepDropInPresentation();
+    if (!this.grounded || this.freeSkate || this.isBailing || this.state !== 'ride') {
+      this.stepRenderOffsetY = 0;
+    } else if (this.stepRenderOffsetY !== 0) {
+      this.stepRenderOffsetY *= Math.exp(-16 * CONST.fixedStep);
+      if (Math.abs(this.stepRenderOffsetY) < 1e-4) this.stepRenderOffsetY = 0;
+    }
 
     const objects = this.renderObjects;
     objects.length = 0;
@@ -4860,6 +4906,7 @@ export class Player {
     else this.group.position.copy(this.pos);
     this.group.position.add(_renderDelta.lerpVectors(this.previousNetRenderOffset,this.netRenderOffset,alpha));
     this.group.position.add(_renderDelta.lerpVectors(this.previousDropInOffset,this.dropInOffset,alpha));
+    this.group.position.y += THREE.MathUtils.lerp(this.previousStepRenderOffsetY, this.stepRenderOffsetY, alpha);
     this.renderPosition.copy(this.group.position);
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
@@ -5257,6 +5304,9 @@ export class Player {
     this.checkpointTripCount=0;this.checkpointTripActive=false;
     if (hard) this.runTrickUses.clear();
     this.cartonFootPlantT = 0;
+    this.teeterPushT = 0;
+    this.stepRenderOffsetY = 0;
+    this.previousStepRenderOffsetY = 0;
     const preservedLives = this.lives;
     const preservedFruit = this.fruit;
     // Checkpoints restore the authored world/counters, but an endless-mode
@@ -5657,8 +5707,10 @@ export class Player {
     this.brakeT = 0;
     this.parkRestTime = this.parkSteerHold = 0;
     this.parkPushTime = -1;
+    this.parkBraking = false;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
+    this.pullbackBrakeLatched = false;
     this.oBrakeHold = false;
     this.walkRamp = 0;
     this.swimVelocity.set(0, 0, 0);
@@ -5986,6 +6038,7 @@ export class Player {
     // A debug checkpoint warp (K, L) is an input like any other: carried out here, first thing in the step it
     // was recorded on, a take plays it back where it happened.
     this.warpedThisStep = 0;
+    this.previousStepRenderOffsetY = this.stepRenderOffsetY;
     const warp = input.warpForwardPressed ? 1 : input.warpBackPressed ? -1 : 0;
     if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
@@ -8579,6 +8632,7 @@ export class Player {
     this.slideLandClamp = false;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
+    this.pullbackBrakeLatched = false;
     if (this.state === 'ride' && this.walkVelocity.lengthSq() > 0.01) {
       this.speed = this.walkVelocity.length();
       this.axisF.copy(this.walkVelocity).multiplyScalar(1 / this.speed);
@@ -9056,6 +9110,7 @@ export class Player {
     }
     if (this.parkBoardStanding && push && !input.grabHeld) {
       this.parkRestTime = this.parkSteerHold = 0;
+      this.pullbackBrakeLatched = false;
       this.parkPushTime = dt;
       this.speed = parkPushSpeed(dt);
       this.skateMountT = 0;
@@ -9064,16 +9119,21 @@ export class Player {
       return false;
     }
     this.speed = this.vVel = 0;
+    this.parkBraking = false;
     this.surfaceVelocity.set(0,0,0);
     this.parkRestTime = Math.min(.5, this.parkRestTime + dt);
     this.brakeT = input.grabHeld ? this.brakeT + dt : 0;
+    const backBrake = raw.moveY < -.35 && raw.moveY < -Math.abs(raw.moveX);
+    if (!backBrake) this.pullbackBrakeLatched = false;
     if (input.grabHeld) {
       this.oBrakeHold = true;
       if (this.brakeT >= .35) {
         this.parkRestTime = this.parkSteerHold = 0;
+        this.pullbackBrakeLatched = false;
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
+        this.skatePose = this.sidePose = this.deckPose = 0;
         this.chargeTimer = this.skateCharge = this.walkRamp = 0;
         this.walkVelocity.set(0,0,0);
         this.walkTurnaround = false;
@@ -9082,12 +9142,13 @@ export class Player {
       }
     } else {
       this.oBrakeHold = false;
-      this.pivotParkBoard(dt, raw.moveX);
+      this.pivotParkBoard(dt, backBrake ? 0 : raw.moveX);
     }
     return true;
   }
 
   private stepRide(dt: number, input: Input, level: Level): void {
+    this.parkBraking = false;
     if (this.stepLoopRide(dt, input, level)) return;
     if (this.tightropeRail) { this.stepTightrope(dt, input, level); return; }
     this.gravityTrackAir = !!this.groundHit?.gravityTrack;
@@ -9738,6 +9799,7 @@ export class Player {
         // follow it — carrying your speed with it (a carve, not a brake), so
         // forward, sideways, and back are all first-class. X accelerates along
         // the heading; release everything and you coast down to your feet.
+        const chaseBoard = (level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder;
         if (this.grounded && this.groundHit && this.groundHit.slippy)
           this.greaseT = 0.35;
         else this.greaseT = Math.max(0, this.greaseT - dt);
@@ -9778,6 +9840,22 @@ export class Player {
             const against = Math.abs(along) > 0.35 && along * this.axisF.x < 0;
             steering = { targetX: this.axisF.x, targetZ: 0, angle: against ? Math.PI : 0,
               intent: against ? 'pullback-brake' : 'carve' };
+            this.pullbackBrakeLatched = false;
+          } else if (chaseBoard) {
+            // In a chase-camera park, pulling the left stick toward the camera
+            // (rear ±45° cone) while rolling generally away from the camera must
+            // reliably brake instead of falling just short of the 155° fixed-corridor
+            // cutoff and looping endlessly as the chase camera follows the turn.
+            const backPull = ry < -0.35 && ry < -Math.abs(rx);
+            const forwardTravel = this.axisF.x * cfc.x + this.axisF.z * cfc.z;
+            if (backPull && (forwardTravel >= 0 || this.pullbackBrakeLatched)) {
+              steering = { ...steering, intent: 'pullback-brake' };
+              this.pullbackBrakeLatched = true;
+            } else {
+              this.pullbackBrakeLatched = false;
+            }
+          } else {
+            this.pullbackBrakeLatched = false;
           }
           // A pull-back stop is a SCREEN-LONGITUDINAL reversal, not every
           // direction that happens to oppose the current heading. Left/right
@@ -9791,7 +9869,7 @@ export class Player {
             // Stale approach input must not erase the rebound or turn it into
             // an automatic pull-back dismount. Steering away still works.
           } else if (
-            Math.abs(ang) > CONST.carveBrakeAngle &&
+            (Math.abs(ang) > CONST.carveBrakeAngle || steering.intent === 'pullback-brake') &&
             (this.pipeLandGraceT > 0 || (steepGround && Math.abs(this.speed) < 4))
           ) {
             // Fresh off a pipe drop-in: the stick is still held the way you were
@@ -9850,9 +9928,11 @@ export class Player {
             else if (!this.charging && !onPipe) this.cruiseEase(dt, steepGround);
           }
         } else if (this.charging && this.speed > 1) {
+          this.pullbackBrakeLatched = false;
           if (this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
             this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
         } else {
+          this.pullbackBrakeLatched = false;
           // TRULY idle (no stick, no X): friction bleeds you all the way to a
           // stop, below cruise. Coasting WITH a direction held (above) settles
           // to cruise and holds; letting go completely rolls you out. The pipe
@@ -9893,6 +9973,8 @@ export class Player {
         const drop = TUNING.friction * dt;
         this.speed -= Math.sign(this.speed) * Math.min(drop, Math.abs(this.speed));
       }
+      this.parkBraking = braking && this.freeSkate && this.grounded && !this.isBailing &&
+        this.manualing === 0 && Math.abs(this.speed) > .15;
 
       // Slope response from the SMOOTHED ride plane: project the heading onto
       // the surface — the tangent's rise is the SINE of the slope along
@@ -10353,7 +10435,13 @@ export class Player {
       previousNormalY > .9 &&
       hit?.vert === true && hit.normal.y < .5;
     // (and a rider who came over a side-on pipe's lip flat out is not reached for at all: he has left it, in the air)
-    const downWindow = leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
+    // On foot on a compound closed solid mesh, keep step-down ground follow within
+    // walkable stair/slope range (0.56 m) so stepping off any box, bench, or ledge
+    // taller than a step detaches naturally into air instead of snapping down across
+    // a 1+ m drop on the same mesh (while preserving legacy platform/ramp downWindow).
+    const baseDownWindow = leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
+    const downWindow = !this.freeSkate && !steepHit && previousGroundHit?.mesh?.userData.solidSides
+      ? Math.min(baseDownWindow, .56) : baseDownWindow;
     if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level);return;}
     if(hit?.lethal&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){
       this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;
@@ -10465,9 +10553,18 @@ export class Player {
       this.emitSparks(5, 0xfff3d0, 1.2);
       this.clearCoyoteJumpWindow();
     } else if (hit && hit.y >= this.pos.y - downWindow && hit.y <= this.pos.y + upWindow) {
+      const wasGrounded = this.grounded;
+      const prevGroundY = this.pos.y;
       this.pos.y = hit.y;
+      if (!this.freeSkate && wasGrounded && !this.isBailing && this.state === 'ride') {
+        const stepDy = this.pos.y - prevGroundY;
+        if (Math.abs(stepDy) > 0.045 && Math.abs(stepDy) <= 0.65) {
+          this.stepRenderOffsetY = THREE.MathUtils.clamp(this.stepRenderOffsetY - stepDy, -0.55, 0.45);
+        }
+      }
       this.groundHit = hit;
       this.grounded = true;
+      this.teeterPushT = 0;
       if(hit.outOfBounds){this.returnFromOutOfBounds(level);return;}
       if(hit.lethal){this.die();return;}
       this.surfaceName = hit.name;
@@ -10500,14 +10597,18 @@ export class Player {
       this.grounded = true;
       this.vVel = 0;
       this.teetering = false;
+      this.teeterPushT = 0;
       // pos.y stays exactly where it was (the slide moved planar only)
     } else if (
       // Slow onto a LETHAL edge: catch at the brink and teeter instead of
       // yeeting off. Only for genuine death drops (pit/void below, not a
       // survivable step-down), only below teeterCatchSpeed, never off a lip
       // (that's a launch) or mid-slide (slides carry over gaps on their own).
+      // On foot, measure true planar walk speed (not just course-axis Z) and
+      // let a deliberate sustained push walk off after 0.25 s.
       TUNING.teeterCatchSpeed > 0 &&
-      Math.abs(this.speed) < TUNING.teeterCatchSpeed &&
+      (this.freeSkate ? Math.abs(this.speed) : Math.max(Math.abs(this.speed), this.walkVelocity.length())) < TUNING.teeterCatchSpeed &&
+      this.teeterPushT < 0.25 &&
       this.slideTimer <= 0 &&
       this.lastTy < TUNING.vertLip &&
       (() => {
@@ -10529,7 +10630,10 @@ export class Player {
       this.speed = 0;
       this.vVel = 0;
       this.teetering = true;
+      if (Math.hypot(this.rawInput.moveX, this.rawInput.moveY) > 0.35) this.teeterPushT += dt;
+      else this.teeterPushT = 0;
     } else {
+      this.teeterPushT = 0;
       this.state = 'air';
       this.grounded = false;
       this.groundHit = hit;
@@ -12665,6 +12769,7 @@ export class Player {
       this.brakeT = 0;
       this.brakeLockT = 0;
       this.brakeRampT = 0;
+    this.pullbackBrakeLatched = false;
       this.oBrakeHold = false;
       this.greaseT = 0;
       this.grindBoostT = 0;
@@ -18057,8 +18162,15 @@ export class Player {
     // grinding — the rail owns the position, and a wall collider brushing
     // the rail line (berm lips!) must not wrestle you off it.
     if (this.state !== 'grind' && !this.wallriding && !this.boardLedge) {
+      const yieldedRail = this.activeYieldedBarRail();
+      const railIgnore: SolidQuery['ignoreContact'] | undefined = yieldedRail
+        ? (_mesh, point, _normal, top) => {
+            const line = yieldedRail.closestXZ(point);
+            return line.distXZ <= 0.50 && point.y <= line.point.y + 0.28 && top <= line.point.y + 0.28;
+          }
+        : undefined;
       const scenery=level.carlisleScenery?.resolve(this.prevPos,this.pos,
-        Math.max(CONST.playerHalf.x,CONST.playerHalf.z)+.02,CONST.playerHalf.y*2,this.grounded);
+        Math.max(CONST.playerHalf.x,CONST.playerHalf.z)+.02,CONST.playerHalf.y*2,this.grounded,railIgnore);
       if(scenery && !this.passesTripObstacle(scenery.box)){
         const bx=this.pos.x,by=this.pos.y,bz=this.pos.z,bs=this.speed;
         this.pos.set(scenery.x,scenery.y,scenery.z);
@@ -18087,7 +18199,7 @@ export class Player {
       const sideContactX=this.pos.x,sideContactY=this.pos.y,sideContactZ=this.pos.z;
       // Imported parks supply triangles instead of wall boxes. Give their actual
       // swept face to the same plant/ride rules before the solid can erase speed.
-      const parkFace=level.parkSurfaces && !this.wallriding&&!this.vertAir&&
+      const parkFace=level.parkSurfaces && !this.wallriding&&!this.vertAir&&!this.railVault&&
         (this.state==='air'||(this.state==='ride'&&this.grounded&&!this.freeSkate&&!this.dropInDeck)) ?
         (level.parkSurfaces.sweepWall(this.prevPos,this.pos,this.hitboxHalf) ??
           (this.state==='air'&&this.rawInput.grindHeld?level.parkSurfaces.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
@@ -18099,13 +18211,64 @@ export class Player {
       // A seam or an open coping end can give the wheels one airborne tick
       // during re-entry. The same riding skin still owns that contact.
       const onTransition = this.freeSkate && (this.pipeRideT>0 || this.vertLandGraceT>0 || this.vertAir);
-      const rampContact: SolidQuery['ignoreContact'] = park && (this.grounded || onTransition) &&
-        (this.freeSkate || deck) ? (mesh, point, normal, top) => {
+      const allowFootStep = !this.freeSkate && this.grounded && !this.crawling;
+      const allowParkRamp = Boolean(park && (this.grounded || onTransition) && (this.freeSkate || deck));
+      const onVertFoot = !this.freeSkate && this.grounded && this.groundHit?.vert === true;
+      const rampContact: SolidQuery['ignoreContact'] = (allowParkRamp || allowFootStep || onVertFoot || railIgnore) ? (mesh, point, normal, top) => {
+        if (railIgnore?.(mesh, point, normal, top)) return true;
+        if (allowParkRamp && park) {
           if (onTransition && mesh.userData.authoredVertMesh) return true;
           if (deck && !deck.pipe && mesh === deck.seat.mesh &&
               Math.abs(point.y-deck.center.y)<.7 && point.distanceToSquared(deck.center)<1.2) return true;
-          return this.freeSkate && park.shieldsRamp(mesh,point,normal,top,support);
-        } : undefined;
+          if (this.freeSkate && park.shieldsRamp(mesh,point,normal,top,support)) return true;
+        }
+        // Running up a curved transition/vert on foot: never let vertical lip
+        // triangles of that same transition mesh shove the runner downward.
+        if (onVertFoot && (mesh === this.groundHit?.mesh || (mesh.userData.authoredVertMesh && normal.y < -.25))) return true;
+        // Grounded vertical side walls should push horizontally; ignore downward
+        // capsule-top grazes against the bottom edge of overhead faces.
+        if (allowFootStep && normal.y < -.45) return true;
+        // On foot, walkable steps/stairs up to 0.56 m are not walls:
+        // (1) Once stepRide has stepped us onto a tread (top <= pos.y + 0.25),
+        //     never let the sweep from prevPos shove us back off that riser.
+        // (2) Approaching a riser up to 0.56 m above stepBaseY with a flat tread
+        //     behind it lets stepRide step smoothly onto it.
+        // (3) On narrow staircases whose tread depth is smaller than the capsule
+        //     radius, Step N+1 (up to 1.05 m above stepBaseY) must not block while
+        //     Step N (a walkable intermediate tread) sits right in front of it.
+        if (allowFootStep && Math.abs(normal.y) < .35) {
+          const stepBaseY = Math.min(this.prevPos.y, this.pos.y);
+          if (top <= stepBaseY + .56) {
+            if (top <= this.pos.y + .25) return true;
+            const stepFloor = this.queryGround(
+              level,
+              (point.x - normal.x * .28) - this.pos.x,
+              (point.z - normal.z * .28) - this.pos.z,
+              top + .25,
+            );
+            if (stepFloor && stepFloor.normal.y >= .76 && Math.abs(stepFloor.y - top) <= .18) return true;
+          } else if (top <= stepBaseY + 1.05) {
+            const midFloor = this.queryGround(
+              level,
+              (point.x + normal.x * .35) - this.pos.x,
+              (point.z + normal.z * .35) - this.pos.z,
+              top,
+            );
+            if (midFloor && midFloor.normal.y >= .76 &&
+                midFloor.y > stepBaseY + .12 && midFloor.y <= stepBaseY + .56 &&
+                top - midFloor.y <= .56) {
+              const stepFloor = this.queryGround(
+                level,
+                (point.x - normal.x * .28) - this.pos.x,
+                (point.z - normal.z * .28) - this.pos.z,
+                top + .25,
+              );
+              if (stepFloor && stepFloor.normal.y >= .76 && Math.abs(stepFloor.y - top) <= .18) return true;
+            }
+          }
+        }
+        return false;
+      } : undefined;
       let hitSide=false;
       if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
         hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact)??false;
@@ -20348,6 +20511,10 @@ export class Player {
     if (pl > 1.5) {
       hx = this.lastVelX / pl;
       hz = this.lastVelZ / pl;
+    } else if (!this.freeSkate && this.walkIntent.lengthSq() > 0.09) {
+      const wl = this.walkIntent.length();
+      hx = this.walkIntent.x / wl;
+      hz = this.walkIntent.z / wl;
     } else {
       const rS = this.freeSkate ? -1 : 1;
       const sx = rS * this.axisL.x * this.rawInput.moveX + this.axisF.x * this.rawInput.moveY;
@@ -20492,6 +20659,10 @@ export class Player {
     if (pl > 1.5) {
       hx = this.lastVelX / pl;
       hz = this.lastVelZ / pl;
+    } else if (!this.freeSkate && this.walkIntent.lengthSq() > 0.09) {
+      const wl = this.walkIntent.length();
+      hx = this.walkIntent.x / wl;
+      hz = this.walkIntent.z / wl;
     } else {
       const rS = this.freeSkate ? -1 : 1;
       const sx = rS * this.axisL.x * this.rawInput.moveX + this.axisF.x * this.rawInput.moveY;
@@ -20723,12 +20894,14 @@ export class Player {
     };
     // A face that stands up straight cannot be seen from above. How high it goes is found by
     // looking AT it, a hand's breadth higher each time, until a look goes over the top of it.
+    // Keep `far` tight past `s` (0.16 m) so a wall/planter standing behind a narrow deck is
+    // never mistaken for a taller lip.
     const faceTop = (s: number, from: number): number => {
       let y = from;
       for (let h = from + 0.2; h < from + 12; h += 0.2) {
         this.raycaster.set(LEDGE_RAY_ORIGIN.set(ox + dx * (s - 1.1), h, oz + dz * (s - 1.1)), VERT_RUN_AT.set(dx, 0, dz));
         this.raycaster.near = 0;
-        this.raycaster.far = 1.6;
+        this.raycaster.far = 1.26;
         if (!this.raycaster.intersectObjects(surfaces, false).some(hit => hit.face !== null && hit.face !== undefined)) break;
         y = h;
       }
@@ -20748,6 +20921,19 @@ export class Player {
     for (let s = STEP; s < 14; s += THREE.MathUtils.clamp(STEP * prev.ny * 1.2, 0.012, STEP)) {
       const hit = look(s,level.parkSurfaces ? Math.min(top,prev.y+3) : top);
       if (!hit || hit.y < prev.y - 0.06) {
+        // Check a short step past a narrow coping/mesh seam for a standable deck
+        // before concluding the wall drops off into open air.
+        if (level.parkSurfaces && prev.ny <= 0.5 && up.length >= 4) {
+          let seamDeck: { y: number; ny: number } | null = null;
+          for (const extra of [0.14, 0.24]) {
+            const probe = look(s + extra, Math.min(top, prev.y + 3));
+            if (probe && probe.ny >= 0.76 && probe.y >= prev.y - 0.06) { seamDeck = probe; break; }
+          }
+          if (seamDeck) {
+            lip = { s: prev.s + 1e-3, y: seamDeck.y };
+            break;
+          }
+        }
         // A hole, or the ground falls away. Off the top of a face that has stood up, that is the
         // far side of a wall with nothing on top of it.
         if (prev.ny > 0.5 || up.length < 4) return null; // off a slope: not a wall going up
@@ -20779,19 +20965,31 @@ export class Player {
     // Standable deck behind the lip, with room on it for him.
     let deck = 0;
     if (ledge) {
-      for (const depth of [0.15, 0.45, 0.9, 1.4, 2.0]) {
+      const minNy = level.parkSurfaces ? 0.76 : 0.9;
+      for (const depth of [0.15, 0.35, 0.45, 0.65, 0.9, 1.4, 2.0]) {
         const hit = look(lip.s + depth,level.parkSurfaces ? lip.y+.6 : top);
-        if (!hit || hit.ny < 0.9 || Math.abs(hit.y - lip.y) > 0.15) break;
+        if (!hit || hit.ny < minNy || Math.abs(hit.y - lip.y) > 0.16) break;
         deck = depth;
       }
-      // A narrow deck can take both hands without providing the metre of
-      // run-out needed for a running vault.
+      // A narrow deck (0.45+ m) is enough to climb onto cleanly when clear; anything
+      // narrower has no room to stand.
       const gripDepth = level.parkSurfaces ? .45 : VERT_RUN_UP.landingDepth;
       if (deck < gripDepth) { ledge = false; deck = 0; }
       else {
+        const narrowHalf = { x: Math.min(this.hitboxHalf.x, 0.24), y: this.hitboxHalf.y, z: Math.min(this.hitboxHalf.z, 0.24) };
         const landingS = lip.s + (level.parkSurfaces ? Math.min(deck,.98) : .98);
         LEDGE_LANDING.set(ox + dx * landingS, lip.y, oz + dz * landingS);
-        if (this.ledgeBodyBlocked(LEDGE_LANDING, lip.y, level)) { ledge = false; deck = 0; }
+        if (this.ledgeBodyBlocked(LEDGE_LANDING, lip.y, level)) {
+          // On a narrow coping walkway (0.45..0.85 m) backed by a wall/planter,
+          // check if standing centred on the clear strip fits without clipping the wall behind.
+          const tightS = lip.s + Math.min(0.32, deck * 0.72);
+          LEDGE_LANDING.set(ox + dx * tightS, lip.y, oz + dz * tightS);
+          if (level.parkSurfaces && !this.ledgeBodyBlocked(LEDGE_LANDING, lip.y, level, narrowHalf)) {
+            deck = tightS - lip.s;
+          } else {
+            ledge = false; deck = 0;
+          }
+        }
       }
     }
     // The flat he would tumble back onto: as far as it stays flat and his.
@@ -20931,7 +21129,7 @@ export class Player {
 
   private beginVertRun(
     level: Level,
-    scan: NonNullable<Player['vertRunScan']> & { boxClamber?: { landingS: number; low: boolean } },
+    scan: NonNullable<Player['vertRunScan']> & { boxClamber?: { landingS: number; low: boolean; landingY?: number } },
     s: number,
     fromAir = false,
   ): boolean {
@@ -20951,7 +21149,7 @@ export class Player {
     const basis = ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z);
     const plan = new VertRunPlan(W, { len: fromAir ? W.lenAtY(this.pos.y) : W.lenAtS(Math.min(s, W.maxS - 0.02)), hipS, hipY, velS: speed, velY: climbing,
       hangSkin: basis.skin, hangDepth: LEDGE_HANG_DEPTH, ledge: scan.ledge,
-      gripOnly: !scan.boxClamber && !!level.parkSurfaces && scan.ledge && W.deck < VERT_RUN_UP.landingDepth,
+      gripOnly: !scan.boxClamber && !!level.parkSurfaces && scan.ledge && W.deck < 0.30,
       boxClamber: scan.boxClamber, fromAir });
     if (plan.outcome === 'grab') {
       // A leap for the lip needs a lip the hang can hold: checked now, while he can still simply not go.
@@ -20961,7 +21159,19 @@ export class Player {
       this.ledgeOnVert = false;
       if (!held) { this.vertRunScan = null; this.vertRunCoolT = 0.25; return false; }
     }
-    this.vertRun = { plan, t: 0, frame: emptyVertRunFrame(), beat: '', ox: scan.ox, oz: scan.oz, dx: scan.dx, dz: scan.dz };
+    let leadRight = false;
+    if (plan.boxStep) {
+      const ankleL = this.animationRig.jointsById.get('ankleLeft')?.node;
+      const ankleR = this.animationRig.jointsById.get('ankleRight')?.node;
+      if (ankleL && ankleR) {
+        ankleL.getWorldPosition(VERT_RUN_AT);
+        const sL = (VERT_RUN_AT.x - scan.ox) * scan.dx + (VERT_RUN_AT.z - scan.oz) * scan.dz;
+        ankleR.getWorldPosition(VERT_RUN_AT);
+        const sR = (VERT_RUN_AT.x - scan.ox) * scan.dx + (VERT_RUN_AT.z - scan.oz) * scan.dz;
+        leadRight = sR > sL;
+      }
+    }
+    this.vertRun = { plan, t: 0, frame: emptyVertRunFrame(), beat: '', ox: scan.ox, oz: scan.oz, dx: scan.dx, dz: scan.dz, leadRight };
     plan.sample(0, this.vertRun.frame);
     this.vertRunScan = null;
     this.ledgeLip = W.lipY;
@@ -21049,6 +21259,10 @@ export class Player {
     if (!run) { this.ledgePhase = 'grip'; this.ledgeLetGo(); return; }
     run.t += dt;
     const frame = run.plan.sample(run.t, run.frame);
+    if (run.plan.boxStep) {
+      // Keep the regular run cycle's gait phase advancing smoothly through the extended step.
+      this.walkPhase = (this.walkPhase + dt * Math.max(6, Math.hypot(frame.velS, frame.velY) * 1.45)) % (Math.PI * 2);
+    }
     this.pos.set(run.ox + run.dx * frame.posS, frame.posY, run.oz + run.dz * frame.posS);
     if (frame.beat !== run.beat) {
       // A footfall, a slap on the coping, the scrape, the seat.
@@ -21094,14 +21308,26 @@ export class Player {
     this.jumpReleaseRearmRequired = this.rawInput.jumpHeld;
     this.ledgeCoolT = 0.35;
     const ground = this.queryGround(level);
+    if (ground && this.pos.y - ground.y > 0.35) {
+      // Stepping off a thin crest into open space above a lower surface: fall smoothly instead of snapping down.
+      this.state = 'air';
+      this.grounded = false;
+      this.walkVelocity.set(run.dx, 0, run.dz).multiplyScalar(VERT_RUN_UP.climbExitSpeed * 0.65);
+      this.speed = this.walkVelocity.dot(this.axisF);
+      this.prevPos.copy(this.pos);
+      return;
+    }
     if (ground) { this.pos.y = ground.y; this.groundHit = ground; this.rideNormal.copy(ground.normal); this.surfaceName = ground.name; this.prevPos.copy(this.pos); }
     if (outcome === 'climb') {
       // He comes off the move at the speed it ended on, and the run takes it up from there: his
       // stride is already at that pace (not at the full run the held stick had before the wall),
       // and this step carries him on at it instead of standing him still for a frame.
-      this.walkVelocity.set(run.dx, 0, run.dz).multiplyScalar(VERT_RUN_UP.climbExitSpeed);
+      const exitV = run.plan.boxStep
+        ? THREE.MathUtils.clamp(Math.max(VERT_RUN_UP.climbExitSpeed, frame.velS), VERT_RUN_UP.climbExitSpeed, TUNING.walkSpeed)
+        : VERT_RUN_UP.climbExitSpeed;
+      this.walkVelocity.set(run.dx, 0, run.dz).multiplyScalar(exitV);
       this.speed = this.walkVelocity.dot(this.axisF);
-      this.walkRamp = THREE.MathUtils.clamp(VERT_RUN_UP.climbExitSpeed / Math.max(1, TUNING.walkSpeed), 0, 1);
+      this.walkRamp = THREE.MathUtils.clamp(exitV / Math.max(1, TUNING.walkSpeed), 0, 1);
       this.pos.addScaledVector(this.walkVelocity, dt);
       const on = this.queryGround(level);
       if (on && Math.abs(on.y - this.pos.y) < 0.3) { this.pos.y = on.y; this.groundHit = on; this.rideNormal.copy(on.normal); this.surfaceName = on.name; }
@@ -21211,8 +21437,10 @@ export class Player {
       this.bodyGroup.position.add(parent.worldToLocal(VERT_RUN_TO).sub(parent.worldToLocal(VERT_RUN_BASE)));
       this.bodyGroup.updateWorldMatrix(true, true);
     }
-    hold('Left', 'leg', frame.feet[0].s, frame.feet[0].y, 0.13, frame.feet[0].weight * weight);
-    hold('Right', 'leg', frame.feet[1].s, frame.feet[1].y, 0.13, frame.feet[1].weight * weight);
+    const leadSide: 'Left' | 'Right' = run.leadRight ? 'Right' : 'Left';
+    const trailSide: 'Left' | 'Right' = run.leadRight ? 'Left' : 'Right';
+    hold(leadSide, 'leg', frame.feet[0].s, frame.feet[0].y, 0.13, frame.feet[0].weight * weight);
+    hold(trailSide, 'leg', frame.feet[1].s, frame.feet[1].y, 0.13, frame.feet[1].weight * weight);
     hold('Left', 'arm', frame.hands.s, frame.hands.y, 0.24, frame.hands.weight * weight);
     hold('Right', 'arm', frame.hands.s, frame.hands.y, 0.24, frame.secondHand * weight);
     B.s = frame.hands.s; B.y = frame.hands.y;
@@ -21268,7 +21496,7 @@ export class Player {
     if (!hips || !parent) { this.handoverT = -1; this.handoverWas = ''; return; }
     // What is drawing him now: a placed run-up (and how it was entered), a hang, or nothing special.
     const run = this.state === 'hang' && this.ledgePhase === 'vert' ? this.vertRun : null;
-    const now = run ? (run.plan.fromAir ? 'run-air' : 'run') : this.state === 'hang' ? 'hang' : this.isBailing || this.state === 'dead' || this.state === 'gameover' ? 'out'
+    const now = run ? (run.plan.fromAir ? 'run-air' : run.plan.boxStep ? 'run-step' : 'run') : this.state === 'hang' ? 'hang' : this.isBailing || this.state === 'dead' || this.state === 'gameover' ? 'out'
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
       : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedgeOnHand ? 'ledge' : 'free';
     const was = this.handoverWas;
@@ -21276,8 +21504,9 @@ export class Player {
     if (now !== was && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
       // (a run-up met on his feet begins in the run's own pose and where it had drawn him, and a catch
       // has the hang's own easing onto the lip: those two are already seamless and are left alone)
-      const seconds = now === 'run-air' ? 0.16                       // flown into a wall, or dropped onto one
-        : was.startsWith('run') && now === 'free' ? 0.26             // off the move onto his own feet
+      const seconds = now === 'run-air' ? 0.16                         // flown into a wall, or dropped onto one
+        : was === 'run-step' && now === 'free' ? 0.12                // extended step-up flows right back into the same run cycle
+        : was.startsWith('run') && now === 'free' ? 0.22             // off the move onto his own feet
         : was === 'hang' && (now === 'drop' || now === 'free') ? 0.16 // let go of a ledge
         : was === 'drop' && now === 'free' ? 0.14                    // ...and his feet down from it
         : was === 'free' && now === 'perch' ? 0.26                   // off his feet onto the board he has set on a coping
@@ -23205,7 +23434,15 @@ export class Player {
       if (rail === this.railVault?.rail) continue; // he is on his way over it
       if (rail === this.tightropeRail || rail === this.railBailRef) continue; // standing on top of or bailing on this bar
       if (rail === this.tightropeStepOffRail && this.tightropeStepOffGraceT > 0) continue; // just stepped cleanly off this bar end
+      // Non-visual edge-grind lines (ledge lips, box/bench edges, platform rims)
+      // belong to an existing solid mesh that already owns physical collision.
+      // Never project an invisible rail wall over them on foot (which fenced
+      // BoneMan inside grindable ledges and kept him 0.22 m off boxes/benches).
+      const edgeGrindLine = !rail.bar && !rail.trip && !rail.hasBarVisual;
+      if (edgeGrindLine && !this.freeSkate) continue;
       const s = rail.closestXZ(this.pos);
+      if (edgeGrindLine && s.point.y <= this.pos.y + 0.25) continue;
+      if (!this.freeSkate && !rail.trip && s.point.y <= this.pos.y + 0.15) continue;
       const bar = rail.bar && s.point.y >= this.pos.y + RAIL_BAR.minHeight;
       if (s.distXZ > (bar ? far : reach)) continue;
       // THPS coping rules: the rail along a lip never fences the transition.
@@ -25443,6 +25680,18 @@ export class Player {
     return null;
   }
 
+  /** Freestanding bar rail whose physical tube/post triangles must yield to
+   * BoneMan's active bar move (vault, tightrope, wreck, grind, or rail bail),
+   * including when the rail is baked into a combined box/platform collider mesh. */
+  private activeYieldedBarRail(): Rail | null {
+    const rail = this.railVault?.rail
+      ?? this.tightropeRailRef
+      ?? this.tightropeWreckRailRef
+      ?? (this.isBailing ? this.articulated?.rail ?? null : null)
+      ?? (this.state === 'grind' ? this.grindRail : null);
+    return rail?.bar ? rail : null;
+  }
+
   private queryGround(
     level: Level,
     ox = 0,
@@ -25501,8 +25750,13 @@ export class Player {
     // A plank that's already breaking away (fall/gone) is no longer solid — skip
     // it so a grinder/stander drops straight through instead of riding it down.
     let hit = null as (typeof hits)[number] | null;
+    const vaultBar = this.railVault?.rail?.bar ? this.railVault : null;
     for (const h of hits) {
       if (h.point.y > maximumSurfaceY) continue;
+      if (vaultBar) {
+        const line = vaultBar.rail.closestXZ(h.point);
+        if (line.distXZ <= 0.45 && h.point.y >= vaultBar.ground + 0.25 && h.point.y <= line.point.y + 0.25) continue;
+      }
       if (hungOver && (h.object.userData.pipeDeck as { pipe: Halfpipe } | undefined)?.pipe === hungOver) continue;
       const groundedQuery = this.state === 'ride' && this.grounded;
       const closedDeck = h.object.userData.solidSides ||
@@ -27100,18 +27354,22 @@ export class Player {
       (hint === 'player.idle' || this.authoredClip(hint)?.metadata?.jakDirect);
     if (weight <= 0.002 && !directContact && !this.keyedSoleFit) return null;
 
-    const normal = this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
+    const normal = this.rideNormal.y >= 0.5 ? this.rideNormal : THREE.Object3D.DEFAULT_UP;
     if (normal.y < 0.1) return null;
     let clearance = Infinity;
     // The rounded outsole's lowest vertex changes as a foot rolls. Read its
     // small mesh directly, leaving the separate skate footprint cache intact.
+    const clampRunSlope = hint === 'player.run' && !slopeGlide;
     for (const { sole } of this.proceduralFootwear) {
       sole.updateWorldMatrix(true, false);
       const points = sole.geometry.getAttribute('position');
       for (let i = 0; i < points.count; i++) {
         _plantV.fromBufferAttribute(points, i).applyMatrix4(sole.matrixWorld).sub(this.pos);
         // Vertical clearance above the support plane at THIS sole point's XZ.
-        clearance = Math.min(clearance, _plantV.dot(normal) / normal.y);
+        // Clamp horizontal plane projection while walking/running so overhanging
+        // a stair nosing or bevel cannot yank the body vertically.
+        const tilt = (_plantV.x * normal.x + _plantV.z * normal.z) / normal.y;
+        clearance = Math.min(clearance, _plantV.y + (clampRunSlope ? THREE.MathUtils.clamp(tilt, -0.08, 0.08) : tilt));
       }
     }
     if (!Number.isFinite(clearance)) return null;
@@ -27123,7 +27381,7 @@ export class Player {
     // and the native idle/walk seating keep their usual ownership.
     const drop = this.keyedSoleFit || directContact && clearance < .006 ? clearance - .006
       : (hint === JUMP_CHARGE_CLIP_ID || slopeGlide ? clearance - .006 : Math.max(0, clearance - .006)) * weight;
-    return drop;
+    return clampRunSlope ? THREE.MathUtils.clamp(drop, -0.10, 0.16) : drop;
   }
 
   /** A joint's turn inside the body, which is scaled more in height than in
@@ -28633,23 +28891,25 @@ export class Player {
     // A grab keeps its own hands, tuck and deck: the perch gives way to it, and only the lean is left.
     const wallHandsFree = wallCrouch ? 1 : 1 - THREE.MathUtils.smoothstep(this.grabPose, 0, 0.5);
     const wallOn = wallCrouch ? wallDrawn : 0, wallDeckOn = wallCrouch ? 0 : wallDrawn;
+    const shopifyDeckPlant = this.shopifyBoardWallPlant && !wallCrouch;
     this.wallPlantSeatW = wallOn * (1 - wallFired);
     // The palm shoves off first; the soles, or the deck, are the last thing to leave.
     const lastOff = wallPushing ? 1 - THREE.MathUtils.smoothstep(wallFlight, WALL_PLANT_PUSH_SECONDS * 0.7, WALL_PLANT_PUSH_SECONDS) : 1;
-    this.wallPlantPalmW = wallDrawn * wallHandsFree *
+    this.wallPlantPalmW = shopifyDeckPlant ? 0 : wallDrawn * wallHandsFree *
       (wallFlight >= 0 ? 1 - THREE.MathUtils.smoothstep(wallFlight, 0, WALL_PLANT_PUSH_SECONDS * 0.5) : 1);
     this.wallPlantSoleW = wallOn * lastOff;
-    this.wallPlantDeckW = wallDeckOn * wallHandsFree * (1 - wallPeel);
-    this.wallPlantPerchW = wallDeckOn * wallHandsFree * (1 - wallFired);
-    this.wallPlantFreeW = wallDrawn * wallHandsFree * (1 - wallFired);
-    this.wallPlantDeckPose = !wallCrouch && (wallDrawn > 1e-3 || wallFlight >= 0 && wallFlight < WALL_PLANT_LEAP_SECONDS);
-    const wallLooking = wallPlanted || wallBracing || wallFlight >= 0 && wallFlight < WALL_PLANT_PUSH_SECONDS + 0.03;
+    this.wallPlantDeckW = shopifyDeckPlant ? 0 : wallDeckOn * wallHandsFree * (1 - wallPeel);
+    this.wallPlantPerchW = shopifyDeckPlant ? 0 : wallDeckOn * wallHandsFree * (1 - wallFired);
+    this.wallPlantFreeW = shopifyDeckPlant ? 0 : wallDrawn * wallHandsFree * (1 - wallFired);
+    this.wallPlantDeckPose = !shopifyDeckPlant && !wallCrouch && (wallDrawn > 1e-3 || wallFlight >= 0 && wallFlight < WALL_PLANT_LEAP_SECONDS);
+    const wallLooking = !shopifyDeckPlant && (wallPlanted || wallBracing || wallFlight >= 0 && wallFlight < WALL_PLANT_PUSH_SECONDS + 0.03);
     this.wallPlantLookW += ((wallLooking ? 1 : 0) - this.wallPlantLookW) * Math.min(1, (wallLooking ? 30 : 14) * dt);
     if (!wallLooking && this.wallPlantLookW < 0.004) this.wallPlantLookW = 0;
     // The lean: coiled a little back off the face, then out along the launch
     // line as the legs fire, and upright again over the first of the flight.
     const coiled = WALL_PLANT_CROUCH.lean;
-    const wallLean = wallPlanted ? coiled
+    const wallLean = shopifyDeckPlant ? 0
+      : wallPlanted ? coiled
       : wallPushing ? THREE.MathUtils.lerp(coiled, WALL_PLANT_LEAN, wallFired)
       : wallBracing ? coiled * WALL_PLANT_BRACE
       : wallReaching ? coiled * this.wallPlantCling : 0;
@@ -28782,6 +29042,10 @@ export class Player {
       const vz = this.walkVelocity.z;
       if (vx * vx + vz * vz > RUN_ANIMATION_THRESHOLD ** 2)
         targetYaw = wrapAngle(Math.atan2(vx, vz) - Math.PI);
+    } else if (this.shopifyBoardWallPlant && this.freeSkate && this.state === 'air' && !this.grounded &&
+        (this.wallPlantStickT > 0 || this.wallPlantBufferT > 0) && this.wallPlantDrawNormal.lengthSq() > 0.5) {
+      // Shopify Wallkick faces outward along the kick-off normal so approach -> stick -> launch has zero yaw snap.
+      targetYaw = wrapAngle(Math.atan2(this.wallPlantDrawNormal.x, this.wallPlantDrawNormal.z) - Math.PI);
     } else if (this.wallPlantSeatW > 0 || this.wallPlantSoleW > 0 || this.wallPlantPerchW > 0) {
       // On the face: chest in to the wall and turned open toward the way out,
       // so the launch finishes a turn instead of starting one. A rider's
@@ -30378,13 +30642,15 @@ export class Player {
       const onBoard = coming ? this.freeSkate : this.wallPlantBoard;
       const plant = sampleWallPlantMotion(hold, wallPlantHeld || coming ? -1 : this.wallPlantAge, onBoard);
       if (onBoard) {
-        // The board wallplant: the skate contact layer keeps both feet on the
-        // deck and the contact pass owns the hands. The back rounds over the
-        // knees while he is perched, then opens into the leap; a grab takes
-        // the arms straight back.
-        const leap = sampleWallPlantLeap(wallPlantHeld || coming || this.wallPlantAge < 0 ? -1 : this.wallPlantAge + CONST.fixedStep);
-        if (this.spineG) this.spineG.rotation.x += 0.3 * this.wallPlantPerchW - 0.22 * leap.arch;
-        this.wallPlantLeapW = this.grabbing || this.grabPose > 0.01 ? 0 : leap.spread;
+        if (!this.shopifyBoardWallPlant) {
+          // The board wallplant: the skate contact layer keeps both feet on the
+          // deck and the contact pass owns the hands. The back rounds over the
+          // knees while he is perched, then opens into the leap; a grab takes
+          // the arms straight back.
+          const leap = sampleWallPlantLeap(wallPlantHeld || coming || this.wallPlantAge < 0 ? -1 : this.wallPlantAge + CONST.fixedStep);
+          if (this.spineG) this.spineG.rotation.x += 0.3 * this.wallPlantPerchW - 0.22 * leap.arch;
+          this.wallPlantLeapW = this.grabbing || this.grabPose > 0.01 ? 0 : leap.spread;
+        }
       } else {
         // Coiled, the chest curls in over the knees. Off the wall it arches open:
         // arms thrown wide, the open-side knee driven up, the pushing leg long behind.

@@ -38,6 +38,7 @@ export class SkateControls {
   constructor() {
     addEventListener('keydown', event => {
       if ((event.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true]')) return;
+      if (!document.hidden) this.focused = true;
       if(!this.keys.has(event.code)){
         this.keyPresses.add(event.code);
         for (const action of ['spin','grab','grind'] as const)
@@ -148,6 +149,7 @@ export class SkateControls {
     }
     this.pendingPresses.clear();
     for (const action of actions) if (input[`${action}Pressed`]) this.pendingPresses.add(action);
+    if (!this.focused && !document.hidden && document.hasFocus?.()) this.focused = true;
     input.update();
     const pads = navigator.getGamepads?.() ?? [];
     this.pad = input.claimedSlot === null ? null : pads[input.claimedSlot] ?? null;
@@ -158,14 +160,20 @@ export class SkateControls {
     this.previousButtons = buttons;
     if(this.waitingForPadRelease){
       const connected=pads.filter((pad):pad is Gamepad=>Boolean(pad?.connected));
-      if(!connected.length||connected.some(pad=>pad.buttons.some(button=>button.pressed)||pad.axes.some(axis=>Math.abs(axis)>.22))){
-        input.armMenuReleaseGuard();this.pressedButtons=[];return;
+      const padBusy=connected.some(pad=>pad.buttons.some(button=>button.pressed)||pad.axes.some(axis=>Math.abs(axis)>.22));
+      if(connected.length&&!padBusy){
+        this.waitingForPadRelease=false;
+      }else{
+        // Keep a disconnected or held-on-reconnect gamepad suppressed until it
+        // reconnects cleanly at neutral, WITHOUT locking out keyboard or touch.
+        input.armMenuReleaseGuard();
+        this.pressedButtons=[];
       }
-      this.waitingForPadRelease=false;
     }
+    const activePadButtons = this.waitingForPadRelease ? false : buttons.some(Boolean);
     if (!this.focused || this.guarded) {
       this.touchPresses.clear();this.touchReleases.clear();
-      if (this.focused && !buttons.some(Boolean) && !this.keys.size && !this.touch.size
+      if (this.focused && !activePadButtons && !this.keys.size && !this.touch.size
         && !this.touchJump && Math.hypot(this.touchX,this.touchY)<=.125) this.guarded = false;
       else { input.armMenuReleaseGuard(); this.pressedButtons=[]; return; }
     }
