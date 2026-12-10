@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
+import {withSkateRuntime,makeInput,PERIMETER_APPROACHES} from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   const a=await server.ssrLoadModule('/src/animation/index.ts');
@@ -9,7 +9,10 @@ await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   const runtime=createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(a.RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const v=(...xyz)=>new THREE.Vector3(...xyz),at=name=>p.riderG.getObjectByName(name).getWorldPosition(v());
   const shorts=p.riderG.getObjectByName('meshy-shorts-surface'),point=v(),matrix=new THREE.Matrix4();
-  const walls=[[[0,.1,10],[0,0,1]],[[28,.1,-90],[0,0,-1]],[[28,.1,-42],[1,0,0]],[[-28,.1,-70],[-1,0,0]]];
+  // The current park's clear lanes to its perimeter walls (the shared harness's). Of the four this test
+  // was written with, the one up -Z now ends against the competition halfpipe and the one along -X
+  // against the planted circular ledge, both added by the Motu course rebuild, short of any wall.
+  const walls=PERIMETER_APPROACHES;
   let frames=0,vertices=0,gripFrames=0,minShorts=Infinity,maxFoot=0,maxHand=0,maxKnee=0,maxApexRatio=0,maxFootCase=null,maxBodyStep=0;
   const errors=[];
   for(const stance of [-1,1])for(const [position,heading] of walls){

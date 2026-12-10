@@ -17,6 +17,12 @@ const LIPS = {
 };
 // The Beach dock corner quarter's fall line, from the plaza.
 const QUARTER = {foot: [125.40049, 7, 18.22496], heading: [.553302, 0, .832981]};
+// The Beach's short spine ramp, from the spiral bowl: a straight coping 9.87 m
+// long and 4 m over the floor, from this end to (150.76, -33.65). `along` runs
+// up the coping from that end and `inward` down the fall line. (The dock
+// corner above is curved: an approach turned about its foot still meets it
+// square, so an air that drifts needs a straight wall.)
+const RAMP = {x: 142.86, z: -39.57, along: [.8, .6], inward: [-.6, .8], length: 9.87};
 
 /** A page helper: BoneMan stepped at the park's fixed step with its camera,
  * placed on the board rolling at a given pace. */
@@ -276,6 +282,112 @@ export async function checkShopifyAirTurn(page) {
   assert.ok(runs.spin.settleAfter < .1 && runs.spin.stanceKept, 'a half turn of his own lands him riding on, with no swing after: ' + text);
   assert.ok(runs.drift.turns === 1 && runs.drift.turnedBeforeLanding > .15 && runs.drift.landed && !runs.drift.bail && runs.drift.settleAfter < .15,
     'an angled carve drifting along the coping still turns smoothly along its landing parabola: ' + text);
+  return runs;
+}
+
+/** A vert air taken at an angle to the wall drifts along the coping, and he
+ * comes back down the wall he left, riding on the way he was drifting. The
+ * half turn is his through that air too: it starts from the heading he climbed
+ * with, and he lands facing the way he rides away, his stance kept, with the
+ * drift he had and no more, and nothing turns him on the wall after it.
+ * Approaches from square to 35 degrees off the fall line, either way, at the
+ * Beach's short spine ramp at 17 m/s; and the one the fault was measured on,
+ * 32 degrees off towards the coping's end and 1.3 m from it, which clips the
+ * ramp's end on the way up and goes back the other way with 1.5 m/s of drift.
+ * (A park wall is ridden in its own frame, and his heading on one was read
+ * from the flat run of his travel. On an 80 degree wall that is a sixth of the
+ * fall beside all of the drift. A landing read that way rode away along the
+ * coping at three times the drift he landed with; wherever that heading lay
+ * more than a quarter turn from the one he took off on he was relabelled as
+ * landing fakie, his stance flipped and his heading with it, and swung half
+ * round on the wall at 28 degrees a tick to face the way he had been facing.
+ * His facing, read the same way, drew him turned to the coping on the climb
+ * and coming round again all the way down.)
+ * Recorded from the last tick of the air to 20 ticks after the landing: his
+ * stance, his heading, and the angle the drawn body's forward axis turns in
+ * each tick. That axis is judged while he rides the wall he landed on: where
+ * the ramp runs out into the floor the riding pose hands a quarter turn from
+ * the body group to the skeleton, up to 23 degrees a tick of this axis after
+ * a square landing as well (and before this fix), which is no part of the
+ * landing and turns nothing he is drawn with. So the drawn skeleton is
+ * recorded beside it, by the line through his shoulders, and judged over all
+ * 20 ticks, the run out onto the floor included.
+ * The take-off is judged over the first five ticks of an air that drifts. (A
+ * square launch's first tick is still the hang's own: seating him off the wall
+ * reads as travel and turns him 41 degrees, as it did. The measured approach
+ * is still coming round from the ramp's end when it leaves the lip.) */
+export async function checkShopifyAngledAir(page) {
+  await page.evaluate(installShopifyCameraFixture);
+  await page.evaluate(installRig);
+  const cases = {measured: {skew: -32, from: 1.3}};
+  for (const skew of [0, 5, 10, 15, 20, 25, 30, 35]) for (const side of skew ? [1, -1] : [1])
+    // (taken off 3 m from the end the drift carries him away from: the whole ride stays on the ramp)
+    cases[(side > 0 ? 'up' : 'down') + skew] = {skew: side * skew, from: side > 0 ? 3 : +(RAMP.length - 3).toFixed(2)};
+  const runs = await page.evaluate(([W, cases]) => {
+    const {n, p, R, host, tick, ride} = window.__rig;
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), deg = r => +(r * 180 / Math.PI).toFixed(1);
+    const facing = new p.pos.constructor(), was = new p.pos.constructor();
+    // (the drawn skeleton's shoulder joints, and the line through them)
+    const shoulders = [p.armL, p.armR], across = new p.pos.constructor(), acrossWas = new p.pos.constructor(), joint = new p.pos.constructor();
+    if (!shoulders.every(bone => bone?.isBone)) throw new Error('the rider has no shoulder bones to read');
+    const fly = ({skew, from}) => {
+      // Up the wall is against `inward`; the approach is that turned by the skew, a positive one carrying him up the coping.
+      const c = Math.cos(skew * Math.PI / 180), s = Math.sin(skew * Math.PI / 180);
+      const h = [-W.inward[0] * c + W.along[0] * s, -W.inward[1] * c + W.along[1] * s];
+      const lip = [W.x + W.along[0] * from, W.z + W.along[1] * from];
+      ride([lip[0] - h[0] * 6, 7, lip[1] - h[1] * 6], [h[0], 0, h[1]], 17);
+      const count = n.airTurn.count, rows = [];
+      let aired = 0, launch = null, landed = -1, measured = false;
+      for (let i = 0; i < 420 && (landed < 0 || rows.length < landed + 21); i++) {
+        tick();
+        const air = p.vertAir && !p.grounded;
+        // (the hang's drift, as speed up the coping)
+        if (air && landed < 0 && !aired++) launch = {stance: p.stance,
+          drift: p.vertLatVel * R * (Math.sign(-p.vertNormal.z * W.along[0] + p.vertNormal.x * W.along[1]) || 1)};
+        // The drawn body's forward axis, in the world.
+        p.group.updateMatrixWorld(true);
+        facing.setFromMatrixColumn(p.bodyGroup.matrixWorld, 2).normalize();
+        const turn = measured ? facing.angleTo(was) : 0; was.copy(facing);
+        shoulders[0].getWorldPosition(across).sub(shoulders[1].getWorldPosition(joint)).normalize();
+        const skeleton = measured ? across.angleTo(acrossWas) : 0; measured = true; acrossWas.copy(across);
+        if (!aired) continue;
+        if (p.grounded && landed < 0) landed = rows.length;
+        rows.push({stance: p.stance, yaw: p.visualYaw, turn, skeleton, grounded: p.grounded, bail: p.isBailing,
+          wall: p.grounded && (p.groundHit?.normal.y ?? 1) < .97, at: (p.pos.x * R - W.x) * W.along[0] + (p.pos.z * R - W.z) * W.along[1]});
+      }
+      if (landed < 1 || rows.length < landed + 21) return {skew, from, aired, landed: false};
+      const span = rows.slice(landed - 1, landed + 21), after = span.slice(1), onWall = after.filter(r => r.wall);
+      return {skew, from, aired, landed: true, turns: n.airTurn.count - count, drift: +launch.drift.toFixed(2),
+        // from the last tick of the air to 20 ticks after the landing
+        stance: span.map(r => r.stance), yaw: span.map(r => deg(r.yaw)), turn: after.map(r => deg(r.turn)),
+        stanceKept: span.every(r => r.stance === launch.stance),
+        // (degrees: his heading's change over the tick that lands him)
+        jump: deg(Math.abs(wrap(after[0].yaw - span[0].yaw))),
+        // (degrees: the most his drawn body turns in a tick on the wall he landed on, the landing's tick included; and the ticks he rides it for)
+        sharpest: Math.max(0, ...onWall.map(r => deg(r.turn))), onWall: onWall.length,
+        // (degrees: what the line through his drawn shoulders turns in each of those 20 ticks, and the most of them)
+        shoulders: after.map(r => deg(r.skeleton)), skeleton: Math.max(...after.map(r => deg(r.skeleton))),
+        // (degrees: the most it turns in a tick over the first five ticks of the air, and in any tick of the air)
+        takeoff: Math.max(...rows.slice(0, 5).map(r => deg(r.turn))), air: Math.max(...rows.slice(0, landed).map(r => deg(r.turn))),
+        // (park m/s up the coping over his first five ticks down the wall: what he lands carrying of the drift)
+        carried: +((after[5].at - after[0].at) / (5 * host.fixedStep)).toFixed(2),
+        rode: after.every(r => r.grounded && !r.bail), bail: p.isBailing, board: n.boarding};
+    };
+    return Object.fromEntries(Object.entries(cases).map(([name, how]) => [name, fly(how)]));
+  }, [RAMP, cases]);
+  for (const [name, run] of Object.entries(runs)) {
+    const text = `${name}: ${JSON.stringify(run)}`;
+    assert.ok(run.landed && run.aired > 20 && run.turns === 1 && run.onWall >= 8 && (Math.abs(run.skew) < 10 || Math.abs(run.drift) > .9),
+      'reference: a vert air with the half turn in it, drifting along the coping where it is taken at an angle, that comes back down the wall it left: ' + text);
+    if (name !== 'measured' && Math.abs(run.drift) > .95)
+      assert.ok(run.takeoff < 10, 'the turn starts from the heading he climbed with: nothing turns him as he leaves the lip: ' + text);
+    assert.ok(run.stanceKept && run.jump < 5, 'nothing relabels the landing: his stance and his heading are kept across touchdown: ' + text);
+    assert.ok(run.sharpest < 10, 'nothing turns him on the wall after it: his drawn body turns less than 10 degrees in any tick: ' + text);
+    assert.ok(run.skeleton < 10, 'nor on out onto the floor: his drawn skeleton turns less than 10 degrees in any of the 20 ticks: ' + text);
+    assert.ok(Math.abs(run.carried - run.drift) < Math.max(.6, Math.abs(run.drift) * .5),
+      'he rides away down the wall with the drift he landed with, not along the coping: ' + text);
+    assert.ok(run.rode && run.board && !run.bail, 'he lands clean and rides away: ' + text);
+  }
   return runs;
 }
 
