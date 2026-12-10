@@ -20,6 +20,10 @@ export function deckTrickFromInput(x:number,y:number): DeckTrickKind {
   return x>.4?'heel':'kick';
 }
 
+/** `rightArm` / `leftArm` swing Player's armR (the anatomical left arm) and
+ * armL forward (-) or back (+) as the grab comes in. They are authored for the
+ * default mount, stance -1 with the deck nose first, where armR leads; see
+ * grabArmsMirrored for every other way round. */
 export const GRAB_TRICKS = [
   {kind:'indy',label:'Indy',direction:'RIGHT / NEUTRAL',hint:'{right} + {grab}',points:300,rate:500,pitch:.6,roll:.5,rightArm:1.2,leftArm:-1.7},
   {kind:'melon',label:'Melon',direction:'LEFT',hint:'{left} + {grab}',points:300,rate:500,pitch:.6,roll:-.5,rightArm:-2,leftArm:1.2},
@@ -78,6 +82,18 @@ export const GRAB_CONTACTS = {
   stalefish: { hand: 'trailing', edge: 'heel', pitch: SKATE_GRAB_TWEAKS.stalefish.boardPitch, roll: SKATE_GRAB_TWEAKS.stalefish.boardRoll, tuck: .12 },
   japan: { hand: 'leading', edge: 'toe', pitch: SKATE_GRAB_TWEAKS.japan.boardPitch, roll: SKATE_GRAB_TWEAKS.japan.boardRoll, tuck: .18 },
 } as const satisfies Record<GrabTrickKind, { hand: string; edge: string; pitch: number; roll: number; tuck: number }>;
+
+/** True when the hand on the board is on the rider's other side from the
+ * default mount (stance -1, deck nose first) that GRAB_TRICKS' arms are
+ * authored for, so the grab's arms are drawn mirrored: in the other stance,
+ * and in a nose or tail grab with the deck reversed (SkateAnimation gives the
+ * physical nose or tail to the nearer hand). A grab's free arm is then the same
+ * in either stance and either way round the deck. */
+export function grabArmsMirrored(kind: GrabTrickKind, stance: number, deckYaw: number): boolean {
+  const edge = GRAB_CONTACTS[kind].edge;
+  const endReversed = (edge === 'nose' || edge === 'tail') && Math.cos(deckYaw) < 0;
+  return (stance > 0) !== endReversed;
+}
 
 export const LIP_CONTACTS = {
   axle: { label: 'Axle Stall', support: 'both-trucks', pitch: 0, yaw: Math.PI / 2 },

@@ -49,7 +49,7 @@ import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } fr
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
 import type { BonusAlignmentPose } from './bonusDeparture';
 import { TUNING, CONST } from './tuning';
-import { GRIND_TRICKS, GRIND_CONTACTS, LIP_CONTACTS, grabTrickInfo, grabTrickFromInput, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
+import { GRIND_TRICKS, GRIND_CONTACTS, LIP_CONTACTS, grabArmsMirrored, grabTrickInfo, grabTrickFromInput, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { SkateAnimation } from './skateAnimation';
 import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferGrab, spineTransferNormal, SPINE_FLIP, SPINE_TRANSFER, VertAirMotion, type SpineTransferGrab, type SpineTransferMotion } from './vertSkateMotion';
 import { SkateOllieMotion } from './skateOllieMotion';
@@ -29917,7 +29917,8 @@ export class Player {
     }
 
     // Read the latched trick, not the current rotation/balance input.
-    const grabDefinition=grabTrickInfo(this.specialGrab?'mute':this.grabDrawnKind());
+    const grabKind=this.specialGrab?'mute':this.grabDrawnKind();
+    const grabDefinition=grabTrickInfo(grabKind);
     const pitchT=grabDefinition.pitch,rollT=grabDefinition.roll;
     const armRT=grabDefinition.rightArm,armLT=grabDefinition.leftArm;
     const poseBlend = Math.min(1, 12 * dt);
@@ -29925,6 +29926,14 @@ export class Player {
     this.grabRoll += (rollT - this.grabRoll) * poseBlend;
     this.armRPose += (armRT - this.armRPose) * poseBlend;
     this.armLPose += (armLT - this.armLPose) * poseBlend;
+    // The grab's arms (its swing, how far each is drawn in, the roll of his
+    // upper body) are authored for the default mount, stance -1 with the deck
+    // nose first. With the board in his other hand they go to the other side:
+    // the free arm of each grab is the same, mirrored, in either stance and
+    // either way round the deck.
+    const grabMirrored=grabArmsMirrored(grabKind,this.stance,this.deckYawOffset);
+    const grabArmR=grabMirrored?this.armLPose:this.armRPose,grabArmL=grabMirrored?this.armRPose:this.armLPose;
+    const grabInR=grabMirrored?.45:.55,grabInL=grabMirrored?.55:.45;
     // Grind: arms come out wide for balance, tipping with the needle.
     // Balance arms come out for grinds, manuals, AND lip stalls (the manual
     // writes the same balance field, so the tipping visual just works).
@@ -29964,11 +29973,11 @@ export class Player {
     const leanL = (this.armL?.userData.lean as number | undefined) ?? 0.25;
     if (this.armR) {
       this.armR.rotation.x =
-        this.armRPose * this.grabPose + anti + sym + slideR + 0.4 * this.wallridePose + 0.06 * breathe * idleW + // lead hand reaches down the wall; breath sways the idle hang
+        grabArmR * this.grabPose + anti + sym + slideR + 0.4 * this.wallridePose + 0.06 * breathe * idleW + // lead hand reaches down the wall; breath sways the idle hang
         0.18 * underW + (HS ? (HS.armXR + gripTrem) * HS.w : (0.3 + gripTrem + 0.55 * ck) * ledgeW + handOver); // hang arm swing: clip or authored
       this.armR.rotation.z =
         leanR -
-        this.grabPose * 0.55 +
+        this.grabPose * grabInR +
         1.15 * this.grindArmPose * (1 + 0.85 * armBal) + // balance arms out wide; on a grind they SWING WITH the roll — see the left arm
         1.25 * limbDropPose + // slam starfish
         2.1 * this.starPose + // star jump: arms thrown up-out
@@ -29979,7 +29988,7 @@ export class Player {
     }
     if (this.armL) {
       this.armL.rotation.x =
-        this.armLPose * this.grabPose -
+        grabArmL * this.grabPose -
         anti +
         sym +
         slideL -
@@ -29988,7 +29997,7 @@ export class Player {
         0.18 * underW + (HS ? (HS.armXL - gripTrem) * HS.w : (0.3 - gripTrem + 0.55 * ck) * ledgeW - handOver); // hang arm swing: clip or authored
       this.armL.rotation.z =
         -leanL +
-        this.grabPose * 0.45 -
+        this.grabPose * grabInL -
         // The spread goes ASYMMETRIC with the needle, in the same direction as
         // the body roll: going over her right, the right arm sweeps up and over
         // and the left drops. A true counterweight (left arm up) was tried and
@@ -30175,7 +30184,7 @@ export class Player {
       // Animated deck rotations are applied after sole seating below.
       if (this.boardSnapT > 0) this.boardG.visible = false; // snapped: no deck until the get-up ends
     }
-    if (this.upperG) this.upperG.rotation.z = .10 * this.grabRoll * this.grabPose;
+    if (this.upperG) this.upperG.rotation.z = (grabMirrored ? -.10 : .10) * this.grabRoll * this.grabPose; // the grab's roll goes with its arms
     // Mask hovers at the shoulder; the whole body flickers during
     // mask-invulnerability grace — but NOT during a wipeout's own grace:
     // the ragdoll already says everything the flash used to.
