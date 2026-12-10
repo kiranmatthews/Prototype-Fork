@@ -51,7 +51,7 @@ import type { BonusAlignmentPose } from './bonusDeparture';
 import { TUNING, CONST } from './tuning';
 import { GRIND_TRICKS, GRIND_CONTACTS, LIP_CONTACTS, grabTrickInfo, grabTrickFromInput, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { SkateAnimation } from './skateAnimation';
-import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferNormal, spineTransferTurnOffset, SPINE_FLIP, VertAirMotion, type SpineTransferMotion } from './vertSkateMotion';
+import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferGrab, spineTransferNormal, SPINE_FLIP, SPINE_TRANSFER, VertAirMotion, type SpineTransferGrab, type SpineTransferMotion } from './vertSkateMotion';
 import { SkateOllieMotion } from './skateOllieMotion';
 import { IceSkateMotion } from './iceSkateMotion';
 import { trickRepeatFactor, extendHeldTrick, type HeldTrickScore } from './trickScoring';
@@ -2058,18 +2058,34 @@ export class Player {
   private readonly previousDropInOffset = new THREE.Vector3();
   private spinePoseElapsed = 0;
   private spinePoseDuration = 0;
+  /** Seconds from the start of the transfer in the air to the landing it expects (its clock runs out just before). */
+  private spinePoseFlight = 0;
   private readonly spinePoseFrom = new THREE.Vector3(0,1,0);
-  // A transfer is drawn thrown about this world axis (in the sense of the
-  // turn), through this many radians, and each one is a little unlike the last.
+  // A transfer turns about this world axis (in the sense of the turn), through
+  // this many radians; `spinePoseVariant` is its number in the session.
   private readonly spinePoseAxis = new THREE.Vector3();
   private spinePoseTurn = 0;
   private spinePoseVariant = 0;
+  /** The grab the transfer in the air is drawn in (spineTransferGrab): the pose, with no grab taken. */
+  private spinePoseGrab: SpineTransferGrab = 'indy';
+  /** The grab pose on the rig is the transfer's own (spinePoseGrab), which nobody took: the trick system's
+   * grabKind is never set by it. */
+  private spineGrabShown = false;
+  /** The grab the rig is drawn in: the transfer's own while that is what is on him, else the one taken. */
+  private grabDrawnKind(): GrabTrickKind { return this.spineGrabShown ? this.spinePoseGrab : this.grabKind; }
   /** Whole turns the transfer in the air goes over forwards as well as crossing (spineTransferFlips),
    * and how far round them the drawn rig is, in radians. */
   private spinePoseFlips = 0;
   private spineFlipAngle = 0;
   /** How many of the session's transfers have had the flight to go over forwards (spineFlipsFor). */
   private spineFlipChances = 0;
+  /** For tests: the spine transfer in the air as it is drawn (angles in radians, times in seconds). */
+  get spineTransferDiagnostics(): { number: number; chance: number; flight: number; duration: number; elapsed: number; turn: number;
+      flips: number; flipped: number; grab: SpineTransferGrab; grabAsked: number; grabDrawn: number } {
+    return { number: this.spinePoseVariant, chance: this.spineFlipChances, flight: this.spinePoseFlight, duration: this.spinePoseDuration,
+      elapsed: this.spinePoseElapsed, turn: this.spinePoseTurn, flips: this.spinePoseFlips, flipped: this.spineFlipAngle,
+      grab: this.spinePoseGrab, grabAsked: this.spineGrabDrawn(), grabDrawn: this.grabPose };
+  }
   // A vert air nobody is steering: the loose body, and which air this is.
   private readonly vertAirMotion = new VertAirMotion();
   private vertAirVariant = 0;
@@ -8836,9 +8852,13 @@ export class Player {
       this.oBrakeHold = true;
       if (this.brakeT >= .35) {
         this.parkRestTime = this.parkSteerHold = 0;
+        this.softSkateImpactT = 0;
+        this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
         this.chargeTimer = this.skateCharge = this.walkRamp = 0;
         this.walkVelocity.set(0,0,0);
+        this.walkTurnaround = false;
+        this.walkIntent.set(0, 0, 0);
         this.skateBlockT = .24;
       }
     } else {
@@ -8882,7 +8902,11 @@ export class Player {
         if (this.brakeT >= .35) {
           this.dropInPerchFromFoot = true;
           this.backOutOfDropInPerch();
+          this.softSkateImpactT = 0;
+          this.stance = DEFAULT_SKATE_STANCE;
           this.freeSkate = this.skateOn = false;
+          this.walkTurnaround = false;
+          this.walkIntent.set(0, 0, 0);
           this.skateBlockT = .24;
           this.oBrakeHold = true;
         }
@@ -14216,7 +14240,7 @@ export class Player {
         point.x -= 2*off*rim.nx; point.z -= 2*off*rim.nz;
       }
       this.vertNormal.set(rim.nx,0,rim.nz);
-      return this.finishSpineTransfer(rim.y);
+      return this.finishSpineTransfer(rim.y, level);
     }
     const hp = this.hangPipe;
     const anchorCross = hp.crossCoord(this.vertAnchor.x, this.vertAnchor.z);
@@ -14268,19 +14292,19 @@ export class Player {
       this.vertAnchor.z = 2 * lipCross - anchorCross;
     }
     this.hangPipe = target;
-    return this.finishSpineTransfer(target.lipYOf(-side));
+    return this.finishSpineTransfer(target.lipYOf(-side), level);
   }
 
-  private finishSpineTransfer(lipY: number): boolean {
+  private finishSpineTransfer(lipY: number, level: Level): boolean {
     this.spinePoseFrom.copy(this.alignNormal);
-    this.spinePoseElapsed = 0;
+    // He comes down the far wall's own line, a hand's width inside its lip, and that wall is all but upright
+    // there: he is past the lip and well down it before it has him. The transfer is drawn to that
+    // touchdown (the wall under him now, where he was put across), not to the lip he passes on the way.
+    const under = this.queryGround(level);
+    const landY = under && under.y < this.pos.y ? Math.min(lipY, under.y) : lipY;
     const fallTime = (this.vVel + Math.sqrt(this.vVel*this.vVel +
-      2*TUNING.pipeAirGravity*Math.max(0,this.pos.y-lipY))) / Math.max(1,TUNING.pipeAirGravity);
-    this.spinePoseVariant++;
-    // One with the flight for it may go over forwards as well; then the turn has the whole of the flight.
-    this.spinePoseFlips = this.spineFlipsFor(fallTime);
-    this.spinePoseDuration = this.spinePoseFlips > 0 ? THREE.MathUtils.clamp(fallTime-SPINE_FLIP.settle,.3,1.15)
-      : THREE.MathUtils.clamp(fallTime*.75,.3,1.05);
+      2*TUNING.pipeAirGravity*Math.max(0,this.pos.y-landY))) / Math.max(1,TUNING.pipeAirGravity);
+    this.startSpinePose(fallTime);
     this.vertNormal.negate(); // the far pipe's wall faces the other way
     // The drawn turn goes from this wall's normal through wheels-down to the
     // far wall's: about this axis, by this much.
@@ -14299,9 +14323,21 @@ export class Player {
     return true;
   }
 
+  /** The transfer now starting, as it is drawn (sampleSpineTransfer), with `flight` seconds to land in:
+   * its turn has the whole of the flight, he is in the next of his grabs through it, and one with the
+   * flight for it may go over forwards as well. The park's crossing starts its own here too. */
+  private startSpinePose(flight: number): void {
+    this.spinePoseElapsed = 0;
+    this.spinePoseVariant++;
+    this.spinePoseGrab = spineTransferGrab(this.spinePoseVariant);
+    this.spinePoseFlips = this.spineFlipsFor(flight);
+    this.spinePoseFlight = Math.max(.25, flight);
+    this.spinePoseDuration = Math.max(.2, this.spinePoseFlight - SPINE_TRANSFER.settle);
+  }
+
   /** Whole forward turns the transfer now starting makes as well as crossing, with `flight` seconds to
    * land in (spineTransferFlips). Only a transfer with the flight for one is counted towards the next:
-   * a hop too short to go over leaves the count where it was. The park's crossing asks here too. */
+   * a hop too short to go over leaves the count where it was. */
   private spineFlipsFor(flight: number): number {
     if (flight < SPINE_FLIP.least) return 0;
     return spineTransferFlips(++this.spineFlipChances, flight);
@@ -27097,11 +27133,21 @@ export class Player {
     return this.axisF.z * this.wallNormal.x - this.axisF.x * this.wallNormal.z < 0 ? -1 : 1;
   }
 
-  /** The spine transfer in progress, while nothing else (a grab, a flip, a bail) owns the body. */
+  /** The spine transfer in progress, while nothing else (a deck flip, a bail) owns the body: his until the
+   * far wall has him, not only until its turn is made. A grab the player takes in it is his own: the
+   * transfer's is only drawn where he has none (spineGrabDrawn). */
   private spineTransferMotion(): SpineTransferMotion | null {
-    return this.spinePoseDuration>0 && this.spinePoseElapsed<this.spinePoseDuration &&
-      this.vertAir && !this.isBailing && this.grabPose<.01 && this.flipT<=0
-      ? sampleSpineTransfer(this.spinePoseElapsed,this.spinePoseDuration,this.spinePoseVariant,this.spinePoseFlips) : null;
+    return this.spinePoseDuration>0 && this.vertAir && !this.grounded && !this.isBailing && this.flipT<=0
+      ? sampleSpineTransfer(this.spinePoseElapsed,this.spinePoseDuration,this.spinePoseFlight) : null;
+  }
+
+  /** 0..1: how far into its grab the transfer in the air asks the drawn rig to be. It is the pose and
+   * nothing else (grabPhase stays 'none': nothing is called, scored or judged at the landing), and it
+   * gives way to any grab, flip or special the player takes himself. */
+  private spineGrabDrawn(): number {
+    if (this.grabPhase !== 'none' || this.specialGrab || this.specialFlip || this.kiteTowing || this.boardAbandonActive ||
+        !this.freeSkate || this.state !== 'air') return 0;
+    return this.spineTransferMotion()?.grab ?? 0;
   }
 
   /** Radians the drawn rig has gone over forwards in a transfer that does (spinePoseFlips). In the air
@@ -27169,7 +27215,7 @@ export class Player {
   private easeSurfaceAlignment(dt: number): void {
     if(this.spinePoseDuration>0){
       if(!this.vertAir||this.grounded||this.isBailing){this.spinePoseDuration=0;this.spinePoseElapsed=0;}
-      else this.spinePoseElapsed=Math.min(this.spinePoseDuration,this.spinePoseElapsed+dt);
+      else this.spinePoseElapsed+=dt; // (it runs on past the turn's own clock, to the landing: sampleSpineTransfer)
     }
     let alignTarget = 0;
     let targetNormal: THREE.Vector3 | null = null;
@@ -27370,15 +27416,6 @@ export class Player {
       if (!ownLie) VERT_Q2.identity().slerp(VERT_Q, this.alignPose);
       this.group.quaternion.premultiply(VERT_Q2);
       this.rootSurfaceAlignment.copy(VERT_Q2);
-      // A spine transfer is thrown, not turned. The drawn body winds up
-      // against the turn, is driven late and hard, runs past the far wall and
-      // comes back to it; the normal the simulation eases (and a skate camera
-      // reads for its up) keeps its even turn underneath.
-      const thrown = this.spineTransferMotion();
-      if (thrown && this.spinePoseAxis.lengthSq() > .5) {
-        VERT_Q.setFromAxisAngle(this.spinePoseAxis, spineTransferTurnOffset(thrown) * this.spinePoseTurn * this.alignPose);
-        this.group.quaternion.premultiply(VERT_Q);
-      }
     }
 
     // WALL PLANT: the body is drawn onto the face in a three-point crouch —
@@ -27529,7 +27566,7 @@ export class Player {
       this.walkIntent.lengthSq() > 1e-6;
     if (this.state === 'dead' || this.state === 'gameover') {
       targetYaw = this.deathFacingYaw;
-    } else if (this.runLevel?.parkSurfaces && (this.parkBoardStanding || this.dropInPerch)) {
+    } else if (this.runLevel?.parkSurfaces && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || this.dropInPerch)) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (this.state === 'hang' || (this.ledgeDropFall && this.state === 'air' && !this.doubleJumpAir)) {
       // The hands own facing from the first catch frame, including shimmy,
@@ -28248,7 +28285,7 @@ export class Player {
     }
 
     // Read the latched trick, not the current rotation/balance input.
-    const grabDefinition=grabTrickInfo(this.specialGrab?'mute':this.grabKind);
+    const grabDefinition=grabTrickInfo(this.specialGrab?'mute':this.grabDrawnKind());
     const pitchT=grabDefinition.pitch,rollT=grabDefinition.roll;
     const armRT=grabDefinition.rightArm,armLT=grabDefinition.leftArm;
     const poseBlend = Math.min(1, 12 * dt);
@@ -28563,11 +28600,19 @@ export class Player {
     // Grab tuck + Crash front-flip + slide/crawl crouch + slam poses,
     // blended (they're mutually exclusive in practice). The grab pose ramps
     // over grabTransition — land while it's anywhere but flat and you bail.
-    const targetPose = this.grabbing ? 1 : 0;
+    // (a spine transfer is drawn in a grab of its own: the pose goes to it the same way, and no grab is taken)
+    const transferGrab = this.spineGrabDrawn();
+    if (transferGrab > 0) this.spineGrabShown = true;
+    // (a grab of his own taken while he is drawn in the transfer's: the same one is simply his now; another is
+    // reached for once the drawn one has been let go)
+    else if (this.grabPose <= 0 || (this.grabbing && (this.grabKind === this.spinePoseGrab || this.grabPose <= 0.3))) this.spineGrabShown = false;
+    const targetPose = this.spineGrabShown ? (this.grabbing ? 0 : transferGrab) : this.grabbing ? 1 : 0;
     // reach IN at the snappy constant; the return-to-neutral matches the
     // grabRelease slider, so what you see IS the bail window
+    // (the transfer's own grab was never taken and has no bail window: it is let go in the time its release is drawn to)
+    const grabRelease = Math.max(TUNING.grabRelease, 0.05);
     const grabRate =
-      targetPose > this.grabPose ? dt / CONST.grabTransition : dt / Math.max(TUNING.grabRelease, 0.05);
+      targetPose > this.grabPose ? dt / CONST.grabTransition : dt / (this.spineGrabShown ? Math.min(grabRelease, 0.15) : grabRelease);
     // Move-toward, STOPPING at the target: stepping past it and bouncing back
     // made the whole pose strobe between two frames once the grab was fully
     // reached — which on screen read as the skater flashing "transparent".
@@ -29273,7 +29318,7 @@ export class Player {
         this.isBailing || this.state==='dead' || this.state==='gameover',
     });
     if(vertAirPose)this.playerAnimationBridge.modulateDeformations(skateVertAirElasticity(vertAirPose));
-    if(this.grabPose>0&&!this.specialGrab&&!this.specialFlip)this.playerAnimationBridge.modulateDeformations(skateGrabTweakElasticity(this.grabKind,this.grabPose,this.stance));
+    if(this.grabPose>0&&!this.specialGrab&&!this.specialFlip)this.playerAnimationBridge.modulateDeformations(skateGrabTweakElasticity(this.grabDrawnKind(),this.grabPose,this.stance));
     if(this.railVault?.skate&&!this.railVaultOnHand&&this.grabPose<=0)
       this.playerAnimationBridge.modulateDeformations(skateRailVaultElasticity(throughKeys(RAIL_VAULT_BEAT_AT,RAIL_VAULT_BEAT_AMOUNT,this.railVaultProgress)));
     if(this.kiteTowing&&this.kiteGrab.hang>0)this.playerAnimationBridge.modulateDeformations(
@@ -29367,7 +29412,7 @@ export class Player {
         underWeight: this.underK,
         underReturning: this.state==='grind'&&!this.railUnder,
         mount: mountPose.tuck + .75 * mountPose.settle,
-        manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabKind, grabWeight: this.grabPose,
+        manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabDrawnKind(), grabWeight: this.grabPose,
         kiteIndy:this.kiteTowing,
         // (going over a bar on the board: the deck in his hand, and back under his feet as he comes down)
         carry: this.railVaultCarry > 0.002 || this.railVaultOffDeck > 0.002 || this.railVaultBoardLift > 0.002 || this.railVaultSeatWeight > 0.002

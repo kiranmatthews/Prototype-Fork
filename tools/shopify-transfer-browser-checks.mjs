@@ -59,19 +59,22 @@ function installRig() {
  * riding, down the far wall or out over the lip, and he lands so, his stance
  * kept. Without the combo nothing crosses: an air left alone and a release
  * with the stick at rest come back down the wall they left.
- * A transfer with the flight for it sometimes goes over forwards as well (of
- * those, the session's second and fourth do, then one of every three): the
- * drawn body makes a whole turn more than the lie the simulation and the
- * camera keep, about his hips, and is round and still before he lands. It is
- * the transfer drawn another way: nothing is grabbed, no trick is called, and
- * it scores the transfer's 250 and no more. One with too little flight never
- * does, and is not counted towards the next that will. */
+ * He is drawn across the way Shopify's skater makes his: crouched from the
+ * lip, folded small in a grab that is only drawn (the next of his four that
+ * fold up, never a trick taken), let go for the wall. A transfer with the
+ * flight for it sometimes goes over forwards as well (of those, the session's
+ * first does, then its fifth and its eighth: one of every three): the drawn
+ * body makes a whole turn more than the lie the simulation and the camera
+ * keep, about his hips, in that grab, and is round before he lands. It is the
+ * transfer drawn another way: no grab is taken, no trick is called, and it
+ * scores the transfer's 250 and no more. One with too little flight never
+ * goes over, and is not counted towards the next that will. */
 export async function checkShopifySpineTransfer(page) {
   await page.evaluate(installShopifyCameraFixture);
   await page.evaluate(installRig);
   const runs = await page.evaluate(([spines, lips]) => {
     const {n, p, R, input, tick, ride} = window.__rig;
-    const run = (S, how, when, pace = 16, number = 1, chance = 1) => {
+    const run = (S, how, when, pace = 16, number = 2, chance = 2) => {
       const l = Math.hypot(S.inward[0], S.inward[1]), ix = S.inward[0] / l, iz = S.inward[1] / l;
       const side = () => (p.pos.x * R - S.x) * ix + (p.pos.z * R - S.z) * iz;
       ride([S.x + ix * S.back, S.y ?? 7, S.z + iz * S.back], [-ix, 0, -iz], pace);
@@ -80,6 +83,7 @@ export async function checkShopifySpineTransfer(page) {
       p.spinePoseVariant = number - 1; p.spineFlipChances = chance - 1;
       const lie = new p.pos.constructor(), lieWas = new p.pos.constructor(), body = new p.pos.constructor(), bodyWas = new p.pos.constructor();
       let flips = 0, lieSwept = 0, bodySwept = 0, bodySharpest = 0, flipMost = 0, flipLeft = null, grabbed = 0, tricked = 0, measured = false;
+      let drawn = 0, drawnLast = 0, flight = 0, kind = '', knees = 0, kneesLast = 0;
       // A trick's score waits in the running combo until the combo is banked.
       const scored = () => p.points + (p.comboPoints ?? 0), count = n.spine.count, exits = n.spine.exits, points = scored();
       const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -115,7 +119,11 @@ export async function checkShopifySpineTransfer(page) {
           }
           measured = true;
           flips = Math.max(flips, p.spinePoseFlips); flipMost = Math.max(flipMost, p.spineFlipAngle);
-          grabbed = Math.max(grabbed, p.grabPose); tricked = Math.max(tricked, p.flipT);
+          // (a grab taken as a trick is one thing; the grab a transfer is drawn in is another)
+          grabbed = Math.max(grabbed, p.grabPhase !== 'none' || p.grabbing ? 1 : 0); tricked = Math.max(tricked, p.flipT, p.specialFlip ? 1 : 0);
+          const d = p.spineTransferDiagnostics;
+          if (d.duration > 0) { drawn = Math.max(drawn, d.grabDrawn); drawnLast = d.grabDrawn; flight = Math.max(flight, d.flight); kind = p.spinePoseGrab;
+            kneesLast = p.boardG.userData.vertMotion?.kneeFlex ?? 0; knees = Math.max(knees, kneesLast); }
           flipLeft = p.spineFlipAngle % (2 * Math.PI);
         }
         lieWas.copy(lie); bodyWas.copy(body);
@@ -147,7 +155,9 @@ export async function checkShopifySpineTransfer(page) {
         // (degrees: the whole turn the flip adds, how far the lie and the body went, the body's most in one tick, and what of the flip was left at the landing)
         flips, flipMost: +(flipMost * 180 / Math.PI).toFixed(0), lieSwept: +(lieSwept * 180 / Math.PI).toFixed(0), bodySwept: +(bodySwept * 180 / Math.PI).toFixed(0),
         bodySharpest: +(bodySharpest * 180 / Math.PI).toFixed(1), flipLeft: flipLeft === null ? null : +(Math.min(flipLeft, 2 * Math.PI - flipLeft) * 180 / Math.PI).toFixed(1),
-        grabbed: +grabbed.toFixed(2), tricked: +tricked.toFixed(2), chances: p.spineFlipChances};
+        grabbed: +grabbed.toFixed(2), tricked: +tricked.toFixed(2), chances: p.spineFlipChances,
+        // (the transfer as drawn: seconds it was given to the wall, the grab he was drawn in and its most and last weight, his knees at their most folded and at the wall)
+        flight: +flight.toFixed(2), kind, drawn: +drawn.toFixed(2), drawnLast: +drawnLast.toFixed(2), knees: +knees.toFixed(2), kneesLast: +kneesLast.toFixed(2)};
     };
     const {long, short} = spines;
     return {
@@ -155,9 +165,9 @@ export async function checkShopifySpineTransfer(page) {
       topScreen: run(long, 'screen', 'top'), lipUp: run(long, 'up', 'lip'), downScreen: run(long, 'screen', 'down'), big: run(long, 'screen', 'top', 19),
       shortTop: run(short, 'screen', 'top'), shortUp: run(short, 'up', 'lip'), lateShort: run(short, 'screen', 'late'),
       deck: run(lips.deck, 'screen', 'top'), drop: run(lips.drop, 'screen', 'top'), lateDeck: run(lips.deck, 'screen', 'late'),
-      // Of the transfers with the flight for it, the session's second and fourth go over forwards; its first never does.
-      flipShort: run(short, 'up', 'lip', 16, 3, 2), flipLong: run(long, 'up', 'lip', 16, 4, 4), flipBig: run(long, 'screen', 'top', 19, 3, 2),
-      plainShort: run(short, 'up', 'lip', 16, 1, 1), flipNoRoom: run(long, 'screen', 'down', 16, 3, 2),
+      // Of the transfers with the flight for it, the session's first goes over forwards, then its fifth and its eighth.
+      flipShort: run(short, 'up', 'lip', 16, 1, 1), flipLong: run(long, 'up', 'lip', 16, 5, 5), flipBig: run(long, 'screen', 'top', 19, 8, 8),
+      plainShort: run(short, 'up', 'lip', 16, 3, 3), flipNoRoom: run(long, 'screen', 'down', 16, 1, 1),
     };
   }, [SPINES, LIPS]);
   const text = JSON.stringify(runs);
@@ -176,19 +186,22 @@ export async function checkShopifySpineTransfer(page) {
     assert.ok(run.stanceKept && run.offBeforeLanding < (name.startsWith('late') ? .3 : .15) && run.settled < .1,
       `${name}: he comes down facing down the far wall, his stance kept, and rides on facing the way he goes: ${text}`);
     assert.ok(run.wobble < .1 && run.sharpest < .5 && run.settle < .3, `${name}: his heading turns onto it smoothly, one way, with no whip: ${text}`);
-    assert.ok(run.grabbed < .01 && run.tricked === 0 && run.points === 250, `${name}: nothing is grabbed, no trick is called, and it scores the transfer alone: ${text}`);
+    assert.ok(run.grabbed === 0 && run.tricked === 0 && run.points === 250, `${name}: no grab is taken, no trick is called, and it scores the transfer alone: ${text}`);
+    // (as Shopify's skater crosses: folded small in a grab that is only drawn, and let go of it, still low over bent knees, for the wall)
+    assert.ok(run.drawn > .9 && run.drawnLast < .05 && run.knees > 2 && run.kneesLast > 1.15 && run.kneesLast < 1.5,
+      `${name}: he crosses folded small in his ${run.kind} grab, drawn and not taken, and has let it go for the wall with his knees still bent: ${text}`);
   }
   for (const name of level) {
     const run = runs[name];
     assert.ok(run.flips === 0 && run.flipMost === 0 && run.bodySwept < run.lieSwept + 60,
-      `${name}: a transfer that does not go over is drawn as it was (${name === 'flipNoRoom' ? 'and with too little flight one whose turn it would be does not' : 'as the first is'}): ${text}`);
+      `${name}: a transfer that does not go over is turned as its lie is and no further (${name === 'flipNoRoom' ? 'with too little flight, one whose turn it would be does not go over' : 'the session\'s second with the flight, or one too short'}): ${text}`);
   }
-  assert.ok(runs.flipNoRoom.chances === 1 && runs.flipShort.chances === 2 && runs.plainShort.chances === 1,
+  assert.ok(runs.flipNoRoom.chances === 0 && runs.flipShort.chances === 1 && runs.plainShort.chances === 3,
     `a transfer with the flight for it takes its turn whether it goes over or not, and one too short uses up none: ${text}`);
   for (const name of over) {
     const run = runs[name];
     assert.ok(run.flips === 1 && run.flipMost === 360 && run.bodySwept > run.lieSwept + 300,
-      `${name}: with the flight for it he goes over forwards as well, a whole turn more than the lie he is kept on: ${text}`);
+      `${name}: with the flight for it (${run.flight} s) he goes over forwards as well, a whole turn more than the lie he is kept on: ${text}`);
     assert.ok(run.flipLeft < .5 && run.bodySharpest < 45, `${name}: the turn is round before he lands, and is not a snap: ${text}`);
   }
   for (const name of ['deck', 'drop', 'lateDeck']) {

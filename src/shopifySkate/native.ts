@@ -274,6 +274,7 @@ export class BoneManRuntime {
     const board=this.presentation.skate.retarget.board;
     this.boardSparks=new BoardSparks(this.player,board,()=>this.renderProxy.drawn(board));
     this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
+    this.presentation.skate.groundPoseOwnsPush=()=>this.groundPose.ownsPush;
     this.host.scene().add(this.visual);
     this.collectVisuals();
     this.visual.visible = false;

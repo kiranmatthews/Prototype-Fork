@@ -7,7 +7,7 @@ import {checkShopifyRolling} from './shopify-rolling-browser-checks.mjs';
 import {checkShopifyTricks} from './shopify-trick-browser-checks.mjs';
 import {checkShopifyPark} from './shopify-park-browser-checks.mjs';
 import {checkShopifyTouchVerts} from './shopify-touch-vert-browser-checks.mjs';
-import {checkShopifyRider,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
+import {checkShopifyRider,checkShopifyStopTransitions,checkShopifyWindPixels} from './shopify-rider-browser-checks.mjs';
 import {checkShopifySound} from './shopify-sound-browser-checks.mjs';
 import {checkShopifyBalanceMeters} from './shopify-meter-browser-checks.mjs';
 import {checkShopifyReplay} from './shopify-replay-browser-checks.mjs';
@@ -286,6 +286,7 @@ for(const map of ['beach','atlantis']) {
  await run('rider-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{
   await wait(()=>window.shopifyBoneMan?.native?.steps>30);
   report['rider-'+map]=await checkShopifyRider(page);
+  if(map==='beach')report['stop-transitions-'+map]=await checkShopifyStopTransitions(page);
   report['wind-'+map]=await checkShopifyWindPixels(page);
  },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await run('park-'+map,base+'skate/?webgl=true&player=boneman&level='+map,async(page,wait)=>{

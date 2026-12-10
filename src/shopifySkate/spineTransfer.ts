@@ -318,17 +318,14 @@ export class SpineTransfers {
       plotIn: 0,
     };
 
-    // Keep BoneMan's expressive upper-body throw (`SpineTransferMotion`) synced to the live projected duration.
+    // The transfer as it is drawn (`SpineTransferMotion`: his grab tuck, and with the flight for it the
+    // forward flip), started as the engine's own is and kept to the live landing below. Drawn, not scored.
     p.spinePoseFrom.copy(startUp);
-    p.spinePoseElapsed = 0;
-    p.spinePoseDuration = THREE.MathUtils.clamp(landTime - TILT_FLUSH_BEFORE, .3, 1.15);
+    p.startSpinePose(landTime);
     p.vertNormal.set(c.x, 0, c.z);
     p.spinePoseAxis.crossVectors(p.spinePoseFrom, UP);
     if (p.spinePoseAxis.lengthSq() > 1e-6) p.spinePoseAxis.normalize(); else p.spinePoseAxis.set(0, 0, 0);
     p.spinePoseTurn = p.spinePoseFrom.angleTo(UP) + landNormal.angleTo(UP);
-    p.spinePoseVariant++;
-    // (one with the flight for it goes over forwards as well, as in the engine's own transfer: drawn, not scored)
-    p.spinePoseFlips = p.spineFlipsFor(landTime);
     p.vertAnchor.copy(far.at);
     p.transferCoolT = .3;
     p.score(CONST.ptsSpine, 'Spine Transfer');
@@ -418,7 +415,13 @@ export class SpineTransfers {
           tilt.current.applyQuaternion(this.rotQ.setFromAxisAngle(this.rotAxis.normalize(), step)).normalize();
         }
       }
-      if (p.spinePoseDuration > 0) p.spinePoseElapsed = Math.min(p.spinePoseDuration, prog * p.spinePoseDuration);
+      // His drawn transfer keeps the landing as it is plotted now: the board is let go, and a flip is
+      // round, by the wall he will really meet (Shopify re-times its somersault to the landing the same way).
+      if (p.spinePoseDuration > 0) {
+        p.spinePoseFlight = Math.max(tilt.elapsed, tilt.total);
+        p.spinePoseDuration = denom;
+        p.spinePoseElapsed = tilt.elapsed;
+      }
     }
 
     p.alignNormal.copy(tilt.current);
