@@ -41,7 +41,18 @@ export interface DiscardedBoard {
     impactCooldown: number;
     /** Solids this body cannot fit beside any more (see `pinchedBy`). */
     pinched: Set<SolidSurface> | null;
+    /** Which throw this body came from. The halves of a snapped board share it: they are one board. */
+    litter: number;
+    /** Set once the level has too many boards and this one is on its way out (see `purge`). */
+    fade: BoardFade | null;
 }
+/** One purged board fading away: every piece of it, drawn in see-through copies of its own materials. */
+type BoardFade = {
+    age: number;
+    boards: DiscardedBoard[];
+    materials: Map<THREE.Material, { material: THREE.Material; opacity: number }>;
+    shadows: boolean;
+};
 type Batch = {
     mesh: THREE.InstancedMesh;
     capacity: number;
@@ -57,6 +68,10 @@ const CONTACT_SKIN = .006;
 // Nothing a rider throws falls faster than this; it also bounds what a deck
 // can gather while a contact is holding it up.
 const TERMINAL_SPEED = 60;
+/** A level keeps this many thrown boards lying about, and no more. */
+export const MAX_LITTERED_BOARDS = 2;
+/** How long the oldest takes to fade away once a newer throw puts the level over that. */
+const PURGE_FADE_SECONDS = .7;
 const brake = (speed: number, amount: number) => Math.sign(speed) * Math.max(0, Math.abs(speed) - amount);
 /**
  * Take out of a copy of the rider's board whatever belongs to the live board alone (`userData.riderOnly`: the
@@ -80,8 +95,9 @@ function eachPiece(mesh: THREE.Mesh, visit: (world: THREE.Matrix4) => void): voi
 }
 type SurfaceBounds = { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; bounds: THREE.Box3; epoch: number };
 /** Level-owned decorative debris. Remounting releases the current discard;
- * it never recalls or deletes it. Sleeping pieces are spatially batched, so
- * accumulating boards do not accumulate per-frame physics or draw calls. */
+ * it never recalls it. A level keeps the newest `MAX_LITTERED_BOARDS` throws:
+ * one more and the oldest fades out and is gone. Sleeping pieces are spatially
+ * batched, so resting boards cost no per-frame physics or draw calls of their own. */
 export class DiscardedBoards {
     readonly root = new THREE.Group();
     onImpact: ((broken: boolean, speed: number) => void) | null = null;
@@ -140,7 +156,14 @@ export class DiscardedBoards {
     private poofed = 0;
     private settled = 0;
     private lost = 0;
-    constructor(private readonly random?: () => number) {
+    private purged = 0;
+    private throws = 0;
+    private fades = new Set<BoardFade>();
+    /** See-through copies of board materials not in use by a fade, by the material each is a copy of. */
+    private fadeCopies = new Map<THREE.Material, THREE.Material[]>();
+    private littered = new Set<number>();
+    /** `limit` is how many thrown boards may lie about at once (the game's is `MAX_LITTERED_BOARDS`). */
+    constructor(private readonly random?: () => number, private readonly limit = MAX_LITTERED_BOARDS) {
         this.root.name = 'discarded-board-pile';
         this.root.userData.editorGhost = true;
     }
@@ -164,20 +187,120 @@ export class DiscardedBoards {
         root.scale.y = root.scale.x;
         this.root.add(root);
         const chance = this.roll();
-        const board = this.addBody(root, true, chance < 0.16 ? 'snap' : chance < 0.25 ? 'fold' : 'none');
+        const board = this.addBody(root, true, chance < 0.16 ? 'snap' : chance < 0.25 ? 'fold' : 'none', ++this.throws);
         this.thrown++;
+        this.enforceLimit();
         return board;
     }
-    private addBody(root: THREE.Group, external: boolean, breakStyle: DiscardedBoard['breakStyle'], broken = false, lastSpin: object | null = null): DiscardedBoard {
+    private addBody(root: THREE.Group, external: boolean, breakStyle: DiscardedBoard['breakStyle'], litter: number, broken = false, lastSpin: object | null = null): DiscardedBoard {
         const board: DiscardedBoard = { root, external, stepped: false, breakStyle, velocity: new THREE.Vector3(), angular: new THREE.Vector3(), remaining: 30, rest: false, bounds: this.localBounds(root), broken, lastSpin, slots: [],
             center: new THREE.Vector3(), halfSize: new THREE.Vector3(), inverseInertia: new THREE.Vector3(),
             supported: false, support: null, supportMatrix: new THREE.Matrix4(), supportVelocity: new THREE.Vector3(),
-            quietTime: 0, contactTime: 0, airTime: 1, impactCooldown: 0, pinched: null };
+            quietTime: 0, contactTime: 0, airTime: 1, impactCooldown: 0, pinched: null, litter, fade: null };
         this.measureBody(board);
         this.active.add(board);
         this.bodies.add(board);
         this.preparedEpoch = -1;
         return board;
+    }
+
+    /**
+     * LITTER LIMIT: a level keeps the newest `limit` thrown boards. One throw
+     * more and the oldest goes, every piece of it, wherever it lies. A board
+     * already fading is on its way out and is no longer counted, and one that
+     * fell out of the level or was cleared by a spin left its place free.
+     */
+    private enforceLimit(): void {
+        for (;;) {
+            let oldest = Infinity;
+            this.littered.clear();
+            for (const body of this.bodies) {
+                if (body.fade) continue;
+                this.littered.add(body.litter);
+                oldest = Math.min(oldest, body.litter);
+            }
+            if (this.littered.size <= this.limit) return;
+            this.purge(oldest);
+        }
+    }
+    /**
+     * Fade a throw out and then remove it. Its pieces keep their physics
+     * meanwhile (a board still tumbling goes on tumbling, one on a moving
+     * platform rides it), but can no longer break or go back to sleep: a
+     * resting batch is shared with the boards that stay, and draws solid.
+     */
+    private purge(litter: number): void {
+        const fade: BoardFade = { age: 0, boards: [], materials: new Map(), shadows: true };
+        for (const board of this.bodies) {
+            if (board.litter !== litter || board.fade) continue;
+            // A resting board is drawn by its batch; fading needs meshes of its own back.
+            const rested = board.rest;
+            if (rested) this.wake(board);
+            board.fade = fade;
+            board.breakStyle = 'none';
+            fade.boards.push(board);
+            board.root.traverse(object => {
+                const mesh = object as THREE.Mesh;
+                if (!mesh.isMesh || !mesh.material) return;
+                // The materials (and a deck's array of them) are borrowed from the rider's
+                // live board and from every other discard: replace, never change in place.
+                mesh.material = Array.isArray(mesh.material)
+                    ? mesh.material.map(material => this.fadeMaterial(fade, material))
+                    : this.fadeMaterial(fade, mesh.material);
+                // (the batch it was resting in cast a shadow; the recovered meshes carry on doing so)
+                if (rested) mesh.castShadow = mesh.receiveShadow = true;
+            });
+        }
+        this.fades.add(fade);
+        this.purged++;
+    }
+    private fadeMaterial(fade: BoardFade, source: THREE.Material): THREE.Material {
+        let entry = fade.materials.get(source);
+        if (!entry) {
+            // Reuse the copy an earlier fade handed back. A see-through material is a shader
+            // program of its own; kept, it compiles once for the level and not once a purge.
+            const material = this.fadeCopies.get(source)?.pop() ?? source.clone();
+            material.copy(source); // as the source looks now (a kept copy may be an old likeness)
+            // A copy leaves the shader hooks behind, and the deck's artwork crop and wear live in them.
+            material.onBeforeCompile = source.onBeforeCompile;
+            material.customProgramCacheKey = source.customProgramCacheKey;
+            material.transparent = true;
+            material.needsUpdate = true;
+            entry = { material, opacity: source.opacity };
+            fade.materials.set(source, entry);
+        }
+        return entry.material;
+    }
+    private advanceFades(dt: number): void {
+        for (const fade of this.fades) {
+            fade.age += dt;
+            const left = 1 - fade.age / PURGE_FADE_SECONDS;
+            if (left > 0) {
+                for (const entry of fade.materials.values()) entry.material.opacity = entry.opacity * left;
+                // A shadow has no opacity to fade with; drop it at the halfway point rather than at the very end.
+                if (left < .5 && fade.shadows) {
+                    fade.shadows = false;
+                    for (const board of fade.boards) board.root.traverse(object => { object.castShadow = false; });
+                }
+                continue;
+            }
+            for (const board of fade.boards) {
+                if (!this.bodies.has(board)) continue; // lost to a pit or a spin meanwhile
+                this.retire(board);
+                // A rider still holding this board as their loose deck lets go of it on their next step.
+                board.remaining = Math.min(board.remaining, 0);
+            }
+            this.endFade(fade);
+        }
+    }
+    private endFade(fade: BoardFade): void {
+        for (const [source, { material }] of fade.materials) {
+            const spare = this.fadeCopies.get(source);
+            if (spare) spare.push(material); else this.fadeCopies.set(source, [material]);
+        }
+        fade.materials.clear();
+        fade.boards.length = 0;
+        this.fades.delete(fade);
     }
 
     /** One gesture can break a whole board OR clear fragments, never both. */
@@ -195,7 +318,8 @@ export class DiscardedBoards {
             if (!box.intersectsBox(worldBounds)) continue;
             board.lastSpin = token;
             const position = worldBounds.getCenter(new THREE.Vector3());
-            if (board.broken) {
+            // (a board already fading out has nothing left to break: it just goes)
+            if (board.broken || board.fade) {
                 this.retire(board);
                 this.poofed++;
                 this.onSpinHit?.(position, true);
@@ -298,6 +422,7 @@ export class DiscardedBoards {
                 sleeping.moving = moved;
             }
         }
+        if (this.fades.size) this.advanceFades(dt);
         // A reusable snapshot keeps new fragments out of the current iteration.
         // Once asleep, a pile incurs no queries, integration or pose allocations.
         this.frameBodies.length = 0;
@@ -523,8 +648,9 @@ export class DiscardedBoards {
             }
         } else if (!board.supported) this.leaveSupport(board);
         if (board.quietTime >= .2) {
-            velocity.set(0, 0, 0); angular.set(0, 0, 0); board.rest = true;
-            this.sleep(board);
+            velocity.set(0, 0, 0); angular.set(0, 0, 0);
+            // (a board fading out stays awake to the end: see `purge`)
+            if (!board.fade) { board.rest = true; this.sleep(board); }
         }
     }
 
@@ -726,7 +852,7 @@ export class DiscardedBoards {
                 const kick = new THREE.Vector3((this.roll() - 0.5) * 1.4, 0, i === 0 ? 1.4 : -1.4).applyQuaternion(board.root.quaternion);
                 half.position.addScaledVector(kick, 0.045);
                 this.root.add(half);
-                const piece = this.addBody(half, false, 'none', true, board.lastSpin);
+                const piece = this.addBody(half, false, 'none', board.litter, true, board.lastSpin);
                 piece.velocity.copy(board.velocity).multiplyScalar(0.45).add(kick);
                 piece.velocity.y = Math.min(4, 1.5 + impact * 0.16);
                 piece.angular.set((i === 0 ? 1 : -1) * 7, 3 + this.roll() * 4, (this.roll() - 0.5) * 8);
@@ -840,8 +966,12 @@ export class DiscardedBoards {
         batches: number;
         lost: number;
         poofed: number;
+        /** Boards the litter limit has sent away, and how many are fading out right now. */
+        purged: number;
+        fading: number;
     } {
-        return { thrown: this.thrown, snapped: this.snapped, folded: this.folded, active: this.active.size, settledPieces: this.settled, batches: this.batches.size, lost: this.lost, poofed: this.poofed };
+        return { thrown: this.thrown, snapped: this.snapped, folded: this.folded, active: this.active.size, settledPieces: this.settled, batches: this.batches.size, lost: this.lost, poofed: this.poofed,
+            purged: this.purged, fading: this.fades.size };
     }
     /** Clear the current life without retiring the Level's reusable owner. */
     clear(): void {
@@ -856,7 +986,9 @@ export class DiscardedBoards {
             body.external = false;
             body.support = null;
             body.supportVelocity.set(0, 0, 0);
+            body.fade = null;
         }
+        for (const fade of [...this.fades]) this.endFade(fade);
         this.active.clear();
         this.bodies.clear();
         this.sleepingSupports.clear();
@@ -870,7 +1002,7 @@ export class DiscardedBoards {
         }
         this.batches.clear();
         this.root.clear();
-        this.thrown = this.snapped = this.folded = this.poofed = this.lost = 0;
+        this.thrown = this.snapped = this.folded = this.poofed = this.lost = this.purged = 0;
     }
     dispose(): void {
         if (this.disposed)
@@ -879,5 +1011,8 @@ export class DiscardedBoards {
         this.disposed = true;
         this.root.removeFromParent();
         this.fractures.dispose();
+        // Copies of our own making: their textures stay with the boards they were borrowed from.
+        for (const copies of this.fadeCopies.values()) for (const material of copies) material.dispose();
+        this.fadeCopies.clear();
     }
 }

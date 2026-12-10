@@ -102,6 +102,7 @@ for(const button of ['jumpPressed','spinPressed','grindPressed','grabPressed']){
  m.reset(53);assert.equal(step().dz,0);assert.ok(step({...idle,[button]:true}).dz<0);
 }edges.push('each fresh face-button edge starts the tow');
 const report={pass:true,chargeSeconds:tuning.jumpChargeTime,chargeAcceleration:tuning.chargeBoost*KITE_TOW.accelerationScale,speedCases,partialRelease:partial,forcedBurst:burst,winds,airSteering,edgeReview:edges};
-const out=process.env.BEACH_OUTPUT??'docs/beach-street/kite-spring';
-await mkdir(out,{recursive:true});await writeFile(`${out}/motion.json`,JSON.stringify(report,null,2)+'\n');
+// Writes its report only when BEACH_OUTPUT names a folder; the reports under docs/ are dated evidence.
+const out=process.env.BEACH_OUTPUT;
+if(out){await mkdir(out,{recursive:true});await writeFile(`${out}/motion.json`,JSON.stringify(report,null,2)+'\n');}
 console.log('PASS faster forward speed, original steering, partial brake memory, one-second forced burst, capped energy, slower strong gusts and seven input-edge cases');

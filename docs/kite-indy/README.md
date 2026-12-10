@@ -41,6 +41,10 @@ It also checks that only the held wrist remains tethered during a failed grab.
 Existing kite controls, spring physics and ordinary skating regression checks
 pass without changing their expected results.
 
+Since 9 December 2026 these focused tests write their JSON only when asked. Use
+`KITE_INDY_OUTPUT=docs/kite-indy node tools/test-kite-grab.mjs` to regenerate
+`runtime-check.json`. The other commands already name their `BEACH_OUTPUT` folder.
+
 Actual Chrome review used `review.html` with the real game entrypoint and the
 existing development-only launch-review hooks. The test controls submit fixed
 input frames; they do not substitute a separate character or simulation.

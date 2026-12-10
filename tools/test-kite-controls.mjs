@@ -8,14 +8,18 @@ const data={v:1,name:'Kite control fixture',kiteTow:true,startWarpPad:false,spaw
  {t:'bonusplatform',p:[3,0,-100],to:[-3,.12,-105]},
  {t:'crate',p:[-5,0,-130],kind:'wood'},
  {t:'gate',p:[0,0,-215]}]};
-const out=process.env.BEACH_OUTPUT??'docs/beach-street/kite-controls',report={started:new Date().toISOString()};await mkdir(out,{recursive:true});
+// Writes its report only when BEACH_OUTPUT names a folder; the reports under docs/ are dated evidence.
+const out=process.env.BEACH_OUTPUT,report={started:new Date().toISOString()};if(out)await mkdir(out,{recursive:true});
 try{
  await withSkateRuntime(async({THREE,Level,Player,scene,TUNING})=>{
   const l=new Level(scene,{id:'kite-controls',name:data.name,data}),p=new Player(scene);p.rawInput=makeInput();
   const tick=(input=makeInput())=>{l.update(1/60);p.step(1/60,input,l);input.consumeEdges();};
   const reset=(x=0,z=0)=>{p.respawn(l,true,false,{position:new THREE.Vector3(x,.12,-z),heading:new THREE.Vector3(0,0,-1)});p.kiteMotion.reset(7);p.lives=9;};
   const launch=()=>tick(makeInput({spinPressed:true}));
-  const charge=frames=>{for(let i=0;i<frames;i++)tick(makeInput({jumpPressed:i===0,jumpHeld:true}));tick(makeInput({jumpReleased:true}));};
+  // Hold the centre lane against the seeded wind while charging. Drawn rails are solid bars
+  // (docs/LEVEL_FILE_FORMAT.md); left to drift, a long charge runs into the side of the x=-4
+  // rail at full speed, and a fall under the kite is fatal.
+  const charge=frames=>{for(let i=0;i<frames;i++)tick(makeInput({jumpPressed:i===0,jumpHeld:true,moveX:Math.max(-1,Math.min(1,-p.pos.x*3))}));tick(makeInput({jumpReleased:true}));};
   const pose=()=>{
    const parts=[[p.armL,p.gloveRight?.gripSocket],[p.armR,p.gloveLeft?.gripSocket]].map(([shoulder,grip])=>({shoulder:shoulder.getWorldPosition(new THREE.Vector3()).toArray(),grip:grip.getWorldPosition(new THREE.Vector3()).toArray()}));
    const uncrossed=(parts[0].shoulder[0]-parts[1].shoulder[0])*(parts[0].grip[0]-parts[1].grip[0])>0;
@@ -44,7 +48,8 @@ try{
    report.flip={name:p.flipName,time:p.flipT,special:p.specialFlip};assert.ok(p.flipT>0);assert.equal(p.specialFlip,null);
    tick(makeInput({grabPressed:true,grabHeld:true,transferPressed:true}));assert.equal(p.grabPhase,'none');assert.equal(p.specialGrab,null);
    reset(-4,8);launch();
-   for(let i=0;i<120&&-p.pos.z<17;i++)tick(makeInput({moveX:Math.max(-1,Math.min(1,(-4-p.pos.x)*3))}));
+   // A bar's end is solid, so the rail is caught with Grind held on the approach, not pressed 2 m in.
+   for(let i=0;i<120&&-p.pos.z<17;i++)tick(makeInput({grindHeld:true,moveX:Math.max(-1,Math.min(1,(-4-p.pos.x)*3))}));
    tick(makeInput({grindPressed:true,grindHeld:true}));
    report.grind={state:p.state,rail:p.grindRail?.name,visible:p.kiteVisual.root.visible};assert.equal(p.state,'grind');
    for(let i=0;i<24;i++)tick(makeInput({jumpHeld:true,grindHeld:true}));tick(makeInput({jumpReleased:true,grindHeld:false}));
@@ -89,4 +94,4 @@ try{
  });
  report.pass=true;console.log('PASS native kite controls, forward/uncrossed grip, grind/flip, automatic pad/avoidance and tethered collapse');
 }catch(e){report.pass=false;report.error=e.stack;throw e;}
-finally{report.finished=new Date().toISOString();await writeFile(`${out}/native-controls.json`,JSON.stringify(report,null,2)+'\n');}
+finally{report.finished=new Date().toISOString();if(out)await writeFile(`${out}/native-controls.json`,JSON.stringify(report,null,2)+'\n');}
