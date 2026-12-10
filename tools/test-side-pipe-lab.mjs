@@ -199,6 +199,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(steps.length >= 6 && steps.every(s => s.rise <= 1.61), `the on-foot steps are all within a tap jump (${steps.map(s => s.rise.toFixed(2))})`);
   const cratesAt = (x, y) => level.crates.filter(c => Math.abs(c.mesh.position.x - x) < 0.7 && (y === undefined || Math.abs(c.mesh.position.y - y) < 1.5));
   const f1 = v => v.toFixed(1);
+  /** The checkpoints the last run left unbanked, by number and place (a count alone does not say which). */
+  const unbanked = () => level.checkpoints.flatMap((c, k) => c.active ? [] : [`#${k + 1} at x ${f1(c.mesh.position.x)}`]).join(', ') || 'none';
 
   // ---- 0 · the slot steps: the course in depth, at its start -------------------
   {
@@ -370,7 +372,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     `P10: balanced, the long rail is ridden to its end (left it at x ${long?.endX?.toFixed(1)}, rail ends ${LONG_RAIL.x1})`);
   assert.ok(long.seconds > 2 && long.lean < 0.5 && long.speed > 25,
     `P10: ${long.seconds.toFixed(2)} s on the needle, never past ${long.lean.toFixed(2)}, leaving at ${f1(long.speed)} m/s`);
-  assert.equal(run.checkpoints, level.checkpoints.length, 'every checkpoint is on the on-foot line and gets banked');
+  assert.equal(run.checkpoints, level.checkpoints.length, `every checkpoint is on the on-foot line and gets banked (not banked: ${unbanked()})`);
 
   // ---- 2 · the stick alone never leaves a pipe ---------------------------------
   // Right is held for a quarter of a minute and Jump never touched: the rider
@@ -891,7 +893,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- 11 · a death goes back to the checkpoint before its pipe ------------------
   const toRail = play({ until: (log, q) => log.checkpoints === level.checkpoints.length && q.pos.x > LONG_PIPE.westLip - 2 });
-  assert.equal(toRail.checkpoints, level.checkpoints.length, 'the last checkpoint is banked on the way to the long rail');
+  assert.equal(toRail.checkpoints, level.checkpoints.length, `every checkpoint, the last one included, is banked on the way to the long rail (not banked: ${unbanked()})`);
   // Drop the rider into the hole under the rail, as a lost grind would.
   p.respawn(level, false, false, { position: p.pos.clone().set(LONG_PIPE.eastLip + 12, FINISH.top + 4, 0), heading: p.pos.clone().set(1, 0, 0) });
   let back = null;

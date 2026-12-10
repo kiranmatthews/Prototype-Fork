@@ -719,7 +719,11 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       assert.ok(roll.perch >= 100 + 8 && roll.perch <= 100 + 12 && roll.tipSteps >= 8 && roll.tipSteps <= 12,
         `${label}: he waits (stick held, stick let go, a hundred steps in all) until Jump, and then leans in for a beat (${roll.perch} steps on the coping, ${roll.tipSteps} of them the lean)`);
       assert.ok(!roll.meter && roll.scoreAfter === roll.scoreBefore, `${label}: it is a wait, not a stall: no needle, no points`);
-      const stood = roll.rows.filter(row => row.phase === 'perch'), settled = stood[Math.min(stood.length - 1, 40)], rolling = roll.rows.find(row => row.phase === 'deck');
+      // (how he rides: the step before he is brought to the coping, rolling up to it. His first steps on the board
+      // are still the mount's own landing, eased out of its air: his feet come apart and his hips down across them)
+      const stood = roll.rows.filter(row => row.phase === 'perch'), settled = stood[Math.min(stood.length - 1, 40)];
+      const rolling = roll.rows[roll.rows.findIndex(row => row.phase === 'set') - 1];
+      assert.ok(rolling?.phase === 'deck', `${label}: he rides up to the coping on the deck (${rolling?.phase})`);
       assert.ok(settled.pitch > 18 && settled.pitch < 27, `${label}: his tail is down and the nose up over the drop (${f2(settled.pitch)} degrees)`);
       assert.ok(Math.abs(rolling.hips.y - settled.hips.y) < 0.3 && Math.abs(settled.hips.x - roll.lipX) < 0.45,
         `${label}: he stands easy there, his weight at the edge and not out over the drop (${f2(rolling.hips.y - settled.hips.y)} m lower than he rides, ${f2(roll.lipX - settled.hips.x)} m past the lip)`);

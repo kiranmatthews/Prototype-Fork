@@ -143,7 +143,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.equal(run.deaths + run.bails, 0, `no death or bail on the intended line (${run.trouble.join('; ')})`);
   assert.ok(run.maxZ < 0.4, `held straight, the run stays on the centre line with no walls holding it there (max |z| ${run.maxZ.toFixed(2)})`);
   assert.ok(Math.abs(run.minY - BASIN.top) < 0.05 && run.maxY > VALLEY_BRINK.top + 5, `basin floor to over the valley brink (y ${f1(run.minY)} to ${f1(run.maxY)})`);
-  assert.equal(run.checkpoints, 12, 'all twelve checkpoints');
+  assert.equal(run.checkpoints, 12, `all twelve checkpoints (not banked: ${level.checkpoints.flatMap((c, k) => c.active ? [] : [`#${k + 1} at x ${f1(c.mesh.position.x)}`]).join(', ') || 'none'})`);
   for (const q of [P0, P1, DEEP, VALLEY, SWITCH_PIPE, C1, RAIL_PIPE, LONG_PIPE]) {
     const perch = run.perches.find(m => m.pipe === q.name);
     assert.ok(perch && perch.fromFoot && Math.abs(perch.x - q.westLip) < 1e-6 && perch.arrived < 2.2,
