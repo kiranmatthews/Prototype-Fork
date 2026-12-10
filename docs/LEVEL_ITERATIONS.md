@@ -17129,3 +17129,94 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **Verification.** `node tools/test-skate-backflip-motion.mjs`: pass. The cases past the first lane and the closing checks, which the failure had cut off, pass on their own merits, over eight runs (four walls, both stances). The Backflip starts with the ollie. At the apex his hips come down to 0.47 of their entry height over his feet (limit 0.65). One planted hand holds the deck's edge for 120 frames within 0.57 mm. His feet stay within 2.5 mm of the deck and his shorts 6.5 cm clear of it. His knees bend at most 61.3° (limit 77°), and his body turns at most 12.1° a step (limit 25.8°). Every run lands cleanly for 2500 points at ×1. `npm run build` and `npm run check:release` (`3715 files, 996,342,990 / 1,000,000,000 bytes`): pass. No game code changed, so there was no browser playtest.
 - **Published.** The push's own run (48462413300) built 03:11–03:14 UTC and deployed, live 03:15. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-10 03:12 UTC`, and the main game and `skate/?player=boneman&level=beach` load with 0 console or page errors and no failed requests.
 - **Left as it was.** Like its siblings (`test-skate-indy-motion`, `test-skate-kickflip-motion`, `test-tornado-twist-pose`, `test-skate-contacts`), it is still in no npm suite, so nothing ran it when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
+
+### 2026-12-09 — `check:side-pipe` runs to the end again: three failing checks traced to the change that broke each
+
+- **Brief:** three node checks failed on `main` (seen at `8facf5d2`), so `npm run check:side-pipe` stopped at
+  the first and the checks after it never ran. For each, find out whether the level, the game or the test's
+  expectation changed, using `git log` and `git bisect` with the single test, and fix the real cause without
+  weakening an assertion. Done when `test-side-pipe-lab`, `test-side-pipe-lab-forward` and `test-vert-run-up`
+  exit 0, `check:side-pipe` runs to the end and `npm run build` passes.
+- **Elapsed:** about 43 min from the prompt (20:14 UTC) to all of that validated, the release-build browser
+  check included (20:57 UTC). Each bisect step ran in a sparse scratch worktree, so this checkout was never
+  switched.
+- **Side Pipe Lab, both views: 11 of 12 checkpoints.** The checkpoint missed was not the last one. It was
+  Checkpoint 4 at x 192, the bottom of the plunge. The 8 December merge entry had it right ("missing #3 at
+  x 192", counted from 0). The wall-ride entry and the 10 December spine-transfer entry above call it "the last
+  one", as section 11's message did ("the last checkpoint is banked on the way to the long rail"), but that
+  assertion counts all twelve.
+  - *What changed:* the game, by design. The level source has no change in this clone's history, which reaches
+    back to 3 December. The first bad commit is `241d77f1`, the on-foot mid-air spin glide asked for on
+    8 December. Its parent `f1da3baf` banks 12 and `241d77f1` banks 11. On today's tree the same run with
+    `spinGlide` set to 0 banks 12.
+  - *Why:* the course bot spun at a checkpoint whenever one was within 2 m of his height. So it spun as he came
+    down from his jump off the last falling slab, while his feet were still 0.9 m above the top of the box. A
+    spin reaches out to the sides and never below his feet, so that spin could not touch the box yet. With the
+    glide off he fell on into the box three frames later, and the spin, still going, swept it. Now that spin is
+    a glide. It catches the fall (−18.0 m/s to +0.6) and slows it to about 3.6 m/s while Spin is held. That
+    carries him over the box, 0.8 m above it, and he comes down at x 194.3, against the stack of crates after it.
+  - *Fix (`tools/side-pipe-lab-bot.mjs`):* the bot spins at a checkpoint once it is level with him (his feet
+    below its top), as a player does. It now catches Checkpoint 4 as he comes down beside it, at x 191.0. Game,
+    level and tuning are unchanged. Otherwise the run reads as it did before the glide. Its flat speeds, pop-out
+    carries, plunge air, ridge, rail, held-bounce and hang figures match `f1da3baf`'s to the printed digit, and
+    a pop-out's first frame is within 0.1° and 0.01 m. The course takes 832 m in 140.3 s, against 140.8 s then.
+  - The three checkpoint-count assertions now name any checkpoint left unbanked, by number and x, and
+    section 11's message says what it counts ("every checkpoint, the last one included"). What they assert is
+    unchanged.
+- **`test-vert-run-up`: "his feet are about as far apart as he rides (0.77 m; riding, 0.50 m)".**
+  - *What changed:* the test's sample, not his stance. The first bad commit is `8f8b93e7`, the 180 ollie as one
+    continuous motion; its parent `fa6e0232` passes. Perched on the coping his feet are 0.77 m apart, as
+    designed on 26 November, at both commits. Riding they are 0.75 m at both. The test took "how he rides" from
+    the first deck frame after it places him on the board. That frame is the touchdown of the mount's own
+    ollie, which the game counts as a sketchy landing. `8f8b93e7` eases into a sketchy landing over 0.1 s where
+    it used to cut, so the first four frames now come out of the air pose: 0.50, 0.59, 0.68 and 0.73 m, then
+    0.75 m. From the fifth frame on, his stance and hip height are the same as at the parent, frame by frame.
+  - *Fix (`tools/test-vert-run-up.mjs`):* "how he rides" is now the step before he is brought to the coping, as
+    he rolls up to it, and the test asserts that it is a deck frame. That frame is used for all three
+    comparisons that read it. Every limit is unchanged. Against the old frame at `fa6e0232`, two of the three
+    comparisons now have less slack and the third has the same. On the coping his hips are 0.14 m lower than he
+    rides (0.09 m before, limit 0.3). His head is turned 0.63 rad from where it rides (1.16 before, at least 0.3
+    required). His feet are 0.77 m apart against 0.75 m (×1.03 both times, limit ×1.45). The corrected test
+    passes at `fa6e0232` and on today's tree.
+- **Checks:**
+  - The three tests above each exit 0.
+  - `npm run check:side-pipe` runs to the end and passes, in 6 min 36 s: halfpipe contact, both labs, vert air
+    motion, spine-transfer flip and vert run-up. The vert air and spine-transfer checks also drive the course
+    bot, and `check:side-pipe` had not reached them since it began stopping at the first failure.
+  - `npm run build`: pass.
+  - The release build (`Codex/sol fork · build 12-09 20:52 UTC`) at 1440×900 in Chromium, with Side Pipe Lab
+    from `?playtest&level=side-pipe-lab`. The spawn is supported. L lands on each of the twelve checkpoints in
+    order, grounded on its floor each time, Checkpoint 4 at (192, −2.4) among them, and K steps back. There were
+    no console errors and no failed requests.
+  - Only tools and this log changed, so the shipped game is the same code. `public/levels.json` and the tuning
+    are untouched.
+- **Still open:** a `full_suite` Pages run gates on `check:all`, where `check:side-pipe` is the 19th of 53
+  commands. It still stops sooner, at `tools/test-swim-death-polish.mjs:56` in `check:swimming` (the Pages
+  entry above), which this brief leaves alone.
+
+### 2026-12-09 — Shopify Skate: an angled vert air lands facing the way he rides, his stance kept
+
+- **Brief.** "In the Shopify fork (`/skate/?player=boneman&level=beach`), a vert air taken at an angle to the wall lands with an unnecessary body swing. A square-on vert air is fine (the `airturn` browser suite covers that and passes)." Measured by the owner on the published build (`8facf5d2`) at the Beach's short spine ramp, 32° off the fall line at 17 park-m/s, 1.3 m from the coping's end: the half turn has him facing down the wall (−180°, 5° off his run-out) when he lands, and on the landing tick "`p.stance` flips from -1 to 1 and `p.visualYaw` jumps by 180 degrees. The drawn body (`p.bodyGroup` world Z axis) then swings 28, 27, 22 ... degrees per tick, about 170 degrees in total over 20 ticks, to come back to the heading it already had." Asked for: a browser check modelled on the plain vert air case with the approach turned 25 to 35° off the fall line; the touchdown relabel found and the heading compared "in the wall's own plane rather than in the horizontal plane". "Done means: for approaches from 0 to 35 degrees either side, the stance is unchanged across touchdown, the drawn body turns less than about 10 degrees in any tick after landing, and the existing `airturn`, `landings`, `spine` and `attitude` cases in `tools/test-shopify-browser.mjs` still pass."
+- **Elapsed time.** ~2 h 15 min prompt-to-validated (`20:13–22:25 UTC`: the fix and its check on the branch at 21:34, merged with `main` at 21:51, the merged packaged build's checks and smoke ride done by 22:25; including context compactions, two production builds, and a first packaged run thrown away because its preview server answered at the site root and not at `/Prototype-Fork/`). Published the next morning on the owner's go-ahead: see the last note.
+- **What was wrong.** One cause, in three places. A park's transition faces are ridden in the wall's own frame: his heading keeps its angle off the fall line as the wall stands up (`skateSurfaceDirection`). But his heading on one was *read* from the flat run of his travel, and on the 77–79° face he lands on (normal height 0.19–0.22) the fall's flat run is a fifth of it and the drift's is all of it.
+  - **The landing** (`Player.stepAir`) took its heading that way. A landing 10° off the fall line read 39° off it, 19° read 59°, 25° read 67°, and the ride took that as his angle on the wall: he rode away along the coping at three to four times the drift he landed with (the brief's 1.5 m/s became 5.6 m/s), and from 25° on several rode off the end of the ramp.
+  - **The fakie drop-in rule** compares that heading with the one he took off on (more than 101.5° apart is a fakie landing). Swung towards the coping, it crossed the line for approaches of 10 to 25° and for the brief's: his stance flipped and his heading with it, though the half turn already had him facing down the wall, and his body came round half a turn on the wall. The owner's reading reproduces (stance −1 → 1, heading +179.8°, then 33, 27, 21, 28, 10, 9 …° a tick). Across the sweep at 17 m/s: 0° and ±5° were fine; ±10°, ±15°, ±20° and −25° flipped (heading jump 149–180°, 32–58° a tick, 168–188° swept on the wall); +25°, ±30° and ±35° kept the stance but turned 17–28° a tick and rode off along the coping.
+  - **His facing** (`syncVisual`) read his travel the same way. On the climb it drew him turning to the coping as the wall steepened (39° by the lip on a 30° approach, 2–7° a tick), and with the landing put right it would have unwound as much all the way down (the existing `airturn` case's drifting run caught that: 38° in the ten ticks after landing).
+- **Key changes.** No tuning value changed. Everything is gated on a park's transition faces (`level.parkSurfaces` with `pipeTransition`), which only the Shopify fork's parks have: the main game's levels read exactly as before.
+  - **Landing heading** (`src/player.ts`). On a park transition the landing's heading is his tangential landing velocity read in the wall's own frame (`skateSurfaceHeading`, the inverse of the transform the ride moves him by, as the engine already did for its own gravity-track verts). He rides away with the drift he landed with.
+  - **Fakie rule** (`src/player.ts`). On such a landing a rider who already faces within that same 101.5° of the way he lands riding is riding on forwards, and is not relabelled. One still facing up the wall (a grab or a spin that brought him back, or no half turn at all) is relabelled as before.
+  - **Facing on the wall** (`src/player.ts`, `facesInWallFrame`). Riding a park transition, his travel is read in the wall's frame as well: he is drawn facing the way he rides on it, up and down.
+  - **The half turn** (`src/shopifySkate/airTurn.ts`). Back down a wall it aims at that same wall-frame landing heading, and a heading it holds on a wall is handed to the facing in the wall's frame. A landing plotted off the wall (the drift that carries him past the coping's end onto the flat) keeps the aim it had: the `attitude` case's off-the-end runs caught the wall frame being used there. A hang that drifts keeps the heading he climbed with for its first two steps, so the eased turn starts from it. (With the climb no longer bringing him to the lip half turned, those two steps, in which the hang seats him off the wall, read as travel and snapped him up to 44° in a tick.) A square launch is left exactly as it was.
+- **Focused verification.**
+  - New `angledair` case (`tools/test-shopify-browser.mjs`; `checkShopifyAngledAir` in `tools/shopify-transfer-browser-checks.mjs`), modelled on the plain vert air case: the brief's approach (32° off towards the coping's end, 1.3 m from it) and fifteen more from square to 35° either side, at 17 m/s. Each run records his stance, his heading, the angle the drawn body's forward axis turns and the angle the line through his drawn shoulders turns, tick by tick from the last tick of the air to 20 ticks after the landing (all in the report file). It asserts the stance and the heading kept across touchdown; under 10° a tick of the body's axis on the wall he landed on; under 10° a tick of the shoulder line over all 20 ticks; under 10° a tick over the first five ticks of an air that drifts; and a ride away with the drift he landed with.
+  - On the unfixed source it fails on the measured approach: stance −1 → 1, heading +179.8°, the body's axis 33.2° and the shoulder line 38.4° in a tick on the wall, away along the coping at 5.57 m/s for a 1.5 m/s drift.
+  - Fixed, on the packaged build, all 16 runs: stance kept; heading 0.1–0.9° across the landing tick; the body's axis at most 1.4–3.2° a tick on the wall (15–18 of the 20 ticks); the shoulder line at most 5.0–7.6° a tick over all 20 (most of that is the wall's own curve under him: a square landing read 7.2° before the fix too); drifting take-offs 2.1–4.7° a tick; the measured approach rides away at 1.49 m/s for its 1.5.
+  - The brief's four on the packaged build: `airturn` (its plain, grab and late-spin runs read as they did: 2.4 rad turned before landing, 0.005 rad of settling after; its drifting run settles 0.013 rad, against a limit of 0.15), `landings`, `spine` and `attitude` (off the end of the coping: heading at most 0.13 rad a tick and round 4–5 ticks before he lands, as before): pass. Beside them `rollback`, `walls`, `park-beach`, `park-atlantis`, `touch-vert-beach` and `root`: pass. Every case ran with a clean console and no failed or external request.
+  - `npm run build` and `npm run check:release` (`3715 files, 996,338,118 / 1,000,000,000 bytes`): pass.
+  - Packaged `dist/` served at `/Prototype-Fork/`, in Chromium at MAX/native (1440 × 900, `Codex/sol fork · build 12-09 21:52 UTC`), `skate/?webgl=true&player=boneman&level=beach`. The brief's approach and one at 30° were placed as the check places them and then ridden by the page's own loop with nothing held, read once per engine step (1/60 s): stance −1 from the take-off to 60 steps after the landing; heading 0.4° and 0.9° across the landing step; the body's axis at most 1.2° and 1.4° a step on the wall; 1.49 m/s carried for the 1.5 m/s drift; and the turn's stage still `turning` at touchdown, as in the brief. Frames held at the landing step and 4 and 12 steps after it show his back to the camera, riding away down the wall with the board in line. The same ride on the unfixed source has him turned to face the camera with the board broadside four steps after landing (stance 1; 33, 27, 21° a step). 0 console or page errors, no failed or external requests. Frames reviewed outside the repo.
+- **Left as it was.**
+  - **The brief's own measure at the foot of the ramp.** The body group's forward axis still makes a quarter turn where the ramp runs out onto the floor, beginning in the last ticks of the 20: 9, 9.4, 11.4, 12.5, 12.8, 22.9, 8.4, 5.3, 1.4° a tick. It is the riding pose handing that quarter turn from the body group to the skeleton, and no part of the landing: a square landing reads the same sequence on the unfixed source, and through it his drawn shoulders, hips, feet, chest, head and board each turn under 10° a tick (at most 6.1, 9.8, 6.4, 6.7, 6.5 and 5.9° after a square landing, the brief's and one at 30°). So "less than about 10 degrees in any tick after landing" holds for that axis on the wall and for the drawn skeleton throughout, and the check asserts it that way.
+  - **The take-off of a square launch.** Its first air tick still turns him 41°, as it did: the hang seating him off the wall reads as travel. At ±5°, which launch as square, it reads 46–48° where it read 36–38°: the climb used to bring him to the lip already turned part of the way towards the coping (1–6° a tick over its last six ticks). Flagged separately.
+  - **The ride down the wall.** The engine keeps his heading's angle off the fall line while gravity changes his speed, so the sideways share grows with it on the way down (3.6 m/s at the landing to 6.2 m/s at the foot on the 35° run, the mirror of the climb): the authored ride, untouched.
+  - **`touch-vert-atlantis`** fails at its on-foot ledge grab (`tools/shopify-touch-vert-browser-checks.mjs:195`: he ends standing on the ledge on his board, `state: ride`, where a hang is expected) on this build and identically on the source before this change (`5debc0bc`); flagged separately.
+- **Published pages.** Held on its branch (`claude/affectionate-heisenberg-3i0in5`) until the owner's go-ahead at 03:01 UTC on 10 December. `main` had moved thirteen commits on by then: the trick hand-over, the spine transfer's redraw and the park stop transitions in the engine, the rest tests and log. On the merge with `1814c095`, which holds all of those engine changes, `npm run build` and `npm run check:release` (`3715 files, 996,344,409 / 1,000,000,000 bytes`) pass, and on its packaged build (`Codex/sol fork · build 12-10 03:03 UTC`) `angledair`, `airturn`, `landings`, `spine`, `attitude`, `rollback`, `walls`, `park-beach`, `park-atlantis`, `touch-vert-beach` and `root` pass, each with a clean console; `angledair` reads as above (its shoulder line 5.2–7.6° a tick). The five commits `main` gained during that run (to `f97146e8`) change only tests and the log. Go-live is recorded below.
