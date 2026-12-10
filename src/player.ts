@@ -10198,11 +10198,13 @@ export class Player {
       previousNormalY > .9 &&
       hit?.vert === true && hit.normal.y < .5;
     // (and a rider who came over a side-on pipe's lip flat out is not reached for at all: he has left it, in the air)
-    // On foot, keep step-down ground follow within walkable stair/slope range (0.56 m)
-    // so stepping off any box, bench, or ledge taller than a step detaches naturally
-    // into air instead of snapping down across a 1+ m drop on the same mesh.
+    // On foot on a compound closed solid mesh, keep step-down ground follow within
+    // walkable stair/slope range (0.56 m) so stepping off any box, bench, or ledge
+    // taller than a step detaches naturally into air instead of snapping down across
+    // a 1+ m drop on the same mesh (while preserving legacy platform/ramp downWindow).
     const baseDownWindow = leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
-    const downWindow = !this.freeSkate && !steepHit ? Math.min(baseDownWindow, .56) : baseDownWindow;
+    const downWindow = !this.freeSkate && !steepHit && previousGroundHit?.mesh?.userData.solidSides
+      ? Math.min(baseDownWindow, .56) : baseDownWindow;
     if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level);return;}
     if(hit?.lethal&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){
       this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;

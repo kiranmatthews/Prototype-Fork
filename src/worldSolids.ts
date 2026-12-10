@@ -215,7 +215,9 @@ export class WorldSolids {
     }
     const top=Math.max(this.tri.a.y,this.tri.b.y,this.tri.c.y);
     if(q.soleClearance!==undefined&&top<=Math.min(from.y,to.y)+q.soleClearance)return;
-    const oneSidedWall=surface.mesh.userData.solidSides===true;
+    const mat=surface.mesh.material;
+    const doubleSided=Array.isArray(mat)?mat.some(m=>m.side===THREE.DoubleSide):mat?.side===THREE.DoubleSide;
+    const oneSidedWall=surface.mesh.userData.solidSides===true&&!doubleSided;
     if(oneSidedWall){this.tri.getNormal(this.faceNormal);if(surface.matrix.determinant()<0)this.faceNormal.negate();}
     let t=0;
     for(let iteration=0;iteration<32;iteration++){
