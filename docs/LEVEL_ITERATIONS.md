@@ -17116,6 +17116,19 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - `npm run build` and `npm run check:release` (`3715 files, 996,337,432 / 1,000,000,000 bytes`): pass.
   - Packaged `dist/` in real Chrome at MAX/native (1280×800): root page (`Codex/sol fork`, 0 errors), `checkShopifyRider` (`plant: 0.0038 m`), `checkShopifyStopTransitions` (86/86 permutations pass: `minHipsY: 0.648`, `maxBPos: 0.137`, `maxBQ: 0.263`, `maxHipP: 0.142`, `maxFoot: 0.183`, `maxLeg: 0.811`, 0 fakie stance bugs), `checkShopifyBoardBrake` (`replayOk: true`), and the user's exact 7,750-frame Beach replay (`maxDist: 0.000048`, `div: null`, `endStance: -1`, `minY: 0.67`, `maxLeg: 0.80`, `maxHipP: 0.134`, `maxBPos: 0.138`, `f=7556->7557` hip delta 1 mm, 0 console/page/HTTP errors). Frame screenshots reviewed outside the repo.
 
+### 2026-12-10 — `test-skate-backflip-motion`: stale run-ups replaced by the park's clear lanes
+
+- **Brief.** "fix the stale lanes in test-skate-backflip-motion", then merge and publish. Flagged in the grab and flip hand-over entry above: the test, which no suite runs, failed on untouched `main` at "vert launch never occurred".
+- **Elapsed time.** ~11 min prompt-to-validated (`03:00–03:11 UTC`, including one production build). Push and go-live times are in the published-page note.
+- **Verdict: stale test, not a game bug.** The test rode four hard-coded run-ups to the Jungle Cup park's perimeter walls and needs a vert launch off each. Ridden on the current course (`1814c095`) with the test's own setup (speed 15.3, jump held, both stances):
+  - Up −Z from (28, −90), he stops dead 13.5 m in against the end of the competition halfpipe (z = −104).
+  - Along −X from (−28, −70), he stops dead 20 m in against the rim of the planted circular skate ledge.
+  - The other two still launch, after 112 and 147 steps.
+  - Both are features of the Motu course (solids `Motu / competition halfpipe` and `Motu / planted circular skate ledge`). `tools/test-skate-indy-motion.mjs` had the same four lanes and failed the same way until `f62e2728` (the "Six failing regression tests" entry above).
+- **Change** (`tools/test-skate-backflip-motion.mjs` only). It rides the shared harness's `PERIMETER_APPROACHES`, as the Indy test does: all four launch within 53–74 steps in both stances. No assertion or tolerance changed.
+- **Verification.** `node tools/test-skate-backflip-motion.mjs`: pass. The cases past the first lane and the closing checks, which the failure had cut off, pass on their own merits, over eight runs (four walls, both stances). The Backflip starts with the ollie. At the apex his hips come down to 0.47 of their entry height over his feet (limit 0.65). One planted hand holds the deck's edge for 120 frames within 0.57 mm. His feet stay within 2.5 mm of the deck and his shorts 6.5 cm clear of it. His knees bend at most 61.3° (limit 77°), and his body turns at most 12.1° a step (limit 25.8°). Every run lands cleanly for 2500 points at ×1. `npm run build` and `npm run check:release` (`3715 files, 996,342,990 / 1,000,000,000 bytes`): pass. No game code changed, so there was no browser playtest.
+- **Left as it was.** Like its siblings (`test-skate-indy-motion`, `test-skate-kickflip-motion`, `test-tornado-twist-pose`, `test-skate-contacts`), it is still in no npm suite, so nothing ran it when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
+
 ### 2026-12-09 — `check:side-pipe` runs to the end again: three failing checks traced to the change that broke each
 
 - **Brief:** three node checks failed on `main` (seen at `8facf5d2`), so `npm run check:side-pipe` stopped at
