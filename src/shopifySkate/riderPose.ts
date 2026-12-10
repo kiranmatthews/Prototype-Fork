@@ -56,7 +56,9 @@ const BRAKE_CHATTER_HARMONICS: readonly [number, number][] = [[1,.5],[1.6,.3],[2
 const BRAKE_SWAY_DEG = 1.6;
 const BRAKE_SWAY_MIN = .4;    // Ehe
 const PIVOT_TWIST_DEG = 25;   // Shopify pivotTwist cap
-const INTERRUPT_FADE = .14;   // smooth exit if player interrupts Brake Frontside / Step Off early
+const INTERRUPT_FADE = .20;   // smooth exit if player interrupts Brake Frontside / Step Off early
+const ENTRY_FADE = .20;       // smooth entry ramp when starting from Ride Idle
+const STEP_OFF_TILT_THRESHOLD = .25;
 
 /** Sample Shopify's already-loaded clips on a private skeleton copy so the stock
  * rider and its mixer stay completely independent while transferring the full
@@ -77,6 +79,7 @@ class StockFootwork {
   private brakeHoldSpeed = 0;
   brakeReleasing = false;
   private interruptWeight = 0;
+  weight = 0;
 
   constructor(stock:{root:THREE.Object3D;clips:THREE.AnimationClip[]}) {
     // Pass 1: clone every listed node AND any intermediate ancestors up to stock.root
@@ -148,7 +151,7 @@ class StockFootwork {
   reset():void {
     this.mixer.stopAllAction();this.action=null;this.current=null;
     this.brakeHeld=false;this.brakeHoldSpeed=0;this.brakeReleasing=false;
-    this.interruptWeight=0;
+    this.interruptWeight=0;this.weight=0;
   }
   get wallkickDuration():number {return this.wallkickAction?.getClip().duration ?? 0;}
   /** Sample Shopify's Wallkick clip at an exact time (seconds) on the private skeleton. */
@@ -191,22 +194,32 @@ class StockFootwork {
     if(this.current==='Slow Stop' && this.brakeReleasing)return false;
     return this.interruptWeight<=0;
   }
-  step(dt:number,input:Player['parkRidePose'],speedPark:number):number {
-    if(input.push>=0 && this.current!=='Jump on Board'){
-      this.enter('Jump on Board', this.current ? .15 : .08);
+  step(dt:number,input:Player['parkRidePose'],speedPark:number,phase:string):number {
+    const canStart=phase!=='land' && phase!=='mount';
+    const tiltedStepOff=this.current==='Step Off' && this.pitch>=STEP_OFF_TILT_THRESHOLD;
+    const tiltedSlowStop=this.current==='Slow Stop' && this.pitch>=.22;
+    const canStepOn=this.current==='Stand Idle' || this.current==='Stand Pivot' || tiltedStepOff || tiltedSlowStop;
+    if(input.push>=0 && this.interruptWeight<=0 && canStepOn){
+      this.enter('Jump on Board', this.current==='Step Off' ? .18 : .15);
     }
     if(this.current==='Jump on Board'){
       const dur=this.action!.getClip().duration;
-      // Allow an immediate brake or late ollie charge to exit cleanly once back foot hops on.
-      if(input.braking && this.action!.time>=.70){
+      // Allow an immediate brake/stop to crossfade smoothly; always let Jump on Board
+      // finish its natural ease-out tail instead of hard-cutting weight to 0 mid-clip.
+      if(input.rest>0 && input.push<0){
+        this.enter('Brake Frontside',.22);
+      }else if(input.braking && this.action!.time>=.70){
         this.enter('Slow Stop',.12);
-      }else if(this.action!.time>=dur || (input.charge>=.15 && this.action!.time>=.80)){
+      }else if(this.action!.time>=dur){
         this.reset();return 0;
       }
     }else if(input.rest>0){
       this.interruptWeight=0;
-      if(!this.current)this.enter('Brake Frontside',0);
-      else if(this.current==='Slow Stop'){
+      if(!this.current){
+        if(!canStart)return 0;
+        this.enter('Brake Frontside',0);
+        this.weight=0;
+      }else if(this.current==='Slow Stop'){
         // If Slow Stop already has the tail planted down and nose pitched up, flow
         // directly into Stand Idle / Stand Pivot instead of flattening through
         // Brake Frontside and re-tilting the tail down a second time.
@@ -216,15 +229,18 @@ class StockFootwork {
           this.enter('Brake Frontside',.16);
         }
       }else if(this.current==='Brake Frontside'){
-        // Match Shopify's Rae = 0.15 cross-fade into Step Off with zero pause.
-        if(this.action!.time>=this.action!.getClip().duration-.15)this.enter('Step Off',.15);
+        // Match Shopify's Rae = 0.15 cross-fade into Step Off once rest reaches parkBoardStanding.
+        if(this.action!.time>=this.action!.getClip().duration-.15 && input.rest>=.49)this.enter('Step Off',.15);
       }else if(this.current!=='Step Off' || this.action!.time>=this.action!.getClip().duration-.04){
         this.enter(Math.abs(input.steer)>.3?'Stand Pivot':'Stand Idle',.25);
       }
     }else if(input.braking && input.charge<.15){
       this.interruptWeight=0;
       if(this.current!=='Slow Stop'){
-        this.enter('Slow Stop',this.current ? .14 : 0);
+        if(!this.current && !canStart)return 0;
+        const fresh=!this.current;
+        this.enter('Slow Stop',fresh ? 0 : .14);
+        if(fresh)this.weight=0;
         this.brakeHeld=false;this.brakeHoldSpeed=0;this.brakeReleasing=false;
       }else if(this.brakeReleasing){
         // Player re-pressed brake mid-recovery: re-engage smoothly from current frame.
@@ -259,34 +275,40 @@ class StockFootwork {
       this.brakeReleasing=true;
       action.paused=false;
       action.setEffectiveTimeScale(input.charge>.15 ? 2.4 : 1.3);
-      if(action.time<BRAKE_HOLD_END*dur && action.time>BRAKE_SCRAPE_TIME){
+      if(action.time>=BRAKE_HOLD_START*dur && action.time<BRAKE_HOLD_END*dur){
         action.time=BRAKE_HOLD_END*dur;
       }
       if(action.time>=dur-.01){this.reset();return 0;}
     }else if(this.current){
-      // Smoothly fade out if player pushes off / charges mid Brake Frontside or Step Off
-      // (instead of hard-snapping back to Ride Idle on a single frame).
-      if(this.interruptWeight<=0)this.interruptWeight=1;
-      this.interruptWeight=Math.max(0,this.interruptWeight-dt/INTERRUPT_FADE);
+      // Smoothly fade out from current weight if player pushes off / charges mid Brake Frontside
+      // or flat Step Off (instead of hard-snapping back to Ride Idle on a single frame).
+      if(this.interruptWeight<=0)this.interruptWeight=this.weight>0?this.weight:1;
+      this.interruptWeight=Math.max(0,this.interruptWeight-Math.max(0,dt)/INTERRUPT_FADE);
       if(this.interruptWeight<=0){this.reset();return 0;}
+      this.root.updateMatrixWorld(true);
+      this.weight=this.interruptWeight;
+      return smooth(this.weight,0,1);
     }else{
       return 0;
     }
     this.mixer.update(dt);this.root.updateMatrixWorld(true);
     const t=this.action!.time, dur=this.action!.getClip().duration;
-    let w=1;
-    if(this.current==='Slow Stop'){
-      w=this.brakeReleasing
-        ? (1-smooth(t,BRAKE_HOLD_END*dur,dur*.95))*smooth(t,0,BRAKE_FADE_IN)
-        : smooth(t,0,BRAKE_FADE_IN);
-    }else if(this.current==='Brake Frontside'){
-      w=smooth(t,0,.2*clips['Brake Frontside']);
-    }else if(this.current==='Jump on Board'){
-      // Jump on Board f=0.92..1.00 already arrives in Ride Idle; ease weight smoothly to 0 across that tail.
-      w=1-smooth(t,.92,dur);
+    if(this.current==='Jump on Board'){
+      const fadeOut=1-smooth(t,.86,dur);
+      this.weight=fadeOut;
+      return fadeOut;
     }
-    if(this.interruptWeight>0)w*=this.interruptWeight;
-    return w;
+    if(this.current==='Slow Stop'){
+      if(this.brakeReleasing){
+        const tail=1-smooth(t,BRAKE_HOLD_END*dur,dur*.95);
+        this.weight=Math.min(this.weight,tail);
+        return smooth(this.weight,0,1);
+      }
+      this.weight=Math.min(1,this.weight+Math.max(0,dt)/BRAKE_FADE_IN);
+      return smooth(this.weight,0,1);
+    }
+    this.weight=Math.min(1,this.weight+Math.max(0,dt)/ENTRY_FADE);
+    return smooth(this.weight,0,1);
   }
   position(name:string):THREE.Vector3 {return this.nodes.get(name)!.getWorldPosition(new THREE.Vector3());}
   has(name:string):boolean {return this.nodes.has(name);}
@@ -424,6 +446,17 @@ export class ParkRiderPose {
     }));
   }
 
+  /** True while park footwork owns rest, step-on push, or its release back to ride. */
+  get ownsPush():boolean {
+    const input=this.player.parkRidePose;
+    if(input.rest>0)return true;
+    const cur=this.footwork.current;
+    if(cur==='Jump on Board')return true;
+    if(input.push>=0 && (cur==='Stand Idle' || cur==='Stand Pivot' || (cur==='Step Off' && this.footwork.pitch>=STEP_OFF_TILT_THRESHOLD) || (cur==='Slow Stop' && this.footwork.pitch>=.22)))
+      return true;
+    return this.footwork.weight>=.25;
+  }
+
   reset():void {
     this.heading=NaN;this.yawRate=this.lean=this.pivotShare=0;this.footwork.reset();
     this.brakeShare=this.brakeClock=this.chatterClock=0;
@@ -489,7 +522,7 @@ export class ParkRiderPose {
     if(!this.footwork.current || this.footwork.current==='Slow Stop' || this.footwork.current==='Brake Frontside'){
       this.front=authoritativeFront;
     }
-    const stop=this.footwork.step(dt,input,speed);
+    const stop=this.footwork.step(dt,input,speed,phase);
     this.lastStopWeight=stop;
     this.lastStopClip=this.footwork.current;
     // Exact Shopify brakeDrag tail-scrape chatter & balance sway while tail kisses the road.
@@ -552,8 +585,24 @@ export class ParkRiderPose {
       wristPos:arm.end.getWorldPosition(new THREE.Vector3()),
       wristQ:arm.end.getWorldQuaternion(new THREE.Quaternion()),
     }));
-    const feet=this.legs.map(leg=>({...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
-      q:relativeRotation(leg.ankle,rig),pole:leg.mid.getWorldPosition(new THREE.Vector3())}));
+    const leanTurn=new THREE.Quaternion().setFromAxisAngle(forward,-angle);
+    const feet=this.legs.map(leg=>{
+      const rootPos=leg.root.getWorldPosition(new THREE.Vector3());
+      const midPos=leg.mid.getWorldPosition(new THREE.Vector3());
+      const endPos=leg.ankle.getWorldPosition(new THREE.Vector3());
+      const chord=endPos.sub(rootPos), chordLenSq=chord.lengthSq();
+      const poleDir=midPos.sub(rootPos);
+      if(chordLenSq>1e-6)poleDir.addScaledVector(chord,-poleDir.dot(chord)/chordLenSq);
+      if(poleDir.lengthSq()>1e-6)poleDir.normalize().applyQuaternion(leanTurn);
+      else poleDir.copy(stockSide);
+      if(stop>0){
+        poleDir.lerp(stockSide,stop*.65);
+        if(poleDir.dot(stockSide)<.35)poleDir.addScaledVector(stockSide,.35-poleDir.dot(stockSide));
+        poleDir.normalize();
+      }
+      return {...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
+        q:relativeRotation(leg.ankle,rig),poleDir};
+    });
     const hip=this.hips.getWorldPosition(new THREE.Vector3());
     hip.addScaledVector(side,.75*m*Math.sin(angle)).addScaledVector(up,-crouch*m);
     const settings=skateboardSettings.value,scale=settings.overallScale;
@@ -575,6 +624,12 @@ export class ParkRiderPose {
       const halfDeck=(boardForward>0?settings.deckTailLength:settings.deckNoseLength)*scale;
       // Map Shopify's ~0.46 m deck reference cleanly onto BoneMan's scaled board length (~1:1 with PARK_SCALE at 0.74).
       const longitudinal=halfDeck*worldScale.z/.46;
+      const legReach=feet.reduce((min,foot)=>{
+        const u=foot.root.getWorldPosition(new THREE.Vector3()),k=foot.mid.getWorldPosition(new THREE.Vector3());
+        const a=foot.ankle.getWorldPosition(new THREE.Vector3());
+        return Math.min(min,u.distanceTo(k)+k.distanceTo(a));
+      },Infinity);
+      const strideScale=Math.min(longitudinal,legReach/.783);
       const deck=this.footwork.position('Deck'),stockHips=this.footwork.position('Hip');
       const boardOrigin=board.getWorldPosition(new THREE.Vector3());
       boardOrigin.addScaledVector(forward,deck.x*longitudinal*stop).addScaledVector(stockSide,deck.z*m*stop);
@@ -584,9 +639,9 @@ export class ParkRiderPose {
       const clearance=boardGroundClearance(board,this.support);
       placeWorld(board,board.getWorldPosition(boardOrigin).addScaledVector(up,(.002*m-clearance)*stop));
 
-      hip.addScaledVector(forward,stockHips.x*longitudinal*stop)
+      hip.addScaledVector(forward,stockHips.x*strideScale*stop)
         .addScaledVector(stockSide,(stockHips.z-this.footwork.rideHipZ)*m*stop)
-        .addScaledVector(up,(stockHips.y-this.footwork.rideHipY)*m*stop);
+        .addScaledVector(up,(stockHips.y-this.footwork.rideHipY)*Math.min(m,strideScale)*stop);
 
       // 1. Full-body axial retargeting (hips -> spine -> chest -> neck -> head) using exact
       //    Shopify world-space rotation deltas from Ride Idle, mirrored cleanly in fakie.
@@ -751,13 +806,16 @@ export class ParkRiderPose {
           const chatterW=new THREE.Quaternion().setFromAxisAngle(side,-chatterPitch*stop*onDeck*.85);
           foot.q.premultiply(rigWorldInv.clone().multiply(chatterW).multiply(rigWorldQ)).normalize();
         }
-        // Use Shopify's authored knee pole (Leg_TargetL/R) so knees track forward cleanly without twisting inward.
+        // Blend Shopify's authored knee pole (Leg_TargetL/R) into poleDir while keeping
+        // the bend plane clear of the hip-to-ankle line so knees never flip 180°.
         if(this.footwork.has(legTarget)){
           const stockKnee=this.footwork.position(legTarget).sub(stockHips);
-          const mappedPole=hip.clone().add(toWorldVec(stockKnee).multiplyScalar(m));
-          foot.pole.copy(foot.mid.getWorldPosition(new THREE.Vector3())).lerp(mappedPole,stop);
-        }else{
-          foot.pole.copy(foot.mid.getWorldPosition(new THREE.Vector3()));
+          const mappedDir=toWorldVec(stockKnee);
+          if(mappedDir.lengthSq()>1e-6){
+            mappedDir.normalize();
+            foot.poleDir.lerp(mappedDir,stop*.7).normalize();
+            if(foot.poleDir.dot(stockSide)<.15)foot.poleDir.addScaledVector(stockSide,.15-foot.poleDir.dot(stockSide)).normalize();
+          }
         }
         // Measure outsole thickness in the FINAL rotated ankle pose (using deckNormal for the
         // pitched board so a tilted shoe sits dead flush on the tail kick with zero hover gap,
@@ -779,7 +837,7 @@ export class ParkRiderPose {
         const airFade=smooth(source.y,.155,.24);
         const effectiveSole=THREE.MathUtils.lerp(groundSole,Math.min(groundSole,.035*m),airFade);
         const groundHeight=Math.max(groundSole+.003*m,liftH+effectiveSole+.003*m);
-        const groundFootPos=p.pos.clone().addScaledVector(forward,source.x*longitudinal)
+        const groundFootPos=p.pos.clone().addScaledVector(forward,source.x*strideScale)
           .addScaledVector(stockSide,source.z*m).addScaledVector(up,groundHeight);
         const deckFootPos=deckTarget.clone().addScaledVector(deckNormal,deckSole);
         const desiredFoot=groundFootPos.lerp(deckFootPos,onDeck);
@@ -809,13 +867,14 @@ export class ParkRiderPose {
     }
     if(sink>0)placeWorld(this.hips,hip.addScaledVector(up,-Math.min(.22*m,sink)));
     for(const foot of feet){
+      const pole=foot.root.getWorldPosition(new THREE.Vector3()).addScaledVector(foot.poleDir,2*m);
       for(let pass=0;pass<4;pass++){
         foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
         foot.ankle.updateWorldMatrix(true,true);
         const error=foot.target.clone().sub(foot.socket.getWorldPosition(new THREE.Vector3()));
         if(error.lengthSq()<.0005**2)break;
         const target=foot.ankle.getWorldPosition(new THREE.Vector3()).add(error);
-        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole:foot.pole,solveSpace:foot.root.parent!,tolerance:.0005});
+        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole,solveSpace:foot.root.parent!,tolerance:.0005});
       }
       foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
     }
@@ -1259,7 +1318,6 @@ export class ParkRiderPose {
       ...leg,
       target:leg.socket.getWorldPosition(new THREE.Vector3()),
       q:relativeRotation(leg.ankle,rig),
-      pole:leg.mid.getWorldPosition(new THREE.Vector3()),
     }));
 
     // 2. Smoothly blend skeleton nodes from exact Stand Idle snapshot -> live native on-foot pose.
@@ -1370,6 +1428,14 @@ export class ParkRiderPose {
     const tailFootTarget=p.pos.clone().add(snap.tailFootRel);
     const groundFootTarget=p.pos.clone().add(snap.groundFootRel);
     const feet=nativeFeet.map(foot=>{
+      const rootPos=foot.root.getWorldPosition(new THREE.Vector3());
+      const midPos=foot.mid.getWorldPosition(new THREE.Vector3());
+      const endPos=foot.ankle.getWorldPosition(new THREE.Vector3());
+      const chord=endPos.sub(rootPos), chordLenSq=chord.lengthSq();
+      const poleDir=midPos.sub(rootPos);
+      if(chordLenSq>1e-6)poleDir.addScaledVector(chord,-poleDir.dot(chord)/chordLenSq);
+      if(poleDir.lengthSq()>1e-6)poleDir.normalize();
+      else poleDir.copy(snap.forward);
       const isTail=foot.side===snap.front;
       const nativePos=foot.target.clone();
       let desired:THREE.Vector3;
@@ -1389,7 +1455,7 @@ export class ParkRiderPose {
       const heightOverFloor=desired.clone().sub(p.pos).dot(up);
       if(heightOverFloor<minFloor)desired.addScaledVector(up,minFloor-heightOverFloor);
       const startQ=relativeRotation(foot.ankle,rig);
-      return {...foot,target:desired,q:startQ.slerp(foot.q,smooth(u,.25,.75))};
+      return {...foot,target:desired,q:startQ.slerp(foot.q,smooth(u,.25,.75)),poleDir};
     });
 
     let sink=0;
@@ -1404,13 +1470,14 @@ export class ParkRiderPose {
     if(sink>0)placeWorld(this.hips,hipWorld.clone().addScaledVector(up,-Math.min(.22*PARK_SCALE,sink)));
 
     for(const foot of feet){
+      const pole=foot.root.getWorldPosition(new THREE.Vector3()).addScaledVector(foot.poleDir,2*PARK_SCALE);
       for(let pass=0;pass<4;pass++){
         foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
         foot.ankle.updateWorldMatrix(true,true);
         const error=foot.target.clone().sub(foot.socket.getWorldPosition(new THREE.Vector3()));
         if(error.lengthSq()<.0005**2)break;
         const target=foot.ankle.getWorldPosition(new THREE.Vector3()).add(error);
-        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole:foot.pole,solveSpace:foot.root.parent!,tolerance:.0005});
+        solveTwoBoneIk({root:foot.root,mid:foot.mid,end:foot.ankle,target,pole,solveSpace:foot.root.parent!,tolerance:.0005});
       }
       foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q);
     }

@@ -151,6 +151,10 @@ export class PlayableSkateMotion {
   private readonly upperBodyNodes: ReadonlySet<THREE.Object3D>;
   private lastPose: Pose | null = null;
   private previousPose: Pose | null = null;
+  // Pure pre-groundPose poses for transitions that stay under park contacts
+  // (avoids applying additive park lean/crouch twice across ride -> push-enter).
+  private lastBasePose: Pose | null = null;
+  private previousBasePose: Pose | null = null;
   private fromPose: Pose | null = null;
   private fromPreviousPose: Pose | null = null;
   private previousDt = 1/60;
@@ -211,6 +215,8 @@ export class PlayableSkateMotion {
    * so PlayableSkateMotion stays cleanly in Ride Idle underneath instead of starting
    * a conflicting push-enter cycle on top of Jump on Board or Slow Stop. */
   holdRidePose?: () => boolean;
+  /** True while park stop/step-on footwork owns the push and rest stance. */
+  groundPoseOwnsPush?: () => boolean;
   /** Optional grounded Stand Idle -> put-away handler so stopped dismounts flow out of Stand Idle
    * without disturbing Stand Idle itself or Jump on Board. */
   standDismount?: {
@@ -274,10 +280,34 @@ export class PlayableSkateMotion {
     this.stop = this.p.setFinalPoseOverlay((context: PlayerAnimationOverlayContext) => {
       const previousPhase = this.phase;
       const previousPose = this.lastPose;
+      const previousBasePose = this.lastBasePose;
       this.update(context);
+      this.lastBasePose = this.lastPose;
       const groundActive = this.enabled && this.nativeOwner === null &&
         this.p.freeSkate && this.p.grounded && this.phase !== 'dismount';
-      this.groundPose?.(context.deltaSeconds, groundActive, this.phase);
+      if (this.groundPose) {
+        if (groundActive && this.lastPose && this.lastPose !== previousPose) {
+          const synced = this.capture();
+          this.groundPose(context.deltaSeconds, true, this.phase);
+          // Keep lastBasePose clean for in-park transitions while folding park
+          // contact edits (board, hips, leg IK) into a separate lastPose used
+          // when leaving park footwork (put-away, ollie, native handover).
+          const delta = new THREE.Quaternion();
+          this.lastPose = this.nodes.map((node, i) => {
+            const base = this.lastBasePose![i], before = synced[i];
+            const p = base.p.clone();
+            if (node.position.distanceToSquared(before.p) > 1e-12) p.add(node.position).sub(before.p);
+            const q = base.q.clone();
+            if (1 - Math.abs(node.quaternion.dot(before.q)) > 1e-12) {
+              delta.copy(before.q).invert().multiply(node.quaternion);
+              q.multiply(delta).normalize();
+            }
+            return {p, q, s: base.s.clone()};
+          });
+        } else {
+          this.groundPose(context.deltaSeconds, false, this.phase);
+        }
+      }
       if (this.enabled && this.nativeOwner === null && this.p.freeSkate && !this.p.grounded) {
         this.wallPlantPose?.(context.deltaSeconds);
       } else {
@@ -301,6 +331,7 @@ export class PlayableSkateMotion {
       }
       if(context.deltaSeconds>1e-6){
         this.previousPose=this.lastPose?previousPose:null;
+        this.previousBasePose=this.lastBasePose?previousBasePose:null;
         this.previousDt=context.deltaSeconds;
       }
       this.baselineBoardVisible = this.retarget.board.visible;
@@ -444,7 +475,7 @@ export class PlayableSkateMotion {
     this.dismountRunBlend=0;
     Object.assign(this.life,{down:0,downSpeed:0,lean:0,leanSpeed:0,bump:0,bumpSpeed:0,height:Number.NaN,climb:0,held:0,kicked:0,pumping:0});
     this.roadKnown=false;
-    this.lastPose = this.previousPose = this.fromPose = this.fromPreviousPose = this.handover = this.trickHandover = null; this.fade = 1;
+    this.lastPose = this.previousPose = this.lastBasePose = this.previousBasePose = this.fromPose = this.fromPreviousPose = this.handover = this.trickHandover = null; this.fade = 1;
     this.poseYaw=null;this.across=0;
     this.transitionAge=0;
     this.wasMounted = false; this.wasGrounded = true; this.standDismountActive = false; this.standDismount?.cancel(); this.opacity(1);
@@ -688,12 +719,17 @@ export class PlayableSkateMotion {
     return {down:+life.down.toFixed(4),lean:+life.lean.toFixed(4),bump:+life.bump.toFixed(4)};
   }
 
-  private startTransition(): void {
-    this.fromPose = this.lastPose ?? this.capture(); this.fade = 0;
-    this.fromPreviousPose=this.previousPose;this.transitionDt=this.previousDt;this.transitionAge=0;
+  private startTransition(keepGroundPose = false): void {
+    const outgoing = keepGroundPose ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
+    const prev = keepGroundPose ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
+    this.fromPose = outgoing ?? this.capture(); this.fade = 0;
+    this.fromPreviousPose=prev;this.transitionDt=this.previousDt;this.transitionAge=0;
   }
   private enter(phase: Phase, name = ''): void {
-    this.startTransition();
+    const staysOnGroundPose = Boolean(this.groundPose) && this.enabled && this.nativeOwner===null &&
+      Boolean(this.p.freeSkate) && Boolean(this.p.grounded) &&
+      phase!=='dismount' && phase!=='air' && phase!=='foot';
+    this.startTransition(staysOnGroundPose);
     this.phase = phase; this.time = 0; this.sourceName = name;
     if(phase==='dismount')this.dismountRunBlend=0;
     this.clip = name ? this.clips.get(name)! : null;
@@ -783,8 +819,9 @@ export class PlayableSkateMotion {
     // X already powers the native controller. Show that effort with the push
     // cycle below cruising speed, including a neutral/sideways stick. Separate
     // enter/exit thresholds prevent a low-speed boundary from chattering.
+    const parkFootworkOwnsPush = Boolean(this.enabled && mounted && p.grounded && this.groundPoseOwnsPush?.());
     const recoverySpeed=Math.max(0,Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed,groundSpeedLimit(p.groundHit)));
-    const recoveryEligible=this.enabled&&mounted&&p.grounded&&input.jumpHeld
+    const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&input.jumpHeld
       &&!input.jumpCancelled&&!input.grabHeld;
     const finishingPush=this.speedRecoveryPush&&(this.phase==='push-enter'||
       this.phase==='push'&&this.clip!==null&&this.time+dt<clipDuration(this.clip));
@@ -945,14 +982,16 @@ export class PlayableSkateMotion {
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
       if (!input.jumpHeld) this.mountHold = false;
-      const charge = input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
-      const parkHeld = Boolean(this.holdRidePose?.());
+      const parkHeld = Boolean(this.holdRidePose?.()) || parkFootworkOwnsPush;
+      const charge = !parkFootworkOwnsPush && input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
       const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
       // to the other is not a cut, so nothing is faded.
       if (parkHeld && this.phase !== 'ride') {
-        this.ride(); this.fromPose = null; this.fade = 1;
+        const wasCharge = this.phase === 'charge';
+        this.ride();
+        if (wasCharge) {this.fromPose = null; this.fade = 1;}
       } else if (charge && !parkHeld && this.phase !== 'charge') {
         const riding = this.phase === 'ride';
         this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
@@ -973,7 +1012,10 @@ export class PlayableSkateMotion {
 
     // A rolling reversal can keep the same clip and clock, even mid-charge.
     // Carry the outgoing pose across when the phase did not start its own fade.
-    if(stanceChanged && this.fade>0 && this.phase!=='foot')this.startTransition();
+    if(stanceChanged && this.fade>0 && this.phase!=='foot') {
+      this.startTransition(Boolean(this.groundPose) && this.enabled && this.nativeOwner===null &&
+        Boolean(p.freeSkate) && Boolean(p.grounded) && this.phase!=='dismount' && this.phase!=='air');
+    }
     // The controller turns his heading half round under a flipped stance (a landed half turn, a roll
     // back down a ramp), and the two stances are sampled from mirrored sources: the outgoing pose is
     // the same rider written the other way round. Write it this way round before it is blended from.

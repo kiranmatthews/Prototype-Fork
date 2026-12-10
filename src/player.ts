@@ -8901,10 +8901,14 @@ export class Player {
       if (this.brakeT >= .35) {
         this.parkRestTime = this.parkSteerHold = 0;
         this.pullbackBrakeLatched = false;
+        this.softSkateImpactT = 0;
+        this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
         this.skatePose = this.sidePose = this.deckPose = 0;
         this.chargeTimer = this.skateCharge = this.walkRamp = 0;
         this.walkVelocity.set(0,0,0);
+        this.walkTurnaround = false;
+        this.walkIntent.set(0, 0, 0);
         this.skateBlockT = .24;
       }
     } else {
@@ -8949,7 +8953,11 @@ export class Player {
         if (this.brakeT >= .35) {
           this.dropInPerchFromFoot = true;
           this.backOutOfDropInPerch();
+          this.softSkateImpactT = 0;
+          this.stance = DEFAULT_SKATE_STANCE;
           this.freeSkate = this.skateOn = false;
+          this.walkTurnaround = false;
+          this.walkIntent.set(0, 0, 0);
           this.skateBlockT = .24;
           this.oBrakeHold = true;
         }
@@ -27792,7 +27800,7 @@ export class Player {
       this.walkIntent.lengthSq() > 1e-6;
     if (this.state === 'dead' || this.state === 'gameover') {
       targetYaw = this.deathFacingYaw;
-    } else if (this.runLevel?.parkSurfaces && (this.parkBoardStanding || this.dropInPerch)) {
+    } else if (this.runLevel?.parkSurfaces && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || this.dropInPerch)) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (this.state === 'hang' || (this.ledgeDropFall && this.state === 'air' && !this.doubleJumpAir)) {
       // The hands own facing from the first catch frame, including shimmy,
