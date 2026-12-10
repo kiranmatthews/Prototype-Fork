@@ -40,6 +40,7 @@ import { setLegacySwimmingReplay } from './swimming';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
+import { setLegacyBoardRulesReplay } from './boardRulesPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 
 const retiredParkTuner = (key:string):boolean => key.startsWith('park') && !Object.prototype.hasOwnProperty.call(TUNING,key);
@@ -67,11 +68,12 @@ const CHANNELS = [
   'moveAnalog',
   'warpForwardPressed',
   'warpBackPressed',
+  'inventoryHeld', // L2: the board's brake that keeps him on it
 ] as const;
 
 type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean;
-  warpForwardPressed?: boolean; warpBackPressed?: boolean } &
-  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed'>, boolean>;
+  warpForwardPressed?: boolean; warpBackPressed?: boolean; inventoryHeld?: boolean } &
+  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'inventoryHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
 type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unknown };
 
@@ -104,6 +106,8 @@ export interface ReplayFile {
   wallPlantPolicy?: 1;
   /** On-foot mid-air spin glide slows descent and extends air time. */
   spinGlidePolicy?: 1;
+  /** Shopify skate's board rules: a stopped board stays under him, turns on the spot and pushes off; L2 brakes; parks let him off it. */
+  boardRulesPolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
 }
@@ -143,6 +147,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
+  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
@@ -273,6 +278,7 @@ export class Recorder {
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
       spinGlidePolicy: 1,
+      boardRulesPolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
     };
   }
@@ -320,6 +326,7 @@ export class Replayer {
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
     setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
+    setLegacyBoardRulesReplay(data.boardRulesPolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
     delete replayTuning.carveGrip;
@@ -402,6 +409,7 @@ export class Replayer {
     setLegacySkateOverdriveReplay(false);
     setLegacyWallPlantReplay(false);
     setLegacySpinGlideReplay(false);
+    setLegacyBoardRulesReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();
   }

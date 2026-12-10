@@ -27,6 +27,14 @@ export interface AirProjectionOptions {
   headingHint?: {x: number; z: number};
 }
 
+/** What a ray meets, nearest first: a Shopify park's own surfaces near
+ * `x, z`, or the ground the main game's levels are built of. */
+function surfacesHit(level: Level, ray: THREE.Raycaster, x: number, z: number, reach: number): THREE.Intersection[] {
+  const park = level.parkSurfaces;
+  if (park) return ray.intersectObjects(park.nearby(x, z, reach), false);
+  return typeof level.raycastGround === 'function' ? level.raycastGround(ray) : ray.intersectObjects(level.groundMeshes, false);
+}
+
 /** Clamped cubic smoothstep `0..1`. */
 export function smoothS(t: number): number {
   const x = Math.min(1, Math.max(0, t));
@@ -82,7 +90,7 @@ export class AirProjector {
       this.sampleOrigin.set(at.x + ox, at.y + FOOTPRINT.above, at.z + oz);
       this.ray.set(this.sampleOrigin, DOWN);
       this.ray.far = FOOTPRINT.reach;
-      const hit = this.ray.intersectObjects(level.parkSurfaces?.nearby(this.sampleOrigin.x, this.sampleOrigin.z, 1) ?? level.groundMeshes, false)[0];
+      const hit = surfacesHit(level, this.ray, this.sampleOrigin.x, this.sampleOrigin.z, 1)[0];
       if (!hit?.face) continue;
       this.faceN.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
       if (this.faceN.y >= minNormalY) this.sum.add(this.faceN);
@@ -137,10 +145,7 @@ export class AirProjector {
         this.axis.subVectors(this.to, this.from).divideScalar(length);
         this.ray.set(this.from, this.axis);
         this.ray.far = length;
-        const hits = this.ray.intersectObjects(
-          level.parkSurfaces?.nearby(this.from.x, this.from.z, length + 1) ?? level.groundMeshes,
-          false,
-        );
+        const hits = surfacesHit(level, this.ray, this.from.x, this.from.z, length + 1);
         for (const hit of hits) {
           if (!hit.face) continue;
           this.faceN.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();

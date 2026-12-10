@@ -41,7 +41,8 @@ const data = { v: 1, name: 'Board ledges', spawn: [0, .1, 12], killY: -30, compo
 ] };
 const levelEntry = { id: '__board_ledge', name: data.name, data };
 
-await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
+await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }) => {
+  const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   p.competitionMode = false; p.endlessDeaths = true;
   const dt = CONST.fixedStep;
   const place = (x, z, hx, hz, skate, speed) => {
@@ -157,13 +158,22 @@ await withSkateRuntime(async ({ THREE, player: p, level, CONST, TUNING }) => {
   r = run(60, {});
   level.ledgeGrabs = true;
   notGoneUp('a level with no ledge grabs', r);
-  level.skatepark = true; // (a skate park keeps him on the board unless its data says otherwise: Level.alwaysSkate)
-  assert.ok(level.alwaysSkate, 'fixture: a skate park is always-skate');
+  // A skate park starts him on the board and lets him off it, like any course: he goes up its ledges
+  // with the board. A take recorded before parks let him off the board still plays by the rule it was
+  // made under, which kept him on it (Level.alwaysSkate).
+  level.skatepark = true;
+  assert.ok(level.mountedStart && !level.alwaysSkate, 'fixture: a skate park starts him mounted and does not keep him there');
+  place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+  r = run(60, {}, 30);
+  wentUp('skating at 10 into a 1.0 m ledge in a skate park', r, 'clamber', 1.0, 'player.board-clamber', 0.9, 10);
+  setLegacyBoardRulesReplay(true);
+  assert.ok(level.alwaysSkate, 'fixture: a take from before the board rules keeps a skate park always-skate');
   place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
   r = run(60, {});
+  setLegacyBoardRulesReplay(false);
   level.skatepark = false;
   notGoneUp('an always-skate park', r);
-  checks += 7;
+  checks += 8;
 
   // ---- met in a board air
   // (X pressed `from` m out from the face and held for `hold` steps)

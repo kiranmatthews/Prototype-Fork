@@ -140,6 +140,7 @@ import { LoopCameraFraming } from "./loopCamera";
 import { CameraHeroFraming } from "./cameraHeroFraming";
 import { CameraPortraitFraming } from "./cameraPortraitFraming";
 import { SkateChaseCamera, SkateChaseCameraOverlay } from "./skateChaseCamera";
+import { ParkChaseCamera } from "./parkChaseCamera";
 import { sfx } from "./audio";
 import { Recorder, Replayer, ReplayFile, camYawOf, isReplayFile } from "./replay";
 import type { Editor } from "./editor";
@@ -4040,6 +4041,8 @@ let cameraRenderSnapVersion = -1;
 // whole rig through winding corridors (Crash 3 camera rails).
 const camF = new THREE.Vector3(0, 0, -1);
 const skateChaseCamera = new SkateChaseCamera();
+// Park and competition levels: the camera BoneMan plays under in the Shopify skate park.
+const parkChaseCamera = new ParkChaseCamera();
 
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
@@ -4192,6 +4195,16 @@ function updateBaseCamera(dt: number): void {
   // slightly wider, higher frame with less forward lead.
   // CHASE CAM ignores zones — the rig yaws behind the player instead.
   const chaseOn = (level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder;
+  if (chaseOn && level.parkCamera) {
+    // Shopify's chase arm on the flat, its orbit at a standstill, and his own
+    // wall frame on banks and vert air. The stick reads against its heading.
+    camSpeedFovBoost = 0;
+    parkChaseCamera.update(camera, dt, subject, player, level, input, frameStats.alpha);
+    camControlDir.copy(parkChaseCamera.heading);
+    prevPlayerPos.copy(subject);
+    return;
+  }
+  if (parkChaseCamera.ready) parkChaseCamera.reset();
   if (chaseOn) {
     const speed = player.cameraSkateSpeed;
     camSpeedFovBoost = stepSpeedSkateFov(camSpeedFovBoost,
@@ -4908,9 +4921,18 @@ function advanceFrame(nowMs: number): void {
     }
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);
-    else if(skateRace.active){ui.raceHud.input(input);skateRace.step(CONST.fixedStep,input);}
+    else if(skateRace.active){
+      ui.raceHud.input(input);
+      const filmed = level.parkCamera;
+      if (filmed) parkChaseCamera.beforeStep(player);
+      skateRace.step(CONST.fixedStep,input);
+      if (filmed) parkChaseCamera.afterStep(player);
+    }
     else {
+      const filmed = level.parkCamera;
+      if (filmed) parkChaseCamera.beforeStep(player);
       player.step(CONST.fixedStep, input, level);
+      if (filmed) parkChaseCamera.afterStep(player);
       if (player.warpedThisStep)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
     }

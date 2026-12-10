@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {TUNING} from '../tuning';
+import {CONST, TUNING} from '../tuning';
 import type {Input} from '../input';
 import type {Level} from '../level';
 
@@ -25,13 +25,30 @@ const from = new Vector3(), to = new Vector3();
 export function claimBoardPlant(player: unknown, level: Level, input: Input): boolean {
   const p = player as any, park = level.parkSurfaces;
   if (p.grounded && p.freeSkate && p.wallPlantBufferT > 0) p.wallPlantBufferT = 0;
-  if (!park || !input.jumpPressed || !p.freeSkate || p.wallPlantBufferT > 0 || p.wallPlantContactT > 0 ||
+  if (!input.jumpPressed || !p.freeSkate || p.wallPlantBufferT > 0 || p.wallPlantContactT > 0 ||
       p.wallPlantStickT > 0 || !p.wallPlantAllowed(level)) return false;
   const vx = p.lastVelX as number, vz = p.lastVelZ as number;
   if (Math.hypot(vx, vz) < Math.max(.5, TUNING.wallPlantMinSpeed)) return false;
   const gravity = p.airGravityAt() as number;
   let vy = p.vVel as number, t = 0;
   from.copy(p.pos);
+  if (!park) {
+    // The main game's own walls stand upright: the engine's look ahead reads
+    // one along the flat line of his travel, at the height his arc has him
+    // when he gets there, so it is asked the whole reach at once.
+    if (!p.wallPlantAhead(level, BOARD_PLANT_REACH)) return false;
+    const meets = (p.constructor.WALL_PLANT_FACE?.t ?? 1) * (BOARD_PLANT_REACH + CONST.fixedStep);
+    // He lands before the wall: the press stays the engine's.
+    while (t < meets) {
+      const dt = Math.min(SEGMENT, meets - t);
+      to.set(from.x + vx * dt, from.y + vy * dt - .5 * gravity * dt * dt, from.z + vz * dt);
+      const ground = p.queryGround(level, to.x - p.pos.x, to.z - p.pos.z, to.y + .4);
+      if (ground && ground.y >= to.y) return false;
+      vy -= gravity * dt; from.copy(to); t += dt;
+    }
+    p.wallPlantBufferT = meets + SEGMENT * 2;
+    return true;
+  }
   while (t < BOARD_PLANT_REACH) {
     const dt = Math.min(SEGMENT, BOARD_PLANT_REACH - t);
     to.set(from.x + vx * dt, from.y + vy * dt - .5 * gravity * dt * dt, from.z + vz * dt);

@@ -122,6 +122,7 @@ import {
 } from "./props";
 import { Halfpipe } from "./halfpipe";
 import type { ParkSurfaceIndex } from "./parkSurfaceIndex";
+import { legacyBoardRulesReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
 import {
@@ -4660,7 +4661,20 @@ export class Level {
   cameraRig: CustomLevelData["cameraRig"];
   cameraAirLift: number | undefined; // presentation only; does not change lane/input frames
   skatepark = false;
-  get alwaysSkate(): boolean { return this.skatepark && this.builtFromData?.alwaysSkate !== false; }
+  /** Shopify skate's board rules (boardRulesPolicy): a stopped board stays
+   * under BoneMan, he turns it on the spot and pushes off, and parks let him
+   * off it. A Shopify park always has them; a take recorded before the main
+   * game took them replays without. */
+  get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
+  /** A park that holds its rider on the board. Parks let him off it now, so
+   * only a take recorded before they did still reads true here. */
+  get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
+  /** A park puts its rider on the board at the start, and hands the board
+   * back after a wipeout taken on it. */
+  get mountedStart(): boolean { return this.skatepark && this.builtFromData?.alwaysSkate !== false; }
+  /** Park and competition levels are filmed by the Shopify park camera: its
+   * chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
+  get parkCamera(): boolean { return this.skatepark && this.boardRules && !this.boulder; }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;

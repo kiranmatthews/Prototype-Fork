@@ -126,6 +126,11 @@ import { RUN_REVERSAL_YAW_RATE, stepFacingYaw } from './runFacing';
 import { RUN_MOVE_INTENT_INPUT } from './animation/runStop';
 import { sampleSkateMount, SKATE_MOUNT_DURATION, SKATE_DISMOUNT_DURATION, DEFAULT_SKATE_STANCE } from './skateMount';
 import { parkCoastSpeed, parkPivotAngle, parkPushSpeed, PARK_STEP_ON_SECONDS } from './parkBoardStop';
+import { WalkFrame } from './parkWalkFrame';
+import { BoardRideRules } from './boardRideRules';
+/** Under a camera that does not follow the board, a standing board pushes
+ * off once it has turned to within this of where the stick points (radians). */
+const PARK_PUSH_CONE = 25 * Math.PI / 180;
 import { TreehouseStairInput } from './treehouseStairGuide';
 import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import {
@@ -2085,9 +2090,18 @@ export class Player {
   private parkPushTime = -1;
   private parkSteerHold = 0;
   private parkBraking = false;
+  /** The stick as the standing board's pivot reads it, where that is not the raw stick. */
+  private parkSteer: number | null = null;
+  /** A turn-around on a one-line floor, once begun, is finished: radians left, signed by the way round. */
+  private parkTurnLeft = 0;
+  /** The stick he stopped on, held against the board, asks for nothing until it is let go. */
+  private parkStopLatch = false;
+  /** A park owes its rider the board back: he was on it when he wiped out. */
+  private parkBoardOwed = false;
+  private boardingBeforeBail = false;
   get parkBoardStanding(): boolean { return this.parkRestTime >= .5 && this.freeSkate && this.grounded && this.state === 'ride'; }
   get parkRidePose() {
-    return {rest:this.parkRestTime, push:this.parkPushTime, steer:this.rawInput?.moveX??0,
+    return {rest:this.parkRestTime, push:this.parkPushTime, steer:this.parkSteer??this.rawInput?.moveX??0,
       forward:this.axisF, normal:this.groundHit?.normal??this.rideNormal, charge:this.chargePose, stance:this.stance,
       braking:this.parkBraking && this.freeSkate && this.grounded && this.state==='ride'};
   }
@@ -2455,6 +2469,16 @@ export class Player {
    * full-body Wallkick motion template instead of the native palm-on-wall spider perch.
    * On-foot wall kicks remain untouched. */
   shopifyBoardWallPlant = false;
+  /** The Shopify page wraps this player's step with its own copies of the board
+   * rules, and reads the walker's stick frame itself, with its own camera. */
+  hostRideRules = false;
+  /** The board rules run round this player's own step, once a level has them. */
+  private rideRules: BoardRideRules | null = null;
+  /** What the park camera reads of those rules. */
+  get rideRulesView(): BoardRideRules | null { return this.rideRules; }
+  /** Which way is up on the stick while he walks a park under the park camera. */
+  private parkWalkFrame = new WalkFrame();
+  private parkWalkSnap = -1;
   get parkWallPlant() {
     const air = this.state === 'air' && !this.grounded && !this.isBailing && this.freeSkate;
     const planted = air && this.wallPlantStickT > 0;
@@ -3411,7 +3435,7 @@ export class Player {
 
   /** Heading is simulation-owned; trick/body rotations never steer the lens. */
   get skateCameraHeading(): Readonly<THREE.Vector3> {
-    if (this.runLevel?.parkSurfaces && !this.freeSkate && !this.isBailing)
+    if ((this.runLevel?.parkSurfaces || this.runLevel?.parkCamera) && !this.freeSkate && !this.isBailing)
       return this.parkCameraForward.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     // The rail owns motion during a grind; axisF still describes the approach
     // until exitGrind. Read the current signed tangent so the lens follows
@@ -5705,7 +5729,7 @@ export class Player {
     this.underCoolT = 0;
     this.boardSnapT = 0;
     this.brakeT = 0;
-    this.parkRestTime = this.parkSteerHold = 0;
+    this.endParkBoardStop();
     this.parkPushTime = -1;
     this.parkBraking = false;
     this.brakeLockT = 0;
@@ -5905,7 +5929,8 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.skateCharge = 0;
-    this.freeSkate = level.alwaysSkate;
+    this.freeSkate = level.mountedStart;
+    this.parkBoardOwed = false;
     this.treehouseStairInput.reset();
     this.treehouseBoardBlocked = false;
     this.airMomentum = false;
@@ -6031,7 +6056,74 @@ export class Player {
   }
 
   // One deterministic fixed step.
+  /** L2 brakes the board to a stop and keeps him on it (Shopify skate's
+   * board rules). Circle's brake does the slowing: it is handed the hold for
+   * this step and takes it back after, so the Circle held at rest that puts
+   * the board away, and Circle's grab, never see it. Stopped, L2 holds him
+   * there: the stick pushes nothing off. */
+  /** The frame a walker's stick is read in under the park camera. The camera's is the screen's, for
+   * every reading of the stick against the view. A walker's own travel is read in the walker's frame:
+   * the engine holds his pressed stick in a frame its latch took at the press, and the park camera
+   * swings behind him under it, so a stick held left would run him straight up the screen. The latch
+   * is handed the walker's frame instead. A rider thrown off the board, and a fallen one, keep the
+   * engine's own. (The Shopify park's `readStick`.) */
+  private readParkWalkStick(input: Input, dt: number): void {
+    if (this.parkWalkSnap !== this._renderSnapVersion) { this.parkWalkSnap = this._renderSnapVersion; this.parkWalkFrame.reset(); }
+    const walking = !this.freeSkate && !this.boardAbandonActive && !this.isBailing &&
+      (this.state === 'ride' || this.state === 'air' || this.state === 'swim');
+    if (!walking) { this.parkWalkFrame.reset(); return; }
+    const turning = (this.grounded && !this.tightropeWalking) || this.state === 'swim' || this.airSpinGliding;
+    const frame = this.parkWalkFrame.step(input.moveX, input.moveY, this.camDir, turning, dt);
+    // A latch that takes its frame now holds it for the rest of this tick.
+    this.viewInput.reset(); this.viewInput.sample(input.moveX, input.moveY, frame);
+  }
+
+  private holdBoardBrake(input: Input, level: Level): {stopped: boolean; blocked: boolean; brake: boolean; moveY: number} | null {
+    if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
+    if (level.skateRace) return null; // (L2 throws a race's item)
+    if (!this.freeSkate || !this.grounded || this.state !== 'ride' || this.isBailing || this.dropInPerch) return null;
+    const held = {stopped: Math.abs(this.speed) <= .15, blocked: this.grabBlockedUntilRelease, brake: this.oBrakeHold, moveY: input.moveY};
+    if (held.stopped) {
+      // (behind a chase camera the stick's forward is the push itself, as in the Shopify park)
+      if (this.parkStopFrame(level) === 'board') input.moveY = 0;
+      this.parkBrakeHold = true; this.speed = 0; this.brakeT = 0;
+    } else { input.grabHeld = true; this.grabBlockedUntilRelease = true; }
+    return held;
+  }
+
+  private releaseBoardBrake(input: Input, held: {stopped: boolean; blocked: boolean; brake: boolean; moveY: number}): void {
+    this.parkBrakeHold = false;
+    if (held.stopped) { input.moveY = held.moveY; return; }
+    input.grabHeld = false;
+    this.grabBlockedUntilRelease = held.blocked;
+    if (!held.brake) this.oBrakeHold = false;
+  }
+
   step(dt: number, input: Input, level: Level): void {
+    // A take from before the board rules plays without them, and the Shopify
+    // page wraps this step with its own copies of them.
+    if (!level.boardRules || this.hostRideRules) {
+      this.rideRules?.idle();
+      this.stepBody(dt, input, level);
+      return;
+    }
+    if (level.parkCamera) this.readParkWalkStick(input, dt);
+    const rules = this.rideRules ??= new BoardRideRules(this);
+    const frame = level.parkCamera ? this.parkWalkFrame.forward : this.camDir;
+    let brake: ReturnType<Player['holdBoardBrake']> = null;
+    try {
+      rules.begin(input, level);
+      brake = this.holdBoardBrake(input, level);
+      rules.beforeEngine(input, level, frame);
+      this.stepBody(dt, input, level);
+      rules.afterEngine(input, frame);
+    } finally {
+      if (brake) this.releaseBoardBrake(input, brake);
+      rules.end();
+    }
+  }
+
+  private stepBody(dt: number, input: Input, level: Level): void {
     // Sample the last displayed recovery pose, including seating and any
     // zero-time interaction refresh, before locomotion changes the root.
     if (this.articulated?.active && this.bailRecoverT >= 0) this.articulated.recordRise(this.pos, dt);
@@ -6045,7 +6137,7 @@ export class Player {
     this.runLevel = level;
     if ((this.parkPushTime >= 0 || this.parkRestTime > 0) && (!this.freeSkate || !this.grounded || this.state !== 'ride')) {
       this.parkPushTime = -1;
-      this.parkRestTime = this.parkSteerHold = 0;
+      this.endParkBoardStop();
     }
     this.wrapVerticalSpace(level);
     this.naturalGrindGrace = Math.max(0, this.naturalGrindGrace - dt);
@@ -8495,7 +8587,7 @@ export class Player {
       this.chiefInput.reset();
       // The chase camera follows velocity. Keep a held dismount input in its
       // sampled screen frame while braking or reversing turns the rider.
-      if ((this.boardAbandonActive || (level.parkSurfaces && !this.freeSkate)) && !this.isBailing)
+      if ((this.boardAbandonActive || ((level.parkSurfaces || level.parkCamera) && !this.freeSkate)) && !this.isBailing)
         return this.viewInput.sample(this.rawInput?.moveX ?? 0, this.rawInput?.moveY ?? 0, this.camDir);
       this.viewInput.reset();
       return null;
@@ -8618,9 +8710,14 @@ export class Player {
   }
 
   private ensureParkSkating(): void {
-    if (!this.alwaysSkate || this.isBailing || this.emergencyEjectLandingPending || this.swimJumpAir ||
-        (this.freeSkate && this.boardSnapT <= 0 && this.looseBoard === null) ||
+    // A park lets him off the board, and hands it back after a wipeout taken
+    // on it. Off it by his own choice, he stays off until he mounts again.
+    if (this.isBailing) { if (this.boardingBeforeBail && this.runLevel?.mountedStart && this.boardRules(this.runLevel)) this.parkBoardOwed = true; }
+    else if (!this.parkBoardOwed) this.boardingBeforeBail = this.freeSkate || this.state === 'grind' || (this.state === 'air' && this.airFromSkate);
+    if (!(this.alwaysSkate || this.parkBoardOwed) || this.isBailing || this.emergencyEjectLandingPending || this.swimJumpAir ||
         (this.state !== 'ride' && this.state !== 'air' && this.state !== 'grind')) return;
+    this.parkBoardOwed = false;
+    if (this.freeSkate && this.boardSnapT <= 0 && this.looseBoard === null) return;
     // Always-skate parks recall a board at the first controllable recovery
     // frame. Preserve the physical roll-out; no foot state, pickup or
     // hold-to-commit gesture is required after a wipeout.
@@ -9073,11 +9170,12 @@ export class Player {
     this.onCourseHint('OUT OF BOUNDS','Combo ended — score kept');
   }
 
-  private pivotParkBoard(dt: number, sideways: number, inward?: THREE.Vector3): void {
+  private pivotParkBoard(dt: number, sideways: number, inward?: THREE.Vector3, most = Infinity): void {
     if (Math.abs(sideways) < .2) { this.parkSteerHold = 0; return; }
     const sign = Math.sign(sideways);
     this.parkSteerHold = sign * (dt + (Math.sign(this.parkSteerHold) === sign ? Math.abs(this.parkSteerHold) : 0));
-    let yaw = Math.atan2(this.axisF.x, this.axisF.z) + parkPivotAngle(sideways, this.parkSteerHold, dt);
+    const turn = parkPivotAngle(sideways, this.parkSteerHold, dt);
+    let yaw = Math.atan2(this.axisF.x, this.axisF.z) + THREE.MathUtils.clamp(turn, -most, most);
     if (inward) {
       const down = Math.atan2(inward.x, inward.z);
       // Keep the front wheels over this face, up to 75 degrees either side.
@@ -9087,14 +9185,38 @@ export class Player {
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
   }
 
+  /** L2 holds the stopped board where it stands: the stick turns it and pushes nothing off. */
+  private parkBrakeHold = false;
+
+  /** Shopify skate's board rules are live on this level (boardRulesPolicy). */
+  private boardRules(level: Level | null | undefined): boolean { return level?.boardRules === true; }
+
+  /** How the stick is read while he stands on a stopped board.
+   * `board`: a chase camera sits behind the board, so the stick is the board's
+   * own, as in the Shopify park: forward pushes, sideways turns it.
+   * `line`: a side-on pipe, or a floor played on one line. The board points
+   * up the line or down it, so the stick against it turns him right round.
+   * `screen`: any other camera. The stick points across the screen at where
+   * he wants to go; the board turns to it the short way and then pushes. */
+  private parkStopFrame(level: Level): 'board' | 'line' | 'screen' {
+    if (level.parkSurfaces || ((level.skatepark || TUNING.chaseCam > .5) && !level.boulder)) return 'board';
+    return this.groundHit?.halfpipe?.sideOn || level.zoneAt(this.pos.x, this.pos.z)?.line === true ? 'line' : 'screen';
+  }
+
+  private endParkBoardStop(): void {
+    this.parkRestTime = this.parkSteerHold = this.parkTurnLeft = 0;
+    this.parkSteer = null;
+    this.parkStopLatch = false;
+  }
+
   /** One foot on the ground, one on the deck. Steering turns in place and
    * a push carries the chosen heading into the ordinary skating motor. */
-  private stepParkBoardStop(dt: number, input: Input): boolean {
+  private stepParkBoardStop(dt: number, input: Input, level: Level): boolean {
     const canStand = this.freeSkate && this.grounded && this.groundHit && this.rideNormal.y > .94 &&
       !this.groundHit.mesh?.userData.solidDynamic && !this.isBailing && !this.sliding && !this.manualing &&
       !this.stepOff && this.lipCoolT <= 0 && this.skateBlockT <= 0;
     if (!canStand) {
-      this.parkRestTime = 0; this.parkPushTime = -1;
+      this.endParkBoardStop(); this.parkPushTime = -1;
       return false;
     }
     const raw = this.rawInput;
@@ -9103,13 +9225,29 @@ export class Player {
       if (input.grabHeld || this.parkPushTime > PARK_STEP_ON_SECONDS) this.parkPushTime = -1;
       return false;
     }
-    const push = raw.moveY > .35 || input.jumpPressed;
+    // The stick along the board and across it. Behind a chase camera that is
+    // the stick itself; under any other it is read across the screen.
+    const frame = this.parkStopFrame(level), held = Math.hypot(raw.moveX, raw.moveY);
+    let ahead = raw.moveY, side = raw.moveX;
+    if (frame !== 'board' && Math.abs(this.speed) <= .15) {
+      const up = this.boardInputBasis(level);
+      const x = up.x * raw.moveY - up.z * raw.moveX, z = up.z * raw.moveY + up.x * raw.moveX;
+      ahead = x * this.axisF.x + z * this.axisF.z;
+      side = -(x * this.axisL.x + z * this.axisL.z);
+    }
+    const turning = this.parkTurnLeft !== 0;
+    // Behind a chase camera any forward stick pushes, and the carve steers
+    // from there. Across the screen he turns on the spot until the board all
+    // but faces the stick, and pushes straight: a floor a board wide leaves a
+    // carve no room. L2 held keeps him where he stands.
+    const asked = frame === 'screen' ? held > .35 && Math.abs(Math.atan2(side, ahead)) < PARK_PUSH_CONE : ahead > .35;
+    const push = !turning && (input.jumpPressed || (asked && !this.parkBrakeHold));
     if (Math.abs(this.speed) > .15 || (!this.parkBoardStanding && (push || this.charging) && !input.grabHeld)) {
-      this.parkRestTime = this.parkSteerHold = 0;
+      this.endParkBoardStop();
       return false;
     }
     if (this.parkBoardStanding && push && !input.grabHeld) {
-      this.parkRestTime = this.parkSteerHold = 0;
+      this.endParkBoardStop();
       this.pullbackBrakeLatched = false;
       this.parkPushTime = dt;
       this.speed = parkPushSpeed(dt);
@@ -9118,6 +9256,10 @@ export class Player {
       this.jumpReleaseRearmRequired = input.jumpHeld;
       return false;
     }
+    // He stopped with the stick pulled against the board: that was the brake.
+    // It turns nothing until it has been let go.
+    if (this.parkRestTime === 0 && frame !== 'board' && held > .3 && ahead < 0) this.parkStopLatch = true;
+    if (held < .3 || ahead > .35) this.parkStopLatch = false;
     this.speed = this.vVel = 0;
     this.parkBraking = false;
     this.surfaceVelocity.set(0,0,0);
@@ -9128,7 +9270,7 @@ export class Player {
     if (input.grabHeld) {
       this.oBrakeHold = true;
       if (this.brakeT >= .35) {
-        this.parkRestTime = this.parkSteerHold = 0;
+        this.endParkBoardStop();
         this.pullbackBrakeLatched = false;
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
@@ -9142,9 +9284,47 @@ export class Player {
       }
     } else {
       this.oBrakeHold = false;
-      this.pivotParkBoard(dt, backBrake ? 0 : raw.moveX);
+      if (frame === 'board') { this.parkSteer = null; this.pivotParkBoard(dt, backBrake ? 0 : raw.moveX); }
+      else if (frame === 'line') this.turnParkBoardRound(dt, level, !this.parkStopLatch && ahead < -.35);
+      else {
+        // Toward the stick, the short way round, and no further than it points.
+        const off = Math.atan2(side, ahead);
+        const way = Math.abs(side) > .02 ? Math.sign(side) : Math.sign(this.parkSteerHold) || 1;
+        // (how far the stick is pushed sets the pace; how far round it points does not slow the turn)
+        const steer = this.parkStopLatch || held < .2 || Math.abs(off) < 1e-3 ? 0 : way * Math.min(1, held);
+        this.parkSteer = steer;
+        this.pivotParkBoard(dt, steer, undefined, Math.abs(off));
+      }
     }
     return true;
+  }
+
+  /** On a line the board has two ways to point. The stick held against it
+   * turns him right round where he stands, through facing the camera, and a
+   * turn once begun is finished: nothing is left lying across the line. */
+  private turnParkBoardRound(dt: number, level: Level, asked: boolean): void {
+    if (this.parkTurnLeft === 0) {
+      if (!asked) { this.parkSteer = 0; this.parkSteerHold = 0; return; }
+      const up = this.boardInputBasis(level);
+      // (a quarter turn to his left is axisL: he comes round on whichever side faces the lens)
+      this.parkTurnLeft = Math.PI * (this.axisL.x * up.x + this.axisL.z * up.z < 0 ? 1 : -1);
+      this.parkSteerHold = 0;
+    }
+    const way = Math.sign(this.parkTurnLeft);
+    this.parkSteerHold = -way * (dt + Math.abs(this.parkSteerHold));
+    const turn = Math.min(Math.abs(this.parkTurnLeft), Math.abs(parkPivotAngle(-way, this.parkSteerHold, dt)));
+    this.parkTurnLeft -= way * turn;
+    this.parkSteer = -way;
+    const yaw = Math.atan2(this.axisF.x, this.axisF.z) + way * turn;
+    this.axisF.set(Math.sin(yaw), 0, Math.cos(yaw));
+    if (Math.abs(this.parkTurnLeft) < 1e-4) {
+      // Square on the line again.
+      this.parkTurnLeft = 0;
+      if (Math.abs(this.axisF.x) >= Math.abs(this.axisF.z)) this.axisF.set(Math.sign(this.axisF.x), 0, 0);
+      else this.axisF.set(0, 0, Math.sign(this.axisF.z));
+      this.parkSteer = 0; this.parkSteerHold = 0;
+    }
+    this.axisL.set(this.axisF.z, 0, -this.axisF.x);
   }
 
   private stepRide(dt: number, input: Input, level: Level): void {
@@ -9274,7 +9454,7 @@ export class Player {
     // Flattened after a slam OR knocked down by a bail. A slam stays parked;
     // a bail's latter phase routes held movement through its roll-up below.
     const slamFlat = this.slamFlatT > 0 || this.bailDownT > 0;
-    if (level.parkSurfaces && this.stepParkBoardStop(dt, input)) return;
+    if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) return;
 
     // Letting go of Circle forgets the slide->crawl chain and lifts the Circle
     // brake's crouch lock (both re-arm only on a fresh press).
@@ -9306,7 +9486,7 @@ export class Player {
           (!this.groundHit?.slippy && this.walkVelocity.length() <= TUNING.walkSpeed + .5))) this.iceSlideCarry = false;
     const wasCrouching = this.crawling;
     if (
-      !slamFlat && !this.alwaysSkate && !(level.parkSurfaces && this.freeSkate) &&
+      !slamFlat && !this.alwaysSkate && !(this.boardRules(level) && this.freeSkate) &&
       input.grabHeld &&
       !this.oBrakeHold &&
       !this.iceSlideCarry && // holding Circle cannot plant a crawl during an ice coast
@@ -9401,7 +9581,7 @@ export class Player {
     // (The air that carries a rider out of a side-on pipe lands like any other air: on the board. He gets
     // off it there the way he gets off it anywhere, by braking or by running out of speed.)
     if(input.grabHeld||this.stepOff||!this.freeSkate||Math.abs(this.speed)>.5)this.raceStartMounted=false;
-    const rollingOut = this.freeSkate && (level.parkSurfaces || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
+    const rollingOut = this.freeSkate && (this.boardRules(level) || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
     this.stepOff = false;
     const looseDeck = !!(this.flyBoard && this.flyBoard.visible);
     // A thrown deck is never recovered by proximity or carried speed. Only
@@ -10775,8 +10955,10 @@ export class Player {
 
 
   /** Abandon Ship — the mounted air eject, and a vert air's board-throwing
-   * third release — is a course move. Always-mounted parks and competitions
-   * keep the rider on the board; parks allowing walking retain the full suite. */
+   * third release — is a course move. A judged competition run keeps the
+   * rider on the board through it (he may still put the board away at a
+   * standstill); parks allow walking and retain the full suite. A take from
+   * before parks let him off the board keeps him on it there too. */
   private get boardAbandonAllowed(): boolean {
     return this.runLevel?.alwaysSkate !== true && !this.competitionMode;
   }
@@ -14283,7 +14465,7 @@ export class Player {
    * by SkateAnimation (SkatePoseInput.dropIn).
    */
   private beginDropInPerch(lip: DropInLip, approach: number): void {
-    this.parkSteerHold = this.parkRestTime = 0;
+    this.endParkBoardStop();
     this.parkPushTime = -1;
     this.brakeT = 0;
     this.dropInExitCoping=lip.pipe ? null : lip.center;
@@ -28984,7 +29166,7 @@ export class Player {
       this.walkIntent.lengthSq() > 1e-6;
     if (this.state === 'dead' || this.state === 'gameover') {
       targetYaw = this.deathFacingYaw;
-    } else if (this.runLevel?.parkSurfaces && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || this.dropInPerch)) {
+    } else if (this.boardRules(this.runLevel) && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || (this.dropInPerch && !!this.runLevel?.parkSurfaces))) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (this.state === 'hang' || (this.ledgeDropFall && this.state === 'air' && !this.doubleJumpAir)) {
       // The hands own facing from the first catch frame, including shimmy,

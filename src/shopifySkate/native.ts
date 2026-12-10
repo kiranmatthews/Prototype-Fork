@@ -274,6 +274,7 @@ export class BoneManRuntime {
     const board=this.presentation.skate.retarget.board;
     this.boardSparks=new BoardSparks(this.player,board,()=>this.renderProxy.drawn(board));
     this.player.shopifyBoardWallPlant = true;
+    this.player.hostRideRules = true;
     this.presentation.skate.groundPose=(dt,riding,phase)=>this.groundPose.update(dt,riding,phase);
     this.presentation.skate.groundCarve=()=>this.groundPose.carveLean;
     this.presentation.skate.wallPlantPose=dt=>this.groundPose.updateWallPlant(dt);
