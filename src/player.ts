@@ -1008,6 +1008,10 @@ function wrapAngle(a: number): number {
   return a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 }
 
+// scratch for the facing on a park wall (no per-frame allocation)
+const _wallTravel = new THREE.Vector3();
+const _wallHeading = new THREE.Vector3();
+
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 // Landing-X strength at full height (it fades in from nothing as you rise).
 const X_ALPHA = 0.85;
@@ -1887,6 +1891,12 @@ export class Player {
   // — no more axis-locked "brake if you turn too far".
   private freeSkate = false;
   private get alwaysSkate(): boolean { return this.runLevel?.alwaysSkate === true; }
+  /** Riding a park's transition face: he travels in the wall's own frame (the
+   * step's skateSurfaceDirection), and his facing reads that travel there. */
+  get facesInWallFrame(): boolean {
+    return !!this.runLevel?.parkSurfaces && this.grounded && this.freeSkate && this.state === 'ride' &&
+      this.groundHit?.mesh?.userData.pipeTransition === true && this.rideNormal.y < .995;
+  }
   private readonly sourcePropSweepStart = new THREE.Vector3();
   private readonly sourcePropSweepEnd = new THREE.Vector3();
   private readonly sourcePropVelocity = new THREE.Vector3();
@@ -11513,6 +11523,11 @@ export class Player {
         this.revertT = 0.3;
       const preFx = this.axisF.x; // heading BEFORE the landing projection — a
       const preFz = this.axisF.z; // reversal against it = landed riding fakie
+      // A park's transition faces are ridden in the wall's own frame (see the
+      // step's skateSurfaceDirection), so a landing on one reads its heading
+      // there too, and where he faces is judged against it there.
+      const parkWall = !!level.parkSurfaces && hit.mesh?.userData.pipeTransition === true;
+      let wallHeading = false;
       if (railTransferAir) {
         // Carry the complete side-hop into the roll-out, just as park
         // landings already project their measured incoming velocity below.
@@ -11562,7 +11577,11 @@ export class Player {
           }
           const hl = Math.hypot(hx, hz) || 1;
           this.axisF.set(hx / hl, 0, hz / hl);
-          if(hit.gravityTrack&&hit.vert)skateSurfaceHeading(this.axisF,this.gravityRideDirection.set(tvx,tvy,tvz),n);
+          // The flat run of the velocity is not the heading on a face ridden in
+          // its own frame: on an 80 degree wall it reads a sixth of the fall
+          // beside all of the drift, and he would ride away along the coping.
+          if((hit.gravityTrack&&hit.vert)||parkWall)skateSurfaceHeading(this.axisF,this.gravityRideDirection.set(tvx,tvy,tvz),n);
+          wallHeading = parkWall;
           this.axisL.set(this.axisF.z, 0, -this.axisF.x);
           const keep = THREE.MathUtils.lerp(Math.abs(this.speed), tangSpeed, TUNING.landingFlow);
           this.speed = hit.gravityTrack ? keep : Math.min(keep, Math.max(TUNING.downhillMax+this.trickSpeedBoost, this.grindBoostT > 0 ? this.speedPadCap : 0, this.skateOverdriveCeiling));
@@ -11573,7 +11592,14 @@ export class Player {
       // going up forward and coming down IS riding away fakie. Flip the stance
       // and absorb the 180 into the facing yaw so the body pose is continuous:
       // no slow turn-around animation, no phantom "stance switch" beat.
-      const fakieDropIn = wasPipeHang && this.axisF.x * preFx + this.axisF.z * preFz < -0.2;
+      // On a park wall that holds only for a rider who still faces the way he
+      // went up. One who has come round in the air to face the way he lands
+      // riding (Shopify's half turn, or a hang carried round by its drift) is
+      // riding on forwards: relabelling him turned a body that was already
+      // right half round again on the wall.
+      const facesLanding = wallHeading &&
+        this.axisF.x * -Math.sin(this.visualYaw) + this.axisF.z * -Math.cos(this.visualYaw) > -0.2;
+      const fakieDropIn = wasPipeHang && !facesLanding && this.axisF.x * preFx + this.axisF.z * preFz < -0.2;
       if (fakieDropIn) {
         const oldStance = this.stance;
         this.stance = -this.stance as 1 | -1;
@@ -27881,8 +27907,20 @@ export class Player {
       if (Math.hypot(hx, hz) > 1e-5)
         targetYaw = wrapAngle(Math.atan2(hx, hz) - Math.PI);
     } else {
-      const vx = this.pos.x - this.prevPos.x;
-      const vz = this.pos.z - this.prevPos.z;
+      let vx = this.pos.x - this.prevPos.x;
+      let vz = this.pos.z - this.prevPos.z;
+      // On a park's transition face his travel is read in the wall's own
+      // frame, as it is made there. Its flat run is foreshortened down the
+      // fall line and not along the coping: 30 degrees off the fall line of
+      // an 80 degree wall reads 73 degrees off it, which drew him turned to
+      // the coping on the way up and coming round again all the way down.
+      if (this.facesInWallFrame) {
+        _wallTravel.set(vx, this.pos.y - this.prevPos.y, vz);
+        const moved = _wallTravel.length();
+        skateSurfaceHeading(_wallHeading, _wallTravel, this.rideNormal);
+        vx = _wallHeading.x * moved;
+        vz = _wallHeading.z * moved;
+      }
       // Travel turns the body at 1.5 m/s. A crawl under the stick turns at its
       // own pace instead: set slower than that, it would never face where it
       // goes. Crouched with the stick at rest keeps the plain rule, so a

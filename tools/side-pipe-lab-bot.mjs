@@ -238,8 +238,11 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;
       const foe = spin && level.enemies.find(e => e.alive && e.kind !== 'turtle' && (e.kind !== 'spinner' || e.state === 'in') &&
         Math.abs(e.group.position.x - x) < (p.freeSkate ? 5.5 : 2.6) && Math.abs(e.group.position.y - y) < 2.5);
+      // A checkpoint is spun once it is level with him. The spin reaches out to the sides, never below his feet,
+      // so one thrown while he drops onto a checkpoint from above cannot touch it — and on foot in the air it is
+      // the mid-air spin glide, which catches the fall and carries him over the box he meant to break.
       const post = spin && onFoot && level.checkpoints.find(c => !c.active && Math.abs(c.mesh.position.x - x) < 1.6 &&
-        Math.abs(c.mesh.position.y - y) < 2);
+        c.mesh.position.y - y < 2 && y < c.box.max.y);
       // a box standing in the lane of an on-foot floor: spin through it, as a player does
       const box = spin && onFoot && level.crates.find(c => c.alive && !c.pending && !c.bang &&
         c.mesh.position.x > x && c.mesh.position.x - x < 1.7 && Math.abs(c.mesh.position.y - y) < 2.4);
