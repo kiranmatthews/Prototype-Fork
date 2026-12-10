@@ -17315,3 +17315,38 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **Verification.**
   - `npm run build` (`tsc --noEmit` + `vite build`) and `npm run check:release` (`3716 files, 996,389,963 / 1,000,000,000 bytes`): pass.
   - Packaged `dist/` in Chrome at MAX/native (1280×800, `Codex/sol fork · build 12-10 06:34 UTC`): `checkShopifyLandings` (all 8 cases: `ollieSpinRight/Left` `266°` bail, `ollieDropSpin` `447°` bail, `ollieGrabSpin` `309°` bail, `ollieCleanSpin` `180°` clean, `vertGrab` bail, `vertSpin` `464°` bail, `0` stopped-spin ticks, 18 m foot drop clean), `checkShopifyAirTurn`, `checkShopifyAirAttitude` (5 off-end + ollie/launch/fall), `checkShopifyAngledAir` (16 runs), and real-keyboard flat ollie spin bail (`Space` + `KeyD`, `-266.4°`, `zeroSpinTicks: 0`, `bailed: true`): all pass with 0 console/page/HTTP errors.
+
+### 2026-12-10 — Mute, Nosegrab, Tailgrab and the grab definitions: stale run-ups replaced by the park's clear lanes
+
+- **Brief.** Four standalone grab pose tests failed on `main` (seen at `d42e18af`) before asserting any pose, each at `assert.ok(p.vertAir)`: `tools/test-skate-mute-motion.mjs` (line 31), `test-skate-nosegrab-motion.mjs` (20), `test-skate-tailgrab-motion.mjs` (20) and `test-skate-grab-definitions.mjs` (33). Reproduce each and confirm the lanes are the cause. Move them to the shared harness's `PERIMETER_APPROACHES` without changing an assertion or tolerance. If a check past the launch then fails on its merits, look at the pose in the game before deciding whether the pose or the limit is out of date. Done when all four exit 0 and `test-skate-indy-motion` and `test-skate-contacts` still pass.
+- **Elapsed time.** ~20 min prompt-to-validated (`10:16–10:36 UTC`, including one production build).
+- **Verdict: stale lanes, not a game bug.** All four stop on `d42e18af` at those lines, about 30 s in. They rode the four hard-coded run-ups to the Jungle Cup park's perimeter walls that the Indy test had until `f62e2728` and the Backflip test until `77a307ae`. Ridden with the tests' own setup (their animation runtime, speed 15.3, jump held), in both stances and both deck directions:
+  - Up −Z from (28, −90), he stops dead at step 43, 13.5 m in, against the closed end of the competition halfpipe at z = −104. Its mesh `Motu / closed ramp end / Motu / competition halfpipe / 2` is the first surface straight ahead of him at shin and at chest height.
+  - Along −X from (−28, −70), he stops dead at step 57, 20.2 m in, from 23.1 m/s to 0 in one step. He is against the rim of the planted circular skate ledge at (−50, −66), radius 3.8 m, which his line passes 0.73 m to the side. Nothing else is within 1.5 m of him.
+  - The other two still launch, after 112 and 147 steps.
+  - Each test loops over stance, then deck direction, then lane. So each finished its first case and stopped on its second (stance −1, deck 0, the −Z lane), and its closing checks never ran. `test-skate-melon-motion`, `test-skate-method-motion`, `test-skate-stalefish-motion` and `test-skate-japan-motion` each run one grab through the same `checkGrabDefinition`, so they stopped at the same line.
+- **Change** (the four test files only). Each now rides `PERIMETER_APPROACHES`, as the Indy and Backflip tests do. All four lanes launch within 53–74 steps in both stances and both deck directions. No assertion or tolerance changed. The single-lane debug switches (`MUTE_DEBUG`, `NOSEGRAB_DEBUG`, `TAILGRAB_DEBUG`, `GRAB_DEBUG`) ride the first of the new lanes.
+- **Past the launch, on the 0.74 board.** These checks have not run since at least 25 November: the entry "Skate pose: no rotation is read back out of a sheared world matrix" lists all four as stopping at the launch. The board has since gone to 0.74 of its size (`27c5ebb7`). Every one passes on its own merits, so there was no pose or limit to judge and none was changed. Each grab runs sixteen cases (both stances, both deck directions, four walls): 1,304 frames, 352 of them held.
+  - In all seven grabs the held palm stays within 1.0 mm of its grip, and the soles within 2.2 mm of their places on the deck (limit 6 mm). The shorts clear the deck by at least 10.1 cm (limit 2 cm), and no shoe goes into it (2.1 mm clear at the closest). Every case lets go and lands at ×1 with at least 300 points.
+  - The Mute and the four grab definitions also check which way the palm faces and probe the limbs against his head. The palm faces into its edge at 0.993 or better (limit 0.80). No arm or leg passes through his head, and in the grab definitions no arm passes through his shorts.
+  - The posture figures the tests print, with the limit each faces:
+
+    | Grab | Hips over the feet, lowest | Knees, most bent | Fold, shallowest | Waist, largest step |
+    |---|---|---|---|---|
+    | Mute | 0.729 m (0.55) | 55.2° (83.1°) | 92.6° (37.2°) | 15.6° (28.6°) |
+    | Nosegrab | 0.718 m (0.55) | 75.1° (83.1°) | 66.1° (34.4°) | 14.3° (28.6°) |
+    | Tailgrab | 0.718 m (0.55) | 75.1° (85.9°) | 66.1° (34.4°) | 14.2° (28.6°) |
+    | Melon | 0.487 m (0.20) | 104.0° (163.3°) | 30.7° (17.2°) | 7.1° (28.6°) |
+    | Method | 0.461 m (0.20) | 128.7° (163.3°) | 17.3° | 3.8° (28.6°) |
+    | Stalefish | 0.368 m (0.20) | 104.5° (163.3°) | 30.7° | 11.2° (28.6°) |
+    | Japan | 0.473 m (0.20) | 135.2° (163.3°) | 21.9° | 3.3° (28.6°) |
+
+    The grab definitions measure the fold against his body's up, the other three tests against the deck's. The Method's fold is also held under 34.4° (an arch, not a fold). The tests check each grab's own shape as well (the Mute's seat and free arm, the reach of the Nosegrab and Tailgrab, the Method's raised deck, the Japan's tuck, the Stalefish's arm behind the rear knee) but do not print those figures.
+- **Verification.**
+  - The four tests: pass. The four single-grab tests that call `checkGrabDefinition`: pass, with the same figures as their grabs in `test-skate-grab-definitions`.
+  - `node tools/test-skate-contacts.mjs`: passes as before (13,382 pose frames, worst sole 1.97 mm, palm 1.00 mm).
+  - `node tools/test-skate-indy-motion.mjs` passes with `b78e69c8` ("Held Indy on the 0.74 board: measure the waist correction's turn", on `claude/funny-ride-ed24h1`, not on `main` yet): fold no shallower than 105.23°, palm within 0.05 mm. Without that commit it fails as it has on `main` since `27c5ebb7`: the held waist reaches 1.9209 rad against the 1.90 limit. This change touches neither that test nor anything it runs.
+  - With `b78e69c8` applied, the four tests and `test-skate-contacts` print exactly what they print without it. Its waist correction does not run in these grabs' held frames.
+  - `npm run build` and `npm run check:release` (`3716 files, 996,429,720 / 1,000,000,000 bytes`): pass.
+  - No game code changed, so there was no browser playtest.
+- **Left as it was.** `test-skate-indy-motion` fails on `main` until `b78e69c8` lands. These eight grab tests, like the Indy, Backflip and contact tests, are still in no npm suite, so nothing ran them when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
