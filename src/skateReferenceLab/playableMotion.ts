@@ -91,8 +91,9 @@ const RIDE_LIFE = {
   kick: 3.6, kickSeconds: .045, bumpRange: [-.3, .55],
   /** At full charge his arms swing with the pump: the source's crouched pump, back and forth between two of its frames. [share, frame, frames, radians per second] */
   arms: [.34, 17, 13, 5.2],
-  /** The lean a carve asks for per radian of the controller's own lean, how much of the source's leaned stance it is, and how far a turn presses him down. */
-  carve: 1 / .28, tilt: .46, lowTilt: .7, press_into_turn: .2,
+  /** The lean a carve asks for per radian of the controller's own lean, how much of the source's leaned stance it is,
+   * gentle turn press, and deeper crouch mixed into hard turns (like Shopify's skater). */
+  carve: 1 / .28, tilt: .46, lowTilt: .7, press_into_turn: .18, hard_turn_crouch: .40,
   /** With nothing asked of him: he shifts his weight ([lean, radians per second, phase]), gives at the knees
    * ([depth, radians per second]), lets his arms ride ([share, frame, frames, radians per second] of the
    * source's standing pump) and drifts toward the looser stance and back ([share, radians per second]). */
@@ -209,6 +210,9 @@ export class PlayableSkateMotion {
   private stop: (() => void) | null = null;
   /** Park-specific contacts run on the final posed rig, before interpolation captures it. */
   groundPose?: (dt:number, riding:boolean, phase:Phase) => void;
+  /** Optional park-specific signed carve lean (-1..1, + = left turn, - = right turn)
+   * so riding carve/crouch springs follow speed-weighted park carving instead of raw stick. */
+  groundCarve?: () => number;
   /** Park-specific on-board Wallkick overlay running in air right after PlayableSkateMotion. */
   wallPlantPose?: (dt:number) => void;
   /** While true, groundPose owns the full-body park stop/stand/step-on/brake clip,
@@ -640,13 +644,18 @@ export class PlayableSkateMotion {
     const pump=RIDE_LIFE.pump.reduce((sum,[depth,rate,phase])=>sum+depth*Math.sin(life.clock*rate+phase),0);
     // The same carve loads opposite sides of the authored pose in fakie.
     const carveSign=this.sourceStance===DEFAULT_SKATE_STANCE?1:-1;
-    const carve=riding&&!this.groundPose?THREE.MathUtils.clamp((p.lean??0)*RIDE_LIFE.carve*carveSign,-1,1):0;
-    const sway=riding&&!charging?RIDE_LIFE.sway.reduce((sum,[size,rate,phase])=>sum+size*Math.sin(life.clock*rate+phase),0):0;
-    const breath=riding&&!charging?RIDE_LIFE.breath[0]*(1+Math.sin(life.clock*RIDE_LIFE.breath[1])):0;
+    const rawCarve=!riding?0:this.groundCarve?THREE.MathUtils.clamp(this.groundCarve(),-1,1):!this.groundPose?THREE.MathUtils.clamp((p.lean??0)*RIDE_LIFE.carve,-1,1):0;
+    const carve=THREE.MathUtils.clamp(rawCarve*carveSign,-1,1);
+    const carveMag=Math.abs(carve);
+    const sway=riding&&!charging?RIDE_LIFE.sway.reduce((sum,[size,rate,phase])=>sum+size*Math.sin(life.clock*rate+phase),0)*(1-smooth(carveMag*1.35)):0;
+    const breath=riding&&!charging?RIDE_LIFE.breath[0]*(1+Math.sin(life.clock*RIDE_LIFE.breath[1]))*(1-carveMag*.55):0;
+    // Mild steering stays mostly upright; hard turns progressively mix an athletic crouched
+    // carve into the riding animation (knees, hips, torso fold, and balance arms).
+    const turnCrouch=carveMag*RIDE_LIFE.press_into_turn+smooth((carveMag-.28)/.72)*RIDE_LIFE.hard_turn_crouch;
     // (A charge taken over from a landing starts where the landing had him, and is not let up to fill again.)
     if(!charging)life.held=0;
     const down=charging?Math.max(life.held,RIDE_LIFE.press+(RIDE_LIFE.full-RIDE_LIFE.press)*smooth((charge-.3)/.7))+pumping*pump
-      :breath+Math.abs(carve)*RIDE_LIFE.press_into_turn;
+      :breath+turnCrouch;
     // The road: how his climb changed in one frame. Leaving it, or meeting it again, is a landing's business.
     let kick=0;
     if(riding&&p.grounded){

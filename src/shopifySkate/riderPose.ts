@@ -473,6 +473,12 @@ export class ParkRiderPose {
     return this.footwork.ownsRidePose;
   }
 
+  /** Signed park carve lean (-1..1, + = left turn, - = right turn), faded out whenever
+   * stop/stand/brake footwork owns the pose so PlayableSkateMotion can mix crouching into hard turns. */
+  get carveLean():number {
+    return this.lean * (1 - this.lastStopWeight);
+  }
+
   canStandDismount():boolean {
     return this.standSnapshot!==null && this.lastStopWeight>.35 && this.lastStopClip!=='Jump on Board';
   }
@@ -552,8 +558,13 @@ export class ParkRiderPose {
     const forward=input.forward.clone().projectOnPlane(up).normalize();
     const loaded=phase==='ride' || phase==='charge';
     const rolling=loaded || phase.startsWith('push');
-    const angle=rolling?this.lean*(Math.PI/6)*.6*(1-stop):0;
-    const crouch=rolling?(.09*input.charge+.042*Math.abs(this.lean))*(1-stop):0;
+    const mirrored=this.front==='Right';
+    const heelside=mirrored ? this.lean<0 : this.lean>0;
+    const carveMag=Math.abs(this.lean);
+    const hardCarve=smooth(carveMag,.28,1);
+    const angleScale=!loaded ? .6 : heelside ? .56 : .42;
+    const angle=rolling?this.lean*(Math.PI/6)*angleScale*(1-stop):0;
+    const crouch=rolling?(.045*input.charge+(.02*carveMag+.025*hardCarve)*(1-input.charge*.75))*(1-stop):0;
     // Capture BoneMan's pure upright Ride Idle joint orientations in the travel basis
     // once per stance so airborne Shopify clips (Wallkick) apply exact deltas cleanly
     // without stacking OLLIE_LOW_A's air tuck on top.
@@ -573,7 +584,6 @@ export class ParkRiderPose {
     }
     if(!stop && Math.abs(angle)<.0005 && crouch<.0005)return;
     const side=new THREE.Vector3().crossVectors(up,forward).normalize();
-    const mirrored=this.front==='Right';
     const right=side.clone().negate(); // forward × up (right-handed basis Z)
     const stockSide=mirrored ? side.clone() : right.clone(); // toeside in Regular (-side) / Fakie (+side)
     const rig=p.animationRig.root, board=this.board;
@@ -844,9 +854,26 @@ export class ParkRiderPose {
         foot.target.lerp(desiredFoot,stop);
       }
     }else if(loaded){
-      for(const foot of feet){
-        const local=board.worldToLocal(foot.target.clone());
-        const target=deckAt(local.x,local.z).addScaledVector(up,soleOffset(foot.sole,foot.target,up));
+      const footLocals=feet.map(foot=>board.worldToLocal(foot.target.clone()));
+      const deckRoll=this.lean*THREE.MathUtils.degToRad(5.5)*(1-stop);
+      let deckNormal=up;
+      let rollRigDelta:THREE.Quaternion|null=null;
+      if(Math.abs(deckRoll)>.0005){
+        worldTurn(board,forward,-deckRoll);
+        this.support.setFromNormalAndCoplanarPoint(up,p.pos);
+        const clearance=boardGroundClearance(board,this.support);
+        if(clearance<.002*m){
+          placeWorld(board,board.getWorldPosition(new THREE.Vector3()).addScaledVector(up,.002*m-clearance));
+        }
+        deckNormal=new THREE.Vector3(0,1,0).applyQuaternion(board.getWorldQuaternion(new THREE.Quaternion())).normalize();
+        const rollW=new THREE.Quaternion().setFromAxisAngle(forward,-deckRoll);
+        const rigWorldQ=rig.getWorldQuaternion(new THREE.Quaternion());
+        rollRigDelta=rigWorldQ.clone().invert().multiply(rollW).multiply(rigWorldQ).normalize();
+      }
+      for(let i=0;i<feet.length;i++){
+        const foot=feet[i], local=footLocals[i];
+        if(rollRigDelta)foot.q.premultiply(rollRigDelta).normalize();
+        const target=deckAt(local.x,local.z).addScaledVector(deckNormal,soleOffset(foot.sole,foot.target,deckNormal));
         foot.target.copy(target);
       }
       placeWorld(this.hips,hip);worldTurn(this.hips,forward,-angle);
