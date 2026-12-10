@@ -108,6 +108,7 @@ await withSkateRuntime(async({player:p,level,step,TUNING,server,THREE,Level})=>{
   }finally{ordinary.dispose();}
   report.pass=true;
 },{levelEntry:{id:'kite-indy-fixture',name:data.name,data}});
-await mkdir('docs/kite-indy',{recursive:true});
-await writeFile('docs/kite-indy/runtime-check.json',JSON.stringify(report,null,2)+'\n');
+// Writes its report only when KITE_INDY_OUTPUT names a folder; docs/kite-indy/runtime-check.json is dated evidence.
+const out=process.env.KITE_INDY_OUTPUT;
+if(out){await mkdir(out,{recursive:true});await writeFile(`${out}/runtime-check.json`,JSON.stringify(report,null,2)+'\n');}
 console.log('PASS kite Indy input, full-turn unwind/overshoot, landing risk, contacts, additive speed and ordinary-level isolation');
