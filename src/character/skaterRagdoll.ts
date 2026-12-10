@@ -729,6 +729,31 @@ export class SkaterRagdoll {
     this.root.set(root.x, root.y, root.z);
   }
 
+  /**
+   * STOPPED BY WHAT ONLY THE GAME'S POINT MEETS. A course's boundary is solid to the game's point and is not in this
+   * world at all: nothing of him can touch it. The point is put back from it and loses its pace into it in that
+   * step. He kept his, and on the floor the game takes its next step's travel from him (see step): so he threw the
+   * point at the boundary again every step, and where a deck ends short of it the point was off the deck and back on
+   * it by turns, each undoing the count of the other, and he never lay still or got up. What he has of pace into the
+   * boundary is taken from him with the point's. `nx`, `nz` is the boundary's normal, out of it toward him; his
+   * travel along it, his turning and the swing of his limbs are left as they were.
+   */
+  stopAgainst(nx: number, nz: number): void {
+    const length = Math.hypot(nx, nz);
+    if (length < 1e-6 || this.totalMass <= 0) return;
+    nx /= length;
+    nz /= length;
+    // (his travel as his parts have it now: a strike since the last step is not yet in what was measured)
+    let into = 0;
+    for (const b of this.parts) into += (b.mass / this.totalMass) * (b.velocity.x * nx + b.velocity.z * nz);
+    if (into >= 0) return;
+    for (const b of this.parts) {
+      b.velocity.x -= into * nx;
+      b.velocity.z -= into * nz;
+    }
+    this.measure();
+  }
+
   addSpin(spin: Point3): void {
     this.axis.set(spin.x, spin.y, spin.z);
     for (const b of this.parts) {

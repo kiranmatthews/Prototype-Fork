@@ -19991,6 +19991,13 @@ export class Player {
       }
       const heading=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
       if (heading<0 && this.speed>0) this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
+      // A fallen body is not in contact with this barrier itself: it is no
+      // solid of the bail's own scenery. A supported tumble takes its next
+      // step's speed from that body, so the stop has to reach it as well, or
+      // it throws the hull at the barrier again every step (and off a deck
+      // that ends short of it, alternating ride/air and never getting up).
+      if (this.isBailing && this.ragActive && this.articulated?.active)
+        this.articulated.body.stopAgainst(contact.nx, contact.nz);
       return true;
     }
     if (insideBefore) {
