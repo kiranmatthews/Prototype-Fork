@@ -17351,3 +17351,67 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - No game code changed, so there was no browser playtest.
 - **Published.** Pushed to `main` at 10:39 UTC (`16b6e59b`, a fast-forward from `d42e18af`). The push's own run (48527348843) built 10:40–10:43 UTC and deployed, live 10:44. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-10 10:41 UTC`, and the main game and `skate/?player=boneman&level=beach` load with 0 console or page errors and no failed requests.
 - **Left as it was.** `test-skate-indy-motion` fails on `main` until `b78e69c8` lands. These eight grab tests, like the Indy, Backflip and contact tests, are still in no npm suite, so nothing ran them when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
+
+### 2026-12-10 — `check:side-pipe` runs to the end again: the ollie reference moved to a step the board ledge leaves alone
+
+- **Brief:** `node tools/test-side-pipe-lab.mjs` failed on `main` (seen at `d42e18af`), which stopped
+  `npm run check:side-pipe` at its second member: "reference: an ollie on the board meets the face of a 1.6 m step
+  below its lip (rose 1.69 m; the take's rose 1.03)". It passed at `cb66d58a` and `27c5ebb7` and failed from
+  `f3078419` on, the board clamber / board ledge grab work (entry above). Decide which side is out of date, and
+  restate the reference or fix the game, without deleting, skipping or weakening the assertion. Done when
+  `check:side-pipe` runs to the end and passes and `check:board-ledge` still passes.
+- **Elapsed:** about 35 min from the prompt (10:16 UTC) to all of that validated, the release-build browser check
+  included (10:51 UTC). The run at `27c5ebb7` and the knock-out runs below used a sparse scratch worktree, so this
+  checkout was never switched and its source never edited.
+- **What changed: the game, by design. The test was out of date.** The fixture's step is 1.6 m high with a top
+  20 m deep along his line and nothing on it. That is a plain ledge, exactly what `BOARD_LEDGE` goes up. The take's
+  ollie (coasting at 5.5 m/s, X held ten frames from 1.7 m out) is now a board clamber: met in the air, the top is
+  within 1.25 m of his wheels. He goes up onto the top and rides along it through the fixture's gate, so he rises
+  1.69 m and is never hung. The brief called it the ledge grab, but in this fixture it is the clamber. The board
+  ledge entry lists ollies into 1.6 m ledges among its browser checks. `check:board-ledge` also asserts that "an
+  ollie short of a 1.6 m top" is clambered.
+- **What the reference was for.** It made the next assertion mean something. That assertion covers the take of
+  26 November, an ollie that comes up short at a 1.6 m lip. It must not be hung from, because the floor under the
+  lip is within his standing reach (`ledgeHasHangingRoom`). On the deep step, a board rider no longer reaches that
+  rule. With the rule knocked out on the player instance, the same ollie is the same clamber and hangs 0 steps.
+- **Fix (`tools/test-side-pipe-lab.mjs` only).** `leap` now takes how far the step's top goes on along his line
+  (default 20 m, the fixture as it was). The reference and its rule now run on a top too thin to ride away along:
+  0.5 m, as in `check:board-ledge`'s own thin lane, which the board ledge leaves alone. The reference also asserts
+  that no board ledge move began there, and names the move if one ever does. That ollie rises 1.03 m, the take's
+  figure. It meets the face at y 0.79 and ends back on the floor at x 4.47. Frame for frame, that is what the
+  deep step gave at `27c5ebb7`, before the board ledge (the same probe run on both trees). The take's own deep step
+  stays in the test with what is still true there by design: the ollie is gone up with the board and is never hung
+  from. Every limit in both assertions is unchanged.
+- **Proved sensitive.** In a throwaway copy of the tree, `ledgeHasHangingRoom` was made to return true, first in
+  the leap fixture only and then everywhere. Both times the file fails at "an ollie that comes up short on a 1.6 m
+  step does not hang from it: he is back on the floor (hung 245 steps, ended x 4.44 y 0.35)". That is the take, feet
+  0.35 m off the floor. With the rule knocked out everywhere, the course run still finishes, and this is the first
+  assertion in the file to fail. The fixture was not opted out with `ledgeGrabs: false`, because that turns off the
+  hang catch itself before the rule is asked (`tryLedgeGrab`, `catchLedgeMesh`). Measured, the ollie then ends the
+  same with the rule in or out (hung 0 both ways), so the assertion would pass with the rule gone.
+- **Checks:**
+  - `node tools/test-side-pipe-lab.mjs`: passes (150 s). The course run reads as before: 832 m in 140.3 s, 12
+    checkpoints banked, no ledge grabs.
+  - `npm run check:side-pipe`: runs to the end and passes, all six members (halfpipe contact, both labs, vert air
+    motion, spine-transfer flip, vert run-up), in 9 min 14 s.
+  - `npm run check:board-ledge`: passes in 97 s (38 rule checks and the five drawn performances, at the figures
+    in its entry).
+  - `npm run build` and `npm run check:release` (3716 files, 996,429,720 of 1,000,000,000 bytes): pass.
+  - The release build (`Codex/sol fork · build 12-10 10:44 UTC`), served locally, in Chromium at 1440×900
+    (MAX/native), with real key presses on a stepped clock. Side Pipe Lab from `?playtest&level=side-pipe-lab`
+    spawns supported. The leap fixture was played both ways, as the test plays it: the push-off, the coast at
+    5.5 m/s, X held ten frames. On the 0.5 m top the ollie rises 1.03 m, no board move begins, he is never hung and
+    he is back on the floor at x 4.47. On the 20 m top it is a board clamber: he rises 1.69 m, is never hung and
+    rides the top on the board through the gate. No console or page errors, no failed requests. Frames were
+    reviewed outside the repository.
+  - Only the test and this log changed, so the shipped game is the same code. Level data, `public/levels.json` and
+    the tuning are untouched.
+- **Noticed, left alone:** `docs/GAMEPLAY_DESIGN_BIBLE.md` predates the board ledge. XV.3 still says a step met out
+  of a jump or an ollie "is jumped clean or bumped", and its Side Pipe Lab paragraph says nothing after a pipe "is
+  climbed by the hands". On the board both are now incomplete; `docs/LEVEL_FILE_FORMAT.md` has the board ledge
+  rule. Offered as a separate brief.
+- **Not yet published:** committed and pushed on `claude/nifty-euler-llzxrt`, held for the owner's go-ahead to
+  push it to `main`. At 10:52 UTC `main` had moved to `031352cc`, another chat's grab pose tests and their log entry,
+  and it is merged into the branch. That merge changes only four `tools/test-skate-*` checks and this log, so none of
+  the checks above was rerun: `src/`, both side-pipe labs, the board ledge test, their harness and the build inputs
+  are byte for byte the ones tested.
