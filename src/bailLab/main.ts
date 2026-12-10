@@ -43,6 +43,10 @@ async function openLab(): Promise<void> {
   const sun = new THREE.DirectionalLight(0xffebc1, 2.5);
   scene.add(sun, sun.target);
   const boardwalk = incident.value === 'boardwalk';
+  // Beachside is a built-in level: attach the built-in level sources before
+  // the toolkit reads one (src/levelSources.ts). The yard carries its own
+  // data, so its incidents never download them.
+  if (boardwalk) await import('../builtinLevels');
   const level = new Level(scene, boardwalk
     ? { id: 'beachfront', name: 'Beachside Run' }
     : { id: 'bail-yard', name: yard.name, data: yard });

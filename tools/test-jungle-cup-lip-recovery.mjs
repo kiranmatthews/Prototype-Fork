@@ -71,11 +71,14 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
   }
   // Enter a real upper-vert contact through riding, then bail and let the
   // body fall back into the bowl. No fake standing support is inserted.
+  // A park's swept vert hands a straight climb to its coping-locked hang
+  // before the board reaches the vertical (docs/SKATE_PARK_TUNING.md, "Vert
+  // hang time"), so the top of the wall is met there, in that hang.
   place([0,.1,10],[0,0,1],15.3);
   let reached=false;
   for(let frame=0;frame<200;frame++){
     step(makeInput({jumpHeld:true,jumpPressed:frame===0}));
-    if(player.grounded&&player.rideNormal.y<.05){reached=true;break;}
+    if(player.grounded&&player.rideNormal.y<.05||player.vertAir){reached=true;break;}
   }
   assert.ok(reached);recover('actual upper vert');
   console.log(`PASS Jungle Cup bail recovery: ${cases} deck/corner/seam/air/transition cases, no input, no heading loss/death or repeated bail; automatic remount. Longest recovery ${worstRecovery.toFixed(2)}s.`);
