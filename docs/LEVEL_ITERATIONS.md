@@ -17193,6 +17193,16 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **Still open:** a `full_suite` Pages run gates on `check:all`, where `check:side-pipe` is the 19th of 53
   commands. It still stops sooner, at `tools/test-swim-death-polish.mjs:56` in `check:swimming` (the Pages
   entry above), which this brief leaves alone.
+- **Published** on 10 December, on the owner's go-ahead (03:03 UTC). `main` had moved 12 commits, then one more.
+  After merging them, `check:side-pipe` (all six), `npm run build` and `npm run check:release` (3715 files,
+  996,342,990 of 1,000,000,000 bytes) passed again on the merged tree. Pushed `f97146e8` to `main` at 03:13:57 UTC.
+  Its own run (48462749322) was cancelled while it waited, superseded by the next push, `03142852` (another chat's
+  merge, which contains it). That push's run 48462853888 built 03:14:56–03:18:30 and deployed 03:18:34–03:19:07
+  UTC: live about 16 min after the go-ahead. `check:side-pipe` also passes on `03142852`, the tree that went live
+  (8 min 18 s).
+  - The published page (`Codex/sol fork · build 12-10 03:16 UTC`), Chromium at MAX/native 1440×900,
+    `?playtest&level=side-pipe-lab`: the spawn is supported, L lands grounded on each of the twelve checkpoints in
+    order, Checkpoint 4 at (192, −2.4) among them, and K steps back. 0 console or page errors, 0 failed requests.
 
 ### 2026-12-09 — Shopify Skate: an angled vert air lands facing the way he rides, his stance kept
 
