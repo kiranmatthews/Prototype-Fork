@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+import * as THREE from 'three';
+import { createServer } from 'vite';
+
+// The uniform park camera's controls, driven through the production class
+// with a stand-in rider: the look while rolling, the strafe switch, a
+// walker's walk heading, the mouse drag, the course-surface overlay that
+// replaced the older chase cameras, the phone lens, the tuner rows at their
+// Shopify defaults and the placement that hands the stick his own heading.
+const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false } });
+try {
+  const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
+  const { SKATE_CAMERA } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
+  const { TUNING, CONST, PARK_CAMERA_DEFAULTS } = await server.ssrLoadModule('/src/tuning.ts');
+  const { cameraViewDirection } = await server.ssrLoadModule('/src/cameraViews.ts');
+  const { camYawOf } = await server.ssrLoadModule('/src/replay.ts');
+  const factory = JSON.stringify(TUNING);
+  const dt = CONST.fixedStep, steps = seconds => Math.round(seconds / dt);
+  const level = { cameraRig: undefined, parkSurfaces: undefined, groundMeshes: [], raycastGround: () => [] };
+  const rider = (skating = false) => ({
+    pos: new THREE.Vector3(), renderSnapVersion: 1, rideRulesView: null, state: 'ride', grounded: true, lipStallT: 0,
+    tightropeWalking: false, freeSkate: skating, isBailing: false, boardAbandonActive: false, walkVelocity: new THREE.Vector3(),
+    skateCameraHeading: new THREE.Vector3(0, 0, -1), skateCameraUp: new THREE.Vector3(0, 1, 0), parkVertCameraWeight: 0,
+    vertAir: false, vVel: 0, boardRolling: skating, vertNormal: new THREE.Vector3(0, 1, 0), cameraSkateSpeed: 0,
+    skateCameraSupported: true, skateCameraBailing: false, parkBoardStanding: false, camDir: new THREE.Vector3(0, 0, -1),
+  });
+  const shot = () => new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
+  const controls = ({ move = [0, 0], look = [0, 0] } = {}) =>
+    ({ lookX: look[0], lookY: look[1], moveX: move[0], moveY: move[1], grabHeld: false, inventoryHeld: false });
+  // One simulation step and the frame that draws it: he travels at `velocity`.
+  const tick = (cam, camera, p, { move, look, velocity, pointer, steer = true, overlay = false } = {}) => {
+    cam.beforeStep(p);
+    if (velocity) p.pos.addScaledVector(velocity, dt);
+    cam.afterStep(p);
+    if (pointer) cam.pointer(...pointer);
+    if (overlay) cam.overlay(camera, true, dt, p.pos, p, level, controls({ move, look }), 1);
+    else cam.update(camera, dt, p.pos, p, level, controls({ move, look }), 1, steer);
+  };
+  const run = (seconds, ...args) => { for (let i = 0; i < steps(seconds); i++) tick(...args); };
+  const flat = camera => { const v = camera.getWorldDirection(new THREE.Vector3()).setY(0); return v.normalize(); };
+  const degrees = (a, b) => Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)) * 180 / Math.PI;
+  const NORTH = new THREE.Vector3(0, 0, -1), EAST = new THREE.Vector3(1, 0, 0);
+  const restore = () => Object.assign(TUNING, JSON.parse(factory));
+  const result = {};
+  process.on('exit', code => { if (code) console.log(JSON.stringify(result, null, 1)); });
+
+  // Defaults: every row starts at the value the camera used before it was a row.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    run(.5, cam, camera, p, {});
+    const framing = cam.arm.framing;
+    assert.deepEqual({ elevation: framing.elevation, look: framing.look, over: framing.over, trackTime: framing.trackTime,
+      turnRate: framing.turnRate, swing: framing.swing }, { elevation: 0, look: 1, over: 3, trackTime: .25, turnRate: 14, swing: 1 },
+    'park camera rows moved the arm at their defaults');
+    assert.equal(camera.fov, 66.67, 'park camera lens is not Shopify’s 66.67° at its default');
+    assert.equal(TUNING.parkCamWallDist, SKATE_CAMERA.behind);
+    assert.equal(TUNING.parkCamWallHeight, SKATE_CAMERA.above);
+    assert.equal(TUNING.parkCamWallTilt * Math.PI / 180, SKATE_CAMERA.tilt);
+    for (const key of ['parkCamPitch', 'parkCamFov', 'parkCamSpeedFovBoost'])
+      assert.ok(!(key in TUNING) && !(key in PARK_CAMERA_DEFAULTS), `${key} is retired`);
+    for (const [key, value] of Object.entries({ parkCamStrafeHold: 0, parkCamPhoneLens: 0, parkCamRollingLook: 1 }))
+      assert.equal(PARK_CAMERA_DEFAULTS[key], value, `${key} default`);
+    // A row moves the camera: a wider lens, a higher arm.
+    const high = new ParkChaseCamera(), highCamera = shot(), q = rider();
+    TUNING.parkCamLens = 80; TUNING.parkCamElevation = 45;
+    run(.5, high, highCamera, q, {});
+    assert.equal(highCamera.fov, 80);
+    assert.ok(highCamera.position.y > camera.position.y + .5, 'Park Camera Elevation did not raise the arm');
+    restore();
+  }
+
+  // The right stick at a standstill, as before: it looks round him and stays.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    run(1, cam, camera, p, {});
+    const before = flat(camera);
+    run(.25, cam, camera, p, { look: [1, 0] });
+    assert.ok(cam.diagnostics.orbiting, 'right stick did not look round a standing rider');
+    run(1, cam, camera, p, {});
+    result.standstillLook = degrees(before, flat(camera));
+    assert.ok(cam.diagnostics.orbiting && result.standstillLook > 35 && result.standstillLook < 55,
+      `a standing look should hold about 45° (${result.standstillLook})`);
+  }
+
+  // Answer 16: the right stick looks round him while he rolls, and hands back when let go.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);
+    const roll = { move: [0, 1], velocity: new THREE.Vector3(0, 0, -8) };
+    p.cameraSkateSpeed = 8;
+    run(2, cam, camera, p, roll);
+    assert.ok(degrees(flat(camera), NORTH) < 3, 'the chase is not behind a rolling rider');
+    run(.5, cam, camera, p, { ...roll, look: [1, 0] });
+    result.rollingLook = degrees(flat(camera), NORTH);
+    assert.ok(cam.diagnostics.orbiting && result.rollingLook > 60, `right stick did not look round a rolling rider (${result.rollingLook})`);
+    tick(cam, camera, p, roll);
+    assert.ok(cam.diagnostics.returning, 'letting go while rolling did not hand the look back');
+    run(1.5, cam, camera, p, roll);
+    result.rollingReturn = degrees(flat(camera), NORTH);
+    assert.ok(!cam.diagnostics.orbiting && result.rollingReturn < 5, `the chase did not come back behind him (${result.rollingReturn})`);
+
+    // With Park Look While Moving off, the stick looks round him only at a standstill.
+    TUNING.parkCamRollingLook = 0;
+    run(.5, cam, camera, p, { ...roll, look: [1, 0] });
+    assert.ok(!cam.diagnostics.orbiting && degrees(flat(camera), NORTH) < 3, 'Park Look While Moving off still looked while rolling');
+    p.cameraSkateSpeed = 0;
+    run(1, cam, camera, p, {});
+    run(.25, cam, camera, p, { look: [1, 0] });
+    assert.ok(cam.diagnostics.orbiting, 'Park Look While Moving off lost the standstill look');
+    restore();
+  }
+
+  // Answer 19: Strafe Holds Camera. Walk ahead, then push the stick to one side.
+  const strafe = hold => {
+    TUNING.parkCamStrafeHold = hold;
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    p.walkVelocity.set(0, 0, -4);
+    run(2, cam, camera, p, { move: [0, 1], velocity: p.walkVelocity });
+    const before = flat(camera), heading = cam.heading.clone();
+    p.walkVelocity.set(4, 0, 0); p.skateCameraHeading.set(1, 0, 0);
+    run(2, cam, camera, p, { move: [1, 0], velocity: p.walkVelocity });
+    const out = { turned: degrees(before, flat(camera)), stick: degrees(heading, cam.heading), strafing: cam.diagnostics.strafing };
+    // Let go: the hold stays (a stop leaves the view where it is); push ahead: the chase follows again.
+    p.walkVelocity.set(0, 0, 0);
+    run(.5, cam, camera, p, {});
+    out.stopped = cam.diagnostics.strafing;
+    p.walkVelocity.set(4, 0, 0);
+    run(.1, cam, camera, p, { move: [0, 1], velocity: p.walkVelocity });
+    out.ahead = cam.diagnostics.strafing;
+    restore();
+    return out;
+  };
+  {
+    const circle = strafe(0), straight = strafe(1);
+    result.strafe = { circle, straight };
+    assert.ok(!circle.strafing && circle.turned > 30, `the default chase should come round a strafing walker (${circle.turned})`);
+    assert.ok(straight.strafing && straight.turned < 3 && straight.stick < 3,
+      `Strafe Holds Camera turned the view or the stick (${straight.turned}, ${straight.stick})`);
+    assert.ok(straight.stopped && !straight.ahead, 'the strafe hold should outlast a stop and end with a push ahead');
+    // A skater never strafes: the hold is a walker's.
+    TUNING.parkCamStrafeHold = 1;
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);
+    run(.5, cam, camera, p, { move: [1, 0], velocity: new THREE.Vector3(0, 0, -6) });
+    assert.ok(!cam.diagnostics.strafing, 'a skater took the strafe hold');
+    restore();
+  }
+
+  // Audit (a): a walker faster than 0.5 m/s is chased along his walk, not his facing.
+  {
+    const walker = (pace, skating = false) => {
+      const cam = new ParkChaseCamera(), camera = shot(), p = rider(skating);
+      run(1, cam, camera, p, {});
+      p.walkVelocity.set(pace, 0, 0); // he walks east, still facing north
+      run(3, cam, camera, p, { move: [1, 0], velocity: p.walkVelocity });
+      return flat(camera);
+    };
+    const walking = walker(1.2), creeping = walker(.4), skating = walker(1.2, true);
+    result.walkHeading = { walking: degrees(walking, EAST), creeping: degrees(creeping, NORTH), skating: degrees(skating, NORTH) };
+    // (followed, the arm ends behind his walk; otherwise it stays behind his facing, a
+    //  few degrees off as it trails a sideways drift, a right angle from his walk)
+    assert.ok(result.walkHeading.walking < 10, `the arm did not follow his walk (${result.walkHeading.walking})`);
+    assert.ok(result.walkHeading.creeping < 15, `a walk under 0.5 m/s turned the arm from his facing (${result.walkHeading.creeping})`);
+    assert.ok(result.walkHeading.skating < 15, `a skater was chased along a walk velocity (${result.walkHeading.skating})`);
+  }
+
+  // Audit (b): a mouse drag looks round him in Shopify's units (0.3° a pixel), and peeks over a course surface.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    run(1, cam, camera, p, {});
+    const before = flat(camera);
+    tick(cam, camera, p, { pointer: [100, 0] });
+    run(1, cam, camera, p, {});
+    result.dragLook = degrees(before, flat(camera));
+    assert.ok(cam.diagnostics.orbiting && Math.abs(result.dragLook - 30) < 2, `a 100 px drag should look 30° round him (${result.dragLook})`);
+    const still = new ParkChaseCamera(), stillCamera = shot();
+    run(1, still, stillCamera, rider(), {});
+    tick(still, stillCamera, rider(), { pointer: [NaN, 40] });
+    assert.ok(!still.diagnostics.orbiting, 'a broken pointer delta looked round him');
+    const plain = new ParkChaseCamera(), peeked = new ParkChaseCamera(), a = shot(), b = shot(), pa = rider(), pb = rider();
+    run(.5, plain, a, pa, { overlay: true }); run(.5, peeked, b, pb, { overlay: true });
+    tick(plain, a, pa, { overlay: true }); tick(peeked, b, pb, { overlay: true, pointer: [60, 0] });
+    run(.2, plain, a, pa, { overlay: true }); run(.2, peeked, b, pb, { overlay: true });
+    result.dragPeek = degrees(flat(a), flat(b));
+    assert.ok(!peeked.diagnostics.orbiting && result.dragPeek > .5 && result.dragPeek < 20,
+      `a drag over a course surface should peek, not orbit (${result.dragPeek})`);
+  }
+
+  // Answer 18: a course level's skate surface is filmed by the park camera, which then hands the shot back.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);
+    camera.fov = 49; camera.updateProjectionMatrix();
+    const course = () => { camera.position.set(0, 4, 9); camera.up.set(0, 1, 0); camera.lookAt(0, 1, 0); camera.fov = 49; camera.updateProjectionMatrix(); };
+    course();
+    const eye = camera.position.clone(), turn = camera.quaternion.clone();
+    tick(cam, camera, p, { overlay: true, look: [1, 0] });
+    assert.ok(cam.overlayActive && cam.diagnostics.overlay);
+    assert.equal(camera.fov, TUNING.parkCamLens, 'the skate surface is not filmed through the park camera’s lens');
+    for (let i = 0; i < steps(.5); i++) { cam.restoreOverlay(camera); course(); tick(cam, camera, p, { overlay: true, look: [1, 0] }); }
+    assert.ok(!cam.diagnostics.orbiting, 'the right stick looked round him on a course surface (its stick keeps the course frame)');
+    cam.restoreOverlay(camera);
+    assert.ok(camera.position.equals(eye) && camera.quaternion.equals(turn) && camera.fov === 49, 'the course camera’s shot was not handed back');
+    cam.overlay(camera, false, dt, p.pos, p, level, controls(), 1);
+    assert.ok(!cam.overlayActive && !cam.ready, 'the overlay did not stand down');
+    // The game's wiring: the older chase cameras are gone, and these places reach the park camera.
+    const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+    assert.ok(!/SkateChaseCameraOverlay|new SkateChaseCamera\(/.test(main), 'main.ts still builds an older chase camera');
+    assert.match(main, /const parkOverlay = player\.authoredSkateCamera && !\(\(level\.skatepark \|\| TUNING\.chaseCam > 0\.5\) && !level\.boulder\);/);
+    assert.match(main, /parkChaseCamera\.overlay\(camera, parkOverlay, /);
+    assert.match(main, /if \(chaseOn\) \{(?:\s*\/\/[^\n]*)*\s*camSpeedFovBoost = 0;\s*parkChaseCamera\.update\(/);
+  }
+
+  // Answer 17: Shopify Phone Lens, on a touch screen only.
+  {
+    const lens = (touch, on, aspect) => {
+      TUNING.parkCamPhoneLens = on;
+      const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+      cam.touchScreen = touch; camera.aspect = aspect; camera.updateProjectionMatrix();
+      run(.5, cam, camera, p, {});
+      const view = camera.getWorldDirection(new THREE.Vector3());
+      restore();
+      return { fov: camera.fov, pitch: Math.asin(view.y) * 180 / Math.PI };
+    };
+    const portrait = 390 / 844, landscape = 844 / 390, base = TUNING.parkCamLens;
+    const off = lens(true, 0, landscape), sideways = lens(true, 1, landscape), upright = lens(true, 1, portrait);
+    assert.equal(off.fov, base); assert.equal(lens(true, 0, portrait).fov, base);
+    assert.equal(sideways.fov, base - 4); assert.equal(upright.fov, base + 5);
+    assert.ok(Math.abs(sideways.pitch - off.pitch + 5) < .01, `held sideways the phone lens tips 5° down (${sideways.pitch - off.pitch})`);
+    assert.equal(lens(false, 1, portrait).fov, base, 'the phone lens reached a screen that is not touch');
+    result.phoneLens = { off, sideways, upright };
+  }
+
+  // Audit (c): placed, he reads the stick against his own heading until the camera has drawn him.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    run(.2, cam, camera, p, {});
+    assert.ok(cam.ready);
+    cam.beforeStep(p); p.renderSnapVersion++; p.pos.set(30, 0, 30); cam.afterStep(p);
+    assert.ok(!cam.ready, 'a placement inside a step left the camera ready');
+    const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const from = main.indexOf('if (level.parkCamera && !parkChaseCamera.ready) {');
+    const to = main.indexOf('// Playback: overwrite the live input', from);
+    assert.ok(from > main.indexOf('const gameplayStep = ') && to > from && main.indexOf('replayer.feed(input, player.camDir)', to) > to,
+      'the placement heading must be set before a take is fed and recorded');
+    const code = ts.transpileModule(main.slice(from, to), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const place = new Function('level', 'parkChaseCamera', 'player', 'cameraViewDirection', 'camYawOf', code);
+    p.skateCameraHeading.set(1, 0, 0); p.camDir.set(0, 0, -1);
+    place({ parkCamera: true, cameraViews: [] }, cam, p, cameraViewDirection, camYawOf);
+    assert.ok(degrees(p.camDir, EAST) < .01, 'placed, the stick still read against the view from before');
+    p.camDir.set(0, 0, -1);
+    place({ parkCamera: false, cameraViews: [] }, cam, p, cameraViewDirection, camYawOf);
+    assert.ok(p.camDir.equals(NORTH), 'a level outside the parks took the placement heading');
+    tick(cam, camera, p, {});
+    assert.ok(cam.ready);
+    place({ parkCamera: true, cameraViews: [] }, cam, p, cameraViewDirection, camYawOf);
+    assert.ok(p.camDir.equals(NORTH), 'once drawn, the camera’s own heading is the stick frame again');
+  }
+
+  assert.equal(JSON.stringify(TUNING), factory, 'a check left tuning changed');
+  console.log(JSON.stringify(result, null, 1));
+  console.log('PASS park camera rows at Shopify defaults, standstill and rolling look with hand-back, strafe switch, walk heading, mouse drag look/peek, course-surface overlay in place of the older chase cameras, touch-only phone lens and placement stick frame');
+} finally { await server.close(); }
