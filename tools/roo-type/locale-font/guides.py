@@ -14,6 +14,17 @@ NATIVE_NAMES = "English 日本語 Français Deutsch Español Português (Brasil)
 # currently uses their lower-case forms. Roo has always set Latin display copy in capitals.
 WESTERN = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸẞªº¡¿«»‹›‘’“”„–—…·×∞←↑→↓↗⏱⤓◀▶●○＋#=<>[]|~@*_$°²³½¾"
 
+def exterior_matte(image):
+    """Measure faint visible pixels well outside the painted silhouette."""
+    import numpy as np
+    from scipy import ndimage
+    alpha = np.asarray(image.getchannel("A").resize((314,314), Image.Resampling.BOX))
+    solid = alpha >= 112
+    distant = (ndimage.distance_transform_edt(~solid) > 2.5) & (alpha >= 16)
+    count = int(distant.sum())
+    return count / max(1,int(solid.sum())) if count > 36 else 0.0
+
+
 def font_ink(font, char, cell=240):
     canvas = Image.new("L", (cell, cell))
     l, t, r, b = font.getbbox(char)

@@ -100,3 +100,7 @@ from Tavmjong Bah. For further information, contact: tavmjong @ free
 . fr.
 
 Noto Sans Symbols 2 Regular. Copyright 2017 Google Inc. See OFL.txt.
+
+Regional outline guides: Noto Sans CJK JP Black and Noto Sans CJK SC Black. Copyright 2014–2021 Adobe.
+Down-arrow-to-bar outline guide: STIX Two Math. Copyright 2001–2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts).
+Both guide families use the SIL Open Font License, Version 1.1. See OFL.txt.

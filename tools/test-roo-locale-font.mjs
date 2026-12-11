@@ -10,7 +10,7 @@ const dialogue = await json('public/characters/storm-head/dialogue.json');
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
 try {
   const { layoutRooAtlas, rooAtlasGlyphRect } = await server.ssrLoadModule('/src/roo-type/atlasLayout.ts');
-  const { localeLoadingWord, rooDisplayText } = await server.ssrLoadModule('/src/roo-type/localeGlyphs.ts');
+  const { localeLoadingWord, rooDisplayText, individualIndex } = await server.ssrLoadModule('/src/roo-type/localeGlyphs.ts');
   const { LoadingTitle, loadingTitleAtlasUrl } = await server.ssrLoadModule('/src/loadingTitle.ts');
   const make = (text, language) => layoutRooAtlas(core, text, 0, {}, language);
   const codes = ['fr', 'de', 'es', 'pt-BR', 'ja', 'zh-Hans'];
@@ -21,6 +21,10 @@ try {
     for (const text of strings) for (const line of text.split(/\r?\n/)) {
       const run = make(line, code);
       assert.ok(run, code + ' missing glyph in ' + line);
+      if (['fr','de','es','pt-BR'].includes(code)) {
+        assert.ok(run.glyphs.every(({glyph}) => glyph.page === undefined || individualIndex(glyph.page) >= 0),
+          code + ' needs an individual painting for ' + line);
+      }
       for (const entry of run.glyphs) assert.ok(Object.values(rooAtlasGlyphRect(core, entry)).every(Number.isFinite));
       lines++;
     }
@@ -45,13 +49,23 @@ try {
     assert.ok(small.height < full.height && small.inkTop > full.inkTop, smallChar + ' sits lower than ' + fullChar);
     assert.equal(small.advance, full.advance, smallChar + ' keeps a full character advance');
   }
+  const supplied = new Set([...Object.keys(metrics.glyphs), ...Object.keys(painted)]);
+  for (const [superscript, digit] of [['²','2'],['³','3']]) {
+    if (!painted['common/' + superscript]) continue;
+    const raised = make(superscript, 'fr').glyphs[0].glyph;
+    const normal = make(digit, 'fr').glyphs[0].glyph;
+    assert.ok(raised.inkBottom < normal.inkBottom - .2 && raised.advance < normal.advance, superscript + ' is raised and compact');
+  }
   for (const [key, entry] of Object.entries(painted)) {
     const [region, char] = key.split('/');
     const drawn = make(char, region === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph;
     assert.equal(drawn.capPixels, 512, key);
     assert.equal(drawn.width, entry[1], key);
+    if (/^[！－＋？，：／（）～]$/u.test(char)) {
+      assert.ok(Math.abs(drawn.advance - 1.02) < .005, key + ' keeps its fullwidth advance');
+    }
     const other = region === 'sc' ? 'jp' : 'sc';
-    if (region !== 'common' && !metrics.glyphs[other + '/' + char]) {
+    if (region !== 'common' && !supplied.has(other + '/' + char)) {
       assert.equal(make(char, other === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph, drawn, 'language picker ' + key);
     }
   }
@@ -60,9 +74,12 @@ try {
   for (const text of ['ÑÇŒÆÄẞÃÕ', '¿¡«»…—×', '한국어', '日本語', '简体中文']) assert.ok(make(text, 'en'), text);
   let alternates = 0;
   for (const [key, [page,x,y,w,h]] of Object.entries(metrics.glyphs)) {
-    const [region,char] = key.split('/'), [, pw, ph] = metrics.pages[page];
+    const [, pw, ph] = metrics.pages[page];
     assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= pw && y+h <= ph, key);
-    if (region==='jp' && metrics.glyphs['sc/'+char]) {
+  }
+  for (const key of supplied) {
+    const [region,char] = key.split('/');
+    if (region==='jp' && supplied.has('sc/'+char)) {
       assert.notEqual(make(char, 'ja').glyphs[0].glyph, make(char, 'zh-Hans').glyphs[0].glyph);
       alternates++;
     }

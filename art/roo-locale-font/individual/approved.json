@@ -39,7 +39,7 @@
     "sources": [
       "ff774715ba6744b519198a1ec78990757483a405782be16e01efc766ab667967",
       "5b5c4d8835e6f4051baf9a83a5dafd358b95433b3f1b5d111ac5aedfac7716b2",
-      "9ded48617a8bdd7f209a3f3a5e8e8a250f8a55e0725126688a47f2f5a1673826",
+      "b9ea587a55f00a663a753f40703dd243bc7caede1e3e256849b7ae081ed20185",
       "a16ebcc94c8186dc900b5df6fd9e209459dd7d5d68c52940fd8cc375c7f3e841",
       "04ad9d5808432dbe92d96b10b41c37dd2988a290b27e1aea1a9f2700a0d0a583",
       "7a3ba97f45ea2623e2d0b9db7fc6b8179c6d15b5315a367fe31be698fe96c973"
@@ -54,8 +54,8 @@
         "edge99": 1.41
       },
       {
-        "overlap": 0.9791,
-        "edge99": 2.0
+        "overlap": 0.96294,
+        "edge99": 3.61
       },
       {
         "overlap": 0.98545,
@@ -113,7 +113,7 @@
       "7e71e0d3b069e814ef69d0b7d3813a1b8d5ddc32899b4eb0a920ba32956ed391",
       "292806cb5a5eebcfa90663a96052439636358a502dee7a75f9500e29d3bc6b06",
       "b2ced817b0c09dc7d3a00e9aea655d6eb6e2419a55b9380d10ef9d8d37143bf8",
-      "253902ec898a54804d19f313be30e4d9773501d9ec62db1b2cfc8dd7644c284c",
+      "81c101c1936a99805fe31d32f60f2adc9769365447719d09ad2a74d3e6a83dd3",
       "533c6cd0f1a92f0e8b6146c889a7d3baecc5ffb3c2b0bd13f014dcced955d574"
     ],
     "registration": [
@@ -134,12 +134,228 @@
         "edge99": 1.0
       },
       {
-        "overlap": 0.98669,
-        "edge99": 1.0
+        "overlap": 0.97306,
+        "edge99": 2.0
       },
       {
         "overlap": 0.97895,
         "edge99": 2.0
+      }
+    ]
+  },
+  "common-u003d": {
+    "sources": [
+      "694e179a4ec025ee00d0990aeb099e54120960aa2d74c79d731bd642c58bf72c",
+      "bd70105b16aa85ba00f0ec3f60c4ab8fbed8e5cc2192159c86c1c7d76e4ca7ce",
+      "6fb0574b7c7daf0509d6f9ce650b48b04446fd8c635e2fd36becde4697d9a189",
+      "a288ceb40f33ed92e63f627affd91e57143b02ef46c93eadb2e20c420a3105f0",
+      "c8368a7f35390cafe8da216f092d53f480185577c2dfc9a29683473a23974c39",
+      "b4a40c53d2b43c14fa3238a893e14c76de130af47ba3e033621275b14980c8d7"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98169,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98392,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98678,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97091,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96365,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "common-u003e": {
+    "sources": [
+      "bb93c4789b63d9db6c7492b1379214b1312376b14154bb97dcd3cb439987f973",
+      "2ee1ce7b1c6390f4c874111deaf38b3c982179559c6ab0c21ab3f34a31c6e0b1",
+      "e7b336d85bf3a1381b7e8ade6e9b486d009d6bafc607a3694ab801c8da1c3343",
+      "3bc508ace40af4cc58fafaddfa122d82e308d557fe3cda754f1a2b6ad31619ba",
+      "325dfcc0f486d466ae256ed6adb434a86ad687c425af022975f1fb00e8c72743",
+      "79be52516700def46d9f8cb6ea5aa5c17aeadec8adb5ac1a08df9cf60545d73c"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97288,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97619,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95692,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.95941,
+        "edge99": 3.16
+      }
+    ]
+  },
+  "common-u0040": {
+    "sources": [
+      "94299e7bd6bb03d6a84e8093ebbe0697469c054ffa6894607d30d355dbd0f25b",
+      "ec63f3713f7bf332d5fb23799cbd03159ddad4d35834cc05befc0eb9bbcd9bbf",
+      "8b6525bfb4ec07f278109317fcdcb94de3257a6e93cbd85a0b0e2e8e910b4c0b",
+      "c321e63eb38eaa8beac86cfabeb83b6534120ca5bbd89a142a570268eac9c8ef",
+      "ad64e7ee400148a243ddc1cd23a197088bf78eb47e64263a277c9944fa58aa60",
+      "8d2f16ca801dabacf4cb4adff1cdd27db3a14f41f3cf88e0938fa14107f433da"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96197,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.97383,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.95258,
+        "edge99": 5.39
+      },
+      {
+        "overlap": 0.92245,
+        "edge99": 9.85
+      },
+      {
+        "overlap": 0.92221,
+        "edge99": 9.49
+      }
+    ]
+  },
+  "common-u005b": {
+    "sources": [
+      "b246abb55d045cedab052e3dac89e5559657db42f02b21ad33621a465e00b07e",
+      "4c97105e19ab0742d4fa0607e3bc0694d218dcd2ad5beb63aed16b5a8a12e73b",
+      "8306533073e1ae7c42e86a53d0848d2d68891820943ddda06c4d72ec1d9342bf",
+      "716055d6de2b3d7e687aee33e7bdeb8d552a4738f7d521cda9dfa9d2040a9497",
+      "b4061b82e5b55b54d4e0d49e5d117f8fa16cf01ea72d64ece20df9881d7dc1db",
+      "1c43c72690f8e265b140a0636438a785d48f780b1c8ed132d8a2f97b7e812ee4"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.94728,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.96824,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.94812,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.92442,
+        "edge99": 8.0
+      },
+      {
+        "overlap": 0.94256,
+        "edge99": 6.0
+      }
+    ]
+  },
+  "common-u005d": {
+    "sources": [
+      "49bc09e095cc6e9cb7605c7a788c90f3a39985bf23be27a5a997fa4ac55cbfbc",
+      "6e425b9787fc8e8f6c65ca9881eb550292a71917cbd880634cf9a62f7c0329bb",
+      "3d636d0939e3f12561ded8b0ab4edca113360f36922f631f0d2f8adc10b8c556",
+      "2aa394739b501eb41e7eed9b86a99b5a7b5fd8aee91a2c2422626c0afeed2ec3",
+      "fefa224b02cb8b005b118ed6c30eedc80f354b86487dc3994bd0ba7b8a91a97a",
+      "9c965c22ede492164f777b8b202f308e61e327eecfc094aec7b53d6be6f27871"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.95419,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.97622,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.94799,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.92346,
+        "edge99": 10.05
+      },
+      {
+        "overlap": 0.92488,
+        "edge99": 11.0
+      }
+    ]
+  },
+  "common-u005f": {
+    "sources": [
+      "3729c78ec5a255d3398d3a3ef11b462ce879dc93a4b87752d81194701c9d4a1c",
+      "423fa3424bc53630c7ed57cf95dc2563745afb490787d0675c28a385e5af766a",
+      "65d293931a02025dcee98e9586a68bdc6b12b5227df18656e861170fd9b7e535",
+      "7313137de76bd236e5ff33632c0a250808586672d0a09b27ba23010e6182220a",
+      "c31c361869fe568569ec217adbd47272ed473912d123b2e070280e1d766ab6f5",
+      "48e275e7f488f921cee03843b38fbb8fdefc894c40c1d41afd59b0dadb2d705c"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96791,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.96959,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.97438,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.95492,
+        "edge99": 9.22
+      },
+      {
+        "overlap": 0.94968,
+        "edge99": 8.54
       }
     ]
   },
@@ -179,6 +395,52 @@
       }
     ]
   },
+  "common-u007c": {
+    "sources": [
+      "a638a503ad67bb8c17fde3a5b17e36b68959da350897f3cc13fb78da26d0810c",
+      "08ea367f5d11f42f67d5d6f74c30b62d3dfe059f1d29f28bc57e1d27a8e10dd1",
+      "80e9298852ad5060d525e7c7c2143dc5d71aa2e4e560cd1823618c9950866302",
+      "e6ac52dbaaa9034cdec46947150e8855cb8106e2303e9e8ab39d4023acc2b489",
+      "b612b6007b0da2682c94b9b0dc80e44347fdefb6c7280d0f13718cdf9560296a",
+      "a502e78d300dcf8c25beb2fc3ed362b4d03d48791b7ff12aa5fd232babe01cd6"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.94175,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.94592,
+        "edge99": 6.08
+      },
+      {
+        "overlap": 0.93192,
+        "edge99": 7.81
+      },
+      {
+        "overlap": 0.9209,
+        "edge99": 6.0,
+        "scaleRatio": 1.024,
+        "offset": [
+          0.0,
+          3.85
+        ]
+      },
+      {
+        "overlap": 0.92109,
+        "edge99": 7.62,
+        "scaleRatio": 1.024,
+        "offset": [
+          3.85,
+          0.0
+        ]
+      }
+    ]
+  },
   "common-u007d": {
     "sources": [
       "62f85250938970a543c1fa982bd98c8f63b6e093eed0ec9b72ab2dce76700892",
@@ -215,13 +477,49 @@
       }
     ]
   },
+  "common-u007e": {
+    "sources": [
+      "80f29dbeb8f36e6932877f7ee95bd49684864ce0531eafebd483330fd472ae4e",
+      "bd64fdf0632fe6dc64576126e6cc5d1670716533128156bbc07b702cc445d336",
+      "92b3e6b6af555545eaf49531bbeceeaf7f735e0958cb1cd21d2ef4e47f099024",
+      "03fa7989e0fe070c8d2947490486bfe96dfb84572bc6d2c8f27e8597562e536c",
+      "5755dd6ffc67e3b75e42651e27462e430225e6d54708d109a2eb1f5d3a81c577",
+      "3b9bc0db3bbff7bdb2ad7ac4f8a64eb2a9b4290c694d2a11a8ec5334bb60480e"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98623,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.9887,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97961,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98396,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97897,
+        "edge99": 2.24
+      }
+    ]
+  },
   "common-u00a1": {
     "sources": [
       "811d7b5d52b4ac257cc3a2a31c7d608fbe58bdf93cf492abe15ba607128e3fe9",
       "f996724206a9f7c5867294a7ee7d0cde74618fe80669f2b1de5548f5990fd937",
       "f1af5020f7807cc8a05ab945db3ce6d4fdeefecb32d661ed4a6a70bf30310178",
       "cc26c9348eb4bd70e06ab172a537c50d25f279dbda3dff651329e1923d86fdd5",
-      "39defed77271339a87d79e9a91649455cab7a53d0f27c8d18360d6fa64a1b71b",
+      "042c7150b2615f8aa00666ee6920b5ffea738ab977d8e23fb43d85f936d9d2e6",
       "05b3427ddde405b65f7be19d181e329e06df5e7d88451fe9ba068d7016c90a6d"
     ],
     "registration": [
@@ -242,8 +540,8 @@
         "edge99": 4.24
       },
       {
-        "overlap": 0.92305,
-        "edge99": 10.63
+        "overlap": 0.9243,
+        "edge99": 10.3
       },
       {
         "overlap": 0.9297,
@@ -611,6 +909,78 @@
       }
     ]
   },
+  "common-u00c5": {
+    "sources": [
+      "cad72f974cc08afcd6c1a12075a924f80b06922300eb1c6da9bee32d77604591",
+      "a8c2f61fc3a22767283a9c681c15ffe116eb6d87bb02da97a1f5c1812da44396",
+      "463ba29a1307e774c8866d7517fabd092b9cdd04e2ef431e9e4b174bcedd8e0a",
+      "f05c7b349ecfa0c92fc8dc20a913aea81db597629de165eeb531f1d22b536c32",
+      "e365efb8256f53e05a0d574c379598eecd15b935200c1f53b7e32e049d471195",
+      "0543ae6d3eaf12e0fecf14320a880a8ff6d76db279aa5d5f3dcc4a0aa37f78ab"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98149,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97632,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.97928,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95791,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96259,
+        "edge99": 4.24
+      }
+    ]
+  },
+  "common-u00c6": {
+    "sources": [
+      "6b5a4b924ac57bcd1fa316bb060ed64f9859739ee73a4299b6a554f186c2bd24",
+      "d5f315fade52ab37b3d17409b4743043b583dded2d4dc8511193f90b75c15c22",
+      "d8b0f2c737a4764ca393165444467438525c037971f62f3bba727f969a9bca3b",
+      "92176c0b52f4e5f2269ae50d095fc41b41913bf2e5524a031b8f8ab5b4d6e4c1",
+      "2fcc7e77659c33bb91c2efbd984999b48dba500da4c78ad01a6853de2ad0ce08",
+      "f801ee46d742f4dcdd49a960cf06f513c20df9a74ba838b7a721264d06cac549"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98145,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97265,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96878,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95407,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.95491,
+        "edge99": 5.0
+      }
+    ]
+  },
   "common-u00c7": {
     "sources": [
       "9c16182837254a68105bbc71aaf56339482ead0e2e9f6a6aaadebc799b1797c2",
@@ -757,8 +1127,8 @@
   },
   "common-u00cd": {
     "sources": [
-      "6a8e49521b63da8c6c778a4ffd2b66eadeee550791caa52058b0e997d4a85928",
-      "0504e83d457783b8c63ae1837e12b9fb91cd918e99bf9e045d701c6c13e6c5b8",
+      "85421bd37457d3fb8710087d20aa84220b0b2724fdce8f0adb8c4e508eb546f3",
+      "feda61ed8d98686d33082ffbc7732c41e0960d52db4551b7f02922f22e4e640b",
       "ab29161dec357fee3b902613fedeb52b402a1f35cad995e2a34c7524164944d2",
       "94a98b7a3d7390294697acd98f599269af1b551932ba99cac94b6b6582cc95d2",
       "73a5bc73fcd487824f75120128d6e7e53994222a7be90b3a42f2a598775bcef6",
@@ -770,24 +1140,24 @@
         "edge99": 0.0
       },
       {
-        "overlap": 0.95031,
-        "edge99": 4.0
-      },
-      {
-        "overlap": 0.9635,
-        "edge99": 5.0
-      },
-      {
-        "overlap": 0.93973,
+        "overlap": 0.9359,
         "edge99": 7.0
       },
       {
-        "overlap": 0.9259,
-        "edge99": 8.06
+        "overlap": 0.97543,
+        "edge99": 2.0
       },
       {
-        "overlap": 0.93312,
-        "edge99": 7.07
+        "overlap": 0.9506,
+        "edge99": 4.12
+      },
+      {
+        "overlap": 0.93585,
+        "edge99": 6.32
+      },
+      {
+        "overlap": 0.94011,
+        "edge99": 5.39
       }
     ]
   },
@@ -832,6 +1202,47 @@
       }
     ]
   },
+  "common-u00cf": {
+    "sources": [
+      "d703b1bb8afbadb73ac212a6ebc54fef3973edf9ea0b56bfbaaf8351c4ad55a6",
+      "000252a779dba2a0780663f1e2d4c15a15257cf8c30165deca01826832ec3e70",
+      "e1f0bd0ba28f5a9212ac3e0c280b9a776d414d6cdb1012d4eb4948f9ed7083b7",
+      "3689dd48cbf6134cb7c222c7b765b2a89d5d1ab9549eb8153b4fbd59fd16dbb9",
+      "bef1c677c76ce321e6fcbeedf09461272bc3e6972e102aa016520d1a6e174771",
+      "b48e3e827c14906d040fa2e5960abb142a0cb2b8cbe001a8f09c53e54b9ae2f8"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96402,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96952,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.9455,
+        "edge99": 6.08
+      },
+      {
+        "overlap": 0.92737,
+        "edge99": 8.09,
+        "scaleRatio": 1.024,
+        "offset": [
+          3.75,
+          -3.75
+        ]
+      },
+      {
+        "overlap": 0.94115,
+        "edge99": 5.83
+      }
+    ]
+  },
   "common-u00d1": {
     "sources": [
       "f7144b5991bae59a631bc41d07806b9d720bef9df35d3f4b6c8dd9562ecde807",
@@ -870,7 +1281,7 @@
   },
   "common-u00d3": {
     "sources": [
-      "16c18460f20d88e4ed414c8877df952b8f8976b7a7c2c1b7b1f3cb10df2b5a53",
+      "9aee8447f084a8baa1407606d672062042fe11c53d6b57b74640389afff45e01",
       "4a22c5012e350e8de52908128c97f53e7e6eeff65603d3d4c387ee4b3b3c0e03",
       "898fa44992cdc25ec8dd17a27dabd618bdf64ffbf2b9d7fb19fc541e3065b14e",
       "ae933379e8d3b09bc6cc02aa1e29a570c9bec844b50b2cc393acf15a4ace1171",
@@ -883,24 +1294,24 @@
         "edge99": 0.0
       },
       {
-        "overlap": 0.97773,
-        "edge99": 2.24
+        "overlap": 0.96916,
+        "edge99": 3.16
       },
       {
-        "overlap": 0.98286,
-        "edge99": 1.0
-      },
-      {
-        "overlap": 0.98032,
+        "overlap": 0.97916,
         "edge99": 2.0
       },
       {
-        "overlap": 0.97377,
+        "overlap": 0.97287,
         "edge99": 2.24
       },
       {
-        "overlap": 0.97504,
-        "edge99": 2.24
+        "overlap": 0.96949,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.96991,
+        "edge99": 2.83
       }
     ]
   },
@@ -1009,6 +1420,42 @@
       {
         "overlap": 0.96249,
         "edge99": 5.0
+      }
+    ]
+  },
+  "common-u00d9": {
+    "sources": [
+      "e94cc71dcdbef2886b145e687d5742994eccb6429a5298efca3a920f89fc2efa",
+      "455172d84bdb587028bc625762c0a49cba06b02087b628704b94341d7c83c6dc",
+      "99c19e59b8714b6c30ea77936d038494ccde9df8ac09abe01e830b4072171190",
+      "112a67122e94131519a8d668a21e8a8bd3acafd29d92462c1d2b43daca262ddc",
+      "abcd92271a0f3de8d88579d91191cb8d86927af07d129510d06b3dd3a4b9dd15",
+      "b85c31cad74f0de058b8334a326fab4656e8ba3eb6ea65938f0e6ca5c13969a7"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96989,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96956,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.98197,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9621,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96255,
+        "edge99": 4.12
       }
     ]
   },
@@ -1372,6 +1819,42 @@
       }
     ]
   },
+  "common-u2197": {
+    "sources": [
+      "8b82ad3bba64be46400717bc278e78de7082f26cd0697a541da3b9a5d413fa18",
+      "18208eb4a0d458f9efb8a14b25f078c03ec50353045d7f4b6a92b685b2017ec1",
+      "e39b9e55ebbf24fbd7e99f8158c7d619e4b4f12ccd64019fbaf3846f28d89eac",
+      "0441483e30b15ac7378780310cb6e293f4fc057d27952a3f5754895fbca8dd41",
+      "414c6bca7e31306d1cd3411b3663b1266c70c455ee114c07bea92bc8d92afae6",
+      "1bc2ce4837b489e2a9a78dbae5605187b023ba5db9d358ceda676f1f4933d216"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9688,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98059,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97486,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95397,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.95707,
+        "edge99": 5.0
+      }
+    ]
+  },
   "common-u4e2d": {
     "sources": [
       "b43fb9e6f1bea3f6d71ca74aeec919a920e7c36683234ee0acfc5ffe101858c8",
@@ -1732,6 +2215,42 @@
       }
     ]
   },
+  "jp-u3046": {
+    "sources": [
+      "e722470dde9dedecde7dbf178a8999ce9a87d63562faf5a52d574ff0a19e861a",
+      "3161e79bcd9ec66a54f9730320b80265621a19639f7bb4e327eed654cc8df8f6",
+      "c394b869dc702d809ebe01516afcc9a374e4c5c0f2534490eeae7b1241212db6",
+      "819f51d89b2a720123661cbabb8b4b01334bb6c1622ddc71778737d1239f72b4",
+      "6c2b2a3a66ba647799fd166aaf99d89c5befd1905e4553e7328f53437d766c7d",
+      "a1e14ac2e531f74f438a711dbb013cd5e74ac114a51aeeaa1d806c0857d3ec59"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98422,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98056,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97338,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95574,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96194,
+        "edge99": 5.0
+      }
+    ]
+  },
   "jp-u304b": {
     "sources": [
       "0afb058e52a90fb3ecc7dcc07badaa2d42ed5c704d7542bb2ada4868919d495e",
@@ -1764,6 +2283,78 @@
       },
       {
         "overlap": 0.95969,
+        "edge99": 5.83
+      }
+    ]
+  },
+  "jp-u3057": {
+    "sources": [
+      "29a574520df21d93f5a792f7f17ad3bec2c846c31e6756063cb108224d7bed2b",
+      "5d0b0067e79ff16283a89f1919415d89c2efef1d2a2a7823b6753efda2d4414f",
+      "906268ceebd5c102f015f2b5724ca05f248a7002bbb4763768cf0ca6532b9806",
+      "7662ebd238779142a53b2101cc2a20ccadc338e8a2aaa666fc6d547e1c16e28f",
+      "91024b05ded0c70dd85b8768299ebec610237d99b06a5638c374edb1f3518208",
+      "327f5d910ec4f4b0baace284e4a7f15b243b3a3dbd56691b4ee78fcc144ff181"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98359,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9851,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97457,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.96232,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.95582,
+        "edge99": 7.62
+      }
+    ]
+  },
+  "jp-u3058": {
+    "sources": [
+      "b782f960a687222b46b32594dabbec83f6f12db472b51cf3aa47ebf9b5bffdea",
+      "ebaebe68f3ff6a4e565e0cfe27c9cdb634ce439f74517da40e9961a0c14f26a6",
+      "6913c24d737e6ff29e67dae97157093d0286863ee7122b8b5a300f2babc61f8d",
+      "8249a08c39ba9003f8f5596f58707258f9f224fef6c12e93915165e1fcb3c219",
+      "9519ac2ab72a05d627acfd220e4cc756de4730997c32840b0ba9d35bbdb569c9",
+      "7bf6d6ae810e379b9d0cdeef7e94a9f179acb92a4ebbe87fc332700a945bdde4"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96566,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96847,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.9759,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.95617,
+        "edge99": 5.39
+      },
+      {
+        "overlap": 0.95386,
         "edge99": 5.83
       }
     ]
@@ -1804,6 +2395,42 @@
       }
     ]
   },
+  "jp-u3066": {
+    "sources": [
+      "73ea92590a3e4bc1467dfcd6ae6aadce9688d5fa2763dd1595afb8d9dd20338a",
+      "bb909a009f89ce4aea8ecc423301be7ca238a26e4a32b114e4fe7a47cf11cc5a",
+      "5540bb9bf93e1da285c1545947342abc44c1baa9e488d3ad5b8356ba9afef564",
+      "c9fc0630fb9f9fe06ebf0d0f3365882c5003bd1ab3dbcc10a9badade62923b02",
+      "966c7ef08b16df99c83a12d1376cb4b291dfa3dc24928fcfa007d97ac3317426",
+      "894b59b0e96e88d3b543084eab7a7daaf66e6aa96657f979950808aa6ea80b77"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9858,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.98368,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98009,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.96827,
+        "edge99": 4.12
+      },
+      {
+        "overlap": 0.96497,
+        "edge99": 5.0
+      }
+    ]
+  },
   "jp-u3067": {
     "sources": [
       "a1746bb2fe3d1c35dd277484a182c4a32297b60cd16d19b1afbddb4081cc6b52",
@@ -1837,6 +2464,42 @@
       {
         "overlap": 0.95923,
         "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u3068": {
+    "sources": [
+      "7c7185a58dba4ce831fac10f58e1a645fa49020f2a0e70b4d87977f2bee6e47f",
+      "3f7d3a035cbddd18e2b35556a8c292750f0e62b5316b2cd86ec7ee3e714181cd",
+      "01364d981ed5010f74d6365a6099053094b3f5d1fd14fb4cd8508ba67d25215b",
+      "53b3a6a979f5350b39b8ab8a896d603d6e347dfde226f56fd31ccc954dac5b97",
+      "5776c339d66ede3fc77be42b964615f8752154f5f85071958d3a585c1e20abf4",
+      "075dfebe6f09798051c3be6188e193ecc94dc2db70d18f3aa5ac6e32429024f3"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97929,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98225,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.95796,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.946,
+        "edge99": 6.32
+      },
+      {
+        "overlap": 0.95036,
+        "edge99": 6.0
       }
     ]
   },
@@ -2020,6 +2683,78 @@
       }
     ]
   },
+  "jp-u3081": {
+    "sources": [
+      "e012f4caffde354c80184bc81acb668da385212e0e758448d7f6b081e8769b04",
+      "9741508044c3517ae9ead3ce09051f92aa268dc210240a5cc39942e2f05560cc",
+      "92e571c0e0aa6a377499e93a7f140e324a267f34778808b9e3a5bc9a064a1a8f",
+      "1e389fefeeb996fa500a3b7c7c87fdbd0af09f2dde72db727eb49f60204822d4",
+      "44b7b8ae6019d07dc63319c2abffeefdf10abd65526d71e07aa6a4c1d756df5d",
+      "fbe1ba9c08490ec421ebaadb6f816be0490940e8369c3de8aa1c6902c173ce53"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98789,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97355,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97875,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96646,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96761,
+        "edge99": 3.61
+      }
+    ]
+  },
+  "jp-u3089": {
+    "sources": [
+      "532f72e7c5a06368066ce079639f1ccd6cc0790323a10be1f823bb4574f89da5",
+      "3e16694f2ec0869b08a1cb231d3d118f8270dbf1c84d3d401b97faff0d34bd17",
+      "8be13004176ede1c169dda40ad0e90c2f7739fdd125d4760fe8dc4da8acb22bf",
+      "0d3cd4cb28f902914786866e39aa536900c45446e59974437705114116df561d",
+      "b26d180ab1ffd8226a62710b9b50fd9f0777dce483e7054ac8721de55f46d191",
+      "56a555170c64a255490a332aa37f4dedf938e4e4e66ab8b39ce3a554166bbc85"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97864,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98481,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98025,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95558,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96373,
+        "edge99": 4.0
+      }
+    ]
+  },
   "jp-u308a": {
     "sources": [
       "b780135d92774a700156acf89c31b5dfbd3a8d292a001294671886ab3346bb08",
@@ -2128,6 +2863,42 @@
       }
     ]
   },
+  "jp-u30a2": {
+    "sources": [
+      "0f2d22775af81f1e096a946d84bb44afd922af2b83434deca25147f518f0cab8",
+      "33108544daaafd5833c8c7c1d2773eb7ad84fbeaff68cc6e49a6bf16d80c67df",
+      "b8c3f52e125b3e87c82bf7d6d8fee197f6a8305092fae9cb94295595a880e9ed",
+      "ca7c18c8e43dd221029150998ee12c40b288d2a60acbb8583ac871080e081f53",
+      "6c311c7eeccf10246cf8eb1d01a383bf0f7ec89dcd0a6a65e8d883b21bda4b00",
+      "0082135094ad7eb9aadfd9ccc866291619bcccb7df3fcf8fc22fc3a4650fdf5b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98109,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97987,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97859,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95987,
+        "edge99": 5.1
+      },
+      {
+        "overlap": 0.96322,
+        "edge99": 4.12
+      }
+    ]
+  },
   "jp-u30a4": {
     "sources": [
       "59f722b694304f9f90e42e36ee8b68fc3d01def9c59e18b0b17b56c5a5c85620",
@@ -2164,6 +2935,150 @@
       }
     ]
   },
+  "jp-u30a7": {
+    "sources": [
+      "18c97b21e82a25eabb1db28a1addbd84b01a2078a09b72c3b161a09c149705bd",
+      "9f30a67a902e8bdb17a3ce46599de683d89696ec63bb386da82e005c71d2b559",
+      "1276084ee549add6f7fef5afe2bd405bd75b716b0aeb636e623e6f1242403070",
+      "5007219a6120501529b1eabc3015c224fec23c24996b85bab59c3396e8db63ea",
+      "18e4771a45b7e3b399138bb745cfa77483e79b9abb23a90bdf90258c4f0bff0f",
+      "717cfedff9d1e3ae63d5d393092b8d6f1dba5158259d192d931b86567a38abdb"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97804,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98581,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98002,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96766,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.97238,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u30aa": {
+    "sources": [
+      "29ab68d9ef7fc27ecc22abc4a09ca108338fab158cf61afe02817f673000b15f",
+      "af29f231bc591d80535416c34574ebab3240e3c22b1c3b562fb3c47a3a07e3e8",
+      "2a802389466c96680f766e0637ceb5f323146478d629b45b3da4ce0a85db58d7",
+      "e7b6d7136ee81b9952b81ce3a80196bef2d5488238ed95786df65e50b0dc8a13",
+      "99c391c31945f2479fd1f6614ab68dca7db3d5de0c9ac8d9bd539df7fcdef2ab",
+      "cb84867660529f9f74b42c10d0f1cfe2e0c3df2cce5385fabe52cd6c522e3f72"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98338,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9776,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97751,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95903,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.96314,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "jp-u30ab": {
+    "sources": [
+      "d9720e582fd502daf5e6d544fb3c6393ed66c96d808ab52a296c1c52e5ede5c7",
+      "bdb60117e9df0fbe60ec175947e5a01d9231fa2975ad2e268a670052e3b6ec15",
+      "1ace13e1470e38788570d094cc3d089996efbb98939bb8d5926add771b29d9ab",
+      "956c2f3eadc7bb6bb7c0aa2905d50a03d8f2f9f115ebdcd12e25bc0944fc91b1",
+      "5a5987f6c73f335df17a3e5a75c20e181f1e2c25f0e8eeacfe9c72dfe41dda7f",
+      "3ae2384c27c05d70c0f9ca0ecc87d14c0f32b8a3c6083ae315a7eaa076deb998"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98082,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97869,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97974,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96533,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96734,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u30ad": {
+    "sources": [
+      "a2395cc6d1697ac8fcb5be92de05111e0d7758e34a39a51cdbcf3ac70c17024b",
+      "0f92e66855426a0bc2522f2d6df2ca72676aca7f4a881920c08f1de81d86e3eb",
+      "ae553358910b07f11947729db0dca096e786d1b1005e6d8b4c9dc2b3ecce0054",
+      "80451fce7e2c98464692a92fa6dc1a18962b00bab685d2809b603ec06819b826",
+      "f7acbe3d6bb13007df53a7cf3cb600c6fb10526a575db8765291b11b0a620bad",
+      "0c84a0186fed2400b8b9bd35a063a0ee7049e6f3e5965cfbaea9dc22af5cfb5c"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9827,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98168,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98042,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96361,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.95827,
+        "edge99": 4.0
+      }
+    ]
+  },
   "jp-u30af": {
     "sources": [
       "8aae1996dfd06d222e23d41520671e5f034e395281c7cc982cf19cc1310f9ee7",
@@ -2197,6 +3112,83 @@
       {
         "overlap": 0.97014,
         "edge99": 2.83
+      }
+    ]
+  },
+  "jp-u30b0": {
+    "sources": [
+      "c121d618fd6c8c1f87153f4f6f59d1f2da26ed40f2c8f42bb9122f48eb770ee4",
+      "5b0ac92b4266ee4e65bf80aa29b60933093b0d157a792168f6e16937271ee812",
+      "75a017acbcd915bf0b2e43bed3f619f0f2b939a8f9c5ef5c770b15120354a4ec",
+      "db110295f5352fda28482767697e61786fc61da56adf8b0f10bf8887ff281f70",
+      "cbf124bec56b11126bf7be9a404e4b2662cb2b1dccf1aee6499a5db5d46576d1",
+      "567d547ad04fd61222674439a2928ce5575989a790dc5d0d15d8d7e831a14a31"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.95907,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96929,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.95339,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.94255,
+        "edge99": 5.83
+      },
+      {
+        "overlap": 0.93693,
+        "edge99": 6.71
+      }
+    ]
+  },
+  "jp-u30b2": {
+    "sources": [
+      "11c283c88befa5ecb60b230e2c91b3d47be5101508a6788970c382564a661951",
+      "cb5a7ec34fbb3959f31d32f32c1c5f8d26a4430743be8a17320d71d625422d0f",
+      "3b527671796c19555f6d729166ec2ca4d1a7287fb00d498907439f0ca0a7359b",
+      "a01952aef05bde701c2073452be69ba845efce87fad73cc16cb2e638d6ec5d1c",
+      "599880468d33dad283bcd497f721428d0e972e22fbda72cdf41aaae0a23bcf9a",
+      "960daedd15c6d8dfddd7cc4eef6c90faccad93a9ace0fcf557fd09ae27e0c850"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96699,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.98168,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95656,
+        "edge99": 4.12
+      },
+      {
+        "overlap": 0.94644,
+        "edge99": 5.83,
+        "scaleRatio": 1.006,
+        "offset": [
+          6.67,
+          -6.67
+        ]
+      },
+      {
+        "overlap": 0.92852,
+        "edge99": 8.54
       }
     ]
   },
@@ -2308,6 +3300,42 @@
       }
     ]
   },
+  "jp-u30bb": {
+    "sources": [
+      "f497f2bdbf676db45ed7fe0d8bc26c30e1529bd788fe9899d2186e0aec5d2456",
+      "f404fc61c14bc09199f5be14c8a1971accaf6025c3a5676299c7f4da0ce78382",
+      "fe3629e88b3115b0fd4c0de0582679e4e8413d63e9d586d7a2bbb97cf66de6cf",
+      "ff4ddac8ce2345281a29eb1e23f12f644b05479d6045c2a12cbe077e1091bb7c",
+      "45603e11058d69e05ca61375b4642caa06177457644fb32cfc2974993cde21ce",
+      "aab7cf20173a2a800836ec30fc0a3065305fb3343318636f01caf69f34dcc561"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97633,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98294,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9754,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95797,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.9666,
+        "edge99": 5.0
+      }
+    ]
+  },
   "jp-u30bd": {
     "sources": [
       "31f25573641a493d67b3c9149dcc942fa110938d9a091ea96b549c1003c0dcc1",
@@ -2380,6 +3408,42 @@
       }
     ]
   },
+  "jp-u30c0": {
+    "sources": [
+      "83074d5f323551044caff69236be9c9b29da0fb40adb08cc15d2ca6466c8577d",
+      "69d89adb18cffe11353c819a5df26e6a81048143bba6c9a541ea7be3ac3d4d39",
+      "3aa00688cab76d7f399d3bc31ca7f226695c33ba0cbf2e4f19584e296f4470e7",
+      "e9e1771747bcc60d0401c5149f1f34a7870b8a52abdcb38e1d1d5350ac810463",
+      "b86ddbea8330c05175338ef21b10b5e94e5f02a4f530793e853671d10dd2b6f3",
+      "4dbf027cbbb180a378e9e4db32ff69573fb76ba814aad65e6ec6d981cb2fbfb1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9441,
+        "edge99": 5.66
+      },
+      {
+        "overlap": 0.96773,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97221,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.9423,
+        "edge99": 7.21
+      },
+      {
+        "overlap": 0.93254,
+        "edge99": 8.94
+      }
+    ]
+  },
   "jp-u30c3": {
     "sources": [
       "e9d167b3e0dfea492a17e142acf8b1d573d84e1597e1880516ce3c2ebe2a4f42",
@@ -2419,7 +3483,7 @@
   "jp-u30c4": {
     "sources": [
       "2d6e8a8b54740e3c43ae0718038ebb6fce61f56450d45e5f61b1b4768bdb5ffb",
-      "3ff4bccd45c06b38bef6da1f436d67c695b55cf7360aeca777bff84e4bae2a12",
+      "317e8fe9750666dbec02a1bbec46e5fed3b05b9aaa8456afede79581db2e2b7e",
       "522791feac0b44748e3643b7436d56e3a4bb77a846e1c6374ed028ba060925f1",
       "0c7a9b91e31e35b00c05f178b9f39f3711d968cc2ef59a2e51a0a1488a6de3d2",
       "1b916bd111f3fc4c2ca793db4f206f28763dda6cc89fa99daf08a434637852ff",
@@ -2431,8 +3495,8 @@
         "edge99": 0.0
       },
       {
-        "overlap": 0.96072,
-        "edge99": 5.39
+        "overlap": 0.94663,
+        "edge99": 6.08
       },
       {
         "overlap": 0.97122,
@@ -2449,6 +3513,42 @@
       {
         "overlap": 0.94468,
         "edge99": 6.08
+      }
+    ]
+  },
+  "jp-u30c6": {
+    "sources": [
+      "e15b1a6be7f13ecaed85a326fe05034eb60948ee588330460f29e35217cb70c2",
+      "2971419741f631173170656e5b1ba7b796a8a63e7db8ab5e950444ef726f07dc",
+      "635fa1ed0436d19b3328309d2328cdb610ecb4cebd7579c5184fa8415fd6d68d",
+      "5b5d2afd686c713642808fde625ca2330962e8cadf27333265ef089aefa86d29",
+      "0cfbd5ecc01578d606d54cc111a200325801037ab47c2e892e889859d3e878aa",
+      "3b42b2474d9ff6a48d19a4a3d0b948903583b70eb436340c3fcd624b2128f8c1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9756,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97862,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98216,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.96381,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.95831,
+        "edge99": 5.0
       }
     ]
   },
@@ -2524,6 +3624,78 @@
       }
     ]
   },
+  "jp-u30d0": {
+    "sources": [
+      "ad0be13b4e3db02d17d7cbbd6d25fa89579bc434063403149974b9925f247b02",
+      "34b921c64021a07225f2746eb68037accc3265c24f778ac3a5306704da240bd3",
+      "73e48ee4ee2b8e6c2b76b059c0fc03f69c7f2f5aea770707d4cd4bf7ae99da81",
+      "9f6e07189a1a26a473917dab7f4682c3dd325172d1240bed7806b48d7a7f8c85",
+      "38dd4ba43dbe88dc2f5626a355ced9a81dd7f8c6503f06e1061e11c9abe7b730",
+      "dc7f21523fe7b31e518d30ce8dc0996dc516ca1650944cf3d6d21cd19ebe435f"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97234,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.9741,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.96674,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.94778,
+        "edge99": 5.83
+      },
+      {
+        "overlap": 0.93865,
+        "edge99": 7.81
+      }
+    ]
+  },
+  "jp-u30d5": {
+    "sources": [
+      "164d0a2408311591a0bf406b78d0dbf018f38bac2c365c76dd96dae70fe7960e",
+      "c2de8f386c1aee15195a76e8fc8f1d78d008e01b54099384ba76a41736dd81b6",
+      "891d11eeab31ea744765b1aa83e647e339a39206cae4d43598067d914797ea04",
+      "be4b5b6ce51faa137b716ac25d798ebe15e622271571a9a2d89220bd30a42b7c",
+      "1a53e977d6cc15885a329d60a44c80ffed3a427e535eabbe57b5ed877cbb99eb",
+      "2be3645a2eab42b94a437883675c58845646b990ded39c0ead23d66d06e0c9d1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98488,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98819,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.96995,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.94825,
+        "edge99": 8.0
+      },
+      {
+        "overlap": 0.95894,
+        "edge99": 5.1
+      }
+    ]
+  },
   "jp-u30d6": {
     "sources": [
       "17bc69921098ec69e7d41d142a9ac3b66b47092b87edb2633522636036351fc6",
@@ -2596,6 +3768,78 @@
       }
     ]
   },
+  "jp-u30dc": {
+    "sources": [
+      "201a29a9877b9621287f75c27ffda32309fc8e53398c1a98bc09f521704bf3e5",
+      "ac7afbccc19a7c4e74e4371d7c07e92948150ad55359d28b24ef0be2d61640f4",
+      "25c08ad7b9a7494227d6e36f3786209b6bd66946bb89e89b1f7b322106d91f25",
+      "af11e78e93c9be53dc33b45999eb9873842e09d84d0a5ad7f26de3254d92c6c8",
+      "c4b0fd64e38a824e54caca6f00ef2ece1d53c5ef7839efb593acdfd9525f45d9",
+      "55bc6c1149111ee03268622568b3ab33150179ea79cd21683061b1824b1c945f"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96546,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97464,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97481,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.94951,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.95854,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u30df": {
+    "sources": [
+      "14f055838a2fac99716c7f2985537b49e1bd20ed954a9cd06d16c894dec56087",
+      "6bead0a0eeb1a8c07ff2fc10690a10d3a6732a1800df50fb284e26d5f2ef4b0d",
+      "614d776e5ffe89391889473e2cd4dd42c8dc3ff45c5c6e1ebe6f400798edc7e0",
+      "9691fc82c2f4fce690aa95ba4b9c35198c16fabbdf738708580a448e574e9d2b",
+      "12209e746ff47f43847bc438b1b70a5972b45f56149381a4336e88424ab6093d",
+      "fe3ddb859051db8cf71a596b80f9dd370513d11b5fc8174db33728716b8be130"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9843,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98385,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97414,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95279,
+        "edge99": 4.47
+      },
+      {
+        "overlap": 0.95747,
+        "edge99": 3.61
+      }
+    ]
+  },
   "jp-u30e0": {
     "sources": [
       "200578a18450eb8012d6dc4b3024b629a9dc5b3687132c582e3fea5b90f18502",
@@ -2629,6 +3873,114 @@
       {
         "overlap": 0.96781,
         "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u30e1": {
+    "sources": [
+      "009645078bc4a0b8121d4ccbd311cbc6ea4b7652a0d6b938867ddc0f9f3c2c91",
+      "5b961d0407c546532d690d8de407406308846c8eba869548229887c60ffb66dd",
+      "ab10475f1953fccc2fb373edc7634f8e6474040ac1de8232b9650f5415912c88",
+      "8b678bae350f6541554c34f804850c6a64527e92cb47117e464119099c64345e",
+      "f5f9621c3ba10f90e692de0ba876e729ad272b1ac7a3b894ac2ac97dbf70c2ed",
+      "cc2300cf302be3a38b44a5dff6933e2481ce8c56ec37f7f92a6b1f7cafb8c491"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98514,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.96015,
+        "edge99": 4.47
+      },
+      {
+        "overlap": 0.98779,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97383,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.95547,
+        "edge99": 4.47
+      }
+    ]
+  },
+  "jp-u30e2": {
+    "sources": [
+      "75fe253ff63020c511071763c9e9516423423b3fe9a0f36e2165f76e07ad7ead",
+      "00186c6e1ea84b8bff909ed43cce83e91617a193cd99793f07530ce01cb2d493",
+      "2a031a9039ab81f3561b13de254f2b7b1f61d09efbeeda483a2251521ac62f6e",
+      "fb626def648b017c26de3f32a76b8209bc3cb325e2d315634865ea7bc988f8ff",
+      "dd38743888120d4689bba855e15594e6e62eb070933fc4d77552938be24ef88c",
+      "0546f5165dd39ae388eea85df35fcbaa5dbb682a99f2170cdf12dfd3797c8eb1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97865,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98453,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97451,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96063,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96823,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u30e7": {
+    "sources": [
+      "153e01f641b2358a7fef17e445343b1612fd01fb362cf7e07c96936e70ce1f68",
+      "4cfd02291aeed023ce6c08962073c708575a830c37ab65ca2bb8dda68db463bd",
+      "92c66a89a2ba8daecc8eda56d06d341f811bab4cb7a87675e6fd070dd5fcdda2",
+      "e623fb4ca97b173b24276c91441b9cb6aa4408cb2496895ae552dca067335bcd",
+      "2d7b06f7ec822dec8ed630046094e1e6d1e138fce6223a264f3785b267082f4b",
+      "491094ef8cedd3bbbbcc2b392f34cf7cd8fd771d8b59eab888b5983d79a5d070"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97951,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98429,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.98295,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96948,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.97215,
+        "edge99": 3.61
       }
     ]
   },
@@ -2675,7 +4027,7 @@
       "3f58df4a19a85475dd5ce2040895b9cf164fbd3f07889c8fa6b3cc81bc0ec3b4",
       "21b0ac5c87455b5e531499fbc044936270da4f6840462541077a294050c2a54f",
       "3fb333b9c021702c144b56016a8dff0461ed67070b9a564a03688f484d8b7b9d",
-      "e36fdaf47b6a6ea5af717055f5e9284a0ceaeba02c534c132fd42317321ca5bd"
+      "b037683bb7e3602aa6f23aea81bf28ba1538a8416b4423fa5deffd758c3a0da9"
     ],
     "registration": [
       {
@@ -2699,8 +4051,8 @@
         "edge99": 5.0
       },
       {
-        "overlap": 0.96178,
-        "edge99": 5.0
+        "overlap": 0.95677,
+        "edge99": 6.0
       }
     ]
   },
@@ -2742,7 +4094,7 @@
   },
   "jp-u30ec": {
     "sources": [
-      "bd82ba1387b82ac746f018915f8607b25e4490445cc8f97e57dc030cb831a42b",
+      "4939e550e9a563225f812f7397b0d5e80376962bcf2a2048c153ceced95639cb",
       "26f2f24723360831dcd25a11e715914249abd8c680776ac0de142b080879c767",
       "fa4e5a27c5a9b96ce5e2fa9d625a608ad69c6fedf3da6904b6ede475190e4a73",
       "35ea7e032122bb1e2dff5fe61350d05da6c6c0e70a59719cfff6febe217f9da2",
@@ -2755,24 +4107,60 @@
         "edge99": 0.0
       },
       {
-        "overlap": 0.96362,
-        "edge99": 4.0
+        "overlap": 0.96576,
+        "edge99": 3.0
       },
       {
-        "overlap": 0.97786,
+        "overlap": 0.98616,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.95101,
+        "edge99": 5.83
+      },
+      {
+        "overlap": 0.96209,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.98034,
+        "edge99": 2.0
+      }
+    ]
+  },
+  "jp-u30ed": {
+    "sources": [
+      "f25ae4210bd490f326611ccf013eeecbdca818638821ef4bdeca1bf68d180b78",
+      "f89c1bc13a08c50aa3428e2c8023cb4d4502223c6cd35591ab6d551210a792cf",
+      "b3162f6a897e11a66658357f071966b34644e904bc82e332e09687e4d737e5c0",
+      "103afe41d617bab881f8dd39edbe5fb4029b628fb76f7c2deb49f0ca2b8fa4bb",
+      "fa0e2bf43e5a2fa02aba0e571004e6660a84771e2a211b53b8c0f71e0166c84d",
+      "af3c10f124fb0ec173fc13e4c274c15170ccd5736d0f4d7511aefa3fb5ee9449"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9838,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98326,
         "edge99": 2.0
       },
       {
-        "overlap": 0.94513,
-        "edge99": 7.0
+        "overlap": 0.98458,
+        "edge99": 2.0
       },
       {
-        "overlap": 0.9597,
+        "overlap": 0.97002,
         "edge99": 6.0
       },
       {
-        "overlap": 0.97757,
-        "edge99": 2.24
+        "overlap": 0.97414,
+        "edge99": 3.61
       }
     ]
   },
@@ -2848,6 +4236,160 @@
       }
     ]
   },
+  "jp-u4e00": {
+    "sources": [
+      "304f4094a9b96b14499d2a4867f6268676a266b9874ff479034718d7b3f75021",
+      "222826e162e2c116d67e6aeafc0a638bc2ab4d9db186460f2b1dd1c7ced026a4",
+      "00338c1038ad62caa81db266abac359e40e5b65535ff2abe5d32b346aa4f115f",
+      "ff243861eec32c71fde7fbb551b2aba7c5506d2160f41c40ee9feb21286fedfd",
+      "66c912ec69fae12938a841369cd0fc50d05293bdf48c8d0b97f5096b8b8c328d",
+      "6985d64dbb0903271df281d768b2990696aa3cb17e4f0f807a40575308d2d8f8"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97935,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98561,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98239,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.96785,
+        "edge99": 4.44
+      },
+      {
+        "overlap": 0.95769,
+        "edge99": 6.71
+      }
+    ]
+  },
+  "jp-u4e0a": {
+    "sources": [
+      "405fc60a6bef53637d6f349e33ba19e43ada0d62ed31b486b5e2f176a95c0a61",
+      "28ee5fd536e683704df4a8ca9c1a535f87d8afea7775b75f6dd88a2c43df8117",
+      "219f79968874080374947e73f9656d2f3eab9d703b523a47884fdb2843c3f290",
+      "db5cb3754c4233f54fee4484ad9709f1ca57a636322ef56760506ef8095dd5d6",
+      "faa88264d51b8120755db003ff862875b2f40936fb91891880b2f0971a4b545b",
+      "931849d7c7b0055cf3f74d3dd8095243ce7598d1fac7c5e51545e39249550f8d"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97762,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97346,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97662,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96654,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96775,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u4e0b": {
+    "sources": [
+      "19d1e9124e8e0e5556f359ed384181c0e308b90e8d58de4b66e9131addaca959",
+      "5b1910fef0eb55f3591bbec565ee0ca548259faa3171ab04ebade4d617c664e1",
+      "c9c0491a821dc7a356877cd0a7bd9bef3364d3e9be920e7aed230f0701c0b66f",
+      "fa5d64a2fda0066d025133793984b342d4e1eaedab8bd2ba828c86a72b790a18",
+      "377e639b5909584a4ce388dd6e22d9d46fcb0a636cd4700b8c7940b804c9a5b4",
+      "d5a0837c590f70b84e961166fd0c41f3627dea99c1d00eef376475918a7dca7e"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.95227,
+        "edge99": 4.47
+      },
+      {
+        "overlap": 0.96961,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96234,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95621,
+        "edge99": 5.0,
+        "scaleRatio": 1.009,
+        "offset": [
+          3.51,
+          -3.51
+        ]
+      },
+      {
+        "overlap": 0.94201,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "jp-u4f4d": {
+    "sources": [
+      "4deb554354a682ae8396020460c963fa6afb0f2a6eaa6206ea16f19709cad35d",
+      "635dc47ec6092107e5bf0ebfd3386a618b31d6996aee84140bf451d4878bbc6b",
+      "315baba0e97071181c5d037faaadf6769037336dd02c891c97128bbe9ead2f7a",
+      "15ed242c300253db3aa6f09178dfddbdb82384c6f95debefd6133469e1ca0a42",
+      "e8a920c607bbd1702b875b2bc3c708738036efdd126167102528eb69dae27d7e",
+      "eaa4bd1147f82b63adddff6509dd93532831d964c0417210cc49a5172281862b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97147,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97818,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.94444,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.9492,
+        "edge99": 5.0,
+        "scaleRatio": 1.006,
+        "offset": [
+          0.0,
+          -6.8
+        ]
+      },
+      {
+        "overlap": 0.92458,
+        "edge99": 8.0
+      }
+    ]
+  },
   "jp-u4fdd": {
     "sources": [
       "c45393c1364b0f5a3bd3f3c711986491aaa67419086d5eb8e71708ee07be6a50",
@@ -2884,6 +4426,78 @@
       }
     ]
   },
+  "jp-u51fa": {
+    "sources": [
+      "0ed7be5efb15a93e5650c54dfe34d35ae0006cda749aa6026fc2aed3608590c7",
+      "55bedc286ecffe1d22b52e582f71ce40eb44d4d1d71b3a20a12783f9fdffd56d",
+      "fc5d4c212685f50a2ed14a99363993e499d4b8460cf1b4a2cf3cc1828f4d35d6",
+      "adec0433df10e5c74ba1ae31ec40be749b81f464236b6bc0d02074dc0f4174c7",
+      "e4b7fe5454aa9ae21612d623dd856ceaa928d1114588f540f566f0b555ab3d01",
+      "09ee1278eb340558c53140ea57e3c185d6241300b185c79d04c42c3d3878ced4"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9774,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97176,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96452,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.95266,
+        "edge99": 5.83
+      },
+      {
+        "overlap": 0.94621,
+        "edge99": 6.0
+      }
+    ]
+  },
+  "jp-u524d": {
+    "sources": [
+      "3bbe7771929629e463eb199ce5c271807ac55e619859bc2a8c40e1e981ae00df",
+      "4ad0ef7fd2d52904e922da8ca8b8fc86a30dbceec4226de3a5f72157d78ee830",
+      "6067bcba0c44b357635f731e527655827b4a497b75098d60133e015c1d142e3a",
+      "db9849e8173c19a23b5f6e3bd7cd0b394c7e390ff47392ae27711f50794eacdc",
+      "d04690341678fc15e399aefaa57df5c95076ba52e340e41e4f039af4456fa3f4",
+      "38d52fce9447e703ba016af17c1355eb71e47de3d358257aa05b2c6ebdadb191"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9701,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97985,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97647,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95804,
+        "edge99": 4.12
+      },
+      {
+        "overlap": 0.96087,
+        "edge99": 4.0
+      }
+    ]
+  },
   "jp-u52a0": {
     "sources": [
       "1102448508012fd500ec887474c4663a3e717320887612aead4c63080a1ad8ce",
@@ -2916,6 +4530,186 @@
       },
       {
         "overlap": 0.95515,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "jp-u52b9": {
+    "sources": [
+      "1d1e21b6d27ea8845ee5a67abc531e5e5808b0c39a74f410d700e35cd6698e60",
+      "1b4f408d45abf07c3121f27f92386931357185943f053b985a1aa6883079c906",
+      "28b7f12f12f4f773298d9093c840c193134b2d453dde1d41b62e1252ba318b2c",
+      "31d9a33f1315a709107e6a9a265fef5539ba185f0f25e1f03d7e2d590dec199d",
+      "9cdf48d87fadf2f4842e4019480280dbceb8e52db185eefb21c9c80fec286eaa",
+      "3d6e34bb06fdcf7b1dfeb55a9f5e369d1f26bb266e2d3440f9ba279d95b6a6c3"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98039,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97353,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96934,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95412,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.94833,
+        "edge99": 7.0
+      }
+    ]
+  },
+  "jp-u53ef": {
+    "sources": [
+      "5288cc663881a9d3b37fea4901c7956ef2c833c1933f9777888e49316345a9d6",
+      "3b7d9403efcb34ce17382393437c9afe02e30220ed22d1733b8c1e6e3de15cda",
+      "1fdfb27e3bb5b06eaa55c727d98bf0f6810d2650b5457c15ec24d5587e936921",
+      "5df3ff22d29bf095e775d02faf328bb6f6ec77b6ae01b17b7f3364b50ae0332e",
+      "ae1ef6eb5329cabe4e4e04db28be6149792b374ee8477d3a4e0e4ff4584f92fd",
+      "c38051931fc76a84528f793a4dde2c189aecb0ab88a52bfc157e379f86d93fb0"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97639,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96748,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97562,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.96128,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.95647,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "jp-u53f3": {
+    "sources": [
+      "7567b8c1849e8ed0a329d7816820eb986475a2f53f16de2fc8ad4a6ec8fbb4e9",
+      "2460e88d48ceebc0cc40132ddb703476b41b9cf61cd02085ede6eb12049fd2c1",
+      "613b4b193af58f8ea947f54db2a7c46966eefc40c88476b1e24e1a647c6ab031",
+      "8a715228f3b5497dddd875e9ec12f561c572117659040b00bfec64f825062d9b",
+      "0d4fd1df05f519a9843da29352cefe33babeee259896febee39b15f4840fd6a0",
+      "b81879ec074e17980ee44f10dc102d44927cb3200c2f212120dbc8f6a0a43451"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97123,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97372,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.9753,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96407,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96264,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u5411": {
+    "sources": [
+      "31ab1a35b5b7fca2c406ac66397051708b4b34f27f142854e3ce8c1a15f96a5b",
+      "2940a8e89177f53b908d707714796e40f3e02cd51011ed90cb213c7b17adb051",
+      "47cb8690b1865a075019288fea727e320d72c29261f4673390162a704b5d9d30",
+      "0acba82b47aa5464aaa8a50f5b2deb51a1b5e42e3c6de532f2bca9e9d0d6bf92",
+      "02399793fc1e32ce17d09108b5945af8280fbe3ed0bb9b0f5ca801cc2066de8f",
+      "67417f02953d5026e966e7132c2fc42bae7b246145eedf22cdedd27a1957fce2"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97345,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96392,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.9675,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.93943,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.94421,
+        "edge99": 7.0
+      }
+    ]
+  },
+  "jp-u56de": {
+    "sources": [
+      "5d5aee7b3961c5bbd93233b00b44f579d56a260db8d2e4d6ed23c623812a81c0",
+      "e090dc482113480edcf6b9af6419a59eb5e1119b54177083eb723fe39d4b1f86",
+      "b0d6bf3c66edd424765eaa7c462588cabbca2b1f2be103356c7bb8bd090edfe4",
+      "86fb5b16951a7781ef69a8292445fc2204417d13a0cc35991cbf445295046b83",
+      "e2c7ed3c4ab98504b5059eb2c45f2e4ee176094ded24b9e080b91a6ff317c4c5",
+      "5bcea4d3c8bc2221b6383f0da24755c6bf7c74376a81c156dbaeb8a9aaeb91ec"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97419,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96576,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98242,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96485,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96108,
         "edge99": 5.0
       }
     ]
@@ -2956,6 +4750,42 @@
       }
     ]
   },
+  "jp-u5730": {
+    "sources": [
+      "caa53ac2af2dad90c524c36d4de9331b39a4bd0addde013fb1100dc51c8b0dd7",
+      "ff75959aa1974a05fc3c5ba15843ed510fdea967802e42a3dc49512ff86a3833",
+      "1f55a57d2aba0f0610e73887c52ca4a3d18b8f827ca457e830650643d4b33d37",
+      "17849c713b47f31e404585fd2beaa8e19f9784a2159d293d279ca560518e65b8",
+      "b9e2181a2fe5d26758d8a9f058044e42329124fb9fb352218442609508a93c65",
+      "a8f9b1000cded641c65c89ffe8ec3d194656a98672969a40cf17e0f22f8af83f"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97454,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97974,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97171,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95057,
+        "edge99": 5.39
+      },
+      {
+        "overlap": 0.9479,
+        "edge99": 5.0
+      }
+    ]
+  },
   "jp-u5b58": {
     "sources": [
       "7ab94b667b1913bbc0bbccae9e4a8802d7b1e5d851e076687ce0aa8e0e99e62a",
@@ -2988,6 +4818,78 @@
       },
       {
         "overlap": 0.96406,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u5b9a": {
+    "sources": [
+      "08068dc6a0cb9a528ea2e931a0ecf9c69351f5411bdb1608687798caa71a4861",
+      "529b5861c02b0afcfb98a0f9b20a23388dc5654566ef4938bdc35f0ec6f9adc4",
+      "471da572c53dc93b5b03f0a2ae9e7f3ada3d501aa2597200881de996583afca9",
+      "14afef1fa7d44ff2ec23010628238efb64c29dd3409f8e8759ba5ae04caa3756",
+      "9fd1b572ce433b10d70ca0f030f44b51de31e6815ac3b481bc3c15d4db50a568",
+      "90e9979dbe691650d7071ba0c01aca49f77a0f5bf675ec1744608a73b34dd7fc"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96804,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96994,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96692,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.94367,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.95396,
+        "edge99": 5.1
+      }
+    ]
+  },
+  "jp-u5de6": {
+    "sources": [
+      "6b7a43c25ee9022bd2119f97bd92d16ca3eb7d45a3df6bf05281dc446d35bde8",
+      "831e736f2c8a2396c589174f6f768abf1fbeff09a2ed9d7928c8d46095e69157",
+      "42208fd821d59a1deb7d2278f00ccf90188c774b71785417664962636a0d3f7b",
+      "3df055408d8e56926033f9748438d833f7c7cf95d516f4e4046401a3c04c3ea8",
+      "c4845de2fe3803b56d98c039318aec5cfc93a4042534712d4984c4b77207106b",
+      "259b44d1c1d19a4ff4f7ae5ffe1b64f475f071a1b47d723f176b806d4d8e69d8"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97843,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97588,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.98126,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95279,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.96307,
         "edge99": 4.0
       }
     ]
@@ -3172,6 +5074,114 @@
       }
     ]
   },
+  "jp-u624b": {
+    "sources": [
+      "7861e82bdff53791603b9ca926a93bb7e08fb52f41076103ec2b70a60e020996",
+      "06f39f1de4c267edc35340c2b6eae9605f64c6ff66e58758586c0665993dbbaf",
+      "5456bf968e5f4b23fb01eff88d0cf02714acad0234fbab33266cec88039e8921",
+      "09837136542db3b2be9a849ad3551fad024d4a272c3f286384c4740a2dee336f",
+      "56898d5c31a6f2d095d2d91e530113d277ce02fd7ce0d2852e189dfd9afffeae",
+      "5380ca1111c7c5bfe29e985f51231c43ea88974c2bb1f479126acae2d7ab5ae0"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98142,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98069,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97563,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96921,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96744,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u629e": {
+    "sources": [
+      "9e11e62511fb8a70837cb6535cc7f61f32dd618ce0b91253f278b16c2d44d72c",
+      "fa8446f3e1b0ca84fdb92b18047069e11157e1479f2811ed61a9bb53c83e6ad6",
+      "471079d0ba2b5827d408247831111be70833dd62fd3724aad018e0f64852bc82",
+      "85d11b618c72534731b8c97ce5adf2311f035214a07ada82977d3143f1870d16",
+      "d15b7f78c1cacaae4426be6523c3bee8cde16eb5a0f96b4866783ef02eafaf0e",
+      "457982395d60c550f26df993c6310a94cc6e2ba9d7e55b7e1f31111d3e44782a"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97995,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9769,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95783,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.93548,
+        "edge99": 8.0
+      },
+      {
+        "overlap": 0.948,
+        "edge99": 6.32
+      }
+    ]
+  },
+  "jp-u65b9": {
+    "sources": [
+      "a69f573996bce0447c23936ae0a1e9d5279de10c5196641d66a53c18197bcb95",
+      "44a71bd7deb58af495923b2801d0ffb408d0f1b136b4d2e19745e927dbd2f258",
+      "4417f1c655b2e05903def45b068af55e11a936af48a8a0d5401630d4e923d16f",
+      "2f588df353b844d9fe4243508a2cc24a35eb98f8142b5cc741452e1c2750b888",
+      "6809af0ed23ab75b1ca4c7c3105ced6bae7cde4580592415bb2de0b55acea1db",
+      "5898527c33d3f8d45fedf02c44bfeed2f0ec15f4fdb8d4ec5363dd36901605be"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98132,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97986,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97162,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95586,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.95654,
+        "edge99": 5.0
+      }
+    ]
+  },
   "jp-u672c": {
     "sources": [
       "ce12a346d6c7d279907ef1ab2d8d1108027a9bb15f920de2be3634b35702fd9c",
@@ -3244,6 +5254,78 @@
       }
     ]
   },
+  "jp-u679c": {
+    "sources": [
+      "a67b26f413da61002a2cb48dffbac4bad2ef9b13ef47934745c064402e3b8fd3",
+      "b38e8e56ff08d29d7c9fb92630a5ec1fbff823aa485959467ebd219539ba5e78",
+      "bb5c4e5702790d14262076278b68d451d11769be7cbeca96826ceb4c0f5d73a5",
+      "d347757db51f20b57d5367277fbe222b29c93959252b70a9376ed9ba4d1fcd00",
+      "491177f9a46bbca3a7c480a3d4aaa6c8ae75ce43f3e8bed0fac8bc8493c86832",
+      "ed04c402c692daaac4d517edca2561fe928dcdea42a12b5e92d753ad108048f1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98463,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.98462,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.9838,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9782,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.97,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "jp-u6c7a": {
+    "sources": [
+      "109875cba51a071b8fd2589ea80b9a04eee60adc8f6621dd783764eff94a03ad",
+      "41614edd0bb0ae1d66ec52ff146ebd04ee6ea5e12ca280885a255c7195cbf612",
+      "545a525a9cbf900d138f2d54d4eb12bdab9ffb4057ddd087b43d7452ace5d79e",
+      "87380ff330dbff2f87db6334ea39f6313fa0a75d5a2327edcd8873564e10eea9",
+      "e82b3b6da60917d28b0dd03dfa9d57d8f456559843f627877efc4aabf4b32bf1",
+      "ac265efb5d9f3721c739343929e552777ebc0a6a559476fd434210e3e8926034"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98185,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.96807,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95673,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.94862,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.94317,
+        "edge99": 5.83
+      }
+    ]
+  },
   "jp-u76f4": {
     "sources": [
       "925edd97624ca3e4918406c1bb93f12f7c576ea78ada50aa98fd36932aceb277",
@@ -3277,6 +5359,78 @@
       {
         "overlap": 0.95206,
         "edge99": 4.47
+      }
+    ]
+  },
+  "jp-u7bb1": {
+    "sources": [
+      "066f8aef9233333cead34cf7ecef46e065cad7462d5e3e2b3cec7763cce7792b",
+      "06e14f6196f008a7712e358b246ba278a0a518e6df76c638daeae3166ac57354",
+      "d5280a74eaacf8432c068dee3052e27afad3923f84c051dea016876b72126099",
+      "025a060bfb3ae2a2d9786e334a4b5823d7562c58c292d95b15531ee745a2a51c",
+      "2b161032fc173f657e9343d4c5db24f7a80234893a5ddc5c5b8c01ddd0d94c43",
+      "59ed1e89d357d4710cf561ff82d60763e06f6aa64979b7b38a478b8c682eb9f3"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98214,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97082,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98176,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96183,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96743,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "jp-u7d9a": {
+    "sources": [
+      "c994e2511e52630092b506dedacd70839889ffec6ca27dadfa63192a2f527953",
+      "262e333db84ebd901f17f8590d2b6bfddfc3c9acfdb7d70239da46f507d5cdc9",
+      "1db3142ee89b04843d1d81519480127ba9d78578e7ef75259dde3db86151128b",
+      "3e836f530a549d0c3610f6956532f4e6fb4f06612315364c701fa6743e8f8cef",
+      "4aa6f62d559408bd219b85d738a39eb8f6bc1b2193c4f70f9b364785ad4dd4b0",
+      "34dec540c7fbd62961cd374f60d200dbe0a754d51570efc9c7a5b2e7c049437c"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96302,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97409,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97049,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.94164,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.9486,
+        "edge99": 6.0
       }
     ]
   },
@@ -3460,13 +5614,49 @@
       }
     ]
   },
+  "jp-u97f3": {
+    "sources": [
+      "0a2282e23b43676fe79b1e589ae8b4ec5fa6ddb51b5d5fadad1b7a35a7197587",
+      "2c3413574d6891508b44ca5ffa9dd2ccbca5f3d948d9e5da153e25aed8ac2b90",
+      "9c47e3ab21053b3b82a888754d4d9026a33129c96150717b66bd1d6a426f62d5",
+      "82afd4f90032b88a192720966b7fd6f25c05a8a23b4e6f07f35062076ad7c902",
+      "292278cd7f8a8b2faed62b3715d9b0d11034edf6bfdeb193ab893f2e07854c6e",
+      "27c62d7a29a4db5d4a022acff67215fa6aa82b04f4b08cbf368bf190301f34a6"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97716,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97565,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96697,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.93427,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.95166,
+        "edge99": 6.0
+      }
+    ]
+  },
   "jp-u9aa8": {
     "sources": [
       "f8060857f072f5dd2549033f27b5b4f1b13b6b5125a270634d4204d86b46ca5a",
       "e66e20077f5413e48876bcf1d7f661fcd250f33393becb5d64025f35076016c0",
       "942a0c75128e818868c1ae708a3fee3678ff80ebc3c6cfbdceb890789a27ec04",
       "87ff5625325036a6da3ba321699176e54ac3ace943942b493a5a4df532abae7d",
-      "a726de0fb1d5b38b579cbd2359993b7eee0f879b99bd0d0350dd0192733583e0",
+      "5e24369944281a9764f3f7ec51c6e5ceee32875f476ce02c9d9684e71da463b5",
       "657a29218716e1f76d98947fc6e0b01780cdbdf4ba9734b951bf22437356fbc1"
     ],
     "registration": [
@@ -3487,12 +5677,84 @@
         "edge99": 3.0
       },
       {
-        "overlap": 0.95143,
-        "edge99": 5.0
+        "overlap": 0.94542,
+        "edge99": 6.0
       },
       {
         "overlap": 0.95271,
         "edge99": 5.83
+      }
+    ]
+  },
+  "jp-uff0f": {
+    "sources": [
+      "9291dd34906bb426f370abf5ff075ca8af91b73c9e51f302705f7821eb5426be",
+      "0c6cab968afc0180cfc436ccca68417b542564decfb8ff10190d1d302f494ed4",
+      "a9606055d8a396dcdd310c1327ae09c10a867c092665852c41791b6585f97f16",
+      "9273cc32a4462b7f19eb2f8a8562b7525508990d48235bf1587e27080e6d334d",
+      "e361c38e3e2e41e8bcd6b4419ec41d6262f88972d256b97b9aa7c69997e44f9b",
+      "d90aa5907a23a1e455f962c5bea4bc31f65e92af357c857f73c6ec7c0dbce17a"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96582,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.96911,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.95032,
+        "edge99": 4.24
+      },
+      {
+        "overlap": 0.92597,
+        "edge99": 6.4
+      },
+      {
+        "overlap": 0.9508,
+        "edge99": 4.12
+      }
+    ]
+  },
+  "jp-uff1f": {
+    "sources": [
+      "b7cd8e2e6b076cf432265dfb96c36527eebb4bb06fdd41561b91440469555928",
+      "737ad5d66a01721420f7ad7dd7cb05604828ff4fe74a223758fbae70230c54c0",
+      "98175cebddf62ce407638739dbe7d91dfcdf20c5679e49e5e81a6383ccdf5b2f",
+      "9183f4d5aff102f08defe7b7422e8291f4694e9f61eef69ceceb65a7c844b116",
+      "f319cebf467775beb01a11bd084ba8582df60f157ca866ac684cbbf8bca0e9f1",
+      "89bd713aac87a91a3680cd0e3f490aa535d3a81f1761ab2554cef685e8005b14"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98866,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97332,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97738,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97131,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.96845,
+        "edge99": 2.83
       }
     ]
   },
@@ -3564,6 +5826,114 @@
       },
       {
         "overlap": 0.95762,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "sc-u5361": {
+    "sources": [
+      "8e10160ec07b6e1c136df5a9d074eac255141a0f92821f4eaa002bb0cce73c28",
+      "14de0080acb9792cebaeddff98327ac0f6463ca4aaebdb304253a4a940cc00f2",
+      "2c42964432cc9b3300d0b299b5efe9f5605fa84c7a8a09672e2a776022140a10",
+      "2ae4ad7ada6020a59048cac4e80dc867ebdcecd237cd272f96820a9b817771a3",
+      "2e47329d93e2b736fe063c5b80160830aee11f589be4b40a731ffb40d31628fa",
+      "3ffacb0d53fa1fae7eb5f5d297b893777a209aa1c5cea679265a5a476a4aef37"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97873,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97419,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9811,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.9616,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96634,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "sc-u540d": {
+    "sources": [
+      "5224fdbf2dab61f1f378f688b34d10e7c2a7b8fa7166e35f22ee4f8bc1003ffa",
+      "31b68a3c417de0335663d7633f269699d59319bc85477ca0240ceb0a580ef4f5",
+      "1ce91f2231ea112be2aebd3b8cd54208cf54f38e381278f823ed5ff27e785bc4",
+      "16365a653537c9ed56c5ee247b3b0efb6a8aef8911ad7b57104b97930abe7b91",
+      "750c7b173de1d7d0b26612af4eb6eecd02347599bd8f545eda0d27bc1e19d044",
+      "8428a3cefabded27b1afa4865141910b3fa61713c6a24a31d97a4c8671d48af8"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97992,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98587,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97982,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.964,
+        "edge99": 3.16
+      },
+      {
+        "overlap": 0.97032,
+        "edge99": 2.83
+      }
+    ]
+  },
+  "sc-u5956": {
+    "sources": [
+      "38355cdaf59fa99a00768fd1f31a7dfac7c7fa90e96eecf50e6cf0eaf373e13c",
+      "6f45c79d7125d1f75c0c2d00c5db64334def7455eb555282b9943ca3a62c84de",
+      "54d3765487ccfc891ef549e38f9440ccdab5fe09702a5072aa9fc6463b580781",
+      "cc1053baaf70303662d0c3c93190763094564b1bca654c933e1879694bd07881",
+      "c57af9d099f43f0d9456fb24ce2942ea41d20d8c605abd80e6e5a577454babcb",
+      "bcc13f0f85ea9ffff31623186314d71efc0b9c09d3bc3bde3d8a54ea85b4ad04"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96783,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97911,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96094,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.94374,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.94857,
         "edge99": 5.0
       }
     ]
@@ -3640,6 +6010,42 @@
       }
     ]
   },
+  "sc-u5df2": {
+    "sources": [
+      "d59b96d678eddb0ca9da7b8b63a829d40b46a3a1d4ad0d32e36bb4aff3559ed6",
+      "af891456a33b0442e1e94093b2e036da780a167793d52a9de50814972967a570",
+      "bd8226df6842be1b965eeca88db616d93ea3a24d8280212c41493518c3a73c66",
+      "00dadc92155f08b1c8acb6c283e6c9ba4f1551ecac14166a27c09930d4a25885",
+      "4a01a599550336a887ed800ec314772eb6259e554827d051671926e28c84b7a3",
+      "d847578f774232de489079ca9586342fe218a5f592c7c16ee637862fc050e035"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98102,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97717,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97263,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.95572,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.95846,
+        "edge99": 5.83
+      }
+    ]
+  },
   "sc-u5f00": {
     "sources": [
       "f6baf2d965457926f114ea70584b2ac74c8f7cf92abd12ae1614097015757191",
@@ -3673,6 +6079,42 @@
       {
         "overlap": 0.96123,
         "edge99": 5.1
+      }
+    ]
+  },
+  "sc-u620f": {
+    "sources": [
+      "5fff74a297d99c25a9f04da5468eeacd7e9bf55160c2a2abb3df7c03d9f52457",
+      "61e157d7b2d028541c429bc15622c78ec27913510fd1714d9fdba84ea826178f",
+      "5da7fe6a98e9ff0e9c70d92b72281b854f8c326efe2f0040ce59700b93a80e57",
+      "b0aa644f2eefe97c99337e26a62129204ffc1d068f1b8aeb7bf6c0375ebe67f9",
+      "9977d18f2f8cfb7243bb9bbc37af4f82908198ca75d612cbbd1f32f235ce9e12",
+      "fbf7d139e6f36b692588519d5964f65c50fd2bf50c3ef636a1ecc0022c1e9674"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98208,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.98422,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97688,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95249,
+        "edge99": 5.1
+      },
+      {
+        "overlap": 0.96545,
+        "edge99": 3.16
       }
     ]
   },
@@ -3712,6 +6154,93 @@
       }
     ]
   },
+  "sc-u62e9": {
+    "sources": [
+      "1fd34c3a07876ef36b3c8eee1f079eabd496e444cce3c37c5c65a6ac6bd2b7f5",
+      "500973a7fd65be13ff35e3079a0ed6158cbe08ceeb4999967b3ed0a83f293671",
+      "1bc701359d8a99fc886eb14442f9ffdcfe6bc278418344822dd5961ff07cfb10",
+      "e6dd0cb1c75e653754ebb018b29121ae0c43db491db00caf352a115a987c5740",
+      "6be1020733c0696d3f4e59d1386b1b6a48b2595182ce4208ec46c6e2d6c625ab",
+      "50d82d0ae7382fbf3fb41c44823cb365c6da0036384a9f1e991204323b95eaf0"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97948,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97852,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96809,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95965,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.9572,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "sc-u6548": {
+    "sources": [
+      "a8893ccc03dafb89399197dffa776ba0f20d22c608c40c8b22f8ebab1676ce78",
+      "5d5d4d7e8c263b68421cd1fbfdafb795b08a55b421b75e6ecb0bed42c374b3e1",
+      "1c0ec7bcc7789ae0384489385c0947f8413dfb9025171186f5f96468b7c84cfb",
+      "150cd7d43274910fe94877481a0d0b389fe58c77d8997d0ce6559ecce5c5a954",
+      "6795e532151487fe019cdf5213af703bc9391b21f6dbc6ca45aedabbe0c3d218",
+      "79af1fdaa52c88aa56b4154a32d48d3dce9c6eb83ebf9e677ae30d768ffd0fde"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97968,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97881,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.96626,
+        "edge99": 3.61,
+        "scaleRatio": 1.015,
+        "offset": [
+          -3.62,
+          -7.24
+        ]
+      },
+      {
+        "overlap": 0.96271,
+        "edge99": 4.0,
+        "scaleRatio": 1.015,
+        "offset": [
+          -3.62,
+          -7.24
+        ]
+      },
+      {
+        "overlap": 0.94889,
+        "edge99": 6.08,
+        "scaleRatio": 1.015,
+        "offset": [
+          0.0,
+          -7.24
+        ]
+      }
+    ]
+  },
   "sc-u6587": {
     "sources": [
       "072bbc0c945cff0a5165cc26c51287e2c4004c42fa0436357102b99806602b1c",
@@ -3745,6 +6274,42 @@
       {
         "overlap": 0.96317,
         "edge99": 4.12
+      }
+    ]
+  },
+  "sc-u65b0": {
+    "sources": [
+      "403d19c87ed18d2a04c3926305886127223e5a0e64668badfabb88fe1fb0f909",
+      "593f6b6f85db9d76689f4e576bf7c8d5c27c18b0e5682677fbb789fd2c0d9cae",
+      "823bd44f45141bfaffa8a50c623dcde9db1018bca6c2dce3e00fb089dd3daac6",
+      "3744ea2a1430e2c636c3c13705726adf6c8c6f4370b1363acd827e6611a24649",
+      "2045d9f5b72db1978cb91d3e0c11d48ba1ea1cf03198efdafe4b8435999c62d7",
+      "63b982c26fcf75aeff80cf1c84a83d2abee99cfc078dbe358f07965d956459b1"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98059,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97722,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97653,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96097,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96457,
+        "edge99": 3.16
       }
     ]
   },
@@ -3892,6 +6457,150 @@
       }
     ]
   },
+  "sc-u6e38": {
+    "sources": [
+      "bcc8f9aefbaeaf24573fde7432d73415ccc7eb17292f4fdbe42575f7b4d05a14",
+      "d7fcde16f2091834f4f59c55e2dfd9b9bd23d8cea10ac16f817d79dbae3474f8",
+      "197ac96f41b156cfcaebd3309df0d5af89ec9e7da6045a68233db8caeda8e233",
+      "a7de3fec200d150acfdb52de569879282be5170912ac54f125400c5ff4c9b908",
+      "4350cf13e145d7eb1e712842fddb8991b0f0a0ac0ca879e65fb8f1f297e2c2ea",
+      "be0a941153074cb04954515316d8507b2b6e172789bcda73a72cb63078ac54dc"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97911,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.96742,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.9594,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.94491,
+        "edge99": 5.39
+      },
+      {
+        "overlap": 0.94699,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "sc-u6ed1": {
+    "sources": [
+      "9d345652d1245f651a30bcc55ff56616f261bf9338ffa6de3bbe03241b7b2512",
+      "46b93558adc8c75d88de9c8a767ab6d6517411ece52d5f6fc5b65a936a1e3dc2",
+      "07ddf673278864e60f09649b32a3582539b395f2bf7dd4d3e42868bdb2b55cb8",
+      "4962c333e3db5d651e18d9b306a604543d2983c44cd8815f8a78c2f9376f260b",
+      "91544b2e84c3d63d16cc5c0f7a7baf870efcedd491da33c06d068c3a53c4dadd",
+      "ba4181b271c5fafe98ebc7fdf5e496657ae9afd53fe22998777bfd97f11a057b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97784,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96979,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97557,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95944,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96177,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "sc-u724c": {
+    "sources": [
+      "52798cf57c19a0d34e3075b5c937ac8493d69e2a112e2f2e64c79ba8cb2e96c0",
+      "aba6f85d2a8bdb747017ff837c47b01d7dd46f3cfbad221815f7994c45d4c16d",
+      "6071a240f3ad016c6601323c1a4b1f3702c931d725190d0aa7afa9d85d11f3c5",
+      "a36cb52005c094c50fb8fb50b42351c6c9367b5d787fa96c2e3d796a26ff0c77",
+      "72d65d76575b6ef30da52251bd9da1c08850b21bd9ebc7917c49ac5d4079beff",
+      "7785921da1c7c2e7bfc875e3aa0448e192788dff0b335b8224164e454782b38b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97165,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.97177,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96447,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.94491,
+        "edge99": 6.0
+      },
+      {
+        "overlap": 0.94469,
+        "edge99": 6.0
+      }
+    ]
+  },
+  "sc-u7684": {
+    "sources": [
+      "fe506eef4e0507161511ffa1c2df96d335c4a51cccdbc2a044508960d258fcd6",
+      "31cda28b54590528101f3d50b75c9ed4699d518b08f5e65a07fbcb83ff342800",
+      "6870bd63512022678a20963d38bd29ec8caa48660aace12c521a869e50715e32",
+      "247e080fc71bc468110f311d6f7dce19e94f457b9395fdef31ef0cff24a243fe",
+      "5835bb6da3802478fee8505ed4a499ea4d91c7124da9801d1954d58a5b7d5014",
+      "0c1e9f9e058149c1aff83df120cc6ae2b06343041eef9af948396c5ca4c4e34d"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9755,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.9714,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98254,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.96206,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96497,
+        "edge99": 3.61
+      }
+    ]
+  },
   "sc-u76f4": {
     "sources": [
       "07125dfc888268dce67ebf3da901dba5b19a66767b9aad4aedd07634e60007a2",
@@ -3925,6 +6634,42 @@
       {
         "overlap": 0.93487,
         "edge99": 8.0
+      }
+    ]
+  },
+  "sc-u786e": {
+    "sources": [
+      "b922ba0d5f6db2eb5333d91bc3443d14dceb59708209ad03610482aa176b79c0",
+      "6756cab728ba16d85f4e605daa2e2f4ad25118b4b6b1f7d5bf0f2079728fe9e6",
+      "f5adcbecacf7da2e05a1c8054fd6c6f8fcdee9b21b93f83c2f6030a0880c7da9",
+      "046b87082f8982a0038185fe1edc7f874fc15b24af045019422a153788c7b9d9",
+      "675b30a143826284575e58416e5d086ca88a6d198b386a93e3c9027c3aa04579",
+      "1452e02107aca5fafc409f637b454eac9159c9fa6ff26f58066ae7f68faf5566"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97304,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.96962,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97769,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96407,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96034,
+        "edge99": 4.0
       }
     ]
   },
@@ -4000,6 +6745,78 @@
       }
     ]
   },
+  "sc-u7ee7": {
+    "sources": [
+      "079ce6ebcf7dab4024d2e491a4c19ce5b9f1b0674fdf1f3424bdc7c853ab712d",
+      "3b186a4f3910e6e8941a413d1512ad2f6ef03d04e7d4f59c21abcf228aefceb0",
+      "a8aef68fff65bf12e0639ec151b8bae2c2261a0b7f43b4fd671be7942d9e064f",
+      "d0634c3d8c86869d3be4cd18492f178ea5eb1e39e40e57732fa396fd2c18ae45",
+      "bea2ad0d2cb34828e4744755834ad3ab3c3770602ed589d6dcb02314dd4a2a7e",
+      "012772377c75b41ff824d7753f13bc9bc350b0e00857be97f0c88ffc044df132"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96763,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97345,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96234,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.94691,
+        "edge99": 4.47
+      },
+      {
+        "overlap": 0.93079,
+        "edge99": 7.07
+      }
+    ]
+  },
+  "sc-u7eed": {
+    "sources": [
+      "4a0ccabc8b10fa18e66e975485860e4cceb80413c73de470dc94ba8ca4f27a12",
+      "2fe3cccd9976a846550dc9dd8a25699ec7fd5e03c153e11afea7e1c2c4f57acb",
+      "2826ba7f7fc55afd2ab2c24b6999bc5870c539a5a1796a8b0e16a86521732831",
+      "2563d05c99c19dbf3fa2eef01aa27586dfa9a7fa165fdefb4a5f2751207bee45",
+      "b8d9678dd8315cb567b875c138fd3ccd86d40a4f077bb96b38f789d65450b476",
+      "25afefb9bb5017f08213989bf4deaa27f9d2381d63ae82010fc6b6b318b126c3"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97577,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95896,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.96362,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95284,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.95218,
+        "edge99": 4.0
+      }
+    ]
+  },
   "sc-u7f6e": {
     "sources": [
       "1264def24d007c7d9bda554b2ab73caf3e77944bcc9fe784cf039f7947783a1f",
@@ -4033,6 +6850,42 @@
       {
         "overlap": 0.9225,
         "edge99": 7.0
+      }
+    ]
+  },
+  "sc-u7ffb": {
+    "sources": [
+      "b6ecc284901b6a47d23f909301da42ced53b292fd7a89298bf32265d1121ab98",
+      "23d3b37fc5cf01fa9c387f215f0368c9d97612034f6f645f659c737b12ff6348",
+      "ed300a9ab8a053112cfd93287b2a86a493c0e0ad61d761f9eac45296dfebff48",
+      "9f90f4dd0cefea3e367dbea603d15c060900b99b71cdd9e19c74bfea96b035c3",
+      "a5507169a6a46932c0f34b5229719811ee1758c2e71c5a00be32787c3dc36dee",
+      "94e842cceedc22367262d05a2de5af372c7b94c4763959ca1aadacd03c16b6e6"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98155,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.98023,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.973,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.96233,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96538,
+        "edge99": 3.16
       }
     ]
   },
@@ -4144,6 +6997,42 @@
       }
     ]
   },
+  "sc-u8ba4": {
+    "sources": [
+      "52d0735bfcd5f7730c69c95f0c013ede7e934c8ce2a3a294505072ec2362005b",
+      "77477fd523f550252b7281e73af75dcfb1977c0539bc5deeeef4843374b6199e",
+      "0d5ead8e91fa68aa28d09a7e6fc38a72ccd7644772206467e2a66e53a53ea369",
+      "6c5421224949c81da1bd87d8a1a58cdf05bedacaa44308475f5a882a70717f7c",
+      "0b541c92ed2bb09ecbbd6d2025070ffa2a1641272d58cb00939d66c9c3099bde",
+      "6544d8ea3c88c669fdd9afde40dd7f6f2b609893f44310be3ab137bdee8d3bc3"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97097,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.97757,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.95148,
+        "edge99": 5.39
+      },
+      {
+        "overlap": 0.94751,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.94161,
+        "edge99": 7.28
+      }
+    ]
+  },
   "sc-u8bbe": {
     "sources": [
       "68985a58fe031671cb657efe71780d4420e3e9216425ca1b776c3f6bc782e4cf",
@@ -4213,6 +7102,42 @@
       {
         "overlap": 0.94339,
         "edge99": 6.71
+      }
+    ]
+  },
+  "sc-u8f6e": {
+    "sources": [
+      "f338f6e5c652906089c9a1b43ce978e1116daea487bcb7bf1b0215661d74e689",
+      "ab5c834008204516792cfafb75853087590b11a10ade71b28b82dee58fa026c3",
+      "fb974f27bb34d8732af9df9b1f7ea1876e5b52afdc801b9de6e4be3b88b18b97",
+      "85cf3635655ce2a34e27c241ae15f271b2f1817baa0a9dc34757c868f170afb9",
+      "8a983a2f89c32eef3c1845022c1946345a8caa798c559215e2f3a5a0988e7978",
+      "bed64d6b74b549540c036e707bd4d2d5715629dd971cd9754e2966f69c641d7d"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98088,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9816,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97365,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.96028,
+        "edge99": 4.0
+      },
+      {
+        "overlap": 0.96006,
+        "edge99": 5.0
       }
     ]
   },
@@ -4396,6 +7321,186 @@
       }
     ]
   },
+  "sc-u952e": {
+    "sources": [
+      "82b95bd748de68e1aa4fbf7c5dd95ca98e322555263b0fa4b87f9841ec1b000c",
+      "a0e19b9653c16ef234ec33e15db6820652750e30858164c2d3bbe34be3d28dc8",
+      "1092162f9be9a50e2150c4c25c8ec038de9013903197fa0a37f66d1324e40b73",
+      "1ae48bf9104302082eba9de92c5e2f8f89f58f58f379d212282deeadcfa2d3e2",
+      "6ddf7f58c68f6eb0a3de722342692eebe9695c2b2a442d5e51b3b72a103731a0",
+      "57ea23fcc4f03393a0ae58226c787eee1526bcdb31553577da5eeddc7037cd21"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.9792,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97231,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.9679,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.93197,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.94788,
+        "edge99": 4.47
+      }
+    ]
+  },
+  "sc-u95e8": {
+    "sources": [
+      "c66ae348e9d770f2ed5d5140852ee7f8085656b7dade004030c5d37d542c013d",
+      "f35eff0962acc17fd74f8f95da859092a5eb9122d0561ac55da4526cbdbdefde",
+      "0b5d52907337a2c4b0699916f4303dca66b117bcc435e654b805ca40c2e76397",
+      "d2169c5e6416da69005e00ac6b56ac97d99c2321fb36c31b00b647ae848b5bd4",
+      "118250cbed979330f7a88dbb812ee1b6c2ac7157f0185aeea3c1456efd5309ca",
+      "5b24b57951b986bb19293c875124f66cb0248fe9a601aa0a08049161ef8f4563"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96161,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.97444,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97758,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.92964,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.95698,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "sc-u97f3": {
+    "sources": [
+      "c41134a07812820cb66a907e28ed51b242429c5f0c33a1ae58ebf15a8a00f453",
+      "99be7ad2dfe9fa206f8dbd3fdb612ca04e96411e5d79f6b65b3df7b6a9a8adb8",
+      "e830e4be49e78fd8f7376b58eee80369e7e36f541c06c1ed82a2f98020b073e5",
+      "b9b848598e6af93e5e02887176b2c4ba9a914ce6b55c24d5d06cf8b1190e5112",
+      "84e6e4b219390911a948b1c8db1b9b6f627aae2514a01e50b2f7f45faa9f0ff8",
+      "13684eeacf3f464b70454b596164834911adac05d0338b9f193bff05cd5c77a6"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97795,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97937,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97217,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.95747,
+        "edge99": 4.47
+      },
+      {
+        "overlap": 0.96566,
+        "edge99": 3.61
+      }
+    ]
+  },
+  "sc-u9999": {
+    "sources": [
+      "9b81df103ae4f12613fa6582e57d9b645f93969af507d6a56c4f0a1f5f07129d",
+      "d265e83e2aa59ff5dc9ab854b0114ab58385287c3305ffde9bc1f9d9d7223d21",
+      "e045e951ee75a82000c9c53085b93eab29a31641ee0b8ff64c1acbf635a9fed2",
+      "108bedeaf95aae2ad32e458aed8d5998c092cfde6d06cc99fc83d02c46c8c5f2",
+      "eeb90dba89eb76bd62cf34b1e72a0827870664e03bbae68c393c63cf0b714c47",
+      "ab618483dd4d7b325cdc1758419db2d51ee2a09a18faa02a2d137ba1ab2de205"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97364,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98551,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97341,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.9604,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.95451,
+        "edge99": 5.0
+      }
+    ]
+  },
+  "sc-u9a70": {
+    "sources": [
+      "b26b626e8f661830319a1cecbe14158feb4d2d2e1d3583170cfd12a27e1a938b",
+      "f27dc86f7794842ba92497c7dbe3568bcf1a3d0f210fdba7da679da1568fb626",
+      "957260225272bdd4f1f925a556a6eee4256321fedbc772b7449c9de6277f7a31",
+      "a3728cc77e3160f7c7a5065081842fb1158b7bb3e2e192ec305a424c4d816052",
+      "548de01c6567750c42336c4f4c7df3deddfa3db8a91960594ef924cc827d74e0",
+      "3d3ce98f30a0e9dabd5f90901e50d5f828ee8499eb63a93d70a9341cfa45c29b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.97274,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97095,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.95471,
+        "edge99": 5.0
+      },
+      {
+        "overlap": 0.94239,
+        "edge99": 7.0
+      },
+      {
+        "overlap": 0.94148,
+        "edge99": 7.0
+      }
+    ]
+  },
   "sc-u9aa8": {
     "sources": [
       "f74bdbcab3eeee447c43309154652bc89e201aefae0507ffd428d8562df57bdb",
@@ -4432,14 +7537,14 @@
       }
     ]
   },
-  "sc-uff0c": {
+  "sc-u9b3c": {
     "sources": [
-      "353a8ddfedd35fb84b1cb8bcdc2b4d4af3194559faad1b8c7094b3983c1d5400",
-      "dd6f4b0dd2fa55e0722422106ca18fa884e12d122466eee83729710b74140aa9",
-      "2d09d19e348f184d8d8001fa2b8e5997f88655ba6858c53c39f5398ea24d78dd",
-      "924ffc3e92e3fde8e15b91b193f82df49ea39a5280d67f454baad5bb498942f3",
-      "c47336546d9a3c07c4ffc213b3569899c4a54f6b79f532b678890f5c487a696e",
-      "13457bf70f886be473516b3453a1656b09bf346b6fc528bd629dca03f8a48cbd"
+      "8315535b79c77e4277ef87a970be94bb59997e30640eb8e341498f86977368da",
+      "c2da6a2ac0c8a9ad0c2df042e1ebc31d3ab3f6c65cf6d8a6b2786ffd6cf654f2",
+      "e7658ff362e6ddd3bae75c2271982d3a65f2721a9520e3163e80f2b21f6bb23a",
+      "72fde96385eb8022ef5b8681079b9e4604c7d9e0f06eac86f42604fda272fe3e",
+      "635fd7204fd64eecc29f636665bc52e6e03f5aec4c7bee765d30fa9d670dc561",
+      "0eb25745a946507a74d97c1e29fcd9d7e8722266a748be5869c92bc84d2ac933"
     ],
     "registration": [
       {
@@ -4447,24 +7552,204 @@
         "edge99": 0.0
       },
       {
-        "overlap": 0.98876,
+        "overlap": 0.9673,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.98173,
         "edge99": 1.0
       },
       {
-        "overlap": 0.98923,
-        "edge99": 1.0
+        "overlap": 0.98052,
+        "edge99": 2.0
       },
       {
-        "overlap": 0.97956,
-        "edge99": 2.24
+        "overlap": 0.95088,
+        "edge99": 6.0
       },
       {
-        "overlap": 0.97206,
+        "overlap": 0.96541,
+        "edge99": 4.0
+      }
+    ]
+  },
+  "sc-u9b47": {
+    "sources": [
+      "87d12e7328bc9cbcbf0f2e841b61cd42b5d495759f481dcac38bd1b6f83453e5",
+      "fd3654eb4bfe6c2fad02b00d9df5507f436f225248c41991b2bfbc5c184dc590",
+      "1d206501501a009bb85bda2a8208158a2d187c9818403b2d42b966cc760a86e2",
+      "7a368f703214c5a60179d081553ed9469fd43fc7766306e3daf6f77f0ccac8b0",
+      "3f88e85f81512ad7f1e2e7128812867023d0aebbabececbadc1c149afd7604d7",
+      "c7f8036c0cb7b189e5269b0a8b3e5b3960d8cd07bf03deee71aa753683b92a5f"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96966,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.96732,
         "edge99": 3.61
       },
       {
-        "overlap": 0.97356,
+        "overlap": 0.95641,
+        "edge99": 4.24
+      },
+      {
+        "overlap": 0.94137,
+        "edge99": 6.32
+      },
+      {
+        "overlap": 0.94601,
+        "edge99": 6.0
+      }
+    ]
+  },
+  "sc-u9f99": {
+    "sources": [
+      "134c95504c35c67528c8f1f396ebc8e52bb85503e240540ee1180b5eda5accb6",
+      "129a50fe14126205799c12dd8d98625167ab061ea4cd5d35ecfc465cc809b6f9",
+      "b574d63c564f304b54f06b339d65ab6a9dde9ae9826cbbc2956dcb48a01ba823",
+      "a17b076f6324deac1b60d6ac46a67bf631e241d6981dd9e0d1a1d3bf105f8700",
+      "49793f8f247496ba66b4eb96192e6b2de99d644d0e70cfc4dcdd3145df8c1833",
+      "b689ded1e17d52bf9433c467341f4d28609064794cf8d72d35afb1a66464422a"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.96948,
+        "edge99": 2.83
+      },
+      {
+        "overlap": 0.9809,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.96665,
         "edge99": 3.0
+      },
+      {
+        "overlap": 0.94957,
+        "edge99": 6.71
+      },
+      {
+        "overlap": 0.94681,
+        "edge99": 6.0
+      }
+    ]
+  },
+  "sc-uff01": {
+    "sources": [
+      "1a848eeb4d94953cfeb3b955cac86e449ce03f1482e9d106891d8896059f186b",
+      "b63d364c35baff2cf5d37114a2403074e150a2218ebae96aa8d0cd2db2b1bb75",
+      "256da9cc4d5e95ba2e1460d3e53859a9abd794e330fc00751e4b7cab3eb3802f",
+      "b3184b215b9d5cdfca9c1800580c0e44ba2c34bb6c3635e32e4ee7fcb5349bf6",
+      "4b36223eeb53bf37532ad5cd0ff6cb8ceb07bade52d9528fd0e089c277a70455",
+      "2628b190c5738d6f9b30516929ae8c37dd3f0d9ebcfaa556072b6b9594b83118"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98428,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.97271,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.98307,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97098,
+        "edge99": 3.0
+      },
+      {
+        "overlap": 0.9623,
+        "edge99": 3.0
+      }
+    ]
+  },
+  "sc-uff0c": {
+    "sources": [
+      "add092a3c2390b85dd5b46b80b0133544e7791241abd7dffc1beef15bbea3caf",
+      "b0f0c0a6857bc65877b15e15b78197bf1328777bdbcb36cab77a6b52e54fe9b3",
+      "c1926a88e45a5a95abc80b1a52cc7c81cc3839a3fac220b570c5a009abc59ba5",
+      "1c2270e09e6fe078a205f98ef9f87275a46fc1a00f1e4bb2eededb94df886f5d",
+      "156bc74aff01a4ee7d95b53c9f54d1f11660db5f5d1316a1f1b3410062f5e279",
+      "e8ae7e29d66e08423bb9b5c1e4a9a0b16caf00f32e9532fb49c449c56118fb84"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.99319,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98935,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98824,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.98175,
+        "edge99": 2.24
+      },
+      {
+        "overlap": 0.97997,
+        "edge99": 2.83
+      }
+    ]
+  },
+  "sc-uff1f": {
+    "sources": [
+      "b5f50b15e1577e8d142c1e8aaae00121fab4e760f20bba9b8d35b0fb3c45a5a0",
+      "2205adddbf33d558246ce123fbf8e9ca3129eb7537370b20989d41d75900b951",
+      "93adf6251186e050437fcc9d33229c5b05dd3b60b6e10b5771b6054f08ad418d",
+      "e0763c4d16971ee2cbfe4839859afc2ab49f6ac934a6082f99b85844ea5555d4",
+      "157f6ebdfebe473404d940d3a7acf5aa80ddaafd15e34748c58a75eb3a989d5f",
+      "28b7d23c8ebb26b8df2adbaf1a92375da27476586a046629d7cc031a83493b8b"
+    ],
+    "registration": [
+      {
+        "overlap": 1.0,
+        "edge99": 0.0
+      },
+      {
+        "overlap": 0.98567,
+        "edge99": 1.0
+      },
+      {
+        "overlap": 0.97599,
+        "edge99": 2.0
+      },
+      {
+        "overlap": 0.97667,
+        "edge99": 1.41
+      },
+      {
+        "overlap": 0.95913,
+        "edge99": 3.61
+      },
+      {
+        "overlap": 0.9614,
+        "edge99": 3.61
       }
     ]
   }

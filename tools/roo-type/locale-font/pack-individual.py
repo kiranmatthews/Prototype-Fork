@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageFont
 from scipy import ndimage, signal
 
-from guides import ROOT, BASE
+from guides import ROOT, BASE, exterior_matte
 
 ART = ROOT / "art/roo-locale-font/individual"
 STATES = [(palette, light) for palette in ("gold", "bonus") for light in ("neutral", "left", "right")]
@@ -19,10 +19,12 @@ CAP = 512
 LANCZOS = Image.Resampling.LANCZOS
 
 
-def cropped_master(path):
+def cropped_master(path, state=None):
     image = Image.open(path).convert("RGBA")
     if image.width != image.height or image.width < 1254:
         raise ValueError(f"{path} must be a square master of at least 1254 pixels")
+    if state and exterior_matte(image) > .015:
+        raise ValueError(f"{state} needs another transparent painting (visible haze around the silhouette)")
     alpha = np.asarray(image.getchannel("A"))
     components, count = ndimage.label(alpha >= 112, np.ones((3, 3)))
     areas = np.bincount(components.ravel())
@@ -164,10 +166,10 @@ def pack(row, fonts, work, output, core):
     record = output / (ident + ".json")
     if record.is_file() and json.loads(record.read_text()).get("file") == stem+".webp":
         return True
-    neutral = cropped_master(paths[0])
+    neutral = cropped_master(paths[0], STATES[0])
     frames, quality = [], []
     for state, path in zip(STATES, paths):
-        fitted, stats = register(neutral if state == STATES[0] else cropped_master(path), neutral, state)
+        fitted, stats = register(neutral if state == STATES[0] else cropped_master(path, state), neutral, state)
         frames.append(fitted)
         quality.append(stats)
     # Reject identical lighting and check that both colourways actually came from different paintings.

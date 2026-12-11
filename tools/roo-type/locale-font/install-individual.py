@@ -26,7 +26,7 @@ def main():
         if ledger.is_file():
             for line in ledger.read_text().splitlines():
                 row = json.loads(line)
-                renders[row["file"]] = row
+                renders[(row["file"], row["sha256"])] = row
     review_path = ART / "approved.json"
     review = json.loads(review_path.read_text()) if review_path.is_file() else {}
     RUNTIME.mkdir(exist_ok=True)
@@ -34,8 +34,11 @@ def main():
         rec = json.loads((args.packed/(ident+".json")).read_text())
         key = rec["region"] + "/" + rec["character"]
         files = [f"{palette}/{light}/{ident}.png" for palette in ("gold","bonus") for light in ("neutral","left","right")]
-        if [renders[name]["sha256"] for name in files] != rec["sources"]:
-            raise ValueError(f"{ident} source paintings changed after packing")
+        if len(rec["sources"]) != len(files):
+            raise ValueError(f"{ident} needs six paintings")
+        for name, digest in zip(files, rec["sources"]):
+            if (name, digest) not in renders or hashlib.sha256((ART/name).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"{ident} source paintings changed after packing")
         for suffix in ("", "-cap128", "-cap256"):
             name = rec["file"].replace(".webp", suffix+".webp")
             if not (RUNTIME/name).is_file():
@@ -51,10 +54,11 @@ def main():
     review_path.write_text(json.dumps(dict(sorted(review.items())), indent=2)+"\n")
     selected = []
     for ident in sorted(review):
-        for palette in ("gold","bonus"):
-            for light in ("neutral","left","right"):
-                name = f"{palette}/{light}/{ident}.png"
-                selected.append(renders[name])
+        files = [f"{palette}/{light}/{ident}.png" for palette in ("gold","bonus") for light in ("neutral","left","right")]
+        if len(review[ident]["sources"]) != len(files):
+            raise ValueError(f"{ident} has an incomplete source review")
+        for name, digest in zip(files, review[ident]["sources"]):
+            selected.append(renders[(name, digest)])
     (ART/"selected-renders.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False, separators=(",", ":"))+"\n" for item in selected))
     wanted = {entry[0] for entry in data["glyphs"].values()}
     for ident in args.ids:

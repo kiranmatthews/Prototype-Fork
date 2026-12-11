@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from scipy import ndimage
-from guides import ROOT, BASE
+from guides import ROOT, BASE, exterior_matte
 
 ART = ROOT/"art/roo-locale-font/individual"
 N = 192
@@ -41,6 +41,10 @@ def review(row, guides, core, atlas):
         raise ValueError(ident+" below native source resolution")
     alpha = raw.getchannel("A").point(lambda v:255 if v>128 else 0)
     source = ImageOps.invert(Image.open(guides/(ident+".png")).convert("L"))
+    raised = {"²":"2", "³":"3"}.get(row["char"])
+    if raised:
+        digit = core[raised]
+        source = atlas.crop((digit["x"],digit["y"],digit["x"]+digit["width"],digit["y"]+digit["height"]))
     native = normalized(source)
     if row.get("parent"):
         m=core[row["parent"]]
@@ -54,6 +58,11 @@ def review(row, guides, core, atlas):
         observed=normalized(alpha)
     stats=compare(observed,native)
     issues=[]
+    # Extensive faint ink in otherwise empty space is visible against a dark menu.
+    matte = exterior_matte(raw)
+    stats["exteriorMatte"] = round(matte,4)
+    if matte > .015:
+        issues.append("exterior transparency")
     if stats["overlap"]<.66 or max(stats["missing"],stats["extra"])>.22:
         issues.append("outline")
     if stats["counters"][0]!=stats["counters"][1]:
