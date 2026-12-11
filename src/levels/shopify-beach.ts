@@ -17,6 +17,11 @@ export const SHOPIFY_BEACH_SPAWN: [number, number, number] = [-132.47, 51.08, 4.
 const C: CustomComponent[] = [
   // Native skateparks take their initial facing from a travel zone: the archive's rider starts looking out over the park.
   { t: 'zone', nm: 'Rooftop start · face the park', p: SHOPIFY_BEACH_SPAWN, s: [10, 8, 10], dir: 'E' },
+  // The entrance fruit the archive adapter laid (src/shopifySkate/native.ts): from the archive's own start along its
+  // heading, one every 2.5 m, 0.95 m over the ground, for as long as the receipt holds; on this park that is three.
+  { t: 'wumpa', nm: 'Entrance fruit 1', p: [-129.98, 51.82, 4.64] },
+  { t: 'wumpa', nm: 'Entrance fruit 2', p: [-127.49, 51.51, 4.91] },
+  { t: 'wumpa', nm: 'Entrance fruit 3', p: [-125.01, 50.69, 5.18] },
 ];
 
 export const SHOPIFY_BEACH_LEVEL: CustomLevelData = {
