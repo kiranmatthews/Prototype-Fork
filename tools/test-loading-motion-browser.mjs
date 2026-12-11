@@ -1,12 +1,16 @@
 // Real worker cadence during a deliberately blocked game thread, final GPU
 // preparation, native/CRT presentation, resize, reduced motion and fallback.
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'));
 const base = process.argv[2] || 'http://127.0.0.1:5376/';
 const output = process.env.LOADING_MOTION_OUTPUT || '/private/tmp/loading-motion';
+const language = process.env.LOADING_LANGUAGE || 'en';
+assert.ok(['en','fr','de','es','pt-BR','ja','zh-Hans','ko'].includes(language));
+const expectedTitle = language === 'en' ? 'LOADING' :
+  JSON.parse(await readFile(new URL('../src/i18n/messages/'+language+'.json', import.meta.url), 'utf8')).LOADING.normalize('NFC').toUpperCase();
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const rows = [];
@@ -25,6 +29,7 @@ try {
     if (process.env.LOADING_MOTION_CASES && !process.env.LOADING_MOTION_CASES.split(',').includes(test.name)) continue;
     const errors = [], context = await browser.newContext({ viewport: { width: test.width, height: test.height },
       deviceScaleFactor: 1, reducedMotion: test.reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block' });
+    await context.addInitScript(code => localStorage.setItem('solProtoLanguage', code), language);
     await context.addInitScript(test => {
       if (test.native) localStorage.setItem('solProtoRenderQuality.v1', JSON.stringify({ version: 1, enabled: false, baseHeight: 720, outputMultiplier: 1, fixed60: true }));
       if (test.fallback) HTMLCanvasElement.prototype.transferControlToOffscreen = undefined;
@@ -70,6 +75,7 @@ try {
       const initialTitle = await page.evaluate(fallback => fallback ? window.__startupLoadingTitle :
         window.__loadingWorkerStats.find(s => s.title?.ready)?.title, test.fallback);
       if (!test.atlasDelay) assert.equal(initialTitle?.ready, true, 'Cold startup must display Roo loading text');
+      if (initialTitle?.ready) assert.equal(initialTitle.text, expectedTitle);
       if (test.atlasDelay) assert.ok(await page.evaluate(() => window.__loadingWorkerStats.some(s => s.frames > 1 && !s.title?.ready)),
         'The worker must animate while the delayed title image is downloading');
       await page.evaluate(() => {
@@ -99,7 +105,7 @@ try {
       if (!test.fallback) assert.equal(warm.animation.failure, null);
       const title = test.fallback ? warm.title : warm.animation.title;
       assert.equal(title?.ready, true, 'Loading must carry the decoded Roo PNG title');
-      assert.equal(title.text, 'LOADING');
+      assert.equal(title.text, expectedTitle);
       assert.ok(title.bounds.left > .05 && title.bounds.right < .95 && title.bounds.top > .05 && title.bounds.bottom < .95,
         'Bouncing title must fit inside the viewport');
       await page.screenshot({ path: join(output, test.name + '-warm.png') });

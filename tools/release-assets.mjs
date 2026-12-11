@@ -184,9 +184,11 @@ export async function fontArchiveEntries(directory, archive) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (bytes) {
     if (!Object.hasOwn(members, name)) entries.push({name, file:name, bytes:bytes.length, sha256:createHash('sha256').update(bytes).digest('hex')});
-    for (const [file,,,,,,size,sha256] of Object.values(JSON.parse(bytes).glyphs)) {
-      if (!/^painted-(?:common|sc|jp)-u[0-9a-f]{4,6}-[0-9a-f]{12}\.webp$/.test(file)) throw Error('Invalid individual font member');
-      entries.push({name:'roo-locales/'+file, painted:file, bytes:size, sha256});
+    const painted = JSON.parse(bytes);
+    const assets = Object.values(painted.glyphs).map(([file,,,,,,bytes,sha256]) => ({file,bytes,sha256}));
+    for (const {file,bytes:size,sha256} of [...assets, ...Object.values(painted.loadingWords ?? {})]) {
+      if (!/^painted-(?:(?:common|sc|jp)-u[0-9a-f]{4,6}|loading-(?:de|ja|zh-hans|fr|es|pt-br))-[0-9a-f]{12}\.webp$/.test(file)) throw Error('Invalid individual font member');
+      entries.push({name:'roo-locales/'+file,painted:file,bytes:size,sha256});
     }
   }
   return entries;

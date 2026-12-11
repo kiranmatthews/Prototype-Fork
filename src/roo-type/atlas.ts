@@ -5,6 +5,7 @@ import { layoutRooAtlas as layoutWithPairs, rooAtlasGlyphRect } from './atlasLay
 import type { RooAtlasGlyph, RooAtlasMetrics } from './bake';
 import { getLanguage } from '../i18n/locale';
 import { loadLocalePage, localePageReady, localeGlyphImage } from './localePaint';
+import { individualIndex } from './localeGlyphs';
 import type { RooPairSpacing } from './kerning';
 export { rooAtlasGlyphRect } from './atlasLayout';
 import { getRooAppearance, rooLightPosition, rooLightWeights } from './settings';
@@ -187,9 +188,8 @@ export class RooAtlasPainter {
         // otherwise change downsampling during GPU/CPU transfers at small rims.
         const mix=item.canvas.getContext('2d',{willReadFrequently:true})!;mix.setTransform(1,0,0,1,0,0);mix.clearRect(0,0,item.canvas.width,item.canvas.height);
         mix.imageSmoothingEnabled=true;mix.imageSmoothingQuality='high';
-        // Add weighted premultiplied pixels on an isolated transparent surface.
-        // Ordinary source-over fades change edge alpha and make the rim pulse.
-        mix.globalCompositeOperation='lighter';
+        const paintedMask = placed.some(({glyph}) => glyph.page !== undefined && individualIndex(glyph.page) >= 0);
+        mix.globalCompositeOperation = paintedMask ? 'copy' : 'lighter';
         const budget=cap===512?16*1048576:4*1048576;
         const rasterBytes=item.canvas.width*item.canvas.height*4;
         // Text layout is static while its three authored light images shimmer.
@@ -197,8 +197,11 @@ export class RooAtlasPainter {
         // the large atlas on each phase. Count all three against the existing
         // budget; oversized text retains the shared-scratch fallback.
         const cacheLights=rasterBytes*4<=budget;
-        for(const [frame,weight]of rooLightWeights(phase).entries())if(weight>0){
-          mix.globalAlpha=weight;
+        for(const [frame,weight]of rooLightWeights(phase).entries()){
+          const neutralMask = paintedMask && frame === 0;
+          if (weight === 0 && !neutralMask) continue;
+          if (paintedMask && frame > 0) mix.globalCompositeOperation = 'source-atop';
+          mix.globalAlpha = neutralMask ? 1 : weight;
           let light=item.lights[frame];
           if(!light){
             if(cacheLights){
@@ -215,6 +218,13 @@ export class RooAtlasPainter {
             frameCtx.setTransform(1,0,0,1,0,0);frameCtx.clearRect(0,0,item.canvas.width,item.canvas.height);frameCtx.setTransform(ratio,0,0,ratio,0,0);
             frameCtx.imageSmoothingEnabled=true;frameCtx.imageSmoothingQuality='high';frameCtx.globalCompositeOperation='source-over';frameCtx.globalAlpha=1;
             for(const {glyph,rect}of placed)drawGlyph(frameCtx,glyph,palette,frame,(rect.x-minX)*size,(rect.y-minY)*size,rect.width*size,rect.height*size);
+            if (paintedMask && frame !== 0) {
+              // Keep the painted RGB. The neutral raster supplies edge coverage once,
+              // so two rounded half-alpha values cannot thicken a fine stroke.
+              const color = frameCtx.getImageData(0, 0, item.canvas.width, item.canvas.height);
+              for (let alpha = 3; alpha < color.data.length; alpha += 4) color.data[alpha] = 255;
+              frameCtx.putImageData(color, 0, 0);
+            }
           }
           mix.drawImage(light,0,0,item.canvas.width,item.canvas.height,0,0,item.canvas.width,item.canvas.height);
         }

@@ -1,4 +1,5 @@
 import data from './locale-metrics.json';
+import individualData from './individual-metrics.json';
 import { individualRecords, individualCap } from './individualArt';
 import type { RooAtlasGlyph } from './bake';
 
@@ -42,12 +43,10 @@ export function localeGlyph(char: string, language: string): RooAtlasGlyph | und
 }
 export const rooDisplayText = (raw: string) => raw.normalize('NFC').toUpperCase().replace(/\u00a0/g, ' ');
 
-interface LoadingWords {
-  width: number; height: number;
-  words: Record<string, { language: string; rects: number[][] }>;
+interface LoadingWord {
+  language: string; width: number; height: number; rects: number[][]; file: string;
 }
-export function localeLoadingWord(text: string) {
-  const sheet = (data as typeof data & { loading?: LoadingWords }).loading;
-  const word = sheet?.words[rooDisplayText(text)];
-  return sheet && word ? { ...word, width: sheet.width, height: sheet.height } : undefined;
+const loadingWords: Record<string, LoadingWord> = individualData.loadingWords;
+export function localeLoadingWord(text: string): LoadingWord | undefined {
+  return loadingWords[rooDisplayText(text)];
 }

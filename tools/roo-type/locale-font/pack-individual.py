@@ -21,8 +21,8 @@ LANCZOS = Image.Resampling.LANCZOS
 
 def cropped_master(path):
     image = Image.open(path).convert("RGBA")
-    if min(image.size) < 1254:
-        raise ValueError(f"{path} is below the original master resolution")
+    if image.width != image.height or image.width < 1254:
+        raise ValueError(f"{path} must be a square master of at least 1254 pixels")
     alpha = np.asarray(image.getchannel("A"))
     components, count = ndimage.label(alpha >= 112, np.ones((3, 3)))
     areas = np.bincount(components.ravel())

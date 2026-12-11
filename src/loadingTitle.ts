@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROO_ATLAS_METRICS } from './roo-type/atlas-metrics';
 import { layoutRooAtlas, rooAtlasGlyphRect } from './roo-type/atlasLayout';
 import { localeLoadingWord } from './roo-type/localeGlyphs';
+import { individualArtDirectory } from './roo-type/individualArt';
 import { releaseImageUrl } from './releaseImageUrls';
 
 const metrics = ROO_ATLAS_METRICS.counter;
@@ -34,9 +35,10 @@ function nativeTitleTexture(text: string): THREE.CanvasTexture {
   return texture;
 }
 
-/** Reuse a single shipped PNG light frame, at the actual title's pixel size. */
+/** Select the individual word texture or the original v10 atlas for this title. */
 export function loadingTitleAtlasUrl(width: number, height: number, text = 'LOADING'): string {
-  if (localeLoadingWord(text)) return `${import.meta.env.BASE_URL}fonts/roo-locales/loading.webp`;
+  const word = localeLoadingWord(text);
+  if (word) return import.meta.env.BASE_URL + 'fonts/roo-individual/' + word.file;
   const cap = capHeight(width, height);
   const suffix = cap <= 128 ? '-cap128' : cap <= 256 ? '-cap256' : '';
   return releaseImageUrl(`${import.meta.env.BASE_URL}fonts/roo-counter-v${metrics.version}${suffix}.png`);
@@ -128,6 +130,12 @@ export class LoadingTitle {
     // arrive while it moves, with bounded cancellation for offline fallback.
     const timeout = setTimeout(() => request.abort(), 15000);
     try {
+      const file = localeLoadingWord(this.text)?.file;
+      if (file) {
+        const fonts = new URL('../', new URL(url, globalThis.location.href));
+        const directory = await individualArtDirectory(fonts, fetch, {signal:request.signal, priority:'high'});
+        url = new URL(file, directory).href;
+      }
       let texture: THREE.Texture;
       if (typeof createImageBitmap === 'function') {
         const response = await fetch(url, { signal: request.signal, priority: 'high' });
@@ -138,6 +146,7 @@ export class LoadingTitle {
       } else {
         // Older main-thread fallbacks can still display the same PNG artwork.
         const image = new Image();
+        image.crossOrigin = 'anonymous';
         image.decoding = 'async';
         await new Promise<void>((resolve, reject) => {
           const clean = (): void => { image.onload = image.onerror = null; request.signal.removeEventListener('abort', abort); };

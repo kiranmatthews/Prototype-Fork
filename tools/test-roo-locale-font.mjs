@@ -28,7 +28,8 @@ try {
     const run = make(word, code);
     if (run.glyphs.some(entry => entry.glyph.page !== undefined)) {
       assert.equal(localeLoadingWord(word)?.language, code);
-      assert.match(loadingTitleAtlasUrl(1920, 1080, word), /roo-locales\/loading\.webp$/);
+      const wordTexture = localeLoadingWord(word).file;
+      assert.ok(loadingTitleAtlasUrl(1920, 1080, word).endsWith('roo-individual/' + wordTexture));
       const title = new LoadingTitle(word);
       assert.equal(title.mesh.geometry.getAttribute('position').count, run.glyphs.length * 4);
       title.dispose();

@@ -5,9 +5,9 @@ export type IndividualRecord = [string, number, number, number, number, number, 
 export const individualRecords = Object.entries(metrics.glyphs) as Array<[string, IndividualRecord]>;
 export const individualCap = metrics.cap;
 
-export async function individualArtDirectory(fonts: URL, fetcher: typeof fetch = fetch): Promise<URL> {
+export async function individualArtDirectory(fonts: URL, fetcher: typeof fetch = fetch, options?: RequestInit): Promise<URL> {
   const descriptor = new URL('roo-locales/individual-source.json', fonts);
-  const response = await fetcher(descriptor);
+  const response = await fetcher(descriptor, options);
   if (!response.ok) throw Error('Individual font source unavailable');
   const { base } = await response.json() as {base: string};
   return new URL(base, descriptor);

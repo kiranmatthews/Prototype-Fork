@@ -44,7 +44,8 @@ for(const [key,[file,w,h,left,top,advance,byteCount,digest]] of Object.entries(m
     assert.equal(hash(master),record.sha256);
     const size=[master.readUInt32BE(16),master.readUInt32BE(20)];
     assert.deepEqual(size,record.size);
-    assert.ok(Math.min(...size)>=1254,'Native source resolution '+name);
+    assert.equal(size[0],size[1],'Square source canvas '+name);
+    assert.ok(size[0]>=1254,'Native source resolution '+name);
   }
   for(const cap of [128,256,512]){
     const name=cap===512?file:file.replace('.webp','-cap'+cap+'.webp');
@@ -55,5 +56,13 @@ for(const [key,[file,w,h,left,top,advance,byteCount,digest]] of Object.entries(m
     assert.ok(Math.abs(width/3-2*metrics.gutter-w*cap/512)<=.5);
     assert.ok(Math.abs(height/2-2*metrics.gutter-h*cap/512)<=.5);
   }
+}
+for(const [word, entry] of Object.entries(metrics.loadingWords ?? {})){
+  const bytes=await read('art/roo-locale-font/runtime/'+entry.file);
+  assert.equal(bytes.length,entry.bytes);
+  assert.equal(hash(bytes),entry.sha256);
+  assert.deepEqual(sizeWebP(bytes),[entry.width,entry.height]);
+  assert.equal(Array.from(word).length,entry.rects.length);
+  for(const [x,y,w,h] of entry.rects) assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=entry.width&&y+h<=entry.height,word);
 }
 console.log('PASS',Object.keys(metrics.glyphs).length,'individual glyphs,',records.length,'distinct native ImageGen paintings and three lossless display resolutions');

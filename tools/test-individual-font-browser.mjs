@@ -6,7 +6,7 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:5675/');
 const library = JSON.parse(await readFile(new URL('../src/roo-type/individual-metrics.json', import.meta.url)));
 assert.deepEqual(library, JSON.parse(await readFile(new URL('../public/fonts/roo-locales/individual.json', import.meta.url))));
-const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩'].includes(key.split('/')[1]));
+const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩','読','载','シ','ツ','ソ','ン'].includes(key.split('/')[1]));
 const browser = await chromium.launch({channel:'chrome',headless:true});
 try {
   for(const [dpr, cap] of [[1,128],[2,256],[3,512]]) {
@@ -16,7 +16,7 @@ try {
     if (dpr === 1 && library.glyphs['common/É']) {
       const file = library.glyphs['common/É'][0].replace('.webp', '-cap128.webp');
       await page.route('**/' + file, route => ++transientRequests === 1
-        ? route.fulfill({status:200, contentType:'image/webp', body:'interrupted image body'})
+        ? route.fulfill({status:200, contentType:'image/webp', headers:{'Access-Control-Allow-Origin':'*'}, body:'interrupted image body'})
         : route.continue());
     }
     page.on('pageerror', error => errors.push(error.message));
@@ -41,10 +41,12 @@ try {
         const [region,char]=key.split('/'),language=region==='sc'?'zh-Hans':region==='jp'?'ja':'fr';
         const frames=[];
         for(const palette of ['counter','bonus']) for(const light of [0,-1,1]) frames.push(await read(char,language,palette,light));
+        const edgeSamples=frames.slice(1);
+        for(const palette of ['counter','bonus']) for(const light of [-.5,.5]) edgeSamples.push(await read(char,language,palette,light));
         let area=0,drift=0,light=0,colour=0;
         for(let i=0;i<frames[0].length;i+=4){
           if(frames[0][i+3]>96)area++;
-          if(frames.slice(1).some(frame=>Math.abs(frame[i+3]-frames[0][i+3])>1))drift++;
+          if(edgeSamples.some(frame=>Math.abs(frame[i+3]-frames[0][i+3])>1))drift++;
           if(frames[0][i+3]>96 && Math.abs(frames[1][i+2]-frames[2][i+2])>4)light++;
           if(frames[0][i+3]>96 && Math.abs(frames[0][i]-frames[3][i])>30)colour++;
         }

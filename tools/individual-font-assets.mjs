@@ -8,7 +8,7 @@ import { fontArchiveEntries } from './release-assets.mjs';
 const directory = 'art/roo-locale-font/runtime';
 const descriptor = 'fonts/roo-locales/individual-source.json';
 const embeddedBase = '../roo-individual/';
-const filename = /\/fonts\/roo-individual\/(painted-(?:common|jp|sc)-u[0-9a-f]{4,6}-[0-9a-f]{12}(?:-cap(?:128|256))?\.webp)$/;
+const filename = /\/fonts\/roo-individual\/(painted-(?:(?:common|jp|sc)-u[0-9a-f]{4,6}|loading-(?:de|ja|zh-hans|fr|es|pt-br))-[0-9a-f]{12}(?:-cap(?:128|256))?\.webp)$/;
 
 /** Serve the exact same native paintings from the checkout, a standalone build or the game's immutable repository revision. */
 export function individualFontAssets() {

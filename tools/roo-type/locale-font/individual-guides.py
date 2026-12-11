@@ -5,7 +5,7 @@ import unicodedata
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
-from guides import records
+from guides import ROOT, records
 
 SIZE = 1254
 OCCUPIED = 904
@@ -18,6 +18,11 @@ def main():
     args = parser.parse_args()
     folder = args.output / "guides"
     folder.mkdir(exist_ok=True, parents=True)
+    bonus = ROOT / "public/fonts/roo-bonus-v10.json"
+    original = json.loads(bonus.read_text())["glyphs"]["E"]
+    x, y, width, height = (original[key] for key in ("x", "y", "width", "height"))
+    with Image.open(bonus.with_suffix(".png")) as atlas:
+        atlas.crop((x, y, x + width, y + height)).save(args.output / "bonus-style.png")
     files = {"jp":"jp.otf","sc":"sc.otf","latin":"latin.ttf","symbols":"symbols.ttf","arrows":"arrows.otf"}
     fonts = {key: ImageFont.truetype(str(args.fonts / filename), 940) for key, filename in files.items()}
     coverage = {key: set(TTFont(args.fonts / filename).getBestCmap()) for key, filename in files.items()}

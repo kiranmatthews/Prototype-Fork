@@ -27,7 +27,9 @@ try{
  const expected=unzipSync(original),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
  const individualMetadata=await readFile(new URL('../public/fonts/roo-locales/individual.json',import.meta.url));
  expected['roo-locales/individual.json']=individualMetadata;
- for(const [file] of Object.values(JSON.parse(individualMetadata).glyphs))
+ const painted=JSON.parse(individualMetadata);
+ const nativeFiles=[...Object.values(painted.glyphs).map(entry=>entry[0]),...Object.values(painted.loadingWords??{}).map(word=>word.file)];
+ for(const file of nativeFiles)
   expected['roo-locales/'+file]=await readFile(new URL('../art/roo-locale-font/runtime/'+file,import.meta.url));
 
  await page.evaluate(()=>{window.__fontCanvasBefore=document.querySelector('canvas').toDataURL();});

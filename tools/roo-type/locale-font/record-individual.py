@@ -23,8 +23,8 @@ def main():
     if item["palette"] not in ("gold", "bonus") or item["lighting"] not in ("neutral", "left", "right"):
         raise ValueError("Unknown palette or lighting state")
     size = Image.open(args.source).size
-    if min(size) < 1254:
-        raise ValueError(f"Generated source {size} is below the original 1254-pixel master resolution")
+    if size[0] != size[1] or size[0] < 1254:
+        raise ValueError(f"Generated source {size} must match the square original masters at 1254 pixels or larger")
     if not re.fullmatch(r"[\w.-]+", args.source.name):
         raise ValueError("Invalid generated filename")
     out = ART / item["palette"] / item["lighting"] / f"{item['region']}-u{ord(char):04x}.png"
