@@ -16,7 +16,7 @@ const jak=bank('jak'),skate=bank('skate');
 const tests=[
   ...['direct-motion','double-jump','idle','locomotion','ledge-flip','ledge-traverse','precision-jumps','rubber-motion','ui-tuning']
     .map(name=>[`test-jak-${name}.mjs`,jak]),
-  ['test-jak-skid.mjs'],['test-jak-charge.mjs'],['test-skate-life.mjs'],
+  ['test-jak-skid.mjs'],['test-jak-charge.mjs'],['test-skate-life.mjs'],['test-boneman-motion.mjs'],
   ['test-playable-skate-motion.mjs',skate],
   ['test-jump-skate-integration.mjs',skate,jak],
   ['test-skate-equipment-ground.mjs',skate],

@@ -1203,7 +1203,9 @@ export class SkateAnimation {
       if(waistGrab&&this.spine&&this.waist){
         this.spineBefore??=this.spine.quaternion.clone();
         this.waistBefore??=this.waist.quaternion.clone();
-        const waistPitch=kiteIndy?.45:tweak?tweak.waistPitch:mute?1.40:endGrab?.30:1.82;
+        // Leave room for the bank and the vert-air pitch at full extension.
+        // The trailing hand still solves to the toe edge after the fold.
+        const waistPitch=kiteIndy?.45:tweak?tweak.waistPitch:mute?1.40:endGrab?.30:1.69;
         const ballWaist=mute?ST.waist:Math.min(waistPitch,ST.waist+Math.max(0,1-scale)*1.20);
         const indyBank=-.58-Math.max(0,1-scale)*1.25*ball;
         const hinge=this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(endGrab||tweak?waistPitch:waistPitch+(ballWaist-waistPitch)*ball,tweak?tweak.waistTwist*p.stance:0,endGrab?(parity*endDirection<0?1.185:1.38)*p.stance*parity*endDirection:(kiteIndy?-.32:tweak?tweak.waistBank:mute?.62:indyBank)*p.stance,'ZXY')));

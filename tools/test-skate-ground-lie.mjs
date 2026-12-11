@@ -16,15 +16,15 @@ const problems=[],check=(ok,message)=>{if(ok)return;if(process.env.SKATE_GROUND_
 const deg=radians=>radians*180/Math.PI;
 // One lane, ridden toward -Z: a long deck, 18 degrees down, a flat, 11 degrees up and a deck to finish on.
 // A second lane beside it is banked across the way he rides.
-const BANK=60,WIDE=40,course=park=>({id:park?'ground-lie-park':'ground-lie-street',name:'Ground lie',data:{v:1,name:'Ground lie',
+const BANK=60,WIDE=40,course=(park,runout=0)=>({id:park?'ground-lie-park':'ground-lie-street',name:'Ground lie',data:{v:1,name:'Ground lie',
   spawn:[0,20.02,100],killY:-40,...(park?{skatepark:true}:{}),components:[
     {t:'platform',p:[0,19.5,85],s:[WIDE,1,50],edgeGrinding:false},
     {t:'ramp',p:[0,0,30],len:60,rise:20,w:WIDE,yaw:180},
-    {t:'platform',p:[0,-.5,-20],s:[WIDE,1,40],edgeGrinding:false},
-    {t:'ramp',p:[0,0,-55],len:30,rise:6,w:WIDE,yaw:0},
-    {t:'platform',p:[0,5.5,-100],s:[WIDE,1,60],edgeGrinding:false},
+    {t:'platform',p:[0,-.5,-20-runout/2],s:[WIDE,1,40+runout],edgeGrinding:false},
+    {t:'ramp',p:[0,0,-55-runout],len:30,rise:6,w:WIDE,yaw:0},
+    {t:'platform',p:[0,5.5,-100-runout],s:[WIDE,1,60],edgeGrinding:false},
     {t:'ramp',p:[BANK,18.5,40],len:14,rise:3,w:260,yaw:90},
-    {t:'gate',p:[0,6,-126]},
+    {t:'gate',p:[0,6,-126-runout]},
   ]}});
 const mount=[[.4,{y:1}],[1.1,{y:1,jump:true}],[.9,{y:1}]];
 
@@ -40,13 +40,14 @@ await withSkateRuntime(async({server,Level,Player,THREE})=>{
   const turnOf=node=>{const q=new THREE.Quaternion();for(let n=node;n;n=n.parent)q.premultiply(n.quaternion);return q;};
   const deckSurface=(x,z)=>{const s=skateboardSettings.value,k=s.overallScale;return (s.boardToGroundDistance+evaluateSkateboardSurfaceHeight(s,x/k,z/k))*k;};
   const worlds=new Map();
-  const world=park=>{
-    if(!worlds.has(park)){const scene=new THREE.Scene(),level=new Level(scene,course(park));level.update(0);scene.updateMatrixWorld(true);worlds.set(park,{scene,level});}
-    return worlds.get(park);
+  const world=(park,runout)=>{
+    const key=`${park}:${runout}`;
+    if(!worlds.has(key)){const scene=new THREE.Scene(),level=new Level(scene,course(park,runout));level.update(0);scene.updateMatrixWorld(true);worlds.set(key,{scene,level});}
+    return worlds.get(key);
   };
   /** Ride `steps` after getting on. Returns one row per frame the authored ride had him on the ground. */
-  const play=(name,park,steps,{lane=0,stance=0,deckYaw=0}={})=>{
-    const {scene,level}=world(park),id=course(park).id;
+  const play=(name,park,steps,{lane=0,stance=0,deckYaw=0,runout=0}={})=>{
+    const {scene,level}=world(park,runout),id=course(park).id;
     const players=[new Player(scene),new Player(scene)],[p,control]=players;
     const runtimes=players.map(player=>{
       const rig=RigBinding.fromSculptRuntime(player.animationRig.root).definition;
@@ -142,7 +143,8 @@ await withSkateRuntime(async({server,Level,Player,THREE})=>{
     const name=`${park?'park':'street'}, carving`;
     // Half a swing one way, then whole swings each way: a weave about the line he started on.
     const weave=Array.from({length:23},(_,i)=>[i?.36:.18,{x:i%2?-1:1,...(park&&i<8?{y:1}:{})}]);
-    const frames=riding(play(name,park,weave)),rows=frames.filter(Boolean);
+    // Finish the weave on the flat. Launching off the uphill lip compares ragdoll impacts instead of carving.
+    const frames=riding(play(name,park,weave,{runout:65})),rows=frames.filter(Boolean);
     const leaning=rows.filter(row=>row.lean>6),sloped=leaning.filter(row=>row.slope>10),level=leaning.filter(row=>row.slope<.5);
     check(level.length>20,`${name}: only ${level.length} frames leaning on the flat`);
     check(sloped.length>20,`${name}: only ${sloped.length} frames leaning on the ramp`);

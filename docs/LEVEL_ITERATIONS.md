@@ -17868,3 +17868,11 @@ At 19:46 UTC on December 11, ten hours and 19 minutes after the font brief, the 
 At 32 and 48 pixels, the game renderer showed both dakuten strokes above the curved hook of ブ and kept the handakuten ring open on プ. The stopwatch retained a transparent dial in both palettes. Three earlier font pages were retired after all 109 of their entries had individual replacements. [Compare the sound-effects labels and kana at menu size](../art/roo-locale-font/individual/sound-and-kana-proof.png).
 
 In both play modes, 25 of the 26 distinct labels and values drawn by the image font on the Japanese Options screen used the original and individual artwork. The Simplified Chinese screen used those paintings for 19 of 26. Chrome verified all three display tiers, the glints, the original audio and six timed subtitles. The hosted-layout and self-contained Font Studio exports each contained 455 byte-verified members in a 302,031,073-byte ZIP. The hosted game build measured 989,715,392 bytes.
+
+## 2026-12-12 — Bone Man animation continuity
+
+Prompt to local playable took about 24 minutes. The stopped rider now settles onto one ride reference while the stand and pivot clips animate the body and board. The arm and leg solves use the rig’s joint rotations and preserve the standing shoe contact and relaxed fingers. Both speeds of pushing play the drive and return. The changes also cover the brake release, mount, landing, grab transition, Indy waist fold, jump ankle and hanging loop. The movement controller and source assets are unchanged.
+
+The new motion test samples 69 gameplay clips and plays the actual standing clips in both stances with either deck direction. At 60 Hz the largest measured change in a tracked standing joint was 0.92° or less, the elbows moved under 6 mm per frame and the pavement shoe stayed planted. Checked the rider from several angles at MAX in Flats & Pipes.
+
+The spin test passed 16 grab and flip entries, 14 rail catches and four specials. In the slope test, the carving lane now has 65 m more flat runout. Both riders previously bailed off the second ramp and the test compared their ragdoll impacts. The movement comparisons and the uphill runs are unchanged.

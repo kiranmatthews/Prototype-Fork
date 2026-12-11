@@ -3,9 +3,10 @@ import type {Player} from '../player';
 import type {PlayerAnimationOverlayContext} from '../animation/bridge';
 import {characterElasticityAmplitudes,ELASTIC_LENGTH_CONTROLS} from '../animation/elasticity';
 import {solveTwoBoneIk} from '../animation/ik';
+import {closeLoop} from '../animation/loopSeam';
 import {skateboardSettings} from '../skateboard/settings';
 import {evaluateSkateboardSurfaceHeight} from '../skateboard/model';
-import {SkateRetargeter, clipDuration, relativeRotation, type MotionData, type SourceClip} from './retarget';
+import {SkateRetargeter, clipDuration, relativeRotation, type MotionData, type SourceClip, type Transform} from './retarget';
 import {BoardScribbleSequence, MOUNT_CLEAR_DURATION, SCRIBBLE_DURATION, type BoardScribbleEffect} from './boardScribble';
 import {CONST,TUNING} from '../tuning';
 import {groundSpeedLimit} from '../softGround';
@@ -54,16 +55,29 @@ const GRAB_OWNER = 'grab / release';
  * body is eased in and out over a quarter of a second, most of the flip; its
  * deck is never eased (see blendTrick).
  *
- * A grab is the controller's whole by the time its hand is on the deck, which
- * is its own reach. That reach is fastest half-way (0.22 m a step at his
- * head), where an ease in and out is steepest too: the two together moved his
- * head 0.19 m in a step. A little slow to begin and then nearly straight, it
- * is 0.16. */
+ * The grab must reach the controller's exact pose at hand contact. Start
+ * gently out of the ollie, then take up most of the difference before the
+ * controller's final waist fold. A linear finish doubles up that last turn. */
 const FLIP_HANDOVER = {seconds: .25, arrived: smooth};
 const TRICK_HANDOVER: Readonly<Record<string, {seconds: number; arrived: (share: number) => number}>> = {
   [SPIN_OWNER]: FLIP_HANDOVER, [DECK_TRICK_OWNER]: FLIP_HANDOVER,
-  [GRAB_OWNER]: {seconds: CONST.grabTransition, arrived: share => share**1.25}};
+  [GRAB_OWNER]: {seconds: CONST.grabTransition, arrived: share => 1-(1-share**1.3)**1.5}};
 const rideNames = {Relaxed:'R_IDLE_RIDE_N_0_CYC', Loose:'R_IDLE_RIDE_LOOSE_0_CYC', Aggressive:'R_IDLE_RIDE_AGGR_0_CYC'};
+
+// Prepare only the repeating ride/charge clips. The source is shared with
+// other riders and the editor. One-shot tricks and impact keys stay intact.
+function ridingLoop(clip:SourceClip):SourceClip {
+  const frames=clip.frames.slice();
+  closeLoop(frames.length-1,3,i=>frames[i],(i,v)=>{frames[i]=v;},(a,b,t)=>a.map((v,i):Transform=>{
+    const w=b[i],q=new THREE.Quaternion().fromArray(v,3).normalize()
+      .slerp(new THREE.Quaternion().fromArray(w,3).normalize(),t).normalize();
+    return [THREE.MathUtils.lerp(v[0],w[0],t),THREE.MathUtils.lerp(v[1],w[1],t),
+      THREE.MathUtils.lerp(v[2],w[2],t),q.x,q.y,q.z,q.w];
+  }));
+  return {...clip,frames};
+}
+
+const LAND_BLEND_SECONDS=.115;
 /** Riding is never a held pose. The source's own ride loops barely move, and
  * its charge was one frame held still, so the rider stands on a few springs:
  * how far down he is, which way he leans, and what the road last did to him.
@@ -123,12 +137,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI);
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const yawOf = (q: THREE.Quaternion) => {const forward=new THREE.Vector3(0,0,1).applyQuaternion(q);return Math.atan2(forward.x,forward.z);};
-/** A node's turn in the world, through its own joints. */
-const worldTurn = (node: THREE.Object3D | null): THREE.Quaternion => {
-  const turn = new THREE.Quaternion();
-  for (let joint = node; joint; joint = joint.parent) turn.premultiply(joint.quaternion);
-  return turn.normalize();
-};
+const worldTurn = (node: THREE.Object3D | null) => relativeRotation(node);
 
 /** Shared source-motion presentation. It observes native gameplay; it never
  * writes position, speed, grounded, input, charge, or a controller state. */
@@ -221,6 +230,7 @@ export class PlayableSkateMotion {
    * so PlayableSkateMotion stays cleanly in Ride Idle underneath instead of starting
    * a conflicting push-enter cycle on top of Jump on Board or Slow Stop. */
   holdRidePose?: () => boolean;
+  private footworkBlend = 0;
   /** True while park stop/step-on footwork owns the push and rest stance. */
   groundPoseOwnsPush?: () => boolean;
   /** Optional grounded Stand Idle -> put-away handler so stopped dismounts flow out of Stand Idle
@@ -246,8 +256,8 @@ export class PlayableSkateMotion {
     // The library leads with the opposite foot to Bone Man's regular (-1)
     // stance. Mirror the source, including prop/hand contacts,
     // so ice, fakie and native tricks keep the same anatomical lead foot.
-    this.regularRetarget = new SkateRetargeter(rig, data, leg, {mirror:true});
-    this.fakieRetarget = new SkateRetargeter(rig, data, leg);
+    this.regularRetarget = new SkateRetargeter(rig, data, leg, {mirror:true,preserveFingers:true});
+    this.fakieRetarget = new SkateRetargeter(rig, data, leg, {preserveFingers:true});
     this.body = rig.root;
     this.bodyScale = this.body.scale.clone();
     this.boardScale = this.retarget.board.scale.clone();
@@ -260,7 +270,15 @@ export class PlayableSkateMotion {
     this.carried=held.every(([parent,child])=>parent.parent===this.body&&child.parent===parent)
       ?held.map(([parent,child])=>[this.nodes.indexOf(parent),this.nodes.indexOf(child)] as const):[];
     this.rerooted=[this.body,...this.carried.map(([,child])=>this.nodes[child])];
-    this.clips = new Map(data.clips.map(c => [c.name, c]));
+    this.clips = new Map(data.clips.map(c => [c.name, /^R_(IDLE_|ANTIC_OLLIE_)/.test(c.name)?ridingLoop(c):c]));
+    // The kick is split at ground contact. CYC1 drives the foot back and
+    // CYC2 recovers it. Repeating only the latter skipped up to 88 degrees
+    // of arm swing and the entire leg drive on every push.
+    for(const speed of ['LSP','HSP']){
+      const name=`R_PUSH${speed}_HSTR_N_0_CYC`;
+      const drive=this.clips.get(name+'1'),returning=this.clips.get(name+'2');
+      if(drive && returning)this.clips.set(drive.name,{...drive,frames:[...drive.frames,...returning.frames.slice(1)]});
+    }
     this.opacity(1);
     player.exitAnimationPreview();
     this.setActive(true);
@@ -481,6 +499,7 @@ export class PlayableSkateMotion {
     this.mountPreparation=this.mountStart=0;this.preparedMount='';
     this.speedRecoveryPush=false;
     this.sourceStance=DEFAULT_SKATE_STANCE;
+    this.footworkBlend=0;
     this.dismountRunBlend=0;
     Object.assign(this.life,{down:0,downSpeed:0,lean:0,leanSpeed:0,bump:0,bumpSpeed:0,height:Number.NaN,climb:0,held:0,kicked:0,pumping:0});
     this.roadKnown=false;
@@ -506,7 +525,7 @@ export class PlayableSkateMotion {
     // Continue the outgoing velocity briefly instead of holding a still pose.
     // Its travel decays to a finite limit as the new clip takes over. Source
     // clocks, contacts, dimensions, and the native controller keep their timing.
-    const tau=(this.phase==='land'?.07:.18)*.25;
+    const tau=(this.phase==='land'?LAND_BLEND_SECONDS:.18)*.25;
     const travel=tau*(1-Math.exp(-this.transitionAge/tau))/this.transitionDt;
     const weight=smooth(this.fade), delta=new THREE.Quaternion(),q=new THREE.Quaternion();
     this.nodes.forEach((n,i)=>{
@@ -688,6 +707,11 @@ export class PlayableSkateMotion {
    * with both feet on the deck, which is what the contact fit reads. */
   private sampleRide(): Record<string, number> {
     const rt=this.retarget,life=this.life,options={travel:false,rest:false};
+    // The park clips are deltas from a single upright Ride Idle. Settle onto
+    // that reference while they take over. Keep advancing the springs and the
+    // source clock so releasing the tail returns to a live ride.
+    const reference=()=>rt.apply(this.clips.get(rideNames.Relaxed)!,0,options);
+    if(this.footworkBlend>=1)return reference();
     const loop=(name:string,clock=this.idleClock)=>{const clip=this.clips.get(name)!;return rt.apply(clip,clock%clipDuration(clip),options);};
     const still=(name:string,frame:number)=>{const clip=this.clips.get(name)!;return rt.apply(clip,frame/clip.fps,options);};
     // The pose just sampled, `weight` of the way from `from`.
@@ -725,6 +749,10 @@ export class PlayableSkateMotion {
       if(life.pumping>.004){const from=this.capture();scalars=mix(from,scalars,still('R_PUMP_STR_CROUCH_0_N',pumpFrame),pumped*life.pumping);}
       scalars=mix(upright,uprightScalars,scalars,down*RIDE_LIFE.depth);
     }
+    if(this.footworkBlend>0){
+      const moving=this.capture();
+      scalars=mix(moving,scalars,reference(),smooth(this.footworkBlend));
+    }
     return scalars;
   }
   /** For the studies and checks: the rider's springs as they stand. */
@@ -752,6 +780,15 @@ export class PlayableSkateMotion {
   }
   private ride(): void {this.enter('ride', rideNames[this.style]);}
   private pushName(part: string): string {return `R_PUSH${this.pushFast?'HSP':'LSP'}_HSTR_N_0_${part}`;}
+  private continuePush():void {
+    const remaining=this.time-clipDuration(this.clip!);
+    this.enter('push',this.pushName('CYC1'));
+    // INTO, drive and return already meet. Starting an inertial transition
+    // here would extrapolate a planted shoe down through the pavement.
+    this.time=remaining%clipDuration(this.clip!);
+    this.fromPose=this.fromPreviousPose=null;
+    this.fade=1;
+  }
   private get preparingMount(): boolean {
     const p=this.p,input=p.rawInput;
     return this.enabled&&p.grounded&&!p.freeSkate&&!p.boardMountBlocked&&p.charging
@@ -834,6 +871,9 @@ export class PlayableSkateMotion {
     // cycle below cruising speed, including a neutral/sideways stick. Separate
     // enter/exit thresholds prevent a low-speed boundary from chattering.
     const parkFootworkOwnsPush = Boolean(this.enabled && mounted && p.grounded && this.groundPoseOwnsPush?.());
+    const parkHeld = Boolean(this.holdRidePose?.()) || parkFootworkOwnsPush;
+    this.footworkBlend = this.enabled && mounted && p.grounded
+      ? THREE.MathUtils.clamp(this.footworkBlend + (parkHeld ? 1 : -1)*dt/.22,0,1) : 0;
     const recoverySpeed=Math.max(0,Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed,groundSpeedLimit(p.groundHit)));
     const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&input.jumpHeld
       &&!input.jumpCancelled&&!input.grabHeld;
@@ -981,7 +1021,7 @@ export class PlayableSkateMotion {
     const landed = p.grounded && !this.wasGrounded;
     this.wasMounted = mounted; this.wasGrounded = p.grounded;
     this.idleClock += dt; this.time += dt;
-    this.fade = Math.min(1, this.fade + dt / (this.phase === 'land' ? .07 : .18));
+    this.fade = Math.min(1, this.fade + dt / (this.phase === 'land' ? LAND_BLEND_SECONDS : .18));
     this.advanceLife(dt, wanted && mounted && (this.phase === 'ride' || this.phase === 'charge'), wanted && this.phase === 'charge');
 
     if (!wanted) {
@@ -1019,7 +1059,6 @@ export class PlayableSkateMotion {
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
       if (!input.jumpHeld) this.mountHold = false;
-      const parkHeld = Boolean(this.holdRidePose?.()) || parkFootworkOwnsPush;
       const charge = !parkFootworkOwnsPush && input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
       const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
@@ -1038,10 +1077,9 @@ export class PlayableSkateMotion {
         this.pushFast = Math.abs(p.speed) > 10; this.enter('push-enter',this.pushName('INTO'));
       } else if (!pushing && (this.phase === 'push' || this.phase === 'push-enter')) {
         this.enter('push-recover','R_PUSH_H_N_OUT_MIDFRONT');
-      } else if (this.phase === 'push-enter' && this.time >= clipDuration(this.clip!)) this.enter('push',this.pushName('CYC2'));
+      } else if (this.phase === 'push-enter' && this.time >= clipDuration(this.clip!)) this.continuePush();
       else if (this.phase === 'push' && this.time >= clipDuration(this.clip!)) {
-        // Cycle2 is a graph leaf, not a closed loop: blend across its seam.
-        if (pushing && pushSpeedAllowed) this.enter('push',this.pushName('CYC2'));
+        if (pushing && pushSpeedAllowed) this.continuePush();
         else this.enter('push-recover','R_PUSH_H_N_OUT_MIDFRONT');
       } else if (this.phase === 'push-recover' && this.time >= clipDuration(this.clip!)) this.ride();
       else if (this.phase === 'ride' && this.sourceName !== rideNames[this.style]) this.ride();
@@ -1267,6 +1305,20 @@ export class PlayableSkateMotion {
     }
   }
 
+  /** A nearly straight leg has no reliable knee pole. During mounting
+   * use its anatomical forward direction to steady the bend, including
+   * the second solve when the board has to clear the pavement. */
+  private contactPole(root:THREE.Object3D,mid:THREE.Object3D,end:THREE.Object3D):THREE.Vector3 {
+    const pole=mid.getWorldPosition(new THREE.Vector3());
+    if(this.phase!=='mount')return pole;
+    const hip=root.getWorldPosition(new THREE.Vector3());
+    const chord=end.getWorldPosition(new THREE.Vector3()).sub(hip).normalize();
+    const bend=pole.sub(hip).projectOnPlane(chord);
+    const forward=new THREE.Vector3(0,0,1).applyQuaternion(relativeRotation(root)).projectOnPlane(chord).normalize();
+    bend.addScaledVector(forward,Math.max(0,.09-bend.dot(forward)));
+    return bend.normalize().add(hip);
+  }
+
   private fitEquipmentGround(): void {
     this.boardGroundLift=0;
     const p=this.p;
@@ -1287,11 +1339,11 @@ export class PlayableSkateMotion {
       const root=rig.jointsById.get(`${arm?'shoulder':'hip'}${side}`)!.node;
       const mid=rig.jointsById.get(`${arm?'elbow':'knee'}${side}`)!.node;
       const end=rig.jointsById.get(`${arm?'wrist':'ankle'}${side}`)!.node;
-      const orientation=end.getWorldQuaternion(new THREE.Quaternion());
+      const orientation=relativeRotation(end,this.body);
       const target=end.getWorldPosition(new THREE.Vector3()).addScaledVector(this.boardLift,weight);
-      const pole=mid.getWorldPosition(new THREE.Vector3());
-      solveTwoBoneIk({root,mid,end,target,pole,accountForParentScale:true,tolerance:.001});
-      end.quaternion.copy(end.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(orientation);
+      const pole=arm?mid.getWorldPosition(new THREE.Vector3()):this.contactPole(root,mid,end);
+      solveTwoBoneIk({root,mid,end,target,pole,solveSpace:root.parent!,tolerance:.001});
+      end.quaternion.copy(relativeRotation(end.parent,this.body).invert()).multiply(orientation).normalize();
       end.updateWorldMatrix(false,true);
     };
     follow(nearest.side,true,grip);
@@ -1363,15 +1415,15 @@ export class PlayableSkateMotion {
     for(const c of supported) {
       const root=rig.jointsById.get(`hip${c.side}`)!.node, mid=rig.jointsById.get(`knee${c.side}`)!.node;
       const rootQ=root.quaternion.clone(),midQ=mid.quaternion.clone(),ankleQ=c.ankle.quaternion.clone();
-      const endQ=c.ankle.getWorldQuaternion(new THREE.Quaternion());
-      const pole=mid.getWorldPosition(new THREE.Vector3());
+      const endQ=relativeRotation(c.ankle,this.body);
+      const pole=this.contactPole(root,mid,c.ankle);
       for(let i=0;i<3;i++) {
-        c.ankle.quaternion.copy(c.ankle.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(endQ);
+        c.ankle.quaternion.copy(relativeRotation(c.ankle.parent,this.body).invert()).multiply(endQ).normalize();
         c.ankle.updateWorldMatrix(true,true);
         const target=c.target.clone().sub(c.socket.getWorldPosition(new THREE.Vector3())).add(c.ankle.getWorldPosition(new THREE.Vector3()));
-        solveTwoBoneIk({root,mid,end:c.ankle,target,pole,accountForParentScale:true,tolerance:.001});
+        solveTwoBoneIk({root,mid,end:c.ankle,target,pole,solveSpace:root.parent!,tolerance:.001});
       }
-      c.ankle.quaternion.copy(c.ankle.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(endQ);
+      c.ankle.quaternion.copy(relativeRotation(c.ankle.parent,this.body).invert()).multiply(endQ).normalize();
       root.quaternion.slerp(rootQ,1-c.weight);mid.quaternion.slerp(midQ,1-c.weight);c.ankle.quaternion.slerp(ankleQ,1-c.weight);
     }
   }

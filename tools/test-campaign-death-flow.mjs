@@ -85,6 +85,7 @@ function installHeadlessDom() {
     },
   };
   globalThis.document = {
+    documentElement: { ...makeElement("html"), hasAttribute: () => false },
     body: makeElement("body"),
     fonts: null,
     createElement(tag) {

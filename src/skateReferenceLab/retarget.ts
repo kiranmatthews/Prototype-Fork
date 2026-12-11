@@ -77,7 +77,9 @@ export function sampleMotion(clip: SourceClip, time: number, output: Transform[]
   }
 }
 
-export function relativeRotation(node: THREE.Object3D | null, root: THREE.Object3D): THREE.Quaternion {
+/** Compose through the actual joints. Decomposing a rotated, non-uniformly
+ * scaled character matrix gives a sheared basis and can jump between rotations. */
+export function relativeRotation(node: THREE.Object3D | null, root: THREE.Object3D | null = null): THREE.Quaternion {
   const rotation = new THREE.Quaternion();
   for (let joint = node; joint && joint !== root; joint = joint.parent) rotation.premultiply(joint.quaternion);
   return rotation.normalize();
@@ -99,11 +101,16 @@ export class SkateRetargeter {
   private readonly boardRestRotation: THREE.Quaternion;
   private readonly lengths: {id: string; a: number; b: number; rest: number}[];
   private readonly canonical: Map<string, THREE.Quaternion>;
+  private readonly resetJoints: readonly PlayerRigJoint[];
   readonly rootOffset = new THREE.Vector3();
 
   constructor(readonly rig: PlayerAnimationRig, data: MotionData, targetLegLength: number,
-    options: {mirror?: boolean} = {}) {
+    options: {mirror?: boolean; preserveFingers?: boolean} = {}) {
     validateMotion(data);
+    // The source ends at the wrist. Keep the player's animated finger curl,
+    // opposition and authored hand keys through every sample of a blend.
+    this.resetJoints=options.preserveFingers
+      ? rig.joints.filter(j=>!/^(finger|thumb)/.test(j.id)) : rig.joints;
     this.mirrorIndices = options.mirror ? data.bones.map(b => data.bones.findIndex(other => other.name ===
       (b.name.startsWith('LEFT') ? b.name.replace('LEFT','RIGHT') : b.name.startsWith('RIGHT') ? b.name.replace('RIGHT','LEFT') : b.name))) : null;
     if (this.mirrorIndices?.some(index => index < 0)) throw new Error('Missing mirrored source joint.');
@@ -149,7 +156,7 @@ export class SkateRetargeter {
   }
 
   private reset(): void {
-    for (const joint of this.rig.joints) {
+    for (const joint of this.resetJoints) {
       joint.node.position.fromArray(joint.rest.position);
       joint.node.quaternion.fromArray(joint.rest.quaternion);
       joint.node.scale.fromArray(joint.rest.scale);

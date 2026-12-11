@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type {Player} from '../player';
 import {CONST} from '../tuning';
 import {solveTwoBoneIk} from '../animation/ik';
+import {closeLoop} from '../animation/loopSeam';
+import type {PlayableSkateMotion} from '../skateReferenceLab/playableMotion';
 import {relativeRotation} from '../skateReferenceLab/retarget';
 import {boardGroundClearance} from '../skateReferenceLab/boardGrounding';
 import {skateboardSettings} from '../skateboard/settings';
@@ -59,6 +61,20 @@ const PIVOT_TWIST_DEG = 25;   // Shopify pivotTwist cap
 const INTERRUPT_FADE = .20;   // smooth exit if player interrupts Brake Frontside / Step Off early
 const ENTRY_FADE = .20;       // smooth entry ramp when starting from Ride Idle
 const STEP_OFF_TILT_THRESHOLD = .25;
+
+// Only the private stand actions loop. The GLB ends with a short corrective
+// key, particularly visible on the nose and the leg resting on the tail.
+function standingTrack(source:THREE.KeyframeTrack):THREE.KeyframeTrack {
+  const track=source.clone(),last=track.times.length-1;
+  if(track instanceof THREE.QuaternionKeyframeTrack){
+    closeLoop(last,3,i=>new THREE.Quaternion().fromArray(track.values,4*i).normalize(),
+      (i,q)=>q.toArray(track.values,4*i),(a,b,t)=>a.clone().slerp(b,t).normalize());
+  }else if(track instanceof THREE.VectorKeyframeTrack){
+    closeLoop(last,3,i=>new THREE.Vector3().fromArray(track.values,3*i),
+      (i,p)=>p.toArray(track.values,3*i),(a,b,t)=>a.clone().lerp(b,t));
+  }
+  return track;
+}
 
 /** Sample Shopify's already-loaded clips on a private skeleton copy so the stock
  * rider and its mixer stay completely independent while transferring the full
@@ -133,7 +149,8 @@ class StockFootwork {
 
     for(const name of Object.keys(clips) as StopClip[]){
       const source=stock.clips.find(c=>c.name===name)!;
-      const tracks=source.tracks.filter(track=>this.nodes.has(track.name.split('.')[0]));
+      const tracks=source.tracks.filter(track=>this.nodes.has(track.name.split('.')[0]))
+        .map(track=>name.startsWith('Stand')?standingTrack(track):track);
       const action=this.mixer.clipAction(new THREE.AnimationClip(name,source.duration,tracks));
       if(!name.startsWith('Stand')){action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;}
       this.actions.set(name,action);
@@ -171,7 +188,7 @@ class StockFootwork {
   }
   private enter(name:StopClip,fade:number,freezePrev=false):void {
     if(this.current===name)return;
-    if(this.wallkickAction?.isRunning())this.wallkickAction.stop();
+    this.wallkickAction?.stop();
     const prev=this.action;
     const next=this.actions.get(name)!;
     next.paused=false;
@@ -247,15 +264,15 @@ class StockFootwork {
         this.brakeReleasing=false;
         this.action!.setEffectiveTimeScale(clips['Slow Stop']);
         const dur=this.action!.getClip().duration;
-        if(this.action!.time>BRAKE_HOLD_END*dur){
-          this.action!.time=Math.max(BRAKE_HOLD_START*dur,dur-this.action!.time);
-        }
         this.brakeHeld=this.action!.time>=BRAKE_HOLD_START*dur;
         if(this.brakeHeld)this.brakeHoldSpeed=Math.max(speedPark,BRAKE_MIN_SPEED+.1);
       }
       const action=this.action!, dur=action.getClip().duration;
       const holdStart=BRAKE_HOLD_START*dur, holdEnd=BRAKE_HOLD_END*dur;
-      const nextT=action.time+dt*action.getEffectiveTimeScale();
+      // A paused mixer reports a time scale of zero. Scrub on the simulation
+      // clock so the hold follows the wheels and never seeks on release.
+      const stride=Math.max(0,dt)*clips['Slow Stop'];
+      const nextT=action.time+stride;
       if(!this.brakeHeld && nextT>=holdStart){
         this.brakeHeld=true;
         this.brakeHoldSpeed=Math.max(speedPark,BRAKE_MIN_SPEED+.1);
@@ -263,7 +280,7 @@ class StockFootwork {
       if(this.brakeHeld){
         const span=this.brakeHoldSpeed-BRAKE_MIN_SPEED;
         const u=span>.001?THREE.MathUtils.clamp((this.brakeHoldSpeed-speedPark)/span,0,1):1;
-        const target=THREE.MathUtils.clamp(holdStart+u*(holdEnd-holdStart),action.time,Math.max(action.time,nextT));
+        const target=THREE.MathUtils.clamp(holdStart+u*(holdEnd-holdStart),action.time-stride,nextT);
         action.time=target;
         action.paused=true;
       }else{
@@ -275,9 +292,6 @@ class StockFootwork {
       this.brakeReleasing=true;
       action.paused=false;
       action.setEffectiveTimeScale(input.charge>.15 ? 2.4 : 1.3);
-      if(action.time>=BRAKE_HOLD_START*dur && action.time<BRAKE_HOLD_END*dur){
-        action.time=BRAKE_HOLD_END*dur;
-      }
       if(action.time>=dur-.01){this.reset();return 0;}
     }else if(this.current){
       // Smoothly fade out from current weight if player pushes off / charges mid Brake Frontside
@@ -338,8 +352,63 @@ function placeWorld(node:THREE.Object3D,world:THREE.Vector3):void {
   node.updateWorldMatrix(false,true);
 }
 function worldTurn(node:THREE.Object3D,axis:THREE.Vector3,radians:number):void {
-  const local=axis.clone().applyQuaternion(node.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const local=axis.clone().applyQuaternion(relativeRotation(node.parent).invert());
   node.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(local,radians));node.updateWorldMatrix(false,true);
+}
+
+/** Fade clearance at the edge of the body, including on slopes. A hard
+ * inside/outside test used to move a glove an entire palm width in one tick. */
+function clearTorso(target:THREE.Vector3, hip:THREE.Vector3, chest:THREE.Vector3, shoulder:THREE.Vector3,
+  out:THREE.Vector3, up:THREE.Vector3, forward:THREE.Vector3, wall:boolean):void {
+  const delta=target.clone().sub(hip.clone().lerp(chest,.5));
+  const depth=wall?.38:.30;
+  const band=smooth(target.clone().sub(hip).dot(up),-.32,-.14)
+    * (1-smooth(target.clone().sub(shoulder).dot(up),.12,.28))
+    * (1-smooth(Math.abs(delta.dot(forward)),depth-.10,depth+.10));
+  target.addScaledVector(out,Math.max(0,(wall?.32:.23)-delta.dot(out))*band);
+}
+
+/** Ease into extension in the same unscaled space as the two-bone solve.
+ * A hard reach clamp locks the joint, then opens it tens of degrees on
+ * the first frame back inside reach. Only use on free hands and swing feet. */
+function softenReach(root:THREE.Object3D,mid:THREE.Object3D,end:THREE.Object3D,
+  target:THREE.Vector3,weight:number,minimum=0):void {
+  if(weight<=0)return;
+  const space=root.parent!,origin=root.position;
+  const local=(joint:THREE.Object3D)=>space.worldToLocal(joint.getWorldPosition(new THREE.Vector3()));
+  const bend=local(mid),reach=origin.distanceTo(bend)+bend.distanceTo(local(end));
+  const delta=space.worldToLocal(target.clone()).sub(origin);
+  const length=delta.length();
+  if(length<1e-6 || reach<1e-6)return;
+  const ratio=length/reach;
+  const eased=ratio>.82 ? .82+.15*(1-Math.exp(-((ratio-.82)/.15))) : Math.max(minimum,ratio);
+  target.lerp(space.localToWorld(delta.multiplyScalar(eased/ratio).add(origin)),weight);
+}
+
+/** The source elbow and a relaxed anatomical bend define one continuous
+ * plane. Solve the complete gesture, then blend both joints, so even the
+ * first and last fractions of a stop use the incoming rider's elbow. */
+function poseArm(arm:{root:THREE.Object3D;mid:THREE.Object3D;end:THREE.Object3D},
+  shoulder:THREE.Vector3, target:THREE.Vector3, elbow:THREE.Vector3,
+  out:THREE.Vector3, facing:THREE.Vector3, up:THREE.Vector3, weight:number, wall=false):void {
+  const aim=target.clone().sub(shoulder);
+  const distance=aim.length();
+  if(distance<1e-6)return;
+  aim.divideScalar(distance);
+  softenReach(arm.root,arm.mid,arm.end,target,1,wall?.52:.44);
+  const relaxed=out.clone().multiplyScalar(.75).addScaledVector(facing,-.55).addScaledVector(up,-.25).projectOnPlane(aim);
+  elbow.addScaledVector(out,wall?.32:.28).addScaledVector(facing,wall?-.24:-.26).addScaledVector(up,-.18).projectOnPlane(aim);
+  const confidence=smooth(elbow.length(),.025,.16);
+  const high=smooth(elbow.normalize().dot(up),-.08,.32)*(1-smooth(aim.dot(up),0,.35));
+  if(relaxed.lengthSq()>1e-6)elbow.lerp(relaxed.normalize(),1-confidence*(1-high));
+  const pole=elbow.normalize().add(shoulder);
+  const initialUpper=arm.root.quaternion.clone(),initialLower=arm.mid.quaternion.clone();
+  solveTwoBoneIk({root:arm.root,mid:arm.mid,end:arm.end,target,pole,solveSpace:arm.root.parent!,tolerance:.001});
+  if(weight<1){
+    arm.root.quaternion.slerp(initialUpper,1-weight);
+    arm.mid.quaternion.slerp(initialLower,1-weight);
+    arm.root.updateWorldMatrix(false,true);
+  }
 }
 
 /** Distance from the animated socket to the lowest actual outsole vertex. */
@@ -382,6 +451,7 @@ export class ParkRiderPose {
   private heading = NaN;
   private yawRate = 0;
   private lean = 0;
+  private soleFit = 0;
   private pivotShare = 0;
   private front:Side = 'Left';
   private readonly support = new THREE.Plane();
@@ -446,6 +516,21 @@ export class ParkRiderPose {
     }));
   }
 
+  /** One set of hooks for the game and the embedded park rider. */
+  install(skate:PlayableSkateMotion):void {
+    skate.groundPose=(dt,riding,phase)=>this.update(dt,riding,phase);
+    skate.groundCarve=()=>this.carveLean;
+    skate.wallPlantPose=dt=>this.updateWallPlant(dt);
+    skate.holdRidePose=()=>this.ownsRidePose;
+    skate.groundPoseOwnsPush=()=>this.ownsPush;
+    skate.standDismount={
+      canBegin:()=>this.canStandDismount(),
+      begin:()=>this.beginStandDismount(),
+      cancel:()=>this.cancelStandDismount(),
+      step:dt=>this.stepStandDismount(dt),
+    };
+  }
+
   /** True while park footwork owns rest, step-on push, or its release back to ride. */
   get ownsPush():boolean {
     const input=this.player.parkRidePose;
@@ -459,6 +544,7 @@ export class ParkRiderPose {
 
   reset():void {
     this.heading=NaN;this.yawRate=this.lean=this.pivotShare=0;this.footwork.reset();
+    this.soleFit=0;
     this.brakeShare=this.brakeClock=this.chatterClock=0;
     this.standSnapshot=null;this.lastStopWeight=0;this.lastStopClip=null;
     this.wallPlantWeight=0;this.wallPlantTime=0;this.wallPlantPushOut=0;
@@ -503,6 +589,7 @@ export class ParkRiderPose {
 
   update(dt:number,riding:boolean,phase:string):void {
     if(!riding){
+      this.soleFit=0;
       if(Number.isFinite(this.heading)){this.heading=NaN;this.yawRate=this.lean=this.pivotShare=0;this.footwork.reset();}
       this.brakeShare=this.brakeClock=this.chatterClock=0;
       if(!this.dismountActive){this.lastStopWeight=0;this.lastStopClip=null;}
@@ -557,6 +644,8 @@ export class ParkRiderPose {
 
     const forward=input.forward.clone().projectOnPlane(up).normalize();
     const loaded=phase==='ride' || phase==='charge';
+    this.soleFit=THREE.MathUtils.clamp(this.soleFit+(loaded?1:-1)*dt/.13,0,1);
+    const fit=smooth(this.soleFit,0,1);
     const rolling=loaded || phase.startsWith('push');
     const mirrored=this.front==='Right';
     const heelside=mirrored ? this.lean<0 : this.lean>0;
@@ -575,14 +664,14 @@ export class ParkRiderPose {
       const basisInvCap=basisQCap.clone().invert();
       p.animationRig.root.updateWorldMatrix(true,true);
       this.rideRefByFront[this.front]={
-        axialInBasis:this.axialJoints.map(j=>basisInvCap.clone().multiply(j.node.getWorldQuaternion(new THREE.Quaternion())).normalize()),
-        wristInBasis:this.arms.map(a=>basisInvCap.clone().multiply(a.end.getWorldQuaternion(new THREE.Quaternion())).normalize()),
-        ankleInBasis:this.legs.map(l=>basisInvCap.clone().multiply(l.ankle.getWorldQuaternion(new THREE.Quaternion())).normalize()),
+        axialInBasis:this.axialJoints.map(j=>basisInvCap.clone().multiply(relativeRotation(j.node)).normalize()),
+        wristInBasis:this.arms.map(a=>basisInvCap.clone().multiply(relativeRotation(a.end)).normalize()),
+        ankleInBasis:this.legs.map(l=>basisInvCap.clone().multiply(relativeRotation(l.ankle)).normalize()),
         hipY:this.hips.getWorldPosition(new THREE.Vector3()).sub(p.pos).dot(up),
         boardY:this.board.getWorldPosition(new THREE.Vector3()).sub(p.pos).dot(up),
       };
     }
-    if(!stop && Math.abs(angle)<.0005 && crouch<.0005)return;
+    if(!stop && !fit && Math.abs(angle)<.0005 && crouch<.0005)return;
     const side=new THREE.Vector3().crossVectors(up,forward).normalize();
     const right=side.clone().negate(); // forward × up (right-handed basis Z)
     const stockSide=mirrored ? side.clone() : right.clone(); // toeside in Regular (-side) / Fakie (+side)
@@ -590,11 +679,8 @@ export class ParkRiderPose {
     rig.updateWorldMatrix(true,true);
 
     // Snapshot base Ride Idle world orientations BEFORE modifying axial joints.
-    const baseAxialQ=this.axialJoints.map(j=>j.node.getWorldQuaternion(new THREE.Quaternion()));
-    const baseArmState=this.arms.map(arm=>({
-      wristPos:arm.end.getWorldPosition(new THREE.Vector3()),
-      wristQ:arm.end.getWorldQuaternion(new THREE.Quaternion()),
-    }));
+    const baseAxialQ=this.axialJoints.map(j=>relativeRotation(j.node));
+    const wristTurns=this.arms.map(arm=>relativeRotation(arm.end));
     const leanTurn=new THREE.Quaternion().setFromAxisAngle(forward,-angle);
     const feet=this.legs.map(leg=>{
       const rootPos=leg.root.getWorldPosition(new THREE.Vector3());
@@ -610,7 +696,7 @@ export class ParkRiderPose {
         if(poleDir.dot(stockSide)<.35)poleDir.addScaledVector(stockSide,.35-poleDir.dot(stockSide));
         poleDir.normalize();
       }
-      return {...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
+      return {...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),swing:0,
         q:relativeRotation(leg.ankle,rig),poleDir};
     });
     const hip=this.hips.getWorldPosition(new THREE.Vector3());
@@ -623,10 +709,19 @@ export class ParkRiderPose {
     const idQ=new THREE.Quaternion();
 
     if(stop>0){
+      // Fade from the same fitted ride contacts used at zero weight. At
+      // step-on release a raw retarget socket may be below the sculpted deck.
+      if(loaded && fit && stop<1){
+        for(const foot of feet){
+          const local=board.worldToLocal(foot.target.clone());
+          const seated=deckAt(local.x,local.z).addScaledVector(up,soleOffset(foot.sole,foot.target,up));
+          foot.target.lerp(seated,fit);
+        }
+      }
       const basisMat=new THREE.Matrix4().makeBasis(forward,up,right);
       const basisQ=new THREE.Quaternion().setFromRotationMatrix(basisMat);
       const basisInv=basisQ.clone().invert();
-      const rigWorldQ=rig.getWorldQuaternion(new THREE.Quaternion());
+      const rigWorldQ=relativeRotation(rig);
       const rigWorldInv=rigWorldQ.clone().invert();
 
       const worldScale=board.getWorldScale(new THREE.Vector3());
@@ -662,7 +757,7 @@ export class ParkRiderPose {
         const deltaW=this.footwork.deltaWorld(j.stock,mirrored,basisQ,basisInv);
         const blended=idQ.clone().slerp(deltaW,stop);
         const wantW=blended.multiply(baseAxialQ[i]).normalize();
-        const parentW=j.node.parent!.getWorldQuaternion(new THREE.Quaternion());
+        const parentW=relativeRotation(j.node.parent);
         j.node.quaternion.copy(parentW.invert().multiply(wantW)).normalize();
         j.node.updateWorldMatrix(false,true);
       }
@@ -672,7 +767,7 @@ export class ParkRiderPose {
       if((jumpOnClip || this.footwork.current==='Stand Pivot') && stop>0){
         const chestNow=this.chest ?? this.spine;
         if(chestNow){
-          const cUpNow=new THREE.Vector3(0,1,0).applyQuaternion(chestNow.getWorldQuaternion(new THREE.Quaternion()));
+          const cUpNow=new THREE.Vector3(0,1,0).applyQuaternion(relativeRotation(chestNow));
           const fwdLean=Math.asin(THREE.MathUtils.clamp(cUpNow.dot(forward),-1,1));
           const maxLean=jumpOnClip ? THREE.MathUtils.degToRad(34) : THREE.MathUtils.degToRad(16);
           if(fwdLean>maxLean){
@@ -688,7 +783,7 @@ export class ParkRiderPose {
         const headNode=this.axialJoints.find(j=>j.id==='head')?.node;
         const neckNode=this.axialJoints.find(j=>j.id==='neck')?.node;
         if(headNode){
-          const hFwd=new THREE.Vector3(0,0,1).applyQuaternion(headNode.getWorldQuaternion(new THREE.Quaternion()));
+          const hFwd=new THREE.Vector3(0,0,1).applyQuaternion(relativeRotation(headNode));
           const downPitch=-Math.asin(THREE.MathUtils.clamp(hFwd.y,-1,1));
           const maxHeadDown=THREE.MathUtils.degToRad(26);
           if(downPitch>maxHeadDown){
@@ -737,48 +832,14 @@ export class ParkRiderPose {
 
         // Keep BoneMan's chunky skeleton hands clear of his vest/shorts centerline.
         const outAxis=shoulderW.clone().sub(chestCenter).projectOnPlane(up);
-        const chestFwdW=new THREE.Vector3(0,0,1).applyQuaternion((this.chest ?? this.hips).getWorldQuaternion(new THREE.Quaternion())).projectOnPlane(up);
+        const chestFwdW=new THREE.Vector3(0,0,1).applyQuaternion(relativeRotation(this.chest ?? this.hips)).projectOnPlane(up);
         if(chestFwdW.lengthSq()>1e-6)chestFwdW.normalize(); else chestFwdW.copy(forward);
-        if(outAxis.lengthSq()>1e-6){
-          outAxis.normalize();
-          const spineRef=hipCenter.clone().lerp(chestCenter,.5);
-          const relTorso=targetPos.clone().sub(spineRef);
-          const lateral=relTorso.dot(outAxis);
-          const inTorsoBand=targetPos.y>hipCenter.y-.22 && targetPos.y<shoulderW.y+.18;
-          const minLat=.23;
-          if(inTorsoBand && lateral<minLat && Math.abs(relTorso.dot(forward))<.30){
-            targetPos.addScaledVector(outAxis,minLat-lateral);
-          }
-        }
-
-        const desired=wristW.clone().lerp(targetPos,stop);
-        const fromShoulder=desired.clone().sub(shoulderW);
-        const dist=fromShoulder.length();
-        const minReach=boneReach*.44, maxReach=boneReach*.94;
-        if(dist>maxReach)desired.copy(shoulderW).addScaledVector(fromShoulder.normalize(),maxReach);
-        else if(dist<minReach && dist>1e-5)desired.copy(shoulderW).addScaledVector(fromShoulder.normalize(),minReach);
-        const aimDir=desired.clone().sub(shoulderW);
-        if(aimDir.lengthSq()>1e-6)aimDir.normalize(); else aimDir.copy(up).negate();
-        const poleVec=toWorldVec(relElbow);
-        if(outAxis.lengthSq()>1e-6)poleVec.addScaledVector(outAxis,.28);
-        poleVec.addScaledVector(chestFwdW,-.26).addScaledVector(up,-.18);
-        // Project pole perpendicular to shoulder->wrist; when the hand is at or below
-        // shoulder height, never allow the elbow to flip upward toward the jaw.
-        poleVec.addScaledVector(aimDir,-poleVec.dot(aimDir));
-        if(desired.y<shoulderW.y+.08 && (poleVec.lengthSq()<1e-5 || poleVec.clone().normalize().dot(up)>.15)){
-          poleVec.set(0,0,0);
-          if(outAxis.lengthSq()>1e-6)poleVec.addScaledVector(outAxis,.75);
-          poleVec.addScaledVector(chestFwdW,-.55).addScaledVector(up,-.25);
-          poleVec.addScaledVector(aimDir,-poleVec.dot(aimDir));
-        }
-        const pole=shoulderW.clone().add(poleVec.lengthSq()>1e-5 ? poleVec.normalize().multiplyScalar(.5) : outAxis.clone().multiplyScalar(.5));
-        solveTwoBoneIk({
-          root:arm.root,mid:arm.mid,end:arm.end,
-          target:desired,pole,accountForParentScale:true,tolerance:.001,
-        });
+        outAxis.normalize();
+        clearTorso(targetPos,hipCenter,chestCenter,shoulderW,outAxis,up,forward,false);
+        poseArm(arm,shoulderW,targetPos,toWorldVec(relElbow),outAxis,chestFwdW,up,stop);
         const handDelta=this.footwork.deltaWorld(sHand,mirrored,basisQ,basisInv);
-        const wantWristW=idQ.clone().slerp(handDelta,stop).multiply(baseArmState[i].wristQ).normalize();
-        const wristParentW=arm.end.parent!.getWorldQuaternion(new THREE.Quaternion());
+        const wantWristW=idQ.clone().slerp(handDelta,stop).multiply(wristTurns[i]).normalize();
+        const wristParentW=relativeRotation(arm.end.parent);
         arm.end.quaternion.copy(wristParentW.invert().multiply(wantWristW)).normalize();
         arm.end.updateWorldMatrix(false,true);
       }
@@ -786,7 +847,7 @@ export class ParkRiderPose {
       // 3. Both feet: exact Shopify ground/deck contact positions, authored knee poles,
       //    and exact 3D outsole contact (deckNormal on pitched board, up on pavement)
       //    measured in the final rotated ankle orientation.
-      const boardWorldQ=board.getWorldQuaternion(new THREE.Quaternion());
+      const boardWorldQ=relativeRotation(board);
       const deckNormal=new THREE.Vector3(0,1,0).applyQuaternion(boardWorldQ).normalize();
       const maxDeckZ=halfDeck*.84;
       const maxDeckX=settings.deckHalfWidth*scale*.76;
@@ -845,6 +906,7 @@ export class ParkRiderPose {
         // a mid-air foot an extra 30 cm sky-high!
         const liftH=Math.max(0,source.y-.147)*m;
         const airFade=smooth(source.y,.155,.24);
+        foot.swing=jumpOnClip?stop*(1-onDeck)*smooth(source.y,.147,.176):0;
         const effectiveSole=THREE.MathUtils.lerp(groundSole,Math.min(groundSole,.035*m),airFade);
         const groundHeight=Math.max(groundSole+.003*m,liftH+effectiveSole+.003*m);
         const groundFootPos=p.pos.clone().addScaledVector(forward,source.x*strideScale)
@@ -865,30 +927,38 @@ export class ParkRiderPose {
         if(clearance<.002*m){
           placeWorld(board,board.getWorldPosition(new THREE.Vector3()).addScaledVector(up,.002*m-clearance));
         }
-        deckNormal=new THREE.Vector3(0,1,0).applyQuaternion(board.getWorldQuaternion(new THREE.Quaternion())).normalize();
+        deckNormal=new THREE.Vector3(0,1,0).applyQuaternion(relativeRotation(board)).normalize();
         const rollW=new THREE.Quaternion().setFromAxisAngle(forward,-deckRoll);
-        const rigWorldQ=rig.getWorldQuaternion(new THREE.Quaternion());
+        const rigWorldQ=relativeRotation(rig);
         rollRigDelta=rigWorldQ.clone().invert().multiply(rollW).multiply(rigWorldQ).normalize();
       }
       for(let i=0;i<feet.length;i++){
         const foot=feet[i], local=footLocals[i];
         if(rollRigDelta)foot.q.premultiply(rollRigDelta).normalize();
         const target=deckAt(local.x,local.z).addScaledVector(deckNormal,soleOffset(foot.sole,foot.target,deckNormal));
-        foot.target.copy(target);
+        foot.target.lerp(target,fit);
       }
       placeWorld(this.hips,hip);worldTurn(this.hips,forward,-angle);
     }else{
       placeWorld(this.hips,hip);worldTurn(this.hips,forward,-angle);
+      for(const foot of feet)foot.target.addScaledVector(up,soleOffset(foot.sole,foot.target,up)*fit);
     }
 
     // Let his weight settle when a wide plant or deep carve would otherwise
     // leave a straight leg just short of its contact.
     let sink=0;
     for(const foot of feet){
+      // Use the intended sole orientation for the socket-to-ankle offset.
+      foot.ankle.quaternion.copy(relativeRotation(foot.ankle.parent,rig).invert()).multiply(foot.q).normalize();
+      foot.ankle.updateWorldMatrix(true,true);
       const upper=foot.root.getWorldPosition(new THREE.Vector3()),knee=foot.mid.getWorldPosition(new THREE.Vector3());
       const ankle=foot.ankle.getWorldPosition(new THREE.Vector3());
       const reach=(upper.distanceTo(knee)+knee.distanceTo(ankle))*.985;
-      const toHip=upper.clone().sub(ankle.add(foot.target).sub(foot.socket.getWorldPosition(new THREE.Vector3())));
+      const offset=foot.socket.getWorldPosition(new THREE.Vector3()).sub(ankle);
+      const ankleTarget=foot.target.clone().sub(offset);
+      softenReach(foot.root,foot.mid,foot.ankle,ankleTarget,foot.swing);
+      foot.target.copy(ankleTarget).add(offset);
+      const toHip=upper.clone().sub(ankleTarget);
       const distance=toHip.length();
       if(distance>reach)sink=Math.max(sink,(distance-reach)/Math.max(.5,toHip.dot(up)/distance));
     }
@@ -985,7 +1055,7 @@ export class ParkRiderPose {
 
     const rig=p.animationRig.root, board=this.board;
     rig.updateWorldMatrix(true,true);
-    const rigWorldQ=rig.getWorldQuaternion(new THREE.Quaternion());
+    const rigWorldQ=relativeRotation(rig);
     const rigWorldInv=rigWorldQ.clone().invert();
     const rigForward=new THREE.Vector3(0,0,-1).applyQuaternion(rigWorldQ).projectOnPlane(up);
     if(rigForward.lengthSq()>1e-6)rigForward.normalize(); else rigForward.copy(forward);
@@ -993,12 +1063,9 @@ export class ParkRiderPose {
 
     // Snapshot base OLLIE_LOW_A air pose before applying Wallkick.
     const baseBoardPos=board.getWorldPosition(new THREE.Vector3());
-    const baseBoardQ=board.getWorldQuaternion(new THREE.Quaternion());
-    const baseAxialQ=this.axialJoints.map(j=>j.node.getWorldQuaternion(new THREE.Quaternion()));
-    const baseArmState=this.arms.map(arm=>({
-      wristPos:arm.end.getWorldPosition(new THREE.Vector3()),
-      wristQ:arm.end.getWorldQuaternion(new THREE.Quaternion()),
-    }));
+    const baseBoardQ=relativeRotation(board);
+    const baseAxialQ=this.axialJoints.map(j=>relativeRotation(j.node));
+    const wristTurns=this.arms.map(arm=>relativeRotation(arm.end));
     const feet=this.legs.map(leg=>({...leg,target:leg.socket.getWorldPosition(new THREE.Vector3()),
       q:relativeRotation(leg.ankle,rig),pole:leg.mid.getWorldPosition(new THREE.Vector3())}));
     const baseHip=this.hips.getWorldPosition(new THREE.Vector3());
@@ -1042,7 +1109,7 @@ export class ParkRiderPose {
     const hip=baseHip.clone().lerp(wantHipPos,w);
 
     placeWorld(board,boardPos);
-    const boardParentW=board.parent!.getWorldQuaternion(new THREE.Quaternion());
+    const boardParentW=relativeRotation(board.parent);
     board.quaternion.copy(boardParentW.invert().multiply(finalBoardW)).normalize();
     board.updateWorldMatrix(true,false);
 
@@ -1082,7 +1149,7 @@ export class ParkRiderPose {
       }
       const wantW=deltaW.multiply(refW).normalize();
       const finalW=baseAxialQ[i].clone().slerp(wantW,w).normalize();
-      const parentW=j.node.parent!.getWorldQuaternion(new THREE.Quaternion());
+      const parentW=relativeRotation(j.node.parent);
       j.node.quaternion.copy(parentW.invert().multiply(finalW)).normalize();
       j.node.updateWorldMatrix(false,true);
     }
@@ -1107,7 +1174,7 @@ export class ParkRiderPose {
       const relHand=this.footwork.position(sHand).sub(stockSh).multiplyScalar(armScale);
       // Keep BoneMan's wider front arm cleanly out for balance instead of tucking his
       // oversized glove up against his chin during the mid-kick tuck (f=0.25..0.65).
-      if(isFront && relHand.x<.24*armScale)relHand.x=THREE.MathUtils.lerp(relHand.x,.28*armScale,.55);
+      if(isFront)relHand.x+=Math.max(0,.28*armScale-relHand.x)*.55;
       const relElbow=this.footwork.position(sMid).sub(stockSh).multiplyScalar(armScale);
       const targetPos=shoulderW.clone().add(toWorldVec(relHand));
 
@@ -1115,50 +1182,19 @@ export class ParkRiderPose {
       const handWallClear=this.wallPlane.distanceToPoint(targetPos);
       if(handWallClear<.14)targetPos.addScaledVector(wallOut,.14-handWallClear);
       const outAxis=shoulderW.clone().sub(chestCenter).projectOnPlane(up);
-      const chestFwdW=new THREE.Vector3(0,0,1).applyQuaternion((this.chest ?? this.hips).getWorldQuaternion(new THREE.Quaternion())).projectOnPlane(up);
+      const chestFwdW=new THREE.Vector3(0,0,1).applyQuaternion(relativeRotation(this.chest ?? this.hips)).projectOnPlane(up);
       if(chestFwdW.lengthSq()>1e-6)chestFwdW.normalize(); else chestFwdW.copy(forward);
-      if(outAxis.lengthSq()>1e-6){
-        outAxis.normalize();
-        const spineRef=hipCenter.clone().lerp(chestCenter,.5);
-        const relTorso=targetPos.clone().sub(spineRef);
-        const lateral=relTorso.dot(outAxis);
-        const inTorsoBand=targetPos.y>hipCenter.y-.22 && targetPos.y<shoulderW.y+.24;
-        if(inTorsoBand && lateral<.32 && Math.abs(relTorso.dot(forward))<.38){
-          targetPos.addScaledVector(outAxis,.32-lateral);
-        }
-      }
-      if(targetPos.y>shoulderW.y+.05)targetPos.y=shoulderW.y+.05;
-
-      const desired=baseArmState[i].wristPos.clone().lerp(targetPos,w);
-      const fromShoulder=desired.clone().sub(shoulderW);
-      const dist=fromShoulder.length();
-      const minReach=boneReach*.52, maxReach=boneReach*.94;
-      if(dist>maxReach)desired.copy(shoulderW).addScaledVector(fromShoulder.normalize(),maxReach);
-      else if(dist<minReach && dist>1e-5)desired.copy(shoulderW).addScaledVector(fromShoulder.normalize(),minReach);
-      const aimDir=desired.clone().sub(shoulderW);
-      if(aimDir.lengthSq()>1e-6)aimDir.normalize(); else aimDir.copy(up).negate();
-      const poleVec=toWorldVec(relElbow);
-      if(outAxis.lengthSq()>1e-6)poleVec.addScaledVector(outAxis,.32);
-      poleVec.addScaledVector(chestFwdW,-.24).addScaledVector(up,-.18);
-      poleVec.addScaledVector(aimDir,-poleVec.dot(aimDir));
-      if(desired.y<shoulderW.y+.08 && (poleVec.lengthSq()<1e-5 || poleVec.clone().normalize().dot(up)>.15)){
-        poleVec.set(0,0,0);
-        if(outAxis.lengthSq()>1e-6)poleVec.addScaledVector(outAxis,.75);
-        poleVec.addScaledVector(chestFwdW,-.55).addScaledVector(up,-.25);
-        poleVec.addScaledVector(aimDir,-poleVec.dot(aimDir));
-      }
-      const pole=shoulderW.clone().add(poleVec.lengthSq()>1e-5 ? poleVec.normalize().multiplyScalar(.5) : outAxis.clone().multiplyScalar(.5));
-      solveTwoBoneIk({
-        root:arm.root,mid:arm.mid,end:arm.end,
-        target:desired,pole,accountForParentScale:true,tolerance:.001,
-      });
+      outAxis.normalize();
+      clearTorso(targetPos,hipCenter,chestCenter,shoulderW,outAxis,up,forward,true);
+      targetPos.y=Math.min(targetPos.y,shoulderW.y+.05);
+      poseArm(arm,shoulderW,targetPos,toWorldVec(relElbow),outAxis,chestFwdW,up,w,true);
       const refWristW=rideRef
         ? basisQ.clone().multiply(rideRef.wristInBasis[i]).normalize()
-        : alignRigToFwd.clone().multiply(baseArmState[i].wristQ).normalize();
+        : alignRigToFwd.clone().multiply(wristTurns[i]).normalize();
       const handDelta=this.footwork.deltaWorld(sHand,mirrored,basisQ,basisInv);
       const wantWristW=handDelta.multiply(refWristW).normalize();
-      const finalWristW=baseArmState[i].wristQ.clone().slerp(wantWristW,w).normalize();
-      const wristParentW=arm.end.parent!.getWorldQuaternion(new THREE.Quaternion());
+      const finalWristW=wristTurns[i].clone().slerp(wantWristW,w).normalize();
+      const wristParentW=relativeRotation(arm.end.parent);
       arm.end.quaternion.copy(wristParentW.invert().multiply(finalWristW)).normalize();
       arm.end.updateWorldMatrix(false,true);
     }
@@ -1175,7 +1211,7 @@ export class ParkRiderPose {
     const widthScale=(settings.deckHalfWidth*scale)/.11;
     const deckAt=(x:number,z:number)=>board.localToWorld(new THREE.Vector3(x,
       (settings.boardToGroundDistance+evaluateSkateboardSurfaceHeight(settings,x/scale,z/scale))*scale,z));
-    const boardWorldQ=board.getWorldQuaternion(new THREE.Quaternion());
+    const boardWorldQ=relativeRotation(board);
     const deckNormal=new THREE.Vector3(0,1,0).applyQuaternion(boardWorldQ).normalize();
     const footOnDeckFlags: number[] = [];
 
@@ -1298,7 +1334,7 @@ export class ParkRiderPose {
       boardScale:board.scale.clone(),
       boardLocalQ:board.quaternion.clone(),
       boardPosRel:board.getWorldPosition(new THREE.Vector3()).sub(p.pos),
-      boardWorldQ:board.getWorldQuaternion(new THREE.Quaternion()),
+      boardWorldQ:relativeRotation(board),
       highSign,
       tailFootRel:tailLeg.socket.getWorldPosition(new THREE.Vector3()).sub(p.pos),
       groundFootRel:groundLeg.socket.getWorldPosition(new THREE.Vector3()).sub(p.pos),
@@ -1420,7 +1456,7 @@ export class ParkRiderPose {
     boardCenter.addScaledVector(toPickupSide,.04*pressT*(1-riseT));
     const deltaWorldQ=idQ.clone().slerp(popDeltaQ,pressT).slerp(catchDeltaQ,riseT);
 
-    const parentQ=board.parent!.getWorldQuaternion(new THREE.Quaternion());
+    const parentQ=relativeRotation(board.parent);
     const deltaLocalQ=parentQ.clone().invert().multiply(deltaWorldQ).multiply(parentQ);
     placeWorld(board,boardCenter);
     board.quaternion.copy(deltaLocalQ).multiply(snap.boardLocalQ).normalize();

@@ -1743,17 +1743,7 @@ let parkRiderPose:ParkRiderPose|null=null;
 function attachParkRiderPose(presentation:GameplayAnimationPresentation):void{
   loadParkRiderStock().then(stock=>{
     const skate=presentation.skate,pose=new ParkRiderPose(player,skate.retarget.board,stock);
-    skate.groundPose=(dt,riding,phase)=>pose.update(dt,riding,phase);
-    skate.groundCarve=()=>pose.carveLean;
-    skate.wallPlantPose=dt=>pose.updateWallPlant(dt);
-    skate.holdRidePose=()=>pose.ownsRidePose;
-    skate.groundPoseOwnsPush=()=>pose.ownsPush;
-    skate.standDismount={
-      canBegin:()=>pose.canStandDismount(),
-      begin:()=>pose.beginStandDismount(),
-      cancel:()=>pose.cancelStandDismount(),
-      step:dt=>pose.stepStandDismount(dt),
-    };
+    pose.install(skate);
     parkRiderPose=pose;
   }).catch(error=>console.warn('The standing board footwork could not be loaded.',error));
 }
