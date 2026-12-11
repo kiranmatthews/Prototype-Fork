@@ -74,9 +74,10 @@ crosses by itself, and BoneMan's board and body pitch smoothly into the landing
 surface from live trajectory projection. A neutral second release keeps the vert
 arc, and a third fresh release abandons the board. Automatic grabs are removed;
 user-initiated grabs remain available during airtime. On foot, push into a block,
-box or platform too high to step onto and he clambers up it (`player.box-clamber`
-for low/mid boxes up to 1.08 m, `player.vert-climb` for taller ledges up to
-1.9 m).
+box or platform too high to step onto and he clambers up it: in one long step
+of his run for a top up to about 0.9 m (`player.run`), with `player.box-clamber`
+from there to 1.12 m and with `player.vert-climb` for taller ledges up to
+1.9 m. A step under 0.53 m he runs up with no clamber.
 On a wallride, a quick Cross release gives the standard wallie. Holding Cross
 before release adds lift while carrying speed along the wall. Cross just before
 or after an airborne impact plants the board or kicks off on foot. Alternate
@@ -311,7 +312,9 @@ playback kept to the trail. Each picture asked for with `--shots` holds
 BoneMan's playback at that frame until it is taken. The `replay` case of
 `tools/test-shopify-browser.mjs` records a varied run on the Beach and saves it
 with F8. It loads the file with **Load replay** and requires playback to retrace
-every fixed step.
+every fixed step. The run is one he stays up through, its grab let go in time
+to land: playback of a take with a wipeout in it can part from the run, which
+is a fault outside this case.
 
 ## BoneMan integration
 
@@ -424,11 +427,10 @@ go, as the engine's own stick aiming an exit out of a side-on pipe does. With no
 behind the lip he flies out over it onto what lies beyond, as the engine's
 side-on carry does: a deck at the coping's height, or lower ground up to 6 m
 out and out of the sea. With nowhere to go the release is spent and he comes
-back down the wall (`src/shopifySkate/spineTransfer.ts`). In the last quarter
-second before a board
-landing a held grab is let go and a held spin released, so the engine's own
-release and its snap to the nearest half turn bring the board back under him
-(`src/shopifySkate/landingAssist.ts`). The parks have no fall bail on foot or on
+back down the wall (`src/shopifySkate/spineTransfer.ts`). A grab or a spin
+held into a board landing is a wipeout, as in the main game: the landing
+assist that let go of both in the last quarter second of an air was taken out
+on 9 December 2026 (`4fe4d6e8`). The parks have no fall bail on foot or on
 the board. A grind that runs out of speed up a rail slides back down it, riding
 backwards; flat rail keeps the engine's grind floor
 (`src/shopifySkate/grindSlideBack.ts`).
@@ -518,7 +520,12 @@ for an overhang, and he climbs once the walls hold him to it. The stick is
 read in the frame the walk itself reads it in. A jump, a charge, a landing
 jump asked for in the air, a slide and its end, a spin or a rail vault of his
 own near a box stays his own. Let go of the stick on the way up and he
-stops on the top; held on, he runs on (`src/shopifySkate/boxClamber.ts`). L2
+stops on the top; held on, he runs on (`src/shopifySkate/boxClamber.ts`).
+Since 9 December 2026 (`4fe4d6e8`) the clamber starts at 0.53 m and takes tops
+down to 0.42 m deep. A lower step is run up with no clamber, a riser up to
+0.56 m no longer stopping him on foot, and a top up to about 0.9 m is one long
+step in his run cycle; the clamber's own clip is kept for tops from there to
+1.12 m. L2
 brakes the board as Circle does, and steps him off at a stop; the engine's
 grab is held off in the step it brakes, so rolling off an edge or a seam with
 L2 and the stick held starts no grab.
@@ -684,9 +691,10 @@ that carries him past that end: he comes down on the flat beside it, levelled in
 his heading round just before he lands. The brake case tests analog and full L2 plus keyboard `I`,
 rolls on the plaza with L2 held (stopping smoothly while staying mounted on the board) vs Circle (dismounting),
 ollies and rolls off an edge with L2 and the stick held without starting any grab, and records/replays an L2 brake
-run deterministically through `ParkTakes`. The clamber case pushes into a lifeguard hut 0.52 m high, a pink grind
-box 0.46 m high, a pink grind box 0.87 m high and a platform 1.05 m high (all using `player.box-clamber`), plus a
-mall bench 1.26 m high and a ledge 1.77 m high (using `player.vert-climb`), letting go on the way up, holding on at
+run deterministically through `ParkTakes`. The clamber case runs up a pink grind box's 0.46 m step with no clamber,
+and pushes into a lifeguard hut 0.52 m high and a pink grind box 0.87 m high (one long step in his run,
+`player.run`), a platform 1.05 m high (`player.box-clamber`), and a
+mall bench 1.26 m high and a ledge 1.77 m high (`player.vert-climb`), letting go on the way up, holding on at
 one, and refusing a tall unbroken wall (>1.9 m). The landings case holds a grab and a spin
 into a vert landing and drops him 18 m on foot. The slideback case grinds him
 up the Beach crane boom until he stalls and slides back. The defaults case reads

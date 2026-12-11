@@ -32,16 +32,18 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** BoneMan clambers up blocks, boxes and platforms in Shopify's parks.
  *
- * A face standing 0.25 to 1.9 of his metres above his feet is too high to run
+ * A face standing 0.53 to 1.9 of his metres above his feet is too high to run
  * onto normally and too low for a hanging ledge grab. Pushing into it on foot
  * (or catching it during a short approach hop that will not clear the top)
  * smoothly clambers him onto the top:
- * - Low-to-waist boxes (0.25..1.05 m): dedicated snappy step-up / waist-brace
+ * - Low boxes (0.53 m to about 0.9 m, the wall run's `boxStep`): one long step
+ *   inside his run cycle (`player.run`), his arms swinging free.
+ * - Waist-high boxes (from there to 1.12 m): dedicated snappy step-up / waist-brace
  *   clamber (`player.box-clamber`) with planted feet and zero overhead arm wave.
- * - Waist-to-chest blocks/platforms (1.05..1.90 m): two-hand edge mantle
+ * - Waist-to-chest blocks/platforms (1.12..1.90 m): two-hand edge mantle
  *   (`player.vert-climb`) with hands planted on the real lip.
  *
- * Landing depth adapts dynamically to the real clear top (0.55..1.05 m), so
+ * Landing depth adapts dynamically to the real clear top (0.42..1.05 m), so
  * narrower skatepark boxes and benches work cleanly without pushing him into
  * steps or walls behind them. Letting go of the stick stops him cleanly on top;
  * holding it runs smoothly on across the top. */
