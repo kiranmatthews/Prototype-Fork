@@ -121,7 +121,7 @@ import {
   propTint,
 } from "./props";
 import { Halfpipe } from "./halfpipe";
-import type { ParkSurfaceIndex } from "./parkSurfaceIndex";
+import { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { legacyBoardRulesReplay } from "./boardRulesPolicy";
@@ -258,6 +258,8 @@ import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
+/** What the on-foot box clamber asks of a level's fixed surfaces. */
+export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
 
 export interface Crate {
   mesh: THREE.Mesh;
@@ -4568,6 +4570,28 @@ export class Level {
   boss: CrabChiefEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
   parkSurfaces?: ParkSurfaceIndex;
+  private standingSurfaces: { meshes: number; surfaces: ClamberSurfaces } | null = null;
+  /** The fixed surfaces the on-foot box clamber reads (shopifySkate/boxClamber.ts), so a box plays the same on
+   * every level: a Shopify park's own, or else this level's ground, boxes and walls that do not move, indexed
+   * when first asked for and again when the ground changes. */
+  get clamberSurfaces(): ClamberSurfaces {
+    if (this.parkSurfaces) return this.parkSurfaces;
+    if (this.standingSurfaces?.meshes !== this.groundMeshes.length) {
+      const still = this.groundMeshes.filter(mesh => mesh.userData.moverId === undefined && mesh.userData.bridgeBoard !== true &&
+        mesh.userData.slotStepId === undefined && mesh.userData.solidDynamic !== true);
+      for (const mesh of still) mesh.updateWorldMatrix(true, false);
+      const index = new ParkSurfaceIndex(still, true), clear = new THREE.Box3();
+      this.standingSurfaces = { meshes: this.groundMeshes.length, surfaces: {
+        nearby: (x, z, radius) => index.nearby(x, z, radius),
+        // (an invisible wall has no mesh: its box stands in the way all the same)
+        blocksBody: (body, supportY) => index.blocksBody(body, supportY) || this.walls.some(wall => {
+          clear.copy(body); clear.min.y = Math.max(body.min.y, supportY + .2);
+          return !clear.isEmpty() && wall.intersectsBox(clear);
+        }),
+      } };
+    }
+    return this.standingSurfaces.surfaces;
+  }
   /** A Shopify park's own copings and sea, read by the board rules that only such a park has (boardRideRules.ts). */
   parkRideSources?: ParkRideSources;
   /** Counts each park handed to the level after it was built: whoever read its surfaces before reads them again. */

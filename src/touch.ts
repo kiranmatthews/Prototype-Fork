@@ -147,6 +147,7 @@ export class TouchControls {
     this.buildLookSurface();
     this.buildPauseButton();
     this.installReleaseSafety();
+    this.installRemeasure();
     // iOS zoom killers: pinch (gesture*) and double-tap (dblclick) must never
     // scale the game. touch-action handles modern Safari; these catch the rest.
     const kill = (e: Event): void => e.preventDefault();
@@ -306,6 +307,28 @@ export class TouchControls {
       if (contact.pointer === id) this.nativeContacts.delete(identifier);
     }
     try { if (captured?.hasPointerCapture(id)) captured.releasePointerCapture(id); } catch { /* detached surface */ }
+  }
+
+  /** The controls are measured once and again after a resize event. A phone
+   * that is turned or unfolded moves them later than that: its safe areas
+   * arrive a style flush after the event, and a status rail that changes
+   * sides changes no size at all. So measure again whenever a finger lands,
+   * and whenever the controls or the safe areas change under a held one, as
+   * Shopify skate's BoneMan pad does (src/shopifySkate/touchPad.ts). */
+  private installRemeasure(): void {
+    const remeasure = (): void => { this.layoutDirty = true; };
+    for (const landing of ['pointerdown', 'touchstart'])
+      window.addEventListener(landing, remeasure, { capture: true, passive: true });
+    if (typeof ResizeObserver !== 'function') return;
+    // As wide and as tall as the safe areas are deep, each side weighted apart.
+    const safe = document.createElement('div'); safe.setAttribute('aria-hidden', 'true');
+    safe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+      'width:calc(1px + env(safe-area-inset-left,0px) + 2*env(safe-area-inset-right,0px));' +
+      'height:calc(1px + env(safe-area-inset-top,0px) + 2*env(safe-area-inset-bottom,0px))';
+    document.body.append(safe);
+    const moved = new ResizeObserver(remeasure);
+    moved.observe(safe);
+    for (const zone of document.querySelectorAll('.tc-zone')) moved.observe(zone);
   }
 
   private installReleaseSafety(): void {

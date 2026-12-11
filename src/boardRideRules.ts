@@ -43,11 +43,13 @@ const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]}>();
  * caught pathetically slowly up a sloped rail stalls and slides back down it
  * (any faster, the engine's grind floor carries him up, so rail lifts stay
  * lifts); a board air is lined up with its flight and its landing; an unspun
- * vert air comes round to ride out forwards; and a press in a board air
- * reaches for a wall from further out. A level built from a Shopify park
+ * vert air comes round to ride out forwards; a press in a board air reaches
+ * for a wall from further out; and on foot he clambers up a box too high to
+ * step onto and too low to hang from. A level built from a Shopify park
  * (`parkSurfaces`) adds what only its meshes can give: crossings and exits
- * over its copings, its freestanding rails as bars and the clamber onto its
- * boxes.
+ * over its copings (other levels cross by the engine's own spine transfer)
+ * and its freestanding rails, whose tube colliders become bars (other
+ * levels' rails carry no colliders, and are bars where authored so).
  *
  * A take recorded before these rules plays back without them: every method
  * the rules stand in front of is the engine's own again while the level has
@@ -158,13 +160,13 @@ export class BoardRideRules {
   /** With the brake held, right before the engine's step. `frame` is up on a walker's stick. */
   beforeEngine(input: Input, level: Level, frame: {x: number; z: number}): void {
     this.airTurn.beforeStep(input);
-    if (this.park) this.clamber.beforeStep(input, level, frame);
+    this.clamber.beforeStep(input, level, frame);
   }
 
   /** Right after the engine's step, before the brake is let go. */
   afterEngine(input: Input, frame: {x: number; z: number}): void {
     this.airTurn.afterStep();
-    if (this.park) this.clamber.afterStep(input, frame);
+    this.clamber.afterStep(input, frame);
   }
 
   /** After the brake is let go. Safe to call when `begin` never ran. */

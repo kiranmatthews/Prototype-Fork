@@ -55,7 +55,7 @@
     "check:rail-air": "node tools/test-rail-air-transfer.mjs",
     "check:rail-bars": "node tools/test-rail-bars.mjs",
     "check:board-ledge": "node tools/test-board-ledge.mjs",
-    "check:board-rules": "node tools/test-board-rules.mjs",
+    "check:board-rules": "node tools/test-board-rules.mjs && node tools/test-box-clamber-anywhere.mjs && node tools/test-trick-direction-latch.mjs",
     "check:shopify-beach": "node tools/test-shopify-beach.mjs",
     "check:shopify-toon": "node tools/test-shopify-toon.mjs",
     "check:cloth-wind": "node tools/test-cloth-wind.mjs",

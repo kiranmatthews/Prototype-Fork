@@ -23,7 +23,10 @@ export class ParkSurfaceIndex {
   private dir=new Vector3();
   private down=new Vector3(0,-1,0);
   private slope=new Vector3();
-  constructor(meshes:Mesh[]){
+  private meshBox=new Box3();
+  /** `exhaustive`: a mesh without a bounds tree (a level's own boxes and walls, a dozen triangles each)
+   * is tested triangle by triangle in `blocksBody`, where a park's would be passed over. */
+  constructor(meshes:Mesh[],private readonly exhaustive=false){
     for(const mesh of meshes)this.place(mesh);
   }
   /** Ground of the level's own that stands in the park (the pad he leaves by): found like any of the park's. */
@@ -60,7 +63,8 @@ export class ParkSurfaceIndex {
     if(this.clearance.isEmpty())return false;
     const x=(body.min.x+body.max.x)/2,z=(body.min.z+body.max.z)/2;
     for(const mesh of this.nearby(x,z)){
-      const tree=mesh.geometry.boundsTree;if(!tree)continue;
+      const tree=mesh.geometry.boundsTree;
+      if(!tree){if(this.exhaustive&&this.trianglesBlock(mesh))return true;continue;}
       this.localBox.copy(this.clearance).applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
       if(tree.shapecast({
         intersectsBounds:b=>b.intersectsBox(this.localBox),
@@ -70,6 +74,22 @@ export class ParkSurfaceIndex {
           return this.clearance.intersectsTriangle(tri);
         }
       }))return true;
+    }
+    return false;
+  }
+
+  private trianglesBlock(mesh:Mesh):boolean{
+    const geometry=mesh.geometry,position=geometry.getAttribute('position');
+    if(!position)return false;
+    if(!geometry.boundingBox)geometry.computeBoundingBox();
+    if(!this.meshBox.copy(geometry.boundingBox!).applyMatrix4(mesh.matrixWorld).intersectsBox(this.clearance))return false;
+    const index=geometry.index,count=index?index.count:position.count,tri=this.triangle;
+    for(let i=0;i+2<count;i+=3){
+      const a=index?index.getX(i):i,b=index?index.getX(i+1):i+1,c=index?index.getX(i+2):i+2;
+      tri.a.fromBufferAttribute(position,a).applyMatrix4(mesh.matrixWorld);
+      tri.b.fromBufferAttribute(position,b).applyMatrix4(mesh.matrixWorld);
+      tri.c.fromBufferAttribute(position,c).applyMatrix4(mesh.matrixWorld);
+      if(this.clearance.intersectsTriangle(tri))return true;
     }
     return false;
   }

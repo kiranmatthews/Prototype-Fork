@@ -86,7 +86,25 @@ const FILES: Record<string, string> = {
   fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it
   uberMusic: 'uber-music.mp3', // triple-mask invincibility theme
   specialTrick: 'special-trick.mp3', // supplied SPECIAL-trick sting
+  // Shopify skate's own one-shots for the board (its sfx/oneshots sprite, cut a slice to a file):
+  // placeholders until the board's sounds are remade. A foot pushing off, the deck set down on
+  // its tail or its wheels, and a shoe scuffing the griptape round as the board pivots.
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap(i => [
+    [`boardPush${i}`, `shopify/push-${i}.m4a`],
+    [`boardDown${i}`, `shopify/board-down-${i}.m4a`],
+    [`boardScuff${i}`, `shopify/flick-${i}.m4a`],
+  ])),
 };
+
+/** The six takes of each of Shopify's board one-shots, played round without the same take twice running. */
+const BOARD_TAKES = { boardPush: 6, boardDown: 6, boardScuff: 6 } as const;
+const lastBoardTake = new Map<string, number>();
+export function boardTake(kind: keyof typeof BOARD_TAKES): string {
+  let take = 1 + Math.floor(Math.random() * BOARD_TAKES[kind]);
+  if (take === lastBoardTake.get(kind)) take = take % BOARD_TAKES[kind] + 1;
+  lastBoardTake.set(kind, take);
+  return kind + take;
+}
 
 // Long environment beds are requested by their owning scenery, rather than
 // adding several megabytes to every level's initial sound bank.

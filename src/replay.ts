@@ -72,7 +72,8 @@ const CHANNELS = [
 ] as const;
 
 type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean;
-  warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean } &
+  warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean;
+  spinDirection?: { x: number; y: number }; grabDirection?: { x: number; y: number } } &
   Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
 type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unknown };
@@ -110,6 +111,10 @@ export interface ReplayFile {
   boardRulesPolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
+  /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
+   * differs from that frame's stick (a quick chord let go before the poll). Absent: every
+   * press used its frame's stick, as all takes before the latch did. */
+  dirs?: Array<[number, 0 | 1, number, number]>;
 }
 
 const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz, then the take stops honestly
@@ -168,6 +173,18 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   )
     return false;
 
+  if (value.dirs !== undefined) {
+    if (!Array.isArray(value.dirs) || value.dirs.length > frames * 2) return false;
+    let last = -1;
+    for (const entry of value.dirs) {
+      if (!Array.isArray(entry) || entry.length !== 4) return false;
+      const [frame, kind, x, y] = entry;
+      if (!Number.isInteger(frame) || frame < last || frame < 0 || frame >= frames || (kind !== 0 && kind !== 1) ||
+        typeof x !== 'number' || typeof y !== 'number' || !(Math.abs(x) <= 1) || !(Math.abs(y) <= 1)) return false;
+      last = frame;
+    }
+  }
+
   if(value.raceSeeds!==undefined){
     if(!Array.isArray(value.raceSeeds)||value.raceSeeds.length>frames)return false;
     let last=-1;
@@ -215,6 +232,7 @@ export class Recorder {
   private tuningChanges: Array<[number, string, number]> = [];
   private truncated = false;
   private raceSeeds:Array<[number,number]>=[];
+  private dirs: Array<[number, 0 | 1, number, number]> = [];
   private endlessDeaths = false;
 
   start(level: string, endlessDeaths = false): void {
@@ -226,6 +244,7 @@ export class Recorder {
     this.cy = [];
     this.tuningChanges = [];
     this.raceSeeds=[];
+    this.dirs = [];
     this.truncated = false;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
     this.tuningPrev = { ...this.tuning0 };
@@ -249,8 +268,16 @@ export class Recorder {
     if(input.raceSeed!==undefined&&input.raceSeed>0)this.raceSeeds.push([this.b.length,input.raceSeed>>>0]);
     let mask = 0;
     for (let i = 0; i < CHANNELS.length; i++) if (input[CHANNELS[i]]) mask |= 1 << i;
-    this.mx.push(Math.round(input.moveX * 100) / 100);
-    this.my.push(Math.round(input.moveY * 100) / 100);
+    const mx = Math.round(input.moveX * 100) / 100, my = Math.round(input.moveY * 100) / 100;
+    (['spin', 'grab'] as const).forEach((action, kind) => {
+      const direction = input[`${action}Direction`];
+      if (!input[`${action}Pressed`] || !direction) return;
+      const x = Math.round(direction.x * 100) / 100, y = Math.round(direction.y * 100) / 100;
+      input[`${action}Direction`] = { x, y }; // the sim consumes exactly what the take keeps
+      if (x !== mx || y !== my) this.dirs.push([this.b.length, kind as 0 | 1, x, y]);
+    });
+    this.mx.push(mx);
+    this.my.push(my);
     this.b.push(mask);
     if (aim) this.cy.push(camYawOf(aim));
   }
@@ -280,6 +307,7 @@ export class Recorder {
       spinGlidePolicy: 1,
       boardRulesPolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
+      ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
   }
 }
@@ -290,6 +318,7 @@ export class Replayer {
   frame = 0;
   private nextChange = 0;
   private nextRaceSeed = 0;
+  private nextDir = 0;
   private savedTuning: Record<string, number> | null = null;
   private legacyCarveGripValues: Record<string, number> | null = null;
   private legacyCameraValues: Record<string, number> | null = null;
@@ -309,6 +338,7 @@ export class Replayer {
     this.frame = 0;
     this.nextChange = 0;
     this.nextRaceSeed=0;
+    this.nextDir = 0;
     this.savedTuning = { ...(TUNING as unknown as Record<string, number>) };
     const replayTuning = { ...data.tuning };
     Object.assign(replayTuning, migrateParkDrive(data.tuning, LEGACY_DRIVE_DEFAULTS));
@@ -387,6 +417,10 @@ export class Replayer {
     input.moveY = d.my[this.frame];
     const mask = d.b[this.frame];
     for (let i = 0; i < CHANNELS.length; i++) input[CHANNELS[i]] = (mask & (1 << i)) !== 0;
+    // A press without an entry used its frame's stick, which the player falls back to.
+    input.spinDirection = input.grabDirection = undefined;
+    for (let next = d.dirs?.[this.nextDir]; next?.[0] === this.frame; next = d.dirs?.[++this.nextDir])
+      input[next[1] ? 'grabDirection' : 'spinDirection'] = { x: next[2], y: next[3] };
     // camera aim is a sim input too (lip stall axis, chase-cam travel frame).
     // Older takes have no `cy`, so they keep whatever the live camera is doing.
     if (aim && d.cy && this.frame < d.cy.length) {

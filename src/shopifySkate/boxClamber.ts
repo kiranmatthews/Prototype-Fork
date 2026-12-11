@@ -30,7 +30,9 @@ const COOL = .38;
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
-/** BoneMan clambers up blocks, boxes and platforms in Shopify's parks.
+/** BoneMan clambers up blocks, boxes and platforms, as he learned to in
+ * Shopify's parks, on any level: a box of the same shape plays the same
+ * wherever it stands (`Level.clamberSurfaces`).
  *
  * A face standing 0.25 to 1.9 of his metres above his feet is too high to run
  * onto normally and too low for a hanging ledge grab. Pushing into it on foot
@@ -93,7 +95,7 @@ export class BoxClambers {
     this.from.set(x, y, z);
     this.ray.set(this.from, d);
     this.ray.far = far;
-    for (const hit of this.ray.intersectObjects(level.parkSurfaces!.nearby(x, z, far + 1), false))
+    for (const hit of this.ray.intersectObjects(level.clamberSurfaces.nearby(x, z, far + 1), false))
       if (hit.face && !hit.object.userData.solidDynamic) return hit;
     return null;
   }
@@ -113,7 +115,7 @@ export class BoxClambers {
     this.from.set(x, high, z);
     this.ray.set(this.from, DOWN);
     this.ray.far = high - low;
-    const hit = this.ray.intersectObjects(level.parkSurfaces!.nearby(x, z, 1), false)[0];
+    const hit = this.ray.intersectObjects(level.clamberSurfaces.nearby(x, z, 1), false)[0];
     if (!hit?.face || hit.object.userData.solidDynamic || hit.object.userData.vert || hit.object.userData.lethal) return null;
     const n = this.seen.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
     return n.y >= TOP_NORMAL ? hit.point.y : null;
@@ -142,7 +144,7 @@ export class BoxClambers {
     const d = this.dir;
     this.roomCentre.set(x + d.x * depth, top + (from + ROOM.to) / 2, z + d.z * depth);
     this.room.setFromCenterAndSize(this.roomCentre, this.roomSize.set(wide, ROOM.to - from, wide));
-    return level.parkSurfaces!.blocksBody(this.room, top);
+    return level.clamberSurfaces.blocksBody(this.room, top);
   }
 
   /** Run before the engine's step: a push into a box (or a short hop that won't clear it) begins the clamber. */
@@ -150,7 +152,7 @@ export class BoxClambers {
     const p = this.player as any;
     this.cool = Math.max(0, this.cool - CONST.fixedStep);
     if (this.ours && !this.active) this.ours = false;
-    if (this.cool > 0 || !level.parkSurfaces || typeof p.beginVertRun !== 'function') return;
+    if (this.cool > 0 || typeof p.beginVertRun !== 'function') return;
     if (p.freeSkate || p.airFromSkate || p.boardAbandonActive) return;
     if (p.isBailing || p.sliding || p.crawling || p.swimming || p.teetering || p.slamActive || p.ledgeCoolT > 0 || p.vertRun || p.tightropeWalking || p.tightropeWreckActive || p.airSpinGliding) return;
     if (p.charging || p.spinTimer > 0 || p.railVault || p.wallriding) return;

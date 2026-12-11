@@ -12,8 +12,13 @@ const floor = (extra = [], more = {}) => ({ id: 'board-rules', name: 'Board rule
   spawn: [0, .12, 0], killY: -30, sky: 'day', ...more,
   components: [{ t: 'platform', p: [0, -.5, 0], s: [400, 1, 400] }, { t: 'gate', p: [150, 0, 150] }, ...extra] } });
 
-await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Player }) => {
+await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Player, server }) => {
   stock.dispose();
+  // What the stood board sounds like: Shopify skate's own one-shots for the push, the deck set down, the pivot's scuff.
+  const { sfx } = await server.ssrLoadModule('/src/audio.ts');
+  const heard = [], play = sfx.play.bind(sfx);
+  sfx.play = (name, ...rest) => { heard.push(name); return play(name, ...rest); };
+  const since = (mark, kind) => heard.slice(mark).filter(name => name.startsWith(kind)).length;
   const dt = CONST.fixedStep;
   const run = (entry, script) => {
     const level = new Level(scene, entry); scene.updateMatrixWorld(true);
@@ -44,20 +49,30 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   run(floor([], { skatepark: true }), ({ p, level, step }) => {
     assert.equal(level.parkCamera, true, 'a skatepark is seen from the park camera');
     assert.equal(level.mountedStart, true, 'a park starts its rider on the board');
+    let mark = heard.length;
     step(40);
     assert.ok(p.freeSkate && p.parkBoardStanding, 'he waits stood on the board, one foot down');
+    assert.equal(since(mark, 'boardDown'), 0, 'arriving stood on the board makes no sound');
+    mark = heard.length;
     step(90, { moveY: 1 });
     assert.ok(p.freeSkate && p.speed > 6, `the stick forward pushes off (${p.speed.toFixed(2)} m/s)`);
+    assert.equal(since(mark, 'boardPush'), 1, 'the push off is heard, once');
+    mark = heard.length;
     // Rolled out with nothing held: Shopify's long coast, and then the board stops under him and he stays on it.
     const coast = step(2400, {}, () => stopped(p) && p.parkBoardStanding);
     assert.ok(coast * dt > 15, `the board coasts a long way before it stops, as in the Shopify park (${(coast * dt).toFixed(1)} s)`);
     assert.ok(stopped(p), `the board rolls out to a stop (${p.speed.toFixed(2)} m/s)`);
     assert.ok(p.freeSkate && p.parkBoardStanding, 'a board that stops is still stood on');
+    assert.equal(since(mark, 'boardDown'), 1, 'his foot putting the tail down is heard as the board stops');
     step(120);
     assert.ok(p.freeSkate && p.parkBoardStanding, 'and stays stood on for as long as nothing is asked');
     // The stick across the board turns it where it stands.
     const at = p.pos.clone(), was = p.axisF.clone();
+    mark = heard.length;
     step(45, { moveX: 1 });
+    step(20);
+    assert.ok(since(mark, 'boardScuff') >= 1, `the pivot scuffs round on the griptape (${heard.slice(mark).join(', ')})`);
+    assert.equal(since(mark, 'boardDown'), 1, 'and the nose is heard set down when it has come round');
     assert.ok(p.pos.distanceTo(at) < .05, `turning on the spot leaves him where he stands (${p.pos.distanceTo(at).toFixed(3)} m)`);
     const turned = Math.acos(Math.max(-1, Math.min(1, facing(p, was.x, was.z)))) * 180 / Math.PI;
     assert.ok(turned > 30, `the stick across the board turns it (${turned.toFixed(1)} degrees)`);
@@ -66,8 +81,10 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     step(60, { brakeHeld: true, moveY: 1 });
     assert.ok(stopped(p) && p.freeSkate, 'L2 held keeps a stood board where it is');
     // Circle steps off, and off by his own choice he stays off.
+    mark = heard.length;
     step(60, { grabHeld: true });
     assert.equal(p.freeSkate, false, 'Circle held on a stopped board steps off it');
+    assert.ok(since(mark, 'boardDown') === 1 && since(mark, 'footstep') >= 1, `stepping off is heard: the nose down and his foot (${heard.slice(mark).join(', ')})`);
     step(90);
     assert.equal(p.freeSkate, false, 'off the board by his own choice, he stays off it');
   });

@@ -77,7 +77,7 @@ import {
   type WallPathRuntime,
   newLaneCursor,
 } from './level';
-import { sfx } from './audio';
+import { boardTake, sfx } from './audio';
 import { FootstepAudio, footstepSurface } from './footstepAudio';
 import {ropeBridgeContacts} from './ropeBridges';
 import { Rail, RailSample, nearestRail } from './rails';
@@ -2096,6 +2096,11 @@ export class Player {
   private readonly surfaceVelocity = new THREE.Vector3();
   private readonly parkCameraForward = new THREE.Vector3();
   private parkRestTime = 0;
+  /** The stood board's pivot as heard (Shopify skate's one-shots): turned since the last scuff, seconds
+   * since it last turned, and how far the pivot under way has come round (radians). */
+  private pivotScuffAngle = 0;
+  private pivotStillT = 1;
+  private pivotTurned = 0;
   private parkPushTime = -1;
   private parkSteerHold = 0;
   private parkBraking = false;
@@ -9340,6 +9345,7 @@ export class Player {
     if (this.parkBoardStanding && push && !input.grabHeld) {
       this.endParkBoardStop();
       this.pullbackBrakeLatched = false;
+      sfx.play(boardTake('boardPush'), .45, 1, .023);
       this.parkPushTime = dt;
       this.speed = parkPushSpeed(dt);
       this.skateMountT = 0;
@@ -9354,7 +9360,9 @@ export class Player {
     this.speed = this.vVel = 0;
     this.parkBraking = false;
     this.surfaceVelocity.set(0,0,0);
+    const stoodBefore = this.parkRestTime >= .5;
     this.parkRestTime = Math.min(.5, this.parkRestTime + dt);
+    if (!stoodBefore && this.parkRestTime >= .5) sfx.play(boardTake('boardDown'), .45, .95, .03);
     const turnsHim = !this.parkStopLatch || this.parkRestTime >= HELD_TURN_GRACE;
     this.brakeT = input.grabHeld ? this.brakeT + dt : 0;
     const backBrake = raw.moveY < -.35 && raw.moveY < -Math.abs(raw.moveX);
@@ -9364,6 +9372,8 @@ export class Player {
       if (this.brakeT >= .35) {
         this.endParkBoardStop();
         this.pullbackBrakeLatched = false;
+        // (his foot comes off the tail and the nose comes down on its wheels)
+        sfx.play(boardTake('boardDown'), .5, 1.05, .03); sfx.play('footstep2', .5, 1.1);
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
@@ -9376,6 +9386,7 @@ export class Player {
       }
     } else {
       this.oBrakeHold = false;
+      const yawBefore = Math.atan2(this.axisF.x, this.axisF.z);
       if (frame === 'board') { this.parkSteer = null; this.pivotParkBoard(dt, backBrake ? 0 : raw.moveX); }
       else if (frame === 'line') this.turnParkBoardRound(dt, level, ahead < -.35 && turnsHim);
       else {
@@ -9387,8 +9398,28 @@ export class Player {
         this.parkSteer = steer;
         this.pivotParkBoard(dt, steer, undefined, Math.abs(off));
       }
+      this.soundParkPivot(dt, yawBefore);
     }
     return true;
+  }
+
+  /** The board pivoted on its tail as heard: a shoe scuffing the griptape round as it begins and every
+   * 75 degrees on, and the nose set back down on its wheels when it has come a good way round. */
+  private soundParkPivot(dt: number, yawBefore: number): void {
+    const yaw = Math.atan2(this.axisF.x, this.axisF.z);
+    let turned = yaw - yawBefore;
+    turned = Math.abs(turned - Math.round(turned / (Math.PI * 2)) * Math.PI * 2);
+    if (turned > 1e-4) {
+      if (this.pivotStillT > .15) { sfx.play(boardTake('boardScuff'), .3, 1, .045); this.pivotScuffAngle = this.pivotTurned = 0; }
+      this.pivotStillT = 0;
+      this.pivotTurned += turned;
+      this.pivotScuffAngle += turned;
+      if (this.pivotScuffAngle >= Math.PI * 75 / 180) { this.pivotScuffAngle = 0; sfx.play(boardTake('boardScuff'), .26, 1.05, .045); }
+      return;
+    }
+    const still = this.pivotStillT;
+    this.pivotStillT += dt;
+    if (still < .12 && this.pivotStillT >= .12 && this.pivotTurned >= Math.PI / 6) sfx.play(boardTake('boardDown'), .3, 1.1, .03);
   }
 
   /** On a line the board has two ways to point. The stick held against it

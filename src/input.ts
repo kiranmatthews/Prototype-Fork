@@ -104,6 +104,9 @@ export class Input {
       // Event-latched like keyboard pause: a quick tap between render polls
       // cannot be missed by the fixed-step edge accumulator.
       this.pausePressed = true;
+    }, undefined, key => {
+      if (key === 'sq') this.latchTrickDirection('spin');
+      if (key === 'o') this.latchTrickDirection('grab');
     });
     inputPrompts.update(this.pollGamepad(), this.touch.enabled);
     window.addEventListener('keydown', (e) => {
@@ -121,8 +124,8 @@ export class Input {
         if (e.code === INPUT_BINDINGS.jump.key) this.jumpPressed = this.otherJumpPressed = true;
         if (e.code === INPUT_BINDINGS.brake.key) this.itemPressed = true;
         if (e.code === INPUT_BINDINGS.grind.key) this.grindPressed = true;
-        if (e.code === INPUT_BINDINGS.spin.key) this.spinPressed = true;
-        if (e.code === INPUT_BINDINGS.grab.key) this.grabPressed = true;
+        if (e.code === INPUT_BINDINGS.spin.key) { this.spinPressed = true; this.latchTrickDirection('spin'); }
+        if (e.code === INPUT_BINDINGS.grab.key) { this.grabPressed = true; this.latchTrickDirection('grab'); }
         if (e.code === INPUT_BINDINGS.transfer.key) this.transferPressed = true;
         if (e.code === INPUT_BINDINGS.restart.key) {
           if (this.debugShortcutsEnabled()) this.restartPressed = true;
@@ -355,6 +358,10 @@ export class Input {
     this.grindPressed = this.grindPressed || touchGrindPressed || (grind && !this.prevGrind);
     this.spinPressed = this.spinPressed || touchSpinPressed || (spin && !this.prevSpin);
     this.grabPressed = this.grabPressed || touchGrabPressed || (grab && !this.prevGrab);
+    // A press the poll found (a pad button, or a key whose event carried no
+    // direction) takes the stick it was polled with.
+    if (!solo && this.spinPressed) this.spinDirection ??= {x: this.moveX, y: this.moveY};
+    if (!solo && this.grabPressed) this.grabDirection ??= {x: this.moveX, y: this.moveY};
     this.transferPressed = this.transferPressed || touchTransferPressed || (transfer && !this.prevTransfer);
     // Drop disabled edges, but track the raw held state below. Enabling debug
     // while Share/R is held must require release + a new press, not reset.
@@ -423,6 +430,32 @@ export class Input {
     this.mapQuitPressed = false;
     this.mapDirectionX = 0;
     this.mapDirectionY = 0;
+  }
+
+  /** Square or Circle takes the direction held at its own press, as Shopify
+   * skate's controls do: a quick chord let go before the next poll keeps its
+   * diagonal, and a direction pressed after the button cannot change the
+   * trick. The touch stick and a claimed pad's stick or D-pad outrank the
+   * keys, as they do in the poll; a pad in use leaves it to the poll, which
+   * shapes its stick. */
+  private latchTrickDirection(action: 'spin' | 'grab'): void {
+    if (this[`${action}Direction`]) return;
+    let x = 0, y = 0;
+    const tc = this.touch;
+    if (tc?.enabled && (tc.moveX || tc.moveY)) {
+      x = tc.moveX; y = tc.moveY;
+    } else {
+      let pad: Gamepad | null | undefined = null;
+      try { pad = this.claimedSlot === null ? null : navigator.getGamepads?.()[this.claimedSlot]; } catch { pad = null; }
+      if (pad?.connected && (Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.22 ||
+          [12, 13, 14, 15].some(i => pad!.buttons[i]?.pressed))) return;
+      const k = this.keys;
+      x = (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) - (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0);
+      y = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0);
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+    }
+    this[`${action}Direction`] = {x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100};
   }
 
   private pollGamepad(): Gamepad | null {
