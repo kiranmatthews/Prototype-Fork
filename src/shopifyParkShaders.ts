@@ -646,12 +646,15 @@ uniform vec4 uScreenPattern;
 // to one of the ring's heights.
 uniform vec4 uSlogan;
 uniform vec3 uSloganSheet;
-// (a card's look in its pattern, which drifts as the archive's do; S-curves are drawn half as large again)
+// How it runs its looks: its patterns' loop (seconds), its rows of lights to a height, and how much larger than its
+// cell it draws an S-curve (a card half as large again).
+uniform vec3 uScreenRun;
+// (a card's look in its pattern, which drifts as the archive's do)
 vec3 pkCardLook(float look, vec2 sc, float px) {
   int k = int(look + .5);
-  float pattern = uScreenPattern[k], cell = uScreenCard.z * (abs(pattern - 2.) < .5 ? 1.5 : 1.);
+  float pattern = uScreenPattern[k], cell = uScreenCard.z * (abs(pattern - 2.) < .5 ? uScreenRun.z : 1.);
   vec4 weights = max(1. - abs(vec4(pattern) - vec4(0., 1., 2., 3.)), 0.);
-  return mix(uScreenGround[k], uScreenShapes[k], pkPatternIn(vec2(sc.x, 1. - sc.y) / cell, weights, fract(uTime / 5.5), px / cell));
+  return mix(uScreenGround[k], uScreenShapes[k], pkPatternIn(vec2(sc.x, 1. - sc.y) / cell, weights, fract(uTime / uScreenRun.x), px / cell));
 }
 float pkCardHash(float turn, float k) { return fract(sin(turn * 91.7 + k * 13.1) * 43758.5453); }
 #endif
@@ -699,7 +702,7 @@ void main() {
     if (rim > .001) lights = mix(lights, mix(dark, ground, pkPatternIn(vec2(sc.x, edge) / .15, vec4(0., 0., 1., 0.),
       fract(uTime / 5.5), px / .15)), rim);
   } else {
-    rows = 110.;
+    rows = uScreenRun.y;
     float turn = floor(uTime / uScreenCard.y), wipe = uScreenCard.x > 1.5 ? clamp((uTime - turn * uScreenCard.y) / .9, 0., 1.) : 1.;
     lights = pkCardLook(mod(turn, uScreenCard.x), sc, px);
     if (wipe < 1.) {

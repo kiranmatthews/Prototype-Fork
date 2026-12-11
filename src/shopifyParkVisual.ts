@@ -78,7 +78,15 @@ const WATER = {deep: '#1c8cc2', shallow: '#45cdd0', foam: '#eefcfb'} as const;
 // the piece or of one it hangs from, the first that fits. With no shop open a card runs the patterns of its stats'
 // looks (a ground, its shapes and a pattern: 0 bricks, 1 wavy, 2 S-curves, 3 diagonal), each for its seconds.
 type ScreenLook = readonly [ground: string, shapes: string, pattern: number];
-interface ScreenShow { readonly looks: readonly ScreenLook[]; readonly hold: number; readonly slogan?: boolean }
+/** How a screen runs its looks: how long its patterns take to loop (seconds), its rows of lights to a height, and how
+ * much larger than its cell it draws an S-curve. A card's (x0e) is the default. */
+type ScreenRun = readonly [loop: number, rows: number, scurve: number];
+interface ScreenShow {
+  readonly looks: readonly ScreenLook[]; readonly hold: number; readonly slogan?: boolean;
+  /** Its pattern's cell (in its heights), where it is not a card's; and how it runs, where not as a card. */
+  readonly cell?: number; readonly run?: ScreenRun;
+}
+const CARD_RUN: ScreenRun = [5.5, 110, 1.5];
 const STAT_LOOKS: readonly ScreenLook[] = [['#FB6B58', '#076C01', 0], ['#F4E9C2', '#4F6BE0', 2], ['#CAE5D7', '#003E2D', 1], ['#DCCBF5', '#F55706', 3]];
 const SIGN_OFF: ScreenLook = ['#C288F7', '#2B0037', 2];
 // (its infrastructure's cards are dark: their looks' glows on a panel all but black)
@@ -86,9 +94,12 @@ const INFRA_LOOKS: readonly ScreenLook[] = [['#050407', '#5B7BFF', 1], ['#050407
 const SCREEN_SHOWS: readonly {readonly test: RegExp; readonly show: ScreenShow}[] = [
   {test: /^server$/, show: {looks: INFRA_LOOKS, hold: 14}},
   {test: /^Cube\.?004$/, show: {looks: INFRA_LOOKS, hold: 14}},
-  {test: /^logistics_corner$/, show: {looks: [['#F4E9C2', '#4F6BE0', 1]], hold: 20}},
+  // (its categories board, with no shop open: its S-curves, in cells of .1425 of its height, on 150 rows of lights)
+  {test: /^logistics_corner$/, show: {looks: [['#F4E9C2', '#4F6BE0', 2]], hold: 20, cell: .1425, run: [10, 150, 1]}},
   {test: /^globe$/, show: {looks: [SIGN_OFF], hold: 20, slogan: true}},
-  {test: /^globe[ _]plaza$/, show: {looks: STAT_LOOKS, hold: 20}},
+  // (its ticker round the plaza's benches, with no shop open: a wavy check in its purples, in cells of .45 of its height
+  // drifting over 8 seconds, on 30 rows of lights)
+  {test: /^globe[ _]plaza$/, show: {looks: [['#C288F7', '#2B0037', 1]], hold: 20, cell: .45, run: [8, 30, 1]}},
   {test: /^Cube\.?(104|107|151|174|246|248|250|252|254)(_\d+)?$/, show: {looks: [SIGN_OFF], hold: 20}},
   // (the card the archive makes its hero, its sign-off between its sales)
   {test: /^Cube\.?147$/, show: {looks: [SIGN_OFF, STAT_LOOKS[1]], hold: 15}},
@@ -113,6 +124,93 @@ function globePole(): THREE.Matrix3 {
   return new THREE.Matrix3().set(1, 0, 0, 0, i, -a, 0, a, i)
     .multiply(new THREE.Matrix3().set(n, 0, -r, 0, 1, 0, r, 0, n)).multiply(new THREE.Matrix3().set(0, 0, -1, 0, 1, 0, 1, 0, 0));
 }
+/** How a curved screen is measured when its own uvs turn as they run round it (the archive's World chunk, L1e): its
+ * points gathered, piece by piece, into upright columns across it, the columns strung into lines along it, and each
+ * point given how far along its line its column stands and how far up its column it lies. Hands back uvs in the
+ * screen's heights from its start (to its right as it is seen from in front, and up it), and its height and width.
+ * (The archive also mends the seam of a line that closes on itself; such a line is measured open here.) */
+function curvedScreenUvs(world: readonly THREE.Vector3[], normals: readonly THREE.Vector3[], corners: readonly number[]):
+  {uv: Float32Array; height: number; width: number} | null {
+  const count = world.length, edges = (i: number) => [[corners[i], corners[i + 1]], [corners[i + 1], corners[i + 2]], [corners[i + 2], corners[i]]];
+  const links = Array.from({length: count}, () => new Set<number>());
+  for (let i = 0; i + 2 < corners.length; i += 3) for (const [a, b] of edges(i)) if (a !== b) { links[a].add(b); links[b].add(a); }
+  const seen = new Uint8Array(count), pieces: number[][] = [];
+  for (let start = 0; start < count; start++) {
+    if (seen[start]) continue;
+    const piece: number[] = [], stack = [start];
+    seen[start] = 1;
+    while (stack.length) { const p = stack.pop()!; piece.push(p); for (const q of links[p]) if (!seen[q]) { seen[q] = 1; stack.push(q); } }
+    pieces.push(piece);
+  }
+  // (a piece's columns: its points within reach of one another across the ground, closer on an upright piece)
+  const columns: {x: number; z: number; sx: number; sz: number; points: number; n: THREE.Vector3; y0: number; h: number}[] = [];
+  const columnOf = new Int32Array(count);
+  for (const piece of pieces) {
+    let low = Infinity, high = -Infinity, tilt = 0;
+    for (const p of piece) { low = Math.min(low, world[p].y); high = Math.max(high, world[p].y); tilt += Math.abs(normals[p].y); }
+    const h = Math.max(1e-6, high - low), reach = tilt / Math.max(1, piece.length) < .08 ? Math.min(h / 3, .12) : h * .45, first = columns.length;
+    for (const p of piece) {
+      const at = world[p];
+      let best = -1, near = reach;
+      for (let k = first; k < columns.length; k++) { const d = Math.hypot(columns[k].x - at.x, columns[k].z - at.z); if (d < near) { near = d; best = k; } }
+      if (best < 0) { best = columns.length; columns.push({x: at.x, z: at.z, sx: 0, sz: 0, points: 0, n: new THREE.Vector3(), y0: low, h}); }
+      const column = columns[best];
+      columnOf[p] = best;
+      column.sx += at.x; column.sz += at.z; column.points++; column.x = column.sx / column.points; column.z = column.sz / column.points;
+      column.n.add(normals[p]);
+    }
+  }
+  if (!columns.length) return null;
+  const beside = columns.map(() => new Set<number>());
+  for (let i = 0; i + 2 < corners.length; i += 3) for (const [a, b] of edges(i)) {
+    const ca = columnOf[a], cb = columnOf[b];
+    if (ca !== cb) { beside[ca].add(cb); beside[cb].add(ca); }
+  }
+  // (the columns strung into lines, each from an end where it has one, and run to its right as its middle faces)
+  const strung = new Set<number>(), along = new Float32Array(columns.length), lineOf = new Int32Array(columns.length), lengths: number[] = [];
+  for (;;) {
+    let k = beside.findIndex((set, i) => !strung.has(i) && set.size === 1);
+    if (k < 0) k = beside.findIndex((_, i) => !strung.has(i));
+    if (k < 0) break;
+    const line = [k];
+    strung.add(k);
+    for (;;) { const next = [...beside[k]].find(i => !strung.has(i)); if (next === undefined) break; line.push(next); strung.add(next); k = next; }
+    let run = 0;
+    line.forEach((c, i) => {
+      if (i) run += Math.hypot(columns[c].x - columns[line[i - 1]].x, columns[c].z - columns[line[i - 1]].z);
+      along[c] = run; lineOf[c] = lengths.length;
+    });
+    const mid = Math.min(line.length - 2, Math.floor(line.length / 2));
+    if (mid >= 0) {
+      const a = columns[line[mid]], b = columns[line[mid + 1]], n = a.n.clone().normalize();
+      if ((b.x - a.x) * n.z - (b.z - a.z) * n.x < 0) for (const c of line) along[c] = run - along[c];
+    }
+    lengths.push(Math.max(1e-6, run));
+  }
+  // (how far up its column each point lies, and how tall each line's columns are on the whole)
+  const up = new Float32Array(count), tall = new Float32Array(lengths.length), tallies = new Float32Array(lengths.length);
+  const members = columns.map(() => [] as number[]);
+  for (let p = 0; p < count; p++) members[columnOf[p]].push(p);
+  members.forEach((points, k) => {
+    if (!points.length) return;
+    points.sort((a, b) => world[a].y - world[b].y);
+    const rise = new Float32Array(points.length);
+    let run = 0, last = world[points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const at = world[points[i]];
+      if (Math.abs(at.y - last.y) > 1e-4) { run += at.distanceTo(last); last = at; }
+      rise[i] = run;
+    }
+    tall[lineOf[k]] += Math.max(columns[k].h, run); tallies[lineOf[k]]++;
+    points.forEach((p, i) => { up[p] = run > 1e-5 ? rise[i] / run : (world[p].y - columns[k].y0) / columns[k].h; });
+  });
+  const heights = lengths.map((_, i) => tallies[i] > 0 ? tall[i] / tallies[i] : 1), uv = new Float32Array(count * 2);
+  for (let p = 0; p < count; p++) { const k = columnOf[p]; uv[p * 2] = along[k] / heights[lineOf[k]]; uv[p * 2 + 1] = up[p]; }
+  let width = 0, height = heights[0];
+  lengths.forEach((length, i) => { if (length / heights[i] > width) { width = length / heights[i]; height = heights[i]; } });
+  return {uv, height, width};
+}
+
 /** The archive's words as one sheet, white on black, a row each from the bottom: SHOPIFY and BFCM as its globe writes
  * them (its VirtualShadows chunk, JC: a word stretched the length of its row less 12 texels a side, its capitals 88.5%
  * of the row's height), a row left empty, and its ring's slogan, its dot drawn green to be lit red. The slogan's
@@ -717,7 +815,7 @@ class Park implements ShopifyParkVisual {
     const {axes, start, width: aspect} = this.screenFrame(mesh), looks = [0, 1, 2, 3].map(i => show.looks[i % show.looks.length]);
     // (a card's pattern cells are as the archive's: a twentieth of a screen's height on one about as wide as it is high
     // or narrower, an eleventh on a wide one)
-    const cell = aspect >= 1.5 ? .09 : .05;
+    const cell = show.cell ?? (aspect >= 1.5 ? .09 : .05);
     const card = new THREE.Vector4(show.slogan ? 0 : show.looks.length, show.hold, cell, aspect);
     // The slogan: as many copies round the ring as the archive fits (at most eight), its words shrunk if they must be.
     const sheet = ((this.shared.uWords.value as THREE.Texture).userData.slogan ?? {start: 0, perHeight: 0, rowPerHeight: 0, length: 1}) as SloganSheet;
@@ -728,7 +826,7 @@ class Park implements ShopifyParkVisual {
         uScreenA: {value: tint}, uScreenAxes: {value: axes}, uScreenStart: {value: start}, uScreenCard: {value: card},
         uScreenGround: {value: looks.map(([ground]) => new THREE.Color(ground))},
         uScreenShapes: {value: looks.map(([, shapes]) => new THREE.Color(shapes))},
-        uScreenPattern: {value: new THREE.Vector4(...looks.map(([, , pattern]) => pattern))},
+        uScreenPattern: {value: new THREE.Vector4(...looks.map(([, , pattern]) => pattern))}, uScreenRun: {value: new THREE.Vector3(...(show.run ?? CARD_RUN))},
         uSlogan: {value: new THREE.Vector4(copy, Math.min(1, copy / (words + SLOGAN.cap)), sheet.length, SLOGAN.speed)},
         uSloganSheet: {value: new THREE.Vector3(sheet.start, sheet.perHeight, sheet.rowPerHeight)}}}));
   }
@@ -736,8 +834,8 @@ class Park implements ShopifyParkVisual {
   /** How a screen's uvs lie on it: the map from them to its heights across it (to its right as it is seen from in
    * front) and up it, from where it starts, and its height in the park's metres and its width in its heights. The
    * archive measures its screens' faces into uvs of its own (its I1e and L1e); these are the file's, measured face by
-   * face, each weighed by its share of the uvs and the way most of them run winning. A screen whose uvs all lie at one
-   * point is given some, flat across its face. */
+   * face, each weighed by its share of the uvs and the way most of them run winning. A curved screen whose own uvs turn
+   * round it is given the archive's (curvedScreenUvs), and one whose uvs all lie at one point some flat across its face. */
   private screenFrame(mesh: THREE.Mesh): {axes: THREE.Vector4; start: THREE.Vector2; height: number; width: number} {
     mesh.updateWorldMatrix(true, false);
     const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, normal = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
@@ -745,10 +843,12 @@ class Park implements ShopifyParkVisual {
     const world = Array.from({length: position.count}, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).divideScalar(PARK_SCALE));
     const upward = new THREE.Vector3(0, 1, 0);
     // (metres across and up the face to a unit of u and of v: the sum of each, and of its size, over the faces)
+    const faces: {entries: number[]; w: number}[] = [];
     const measure = (uv: THREE.BufferAttribute) => {
       const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), du = new THREE.Vector3(), dv = new THREE.Vector3(), n = new THREE.Vector3();
       const across = new THREE.Vector3(), up = new THREE.Vector3(), signed = [0, 0, 0, 0], size = [0, 0, 0, 0];
       let weight = 0;
+      faces.length = 0;
       for (let i = 0; i + 2 < count; i += 3) {
         const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
         const d1u = uv.getX(b) - uv.getX(a), d1v = uv.getY(b) - uv.getY(a), d2u = uv.getX(c) - uv.getX(a), d2v = uv.getY(c) - uv.getY(a);
@@ -763,13 +863,31 @@ class Park implements ShopifyParkVisual {
         dv.copy(e2).multiplyScalar(d1u).addScaledVector(e1, -d2u).divideScalar(det);
         const w = Math.abs(det), entries = [across.dot(du), across.dot(dv), up.dot(du), up.dot(dv)];
         entries.forEach((entry, k) => { signed[k] += entry * w; size[k] += Math.abs(entry) * w; });
-        weight += w;
+        weight += w; faces.push({entries, w});
       }
       // (the way across and the way up each follow one of u and v, as most faces run it; the other, where faces differ,
       // comes to what they differ by)
       return weight > 1e-12 ? size.map((s, k) => (s >= size[k ^ 1] ? (signed[k] < 0 ? -s : s) : signed[k]) / weight) : null;
     };
     let uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute | undefined, axes = uv ? measure(uv) : null;
+    // A curved screen whose own uvs turn as they run round it (laid flat on it from one side) has no one map from them:
+    // it is measured as the archive measures every curved screen of its own (its L1e). (A curved screen faces more
+    // than two ways, as the archive counts them: its normals to a quarter.)
+    if (uv && axes) {
+      let off = 0, scale = 0;
+      for (const face of faces) face.entries.forEach((entry, k) => { off += Math.abs(entry - axes![k]) * face.w; scale += Math.abs(axes![k]) * face.w; });
+      const ways = new Set<string>(), normals = Array.from({length: normal.count}, (_, i) => {
+        const n = new THREE.Vector3().fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld);
+        ways.add(`${Math.round(n.x * 4)},${Math.round(n.y * 4)},${Math.round(n.z * 4)}`);
+        return n;
+      });
+      const curved = off > .3 * scale && ways.size > 2 ? curvedScreenUvs(world, normals, Array.from({length: count}, (_, i) => at(i))) : null;
+      if (curved) {
+        mesh.geometry = mesh.geometry.clone();
+        mesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(curved.uv, 2));
+        return {axes: new THREE.Vector4(1, 0, 0, 1), start: new THREE.Vector2(0, 0), height: curved.height, width: Math.max(curved.width, .05)};
+      }
+    }
     if (!uv || !axes) {
       const n = new THREE.Vector3();
       for (let i = 0; i < normal.count; i++) n.add(new THREE.Vector3().fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld));
