@@ -232,12 +232,18 @@ vec3 toDisplay(vec3 v) {
   v = clamp(v, 0., 1.);
   return mix(pow(v, vec3(.41666)) * 1.055 - vec3(.055), v * 12.92, vec3(lessThanEqual(v, vec3(.0031308))));
 }
+// The archive's grade, on the picture as a screen takes it (its VirtualShadows chunk, bm with pm): the faintest tint,
+// a little less contrast and a third again of saturation.
+vec3 grade(vec3 v) {
+  vec3 r = (v * vec3(.998, .992, 1.002) - .5) * .93 + .5;
+  return clamp(mix(vec3(dot(r, vec3(.2126, .7152, .0722))), r, 1.35), 0., 1.);
+}
 void main() {
   vec3 colour = texelFetch(tColor, ivec2(gl_FragCoord.xy), 0).rgb;
   if (any(isnan(colour)) || any(isinf(colour))) colour = vec3(0.);
   vec3 inked = max(colour, 0.) * (1. - inkAlpha());
   vec3 bloom = texture(tBloom, vUv).rgb * 1.1;
-  outColor = vec4(toDisplay(inked + bloom - min(inked * bloom, 1.)), 1.);
+  outColor = vec4(grade(toDisplay(inked + bloom - min(inked * bloom, 1.))), 1.);
 }
 `;
 
