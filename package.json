@@ -57,6 +57,7 @@
     "check:board-ledge": "node tools/test-board-ledge.mjs",
     "check:board-rules": "node tools/test-board-rules.mjs",
     "check:shopify-beach": "node tools/test-shopify-beach.mjs",
+    "check:shopify-toon": "node tools/test-shopify-toon.mjs",
     "check:rail-tightrope": "node tools/test-rail-tightrope.mjs",
     "check:landing-x": "node tools/validate-landing-indicator.mjs",
     "check:run-facing": "node tools/test-run-facing.mjs && node tools/test-locomotion-replays.mjs && node tools/test-locomotion-idle.mjs && node tools/test-run-inertia-presentation.mjs && node tools/test-idle-recovery-charge.mjs && node tools/test-world-map-locomotion.mjs",
