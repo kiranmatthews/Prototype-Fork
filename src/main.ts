@@ -236,7 +236,7 @@ const loadingVortex = new LoadingVortexPresentation(() => {
     antialias: !LITE_RENDER, post: fixed || crt, crt: JSON.stringify(preset),
     lutBaseUrl: new URL(import.meta.env.BASE_URL + 'crt-guest/lut/', document.baseURI).href,
     titleText: gameText('LOADING'),
-    titleAtlasUrl: new URL(loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height), document.baseURI).href,
+    titleAtlasUrl: new URL(loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height, gameText('LOADING')), document.baseURI).href,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, hidden: document.hidden,
   };
 });
@@ -1331,7 +1331,7 @@ function resize(): void {
   if (editorViewActive) editor.syncPlayAspect(playAspect);
   gameFlowVortex.invalidate();
   if (gameFlow?.loadingArtworkVisible && gameFlow.vortexContext && gameFlowVortex.diagnostics.loadingTitle) {
-    void gameFlowVortex.prepareLoadingTitle(gameFlow.vortexContext, loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height), gameText('LOADING'));
+    void gameFlowVortex.prepareLoadingTitle(gameFlow.vortexContext, loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height, gameText('LOADING')), gameText('LOADING'));
   }
   loadingVortex.resize();
   gameFlow?.requestGameplayFrame();
@@ -1348,7 +1348,7 @@ async function prepareLoadingVortexPresentation(): Promise<void> {
     return;
   }
   const context = gameFlow.loadingPhase ? 'warp' : gameFlow.vortexContext ?? 'warp';
-  await gameFlowVortex.prepareLoadingTitle(context, loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height), gameText('LOADING'));
+  await gameFlowVortex.prepareLoadingTitle(context, loadingTitleAtlasUrl(renderer.domElement.width, renderer.domElement.height, gameText('LOADING')), gameText('LOADING'));
   renderVortexWithGameFlow(0, performance.now(), context);
   await afterPresentationPaint();
   renderVortexWithGameFlow(0, performance.now(), context);

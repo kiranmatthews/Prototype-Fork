@@ -1,3 +1,4 @@
+import { rooDisplayText } from './localeGlyphs';
 import { createBakedRooText } from './dom';
 import './menu.css';
 import { layoutRooAtlas, ROO_ATLAS_EVENT } from './atlas';
@@ -9,7 +10,7 @@ import { menuAssetsReady } from './menuAssets';
 const preparations = new WeakMap<HTMLElement, () => Promise<void>>();
 export const waitForRooMenuText = (root: HTMLElement): Promise<void> => preparations.get(root)?.() ?? menuAssetsReady;
 
-export const rooMenuText=(text:string)=>text.toUpperCase().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/×/g,'X');
+export const rooMenuText=rooDisplayText;
 export const rooMenuTitle=(node:Element)=>!!node.closest('.game-logo,.game-panel-title,.game-over-title,.comp-card h1');
 export const rooMenuPalette=(node:Element)=>node.closest('.game-logo,.game-menu-button:not(.game-control-hint)')?'counter' as const:rooMenuTitle(node)||!!node.closest('.timber-card,.comp-run-hud>strong')?'bonus' as const:'counter' as const;
 
@@ -23,7 +24,7 @@ export function installRooMenuText(root:HTMLElement,onLayout:()=>void):()=>void 
     if(parent.closest('svg,[data-roo-menu],.roo-menu-native,.secondary-silver,.input-glyph,script,style'))return;
     if(!/\bRoo\b/.test(getComputedStyle(parent).fontFamily))return;
     const normalized=rooMenuText(text.trim()),palette=rooMenuPalette(parent);
-    if(!layoutRooAtlas(ROO_ATLAS_METRICS[palette],normalized,getRooAppearance().tracking)){
+    if(!layoutRooAtlas(ROO_ATLAS_METRICS[palette],normalized,getRooAppearance().tracking,undefined,parent.closest<HTMLElement>('[lang]')?.lang)){
       if(parent.closest('.game-menu-button:not(.game-control-hint):not(.game-map-close)')){
         const native=document.createElement('span');native.className='roo-menu-native';
         native.textContent=text;textNode.replaceWith(native);
@@ -37,7 +38,7 @@ export function installRooMenuText(root:HTMLElement,onLayout:()=>void):()=>void 
     const fit=()=>{
       const svg=art.querySelector('svg');if(!svg)return;
       svg.style.width=`${svg.viewBox.baseVal.width*.882}em`;
-      svg.style.height='1.13337em';wrapper.dataset.ready='true';onLayout();
+      svg.style.height=`${svg.viewBox.baseVal.height*.882}em`;wrapper.dataset.ready='true';onLayout();
     };
     art.addEventListener('roo-layout',fit);
     return createBakedRooText(art,{text:normalized,palette,tracking:0,decorative:true}).catch(()=>null).then(handle=>{

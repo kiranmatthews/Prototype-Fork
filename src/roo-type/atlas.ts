@@ -2,7 +2,9 @@ import { releaseImageUrl } from '../releaseImageUrls';
 import { trackPresentationImage } from '../presentationLoading';
 import { ROO_ATLAS_METRICS } from './atlas-metrics';
 import { layoutRooAtlas as layoutWithPairs, rooAtlasGlyphRect } from './atlasLayout';
-import type { RooAtlasMetrics } from './bake';
+import type { RooAtlasGlyph, RooAtlasMetrics } from './bake';
+import { getLanguage } from '../i18n/locale';
+import { loadLocalePage, localePageReady, localeGlyphImage } from './localePaint';
 import type { RooPairSpacing } from './kerning';
 export { rooAtlasGlyphRect } from './atlasLayout';
 import { getRooAppearance, rooLightPosition, rooLightWeights } from './settings';
@@ -13,6 +15,7 @@ export interface RooAtlasStyle {
   size: number;
   palette?: 'bonus' | 'counter';
   tracking?: number;
+  language?: string;
   /** Override for before/after proofs; omitted uses the saved pair adjustments. */
   pairSpacing?: RooPairSpacing;
   align?: CanvasTextAlign;
@@ -22,8 +25,8 @@ export interface RooAtlasStyle {
   lightPosition?: number;
 }
 type Palette = 'bonus' | 'counter';
-export function layoutRooAtlas(metrics:RooAtlasMetrics,raw:string,tracking=0,pairSpacing=getRooAppearance().pairSpacing) {
-  return layoutWithPairs(metrics,raw,tracking,pairSpacing);
+export function layoutRooAtlas(metrics:RooAtlasMetrics,raw:string,tracking=0,pairSpacing=getRooAppearance().pairSpacing,language: string=getLanguage()) {
+  return layoutWithPairs(metrics,raw,tracking,pairSpacing,language);
 }
 let images: Record<Palette,HTMLImageElement[]>={bonus:[],counter:[]};
 let loading:Promise<void>|null=null;
@@ -90,6 +93,7 @@ export function loadRooAtlases():Promise<void> {
 }
 
 if (typeof window !== 'undefined') {
+  window.addEventListener('roo-locale-recovered',()=>{revision++;window.dispatchEvent(new Event(ROO_ATLAS_EVENT));});
   window.addEventListener('online', async () => {
     await loading;
     if(degraded){loading=null;await loadRooAtlases();}
@@ -107,6 +111,28 @@ let atlasBase=import.meta.env.BASE_URL;
 export function setRooAtlasBase(base:string):void { atlasBase=base; }
 function atlasUrl(palette:Palette,frame:number,size:RooAtlasCap){return releaseImageUrl(`${atlasBase}fonts/roo-${palette}-v${ROO_ATLAS_METRICS[palette].version}${frame?'-light'+frame:''}${size===512?'':'-cap'+size}.png`);}
 export function rooAtlasUrl(palette:Palette,frame=0){return images[palette][frame]?.src ?? atlasUrl(palette,frame,cap);}
+type AtlasLayout = NonNullable<ReturnType<typeof layoutRooAtlas>>;
+function missingPages(layout: AtlasLayout): number[] {
+  const missing = new Set<number>();
+  for (const { glyph } of layout.glyphs) if (glyph.page !== undefined && !localePageReady(glyph.page)) missing.add(glyph.page);
+  return [...missing];
+}
+export async function prepareRooLayout(layout: AtlasLayout): Promise<boolean> {
+  return (await Promise.all(missingPages(layout).map(index => loadLocalePage(index, atlasBase)))).every(Boolean);
+}
+
+function drawGlyph(ctx: CanvasRenderingContext2D, glyph: RooAtlasGlyph, palette: Palette, frame: number,
+  x: number, y: number, width: number, height: number) {
+  if (glyph.page !== undefined) {
+    const source = localeGlyphImage(glyph, palette, frame);
+    ctx.drawImage(source.image, source.x, source.y, glyph.width, glyph.height, x, y, width, height);
+    return;
+  }
+  const image = images[palette][frame], metrics = ROO_ATLAS_METRICS[palette];
+  const scaleX = image.naturalWidth / metrics.width, scaleY = image.naturalHeight / metrics.height;
+  ctx.drawImage(image, glyph.x * scaleX, glyph.y * scaleY, glyph.width * scaleX, glyph.height * scaleY, x, y, width, height);
+}
+
 /** Uses the existing Canvas2D/CRT pass: no new WebGL context, mesh, or per-frame bake. */
 interface RooTextRaster {
   canvas: HTMLCanvasElement;
@@ -133,8 +159,11 @@ export class RooAtlasPainter {
     const palette=style.palette??'counter',image=images[palette][0],metrics=ROO_ATLAS_METRICS[palette];
     if(!image||!Number.isFinite(style.size)||style.size<=0)return false;
     const tracking=(style.tracking??0)/style.size+getRooAppearance().tracking;
-    const layout=layoutRooAtlas(metrics,text,tracking,style.pairSpacing);
+    const language=style.language??getLanguage();
+    const layout=layoutRooAtlas(metrics,text,tracking,style.pairSpacing,language);
     if(!layout)return false;
+    const missing=missingPages(layout);
+    if(missing.length){for(const page of missing)void loadLocalePage(page,atlasBase);return false;}
     const size=Math.min(style.size,style.maxWidth&&layout.width>0?style.maxWidth/layout.width:style.size);
     if(size<=0)return true;
     let left=x-layout.min*size;
@@ -143,17 +172,15 @@ export class RooAtlasPainter {
     ctx.save();ctx.globalAlpha*=Math.min(1,Math.max(0,style.alpha??1));ctx.shadowColor='transparent';
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     const phase=this.lightingReady?Math.round((style.lightPosition??rooLightPosition())*256)/256:0;
-    const placed=layout.glyphs.map(entry=>({glyph:metrics.glyphs[entry.char],rect:rooAtlasGlyphRect(metrics,entry)}));
-    const sourceX=image.naturalWidth/metrics.width,sourceY=image.naturalHeight/metrics.height;
+    const placed=layout.glyphs.map(entry=>({glyph:entry.glyph,rect:rooAtlasGlyphRect(metrics,entry)}));
     if(!this.lightingReady||placed.length===0)for(const {glyph,rect}of placed){
-      ctx.drawImage(image,glyph.x*sourceX,glyph.y*sourceY,glyph.width*sourceX,glyph.height*sourceY,
-        left+rect.x*size,y-size/2+rect.y*size,rect.width*size,rect.height*size);
+      drawGlyph(ctx,glyph,palette,0,left+rect.x*size,y-size/2+rect.y*size,rect.width*size,rect.height*size);
     }else{
       const minX=Math.min(...placed.map(p=>p.rect.x)),minY=Math.min(...placed.map(p=>p.rect.y));
       const width=(Math.max(...placed.map(p=>p.rect.x+p.rect.width))-minX)*size;
       const height=(Math.max(...placed.map(p=>p.rect.y+p.rect.height))-minY)*size;
       const transform=ctx.getTransform(),ratio=Math.max(1,Math.min(3,Math.hypot(transform.a,transform.b)));
-      const key=JSON.stringify([palette,text,size,tracking,ratio,layout.glyphs.map(entry=>entry.x)]);let item=this.cache.get(key);
+      const key=JSON.stringify([palette,language,text,size,tracking,ratio,layout.glyphs.map(entry=>entry.x)]);let item=this.cache.get(key);
       if(!item){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(width*ratio));canvas.height=Math.max(1,Math.ceil(height*ratio));item={canvas,phase:NaN,lights:[],bytes:canvas.width*canvas.height*4};this.cache.set(key,item);this.cacheBytes+=item.bytes;}
       if(item.phase!==phase){
         // Keep both intermediate surfaces on one raster backend. Chrome can
@@ -187,7 +214,7 @@ export class RooAtlasPainter {
             const frameCtx=light.getContext('2d',{willReadFrequently:true})!;
             frameCtx.setTransform(1,0,0,1,0,0);frameCtx.clearRect(0,0,item.canvas.width,item.canvas.height);frameCtx.setTransform(ratio,0,0,ratio,0,0);
             frameCtx.imageSmoothingEnabled=true;frameCtx.imageSmoothingQuality='high';frameCtx.globalCompositeOperation='source-over';frameCtx.globalAlpha=1;
-            for(const {glyph,rect}of placed)frameCtx.drawImage(images[palette][frame],glyph.x*sourceX,glyph.y*sourceY,glyph.width*sourceX,glyph.height*sourceY,(rect.x-minX)*size,(rect.y-minY)*size,rect.width*size,rect.height*size);
+            for(const {glyph,rect}of placed)drawGlyph(frameCtx,glyph,palette,frame,(rect.x-minX)*size,(rect.y-minY)*size,rect.width*size,rect.height*size);
           }
           mix.drawImage(light,0,0,item.canvas.width,item.canvas.height,0,0,item.canvas.width,item.canvas.height);
         }

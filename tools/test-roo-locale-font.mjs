@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer } from 'vite';
+const root = new URL('../', import.meta.url);
+const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
+const metrics = await json('public/fonts/roo-locales/metrics.json');
+const core = await json('public/fonts/roo-counter-v10.json');
+const dialogue = await json('public/characters/storm-head/dialogue.json');
+const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
+try {
+  const { layoutRooAtlas, rooAtlasGlyphRect } = await server.ssrLoadModule('/src/roo-type/atlasLayout.ts');
+  const { localeLoadingWord, rooDisplayText } = await server.ssrLoadModule('/src/roo-type/localeGlyphs.ts');
+  const { LoadingTitle, loadingTitleAtlasUrl } = await server.ssrLoadModule('/src/loadingTitle.ts');
+  const make = (text, language) => layoutRooAtlas(core, text, 0, {}, language);
+  const codes = ['fr', 'de', 'es', 'pt-BR', 'ja', 'zh-Hans'];
+  let lines = 0;
+  for (const code of codes) {
+    const catalog = await json('src/i18n/messages/' + code + '.json');
+    const strings = [...Object.values(catalog), ...dialogue.subtitles.map(cue => cue.translations[code])];
+    for (const text of strings) for (const line of text.split(/\r?\n/)) {
+      const run = make(line, code);
+      assert.ok(run, code + ' missing glyph in ' + line);
+      for (const entry of run.glyphs) assert.ok(Object.values(rooAtlasGlyphRect(core, entry)).every(Number.isFinite));
+      lines++;
+    }
+    const word = rooDisplayText(catalog.LOADING);
+    const run = make(word, code);
+    if (run.glyphs.some(entry => entry.glyph.page !== undefined)) {
+      assert.equal(localeLoadingWord(word)?.language, code);
+      assert.match(loadingTitleAtlasUrl(1920, 1080, word), /roo-locales\/loading\.webp$/);
+      const title = new LoadingTitle(word);
+      assert.equal(title.mesh.geometry.getAttribute('position').count, run.glyphs.length * 4);
+      title.dispose();
+    }
+  }
+  assert.deepEqual(make('E\u0301', 'fr'), make('É', 'fr'));
+  assert.ok(make('日　語','ja').width > make('日語','ja').width + 1);
+  assert.ok(make('«\u202fÉ\u202f»','fr').width < make('« É »','fr').width);
+  for (const text of ['ÑÇŒÆÄẞÃÕ', '¿¡«»…—×', '한국어', '日本語', '简体中文']) assert.ok(make(text, 'en'), text);
+  let alternates = 0;
+  for (const [key, [page,x,y,w,h]] of Object.entries(metrics.glyphs)) {
+    const [region,char] = key.split('/'), [, pw, ph] = metrics.pages[page];
+    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= pw && y+h <= ph, key);
+    if (region==='jp' && metrics.glyphs['sc/'+char]) {
+      assert.notEqual(make(char, 'ja').glyphs[0].glyph, make(char, 'zh-Hans').glyphs[0].glyph);
+      alternates++;
+    }
+  }
+  for (const [file] of metrics.pages) for (const asset of [file, file.replace('glyphs-', 'lights-').replace('.avif', '.webp')]) {
+    assert.ok((await stat(new URL('public/fonts/roo-locales/'+asset, root))).size > 0);
+  }
+  assert.ok(alternates > 0);
+  console.log('PASS', lines, 'localized lines,', Object.keys(metrics.glyphs).length, 'glyph drawings,', alternates, 'regional pairs, NFC and loading geometry');
+} finally { await server.close(); }

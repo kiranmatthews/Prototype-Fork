@@ -173,7 +173,7 @@ export async function prepareFontArchives({root,outDir,fontVersions}){
   const name=`roo-image-font-v${version}`,archive=await readFile(path.join(source,'fonts',name+'.zip'));
   const members=unzipSync(archive),entries=[];
   for(const [name,data] of Object.entries(members)){
-   if(!/^[a-zA-Z0-9_.-]+$/.test(name)||name==='.'||name==='..')throw Error('Unexpected font archive path: '+name);
+   if(!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name))throw Error('Unexpected font archive path: '+name);
    const entry={name,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')};
    let published;
    try{published=await readFile(path.join(directory,name));}catch(error){if(error.code!=='ENOENT')throw error;}

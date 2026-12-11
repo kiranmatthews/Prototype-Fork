@@ -1,0 +1,60 @@
+{
+  "tool": "OpenAI ImageGen built-in image editing",
+  "study": {
+    "path": "masters/style-study.png",
+    "prompt": "Use case: style-transfer, production bitmap lettering for the BONEMAN game. Image 1 is the exact master material and type style from the shipped image font. Image 2 is the authoritative 3 by 3 layout and stroke skeleton for the nine new glyphs. Render the nine glyphs in precisely that order, in a square 3×3 sprite sheet, generous equal transparent gutters and centered individual cells, absolutely no labels, guides or other marks. Row 1 日 木 山. Row 2 の あ カ. Row 3 设 语 龍. Each glyph should read exactly, retaining every stroke, counter, native writing convention and the substantial Black-weight construction. Give each stroke the subtle concave terminal flares and pointed facets of the shipped Boneman alphabet wherever the stroke width allows. Match the reference's sculpted straight-on narrow planar chamfer, directional top-left lemon edge, amber shadow on opposing facets, broad clean warm-yellow face near the top of each character, orange across its middle and intense vermilion-red at its foot. Each glyph has its own uninterrupted top-to-bottom face gradient, the same narrow luminous bevel and razor-clean silhouette. Make dense counters clear. Front view like an existing character in the font, sharp polished antialiased edges, no perspective, no floor shadows, white outlines or floating glitter. True transparent background and transparent counters. Fill each cell naturally but keep the entire glyph inside it. This is actual font artwork that will also supply the production material for the other characters.",
+    "references": [
+      "reference-regional.png",
+      "reference-v10.png"
+    ]
+  },
+  "neutral": {
+    "template": "Use case: style-transfer for a production bitmap display font. Paint the black glyphs of image 1 using the EXACT BONEMAN font material in image 2. Image 1 is the layout and letterform master; each black shape must have the same outline, open counters, detached dots/accents, regional stroke connections and exact cell center in the output. Transfer the material rather than rewriting, interpreting, typesetting, translating or rearranging the glyphs. Image 2 (the four colored Latin glyphs) is the surface and lighting reference only. Do not print those four reference letters in the output. Keep the FIVE columns and FIVE rows of image 1, including any intentionally empty cells. Each glyph is separate with generous transparent gutters. Match the thick clean sculpted face, subtly flaring terminals, narrow angular chamfer with a polished pale lemon upper-left rim, deep amber side facets, and smooth yellow-to-orange-to-vermilion gradient that restarts at the top of EACH glyph; broad faces, crisp corners, legible open counters. The bevel must stay fine on dense small strokes. Straight-on orthographic view. Make the background, all gutters and counters completely transparent, no ambient glow, debris, plaque, outline, text labels or extra strokes. Use the entire square with no crop or guides. The five rows to preserve exactly from the guide are:",
+    "rowSuffix": "Append each row from sheets.json as space-separated characters, separated by newlines.",
+    "references": [
+      "Corresponding position-locked reference created by tools/roo-type/locale-font/guides.py",
+      "reference-v10.png"
+    ],
+    "outputs": "masters/sheet-NN.png",
+    "transparentBackground": true
+  },
+  "lighting": {
+    "reference": "masters/sheet-NN.png",
+    "outputs": "glisten/sheet-NN.png",
+    "leftHalf": "upper-left",
+    "rightHalf": "upper-right",
+    "transparentBackground": true,
+    "prompts": [
+      "Use case: lighting-weather edit for the BONEMAN bitmap font. The input is the complete neutral painted glyph atlas. Create a 2:1 wide diptych, exactly TWO full copies of the input square placed side by side, each aligned to its own identical five columns by five rows, including blank cells. The LEFT half is the original font sheet with a small, directional moving glisten from the left. The RIGHT half is the very same original sheet with the glisten from the right. Move the narrow glints and nearby shadow on the existing bevels only. Use the supplied lettering itself: all glyph contours, counters, branches, accents and spacing are locked. Per-letter yellow top, orange middle and vermilion foot stay the same. Keep broad faces readable, preserve crisp ivory/lemon specular points on a few of the lit bevels, with deeper amber on opposing existing facets. Two different subtle light directions on the original carved gemstone-like material. No lettering changes, added decorations, captions, outlines, shadows behind the glyphs, or background. All gutters and holes transparent. Entire sheet edge to edge, with source glyph registration in each half.",
+      "Edit the supplied Boneman glyph atlas into TWO complete registered copies for animation on one wide transparent 2:1 frame. Both halves contain precisely the same 5 columns and 5 rows, identical silhouettes, counters, accents, radicals, order, spacing, gold-yellow to fiery red face gradient, burnt amber sidewall and sculptured chisel facets as the supplied sheet. Duplicate the sheet without redrawing its typography. Only the narrow specular edge highlights travel. On the LEFT sheet move warm pale-gold specular streaks to the upper-left bevel ridges. On the RIGHT sheet move them to the upper-right bevel ridges. Keep the exact footprint of each stroke in both states. Preserve transparent holes and gutters. No halos, stars, loose marks, text captions, labels, border, backdrop, or change of face hue. Return both complete sheets next to one another on transparent alpha at highest fidelity."
+    ],
+    "selection": "Paired lighting takes were checked for transparent gutters and registration against the neutral plate; source-sha256.json identifies the selected artwork."
+  },
+  "regionalGuides": {
+    "tag": "Sans2.004",
+    "source": "https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans",
+    "japanese": {
+      "file": "Sans/OTF/Japanese/NotoSansCJKjp-Black.otf",
+      "sha256": "cd66686594a861a42fe752990a406fcedafb51b3a91d6639f30f8948f7a10b4d"
+    },
+    "simplifiedChinese": {
+      "file": "Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Black.otf",
+      "sha256": "2267c4a0312d267dff8c0d1609948f7d949a3da8be3e126f5e2690cb9cc883b4"
+    }
+  },
+  "supplementalGuides": [
+    {
+      "name": "DejaVuSans-Bold",
+      "version": "Version 2.37",
+      "sha256": "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724",
+      "license": "public/fonts/roo-locales/NOTICE.txt"
+    },
+    {
+      "name": "NotoSansSymbols2-Regular",
+      "version": "Version 2.001",
+      "sha256": "9da3df400bcc66e8deff729cdd1a30a419862f0b20d02372b653aab3e57bef61",
+      "license": "public/fonts/roo-locales/OFL.txt"
+    }
+  ],
+  "releaseCorePixelVerification": "core-pixels.json"
+}

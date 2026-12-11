@@ -17744,3 +17744,11 @@ Options now has a language picker on the title screen, island map and pause scre
 The player-facing menus, island and level names, trick guide, races, competitions, loading screens and gameplay HUD use the selected language. Touch buttons and the CRT presentation use the same labels. All six Storm cues carry translations in the game and the Unreal sequence export.
 
 Prompt to playable was about 35 minutes, with the complete production flow verified locally by 08:55 UTC. At MAX/native in Chrome, switching languages from title, map and pause preserved slot 1 and the active run. Keyboard and controller input worked in the picker. The six Chinese cues appeared at their authored times over the original voice recording. The production build and focused menu, touch, loading-title and cutscene checks passed.
+
+## 2026-12-11 — Boneman display lettering for six translations
+
+The image font gained 1,013 additional characters for French, German, Spanish, Brazilian Portuguese, Japanese and Simplified Chinese. A further 102 drawings preserve distinct Japanese and Simplified Chinese forms at shared Unicode code points. Native language names, localized loading titles and mixed-script menu and HUD runs use the same bearings, lighting and palette rules. The Korean picker name is included.
+
+ImageGen painted 45 sheets from position-locked shape guides and the shipped v10 gold lettering, then painted paired directional glistens for each sheet. Noto Sans CJK JP Black and SC Black supplied the regional forms. The original Latin caps supply the bodies for the accented letters. Font Studio previews both regional forms and exports the textures, spacing, light maps and v10 palette reference. The original six v10 textures were repacked losslessly and all six decoded pixel hashes were checked.
+
+Prompt to playable was about 41 minutes. Chrome rendered all eight language selections at MAX/native, including the Japanese and Chinese option screens. A corpus check laid out 2,670 translated menu and subtitle lines. The menu layout review checked all eight languages after texture decoding, and the light-state comparison found zero changed alpha pixels beyond one byte of rounding on the sampled glyphs.

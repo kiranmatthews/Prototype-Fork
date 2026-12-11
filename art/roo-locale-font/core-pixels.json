@@ -1,0 +1,32 @@
+{
+  "roo-bonus-v10.png": {
+    "pixelSha256": "99cee1770b376380e10a5f77d270e90b99d23ece3ef0199e9a6ec313f2f23931",
+    "originalBytes": 6072552,
+    "packedBytes": 4612870
+  },
+  "roo-bonus-v10-light1.png": {
+    "pixelSha256": "97e2881d306f9efa920a9e24aac6f4ce7aa2defb8b0d4b0c2da56db837cce67f",
+    "originalBytes": 6116850,
+    "packedBytes": 4659605
+  },
+  "roo-bonus-v10-light2.png": {
+    "pixelSha256": "7b16a250c28125241273ff4ce2c74d22aa1c036fe4cc01bbda878d7f5e90316c",
+    "originalBytes": 6131001,
+    "packedBytes": 4689044
+  },
+  "roo-counter-v10.png": {
+    "pixelSha256": "fc3a439c457a9185c3a550aa2fe25c5eee73bb2b4445b927938b567995dbef39",
+    "originalBytes": 6107605,
+    "packedBytes": 4633201
+  },
+  "roo-counter-v10-light1.png": {
+    "pixelSha256": "ee864a73b2c5ed1a42186673e6d40a6a926eddc155899e5519b7c8b0968892e0",
+    "originalBytes": 6115053,
+    "packedBytes": 4648529
+  },
+  "roo-counter-v10-light2.png": {
+    "pixelSha256": "21c1d7b52a14174e7f972fec04612ebcb61f30ec27dccf97b32302af0ced337b",
+    "originalBytes": 6118018,
+    "packedBytes": 4655652
+  }
+}

@@ -76,7 +76,7 @@ export class CompetitionSurface {
       const text=element.querySelector('.roo-menu-source')?.textContent??'';
       const button=element.closest('.game-menu-button');
       if(button)ctx.filter=getComputedStyle(button).getPropertyValue('--menu-png-colour-filter').trim()||'none';
-      if(!this.rooAtlas.draw(ctx,rooMenuText(text),rect.x+rect.width/2,rect.y+rect.height/2,{size:parseFloat(style.fontSize)*.882,palette:rooMenuPalette(element),lightPosition:button?0:undefined,align:'center',maxWidth:rect.width})){
+      if(!this.rooAtlas.draw(ctx,rooMenuText(text),rect.x+rect.width/2,rect.y+rect.height/2,{size:parseFloat(style.fontSize)*.882,palette:rooMenuPalette(element),language:element.closest<HTMLElement>('[lang]')?.lang,lightPosition:button?0:undefined,align:'center',maxWidth:rect.width})){
         ctx.font=`${style.fontSize} ${style.fontFamily}`;ctx.fillStyle=style.color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,rect.x+rect.width/2,rect.y+rect.height/2,rect.width);
       }
       ctx.restore();return;

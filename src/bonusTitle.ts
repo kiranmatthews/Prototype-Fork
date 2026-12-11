@@ -28,7 +28,7 @@ function titleLayout() {
 }
 
 function glyphCentre(entry: NonNullable<ReturnType<typeof titleLayout>>['glyphs'][number]) {
-  const glyph = ROO_ATLAS_METRICS.bonus.glyphs[entry.char];
+  const glyph = entry.glyph;
   return {
     x: entry.x + (glyph.inkLeft + glyph.inkRight) * entry.sx / 2,
     y: entry.y + ((glyph.inkTop ?? 0) + (glyph.inkBottom ?? 1)) * entry.sy / 2,
@@ -89,7 +89,7 @@ export function paintBonusTitle(
   ctx.scale(bonusTitleWordScale(elapsedMs, reduced), 1);
   ctx.translate(-rect.x - rect.width / 2, 0);
   for (const [index, entry] of layout.glyphs.entries()) {
-    const glyph = ROO_ATLAS_METRICS.bonus.glyphs[entry.char];
+    const glyph = entry.glyph;
     const centre = glyphCentre(entry);
     const pose = bonusTitlePose(elapsedMs, index, reduced);
     ctx.save();

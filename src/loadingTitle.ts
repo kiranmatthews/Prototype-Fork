@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ROO_ATLAS_METRICS } from './roo-type/atlas-metrics';
 import { layoutRooAtlas, rooAtlasGlyphRect } from './roo-type/atlasLayout';
+import { localeLoadingWord } from './roo-type/localeGlyphs';
 import { releaseImageUrl } from './releaseImageUrls';
 
 const metrics = ROO_ATLAS_METRICS.counter;
@@ -34,7 +35,8 @@ function nativeTitleTexture(text: string): THREE.CanvasTexture {
 }
 
 /** Reuse a single shipped PNG light frame, at the actual title's pixel size. */
-export function loadingTitleAtlasUrl(width: number, height: number): string {
+export function loadingTitleAtlasUrl(width: number, height: number, text = 'LOADING'): string {
+  if (localeLoadingWord(text)) return `${import.meta.env.BASE_URL}fonts/roo-locales/loading.webp`;
   const cap = capHeight(width, height);
   const suffix = cap <= 128 ? '-cap128' : cap <= 256 ? '-cap256' : '';
   return releaseImageUrl(`${import.meta.env.BASE_URL}fonts/roo-counter-v${metrics.version}${suffix}.png`);
@@ -67,13 +69,15 @@ export class LoadingTitle {
   private bounds = { left: .5, top: .5, right: .5, bottom: .5 };
 
   constructor(readonly text = 'LOADING') {
-    const layout = layoutRooAtlas(metrics, text, -.065);
+    const word = localeLoadingWord(text);
+    const run = layoutRooAtlas(metrics, text, -.065, undefined, word?.language);
+    const layout = word || !run?.glyphs.some(entry => entry.glyph.page !== undefined) ? run : null;
     if (layout) {
       this.wordWidth = layout.width;
       this.rects = layout.glyphs.map(entry => rooAtlasGlyphRect(metrics, entry));
       this.centreX = (layout.min + layout.max) / 2;
-      const top = Math.min(...layout.glyphs.map(g => metrics.glyphs[g.char].inkTop ?? 0));
-      const bottom = Math.max(...layout.glyphs.map(g => metrics.glyphs[g.char].inkBottom ?? 1));
+      const top = Math.min(...layout.glyphs.map(g => g.glyph.inkTop ?? 0));
+      const bottom = Math.max(...layout.glyphs.map(g => g.glyph.inkBottom ?? 1));
       this.centreY = (top + bottom) / 2;
     } else {
       this.texture = nativeTitleTexture(text);
@@ -87,9 +91,11 @@ export class LoadingTitle {
     this.positions = new THREE.BufferAttribute(new Float32Array(this.rects.length * 12), 3).setUsage(THREE.DynamicDrawUsage);
     const uv = new Float32Array(this.rects.length * 8), indices: number[] = [];
     for (let i = 0; i < this.rects.length; i++) {
-      const glyph = layout && metrics.glyphs[layout.glyphs[i].char];
-      const x = glyph ? glyph.x / metrics.width : 0, y = glyph ? 1 - glyph.y / metrics.height : 1;
-      const w = glyph ? glyph.width / metrics.width : 1, h = glyph ? glyph.height / metrics.height : 1;
+      const glyph = layout?.glyphs[i].glyph;
+      const frame = word?.rects[i] ?? (glyph && [glyph.x, glyph.y, glyph.width, glyph.height]);
+      const width = word?.width ?? metrics.width, height = word?.height ?? metrics.height;
+      const x = frame ? frame[0] / width : 0, y = frame ? 1 - frame[1] / height : 1;
+      const w = frame ? frame[2] / width : 1, h = frame ? frame[3] / height : 1;
       uv.set([x, y, x, y - h, x + w, y - h, x + w, y], i * 8);
       const v = i * 4;
       indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
