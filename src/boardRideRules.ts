@@ -38,16 +38,16 @@ const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]}>();
  * The Shopify page wraps the engine's step with them from outside. Here the
  * player owns one set and runs it round its own step, in the page's order:
  * a wall glances him off instead of stopping him dead; a climb that runs out
- * of speed on a transition rolls back down it fakie; a board air is lined up
- * with its flight and its landing; an unspun vert air comes round to ride out
- * forwards; and a press in a board air reaches for a wall from further out.
- * A level built from a Shopify park (`parkSurfaces`) adds what its meshes
- * need: crossings and exits over its copings, its freestanding rails as bars,
- * the clamber onto its boxes, and the grind that runs out of speed up a rail
- * and slides back down it. (BoneMan's own levels are built on the engine's
- * grind floor: their rails carry him up climbs no grind's speed would last,
- * 10 m between the terraces of the Temple of Embers, and a grind that stalled
- * and slid back would make dead ends of them.)
+ * of speed, on a transition or up a hill, rolls back down it fakie (unless the
+ * stick held on is pushing him up a slope a board can be stood on); a grind
+ * caught pathetically slowly up a sloped rail stalls and slides back down it
+ * (any faster, the engine's grind floor carries him up, so rail lifts stay
+ * lifts); a board air is lined up with its flight and its landing; an unspun
+ * vert air comes round to ride out forwards; and a press in a board air
+ * reaches for a wall from further out. A level built from a Shopify park
+ * (`parkSurfaces`) adds what only its meshes can give: crossings and exits
+ * over its copings, its freestanding rails as bars and the clamber onto its
+ * boxes.
  *
  * A take recorded before these rules plays back without them: every method
  * the rules stand in front of is the engine's own again while the level has
@@ -78,8 +78,8 @@ export class BoardRideRules {
     for (const name of RULED) if (typeof p[name] === 'function') own[name] = p[name];
     installParkImpacts(p);
     this.spine = new SpineTransfers(p, this.projector); this.spine.install();
-    this.slideBack = new GrindSlideBack(p);
-    this.rollBack = new WallRollBack(p);
+    this.slideBack = new GrindSlideBack(p, {slowEntryOnly: true});
+    this.rollBack = new WallRollBack(p, {hills: true});
     this.railHops = new RailHops(p);
     this.airTurn = new AirTurn(p, this.spine, () => this.level, this.projector);
     this.spine.onFly = () => this.airTurn.flyBegan();
@@ -150,7 +150,7 @@ export class BoardRideRules {
     this.stepping = true;
     if (this.park) this.spine.beforeStep(input);
     claimBoardPlant(p, level, input);
-    if (this.park) this.slideBack.beforeStep();
+    this.slideBack.beforeStep();
     this.rollBack.beforeStep(input);
     if (this.park) this.railHops.beforeStep();
   }
@@ -173,7 +173,7 @@ export class BoardRideRules {
     this.stepping = false;
     if (this.park) this.railHops.afterStep();
     this.rollBack.afterStep();
-    if (this.park) this.slideBack.afterStep();
+    this.slideBack.afterStep();
     // (the grind floor is the engine's own again for every other rider's step)
     (CONST as {grindMinSpeed: number}).grindMinSpeed = this.grindFloor;
   }

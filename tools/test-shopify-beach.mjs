@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // The beach park of the archived Shopify skate build, as a level of the main game: its ground, rails and
-// copings arrive from the packed file after the level is built, he starts on foot on the receipt above
-// the plaza facing the park, the sea hands him back to the last ground he stood on, and it is a park like
-// any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
+// copings arrive from the packed file after the level is built, he starts stood on his board on the receipt
+// above the plaza facing the park, as every park starts him, the sea hands him back to the last ground he
+// stood on, and it is a park like any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
 // fails to load, and is not needed.)
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
 
-await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Player }) => {
+await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Level, Player }) => {
   const { findLevel, parseCustomLevelJson } = await server.ssrLoadModule('/src/level.ts');
   const { SHOPIFY_BEACH_SPAWN, SHOPIFY_BEACH_LEVEL } = await server.ssrLoadModule('/src/levels/shopify-beach.ts');
   stock.dispose();
@@ -46,7 +46,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
     assert.ok(level.parkSurfaces, 'its ground is the level\'s ground');
     assert.equal(level.boardRules, true, 'the Shopify park\'s board rules hold in it');
     assert.equal(level.parkCamera, true, 'it is seen from the park camera');
-    assert.equal(level.mountedStart, false, 'he starts on foot, as in the archive');
+    assert.equal(level.mountedStart, true, 'he starts on the board, as every park starts him');
     assert.equal(level.hasOutOfBoundsSurfaces, true, 'its sea is out of bounds');
     assert.ok(level.rails.length >= 170, 'its rails are the level\'s rails');
     scene.updateMatrixWorld(true);
@@ -70,29 +70,45 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
     const put = (x, y, z) => { p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = 0; p.speed = 0; p.walkVelocity.set(0, 0, 0);
       p.state = 'air'; p.grounded = false; p.groundHit = null; };
 
-    // ---- The start: on foot, on the receipt, looking out over the park.
+    // ---- The start: stood on the board, one foot down, on the receipt, looking out over the park.
     step(30);
     assert.ok(p.grounded && p.state === 'ride', 'he stands at the start');
     assert.equal(p.groundHit?.name, 'reciept', 'on the receipt');
     assert.ok(Math.abs(p.pos.x - SHOPIFY_BEACH_SPAWN[0]) < .05 && Math.abs(p.pos.z - SHOPIFY_BEACH_SPAWN[2]) < .05 &&
       Math.abs(p.pos.y - 51) < .1, `where the archive starts its rider (${p.pos.toArray().map(v => v.toFixed(2))})`);
-    assert.equal(p.freeSkate, false, 'on foot');
+    assert.ok(p.freeSkate && p.parkBoardStanding && Math.abs(p.speed) < .05, 'stood on the stopped board');
     assert.ok(Math.abs(p.visualYaw + Math.PI / 2) < .02, `facing the park (${(p.visualYaw * 180 / Math.PI).toFixed(1)} degrees)`);
-    assert.equal(p.travelDir, 'S', 'his frame on foot is the camera\'s, not a turned stretch\'s');
+    assert.equal(p.travelDir, 'S', 'his frame is the camera\'s, not a turned stretch\'s');
 
-    // ---- On foot, the stick's up walks the way the camera looks.
+    // ---- Circle held steps him off, and on foot the stick's up walks the way the camera looks.
+    step(40, { grabHeld: true });
+    assert.equal(p.freeSkate, false, 'Circle held steps him off the board');
+    step(30);
     const from = p.pos.clone();
     step(60, { moveY: 1 });
     assert.ok(p.pos.x - from.x > 1.5 && Math.abs(p.pos.z - from.z) < .6, `up on the stick walks out along the receipt (${(p.pos.x - from.x).toFixed(2)} m)`);
     assert.equal(p.freeSkate, false, 'still on foot');
 
-    // ---- Onto the board and down the receipt: no wipeout from the drop at its end.
+    // ---- Onto the board and down the receipt, off its end to the plaza. The drop there bails him as the same
+    // drop would on any level: only if it is past the tuner's huge-drop distance and impact.
     const top = p.pos.y;
     step(1, { jumpHeld: true, jumpPressed: true, moveY: 1 }); step(34, { jumpHeld: true, moveY: 1 }); step(1, { jumpReleased: true, moveY: 1 });
-    step(480, { moveY: 1 }, () => p.freeSkate && p.grounded && p.pos.y < top - 25);
     assert.equal(p.freeSkate, true, 'X held with the stick gets him on the board');
-    assert.ok(!p.isBailing, 'the roll down the receipt is ridden');
+    let peak = -Infinity, falling = 0, bailed = false, landed = null;
+    step(480, { moveY: 1 }, () => {
+      if (landed === null) {
+        // (up to the moment he lands: a wipeout's own bounces are not the drop)
+        if (!p.grounded) { peak = Math.max(peak, p.pos.y); falling = Math.min(falling, p.vVel); }
+        if (p.isBailing || (p.grounded && p.pos.y < top - 25)) landed = p.pos.y;
+      }
+      bailed ||= p.isBailing;
+      return p.grounded && p.pos.y < top - 25;
+    });
     assert.ok(p.pos.y < top - 25, `it carries him down to the plaza (${top.toFixed(1)} to ${p.pos.y.toFixed(1)} m)`);
+    const drop = peak - landed, huge = drop >= TUNING.hugeDropDistance && -falling >= TUNING.hugeDropImpact;
+    assert.equal(bailed, huge, `the ${drop.toFixed(1)} m drop at ${(-falling).toFixed(1)} m/s ${huge ? 'bails him' : 'is ridden'}, ` +
+      `as on any level (huge drop ${TUNING.hugeDropDistance} m at ${TUNING.hugeDropImpact} m/s)`);
+    if (bailed) step(900, {}, () => !p.isBailing && p.bailDownT <= 0);
 
     // ---- The sea hands him back to the last ground he stood on, and takes no life.
     put(SHOPIFY_BEACH_SPAWN[0], 51.5, SHOPIFY_BEACH_SPAWN[2]); p.freeSkate = false;
@@ -135,7 +151,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
     step(30);
     assert.ok(!finished && p.state !== 'finished', 'standing in the plaza corner ends nothing');
     assert.ok(p.grounded && p.pos.y > 19 && p.pos.y < 22, `he stands on the plaza there (${p.pos.y.toFixed(2)} m)`);
-    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; foot start, roll-in, sea return, rail grind, and no gate or pad.`);
+    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), sea return, rail grind, and no gate or pad.`);
   } finally {
     globalThis.fetch = ownFetch; console.warn = ownWarn;
     level?.dispose();

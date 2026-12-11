@@ -20,8 +20,8 @@ const C: CustomComponent[] = [
 ];
 
 export const SHOPIFY_BEACH_LEVEL: CustomLevelData = {
-  v: 1, name: 'Shopify Beach', spawn: SHOPIFY_BEACH_SPAWN, killY: -110,
-  skatepark: true, alwaysSkate: false, hugeDropBail: false, startWarpPad: false,
+  v: 1, name: 'Shopify Beach', spawn: SHOPIFY_BEACH_SPAWN, killY: -96,
+  skatepark: true, startWarpPad: false,
   shopifyPark: 'beach', sky: 'tropical-clouds', keepPlayFog: true,
   atmosphere: {
     // (the archive's own haze thickens from the eye out to 620 of its metres, which is 992 of the level's;

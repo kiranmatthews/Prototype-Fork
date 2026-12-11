@@ -39,7 +39,12 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
  * from a standstill. A stick held up the wall through the stop first read as
  * the engine's pull-back brake, and then, as the camera came round, as a carve
  * that took him back up the wall. A stick held through the stop is the climb's
- * and is left out until it is let go or moved, so he rolls down the fall line. */
+ * and is left out until it is let go or moved, so he rolls down the fall line.
+ *
+ * The main game asks for `hills` too: there a climb that runs out of speed up
+ * any slope rolls back down it the same way, as Shopify's own skater does,
+ * unless the stick held on along the board is pushing him up a slope it can
+ * be stood on (`pushClimbing`). The Shopify page keeps it to its walls. */
 export class WallRollBack {
   /** His own speed while the engine is handed its turning speed. */
   private own: number | null = null;
@@ -53,14 +58,17 @@ export class WallRollBack {
   /** Roll backs made, for the browser checks. */
   count = 0;
 
-  constructor(private readonly player: unknown) {}
+  constructor(private readonly player: unknown, private readonly options: {hills?: boolean} = {}) {}
 
-  /** On a transition, his wheels on it, the wall not yet over him. */
+  /** Rolling back down from a climb that ran out of speed, not yet at the engine's own pace. */
+  get rollingBack(): boolean { return this.rolling; }
+
+  /** On a transition (or, with `hills`, any slope), his wheels on it, the wall not yet over him. */
   private onWall(): boolean {
     const p = this.player as any, n = p.rideNormal;
     if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing || !p.groundHit) return false;
     if (n.y <= UPRIGHT || n.y >= .995) return false;
-    return p.groundHit.mesh?.userData.pipeTransition === true || n.y < TUNING.steepStand;
+    return this.options.hills === true || p.groundHit.mesh?.userData.pipeTransition === true || n.y < TUNING.steepStand;
   }
 
   /** On a halfpipe the course crosses from lip to lip (the main game's side-on pipes). */
@@ -95,7 +103,8 @@ export class WallRollBack {
     // together, cannot take the engine under it.
     const handed = TURN + Math.max(.5, (TUNING.groundGravity + TUNING.turnaround) * CONST.fixedStep * 1.25);
     const own = this.own ?? p.speed;
-    if (p.lastTy <= CLIMBING || own >= handed) { this.own = null; return; }
+    // (pushed on up a slope a board can be stood on, he climbs at the engine's own pace)
+    if (p.lastTy <= CLIMBING || own >= handed || (this.options.hills && p.pushClimbing)) { this.own = null; return; }
     this.own = own;
     this.handed = handed;
     p.speed = handed;

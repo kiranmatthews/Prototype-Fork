@@ -4,12 +4,15 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 // The board rules brought over from the Shopify park, on the three kinds of floor the main game has:
 // a park behind its chase camera, a side-scrolling line, and a linear course with the camera behind.
 // On all three a board that stops is still stood on, it is turned where it stands, and Circle steps off it.
+// A stick held through a stop turns him but pushes nothing off; a fresh press does. A climb that runs out of
+// speed rolls back fakie, on a hill as on a pipe, unless the stick held on is pushing him up a slope a board
+// can be stood on; a grind caught pathetically slowly up a sloped rail slides back down it.
 
 const floor = (extra = [], more = {}) => ({ id: 'board-rules', name: 'Board rules', data: { v: 1, name: 'Board rules',
   spawn: [0, .12, 0], killY: -30, sky: 'day', ...more,
   components: [{ t: 'platform', p: [0, -.5, 0], s: [400, 1, 400] }, { t: 'gate', p: [150, 0, 150] }, ...extra] } });
 
-await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => {
+await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Player }) => {
   stock.dispose();
   const dt = CONST.fixedStep;
   const run = (entry, script) => {
@@ -45,8 +48,9 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     assert.ok(p.freeSkate && p.parkBoardStanding, 'he waits stood on the board, one foot down');
     step(90, { moveY: 1 });
     assert.ok(p.freeSkate && p.speed > 6, `the stick forward pushes off (${p.speed.toFixed(2)} m/s)`);
-    // Rolled out with nothing held: the board stops under him and he stays on it.
-    step(1500, {}, () => stopped(p) && p.parkBoardStanding);
+    // Rolled out with nothing held: Shopify's long coast, and then the board stops under him and he stays on it.
+    const coast = step(2400, {}, () => stopped(p) && p.parkBoardStanding);
+    assert.ok(coast * dt > 15, `the board coasts a long way before it stops, as in the Shopify park (${(coast * dt).toFixed(1)} s)`);
     assert.ok(stopped(p), `the board rolls out to a stop (${p.speed.toFixed(2)} m/s)`);
     assert.ok(p.freeSkate && p.parkBoardStanding, 'a board that stops is still stood on');
     step(120);
@@ -68,13 +72,22 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     assert.equal(p.freeSkate, false, 'off the board by his own choice, he stays off it');
   });
 
-  // A wipeout taken on the board in a park hands the board back.
-  run(floor([], { skatepark: true }), ({ p, step }) => {
+  // A wipeout taken on the board in a park: he gets up on foot, as on the Shopify page, and X with the stick
+  // puts him back on it. Abandon ship works in a judged competition run, and a huge drop bails him on any level.
+  run(floor([], { skatepark: true, hugeDropBail: false }), ({ p, level, step, mount }) => {
     step(40); step(90, { moveY: 1 });
     p.bail(false, p.speed, 'balance');
     assert.equal(p.freeSkate, false, 'a wipeout throws him off the board');
-    step(900, {}, () => p.freeSkate && p.bailDownT <= 0);
-    assert.ok(p.freeSkate, 'a park hands the board back after a wipeout taken on it');
+    step(900, {}, () => p.bailDownT <= 0 && !p.isBailing);
+    step(60);
+    assert.equal(p.freeSkate, false, 'he gets up from a wipeout on foot, and nothing hands the board back');
+    mount({ moveY: 1 });
+    assert.ok(p.freeSkate, 'X held with the stick puts him back on the board');
+    p.competitionMode = true;
+    assert.equal(p.boardAbandonAllowed, true, 'abandon ship works in a judged competition run');
+    p.competitionMode = false;
+    assert.equal(level.hugeDropBail, false);
+    assert.equal(p.fallBails(level), true, 'a huge drop bails him here as on every level, whatever the level says');
   });
 
   // A park whose start stands in a turned stretch: the stretch is the way he faces and the way his board
@@ -101,32 +114,47 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     assert.equal(level.zoneAt(0, 0)?.line, true, 'the floor is played on one line');
     mount({ moveX: 1 });
     assert.ok(p.freeSkate && facing(p, 1, 0) > .99 && p.speed > 5, 'he rides east along the line');
-    // The stick pulled back is the brake. It stops him; it does not turn him, and it does not take the board away.
-    step(200, { moveX: -1 });
-    assert.ok(stopped(p) && p.freeSkate, 'the pull-back brake stops the board and leaves him on it');
-    assert.ok(facing(p, 1, 0) > .99, 'the stick still held from the brake does not turn him round');
-    assert.ok(p.parkBoardStanding, 'he stands on the stopped board');
-    const stoppedAt = p.pos.x;
-    step(30);
-    assert.ok(p.freeSkate && Math.abs(p.pos.x - stoppedAt) < .01, 'let go, he waits on the board');
-    // Pressed afresh against the board, the stick turns him right round and then pushes the other way.
-    const steps = step(200, { moveX: -1 }, () => facing(p, -1, 0) > .99);
-    assert.ok(facing(p, -1, 0) > .99, 'a fresh press against the board turns him right round');
+    // The stick pulled back is the brake. It stops him and leaves him on the board; held on, it turns him right
+    // round where he stands, quickly, and pushes nothing off.
+    let stoppedAt = null, stopStep = 0, turnStart = 0, n = 0;
+    step(400, { moveX: -1 }, () => {
+      n++;
+      if (stoppedAt === null && stopped(p)) { stoppedAt = p.pos.x; stopStep = n; assert.ok(facing(p, 1, 0) > .99, 'he stops facing the way he was going'); }
+      if (stoppedAt !== null && !turnStart && facing(p, 1, 0) < .999) turnStart = n;
+      return stoppedAt !== null && facing(p, -1, 0) > .99;
+    });
+    assert.ok(stoppedAt !== null && stopped(p) && p.freeSkate, 'the pull-back brake stops the board and leaves him on it');
+    assert.ok(facing(p, -1, 0) > .99, 'the stick held on from the brake turns him right round');
     assert.ok(Math.abs(p.pos.x - stoppedAt) < .05, `he turns where he stands (${(p.pos.x - stoppedAt).toFixed(3)} m)`);
-    assert.ok(steps * dt > .6 && steps * dt < 2.2, `the turn takes its time, and no more (${(steps * dt).toFixed(2)} s)`);
+    const grace = (turnStart - stopStep) * dt, turnRound = (n - turnStart) * dt;
+    assert.ok(grace > .05 && grace < .2, `he stands a moment before the held stick turns him (${grace.toFixed(2)} s)`);
+    assert.ok(turnRound > TUNING.boardTurnRound * .8 && turnRound < TUNING.boardTurnRound + .05,
+      `the turn takes the tuner's turn-round time (${turnRound.toFixed(2)} s, tuned ${TUNING.boardTurnRound} s)`);
+    step(60, { moveX: -1 });
+    assert.ok(stopped(p) && p.freeSkate && p.parkBoardStanding && Math.abs(p.pos.x - stoppedAt) < .05, 'still held, it pushes nothing off');
+    // Let go and pressed afresh, the stick pushes him off along the line.
+    step(10);
     step(45, { moveX: -1 });
-    assert.ok(p.pos.x < stoppedAt - .5 && p.speed > 3, 'and then pushes off back along the line');
+    assert.ok(p.pos.x < stoppedAt - .5 && p.speed > 3, 'pressed afresh, it pushes him off back along the line');
     assert.ok(Math.abs(p.pos.z) < .05, `all of it on the line (${p.pos.z.toFixed(3)} m off it)`);
+    // Braked and let go, a fresh press against the board turns him right round and then pushes the other way.
+    step(400, { moveX: 1 }, () => stopped(p)); step(20);
+    assert.ok(stopped(p) && p.freeSkate && facing(p, -1, 0) > .99, 'braked and let go, he faces the way he was going');
+    const freshAt = p.pos.x;
+    step(200, { moveX: 1 }, () => facing(p, 1, 0) > .99 && p.speed > .5);
+    step(45, { moveX: 1 });
+    assert.ok(facing(p, 1, 0) > .99 && p.pos.x > freshAt + .5 && p.speed > 3, 'a fresh press against the board turns him round and pushes off');
     // X pushes a stood board off the way it points.
-    step(200, { moveX: 1 }); step(20);
-    assert.ok(stopped(p) && p.freeSkate && facing(p, -1, 0) > .99, 'braked again, he faces the way he was going');
+    step(400, { moveX: -1 }, () => stopped(p)); step(40);
+    assert.ok(p.parkBoardStanding, 'he stands on the stopped board');
+    assert.ok(stopped(p) && p.freeSkate && facing(p, 1, 0) > .99, 'braked again, he faces the way he was going');
     step(1, { jumpPressed: true, jumpHeld: true }); step(3, { jumpHeld: true }); step(1, { jumpReleased: true }); step(40);
-    assert.ok(p.speed > 3 && facing(p, -1, 0) > .99, 'a tap of X pushes the stood board off the way it points');
+    assert.ok(p.speed > 3 && facing(p, 1, 0) > .99, 'a tap of X pushes the stood board off the way it points');
     // L2 brakes and holds.
     step(160, { brakeHeld: true });
     assert.ok(stopped(p) && p.freeSkate && p.parkBoardStanding, 'L2 brakes to a stop on the board');
     const held = p.pos.x;
-    step(60, { brakeHeld: true, moveX: -1 });
+    step(60, { brakeHeld: true, moveX: 1 });
     assert.ok(stopped(p) && Math.abs(p.pos.x - held) < .01, 'L2 held keeps him there against the stick');
     step(30); step(40, { grabHeld: true });
     assert.equal(p.freeSkate, false, 'Circle steps off the stopped board');
@@ -136,9 +164,18 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
   run(floor(), ({ p, step, mount }) => {
     mount({ moveY: 1 });
     assert.ok(p.freeSkate && facing(p, 0, -1) > .99 && p.speed > 5, 'he rides up the course');
+    let braked = null;
+    step(400, { moveY: -1 }, () => {
+      if (braked || !stopped(p)) return false;
+      braked = p.pos.clone();
+      assert.ok(facing(p, 0, -1) > .99, 'he stops facing the way he was going');
+      return true;
+    });
+    assert.ok(braked && p.freeSkate, 'the pull-back brake stops the board and leaves him on it');
     step(200, { moveY: -1 });
-    assert.ok(stopped(p) && p.freeSkate && p.parkBoardStanding, 'the pull-back brake stops the board and leaves him on it');
-    assert.ok(facing(p, 0, -1) > .99, 'the stick still held from the brake does not turn him round');
+    assert.ok(p.parkBoardStanding, 'he stands on the stopped board');
+    assert.ok(facing(p, 0, 1) > .9 && stopped(p) && p.pos.distanceTo(braked) < .05,
+      `held on, the stick from the brake turns him round toward it and pushes nothing off (${facing(p, 0, 1).toFixed(3)})`);
     step(30);
     // The stick to one side: the board turns on the spot until it all but faces the stick, then pushes.
     const at = p.pos.clone();
@@ -183,6 +220,57 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     `across a side-on pipe the held stick still pumps (${middle['true/true'].toFixed(2)} m/s held, ${middle['true/false'].toFixed(2)} let go)`);
   assert.ok(Math.abs(middle['true/false'] - middle['false/false']) < 1e-6, 'let go, the two pipes roll him back alike');
 
+  // ---- A hill. Held on, the stick pushes the board up any slope it can be stood on, if slowly; let go, or up
+  // a slope too steep to stand a board on, the climb runs out and rolls him back down fakie, still on the board.
+  for (const [deg, keep] of [[15, true], [15, false], [30, true]]) {
+    const len = 30, rise = len * Math.tan(deg * Math.PI / 180);
+    run(floor([{ t: 'ramp', p: [0, 0, -15], len, rise, w: 12, edgeGrinding: false }]), ({ p, step }) => {
+      const what = `a ${deg} degree hill, the stick ${keep ? 'held on' : 'let go'}`;
+      step(30);
+      p.freeSkate = true; p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.speed = 6;
+      const stance = p.stance, rolls = () => p.rideRulesView?.rollBack.count ?? 0;
+      let least = Infinity;
+      step(900, keep ? { moveY: 1 } : {}, () => {
+        if (p.pos.z < -3 && p.pos.z > -27) least = Math.min(least, p.speed);
+        return rolls() > 0 || p.pos.z < -28;
+      });
+      if (deg === 15 && keep) {
+        assert.ok(p.pos.z < -28 && rolls() === 0, `${what}: he climbs it to the top (z ${p.pos.z.toFixed(2)})`);
+        assert.ok(least >= TUNING.climbHoldSpeed - .05, `${what}: never slower than the held climb speed (${least.toFixed(2)} m/s)`);
+        return;
+      }
+      assert.equal(rolls(), 1, `${what}: the climb that ran out of speed rolled back`);
+      assert.ok(p.freeSkate && p.stance === -stance, `${what}: on the board, fakie`);
+      step(20);
+      assert.ok(facing(p, 0, 1) > .9 && p.speed > .3 && !p.parkBoardStanding, `${what}: rolling back down the hill, not stood (${p.speed.toFixed(2)} m/s)`);
+      step(600, {}, () => p.pos.z > 1);
+      assert.ok(p.pos.z > 1 && p.freeSkate && p.state === 'ride' && p.stance === -stance, `${what}: down on the flat, still on the board, fakie`);
+    });
+  }
+
+  // ---- A sloped rail. Caught pathetically slowly, a climbing grind stalls and slides back down; caught at any
+  // ordinary speed, the grind floor carries him on up it (until, with nothing on the stick, he loses his balance).
+  let slid = 0, carried = 0, floorHeld = Infinity;
+  for (const slow of [true, false]) {
+    run(floor([{ t: 'rail', p: [0, 1, 0], pts: [[0, 0, 0, 0], [0, -20, 0, 6]] }]), ({ p, level, step }) => {
+      step(30);
+      const rail = level.rails.find(r => r.totalLength > 15);
+      p.freeSkate = true; p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.speed = slow ? 1.5 : 9; floorHeld = Infinity;
+      p.enterGrind(rail, rail.closest(rail.pointAt(1)), level);
+      assert.equal(p.state, 'grind');
+      const backs = () => p.rideRulesView?.slideBack.count ?? 0, from = p.pos.y;
+      step(600, {}, () => { if (p.state === 'grind') floorHeld = Math.min(floorHeld, p.speed); return backs() > 0 || p.state !== 'grind'; });
+      if (slow) { assert.equal(backs(), 1, 'a grind caught slowly up a sloped rail stalls and slides back'); slid = p.pos.y - from; }
+      else {
+        assert.equal(backs(), 0, 'a grind caught at an ordinary speed is carried up');
+        assert.ok(floorHeld >= CONST.grindMinSpeed - .01, `the grind floor holds him up the climb (${floorHeld.toFixed(2)} m/s)`);
+        carried = p.pos.y - from;
+      }
+    });
+  }
+  assert.ok(carried > slid + 1, `the grind floor carries an ordinary catch on up the climb (${carried.toFixed(2)} m against ${slid.toFixed(2)} m)`);
+
   console.log('Board rules passed: a stopped board is stood on, turned on the spot and stepped off, in a park, on a side-scrolling line and on a linear course; ' +
-    `a stalled climb rolls back fakie, pumping across a side-on pipe (${middle['true/true'].toFixed(1)} against ${middle['true/false'].toFixed(1)} m/s).`);
+    `a stalled climb rolls back fakie, pumping across a side-on pipe (${middle['true/true'].toFixed(1)} against ${middle['true/false'].toFixed(1)} m/s); ` +
+    'a held stick climbs a hill a board can be stood on, a let-go one rolls back, and only a slow catch slides back down a rail.');
 });

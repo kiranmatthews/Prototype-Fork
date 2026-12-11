@@ -60,6 +60,8 @@ export const TUNING = {
   launchSomersaultEase: 1,
   chargeBoost: 9, // THE skate acceleration: holding X builds speed toward maxSpeed
   cruiseSpeed: 12, // baseline the board holds on its own while skating (no input)
+  climbHoldSpeed: 3, // BOARD RULES: the stick held on into a climb keeps the board going up any slope it can be stood on (to about 20°) at no less than this
+  boardTurnRound: 0.45, // BOARD RULES: seconds a stood board takes to turn right round on a side-scrolling line
   chargeDecay: 10, // rate the board eases UP to cruiseSpeed when you're below it. (It no longer bleeds you DOWN to cruise — that was punishing you for steering, and overspeed now goes through the normal friction model.)
   downhillMax: 30.5, // hard ceiling for speed EARNED downhill (charge still tops at maxSpeed)
   vertMax: 32, // speed ceiling on TRANSITIONS. Above downhillMax (30.5) so vert is the FASTEST surface in the game, the way THPS reads — and the ceiling is enforced as a bleed now, not a one-frame chop, so arriving hot keeps its momentum readable
@@ -95,6 +97,7 @@ export const TUNING = {
   grindSpeed: 5, // reference speed: you grind at ENTRY speed; slower than this drifts harder
   grindJumpForce: 12.5, // vertical pop when jumping off a rail
   grindTransferSpeed: 4.8, // sideways launch speed from a direction held BEFORE releasing a rail ollie
+  grindSlideBackEntry: 2.5, // BOARD RULES: a grind caught slower than this (m/s along the ground) up a sloped rail can stall and slide back down it fakie; any faster and the grind floor carries him up the climb
   grindTrickBoost: 3, // speed earned once when a rail departure lands an air trick onto a rail
   underRailCooldown: 1.5, // seconds between under-rail hang switches (Circle on a rail)
   spinDuration: 0.3,
@@ -309,6 +312,8 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   jumpChargeTime: { min: 0.2, max: 1.5, step: 0.05 },
   chargeBoost: { min: 0, max: 40, step: 0.5 },
   cruiseSpeed: { min: 6, max: 20, step: 0.5 },
+  climbHoldSpeed: { min: 0, max: 8, step: 0.25 },
+  boardTurnRound: { min: 0.15, max: 1.5, step: 0.05 },
   chargeDecay: { min: 0.5, max: 20, step: 0.5 },
   downhillMax: { min: 10, max: 45, step: 0.5 },
   vertMax: { min: 20, max: 50, step: 0.5 },
@@ -344,6 +349,7 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   grindSpeed: { min: 5, max: 50, step: 1 },
   grindJumpForce: { min: 4, max: 30, step: 0.5 },
   grindTransferSpeed: { min: 0, max: 10, step: 0.1 },
+  grindSlideBackEntry: { min: 0, max: 8, step: 0.25 },
   grindTrickBoost: { min: 0, max: 8, step: 0.5 },
   underRailCooldown: { min: 0.5, max: 4, step: 0.1 },
   spinDuration: { min: 0.1, max: 1.2, step: 0.05 },
@@ -503,6 +509,8 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
 export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   cruiseSpeed: 'Board Cruise Speed (m/s)',
   maxSpeed: 'Board Charged Speed (m/s)',
+  climbHoldSpeed: 'Board Held Climb Speed (m/s)',
+  boardTurnRound: 'Board Turn-Round Time (s)',
   chargeDecay: 'Board Cruise Pickup (m/s²)',
   chargeBoost: 'Board Charge Acceleration (m/s²)',
   ollieMinVelocity: 'Board Tap Ollie Pop (m/s)',
@@ -550,6 +558,7 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   balanceReentryRelief: 'Linked Catch Relief',
   balanceSpeedEffect: 'Grind Speed Influence',
   grindSpeed: 'Grind Speed Reference',
+  grindSlideBackEntry: 'Grind Slide-Back Entry (m/s)',
   grindTrickBoost: 'Rail Trick Speed Reward',
   balanceInertia: 'Balance Momentum',
   balanceEdgePower: 'Edge Curve Power',
@@ -653,6 +662,10 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'THE skate accelerator: holding X builds speed toward maxSpeed at this rate. Also how fast you dig out of a stop.',
   cruiseSpeed:
     'Speed the board approaches on flat ground while steering. Hold Jump to accelerate toward the charged speed. Slopes, boosts and sustained overdrive can carry extra speed.',
+  climbHoldSpeed:
+    'With the stick held on along the board up a slope it can be stood on (about 20 degrees or less), the board keeps climbing at no less than this, however steep: he still has a foot to push with. Let go, or on anything steeper or a transition, the climb lasts as long as its speed and then rolls him back down fakie. 0 turns the held climb off.',
+  boardTurnRound:
+    'How long a stood board takes to turn right round on a side-scrolling line, easing in and out. A stick held through the stop turns him; only a fresh press (or X) pushes him off.',
   chargeDecay:
     'The PICK-UP rate only: how fast the board eases UP to cruiseSpeed when you are below it — coasting back up to cruise, or recovering after a hill scrubbed you. It no longer drags you DOWN to cruise from above. Bleeding at this rate while you held a direction was HARSHER than letting go of the stick entirely, so steering was punished and holding X forever was the only way to keep a hard-won hill; overspeed now goes through the normal friction model whether you steer or coast.',
   downhillMax:
@@ -712,6 +725,8 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'Friction a FLAT rail scrubs off per second. 0 (default) = a rail HOLDS the speed you brought it, and only a climb costs you — the slope works the grind line either way, so downhill rails still feed speed. Dial it up to make long grinds a speed decision again; a crosswise slide scrubs the full amount, a crooked grind about half, a nosegrind least.',
   railSpeedBoost:
     'EXTRA flat speed granted on every grind catch. This ships at 0 so ordinary catches keep their incoming speed. Downhill rails and the separate Rail Trick Speed Reward can earn additional speed.',
+  grindSlideBackEntry:
+    'A grind caught slower than this, measured along the ground, can stall on a climbing rail and slide back down it fakie, as Shopify\'s skater does. Any faster and the grind floor carries him up the climb, so rail lifts never become dead ends. 0 turns the slide back off.',
   grindTrickBoost:
     'Speed added once when a rail departure lands a completed flip, grab or scored rotation back onto a rail, in campaign and competition. Plain hops and grind-style switches earn none. Repeated successful links build speed up to downhillMax; 0 disables this reward.',
   perfectGrindSpeed:
@@ -981,6 +996,8 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
     keys: [
       'cruiseSpeed',
       'maxSpeed',
+      'climbHoldSpeed',
+      'boardTurnRound',
       'chargeDecay',
       'chargeBoost',
       'ollieMinVelocity',
@@ -1035,7 +1052,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
   { title: 'LEDGE GRAB', keys: ['ledgeGrabTime', 'ledgeClimbTime', 'ledgeClimbPop', 'ledgeReach'] },
   {
     title: 'GRINDS',
-    keys: ['railSnapDistance', 'grindApproachMargin', 'railTripSpeed', 'railSpeedBoost', 'grindTrickBoost', 'grindDrag', 'perfectGrindSpeed', 'perfectGrindHold', 'grindSpeed', 'grindJumpForce', 'grindTransferSpeed', 'underRailCooldown', 'balanceDrift', 'balanceControl', 'balanceEntryLean', 'grindCalm', 'balanceSpeedEffect'],
+    keys: ['railSnapDistance', 'grindApproachMargin', 'railTripSpeed', 'railSpeedBoost', 'grindSlideBackEntry', 'grindTrickBoost', 'grindDrag', 'perfectGrindSpeed', 'perfectGrindHold', 'grindSpeed', 'grindJumpForce', 'grindTransferSpeed', 'underRailCooldown', 'balanceDrift', 'balanceControl', 'balanceEntryLean', 'grindCalm', 'balanceSpeedEffect'],
   },
   {
     title: 'BALANCE · SHARED',
