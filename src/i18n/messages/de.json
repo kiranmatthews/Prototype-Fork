@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "Beulen bleiben, Motoren brennen. Halte zu Fuß Sprung und eine Richtung zum Skaten. Schnapp dir ein Kart oder einen grünen Leihwagen.",
   "Choose your thread on each platform.": "Wähle auf jeder Plattform deine Spur.",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "Halte {jump} und lass an gelben Markierungen los. Drücke erneut {grind} zum Einhaken. {left}{right} Balance / Zielen.",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "{jump} halten Gas · {up}{down}{left}{right} Lenken · {grab} Bremse · {transfer} Drift · {spin} Flammenantrieb · {grind} Stehlen / Abspringen · {inventory} Waffe",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "{jump} halten Gas · {up}{down}{left}{right} Lenken · {grab} Bremse · {transfer} Drift · {spin} Flammenantrieb · {grind} Stehlen / Abspringen · {brake} Waffe",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "Beulen bleiben, Motoren brennen. Halte zu Fuß {jump} und eine Richtung zum Skaten. Grüne Leihkarts landen per Fallschirm. Nimm eins oder schnapp dir ein anderes.",
   "GO!": "Los!",
   "{count} / {total} BOXES": "{count} / {total} Kisten",

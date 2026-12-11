@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "撞痕会保留，引擎会起火。徒步时按住跳跃和方向键即可滑行。抢一辆车，或开走绿色备用车。",
   "Choose your thread on each platform.": "在每个平台上选择要走的轨道。",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "按住{jump}，在琥珀色标记处松开。再按{grind}扣住轨道。{left}{right}保持平衡或瞄准。",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "按住{jump}加速 · {up}{down}{left}{right}转向 · {grab}刹车 · {transfer}漂移 · {spin}火焰推进 · {grind}抢车／跳车 · {inventory}武器",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "按住{jump}加速 · {up}{down}{left}{right}转向 · {grab}刹车 · {transfer}漂移 · {spin}火焰推进 · {grind}抢车／跳车 · {brake}武器",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "撞痕会保留，引擎会起火。徒步时按住{jump}和方向键即可滑行。绿色备用车会空投下来，开走一辆或从对手那里抢车。",
   "GO!": "出发！",
   "{count} / {total} BOXES": "箱子 {count}/{total}",

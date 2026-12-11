@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "Les bosses restent, les moteurs brûlent. À pied, maintenez Saut et une direction pour skater. Volez une voiturette ou prenez-en une verte.",
   "Choose your thread on each platform.": "Choisissez votre voie sur chaque plateforme.",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "Maintenez {jump} et relâchez aux repères ambrés. Rappuyez sur {grind} pour accrocher le rail. {left}{right} Équilibre / visée.",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "Maintenir {jump} Accélérer · {up}{down}{left}{right} Diriger · {grab} Freiner · {transfer} Déraper · {spin} Propulseurs · {grind} Voler / sauter · {inventory} Arme",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "Maintenir {jump} Accélérer · {up}{down}{left}{right} Diriger · {grab} Freiner · {transfer} Déraper · {spin} Propulseurs · {grind} Voler / sauter · {brake} Arme",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "Les bosses restent, les moteurs brûlent. À pied, maintenez {jump} et une direction pour skater. Des voiturettes vertes sont parachutées. Prenez-en une ou volez-en une autre.",
   "GO!": "Partez !",
   "{count} / {total} BOXES": "{count} / {total} caisses",

@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "へこみは残り、エンジンは燃えます。徒歩ではジャンプと方向を長押しでスケート。カートを奪うか、緑の代車に乗ろう。",
   "Choose your thread on each platform.": "各足場で進むレールを選ぼう。",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "{jump}を長押しし、琥珀色の印で離す。{grind}をもう一度押してレールをつかむ。{left}{right}でバランスと方向を調整。",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "{jump}長押し 加速 · {up}{down}{left}{right} ハンドル · {grab} ブレーキ · {transfer} ドリフト · {spin} 火炎ブースター · {grind} 奪う／降りる · {inventory} アイテム",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "{jump}長押し 加速 · {up}{down}{left}{right} ハンドル · {grab} ブレーキ · {transfer} ドリフト · {spin} 火炎ブースター · {grind} 奪う／降りる · {brake} アイテム",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "へこみは残り、エンジンは燃えます。徒歩では{jump}と方向を長押しでスケート。空から降ってくる緑の代車に乗るか、カートを奪おう。",
   "GO!": "スタート！",
   "{count} / {total} BOXES": "箱 {count} / {total}",

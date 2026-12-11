@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "Amassados ficam e motores pegam fogo. A pé, segure Pular e uma direção para andar de skate. Roube um carrinho ou pegue um verde.",
   "Choose your thread on each platform.": "Escolha o trilho em cada plataforma.",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "Segure {jump} e solte nas marcas âmbar. Aperte {grind} de novo para pegar o trilho. {left}{right} Equilíbrio / mira.",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "Segure {jump} Acelerar · {up}{down}{left}{right} Virar · {grab} Frear · {transfer} Derrapar · {spin} Propulsores · {grind} Roubar / saltar · {inventory} Arma",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "Segure {jump} Acelerar · {up}{down}{left}{right} Virar · {grab} Frear · {transfer} Derrapar · {spin} Propulsores · {grind} Roubar / saltar · {brake} Arma",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "Amassados ficam e motores pegam fogo. A pé, segure {jump} e uma direção para andar de skate. Carrinhos verdes chegam de paraquedas. Pegue um ou roube outro.",
   "GO!": "Já!",
   "{count} / {total} BOXES": "{count} / {total} caixas",

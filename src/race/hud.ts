@@ -196,7 +196,7 @@ export class RaceHud {
     } else {
       if (railControls) setPromptText(railControls,(s.railChoices ? t('Choose your thread on each platform.') + ' ' : '') + t('Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.'),localize);
       if (controls) {
-        setPromptText(controls,t('Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon'),localize);
+        setPromptText(controls,t('Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon'),localize);
         const note=document.createElement('p');
         setPromptText(note,t('Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.'),localize);
         controls.after(note);

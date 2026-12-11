@@ -362,7 +362,7 @@
   "Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.": "찌그러진 자국은 남고 엔진은 불탑니다. 걸을 때 점프와 방향을 길게 눌러 보드를 타세요. 카트를 빼앗거나 초록색 대여 카트를 타세요.",
   "Choose your thread on each platform.": "각 발판에서 타고 갈 레일을 고르세요.",
   "Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.": "{jump}을 길게 눌렀다가 호박색 표시에서 놓으세요. {grind}을 다시 눌러 레일을 잡으세요. {left}{right} 균형 / 조준.",
-  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon": "{jump} 길게 가속 · {up}{down}{left}{right} 조향 · {grab} 브레이크 · {transfer} 드리프트 · {spin} 화염 부스터 · {grind} 탈취 / 탈출 · {inventory} 무기",
+  "Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {brake} Weapon": "{jump} 길게 가속 · {up}{down}{left}{right} 조향 · {grab} 브레이크 · {transfer} 드리프트 · {spin} 화염 부스터 · {grind} 탈취 / 탈출 · {brake} 무기",
   "Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.": "찌그러진 자국은 남고 엔진은 불탑니다. 걸을 때 {jump}와 방향을 길게 눌러 보드를 타세요. 낙하산으로 오는 초록색 카트를 타거나 다른 카트를 빼앗으세요.",
   "GO!": "출발!",
   "{count} / {total} BOXES": "상자 {count} / {total}",
