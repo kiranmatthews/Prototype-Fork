@@ -60,6 +60,8 @@ try {
     await advance(4);
     await page.keyboard.down(key); await page.keyboard.down('Space'); await advance(24);
     await page.keyboard.up('Space'); const launch = await advance(4);
+    // Abandon Ship is a rapid double tap of X: tap, then press again.
+    await page.keyboard.down('Space'); await advance(2); await page.keyboard.up('Space'); await advance(2);
     await page.keyboard.down('Space'); await advance(3);
     const wanted = await page.evaluate(({x,y}) => {
       const g=window.__game,p=g.player,f=p.courseInputDirection(g.getLevel())??p.camDir;

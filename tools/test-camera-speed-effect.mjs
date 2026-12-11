@@ -165,6 +165,38 @@ try {
       near(sun.shadow.bias, -.0002, 'desert shadow bias leaked into another course');
     }
   }
+  // A Shopify park keeps its archive's shadows: a box a third the width, in a map half the size, that moves a whole
+  // texel at a time. All three go back when the level does.
+  {
+    const scene = new THREE.Scene();
+    const level = { shopifyPark: 'beach', atmosphere: { sunDirection: [-0.4005, 0.4067, 0.8211] } };
+    const { sun, updateSunShadow } = new Function('THREE', 'scene', 'document', 'level', 'activeSky',
+      'current', 'isDesertCanyonLevel', 'DESERT_SHADOW_HALF', 'snapDesertShadowFocus',
+      'const competition = null, TOUCH_PRESENTATION = false;\n' + shadowSetup + '; return { sun, updateSunShadow };')(
+        THREE, scene, { body: { classList: { contains: () => false } } }, level, 'day', { id: 'shopify-beach' },
+        isDesertCanyonLevel, DESERT_SHADOW_HALF, snapDesertShadowFocus);
+    const direction = new THREE.Vector3(...level.atmosphere.sunDirection).normalize();
+    const right = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, direction).normalize();
+    const up = new THREE.Vector3().crossVectors(direction, right).normalize();
+    for (const focus of [new THREE.Vector3(-132.47, 50.08, 4.37), new THREE.Vector3(17.313, 3.2, -61.77)]) {
+      updateSunShadow(focus.x, focus.y, focus.z);
+      assert.equal(sun.shadow.camera.right, 32, 'a Shopify park lost its shadow box');
+      assert.equal(sun.shadow.mapSize.x, 2048, 'a Shopify park lost its shadow map size');
+      assert.equal(sun.shadow.map, null, 'the shadow map was not handed back to be made again at its new size');
+      const texel = 64 / 2048;
+      for (const axis of [right, up]) {
+        const texels = sun.target.position.dot(axis) / texel;
+        near(texels, Math.round(texels), 'a Shopify park\'s shadow box left its texel lattice');
+      }
+      assert.ok(sun.target.position.distanceTo(focus) < texel, 'a Shopify park\'s shadow box left its rider');
+      near(sun.position.clone().sub(sun.target.position).normalize().dot(direction), 1, 'a Shopify park\'s sun moved');
+    }
+    delete level.shopifyPark;
+    delete level.atmosphere;
+    updateSunShadow(0, 0, 0);
+    assert.equal(sun.shadow.camera.right, 96, 'a Shopify park\'s shadow box leaked into another course');
+    assert.equal(sun.shadow.mapSize.x, 4096, 'a Shopify park\'s shadow map size leaked into another course');
+  }
   assert.match(playerSource, /get cameraSkateSpeed\(\): number/,
     'Player does not expose deterministic board-owned camera speed');
   assert.match(mainSource, /const cameraSkateSpeed = player\.cameraSkateSpeed/,

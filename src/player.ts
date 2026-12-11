@@ -19,6 +19,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
+import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
@@ -152,6 +153,7 @@ import {
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
 import type { ParkWallFace } from './parkSurfaceIndex';
+import { solidContact } from './worldSolids';
 import type { SolidQuery, SolidSurface } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
@@ -913,6 +915,21 @@ const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
 const VERT_RAY_O = new THREE.Vector3();
 const VERT_RAY_D = new THREE.Vector3();
+const FACE_BOX = new THREE.Box3();
+/**
+ * A WALL OF THE FALLEN BODY'S OWN (fallenBodyHasWallAt). Looked for at these heights above the game's point (his
+ * shins and his chest), from the point to `reach` past its own edge, and it has to face him (`facing`: the least
+ * of its normal along the collider's). A collider that stands less than `least` above his feet is not asked about.
+ */
+const OWN_WALL = { heights: [0.3, 0.9], reach: 0.3, least: 0.1, facing: 0.3 } as const;
+const OWN_WALL_SIDE = new THREE.Vector3();
+const OWN_WALL_QUERY: SolidQuery = {
+  low: 0, high: 0, radius: 0.1, ignoreGround: true,
+  // (only what faces him from that side: the end of the deck he has just come off, behind him, is not it)
+  ignoreContact: (_mesh, _point, normal) => normal.x * OWN_WALL_SIDE.x + normal.z * OWN_WALL_SIDE.z < OWN_WALL.facing,
+};
+const OWN_WALL_CONTACT = solidContact();
+const OWN_WALL_TO = new THREE.Vector3();
 // feeler height ladder relative to the remembered lip: slightly above first
 // (a rising lip pulls the hang up), then at, then a short scan below (a
 // dipping lip is re-caught instead of lost)
@@ -1121,6 +1138,14 @@ const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 // stable ground hands the final beat to a shoulder-roll and moving stand-up.
 const BAIL_RECOVER_TIME = 0.62;
 const BAIL_STABLE_TIME = 0.08;
+/**
+ * TUMBLING DOWN A FACE (stepRide). A fallen rider on a transition too steep to lie on (footGrip - 0.03) tumbles
+ * down the fall line; on gentler ground his point takes its pace from his body. At that one threshold the two took
+ * turns: a body lying pressed into a vert face carried the point up to where the face was too steep, the tumble took
+ * it down a step, and the body carried it up again, so he hovered below the coping and was never still long enough
+ * to get up. Once he tumbles, he tumbles on until the face's normal reads at least `until` (footGrip is 0.3).
+ */
+const BAIL_FALL_LINE = { until: 0.4 } as const;
 const BAIL_RECOVER_START_SPEED = 2.8;
 const BAIL_MOVE_START = 0.18;
 const BAIL_MOVE_END = 0.88;
@@ -1870,6 +1895,7 @@ export class Player {
   private bailRecoveryCaptured = false;
   private bailRecoveryMotionReady = false;
   private bailGroundT = 0; // uninterrupted stable support before roll-up may start
+  private bailFallLineAt = -Infinity; // the run time of the last step he tumbled down a face (BAIL_FALL_LINE)
   private tripObstacle: THREE.Box3 | null = null; // only the solid that caught the feet
   private bailExitSpeed = 0; // capped run-out target when direction is held
   private readonly bailVelocity = new THREE.Vector3(); // world-space recovery carry
@@ -2127,6 +2153,7 @@ export class Player {
   private emergencyEjectCharging = false;
   private emergencyEjectUsed = false;
   private emergencyEjectLandingPending = false;
+  private boardEjectTapT = Infinity; // seconds since X was last pressed in this board air: Abandon Ship is the second press of a rapid pair
   private rollLandingT = -1;
   private rollLandingDuration = ROLL_LANDING_DURATION;
   private boardRunCarry = false;
@@ -6133,6 +6160,12 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.skateCharge = 0;
+    // The drawn crouch, lean and idle sway ease toward their targets a frame at a time, and the ride
+    // animation reads the first two. Placed afresh, he starts them at rest: left where a fall cut short
+    // had them, they gave the next take a different pose at the moment of impact, so a different fall.
+    this.chargePose = 0;
+    this.lean = 0;
+    this.idleAmp = 0;
     this.freeSkate = level.mountedStart;
     this.parkBoardOwed = false;
     this.treehouseStairInput.reset();
@@ -7099,6 +7132,7 @@ export class Player {
     this.flipTimer = this.grounded ? 0 : Math.max(0, this.flipTimer - dt);
     if (this.grounded || this.state === 'grind') {
       this.airJumpUsed = false; // double jump re-arms on any contact
+      this.boardEjectTapT = Infinity; // ...and a tap in the air before it is no half of a double tap after it
       this.doubleJumpAir = false;
       this.rearmAirSpinGlide();
       this.airborneT = 0; // the double-jump window clock starts at takeoff
@@ -7724,7 +7758,8 @@ export class Player {
         else if (vertRelease.action === 'abandon' && this.boardAbandonAllowed)
           this.performBoardAbandon(vertRelease.charge, 'Board Abandon', this.vertAir);
 
-        // Ordinary board airs use their second release to abandon the board.
+        // An ordinary board air abandons the board on a rapid double tap of X;
+        // one tap alone is its double jump (stepAir), and he keeps the board.
         // Vert retains its existing adjacent-spine transfer sequence. In a park
         // or competition the vert's third release is still spent, but keeps
         // the board.
@@ -8363,6 +8398,7 @@ export class Player {
     this.emergencyEjectCharging = false;
     this.emergencyEjectUsed = false;
     this.emergencyEjectLandingPending = false;
+    this.boardEjectTapT = Infinity;
     this.deckTricksThisAir.clear();
     this.grindAirTrickCompleted = false;
     const t = Math.min(1, this.chargeTimer / (TUNING.jumpChargeTime));
@@ -9941,13 +9977,17 @@ export class Player {
       // skating feature, not whether a fallen body has a downhill direction.
       // Treating that deck as steep erased axisF and accelerated a stationary
       // ragdoll forever, keeping the stable-contact gate closed.
+      // Once he tumbles, he tumbles on down until the face is one he can lie on (BAIL_FALL_LINE). "Tumbling" means
+      // the step before this one was a tumble: the 'ride' case of step() has already counted this step into runTime.
+      const tumbling = Math.abs(this.runTime - dt - this.bailFallLineAt) < 1e-7;
       const steepBail = this.bailDownT > 0 && this.grounded && this.onTransition &&
-        this.groundHit!.normal.y < TUNING.footGrip - 0.03;
+        this.groundHit!.normal.y < (tumbling ? BAIL_FALL_LINE.until : TUNING.footGrip - 0.03);
       if (this.bailStagger.active) {
         this.speed *= Math.exp(-1.65 * dt);
       } else if (this.bailDownT > 0 && this.bailRecoverT >= 0) {
         this.stepBailRecoveryMotion(dt, input, level);
       } else if (steepBail) {
+        this.bailFallLineAt = this.runTime;
         const n = this.groundHit!.normal;
         const l = Math.hypot(n.x, n.z) || 1;
         this.axisF.set(n.x / l, 0, n.z / l); // the fall line (normal leans toward the flat)
@@ -10828,6 +10868,9 @@ export class Player {
         (hit.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : 0.8)) {
       hit = this.queryGround(level, 0, 0, this.pos.y + 0.8) ?? hit;
     }
+    // (and the face he is lying on stops him: he does not step level through it, in under its deck)
+    if (this.isBailing && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ))
+      hit = this.queryGround(level) ?? previousGroundHit;
     const steepHit = hit !== null && hit.normal.y < CONST.steepSnapNormal;
     const upWindow = steepHit ? TUNING.wallStick : 0.8;
     // Leaving a closed authored deck must clear its side before falling to
@@ -11192,9 +11235,28 @@ export class Player {
     return this.runLevel?.alwaysSkate !== true && !this.competitionMode;
   }
 
+  /** The board's double jump is open in this air: an ordinary ollie's, the
+   * deck under him and nothing else owning the air. (A take from before the
+   * board had one replays without it.) */
+  private get boardDoubleJumpEligible(): boolean {
+    return !legacyBoardEjectReplay() && this.state === 'air' && this.boardOllieAir && this.freeSkate &&
+      this.airFromSkate && this.airGrav === 'board' && !this.vertAir && !this.pipeHang && !this.wallriding;
+  }
+
+  /** The board's double jump: the deck pops a second time in an ollie's air and
+   * stays under him. His travel is kept whole; only the rise is new. */
+  private boardDoubleJump(): void {
+    this.vVel = TUNING.boardDoubleJumpVelocity;
+    // The drawn ollie reads its rise against the pop that began it, and this pop begins one.
+    this.launchVy = this.vVel;
+    this.jumpBufferT = this.jumpBufferCharge = 0; // the tap was this jump, not a hop to make on landing
+    this.lastJumpType = 'Board Double Jump';
+    sfx.play('ollie', 0.7, 1.12);
+  }
+
   private tickEmergencyBoardEject(dt: number, input: Input): boolean {
-    // Both spring modes share the fresh press/release air jump. Ordinary
-    // board ollies retain their existing Emergency Eject gesture.
+    // Both spring modes share the air jump, and an ordinary board ollie has
+    // the Emergency Eject.
     const springAir = this.trampolineAir && this.bounceJump && !this.airJumpUsed;
     const eligible =
       this.state === 'air' &&
@@ -11209,16 +11271,37 @@ export class Player {
     if (!eligible) {
       this.emergencyEjectCharging = false;
       this.emergencyEjectChargeT = 0;
+      this.boardEjectTapT = Infinity;
       return false;
     }
 
+    // Throwing the board takes a RAPID DOUBLE TAP of X: the second press of a
+    // pair arms it and that press's release throws, charged by its hold as the
+    // eject always was. One press alone never throws the board. It is the
+    // board's double jump (stepAir), or a wall plant, or the hold that loads
+    // the landing. On foot there is no board to lose, and a take from before
+    // the double tap was played with one press: there one press arms it.
+    const doubleTap = this.freeSkate && !legacyBoardEjectReplay();
+    if (doubleTap) this.boardEjectTapT += dt;
     if (input.jumpPressed) {
-      this.emergencyEjectCharging = true;
-      this.emergencyEjectChargeT = 1e-4;
+      if (!doubleTap || this.boardEjectTapT <= TUNING.boardEjectDoubleTap) {
+        this.emergencyEjectCharging = true;
+        this.emergencyEjectChargeT = 1e-4;
+      }
+      this.boardEjectTapT = 0;
     }
     if (this.emergencyEjectCharging && input.jumpHeld)
       this.emergencyEjectChargeT = Math.min(0.4, this.emergencyEjectChargeT + dt);
-    if (!input.jumpReleased || !this.emergencyEjectCharging) return false;
+    if (!input.jumpReleased) return false;
+    if (!this.emergencyEjectCharging) {
+      // A lone tap on the board in a spring's flight is spent here: that air
+      // has no double jump of the board's, and never had the ordinary one.
+      // (Letting go of the X that boosted the bounce is no tap: it was not
+      // pressed in this air.)
+      if (!doubleTap || !springAir || this.boardEjectTapT === Infinity) return false;
+      this.airTapT = 0;
+      return true;
+    }
 
     const charge = THREE.MathUtils.clamp(this.emergencyEjectChargeT / 0.4, 0, 1);
     this.performBoardAbandon(charge, this.freeSkate?'Emergency Eject':'Trampoline Jump', false);
@@ -11488,7 +11571,8 @@ export class Player {
     }
 
     // DOUBLE JUMP (tuner toggle): a quick mid-air TAP of X pops a second,
-    // smaller jump — one per air, on-foot airs only. A TAP, specifically:
+    // smaller jump — one per air, in an on-foot air or the board's ollie air
+    // (boardDoubleJump: the deck pops again and stays under him). A TAP, specifically:
     // press-and-HOLD is the landing recharge (the skate habit of loading X
     // back up mid-air), and that must never pop — so the double fires on
     // the release of a sub-0.2s press, not on the press itself. Hangs,
@@ -11497,7 +11581,7 @@ export class Player {
     // FULL-CHARGE jump, and each air multiplies it by its launch pop relative
     // to that (arrow-crate boosts get longer, quick taps shorter). A plain
     // walk-off fall launches with no pop — it keeps the base window so ledge
-    // saves still work.
+    // saves still work. The board's is scaled from a full-charge ollie.
     const directStudy = this.footJumpStudyFlight?.direct === true;
     if (directStudy) {
       this.footStudyApexY = Math.max(this.footStudyApexY, this.pos.y);
@@ -11516,16 +11600,17 @@ export class Player {
         this.footStudyFrame = 20 + 20 * Math.min(1, descent / .85);
       }
     }
+    const boardDouble = this.boardDoubleJumpEligible;
     const djWindow =
       TUNING.doubleJumpWindow *
       (this.launchVy > 1
-        ? THREE.MathUtils.clamp(this.launchVy / Math.max(TUNING.jumpVelocity, 1), 0.3, 2)
+        ? THREE.MathUtils.clamp(this.launchVy / Math.max(boardDouble ? TUNING.ollieVelocity : TUNING.jumpVelocity, 1), 0.3, 2)
         : 1);
     if (
       TUNING.doubleJump > 0.5 &&
       !this.isBailing &&
       (directStudy && this.footJumpStudyPhysics ? this.vVel < 3 && this.vVel > -15 : this.airborneT <= djWindow) &&
-      (!this.airFromSkate || this.bounceJump) && // a crate bounce earns a tap even mid-skate-air
+      (!this.airFromSkate || this.bounceJump || boardDouble) && // a crate bounce earns a tap even mid-skate-air
       !coyoteInputOwned &&
       !this.vertAir &&
       !this.slamActive &&
@@ -11540,32 +11625,35 @@ export class Player {
       if ((wallTap || input.jumpReleased && this.airTapT > 0) && !this.airJumpUsed) {
         this.airTapT = 0;
         this.airJumpUsed = true;
-        this.doubleJumpAir = true;
-        // Double jump cleanly takes over from an active spin glide, preserving
-        // any remaining glide budget for the second apex.
-        if (this.airSpinGlideActive) {
-          this.endAirSpinGlide(false);
-          this.spinTimer = 0;
-          this.spinAngle = 0;
+        if (boardDouble) this.boardDoubleJump();
+        else {
+          this.doubleJumpAir = true;
+          // Double jump cleanly takes over from an active spin glide, preserving
+          // any remaining glide budget for the second apex.
+          if (this.airSpinGlideActive) {
+            this.endAirSpinGlide(false);
+            this.spinTimer = 0;
+            this.spinAngle = 0;
+          }
+          this.airSpinGlideEaseT = 0;
+          const study = this.footJumpStudyPhysics;
+          this.vVel = study ? studyJumpVelocity(THREE.MathUtils.lerp(
+            study.doubleMinimumHeight ?? study.doubleHeight, study.doubleHeight, this.footStudyCharge),
+            study.gravity, dt) : TUNING.doubleJumpVelocity;
+          if (directStudy) {
+            this.footStudyFrame = 5;
+            this.footStudyApexY = this.pos.y;
+          }
+          this.speed *= TUNING.doubleJumpHorizontalScale;
+          this.slideAirLat *= TUNING.doubleJumpHorizontalScale;
+          this.walkVelocity.multiplyScalar(TUNING.doubleJumpHorizontalScale);
+          // The second jump owns its pose and cleanly interrupts any first-jump
+          // flip that was still in progress.
+          this.flipTimer = 0;
+          this.starTimer = 0;
+          this.lastJumpType = 'Double Jump';
+          sfx.playJump(true);
         }
-        this.airSpinGlideEaseT = 0;
-        const study = this.footJumpStudyPhysics;
-        this.vVel = study ? studyJumpVelocity(THREE.MathUtils.lerp(
-          study.doubleMinimumHeight ?? study.doubleHeight, study.doubleHeight, this.footStudyCharge),
-          study.gravity, dt) : TUNING.doubleJumpVelocity;
-        if (directStudy) {
-          this.footStudyFrame = 5;
-          this.footStudyApexY = this.pos.y;
-        }
-        this.speed *= TUNING.doubleJumpHorizontalScale;
-        this.slideAirLat *= TUNING.doubleJumpHorizontalScale;
-        this.walkVelocity.multiplyScalar(TUNING.doubleJumpHorizontalScale);
-        // The second jump owns its pose and cleanly interrupts any first-jump
-        // flip that was still in progress.
-        this.flipTimer = 0;
-        this.starTimer = 0;
-        this.lastJumpType = 'Double Jump';
-        sfx.playJump(true);
       }
     } else {
       this.airTapT = 0;
@@ -12621,6 +12709,43 @@ export class Player {
     } else this.speed = 0;
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN);
     this.bailVelocity.copy(velocity).setY(0);
+  }
+
+  /**
+   * STOPPED BY THE FACE HE IS LYING ON. A transition's face is ground to the game's point and never a wall: the
+   * point is carried level, then set up or down onto whatever is found under it. A rider down on the upper part of
+   * a vert wall has more travel into the wall than there is wall left in front of him (his body is let go level,
+   * at the pace he was climbing at, and a supported tumble takes its speed from that body). The point came out on
+   * the far side of the face, in under the wall's own deck, with only the foundation there to land on: he fell
+   * inside the shell and got up in it. So when a step INTO a steep face leaves the point under a surface of that
+   * same mesh, with nothing of that mesh in reach under it, the point is put back where the step began and what it
+   * and the body had into the face is taken from both. The face has stopped him, as a wall does. His travel along
+   * it is his to keep.
+   */
+  private stoppedByOwnFace(face: GroundHit | null, found: GroundHit | null, fromX: number, fromZ: number): boolean {
+    const mesh = face?.mesh;
+    if (!face || !mesh || face.vert !== true || face.normal.y >= CONST.steepSnapNormal) return false;
+    const length = Math.hypot(face.normal.x, face.normal.z);
+    if (length < 1e-4) return false;
+    const nx = face.normal.x / length, nz = face.normal.z / length;
+    // (down the face or along it he goes where the ground takes him)
+    if ((this.pos.x - fromX) * nx + (this.pos.z - fromZ) * nz > -1e-4) return false;
+    // (still on that mesh, on its face or lifted onto its deck: the ground follow has him)
+    if (found && found.mesh === mesh &&
+        found.y <= this.pos.y + (found.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8)) return false;
+    // Is that mesh over him? Looked for from above its top, down to the highest he could still be set onto.
+    const top = FACE_BOX.setFromObject(mesh).max.y + .5, reach = this.pos.y + .8;
+    if (!(top > reach)) return false;
+    this.raycaster.set(VERT_RAY_O.set(this.pos.x, top, this.pos.z), DOWN);
+    this.raycaster.far = top - reach;
+    if (this.raycaster.intersectObject(mesh, false).length === 0) return false;
+    this.pos.x = fromX;
+    this.pos.z = fromZ;
+    const into = (this.axisF.x * nx + this.axisF.z * nz) * this.speed;
+    if (into < 0) this.redirectBailVelocity(Player.RAG_TRAVEL.set(
+      this.axisF.x * this.speed - into * nx, this.vVel, this.axisF.z * this.speed - into * nz));
+    if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(nx, nz);
+    return true;
   }
 
   private sampleRagdollContact(normal: THREE.Vector3): THREE.Vector3 {
@@ -19118,6 +19243,7 @@ export class Player {
     const rescued = this.retireAirRescueFailure();
     this.clearCoyoteJumpWindow();
     this.airJumpUsed = false;
+    this.boardEjectTapT = Infinity; // a tap before the bounce is no half of a double tap after it
     this.doubleJumpAir = false;
     this.rearmAirSpinGlide();
     this.wallKickAir = false; // a bounce is a fresh foot air: direct control again
@@ -20416,9 +20542,13 @@ export class Player {
     if (insideBefore) {
       this.prevPos.x += shiftX;
       this.prevPos.z += shiftZ;
+      this.stopFallenBodyAtColliderOnlyPath(path, contact.y + contact.height, level, contact.nx, contact.nz);
       return true;
     }
-    if (this.resolveBailWallImpact(contact.nx, contact.nz)) return true;
+    const struck = this.resolveBailWallImpact(contact.nx, contact.nz);
+    // (after the blow, so that what the blow has already taken from him is not taken twice)
+    this.stopFallenBodyAtColliderOnlyPath(path, contact.y + contact.height, level, contact.nx, contact.nz);
+    if (struck) return true;
     if (this.softSkateImpact(contact.nx, contact.nz, this.speed)) return false;
     const head = Math.abs(this.axisF.x * contact.nx + this.axisF.z * contact.nz);
     if (head > 0.6 && Math.abs(this.speed) > 0.1) {
@@ -20429,6 +20559,41 @@ export class Player {
       this.speed = 0;
     }
     return false;
+  }
+
+  /**
+   * A wall path that is a collider only (`invisible`) is solid to the game's point and no solid of the bail's own
+   * scenery: that scenery is built from the meshes the world holds, and this wall has none. Nearly every one of them
+   * stands in for a face that IS drawn (a measured park's walls, the sides of a road). His body meets that face as it
+   * meets any other, and there this does nothing. Where nothing is drawn it is the barrier's case again. Held where
+   * the point was stopped, he kept his pace into a wall he could not touch, and the point took its next step's speed
+   * from him: on one floor his limbs lay through it until that pace wore off, and off a deck that ends short of it he
+   * was thrown at it over and over (some dozens of hits, and at speed he never got up). So where such a wall puts
+   * the point back and he has no wall of his own there, he loses his pace into it too.
+   */
+  private stopFallenBodyAtColliderOnlyPath(path: WallPathRuntime, top: number, level: Level, nx: number, nz: number): void {
+    if (!path.colliderOnly || !this.isBailing || !this.ragActive || !this.articulated?.active) return;
+    if (this.fallenBodyHasWallAt(top, level, nx, nz)) return;
+    this.articulated.body.stopAgainst(nx, nz);
+  }
+
+  /**
+   * Whether the bail's scenery has a wall of its own where a collider (its top at `top`, its side facing him along
+   * nx, nz) has stopped the point: something upright within his reach that way, at his shins AND at his chest, or as
+   * high as the collider itself stands when that is lower. A floor or a bank he can lie on is no wall. A collider
+   * no higher than his ankles is left as it was (true).
+   */
+  private fallenBodyHasWallAt(top: number, level: Level, nx: number, nz: number): boolean {
+    const highest = top - this.pos.y - OWN_WALL_QUERY.radius - 0.02;
+    if (highest < OWN_WALL.least) return true;
+    const reach = Math.abs(nx) * CONST.playerHalf.x + Math.abs(nz) * CONST.playerHalf.z + OWN_WALL.reach;
+    OWN_WALL_TO.set(this.pos.x - nx * reach, this.pos.y, this.pos.z - nz * reach);
+    OWN_WALL_SIDE.set(nx, 0, nz);
+    for (const height of OWN_WALL.heights) {
+      OWN_WALL_QUERY.low = OWN_WALL_QUERY.high = Math.min(height, highest);
+      if (!level.worldSolids.cast(this.pos, OWN_WALL_TO, OWN_WALL_QUERY, OWN_WALL_CONTACT, false)) return false;
+    }
+    return true;
   }
 
   /** Returns true for positional start-inside repair, false for a fresh hit. */
@@ -23266,7 +23431,8 @@ export class Player {
   //    and fires the instant the body touches. That press is only taken away
   //    from the double jump and the board eject when a kickable face really is
   //    within reach along the line of travel (wallPlantAhead); if the wall
-  //    never comes, a tap goes back to the double jump it would have been.
+  //    never comes, a tap on foot goes back to the double jump it would have
+  //    been (on the board, whose claim waits far longer, it is spent).
   //  - LATE: the impact opens wallPlantContactT, and an X inside it kicks off
   //    while the body is still on the face. A skater who hits a wall fast
   //    enough to wipe out is already tumbling, so that plant has to be early.
@@ -23306,7 +23472,8 @@ export class Player {
       nx * this.wallPlantLastNormal.x + nz * this.wallPlantLastNormal.z > CONST.wallPlantSameFace;
   }
 
-  /** The double jump as stepAir will judge it this step. */
+  /** The on-foot double jump as stepAir will judge it this step. (The board's
+   * own is boardDoubleJumpEligible; nothing on the board asks this.) */
   private doubleJumpOpen(): boolean {
     const directStudy = this.footJumpStudyFlight?.direct === true;
     const window = TUNING.doubleJumpWindow * (this.launchVy > 1

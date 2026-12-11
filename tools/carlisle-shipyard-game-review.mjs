@@ -34,6 +34,8 @@ try{
   const before=await page.evaluate(()=>{const p=window.__game.player,cf=p.courseInputDirection(window.__game.getLevel())??p.camDir;return{at:p.pos.toArray(),side:[-cf.z,0,cf.x],time:p.runTime}});
   await page.keyboard.down('ArrowRight');await page.waitForFunction(t=>window.__game.player.runTime-t>=.3,before.time);await page.keyboard.up('ArrowRight');
   report.sideways=await page.evaluate(a=>window.__game.player.pos.toArray().reduce((sum,v,i)=>sum+(v-a.at[i])*a.side[i],0),before);assert.ok(report.sideways>3.5);
+  // On the board, Abandon Ship is a rapid double tap of X.
+  await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.boardEjectTapT<1);await page.keyboard.up('Space');await page.waitForFunction(()=>!window.__game.player.rawInput.jumpHeld);
   await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.emergencyEjectCharging);await page.keyboard.up('Space');
   await page.waitForFunction(()=>window.__game.player.emergencyEjectLandingPending);
   report.abandon=await page.evaluate(()=>{const p=window.__game.player;return{move:p.lastJumpType,board:p.boardRolling,looseBoard:!!p.looseBoard}});

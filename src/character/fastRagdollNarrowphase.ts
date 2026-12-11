@@ -65,6 +65,46 @@ let cpX = 0;
 let cpY = 0;
 let cpZ = 0;
 
+// A triangle with no area (two corners in one place, or all three on a line: the
+// tapered ends of the boardwalk's rope lashings have four) is only its edges.
+// Ericson's regions divide by an edge's squared length or by the area, 0/0 for
+// such a triangle; this finds the nearest point of its three edges instead.
+function closestPointOnTriangleEdges(
+  px: number,
+  py: number,
+  pz: number,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  cx: number,
+  cy: number,
+  cz: number,
+): void {
+  let best = Infinity;
+  for (let edge = 0; edge < 3; edge++) {
+    const sx = edge === 0 ? ax : edge === 1 ? bx : cx;
+    const sy = edge === 0 ? ay : edge === 1 ? by : cy;
+    const sz = edge === 0 ? az : edge === 1 ? bz : cz;
+    const ex = edge === 0 ? bx : edge === 1 ? cx : ax;
+    const ey = edge === 0 ? by : edge === 1 ? cy : ay;
+    const ez = edge === 0 ? bz : edge === 1 ? cz : az;
+    const dx = ex - sx, dy = ey - sy, dz = ez - sz;
+    const lengthSq = dx * dx + dy * dy + dz * dz;
+    let t = lengthSq > 0 ? ((px - sx) * dx + (py - sy) * dy + (pz - sz) * dz) / lengthSq : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = sx + t * dx, qy = sy + t * dy, qz = sz + t * dz;
+    const ox = px - qx, oy = py - qy, oz = pz - qz;
+    const distSq = ox * ox + oy * oy + oz * oz;
+    if (distSq < best) {
+      best = distSq;
+      cpX = qx; cpY = qy; cpZ = qz;
+    }
+  }
+}
+
 function closestPointOnTriangle(
   px: number,
   py: number,
@@ -98,9 +138,16 @@ function closestPointOnTriangle(
     return;
   }
 
+  // Each region's division below is by a squared edge length or by the area; it
+  // is zero only for a triangle without area, which goes to its edges instead.
   const vc = d1 * d4 - d3 * d2;
   if (vc <= 0 && d1 >= 0 && d3 <= 0) {
-    const v = d1 / (d1 - d3);
+    const edgeSq = d1 - d3;
+    if (!(edgeSq > 0)) {
+      closestPointOnTriangleEdges(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
+      return;
+    }
+    const v = d1 / edgeSq;
     cpX = ax + v * abx; cpY = ay + v * aby; cpZ = az + v * abz;
     return;
   }
@@ -115,19 +162,34 @@ function closestPointOnTriangle(
 
   const vb = d5 * d2 - d1 * d6;
   if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-    const w = d2 / (d2 - d6);
+    const edgeSq = d2 - d6;
+    if (!(edgeSq > 0)) {
+      closestPointOnTriangleEdges(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
+      return;
+    }
+    const w = d2 / edgeSq;
     cpX = ax + w * acx; cpY = ay + w * acy; cpZ = az + w * acz;
     return;
   }
 
   const va = d3 * d6 - d5 * d4;
   if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-    const w = (d4 - d3) / (d4 - d3 + (d5 - d6));
+    const edgeSq = d4 - d3 + (d5 - d6);
+    if (!(edgeSq > 0)) {
+      closestPointOnTriangleEdges(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
+      return;
+    }
+    const w = (d4 - d3) / edgeSq;
     cpX = bx + w * (cx - bx); cpY = by + w * (cy - by); cpZ = bz + w * (cz - bz);
     return;
   }
 
-  const denom = 1 / (va + vb + vc);
+  const area = va + vb + vc;
+  if (!(area > 0)) {
+    closestPointOnTriangleEdges(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
+    return;
+  }
+  const denom = 1 / area;
   const v = vb * denom;
   const w = vc * denom;
   cpX = ax + abx * v + acx * w;
@@ -556,17 +618,23 @@ export function installFastRagdollNarrowphase(world: World): void {
         );
         const dx = cpX - lx, dy = cpY - ly, dz = cpZ - lz;
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= rSq) return false;
-        if (justTest) return true;
+        // (written to refuse a distance that is not a number: one NaN contact
+        // poisons every multiplier in the solve, and the ragdoll with it)
+        if (!(d2 < rSq)) return false;
 
         let lnx: number, lny: number, lnz: number, depth: number;
         if (d2 > 1e-12) {
+          if (justTest) return true;
           const dist = Math.sqrt(d2);
           const invD = 1 / dist;
           lnx = dx * invD; lny = dy * invD; lnz = dz * invD;
           depth = R - dist;
         } else {
           lnx = -normals[t3]; lny = -normals[t3 + 1]; lnz = -normals[t3 + 2];
+          // A triangle without area has no face normal (Cannon leaves it zero):
+          // a centre exactly on it gets its push from the neighbouring faces.
+          if (lnx === 0 && lny === 0 && lnz === 0) return false;
+          if (justTest) return true;
           depth = R;
         }
 

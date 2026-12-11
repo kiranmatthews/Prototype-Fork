@@ -26,6 +26,8 @@ try{
   await page.evaluate(()=>{const g=window.__game,p=g.player;p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(0,6,0),heading:p.pos.clone().set(0,0,-1)});
    p.state='air';p.grounded=false;p.groundHit=null;p.speed=24;p.vVel=0;p.freeSkate=true;p.airFromSkate=true;p.airGrav='board';p.boardOllieAir=true;p.airMomentum=true;window.abandonSamples=[];
   });
+  // Abandon Ship is a rapid double tap of X: tap, then press again and hold.
+  await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.boardEjectTapT<1);await page.keyboard.up('Space');await page.waitForFunction(()=>!window.__game.player.rawInput.jumpHeld);
   await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.emergencyEjectCharging);await page.waitForTimeout(120);
   if(key)await page.keyboard.down(key);await page.keyboard.up('Space');
   await page.waitForFunction(()=>window.abandonSamples.length>=30,null,{timeout:15000});

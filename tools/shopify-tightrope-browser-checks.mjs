@@ -337,6 +337,9 @@ export async function checkShopifyTightrope(page) {
     input.jumpHeld = false; input.jumpReleased = true; tick(); // ollie
     input.moveY = 0;
     for (let i = 0; i < 4; i++) tick();
+    // A rapid double tap of Cross: a tap, then the press whose release throws the board.
+    input.jumpPressed = true; input.jumpHeld = true; tick();
+    input.jumpHeld = false; input.jumpReleased = true; tick();
     input.jumpPressed = true; input.jumpHeld = true; tick();
     tick();
     input.jumpHeld = false; input.jumpReleased = true; tick(); // Abandon Ship!

@@ -5,6 +5,8 @@ export interface ParkWallFace {
 }
 
 const CELL=16;
+/** A deck this close over the chest has the body inside the solid it belongs to: under it there is no room to stand. */
+const SUNK=1.6;
 const skin=(normal:Vector3,half:{x:number;z:number})=>Math.abs(normal.x)*half.x+Math.abs(normal.z)*half.z+.025;
 
 /** The imported parks contain a thousand independent Rapier colliders. Keep
@@ -22,6 +24,7 @@ export class ParkSurfaceIndex {
   private origin=new Vector3();
   private dir=new Vector3();
   private down=new Vector3(0,-1,0);
+  private up=new Vector3(0,1,0);
   private slope=new Vector3();
   constructor(meshes:Mesh[]){
     for(const mesh of meshes)this.place(mesh);
@@ -121,16 +124,28 @@ export class ParkSurfaceIndex {
     return false;
   }
 
+  /** Is the point inside a solid, just under its deck? The step down off a rim leaves the body that deep in
+   * the solid it left. A hall's floor has its roof far overhead: there the same point is in open room. */
+  private sunk(near:Mesh[]):boolean{
+    this.ray.set(this.origin,this.up);this.ray.near=0;this.ray.far=SUNK;
+    for(const hit of this.ray.intersectObjects(near,false))
+      if(hit.face&&this.slope.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y>.1)return true;
+    return false;
+  }
+
   private face(x:number,y:number,z:number,dx:number,dz:number,distance:number) {
     this.ray.set(this.origin.set(x,y,z),this.dir.set(dx,0,dz));
     this.ray.near=0;this.ray.far=distance;
-    const hits=this.ray.intersectObjects(this.nearby(x,z,distance),false);
+    const near=this.nearby(x,z,distance),hits=this.ray.intersectObjects(near,false);
+    let sunk:boolean|undefined;
     for(const hit of hits){
       if(!hit.face)continue;
       const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       // Walking off a closed solid's rim sweeps outward through its own outer
       // skirt back face; never flip a closed solid's back face into an inward wall.
-      if(hit.object.userData.solidSides&&normal.dot(this.dir)>.15)continue;
+      // That is a body sunk in the solid. A back face met from open room is the
+      // inner side of a shell (a hall's wall seen from its floor), and is a wall.
+      if(hit.object.userData.solidSides&&normal.dot(this.dir)>.15&&(sunk??=this.sunk(near)))continue;
       if(normal.dot(this.dir)>0)normal.negate();
       // A wall plant must meet a solid face at chest height. A climbable
       // transition, a near-horizontal deck or a grazing back edge cannot own it.

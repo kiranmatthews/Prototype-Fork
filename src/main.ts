@@ -168,6 +168,7 @@ import {
 import { PresentationFrameLimiter } from "./render-quality/frameLimiter";
 import { vertexLightingSettings } from './render-quality/vertexLightingSettings';
 import { GlobalVertexLighting } from './vertexLighting';
+import { ShopifyToonPipeline } from './shopifyToon';
 import { createSkateboardTuningPanel } from "./skateboard/panel";
 import { skateboardSettings } from "./skateboard/settings";
 import { createSpinTuningPanel } from "./spin-effects/panel";
@@ -205,8 +206,12 @@ const TOUCH_PRESENTATION = touchControlsRequested();
 const LITE_RENDER = window.location.search.includes("lite");
 const NO_COAST_POST = window.location.search.includes("nopost");
 const NO_OCEAN_PASSES = window.location.search.includes("nopasses");
+// '?notoon' draws a Shopify park the main game's own way, for comparing the two.
+const NO_SHOPIFY_TOON = window.location.search.includes("notoon");
 const renderer = new THREE.WebGLRenderer({ antialias: !LITE_RENDER });
 const globalVertexLighting = new GlobalVertexLighting(renderer);
+// A park of the archived Shopify skate build is drawn that build's way (shopifyToon.ts); every other level is untouched.
+const shopifyToon = new ShopifyToonPipeline(renderer, TOUCH_PRESENTATION);
 const contextResourceRecovery = installContextResourceRecovery(renderer.domElement, renderer.getContext());
 // Count the complete presentation (world, shadows, ocean, post and HUD).
 // Three's default reset-per-render reports only the final fullscreen triangle.
@@ -276,6 +281,12 @@ const SUN_SHADOW_MAP_SIZE = TOUCH_PRESENTATION ? 2048 : 4096;
 sun.shadow.mapSize.set(SUN_SHADOW_MAP_SIZE, SUN_SHADOW_MAP_SIZE);
 const SHADOW_HALF = 96;
 const MAP_SHADOW_HALF = 116;
+// A Shopify park keeps its archive's shadows: they reach twenty of the park's
+// metres (thirty-two of the rider's) from him and no further, in a map half the
+// size each way, and the box moves a whole texel at a time. What is drawn into
+// that map is the park's own business (shopifyParkVisual.ts).
+const PARK_SHADOW_HALF = 32;
+const PARK_SHADOW_MAP_SIZE = SUN_SHADOW_MAP_SIZE / 2;
 sun.shadow.camera.left = -SHADOW_HALF;
 sun.shadow.camera.right = SHADOW_HALF;
 sun.shadow.camera.top = SHADOW_HALF;
@@ -303,9 +314,17 @@ let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
+  const park=!desert&&!!level.shopifyPark;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
     ? MAP_SHADOW_HALF
-    : SHADOW_HALF;
+    : park ? PARK_SHADOW_HALF : SHADOW_HALF;
+  const shadowMapSize = park ? PARK_SHADOW_MAP_SIZE : SUN_SHADOW_MAP_SIZE;
+  if (sun.shadow.mapSize.x !== shadowMapSize) {
+    // (the renderer makes the map again, at its new size)
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+  }
   if (sun.shadow.camera.right !== shadowHalf) {
     sun.shadow.camera.left = -shadowHalf;
     sun.shadow.camera.right = shadowHalf;
@@ -333,9 +352,9 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
     offset=authoredSunOffset.fromArray(level.atmosphere.sunDirection).normalize().multiplyScalar(desert?400:90);
   const heatSun = competition && isCompetitionLevel(current.id) && !editorViewActive
     ? (current.id==='jungle-cup'?motuHeatLook(competition.runNumber):competition.heatLook).sunOffset : null;
-  if(desert){
+  if(desert||park){
     desertShadowFocus.set(focusX,focusY,focusZ);
-    snapDesertShadowFocus(desertShadowFocus,offset,sun.shadow.mapSize.x);
+    snapDesertShadowFocus(desertShadowFocus,offset,sun.shadow.mapSize.x,shadowHalf);
     [focusX,focusY,focusZ]=desertShadowFocus.toArray();
   }
   sun.target.position.set(focusX, focusY, focusZ);
@@ -895,6 +914,13 @@ async function prepareActivePresentationAssets(): Promise<void> {
   level.prepareWarehouseEnvironment(renderer);
   await graphicsRecovery.ready();
   settleParkArrival();
+  // As the archive does behind its loader: every shader the park's frame will use is made ready before it is shown.
+  if (shopifyToonActive()) { shopifyToon.setCharacter(player.group); await shopifyToon.warm(scene, camera); }
+}
+
+/** Whether the frame is drawn the archived Shopify build's way: in its parks, outside the editor's clear view. */
+function shopifyToonActive(): boolean {
+  return !!level.shopifyPark && !editorViewActive && !LITE_RENDER && !NO_SHOPIFY_TOON && shopifyToon.supported;
 }
 
 /** A Shopify park's ground arrives after its level is built (shopifyParkLevel.ts). Its rider was stood over the
@@ -1058,7 +1084,9 @@ function drawPrimaryScene(
   if(level.warehouseArtEnabled){renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}
   try {
     level.renderWarehouseReflection(renderer,camera);
-    const sceneRender = prepareOcean && level.water ? renderOceanPrimaryScene : renderCloudPrimaryScene;
+    const toon = shopifyToonActive();
+    if (toon) shopifyToon.setCharacter(player.group); else shopifyToon.release();
+    const sceneRender = toon ? shopifyToon.render : prepareOcean && level.water ? renderOceanPrimaryScene : renderCloudPrimaryScene;
     if (coastPost) {
       const frozenCup=competition&&!competition.simulating&&competition.phase!=="countdown"&&
         (!gameFlow.blocksGameplay||preparingCompetitionPresentation())&&!gameFlow.developerChromeVisible&&!editor.active;
@@ -5239,6 +5267,8 @@ requestAnimationFrame(frame);
   renderQualityPanel,
   vertexLightingSettings,
   getVertexLightingDiagnostics: () => globalVertexLighting.diagnostics,
+  shopifyToon,
+  getShopifyToonDiagnostics: () => ({ active: shopifyToonActive(), ...shopifyToon.diagnostics }),
   skateboardSettings,
   skateboardPanel,
   spinRingSettings,

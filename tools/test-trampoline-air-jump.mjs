@@ -47,6 +47,13 @@ await withBlockworksRuntime(async({p,l,server,THREE,TUNING})=>{
       setup(board);
       for(let i=0;i<20;i++)tick({moveY:1});
       if(descending)for(let i=0;i<180&&p.vVel>=0;i++)tick({moveY:1});
+      if(board){
+        // On the board, Abandon Ship is a rapid double tap of X: one tap alone keeps the board and the flight.
+        const rise=p.vVel;
+        tick({moveY:1,jumpHeld:true});tick({moveY:1});
+        assert.ok(p.freeSkate&&!p.looseBoard&&!p.emergencyEjectLandingPending&&p.launchPresentation&&p.vVel<rise,
+          'one tap on the board in a spring flight threw the board or popped him');
+      }
       const carry=Math.hypot(p.lastVelX,p.lastVelZ),loose=p.looseBoard;
       const original=p.launchCameraPresentation,weight=shot.diagnostics.weight;
       assert.ok(original,`missing spring camera before second jump: ${JSON.stringify({board,descending,trampoline:p.trampolineAir,double:p.doubleJumpAir,state:p.state,bail:p.isBailing,vy:p.vVel,pos:p.pos.toArray()})}`);

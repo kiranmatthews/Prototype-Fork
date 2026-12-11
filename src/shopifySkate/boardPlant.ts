@@ -13,12 +13,13 @@ const from = new Vector3(), to = new Vector3();
 /** Cross plants BoneMan on a wall from the board, as it does on foot.
  *
  * The engine claims a press for the wall only when the wall is within a fifth
- * of a second of travel. Earlier than that, a press and release in an ollie's
- * air is the emergency eject and throws the board; later, at a skater's
- * speeds, the wall has already bailed him. At 12 m/s that left about 0.15 s,
- * and at 8 m/s none. A press in a board air now claims a wall the engine would
- * plant on anywhere along the next `BOARD_PLANT_REACH` seconds of his arc, and
- * holds the claim until he reaches it. The engine's own look ahead is one
+ * of a second of travel. Earlier than that, a press in an ollie's air is the
+ * board's double jump (and was once the emergency eject, which threw the
+ * board); later, at a skater's speeds, the wall has already bailed him. At
+ * 12 m/s that left about 0.15 s, and at 8 m/s none. A press in a board air
+ * claims a wall the engine would plant on anywhere along the next
+ * `BOARD_PLANT_REACH` seconds of his arc, and holds the claim until he
+ * reaches it. The engine's own look ahead is one
  * straight chord, which over that long passes under the wall, so the arc is
  * followed in short steps with the engine's sweep of the park's walls. Run
  * before the engine's step reads the press. */
