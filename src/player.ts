@@ -1256,7 +1256,7 @@ const TAKE_START_FIELDS: readonly string[] = [
   // the spin a wipeout takes from the drawn deck and torso (deckSpin and deckAngleValid are settle's)
   'lastDeckAngle', 'lastMountedTorso', 'mountedTorsoSpin',
   // standing idle
-  'idleStance', 'idleStanceValid', 'idleStanceT', 'idleStanceNext', 'idleAmp', 'idlePresentationOffset',
+  'idleStance', 'idleStanceValid', 'idleStanceT', 'idleStanceNext', 'idlePresentationOffset',
   // slam and slide soles
   'pancakeSoleMarks', 'pancakeSolesPlanted', 'pancakeSolesMeasured', 'slamDropT', 'slamFlatDuration', 'slamHangDuration',
   'slideClipT', 'slideRiseT', 'slideJumpFallT', 'slideJumpLandT', 'slideJumpLanded', 'slideSeatLift', 'slideSoleMarks',
@@ -1277,8 +1277,8 @@ const TAKE_START_FIELDS: readonly string[] = [
   'lowFeetShownValid', 'lowFeetFrom', 'lowFeetShown', 'lowLegTurns', 'lowArmTurns', 'lowLegsHeld', 'lowArmsHeld',
   'lowLegsFreeT', 'lowLegsFreeFor', 'lowArmsFreeT', 'lowHint', 'authoredLowPoseOuterOwnershipLatched',
   // eased poses and pose clocks
-  'hangPose', 'dropPose', 'skatePose', 'sidePose', 'slidePose', 'crawlPose', 'chargePose', 'jumpPose', 'starTimer',
-  'starPose', 'lean', 'walkPhase', 'walkAmp', 'runStepSign', 'iceGaitPose', 'stickyLagDrawn', 'stickyPitch', 'stickyTorso',
+  'hangPose', 'dropPose', 'skatePose', 'sidePose', 'slidePose', 'crawlPose', 'jumpPose', 'starTimer',
+  'starPose', 'walkPhase', 'walkAmp', 'runStepSign', 'iceGaitPose', 'stickyLagDrawn', 'stickyPitch', 'stickyTorso',
   'manualPitch', 'teeterPhase', 'teeterPose', 'grindPoseX', 'grindPoseZ', 'grindYawPose', 'grindCrossPose', 'grindArmPose',
   'tightropePose', 'tightropePhase', 'rollPalmPlanted', 'rollFootPlanted', 'softSkateImpactSide',
   // how the drawn root lies on the ground

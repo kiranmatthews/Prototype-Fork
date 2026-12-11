@@ -160,6 +160,7 @@ try {
   let clipSource = null;
   let overlay = null;
   let overlayRemoved = 0;
+  let presentationRestart = null;
   let lowPoseOuterOwnership = null;
   let lowPoseOuterOwnershipRemoved = 0;
   let crawlContactPhase = null;
@@ -212,6 +213,10 @@ try {
         if (overlay === next) overlay = null;
         overlayRemoved++;
       };
+    },
+    onPresentationRestart(listener) {
+      presentationRestart = listener;
+      return () => { if (presentationRestart === listener) presentationRestart = null; };
     },
   };
   const tick = (dt) => {
@@ -848,9 +853,16 @@ try {
   tick(0.016);
   assert.equal(runtime.activeClipId, null);
 
+  // A take starts over (Player.resetPresentationForTake): the runtime keeps running.
+  assert.ok(presentationRestart, 'runtime did not listen for a take restart');
+  presentationRestart();
+  tick(0.016);
+  assert.equal(runtime.diagnostics.disposed, false);
+
   runtime.dispose();
   assert.equal(overlay, null);
   assert.equal(clipSource, null);
+  assert.equal(presentationRestart, null);
   assert.equal(overlayRemoved, 1);
   assert.equal(lowPoseOuterOwnership, null);
   assert.equal(lowPoseOuterOwnershipRemoved, 1);

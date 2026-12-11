@@ -17734,3 +17734,85 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - A straight, deckless 90° half pipe is the analytic `Halfpipe`, with no mesh under him, so the face rule does not reach it. Whether fault (2) exists there was not tested.
 - **Left as it was.** All of those. The point still takes its pace from the body's measured velocity. `BAIL_FALL_LINE` ended the hover in every real fall run here, but with the body's velocity held into the face artificially for six seconds he still does not get up, with or without it.
 - **Published.** Pending.
+
+### 2026-12-11 — A take with a wipeout retraces its live run: every take starts from the same drawn pose
+
+- **Brief.** A take recorded with F8 (`exportReplay`/`loadReplay` in `src/main.ts`, `Recorder`/`Replayer` in `src/replay.ts`) played back deterministically until the rider wiped out. From the first fixed step on which the bailing body was on the ground, playback left the live run and the gap grew. Measured on the published site (`b69b22b7`):
+  - Flats & Pipes: bail in the air at step 228, body grounded at 233, first difference at 234 (3e-6 m, 1.7e-4 m/s).
+  - Kona: 219, 228 and 229, and 1.57 m apart by step 656.
+  - A 1,296-step Kona run without a wipeout retraced exactly.
+
+  The suspected cause was the rag doll starting from the drawn pose, which advances on the render clock. `test-locomotion-replays`, `test-skate-audio-replay` and `test-side-scroll-air-rescue` were already failing on `main`: check whether they fail for this reason before changing them. Done when a take that contains a wipeout retraces the live run on every fixed step in a browser (position, state and speed equal), a regression test covers it and `npm run build` passes. `src/tuning.ts` and the look of a wipeout stay as they are.
+- **Elapsed time.** ~4 h 20 min prompt-to-playable (`03:55–08:15 UTC`). That covered tracing the cause in the browser on a virtual frame clock, the fix, the regression test failing on `main` and passing on the branch, a merge of `main` (14 commits) and the test again on the merged tree. Then ~12 min for the build, the release check, the browser smoke test and this entry (`08:15–08:27 UTC`).
+- **Cause.** The suspicion was right about where, not when. The rag doll is begun from the drawn pose (`SkaterRagdollRig.begin(ragdollPoseJoints(), riderG, group.position, …, bailPivotHomes())`) and from the spin measured on the drawn torso (`mountedTorsoSpin`, sampled in `finishVisualStep`). During play that pose is stepped on the fixed clock (`racePresentationElapsed`). But playback did not start from the pose its take started from, and draws leaked into the steps:
+  - **The course reveal is posed on wall time.** Between a load and the first step he is posed by:
+    - the warm-up (`warmDestinationPresentation`);
+    - every frame of the loading transition's reveal (`renderWarpArrival` → `prepareStartPresentation(level, dt)`).
+
+    Each pass eases his pose, advances the idle sway's phase and collapses interpolation. The reveal lasts 520 ms of wall time (`runLoadingTransition`), so the number and length of those passes depend on the display and the machine. `loadReplay` loads the level directly and ran none.
+  - **His presentation carried over the load.** A take starts at a level load. `settle()` resets his gameplay state (and, since `main`'s `55991e21`, the eased crouch, lean and idle sway), but all of these came from whatever was drawn before the load:
+    - his pose filters, latches, clocks and variant counters;
+    - the measurements taken on the drawn pose (hips, deck, palms, soles, skin clearance);
+    - the rig's local transforms;
+    - the animation runtime's clip clocks;
+    - the skate motion's idle and life clocks;
+    - the stood board's references.
+
+    So playback in the same page started from the end of the live run, and in a fresh page from its boot.
+  - **Draws rewrote matrices the next step read.** After a draw, `restore()` put back the step's local transforms. The world matrices and attached skins' bind inverses stayed as the interpolated draw had computed them, and the step reads some of them before recomputing them.
+  - **Why it shows only after the body lands.** In the air a different starting pose only turns the body; his point follows the same path. The first contact is made by other parts at other depths, so the first step that differs is the one after the body first touches the ground: on `main` the new test's take lands its body on step 463 and its playback leaves on 464, as Flats did on the published site (233 → 234).
+- **Change.** No value in `src/tuning.ts` changed, and a wipeout is drawn as before.
+  - `src/player.ts`:
+    - `resetPresentationForTake()` is called from a hard respawn, after `settle()`, and by a race's reset, before it places each rider on the grid. It:
+      - takes off every layer drawn over the legacy pose;
+      - stands each node where it stood when he was built (the hands as loaded);
+      - puts the 212 presentation fields of `TAKE_START_FIELDS` back as declared (`chargePose`, `lean` and `idleAmp` are left to `settle()`);
+      - drops the rag-doll rig and the bail pose carry;
+      - forgets cached measurements;
+      - tells the presentations kept outside him (`onPresentationRestart`).
+    - `beginFixedStep()` runs before each step.
+  - `src/fieldSnapshot.ts` (new): keeps named fields as declared and puts them back, in place for three.js values and arrays. A name that is not a field throws when the rider is built.
+  - `src/characterAnimationRuntime.ts`, `src/skateReferenceLab/playableMotion.ts`, `src/shopifySkate/riderPose.ts`: `restartForTake()` on that signal. `src/character/interactionBounds.ts`: `forgetQueries()`.
+  - `src/replay.ts` and `src/main.ts`:
+    - A take keeps the seconds of each pass that posed him before its first step (`startPoses`). `poseBeforePlay` records them, and they are forgotten if his presentation starts over before that step.
+    - Playback poses him with them just before its first step. Takes without `startPoses` start as before.
+  - `src/renderInterpolation.ts`: `capture()` keeps each tracked object's matrices and bind inverse as the step left them. `restore()`, and `reinstate()` through `Player.beginFixedStep`, put them back. `tools/validate-render-interpolation.mjs` covers it.
+  - `src/race/runtime.ts`: the call in `reset()`.
+  - `tools/test-wipeout-replay-browser.mjs` (new; `npm run check:replay-wipeout`, not in `check:all`). It runs in Chromium on a virtual frame clock with real key events:
+    - Flats & Pipes, ending a first run mid-wipeout, then reloading the course through the loading transition and its reveal.
+    - A take that mounts, ollies, grabs too late, bails in the air and slides.
+    - Playback at irregular frame lengths in the same page and at 60 Hz in a fresh page.
+    - Every fixed step's position, state, speed, fall speed, bail and ground contact compared.
+- **Verification.**
+  - `npm run check:replay-wipeout` (Chromium, software GL):
+    - On `main` (`7940b469`, 640×360): the live take runs 648 steps, bails in the air from step 457 and lands its body on step 463. Playback in the same page at irregular frame lengths "left the live run on step 464". On `2a1c11f8`, before the merge, with its own take: grounded on 466, left on 467.
+    - On the branch merged with `main` (1280×720): the take records 4 reveal passes. All 648 steps equal the live run in the same page at irregular frame lengths and in a fresh page at 60 Hz: `PASS a take with a wipeout retraces the live run on every fixed step`.
+    - Each part is needed. Before the merge, with the reset and the reveal passes but without the kept matrices, playback left on step 464. While tracing, resetting the rider's own fields alone did not make it follow either: the reveal passes and the presentations kept outside him were needed as well.
+  - `npm run check:interpolation`: pass, including its new cases for the kept matrices.
+  - 26 suites near the change (replays, the interpolator, the animation runtime, races, bails and the rag doll, the wall plant, the double jump, cameras, footsteps, grinds and spins), run on the branch and on `main` (`7940b469`), each tree in its own worktree:
+    - 17 pass on both, once `test-character-animation-runtime`'s stand-in rider was given the new `onPresentationRestart`. The runtime calls it, and the test's fake rider lacked it.
+    - 9 fail on both, at the same first assertion with the same message (`test-bail-smoothness`'s figure aside: 176° where `main` has 171°). They are `test-skate-race-release` (the `bailFootprint.floor.mesh` leak), `test-bail-smoothness`, `test-marine-net-weight`, `test-warp-room-return`, `test-waterpark-camera-air`, `test-jump-skate-integration` (it needs `.skate-reference-data/motion.json`, which is not in the repository) and the three below.
+    - Figures differ where each case of a suite starts with a hard respawn and the rider used to carry the previous case's presentation into the next. Each case now gives the figures it gives when run alone, on `main` as on the branch:
+      - `test-skater-ragdoll`: the active rag doll's `wall` case runs 120 ticks, first touching with its left hand, forearm and elbow. On `main` it gives that alone, 110 after the `rear` case and 87 in the full run. 12 of its 22 rows differ from `main`; the two cases run alone on both trees (`rear` and `wall`) give the branch's figures.
+      - `test-bail-smoothness`: `nose` and `rolling` thrown 5.0 and 3.9 cm. On `main` they give that alone, and 2.7 and 6.3 cm in the full run.
+      - `test-footstep-audio`: the three cases' mean step interval is 0.2889 s each (0.2917, 0.2944 and 0.2931 s on `main`).
+    - Draws no longer leak into the step: `test-grind-head-stability`'s render divergence is 0.00000° (0.00577° on `main`); `test-loop-camera`'s camera peak is 0.4670871 m (0.4670975); `test-skate-spin-continuity`'s grab reach is 0.181 m a step (0.182). All three pass on both.
+  - `npx tsc --noEmit`, `npm run build` (141 s) and `npm run check:release`: pass (`3721 files, 997,718,243 / 1,000,000,000 bytes`).
+  - Browser, the production build (`vite preview`) in Chromium at MAX/native (1440×900), in real time on real key presses. 0 console or page errors and no failed request in both runs:
+    - Stamp `Codex/sol fork · build 12-11 08:16 UTC`.
+    - Flats & Pipes (`?playtest&level=flats`): he mounts and lands an ollie. A late grab wipes him out, the body lands and he gets up.
+    - A 354-step take is exported and played back to its end.
+    - The course reloads through the loading transition, and the reveal shows him standing in his idle at the spawn.
+    - With the debug controls shown, L warps him to the checkpoints at z −136 and (22, −270), and K back to −136 and to the spawn.
+- **The three tests already failing on `main`.** None fails for this reason, and none was changed. Each prints byte for byte the same with and without the change, in a Node harness with no frame loop or reveal and a rider built for each run:
+  - `test-skate-audio-replay`: the digest of its 2,228 movement samples before the bail differs (`d2d88636…`, expected `b7c9d462…`). The movement differs before any wipeout.
+  - `test-side-scroll-air-rescue`: "recording must reproduce the supplied board crash" (`undefined !== 218`): the take never reaches the crash. It reads the frozen `public/levels.json`.
+  - `test-locomotion-replays`: "test-course: facing/animation changed the physical trajectory": the trajectory's hash (`5877b08a…`) is not the historical one (`61a75bb4…`).
+- **Found on the way.** None is changed by this brief.
+  - **The camera's yaw at ±π.** `main.ts` snaps `camDir` to `camYawOf`'s 1e-4 rad grid, and a yaw within 5e-5 rad of ±π rounds to ±3.1416, outside [−π, π]. `Recorder` derives the yaw it records from that `camDir` again, and `atan2` wraps it. So playback hands the sim `camDir.x` = +7.35e-6 where the live run had −7.35e-6.
+    - Seen at step 226 of a Flats take, whose camera faces −Z. Positions were unaffected there.
+    - The lip stall's stick axis and the chase camera's travel frame read `camDir`.
+  - **The kite tow's wind.** `KiteTowMotion.reset()` seeds it from `Math.random()` at every respawn and settle. The wind feeds speed, drift and balance, so a take that tows on the kite cannot replay.
+  - **Race takes.** A race restart (`skateRace.reset` + `recorder.start`) starts a take without a hard respawn, and its playback starts from `switchLevel`. The race reset now starts every rider's presentation over, and reveal passes posed before it are forgotten. Whether a race take retraces its live run was not checked.
+- **Left as it was.** All of the above, and the nine suites that fail on `main`.
+- **Published.** Pushed to `claude/dreamy-meitner-w8xknp`, with `main` (`7940b469`) merged in. Not yet on `main` or the published page: publishing waits for the owner's go-ahead.
