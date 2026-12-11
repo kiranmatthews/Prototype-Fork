@@ -39,7 +39,7 @@ async function start(canvas: OffscreenCanvas, initial: LoadingVortexConfig): Pro
   // This worker owns reduced motion by stopping its loop, preserving the last
   // field pose when the preference changes instead of rebuilding the artwork.
   vortex = new GameFlowVortexHost(false);
-  const titleReady = vortex.prepareLoadingTitle(config.context, config.titleAtlasUrl);
+  const titleReady = vortex.prepareLoadingTitle(config.context, config.titleAtlasUrl, config.titleText);
   settings.importJson(config.crt);
   if (config.post) {
     source = new THREE.WebGLRenderTarget(config.inputWidth, config.inputHeight, { type: THREE.HalfFloatType });
@@ -89,7 +89,7 @@ async function start(canvas: OffscreenCanvas, initial: LoadingVortexConfig): Pro
 }
 
 function resize(next: LoadingVortexConfig): void {
-  const titleChanged = config.titleAtlasUrl !== next.titleAtlasUrl || config.context !== next.context;
+  const titleChanged = config.titleText !== next.titleText || config.titleAtlasUrl !== next.titleAtlasUrl || config.context !== next.context;
   config = next;
   if (!renderer) return;
   renderer.setSize(config.outputWidth, config.outputHeight, false);
@@ -97,7 +97,7 @@ function resize(next: LoadingVortexConfig): void {
   crt?.setResolution(config.inputWidth, config.inputHeight, config.outputWidth, config.outputHeight);
   settings.importJson(config.crt);
   vortex?.invalidate();
-  if (titleChanged) void vortex?.prepareLoadingTitle(config.context, config.titleAtlasUrl).then(() => {
+  if (titleChanged) void vortex?.prepareLoadingTitle(config.context, config.titleAtlasUrl, config.titleText).then(() => {
     if (initialized && !disposed) { draw(0, performance.now()); report(); }
   });
   if (initialized) { draw(0, performance.now()); report(); schedule(); }

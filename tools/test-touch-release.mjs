@@ -8,7 +8,7 @@ let now = 1000, layoutReads = 0;
 class Surface {
   listeners = new Map(); children = []; style = {}; dataset = {}; classes = new Set(); attributes = new Map();
   classList = {
-    add: k => this.classes.add(k), remove: k => this.classes.delete(k), contains: k => this.classes.has(k),
+    add: (...keys) => keys.forEach(k => this.classes.add(k)), remove: k => this.classes.delete(k), contains: k => this.classes.has(k),
     toggle: (k, on) => on ? this.classes.add(k) : this.classes.delete(k),
   };
   addEventListener(t, f) { const a = this.listeners.get(t) ?? []; a.push(f); this.listeners.set(t, a); }
@@ -32,11 +32,11 @@ const awakeExports = {};
 const awakeSource = await readFile(new URL('../src/touchScreenAwake.ts', import.meta.url), 'utf8');
 new Function('exports', ts.transpileModule(awakeSource, {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(awakeExports);
 new Function('require', 'exports', 'window', 'document', 'MutationObserver', 'performance', output)(
-  key => key === './touchScreenAwake' ? awakeExports : { sfx: { play() {} } }, exports, window, document, MutationObserver, { now: () => now },
+  key => key === './touchScreenAwake' ? awakeExports : key === './i18n' ? { bindLabel: (node, text) => { node.textContent = text; } } : { sfx: { play() {} } }, exports, window, document, MutationObserver, { now: () => now },
 );
 const tc = new exports.TouchControls();
 const left = document.body.children.find(e => e.className === 'tc-zone tc-left');
-const right = document.body.children.find(e => e.className === 'tc-zone tc-right');
+const right = document.body.children.find(e => e.classList.contains('tc-right'));
 const look = document.body.children.find(e => e.className === 'tc-look');
 for (const [i, el] of [...tc.btnEls.values()].entries()) el.rect = { left: 200 + i * 120, top: 200, width: 80, height: 80 };
 const event = (id, x = 0, y = 0, extra = {}) => ({
@@ -216,7 +216,7 @@ new Function('require','exports','window','document','navigator',await compile('
 window.location.search='?touch';
 const input = new inputExports.Input(), it = input.touch;
 for(const [i,el] of [...it.btnEls.values()].entries()) el.rect={left:200+i*120,top:200,width:80,height:80};
-const iz = document.body.children.filter(e=>e.className==='tc-zone tc-right').at(-1);
+const iz = document.body.children.filter(e=>e.classList.contains('tc-right')).at(-1);
 const tap = (key,id=999) => {
   const r=it.btnEls.get(key).rect; iz.emit('pointerdown',event(id,r.left+40,r.top+40)); up(id);
 };

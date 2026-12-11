@@ -1,3 +1,4 @@
+import { getLanguage, label, t } from '../i18n';
 import { updateMenuPngFocus } from '../menuPngFocus';
 import CSS from './menu.css?inline';
 import { menuHint } from "../menuPresentation";
@@ -18,8 +19,8 @@ export interface JudgePresentationHooks {
   dialogue?: (id: string, score: number) => string;
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const mark = (n?: number) => n === undefined ? '—' : n.toFixed(1);
-const ordinal = (n: number) => n === 1 ? '1ST' : n === 2 ? '2ND' : n === 3 ? '3RD' : `${n}TH`;
+const mark = (n?: number) => n === undefined ? '—' : n.toLocaleString(getLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const ordinal = (n: number) => n === 1 ? t('1ST') : n === 2 ? t('2ND') : n === 3 ? t('3RD') : t('{rank}TH', { rank: n });
 export const CUP_TROPHY_SVG = `<svg viewBox="0 0 120 128" role="img" aria-label="Competition trophy"><path d="M30 19H9v19c0 20 13 30 31 31M90 19h21v19c0 20-13 30-31 31" fill="none" stroke="#e5ae41" stroke-width="9"/><path d="M26 9h68l-5 43c-2 19-14 30-29 30S33 71 31 52Z" fill="#eab646" stroke="#634521" stroke-width="4"/><path d="M38 16h15l-2 45c-8-5-11-18-13-45" fill="#fff3a6"/><path d="M60 26l6 12 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2Z" fill="#8c652e"/><path d="M52 79h16v24H52zM38 101h44v12H38z" fill="#d49b34"/><path d="M28 112h64v12H28z" fill="#3d6253" stroke="#d5ae62" stroke-width="3"/></svg>`;
 function portrait(id: string, hooks: JudgePresentationHooks): string {
   const url = hooks.portraitUrl?.(id);
@@ -159,7 +160,7 @@ export class CompetitionPresentation {
     if (showRunHud) this.guideOpen = false;
     const view=this.guideOpen?'guide':event.phase;
     const bonusAvailable=this.hooks.bonusAvailable?.()===true;
-    const key=[bonusAvailable,view,event.runs.length,Math.ceil(event.remaining),Math.ceil(event.countdown),event.revealedJudges,event.bails,event.cupAwarded,event.overtime,event.finalComboActive].join(':');
+    const key=[getLanguage(),bonusAvailable,view,event.runs.length,Math.ceil(event.remaining),Math.ceil(event.countdown),event.revealedJudges,event.bails,event.cupAwarded,event.overtime,event.finalComboActive].join(':');
     if(key===this.key)return;this.key=key;
     this.guide?.destroy();this.guide=null;
     const phaseChanged=this.phase!==view;this.phase=view;
@@ -169,32 +170,32 @@ export class CompetitionPresentation {
     this.element.setAttribute('aria-label',event.course.name+' skate competition');
     if (showRunHud) this.element.removeAttribute('aria-modal');
     else this.element.setAttribute('aria-modal','true');
-    const header=`<div class="comp-eyebrow">${esc(event.course.island)} · SKATE COMPETITION</div><h1>${esc(event.course.name.toUpperCase())}</h1>`;
-    const bonusButton=bonusAvailable?'<button data-action="bonus">BONUS ROUND</button>':'';
-    const button=(label:string,action:CompetitionAction|'guide'|'guide-back',disabled=false)=>`<button data-action="${action}"${disabled?' disabled':''}>${label}</button>`;
+    const header=`<div class="comp-eyebrow">${esc(label(event.course.island))} · ${t('SKATE COMPETITION')}</div><h1>${esc(label(event.course.name.toUpperCase()))}</h1>`;
+    const bonusButton=bonusAvailable?`<button data-action="bonus">${t('BONUS ROUND')}</button>`:'';
+    const button=(text:string,action:CompetitionAction|'guide'|'guide-back',disabled=false)=>`<button data-action="${action}"${disabled?' disabled':''}>${esc(label(text))}</button>`;
     let html='';
     const reveals: {id:string;score:number}[]=[];
     if(this.guideOpen){
-      html=`<section class="timber-card comp-card comp-guide"><h1>TRICK GUIDE</h1><div class="comp-guide-grid">${trickGuidePages().join('')}</div><div class="comp-actions">${button('BACK','guide-back')}</div></section>`;
+      html=`<section class="timber-card comp-card comp-guide"><h1>${t("TRICK GUIDE")}</h1><div class="comp-guide-grid">${trickGuidePages().join('')}</div><div class="comp-actions">${button('BACK','guide-back')}</div></section>`;
     } else if(event.simulating) {
       const seconds=Math.ceil(event.remaining);
-      html=`<div class="comp-run-hud${seconds<=10?' urgent':''}${event.overtime?' overtime':''}"><span>RUN ${event.runNumber}/3${event.overtime&&event.finalComboActive?'<small>FINAL COMBO</small>':''}</span><strong>${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}</strong></div>`;
+      html=`<div class="comp-run-hud${seconds<=10?' urgent':''}${event.overtime?' overtime':''}"><span>${t('RUN {run}', { run: event.runNumber })}/3${event.overtime&&event.finalComboActive?`<small>${t('FINAL COMBO')}</small>`:''}</span><strong>${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}</strong></div>`;
     } else if(event.phase==='countdown') {
-      html=`<div class="comp-run-hud" aria-label="Run countdown"><span>RUN ${event.runNumber}/3</span><strong>${Math.max(1,Math.ceil(event.countdown))}</strong></div>`;
+      html=`<div class="comp-run-hud" aria-label="Run countdown"><span>${t('RUN {run}', { run: event.runNumber })}/3</span><strong>${Math.max(1,Math.ceil(event.countdown))}</strong></div>`;
     } else if(event.phase==='intro') {
-      html=`<section class="timber-card comp-card comp-intro">${header}<div class="comp-intro-body"><div class="comp-cup">${CUP_TROPHY_SVG}</div><div><h2>BEAT YOUR RIVAL. TAKE THE CUP.</h2><div class="comp-rules"><b>3 RUNS</b><b>60 SECONDS EACH</b><b>BEST 2 COUNT</b></div><p>Link grinds, airs and manuals. Every bail costs judge points; your board returns automatically. Finish your last combo when the clock hits zero.</p><p>Only <strong>1st overall</strong> wins the ${esc(event.course.name)}.</p></div></div><div class="comp-actions">${button('START RUN 1','start')}${button('TRICK GUIDE','guide')}${bonusButton}${button('ISLAND MAP','exit')}</div></section>`;
+      html=`<section class="timber-card comp-card comp-intro">${header}<div class="comp-intro-body"><div class="comp-cup">${CUP_TROPHY_SVG}</div><div><h2>${t("BEAT YOUR RIVAL. TAKE THE CUP.")}</h2><div class="comp-rules"><b>${t("3 RUNS")}</b><b>${t("60 SECONDS EACH")}</b><b>${t("BEST 2 COUNT")}</b></div><p>${t("Link grinds, airs and manuals. Every bail costs judge points; your board returns automatically. Finish your last combo when the clock hits zero.")}</p><p>${t('Only {place} wins the {cup}.', { place: '<strong>' + t('1st overall') + '</strong>', cup: esc(label(event.course.name)) })}</p></div></div><div class="comp-actions">${button(t('START RUN {run}', { run: 1 }),'start')}${button('TRICK GUIDE','guide')}${bonusButton}${button('ISLAND MAP','exit')}</div></section>`;
     } else if(event.phase==='judges') {
       const run=event.runs[event.runs.length-1]!, all=event.revealedJudges===3;
       if(this.revealRun!==event.runs.length){this.revealRun=event.runs.length;this.revealed=0;}
       while(this.revealed<event.revealedJudges){const i=this.revealed++;reveals.push({id:JUDGES[i].id,score:run.judges[i]});}
-      html=`<section class="timber-card comp-card comp-judging">${header}<h2>RUN ${event.runs.length} · THE JUDGES</h2><div class="comp-judges">${JUDGES.map((j,i)=>{
+      html=`<section class="timber-card comp-card comp-judging">${header}<h2>${t('RUN {run} · THE JUDGES', { run: event.runs.length })}</h2><div class="comp-judges">${JUDGES.map((j,i)=>{
         const shown=i<event.revealedJudges,score=run.judges[i];
         const line=this.hooks.dialogue?.(j.id,score)??(i===0 && run.inactivityPenalty>=6?'Long pauses cost you. Keep those lines flowing.':i===2?(score>=96?'Fine. That was… good.':'I expected cleaner.'):(score>=92?'That was a strong run.':'Keep those lines flowing.'));
-        return `<article data-judge="${j.id}" data-reaction="${shown?(score>=96?'impressed':'critical'):'waiting'}" class="comp-judge${i===2?' hostile':''}${shown?' revealed':''}" style="--judge:${j.color}"><div class="comp-portrait">${portrait(j.portrait,this.hooks)}</div><h3>${j.name}</h3><small>${j.title}</small><strong>${shown?mark(score):'—'}</strong><p>${shown?esc(line):'Watching the replay…'}</p></article>`;
-      }).join('')}</div><div class="comp-run-summary"><span>${run.gameplayScore.toLocaleString()} POINTS · ${run.bails} BAIL${run.bails===1?'':'S'}</span><strong>AVERAGE ${all?mark(run.score):'—'}</strong><span>${all?`CURRENT RANK ${ordinal(event.rank)}`:'JUDGING…'}</span></div><div class="comp-history">${event.runs.map((r,i)=>`<span>RUN ${i+1} <b>${i<event.runs.length-1||all?mark(r.score):'—'}</b></span>`).join('')}</div><div class="comp-actions">${button('VIEW STANDINGS','standings',!all)}</div></section>`;
+        return `<article data-judge="${j.id}" data-reaction="${shown?(score>=96?'impressed':'critical'):'waiting'}" class="comp-judge${i===2?' hostile':''}${shown?' revealed':''}" style="--judge:${j.color}"><div class="comp-portrait">${portrait(j.portrait,this.hooks)}</div><h3>${j.name}</h3><small>${esc(label(j.title))}</small><strong>${shown?mark(score):'—'}</strong><p>${shown?esc(label(line)):t('Watching the replay…')}</p></article>`;
+      }).join('')}</div><div class="comp-run-summary"><span>${t(run.bails === 1 ? '{points} POINTS · {bails} BAIL' : '{points} POINTS · {bails} BAILS', { points: run.gameplayScore.toLocaleString(getLanguage()), bails: run.bails })}</span><strong>${t('AVERAGE {score}', { score: all ? mark(run.score) : '—' })}</strong><span>${all?t('CURRENT RANK {rank}', { rank: ordinal(event.rank) }):t('JUDGING…')}</span></div><div class="comp-history">${event.runs.map((r,i)=>`<span>${t('RUN {run}', { run: i+1 })} <b>${i<event.runs.length-1||all?mark(r.score):'—'}</b></span>`).join('')}</div><div class="comp-actions">${button('VIEW STANDINGS','standings',!all)}</div></section>`;
     } else {
       const final=event.phase==='final',rows=event.standings,player=rows.find(r=>r.id==='player')!;
-      html=`<section class="timber-card comp-card comp-standings${final?' comp-final':''}">${header}<h2>${final?(event.won?'YOU BEAT YOUR RIVAL!':`${ordinal(event.rank)} OVERALL · THE RIVAL WINS`):`AFTER RUN ${event.runs.length}`}</h2>${final?`<div class="comp-podium">${rows.slice(0,3).map(r=>`<div><b>${ordinal(r.rank)}</b><span class="comp-avatar">${portrait(r.portrait,this.hooks)}</span><strong>${esc(r.name)}</strong><small>${mark(r.total)}</small></div>`).join('')}</div>`:''}${this.leaderboard(rows)}<p class="comp-note">${final?`Your best two: <strong>${mark(player.total)}</strong> · Discarded run ${(player.discarded??0)+1} (${mark(player.runs[player.discarded??0])}).`:'Provisional total uses completed runs. After Run 3, everyone drops their lowest score.'}</p>${final&&event.won?`<div class="comp-award"><span>${CUP_TROPHY_SVG}</span><div><h3>${esc(event.course.name.toUpperCase())} ${event.cupAwarded?'EARNED':'WON'}</h3><p>Your one-off trophy is shown in Progress.</p></div></div>`:''}<div class="comp-actions">${final?(event.won?button('ISLAND MAP','exit')+button('COMPETE AGAIN','retry'):button('RETRY CUP','retry')+button('ISLAND MAP','exit')):button(`START RUN ${event.runs.length+1}`,'start')+button('ISLAND MAP','exit')}${bonusButton}</div></section>`;
+      html=`<section class="timber-card comp-card comp-standings${final?' comp-final':''}">${header}<h2>${final?(event.won?t('YOU BEAT YOUR RIVAL!'):t('{rank} OVERALL · THE RIVAL WINS', { rank: ordinal(event.rank) })):t('AFTER RUN {run}', { run: event.runs.length })}</h2>${final?`<div class="comp-podium">${rows.slice(0,3).map(r=>`<div><b>${ordinal(r.rank)}</b><span class="comp-avatar">${portrait(r.portrait,this.hooks)}</span><strong>${esc(label(r.name))}</strong><small>${mark(r.total)}</small></div>`).join('')}</div>`:''}${this.leaderboard(rows)}<p class="comp-note">${final?t('Your best two: {score} · Discarded run {run} ({mark}).', { score: '<strong>' + mark(player.total) + '</strong>', run: (player.discarded ?? 0) + 1, mark: mark(player.runs[player.discarded ?? 0]) }):t('Provisional total uses completed runs. After Run 3, everyone drops their lowest score.')}</p>${final&&event.won?`<div class="comp-award"><span>${CUP_TROPHY_SVG}</span><div><h3>${t(event.cupAwarded ? '{cup} EARNED' : '{cup} WON', { cup: esc(label(event.course.name.toUpperCase())) })}</h3><p>${t("Your one-off trophy is shown in Progress.")}</p></div></div>`:''}<div class="comp-actions">${final?(event.won?button('ISLAND MAP','exit')+button('COMPETE AGAIN','retry'):button('RETRY CUP','retry')+button('ISLAND MAP','exit')):button(t('START RUN {run}', { run: event.runs.length+1 }),'start')+button('ISLAND MAP','exit')}${bonusButton}</div></section>`;
     }
     const focused=!phaseChanged?this.buttons()[this.selected]?.dataset.action:undefined;
     this.element.innerHTML=html;this.selected=0;
@@ -234,7 +235,7 @@ export class CompetitionPresentation {
     this.surface.invalidate();
   }
   private leaderboard(rows: Standing[]): string {
-    return `<div class="comp-table-wrap"><table><thead><tr><th>#</th><th>SKATER</th><th>RUN 1</th><th>RUN 2</th><th>RUN 3</th><th>TOTAL</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.id==='player'?'player-row':r.id==='rival'?'rival-row':''}"><td>${r.rank}</td><th><span class="comp-avatar">${portrait(r.portrait,this.hooks)}</span><span>${esc(r.name)}</span></th>${[0,1,2].map(i=>`<td${r.discarded===i?' class="discarded" title="Discarded run"':''}>${mark(r.runs[i])}</td>`).join('')}<td><b>${mark(r.total)}</b></td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="comp-table-wrap"><table><thead><tr><th>#</th><th>${t("SKATER")}</th>${[1, 2, 3].map(run => `<th>${t('RUN {run}', { run })}</th>`).join('')}<th>${t("TOTAL")}</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.id==='player'?'player-row':r.id==='rival'?'rival-row':''}"><td>${r.rank}</td><th><span class="comp-avatar">${portrait(r.portrait,this.hooks)}</span><span>${esc(label(r.name))}</span></th>${[0,1,2].map(i=>`<td${r.discarded===i?' class="discarded" title="Discarded run"':''}>${mark(r.runs[i])}</td>`).join('')}<td><b>${mark(r.total)}</b></td></tr>`).join('')}</tbody></table></div>`;
   }
 }
 

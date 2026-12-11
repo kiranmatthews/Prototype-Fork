@@ -1,3 +1,4 @@
+import { t, label, getLanguage } from './i18n';
 import * as THREE from "three";
 import { loadRooAtlases, RooAtlasPainter } from './roo-type/atlas';
 import { ROO_APPEARANCE_EVENT, rooLightPosition } from './roo-type/settings';
@@ -196,7 +197,7 @@ export class MapLevelPresentation {
     this.flip.step(dt); this.time += Math.max(0, dt);
     const data = this.flip.shown;
     if (!data) return;
-    const key = JSON.stringify(data);
+    const key = getLanguage() + JSON.stringify(data);
     const lightPhase=Math.round(rooLightPosition()*64);
     if (key !== this.inkKey) { this.updateBoard(false); this.paint(data); this.inkKey = key; }
     else if(lightPhase!==this.lightPhase)this.paint(data,false);
@@ -256,7 +257,7 @@ export class MapLevelPresentation {
     if (data.competition || data.status) {
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillStyle = "#f7d06f"; ctx.font = '75px "Staging Secondary", Arial, sans-serif';
-      ctx.fillText(data.status ?? (data.cup ? `🏆 ${data.name.toUpperCase()} EARNED` : "3 RUNS · FINISH 1ST"), 768, 360);
+      ctx.fillText(data.status ?? (data.cup ? `🏆 ${t("{cup} EARNED", { cup: data.name.toUpperCase() })}` : t("3 RUNS · FINISH 1ST")), 768, 360);
     }
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     let fontSize = this.boardSettings.value.mapTitleSize ?? 156;
@@ -306,27 +307,27 @@ export class MapLevelPresentation {
     ctx.beginPath(); ctx.moveTo(153, 140); ctx.lineTo(125, 105); ctx.moveTo(153, 140); ctx.lineTo(181, 132); ctx.stroke();
     ctx.fillStyle = "#eee9da"; ctx.fillRect(134, 51, 38, 15);
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.font = '74px "Staging Secondary", Impact, sans-serif'; ctx.fillText("TIME TRIAL", 254, 133, 440);
+    ctx.font = '74px "Staging Secondary", Impact, sans-serif'; ctx.fillText(t("TIME TRIAL"), 254, 133, 440);
     ctx.fillStyle = '#c9c5b8'; ctx.font = '32px "Staging Secondary", sans-serif';
-    ctx.fillText('YOUR BEST TIMES', 83, 243);
+    ctx.fillText(t('YOUR BEST TIMES'), 83, 243);
     for (const [i, rank] of ['1ST', '2ND', '3RD'].entries()) {
       const y = 310 + i * 91;
       ctx.textAlign = 'left'; ctx.fillStyle = '#c9c5b8'; ctx.font = '46px "Staging Secondary", sans-serif';
-      ctx.fillText(rank, 83, y);
+      ctx.fillText(label(rank), 83, y);
       ctx.textAlign = 'right'; ctx.fillStyle = '#f8f5e9'; ctx.font = '55px "Staging Secondary", monospace';
       ctx.fillText(mapTrialTime(data.times[i]), 680, y);
     }
     ctx.strokeStyle = '#666861'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(75, 546); ctx.lineTo(693, 546); ctx.stroke();
     ctx.textAlign = 'left'; ctx.fillStyle = '#c9c5b8'; ctx.font = '29px "Staging Secondary", sans-serif';
-    ctx.fillText('MEDALS', 83, 585);
+    ctx.fillText(t('MEDALS'), 83, 585);
     const targets = data.targets ?? defaultMedalTimes(data.target);
     for (const [i, tier] of TIME_MEDALS.entries()) {
       const y = 635 + i * 52;
       const earned = !!data.medal && i >= TIME_MEDALS.indexOf(data.medal);
       ctx.textAlign = 'left'; ctx.fillStyle = '#' + TIME_MEDAL_COLORS[tier].toString(16).padStart(6,'0');
-      ctx.font = '33px "Staging Secondary", sans-serif'; ctx.fillText(tier.toUpperCase(), 83, y);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#f8f5e9'; ctx.font = '34px "Staging Secondary", monospace'; ctx.fillText(earned ? 'EARNED' : mapTrialTime(targets[tier]), 680, y);
+      ctx.font = '33px "Staging Secondary", sans-serif'; ctx.fillText(label(tier.toUpperCase()), 83, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#f8f5e9'; ctx.font = '34px "Staging Secondary", monospace'; ctx.fillText(earned ? t('EARNED') : mapTrialTime(targets[tier]), 680, y);
     }
     this.trialTexture.needsUpdate = true;
   }

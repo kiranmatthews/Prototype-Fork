@@ -10,6 +10,7 @@ import {
   type CutsceneLightSpec,
   type CutsceneSequence,
   type LightKey,
+  type SubtitleCue,
   type Vec3Tuple,
 } from './schema';
 
@@ -137,7 +138,7 @@ export interface UnrealLevelSequenceManifest {
   cameraCuts: UnrealCameraCutExport[];
   lights: UnrealLightExport[];
   audio: Array<{ id: string; src: string; startFrame: number; volume: number }>;
-  subtitles: Array<{ startFrame: number; endFrame: number; speakerId: string; text: string }>;
+  subtitles: Array<{ startFrame: number; endFrame: number; speakerId: string; text: string; translations?: SubtitleCue['translations'] }>;
   directorCues: Array<{ frame: number; timeSec: number; name: string; notes: string }>;
 }
 
@@ -292,6 +293,7 @@ export function buildUnrealLevelSequenceManifest(
       endFrame: Math.round(s.end * fps),
       speakerId: s.speakerId ?? sequence.actors[0].id,
       text: s.text,
+      ...(s.translations ? { translations: s.translations } : {}),
     })),
     directorCues: (sequence.directorCues ?? []).map(c => ({
       frame: Math.round(c.t * fps),

@@ -15,7 +15,7 @@ export class StormReplayHint {
     this.button.type = 'button';
     this.button.disabled = true;
     this.button.className = 'world-map-action';
-    this.button.append(createInputGlyph('grind'), silverSecondaryLabel('Replay cutscene', false));
+    this.button.append(createInputGlyph('grind'), silverSecondaryLabel('Replay cutscene'));
     this.button.onclick = () => { if (this.active) replay(); };
     this.root.append(this.button);
     this.root.hidden = true;

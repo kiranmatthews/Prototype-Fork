@@ -155,6 +155,11 @@ body.tc-on .comp-run-hud > strong { font-size:24px; min-width:54px; }
 .comp-final .comp-award { grid-column:1; grid-row:3; gap:.5vw; }
 .comp-final .comp-award h3 { font-size:var(--menu-body); }
 .comp-final .comp-award p { display:none; }
+/* Longer trophy names share the footer with the score summary. Keep every skater visible. */
+@media (min-aspect-ratio:1/1) and (min-height:501px) {
+  html:not(:lang(en)) .comp-final .comp-content { grid-template-columns:minmax(0,.50fr) minmax(0,1fr); }
+  html:not(:lang(en)) .comp-final .comp-table-wrap .comp-avatar { width:3.8vh; height:3.8vh; }
+}
 .comp-guide .comp-content { display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
 .comp-guide-grid { min-height:0; overflow:hidden; }
 .comp-guide .comp-content > p { margin:.5vh 0 1vh; }

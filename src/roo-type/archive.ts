@@ -6,10 +6,10 @@ export async function buildRooFontArchive(fonts:URL,version:number,fetcher:typeo
  const response=await fetcher(new URL(`roo-image-font-v${version}.manifest.json`,fonts));
  if(!response.ok)throw Error('Font archive manifest unavailable');
  const manifest=await response.json() as {v:number;version:number;entries:ArchiveEntry[]};
- if(manifest.v!==1||manifest.version!==version||!Array.isArray(manifest.entries)||!manifest.entries.length||manifest.entries.length>64)throw Error('Invalid font archive manifest');
+ if(manifest.v!==1||manifest.version!==version||!Array.isArray(manifest.entries)||!manifest.entries.length||manifest.entries.length>256)throw Error('Invalid font archive manifest');
  const files:Record<string,Uint8Array>=Object.create(null);
  for(const entry of manifest.entries){
-  if(!/^[a-zA-Z0-9_.-]+$/.test(entry.name)||entry.name==='.'||entry.name==='..'||Object.prototype.hasOwnProperty.call(files,entry.name)||!Number.isSafeInteger(entry.bytes)||entry.bytes<0||entry.bytes>64*1048576||!/^[0-9a-f]{64}$/.test(entry.sha256))throw Error('Invalid font archive member');
+  if(!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(entry.name)||Object.prototype.hasOwnProperty.call(files,entry.name)||!Number.isSafeInteger(entry.bytes)||entry.bytes<0||entry.bytes>64*1048576||!/^[0-9a-f]{64}$/.test(entry.sha256))throw Error('Invalid font archive member');
   let bytes:Uint8Array<ArrayBuffer>;
   if(entry.file===entry.name&&entry.inlineBase64===undefined){
    const asset=await fetcher(new URL(entry.file,fonts));

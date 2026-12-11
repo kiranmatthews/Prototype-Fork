@@ -17736,3 +17736,19 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **Published.** Pushed to `main` at 07:47:57 UTC (`7940b469`, a fast-forward from `69efc449`). Pages run `48739308372` built 07:48–07:52 UTC and deployed, live at 07:52:49 UTC, ~4 h 06 min from the prompt. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-11 07:50 UTC`, 0 console or page errors and no failed requests on every run.
   - Jungle Cup: the same climb and bail as above, at (0, 2.52, 47.93) and 21 m/s. He is up on his board after 2.38 s at (−0.71, 0.09, 45.30) with no step under the deck, and real keys ride him 4.3 m away.
   - Kona: the same two falls at 26 m/s. A limb at most 0.14 and 0.21 m past the face, no wall hit, up after 2.52 and 1.42 s, then ridden away on real keys.
+
+## 2026-12-11 — Eight-language menus and subtitles
+
+Options now has a language picker on the title screen, island map and pause screen. English, Japanese, French, German, Spanish, Brazilian Portuguese, Korean and Simplified Chinese share the same save slots, controls and subtitle timings. The interface uses the saved preference or the first supported browser language. Authors can reuse the plain JSON messages and supply translations on individual subtitle cues.
+
+The player-facing menus, island and level names, trick guide, races, competitions, loading screens and gameplay HUD use the selected language. Touch buttons and the CRT presentation use the same labels. All six Storm cues carry translations in the game and the Unreal sequence export.
+
+Prompt to playable was about 35 minutes, with the complete production flow verified locally by 08:55 UTC. At MAX/native in Chrome, switching languages from title, map and pause preserved slot 1 and the active run. Keyboard and controller input worked in the picker. The six Chinese cues appeared at their authored times over the original voice recording. The production build and focused menu, touch, loading-title and cutscene checks passed.
+
+## 2026-12-11 — Boneman display lettering for six translations
+
+The image font gained 1,013 additional characters for French, German, Spanish, Brazilian Portuguese, Japanese and Simplified Chinese. A further 102 drawings preserve distinct Japanese and Simplified Chinese forms at shared Unicode code points. Native language names, localized loading titles and mixed-script menu and HUD runs use the same bearings, lighting and palette rules. The Korean picker name is included.
+
+ImageGen painted 45 sheets from position-locked shape guides and the shipped v10 gold lettering, then painted paired directional glistens for each sheet. Noto Sans CJK JP Black and SC Black supplied the regional forms. The original Latin caps supply the bodies for the accented letters. Font Studio previews both regional forms and exports the textures, spacing, light maps and v10 palette reference. The original six v10 textures were repacked losslessly and all six decoded pixel hashes were checked.
+
+Prompt to playable was about 41 minutes. Chrome rendered all eight language selections at MAX/native, including the Japanese and Chinese option screens. A corpus check laid out 2,670 translated menu and subtitle lines. The menu layout review checked all eight languages after texture decoding, and the light-state comparison found zero changed alpha pixels beyond one byte of rounding on the sampled glyphs.

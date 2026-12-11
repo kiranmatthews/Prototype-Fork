@@ -1,3 +1,4 @@
+import { label as localize } from './i18n';
 import { createRaceItemModel } from './race/items';
 import { RACE_ITEMS, type RaceItem } from './race/types';
 import { raceItemPicture } from './race/itemPictures';
@@ -41,7 +42,7 @@ export function rewardSlot(kind: MenuReward, earned: boolean, medal?: TimeMedal 
   return slot;
 }
 export function menuHint(label: string, actions: InputAction[], host: HTMLElement = document.createElement('span')): HTMLElement {
-  host.classList.add('game-control-hint'); host.setAttribute('aria-label', label);
+  host.classList.add('game-control-hint'); host.setAttribute('aria-label', localize(label));
   host.replaceChildren(...actions.map(action => createInputGlyph(action)), silverSecondaryLabel(label, false));
   return host;
 }

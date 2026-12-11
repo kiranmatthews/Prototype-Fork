@@ -1,5 +1,7 @@
 import './lab.css';
-import { RooAtlasPainter, loadRooAtlases, layoutRooAtlas } from './atlas';
+import { localeCharacters } from './localeGlyphs';
+import { getLanguage } from '../i18n/locale';
+import { RooAtlasPainter, loadRooAtlases, layoutRooAtlas, prepareRooLayout } from './atlas';
 import { ROO_ATLAS_METRICS } from './atlas-metrics';
 import { getRooAppearance, setRooAppearance, ROO_APPEARANCE_DEFAULTS, ROO_APPEARANCE_EVENT, rooLightPosition, rooMotionEnabled, rooLightStatus, subscribeRooLight } from './settings';
 import type { RooTreatment } from './geometry';
@@ -14,6 +16,7 @@ async function main(){
  <label>Text<input id="text" type="text" value="BONEMAN" maxlength="30"></label>
  <label id="glyph-field" hidden>Glyph<select id="glyph"></select></label>
  <div id="pager" hidden><button id="prev">Previous</button><span id="page-v"></span><button id="next">Next</button></div>
+ <label>Han character forms<select id="region"><option value="ja">Japanese</option><option value="zh-Hans">Simplified Chinese</option></select></label>
  <label>Color treatment<select id="palette"><option value="bonus">Green / cobalt</option><option value="counter" selected>Gold / vermilion</option></select></label>
  <label>Preview size <span id="size-v"></span><input id="size" type="range" min="32" max="640" value="165"></label>
  <label>Letter spacing <span id="tracking-v"></span><input id="tracking" type="range" min="-.16" max=".16" step=".001"><input aria-label="Exact letter spacing in cap units" id="tracking-number" type="number" min="-.16" max=".16" step=".001"></label>
@@ -41,7 +44,8 @@ async function main(){
    if(pairs)kerning.refresh();else paint();
  };
  input('appearance-tab').onclick=()=>openTab('appearance');input('kerning-tab').onclick=()=>openTab('kerning');
- const characters=Object.keys(ROO_ATLAS_METRICS.bonus.glyphs).filter(c=>ROO_ATLAS_METRICS.bonus.glyphs[c].width);
+ const characters=[...Object.keys(ROO_ATLAS_METRICS.bonus.glyphs).filter(c=>ROO_ATLAS_METRICS.bonus.glyphs[c].width),...localeCharacters()];
+ input('region').value=getLanguage()==='zh-Hans'?'zh-Hans':'ja';
  const glyphSelect=document.getElementById('glyph') as HTMLSelectElement;
  for(const char of characters)glyphSelect.add(new Option(char,char));glyphSelect.value='A';
  let width=0,height=0,page=0,wasAutomatic=false;
@@ -63,7 +67,13 @@ async function main(){
    if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);}
    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
    const palette=input('palette').value as RooTreatment,size=+input('size').value,mode=input('view').value;
-   const draw=(text:string,x:number,y:number,cap:number,maxWidth=width-50,lightPosition=position)=>painter.draw(ctx,text,x,y,{size:cap,palette,align:'center',maxWidth,lightPosition});
+   const draw=(text:string,x:number,y:number,cap:number,maxWidth=width-50,lightPosition=position)=>{
+     const language=input('region').value;
+     if(!painter.draw(ctx,text,x,y,{size:cap,palette,align:'center',maxWidth,lightPosition,language})){
+       const layout=layoutRooAtlas(ROO_ATLAS_METRICS[palette],text,0,undefined,language);
+       if(layout)void prepareRooLayout(layout).then(ready=>{if(ready)requestAnimationFrame(paint);});
+     }
+   };
    const caption=(text:string,x:number,y:number)=>{ctx.fillStyle=input('backdrop').checked?'#4d5148':'#91a5b9';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y);};
    if(mode==='angles'){
      const cell=width/3;for(const [i,p]of [-1,0,1].entries()){
@@ -97,7 +107,7 @@ async function main(){
  }
  sync();window.addEventListener(ROO_APPEARANCE_EVENT,()=>{sync();paint();});
  new ResizeObserver(paint).observe(stage);
- for(const id of ['text','palette','size','glyph','light'])input(id).addEventListener('input',paint);
+ for(const id of ['text','palette','size','glyph','light','region'])input(id).addEventListener('input',paint);
  input('view').onchange=()=>{
    const mode=input('view').value;input('glyph-field').hidden=mode!=='glyph'&&mode!=='angles';input('pager').hidden=mode!=='all';
    input('size').value=mode==='words'?'165':mode==='glyph'?'512':'384';page=0;paint();
@@ -111,11 +121,12 @@ async function main(){
  input('backdrop').onchange=()=>{stage.classList.toggle('light',input('backdrop').checked);paint();};
  input('counts').onchange=paint;subscribeRooLight(paint);setInterval(()=>{if(input('counts').checked&&!getRooAppearance().shimmer)paint();},250);
  function download(name:string,blob:Blob|string){const a=document.createElement('a');a.download=name;a.href=typeof blob==='string'?blob:URL.createObjectURL(blob);a.click();if(typeof blob!=='string')setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
- input('png').onclick=()=>{
+ input('png').onclick=async()=>{
    const palette=input('palette').value as RooTreatment,text=['glyph','angles'].includes(input('view').value)?glyphSelect.value:input('text').value.toUpperCase()||'BONUS',size=+input('size').value*2;
-   const layout=layoutRooAtlas(ROO_ATLAS_METRICS[palette],text,getRooAppearance().tracking);if(!layout)return;
+   const language=input('region').value;
+   const layout=layoutRooAtlas(ROO_ATLAS_METRICS[palette],text,getRooAppearance().tracking,undefined,language);if(!layout||!await prepareRooLayout(layout))return;
    const out=document.createElement('canvas');out.width=Math.ceil(layout.width*size+24);out.height=Math.ceil(size*1.285+24);
-   painter.draw(out.getContext('2d')!,text,out.width/2,out.height/2,{size,palette,align:'center',lightPosition:light()});download('roo-text.png',out.toDataURL('image/png'));
+   painter.draw(out.getContext('2d')!,text,out.width/2,out.height/2,{size,palette,language,align:'center',lightPosition:light()});download('roo-text.png',out.toDataURL('image/png'));
  };
  input('atlas').onclick=async()=>{
    const button=input('atlas'),label=button.textContent,version=ROO_ATLAS_METRICS.bonus.version;
@@ -134,8 +145,8 @@ async function main(){
    }catch{input('report').textContent='Could not prepare the font archive. Please try again.';}
    finally{button.disabled=false;button.textContent=label;}
  };
- const fontReport=`51 glyphs · 2 colorways · 3 light frames\nComplete artwork · smooth alpha\n${ROO_ATLAS_METRICS.bonus.capPixels} px source cap band\nSettings save for this browser`;
+ const fontReport=`${characters.length} visible characters · 2 colorways · 3 light frames\nComplete artwork · smooth alpha\n${ROO_ATLAS_METRICS.bonus.capPixels} px source cap band\nSettings save for this browser`;
  input('report').textContent=fontReport;
- openTab(query.get('tab')??'appearance');paint();Object.assign(window,{rooTypeLab:{ready:true,paint,painter,metrics:()=>({glyphs:51,palettes:2,version:ROO_ATLAS_METRICS.bonus.version,lightFrames:3,width,height}),appearance:getRooAppearance}});
+ openTab(query.get('tab')??'appearance');paint();Object.assign(window,{rooTypeLab:{ready:true,paint,painter,metrics:()=>({glyphs:characters.length,palettes:2,version:ROO_ATLAS_METRICS.bonus.version,lightFrames:3,width,height}),appearance:getRooAppearance}});
 }
 void main().catch(error=>{const report=document.getElementById('report');if(report)report.textContent=String(error);console.error(error);});

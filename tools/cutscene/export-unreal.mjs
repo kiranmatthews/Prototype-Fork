@@ -7,7 +7,7 @@
  *   node tools/cutscene/export-unreal.mjs [sequence.json] [out-dir]
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createServer } from 'vite';
@@ -54,6 +54,11 @@ try {
   groupSum.y += 0.14;
   anchors.set('group-center', groupSum);
 
+  const primary = sequence.actors.find(actor => actor.role === 'primary-player');
+  if (!sequence.subtitles?.length && primary?.speechFile) {
+    const speech = JSON.parse(await readFile(resolve(dirname(seqPath), primary.speechFile), 'utf8'));
+    sequence.subtitles = speech.subtitles ?? [];
+  }
   const manifest = unreal.buildUnrealLevelSequenceManifest(sequence, stage, anchors, { aspect: 16 / 9 });
   const pyScript = unreal.generateUnrealSequencerPython(manifest);
 

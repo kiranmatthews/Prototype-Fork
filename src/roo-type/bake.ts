@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RooTypeGeometry, type RooTreatment, type RooVectorGlyph } from './geometry';
 
 export interface RooAtlasGlyph {
+  /** Supplemental page and its pixels per cap. Core glyphs use the palette atlas. */
+  page?: number; capPixels?: number;
   x: number; y: number; width: number; height: number;
   /** Destination left/top relative to the glyph pen and the top of the cap band. */
   left: number; top: number; advance: number; inkLeft: number; inkRight: number;

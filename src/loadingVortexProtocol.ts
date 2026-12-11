@@ -12,6 +12,7 @@ export interface LoadingVortexConfig {
   crt: string;
   lutBaseUrl: string;
   titleAtlasUrl: string;
+  titleText: string;
   reducedMotion: boolean;
   hidden: boolean;
 }

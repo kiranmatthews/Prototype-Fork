@@ -192,7 +192,16 @@ def main():
         speech = dialogue(log.read_text(), duration)
     perf = acting(duration)
     wav(ASSETS / 'dialogue.wav', rate, audio)
-    (ASSETS / 'dialogue.json').write_text(json.dumps(speech, indent=2) + '\n')
+    # Retiming a performance preserves translated captions for unchanged lines.
+    dialogue_path = ASSETS / 'dialogue.json'
+    if dialogue_path.exists():
+        previous = json.loads(dialogue_path.read_text())
+        translations = {cue['text']: cue['translations'] for cue in previous.get('subtitles', [])
+                        if cue.get('translations')}
+        for cue in speech['subtitles']:
+            if cue['text'] in translations:
+                cue['translations'] = translations[cue['text']]
+    dialogue_path.write_text(json.dumps(speech, ensure_ascii=False, indent=2) + '\n')
     (ASSETS / 'performance.json').write_text(json.dumps(perf, separators=(',', ':'), allow_nan=False) + '\n')
     print(f'{duration:.3f}s, {len(speech["mouthCues"])} mouth cues, {len(perf["times"])} authored samples')
 

@@ -147,7 +147,7 @@ export function createKerningEditor(root: HTMLElement, painter: RooAtlasPainter)
     const drawGlyphs = (target: typeof layout, alpha: number) => {
       ctx.globalAlpha = alpha;
       for (const entry of target.glyphs) {
-        const glyph = metrics.glyphs[entry.char], rect = rooAtlasGlyphRect(metrics, entry);
+        const glyph = entry.glyph, rect = rooAtlasGlyphRect(metrics, entry);
         ctx.drawImage(image!, glyph.x, glyph.y, glyph.width, glyph.height, x + rect.x * cap, y + rect.y * cap, rect.width * cap, rect.height * cap);
       }
       ctx.globalAlpha = 1;
@@ -156,7 +156,7 @@ export function createKerningEditor(root: HTMLElement, painter: RooAtlasPainter)
     drawGlyphs(layout, 1);
     if (input('guides').checked) {
       for (const entry of layout.glyphs) {
-        const glyph = metrics.glyphs[entry.char]; ctx.strokeStyle = light ? '#4e684855' : '#c9efa63d';
+        const glyph = entry.glyph; ctx.strokeStyle = light ? '#4e684855' : '#c9efa63d';
         ctx.strokeRect(x + (entry.x + glyph.inkLeft * entry.sx) * cap, y + (glyph.inkTop ?? 0) * cap,
           (glyph.inkRight - glyph.inkLeft) * entry.sx * cap, ((glyph.inkBottom ?? 1) - (glyph.inkTop ?? 0)) * cap);
       }

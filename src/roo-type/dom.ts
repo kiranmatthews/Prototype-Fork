@@ -1,5 +1,7 @@
+import { localeGlyphSvg } from './localePaint';
+import { rooDisplayText } from './localeGlyphs';
 import { ROO_ATLAS_METRICS } from './atlas-metrics';
-import { layoutRooAtlas, loadRooAtlases, rooAtlasPaletteReady, rooAtlasGlyphRect, rooAtlasUrl, ROO_ATLAS_EVENT } from './atlas';
+import { prepareRooLayout, layoutRooAtlas, loadRooAtlases, rooAtlasPaletteReady, rooAtlasGlyphRect, rooAtlasUrl, ROO_ATLAS_EVENT } from './atlas';
 import type { RooTextHandle, RooTextOptions, RooPaletteName } from '../roo-text.js';
 import { getRooAppearance, ROO_APPEARANCE_EVENT, rooLightWeights, subscribeRooLight } from './settings';
 
@@ -32,7 +34,7 @@ export async function createBakedRooText(host:HTMLElement,options:RooTextOptions
   for(const frame of frames){frame.style.mixBlendMode='plus-lighter';art.append(frame);}
   defs.append(semantic);svg.append(defs,art);
   host.classList.add('roo-text-host');host.replaceChildren(svg);
-  let destroyed=false,baked=true,currentText='',nativeInk=true;
+  let destroyed=false,baked=true,currentText='',nativeInk=true,request=0;
   const updateLight=()=>{
     // Canvas already animates the visible copy beneath CRT. Updating hundreds
     // of hidden SVG layers still costs style/raster work on mobile Safari.
@@ -45,9 +47,14 @@ export async function createBakedRooText(host:HTMLElement,options:RooTextOptions
     // Keep exact SVG layout/semantics, but do not instantiate hundreds of
     // clipped atlas images for an invisible duplicate of the Canvas lettering.
     nativeInk=!host.closest('[data-precrt-composited]');
-    currentText=raw;const text=raw.toUpperCase();semantic.textContent=options.decorative?'':text;svg.setAttribute('aria-label',text);for(const frame of frames)frame.replaceChildren();
-    const layout=layoutRooAtlas(metrics,text,(options.tracking??0)/200+getRooAppearance().tracking);baked=!!layout;
-    if(!layout){
+    const ticket=++request;
+    currentText=raw;const text=rooDisplayText(raw);semantic.textContent=options.decorative?'':text;svg.setAttribute('aria-label',text);
+    const language=host.closest<HTMLElement>('[lang]')?.lang;
+    const layout=layoutRooAtlas(metrics,text,(options.tracking??0)/200+getRooAppearance().tracking,undefined,language);
+    const ready=!!layout && await prepareRooLayout(layout);
+    if(destroyed||ticket!==request)return;
+    baked=ready;for(const frame of frames)frame.replaceChildren();
+    if(!layout||!baked){
       // Rare unsupported symbols retain readable text instead of disappearing.
       const fallback=node('text',{x:0,y:metrics.capBand.top/metrics.capBand.height,'font-family':'Roo, sans-serif',
         'font-size':metrics.capBand.unitsPerEm/metrics.capBand.height,fill:palette==='bonus'?'#78ec39':'#ffc22b'});
@@ -59,16 +66,19 @@ export async function createBakedRooText(host:HTMLElement,options:RooTextOptions
       return;
     }
     if(nativeInk)for(const entry of layout.glyphs){
-      const g=metrics.glyphs[entry.char];
+      const g=entry.glyph;
       const rect=rooAtlasGlyphRect(metrics,entry);
       for(const [i,frame]of frames.entries()){
+        const src=g.page===undefined?{href:rooAtlasUrl(palette,i),x:g.x,y:g.y,width:metrics.width,height:metrics.height}:localeGlyphSvg(g,palette,i);
         const glyph=node('svg',{x:rect.x,y:rect.y,width:rect.width,height:rect.height,
-          viewBox:`${g.x} ${g.y} ${g.width} ${g.height}`,overflow:'hidden',preserveAspectRatio:'none'});
-        glyph.append(node('image',{href:rooAtlasUrl(palette,i),width:metrics.width,height:metrics.height}));
+          viewBox:`${src.x} ${src.y} ${g.width} ${g.height}`,overflow:'hidden',preserveAspectRatio:'none'});
+        glyph.append(node('image',{href:src.href,width:src.width,height:src.height}));
         frame.append(glyph);
       }
     }
-    svg.setAttribute('viewBox',`${layout.min-.03} -.1425 ${Math.max(.06,layout.width+.06)} 1.285`);
+    const top=Math.min(-.1425,...layout.glyphs.map(entry=>entry.y+(entry.glyph.inkTop??0)*entry.sy));
+    const bottom=Math.max(1.1425,...layout.glyphs.map(entry=>entry.y+(entry.glyph.inkBottom??1)*entry.sy));
+    svg.setAttribute('viewBox',`${layout.min-.03} ${top} ${Math.max(.06,layout.width+.06)} ${bottom-top}`);
     updateLight();host.dispatchEvent(new Event('roo-layout'));
   }
   await setText(options.text??host.dataset.rooText??'BONUS');

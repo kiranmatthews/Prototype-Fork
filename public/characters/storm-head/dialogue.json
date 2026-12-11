@@ -456,32 +456,86 @@
     {
       "start": 0.88,
       "end": 2.19,
-      "text": "Alright dudes,"
+      "text": "Alright dudes,",
+      "translations": {
+        "ja": "よお、みんな！",
+        "fr": "Bon, les potes,",
+        "de": "Alles klar, Leute,",
+        "es": "Bueno, colegas,",
+        "pt-BR": "E aí, galera,",
+        "ko": "좋아, 얘들아!",
+        "zh-Hans": "好嘞，伙计们，"
+      }
     },
     {
       "start": 2.56,
       "end": 3.57,
-      "text": "time to slurp back"
+      "text": "time to slurp back",
+      "translations": {
+        "ja": "まずは一杯、",
+        "fr": "il est temps de siroter",
+        "de": "jetzt schlürfen wir",
+        "es": "es hora de tomarse",
+        "pt-BR": "bora tomar",
+        "ko": "이제 한잔 하자.",
+        "zh-Hans": "先来喝一杯"
+      }
     },
     {
       "start": 3.57,
       "end": 4.39,
-      "text": "a hot cup of"
+      "text": "a hot cup of",
+      "translations": {
+        "ja": "アツアツの",
+        "fr": "une bonne tasse",
+        "de": "eine heiße Tasse",
+        "es": "una taza bien caliente",
+        "pt-BR": "uma caneca quentinha",
+        "ko": "뜨끈뜨끈한",
+        "zh-Hans": "热腾腾的"
+      }
     },
     {
       "start": 4.39,
       "end": 6.13,
-      "text": "mama June's hot boilene"
+      "text": "mama June's hot boilene",
+      "translations": {
+        "ja": "ジューンママ特製ボイリーンだ。",
+        "fr": "de boïlène de maman June",
+        "de": "von Mama Junes Boilene",
+        "es": "de bolina de mamá June",
+        "pt-BR": "do boilene da mamãe June",
+        "ko": "준 엄마표 보일린을!",
+        "zh-Hans": "琼妈妈特制的沸灵饮，"
+      }
     },
     {
       "start": 6.28,
       "end": 7.22,
-      "text": "and shred these"
+      "text": "and shred these",
+      "translations": {
+        "ja": "そしたらキメようぜ、",
+        "fr": "et de rider",
+        "de": "und grinden über",
+        "es": "y darle caña a",
+        "pt-BR": "e detonar",
+        "ko": "그다음엔 신나게 타자,",
+        "zh-Hans": "再去痛快地滑一趟"
+      }
     },
     {
       "start": 7.22,
       "end": 8.24,
-      "text": "rusty rails"
+      "text": "rusty rails",
+      "translations": {
+        "ja": "あのサビたレールで！",
+        "fr": "ces rails rouillés !",
+        "de": "diese rostigen Rails!",
+        "es": "¡esos rieles oxidados!",
+        "pt-BR": "esses trilhos enferrujados!",
+        "ko": "저 녹슨 레일을!",
+        "zh-Hans": "那些生锈的铁轨！"
+      }
     }
   ]
 }

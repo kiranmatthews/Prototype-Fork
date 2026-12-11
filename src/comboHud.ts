@@ -1,3 +1,4 @@
+import { label } from './i18n';
 /** Pure scoring, copy, wrapping, and ticker helpers for the combo HUD plate. */
 
 export const SOURCE_HUD_TRACKING = Object.freeze({
@@ -161,7 +162,10 @@ export function projectComboLabels(
 }
 
 export function sourceComboLabelLine(labels: readonly string[]): string {
-  const visible = labels.slice(-6);
+  const visible = labels.slice(-6).map(name => {
+    const repeat = name.match(/^(.*)( x\d+)$/);
+    return repeat ? label(repeat[1]) + repeat[2] : label(name);
+  });
   return (labels.length > 6 ? "… + " : "") + visible.join(" + ");
 }
 

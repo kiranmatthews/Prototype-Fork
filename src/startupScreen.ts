@@ -1,7 +1,10 @@
+import { t } from './i18n';
 /** The dependency-free page status only owns the screen before game presentation. */
 const screen = document.getElementById("game-startup");
 const status = document.getElementById("game-startup-status");
 const reload = document.getElementById("game-startup-reload");
+if (status) status.textContent = t("Loading game…");
+if (reload) reload.textContent = t("Reload game");
 let phase: "loading" | "presented" | "ready" | "failed" = "loading";
 export let startupFailed = false;
 
@@ -45,6 +48,6 @@ export function failStartup(): void {
   }
   screen.setAttribute("data-failed", "");
   status.setAttribute("role", "alert");
-  status.textContent = "The game couldn’t start. Reload to try again.";
+  status.textContent = t("The game couldn’t start. Reload to try again.");
   reload?.focus({ preventScroll: true });
 }

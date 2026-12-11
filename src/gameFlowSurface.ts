@@ -32,6 +32,7 @@ export type GameFlowSurfaceScreen =
   | "progress"
   | "options"
   | "trick-guide"
+  | "language"
   | "gameover"
   | "results";
 
@@ -69,10 +70,12 @@ export interface GameFlowSurfaceText {
   silver?: boolean;
   pngFilter?: string;
   rooPalette?:'bonus'|'counter';
+  language?: string;
 }
 
 export interface GameFlowSurfaceButton {
   rooPalette?:'bonus'|'counter';
+  language?: string;
   rect: GameFlowSurfaceRect;
   kind: "action" | "slot" | "toggle" | "close" | "level" | "hint" | "volume";
   volume?: { track: GameFlowSurfaceRect; thumb: GameFlowSurfaceRect; label: GameFlowSurfaceRect; value: GameFlowSurfaceRect; step: number; steps: number };
@@ -409,6 +412,7 @@ export function snapshotGameFlowSurface(
         text,
         silver,
         rooPalette:rooMenuPalette(node),
+        language:node.closest<HTMLElement>('[lang]')?.lang,
         pngFilter:style.getPropertyValue("--menu-png-colour-filter").trim()||undefined,
         rect,
         font,
@@ -454,6 +458,7 @@ export function snapshotGameFlowSurface(
         volume,
         launch: source.screen === "launch",
         rooPalette:rooMenuPalette(button),
+        language:button.closest<HTMLElement>('[lang]')?.lang,
         pngFilter:style.getPropertyValue("--menu-png-colour-filter").trim()||undefined,
         label: slot
           ? ""
@@ -830,7 +835,15 @@ export class GameFlowSurface {
     const { rect } = button;
     const png=(text:string,x:number,y:number,style:RooAtlasStyle)=>{
       ctx.save();ctx.filter=button.pngFilter??'none';
-      const drawn=this.rooAtlas.draw(ctx,text,x,y,button.pngFilter?{...style,lightPosition:0}:style);
+      const drawn=this.rooAtlas.draw(ctx,text,x,y,{...style,language:button.language,lightPosition:button.pngFilter?0:style.lightPosition});
+      if (!drawn && !layoutRooAtlas(ROO_ATLAS_METRICS[style.palette ?? 'counter'], text)) {
+        ctx.fillStyle = '#ffc155';
+        ctx.textAlign = style.align ?? 'left';
+        if (style.maxWidth) ctx.fillText(text, x, y, style.maxWidth);
+        else ctx.fillText(text, x, y);
+        ctx.restore();
+        return true;
+      }
       ctx.restore();return drawn;
     };
     ctx.save();
@@ -900,7 +913,10 @@ export class GameFlowSurface {
         const gap = button.gap ?? 12;
         const available = Math.max(1, rect.width - left - right - gap);
         const usesRoo=/\bRoo\b/.test(button.fontFamily);
-        const measure=(text:string)=>usesRoo?(layoutRooAtlas(ROO_ATLAS_METRICS.counter,rooMenuText(text),getRooAppearance().tracking)?.width??0)*button.fontSize*.882:ctx.measureText(text).width;
+        const measure = (text: string) => {
+          const atlas = usesRoo && layoutRooAtlas(ROO_ATLAS_METRICS.counter, rooMenuText(text), getRooAppearance().tracking, undefined, button.language);
+          return atlas ? atlas.width * button.fontSize * .882 : ctx.measureText(text).width;
+        };
         const textWidth = measure(button.label)+measure(button.valueLabel);
         const fit = Math.min(1, available / Math.max(1, textWidth));
         ctx.font = `${button.fontWeight} ${button.fontSize * fit}px ${button.fontFamily}`;
@@ -1060,7 +1076,7 @@ export class GameFlowSurface {
       const y = top + lineHeight * (index + 0.5);
       if(/\bRoo\b/.test(font.family)){
         ctx.filter=text.pngFilter??'none';
-        if(this.rooAtlas.draw(ctx,rooMenuText(lines[index]),x,y,{size:font.size*.882,palette:text.rooPalette,...(text.pngFilter?{lightPosition:0}:{}),align:font.align,maxWidth:rect.width}))continue;
+        if(this.rooAtlas.draw(ctx,rooMenuText(lines[index]),x,y,{size:font.size*.882,palette:text.rooPalette,language:text.language,...(text.pngFilter?{lightPosition:0}:{}),align:font.align,maxWidth:rect.width}))continue;
         ctx.filter='none';
       }
       if (font.strokeWidth > 0) ctx.strokeText(lines[index], x, y, rect.width);
@@ -1141,18 +1157,19 @@ function wrapLines(
   text: string,
   maxWidth: number,
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  // CJK lines can break between ideographs and kana without a space.
+  const words = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|\s+/gu) ?? [];
   if (!words.length) return [""];
   const lines: string[] = [];
-  let line = words[0];
+  let line: string = words[0] ?? "";
   for (let index = 1; index < words.length; index++) {
-    const candidate = `${line} ${words[index]}`;
+    const candidate = line + words[index];
     if (ctx.measureText(candidate).width <= maxWidth) line = candidate;
     else {
-      lines.push(line);
-      line = words[index];
+      if (line.trimEnd()) lines.push(line.trimEnd());
+      line = words[index].trimStart();
     }
   }
-  lines.push(line);
+  if (line.trimEnd()) lines.push(line.trimEnd());
   return lines;
 }

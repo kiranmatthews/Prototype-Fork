@@ -644,3 +644,20 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
 .game-level-detail.is-level-placeholder { grid-template-rows:auto auto minmax(0,1fr); gap:1vh; align-content:start; }
 .game-level-detail.is-level-placeholder .game-level-record-title { align-self:end; margin-top:2vh; }
 .game-level-detail.is-level-placeholder .game-level-status { align-self:start; }
+
+.game-language-card .game-toggle-list {
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+.game-language-card .game-menu-button {
+  flex:0 0 auto;
+  min-height:48px;
+}
+.game-language-card .game-panel-title { margin-bottom:1vh; }
+html:not(:lang(en)) .game-options-layout .game-toggle {
+  flex-wrap:wrap;
+  row-gap:.1em;
+}
+html:not(:lang(en)) .game-options-layout .game-volume { flex-wrap:nowrap; }
