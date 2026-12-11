@@ -17733,7 +17733,9 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - One fall of the 90 at Kona's partly covered walls, at 26 m/s at (77.8, 121.4) after the others, ends with his point 0.94 m behind the collider's face line and 0.95 m lower, identically on `69efc449`. Alone, the same fall stops 0.53 m short of the wall. Not traced.
   - A straight, deckless 90° half pipe is the analytic `Halfpipe`, with no mesh under him, so the face rule does not reach it. Whether fault (2) exists there was not tested.
 - **Left as it was.** All of those. The point still takes its pace from the body's measured velocity. `BAIL_FALL_LINE` ended the hover in every real fall run here, but with the body's velocity held into the face artificially for six seconds he still does not get up, with or without it.
-- **Published.** Pending.
+- **Published.** Pushed to `main` at 07:47:57 UTC (`7940b469`, a fast-forward from `69efc449`). Pages run `48739308372` built 07:48–07:52 UTC and deployed, live at 07:52:49 UTC, ~4 h 06 min from the prompt. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-11 07:50 UTC`, 0 console or page errors and no failed requests on every run.
+  - Jungle Cup: the same climb and bail as above, at (0, 2.52, 47.93) and 21 m/s. He is up on his board after 2.38 s at (−0.71, 0.09, 45.30) with no step under the deck, and real keys ride him 4.3 m away.
+  - Kona: the same two falls at 26 m/s. A limb at most 0.14 and 0.21 m past the face, no wall hit, up after 2.52 and 1.42 s, then ridden away on real keys.
 
 ### 2026-12-11 — A take with a wipeout retraces its live run: every take starts from the same drawn pose
 
@@ -17815,4 +17817,4 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - **The kite tow's wind.** `KiteTowMotion.reset()` seeds it from `Math.random()` at every respawn and settle. The wind feeds speed, drift and balance, so a take that tows on the kite cannot replay.
   - **Race takes.** A race restart (`skateRace.reset` + `recorder.start`) starts a take without a hard respawn, and its playback starts from `switchLevel`. The race reset now starts every rider's presentation over, and reveal passes posed before it are forgotten. Whether a race take retraces its live run was not checked.
 - **Left as it was.** All of the above, and the nine suites that fail on `main`.
-- **Published.** Pushed to `claude/dreamy-meitner-w8xknp`, with `main` (`7940b469`) merged in. Not yet on `main` or the published page: publishing waits for the owner's go-ahead.
+- **Published.** Pushed to `claude/dreamy-meitner-w8xknp`, with `main` merged in up to `4d2161d3` (after `7940b469`, only this log changed). Not yet on `main` or the published page: publishing waits for the owner's go-ahead.
