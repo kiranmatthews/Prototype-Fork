@@ -21,6 +21,9 @@ try {
     parkCamTurn: 14, parkCamSwing: 1, parkCamLookSpeed: 180, parkCamLookReturn: .9, parkCamRollingLook: 1,
     parkCamWallIn: 16, parkCamWallOut: 7, parkCamWallDist: 12 * 0.3048 * 1.25, parkCamWallHeight: 1.6383,
     parkCamWallTilt: 10.313240312354818, parkCamStrafeHold: 0, parkCamPhoneLens: 0,
+    // The board rules' rows from the owner's answers: the held climb, the side-on turn-round
+    // and the slow catch that slides back down a rail.
+    climbHoldSpeed: 3, boardTurnRound: .45, grindSlideBackEntry: 2.5,
     // Additional authored controls introduced after the historical browser capture.
     grindTransferSpeed:4.8,grindTrickBoost:3,pipeTurnRate:104,teeterEdgeDistance:.35,
     launchBackLean:.15,launchSomersault:1,launchSomersaultDeadline:55,launchSomersaultEase:1,
