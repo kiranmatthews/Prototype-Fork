@@ -17671,7 +17671,10 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - The vert release sequence, the on-foot double jump and the on-foot trampoline air jump.
   - No level was laid out again for the board's longer reach. The level-geometry and crystal-placement report tools still measure the board by its plain ollie; the double jump's reach is in the design bible's tables, and a crossing the board must not skip has to be wider than 25.4 m at top speed.
   - The browser and review tools listed above were moved to the double tap but not run: they need a dev server and a renderer at native speed.
-- **Published.** Pending.
+- **Published.** Pushed to `main` at 06:21 UTC as `084d15d0`, a fast-forward from `584159bc`. Pages run `48727617976` built 06:21–06:24 UTC; its deploy step then waited on Pages until it went live at 06:33:47 UTC. On the published site (stamp `Codex/sol fork · build 12-11 06:22 UTC`), in Chromium at MAX/native (1280×800) under software GL, with 0 console or page errors and no failed request on either page:
+  - The `walls` case passes with the local build's figures: he plants from the air with the board kept, and the bumps glance him off (12.3 → 6.1, 9.5 → 4.2 and 11.4 → 8.6 m/s) with no bail.
+  - The main game (`flats`), on the keys: one tap is a Board Double Jump landed on the board; a rapid double tap is an Emergency Eject, the board loose and a Roll Landing.
+  - The Shopify skate page, on the keys and stepped as above: one tap is a Board Double Jump, a second tap 0.47 s later throws nothing, a rapid double tap is an Emergency Eject and a Roll Landing, and Space 0.30 s before the logistics hall's wall plants him ("WALLPLANT 150 ×1"), board kept, no bail.
 
 ### 2026-12-11 — Six stale checks of the Shopify skate page's browser suite brought up to date
 
