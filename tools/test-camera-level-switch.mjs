@@ -35,16 +35,19 @@ try {
    vertAir:false,vertNormal:new THREE.Vector3(1,0,0),vVel:0,grounded:true,
    skateCameraSupported:true,skateCameraBailing:false,speed:0,groundBelowY:2,
    waterDeathSurface:null,swimming:false,waterJumping:false,state:'ride',alignPose:0,
-   loopPresentationFrame:null,launchCameraPresentation:null,balanceMeter:null,camDir:new THREE.Vector3()});
+   loopPresentationFrame:null,launchCameraPresentation:null,balanceMeter:null,camDir:new THREE.Vector3(),
+   // what the park camera reads: a rolling board, on a wall when parkVertCameraWeight says so
+   pos:new THREE.Vector3(4,2,-6),walkVelocity:new THREE.Vector3(),freeSkate:true,isBailing:false,boardAbandonActive:false,
+   parkVertCameraWeight:0,boardRolling:true,parkBoardStanding:false,rideRulesView:null,tightropeWalking:false,lipStallT:0});
   const context={...dependencies,
    launchCamera:new dependencies.LaunchCamera(),
    cameraFallHold:new dependencies.CameraFallHold(),
    TUNING:{...dependencies.TUNING,chaseCam:0},
    camera:new THREE.PerspectiveCamera(49,16/9,.1,400),
-   player:rider(),input:{lookX:0,lookY:0},
+   player:rider(),input:{lookX:0,lookY:0,moveX:0,moveY:0,grabHeld:false,brakeHeld:false,inventoryHeld:false},frameStats:{alpha:1},
    current:{id:'camera-switch-fixture'},worldMapController:null,oceanOverview:false,oceanReview:false,BOULDER_FOV:27,
    loopCameraFraming:{active:false},cameraHeroFraming:new dependencies.CameraHeroFraming(),
-   level:{skatepark:false,boulder:null,groundMeshes:[],zoneAt:()=>null,
+   level:{skatepark:false,boulder:null,groundMeshes:[],zoneAt:()=>null,raycastGround:()=>[],
     cameraDirAt:()=>({x:Math.sin(yaw),z:-Math.cos(yaw)})},
   };
   return Object.assign(context,runInNewContext(code,context));
@@ -58,11 +61,13 @@ try {
  let switches=0;
  for(const yaw of [0,.7,-Math.PI/2,Math.PI])for(const bank of [-1.1,.9])for(const dt of [0,1/60,1/30]){
   const rig=makeRig(yaw),fresh=makeRig(yaw);
-  rig.level.skatepark=true;
+  // A park: the park camera, its wall frame banked with the bank he rides.
+  rig.level.skatepark=true;rig.player.parkVertCameraWeight=1;
   rig.player.skateCameraUp.set(Math.sin(bank),Math.cos(bank),0);
   rig.step(1/60);
-  assert.ok(Math.abs(rig.camera.up.x)>.5,'fixture did not establish a real banked skate shot');
-  rig.level.skatepark=false;
+  assert.ok(Math.abs(new THREE.Vector3(0,1,0).applyQuaternion(rig.camera.quaternion).x)>.5,'fixture did not establish a real banked skate shot');
+  assert.ok(Math.abs(rig.camera.fov-rig.TUNING.parkCamLens)<.02,'the park was not filmed by the park camera');
+  rig.level.skatepark=false;rig.player.parkVertCameraWeight=0;
   rig.player.skateCameraUp.set(0,1,0);
   rig.player.renderSnapVersion++;
   rig.step(dt);fresh.step(dt);
@@ -73,8 +78,11 @@ try {
  }
  // Disabling global chase mode can return to the course without a teleport.
  const toggle=makeRig(),upright=makeRig();
- toggle.TUNING.chaseCam=1;toggle.player.skateCameraUp.set(.8,.6,0);toggle.step(1/60);
- toggle.TUNING.chaseCam=0;toggle.step(0);upright.step(0);
+ toggle.TUNING.chaseCam=1;toggle.player.skateCameraUp.set(.8,.6,0);toggle.player.parkVertCameraWeight=1;toggle.step(1/60);
+ // (the tuner's chase camera is the park camera now)
+ assert.ok(Math.abs(toggle.camera.fov-toggle.TUNING.parkCamLens)<.02&&new THREE.Vector3(0,1,0).applyQuaternion(toggle.camera.quaternion).x>.5,
+  'the tuner\'s chase camera did not film with the park camera');
+ toggle.TUNING.chaseCam=0;toggle.player.parkVertCameraWeight=0;toggle.step(0);upright.step(0);
  assert.ok(toggle.camera.quaternion.angleTo(upright.camera.quaternion)<1e-7,'chase toggle retained the bank');
  const grind=makeRig();grind.step(1/60);
  const neutral=grind.camera.quaternion.clone();

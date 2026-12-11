@@ -8,9 +8,25 @@ import { TRICK_REPEAT_FACTORS } from './trickScoring';
 export const PARK_CAMERA_DEFAULTS = {
   parkCamHeight: 5.1,
   parkCamDist: 5.05,
-  parkCamPitch: 25.35,
-  parkCamFov: 49,
-  parkCamSpeedFovBoost: 6,
+  // The park camera (src/parkChaseCamera.ts) at its present values: Shopify's lens, arm, follow and look,
+  // and BoneMan's wall frame. The last two are switches, off by default.
+  parkCamLens: 66.67, // degrees tall
+  parkCamElevation: 28, // the arm's angle above him on the flat
+  parkCamAim: 1.6, // metres above his feet it aims at (Shopify's 1 m, at his size)
+  parkCamTilt: -3, // degrees down past that aim point (Shopify's lens looks 3 over it)
+  parkCamFollow: 0.25, // seconds to catch up with where the arm wants it
+  parkCamTurn: 14, // per second, the lens turning to face him
+  parkCamSwing: 1, // the arm coming round behind him, as a share of Shopify's rates
+  parkCamLookSpeed: 180, // degrees a second at full right stick
+  parkCamLookReturn: 0.9, // seconds to hand a look back to the chase
+  parkCamRollingLook: 1, // 1 = the right stick looks round him while he moves too
+  parkCamWallIn: 16, // per second, swinging into the wall frame
+  parkCamWallOut: 7, // per second, swinging back out
+  parkCamWallDist: 12 * 0.3048 * 1.25, // metres behind him, the wall frame (its own 12 ft × 1.25, 4.572 m)
+  parkCamWallHeight: 1.6383, // metres above him
+  parkCamWallTilt: 10.313240312354818, // degrees down (0.18 rad)
+  parkCamStrafeHold: 0, // 1 = the camera keeps its bearing while he strafes on foot
+  parkCamPhoneLens: 0, // 1 = Shopify's touch-screen lens change
 
 };
 
@@ -284,9 +300,23 @@ export const TUNING_VERSION = 32; // v32: on-foot mid-air spin glide (slowed des
 export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: number }> = {
   parkCamHeight: { min: 0.5, max: 10, step: 0.1 },
   parkCamDist: { min: 2, max: 16, step: 0.05 },
-  parkCamPitch: { min: 0, max: 65, step: 0.05 },
-  parkCamFov: { min: 35, max: 85, step: 1 },
-  parkCamSpeedFovBoost: { min: 0, max: 20, step: 0.5 },
+  parkCamLens: { min: 40, max: 100, step: 0.01 },
+  parkCamElevation: { min: 0, max: 75, step: 0.5 },
+  parkCamAim: { min: 0, max: 4, step: 0.05 },
+  parkCamTilt: { min: -20, max: 30, step: 0.5 },
+  parkCamFollow: { min: 0.05, max: 2, step: 0.01 },
+  parkCamTurn: { min: 1, max: 40, step: 0.5 },
+  parkCamSwing: { min: 0, max: 3, step: 0.05 },
+  parkCamLookSpeed: { min: 30, max: 540, step: 5 },
+  parkCamLookReturn: { min: 0.05, max: 5, step: 0.05 },
+  parkCamRollingLook: { min: 0, max: 1, step: 1 },
+  parkCamWallIn: { min: 0.5, max: 40, step: 0.5 },
+  parkCamWallOut: { min: 0.5, max: 40, step: 0.5 },
+  parkCamWallDist: { min: 1, max: 12, step: 0.01 },
+  parkCamWallHeight: { min: 0, max: 6, step: 0.01 },
+  parkCamWallTilt: { min: -10, max: 45, step: 0.1 },
+  parkCamStrafeHold: { min: 0, max: 1, step: 1 },
+  parkCamPhoneLens: { min: 0, max: 1, step: 1 },
 
 
   maxSpeed: { min: 5, max: 60, step: 0.5 },
@@ -548,9 +578,23 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   teeterEdgeDistance: 'Teeter Edge Distance (m)',
   parkCamHeight: 'Park Camera Height (m)',
   parkCamDist: 'Park Camera Distance (m)',
-  parkCamPitch: 'Park Camera Tilt (°)',
-  parkCamFov: 'Park Camera FOV (°)',
-  parkCamSpeedFovBoost: 'Park Speed FOV (+°)',
+  parkCamLens: 'Park Camera Lens (°)',
+  parkCamElevation: 'Park Camera Elevation (°)',
+  parkCamAim: 'Park Camera Aim Height (m)',
+  parkCamTilt: 'Park Camera Tilt (° down)',
+  parkCamFollow: 'Park Camera Follow (s)',
+  parkCamTurn: 'Park Camera Turn Rate',
+  parkCamSwing: 'Park Camera Swing (×)',
+  parkCamLookSpeed: 'Park Look Speed (°/s)',
+  parkCamLookReturn: 'Park Look Return (s)',
+  parkCamRollingLook: 'Park Look While Moving',
+  parkCamWallIn: 'Wall Frame In Rate',
+  parkCamWallOut: 'Wall Frame Out Rate',
+  parkCamWallDist: 'Wall Frame Distance (m)',
+  parkCamWallHeight: 'Wall Frame Height (m)',
+  parkCamWallTilt: 'Wall Frame Tilt (°)',
+  parkCamStrafeHold: 'Strafe Holds Camera',
+  parkCamPhoneLens: 'Shopify Phone Lens',
 
 
   balanceDrift: 'Grind Drift',
@@ -605,11 +649,25 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   launchSomersaultDeadline: 'Latest rise progress at which reaching Trigger Speed can start a turn. Zero disables new triggers. The deadline stays before Turn Finish so late steering cannot cause an instant flip.',
   launchSomersaultEnd: 'Rise progress at which the complete turn ends upright. A wider Start-to-Finish window gives a slower turn. Finish also bounds the start and trigger deadline; the turn always keeps at least 5% of the rising arc.',
   launchSomersaultEase: 'Zero rotates at a steady rate through the turn window; one eases gently into and out of the turn. Intermediate values blend both. Applies live.',
-  parkCamHeight: 'Skate parks only. Height of the flat park chase shot. The original camera still follows ordinary airs and keeps its calibrated vert swing.',
-  parkCamDist: 'Skate parks only. Trailing distance on flat park travel. The calibrated steep/vert frame is unchanged.',
-  parkCamPitch: 'Skate parks only. Downward angle of the flat park shot. Fades to the original steep/vert camera frame.',
-  parkCamFov: 'Skate parks only. Base vertical field of view on flats and ordinary airs. Vert retains its original lens and swing.',
-  parkCamSpeedFovBoost: 'Skate parks only. Extra FOV degrees between the shared board cruise and charged targets. 0 disables the effect. Steep/vert framing stays unchanged.',
+  parkCamHeight: 'The park camera: with Park Camera Distance, how long its arm is, as long as the line from his feet to a point this high above them and Distance behind them. Park Camera Elevation sets its angle. Also the Shopify page’s arm. A level’s own camera framing replaces both.',
+  parkCamDist: 'The park camera: with Park Camera Height, how long its arm is (see Height). Longer stands the camera further back and higher at the same angle. Also the Shopify page’s arm. A level’s own camera framing replaces both.',
+  parkCamLens: 'How tall the park camera’s view is, in degrees: Shopify’s lens is 66.67. Wider shows more of the park round him; narrower brings him closer. Films parks, competitions, the tuner’s chase camera and the skate surfaces of course levels.',
+  parkCamElevation: 'How high the park camera’s arm stands above him on the flat, in degrees above level (Shopify’s 28). It still lowers behind a climb and rises to see over a drop.',
+  parkCamAim: 'How high above his feet the park camera aims, in metres (1.6 is Shopify’s 1 m, at his size). Higher puts him lower in the picture.',
+  parkCamTilt: 'Tips the park camera’s lens down past the point it aims at, in degrees. Shopify’s lens looks 3 degrees over that point (−3).',
+  parkCamFollow: 'Seconds the park camera takes to catch up with where its arm wants it (Shopify’s 0.25). Shorter follows tighter; longer floats behind.',
+  parkCamTurn: 'How fast the park camera’s lens turns to keep him in view, per second (Shopify’s 14). Lower softens quick turns of the view.',
+  parkCamSwing: 'How fast the park camera’s arm comes round behind him as he turns, as a share of Shopify’s own (140 degrees a second moving, 90 standing). 0 never brings it round.',
+  parkCamLookSpeed: 'How fast the right stick turns the park camera at full tilt, in degrees a second (Shopify’s 180). A mouse drag scales with it: 0.3 degrees a pixel at 180.',
+  parkCamLookReturn: 'Seconds the park camera takes to hand a look back to the chase once you let go (Shopify’s 0.9).',
+  parkCamRollingLook: 'On: the right stick, or a mouse drag, looks round him while he rolls or runs too, and hands back when you let go. Off: only at a standstill, as on Shopify’s page.',
+  parkCamWallIn: 'How fast the park camera swings into his wall frame as he climbs a bank or goes up vert, per second (16). The wall frame films banks and vert air from behind his own travel.',
+  parkCamWallOut: 'How fast the park camera swings back out of the wall frame to the chase arm, per second (7).',
+  parkCamWallDist: 'How far behind him the wall frame stands, in metres (4.572).',
+  parkCamWallHeight: 'How far above him, along the surface’s up, the wall frame stands and aims, in metres (1.638).',
+  parkCamWallTilt: 'How far the wall frame’s lens tips down, in degrees (10.3).',
+  parkCamStrafeHold: 'On: while he runs left or right on foot, the park camera keeps its bearing and slides along with him, so he runs straight across the screen. Off: it comes round behind him and he runs in a circle. Also ?strafe=1 or ?strafe=0 in the address.',
+  parkCamPhoneLens: 'Shopify’s phone lens, on touch screens only: held upright the view is 5 degrees taller; held sideways it is 4 degrees shorter and tipped 5 degrees down. Also ?phonelens=1 or ?phonelens=0 in the address.',
 
 
   milkMagnetRange: 'Distance from your current character bounds to a fruit’s centre that starts attraction. Higher reaches farther; 0 requires direct contact. Applies to placed fruit and crate drops, including two-player pickups. Fruit already moving toward you finishes its flight.',
@@ -971,13 +1029,13 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   camAirLift:
     'AIR LIFT: how much the camera rises WITH you during a jump. 1 = full follow — the rig tracks your height, so jumps read small and snappy on screen (the classic feel). 0 = ground-anchored — the camera holds at floor level and the skater does ALL the on-screen rising: the exact same jump arc reads much bigger and floatier, but your landing spot stays perfectly in shot. Values between blend the two.',
   chaseCam:
-    'CHASE CAM (0 = off, 1 = on): third-person follow — the camera swings around behind wherever you travel, so the skater always faces forward and stick-up is always "onward". Overrides the fixed corridor framing, drawn camera lanes, and corner zones while on; the boulder chase keeps its authored shot. All the other CAMERA sliders still shape the rig.',
+    'CHASE CAM (0 = off, 1 = on): the park camera films every level, as it films the skate parks: it comes round behind wherever you travel and the stick reads against what is on screen. Overrides the fixed corridor framing, drawn camera lanes, and corner zones while on; the boulder chase keeps its authored shot. The SKATE PARK · CAMERA rows shape it.',
 };
 
 // Debug-panel layout: sliders grouped under labelled sections, in this order.
 // Every TuningKey should appear exactly once; anything missed lands in OTHER.
 export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
-  { title: 'SKATE PARK · CAMERA', keys: ['parkCamHeight', 'parkCamDist', 'parkCamPitch', 'parkCamFov', 'parkCamSpeedFovBoost'] },
+  { title: 'SKATE PARK · CAMERA', keys: ['parkCamHeight', 'parkCamDist', 'parkCamLens', 'parkCamElevation', 'parkCamAim', 'parkCamTilt', 'parkCamFollow', 'parkCamTurn', 'parkCamSwing', 'parkCamLookSpeed', 'parkCamLookReturn', 'parkCamRollingLook', 'parkCamWallIn', 'parkCamWallOut', 'parkCamWallDist', 'parkCamWallHeight', 'parkCamWallTilt', 'parkCamStrafeHold', 'parkCamPhoneLens'] },
   { title: 'WALKING', keys: ['walkSpeed', 'walkRampTime', 'walkSlowdownTime', 'crawlSpeed'] },
   {
     title: 'JUMPS & AIR',

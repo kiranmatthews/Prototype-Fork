@@ -6,10 +6,10 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 await withSkateRuntime(async ({ THREE, server, Level, Player, scene, TUNING, CONST }) => {
   const { createSchoolMiamiLevel, SCHOOL_ROOF_AC } = await server.ssrLoadModule('/src/levels/school-miami.ts');
   const SCHOOL_MIAMI_LEVEL=createSchoolMiamiLevel(1);
-  const { SkateChaseCamera, SKATE_CAMERA } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
+  const { SkateChaseCamera, SKATE_CAMERA, SKATE_GROUND_TILT_LENS } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
   const level = new Level(scene, { id: 'school-miami', name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL });
   scene.updateMatrixWorld(true);
-  const framing = { camDist:TUNING.parkCamDist, camHeight:TUNING.parkCamHeight, camPitch:TUNING.parkCamPitch, camFov:TUNING.parkCamFov };
+  const framing = { camDist:TUNING.parkCamDist, camHeight:TUNING.parkCamHeight, ...SKATE_GROUND_TILT_LENS };
   const ray = new THREE.Raycaster(), report = { views:[], motion:[], recovery:[], drops:[], entrances:[], roofJumps:[], roofVents:[], roofEdges:[], roofRails:[], acJumps:[], acTransitions:[] };
   try {
     for (const [x,y,z] of [[44,0,-5],[42,-1,-15],[40,-2.5,-21],[38,-4.4,-30],[37,-5,-36],[45,3.4,4],[48.5,0,32]]) {

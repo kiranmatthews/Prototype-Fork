@@ -8,7 +8,7 @@ import { withSkatePresentationRig } from '../animation/skateCatalog';
 import { createCharacterAnimationRuntime } from '../characterAnimationRuntime';
 import { GameplayAnimationPresentation, gameplayAnimationDocument, prepareGameplayAnimationAssets } from '../gameplayAnimationScheme';
 import { cameraViewAt, cameraViewDirection, CameraViewFraming } from '../cameraViews';
-import { SkateChaseCameraOverlay } from '../skateChaseCamera';
+import { SkateChaseCameraOverlay, SKATE_GROUND_TILT_LENS } from '../skateChaseCamera';
 import { resizeRendererSurface } from '../render-quality/surfaceSize';
 import { makeSkyTexture } from '../proceduralSky';
 import { CameraLookOffset } from '../cameraLook';
@@ -186,7 +186,7 @@ export async function createPlaytest(menu: (message?: string) => void): Promise<
           vertAir: p.vertAir, vertNormal: p.vertNormal, verticalSpeed: p.vVel,
           speed: p.cameraSkateSpeed, grounded: p.skateCameraSupported, bailing: p.skateCameraBailing,
         } : null, dt, snap, level.groundMeshes, {
-          camDist: TUNING.parkCamDist, camHeight: TUNING.parkCamHeight, camPitch: TUNING.parkCamPitch, camFov: TUNING.parkCamFov,
+          camDist: TUNING.parkCamDist, camHeight: TUNING.parkCamHeight, ...SKATE_GROUND_TILT_LENS,
         });
       }
       look.step(input.lookX, input.lookY, dt);look.apply(camera, aim);

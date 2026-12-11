@@ -73,7 +73,7 @@ try {
   assert.ok(source.length > 0, 'render boundary missing');
   const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const makeRender = new Function('cameraPortraitFraming', 'camera', 'settings', 'drawPrimaryScene', `
-    const {TOUCH_PRESENTATION, level, current, editorViewActive, characterLab, animationStudio, resultsPresentation, gameFlow} = settings;
+    const {TOUCH_PRESENTATION, level, current, editorViewActive, characterLab, animationStudio, stormCutscene, resultsPresentation, gameFlow} = settings;
     ${code}
     return renderPrimaryScene;
   `);
@@ -86,7 +86,7 @@ try {
   for (let i=0; i<120; i++) { render(); assert.equal(snapshot(camera), original); }
   assert.equal(draws, 120);
   for (const patch of [{TOUCH_PRESENTATION:false}, {level:{isCampaignMap:true}}, {current:{id:"warproom"}}, {editorViewActive:true}, {characterLab:{}},
-    {animationStudio:{}}, {resultsPresentation:{}, gameFlow:{currentScreen:'results'}}]) {
+    {animationStudio:{}}, {stormCutscene:{}}, {resultsPresentation:{}, gameFlow:{currentScreen:'results'}}]) {
     makeRender(layer, camera, {...settings, ...patch}, () => assert.equal(snapshot(camera), original))();
   }
   assert.throws(() => makeRender(layer, camera, settings, () => { throw new Error('draw failed'); })(), /draw failed/);
