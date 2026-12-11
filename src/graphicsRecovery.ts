@@ -1,4 +1,3 @@
-import { t } from './i18n';
 
 /** Keep simulation stopped while the browser has revoked the WebGL context.
  * This cannot recover an OS-killed tab, but an ordinary context reset must not
@@ -20,10 +19,11 @@ export class GraphicsRecovery {
     if(this.lost)return;
     this.lost=true;this.losses++;this.canvas.dataset.graphicsState='lost';this.onLost();
     const doc=this.canvas.ownerDocument,overlay=doc.createElement('div');
+    overlay.lang='en';overlay.translate=false;
     overlay.setAttribute('role','status');overlay.dataset.graphicsRecovery='';
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101923;color:#fff;display:grid;place-content:center;gap:20px;text-align:center;padding:24px;font:18px system-ui';
-    const message=doc.createElement('p');message.textContent=t('Graphics interrupted. Waiting for the browser to reconnect…');
-    const reload=doc.createElement('button');reload.textContent=t('Reload game');reload.style.cssText='padding:12px;font:inherit';
+    const message=doc.createElement('p');message.textContent='Graphics interrupted. Waiting for the browser to reconnect…';
+    const reload=doc.createElement('button');reload.textContent='Reload game';reload.style.cssText='padding:12px;font:inherit';
     reload.onclick=()=>doc.defaultView?.location.reload();
     overlay.append(message,reload);doc.body.append(overlay);this.overlay=overlay;
   };

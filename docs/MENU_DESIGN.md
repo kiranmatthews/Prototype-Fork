@@ -13,6 +13,8 @@ Pause, Options and results are dedicated menu screens.
 
 **Options → Language** is available from the title screen, island map and pause menu. Each choice uses its native name. The game remembers the selection across save slots. First launch uses the first supported browser language, with English as the fallback.
 
+The language selector applies to production game UI and subtitles. Debug menus, editor and tuner panels, comparison tools, browser startup and recovery, and developer actions embedded in player menus always use English. Use authored English level names in debug selectors.
+
 Menu and HUD messages live in `src/i18n/messages/`. Use a named placeholder for changing values and keep input tokens such as `{jump}` in the translation. A timed subtitle stores its English text, optional translations and a single pair of timecodes in the dialogue or sequence asset. All languages use the same voice track.
 
 Loops are riding geometry. Players can finish a course with zero completed

@@ -1,4 +1,3 @@
-import { label as localize } from './i18n';
 import './input-prompts.css';
 import { INPUT_BINDINGS, type InputAction } from './inputBindings';
 import { inputPrompts, type PromptGlyph } from './inputPrompts';
@@ -23,7 +22,7 @@ function updateGlyph(host: HTMLElement): void {
   host.classList.toggle('input-glyph-touch-text',!glyph&&!!host.dataset.touchLabel);
   if(!glyph){
     host.hidden=!host.dataset.touchLabel;host.replaceChildren();
-    if(host.dataset.touchLabel){const text=document.createElement('span');text.dataset.promptWord='';text.textContent=localize(host.dataset.touchLabel);host.appendChild(text);host.setAttribute('aria-label',text.textContent);}
+    if(host.dataset.touchLabel){const text=document.createElement('span');text.dataset.promptWord='';text.textContent=host.dataset.touchLabel;host.appendChild(text);host.setAttribute('aria-label',text.textContent);}
     return;
   }
   host.hidden=false;host.setAttribute('aria-label',glyph.label);
@@ -38,8 +37,7 @@ function updateGlyph(host: HTMLElement): void {
 export function createInputGlyph(action: InputAction, touchLabel?: string): HTMLElement {
   const host=document.createElement('span');host.className='input-glyph';host.dataset.inputAction=action;if(touchLabel)host.dataset.touchLabel=touchLabel;host.setAttribute('role','img');updateGlyph(host);return host;
 }
-export function setPromptText(host: HTMLElement, template: string): void {
-  template = localize(template);
+export function setPromptText(host: HTMLElement, template: string, touchLabel = (word: string) => word): void {
   const parts=template.split(/(\{[a-zA-Z]+\})/g);
   const hasPrompt=parts.some(part=>part.startsWith('{')&&isAction(part.slice(1,-1)));
   host.classList.toggle('input-prompt-row',hasPrompt);
@@ -47,7 +45,7 @@ export function setPromptText(host: HTMLElement, template: string): void {
   host.dataset.promptTemplate=template;host.replaceChildren();
   for(const part of parts){
     const key=part.slice(1,-1);
-    if(part.startsWith('{')&&isAction(key)) host.appendChild(createInputGlyph(key,key.toUpperCase()));
+    if(part.startsWith('{')&&isAction(key)) host.appendChild(createInputGlyph(key,touchLabel(key.toUpperCase())));
     else for(const word of part.trim().split(/\s+/).filter(Boolean)) {const span=document.createElement('span');span.dataset.promptWord='';span.textContent=word+' ';host.appendChild(span);}
   }
   host.setAttribute('aria-label',spokenPrompt(template));

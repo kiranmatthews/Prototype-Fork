@@ -9,6 +9,8 @@ const tokens = value => value.match(/\{\w+\}/g)?.sort() ?? [];
 for (const code of languages.slice(1)) {
   const data = JSON.parse(await readFile(new URL(`../src/i18n/messages/${code}.json`, import.meta.url), 'utf8'));
   catalog[code] = data;
+  for (const key of ['SHOW DEBUG MENUS', 'TUNER', 'ALL LABS & TOOLS ↗', 'Multi-cam', 'Reload game'])
+    assert.ok(!(key in data), code + ' contains developer-only copy ' + key);
   assert.deepEqual(Object.keys(data).sort(), Object.keys(catalog.ja).sort(), code);
   for (const [key, value] of Object.entries(data)) {
     assert.ok(value.trim(), code + ' ' + key);
@@ -63,6 +65,14 @@ try {
     } else await picker.locator(`[data-language="${code}"]`).click();
     await options.waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), code);
+    for (const id of ['menu', 'tuner', 'text', 'crt', 'render', 'board', 'spin', 'look']) {
+      const tab = page.locator('[data-debug-tab="' + id + '"]');
+      assert.equal(await tab.textContent(), id.toUpperCase(), code + ' developer tab ' + id);
+      assert.equal(await tab.evaluate(el => el.closest('[lang]').lang), 'en');
+    }
+    assert.equal(await page.locator('#reset-local-game-data').textContent(), 'RESET LOCAL GAME DATA…');
+    assert.ok(await page.locator('.hud-levelplay').evaluateAll(nodes => nodes.length > 0 && nodes.every(node => node.textContent.endsWith(node.title))));
+    assert.equal(await page.locator('.hud-capbadge').filter({hasText: 'REPLAY'}).textContent(), '▶ REPLAY');
     assert.equal(await page.evaluate(() => localStorage.getItem('solProtoLanguage')), code);
     assert.equal(await options.locator('.game-panel-title').textContent(), expected(code, 'OPTIONS'));
     assert.equal(await options.locator('.game-progress-head h2').textContent(), expected(code, 'COLLECTIBLES'));
@@ -109,6 +119,22 @@ try {
   await options.locator('.game-language').click();
   await picker.locator('[data-language="zh-Hans"]').click();
   await page.keyboard.press('KeyQ');
+  const debug = pause.locator('.game-debug-toggle');
+  assert.equal(await debug.textContent(), 'SHOW DEBUG MENUS');
+  await debug.click();
+  assert.equal(await debug.textContent(), 'HIDE DEBUG MENUS');
+  await page.locator('[data-debug-tab="menu"]').click();
+  const drawer = page.locator('#debug-panel-menu');
+  const unlock = drawer.getByRole('button', { name: /UNLOCK ALL LEVELS/ });
+  const previousUnlock = await unlock.getAttribute('aria-pressed') === 'true';
+  await unlock.click();
+  assert.equal(await unlock.textContent(), 'UNLOCK ALL LEVELS: ' + (previousUnlock ? 'OFF' : 'ON'));
+  await unlock.click();
+  assert.match(await drawer.textContent(), /⏱ TIME TRIAL \+ COMBO: (ON|OFF)/);
+  await page.locator('[data-debug-tab="tuner"]').click();
+  await page.locator('#debug-panel-tuner').getByText('TUNING', {exact:true}).waitFor();
+  await debug.click();
+  assert.equal(await debug.textContent(), 'SHOW DEBUG MENUS');
   await pause.locator('button', { hasText: expected('zh-Hans', 'RESUME') }).click();
   await page.waitForFunction(text => document.querySelector('.hud-lives')?.textContent?.includes(text), catalog['zh-Hans']['{count} DEATHS'].replace('{count}', '0'));
   await page.evaluate(() => window.__game.openStormCutscene('rusty-rails', false));
@@ -128,6 +154,17 @@ try {
   await page.waitForFunction(() => !document.querySelector('.storm-subtitle')?.textContent);
   await page.locator('.storm-cutscene-buttons button', { hasText: catalog['zh-Hans'].Skip }).click();
   await page.waitForSelector('.storm-dialogue-ui', { state: 'detached' });
+  await page.evaluate(() => window.__game.openStormCutscene('storm-face-study', false));
+  await page.waitForSelector('.storm-face-transport', {timeout:90000});
+  const study = page.locator('.storm-face-study');
+  assert.equal(await study.getAttribute('lang'), 'en');
+  for (const label of ['Original', 'Middle', 'Extreme'])
+    assert.ok((await study.locator('.storm-face-label').allTextContents()).includes(label), label);
+  await study.getByRole('button', {name:'Exit', exact:true}).click();
+  await page.goto(new URL('roo-type-lab.html', base).href, {waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await page.evaluate(() => localStorage.getItem('solProtoLanguage')), 'zh-Hans');
+  console.log('Developer controls in eight game locales, Chinese pause and English face study and Font Studio passed.');
   assert.deepEqual(errors, []);
   console.log('Native gameplay, pause, HUD, six timed subtitles and original audio passed.', stamp);
 } finally {

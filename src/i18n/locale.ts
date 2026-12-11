@@ -21,7 +21,11 @@ export function preferredLanguage(saved: unknown, preferred: readonly string[]):
   return 'en';
 }
 
+// Only the game and its production-menu preview opt into the player's setting.
+const gameDocument = typeof document === 'undefined' || document.documentElement.hasAttribute('data-game-localization');
+
 function initialLanguage(): GameLanguage {
+  if (!gameDocument) return 'en';
   let saved: string | null = null;
   try { saved = localStorage.getItem(storageKey); } catch { /* storage is optional */ }
   return preferredLanguage(saved, typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]);
@@ -30,12 +34,14 @@ let current = initialLanguage();
 const listeners = new Set<() => void>();
 export const getLanguage = (): GameLanguage => current;
 function updateDocument(): void {
-  if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = current;
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = current;
+  if (!gameDocument) document.documentElement.translate = false;
 }
 updateDocument();
 
 export function setLanguage(language: GameLanguage): void {
-  if (!supported(language)) return;
+  if (!gameDocument || !supported(language)) return;
   try { localStorage.setItem(storageKey, language); } catch { /* keep the choice for this session */ }
   if (language === current) return;
   current = language;

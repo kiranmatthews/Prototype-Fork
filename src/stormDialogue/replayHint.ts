@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Vector3 } from 'three';
 import { WARP_PAD_RADIUS } from '../warpPad';
 import { createInputGlyph } from '../inputPromptUI';
@@ -15,7 +16,7 @@ export class StormReplayHint {
     this.button.type = 'button';
     this.button.disabled = true;
     this.button.className = 'world-map-action';
-    this.button.append(createInputGlyph('grind'), silverSecondaryLabel('Replay cutscene'));
+    this.button.append(createInputGlyph('grind'), silverSecondaryLabel(() => t('Replay cutscene')));
     this.button.onclick = () => { if (this.active) replay(); };
     this.root.append(this.button);
     this.root.hidden = true;

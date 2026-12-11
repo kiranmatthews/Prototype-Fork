@@ -924,7 +924,7 @@ export class GameFlowUI {
       }),
     );
     if (import.meta.env.PROD && gameUpdateAvailable()) {
-      const update = this.button("UPDATE GAME", () => { void openGameUpdate(); });
+      const update = this.englishButton("UPDATE GAME", () => { void openGameUpdate(); });
       update.dataset.gameUpdateAction = 'UPDATE GAME';
       actions.push(update);
     }
@@ -1275,7 +1275,7 @@ export class GameFlowUI {
         this.button("QUIT LEVEL", this.callbacks.onQuitLevel, "danger"),
       );
     }
-    const debug = this.button(this.debugVisible ? "HIDE DEBUG MENUS" : "SHOW DEBUG MENUS", () => this.toggleDeveloperChrome());
+    const debug = this.englishButton(this.debugVisible ? "HIDE DEBUG MENUS" : "SHOW DEBUG MENUS", () => this.toggleDeveloperChrome());
     debug.classList.add("game-debug-toggle");
     debug.setAttribute("aria-pressed", String(this.debugVisible));
     list.append(debug);
@@ -1846,6 +1846,14 @@ export class GameFlowUI {
     return button;
   }
 
+  private englishButton(text: string, action: () => void): HTMLButtonElement {
+    const button = this.button('', action);
+    button.lang = 'en';
+    button.translate = false;
+    button.textContent = text;
+    return button;
+  }
+
   private button(label: string, action: () => void, tone = ""): HTMLButtonElement {
     const button = element("button", `game-menu-button${tone ? ` ${tone}` : ""}`);
     button.type = "button";
@@ -1894,7 +1902,7 @@ export class GameFlowUI {
     this.root.setAttribute("aria-modal", String(!this.debugVisible));
     const button = this.panel.querySelector<HTMLButtonElement>(".game-debug-toggle");
     if (button) {
-      button.textContent = this.debugVisible ? t("HIDE DEBUG MENUS") : t("SHOW DEBUG MENUS");
+      button.textContent = this.debugVisible ? "HIDE DEBUG MENUS" : "SHOW DEBUG MENUS";
       button.setAttribute("aria-pressed", String(this.debugVisible));
     }
     if (this.debugVisible) this.cancelScheduledFocus();
