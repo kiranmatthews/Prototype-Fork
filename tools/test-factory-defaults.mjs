@@ -16,9 +16,11 @@ try {
     crawlSpeed: 1.1, // Stride-paced crawl introduced after the browser capture.
     parkCamHeight: 5.1,
     parkCamDist: 5.05,
-    parkCamPitch: 25.35,
-    parkCamFov: 49,
-    parkCamSpeedFovBoost: 6,
+    // The park camera's rows at Shopify's values (its old tilt, FOV and speed FOV rows are retired).
+    parkCamLens: 66.67, parkCamElevation: 28, parkCamAim: 1.6, parkCamTilt: -3, parkCamFollow: .25,
+    parkCamTurn: 14, parkCamSwing: 1, parkCamLookSpeed: 180, parkCamLookReturn: .9, parkCamRollingLook: 1,
+    parkCamWallIn: 16, parkCamWallOut: 7, parkCamWallDist: 12 * 0.3048 * 1.25, parkCamWallHeight: 1.6383,
+    parkCamWallTilt: 10.313240312354818, parkCamStrafeHold: 0, parkCamPhoneLens: 0,
     // Additional authored controls introduced after the historical browser capture.
     grindTransferSpeed:4.8,grindTrickBoost:3,pipeTurnRate:104,teeterEdgeDistance:.35,
     launchBackLean:.15,launchSomersault:1,launchSomersaultDeadline:55,launchSomersaultEase:1,

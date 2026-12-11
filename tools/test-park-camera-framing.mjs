@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime,makeInput, PERIMETER_APPROACHES } from './jungle-cup-harness.mjs';
 await withSkateRuntime(async({THREE,server,player:p,level,step,CONST,TUNING})=>{
-  const {SkateChaseCamera,SKATE_CAMERA}=await server.ssrLoadModule('/src/skateChaseCamera.ts');
+  const {SkateChaseCamera,SKATE_CAMERA,SKATE_GROUND_TILT_LENS}=await server.ssrLoadModule('/src/skateChaseCamera.ts');
   const {setCameraRigAim}=await server.ssrLoadModule('/src/cameraRig.ts');
   const camera=()=>new THREE.PerspectiveCamera(SKATE_CAMERA.verticalFov,16/9,.1,400);
-  const framing={camDist:TUNING.parkCamDist,camHeight:TUNING.parkCamHeight,camPitch:TUNING.parkCamPitch,camFov:TUNING.parkCamFov};
+  // The flat park shot as the old chase camera framed it (the crystal-trials page's course overlay still does).
+  const framing={camDist:TUNING.parkCamDist,camHeight:TUNING.parkCamHeight,...SKATE_GROUND_TILT_LENS};
   const subject={position:new THREE.Vector3(2,1,3),heading:new THREE.Vector3(0,0,-1),up:new THREE.Vector3(0,1,0),
     vertAir:false,vertNormal:new THREE.Vector3(0,0,1),verticalSpeed:0,speed:12,grounded:true,bailing:false};
   for(const settings of [framing,{camDist:6.3,camHeight:6.6,camPitch:35,camFov:54}])for(const yaw of [0,.7,Math.PI,-1.8]){

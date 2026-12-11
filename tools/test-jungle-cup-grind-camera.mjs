@@ -4,8 +4,9 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, server, player, level, step, CONST, TUNING }) => {
   const { SkateChaseCamera, SKATE_CAMERA } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
-  // Exercise the same supported-state routing as the shipped render loop.
-  const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
+  // Exercise the same supported-state routing as the shipped render loop
+  // (the park camera's wall frame is the game's SkateChaseCamera now).
+  const main = await readFile(new URL('../src/parkChaseCamera.ts', import.meta.url), 'utf8');
   assert.match(main, /grounded: player\.skateCameraSupported/);
   const subject = () => ({ position: player.pos, heading: player.skateCameraHeading,
     up: player.skateCameraUp, vertAir: player.vertAir, vertNormal: player.vertNormal,

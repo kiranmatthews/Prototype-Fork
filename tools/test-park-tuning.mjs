@@ -83,7 +83,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, TUNING, CONST }) =
     assert.ok(peak(compare('edited full pop',110,jump(29)))>peak(full)+.5);
     assert.ok(peak(compare('edited tap pop',110,jump(1)))>peak(tap)+.1);
     const edited = compare('edited baseline',45,charge);
-    TUNING.parkCamFov += 9;
+    TUNING.parkCamLens += 9; TUNING.parkCamElevation += 10; TUNING.parkCamStrafeHold = 1;
     assert.deepEqual(compare('camera-only edit',45,charge),edited);
 
     assert.deepEqual(migrateParkDrive({cruiseSpeed:12,parkCruiseSpeed:16},LEGACY_DRIVE_DEFAULTS),{cruiseSpeed:16});

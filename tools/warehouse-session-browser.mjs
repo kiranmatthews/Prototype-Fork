@@ -181,7 +181,7 @@ function installSession(plan){
   async result(){await Promise.all(captureJobs);return {initial,telemetry,events,captures,segments:segmentResults,checkpoints:checkpointResults,
    missingCheckpoints:checkpoints.filter(c=>!c.hit).map(c=>c.name),failure,final:previous,
    replay:g.exportReplay(),stamp:document.querySelector('.hud-build')?.textContent,
-   config:{skatepark:l.skatepark,alwaysSkate:l.alwaysSkate,cameraRig:l.cameraRig??null,parkFov:g.TUNING.parkCamFov}};}};
+   config:{skatepark:l.skatepark,alwaysSkate:l.alwaysSkate,cameraRig:l.cameraRig??null,parkFov:g.TUNING.parkCamLens}};}};
 }
 
 export async function runSession(planPath,baseOverride){

@@ -139,7 +139,6 @@ import {verticalLoopTransform,verticalLoopYaw} from './verticalLoop';
 import { LoopCameraFraming } from "./loopCamera";
 import { CameraHeroFraming } from "./cameraHeroFraming";
 import { CameraPortraitFraming } from "./cameraPortraitFraming";
-import { SkateChaseCamera, SkateChaseCameraOverlay } from "./skateChaseCamera";
 import { ParkChaseCamera } from "./parkChaseCamera";
 import { ParkRiderPose } from "./shopifySkate/riderPose";
 import { loadParkRiderStock } from "./parkRiderStock";
@@ -1441,6 +1440,16 @@ resize();
 
 const input = new Input(false, () => gameFlow?.developerChromeVisible ?? false);
 const ui = new UI();
+// Side-by-side park camera playtests: ?strafe=1 or ?strafe=0 sets Strafe Holds Camera, and
+// ?phonelens=1 or ?phonelens=0 Shopify Phone Lens, over any saved tuning (the rows show it).
+{
+  const params = new URLSearchParams(location.search);
+  for (const [param, key] of [["strafe", "parkCamStrafeHold"], ["phonelens", "parkCamPhoneLens"]] as const) {
+    const value = params.get(param);
+    if (value === "0" || value === "1") TUNING[key] = Number(value);
+  }
+  ui.syncTuningReadouts();
+}
 const crackedDisplay=new CrackedDisplay();
 let competition: JungleCupEvent | null = null;
 const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
@@ -4112,8 +4121,8 @@ let cameraRenderSnapVersion = -1;
 // drawn CAMERA LANE it eases along the lane's local tangent, turning the
 // whole rig through winding corridors (Crash 3 camera rails).
 const camF = new THREE.Vector3(0, 0, -1);
-const skateChaseCamera = new SkateChaseCamera();
-// Park and competition levels: the camera BoneMan plays under in the Shopify skate park.
+// The camera BoneMan plays under in the Shopify skate park: parks, competitions, every level under the
+// tuner's chase camera, and the skate surfaces of the course levels.
 const parkChaseCamera = new ParkChaseCamera();
 
 const cameraViewFraming = new CameraViewFraming();
@@ -4121,7 +4130,6 @@ const launchCamera = new LaunchCamera();
 const cameraFallHold = new CameraFallHold();
 const carlisleSceneryCamera = new CarlisleSceneryCamera();
 const chiefCamera = new ChiefCamera();
-const authoredSkateCamera = new SkateChaseCameraOverlay();
 const cameraHeroFraming = new CameraHeroFraming();
 const loopCameraFraming = new LoopCameraFraming();
 const cameraOverlayHeroFraming = new CameraHeroFraming();
@@ -4138,7 +4146,7 @@ function updateCamera(dt: number): void {
   carlisleSceneryCamera.restore(camera);
   launchCamera.restore(camera);
   chiefCamera.restore(camera);
-  authoredSkateCamera.restore(camera);
+  parkChaseCamera.restoreOverlay(camera);
   loopCameraFraming.restore(camera);
   cameraViewFraming.restore(camera);
   const wrapY=player.verticalLoopOffset-cameraVerticalLoopOffset;
@@ -4183,18 +4191,12 @@ function updateCamera(dt: number): void {
   loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
   if(!player.authoredSkateCamera&&level.cameraAirLift===1&&player.vertAir&&loopCameraFraming.active)cameraOverlayHeroFraming.apply(camera,player.cameraPoseBounds,dt,framingSnap);
   else cameraOverlayHeroFraming.reset();
-  // A park filmed by the park camera has its own wall frame on banks and in vert air, at its own lens
-  // (ParkChaseCamera). The vert camera a level's surfaces ask for stands down there: it would cut to
-  // another rig and another lens wherever one of those surfaces begins.
-  const authoredVert = player.authoredSkateCamera && !level.parkCamera;
-  authoredSkateCamera.apply(camera, authoredVert ? {
-    position:subject,heading:player.skateCameraHeading,up:player.skateCameraUp,
-    vertAir:player.vertAir,vertNormal:player.vertNormal,verticalSpeed:player.vVel,
-    speed:player.cameraSkateSpeed,grounded:player.skateCameraSupported,bailing:player.skateCameraBailing,
-  } : null,dt,framingSnap,level.groundMeshes,{
-    camDist:level.cameraRig?.camDist??TUNING.parkCamDist,camHeight:level.cameraRig?.camHeight??TUNING.parkCamHeight,camPitch:level.cameraRig?.camPitch??TUNING.parkCamPitch,camFov:level.cameraRig?.camFov??TUNING.parkCamFov,
-  });
-  if(authoredVert)cameraLook.apply(camera,authoredSkateCamera.aim);
+  // The skate surfaces a course level marks for a skate camera (a bowl, a waterslide's vert, Carlisle's
+  // rocks) are filmed by the park camera in place of the course camera, which keeps the stick's frame
+  // there. Where the park camera films the whole level already, it has them in hand.
+  const parkOverlay = player.authoredSkateCamera && !((level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder);
+  if (parkOverlay || parkChaseCamera.overlayActive)
+    parkChaseCamera.overlay(camera, parkOverlay, dt, subject, player, level, input, frameStats.alpha);
   chiefCamera.apply(camera,level.boss,subject,dt,framingSnap);
   if(level.boss)camControlDir.copy(chiefCamera.heading);
   launchCamera.apply(camera,subject,level.verticalLoop&&!level.verticalLoop.launchCamera?null:player.launchCameraPresentation,dt,framingSnap,input.lookX);
@@ -4271,46 +4273,17 @@ function updateBaseCamera(dt: number): void {
   // slightly wider, higher frame with less forward lead.
   // CHASE CAM ignores zones — the rig yaws behind the player instead.
   const chaseOn = (level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder;
-  if (chaseOn && level.parkCamera) {
-    // Shopify's chase arm on the flat, its orbit at a standstill, and his own
-    // wall frame on banks and vert air. The stick reads against its heading.
+  if (chaseOn) {
+    // The park camera, parks, competitions and the tuner's chase camera alike: Shopify's chase arm on
+    // the flat, its orbit when the right stick looks round, and his own wall frame on banks and vert
+    // air. The stick reads against its heading.
     camSpeedFovBoost = 0;
     parkChaseCamera.update(camera, dt, subject, player, level, input, frameStats.alpha);
     camControlDir.copy(parkChaseCamera.heading);
     prevPlayerPos.copy(subject);
     return;
   }
-  if (parkChaseCamera.ready) parkChaseCamera.reset();
-  if (chaseOn) {
-    const speed = player.cameraSkateSpeed;
-    camSpeedFovBoost = stepSpeedSkateFov(camSpeedFovBoost,
-      speedSkateFovTarget(speed, speed > 0,
-        TUNING.cruiseSpeed,
-        TUNING.maxSpeed,
-        level.skatepark ? TUNING.parkCamSpeedFovBoost : TUNING.camSpeedFovBoost),
-      dt, snapped);
-    if (!level.skatepark) {
-      camera.fov = TUNING.camFov + 7 + camSpeedFovBoost;
-      camera.updateProjectionMatrix();
-    }
-    skateChaseCamera.update(camera, {
-      position: subject, heading: player.skateCameraHeading,
-      up: player.skateCameraUp,
-      vertAir: player.vertAir, vertNormal: player.vertNormal,
-      verticalSpeed: player.vVel, speed, grounded: player.skateCameraSupported,
-      bailing: player.skateCameraBailing,
-    }, dt, snapped, level.groundMeshes, level.skatepark ? {
-      camDist:level.cameraRig?.camDist??TUNING.parkCamDist,
-      camHeight:level.cameraRig?.camHeight??TUNING.parkCamHeight,
-      camPitch:level.cameraRig?.camPitch??TUNING.parkCamPitch,
-      camFov:(level.cameraRig?.camFov??TUNING.parkCamFov)+camSpeedFovBoost,
-    } : undefined);
-    camControlDir.copy(skateChaseCamera.forward);
-    cameraLook.step(input.lookX, input.lookY, dt);
-    cameraLook.apply(camera, skateChaseCamera.aim);
-    prevPlayerPos.copy(subject);
-    return;
-  }
+  if (parkChaseCamera.ready && !parkChaseCamera.overlayActive) parkChaseCamera.reset();
   // side framing only on E/W stretches — a run-at-camera ('N') zone keeps the
   // normal corridor shot: the fixed lens IS the chase framing there
   const znHere = level.zoneAt(subject.x, subject.z);
@@ -4533,6 +4506,29 @@ camera.position
   .copy(player.renderPosition)
   .addScaledVector(new THREE.Vector3(0, 0, 1), TUNING.camDist);
 camera.position.y += TUNING.camHeight;
+
+// The park camera on a touch screen (Shopify Phone Lens), and a mouse drag over the game looking round
+// him, as on Shopify's page: either button, from the game itself, while the park camera films and
+// play is live. Touch looks through its own surface (src/touch.ts); the editor keeps the canvas.
+parkChaseCamera.touchScreen = TOUCH_PRESENTATION;
+{
+  const canvas = renderer.domElement;
+  let dragging = false, lastX = 0, lastY = 0;
+  const lookable = (): boolean => !paused && !gameFlow.blocksGameplay && !editor.active && !editorViewActive &&
+    (((level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder) || parkChaseCamera.overlayActive);
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || (event.button !== 0 && event.button !== 2) || !lookable()) return;
+    dragging = true; lastX = event.clientX; lastY = event.clientY;
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!dragging || event.pointerType !== "mouse") return;
+    if (lookable()) parkChaseCamera.pointer(event.clientX - lastX, event.clientY - lastY);
+    lastX = event.clientX; lastY = event.clientY;
+  });
+  window.addEventListener("pointerup", (event) => { if (event.pointerType === "mouse" && event.buttons === 0) dragging = false; });
+  window.addEventListener("blur", () => { dragging = false; });
+  canvas.addEventListener("contextmenu", (event) => { if (lookable()) event.preventDefault(); });
+}
 
 // --- fixed-step loop --------------------------------------------------------
 const clock = new THREE.Clock();
@@ -4979,6 +4975,16 @@ function advanceFrame(nowMs: number): void {
     launchReview?.beforeStep?.();
     if(skateRace.active&&input.restartPressed){input.restartPressed=false;skateRace.reset(skateRace.mode);recorder.start(current.id,endlessDeathsOn);break;}
     const gameplayStep = competition?.phase !== 'finishing';
+    // Placed in a park, he reads his stick against his own heading (or the authored view he stands in)
+    // until the park camera has drawn him there, as Shopify's page sets it at a placement: not against
+    // the view from before. A take records it like any other camera yaw.
+    if (level.parkCamera && !parkChaseCamera.ready) {
+      const placedView = cameraViewDirection(level.cameraViews, player.pos.x, player.pos.y, player.pos.z, player.skateCameraHeading);
+      if (placedView.x * placedView.x + placedView.z * placedView.z > 1e-8) {
+        const yaw = camYawOf(placedView);
+        player.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
+      }
+    }
     // Playback: overwrite the live input with the recorded frame; when the
     // take runs out, reset to a clean level so the next live take is valid.
     if (gameplayStep && replayer.active && !replayer.feed(input, player.camDir)) {
@@ -5008,16 +5014,15 @@ function advanceFrame(nowMs: number): void {
       worldMapController.step(CONST.fixedStep, input);
     else if(skateRace.active){
       ui.raceHud.input(input);
-      const filmed = level.parkCamera;
-      if (filmed) parkChaseCamera.beforeStep(player);
+      // (the park camera reads each step, wherever it may film: a park, the chase camera, a skate surface)
+      parkChaseCamera.beforeStep(player);
       skateRace.step(CONST.fixedStep,input);
-      if (filmed) parkChaseCamera.afterStep(player);
+      parkChaseCamera.afterStep(player);
     }
     else {
-      const filmed = level.parkCamera;
-      if (filmed) parkChaseCamera.beforeStep(player);
+      parkChaseCamera.beforeStep(player);
       player.step(CONST.fixedStep, input, level);
-      if (filmed) parkChaseCamera.afterStep(player);
+      parkChaseCamera.afterStep(player);
       if (player.warpedThisStep)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
     }
@@ -5223,6 +5228,7 @@ requestAnimationFrame(frame);
   level,
   launchReview,
   getLaunchCameraDiagnostics: () => launchCamera.diagnostics,
+  getParkCameraDiagnostics: () => parkChaseCamera.diagnostics,
   getSkateRace: () => skateRace,
   getGolfCarts: () => countryClubCarts.fleet,
   getCompetition: () => competition,

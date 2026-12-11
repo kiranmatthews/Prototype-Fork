@@ -30,6 +30,19 @@ export const SKATE_CAMERA = Object.freeze({
   verticalFov: THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(72) / 2) * 3 / 4)),
 });
 
+/** Where the frame stands: metres behind and above him, and its lens tilt in
+ * radians. `SKATE_CAMERA` unless the park camera's tuner rows say otherwise. */
+export interface SkateCameraProfile {
+  readonly behind: number;
+  readonly above: number;
+  readonly tilt: number;
+}
+
+/** The flat park shot's tilt and lens from before the park camera filmed the
+ * parks (the retired Park Camera Tilt and FOV rows). The crystal-trials page's
+ * course overlay still frames its flats with them. */
+export const SKATE_GROUND_TILT_LENS = Object.freeze({ camPitch: 25.35, camFov: 49 });
+
 // The centre samples enforce clearance. Padded samples anticipate a roof
 // edge so the shot can lower smoothly before the camera passes beneath it.
 const CEILING_PROBES: readonly (readonly [number, number])[] = [
@@ -81,7 +94,8 @@ export class SkateChaseCamera {
   groundFramingWeight = 0;
 
   update(camera: THREE.PerspectiveCamera, rider: SkateCameraSubject, dt: number,
-    snap: boolean, surfaces: THREE.Object3D[], framing?: SkateGroundFraming): void {
+    snap: boolean, surfaces: THREE.Object3D[], framing?: SkateGroundFraming,
+    profile: SkateCameraProfile = SKATE_CAMERA): void {
     const step = Math.max(0, Math.min(dt, 0.1));
     const moving = snap ? rider.speed > .1 : rider.position.distanceToSquared(this.lastRiderPosition) > 1e-6;
     this.lastRiderPosition.copy(rider.position);
@@ -96,10 +110,10 @@ export class SkateChaseCamera {
     this.right.normalize();
     this.up.crossVectors(this.right, this.forward).normalize();
     // A modest downward lens tilt is applied in the surface frame.
-    this.direction.copy(this.forward).multiplyScalar(Math.cos(SKATE_CAMERA.tilt))
-      .addScaledVector(this.up, -Math.sin(SKATE_CAMERA.tilt));
-    this.up.multiplyScalar(Math.cos(SKATE_CAMERA.tilt))
-      .addScaledVector(this.forward, Math.sin(SKATE_CAMERA.tilt));
+    this.direction.copy(this.forward).multiplyScalar(Math.cos(profile.tilt))
+      .addScaledVector(this.up, -Math.sin(profile.tilt));
+    this.up.multiplyScalar(Math.cos(profile.tilt))
+      .addScaledVector(this.forward, Math.sin(profile.tilt));
     this.back.copy(this.direction).negate();
     this.basis.makeBasis(this.right, this.up, this.back);
     this.targetOrientation.setFromRotationMatrix(this.basis);
@@ -122,9 +136,9 @@ export class SkateChaseCamera {
     }
     this.back.set(0, 0, 1).applyQuaternion(this.orientation);
     this.up.set(0, 1, 0).applyQuaternion(this.orientation);
-    this.aim.copy(rider.position).addScaledVector(rider.up, SKATE_CAMERA.above);
-    this.desiredEye.copy(this.pivot).addScaledVector(this.back, SKATE_CAMERA.behind)
-      .addScaledVector(rider.up, SKATE_CAMERA.above);
+    this.aim.copy(rider.position).addScaledVector(rider.up, profile.above);
+    this.desiredEye.copy(this.pivot).addScaledVector(this.back, profile.behind)
+      .addScaledVector(rider.up, profile.above);
     // Keep the original orientation/pivot evolution intact. Only the final
     // presented shot changes on flats, so the established wall swing is
     // exactly recoverable before the lip instead of being re-tuned.
@@ -250,7 +264,7 @@ export class SkateChaseCamera {
     }
     dropIn ||= this.ledgeDropActive;
     this.dropInBlend=snap?Number(dropIn):this.dropInBlend+(Number(dropIn)-this.dropInBlend)*frameBlend(.12,step);
-    const dropEyeY=rider.position.y+(framing?.camHeight??SKATE_CAMERA.above);
+    const dropEyeY=rider.position.y+(framing?.camHeight??profile.above);
     this.dropInEyeY=snap?dropEyeY:this.dropInEyeY+(dropEyeY-this.dropInEyeY)*frameBlend(.25,step);
     if(framing&&this.dropInBlend>.001){
       this.ceilingSweepDirection.set(rider.heading.x,0,rider.heading.z).normalize();
@@ -267,12 +281,12 @@ export class SkateChaseCamera {
     // and unobstructed park camera remain untouched.
     let eyeDrop = 0, aimDrop = 0, hardEyeDrop = 0, hardAimDrop = 0;
     if (this.openingBlend < .01 && !this.ledgeDropActive && this.groundFramingWeight > .5 && this.desiredEye.y > this.aim.y) {
-      const targetY = rider.position.y + SKATE_CAMERA.above;
+      const targetY = rider.position.y + profile.above;
       let ceilingY = Infinity, hardCeilingY = Infinity;
       // Thin doorway lintels can fall between the spaced vertical probes.
       // Sweep the anticipated camera span, then verify an actual underside
       // beneath each hit. Ordinary full-height walls still use the arm clamp.
-      const sweepLength=Math.max(1,framing?.camDist??SKATE_CAMERA.behind);
+      const sweepLength=Math.max(1,framing?.camDist??profile.behind);
       this.ceilingProbe.copy(rider.position).addScaledVector(this.flatForward,sweepLength*.5);
       this.ceilingProbe.y=this.desiredEye.y;
       this.ceilingSweepDirection.copy(this.flatForward).negate();

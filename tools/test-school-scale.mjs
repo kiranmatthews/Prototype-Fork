@@ -5,7 +5,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 await withSkateRuntime(async({THREE,server,Level,Player,scene,CONST,TUNING})=>{
   const m=await server.ssrLoadModule('/src/levels/school-miami.ts');
   const {schoolScaleTrials}=await server.ssrLoadModule('/tools/school-scale-lines.ts');
-  const {SkateChaseCamera}=await server.ssrLoadModule('/src/skateChaseCamera.ts');
+  const {SkateChaseCamera,SKATE_GROUND_TILT_LENS}=await server.ssrLoadModule('/src/skateChaseCamera.ts');
   const {parseCustomLevelJson}=await server.ssrLoadModule('/src/level.ts');
   const S=Number(process.env.SCHOOL_SCALE||m.SCHOOL_WORLD_SCALE),data=m.createSchoolMiamiLevel(S),base=m.createSchoolMiamiLevel(1),before=JSON.stringify(TUNING);
   const level=new Level(scene,{id:'school-miami',name:data.name,data});scene.updateMatrixWorld(true);
@@ -55,7 +55,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,scene,CONST,TUNING})=>{
         p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);input.consumeEdges();
         assert.ok(c.allowDeath||!p.isBailing,`${c.name}: bail`);assert.ok(p.pos.toArray().every(Number.isFinite));
         maxStep=Math.max(maxStep,p.pos.distanceTo(prev));prev.copy(p.pos);
-        rig.update(camera,{position:p.pos,heading:p.skateCameraHeading,up:p.skateCameraUp,vertAir:p.vertAir,vertNormal:p.vertNormal,verticalSpeed:p.vVel,speed:p.cameraSkateSpeed,grounded:p.skateCameraSupported,bailing:p.skateCameraBailing},CONST.fixedStep,frames===0,level.groundMeshes,{camDist:TUNING.parkCamDist,camHeight:TUNING.parkCamHeight,camPitch:TUNING.parkCamPitch,camFov:TUNING.parkCamFov});camera.updateMatrixWorld(true);
+        rig.update(camera,{position:p.pos,heading:p.skateCameraHeading,up:p.skateCameraUp,vertAir:p.vertAir,vertNormal:p.vertNormal,verticalSpeed:p.vVel,speed:p.cameraSkateSpeed,grounded:p.skateCameraSupported,bailing:p.skateCameraBailing},CONST.fixedStep,frames===0,level.groundMeshes,{camDist:TUNING.parkCamDist,camHeight:TUNING.parkCamHeight,...SKATE_GROUND_TILT_LENS});camera.updateMatrixWorld(true);
         if(frames>3&&camera.position.distanceTo(eye)>maxCameraStep){maxCameraStep=camera.position.distanceTo(eye);worstCamera={frame:frames,pos:p.pos.toArray(),eye:camera.position.toArray(),previousEye:eye.toArray(),state:p.state};}eye.copy(camera.position);
         if(!c.allowDeath)for(const h of [.1,1.5,3]){const q=p.pos.clone().addScaledVector(p.skateCameraUp,h).project(camera);maxCrop=Math.max(maxCrop,Math.abs(q.x),Math.abs(q.y));}
         if(c.observe(frames+1)){done=true;frames++;break;}
