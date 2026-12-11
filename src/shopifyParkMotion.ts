@@ -274,6 +274,8 @@ export interface ShopifyParkMotionDiagnostics {
   ropes: number; ropeRails: number; buntings: number; powerlines: number; pennants: number; swinging: number; maxSwing: number;
   ridden: string | null; catches: number; pops: number; arcs: number;
   belts: number; beltParts: number; boxes: number; solidBoxes: number; boxesEnabled: number; boxTravel: number;
+  /** How far the belts carried a rider on them in the last step (the level's metres; the most of any belt). */
+  beltCarry: number;
   ball: {x: number; y: number; z: number; speed: number; respawns: number; asleep: boolean} | null;
   steps: number; time: number;
 }
@@ -889,6 +891,7 @@ export class ShopifyParkMotion {
       belts: this.belts.length, beltParts: this.belts.reduce((n, belt) => n + belt.parts.length, 0), boxes: this.boxes.length,
       solidBoxes: this.boxes.filter(box => box.collider).length, boxesEnabled: this.boxes.filter(box => box.collider && box.enabled).length,
       boxTravel: this.boxes.length ? this.boxes[0].path.speed * this.time : 0,
+      beltCarry: this.belts.reduce((most, belt) => Math.max(most, belt.parts[0]?.mover.lastDelta.length() ?? 0), 0),
       ball: ball ? {x: ball.at.x, y: ball.at.y, z: ball.at.z, speed: ball.velocity.length(), respawns: ball.respawns, asleep: ball.asleep} : null,
       steps: this.steps, time: this.time};
   }

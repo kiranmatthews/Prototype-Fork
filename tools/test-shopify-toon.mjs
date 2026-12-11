@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 // The Shopify beach as the main game draws it: the archived build's own frame (src/shopifyToon.ts) for as long
-// as the park is the level, and the game's own drawing everywhere else. It needs a browser and a served copy of
+// as the park is the level, what moves in the park (its sky, screens, turbines, rope lines, belts, boxes and ball),
+// and the game's own drawing everywhere else. It needs a browser and a served copy of
 // the game (`npx vite preview` after a build, or the dev server), named by the address its page opens at:
 //
 //   node tools/test-shopify-toon.mjs http://127.0.0.1:4173
@@ -102,6 +103,63 @@ function riderIntact(state, when) {
   assert.equal(state.rider.batches.batches, state.rider.proxies, `every one is whole ${when}`);
 }
 
+/** What moves in the park, as last drawn and stepped (src/shopifyParkVisual.ts and src/shopifyParkMotion.ts): its sky,
+ * its screens, its turbines' blades, its rope lines, belts, boxes and ball. */
+const sceneOf = page => page.evaluate(() => {
+  const g = window.__game, level = g.getLevel(), park = level.shopifyPark;
+  const shown = node => { for (let at = node; at; at = at.parent) if (!at.visible) return false; return true; };
+  const out = { ...park.scene, screens: [], instanced: [], boxes: null, solids: [], ball: null };
+  g.scene.getObjectByName('Shopify park')?.traverse(node => {
+    if (node.isInstancedMesh) out.instanced.push(Array.from(node.instanceMatrix.array.slice(0, 16)));
+    if (!node.isMesh || node.material?.defines?.PARK_SCREEN === undefined) return;
+    const uniforms = node.material.uniforms, colours = [...uniforms.uScreenGround.value, ...uniforms.uScreenShapes.value];
+    out.screens.push({ shown: shown(node), glow: Math.max(...colours.map(c => Math.max(c.r, c.g, c.b))) });
+  });
+  const boxes = g.scene.getObjectByName('Shopify park conveyor boxes'), ball = g.scene.getObjectByName('Shopify park ball');
+  if (boxes) out.boxes = { shown: shown(boxes), first: Array.from(boxes.geometry.getAttribute('position').array.slice(0, 3)) };
+  out.solids = level.movers.filter(mover => /^Shopify conveyor_belt_\d+ box \d+$/.test(mover.mesh.name)).map(mover => mover.mesh.position.toArray());
+  if (ball) out.ball = { shown: shown(ball), at: ball.position.toArray() };
+  return out;
+});
+
+/** The camera held on a point of the park (in its own metres, the level's being 1.6 of them), or let go of again. */
+const aim = (page, view) => page.evaluate(view => {
+  const camera = window.__game.camera;
+  if (!view) { delete camera.updateMatrixWorld; camera.fov = camera.userData.heldFov; camera.updateProjectionMatrix(); return; }
+  const own = Object.getPrototypeOf(camera).updateMatrixWorld, [eye, target] = view.map(point => point.map(v => v * 1.6));
+  camera.userData.heldFov = camera.fov;
+  camera.updateMatrixWorld = function (force) {
+    this.position.set(...eye); this.lookAt(...target);
+    if (this.fov !== 60) { this.fov = 60; this.updateProjectionMatrix(); }
+    return own.call(this, force);
+  };
+}, view);
+
+/** How bright the middle of the page is as last shown (0 to 1). */
+async function middle(page) {
+  const { width, height } = page.viewportSize();
+  const shot = await page.screenshot({ clip: { x: width / 2 - 40, y: height / 2 - 80, width: 80, height: 160 } });
+  return page.evaluate(async data => {
+    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0)), image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height), context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+    return sum / (pixels.length / 4) / 255;
+  }, shot.toString('base64'));
+}
+
+/** Every screen's lights put out (and kept), or lit again as they were. */
+const darken = (page, dark) => page.evaluate(dark => {
+  window.__game.scene.getObjectByName('Shopify park').traverse(node => {
+    if (!node.isMesh || node.material?.defines?.PARK_SCREEN === undefined) return;
+    const uniforms = node.material.uniforms, colours = [...uniforms.uScreenGround.value, ...uniforms.uScreenShapes.value];
+    if (dark) { node.userData.litColours = colours.map(c => c.toArray()); colours.forEach(c => c.setScalar(0)); }
+    else colours.forEach((c, i) => c.fromArray(node.userData.litColours[i]));
+  });
+}, dark);
+
 async function open(query, viewport, deviceScaleFactor) {
   const page = await browser.newPage({ viewport, deviceScaleFactor, serviceWorkers: 'block' });
   const errors = [];
@@ -164,8 +222,48 @@ try {
   await desk.page.evaluate(() => { window.__game.shopifyToon.pixelBudget = 3840 * 2160; });
   await frames(desk.page, 2);
 
-  // ---- Leaving for another level: the game's own drawing, light and shadow box, and nothing of the park's kept.
+  // ---- What moves in the park: its painted sky drawn, its screens lit, its turbines turning, its rope lines sparkless
+  // rope rails that swing as he lands on them, its belts carrying him, the boxes riding round on them, and its ball.
   stage('the pixel budget holds');
+  const before = await sceneOf(desk.page);
+  await frames(desk.page, 4);
+  const scene = await sceneOf(desk.page), { visual, motion } = scene;
+  assert.ok(visual && motion, 'the park is drawn and moves');
+  assert.ok(visual.sky.dome > before.visual.sky.dome && visual.sky.clouds > before.visual.sky.clouds,
+    `its painted sky and clouds are drawn frame after frame (${before.visual.sky.dome} then ${visual.sky.dome} times)`);
+  assert.ok(scene.screens.length >= 15 && scene.screens.length === visual.screens, `its screens are drawn as screens (${scene.screens.length})`);
+  assert.ok(scene.screens.every(screen => screen.shown && screen.glow > .3), 'every one of them shown, its pictures in colour');
+  assert.ok(visual.turbines > 0 && visual.turbineTurn !== before.visual.turbineTurn, `its ${visual.turbines} turbines turn`);
+  const turned = scene.instanced.filter((matrix, i) => matrix.some((v, k) => Math.abs(v - before.instanced[i][k]) > 1e-4)).length;
+  assert.ok(turned >= 1, `and their blades are seen to (${turned} sets of them)`);
+  assert.deepEqual([motion.ropes, motion.ropeRails, motion.buntings, motion.powerlines], [12, 12, 11, 1],
+    'its twelve rope lines, eleven of bunting and one power line, are all sparkless rope rails');
+  assert.ok(motion.belts === 2 && motion.beltParts > 0 && motion.beltCarry > .01, `its two belts carry a rider on them (${motion.beltCarry} m a step)`);
+  assert.ok(motion.boxes >= 7 && motion.solidBoxes >= 1 && scene.solids.length === motion.solidBoxes,
+    `boxes ride on them (${motion.boxes}, ${motion.solidBoxes} of them solid)`);
+  assert.ok(scene.boxes?.shown && scene.boxes.first.some((v, k) => Math.abs(v - before.boxes.first[k]) > 1e-4), 'and are seen to move');
+  assert.ok(motion.boxTravel > before.motion.boxTravel && scene.solids.some((at, i) => at.some((v, k) => Math.abs(v - before.solids[i][k]) > 1e-4)),
+    'the solid ones with them');
+  assert.ok(motion.ball && scene.ball?.shown && Math.hypot(scene.ball.at[0] - motion.ball.x, scene.ball.at[1] - motion.ball.y, scene.ball.at[2] - motion.ball.z) < .01,
+    'and its ball is there, drawn where it is');
+  assert.equal(await desk.page.evaluate(() => window.__game.getLevel().shopifyPark.kickRope(0, 5)), true);
+  await frames(desk.page, 3);
+  const kicked = (await sceneOf(desk.page)).motion;
+  assert.ok(kicked.swinging >= 1 && kicked.maxSwing > 0, `a landing on a rope line swings it (${kicked.maxSwing.toFixed(2)} m)`);
+  // (held on a kiosk: its screen is lit by its own lights, far brighter than with them put out)
+  await aim(desk.page, [[42.9, 14.2, 25.5], [42.9, 13.5, 19.1]]);
+  await frames(desk.page, 4);
+  const lit = await middle(desk.page);
+  await darken(desk.page, true);
+  await frames(desk.page, 3);
+  const unlit = await middle(desk.page);
+  await darken(desk.page, false);
+  await aim(desk.page, null);
+  await frames(desk.page, 2);
+  assert.ok(lit > unlit + .1, `a screen in view glows with its own lights (${lit.toFixed(3)} lit, ${unlit.toFixed(3)} with them out)`);
+
+  // ---- Leaving for another level: the game's own drawing, light and shadow box, and nothing of the park's kept.
+  stage('the park\'s scene moves');
   await desk.page.evaluate(id => { window.__game.switchLevel(id); }, OTHER_LEVEL);
   await playing(desk.page);
   await frames(desk.page, 6);
@@ -203,7 +301,9 @@ try {
   await touch.page.close();
 
   console.log(`Shopify beach drawing passed: the archive's frame in the park (${pieces} shadow pieces, `
-    + `${deskClosed.size} hint faces closed at a desk and ${state.closed.length} on a touch screen), its pixel budget, and the game's own drawing on leaving.`);
+    + `${deskClosed.size} hint faces closed at a desk and ${state.closed.length} on a touch screen), its pixel budget, `
+    + `its scene (painted sky, ${scene.screens.length} lit screens, ${visual.turbines} turning turbines, ${motion.ropeRails} rope rails, `
+    + `${motion.belts} belts carrying ${motion.boxes} boxes, and the ball), and the game's own drawing on leaving.`);
 } finally {
   await browser.close();
 }
