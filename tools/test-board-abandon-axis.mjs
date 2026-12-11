@@ -24,6 +24,9 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
    p.vertAir=true;p.vertNormal.set(forward.z,0,-forward.x);p.vertLatVel=speed;
    p.performBoardAbandon(.25,'Board Abandon',true);
   }else{
+   // On the board Abandon Ship is a rapid double tap: a tap, then the press whose release throws the board.
+   p.step(dt,makeInput({jumpPressed:true,jumpHeld:true}),level);
+   p.step(dt,makeInput({jumpReleased:true}),level);
    p.step(dt,makeInput({jumpPressed:true,jumpHeld:true}),level);
    for(let i=0;i<5;i++)p.step(dt,makeInput({jumpHeld:true}),level);
   }

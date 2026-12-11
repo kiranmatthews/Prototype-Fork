@@ -77,6 +77,8 @@ handler in `src/toolRoutes.ts` / `src/main.ts`. Validate with
 | Forward / back up | Left stick or d-pad up/down | Up/Down (W/S) |
 | On-foot sidestep (ground / air) | Left stick left/right | Left/Right (A/D) |
 | Jump / vert transfer / board abandon | X (Cross) | Space |
+| Board double jump (one tap in an ollie's air) | X (Cross) | Space |
+| Abandon Ship (rapid double tap in an ollie's air) | X (Cross) twice | Space twice |
 | Wall plant (in the air, as you meet a wall) | X (Cross) | Space |
 | Grind (hold near/over a rail) | Triangle | E |
 | Spin attack / trick | Square | F |
@@ -112,8 +114,14 @@ otherwise wipe out on, it sends you back out with 90% of your speed, and it
 scores as a trick that keeps the combo alive. `Wall Plant Lab` is the practice
 course, and the WALL PLANT tuning section holds every number.
 
-During an ordinary board ollie, press and release Jump a second time to perform
-the risky emergency eject. The menu’s **STANDARD RULE** switch selects classic
+During an ordinary board ollie, tap Jump a second time for the board's double
+jump: the deck pops again and stays under you, once per air, inside the same
+window the on-foot double jump has. Tap Jump twice in quick succession (two
+presses within 0.3 s) to perform the risky emergency eject, Abandon Ship; holding
+the second press charges it. A press held longer than a tap still loads the
+landing's ollie, and a press a wall has claimed is still its Wallplant. A mounted
+trampoline flight has no double jump: one tap there does nothing, and the double
+tap abandons the board. The menu’s **STANDARD RULE** switch selects classic
 lives or the optional Endless Deaths score/death-count ruleset.
 
 During mounted vert air, the next fresh Jump press/release attempts one spine

@@ -33,6 +33,11 @@ await withBlockworksRuntime(async r => {
     p.freeSkate = true; p.speed = speed; p.lastPlanar = speed;
     p.grounded = true; p.state = 'ride'; p.groundHit = p.queryGround(l);
   };
+  // Abandon Ship: a rapid double tap of Jump. The second press's release throws the board.
+  const abandonShip = (sample = {}) => {
+    tick({ ...sample, jumpHeld: true }); tick(sample);
+    tick({ ...sample, jumpHeld: true }); tick({ ...sample, jumpHeld: true }); tick(sample);
+  };
   let cases = 0;
   try {
     for (const speed of [8, 18, 27]) for (const yaw of [0, Math.PI / 2, Math.PI]) {
@@ -41,7 +46,7 @@ await withBlockworksRuntime(async r => {
       tick(); assert.equal(p.state, 'air'); assert.equal(p.boardOllieAir, true);
       for (let i = 0; i < 4; i++) tick();
       const before = Math.abs(p.speed);
-      tick({ jumpHeld: true }); tick({ jumpHeld: true }); tick();
+      abandonShip();
       assert.equal(p.emergencyEjectLandingPending, true);
       assert.ok(Math.abs(p.speed - before) < 1e-8, 'dismount taxed speed');
       assert.ok(Math.abs(p.flyBoardVel.dot(p.axisF) - before) < 1e-8, 'deck lost its forward carry');
@@ -94,7 +99,7 @@ await withBlockworksRuntime(async r => {
       const sample={moveX:x,moveY:y};
       for(let i=0;i<12;i++)tick({...sample,jumpHeld:true});
       tick(sample);for(let i=0;i<4;i++)tick(sample);
-      tick({...sample,jumpHeld:true});tick({...sample,jumpHeld:true});tick(sample);
+      abandonShip(sample);
       assert.equal(p.emergencyEjectLandingPending,true);
       assert.equal(p.rawInput.moveX,x,'dismount remapped the raw horizontal input');
       assert.equal(p.rawInput.moveY,y,'dismount remapped the raw forward input');

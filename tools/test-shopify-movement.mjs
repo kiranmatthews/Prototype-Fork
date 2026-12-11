@@ -54,7 +54,11 @@ await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
   place();for(let i=0;i<40;i++)tick({moveY:1,jumpHeld:true,jumpPressed:i===0});assert.equal(p.boardRolling,true);passed.push('mount');
   for(let i=0;i<180&&p.boardRolling;i++)tick({grabHeld:true,grabPressed:i===0});assert.equal(p.boardRolling,false);passed.push('brake + dismount');
   place();for(let i=0;i<40;i++)tick({moveY:1,jumpHeld:true,jumpPressed:i===0});tick({jumpReleased:true});
-  assert.ok(p.boardOllieAir);tick({jumpPressed:true,jumpHeld:true});tick({jumpHeld:true});tick({jumpReleased:true});
+  assert.ok(p.boardOllieAir);
+  // One tap in the ollie's air is the board's double jump; a rapid second tap is Abandon Ship.
+  tick({jumpPressed:true,jumpHeld:true});tick({jumpHeld:true});tick({jumpReleased:true});
+  assert.ok(p.lastJumpType==='Board Double Jump'&&p.boardRolling&&!p.emergencyEjectLandingPending&&p.vVel>0);passed.push('board double jump');
+  tick({jumpPressed:true,jumpHeld:true});tick({jumpHeld:true});tick({jumpReleased:true});
   assert.ok(p.emergencyEjectLandingPending&&!p.boardRolling&&p.vVel>0);passed.push('Abandon Ship');
   // Spin Glide right out of Abandon Ship
   let sawAbandonGlide=false;

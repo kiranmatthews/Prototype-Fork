@@ -66,8 +66,9 @@ catching the rail with Triangle enters a grind, while jumping and re-landing on
 foot wrecks him off the bar. Press Circle while grinding a high rail with clear
 air below to swing underneath it. Hold Cross plus a direction to mount the board;
 hold L2 (or I) to brake smoothly to a stop while staying mounted on the board,
-or hold Circle to brake and dismount. A fresh Cross press/release during an
-ordinary ollie performs Abandon Ship. A vert launch counts as the first release.
+or hold Circle to brake and dismount. A tap of Cross during an ordinary ollie
+pops the board again and keeps it (the board's double jump, once per air); a
+rapid double tap performs Abandon Ship. A vert launch counts as the first release.
 As in the Side Pipe Lab, a second fresh release with the stick over the lip, or
 straight up, crosses a spine or clears the lip onto what lies beyond it; nothing
 crosses by itself, and BoneMan's board and body pitch smoothly into the landing
@@ -148,13 +149,71 @@ the archive's code running beside it.
 - **Picture.** `src/shopifyParkVisual.ts` draws the archive's own level model from `public/skate/assets`
   (the merged surface, decal, glass and plant meshes), and `src/shopifyParkShaders.ts` writes the
   archive's surface looks again for the main game's renderer from the tables that model carries. The
-  main game supplies the sun, shadows, sky and sea.
-- **What the level adds.** A start on foot on the receipt above the plaza, facing down it; an exit pad at
-  the plaza corner; no checkpoints. Out over the sea he is returned to the last safe ground.
+  frame itself is the archive's too (below). The main game supplies the sun's direction, the sky and the
+  open sea.
+- **What the level adds.** A start on foot on the receipt above the plaza, facing down it. It is a park
+  like any other of the game's: no pad to arrive on, no gate or pad to leave by (a session ends from
+  the pause menu), no checkpoints. Out over the sea he is returned to the last safe ground.
 - **Rules.** The level plays under the board rules of every level plus the ones only a Shopify park's
   meshes need (`docs/SKATE_PARK_TUNING.md`), and is filmed by the park camera.
 
-`npm run check:shopify-beach` rides it: the start, the roll-in, the sea return, a rail grind and the exit.
+`npm run check:shopify-beach` rides it: the start, the roll-in, the sea return, a rail grind, and that the
+plaza corner where a pad once stood ends nothing.
+
+### How the archive draws a frame, and what the beach level takes from it
+
+Read from the archive's shipped scripts (`public/skate/assets`, its WebGL path) and counted at its WebGL
+calls. Nothing here is a camera-distance swap or a thinner model: every authored triangle is drawn at
+every distance.
+
+| What the archive does | In the main game's beach level |
+| --- | --- |
+| **A pixel budget and no multisampling.** Its canvas has no multisampling and no depth buffer of its own. It draws at most 2 pixels to a screen point (1.75 on a touch device) and never more than 8,294,400 pixels (3840×2160) in all. | `src/shopifyToon.ts` draws the world into images of its own with no multisampling, sized by the same two limits. The game's canvas, HUD and screen effects keep their own size; a picture over the budget is spread over them by the last pass. Below 4K at a desk nothing is scaled. |
+| **One pass over the world, three images.** Beside the lit colour it writes a flat colour that names each surface and a few line flags, with depth. Surface colours come from a table in the level file (`bfcm_ids`), painted into the merged mesh's vertices. | The same: a park's materials write all three; the rider's lit materials are given the outputs for as long as the park is the level; the sky and effects write colour only. |
+| **Ink where surfaces meet.** One screen pass draws a line where neighbouring pixels name different surfaces, or depth steps or creases. A summary of every 4×4 pixels says which tiles hold one flat surface, and the pass leaves those at once. Widths are given for a picture 1,800 pixels tall and scale down below it. | Ported line for line (`src/shopifyToonShaders.ts`), tiles included. Its distances (where a line thins, fades, wobbles and creases) stay the archive's metres: the level is 1.6 times the archive's size, and the pass divides that out. |
+| **Bloom from a quarter-size copy**, seven halvings (three on a touch device), added in the pass that lays the ink. | The same sizes and counts. |
+| **SMAA in place of multisampling**: three screen passes over the finished 8-bit picture. | The game's own SMAA passes (`src/unitySmaa.ts`), run on the same finished picture. |
+| **A light with two tones.** Lit where the surface faces the sun past 0.18 and the shadow map agrees; elsewhere its own colour under a lilac shade (`#9ba8d8`). No highlight, no environment map, no loop over lights. | `src/shopifyParkShaders.ts` for the park; the same light written into the rider's materials. A face turned from the sun never reads the shadow map. |
+| **Few draws.** The level file holds the park merged for drawing: every surface in one mesh (346,561 triangles, two draws), the decals in one, the glass in one, the plants in one and the palms as instances. A surface's look is read from a small table by a number in its vertices, so hundreds of materials are one shader. | The same meshes and tables. |
+| **Small shadow maps, few casters.** A 512² map over 20 m either side of the rider, stepped a whole texel at a time so shadows do not crawl, and a 768² map for the rider alone. What casts is the plain pieces the park was modelled as, and only those that reach into the light's box. Palms and plants cast nothing. A shadow fades out at the box's edge. | One map, half the game's own size (2048², 1024² on a touch device), over the same box (32 m of the level's), stepped the same way. The 1,053 modelled pieces cast from two batches (`THREE.BatchedMesh`, one for each way a piece faces): the renderer leaves out every piece outside the box and draws the rest in one call a batch. The merged mesh and the plants cast nothing; shadows fade at the box's edge. |
+| **Nothing moves on the CPU.** Palms sway in the vertex shader, the sea is a fragment shader, and the park's pieces are placed once. | The same. |
+| **Haze** from the eye out to 620 m. | The same distance (992 m of the level's), in the colour of the game's sky at the horizon. |
+| **Hints for the device in hand.** Its painted keyboard hints are shown at a desk and its touch hints on a touch screen; the other set's faces are closed up in the merged decal mesh. | The same, by the game's own touch test. |
+
+Every program the frame needs is compiled behind the loading curtain. Leaving the park for another level
+lets go of the images and gives the game back its own drawing, shadow box and shadow map. `?notoon` on
+the game's address draws the park with the game's own frame, for comparison. The editor's view, the
+`lite` renderer and a browser that cannot draw into half-float images use the game's own frame too.
+
+The rider's own materials are never changed. The game draws his small rigid pieces as one mesh for each
+material they share, for as long as that material is exactly as it was made
+(`src/character/rigidMeshBatch.ts`). Each of his pieces is drawn in a copy of its material that follows
+the original, and only the copies carry the archive's light. Pieces that share a copy are each told
+their own surface as they are drawn, and only while their program is the one already in use: the
+renderer is left to turn to a program itself, because that is when it sends it the frame's camera and
+lights.
+
+Counted at the start, 1440×900 at one pixel a point:
+
+| | Draws | Triangles | Shadow pass | World pass |
+| --- | ---: | ---: | --- | --- |
+| Beach, the game's own frame (before) | 158 | 1,084,934 | 39 draws, 534,054 triangles into 4096² | 119 draws, 550,880 triangles into the multisampled screen (its exit pad included) |
+| Beach, the archive's frame (now) | 143 | 647,843 | 17 draws, 117,254 triangles into 2048² | 107 draws, 530,570 triangles into one 1440×900 set of images, then 19 one-triangle screen passes |
+| The archive's own page, same spot | 217 | 943,418 | 51 draws, 85,081 triangles (park) and 5 draws, 34,517 triangles (rider) | 142 draws, 823,801 triangles, then 19 one-triangle screen passes |
+
+These are counts, not frame times: the build machine has no graphics card, and its software renderer
+(713 and 739 ms a frame in two runs now, 855 ms before, 743 ms for the archive's page) says little
+about a real one.
+
+Not taken: the archive's second, rider-only shadow map (his shadow comes from the one map, 3.1 cm a
+texel); its painted sky, gulls and sailboats; the ivy and hedges it grows at run time; the globe's
+picture, the screens' text and the banners' patterns; and its moving of the touch hints into a phone's
+view at the start.
+
+`npm run check:shopify-toon -- <address of a served copy>` checks the frame in a browser: the archive's
+frame in the park with its shadow box, casters, haze and hints, that every piece lit the archive's way
+is drawn with the frame's own camera and sun while the camera turns, the pixel budget, a touch screen's
+smaller picture, and the game's own drawing after leaving, with the rider's batches whole throughout.
 
 ## Source and changes
 
@@ -335,9 +394,13 @@ transfers and walls still read the stick against the screen.
 
 On the board, Cross plants him on a wall from an ollie, as it does on foot. The
 engine claims a press for the wall only within a fifth of a second of travel,
-and earlier a press and release in an ollie's air is the emergency eject, so a
-press in a board air now claims any wall he would plant on along the next 0.6 s
-of his arc (`src/shopifySkate/boardPlant.ts`). A bump on the board glances him
+and earlier a tap in an ollie's air is the board's double jump (it was once the
+emergency eject), so a press in a board air claims any wall he would plant on
+along the next 0.6 s of his arc (`src/shopifySkate/boardPlant.ts`). The wall of
+a hall met from inside it counts. The park's surface index reads the inner side
+of a shell as a wall, and leaves out only the far side of a solid he is sunk in,
+one whose own deck is close over his chest (`sunk` in
+`src/parkSurfaceIndex.ts`). A bump on the board glances him
 off along the wall, on the ground and in the air, as Shopify's skater does; only
 a near head-on smack at 13.5 m/s or more still wipes him out
 (`src/shopifySkate/parkImpacts.ts`).
