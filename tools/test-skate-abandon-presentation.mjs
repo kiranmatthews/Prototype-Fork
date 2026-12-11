@@ -64,6 +64,8 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
     for(let i=0;i<12;i++)step(true);
     step();assert.equal(p.boardOllieAir,true);
     for(let i=0;i<4;i++)step();
+    // Abandon Ship is a rapid double tap of X: the first tap pops the board again and keeps it.
+    step(true);step();assert.equal(p.emergencyEjectLandingPending,false);assert.equal(p.freeSkate,true);
     for(let i=0;i<3;i++)step(true);
     step();assert.equal(p.emergencyEjectLandingPending,true);
     for(let i=0;i<180;i++)step();

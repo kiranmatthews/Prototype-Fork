@@ -43,7 +43,7 @@ try{
  assert.ok(Math.abs(report.apex.targetNdc[0])<1&&Math.abs(report.apex.targetNdc[1])<1,'next landing left the camera at the apex');
  if(!lite){assert.equal(report.apex.preset,'max');assert.deepEqual(report.apex.canvas,[1440,900]);}
  // Mount through ordinary input, ride onto the spring, sidestep, then use the
- // existing fresh press/release to abandon the board during the bounce.
+ // double tap that abandons the board during the bounce.
  await place(point(57,.2),point(65,0).map((v,i)=>i===1?0:v-point(57,0)[i]));
  await page.keyboard.down('ArrowUp');await page.keyboard.down('Space');
  report.boardApproach=await page.evaluate(async()=>{const rows=[];for(let i=0;i<600;i++){await new Promise(requestAnimationFrame);const p=window.__game.player;
@@ -55,6 +55,8 @@ try{
  await page.keyboard.down('ArrowRight');await page.waitForFunction(t=>window.__game.player.runTime-t>=.3,mounted.time);await page.keyboard.up('ArrowRight');
  const sideways=await page.evaluate(a=>{const p=window.__game.player;return p.pos.toArray().reduce((sum,v,i)=>sum+(v-a.at[i])*a.side[i],0);},mounted);
  report.sidestep={...mounted,sideways,...await snap()};assert.ok(sideways>3.5,JSON.stringify(report.sidestep));
+ // On the board, Abandon Ship is a rapid double tap of X.
+ await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.boardEjectTapT<1);await page.keyboard.up('Space');await page.waitForFunction(()=>!window.__game.player.rawInput.jumpHeld);
  await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.emergencyEjectCharging);await page.keyboard.up('Space');
  await page.waitForFunction(()=>window.__game.player.emergencyEjectLandingPending);
  report.abandon=await page.evaluate(sideways=>{const g=window.__game,p=g.player;return{sideways,move:p.lastJumpType,board:p.boardRolling,looseBoard:!!p.looseBoard,double:p.doubleJumpAir,speed:p.speed,screenFeet:p.renderPosition.clone().project(g.camera).toArray(),screenHead:p.renderPosition.clone().add({x:0,y:2.2,z:0}).project(g.camera).toArray()};},sideways);

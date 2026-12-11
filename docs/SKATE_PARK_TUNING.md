@@ -15,7 +15,14 @@ Open **M → TUNER → SKATING · ALL LEVELS** to tune the board. A single edit 
 | Board Tap Ollie Pop | 6.5 m/s |
 | Board Charged Ollie Pop | 11 m/s |
 
+| Board Double Jump Pop | 8.5 m/s |
+| Abandon Ship Double Tap | 0.3 s |
+
 **JUMPS & AIR** also applies across venues. Full charge takes 0.4 seconds. Board rise gravity starts at 33 m/s² and ordinary board fall gravity at 70 m/s². Apex float, ramp launches and the approach speed and angle affect the resulting arc. On-foot jumps have their own pop and gravity controls.
+
+**X in an ollie's air.** One tap of X (a press of under 0.2 s) pops the board a second time and leaves it under him: the board's double jump. It pops at 8.5 m/s, replaces his rise or fall as the on-foot double jump does, keeps all his travel, and comes once per air. It shares the on-foot double jump's switch and window (Double Jump Window, 0.7 s on a full-charge ollie, shorter on a smaller one), so it covers an ollie over flat ground and closes during a long fall. Tapped at the apex of a full ollie it raises the apex from 1.78 m to 2.84 m; tapped just before touchdown it carries a full ollie about 1.8 times as far.
+
+Two presses of X within 0.3 s (Abandon Ship Double Tap, press to press) throw the board: Abandon Ship, the emergency eject. The second press's release throws it, and holding that press for up to 0.4 s charges the throw as before. The first tap of the pair is still a tap, so the board pops once before it is thrown. A press held longer than a tap loads the landing's ollie, and a press a wall has claimed is its wall plant. A mounted trampoline flight has no double jump: one tap there does nothing, and the double tap abandons the board. On foot a trampoline flight's air jump is one press and release, as it was. A vert air keeps its own release sequence.
 
 Use the same steering, braking, rollout, slope response, air control, landing rules and grind balance in every mode. Build different challenges through actual geometry, surface materials and placed features such as boost pads. Imported School and Mall measurements describe the reference courses. They supply no alternate drive, ollie or rail physics.
 
@@ -50,10 +57,12 @@ A park starts its rider on the board unless its data says `alwaysSkate: false`, 
 
 Hang time off a park's vert stays on that vert, round its curves as well as along its straights. Every swept vertramp in a skate park holds the hang on its own coping, the same coping lock a course gives a part with `hangLock`; `hangLock: false` opts a park vert out. Park pools built as plain meshes have no coping line, so the hang re-finds their wall every step instead. A coping that runs out ends the hold, not the air.
 
-Abandon Ship works in a free-roam park as it does on a course. In a judged competition run, a second X in a board air stays an ordinary skate input, and a vert air's third release is spent without throwing the board; he may still put the board away at a standstill.
+Abandon Ship (a rapid double tap of X in an ollie's air) works in a free-roam park as it does on a course. In a judged competition run the double tap keeps the board: its first tap is the board's double jump, as one tap is in every level, and its second is spent. A vert air's third release is spent there without throwing the board; he may still put the board away at a standstill.
 
 ## Existing saves and recordings
 
 An edited platforming value takes precedence when an old save contains conflicting drive settings. If only the former park slider was edited, its value becomes the shared setting. Old recordings also map changes to those four sliders onto the shared controls. Recordings made with the former park motor can follow a different route under the shared physics.
 
 A take recorded before the board rules plays back without them (`setLegacyBoardRulesReplay` in `src/boardRulesPolicy.ts`): its parks keep him on the board, a stopped board dismounts as it did, and the former park camera films it.
+
+A take recorded before the board's double jump plays back with the gesture it was played with (`setLegacyBoardEjectReplay` in `src/boardEjectPolicy.ts`): one press and release of X in an ollie's air throws the board, and the board has no double jump. New takes carry `boardEjectPolicy: 1`.
