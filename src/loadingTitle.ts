@@ -158,7 +158,7 @@ export class LoadingTitle {
         });
         texture = new THREE.Texture(image);
       }
-      if (this.disposed || this.url !== url || request.signal.aborted) { this.releaseTexture(texture); return; }
+      if (this.disposed || this.request !== request || request.signal.aborted) { this.releaseTexture(texture); return; }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.minFilter = THREE.LinearFilter;
       texture.generateMipmaps = false;

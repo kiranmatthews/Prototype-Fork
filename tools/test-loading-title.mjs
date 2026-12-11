@@ -3,6 +3,7 @@ import { createServer } from 'vite';
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
 const originalFetch = globalThis.fetch;
 const originalBitmap = globalThis.createImageBitmap;
+const originalLocation = globalThis.location;
 try {
   const { LoadingTitle, loadingTitleAtlasUrl } = await server.ssrLoadModule('/src/loadingTitle.ts');
   const images = [];
@@ -43,6 +44,31 @@ try {
   title.mesh.material.addEventListener('dispose', () => materialDisposals++);
   title.dispose(); title.dispose();
   assert.equal(images[1].closed, 1); assert.equal(geometryDisposals, 1); assert.equal(materialDisposals, 1);
+  globalThis.location = new URL('https://game.example/Prototype-Fork/');
+  const fonts = new URL('fonts/', globalThis.location);
+  const artwork = new URL('https://assets.example/revision/font/');
+  for (const word of ['読み込み中', '正在加载', 'LÄDT']) {
+    const requests = [];
+    globalThis.fetch = async input => {
+      const url = String(input);
+      requests.push(url);
+      if (url === new URL('roo-locales/individual-source.json', fonts).href) {
+        return { ok: true, json: async () => ({ base: artwork.href }) };
+      }
+      return { ok: true, blob: async () => ({}) };
+    };
+    const native = new LoadingTitle(word);
+    const file = loadingTitleAtlasUrl(1920, 1080, word).split('/').at(-1);
+    const hint = new URL('roo-individual/' + file, fonts);
+    await native.prepare(hint.href);
+    assert.deepEqual(requests, [new URL('roo-locales/individual-source.json', fonts).href,
+      new URL(file, artwork).href]);
+    assert.equal(native.diagnostics.ready, true, 'Retain the painted title from its resolved release URL');
+    assert.equal(native.mesh.visible, true);
+    assert.equal(images.at(-1).closed, 0);
+    native.dispose();
+    assert.equal(images.at(-1).closed, 1);
+  }
   let complete;
   globalThis.createImageBitmap = () => new Promise(resolve => { complete = resolve; });
   const cancelled = new LoadingTitle(), pending = cancelled.prepare('late.png');
@@ -63,6 +89,7 @@ try {
   assert.equal(offline.diagnostics.ready, false); offline.dispose();
   console.log('PASS responsive Roo bounce, retained buffers, reduced motion, atlas resolution and image/GPU lifecycle');
 } finally {
+  if (originalLocation === undefined) delete globalThis.location; else globalThis.location = originalLocation;
   globalThis.fetch = originalFetch;
   if (originalBitmap === undefined) delete globalThis.createImageBitmap; else globalThis.createImageBitmap = originalBitmap;
   await server.close();

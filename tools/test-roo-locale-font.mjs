@@ -37,6 +37,12 @@ try {
   }
   assert.deepEqual(make('E\u0301', 'fr'), make('É', 'fr'));
   const painted = (await json('src/roo-type/individual-metrics.json')).glyphs;
+  if (painted['jp/ッ'] && painted['jp/ツ']) {
+    const small = make('ッ', 'ja').glyphs[0].glyph;
+    const full = make('ツ', 'ja').glyphs[0].glyph;
+    assert.ok(small.height < full.height && small.inkTop > full.inkTop, 'Small tsu sits lower and occupies less of the cap band');
+    assert.equal(small.advance, full.advance, 'Both Japanese forms use a full character advance');
+  }
   for (const [key, entry] of Object.entries(painted)) {
     const [region, char] = key.split('/');
     const drawn = make(char, region === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph;
