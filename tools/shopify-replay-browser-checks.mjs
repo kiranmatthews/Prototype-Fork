@@ -33,7 +33,15 @@ export async function checkShopifyReplay(page,output) {
   await page.evaluate(()=>{
     const n=shopifyBoneMan.native,p=n.player,step=p.step.bind(p),tick=n.step.bind(n);
     // Each fixed step's outcome, by the input frame it consumed, and the live steps he spent grabbing or wiped out.
-    window.__takes={mode:'live',live:[],play:[],grabbed:0,wipeouts:[],grab:null};
+    window.__takes={mode:'live',live:[],play:[],grabbed:0,wipeouts:[],bails:[],grab:null};
+    // (and what began each wipeout, and where)
+    const bail=p.bail.bind(p);
+    p.bail=(...args)=>{
+      const trace=window.__takes;
+      if(trace.mode==='live'&&!n.takes.replaying)trace.bails.push({frame:n.takes.recorder.frames-1,cause:args[2]??'balance',
+        state:p.state,position:[p.pos.x,p.pos.y,p.pos.z].map(v=>+(v*n.diagnostics.riderScale).toFixed(2)),speed:+p.speed.toFixed(2)});
+      return bail(...args);
+    };
     p.step=(dt,input,level)=>{
       step(dt,input,level);
       const t=n.takes,trace=window.__takes;
@@ -84,8 +92,8 @@ export async function checkShopifyReplay(page,output) {
   await place();await page.waitForTimeout(400);await hold(['s'],400);
   const recorded=await frames();
   assert.ok(recorded>360,`the run was recorded fixed step by fixed step: ${recorded}`);
-  const ran=await page.evaluate(()=>{const {live,grabbed,wipeouts}=window.__takes;
-    return {air:live.filter(s=>s&&s[3]==='air').length,traced:live.filter(Boolean).length,grabbed,wipeouts:wipeouts.length,wipeout:wipeouts[0]??null};});
+  const ran=await page.evaluate(()=>{const {live,grabbed,wipeouts,bails}=window.__takes;
+    return {air:live.filter(s=>s&&s[3]==='air').length,traced:live.filter(Boolean).length,grabbed,wipeouts:wipeouts.length,wipeout:wipeouts[0]??null,bail:bails[0]??null};});
   assert.ok(ran.air>=20,`the run left the ground: ${JSON.stringify(ran)}`);
   assert.ok(ran.grabbed>=GRAB.up-GRAB.down,`he grabbed the board in the air: ${JSON.stringify(ran)}`);
   // (playback of a take with a wipeout in it is not this check's: see GRAB)
