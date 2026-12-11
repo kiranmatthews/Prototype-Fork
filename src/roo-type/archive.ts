@@ -1,4 +1,4 @@
-import { individualArtDirectory } from './individualArt';
+import { fontArtSources } from './individualArt';
 
 interface ArchiveEntry { name: string; bytes: number; sha256: string; file?: string; painted?: string; inlineBase64?: string }
 
@@ -6,7 +6,7 @@ interface ArchiveEntry { name: string; bytes: number; sha256: string; file?: str
 export async function buildRooFontArchive(fonts: URL, version: number, fetcher: typeof fetch = fetch): Promise<Blob> {
   const response = await fetcher(new URL(`roo-image-font-v${version}.manifest.json`, fonts));
   if (!response.ok) throw Error('Font archive manifest unavailable');
-  const manifest = await response.json() as { v: number; version: number; entries: ArchiveEntry[] };
+  const manifest = await response.json() as { v: number; version: number; entries: ArchiveEntry[]; sourcePages?: boolean };
   if (manifest.v !== 1 || manifest.version !== version || !Array.isArray(manifest.entries) ||
       !manifest.entries.length || manifest.entries.length > 4096) throw Error('Invalid font archive manifest');
   const { Zip, ZipPassThrough } = await import('three/examples/jsm/libs/fflate.module.js');
@@ -16,7 +16,7 @@ export async function buildRooFontArchive(fonts: URL, version: number, fetcher: 
     const data = chunk.buffer instanceof ArrayBuffer ? new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.byteLength) : new Uint8Array(chunk);
     parts.push(new Blob([data]));
   });
-  let individual: Promise<URL> | undefined;
+  let sources: ReturnType<typeof fontArtSources> | undefined;
   async function readEntry(entry: ArchiveEntry): Promise<Uint8Array<ArrayBuffer>> {
     if (!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(entry.name) || names.has(entry.name) ||
         !Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || entry.bytes > 64*1048576 || !/^[0-9a-f]{64}$/.test(entry.sha256))
@@ -25,10 +25,14 @@ export async function buildRooFontArchive(fonts: URL, version: number, fetcher: 
     let url: URL | undefined, bytes: Uint8Array<ArrayBuffer>;
     if (entry.painted && entry.file === undefined && entry.inlineBase64 === undefined &&
         entry.name === 'roo-locales/' + entry.painted && /^painted-(?:(?:common|sc|jp)-u[0-9a-f]{4,6}|loading-(?:de|ja|zh-hans|fr|es|pt-br))-[0-9a-f]{12}\.webp$/.test(entry.painted)) {
-      individual ??= individualArtDirectory(fonts, fetcher);
-      url = new URL(entry.painted, await individual);
+      sources ??= fontArtSources(fonts, fetcher);
+      url = new URL(entry.painted, (await sources).paintings);
     } else if (entry.file === entry.name && entry.painted === undefined && entry.inlineBase64 === undefined) {
-      url = new URL(entry.file, fonts);
+      const page = manifest.sourcePages && /^roo-locales\/((?:glyphs-\d+\.avif|lights-\d+\.webp))$/.exec(entry.file);
+      if (page) {
+        sources ??= fontArtSources(fonts, fetcher);
+        url = new URL(page[1], (await sources).pages);
+      } else url = new URL(entry.file, fonts);
     }
     if (url) {
       const asset = await fetcher(url);

@@ -8,6 +8,7 @@ import { fontArchiveEntries } from './release-assets.mjs';
 const directory = 'art/roo-locale-font/runtime';
 const descriptor = 'fonts/roo-locales/individual-source.json';
 const embeddedBase = '../roo-individual/';
+const pageName = /\/fonts\/roo-locales\/(glyphs-\d+\.avif|lights-\d+\.webp)$/;
 const filename = /\/fonts\/roo-individual\/(painted-(?:(?:common|jp|sc)-u[0-9a-f]{4,6}|loading-(?:de|ja|zh-hans|fr|es|pt-br))-[0-9a-f]{12}(?:-cap(?:128|256))?\.webp)$/;
 
 /** Serve the exact same native paintings from the checkout, a standalone build or the game's immutable repository revision. */
@@ -18,7 +19,7 @@ export function individualFontAssets() {
       const pathname = new URL(req.url || '/', 'http://localhost').pathname;
       if (pathname.endsWith('/' + descriptor)) {
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({base: embeddedBase}));
+        res.end(JSON.stringify({base: embeddedBase, pages: './'}));
         return;
       }
       const version = sourceManifest && pathname.match(/\/fonts\/roo-image-font-v(\d+)\.manifest\.json$/)?.[1];
@@ -32,14 +33,14 @@ export function individualFontAssets() {
         } catch (error) { next(error); }
         return;
       }
-      const name = pathname.match(filename)?.[1];
-      if (!name) return next();
-      const asset = path.join(root, directory, name);
+      const painting = pathname.match(filename)?.[1], page = pathname.match(pageName)?.[1];
+      if (!painting && !page) return next();
+      const asset = painting ? path.join(root, directory, painting) : path.join(root, 'public/fonts/roo-locales', page);
       try {
         const info = await stat(asset);
-        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('Content-Type', asset.endsWith('.avif') ? 'image/avif' : 'image/webp');
         res.setHeader('Content-Length', info.size);
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('Cache-Control', painting ? 'public, max-age=31536000, immutable' : 'no-cache');
         createReadStream(asset).on('error', next).pipe(res);
       } catch { next(); }
     });
@@ -57,12 +58,15 @@ export function individualFontAssets() {
       }
       if (!embed && !/^[a-f0-9]{40}$/.test(revision)) throw Error('Invalid game asset revision');
       const repo = process.env.GITHUB_REPOSITORY || 'kiranmatthews/Prototype-Fork';
-      remote = `https://raw.githubusercontent.com/${repo}/${revision}/${directory}/`;
+      remote = `https://raw.githubusercontent.com/${repo}/${revision}/`;
     },
     configureServer(server) { local(server, true); },
     configurePreviewServer(server) { local(server, false); },
     generateBundle() {
-      this.emitFile({type:'asset',fileName:descriptor,source:JSON.stringify({base: embed ? embeddedBase : remote})});
+      const source = embed ? {base:embeddedBase, pages:'./'} : {
+        base:remote + directory + '/', pages:remote + 'public/fonts/roo-locales/',
+      };
+      this.emitFile({type:'asset',fileName:descriptor,source:JSON.stringify(source)});
     },
     async writeBundle() {
       if (embed) {

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFont
-from scipy import ndimage
+from scipy import ndimage, signal
 
 from guides import ROOT, BASE
 
@@ -41,6 +41,44 @@ def shape(image):
     return np.asarray(image.getchannel("A")) >= 112
 
 
+def outline_fit(source, neutral, initial_scale):
+    # Align the intact painting. A tiny change in an acute or serif tip can make
+    # the outer box a poor guide to the position of the rest of the character.
+    reduction = 280 / max(neutral.size)
+    def mask(image, scale):
+        size = tuple(max(1, round(length * scale * reduction)) for length in image.size)
+        return np.asarray(image.getchannel("A").resize(size, Image.Resampling.BILINEAR)) >= 112
+
+    target = mask(neutral, 1)
+    target_area = int(target.sum())
+    best_score = -1
+    best = (initial_scale, 0, 0)
+    for adjustment in np.linspace(.976, 1.024, 17):
+        scale = initial_scale * adjustment
+        ink = mask(source, scale)
+        correlation = signal.correlate(target.astype(np.float32), ink.astype(np.float32), mode="full", method="fft")
+        centre = [(t-s)//2 + s-1 for t,s in zip(target.shape,ink.shape)]
+        # Search within five samples at the reduced comparison size.
+        start_y, start_x = (max(0, c-5) for c in centre)
+        window = correlation[start_y:centre[0]+6, start_x:centre[1]+6]
+        dy, dx = np.unravel_index(window.argmax(), window.shape)
+        intersect = round(float(window[dy,dx]))
+        score = intersect / max(1, target_area + int(ink.sum()) - intersect)
+        if score > best_score:
+            best_score = score
+            best = (scale, (dx+start_x-centre[1])/reduction, (dy+start_y-centre[0])/reduction)
+    return best
+
+
+def alignment(placed, neutral):
+    src, dst = shape(placed), shape(neutral)
+    overlap = (src & dst).sum() / (src | dst).sum()
+    distance, nearest = ndimage.distance_transform_edt(~src, return_indices=True)
+    outward = ndimage.distance_transform_edt(~dst)[src]
+    edge99 = max(np.quantile(distance[dst], .995), np.quantile(outward, .995))
+    return overlap, edge99, nearest
+
+
 def register(source, neutral, state):
     if state == STATES[0]:
         return neutral, {"overlap": 1., "edge99": 0.}
@@ -49,12 +87,25 @@ def register(source, neutral, state):
     fitted = source.resize((round(source.width*scale), round(source.height*scale)), LANCZOS)
     placed = Image.new("RGBA", neutral.size)
     placed.paste(fitted, ((neutral.width-fitted.width)//2, (neutral.height-fitted.height)//2))
-    src, dst = shape(placed), shape(neutral)
-    overlap = (src & dst).sum() / (src | dst).sum()
-    distance, nearest = ndimage.distance_transform_edt(~src, return_indices=True)
-    outward = ndimage.distance_transform_edt(~dst)[src]
-    edge99 = max(np.quantile(distance[dst], .995), np.quantile(outward, .995))
-    if overlap < .92 or edge99 > max(neutral.size)*.014:
+    overlap, edge99, nearest = alignment(placed, neutral)
+    edge_limit = max(neutral.size) * .014
+    margin = 0
+    extra = {}
+    if overlap < .92 or edge99 > edge_limit:
+        fitted_scale, dx, dy = outline_fit(source, neutral, scale)
+        size = tuple(max(1, round(length*fitted_scale)) for length in source.size)
+        fitted = source.resize(size, LANCZOS)
+        margin = round(.05 * max(neutral.size)) + 2
+        placed = Image.new("RGBA", (neutral.width+2*margin, neutral.height+2*margin))
+        placed.paste(fitted, (margin+round((neutral.width-size[0])/2+dx),
+                              margin+round((neutral.height-size[1])/2+dy)))
+        # Score the whole uncropped painting, including every tip outside the neutral box.
+        target = Image.new("RGBA", placed.size)
+        target.paste(neutral, (margin,margin))
+        neutral = target
+        overlap, edge99, nearest = alignment(placed, neutral)
+        extra = {"scaleRatio": round(float(fitted_scale/scale),5), "offset": [round(float(dx),2),round(float(dy),2)]}
+    if overlap < .92 or edge99 > edge_limit:
         raise ValueError(f"{state} needs another painting or registration review (overlap {overlap:.3f}, edge {edge99:.1f}px)")
     pixels = np.array(placed)
     active = np.asarray(neutral.getchannel("A")) > 0
@@ -64,7 +115,10 @@ def register(source, neutral, state):
     pixels[fringe, :3] = pixels[nearest[0][fringe], nearest[1][fringe], :3]
     pixels[:, :, 3] = np.asarray(neutral.getchannel("A"))
     pixels[~active] = 0
-    return Image.fromarray(pixels), {"overlap": round(float(overlap), 5), "edge99": round(float(edge99), 2)}
+    registered = Image.fromarray(pixels)
+    if margin:
+        registered = registered.crop((margin,margin,registered.width-margin,registered.height-margin))
+    return registered, {"overlap": round(float(overlap), 5), "edge99": round(float(edge99), 2), **extra}
 
 
 def placement(row, neutral, font, core):

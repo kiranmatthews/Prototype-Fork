@@ -11,6 +11,8 @@ const core = await parse('public/fonts/roo-counter-v10.json');
 assert.equal(metrics.cap,core.capPixels);
 assert.deepEqual(metrics.columns,['neutral','left','right']);
 assert.deepEqual(metrics.rows,['counter','bonus']);
+const reviewed = await parse('art/roo-locale-font/individual/approved.json');
+assert.equal(Object.keys(reviewed).length, Object.keys(metrics.glyphs).length);
 const records = (await read('art/roo-locale-font/individual/selected-renders.jsonl')).toString().trim().split('\n').map(line=>JSON.parse(line));
 const byFile = new Map(records.map(record=>[record.file,record]));
 assert.equal(byFile.size,records.length);
@@ -36,6 +38,10 @@ for(const [key,[file,w,h,left,top,advance,byteCount,digest]] of Object.entries(m
   const id=region+'-u'+char.codePointAt(0).toString(16).padStart(4,'0');
   assert.ok(file.startsWith('painted-'+id+'-'));
   assert.ok(w>0 && h>0 && advance>0 && Number.isFinite(left+top));
+  const review = reviewed[id];
+  assert.equal(review?.registration.length, 6, id);
+  const selected = [];
+  const neutralPixels = byFile.get('gold/neutral/' + id + '.png').size[0];
   for(const palette of ['gold','bonus']) for(const light of metrics.columns){
     const name=palette+'/'+light+'/'+id+'.png',record=byFile.get(name);
     assert.ok(record, name);
@@ -46,7 +52,12 @@ for(const [key,[file,w,h,left,top,advance,byteCount,digest]] of Object.entries(m
     assert.deepEqual(size,record.size);
     assert.equal(size[0],size[1],'Square source canvas '+name);
     assert.ok(size[0]>=1254,'Native source resolution '+name);
+    const registration = review.registration[selected.length];
+    assert.ok(registration.overlap >= .92 && registration.overlap <= 1, name);
+    assert.ok(registration.edge99 >= 0 && registration.edge99 <= .014*neutralPixels+.01, name);
+    selected.push(record.sha256);
   }
+  assert.deepEqual(selected, review.sources, 'Reviewed originals for '+id);
   for(const cap of [128,256,512]){
     const name=cap===512?file:file.replace('.webp','-cap'+cap+'.webp');
     const texture=await read('art/roo-locale-font/runtime/'+name);

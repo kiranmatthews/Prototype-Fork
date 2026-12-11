@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {retiredFontAsset,pruneRetiredFontAssets,prepareFontArchives,prepareReviewCatalog,LOCAL_REVIEW_DIRECTORIES,LOCAL_REVIEW_FILES,localReviewAsset,pruneLocalReviewAssets,COMPACT_RELEASE_METADATA,compactReleaseMetadata} from './release-assets.mjs';
 import {gunzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {zipSync,unzipSync} from 'three/examples/jsm/libs/fflate.module.js';
 import {createServer} from 'vite';
 import {measureRelease,releaseWithinBudget,RELEASE_BYTE_LIMIT} from './check-release-size.mjs';
@@ -83,6 +84,35 @@ try{
  const manifest=JSON.parse(await readFile(path.join(outDir,'fonts/roo-image-font-v10.manifest.json'),'utf8'));
  assert.equal(manifest.entries.find(e=>e.name==='roo-bonus-v10.png').file,'roo-bonus-v10.png');
  assert.equal(Buffer.from(manifest.entries.find(e=>e.name==='README.txt').inlineBase64,'base64').toString(),'Original font usage and attribution');
+ const pagesRoot=path.join(root,'page-fixture'),pageSource=path.join(pagesRoot,'public/fonts');
+ const originalPages={
+  'roo-locales/glyphs-00.avif':new Uint8Array([5,81,22]),
+  'roo-locales/lights-00.webp':new Uint8Array([8,63,19,77]),
+ };
+ const pageArchive=Buffer.from(zipSync(originalPages));
+ const pinned='https://raw.githubusercontent.com/owner/game/'+ 'a'.repeat(40)+'/public/fonts/roo-locales/';
+ await mkdir(path.join(pageSource,'roo-locales'),{recursive:true});
+ await writeFile(path.join(pageSource,'roo-image-font-v10.zip'),pageArchive);
+ for(const [name,bytes] of Object.entries(originalPages))await writeFile(path.join(pageSource,name),bytes);
+ const manifests={};
+ for(const [mode,pages] of Object.entries({standalone:'./',hosted:pinned})){
+  const build=path.join(pagesRoot,mode),fonts=path.join(build,'fonts');
+  await mkdir(path.join(fonts,'roo-locales'),{recursive:true});
+  await writeFile(path.join(fonts,'roo-locales/individual-source.json'),JSON.stringify({base:'../roo-individual/',pages}));
+  for(const [name,bytes] of Object.entries(originalPages))await writeFile(path.join(fonts,name),bytes);
+  const saved=await prepareFontArchives({root:pagesRoot,outDir:build,fontVersions:versions});
+  assert.deepEqual(await prepareFontArchives({root:pagesRoot,outDir:build,fontVersions:versions}),saved);
+  const result=JSON.parse(await readFile(path.join(fonts,'roo-image-font-v10.manifest.json'),'utf8'));
+  manifests[mode]=result;
+  assert.equal(Boolean(result.sourcePages),mode==='hosted');
+  for(const {name,sha256,file} of result.entries){
+   const bytes=Buffer.from(originalPages[name]);
+   assert.equal(file,name);assert.equal(sha256,createHash('sha256').update(bytes).digest('hex'));
+   assert.deepEqual(await readFile(path.join(pageSource,name)),bytes);
+   if(mode==='hosted')await assert.rejects(readFile(path.join(fonts,name)),/ENOENT/);
+   else assert.deepEqual(await readFile(path.join(fonts,name)),bytes);
+  }
+ }
  await assert.rejects(prepareFontArchives({root,outDir:source,fontVersions:versions}),/overlaps source/);
  await assert.rejects(pruneRetiredFontAssets({root,outDir:path.join(source,'fonts'),fontVersions:versions}),/overlaps source/);
  for(const directory of LOCAL_REVIEW_DIRECTORIES){
@@ -136,6 +166,18 @@ try{
   assert.deepEqual(decodeSkateReviewCatalog(catalogBytes),JSON.parse(catalogBytes),'already decompressed responses remain supported');
   assert.throws(()=>decodeSkateReviewCatalog(new Uint8Array([0x1f,0x8b,0])));
   const {buildRooFontArchive}=await server.ssrLoadModule('/src/roo-type/archive.ts');
+  for(const [mode,manifest] of Object.entries(manifests)){
+   const gameFonts=new URL('https://game.test/play/fonts/'),locations=[];
+   const packed=await buildRooFontArchive(gameFonts,10,async input=>{
+    const address=String(input);
+    if(address.endsWith('.manifest.json'))return Response.json(manifest);
+    if(address.endsWith('individual-source.json'))return Response.json({base:'../roo-individual/',pages:pinned});
+    const member='roo-locales/'+new URL(address).pathname.split('/').pop();
+    locations.push(address);return new Response(originalPages[member]);
+   });
+   assert.deepEqual(unzipSync(new Uint8Array(await packed.arrayBuffer())),originalPages);
+   assert.deepEqual(locations,Object.keys(originalPages).map(name=>mode==='hosted' ? pinned+path.basename(name) : new URL(name,gameFonts).href));
+  }
   let requests=[],active=0,peak=0,broken=false;
   const fetcher=async url=>{
    requests.push(String(url));active++;peak=Math.max(peak,active);

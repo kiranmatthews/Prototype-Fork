@@ -159,16 +159,18 @@ export async function pruneRetiredFontAssets({root,outDir,fontVersions}){
  return{files,bytes:files.reduce((sum,file)=>sum+file.bytes,0)};
 }
 
-/** The current ZIP is an authoring source, not another hosted copy of each
- * atlas. Preserve its exact members in a small on-demand export manifest. */
-export async function fontArchiveEntries(directory, archive) {
+const packedFontPage = /^roo-locales\/(?:glyphs-\d+\.avif|lights-\d+\.webp)$/;
+
+/** Describe the authoring ZIP with a digest and a location for each original member. */
+export async function fontArchiveEntries(directory, archive, sourcePageDirectory) {
  const {unzipSync}=await import('three/examples/jsm/libs/fflate.module.js');
   const members=unzipSync(archive),entries=[];
   for(const [name,data] of Object.entries(members)){
    if(!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name))throw Error('Unexpected font archive path: '+name);
    const entry={name,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')};
    let published;
-   try{published=await readFile(path.join(directory,name));}catch(error){if(error.code!=='ENOENT')throw error;}
+   const memberDirectory = sourcePageDirectory && packedFontPage.test(name) ? sourcePageDirectory : directory;
+   try{published=await readFile(path.join(memberDirectory,name));}catch(error){if(error.code!=='ENOENT')throw error;}
    if(published){
     if(!published.equals(Buffer.from(data)))throw Error('Font archive differs from published member: '+name);
     entry.file=name;
@@ -200,14 +202,35 @@ export async function prepareFontArchives({root,outDir,fontVersions}){
  if(source===output||source.startsWith(output+path.sep)||output.startsWith(source+path.sep))throw Error('Release output overlaps source assets');
  const directory=path.join(output,'fonts');
  if(!(await lstat(directory)).isDirectory()||(await lstat(directory)).isSymbolicLink())throw Error('Release fonts must be a real output directory');
- const archives=[];
+ let sourcePages = false;
+ try {
+  const sourceInfo = JSON.parse(await readFile(path.join(directory,'roo-locales/individual-source.json'),'utf8'));
+  sourcePages = /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\/public\/fonts\/roo-locales\/$/.test(sourceInfo.pages ?? '');
+ } catch (error) { if (error.code !== 'ENOENT') throw error; }
+ if (sourcePages) {
+  const pages = await lstat(path.join(directory,'roo-locales'));
+  if (!pages.isDirectory() || pages.isSymbolicLink()) throw Error('Font pages must use a real output directory');
+ }
+ const archives=[], omittedPages=new Set();
  for(const version of new Set(Object.values(fontVersions))){
   const name=`roo-image-font-v${version}`,archive=await readFile(path.join(source,'fonts',name+'.zip'));
-  const entries=await fontArchiveEntries(directory,archive);
-  const manifest=JSON.stringify({v:1,version,entries},null,2)+'\n';
+  const entries=await fontArchiveEntries(directory,archive,sourcePages ? path.join(source,'fonts') : undefined);
+  const manifest=JSON.stringify({v:1,version,entries,...(sourcePages ? {sourcePages:true} : {})},null,2)+'\n';
   await writeFile(path.join(directory,name+'.manifest.json'),manifest);
   await rm(path.join(directory,name+'.zip'),{force:true});
-  archives.push({version,members:entries.length,removedBytes:archive.length,manifestBytes:Buffer.byteLength(manifest)});
+  let removedBytes=archive.length;
+  if (sourcePages) for (const entry of entries) {
+   if (!entry.file || !packedFontPage.test(entry.file) || omittedPages.has(entry.file)) continue;
+   const outputPage = path.join(directory,entry.file);
+   try {
+    const bytes = await readFile(outputPage);
+    if (createHash('sha256').update(bytes).digest('hex') !== entry.sha256) throw Error('Font page differs from its source: '+entry.file);
+    await rm(outputPage);
+   } catch (error) { if (error.code !== 'ENOENT') throw error; }
+   omittedPages.add(entry.file);
+   removedBytes+=entry.bytes;
+  }
+  archives.push({version,members:entries.length,removedBytes,manifestBytes:Buffer.byteLength(manifest)});
  }
  return archives;
 }

@@ -1,5 +1,5 @@
 import type { RooAtlasGlyph } from './bake';
-import { individualFrame, individualReady, loadIndividual } from './individualArt';
+import { gameFontArtSources, individualFrame, individualReady, loadIndividual } from './individualArt';
 import { localePages, individualIndex } from './localeGlyphs';
 import { goldToBonusUncompressed } from './bonusGrade';
 
@@ -8,7 +8,9 @@ interface Page { neutral: HTMLImageElement; light: HTMLImageElement | null }
 interface Tile { canvas: HTMLCanvasElement; href?: string }
 const pages = new Map<number, Page>();
 const pending = new Map<number, Promise<boolean>>();
-const roots = new Map<number, string>();
+const failures = new Map<number, string>();
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryDelay = 3000;
 const tiles = new Map<string, Tile>();
 let tileBytes = 0;
 const tileBudget = 32 * 1024 * 1024;
@@ -16,6 +18,7 @@ const tileBudget = 32 * 1024 * 1024;
 function decoded(url: string): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
     const image = new Image();
+    image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = async () => {
       try { await image.decode(); } catch { /* A completed load can still be drawn. */ }
@@ -32,26 +35,52 @@ export function loadLocalePage(index: number, base: string): Promise<boolean> {
   if (native >= 0) return loadIndividual(native, base);
   let request = pending.get(index);
   if (!request) {
-    roots.set(index, base);
-    const file = localePages[index][0], root = base + 'fonts/roo-locales/';
-    request = Promise.all([decoded(root + file), decoded(root + file.replace('glyphs-', 'lights-').replace(/\.[^.]+$/, '.webp'))])
-      .then(([neutral, light]) => {
-        if (!neutral) return false;
-        pages.set(index, { neutral, light });
-        return true;
-      });
+    const file = localePages[index][0];
+    const lights = file.replace('glyphs-', 'lights-').replace(/\.[^.]+$/, '.webp');
+    request = gameFontArtSources(base).then(async source => {
+      const [neutral, light] = await Promise.all([
+        pages.get(index)?.neutral ?? decoded(new URL(file, source.pages).href),
+        decoded(new URL(lights, source.pages).href),
+      ]);
+      if (!neutral) return false;
+      pages.set(index, {neutral, light});
+      return true;
+    }).catch(() => false).then(ready => {
+      if (!pages.get(index)?.light) {
+        failures.set(index, base);
+        scheduleRetry();
+      }
+      return ready;
+    });
     pending.set(index, request);
   }
   return request;
 }
 
-if (typeof window !== 'undefined') window.addEventListener('online', async () => {
-  const retry = [...pending.keys()].filter(index => !pages.get(index)?.light);
-  for (const index of retry) pending.delete(index);
-  if ((await Promise.all(retry.map(index => loadLocalePage(index, roots.get(index)!)))).some(Boolean)) {
-    window.dispatchEvent(new Event('roo-locale-recovered'));
-  }
-});
+function scheduleRetry() {
+  if (retryTimer === undefined && failures.size && navigator.onLine) retryTimer = setTimeout(retryPages, retryDelay);
+}
+
+async function retryPages() {
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  if (!navigator.onLine || !failures.size) return;
+  const retry = [...failures];
+  failures.clear();
+  retryDelay = Math.min(60000, retryDelay * 2);
+  const recovered = await Promise.all(retry.map(async ([index, base]) => {
+    const before = pages.get(index);
+    pending.delete(index);
+    await loadLocalePage(index, base);
+    const after = pages.get(index);
+    return after && (!before || (!before.light && after.light));
+  }));
+  if (recovered.some(Boolean)) window.dispatchEvent(new Event('roo-locale-recovered'));
+  if (!failures.size) retryDelay = 3000;
+  scheduleRetry();
+}
+
+if (typeof window !== 'undefined') window.addEventListener('online', retryPages);
 
 function tileFor(g: RooAtlasGlyph, palette: Palette, frame: number): Tile {
   const native = individualIndex(g.page!);

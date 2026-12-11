@@ -5,12 +5,12 @@ export type IndividualRecord = [string, number, number, number, number, number, 
 export const individualRecords = Object.entries(metrics.glyphs) as Array<[string, IndividualRecord]>;
 export const individualCap = metrics.cap;
 
-export async function individualArtDirectory(fonts: URL, fetcher: typeof fetch = fetch, options?: RequestInit): Promise<URL> {
+export async function fontArtSources(fonts: URL, fetcher: typeof fetch = fetch, options?: RequestInit) {
   const descriptor = new URL('roo-locales/individual-source.json', fonts);
   const response = await fetcher(descriptor, options);
   if (!response.ok) throw Error('Individual font source unavailable');
-  const { base } = await response.json() as {base: string};
-  return new URL(base, descriptor);
+  const { base, pages = './' } = await response.json() as {base: string; pages?: string};
+  return {paintings: new URL(base, descriptor), pages: new URL(pages, descriptor)};
 }
 
 interface Tile { canvas: HTMLCanvasElement; href?: string }
@@ -22,7 +22,7 @@ interface Painting {
   frames: Map<number, Tile>;
 }
 const paintings = new Map<number, Painting>();
-const directories = new Map<string, Promise<URL>>();
+const directories = new Map<string, ReturnType<typeof fontArtSources>>();
 const requests = new Map<string, Promise<boolean>>();
 const failures = new Map<number, string>();
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -45,11 +45,11 @@ async function retryPaintings() {
   scheduleRetry();
 }
 
-function directoryFor(base: string) {
+export function gameFontArtSources(base: string) {
   const fonts = new URL('fonts/', new URL(base, document.baseURI));
   let directory = directories.get(fonts.href);
   if (!directory) {
-    directory = individualArtDirectory(fonts).catch(error => { directories.delete(fonts.href); throw error; });
+    directory = fontArtSources(fonts).catch(error => { directories.delete(fonts.href); throw error; });
     directories.set(fonts.href, directory);
   }
   return directory;
@@ -83,7 +83,7 @@ export function loadIndividual(index: number, base: string): Promise<boolean> {
   const request = (async () => {
     try {
       const name = individualRecords[index][1][0];
-      const url = new URL(cap === individualCap ? name : name.replace('.webp', '-cap' + cap + '.webp'), await directoryFor(base));
+      const url = new URL(cap === individualCap ? name : name.replace('.webp', '-cap' + cap + '.webp'), (await gameFontArtSources(base)).paintings);
       const image = new Image();
       image.crossOrigin = 'anonymous';
       image.decoding = 'async';

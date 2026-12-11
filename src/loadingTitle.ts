@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ROO_ATLAS_METRICS } from './roo-type/atlas-metrics';
 import { layoutRooAtlas, rooAtlasGlyphRect } from './roo-type/atlasLayout';
 import { localeLoadingWord } from './roo-type/localeGlyphs';
-import { individualArtDirectory } from './roo-type/individualArt';
+import { fontArtSources } from './roo-type/individualArt';
 import { releaseImageUrl } from './releaseImageUrls';
 
 const metrics = ROO_ATLAS_METRICS.counter;
@@ -133,8 +133,8 @@ export class LoadingTitle {
       const file = localeLoadingWord(this.text)?.file;
       if (file) {
         const fonts = new URL('../', new URL(url, globalThis.location.href));
-        const directory = await individualArtDirectory(fonts, fetch, {signal:request.signal, priority:'high'});
-        url = new URL(file, directory).href;
+        const source = await fontArtSources(fonts, fetch, {signal:request.signal, priority:'high'});
+        url = new URL(file, source.paintings).href;
       }
       let texture: THREE.Texture;
       if (typeof createImageBitmap === 'function') {
