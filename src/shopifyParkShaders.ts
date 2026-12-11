@@ -30,6 +30,9 @@ varying vec3 vColor;
 varying vec3 vEmissive;
 varying vec2 vMetres;
 flat varying float vCode;
+#if defined(PARK_FALL) || defined(PARK_GLOBE)
+varying vec3 vLocal;
+#endif
 // The surface a vertex belongs to, as a colour of its own (the archive's "color_1"), and its line flags: what the ink
 // lines are found from (shopifyToon.ts).
 attribute vec4 color_1;
@@ -83,6 +86,9 @@ vec3 pkSway(vec4 sway, vec3 origin, vec3 at, vec4 id) {
 
 void main() {
   vUv = uv;
+  #if defined(PARK_FALL) || defined(PARK_GLOBE)
+  vLocal = position;
+  #endif
   vec4 local = vec4(position, 1.);
   vec3 objectNormal = normal;
   #ifdef USE_INSTANCING
@@ -397,6 +403,62 @@ vec3 pkMetal(vec3 e, float plain, vec3 normalView, vec3 at) {
   return r < .5 ? mix(dark, mid, r * 2.) : mix(mid, bright, (r - .5) * 2.);
 }
 
+#if defined(PARK_FALL) || defined(PARK_GLOBE)
+varying vec3 vLocal;
+#endif
+#if defined(PARK_GLOBE) || defined(PARK_SCREEN)
+// A sheet of the archive's words, white on black, a row each: SHOPIFY, BFCM, and a ticker's line of both.
+uniform sampler2D uWords;
+#endif
+#ifdef PARK_FALL
+// The archive's waterfall (its World chunk, lRe): value noise run down the sheet, foam where it is thick, at the lip, at
+// the foot and along the sides, cut clean at its edges. Its look and its shape are uniforms (shopifyParkVisual.ts).
+uniform vec4 uFallLook0;  // (unused), foam power, foam amount, streak amount
+uniform vec4 uFallLook1;  // band at, band width, band power, foot power
+uniform vec4 uFallLook2;  // edge foam, edge wobble, edge clip, foot's y - z
+uniform vec4 uFallShape0; // along the sheet, radial a, radial b, along the uv
+uniform vec4 uFallShape1; // along at, turn a, turn b, turn k
+uniform vec4 uFallShape2; // twist, spin, u scale, fine fade
+uniform vec4 uFallShape3; // flow, band foam, lap, wobble
+uniform vec3 uFallWrap;
+uniform vec3 uFallDeep;
+uniform vec3 uFallShallow;
+uniform vec3 uFallFoam;
+float pkFallHash(vec2 e) {
+  vec3 t = fract(vec3(e.x, e.y, e.x) * .1031);
+  t += dot(t, t.yzx + 33.33);
+  return fract((t.x + t.y) * t.z);
+}
+float pkFallValue(vec2 e, float wrap) {
+  vec2 n = floor(e), r = fract(e);
+  r = r * r * (3. - 2. * r);
+  float i = mod(n.y, 256.), a = mod(n.y + 1., 256.), o = n.x + 1., s = o - wrap * step(wrap, o);
+  return mix(mix(pkFallHash(vec2(n.x, i)), pkFallHash(vec2(s, i)), r.x), mix(pkFallHash(vec2(n.x, a)), pkFallHash(vec2(s, a)), r.x), r.y);
+}
+float pkFallOctave(vec2 e, float t, float wrap, float fine) { return mix(pkFallValue(e * t, wrap), .5, smoothstep(.2 / t, .7 / t, fine)); }
+float pkFallStep(float e, float t) { float w = max(fwidth(t), 1e-5) * .75; return smoothstep(e - w, e + w, t); }
+#endif
+#ifdef PARK_GLOBE
+// The archive's BFCM globe (its VirtualShadows chunk, pw and _w): the land as blue plates with a lilac coast, over a black
+// sea written round in rings of its words that turn about a tipped pole, the land's shadow cast on them.
+uniform sampler2D uLand;
+uniform mat3 uPole;
+uniform vec3 uGlobeTime; // the rings' emergence, and their two turns
+uniform vec3 uGlobeLand;
+uniform vec3 uGlobeCoast;
+uniform vec3 uGlobePaper;
+float pkLand(vec2 st, vec2 dx, vec2 dy) { return 1. - textureGrad(uLand, st, dx, dy).r; }
+#endif
+#ifdef PARK_SCREEN
+uniform vec4 uScreenGrid; // lights to a unit of the uvs, the screen's lowest and highest v, lights to a line of words
+uniform float uScreenSpeed; // lights a second
+uniform vec3 uScreenText;
+#endif
+#ifdef PARK_WASH
+uniform vec3 uWashFoam;
+uniform vec3 uWashFilm;
+#endif
+
 void main() {
   vec3 normalView = normalize(vNormalV);
   #ifdef DOUBLE_SIDED
@@ -413,9 +475,67 @@ void main() {
   albedo = print.rgb * vColor; alpha = print.a;
   if (alpha < .004) discard;
   #elif defined(PARK_SCREEN)
-  // A screen that is off but for its scan: the archive plays its own pictures on these.
-  float scan = .5 + .5 * sin(vUv.y * 90. - uTime * 1.7);
-  albedo = uScreenA; emissive = mix(uScreenA, uScreenB, .35 + .25 * scan) * .55;
+  // A screen of lights running a line of the archive's words, as its tickers run theirs.
+  vec2 cell = vUv * uScreenGrid.x, at = floor(cell);
+  float led = 1. - smoothstep(.3, .47, length(fract(cell) - .5));
+  float up = ((at.y + .5) / uScreenGrid.x - uScreenGrid.y) / max(uScreenGrid.z - uScreenGrid.y, 1e-4);
+  float word = texture2D(uWords, vec2(fract((at.x + .5 - uTime * uScreenSpeed) / uScreenGrid.w), (2. + clamp(up, .02, .98)) / 3.)).r;
+  albedo = uScreenA; emissive = led * mix(uScreenB * .45, uScreenText * 1.6, word);
+  #elif defined(PARK_GLOBE)
+  vec3 p = normalize(vLocal);
+  float turnU = atan(p.z, -p.x) / (2. * PI);
+  vec2 st = vec2(fract(turnU), 1. - acos(clamp(p.y, -1., 1.)) / PI);
+  // (the seam where the turn wraps reads the sheet with the finer of its two measures)
+  float a = fract(turnU), b = fract(turnU + .5);
+  vec2 dx = vec2(abs(dFdx(a)) < abs(dFdx(b)) ? dFdx(a) : dFdx(b), dFdx(st.y));
+  vec2 dy = vec2(abs(dFdy(a)) < abs(dFdy(b)) ? dFdy(a) : dFdy(b), dFdy(st.y));
+  float landR = pkLand(st, dx, dy), fw = max(fwidth(landR), 1e-4), aa = max(fw * 1.25, .002);
+  float land = smoothstep(.42 - aa, .58 + aa, landR), underlay = smoothstep(.24 - aa, .46 + aa, landR);
+  vec3 plate = uGlobeLand * mix(1., mix(.48, 1., smoothstep(.4, .9, landR)), .36)
+    + uGlobeLand * smoothstep(.56, .7, landR) * (1. - smoothstep(.8, .94, landR)) * (.36 * .16);
+  vec3 v = uPole * p;
+  float ringF = degrees(acos(clamp(v.y, -1., 1.))) / 24.15 - uGlobeTime.x, ring = floor(ringF);
+  bool alt = mod(ring, 2.) < 1.;
+  float around = atan(v.x, v.z) / (2. * PI) * 2. + ring * .47 + (alt ? uGlobeTime.z : -uGlobeTime.y);
+  float line = clamp((fract(ringF) + .02) / 1.04, 0., 1.);
+  float word = texture2D(uWords, vec2(fract(-around), ((alt ? 1. : 0.) + .04 + .92 * line) / 3.)).r;
+  vec3 sea = uGlobePaper * word;
+  float shade = pkLand(st - vec2(43. / 4608., -43. / 2304. * .72) * .59, dx * 4., dy * 4.);
+  sea *= 1. - clamp(smoothstep(.06, .9, shade) * (1. - land) + landR * (1. - land) * .2, 0., .9);
+  albedo = mix(mix(mix(sea, plate * .42, underlay), plate, land), uGlobeCoast,
+    clamp(.625 - abs(landR - .5) / fw, 0., 1.));
+  #elif defined(PARK_FALL)
+  vec3 P = vLocal;
+  float turn = vUv.x * uFallShape1.y + uFallShape1.z;
+  vec2 dir = vec2(cos(turn), sin(turn));
+  float s = vUv.x + (dir.x * P.z - dir.y * P.x) / max(dir.x * P.x + dir.y * P.z, 1e-4) * uFallShape1.w;
+  float c = max((P.y - P.z - uFallLook2.w) / 15.4, 0.) * uFallShape0.x + log2(vUv.y * uFallShape0.y + uFallShape0.z) * uFallShape0.w + uFallShape1.x;
+  float u = s + c * uFallShape2.x + uFallShape2.y;
+  float d = fract(u) * uFallShape2.z, fine = length(vec2(fwidth(u) * uFallShape2.z, fwidth(c) * .1)) * uFallShape2.w;
+  vec2 e = vec2(d, (c + uFallShape3.x) * .1);
+  float noise = pkFallOctave(e, 250., uFallWrap.x, fine) * .125 + pkFallOctave(e, 125., uFallWrap.y, fine) * .25
+    + pkFallOctave(e, 62.5, uFallWrap.z, fine) * .5;
+  float m = pow(noise, uFallLook0.y);
+  float h = pow(max(1. - (abs(c - uFallLook1.x) - uFallLook1.y), 0.), uFallLook1.z);
+  float g = pow(max(1. - c + uFallShape3.z, 0.), uFallLook1.w);
+  float total = m + (m + uFallShape3.y) * h + g;
+  float side = s + sin(c * 10.5 + uFallShape3.w) * uFallLook2.y;
+  float sides = 1. - pkFallStep(uFallLook2.x, side) * pkFallStep(side, 1. - uFallLook2.x);
+  if (step(uFallLook2.z, side) * step(side, 1. - uFallLook2.z) < .5) discard;
+  albedo = mix(mix(uFallDeep, uFallShallow, pkFallStep(uFallLook0.w, total)), uFallFoam, max(pkFallStep(uFallLook0.z, total), sides));
+  emissive = vec3(0.);
+  #elif defined(PARK_WASH)
+  // The archive's shoreline wash: a thin film of sea that runs up the sand and back, a lace of foam at its edge.
+  float m = 1. - vUv.y + 2. * floor(vUv.y * .5 + .25);
+  float grain = texture2D(uNoise, vPark.xz * .045 + vec2(0., uTime * .01)).r;
+  float reach = .8 + .085 * cos(uTime * 1.15 + vUv.x * .35 + grain * 1.5) + (grain - .5) * .05;
+  float film = smoothstep(0., .5, m) * (1. - smoothstep(reach - .01, reach + .01, m));
+  float lace = texture2D(uNoise, vPark.xz * .21 + vec2(uTime * .02, -uTime * .015)).r;
+  float edge = smoothstep(reach - .07, reach - .005, m) * (1. - smoothstep(reach - .005, reach + .005, m));
+  float foam = max(edge, smoothstep(.62, .78, lace) * film * .8);
+  albedo = mix(uWashFilm, uWashFoam, foam); emissive = vec3(0.);
+  alpha = max(film * .28, foam * .95);
+  if (alpha < .004) discard;
   #else
   if (kind < .5) { albedo = pkSurface(slot, vPark, N, vUv, vMetres) * vColor; emissive = pkGlow; }
   else if (kind > 2.5 && kind < 3.5) albedo = pkTiles(slot, vPark, N, vUv);
@@ -437,6 +557,10 @@ void main() {
   float lit = smoothstep(.18 - soft, .18 + soft, facing) * pkShadow(facing + soft);
   vec3 cool = albedo * uShade;
   cool = max(mix(vec3(pkLuma(cool)), cool, 1.15), vec3(0.));
+  #if defined(PARK_FALL) || defined(PARK_WASH)
+  // (the archive draws its water's own colours, out of its light)
+  lit = 1.;
+  #endif
   gl_FragColor = vec4(mix(cool, albedo, lit) + emissive, alpha);
   pkInkId = vec4(vInk.rgb, 1.);
   pkInkInfo = vec4(.5, .5, vInk.a, 1.);
