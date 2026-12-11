@@ -72,6 +72,37 @@ def outline_fit(source, neutral, initial_scale):
     return best
 
 
+def refine_outline_fit(source, neutral, coarse):
+    # Thin features such as clock hands can fall between samples of the coarse fit.
+    target = shape(neutral)
+    target_area = int(target.sum())
+    alpha = source.getchannel("A")
+    base_scale, base_x, base_y = coarse
+    radius = max(2, int(np.ceil(max(neutral.size) / 280)))
+    best, best_score = coarse, -1.
+    for scale in base_scale * np.linspace(.992, 1.008, 17):
+        width, height = (max(1, round(length*scale)) for length in source.size)
+        ink = np.asarray(alpha.resize((width, height), LANCZOS)) >= 112
+        ink_area = int(ink.sum())
+        cx = (neutral.width-width)/2
+        cy = (neutral.height-height)/2
+        x0, y0 = round(cx+base_x), round(cy+base_y)
+        for y in range(y0-radius, y0+radius+1):
+            top, bottom = max(0, y), min(neutral.height, y+height)
+            if top >= bottom:
+                continue
+            for x in range(x0-radius, x0+radius+1):
+                left, right = max(0, x), min(neutral.width, x+width)
+                if left >= right:
+                    continue
+                common_ink = ink[top-y:bottom-y, left-x:right-x] & target[top:bottom, left:right]
+                intersection = np.count_nonzero(common_ink)
+                score = intersection / (target_area + ink_area - intersection)
+                if score > best_score:
+                    best, best_score = (scale, x-cx, y-cy), score
+    return best
+
+
 def alignment(placed, neutral):
     src, dst = shape(placed), shape(neutral)
     overlap = (src & dst).sum() / (src | dst).sum()
@@ -94,18 +125,27 @@ def register(source, neutral, state):
     margin = 0
     extra = {}
     if overlap < .92 or edge99 > edge_limit:
-        fitted_scale, dx, dy = outline_fit(source, neutral, scale)
-        size = tuple(max(1, round(length*fitted_scale)) for length in source.size)
-        fitted = source.resize(size, LANCZOS)
         margin = round(.05 * max(neutral.size)) + 2
-        placed = Image.new("RGBA", (neutral.width+2*margin, neutral.height+2*margin))
-        placed.paste(fitted, (margin+round((neutral.width-size[0])/2+dx),
-                              margin+round((neutral.height-size[1])/2+dy)))
-        # Score the whole uncropped painting, including every tip outside the neutral box.
-        target = Image.new("RGBA", placed.size)
-        target.paste(neutral, (margin,margin))
+        target = Image.new("RGBA", (neutral.width+2*margin, neutral.height+2*margin))
+        target.paste(neutral, (margin, margin))
+
+        def measure(fit):
+            factor, dx, dy = fit
+            size = tuple(max(1, round(length*factor)) for length in source.size)
+            canvas = Image.new("RGBA", target.size)
+            x = margin + round((neutral.width-size[0])/2+dx)
+            y = margin + round((neutral.height-size[1])/2+dy)
+            canvas.paste(source.resize(size, LANCZOS), (x, y))
+            return canvas, alignment(canvas, target)
+
+        # Score the whole painting, including tips outside the neutral frame.
+        fit = outline_fit(source, neutral, scale)
+        placed, (overlap, edge99, nearest) = measure(fit)
+        if overlap < .92 or edge99 > edge_limit:
+            fit = refine_outline_fit(source, neutral, fit)
+            placed, (overlap, edge99, nearest) = measure(fit)
         neutral = target
-        overlap, edge99, nearest = alignment(placed, neutral)
+        fitted_scale, dx, dy = fit
         extra = {"scaleRatio": round(float(fitted_scale/scale),5), "offset": [round(float(dx),2),round(float(dy),2)]}
     if overlap < .92 or edge99 > edge_limit:
         raise ValueError(f"{state} needs another painting or registration review (overlap {overlap:.3f}, edge {edge99:.1f}px)")

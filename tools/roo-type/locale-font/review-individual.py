@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,19 @@ def compare(actual, ref):
                 counters=[significant(ndimage.binary_fill_holes(m)&~m) for m in (ref,actual)])
 
 
+def menu_shape(mask, size):
+    # Keep the kana's aspect ratio when checking a short mark or ring at menu scale.
+    small = mask.crop(mask.getbbox())
+    small.thumbnail((size, size), LANCZOS)
+    ink = np.asarray(small) >= 112
+    parts, _ = ndimage.label(ink)
+    holes, _ = ndimage.label(ndimage.binary_fill_holes(ink) & ~ink)
+    return {
+        "parts": int(np.count_nonzero(np.bincount(parts.ravel())[1:] >= 2)),
+        "counters": int(np.count_nonzero(np.bincount(holes.ravel())[1:] >= 2)),
+    }
+
+
 def review(row, guides, core, atlas):
     ident = row["id"]
     path = ART/"gold/neutral"/(ident+".png")
@@ -58,6 +72,18 @@ def review(row, guides, core, atlas):
         observed=normalized(alpha)
     stats=compare(observed,native)
     issues=[]
+    mark = unicodedata.normalize("NFD", row["char"])[-1]
+    if row["region"] == "jp" and mark in ("\u3099", "\u309a"):
+        readings = {}
+        for size in (32, 48):
+            guide, painting = menu_shape(source, size), menu_shape(alpha, size)
+            readings[str(size)] = {"guide": guide, "painting": painting}
+        # Dakuten are solid strokes. Handakuten also have an enclosed counter.
+        features = ("parts", "counters") if mark == "\u309a" else ("parts",)
+        for size, sample in readings.items():
+            if any(sample["painting"][key] < min(reading["guide"][key] for reading in readings.values()) for key in features):
+                issues.append(f"voicing mark at {size}px")
+        stats["menuShape"] = readings
     # Extensive faint ink in otherwise empty space is visible against a dark menu.
     matte = exterior_matte(raw)
     stats["exteriorMatte"] = round(matte,4)
