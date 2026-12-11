@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { individualFontAssets } from './tools/individual-font-assets.mjs';
 import { releaseBuild } from './tools/release-build.mjs';
 import { siteEntries } from './tools/site-entries.mjs';
 import { toolDirectory } from './tools/tool-directory.mjs';
@@ -11,7 +12,7 @@ import { shopifyBoneManBuild } from './tools/shopify-boneman-build.mjs';
 export default defineConfig({
   base: './',
   cacheDir: '.motion-playtest-cache',
-  plugins: [ktxFormatPreferences(), toolDirectory(), releaseBuild(), localJakAudio(), shopifyBoneManBuild()],
+  plugins: [individualFontAssets(), ktxFormatPreferences(), toolDirectory(), releaseBuild(), localJakAudio(), shopifyBoneManBuild()],
   build: {
     target: 'es2022',
     rollupOptions: {

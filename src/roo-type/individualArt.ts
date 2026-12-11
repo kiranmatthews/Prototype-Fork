@@ -1,0 +1,113 @@
+import metrics from './individual-metrics.json';
+import { displayAtlasCap, type RooAtlasCap } from './resolution';
+
+export type IndividualRecord = [string, number, number, number, number, number, number, string];
+export const individualRecords = Object.entries(metrics.glyphs) as Array<[string, IndividualRecord]>;
+export const individualCap = metrics.cap;
+
+export async function individualArtDirectory(fonts: URL, fetcher: typeof fetch = fetch): Promise<URL> {
+  const descriptor = new URL('roo-locales/individual-source.json', fonts);
+  const response = await fetcher(descriptor);
+  if (!response.ok) throw Error('Individual font source unavailable');
+  const { base } = await response.json() as {base: string};
+  return new URL(base, descriptor);
+}
+
+interface Painting { image: HTMLImageElement; cap: RooAtlasCap; used: number }
+const paintings = new Map<number, Painting>();
+const directories = new Map<string, Promise<URL>>();
+const requests = new Map<string, Promise<boolean>>();
+const failures = new Map<number, string>();
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryDelay = 3000;
+
+function scheduleRetry() {
+  if (retryTimer === undefined && failures.size && navigator.onLine) retryTimer = setTimeout(retryPaintings, retryDelay);
+}
+
+async function retryPaintings() {
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  if (!navigator.onLine || !failures.size) return;
+  const retry = [...failures];
+  failures.clear();
+  retryDelay = Math.min(60000, retryDelay * 2);
+  const loaded = await Promise.all(retry.map(([index, base]) => loadIndividual(index, base)));
+  if (loaded.some(Boolean)) window.dispatchEvent(new Event('roo-locale-recovered'));
+  if (!failures.size) retryDelay = 3000;
+  scheduleRetry();
+}
+
+function directoryFor(base: string) {
+  const fonts = new URL('fonts/', new URL(base, document.baseURI));
+  let directory = directories.get(fonts.href);
+  if (!directory) {
+    directory = individualArtDirectory(fonts).catch(error => { directories.delete(fonts.href); throw error; });
+    directories.set(fonts.href, directory);
+  }
+  return directory;
+}
+
+export function individualReady(index: number): boolean {
+  const art = paintings.get(index);
+  if (!art || art.cap < displayAtlasCap()) return false;
+  art.used = performance.now();
+  return true;
+}
+
+function releaseIdlePaintings() {
+  let bytes = 0;
+  for (const {image} of paintings.values()) bytes += image.naturalWidth * image.naturalHeight * 4;
+  if (bytes <= 96*1024*1024) return;
+  const cutoff = performance.now() - 10000;
+  for (const [id, item] of [...paintings].sort((a, b) => a[1].used - b[1].used)) {
+    if (item.used >= cutoff || bytes <= 96*1024*1024) break;
+    paintings.delete(id);
+    bytes -= item.image.naturalWidth * item.image.naturalHeight * 4;
+  }
+}
+
+export function loadIndividual(index: number, base: string): Promise<boolean> {
+  if (individualReady(index)) return Promise.resolve(true);
+  const cap = displayAtlasCap(), key = index + '/' + cap;
+  const pending = requests.get(key);
+  if (pending) return pending;
+  if (failures.has(index)) return Promise.resolve(false);
+  const request = (async () => {
+    try {
+      const name = individualRecords[index][1][0];
+      const url = new URL(cap === individualCap ? name : name.replace('.webp', '-cap' + cap + '.webp'), await directoryFor(base));
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.decoding = 'async';
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(Error('Individual font image unavailable'));
+        image.src = url.href;
+      });
+      try { await image.decode?.(); } catch { /* A completed load still has drawable pixels on Safari. */ }
+      if (!image.naturalWidth || image.naturalWidth % 3 || image.naturalHeight % 2) throw Error('Incomplete painted font strip');
+      if ((paintings.get(index)?.cap ?? 0) <= cap) paintings.set(index, { image, cap, used: performance.now() });
+      failures.delete(index);
+      releaseIdlePaintings();
+      return true;
+    } catch {
+      failures.set(index, base);
+      scheduleRetry();
+      return false;
+    } finally { requests.delete(key); }
+  })();
+  requests.set(key, request);
+  return request;
+}
+
+if (typeof window !== 'undefined') window.addEventListener('online', retryPaintings);
+
+export function individualFrame(index: number, palette: 'counter' | 'bonus', frame: number) {
+  const painting = paintings.get(index)!;
+  painting.used = performance.now();
+  const image = painting.image, strideX = image.naturalWidth / 3, strideY = image.naturalHeight / 2;
+  const gutter = metrics.gutter;
+  return { image, x: frame*strideX+gutter, y:(palette === 'bonus' ? strideY : 0)+gutter,
+    width: strideX-2*gutter, height: strideY-2*gutter };
+}

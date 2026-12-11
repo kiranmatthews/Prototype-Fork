@@ -15,6 +15,8 @@ Pause, Options and results are dedicated menu screens.
 
 The language selector applies to production game UI and subtitles. Debug menus, editor and tuner panels, comparison tools, browser startup and recovery, and developer actions embedded in player menus always use English. Use authored English level names in debug selectors.
 
+Paint each new Boneman glyph individually with ImageGen at the original master resolution of 1,254 × 1,254 or larger. For accented capitals, match the existing Roman parent. For Japanese and Simplified Chinese, use the appropriate Black-weight regional outline, give exposed terminals a slight point and let long exterior strokes bow. Keep dots, counters, hooks and radical placement legible at menu size. Art direction, the six painted states and console export are documented with the [individual glyph masters](../art/roo-locale-font/individual/README.md).
+
 Menu and HUD messages live in `src/i18n/messages/`. Use a named placeholder for changing values and keep input tokens such as `{jump}` in the translation. A timed subtitle stores its English text, optional translations and a single pair of timecodes in the dialogue or sequence asset. All languages use the same voice track.
 
 Loops are riding geometry. Players can finish a course with zero completed

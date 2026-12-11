@@ -35,6 +35,17 @@ try {
     }
   }
   assert.deepEqual(make('E\u0301', 'fr'), make('É', 'fr'));
+  const painted = (await json('src/roo-type/individual-metrics.json')).glyphs;
+  for (const [key, entry] of Object.entries(painted)) {
+    const [region, char] = key.split('/');
+    const drawn = make(char, region === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph;
+    assert.equal(drawn.capPixels, 512, key);
+    assert.equal(drawn.width, entry[1], key);
+    const other = region === 'sc' ? 'jp' : 'sc';
+    if (region !== 'common' && !metrics.glyphs[other + '/' + char]) {
+      assert.equal(make(char, other === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph, drawn, 'language picker ' + key);
+    }
+  }
   assert.ok(make('日　語','ja').width > make('日語','ja').width + 1);
   assert.ok(make('«\u202fÉ\u202f»','fr').width < make('« É »','fr').width);
   for (const text of ['ÑÇŒÆÄẞÃÕ', '¿¡«»…—×', '한국어', '日本語', '简体中文']) assert.ok(make(text, 'en'), text);

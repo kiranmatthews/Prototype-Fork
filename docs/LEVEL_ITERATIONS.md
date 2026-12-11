@@ -17840,3 +17840,7 @@ Prompt to playable was approximately 12 minutes. At native resolution, Chrome sw
   - Warehouse / Five Lines keeps its on-foot start. The Waterpark Cup still has its unseen "Competition service exit" gate.
   - **The Shopify page's clamber case, unchanged.** It still expects `player.box-clamber` on the boxes the page's own commit `4fe4d6e8` made steps inside the run cycle (up to 0.92 m), and its 0.46 m pink box is not climbed; both read the same on the published page. Neither was changed here.
   - **Hosting headroom.** After `main`'s localization, 441,649 bytes are left under the 1,000,000,000-byte limit that `check:release` enforces.
+
+## 2026-12-12 — Individual Boneman glyph masters
+
+The first playable replacement for the earlier sheet artwork took about 42 minutes from the one-character-at-a-time brief. Each glyph has six full-resolution ImageGen paintings for the gold and bonus palettes and the three light positions. The runtime displays the actual painted frames at 128, 256 or 512 pixels per cap height. The portable Font Studio export includes their full-size pixels and spacing. The first playable group includes É, か and 简. Further characters are reviewed against their individual regional outlines as they are drawn.

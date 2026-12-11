@@ -133,14 +133,8 @@ async function main(){
    if(button.disabled)return;
    button.disabled=true;button.textContent='Preparing font archive…';
    try{
-     let archive:Blob;
-     if(import.meta.env.DEV){
-       const response=await fetch(`${import.meta.env.BASE_URL}fonts/roo-image-font-v${version}.zip`);
-       if(!response.ok)throw Error('Font download failed');archive=await response.blob();
-     }else{
-       const {buildRooFontArchive}=await import('./archive');
-       archive=await buildRooFontArchive(new URL(`${import.meta.env.BASE_URL}fonts/`,location.href),version);
-     }
+     const {buildRooFontArchive}=await import('./archive');
+     const archive=await buildRooFontArchive(new URL(`${import.meta.env.BASE_URL}fonts/`,location.href),version);
      download(`roo-image-font-v${version}.zip`,archive);input('report').textContent=fontReport;
    }catch{input('report').textContent='Could not prepare the font archive. Please try again.';}
    finally{button.disabled=false;button.textContent=label;}

@@ -25,6 +25,11 @@ try{
  const metrics=await page.evaluate(()=>window.rooTypeLab.metrics());report.version=metrics.version;
  const original=await readFile(new URL(`../public/fonts/roo-image-font-v${metrics.version}.zip`,import.meta.url));
  const expected=unzipSync(original),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const individualMetadata=await readFile(new URL('../public/fonts/roo-locales/individual.json',import.meta.url));
+ expected['roo-locales/individual.json']=individualMetadata;
+ for(const [file] of Object.values(JSON.parse(individualMetadata).glyphs))
+  expected['roo-locales/'+file]=await readFile(new URL('../art/roo-locale-font/runtime/'+file,import.meta.url));
+
  await page.evaluate(()=>{window.__fontCanvasBefore=document.querySelector('canvas').toDataURL();});
  const label=await page.locator('#atlas').textContent();
  const download=async name=>{

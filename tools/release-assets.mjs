@@ -161,16 +161,8 @@ export async function pruneRetiredFontAssets({root,outDir,fontVersions}){
 
 /** The current ZIP is an authoring source, not another hosted copy of each
  * atlas. Preserve its exact members in a small on-demand export manifest. */
-export async function prepareFontArchives({root,outDir,fontVersions}){
+export async function fontArchiveEntries(directory, archive) {
  const {unzipSync}=await import('three/examples/jsm/libs/fflate.module.js');
- retiredFontAsset('',fontVersions);
- const source=await realpath(path.join(root,'public')),output=await realpath(outDir);
- if(source===output||source.startsWith(output+path.sep)||output.startsWith(source+path.sep))throw Error('Release output overlaps source assets');
- const directory=path.join(output,'fonts');
- if(!(await lstat(directory)).isDirectory()||(await lstat(directory)).isSymbolicLink())throw Error('Release fonts must be a real output directory');
- const archives=[];
- for(const version of new Set(Object.values(fontVersions))){
-  const name=`roo-image-font-v${version}`,archive=await readFile(path.join(source,'fonts',name+'.zip'));
   const members=unzipSync(archive),entries=[];
   for(const [name,data] of Object.entries(members)){
    if(!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name))throw Error('Unexpected font archive path: '+name);
@@ -186,6 +178,30 @@ export async function prepareFontArchives({root,outDir,fontVersions}){
    }
    entries.push(entry);
   }
+  const name = 'roo-locales/individual.json';
+  let bytes;
+  try { bytes = await readFile(path.join(directory, name)); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (bytes) {
+    if (!Object.hasOwn(members, name)) entries.push({name, file:name, bytes:bytes.length, sha256:createHash('sha256').update(bytes).digest('hex')});
+    for (const [file,,,,,,size,sha256] of Object.values(JSON.parse(bytes).glyphs)) {
+      if (!/^painted-(?:common|sc|jp)-u[0-9a-f]{4,6}-[0-9a-f]{12}\.webp$/.test(file)) throw Error('Invalid individual font member');
+      entries.push({name:'roo-locales/'+file, painted:file, bytes:size, sha256});
+    }
+  }
+  return entries;
+}
+
+export async function prepareFontArchives({root,outDir,fontVersions}){
+ retiredFontAsset('',fontVersions);
+ const source=await realpath(path.join(root,'public')),output=await realpath(outDir);
+ if(source===output||source.startsWith(output+path.sep)||output.startsWith(source+path.sep))throw Error('Release output overlaps source assets');
+ const directory=path.join(output,'fonts');
+ if(!(await lstat(directory)).isDirectory()||(await lstat(directory)).isSymbolicLink())throw Error('Release fonts must be a real output directory');
+ const archives=[];
+ for(const version of new Set(Object.values(fontVersions))){
+  const name=`roo-image-font-v${version}`,archive=await readFile(path.join(source,'fonts',name+'.zip'));
+  const entries=await fontArchiveEntries(directory,archive);
   const manifest=JSON.stringify({v:1,version,entries},null,2)+'\n';
   await writeFile(path.join(directory,name+'.manifest.json'),manifest);
   await rm(path.join(directory,name+'.zip'),{force:true});

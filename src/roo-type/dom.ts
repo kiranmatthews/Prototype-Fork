@@ -69,9 +69,9 @@ export async function createBakedRooText(host:HTMLElement,options:RooTextOptions
       const g=entry.glyph;
       const rect=rooAtlasGlyphRect(metrics,entry);
       for(const [i,frame]of frames.entries()){
-        const src=g.page===undefined?{href:rooAtlasUrl(palette,i),x:g.x,y:g.y,width:metrics.width,height:metrics.height}:localeGlyphSvg(g,palette,i);
+        const src=g.page===undefined?{href:rooAtlasUrl(palette,i),x:g.x,y:g.y,width:metrics.width,height:metrics.height,cropWidth:g.width,cropHeight:g.height}:localeGlyphSvg(g,palette,i);
         const glyph=node('svg',{x:rect.x,y:rect.y,width:rect.width,height:rect.height,
-          viewBox:`${src.x} ${src.y} ${g.width} ${g.height}`,overflow:'hidden',preserveAspectRatio:'none'});
+          viewBox:`${src.x} ${src.y} ${src.cropWidth} ${src.cropHeight}`,overflow:'hidden',preserveAspectRatio:'none'});
         glyph.append(node('image',{href:src.href,width:src.width,height:src.height}));
         frame.append(glyph);
       }

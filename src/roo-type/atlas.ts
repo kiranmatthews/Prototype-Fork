@@ -125,7 +125,7 @@ function drawGlyph(ctx: CanvasRenderingContext2D, glyph: RooAtlasGlyph, palette:
   x: number, y: number, width: number, height: number) {
   if (glyph.page !== undefined) {
     const source = localeGlyphImage(glyph, palette, frame);
-    ctx.drawImage(source.image, source.x, source.y, glyph.width, glyph.height, x, y, width, height);
+    ctx.drawImage(source.image, source.x, source.y, source.width, source.height, x, y, width, height);
     return;
   }
   const image = images[palette][frame], metrics = ROO_ATLAS_METRICS[palette];

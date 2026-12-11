@@ -1,5 +1,6 @@
 import type { RooAtlasGlyph } from './bake';
-import { localePages } from './localeGlyphs';
+import { individualFrame, individualReady, loadIndividual } from './individualArt';
+import { localePages, individualIndex } from './localeGlyphs';
 import { goldToBonusUncompressed } from './bonusGrade';
 
 type Palette = 'counter' | 'bonus';
@@ -25,8 +26,10 @@ function decoded(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export const localePageReady = (index: number) => pages.has(index);
+export const localePageReady = (index: number) => individualIndex(index) >= 0 ? individualReady(individualIndex(index)) : pages.has(index);
 export function loadLocalePage(index: number, base: string): Promise<boolean> {
+  const native = individualIndex(index);
+  if (native >= 0) return loadIndividual(native, base);
   let request = pending.get(index);
   if (!request) {
     roots.set(index, base);
@@ -84,13 +87,20 @@ function tileFor(g: RooAtlasGlyph, palette: Palette, frame: number): Tile {
 }
 
 export function localeGlyphImage(g: RooAtlasGlyph, palette: Palette, frame: number) {
+  const native = individualIndex(g.page!);
+  if (native >= 0) return individualFrame(native, palette, frame);
   // Chrome uses a different downsampling kernel for a large decoded image and a small canvas.
   // Rasterize all three states from the same sized tile so a glint cannot move a stroke edge.
-  return { image: tileFor(g, palette, frame).canvas, x: 0, y: 0 };
+  return { image: tileFor(g, palette, frame).canvas, x: 0, y: 0, width: g.width, height: g.height };
 }
 
 export function localeGlyphSvg(g: RooAtlasGlyph, palette: Palette, frame: number) {
+  const native = individualIndex(g.page!);
+  if (native >= 0) {
+    const {image,x,y,width,height} = individualFrame(native, palette, frame);
+    return {href:image.src, x, y, width:image.naturalWidth, height:image.naturalHeight, cropWidth:width, cropHeight:height};
+  }
   const tile = tileFor(g, palette, frame);
   tile.href ??= tile.canvas.toDataURL();
-  return { href: tile.href, x: 0, y: 0, width: g.width, height: g.height };
+  return { href: tile.href, x: 0, y: 0, width: g.width, height: g.height, cropWidth:g.width, cropHeight:g.height };
 }
