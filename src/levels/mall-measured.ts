@@ -284,8 +284,7 @@ for(const p of lane)add({t:'camnode',p:mallPoint(...p),radius:3,grp:62,nm:'Mall 
 add({t:'camnode',p:mallPoint(4300,-1380,5800),s:[30,20,90],yaw:0,radius:3,cameraView:true,
  cameraPosition:[0,.4,7],cameraTarget:[0,0,0],cameraFollowDistance:7,cameraFollowTargetHeight:1.5,cameraFov:49,
  grp:62,nm:'Crossrail arcade camera'});
-const finish=mallPoint(15750,-2324.921875,5780);finish[1]=mallSupport(finish[0],finish[2],finish[1]+1);
-add({t:'gate',p:finish,yaw:0,grp:62,nm:'Mall parking finish'});
+// (a park: no gate or pad to leave by)
 add({t:'pit',p:[100,-10,-700],s:[550,1,1700],invisible:true,grp:62,nm:'Below-mall recovery'});
 const spawn=mallPoint(-14573.5751953125,1120.4754638671875,532.1126708984375);spawn[1]=mallSupport(spawn[0],spawn[2],spawn[1]+.1)+.12;
 for(const c of C)if(c.t==='mesh')c.invisible=true;

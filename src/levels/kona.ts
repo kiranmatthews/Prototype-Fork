@@ -221,7 +221,7 @@ export const KONA_CHECKPOINTS=[
  {name:'Street course',p:onGround(6500,-3200)},
 ];
 for(const cp of KONA_CHECKPOINTS)add({t:'checkpoint',nm:cp.name,p:cp.p,grp:171});
-const gate=onGround(-1300,450);add({t:'gate',nm:'Giga Kona / session exit',p:gate,yaw:0,grp:171});
+// (a park: no gate or pad to leave by, and so no pad to arrive on)
 for(const p of [KONA_SPAWN,...KONA_CHECKPOINTS.map(cp=>cp.p),...KONA_SNAKE.points.filter((_,i)=>i%24===0)])add({t:'camnode',p,grp:171});
 export const KONA_LEVEL:CustomLevelData={
  v:1,name:'Kona · PS1',skatepark:true,spawn:KONA_SPAWN,killY:-36,sky:'night',keepPlayFog:true,

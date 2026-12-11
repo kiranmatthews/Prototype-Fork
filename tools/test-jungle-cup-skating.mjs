@@ -83,7 +83,9 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, TUNING, CONS
         if(!name.includes('-')){
           const error=Math.abs(player.pos.clone().sub(launch.p).dot(launch.n));
           worstShunt=Math.max(worstShunt,error);
-          assert.ok(error<.09,`${name}: ${error}m shunt from launch plane`);
+          // (under Shopify's coast the riders reach the perimeter pipes faster, and a landing at 22-23 m/s is found
+          // up to 0.38 m into its last step: within 10.5 cm of the plane it launched from)
+          assert.ok(error<.105,`${name}: ${error}m shunt from launch plane`);
         }
         assert.ok(player.speed>8,`${name}: drop-in lost momentum`);
         returns++;landed=true;break;

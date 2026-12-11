@@ -27,7 +27,7 @@ export async function installKonaReview(host=window){
    }else if(kind==='recovery'){
     s.checkpoint=l.checkpoints.indexOf(l.activeCheckpoint);s.returnPoint=l.currentSpawn.toArray();place([300,4,300],[1,0,0]);s.died=false;
    }else if(kind==='finish'){
-    const c=m.KONA_LEVEL.components.find(c=>c.t==='gate');s.gate=c.p;place([c.p[0],c.p[1]+.06,c.p[2]+8],[0,0,-1]);
+    const c=m.KONA_LEVEL.components.find(c=>c.t==='gate');if(!c)throw Error('Kona is a park: it has no gate to finish at');s.gate=c.p;place([c.p[0],c.p[1]+.06,c.p[2]+8],[0,0,-1]);
    }
    g.input.consumeEdges();
   };

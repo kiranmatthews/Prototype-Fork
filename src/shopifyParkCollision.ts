@@ -133,8 +133,10 @@ const PROBE_FACING = .5;
 /** ...and reads the centre only where it is the support itself, this near (park metres). */
 const PROBE_NEAR = .05;
 const CREASE = Math.cos(THREE.MathUtils.degToRad(50));
-/** The archive hands its own rider back to dry ground once he has sunk this far into its sea (park metres). */
-const SEA_DEPTH = .7;
+/** The park's sea is swum this deep below its surface (metres), as the main game's own water is... */
+const SEA_SWIM_DEPTH = 8;
+/** ...and runs on this far past the sheet the archive draws, so no swimmer ever swims off its edge (metres). */
+const SEA_SWIM_MARGIN = 1000;
 
 /** Every corner of a trimesh collider that meets at one place, with its face's normal and weight. */
 interface Facets { group: Uint32Array; normals: Float32Array[]; }
@@ -332,18 +334,6 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     if (!owner.moving) for (const path of paths) generated.add(path);
     ownTransition(mesh, lines);
   }
-  // The sea, as the level engine knows one: an unseen floor at the depth the archive gives up on a rider, out of
-  // bounds, so the level hands him back to the last safe ground he rode (and the seabed below is never reached).
-  for (const sheet of header.water ?? []) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sheet.maxX - sheet.minX, sheet.maxZ - sheet.minZ).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial());
-    mesh.name = 'Shopify sea';
-    mesh.userData = {authoredGround: true, solidSides: false, vert: false, edgeGrinding: false, outOfBounds: true};
-    mesh.position.set((sheet.minX + sheet.maxX) / 2, sheet.y - SEA_DEPTH, (sheet.minZ + sheet.maxZ) / 2);
-    mesh.updateMatrixWorld(true);
-    entries.push({mesh, moving: false, parts: [mesh], ramp: false, facets: null});
-    level.hasOutOfBoundsSurfaces = true;
-  }
   // Everything above measured the park in its own metres.
   // What the level itself stands in the park (the pad he leaves by) is ground like the park's own.
   const own = [...level.groundMeshes];
@@ -369,6 +359,18 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
   const marker = header.marker;
   const sheets = water.map(sheet => ({y: sheet.y * PARK_SCALE, box: new THREE.Box2(
     new THREE.Vector2(sheet.minX * PARK_SCALE, sheet.minZ * PARK_SCALE), new THREE.Vector2(sheet.maxX * PARK_SCALE, sheet.maxZ * PARK_SCALE))}));
+  // The sea is swum, as the main game's water is (the archive handed its rider back to dry ground instead): he
+  // falls in, swims, and walks out up the beach. Its surface is an unseen sheet; the park's picture draws the sea.
+  for (const sheet of sheets) {
+    const size = new THREE.Vector2(), centre = new THREE.Vector2();
+    sheet.box.getSize(size); sheet.box.getCenter(centre);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size.x + 2 * SEA_SWIM_MARGIN, size.y + 2 * SEA_SWIM_MARGIN).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({visible: false}));
+    mesh.name = 'Shopify sea';
+    mesh.position.set(centre.x, sheet.y, centre.y);
+    level.addSwimmingWater(mesh, SEA_SWIM_DEPTH);
+    solids.push(mesh);
+  }
   return {solids, copings: copingSources, sea, water: sheets,
     spawn: marker ? riderPoint({x: marker.foot[0], y: marker.foot[1], z: marker.foot[2]}) : null,
     heading: marker ? worldPoint({x: marker.forward[0], y: marker.forward[1], z: marker.forward[2]}).setY(0).normalize() : null,

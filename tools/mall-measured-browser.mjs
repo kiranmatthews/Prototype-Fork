@@ -18,6 +18,8 @@ try{
  if(inspect){assert.equal(errors.length,0);returnEarly();}else{
  await page.evaluate(async()=>{
   const {source,createMeasuredMallPilot,Vector3,Raycaster,Box3}=await import('/mall-measured-fixture.js'),g=window.__game,p=g.player,l=g.getLevel(),pilot=createMeasuredMallPilot(source);
+  // The Mall is a park: no gate ends it. The route ends in the parking lot where its finish gate once stood.
+  const parking=source.mallPoint(15750,-2324.921875,5780);
   // Auto-kick can travel while the browser loads and captures the first view.
   // Start the input-only route at the same fresh supported spawn as native.
   p.respawn(l,true,false);
@@ -27,7 +29,7 @@ try{
   const update=g.input.update.bind(g.input),step=p.step.bind(p),render=g.renderer.render.bind(g.renderer);let sample={};const ray=new Raycaster(),a=new Vector3(),d=new Vector3(),scenery=[],headBox=new Box3(),headCenter=new Vector3(),up=new Vector3(0,1,0);
   l.root.traverse(o=>{if(o.isMesh&&o.visible&&!o.userData.editorGhost)scenery.push(o);});
   g.input.pollGamepad=()=>{const x=sample.moveX||0,y=sample.moveY||0,n=Math.hypot(x,y),v=n?.22+.78*Math.min(1,n):0,held={0:!!sample.jumpHeld,1:!!sample.grabHeld,2:!!sample.spinHeld,3:!!sample.grindHeld};return{id:'Measured Mall test controller',index:0,connected:true,mapping:'standard',axes:n?[x/n*v,-y/n*v,0,0]:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:!!held[i],touched:!!held[i],value:held[i]?1:0}))};};
-  p.step=(dt,input,level)=>{if(r.done)return;try{sample=pilot.sample(p,l);update();step(dt,input,level);pilot.observe(p,l);r.frames++;r.state=p.state;r.source=source.mallSourcePoint(...p.pos.toArray());r.stage=pilot.stage;if(r.frames%15===0)r.samples.push({frame:r.frames,source:r.source,state:p.state,speed:p.speed,ground:p.groundHit?.name});if(p.state==='finished')r.done=true;}catch(e){r.error=String(e);r.done=true;}if(r.done){r.tuningUnchanged=r.tuning===JSON.stringify(g.TUNING);r.wallSeconds=(performance.now()-r.startedAt)/1000;}};
+  p.step=(dt,input,level)=>{if(r.done)return;try{sample=pilot.sample(p,l);update();step(dt,input,level);pilot.observe(p,l);r.frames++;r.state=p.state;r.source=source.mallSourcePoint(...p.pos.toArray());r.stage=pilot.stage;if(r.frames%15===0)r.samples.push({frame:r.frames,source:r.source,state:p.state,speed:p.speed,ground:p.groundHit?.name});if(p.state==='finished'||Math.hypot(p.pos.x-parking[0],p.pos.z-parking[2])<7){r.reached=true;r.done=true;}}catch(e){r.error=String(e);r.done=true;}if(r.done){r.tuningUnchanged=r.tuning===JSON.stringify(g.TUNING);r.wallSeconds=(performance.now()-r.startedAt)/1000;}};
   g.renderer.render=(scene,camera)=>{render(scene,camera);if(scene!==g.scene||r.done)return;a.copy(p.renderPosition);a.y+=1.25;d.subVectors(camera.position,a);ray.set(a,d.clone().normalize());ray.near=.15;ray.far=d.length()-.2;const h=ray.intersectObjects(scenery,false).find(h=>h.object.visible&&h.distance>.15);if(h)r.obstructions.push({frame:r.frames,source:r.source,name:h.object.name,distance:h.distance});
    if(r.source?.[0]>3500&&r.source[0]<4400&&p.grounded&&r.frames%3===0){
     headBox.setFromObject(p.riderG.getObjectByName('head-presentation')??p.headM);headBox.getCenter(headCenter);a.set(headCenter.x,p.renderPosition.y+.5,headCenter.z);ray.set(a,up);ray.near=0;ray.far=12;
@@ -42,7 +44,7 @@ try{
   await page.screenshot({path:`${out}/${full?'full':'lite'}-${name}.png`});
  }
  await page.waitForFunction(()=>window.mallMeasuredReview?.done,null,{timeout:180000});
- const result=await page.evaluate(()=>window.mallMeasuredReview);await page.screenshot({path:`${out}/${full?'full':'lite'}-end.png`});await writeFile(`${out}/${full?'full':'lite'}-browser.json`,JSON.stringify({...result,errors},null,2));console.log(JSON.stringify({...result,samples:undefined,obstructions:result.obstructions.length,errors}));assert.equal(result.error,null);assert.equal(result.state,'finished');assert.equal(errors.length,0);
+ const result=await page.evaluate(()=>window.mallMeasuredReview);await page.screenshot({path:`${out}/${full?'full':'lite'}-end.png`});await writeFile(`${out}/${full?'full':'lite'}-browser.json`,JSON.stringify({...result,errors},null,2));console.log(JSON.stringify({...result,samples:undefined,obstructions:result.obstructions.length,errors}));assert.equal(result.error,null);assert.equal(result.reached,true);assert.equal(errors.length,0);
  }
 }catch(error){
  await page.screenshot({path:`${out}/${full?'full':'lite'}-failure.png`}).catch(()=>{});

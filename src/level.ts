@@ -10306,6 +10306,13 @@ export class Level {
   private lanePts: { x: number; y: number; z: number }[] = [];
   get hasAuthoredOcean(): boolean { return this.capturedOceanSpec !== null; }
   get hasSwimmableWater(): boolean { return !!this.capturedOceanSpec?.swimBounds||this.swimmingPools.length>0; }
+  /** Water swum like an authored pool, added after the level is built (a Shopify park's sea). Its surface is the
+   * mesh, and `depth` how far below that the swimming reaches; the mesh stays the caller's to dispose. */
+  addSwimmingWater(mesh: THREE.Mesh, depth: number): void {
+    mesh.updateMatrixWorld(true);
+    mesh.geometry.computeBoundingBox();
+    this.swimmingPools.push({mesh, bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld), depth});
+  }
   get swimmingWater(): Pick<CoastWater,'heightAt'>|null {return this.swimmingPools.length?this.poolWater:this.water;}
 
   /** Explicit water triangles own their footprint and depth; oceans retain their bounds. */

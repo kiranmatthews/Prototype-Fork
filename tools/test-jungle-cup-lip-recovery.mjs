@@ -30,8 +30,8 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
       assert.ok(player.axisF.lengthSq()>.99,`${label}: the bail erased the travel heading`);
       assert.equal(player.totalDeaths,0,`${label}: recovery fell out of the park`);
       if(!player.isBailing){
-        assert.equal(player.freeSkate,true,`${label}: recovered without the board`);
-        assert.equal(player.boardSnapT,0);assert.equal(player.looseBoard,null);
+        // (he gets up on foot, as on the Shopify page, his board where it fell: X with the stick mounts it again)
+        assert.equal(player.freeSkate,false,`${label}: the board was handed back`);
         assert.equal(player.grounded,true,`${label}: finished recovery without support`);
         assert.equal(player.points,1234,'recovery erased banked points');
         assert.equal(wipeouts,1,'recovery created a second bail');
@@ -81,5 +81,5 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
     if(player.grounded&&player.rideNormal.y<.05||player.vertAir){reached=true;break;}
   }
   assert.ok(reached);recover('actual upper vert');
-  console.log(`PASS Jungle Cup bail recovery: ${cases} deck/corner/seam/air/transition cases, no input, no heading loss/death or repeated bail; automatic remount. Longest recovery ${worstRecovery.toFixed(2)}s.`);
+  console.log(`PASS Jungle Cup bail recovery: ${cases} deck/corner/seam/air/transition cases, no input, no heading loss/death or repeated bail; he gets up on foot. Longest recovery ${worstRecovery.toFixed(2)}s.`);
 });

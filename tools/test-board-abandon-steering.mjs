@@ -86,9 +86,9 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
         'pullback must shorten the net forward jump from the recorded approach speed');
     }
     {
-      // A park lets him abandon ship as any course does. A judged competition
-      // run keeps him on the board, and so does a take recorded before parks
-      // let him off it: the same second release is an ordinary skate input there.
+      // A park lets him abandon ship as any course does, and so does a judged
+      // competition run. A take recorded before parks let him off it keeps him on
+      // the board: the same second release is an ordinary skate input there.
       const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
       const secondRelease = (competition, legacy) => {
         setLegacyBoardRulesReplay(legacy);
@@ -109,8 +109,9 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
         } finally { setLegacyBoardRulesReplay(false); p.competitionMode = false; }
       };
       assert.equal(secondRelease(false, false), false, 'a park did not let the rider abandon ship');
-      assert.equal(secondRelease(true, false), true, 'a competition run keeps the rider on the board through a second release');
+      assert.equal(secondRelease(true, false), false, 'a judged competition run lets the rider abandon ship too');
       assert.equal(secondRelease(false, true), true, 'an older take keeps the rider on the board through a second release');
+      assert.equal(secondRelease(true, true), true, 'and so does an older take of a competition run');
     }
     level.skatepark = false;
     run(100);const heading=p.axisF.clone();TUNING.boardAbandonSteering=0;

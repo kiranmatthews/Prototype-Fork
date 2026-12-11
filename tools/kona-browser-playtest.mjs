@@ -20,7 +20,7 @@ try{
  await page.keyboard.press('KeyK');await page.waitForFunction(()=>{const g=window.__game,l=g.getLevel();return g.player.pos.distanceTo(l.checkpoints[3].spawnPos)<1;});
  await page.keyboard.press('KeyL');await page.waitForFunction(()=>{const g=window.__game,l=g.getLevel();return g.player.pos.distanceTo(l.checkpoints[4].spawnPos)<1;});await page.keyboard.press('KeyM');
  await page.evaluate(async()=>{const {installKonaReview}=await import("/tools/kona-review-controller.mjs");await installKonaReview();});
- for(const kind of (process.env.KONA_CASES||'snake,vert,transfer,jump,rail,recovery,finish').split(',')){
+ for(const kind of (process.env.KONA_CASES||'snake,vert,transfer,jump,rail,recovery').split(',')){
   await page.evaluate(kind=>window.startKonaReview(kind),kind);
   await page.waitForFunction(()=>window.konaReview.done,null,{timeout:120000});
   await page.screenshot({path:`${output}/${process.env.KONA_FULL?'full':'lite'}-${kind}.png`});

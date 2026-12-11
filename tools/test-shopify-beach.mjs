@@ -4,8 +4,8 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // The beach park of the archived Shopify skate build, as a level of the main game: its ground, rails and
 // copings arrive from the packed file after the level is built, he starts stood on his board on the receipt
-// above the plaza facing the park, as every park starts him, the sea hands him back to the last ground he
-// stood on, and it is a park like any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
+// above the plaza facing the park, as every park starts him, its sea is swum and he walks out of it up the
+// beach, and it is a park like any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
 // fails to load, and is not needed.)
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
@@ -47,7 +47,8 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Leve
     assert.equal(level.boardRules, true, 'the Shopify park\'s board rules hold in it');
     assert.equal(level.parkCamera, true, 'it is seen from the park camera');
     assert.equal(level.mountedStart, true, 'he starts on the board, as every park starts him');
-    assert.equal(level.hasOutOfBoundsSurfaces, true, 'its sea is out of bounds');
+    assert.equal(level.hasOutOfBoundsSurfaces, false, 'nothing in it is out of bounds');
+    assert.equal(level.hasSwimmableWater, true, 'its sea is swum');
     assert.ok(level.rails.length >= 170, 'its rails are the level\'s rails');
     scene.updateMatrixWorld(true);
 
@@ -110,23 +111,27 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Leve
       `as on any level (huge drop ${TUNING.hugeDropDistance} m at ${TUNING.hugeDropImpact} m/s)`);
     if (bailed) step(900, {}, () => !p.isBailing && p.bailDownT <= 0);
 
-    // ---- The sea hands him back to the last ground he stood on, and takes no life.
-    put(SHOPIFY_BEACH_SPAWN[0], 51.5, SHOPIFY_BEACH_SPAWN[2]); p.freeSkate = false;
-    step(120);   // (long enough on safe ground for it to be the place he is returned to)
-    assert.ok(p.grounded && p.groundHit?.name === 'reciept');
-    const lives = p.lives, safe = p.pos.clone(), faced = p.visualYaw;
+    // ---- The sea is swum: ridden off into it, he swims back to the beach and walks out up it, and it takes no life.
+    const lives = p.lives;
     const sea = level.parkRideSources.sea(-60, 230);
     assert.ok(sea !== null && Math.abs(sea + 2.88) < .02, `the sea lies off the beach (${sea})`);
     assert.equal(level.parkRideSources.sea(-60, -230), null, 'and not behind the park');
-    put(-60, 4, 230);
+    assert.ok(Math.abs(level.swimmingSurfaceAt(-60, 230) - sea) < .02, 'its surface is the surface he swims');
+    put(20, 2, 200);
+    Object.assign(p, { freeSkate: true, airFromSkate: true, speed: 6, visualYaw: 0 });
+    p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0);
     hints.length = 0;
-    step(240, {}, () => hints.length > 0);
-    assert.deepEqual(hints, ['OUT OF BOUNDS'], 'the sea is out of bounds');
-    step(20);
-    assert.ok(p.grounded && p.pos.distanceTo(safe) < 3, `he is back on the last ground he stood on (${p.pos.toArray().map(v => v.toFixed(1))})`);
+    step(240, {}, () => p.state === 'swim');
+    assert.equal(p.state, 'swim', 'come down in the sea, he swims');
+    assert.equal(p.freeSkate, false, 'without his board');
+    // (the camera behind him: up on the stick swims the way he faces, back to the beach)
+    const swum = step(3600, { moveY: 1 }, () => p.state === 'ride' && p.grounded);
+    assert.ok(p.state === 'ride' && p.grounded && p.pos.z < 160 && p.pos.y > sea - 1.1,
+      `he swims back to the beach and walks out up it (${(swum * dt).toFixed(1)} s, at ${p.pos.toArray().map(v => v.toFixed(1))})`);
+    step(60, { moveY: 1 });
+    assert.ok(p.grounded && p.state === 'ride' && p.pos.y > sea, `on up the sand (${p.pos.y.toFixed(2)} m)`);
+    assert.deepEqual(hints, [], 'the sea is not out of bounds');
     assert.equal(p.lives, lives, 'and it cost him no life');
-    const turned = Math.atan2(Math.sin(p.visualYaw - faced), Math.cos(p.visualYaw - faced));
-    assert.ok(Math.abs(turned) < .3, `facing the way he faced there (${(faced * 180 / Math.PI).toFixed(0)} then, ${(p.visualYaw * 180 / Math.PI).toFixed(0)} now)`);
 
     // ---- A rail of the park is ground like any rail.
     const rail = level.rails.find(r => { const a = r.points[0], b = r.points[r.points.length - 1], span = a.distanceTo(b);
@@ -151,7 +156,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Leve
     step(30);
     assert.ok(!finished && p.state !== 'finished', 'standing in the plaza corner ends nothing');
     assert.ok(p.grounded && p.pos.y > 19 && p.pos.y < 22, `he stands on the plaza there (${p.pos.y.toFixed(2)} m)`);
-    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), sea return, rail grind, and no gate or pad.`);
+    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), a swim back to the beach, rail grind, and no gate or pad.`);
   } finally {
     globalThis.fetch = ownFetch; console.warn = ownWarn;
     level?.dispose();

@@ -4,8 +4,8 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 // Park hang time stays on curved vert. Swept copings lock the hang (closed
 // loops included, across their seam); authored park pools, which have no
 // coping polyline, re-seat the hang on their wall each step; a park coping
-// that runs out ends the glue, not the air. Abandon Ship is a course move:
-// parks and competitions keep the rider on the board.
+// that runs out ends the glue, not the air. Abandon Ship works everywhere,
+// judged competition runs included.
 await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  const {findLevel}=await server.ssrLoadModule('/src/level.ts');
  const {copingPlane}=await server.ssrLoadModule('/src/vertHangPlane.ts');
@@ -116,7 +116,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   l.dispose();
  }
 
- // Abandon Ship: a course move only.
+ // Abandon Ship.
  const ollieThenPress=(id)=>{
   const l=build(id),p=rider(l,id);p.respawn(l,true,true);
   place(p,l,p.pos.clone(),p.axisF.lengthSq()?p.axisF.clone():V(0,-1),9);
@@ -134,14 +134,13 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   assert.ok(result,`${id}: the ollie never left the ground`);
   return result;
  };
- for(const id of ['jungle-cup','waterpark-cup']){
+ // Abandon Ship works in a judged competition run as it does on any course.
+ for(const id of ['jungle-cup','waterpark-cup','flats']){
   const r=ollieThenPress(id);
-  assert.ok(r.mounted&&!r.loose&&r.type!=='Emergency Eject',`${id}: a second X in a park air must keep the board ${JSON.stringify(r)}`);
+  assert.ok(r.type==='Emergency Eject'&&!r.mounted&&r.loose,`${id}: a second X in the air abandons ship ${JSON.stringify(r)}`);
  }
- const course=ollieThenPress('flats');
- assert.ok(course.type==='Emergency Eject'&&!course.mounted&&course.loose,`courses keep Abandon Ship ${JSON.stringify(course)}`);
  {
-  // A competition vert air spends its third release without throwing the board.
+  // A competition vert air spends its third release abandoning ship, as a course's does.
   const l=build('waterpark-cup'),p=rider(l,'waterpark-cup'),hp=l.halfpipes[4];
   place(p,l,hp.worldPos(-(hp.flatHalf+hp.radius*Math.PI/3),-164,new THREE.Vector3()),V(-1,0),23);
   let launched=-1,result=null;
@@ -152,7 +151,7 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
    if(k===20)result={type:p.lastJumpType,mounted:p.freeSkate,loose:!!p.looseBoard,stage:p.vertBoardRelease.stage};
   }
   l.dispose();
-  assert.ok(result&&result.mounted&&!result.loose&&result.type!=='Board Abandon'&&result.stage===3,`park vert third release must keep the board ${JSON.stringify(result)}`);
+  assert.ok(result&&!result.mounted&&result.loose&&result.type==='Board Abandon'&&result.stage===3,`a competition vert air's third release abandons ship ${JSON.stringify(result)}`);
  }
- console.log('PASS Abandon Ship: parks and competitions keep the board (ollie and vert); courses still eject.');
+ console.log('PASS Abandon Ship: competitions eject as courses do (ollie and vert).');
 });
