@@ -1,3 +1,4 @@
+import { t, label as localize, getLanguage } from '../i18n';
 import { createInputGlyph, setPromptText } from '../inputPromptUI';
 import { inputPrompts } from '../inputPrompts';
 import { controllerDiagramMarkup } from '../controllerDiagram';
@@ -78,7 +79,7 @@ export class RaceHud {
     if(!s)return;
     if(this.line&&this.line!==s.line)this.key='';
     const diagramModel = s.phase === 'grid' && (s.vehicle || s.railTransfers !== undefined) ? inputPrompts.controllerModel : null;
-    const key=[s.title,s.phase,s.mode,s.timeTrialUnlocked,diagramModel,s.phase==='countdown'?Math.ceil(s.countdown):'',s.phase==='finished'?s.racers.map(r=>`${r.id}:${r.finish}`).join(','):''].join('|');
+    const key=[getLanguage(),s.title,s.phase,s.mode,s.timeTrialUnlocked,diagramModel,s.phase==='countdown'?Math.ceil(s.countdown):'',s.phase==='finished'?s.racers.map(r=>`${r.id}:${r.finish}`).join(','):''].join('|');
     if(key!==this.key){
       const focus=this.element.contains(document.activeElement);this.key=key;
       if(previous?.phase!==s.phase)this.selected=s.mode==='time-trial'?1:0;
@@ -86,19 +87,19 @@ export class RaceHud {
     }
     if(s.phase==='running'){
       const go=this.element.querySelector<HTMLElement>('[data-race-go]');if(go){go.hidden=s.runTime>=.8;go.style.display=s.runTime<.8?'block':'none';}
-      this.setText('[data-race-rank]',s.mode==='race'?`${s.rank} / 8`:'TIME TRIAL');
+      this.setText('[data-race-rank]',s.mode==='race'?`${s.rank} / 8`:t('TIME TRIAL'));
       this.setText('[data-race-clock]',time(s.elapsed));
       this.setText('[data-race-speed]',String(Math.round(s.speedKmh)));
-      this.setText('[data-race-boxes]',`${s.boxes} / ${s.totalBoxes} BOXES`);
-      this.setText('[data-race-status]',s.freeze>0?`FROZEN ${Math.ceil(s.freeze)}s`:s.recovering>0?(s.cart?.onFoot?'BACK ON YOUR FEET':s.vehicle?'BACK IN THE CART':'BACK ON BOARD'):s.star>0?`STAR ${Math.ceil(s.star)}`:s.shield>0?`SHIELD ${Math.ceil(s.shield)}`:'');
+      this.setText('[data-race-boxes]',t('{count} / {total} BOXES', { count: s.boxes, total: s.totalBoxes }));
+      this.setText('[data-race-status]',s.freeze>0?t('FROZEN {seconds}s', { seconds: Math.ceil(s.freeze) }):s.recovering>0?(s.cart?.onFoot?t('BACK ON YOUR FEET'):s.vehicle?t('BACK IN THE CART'):t('BACK ON BOARD')):s.star>0?t('STAR {seconds}', { seconds: Math.ceil(s.star) }):s.shield>0?t('SHIELD {seconds}', { seconds: Math.ceil(s.shield) }):'');
       if(s.cart){
         const c=s.cart;
         const bearing=c.bearing===null?0:Math.atan2(Math.sin(c.bearing),Math.cos(c.bearing));
         const direction=Math.abs(bearing)<.65?'AHEAD':Math.abs(bearing)>2.5?'BEHIND':bearing>0?'LEFT':'RIGHT';
         const action=this.element.querySelector<HTMLElement>('[data-cart-action]');
-        const label=`{grind} ${c.target}${c.onFoot&&c.distance!==null&&c.distance>5?` · ${c.distance}m ${direction}`:''}${!c.actionReady?' · WAIT':''}`;
+        const label=`{grind} ${localize(c.target)}${c.onFoot&&c.distance!==null&&c.distance>5?` · ${c.distance}m ${localize(direction)}`:''}${!c.actionReady?' · '+t('WAIT'):''}`;
         if(action&&action.dataset.label!==label){action.dataset.label=label;setPromptText(action,label);}
-        this.setText('[data-cart-notice]',c.notice);
+        this.setText('[data-cart-notice]',localize(c.notice));
       }
       const item=this.element.querySelector<HTMLButtonElement>('[data-race-action="item"]')!;
       const key=s.item??'empty';
@@ -116,7 +117,7 @@ export class RaceHud {
     if(s.phase==='finished'){
       for(const racer of s.racers)this.setText(`[data-race-result="${racer.id}"]`,racer.finish===null?`${Math.floor(racer.progress*100)}%`:time(racer.finish));
       const remaining=s.racers.filter(r=>r.finish===null).length;
-      this.setText('[data-race-arrivals]',s.mode==='time-trial'?'TIME TRIAL COMPLETE':remaining?`${s.racers.length-remaining} / ${s.racers.length} FINISHED`:'ALL RACERS FINISHED');
+      this.setText('[data-race-arrivals]',s.mode==='time-trial'?t('TIME TRIAL COMPLETE'):remaining?t('{done} / {total} FINISHED', { done: s.racers.length - remaining, total: s.racers.length }):t('ALL RACERS FINISHED'));
     }
     this.updateThreats(s);this.updateMap(s);this.surface.invalidate();
   }
@@ -128,7 +129,7 @@ export class RaceHud {
       for(const threat of threats){
         const alert=document.createElement('div');alert.className='game-results-medal';alert.dataset.threat=threat.item;
         alert.style.cssText='display:flex;flex-direction:column;align-items:center;width:90px;position:relative';
-        const label=document.createElement('small');label.textContent=threat.attached?'BUMP TO PASS':threat.item==='shock-shell'?'LIGHTNING':'INCOMING';
+        const label=document.createElement('small');label.textContent=threat.attached?t('BUMP TO PASS'):threat.item==='shock-shell'?t('LIGHTNING'):t('INCOMING');
         const picture=rewardSlot(threat.item,true);picture.style.cssText='width:64px;height:64px;flex:0 0 64px';
         const clock=document.createElement('small');clock.dataset.threatTime='';
         const ring=document.createElementNS(SVG,'svg');ring.setAttribute('viewBox','0 0 80 80');ring.style.cssText='position:absolute;left:5px;top:20px;width:80px;height:80px';
@@ -156,10 +157,10 @@ export class RaceHud {
   private render(s:RaceHudState):void {
     this.element.classList.toggle('race-finished',s.phase==='finished');
     this.element.classList.toggle('is-running',s.phase==='running'||s.phase==='countdown');
-    const action=(label:string,id:string)=>`<button class="game-menu-button" data-race-action="${id}">${label}</button>`;
-    const trialAction=s.timeTrialUnlocked?action('TIME TRIAL','trial'):'';
+    const action=(label:string,id:string)=>`<button class="game-menu-button" data-race-action="${id}">${esc(localize(label))}</button>`;
+    const trialAction=s.timeTrialUnlocked?action(t('TIME TRIAL'),'trial'):'';
     if(s.phase==='running'){
-      this.element.innerHTML='<div class="comp-run-hud"><strong data-race-rank></strong><strong data-race-clock></strong><span><small data-race-go>GO!</small>'+(s.gemReward==='win'?'':'<small data-race-boxes></small>')+'<small data-race-status></small></span></div>'+
+      this.element.innerHTML=`<div class="comp-run-hud"><strong data-race-rank></strong><strong data-race-clock></strong><span><small data-race-go>${t('GO!')}</small>`+(s.gemReward==='win'?'':'<small data-race-boxes></small>')+'<small data-race-status></small></span></div>'+
         '<div class="comp-run-hud" style="left:auto;right:5vw;top:max(64px,12vh)"><button class="game-menu-button game-results-medal" data-race-action="item" style="pointer-events:auto;width:clamp(96px,14vw,152px);height:clamp(72px,12vh,112px);display:flex;align-items:center"></button></div>'+
         '<div class="comp-run-hud" data-race-threats style="top:max(86px,19vh);left:5vw;display:flex;gap:12px" role="status" aria-label="Incoming weapons"></div>'+
         '<div class="comp-run-hud" style="left:auto;right:5vw;top:max(138px,30vh);width:clamp(90px,18vw,180px);height:46vh;display:block"><svg data-race-map viewBox="0 0 180 360" style="width:100%;height:100%" role="img" aria-label="All racers on the course"></svg></div>'+
@@ -168,17 +169,17 @@ export class RaceHud {
     }else if(s.phase==='countdown'){
       this.element.innerHTML=`<div class="comp-run-hud" role="status" aria-label="Race countdown"><strong>${Math.max(1,Math.ceil(s.countdown))}</strong></div>`;
     }else if(s.phase==='grid'){
-      this.element.innerHTML=`<section class="timber-card comp-card comp-intro"><div class="comp-eyebrow">${s.vehicle?'GOLF CART RACE':'SKATE RACE'}</div><h1>${esc(s.title)}</h1><div class="comp-content"><div class="comp-intro-body"><div class="comp-cup"><svg data-race-map viewBox="0 0 180 360" role="img" aria-label="Complete race course"></svg></div><div><h2>FIRST TO THE FINISH</h2><div class="comp-rules"><b>8 RACERS</b><b>${s.railChoices?`${s.railChoices} ROUTES`:s.railTransfers===undefined?'RACE ITEMS':`${s.railTransfers} RAIL GAPS`}</b><b>1 FINISH</b></div><p>${s.railTransfers!==undefined?'Win the gem and unlock time trials.':s.gemReward==='win'?'Win the race to earn the gem. Finish to unlock time trials.':s.crystalReward===false?'Race to unlock time trials. Clear the blank crates for the gem.':'Win the crystal. Clear blank crates for the gem. Item pickups don’t count.'}</p>${s.vehicle?'<p data-cart-controls></p>':s.railTransfers!==undefined?'<p data-rail-controls></p>':''}</div></div></div><div class="comp-actions">${action('RACE','race')}${trialAction}</div></section>`;
+      this.element.innerHTML=`<section class="timber-card comp-card comp-intro"><div class="comp-eyebrow">${s.vehicle?t('GOLF CART RACE'):t('SKATE RACE')}</div><h1>${esc(localize(s.title))}</h1><div class="comp-content"><div class="comp-intro-body"><div class="comp-cup"><svg data-race-map viewBox="0 0 180 360" role="img" aria-label="Complete race course"></svg></div><div><h2>${t("FIRST TO THE FINISH")}</h2><div class="comp-rules"><b>${t("8 RACERS")}</b><b>${s.railChoices?t('{count} ROUTES', { count: s.railChoices }):s.railTransfers===undefined?t('RACE ITEMS'):t('{count} RAIL GAPS', { count: s.railTransfers })}</b><b>${t("1 FINISH")}</b></div><p>${s.railTransfers!==undefined?t('Win the gem and unlock time trials.'):s.gemReward==='win'?t('Win the race to earn the gem. Finish to unlock time trials.'):s.crystalReward===false?t('Race to unlock time trials. Clear the blank crates for the gem.'):t('Win the crystal. Clear blank crates for the gem. Item pickups don’t count.')}</p>${s.vehicle?'<p data-cart-controls></p>':s.railTransfers!==undefined?'<p data-rail-controls></p>':''}</div></div></div><div class="comp-actions">${action('RACE','race')}${trialAction}</div></section>`;
     }else{
       const trial=s.mode==='time-trial';
-      const heading=trial?'TIME TRIAL':s.won?'FIRST PLACE!':`${s.rank} / 8 FINISH`;
-      const rows=trial?(['gold','silver','bronze'] as const).map(t=>`<tr><th>${t.toUpperCase()}</th><td>${time(s.medalTimes[t])}</td></tr>`).join(''):
-        s.racers.map((r,i)=>`<tr class="${r.id===0?'player-row':''}"><td>${i+1}</td><th><span class="comp-avatar">${competitionPortrait(r.id===0?'bone':r.name.toLowerCase(),{})}</span><span>${esc(r.name)}</span></th><td data-race-result="${r.id}">${r.finish===null?`${Math.floor(r.progress*100)}%`:time(r.finish)}</td></tr>`).join('');
-      this.element.innerHTML=`<section class="timber-card comp-card comp-standings comp-final race-results-card"><div class="comp-eyebrow">${esc(s.title)}</div><h1>${heading}</h1><div class="comp-content">${trial?`<h2>${time(s.elapsed)}</h2>`:''}<div class="comp-podium" data-race-awards></div><div class="comp-table-wrap"><table><thead><tr>${trial?'<th>MEDAL</th><th>TARGET</th>':'<th>#</th><th>RACER</th><th>TIME</th>'}</tr></thead><tbody>${rows}</tbody></table></div><p class="comp-note" data-race-arrivals role="status"></p></div><div class="comp-actions">${action('RACE AGAIN','race')}${trialAction}${action('CONTINUE','exit')}</div></section>`;
+      const heading=trial?t('TIME TRIAL'):s.won?t('FIRST PLACE!'):t('{rank} / 8 FINISH', { rank: s.rank });
+      const rows=trial?(['gold','silver','bronze'] as const).map(t=>`<tr><th>${localize(t.toUpperCase())}</th><td>${time(s.medalTimes[t])}</td></tr>`).join(''):
+        s.racers.map((r,i)=>`<tr class="${r.id===0?'player-row':''}"><td>${i+1}</td><th><span class="comp-avatar">${competitionPortrait(r.id===0?'bone':r.name.toLowerCase(),{})}</span><span>${esc(localize(r.name))}</span></th><td data-race-result="${r.id}">${r.finish===null?`${Math.floor(r.progress*100)}%`:time(r.finish)}</td></tr>`).join('');
+      this.element.innerHTML=`<section class="timber-card comp-card comp-standings comp-final race-results-card"><div class="comp-eyebrow">${esc(localize(s.title))}</div><h1>${heading}</h1><div class="comp-content">${trial?`<h2>${time(s.elapsed)}</h2>`:''}<div class="comp-podium" data-race-awards></div><div class="comp-table-wrap"><table><thead><tr>${trial?`<th>${t('MEDAL')}</th><th>${t('TARGET')}</th>`:`<th>#</th><th>${t('RACER')}</th><th>${t('TIME')}</th>`}</tr></thead><tbody>${rows}</tbody></table></div><p class="comp-note" data-race-arrivals role="status"></p></div><div class="comp-actions">${action('RACE AGAIN','race')}${trialAction}${action('CONTINUE','exit')}</div></section>`;
       const awards=this.element.querySelector('[data-race-awards]')!;
       const slots=trial?[['MEDAL',rewardSlot('medal',!!s.medal,s.medal)] as const]:
         [...(s.crystalReward===false?[]:[['CRYSTAL',rewardSlot('crystal',s.won)] as const]),[s.gemReward==='win'?'GEM':'BOX GEM',rewardSlot('gem',s.gemReward==='win'?s.won:s.totalBoxes>0&&s.boxes===s.totalBoxes)] as const];
-      for(const [label,slot] of slots){const row=document.createElement('div');row.className='comp-cup game-results-medal';const caption=document.createElement('strong');caption.textContent=label;if(label==='BOX GEM'){const count=document.createElement('small');count.textContent=`${s.boxes} / ${s.totalBoxes}`;caption.append(document.createElement('br'),count);}row.append(slot,caption);awards.append(row);}
+      for(const [label,slot] of slots){const row=document.createElement('div');row.className='comp-cup game-results-medal';const caption=document.createElement('strong');caption.textContent=localize(label);if(label==='BOX GEM'){const count=document.createElement('small');count.textContent=`${s.boxes} / ${s.totalBoxes}`;caption.append(document.createElement('br'),count);}row.append(slot,caption);awards.append(row);}
     }
     const railControls=this.element.querySelector<HTMLElement>('[data-rail-controls]');
     const controls=this.element.querySelector<HTMLElement>('[data-cart-controls]');
@@ -187,13 +188,13 @@ export class RaceHud {
     if (model && briefing) {
       briefing.classList.add('race-controller-grid');
       briefing.insertAdjacentHTML('beforeend', controllerDiagramMarkup(model, controls ? 'cart' : 'rail'));
-      if (controls) controls.textContent = 'Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.';
+      if (controls) controls.textContent = t('Dents stick. Engines burn. On foot, hold Jump and a direction to skate. Steal a ride or grab a green loaner.');
       if (railControls) {
-        if (s.railChoices) railControls.textContent = 'Choose your thread on each platform.';
+        if (s.railChoices) railControls.textContent = t('Choose your thread on each platform.');
         else railControls.remove();
       }
     } else {
-      if (railControls) setPromptText(railControls,(s.railChoices?'Choose your thread on each platform. ':'')+'Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.');
+      if (railControls) setPromptText(railControls,(s.railChoices ? t('Choose your thread on each platform.') + ' ' : '') + t('Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.'));
       if (controls) {
         setPromptText(controls,'Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon');
         const note=document.createElement('p');

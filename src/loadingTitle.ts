@@ -3,16 +3,34 @@ import { ROO_ATLAS_METRICS } from './roo-type/atlas-metrics';
 import { layoutRooAtlas, rooAtlasGlyphRect } from './roo-type/atlasLayout';
 import { releaseImageUrl } from './releaseImageUrls';
 
-const TEXT = 'LOADING';
 const metrics = ROO_ATLAS_METRICS.counter;
-const layout = layoutRooAtlas(metrics, TEXT, -.065)!;
-const rects = layout.glyphs.map(entry => rooAtlasGlyphRect(metrics, entry));
-const inkTop = Math.min(...layout.glyphs.map(entry => metrics.glyphs[entry.char].inkTop ?? 0));
-const inkBottom = Math.max(...layout.glyphs.map(entry => metrics.glyphs[entry.char].inkBottom ?? 1));
-const centreY = (inkTop + inkBottom) / 2;
+const english = layoutRooAtlas(metrics, 'LOADING', -.065)!;
+function capHeight(width: number, height: number, wordWidth = english.width): number {
+  return Math.min(height * .18, width * .80 / wordWidth);
+}
 
-function capHeight(width: number, height: number): number {
-  return Math.min(height * .18, width * .80 / layout.width);
+/** Make one transparent word texture for scripts outside the shipped Roo atlas.
+ * This path also runs in the independent OffscreenCanvas loading worker. */
+function nativeTitleTexture(text: string): THREE.CanvasTexture {
+  const canvas = typeof OffscreenCanvas !== 'undefined'
+    ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  const font = '900 224px system-ui, sans-serif';
+  ctx.font = font;
+  canvas.width = Math.ceil(ctx.measureText(text).width) + 32;
+  canvas.height = 288;
+  ctx.font = font;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  const gold = ctx.createLinearGradient(0, 40, 0, 250);
+  gold.addColorStop(0, '#fff2ae'); gold.addColorStop(.48, '#ffcc4b'); gold.addColorStop(1, '#ec751a');
+  ctx.strokeStyle = '#763407'; ctx.lineWidth = 10; ctx.fillStyle = gold;
+  ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 /** Reuse a single shipped PNG light frame, at the actual title's pixel size. */
@@ -23,17 +41,21 @@ export function loadingTitleAtlasUrl(width: number, height: number): string {
 }
 
 export interface LoadingTitleDiagnostics {
-  text: 'LOADING';
+  text: string;
   ready: boolean;
   seconds: number;
   /** Normalized viewport bounds, including this frame's bounce and padding. */
   bounds: { left: number; top: number; right: number; bottom: number };
 }
 
-/** Seven atlas quads, one texture and one draw. Animation only updates 28 vertices. */
+/** One draw with animated atlas glyphs or a native-script word. */
 export class LoadingTitle {
   private geometry = new THREE.BufferGeometry();
-  private positions = new THREE.BufferAttribute(new Float32Array(TEXT.length * 12), 3).setUsage(THREE.DynamicDrawUsage);
+  private positions: THREE.BufferAttribute;
+  private rects: ReturnType<typeof rooAtlasGlyphRect>[];
+  private wordWidth: number;
+  private centreX: number;
+  private centreY: number;
   private material = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
   readonly mesh = new THREE.Mesh(this.geometry, this.material);
   private texture: THREE.Texture | null = null;
@@ -44,11 +66,30 @@ export class LoadingTitle {
   private url = '';
   private bounds = { left: .5, top: .5, right: .5, bottom: .5 };
 
-  constructor() {
-    const uv = new Float32Array(TEXT.length * 8), indices: number[] = [];
-    for (let i = 0; i < TEXT.length; i++) {
-      const glyph = metrics.glyphs[TEXT[i]], x = glyph.x / metrics.width, y = 1 - glyph.y / metrics.height;
-      const w = glyph.width / metrics.width, h = glyph.height / metrics.height;
+  constructor(readonly text = 'LOADING') {
+    const layout = layoutRooAtlas(metrics, text, -.065);
+    if (layout) {
+      this.wordWidth = layout.width;
+      this.rects = layout.glyphs.map(entry => rooAtlasGlyphRect(metrics, entry));
+      this.centreX = (layout.min + layout.max) / 2;
+      const top = Math.min(...layout.glyphs.map(g => metrics.glyphs[g.char].inkTop ?? 0));
+      const bottom = Math.max(...layout.glyphs.map(g => metrics.glyphs[g.char].inkBottom ?? 1));
+      this.centreY = (top + bottom) / 2;
+    } else {
+      this.texture = nativeTitleTexture(text);
+      this.material.map = this.texture;
+      this.wordWidth = this.texture.image.width / 224;
+      const height = this.texture.image.height / 224;
+      this.rects = [{ x: 0, y: 0, width: this.wordWidth, height }];
+      this.centreX = this.wordWidth / 2;
+      this.centreY = height / 2;
+    }
+    this.positions = new THREE.BufferAttribute(new Float32Array(this.rects.length * 12), 3).setUsage(THREE.DynamicDrawUsage);
+    const uv = new Float32Array(this.rects.length * 8), indices: number[] = [];
+    for (let i = 0; i < this.rects.length; i++) {
+      const glyph = layout && metrics.glyphs[layout.glyphs[i].char];
+      const x = glyph ? glyph.x / metrics.width : 0, y = glyph ? 1 - glyph.y / metrics.height : 1;
+      const w = glyph ? glyph.width / metrics.width : 1, h = glyph ? glyph.height / metrics.height : 1;
       uv.set([x, y, x, y - h, x + w, y - h, x + w, y], i * 8);
       const v = i * 4;
       indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
@@ -59,15 +100,15 @@ export class LoadingTitle {
     this.mesh.name = 'Roo PNG loading title';
     this.mesh.renderOrder = 10;
     this.mesh.frustumCulled = false;
-    this.mesh.visible = false;
+    this.mesh.visible = !!this.texture;
   }
 
   get diagnostics(): LoadingTitleDiagnostics {
-    return { text: TEXT, ready: !!this.texture, seconds: this.seconds, bounds: { ...this.bounds } };
+    return { text: this.text, ready: !!this.texture, seconds: this.seconds, bounds: { ...this.bounds } };
   }
 
   prepare(url: string): Promise<void> {
-    if (this.disposed || this.url === url) return this.pending ?? Promise.resolve();
+    if (this.disposed || this.texture instanceof THREE.CanvasTexture || this.url === url) return this.pending ?? Promise.resolve();
     this.url = url;
     this.pending = this.load(url);
     return this.pending;
@@ -123,11 +164,11 @@ export class LoadingTitle {
 
   update(dt: number, width: number, height: number, viewHeight: number): void {
     this.seconds += Math.max(0, Math.min(.1, dt));
-    const cap = capHeight(width, height), scale = cap / height * viewHeight;
+    const cap = capHeight(width, height, this.wordWidth), scale = cap / height * viewHeight;
     const aspect = width / height;
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (let i = 0; i < rects.length; i++) {
-      const rect = rects[i];
+    for (let i = 0; i < this.rects.length; i++) {
+      const rect = this.rects[i];
       const phase = ((this.seconds - i * .095) % 2.8 + 2.8) % 2.8;
       let lift = 0, stretch = 1, tilt = 0;
       if (phase < .12) stretch -= .06 * Math.sin(Math.PI * phase / .12);
@@ -143,8 +184,8 @@ export class LoadingTitle {
       for (let corner = 0; corner < 4; corner++) {
         const x = ((corner >= 2 ? rect.width : 0) - rect.width / 2) * squash;
         const y = (corner === 0 || corner === 3 ? rect.height : 0) * stretch;
-        const px = (pivotX - (layout.min + layout.max) / 2 + x * cos - y * sin) * scale;
-        const py = (centreY - pivotY + lift + x * sin + y * cos) * scale;
+        const px = (pivotX - this.centreX + x * cos - y * sin) * scale;
+        const py = (this.centreY - pivotY + lift + x * sin + y * cos) * scale;
         this.positions.setXYZ(i * 4 + corner, px, py, 1);
         const nx = .5 + px / (viewHeight * aspect), ny = .5 - py / viewHeight;
         left = Math.min(left, nx); right = Math.max(right, nx);

@@ -5,3 +5,6 @@
 .roo-menu-art .roo-text-svg { max-width:100%; }
 .game-logo:has(.roo-menu-label),.game-panel-title:has(.roo-menu-label),.game-over-title:has(.roo-menu-label),.comp-card h1:has(.roo-menu-label) { filter:none; -webkit-text-stroke:0; text-shadow:none; }
 [data-roo-menu-pending] { opacity:0 !important; pointer-events:none !important; }
+
+/* Match the atlas focus treatment when this script uses the platform's glyphs. */
+.roo-menu-native { color:#ffc155; filter:var(--menu-png-colour-filter,none); }

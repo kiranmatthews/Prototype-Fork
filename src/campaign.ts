@@ -1,3 +1,4 @@
+import { label, t } from './i18n';
 import { colouredGemCollection, type ColouredGemColour } from './colouredGems';
 // Campaign-facing level order and durable save data.
 //
@@ -1238,17 +1239,17 @@ export class CampaignStore {
 
   levelStatus(levelIdOrKey: string): string {
     const definition = campaignLevelById(levelIdOrKey) ?? campaignLevelByKey(levelIdOrKey);
-    if (!definition) return 'Unavailable';
-    if (this.inspectionUnlocks) return definition.placeholder ? 'Unlocked · Coming soon' : 'Ready to play';
+    if (!definition) return t('Unavailable');
+    if (this.inspectionUnlocks) return definition.placeholder ? t('Unlocked · Coming soon') : t('Ready to play');
     if (definition.secretRequirement) {
-      const requirement = SECRET_REQUIREMENT_LABELS[definition.secretRequirement];
-      if (!secretIslandUnlocked(this.activeValue)) return `All bosses + ${requirement}`;
-      if (!secretRequirementMet(definition.progressKey,this.activeValue)) return `Locked · ${requirement}`;
-      return definition.placeholder ? 'Unlocked · Coming soon' : 'Ready to play';
+      const requirement = label(SECRET_REQUIREMENT_LABELS[definition.secretRequirement]);
+      if (!secretIslandUnlocked(this.activeValue)) return t('All bosses + {requirement}', { requirement });
+      if (!secretRequirementMet(definition.progressKey,this.activeValue)) return t('Locked · {requirement}', { requirement });
+      return definition.placeholder ? t('Unlocked · Coming soon') : t('Ready to play');
     }
-    if (definition.placeholder) return 'Coming soon';
-    if (this.levelPlayable(levelIdOrKey)) return 'Ready to play';
-    return `Locked · Complete ${definition.unlockAfter.map(key => campaignLevelByKey(key)?.name ?? key).join(' + ')}`;
+    if (definition.placeholder) return label('Coming soon');
+    if (this.levelPlayable(levelIdOrKey)) return t('Ready to play');
+    return t('Locked · Complete {levels}', { levels: definition.unlockAfter.map(key => label(campaignLevelByKey(key)?.name ?? key)).join(' + ') });
   }
 
   /**

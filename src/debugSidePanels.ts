@@ -1,3 +1,5 @@
+import { bindLabel } from './i18n';
+
 export interface DebugSidePanel {
   id: string;
   label: string;
@@ -52,7 +54,7 @@ export class DebugSidePanelGroup {
   add(panel: DebugSidePanel): void {
     if (this.entries.has(panel.id)) return;
     const tab = document.createElement('button'), pane = document.createElement('section');
-    tab.type = 'button'; tab.className = 'side-tab'; tab.textContent = panel.label;
+    tab.type = 'button'; tab.className = 'side-tab'; bindLabel(tab, panel.label);
     tab.dataset.debugTab = panel.id; tab.id = `debug-tab-${panel.id}`;
     pane.className = 'side-pane'; pane.id = `debug-panel-${panel.id}`;
     pane.setAttribute('aria-labelledby', tab.id);

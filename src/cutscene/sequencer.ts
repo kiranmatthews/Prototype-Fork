@@ -1,3 +1,4 @@
+import { getLanguage } from '../i18n/locale';
 import '../stormDialogue/style.css';
 import * as THREE from 'three';
 import type { AnimationClip, RigBinding } from '../animation';
@@ -611,7 +612,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
       // 6. Update subtitles.
       const line = subtitles.find(item => time >= item.start && time < item.end);
-      setCaptionText(line?.text ?? '');
+      setCaptionText(line?.translations?.[getLanguage()] || line?.text || '');
     };
 
     sampleAt = evaluateFrame;
@@ -656,7 +657,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     },
     exportUnrealManifest(): UnrealLevelSequenceManifest | null {
       if (!sequence || !stage) return null;
-      return buildUnrealLevelSequenceManifest(sequence, stage, anchors, { aspect: camera.aspect });
+      return buildUnrealLevelSequenceManifest({ ...sequence, subtitles }, stage, anchors, { aspect: camera.aspect });
     },
     exportUnrealPython(): string | null {
       const manifest = this.exportUnrealManifest();

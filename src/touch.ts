@@ -11,6 +11,7 @@
 // free and replays record touch play like any other input.
 
 import { sfx } from './audio';
+import { bindLabel } from './i18n';
 import { TouchScreenAwake } from './touchScreenAwake';
 
 // 8 sectors, 45° apart, index 0 = East, counter-clockwise (atan2 space).
@@ -727,7 +728,9 @@ export class TouchControls {
   private addButtonInk(el: HTMLElement, glyph: string, label: string): void {
     for (const [className, text] of [['tc-glyph', glyph], ['tc-label', label]]) {
       const ink = document.createElement('span'); ink.className = className;
-      ink.textContent = text; ink.setAttribute('aria-hidden', 'true'); el.appendChild(ink);
+      if (className === 'tc-label') bindLabel(ink, text);
+      else ink.textContent = text;
+      ink.setAttribute('aria-hidden', 'true'); el.appendChild(ink);
     }
   }
 

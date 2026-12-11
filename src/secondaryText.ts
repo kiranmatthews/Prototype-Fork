@@ -1,3 +1,4 @@
+import { label as localize, onLanguageChange } from './i18n';
 import "./secondary-text.css";
 import { secondaryTextSettings } from "./secondaryTextSettings";
 
@@ -5,10 +6,12 @@ let nextLabelId = 0;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Silver face over a solid, gap-free black extrusion, not a drop shadow. */
-export function silverSecondaryLabel(label: string, live = true): HTMLElement {
+export function silverSecondaryLabel(source: string, live = true): HTMLElement {
+  let label = localize(source);
   const host = document.createElement("strong");
   host.className = "secondary-silver";
-  host.textContent = label;
+  const copy = document.createTextNode(label);
+  host.appendChild(copy);
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("aria-hidden", "true");
   const id = `secondary-silver-${nextLabelId++}`;
@@ -53,7 +56,14 @@ export function silverSecondaryLabel(label: string, live = true): HTMLElement {
   };
   render();
   // Map labels are built once for the lifetime of the world-map UI.
-  if (live) secondaryTextSettings.subscribe(render);
+  if (live) {
+    secondaryTextSettings.subscribe(render);
+    onLanguageChange(() => {
+      label = localize(source);
+      copy.data = label;
+      render();
+    });
+  }
   host.appendChild(svg);
   return host;
 }

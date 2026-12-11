@@ -20,10 +20,16 @@ export function installRooMenuText(root:HTMLElement,onLayout:()=>void):()=>void 
   root.dataset.rooMenuPending='';
   function decorate(textNode:Text):Promise<void>|undefined{
     const parent=textNode.parentElement,text=textNode.textContent??'';if(!parent||!text.trim())return;
-    if(parent.closest('svg,[data-roo-menu],.secondary-silver,.input-glyph,script,style'))return;
+    if(parent.closest('svg,[data-roo-menu],.roo-menu-native,.secondary-silver,.input-glyph,script,style'))return;
     if(!/\bRoo\b/.test(getComputedStyle(parent).fontFamily))return;
     const normalized=rooMenuText(text.trim()),palette=rooMenuPalette(parent);
-    if(!layoutRooAtlas(ROO_ATLAS_METRICS[palette],normalized,getRooAppearance().tracking))return;
+    if(!layoutRooAtlas(ROO_ATLAS_METRICS[palette],normalized,getRooAppearance().tracking)){
+      if(parent.closest('.game-menu-button:not(.game-control-hint):not(.game-map-close)')){
+        const native=document.createElement('span');native.className='roo-menu-native';
+        native.textContent=text;textNode.replaceWith(native);
+      }
+      return;
+    }
     const wrapper=document.createElement('span');wrapper.className='roo-menu-label';wrapper.dataset.rooMenu='';
     const source=document.createElement('span');source.className='roo-menu-source';source.textContent=text;
     const art=document.createElement('span');art.className='roo-menu-art';art.setAttribute('aria-hidden','true');

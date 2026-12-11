@@ -1,3 +1,4 @@
+import { label, t, onLanguageChange } from './i18n';
 import { silverSecondaryLabel } from "./secondaryText";
 import { createSecondaryTextPanel } from "./secondaryTextPanel";
 import { createInputGlyph } from "./inputPromptUI";
@@ -57,7 +58,7 @@ export class WorldMapUI {
     this.collectibleRow.setAttribute("aria-label", "Level collectibles");
     this.enterButton.type = "button";
     this.enterButton.setAttribute("aria-label", "Play selected level");
-    this.enterButton.textContent = "Play";
+    this.enterButton.textContent = t("Play");
     this.enterButton.addEventListener("click", () => { if (!this.moving && !this.enterButton.disabled) this.callbacks.onEnter(); });
     this.levelCard.append(titleCopy, this.enterButton);
     this.trial.setAttribute("aria-label", "Time trial records");
@@ -74,6 +75,10 @@ export class WorldMapUI {
     this.root.append(this.createTouchSurface(), this.islandName, this.levelCard, this.trial, actionBar);
     document.body.appendChild(this.root);
     this.injectStyle();
+    onLanguageChange(() => {
+      this.enterButton.textContent = t('Play');
+      if (!this.root.hidden) this.render(true);
+    });
     createSecondaryTextPanel();
     (window as unknown as Record<string, unknown>).__worldMapUI = this;
   }
@@ -118,8 +123,8 @@ export class WorldMapUI {
     this.root.classList.toggle("is-moving", this.moving);
     this.root.classList.toggle("is-locked", !unlocked);
     this.root.classList.toggle("is-boss", definition.boss === true);
-    this.islandName.textContent = CAMPAIGN_ISLANDS.find(island => island.id === definition.islandId)!.name.toUpperCase();
-    this.levelName.textContent = definition.name.toUpperCase();
+    this.islandName.textContent = label(CAMPAIGN_ISLANDS.find(island => island.id === definition.islandId)!.name.toUpperCase());
+    this.levelName.textContent = label(definition.name.toUpperCase());
     const medal = earnedTimeMedal(progress);
     const rewards: [string, boolean][] = [
       ["CRYSTAL", progress?.crystal === true],
@@ -157,10 +162,10 @@ export class WorldMapUI {
       this.trial.append(records);
     }
     this.presentation ??= new MapLevelPresentation(this.levelCard, this.trial);
-    this.presentation.select({ key: definition.progressKey, name: definition.name,
+    this.presentation.select({ key: definition.progressKey, name: label(definition.name),
       allowsCrystal: levelAllowsCrystal(definition.levelId),
       colouredGem: definition.colouredGem,
-      earned: rewards.map(([, earned]) => earned), competition: definition.competition, cup: progress?.cup === true, status:definition.placeholder ? 'COMING SOON' : undefined, trialUnlocked, times: [...times], target: targets.gold, targets, medal }, immediate);
+      earned: rewards.map(([, earned]) => earned), competition: definition.competition, cup: progress?.cup === true, status:definition.placeholder ? t('COMING SOON') : undefined, trialUnlocked, times: [...times], target: targets.gold, targets, medal }, immediate);
   }
 
   private actionButton(

@@ -1,3 +1,4 @@
+import { t as message, label as localize, bindLabel, onLanguageChange } from './i18n';
 import { migrateParkDrive } from './legacyParkTuning';
 import {COLOURED_GEMS,type ColouredGemColour} from './colouredGems';
 import { RaceHud } from './race/hud';
@@ -329,7 +330,7 @@ export class UI {
     const statsWrap = div("hud-stats");
     const directory = document.createElement("a");
     directory.className = "hud-levelbtn";
-    directory.textContent = "ALL LABS & TOOLS ↗";
+    bindLabel(directory, "ALL LABS & TOOLS ↗");
     directory.href = new URL(`${import.meta.env.BASE_URL}labs/`, location.href).href;
     directory.style.cssText = "display:block;text-align:center;text-decoration:none;margin-bottom:10px";
     statsWrap.appendChild(directory);
@@ -337,7 +338,7 @@ export class UI {
     // top of its page): one step from the game, where the falls are met.
     const bails = document.createElement("a");
     bails.className = "hud-levelbtn";
-    bails.textContent = "BAIL COMPARISON ↗";
+    bindLabel(bails, "BAIL COMPARISON ↗");
     bails.title = "Classic (the bails before the GTA IV and Delirium study) against New (the latest), on the same falls";
     bails.href = new URL(`${import.meta.env.BASE_URL}bail-lab.html`, location.href).href;
     bails.style.cssText = directory.style.cssText;
@@ -370,7 +371,7 @@ export class UI {
     ): HTMLButtonElement => {
       const b = document.createElement("button");
       b.className = "hud-levelbtn hud-leveledit";
-      b.textContent = label;
+      bindLabel(b, label);
       b.title = title;
       b.addEventListener("click", () => {
         fn();
@@ -438,7 +439,7 @@ export class UI {
     const resetData = document.createElement("button");
     resetData.className = "hud-levelbtn";
     resetData.id = "reset-local-game-data";
-    resetData.textContent = "RESET LOCAL GAME DATA…";
+    bindLabel(resetData, "RESET LOCAL GAME DATA…");
     resetData.title = "Open the local settings/save reset screen (with confirmation and undo)";
     resetData.addEventListener("click", () => location.assign(localDataResetUrl()));
     statsWrap.appendChild(resetData);
@@ -691,7 +692,6 @@ export class UI {
     this.ttResTimeEl = div("hud-ttres-time");
     this.ttResListEl = div("hud-ttres-list");
     const ttResSub = div("hud-ttres-sub");
-    setPromptText(ttResSub, "{restart} TRY AGAIN");
     this.ttResSubEl = ttResSub;
     this.ttResultsEl.appendChild(this.ttResTitleEl);
     this.ttResultsEl.appendChild(this.ttResTimeEl);
@@ -746,7 +746,6 @@ export class UI {
     const deathTitle = div("hud-death-title");
     this.deathTitleEl = deathTitle;
     const deathSub = div("hud-death-sub");
-    deathSub.textContent = "press any button";
     this.deathSubEl = deathSub;
     this.deathEl.appendChild(deathTitle);
     this.deathEl.appendChild(deathSub);
@@ -779,7 +778,6 @@ export class UI {
     // Playtest capture badges: ▶ REPLAY while a take plays back, ● REC while
     // the canvas is being recorded to video.
     this.replayBadge = div("hud-capbadge");
-    this.replayBadge.textContent = "▶ REPLAY";
     this.replayBadge.style.display = "none";
     this.recBadge = div("hud-capbadge hud-recbadge");
     this.recBadge.textContent = "● REC";
@@ -832,13 +830,27 @@ export class UI {
     // supplies enough character without a per-glyph SVG treatment.
     this.rooMsgTitle = new RooLabel(this.msgTitle, { palette: ROO_HUD });
     this.rooBonusTitle = new RooLabel(this.bonusTitleEl, { palette: ROO_TT, extrusionSteps: 12 });
-    // Fixed captions: set once, then they never change again.
-    new RooLabel(this.scoreLabelEl, { palette: ROO_HUD }).set("SCORE");
-    this.rooBonusTitle.set("BONUS");
-    new RooLabel(this.boostLabelEl, { palette: ROO_HUD }).set("BALANCE");
-    new RooLabel(this.deathTitleEl, { palette: ROO_HUD, extrusionSteps: 16 }).set(
-      "GAME OVER",
-    );
+    const scoreCaption = new RooLabel(this.scoreLabelEl, { palette: ROO_HUD });
+    const balanceCaption = new RooLabel(this.boostLabelEl, { palette: ROO_HUD });
+    const deathCaption = new RooLabel(this.deathTitleEl, { palette: ROO_HUD, extrusionSteps: 16 });
+    const refreshCaptions = () => {
+      scoreCaption.set(message('SCORE'));
+      this.rooBonusTitle.set(message('BONUS'));
+      balanceCaption.set(message('BALANCE'));
+      deathCaption.set(message('GAME OVER'));
+      deathSub.textContent = message('press any button');
+      setPromptText(ttResSub, '{restart} TRY AGAIN');
+      this.replayBadge.textContent = '▶ ' + localize('REPLAY');
+      this.prevHud.lives = -1;
+    };
+    refreshCaptions();
+    onLanguageChange(() => {
+      refreshCaptions();
+      this.renderLevels();
+      this.setRunModes(this.runBtn.getAttribute('aria-pressed') === 'true');
+      this.setUnlockAllLevels(this.unlockAllBtn.getAttribute('aria-pressed') === 'true');
+      this.setEndlessDeaths(this.endlessDeaths);
+    });
 
     this.gameHudSurface = new GameHudSurface({
       lifeFaceUrl: lifePortraitUrl('skull'),
@@ -1410,7 +1422,7 @@ export class UI {
     const hudNow = performance.now();
     this.scoringHudEnabled = this.hudMode === "competition" || s.scoreChallengeActive === true;
     this.parkGoalEl.style.display = s.parkGoal ? '' : 'none';
-    this.rooParkGoal.set(s.parkGoal ?? '');
+    this.rooParkGoal.set(localize(s.parkGoal ?? ''));
     if (!this.scoringHudEnabled && this.comboState !== "none") this.endCombo();
     if (s.bonusMode) this.bonusTitleAnimation.update(hudNow);
     const payout = this.bonusPayout;
@@ -1668,23 +1680,20 @@ export class UI {
   }
 
   setRunModes(on: boolean): void {
-    this.runBtn.textContent = on
-      ? "⏱ TIME TRIAL + COMBO: ON"
-      : "⏱ TIME TRIAL + COMBO: OFF";
+    this.runBtn.textContent = message('⏱ TIME TRIAL + COMBO: {state}', { state: message(on ? 'ON' : 'OFF') });
+    this.runBtn.setAttribute('aria-pressed', String(on));
     this.runBtn.style.color = on ? "" : "#e0705a";
   }
 
   setUnlockAllLevels(on: boolean): void {
-    this.unlockAllBtn.textContent = `UNLOCK ALL LEVELS: ${on ? "ON" : "OFF"}`;
+    this.unlockAllBtn.textContent = message('UNLOCK ALL LEVELS: {state}', { state: message(on ? 'ON' : 'OFF') });
     this.unlockAllBtn.setAttribute("aria-pressed", String(on));
     this.unlockAllBtn.style.color = on ? "#58e08a" : "";
   }
 
   setEndlessDeaths(on: boolean): void {
     this.endlessDeaths = on;
-    this.endlessBtn.textContent = on
-      ? "∞ STANDARD RULE: ENDLESS DEATHS"
-      : "× STANDARD RULE: CLASSIC LIVES";
+    this.endlessBtn.textContent = message(on ? "∞ STANDARD RULE: ENDLESS DEATHS" : "× STANDARD RULE: CLASSIC LIVES");
     this.endlessBtn.style.color = on ? "#ffd45a" : "";
     if (this.livesRowEl) {
       this.livesRowEl.classList.toggle("hud-deathcount", on);
@@ -1772,7 +1781,8 @@ export class UI {
       const item = div("hud-levelitem");
       const play = document.createElement("button");
       play.className = "hud-levelbtn hud-levelplay";
-      play.textContent = entry.number === undefined ? entry.name : `${entry.number}· ${entry.name}`;
+      const name = localize(entry.name);
+      play.textContent = entry.number === undefined ? name : `${entry.number}· ${name}`;
       play.title = entry.name;
       play.classList.toggle("active", entry.id === this.currentLevelId);
       play.addEventListener("click", () => {
@@ -1864,7 +1874,7 @@ export class UI {
     // glyph box, and a box inside a display:none plate measures nothing.
     setPromptText(this.msgSub, sub);
     this.msgWrap.style.display = "block";
-    this.rooMsgTitle.set(title);
+    this.rooMsgTitle.set(localize(title));
     if (this.msgTimer !== undefined) window.clearTimeout(this.msgTimer);
     this.msgTimer = undefined;
     this.messageState = {
@@ -2025,7 +2035,7 @@ export class UI {
   updateBalanceBoost(t: number, per: number): void {
     const on = t > 0;
     this.boostFrame = on
-      ? { remaining: t, period: per, critical: t < 1, label: "BALANCE" }
+      ? { remaining: t, period: per, critical: t < 1, label: message("BALANCE") }
       : null;
     this.boostRingWrap.style.display = on ? "flex" : "none";
     if (!on) return;
@@ -2063,7 +2073,7 @@ export class UI {
     this.rooTTTime.set(UI.fmtTime(t));
     const frozen = freeze > 0;
     this.ttClockEl.classList.toggle("hud-tt-frozen", frozen);
-    this.rooTTFreeze.set(frozen ? `FROZEN ${freeze.toFixed(1)}S` : "");
+    this.rooTTFreeze.set(frozen ? message('FROZEN {seconds}s', { seconds: freeze.toFixed(1) }).toUpperCase() : "");
   }
 
   // Ranked times at the gate: this run slots into the level's best list.
@@ -2075,7 +2085,7 @@ export class UI {
         return `<div class="hud-ttrow${isNew ? " hud-ttrow-new" : ""}"><span>${i + 1}.</span><span>${UI.fmtTime(v)}</span></div>`;
       })
       .join("");
-    this.rooTTResTitle.set(rank === 0 ? "NEW RECORD!" : "RUN COMPLETE");
+    this.rooTTResTitle.set(rank === 0 ? message("NEW RECORD!") : message("RUN COMPLETE"));
     this.ttResListEl.innerHTML = rows;
     // Show the card BEFORE handing the headline time to its Roo label: the
     // renderer measures a real bounding box, and a box inside a display:none

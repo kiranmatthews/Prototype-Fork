@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { layoutRooAtlas, RooAtlasPainter } from './roo-type/atlas';
 import { ROO_ATLAS_METRICS } from './roo-type/atlas-metrics';
 import { getRooAppearance } from './roo-type/settings';
@@ -23,10 +24,10 @@ export function bonusTitlePose(elapsedMs: number, index: number, reducedMotion =
 }
 
 function titleLayout() {
-  return layoutRooAtlas(ROO_ATLAS_METRICS.bonus, 'BONUS', getRooAppearance().tracking)!;
+  return layoutRooAtlas(ROO_ATLAS_METRICS.bonus, t('BONUS'), getRooAppearance().tracking);
 }
 
-function glyphCentre(entry: ReturnType<typeof titleLayout>['glyphs'][number]) {
+function glyphCentre(entry: NonNullable<ReturnType<typeof titleLayout>>['glyphs'][number]) {
   const glyph = ROO_ATLAS_METRICS.bonus.glyphs[entry.char];
   return {
     x: entry.x + (glyph.inkLeft + glyph.inkRight) * entry.sx / 2,
@@ -54,6 +55,7 @@ export class BonusTitleAnimation {
     if (!this.layers.some(layer => layer.length) || this.host.closest('[data-precrt-composited]')) return;
     const elapsed = nowMs - Number(this.host.dataset.bonusStartedAt ?? nowMs);
     const layout = titleLayout();
+    if (!layout) return;
     const reduced = motionMedia?.matches ?? false;
     const wordCentre = layout.min + layout.width / 2;
     const wordScale = bonusTitleWordScale(elapsed, reduced);
@@ -77,6 +79,7 @@ export function paintBonusTitle(
 ): boolean {
   if (!painter.ready) return false;
   const layout = titleLayout();
+  if (!layout) return false;
   const cap = Math.min(size, rect.height / 1.285, rect.width / (layout.width + 0.06));
   const left = rect.x + rect.width / 2 - (layout.min + layout.width / 2) * cap;
   const top = rect.y + rect.height / 2 - cap / 2;

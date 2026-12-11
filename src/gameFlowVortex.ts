@@ -98,8 +98,8 @@ export class GameFlowVortexHost {
     this.stage?.invalidate();
   }
 
-  async prepareLoadingTitle(context: GameFlowVortexContext, atlasUrl: string): Promise<void> {
-    if (!this.permanentlyDisposed) await this.ensureStage(context).prepareLoadingTitle(atlasUrl);
+  async prepareLoadingTitle(context: GameFlowVortexContext, atlasUrl: string, text = 'LOADING'): Promise<void> {
+    if (!this.permanentlyDisposed) await this.ensureStage(context).prepareLoadingTitle(atlasUrl, text);
   }
 
   /**
@@ -205,10 +205,13 @@ class GameFlowVortexStage {
 
   get loadingTitleDiagnostics(): LoadingTitleDiagnostics | null { return this.loadingTitle?.diagnostics ?? null; }
 
-  async prepareLoadingTitle(atlasUrl: string): Promise<void> {
+  async prepareLoadingTitle(atlasUrl: string, text: string): Promise<void> {
+    if (this.loadingTitle && this.loadingTitle.text !== text) {
+      this.loadingTitle.dispose(); this.loadingTitle = null;
+    }
     if (this.disposed) return;
     if (!this.loadingTitle) {
-      this.loadingTitle = new LoadingTitle();
+      this.loadingTitle = new LoadingTitle(text);
       this.vortexScene.add(this.loadingTitle.mesh);
     }
     await this.loadingTitle.prepare(atlasUrl);

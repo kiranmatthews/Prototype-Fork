@@ -1,3 +1,4 @@
+import { label } from './i18n';
 import { INPUT_BINDINGS } from './inputBindings';
 import { controllerGlyph, type ControllerFamily } from './inputPrompts';
 import type { ControllerModel } from './controllerHardware';
@@ -51,9 +52,9 @@ function controlName(family: ControllerFamily | null, input: GuideInput): string
 export function controllerDiagramMarkup(model: ControllerModel, context: ControllerContext): string {
   const { name, family } = controllers[model];
   const bindings = actions[context].map(([input, action]) =>
-    `<div><dt>${controlName(family, input)}</dt><dd>${action}</dd></div>`).join('');
+    `<div><dt>${label(controlName(family, input))}</dt><dd>${label(action)}</dd></div>`).join('');
   return `<figure class="controller-diagram" data-controller-model="${model}" data-controller-context="${context}">
-    <figcaption>${name}</figcaption>
+    <figcaption>${label(name)}</figcaption>
     <img src="${import.meta.env.BASE_URL}controller-diagrams/${model}.svg" alt="${name} button positions" draggable="false">
     <dl class="controller-diagram-bindings">${bindings}</dl>
   </figure>`;

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {RooAtlasPainter,layoutRooAtlas} from './roo-type/atlas';
 import {ROO_ATLAS_METRICS} from './roo-type/atlas-metrics';
 import {trackPresentationImage} from './presentationLoading';
@@ -69,7 +70,7 @@ export class BonusTransferHud {
       this.labels.push({text:texts[kind],x:x+icon+gap,y:top+icon*.48,cap,maxWidth});
       if(kind==='lives')this.faceRect=rect;
       else this.icons.push({slot:kind==='fruit'?1:0,rect,alpha:f.alpha});
-      if(kind==='lives'&&f.receipt.parent.modern)this.labels.push({text:'DEATHS',x:x+icon+gap,y:top+icon*.91,cap:Math.max(10,cap*.24),maxWidth});
+      if(kind==='lives'&&f.receipt.parent.modern)this.labels.push({text:t('DEATHS'),x:x+icon+gap,y:top+icon*.91,cap:Math.max(10,cap*.24),maxWidth});
     }
     for(const flight of bonusFruitFlights(f)){
       const from=this.fruitSource,t=flight.progress;

@@ -143,7 +143,7 @@ export class CompetitionSurface {
     const lines:{start:number;end:number;top:number}[]=[];
     // Range measurements retain actual wrapping, flex/table alignment, inline
     // emphasis and loaded game fonts, without a second approximation of layout.
-    for(const match of text.matchAll(/\S+/g)){
+    for(const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu)){
       const start=match.index!,end=start+match[0].length;
       range.setStart(node,start);range.setEnd(node,end);
       const rect=range.getBoundingClientRect(),last=lines[lines.length-1];
@@ -151,6 +151,7 @@ export class CompetitionSurface {
       else lines.push({start,end,top:rect.top});
     }
     ctx.save();ctx.font=`${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    if (node.parentElement?.classList.contains('roo-menu-native')) ctx.filter = style.filter;
     ctx.fillStyle=style.color;ctx.textAlign='left';ctx.textBaseline='middle';
     if(node.parentElement?.closest('.comp-run-hud')){ctx.shadowColor='#000c';ctx.shadowBlur=3;ctx.shadowOffsetY=1;}
     ctx.letterSpacing=style.letterSpacing==='normal'?'0px':style.letterSpacing;

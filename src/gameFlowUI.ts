@@ -1,3 +1,4 @@
+import { t, label as localize, getLanguage, languageCodes, LANGUAGES, setLanguage } from './i18n';
 import { GAME_UPDATE_EVENT, gameUpdateAvailable, openGameUpdate } from "./gameUpdate";
 import { MENU_THEME_CSS } from './menuTheme';
 import {updateMenuPngFocus} from './menuPngFocus';
@@ -56,6 +57,7 @@ type GameScreen =
   | "progress"
   | "options"
   | "trick-guide"
+  | "language"
   | "gameover"
   | "results";
 
@@ -140,14 +142,14 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 function formatDate(timestamp: number): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(getLanguage(), {
       month: "short",
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
     }).format(new Date(timestamp));
   } catch {
-    return "saved";
+    return t("saved");
   }
 }
 
@@ -375,7 +377,7 @@ export class GameFlowUI {
   private syncRenderResolutionButton(button: HTMLButtonElement): void {
     const resolution = this.callbacks.getRenderResolution();
     button.querySelector("strong")!.textContent =
-      resolution === "max" ? "MAX" : resolution === "custom" ? "CUSTOM" : `${resolution}P`;
+      resolution === "max" ? t("MAX") : resolution === "custom" ? t("CUSTOM") : `${resolution}P`;
     button.setAttribute("aria-label", `Render resolution: ${resolution === "max" ? "maximum native" : resolution === "custom" ? "custom" : `${resolution}p, ${resolution} physical pixels on the short edge`}. Activate to change.`);
   }
 
@@ -421,7 +423,7 @@ export class GameFlowUI {
       this.screen === "new-slots" ||
       (this.screen === "load-slots" && this.slotOrigin === "launch") ||
       this.screen === "confirm-new" ||
-      (['options', 'trick-guide'].includes(this.screen ?? '') && this.previousScreen === 'launch')
+      (['options', 'trick-guide', 'language'].includes(this.screen ?? '') && this.previousScreen === 'launch')
     )
       return "menu";
     return null;
@@ -561,7 +563,7 @@ export class GameFlowUI {
   /** Options/Escape/P routing is polled by the gameplay Input owner. */
   handlePauseToggle(): boolean {
     if (this.transitionActive) return true;
-    if (this.screen === 'trick-guide') { this.goBack(); return true; }
+    if (this.screen === 'trick-guide' || this.screen === 'language') { this.goBack(); return true; }
     if (this.screen === "confirm-level-select") {
       this.screen = "level-select";
       this.render();
@@ -825,6 +827,7 @@ export class GameFlowUI {
         this.screen === "level-select" ||
         this.screen === "options" ||
         this.screen === "trick-guide" ||
+        this.screen === "language" ||
         this.screen === "save-load" ||
         this.screen === "confirm-save" ||
         this.screen === "confirm-load" ||
@@ -861,6 +864,7 @@ export class GameFlowUI {
     else if (this.screen === "level-select") this.renderLevelSelect();
     else if (this.screen === "options") this.renderOptions();
     else if (this.screen === "trick-guide") this.renderTrickGuide();
+    else if (this.screen === "language") this.renderLanguages();
     else if (this.screen === "gameover") this.renderGameOver();
     if (this.screen !== 'level-select') {
       const hints = element('footer', 'game-menu-hints');
@@ -871,7 +875,7 @@ export class GameFlowUI {
     }
     if (!['launch', 'gameover', 'results'].includes(this.screen ?? '')) {
       const close = element('button', 'game-menu-button game-map-close');
-      close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', 'Back');
+      close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', t("BACK"));
       close.addEventListener('click', () => { if (!this.transitionActive) this.goBack(); });
       this.panel.append(close);
     }
@@ -920,7 +924,7 @@ export class GameFlowUI {
       }),
     );
     if (import.meta.env.PROD && gameUpdateAvailable()) {
-      const update = this.button('UPDATE GAME', () => { void openGameUpdate(); });
+      const update = this.button("UPDATE GAME", () => { void openGameUpdate(); });
       update.dataset.gameUpdateAction = 'UPDATE GAME';
       actions.push(update);
     }
@@ -933,13 +937,13 @@ export class GameFlowUI {
     const warpLoad = !newGame && this.slotOrigin === "warp";
     const card = element("div", "game-slot-card game-save-browser");
     const title = element("h2", "game-panel-title");
-    title.textContent = newGame ? "NEW GAME" : "LOAD GAME";
+    title.textContent = newGame ? t("NEW GAME") : t("LOAD GAME");
     const subtitle = element("p", "game-panel-subtitle");
     subtitle.textContent = newGame
-      ? "Choose a slot. Existing progress in that slot will be replaced."
+      ? t("Choose a slot. Existing progress in that slot will be replaced.")
       : warpLoad
-        ? "Choose a saved adventure to load on the Island Map."
-        : "Choose a saved adventure.";
+        ? t("Choose a saved adventure to load on the Island Map.")
+        : t("Choose a saved adventure.");
     card.append(title, subtitle, this.createSaveSlotGrid(newGame));
     this.panel.appendChild(card);
   }
@@ -1010,9 +1014,9 @@ export class GameFlowUI {
   private renderConfirmNew(): void {
     const card = element("div", "game-options-card timber-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = `REPLACE SLOT ${this.pendingNewSlot}?`;
+    title.textContent = t('REPLACE SLOT {slot}?', { slot: this.pendingNewSlot });
     const warning = element("p", "game-panel-subtitle");
-    warning.textContent = "This starts a new adventure and replaces the saved progress in this slot.";
+    warning.textContent = t("This starts a new adventure and replaces the saved progress in this slot.");
     const actions = element("div", "game-menu-list");
     actions.append(
       this.button("REPLACE", () => this.callbacks.onNewGame(this.pendingNewSlot), "danger"),
@@ -1027,14 +1031,14 @@ export class GameFlowUI {
   private renderSaveLoad(): void {
     const card = element("div", "game-slot-card game-save-browser game-save-load-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = "SAVE / LOAD";
+    title.textContent = t("SAVE / LOAD");
     const status = element("p", "game-save-status");
     const refreshStatus = (): void => {
       const slot = this.campaign.activeSlot;
       status.textContent = slot === null
-        ? "NO ACTIVE SAVE"
-        : `SLOT ${slot}  ·  ${
-            this.campaign.dirty ? "UNSAVED CHANGES" : "PROGRESS SAVED"
+        ? t("NO ACTIVE SAVE")
+        : `${t("SLOT {slot}", { slot })}  ·  ${
+            this.campaign.dirty ? t("UNSAVED CHANGES") : t("PROGRESS SAVED")
           }`;
     };
     refreshStatus();
@@ -1042,7 +1046,7 @@ export class GameFlowUI {
     const slots = this.createSaveSlotGrid(false);
     const list = element("div", "game-menu-list game-save-actions");
     const activeSlot = this.campaign.activeSlot;
-    const save = this.button(activeSlot ? `SAVE SLOT ${activeSlot}` : 'SAVE GAME', () => {
+    const save = this.button(activeSlot ? t('SAVE SLOT {slot}', { slot: activeSlot }) : t("SAVE GAME"), () => {
       this.operationStatus = "";
       this.operationStatusError = false;
       this.screen = "confirm-save";
@@ -1052,15 +1056,15 @@ export class GameFlowUI {
     list.append(
       save,
       this.toggleButton(
-        "AUTOSAVE",
+        t("AUTOSAVE"),
         this.campaign.autosaveEnabled,
         (enabled) => {
           const ok = this.callbacks.onAutosaveChange(enabled);
           const actual = this.campaign.autosaveEnabled;
           this.setOperationStatus(
             ok
-              ? `AUTOSAVE ${actual ? "ON" : "OFF"}`
-              : "AUTOSAVE COULD NOT BE FULLY SAVED",
+              ? t('AUTOSAVE {state}', { state: actual ? t('ON') : t('OFF') })
+              : t("AUTOSAVE COULD NOT BE FULLY SAVED"),
             !ok,
           );
           refreshStatus();
@@ -1077,11 +1081,11 @@ export class GameFlowUI {
     const slot = this.campaign.activeSlot;
     const card = element("div", "game-options-card timber-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = slot === null ? "SAVE GAME?" : `SAVE SLOT ${slot}?`;
+    title.textContent = slot === null ? t("SAVE GAME?") : t('SAVE SLOT {slot}?', { slot });
     const warning = element("p", "game-panel-subtitle");
     warning.textContent = this.campaign.dirty
-      ? "Write your current Island Map progress to this slot?"
-      : "Refresh this slot with your current progress?";
+      ? t("Write your current Island Map progress to this slot?")
+      : t("Refresh this slot with your current progress?");
     const message = this.operationStatusLine();
     const actions = element("div", "game-menu-list");
     const cancel = this.button("CANCEL", () => {
@@ -1093,8 +1097,8 @@ export class GameFlowUI {
     const save = this.button("SAVE GAME", () => {
       const ok = this.callbacks.onSaveGame();
       this.operationStatus = ok
-        ? `GAME SAVED TO SLOT ${this.campaign.activeSlot ?? slot ?? "—"}`
-        : "SAVE FAILED — PROGRESS IS STILL UNSAVED";
+        ? t('GAME SAVED TO SLOT {slot}', { slot: this.campaign.activeSlot ?? slot ?? '—' })
+        : t("SAVE FAILED — PROGRESS IS STILL UNSAVED");
       this.operationStatusError = !ok;
       this.screen = ok ? "save-load" : "confirm-save";
       this.render();
@@ -1110,11 +1114,11 @@ export class GameFlowUI {
     const save = this.campaign.listSlots()[this.pendingLoadSlot - 1] ?? null;
     const card = element("div", "game-options-card timber-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = `LOAD SLOT ${this.pendingLoadSlot}?`;
+    title.textContent = t('LOAD SLOT {slot}?', { slot: this.pendingLoadSlot });
     const warning = element("p", "game-panel-subtitle");
     warning.textContent = this.campaign.dirty
-      ? "Unsaved progress in the current game will be lost."
-      : "Load this save and return to the Island Map?";
+      ? t("Unsaved progress in the current game will be lost.")
+      : t("Load this save and return to the Island Map?");
     const actions = element("div", "game-menu-list");
     const cancel = this.button("CANCEL", () => {
       this.returnToSaveGrid(this.loadConfirmOrigin, this.pendingLoadSlot);
@@ -1135,11 +1139,11 @@ export class GameFlowUI {
     const dirty = this.campaign.dirty;
     const card = element("div", "game-options-card timber-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = "QUIT TO MAIN MENU?";
+    title.textContent = t("QUIT TO MAIN MENU?");
     const warning = element("p", "game-panel-subtitle");
     warning.textContent = dirty
-      ? "You have unsaved progress. Save it before leaving?"
-      : "Are you sure? Save your current progress before leaving?";
+      ? t("You have unsaved progress. Save it before leaving?")
+      : t("Are you sure? Save your current progress before leaving?");
     const message = this.operationStatusLine();
     const actions = element("div", "game-menu-list");
     actions.append(
@@ -1169,8 +1173,8 @@ export class GameFlowUI {
   private attemptQuitToMain(saveFirst: boolean): void {
     if (this.callbacks.onQuitToMain(saveFirst)) return;
     this.operationStatus = saveFirst
-      ? "SAVE FAILED — STILL ON THE ISLAND MAP"
-      : "COULD NOT RETURN TO THE MAIN MENU";
+      ? t("SAVE FAILED — STILL ON THE ISLAND MAP")
+      : t("COULD NOT RETURN TO THE MAIN MENU");
     this.operationStatusError = true;
     this.screen = "confirm-quit-main";
     this.render();
@@ -1213,17 +1217,17 @@ export class GameFlowUI {
       const definition = campaignSavePreviewLevel(save);
       const preview = element('img', 'game-slot-preview');
       preview.src = `${import.meta.env.BASE_URL}level-previews/${definition.placeholder ? 'coming-soon.svg' : `${definition.previewKey ?? definition.progressKey}.jpg`}`;
-      preview.alt = definition.name;
+      preview.alt = localize(definition.name);
       preview.addEventListener('load', () => this.invalidatePreCrt());
-      const levelName = element('span', 'game-slot-level'); levelName.textContent = definition.name;
+      const levelName = element('span', 'game-slot-level'); levelName.textContent = localize(definition.name);
       contents.append(preview, levelName);
     } else {
-      const empty = element('span', 'game-slot-empty'); empty.textContent = 'EMPTY'; contents.append(empty);
+      const empty = element('span', 'game-slot-empty'); empty.textContent = t("EMPTY"); contents.append(empty);
     }
     const number = element("strong", "game-slot-number");
-    number.textContent = `SLOT ${slot}`;
+    number.textContent = t('SLOT {slot}', { slot });
     const detail = element("span", "game-slot-detail");
-    if (!save) detail.textContent = "START FRESH";
+    if (!save) detail.textContent = t("START FRESH");
     else {
       const totals = this.campaign.totals(save);
       detail.textContent = `${totals.percent}%`;
@@ -1239,7 +1243,7 @@ export class GameFlowUI {
     const layout = element("div", "game-pause-layout");
     const actions = element("div", "game-pause-actions timber-card");
     const paused = element("div", "game-eyebrow");
-    paused.textContent = state.inWarpRoom ? "ISLAND MAP" : "PAUSED";
+    paused.textContent = state.inWarpRoom ? t("ISLAND MAP") : t("PAUSED");
     const list = element("div", "game-menu-list");
     list.append(this.button("RESUME", this.callbacks.onResume), this.button(state.inWarpRoom ? "LEVEL STATS" : "LEVEL SELECT", () => this.openLevelSelect()));
     const openOptions = (): void => {
@@ -1275,7 +1279,7 @@ export class GameFlowUI {
     debug.classList.add("game-debug-toggle");
     debug.setAttribute("aria-pressed", String(this.debugVisible));
     list.append(debug);
-    const name = element("p", "game-panel-subtitle"); name.textContent = state.levelName;
+    const name = element("p", "game-panel-subtitle"); name.textContent = localize(state.levelName);
     actions.append(paused, name, list);
 
     const progress = this.progressCard();
@@ -1325,13 +1329,13 @@ export class GameFlowUI {
     const previous = this.button('◀', () => this.changeLevelSelectIsland(-1));
     const next = this.button('▶', () => this.changeLevelSelectIsland(1));
     previous.classList.add('game-island-arrow'); next.classList.add('game-island-arrow');
-    previous.setAttribute('aria-label', 'Previous island'); next.setAttribute('aria-label', 'Next island');
+    previous.setAttribute('aria-label', "Previous island"); next.setAttribute('aria-label', "Next island");
     previous.disabled = next.disabled = islands.length < 2;
     const heading = element('div');
-    const title = element('h1', 'game-panel-title'); title.textContent = island?.name.toUpperCase() ?? 'NO UNLOCKED ISLANDS';
+    const title = element('h1', 'game-panel-title'); title.textContent = localize(island?.name.toUpperCase() ?? 'NO UNLOCKED ISLANDS');
     const pages = element('div', 'game-level-text game-island-pages');
     pages.textContent = islands.map(item => item === island ? '●' : '○').join('  ');
-    pages.setAttribute('aria-label', `${island?.name ?? ''} · ${island?.subtitle ?? ''}`);
+    pages.setAttribute('aria-label', `${localize(island?.name ?? '')} · ${localize(island?.subtitle ?? '')}`);
     heading.append(title, pages); header.append(previous, heading, next);
     layout.append(header);
     if (!island) {
@@ -1369,9 +1373,9 @@ export class GameFlowUI {
       });
       row.classList.add('game-level-row'); row.dataset.levelKey = definition.progressKey;
       row.setAttribute('role', 'option');
-      row.setAttribute('aria-label', `${definition.name}, ${this.campaign.levelStatus(definition.progressKey)}`);
+      row.setAttribute('aria-label', `${localize(definition.name)}, ${this.campaign.levelStatus(definition.progressKey)}`);
       row.dataset.availability = definition.placeholder ? 'planned' : this.campaign.levelPlayable(definition.progressKey) ? 'ready' : 'locked';
-      const label = element('span', 'game-level-label'); label.textContent = `${String(index + 1).padStart(2, '0')}  ${definition.name.toUpperCase()}`;
+      const label = element('span', 'game-level-label'); label.textContent = `${String(index + 1).padStart(2, '0')}  ${localize(definition.name.toUpperCase())}`;
       const marker = element('span', 'game-level-mark'); marker.textContent = definition.placeholder ? '…' : progress?.cleared ? '✓' : this.campaign.levelPlayable(definition.progressKey) ? '' : '·';
       row.append(label, marker);
       row.addEventListener('pointerdown', event => { touchActivation = event.pointerType === 'touch'; });
@@ -1383,7 +1387,7 @@ export class GameFlowUI {
       if (definition.progressKey === this.levelSelectKey) this.selected = this.navButtons.indexOf(row);
     }
     this.levelSelectDetail = element('section', 'game-level-detail');
-    this.levelSelectDetail.setAttribute('aria-label', 'Selected level progress');
+    this.levelSelectDetail.setAttribute('aria-label', "Selected level progress");
     this.levelSelectDetail.setAttribute('aria-live', 'polite');
     previewFrame.append(this.levelSelectPreview);
     columns.append(previewFrame, this.levelSelectDetail, list); layout.append(columns);
@@ -1408,11 +1412,11 @@ export class GameFlowUI {
     const progress = this.campaign.levelProgress(definition.levelId);
     detail.replaceChildren();
     const text = (tag: 'h2'|'h3'|'p'|'span'|'strong', value: string, extra = '') => {
-      const node = element(tag, `game-level-text ${extra}`); node.textContent = value; return node;
+      const node = element(tag, `game-level-text ${extra}`); node.textContent = localize(value); return node;
     };
     if (this.levelSelectPreview) {
       this.levelSelectPreview.src = `${import.meta.env.BASE_URL}level-previews/${definition.placeholder ? 'coming-soon.svg' : `${definition.previewKey ?? definition.progressKey}.jpg`}`;
-      this.levelSelectPreview.alt = definition.name;
+      this.levelSelectPreview.alt = localize(definition.name);
     }
     detail.append(text('h2', definition.name.toUpperCase(), 'game-level-name'));
     const status = this.campaign.levelStatus(key);
@@ -1420,7 +1424,7 @@ export class GameFlowUI {
     detail.classList.toggle('is-level-placeholder', !!definition.placeholder);
     if (this.levelSelectPlay) this.levelSelectPlay.disabled = !this.campaign.levelPlayable(key);
     if (definition.placeholder) {
-      detail.append(text('h3','COMING SOON','game-level-record-title'), text('p', status === 'Coming soon' ? 'Level not built yet' : status, 'game-level-status'));
+      detail.append(text('h3','COMING SOON','game-level-record-title'), text('p', status === localize('Coming soon') ? 'Level not built yet' : status, 'game-level-status'));
       this.invalidatePreCrt(); return;
     }
     if (!this.campaign.levelPlayable(key)) detail.append(text('p',status,'game-level-status'));
@@ -1482,11 +1486,11 @@ export class GameFlowUI {
   private renderConfirmLevelSelect(): void {
     const destination = campaignLevelByKey(this.levelSelectKey);
     const card = element('div', 'game-options-card timber-card');
-    const title = element('h2', 'game-panel-title'); title.textContent = 'ARE YOU SURE?';
+    const title = element('h2', 'game-panel-title'); title.textContent = t("ARE YOU SURE?");
     const warning = element('p', 'game-panel-subtitle');
-    warning.textContent = `Switch to ${destination?.name ?? 'another level'}? All progress from this unfinished run will be forfeited. Saved collectibles and completed levels are kept.`;
+    warning.textContent = t('Switch to {level}? All progress from this unfinished run will be forfeited. Saved collectibles and completed levels are kept.', { level: localize(destination?.name ?? 'another level') });
     const actions = element('div', 'game-menu-list');
-    actions.append(this.button('CANCEL', () => this.goBack()), this.button('SWITCH LEVEL', () => {
+    actions.append(this.button("CANCEL", () => this.goBack()), this.button("SWITCH LEVEL", () => {
       if (destination && this.campaign.levelPlayable(destination.progressKey)) this.callbacks.onLevelSelect?.(destination.levelId);
     }, 'danger'));
     card.append(title, warning, actions); this.panel.append(card);
@@ -1516,7 +1520,7 @@ export class GameFlowUI {
   private renderOptions(): void {
     const card = element("div", "game-options-card timber-card");
     const title = element("h2", "game-panel-title");
-    title.textContent = "OPTIONS";
+    title.textContent = t("OPTIONS");
     const toggles = element("div", "game-menu-list game-toggle-list");
     const promptStyle = this.button("", () => {
       const index = inputPrompts.controllerOverride === null ? -1 : CONTROLLER_FAMILIES.indexOf(inputPrompts.controllerOverride);
@@ -1524,13 +1528,26 @@ export class GameFlowUI {
       syncPromptStyle(); this.invalidatePreCrt();
     });
     promptStyle.classList.add("game-toggle", "game-prompt-style");
-    promptStyle.innerHTML = '<span>PROMPT STYLE</span><strong></strong>';
+    promptStyle.innerHTML = `<span>${t('PROMPT STYLE')}</span><strong></strong>`;
     const syncPromptStyle = () => {
       const selected = inputPrompts.controllerOverride;
-      promptStyle.querySelector("strong")!.textContent = selected ? ({ps4:'PS4',ps5:'PS5',xbox:'XBOX',steamdeck:'DECK',switch:'SWITCH'}[selected]) : "AUTO";
+      promptStyle.querySelector("strong")!.textContent = selected ? ({ps4:'PS4',ps5:'PS5',xbox:'XBOX',steamdeck:'DECK',switch:'SWITCH'}[selected]) : t("AUTO");
       promptStyle.setAttribute("aria-label", `Controller prompts: ${selected ? PROMPT_FAMILY_NAMES[selected] : 'Automatic'}. Activate to change.`);
     };
     syncPromptStyle();
+    const language = this.button('', () => {
+      this.screen = 'language';
+      this.render();
+    });
+    language.classList.add('game-toggle', 'game-language');
+    language.dataset.submenu = 'language';
+    const languageLabel = element('span');
+    languageLabel.textContent = t('Language');
+    const languageName = element('strong');
+    languageName.lang = getLanguage();
+    languageName.textContent = LANGUAGES[getLanguage()];
+    language.append(languageLabel, languageName);
+    toggles.append(language);
     if (this.previousScreen === 'launch' || this.pauseState?.inWarpRoom) {
       const description = element('p', 'game-panel-subtitle');
       const modeButton = this.button('', () => {
@@ -1540,23 +1557,29 @@ export class GameFlowUI {
         this.invalidatePreCrt();
       });
       modeButton.classList.add('game-toggle', 'game-play-mode');
-      modeButton.innerHTML = '<span>PLAY MODE</span><strong></strong>';
+      modeButton.innerHTML = `<span>${t('PLAY MODE')}</span><strong></strong>`;
       const syncMode = (): void => {
         const mode = this.callbacks.getPlayMode();
-        modeButton.querySelector('strong')!.textContent = mode.toUpperCase();
+        modeButton.querySelector('strong')!.textContent = localize(mode.toUpperCase());
         modeButton.dataset.playMode = mode;
         modeButton.setAttribute('aria-label', `Play mode: ${mode}. Activate to switch.`);
         description.textContent = mode === 'modern'
-          ? 'Endless lives. Deaths are counted. No Game Over.'
-          : 'Limited lives. Lose your last life and face Game Over.';
+          ? t("Endless lives. Deaths are counted. No Game Over.")
+          : t("Limited lives. Lose your last life and face Game Over.");
       };
       syncMode();
       toggles.append(modeButton, description);
     }
+    const guideButton = this.button('TRICK GUIDE', () => {
+      this.trickGuidePage = 0;
+      this.screen = 'trick-guide';
+      this.render();
+    });
+    guideButton.dataset.submenu = 'trick-guide';
     toggles.append(
-      this.volumeSlider("SFX", "sfxVolume"),
-      this.volumeSlider("MUSIC", "musicVolume"),
-      this.toggleButton("CRT", this.callbacks.getCrtEnabled(), (enabled) => {
+      this.volumeSlider(t("SFX"), "sfxVolume"),
+      this.volumeSlider(t("MUSIC"), "musicVolume"),
+      this.toggleButton(t("CRT"), this.callbacks.getCrtEnabled(), (enabled) => {
         this.callbacks.onCrtEnabled(enabled);
         return enabled;
       }),
@@ -1571,17 +1594,13 @@ export class GameFlowUI {
           this.invalidatePreCrt();
         });
         button.classList.add("game-toggle", "game-resolution");
-        button.innerHTML = "<span>RESOLUTION</span><strong></strong>";
+        button.innerHTML = `<span>${t('RESOLUTION')}</span><strong></strong>`;
         const sync = () => this.syncRenderResolutionButton(button);
         sync();
         return button;
       })(),
       promptStyle,
-      this.button('TRICK GUIDE', () => {
-        this.trickGuidePage = 0;
-        this.screen = 'trick-guide';
-        this.render();
-      }),
+      guideButton,
     );
     card.append(title, toggles);
     // Prompt style is constructed before its synchronizer; navigate in the
@@ -1591,18 +1610,38 @@ export class GameFlowUI {
     layout.append(card, this.progressCard()); this.panel.append(layout);
   }
 
+  private renderLanguages(): void {
+    const card = element('section', 'game-options-card game-language-card timber-card');
+    const title = element('h2', 'game-panel-title');
+    title.textContent = t('Language');
+    const list = element('div', 'game-menu-list game-toggle-list');
+    for (const code of languageCodes) {
+      const button = this.button(LANGUAGES[code], () => {
+        setLanguage(code);
+        this.goBack();
+      });
+      button.lang = code;
+      button.dataset.language = code;
+      button.setAttribute('aria-pressed', String(code === getLanguage()));
+      list.append(button);
+      if (code === getLanguage()) this.selected = this.navButtons.indexOf(button);
+    }
+    card.append(title, list);
+    this.panel.append(card);
+  }
+
   private changeTrickGuidePage(delta: number): void {
     this.trickGuide?.change(delta);
   }
 
   private renderTrickGuide(): void {
     const guide = element('section', 'game-trick-guide');
-    const title = element('h2', 'game-panel-title'); title.textContent = 'TRICK GUIDE';
+    const title = element('h2', 'game-panel-title'); title.textContent = t("TRICK GUIDE");
     const pager = element('div', 'game-trick-pager');
     const previous = this.button('◀', () => this.changeTrickGuidePage(-1));
-    previous.setAttribute('aria-label', 'Previous trick page');
+    previous.setAttribute('aria-label', "Previous trick page");
     const next = this.button('▶', () => this.changeTrickGuidePage(1));
-    next.setAttribute('aria-label', 'Next trick page');
+    next.setAttribute('aria-label', "Next trick page");
     const page = element('span');
     pager.append(previous, page, next);
     const content = element('div', 'game-trick-content');
@@ -1619,9 +1658,9 @@ export class GameFlowUI {
     fallback.setAttribute("aria-hidden", "true");
     const content = element("div", "game-over-copy");
     const title = element("h2", "game-over-title");
-    title.textContent = "GAME OVER";
+    title.textContent = t("GAME OVER");
     const question = element("p", "game-over-question");
-    question.textContent = "RETRY LEVEL?";
+    question.textContent = t("RETRY LEVEL?");
     const list = element("div", "game-menu-list game-over-actions");
     list.append(
       this.button("YES", this.callbacks.onGameOverRetry),
@@ -1659,12 +1698,12 @@ export class GameFlowUI {
     );
     const eyebrow = element("div", "game-eyebrow");
     eyebrow.textContent = state.kind === "time-trial"
-      ? "TIME TRIAL COMPLETE"
+      ? t("TIME TRIAL COMPLETE")
       : state.firstClear
-        ? "COURSE CLEAR"
-        : "RUN COMPLETE";
+        ? t("COURSE CLEAR")
+        : t("RUN COMPLETE");
     const title = element("h2", "game-results-title");
-    title.textContent = state.levelName;
+    title.textContent = localize(state.levelName);
     const tally = element(
       "div",
       `game-results-tally game-results-tally-${state.kind}`,
@@ -1674,18 +1713,18 @@ export class GameFlowUI {
       const targets = state.medalTimes ?? defaultMedalTimes(state.relicTarget);
       const medal = medalForTime(state.actualTime, targets);
       tally.innerHTML = `
-        <div class="game-results-run-time"><span>YOUR TIME</span><strong>${this.formatTime(state.actualTime)}</strong></div>
-        <div class="game-results-medal"><span>MEDAL</span></div>
-        ${TIME_MEDALS.map(tier => `<div><span>${tier.toUpperCase()} TARGET</span><strong>${this.formatTime(targets[tier])}</strong></div>`).join("")}
-        <div><span>BOXES</span><strong>${state.boxes} / ${state.totalBoxes}</strong></div>
-        <div class="game-results-bests"><span>YOUR BEST TIMES</span><strong>${bestTimes.map((time) => this.formatTime(time)).join(" · ") || "—"}</strong></div>`;
+        <div class="game-results-run-time"><span>${t("YOUR TIME")}</span><strong>${this.formatTime(state.actualTime)}</strong></div>
+        <div class="game-results-medal"><span>${t("MEDAL")}</span></div>
+        ${TIME_MEDALS.map(tier => `<div><span>${localize(`${tier.toUpperCase()} TARGET`)}</span><strong>${this.formatTime(targets[tier])}</strong></div>`).join("")}
+        <div><span>${t("BOXES")}</span><strong>${state.boxes} / ${state.totalBoxes}</strong></div>
+        <div class="game-results-bests"><span>${t("YOUR BEST TIMES")}</span><strong>${bestTimes.map((time) => this.formatTime(time)).join(" · ") || "—"}</strong></div>`;
       tally.querySelector('.game-results-medal')?.append(rewardSlot('medal', !!medal, medal));
     } else {
       tally.innerHTML = `
-        <div><span>BOXES</span><strong>${state.boxes} / ${state.totalBoxes}</strong></div>`;
+        <div><span>${t("BOXES")}</span><strong>${state.boxes} / ${state.totalBoxes}</strong></div>`;
       if (state.timeTrialUnlocked) {
         const trial = element("div", "game-results-trial-unlocked");
-        trial.innerHTML = `<span>TIME TRIAL UNLOCKED</span><strong>GOLD TARGET ${this.formatTime(state.medalTimes?.gold ?? state.relicTarget ?? CAMPAIGN_TIME_RELIC_TARGET_SECONDS)}</strong>`;
+        trial.innerHTML = `<span>${t("TIME TRIAL UNLOCKED")}</span><strong>${t("GOLD TARGET")} ${this.formatTime(state.medalTimes?.gold ?? state.relicTarget ?? CAMPAIGN_TIME_RELIC_TARGET_SECONDS)}</strong>`;
         tally.appendChild(trial);
       }
     }
@@ -1714,21 +1753,21 @@ export class GameFlowUI {
     const card = element("div", "game-progress-card timber-card");
     const head = element("div", "game-progress-head");
     const title = element("h2");
-    title.textContent = "COLLECTIBLES";
+    title.textContent = t("COLLECTIBLES");
     const percent = element("strong");
     percent.textContent = `${totals.percent}%`;
     head.append(title, percent);
     const grid = element("div", "game-progress-grid");
     for (const [kind, count, max] of [['crystal', totals.crystals, totals.maxCrystals], ['gem', totals.gems, totals.maxGems], ['medal', totals.relics, totals.maxRelics], ['cup', totals.cups, totals.maxCups]] as const) {
       const cell = element('div'); const countNode = element('strong'); countNode.textContent = `${count}/${max}`;
-      const caption = element('small'); caption.textContent = {crystal:'CRYSTALS',gem:'GEMS',medal:'MEDALS',cup:'CUPS'}[kind];
+      const caption = element('small'); caption.textContent = localize({crystal:'CRYSTALS',gem:'GEMS',medal:'MEDALS',cup:'CUPS'}[kind]);
       cell.append(rewardSlot(kind, count > 0), countNode, caption); grid.append(cell);
     }
     const cleared = element("p", "game-progress-cleared");
-    cleared.textContent = `${totals.cleared} OF ${totals.maxLevels} LEVELS CLEARED`;
+    cleared.textContent = t('{cleared} OF {total} LEVELS CLEARED', { cleared: totals.cleared, total: totals.maxLevels });
     const coloured = element('section', 'game-coloured-collection');
-    coloured.setAttribute('aria-label', 'Coloured gems');
-    const colouredTitle = element('h3', 'game-coloured-title'); colouredTitle.textContent = 'COLOURED GEMS';
+    coloured.setAttribute('aria-label', t("COLOURED GEMS"));
+    const colouredTitle = element('h3', 'game-coloured-title'); colouredTitle.textContent = t("COLOURED GEMS");
     const sockets = element('div', 'game-coloured-sockets');
     for (const colour of Object.keys(COLOURED_GEMS) as ColouredGemColour[]) {
       const earned = CAMPAIGN_LEVELS.some(level => !level.placeholder && level.colouredGem === colour && this.campaign.colouredGemEarned(level.levelId));
@@ -1750,7 +1789,7 @@ export class GameFlowUI {
     const input = element('input', 'game-volume-input');
     input.type = 'range'; input.min = '0'; input.max = String(AUDIO_VOLUME_STEPS); input.step = '1';
     input.value = String(Math.round(this.options[key] * AUDIO_VOLUME_STEPS));
-    input.setAttribute('aria-label', `${label === 'SFX' ? 'SFX' : 'Music'} volume`);
+    input.setAttribute("aria-label", label);
     const sync = (): void => {
       const step = Number(input.value);
       value.textContent = String(step);
@@ -1796,13 +1835,13 @@ export class GameFlowUI {
     const button = this.button("", () => {
       active = mutate(!active);
       button.setAttribute("aria-pressed", String(active));
-      button.querySelector("strong")!.textContent = active ? "ON" : "OFF";
+      button.querySelector("strong")!.textContent = active ? t("ON") : t("OFF");
       button.classList.toggle("toggle-off", !active);
       this.invalidatePreCrt();
     });
     button.classList.add("game-toggle");
     button.setAttribute("aria-pressed", String(on));
-    button.innerHTML = `<span>${label}</span><strong>${on ? "ON" : "OFF"}</strong>`;
+    button.innerHTML = `<span>${label}</span><strong>${on ? t("ON") : t("OFF")}</strong>`;
     button.classList.toggle("toggle-off", !on);
     return button;
   }
@@ -1810,7 +1849,7 @@ export class GameFlowUI {
   private button(label: string, action: () => void, tone = ""): HTMLButtonElement {
     const button = element("button", `game-menu-button${tone ? ` ${tone}` : ""}`);
     button.type = "button";
-    button.textContent = label;
+    button.textContent = localize(label);
     button.addEventListener("click", () => {
       if (button.disabled || this.transitionActive || this.startupLoading) return;
       action();
@@ -1855,7 +1894,7 @@ export class GameFlowUI {
     this.root.setAttribute("aria-modal", String(!this.debugVisible));
     const button = this.panel.querySelector<HTMLButtonElement>(".game-debug-toggle");
     if (button) {
-      button.textContent = this.debugVisible ? "HIDE DEBUG MENUS" : "SHOW DEBUG MENUS";
+      button.textContent = this.debugVisible ? t("HIDE DEBUG MENUS") : t("SHOW DEBUG MENUS");
       button.setAttribute("aria-pressed", String(this.debugVisible));
     }
     if (this.debugVisible) this.cancelScheduledFocus();
@@ -1984,9 +2023,10 @@ export class GameFlowUI {
   }
 
   private goBack(): void {
-    if (this.screen === 'trick-guide') {
+    if (this.screen === 'trick-guide' || this.screen === 'language') {
+      const origin = this.screen;
       this.screen = 'options'; this.render();
-      this.selected = this.navButtons.findIndex(button => button.textContent === 'TRICK GUIDE');
+      this.selected = this.navButtons.findIndex(button => button.dataset.submenu === origin);
       this.syncSelection();
     } else if (this.screen === "confirm-level-select") {
       this.screen = "level-select"; this.render();
@@ -2100,6 +2140,7 @@ export class GameFlowUI {
       case "confirm-level-select": return "Switch level confirmation";
       case "options": return "Game options";
       case "trick-guide": return "Trick guide";
+      case "language": return LANGUAGES[getLanguage()];
       case "gameover": return "Game over";
       case "results": return "Run results";
       default: return "Game menu";

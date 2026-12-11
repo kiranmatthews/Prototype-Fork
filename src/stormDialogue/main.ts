@@ -8,7 +8,7 @@ import type { Player } from '../player';
 import { STORM_TAKES, type StormTake } from './takes';
 
 const base = import.meta.env.BASE_URL + 'characters/storm-head/';
-const takeRevision = '?take=rusty-rails-v4';
+const takeRevision = '?take=rusty-rails-v5';
 
 export type StormSequenceId = 'rusty-rails' | 'storm-trio' | 'storm-face-study' | 'storm-heads';
 

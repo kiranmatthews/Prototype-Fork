@@ -1,3 +1,4 @@
+import { t } from './i18n';
 // Canvas-native gameplay HUD composition.
 //
 // The browser HUD still owns state, layout, accessibility and interaction. This
@@ -294,7 +295,8 @@ export function readRooHudText(element: HTMLElement | undefined): string {
 /** DOM and native HUD share one complete Modern readout, including its count. */
 export function formatLifeHudValue(value: string | number, deathsMode: boolean): string {
   const count = String(value).trim().replace(/\s+DEATHS?$/i, '');
-  return deathsMode ? `${count} ${count === '1' ? 'DEATH' : 'DEATHS'}` : count;
+  if (!/^\d+$/.test(count)) return count; // A DOM readout can already contain the localized caption.
+  return deathsMode ? t(count === '1' ? '{count} DEATH' : '{count} DEATHS', { count }) : count;
 }
 
 export class GameHudSurface {
@@ -549,7 +551,7 @@ export class GameHudSurface {
       this.mark();
       return;
     }
-    this.drawRooInRect(ctx, readRooHudText(title) || "BONUS", rect, {
+    this.drawRooInRect(ctx, readRooHudText(title) || t("BONUS"), rect, {
       size: titleSize,
       align: "center",
       palette: "bonus",
@@ -945,7 +947,7 @@ export class GameHudSurface {
         height: 24 * sy,
       };
       const labelSize = 22 * sy * scoreScale;
-      this.drawRooInRect(ctx, frame.score?.label ?? (readRooHudText(this.elements.scoreLabel) || "SCORE"), labelRect, {
+      this.drawRooInRect(ctx, frame.score?.label ?? (readRooHudText(this.elements.scoreLabel) || t("SCORE")), labelRect, {
         size: labelSize,
         align: "right",
         tracking: sourceTrackingPixels(SOURCE_HUD_TRACKING.word, labelSize),
@@ -1052,7 +1054,7 @@ export class GameHudSurface {
     }
     ctx.restore();
     this.mark();
-    const label = explicit?.label ?? (readRooHudText(this.elements.boostLabel) || "BALANCE");
+    const label = explicit?.label ?? (readRooHudText(this.elements.boostLabel) || t("BALANCE"));
     const labelRect = this.rect(this.elements.boostLabel, layout) ?? {
       x: width / 2 - 90 * sy,
       y: ringRect.y + ringRect.height + 4 * sy,
@@ -1364,8 +1366,8 @@ export class GameHudSurface {
     ctx.restore();
     this.mark();
     const sy = height / 720;
-    const title = explicit?.title ?? (readRooHudText(this.elements.deathTitle) || "GAME OVER");
-    const sub = explicit?.sub ?? (readRooHudText(this.elements.deathSub) || "press any button");
+    const title = explicit?.title ?? (readRooHudText(this.elements.deathTitle) || t("GAME OVER"));
+    const sub = explicit?.sub ?? (readRooHudText(this.elements.deathSub) || t("press any button"));
     const titleRect = this.rect(this.elements.deathTitle, layout) ?? {
       x: width * 0.03,
       y: height / 2 - 78 * sy,

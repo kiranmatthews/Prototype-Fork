@@ -8,6 +8,7 @@
  * Light tracks, Morph Target / Skeletal tracks, Audio & Director Cue markers).
  */
 
+import type { GameLanguage } from '../i18n/locale';
 import type { StormHeadDesign } from '../character/stormHead';
 
 export type Vec3Tuple = [number, number, number];
@@ -201,7 +202,9 @@ export interface AudioTrackSpec {
 export interface SubtitleCue {
   readonly start: number;
   readonly end: number;
+  /** Source caption and optional translations all use this cue's audio clock. */
   readonly text: string;
+  readonly translations?: Readonly<Partial<Record<GameLanguage, string>>>;
   readonly speakerId?: string;
 }
 
