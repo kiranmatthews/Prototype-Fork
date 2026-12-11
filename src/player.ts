@@ -79,7 +79,8 @@ import {
   newLaneCursor,
 } from './level';
 import { boardTake, sfx } from './audio';
-import { FootstepAudio, footstepSurface } from './footstepAudio';
+import { FootstepAudio } from './footstepAudio';
+import { contactMaterial, PlayerSound, type ContactMaterial } from './playerSound';
 import {ropeBridgeContacts} from './ropeBridges';
 import { Rail, RailSample, nearestRail } from './rails';
 import { naturalRailLandingTime, railLandingFraction } from './grindLanding';
@@ -4718,7 +4719,8 @@ export class Player {
     this.dropInT = -1; this.dropInOffset.set(0,0,0); this.previousDropInOffset.set(0,0,0);
     this.stepRenderOffsetY = 0; this.previousStepRenderOffsetY = 0;
     this.wallPlantHoldBack.set(0,0,0);this.wallPlantHoldBackDrawn.set(0,0,0);this.wallPlantHoldBackBefore.set(0,0,0);
-    this.footstepAudio.contacts.reset();
+    this.footstepAudio.reset();
+    this.sound.reset();
     this.renderInterpolator.snap();
     this.group.position.copy(this.pos);
     this.renderPosition.copy(this.pos);
@@ -5076,10 +5078,72 @@ export class Player {
       Math.abs(this.speed) > 0.3 && this.skateSoundContact;
   }
 
+  private readonly sound = new PlayerSound();
+  private wallMaterial: ContactMaterial = 'concrete';
+  private handMotion: 'crawl' | 'swim' | null = null;
+
+  private supportSound(hit = this.groundHit): ContactMaterial {
+    const wet = hit && this.runLevel?.wetsFeet?.(this.pos.x,hit.y,this.pos.z);
+    return contactMaterial(hit, !!wet);
+  }
+
+  private railMaterial(): ContactMaterial | 'rope' {
+    const rail = this.grindRail;
+    if (!rail || !this.runLevel) return 'metal';
+    if (this.runLevel.isRopeRail(rail)) return 'rope';
+    const mesh = this.runLevel.edgeSupport(rail);
+    return mesh ? contactMaterial({mesh}) : 'metal';
+  }
+
+  private wallSound(box: THREE.Box3 | null, level: Level, face?: ParkWallFace): ContactMaterial {
+    const owner = face?.mesh ?? (box && level.wallSupport(box));
+    if (!owner) return 'concrete';
+    return owner instanceof THREE.Mesh ? contactMaterial({mesh:owner}) :
+      contactMaterial({name:owner.tex ?? owner.nm});
+  }
+
+  /** Called only for the local rider, once after interpolation. */
+  updateMovementAudio(vehicle: boolean, braking: boolean): void {
+    const live = !vehicle && !this.resultsPose && this.worldMapBaseScale === null &&
+      this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished';
+    if (!live) this.footstepAudio.reset();
+    const ground = live && this.grounded && this.state === 'ride';
+    const material = ground ? this.supportSound() : null;
+    const roll = live && this.skateSoundRolling;
+    const grind = live && this.state === 'grind' && !this.isBailing ? this.railMaterial() : null;
+    const speed = grind ? this.grindVel : this.sliding ? Math.abs(this.slideSpd) : this.animationPlanarSpeed;
+    const wind = live && this.state === 'air' && !this.wallriding && !roll ?
+      Math.min(1,Math.max(0,(Math.hypot(speed,this.vVel)-17)/31)) : 0;
+    this.sound.mix({
+      material, speed, roll, grind, wind, braking:roll && ground && braking && speed>.4,
+      wall:live && this.wallriding ? this.wallMaterial : null,
+      scrape:ground && (this.sliding || this.isBailing || this.slipping || (material==='ice' && !roll)),
+      swim:live && this.swimming, kite:live && this.kiteScraping,
+      mud:material==='mud' && this.freeSkate ? this.mudRev : 0,
+    });
+  }
+
+  private updateHandAudio(hint: string): void {
+    const motion = hint==='player.crawl' && this.grounded && !this.isBailing ? 'crawl' :
+      hint==='player.swim' && this.swimming ? 'swim' : null;
+    const hands = this.footstepAudio.hands;
+    if (this.handMotion !== motion) hands.reset();
+    this.handMotion = motion;
+    if (!motion || !this.wristL || !this.wristR) { hands.reset(); return; }
+    // Arm swing relative to the other hand removes body bob and wave motion.
+    const normal = motion==='swim' ? THREE.Object3D.DEFAULT_UP : this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
+    const left = this.wristL.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
+    const right = this.wristR.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
+    for (const side of hands.sample([left,right],true)) {
+      this.footstepAudio.palm(side,motion==='swim' ? 'water' : this.supportSound(),motion==='swim');
+    }
+  }
+
   /** Call once with the interpolated render pose, after the fixed-step loop.
    * No forward-speed timer: lateral/backward motion uses the same actual feet. */
   updateFootstepAudio(): void {
     const hint = this.animationClipHint;
+    this.updateHandAudio(hint);
     if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.sliding ||
         this.isBailing || this.slipping || this.teetering || this.resultsPose || this.worldMapBaseScale !== null ||
         (hint !== 'player.run' && hint !== ICE_WALK_CLIP_ID && hint !== STICKY_WALK_CLIP_ID) || this.proceduralFootwear.length !== 2) {
@@ -5109,10 +5173,7 @@ export class Player {
     }
     for (const side of this.footstepAudio.contacts.sample(heights, hint === ICE_WALK_CLIP_ID)) {
       const hit = this.groundHit;
-      const material = (hit?.mesh as THREE.Mesh | undefined)?.material;
-      const materials = Array.isArray(material) ? material : material ? [material] : [];
-      const name = [hit?.name, ...materials.map(value => value.userData.texKind)].join(' ');
-      const surface = footstepSurface(hit?.surface ?? surfaceFromName(hit?.name), name);
+      const surface = this.supportSound(hit);
       const bridge=hit?.mesh?ropeBridgeContacts.get(hit.mesh):undefined;
       if(bridge)bridge.step(side,this.animationPlanarSpeed/Math.max(.001,TUNING.walkSpeed));
       else this.footstepAudio.play(side, surface, this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed));
@@ -5295,7 +5356,8 @@ export class Player {
     this.speedPadCap = Math.max(this.speedPadCap, hit?.speedPadSpeed ?? 48);
     this.registerSkateBoost();
     this.emitSparks(10, SPEED_PAD_GREEN, 1.8);
-    sfx.play('skateTransition', 0.75, 1.35);
+    sfx.play('pad', .47);
+    sfx.play('dash',.35);
   }
 
   /** Called only by airborne landing arbitration, never by grounded support. */
@@ -5349,7 +5411,7 @@ export class Player {
       };
     }
     this.score(CONST.ptsBouncy, 'Boing');
-    sfx.play('crateBounce', 0.8, input.jumpHeld ? 1.25 : 1.05);
+    sfx.play('trampoline', .63, input.jumpHeld ? 1.12 : .96);
     return true;
   }
 
@@ -7256,6 +7318,7 @@ export class Player {
         this.bailRecoverySprawl = this.dropPose;
         if (this.riderG) {
           this.riderG.getWorldQuaternion(this.bailRecoveryOrientation);
+          sfx.play('getUp',.27);
           this.bailResponse.startRecovery(this.bailRecoveryOrientation, this.groundHit!.normal);
           if (articulated) this.articulated!.beginRise(this.ragdollPoseJoints(),this.riderG,this.pos,this.groundHit);
           this.riderG.localToWorld(this.bailRecoveryAnchor.set(0, this.characterWaistLocal(.82), 0)).sub(this.pos);
@@ -7431,7 +7494,8 @@ export class Player {
         this.landingScoring = false;
         this.comboTimer = Math.max(this.comboTimer, TUNING.manualLandGrace);
         this.emitSparks(6, 0xa0e8ff, 1.4);
-        sfx.play('skateTransition', 0.55, 1.3);
+        sfx.play('revert', .51);
+        this.sound.hit(this.supportSound(),.38);
       }
     }
 
@@ -7771,6 +7835,7 @@ export class Player {
     if (this.freeSkate || this.airFromSkate) this.swimVelocity.copy(this.axisF).multiplyScalar(this.speed);
     this.swimVelocity.clampLength(0, SWIMMING.fastSpeed);
     this.swimImmersion = SWIMMING.idleImmersion;
+    sfx.play('splash', .42 + Math.min(.36, Math.abs(this.vVel)*.018));
     this.state = 'swim';
     this.grounded = false;
     this.freeSkate = this.skateOn = this.airFromSkate = false;
@@ -7846,6 +7911,7 @@ export class Player {
         this.swimVelocity.set(0, 0, 0);
         this.chargedJump(dt);
         this.swimJumpAir = true;
+        sfx.play('swimExit', .57);
         this.lastJumpType = 'Water Jump';
         return;
       }
@@ -8239,6 +8305,7 @@ export class Player {
   // jumpVelocity. The jump's IDENTITY is decided here, at release, from the
   // state and speed you're carrying — not from how X was pressed.
   private chargedJump(dt: number): void {
+    if (this.grounded && this.state === 'ride') this.sound.hit(this.supportSound(), this.freeSkate ? .38 : .22);
     this.footJumpStudyLaunch = null;
     this.ledgeClimbRecovery = -1;
     if(this.onFootJumpStudy?.direct)this.hangExitW = 0;
@@ -8456,8 +8523,9 @@ export class Player {
     this.chargeTimer = 0;
   }
 
-  private noteRagdollGroundImpact(): void {
+  private noteRagdollGroundImpact(hit = this.groundHit): void {
     this.ragImpacts++;
+    if (this.ragImpacts === 1) this.sound.hit(this.supportSound(hit), .48 + this.bailSeverity / 55, true);
     // The posed contact impulse owns the physical reaction. Flail pulses are
     // reserved for player attempts; adding one here double-kicked hard hits
     // and invented a full-body thrash even on a nearly settled soft contact.
@@ -9256,7 +9324,7 @@ export class Player {
   private returnFromOutOfBounds(level:Level):void {
     // Out over a park's sea, he goes in with the game's own splash.
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
-    if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
+    if(sea!==null&&this.pos.y<sea+.5)sfx.play('splash',.77,.89);
     this.loseCombo();this.grindBoostT=0;
     this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();this.chiefInput.reset();
     this.settle(level,this.recoveryHeading);
@@ -9378,7 +9446,8 @@ export class Player {
     if (this.parkBoardStanding && push && !input.grabHeld) {
       this.endParkBoardStop();
       this.pullbackBrakeLatched = false;
-      sfx.play(boardTake('boardPush'), .45, 1, .023);
+      this.sound.hit(this.supportSound(),.36);
+      sfx.play(boardTake('boardPush'), .33, 1, .023);
       this.parkPushTime = dt;
       this.speed = parkPushSpeed(dt);
       this.skateMountT = 0;
@@ -9406,7 +9475,7 @@ export class Player {
         this.endParkBoardStop();
         this.pullbackBrakeLatched = false;
         // (his foot comes off the tail and the nose comes down on its wheels)
-        sfx.play(boardTake('boardDown'), .5, 1.05, .03); sfx.play('footstep2', .5, 1.1);
+        sfx.play(boardTake('boardDown'), .5, 1.05, .03); sfx.play(this.supportSound()+'.walk1', .5, 1.1);
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
@@ -9778,6 +9847,10 @@ export class Player {
       !this.crawling &&
       this.skateBlockT <= 0);
     if (free && !this.freeSkate) {
+      if (this.grounded && !this.isBailing) {
+        sfx.play(boardTake('boardDown'), .31);
+        this.sound.hit(this.supportSound(), .25);
+      }
       this.iceSlideCarry = false;
       this.boardRunCarry = false;
       this.rollLandingT = -1;
@@ -9826,6 +9899,10 @@ export class Player {
       this.walkTurnaround = false;
       this.walkIntent.set(0, 0, 0);
     } else if (!free && this.freeSkate) {
+      if (this.grounded && steppedOff && !this.isBailing) {
+        sfx.play('dismount', .35);
+        sfx.play(this.supportSound() + '.walk0', .29);
+      }
       this.softSkateImpactT = 0;
       this.stance = DEFAULT_SKATE_STANCE; // feet down: reset the next mount's facing
       // back onto the course grid: keep the along-course velocity component
@@ -11271,7 +11348,7 @@ export class Player {
       }
     }
     // Both rider and discarded deck retain the complete departure momentum.
-    if(mounted)this.throwBoard(true);
+    if(mounted){this.throwBoard(true);sfx.play('dismount',.54);}
     // The trailing foot flicks the loose deck sideways out of the palm/roll
     // path. Its forward carry is intact; the rider receives no counter-impulse.
     if (mounted&&this.looseBoard) this.flyBoardVel.addScaledVector(this.axisL, 1.8 * this.stance);
@@ -12316,7 +12393,7 @@ export class Player {
             // the combo survives it — instead of the old alpha-flash absorb.
             this.bail(this.masks > 0);
             this.startRagdoll('side', Math.sign(this.speed) || 1);
-            this.noteRagdollGroundImpact();
+            this.noteRagdollGroundImpact(hit);
             this.vVel = 3.4 + Math.min(2.2, Math.abs(this.speed) * 0.12);
             this.state = 'air';
             this.grounded = false;
@@ -12410,7 +12487,7 @@ export class Player {
           // plays (ragdoll and all) — the mask makes it cheap instead: a
           // shorter knockdown, the deck stays with you, the combo survives.
           this.bail(this.masks > 0);
-          this.noteRagdollGroundImpact();
+          this.noteRagdollGroundImpact(hit);
           // A botched landing SLAPS the transition and the body kicks back up
           // off it — that rebound is what puts the ragdoll on show (grounded,
           // the sprawl would eat the whole crash in one frame).
@@ -12533,6 +12610,10 @@ export class Player {
         return;
       }
 
+      if (audibleSkateLanding && !this.isBailing && !wasPipeHang && this.footStudyImpact > 2.6 &&
+          !(hit.mesh && ropeBridgeContacts.has(hit.mesh))) {
+        this.sound.hit(this.supportSound(hit),.27+this.footStudyImpact/32,rollLanding || this.footStudyImpact>17);
+      }
       if (rollLanding && !this.isBailing && !this.slamActive) {
         this.beginRollLanding(incomingPlanarX, incomingPlanarZ);
       } else if (this.trampolineAir && !this.freeSkate && !this.isBailing && !this.slamActive) {
@@ -12585,7 +12666,7 @@ export class Player {
     this.rollOffT = 0;
     this.skateBlockT = this.rollLandingDuration;
     this.lastJumpType = 'Roll Landing';
-    sfx.play('footstep2', .65, .85);
+    sfx.play('getUp', .43, .83);
     this.emitDust(3);
   }
 
@@ -12792,7 +12873,7 @@ export class Player {
     const into = -BAIL_V.dot(n);
     const railDriven = !!this.articulated?.active && this.articulated.body.railFree;
     if (into <= 0 && !railDriven) return false;
-    this.noteRagdollGroundImpact();
+    this.noteRagdollGroundImpact(hit);
     if (railDriven) {
       this.articulated!.body.railFree = false;
       this.pos.y = hit.y;
@@ -12837,8 +12918,7 @@ export class Player {
         groundY: this.pos.y,
         strength: Math.min(2.2, 0.3 + (into - 3.2) / 9),
       });
-      sfx.play('crunch', Math.min(.55, into / 32),
-        THREE.MathUtils.clamp(1.3 - into * .02, .78, 1.28) * (.94 + Math.random() * .12));
+      if (this.ragImpacts > 1) this.sound.hit(this.supportSound(hit),Math.min(.64,into/27),true);
       this.emitSparks(3, 0xffb545, 1.2);
     }
     return rebound;
@@ -12904,7 +12984,8 @@ export class Player {
     this.slamFlatT = this.slamFlatDuration;
     this.speed = 0;
     this.score(CONST.ptsSlam, 'Body Slam');
-    sfx.play('crunch', 0.9);
+    this.sound.hit(this.supportSound(),.9,true);
+    sfx.play('bodySlam', .68);
     this.emitSparks(12, 0xd8e6ff, 2.5);
     for (const c of level.crates) {
       if (!c.alive || c.bouncy || c.metalBounce || c.pending) continue;
@@ -13437,7 +13518,7 @@ export class Player {
       }
       this.ropeFaceYaw = Math.atan2(-fx, -fz);
       this.visualYaw = this.ropeFaceYaw; // snap on grab, no turn-in jitter
-      sfx.play('ledgeGrab', 0.6, 0.85);
+      sfx.play(rs.rigid ? 'metal.palm0' : 'ropeCatch', .6, .85);
       this.emitDust(2);
       return true;
     }
@@ -13879,6 +13960,7 @@ export class Player {
     const rope = attached ? this.ropeObj : this.ropeBodyRope;
     // For the moment the body takes to leave a rope, its last hold keeps travelling with that rope.
     if (rope && !attached) flexibleRopePoint(rope, this.ropeD, this.ropeGripWorld);
+    const previousHolds = this.ropeBody.holds;
     const result = this.ropeBody.apply({
       body: this.bodyGroup,
       armL: this.armL, elbowL: this.elbowL, wristL: this.wristL,
@@ -13893,6 +13975,10 @@ export class Player {
         ? { rope: this.ropeReachRope, ropeD: this.ropeReachD, weight: this.ropeReachWeight * this.ropeReachWeight * (3 - 2 * this.ropeReachWeight) }
         : null,
     });
+    if (attached && this.ropeBody.holds > previousHolds) {
+      const grip = rope?.rigid ? 'metal.palm' : 'wood.palm';
+      sfx.play(grip + (this.ropeBody.holds % 2), .23, .85);
+    }
     this.ropeLeftGripError = result.leftGripError;
     this.ropeRightGripError = result.rightGripError;
     this.ropeGripRootOffsetY = result.rootOffsetY;
@@ -14239,7 +14325,7 @@ export class Player {
     this.manualArmed = 0;
     this.manualArmT = 0;
     this.score(CONST.ptsManualBase, type === 1 ? 'Manual' : 'Nose Manual', 'manual');
-    sfx.play('skateTransition', 0.35);
+    sfx.play('manual',.35,type===1?1:1.16);
   }
 
   // Release the manual. The caller owns whether this closes the combo.
@@ -14846,6 +14932,7 @@ export class Player {
 
   /** A walker gets on his board where he stands: the same hand-over the ordinary mount makes. */
   private mountBoardFromFoot(): void {
+    sfx.play(boardTake('boardDown'), .31);
     this.iceSlideCarry = false;
     this.boardRunCarry = false;
     this.rollLandingT = -1;
@@ -15602,7 +15689,7 @@ export class Player {
     } else {
       this.loseCombo();
     }
-    sfx.play('takeDamage', 0.8);
+    this.sound.reaction(cause==='rail' || impact>14 || Math.abs(entryVertical)>14);
     this.emitSparks(8, 0xffb545, 2);
     if (cause === 'balance') {
       this.bailBalanceFall = true;
@@ -16517,7 +16604,10 @@ export class Player {
     this.sideOnBalanceLatch = this.sideOnSpinLatch !== 0 ? this.sideOnSpinLatch
       : level?.zoneAt(this.pos.x, this.pos.z)?.line ? heldAtCatch : 0;
     // (the sparks a grind strikes are the rail sparks' alone: `grindSparkRail`)
-    sfx.play('railLand', 0.8);
+    const sound = this.railMaterial();
+    if (sound==='rope') sfx.play('ropeCatch',.59);
+    else if (sound==='metal') sfx.play('railLand',.66);
+    else this.sound.hit(sound,.74);
     // THPS SPEED-KEEP: the rail REDIRECTS the speed you brought instead of
     // dispensing its own. A clean aligned hit keeps everything; a hard
     // sideways clip is blended down toward the along component (a boardslide
@@ -16737,7 +16827,7 @@ export class Player {
     this.invulnSilent = true; // the tumble is the tell, not the flicker
     this.loseCombo();
     sfx.play('crunch', 0.9, 0.85); // the snap
-    sfx.play('takeDamage', 0.7);
+    this.sound.reaction(true);
     this.emitSparks(10, 0xb08040, 2.2); // splinters off the broken deck
     this.startRagdoll('air'); // no thrown deck — this one snapped to pieces
   }
@@ -16869,7 +16959,7 @@ export class Player {
     this.regrindCd = CONST.regrindCooldown * 2;
     this.balance = 0;
     this.balanceCritT = 0;
-    sfx.play('takeDamage', 0.8);
+    this.sound.reaction(false);
     this.invulnTimer = CONST.maskInvuln; // consistent with every other wipeout
     this.invulnSilent = true; // the tumble is the tell, not the flicker
     this.loseCombo();
@@ -16932,6 +17022,7 @@ export class Player {
     this.flipDuration = this.flipT = trick.duration;
     this.special.consumeInput();
     this.deckTrickPreviewSequence++;
+    sfx.play('flip',.42);
     this.deckTricksThisAir.add(this.flipKind);
     this.deckTricksThisCombo.add(this.flipKind);
     return true;
@@ -16964,6 +17055,7 @@ export class Player {
   }
 
   private completeDeckTrick(): void {
+    sfx.play('boardCatch',.35);
     const completedSpecial=this.specialFlip;
     this.score(completedSpecial?.points??deckTrickInfo(this.flipKind).points,this.flipName);
     this.grindAirTrickCompleted = true;
@@ -17253,6 +17345,7 @@ export class Player {
     this.grabPhase='enter';this.grabT=0;this.grabTickT=0;
     const scored=this.score(trick.points,trick.label,'grab');
     this.airGrabShown=scored.shown??null;
+    sfx.play('boardCatch',.25,.88);
     sfx.play('woosh2',.4);
   }
 
@@ -17646,7 +17739,7 @@ export class Player {
         this.laneCursor.s = -1; this.viewInput.reset();this.chiefInput.reset();
         this.returnPortalCoolT = 0.35;
         this.emitSparks(12, 0x9f72ff, 2);
-        sfx.play('woosh2', 0.85, 1.2);
+        sfx.play('portal',.54);
       }
     }
     const half = this.hitboxHalf;
@@ -19006,7 +19099,7 @@ export class Player {
     } else if (!touchingFinish) this.parkGoalHintShown = false;
     if (!level.skateRace && !this.competitionMode && parkGoalsComplete && (level.boss ? level.boss.canFinish : touchingFinish)) {
       this.bankCombo(); // whatever is pending counts as you arrive
-      sfx.play('lifeGet', 1.0);
+      sfx.play('gate', .71);
       this.state = 'finished';
       // Planted, not coasting — but only when you actually landed on it.
       // Killing the speed of someone who jumped THROUGH the glow would stop
@@ -19186,6 +19279,7 @@ export class Player {
       this.score(CONST.ptsCrate, 'Box');
     }
     const impact = this.freeSkate || this.state === 'grind' ? 'smash' : 'pop';
+    sfx.play('checkpoint', .52);
     level.activateCheckpoint(cp, this.cratesBroken, this.fruit, this.masks, this.points, impact);
     this.onCheckpoint();
   }
@@ -20680,6 +20774,8 @@ export class Player {
     this.wallSpeed = hspeed; // redirect full momentum along the wall
     this.speed = hspeed;
     this.wallBox = w;
+    this.wallMaterial = this.wallSound(w,level,meshFace);
+    this.sound.hit(this.wallMaterial,.46);
     this.wallriding = true;
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
@@ -21755,13 +21851,13 @@ export class Player {
     this.pos.set(run.ox + run.dx * frame.posS, frame.posY, run.oz + run.dz * frame.posS);
     if (frame.beat !== run.beat) {
       // A footfall, a slap on the coping, the scrape, the seat.
-      if (frame.beat === 'step' || frame.beat === 'over') { sfx.play('footstep2', 0.55, frame.beat === 'step' ? 1.15 : 1); this.emitDust(2); }
+      if (frame.beat === 'step' || frame.beat === 'over') { sfx.play(this.supportSound()+'.walk1', 0.55, frame.beat === 'step' ? 1.15 : 1); this.emitDust(2); }
       else if (frame.beat === 'press') sfx.play('ledgeGrab', 0.45, 1.1);
-      else if (frame.beat === 'leap') { sfx.play('footstep2', 0.6, 1.25); this.emitDust(3); }
+      else if (frame.beat === 'leap') { sfx.play(this.supportSound()+'.walk1', 0.6, 1.25); this.emitDust(3); }
       else if (frame.beat === 'reach') sfx.play('ledgeGrab', 0.35, 0.7);
       else if (frame.beat === 'slide') sfx.play('woosh3', 0.3, 0.6);
-      else if (frame.beat === 'tumble') { sfx.play('footstep2', 0.7, 0.75); this.emitDust(3); }
-      else if (frame.beat === 'rise') { sfx.play('footstep2', 0.8, 0.7); this.emitDust(4); }
+      else if (frame.beat === 'tumble') { sfx.play(this.supportSound()+'.walk1', 0.7, 0.75); this.emitDust(3); }
+      else if (frame.beat === 'rise') { sfx.play(this.supportSound()+'.walk1', 0.8, 0.7); this.emitDust(4); }
       run.beat = frame.beat;
     }
     // Skidding out along the flat on his back kicks dust up the whole way.
@@ -22846,7 +22942,7 @@ export class Player {
         this.speed = 0;
         this.ledgeCoolT = 0.35;
         this.prevPos.copy(this.pos); // fresh sweep origin ON the deck — no back-clip
-        sfx.play('footstep2', 0.6, 1.05);
+        sfx.play(this.supportSound()+'.walk1', 0.6, 1.05);
         this.emitDust(3);
       }
     } else {
@@ -23291,7 +23387,7 @@ export class Player {
         this.wallCoolT = 0.2;
         this.state = 'air';
         this.grounded = false;
-        this.noteRagdollGroundImpact();
+        this.noteRagdollGroundImpact(hit);
         if (this.ragActive && this.vVel < -3.2 && hit.normal.y > 0.6) {
           this.vVel = -this.vVel * TUNING.ragBounce;
           this.speed *= 0.72;
@@ -23741,13 +23837,14 @@ export class Player {
     this.state = 'air'; this.grounded = false;
 
     const chain = Math.min(4, this.wallPlantChain - 1);
+    if (this.runLevel) this.sound.hit(this.wallSound(this.wallPlantWall,this.runLevel,this.wallPlantMesh??undefined),.55);
     if (board) {
       this.score(CONST.ptsWallplant, 'Wallplant');
       sfx.play('skateTransition', 0.6, 1.25 + chain * 0.05);
       this.emitSparks(7, 0xffd0a0, 1.6);
     } else {
       this.score(CONST.ptsWallKick, 'Wall Kick');
-      sfx.play('footstep1', 0.9, 0.8 + chain * 0.06);
+      sfx.play('wallKick', .54, 0.8 + chain * 0.06);
       sfx.play('ledgeGrab', 0.45, 1.2 + chain * 0.05); // the palm slaps the face with the soles
       // The hit lands on the wall, not in the air under the feet: a burst
       // off the face where the soles meet it.
@@ -24241,10 +24338,10 @@ export class Player {
         this.railVaultProgress = Math.min(1, v.t / RAIL_VAULT_SECONDS);
         // Its beats are heard: the foot that takes his weight, his hand on the bar, the leap, and what he lands on.
         const beat = (at: number) => v.t - dt < at && v.t >= at;
-        if (v.grounded && beat(v.skate ? RAIL_VAULT_BOARD.off + 0.03 : 0.05)) { sfx.play('footstep2', 0.5, 1.15); this.emitDust(2); }
+        if (v.grounded && beat(v.skate ? RAIL_VAULT_BOARD.off + 0.03 : 0.05)) { sfx.play(this.supportSound()+'.walk1', 0.5, 1.15); this.emitDust(2); }
         if (beat(RAIL_VAULT_PHASES.gather + 0.05)) sfx.play('ledgeGrab', 0.4, 1.15);
         if (v.grounded && beat(M.off)) { sfx.play('woosh3', 0.3, v.skate ? 1.1 : 1.25); this.emitDust(2); }
-        if (v.grounded && !v.skate && beat(RAIL_VAULT_DOWN_AT)) { sfx.play('footstep2', 0.7, 0.85); this.emitDust(3); }
+        if (v.grounded && !v.skate && beat(RAIL_VAULT_DOWN_AT)) { sfx.play(this.supportSound()+'.walk1', 0.7, 0.85); this.emitDust(3); }
         if (v.skate && beat(v.cleared + RAIL_VAULT_BOARD.down)) { sfx.play('skateTransition', 0.55, 1.2); this.emitDust(3); }
         // On foot his landing foot is planted where he will be over it as the landing gives.
         if (!v.skate && v.grounded && !v.landing && this.grounded && v.t >= RAIL_VAULT_DOWN_AT - 0.05) {
@@ -24586,10 +24683,10 @@ export class Player {
     this.boardLedgeCrouch = (b.grounded ? BOARD_LEDGE.rollIn * S(t, 0, b.off) * (1 - S(t, b.off, b.off + 0.08)) : 0) + BOARD_LEDGE_AFTER.crouch[0] * S(t, back, b.seconds);
     // Its beats are heard: the foot he steps off onto, his hand on the top, his feet on the face, and the swing over.
     const M = BOARD_LEDGE_GRAB_MOMENTS;
-    if (b.grounded && beat(b.off + 0.02)) { sfx.play('footstep2', 0.5, 1.15); this.emitDust(2); }
+    if (b.grounded && beat(b.off + 0.02)) { sfx.play(this.supportSound()+'.walk1', 0.5, 1.15); this.emitDust(2); }
     if (beat((b.kind === 'grab' ? M.catch : BOARD_CLAMBER_MOMENTS.plant) * b.seconds)) sfx.play('ledgeGrab', b.kind === 'grab' ? 0.65 : 0.45, 1.1);
     if (b.kind === 'grab' && beat(M.kick * b.seconds)) {
-      sfx.play('footstep1', 0.6, 0.9);
+      sfx.play(this.supportSound()+'.walk0', 0.6, 0.9);
       puffs.burst('dustStep', b.lipX, this.pos.y + 0.4, b.lipZ, { count: 4, dir: LEDGE_FACE_NORMAL.set(b.nx, 0, b.nz), strength: 1.2 });
     }
     if (beat((b.kind === 'grab' ? M.over : BOARD_CLAMBER_MOMENTS.over) * b.seconds)) sfx.play('woosh3', 0.3, 1.15);
@@ -24974,8 +25071,8 @@ export class Player {
     this.walkRamp = 0;
     this.surfaceName = ropeInfo.isRope ? 'rope' : 'skinny rail';
 
-    sfx.play('footstep2', 0.55, ropeInfo.isRope ? 1.04 : 1.18);
-    sfx.play('railLand', ropeInfo.isRope ? 0.16 : 0.24, ropeInfo.isRope ? 1.15 : 1.48);
+    sfx.play(ropeInfo.isRope?'ropeCatch':'metal.walk0', .43);
+    if(!ropeInfo.isRope)sfx.play('railLand', .24, 1.48);
   }
 
   /** Resolve world-space horizontal stick intent for tightrope movement/jumps. */
@@ -25188,7 +25285,7 @@ export class Player {
         this.state = this.grounded ? 'ride' : 'air';
         this.walkVelocity.set(railFx * targetSpeed, 0, railFz * targetSpeed);
         this.speed = this.walkVelocity.dot(this.axisF);
-        sfx.play('footstep2', 0.45, 1.05);
+        sfx.play(this.supportSound()+'.walk1', 0.45, 1.05);
         return;
       }
     }
@@ -25209,8 +25306,8 @@ export class Player {
       const stepSign = Math.sin(this.tightropeStepPhase) >= 0 ? 1 : -1;
       if (stepSign !== this.tightropeStepSign) {
         this.tightropeStepSign = stepSign;
-        sfx.play('footstep2', 0.34, targetSpeed < 0 ? 1.08 : 1.24);
-        sfx.play('railLand', ropeInfo.isRope ? 0.06 : 0.11, ropeInfo.isRope ? 1.35 : 1.75);
+        sfx.play(ropeInfo.isRope?'wood.palm1':'metal.walk2', .34, targetSpeed < 0 ? 1.08 : 1.24);
+        if(!ropeInfo.isRope)sfx.play('railLand', .11, 1.75);
       }
     }
   }
@@ -25492,7 +25589,6 @@ export class Player {
     if (outcome === 'nutshot') {
       sfx.play('railLand', 0.72, 0.56);
       sfx.play('crunch', 0.78, 0.52);
-      sfx.play('takeDamage', 0.72, 1.36);
       this.emitSparks(10, 0xffd166, 2.0);
     } else if (outcome === 'tummy') {
       sfx.play('railLand', 0.68, 0.62);
@@ -25690,7 +25786,6 @@ export class Player {
     const heavy = wasSlam || fallSpeed >= 16;
     sfx.play('railLand', heavy ? 1.0 : 0.85, heavy ? 0.44 : 0.56);
     sfx.play('crunch', heavy ? 1.0 : 0.88, heavy ? 0.4 : 0.5);
-    sfx.play('takeDamage', heavy ? 1.0 : 0.85, heavy ? 1.28 : 1.38);
     this.emitSparks(heavy ? 18 : 12, 0xffd166, heavy ? 3.0 : 2.3);
     if (heavy) this.emitSparks(8, 0xff5a5f, 2.4);
     puffs.burst('dustRing', pt.x, pt.y + 0.25, pt.z, {
@@ -25795,7 +25890,6 @@ export class Player {
 
     sfx.play('railLand', 1.0, 0.42);
     sfx.play('crunch', 1.0, 0.38);
-    sfx.play('takeDamage', 1.0, 1.2);
     this.emitSparks(20, 0xffd166, 3.2);
     this.emitSparks(10, 0xff5a5f, 2.6);
     puffs.burst('dustRing', pt.x, pt.y + 0.2, pt.z, {
@@ -25938,7 +26032,7 @@ export class Player {
     this.swimEffects??=new SwimEffects();
     if(!this.swimEffects.group.parent)this.group.parent?.add(this.swimEffects.group);
     this.swimEffects.reset();this.swimEffects.step(1/60,this.drowningWater,this.pos,0,true,true);
-    sfx.waterPlop();
+    sfx.play('splash',.77,.89);
   }
 
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
@@ -26028,7 +26122,7 @@ export class Player {
     this.manualing = 0; this.lipStallT = 0; this.wallriding = false;
     this.wallKickAir = false; this.rearmWallPlant();
     this.grounded = supported;
-    if(cause!=='water')sfx.play('death', 0.9);
+    if(cause!=='water')sfx.play('death', .72, 1, .02);
     // the pending combo dies with you; banked points survive
     this.comboPoints = 0;
     this.comboMult = 0;

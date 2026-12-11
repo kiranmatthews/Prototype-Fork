@@ -73,6 +73,8 @@ try {
     // The batching below is measured on piles far past the game's litter limit (see LITTER LIMIT further down),
     // so these piles are built without one.
     const persistent = new DiscardedBoards(() => 0.9, Infinity);
+    const contacts = [];
+    persistent.onImpact = (broken, speed, support) => contacts.push({ broken, speed, support });
     for (let i = 0; i < 120; i++) {
         source.position.set(10 + (i % 10) * 0.3, 2, 10 + Math.floor(i / 10) * 0.3);
         const body = persistent.spawn(source);
@@ -82,8 +84,12 @@ try {
     assert.equal(persistent.diagnostics.active, 0, 'settled boards still run physics');
     assert.equal(persistent.diagnostics.settledPieces, 120, 'boards did not accumulate');
     assert.ok(persistent.diagnostics.batches <= 2, 'resting boards added individual draws');
+    const impacts = contacts.length;
+    assert.ok(impacts > 0 && impacts < 120, 'missing or unbounded impacts');
+    assert.ok(contacts.every(({support, speed}) => support?.mesh === floor && speed >= 1.8));
     const stable = persistent.diagnostics;
     advance(persistent, 60 * 40);
+    assert.equal(contacts.length, impacts, 'sleeping boards repeated an impact');
     assert.deepEqual(persistent.diagnostics, stable, 'resting boards expired after 30 seconds');
     for (const batch of persistent.root.children) {
         assert.ok(batch.isInstancedMesh);

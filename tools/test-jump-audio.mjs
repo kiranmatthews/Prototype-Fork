@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-const source = await readFile(new URL('../src/audio.ts', import.meta.url), 'utf8');
-const code = ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ES2020}}).outputText
-  .replaceAll('import.meta.url', JSON.stringify(new URL('../src/audio.ts', import.meta.url).href))
-  .replaceAll('import.meta.env', '({DEV:true,VITE_JAK_REFERENCE_AUDIO:false})');
+const url = new URL('../src/audio.ts', import.meta.url);
+const bank = JSON.parse(await readFile(new URL('../src/playerFoley.json',import.meta.url),'utf8'));
+async function compile(dev) {
+  return (await build({entryPoints:[fileURLToPath(url)],bundle:true,write:false,format:'esm',
+    define:{'import.meta.url':JSON.stringify(url.href),'import.meta.env':JSON.stringify({DEV:dev,VITE_JAK_REFERENCE_AUDIO:false})},
+  })).outputFiles[0].text;
+}
+const code = await compile(true);
 const nodes = [], fetched = [];
 const manifest = {jump: ['jump-1.wav', 'jump-2.wav', 'jump-3.wav'],
   doubleJump: ['jump-double-1.wav', 'jump-double-2.wav', 'jump-double-3.wav']};
@@ -16,7 +21,7 @@ globalThis.AudioContext = class {
   state = 'running'; currentTime = 1; destination = {};
   createGain() {return {gain: {value: 1}, connect() {}, disconnect() {}};}
   createBufferSource() {
-    const node = {playbackRate: {value: 1}, connect() {}, disconnect() {}, start() {this.started = true;}, stop() {}};
+    const node = {playbackRate: {value: 1}, connect() {}, disconnect() {}, start(when,offset,duration) {this.started = true;this.slice=[offset,duration];}, stop() {}};
     nodes.push(node); return node;
   }
   async decodeAudioData(bytes) {return {bytes, duration: .3};}
@@ -29,10 +34,13 @@ globalThis.fetch = async url => {
 const {sfx} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 await sfx.prepare();
 sfx.playJump();
-assert.equal(nodes.at(-1).buffer, sfx.buffers.get('footstep2'));
-assert.ok(nodes.at(-1).playbackRate.value >= 1.44 && nodes.at(-1).playbackRate.value <= 1.56);
+assert.equal(nodes.at(-1).buffer, sfx.buffers.get('player/actions'));
+assert.deepEqual(nodes.at(-1).slice,bank.actions.jump.slice(0,2));
+assert.ok(Math.abs(nodes.at(-1).playbackRate.value - 1) <= .036);
 sfx.ctx.currentTime += .1; sfx.playJump(true);
-assert.ok(nodes.at(-1).playbackRate.value >= 1.728 && nodes.at(-1).playbackRate.value <= 1.872);
+assert.deepEqual(nodes.at(-1).slice,bank.actions.doubleJump.slice(0,2));
+assert.notEqual(bank.actions.jump[0],bank.actions.doubleJump[0]);
+assert.ok(Math.abs(nodes.at(-1).playbackRate.value - 1) <= .036);
 assert.ok(!fetched.some(url => url.includes('__jak-reference')), 'local audio requested without the dev opt-in');
 
 failedFile = 'jump-double-2.wav'; await sfx.loadLocalJumpReferences();
@@ -53,7 +61,7 @@ for (const second of [false, true]) {
 }
 assert.deepEqual(sfx.jumpAudioPlays, {jump: 13, doubleJump: 13});
 
-const productionCode = code.replaceAll('({DEV:true,VITE_JAK_REFERENCE_AUDIO:false})', '({DEV:false,VITE_JAK_REFERENCE_AUDIO:false})');
+const productionCode = await compile(false);
 const {sfx: production} = await import(`data:text/javascript;base64,${Buffer.from(productionCode).toString('base64')}`);
 await production.prepare();
 const beforeOptIn = fetched.length;

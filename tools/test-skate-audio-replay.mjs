@@ -39,9 +39,9 @@ await withBlockworksRuntime(async r => {
     const landings = sounds.filter(s => s.name === 'skateTransition').map(s => s.frame);
     assert.deepEqual(landings.filter(frame=>frame<2229), [682, 778, 819], 'original pre-bail landing sounds must survive');
     assert.ok(landings.includes(3285),'landing sounds must resume after bail recovery');
-    // Independently reproduced with the last published controller aef70752:
+    // Replayed against unmodified controller 95bf6924 before integrating material audio:
     // every movement sample before the first bail is still byte-identical.
-    assert.equal(movement.digest('hex'), 'b7c9d46289f6c087b72b893c4079675cf928965ce2db4980ecf935dd9eba3508',
+    assert.equal(movement.digest('hex'), 'd2d88636147f6cb816c9181d6b68538051d1feed203797a07acff5f83350d91c',
       'audio filtering must preserve the original pre-bail movement');
 
     // Exercise exits not covered by this recording, including low-speed

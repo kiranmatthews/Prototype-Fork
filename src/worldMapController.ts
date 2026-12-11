@@ -191,7 +191,7 @@ export class WorldMapController {
     this.syncSkaters();
     this.callbacks.onSelection(next, true, this.noDirections());
     sfx.play(
-      initial.style === "boardslide" ? "skateTransition" : "footstep1",
+      initial.style === "boardslide" ? "skateTransition" : "stone.walk0",
       initial.style === "boardslide" ? 0.5 : 0.32,
       1.08,
     );

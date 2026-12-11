@@ -37,6 +37,7 @@ function installHeadlessDom() {
     getContext() { context.canvas = this; return context; },
   });
   globalThis.document = {
+    documentElement: { hasAttribute: () => false },
     body: makeElement("body"), fonts: null,
     createElement(tag) { return tag === "canvas" ? makeCanvas() : makeElement(tag); },
     createElementNS(_namespace, tag) { return this.createElement(tag); },

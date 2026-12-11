@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const replay = JSON.parse(await readFile(new URL('./fixtures/treehouse-skate-audio-replay.json', import.meta.url), 'utf8'));
+const banks = JSON.parse(await readFile(new URL('../src/playerFoley.json', import.meta.url), 'utf8'));
+const rollRegions = Object.entries(banks).filter(([bank, cues]) => cues[bank + '.roll'])
+  .map(([bank, cues]) => ['player/' + bank, ...cues[bank + '.roll']]);
 const base = process.argv.find(arg => /^https?:/.test(arg)) || 'http://127.0.0.1:5318/';
 const lite = process.argv.includes('--lite');
 const output = process.env.SKATE_AUDIO_OUTPUT || join(tmpdir(), 'skate-audio-browser');
@@ -15,28 +18,32 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', error => report.errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') report.errors.push(message.text()); });
-  await page.addInitScript(() => {
+  await page.addInitScript(({ rollRegions, landingStart }) => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
     window.__skateAudioEvents = [];
     let id = 0;
     const nativeCreate = AudioContext.prototype.createBufferSource;
     AudioContext.prototype.createBufferSource = function () {
       const source = nativeCreate.call(this), sourceId = ++id;
+      let offset = 0;
       const record = type => {
         const g = window.__game;
         if (!g?.replayer.active || !source.buffer) return;
-        const duration = source.buffer.duration;
-        const name = source.loop && Math.abs(duration - 29932 / 12000) < .0001 ? 'skateLoop'
-          : !source.loop && Math.abs(duration - 3388 / 12000) < .0001 ? 'skateTransition' : null;
+        const wheels = source.loop && rollRegions.some(([bank, start, length]) =>
+          source.buffer === g.sfx.buffers.get(bank) && Math.abs(source.loopStart - start) < .0001 &&
+          Math.abs(source.loopEnd - start - length) < .0001);
+        const landing = !source.loop && source.buffer === g.sfx.buffers.get('player/actions') &&
+          Math.abs(offset - landingStart) < .0001;
+        const name = wheels ? 'skateLoop' : landing ? 'skateTransition' : null;
         if (name) window.__skateAudioEvents.push({ frame: g.replayer.frame, name, type, sourceId,
           contextState: this.state, loopEnd: source.loopEnd });
       };
       const start = source.start.bind(source), stop = source.stop.bind(source);
-      source.start = (...args) => { record('start'); return start(...args); };
+      source.start = (...args) => { offset = args[1] ?? 0; record('start'); return start(...args); };
       source.stop = (...args) => { record('stop'); return stop(...args); };
       return source;
     };
-  });
+  }, { rollRegions, landingStart: banks.actions.skateTransition[0] });
   const url = new URL(base); url.search = `?playtest&level=treehouse-trail${lite ? '&lite' : ''}`;
   await page.goto(url.href, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__game && !window.__game.gameFlow.blocksGameplay, null, { timeout: 180000 });

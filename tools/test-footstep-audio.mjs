@@ -35,12 +35,13 @@ try {
   assert.equal(footstepSurface('generic', 'boardwalk'), 'wood');
   assert.equal(footstepSurface('generic', 'nightworks-basalt'), 'stone');
   for (const surface of ['wood', 'stone', 'grass', 'ice', 'metal', 'generic'])
-    assert.equal(footstepSound(surface, 'run', 0), 'footstep1', 'unprovided foley needs an audible fallback');
+    assert.equal(footstepSound(surface, 'run', 0), (surface==='generic'?'concrete':surface)+'.run0', 'material run bank');
+  const originalGrass=FOOTSTEP_BANKS.grass,originalWood=FOOTSTEP_BANKS.wood;
   FOOTSTEP_BANKS.grass = { walk: ['grass-walk-a', 'grass-walk-b'], run: ['grass-run'] };
   assert.equal(footstepSound('grass', 'walk', 3), 'grass-walk-b');
   assert.equal(footstepSound('grass', 'run', 9), 'grass-run');
   FOOTSTEP_BANKS.wood = { walk: [] };
-  assert.equal(footstepSound('wood', 'walk', 0), 'footstep1');
+  assert.equal(footstepSound('wood', 'walk', 0), 'concrete.walk0');
   const sounds = [];
   sfx.play = (...args) => sounds.push({ args, channel: sfx.emitterChannel });
   const first = new FootstepAudio(), second = new FootstepAudio();
@@ -48,7 +49,7 @@ try {
   assert.deepEqual(sounds.map(s => s.args[0]), ['grass-walk-a', 'grass-run', 'grass-walk-a']);
   assert.ok(sounds.every(s => s.args[2] === 1), 'cadence must never pitch-stretch the foley');
   assert.equal(new Set(sounds.map(s => s.channel)).size, 3, 'feet/players share a debounce channel');
-  delete FOOTSTEP_BANKS.grass; delete FOOTSTEP_BANKS.wood;
+  FOOTSTEP_BANKS.grass=originalGrass; FOOTSTEP_BANKS.wood=originalWood;
 
   const level = new Level(new THREE.Scene(), { id: 'footstep-test', name: 'Footsteps', data: {
     v: 1, name: 'Footsteps', spawn: [0, .02, 0], killY: -30,
@@ -76,11 +77,11 @@ try {
   const render = () => {
     const before = physics();
     p.applyRenderInterpolation(1);
-    const h = heights(); rendered.push({ frame, heights: h });
+    const h = p.groundHit ? heights() : []; rendered.push({ frame, heights: h });
     p.updateFootstepAudio(); p.restoreRenderPose();
     assert.deepEqual(physics(), before, 'footstep sampling mutated movement');
   };
-  const tick = input => { p.step(1 / 60, input, level); level.update(1 / 60); p.commitRenderStep(level); frame++; };
+  const tick = input => { p.step(1 / 60, {moveX:0,moveY:0,...input}, level); level.update(1 / 60); p.commitRenderStep(level); frame++; };
   const reset = () => { p.respawn(level, true); runtime.restart(); frame = 0; events = []; rendered = []; };
   const results = [];
   for (const [name, x, y, amount, renderEvery] of [
@@ -141,6 +142,63 @@ try {
     p.updateFootstepAudio();
     assert.equal(p.footstepAudio.contacts.feet, null, 'ineligible state retained a queued contact');
   }
+  const { contactMaterial } = await server.ssrLoadModule('/src/playerSound.ts');
+  for (const [label, expected] of [
+    ['office', 'concrete'], ['desert-trail', 'dirt'], ['coast-bedrock', 'stone'], ['custard-sandstone','stone'],
+    ['tribal-weave', 'wood'], ['kook-branch-metal', 'metal'], ['country-turf', 'grass'], ['asphalt', 'asphalt'],
+    ['treehouse-beach', 'sand'], ['waterslide-fiberglass', 'concrete'], ['rally-mud', 'mud'], ['snow','snow'],
+  ]) assert.equal(contactMaterial({ name: label }), expected, label);
+  const support = { mesh: floor, surface: 'grass' };
+  for (const [flags, expected] of [
+    [{iceWalk: true}, 'ice'], [{sticky: true}, 'mud'], [{trampolineBounce: 3}, 'rubber'],
+    [{crate: {metal: true}}, 'metal'], [{crate: {}}, 'wood'], [{beachSand: true}, 'sand'],
+  ]) assert.equal(contactMaterial({...support, ...flags}), expected);
+  floor.userData.cloudRoad = true;
+  assert.equal(contactMaterial(support), 'cloud');
+  delete floor.userData.cloudRoad;
+
+  // A diagonal river edge must stay dry outside its triangles and on a bridge above.
+  const shore = new THREE.BufferGeometry();
+  shore.setAttribute('position', new THREE.Float32BufferAttribute([0,.1,0, 0,.1,4, 4,.1,0],3));
+  const river = new THREE.Mesh(shore);
+  level.foleyWater.push({ mesh: river, bounds: new THREE.Box3().setFromObject(river) });
+  assert.equal(level.wetsFeet(1, 0, 1), true);
+  assert.equal(level.wetsFeet(3, 0, 3), false);
+  assert.equal(level.wetsFeet(1, 1, 1), false);
+  assert.equal(level.wetsFeet(1, -2, 1), false);
+  p.pos.set(1, 0, 1);
+  assert.equal(p.supportSound({...support, y: 0}), 'water');
+  assert.equal(p.supportSound({...support, y: 1}), 'grass');
+  level.foleyWater.pop();
+  shore.dispose(); river.material.dispose();
+
+  const hands=[];
+  const palm=p.footstepAudio.palm.bind(p.footstepAudio);
+  p.footstepAudio.palm=(side,material,swim)=>{
+    hands.push({side,material,swim,frame});
+    palm(side,material,swim);
+  };
+  reset();
+  for(let i=0;i<10;i++){tick({});render();}
+  for(let i=0;i<240;i++){
+    tick({grabHeld:true,grabPressed:i===0,moveY:i>20?1:0});render();
+  }
+  assert.ok(hands.filter(x => x.frame > 75).every((x, i, a) => !i || x.side !== a[i - 1].side));
+  assert.equal(p.crawling,true);
+  assert.ok(hands.length>=3 && hands.every(x=>!x.swim&&x.material==='grass'));
+  assert.equal(events.length,0,'crawl emitted shoe contacts');
+  results.push({name:'crawl',hands:hands.length});
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(160,160).rotateX(-Math.PI/2));
+  water.position.y=2;
+  level.addSwimmingWater(water,5);
+  reset();hands.length=0;
+  for(let i=0;i<240;i++){tick({moveY:1});render();}
+  assert.ok(hands.every((x, i, a) => !i || x.side !== a[i - 1].side));
+  assert.equal(p.swimming,true);
+  assert.ok(hands.length>=3 && hands.every(x=>x.swim&&x.material==='water'));
+  assert.equal(events.length,0,'swimming emitted shoe contacts');
+  results.push({name:'swim',strokes:hands.length});
+  water.geometry.dispose();water.material.dispose();
   assert.equal(JSON.stringify(TUNING), originalTuning);
   console.log(JSON.stringify({ result: 'PASS', cases: results, tuningAndPhysicsUnchanged: true }, null, 2));
   runtime.dispose(); level.dispose();

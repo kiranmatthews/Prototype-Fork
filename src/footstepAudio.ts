@@ -1,30 +1,32 @@
 import { sfx } from './audio';
+import {contactMaterial, type ContactMaterial} from './playerSound';
 import type { SurfaceKind } from './puffs';
 
 export type FootSide = 'left' | 'right';
-export type FootstepSurface = SurfaceKind | 'ice';
+export type FootstepSurface = ContactMaterial | 'generic';
 export type FootstepGait = 'walk' | 'run';
 
 /** Sound IDs registered in audio.ts. Missing surface/gait banks use generic.
  * Boardwalk foley belongs to wood; rock foley belongs to stone. Keep samples
  * trimmed to their attack: cadence belongs to the feet, never playback rate. */
 export const FOOTSTEP_BANKS: Partial<Record<FootstepSurface, Partial<Record<FootstepGait, readonly string[]>>>> = {
-  generic: { walk: ['footstep1', 'footstep2', 'footstep3'], run: ['footstep1', 'footstep2', 'footstep3'] },
+  generic: { walk: ['concrete.walk0','concrete.walk1','concrete.walk2'], run: ['concrete.run0','concrete.run1','concrete.run2'] },
 };
+for (const surface of ['concrete','asphalt','stone','dirt','sand','grass','wood','metal','ice','cloud','water','mud','snow','rubber'] as const) {
+  FOOTSTEP_BANKS[surface] = {
+    walk: [0,1,2].map(i=>surface+'.walk'+i),
+    run: [0,1,2].map(i=>surface+'.run'+i),
+  };
+}
 
 export function footstepSound(surface: FootstepSurface, gait: FootstepGait, index: number): string {
   const bank = FOOTSTEP_BANKS[surface]?.[gait];
-  const fallback = FOOTSTEP_BANKS.generic![gait]!;
-  const samples = bank?.length ? bank : fallback;
+  const samples = bank?.length ? bank : FOOTSTEP_BANKS.generic![gait]!;
   return samples[index % samples.length];
 }
 
-/** Uses the collision's material classification without changing traction. */
 export function footstepSurface(surface: SurfaceKind, materialName: string): FootstepSurface {
-  if (surface === 'snow' && /ice|frost/i.test(materialName)) return 'ice';
-  if (surface === 'generic' && /boardwalk|timber/i.test(materialName)) return 'wood';
-  if (surface === 'generic' && /basalt|limestone|granite/i.test(materialName)) return 'stone';
-  return surface;
+  return contactMaterial({surface,name:materialName});
 }
 
 interface FootContact {
@@ -86,6 +88,19 @@ let nextFootstepEmitter = 0;
 export class FootstepAudio {
   readonly contacts = new FootstepContacts();
   private index = 0;
+  private palmIndex = 0;
+  readonly hands = new FootstepContacts();
+
+  reset(): void {
+    this.contacts.reset();
+    this.hands.reset();
+  }
+
+  palm(side: FootSide, material: ContactMaterial, swimming: boolean): void {
+    const take = this.palmIndex++ % 2;
+    const sound = swimming ? 'stroke'+(1+take) : material+'.palm'+take;
+    sfx.withGain(1, () => sfx.play(sound, swimming ? .39 : .32, 1, .035), this.emitter+'-hand-'+side);
+  }
   private readonly emitter = `footsteps-${nextFootstepEmitter++}`;
 
   play(side: FootSide, surface: FootstepSurface, normalizedSpeed: number): void {

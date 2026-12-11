@@ -4577,30 +4577,9 @@ function allowRenderFrame(nowMs: number): boolean {
 function updateAudio(): void {
   const rain=level.atmosphere?.rain;
   sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
-  const speedAbs = Math.abs(player.speed);
-  // Use the fixed-step audio contact policy: tiny floor-contact gaps must not
-  // restart the loop, while actual jumps, stops and stowed boards stay silent.
-  // The hidden racer retains skate state for race bookkeeping while the kart
-  // owns movement. Its board/foot foley must not layer over vehicle audio.
   const carts = skateRace.carts;
   const vehicleOwnsMovement = !!carts && (carts.isDriving(0) || carts.isAnimating(0));
-  const skatingNow = !vehicleOwnsMovement && player.skateSoundRolling;
-  sfx.setLoop(
-    "skate",
-    "skateLoop",
-    skatingNow,
-    Math.min(0.55, 0.15 + speedAbs / 90),
-    0.85 + speedAbs / 120,
-  );
-  sfx.setLoop("grind", "grindLoop", !vehicleOwnsMovement && player.state === "grind", 0.55, 1);
-  // The slow stop drags the board's tail along the road. The Shopify park has its own sound for that; here it
-  // is the game's own scrape (the kite's), quieter and lower as he slows.
-  const tailScrape = skatingNow && player.state === "ride" && player.grounded &&
-    speedAbs > .4 && parkRiderPose?.brakeScraping === true;
-  sfx.setLoop('tail-scrape', 'grindLoop', tailScrape, Math.min(.34, .08 + speedAbs / 45), .62 + speedAbs / 70);
-  sfx.setLoop('kite-scrape','grindLoop',!vehicleOwnsMovement && player.kiteScraping,.65,.78);
-  // Wallride: the skating loop while stuck to a wall, pitched up a touch.
-  sfx.setLoop("wallride", "wallrideLoop", !vehicleOwnsMovement && player.wallriding, 0.5, 1.15);
+  player.updateMovementAudio(vehicleOwnsMovement, parkRiderPose?.brakeScraping === true);
   // Triple-mask invincibility gets its theme music for the whole ride.
   sfx.setLoop("uber", "uberMusic", player.uberTimer > 0, 0.65, 1);
   // Boulder rumble: the grind loop pitched way down, louder as it closes in.

@@ -1,24 +1,27 @@
-// Tiny Web Audio SFX engine. Buffers load after the first user input (the
-// browser gesture requirement), one-shots get slight random pitch, and two
-// managed loop channels cover skating and grinding. All fire-and-forget:
-// audio must never break the sim, so everything is wrapped in try/catch.
-
 import { TRASHCAN_FILES, TRASHCAN_SOUNDS } from './trashcanSounds';
+// The offline renderer packs related mono takes into lossless banks. A cue owns
+// a source-time slice, shared by every pitch, emitter and loop instance.
+import bankIndex from './playerFoley.json';
+interface Cue { bank: string; start: number; duration: number; loop: boolean }
+const cues = new Map<string,Cue>();
+const banks: Record<string,string> = {};
+for (const [bank, entries] of Object.entries(bankIndex)) {
+  const key = 'player/' + bank;
+  banks[key] = key + '.flac';
+  for (const [name,[start,duration,loop]] of Object.entries(entries))
+    cues.set(name,{bank:key,start,duration,loop:!!loop});
+}
 
 const FILES: Record<string, string> = {
+  ...banks,
   ...TRASHCAN_FILES,
   bridgeStepLeft:'rope-bridge/step-left.wav',bridgeStepRight:'rope-bridge/step-right.wav',bridgeLand:'rope-bridge/land.wav',
   kartLanding:'karts/landing-crunch-v1.wav',kartEngine:'karts/engine-rattle-v2.wav', kartSkid:'karts/skid.m4a', kartCrash:'karts/crash.wav',
   kartExplosion:'karts/explosion.m4a', kartFire:'karts/fire-crackle-v2.wav',
   kartThrusterStart:'karts/thruster-start.wav', kartThrusterLoop:'karts/thruster-loop.wav', kartThrusterEnd:'karts/thruster-end.wav',
-  ollie: 'ollie.wav',
-  railLand: 'rail-land.wav',
   grindLoop: 'grinding-loop.wav',
   skateLoop: 'skating-loop.wav',
   wallrideLoop: 'skating-loop-5.wav',
-  skateHalt: 'skate-halt.wav',
-  skateTransition: 'skate-transition.wav',
-  crunch: 'crunch.wav',
   boulderCameraRush: 'boulder-camera/rolling-rush.wav',
   boulderCameraHit1: 'boulder-camera/camera-hit-1.wav',
   boulderCameraHit2: 'boulder-camera/camera-hit-2.wav',
@@ -26,29 +29,7 @@ const FILES: Record<string, string> = {
   footstep1: 'foot-step.wav',
   footstep2: 'foot-step-2.wav',
   footstep3: 'foot-step-3.wav',
-  spin1: 'spin-1.wav',
-  spin2: 'spin-3.wav',
-  spin3: 'spin-4.wav',
-  // Generated placeholders: tools/make-slide-sounds.py
-  slide: 'slide.wav',
-  slideJump: 'slide-jump.wav',
-  woosh: 'woosh.wav',
-  woosh2: 'woosh-2.wav',
-  woosh3: 'woosh-3.wav',
-  ledgeGrab: 'ledge-grab.wav',
-  crateBreak1: 'crate-break-1.wav',
-  crateBreak2: 'crate-break-2.wav',
-  crateBounce: 'crate-bounce.wav',
-  bouncyBounce: 'bouncy-box-bounce.wav',
-  wumpa1: 'wumpa-get.wav',
-  wumpa2: 'wumpa-get-2.wav',
-  wumpa3: 'fruit-get.wav',
-  maskGet: 'mask-get.wav',
-  crystalGet: 'crystal-collect.mp3', // Crash crystal pickup jingle
-  maskLoss: 'mask-loss.wav',
-  lifeGet: 'life-get.wav',
   takeDamage: 'take-damage.wav',
-  death: 'death.wav',
   tntCount: 'tnt-count.wav',
   tntCount2: 'tnt-count-2.wav',
   tntBoom: 'explosion.mp3', // the real nitro/TNT detonation
@@ -83,20 +64,10 @@ const FILES: Record<string, string> = {
   enemyGoblinMutter: 'enemies/goblin-mutter.wav',
   enemyOrganicDown: 'enemies/organic-down.wav',
   enemyMachineDown: 'enemies/machine-down.wav',
-  fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it
   uberMusic: 'uber-music.mp3', // triple-mask invincibility theme
-  specialTrick: 'special-trick.mp3', // supplied SPECIAL-trick sting
-  // Shopify skate's own one-shots for the board (its sfx/oneshots sprite, cut a slice to a file):
-  // placeholders until the board's sounds are remade. A foot pushing off, the deck set down on
-  // its tail or its wheels, and a shoe scuffing the griptape round as the board pivots.
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap(i => [
-    [`boardPush${i}`, `shopify/push-${i}.m4a`],
-    [`boardDown${i}`, `shopify/board-down-${i}.m4a`],
-    [`boardScuff${i}`, `shopify/flick-${i}.m4a`],
-  ])),
 };
 
-/** The six takes of each of Shopify's board one-shots, played round without the same take twice running. */
+/** Avoid consecutive repeats when choosing a board take. */
 const BOARD_TAKES = { boardPush: 6, boardDown: 6, boardScuff: 6 } as const;
 const lastBoardTake = new Map<string, number>();
 export function boardTake(kind: keyof typeof BOARD_TAKES): string {
@@ -114,6 +85,8 @@ interface LoopChannel {
   src: AudioBufferSourceNode;
   gain: GainNode;
   name: string;
+  volume: number;
+  rate: number;
 }
 
 // iOS AUDIO SESSION: this game is a polite guest. The old build played a
@@ -156,6 +129,11 @@ class SfxEngine {
   private lastPlay = new Map<string, number>();
   private emitterGain = 1;
   private emitterChannel = "";
+  // Short voices have a reserved slot. A crate chain or contact storm
+  // cannot grow the graph indefinitely or choke a vocal reaction.
+  private readonly attacks = new Set<()=>void>();
+  private reaction?: ()=>void;
+  private reactionTime = -1;
   private loading = false;
   private requested = new Set<string>();
   private loadController: AbortController | null = null;
@@ -256,7 +234,7 @@ class SfxEngine {
       this.loading = true;
       const controller=this.loadController=new AbortController();
       const context=this.ctx;
-      // The packed single-file build injects data URIs; the site fetches wavs.
+      // The packed single-file build injects data URIs; the site fetches individual banks.
       const embedded = (window as unknown as Record<string, unknown>).__SFX_DATA as
         | Record<string, string>
         | undefined;
@@ -288,22 +266,35 @@ class SfxEngine {
   /** Scope synchronous actor one-shots without changing user volume or loop channels. */
   withGain<T>(gain:number,work:()=>T,channel=''):T {
     const previous=this.emitterGain,previousChannel=this.emitterChannel;
-    this.emitterGain=Number.isFinite(gain)?Math.max(0,Math.min(1,gain)):0;this.emitterChannel=channel;
+    this.emitterGain=Number.isFinite(gain)?previous*Math.max(0,Math.min(1,gain)):0;this.emitterChannel=channel;
     try{return work();}finally{this.emitterGain=previous;this.emitterChannel=previousChannel;}
   }
 
   play(name: string, vol = 1, rate = 1, pitchVariance = 0.04): (()=>void)|undefined {
     try {
       const ctx = this.ctx;
-      const buf = this.buffers.get(name);
+      const cue = cues.get(name);
+      const buf = this.buffers.get(cue?.bank ?? name);
       const music=this.isMusic(name),bus=music?this.musicBus:this.sfxBus;
       if(!music)vol*=this.emitterGain;
       if (!ctx || !bus || !buf || vol<=.001) return;
+      if (cue && (ctx.state !== 'running' || cue.loop)) return;
+      const vocal = cue?.bank === 'player/reactions';
+      if (vocal && name !== 'death' && ctx.currentTime - this.reactionTime < .36) return;
       // debounce: a blast breaking 6 crates shouldn't stack 6 full-gain hits
       const now = ctx.currentTime;
       const key=!music&&this.emitterChannel?`${this.emitterChannel}:${name}`:name;
       if (now - (this.lastPlay.get(key) ?? -1) < 0.04) return;
+      if (this.lastPlay.size >= 512) {
+        for (const [id, time] of this.lastPlay) if (now - time >= .04) this.lastPlay.delete(id);
+      }
       this.lastPlay.set(key, now);
+      if (vocal) {
+        this.reaction?.();
+        this.reactionTime = now;
+      } else if (cue && this.attacks.size >= 16) {
+        this.attacks.values().next().value?.();
+      }
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const jitter = Math.max(0, pitchVariance);
@@ -313,16 +304,31 @@ class SfxEngine {
       src.connect(gain);
       gain.connect(bus);
       let ended=false;
-      const release=()=>{if(ended)return;ended=true;src.disconnect();gain.disconnect();};
+      const release = () => {
+        if (ended) return;
+        ended = true;
+        this.attacks.delete(cancel);
+        if (this.reaction === cancel) this.reaction = undefined;
+        src.disconnect(); gain.disconnect();
+      };
+      const cancel = () => {
+        if (ended) return;
+        try { src.stop(); } catch { /* already finished */ }
+        release();
+      };
       src.onended = release;
-      src.start();
-      return ()=>{if(!ended){try{src.stop();}catch{/* Already finished. */}release();}};
+      if (cue) {
+        src.start(0, cue.start, cue.duration);
+        if (vocal) this.reaction = cancel;
+        else this.attacks.add(cancel);
+      } else src.start();
+      return cancel;
     } catch {
       /* ignore */
     }
   }
 
-  /** Semantic launch cue; ordinary footsteps keep their original sound. */
+  /** Jump and double jump each own an independent take. */
   playJump(second = false): void {
     const key = second ? 'doubleJump' : 'jump';
     const choices = this.jumpReferences?.[key];
@@ -333,7 +339,7 @@ class SfxEngine {
       this.previousJumpReference.set(key, index);
       stop = this.play(choices[index], second ? .6 : .55, 1, 0);
     } else {
-      stop = this.play('footstep2', second ? .6 : .55, second ? 1.8 : 1.5);
+      stop = this.play(key, second ? .52 : .46, 1, .035);
     }
     if (stop) this.jumpAudioPlays[key]++;
   }
@@ -422,49 +428,76 @@ class SfxEngine {
     } catch { /* Audio availability never owns the run lifecycle. */ }
   }
 
+  // Retire the outgoing texture under the next one. Pause/navigation uses
+  // stopLoops instead, which tears down even the tails immediately.
+  private tails = new Set<LoopChannel>();
+  private retire(loop: LoopChannel): void {
+    const now = this.ctx?.currentTime ?? 0;
+    if (cues.has(loop.name) && this.tails.size < 6 && loop.gain.gain.setTargetAtTime) {
+      this.tails.add(loop);
+      loop.gain.gain.setTargetAtTime(0, now, .012);
+      loop.src.stop(now + .065);
+    } else {
+      loop.src.stop();
+      loop.src.disconnect(); loop.gain.disconnect();
+    }
+  }
+
   // Managed loop channel: call every frame with the desired state.
   setLoop(id: string, name: string, active: boolean, vol: number, rate = 1): void {
     try {
       const ctx = this.ctx;
       const existing = this.loops.get(id);
+      if (!active && !existing) return;
       const bus = this.isMusic(name) ? this.musicBus : this.sfxBus;
-      if (!active || !ctx || !bus) {
+      const cue = cues.get(name);
+      const buf = this.buffers.get(cue?.bank ?? name);
+      if (!active || !ctx || !bus || !buf || (cue && (!cue.loop || ctx.state !== 'running'))) {
         if (existing) {
-          existing.src.stop();
-          existing.src.disconnect();existing.gain.disconnect();
           this.loops.delete(id);
+          this.retire(existing);
         }
         return;
       }
-      const buf = this.buffers.get(name);
-      if (!buf) return;
       if (existing && existing.name === name) {
-        existing.gain.gain.value = vol;
-        existing.src.playbackRate.value = rate;
+        if (cue && existing.gain.gain.setTargetAtTime) {
+          if (Math.abs(existing.volume - vol) > .001) {
+            existing.gain.gain.setTargetAtTime(vol, ctx.currentTime, .024);
+            existing.volume = vol;
+          }
+          if (Math.abs(existing.rate - rate) > .001) {
+            existing.src.playbackRate.setTargetAtTime(rate, ctx.currentTime, .045);
+            existing.rate = rate;
+          }
+        } else {
+          existing.gain.gain.value = vol;
+          existing.src.playbackRate.value = rate;
+        }
         return;
       }
-      if (existing) {
-        existing.src.stop();
-        existing.src.disconnect();existing.gain.disconnect();
-        this.loops.delete(id);
-      }
+      if (existing) this.retire(existing);
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      src.loopStart = 0;
+      src.loopStart = cue?.start ?? 0;
       // Some browser full-buffer loop paths repeat the final 128-frame render
       // block after the first pass. An explicit end at duration still hits
       // that path. Wrap one decoded sample earlier (about 23us at 44.1kHz).
       // Use the decoded buffer rate, not the WAV's original sample rate.
-      src.loopEnd = (buf.length > 1 ? buf.length - 1 : buf.length) / buf.sampleRate;
+      src.loopEnd = cue ? cue.start + cue.duration : (buf.length > 1 ? buf.length - 1 : buf.length) / buf.sampleRate;
       src.playbackRate.value = rate;
       const gain = ctx.createGain();
       gain.gain.value = vol;
       src.connect(gain);
       gain.connect(bus);
-      src.onended = () => { src.disconnect(); gain.disconnect(); };
-      src.start();
-      this.loops.set(id, { src, gain, name });
+      const loop = { src, gain, name, volume: vol, rate };
+      src.onended = () => { this.tails.delete(loop); src.disconnect(); gain.disconnect(); };
+      if (cue && gain.gain.setTargetAtTime) {
+        gain.gain.value = 0;
+        gain.gain.setTargetAtTime(vol, ctx.currentTime, .013);
+      }
+      src.start(0, src.loopStart);
+      this.loops.set(id, loop);
     } catch {
       /* ignore */
     }
@@ -480,6 +513,10 @@ class SfxEngine {
   stopLoops(): void {
     for(const stop of this.managedShots.values())stop();
     this.managedShots.clear();
+    for (const loop of this.tails) {
+      try { loop.src.stop(); loop.src.disconnect(); loop.gain.disconnect(); } catch { /* already ended */ }
+    }
+    this.tails.clear();
     for (const loop of this.loops.values()) {
       try {
         loop.src.stop();

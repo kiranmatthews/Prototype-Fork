@@ -140,7 +140,8 @@ import {WorldSolids} from "./worldSolids";
 import {DesertContacts,hasDesertContacts,isDesertRock} from './desertContacts';
 import {MeshSideCollisions} from "./meshSideCollisions";
 import {WorldSurfaceBinding,meshScenerySolid} from "./worldSurfaceBinding";
-import { sfx } from "./audio";
+import { boardTake, sfx } from "./audio";
+import { contactMaterial } from "./playerSound";
 import { TRASHCAN_SOUNDS } from "./trashcanSounds";
 import { rooReady, rooLoaded } from "./roofont"; // crate stencils are set in Roo
 import { puffs, PUFF_PRESETS } from "./puffs";
@@ -4784,6 +4785,9 @@ export class Level {
   killBoxes: THREE.Box3[] = []; // touch-kill hazard volumes, rebuilt each update
   pitBoxes: THREE.Box3[] = []; // static death-pit volumes (custom levels), re-fed into killBoxes
   private lethalWater: {mesh:THREE.Mesh;bounds:THREE.Box3}[]=[];
+  // Visual shallows can cover a solid floor without ever putting the player
+  // into swim mode. Keep these out of ground and camera collision queries.
+  private readonly foleyWater: {mesh: THREE.Mesh; bounds: THREE.Box3}[] = [];
   private swimmingPools: {mesh:THREE.Mesh;bounds:THREE.Box3;depth:number}[]=[];
   private poolRay=new THREE.Raycaster();
   private poolHits:THREE.Intersection[]=[];
@@ -5839,8 +5843,14 @@ export class Level {
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
     this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root);
-    this.discardedBoards.onImpact = (broken, speed) => sfx.play(broken ? 'crateBreak1' : 'crateBounce',
-      Math.min(broken ? .4 : .28, .07 + speed * .012), broken ? 1.15 : 1.3);
+    this.discardedBoards.onImpact = (broken, speed, floor) => {
+      const volume = Math.min(broken ? .4 : .28, .07 + speed * .012);
+      sfx.play(broken ? 'crateBreak1' : boardTake('boardDown'), volume, broken ? 1.15 : 1.08);
+      if (floor) {
+        const material = contactMaterial(floor, this.wetsFeet(floor.x, floor.y, floor.z));
+        sfx.play(material + '.palm1', volume * .7, 1.18);
+      }
+    };
     this.breakableScenery.onBreak = kind => sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15);
     this.sourceProps.onHit=()=>sfx.play('crateBreak1',.25,.85);
     this.discardedBoards.onSpinHit = (position, removed) => {
@@ -6267,6 +6277,8 @@ export class Level {
     }
   }
 
+  edgeSupport(rail: Rail): THREE.Mesh | undefined { return this.surfaceEdgeOwners.get(rail); }
+  wallSupport(box: THREE.Box3) { return this.worldWallSources.get(box); }
   isSurfaceEdgeRail(rail: Rail): boolean { return this.surfaceEdgeOwners.has(rail); }
 
   grindSurfaceEdge(rail: Rail,position=this.playerPos,rider:object=rail): void {
@@ -7151,6 +7163,11 @@ export class Level {
     }
     const bridge=c.dkind==='coastbonusbridge'?new CarlisleBonusBridgeVisual(mesh,c):undefined;
     if(bridge)this.carlisleBridgeVisuals.push(bridge);
+    if (!c.lethal && c.swimDepth === undefined && (standingWater || jungleStream)) {
+      mesh.updateWorldMatrix(true, false);
+      geometry.computeBoundingBox();
+      this.foleyWater.push({mesh, bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld)});
+    }
     if(c.swimDepth!==undefined&&(standingWater||jungleStream)){
       mesh.userData.swimDepth=c.swimDepth;mesh.updateMatrixWorld(true);
       this.swimmingPools.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),depth:c.swimDepth});
@@ -8165,6 +8182,10 @@ export class Level {
       const sceneryPolicy=this.decorScenerySolid;this.decorScenerySolid=data.components[idx].scenerySolid;
       try{fn();}finally{this.decorScenerySolid=sceneryPolicy;}
       const surface = data.components[idx];
+      // A custom shader or hidden collision proxy need not carry texKind.
+      // Preserve the authored material separately without changing friction.
+      if (surface.tex) for (let g=groundBefore;g<this.groundMeshes.length;g++)
+        this.groundMeshes[g].userData.soundTexture ??= surface.tex;
       const nativeTimber=surface.dkind==='trialsv2plank'&&['spinbridge','mover','crumble','phasepad','ramp'].includes(surface.t);
       const nativeMasonry=surface.dkind==='stonepaver'&&surface.t==='mesh'&&surface.outline;
       const nativeHammer=surface.t==='crusher'&&surface.dkind==='ancientcanyonrock';
@@ -9479,6 +9500,7 @@ export class Level {
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
     this.ancientMechanisms?.dispose();this.ancientMechanisms=null;
     this.hazardVisuals?.dispose();this.hazardVisuals=null;
+    this.foleyWater.length=0;
     this.lethalWater.length=0;this.swimmingPools.length=0;
     this.jungleStreamReflections?.dispose();this.jungleStreamReflections=null;
     this.jungleStreamSkyReflection?.clear();this.jungleStreamSkyReflection=null;
@@ -10340,6 +10362,29 @@ export class Level {
     this.swimmingPools.push({mesh, bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld), depth});
   }
   get swimmingWater(): Pick<CoastWater,'heightAt'>|null {return this.swimmingPools.length?this.poolWater:this.water;}
+
+  /** Audio only. Feet on bridges and on the dry banks between triangles stay dry.
+   * Build the same indirect acceleration as ground only for water we actually touch. */
+  wetsFeet(x: number, y: number, z: number): boolean {
+    const pool = this.swimmingSurfaceAt(x,z,y);
+    if (pool !== null && pool >= y-.015 && pool < y+1.45) return true;
+    for (const {mesh,bounds} of this.foleyWater) {
+      if (x<bounds.min.x || x>bounds.max.x || z<bounds.min.z || z>bounds.max.z ||
+          y>bounds.max.y+.015 || y<bounds.min.y-1.45) continue;
+      if (!mesh.userData.foleyIndexed) {
+        const index = accelerateGroundMeshes([mesh]);
+        for(const geometry of index.ownedGeometries)this.acceleratedGroundGeometries.add(geometry);
+        mesh.userData.foleyIndexed = true;
+      }
+      this.poolRay.ray.origin.set(x,y+1.45,z);
+      this.poolRay.ray.direction.set(0,-1,0);
+      this.poolRay.far=1.465;
+      this.poolHits.length=0;
+      this.poolRay.intersectObject(mesh,false,this.poolHits);
+      if (this.poolHits.length) return true;
+    }
+    return false;
+  }
 
   /** Explicit water triangles own their footprint and depth; oceans retain their bounds. */
   swimmingSurfaceAt(x: number, z: number, feetY=Infinity): number | null {

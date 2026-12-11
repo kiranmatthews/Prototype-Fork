@@ -12,6 +12,13 @@ export interface BoardDebrisWorld {
         state: string;
     }[];
 }
+interface BoardContact {
+    mesh: THREE.Mesh;
+    x: number;
+    y: number;
+    z: number;
+}
+
 export interface DiscardedBoard {
     root: THREE.Group;
     velocity: THREE.Vector3;
@@ -100,7 +107,7 @@ type SurfaceBounds = { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; matrix:
  * batched, so resting boards cost no per-frame physics or draw calls of their own. */
 export class DiscardedBoards {
     readonly root = new THREE.Group();
-    onImpact: ((broken: boolean, speed: number) => void) | null = null;
+    onImpact: ((broken: boolean, speed: number, floor?: BoardContact) => void) | null = null;
     onSpinHit: ((position: THREE.Vector3, removed: boolean) => void) | null = null;
     private active = new Set<DiscardedBoard>();
     private bodies = new Set<DiscardedBoard>();
@@ -526,13 +533,16 @@ export class DiscardedBoards {
         this.inverseInertia(board, this.torque).cross(this.lever);
         return 1 + Math.max(0, this.torque.dot(direction));
     }
-    private impact(board: DiscardedBoard, speed: number, broken = false): void {
+    private impact(board: DiscardedBoard, speed: number, broken = false, floorY?: number): void {
         // Only energetic contact edges make sound. Static support and tiny
         // rebounds are silent; a pile of fragments cannot stack many voices.
         if (speed < 1.8 || board.impactCooldown > 0 || this.soundCooldown > 0) return;
         board.impactCooldown = .12;
         this.soundCooldown = .055;
-        this.onImpact?.(broken, speed);
+        // Keep the deck's own hit. The rider can already be on another material.
+        const contact = floorY !== undefined && this.floorMesh
+            ? { mesh: this.floorMesh, x: this.center.x, y: floorY, z: this.center.z } : undefined;
+        this.onImpact?.(broken, speed, contact);
     }
     private integrate(board: DiscardedBoard, dt: number, world: BoardDebrisWorld): void {
         const root = board.root, velocity = board.velocity, angular = board.angular;
@@ -611,9 +621,9 @@ export class DiscardedBoards {
         const closing = Math.max(0, -this.contactVelocity.dot(this.normal));
         const landing = !board.supported && board.airTime >= .045;
         if (landing && closing > 3.5 && board.breakStyle !== 'none') {
-            this.placeRoot(board); this.impact(board, closing, true); this.breakBoard(board, closing); return;
+            this.placeRoot(board); this.impact(board, closing, true, floor); this.breakBoard(board, closing); return;
         }
-        if (landing) this.impact(board, closing);
+        if (landing) this.impact(board, closing, false, floor);
         board.contactTime += dt;
         this.up.copy(UP).applyQuaternion(root.quaternion);
         const alignment = Math.abs(this.up.dot(this.normal));
