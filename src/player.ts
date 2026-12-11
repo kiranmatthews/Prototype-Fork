@@ -1137,6 +1137,14 @@ const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 // stable ground hands the final beat to a shoulder-roll and moving stand-up.
 const BAIL_RECOVER_TIME = 0.62;
 const BAIL_STABLE_TIME = 0.08;
+/**
+ * TUMBLING DOWN A FACE (stepRide). A fallen rider on a transition too steep to lie on (footGrip - 0.03) tumbles
+ * down the fall line; on gentler ground his point takes its pace from his body. At that one threshold the two took
+ * turns: a body lying pressed into a vert face carried the point up to where the face was too steep, the tumble took
+ * it down a step, and the body carried it up again, so he hovered below the coping and was never still long enough
+ * to get up. Once he tumbles, he tumbles on until the face's normal reads at least `until` (footGrip is 0.3).
+ */
+const BAIL_FALL_LINE = { until: 0.4 } as const;
 const BAIL_RECOVER_START_SPEED = 2.8;
 const BAIL_MOVE_START = 0.18;
 const BAIL_MOVE_END = 0.88;
@@ -1816,6 +1824,7 @@ export class Player {
   private bailRecoveryCaptured = false;
   private bailRecoveryMotionReady = false;
   private bailGroundT = 0; // uninterrupted stable support before roll-up may start
+  private bailFallLineAt = -Infinity; // the run time of the last step he tumbled down a face (BAIL_FALL_LINE)
   private tripObstacle: THREE.Box3 | null = null; // only the solid that caught the feet
   private bailExitSpeed = 0; // capped run-out target when direction is held
   private readonly bailVelocity = new THREE.Vector3(); // world-space recovery carry
@@ -9801,13 +9810,17 @@ export class Player {
       // skating feature, not whether a fallen body has a downhill direction.
       // Treating that deck as steep erased axisF and accelerated a stationary
       // ragdoll forever, keeping the stable-contact gate closed.
+      // Once he tumbles, he tumbles on down until the face is one he can lie on (BAIL_FALL_LINE). "Tumbling" means
+      // the step before this one was a tumble: the 'ride' case of step() has already counted this step into runTime.
+      const tumbling = Math.abs(this.runTime - dt - this.bailFallLineAt) < 1e-7;
       const steepBail = this.bailDownT > 0 && this.grounded && this.onTransition &&
-        this.groundHit!.normal.y < TUNING.footGrip - 0.03;
+        this.groundHit!.normal.y < (tumbling ? BAIL_FALL_LINE.until : TUNING.footGrip - 0.03);
       if (this.bailStagger.active) {
         this.speed *= Math.exp(-1.65 * dt);
       } else if (this.bailDownT > 0 && this.bailRecoverT >= 0) {
         this.stepBailRecoveryMotion(dt, input, level);
       } else if (steepBail) {
+        this.bailFallLineAt = this.runTime;
         const n = this.groundHit!.normal;
         const l = Math.hypot(n.x, n.z) || 1;
         this.axisF.set(n.x / l, 0, n.z / l); // the fall line (normal leans toward the flat)
