@@ -14,7 +14,7 @@ const controllers: Record<ControllerModel, { name: string; family: ControllerFam
   standard: { name: 'Standard controller layout', family: null },
 };
 
-type GuideInput = 'jump' | 'grab' | 'spin' | 'grind' | 'inventory' | 'transfer'
+type GuideInput = 'jump' | 'grab' | 'spin' | 'grind' | 'inventory' | 'brake' | 'transfer'
   | 'restart' | 'pause' | 'move' | 'look';
 
 const actions: Record<ControllerContext, readonly [GuideInput, string][]> = {
@@ -22,13 +22,13 @@ const actions: Record<ControllerContext, readonly [GuideInput, string][]> = {
     ['move', 'Move / aim'], ['look', 'Look around'],
     ['jump', 'Jump / ollie'], ['grab', 'Grab'],
     ['spin', 'Spin / flip'], ['grind', 'Grind'],
-    ['inventory', 'Show inventory'], ['transfer', 'Transfer / revert'],
+    ['inventory', 'Show inventory'], ['brake', 'Board brake'], ['transfer', 'Transfer / revert'],
     ['restart', 'Restart'], ['pause', 'Pause'],
   ],
   cart: [
     ['move', 'Steer'], ['jump', 'Hold to accelerate'], ['grab', 'Brake'],
     ['transfer', 'Drift'], ['spin', 'Flame thrusters'], ['grind', 'Enter / steal / bail'],
-    ['inventory', 'Use weapon'],
+    ['brake', 'Use weapon'],
   ],
   rail: [
     ['move', 'Balance / aim'], ['jump', 'Hold, release at amber marks'], ['grind', 'Press again to catch'],
@@ -36,7 +36,7 @@ const actions: Record<ControllerContext, readonly [GuideInput, string][]> = {
 };
 
 const standardNames: Record<number, string> = {
-  0: 'South', 1: 'East', 2: 'West', 3: 'North',
+  0: 'South', 1: 'East', 2: 'West', 3: 'North', 4: 'Left bumper',
   6: 'Left trigger', 7: 'Right trigger', 8: 'Left center', 9: 'Right center',
 };
 

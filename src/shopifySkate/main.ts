@@ -269,7 +269,7 @@ async function attach():Promise<void>{
     if(pad){
       const input=controls.input;
       if(input.moveAnalog||pad.buttons.slice(12,16).some((button:GamepadButton)=>button.pressed))result.pad.leftX=input.moveX;
-      result.pad.a||=input.moveY>.12;result.pad.b||=input.moveY<-.12||input.grabHeld||input.inventoryHeld;
+      result.pad.a||=input.moveY>.12;result.pad.b||=input.moveY<-.12||input.grabHeld||input.brakeHeld;
       if(input.spinPressed&&sim.ctrl.State==='Airborne')sim.ctrl.requestLateFlip(0);
     }
     return result;

@@ -72,16 +72,16 @@ export async function checkShopifyBoardBrake(page) {
   await page.evaluate(() => { __testPads[1].axes.fill(0); });
   // The pad's L2 is the controls' inventory button (both digital press and analog squeeze).
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = .5; });
-  await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === true, null, {timeout: 30000, polling: 50});
+  await page.waitForFunction(() => shopifyBoneMan.controls.input.brakeHeld === true, null, {timeout: 30000, polling: 50});
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = 0; });
-  await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === false, null, {timeout: 30000, polling: 50});
+  await page.waitForFunction(() => shopifyBoneMan.controls.input.brakeHeld === false, null, {timeout: 30000, polling: 50});
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = true; b.value = 1; });
-  await page.waitForFunction(() => shopifyBoneMan.controls.input.inventoryHeld === true, null, {timeout: 30000, polling: 50});
+  await page.waitForFunction(() => shopifyBoneMan.controls.input.brakeHeld === true, null, {timeout: 30000, polling: 50});
   await page.evaluate(() => { const b = __testPads[1].buttons[6]; b.pressed = false; b.value = 0; });
   const runs = await page.evaluate(S => {
     const {native: n, host, controls} = shopifyBoneMan, p = n.player, R = n.diagnostics.riderScale, K = 1 / R, level = n.level, V = p.pos.constructor;
     const input = Object.assign(Object.create(controls.input), {moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false,
-      grabHeld: false, grabPressed: false, grindHeld: false, grindPressed: false, transferPressed: false, transferHeld: false, inventoryHeld: false, lookX: 0, lookY: 0});
+      grabHeld: false, grabPressed: false, grindHeld: false, grindPressed: false, transferPressed: false, transferHeld: false, brakeHeld: false, lookX: 0, lookY: 0});
     const tick = () => { n.step(input); n.frame(input, 0); input.jumpPressed = input.jumpReleased = false; };
     const roll = pace => {
       sim.teleported({x: S.x, y: S.y + host.bodyOffset, z: S.z, yawDeg: S.yawDeg}); n.frame(input, 0);
@@ -99,10 +99,10 @@ export async function checkShopifyBoardBrake(page) {
     // (one call of tick() is one host step of Shopify's park)
     const ride = l2 => {
       roll(6);
-      input.inventoryHeld = l2;
+      input.brakeHeld = l2;
       let stopped = null;
       for (let i = 1; i <= 200; i++) { tick(); if (stopped === null && Math.abs(p.speed) * R < .05) stopped = +(i * host.fixedStep).toFixed(2); }
-      input.inventoryHeld = false;
+      input.brakeHeld = false;
       const out = {speed: +(Math.abs(p.speed) * R).toFixed(2), stopped, board: n.boarding, grabbing: !!p.grabbing};
       for (let i = 0; i < 30; i++) tick();
       return out;
@@ -116,17 +116,17 @@ export async function checkShopifyBoardBrake(page) {
     const circleDismount = {board: n.boarding, state: p.state};
     for (let i = 0; i < 20; i++) tick();
     // An ollie with L2 and the stick held through the run-up, the pop and the air: no grab.
-    roll(6); input.inventoryHeld = true; input.moveY = 1;
+    roll(6); input.brakeHeld = true; input.moveY = 1;
     for (let i = 0; i < 4; i++) tick();
     const before = grabs;
     input.jumpHeld = true; input.jumpPressed = true; tick(); tick(); input.jumpHeld = false; input.jumpReleased = true; tick();
     let aired = false;
     for (let i = 0; i < 60; i++) { aired ||= !p.grounded; tick(); }
     const ollie = {aired, grabs: grabs - before, bail: p.isBailing};
-    Object.assign(input, {inventoryHeld: false, moveY: 0}); for (let i = 0; i < 30; i++) tick();
+    Object.assign(input, {brakeHeld: false, moveY: 0}); for (let i = 0; i < 30; i++) tick();
     // Rolling off an edge with L2 and the stick held: the ground falls away
     // under him in the step L2 brakes him in, and that step starts no grab.
-    roll(6); input.inventoryHeld = true; input.moveY = 1; input.moveX = .8;
+    roll(6); input.brakeHeld = true; input.moveY = 1; input.moveX = .8;
     for (let i = 0; i < 4; i++) tick();
     const offBefore = grabs;
     p.pos.y += 2 * K; p.prevPos.y += 2 * K; p.resetRenderInterpolation();
@@ -134,15 +134,15 @@ export async function checkShopifyBoardBrake(page) {
     let off = !p.grounded;
     for (let i = 0; i < 40; i++) { tick(); off ||= !p.grounded; }
     const rollOff = {aired: off, grabs: grabs - offBefore, bail: p.isBailing};
-    Object.assign(input, {inventoryHeld: false, moveY: 0, moveX: 0}); for (let i = 0; i < 30; i++) tick();
+    Object.assign(input, {brakeHeld: false, moveY: 0, moveX: 0}); for (let i = 0; i < 30; i++) tick();
     p.startGrab = startGrab;
-    // Keyboard KeyI also drives L2 brake, and ParkTakes records/replays L2 deterministically.
-    window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyI', bubbles: true}));
+    // Keyboard KeyB also drives L2 brake, and ParkTakes records/replays L2 deterministically.
+    window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyB', bubbles: true}));
     controls.update();
-    const keyIDown = controls.input.inventoryHeld;
-    window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyI', bubbles: true}));
+    const keyBDown = controls.input.brakeHeld;
+    window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyB', bubbles: true}));
     controls.update();
-    const keyIUp = controls.input.inventoryHeld;
+    const keyBUp = controls.input.brakeHeld;
     sim.teleported({x: S.x, y: S.y + host.bodyOffset, z: S.z, yawDeg: S.yawDeg});
     n.frame(input, 0);
     for (let i = 0; i < 15; i++) tick();
@@ -162,11 +162,11 @@ export async function checkShopifyBoardBrake(page) {
     for (let i = 0; i < 50; i++) { tick(); if (p.grounded && n.boarding) break; }
     const boardBefore = n.boarding;
     const speedBefore = +(Math.abs(p.speed) * R).toFixed(2);
-    input.moveY = 0; input.inventoryHeld = true;
+    input.moveY = 0; input.brakeHeld = true;
     for (let i = 0; i < 110; i++) tick();
     const speedAfter = +(Math.abs(p.speed) * R).toFixed(2);
     const boardAfter = n.boarding;
-    input.inventoryHeld = false;
+    input.brakeHeld = false;
     for (let i = 0; i < 10; i++) tick();
     const take = n.exportTake();
     const recordedBrakes = take?.shopify?.brakes?.length ?? 0;
@@ -179,7 +179,7 @@ export async function checkShopifyBoardBrake(page) {
       replayOk = !divergence && maxDistance < .01;
     }
     return {coast, braked, circleDismount, ollie, rollOff,
-      keyboardAndReplay: {keyIDown, keyIUp, boardBefore, speedBefore, speedAfter, boardAfter, recordedBrakes, replayOk, maxDistance, divergence}};
+      keyboardAndReplay: {keyBDown, keyBUp, boardBefore, speedBefore, speedAfter, boardAfter, recordedBrakes, replayOk, maxDistance, divergence}};
   }, FLAT);
   const text = JSON.stringify(runs);
   assert.ok(runs.coast.speed > 3 && runs.coast.stopped === null, 'left alone on the board he coasts on: ' + text);
@@ -187,7 +187,7 @@ export async function checkShopifyBoardBrake(page) {
   assert.ok(!runs.circleDismount.board, 'Circle held through rest still dismounts him off the board: ' + text);
   assert.ok(runs.ollie.aired && runs.ollie.grabs === 0, 'L2 and the stick held into an ollie start no grab: ' + text);
   assert.ok(runs.rollOff.aired && runs.rollOff.grabs === 0 && !runs.rollOff.bail, 'rolling off an edge with L2 and the stick held starts no grab: ' + text);
-  assert.ok(runs.keyboardAndReplay.keyIDown && !runs.keyboardAndReplay.keyIUp, 'keyboard I toggles the L2 board brake: ' + text);
+  assert.ok(runs.keyboardAndReplay.keyBDown && !runs.keyboardAndReplay.keyBUp, 'keyboard B toggles the L2 board brake: ' + text);
   assert.ok(runs.keyboardAndReplay.boardBefore && runs.keyboardAndReplay.speedBefore > 3 && runs.keyboardAndReplay.speedAfter < .05 && runs.keyboardAndReplay.boardAfter,
     'L2 brakes a live mounted run to rest on the board: ' + text);
   assert.ok(runs.keyboardAndReplay.recordedBrakes > 0 && runs.keyboardAndReplay.replayOk,

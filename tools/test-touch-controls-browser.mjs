@@ -65,7 +65,7 @@ try {
       const state = () => page.evaluate(() => {
         const t = window.__touch, i = window.__game.input;
         return {move:[t.moveX,t.moveY],look:[t.lookX,t.lookY],held:[t.jumpHeld,t.grabHeld,t.spinHeld,t.grindHeld],
-          transfer:t.transferActive(),inventory:t.inventoryActive(),inputMove:[i.moveX,i.moveY],
+          transfer:t.transferActive(),inventory:t.brakeActive(),inputMove:[i.moveX,i.moveY],
           owners:t.rightTouches.size+t.triggerTouches.size+(t.padPointer!==null)+(t.lookPointer!==null),
           page:[scrollX,scrollY],zoom:visualViewport?.scale,selection:getSelection()?.toString(),
           highlighted:[...document.querySelectorAll('.tc-btn.on,.tc-arrow.on')].length};
@@ -154,10 +154,10 @@ try {
       await page.waitForFunction(()=>!window.__game.gameFlow.blocksGameplay); await neutral();
       await page.evaluate(()=>{
         window.__inventoryObserved=false;
-        window.__observeInventory=()=>{window.__inventoryObserved ||= window.__touch.inventoryActive();};
+        window.__observeInventory=()=>{window.__inventoryObserved ||= window.__touch.brakeActive();};
         window.addEventListener('pointerup',window.__observeInventory);
       });
-      await page.locator('[data-touch-trigger="inventory"]').tap();
+      await page.locator('[data-touch-trigger="brake"]').tap();
       assert.equal(await page.evaluate(()=>{window.removeEventListener('pointerup',window.__observeInventory);return window.__inventoryObserved;}),true);
       await page.waitForTimeout(480);
       // Production Bonus HUD fixture: each readout must clear the controls,

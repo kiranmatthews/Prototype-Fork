@@ -2,7 +2,8 @@
 export const INPUT_BINDINGS = {
   jump: { key: 'Space', button: 0 }, grab: { key: 'KeyQ', button: 1 },
   spin: { key: 'KeyF', button: 2 }, grind: { key: 'KeyE', button: 3 },
-  inventory: { key: 'KeyI', button: 6 }, transfer: { key: 'KeyT', button: 7 },
+  // L1 shows the collection inventory. L2 is the board's brake, and the weapon in a race.
+  inventory: { key: 'KeyI', button: 4 }, brake: { key: 'KeyB', button: 6 }, transfer: { key: 'KeyT', button: 7 },
   restart: { key: 'KeyR', button: 8 }, pause: { key: 'KeyP', button: 9 },
   cutsceneSkip: { key: 'Escape', button: 3 },
   confirm: { key: 'Enter', button: 0 }, back: { key: 'Escape', button: 1 },
@@ -17,8 +18,8 @@ export type InputAction = keyof typeof INPUT_BINDINGS;
 export function actionButtonDown(pad: Gamepad | null, action: InputAction): boolean {
   if (action === 'mapLevelSelect')
     return pad?.buttons[17]?.pressed === true || pad?.buttons[8]?.pressed === true;
-  if (action === 'inventory') {
-    const button = pad?.buttons[INPUT_BINDINGS.inventory.button];
+  if (action === 'brake') {
+    const button = pad?.buttons[INPUT_BINDINGS.brake.button];
     return button?.pressed === true || (button?.value ?? 0) > 0.2;
   }
   return pad?.buttons[INPUT_BINDINGS[action].button]?.pressed === true;

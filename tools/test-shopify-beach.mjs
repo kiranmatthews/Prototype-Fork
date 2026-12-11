@@ -58,7 +58,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
     const input = makeInput();
     const step = (n, over = {}, until = null) => {
       for (let i = 0; i < n; i++) {
-        Object.assign(input, { moveX: 0, moveY: 0, grabHeld: false, inventoryHeld: false, jumpHeld: false, grindHeld: false }, over);
+        Object.assign(input, { moveX: 0, moveY: 0, grabHeld: false, brakeHeld: false, jumpHeld: false, grindHeld: false }, over);
         // (the park camera sits behind him: the stick's up is the way he faces or rides)
         const yaw = p.visualYaw; p.camDir.set(-Math.sin(yaw), 0, -Math.cos(yaw));
         p.step(dt, input, level); level.update(dt); input.consumeEdges?.();

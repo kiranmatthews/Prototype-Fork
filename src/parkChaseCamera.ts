@@ -551,7 +551,7 @@ class LevelArmWorld implements ArmWorld {
 export interface ParkCameraControls {
   readonly lookX: number; readonly lookY: number;
   readonly moveX: number; readonly moveY: number;
-  readonly grabHeld: boolean; readonly inventoryHeld: boolean;
+  readonly grabHeld: boolean; readonly brakeHeld: boolean;
 }
 
 const wrapRadians = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -654,7 +654,7 @@ export class ParkChaseCamera {
     this.free.update(dt, {pivot: this.arm.lookPoint, armPosition: this.arm.position, armRotation: this.arm.rotation,
       world: this.world, dx: controls.lookX * lookRate, dy: -controls.lookY * lookRate, wheel: 0,
       allowed: true, grounded: this.grounded, speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
-      driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.inventoryHeld});
+      driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.brakeHeld});
     const at = this.free.position, turn = this.free.rotation;
     camera.position.set(at.x, at.y, -at.z).multiplyScalar(PARK_SCALE);
     camera.quaternion.set(-turn.x, -turn.y, turn.z, turn.w);

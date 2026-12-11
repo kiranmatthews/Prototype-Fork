@@ -32,7 +32,7 @@ export interface ParkTake {
   /** Frames before which the camera had not yet drawn him since he was
    * placed: the stick was not read against the screen. */
   blind: number[];
-  /** Frames on which L2 board brake (`inventoryHeld`) was held. Optional for
+  /** Frames on which L2 board brake (`brakeHeld`) was held. Optional for
    * backwards compatibility with older v1 takes. */
   brakes?: number[];
   /** His rider-space position after every TRAIL_EVERY-th input frame. Playback
@@ -158,7 +158,7 @@ export class ParkTakes {
     if (this.recorder.frames === frame) return; // The take has reached its length.
     this.recorded = true;
     if (!seen) this.take.blind.push(frame);
-    if (input.inventoryHeld) (this.take.brakes ??= []).push(frame);
+    if (input.brakeHeld) (this.take.brakes ??= []).push(frame);
     (['spin', 'grab'] as const).forEach((action, kind) => {
       const direction = input[`${action}Direction`];
       if (!input[`${action}Pressed`] || !direction) return;
@@ -188,7 +188,7 @@ export class ParkTakes {
     this.cameraSeen = take.blind[this.nextBlind] !== frame;
     if (!this.cameraSeen) this.nextBlind++;
     const braking = take.brakes?.[this.nextBrake] === frame;
-    input.inventoryHeld = braking;
+    input.brakeHeld = braking;
     if (braking) this.nextBrake++;
     input.spinDirection = input.grabDirection = undefined;
     for (let next = take.directions[this.nextDirection]; next?.[0] === frame; next = take.directions[++this.nextDirection])

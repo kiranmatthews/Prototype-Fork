@@ -106,7 +106,7 @@ export class RaceHud {
         item.dataset.item=key;item.disabled=!s.item;item.hidden=!s.item;item.style.display=s.item?'flex':'none';
         item.replaceChildren();
         if(s.item){
-          const hint=document.createElement('span');hint.className='game-control-hint';hint.append(createInputGlyph('inventory'));
+          const hint=document.createElement('span');hint.className='game-control-hint';hint.append(createInputGlyph('brake'));
           item.append(rewardSlot(s.item,true),hint);
         }
         item.setAttribute('aria-label',s.item?`Use ${s.cart?RALLY_ITEM_NAMES[s.item]??RACE_ITEMS[s.item].name:RACE_ITEMS[s.item].name}`:'No item held');

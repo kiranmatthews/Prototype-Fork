@@ -130,15 +130,15 @@ assert.deepEqual([tc.lookX, tc.lookY], [.5, .5]); move(4, 999, -999); assert.dee
 up(4); neutral(); assert.equal(tc.lookCue.classList.contains('on'), false);
 
 // Direct triggers support real holds, fast taps and independent cancellation.
-const transfer = tc.triggerEls.get('transfer'), inventory = tc.triggerEls.get('inventory');
+const transfer = tc.triggerEls.get('transfer'), inventory = tc.triggerEls.get('brake');
 down(transfer, 10, 100, 100); right.emit('pointerdown', event(10, 100, 100));
 assert.equal(tc.rightTouches.size, 0, 'trigger bubbles into a face button');
 assert.equal(tc.transferActive(), true); now += 60000; assert.equal(tc.transferActive(), true);
 up(10); assert.equal(tc.transferActive(), false); assert.equal(tc.consumeTransferPress(), true);
 down(transfer, 10, 100, 100); cancel(10); assert.equal(tc.consumeTransferPress(), false);
-down(inventory, 11, 100, 100); up(11); assert.equal(tc.inventoryActive(), true, 'short inventory tap is invisible');
-now += 1000; tc.syncAvailability(); assert.equal(tc.inventoryActive(), true, 'frame stall loses unread inventory tap');
-tc.beginFrame(); now += 451; tc.syncAvailability(); assert.equal(tc.inventoryActive(), false);
+down(inventory, 11, 100, 100); up(11); assert.equal(tc.brakeActive(), true, 'short inventory tap is invisible');
+now += 1000; tc.syncAvailability(); assert.equal(tc.brakeActive(), true, 'frame stall loses unread inventory tap');
+tc.beginFrame(); now += 451; tc.syncAvailability(); assert.equal(tc.brakeActive(), false);
 
 // Button-started/acquired gestures never become triggers. A flick can finish
 // on pointerup if the browser supplied no intermediate move sample.

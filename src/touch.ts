@@ -46,7 +46,7 @@ const BTNS: BtnDef[] = [
   { key: 'sq', glyph: '□', label: 'Spin', dx: -31, dy: 0, tickRate: 2.2 },
 ];
 
-type TriggerKey = 'transfer' | 'inventory';
+type TriggerKey = 'transfer' | 'brake';
 const buttonPresses = (): Record<BtnDef['key'], Set<number>> => ({
   x: new Set(), o: new Set(), sq: new Set(), tri: new Set(),
 });
@@ -165,8 +165,9 @@ export class TouchControls {
     return this.triggerActive('transfer');
   }
 
-  inventoryActive(): boolean {
-    return this.triggerActive('inventory');
+  /** L2: the board's brake, and the weapon in a race. */
+  brakeActive(): boolean {
+    return this.triggerActive('brake');
   }
 
   private triggerActive(key: TriggerKey): boolean {
@@ -281,8 +282,8 @@ export class TouchControls {
       if (cancelled && wasJump && !this.jumpHeld) this.jumpCancellation = true;
     }
     const trigger = this.triggerTouches.get(id);
-    if (trigger === 'inventory' && !cancelled) {
-      this.triggerPulses.set(owner, { key: 'inventory', until: performance.now() + SWIPE_HOLD_MS, pending: true });
+    if (trigger === 'brake' && !cancelled) {
+      this.triggerPulses.set(owner, { key: 'brake', until: performance.now() + SWIPE_HOLD_MS, pending: true });
     }
     this.triggerTouches.delete(id);
     if (this.pausePointer === id) {
@@ -702,7 +703,7 @@ export class TouchControls {
         Math.abs(rise) / Math.max(dt, 1) > SWIPE_MIN_VEL &&
         Math.abs(rise) > 1.4 * Math.abs(e.clientX - t.x0)
       ) {
-        t.swiped = rise > 0 ? 'transfer' : 'inventory';
+        t.swiped = rise > 0 ? 'transfer' : 'brake';
         t.btn = null; // the swipe gesture owns this touch now
         if (rise > 0) {
           this.transferPresses.add(owner);
@@ -733,8 +734,8 @@ export class TouchControls {
 
   private buildTriggers(zone: HTMLElement): void {
     const row = document.createElement('div'); row.className = 'tc-triggers';
-    for (const [key, glyph, label] of [['inventory', 'L2', 'Inventory'], ['transfer', 'R2', 'Transfer']] as const) {
-      if (this.actionHost && key === 'inventory') continue;
+    for (const [key, glyph, label] of [['brake', 'L2', 'Brake'], ['transfer', 'R2', 'Transfer']] as const) {
+      if (this.actionHost && key === 'brake') continue;
       const el = document.createElement('button'); el.type = 'button'; el.className = 'tc-trigger';
       el.setAttribute('aria-label', label); el.setAttribute('aria-pressed', 'false');
       el.dataset.touchTrigger = key;
@@ -762,7 +763,7 @@ export class TouchControls {
 
   private refreshTriggers(): void {
     for (const [key, el] of this.triggerEls) {
-      const held = key === 'transfer' ? this.transferActive() : this.inventoryActive();
+      const held = key === 'transfer' ? this.transferActive() : this.brakeActive();
       if (el.classList.contains('on') === held) continue;
       el.classList.toggle('on', held); el.setAttribute('aria-pressed', String(held));
     }

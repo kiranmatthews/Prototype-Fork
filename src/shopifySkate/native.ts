@@ -54,7 +54,7 @@ interface BoardBrakeState {
  * air grab or Circle's 0.35 s at-rest dismount. Circle (`○`) retains brake-and-dismount. */
 function boardBrake(player: unknown, input: Input): BoardBrakeState | null {
   const p = player as any;
-  if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
+  if (!input.brakeHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
   if (!p.freeSkate || !p.grounded || p.state !== 'ride' || p.isBailing || p.dropInPerch) return null;
   if (Math.abs(p.speed) <= .15) {
     // Already at rest on the board: keep him mounted in Shopify's foot-down Stand Idle

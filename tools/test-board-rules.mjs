@@ -19,7 +19,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     /** Hold `over` for `n` steps. `until` ends it early; returns the steps taken. */
     const step = (n, over = {}, until = null) => {
       for (let i = 0; i < n; i++) {
-        Object.assign(input, { moveX: 0, moveY: 0, grabHeld: false, inventoryHeld: false, jumpHeld: false }, over);
+        Object.assign(input, { moveX: 0, moveY: 0, grabHeld: false, brakeHeld: false, jumpHeld: false }, over);
         p.step(dt, input, level); level.update(dt); input.consumeEdges?.();
         input.jumpPressed = false; input.jumpReleased = false;
         if (until?.()) return i + 1;
@@ -59,7 +59,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     assert.ok(turned > 30, `the stick across the board turns it (${turned.toFixed(1)} degrees)`);
     assert.ok(p.freeSkate && stopped(p), 'and he is still on it, still stopped');
     // L2 holds him where he is against the stick.
-    step(60, { inventoryHeld: true, moveY: 1 });
+    step(60, { brakeHeld: true, moveY: 1 });
     assert.ok(stopped(p) && p.freeSkate, 'L2 held keeps a stood board where it is');
     // Circle steps off, and off by his own choice he stays off.
     step(60, { grabHeld: true });
@@ -123,10 +123,10 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     step(1, { jumpPressed: true, jumpHeld: true }); step(3, { jumpHeld: true }); step(1, { jumpReleased: true }); step(40);
     assert.ok(p.speed > 3 && facing(p, -1, 0) > .99, 'a tap of X pushes the stood board off the way it points');
     // L2 brakes and holds.
-    step(160, { inventoryHeld: true });
+    step(160, { brakeHeld: true });
     assert.ok(stopped(p) && p.freeSkate && p.parkBoardStanding, 'L2 brakes to a stop on the board');
     const held = p.pos.x;
-    step(60, { inventoryHeld: true, moveX: -1 });
+    step(60, { brakeHeld: true, moveX: -1 });
     assert.ok(stopped(p) && Math.abs(p.pos.x - held) < .01, 'L2 held keeps him there against the stick');
     step(30); step(40, { grabHeld: true });
     assert.equal(p.freeSkate, false, 'Circle steps off the stopped board');
@@ -149,7 +149,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, Level, Player }) => 
     const off = Math.acos(Math.min(1, pushedFacing)) * 180 / Math.PI;
     assert.ok(off < 26, `it pushes once it all but faces the stick (${off.toFixed(1)} degrees off)`);
     step(140);
-    step(200, { inventoryHeld: true });
+    step(200, { brakeHeld: true });
     assert.ok(stopped(p) && p.freeSkate && p.parkBoardStanding, 'L2 brakes to a stop on the board');
     // Toward the camera, pressed afresh: he turns round and goes.
     step(140, { moveY: -1 });

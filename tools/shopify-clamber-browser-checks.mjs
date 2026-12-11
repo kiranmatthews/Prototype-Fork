@@ -29,7 +29,7 @@ export async function checkShopifyClamber(page) {
   const runs = await page.evaluate(([spots, refused]) => {
     const {native: n, host, controls} = shopifyBoneMan, p = n.player, draw = sim.boneManCamera;
     const input = Object.assign(Object.create(controls.input), {moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false,
-      grabHeld: false, grabPressed: false, grindHeld: false, grindPressed: false, transferPressed: false, transferHeld: false, inventoryHeld: false, lookX: 0, lookY: 0});
+      grabHeld: false, grabPressed: false, grindHeld: false, grindPressed: false, transferPressed: false, transferHeld: false, brakeHeld: false, inventoryHeld: false, lookX: 0, lookY: 0});
     const tick = () => { n.step(input); n.frame(input, 0); window.__presentShopifyCamera(draw, host.fixedStep); };
     const run = (S, holdOn) => {
       sim.teleported({x: S.at.x, y: S.at.y + host.bodyOffset, z: S.at.z, yawDeg: S.yawDeg});

@@ -38,7 +38,7 @@ try {
     await page.getByRole('button',{name:'Transfer',exact:true}).tap();
     await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.transferPressed));
     await page.getByRole('button',{name:'Inventory',exact:true}).tap();
-    await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.inventoryHeld));
+    await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.brakeHeld));
     // Per-contact ownership and release routing use real browser propagation.
     const sequence=await page.evaluate(()=>{
       const t=window.__touch,z=document.querySelector('.tc-right'),l=document.querySelector('.tc-left'),r=document.querySelector('.tc-pad').getBoundingClientRect();
@@ -48,7 +48,7 @@ try {
       const held=[t.moveY,t.jumpHeld,t.grindHeld];fire(window,'pointerup',402,...b('x'));
       const partial=[t.moveY,t.jumpHeld,t.grindHeld];fire(window,'pointercancel',403,...b('tri'));fire(window,'pointerup',401,r.x,r.y);
       const neutral=[t.moveX,t.moveY,t.jumpHeld,t.grindHeld];
-      const blocked=()=>[t.moveX,t.moveY,t.jumpHeld,t.grindHeld,t.transferActive(),t.inventoryActive()];
+      const blocked=()=>[t.moveX,t.moveY,t.jumpHeld,t.grindHeld,t.transferActive(),t.brakeActive()];
       fire(z,'pointerdown',404,...b('x'));document.body.classList.add('game-shell-modal');t.beginFrame();
       const menu=blocked();document.body.classList.remove('game-shell-modal');
       fire(window,'pointermove',404,...b('tri'));const stale=blocked();

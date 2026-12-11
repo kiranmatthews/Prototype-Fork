@@ -120,7 +120,7 @@ async function open(query, viewport, deviceScaleFactor) {
 }
 
 try {
-  // ---- At a desk: the archive's frame, its shadows, its haze and a keyboard's hints.
+  // ---- At a desk: the archive's frame, its shadows, its haze, and none of its painted hints.
   const desk = await open('', { width: 1280, height: 720 }, 1);
   let state = await read(desk.page);
   assert.equal(state.park, 'beach');
@@ -137,7 +137,7 @@ try {
   const pieces = state.pieces;
   assert.ok(state.merged.length >= 1 && state.merged.every(casts => !casts), 'so the park\'s one merged mesh casts none');
   assert.ok(state.plants.length >= 1 && state.plants.every(casts => !casts), 'and neither do its palms and plants, as in the archive');
-  assert.ok(state.closed.length > 0 && state.closed.length < state.decalFaces, 'one set of the painted hints is closed up');
+  assert.ok(state.closed.length >= 28 && state.closed.length < state.decalFaces, `the painted hints are closed up, the keys' set and the touch screen's (${state.closed.length} faces)`);
   riderIntact(state, 'in the park');
   const deskClosed = new Set(state.closed);
 
@@ -188,7 +188,7 @@ try {
   assert.deepEqual(desk.errors, [], 'nothing went wrong on the way');
   await desk.page.close();
 
-  // ---- On a touch screen: the archive's smaller picture, shorter bloom, and the other set of hints.
+  // ---- On a touch screen: the archive's smaller picture and shorter bloom, and no painted hints there either.
   stage('and the park again on coming back');
   const touch = await open('&touch', { width: 800, height: 450 }, 2);
   state = await read(touch.page);
@@ -197,13 +197,13 @@ try {
     'a touch screen is drawn at 1.75 pixels a point, as the archive draws it');
   assert.equal(state.toon.bloomLevels, 3);
   assert.deepEqual(state.sun, { half: 32, map: 1024, held: 1024 });
-  assert.ok(state.closed.length > 0 && state.closed.every(face => !deskClosed.has(face)), 'the keyboard\'s hints are the ones closed up here');
+  assert.ok(state.closed.length === deskClosed.size && state.closed.every(face => deskClosed.has(face)), 'the same hints are closed up here');
   riderIntact(state, 'on a touch screen');
   assert.deepEqual(touch.errors, [], 'nothing went wrong on a touch screen');
   await touch.page.close();
 
   console.log(`Shopify beach drawing passed: the archive's frame in the park (${pieces} shadow pieces, `
-    + `${deskClosed.size} hint faces closed at a desk and ${state.closed.length} on a touch screen), its pixel budget, and the game's own drawing on leaving.`);
+    + `${deskClosed.size} hint faces closed), its pixel budget, and the game's own drawing on leaving.`);
 } finally {
   await browser.close();
 }

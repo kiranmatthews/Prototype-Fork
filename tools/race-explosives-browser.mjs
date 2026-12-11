@@ -19,7 +19,7 @@ try{for(const id of (process.env.RACE_LEVELS??'slipstream-race,country-club,coco
  const models=[];
  for(const item of ['tnt','nitro']){
   await page.evaluate(item=>{window.resetTrap();const r=window.__game.getSkateRace();r.riders[0].item=item;window.trapFocus.copy(r.riders[0].player.pos);window.trapCamera={x:9,y:6,z:10};},item);await page.waitForTimeout(80);
-  await page.screenshot({path:`${out}/${id}-${item}-hud.png`});await page.keyboard.press('KeyI');
+  await page.screenshot({path:`${out}/${id}-${item}-hud.png`});await page.keyboard.press('KeyB');
   await page.waitForFunction(item=>window.__game.getSkateRace().projectiles.some(p=>p.type===item),item,{timeout:5000});
   const model=await page.evaluate(async item=>{const r=window.__game.getSkateRace(),p=r.projectiles.find(p=>p.type===item);await p.mesh.userData.explosiveBundle.ready;for(let i=0;i<40;i++)window.testStep(1/60,{moveX:0,moveY:0});window.trapFocus.copy(p.mesh.position);window.trapCamera={x:5,y:3,z:6};return {item,loaded:p.mesh.userData.explosiveBundle.loaded,remaining:p.mesh.userData.explosiveBundle.remaining,positions:p.mesh.children[0].children[0].children[0].geometry.attributes.position.count};},item);
   await page.waitForTimeout(100);await page.screenshot({path:`${out}/${id}-${item}-native.png`});assert.equal(model.loaded,true);models.push(model);

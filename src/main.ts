@@ -1109,7 +1109,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   gameplayAnimation?.prepareRender(camera);
   // His board is posed for this frame: the rail sparks are struck from where it rides.
   grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
-    level.boardRules ? player.grindSparkRail : null);
+    player.grindSparkRail);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
   const wantsPreCrtUi = coastPost?.active ?? false;

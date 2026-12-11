@@ -94,7 +94,7 @@ try{
     const threat=a.threats[0],neighbour=r.riders.slice(1,r.count).some(other=>other.finish===null&&other.player.pos.distanceTo(p.pos)<2.65);
     const defensive=a.item==='shield'||a.item==='horn',useDefense=!!threat&&threat.seconds<(a.item==='horn'?.65:1.25);
     if(settings.items&&a.item&&r.elapsed-q.lastItem>1&&(!defensive||useDefense)){
-     keys.push('KeyI');q.itemPresses++;q.lastItem=r.elapsed;
+     keys.push('KeyB');q.itemPresses++;q.lastItem=r.elapsed;
      if(r.rank(0)===1&&['green-shell','water-bomb','boomerang'].includes(a.item)&&p.state==='grind')keys.push('KeyS');
     }
     // Keep a last-moment attack from queuing a deck flip across the catch.

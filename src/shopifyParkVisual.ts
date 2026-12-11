@@ -4,7 +4,6 @@ import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import {warehouseTextureLoader} from './warehouseTextureLoader';
 import {PARK_SCALE} from './shopifySkate/riderScale';
 import {PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shopifyParkShaders';
-import {touchControlsRequested} from './touch';
 
 // The picture of a park of the archived Shopify skate build, drawn by the
 // main game.
@@ -44,10 +43,10 @@ const CONCRETE_MEAN = [.701, .546, .402] as const;
 /** Pickups and goal markers the archive models into its level. */
 const GOAL_PIECE = /powerup|collectible|pickup|goal_|checkpoint/i;
 const COLLISION_PIECE = /^(?:collider_|invisible)/i;
-// The hints of how to play that the archive paints on its ground, by the piece each was modelled as: one set for
-// keys and one for a touch screen. A hint's corners are found in the merged decals within two millimetres.
+// The hints of how to play that the archive paints on its ground, by the piece each was modelled as (a set for
+// keys and a set for a touch screen). They teach the archive's controls, not this game's: none is shown. A hint's
+// corners are found in the merged decals within two millimetres.
 const HINT_PIECE = /^controls[-_ ]?(tap|joystick|wasd|space)/i;
-const TOUCH_HINTS: ReadonlySet<string> = new Set(['tap', 'joystick']);
 const HINT_CELL = .01, HINT_NEAR = .002;
 // The open sea's sheet, wider than anything is drawn from anywhere in a park, and how far off the archive's sea has
 // gone to its horizon's colour (both in the park's own metres).
@@ -417,7 +416,7 @@ class Park implements ShopifyParkVisual {
     // they are handed to whatever carried it, where they stand.
     scene.updateMatrixWorld(true);
     if (this.cast(casters)) for (const mesh of whole) mesh.castShadow = false;
-    this.hint(sheets, touchControlsRequested());
+    this.hint(sheets);
     for (const node of drop) {
       const parent = node.parent;
       if (parent) for (const child of [...node.children]) parent.attach(child);
@@ -477,15 +476,15 @@ class Park implements ShopifyParkVisual {
     return made;
   }
 
-  /** The archive shows a player the hints of their own device only. The other set's pieces are found in the merged
-   * decals by where they were modelled, and each of their faces is closed up to nothing, as the archive closes it. */
-  private hint(sheets: THREE.Mesh[], touch: boolean): number {
+  /** The archive's painted hints are found in the merged decals by where they were modelled, and each of their
+   * faces is closed up to nothing, as the archive closes the set a player's device has no use for. */
+  private hint(sheets: THREE.Mesh[]): number {
     const scene = this.gltf.scene, toScene = new THREE.Matrix4().copy(scene.matrixWorld).invert();
     const place = new THREE.Matrix4(), point = new THREE.Vector3(), cells = new Map<string, number[]>();
     const cell = (value: number) => Math.floor(value / HINT_CELL);
     scene.traverse(node => {
       const said = HINT_PIECE.exec(String(node.userData.name ?? node.name));
-      if (!said || TOUCH_HINTS.has(said[1].toLowerCase()) === touch) return;
+      if (!said) return;
       for (const mesh of meshesOf(node)) {
         const positions = mesh.geometry.getAttribute('position');
         if (!positions) continue;

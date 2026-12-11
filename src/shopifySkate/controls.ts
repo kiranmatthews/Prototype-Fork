@@ -207,7 +207,7 @@ export class SkateControls {
       input[`${action}Held`] = down;
       if (down) this.held.add(action); else this.held.delete(action);
     }
-    input.inventoryHeld ||= key(INPUT_BINDINGS.inventory.key) || Boolean(face?.enabled && face.inventoryActive());
+    input.brakeHeld ||= key(INPUT_BINDINGS.brake.key) || Boolean(face?.enabled && face.brakeActive());
     input.restartPressed ||= (key('KeyR')||this.keyPresses.has('KeyR')) && !this.held.has('restart');
     if (key('KeyR')) this.held.add('restart'); else this.held.delete('restart');
     this.keyPresses.clear();this.keyReleases.clear();

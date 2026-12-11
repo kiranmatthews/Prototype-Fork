@@ -119,7 +119,7 @@ export async function checkShopifyStopTransitions(page) {
       moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false,
       grabHeld: false, grabPressed: false, grindHeld: false, grindPressed: false,
       spinHeld: false, spinPressed: false, transferHeld: false, transferPressed: false,
-      inventoryHeld: false, lookX: 0, lookY: 0,
+      inventoryHeld: false, brakeHeld: false, lookX: 0, lookY: 0,
     });
     const hipNode = p.animationRig.jointsById.get('hips').node;
     const ankleL = p.animationRig.jointsById.get('ankleLeft').node;
@@ -170,7 +170,7 @@ export async function checkShopifyStopTransitions(page) {
 
     const clearIn = () => Object.assign(input, {
       moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, jumpReleased: false,
-      grabHeld: false, grabPressed: false, inventoryHeld: false,
+      grabHeld: false, grabPressed: false, inventoryHeld: false, brakeHeld: false,
     });
     const tick = () => { n.step(input); n.frame(input, 0); input.jumpPressed = input.jumpReleased = input.grabPressed = false; };
     const resetAt = (stance, deckYaw, speedPark) => {
@@ -235,7 +235,7 @@ export async function checkShopifyStopTransitions(page) {
       for (let i = 0; i < 150; i++) {
         clearIn();
         if (stop === 'pullback') input.moveY = -1;
-        else if (stop === 'l2') input.inventoryHeld = true;
+        else if (stop === 'l2') input.brakeHeld = true;
         else if (stop === 'circle-brake' && Math.abs(p.speed) * R > 0.7) input.grabHeld = true;
         else if (stop === 'circle-dismount') input.grabHeld = true;
         tick();

@@ -27,9 +27,11 @@ export class Input {
   spinHeld = false;
   grabHeld = false;
   transferHeld = false; // R2: revert/lip actions; rail transfers use direction before Jump release
-  // Presentation-only: it reveals collection inventory and is deliberately
+  // Presentation-only (L1): it reveals collection inventory and is deliberately
   // absent from replay.ts, whose channels are only inputs consumed by the sim.
   inventoryHeld = false;
+  /** L2: the board's brake that keeps him on it. Its press is the weapon in a race. */
+  brakeHeld = false;
   /** Race-start entropy is recorded with the input edge; never a held control. */
   raceSeed: number | undefined = undefined;
   itemPressed = false;
@@ -117,7 +119,7 @@ export class Input {
       // than one frame is never dropped.
       if (!e.repeat) {
         if (e.code === INPUT_BINDINGS.jump.key) this.jumpPressed = this.otherJumpPressed = true;
-        if (e.code === INPUT_BINDINGS.inventory.key) this.itemPressed = true;
+        if (e.code === INPUT_BINDINGS.brake.key) this.itemPressed = true;
         if (e.code === INPUT_BINDINGS.grind.key) this.grindPressed = true;
         if (e.code === INPUT_BINDINGS.spin.key) this.spinPressed = true;
         if (e.code === INPUT_BINDINGS.grab.key) this.grabPressed = true;
@@ -178,6 +180,7 @@ export class Input {
     let grab = !solo && k.has(INPUT_BINDINGS.grab.key);
     let transfer = !solo && k.has(INPUT_BINDINGS.transfer.key);
     let inventory = !solo && k.has(INPUT_BINDINGS.inventory.key);
+    let brake = !solo && k.has(INPUT_BINDINGS.brake.key);
     let restart = !solo && k.has(INPUT_BINDINGS.restart.key);
     let pause = !solo && (k.has(INPUT_BINDINGS.pause.key) || k.has('Escape'));
     let levelSelect = !solo && k.has(INPUT_BINDINGS.mapLevelSelect.key);
@@ -220,6 +223,7 @@ export class Input {
       spin = spin || actionButtonDown(pad, 'spin');
       grind = grind || actionButtonDown(pad, 'grind');
       inventory = inventory || actionButtonDown(pad, 'inventory');
+      brake = brake || actionButtonDown(pad, 'brake');
       transfer = transfer || actionButtonDown(pad, 'transfer');
       restart = restart || actionButtonDown(pad, 'restart');
       pause = pause || actionButtonDown(pad, 'pause');
@@ -250,7 +254,7 @@ export class Input {
       spin = spin || tc.spinHeld;
       grind = grind || tc.grindHeld;
       transfer = transfer || tc.transferActive(); // R2 = the upward swipe
-      inventory = inventory || tc.inventoryActive(); // L2 = the downward swipe
+      brake = brake || tc.brakeActive(); // L2 = the downward swipe (the inventory needs no button on a touch screen)
       touchJumpPressed = tc.consumeButtonPress('x');
       touchGrabPressed = tc.consumeButtonPress('o');
       touchSpinPressed = tc.consumeButtonPress('sq');
@@ -285,6 +289,7 @@ export class Input {
         grab ||
         transfer ||
         inventory ||
+        brake ||
         (restart && allowRestart) ||
         pause || (mapMode && levelSelect);
       this.moveX = 0;
@@ -298,6 +303,7 @@ export class Input {
       this.grabHeld = false;
       this.transferHeld = false;
       this.inventoryHeld = false;
+      this.brakeHeld = false;
       this.prevJump = false;
       this.prevGrind = false;
       this.prevSpin = false;
@@ -338,8 +344,9 @@ export class Input {
     this.grabHeld = grab;
     this.transferHeld = transfer;
     this.inventoryHeld = inventory;
-    this.itemPressed ||= inventory && !this.prevItem;
-    this.prevItem=inventory;
+    this.brakeHeld = brake;
+    this.itemPressed ||= brake && !this.prevItem;
+    this.prevItem=brake;
 
     this.jumpPressed = this.jumpPressed || touchJumpPressed || (jump && !this.prevJump);
     // Release belongs to the merged button. A keyboard lift or a completed
@@ -387,6 +394,7 @@ export class Input {
     this.grabHeld = false;
     this.transferHeld = false;
     this.inventoryHeld = false;
+    this.brakeHeld = false;
     this.consumeEdges(true);
   }
 

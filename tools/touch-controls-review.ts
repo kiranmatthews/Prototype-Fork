@@ -16,7 +16,7 @@ const review = {
 const step = (): void => {
   input.update(); frames++;
   samples.push({move:[input.moveX,input.moveY],jumpPressed:input.jumpPressed,jumpReleased:input.jumpReleased,
-    jumpHeld:input.jumpHeld,transferPressed:input.transferPressed,transferHeld:input.transferHeld,inventoryHeld:input.inventoryHeld});
+    jumpHeld:input.jumpHeld,transferPressed:input.transferPressed,transferHeld:input.transferHeld,inventoryHeld:input.inventoryHeld,brakeHeld:input.brakeHeld});
   if (samples.length > 240) samples.shift();
   input.consumeEdges(); requestAnimationFrame(step);
 };

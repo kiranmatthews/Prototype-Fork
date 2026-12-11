@@ -269,6 +269,7 @@ import {
   meshyShortsTextureDiagnostics,
   type MeshyShortsComponent,
 } from './character/meshyShorts';
+import { ClothWind } from './character/clothWind';
 import {
   PROCEDURAL_FOOTWEAR_SCHEMA_VERSION,
   PROCEDURAL_FOOTWEAR_STYLE_ID,
@@ -2820,6 +2821,8 @@ export class Player {
   private characterHeadStyleValue: CharacterHeadStyle = DEFAULT_CHARACTER_HEAD_STYLE;
   private characterUpperArmRestAngleWeight = 1;
   private meshyShorts: MeshyShortsComponent | null = null;
+  /** The wind in his tank top and shorts, as Shopify's park blows it: from his own travel, in every level. */
+  clothWind: ClothWind | null = null;
   private readonly proceduralFootwear: ProceduralFootwearComponent[] = [];
   private characterRenderBatches: CharacterRigidMeshBatches | null = null;
   private headVisualCenter: THREE.Object3D | null = null;
@@ -4683,6 +4686,7 @@ export class Player {
     this.renderInterpolator.snap();
     this.group.position.copy(this.pos);
     this.renderPosition.copy(this.pos);
+    this.clothWind?.reset();
   }
 
   /**
@@ -4959,6 +4963,7 @@ export class Player {
     this.renderPosition.copy(this.group.position);
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
+    this.clothWind?.present(alpha);
   }
 
   /**
@@ -6124,7 +6129,7 @@ export class Player {
   }
 
   private holdBoardBrake(input: Input, level: Level): {stopped: boolean; blocked: boolean; brake: boolean; moveY: number} | null {
-    if (!input.inventoryHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
+    if (!input.brakeHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
     if (level.skateRace) return null; // (L2 throws a race's item)
     if (!this.freeSkate || !this.grounded || this.state !== 'ride' || this.isBailing || this.dropInPerch) return null;
     const held = {stopped: Math.abs(this.speed) <= .15, blocked: this.grabBlockedUntilRelease, brake: this.oBrakeHold, moveY: input.moveY};
@@ -6150,6 +6155,7 @@ export class Player {
     if (!level.boardRules || this.hostRideRules) {
       this.rideRules?.idle();
       this.stepBody(dt, input, level);
+      this.stepClothWind(dt);
       return;
     }
     if (level.parkCamera) this.readParkWalkStick(input, dt);
@@ -6166,6 +6172,12 @@ export class Player {
       if (brake) this.releaseBoardBrake(input, brake);
       rules.end();
     }
+    this.stepClothWind(dt);
+  }
+
+  /** His clothes take the wind of this step's travel; it blows from behind while he rolls switch. */
+  private stepClothWind(dt: number): void {
+    this.clothWind?.step(this.pos, this.boardRolling && this.stance !== DEFAULT_SKATE_STANCE, dt);
   }
 
   private stepBody(dt: number, input: Input, level: Level): void {
@@ -15660,7 +15672,6 @@ export class Player {
         this.grindStyleT = 0; this.grindTickT = 0;
         this.surfaceName = 'rail (' + this.grindTrickName() + ')';
         this.balanceVel += (this.simRand() < 0.5 ? -1 : 1) * 0.3; // the swap rocks the needle
-        this.emitSparks(4, 0xffb545, 1.2);
         sfx.play('railLand', 0.45, 1.25);
       } else {
         this.specialGrind = prevSpecial;
@@ -15872,8 +15883,7 @@ export class Player {
       this.awardHeldScore('grind',.25,rate*travel);
     }
     this.groundHit = this.queryGround(level); // keeps the blob shadow honest
-    // (grind sparks now stream from the puff system's distance trail — see
-    // updatePuffs — so nothing is emitted per-frame here)
+    // (a grind's sparks are struck from the posed board, a frame at a time: `grindSparkRail`)
 
     this.handleGrindJump(dt, input, level, previousX, previousY);
   }
@@ -16306,13 +16316,7 @@ export class Player {
     const heldAtCatch = Math.abs(this.rawInput.moveX) > 0.3 ? Math.sign(this.rawInput.moveX) : 0;
     this.sideOnBalanceLatch = this.sideOnSpinLatch !== 0 ? this.sideOnSpinLatch
       : level?.zoneAt(this.pos.x, this.pos.z)?.line ? heldAtCatch : 0;
-    // landing-on-the-rail burst: one bright spray of the same sparks the
-    // grind itself will now stream
-    PUFF_DIR.set(-this.axisF.x * Math.sign(this.speed || 1), 0.5, -this.axisF.z * Math.sign(this.speed || 1));
-    puffs.burst('spark', this.pos.x, this.pos.y + 0.06, this.pos.z, {
-      dir: PUFF_DIR,
-      strength: Math.min(1.6, 0.8 + Math.abs(this.speed) / 20),
-    });
+    // (the sparks a grind strikes are the rail sparks' alone: `grindSparkRail`)
     sfx.play('railLand', 0.8);
     // THPS SPEED-KEEP: the rail REDIRECTS the speed you brought instead of
     // dispensing its own. A clean aligned hit keeps everything; a hard
@@ -17282,23 +17286,6 @@ export class Player {
     this.pfWasGrounded = this.grounded;
     this.pfPrevVVel = this.vVel;
     this.pfWasSlamming = this.slamActive;
-
-    // GRIND SPARKS: same distance-driven trail as the dust, on the spark
-    // preset. They leave the truck aimed backwards along the rail with a
-    // little lift, and the preset's cone fans them; speed feeds strength, so
-    // a fast grind throws a shower and a crawl barely spits. Not gated on
-    // `grounded` — a grind isn't — so it runs before the deck block below.
-    const grinding = this.state === 'grind' && Math.abs(this.speed) > 4;
-    if (grinding) {
-      const sgn = Math.sign(this.speed || 1);
-      PUFF_DIR.set(-this.axisF.x * sgn, 0.35, -this.axisF.z * sgn);
-      puffs.trail('grind', 'spark', this.pos.x, this.pos.y + 0.06, this.pos.z, {
-        emit: true,
-        dir: PUFF_DIR,
-        parentVel: this.vel3(PUFF_VEL),
-        strength: Math.min(1.6, Math.abs(this.speed) / 14),
-      });
-    } else puffs.cutTrail('grind');
 
     // Rolling and skidding are DISTANCE-driven, so the line is even at any
     // speed and identical at any frame rate. Both are told where we are EVERY
@@ -31968,6 +31955,8 @@ export class Player {
       clavicleLeft,
       clavicleRight,
     });
+    if (this.meshyTorso || this.meshyShorts)
+      this.clothWind = new ClothWind({tank: this.meshyTorso?.mesh, shorts: this.meshyShorts?.mesh});
 
     // Serializable semantic lookup data: runtime code and future keyframe
     // tooling can resolve stable nodes with getObjectByName without keeping

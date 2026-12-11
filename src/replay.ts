@@ -68,12 +68,12 @@ const CHANNELS = [
   'moveAnalog',
   'warpForwardPressed',
   'warpBackPressed',
-  'inventoryHeld', // L2: the board's brake that keeps him on it
+  'brakeHeld', // L2: the board's brake that keeps him on it
 ] as const;
 
 type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean;
-  warpForwardPressed?: boolean; warpBackPressed?: boolean; inventoryHeld?: boolean } &
-  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'inventoryHeld'>, boolean>;
+  warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean } &
+  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
 type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unknown };
 

@@ -39,7 +39,7 @@ try{
  await page.evaluate(()=>{const r=window.__game.getSkateRace(),c=r.carts,v=c.fleet.physics.carts[c.count],p=r.riders[0].player;p.resetRacePosition(r.level,p.pos.clone().set(v.x+2.7,v.y+.1,v.z),r.course.tangent(r.course.project(p.pos).s),true);c.actionCooldown[0]=0;});
  await page.waitForTimeout(100);await shot('loaner');await page.keyboard.press('KeyE');await page.waitForFunction(()=>window.__game.getSkateRace().carts.isDriving(0),null,{timeout:8000});
  await page.evaluate(()=>{const r=window.__game.getSkateRace();r.riders[0].item='green-shell';});
- await page.keyboard.press('KeyI');await page.waitForTimeout(120);assert.equal(await page.evaluate(()=>window.__game.getSkateRace().projectiles.length),3);await shot('coconut-volley');
+ await page.keyboard.press('KeyB');await page.waitForTimeout(120);assert.equal(await page.evaluate(()=>window.__game.getSkateRace().projectiles.length),3);await shot('coconut-volley');
  if(full){await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(null));await page.waitForTimeout(1200);await shot('native-max');}
  const report=await page.evaluate(()=>{const g=window.__game,r=g.getSkateRace();return {stamp:document.querySelector('.hud-build')?.textContent,stats:r.carts.stats,hud:r.hud().cart,frame:g.frameStats,health:r.carts.fleet.physics.carts.map(v=>v.health),owners:r.carts.cartForRacer};});
  assert.match(report.stamp,/Codex\/sol fork/);assert.equal(report.stats.wrecks,1);assert.deepEqual(errors,[]);
