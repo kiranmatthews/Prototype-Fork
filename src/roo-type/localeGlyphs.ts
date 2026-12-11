@@ -1,4 +1,4 @@
-import data from '../../public/fonts/roo-locales/metrics.json';
+import data from './locale-metrics.json';
 import type { RooAtlasGlyph } from './bake';
 
 export const localePages = data.pages as [string, number, number][];

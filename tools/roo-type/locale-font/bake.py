@@ -293,8 +293,11 @@ def main():
     if height:finish()
     data={"version":1,"cap":CAP,"pages":sheets,"glyphs":glyphs}
     if not missing:data["loading"]=loading_atlas(output,allrows,metrics,base)
-    (output/"metrics.json").write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n")
+    serialized=json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n"
+    (output/"metrics.json").write_text(serialized)
     if not args.partial:
+        # Vite imports its source copy. The portable font uses the identical data in public.
+        (ROOT/"src/roo-type/locale-metrics.json").write_text(serialized)
         package_font(output)
         checks={p.relative_to(ART).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                 for folder in ["masters","glisten"] for p in sorted((ART/folder).glob("*.png"))}

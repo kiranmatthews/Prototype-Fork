@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 const root = new URL('../', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
 const metrics = await json('public/fonts/roo-locales/metrics.json');
+assert.deepEqual(await json('src/roo-type/locale-metrics.json'), metrics, 'runtime and portable metrics must agree');
 const core = await json('public/fonts/roo-counter-v10.json');
 const dialogue = await json('public/characters/storm-head/dialogue.json');
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
