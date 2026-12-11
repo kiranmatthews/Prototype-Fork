@@ -30,6 +30,8 @@ import {
 // as it was made (character/rigidMeshBatch.ts), and one changed here would
 // break them up again: each of his pieces is drawn in a copy of its material
 // that follows the original, and only the copies carry the archive's light.
+// Nor is a material the game shares between pieces, which the HUD may draw in
+// its own light in the same frame: a pickup in the park wears such a copy too.
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 interface Binding {
@@ -43,7 +45,8 @@ interface Binding {
   live: boolean;
   dispose: () => void;
 }
-/** A copy of a material of the rider's, the state of the original it was last made from, and the frame it last followed it in. */
+/** A copy of a material of the rider's (or of one the game shares), the state of the original it was last made from, and
+ * the frame it last followed it in. */
 interface StandIn { copy: THREE.Material; version: number; frame: number; dispose: () => void }
 interface ProgramProperties {
   __version?: number;
@@ -450,11 +453,13 @@ export class ShopifyToonPipeline {
     return !material.transparent;
   }
 
-  /** What a piece is drawn in: its own material, or for a piece of the rider a copy that follows it. (The one mesh the
-   * game makes of his small pieces wears a copy of the game's own making, which is changed as any material is.) */
+  /** What a piece is drawn in: its own material, or a copy that follows it for a piece of the rider and for a material
+   * the game shares between pieces (`userData.shared`), which may be drawn elsewhere in the same frame in a light of
+   * its own: the HUD's icon of a pickup lying in the park wears the pickup's material. (The one mesh the game makes
+   * of the rider's small pieces wears a copy of the game's own making, which is changed as any material is.) */
   private wears(material: THREE.Material, object: THREE.Object3D): THREE.Material {
     if (material.userData.shopifyInk === true || !lit(material) || object.userData.characterRenderProxy === true
-      || this.uncopied.has(material) || !this.isCharacter(object)) return material;
+      || this.uncopied.has(material) || (material.userData.shared !== true && !this.isCharacter(object))) return material;
     let standIn = this.standIns.get(material);
     if (!standIn) {
       let copy: THREE.Material;
