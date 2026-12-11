@@ -57,7 +57,7 @@ A park starts its rider on the board unless its data says `alwaysSkate: false`, 
 
 Hang time off a park's vert stays on that vert, round its curves as well as along its straights. Every swept vertramp in a skate park holds the hang on its own coping, the same coping lock a course gives a part with `hangLock`; `hangLock: false` opts a park vert out. Park pools built as plain meshes have no coping line, so the hang re-finds their wall every step instead. A coping that runs out ends the hold, not the air.
 
-Abandon Ship (a rapid double tap of X in an ollie's air) works in a free-roam park as it does on a course. In a judged competition run the double tap keeps the board: its first tap is the board's double jump, as one tap is in every level, and its second is spent. A vert air's third release is spent there without throwing the board; he may still put the board away at a standstill.
+Abandon Ship (a rapid double tap of X in an ollie's air) works in a free-roam park and in a judged competition run as it does on a course; the pair's first tap is the board's double jump, as one tap is in every level. A vert air's third release throws the board there too. A take recorded before the board rules keeps a competition rider on the board through both: there the double tap's second press is spent, and so is a vert air's third release.
 
 ## Existing saves and recordings
 

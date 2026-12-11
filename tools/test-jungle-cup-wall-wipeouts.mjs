@@ -3,7 +3,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // WIPEOUTS IN THE AIR AT A VERT WALL. The rider skates at the Jungle Cup's south wall, ollies on the way to it or
 // up it, and loses it in the air, so that his body is thrown at the wall's face. Every fall has to end with him up
-// and on the board, never:
+// on his feet in the park (the board where it fell, as on the Shopify page), never:
 //  - in under the wall's own deck: the wall is a thin shell, its face is his point's ground, and his point once
 //    came out behind it and he got up down there on the foundation (Player.stoppedByOwnFace);
 //  - hovering on the face below the coping. There the face is too steep to lie on and he tumbles down it, but his
@@ -59,9 +59,10 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
     const at = player.pos.toArray().map(v => v.toFixed(2)).join(', ');
     assert.ok(up > 0, `${label}: never got up in ten seconds (at ${at}, on ground reading ${player.groundHit?.normal.y.toFixed(2)})`);
     assert.equal(player.grounded, true, `${label}: up without support`);
-    assert.equal(player.freeSkate, true, `${label}: up without the board`);
+    // (he gets up on foot, as on the Shopify page, his board where it fell: X with the stick mounts it again)
+    assert.equal(player.freeSkate, false, `${label}: the board was handed back`);
     falls++; longest = Math.max(longest, up);
   }
   assert.ok(falls >= 40, `only ${falls} of the placements were wipeouts in the air`);
-  console.log(`PASS Jungle Cup wall wipeouts: ${falls} falls in the air at the south wall, taken one after another; each got up on the board in the park, none in under the wall's deck or left on its face. Longest ${longest.toFixed(2)}s down.`);
+  console.log(`PASS Jungle Cup wall wipeouts: ${falls} falls in the air at the south wall, taken one after another; each got up on foot in the park, none in under the wall's deck or left on its face. Longest ${longest.toFixed(2)}s down.`);
 });

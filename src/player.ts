@@ -9299,11 +9299,14 @@ export class Player {
   private boardRules(level: Level | null | undefined): boolean { return level?.boardRules === true; }
 
   /** A huge drop bails him alike on every level under the board rules (the tuner's huge-drop distance and
-   * impact set where). A take recorded before them keeps each level's own setting, and the Shopify page
-   * its parks' none. */
+   * impact set where). A spring's flight keeps the level's own setting: its launches are laid out with
+   * the level (Carlisle's relay throws him island to island and lands him in a roll; elsewhere a real
+   * huge drop off a spring bails him), and the spring's metal rim bails him everywhere. A take recorded
+   * before the board rules keeps each level's own setting, and the Shopify page its parks' none. */
   private fallBails(level: Level | null | undefined): boolean {
     if (!level) return false;
-    return this.hostRideRules ? level.hugeDropBail : level.boardRules || level.hugeDropBail;
+    if (this.hostRideRules) return level.hugeDropBail;
+    return level.boardRules && !this.trampolineAir ? true : level.hugeDropBail;
   }
 
   /** How the stick is read while he stands on a stopped board.

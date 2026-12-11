@@ -11,6 +11,7 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
   const dt = CONST.fixedStep, saved = { ...TUNING };
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
   const { setLegacyBoardEjectReplay, legacyBoardEjectReplay } = await server.ssrLoadModule('/src/boardEjectPolicy.ts');
+  const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   let held = false, grabbed = false, frame = 0;
   const tick = (sample = {}) => {
     const jumpHeld = !!sample.jumpHeld, grabHeld = !!sample.grabHeld;
@@ -134,12 +135,24 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
     assert.ok(!p.freeSkate && p.boardAbandonActive, 'a late double tap did not abandon ship');
     report.push(`double jump window ${window.toFixed(2)} s on a ${launch.vy.toFixed(1)} m/s ollie`);
 
-    // 7. A judged run keeps him on the board through a double tap, and still has the double jump.
+    // 7. A judged run has the double jump on one tap, and abandons ship on a double tap as any course does
+    // (the owner's answer: under the board rules Abandon Ship works in competitions). A take recorded
+    // before the board rules keeps him on the board through the double tap.
+    ollie({ competition: true });
+    run = fly([[8, 10]]);
+    assert.deepEqual(run.pops.map(pop => pop.label), ['Board Double Jump'], 'a competition run has no board double jump');
+    assert.equal(run.ejectAt, -1, 'one tap in a competition run threw the board');
+    assert.ok(p.grounded && onBoard());
     ollie({ competition: true });
     run = fly([[8, 10], [14, 18]]);
-    assert.equal(run.ejectAt, -1, 'a competition run threw the board');
-    assert.deepEqual(run.pops.map(pop => pop.label), ['Board Double Jump'], 'a competition run has no board double jump');
-    assert.ok(p.grounded && onBoard());
+    assert.ok(run.ejectAt > 0 && !p.freeSkate, 'a double tap in a competition run did not abandon ship');
+    setLegacyBoardRulesReplay(true);
+    try {
+      ollie({ competition: true });
+      run = fly([[8, 10], [14, 18]]);
+      assert.equal(run.ejectAt, -1, 'an older take of a competition run threw the board');
+      assert.ok(p.grounded && onBoard());
+    } finally { setLegacyBoardRulesReplay(false); }
     p.competitionMode = false;
 
     // 8. A grab owns its air, as on foot: no double jump while one is held.
