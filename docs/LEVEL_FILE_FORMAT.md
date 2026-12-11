@@ -65,8 +65,9 @@ of the built-in park names (`"beach"`), never a path or URL, and a level without
 carries it is rejected. The park's ground, walls, rails, copings and sea come from the packed copy under
 `public/shopify-park/` and its picture from the archive's own level model; they arrive after the level is
 built, and the rider is held where he stands until they have. The file's own components add to the park:
-its spawn, a `zone` for the way he faces at the start, its `gate`. Such a level also takes the board rules
-that only a Shopify park's meshes need (`docs/SKATE_PARK_TUNING.md`).
+its spawn and a `zone` for the way he faces at the start. Like any `skatepark` it needs no `gate`. Such a
+level also takes the board rules that only a Shopify park's meshes need (`docs/SKATE_PARK_TUNING.md`), and
+is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 
 `materialStyle: "unity-sand"` on a mesh selects the built-in MatrixRex shoreline

@@ -5968,6 +5968,12 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.skateCharge = 0;
+    // The drawn crouch, lean and idle sway ease toward their targets a frame at a time, and the ride
+    // animation reads the first two. Placed afresh, he starts them at rest: left where a fall cut short
+    // had them, they gave the next take a different pose at the moment of impact, so a different fall.
+    this.chargePose = 0;
+    this.lean = 0;
+    this.idleAmp = 0;
     this.freeSkate = level.mountedStart;
     this.parkBoardOwed = false;
     this.treehouseStairInput.reset();

@@ -23,7 +23,10 @@ export const yardTrials = {
 };
 export const trials = { ...yardTrials, boardwalk: 'Beachside rope rail' };
 export type Trial = keyof typeof trials;
-const boardwalkHeading = new Vector3(.90, 0, -.615).normalize();
+// The line the 7 December study drove into the seaward rope, turned 2° to the right. From 9 December,
+// with the board drawn at 0.74 of its old size, the study's own line tripped him flat onto the planks;
+// turned anywhere from half a degree to two and a half, the rope holds him again as it did.
+const boardwalkHeading = new Vector3(.90, 0, -.615).normalize().applyAxisAngle(new Vector3(0, 1, 0), -2 * Math.PI / 180);
 export const yard: CustomLevelData = {
   v: 1,
   name: 'Bail yard',

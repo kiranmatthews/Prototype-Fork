@@ -11,6 +11,10 @@
 // for palms, and the toon light itself, which here takes the main game's sun
 // and shadow map.
 
+/** How much of the sun's shadow box, from each edge in, a shadow takes to come to its full strength: a metre of the
+ * archive's forty. */
+export const PARK_SHADOW_FADE = 1 / 40;
+
 export const PARK_VERTEX = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -26,6 +30,11 @@ varying vec3 vColor;
 varying vec3 vEmissive;
 varying vec2 vMetres;
 flat varying float vCode;
+// The surface a vertex belongs to, as a colour of its own (the archive's "color_1"), and its line flags: what the ink
+// lines are found from (shopifyToon.ts).
+attribute vec4 color_1;
+uniform float uInkFlags;
+flat varying vec4 vInk;
 #if defined(PARK_UNIFORM)
 uniform vec3 uColor;
 uniform vec3 uEmissive;
@@ -33,7 +42,6 @@ uniform float uCode;
 #elif defined(PARK_SWAY)
 attribute vec4 _palm_sway;
 attribute vec3 _palm_origin;
-attribute vec4 color_1;
 #elif defined(PARK_DECAL)
 attribute float _decal_mask;
 attribute vec3 color;
@@ -95,6 +103,7 @@ void main() {
   vColor = _uber_color; vCode = floor(_uber_emissive.w + .5); vMetres = _uber_emissive.xy;
   vEmissive = vCode < 999.5 ? vec3(0.) : _uber_emissive.xyz;
   #endif
+  vInk = vec4(color_1.rgb, uInkFlags / 16.);
   vec3 transformedNormal = normalize(normalMatrix * objectNormal);
   vNormalV = transformedNormal;
   vec4 mvPosition = viewMatrix * worldPosition;
@@ -112,7 +121,7 @@ export const PARK_FRAGMENT = /* glsl */`
 #include <fog_pars_fragment>
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
+uniform float uShadowFade;
 uniform sampler2D uSlots;
 uniform sampler2D uTiles;
 uniform sampler2D uConcrete;
@@ -145,10 +154,30 @@ varying vec3 vColor;
 varying vec3 vEmissive;
 varying vec2 vMetres;
 flat varying float vCode;
+flat varying vec4 vInk;
+// Beside the colour: the surface, and its line flags. Read only where the frame is drawn the archive's way.
+layout(location = 1) out highp vec4 pkInkId;
+layout(location = 2) out highp vec4 pkInkInfo;
 
 vec3 pkGlow;
 
 float pkLuma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+
+// The sun's shadow, as the archive keeps it: it reaches a little way from the rider and thins out over the last of
+// its box rather than stop at a line, and a face the sun does not reach anyway never reads the map.
+float pkShadow(float facing) {
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (!receiveShadow || facing < .18) return 1.;
+  DirectionalLightShadow light = directionalLightShadows[0];
+  vec4 at = vDirectionalShadowCoord[0];
+  vec2 inside = min(at.xy / at.w, 1. - at.xy / at.w);
+  float reach = clamp(min(inside.x, inside.y) / uShadowFade, 0., 1.);
+  if (reach <= 0.) return 1.;
+  return mix(1., getShadow(directionalShadowMap[0], light.shadowMapSize, light.shadowIntensity, light.shadowBias, light.shadowRadius, at), reach);
+  #else
+  return 1.;
+  #endif
+}
 vec2 pkRot(vec2 e, float t) { float c = cos(t), s = sin(t); return vec2(e.x * c - e.y * s, e.x * s + e.y * c); }
 float pkHash(vec2 e, float t) {
   vec2 n = e + t;
@@ -405,10 +434,12 @@ void main() {
   #endif
   float facing = dot(N, sun);
   float soft = max(fwidth(facing) * .5, 1e-4);
-  float lit = smoothstep(.18 - soft, .18 + soft, facing) * getShadowMask();
+  float lit = smoothstep(.18 - soft, .18 + soft, facing) * pkShadow(facing + soft);
   vec3 cool = albedo * uShade;
   cool = max(mix(vec3(pkLuma(cool)), cool, 1.15), vec3(0.));
   gl_FragColor = vec4(mix(cool, albedo, lit) + emissive, alpha);
+  pkInkId = vec4(vInk.rgb, 1.);
+  pkInkInfo = vec4(.5, .5, vInk.a, 1.);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }
@@ -445,7 +476,12 @@ uniform float uReach;
 uniform float uTime;
 varying vec3 vPark;
 varying vec3 vEye;
+layout(location = 1) out highp vec4 pkInkId;
+layout(location = 2) out highp vec4 pkInkInfo;
 void main() {
+  // (the archive draws no line on its sea, nor against it: that is what this surface colour says)
+  pkInkId = vec4(0., 1., 0., 1.);
+  pkInkInfo = vec4(0.);
   vec2 at = vPark.xz;
   float range = distance(at, vEye.xz);
   // (the bed falls away out from the shore: x the line it is measured from, y and z where it is shallow and deep)

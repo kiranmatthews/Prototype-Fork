@@ -104,9 +104,14 @@ const EDGE_FRAGMENT = /* glsl */ `
   }
 
   vec3 edgeSpace(vec3 linearColor) {
+    // (a chain that hands over a picture already encoded for the screen has its colours compared as they are)
+    #ifdef SMAA_DISPLAY_INPUT
+    return linearColor;
+    #else
     // SubpixelMorphologicalAntialiasingBridge.hlsl, linear project:
     // GAMMA_FOR_EDGE_DETECTION == 1 / 2.2.
     return pow(max(linearColor, vec3(0.0)), vec3(1.0 / 2.2));
+    #endif
   }
 
   void main() {
@@ -588,6 +593,14 @@ function loadLookupTexture(file: string, name: string): THREE.Texture {
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   return texture;
 }
+
+/** The pass's own shaders and lookups, for a chain that runs SMAA as its last step (shopifyToon.ts). */
+export const UNITY_SMAA_SOURCES = Object.freeze({
+  edgeVertex: EDGE_VERTEX, edgeFragment: EDGE_FRAGMENT,
+  weightsVertex: WEIGHTS_VERTEX, weightsFragment: WEIGHTS_FRAGMENT,
+  neighborVertex: NEIGHBOR_VERTEX, neighborFragment: NEIGHBOR_FRAGMENT,
+});
+export const loadUnitySmaaLookup = loadLookupTexture;
 
 /**
  * Unity URP's active StopNaN + SMAA High sequence.

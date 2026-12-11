@@ -22,7 +22,7 @@ export class ShopifyParkLevel {
   private solids: THREE.Mesh[] = [];
   private arrived = false;
   private disposed = false;
-  diagnostics: {colliders: number; faces: number; rails: number; drawn: number; triangles: number} | null = null;
+  diagnostics: {colliders: number; faces: number; rails: number; drawn: number; triangles: number; casters: number} | null = null;
 
   constructor(private readonly level: Level, private readonly root: THREE.Object3D, readonly name: string) {
     this.ready = this.load().catch(error => {
@@ -49,7 +49,7 @@ export class ShopifyParkLevel {
     if (visual) { this.visual = visual; this.root.add(visual.root); }
     else console.warn(`Shopify park "${this.name}" has no picture: ${picture.status === 'rejected' ? picture.reason : ''}`);
     this.diagnostics = {colliders: adopted.colliders, faces: adopted.faces, rails: adopted.rails,
-      drawn: visual?.drawn ?? 0, triangles: visual?.triangles ?? 0};
+      drawn: visual?.drawn ?? 0, triangles: visual?.triangles ?? 0, casters: visual?.casters ?? 0};
     this.arrived = true;
   }
 

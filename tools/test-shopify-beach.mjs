@@ -4,8 +4,9 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // The beach park of the archived Shopify skate build, as a level of the main game: its ground, rails and
 // copings arrive from the packed file after the level is built, he starts on foot on the receipt above
-// the plaza facing the park, the sea hands him back to the last ground he stood on, and the pad on the
-// plaza is the way out. (The park's picture needs a browser; here it fails to load, and is not needed.)
+// the plaza facing the park, the sea hands him back to the last ground he stood on, and it is a park like
+// any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
+// fails to load, and is not needed.)
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
 
@@ -29,7 +30,9 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
     assert.equal(entry.data.shopifyPark, 'beach');
     assert.equal(parseCustomLevelJson(JSON.stringify(SHOPIFY_BEACH_LEVEL))?.shopifyPark, 'beach', 'the park survives the level data check');
     assert.equal(parseCustomLevelJson(JSON.stringify({ ...SHOPIFY_BEACH_LEVEL, shopifyPark: 'no such park' })), null, 'a park the game does not have is refused');
-    assert.equal(entry.data.components.filter(c => c.t === 'gate').length, 1, 'a level has one way out');
+    assert.equal(entry.data.skatepark, true, 'it is a park');
+    assert.equal(entry.data.components.filter(c => c.t === 'gate').length, 0, 'a park has no gate or exit pad');
+    assert.equal(entry.data.startWarpPad, false, 'and no pad to arrive on');
 
     level = new Level(scene, entry); scene.updateMatrixWorld(true);
     assert.equal(level.parkPending, true, 'the park is still on its way when the level is built');
@@ -125,13 +128,14 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, Level, Playe
       assert.equal(p.state, 'grind', 'and stays on it');
     }
 
-    // ---- The way out: the pad on the plaza. It is solid ground of the park, and standing on it ends the session.
-    const gate = entry.data.components.find(c => c.t === 'gate');
-    put(gate.p[0], gate.p[1] + 2.2, gate.p[2]); p.freeSkate = false; p.airFromSkate = false;
+    // ---- No way out is built into it: the plaza corner where a pad once stood is plain ground of the park.
+    assert.equal(level.gate ?? null, null, 'the level holds no gate');
+    put(-110, 23, 26); p.freeSkate = false; p.airFromSkate = false;
     step(120, {}, () => finished || p.state === 'finished');
-    assert.ok(p.state === 'finished' || finished, 'landing on the pad ends the session');
-    assert.ok(p.pos.y > gate.p[1] + .5, `he stands on the pad, not in it (${(p.pos.y - gate.p[1]).toFixed(2)} m up)`);
-    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; foot start, roll-in, sea return, rail grind and exit pad.`);
+    step(30);
+    assert.ok(!finished && p.state !== 'finished', 'standing in the plaza corner ends nothing');
+    assert.ok(p.grounded && p.pos.y > 19 && p.pos.y < 22, `he stands on the plaza there (${p.pos.y.toFixed(2)} m)`);
+    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; foot start, roll-in, sea return, rail grind, and no gate or pad.`);
   } finally {
     globalThis.fetch = ownFetch; console.warn = ownWarn;
     level?.dispose();

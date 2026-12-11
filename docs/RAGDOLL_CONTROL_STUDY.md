@@ -1,5 +1,13 @@
 # Skater balance, impacts and recovery
 
+## The Beachside rope holds him again, and Replay can be pressed during a fall, 11 December 2026
+
+The lab's **Beachside rope rail** incident had stopped showing what it was added for (see 7 December, below), and pressing **Replay incident** during its fall could kill the next take.
+
+**The rope no longer held him.** On 9 December the board began to be drawn at 0.74 of its old size (`overallScale` in `src/skateboard/settings.ts`, `4fe4d6e8`). With that one value put back, that commit plays the 7 December take step for step. The smaller board changes his stance, and so the pose the rag-doll is released from. On the study's line he tripped flat onto the planks and got up the ordinary way in 1.88 s. Turned 2° to the right, the line pins him again. Of 24 headings tried, from 8° left to 8° right, all nine between 0.5° and 2.5° to the right hold him, and only two of the fifteen outside that range do. The rise now begins on step 99 and steering returns on step 162. That is 2.65 s from the trip, as the lab reads it. His hips are held 33 cm above standing height, and the largest vertical handoff step is 0.9 cm.
+
+**Replay during a fall killed the next take.** There were two causes. First, a replay started his eased crouch, lean and idle sway (`chargePose`, `lean`, `idleAmp`) from wherever the interrupted fall had left them. The ride animation reads the first two, so the next take released the rag-doll from a slightly different pose, and the fall that followed was different. A respawn or reset now starts all three at rest. A take that follows a replay at any step is now the fresh take, step for step. Second, that different fall could reach the tapered end of a rope lashing, where some triangles have two corners in one place. The rag-doll's narrowphase divided by such a triangle's zero edge length. The one NaN contact turned every multiplier in the solve into NaN, and with them the rider and his bounds. A NaN box overlaps everything, so the blast box of a Nitro crate 375 m away killed him. A triangle without area is now tested by its edges, and a distance that is not a number makes no contact (`tools/test-bail-degenerate-triangles.mjs`).
+
 ## SkaterRagdoll performance pass on latest rail tightrope (`perf/skater-ragdoll`), 9 December 2026
 
 Branched cleanly from `origin/main` (`4e4c9fc2`, including skinny-rail tightrope walking, zero-bounce live-ragdoll rail nutshots, rail Body Slams, and Shopify Skate sync) to optimize the production Cannon-es `New` / `Previous` ragdoll (`SkaterRagdoll`, `BailScenery`, `SkaterRagdollRig`) with zero visual, joint-limit, or rail-bail behavior regressions.
