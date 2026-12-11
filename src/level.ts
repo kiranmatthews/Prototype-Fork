@@ -15520,6 +15520,7 @@ export class Level {
   // it and counts down to the snap. Bearer ropes under bridge boards share the
   // bridge's live suspension physics without breaking away. No-op for ordinary rails.
   grindRope(rail: Rail,position=this.playerPos,rider:object=rail): void {
+    this.shopifyPark?.grindRope(rail);
     for (const r of this.ropes) {
       if (r.rail === rail && (r.state === "idle" || r.state === "sag")) {
         r.active = true;
@@ -15543,6 +15544,7 @@ export class Level {
 
   /** True when `rail` belongs to an active rope bridge rope (hand or bearer) or standalone rope. */
   isRopeRail(rail: Rail): boolean {
+    if (this.shopifyPark?.isRopeRail(rail)) return true;
     for (const r of this.ropes) if (r.rail === rail) return true;
     return !!this.ropeBridges.bearerRopeFor(rail);
   }
