@@ -2,28 +2,18 @@
 
 Walking and running use the final rendered shoe poses. `Player.updateFootstepAudio()` runs after render interpolation, measures both outsole meshes above the current support plane, and sends contacts to `FootstepContacts`. A foot must lift relative to its partner before another attack is possible. The attack occurs when it reaches the floor or finishes its downward stroke; the imported jog intentionally retains a small visual clearance above the floor. This includes animation blends, saved clip speeds, elasticity and sole seating.
 
-There is no footstep timer and no forward-speed gate. Sideways, diagonal and backward motion use the same detector. Speed magnitude controls loudness and walk/run bank choice, not cadence or sample playback speed. Idle, airborne, sliding, skating, bailing, dead and world-map presentations clear pending contacts. Teleports and interpolation resets clear them too. Each player and foot has a separate audio debounce channel. Existing jump/landing effects and skate/grind loops keep their own ownership.
+There is no footstep timer and no forward-speed gate. Sideways, diagonal and backward motion use the same detector. Speed magnitude controls loudness and walk/run bank choice. The animation sets the cadence. Idle, airborne, sliding, skating, bailing, dead and world-map presentations clear pending contacts. Teleports and interpolation resets clear them too. Each player and foot has a separate audio debounce channel. Existing jump/landing effects and skate/grind loops keep their own ownership.
 
-The ice stride keeps both shoes flat on the ice, so neither ever comes down on it. Its contact detector is given how far forward each sole is instead of how high: a shoe that has been drawn all the way back under him, as the other begins its push, emits one attack. Coasting braced with both shoes still (the ice glide) emits none.
+The ice stride keeps both shoes flat. Its detector tracks forward travel and emits a scuff as one shoe finishes its backward stroke and the other begins to push. Coasting with both shoes still emits no scuffs.
 
 The sticky walk lifts and sets down each shoe, and is heard like any walk.
 
-## Adding supplied foley
+## Material and hand contacts
 
-1. Place trimmed, attack-first files under `public/sfx/`, preferably grouped by surface. Do not bake the interval between steps into a sample.
-2. Register the sound IDs and relative filenames in `FILES` in `src/audio.ts`. They use the existing bounded decoder, offline packaging and SFX volume/mute bus.
-3. Assign those IDs to `FOOTSTEP_BANKS` in `src/footstepAudio.ts`, for example:
+Each of the 14 material banks contains three walk takes, three run takes and two palm takes. The generic fallback uses concrete. A foot contact chooses run above 55% of walk speed. The final pose owns cadence, including deliberate changes to animation speed. Pitch variation stays within 2.5% for normal sole contacts.
 
-```ts
-grass: {
-  walk: ['grassWalk1', 'grassWalk2', 'grassWalk3'],
-  run: ['grassRun1', 'grassRun2', 'grassRun3'],
-},
-wood: { walk: ['boardwalk1', 'boardwalk2'], run: ['boardwalkRun1'] },
-stone: { walk: ['rock1', 'rock2'], run: ['rockRun1'] },
-ice: { walk: ['iceScuff1', 'iceScuff2'], run: ['iceCatch1'] },
-```
+Crawling and swimming use relative wrist displacement along the support normal or world up. A change between those motions clears the previous detector. A hand landing selects a palm take from the current support or one of the two swim strokes. Rope climbing uses the completed grip transfers counted by the rope rig.
 
-Supported material banks are `generic`, `grass`, `wood` (including boardwalks), `stone` (including rock), `ice`, `snow`, `concrete`, `sand`, `dirt` and `metal`. Selection reads the current collision support's existing material classification; ice is separated from snow by its surface/texture name. A missing or empty gait bank falls back to the existing three generic samples. No distinct surface recordings ship with this change. Sound selection does not change traction or edge grinding.
+The [player sound inventory](PLAYER_FOLEY.md) lists every bank, event, surface rule and audition command. To add replacement takes, keep their transients at the beginning, retain the material and event IDs, then rebuild the packed banks and their index together. `FOOTSTEP_BANKS` can also point at individually registered SFX IDs.
 
-`node tools/test-footstep-audio.mjs` checks real animation cadence in every travel direction, both feet, analog speeds, 30/60 Hz presentation, contact suppression, material banks and movement invariance. `node tools/test-footstep-audio-browser.mjs <preview-url>` checks real Chrome lite/full rendering and one Web Audio source per visible foot contact.
+`node tools/test-footstep-audio.mjs` checks the animated feet and hands, multiple travel directions, 30 and 60 Hz presentation, speed changes, material overrides, wet boundaries and movement invariance. `node tools/player-foley/game.mjs` checks both feet against each Web Audio source start on the built game at MAX/native.

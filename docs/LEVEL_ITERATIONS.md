@@ -17876,3 +17876,9 @@ Prompt to local playable took about 24 minutes. The stopped rider now settles on
 The new motion test samples 69 gameplay clips and plays the actual standing clips in both stances with either deck direction. At 60 Hz the largest measured change in a tracked standing joint was 0.92° or less, the elbows moved under 6 mm per frame and the pavement shoe stayed planted. Checked the rider from several angles at MAX in Flats & Pipes.
 
 The spin test passed 16 grab and flip entries, 14 rail catches and four specials. In the slope test, the carving lane now has 65 m more flat runout. Both riders previously bailed off the second ramp and the test compared their ragdoll impacts. The movement comparisons and the uphill runs are unchanged.
+
+## 2026-12-12 — Boneman player sound and surface contacts
+
+The first local production build was playable about 23 minutes after the brief. The 16 FLAC banks add 231 cues across 14 surfaces, player actions and vocal reactions. The [player sound inventory](PLAYER_FOLEY.md) covers the source scan, material decisions, event timing, performance limits, generator, offline audition and WAV export. The voice uses pitch-synchronous grains from the supplied Rusty Rails performance.
+
+The animated contact checks cover 17 movement cases including crawling and swimming. A 180-frame rope climb and hold triggered one grip sound for each of 11 hand transfers. A river triangle test keeps a dry bank and an overhead bridge dry. A 4,636-frame Treehouse replay matched the original controller over all 2,228 pre-bail movement samples. Chromium decoded every region, kept voice separate under load and repeated every loop sample-for-sample at both 44.1 and 48 kHz. A MAX/native Flats & Pipes run started separate asphalt cues on the exact rendered frames of right and left contacts. The production build with the new standing and stance changes was 995,372,486 bytes.

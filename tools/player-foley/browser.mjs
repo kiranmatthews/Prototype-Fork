@@ -120,33 +120,46 @@ try {
     await new Promise((r) => setTimeout(r, 1500));
     check(!sfx.attacks.size && !sfx.reaction, 'one-shot leak');
 
-    // Render beyond the second wrap. Compare two periods in the steady
-    // part and require a non-silent output through the real SFX bus.
-    const [start, duration] = manifest.stone['stone.roll'];
-    sfx.setLoop('audit', 'stone.roll', true, 0.5, 1);
-    const live = sfx.loops.get('audit').src;
-    check(live.loopStart === start && live.loopEnd === start + duration, 'wrong loop region');
-    sfx.stopLoops();
-    const period = Math.round(duration * ctx.sampleRate);
-    const offline = new OfflineAudioContext(1, period * 3, ctx.sampleRate);
-    const bus = offline.createGain();
-    bus.connect(offline.destination);
-    const node = offline.createBufferSource();
-    node.buffer = live.buffer;
-    node.loop = true;
-    node.loopStart = live.loopStart;
-    node.loopEnd = live.loopEnd;
-    node.connect(bus);
-    node.start(0, start);
-    const rendered = (await offline.startRendering()).getChannelData(0);
-    let power = 0,
-      error = 0;
-    for (let i = period; i < 2 * period; i++) {
-      power += rendered[i] ** 2;
-      error += (rendered[i] - rendered[i + period]) ** 2;
+    // Re-decode at the other common hardware rate. Exercise every actual
+    // source region for three periods and compare periods two and three.
+    const rates = [44100, 48000];
+    let repeatError = 0, repeats = 0;
+    for (const [bank, entries] of Object.entries(manifest)) {
+      const regions = Object.entries(entries).filter(([, [, , loop]]) => loop);
+      if (!regions.length) continue;
+      const bytes = await (await fetch('/sfx/player/' + bank + '.flac')).arrayBuffer();
+      for (const rate of rates) {
+        const decoder = new OfflineAudioContext(1, 1, rate);
+        const buffer = await decoder.decodeAudioData(bytes.slice(0));
+        for (const [cue, [start, duration]] of regions) {
+          sfx.setLoop('audit', cue, true, 0.5, 1);
+          const live = sfx.loops.get('audit').src;
+          check(live.loopStart === start && live.loopEnd === start + duration, 'wrong region ' + cue);
+          check(live.buffer === sfx.buffers.get('player/' + bank), 'wrong bank ' + cue);
+          sfx.stopLoops();
+          const period = Math.round(duration * rate);
+          const offline = new OfflineAudioContext(1, period * 3, rate);
+          const node = offline.createBufferSource();
+          node.buffer = buffer;
+          node.loop = true;
+          node.loopStart = live.loopStart;
+          node.loopEnd = live.loopEnd;
+          node.connect(offline.destination);
+          node.start(0, start);
+          const rendered = (await offline.startRendering()).getChannelData(0);
+          let power = 0, error = 0;
+          for (let i = period; i < 2 * period; i++) {
+            power += rendered[i] ** 2;
+            error += (rendered[i] - rendered[i + period]) ** 2;
+          }
+          check(power > 1 && error / power < 0.005, 'failed repeated loop ' + cue + ' at ' + rate);
+          repeatError = Math.max(repeatError, error / power);
+          repeats++;
+        }
+      }
     }
-    check(power > 1 && error / power < 0.005, 'failed repeated loop');
-    return { shots, loops, peak, worstSeam, decodedBytes, repeatError: error / power };
+    check(repeats === loops * rates.length, 'missing loop tests');
+    return { shots, loops, peak, worstSeam, decodedBytes, repeats, repeatError };
   });
   console.log(report);
   assert.deepEqual(errors, []);
