@@ -31,7 +31,8 @@ let jump=CARLISLE_RELAY_JUMPS[0],running=false,launched=false,flightId=-1,previo
 let ejectFrame=0;
 const ejectButton=document.createElement('button');ejectButton.textContent='Air jump / Abandon Ship';
 panel.insertBefore(ejectButton,output);
-ejectButton.onclick=()=>{if(g.player.launchPresentation){ejectFrame=1;setPause(false);}};
+// On the board, Abandon Ship is a rapid double tap of X: frames -2 and -1 are the first tap.
+ejectButton.onclick=()=>{if(g.player.launchPresentation){ejectFrame=g.player.freeSkate?-2:1;setPause(false);}};
 const landingPause=document.createElement('label');landingPause.innerHTML='<input type="checkbox" aria-label="Pause on landing"> Pause on landing';
 panel.insertBefore(landingPause,output);
 const setPause=(paused:boolean)=>{g.launchReview.rate=paused?0:Number(selects[2].value);buttons[1].textContent=paused?'Resume':'Pause';};
@@ -75,8 +76,9 @@ g.launchReview.beforeStep=()=>{
   }
   input.jumpHeld=!launched;input.grindHeld=!!jump.rail&&p.vVel<5;
   if(ejectFrame){
-    input.jumpPressed=ejectFrame===1;input.jumpHeld=ejectFrame<7;input.jumpReleased=ejectFrame===7;
-    ejectFrame=ejectFrame===7?0:ejectFrame+1;
+    input.jumpPressed=ejectFrame===1||ejectFrame===-2;input.jumpHeld=ejectFrame<7&&ejectFrame!==-1;
+    input.jumpReleased=ejectFrame===7||ejectFrame===-1;
+    ejectFrame=ejectFrame===7?0:ejectFrame===-1?1:ejectFrame+1;
   }
   if(p.launchPresentation)launched=true;
   if(launched&&previousVelocity>0&&p.vVel<=0&&(panel.querySelector('[aria-label="Pause at apex"]') as HTMLInputElement).checked)setPause(true);

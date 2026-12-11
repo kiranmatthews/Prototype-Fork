@@ -66,8 +66,9 @@ catching the rail with Triangle enters a grind, while jumping and re-landing on
 foot wrecks him off the bar. Press Circle while grinding a high rail with clear
 air below to swing underneath it. Hold Cross plus a direction to mount the board;
 hold L2 (or I) to brake smoothly to a stop while staying mounted on the board,
-or hold Circle to brake and dismount. A fresh Cross press/release during an
-ordinary ollie performs Abandon Ship. A vert launch counts as the first release.
+or hold Circle to brake and dismount. A tap of Cross during an ordinary ollie
+pops the board again and keeps it (the board's double jump, once per air); a
+rapid double tap performs Abandon Ship. A vert launch counts as the first release.
 As in the Side Pipe Lab, a second fresh release with the stick over the lip, or
 straight up, crosses a spine or clears the lip onto what lies beyond it; nothing
 crosses by itself, and BoneMan's board and body pitch smoothly into the landing
@@ -393,9 +394,13 @@ transfers and walls still read the stick against the screen.
 
 On the board, Cross plants him on a wall from an ollie, as it does on foot. The
 engine claims a press for the wall only within a fifth of a second of travel,
-and earlier a press and release in an ollie's air is the emergency eject, so a
-press in a board air now claims any wall he would plant on along the next 0.6 s
-of his arc (`src/shopifySkate/boardPlant.ts`). A bump on the board glances him
+and earlier a tap in an ollie's air is the board's double jump (it was once the
+emergency eject), so a press in a board air claims any wall he would plant on
+along the next 0.6 s of his arc (`src/shopifySkate/boardPlant.ts`). The wall of
+a hall met from inside it counts. The park's surface index reads the inner side
+of a shell as a wall, and leaves out only the far side of a solid he is sunk in,
+one whose own deck is close over his chest (`sunk` in
+`src/parkSurfaceIndex.ts`). A bump on the board glances him
 off along the wall, on the ground and in the air, as Shopify's skater does; only
 a near head-on smack at 13.5 m/s or more still wipes him out
 (`src/shopifySkate/parkImpacts.ts`).

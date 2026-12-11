@@ -337,7 +337,8 @@ p.step = (dt: number, input: any, level: Level) => {
     p.camDir.set(0,0,-1);
     const t=frame/60,cancel=mode==='Mount cancel'&&t>=.7&&t<.75;
     const abandon=mode==='Abandon ship';
-    const heldAt=(s:number)=>s>.4&&s<3.5||abandon&&s>=3.6&&s<3.7;
+    // Abandon Ship is a rapid double tap of X: a tap at 3.6 s, then the press that throws.
+    const heldAt=(s:number)=>s>.4&&s<3.5||abandon&&(s>=3.6&&s<3.65||s>=3.7&&s<3.8);
     const held=heldAt(t),previousHeld=heldAt((frame-1)/60);
     const airSpin=mode==='Air spin'&&t>=3.55&&!p.grounded&&Math.abs(p.grabSpinAngle)<Math.PI;
     const sourceGrab=mode==='Grab release'&&t>=3.55&&t<3.72;

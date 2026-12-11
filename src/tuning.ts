@@ -65,6 +65,8 @@ export const TUNING = {
   doubleJumpWindow: 0.7, // how LATE into the air the double can still fire (seconds since takeoff)
   doubleJumpVelocity: 11, // vertical speed of the second on-foot pop
   doubleJumpHorizontalScale: 1, // the second pop preserves directional travel
+  boardDoubleJumpVelocity: 8.5, // BOARD: the second pop of an ollie's air, deck still under him. Between the tap ollie and the charged one, so two taps reach about what one full charge does
+  boardEjectDoubleTap: 0.3, // BOARD: Abandon Ship is two X presses this close together (seconds, press to press). One press is the double jump
   launchBackLean: .15, // fraction of the authored backward opening
   trampolineAirJumpMin: 10.5,
   trampolineAirJumpMax: 15,
@@ -389,6 +391,8 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   doubleJumpWindow: { min: 0.1, max: 1.5, step: 0.05 },
   doubleJumpVelocity: { min: 4, max: 24, step: 0.5 },
   doubleJumpHorizontalScale: { min: 0, max: 1, step: 0.05 },
+  boardDoubleJumpVelocity: { min: 4, max: 20, step: 0.5 },
+  boardEjectDoubleTap: { min: 0.1, max: 0.6, step: 0.01 },
   launchBackLean: { min: 0, max: 1, step: .05 },
   trampolineAirJumpMin: { min: 4, max: 24, step: .5 },
   trampolineAirJumpMax: { min: 4, max: 30, step: .5 },
@@ -545,6 +549,8 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
   chargeBoost: 'Board Charge Acceleration (m/s²)',
   ollieMinVelocity: 'Board Tap Ollie Pop (m/s)',
   ollieVelocity: 'Board Charged Ollie Pop (m/s)',
+  boardDoubleJumpVelocity: 'Board Double Jump Pop (m/s)',
+  boardEjectDoubleTap: 'Abandon Ship Double Tap (s)',
   jumpFlipMinSpeed: 'D Flip Takeoff Speed (m/s)',
   flipHoldTime: 'Legacy Flip Hold (unused)',
   launchBackLean: 'Launch Back Lean',
@@ -641,8 +647,8 @@ export const TUNING_LABELS: Partial<Record<TuningKey, string>> = {
 // Hover text for the tuning panel: what each slider actually does in play.
 export const TUNING_INFO: Record<TuningKey, string> = {
   launchBackLean: 'Fraction of the launch pose\'s backward opening, applied live. Zero keeps the opening upright; one restores the original large arch. Does not remove the full somersault.',
-  trampolineAirJumpMin: 'A fresh jump tap during a trampoline flight uses the Abandon Ship flip and momentum-preserving landing roll, with or without a board. This is the tap\'s upward speed.',
-  trampolineAirJumpMax: 'Upward speed after holding the trampoline air jump for 0.4 seconds. The mounted version discards the board; the on-foot version uses the same move.',
+  trampolineAirJumpMin: 'A fresh jump tap during a trampoline flight uses the Abandon Ship flip and momentum-preserving landing roll. On foot it is one tap; on a board it is Abandon Ship\'s rapid double tap. This is the tap\'s upward speed.',
+  trampolineAirJumpMax: 'Upward speed after holding the trampoline air jump for 0.4 seconds. The mounted version (a double tap, holding the second press) discards the board; the on-foot version uses the same move.',
   launchSomersault: 'Enable the automatic slow turn on strong trampoline launches, on foot or board. Ordinary running jumps and ollies do not trigger it. The manual second-jump flip is independent.',
   launchSomersaultMinSpeed: 'Minimum actual horizontal speed to commit the turn during the trigger window. Moving in any direction counts; neutral vertical launches do not turn. Independent of walk speed.',
   launchSomersaultStart: 'Earliest start of the full turn. Rise progress runs from 0 at spring takeoff to 100 at the float pose just before the apex. A later speed trigger starts the turn immediately. Timing is held for each committed turn.',
@@ -709,13 +715,17 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   jumpFlipMinSpeed:
     'D running-jump flip: minimum actual horizontal speed when X is released to jump. Sideways movement and coasting count. Vertical/slow hops stay upright. The choice is fixed at takeoff, independent of hold time, stick input and maximum run speed. Very short arcs stay upright so a roll cannot be cut off.',
   doubleJump:
-    'DOUBLE JUMP: a fresh X press mid-air pops a second, smaller jump (quick-tap height) — one per air, re-armed by any ground or rail contact. Hangs, slams, and grabs own their airs and never double-jump.',
+    'DOUBLE JUMP: a fresh X press mid-air pops a second, smaller jump (quick-tap height) — one per air, re-armed by any ground or rail contact. Hangs, slams, and grabs own their airs and never double-jump. On the board, the same tap in an ollie\'s air is the board double jump, with its own pop.',
   doubleJumpWindow:
-    'How LATE into the air the double jump can still fire — seconds since takeoff for a FULL-CHARGE jump. The window scales with each air\'s launch power: bigger pops (arrow crates, crate bounces) earn proportionally more time, quick taps less, and a plain walk-off fall keeps the base value so ledge saves still work. Short = a right-after-takeoff skill window; long = last-moment saves.',
+    'How LATE into the air the double jump can still fire — seconds since takeoff for a FULL-CHARGE jump. The window scales with each air\'s launch power: bigger pops (arrow crates, crate bounces) earn proportionally more time, quick taps less, and a plain walk-off fall keeps the base value so ledge saves still work. Short = a right-after-takeoff skill window; long = last-moment saves. The board double jump uses the same window, scaled from a fully charged ollie.',
   doubleJumpVelocity:
     'Vertical launch speed of the second on-foot jump. It replaces the current rise speed.',
   doubleJumpHorizontalScale:
     'Fraction of on-foot horizontal traversal retained after a double jump. 0 stops horizontal travel; 1 keeps the original air movement.',
+  boardDoubleJumpVelocity:
+    'BOARD DOUBLE JUMP: a quick tap of X in an ollie\'s air pops the board a second time and he stays on it. This is that pop\'s upward speed; it replaces the current rise or fall speed and keeps all travel. One per air, inside the double-jump window (scaled from a fully charged ollie), and switched by the Double Jump toggle. Vert airs, grabs and wall plants own their airs.',
+  boardEjectDoubleTap:
+    'ABANDON SHIP timing: on the board in an ollie\'s air, two presses of X this close together (press to press) throw the board. The second press still charges the jump off for up to 0.4 seconds. A single tap is the board double jump, never the eject.',
   chargeBoost:
     'THE skate accelerator: holding X builds speed toward maxSpeed at this rate. Also how fast you dig out of a stop.',
   cruiseSpeed:
@@ -895,7 +905,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   wallPlantWindow:
     'WALL PLANT timing, the late side: jump into a wall and press X within this many seconds of first touching it to kick off. Longer is more forgiving; 0 leaves only the early press. A skater who hits a wall fast enough to wipe out has no late window at all — that plant has to be pressed just before the wall.',
   wallPlantBuffer:
-    'WALL PLANT timing, the early side: an X pressed this long before you reach the wall is remembered and fires the instant you touch it. That press is taken away from the double jump and the board eject only when a wall really is that close in your line of travel.',
+    'WALL PLANT timing, the early side: an X pressed this long before you reach the wall is remembered and fires the instant you touch it. That press is taken away from the double jump (on foot or on the board) and the board eject only when a wall really is that close in your line of travel.',
   wallPlantMinSpeed:
     'How fast you must be travelling INTO the face for the touch to count as an impact. Brushing along a wall, or drifting into it slowly, opens no window.',
   wallPlantStick:
@@ -1039,7 +1049,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
   { title: 'WALKING', keys: ['walkSpeed', 'walkRampTime', 'walkSlowdownTime', 'crawlSpeed'] },
   {
     title: 'JUMPS & AIR',
-    keys: ['jumpVelocity', 'jumpMinVelocity', 'ollieDownCouple', 'jumpChargeTime', 'jumpFlipMinSpeed', 'doubleJump', 'doubleJumpWindow', 'doubleJumpVelocity', 'doubleJumpHorizontalScale', 'boardAbandonSteering', 'riseGravity', 'fallGravity', 'boardRiseGravity', 'boardFallGravity', 'rampFallGravity', 'boardApexFloat', 'boardApexBand', 'airControl'],
+    keys: ['jumpVelocity', 'jumpMinVelocity', 'ollieDownCouple', 'jumpChargeTime', 'jumpFlipMinSpeed', 'doubleJump', 'doubleJumpWindow', 'doubleJumpVelocity', 'doubleJumpHorizontalScale', 'boardDoubleJumpVelocity', 'boardEjectDoubleTap', 'boardAbandonSteering', 'riseGravity', 'fallGravity', 'boardRiseGravity', 'boardFallGravity', 'rampFallGravity', 'boardApexFloat', 'boardApexBand', 'airControl'],
   },
   {
     title: 'TRAMPOLINE · LAUNCH & AIR JUMP',
