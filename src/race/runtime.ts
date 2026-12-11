@@ -160,6 +160,8 @@ export class SkateRace {
       if(mode==='time-trial')start.copy(level.spawnPos);
       r.player.enterLevel(this.levelId);r.player.raceHooks={groundCandidates:(x,z)=>this.carts?.groundCandidates(x,z)??level.groundMeshes,canCollectItem:()=>!r.item&&r.finish===null&&!r.recovery,hazard:(cause,origin)=>this.hazard(r,cause,origin),unrecoverableFall:()=>this.unrecoverableFall(r),fallStarted:()=>{r.falls++;r.recovery=1;r.boost=0;},respawn:()=>this.recover(r)};
       r.player.racePresentationInterval=r.id===0?0:1/15;
+      // (a restart starts a take: no rider carries his pose or its clocks onto the grid)
+      r.player.resetPresentationForTake();
       r.player.resetRacePosition(level,start,this.course.tangent(0));
       r.player.hasCrystal=false;r.player.gemEarned=false;r.player.cratesBroken=0;r.player.bonusCrates=0;
       r.player.ttActive=mode==='time-trial';r.player.ttTime=0;r.player.ttFreeze=0;

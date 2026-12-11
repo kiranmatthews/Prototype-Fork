@@ -12,6 +12,15 @@ interface TransformTrack {
   currentMorphTargetInfluences: number[] | null;
   visible: boolean;
   active: boolean;
+  /**
+   * World state as the fixed step left it. Drawing recomputes every matrix in
+   * the scene from the pose being drawn, and simulation code reads some of them
+   * without recomputing them first (a joint's parent, a skin's bind inverse).
+   */
+  fixedMatrix: THREE.Matrix4;
+  fixedMatrixWorld: THREE.Matrix4;
+  fixedMatrixWorldNeedsUpdate: boolean;
+  fixedBindMatrixInverse: THREE.Matrix4 | null;
 }
 
 type MorphTargetObject = THREE.Object3D & {
@@ -36,6 +45,26 @@ const snapMorphTargetInfluences = (
   track.currentMorphTargetInfluences = influences ? [...influences] : null;
 };
 
+const holdFixedMatrices = (track: TransformTrack): void => {
+  const object = track.object;
+  track.fixedMatrix.copy(object.matrix);
+  track.fixedMatrixWorld.copy(object.matrixWorld);
+  track.fixedMatrixWorldNeedsUpdate = object.matrixWorldNeedsUpdate;
+  if ((object as THREE.SkinnedMesh).isSkinnedMesh) {
+    track.fixedBindMatrixInverse ??= new THREE.Matrix4();
+    track.fixedBindMatrixInverse.copy((object as THREE.SkinnedMesh).bindMatrixInverse);
+  } else track.fixedBindMatrixInverse = null;
+};
+
+const reinstateFixedMatrices = (track: TransformTrack): void => {
+  const object = track.object;
+  object.matrix.copy(track.fixedMatrix);
+  object.matrixWorld.copy(track.fixedMatrixWorld);
+  object.matrixWorldNeedsUpdate = track.fixedMatrixWorldNeedsUpdate;
+  if (track.fixedBindMatrixInverse && (object as THREE.SkinnedMesh).isSkinnedMesh)
+    (object as THREE.SkinnedMesh).bindMatrixInverse.copy(track.fixedBindMatrixInverse);
+};
+
 const restoreMorphTargetInfluences = (track: TransformTrack): void => {
   const influences = getMorphTargetInfluences(track.object);
   const current = track.currentMorphTargetInfluences;
@@ -50,7 +79,10 @@ const restoreMorphTargetInfluences = (track: TransformTrack): void => {
  * pair of authoritative snapshots. Render frames may temporarily interpolate
  * those objects; `restore()` puts the latest fixed pose back before simulation
  * runs again, so render cadence can never leak into gameplay or procedural
- * animation state.
+ * animation state. That includes the world matrices (and attached skins' bind
+ * inverses) the renderer recomputes from the drawn pose: `capture()` keeps
+ * them as the step left them and `restore()` puts them back, and `reinstate()`
+ * does the same before a step that follows a frame drawn without interpolation.
  */
 export class RenderInterpolator {
   private readonly tracks = new Map<THREE.Object3D, TransformTrack>();
@@ -58,6 +90,8 @@ export class RenderInterpolator {
   private snapPending = true;
   private ready = false;
   private presentationApplied = false;
+  /** Captured world matrices no fixed step has run past yet. */
+  private fixedMatricesPending = false;
   private readonly held = new Set<THREE.Object3D>();
 
   get hasPose(): boolean {
@@ -68,6 +102,7 @@ export class RenderInterpolator {
    * Only world-space tracks move; joint-local animation stays identical. */
   translateWorldY(delta:number):void {
     this.restore();
+    this.fixedMatricesPending = false; // a simulation write: what was captured no longer stands
     for(const track of this.tracks.values()){
       if(track.object.parent&&this.tracks.has(track.object.parent))continue;
       track.object.position.y+=delta;
@@ -79,6 +114,7 @@ export class RenderInterpolator {
    * Root transforms move together; child-local pose and scale stay intact. */
   transformWorld(matrix:THREE.Matrix4,rotation:THREE.Quaternion):void {
     this.restore();
+    this.fixedMatricesPending = false; // a simulation write: what was captured no longer stands
     for(const track of this.tracks.values()){
       if(track.object.parent&&this.tracks.has(track.object.parent))continue;
       track.object.position.applyMatrix4(matrix);
@@ -110,6 +146,7 @@ export class RenderInterpolator {
     this.held.clear();
     this.snapPending = true;
     this.ready = false;
+    this.fixedMatricesPending = false;
   }
 
   /** Hold the current fixed pose as both endpoints without discarding tracks. */
@@ -138,13 +175,30 @@ export class RenderInterpolator {
   restore(): void {
     if (!this.ready || !this.presentationApplied) return;
     for (const track of this.tracks.values()) {
-      if (!track.active) continue;
-      track.object.position.copy(track.currentPosition);
-      track.object.quaternion.copy(track.currentQuaternion);
-      track.object.scale.copy(track.currentScale);
-      restoreMorphTargetInfluences(track);
+      if (track.active) {
+        track.object.position.copy(track.currentPosition);
+        track.object.quaternion.copy(track.currentQuaternion);
+        track.object.scale.copy(track.currentScale);
+        restoreMorphTargetInfluences(track);
+      }
+      // Drawing recomputed these from the drawn pose, still and moving
+      // objects alike (a still child of a moving joint has a moved world).
+      if (this.fixedMatricesPending) reinstateFixedMatrices(track);
     }
     this.presentationApplied = false;
+  }
+
+  /**
+   * Call before a fixed step. Puts back the transforms and world matrices of
+   * the last capture whatever was drawn since, including frames drawn without
+   * interpolation (a pause screen, a presentation-only frame). Once a step has
+   * started, its own writes stand: a later `restore()` leaves matrices alone.
+   */
+  reinstate(): void {
+    this.restore();
+    if (!this.ready || !this.fixedMatricesPending) return;
+    for (const track of this.tracks.values()) reinstateFixedMatrices(track);
+    this.fixedMatricesPending = false;
   }
 
   /** Advance fixed-step history from the transforms simulation just authored. */
@@ -168,6 +222,10 @@ export class RenderInterpolator {
           currentMorphTargetInfluences: null,
           visible: object.visible,
           active: false,
+          fixedMatrix: new THREE.Matrix4(),
+          fixedMatrixWorld: new THREE.Matrix4(),
+          fixedMatrixWorldNeedsUpdate: false,
+          fixedBindMatrixInverse: null,
         };
         snapMorphTargetInfluences(track, object);
         this.tracks.set(object, track);
@@ -244,6 +302,8 @@ export class RenderInterpolator {
     for (const object of this.tracks.keys()) {
       if (!this.seen.has(object)) this.tracks.delete(object);
     }
+    for (const track of this.tracks.values()) holdFixedMatrices(track);
+    this.fixedMatricesPending = true;
     this.held.clear();
     this.snapPending = false;
     this.ready = true;

@@ -66,6 +66,14 @@ export class CharacterInteractionBounds {
   private supportHint: THREE.Mesh | null = null;
   private readonly measuredSupportMeshes: THREE.Mesh[] = [];
   private measuredSupportRoot: THREE.Object3D | null = null;
+
+  /** Forget what the last queries found (the first mesh tried, the last
+   * measured mesh list): a fresh run measures as if nothing came before. */
+  forgetQueries(): void {
+    this.supportHint = null;
+    this.measuredSupportRoot = null;
+    this.measuredSupportMeshes.length = 0;
+  }
   private readonly directions = Array.from({length:128},(_,i)=>{
     const y=1-2*(i+.5)/128,r=Math.sqrt(1-y*y),a=i*2.399963229728653;
     return [Math.cos(a)*r,y,Math.sin(a)*r];

@@ -444,6 +444,7 @@ export class ParkRiderPose {
       mid:joint('elbow'+side),
       end:joint('wrist'+side),
     }));
+    player.onPresentationRestart(()=>this.restartForTake());
   }
 
   /** True while park footwork owns rest, step-on push, or its release back to ride. */
@@ -463,6 +464,15 @@ export class ParkRiderPose {
     this.standSnapshot=null;this.lastStopWeight=0;this.lastStopClip=null;
     this.wallPlantWeight=0;this.wallPlantTime=0;this.wallPlantPushOut=0;
     this.cancelStandDismount();
+  }
+
+  /** Where a take starts (Player.onPresentationRestart) the ride poses measured
+   * off the drawn rider are measured again, as at the first run. */
+  private restartForTake():void {
+    this.reset();
+    this.front='Left';this.rideRefByFront={};
+    this.wallPlantFront='Left';
+    this.wallPlantNormal.set(0,0,1);this.wallPlantExit.set(0,0,1);this.wallPlantSpot.set(0,0,0);
   }
 
   get brakeScraping():boolean {

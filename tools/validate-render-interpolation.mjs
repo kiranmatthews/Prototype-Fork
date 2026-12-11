@@ -175,6 +175,94 @@ try {
   history.snap();
   near(root.position.x, 120, 1e-6, "idle snap overwrote a legitimate mutation");
 
+  // Drawing recomputes every world matrix in the scene from the drawn pose,
+  // and an attached skin's bind inverse with it. Simulation reads some of them
+  // without recomputing them first (a joint's parent, a skin's bind inverse),
+  // so after drawing they must be exactly as the last step left them: a still
+  // joint under a moving one included, and even where the step left them
+  // behind its own last local write.
+  {
+    const scene = new THREE.Scene();
+    const body = new THREE.Group();
+    const hips = new THREE.Bone();
+    const shin = new THREE.Bone();
+    const skin = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    scene.add(body);
+    body.add(hips, skin);
+    hips.add(shin);
+    shin.position.y = -1;
+    const parts = [body, hips, shin, skin];
+    const matrices = new RenderInterpolator();
+    const left = () => parts.map((part) => [
+      ...part.matrix.elements, ...part.matrixWorld.elements,
+      ...(part.isSkinnedMesh ? part.bindMatrixInverse.elements : []),
+    ]);
+    const asLeft = (expected, label) => assert.deepStrictEqual(left(), expected, label);
+    scene.updateMatrixWorld(true);
+    matrices.capture(parts);
+    // One step: the body travels and the hips turn; the shin stays still in
+    // its parent. The step updates world matrices, then writes one more local.
+    body.position.set(2, 0, -1);
+    hips.rotation.z = 0.5;
+    body.updateMatrixWorld(true);
+    shin.position.y = -1.25;
+    matrices.capture(parts);
+    const stepped = left();
+
+    matrices.apply(0.5);
+    scene.updateMatrixWorld(); // what the renderer does with the drawn pose
+    assert.notDeepStrictEqual(left(), stepped, "drawing must move world matrices for this check to mean anything");
+    matrices.restore();
+    asLeft(stepped, "drawing left world matrices or a bind inverse behind");
+    near(shin.position.y, -1.25, 0, "restore kept the step's own local write");
+
+    // A frame with no step draws the same history again.
+    matrices.apply(0.25);
+    scene.updateMatrixWorld();
+    matrices.restore();
+    asLeft(stepped, "a second draw between steps left matrices behind");
+
+    // A frame drawn without interpolation (a pause screen) still recomputes
+    // everything from the pose; reinstate() before the next step undoes it.
+    scene.updateMatrixWorld();
+    assert.notDeepStrictEqual(left(), stepped, "an uninterpolated draw must recompute the stale shin");
+    matrices.reinstate();
+    asLeft(stepped, "reinstate() did not put back the last step's matrices");
+
+    // Once a step is running its own writes stand: neither a restore() nor a
+    // second reinstate() inside it reaches back to the captured matrices.
+    body.updateMatrixWorld(true);
+    shin.position.y = -1.5;
+    const ownWrite = left();
+    matrices.restore();
+    matrices.reinstate();
+    asLeft(ownWrite, "a restore inside a step undid the step's own matrix writes");
+    matrices.capture(parts);
+    matrices.apply(0.5);
+    scene.updateMatrixWorld();
+    matrices.restore();
+    asLeft(ownWrite, "the next capture did not take the step's matrices");
+
+    // A periodic rebase inside a step is a simulation write too: nothing drawn
+    // after it may bring back the matrices from before it.
+    matrices.reinstate(); // the next step begins
+    matrices.translateWorldY(10);
+    body.updateMatrixWorld(true);
+    matrices.restore(); // a stray restore inside the step
+    near(body.matrixWorld.elements[13], 10, 1e-12, "a restore inside a step undid a rebase");
+    matrices.capture(parts);
+    const rebased = left();
+    matrices.apply(0.5);
+    scene.updateMatrixWorld();
+    matrices.restore();
+    asLeft(rebased, "drawing after a rebase left matrices behind");
+    matrices.translateWorldY(10); // outside a step, with matrices captured
+    matrices.apply(0.5);
+    scene.updateMatrixWorld();
+    matrices.restore();
+    near(body.matrixWorld.elements[13], 20, 1e-12, "a restore after a rebase put back pre-rebase matrices");
+  }
+
   // Accumulator oracle: zero/one/multiple-step RAFs and long-run 120 Hz drift.
   const fixed = 1 / 60;
   let accumulator = 0;
@@ -203,7 +291,7 @@ try {
   near(accumulator, 0, 1e-9, "120 Hz accumulator drift");
 
   console.log(
-    "Validated render interpolation: hierarchy, morph targets, catch-up, slerp, restore, visibility, held rewrites, teleports and accumulator cadence.",
+    "Validated render interpolation: hierarchy, morph targets, catch-up, slerp, restore, world matrices after drawing, visibility, held rewrites, teleports and accumulator cadence.",
   );
 } finally {
   await server.close();

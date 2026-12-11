@@ -277,6 +277,7 @@ import {
 } from './character/proceduralFootwear';
 
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
+import { FieldSnapshot } from './fieldSnapshot';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -1209,6 +1210,76 @@ const LEAN_Q = new THREE.Quaternion();
 const _renderDelta = new THREE.Vector3(); // post-step root correction
 
 const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
+
+/** A node's local transform and morph weights as the rider was built (see Player.resetPresentationForTake). */
+interface TakeStartPose {
+  readonly position: THREE.Vector3;
+  readonly quaternion: THREE.Quaternion;
+  readonly scale: THREE.Vector3;
+  readonly morphs: readonly number[] | null;
+}
+
+/**
+ * The rider's fields that a take starts with as they were declared (see Player.resetPresentationForTake):
+ * his pose's filters, clocks, latches and variant counters, what was measured on the drawn pose, and the last
+ * step's measurements. Respawn and settle set his gameplay state; nothing here is theirs. A missing name throws
+ * when the rider is built.
+ */
+const TAKE_START_FIELDS: readonly string[] = [
+  // grab
+  'grabKind', 'grabTrickName', 'grabPose', 'grabPitch', 'grabRoll', 'armRPose', 'armLPose',
+  // the spin a wipeout takes from the drawn deck and torso (deckSpin and deckAngleValid are settle's)
+  'lastDeckAngle', 'lastMountedTorso', 'mountedTorsoSpin',
+  // standing idle
+  'idleStance', 'idleStanceValid', 'idleStanceT', 'idleStanceNext', 'idleAmp', 'idlePresentationOffset',
+  // slam and slide soles
+  'pancakeSoleMarks', 'pancakeSolesPlanted', 'pancakeSolesMeasured', 'slamDropT', 'slamFlatDuration', 'slamHangDuration',
+  'slideClipT', 'slideRiseT', 'slideJumpFallT', 'slideJumpLandT', 'slideJumpLanded', 'slideSeatLift', 'slideSoleMarks',
+  'slideStepFrom', 'slideStepTo', 'slideSoleHold', 'slideSolePhase', 'slideExitT', 'slideLegTurns', 'slideLegPosed',
+  'slideLegsHeld', 'slideLegsFreeT', 'slideTravel', 'slideTravelFrom', 'slideSolesMeasured',
+  // keyed clips that stand on held soles
+  'keyedHoldKind', 'keyedHoldTime', 'keyedEntering', 'keyedStanding', 'keyedSeatFrom', 'keyedSeatCarry', 'keyedSoleMarks',
+  'keyedSoleHold', 'keyedLegTurns', 'keyedLegsHeld', 'keyedLegsFreeT', 'keyedSeatHold', 'keyedSkidTake', 'keyedSkidWay',
+  'keyedSkidWayWorld', 'keyedSkidUnit', 'keyedSkidSeconds', 'keyedSkidSeatT', 'keyedSkidDusty', 'keyedSoleFit',
+  'keyedSoleFitWas', 'keyedSeatHeld',
+  // on-foot seating (the serials start over with the animation runtime's: CharacterAnimationRuntime.restartForTake)
+  'lowPoseCarry', 'lowPoseCarrySerial', 'lowPoseGathering', 'footSeatDrop', 'footSeatSerial', 'footSeatFrom',
+  'footSeatStanding', 'footSeatSlack', 'footSeatApplied', 'footSeatSeconds',
+  // crouch and crawl
+  'lowSoleHold', 'lowStance', 'lowStanceValid', 'lowSoleQuick', 'lowSoleGuard', 'lowHandGuard', 'lowHandLift', 'lowRiseT',
+  'lowCrouchT', 'lowBends', 'lowBendValid', 'lowBendSpin', 'lowBendLate', 'lowFeetCarry', 'lowFeetSerial', 'lowFeetBusy',
+  'lowFeetLeft', 'lowKneeLift', 'lowGathered', 'lowFeetSeen', 'lowFeetSeenLeft', 'lowFeetSeenCoast', 'lowFeetRate',
+  'lowFeetShownValid', 'lowFeetFrom', 'lowFeetShown', 'lowLegTurns', 'lowArmTurns', 'lowLegsHeld', 'lowArmsHeld',
+  'lowLegsFreeT', 'lowLegsFreeFor', 'lowArmsFreeT', 'lowHint', 'authoredLowPoseOuterOwnershipLatched',
+  // eased poses and pose clocks
+  'hangPose', 'dropPose', 'skatePose', 'sidePose', 'slidePose', 'crawlPose', 'chargePose', 'jumpPose', 'starTimer',
+  'starPose', 'lean', 'walkPhase', 'walkAmp', 'runStepSign', 'iceGaitPose', 'stickyLagDrawn', 'stickyPitch', 'stickyTorso',
+  'manualPitch', 'teeterPhase', 'teeterPose', 'grindPoseX', 'grindPoseZ', 'grindYawPose', 'grindCrossPose', 'grindArmPose',
+  'tightropePose', 'tightropePhase', 'rollPalmPlanted', 'rollFootPlanted', 'softSkateImpactSide',
+  // how the drawn root lies on the ground
+  'lieTarget', 'lieTargetNormal', 'lieEase', 'lieEngineNormal', 'lieUp', 'lieWeight', 'lieSurface', 'rootSurfaceAlignment',
+  'cameraLieNormal', 'cameraLiePose',
+  // spine transfers and vert airs (each counts its variants)
+  'spinePoseElapsed', 'spinePoseDuration', 'spinePoseFlight', 'spinePoseFrom', 'spinePoseAxis', 'spinePoseTurn',
+  'spinePoseVariant', 'spinePoseGrab', 'spineGrabShown', 'spinePoseFlips', 'spineFlipAngle', 'spineFlipChances',
+  'vertAirVariant', 'vertAirOwned',
+  // a wall plant as drawn, and the face the last one was on (the pose leans off it)
+  'wallPlantNormal', 'wallPlantSpot', 'wallPlantIncoming', 'wallPlantLeanNormal', 'wallPlantDeckLine',
+  'wallPlantPerchSeat', 'wallPlantPerchKnees', 'wallPlantPerchTurn', 'wallPlantHighLegL', 'wallPlantFreeArmL',
+  'wallPlantLeapW', 'wallPlantSoleError', 'wallPlantPalmError', 'wallPlantDrawNormal', 'wallPlantDrawSide',
+  'wallPlantBase', 'wallPlantSeatBase',
+  // stepping off the deck
+  'stepOffNodes', 'stepOffAge',
+  // measured on the drawn pose
+  'drawnHips', 'drawnDeckAt', 'drawnDeckQ', 'drawnPelvisY', 'drawnPelvisRate', 'drawnPalmLeft', 'drawnPalmRight',
+  'drawnPalmsAt', 'drawnPelvisX', 'drawnPelvisZ', 'soleL', 'soleR', 'measuredInteractionVersion', 'interactionAt',
+  'interactionShift', 'bailStandingLengths', 'bailStandingLengthsReady',
+  // the last step's measurements and the stick's history
+  'lastVelX', 'lastVelZ', 'lastPlanar', 'launchVy', 'pfPrevVVel', 'flickUpT', 'flickDownT', 'railCand',
+  'railCandidateDist', 'lastJumpType',
+  // the foot-jump study's readings
+  'footStudyFrame', 'footStudyCharge', 'footStudyImpact', 'footStudyLaunchY', 'footStudyApexY', 'footStudyFlipDuration',
+];
 
 export class Player {
   /** Local comparison opt-in. A selection takes effect at the next foot launch. */
@@ -3052,6 +3123,8 @@ export class Player {
 
   constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null,
     private stormFaceDesign: StormHeadDesign = 'original') {
+    // (first, while every field still holds what it was declared with)
+    this.takeStartFields = new FieldSnapshot(this, TAKE_START_FIELDS);
     this.group = new THREE.Group();
     this.bodyGroup = this.buildVisual();
     CHARACTER_HEAD_STYLE_PLAYERS.add(this);
@@ -3070,6 +3143,7 @@ export class Player {
     this.group.rotation.y = Math.PI; // model nose points down the course (-Z)
     scene.add(this.group);
     this.rebuildHumanoidSkeleton();
+    this.recordTakeStartPose(this.bodyGroup);
     this.playerAnimationBridge = new PlayerAnimationBridge(this.group, this.bodyGroup);
     this.characterProportionLayer = new CharacterProportionLayer(this.bodyGroup);
     this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
@@ -4379,6 +4453,9 @@ export class Player {
     try {
       pendingPair = await loadRiggedCartoonHandPair();
       if (this.detachedDisposed) return;
+      // (as loaded: they arrive whenever loading ends, after however many steps have posed him)
+      this.recordTakeStartPose(pendingPair.left.root);
+      this.recordTakeStartPose(pendingPair.right.root);
       attachAndSyncRiggedCartoonHandPair(pendingPair, left, right);
       this.bodyGroup.updateMatrixWorld(true);
       this.riggedCartoonHands = pendingPair;
@@ -4668,6 +4745,18 @@ export class Player {
         this.authoredLowPoseOuterOwnership = null;
       }
     };
+  }
+
+  private readonly presentationRestartListeners = new Set<() => void>();
+  /**
+   * Presentations kept outside the rider (the animation document's runtime, the
+   * skate motion, the stood board's footwork) start over with him wherever a
+   * take starts: see resetPresentationForTake. The disposer removes only this
+   * listener.
+   */
+  onPresentationRestart(listener: () => void): () => void {
+    this.presentationRestartListeners.add(listener);
+    return () => { this.presentationRestartListeners.delete(listener); };
   }
 
   /**
@@ -4988,6 +5077,20 @@ export class Player {
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
     this.renderPosition.copy(this.pos);
+  }
+
+  /**
+   * Call before each fixed step of the frame loop. Every draw recomputes the
+   * rider's world matrices from the pose it draws, including draws that never
+   * interpolate (a pause screen, a presentation-only frame). The step reads
+   * some of them before recomputing them (a joint's parent, a skin's bind
+   * inverse; a wipeout's rag doll and its ground contacts start from them),
+   * so it must find them as the previous step left them, however the take is
+   * drawn. Without this, a replay drawn at another frame rate leaves its take
+   * on the step after a wipeout's body first touches the ground.
+   */
+  beginFixedStep(): void {
+    this.renderInterpolator.reinstate();
   }
 
   get characterRenderBatchDiagnostics() {
@@ -5336,6 +5439,69 @@ export class Player {
   /** Discontinuities reset presentation clocks without changing their owner. */
   animationResetVersion = 0;
 
+  /** Each node of the rider as it stood when he was built, before any pose was drawn on him. */
+  private readonly takeStartPose = new Map<THREE.Object3D, TakeStartPose>();
+  /** TAKE_START_FIELDS as they were declared. */
+  private readonly takeStartFields: FieldSnapshot;
+
+  private recordTakeStartPose(root: THREE.Object3D): void {
+    root.traverse((node) => {
+      if (this.takeStartPose.has(node)) return;
+      const influences = (node as THREE.Mesh).morphTargetInfluences;
+      this.takeStartPose.set(node, {
+        position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone(),
+        morphs: influences ? influences.slice() : null,
+      });
+    });
+  }
+
+  /**
+   * A take (F8) runs from a level load, and its replay starts from one, so neither may start from
+   * what the rider was drawn doing before the load. Gameplay reads the drawn pose: a wipeout's rag
+   * doll starts from it, with the spin measured on it, and his skin's clearance is measured on it.
+   * A pose, a pose filter, a clip's clock or a measurement left over from before made a replay part
+   * from its take at the first grounded step of a wipeout. Take off every layer drawn over the legacy
+   * pose, start the presentations kept outside him over (onPresentationRestart), stand each node
+   * where it stood when he was built and put TAKE_START_FIELDS back as they were declared. Called
+   * from a hard respawn, after settle has set his gameplay state, and by a race's restart before
+   * it places him on the grid.
+   */
+  resetPresentationForTake(): void {
+    this.restoreRenderPose();
+    this.playerAnimationBridge.prepareLegacyPose();
+    for (const restart of this.presentationRestartListeners) restart();
+    this.articulated?.restore();
+    this.articulated = null;
+    this.bailPoseCarry.restore();
+    this.bailPoseCarry.reset();
+    this.clearCharacterAppearance();
+    this.bodyGroup.traverse((node) => {
+      const pose = this.takeStartPose.get(node);
+      if (!pose) return;
+      node.position.copy(pose.position);
+      node.quaternion.copy(pose.quaternion);
+      node.scale.copy(pose.scale);
+      const influences = (node as THREE.Mesh).morphTargetInfluences;
+      if (influences && pose.morphs?.length === influences.length)
+        for (let i = 0; i < influences.length; i++) influences[i] = pose.morphs[i];
+    });
+    // (facing the way settle turned him; his root as syncVisual stands it with nothing leaning it)
+    this.bodyGroup.rotation.set(0, this.visualYaw, 0);
+    this.group.position.copy(this.pos);
+    this.group.rotation.set(0, Math.PI, 0);
+    this.group.updateMatrixWorld(true);
+    this.takeStartFields.restore();
+    this.skateAnimation = null;
+    this.tail?.reset();
+    this.ropeBody.reset();
+    this.drawnPose.clear();
+    this.interactionMeasure.forgetQueries();
+    this.handMeasure.forgetQueries();
+    this.footMeasure.forgetQueries();
+    this.syncCharacterAppearance();
+    this.resetRenderInterpolation();
+  }
+
   // Soft respawn (death) returns to the last checkpoint; hard (R / new run)
   // returns to the start and relights checkpoints.
   respawn(
@@ -5424,6 +5590,7 @@ export class Player {
     // (a park's start faces the way its zone turns him, and so does a return to it)
     if (level.parkCamera) this.recoveryHeading.set(-Math.sin(this.visualYaw),0,-Math.cos(this.visualYaw));
     this.recoveryCandidateHeading.copy(this.recoveryHeading);this.recoverySampleTime=0;
+    if (hard) this.resetPresentationForTake();
     this.onRespawn();
   }
 

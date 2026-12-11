@@ -210,6 +210,7 @@ export class PlayableSkateMotion {
   private iceFootError = 0;
   private standDismountActive = false;
   private stop: (() => void) | null = null;
+  private stopRestart: (() => void) | null = null;
   /** Park-specific contacts run on the final posed rig, before interpolation captures it. */
   groundPose?: (dt:number, riding:boolean, phase:Phase) => void;
   /** Optional park-specific signed carve lean (-1..1, + = left turn, - = right turn)
@@ -272,6 +273,7 @@ export class PlayableSkateMotion {
     if (active === Boolean(this.stop)) return;
     if (!active) {
       this.stop?.(); this.stop=null; this.reset();
+      this.stopRestart?.(); this.stopRestart=null;
       // The bridge restore boundary also contains the foot animation document.
       // Resolve that still-running document at dt=0 for a paused A/B switch.
       if(this.p.rawInput)this.p.syncVisual(this.p.rawInput,0);
@@ -279,6 +281,8 @@ export class PlayableSkateMotion {
     }
     this.reset();
     this.resetVersion=this.p.animationResetVersion;
+    // Where a take starts its clocks start over too, so a replay draws what its take drew (Player.onPresentationRestart).
+    this.stopRestart=this.p.onPresentationRestart(()=>this.restartForTake());
     this.wasMounted=Boolean(this.p.freeSkate||!this.p.grounded&&this.p.airFromSkate);
     this.wasGrounded=this.p.grounded;
     // Joining D while already on ice should preserve the current native pose.
@@ -468,6 +472,12 @@ export class PlayableSkateMotion {
   }
 
   dispose(): void {this.setActive(false);}
+  private restartForTake(): void {
+    this.reset(true);
+    this.previousDt=this.transitionDt=1/60;
+    this.handoverAge=0;this.handoverSeconds=.08;
+    this.pushFast=false;
+  }
   reset(rewindClocks = false): void {
     if (rewindClocks) this.idleClock = this.life.clock = 0;
     this.boardScribble.reset();

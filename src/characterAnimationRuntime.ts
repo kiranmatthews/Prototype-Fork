@@ -324,6 +324,7 @@ export class CharacterAnimationRuntime {
   private removeOverlay: (() => void) | null = null;
   private removeClipSource: (() => void) | null = null;
   private removeLowPoseOuterOwnership: (() => void) | null = null;
+  private removePresentationRestart: (() => void) | null = null;
   private runtimeEnabled: boolean;
   private runtimeSpeed: number;
   private manualClipId: ClipId | null;
@@ -438,6 +439,7 @@ export class CharacterAnimationRuntime {
     this.removeOverlay = player.setAuthoredPoseOverlay((context) => {
       this.applyFrame(context.deltaSeconds, context.applyDeformations);
     });
+    this.removePresentationRestart = player.onPresentationRestart(() => this.restartForTake());
   }
 
   get document(): AnimationSuiteDocument {
@@ -543,8 +545,39 @@ export class CharacterAnimationRuntime {
     this.removeClipSource = null;
     this.removeLowPoseOuterOwnership?.();
     this.removeLowPoseOuterOwnership = null;
+    this.removePresentationRestart?.();
+    this.removePresentationRestart = null;
     this.cancelTransient();
     this.clearPlayback();
+  }
+
+  /**
+   * Where a take starts (Player.onPresentationRestart), every clip clock,
+   * carried pose and remembered input starts over, as when the runtime was
+   * made: a replay starts from that same point, whatever was played before
+   * either run.
+   */
+  private restartForTake(): void {
+    if (this.disposed) return;
+    this.cancelTransient();
+    this.lowCarrySerial = 0; // (the rider's seat counts these cuts from 0 again too)
+    this.clearPlayback();
+    const intent = this.player.animationIntent;
+    this.previousPresentation = intent.presentation ?? 'gameplay';
+    this.previousGrounded = intent.motion.grounded;
+    this.previousHint = intent.clipId;
+    this.previousLaunchId = -1;
+    this.previousMoveIntent = this.previousFootSpeed = 0;
+    this.runStopStartSpeed = 1;
+    this.runStopSettleElapsed = 0;
+    this.skidSeconds = 0; this.skidCatchSeconds = -1; this.skidSpeed = 0; this.skidSlowing = 0;
+    this.chargeHeldSeconds = 0;
+    this.keyedEntry = this.leaping = false;
+    this.crawlRiseSeconds = 0;
+    this.inertiaExit = null;
+    this.inertiaTime = 0;
+    this.lastFrameSeconds = 0;
+    this.upperArmRestWeight = this.switchOutgoingUpperArmRestWeight = 1;
   }
 
   private applyFrame(

@@ -28,6 +28,17 @@
 // camDir to that same 1e-4 rad grid before the sim ever sees it: recorded and
 // consumed are then the same value by construction. Files without `cy` are
 // older takes and simply keep using the live camera.
+//
+// The rider's drawn pose is not only presentation either: a wipeout's rag doll
+// starts from it and his skin's clearance is measured on it, so playback must
+// draw him exactly as the live run did. Two things used to differ. Whatever
+// was played before the load left its pose, pose filters and clip clocks on
+// him; Player.resetPresentationForTake starts all of them over wherever a take
+// starts. And the course reveal poses him on the display's frames between the
+// load and the first step; the take keeps the seconds of each of those passes
+// since his presentation last started over (`startPoses`), and playback poses
+// him the same just before its first step. Files without `startPoses` are
+// older takes and start from the load as before.
 
 import { LEGACY_DRIVE_DEFAULTS, migrateParkDrive, sharedDriveKey } from './legacyParkTuning';
 import { TUNING, PARK_CAMERA_DEFAULTS } from './tuning';
@@ -110,9 +121,13 @@ export interface ReplayFile {
   boardRulesPolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
+  /** Seconds of each pass that posed the rider between the load and the first step (the course reveal and
+   * its warm-up draw him idling): playback poses him the same before its first step. Absent in older takes. */
+  startPoses?: number[];
 }
 
 const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz, then the take stops honestly
+const MAX_START_POSES = 4096; // a reveal is about half a second; any display rate fits
 const MAX_BUTTON_MASK = (1 << CHANNELS.length) - 1;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -168,6 +183,14 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   )
     return false;
 
+  if (
+    value.startPoses !== undefined &&
+    (!Array.isArray(value.startPoses) ||
+      value.startPoses.length > MAX_START_POSES ||
+      !value.startPoses.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1))
+  )
+    return false;
+
   if(value.raceSeeds!==undefined){
     if(!Array.isArray(value.raceSeeds)||value.raceSeeds.length>frames)return false;
     let last=-1;
@@ -215,6 +238,7 @@ export class Recorder {
   private tuningChanges: Array<[number, string, number]> = [];
   private truncated = false;
   private raceSeeds:Array<[number,number]>=[];
+  private startPoses: number[] = [];
   private endlessDeaths = false;
 
   start(level: string, endlessDeaths = false): void {
@@ -226,6 +250,7 @@ export class Recorder {
     this.cy = [];
     this.tuningChanges = [];
     this.raceSeeds=[];
+    this.startPoses = [];
     this.truncated = false;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
     this.tuningPrev = { ...this.tuning0 };
@@ -259,6 +284,19 @@ export class Recorder {
     return this.b.length;
   }
 
+  // Call with the seconds of each pass that poses the rider on a frame that
+  // steps nothing. Those before the first step are where the take starts.
+  notePose(seconds: number): void {
+    if (this.b.length === 0 && this.startPoses.length < MAX_START_POSES)
+      this.startPoses.push(Math.min(1, Math.max(0, seconds)));
+  }
+
+  // Call when the rider's presentation starts over (Player.onPresentationRestart):
+  // a race placing him on its grid during the reveal undoes the passes before it.
+  forgetStartPoses(): void {
+    if (this.b.length === 0) this.startPoses = [];
+  }
+
   export(): ReplayFile {
     return {
       v: 2,
@@ -280,6 +318,7 @@ export class Recorder {
       spinGlidePolicy: 1,
       boardRulesPolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
+      startPoses: this.startPoses.slice(),
     };
   }
 }
