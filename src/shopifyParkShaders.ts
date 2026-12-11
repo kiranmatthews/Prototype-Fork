@@ -49,9 +49,101 @@ attribute vec3 _palm_origin;
 attribute float _decal_mask;
 attribute vec3 color;
 varying float vMask;
+#elif defined(PARK_CLOTH)
+// A point of a cloth: where on its sheet (metres along its top edge, and up it, which is negative), how far it hangs
+// (a sail's), and which cloth; the cloths' rows are a table (shopifyParkCloth.ts).
+attribute vec4 _cloth;
+uniform sampler2D uCloths;
+varying vec2 vClothAt;
+flat varying vec4 vClothFg;
+flat varying vec4 vClothBg;
+#elif defined(PARK_LEAF)
+// A leaf's corner: its colour, its kind, how far up the leaf, and which leaf; and how far its tip may flutter.
+attribute vec4 _leaf;
+attribute float _leaf_sway;
+uniform vec3 uLeafColours[4];
+flat varying float vLeafKind;
 #else
 attribute vec3 _uber_color;
 attribute vec4 _uber_emissive;
+#endif
+
+#if defined(PARK_CLOTH) || defined(PARK_LEAF)
+const float PK_TAU = 6.2831853;
+// The archive's wind (its World chunk, _u): a breeze from the park's north (+z) of 1.25 strength, gusting every five
+// seconds as it runs down the park, veering by up to fourteen degrees. Its strength (x) and heading (y) at a point.
+vec2 pkWind(vec2 at) {
+  float a = -at.y * .2, mu = PK_TAU / 5.;
+  float o0 = mod(uTime * mu, PK_TAU) - a * mu, o1 = mod(uTime * mu * .405, PK_TAU) - a * mu * .405;
+  float o2 = mod(uTime * 5.3, PK_TAU) - a * 5.3, o3 = mod(uTime * 8.9, PK_TAU) - a * 8.9;
+  float o4 = mod(uTime * .27, PK_TAU) - a * .27, o5 = mod(uTime * .71, PK_TAU) - a * .71;
+  float l = pow(sin(o0) * .5 + .5, 1.7) * (sin(o1 + 1.7) * .3 + .7);
+  float u = (sin(o2 + at.x * .9) + sin(o3 + at.y * 1.3)) * .5;
+  float w = clamp(1.25 * (l * .85 - .22 + u * .07 + .5), 0., 2.2);
+  float p = sin(o4 + .4 - .8 * .27) * .62 + sin(o5 + 2.1 - .8 * .71) * .38;
+  return vec2(w, radians(14.) * p + (l - .3) * .12);
+}
+float pkNoise1(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+#endif
+
+#ifdef PARK_CLOTH
+vec3 pkTurn3(vec4 q, vec3 v) { vec3 t = cross(q.xyz, v) * 2.; return v + t * q.w + cross(q.xyz, t); }
+// The archive's cloth in the wind (X6e, Y6e): a banner hangs from its top edge, sags between its ends, bellies out
+// with the wind across it and ripples in waves that run along it; a sail is held at its corners and only ripples.
+vec3 pkCloth(out vec3 facing) {
+  int row = int(_cloth.w + .5);
+  vec4 d0 = texelFetch(uCloths, ivec2(0, row), 0), turn = texelFetch(uCloths, ivec2(1, row), 0);
+  vec4 d2 = texelFetch(uCloths, ivec2(2, row), 0), d3 = texelFetch(uCloths, ivec2(3, row), 0);
+  vec4 d4 = texelFetch(uCloths, ivec2(4, row), 0), d5 = texelFetch(uCloths, ivec2(5, row), 0);
+  vec3 origin = d0.xyz;
+  float width = d2.x, height = abs(d2.y), sag = d2.z, seed = d2.w;
+  bool sail = d2.y < 0.;
+  float t = d3.x * .75;
+  float first = fract(uTime * t * 1.45), second = fract(uTime * t * 2.35);
+  float swell = fract(uTime * t * 1.3 / PK_TAU), breath = fract(uTime * t * 2.1 / PK_TAU);
+  float r = _cloth.x, i = _cloth.y, s = r / width, c = -i / height, l = min(width, height);
+  vec3 u = origin + pkTurn3(turn, vec3(r, i, 0.));
+  vec3 along = pkTurn3(turn, vec3(1., 0., 0.));
+  vec2 yaw = dot(along.xz, along.xz) > 1e-10 ? normalize(vec2(along.x, -along.z)) : vec2(1., 0.);
+  vec2 wind = pkWind(sail ? u.xz : vec2(origin.x + r * yaw.x, origin.z - r * yaw.y));
+  float p = wind.x, m = wind.y;
+  float lx = sin(m) * yaw.x + cos(m) * yaw.y, lz = sin(m) * yaw.y - cos(m) * yaw.x;
+  vec3 flow = pkTurn3(vec4(-turn.xyz, turn.w), vec3(sin(m), 0., -cos(m)));
+  float v = sail ? flow.x * r + flow.y * i : clamp(lx * 3., -1., 1.) * r;
+  float gust = (pow(clamp(p / .9, 0., 1.), 1.2) * .8 + .2) * 1.5;
+  float a1 = (v / d3.w - first) * PK_TAU + seed + c * 1.6, a2 = (v / (d3.w * .53) - second) * PK_TAU + seed * 1.7 - c * 2.3;
+  float wave = sin(a1) * .8 * (sin(swell * PK_TAU + seed * 2.7 + s * 2.2) * .2 + .8) + sin(a2) * .45;
+  facing = pkTurn3(turn, vec3(0., 0., 1.));
+  vClothAt = vec2(r * d4.w, -i * d5.w);
+  vClothFg = vec4(d4.rgb, sail ? 1. : 0.);
+  vClothBg = vec4(d5.rgb, d0.w);
+  if (sail) {
+    float n = _cloth.z, k = clamp(n / max(sag, 1e-4), 0., 1.);
+    return u + facing * (k * (2. - k) * d3.z * l * gust * wave) - vec3(0., n, 0.);
+  }
+  float o = clamp(1. - (1. - max(sin(s * PI), 0.)) * (1. - max(sin(c * PI), 0.)), 0., 1.) * mix(.55, 1., smoothstep(0., .3, min(c, 1. - c)));
+  float belly = lz * p * (sin(breath * PK_TAU + seed) * .15 + .85);
+  float out_ = o * d3.y * l * belly + o * d3.z * l * gust * wave;
+  float down = i - sag * (1. - clamp(p, 0., 1.) * .55) * 4. * max(s * (1. - s), 0.);
+  return origin + pkTurn3(turn, vec3(r, down, out_));
+}
+#endif
+
+#ifdef PARK_LEAF
+// The archive's ivy in the wind (its att/ttt/p9): each leaf flutters on its own beats, out of the wall and across the
+// wind, as far as its tip may and as hard as the wind blows where it grows.
+float pkFlutter(float leaf, float k, vec2 f) {
+  float r = leaf * 6. + k * 2.;
+  float i = floor(pkNoise1(r) * f.y + f.x) / 16.;
+  return sin((mod(uTime * 1.6, 16.) * i + pkNoise1(r + 1.)) * PK_TAU);
+}
+vec3 pkLeafSway(vec3 at, vec3 n) {
+  vec2 wind = pkWind(at.xz);
+  float s = clamp((wind.x + .3125) / (1.5 + .3125), 0., 1.);
+  float f = pkFlutter(_leaf.w, 0., vec2(12., 9.)) * .65 + pkFlutter(_leaf.w, 1., vec2(26., 9.)) * .35;
+  vec3 across = vec3(cos(wind.y), 0., sin(wind.y));
+  return (n * (f * .75) + across * (pkFlutter(_leaf.w, 2., vec2(14., 9.)) * .25)) * (s * _leaf_sway);
+}
 #endif
 
 #ifdef PARK_SWAY
@@ -91,6 +183,11 @@ void main() {
   #endif
   vec4 local = vec4(position, 1.);
   vec3 objectNormal = normal;
+  #if defined(PARK_CLOTH)
+  local.xyz = pkCloth(objectNormal);
+  #elif defined(PARK_LEAF)
+  local.xyz += pkLeafSway(position, normal);
+  #endif
   #ifdef USE_INSTANCING
   local = instanceMatrix * local;
   objectNormal = mat3(instanceMatrix) * objectNormal;
@@ -105,6 +202,13 @@ void main() {
   vColor = vec3(1.); vEmissive = vec3(0.); vCode = floor(_palm_sway.w * 255. + .5); vMetres = vec2(0.);
   #elif defined(PARK_DECAL)
   vColor = color; vEmissive = vec3(0.); vCode = 1000.; vMetres = vec2(0.); vMask = _decal_mask;
+  #elif defined(PARK_CLOTH)
+  vColor = vec3(1.); vEmissive = vec3(0.); vCode = 1000.; vMetres = vec2(0.);
+  #elif defined(PARK_LEAF)
+  // (the archive's four leaf greens, each kind of leaf a shade off its own)
+  int tone = int(clamp(_leaf.x, 0., 3.) + .5);
+  vColor = uLeafColours[tone] + (pkNoise1(_leaf.y + float(tone) * 17.) * .12 - .06);
+  vEmissive = vec3(0.); vCode = 1000.; vMetres = vec2(0.); vLeafKind = _leaf.y;
   #else
   vColor = _uber_color; vCode = floor(_uber_emissive.w + .5); vMetres = _uber_emissive.xy;
   vEmissive = vCode < 999.5 ? vec3(0.) : _uber_emissive.xyz;
@@ -150,7 +254,6 @@ varying float vMask;
 #endif
 #ifdef PARK_SCREEN
 uniform vec3 uScreenA;
-uniform vec3 uScreenB;
 #endif
 varying vec3 vPark;
 varying vec3 vNormalV;
@@ -407,7 +510,8 @@ vec3 pkMetal(vec3 e, float plain, vec3 normalView, vec3 at) {
 varying vec3 vLocal;
 #endif
 #if defined(PARK_GLOBE) || defined(PARK_SCREEN)
-// A sheet of the archive's words, white on black, a row each: SHOPIFY, BFCM, and a ticker's line of both.
+// A sheet of the archive's words, white on black, a row each from the bottom: its globe's SHOPIFY and BFCM, a row left
+// empty, and its ring's slogan, the slogan's dot green.
 uniform sampler2D uWords;
 #endif
 #ifdef PARK_FALL
@@ -449,10 +553,107 @@ uniform vec3 uGlobeCoast;
 uniform vec3 uGlobePaper;
 float pkLand(vec2 st, vec2 dx, vec2 dy) { return 1. - textureGrad(uLand, st, dx, dy).r; }
 #endif
+#if defined(PARK_CLOTH) || defined(PARK_SCREEN)
+// The archive's four patterns (its VirtualShadows chunk: Tx, Ex, Nx and kx), each as how much of a point is the shapes'
+// colour rather than the ground's, in its own cells, its edges as soft as the point is wide; its S-curves are a field
+// the archive keeps in a file (its "stills").
+uniform sampler2D uStills;
+float pkMod(float x, float m) { return x - floor(x / m) * m; }
+float pkCover(float d, float w) { return clamp(d / w + .5, 0., 1.); }
+float pkBrick(float col, vec2 p, float phase, float w) {
+  float shift = (pkMod(col, 2.) > .5 ? .26 : -.26) * cos(phase * 6.2831853), a = (w + 1.) * .5;
+  float o = pkMod(p.y - shift - a + 1., 2.) - 1.;
+  return min(a - abs(o), min(p.x - col, col + 1. + w - p.x));
+}
+float pkPatBricks(vec2 p, float phase, float w) {
+  float col = floor(p.x);
+  return pkCover(max(pkBrick(col, p, phase, w), max(pkBrick(col - 1., p, phase, w), pkBrick(col + 1., p, phase, w))), w);
+}
+float pkPatWavy(vec2 p, float phase, float w) {
+  const float amp = .389, h = .6605, rowOff = -.05284;
+  float period = 4. * h, a = p.y / period * 6.2831853 + phase * 6.2831853 + .126;
+  float o = p.x - sin(a) * amp, s = floor(o), slope = cos(a) * (amp * 6.2831853 / period);
+  float l = min(o - s, s + 1. - o) / sqrt(slope * slope + 1.);
+  float u = p.y - rowOff, d = floor(u / h), f = min(u - d * h, (d + 1.) * h - u);
+  float across = (pkMod(s, 2.) < .5 ? 1. : -1.) * clamp(l * 2. / w, 0., 1.);
+  float down = (pkMod(d, 2.) < .5 ? 1. : -1.) * clamp(f * 2. / w, 0., 1.);
+  return .5 - across * down * .5;
+}
+float pkPatScurve(vec2 p, float phase, float w) {
+  float field = textureLod(uStills, vec2(p.x, p.y / (66.3851 / 31.9128) - phase), 0.).b;
+  return pkCover((field * 2. - 1.) * .3, w);
+}
+float pkDiagonalCell(vec2 e, float col, float row, vec3 band, float phase, float w) {
+  const float gW = .464811;
+  float l = w * .75, u = e.x - col, d = e.y - row;
+  float f = min(min(u + l, l + 1. - u), min(d + l, band.x + l - d));
+  float p = pkMod(pkMod(u - band.y * d - (1. - gW) - pkMod(phase * band.z, band.z), band.z) - gW * .5 + band.z * .5, band.z) - band.z * .5;
+  return pkCover(min((gW * .5 - abs(p)) / sqrt(band.y * band.y + 1.), f), w);
+}
+float pkPatDiagonal(vec2 e, float phase, float w) {
+  const vec3 tall = vec3(1.836074, .378243, 1.22968), short_ = vec3(1.272209, .544937, 1.22852);
+  float a = tall.x + short_.x, c = floor(e.y / a) * a, u = floor(e.x);
+  bool l = e.y - c < tall.x;
+  vec3 d = l ? tall : short_, f = l ? short_ : tall;
+  float row = l ? c : c + tall.x, below = l ? c - short_.x : c, above = l ? c + tall.x : c + a;
+  float h = pkDiagonalCell(e, u, row, d, phase, w);
+  float g = e.x - u, q = e.y - row, v = w * 1.25;
+  if (g < v || g > 1. - v || q < v || q > d.x - v) {
+    for (int k = -1; k <= 1; k++) {
+      float col = u + float(k);
+      if (k != 0) h = max(h, pkDiagonalCell(e, col, row, d, phase, w));
+      h = max(h, max(pkDiagonalCell(e, col, below, f, phase, w), pkDiagonalCell(e, col, above, f, phase, w)));
+    }
+  }
+  return h;
+}
+// The archive's r8e: the pattern its weights pick, at a point in its cells as wide as w; where a cell is near a pixel or
+// less, its mean.
+float pkPatternIn(vec2 r, vec4 weights, float phase, float w) {
+  float c = 0., mean = .5;
+  bool near = w < .6;
+  if (weights.x > .5) { if (near) c = pkPatBricks(r, phase, w); }
+  else if (weights.y > .5) { if (near) c = pkPatWavy(vec2(r.x, r.y - .05284), phase, w); }
+  else if (weights.z > .5) { mean = .4966895; if (near) c = pkPatScurve(r, phase, w); }
+  else if (weights.w > .5) { mean = .3112968; if (near) c = pkPatDiagonal(r, phase, w); }
+  return mix(c, mean, smoothstep(.25, .6, w));
+}
+#endif
+#ifdef PARK_CLOTH
+varying vec2 vClothAt;
+flat varying vec4 vClothFg;
+flat varying vec4 vClothBg;
+#endif
+#ifdef PARK_LEAF
+// The archive's four leaf shapes, a field each, in the corners of one sheet.
+uniform sampler2D uLeaves;
+flat varying float vLeafKind;
+#endif
 #ifdef PARK_SCREEN
-uniform vec4 uScreenGrid; // lights to a unit of the uvs, the screen's lowest and highest v, lights to a line of words
-uniform float uScreenSpeed; // lights a second
-uniform vec3 uScreenText;
+// How a screen's uvs lie on it: the map from them to its heights across it (to its right as it is seen from in front)
+// and up it, and where it starts.
+uniform vec4 uScreenAxes;
+uniform vec2 uScreenStart;
+// What it shows: how many looks it runs through (none for the globe's ring, which runs the slogan), the seconds each
+// holds, its pattern's cells and its width (both in its heights); each look's ground, shapes and pattern (0 bricks,
+// 1 wavy, 2 S-curves, 3 diagonal).
+uniform vec4 uScreenCard;
+uniform vec3 uScreenGround[4];
+uniform vec3 uScreenShapes[4];
+uniform vec4 uScreenPattern;
+// The slogan: a copy's length round the ring, how far its words shrink to fit it, its line's length (in the ring's
+// heights) and how fast it runs (heights a second); where its line starts on the words' sheet, and the sheet's u and v
+// to one of the ring's heights.
+uniform vec4 uSlogan;
+uniform vec3 uSloganSheet;
+// (a card's look in its pattern, which drifts as the archive's do; S-curves are drawn half as large again)
+vec3 pkCardLook(float look, vec2 sc, float px) {
+  int k = int(look + .5);
+  float pattern = uScreenPattern[k], cell = uScreenCard.z * (abs(pattern - 2.) < .5 ? 1.5 : 1.);
+  vec4 weights = max(1. - abs(vec4(pattern) - vec4(0., 1., 2., 3.)), 0.);
+  return mix(uScreenGround[k], uScreenShapes[k], pkPatternIn(vec2(sc.x, 1. - sc.y) / cell, weights, fract(uTime / 5.5), px / cell));
+}
+float pkCardHash(float turn, float k) { return fract(sin(turn * 91.7 + k * 13.1) * 43758.5453); }
 #endif
 #ifdef PARK_WASH
 uniform vec3 uWashFoam;
@@ -475,12 +676,55 @@ void main() {
   albedo = print.rgb * vColor; alpha = print.a;
   if (alpha < .004) discard;
   #elif defined(PARK_SCREEN)
-  // A screen of lights running a line of the archive's words, as its tickers run theirs.
-  vec2 cell = vUv * uScreenGrid.x, at = floor(cell);
-  float led = 1. - smoothstep(.3, .47, length(fract(cell) - .5));
-  float up = ((at.y + .5) / uScreenGrid.x - uScreenGrid.y) / max(uScreenGrid.z - uScreenGrid.y, 1e-4);
-  float word = texture2D(uWords, vec2(fract((at.x + .5 - uTime * uScreenSpeed) / uScreenGrid.w), (2. + clamp(up, .02, .98)) / 3.)).r;
-  albedo = uScreenA; emissive = led * mix(uScreenB * .45, uScreenText * 1.6, word);
+  // A screen of lights, drawn as the archive draws its own (its World chunk: x0e's cards, X0e's ring and C1's lights),
+  // measured in heights of the screen, across to its right and up it. With no shop open a card runs the patterns of
+  // its stats' looks, wiping from each to the next; the globe's ring runs its slogan between rims of S-curves.
+  vec2 sc = vec2(dot(uScreenAxes.xy, vUv), dot(uScreenAxes.zw, vUv)) + uScreenStart;
+  float px = max(max(length(dFdx(sc)), length(dFdy(sc))), 1e-6), rows;
+  vec3 lights;
+  if (uScreenCard.x < .5) {
+    // (copies of the line round the ring, shrunk if they must be to fit, running round it)
+    rows = 42.;
+    float copy = uSlogan.x, shrink = uSlogan.y, line = uSlogan.z;
+    float m = (fract(sc.x / copy + fract(uTime * uSlogan.w / copy)) - .5) * copy / shrink + line * .5;
+    vec2 st = vec2(uSloganSheet.x + m * uSloganSheet.y, .875 + (sc.y - .5) / shrink * uSloganSheet.z);
+    vec2 gx = vec2(dFdx(sc.x) * uSloganSheet.y, dFdx(sc.y) * uSloganSheet.z) / shrink;
+    vec2 gy = vec2(dFdy(sc.x) * uSloganSheet.y, dFdy(sc.y) * uSloganSheet.z) / shrink;
+    vec2 ink = m < 0. || m > line || abs(st.y - .875) > .12 ? vec2(0.) : textureGrad(uWords, st, gx, gy).rg;
+    vec3 ground = uScreenGround[0], dark = uScreenShapes[0];
+    lights = mix(ground, dark, ink.x);
+    // (its dot, lit red for three fifths of each second)
+    lights = mix(lights, vec3(.694, .023, .005), clamp(ink.y - ink.x, 0., 1.) * step(fract(uTime), .6));
+    float edge = min(sc.y, 1. - sc.y), rim = clamp(.5 - (edge - .21) / px, 0., 1.);
+    if (rim > .001) lights = mix(lights, mix(dark, ground, pkPatternIn(vec2(sc.x, edge) / .15, vec4(0., 0., 1., 0.),
+      fract(uTime / 5.5), px / .15)), rim);
+  } else {
+    rows = 110.;
+    float turn = floor(uTime / uScreenCard.y), wipe = uScreenCard.x > 1.5 ? clamp((uTime - turn * uScreenCard.y) / .9, 0., 1.) : 1.;
+    lights = pkCardLook(mod(turn, uScreenCard.x), sc, px);
+    if (wipe < 1.) {
+      // (the next look opens out from somewhere on the card over the last)
+      vec2 from = vec2((pkCardHash(turn, 1.) * .7 + .15) * uScreenCard.w, pkCardHash(turn, 2.) * .6 + .2);
+      float reach = wipe * length(max(from, vec2(uScreenCard.w, 1.) - from));
+      lights = mix(pkCardLook(mod(turn - 1., uScreenCard.x), sc, px), lights, clamp(.5 - (length(sc - from) - reach) / px, 0., 1.));
+    }
+  }
+  // Its lights, a dot each where they stand far enough apart to be seen, an even glow beyond.
+  float spread = max(px * rows * .7, .02), core = 1. - smoothstep(.36 - spread, .36 + spread, length(fract(sc * rows) - .5));
+  float near = 1. - smoothstep(.22, .5, px * rows);
+  albedo = uScreenA; emissive = min(lights / .89, vec3(1.)) * mix(1., mix(.8, mix(.66, 1., core), near), .55);
+  #elif defined(PARK_CLOTH)
+  // The archive's cloth: its pattern in its two colours, still on a sail and drifting slowly on a banner.
+  vec4 weights = max(1. - abs(vec4(vClothBg.w) - vec4(0., 1., 2., 3.)), 0.);
+  vec2 r = vClothAt * vec2(dot(weights, vec4(2., 2., 1., 1.)), dot(weights, vec4(2., 2.642, 66.3851 / 31.9128, 3.108283)));
+  float w = max(max(length(dFdx(r)), length(dFdy(r))), 1e-6);
+  albedo = mix(vClothBg.rgb, vClothFg.rgb, pkPatternIn(r, weights, fract(uTime / 8.) * (1. - vClothFg.w), w));
+  emissive = vec3(0.);
+  #elif defined(PARK_LEAF)
+  // (a leaf's shape is where its field passes the half)
+  float leafKind = clamp(floor(vLeafKind + .5), 0., 3.);
+  vec2 st = (vec2(mod(leafKind, 2.), floor(leafKind * .5)) + (vUv * vec2(.5, 1.) + vec2(.5, 0.)) * (120. / 128.) + 4. / 128.) * .5;
+  if (texture2D(uLeaves, st).r < .5) discard;
   #elif defined(PARK_GLOBE)
   vec3 p = normalize(vLocal);
   float turnU = atan(p.z, -p.x) / (2. * PI);
@@ -496,9 +740,15 @@ void main() {
   vec3 v = uPole * p;
   float ringF = degrees(acos(clamp(v.y, -1., 1.))) / 24.15 - uGlobeTime.x, ring = floor(ringF);
   bool alt = mod(ring, 2.) < 1.;
-  float around = atan(v.x, v.z) / (2. * PI) * 2. + ring * .47 + (alt ? uGlobeTime.z : -uGlobeTime.y);
-  float line = clamp((fract(ringF) + .02) / 1.04, 0., 1.);
-  float word = texture2D(uWords, vec2(fract(-around), ((alt ? 1. : 0.) + .04 + .92 * line) / 3.)).r;
+  // (SHOPIFY twice round its ring and BFCM three times, each stretched to its share of the ring less a gap of 6%; the
+  // sheet's slope is taken where the ring runs on, not where its words wrap)
+  float turn = atan(v.x, v.z) / (2. * PI), around = turn * 2. + ring * .47 + (alt ? uGlobeTime.z : -uGlobeTime.y);
+  float reps = alt ? 3. : 2., inWord = (fract(fract(around * .5) * reps) - .03) / .94, across = reps / .94 * (1. - 24. / 2048.);
+  float line = clamp((fract(ringF) + .02) / 1.04, 0., 1.), wa = fract(turn), wb = fract(turn + .5);
+  vec2 wdx = vec2((abs(dFdx(wa)) < abs(dFdx(wb)) ? dFdx(wa) : dFdx(wb)) * across, dFdx(ringF) * -.96 / 1.04 / 4.);
+  vec2 wdy = vec2((abs(dFdy(wa)) < abs(dFdy(wb)) ? dFdy(wa) : dFdy(wb)) * across, dFdy(ringF) * -.96 / 1.04 / 4.);
+  float word = inWord < 0. || inWord > 1. ? 0. : textureGrad(uWords,
+    vec2(12. / 2048. + inWord * (1. - 24. / 2048.), ((alt ? 1. : 0.) + .02 + .96 * (1. - line)) / 4.), wdx, wdy).r;
   vec3 sea = uGlobePaper * word;
   float shade = pkLand(st - vec2(43. / 4608., -43. / 2304. * .72) * .59, dx * 4., dy * 4.);
   sea *= 1. - clamp(smoothstep(.06, .9, shade) * (1. - land) + landR * (1. - land) * .2, 0., .9);

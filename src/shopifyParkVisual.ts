@@ -5,6 +5,8 @@ import {warehouseTextureLoader} from './warehouseTextureLoader';
 import {PARK_SCALE} from './shopifySkate/riderScale';
 import {PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shopifyParkShaders';
 import {createShopifyParkSky, SKY_HORIZON, type ShopifyParkSky} from './shopifyParkSky';
+import {findShopifyCloths, shopifyClothGeometry, shopifyClothTable} from './shopifyParkCloth';
+import {IVY_LEAF_COLOURS, readShopifyIvy, type ShopifyIvy} from './shopifyParkIvy';
 import {touchControlsRequested} from './touch';
 
 // The picture of a park of the archived Shopify skate build, drawn by the
@@ -19,8 +21,9 @@ import {touchControlsRequested} from './touch';
 // rail lines, and dresses what is left in shopifyParkShaders.ts's looks from
 // the file's own table. Nothing of the archive's goals, characters or pickups
 // is read. What the archive animates for the eye alone (its sky, its water, its
-// globe, its screens and its turbines) moves here by the time the park is drawn
-// at, never by the level's own clock: none of it touches the simulation.
+// globe, its screens, its turbines, its banners and sails, and its ivy) moves
+// here by the time the park is drawn at, never by the level's own clock: none
+// of it touches the simulation.
 
 export interface ShopifyParkVisual {
   /** In the level's own metres. */
@@ -30,7 +33,7 @@ export interface ShopifyParkVisual {
   casters: number;
   /** What the archive animates for the eye, as last drawn (for checks). */
   readonly motion: {time: number; sky: {dome: number; clouds: number}; screens: number; falls: number; globe: boolean;
-    wash: boolean; turbines: number; turbineTurn: number};
+    wash: boolean; turbines: number; turbineTurn: number; cloths: {banners: number; sails: number}; ivy: {leaves: number; strands: number}};
   /** The park's conveyors as the file lists them (its own metres): what shopifyParkMotion.ts runs. */
   readonly conveyors: readonly ShopifyConveyor[];
   /** Readies a shape of the level's own to be drawn as the park's pieces are, in its light and with its ink line, and
@@ -66,10 +69,38 @@ const FILES = {
 } as const;
 /** The archive's own sheets for its sky's clouds and its globe's land, read where the archive keeps them. */
 const CLOUDS = 'clouds-BPQ2A6dP.ktx2', LAND = 'equirectangular_map-DfaGbOVJ.ktx2';
+/** The archive's field of its S-curve pattern (beside its other three patterns' fields: 256 by 512, a plane of bytes each,
+ * gzipped), its beach's ivy and its sheet of leaf shapes, read where the archive keeps them. */
+const STILLS = 'stills-DZ_Ts7dh.bin', IVY = 'ivy-DHqtIkht.bin', LEAVES = 'leaves-C9ZHhWj0.webp';
+const STILLS_SIZE = [256, 512] as const;
 /** The archive's water colours, which its waterfall and its wash are drawn in. */
 const WATER = {deep: '#1c8cc2', shallow: '#45cdd0', foam: '#eefcfb'} as const;
-/** How far apart a screen's lights stand, in the park's metres. */
-const LED_PITCH = .1;
+// What the archive's screens show (its World chunk: C1e, and the feeds of its x0e, S0e and C0e cards), by the name of
+// the piece or of one it hangs from, the first that fits. With no shop open a card runs the patterns of its stats'
+// looks (a ground, its shapes and a pattern: 0 bricks, 1 wavy, 2 S-curves, 3 diagonal), each for its seconds.
+type ScreenLook = readonly [ground: string, shapes: string, pattern: number];
+interface ScreenShow { readonly looks: readonly ScreenLook[]; readonly hold: number; readonly slogan?: boolean }
+const STAT_LOOKS: readonly ScreenLook[] = [['#FB6B58', '#076C01', 0], ['#F4E9C2', '#4F6BE0', 2], ['#CAE5D7', '#003E2D', 1], ['#DCCBF5', '#F55706', 3]];
+const SIGN_OFF: ScreenLook = ['#C288F7', '#2B0037', 2];
+// (its infrastructure's cards are dark: their looks' glows on a panel all but black)
+const INFRA_LOOKS: readonly ScreenLook[] = [['#050407', '#5B7BFF', 1], ['#050407', '#B36BFF', 2], ['#050407', '#FB6B58', 0]];
+const SCREEN_SHOWS: readonly {readonly test: RegExp; readonly show: ScreenShow}[] = [
+  {test: /^server$/, show: {looks: INFRA_LOOKS, hold: 14}},
+  {test: /^Cube\.?004$/, show: {looks: INFRA_LOOKS, hold: 14}},
+  {test: /^logistics_corner$/, show: {looks: [['#F4E9C2', '#4F6BE0', 1]], hold: 20}},
+  {test: /^globe$/, show: {looks: [SIGN_OFF], hold: 20, slogan: true}},
+  {test: /^globe[ _]plaza$/, show: {looks: STAT_LOOKS, hold: 20}},
+  {test: /^Cube\.?(104|107|151|174|246|248|250|252|254)(_\d+)?$/, show: {looks: [SIGN_OFF], hold: 20}},
+  // (the card the archive makes its hero, its sign-off between its sales)
+  {test: /^Cube\.?147$/, show: {looks: [SIGN_OFF, STAT_LOOKS[1]], hold: 15}},
+];
+const CARD_SHOW: ScreenShow = {looks: STAT_LOOKS, hold: 20};
+/** The archive's slogan ring (its c1): its words, how high their capitals stand and the gap a line leaves, in the ring's
+ * heights, how fast it runs and the most copies of it round the ring. */
+const SLOGAN = {text: 'CONGRATS SHOPIFY MERCHANTS', cap: .29, gap: 1.6, speed: .75, copies: 8, shrink: .65} as const;
+/** Where the slogan's line lies on the words' sheet: the u where it starts, its u and the sheet's v to a height of the
+ * ring, and its length (in heights). */
+interface SloganSheet { start: number; perHeight: number; rowPerHeight: number; length: number }
 // The archive's waterfall measures (lRe): how far a sheet's noise runs before it repeats, and a metre of its run.
 const FALL_LOOP = 256 / (250 / 4) / .1, FALL_RUN = 1.5 * .1 * 250;
 // The archive's turbines (its World chunk, the "windmill_blades" spinner): each set of blades turns about its hub at
@@ -83,27 +114,43 @@ function globePole(): THREE.Matrix3 {
   return new THREE.Matrix3().set(1, 0, 0, 0, i, -a, 0, a, i)
     .multiply(new THREE.Matrix3().set(n, 0, -r, 0, 1, 0, r, 0, n)).multiply(new THREE.Matrix3().set(0, 0, -1, 0, 1, 0, 1, 0, 0));
 }
-/** The archive's words as one sheet: SHOPIFY, BFCM, and a ticker's line of both, white on black, a row each. */
+/** The archive's words as one sheet, white on black, a row each from the bottom: SHOPIFY and BFCM as its globe writes
+ * them (its VirtualShadows chunk, JC: a word stretched the length of its row less 12 texels a side, its capitals 88.5%
+ * of the row's height), a row left empty, and its ring's slogan, its dot drawn green to be lit red. The slogan's
+ * measures ride on the texture's userData. */
 function wordsSheet(): THREE.Texture {
-  const canvas = document.createElement('canvas'), width = 2048, row = 128;
-  canvas.width = width; canvas.height = row * 3;
-  const g = canvas.getContext('2d');
+  const canvas = document.createElement('canvas'), width = 2048, row = 128, pad = 12;
+  canvas.width = width; canvas.height = row * 4;
+  const g = canvas.getContext('2d'), slogan: SloganSheet = {start: 0, perHeight: 0, rowPerHeight: 0, length: 0};
+  const font = (size: number) => `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
   if (g) {
-    g.fillStyle = '#000'; g.fillRect(0, 0, width, row * 3);
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    // (rows from the bottom, as the sheet is read: the first row is the bottom one)
-    ([['SHOPIFY', 2], ['BFCM', 1], ['SHOPIFY  \u2022  BFCM  \u2022  SHOPIFY  \u2022  BFCM  \u2022', 0]] as const).forEach(([text, at]) => {
-      let size = 104;
-      g.font = `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
-      while (size > 40 && g.measureText(text).width > width * .94) { size -= 4; g.font = `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`; }
-      g.save(); g.translate(width / 2, row * at + row / 2);
-      // (the globe's two words are drawn wide, to go once round half a ring)
-      if (at > 0) g.scale(Math.min(3, width * .94 / Math.max(1, g.measureText(text).width)), 1);
-      g.fillText(text, 0, 4); g.restore();
+    g.fillStyle = '#000'; g.fillRect(0, 0, width, row * 4);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+    // (the canvas's rows from its top: the globe's words are the sheet's first two rows from its bottom)
+    ([['SHOPIFY', 3], ['BFCM', 2]] as const).forEach(([word, at]) => {
+      g.font = font(100);
+      const m = g.measureText(word), cap = Math.max(1, m.actualBoundingBoxAscent);
+      const sx = (width - 2 * pad) / Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight), sy = row * .885 / cap;
+      g.setTransform(sx, 0, 0, sy, pad + m.actualBoundingBoxLeft * sx, row * at + row * (.5 + .885 / 2));
+      g.fillText(word, 0, 0);
+      g.setTransform(1, 0, 0, 1, 0, 0);
     });
+    // The slogan: its capitals as high as fits its line along the row, its line centred in the row.
+    let size = 96, text = 0, cap = 1, dot = 0;
+    for (; size > 24; size -= 4) {
+      g.font = font(size);
+      const m = g.measureText(`${SLOGAN.text} `);
+      text = m.width; cap = Math.max(1, m.actualBoundingBoxAscent); dot = g.measureText('\u2022').width;
+      if (cap <= row * .7 && text + dot + cap * SLOGAN.gap <= width - 2 * pad) break;
+    }
+    const perHeight = cap / SLOGAN.cap, line = text + dot + cap * SLOGAN.gap, start = (width - line) / 2;
+    g.fillText(SLOGAN.text, start + cap * SLOGAN.gap / 2, row / 2 + cap / 2);
+    g.fillStyle = '#0f0'; g.fillText('\u2022', start + cap * SLOGAN.gap / 2 + text, row / 2 + cap / 2);
+    Object.assign(slogan, {start: start / width, perHeight: perHeight / width, rowPerHeight: perHeight / (row * 4), length: line / perHeight});
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping; texture.anisotropy = 8; texture.colorSpace = THREE.NoColorSpace;
+  texture.userData.slogan = slogan;
   return texture;
 }
 
@@ -268,7 +315,8 @@ interface Blades { meshes: THREE.InstancedMesh[]; rest: THREE.Matrix4[]; phase: 
 class Park implements ShopifyParkVisual {
   readonly root = new THREE.Group();
   drawn = 0; triangles = 0; casters = 0;
-  readonly motion = {time: 0, sky: {dome: 0, clouds: 0}, screens: 0, falls: 0, globe: false, wash: false, turbines: 0, turbineTurn: 0};
+  readonly motion = {time: 0, sky: {dome: 0, clouds: 0}, screens: 0, falls: 0, globe: false, wash: false, turbines: 0, turbineTurn: 0,
+    cloths: {banners: 0, sails: 0}, ivy: {leaves: 0, strands: 0}};
   readonly conveyors: ShopifyConveyor[] = [];
   /** The time the park is drawn at: its own, from when it was first drawn (seconds). */
   private readonly time = {value: 0};
@@ -294,7 +342,8 @@ class Park implements ShopifyParkVisual {
   private readonly painted = new Map<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 
   constructor(private readonly gltf: GLTF, textures: Record<keyof typeof FILES | 'atlas' | 'words', THREE.Texture>,
-    private readonly extra: {clouds: THREE.Texture | null; land: THREE.Texture | null}) {
+    private readonly extra: {clouds: THREE.Texture | null; land: THREE.Texture | null; stills: THREE.Texture | null;
+      leaves: THREE.Texture | null; ivy: ShopifyIvy | null}) {
     this.root.name = 'Shopify park'; this.root.scale.setScalar(PARK_SCALE);
     this.root.add(gltf.scene);
     this.surfaces = {...(gltf.scene.userData.bfcm_ids as Record<string, number[]> | undefined)};
@@ -323,8 +372,9 @@ class Park implements ShopifyParkVisual {
       uSunFallback: {value: new THREE.Vector3(-.4005, .4067, .8211)}, uInkFlags: {value: 0}, uShadowFade: {value: PARK_SHADOW_FADE},
     };
     for (const texture of Object.values(textures)) this.owned.add(texture);
-    if (extra.land) this.owned.add(extra.land);
+    for (const texture of [extra.land, extra.stills, extra.leaves]) if (texture) this.owned.add(texture);
     this.shared.uWords = {value: textures.words};
+    this.shared.uStills = {value: extra.stills};
     gltf.scene.traverse(node => { const conveyor = conveyorOf(node); if (conveyor) this.conveyors.push(conveyor); });
     this.dress(uber, listed?.groups ?? []);
     // The archive's sky, about the camera, laid down before the park: drawing it is what moves the park's own time.
@@ -438,7 +488,7 @@ class Park implements ShopifyParkVisual {
 
   private dress(uber: THREE.Object3D | undefined, groups: {double?: boolean}[]): void {
     const scene = this.gltf.scene, drop: THREE.Object3D[] = [], merged = new Set<THREE.Object3D>(), seas: THREE.Mesh[] = [];
-    const whole: THREE.Mesh[] = [], casters: Caster[] = [], sheets: THREE.Mesh[] = [], globes: THREE.Mesh[] = [];
+    const whole: THREE.Mesh[] = [], casters: Caster[] = [], sheets: THREE.Mesh[] = [], globes: THREE.Mesh[] = [], banners: THREE.Mesh[] = [];
     const white = new THREE.Color(1, 1, 1), black = new THREE.Color(0, 0, 0);
     if (uber) meshesOf(uber).forEach((mesh, i) => {
       merged.add(mesh); whole.push(mesh);
@@ -506,16 +556,17 @@ class Park implements ShopifyParkVisual {
       if (from.name === 'waterfall') { this.keep(mesh, this.fall(mesh), false, from, look); return; }
       if (from.name === 'globe' && named(mesh, /^globe$/)) { globes.push(mesh); return; }
       if (/shoreline/i.test(from.name)) { this.keep(mesh, this.wash(), false); this.motion.wash = true; return; }
+      // (a banner is hung again as the archive hangs it, in the wind: below)
+      if (from.name === 'banner') { banners.push(mesh); drop.push(mesh); return; }
       if (geometry.getAttribute('_uber_color') && geometry.getAttribute('_uber_emissive')) {
         this.keep(mesh, this.material(`uber|${+double}`, () => ({double})), casts, from, look);
         return;
       }
-      if (/^LED_screen/.test(from.name)) {
-        const tint = colour(look.kind === 'plain' ? look.color : look.settings?.baseColor, '#1d1f22');
-        this.keep(mesh, this.material(`screen|${mesh.uuid}`, () => ({defines: {PARK_UNIFORM: '', PARK_SCREEN: ''},
-          uniforms: {uColor: {value: white}, uEmissive: {value: black}, uCode: {value: KIND.flat * 1000},
-            uScreenA: {value: tint}, uScreenB: {value: new THREE.Color('#5433eb')}, uScreenText: {value: new THREE.Color('#fff2c4')},
-            uScreenGrid: {value: this.ledGrid(mesh)}, uScreenSpeed: {value: 9}}})), false, from, look);
+      // (the archive runs nothing on its A-signs' screens: they keep their own colour, below)
+      if (/^LED_screen/.test(from.name) && !named(mesh, /^A_sign/)) {
+        // (a screen is dark but for its lights, whatever colour the file gives the piece)
+        const tint = colour(look.kind === 'plain' ? undefined : look.settings?.baseColor, '#1d1f22');
+        this.keep(mesh, this.screen(mesh, tint), false, from, look);
         this.motion.screens++;
         return;
       }
@@ -546,6 +597,8 @@ class Park implements ShopifyParkVisual {
     scene.updateMatrixWorld(true);
     for (const mesh of globes) if (this.globe(mesh)) drop.push(mesh);
     this.turbines();
+    this.cloths(banners);
+    this.ivy();
     if (this.cast(casters)) for (const mesh of whole) mesh.castShadow = false;
     this.hint(sheets, touchControlsRequested());
     for (const node of drop) {
@@ -659,29 +712,88 @@ class Park implements ShopifyParkVisual {
     return closed;
   }
 
-  /** How many of a screen's lights stand across a unit of its uvs, both ways, and how many to a line of words and a
-   * second: from the screen's own faces, so its lights are as far apart as the archive's whatever its uvs. */
-  private ledGrid(mesh: THREE.Mesh): THREE.Vector4 {
-    const geometry = mesh.geometry, position = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
-    const uv = geometry.getAttribute('uv') as THREE.BufferAttribute | undefined;
-    const scale = mesh.getWorldScale(new THREE.Vector3()).divideScalar(PARK_SCALE);
-    let metres = 0, texels = 0, low = Infinity, high = -Infinity;
-    if (position && uv) {
-      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector2(), q = new THREE.Vector2(), r = new THREE.Vector2();
-      const count = geometry.index?.count ?? position.count, at = (i: number) => geometry.index ? geometry.index.getX(i) : i;
+  /** One of the archive's screens: what it shows (SCREEN_SHOWS), on lights as far apart for its size as the archive's. */
+  private screen(mesh: THREE.Mesh, tint: THREE.Color): THREE.ShaderMaterial {
+    const show = SCREEN_SHOWS.find(entry => named(mesh, entry.test))?.show ?? CARD_SHOW;
+    const {axes, start, width: aspect} = this.screenFrame(mesh), looks = [0, 1, 2, 3].map(i => show.looks[i % show.looks.length]);
+    // (a card's pattern cells are as the archive's: a twentieth of a screen's height on one about as wide as it is high
+    // or narrower, an eleventh on a wide one)
+    const cell = aspect >= 1.5 ? .09 : .05;
+    const card = new THREE.Vector4(show.slogan ? 0 : show.looks.length, show.hold, cell, aspect);
+    // The slogan: as many copies round the ring as the archive fits (at most eight), its words shrunk if they must be.
+    const sheet = ((this.shared.uWords.value as THREE.Texture).userData.slogan ?? {start: 0, perHeight: 0, rowPerHeight: 0, length: 1}) as SloganSheet;
+    const words = Math.max(sheet.length - SLOGAN.gap * SLOGAN.cap, .1);
+    const copies = THREE.MathUtils.clamp(Math.floor(aspect / (words * SLOGAN.shrink + SLOGAN.cap)), 1, SLOGAN.copies), copy = aspect / copies;
+    return this.material(`screen|${mesh.uuid}`, () => ({defines: {PARK_UNIFORM: '', PARK_SCREEN: ''},
+      uniforms: {uColor: {value: new THREE.Color(1, 1, 1)}, uEmissive: {value: new THREE.Color(0, 0, 0)}, uCode: {value: KIND.flat * 1000},
+        uScreenA: {value: tint}, uScreenAxes: {value: axes}, uScreenStart: {value: start}, uScreenCard: {value: card},
+        uScreenGround: {value: looks.map(([ground]) => new THREE.Color(ground))},
+        uScreenShapes: {value: looks.map(([, shapes]) => new THREE.Color(shapes))},
+        uScreenPattern: {value: new THREE.Vector4(...looks.map(([, , pattern]) => pattern))},
+        uSlogan: {value: new THREE.Vector4(copy, Math.min(1, copy / (words + SLOGAN.cap)), sheet.length, SLOGAN.speed)},
+        uSloganSheet: {value: new THREE.Vector3(sheet.start, sheet.perHeight, sheet.rowPerHeight)}}}));
+  }
+
+  /** How a screen's uvs lie on it: the map from them to its heights across it (to its right as it is seen from in
+   * front) and up it, from where it starts, and its height in the park's metres and its width in its heights. The
+   * archive measures its screens' faces into uvs of its own (its I1e and L1e); these are the file's, measured face by
+   * face, each weighed by its share of the uvs and the way most of them run winning. A screen whose uvs all lie at one
+   * point is given some, flat across its face. */
+  private screenFrame(mesh: THREE.Mesh): {axes: THREE.Vector4; start: THREE.Vector2; height: number; width: number} {
+    mesh.updateWorldMatrix(true, false);
+    const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, normal = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const index = mesh.geometry.index, count = index ? index.count : position.count, at = (i: number) => index ? index.getX(i) : i;
+    const world = Array.from({length: position.count}, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).divideScalar(PARK_SCALE));
+    const upward = new THREE.Vector3(0, 1, 0);
+    // (metres across and up the face to a unit of u and of v: the sum of each, and of its size, over the faces)
+    const measure = (uv: THREE.BufferAttribute) => {
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), du = new THREE.Vector3(), dv = new THREE.Vector3(), n = new THREE.Vector3();
+      const across = new THREE.Vector3(), up = new THREE.Vector3(), signed = [0, 0, 0, 0], size = [0, 0, 0, 0];
+      let weight = 0;
       for (let i = 0; i + 2 < count; i += 3) {
-        const [x, y, z] = [at(i), at(i + 1), at(i + 2)];
-        a.fromBufferAttribute(position, x).multiply(scale); b.fromBufferAttribute(position, y).multiply(scale); c.fromBufferAttribute(position, z).multiply(scale);
-        p.fromBufferAttribute(uv, x); q.fromBufferAttribute(uv, y); r.fromBufferAttribute(uv, z);
-        metres += b.sub(a).cross(c.sub(a)).length() / 2;
-        texels += Math.abs((q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y)) / 2;
-        for (const v of [p.y, q.y, r.y]) { low = Math.min(low, v); high = Math.max(high, v); }
+        const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+        const d1u = uv.getX(b) - uv.getX(a), d1v = uv.getY(b) - uv.getY(a), d2u = uv.getX(c) - uv.getX(a), d2v = uv.getY(c) - uv.getY(a);
+        const det = d1u * d2v - d2u * d1v;
+        n.set(0, 0, 0);
+        for (const v of [a, b, c]) n.add(e1.fromBufferAttribute(normal, v).transformDirection(mesh.matrixWorld));
+        across.crossVectors(upward, n.normalize());
+        if (Math.abs(det) < 1e-12 || across.lengthSq() < .01) continue;
+        across.normalize(); up.crossVectors(n, across);
+        e1.subVectors(world[b], world[a]); e2.subVectors(world[c], world[a]);
+        du.copy(e1).multiplyScalar(d2v).addScaledVector(e2, -d1v).divideScalar(det);
+        dv.copy(e2).multiplyScalar(d1u).addScaledVector(e1, -d2u).divideScalar(det);
+        const w = Math.abs(det), entries = [across.dot(du), across.dot(dv), up.dot(du), up.dot(dv)];
+        entries.forEach((entry, k) => { signed[k] += entry * w; size[k] += Math.abs(entry) * w; });
+        weight += w;
       }
+      // (the way across and the way up each follow one of u and v, as most faces run it; the other, where faces differ,
+      // comes to what they differ by)
+      return weight > 1e-12 ? size.map((s, k) => (s >= size[k ^ 1] ? (signed[k] < 0 ? -s : s) : signed[k]) / weight) : null;
+    };
+    let uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute | undefined, axes = uv ? measure(uv) : null;
+    if (!uv || !axes) {
+      const n = new THREE.Vector3();
+      for (let i = 0; i < normal.count; i++) n.add(new THREE.Vector3().fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld));
+      if (n.lengthSq() < 1e-9) n.set(0, 0, 1);
+      const across = upward.clone().cross(n.normalize());
+      if (across.lengthSq() < .01) across.set(1, 0, 0);
+      across.normalize();
+      const up = n.clone().cross(across);
+      mesh.geometry = mesh.geometry.clone();
+      uv = new THREE.Float32BufferAttribute(world.flatMap(p => [p.dot(across), p.dot(up)]), 2);
+      mesh.geometry.setAttribute('uv', uv);
+      axes = measure(uv) ?? [1, 0, 0, 1];
     }
-    const perUnit = texels > 1e-9 ? Math.sqrt(metres / texels) / LED_PITCH : 64;
-    if (!Number.isFinite(high - low) || high - low < 1e-6) { low = 0; high = 1; }
-    // (the words stand the screen's whole height, and a line of them is sixteen times as long as it is high)
-    return new THREE.Vector4(perUnit, low, high, Math.max(5, (high - low) * perUnit) * 16);
+    // (its height is as far as its uvs run up it, or as it stands, if that is less)
+    let left = Infinity, right = -Infinity, foot = Infinity, top = -Infinity, low = Infinity, high = -Infinity;
+    for (let i = 0; i < uv.count; i++) {
+      const x = axes[0] * uv.getX(i) + axes[1] * uv.getY(i), y = axes[2] * uv.getX(i) + axes[3] * uv.getY(i);
+      left = Math.min(left, x); right = Math.max(right, x); foot = Math.min(foot, y); top = Math.max(top, y);
+      low = Math.min(low, world[i].y); high = Math.max(high, world[i].y);
+    }
+    const height = Math.max(Math.min(top - foot, high - low > .05 ? high - low : Infinity), .05);
+    return {axes: new THREE.Vector4(...axes.map(a => a / height)), start: new THREE.Vector2(-left / height, -foot / height),
+      height, width: Math.max(right - left, .05) / height};
   }
 
   /** One of the archive's waterfalls: the globe's ring flows out round its foot, any other sheet down its own slope. */
@@ -766,6 +878,35 @@ class Park implements ShopifyParkVisual {
     sphere.updateMatrixWorld(true);
     this.motion.globe = true;
     return true;
+  }
+
+  /** The banners and sails, hung again as the archive hangs them: one mesh of every cloth, moved in its wind
+   * (shopifyParkCloth.ts). It casts no shadow: the shadow pass would draw the cloths at rest, flat in their frames. */
+  private cloths(banners: THREE.Mesh[]): void {
+    const cloths = findShopifyCloths(this.gltf.scene, banners);
+    if (!cloths.length) return;
+    const geometry = shopifyClothGeometry(cloths, () => surfaceColour(170000 + this.madeUp++)), table = shopifyClothTable(cloths);
+    this.owned.add(table);
+    const mesh = new THREE.Mesh(geometry, undefined);
+    mesh.name = 'Shopify park cloths';
+    this.gltf.scene.add(mesh);
+    this.keep(mesh, this.material('cloth', () => ({double: true, defines: {PARK_CLOTH: ''}, uniforms: {uCloths: {value: table}}})), false);
+    this.motion.cloths.sails = cloths.filter(cloth => cloth.apex !== undefined).length;
+    this.motion.cloths.banners = cloths.length - this.motion.cloths.sails;
+  }
+
+  /** The ivy, read from the archive's own file: its leaves cut from its sheet of shapes and fluttering in its wind, and
+   * its stems (shopifyParkIvy.ts). Neither casts a shadow (the shadow pass cannot cut a leaf out of its card). */
+  private ivy(): void {
+    const ivy = this.extra.ivy, sheet = this.extra.leaves;
+    if (!ivy || !sheet) return;
+    const leaves = new THREE.Mesh(ivy.leaves, undefined), stems = new THREE.Mesh(ivy.stems, undefined);
+    leaves.name = 'Shopify park ivy leaves'; stems.name = 'Shopify park ivy stems';
+    this.gltf.scene.add(leaves, stems);
+    this.keep(leaves, this.material('ivy', () => ({double: true, defines: {PARK_LEAF: ''},
+      uniforms: {uLeaves: {value: sheet}, uLeafColours: {value: IVY_LEAF_COLOURS.map(c => new THREE.Color(c))}}})), false);
+    this.keep(stems, this.wear(ivy.stems, true), false);
+    this.motion.ivy.leaves = ivy.leafCount; this.motion.ivy.strands = ivy.strandCount;
   }
 
   /** The archive's turbines turn their blades by the time the park is drawn at, and cast no shadow while they do. */
@@ -901,13 +1042,19 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
   if (!compressed) throw new Error('the compressed texture loader is not ready');
   const base = import.meta.env.BASE_URL + ASSETS;
   const plain = new THREE.TextureLoader();
-  const [gltf, concrete, noise, stains, plywood, logos, clouds, land] = await Promise.all([
+  const bytes = (name: string) => fetch(base + name).then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
+  const [gltf, concrete, noise, stains, plywood, logos, clouds, land, stillsFile, ivyFile, leaves] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(compressed).loadAsync(base + file),
     compressed.loadAsync(base + FILES.concrete), plain.loadAsync(base + FILES.noise), compressed.loadAsync(base + FILES.stains),
     compressed.loadAsync(base + FILES.plywood), compressed.loadAsync(base + FILES.logos),
     // (the sky and the globe go without their pictures rather than the park without its own)
     compressed.loadAsync(base + CLOUDS).catch(() => null), compressed.loadAsync(base + LAND).catch(() => null),
+    // (and the patterns, the ivy and its leaves without theirs)
+    bytes(STILLS), bytes(IVY), plain.loadAsync(base + LEAVES).catch(() => null),
   ]);
+  const stills = stillsFile ? await stillsField(stillsFile).catch(() => null) : null;
+  const ivy = ivyFile ? await readShopifyIvy(ivyFile, leaf => surfaceColour(500000 + leaf)).catch(() => null) : null;
+  if (leaves) { leaves.colorSpace = THREE.NoColorSpace; leaves.anisotropy = 4; }
   // The sheet of pictures some looks show a part of is in the file, though none of its materials names it.
   const sheet = (gltf.scene.userData.bfcm as {atlas?: number} | undefined)?.atlas;
   const atlas = typeof sheet === 'number'
@@ -916,5 +1063,19 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
     concrete: tiling(concrete), noise: tiling(noise), stains: tiling(stains), plywood: tiling(plywood),
     logos: tiling(logos, true), atlas: tiling(atlas ?? new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), true),
     words: wordsSheet(),
-  }, {clouds, land});
+  }, {clouds, land, stills, leaves, ivy});
+}
+
+/** The archive's pattern fields (its VirtualShadows chunk, yx): four planes of bytes, gzipped, made one sheet that
+ * repeats and blends between its texels. */
+async function stillsField(file: ArrayBuffer): Promise<THREE.Texture | null> {
+  const planes = new Uint8Array(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const [width, height] = STILLS_SIZE, size = width * height;
+  if (planes.length !== size * 4) return null;
+  const data = new Uint8Array(size * 4);
+  for (let k = 0; k < 4; k++) for (let i = 0; i < size; i++) data[i * 4 + k] = planes[k * size + i];
+  const field = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  field.wrapS = field.wrapT = THREE.RepeatWrapping; field.magFilter = field.minFilter = THREE.LinearFilter;
+  field.generateMipmaps = false; field.colorSpace = THREE.NoColorSpace; field.needsUpdate = true;
+  return field;
 }
