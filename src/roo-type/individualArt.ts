@@ -13,7 +13,14 @@ export async function individualArtDirectory(fonts: URL, fetcher: typeof fetch =
   return new URL(base, descriptor);
 }
 
-interface Painting { image: HTMLImageElement; cap: RooAtlasCap; used: number }
+interface Tile { canvas: HTMLCanvasElement; href?: string }
+interface Painting {
+  image?: HTMLImageElement;
+  cap: RooAtlasCap;
+  used: number;
+  bytes: number;
+  frames: Map<number, Tile>;
+}
 const paintings = new Map<number, Painting>();
 const directories = new Map<string, Promise<URL>>();
 const requests = new Map<string, Promise<boolean>>();
@@ -57,13 +64,13 @@ export function individualReady(index: number): boolean {
 
 function releaseIdlePaintings() {
   let bytes = 0;
-  for (const {image} of paintings.values()) bytes += image.naturalWidth * image.naturalHeight * 4;
+  for (const item of paintings.values()) bytes += item.bytes;
   if (bytes <= 96*1024*1024) return;
   const cutoff = performance.now() - 10000;
   for (const [id, item] of [...paintings].sort((a, b) => a[1].used - b[1].used)) {
     if (item.used >= cutoff || bytes <= 96*1024*1024) break;
     paintings.delete(id);
-    bytes -= item.image.naturalWidth * item.image.naturalHeight * 4;
+    bytes -= item.bytes;
   }
 }
 
@@ -87,7 +94,9 @@ export function loadIndividual(index: number, base: string): Promise<boolean> {
       });
       try { await image.decode?.(); } catch { /* A completed load still has drawable pixels on Safari. */ }
       if (!image.naturalWidth || image.naturalWidth % 3 || image.naturalHeight % 2) throw Error('Incomplete painted font strip');
-      if ((paintings.get(index)?.cap ?? 0) <= cap) paintings.set(index, { image, cap, used: performance.now() });
+      if ((paintings.get(index)?.cap ?? 0) <= cap) {
+        paintings.set(index, {image, cap, used:performance.now(), bytes:image.naturalWidth*image.naturalHeight*4, frames:new Map()});
+      }
       failures.delete(index);
       releaseIdlePaintings();
       return true;
@@ -103,11 +112,29 @@ export function loadIndividual(index: number, base: string): Promise<boolean> {
 
 if (typeof window !== 'undefined') window.addEventListener('online', retryPaintings);
 
-export function individualFrame(index: number, palette: 'counter' | 'bonus', frame: number) {
+export function individualFrame(index: number, palette: 'counter' | 'bonus', frame: number): Tile {
   const painting = paintings.get(index)!;
   painting.used = performance.now();
-  const image = painting.image, strideX = image.naturalWidth / 3, strideY = image.naturalHeight / 2;
+  const slot = frame + (palette === 'bonus' ? 3 : 0);
+  const cached = painting.frames.get(slot);
+  if (cached) return cached;
+  const image = painting.image!, strideX = image.naturalWidth / 3, strideY = image.naturalHeight / 2;
   const gutter = metrics.gutter;
-  return { image, x: frame*strideX+gutter, y:(palette === 'bonus' ? strideY : 0)+gutter,
-    width: strideX-2*gutter, height: strideY-2*gutter };
+  const canvas = document.createElement('canvas');
+  canvas.width = strideX - 2*gutter;
+  canvas.height = strideY - 2*gutter;
+  // An exact one-to-one crop gives every glisten the same sampling origin at every display size.
+  const ctx = canvas.getContext('2d', {willReadFrequently:true})!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, frame*strideX+gutter, (palette === 'bonus' ? strideY : 0)+gutter,
+    canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  const tile = {canvas};
+  painting.frames.set(slot, tile);
+  painting.bytes += canvas.width * canvas.height * 4;
+  if (painting.frames.size === 6) {
+    painting.bytes -= image.naturalWidth * image.naturalHeight * 4;
+    painting.image = undefined;
+  }
+  releaseIdlePaintings();
+  return tile;
 }

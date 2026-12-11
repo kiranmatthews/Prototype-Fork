@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -160,8 +161,17 @@ def main():
     selected = [row for row in roster if not args.ids or row["id"] in args.ids]
     if set(args.ids) - {row["id"] for row in selected}:
         raise ValueError("Unknown character/region ID")
-    packed = sum(pack(row, fonts, args.work, args.output, core) for row in selected)
+    packed = 0
+    rejected = 0
+    for row in selected:
+        try:
+            packed += pack(row, fonts, args.work, args.output, core)
+        except ValueError as error:
+            rejected += 1
+            print(f"{row['id']}: {error}", file=sys.stderr)
     print(f"{packed} of {len(selected)} selected glyphs have all six native paintings")
+    if rejected:
+        raise SystemExit(f"{rejected} glyphs need another source painting or registration review")
 
 if __name__ == "__main__":
     main()

@@ -54,6 +54,8 @@ if (typeof window !== 'undefined') window.addEventListener('online', async () =>
 });
 
 function tileFor(g: RooAtlasGlyph, palette: Palette, frame: number): Tile {
+  const native = individualIndex(g.page!);
+  if (native >= 0) return individualFrame(native, palette, frame);
   const page = pages.get(g.page!)!;
   if (!page.light) frame = 0;
   const key = [g.page, g.x, g.y, palette, frame].join('/');
@@ -87,20 +89,13 @@ function tileFor(g: RooAtlasGlyph, palette: Palette, frame: number): Tile {
 }
 
 export function localeGlyphImage(g: RooAtlasGlyph, palette: Palette, frame: number) {
-  const native = individualIndex(g.page!);
-  if (native >= 0) return individualFrame(native, palette, frame);
-  // Chrome uses a different downsampling kernel for a large decoded image and a small canvas.
-  // Rasterize all three states from the same sized tile so a glint cannot move a stroke edge.
-  return { image: tileFor(g, palette, frame).canvas, x: 0, y: 0, width: g.width, height: g.height };
+  const canvas = tileFor(g, palette, frame).canvas;
+  return {image:canvas, x:0, y:0, width:canvas.width, height:canvas.height};
 }
 
 export function localeGlyphSvg(g: RooAtlasGlyph, palette: Palette, frame: number) {
-  const native = individualIndex(g.page!);
-  if (native >= 0) {
-    const {image,x,y,width,height} = individualFrame(native, palette, frame);
-    return {href:image.src, x, y, width:image.naturalWidth, height:image.naturalHeight, cropWidth:width, cropHeight:height};
-  }
   const tile = tileFor(g, palette, frame);
   tile.href ??= tile.canvas.toDataURL();
-  return { href: tile.href, x: 0, y: 0, width: g.width, height: g.height, cropWidth:g.width, cropHeight:g.height };
+  const {width,height} = tile.canvas;
+  return {href:tile.href, x:0, y:0, width, height, cropWidth:width, cropHeight:height};
 }

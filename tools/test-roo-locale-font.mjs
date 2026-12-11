@@ -62,5 +62,5 @@ try {
     assert.ok((await stat(new URL('public/fonts/roo-locales/'+asset, root))).size > 0);
   }
   assert.ok(alternates > 0);
-  console.log('PASS', lines, 'localized lines,', Object.keys(metrics.glyphs).length, 'glyph drawings,', alternates, 'regional pairs, NFC and loading geometry');
+  console.log('PASS', lines, 'localized lines,', Object.keys(painted).length, 'individual glyphs,', alternates, 'regional pairs, NFC and loading geometry');
 } finally { await server.close(); }

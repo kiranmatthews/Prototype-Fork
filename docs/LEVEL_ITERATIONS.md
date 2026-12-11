@@ -17844,3 +17844,5 @@ Prompt to playable was approximately 12 minutes. At native resolution, Chrome sw
 ## 2026-12-12 — Individual Boneman glyph masters
 
 The first playable replacement for the earlier sheet artwork took about 42 minutes from the one-character-at-a-time brief. Each glyph has six full-resolution ImageGen paintings for the gold and bonus palettes and the three light positions. The runtime displays the actual painted frames at 128, 256 or 512 pixels per cap height. The portable Font Studio export includes their full-size pixels and spacing. The first playable group includes É, か and 简. Further characters are reviewed against their individual regional outlines as they are drawn.
+
+The first 15 integrated forms use 90 individual paintings. The Japanese and Simplified Chinese forms of 骨 retain their opposing upper openings and distinct joins. The new Simplified Chinese controller label 左肩键 also has its native 肩. The integrated font lays out all 2,496 translated menu and subtitle lines in the current production catalogs.

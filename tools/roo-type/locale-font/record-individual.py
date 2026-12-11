@@ -2,8 +2,9 @@
 import argparse
 import hashlib
 import json
+import os
 import re
-import shutil
+import tempfile
 from pathlib import Path
 from PIL import Image
 
@@ -29,10 +30,17 @@ def main():
     out = ART / item["palette"] / item["lighting"] / f"{item['region']}-u{ord(char):04x}.png"
     out.parent.mkdir(exist_ok=True, parents=True)
     data = args.source.read_bytes()
-    if out.exists() and out.read_bytes() != data:
-        raise ValueError(f"Another candidate already occupies {out}")
-    if not out.exists():
-        shutil.copyfile(args.source, out)
+    # Publish complete bytes atomically when two individual jobs finish close together.
+    with tempfile.NamedTemporaryFile(dir=out.parent, prefix=".painting-", delete=False) as candidate:
+        candidate.write(data)
+        os.fchmod(candidate.fileno(), 0o644)
+    try:
+        os.link(candidate.name, out)
+    except FileExistsError:
+        if out.read_bytes() != data:
+            raise ValueError(f"Another candidate already occupies {out}")
+    finally:
+        os.unlink(candidate.name)
     item.update(file=str(out.relative_to(ART)), size=list(size), source=args.source.name,
                 sha256=hashlib.sha256(data).hexdigest())
     with (ART / "renders.jsonl").open("a") as manifest:
