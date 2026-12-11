@@ -19,6 +19,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
+import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
@@ -2056,6 +2057,7 @@ export class Player {
   private emergencyEjectCharging = false;
   private emergencyEjectUsed = false;
   private emergencyEjectLandingPending = false;
+  private boardEjectTapT = Infinity; // seconds since X was last pressed in this board air: Abandon Ship is the second press of a rapid pair
   private rollLandingT = -1;
   private rollLandingDuration = ROLL_LANDING_DURATION;
   private boardRunCarry = false;
@@ -6938,6 +6940,7 @@ export class Player {
     this.flipTimer = this.grounded ? 0 : Math.max(0, this.flipTimer - dt);
     if (this.grounded || this.state === 'grind') {
       this.airJumpUsed = false; // double jump re-arms on any contact
+      this.boardEjectTapT = Infinity; // ...and a tap in the air before it is no half of a double tap after it
       this.doubleJumpAir = false;
       this.rearmAirSpinGlide();
       this.airborneT = 0; // the double-jump window clock starts at takeoff
@@ -7563,7 +7566,8 @@ export class Player {
         else if (vertRelease.action === 'abandon' && this.boardAbandonAllowed)
           this.performBoardAbandon(vertRelease.charge, 'Board Abandon', this.vertAir);
 
-        // Ordinary board airs use their second release to abandon the board.
+        // An ordinary board air abandons the board on a rapid double tap of X;
+        // one tap alone is its double jump (stepAir), and he keeps the board.
         // Vert retains its existing adjacent-spine transfer sequence. In a park
         // or competition the vert's third release is still spent, but keeps
         // the board.
@@ -8202,6 +8206,7 @@ export class Player {
     this.emergencyEjectCharging = false;
     this.emergencyEjectUsed = false;
     this.emergencyEjectLandingPending = false;
+    this.boardEjectTapT = Infinity;
     this.deckTricksThisAir.clear();
     this.grindAirTrickCompleted = false;
     const t = Math.min(1, this.chargeTimer / (TUNING.jumpChargeTime));
@@ -11031,9 +11036,28 @@ export class Player {
     return this.runLevel?.alwaysSkate !== true && !this.competitionMode;
   }
 
+  /** The board's double jump is open in this air: an ordinary ollie's, the
+   * deck under him and nothing else owning the air. (A take from before the
+   * board had one replays without it.) */
+  private get boardDoubleJumpEligible(): boolean {
+    return !legacyBoardEjectReplay() && this.state === 'air' && this.boardOllieAir && this.freeSkate &&
+      this.airFromSkate && this.airGrav === 'board' && !this.vertAir && !this.pipeHang && !this.wallriding;
+  }
+
+  /** The board's double jump: the deck pops a second time in an ollie's air and
+   * stays under him. His travel is kept whole; only the rise is new. */
+  private boardDoubleJump(): void {
+    this.vVel = TUNING.boardDoubleJumpVelocity;
+    // The drawn ollie reads its rise against the pop that began it, and this pop begins one.
+    this.launchVy = this.vVel;
+    this.jumpBufferT = this.jumpBufferCharge = 0; // the tap was this jump, not a hop to make on landing
+    this.lastJumpType = 'Board Double Jump';
+    sfx.play('ollie', 0.7, 1.12);
+  }
+
   private tickEmergencyBoardEject(dt: number, input: Input): boolean {
-    // Both spring modes share the fresh press/release air jump. Ordinary
-    // board ollies retain their existing Emergency Eject gesture.
+    // Both spring modes share the air jump, and an ordinary board ollie has
+    // the Emergency Eject.
     const springAir = this.trampolineAir && this.bounceJump && !this.airJumpUsed;
     const eligible =
       this.state === 'air' &&
@@ -11048,16 +11072,37 @@ export class Player {
     if (!eligible) {
       this.emergencyEjectCharging = false;
       this.emergencyEjectChargeT = 0;
+      this.boardEjectTapT = Infinity;
       return false;
     }
 
+    // Throwing the board takes a RAPID DOUBLE TAP of X: the second press of a
+    // pair arms it and that press's release throws, charged by its hold as the
+    // eject always was. One press alone never throws the board. It is the
+    // board's double jump (stepAir), or a wall plant, or the hold that loads
+    // the landing. On foot there is no board to lose, and a take from before
+    // the double tap was played with one press: there one press arms it.
+    const doubleTap = this.freeSkate && !legacyBoardEjectReplay();
+    if (doubleTap) this.boardEjectTapT += dt;
     if (input.jumpPressed) {
-      this.emergencyEjectCharging = true;
-      this.emergencyEjectChargeT = 1e-4;
+      if (!doubleTap || this.boardEjectTapT <= TUNING.boardEjectDoubleTap) {
+        this.emergencyEjectCharging = true;
+        this.emergencyEjectChargeT = 1e-4;
+      }
+      this.boardEjectTapT = 0;
     }
     if (this.emergencyEjectCharging && input.jumpHeld)
       this.emergencyEjectChargeT = Math.min(0.4, this.emergencyEjectChargeT + dt);
-    if (!input.jumpReleased || !this.emergencyEjectCharging) return false;
+    if (!input.jumpReleased) return false;
+    if (!this.emergencyEjectCharging) {
+      // A lone tap on the board in a spring's flight is spent here: that air
+      // has no double jump of the board's, and never had the ordinary one.
+      // (Letting go of the X that boosted the bounce is no tap: it was not
+      // pressed in this air.)
+      if (!doubleTap || !springAir || this.boardEjectTapT === Infinity) return false;
+      this.airTapT = 0;
+      return true;
+    }
 
     const charge = THREE.MathUtils.clamp(this.emergencyEjectChargeT / 0.4, 0, 1);
     this.performBoardAbandon(charge, this.freeSkate?'Emergency Eject':'Trampoline Jump', false);
@@ -11327,7 +11372,8 @@ export class Player {
     }
 
     // DOUBLE JUMP (tuner toggle): a quick mid-air TAP of X pops a second,
-    // smaller jump — one per air, on-foot airs only. A TAP, specifically:
+    // smaller jump — one per air, in an on-foot air or the board's ollie air
+    // (boardDoubleJump: the deck pops again and stays under him). A TAP, specifically:
     // press-and-HOLD is the landing recharge (the skate habit of loading X
     // back up mid-air), and that must never pop — so the double fires on
     // the release of a sub-0.2s press, not on the press itself. Hangs,
@@ -11336,7 +11382,7 @@ export class Player {
     // FULL-CHARGE jump, and each air multiplies it by its launch pop relative
     // to that (arrow-crate boosts get longer, quick taps shorter). A plain
     // walk-off fall launches with no pop — it keeps the base window so ledge
-    // saves still work.
+    // saves still work. The board's is scaled from a full-charge ollie.
     const directStudy = this.footJumpStudyFlight?.direct === true;
     if (directStudy) {
       this.footStudyApexY = Math.max(this.footStudyApexY, this.pos.y);
@@ -11355,16 +11401,17 @@ export class Player {
         this.footStudyFrame = 20 + 20 * Math.min(1, descent / .85);
       }
     }
+    const boardDouble = this.boardDoubleJumpEligible;
     const djWindow =
       TUNING.doubleJumpWindow *
       (this.launchVy > 1
-        ? THREE.MathUtils.clamp(this.launchVy / Math.max(TUNING.jumpVelocity, 1), 0.3, 2)
+        ? THREE.MathUtils.clamp(this.launchVy / Math.max(boardDouble ? TUNING.ollieVelocity : TUNING.jumpVelocity, 1), 0.3, 2)
         : 1);
     if (
       TUNING.doubleJump > 0.5 &&
       !this.isBailing &&
       (directStudy && this.footJumpStudyPhysics ? this.vVel < 3 && this.vVel > -15 : this.airborneT <= djWindow) &&
-      (!this.airFromSkate || this.bounceJump) && // a crate bounce earns a tap even mid-skate-air
+      (!this.airFromSkate || this.bounceJump || boardDouble) && // a crate bounce earns a tap even mid-skate-air
       !coyoteInputOwned &&
       !this.vertAir &&
       !this.slamActive &&
@@ -11379,32 +11426,35 @@ export class Player {
       if ((wallTap || input.jumpReleased && this.airTapT > 0) && !this.airJumpUsed) {
         this.airTapT = 0;
         this.airJumpUsed = true;
-        this.doubleJumpAir = true;
-        // Double jump cleanly takes over from an active spin glide, preserving
-        // any remaining glide budget for the second apex.
-        if (this.airSpinGlideActive) {
-          this.endAirSpinGlide(false);
-          this.spinTimer = 0;
-          this.spinAngle = 0;
+        if (boardDouble) this.boardDoubleJump();
+        else {
+          this.doubleJumpAir = true;
+          // Double jump cleanly takes over from an active spin glide, preserving
+          // any remaining glide budget for the second apex.
+          if (this.airSpinGlideActive) {
+            this.endAirSpinGlide(false);
+            this.spinTimer = 0;
+            this.spinAngle = 0;
+          }
+          this.airSpinGlideEaseT = 0;
+          const study = this.footJumpStudyPhysics;
+          this.vVel = study ? studyJumpVelocity(THREE.MathUtils.lerp(
+            study.doubleMinimumHeight ?? study.doubleHeight, study.doubleHeight, this.footStudyCharge),
+            study.gravity, dt) : TUNING.doubleJumpVelocity;
+          if (directStudy) {
+            this.footStudyFrame = 5;
+            this.footStudyApexY = this.pos.y;
+          }
+          this.speed *= TUNING.doubleJumpHorizontalScale;
+          this.slideAirLat *= TUNING.doubleJumpHorizontalScale;
+          this.walkVelocity.multiplyScalar(TUNING.doubleJumpHorizontalScale);
+          // The second jump owns its pose and cleanly interrupts any first-jump
+          // flip that was still in progress.
+          this.flipTimer = 0;
+          this.starTimer = 0;
+          this.lastJumpType = 'Double Jump';
+          sfx.playJump(true);
         }
-        this.airSpinGlideEaseT = 0;
-        const study = this.footJumpStudyPhysics;
-        this.vVel = study ? studyJumpVelocity(THREE.MathUtils.lerp(
-          study.doubleMinimumHeight ?? study.doubleHeight, study.doubleHeight, this.footStudyCharge),
-          study.gravity, dt) : TUNING.doubleJumpVelocity;
-        if (directStudy) {
-          this.footStudyFrame = 5;
-          this.footStudyApexY = this.pos.y;
-        }
-        this.speed *= TUNING.doubleJumpHorizontalScale;
-        this.slideAirLat *= TUNING.doubleJumpHorizontalScale;
-        this.walkVelocity.multiplyScalar(TUNING.doubleJumpHorizontalScale);
-        // The second jump owns its pose and cleanly interrupts any first-jump
-        // flip that was still in progress.
-        this.flipTimer = 0;
-        this.starTimer = 0;
-        this.lastJumpType = 'Double Jump';
-        sfx.playJump(true);
       }
     } else {
       this.airTapT = 0;
@@ -18957,6 +19007,7 @@ export class Player {
     const rescued = this.retireAirRescueFailure();
     this.clearCoyoteJumpWindow();
     this.airJumpUsed = false;
+    this.boardEjectTapT = Infinity; // a tap before the bounce is no half of a double tap after it
     this.doubleJumpAir = false;
     this.rearmAirSpinGlide();
     this.wallKickAir = false; // a bounce is a fresh foot air: direct control again
@@ -23105,7 +23156,8 @@ export class Player {
   //    and fires the instant the body touches. That press is only taken away
   //    from the double jump and the board eject when a kickable face really is
   //    within reach along the line of travel (wallPlantAhead); if the wall
-  //    never comes, a tap goes back to the double jump it would have been.
+  //    never comes, a tap on foot goes back to the double jump it would have
+  //    been (on the board, whose claim waits far longer, it is spent).
   //  - LATE: the impact opens wallPlantContactT, and an X inside it kicks off
   //    while the body is still on the face. A skater who hits a wall fast
   //    enough to wipe out is already tumbling, so that plant has to be early.
@@ -23145,7 +23197,8 @@ export class Player {
       nx * this.wallPlantLastNormal.x + nz * this.wallPlantLastNormal.z > CONST.wallPlantSameFace;
   }
 
-  /** The double jump as stepAir will judge it this step. */
+  /** The on-foot double jump as stepAir will judge it this step. (The board's
+   * own is boardDoubleJumpEligible; nothing on the board asks this.) */
   private doubleJumpOpen(): boolean {
     const directStudy = this.footJumpStudyFlight?.direct === true;
     const window = TUNING.doubleJumpWindow * (this.launchVy > 1

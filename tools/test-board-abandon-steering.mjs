@@ -22,6 +22,11 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
   };
   // Haunted Hassle frame 6817: a 23 m/s ollie was about 1.6° off the lane
   // when the second jump release arrived with straight back already held.
+  // (Abandon Ship is a rapid double tap now: a tap leads the press that take held.)
+  const tap = sample => {
+    p.step(dt, makeInput({ ...sample, jumpPressed: true, jumpHeld: true }), level);
+    p.step(dt, makeInput({ ...sample, jumpReleased: true }), level);
+  };
   const replayPullback = (offset, moveY, park) => {
     level.skatepark = park;
     TUNING.boardAbandonSteering = 25;
@@ -35,6 +40,7 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
     p.axisF.set(Math.sin(offset), 0, -Math.cos(offset));
     p.axisL.set(p.axisF.z, 0, -p.axisF.x);
     p.camDir.set(0, 0, -1);
+    tap({ moveY: -1 });
     for (let i = 0; i < 14; i++) {
       p.step(dt, makeInput({ moveY: -1, jumpPressed: i === 0, jumpHeld: true }), level);
     }
@@ -88,7 +94,7 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
     {
       // A park lets him abandon ship as any course does. A judged competition
       // run keeps him on the board, and so does a take recorded before parks
-      // let him off it: the same second release is an ordinary skate input there.
+      // let him off it: the same double tap is ordinary skate input there.
       const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
       const secondRelease = (competition, legacy) => {
         setLegacyBoardRulesReplay(legacy);
@@ -103,14 +109,15 @@ await withSkateRuntime(async({server,player:p,level,CONST,TUNING})=>{
             freeSkate: true, airFromSkate: true, airGrav: 'board', boardOllieAir: true, airMomentum: true });
           p.axisF.set(0, 0, -1);
           p.axisL.set(p.axisF.z, 0, -p.axisF.x);
+          tap({ moveY: -1 });
           for (let i = 0; i < 14; i++) p.step(dt, makeInput({ moveY: -1, jumpPressed: i === 0, jumpHeld: true }), level);
           p.step(dt, makeInput({ moveY: -1, jumpReleased: true }), level);
           return p.freeSkate && !p.boardAbandonActive && !p.looseBoard;
         } finally { setLegacyBoardRulesReplay(false); p.competitionMode = false; }
       };
       assert.equal(secondRelease(false, false), false, 'a park did not let the rider abandon ship');
-      assert.equal(secondRelease(true, false), true, 'a competition run keeps the rider on the board through a second release');
-      assert.equal(secondRelease(false, true), true, 'an older take keeps the rider on the board through a second release');
+      assert.equal(secondRelease(true, false), true, 'a competition run keeps the rider on the board through a double tap');
+      assert.equal(secondRelease(false, true), true, 'an older take keeps the rider on the board through a double tap');
     }
     level.skatepark = false;
     run(100);const heading=p.axisF.clone();TUNING.boardAbandonSteering=0;

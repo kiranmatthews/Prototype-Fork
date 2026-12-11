@@ -45,6 +45,10 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
    assert.ok(p.speed<speed-2,'back input cannot shorten a mounted spring arc');
    launch(x,{board:true});tick({jumpReleased:true});
    assert.equal(p.emergencyEjectLandingPending,false,'releasing the bounce boost abandoned without a fresh press');
+   // On the board, Abandon Ship is a rapid double tap of X: one tap alone keeps the board and adds no jump.
+   const rise=p.vVel;tick({jumpPressed:true,jumpHeld:true});tick({jumpReleased:true});
+   assert.equal(p.emergencyEjectLandingPending,false,'one tap in a mounted spring flight abandoned the board');
+   assert.ok(p.freeSkate&&!p.looseBoard&&!p.doubleJumpAir&&p.vVel<rise,'one tap in a mounted spring flight changed the flight');
    tick({jumpPressed:true,jumpHeld:true});for(let i=0;i<8;i++)tick({jumpHeld:true});
    const carry=p.speed;tick({jumpReleased:true});
    assert.equal(p.lastJumpType,'Emergency Eject');assert.equal(p.emergencyEjectLandingPending,true);
@@ -72,8 +76,11 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
  p.freeSkate=true;p.speed=12;for(let i=0;i<12;i++)tick({jumpHeld:true});tick({jumpReleased:true});
  assert.equal(p.boardOllieAir,true);assert.equal(p.launchCameraPresentation,null);
  const x=p.pos.x;for(let i=0;i<4;i++)tick({moveX:1});assert.ok(Math.abs(p.pos.x-x)<.001);
+ // One tap in an ollie's air is the board's double jump; a second, quick tap throws the board.
+ tick({jumpPressed:true,jumpHeld:true});tick({jumpReleased:true});
+ assert.equal(p.lastJumpType,'Board Double Jump');assert.equal(p.freeSkate,true);
  tick({jumpPressed:true,jumpHeld:true});tick({jumpReleased:true});assert.equal(p.lastJumpType,'Emergency Eject');
  assert.equal(JSON.stringify(TUNING),original);
  console.log(JSON.stringify({rows,ordinaryOllie:true,footAirPop:true,smallSpringUnchanged:true,tuningUnchanged:true},null,2));
- console.log('PASS trampoline sidesteps, countersteering, braking, neutral carry, native arcs and fresh-release abandon-ship.');
+ console.log('PASS trampoline sidesteps, countersteering, braking, neutral carry, native arcs and double-tap abandon-ship.');
 },{levelEntry:{id:'__trampoline-controls',name:data.name,data}});

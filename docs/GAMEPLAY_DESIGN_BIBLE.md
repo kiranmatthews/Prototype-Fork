@@ -249,11 +249,14 @@ Dimensions and timings here apply to this game's player, board and components. [
 | Held arrow + double jump | **7.65 m** above its lid | floor arrow: 8.8 m → **7 crates** |
 | Board ollie, full charge | ≈ 1.7 m | 1 crate — the board cannot ollie onto a 2-stack |
 | Board ollie, tap | ≈ 0.56 m | cannot clear a crate |
+| Board full ollie + board double jump at the apex (measured December 2026) | **2.84 m** | **2 crates** (2.30 m): only the double jump puts the board on a 2-stack |
+| Board tap ollie + board double jump at the apex | 1.76 m | 1 crate |
 | Grind jump (pop 12.5 m/s) | ≈ 2.4 m above the rail | a row one crate higher |
 | Ledge grab out of a jump (lip ≤ 2.4 m above the feet) | platform lips to ≈ 5.2 m (full jump) / ≈ 7.0 m (double) | never crate tops; never from the ground (XV.3) |
 
 The double jump fires after *any* launch (floor, crate bounce, arrow) and adds ≈ 1.74 m; all values
-in the table assume the listed input.
+in the table assume the listed input. The board has its own (one tap of X in an ollie's air, once per
+air, 8.5 m/s): it adds ≈ 1.06 m to a full ollie, keeps him on the board and keeps all his speed.
 
 **Head reach (breaking a floating crate from below)** is the feet apex + ≈ 0.92 m (the player box is
 0.92 m tall, `CONST.playerHalf.y = 0.46`). Above the floor: full jump ≈ 3.8 m; double jump ≈ 5.5 m;
@@ -293,6 +296,8 @@ release-to-jump: a *tap* is the shortest press, a *full* jump holds ≈ 0.4 s.
 | Board full ollie from cruise | **9.36 m** | 8.1 | 1.78 m | holding Jump to charge also accelerates: 12 → 15.6 m/s at take-off |
 | Board full ollie from 18 m/s | 12.55 m | 10.9 | 1.78 m | take-off 20.9 m/s |
 | Board full ollie at charge maximum (23 m/s) | **13.83 m** | 12.0 | 1.78 m | |
+| Board full ollie from cruise + board double jump | **14.8 m** tapped at the apex; **17.2 m** tapped just before touchdown | 12.9 / 14.9 | 2.84 m / 1.78 m | measured December 2026 with the stick held forward, in a run whose plain ollie carried 9.62 m; the double jump keeps all the horizontal speed |
+| Board full ollie at charge maximum + board double jump | **21.9 m** at the apex; **25.4 m** just before touchdown | 19.0 / 22.0 | 2.84 m / 1.78 m | the same run's plain ollie carried 14.22 m. A crossing the board must not skip has to be wider than this |
 
 Holding Jump accelerates the board during the charge. Use the speed at take-off when sizing a required crossing.
 

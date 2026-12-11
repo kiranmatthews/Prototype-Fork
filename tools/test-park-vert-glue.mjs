@@ -4,8 +4,9 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 // Park hang time stays on curved vert. Swept copings lock the hang (closed
 // loops included, across their seam); authored park pools, which have no
 // coping polyline, re-seat the hang on their wall each step; a park coping
-// that runs out ends the glue, not the air. Abandon Ship is a course move:
-// parks and competitions keep the rider on the board.
+// that runs out ends the glue, not the air. Abandon Ship (a rapid double tap
+// of X in an ollie's air) is a course move: parks and competitions keep the
+// rider on the board. One tap is the board's double jump everywhere.
 await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  const {findLevel}=await server.ssrLoadModule('/src/level.ts');
  const {copingPlane}=await server.ssrLoadModule('/src/vertHangPlane.ts');
@@ -116,8 +117,8 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   l.dispose();
  }
 
- // Abandon Ship: a course move only.
- const ollieThenPress=(id)=>{
+ // Abandon Ship: a course move only, and a rapid double tap of X. One tap is the board's double jump.
+ const ollieThenPress=(id,taps=1)=>{
   const l=build(id),p=rider(l,id);p.respawn(l,true,true);
   place(p,l,p.pos.clone(),p.axisF.lengthSq()?p.axisF.clone():V(0,-1),9);
   let airborne=-1,result=null;
@@ -126,19 +127,25 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
    if(f===5){input.jumpPressed=true;input.jumpHeld=true;}else if(f>5&&f<12)input.jumpHeld=true;else if(f===12)input.jumpReleased=true;
    if(airborne<0&&f>12&&p.state==='air')airborne=f;
    const k=airborne<0?-1:f-airborne;
-   if(k===3){input.jumpPressed=true;input.jumpHeld=true;}else if(k>3&&k<7)input.jumpHeld=true;else if(k===7)input.jumpReleased=true;
+   // Each tap is pressed on its first frame, held for three and let go on the fifth; the pair is 6 frames apart.
+   for(let tap=0;tap<taps;tap++){
+    const t=k-3-tap*6;
+    if(t===0){input.jumpPressed=true;input.jumpHeld=true;}else if(t>0&&t<4)input.jumpHeld=true;else if(t===4)input.jumpReleased=true;
+   }
    step(p,l,input);
-   if(k===9)result={type:p.lastJumpType,mounted:p.freeSkate,loose:!!p.looseBoard};
+   if(k===9+(taps-1)*6)result={type:p.lastJumpType,mounted:p.freeSkate,loose:!!p.looseBoard};
   }
   l.dispose();
   assert.ok(result,`${id}: the ollie never left the ground`);
   return result;
  };
- for(const id of ['jungle-cup','waterpark-cup']){
-  const r=ollieThenPress(id);
-  assert.ok(r.mounted&&!r.loose&&r.type!=='Emergency Eject',`${id}: a second X in a park air must keep the board ${JSON.stringify(r)}`);
+ for(const id of ['jungle-cup','waterpark-cup'])for(const taps of [1,2]){
+  const r=ollieThenPress(id,taps);
+  assert.ok(r.mounted&&!r.loose&&r.type==='Board Double Jump',`${id}: ${taps} X in a park air must double jump and keep the board ${JSON.stringify(r)}`);
  }
- const course=ollieThenPress('flats');
+ const tapped=ollieThenPress('flats');
+ assert.ok(tapped.type==='Board Double Jump'&&tapped.mounted&&!tapped.loose,`one X in a course air is the board's double jump ${JSON.stringify(tapped)}`);
+ const course=ollieThenPress('flats',2);
  assert.ok(course.type==='Emergency Eject'&&!course.mounted&&course.loose,`courses keep Abandon Ship ${JSON.stringify(course)}`);
  {
   // A competition vert air spends its third release without throwing the board.
@@ -154,5 +161,5 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
   l.dispose();
   assert.ok(result&&result.mounted&&!result.loose&&result.type!=='Board Abandon'&&result.stage===3,`park vert third release must keep the board ${JSON.stringify(result)}`);
  }
- console.log('PASS Abandon Ship: parks and competitions keep the board (ollie and vert); courses still eject.');
+ console.log('PASS Abandon Ship: parks and competitions keep the board (ollie and vert); courses eject on a double tap; one tap double jumps.');
 });

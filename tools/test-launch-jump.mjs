@@ -157,6 +157,10 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
   }
   assert.ok(verticalLaunched);
   p.freeSkate=true;p.airFromSkate=true;p.airGrav='board';p.boardOllieAir=false;p.airJumpUsed=false;
+  // Abandon Ship is a rapid double tap of X: one tap alone keeps him on the board.
+  p.step(CONST.fixedStep,makeInput({jumpPressed:true,jumpHeld:true}),level);
+  p.step(CONST.fixedStep,makeInput({jumpReleased:true}),level);
+  assert.ok(p.freeSkate&&!p.emergencyEjectLandingPending&&p.launchPresentation,'one tap in a spring flight threw the board');
   p.step(CONST.fixedStep,makeInput({jumpPressed:true,jumpHeld:true}),level);
   p.step(CONST.fixedStep,makeInput({jumpReleased:true}),level);
   assert.ok(p.emergencyEjectLandingPending,'native spring board-abandon gesture failed');

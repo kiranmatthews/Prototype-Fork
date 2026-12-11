@@ -39,6 +39,9 @@ try{
   await page.waitForFunction(()=>window.__game.player.boardRolling,null,{timeout:10000});await page.keyboard.up('Space');
   await page.waitForFunction(()=>window.__game.player.boardOllieAir,null,{timeout:10000});
   const first=await sample();assert.equal(first.board,true);
+  // Abandon Ship is a rapid double tap of X: the first tap is the board's double jump, the second press arms the throw.
+  await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.boardEjectTapT<1);await page.keyboard.up('Space');await page.waitForFunction(()=>!window.__game.player.rawInput.jumpHeld);
+  const tapped=await sample();assert.equal(tapped.type,'Board Double Jump');assert.equal(tapped.mounted,true);
   await page.keyboard.down('Space');await page.waitForFunction(()=>window.__game.player.emergencyEjectCharging);await page.keyboard.up('Space');
   await page.waitForFunction(()=>window.__game.player.emergencyEjectLandingPending,null,{timeout:10000});
   const second=await sample();assert.equal(second.board,false);assert.equal(second.mounted,false);assert.equal(second.type,'Emergency Eject');
@@ -46,7 +49,7 @@ try{
   await page.waitForFunction(()=>!window.__game.player.rawInput.jumpHeld);
   const third=await sample();assert.equal(third.board,false);assert.equal(third.double,false);assert.ok(third.velocity<second.velocity,'extra press added another airborne jump');
   if(!lite)await page.screenshot({path:out+'/second-jump-abandon.png'});
-  checks.push({mode,jump:{first,second,third}});console.log('PASS '+mode+' native ollie → second-release abandon → no extra jump');
+  checks.push({mode,jump:{first,second,third}});console.log('PASS '+mode+' native ollie → tap double jump → double-tap abandon → no extra jump');
   await page.goto(base+'?playtest&level=warproom&lockedProgression'+suffix);await ready();await page.getByRole('button',{name:/LEVEL STATS/}).click();
   await page.locator('.game-level-row').first().waitFor();
   assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(r=>r.dataset.levelKey)),['treehouse-trail']);

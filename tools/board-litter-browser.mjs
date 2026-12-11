@@ -54,7 +54,7 @@ try {
   await step(4);
   const report = { loadSeconds: Math.round((Date.now() - started) / 1000), throws: [] };
   const before = await pile();
-  // Each throw is the game's own Abandon Ship: a board air, then hold and release Space.
+  // Each throw is the game's own Abandon Ship: a board air, then a rapid double tap of Space.
   const eject = async (x, speed) => {
     for (const k of keys) await page.keyboard.up(k);
     const thrown = (await pile()).thrown;
@@ -64,6 +64,8 @@ try {
       p.state = 'air'; p.grounded = false; p.groundHit = null; p.speed = speed; p.vVel = 0; p.freeSkate = true; p.airFromSkate = true;
       p.airGrav = 'board'; p.boardOllieAir = true; p.airMomentum = true; p.emergencyEjectUsed = false;
     }, [x, speed]);
+    await page.keyboard.down('Space'); await step(2);
+    await page.keyboard.up('Space'); await step(2);
     await page.keyboard.down('Space'); await step(4);
     await page.keyboard.up('Space'); await step(2);
     const after = await pile();
