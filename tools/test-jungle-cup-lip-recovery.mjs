@@ -19,12 +19,13 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
     player.points=1234;
   };
   let cases=0,worstRecovery=0;
-  const recover = label => {
+  const recover = (label,eachStep) => {
     let wipeouts=0;player.onWipeout=()=>wipeouts++;
     player.bail();assert.equal(player.isBailing,true);
     let recovered=false;
     for(let frame=0;frame<360;frame++){
       step(makeInput());
+      eachStep?.();
       assert.ok(player.pos.toArray().every(Number.isFinite),`${label}: nonfinite position`);
       assert.ok(player.pos.y>=-.05,`${label}: clipped below the foundation`);
       assert.ok(player.axisF.lengthSq()>.99,`${label}: the bail erased the travel heading`);
@@ -81,5 +82,30 @@ await withSkateRuntime(async ({ THREE, player, level, step }) => {
     if(player.grounded&&player.rideNormal.y<.05||player.vertAir){reached=true;break;}
   }
   assert.ok(reached);recover('actual upper vert');
-  console.log(`PASS Jungle Cup bail recovery: ${cases} deck/corner/seam/air/transition cases, no input, no heading loss/death or repeated bail; automatic remount. Longest recovery ${worstRecovery.toFixed(2)}s.`);
+  // A wipeout part-way up the wall. Its face is ground to his point, which is carried level, and the wall is a
+  // thin shell: the point once came out behind the face, in under the wall's own deck, and he got up down there
+  // on the foundation. Every step of a real straight climb is tried; the park's wall may never stand over him.
+  const fromAbove=new THREE.Raycaster(),straightDown=new THREE.Vector3(0,-1,0);
+  const underOwnWall=()=>{
+    fromAbove.set(new THREE.Vector3(player.pos.x,30,player.pos.z),straightDown);fromAbove.far=60;
+    const top=fromAbove.intersectObjects(level.groundMeshes,false)[0];
+    return !!top&&top.object.name==='vertramp'&&top.point.y>player.pos.y+1;
+  };
+  const climbing=()=>player.grounded&&player.groundHit?.vert===true&&player.rideNormal.y<.97;
+  const climbSteps=[];
+  place([0,.1,10],[0,0,1],15.3);
+  for(let frame=0,lastY=player.pos.y;frame<200;frame++,lastY=player.pos.y){
+    step(makeInput({jumpHeld:true,jumpPressed:frame===0}));
+    if(climbing()&&player.pos.y>lastY+1e-3)climbSteps.push(frame);
+    else if(climbSteps.length)break;
+  }
+  assert.ok(climbSteps.length>=6,'the straight climb was not found');
+  for(const last of climbSteps){
+    place([0,.1,10],[0,0,1],15.3);
+    for(let frame=0;frame<=last;frame++)step(makeInput({jumpHeld:true,jumpPressed:frame===0}));
+    assert.ok(climbing(),'the climb did not repeat');
+    const label=`mid-climb at ${player.pos.y.toFixed(2)} m`;
+    recover(label,()=>assert.ok(!underOwnWall(),`${label}: went through the wall, in under its deck`));
+  }
+  console.log(`PASS Jungle Cup bail recovery: ${cases} deck/corner/seam/air/transition/climb cases, no input, no heading loss/death or repeated bail; automatic remount. Longest recovery ${worstRecovery.toFixed(2)}s.`);
 });

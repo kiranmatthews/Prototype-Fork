@@ -419,6 +419,8 @@ export interface WallPathRuntime {
   height: number;
   heights?: number[];
   closed: boolean;
+  /** A collider only (`invisible`): no mesh of it is drawn, so `worldSolids` holds no surface of it either. */
+  colliderOnly?: boolean;
 }
 
 export interface WallPathSample {
@@ -14207,6 +14209,7 @@ export class Level {
       built.closed,
       built.heights,
     );
+    if (invisible) runtime.colliderOnly = true;
     for (const [index, box] of built.collision.entries()) {
       (c.containment === true ? this.containmentWalls : this.walls).push(box);
       this.wallPathByBox.set(box, runtime);

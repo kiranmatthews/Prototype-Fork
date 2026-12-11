@@ -152,6 +152,7 @@ import {
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
 import type { ParkWallFace } from './parkSurfaceIndex';
+import { solidContact } from './worldSolids';
 import type { SolidQuery, SolidSurface } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
@@ -912,6 +913,21 @@ const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
 const VERT_RAY_O = new THREE.Vector3();
 const VERT_RAY_D = new THREE.Vector3();
+const FACE_BOX = new THREE.Box3();
+/**
+ * A WALL OF THE FALLEN BODY'S OWN (fallenBodyHasWallAt). Looked for at these heights above the game's point (his
+ * shins and his chest), from the point to `reach` past its own edge, and it has to face him (`facing`: the least
+ * of its normal along the collider's). A collider that stands less than `least` above his feet is not asked about.
+ */
+const OWN_WALL = { heights: [0.3, 0.9], reach: 0.3, least: 0.1, facing: 0.3 } as const;
+const OWN_WALL_SIDE = new THREE.Vector3();
+const OWN_WALL_QUERY: SolidQuery = {
+  low: 0, high: 0, radius: 0.1, ignoreGround: true,
+  // (only what faces him from that side: the end of the deck he has just come off, behind him, is not it)
+  ignoreContact: (_mesh, _point, normal) => normal.x * OWN_WALL_SIDE.x + normal.z * OWN_WALL_SIDE.z < OWN_WALL.facing,
+};
+const OWN_WALL_CONTACT = solidContact();
+const OWN_WALL_TO = new THREE.Vector3();
 // feeler height ladder relative to the remembered lip: slightly above first
 // (a rising lip pulls the hang up), then at, then a short scan below (a
 // dipping lip is re-caught instead of lost)
@@ -10661,6 +10677,9 @@ export class Player {
         (hit.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : 0.8)) {
       hit = this.queryGround(level, 0, 0, this.pos.y + 0.8) ?? hit;
     }
+    // (and the face he is lying on stops him: he does not step level through it, in under its deck)
+    if (this.isBailing && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ))
+      hit = this.queryGround(level) ?? previousGroundHit;
     const steepHit = hit !== null && hit.normal.y < CONST.steepSnapNormal;
     const upWindow = steepHit ? TUNING.wallStick : 0.8;
     // Leaving a closed authored deck must clear its side before falling to
@@ -12454,6 +12473,43 @@ export class Player {
     } else this.speed = 0;
     this.setRagdollWorldSpin(Player.RAG_WORLD_SPIN);
     this.bailVelocity.copy(velocity).setY(0);
+  }
+
+  /**
+   * STOPPED BY THE FACE HE IS LYING ON. A transition's face is ground to the game's point and never a wall: the
+   * point is carried level, then set up or down onto whatever is found under it. A rider down on the upper part of
+   * a vert wall has more travel into the wall than there is wall left in front of him (his body is let go level,
+   * at the pace he was climbing at, and a supported tumble takes its speed from that body). The point came out on
+   * the far side of the face, in under the wall's own deck, with only the foundation there to land on: he fell
+   * inside the shell and got up in it. So when a step INTO a steep face leaves the point under a surface of that
+   * same mesh, with nothing of that mesh in reach under it, the point is put back where the step began and what it
+   * and the body had into the face is taken from both. The face has stopped him, as a wall does. His travel along
+   * it is his to keep.
+   */
+  private stoppedByOwnFace(face: GroundHit | null, found: GroundHit | null, fromX: number, fromZ: number): boolean {
+    const mesh = face?.mesh;
+    if (!face || !mesh || face.vert !== true || face.normal.y >= CONST.steepSnapNormal) return false;
+    const length = Math.hypot(face.normal.x, face.normal.z);
+    if (length < 1e-4) return false;
+    const nx = face.normal.x / length, nz = face.normal.z / length;
+    // (down the face or along it he goes where the ground takes him)
+    if ((this.pos.x - fromX) * nx + (this.pos.z - fromZ) * nz > -1e-4) return false;
+    // (still on that mesh, on its face or lifted onto its deck: the ground follow has him)
+    if (found && found.mesh === mesh &&
+        found.y <= this.pos.y + (found.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8)) return false;
+    // Is that mesh over him? Looked for from above its top, down to the highest he could still be set onto.
+    const top = FACE_BOX.setFromObject(mesh).max.y + .5, reach = this.pos.y + .8;
+    if (!(top > reach)) return false;
+    this.raycaster.set(VERT_RAY_O.set(this.pos.x, top, this.pos.z), DOWN);
+    this.raycaster.far = top - reach;
+    if (this.raycaster.intersectObject(mesh, false).length === 0) return false;
+    this.pos.x = fromX;
+    this.pos.z = fromZ;
+    const into = (this.axisF.x * nx + this.axisF.z * nz) * this.speed;
+    if (into < 0) this.redirectBailVelocity(Player.RAG_TRAVEL.set(
+      this.axisF.x * this.speed - into * nx, this.vVel, this.axisF.z * this.speed - into * nz));
+    if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(nx, nz);
+    return true;
   }
 
   private sampleRagdollContact(normal: THREE.Vector3): THREE.Vector3 {
@@ -20249,9 +20305,13 @@ export class Player {
     if (insideBefore) {
       this.prevPos.x += shiftX;
       this.prevPos.z += shiftZ;
+      this.stopFallenBodyAtColliderOnlyPath(path, contact.y + contact.height, level, contact.nx, contact.nz);
       return true;
     }
-    if (this.resolveBailWallImpact(contact.nx, contact.nz)) return true;
+    const struck = this.resolveBailWallImpact(contact.nx, contact.nz);
+    // (after the blow, so that what the blow has already taken from him is not taken twice)
+    this.stopFallenBodyAtColliderOnlyPath(path, contact.y + contact.height, level, contact.nx, contact.nz);
+    if (struck) return true;
     if (this.softSkateImpact(contact.nx, contact.nz, this.speed)) return false;
     const head = Math.abs(this.axisF.x * contact.nx + this.axisF.z * contact.nz);
     if (head > 0.6 && Math.abs(this.speed) > 0.1) {
@@ -20262,6 +20322,41 @@ export class Player {
       this.speed = 0;
     }
     return false;
+  }
+
+  /**
+   * A wall path that is a collider only (`invisible`) is solid to the game's point and no solid of the bail's own
+   * scenery: that scenery is built from the meshes the world holds, and this wall has none. Nearly every one of them
+   * stands in for a face that IS drawn (a measured park's walls, the sides of a road). His body meets that face as it
+   * meets any other, and there this does nothing. Where nothing is drawn it is the barrier's case again. Held where
+   * the point was stopped, he kept his pace into a wall he could not touch, and the point took its next step's speed
+   * from him: on one floor his limbs lay through it until that pace wore off, and off a deck that ends short of it he
+   * was thrown at it over and over (some dozens of hits, and at speed he never got up). So where such a wall puts
+   * the point back and he has no wall of his own there, he loses his pace into it too.
+   */
+  private stopFallenBodyAtColliderOnlyPath(path: WallPathRuntime, top: number, level: Level, nx: number, nz: number): void {
+    if (!path.colliderOnly || !this.isBailing || !this.ragActive || !this.articulated?.active) return;
+    if (this.fallenBodyHasWallAt(top, level, nx, nz)) return;
+    this.articulated.body.stopAgainst(nx, nz);
+  }
+
+  /**
+   * Whether the bail's scenery has a wall of its own where a collider (its top at `top`, its side facing him along
+   * nx, nz) has stopped the point: something upright within his reach that way, at his shins AND at his chest, or as
+   * high as the collider itself stands when that is lower. A floor or a bank he can lie on is no wall. A collider
+   * no higher than his ankles is left as it was (true).
+   */
+  private fallenBodyHasWallAt(top: number, level: Level, nx: number, nz: number): boolean {
+    const highest = top - this.pos.y - OWN_WALL_QUERY.radius - 0.02;
+    if (highest < OWN_WALL.least) return true;
+    const reach = Math.abs(nx) * CONST.playerHalf.x + Math.abs(nz) * CONST.playerHalf.z + OWN_WALL.reach;
+    OWN_WALL_TO.set(this.pos.x - nx * reach, this.pos.y, this.pos.z - nz * reach);
+    OWN_WALL_SIDE.set(nx, 0, nz);
+    for (const height of OWN_WALL.heights) {
+      OWN_WALL_QUERY.low = OWN_WALL_QUERY.high = Math.min(height, highest);
+      if (!level.worldSolids.cast(this.pos, OWN_WALL_TO, OWN_WALL_QUERY, OWN_WALL_CONTACT, false)) return false;
+    }
+    return true;
   }
 
   /** Returns true for positional start-inside repair, false for a fresh hit. */
