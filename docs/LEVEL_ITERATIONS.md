@@ -17752,3 +17752,9 @@ The image font gained 1,013 additional characters for French, German, Spanish, B
 ImageGen painted 45 sheets from position-locked shape guides and the shipped v10 gold lettering, then painted paired directional glistens for each sheet. Noto Sans CJK JP Black and SC Black supplied the regional forms. The original Latin caps supply the bodies for the accented letters. Font Studio previews both regional forms and exports the textures, spacing, light maps and v10 palette reference. The original six v10 textures were repacked losslessly and all six decoded pixel hashes were checked.
 
 Prompt to playable was about 41 minutes. Chrome rendered all eight language selections at MAX/native, including the Japanese and Chinese option screens. A corpus check laid out 2,670 translated menu and subtitle lines. The menu layout review checked all eight languages after texture decoding, and the light-state comparison found zero changed alpha pixels beyond one byte of rounding on the sampled glyphs.
+
+## 2026-12-12 — Developer UI stays English
+
+The game language setting applies to player menus, the HUD and production cutscenes. The pause menu’s debug toggle, side panels, level editor actions, authored debug level names, replay badge, face-study controls, and browser update and recovery screens use English in every locale. The Font Studio and standalone tools open in English and preserve the player’s saved language. Removed 31 tool and browser keys from all seven translation catalogs.
+
+Prompt to playable was approximately 12 minutes. At native resolution, Chrome switched through all eight languages, exercised the English drawer and unlock switch over a Simplified Chinese pause screen, and opened the English face study and Font Studio. The production cutscene displayed all six translated subtitle cues with its original audio. The browser recorded zero console or page errors.

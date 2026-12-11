@@ -1,4 +1,3 @@
-import { label as localize } from '../i18n';
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { CutsceneActorSpec } from '../cutscene/schema';
 
@@ -9,7 +8,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
   const labels = actors.map(actor => {
     const label = document.createElement('span');
     label.className = 'storm-face-label';
-    label.textContent = localize(actor.displayName);
+    label.textContent = actor.displayName;
     root.append(label);
     return {anchor: 'actor:' + actor.id + ':head', label};
   });
@@ -19,7 +18,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
   panel.setAttribute('aria-label', 'Face comparison playback');
   const button = (text: string, action: () => void) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = localize(text); b.onclick = action;
+    b.type = 'button'; b.textContent = text; b.onclick = action;
     panel.append(b);
     return b;
   };
@@ -50,7 +49,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
   let angle = 0;
   const view = button(angles[0].name, () => {
     angle = (angle + 1) % angles.length;
-    view.textContent = localize(angles[angle].name);
+    view.textContent = angles[angle].name;
     refresh();
   });
   view.setAttribute('aria-label', 'Change viewing angle');
@@ -63,7 +62,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
   button('Exit', exit);
   root.append(panel);
   const projected = new Vector3();
-  const updatePlay = () => { toggle.textContent = localize(voice.paused || voice.ended ? 'Play' : 'Pause'); };
+  const updatePlay = () => { toggle.textContent = voice.paused || voice.ended ? 'Play' : 'Pause'; };
   const resume = () => { scrubTime = null; };
   voice.addEventListener('loadedmetadata', seekAudio);
   voice.addEventListener('playing', resume);
@@ -85,7 +84,7 @@ export function faceComparisonControls(root: HTMLElement, actors: readonly Cutsc
       scrub.value = String(time);
       clock.value = `${time.toFixed(1)} / ${duration.toFixed(1)} s`;
       if (shot && cameras) {
-        const name = localize(cameras.label());
+        const name = cameras.label();
         if (shot.textContent !== name) shot.textContent = name;
       }
     },

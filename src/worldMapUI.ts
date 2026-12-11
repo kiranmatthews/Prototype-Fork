@@ -170,12 +170,12 @@ export class WorldMapUI {
 
   private actionButton(
     action: InputAction,
-    label: string,
+    source: string,
     section: WorldMapSection,
   ): HTMLButtonElement {
     const button = node("button", "world-map-action");
     button.type = "button";
-    button.append(createInputGlyph(action), silverSecondaryLabel(label));
+    button.append(createInputGlyph(action), silverSecondaryLabel(() => label(source)));
     button.addEventListener("click", () => this.callbacks.onOpenSection(section));
     return button;
   }

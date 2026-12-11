@@ -98,7 +98,7 @@ export class RaceHud {
         const direction=Math.abs(bearing)<.65?'AHEAD':Math.abs(bearing)>2.5?'BEHIND':bearing>0?'LEFT':'RIGHT';
         const action=this.element.querySelector<HTMLElement>('[data-cart-action]');
         const label=`{grind} ${localize(c.target)}${c.onFoot&&c.distance!==null&&c.distance>5?` · ${c.distance}m ${localize(direction)}`:''}${!c.actionReady?' · '+t('WAIT'):''}`;
-        if(action&&action.dataset.label!==label){action.dataset.label=label;setPromptText(action,label);}
+        if(action&&action.dataset.label!==label){action.dataset.label=label;setPromptText(action,label,localize);}
         this.setText('[data-cart-notice]',localize(c.notice));
       }
       const item=this.element.querySelector<HTMLButtonElement>('[data-race-action="item"]')!;
@@ -194,11 +194,11 @@ export class RaceHud {
         else railControls.remove();
       }
     } else {
-      if (railControls) setPromptText(railControls,(s.railChoices ? t('Choose your thread on each platform.') + ' ' : '') + t('Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.'));
+      if (railControls) setPromptText(railControls,(s.railChoices ? t('Choose your thread on each platform.') + ' ' : '') + t('Hold {jump}; release at amber marks. Press {grind} again to catch. {left}{right} Balance / aim.'),localize);
       if (controls) {
-        setPromptText(controls,'Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon');
+        setPromptText(controls,t('Hold {jump} Accelerate · {up}{down}{left}{right} Steer · {grab} Brake · {transfer} Drift · {spin} Flame thrusters · {grind} Steal / bail · {inventory} Weapon'),localize);
         const note=document.createElement('p');
-        setPromptText(note,'Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.');
+        setPromptText(note,t('Dents stick. Engines burn. On foot, hold {jump} + a direction to skate. Green loaners parachute in. Grab one or steal a ride.'),localize);
         controls.after(note);
       }
     }

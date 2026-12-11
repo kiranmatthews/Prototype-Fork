@@ -1,4 +1,4 @@
-import { t as message, label as localize, bindLabel, onLanguageChange } from './i18n';
+import { t as message, label as localize, onLanguageChange } from './i18n';
 import { migrateParkDrive } from './legacyParkTuning';
 import {COLOURED_GEMS,type ColouredGemColour} from './colouredGems';
 import { RaceHud } from './race/hud';
@@ -330,7 +330,7 @@ export class UI {
     const statsWrap = div("hud-stats");
     const directory = document.createElement("a");
     directory.className = "hud-levelbtn";
-    bindLabel(directory, "ALL LABS & TOOLS ↗");
+    directory.textContent = "ALL LABS & TOOLS ↗";
     directory.href = new URL(`${import.meta.env.BASE_URL}labs/`, location.href).href;
     directory.style.cssText = "display:block;text-align:center;text-decoration:none;margin-bottom:10px";
     statsWrap.appendChild(directory);
@@ -338,7 +338,7 @@ export class UI {
     // top of its page): one step from the game, where the falls are met.
     const bails = document.createElement("a");
     bails.className = "hud-levelbtn";
-    bindLabel(bails, "BAIL COMPARISON ↗");
+    bails.textContent = "BAIL COMPARISON ↗";
     bails.title = "Classic (the bails before the GTA IV and Delirium study) against New (the latest), on the same falls";
     bails.href = new URL(`${import.meta.env.BASE_URL}bail-lab.html`, location.href).href;
     bails.style.cssText = directory.style.cssText;
@@ -371,7 +371,7 @@ export class UI {
     ): HTMLButtonElement => {
       const b = document.createElement("button");
       b.className = "hud-levelbtn hud-leveledit";
-      bindLabel(b, label);
+      b.textContent = label;
       b.title = title;
       b.addEventListener("click", () => {
         fn();
@@ -439,7 +439,7 @@ export class UI {
     const resetData = document.createElement("button");
     resetData.className = "hud-levelbtn";
     resetData.id = "reset-local-game-data";
-    bindLabel(resetData, "RESET LOCAL GAME DATA…");
+    resetData.textContent = "RESET LOCAL GAME DATA…";
     resetData.title = "Open the local settings/save reset screen (with confirmation and undo)";
     resetData.addEventListener("click", () => location.assign(localDataResetUrl()));
     statsWrap.appendChild(resetData);
@@ -587,6 +587,8 @@ export class UI {
 
     // ---- center messages / flash ----
     this.msgWrap = div("hud-msg");
+    this.msgWrap.lang = "en";
+    this.msgWrap.translate = false;
     this.msgTitle = div("hud-msg-title");
     this.msgSub = div("hud-msg-sub");
     this.msgWrap.appendChild(this.msgTitle);
@@ -778,8 +780,13 @@ export class UI {
     // Playtest capture badges: ▶ REPLAY while a take plays back, ● REC while
     // the canvas is being recorded to video.
     this.replayBadge = div("hud-capbadge");
+    this.replayBadge.lang = "en";
+    this.replayBadge.translate = false;
+    this.replayBadge.textContent = "▶ REPLAY";
     this.replayBadge.style.display = "none";
     this.recBadge = div("hud-capbadge hud-recbadge");
+    this.recBadge.lang = "en";
+    this.recBadge.translate = false;
     this.recBadge.textContent = "● REC";
     this.recBadge.style.display = "none";
 
@@ -839,18 +846,11 @@ export class UI {
       balanceCaption.set(message('BALANCE'));
       deathCaption.set(message('GAME OVER'));
       deathSub.textContent = message('press any button');
-      setPromptText(ttResSub, '{restart} TRY AGAIN');
-      this.replayBadge.textContent = '▶ ' + localize('REPLAY');
+      setPromptText(ttResSub, message('{restart} TRY AGAIN'), localize);
       this.prevHud.lives = -1;
     };
     refreshCaptions();
-    onLanguageChange(() => {
-      refreshCaptions();
-      this.renderLevels();
-      this.setRunModes(this.runBtn.getAttribute('aria-pressed') === 'true');
-      this.setUnlockAllLevels(this.unlockAllBtn.getAttribute('aria-pressed') === 'true');
-      this.setEndlessDeaths(this.endlessDeaths);
-    });
+    onLanguageChange(refreshCaptions);
 
     this.gameHudSurface = new GameHudSurface({
       lifeFaceUrl: lifePortraitUrl('skull'),
@@ -1680,20 +1680,20 @@ export class UI {
   }
 
   setRunModes(on: boolean): void {
-    this.runBtn.textContent = message('⏱ TIME TRIAL + COMBO: {state}', { state: message(on ? 'ON' : 'OFF') });
+    this.runBtn.textContent = '⏱ TIME TRIAL + COMBO: ' + (on ? 'ON' : 'OFF');
     this.runBtn.setAttribute('aria-pressed', String(on));
     this.runBtn.style.color = on ? "" : "#e0705a";
   }
 
   setUnlockAllLevels(on: boolean): void {
-    this.unlockAllBtn.textContent = message('UNLOCK ALL LEVELS: {state}', { state: message(on ? 'ON' : 'OFF') });
+    this.unlockAllBtn.textContent = 'UNLOCK ALL LEVELS: ' + (on ? 'ON' : 'OFF');
     this.unlockAllBtn.setAttribute("aria-pressed", String(on));
     this.unlockAllBtn.style.color = on ? "#58e08a" : "";
   }
 
   setEndlessDeaths(on: boolean): void {
     this.endlessDeaths = on;
-    this.endlessBtn.textContent = message(on ? "∞ STANDARD RULE: ENDLESS DEATHS" : "× STANDARD RULE: CLASSIC LIVES");
+    this.endlessBtn.textContent = on ? "∞ STANDARD RULE: ENDLESS DEATHS" : "× STANDARD RULE: CLASSIC LIVES";
     this.endlessBtn.style.color = on ? "#ffd45a" : "";
     if (this.livesRowEl) {
       this.livesRowEl.classList.toggle("hud-deathcount", on);
@@ -1781,7 +1781,7 @@ export class UI {
       const item = div("hud-levelitem");
       const play = document.createElement("button");
       play.className = "hud-levelbtn hud-levelplay";
-      const name = localize(entry.name);
+      const name = entry.name;
       play.textContent = entry.number === undefined ? name : `${entry.number}· ${name}`;
       play.title = entry.name;
       play.classList.toggle("active", entry.id === this.currentLevelId);
@@ -1874,7 +1874,7 @@ export class UI {
     // glyph box, and a box inside a display:none plate measures nothing.
     setPromptText(this.msgSub, sub);
     this.msgWrap.style.display = "block";
-    this.rooMsgTitle.set(localize(title));
+    this.rooMsgTitle.set(title);
     if (this.msgTimer !== undefined) window.clearTimeout(this.msgTimer);
     this.msgTimer = undefined;
     this.messageState = {

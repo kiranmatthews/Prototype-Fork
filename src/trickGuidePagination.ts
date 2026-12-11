@@ -1,3 +1,4 @@
+import { label } from './i18n';
 import { setPromptText } from './inputPromptUI';
 import { inputPrompts } from './inputPrompts';
 import { controllerDiagramMarkup } from './controllerDiagram';
@@ -55,7 +56,7 @@ export class TrickGuidePagination {
     const source = document.createElement('div');
     source.innerHTML = trickGuidePages().join('');
     for (const prompt of source.querySelectorAll<HTMLElement>('[data-guide-prompt]')) {
-      setPromptText(prompt, prompt.dataset.guidePrompt!);
+      setPromptText(prompt, label(prompt.dataset.guidePrompt!), label);
     }
     const pages: GuidePage[] = [];
     const model = inputPrompts.controllerModel;

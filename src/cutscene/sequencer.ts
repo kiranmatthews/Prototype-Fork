@@ -1,4 +1,4 @@
-import { getLanguage } from '../i18n/locale';
+import { getLanguage, label } from '../i18n';
 import '../stormDialogue/style.css';
 import * as THREE from 'three';
 import type { AnimationClip, RigBinding } from '../animation';
@@ -72,6 +72,7 @@ export interface StartCutsceneSequenceOptions {
   readonly sampleGroundY?: (x: number, z: number, fallbackY: number) => number;
   readonly volume: number;
   readonly compare?: boolean;
+  readonly useGameLanguage?: boolean;
   readonly takes?: readonly CutsceneTakeOption[];
   readonly initialTakeId?: string;
   readonly framingTakeId?: string;
@@ -99,6 +100,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     sampleGroundY,
     volume,
     compare = false,
+    useGameLanguage = true,
     takes = [],
     onTake,
     onFinish,
@@ -123,6 +125,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
   const root = document.createElement('section');
   root.className = 'storm-dialogue-ui';
+  if (!useGameLanguage) { root.lang = 'en'; root.translate = false; }
   root.setAttribute('aria-label', 'Cutscene');
   root.dataset.take = activeTakeId;
   root.dataset.cameraMode = cameraMode;
@@ -134,11 +137,11 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   const buttons = document.createElement('div');
   buttons.className = 'storm-cutscene-buttons';
 
-  function makeButton(action: InputAction, label: string, onclick: () => void) {
+  function makeButton(action: InputAction, source: string, onclick: () => void) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'world-map-action';
-    b.append(createInputGlyph(action), silverSecondaryLabel(label, false));
+    b.append(createInputGlyph(action), silverSecondaryLabel(useGameLanguage ? label(source) : source, false));
     b.onclick = onclick;
     buttons.append(b);
     return b;
@@ -375,9 +378,9 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   voice.onended = () => { if (!faceControls) close(); };
   voice.onerror = () => {
     play.hidden = true;
-    setCaptionText('Dialogue audio unavailable');
+    setCaptionText(useGameLanguage ? label('Dialogue audio unavailable') : 'Dialogue audio unavailable');
   };
-  setCaptionText('Loading dialogue…');
+  setCaptionText(useGameLanguage ? label('Loading dialogue…') : 'Loading dialogue…');
 
   const _lightPos = new THREE.Vector3();
   const _groupCenter = new THREE.Vector3();
@@ -612,7 +615,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
       // 6. Update subtitles.
       const line = subtitles.find(item => time >= item.start && time < item.end);
-      setCaptionText(line?.translations?.[getLanguage()] || line?.text || '');
+      setCaptionText((useGameLanguage && line?.translations?.[getLanguage()]) || line?.text || '');
     };
 
     sampleAt = evaluateFrame;
@@ -624,7 +627,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
   void prepare().catch(error => {
     if (closed) return;
-    setCaptionText('Dialogue unavailable');
+    setCaptionText(useGameLanguage ? label('Dialogue unavailable') : 'Dialogue unavailable');
     skip.title = error instanceof Error ? error.message : String(error);
     console.error('Cutscene sequencer', error);
   });

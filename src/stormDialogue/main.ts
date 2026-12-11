@@ -64,6 +64,7 @@ export function startStormCutscene({
     sampleGroundY,
     volume,
     compare,
+    useGameLanguage: sequence === 'rusty-rails' && !compare,
     takes: STORM_TAKES,
     initialTakeId: take,
     framingTakeId: 'audio',
