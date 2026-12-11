@@ -1229,6 +1229,7 @@ export const TEX_KINDS = [
   "plank",
   "pavement",
   "asphalt",
+  "rubber",
   "solid",
   "metal",
 ] as const;
@@ -4724,6 +4725,7 @@ export class Level {
   // Presentation semantics are authored with data so edited/copied bonus
   // stages retain their HUD without relying on a special registry id.
   hudMode: "standard" | "bonus" | "hub" = "standard";
+  readonly id: string;
   name = "";
   // Boulder-chase machinery (Boulder Dash). player.step reports its position
   // here each step so the chase can trigger, rubber-band, and reset fairly.
@@ -4946,7 +4948,6 @@ export class Level {
     box: THREE.Box3;
     collected: boolean;
   } | null = null;
-  private colouredGemLevelId='';
   readonly colouredGemPickups:{colour:ColouredGemColour;group:THREE.Group;box:THREE.Box3;collected:boolean;collectedThisRun:boolean}[]=[];
   private committedCrystal = false;
   private committedBoxGem = false;
@@ -5706,9 +5707,9 @@ export class Level {
   ): THREE.MeshPhongMaterial {
     if (kind === "ice") return createIceMaterial(mat);
     const m = this.surfaceMat(mat, kind);
-    if (kind === "solid") {
+    if (kind === "solid" || kind === "rubber") {
       m.map = null;
-      m.userData.texKind = "solid";
+      m.userData.texKind = kind;
       return m;
     }
     const tex = this.surfaceTexture(kind).clone();
@@ -5859,7 +5860,7 @@ export class Level {
       sfx.play(removed ? 'crateBounce' : 'crateBreak1', removed ? .18 : .35, removed ? 1.5 : 1.15);
     };
     this.name = entry.name;
-    this.colouredGemLevelId=entry.id;
+    this.id = entry.id;
     this.skateRace = entry.data?.skateRace ?? null;
     this.railNavigation = entry.data?.railNavigation ?? null;
     const campaignDefinition = campaignLevelById(entry.id);
@@ -7021,7 +7022,7 @@ export class Level {
         emissive: c.emissive ?? "#000000", opacity: c.opacity ?? 1,
         transparent: (c.opacity ?? 1) < 1, fog: c.fog !== false,
         side: c.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
-        map: c.tex === "solid" ? null : this.surfaceTexture(c.tex ?? "checker"),
+        map: c.tex === "solid" || c.tex === "rubber" ? null : this.surfaceTexture(c.tex ?? "checker"),
       });
       if (material instanceof THREE.MeshPhongMaterial) {
         const sheen = Level.SHEEN[c.tex!]!;
@@ -9028,7 +9029,7 @@ export class Level {
             const colour=c.gemColour,group=Level.colouredGemMesh(1.35,colour);
             group.name=`${COLOURED_GEMS[colour].label} hidden gem`;
             group.position.set(c.p[0],c.p[1]+1.65,c.p[2]);group.userData.baseY=group.position.y;
-            const collected=colouredGemCollection.has(this.colouredGemLevelId,colour);
+            const collected=colouredGemCollection.has(this.id,colour);
             group.visible=!collected;this.root.add(group);
             this.colouredGemPickups.push({colour,group,collected,collectedThisRun:false,box:new THREE.Box3().setFromCenterAndSize(
               group.position,new THREE.Vector3(2.8,3.5,2.8))});
@@ -19852,7 +19853,7 @@ export class Level {
 
   collectColouredGem(pickup:(typeof this.colouredGemPickups)[number]):boolean {
     if(pickup.collected||!this.colouredGemPickups.includes(pickup)||this.runMode)return false;
-    const fresh=colouredGemCollection.collect(this.colouredGemLevelId,pickup.colour);
+    const fresh=colouredGemCollection.collect(this.id,pickup.colour);
     pickup.collected=true;pickup.collectedThisRun=fresh;pickup.group.visible=false;this.lockTrialClock();
     if(fresh)this.glimmerBurst(pickup.group.position,COLOURED_GEMS[pickup.colour].tint);
     return fresh;

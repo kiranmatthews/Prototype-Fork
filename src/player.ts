@@ -1,3 +1,4 @@
+import { SOUND_CHECK_ID, soundBayIndex } from './levels/sound-check';
 import {COLOURED_GEMS} from './colouredGems';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { AnimationClip } from './animation/types';
@@ -5087,6 +5088,12 @@ export class Player {
     return contactMaterial(hit, !!wet);
   }
 
+  get soundContact(): ContactMaterial | 'rope' | null {
+    if (this.state === 'grind') return this.railMaterial();
+    if (this.wallriding) return this.wallMaterial;
+    return this.grounded ? this.supportSound() : null;
+  }
+
   private railMaterial(): ContactMaterial | 'rope' {
     const rail = this.grindRail;
     if (!rail || !this.runLevel) return 'metal';
@@ -6147,6 +6154,9 @@ export class Player {
         near = i;
       }
     }
+    // In Sound Check the stops mark entrances. Skating past a section's
+    // midpoint must not make the next keypress skip an entire material.
+    if (level.id === SOUND_CHECK_ID) near = soundBayIndex(this.pos.z);
     const i = near + (dir < 0 ? -1 : 1);
     if (i < 0 || i >= stops.length) return false;
     const stop = stops[i];
@@ -6158,6 +6168,7 @@ export class Player {
     if (stop.cp && !stop.cp.active)
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.masks, this.points);
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
+    else if (level.id === SOUND_CHECK_ID) level.currentSpawn.copy(level.spawnPos);
     level.caveCollapse?.reset(this.pos);
     if(level.boulder?.course){
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;

@@ -94,8 +94,18 @@ The export contains 24-bit, 44.1 kHz mono WAV files and `cues.json`. The manifes
 
 For an Unreal port, import each WAV as a Sound Wave. Map physical surfaces to the same 14 names and retain a separate shallow-water query for nonblocking water. Emit left/right contacts through Animation Notifies or the final animated foot and wrist transforms. Keep speed, impact, movement state, surface, and limb as independent inputs. Use the loop flag and speed parameters in MetaSounds, crossfade changing materials and reserve separate Sound Concurrency for voice. Keep simulation events independent of random take choice. The export is engine-neutral and has not been tested inside Unreal.
 
+## Sound Check
+
+[Play Sound Check](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sound-check) to hear every material in one pass. Run or skate down the centre, or use **K** and **L** to repeat a pair of sections. The on-screen arrows work too. The label shows the section and reports a different contact when you grind or leave the water.
+
+- Follow the blue arrows to a steel rail. Grind the raised ledge on the right to compare the local material.
+- Follow the yellow arrows up the kicker. Turn across the open stretch after the ledge to ride the halfpipe.
+- Aim at the red cross on the far left to trip and hear a fall.
+- Try the sticky strip on the far right of Mud. Jump onto the net in Rubber for a bounce. In Shallow water the floor is wet and the raised concrete is dry.
+
 ## Verification
 
+- `node tools/player-foley/course.mjs` checks every Sound Check section, the obstacle lanes, checkpoint skips, respawn and the finish gate on foot and on the board.
 - `npm run check:audio` exercises decoder limits and retries, level replay, gait and support changes, wrist contacts and water boundaries. The replay compares its first 2,228 movement samples with the independently replayed unedited controller at `95bf6924`.
 - `node tools/test-jump-audio.mjs` checks launch slices and opt-in reference banks. `node tools/test-discarded-boards.mjs` checks separated decks, impulse gating and sleeping boards.
 - With Playwright available and Vite running, `node tools/player-foley/browser.mjs http://127.0.0.1:5173/` checks real decoding, attack onset, loop boundaries, all 32 loops at both 44.1 and 48 kHz, voice priority, mute, channel limits, and rapid material changes.

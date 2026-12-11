@@ -9,6 +9,8 @@ import { LazyCountryClubCarts } from './golf-cart/lazyCarts';
 // Every built-in level's source: the game reads the registry from here on.
 // Keep it ahead of the imports that reach the toolkit (src/levelSources.ts).
 import './builtinLevels';
+import { SOUND_CHECK_ID } from './levels/sound-check';
+import { createSoundCheckHud } from './soundCheckHud';
 import { SkateRace } from './race/runtime';
 import {BoulderChaseCamera} from './boulderChase';
 import {CrackedDisplay} from './crackedDisplay';
@@ -1442,6 +1444,7 @@ resize();
 
 const input = new Input(false, () => gameFlow?.developerChromeVisible ?? false);
 const ui = new UI();
+let soundCheckHud: ReturnType<typeof createSoundCheckHud> | undefined;
 // Side-by-side park camera playtests: ?strafe=1 or ?strafe=0 sets Strafe Holds Camera, and
 // ?phonelens=1 or ?phonelens=0 Shopify Phone Lens, over any saved tuning (the rows show it).
 {
@@ -3949,7 +3952,7 @@ window.addEventListener("keydown", (e) => {
   if (
     current.id !== "warproom" &&
     !level.isCampaignMap &&
-    gameFlow.developerChromeVisible &&
+    (gameFlow.developerChromeVisible || current.id === SOUND_CHECK_ID) &&
     !editor.active &&
     (e.code === "KeyK" || e.code === "KeyL")
   ) {
@@ -4789,6 +4792,13 @@ function advanceFrame(nowMs: number): void {
   ui.raceHud.setBlocked(gameFlow.blocksGameplay||editor.active||paused);
   gameFlow.update(nowMs);
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
+  if (current.id === SOUND_CHECK_ID && !gameFlow.blocksGameplay && !editor.active && !paused) {
+    soundCheckHud ??= createSoundCheckHud(input);
+    soundCheckHud.update(player);
+  } else if (soundCheckHud) {
+    soundCheckHud.root.remove();
+    soundCheckHud = undefined;
+  }
   competitionUI.setInputBlocked(gameFlow.blocksGameplay||editor.active);
   competitionUI.render(competition, competitionPresentationSuppressed());
   competitionUI.updateInput();
@@ -4994,7 +5004,7 @@ function advanceFrame(nowMs: number): void {
       parkChaseCamera.beforeStep(player);
       player.step(CONST.fixedStep, input, level);
       parkChaseCamera.afterStep(player);
-      if (player.warpedThisStep)
+      if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
     }
     if(!skateRace.active)level.update(CONST.fixedStep);

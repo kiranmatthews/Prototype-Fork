@@ -59,6 +59,7 @@ for (const [id, name, description] of [
   ['backport-lab', 'Backport Mechanics Lab', 'Procedural paths and reusable level primitives.'],
   ['wallplant-lab', 'Wall Plant Lab', 'Wall kick and wallplant practice: one wall, a kick shaft, and a board lane into an end wall.'],
   ['spin-glide-lab', 'Spin Glide Lab', 'On-foot mid-air spin glide showcase: forward chasms, lateral wall wraps, out-and-back switches, sky drop weave, and bounce-chain glides.'],
+  ['sound-check', 'Sound Check', 'Compare player sounds across 14 surfaces with matching halfpipes, rails, kickers and bail tests.'],
   ['bone-yard', 'Bone Yard · Wipeout Playground', 'Crash, trip, breakup, recovery and fatal-pit testing.'],
   ['flats', 'Flats & Pipes', 'Skate transitions, quarter pipes, rails and vert traversal.'],
   ['jungle-cup', 'Jungle Cup', 'Competition skating, balance, tricks and park camera tuning.'],
