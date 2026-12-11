@@ -56,6 +56,10 @@ export interface AdoptedPark {
   heading: THREE.Vector3 | null;
   /** Its sheets of water, in the level's own metres. */
   water: {box: THREE.Box2; y: number}[];
+  /** Its rope lines among its rails (a bunting line, a power line), for what swings them (shopifyParkMotion.ts). */
+  ropes: {rail: Rail; name: string}[];
+  /** Its colliders' parts, by the name of the piece each was read from (a conveyor's belt is carried by its own). */
+  parts: Map<string, THREE.Mesh[]>;
   colliders: number; faces: number; rails: number;
 }
 
@@ -272,8 +276,8 @@ class WheelProbe {
   }
 }
 
-/** Hand a packed park to a level. Parts of the archive that move under its own simulation (a lift, a rope's
- * sag) stand where they were read: nothing of the archive runs here to move them. */
+/** Hand a packed park to a level. Parts of the archive that move under its own simulation stand where they were
+ * read: its rope lines and conveyors are handed on with it for shopifyParkMotion.ts to move. */
 export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
   const {header} = park;
   const source = (line: PackedLine): ParkLineSource => ({name: line.name, isLoop: line.loop, isRope: line.rope,
@@ -284,7 +288,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     if (coping.isLoop && line.length > 2 && line[0].distanceToSquared(line[line.length - 1]) > 1e-8) line.push(line[0].clone());
     return line;
   });
-  const seen = new Set<string>(), rails: Rail[] = [];
+  const seen = new Set<string>(), rails: Rail[] = [], ropes: {rail: Rail; name: string}[] = [];
   for (const line of [...copingSources, ...railSources]) {
     const at = line.waypoints.map(riderPoint), key = railKey(at);
     if (at.length < 2 || seen.has(key)) continue;
@@ -293,12 +297,14 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     rail.coping = copingSources.includes(line);
     rail.object.name = line.name || (rail.coping ? 'Shopify coping' : 'Shopify rail');
     rails.push(rail);
+    if (line.isRope && !rail.coping) ropes.push({rail, name: line.name});
   }
 
   interface Entry extends ParkCollider { mesh: THREE.Mesh; ramp: boolean; facets: Facets | null }
   const entries: Entry[] = [];
   for (const collider of header.colliders) {
-    // A loose thing the archive's own simulation throws about (a carried box) has nothing here to move it or draw it.
+    // What the archive's own simulation moves was read wherever it was at the time: a conveyor's box
+    // (shopifyParkMotion.ts makes its own, from the belt's own list) or a cargo robot and the box it carries.
     if (collider.moving) continue;
     const vertices = collider.vertices ? park.floats.subarray(collider.vertices[0], collider.vertices[0] + collider.vertices[1]) : null;
     const indices = collider.indices ? park.indices.subarray(collider.indices[0], collider.indices[0] + collider.indices[1]) : null;
@@ -371,7 +377,12 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     level.addSwimmingWater(mesh, SEA_SWIM_DEPTH);
     solids.push(mesh);
   }
-  return {solids, copings: copingSources, sea, water: sheets,
+  const parts = new Map<string, THREE.Mesh[]>();
+  for (const entry of entries) {
+    const list = parts.get(entry.mesh.name);
+    if (list) list.push(...entry.parts); else parts.set(entry.mesh.name, [...entry.parts]);
+  }
+  return {solids, copings: copingSources, sea, water: sheets, ropes, parts,
     spawn: marker ? riderPoint({x: marker.foot[0], y: marker.foot[1], z: marker.foot[2]}) : null,
     heading: marker ? worldPoint({x: marker.forward[0], y: marker.forward[1], z: marker.forward[2]}).setY(0).normalize() : null,
     colliders: entries.length, faces: entries.reduce((sum, entry) => sum + entry.parts.reduce((n, mesh) => n + (mesh.geometry.index?.count ?? 0) / 3, 0), 0),

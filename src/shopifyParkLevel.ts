@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import type {Level} from './level';
+import type {Rail} from './rails';
 import {adoptPackedPark, loadPackedPark} from './shopifyParkCollision';
+import {ShopifyParkMotion, type ShopifyParkMotionDiagnostics} from './shopifyParkMotion';
 import {loadShopifyParkVisual, type ShopifyParkVisual} from './shopifyParkVisual';
 
 /** The parks of the archived Shopify skate build a level can be built from (`shopifyPark` in its data). */
 export const SHOPIFY_PARKS: ReadonlySet<string> = new Set(['beach']);
 
 /** A level's Shopify park: that build's own ground, rails and copings (shopifyParkCollision.ts) under its own
- * picture (shopifyParkVisual.ts), with none of its goals, characters, menus or music. Both arrive after the
- * level is built: until then the level has no ground, and `pending` holds its rider where he is. */
+ * picture (shopifyParkVisual.ts), and what of it moves under its own simulation (shopifyParkMotion.ts), with none
+ * of its goals, characters, menus or music. All arrive after the level is built: until then the level has no
+ * ground, and `pending` holds its rider where he is (and no step is taken). */
 export class ShopifyParkLevel {
   readonly ready: Promise<void>;
   /** The park has not been handed to the level yet. */
@@ -19,6 +22,7 @@ export class ShopifyParkLevel {
   spawn: THREE.Vector3 | null = null;
   heading: THREE.Vector3 | null = null;
   private visual: ShopifyParkVisual | null = null;
+  private motion: ShopifyParkMotion | null = null;
   private solids: THREE.Mesh[] = [];
   private arrived = false;
   private disposed = false;
@@ -48,6 +52,8 @@ export class ShopifyParkLevel {
     this.spawn = adopted.spawn; this.heading = adopted.heading;
     if (visual) { this.visual = visual; this.root.add(visual.root); }
     else console.warn(`Shopify park "${this.name}" has no picture: ${picture.status === 'rejected' ? picture.reason : ''}`);
+    this.motion = new ShopifyParkMotion(this.level, {ropes: adopted.ropes, parts: adopted.parts, sea: adopted.sea}, visual);
+    this.root.add(this.motion.group);
     this.diagnostics = {colliders: adopted.colliders, faces: adopted.faces, rails: adopted.rails,
       drawn: visual?.drawn ?? 0, triangles: visual?.triangles ?? 0, casters: visual?.casters ?? 0};
     this.arrived = true;
@@ -60,10 +66,25 @@ export class ShopifyParkLevel {
     return arrived;
   }
 
-  update(dt: number): void { this.visual?.update(dt); }
+  /** One of the level's fixed steps (Level.update, before its moving platforms are moved). */
+  update(dt: number): void { this.visual?.update(dt); this.motion?.step(dt); }
+
+  /** Whether a rail is one of the park's rope lines (sparkless, swinging: Level.isRopeRail). */
+  isRopeRail(rail: Rail): boolean { return this.motion?.isRopeRail(rail) ?? false; }
+  /** The rider grinds a rail this step (Level.grindRope): a rope line is swung by his landing on it and leaving it. */
+  grindRope(rail: Rail): void { this.motion?.grindRope(rail); }
+
+  /** (for checks) What the park animates for the eye as last drawn, and what moves in its steps. */
+  get scene(): {visual: ShopifyParkVisual['motion'] | null; motion: ShopifyParkMotionDiagnostics | null} {
+    return {visual: this.visual?.motion ?? null, motion: this.motion?.diagnostics ?? null};
+  }
+  /** (for checks) Kicks one of its rope lines as a landing would. */
+  kickRope(index: number, speed: number): boolean { return this.motion?.kickRope(index, speed) ?? false; }
 
   dispose(): void {
     this.disposed = true;
+    this.motion?.dispose();
+    this.motion = null;
     for (const mesh of this.solids) mesh.geometry.dispose();
     this.solids = [];
     this.visual?.root.removeFromParent();
