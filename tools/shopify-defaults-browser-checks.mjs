@@ -136,13 +136,14 @@ export async function checkShopifyBoardBrake(page) {
     const rollOff = {aired: off, grabs: grabs - offBefore, bail: p.isBailing};
     Object.assign(input, {brakeHeld: false, moveY: 0, moveX: 0}); for (let i = 0; i < 30; i++) tick();
     p.startGrab = startGrab;
-    // Keyboard KeyB also drives L2 brake, and ParkTakes records/replays L2 deterministically.
-    window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyB', bubbles: true}));
+    // Keyboard KeyI also drives L2 brake (the page keeps B for switching BoneMan in and out),
+    // and ParkTakes records/replays L2 deterministically.
+    window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyI', bubbles: true}));
     controls.update();
-    const keyBDown = controls.input.brakeHeld;
-    window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyB', bubbles: true}));
+    const keyIDown = controls.input.brakeHeld;
+    window.dispatchEvent(new KeyboardEvent('keyup', {code: 'KeyI', bubbles: true}));
     controls.update();
-    const keyBUp = controls.input.brakeHeld;
+    const keyIUp = controls.input.brakeHeld;
     sim.teleported({x: S.x, y: S.y + host.bodyOffset, z: S.z, yawDeg: S.yawDeg});
     n.frame(input, 0);
     for (let i = 0; i < 15; i++) tick();
@@ -179,7 +180,7 @@ export async function checkShopifyBoardBrake(page) {
       replayOk = !divergence && maxDistance < .01;
     }
     return {coast, braked, circleDismount, ollie, rollOff,
-      keyboardAndReplay: {keyBDown, keyBUp, boardBefore, speedBefore, speedAfter, boardAfter, recordedBrakes, replayOk, maxDistance, divergence}};
+      keyboardAndReplay: {keyIDown, keyIUp, boardBefore, speedBefore, speedAfter, boardAfter, recordedBrakes, replayOk, maxDistance, divergence}};
   }, FLAT);
   const text = JSON.stringify(runs);
   assert.ok(runs.coast.speed > 3 && runs.coast.stopped === null, 'left alone on the board he coasts on: ' + text);
@@ -187,7 +188,7 @@ export async function checkShopifyBoardBrake(page) {
   assert.ok(!runs.circleDismount.board, 'Circle held through rest still dismounts him off the board: ' + text);
   assert.ok(runs.ollie.aired && runs.ollie.grabs === 0, 'L2 and the stick held into an ollie start no grab: ' + text);
   assert.ok(runs.rollOff.aired && runs.rollOff.grabs === 0 && !runs.rollOff.bail, 'rolling off an edge with L2 and the stick held starts no grab: ' + text);
-  assert.ok(runs.keyboardAndReplay.keyBDown && !runs.keyboardAndReplay.keyBUp, 'keyboard B toggles the L2 board brake: ' + text);
+  assert.ok(runs.keyboardAndReplay.keyIDown && !runs.keyboardAndReplay.keyIUp, 'keyboard I toggles the L2 board brake: ' + text);
   assert.ok(runs.keyboardAndReplay.boardBefore && runs.keyboardAndReplay.speedBefore > 3 && runs.keyboardAndReplay.speedAfter < .05 && runs.keyboardAndReplay.boardAfter,
     'L2 brakes a live mounted run to rest on the board: ' + text);
   assert.ok(runs.keyboardAndReplay.recordedBrakes > 0 && runs.keyboardAndReplay.replayOk,

@@ -2,8 +2,10 @@
 export const INPUT_BINDINGS = {
   jump: { key: 'Space', button: 0 }, grab: { key: 'KeyQ', button: 1 },
   spin: { key: 'KeyF', button: 2 }, grind: { key: 'KeyE', button: 3 },
-  // L1 shows the collection inventory. L2 is the board's brake, and the weapon in a race.
-  inventory: { key: 'KeyI', button: 4 }, brake: { key: 'KeyB', button: 6 }, transfer: { key: 'KeyT', button: 7 },
+  // L1 (C, for the collection) shows the collection inventory. L2 is the board's
+  // brake, and the weapon in a race. Its key is the Shopify page's brake key,
+  // I: that page keeps B for switching BoneMan in and out.
+  inventory: { key: 'KeyC', button: 4 }, brake: { key: 'KeyI', button: 6 }, transfer: { key: 'KeyT', button: 7 },
   restart: { key: 'KeyR', button: 8 }, pause: { key: 'KeyP', button: 9 },
   cutsceneSkip: { key: 'Escape', button: 3 },
   confirm: { key: 'Enter', button: 0 }, back: { key: 'Escape', button: 1 },

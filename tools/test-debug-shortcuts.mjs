@@ -25,7 +25,8 @@ key('keyup','KeyR');input.update();key('keydown','KeyR');key('keyup','KeyR');inp
 visible=false;input.update();assert.equal(input.restartPressed,false,'queued reset survived hiding debug');
 key('keydown','KeyR');visible=true;input.update();assert.equal(input.restartPressed,false,'hidden R became an edge when M was pressed before the next poll');
 key('keyup','KeyR');input.update();visible=false;
-key('keydown','KeyP');key('keydown','KeyI');input.update();assert.equal(input.pausePressed,true);assert.equal(input.inventoryHeld,true,'debug gate changed normal inventory input');
+key('keydown','KeyP');key('keydown','KeyC');key('keydown','KeyI');input.update();assert.equal(input.pausePressed,true);assert.equal(input.inventoryHeld,true,'debug gate changed normal inventory input');
+assert.equal(input.brakeHeld,true,'debug gate changed normal brake input');
 for(const padOnly of [false,true]) {
  const rider=new exports.Input(padOnly,()=>visible);
  const pad={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};rider.pollGamepad=()=>pad;
