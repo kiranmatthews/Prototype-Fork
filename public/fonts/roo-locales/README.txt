@@ -5,7 +5,7 @@ The core v10 atlases contain the original Roo Latin capitals, digits and punctua
 
 Character lookup
 ----------------
-Normalize display strings to NFC, uppercase Latin and turn U+00A0 into a regular space. U+202F advances 0.20 cap heights and U+3000 advances 1.02. Look up an original v10 glyph first. For additional characters, try the requested region, then common, then the other region. Use sc for Simplified Chinese and jp for Japanese. For each region/character key, look in individual.json first and metrics.json second. This preserves the two regional drawings of characters such as 骨.
+Normalize display strings to NFC, uppercase Latin and turn U+00A0 into a regular space. U+202F advances 0.20 cap heights and U+3000 advances 1.02. Look up an original v10 glyph first. For additional characters, try the requested region, then common, then the other region. Use sc for Simplified Chinese and jp for Japanese. Read each additional region and character from the glyphs table in individual.json. This preserves the two regional drawings of characters such as 骨.
 
 Individual paintings
 --------------------
@@ -19,8 +19,4 @@ Loading titles
 --------------
 The loadingWords object in individual.json maps the uppercase display text to its lossless texture, dimensions, byte length, SHA-256 and source rectangles. Read rects in character order. Each rectangle contains [x, y, width, height] in pixels. Repeated characters may share a rectangle. The game positions and animates each letter separately.
 
-Earlier atlas pages
--------------------
-Additional drawings still being replaced use metrics.json. Its records contain [page, x, y, width, height, left, top, advance]. The last three values are thousandths of a cap height. Each page record gives the file name and dimensions. Coordinates start at the top left.
-
-The repository holds the individual 1,254-pixel source paintings and their generation records under art/roo-locale-font/individual. The registration and packing tools live under tools/roo-type/locale-font.
+The repository holds the individual source paintings, each at least 1,254 pixels square, and their generation records under art/roo-locale-font/individual. The registration and packing tools live under tools/roo-type/locale-font.

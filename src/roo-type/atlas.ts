@@ -5,7 +5,6 @@ import { layoutRooAtlas as layoutWithPairs, rooAtlasGlyphRect } from './atlasLay
 import type { RooAtlasGlyph, RooAtlasMetrics } from './bake';
 import { getLanguage } from '../i18n/locale';
 import { loadLocalePage, localePageReady, localeGlyphImage } from './localePaint';
-import { individualIndex } from './localeGlyphs';
 import type { RooPairSpacing } from './kerning';
 export { rooAtlasGlyphRect } from './atlasLayout';
 import { getRooAppearance, rooLightPosition, rooLightWeights } from './settings';
@@ -188,7 +187,7 @@ export class RooAtlasPainter {
         // otherwise change downsampling during GPU/CPU transfers at small rims.
         const mix=item.canvas.getContext('2d',{willReadFrequently:true})!;mix.setTransform(1,0,0,1,0,0);mix.clearRect(0,0,item.canvas.width,item.canvas.height);
         mix.imageSmoothingEnabled=true;mix.imageSmoothingQuality='high';
-        const paintedMask = placed.some(({glyph}) => glyph.page !== undefined && individualIndex(glyph.page) >= 0);
+        const paintedMask = placed.some(({glyph}) => glyph.page !== undefined);
         mix.globalCompositeOperation = paintedMask ? 'copy' : 'lighter';
         const budget=cap===512?16*1048576:4*1048576;
         const rasterBytes=item.canvas.width*item.canvas.height*4;

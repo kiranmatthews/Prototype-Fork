@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 const root = new URL('../', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
 const metrics = await json('public/fonts/roo-locales/metrics.json');
 assert.deepEqual(await json('src/roo-type/locale-metrics.json'), metrics, 'runtime and portable metrics must agree');
+assert.deepEqual(metrics.pages, []);
+assert.deepEqual(metrics.glyphs, {});
 const core = await json('public/fonts/roo-counter-v10.json');
 const dialogue = await json('public/characters/storm-head/dialogue.json');
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
@@ -21,10 +23,8 @@ try {
     for (const text of strings) for (const line of text.split(/\r?\n/)) {
       const run = make(line, code);
       assert.ok(run, code + ' missing glyph in ' + line);
-      if (metrics.pages.length === 0 || ['fr','de','es','pt-BR'].includes(code)) {
-        assert.ok(run.glyphs.every(({glyph}) => glyph.page === undefined || individualIndex(glyph.page) >= 0),
-          code + ' needs an individual painting for ' + line);
-      }
+      assert.ok(run.glyphs.every(({glyph}) => glyph.page === undefined || individualIndex(glyph.page) >= 0),
+        code + ' needs an individual painting for ' + line);
       for (const entry of run.glyphs) assert.ok(Object.values(rooAtlasGlyphRect(core, entry)).every(Number.isFinite));
       lines++;
     }
@@ -58,7 +58,7 @@ try {
     assert.ok(small.height < full.height && small.inkTop > full.inkTop, smallChar + ' sits lower than ' + fullChar);
     assert.equal(small.advance, full.advance, smallChar + ' keeps a full character advance');
   }
-  const supplied = new Set([...Object.keys(metrics.glyphs), ...Object.keys(painted)]);
+  const supplied = new Set(paintedKeys);
   for (const [superscript, digit] of [['²','2'],['³','3']]) {
     if (!painted['common/' + superscript]) continue;
     const raised = make(superscript, 'fr').glyphs[0].glyph;
@@ -83,19 +83,12 @@ try {
   assert.ok(make('«\u202fÉ\u202f»','fr').width < make('« É »','fr').width);
   for (const text of ['ÑÇŒÆÄẞÃÕ', '¿¡«»…—×', '한국어', '日本語', '简体中文']) assert.ok(make(text, 'en'), text);
   let alternates = 0;
-  for (const [key, [page,x,y,w,h]] of Object.entries(metrics.glyphs)) {
-    const [, pw, ph] = metrics.pages[page];
-    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= pw && y+h <= ph, key);
-  }
   for (const key of supplied) {
     const [region,char] = key.split('/');
     if (region==='jp' && supplied.has('sc/'+char)) {
       assert.notEqual(make(char, 'ja').glyphs[0].glyph, make(char, 'zh-Hans').glyphs[0].glyph);
       alternates++;
     }
-  }
-  for (const [file] of metrics.pages) for (const asset of [file, file.replace('glyphs-', 'lights-').replace('.avif', '.webp')]) {
-    assert.ok((await stat(new URL('public/fonts/roo-locales/'+asset, root))).size > 0);
   }
   assert.ok(alternates > 0);
   console.log('PASS', lines, 'localized lines,', Object.keys(painted).length, 'individual glyphs,', alternates, 'regional pairs, NFC and loading geometry');

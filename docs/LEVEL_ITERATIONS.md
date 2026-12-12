@@ -17887,6 +17887,12 @@ The Japanese bridge kanji 橋 keeps the small 口 open inside its lower arch. Th
 
 The hosted and self-contained Font Studio downloads each contained 1,037 byte-verified files in a 900,731,757-byte ZIP. The update retired 15 earlier atlas pages containing 379 entries. The hosted game build measured 990,084,672 bytes.
 
+At 07:39 UTC on December 12, about 22 hours and 12 minutes after the brief, the game had 1,079 playable character forms from 6,474 separate full-resolution paintings. These included 88 shared forms, 459 Japanese forms and 532 Simplified Chinese forms. The original and individual artwork covered all 1,664 Western production lines, 416 of 416 Japanese lines and 416 of 416 Simplified Chinese lines.
+
+All 984 additional characters now have their own painted artwork. Ninety-five shared characters have distinct Japanese and Simplified Chinese drawings. The game renders all 2,496 localized production lines from the original Roman atlas and 6,474 individually generated images. Each new source measures at least 1,254 pixels square. The font uses the selected paintings for both palettes and all three light positions at every display size.
+
+The hosted and self-contained Font Studio downloads each contained 1,098 byte-verified files in a 982,322,092-byte ZIP. The update retired 9 earlier atlas pages containing 229 entries. The hosted game build measured 990,102,276 bytes.
+
 ## 2026-12-12 — Bone Man animation continuity
 
 Prompt to local playable took about 24 minutes. The stopped rider now settles onto one ride reference while the stand and pivot clips animate the body and board. The arm and leg solves use the rig’s joint rotations and preserve the standing shoe contact and relaxed fingers. Both speeds of pushing play the drive and return. The changes also cover the brake release, mount, landing, grab transition, Indy waist fold, jump ankle and hanging loop. The movement controller and source assets are unchanged.
