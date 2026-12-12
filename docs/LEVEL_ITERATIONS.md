@@ -18067,3 +18067,11 @@ Slipstream, Country Club Circuit, Spaghetti Rails and Coconut Cart Rally keep th
 Removed the race simulation, menus, item controls, course data, dedicated art, documentation and test suites. The standalone rail platformer, Golf Cart Garage, competition cups and ordinary time trials remain available. The frozen editor fixture remains unchanged.
 
 Coverage in `tools/test-retired-race-slots.mjs` exercises the original path geometry, forward and reverse movement, unavailable destinations, old records and completion totals. Native Chromium checks covered stale links, saved overrides, the four disabled rows and keyboard navigation.
+
+## 2026-12-13 — Open Ember Court from the debug level picker
+
+Ember Court was playable from MENU about 15 minutes after the report. The Fire Sprite Lab link worked because it built the courtyard directly. Switching from an existing level made the game inspect the incoming scene for shared materials. It read the courtyard group's `material` method as a Three.js material and stopped before moving the player. Renaming the helper to `makeMaterial` keeps it out of that scan.
+
+The [browser regression](../tools/test-ember-court-browser.mjs) reproduced the exception on the old build. At native 1280 × 720, Chromium opened the debug picker from the title screen, loaded the basin animation and moved Bone Man forward on supported ground without console errors.
+
+Switching from Sky Bridge also loaded all 15 fires. The basin stopped the player, a fall returned him to the entrance and the temple gate accepted the finish. The production build, release size and flame heat checks passed.

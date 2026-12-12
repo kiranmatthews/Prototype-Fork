@@ -14,15 +14,16 @@ export class FireCourtyard extends THREE.Group {
   private readonly textures:THREE.Texture[]=[];
   constructor({drawSolids=true,includeLights=true,gameCamera=false}={}){
     super();this.name='Temple fire courtyard';
-    const stone=this.material('#b9a77d'),dark=this.material('#4a5143'),bronze=this.material('#87704b',.5),wood=this.material('#553d2e'),coal=this.material('#292d29'),moss=this.material('#537344');
+    const stone=this.makeMaterial('#b9a77d'),dark=this.makeMaterial('#4a5143'),bronze=this.makeMaterial('#87704b',.5);
+    const wood=this.makeMaterial('#553d2e'),coal=this.makeMaterial('#292d29'),moss=this.makeMaterial('#537344');
     for(const c of drawSolids?COURT_SOLIDS:[]){
       const s=c.s!,p=c.p,y=c.t==='wall'?p[1]+s[1]/2:p[1];
-      this.box(s,p[0],y,p[2],this.material(c.color||'#a49370'));
+      this.box(s,p[0],y,p[2],this.makeMaterial(c.color||'#a49370'));
       const bounds=new THREE.Box3(new THREE.Vector3(p[0]-s[0]/2,y-s[1]/2,p[2]-s[2]/2),new THREE.Vector3(p[0]+s[0]/2,y+s[1]/2,p[2]+s[2]/2));
       this.colliders.push(bounds);this.surfaces.push(bounds);
     }
     // Varied paving, broad borders and wall courses provide readable heat-haze detail.
-    const paving=['#949577','#858b70','#a1a186','#b0a381'].map(c=>this.material(c));
+    const paving=['#949577','#858b70','#a1a186','#b0a381'].map(c=>this.makeMaterial(c));
     for(let x=-16;x<=16;x+=2)for(let z=-10;z<=14;z+=2){
       const i=Math.abs(x*19+z*7)%4;this.box([1.92,.05,1.92],x,0,z,paving[i]);
     }
@@ -93,7 +94,8 @@ export class FireCourtyard extends THREE.Group {
     for(let i=0;i<COURT_FIRES.length;i++){const p=COURT_FIRES[i].p;this.plaque(String(i+1).padStart(2,'0')+'  '+COURT_FIRES[i].context.toUpperCase(),p[0],p[2]<-15?1.8:.64,p[2]+2.4,2.9);}
     this.ring(.65,.035,0,.03,-11,bronze);
   }
-  private material(color:string,metalness=0){const m=new THREE.MeshStandardMaterial({color,roughness:metalness?.58:.94,metalness});this.materials.add(m);return m;}
+  // Level switches treat any scene node's .material as a render resource.
+  private makeMaterial(color:string,metalness=0){const m=new THREE.MeshStandardMaterial({color,roughness:metalness?.58:.94,metalness});this.materials.add(m);return m;}
   private mesh(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;this.add(o);this.geometries.add(g);return o;}
   private box(s:Point,x:number,y:number,z:number,m:THREE.Material){return this.mesh(new THREE.BoxGeometry(...s),m,x,y,z);}
   private cylinder(a:number,b:number,h:number,n:number,x:number,y:number,z:number,m:THREE.Material){return this.mesh(new THREE.CylinderGeometry(a,b,h,n),m,x,y,z);}
