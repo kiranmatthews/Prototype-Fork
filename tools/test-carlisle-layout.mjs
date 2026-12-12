@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInThisContext} from 'node:vm';
@@ -89,7 +90,7 @@ try {
   const normalized = normalizeCustomLevelData(json(data));
   assert.ok(normalized, 'corrected city passes the actual runtime contract');
   const pack = JSON.parse(await readFile(new URL('../public/levels.json', import.meta.url), 'utf8'));
-  assert.ok(normalizeUserLevelEntries(pack.levels), 'published pack is importable');
+  assert.ok(normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)), 'published pack is importable');
   assert.deepEqual(pack.levels.find(e => e.id === 'test')?.data, json(data), 'source and published Carlisle agree');
 
   // Both worlds go through the real migration/build/collision pipeline. Data

@@ -1,3 +1,4 @@
+import { supportedPackEntry } from '../level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -14,7 +15,7 @@ try{
  const revision=process.argv[2]??'3b0c637';
  const pack=revision==='working'?JSON.parse(await readFile(new URL('../../public/levels.json',import.meta.url),'utf8'))
   :JSON.parse(execFileSync('git',['show',`${revision}:public/levels.json`],{encoding:'utf8',maxBuffer:10000000}));
- const entry=normalizeUserLevelEntries(pack.levels).find(e=>e.id==='test'),json=JSON.stringify(entry.data);
+ const entry=normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)).find(e=>e.id==='test'),json=JSON.stringify(entry.data);
  let a=2166136261,b=2246822519;
  for(let i=0;i<json.length;i++){a=Math.imul(a^json.charCodeAt(i),16777619);b=Math.imul(b^json.charCodeAt(i),3266489917);}
  console.log({revision,length:json.length,a:'0x'+(a>>>0).toString(16),b:'0x'+(b>>>0).toString(16)});

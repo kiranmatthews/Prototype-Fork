@@ -1,5 +1,6 @@
 // The detailed terrain must reopen through the actual public parser while
 // preserving bounded allocation and rejection of opaque/hostile inputs.
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'vite';
@@ -18,7 +19,7 @@ try{
  assert.ok(JSON.stringify(normalize(data))===text,'real detailed terrain is editor portable; JSON treats signed zero as zero');
  const packText=await readFile(new URL('../public/levels.json',import.meta.url),'utf8'),pack=JSON.parse(packText);
  assert.ok(bounded(packText,MAX_LEVEL_PACK_BYTES,14),'actual combined published pack passes its distinct lexical budget');
- assert.ok(normalizeUserLevelEntries(pack.levels),'actual combined pack normalizes every independent entry');
+ assert.ok(normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)),'actual combined pack normalizes every independent entry');
  const base=()=>({v:1,name:'Bounded native course',spawn:[0,1,0],killY:-20,components:[{t:'platform',p:[0,0,0],s:[20,1,30]},{t:'gate',p:[0,.5,-10]}]});
  let checks=0;
  const reject=(d,label)=>{assert.equal(normalize(d),null,label);checks++;};

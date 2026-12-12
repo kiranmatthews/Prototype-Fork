@@ -1,6 +1,7 @@
 // Gameplay and native geometry proof for the fidelity rebuild. The immutable
 // original supplies encounter positions and heights, not a rectangular shape
 // requirement. Real gameplay-camera review against Tiki Pits remains mandatory.
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {runInThisContext} from 'node:vm';
@@ -45,7 +46,7 @@ try{
  const edited=structuredClone(pristine);edited.data.components[0].p[0]+=.01;
  assert.equal(isOriginalTestCourse(edited),false,'tiny authored edit remains local');
  const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
- assert.ok(normalizeUserLevelEntries(pack.levels),'published pack is importable');
+ assert.ok(normalizeUserLevelEntries(pack.levels.filter(supportedPackEntry)),'published pack is importable');
  assert.deepEqual(pack.levels.find(e=>e.id==='test')?.data,json(data),'published Carlisle matches the source');
  const sculpted=[];
  for(let j=0;j<expected.length;j++){

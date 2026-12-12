@@ -165,6 +165,19 @@ try {
     assert.equal(resumed.levelProgress('treehouse-trail').timeMedal, 'silver');
     assert.deepEqual(resumed.totals(), totals);
   }
+  // A saved editor override used to become a user-defined level when its
+  // built-in disappeared. Neither a bookmark nor a debug menu can revive it.
+  const registry = await server.ssrLoadModule('/src/level.ts');
+  const retired = [...slots.map(([key]) => byKey(key).levelId),
+    'slip', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous'];
+  const data = { v:1, name:'Old save', spawn:[0,1,0], killY:-10, components:[
+    {t:'platform', p:[0,0,0], s:[6,1,40]}, {t:'gate', p:[0,0,-12]},
+  ] };
+  assert.equal(registry.setUserLevels([...retired, 'u1'].map(id => ({id, name:data.name, data}))), true);
+  for (const id of retired) assert.equal(registry.findLevel(id), null, id);
+  assert.equal(registry.findLevel('u1').name, data.name);
+  assert.ok(registry.findLevel('spaghetti-rails-platforming')?.data.railNavigation);
+
   console.log('PASS inactive slots, unchanged map trails, boss progression, reward totals and V1 saves.');
 } finally {
   await server.close();

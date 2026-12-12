@@ -1,10 +1,11 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 const data=JSON.parse(await readFile(new URL('./fixtures/jungle-gate-run-board-exit.json',import.meta.url),'utf8'));
 await withSkateRuntime(async({server,player:p,THREE})=>{
   const {Level,findLevel,setUserLevels}=await server.ssrLoadModule('/src/level.ts');
-  const pack=JSON.parse(await readFile('public/levels.json','utf8'));setUserLevels(pack.levels??pack);
+  const pack=JSON.parse(await readFile('public/levels.json','utf8'));setUserLevels((pack.levels??pack).filter(supportedPackEntry));
   const level=new Level(new THREE.Scene(),findLevel(data.level));
   const {Replayer}=await server.ssrLoadModule('/src/replay.ts');
   p.competitionMode=false;p.endlessDeaths=data.endlessDeaths;p.enterLevel(data.level);p.respawn(level,true);

@@ -141,5 +141,6 @@ await withBlockworksRuntime(async r => {
   }
   await writeFile(`${tmpdir()}/slipstream-fall-replay.json`, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
-}, { vitePlugins: [legacyCrateDimensionsPlugin()], modulePath: '/tools/fixtures/slipstream-camera/original-course.ts', source: m => m.SLIPSTREAM_2_LEVEL,
+}, { optimizeDeps: { noDiscovery: true }, vitePlugins: [legacyCrateDimensionsPlugin()],
+  modulePath: '/tools/fixtures/slipstream-camera/original-course.ts', source: m => m.SLIPSTREAM_2_LEVEL,
   levelId: replay.level, endlessDeaths: true, maxFrames: 9000 });

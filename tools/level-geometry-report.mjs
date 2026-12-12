@@ -23,6 +23,7 @@
 // (camnode heights are not floor heights: several lanes sit at y = 0 over roofs 13 m up).
 // Where the floor ends it classifies what lies below (ground, pit, lethal water, lethal mesh,
 // out-of-bounds mesh, or void below killY) and looks ahead for the landing.
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
@@ -985,7 +986,7 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   try { probe = JSON.parse(await readFile(path.join(ROOT, 'docs/crate-bible/data/skate-crate-probe.json'), 'utf8')); } catch { /* fall back to the recorded numbers */ }
   const model = makeModel(TUNING, probe);
   constants = { crateSize: CRATE_SIZE, model: model.describe, thresholds: T };
-  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels;
+  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry);
   const restored = !STOCK && api.restoreUserLevels(published);
   const overrides = new Set(restored ? api.getUserLevels().map(l => l.id) : []);
   const sourceOf = entry => { const b = api.BUILTIN_LEVELS.find(l => l.id === entry.id); return b === entry ? (b.data ? 'builtin-data' : 'builtin-native') : overrides.has(entry.id) ? 'published-override' : 'source'; };
@@ -994,7 +995,7 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   for (const def of CAMPAIGN_LEVELS) {
     const base = { id: def.levelId, title: def.name, island: def.islandId, islandName: islandName(def.islandId), group: 'campaign', boss: !!def.boss };
     if (ONLY && !ONLY.includes(def.levelId)) continue;
-    if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
+    if (def.placeholder) { skipped.push({ ...base, reason: def.inactive ? 'inactive slot' : 'planned slot' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }

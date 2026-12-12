@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -10,7 +11,7 @@ let entries,m;
 await withBlockworksRuntime(async({server})=>{
  const {BUILTIN_LEVELS}=await server.ssrLoadModule('/src/level.ts');
  const pack=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8'));
- entries=new Map([...BUILTIN_LEVELS,...pack.levels].map(e=>[e.id,e]));
+ entries=new Map([...BUILTIN_LEVELS,...pack.levels.filter(supportedPackEntry)].map(e=>[e.id,e]));
  m=await server.ssrLoadModule('/src/levels/codex-lab.ts');
 });
 const cases=[

@@ -99,7 +99,7 @@ const bonusPainter = surface.match(
   /private paintBonus\(([\s\S]*?)\n  private paintSpecial/,
 )?.[1] ?? "";
 assert.match(bonusPainter, /this\.elements\.bonusTitle/);
-assert.match(bonusPainter, /readRooHudText\(title\) \|\| "BONUS"/);
+assert.match(bonusPainter, /readRooHudText\(title\) \|\| t\("BONUS"\)/);
 assert.match(
   bonusPainter,
   /hudRevealOpacity\s*\(\s*title\s*\)/,
@@ -277,7 +277,7 @@ assert.match(main, /fruitCollectionRevision: player\.fruitCollectionRevision/);
 const player = await text("src/player.ts");
 assert.match(
   player,
-  /private collectFruit\(\): void \{\s*this\.fruitCollectionRevision\+\+;/,
+  /private collectFruit\(\): void \{\s*this\.runLevel\?\.lockTrialClock\(\);\s*this\.fruitCollectionRevision\+\+;/,
   "every fruit collection must trigger the transient HUD, including rollovers",
 );
 assert.match(

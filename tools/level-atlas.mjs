@@ -1,5 +1,6 @@
 // Generate an annotation atlas from the SAME resolved registry and collision
 // meshes as the game. This tool never edits the level registry on disk.
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -234,7 +235,7 @@ try {
   const {CAMPAIGN_LEVELS, CAMPAIGN_ISLANDS} = await server.ssrLoadModule('/src/campaign.ts');
   const packText = await readFile(new URL('../public/levels.json',import.meta.url),'utf8');
   const pack = JSON.parse(packText);
-  if (!mod.setUserLevels(pack.levels)) throw new Error('Published level pack failed runtime validation');
+  if (!mod.setUserLevels(pack.levels.filter(supportedPackEntry))) throw new Error('Published level pack failed runtime validation');
   mod.setEditorBuild(true);
   const defs = CAMPAIGN_ISLANDS.flatMap(island=>island.levelKeys.map(key=>CAMPAIGN_LEVELS.find(d=>d.progressKey===key)).filter(Boolean));
   if(defs.length!==CAMPAIGN_LEVELS.length)throw new Error('Campaign atlas coverage mismatch');
@@ -244,6 +245,7 @@ try {
     sourceHashes:Object.fromEntries(await Promise.all(['src/level.ts','src/builtinLevels.ts','src/campaign.ts','public/levels.json'].map(async p=>[p,hash(await readFile(new URL(p,ROOT),'utf8'))])))};
   const summaries=[];
   for(const [order,def] of defs.entries()) {
+    if (def.placeholder) continue;
     const entry=mod.findLevel(def.levelId);
     if(!entry)throw new Error(`Missing ${def.levelId}`);
     const level=new mod.Level(new THREE.Scene(),entry);
@@ -260,7 +262,7 @@ try {
     await writeFile(new URL(`${stem}.plan.svg`,OUT),drawing.svg);
     await writeFile(new URL(info.manifest,OUT),JSON.stringify(manifest));
     await writeFile(new URL(info.snapshot,OUT),gzipSync(JSON.stringify(data)));
-    console.log(`${info.order}/26 ${info.name}: ${objects.length} objects, ${Math.round(drawing.svg.length/1024)} KiB, ${drawing.width} × ${drawing.height}`);
+    console.log(`${info.order}/${defs.length} ${info.name}: ${objects.length} objects, ${Math.round(drawing.svg.length/1024)} KiB, ${drawing.width} × ${drawing.height}`);
     summaries.push(info);
     level.dispose();
   }

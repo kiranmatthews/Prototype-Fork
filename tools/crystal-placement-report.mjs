@@ -1368,7 +1368,7 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level, CONST, T
   for (const def of CAMPAIGN_LEVELS) {
     const base = { id: def.levelId, title: def.name, island: def.islandId, islandName: islandName(def.islandId), group: 'campaign', boss: !!def.boss };
     if (ONLY && !ONLY.includes(def.levelId)) continue;
-    if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
+    if (def.placeholder) { skipped.push({ ...base, reason: def.inactive ? 'inactive slot' : 'planned slot' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }

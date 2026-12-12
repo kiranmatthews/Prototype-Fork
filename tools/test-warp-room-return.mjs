@@ -281,10 +281,15 @@ for (const [name, expectedOrigin] of returningFunctions) {
   assert.equal(returnCalls.length, 1, `${name} does not use the shared return helper once`);
   assert.equal(returnCalls[0].arguments[0]?.getText(mainAst), "originLevelId");
 }
+// The destination is already live when its presentation fails. That fourth
+// return must go back through the same helper using the selected level ID.
+const failedEntry = callsNamed(functionNamed(mainAst, "enterCampaignLevel"), "returnToWarpRoom");
+assert.equal(failedEntry.length, 1);
+assert.equal(failedEntry[0].arguments[0]?.getText(mainAst), "targetId");
 assert.equal(
   callsNamed(mainAst, "returnToWarpRoom").length,
-  returningFunctions.length,
-  "a Warp Room exit bypassed or duplicated the three shared return paths",
+  returningFunctions.length + failedEntry.length,
+  "a Warp Room exit bypassed or duplicated the shared return paths",
 );
 
 const returnHelper = functionNamed(mainAst, "returnToWarpRoom");
@@ -333,7 +338,7 @@ for (const [id, isCampaignMap, unlocked, expected] of [
     campaignLevelById: () => ({ progressKey: "jungle" }),
     campaign: { levelPlayable: () => unlocked, updateInventory() {} },
     player: { lives: 4, fruit: 0 },
-    gameFlow: { transition() {} },
+    gameFlow: { async transition() {} },
   };
   runInNewContext(enterHelperCode, context);
   context.enterCampaignLevel("jungle");

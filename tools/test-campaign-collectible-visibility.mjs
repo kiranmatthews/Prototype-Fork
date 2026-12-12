@@ -118,7 +118,8 @@ assert.equal(fresh.crystalPickup.group.visible, true);
 const resetMethod = classMethod(levelFile, "Level", "reset");
 const hardResetStatement = resetMethod.body?.statements.find(
   (statement) =>
-    ts.isIfStatement(statement) && statement.expression.getText(levelFile) === "hard",
+    ts.isIfStatement(statement) && statement.expression.getText(levelFile) === "hard" &&
+    statement.thenStatement.getText(levelFile).includes("this.crystalPickup."),
 );
 assert.ok(hardResetStatement, "Level.reset lost its hard-reset branch");
 const crystalResetWrites = [];

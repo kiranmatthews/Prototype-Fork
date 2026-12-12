@@ -13,6 +13,7 @@
 // restored first and whatever findLevel() then returns is what gets measured.
 // Nothing here asserts: oddities are recorded, and a level that fails to build
 // is reported with its error while the others continue.
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
@@ -688,7 +689,7 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   const { BASE_CHARACTER_HITBOX_HEIGHT: HEAD } = await server.ssrLoadModule('/src/character/collisionDimensions.ts');
   constants = { crateSize: CRATE_SIZE, hitboxHeight: HEAD, jump: Object.fromEntries(Object.entries(JUMP).map(([k, v]) => [k, r2(v)])),
     tntRadius: TUNING.tntRadius, nitroRadius: TUNING.nitroRadius, blastReach: TUNING.tntRadius + .6, smashSpeed: TUNING.smashSpeed, thresholds: T };
-  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels;
+  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry);
   const restored = !STOCK && api.restoreUserLevels(published);
   const overrides = new Set(restored ? api.getUserLevels().map(l => l.id) : []);
   const sourceOf = entry => { const b = api.BUILTIN_LEVELS.find(l => l.id === entry.id); return b === entry ? (b.data ? 'builtin-data' : 'builtin-native') : overrides.has(entry.id) ? 'published-override' : 'source'; };
@@ -698,7 +699,7 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   for (const def of CAMPAIGN_LEVELS) {
     const base = { id: def.levelId, title: def.name, island: def.islandId, islandName: islandName(def.islandId), progressKey: def.progressKey, group: 'campaign', boss: !!def.boss };
     if (ONLY && !ONLY.includes(def.levelId)) continue;
-    if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
+    if (def.placeholder) { skipped.push({ ...base, reason: def.inactive ? 'inactive slot' : 'planned slot' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }
