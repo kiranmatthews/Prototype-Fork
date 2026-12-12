@@ -353,6 +353,7 @@ export class CharacterAnimationRuntime {
   private timelineTime: number | null = null;
   private authoredPlaybackSpeed: number | null = null;
   private previousGrounded: boolean;
+  private animationResetVersion: number;
   private previousHint: ClipId;
   private previousPresentation: 'gameplay' | 'world-map' = 'gameplay';
   private previousMoveIntent = 0;
@@ -426,6 +427,7 @@ export class CharacterAnimationRuntime {
     this.manualClipId = options.manualClipId ?? null;
     this.proceduralEvaluators = options.proceduralEvaluators;
     const initialIntent = player.animationIntent;
+    this.animationResetVersion = player.animationResetVersion;
     this.previousPresentation = initialIntent.presentation ?? 'gameplay';
     this.previousGrounded = initialIntent.motion.grounded;
     this.previousHint = initialIntent.clipId;
@@ -555,9 +557,11 @@ export class CharacterAnimationRuntime {
     const dt = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
     const intent = this.player.animationIntent;
     const presentation = intent.presentation ?? 'gameplay';
-    if (presentation !== this.previousPresentation) {
-      // A map rail owns exact travel, not foot inertia. Retire both one-shots
-      // and their outgoing pose snapshots when either owner takes over.
+    if (this.animationResetVersion !== this.player.animationResetVersion || presentation !== this.previousPresentation) {
+      // Respawning on a checkpoint after a fall looks like an airborne-to-ground
+      // transition. Start from the new support state so a landing from the old
+      // life cannot take over the first strides. Map travel also starts fresh.
+      this.animationResetVersion = this.player.animationResetVersion;
       this.cancelTransient();
       this.clearPlayback();
       this.previousMoveIntent = this.previousFootSpeed = 0;

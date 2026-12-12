@@ -42,7 +42,7 @@ import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
-import { setLegacyFootMovementReplay } from './footMovementPolicy';
+import { setLegacyFootMovementReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 
 const retiredTuner = (key:string):boolean =>
@@ -122,6 +122,8 @@ export interface ReplayFile {
   boardEjectPolicy?: 1;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
   footMovementPolicy?: 1;
+  /** Ordinary ground travel follows the walk/run stride length. */
+  footStridePolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
   /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
@@ -171,6 +173,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
+  if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
@@ -329,6 +332,7 @@ export class Recorder {
       boardClimbPolicy: 1,
       boardEjectPolicy: 1,
       footMovementPolicy: 1,
+      footStridePolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
@@ -385,6 +389,7 @@ export class Replayer {
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
     setLegacyBoardEjectReplay(data.boardEjectPolicy !== 1);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
+    setLinearStrideReplay(data.footStridePolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
     delete replayTuning.carveGrip;
@@ -477,6 +482,7 @@ export class Replayer {
     setLegacyBoardClimbReplay(false);
     setLegacyBoardEjectReplay(false);
     setLegacyFootMovementReplay(false);
+    setLinearStrideReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();
   }

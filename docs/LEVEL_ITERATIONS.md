@@ -18023,3 +18023,13 @@ Successive grounded Spin presses cycle through a tall windmill over the rear tru
 The focused test follows 576 fixed steps across both stances and the native and library poses. The deck eases into and out of one full turn in 0.30 seconds, with less than two degrees on each boundary step. Both low moves hold the surface for five steps. Browser review also checked the rendered gloves on a 1-in-5 ramp, where the fingertip clearance stayed within 4 mm of the slope during contact.
 
 The native 1280 × 720 Warehouse run played the four moves with no console errors. Both sweeps stayed within 4 mm of the floor during contact. Air turns, grabs, flips, rail catches, spin effects, character elasticity, the production build and the release size check passed.
+
+## 2026-12-12 — Sky Bridge checkpoint stride
+
+The first movement pass was playable locally about 14 minutes after the brief. The checkpoint fix followed about three minutes later.
+
+At frame 7961 of the Sky Bridge recording, the player reappeared with forward already held. The animation runtime still remembered the fall and played a landing for 68 frames while the controller accelerated. It now clears the previous life's pose and contact history on respawn. The first moving frame starts the walk cycle. Real jump landings still play.
+
+On ordinary ground the walk covered 4 m per cycle for about 2 m of travel under the two shoes. Ground speed now follows the stride through the walk/run blend. The same forward input covers 2.51 m in the first 45 frames, down from 3.45 m. The authored clips, blend timing and 9 m/s endpoint are unchanged. Older recordings retain their original movement rules.
+
+The regression checks cover a pit death on the last reserve, held input, jump landings, shoe travel, analogue and diagonal movement and replay compatibility. The recording omits starting inventory, so the local replay test supplied eight reserves to reach the final life. Native 1280 × 720 Chromium checked the checkpoint, pit, respawn and finish gate without console errors.

@@ -22,7 +22,7 @@ import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay } from './boardRulesPolicy';
-import { legacyFootMovementReplay } from './footMovementPolicy';
+import { legacyFootMovementReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -194,6 +194,8 @@ import {
 } from './animation/unityRope';
 import {
   LOCOMOTION_WALK_BLEND_INPUT,
+  gaitForGroundSpeed,
+  groundSpeedForGait,
   locomotionWalkBlendWeight,
 } from './animation/locomotionBlend';
 import {
@@ -3581,6 +3583,18 @@ export class Player {
     return this.slideContactLatch || (this.slideTimer > 0 && this.state === 'ride' && this.grounded);
   }
 
+  /** Slicks, soft ground and the comparison lab have their own drive rules. */
+  private get useGroundStride(): boolean {
+    return !linearStrideReplay() && this.worldMapBaseScale === null &&
+      !this.groundHit?.slippy && !this.groundHit?.sticky && !Number.isFinite(groundSpeedLimit(this.groundHit)) &&
+      !(this.directFootStudy && !this.onFootJumpStudy?.nativeLocomotion);
+  }
+
+  private walkRampForSpeed(speed: number): number {
+    const fraction = Math.min(1, speed / Math.max(.001, TUNING.walkSpeed));
+    return this.useGroundStride ? gaitForGroundSpeed(fraction) : fraction;
+  }
+
   private get animationPlanarSpeed(): number {
     if (this.swimming) return this.swimVelocity.length();
     if (this.state === 'rope' || this.state === 'hang') return 0;
@@ -3742,6 +3756,10 @@ export class Player {
       ? Math.max(this.animationPlanarSpeed, TUNING.walkSpeed * this.walkRamp)
       : this.animationPlanarSpeed;
     const normalizedSpeed = THREE.MathUtils.clamp(planarSpeed / speedReference, 0, 1);
+    // The legs keep the original ramp and authored cadence. Feed back the
+    // actual velocity so blocking against a wall can still stop the stride.
+    const gait = clipId === 'player.run' && this.state === 'ride' && !this.walkTurnaround
+      ? this.walkRampForSpeed(planarSpeed) : normalizedSpeed;
     const crawlMotion = this.crawlPose * Math.min(1, planarSpeed / crawlPoseSpeed());
     const crouchPose = Math.max(0, this.crawlPose - crawlMotion);
     const charge = THREE.MathUtils.clamp(
@@ -3908,7 +3926,7 @@ export class Player {
             ? Math.min(1, Math.hypot(this.rawInput?.moveX ?? 0, this.rawInput?.moveY ?? 0)) : 0,
           swimCadence: this.swimming ? Math.max(.8, this.swimVelocity.length() / SWIMMING.speed) : 1,
           signedSpeed: normalizedSpeed * travelSign,
-          [LOCOMOTION_WALK_BLEND_INPUT]: locomotionWalkBlendWeight(normalizedSpeed),
+          [LOCOMOTION_WALK_BLEND_INPUT]: locomotionWalkBlendWeight(gait),
           balance: THREE.MathUtils.clamp(this.balance, -1, 1),
           charge,
           skateCharge,
@@ -7481,7 +7499,7 @@ export class Player {
       this.speed = this.walkVelocity.dot(this.axisF);
       this.walkRamp = Math.max(
         this.walkRamp,
-        Math.min(1, this.walkVelocity.length() / Math.max(TUNING.walkSpeed, 0.01)),
+        this.walkRampForSpeed(this.walkVelocity.length()),
       );
       this.bailGroundT = 0;
     }
@@ -10108,8 +10126,15 @@ export class Player {
       // A planted charge remains pinned exactly as before.
       const planted = this.charging && this.chargePlanted;
       const footSpeed = this.directFootStudy && !this.onFootJumpStudy?.nativeLocomotion ? this.onFootJumpStudy?.runSpeed ?? TUNING.walkSpeed : TUNING.walkSpeed;
-      const targetForward = planted ? 0 : input.moveY * footSpeed * runScale;
-      const targetLateral = planted ? 0 : input.moveX * footSpeed * runScale;
+      // Map the combined stick and ramp once, before steering and collision.
+      // Preserve direction and cap rounded digital diagonals at full run.
+      let scale = runScale;
+      if (walkDir && this.useGroundStride) {
+        const magnitude = Math.hypot(input.moveX, input.moveY);
+        scale = groundSpeedForGait(Math.min(1, magnitude) * runScale) / magnitude;
+      }
+      const targetForward = planted ? 0 : input.moveY * footSpeed * scale;
+      const targetLateral = planted ? 0 : input.moveX * footSpeed * scale;
       this.walkTarget
         .copy(this.axisF)
         .multiplyScalar(targetForward)
@@ -10163,8 +10188,11 @@ export class Player {
             : speed;
         if (speed <= maxChange || speed <= 1e-6) this.walkVelocity.set(0, 0, 0);
         else this.walkVelocity.multiplyScalar((speed - maxChange) / speed);
-        if (TUNING.walkSpeed > 0)
-          this.walkRamp = Math.min(this.walkRamp, this.walkVelocity.length() / TUNING.walkSpeed);
+        if (TUNING.walkSpeed > 0) {
+          // Pressing again during the coast must resume at the carried pace.
+          const coast = this.walkRampForSpeed(this.walkVelocity.length());
+          this.walkRamp = this.useGroundStride ? coast : Math.min(this.walkRamp, coast);
+        }
       } else {
         const previousSpeed = this.walkVelocity.length();
         const targetSpeed = this.walkTarget.length();
@@ -12459,7 +12487,7 @@ export class Player {
         const runsOn = Math.hypot(input.moveX, input.moveY) > .05 && carried > 3;
         if (runsOn) {
           this.walkVelocity.set(incomingPlanarX, 0, incomingPlanarZ).setLength(carried);
-          this.walkRamp = Math.max(this.walkRamp, Math.min(1, carried / Math.max(TUNING.walkSpeed, 1e-6)));
+          this.walkRamp = Math.max(this.walkRamp, this.walkRampForSpeed(carried));
         }
         // The keyed slide jump has its own touchdown for coming to a stand.
         // Running on, it lands as any running jump does.
@@ -19240,7 +19268,7 @@ export class Player {
     this.walkIntent.set(0, 0, 0);
     this.walkRamp = Math.max(
       this.walkRamp,
-      Math.min(1, this.speed / Math.max(TUNING.walkSpeed, 0.01)),
+      this.walkRampForSpeed(this.speed),
     );
     return true;
   }
@@ -21925,7 +21953,7 @@ export class Player {
         : VERT_RUN_UP.climbExitSpeed;
       this.walkVelocity.set(run.dx, 0, run.dz).multiplyScalar(exitV);
       this.speed = this.walkVelocity.dot(this.axisF);
-      this.walkRamp = THREE.MathUtils.clamp(exitV / Math.max(1, TUNING.walkSpeed), 0, 1);
+      this.walkRamp = this.walkRampForSpeed(exitV);
       this.pos.addScaledVector(this.walkVelocity, dt);
       const on = this.queryGround(level);
       if (on && Math.abs(on.y - this.pos.y) < 0.3) { this.pos.y = on.y; this.groundHit = on; this.rideNormal.copy(on.normal); this.surfaceName = on.name; }
@@ -23920,7 +23948,7 @@ export class Player {
     this.speed = this.walkVelocity.dot(this.axisF);
     this.lastPlanar = Math.min(this.lastPlanar, TUNING.walkSpeed);
     this.slideLandClamp = true;
-    this.walkRamp = Math.max(this.walkRamp, Math.min(1, carried / Math.max(TUNING.walkSpeed, 0.01)));
+    this.walkRamp = Math.max(this.walkRamp, this.walkRampForSpeed(carried));
   }
 
   /** Something else now owns the body in mid-air (a bail, the slam). It reads
@@ -27914,7 +27942,7 @@ export class Player {
     const slopeGlide = hint === SLOPE_SLIDE_CLIP_ID || hint === ICE_WALK_CLIP_ID || hint === ICE_GLIDE_CLIP_ID || hint === STICKY_WALK_CLIP_ID;
     if (hint !== 'player.idle' && hint !== 'player.run' && hint !== JUMP_CHARGE_CLIP_ID && !slopeGlide) return null;
     const walkWeight = hint === 'player.idle' || hint === JUMP_CHARGE_CLIP_ID || slopeGlide ? 1 : locomotionWalkBlendWeight(
-      this.animationPlanarSpeed / Math.max(TUNING.walkSpeed, 0.001),
+      this.walkRampForSpeed(this.animationPlanarSpeed),
     );
     // The bail's full-body support still owns the first rebound. Introduce
     // ordinary sole planting gradually instead of adding a second correction
@@ -29788,6 +29816,8 @@ export class Player {
       : this.walkVelocity.length();
     const gaitPlanar = slopeMotion === 'uphill' ? TUNING.walkSpeed : this.walkTurnaround
       ? Math.max(selfDrivenPlanar, TUNING.walkSpeed * this.walkRamp)
+      : onFoot && !this.isBailing && this.useGroundStride
+      ? TUNING.walkSpeed * this.walkRampForSpeed(selfDrivenPlanar)
       : selfDrivenPlanar;
     const runningAnim = onFoot && slopeMotion !== 'slide' && gaitPlanar > RUN_ANIMATION_THRESHOLD;
     this.walkAmp += ((runningAnim ? 1 : 0) - this.walkAmp) * Math.min(1, 10 * dt);

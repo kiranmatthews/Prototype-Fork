@@ -3,3 +3,8 @@
 let legacyReplay = false;
 export function setLegacyFootMovementReplay(value: boolean): void { legacyReplay = value; }
 export function legacyFootMovementReplay(): boolean { return legacyReplay; }
+
+// Earlier runs used the gait ramp itself as the fraction of top speed.
+let linearStride = false;
+export function setLinearStrideReplay(value: boolean): void { linearStride = value; }
+export function linearStrideReplay(): boolean { return linearStride; }
