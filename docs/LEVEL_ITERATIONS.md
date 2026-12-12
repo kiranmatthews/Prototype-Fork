@@ -17508,3 +17508,9 @@ All 112 springs across 12 courses, including 10 moving platforms, use the Carlis
 Raised the 36 smaller springs individually and kept the tuned Carlisle Coast and Custard Creek transfers intact. At native 1280 × 720, Chromium measured 4.49 m and 7.07 m on the two Side Platform Lab nets and 5.86 m on the moving board. Crystal Trial 16's first held launch stops 2.54 m below the final ledge, leaving the airborne crate in play.
 
 Passed level checks, editor round trips, trampoline contact, steering, animation, rolls, build and release size. Confirmed all 55 Carlisle transfers, three harbour timings, Tribal Run bonus, all four Waterfall drum transfers and Crystal Trials 2 and 16. Broader pilots still reported the same three ledge grabs in Side Pipe Lab and a timed rolling-stone failure in Side Platform Lab with the old and new launches. The continuous Waterfall pilot timed out at the fallen cedar before the drums.
+
+## 2026-12-12 — iPhone Duo Home Screen width
+
+Playable at native resolution in Chromium about 13 minutes after the brief. With a simulated 1280 × 900 screen and a 1167 × 900 viewport, the original loading canvas left the same 113-pixel strip as the phone screenshot. The game, loading animation and transition curtain now extend behind the landscape status rail when the safe areas account for the missing width. The camera uses the full canvas. Fixed buttons and counters stay inside the touch area without subtracting the rail twice.
+
+The production build and Pages size check passed. In Wall Plant Lab, tools/test-home-screen-browser.mjs checked an 806 × 626 viewport on an 890 × 626 screen, all four face buttons, late insets, the rail on either side, a viewport kept clear of the rail, portrait rotation and a full-width viewport. The browser console was clean. The phone dimensions and safe areas were emulated. No physical iPhone Duo was available.

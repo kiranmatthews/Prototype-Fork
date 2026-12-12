@@ -886,9 +886,13 @@ function applyTheme(): void {
 const BOULDER_FOV = 27;
 const camera = new THREE.PerspectiveCamera(TUNING.camFov, 1, 0.1, 400);
 const cameraPortraitFraming = new CameraPortraitFraming();
+function frameResults(shot: ResultsPresentation): void {
+  // The lens covers the entire canvas. The results card stays in the tappable viewport.
+  shot.frameCamera(camera, renderQualitySizes.viewportWidth, renderQualitySizes.viewportHeight,
+    gameFlow.resultsSceneViewport(window.innerWidth, window.innerHeight));
+}
 async function prepareActivePresentationAssets(): Promise<void> {
-  if(resultsPresentation)resultsPresentation.frameCamera(camera,window.innerWidth,window.innerHeight,
-    gameFlow.resultsSceneViewport(window.innerWidth,window.innerHeight));
+  if (resultsPresentation) frameResults(resultsPresentation);
   else updateCamera(1);
   if(competitionOverview())frameCompetitionOverview();
   level.updateSceneryView(camera);
@@ -1279,19 +1283,32 @@ function renderVortexWithGameFlow(
   presentStartupFrame();
 }
 
+// WebKit can report the safe areas after the resize event on a turn or unfold.
+// Measure both sides together because the status rail can be on either side.
+const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const statusRail = homeScreen ? document.createElement("div") : null;
+if (statusRail) {
+  statusRail.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;height:0;" +
+    "width:calc(env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px))";
+  document.body.append(statusRail);
+  if (typeof ResizeObserver === "function") new ResizeObserver(resize).observe(statusRail);
+}
+
 function resize(): void {
-  const w = window.innerWidth;
+  let w = window.innerWidth;
   let h = window.innerHeight;
   // A detached/background iOS viewport may briefly report zero. Treating its
   // height as one would turn a fixed-height preset into an enormous texture.
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
-  // iOS standalone (home-screen) quirk: the layout viewport stops ABOVE the
-  // home indicator and that strip never gets painted — a permanent black bar.
-  // The screen knows the true height, so size the page past the viewport to
-  // the physical edge (portrait only; --vh feeds the html/body/#app CSS).
-  const standalone =
-    (navigator as unknown as { standalone?: boolean }).standalone === true;
-  if (standalone && h > w && window.screen.height > h) h = window.screen.height;
+  if (statusRail) {
+    // screen can stay portrait-ordered in landscape. As on the skate page,
+    // only fill a rail-sized gap that iOS lets this page paint behind.
+    const longEdge = Math.max(screen.width, screen.height);
+    const gap = longEdge - w;
+    if (w > h && gap > 0 && gap <= 140 && gap <= statusRail.offsetWidth + 2) w = longEdge;
+    if (h > w && screen.height > h) h = screen.height;
+  }
+  document.documentElement.style.setProperty("--vw", w + "px");
   document.documentElement.style.setProperty("--vh", h + "px");
   // Presets name physical short-edge pixels, independent of DPR or input type.
   renderQualitySizes = renderQualitySettings.computeSizes(
@@ -1356,8 +1373,7 @@ async function warmDestinationPresentation(): Promise<void> {
   if (!gameFlow.destinationVortexContext) {
     if (resultsPresentation) {
       resultsPresentation.update(0);
-      resultsPresentation.frameCamera(camera, window.innerWidth, window.innerHeight,
-        gameFlow.resultsSceneViewport(window.innerWidth, window.innerHeight));
+      frameResults(resultsPresentation);
     } else {
       player.prepareStartPresentation(level,1/60);
       updateCamera(1);
@@ -1429,6 +1445,7 @@ window.addEventListener("resize", resize);
 // iOS standalone launches don't reliably fire 'resize' once the viewport
 // settles behind the Dynamic Island / home indicator — catch the stragglers.
 window.visualViewport?.addEventListener("resize", resize);
+if (homeScreen) window.addEventListener("pageshow", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 250));
 setTimeout(resize, 400);
 setTimeout(resize, 1200);
@@ -4868,8 +4885,7 @@ function advanceFrame(nowMs: number): void {
     if(gameFlow.loadingPhase&&gameFlow.loadingPhase!=="reveal")return;
     if (resultsPresentation && gameFlow.currentScreen === "results") {
       resultsPresentation.update(dt);
-      resultsPresentation.frameCamera(camera, window.innerWidth, window.innerHeight,
-        gameFlow.resultsSceneViewport(window.innerWidth, window.innerHeight));
+      frameResults(resultsPresentation);
       sky.position.copy(camera.position);
       skyMist.position.copy(camera.position);
       updateSeaHorizon();

@@ -878,7 +878,9 @@ export class TouchControls {
       }
       body.tc-on {
         --tc-left-edge: max(16px, calc(env(safe-area-inset-left) + 8px));
-        --tc-right-edge: max(16px, calc(env(safe-area-inset-right) + 8px));
+        /* Fixed controls already stop at the layout viewport. Count only
+           the part of the status rail that overlaps that viewport. */
+        --tc-right-edge: max(16px, calc(env(safe-area-inset-right) + 8px + 100vw - var(--vw, 100vw)));
         --tc-bottom-edge: max(18px, calc(env(safe-area-inset-bottom) + 10px));
         --tc-top-edge: max(8px, env(safe-area-inset-top));
         --tc-size: min(clamp(144px, 40vh, 176px), calc((100vw - var(--tc-left-edge) - var(--tc-right-edge) - 16px) / 2));
@@ -988,10 +990,10 @@ export class TouchControls {
       }
       body.tc-on .hud-tr {
         top: max(8px, env(safe-area-inset-top));
-        right: max(42px, calc(env(safe-area-inset-right) + 8px));
+        right: max(42px, var(--tc-right-edge));
       }
       body.tc-on .hud-life-row {
-        right: max(42px, calc(env(safe-area-inset-right) + 8px));
+        right: max(42px, var(--tc-right-edge));
         top: max(8px, env(safe-area-inset-top));
         bottom: auto;
       }

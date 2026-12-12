@@ -1,4 +1,4 @@
-/** UI ink must use the displayed canvas, which can extend below iOS's layout
+/** UI ink must use the displayed canvas, which can extend beyond iOS's layout
  * viewport in a home-screen app. DOM hit targets keep their CSS coordinates. */
 export function presentationCssViewport(fallback?: {left:number;top:number;width:number;height:number}) {
   const host=typeof document==='undefined'?null:document.querySelector('#app canvas')??document.querySelector('#app');
