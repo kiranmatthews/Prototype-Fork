@@ -25,7 +25,7 @@ class Element {
 }
 const body = new Element(), root = new Element('world-map-ui', body), prompt = new Element('input-glyph', root), word = new Element('', root);
 prompt.dataset.inputAction = 'jump'; word.textContent = ' Jump ';
-let visible = true, paintNodes = [root], glyphNodes = [prompt], wordNodes = [word], fontRevision;
+let visible = true, paintNodes = [root], glyphNodes = [prompt], wordNodes = [word];
 const eventHandlers = new Map();
 const fonts = { addEventListener(type, listener) { eventHandlers.set(type, listener); } };
 const document = {
@@ -51,7 +51,7 @@ class GameHudSurface {
 }
 const calls = [];
 const canvas = new Proxy({}, { get(target, key) { return target[key] ?? ((...args) => calls.push([key, ...args])); }, set(target, key, value) { target[key] = value; return true; } });
-const context = vm.createContext({ document, window: { innerWidth: 800, innerHeight: 600 }, HTMLElement: Element, Image, Map, Event: class {}, inputPrompts, INPUT_BINDINGS: { jump: {} }, trackPresentationImage() {}, getComputedStyle(element) { cssReads++; return element.style; }, GameHudSurface, paintSilverSecondaryText() {}, secondaryTextSettings: { subscribe(listener) { fontRevision = listener; } } });
+const context = vm.createContext({ document, window: { innerWidth: 800, innerHeight: 600 }, HTMLElement: Element, HTMLInputElement: class extends Element {}, Image, Map, Event: class {}, inputPrompts, INPUT_BINDINGS: { jump: {} }, trackPresentationImage() {}, getComputedStyle(element) { cssReads++; return element.style; }, GameHudSurface, paintSilverSecondaryText() {} });
 for (const path of ['src/presentationCssViewport.ts', 'src/inputPromptUI.ts', 'src/gameInterfaceSurface.ts']) {
   const source = (await readFile(new URL(`../${path}`, import.meta.url), 'utf8')).replace(/^import .*$/gm, '').replace(/^export /gm, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } }).outputText;
@@ -79,7 +79,6 @@ expectRepaint(() => { size.width += 1; });
 expectRepaint(() => { images[0].complete = true; images[0].naturalWidth = 64; });
 expectRepaint(() => { eventHandlers.get('loadingdone')(); });
 expectRepaint(() => { eventHandlers.get('loadingerror')(); });
-expectRepaint(() => { fontRevision(); });
 expectRepaint(() => { rendererEvents.get('webglcontextrestored')(); });
 expectRepaint(() => { surface.setComposited(true); });
 expectRepaint(() => { word.textContent = 'Confirm'; });

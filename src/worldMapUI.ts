@@ -222,7 +222,7 @@ export class WorldMapUI {
       .world-map-actions { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; display: flex; flex-wrap:wrap; justify-content:center; gap: clamp(6px, 1.5vw, 26px); padding: 0; background: none; border: 0; }
       .world-map-actions { width:max-content; max-width:calc(100vw - 24px); }
       .world-map-action { display:flex; align-items:center; gap:9px; padding:4px 5px; min-height:44px; background:transparent; flex-shrink:0; }
-      .world-map-action strong { font-size:clamp(calc(19px * var(--secondary-size-scale, 1)), calc(1.65vw * var(--secondary-size-scale, 1)), calc(32px * var(--secondary-size-scale, 1))); line-height:1.15; white-space:nowrap; }
+      .world-map-action strong { font-size:calc(clamp(19px, 1.65vw, 32px) * 41 / 32); line-height:1.15; white-space:nowrap; }
       .world-map-action .input-glyph { --prompt-icon-size:clamp(34px,2.5vw,48px); }
       @media (max-width:980px) {
         .world-map-actions { gap:5px; }
@@ -240,7 +240,7 @@ export class WorldMapUI {
         .world-map-trial { top:calc(max(24px,env(safe-area-inset-top)) + 36px + 38vw); right:5vw; width:min(230px,46vw); }
         .world-map-actions { display: grid; grid-template-columns: repeat(2, max-content); column-gap:16px; row-gap:4px; }
         .world-map-action { min-width:44px; }
-        .world-map-action strong { font-size:calc(20px * var(--secondary-size-scale, 1)); }
+        .world-map-action strong { font-size:calc(20px * 41 / 32); }
       }
       body.tc-on .world-map-touch-surface { display:block; pointer-events:auto; }
       body.tc-on .world-map-level-card { z-index:1; pointer-events:auto; }

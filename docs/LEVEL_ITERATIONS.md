@@ -17980,3 +17980,16 @@ Up and down spin the rider during side-view ollies, pipe airs and grabs. Left an
 Reworked the low clamber around a planted foot and a leading knee. The high catch hangs off one hand before the wall kick. The right glove closes on the moving rail, then releases as the deck turns back under the feet. The shoulders follow the landing through a short rebound. The approach speed, climb duration, reach rules and exit speed are unchanged.
 
 All 39 board-ledge rule checks and seven rig cases passed. The largest deck rotation across the five original cases fell from 57.2° to 25.8° in a 60 Hz frame. Two added cases cover the earlier shoulder turn and near-edge grip when riding switch. Board controls, bare spins, rail ollies, character elasticity, the forward pipe course and the release size check passed. Chromium at native 1280 × 720 confirmed both spin directions and both climbs. The side-view route finished without deaths or bails. Its no-hang assertion still fails at the same two on-foot jumps as the unmodified 6d776873 build, at x 270.5 and 333.0.
+
+## 2026-12-12 — Silver menu lettering
+
+The fixed lettering was playable locally about 11 minutes after the brief.
+Chinese, Japanese and Korean labels keep the black outline behind the fill
+so overlapping strokes join cleanly. The softer silver gradient applies to
+all eight languages. The solid shadow still extends 1.5 px left and down.
+
+Removed the silver controls from the TEXT tab and stopped reading their
+saved preset. Roo lettering and focus filters retain their own controls.
+Chromium checked all eight languages in SVG and Canvas at five viewport
+sizes with an old preset in storage. The layout, prompt, interface cache,
+production build and release size checks passed.

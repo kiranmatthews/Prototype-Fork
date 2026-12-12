@@ -141,7 +141,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'world-map-action';
-    b.append(createInputGlyph(action), silverSecondaryLabel(useGameLanguage ? label(source) : source, false));
+    b.append(createInputGlyph(action), silverSecondaryLabel(useGameLanguage ? label(source) : source));
     b.onclick = onclick;
     buttons.append(b);
     return b;
@@ -173,7 +173,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
 
   function updateCamButtonLabel(): void {
     root.dataset.cameraMode = cameraMode;
-    camButtonLabel.replaceChildren(silverSecondaryLabel(cameraModeDisplayLabel(), false));
+    camButtonLabel.replaceChildren(silverSecondaryLabel(cameraModeDisplayLabel()));
   }
 
   function cycleCameraMode(): void {
@@ -207,7 +207,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
           action === 'left' ? '‹' : action === 'right' ? '›' : action === 'up' ? 'Cam' : undefined,
         ),
       );
-      if (action === 'restart') control.append(silverSecondaryLabel('Replay', false));
+      if (action === 'restart') control.append(silverSecondaryLabel('Replay'));
       if (action === 'up') control.append(camButtonLabel);
       control.onclick = run;
       picker.append(control);
@@ -249,7 +249,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   function labelTake(): void {
     const selected = takes.find(entry => entry.id === activeTakeId) ?? takes[0];
     if (!selected) return;
-    takeName.replaceChildren(silverSecondaryLabel(selected.label, false));
+    takeName.replaceChildren(silverSecondaryLabel(selected.label));
     root.dataset.take = activeTakeId;
   }
 
@@ -288,7 +288,7 @@ export function startCutsceneSequence(options: StartCutsceneSequenceOptions): Cu
   function setCaptionText(value: string): void {
     if (lastText === value) return;
     lastText = value;
-    caption.replaceChildren(...(value ? [silverSecondaryLabel(value, false)] : []));
+    caption.replaceChildren(...(value ? [silverSecondaryLabel(value)] : []));
   }
 
   async function playVoice(): Promise<void> {

@@ -79,9 +79,16 @@ try {
   await page.keyboard.press('KeyM');await page.waitForFunction(()=>document.body.classList.contains('game-debug-hidden')&&!document.body.classList.contains('tool-panel-open'));
   assert.equal(await tab('look').isVisible(),false);
   await page.keyboard.press('KeyM');await active('look');assert.equal(await pane('look').isVisible(),true);
-  await click('text');const size=pane('text').locator('[data-setting="size"]');
-  const sizeValue=Number(await size.inputValue())+1;await size.fill(String(sizeValue));
-  await page.reload({waitUntil:'domcontentloaded'});await ready();await active('text');assert.equal(Number(await size.inputValue()),sizeValue);
+  await click('text');
+  assert.equal(await pane('text').locator('.secondary-text-controls, [data-setting], [aria-label="Text settings JSON"]').count(),0);
+  const shimmer=pane('text').locator('[data-roo-setting="shimmer"]');
+  const enabled=!(await shimmer.isChecked());await shimmer.setChecked(enabled);
+  await page.evaluate(()=>localStorage.setItem('solProtoSecondaryText.v1',JSON.stringify({size:16,shadowX:14,top:'#ff0000'})));
+  await page.reload({waitUntil:'domcontentloaded'});await ready();await active('text');
+  assert.equal(await shimmer.isChecked(),enabled);
+  const hint=page.locator('.world-map-action .secondary-silver').first();
+  assert.equal(await hint.locator('stop').first().getAttribute('stop-color'),'#f8fafb');
+  assert.equal(await hint.locator('text').first().getAttribute('x'),'-1.5');
   if(touch){
    await page.setViewportSize({width:844,height:390});await page.waitForTimeout(300);
    for(const id of ['look','crt','text']){await click(id);within(await dimensions(id));}

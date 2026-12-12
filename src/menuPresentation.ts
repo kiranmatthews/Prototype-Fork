@@ -43,7 +43,7 @@ export function rewardSlot(kind: MenuReward, earned: boolean, medal?: TimeMedal 
 }
 export function menuHint(label: string, actions: InputAction[], host: HTMLElement = document.createElement('span')): HTMLElement {
   host.classList.add('game-control-hint'); host.setAttribute('aria-label', localize(label));
-  host.replaceChildren(...actions.map(action => createInputGlyph(action)), silverSecondaryLabel(localize(label), false));
+  host.replaceChildren(...actions.map(action => createInputGlyph(action)), silverSecondaryLabel(localize(label)));
   return host;
 }
 

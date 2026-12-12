@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { GameHudSurface } from "./gameHudSurface";
 import { paintSilverSecondaryText } from "./secondaryText";
 import { paintInputPrompts, sampleInputPrompts } from "./inputPromptUI";
-import { secondaryTextSettings } from "./secondaryTextSettings";
 import { presentationCssViewport } from './presentationCssViewport';
 import type { CompetitionPresentation } from "./competition/presentation";
 import type { BossPresentation } from './boss/presentation';
@@ -50,7 +49,6 @@ export class GameInterfaceSurface {
       // moving canvas at native device resolution, even when the game is 540p.
       "body.game-interface-composited :is(.tc-arrow,.tc-btn,.tc-pause) { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }";
     document.head.appendChild(style);
-    secondaryTextSettings.subscribe(this.invalidate);
     document.fonts?.addEventListener('loadingdone', this.invalidate);
     document.fonts?.addEventListener('loadingerror', this.invalidate);
   }

@@ -40,7 +40,7 @@ tool('Render quality', 'render', 'Base resolution, output scaling, frame rate an
 tool('Gameplay skateboard tuning', 'board', 'Live gameplay board geometry, wheels, trucks, artwork and colour.', 'src/skateboard/panel.ts');
 tool('Spin effects tuning', 'spin', 'Character / grounded skate targets, per-ring shape, colour, wave, noise and motion.', 'src/spin-effects/panel.ts');
 tool('LOOK · visual treatment', 'look', 'Colour grading, lift / gamma / gain, split tone, channel mixer, bloom, vignette and presets.', 'src/visual-treatment/panel.ts');
-tool('Text tuning', 'text', 'Secondary text size, face weight, outline, shadow and silver gradient; Roo tracking and shimmer.', 'src/secondaryTextPanel.ts', 'Game & configuration', 'warproom');
+tool('Text tuning', 'text', 'Roo letter spacing, shimmer, edge lighting and menu focus filters.', 'src/secondaryTextPanel.ts', 'Game & configuration', 'warproom');
 tool('Menu PNG focus filters', 'text', 'Flash rate, white duration, brightness, desaturation and inactive artwork filters.', 'src/menuPngFocusSettings.ts', 'Game & configuration', 'warproom', 'focus');
 tool('Game options', 'options', 'Sound, music, play mode, CRT, resolution, controller prompt style, trick guide and progress.', 'src/gameFlowUI.ts', 'Game & configuration', 'warproom');
 tool('Save / load', 'save-load', 'Campaign save slots and save management.', 'src/gameFlowUI.ts', 'Game & configuration', 'warproom');

@@ -14,7 +14,7 @@ const worldMapUi = await text("src/worldMapUI.ts");
 const gameFlow = await text("src/gameFlowUI.ts");
 const gameFlowSurface = await text("src/gameFlowSurface.ts");
 const gameInterface = await text("src/gameInterfaceSurface.ts");
-assert.match(worldMapUi, /this\.enterButton\.textContent = "Play"/);
+assert.match(worldMapUi, /this\.enterButton\.textContent = t\("Play"\)/);
 assert.doesNotMatch(worldMapUi, /this\.enterButton\.innerHTML/);
 assert.match(gameInterface, /this\.box\(ctx,enter\);\s*this\.text\(ctx,enter\)/, "Play must be text in the filtered interface too");
 const menuLayout = await text("src/game-menu-layout.css");
@@ -35,10 +35,9 @@ assert.match(gameFlowSurface, /if \(rect\.clip\)[^\n]*ctx\.clip\(\)/,
 const secondaryText = await text("src/secondary-text.css");
 assert.match(secondaryText, /CCGeekSpeakTweak-Bold-staging\.ttf/);
 const secondaryLabel = await text("src/secondaryText.ts");
-assert.match(secondaryLabel, /step = steps; step >= 0; step--/, "extrusion must sweep all the way to the face");
-assert.match(secondaryLabel, /Math\.ceil\(Math\.hypot\(s.shadowX, s.shadowY\) \* 2\)/, "extrusion samples must overlap");
+assert.doesNotMatch(secondaryLabel, /localStorage|secondaryTextSettings/, "saved presets must not affect silver labels");
 assert.match(secondaryLabel, /linearGradient/);
-assert.match(worldMapUi, /silverSecondaryLabel\(label\)/);
+assert.match(worldMapUi, /silverSecondaryLabel\(\(\) => label\(source\)\)/);
 assert.match(worldMapUi, /\.world-map-actions \{[^}]*background: none; border: 0;/, "map hints must not regain a container");
 assert.match(worldMapUi, /body\.tc-on \.world-map-actions \{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/s,
   "portrait touch actions must fit bounded equal-width columns");
@@ -212,24 +211,31 @@ assert.match(menuLayout, /\.game-pause-actions \{[^}]*grid-column:2; grid-row:1\
 const { createServer } = await import("vite");
 const secondaryServer = await createServer({ appType: "custom", logLevel: "silent", server: { middlewareMode: true } });
 try {
-  const { sanitizeSecondaryText, SECONDARY_TEXT_DEFAULTS, secondaryTextSettings } = await secondaryServer.ssrLoadModule("/src/secondaryTextSettings.ts");
-  assert.deepEqual(SECONDARY_TEXT_DEFAULTS, {
-    size: 41, weight: -0.5, stroke: 0.5, shadowX: -1.5, shadowY: 1.5,
-    gradientAngle: 90, gradientMid: 81,
-    top: "#ffffff", upper: "#b6cbd2", middle: "#7e98ae",
-    dark: "#667985", lower: "#bcc8d0", bottom: "#e0e6ea",
-  }, "menu text defaults must match the user-approved preset");
-  assert.deepEqual(sanitizeSecondaryText(null), SECONDARY_TEXT_DEFAULTS);
-  const clamped = sanitizeSecondaryText({ size: 999, weight: -99, shadowX: -999, stroke: NaN, top: "url(bad)", dark: "#123456" });
-  assert.equal(clamped.size, 56); assert.equal(clamped.weight, -.8); assert.equal(clamped.shadowX, -14);
-  assert.equal(clamped.stroke, SECONDARY_TEXT_DEFAULTS.stroke); assert.equal(clamped.top, SECONDARY_TEXT_DEFAULTS.top); assert.equal(clamped.dark, "#123456");
-  let notifications = 0;
-  const unsubscribe = secondaryTextSettings.subscribe(() => notifications++);
-  secondaryTextSettings.update({ weight: 1.2 });
-  assert.equal(secondaryTextSettings.value.weight, 1.2);
-  secondaryTextSettings.reset();
-  assert.deepEqual(secondaryTextSettings.value, SECONDARY_TEXT_DEFAULTS);
-  assert.equal(notifications, 2); unsubscribe();
+  const { paintSilverSecondaryText } = await secondaryServer.ssrLoadModule("/src/secondaryText.ts");
+  for (const label of ["设置", "ステージ", "きろく", "저장 / 불러오기", "LEVEL STATS", "OPÇÕES"]) {
+    const ink = [];
+    const stops = [];
+    const gradient = { addColorStop(at, color) { stops.push([at, color]); } };
+    const ctx = {
+      save() {}, restore() {},
+      measureText: () => ({ fontBoundingBoxAscent: 32, actualBoundingBoxAscent: 30,
+        actualBoundingBoxDescent: 2 }),
+      createLinearGradient: () => gradient,
+      strokeText() { ink.push("stroke"); },
+      fillText(_, x, y) { ink.push(this.fillStyle === gradient ? "face" : [x, y]); },
+    };
+    paintSilverSecondaryText(ctx, label, 10, 10, 41);
+    assert.deepEqual(stops.map(([, color]) => color),
+      ["#f8fafb", "#e2e9ee", "#cbd6de", "#c1cdd6", "#cdd8df", "#e1e8ed"]);
+    const shadow = ink.filter(Array.isArray);
+    assert.deepEqual(shadow[0], [8.5, 43.5], `${label} lost its offset shadow`);
+    assert.deepEqual(shadow.at(-1), [10, 42], "the extrusion must reach the face");
+    for (let i = 1; i < shadow.length; i++)
+      assert.ok(Math.hypot(shadow[i][0] - shadow[i-1][0], shadow[i][1] - shadow[i-1][1]) <= .5, "shadow layers must overlap");
+    const latin = label === "LEVEL STATS" || label === "OPÇÕES";
+    assert.deepEqual(ink.slice(ink.indexOf("face")), latin ? ["face", "stroke"] : ["face"],
+      `${label} must only use the inner weight stroke on Latin letters`);
+  }
 } finally { await secondaryServer.close(); }
 
 console.log(
