@@ -17875,6 +17875,12 @@ The Japanese and Simplified Chinese Options screens each displayed all 26 labels
 
 Seven older font pages containing 186 entries were retired. The hosted-layout and self-contained Font Studio exports each contained 631 byte-verified members in a 473,459,632-byte ZIP. The hosted game build measured 995,483,549 bytes.
 
+At 04:00 UTC on December 12, about 18 hours and 33 minutes after the brief, the game had 800 playable character forms from 4,800 separate full-resolution paintings. These included 88 shared forms, 374 Japanese forms and 338 Simplified Chinese forms. The original and individual artwork covered all 1,664 Western production lines, 361 of 416 Japanese lines and 301 of 416 Simplified Chinese lines.
+
+All 1,079 required forms had an individually painted gold master by 00:56 UTC on December 12. Twenty-five Japanese kana received wider spacing between their two voicing marks. In the game renderer all thirty voiced kana showed both marks and all five semi-voiced kana kept an open ring at 32 and 48 pixels across the three display tiers. The small upper 口 in 圆, all six openings in 晶 and the four small 口 components in 器 also stayed open. [Compare the earlier and revised menu drawings](../art/roo-locale-font/individual/menu-size-openings-proof.png).
+
+The Font Studio now streams the archive into a single browser download so Chrome can save the full set. The hosted and self-contained Font Studio downloads each contained 867 byte-verified files in a 711,434,930-byte ZIP. The update retired 7 earlier atlas pages containing 179 entries. The hosted game build measured 989,998,558 bytes.
+
 ## 2026-12-12 — Bone Man animation continuity
 
 Prompt to local playable took about 24 minutes. The stopped rider now settles onto one ride reference while the stand and pivot clips animate the body and board. The arm and leg solves use the rig’s joint rotations and preserve the standing shoe contact and relaxed fingers. Both speeds of pushing play the drive and return. The changes also cover the brake release, mount, landing, grab transition, Indy waist fold, jump ankle and hanging loop. The movement controller and source assets are unchanged.

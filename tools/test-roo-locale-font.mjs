@@ -21,7 +21,7 @@ try {
     for (const text of strings) for (const line of text.split(/\r?\n/)) {
       const run = make(line, code);
       assert.ok(run, code + ' missing glyph in ' + line);
-      if (['fr','de','es','pt-BR'].includes(code)) {
+      if (metrics.pages.length === 0 || ['fr','de','es','pt-BR'].includes(code)) {
         assert.ok(run.glyphs.every(({glyph}) => glyph.page === undefined || individualIndex(glyph.page) >= 0),
           code + ' needs an individual painting for ' + line);
       }
@@ -41,6 +41,7 @@ try {
   }
   assert.deepEqual(make('E\u0301', 'fr'), make('É', 'fr'));
   const painted = (await json('src/roo-type/individual-metrics.json')).glyphs;
+  const paintedKeys = Object.keys(painted);
   for (const [smallChar, fullChar] of ['っつ','ッツ','ぁあ','ぃい','ぅう','ぇえ','ぉお',
     'ァア','ィイ','ゥウ','ェエ','ォオ','ゃや','ゅゆ','ょよ','ャヤ','ュユ','ョヨ']) {
     if (!painted['jp/' + smallChar] || !painted['jp/' + fullChar]) continue;
@@ -60,6 +61,7 @@ try {
     const [region, char] = key.split('/');
     const drawn = make(char, region === 'sc' ? 'zh-Hans' : 'ja').glyphs[0].glyph;
     assert.equal(drawn.capPixels, 512, key);
+    assert.equal(paintedKeys[individualIndex(drawn.page)], key, 'regional master for ' + key);
     assert.equal(drawn.width, entry[1], key);
     if (/^[！－＋？，：／（）～]$/u.test(char)) {
       assert.ok(Math.abs(drawn.advance - 1.02) < .005, key + ' keeps its fullwidth advance');

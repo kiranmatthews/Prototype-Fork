@@ -6,19 +6,39 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:5675/');
 const library = JSON.parse(await readFile(new URL('../src/roo-type/individual-metrics.json', import.meta.url)));
 assert.deepEqual(library, JSON.parse(await readFile(new URL('../public/fonts/roo-locales/individual.json', import.meta.url))));
-const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩','読','载','シ','ツ','ッ','ソ','ン','？','！','，','／','³','½','は','決','新','戏','フ','ブ','プ','・','·','：','⏱','ペ','同','品','夢'].includes(key.split('/')[1]));
+const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩','読','载','シ','ツ','ッ','ソ','ン','？','！','，','／','³','½','は','決','新','戏','フ','ブ','プ','・','·','：','⏱','ペ','同','品','夢','圆'].includes(key.split('/')[1]));
 const menuForms = [
   {char: 'フ', language: 'ja', parts: 1},
   {char: 'ブ', language: 'ja', parts: 3},
   {char: 'プ', language: 'ja', counters: 1},
   {char: 'ペ', language: 'ja', counters: 1},
-  {char: 'び', language: 'ja', dakuten: 2},
-  {char: 'ず', language: 'ja', dakuten: 2},
-  {char: 'だ', language: 'ja', dakuten: 2},
   {char: '同', language: 'ja', parts: 3, counters: 1},
+  {char: '同', language: 'zh-Hans', parts: 3, counters: 1},
   {char: '品', language: 'ja', counters: 3},
   {char: '品', language: 'zh-Hans', counters: 3},
-].filter(form => library.glyphs['jp/' + form.char]);
+  {char: '日', language: 'ja', counters: 2},
+  {char: '目', language: 'ja', counters: 3},
+  {char: '回', language: 'ja', counters: 2},
+  {char: '中', language: 'zh-Hans', counters: 2},
+  {char: '白', language: 'zh-Hans', counters: 2},
+  {char: '圆', language: 'zh-Hans', upperMouth: true},
+  // Each 日 in 晶 has two openings. Each corner of 器 contains one 口.
+  {char: '晶', language: 'zh-Hans', openings: [[.25,0,.75,.48,2], [0,.48,.49,1,2], [.51,.48,1,1,2]]},
+  {char: '器', language: 'zh-Hans', openings: [[0,0,.41,.34,1], [.59,0,1,.34,1], [0,.65,.41,1,1], [.59,.65,1,1,1]]},
+].filter(form => ['jp/', 'sc/', 'common/'].some(region => library.glyphs[region + form.char]));
+for (const key of Object.keys(library.glyphs)) {
+  if (!key.startsWith('jp/')) continue;
+  const char = key.slice(3);
+  const mark = char.normalize('NFD').slice(-1);
+  if (mark !== '\u3099' && mark !== '\u309a') continue;
+  let form = menuForms.find(form => form.language === 'ja' && form.char === char);
+  if (!form) {
+    form = {char, language: 'ja'};
+    menuForms.push(form);
+  }
+  if (mark === '\u3099') form.dakuten = true;
+  else form.handakuten = true;
+}
 
 async function readMenuForms(forms) {
   const side = 96;
@@ -55,23 +75,35 @@ async function readMenuForms(forms) {
             queue.push(next);
           }
         }
-        if (ink[start] && queue.length >= 3) {
+        if (queue.length >= 3 && (ink[start] || !touchesEdge)) {
           const xs = queue.map(pixel => pixel % side);
           const ys = queue.map(pixel => Math.floor(pixel / side));
-          parts.push({area: queue.length, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys)});
-        } else if (!ink[start] && !touchesEdge && queue.length >= 3) {
-          counters.push(queue.length);
+          const region = {area: queue.length, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys)};
+          (ink[start] ? parts : counters).push(region);
         }
       }
       const left = Math.min(...parts.map(part => part.left)), top = Math.min(...parts.map(part => part.top));
       const width = Math.max(...parts.map(part => part.right)) - left + 1;
       const height = Math.max(...parts.map(part => part.bottom)) - top + 1;
-      const dakuten = parts.filter(part => {
-        const cx = (part.left + part.right) / 2, cy = (part.top + part.bottom) / 2;
-        return cx >= left + width * .54 && cy <= top + height * .32 &&
-          part.right - part.left + 1 <= width * .32 && part.bottom - part.top + 1 <= height * .35;
-      }).length;
-      samples.push({char, language, size, parts: parts.map(part => part.area), counters, dakuten});
+      const position = region => ({
+        x: ((region.left + region.right) / 2 - left) / width,
+        y: ((region.top + region.bottom) / 2 - top) / height,
+        w: (region.right - region.left + 1) / width,
+        h: (region.bottom - region.top + 1) / height,
+        area: region.area,
+        fill: region.area / ((region.right - region.left + 1) * (region.bottom - region.top + 1)),
+      });
+      // In で the two short slashes sit inside the sweep of the long upper stroke.
+      const marks = parts.map(position).filter(p => p.x >= .47 && p.y <= .64 && p.w < .33 && p.h < .30);
+      const dakuten = marks.some(a => marks.some(b =>
+        b.x - a.x >= .035 && b.x - a.x <= .32 && a.y - b.y >= -.06 && a.y - b.y <= .20 &&
+        a.area / b.area >= .40 && a.area / b.area <= 2.5));
+      const holes = counters.map(position);
+      const handakuten = holes.some(p => p.x >= .65 && p.y <= .32 && p.w <= .25 && p.h <= .25);
+      // The small 口 at the top of 员 has a horizontal rectangular opening, inside the outer 囗.
+      const upperMouth = holes.some(p => Math.abs(p.x - .5) < .08 && Math.abs(p.y - .28) < .05 &&
+        p.w >= .12 && p.w <= .33 && p.h <= .12 && p.w * width >= 3 * p.h * height && p.fill >= .85);
+      samples.push({char, language, size, parts: parts.map(part => part.area), counters, dakuten, handakuten, upperMouth, holes});
     }
   }
   return samples;
@@ -79,8 +111,8 @@ async function readMenuForms(forms) {
 
 const browser = await chromium.launch({channel:'chrome',headless:true});
 try {
-  for(const [dpr, cap] of [[1,128],[2,256],[3,512]]) {
-    const page = await browser.newPage({viewport:{width:1400,height:900},deviceScaleFactor:dpr,reducedMotion:'reduce'});
+  for(const [dpr, cap] of [[1,128],[1.5,256],[3,512]]) {
+    const page = await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:dpr,reducedMotion:'reduce'});
     const errors = [], responses = new Map();
     let transientRequests = 0;
     if (dpr === 1 && library.glyphs['common/É']) {
@@ -94,16 +126,20 @@ try {
     page.on('response', res => { const file = new URL(res.url()).pathname.split('/').pop(); if(file.startsWith('painted-')) responses.set(file,res); });
     await page.goto(new URL('roo-type-lab.html',base).href,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.rooTypeLab?.ready,null,{timeout:90000});
-    if (dpr === 1) {
-      const samples = await page.evaluate(readMenuForms, menuForms);
-      for (const sample of samples) {
-        const form = menuForms.find(form => form.char === sample.char && form.language === sample.language);
-        if (form.parts !== undefined) assert.equal(sample.parts.length, form.parts, JSON.stringify(sample));
-        if (form.counters !== undefined) assert.equal(sample.counters.length, form.counters, JSON.stringify(sample));
-        if (form.dakuten !== undefined) assert.equal(sample.dakuten, form.dakuten, JSON.stringify(sample));
+    const samples = await page.evaluate(readMenuForms, menuForms);
+    for (const sample of samples) {
+      const form = menuForms.find(form => form.char === sample.char && form.language === sample.language);
+      if (form.parts !== undefined) assert.equal(sample.parts.length, form.parts, JSON.stringify(sample));
+      if (form.counters !== undefined) assert.equal(sample.counters.length, form.counters, JSON.stringify(sample));
+      if (form.dakuten) assert.ok(sample.dakuten, JSON.stringify(sample));
+      if (form.handakuten) assert.ok(sample.handakuten, JSON.stringify(sample));
+      if (form.upperMouth) assert.ok(sample.upperMouth, JSON.stringify(sample));
+      for (const [left, top, right, bottom, minimum] of form.openings ?? []) {
+        const openings = sample.holes.filter(p => p.fill >= .64 && p.x > left && p.x < right && p.y > top && p.y < bottom);
+        assert.ok(openings.length >= minimum, JSON.stringify(sample));
       }
-      console.log('PASS painted kana marks and open character counters at menu size', samples);
     }
+    console.log('PASS painted kana marks and open character counters', cap, 'pixels per cap,', samples.length, 'readings');
     const stats = await page.evaluate(async examples => {
       const painter = window.rooTypeLab.painter;
       const read = async (char, language, palette, lightPosition) => {
