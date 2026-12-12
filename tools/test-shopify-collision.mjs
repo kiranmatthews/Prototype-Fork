@@ -35,6 +35,8 @@ const mirror = shape => ({vertices: shape.vertices.map((v, i) => i % 3 === 0 ? -
 
 await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => {
   globalThis.location = window.location;
+  // The embedded runtime also loads the text settings in this headless DOM.
+  document.documentElement.style.setProperty ??= () => {};
   const {BoneManRuntime, adoptPark, enlargePark, ownTransition} = await server.ssrLoadModule('/src/shopifySkate/native.ts');
   const {RIDER_SCALE} = await server.ssrLoadModule('/src/shopifySkate/riderScale.ts');
   const {boundParkRaycast, parkColliderGeometry, parkColliderMesh, PARK_WALL_NORMAL_Y, PARK_BODY} = await server.ssrLoadModule('/src/shopifySkate/parkColliders.ts');
@@ -480,7 +482,19 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
     const half = CONST.playerHalf, ball = Math.max(half.x, half.z) + .02;
     for (const [name, mine, engine] of [['height', PARK_BODY.height, half.y * 2], ['side', PARK_BODY.side, half.x], ['ball', PARK_BODY.ball, ball], ['ball centre', PARK_BODY.ballCentre, ball + .06]])
       assert.ok(Math.abs(mine - engine) < 1e-9, `the body the sorter assumes is the body the engine sweeps: ${name} ${mine} against ${engine}`);
-    assert.match(readFileSync(new URL('../src/meshSideCollisions.ts', import.meta.url), 'utf8'), /soleClearance: \.25,/, 'the side sweep keeps its sole clearance');
+    const {MeshSideCollisions} = await server.ssrLoadModule('/src/meshSideCollisions.ts');
+    for (const offset of [-.01, .01]) {
+      const sides = new MeshSideCollisions();
+      const height = PARK_BODY.soleClearance + offset;
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(4, height, .1));
+      curb.position.y = height / 2;
+      curb.updateMatrixWorld();
+      sides.add(curb, () => true);
+      assert.equal(sides.resolve(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1),
+        half, new THREE.Vector3()), offset > 0, 'the side sweep keeps its sole clearance');
+      sides.dispose();
+      curb.geometry.dispose();
+    }
     assert.match(readFileSync(new URL('../src/worldSolids.ts', import.meta.url), 'utf8'), /q\.ignoreGround&&this\.normal\.dot\(q\.supportNormal\?\?UP\)>\.65/, 'the sweeps keep their ground normal');
     assert.equal(PARK_WALL_NORMAL_Y, .2, 'the wall tilt matches the archive');
     assert.match(readFileSync(new URL('../src/player.ts', import.meta.url), 'utf8'), /if \(normal\.dot\(this\.rideNormal\) <= 0\.25\) continue;/, 'the wheels follow a bend as they did');

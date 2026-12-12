@@ -157,6 +157,98 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     assert.ok(!finished && p.state !== 'finished', 'standing in the plaza corner ends nothing');
     assert.ok(p.grounded && p.pos.y > 19 && p.pos.y < 22, `he stands on the plaza there (${p.pos.y.toFixed(2)} m)`);
 
+    // On foot at the boardwalk, the input layer has already normalised the
+    // two held directions to .71 each. Compare actual horizontal travel.
+    const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+    const recording = new Recorder(), playback = new Replayer();
+    const walk = (x, y, z, yaw) => {
+      p.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
+      p.resetRacePosition(level, new THREE.Vector3(x, y, z), p.camDir.clone(), true);
+    };
+    const stride = (sample) => {
+      const { x, z } = p.pos;
+      p.step(dt, sample, level);
+      level.update(dt);
+      return Math.hypot(p.pos.x - x, p.pos.z - z) / dt;
+    };
+    const startRun = () => {
+      walk(137, 11.2, 51, .66);
+      p.walkRamp = 1;
+    };
+    startRun();
+    recording.start(entry.id);
+    for (let i = 0; i < 34; i++) {
+      const sample = makeInput({ moveX: -.71, moveY: .71, jumpPressed: i === 20, jumpHeld: i >= 20 && i < 27, jumpReleased: i === 27 });
+      recording.record(sample, p.camDir);
+      const pace = stride(sample);
+      if (i === 19) assert.ok(p.grounded && Math.abs(pace - TUNING.walkSpeed) < .05, 'expected a full-speed approach');
+      if (i >= 28) {
+        assert.ok(!p.grounded && !p.freeSkate, 'expected an on-foot jump');
+        assert.ok(Math.abs(pace - TUNING.walkSpeed) < .01, `diagonal jump moved at ${pace} m/s`);
+      }
+    }
+    const take = recording.export();
+    assert.equal(take.footMovementPolicy, 1);
+    assert.ok(isReplayFile(take) && !isReplayFile({ ...take, footMovementPolicy: 2 }));
+    for (const legacy of [true, false]) {
+      const file = { ...take };
+      if (legacy) delete file.footMovementPolicy;
+      playback.begin(file);
+      startRun();
+      const sample = makeInput();
+      let pace;
+      while (playback.feed(sample, p.camDir)) pace = stride(sample);
+      assert.ok(Math.abs(pace - TUNING.walkSpeed * (legacy ? .71 : 1)) < .01, 'replay lost its jump speed');
+    }
+    assert.ok(Math.abs(stride(makeInput({ moveX: .3, moveY: .4, moveAnalog: true })) - TUNING.walkSpeed * .5) < .01,
+      'a partial stick should keep its magnitude in the air');
+
+    // Turning across the plaza exposes the tilted side of the bowl at a
+    // glancing angle. Keep travelling along it without crossing through it.
+    walk(100.70017, 17.59984, -33.8086, -2.5716);
+    p.walkVelocity.set(7.18452, 0, -5.42058);
+    p.walkRamp = 1;
+    const approach = p.pos.clone();
+    for (const yaw of [-2.5917, -2.6126, -2.6344, -2.6567, -2.6799, -2.7038, -2.7287, -2.7528, -2.7804,
+      -2.8058, -2.8329, -2.8607, -2.8901, -2.9183, -2.9464, -2.9748, -3.003, -3.0315]) {
+      p.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
+      stride(makeInput({ moveX: 1 }));
+    }
+    const travel = p.pos.clone().sub(approach);
+    assert.ok(.75 * travel.x + .66 * travel.z < .3, 'walked through the tilted side of the bowl');
+    assert.ok(.66 * travel.x - .75 * travel.z > 2, 'lost sideways travel along the bowl');
+
+    // The plaza also runs under the back of a nearly upright pool wall.
+    // A walker already underneath must be able to leave on the lower floor.
+    walk(106.83087, 17.59984, -40.16482, 2.9993);
+    p.walkVelocity.set(-1.60029, 0, -6.01456);
+    p.walkRamp = 1;
+    const deckY = p.pos.y;
+    for (let i = 0; i < 22; i++) {
+      const y = p.pos.y;
+      stride(makeInput({ moveX: -.71, moveY: .71 }));
+      assert.ok(Math.abs(p.pos.y - y) <= .8, `stepped from ${y} to ${p.pos.y} beside the pool`);
+    }
+    assert.ok(p.grounded && !p.freeSkate && Math.abs(p.pos.y - deckY) < .05 && p.pos.z < -41.65,
+      'walking past the pool should come out on the plaza');
+
+    // The bench meets the mall glass at a right angle. Hold into the
+    // corner, then walk back out without releasing the direction first.
+    walk(102.46538, 17.59984, -63.87446, .3423);
+    p.walkVelocity.set(2.89449, 0, -5.15467);
+    p.walkRamp = 1;
+    const corner = p.pos.clone();
+    for (let i = 0; i < 60; i++) {
+      stride(makeInput({ moveY: -1 }));
+      if (i > 5) {
+        assert.ok(p.pos.distanceTo(corner) < .03, 'the walker passed through the corner');
+        assert.equal(p.animationClipHint, 'player.idle', 'ran in place between the bench and glass');
+        assert.ok(p.walkVelocity.length() < .08, 'kept moving into the other wall');
+      }
+    }
+    for (let i = 0; i < 20; i++) stride(makeInput({ moveY: 1 }));
+    assert.ok(p.pos.distanceTo(corner) > 1 && p.animationClipHint === 'player.run', 'could not leave the corner');
+
     // The first replay ends on this bank. Sweep through its recorded
     // headings at the default pitch, then look back across the pool.
     const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');

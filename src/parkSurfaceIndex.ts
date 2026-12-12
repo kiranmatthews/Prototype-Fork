@@ -176,14 +176,19 @@ export class ParkSurfaceIndex {
     return null;
   }
 
-  sweepWall(from:Vector3,to:Vector3,half:{x:number;y:number;z:number}):ParkWallFace|null{
+  sweepWall(from:Vector3,to:Vector3,half:{x:number;y:number;z:number},clipOverlap=false):ParkWallFace|null{
     const dx=to.x-from.x,dz=to.z-from.z,length=Math.hypot(dx,dz);
     if(length<1e-5)return null;
     const ux=dx/length,uz=dz/length,limit=length+2;
     const sample=(y:number)=>this.face(from.x,y,from.z,ux,uz,limit);
     let hit=sample((from.y+to.y)*.5+half.y);
     if(!hit)return null;
-    const fraction=()=> (hit!.distance-skin(hit!.normal,half)/-(hit!.normal.x*ux+hit!.normal.z*uz))/length;
+    const fraction=()=>{
+      const t=(hit!.distance-skin(hit!.normal,half)/-(hit!.normal.x*ux+hit!.normal.z*uz))/length;
+      // A walker turning into a leaning wall can first see it with a shoulder
+      // already inside. Slide from here without pushing back along the ray.
+      return clipOverlap ? Math.max(0,t) : t;
+    };
     let t=fraction();
     if(t>1.01 || t<-.055/length)return null;
     if(Math.abs(to.y-from.y)>.03){

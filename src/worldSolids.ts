@@ -326,7 +326,9 @@ export class WorldSolids {
     }
     this.triangleTests+=this.lastTriangles;return result.surface!==null;
   }
-  resolve(from:THREE.Vector3,to:THREE.Vector3,q:SolidQuery,result:SolidContact):boolean{
+  /** Return the first impact, but slide any supplied velocity along every face
+   * that constrains the remaining displacement, including a second wall. */
+  resolve(from:THREE.Vector3,to:THREE.Vector3,q:SolidQuery,result:SolidContact,velocity?:THREE.Vector3):boolean{
     this.current.copy(from);this.remaining.copy(to).sub(from);let collided=false;
     for(let iteration=0;iteration<5;iteration++){
       this.target.copy(this.current).add(this.remaining);
@@ -335,6 +337,10 @@ export class WorldSolids {
       this.current.copy(this.hit.position).addScaledVector(this.hit.normal,this.hit.depth+.004);
       this.remaining.multiplyScalar(1-this.hit.fraction);
       const inward=this.remaining.dot(this.hit.normal);if(inward<0)this.remaining.addScaledVector(this.hit.normal,-inward);
+      if(velocity){
+        const into=velocity.dot(this.hit.normal);
+        if(into<0)velocity.addScaledVector(this.hit.normal,-into);
+      }
     }
     if(collided){to.copy(this.current);this.copyContact(result,this.first);}else result.surface=null;
     return collided;

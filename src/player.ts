@@ -21,6 +21,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
+import { legacyFootMovementReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
@@ -10883,7 +10884,13 @@ export class Player {
         break;
       }
     }
-    if (!hit && !flewFromMesh) hit = this.queryGround(level);
+    if (!hit && !flewFromMesh) {
+      // A walker on the lower floor can pass underneath a pool shell. Only
+      // give the steep wall its extended reach once already on the transition.
+      const footStep = level.parkSurfaces && !this.freeSkate && !this.isBailing &&
+        !previousGroundHit?.vert && !legacyFootMovementReplay();
+      hit = this.queryGround(level, 0, 0, footStep ? this.pos.y + .8 : undefined);
+    }
     // A pool bank can continue beneath a landing deck. Keep a downed rider
     // on the reachable bank instead of alternating ride/air against the
     // overhead deck forever and resetting the stable-ground get-up timer.
@@ -11991,14 +11998,14 @@ export class Player {
       const springControl = this.trampolineAir && this.bounceJump ? this.trampolineAirStrength : 0;
       const forwardSpeed = TUNING.walkSpeed * glideScale;
       const lateralSpeed = TUNING.walkSpeed * (1 + .6 * springControl) * glideScale;
-      // Digital diagonals in the air get the same normalization as the walk;
-      // while spin-gliding, normalize cleanly to the unit circle so both
-      // keyboard and analog sticks keep full 360° speed when curving laterally.
-      const diag = this.airSpinGlideActive
-        ? 1 / Math.max(1, Math.hypot(input.moveX, input.moveY))
-        : !level.boss && footAir && input.moveX !== 0 && input.moveY !== 0
-          ? Math.SQRT1_2
-          : 1;
+      // Input already limits diagonals to the unit circle. Only trim excess
+      // from rounding (.71, .71) or a raw input, keeping partial stick travel.
+      let diag = 1;
+      if (this.airSpinGlideActive || (footAir && !level.boss)) {
+        if (!this.airSpinGlideActive && legacyFootMovementReplay())
+          diag = input.moveX !== 0 && input.moveY !== 0 ? Math.SQRT1_2 : 1;
+        else diag = 1 / Math.max(1, Math.hypot(input.moveX, input.moveY));
+      }
       if (footAir) {
         // On-foot air control is DIRECT DRIVE like the walk: zero inertia, so
         // precision hops (bouncy crates!) never drift. After a double jump the
@@ -18748,21 +18755,23 @@ export class Player {
         this.translateCollisionBoxes(this.pos.x-meshContactX,this.pos.y-meshContactY,this.pos.z-meshContactZ);
       }
       const sideContactX=this.pos.x,sideContactY=this.pos.y,sideContactZ=this.pos.z;
+      const park = level.parkSurfaces;
+      const allowFootStep = !this.freeSkate && this.grounded && !this.crawling;
+      const walking = !!park && allowFootStep && this.state === 'ride' && !this.sliding &&
+        !this.isBailing && !legacyFootMovementReplay();
       // Imported parks supply triangles instead of wall boxes. Give their actual
       // swept face to the same plant/ride rules before the solid can erase speed.
-      const parkFace=level.parkSurfaces && !this.wallriding&&!this.vertAir&&!this.railVault&&
+      const parkFace=park && !this.wallriding&&!this.vertAir&&!this.railVault&&
         (this.state==='air'||(this.state==='ride'&&this.grounded&&!this.freeSkate&&!this.dropInDeck)) ?
-        (level.parkSurfaces.sweepWall(this.prevPos,this.pos,this.hitboxHalf) ??
-          (this.state==='air'&&this.rawInput.grindHeld?level.parkSurfaces.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
+        (park.sweepWall(this.prevPos,this.pos,this.hitboxHalf,walking && !this.groundHit?.vert) ??
+          (this.state==='air'&&this.rawInput.grindHeld?park.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
       const wallMove=!!parkFace && (this.wallPlantTouch(null,level,dt,parkFace)||this.tryWallride(null,level,parkFace)||this.catchLedgeMesh(level,parkFace));
       if(wallMove)this.translateCollisionBoxes(this.pos.x-sideContactX,this.pos.y-sideContactY,this.pos.z-sideContactZ);
-      const park = level.parkSurfaces;
       const deck = this.dropInDeck;
       const support = this.groundHit?.vert ? this.groundHit.mesh : undefined;
       // A seam or an open coping end can give the wheels one airborne tick
       // during re-entry. The same riding skin still owns that contact.
       const onTransition = this.freeSkate && (this.pipeRideT>0 || this.vertLandGraceT>0 || this.vertAir);
-      const allowFootStep = !this.freeSkate && this.grounded && !this.crawling;
       const allowParkRamp = Boolean(park && (this.grounded || onTransition) && (this.freeSkate || deck));
       const onVertFoot = !this.freeSkate && this.grounded && this.groundHit?.vert === true;
       const rampContact: SolidQuery['ignoreContact'] = (allowParkRamp || allowFootStep || onVertFoot || railIgnore) ? (mesh, point, normal, top) => {
@@ -18820,9 +18829,11 @@ export class Player {
         }
         return false;
       } : undefined;
-      let hitSide=false;
+      let hitSide=false, slidVelocity=false;
       if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
-        hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact)??false;
+        hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact,
+          undefined, walking ? this.walkVelocity : undefined)??false;
+        slidVelocity = hitSide && walking;
         // Tilted facades can meet the chest sweep without owning a vertical
         // solid triangle. Clip the inward travel and keep the sideways travel.
         if(!hitSide&&parkFace){
@@ -18831,8 +18842,19 @@ export class Player {
         }
       }
       if(hitSide){
-        const inward = this.walkVelocity.dot(ROCK_CONTACT);
-        if (inward < 0) this.walkVelocity.addScaledVector(ROCK_CONTACT, -inward);
+        if (!slidVelocity) {
+          const inward = this.walkVelocity.dot(ROCK_CONTACT);
+          if (inward < 0) this.walkVelocity.addScaledVector(ROCK_CONTACT, -inward);
+        }
+        if (walking) {
+          this.walkVelocity.y = 0;
+          this.speed = this.walkVelocity.dot(this.axisF);
+          // A full stop ends the reversal stride even with the stick held.
+          if (this.walkVelocity.lengthSq() < RUN_ANIMATION_THRESHOLD ** 2) {
+            this.walkTurnaround = false;
+            this.walkIntent.set(0, 0, 0);
+          }
+        }
         const entry=this.speed;
         // (under the board rules the side of any mesh glances him off as a wall box does; a take recorded
         // before them stops dead against one outside a Shopify park)

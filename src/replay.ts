@@ -42,6 +42,7 @@ import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay } from './boardRulesPolicy';
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
+import { setLegacyFootMovementReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 
 const retiredParkTuner = (key:string):boolean => key.startsWith('park') && !Object.prototype.hasOwnProperty.call(TUNING,key);
@@ -112,6 +113,8 @@ export interface ReplayFile {
   boardRulesPolicy?: 1;
   /** On the board, a second X in an ollie's air is a double jump; Abandon Ship is a rapid double tap of X. */
   boardEjectPolicy?: 1;
+  /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
+  footMovementPolicy?: 1;
   /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
   raceSeeds?: Array<[number,number]>;
   /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
@@ -157,6 +160,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
   if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1) return false;
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
+  if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
@@ -311,6 +315,7 @@ export class Recorder {
       spinGlidePolicy: 1,
       boardRulesPolicy: 1,
       boardEjectPolicy: 1,
+      footMovementPolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
@@ -363,6 +368,7 @@ export class Replayer {
     setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
     setLegacyBoardRulesReplay(data.boardRulesPolicy !== 1);
     setLegacyBoardEjectReplay(data.boardEjectPolicy !== 1);
+    setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
     delete replayTuning.carveGrip;
@@ -451,6 +457,7 @@ export class Replayer {
     setLegacySpinGlideReplay(false);
     setLegacyBoardRulesReplay(false);
     setLegacyBoardEjectReplay(false);
+    setLegacyFootMovementReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();
   }

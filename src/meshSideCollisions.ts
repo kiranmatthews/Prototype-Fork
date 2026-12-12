@@ -33,7 +33,7 @@ export class MeshSideCollisions {
 
   resolve(previous: THREE.Vector3, position: THREE.Vector3,
     half: { x: number; y: number; z: number }, normal: THREE.Vector3, ignoreContact?:SolidQuery['ignoreContact'],
-    soleClearance = .25): boolean {
+    soleClearance = .25, velocity?: THREE.Vector3): boolean {
     if (!this.geometries.length) return false;
     // Keep the native box's horizontal reach even while crouching. A round
     // capsule constrained by the short stance would shrink its X/Z footprint.
@@ -44,7 +44,7 @@ export class MeshSideCollisions {
       soleClearance, // native platform sides also end below their rideable lip
       ignoreContact,
       ignoreGround: true,
-    }, this.contact)) return false;
+    }, this.contact, velocity)) return false;
     normal.copy(this.contact.normal);
     return true;
   }
