@@ -25,10 +25,9 @@ def main():
         atlas.crop((x, y, x + width, y + height)).save(args.output / "bonus-style.png")
     files = {"jp":"jp.otf","sc":"sc.otf","latin":"latin.ttf","symbols":"symbols.ttf","arrows":"arrows.otf"}
     fonts = {key: ImageFont.truetype(str(args.fonts / filename), 940) for key, filename in files.items()}
-    coverage = {key: set(TTFont(args.fonts / filename).getBestCmap()) for key, filename in files.items()}
-    # Shape comparison for locale variants uses the same reference em as the shipped repertoire.
-    rows = list(records(ImageFont.truetype(str(args.fonts / "jp.otf"), 177),
-                        ImageFont.truetype(str(args.fonts / "sc.otf"), 177)))
+    source_fonts = {key: TTFont(args.fonts / filename) for key, filename in files.items()}
+    coverage = {key: set(font.getBestCmap()) for key, font in source_fonts.items()}
+    rows = list(records(source_fonts["jp"], source_fonts["sc"]))
     rows.sort(key=lambda row: (-row["count"], ord(row["char"]), row["region"]))
     for row in rows:
         char, region = row["char"], row["region"]
