@@ -1,19 +1,33 @@
-# Footstep audio
+# Foot, hand and bridge contact timing
 
-Walking and running use the final rendered shoe poses. `Player.updateFootstepAudio()` runs after render interpolation, measures both outsole meshes above the current support plane, and sends contacts to `FootstepContacts`. A foot must lift relative to its partner before another attack is possible. The attack occurs when it reaches the floor or finishes its downward stroke; the imported jog intentionally retains a small visual clearance above the floor. This includes animation blends, saved clip speeds, elasticity and sole seating.
+The player samples contacts once per rendered frame after interpolation. The collision, animation keys, stride length and simulation tick remain unchanged. See [Sound Check](PLAYER_FOLEY.md) for the listening procedure and [the source index](PLAYER_SOUND_MAP.md) for direct cues and aliases.
 
-There is no footstep timer and no forward-speed gate. Sideways, diagonal and backward motion use the same detector. Speed magnitude controls loudness and walk/run bank choice. The animation sets the cadence. Idle, airborne, sliding, skating, bailing, dead and world-map presentations clear pending contacts. Teleports and interpolation resets clear them too. Each player and foot has a separate audio debounce channel. Existing jump/landing effects and skate/grind loops keep their own ownership.
+## Regular steps
 
-The ice stride keeps both shoes flat. Its detector tracks forward travel and emits a scuff as one shoe finishes its backward stroke and the other begins to push. Coasting with both shoes still emits no scuffs.
+1. `Player.updateFootstepAudio` measures both rendered outsole meshes against the current ground normal. Only grounded, eligible walking and running clips contribute. Sliding, bailing, board riding, ledge hangs, results, steep invalid normals and ineligible clips clear the pending foot observations.
+2. Each side arms after a distinct lift. A downstroke can end at floor contact or at the local minimum of a floating stride. A fast full run can also trigger on the final decelerating sample when the foot is low, lower than its partner and already well down from its peak. The first rising sample remains a fallback. There is no independent footstep clock. At low frame rates the visual sample interval still limits precision.
+3. Speed magnitude selects walk or run and controls gain. Every player and side has a separate debounce key. Pitch variation is small and independent of cadence. Extra landing, palm, slide and board-impact layers must never create a second running step. Idle, paused clips and frozen feet do not keep ticking.
+4. `contactMaterial` resolves wet feet, cloud decks, crates, sticky mud, sand, ice, trampoline rim or net, then painted, collision and surface metadata. Concrete is the default. Raised obstacles over shallow water stay dry. A material name expresses what was contacted, even where the original samples are shared.
 
-The sticky walk lifts and sets down each shoe, and is heard like any walk.
+| Original ID | File | Source start | Approximate time from playback to 10% of channel peak |
+| --- | --- | ---: | ---: |
+| `footstep1` | `foot-step.wav` | 8.17 ms | 1.04 ms |
+| `footstep2` | `foot-step-2.wav` | 10.25 ms | 1.07 ms |
+| `footstep3` | `foot-step-3.wav` | 0 ms | 0.05 ms |
 
-## Material and hand contacts
+Offsets are seconds into the decoded source, immediately before the attack. They apply at playback, including original uses of these IDs outside locomotion. Source files are unchanged. Measurements are from Chromium's decoded first channel at normal speed. Audio output buffers, wireless devices and display latency add their own delay. No automatic device compensation is applied.
 
-Each of the 14 material banks contains three walk takes, three run takes and two palm takes. The generic fallback uses concrete. A foot contact chooses run above 55% of walk speed. The final pose owns cadence, including deliberate changes to animation speed. Pitch variation stays within 2.5% for normal sole contacts.
+## Exceptions
 
-Crawling and swimming use relative wrist displacement along the support normal or world up. A change between those motions clears the previous detector. A hand landing selects a palm take from the current support or one of the two swim strokes. Rope climbing uses the completed grip transfers counted by the rope rig.
+- **Swinging bridge** uses the actual moving board collider. `ropeBridgeContacts` takes ownership of a step and dispatches `bridgeStepLeft` or `bridgeStepRight`. A physical landing loads the deck and can play `bridgeLand`. A regular plank floor or a hinged spin bridge does not inherit these contacts.
+- **Ice** uses the end of each sliding stroke along the direction of travel. **Sticky ground** retains ordinary shoe lift and contact.
+- **Crawling and swimming** compare the wrists along the support normal or world up. Switching motion clears the hand detector. The events remain visible as planned and silent until recorded.
+- **Vaults, clamber, tightrope, wall kicks, jumps and map travel** have explicit animation beats or game events. Their original individual sounds remain. These should be checked separately from the steady walk/run test.
 
-The [player sound inventory](PLAYER_FOLEY.md) lists every bank, event, surface rule and audition command. To add replacement takes, keep their transients at the beginning, retain the material and event IDs, then rebuild the packed banks and their index together. `FOOTSTEP_BANKS` can also point at individually registered SFX IDs.
+## Regression checks
 
-`node tools/test-footstep-audio.mjs` checks the animated feet and hands, multiple travel directions, 30 and 60 Hz presentation, speed changes, material overrides, wet boundaries and movement invariance. `node tools/player-foley/game.mjs` checks both feet against each Web Audio source start on the built game at MAX/native.
+`node tools/test-footstep-audio.mjs` checks 17 motion cases and planted jitter, invalid poses, pauses and teleport resets. The steady-stride test inspects the pose before, during and after the callback, allowing contact at the floor, the observed low point or its first subsequent rendered sample. Changing animation playback speed must move the contact cadence with it.
+
+`node tools/player-foley/browser.mjs` measures decoded attack times and rejects negative or 3 ms and longer remaining lead-ins. `node tools/player-foley/game.mjs` compares the actual buffer start and offset with the rendered callback frame. `node tools/player-foley/course.mjs` takes the suspended deck, verifies both sides and one landing, and rejects simultaneous ordinary shoe cues on that deck.
+
+For a listening check, capture the character side-on with both feet visible and game sound on the same recording. Compare heel or sole contact against the first transient, frame by frame. Include 30 and 60 Hz, diagonal and backwards travel, an abrupt stop, a change of surface and the hanging deck. Report device, display rate and any consistent offset separately from missing or doubled steps.

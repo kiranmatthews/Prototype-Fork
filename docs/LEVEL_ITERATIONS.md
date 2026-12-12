@@ -17879,6 +17879,8 @@ The spin test passed 16 grab and flip entries, 14 rail catches and four specials
 
 ## 2026-12-12 — Boneman player sound and surface contacts
 
+**Superseded by the rollback below.** The replacement recordings and their generator were withdrawn. Use [the current listening guide](PLAYER_FOLEY.md) for the active library.
+
 The first local production build was playable about 23 minutes after the brief. The 16 FLAC banks add 231 cues across 14 surfaces, player actions and vocal reactions. The [player sound inventory](PLAYER_FOLEY.md) covers the source scan, material decisions, event timing, performance limits, generator, offline audition and WAV export. The voice uses pitch-synchronous grains from the supplied Rusty Rails performance.
 
 The animated contact checks cover 17 movement cases including crawling and swimming. A 180-frame rope climb and hold triggered one grip sound for each of 11 hand transfers. A river triangle test keeps a dry bank and an overhead bridge dry. A 4,636-frame Treehouse replay matched the original controller over all 2,228 pre-bail movement samples. Chromium decoded every region, kept voice separate under load and repeated every loop sample-for-sample at both 44.1 and 48 kHz. A MAX/native Flats & Pipes run started separate asphalt cues on the exact rendered frames of right and left contacts. The production build with the new standing and stance changes was 995,372,486 bytes.
@@ -17896,3 +17898,13 @@ The first local camera fix was playable about nine minutes after the report. Bot
 The first recording reached the 20-minute limit. Reconstructing its last turn at the plaza pool with the default pitch showed the camera pulling from 6.34 m to 2.49 m from its aim point. The recording stores heading but omits pitch and camera distance. In a 60 Hz comparison using the second recording's inputs, the minimum distance in the final 20 seconds rose from 2.92 m to 4.26 m. The original camera spent 91 of those 1,200 frames inside 4 m and the revised camera spent none. Tight spaces can still require a shorter shot.
 
 The park camera and Shopify Beach checks cover a low barrier, a ceiling, a passing obstacle, recovery from free look, the pool bank and the wall by the logistics building. In Chromium at native 1280×720, the camera kept the whole skater in frame at both locations and eased down when turned away. The console showed no errors. The lens, steering rules and skating physics are unchanged.
+
+## 2026-12-12 — Restore original audio and expand Sound Check
+
+The first local production build was playable about 26 minutes after the brief. The physical course now has 14 repeatable surface bays and 17 action stations. Direct station and lane controls restore the fixtures. K and L keep normal progression without playing a false checkpoint reward. The sound display traces actual playback, deliberately quiet layers and individual file auditions. Specialist levels keep the inspector available through the Audio panel.
+
+The rejected renderer, sample banks and region list were removed. All 107 registered filenames and their bytes match the library at `3ff71526`. The review also covers four archived takes, the original manifests and credits, and 56 media files owned by other contexts. Shoe playback starts just before the original attacks. The movement model is unchanged.
+
+The first chain approach passed below the grip zone. A raised lip now makes the chain catchable. The rope was brought into reach through its swing and the return portal entrance lowered to foot level. Tests exercise the hanging deck, both feet, a bridge landing, the spin bridge, ledge, rope, chain, wood break and reset, discarded board, impact, deep water, can, glass, sign and portal. The MAX browser run used the menu, checked the first checkpoint, pit recovery, rail, ramp and gate, and verified two crystal misses followed by a successful collection and landing. The button labels use words after the cloud browser showed missing arrow glyphs.
+
+The [listening plan](PLAYER_FOLEY.md), [source and file map](PLAYER_SOUND_MAP.md), [surface catalogue](SOUND_SURFACES.md) and [timing notes](FOOTSTEP_AUDIO.md) separate automatic coverage from listening approval. The shared test DOM now supplies the document attribute lookup used by localization, and the stream fixture initializes its level registry before importing dependent water modules.

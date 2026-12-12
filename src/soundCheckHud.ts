@@ -56,7 +56,7 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
   lanes.style.marginTop = '5px';
   const left = button(lanes, '', 'Restart on left lane', () => go(current, -1));
   const right = button(lanes, '', 'Restart on right lane', () => go(current, 1));
-  for (const el of [left,right]) el.style.cssText += ';flex:1;font-size:12px;padding:5px 2px';
+  for (const el of [left,right]) el.style.cssText += ';flex:1;font-size:clamp(10px,2.7vw,12px);padding:5px 2px';
   left.style.cssText += ';color:#8ceaff;background:#13425d';
   right.style.cssText += ';color:#ffda92;background:#543928';
 
@@ -93,7 +93,7 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
   let generation = 0, cancel: (() => void) | undefined;
   function stop() { generation++; cancel?.(); cancel = undefined; }
   file.onchange = () => { stop(); file.blur(); };
-  button(library, '▶', 'Play original once', async () => {
+  button(library, 'Play', 'Play original once', async () => {
     stop();
     const token = generation, id = file.value;
     sfx.unlock();
@@ -103,7 +103,7 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
     cancel = sfx.withGain(1, () => sfx.play(id, .65, 1, 0), 'audition');
     if (!cancel) latest.textContent = id + ' · not started';
   });
-  button(library, '■', 'Stop audition', stop);
+  button(library, 'Stop', 'Stop audition', stop);
 
   const destinations = select(row(drawer), 'Open a specialist test level');
   destinations.style.marginTop = '6px';
@@ -173,8 +173,8 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
         current = i;
         lastLane = 0;
         picker.value = String(i);
-        left.textContent = '↖  ' + ('left' in bay ? bay.left : 'Grind rail');
-        right.textContent = '↗  ' + ('right' in bay ? bay.right : 'Kicker & pad');
+        left.textContent = 'Left · ' + ('left' in bay ? bay.left : 'Grind rail');
+        right.textContent = 'Right · ' + ('right' in bay ? bay.right : 'Kicker & pad');
         lanes.title = i < SOUND_BAYS.length ? 'Outer left trip bar · Halfpipes on both sides' : bay.label;
       }
       const trial = player.ttActive || player.comboRun;
