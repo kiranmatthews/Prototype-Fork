@@ -8,7 +8,7 @@ export async function createCourseCameraHarness(runtime, aspect=16/10) {
   const deps={THREE:runtime.THREE,level:runtime.l,player:runtime.p};
   for(const name of ['tuning','level','cameraRig','cameraViews','cameraLook','cameraSpeedEffect',
     'skateChaseCamera','loopCamera','cameraHeroFraming','launchCamera','boss/camera',
-    'carlisleSceneryCollision','boulderChase','race/finishPresentation'])
+    'carlisleSceneryCollision','boulderChase'])
     Object.assign(deps,await runtime.server.ssrLoadModule(`/src/${name}.ts`));
   const baseline=process.env.SKYSTREAM_DROP_BASELINE;
   const main=baseline?execFileSync('git',['show',`${baseline}:src/main.ts`],{encoding:'utf8'}):

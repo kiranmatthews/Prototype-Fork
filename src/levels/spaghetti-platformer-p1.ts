@@ -1,12 +1,11 @@
-// Independently preserved at the user's request on 27 October 2026.
-// This geometry must not follow later race-layout revisions.
+// Original folded rail layout, preserved independently on 27 October 2026.
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 import { roundCorners } from '../pathNodes';
-import type { RaceKnot, RacePoint, SkateRaceData } from '../race/types';
+import type { CourseKnot, CoursePoint, RailNavigationData } from '../coursePath';
 import { splitSpaghettiRun } from './spaghetti-rail-transfers';
 import { spaghettiJumpCues } from './spaghetti-rail-cues';
 
-export type SpaghettiPoint=RacePoint;
+export type SpaghettiPoint=CoursePoint;
 type P=SpaghettiPoint;
 export interface SpaghettiRun {name:string;stage:number;nodes:P[];radius:number;lanes:number[];dock?:number;jumpEntry?:boolean;braidHeight?:number;choice:number;gap?:number;}
 export interface SpaghettiDock {name:string;p:P;width:number;depth:number;yaw:number;launchLead?:number;retryLead?:number;}
@@ -132,17 +131,23 @@ export const SPAGHETTI_TRANSFERS=SPAGHETTI_PATHS.flatMap(path=>path.runs.slice(1
  return {from:path.runs[i].name,to:run.name,stage:path.stage,choice:path.choice,takeoff:along(previous,length-4),landing:mix(samples[0],samples[1],.6),receiver:samples[0],direction:last.map((v,k)=>v-before[k]) as P};
 }));
 
-export function createSpaghettiRailsGreybox():CustomLevelData {
+function createPlatformingVersion():CustomLevelData {
  const C:CustomComponent[]=[],groups:CustomGroup[]=SPAGHETTI_STAGES.map((nm,i)=>({id:10+i,nm:`${i+1} · ${nm} / three different routes`,editorOnly:true}));
- const line:RaceKnot[]=[[0,164,108,34]],grinds:NonNullable<SkateRaceData['grinds']>=[],jumps:SkateRaceData['jumps']=[],railChoices:NonNullable<SkateRaceData['railChoices']>=[];
+ const line:CourseKnot[]=[[0,164,108,34]],railChoices:NonNullable<RailNavigationData['railChoices']>=[];
+ const fruit=(p:P,name:string)=>C.push({t:'wumpa',p:[p[0],p[1]+1.2,p[2]],grp:3,nm:`Rail fruit / ${name}`});
+ // Leave the rail clear while keeping checkpoint respawns supported on each landing.
+ const checkpoint=(p:P,yaw:number,name:string)=>{
+  const f=forward(yaw);
+  C.push({t:'checkpoint',p:move(p,[-f[2],0,f[0]],2.2),yaw,grp:2,nm:name});
+ };
  const append=(p:P,width=12)=>{const old=line[line.length-1];if(distance(p,old.slice(0,3) as P)>.02)line.push([...p,width]);};
  for(const [i,d]of SPAGHETTI_DOCKS.entries()){
   const f=forward(d.yaw);
   C.push({t:'platform',p:[d.p[0],d.p[1]-1.25,d.p[2]],s:[d.width,2.5,d.depth],yaw:d.yaw,tex:'checker',color:'#92979d',grp:2,nm:d.name});
-  if(i>0&&i<SPAGHETTI_DOCKS.length-1)C.push({t:'checkpoint',p:move(d.p,f,-4),yaw:d.yaw,grp:2,nm:`Retry / ${d.name}`});
+  if(i>0&&i<SPAGHETTI_DOCKS.length-1)checkpoint(move(d.p,f,-4),d.yaw,`Retry / ${d.name}`);
   if(i<SPAGHETTI_DOCKS.length-1){
    C.push({t:'speedpad',p:move([d.p[0],d.p[1]+.04,d.p[2]],f,0),s:[44,.1,5],yaw:d.yaw,speed:42,cycle:.9,edgeGrinding:false,grp:2,nm:`Junction launch / ${d.name}`});
-   for(const offset of [-14,0,14])C.push({t:'crate',kind:'mystery',p:move(move(d.p,f,-5),[-f[2],0,f[0]],offset),grp:3,nm:`Choose a thread / ${d.name}`});
+   for(const offset of [-14,0,14])fruit(move(move(d.p,f,-5),[-f[2],0,f[0]],offset),`Choose a thread / ${d.name}`);
   }
  }
  const terminal=(point:P,tangent:P,receiving:boolean,name:string,width:number)=>{
@@ -150,8 +155,8 @@ export function createSpaghettiRailsGreybox():CustomLevelData {
   C.push({t:'platform',p:[centre[0],point[1]-.9-1,centre[2]],s:[width,2,18],yaw:Math.atan2(-f[0],-f[2])*180/Math.PI,tex:'checker',color:receiving?'#a9adb1':'#7f858c',grp:2,nm:`${receiving?'Start':'End'} platform / ${name}`});
   if(receiving){
    const retry=move([point[0],point[1]-.9,point[2]],f,1),yaw=Math.atan2(-f[0],-f[2])*180/Math.PI;
-   C.push({t:'checkpoint',p:retry,yaw,grp:2,nm:`Retry on this branch / ${name}`},
-    {t:'speedpad',p:[retry[0],retry[1]+.04,retry[2]],s:[width-1,.1,5],yaw,speed:42,cycle:.9,edgeGrinding:false,grp:2,nm:`Supported branch relaunch / ${name}`});
+   checkpoint(retry,yaw,`Retry on this branch / ${name}`);
+   C.push({t:'speedpad',p:[retry[0],retry[1]+.04,retry[2]],s:[width-1,.1,5],yaw,speed:42,cycle:.9,edgeGrinding:false,grp:2,nm:`Supported branch relaunch / ${name}`});
   }
  };
  for(let stage=0;stage<SPAGHETTI_STAGES.length;stage++){
@@ -159,15 +164,13 @@ export function createSpaghettiRailsGreybox():CustomLevelData {
   append(from,34);railChoices.push({from:[...from],to:[...to],paths:paths.map(path=>path.runs.map(run=>run.name))});
   for(const path of paths)for(const [i,run]of path.runs.entries()){
    const rail=spaghettiRail(run),samples=spaghettiSamples(rail),end=samples[samples.length-1];C.push(rail);
-   grinds.push({start:samples[0],end,lanes:[0]});
    if(i>0){
     const cue=SPAGHETTI_TRANSFERS.findIndex(gap=>gap.to===run.name),gap=SPAGHETTI_TRANSFERS[cue];
-    if(path.choice===1)jumps.push({takeoff:gap.takeoff,landing:gap.landing});
     C.push(...spaghettiJumpCues(gap.takeoff,gap.receiver,gap.direction,cue));
     terminal(samples[0],samples[1].map((v,k)=>v-samples[0][k]) as P,true,run.name,path.choice===0?14:path.choice===2?7:10);
    }
    if(i<path.runs.length-1)terminal(end,end.map((v,k)=>v-samples[samples.length-2][k]) as P,false,run.name,path.choice===0?14:path.choice===2?7:10);
-   if(path.choice===0){const at=along(samples,samples.slice(1).reduce((sum,p,j)=>sum+distance(p,samples[j]),0)*.55);C.push({t:'crate',kind:'mystery',p:[at[0],at[1]-.9,at[2]],grp:3,nm:`Outer knot item / ${run.name}`});}
+   if(path.choice===0){const at=along(samples,samples.slice(1).reduce((sum,p,j)=>sum+distance(p,samples[j]),0)*.55);fruit([at[0],at[1]-.9,at[2]],`Outer knot item / ${run.name}`);}
    if(path.choice===1)for(const point of samples)append(point);
   }
   append(to,34);
@@ -175,28 +178,12 @@ export function createSpaghettiRailsGreybox():CustomLevelData {
  const finish:P=[15,20,-420];append(finish,32);
  for(const p of line)C.push({t:'camnode',p:p.slice(0,3) as P,grp:1});
  C.push({t:'camnode',p:[15,20,-437],grp:1},{t:'gate',p:finish,yaw:0,grp:2,nm:'Spaghetti Rails / finish'},
-  {t:'pit',p:[-50,-25,-145],s:[1100,1,1100],invisible:true,grp:2,nm:'Cauldron abyss / native race recovery'});
+  {t:'pit',p:[-50,-25,-145],s:[1100,1,1100],invisible:true,grp:2,nm:'Cauldron abyss'});
  groups.push({id:1,nm:'Canonical progress guide / native branches own camera',editorOnly:true},{id:2,nm:'Every rail starts and ends on a platform',editorOnly:true},{id:3,nm:'Route choice pickups',editorOnly:true},{id:4,nm:'Platform-to-platform jump cues',editorOnly:true});
- const length=line.slice(1).reduce((sum,p,i)=>sum+distance(p.slice(0,3) as P,line[i].slice(0,3) as P),0);
- return {v:1,name:'Spaghetti Rails',spawn:[0,164.08,108],startWarpPad:false,killY:-40,fallRecoveryDrop:28,sky:'day',
+ C.push({t:'crystal',p:[15,20,-406],grp:2,nm:'Platforming crystal / final landing'});
+ return {v:1,name:'Spaghetti Rails — Platforming',spawn:[0,164.08,108],startWarpPad:false,killY:-40,fallRecoveryDrop:28,sky:'day',
   cameraAirLift:.85,cameraLookAhead:9,cameraRig:{camDist:12,camHeight:8,camPitch:16,camFov:68},
   perfectGrindBoost:true,allBalanceCrates:false,hugeDropBail:false,medalTimes:{gold:115,silver:145,bronze:180},components:C,groups,
-  skateRace:{v:1,racers:8,seed:270327,gemReward:'win',stages:SPAGHETTI_STAGES,line,jumps,grinds,railChoices,finishWidth:32,originalLength:length}};
-}
-function createPlatformingVersion():CustomLevelData {
- const data=createSpaghettiRailsGreybox(),race=data.skateRace!;
- data.name='Spaghetti Rails — Platforming';
- data.railNavigation={line:race.line,railChoices:race.railChoices};
- delete data.skateRace;
- data.alwaysSkate=true;
- data.components=data.components.map(c=>{
-  if(c.t==='crate'&&c.kind==='mystery')return {t:'wumpa',p:[c.p[0],c.p[1]+1.2,c.p[2]],grp:c.grp,nm:`Rail fruit / ${c.nm}`} as CustomComponent;
-  // Platforming checkpoints use ordinary blue crates; keep their bodies off
-  // the rail and retain a supported respawn beside it on the same landing.
-  if(c.t==='checkpoint'){const f=forward(c.yaw??0);c.p=move(c.p,[-f[2],0,f[0]],2.2);}
-  return c;
- });
- data.components.push({t:'crystal',p:[15,20,-406],grp:2,nm:'Platforming crystal / final landing'});
- return data;
+  railNavigation:{line,railChoices},alwaysSkate:true};
 }
 export const SPAGHETTI_RAILS_PLATFORMING_LEVEL=createPlatformingVersion();

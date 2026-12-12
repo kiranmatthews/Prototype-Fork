@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {
   CAMPAIGN_LEVELS,
   CAMPAIGN_START_LEVEL_KEY,
-  CAMPAIGN_MAP_EDGES,
+  CAMPAIGN_MAP_ROUTES,
   campaignLevelByKey,
   type CampaignIslandId,
   type CampaignStore,
@@ -249,7 +249,7 @@ export class WorldMapController {
   }
 
   private neighbors(key: string): string[] {
-    return CAMPAIGN_MAP_EDGES.flatMap(edge => {
+    return CAMPAIGN_MAP_ROUTES.flatMap(edge => {
       const next = edge.from === key ? edge.to : edge.to === key ? edge.from : null;
       return next && this.campaign.levelUnlocked(next) && this.level?.campaignMapHas(next) ? [next] : [];
     });
@@ -453,7 +453,7 @@ export class WorldMapController {
   private directionSlots() {
     const slots: Partial<Record<keyof WorldMapDirections, string>> = {};
     if (!this.level) return slots;
-    for (const edge of CAMPAIGN_MAP_EDGES) {
+    for (const edge of CAMPAIGN_MAP_ROUTES) {
       const from = edge.from === this.selectedKeyValue, to = edge.to === this.selectedKeyValue;
       if (!from && !to) continue;
       const key = from ? edge.to : edge.from;

@@ -1,24 +1,23 @@
 import type {CustomComponent,CustomLevelData} from '../level';
-import type {RacePoint} from '../race/types';
+import type {CoursePoint} from '../coursePath';
 import {roundCorners} from '../pathNodes';
 
-export type SpaghettiPoint=RacePoint;
-export type P=RacePoint;
+export type SpaghettiPoint=CoursePoint;
+export type P=CoursePoint;
 export interface SpaghettiRun {name:string;stage:number;choice:number;nodes:P[];radius:number;lanes:number[];gap?:number;dock?:number;jumpEntry?:boolean;}
 export interface SpaghettiDock {name:string;p:P;width:number;depth:number;yaw:number;}
 export interface SpaghettiIsland {name:string;p:P;w:number;d:number;tier?:number;row?:number;}
 export const SPAGHETTI_VERTICAL_SCALE=1/3;
 export const SPAGHETTI_LOOP={minY:-48,height:96};
-export const SPAGHETTI_RACE_LOOP={minY:-24,height:48};
 export const SPAGHETTI_CORRIDOR={halfWidth:48,near:40};
 const authoredRecoveryHeights=[120,72,24,-24,-72,-120];
 export const RECOVERY_HEIGHTS=authoredRecoveryHeights.map(y=>y*SPAGHETTI_VERTICAL_SCALE);
 export const rounded=(n:number)=>Math.round(n*1000)/1000;
 /** Preserve headroom where a primary deck sits just below a recovery shelf.
  * Return authoring coordinates; data() applies the shared vertical scale. */
-export function spaghettiClearanceHeight(y:number,platforming=true):number {
- const scale=platforming?SPAGHETTI_VERTICAL_SCALE:1/6,top=y*scale;
- const ceiling=(platforming?[...RECOVERY_HEIGHTS].reverse():[-12,12]).find(h=>h>top+.05);
+export function spaghettiClearanceHeight(y:number):number {
+ const scale=SPAGHETTI_VERTICAL_SCALE,top=y*scale;
+ const ceiling=[...RECOVERY_HEIGHTS].reverse().find(h=>h>top+.05);
  return ceiling!==undefined&&ceiling-top<6?(ceiling-6)/scale:y;
 }
 
@@ -29,16 +28,16 @@ export function spaghettiRail(run:SpaghettiRun,offset=0):CustomComponent {
 }
 export function spaghettiSamples(c:CustomComponent):P[]{return roundCorners(c.pts!,false).map(q=>[rounded(c.p[0]+q.x),rounded(c.p[1]+q.y),rounded(c.p[2]+q.z)]);}
 
-/** Shared physical contract only. Each course authors its own routes. */
-export function spaghettiWorld(platforming:boolean,finishZ:number){
- const scale=platforming?SPAGHETTI_VERTICAL_SCALE:1/6,loop=platforming?SPAGHETTI_LOOP:SPAGHETTI_RACE_LOOP;
- const recoveryHeights=platforming?authoredRecoveryHeights:[72,-72,72,-72,72,-72];
+/** Six tiers of recovery platforms and connecting rails in the repeating cavern. */
+export function spaghettiWorld(finishZ:number){
+ const scale=SPAGHETTI_VERTICAL_SCALE,loop=SPAGHETTI_LOOP;
+ const recoveryHeights=authoredRecoveryHeights;
  const components:CustomComponent[]=[],islands:SpaghettiIsland[]=[],recovery:SpaghettiIsland[][]=[];
  const far=finishZ-24,finishY=-132;
  const add=(c:CustomComponent)=>{components.push(c);return c;};
- const slab=(name:string,p:P,w=12,d=14,color=platforming?'#c4b48e':'#8caeb6',grp=2)=>{
+ const slab=(name:string,p:P,w=12,d=14,color='#c4b48e',grp=2)=>{
   islands.push({name,p:[...p],w,d});
-  return add({t:'platform',nm:name,p:[p[0],p[1]-.7,p[2]],s:[w,1.4,d],grp,tex:'spaghetti-basalt',color,emissive:platforming?'#332719':'#132a34'});
+  return add({t:'platform',nm:name,p:[p[0],p[1]-.7,p[2]],s:[w,1.4,d],grp,tex:'spaghetti-basalt',color,emissive:'#332719'});
  };
  const rail=(name:string,nodes:P[],radius=4,grp=5)=>add(spaghettiRail({name,nodes,radius,stage:grp-10,choice:0,lanes:[0]}));
  // An ordinary closed riding surface: gravity earns the launch speed. The
@@ -99,7 +98,7 @@ export function spaghettiWorld(platforming:boolean,finishZ:number){
    }
   }
   add({t:'mesh',nm:`Recovery islands / rows ${first}–${Math.min(rows-1,first+3)}`,p:[0,0,originZ],vertices,indices:[...tops,...sides],uvs,grindTopTriangles:tops.length/3,
-   solidSides:true,tex:'spaghetti-basalt',color:platforming?'#62505f':'#476271',emissive:platforming?'#291b24':'#142632',grp:5});
+   solidSides:true,tex:'spaghetti-basalt',color:'#62505f',emissive:'#291b24',grp:5});
  }};
  const recoveryPoint=(z:number,tier:number):P=>{
   const row=Math.max(0,Math.min(rows-1,Math.floor((40-z)/depth)));
@@ -135,22 +134,22 @@ export function spaghettiWorld(platforming:boolean,finishZ:number){
     const end=recovery[final][tier].p,x=end[0]*.4;
     rail(`Recovery collector / tier ${tier+1} / thread ${thread+1}`,[[end[0],end[1]+.9,end[2]],[end[0],end[1]+.9,end[2]-6],[x,finishY+.9,finishZ+14],[x,finishY+.9,finishZ+5]],2);
    }
-   const spacing=platforming?9:12;
+   const spacing=9;
    for(let row=3+tier%3,index=0;row+7<rows;row+=spacing,index++){
     const a=recovery[row][tier],mode=index%3;
     const lower=recovery[row+6].find(b=>b.p[1]<a.p[1]-.1);
     if(mode===0||!lower)fork(`Recovery fork / ${row}.${tier} / level express`,a,recovery[row+6][tier],-1);
     else {
      fork(`Recovery fork / ${row}.${tier} / shallow descent`,a,lower,-1);
-     if(mode===2)fork(`Recovery fork / ${row}.${tier} / steep descent`,a,recovery[row+4][platforming?Math.min(5,tier+2):lower.tier!],1);
+     if(mode===2)fork(`Recovery fork / ${row}.${tier} / steep descent`,a,recovery[row+4][Math.min(5,tier+2)],1);
     }
    }
   }
  };
  const finish=()=>{
-  slab('Finish collector',[0,finishY,finishZ-2],96,72,platforming?'#d0b285':'#96bbc0');
+  slab('Finish collector',[0,finishY,finishZ-2],96,72,'#d0b285');
   add({t:'gate',p:[0,finishY,finishZ],grp:2,nm:'Spaghetti / shared finish'});
-  if(platforming)add({t:'crystal',p:[0,finishY,finishZ+9],grp:3,nm:'Lanternworks crystal'});
+  add({t:'crystal',p:[0,finishY,finishZ+9],grp:3,nm:'Lanternworks crystal'});
  };
  const data=(spawn:P):CustomLevelData=>{
   // Compress height differences, never the rider, collision thickness or
@@ -174,11 +173,11 @@ export function spaghettiWorld(platforming:boolean,finishZ:number){
   add({t:'zone',p:[0,0,(42+far-2)/2],s:[104,1,44-far],dir:'S',grp:1,nm:'Steady forward corridor'});
   for(const side of [-1,1])add({t:'coastwall',p:[side*49,loop.minY,42],pts:[[0,0],[0,far-44]],w:2,rise:loop.height,grp:90,nm:'Periodic corridor side'});
   for(const z of [41,far-1])add({t:'coastwall',p:[-50,loop.minY,z],pts:[[0,0],[100,0]],w:2,rise:loop.height,grp:90,nm:'Periodic corridor end'});
-  return {v:1,name:platforming?'Spaghetti Rails — Platforming':'Spaghetti Rails',spawn:[spawn[0],spawn[1]*scale+.08,spawn[2]],startWarpPad:false,
+  return {v:1,name:'Spaghetti Rails — Platforming',spawn:[spawn[0],spawn[1]*scale+.08,spawn[2]],startWarpPad:false,
    killY:-180,verticalLoop:{...loop},sky:'day',keepPlayFog:true,hugeDropBail:false,perfectGrindBoost:true,allBalanceCrates:false,
-   medalTimes:platforming?{gold:190,silver:270,bronze:390}:{gold:135,silver:165,bronze:210},components,
-   groups:[{id:1,nm:'Forward camera',editorOnly:true},{id:2,nm:platforming?'Lantern landings':'Race interchanges',editorOnly:true},
-    {id:3,nm:'Rewards and encounters',editorOnly:true},{id:5,nm:platforming?'Six-height recovery weave':'Two-height recovery weave',editorOnly:true},{id:90,nm:'Periodic architecture',editorOnly:true}]};
+   medalTimes:{gold:190,silver:270,bronze:390},components,
+   groups:[{id:1,nm:'Forward camera',editorOnly:true},{id:2,nm:'Lantern landings',editorOnly:true},
+    {id:3,nm:'Rewards and encounters',editorOnly:true},{id:5,nm:'Six-height recovery weave',editorOnly:true},{id:90,nm:'Periodic architecture',editorOnly:true}]};
  };
  return {components,islands,recovery,add,slab,downhill,rail,fork,fruit,box,recoveryPoint,recoveryBelow,recoveryLanding,lowerLanding,connectRecovery,finish,data,far,finishZ,finishY,scale};
 }

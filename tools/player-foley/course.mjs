@@ -54,7 +54,7 @@ await withBlockworksRuntime(async ({ p, l, tick, server, sourceModule }) => {
       const contacts = [];
       for (let f = 0; f < 9800 && p.state !== 'finished'; f++) {
         tick({ moveY: 1, jumpHeld });
-        p.updateMovementAudio(false, false);
+        p.updateMovementAudio(false);
         if (p.pos.z > -order.length * BAY_LENGTH) {
           assert.ok(p.grounded && !p.isBailing, 'clear centre at ' + p.pos.z);
           if (contacts.at(-1) !== p.soundContact) contacts.push(p.soundContact);

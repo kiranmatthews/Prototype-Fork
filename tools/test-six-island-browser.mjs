@@ -27,7 +27,7 @@ try{
  await page.evaluate(()=>window.__game.gameFlow.showMapSection('level-select'));
  assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(row=>row.dataset.levelKey)),['treehouse-trail']);
  assert.equal(await page.getByRole('button',{name:'Next island',exact:true}).isEnabled(),false);
- await page.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});g.gameFlow.showMapSection('level-select');});
+ await page.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.showMapSection('level-select');});
  for(const [index,island] of islands.entries()){
   await page.waitForTimeout(220);
   assert.equal(await page.locator('.game-level-select-layout').getAttribute('data-island'),island.id);
@@ -42,11 +42,9 @@ try{
  }
  checks.push({kind:'desktop-atlas',pages:6,lockedLaunches:0});
  // Main progression travels through the real controller. Completion data stays ephemeral.
- await page.evaluate(async()=>{const g=window.__game,c=await import('/src/campaign.ts');for(const d of c.CAMPAIGN_LEVELS)Object.assign(g.campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});g.gameFlow.hide();g.getLevel().setCampaignMapProgress('treehouse-trail',id=>g.campaign.levelProgress(id),key=>g.campaign.levelUnlocked(key));});
- const keys=islands.flatMap(i=>i.levelKeys);
- const edges=await page.evaluate(async()=> (await import('/src/campaign.ts')).CAMPAIGN_MAP_EDGES);
- for(const key of keys.slice(1)){
-  const direction=edges.find(edge=>edge.to===key).fromDirection;
+ await page.evaluate(async()=>{const g=window.__game,c=await import('/src/campaign.ts');for(const d of c.CAMPAIGN_LEVELS)Object.assign(g.campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.hide();g.getLevel().setCampaignMapProgress('treehouse-trail',id=>g.campaign.levelProgress(id),key=>g.campaign.levelUnlocked(key));});
+ const edges=await page.evaluate(async()=> (await import('/src/campaign.ts')).CAMPAIGN_MAP_ROUTES);
+ for(const {to:key,fromDirection:direction} of edges){
   await page.keyboard.press({up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'}[direction]);
   await page.waitForFunction(key=>document.querySelector('.world-map-ui')?.dataset.selectedKey===key&&!document.querySelector('.world-map-ui')?.classList.contains('is-moving'),key,{timeout:15000});
   if(islands.some(i=>i.levelKeys[2]===key)||key==='secret-8'){
@@ -62,7 +60,7 @@ try{
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor:1}),p=await context.newPage();
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await p.goto(base+'?playtest&level=warproom'+(lite?'&lite':''));await active(p);
-  await p.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});g.gameFlow.showMapSection('level-select');});
+  await p.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.showMapSection('level-select');});
   for(let i=0;i<6;i++){
    await p.waitForTimeout(180);
    const state=await p.evaluate(()=>{

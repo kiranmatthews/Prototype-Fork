@@ -1,6 +1,6 @@
 import type { CustomAtmosphereData, CustomComponent, DecorKind } from '../level';
 
-export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'slipstream' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate' | 'boneyard' | 'reefchief';
+export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate' | 'boneyard' | 'reefchief';
 type P = [number, number, number];
 
 // Each bonus is a little place in its parent's world. All architecture belongs
@@ -143,21 +143,6 @@ export function bonusCourseArt(theme: BonusArtTheme, end: number): CustomCompone
         roof('Skybridge needle cap', x, top + 1, -24, 5, 3.8, 5, '#b4ced2');
         for (let j = 0; j < 3; j++) oval('Cloud sea lobe', [x - 8 + j * 7, -7 - j % 2, -22 - j * 4], [15, 5, 11], '#e6ecdf');
         ring('Sky pylon halo', x, top + 4, -25, 2.5, .35, '#d3bd81');
-      });
-      break;
-    case 'slipstream':
-      stations.forEach((x, i) => {
-        block('Cold-air works foundation', x, -7, -22, 20, 5, 13, '#699898', 'metal');
-        for (const side of [-1, 1]) {
-          block('Ice duct support', x + side * 5.5, -2, -25, 1.1, 16, 2, '#96bec0', 'metal');
-          beam('Icy diagonal brace', [x + side * 5.5, -2, -25], [x, 12, -25], .4, '#7bafb6');
-        }
-        block('Cyan air duct housing', x, 9, -25, 13, 7, 6, '#77b0b5', 'metal');
-        ring('Circular turbine casing', x, 12.5, -21.9, 3.2, .65, '#d1e3d9');
-        for (let blade = 0; blade < 4; blade++) { const a = blade * Math.PI / 2 + i * .2;
-          beam('Turbine impeller blade', [x, 12.5, -21.8], [x + Math.cos(a) * 2.4, 12.5 + Math.sin(a) * 2.4, -21.8], .45, '#4b7684');
-        }
-        for (let j = 0; j < 3; j++) roof('Frozen blue ice tooth', x - 6 + j * 6, -2, -13, 4, 3 + j, 4, '#a7d0d0');
       });
       break;
     case 'nightworks':
@@ -470,7 +455,7 @@ export function bonusArtAtmosphere(theme: BonusArtTheme): { atmosphere: CustomAt
   const haze: Record<BonusArtTheme, string> = {
     desert: '#d7b4a7',
     treehouse: '#9eae90', jungle: '#92a68e', coast: '#b2c5c2', cloud: '#d6e4df',
-    slipstream: '#b9d7d6', nightworks: '#233c54', beach: '#c2d3c4', street: '#c4d2c7',
+    nightworks: '#233c54', beach: '#c2d3c4', street: '#c4d2c7',
     islands: '#b4d4c7', gate: '#a5b08e', blockworks: '#b9c7c2', chimeworks: '#b7c6b4',
     waterpark: '#ccc9ab', afterhours: '#2d4157', terraces: '#b0c4a2', skyline: '#d3cfad',
     junglecup: '#b6c6a6', waterparkcup: '#c9d0b8', primer: '#bfcaad', switchyard: '#b4c3ae', gauntlet: '#b3ac91',

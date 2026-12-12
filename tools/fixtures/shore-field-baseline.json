@@ -130,20 +130,5 @@
       "hasBed": false,
       "sha256": "a186e43820acd0870d62be47eb9bed604fee4cb221fd2c2e9c4d1ced3e87f2ca"
     }
-  ],
-  "slipstream": {
-    "size": [
-      1024,
-      1024
-    ],
-    "bounds": [
-      -906,
-      -3600,
-      1806,
-      1800
-    ],
-    "segments": 40,
-    "hasBed": true,
-    "sha256": "545f710a106fa09e6ebce4495bf309b65856d3fc7d9214c20082e70c53e43389"
-  }
+  ]
 }

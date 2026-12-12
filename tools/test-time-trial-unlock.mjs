@@ -37,12 +37,6 @@ secured.load(1);
 assert.equal(secured.runModesUnlocked('jungle'), true, 'returning to the completed save restores it');
 secured.levelProgress('treehouse-trail').crystal = true;
 assert.equal(secured.runModesUnlocked('treehouse-trail'), false, 'crystal without a clear stays locked');
-for (const level of api.CAMPAIGN_LEVELS.filter(level => level.skateRace)) {
-  secured.commitRaceResult(level.levelId, { won: false, boxGem: true });
-  assert.equal(secured.runModesUnlocked(level.levelId), false, `${level.name}: losing finish`);
-  secured.commitRaceResult(level.levelId, { won: true, boxGem: false });
-  assert.equal(secured.runModesUnlocked(level.levelId), !level.placeholder, `${level.name}: only built races unlock after a winning finish`);
-}
 
 // Execute the actual host gate with fresh/cleared/secured progress, including
 // the lite/playtest entry path that previously bypassed campaign eligibility.
@@ -62,4 +56,4 @@ for (const shellBypass of [false, true]) for (const cleared of [false, true]) fo
     { setRunModes() {}, setTimeTrial() {}, comboHalo() {}, setRunRows() {} }, player);
   assert.equal(visible, cleared && crystal, JSON.stringify({ shellBypass, cleared, crystal }));
 }
-console.log('PASS secured-crystal unlock, later clears, save reload/switch, legacy records, race wins and lite/playtest gate');
+console.log('PASS secured-crystal unlock, later clears, save reload/switch, legacy records and lite/playtest gate');

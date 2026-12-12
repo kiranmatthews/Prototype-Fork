@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInThisContext } from 'node:vm';
@@ -17,7 +18,7 @@ try {
   retiredTest.data.components[0].p[0] += .25;
   assert.equal(isOriginalTestCourse(retiredTest), false, 'an actual local edit was discarded as a published snapshot');
   const pack = JSON.parse(await readFile(new URL('../public/levels.json', import.meta.url), 'utf8'));
-  for (const entry of [...BUILTIN_LEVELS, ...pack.levels]) {
+  for (const entry of [...BUILTIN_LEVELS, ...pack.levels.filter(supportedPackEntry)]) {
     assert.ok(!entry.data?.components.some(c => c.t === 'comboorb'), `${entry.id} still ships a combo activator`);
     assert.notEqual(entry.data?.secretComboGem, true, `${entry.id} still ships an enabled challenge`);
   }

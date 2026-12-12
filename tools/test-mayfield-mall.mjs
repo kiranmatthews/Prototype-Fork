@@ -10,7 +10,7 @@ await withBlockworksRuntime(async r=>{
  const {campaignLevelByKey,validateCampaignMapGraph}=await server.ssrLoadModule('/src/campaign.ts');
  const valid=parseCustomLevelJson(JSON.stringify(m.MAYFIELD_MALL_LEVEL));if(!valid){const invalid=m.MAYFIELD_MALL_LEVEL.components.map((c,i)=>parseCustomLevelJson(JSON.stringify({...m.MAYFIELD_MALL_LEVEL,components:[c]}))?null:{i,t:c.t,nm:c.nm}).filter(Boolean);console.log(JSON.stringify({invalid,bytes:JSON.stringify(m.MAYFIELD_MALL_LEVEL).length}));}
  assert.ok(valid,'Mayfield survives editor validation');
- const slot=campaignLevelByKey('maynard-course-4');assert.equal(slot.levelId,'mayfield-mall');assert.equal(slot.name,'Mayfield Mall');assert.ok(!slot.placeholder&&!slot.skateRace&&!slot.competition);assert.deepEqual(validateCampaignMapGraph(),[]);
+ const slot=campaignLevelByKey('maynard-course-4');assert.equal(slot.levelId,'mayfield-mall');assert.equal(slot.name,'Mayfield Mall');assert.ok(!slot.placeholder&&!slot.competition);assert.deepEqual(validateCampaignMapGraph(),[]);
  assert.equal(l.skatepark,false);assert.equal(p.freeSkate,false);assert.equal(m.MAYFIELD_MALL_LEVEL.skateReference,undefined);assert.equal(m.MAYFIELD_MALL_LEVEL.components.filter(c=>c.t==='gate').length,1);
  const ray=new THREE.Raycaster(),support=[];
  for(const [x,y,s,nm]of [[...m.MAYFIELD_MALL_LEVEL.spawn.map((n,i)=>i===2?-n:i===1?n-.12:n),'spawn'],...m.MAYFIELD_CHECKPOINTS.map((c,i)=>[c.x,c.y,c.s,`checkpoint ${i+1}`])]){

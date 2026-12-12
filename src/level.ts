@@ -10,11 +10,10 @@ import { isSideLoopShape, sampleLoop } from './loopRide';
 import { dressSideLoop } from './sideLoopVisual';
 import { roundCorners } from './pathNodes';
 export { roundCorners } from './pathNodes';
-import {createRallyDirt,createRallyCloth,createRallyLamp,createRallySponsorMaterial} from './rallyMaterials';
+import {createRallyDirt,createRallyCloth,createRallySponsorMaterial} from './rallyMaterials';
 import { authoredMovingGeometry } from './authoredMovingSurface';
 import {RainWeather} from './rainWeather';
 import {addWetRooftopLook} from './wetRooftop';
-import {COUNTRY_CLUB_TEXTURES,isCountryClubTexture,countryClubTextureFile,createCountryClubSurface} from './countryClubMaterials';
 
 import {Minefields,validMinefields,type MinefieldData} from './minefields';
 import {validDesertHeat,type DesertHeatPatch} from './desertHeatData';
@@ -22,15 +21,12 @@ import {addWaterparkDeckLook} from './waterparkDeck';
 import {createWaterparkPortal,WATERPARK_PORTAL_WORK} from './waterparkPortal';
 import {addWaterparkFlumeLook, createShallowSlideWater} from './waterparkFlume';
 import { isGraphicsReset } from './lostGraphicsResources';
-import { validRailNavigation, validSkateRace } from './race/schema';
-import { createRaceFinish } from './race/finish';
-import { RaceCourse } from './race/course';
-import { RailChoices, type RailChoiceCursor } from './race/railChoices';
-import type { RailNavigationData, SkateRaceData } from './race/types';
+import { createTurfSurface } from './countryClubMaterials';
+import { CoursePath, validRailNavigation, type RailNavigationData } from './coursePath';
+import { RailChoices, type RailChoiceCursor } from './railChoices';
 import {custardPoolMaterial,custardFoamMaterial,addCustardPoolBedLook,attachCustardPoolReflection,CustardFinalePresentation} from './custardPool';
 import { NightworksBackdrop } from './nightworksBackdrop';
 import { NightworksLighting } from './nightworksLighting';
-import { StadiumLighting } from './stadiumLighting';
 import { MotuBeachPresentation } from './motuBeachPresentation';
 import { NightworksPlume } from './nightworksPlume';
 import { NightworksFogVisibility } from './nightworksFog';
@@ -165,12 +161,9 @@ import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nigh
 import { GOBLIN, isNightworksGoblin, stepNightworksGoblin, hitNightworksGoblin, resetNightworksGoblin } from './enemies/nightworksGoblin';
 import { TRIBAL_GUARDIAN, isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
-import { migrateSlipstreamCamera } from "./levels/slipstream-camera";
 import { migrateDrownedCamera } from "./levels/pirate-camera";
-import { isRetiredSlipstreamSnapshot, isLegacySlipstreamId, archivedSlipstreamEntry, SLIPSTREAM_COURSE_ID } from "./levels/slipstream-migration";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
 import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
-import { isPreviousCountryClubStock } from "./levels/country-club-stock";
 import { SkateCollectathon } from './skateCollectathon';
 import {WarehouseArt,WAREHOUSE_DECOR_KINDS,WAREHOUSE_DECOR_LABELS} from './warehouseArt';
 import {warehouseContactMesh} from './warehouseContacts';
@@ -227,7 +220,7 @@ import {
 import { selectCrateRestSurface } from "./crateRestSurface";
 import { createCrateArt, setCrateArtState, updateCrateArt, pulseCrateArt, type CrateArt, type CrateArtKind } from "./crateArt";
 import { CrateEffects } from "./crateEffects";
-import { CRATE_SIZE, CRATE_SCALE, LEGACY_CRATE_SIZE, RACE_CRATE_SIZE, RACE_CRATE_HOVER, enlargedCrateLayout, migrateCrateLayout } from "./crateDimensions";
+import { CRATE_SIZE, CRATE_SCALE, LEGACY_CRATE_SIZE, enlargedCrateLayout, migrateCrateLayout } from "./crateDimensions";
 import { surfaceBoundaryEdges, surfaceRidgeEdges, joinSurfaceBoundaryEdges, type SurfaceBoundaryEdge } from "./surfaceEdges";
 import {
   buildWoodPathLayout,
@@ -271,8 +264,6 @@ export interface Crate {
   box: THREE.Box3;
   alive: boolean;
   empty?: boolean;
-  raceOwner?: number;
-  raceItem?: 'tnt'|'nitro'; // race-only ammo pickup; never a live course hazard
   nitro?: boolean; // green, bobbing, touch = instant detonation
   concealed?: boolean; // buried nitro: authored below ground, revealed only in the editor
   bouncy?: boolean; // WOOD arrow crate: stomp = super bounce; spin/slam breaks it
@@ -1178,7 +1169,7 @@ export const TEX_KINDS = [
   'spaghetti-basalt','spaghetti-cavern',
   'skystream-marble',
   'cardboard',
-  'desert-trail','desert-sandstone','waterslide-fiberglass','rally-mud','rally-sponsors','rally-cloth','rally-lamp','rally-lamp-glow',
+  'desert-trail','desert-sandstone','country-turf','waterslide-fiberglass','rally-mud','rally-sponsors','rally-cloth',
   'waterslide-shallows',
   'sunny-sand',
   ...CROWN_TEXTURE_KINDS,
@@ -1196,7 +1187,6 @@ export const TEX_KINDS = [
   "waterfall-bark",
 
   ...NIGHTWORKS_VOLCANO_TEXTURES,
-  ...COUNTRY_CLUB_TEXTURES,
   ...Object.keys(COASTAL_TOWN_TEXTURES),
   ...Object.keys(ROOFTOP_KOOK_TEXTURES),
   ...MALL_TEXTURE_KINDS,
@@ -1283,9 +1273,7 @@ export interface CustomLevelData {
   minefields?: MinefieldData[];
   boulderChase?: BoulderChaseData;
   caveCollapse?: CaveCollapseData;
-  /** Eight-rider point-to-point race, sharing the normal board physics. */
-  skateRace?: SkateRaceData;
-  /** Branch-aware camera/input guide for ordinary platforming, with no race. */
+  /** Branch-aware camera and input guide for platforming. */
   railNavigation?: RailNavigationData;
   spawn: [number, number, number];
   /** False keeps an authored arrival on its own supported floor, without a warp pad. */
@@ -1467,14 +1455,11 @@ function defaultGateFor(d: CustomLevelData): CustomComponent {
 // already-current level cannot keep rewriting it, while old organizational
 // metadata remains visible in the modern group outliner.
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
-  migrateSlipstreamCamera(d);
   migrateDrownedCamera(d);
   // Boss retries bank phase progress in the encounter and start on the pier.
   // Old editor copies must not restore the retired physical checkpoint crate.
-  // Road races recover to their latest supported position. Rail races keep
-  // authored retry locations as data; their checkpoint crates remain hidden.
   // Bonus attempts restart from the entrance; saved rooms cannot add checkpoints.
-  if (d.hudMode === 'bonus' || d.encounter === 'crab-chief' || d.skateRace && !d.skateRace.grinds?.length)
+  if (d.hudMode === 'bonus' || d.encounter === 'crab-chief')
     d.components = d.components.filter(component => component.t !== 'checkpoint');
   // Retired vehicles must not return through saved libraries or shared files.
   // Leave the road geometry, groups and other enemies available for editing.
@@ -1753,7 +1738,7 @@ export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = 
   // the author has explicitly opted this level into a secret challenge.
   if (d.secretComboGem !== true)
     d.components = d.components.filter(component => component.t !== "comboorb");
-  if (d.hudMode !== "bonus" && d.hudMode !== "hub" && !d.skatepark && !d.skateRace) {
+  if (d.hudMode !== "bonus" && d.hudMode !== "hub" && !d.skatepark) {
     const sideSpawn = d.components.some(c => c.t === "zone" && (c.dir === "E" || c.dir === "W") && c.s &&
       Math.abs(d.spawn[0] - c.p[0]) <= c.s[0] / 2 && Math.abs(d.spawn[2] - c.p[2]) <= c.s[2] / 2);
     for (const t of ["clock", "comboorb"] as const) {
@@ -2556,9 +2541,8 @@ export function buildBendyWallGeometry(c: CustomComponent): BendyWallResult {
 // How far a camera-lane node may drift from the straight line between its
 // neighbours before capture keeps it. Kept TIGHT on purpose: a long chord
 // across a curve is not the curve, and the steering follows the chain. Every
-// value below was MEASURED on the Slipstream (whose spine curves almost end
-// to end) by rebuilding the level and comparing its steering vector against
-// the hand-coded spine at all 170 sample points:
+// value below was measured on a continuously curving course by rebuilding
+// the level and comparing its steering vector against the hand-coded spine at all 170 sample points:
 //   eps 0.5 ->  85 nodes, 0.7deg mean /  3.6deg worst  <- here
 //   eps 1   ->  55 nodes, 1.6deg mean / 11.4deg worst
 //   eps 2   ->  36 nodes, 3.0deg mean / 26.2deg worst  (visibly wrong mid-sweep)
@@ -2573,8 +2557,7 @@ export const COMBO_GEM_TINT = 0x46e882;
 /**
  * Where a rider was on the camera lane last frame, in metres along the spine.
  * `s < 0` means "no history — take the global best and adopt it", which is
- * what a respawn or a level change wants. One of these per rider; sharing it
- * between race riders would have them yanking each other's camera around.
+ * what a respawn or a level change wants. Keep one cursor per rider.
  */
 export interface LaneCursor extends RailChoiceCursor {
   s: number;
@@ -2616,8 +2599,8 @@ const MR_DELTA = new THREE.Vector3();
 const SLOT_OUT = new THREE.Vector3(), SLOT_GAP = new THREE.Vector3();
 const CROSSWISE_EDGE_DOT = Math.sin(Math.PI / 12); // within 15° of perpendicular in XZ
 const LANE_FREE_TRAVEL = 40;
-// What a bigger leap costs, per metre squared. The Slipstream's loop sits 26m
-// from the deck below it and 188m away along the spine: (188-40)^2 * 0.25 is
+// What a bigger leap costs, per metre squared. For a loop 26m
+// above a deck 188m away along the spine, (188-40)^2 * 0.25 is
 // worth ~74m of distance, so the lower deck can never win — while a real
 // relocation, which lands hundreds of metres from the cursor, still does.
 const LANE_LEAP_COST = 0.25;
@@ -2739,6 +2722,15 @@ function builtins(): LevelEntry[] {
 const RETIRED_ISLAND_HOPPER_IDS = new Set(['island-hopper', 'bonus-island-hopper']);
 const RETIRED_DESCENT_IDS = new Set(['descent', 'bonus-descent']);
 const RETIRED_ROOM_IDS = new Set(['inside-your-room']);
+// Old editor entries can coexist with active projects in a local library.
+// Never register an inactive slot or its former aliases as a playable copy.
+const RETIRED_COURSE_ALIASES = new Set([
+  'slip', 'slipstream', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous',
+  'bonus-slipstream', 'bonus-chimeworks',
+]);
+function isRetiredCourse(id: string): boolean {
+  return campaignLevelById(id)?.inactive === true || RETIRED_COURSE_ALIASES.has(id);
+}
 export function isBuiltin(id: string): boolean {
   levelSources();
   return BUILTIN_IDS.has(id);
@@ -2821,7 +2813,7 @@ const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow',
-  "minefields", "v", "skateRace", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
+  "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase", "caveCollapse",
 ]);
@@ -2940,8 +2932,7 @@ function simpleLevelPolygon(points: readonly (readonly number[])[]): boolean {
  */
 function cloneBoundedLevelJson(value: unknown): unknown {
   const active = new WeakSet<object>();
-  // Authored rally exports retain 358k vertices and 375k faces, including all
-  // scenery. Bound their full attribute payload, without decimating geometry.
+  // Bound the full attribute payload without decimating geometry.
   // Per-mesh, depth, key, string and procedural-generation limits stay separate.
   let nodes = 0;
   let bytes = 0;
@@ -3123,7 +3114,6 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.cameraLookAhead !== undefined && (typeof source.cameraLookAhead !== "number" ||
       !Number.isFinite(source.cameraLookAhead) || source.cameraLookAhead < 0 || source.cameraLookAhead > 30)) return null;
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
-  if(source.skateRace!==undefined&&!validSkateRace(source.skateRace))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
@@ -4178,38 +4168,6 @@ export function isOriginalSkyBridge(entry: LevelEntry): boolean {
     length === json.length && x === (a >>> 0) && y === (b >>> 0));
 }
 
-const SLIPSTREAM_2_SNAPSHOT_CACHE = new WeakMap<object, boolean>();
-/** Upgrade only the two exact published aqueducts. An edited coordinate,
- * component, name or camera keeps its local level; no save data is rewritten. */
-export function isOriginalSlipstream2(entry: LevelEntry): boolean {
-  if (entry.id !== 'slipstream-2' || entry.name !== 'Slipstream 2' || entry.data?.components.length !== 1111) return false;
-  const cacheable = CANONICAL_USER_DATA.has(entry.data);
-  const cached = cacheable ? SLIPSTREAM_2_SNAPSHOT_CACHE.get(entry.data) : undefined;
-  if (cached !== undefined) return cached;
-  const json = JSON.stringify(entry.data);
-  let a = 2166136261, b = 2246822519;
-  if (json.length === 1295216 || json.length === 1273965) for (let i = 0; i < json.length; i++) {
-    a = Math.imul(a ^ json.charCodeAt(i), 16777619);
-    b = Math.imul(b ^ json.charCodeAt(i), 3266489917);
-  }
-  const pristine = (json.length === 1295216 && (a >>> 0) === 0xaf335444 && (b >>> 0) === 0x2718e184) ||
-    (json.length === 1273965 && (a >>> 0) === 0x19c71aae && (b >>> 0) === 0x8ac5679a);
-  if (cacheable) SLIPSTREAM_2_SNAPSHOT_CACHE.set(entry.data, pristine);
-  return pristine;
-}
-
-const RETIRED_SLIPSTREAM_BONUS_IDS = new Set(['bonus-slipstream', 'bonus-chimeworks']);
-const MERGED_SLIPSTREAM_CACHE = new WeakMap<object, boolean>();
-function followsMergedSlipstream(entry: LevelEntry): boolean {
-  if (!entry.data || !['slip', 'slipstream-2', 'astra-chimeworks', SLIPSTREAM_COURSE_ID].includes(entry.id)) return false;
-  const cacheable = CANONICAL_USER_DATA.has(entry.data);
-  const cached = cacheable ? MERGED_SLIPSTREAM_CACHE.get(entry) : undefined;
-  if (cached !== undefined) return cached;
-  const pristine = isRetiredSlipstreamSnapshot(entry) || isOriginalSlipstream2(entry);
-  if (cacheable) MERGED_SLIPSTREAM_CACHE.set(entry, pristine);
-  return pristine;
-}
-
 const originalRipcordSnapshots = new Map<boolean, string>();
 const ORIGINAL_RIPCORD_CACHE = new WeakMap<CustomLevelData, boolean>();
 /** Only an exact untouched former river follows the easier source in its slot. */
@@ -4239,8 +4197,8 @@ function edgeDefaultUpgrade(entry: LevelEntry): LevelEntry | null {
 function followsBuiltinSource(entry: LevelEntry, builtin: LevelEntry): boolean {
   if (entry.data?.edgeGrindingRevision === 1) return false;
   return !!builtin.data && SOURCE_STOCK_ARCHIVES.has(entry) ||
-    isOriginalRipcordRiver(entry) || isPreviousCountryClubStock(entry) || followsMergedSlipstream(entry) ||
-    isOriginalTestCourse(entry) || isOriginalCustardCreek(entry) || isOriginalSkyBridge(entry) || isOriginalSlipstream2(entry);
+    isOriginalRipcordRiver(entry) ||
+    isOriginalTestCourse(entry) || isOriginalCustardCreek(entry) || isOriginalSkyBridge(entry);
 }
 
 /**
@@ -4274,14 +4232,7 @@ export function levelList(): LevelEntry[] {
   // Retired built-in overrides may remain in local/exported editor archives,
   // but must not resurrect a deleted game level as a new custom menu row.
   for (const u of user) {
-    if (isLegacySlipstreamId(u.id)) {
-      const archive = archivedSlipstreamEntry(u);
-      // Edited old courses are separate, clearly named editor copies. Even
-      // their old bookmarks still open the new canonical campaign course.
-      if (!followsMergedSlipstream(u) && !edited.has(archive.id)) out.push(archive);
-      continue;
-    }
-    if (!isBuiltin(u.id) && !RETIRED_SLIPSTREAM_BONUS_IDS.has(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && !RETIRED_ROOM_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline" && !followsMergedSlipstream(u)) out.push(u);
+    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && !RETIRED_ROOM_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline") out.push(u);
   }
   return out;
 }
@@ -4295,7 +4246,6 @@ export function isOverridden(id: string): boolean {
 
 export function findLevel(id: string): LevelEntry | null {
   const levels = levelList();
-  if (isLegacySlipstreamId(id)) return levels.find(level => level.id === SLIPSTREAM_COURSE_ID) ?? null;
   const exact = levels.find((level) => level.id === id);
   if (exact) return exact;
   // Archived Skyline selections open the one merged temple course.
@@ -4401,9 +4351,7 @@ export function restoreBuiltin(id: string): void {
 export function deleteUserLevel(id: string): void {
   if (isBuiltin(id)) return restoreBuiltin(id); // a built-in can't leave the menu
   const entries = getUserLevels();
-  const archivedSource = entries.find(l => isLegacySlipstreamId(l.id) &&
-    !followsMergedSlipstream(l) && archivedSlipstreamEntry(l).id === id);
-  setUserLevels(entries.filter(l => l.id !== id && l.id !== archivedSource?.id));
+  setUserLevels(entries.filter(l => l.id !== id));
   try {
     // the level is gone, so its best times are unreachable — drop them with it
     const all = JSON.parse(
@@ -4467,7 +4415,6 @@ const LEGACY_NAMES: Record<string, string> = {
   "2": "Boulder Dash",
   "3": "Flats & Pipes",
   "4": "Sky Bridge",
-  "6": "The Slipstream",
 };
 // Which old list index was which SURVIVING level. 0 (the test course) is
 // deliberately absent now that it is gone: re-keying its best times onto the
@@ -4476,7 +4423,6 @@ const LEGACY_NAMES: Record<string, string> = {
 const LEGACY_SLUGS: Record<string, string> = {
   "3": "flats",
   "4": "sky",
-  "6": "slip",
 };
 export function adoptLegacyLevels(): number {
   let n = 0;
@@ -4498,6 +4444,7 @@ export function adoptLegacyLevels(): number {
     for (const k of legacy) {
       const d = read(k);
       const old = k.slice("solProtoLevelEdit:".length);
+      if (old === "6" || isRetiredCourse(old)) continue;
       if (d) {
         saveUserLevel({
           id: "",
@@ -4559,16 +4506,15 @@ export class Level {
   minefields: Minefields | null = null;
   readonly isBossLevel: boolean;
   readonly allowsCrystal: boolean;
-  readonly skateRace: SkateRaceData | null;
   readonly railNavigation: RailNavigationData | null;
   private railChoiceNavigation:RailChoices|null=null;
   get railChoices():RailChoices|null {
-    const authored=this.skateRace??this.railNavigation;
+    const authored=this.railNavigation;
     if(!authored?.railChoices?.length)return null;
     // A twisted repeat can contain P1's folded, vertically separated knots.
-    // Their native 3D navigation must not collapse onto the forward race plane.
+    // Their native 3D navigation must not collapse onto the horizontal plane.
     const planar=!!this.verticalLoop&&!this.verticalLoop.twist;
-    return this.railChoiceNavigation??=new RailChoices(new RaceCourse(authored.line,planar),authored,this.rails,planar);
+    return this.railChoiceNavigation??=new RailChoices(new CoursePath(authored.line,planar),authored,this.rails,planar);
   }
   readonly allowsBonus: boolean;
   boss: CrabChiefEncounter | null = null;
@@ -4632,8 +4578,6 @@ export class Level {
   projectiles: Projectile[] = []; // sentry orbs in flight
   stones: Stone[] = [];
   checkpoints: Checkpoint[] = [];
-  /** Authored checkpoint positions retained when race mode hides their crates. */
-  readonly raceCheckpoints: THREE.Vector3[] = [];
   pickups: Pickup[] = [];
   private pickupVisualBatch: PickupVisualBatch | null = null;
   private crateShellBatch: CrateShellBatch | null = null;
@@ -4680,8 +4624,8 @@ export class Level {
   verticalLoop?: VerticalLoopData;
   private verticalLoopView:VerticalLoopView|null=null;
   get verticalLoopDiagnostics(){return this.verticalLoopView?.diagnostics??null;}
-  private fallRecoveryCourse?: RaceCourse;
-  private surfaceEdgeRaceCourse?: RaceCourse;
+  private fallRecoveryCourse?: CoursePath;
+  private surfaceEdgePath?: CoursePath;
 
   /** The lane proposes candidates; live floor collision confirms each catch.
    * A generous corridor includes banked road edges and wide landing courts. */
@@ -4689,7 +4633,7 @@ export class Level {
     if(this.railChoices?.hasReachableRail(position,verticalSpeed,travelSpeed,gravity))return true;
     if(this.railChoices?.paths.some(path=>path.course.hasReachableLanding(this,position,verticalSpeed,travelSpeed,gravity,terminal)))return true;
     if (this.lanePts.length < 2) return true;
-    this.fallRecoveryCourse ??= new RaceCourse(this.lanePts.map(p => [p.x, p.y, p.z, 32]));
+    this.fallRecoveryCourse ??= new CoursePath(this.lanePts.map(p => [p.x, p.y, p.z, 32]));
     return this.fallRecoveryCourse.hasReachableLanding(this, position, verticalSpeed, travelSpeed, gravity, terminal);
   }
   // Authored per-level accessibility without changing the shared movement
@@ -4897,12 +4841,7 @@ export class Level {
     t: number;
     radius: number;
     safe: boolean;
-    raceOwner?: number;
   }[] = [];
-  raceActorId = 0;
-  // A stable human listener: playerPos is temporarily overwritten by rival steps.
-  raceAudioListener: THREE.Vector3 | null = null;
-  onRaceCrateBreak: ((crate: Crate, actor: number) => void) | null = null;
 
   private scene: THREE.Scene;
   private chaseLightning?:BoulderLightning;
@@ -5149,7 +5088,11 @@ export class Level {
       const texture=Level.finishTex(this.surfaceImage('skystream/ivory-marble.webp'));
       this.surfTexCache.set(kind,texture);return texture;
     }
-    if(isCountryClubTexture(kind)){const texture=Level.finishTex(this.surfaceImage(countryClubTextureFile(kind)),true);this.surfTexCache.set(kind,texture);return texture;}
+    if (kind === 'country-turf' || kind === 'country-sand') {
+      const texture = Level.finishTex(this.surfaceImage(`country-club-art/${kind === 'country-turf' ? 'turf' : 'sand'}.webp`), true);
+      this.surfTexCache.set(kind, texture);
+      return texture;
+    }
     if(kind==='waterslide-fiberglass'){const texture=Level.finishTex(this.surfaceImage('waterslide/fiberglass-polished.webp'),true);this.surfTexCache.set(kind,texture);return texture;}
     if (isCrownTexture(kind)) {
       const texture=Level.finishTex(this.surfaceImage(crownTextureFile(kind)),kind!=="crown-canvas");
@@ -5840,8 +5783,7 @@ export class Level {
     entry: LevelEntry = builtins()[0],
     preserveResourcesOnFailure?: Level,
   ) {
-    if (!entry.data && isLegacySlipstreamId(entry.id))
-      entry = { id: SLIPSTREAM_COURSE_ID, name: levelSources().SLIPSTREAM_LEVEL.name, data: levelSources().SLIPSTREAM_LEVEL };
+    if (isRetiredCourse(entry.id)) throw new Error("Inactive campaign slot");
     this.scene = scene;
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
@@ -5863,12 +5805,11 @@ export class Level {
     };
     this.name = entry.name;
     this.id = entry.id;
-    this.skateRace = entry.data?.skateRace ?? null;
     this.railNavigation = entry.data?.railNavigation ?? null;
     const campaignDefinition = campaignLevelById(entry.id);
-    this.isBossLevel = !!campaignDefinition?.placeholder || (!!campaignDefinition?.boss && !campaignDefinition.skateRace) || !!entry.data?.encounter || isCompetitionLevel(entry.id);
+    this.isBossLevel = !!campaignDefinition?.placeholder || !!campaignDefinition?.boss || !!entry.data?.encounter || isCompetitionLevel(entry.id);
     this.allowsCrystal = !this.isBossLevel && levelAllowsCrystal(entry.id);
-    this.allowsBonus = !this.isBossLevel && !this.skateRace && levelAllowsBonus(entry.id);
+    this.allowsBonus = !this.isBossLevel && levelAllowsBonus(entry.id);
     this.relicTime = resolveRelicTime(entry.id, entry.data);
     this.medalTimes = resolveMedalTimes(entry.id, entry.data);
     // A user level carries its own component data and builds through the same
@@ -5893,7 +5834,6 @@ export class Level {
       );
     else if (entry.id === "flats") this.buildFlats();
     else if (entry.id === "sky") this.buildSkyBridge();
-    else if (entry.id === SLIPSTREAM_COURSE_ID || isLegacySlipstreamId(entry.id)) this.buildSlipstream();
     else if (entry.id === "dark") this.buildNightworks();
     else if (entry.id === "warproom") this.buildWarpRoom();
     else if (entry.id === "beachfront") this.buildUnityBeachfront();
@@ -5914,7 +5854,7 @@ export class Level {
       this.theme.fogFar = SKY_BRIDGE_FOG_FAR;
     }
     if (isCampaignLevel(entry.id) && !isCompetitionLevel(entry.id)) {
-      if (this.allowsCrystal && !this.skateRace && !this.crystalPickup) this.placeCampaignCrystal();
+      if (this.allowsCrystal && !this.crystalPickup) this.placeCampaignCrystal();
       if (this.allowsBonus && !this.bonusPlatform) this.placeDefaultBonusPlatform();
     }
     // The entrance and the parent gem tally resolve the same authored room.
@@ -5924,7 +5864,7 @@ export class Level {
     // switch after every builder has finished so ordinary courses, published
     // replacements, user levels, and the separately-constructed bonus stage
     // all get the same rule without hard-coded level lists.
-    if (!this.skateRace) this.placeSystemicEndNitroBang();
+    this.placeSystemicEndNitroBang();
     if(!EDITOR_BUILD&&this.builtFromData)this.ropeBridges.bind(this.builtFromData,this.root,this.groundMeshes);
     for(const bearer of this.ropeBridges.bearerRopes)this.rails.push(bearer.rail);
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
@@ -5938,11 +5878,11 @@ export class Level {
     this.syncTrickPrimitives(new Set<DeckTrickKind>(), false);
     if (this.skateCollectathon && this.gateSpec)
       this.skateCollectathon.entrance(this.root, new THREE.Vector3(this.gateSpec.x, this.gateSpec.y, this.gateSpec.z));
-    if (this.hudMode !== "bonus" && this.hudMode !== "hub" && !this.skatepark && !this.skateRace && !this.boss && !isCompetitionLevel(entry.id)) {
+    if (this.hudMode !== "bonus" && this.hudMode !== "hub" && !this.skatepark && !this.boss && !isCompetitionLevel(entry.id)) {
       if(!this.builtFromData?.emberCourt)this.placeClock(); // exhibition remains free exploration
       this.placeComboOrb(); // optional, explicitly authored secret challenge
     }
-    if((isCampaignLevel(entry.id)||entry.id==='codex-lab')&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark&&!this.skateRace)
+    if((isCampaignLevel(entry.id)||entry.id==='codex-lab')&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark)
       this.placeStartWarpPad();
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();
@@ -6165,9 +6105,9 @@ export class Level {
       const lane = this.laneDirAt(x, (a.y + b.y) / 2, z);
       if (lane) along = dx * lane.x + dz * lane.z;
       else {
-        const line = (this.skateRace ?? this.railNavigation)?.line;
+        const line = this.railNavigation?.line;
         if (line && line.length >= 2) {
-          const course = this.surfaceEdgeRaceCourse ??= new RaceCourse(line);
+          const course = this.surfaceEdgePath ??= new CoursePath(line);
           const at = this.edgeCourseScratch.set(x, (a.y + b.y) / 2, z);
           const tangent = course.tangent(course.project(at).s, at);
           const horizontal = Math.hypot(tangent.x, tangent.z);
@@ -6359,10 +6299,7 @@ export class Level {
     // player's crate loop). Metal and '!' switches are in for the opposite
     // reason: they read as a ledge and simply refuse to break.
     const live: Crate[] = [];
-    // Cart races reserve Triangle for entry; even pushed-together explosives
-    // must not grow a new grind ledge beneath an approaching driver.
-    if (this.skateRace?.vehicle !== 'golf-cart')
-      for (const c of this.crates) if (c.alive && !c.pending && !(this.skateRace && c.mystery)) live.push(c);
+    for (const c of this.crates) if (c.alive && !c.pending) live.push(c);
     const stableOrder = new Map<Crate, number>();
     for (let i = 0; i < this.crates.length; i++) stableOrder.set(this.crates[i], i);
 
@@ -6994,11 +6931,10 @@ export class Level {
       });
     } else if (c.tex === 'nightworks-magma' || c.tex?.startsWith('nightworks-caldera') || c.tex === 'nightworks-heat' || c.tex === 'nightworks-ash') {
       material = createNightworksMagma(this.standingWaterClock, c, c.tex === 'nightworks-magma' || c.tex?.startsWith('nightworks-caldera') ? this.surfaceTexture(c.tex) : null);
-    } else if(isCountryClubTexture(c.tex))material=createCountryClubSurface(c,this.surfaceTexture(c.tex!),this.surfaceTexture('country-sand'));
-    else if(c.tex==='desert-trail'||c.tex==='desert-sandstone'){material=createDesertMaterial(c.tex==='desert-trail'?'trail':'sandstone',!!c.colors);if(c.color)material.color.set(c.color);}
+    } else if(c.tex==='desert-trail'||c.tex==='desert-sandstone'){material=createDesertMaterial(c.tex==='desert-trail'?'trail':'sandstone',!!c.colors);if(c.color)material.color.set(c.color);}
+    else if(c.tex==='country-turf')material=createTurfSurface(c,this.surfaceTexture(c.tex),this.surfaceTexture('country-sand'));
     else if(c.tex==='rally-mud')material=createRallyDirt(this.surfaceTexture('dirt'),c.color??'#a07c52',!!c.colors);
     else if(c.tex==='rally-cloth')material=createRallyCloth(this.standingWaterClock);
-    else if(c.tex==='rally-lamp'||c.tex==='rally-lamp-glow')material=createRallyLamp(c.tex==='rally-lamp-glow');
     else if(c.tex==='rally-sponsors')material=createRallySponsorMaterial(this.surfaceTexture(c.tex));
     else if(c.tex==='waterslide-fiberglass')material=new THREE.MeshStandardMaterial({map:this.surfaceTexture(c.tex),color:c.color??'#ffffff',emissive:c.emissive??'#000000',vertexColors:!!c.colors,roughness:.58,metalness:.02,side:c.doubleSided?THREE.DoubleSide:THREE.FrontSide,fog:c.fog!==false});
     else if(isCrownTexture(c.tex))material=createCrownSurface(c,this.surfaceTexture(c.tex));
@@ -7087,10 +7023,6 @@ export class Level {
     mesh.scale.set(...(c.s ?? [1, 1, 1]));
     mesh.name = c.nm ?? "triangle surface";
     if(c.tex==='custard-foam')mesh.renderOrder=3;
-    if(c.tex==='rally-lamp-glow')mesh.renderOrder=2;
-    if(c.tex==='rally-lamp'&&!this.stadiumLighting){
-      this.stadiumLighting=new StadiumLighting(this.builtFromData?.components??[]);this.root.add(this.stadiumLighting.root);
-    }
     if(c.tex?.startsWith('nightworks-caldera')){
       this.nightworksBackdrop??=new NightworksBackdrop();this.nightworksBackdrop.add(mesh);
     }
@@ -7269,7 +7201,7 @@ export class Level {
       // mesh, so it used to be captured as a bounding-box platform AND rebuilt
       // by its component — a flat slab buried in the bowl, one more per edit.
       // The flag catches every sweep, including the non-vert 'slide deck'
-      // variant the Slipstream is made of, which the name check missed.
+      // variant the name check missed.
       if (m.userData.vertRampMesh || m.name === "halfpipe") continue;
       m.updateWorldMatrix(true, false);
       const worldPosition = m.getWorldPosition(new THREE.Vector3());
@@ -7601,7 +7533,7 @@ export class Level {
       // finish gate. Capturing it would freeze an old gate-relative position
       // into a hand-built level copy, then leave stale duplicates after edits.
       if (cr.systemicEndNitroBang) continue;
-      const kind = cr.raceItem ?? (cr.empty ? "empty" : cr.nitroBang
+      const kind = cr.empty ? "empty" : cr.nitroBang
         ? "nitrobang"
         : cr.nitro
           ? "nitro"
@@ -7623,7 +7555,7 @@ export class Level {
                           ? "mystery"
                           : cr.bang
                             ? "bang"
-                            : "wood");
+                            : "wood";
       const gids = cr.groupIds ?? [];
       for (let gi = 0; gi < gids.length; gi++) {
         if (!seenGroups.has(gids[gi])) {
@@ -7635,7 +7567,7 @@ export class Level {
         t: "crate",
         p: [
           r5(cr.mesh.position.x),
-          r5((cr.homeY ?? cr.mesh.position.y) - (cr.box.max.y - cr.box.min.y) / 2 - (this.skateRace && cr.mystery ? RACE_CRATE_HOVER : 0)),
+          r5((cr.homeY ?? cr.mesh.position.y) - (cr.box.max.y - cr.box.min.y) / 2),
           r5(cr.mesh.position.z),
         ],
         kind: kind === "wood" ? "wood" : (kind as CustomComponent["kind"]),
@@ -7928,8 +7860,7 @@ export class Level {
       ...(view.cameraIntroDistance !== undefined ? { cameraIntroDistance: view.cameraIntroDistance } : {}),
     });
     // CAMERA LANE. The rig and the control frame ease along this spine, so a
-    // level that loses it stops steering with the course — which is exactly
-    // what happened to the Slipstream the moment it became editable. (A level
+    // level that loses it stops steering with the course. (A level
     // built FROM data returns that data verbatim at the top of this method,
     // camnodes included; this is the hand-coded path, which holds a dense
     // centreline sample instead.) Hand it back in the editor's own language:
@@ -9488,7 +9419,6 @@ export class Level {
     this.nightworksBackdrop?.dispose();this.nightworksBackdrop=undefined;
     this.nightworksPlume?.dispose();this.nightworksPlume=undefined;
     this.nightworksLighting?.dispose();this.nightworksLighting=undefined;
-    this.stadiumLighting?.dispose();this.stadiumLighting=undefined;
     this.motuBeach?.dispose();this.motuBeach=undefined;
     this.heightFog?.dispose();this.heightFog=undefined;
     this.rainWeather?.dispose();this.rainWeather=undefined;
@@ -9663,7 +9593,7 @@ export class Level {
     // Run modes strip the checkpoints out of the level, so they leave the
     // tally too or the gem could never be earned in a trial.
     const boxes = this.crates.filter(
-      (c) => !c.bang && !c.nitroBang && !c.metalBounce && !c.metal && !(this.skateRace && c.mystery),
+      (c) => !c.bang && !c.nitroBang && !c.metalBounce && !c.metal,
     ).length;
     return boxes + (this.runMode ? 0 : this.checkpoints.length + this.bonusCrateTotal);
   }
@@ -10442,8 +10372,7 @@ export class Level {
    * Local "down-course" direction at a world position.
    *
    * Two things stop this handing back the wrong stretch of a course that
-   * passes over itself, which the Slipstream's ribbon does with 26m of
-   * clearance between the loop and the deck beneath it:
+   * passes over itself, even with high clearance above the lower deck:
    *
    *  1. the search is in FULL 3D. A plan-view lookup cannot tell those two
    *     decks apart at all — they sit within 3m of each other in x/z.
@@ -11284,8 +11213,6 @@ export class Level {
         for (const c of this.crates) {
           if (!c.alive || c.bouncy || c.metalBounce || c.pending) continue;
           if (c.mesh.position.distanceTo(ex.center) < r + 0.6) {
-            const previousActor=this.raceActorId;
-            if(this.skateRace){this.raceActorId=ex.raceOwner??0;c.raceOwner=this.raceActorId;}
             if (c.nitro || c.tnt) this.detonate(c);
             else if (c.bang || c.nitroBang)
               this.triggerBang(c); // a blast can flip either switch
@@ -11300,7 +11227,6 @@ export class Level {
                 this.blastBroken.push(c);
               }
             }
-            this.raceActorId=previousActor;
           }
         }
         for (const e of this.enemies) {
@@ -11426,7 +11352,7 @@ export class Level {
     let falling = 0;
     for (const state of snapshot) {
       const c = state.crate;
-      if (!state.solid || c.nitro || this.skateRace && c.mystery) continue;
+      if (!state.solid || c.nitro) continue;
       const myBase = state.base;
       const halfHeight = (c.box.max.y - c.box.min.y) / 2;
       // the highest thing under this crate's footprint, and WHAT it is
@@ -11524,19 +11450,10 @@ export class Level {
   private playNearbySound(name:string,at:{x:number;y:number;z:number},volume:number,rate:number,range:number):void {
     // Courses can run along any axis. Fade local mechanisms to silence in 3D
     // before they reach the normal SFX bus and its user volume setting.
-    const listener=this.raceAudioListener??this.playerPos;
+    const listener=this.playerPos;
     const distance=Math.hypot(at.x-listener.x,at.y-listener.y,at.z-listener.z);
     const gain=Math.max(0,1-distance/range)**2;
     if(gain>0)sfx.play(name,volume*gain,rate);
-  }
-
-  private playCrateSound(crate:Crate,name:string,volume:number,rate=1):void {
-    if(!this.skateRace){sfx.play(name,volume,rate);return;}
-    const distance=crate.mesh.position.distanceTo(this.raceAudioListener??this.playerPos);
-    const gain=Math.max(0,1-Math.max(0,distance-3)/52)**2;
-    // The box owns its sound, including delayed/chain breaks. Replace any
-    // actor scope and share one debounce so a pack cannot stack eight impacts.
-    sfx.withGain(gain,()=>sfx.play(name,volume*.5,rate),'race-crates');
   }
 
   breakCrate(crate: Crate, force = false): void {
@@ -11555,7 +11472,6 @@ export class Level {
     if (crate.pending || !force && (crate.metalBounce || crate.metal)) return;
     if (!crate.alive) return;
     crate.alive = false;
-    if(this.skateRace)this.onRaceCrateBreak?.(crate,this.raceActorId);
     this.cartonStacksDirty = true;
     if (crate.carton) {
       crate.carton.pressTarget = 0;
@@ -11568,9 +11484,9 @@ export class Level {
       this.shatterCrateArt(crate.art, crate.mesh, crate.box);
     } else this.pops.push({ obj: crate.mesh, t: 0.12 + (crate.carton ? CONST.fixedStep : 0) });
     if(force&&(crate.metal||crate.metalBounce||crate.bang||crate.nitroBang)){
-      this.playCrateSound(crate,'crunch',.9,.65);const p=crate.mesh.position;
+      sfx.play('crunch',.9,.65);const p=crate.mesh.position;
       puffs.burst('dustLandHeavy',p.x,p.y+.3,p.z,{surface:'metal',strength:1.4,count:8});
-    }else this.playCrateSound(crate,Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8);
+    }else sfx.play(Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8);
   }
 
   private shatterCrateArt(art: CrateArt, mesh: THREE.Mesh, box: THREE.Box3): void {
@@ -11653,13 +11569,13 @@ export class Level {
     this.setCrateFace(crate, this.metalPlainTexture(), 0.8);
     if (crate.nitroBang) {
       for (const c of this.crates) if (c.alive && c.nitro) this.detonate(c, true);
-      this.playCrateSound(crate,"crateBreak1", 0.6, 1.2);
+      sfx.play("crateBreak1", 0.6, 1.2);
       return;
     }
     this.activateOutlines(
       crate.groupIds && crate.groupIds.length > 0 ? crate.groupIds : null,
     );
-    this.playCrateSound(crate,"crateBreak1", 0.6, 1.4);
+    sfx.play("crateBreak1", 0.6, 1.4);
   }
 
   // Swap outline ghosts for the real crates. `filter` = group ids that count
@@ -11696,7 +11612,6 @@ export class Level {
       c.fuse = CONST.tntFuse;
       this.syncCrateArt(c); this.bounceCrateArt(c, .65);
       if (c.art) updateCrateArt(c.art, 0, this.time);
-      if(this.skateRace)c.raceOwner=this.raceActorId;
       if (c.explosiveBundle) updateExplosiveBundle(c.explosiveBundle, c.fuse, this.time);
     }
   }
@@ -11707,7 +11622,6 @@ export class Level {
   // anything it CHAINS detonates unsafe, so popping a stack up close is a risk.
   detonate(c: Crate, safe = false): void {
     if (!c.alive) return;
-    if(c.raceItem){this.breakCrate(c);return;}
     this.minefields?.triggerAt(c.mesh.position);
     this.crateRailsDirty = true;
     this.cartonStacksDirty = true;
@@ -11717,11 +11631,9 @@ export class Level {
     const center = c.mesh.position.clone();
     if (c.concealed) center.y = c.box.max.y; // throw the soil burst above the ground
     const radius = c.tnt ? TUNING.tntRadius : TUNING.nitroRadius;
-    const raceOwner=this.skateRace?(c.raceOwner??this.raceActorId):undefined;
-    const ex = { center, t: 0, radius, safe: this.skateRace ? false : safe, raceOwner };
-    if(this.skateRace)this.onRaceCrateBreak?.(c,raceOwner!);
+    const ex = { center, t: 0, radius, safe };
     this.explosions.push(ex);
-    this.playCrateSound(c,"tntBoom", 0.9);
+    sfx.play("tntBoom", 0.9);
     // The puff cloud carries the crate's temperament: TNT goes up fiery
     // yellow-into-red, nitro in the same bang gone radioactive green. Chained
     // crates each fire their own burst, so a stack reads as a rolling series.
@@ -11735,17 +11647,6 @@ export class Level {
     // same way it tallies blast debris (crateReward pays nothing for an
     // explosive, so this is a count and a score, not a prize).
     this.blastBroken.push(c);
-  }
-
-  /** Item boxes return for following riders; each rider tallies a box only once. */
-  reviveRaceCrate(c:Crate,position:THREE.Vector3):void {
-    if(!this.skateRace)return;
-    c.alive=true;c.fuse=undefined;c.raceOwner=undefined;c.fallVel=undefined;
-    c.mesh.position.copy(position);c.mesh.userData.baseY=position.y;c.mesh.scale.setScalar(1);c.mesh.visible=true;
-    const size=c.box.getSize(new THREE.Vector3());c.box.setFromCenterAndSize(position,size);
-    this.pops=this.pops.filter(p=>p.obj!==c.mesh);
-    this.syncCrateArt(c); if (c.art) { c.art.pulse = 0; updateCrateArt(c.art, 0, this.time); }
-    this.crateRailsDirty=this.cartonStacksDirty=true;
   }
 
   consumeBlastBroken(): Crate[] {
@@ -12031,7 +11932,6 @@ export class Level {
         c.mesh.visible = cpSnap.savedAlive[i] && (!c.concealed || EDITOR_BUILD);
         c.mesh.scale.setScalar(1);
         c.fuse = undefined;
-        c.raceOwner = undefined;
         c.hitsRemaining = c.multiHit
           ? (cpSnap.savedHitsRemaining?.[i] ?? 5)
           : undefined;
@@ -12048,7 +11948,6 @@ export class Level {
         c.mesh.visible = !c.concealed || EDITOR_BUILD;
         c.mesh.scale.setScalar(1);
         c.fuse = undefined;
-        c.raceOwner = undefined;
         c.hitsRemaining = c.multiHit ? 5 : undefined;
         this.restoreCrateHome(c);
         this.restoreTntFace(c);
@@ -17244,13 +17143,11 @@ export class Level {
   get rainDiagnostics(){return this.rainWeather?.diagnostics??null;}
   private nightworksPlume:NightworksPlume|undefined;
   private nightworksLighting:NightworksLighting|undefined;
-  private stadiumLighting:StadiumLighting|undefined;
   private motuBeach:MotuBeachPresentation|undefined;
   get motuBeachDiagnostics(){return this.motuBeach?.diagnostics??null;}
   setMotuHeat(runNumber:number):void {this.motuBeach?.setHeat(runNumber);}
   motuSkyTexture(source:THREE.Texture):THREE.Texture {return this.motuBeach?.skyTexture(source)??source;}
   applyMotuOceanLook():void {if(this.water)this.motuBeach?.applyOcean(this.water);}
-  get stadiumLightingDiagnostics(){return this.stadiumLighting?.diagnostics??null;}
   private nightworksBackdrop:NightworksBackdrop|undefined;
   /** Keep native colour/collision geometry while opted-in scenery fills shadows. */
   withLowDetailShadows(draw:()=>void,lights?:readonly THREE.Light[]):void {
@@ -17281,7 +17178,6 @@ export class Level {
     if(!clearInspectionView)this.tribalTrampolines?.view(camera,this.scene);
     this.nightworksPlume?.render(camera);
     this.nightworksLighting?.update(camera);
-    this.stadiumLighting?.update(camera);
     this.motuBeach?.view(camera);
     if(this.nightworksBackdrop)this.jungleAssets?.setCalderaBackdrop(this.nightworksBackdrop.texture,this.nightworksBackdrop.viewport);
     const far=(camera as THREE.PerspectiveCamera).far??400;
@@ -18384,10 +18280,8 @@ export class Level {
       | "nitrobang",
     opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean },
   ): void {
-    const ammo=this.skateRace&&(kind==='tnt'||kind==='nitro')?kind:undefined;
-    const concealed = !ammo && kind === "nitro" && opts?.concealed === true;
-    const raceItem=!!this.skateRace&&(kind==='mystery'||!!ammo);
-    const size = raceItem ? RACE_CRATE_SIZE : CRATE_SIZE;
+    const concealed = kind === "nitro" && opts?.concealed === true;
+    const size = CRATE_SIZE;
     // ARROW CRATES get a per-face material list: the arrow reads on the four
     // SIDES and the lid/floor stay blank. An arrow drawn on the top face is
     // pointing at the player who is already standing on it, and the one on the
@@ -18507,7 +18401,6 @@ export class Level {
     // Buried pressure hazards must never be repaired onto the surface or stacked.
     if (concealed) base = groundBase = deckY;
     // Item boxes hover clear of steep road faces and are collected on contact.
-    if(raceItem)base+=RACE_CRATE_HOVER;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
     if (art) {
       for (const material of Array.isArray(mat) ? mat : [mat]) material.visible = false;
@@ -18533,18 +18426,17 @@ export class Level {
       box,
       alive: true,
       empty: kind === "empty",
-      raceItem: ammo,
-      nitro: !ammo && kind === "nitro",
+      nitro: kind === "nitro",
       concealed: concealed || undefined,
       bouncy: kind === "bouncy",
       metalBounce: kind === "metalbounce",
       metal: kind === "metal",
-      tnt: !ammo && kind === "tnt",
+      tnt: kind === "tnt",
       mask: kind === "mask",
       life: kind === "life",
       multiHit: kind === "multihit",
       hitsRemaining: kind === "multihit" ? 5 : undefined,
-      mystery: kind === "mystery" || !!ammo,
+      mystery: kind === "mystery",
       bang: kind === "bang",
       nitroBang: kind === "nitrobang",
       groupIds: opts?.groupIds,
@@ -19662,7 +19554,6 @@ export class Level {
         !c.bouncy &&
         !c.metalBounce &&
         !c.metal &&
-        !(this.skateRace && c.mystery) && // race item boxes keep their boost pickup
         !c.tnt &&
         !c.mask &&
         !c.bang &&
@@ -19677,14 +19568,12 @@ export class Level {
         c.timeSecs = undefined;
         c.boost = undefined;
         if (!withTimeCrates && this.allBalanceCrates) {
-          // levels built around one long grind line (The Slipstream): EVERY
+          // levels built around one long grind line: EVERY
           // crate is a stacking perfect-balance window in combo mode
           c.boost = "balance";
           mat.map = this.boostTexture("balance");
-        } else if (i % 3 === (this.skateRace ? 0 : 2)) {
+        } else if (i % 3 === 2) {
           if (withTimeCrates) {
-            // Race trials start with one, including courses with few boxes.
-            // Ordinary trials retain their every-third-box pattern.
             c.timeSecs = secsPattern[Math.floor(i / 3) % secsPattern.length];
             mat.map = this.timeTexture(c.timeSecs);
           } else {
@@ -20567,7 +20456,6 @@ export class Level {
   // stomp it (bumping is a wall) to bank the checkpoint; its trigger matches
   // the box, so it can be dodged rather than being an unmissable gate.
   private checkpoint(deckY: number, z: number, x = 0, currentLayout = false): void {
-    if(this.skateRace){this.raceCheckpoints.push(new THREE.Vector3(x,deckY+.1,z));return;}
     const size = CRATE_SIZE; // same footprint as every other crate now
     const gy = this.floorY(x, z, deckY);
     const mesh = new THREE.Mesh(
@@ -20999,11 +20887,6 @@ export class Level {
     return b.heights[i] * (1 - f) + b.heights[i + 1] * f;
   }
 
-  private buildSlipstream(): void {
-    // ID-only construction must use the same three-act data as the registry.
-    this.buildCustom(migrateCustomLevel(JSON.parse(JSON.stringify(levelSources().SLIPSTREAM_LEVEL)) as CustomLevelData));
-  }
-
   private placeStartWarpPad():void {
     if(!this.gateSpec||this.startWarpPosition||this.builtFromData?.startWarpPad===false)return;
     this.root.updateMatrixWorld(true);
@@ -21032,12 +20915,6 @@ export class Level {
       new THREE.Vector3(cx, deckY + 15, z),
       new THREE.Vector3(hx * 2, 30, hz * 2),
     );
-    if(this.skateRace){
-      const line=createRaceFinish(this.skateRace.finishWidth);
-      line.position.set(cx,deckY,z);line.rotation.y=yawR;this.root.add(line);
-      this.finishBox.setFromCenterAndSize(new THREE.Vector3(cx,deckY+4,z),new THREE.Vector3(this.skateRace.finishWidth,8,3));
-      this.finishGlow.copy(this.finishBox);return;
-    }
     if (this.isBossLevel) {
       // Encounter bosses finish on defeat. Legacy boss-labelled courses keep
       // an invisible end boundary, with no warp artwork or pad collision.

@@ -52,15 +52,11 @@
     ],
     "skipped": [
       {"id":"jungle-cup","title":"Motu Beach Invitational","island":"island-1","islandName":"Motu Motu","group":"campaign","boss":true,"reason":"skate competition (judged trick runs, no platforming route)"},
-      {"id":"slipstream-race","title":"Slipstream","island":"island-3","islandName":"Spooky Shores","group":"campaign","boss":true,"reason":"skate race"},
       {"id":"waterpark-cup","title":"Deadwater Cup","island":"island-3","islandName":"Spooky Shores","group":"campaign","boss":true,"reason":"skate competition (judged trick runs, no platforming route)"},
-      {"id":"country-club","title":"Country Club Circuit","island":"island-4","islandName":"Maynard Quay","group":"campaign","boss":false,"reason":"skate race"},
       {"id":"planned-maynard-course-5","title":"Unnamed Course 5","island":"island-4","islandName":"Maynard Quay","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"planned-maynard-boss","title":"Maynard Quay Boss","island":"island-4","islandName":"Maynard Quay","group":"campaign","boss":true,"reason":"placeholder slot: no level authored yet"},
       {"id":"warehouse","title":"Factory Fuss","island":"island-5","islandName":"Quagmire Caverns","group":"campaign","boss":false,"reason":"free-skate park (skatepark: true)"},
-      {"id":"spaghetti-rails","title":"Spaghetti Rails","island":"island-5","islandName":"Quagmire Caverns","group":"campaign","boss":true,"reason":"skate race"},
       {"id":"planned-quagmire-boss","title":"Monster Final Boss","island":"island-5","islandName":"Quagmire Caverns","group":"campaign","boss":true,"reason":"placeholder slot: no level authored yet"},
-      {"id":"coconut-cart-rally","title":"Coconut Cart Rally","island":"hidden-shores","islandName":"Secret Island","group":"campaign","boss":false,"reason":"cart race"},
       {"id":"planned-secret-7","title":"All Clear Gems","island":"hidden-shores","islandName":"Secret Island","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"planned-secret-8","title":"All Gems & Medals","island":"hidden-shores","islandName":"Secret Island","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"bonus rooms","title":"26 bonus stages","group":"bonus","reason":"separate bonus-room levels reached from bonus platforms, not CAMPAIGN_LEVELS entries; measure with --levels bonus-level,bonus-easy,..."}

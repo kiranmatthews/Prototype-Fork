@@ -6,7 +6,7 @@ import path from 'node:path';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const source=process.argv[2]??'tools/rally-sponsors/sources';
 const out=process.argv[3]??'public/rally';
-const names=['pisupo-petes','crusty-creme','trashed','milk','uga-beach','fleshy-freds','bones','coconut-cart-rally'];
+const names=['pisupo-petes','crusty-creme','trashed','milk','uga-beach','fleshy-freds','bones'];
 const inputs=[];
 for(const name of names){
  const bytes=await readFile(path.join(source,name+'.png'));
@@ -16,7 +16,8 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
  const page=await browser.newPage();
  const result=await page.evaluate(async inputs=>{
-  const width=1024,rowHeight=256,height=rowHeight*inputs.length;
+  // Keep the historic eighth row blank. Motu Beach stores the existing UVs.
+  const width=1024,rowHeight=256,rows=8,height=rowHeight*rows;
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const c=canvas.getContext('2d'),entries=[];
   for(const [i,input]of inputs.entries()){
@@ -28,7 +29,7 @@ try{
    c.drawImage(image,x,y,w,h);
    entries.push({name:input.name,sha256:input.sha256,sourceSize:[image.width,image.height],aspect:image.width/image.height,uv:[x/width,1-(y+h)/height,(x+w)/width,1-y/height]});
   }
-  return {width,height,rows:inputs.length,webp:canvas.toDataURL('image/webp',.94),png:canvas.toDataURL('image/png'),entries};
+  return {width,height,rows,webp:canvas.toDataURL('image/webp',.94),png:canvas.toDataURL('image/png'),entries};
  },inputs);
  const bytes=Buffer.from(result.webp.split(',')[1],'base64');
  await mkdir(out,{recursive:true});await writeFile(path.join(out,'sponsors-v3.webp'),bytes);

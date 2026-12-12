@@ -6,9 +6,6 @@ export type SoundEvent = { request: string; sound: string | null; channel: strin
 export const FILES: Record<string, string> = {
   ...TRASHCAN_FILES,
   bridgeStepLeft:'rope-bridge/step-left.wav',bridgeStepRight:'rope-bridge/step-right.wav',bridgeLand:'rope-bridge/land.wav',
-  kartLanding:'karts/landing-crunch-v1.wav',kartEngine:'karts/engine-rattle-v2.wav', kartSkid:'karts/skid.m4a', kartCrash:'karts/crash.wav',
-  kartExplosion:'karts/explosion.m4a', kartFire:'karts/fire-crackle-v2.wav',
-  kartThrusterStart:'karts/thruster-start.wav', kartThrusterLoop:'karts/thruster-loop.wav', kartThrusterEnd:'karts/thruster-end.wav',
   ollie: 'ollie.wav',
   railLand: 'rail-land.wav',
   grindLoop: 'grinding-loop.wav',

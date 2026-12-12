@@ -7,7 +7,7 @@ Use this guide when placing or reviewing a level crystal. In a campaign platform
 - Author one `crystal` on or around the level's signature feature. Use a line the player already knows at a different height or from a different approach. A crystal at the end of a rooftop climb can sit directly on the roof. A crystal just beyond a rail end can reward the pop. Both are finished placements.
 - Give the route one main idea, such as gaining height, balancing, committing to a drop or opening a path. A single well-authored way up is enough. Add a second approach, expert shortcut or recovery line when it makes this particular landmark more interesting to ride.
 - Keep the crystal clear of routine traffic to the gate. Make the optional navigation pay off even when the player can stand still to collect the reward at the end. In eligible campaign courses the engine can supply a fallback near the gate. Place the crystal explicitly for a finished course.
-- Follow the course's reward rules. Boss encounters, competitions and Secret Island courses suppress level crystals. Skate races receive no automatic crystal. A custom course can place one explicitly where its mode allows it.
+- Follow the course's reward rules. Boss encounters, competitions and Secret Island courses suppress level crystals. A custom course can place one explicitly where its mode allows it.
 
 ## Show the route
 

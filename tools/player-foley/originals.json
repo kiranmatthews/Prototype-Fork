@@ -193,46 +193,6 @@
       "id": "grindLoop",
       "sha256": "834e3555102b7ece5185334dfe816f86ab9341b4f15c856dbd5407e60f5c42fe"
     },
-    "karts/CREDITS.md": {
-      "id": null,
-      "sha256": "f36e281d18c375c2c71bce4ccb2f6ad2f643d836c0cd35df2bb1c28257839179"
-    },
-    "karts/crash.wav": {
-      "id": "kartCrash",
-      "sha256": "c6fab8320d3084e0f95b9e1016a956049c084ce05d5552df6fbb8d3d6539e8ab"
-    },
-    "karts/engine-rattle-v2.wav": {
-      "id": "kartEngine",
-      "sha256": "5615cdad5b35d416801477104ca6c30044763a25c54691ac2807c3025ce0548d"
-    },
-    "karts/explosion.m4a": {
-      "id": "kartExplosion",
-      "sha256": "f7c89331c28aa6bd99409abcfa4c6304dcc95c87c959479f30232e86befcb4c7"
-    },
-    "karts/fire-crackle-v2.wav": {
-      "id": "kartFire",
-      "sha256": "2b5832d8e6befe65d22ed58d104266ede3491d7d47c435a32a46a8e55106cf19"
-    },
-    "karts/landing-crunch-v1.wav": {
-      "id": "kartLanding",
-      "sha256": "99d374666770fee00fca6e3abc07f566cd1e5ce0fb1557e6fc98697d9398f12f"
-    },
-    "karts/skid.m4a": {
-      "id": "kartSkid",
-      "sha256": "eebfce09c8a6f17066cb84043a2597d875b38f52462dff3dde93c73d05665914"
-    },
-    "karts/thruster-end.wav": {
-      "id": "kartThrusterEnd",
-      "sha256": "dbc238d6cec692f7a4183e8ee163b76aa7768f21b6598d7ae3c7acc6533124ff"
-    },
-    "karts/thruster-loop.wav": {
-      "id": "kartThrusterLoop",
-      "sha256": "87fcfed9eecc7ed5b9f4f3c3030c01640f80ffd269f546936876d5c5f1456680"
-    },
-    "karts/thruster-start.wav": {
-      "id": "kartThrusterStart",
-      "sha256": "7e04656cc896ae1466d38fd4c9d3a8ec11ab6ac6f05f4a0ae38a568c0e390fe4"
-    },
     "ledge-grab.wav": {
       "id": "ledgeGrab",
       "sha256": "9f832a57c8af847109acd13200f83ce7619caed4943038d3152ce94ed7c93d9b"

@@ -4,8 +4,6 @@ import type { CustomLevelData } from './level';
 export const LEGACY_CRATE_SIZE = .96;
 export const CRATE_SCALE = 1.2;
 export const CRATE_SIZE = LEGACY_CRATE_SIZE * CRATE_SCALE;
-export const RACE_CRATE_SIZE = CRATE_SIZE * 2;
-export const RACE_CRATE_HOVER = .9;
 
 export interface CratePlacement {
   p: [number, number, number]; // bottom centre, before enlargement
@@ -76,8 +74,7 @@ export function migrateCrateLayout(data: CustomLevelData): void {
   const components = data.components.filter(c => ['crate', 'metal', 'outline', 'checkpoint'].includes(c.t));
   const positions = enlargedCrateLayout(components.map(c => ({
     p: c.p,
-    size: data.skateRace && c.t === 'crate' && ['mystery', 'tnt', 'nitro'].includes(c.kind ?? '')
-      ? LEGACY_CRATE_SIZE * 2 : LEGACY_CRATE_SIZE,
+    size: LEGACY_CRATE_SIZE,
     concealed: c.kind === 'nitro' && c.invisible,
   })));
   components.forEach((c, i) => { c.p = positions[i]; });

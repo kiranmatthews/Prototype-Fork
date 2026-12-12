@@ -1897,7 +1897,7 @@ XVIII.1–XVIII.3 cover crates; XVIII.4–XVIII.6 cover ground, gaps, hazards an
 
 From the [current-game audit](crate-bible/CURRENT_GAME_AUDIT.md): 27 campaign courses (57.6 km of
 route between spawn and gate) and the three puzzle-trilogy levels, built through the real `Level`.
-Bonus rooms, races and free-skate parks were not audited.
+Bonus rooms and free-skate parks were outside the audit.
 
 ### XVIII.1 The numbers side by side
 

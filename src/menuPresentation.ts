@@ -1,7 +1,4 @@
 import { label as localize } from './i18n';
-import { createRaceItemModel } from './race/items';
-import { RACE_ITEMS, type RaceItem } from './race/types';
-import { raceItemPicture } from './race/itemPictures';
 import * as THREE from 'three';
 import { Level, COMBO_GEM_TINT } from './level';
 import { createJungleCupTrophy } from './competition/trophy';
@@ -13,7 +10,7 @@ import type { InputAction } from './inputBindings';
 import { presentationCssViewport } from './presentationCssViewport';
 import { COLOURED_GEMS, isColouredGemColour, type ColouredGemColour } from './colouredGems';
 
-export type MenuReward = 'crystal' | 'gem' | 'combo' | 'medal' | 'cup' | ColouredGemColour | RaceItem;
+export type MenuReward = 'crystal' | 'gem' | 'combo' | 'medal' | 'cup' | ColouredGemColour;
 let socketId = 0;
 export function rewardSlot(kind: MenuReward, earned: boolean, medal?: TimeMedal | null): HTMLElement {
   const slot = document.createElement('span');
@@ -22,10 +19,6 @@ export function rewardSlot(kind: MenuReward, earned: boolean, medal?: TimeMedal 
   slot.setAttribute('role', 'img');
   const label = isColouredGemColour(kind) ? `${COLOURED_GEMS[kind].label} gem` : kind === 'medal' ? medal ?? kind : kind;
   slot.setAttribute('aria-label', `${label}${earned ? ' earned' : ' empty socket'}`);
-  if(earned&&Object.prototype.hasOwnProperty.call(RACE_ITEMS,kind)){
-    const image=document.createElement('img');image.src=raceItemPicture(kind as RaceItem);image.alt='';image.setAttribute('aria-hidden','true');image.style.cssText='width:100%;height:100%;object-fit:contain';
-    slot.setAttribute('aria-label',RACE_ITEMS[kind as RaceItem].name);slot.append(image);
-  }
   if (!earned) {
     // Semantic fallback only: the cached pre-CRT painter uses the same silhouette.
     const paths:Record<string,string> = {
@@ -67,7 +60,6 @@ export class MenuRewardsPresentation {
     for (const item of this.pool) item.root.visible = false;
     const used = new Set<object>();
     for (const host of hosts) {
-      if(host.querySelector('img'))continue;
       const rect = host.getBoundingClientRect(); if (rect.width < 1 || rect.height < 1) continue;
       // A bounded scrolling ledger must not leak rewards into its fixed header/footer.
       const clip = host.closest<HTMLElement>('.game-scroll-segment')?.getBoundingClientRect();
@@ -75,19 +67,19 @@ export class MenuRewardsPresentation {
       const kind = host.dataset.reward!;
       let item = this.pool.find(value => value.kind === kind && !used.has(value));
       if (!item) {
-        const model = isColouredGemColour(kind) ? Level.colouredGemMesh(1, kind) : Object.prototype.hasOwnProperty.call(RACE_ITEMS,kind) ? createRaceItemModel(kind) : kind === 'crystal' ? Level.crystalMesh() : kind === 'gem' ? Level.gemMesh() : kind === 'combo' ? Level.gemMesh(1, COMBO_GEM_TINT) : kind === 'cup' ? createJungleCupTrophy() : Level.timeRelicMesh();
+        const model = isColouredGemColour(kind) ? Level.colouredGemMesh(1, kind) : kind === 'crystal' ? Level.crystalMesh() : kind === 'gem' ? Level.gemMesh() : kind === 'combo' ? Level.gemMesh(1, COMBO_GEM_TINT) : kind === 'cup' ? createJungleCupTrophy() : Level.timeRelicMesh();
         const sprites: THREE.Object3D[] = []; model.traverse(obj => { if ((obj as THREE.Sprite).isSprite) sprites.push(obj); });
         for (const sprite of sprites) sprite.removeFromParent();
         const bounds = new THREE.Box3().setFromObject(model), extent = bounds.getSize(new THREE.Vector3());
         model.position.sub(bounds.getCenter(new THREE.Vector3()));
         const root = new THREE.Group(); root.add(model); this.scene.add(root);
-        item = {kind,root,model,unit:1 / (Object.prototype.hasOwnProperty.call(RACE_ITEMS,kind)?Math.max(extent.x,extent.y,extent.z):Math.max(extent.y, Math.hypot(extent.x,extent.z)))}; this.pool.push(item);
+        item = {kind,root,model,unit:1 / Math.max(extent.y, Math.hypot(extent.x,extent.z))}; this.pool.push(item);
       }
       used.add(item); item.root.visible = true;
       if (kind === 'medal') setTimeMedalTier(item.model, (host.dataset.medal as TimeMedal) || 'gold');
       item.root.position.set(rect.x - display.left + rect.width/2 - display.width/2, display.height/2 - (rect.y - display.top) - rect.height/2, 0);
       item.root.scale.setScalar(Math.min(rect.width,rect.height) * .82 * item.unit);
-      item.root.rotation.set(kind === 'shock-shell' ? .08 : Object.prototype.hasOwnProperty.call(RACE_ITEMS,kind) ? .55 : .13, kind === 'shock-shell' ? .2 : matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : performance.now() * .0007, 0);
+      item.root.rotation.set(.13, matchMedia('(prefers-reduced-motion: reduce)').matches ? .35 : performance.now() * .0007, 0);
     }
     if (!used.size) return;
     this.camera.left = -display.width/2; this.camera.right = display.width/2;

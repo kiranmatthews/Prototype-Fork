@@ -572,15 +572,9 @@ export const NATIVE_GEOMETRY_FILES=[
  "warehouse/warehouse-token.glb",
  "waterslide/broken-flume.glb",
  "waterslide/entrance-arch.glb",
- "waterslide/float-pile.glb",
  "waterslide/flume-support.glb",
- "waterslide/island-headland.glb",
  "waterslide/lifeguard-tower.glb",
  "waterslide/planted-cliff.glb",
- "waterslide/pump-station.glb",
- "waterslide/safety-barrier.glb",
- "waterslide/ticket-booth.glb",
- "waterslide/tropical-grove.glb"
 ];
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function parseNativeGlb(bytes){

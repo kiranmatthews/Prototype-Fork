@@ -12,7 +12,7 @@ console.warn=(...a)=>{if(!/GLB|failed/i.test(String(a[0])))warn(...a);};
 console.error=(...a)=>{if(!/GLB|failed/i.test(String(a[0])))error(...a);};
 try{
  const {Level,BUILTIN_LEVELS}=await server.ssrLoadModule('/src/level.ts');
- const {CampaignStore,CAMPAIGN_MAP_EDGES}=await server.ssrLoadModule('/src/campaign.ts');
+ const {CampaignStore,CAMPAIGN_MAP_ROUTES}=await server.ssrLoadModule('/src/campaign.ts');
  const {WorldMapController}=await server.ssrLoadModule('/src/worldMapController.ts');
  const store=new CampaignStore();store.startEphemeral();
  for(const id of ['treehouse-trail','beachfront','jungle','rumblewater-run','coastal-street-run'])store.commitClear(id,{});
@@ -24,7 +24,7 @@ try{
  const neutral={moveX:0,moveY:0,mapDirectionX:0,mapDirectionY:0},directions={up:[0,1],down:[0,-1],left:[-1,0],right:[1,0]};
  const settle=()=>{let frames=0;while(controller.moving&&frames++<2400)controller.step(1/60,neutral);assert.equal(controller.moving,false);return frames;};
  const visit=key=>{
-  const from=controller.selectedKey,edge=CAMPAIGN_MAP_EDGES.find(e=>e.from===from&&e.to===key);assert.ok(edge);
+  const from=controller.selectedKey,edge=CAMPAIGN_MAP_ROUTES.find(e=>e.from===from&&e.to===key);assert.ok(edge);
   // The current island-facing camera assigns live screen directions. Static
   // graph fromDirection values predate that view and are not keyboard inputs.
   let direction;

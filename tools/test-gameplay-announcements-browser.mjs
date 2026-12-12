@@ -190,17 +190,6 @@ try {
     assert.deepEqual(returned,{banked:4567,combo:0,notice:null,display:'none'});
     report.returns.push({debug,...returned});
   }
-  assert.ok(await page.evaluate(()=>window.__game.switchLevel('slipstream-race')));
-  await page.waitForFunction(()=>window.__game?.getSkateRace()?.phase==='grid'&&!window.__game.gameFlow.blocksGameplay);
-  await page.locator('[data-race-action="race"]').click();
-  const countdown=page.locator('[aria-label="Race countdown"]');
-  await countdown.waitFor();
-  assert.ok(await countdown.evaluate(node=>{
-    const bounds=node.getBoundingClientRect();
-    return node.closest('.is-running')&&bounds.right<innerWidth/2&&bounds.bottom<innerHeight/2;
-  }),'Race countdown occupies the corner clock HUD');
-  await page.waitForFunction(()=>document.querySelector('.comp-run-hud [data-race-go]')?.hidden===false);
-  await page.waitForFunction(()=>document.querySelector('.comp-run-hud [data-race-go]')?.hidden===true);
   assert.deepEqual(report.errors,[]);
   console.log(`PASS ${full?'full/native':'lite'}: explicit debug plates, silent Cup returns with debug on and off, corner starts, legacy loop import/editor, zero-loop finish/results`);
 } finally {

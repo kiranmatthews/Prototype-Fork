@@ -67,4 +67,4 @@ Localize only production-bound game UI. Debug menus, editors, labs, tuners, brow
 
 For new Boneman lettering, give each character and regional form its own full-resolution ImageGen drawing. Use the original 1,254-pixel masters for the bevels and gradients. Paint each colour and lighting state from that individual glyph. Preserve the native stroke structure when adding Boneman’s pointed terminals and curved edges to kana and Han characters.
 
-Reserve centre-screen and full-screen announcement plates for explicit debug actions such as checkpoint skips while debug controls are visible. Keep ordinary gameplay feedback in the HUD or world, including competition returns and race starts. Keep exits independent of loop completion and discard legacy loop-lock flags during level import.
+Reserve centre-screen and full-screen announcement plates for explicit debug actions such as checkpoint skips while debug controls are visible. Keep ordinary gameplay feedback in the HUD or world, including competition returns. Keep exits independent of loop completion and discard legacy loop-lock flags during level import.

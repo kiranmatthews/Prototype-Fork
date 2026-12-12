@@ -61,7 +61,7 @@ panel.querySelector<HTMLSelectElement>('[aria-label="Resolution"]')!.onchange=e=
 g.renderQualitySettings.setRegularResolution(720);
 g.launchReview.beforeStep=()=>{
   if(!running)return;frames++;
-  const p=g.player,dx=target.x-p.pos.x,dz=target.z-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.raceInputBasis(g.getLevel());
+  const p=g.player,dx=target.x-p.pos.x,dz=target.z-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.inputBasis(g.getLevel());
   g.input.moveX=(-dx*cf.z+dz*cf.x)/d*.85;g.input.moveY=(dx*cf.x+dz*cf.z)/d*.85;
   if(p.state==='dead'||frames>=360){
     result={trial,frames,state:p.state,pos:p.pos.toArray(),distance:d,lastContact:g.getLevel().desertContacts?.lastSurface?.mesh.userData.jungleAsset??null,valleyDrop:inDesertValleyDrop(p.pos)};

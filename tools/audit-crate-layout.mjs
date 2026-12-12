@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { withSkateRuntime } from './jungle-cup-harness.mjs';
@@ -6,17 +7,17 @@ const destination=process.argv[2]??'/private/tmp/crate-layout.json';
 const result=[];
 const baseline=process.env.CRATE_BASELINE?JSON.parse(await readFile(process.env.CRATE_BASELINE,'utf8')):[];
 await withSkateRuntime(async({server,THREE,Level})=>{
-  const {CRATE_SIZE,RACE_CRATE_SIZE}=await server.ssrLoadModule("/src/crateDimensions.ts");
+  const {CRATE_SIZE}=await server.ssrLoadModule("/src/crateDimensions.ts");
   const {BUILTIN_LEVELS}=await server.ssrLoadModule('/src/level.ts');
   const published=JSON.parse(await readFile(new URL('../public/levels.json',import.meta.url),'utf8')).levels;
-  const entries=[...BUILTIN_LEVELS.map(entry=>({entry,source:'builtin'})),...published.map(entry=>({entry,source:'published'}))];
+  const entries=[...BUILTIN_LEVELS.map(entry=>({entry,source:'builtin'})),...published.filter(supportedPackEntry).map(entry=>({entry,source:'published'}))];
   for(const {entry,source} of entries){
     if(process.env.CRATE_LEVELS&&!process.env.CRATE_LEVELS.split(",").includes(entry.id))continue;
     const level=new Level(new THREE.Scene(),entry);
     try{
       level.root.updateMatrixWorld(true);
       const boxes=[...level.crates.map(c=>({c,kind:'crate',box:c.box,mesh:c.mesh})),...level.checkpoints.map(c=>({c,kind:'checkpoint',box:c.box,mesh:c.mesh}))];
-      const row={id:entry.id,source,crates:boxes.map(({c,kind,box,mesh})=>({kind,p:mesh.position.toArray(),min:box.min.toArray(),max:box.max.toArray(),ground:mesh.userData.groundBaseY,concealed:!!c.concealed,pending:!!c.pending,metal:!!c.metal,bouncy:!!c.bouncy||!!c.metalBounce,race:!!level.skateRace&&!!c.mystery,idx:mesh.userData.editorIdx})),overlaps:[],walls:[]};
+      const row={id:entry.id,source,crates:boxes.map(({c,kind,box,mesh})=>({kind,p:mesh.position.toArray(),min:box.min.toArray(),max:box.max.toArray(),ground:mesh.userData.groundBaseY,concealed:!!c.concealed,pending:!!c.pending,metal:!!c.metal,bouncy:!!c.bouncy||!!c.metalBounce,idx:mesh.userData.editorIdx})),overlaps:[],walls:[]};
       for(let i=0;i<boxes.length;i++){
         const a=boxes[i].box;
         for(let j=i+1;j<boxes.length;j++){
@@ -37,25 +38,23 @@ await withSkateRuntime(async({server,THREE,Level})=>{
       };
       if(before)for(let i=0;i<boxes.length;i++){
         const old=before.crates[i],c=row.crates[i];
-        if(!old||old.concealed||old.race||old.pending)continue;
+        if(!old||old.concealed||old.pending)continue;
         if(groundAt(old.p,old.min[1])!==null&&groundAt(c.p,c.min[1])===null&&
           !row.crates.some((b,j)=>j!==i&&Math.abs(b.max[1]-c.min[1])<.03&&Math.abs(b.p[0]-c.p[0])<.72&&Math.abs(b.p[2]-c.p[2])<.72))
           row.supportLoss.push({i,before:old.p,after:c.p,base:c.min[1],idx:c.idx});
       }
       if(before&&before.crates.length===row.crates.length)for(let i=0;i<before.crates.length;i++)for(let j=0;j<before.crates.length;j++){
         const a=before.crates[i],b=before.crates[j],na=row.crates[i],nb=row.crates[j];
-        if(i===j||a.concealed||b.concealed||a.race||b.race)continue;
+        if(i===j||a.concealed||b.concealed)continue;
         if(Math.abs(a.max[1]-b.min[1])<.02&&Math.abs(a.p[0]-b.p[0])<.6&&Math.abs(a.p[2]-b.p[2])<.6&&
           (Math.abs(na.max[1]-nb.min[1])>.025||Math.abs(na.p[0]-nb.p[0])>.73||Math.abs(na.p[2]-nb.p[2])>.73))
           row.stackLoss.push({i,j,oldGap:b.min[1]-a.max[1],newGap:nb.min[1]-na.max[1]});
       }
       const label=`${source}/${entry.id}`;
       for(const c of row.crates)for(let axis=0;axis<3;axis++)
-        assert.ok(Math.abs(c.max[axis]-c.min[axis]-(c.race?RACE_CRATE_SIZE:CRATE_SIZE))<1e-6,`${label}: incorrect crate dimensions`);
+        assert.ok(Math.abs(c.max[axis]-c.min[axis]-CRATE_SIZE)<1e-6,`${label}: incorrect crate dimensions`);
       assert.deepEqual(row.overlaps,[],`${label}: overlapping boxes`);
-      // Race item pickups are non-solid and may sit in authored scenery;
-      // all physical crate and checkpoint bodies must clear world walls.
-      assert.deepEqual(row.walls.filter(w=>!row.crates[w.i].race),[],`${label}: crate intersects a wall`);
+      assert.deepEqual(row.walls,[],`${label}: crate intersects a wall`);
       assert.deepEqual(row.supportLoss,[],`${label}: lost ground support`);
       assert.deepEqual(row.stackLoss,[],`${label}: changed stack support`);
       if(before){

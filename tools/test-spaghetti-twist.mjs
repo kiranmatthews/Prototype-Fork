@@ -13,9 +13,9 @@ await withBlockworksRuntime(async r=>{
  const {SPAGHETTI_RAILS_PLATFORMING_LEVEL:P1}=await server.ssrLoadModule('/src/levels/spaghetti-platformer-p1.ts');
  const report={scope:'Native P1 restoration, isometry/render continuity, repeated physical falls, landing, checkpoint and crystal/finish fixtures. Not a complete manual playthrough.'};
  const geometry=P1.components.filter(c=>['rail','platform','ramp','gate','pit'].includes(c.t));
- assert.equal(createHash('sha256').update(JSON.stringify(geometry)).digest('hex'),'1a135128a3c2418d4c51cd8d035e8fb87f90a5cd48a6fc904339d6ba4c031fa8');
+ assert.equal(createHash('sha256').update(JSON.stringify(geometry)).digest('hex'),'08808171042adccbab886a19833530827cfb79f5a4c3acbfff8b2413e1ff88df');
  assert.deepEqual(r.source.components,P1.components.filter(c=>c.t!=='pit'),'Every P1 component except the fatal abyss is retained');
- assert.equal(l.skateRace,null);assert.equal(l.railChoices.paths.length,18);assert.equal(l.railChoices.planar,false);
+ assert.equal(l.railChoices.paths.length,18);assert.equal(l.railChoices.planar,false);
  assert.equal(l.checkpoints.length,41);assert.ok(validVerticalLoop(loop));
  for(const twist of [null,[],{degrees:NaN,center:[0,0]},{degrees:5,center:[0]},{degrees:90,center:[0,0]},{degrees:5,center:[0,0],extra:1}])assert.ok(!validVerticalLoop({...loop,twist}));
  const vector=new THREE.Vector3(147,17,-318);

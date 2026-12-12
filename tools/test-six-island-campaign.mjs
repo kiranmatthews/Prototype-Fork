@@ -10,15 +10,15 @@ assert.deepEqual(islands.map(i=>[i.name,i.levelKeys.length]),[['Motu Motu',6],['
 const expected=[
  ['treehouse-trail','Treehouse Trail'],['beachfront','Banana Bay'],['rumblewater-run','Ripcord River'],['jungle','Jungle Ruins'],['coastal-street-run','Beach Street'],['jungle-cup','Motu Beach Invitational'],
  ['custard-creek','Sunset Safari'],['tribal-run','Tribal Run'],['waterfall-climb','Waterfall Climb'],['test','Uga Ambush'],['drowned-crown','The Merchant Wreck'],['crab-chief','High Chief Uga Ha ku'],
- ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['ghost-train','Ghost Train'],['hollowwake-descent','Tunnelbore Tracks'],['slipstream-race','Slipstream'],['waterpark-cup','Deadwater Cup'],
- ['carlisle-coast','Carlisle Coast'],['country-club','Country Club Circuit'],['rooftop-relay','Hogsworth Harbour'],['mayfield-mall','Mayfield Mall'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['warehouse','Factory Fuss'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],['spaghetti-rails','Spaghetti Rails'],
- ['sky','Sky Bridge'],['jungle-terraces','Temple of Embers'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],['coconut-cart-rally','Coconut Cart Rally'],
+ ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['ghost-train','Ghost Train'],['hollowwake-descent','Tunnelbore Tracks'],['waterpark-cup','Deadwater Cup'],
+ ['carlisle-coast','Carlisle Coast'],['rooftop-relay','Hogsworth Harbour'],['mayfield-mall','Mayfield Mall'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['warehouse','Factory Fuss'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],
+ ['sky','Sky Bridge'],['jungle-terraces','Temple of Embers'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],
 ];
 assert.deepEqual(levels.filter(d=>!d.placeholder).map(d=>[d.levelId,d.name]),expected);
-assert.equal(levels.length,39);assert.equal(levels.filter(d=>d.placeholder).length,3);
+assert.equal(levels.length,39);assert.equal(levels.filter(d=>d.placeholder).length,7);
 assert.equal(new Set(levels.map(d=>d.levelId)).size,39);assert.equal(new Set(levels.map(d=>d.progressKey)).size,39);
 assert.deepEqual(c.validateCampaignMapGraph(),[]);assert.equal(c.CAMPAIGN_MAP_EDGES.length,38);
-assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','slipstream','waterpark-cup','quagmire-race','quagmire-boss']);
+assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','waterpark-cup','quagmire-boss']);
 // IDs in old point arrays are reserved even when the course is no longer assigned.
 for(const [key,index] of [['jungle',0],['test-course',1],['sky-bridge',2],['island-hopper',7],['codex-switchback',9],['treehouse-trail',12],['crab-chief',23],['ghost-train',24],['rumblewater-run',27]])assert.equal(c.campaignMapPointIndex(key),index);
 // Untouched older editor captures adopt new positions; authored custom points survive.
@@ -131,18 +131,13 @@ assert.equal(oldUgaSave.levelProgress('tribal-run').cleared,false,'migration inv
 assert.equal(oldUgaSave.levelProgress('waterfall-climb').cleared,false,'migration invented a Waterfall Climb clear');
 assert.equal(oldUgaSave.levelProgress('test').timeMedal,'silver');memory.set('solProtoCampaignSavesV1',savedSlots);
 assert.deepEqual(reload.active.levels['sky-bridge'],{cleared:true,crystal:false,boxGem:true,comboGem:true,timeRelic:true,timeMedal:'gold',bestTime:42,trialTimes:[42]},'Secret Island migration should retain gems and medals');
-assert.equal(reload.totals().maxLevels,36);assert.equal(reload.runModesUnlocked('warehouse'),false);
+assert.equal(reload.totals().maxLevels,32);assert.equal(reload.runModesUnlocked('warehouse'),false);
 assert.deepEqual(reload.levelProgress('sky'),reload.active.levels['sky-bridge'],'reassigned Sky Bridge lost its older rewards');
 assert.equal(reload.levelPlayable('sky'),false,'old completion bypassed the secret-island boss gate');
 for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-2','jungle-terraces','gems-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4','rolling-bones','gems-15'],['secret-5','skystream','medals-20']]){
  assert.equal(byKey(key).levelId,id);assert.equal(byKey(key).secretRequirement,requirement);assert.equal(!!byKey(key).placeholder,false);
 }
-assert.equal(c.campaignLevelById('country-club').skateRace,true);assert.equal(reload.totals().maxCups,2);
-const race=new CampaignStore();race.startEphemeral();race.commitRaceResult('slipstream-race',{won:false,boxGem:false});
-assert.equal(race.levelPlayable('waterpark-cup'),false,'mere race finish counted as boss defeat');
-race.commitRaceResult('slipstream-race',{won:true,boxGem:true});assert.equal(race.levelPlayable('waterpark-cup'),true);assert.equal(race.levelProgress('slipstream-race').crystal,true);
-race.commitRaceResult('country-club',{won:true,boxGem:true});
-assert.equal(race.levelProgress('country-club').raceWon,true);assert.equal(race.levelProgress('country-club').crystal,true);
+assert.equal(reload.totals().maxCups,2);
 // Independently earned secret criteria; a medal tier upgrade counts once.
 const secret=new CampaignStore();secret.startEphemeral();const save=secret.active;
 const main=levels.filter(d=>d.islandId!=='hidden-shores'&&c.campaignHasTimeTrial(d));
@@ -150,9 +145,9 @@ for(const d of main.slice(0,4))save.levels[d.progressKey].timeMedal='gold';
 assert.equal(c.secretRequirementMet('secret-1',save),false);
 save.levels[main[4].progressKey].timeMedal='bronze';assert.equal(c.secretRequirementMet('secret-1',save),true);
 assert.equal(c.secretIslandUnlocked(save),false,'medals alone exposed secret island');
-for(const d of bosses)Object.assign(save.levels[d.progressKey],{cleared:true,cup:true,raceWon:true});
+for(const d of bosses)Object.assign(save.levels[d.progressKey],{cleared:true,cup:true});
 assert.equal(c.secretIslandUnlocked(save),true);
-for(const d of bosses){const progress=save.levels[d.progressKey],field=d.competition?'cup':d.skateRace?'raceWon':'cleared';progress[field]=false;assert.equal(c.secretIslandUnlocked(save),false,`${d.name} was omitted from all-bosses requirement`);progress[field]=true;}
+for(const d of bosses){const progress=save.levels[d.progressKey],field=d.competition?'cup':'cleared';progress[field]=false;assert.equal(c.secretIslandUnlocked(save),false,`${d.name} was omitted from all-bosses requirement`);progress[field]=true;}
 for(const d of main)save.levels[d.progressKey].timeMedal=undefined;
 for(const d of main.slice(0,5))save.levels[d.progressKey].boxGem=true;
 assert.equal(c.secretIslandUnlocked(save),true,'clear-gem-only opening wrongly depends on first medal slot');
@@ -165,8 +160,7 @@ for(const [key,field,n]of [['secret-3','timeMedal',10],['secret-4','boxGem',15],
 }
 for(const d of main)Object.assign(save.levels[d.progressKey],{boxGem:true,timeMedal:'bronze'});
 save.levels.warehouse.boxGem=true;
-assert.equal(c.secretRequirementMet('secret-6',save),true);
-for(let i=1;i<=6;i++)Object.assign(save.levels[`secret-${i}`],{boxGem:true,timeMedal:'silver'});
+for(let i=1;i<=5;i++)Object.assign(save.levels[`secret-${i}`],{boxGem:true,timeMedal:'silver'});
 assert.equal(c.secretRequirementMet('secret-7',save),true,'secret 7 requires its own unearned gem');
 assert.equal(c.secretRequirementMet('secret-8',save),false,'unearned yellow gem auto-unlocked finale');
 assert.equal(byKey('bryce-canyon').colouredGem,'yellow');
@@ -185,8 +179,8 @@ assert.equal(older.levelPlayable('ghost-train'),true);assert.equal(older.active.
 const inspection=new CampaignStore();inspection.startEphemeral({unlockAll:true});
 const shelfBefore=JSON.stringify(inspection.listSlots());
 for(const def of levels){
- assert.equal(inspection.levelUnlocked(def.progressKey),true);
- assert.equal(inspection.levelRevealed(def.progressKey),true);
+ assert.equal(inspection.levelUnlocked(def.progressKey),!def.inactive);
+ assert.equal(inspection.levelRevealed(def.progressKey),!def.inactive);
  assert.equal(inspection.levelPlayable(def.progressKey),!def.placeholder);
  assert.equal(inspection.levelProgress(def.levelId).cleared,false);
  assert.equal(inspection.levelProgress(def.levelId).boxGem,false);
@@ -222,14 +216,13 @@ console.log('PASS secret-course save migration preserves rewards, strongest meda
 const secretRewards=new CampaignStore();secretRewards.startEphemeral({unlockAll:true});
 for(const def of levels.filter(level=>level.islandId==='hidden-shores'&&!level.placeholder)){
  assert.equal(secretRewards.runModesUnlocked(def.levelId),false);
- if(def.skateRace)secretRewards.commitRaceResult(def.levelId,{won:true,boxGem:true});
- else secretRewards.commitClear(def.levelId,{crystal:true,boxGem:true,comboGem:true});
+ secretRewards.commitClear(def.levelId,{crystal:true,boxGem:true,comboGem:true});
  assert.equal(secretRewards.runModesUnlocked(def.levelId),true,'A secret-course clear must unlock its medals without a crystal');
  secretRewards.commitTimeTrial(def.levelId,{time:42,medal:'gold'});
  const progress=secretRewards.levelProgress(def.levelId);
  assert.equal(progress.crystal,false);assert.equal(progress.boxGem,true);assert.equal(progress.timeMedal,'gold');
 }
 assert.equal(secretRewards.totals().crystals,0);
-assert.equal(secretRewards.totals().gems,6);assert.equal(secretRewards.totals().relics,6);
-assert.equal(secretRewards.totals().maxCrystals,levels.filter(d=>d.islandId!=='hidden-shores'&&!d.placeholder&&(!d.boss||d.skateRace)&&!d.competition).length);
+assert.equal(secretRewards.totals().gems,5);assert.equal(secretRewards.totals().relics,5);
+assert.equal(secretRewards.totals().maxCrystals,levels.filter(d=>d.islandId!=='hidden-shores'&&!d.placeholder&&!d.boss&&!d.competition).length);
 console.log('PASS Secret Island awards and counts gems and medals only.');

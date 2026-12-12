@@ -32,7 +32,7 @@ try{
   const crate=l.crates.filter(c=>c.metal).sort((a,b)=>a.mesh.position.distanceTo(enemy.group.position)-b.mesh.position.distanceTo(enemy.group.position))[0];
   const away=crate.mesh.position.clone().sub(enemy.group.position).setY(0).normalize(),pos=crate.mesh.position.clone().addScaledVector(away,7);pos.y=enemy.baseY+.12;
   const blocked=l.projectilePathBlocked(enemy.group.position.clone().add(pos.clone().set(0,1.85*enemy.body.scale.y,0)),pos.clone().add(pos.clone().set(0,.8,0)));
-  g.player.resetRacePosition(l,pos,away.clone().negate());g.player.invulnTimer=20;
+  g.player.resetPosition(l,pos,away.clone().negate());g.player.invulnTimer=20;
   return {blocked,position:pos.toArray(),before:window.kookReview.shots,awake:enemy.kook.awake,crate:crate.mesh.position.toArray(),box:[crate.box.min.toArray(),crate.box.max.toArray()],gunner:enemy.group.position.toArray()};
  });
  console.log('cover fixture',JSON.stringify(cover));assert.equal(cover.blocked,true);assert.ok(cover.awake>0);await page.waitForTimeout(4500);

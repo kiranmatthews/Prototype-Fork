@@ -3,7 +3,7 @@
  * Player; this class only decides which already-known values are on screen.
  */
 
-export type HudPresentationMode = "standard" | "bonus" | "hub" | "competition" | "race";
+export type HudPresentationMode = "standard" | "bonus" | "hub" | "competition";
 
 export const HUD_FRUIT_POP_MS = 1_700;
 
@@ -61,7 +61,7 @@ export class HudVisibilityState {
     }
 
     if (input.mode === "bonus") {
-      // Bonus stages own a persistent tally. Track the physical L2 state so
+      // Bonus stages own a persistent tally. Track the inventory button so
       // leaving while it is held cannot masquerade as a new press.
       this.inventoryOpen = false;
       this.inventoryWasHeld = input.inventoryHeld;
@@ -90,12 +90,11 @@ export class HudVisibilityState {
       };
     }
 
-    if (input.mode === "hub" || input.mode === "race") {
+    if (input.mode === "hub") {
       this.inventoryOpen = false;
       this.inventoryWasHeld = input.inventoryHeld;
       return {
-        // The portrait also owns SPECIAL. Racing still earns and uses it.
-        showLife: input.mode === "race",
+        showLife: false,
         showBonusTitle: false,
         showFruit: false,
         showBoxes: false,
@@ -116,7 +115,7 @@ export class HudVisibilityState {
     return {
       showLife: true,
       showBonusTitle: false,
-      // L2 reveals the whole collection stack. Fruit therefore occupies the
+      // Inventory reveals the whole collection stack. Fruit therefore occupies the
       // same fixed slot whether it was opened by a pickup or by inventory.
       showFruit: this.inventoryOpen || nowMs < this.fruitVisibleUntilMs,
       showBoxes: this.inventoryOpen,

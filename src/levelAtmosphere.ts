@@ -196,7 +196,7 @@ export const SKY_PRESETS: Record<SkyPreset, SkyPresetDef> = {
     farPlane:680,equirectangular:true,hazeElevation:.065,oceanContentFraction:.5,
   },
   'waterslide-island': {
-    file:'waterslide/island-sky.webp',label:'Slipstream tropical daylight',fog:0x9bc9cc,fogFarCap:620,
+    file:'waterslide/island-sky.webp',label:'Waterpark tropical daylight',fog:0x9bc9cc,fogFarCap:620,
     sunTint:0xffe3ac,sunK:1,sunMul:1,groundTint:0x69704d,groundK:1,
     hemiTint:0xc0e5e7,hemiK:1,hemiMul:1,fillTint:0x8fcbd4,fillK:1,fillMul:.3,
     top:'#278cce',bottom:'#c8e8dd',stars:false,sunHex:null,imgH:724,horizonPx:706,

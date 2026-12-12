@@ -55,15 +55,11 @@ Skipped:
 | Course | Level id | Reason |
 |---|---|---|
 | Motu Beach Invitational | `jungle-cup` | skate competition (judged trick runs, no platforming route) |
-| Slipstream | `slipstream-race` | skate race |
 | Deadwater Cup | `waterpark-cup` | skate competition (judged trick runs, no platforming route) |
-| Country Club Circuit | `country-club` | skate race |
 | Unnamed Course 5 | `planned-maynard-course-5` | placeholder slot: no level authored yet |
 | Maynard Quay Boss | `planned-maynard-boss` | placeholder slot: no level authored yet |
 | Factory Fuss | `warehouse` | free-skate park (skatepark: true) |
-| Spaghetti Rails | `spaghetti-rails` | skate race |
 | Monster Final Boss | `planned-quagmire-boss` | placeholder slot: no level authored yet |
-| Coconut Cart Rally | `coconut-cart-rally` | cart race |
 | All Clear Gems | `planned-secret-7` | placeholder slot: no level authored yet |
 | All Gems & Medals | `planned-secret-8` | placeholder slot: no level authored yet |
 | 26 bonus stages | `bonus rooms` | separate bonus-room levels reached from bonus platforms, not CAMPAIGN_LEVELS entries; measure with --levels bonus-level,bonus-easy,... |
@@ -305,4 +301,4 @@ The detection was compared with the level sources:
 - Vert numbers were measured on a 3.6 m transition; other radii behave differently. Half or quarter pipe is read from the vertramp component when one is found (default half). Kicker airs come from 4 m ramps at three rises; other shapes are interpolated. Wallrides assume a flat approach floor in front of the wall; the wallie's travel along the wall is not modelled and the off-grid test reads the visible wall face.
 - The state is the level at build time: movers at their base phase (their whole travel is swept, without timing), crumbles and phase pads solid, spin bridges closed, switches unpressed except in the switch pass. Trampoline air jumps and board double jumps are not included.
 - Visibility uses the meshes built synchronously in the headless level; art that streams in later (GLB props, some dressing) is missing, so line of sight can be optimistic. Fog is not applied (the level's fog far distance is recorded). The camera model ignores camera collision, lane look-ahead, side-scroll zones, boulder shots and the speed field-of-view push, and assumes a 16:9 frame.
-- The rider box is the default character's (0.936 m); Character Lab stature changes the band floor. Bonus rooms, races, competitions and parks are outside the scope (see Skipped); add a level with `--levels id1,id2`.
+- The rider box is the default character's (0.936 m); Character Lab stature changes the band floor. Bonus rooms, competitions and parks are outside the scope (see Skipped); add a level with `--levels id1,id2`.

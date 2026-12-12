@@ -10,7 +10,7 @@ const page=await browser.newPage({viewport:{width:1440,height:810}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 try{
-  await page.goto(base+'?playtest&level=astra-chimeworks&lite',{timeout:180000});
+  await page.goto(base+'?playtest&level=ghost-train&lite',{timeout:180000});
   await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:180000});
   const report=await page.evaluate(async()=>{
     const moduleSource=await (await fetch('/src/hazardVisuals.ts')).text();

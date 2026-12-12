@@ -1,22 +1,10 @@
 import * as THREE from 'three';
 import {indexCrowdGeometry} from './crowdGeometry';
-import { STADIUM,stadiumSections,stadiumSeatPose } from '../levels/cart-stadium-layout';
 import { coloured,merged,strut,placed } from './geometry';
 import { characterElasticityAmplitudes } from '../animation/elasticity';
 
 export interface CrowdSeat {position:[number,number,number];yaw:number;seed:number;colorIndex:number;}
 export interface CrowdSection {name:string;seats:readonly CrowdSeat[];}
-/** Preserve the rally's exact authored seat roots and deterministic colours. */
-function rallyCrowdSections():CrowdSection[]{
-  return stadiumSections().map(section=>{
-    const {start,end,side}=section,seats:CrowdSeat[]=[];
-    for(let row=0;row<STADIUM.rows;row++)for(let column=0;column<Math.floor((end-start-2)/STADIUM.seatSpacing);column++)if(column%13!==12){
-      const s=start+1+column*STADIUM.seatSpacing,seed=Math.abs(Math.sin(s*12.989+row*78.233)*43758.5453)%1;
-      seats.push({...stadiumSeatPose(section,s,row),seed,colorIndex:column*3+row*5+Math.floor(seed*11)});
-    }
-    return {name:`${side}:${start}`,seats};
-  });
-}
 
 /** Static instance buffers + one GPU time uniform. No per-spectator objects,
  * skeletons, CPU animation, billboards or distance-dependent geometry swaps. */
@@ -30,7 +18,7 @@ export class StadiumCrowd {
   private seats:THREE.InstancedMesh[]=[];
   private seatGeometry:THREE.BufferGeometry;
   private seatMaterial=new THREE.MeshLambertMaterial({color:'#6b7057'});
-  constructor(layout:readonly CrowdSection[]=rallyCrowdSections()){
+  constructor(layout:readonly CrowdSection[]){
     this.root.name='Stadium crowd · GPU cheering';
     const parts:THREE.BufferGeometry[]=[];
     const part=(g:THREE.BufferGeometry,color:string,cloth=0,arm=0,segment=0,tint=0)=>{

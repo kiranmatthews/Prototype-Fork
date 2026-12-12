@@ -5,11 +5,10 @@ const fixture = { v: 1, name: 'Crate dimensions', spawn: [8, .1, 8], killY: -20,
   components: [{ t: 'platform', p: [0, -.5, 0], s: [40, 1, 40] },
     { t: 'gate', p: [0, 0, -18] }] };
 await withSkateRuntime(async ({ server, THREE, Level }) => {
-  const { CRATE_SIZE, RACE_CRATE_SIZE, enlargedCrateLayout, migrateCrateLayout } =
+  const { CRATE_SIZE, enlargedCrateLayout, migrateCrateLayout } =
     await server.ssrLoadModule('/src/crateDimensions.ts');
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert.equal(CRATE_SIZE, .96 * 1.2);
-  assert.equal(RACE_CRATE_SIZE, 1.92 * 1.2);
   const near = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, `${message}: ${a} vs ${b}`);
   const grid = [];
   for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++)

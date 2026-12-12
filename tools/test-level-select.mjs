@@ -5,9 +5,11 @@ import ts from 'typescript';
 const fixture=await readFile(new URL('./test-game-flow-results.mjs',import.meta.url),'utf8');
 const support=fixture.slice(fixture.indexOf('class FakeClassList'),fixture.indexOf('function findClass'));
 const FakeElement=new Function('noop',support+'installHeadlessDom();return FakeElement;')(()=>{});
+globalThis.HTMLInputElement=FakeElement;
 FakeElement.prototype.click=function(){if(!this.disabled)for(const listener of this.listeners.get('click')??[])listener({target:this});};
 const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true}});
 try {
+ await server.ssrLoadModule('/src/level.ts');
  const {GameFlowUI}=await server.ssrLoadModule('/src/gameFlowUI.ts');
  const {CampaignStore,CAMPAIGN_LEVELS:levels,CAMPAIGN_ISLANDS:islands,CAMPAIGN_BOSSES:bosses,campaignLevelById}=await server.ssrLoadModule('/src/campaign.ts');
  const {inputPrompts}=await server.ssrLoadModule('/src/inputPrompts.ts');
@@ -24,7 +26,7 @@ try {
  campaign.setDebugUnlockAll(true);ui.refreshCampaignAvailability();
  assert.equal(ui.levelSelectIslands().length,islands.length);
  assert.equal(ui.levelSelectKeys().size,levels.length);
- ui.changeLevelSelectIsland(-1);ui.updateLevelSelectChoice('secret-6',true);
+ ui.changeLevelSelectIsland(-1);ui.updateLevelSelectChoice('secret-5',true);
  assert.equal(ui.levelSelectPlay.disabled,false);
  ui.screen='confirm-level-select';campaign.setDebugUnlockAll(false);ui.refreshCampaignAvailability();
  assert.equal(ui.currentScreen,'level-select');
@@ -51,21 +53,28 @@ try {
  campaign.startEphemeral();
  for(const key of islands[0].levelKeys.slice(0,5))campaign.active.levels[key].boxGem=true;
  assert.ok(!ui.levelSelectIslands().some(i=>i.id==='hidden-shores'));
- for(const d of bosses)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,cup:true,raceWon:true});
+ for(const d of bosses)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,cup:true});
  ui.showMapSection('level-select');ui.changeLevelSelectIsland(-1);
- assert.equal(ui.levelSelectIsland,'hidden-shores');assert.deepEqual(rowKeys(),['secret-2']);
+ assert.equal(ui.levelSelectIsland,'hidden-shores');assert.deepEqual(rowKeys(),['secret-2','secret-6']);
  ui.levelSelectKey='secret-1';ui.render();assert.equal(ui.levelSelectKey,'secret-2','locked remembered selection leaked its preview');
  // Fully progressed fixtures expose every satisfied destination; the finale
  // stays hidden until the authored yellow gem is owned.
- for(const d of levels)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'silver',cup:true,raceWon:true});
+ for(const d of levels)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'silver',cup:true});
  calls.length=0;ui.showMapSection('level-select');
  assert.equal(ui.levelSelectIslands().length,6);
  for(const island of islands) {
   const expected=island.levelKeys.filter(key=>key!=='secret-8');
   assert.equal(ui.levelSelectIsland,island.id);assert.deepEqual(rowKeys(),expected);
   for(const key of expected){
-   ui.updateLevelSelectChoice(key,true);assert.equal(ui.levelSelectKey,key);
    const def=levels.find(d=>d.progressKey===key);
+   if(def.inactive){
+    const row=ui.navButtons.find(b=>b.dataset.levelKey===key),selected=ui.levelSelectKey;
+    assert.equal(row.disabled,true);assert.equal(row.dataset.availability,'inactive');
+    row.click();ui.updateLevelSelectChoice(key,true);
+    assert.equal(ui.levelSelectKey,selected);assert.deepEqual(calls,[]);
+    continue;
+   }
+   ui.updateLevelSelectChoice(key,true);assert.equal(ui.levelSelectKey,key);
    assert.equal(ui.levelSelectPlay.disabled,!campaign.levelPlayable(key));
    if(def.placeholder){assert.match(ui.levelSelectDetail.textContent,/COMING SOON/);assert.match(ui.levelSelectPreview.src,/coming-soon.svg$/);}
    if(!campaign.levelPlayable(key)){ui.playSelectedLevel();assert.deepEqual(calls,[],'placeholder destination launched');}
@@ -83,7 +92,7 @@ try {
  campaign.startEphemeral();ui.showMapSection('level-select');assert.deepEqual(rowKeys(),['treehouse-trail']);
  Object.assign(campaign.active.levels,earnedSave.levels);
  // Completion and tier-owned reward models remain tied to stable IDs.
- for(const d of levels.filter(d=>!d.placeholder))Object.assign(campaign.active.levels[d.progressKey],{cleared:true,crystal:true,boxGem:true,timeMedal:'silver',bestTime:64.15,trialTimes:[64.15,68.3],cup:true,raceWon:true});
+ for(const d of levels.filter(d=>!d.placeholder))Object.assign(campaign.active.levels[d.progressKey],{cleared:true,crystal:true,boxGem:true,timeMedal:'silver',bestTime:64.15,trialTimes:[64.15,68.3],cup:true});
  ui.showMapSection('level-select');ui.updateLevelSelectChoice('jungle',true);
  assert.deepEqual(rowKeys(),['treehouse-trail','beachside-run','rumblewater-run','jungle','coastal','jungle-cup']);
  assert.match(ui.levelSelectDetail.textContent,/1:04.15/);assert.equal(ui.levelSelectDetail.querySelectorAll('.game-reward-slot').length,3);

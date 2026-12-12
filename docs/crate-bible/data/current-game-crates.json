@@ -38,15 +38,11 @@
     ],
     "skipped": [
       {"id":"jungle-cup","title":"Motu Beach Invitational","island":"island-1","islandName":"Motu Motu","progressKey":"jungle-cup","group":"campaign","boss":true,"reason":"skate competition (judged trick runs, no platforming route)"},
-      {"id":"slipstream-race","title":"Slipstream","island":"island-3","islandName":"Spooky Shores","progressKey":"slipstream","group":"campaign","boss":true,"reason":"skate race (crates are race item boxes)"},
       {"id":"waterpark-cup","title":"Deadwater Cup","island":"island-3","islandName":"Spooky Shores","progressKey":"waterpark-cup","group":"campaign","boss":true,"reason":"skate competition (judged trick runs, no platforming route)"},
-      {"id":"country-club","title":"Country Club Circuit","island":"island-4","islandName":"Maynard Quay","progressKey":"country-club","group":"campaign","boss":false,"reason":"skate race (crates are race item boxes)"},
       {"id":"planned-maynard-course-5","title":"Unnamed Course 5","island":"island-4","islandName":"Maynard Quay","progressKey":"maynard-course-5","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"planned-maynard-boss","title":"Maynard Quay Boss","island":"island-4","islandName":"Maynard Quay","progressKey":"maynard-boss","group":"campaign","boss":true,"reason":"placeholder slot: no level authored yet"},
       {"id":"warehouse","title":"Factory Fuss","island":"island-5","islandName":"Quagmire Caverns","progressKey":"warehouse","group":"campaign","boss":false,"reason":"free-skate park (skatepark: true); 0 crate components"},
-      {"id":"spaghetti-rails","title":"Spaghetti Rails","island":"island-5","islandName":"Quagmire Caverns","progressKey":"quagmire-race","group":"campaign","boss":true,"reason":"skate race (crates are race item boxes)"},
       {"id":"planned-quagmire-boss","title":"Monster Final Boss","island":"island-5","islandName":"Quagmire Caverns","progressKey":"quagmire-boss","group":"campaign","boss":true,"reason":"placeholder slot: no level authored yet"},
-      {"id":"coconut-cart-rally","title":"Coconut Cart Rally","island":"hidden-shores","islandName":"Secret Island","progressKey":"secret-6","group":"campaign","boss":false,"reason":"cart race (crates are race item boxes)"},
       {"id":"planned-secret-7","title":"All Clear Gems","island":"hidden-shores","islandName":"Secret Island","progressKey":"secret-7","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"planned-secret-8","title":"All Gems & Medals","island":"hidden-shores","islandName":"Secret Island","progressKey":"secret-8","group":"campaign","boss":false,"reason":"placeholder slot: no level authored yet"},
       {"id":"bonus rooms","title":"26 bonus stages","group":"bonus","reason":"separate bonus-room levels reached from bonus platforms, not CAMPAIGN_LEVELS entries (470 crate components in total); measure with --levels bonus-level,bonus-easy,..."}

@@ -269,15 +269,8 @@ archived reference uses the same conservative owner-supplied Meshy attribution:
 **model created with
 [Meshy](https://www.meshy.ai/) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).**
 
-## Kart, harbour and moa audio
+## Harbour and moa audio
 
-Iwan Gabovitch (qubodup) created [Car Engine Loop 96kHz, 4s](https://opengameart.org/content/car-engine-loop-96khz-4s) and [Racing Speed Boost Sound](https://opengameart.org/content/racing-speed-boost-sound).
-Tom Haigh (audible-edge) recorded [Car tire squeal skid loop](https://opengameart.org/content/car-tire-squeal-skid-loop), looped by qubodup.
-These recordings are licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-The game uses resampled and levelled excerpts, with filtering and loop edits.
-See [full credits and modifications](public/sfx/karts/CREDITS.md) for the engine, skid, boost and additional CC0 effects.
-
-The [Carlisle harbour recordings](public/sfx/carlisle/CREDITS.md) by RandomMind and Luke.RUSTLTD and the [moa call and peck](public/sfx/moa-caw-license.json) by egomassive from Nigel Coop are adapted from CC0 sources.
 
 ## Crushable trashcan recordings
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv.find(x=>x.startsWith('http'))||'http://127.0.0.1:5267').replace(/\/$/,''),out=process.env.DETAIL_OUTPUT||'docs/rooftop-kook/native-global';
-const levels=(process.env.DETAIL_LEVELS||'codex-lab,hollowwake-descent,rolling-bones,coastal-street-run,waterpark,country-club,treehouse-trail').split(',');
+const levels=(process.env.DETAIL_LEVELS||'codex-lab,hollowwake-descent,rolling-bones,coastal-street-run,waterpark,treehouse-trail').split(',');
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),reports=[];
 try{

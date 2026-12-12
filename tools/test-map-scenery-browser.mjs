@@ -4,7 +4,7 @@ import {createServer} from 'vite';
 import * as THREE from 'three';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false}});
-const {CAMPAIGN_LEVELS:levels,CAMPAIGN_MAP_EDGES:edges}=await server.ssrLoadModule('/src/campaign.ts');
+const {CAMPAIGN_LEVELS:levels,CAMPAIGN_MAP_ROUTES:edges,CAMPAIGN_MAP_EDGES:segments}=await server.ssrLoadModule('/src/campaign.ts');
 await server.close();
 const base=process.argv[2]||'http://127.0.0.1:6264/';
 const out=process.env.ISLAND_REVIEW_DIR||'/private/tmp/meshy-map-review';await mkdir(out,{recursive:true});
@@ -69,7 +69,7 @@ try{
    ray.set(p.clone().add(new T.Vector3(0,2,0)),down);ray.far=1.8;const hits=ray.intersectObjects(models,true);if(hits.length)overlaps.push({from:e.from,to:e.to,at:i/20,object:hits[0].object.parent?.name});
   }
   return {samples,failures,overlaps,land:land.length,models:models.length};
- },{levels,edges,url:process.env.THREE_REVIEW_URL||'http://127.0.0.1:6264/node_modules/three/build/three.module.js'});
+ },{levels,edges:segments,url:process.env.THREE_REVIEW_URL||'http://127.0.0.1:6264/node_modules/three/build/three.module.js'});
  await writeFile(out+'/geometry.json',JSON.stringify(geometry,null,2));assert.deepEqual(geometry.failures,[]);
  // Portrait uses the same full renderer and real navigation state.
  await page.setViewportSize({width:844,height:1170});await page.waitForTimeout(1200);await page.screenshot({path:out+'/portrait-treehouse.png'});

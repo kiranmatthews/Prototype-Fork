@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -403,17 +404,12 @@ try {
   );
   const shippedEntries = [
     ...BUILTIN_LEVELS,
-    ...(Array.isArray(published.levels) ? published.levels : []),
+    ...(Array.isArray(published.levels) ? published.levels.filter(supportedPackEntry) : []),
   ];
   for (const entry of shippedEntries) {
     const level = new Level(new THREE.Scene(), entry);
     fixtures.push(level);
     const diagnostics = level.nitroClearDiagnostics;
-    if (level.skateRace) {
-      assert.equal(diagnostics.switches, 0, `${entry.name} race received a Nitro clear switch`);
-      assert.equal(diagnostics.generated, 0, `${entry.name} race generated a Nitro clear switch`);
-      continue;
-    }
     if (diagnostics.nitros === 0) {
       assert.equal(
         diagnostics.generated,

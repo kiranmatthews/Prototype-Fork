@@ -24,7 +24,7 @@ try{
   assert.deepEqual(await page.locator('.game-level-row').evaluateAll(rows=>rows.map(row=>row.dataset.levelKey)),['treehouse-trail','beachside-run']);
   checks.push({render:lite?'lite':'full',freshVisible:1,afterFirstClear:2,lockedIslandPaging:false});
   // Future progress stays inside this isolated browser's ephemeral save.
-  await page.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});g.gameFlow.showMapSection('level-select');});
+  await page.evaluate(()=>{const g=window.__game;for(const progress of Object.values(g.campaign.active.levels))Object.assign(progress,{cleared:true,boxGem:true,timeMedal:'gold',cup:true});g.gameFlow.showMapSection('level-select');});
   const keys=[];
   for(let i=0;i<6;i++){
    assert.equal(await page.locator('.game-panel-title').textContent(),names[i]);

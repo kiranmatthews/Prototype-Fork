@@ -37,8 +37,8 @@ replay, and tooling compatibility. Its runtime is the fixed-rail island map in
 - Ocean shader/tuner values and the white-edge preset remain unchanged. Only
   lateral water-surface coverage expanded so the larger landscape cannot expose
   a hard edge of the existing sea mesh.
-- Normal clears unlock newly satisfied outgoing hubs; time trial requires a clear with the crystal secured. Side
-  routes are optional; clearing Sky Bridge unlocks Nightworks independently.
+- Course clears unlock the next active hub. Main-course time trials require
+  a clear with the crystal secured. Secret Island time trials require a clear.
 - `CampaignSaveV1.mapFocus` is optional for backward compatibility. New and
   migrated saves remember the last settled hub.
 - Finale markers currently reserve and dress the end-of-island hubs. They do
@@ -49,12 +49,10 @@ replay, and tooling compatibility. Its runtime is the fixed-rail island map in
 Keyboard and physical D-pad/stick directions become one discrete map step.
 Left is previous and Right is next within a path, including the inter-island
 crossing. Up/Down only switch paths at authored junctions and are reciprocal.
-Island 1 main: Jungle Ruins → Test Course → Sky Bridge → Nightworks. Test Course
-has an upper Slipstream → Codex Switchback branch; Down returns from Slipstream
-to Test Course or from Codex Switchback to Sky Bridge. Island 2 main: Beachside
-Run → Coastal → Island Hopper → Jungle Gate. Coastal has Chimeworks below it,
-with Up returning to Coastal. These are canonical levels with normal saves,
-collectibles, medals and exit-to-the-same-hub behavior.
+The [campaign roster](CAMPAIGN_ISLANDS.md) lists the ordered stops on each
+island. Inactive hubs retain their grey pads and original positions. One input
+traverses both segments around an inactive hub and lands on the next available
+stop. Save focus and direct selection always use active destinations.
 
 The camera does not orbit sideways at branch nodes. Mountains sit behind the
 routes; island outlines fit the actual organic boundary around hub positions.
@@ -129,7 +127,7 @@ respawns and results, but a retry or later visit starts without banked rewards
 in the inventory. Saved ownership still suppresses duplicate world pickups and
 continues to drive the map's collected models; no save data is removed.
 
-Only cleared levels show the right-side race card: a single gold/silver/bronze
+Only cleared levels show the right-side medal card with a single gold/silver/bronze
 list with target times replaced by EARNED as medals are won. Author targets in editor
 PROJECT → LEVEL → gold/silver/bronze medal (s). The old relic benchmark becomes
 gold; uncustomized silver and bronze start at 115% and 130% of it. Ordered

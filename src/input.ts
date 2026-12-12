@@ -1,7 +1,8 @@
 // Keyboard + Gamepad API + touch overlay input, merged into one snapshot per
 // frame. DualShock 4 exposes the browser "standard" mapping:
 //   buttons[0] = Cross (X), buttons[1] = Circle, buttons[2] = Square,
-//   buttons[3] = Triangle, buttons[6] = L2 (inventory), buttons[7] = R2,
+//   buttons[3] = Triangle, buttons[4] = L1 (inventory),
+//   buttons[6] = L2 (board brake), buttons[7] = R2,
 //   buttons[8] = Share (reset), buttons[9] = Options (pause),
 //   buttons[12..15] = d-pad,
 //   axes[0/1] = left stick, axes[2/3] = presentation-only camera peek.
@@ -30,14 +31,8 @@ export class Input {
   // Presentation-only (L1): it reveals collection inventory and is deliberately
   // absent from replay.ts, whose channels are only inputs consumed by the sim.
   inventoryHeld = false;
-  /** L2: the board's brake that keeps him on it. Its press is the weapon in a race. */
+  /** L2 brakes without dismounting. */
   brakeHeld = false;
-  /** Race-start entropy is recorded with the input edge; never a held control. */
-  raceSeed: number | undefined = undefined;
-  itemPressed = false;
-  raceStartPressed = false;
-  raceTrialStartPressed = false;
-  private prevItem = false;
 
   // Edge-triggered flags. They accumulate until a fixed-step consumes them,
   // so a press between fixed steps is never dropped.
@@ -122,7 +117,6 @@ export class Input {
       // than one frame is never dropped.
       if (!e.repeat) {
         if (e.code === INPUT_BINDINGS.jump.key) this.jumpPressed = this.otherJumpPressed = true;
-        if (e.code === INPUT_BINDINGS.brake.key) this.itemPressed = true;
         if (e.code === INPUT_BINDINGS.grind.key) this.grindPressed = true;
         if (e.code === INPUT_BINDINGS.spin.key) { this.spinPressed = true; this.latchTrickDirection('spin'); }
         if (e.code === INPUT_BINDINGS.grab.key) { this.grabPressed = true; this.latchTrickDirection('grab'); }
@@ -348,8 +342,6 @@ export class Input {
     this.transferHeld = transfer;
     this.inventoryHeld = inventory;
     this.brakeHeld = brake;
-    this.itemPressed ||= brake && !this.prevItem;
-    this.prevItem=brake;
 
     this.jumpPressed = this.jumpPressed || touchJumpPressed || (jump && !this.prevJump);
     // Release belongs to the merged button. A keyboard lift or a completed
@@ -409,9 +401,6 @@ export class Input {
   // fires once.
   consumeEdges(preserveJumpCancellation = false): void {
     this.spinDirection = this.grabDirection = undefined;
-    this.raceSeed=undefined;
-    this.itemPressed = false;
-    this.raceStartPressed = this.raceTrialStartPressed = false;
     this.jumpPressed = false;
     this.jumpReleased = false;
     if (!preserveJumpCancellation) this.jumpCancelled = false;

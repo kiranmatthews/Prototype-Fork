@@ -5,6 +5,7 @@ import {
   campaignMapPointIndex,
   CAMPAIGN_START_LEVEL_KEY,
   CAMPAIGN_MAP_EDGES,
+  CAMPAIGN_MAP_ROUTES,
   campaignLevelByKey,
   type CampaignLevelProgress,
   type CampaignMapDirection,
@@ -50,10 +51,14 @@ interface MapNodeVisual {
   unlockReveal: number;
 }
 
-interface MapEdgeVisual {
+interface MapPath {
   definition: CampaignMapEdgeDefinition;
-  curve: THREE.CatmullRomCurve3;
+  curve: THREE.Curve<THREE.Vector3>;
   length: number;
+}
+
+interface MapEdgeVisual extends MapPath {
+  route: CampaignMapEdgeDefinition;
   bedMaterial: THREE.MeshStandardMaterial;
   glowMaterial: THREE.MeshStandardMaterial;
   railMaterial: THREE.MeshStandardMaterial | null;
@@ -72,7 +77,8 @@ const MAP_FORWARD = new THREE.Vector3(0, 0, -1);
 const MAP_SEA_LEVEL = -1.15;
 const MAP_COAST_SEGMENTS = 128;
 const MAP_HUB_SCALE = 0.7;
-const hubRadius = (boss?: boolean): number => (boss ? 2.9 : 2.35) * MAP_HUB_SCALE;
+const hubRadius = (level?: CampaignLevelDefinition | null): number =>
+  (level?.boss || level?.largeHub ? 2.9 : 2.35) * MAP_HUB_SCALE;
 
 function seeded(seed: number): () => number {
   let state = seed | 0;
@@ -485,6 +491,7 @@ export class CampaignWorldMapRuntime {
   private elapsed = 0;
   private readonly nodeByKey = new Map<string, MapNodeVisual>();
   private readonly edgeByKey = new Map<string, MapEdgeVisual>();
+  private readonly joinedPaths = new Map<string, MapPath>();
   private selectedKey = CAMPAIGN_START_LEVEL_KEY;
 
   constructor(
@@ -503,6 +510,15 @@ export class CampaignWorldMapRuntime {
     for (const node of nodes) this.nodeByKey.set(node.key, node);
     for (const edge of edges)
       this.edgeByKey.set(edgeKey(edge.definition.from, edge.definition.to), edge);
+    // Reuse the actual authored curves, including any saved map edits. A
+    // single progress clock carries the skater over the pad without stopping.
+    for (const route of CAMPAIGN_MAP_ROUTES) {
+      if (route.segments.length < 2) continue;
+      const curve = new THREE.CurvePath<THREE.Vector3>();
+      for (const segment of route.segments)
+        curve.add(this.edgeByKey.get(edgeKey(segment.from, segment.to))!.curve);
+      this.joinedPaths.set(edgeKey(route.from, route.to), {definition:route, curve, length:curve.getLength()});
+    }
   }
 
   keys(): readonly string[] {
@@ -524,7 +540,8 @@ export class CampaignWorldMapRuntime {
   }
 
   route(from: string, to: string, progress: number): CampaignMapTravelSample | null {
-    const edge = this.edgeByKey.get(edgeKey(from, to));
+    const key = edgeKey(from, to);
+    const edge = this.edgeByKey.get(key) ?? this.joinedPaths.get(key);
     if (!edge) return null;
     const forward = edge.definition.from === from;
     const u = forward ? progress : 1 - progress;
@@ -543,7 +560,7 @@ export class CampaignWorldMapRuntime {
       position,
       tangent,
       style: edge.definition.travel,
-      duration: THREE.MathUtils.clamp(edge.length / speed, 0.62, 1.65),
+      duration: THREE.MathUtils.clamp(edge.length / speed, 0.62, edge.curve instanceof THREE.CurvePath ? 3.3 : 1.65),
     };
   }
 
@@ -570,7 +587,7 @@ export class CampaignWorldMapRuntime {
     const direction: CampaignMapDirection = Math.abs(ix) >= Math.abs(iy)
       ? ix >= 0 ? "right" : "left"
       : iy >= 0 ? "up" : "down";
-    for (const definition of CAMPAIGN_MAP_EDGES) {
+    for (const definition of CAMPAIGN_MAP_ROUTES) {
       const leavingFrom = definition.from === key;
       const leavingTo = definition.to === key;
       if (!leavingFrom && !leavingTo) continue;
@@ -593,8 +610,8 @@ export class CampaignWorldMapRuntime {
       const node = this.nodeByKey.get(definition.progressKey);
       if (!node) continue;
       const progress = progressAt(definition.levelId);
-      node.cleared = progress?.cleared === true;
-      node.unlocked = unlockedAt(definition.progressKey);
+      node.cleared = !definition.inactive && progress?.cleared === true;
+      node.unlocked = !definition.inactive && unlockedAt(definition.progressKey);
       const selected = definition.progressKey === selectedKey;
       const color = !node.unlocked
         ? 0x56636a
@@ -620,9 +637,9 @@ export class CampaignWorldMapRuntime {
     }
     for (const edge of this.edgeByKey.values()) {
       edge.unlocked =
-        unlockedAt(edge.definition.from) && unlockedAt(edge.definition.to);
+        unlockedAt(edge.route.from) && unlockedAt(edge.route.to);
       const touchesSelection =
-        edge.definition.from === selectedKey || edge.definition.to === selectedKey;
+        edge.route.from === selectedKey || edge.route.to === selectedKey;
       edge.glowMaterial.color.setHex(
         !edge.unlocked ? 0x75848a : touchesSelection ? 0xffffff : 0xdffcff,
       );
@@ -680,8 +697,8 @@ export class CampaignWorldMapRuntime {
     }
     for (const edge of this.edgeByKey.values()) {
       const selected =
-        edge.definition.from === this.selectedKey ||
-        edge.definition.to === this.selectedKey;
+        edge.route.from === this.selectedKey ||
+        edge.route.to === this.selectedKey;
       const base = !edge.unlocked ? 0.36 : selected ? 0.96 : 0.78;
       edge.glowMaterial.opacity = base +
         (edge.unlocked ? Math.sin(this.elapsed * 3.1 + edge.length) * 0.055 : 0);
@@ -988,7 +1005,7 @@ export function createCampaignWorldMap(
   scenery.flush();
 
   const edgeVisuals: MapEdgeVisual[] = [];
-  for (const definition of CAMPAIGN_MAP_EDGES) {
+  for (const route of CAMPAIGN_MAP_ROUTES) for (const definition of route.segments) {
     const curve = edgeCurves.get(definition)!;
     const length = curve.getLength();
     const bedMaterial = new THREE.MeshStandardMaterial({
@@ -1011,7 +1028,7 @@ export function createCampaignWorldMap(
     });
     if (byKey(definition.from)?.islandId !== byKey(definition.to)?.islandId) {
       // Navigation-only link. No sea route bed, dots, rail or support pylons.
-      edgeVisuals.push({definition,curve,length,bedMaterial,glowMaterial,
+      edgeVisuals.push({definition,route,curve,length,bedMaterial,glowMaterial,
         railMaterial:null,supportMaterial:null,unlocked:false});
       continue;
     }
@@ -1040,8 +1057,8 @@ export function createCampaignWorldMap(
       underlay.userData.noShadow = true;
       root.add(underlay);
     }
-    const fromRadius = hubRadius(campaignLevelByKey(definition.from)?.boss);
-    const toRadius = hubRadius(campaignLevelByKey(definition.to)?.boss);
+    const fromRadius = hubRadius(campaignLevelByKey(definition.from));
+    const toRadius = hubRadius(campaignLevelByKey(definition.to));
     const startU = Math.min(0.22, (fromRadius + 0.55) / length);
     const endU = Math.min(0.22, (toRadius + 0.55) / length);
     const usableLength = length * Math.max(0.25, 1 - startU - endU);
@@ -1139,6 +1156,7 @@ export function createCampaignWorldMap(
     }
     edgeVisuals.push({
       definition,
+      route,
       curve,
       length,
       bedMaterial,
@@ -1158,7 +1176,7 @@ export function createCampaignWorldMap(
     group.position.copy(position).add(new THREE.Vector3(0, -0.1, 0));
     group.name = `world map hub ${definition.progressKey}`;
     root.add(group);
-    const radius = hubRadius(definition.boss);
+    const radius = hubRadius(definition);
     const islandElevation = CAMPAIGN_ISLANDS.find(island => island.id === definition.islandId)!.centre[1];
     const foundationHeight = Math.max(0.3, position.y - islandElevation - 1.05);
     const foundation = new THREE.Mesh(

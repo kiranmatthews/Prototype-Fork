@@ -63,7 +63,7 @@ export class TrickGuidePagination {
     if (model) {
       const article = document.createElement('article');
       article.className = 'controller-guide-page';
-      article.innerHTML = controllerDiagramMarkup(model, 'skate');
+      article.innerHTML = controllerDiagramMarkup(model);
       // Keep the text/trick entry IDs stable through a hot-plug or a resize.
       pages.push({ article, entries: [-1] });
     }

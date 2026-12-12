@@ -11,7 +11,7 @@
 // Sibling of tools/crate-placement-report.mjs and deliberately built the same way: every level
 // is constructed through the real Level class inside the headless withSkateRuntime harness,
 // the published pack (public/levels.json) is restored first as a fresh browser does, the scope
-// is the same (authored campaign courses plus the three puzzle-trilogy layouts; races,
+// is the same (authored campaign courses plus the three puzzle-trilogy layouts;
 // competitions, parks and bonus rooms are skipped) and the route line is chosen the same way
 // (camnode lane, else spawn -> checkpoints -> gate), so progress values and checkpoint sections
 // line up with the crate audit. Nothing here asserts: a level that fails to build is recorded
@@ -558,7 +558,7 @@ function measureLevel(THREE, level, target, ctx) {
     return [before.length ? r1(p - before[before.length - 1]) : null, after.length ? r1(after[0] - p) : null]; };
 
   // ---- crates and clusters ----
-  const crates = level.crates.filter(c => !c.raceItem).map((c, i) => ({ c, i, kind: kindOf(c), outline: !!c.pending, box: c.box.clone(), p: c.mesh.position.clone() }));
+  const crates = level.crates.map((c, i) => ({ c, i, kind: kindOf(c), outline: !!c.pending, box: c.box.clone(), p: c.mesh.position.clone() }));
   const solidCrates = crates.filter(c => !c.outline && !c.c.concealed);
   { const Lk = 1.2 * S, parent = solidCrates.map((_, i) => i), find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
     const hash = new Map(), key = (x, z) => `${Math.floor(x / 2)},${Math.floor(z / 2)}`;
@@ -996,7 +996,6 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
     if (ONLY && !ONLY.includes(def.levelId)) continue;
     if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
-    if (def.skateRace) { skipped.push({ ...base, reason: def.levelId === 'coconut-cart-rally' ? 'cart race' : 'skate race' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }
     if (entry.data?.skatepark) { skipped.push({ ...base, reason: 'free-skate park (skatepark: true)' }); continue; }
@@ -1442,7 +1441,7 @@ function renderReport(out) {
     '- Everything is measured in the build-time state. Switch-activated outline crates and surfaces, deployed spin bridges and moving platforms are not walked; gaps they bridge appear as gaps or voids with the aid listed. Crumbling and phase pads count as solid.',
     '- Standability uses face normals (≈ 63° limit) and ignores ceilings, so a corridor column inside a closed building or under an overhang can see the floor beneath it; vert transitions, loops and tubes are walked only where they are flat enough.',
     '- Hazard sweeps are approximate envelopes (pendulum arc endpoints, fire-tiki breath sector at 65% of its turn, mover bounding boxes); enemy "edge" checks sample 16 points around each metre of patrol; danger/timing categories are by kind, not by measured lethality.',
-    '- Bonus rooms, races, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.', '');
+    '- Bonus rooms, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.', '');
   return lines.join('\n');
 }
 

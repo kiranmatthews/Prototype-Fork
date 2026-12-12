@@ -112,7 +112,7 @@ export class PlayerSound {
     sfx.play(surface + '.' + kind, level * 0.75, heavy ? 1.1 - level * 0.21 : 1, 0.043);
   }
 
-  // The hero owns these channels. The caller has already excluded kart control,
+  // The hero owns these channels. The caller has already excluded
   // menus and spectator actors. Coyote gaps retain the last wheel material.
   mix(frame: {
     material: ContactMaterial | null;

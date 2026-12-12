@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
@@ -328,7 +329,7 @@ try {
   const meshVertices = Array.from({length:4096*3},(_,i)=>i%3===1?0:(i%17)/17);
   reject({...base(), components:Array.from({length:98},()=>({t:'mesh',p:[0,0,0],vertices:meshVertices,indices:[0,1,2],solid:false}))},
     "explicit geometry aggregate exceeds 400k vertices");
-  assert.ok(normalizeUserLevelEntries(published.levels), "published pack was rejected");
+  assert.ok(normalizeUserLevelEntries(published.levels.filter(supportedPackEntry)), "published pack was rejected");
   for (const entry of api.BUILTIN_LEVELS) if (entry.data) {
     assert.ok(normalize(JSON.parse(JSON.stringify(entry.data))), `${entry.id} source level was rejected`);
     checks++;

@@ -409,6 +409,7 @@ try {
     CAMPAIGN_ISLANDS,
     CAMPAIGN_LEVELS,
     CAMPAIGN_MAP_EDGES,
+    CAMPAIGN_MAP_ROUTES,
     CampaignStore,
     campaignLevelById,
   } = await server.ssrLoadModule(
@@ -566,7 +567,7 @@ try {
     left: [-1, 0],
     right: [1, 0],
   };
-  for (const edge of CAMPAIGN_MAP_EDGES) {
+  for (const edge of CAMPAIGN_MAP_ROUTES) {
     assert.equal(
       warpLevel.campaignMapNeighbor(
         edge.from,
@@ -736,13 +737,10 @@ try {
   const testCourse = campaignLevelById("test");
   assert.ok(testCourse);assert.equal(testCourse.name,"Uga Ambush");
   assert.equal(campaignLevelById("flats"),null,"an unrelated skate lab still substitutes for Uga Ambush");
-  const raceCourse=campaignLevelById("slipstream-race"),raceFallback=campaignLevelById("slip");
-  assert.equal(raceCourse.progressKey,raceFallback.progressKey);
-  assert.deepEqual(warpLevel.campaignPortalReturnPose(raceCourse.progressKey).position.toArray(),warpLevel.campaignPortalReturnPose(raceFallback.progressKey).position.toArray());
 
   const onlyStart=new Set(["treehouse-trail"]);
   assert.equal(warpLevel.campaignMapNeighbor("treehouse-trail",1,0,key=>onlyStart.has(key)),null,"locked destination accepted map navigation");
-  for(const edge of CAMPAIGN_MAP_EDGES){
+  for(const edge of CAMPAIGN_MAP_ROUTES){
     const pair=new Set([edge.from,edge.to]);
     for(const [direction,vector] of Object.entries(directionVector)) {
       assert.equal(warpLevel.campaignMapNeighbor(edge.from,...vector,key=>pair.has(key)),direction===edge.fromDirection?edge.to:null);
@@ -892,7 +890,7 @@ try {
   controller.enterSelected();controller.openSection("progress");assert.deepEqual(entered,["custard-creek"]);assert.deepEqual(sections,["progress"]);
   controllerStore.commitClear("custard-creek",{crystal:true});controller.refresh();
   for(const key of ["tribal-run","waterfall-climb","test-course"]){
-    const edge=CAMPAIGN_MAP_EDGES.find(edge=>edge.from===controller.selectedKey&&edge.to===key);
+    const edge=CAMPAIGN_MAP_ROUTES.find(edge=>edge.from===controller.selectedKey&&edge.to===key);
     assert.equal(navigateTo(key),true);settle();assert.equal(controller.selectedKey,key);
     if(key!=="test-course"){
       assert.equal(controllerStore.levelPlayable("test"),false,`${key} must be cleared before Uga Ambush`);
@@ -936,8 +934,8 @@ try {
   controller.deactivate();
 
   // Each authored axis must match its screen-space layout at both endpoints.
-  for(const definition of CAMPAIGN_LEVELS)Object.assign(controllerStore.active.levels[definition.progressKey],{cleared:true,cup:true,raceWon:true,timeMedal:'gold'});
-  for(const edge of CAMPAIGN_MAP_EDGES) for(const key of [edge.from,edge.to]) {
+  for(const definition of CAMPAIGN_LEVELS)Object.assign(controllerStore.active.levels[definition.progressKey],{cleared:true,cup:true,timeMedal:'gold'});
+  for(const edge of CAMPAIGN_MAP_ROUTES) for(const key of [edge.from,edge.to]) {
     controller.activate(warpLevel,key);
     touchCamera.aspect=16/9;controller.frameCamera(touchCamera,1/60);touchCamera.updateMatrixWorld();
     // A far island may lie behind the lens. Test the visible departing leg,

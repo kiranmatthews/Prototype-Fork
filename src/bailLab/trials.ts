@@ -107,7 +107,7 @@ export class BailTrial {
       start.set(2, 0.16, 18);
     }
     if (name === 'boardwalk') start.set(-13.48, 2.152, -61.1);
-    p.resetRacePosition(level, start, name === 'boardwalk' ? boardwalkHeading : forward, name === 'drop');
+    p.resetPosition(level, start, name === 'boardwalk' ? boardwalkHeading : forward, name === 'drop');
     if (name === 'boardwalk') p.speed = 17;
     p.endlessDeaths = true;
     p.masks = 0;

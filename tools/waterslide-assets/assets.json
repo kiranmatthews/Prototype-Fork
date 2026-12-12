@@ -23,14 +23,6 @@
       3.8
     ]
   },
-  "pump-station": {
-    "triangles": 7000,
-    "dimensions": [
-      6,
-      4,
-      4
-    ]
-  },
   "entrance-arch": {
     "triangles": 7000,
     "dimensions": [
@@ -38,42 +30,6 @@
       8,
       3
     ]
-  },
-  "ticket-booth": {
-    "triangles": 6000,
-    "dimensions": [
-      4,
-      4.5,
-      3
-    ]
-  },
-  "float-pile": {
-    "triangles": 5000,
-    "dimensions": [
-      3,
-      1.5,
-      3
-    ]
-  },
-  "safety-barrier": {
-    "triangles": 4000,
-    "dimensions": [
-      5,
-      1.5,
-      1
-    ]
-  },
-  "tropical-grove": {
-    "dimensions": [
-      8,
-      10,
-      7
-    ],
-    "triangles": 12000,
-    "textureResolution": "4k",
-    "colorTextureSize": 2048,
-    "dataTextureSize": 1024,
-    "lodRatio": 0.25
   },
   "planted-cliff": {
     "dimensions": [

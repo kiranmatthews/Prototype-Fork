@@ -40,7 +40,7 @@ when an editor target changes. Old best times alone do not invent an award.
 The map's fourth socket shows the best earned medal as a rotating embossed round coin
 without a ribbon or loop; missing awards use a dark filled circle. A tier change
 recolours the existing model without rebuilding it or restarting the deck flip.
-The race card has just three gold/silver/bronze rows, replacing personal-best rankings
+The medal card has just three gold/silver/bronze rows, replacing personal-best rankings
 and the duplicate target list. Earned tiers show EARNED instead of their target time.
 Progress shows all three benchmarks. Results show the medal
 earned by that attempt (not necessarily the player's saved best), with the same

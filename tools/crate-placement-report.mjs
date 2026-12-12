@@ -202,9 +202,9 @@ function measureLevel(THREE, level, target, ctx) {
     b.max.y <= y + .3 && (groundY === null || b.max.y >= groundY - .3));
   const lethalWater = (x, z) => level.lethalWaterSurfaceAt?.(x, z) ?? null;
 
-  // ---- crates (race item boxes are out of scope) and checkpoint crates ----
+  // ---- crates and checkpoint crates ----
   const items = [];
-  level.crates.forEach((c, i) => { if (!c.raceItem) items.push({ c, ref: `c${i}`, kind: kindOf(c), cp: false }); });
+  level.crates.forEach((c, i) => { items.push({ c, ref: `c${i}`, kind: kindOf(c), cp: false }); });
   level.checkpoints.forEach((c, i) => items.push({ c, ref: `cp${i}`, kind: 'checkpoint', cp: true }));
   const byCrate = new Map(items.map(it => [it.c, it]));
   for (const it of items) {
@@ -700,7 +700,6 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
     if (ONLY && !ONLY.includes(def.levelId)) continue;
     if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
-    if (def.skateRace) { skipped.push({ ...base, reason: def.levelId === 'coconut-cart-rally' ? 'cart race (crates are race item boxes)' : 'skate race (crates are race item boxes)' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }
     if (entry.data?.skatepark) { skipped.push({ ...base, reason: `free-skate park (skatepark: true); ${crateComponents(entry.data)} crate components` }); continue; }
@@ -982,7 +981,7 @@ function renderReport(out) {
   const J = C.jump;
   lines.push('## Method', '',
     '- **Loading.** Each level is constructed with `new Level(scene, entry)` inside the headless `withSkateRuntime` harness (the `tools/audit-crate-layout.mjs` pattern). The published pack is restored into the in-memory store first, as a fresh browser does, so `findLevel()` returns what a new player gets. A failed build is recorded and the run continues; nothing asserts.',
-    '- **Crates.** Measured from `level.crates` (after the ×1.2 cluster enlargement, so every crate is a 1.152 m cube) and `level.checkpoints`. Race item boxes are excluded. The derived end-of-course green ! is included and flagged `systemic`. ' +
+    '- **Crates.** Measured from `level.crates` (after the ×1.2 cluster enlargement, so every crate is a 1.152 m cube) and `level.checkpoints`. The derived end-of-course green ! is included and flagged `systemic`. ' +
       '"Counted" follows `Level.totalCrates`: every crate except !, green !, steel and steel-arrow crates. Checkpoint crates, which the gem tally also includes, are reported separately. Outline crates are reported under their underlying kind. Component indices (`cid`) index the level\'s built data (`builtFromData.components`). Native builders (`beachfront`, `jungle`, `dark`) have none, so those crates are named `c<n>` in `level.crates` order.',
     '- **Route and sections.** The route line is the level\'s camnode lane (`lanePts`), used when spawn and gate lie within 40 m of it and it spans at least half its length. Otherwise it is spawn → checkpoints → gate, as in `Level.bonusCourseRoute`. ' +
       'Each crate is projected in 3D onto the line, like `Level.laneDirAt`: *progress* is arc length from the spawn\'s projection toward the gate\'s, and *lateral* is the signed horizontal offset. Checkpoint progress values split the route into sections. Density is counted crates per 100 m of spawn→gate route.',
@@ -1091,7 +1090,7 @@ function renderReport(out) {
     '- Reach is a geometric budget (peak heights from `src/tuning.ts`, 2 m / 6 m / 15 m search radii), not a simulation. It ignores run-up speed, air control, charged skate ollies and moving geometry. *none-found* means "nothing detected", not "proven unreachable".',
     '- The state is the level at build time: switches unpressed, spin bridges closed, movers at phase 0, phase pads in their initial state. Outline crates and surfaces are reported separately, and crate rails are also counted with outlines materialised.',
     '- Hidden-from-camera crates were not estimated. Fast sections use route grade and speed pads only; actual skating speed is not simulated.',
-    '- Bonus rooms, races, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.', '');
+    '- Bonus rooms, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.', '');
   return lines.join('\n');
 }
 

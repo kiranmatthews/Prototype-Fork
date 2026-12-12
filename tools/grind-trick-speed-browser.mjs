@@ -57,7 +57,7 @@ async function run(kind, boost) {
   return { launch, landed };
 }
 try {
-  for (const lite of [true, false]) for (const level of ['jungle-cup', 'slip']) {
+  for (const lite of [true, false]) for (const level of ['jungle-cup', 'skystream']) {
     await page.goto(`${base}/?playtest&level=${level}${lite ? '&lite' : ''}`, { timeout: 120000 });
     await page.waitForFunction(() => window.__game && !window.__game.gameFlow.blocksGameplay, null, { timeout: 180000 });
     if (level === 'jungle-cup') {
@@ -103,7 +103,7 @@ try {
     const stamp = await page.locator('.hud-build').textContent(); assert.match(stamp, /Codex\/sol fork/); stamps.push(stamp);
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS ${results.length} native keyboard reward comparisons (${results.length * 2} flights), authored Jungle Cup and The Slipstream rails, lite/full Chrome; clean consoles and build stamps.`);
+  console.log(`PASS ${results.length} native keyboard reward comparisons (${results.length * 2} flights), authored Jungle Cup and The Skystream rails, lite/full Chrome; clean consoles and build stamps.`);
 } finally {
   await writeFile(`${output}/review.json`, JSON.stringify({ base, stamps, results, errors }, null, 2));
   await browser.close();

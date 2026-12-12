@@ -6,7 +6,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:5354').replace(/\/$/,'');
 const metadata=JSON.parse(await readFile(new URL('../src/edgeGrindingSnapshots.json',import.meta.url),'utf8'));
 const selected=process.env.EDGE_BROWSER_LEVELS?.split(',');
-const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','slip','dark','descent','beachfront','meshylook-thorns','astra-chimeworks','backport-lab'];
+const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','dark','descent','beachfront','meshylook-thorns','backport-lab'];
 const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','ghost-train','waterpark-cup','island-hopper','bonus-easy']);
 const mode=process.env.EDGE_BROWSER_MODE??'full';
 assert.ok(['full','lite','both'].includes(mode),'EDGE_BROWSER_MODE must be full, lite or both');

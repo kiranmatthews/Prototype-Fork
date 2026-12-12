@@ -4,7 +4,7 @@ import {createServer} from 'vite';
 import * as THREE from 'three';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false}});
-const {CAMPAIGN_ISLANDS:islands,CAMPAIGN_LEVELS:levels,CAMPAIGN_MAP_EDGES:edges}=await server.ssrLoadModule('/src/campaign.ts');
+const {CAMPAIGN_ISLANDS:islands,CAMPAIGN_LEVELS:levels,CAMPAIGN_MAP_ROUTES:routes,CAMPAIGN_MAP_EDGES:edges}=await server.ssrLoadModule('/src/campaign.ts');
 await server.close();
 const base=process.argv[2]||'http://127.0.0.1:6264/';
 const out=process.env.ISLAND_REVIEW_DIR||'/private/tmp/island-worlds-final';
@@ -58,7 +58,7 @@ try{
  assert.deepEqual(report.geometry.failures,[]);assert.deepEqual(report.geometry.overlaps,[]);
  assert.equal(report.geometry.routes,edges.length-report.geometry.crossings);
  assert.ok(report.geometry.maxFoundationHeight<10,'floating island has sea-length columns');
- const keys=process.env.MAP_TRANSFERS_ONLY?[]:process.env.MAP_ALL_VIEWS?levels.map(l=>l.progressKey):islands.map(i=>i.levelKeys[0]);
+ const keys=process.env.MAP_TRANSFERS_ONLY?[]:process.env.MAP_ALL_VIEWS?levels.filter(l=>!l.inactive).map(l=>l.progressKey):islands.map(i=>i.levelKeys[0]);
  for(const key of keys){
   await go(key);
   const state=await page.evaluate(key=>{
@@ -71,10 +71,10 @@ try{
   assert.ok(Math.abs(state.screen[0])<.85&&Math.abs(state.screen[1])<.85,key+' skater is off screen');assert.ok(state.facing>.995);
   await page.screenshot({path:out+'/'+key+'.png'});report.views.push(state);console.log('Full-resolution view',key);
  }
- for(const edge of edges.filter(e=>levels.find(l=>l.progressKey===e.from).islandId!==levels.find(l=>l.progressKey===e.to).islandId)){
+ for(const edge of routes.filter(e=>levels.find(l=>l.progressKey===e.from).islandId!==levels.find(l=>l.progressKey===e.to).islandId)){
   for(const [from,to] of [[edge.from,edge.to],[edge.to,edge.from]]){
    await go(from);
-   const edge=edges.find(e=>e.from===from&&e.to===to||e.to===from&&e.from===to);
+   const edge=routes.find(e=>e.from===from&&e.to===to||e.to===from&&e.from===to);
    const direction=edge.from===from?edge.fromDirection:edge.toDirection;
    assert.ok(direction);
    await page.evaluate(()=>{

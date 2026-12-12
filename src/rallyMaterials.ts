@@ -2,7 +2,6 @@ import * as THREE from 'three';
 
 // Shared procedural detail: no additional texture fetches, reflection cameras,
 // time-driven noise, or distance-dependent geometry. UVs are course metres / 5.
-export const RALLY_SUN=[-.18,.16,-.97] as const;
 export const RALLY_NOISE=/* glsl */`
  float rallyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float rallyNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(rallyHash(i),rallyHash(i+vec2(1,0)),f.x),mix(rallyHash(i+vec2(0,1)),rallyHash(i+1.0),f.x),f.y);}
@@ -88,34 +87,6 @@ export function createRallyCloth(clock:{value:number}){
   `);
  };
  m.customProgramCacheKey=()=> 'rally-pinned-canvas-v1';return m;
-}
-
-
-export function createRallyLamp(glow=false){
- const m=new THREE.MeshBasicMaterial({color:'#edf6ff',toneMapped:false,side:THREE.DoubleSide,
-  ...(glow?{transparent:true,opacity:.82,depthWrite:false,blending:THREE.AdditiveBlending}:{})});
- m.name=glow?'Floodlight optical halo':'Floodlight luminous optic';
- // HDR white cores feed bloom where enabled. The local feathered glow keeps
- // the lamp visibly luminous even with the optional post stack turned off.
- m.color.multiplyScalar(glow?3.4:6);
- if(glow){
-  // Each halo is a single plane: drawing its back and front separately adds
-  // a redundant pass. DoubleSide still keeps both viewing directions visible.
-  m.forceSinglePass=true;
-  m.onBeforeCompile=s=>{
-   s.vertexShader='varying vec2 vLampUv;\n'+s.vertexShader;
-   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvLampUv=uv;');
-   s.fragmentShader='varying vec2 vLampUv;\n'+s.fragmentShader;
-   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    vec2 p=vLampUv*2.0-1.0;float r2=dot(p,p);
-    float core=exp(-r2*8.0),bloom=exp(-r2*2.1)-exp(-2.1);
-    diffuseColor.a*=max(0.0,core*.5+bloom*.35);
-    if(diffuseColor.a<.004)discard;
-   `);
-  };
-  m.customProgramCacheKey=()=> 'stadium-lamp-halo-v2';
- }
- return m;
 }
 
 /** Backing and cutout artwork share one atlas, material and draw call. Negative

@@ -117,7 +117,7 @@ g.launchReview.beforeStep=()=>{
   let best=Infinity,at=progress;
   for(let s=Math.max(0,progress-10);s<Math.min(DESERT_LENGTH,progress+25);s+=1){const q=desertPoint(s),d=(q[0]-p.pos.x)**2+(q[2]-p.pos.z)**2;if(d<best){best=d;at=s;}}
   progress=at;const target=desertPoint(at+12),dx=target[0]-p.pos.x,dz=target[2]-p.pos.z;
-  const cf=p.raceInputBasis(g.getLevel());
+  const cf=p.inputBasis(g.getLevel());
   const f=dx*cf.x+dz*cf.z,l=-dx*cf.z+dz*cf.x;
   const distance=Math.hypot(dx,dz)||1;g.input.moveY=f/distance*.8;g.input.moveX=l/distance*.8;
   const jumping=DESERT_GAPS.some(gap=>at>gap.chargeFrom&&at<gap.releaseAt);

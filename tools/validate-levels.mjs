@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
@@ -33,6 +34,7 @@ if (!Array.isArray(payload?.levels)) errors.push("root.levels must be an array")
 
 const ids = new Set();
 for (const [levelIndex, level] of (payload.levels ?? []).entries()) {
+  if (!supportedPackEntry(level)) continue;
   const label = `levels[${levelIndex}]`;
   if (!level || typeof level !== "object") {
     errors.push(`${label} must be an object`);

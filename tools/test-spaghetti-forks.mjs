@@ -4,9 +4,9 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const output=process.env.SPAGHETTI_OUTPUT??'/private/tmp/spaghetti-forks';
 await mkdir(output,{recursive:true});
 const reports=[];
-for(const platforming of [false,true])await withBlockworksRuntime(async r=>{
- const source=r.sourceModule[platforming?'SPAGHETTI_RAILS_PLATFORMING_LEVEL':'SPAGHETTI_RAILS_LEVEL'];
- const islands=r.sourceModule[platforming?'SPAGHETTI_PLATFORMER_ISLANDS':'SPAGHETTI_RACE_ISLANDS'];
+await withBlockworksRuntime(async r=>{
+ const source=r.sourceModule.SPAGHETTI_RAILS_PLATFORMING_LEVEL;
+ const islands=r.sourceModule.SPAGHETTI_PLATFORMER_ISLANDS;
  const {spaghettiSamples}=await r.server.ssrLoadModule('/src/levels/spaghetti-infinite-course.ts');
  const forks=source.components.filter(c=>c.t==='rail'&&c.nm.includes('fork'));
  const ray=new r.THREE.Raycaster(),departures=new Map();let maxYaw=0,level=0,downhill=0;
@@ -30,7 +30,7 @@ for(const platforming of [false,true])await withBlockworksRuntime(async r=>{
   }
  }
  const mainJunctions=[...departures.keys()].filter(n=>!n.startsWith('Recovery')).length;
- assert.ok(mainJunctions>=(platforming?30:20),'Frequent forks remain on primary platforms after the race is shortened');
+ assert.ok(mainJunctions>=(30),'Frequent forks remain on primary platforms');
  assert.ok(level>=12&&downhill>=forks.length*.25,'Both same-height choices and genuine height transfers are distributed through the course');
  let downhillPairs=0;
  const sampled=source.components.filter(c=>c.t==='rail').map(c=>({name:c.nm,points:spaghettiSamples(c)}));
@@ -48,7 +48,7 @@ for(const platforming of [false,true])await withBlockworksRuntime(async r=>{
  const categories=new Map();
  for(const c of forks){
   const p=spaghettiSamples(c),drop=p[0][1]-p.at(-1)[1];
-  const kind=c.nm.startsWith('Recovery')?'recovery':platforming?c.nm.split('/ fork /')[1]:c.nm.split('/').at(-1).trim();
+  const kind=c.nm.startsWith('Recovery')?'recovery':c.nm.split('/ fork /')[1];
   const grade=drop/(p[0][2]-p.at(-1)[2]),loop=source.verticalLoop;
   const key=kind+'/'+(Math.abs(drop)<1?'level':grade>.2?'steep':'shallow')+'/'+Math.floor((p[0][1]-loop.minY)/(loop.height/3));
   if(!categories.has(key))categories.set(key,c);
@@ -66,7 +66,7 @@ for(const platforming of [false,true])await withBlockworksRuntime(async r=>{
    if(maxT>rail.totalLength-4||r.p.totalDeaths>deaths)break;
   }
   const ride={name:c.nm,caught,frames,maxT,length:rail.totalLength,end:r.p.pos.toArray(),deaths:r.p.totalDeaths-deaths};rides.push(ride);
-  await writeFile(output+'/progress.json',JSON.stringify({platforming,rides},null,2));
+  await writeFile(output+'/progress.json',JSON.stringify({platforming:true,rides},null,2));
   assert.ok(caught&&maxT>rail.totalLength-4,'Native grind cannot complete '+JSON.stringify(ride));
   assert.equal(ride.deaths,0);
  }
@@ -87,6 +87,6 @@ for(const platforming of [false,true])await withBlockworksRuntime(async r=>{
   const minimumGain=2*source.verticalLoop.height/288;
   assert.ok(downhillFrames>8&&exitSpeed>entrySpeed+minimumGain,'The compressed descent still earns speed on real sloping ground: '+JSON.stringify(slopes.at(-1)));
  }
- const report={platforming,rails:forks.length,junctions:departures.size,mainJunctions,downhillPairs,level,downhill,maxYaw,rides,slopes};reports.push(report);
+ const report={platforming:true,rails:forks.length,junctions:departures.size,mainJunctions,downhillPairs,level,downhill,maxYaw,rides,slopes};reports.push(report);
  await writeFile(output+'/report.json',JSON.stringify(reports,null,2));console.log(JSON.stringify(report));
-},{modulePath:platforming?'/src/levels/spaghetti-rails-platforming.ts':'/src/levels/spaghetti-rails.ts',source:m=>m[platforming?'SPAGHETTI_RAILS_PLATFORMING_LEVEL':'SPAGHETTI_RAILS_LEVEL'],levelId:platforming?'spaghetti-rails-platforming':'spaghetti-rails',endlessDeaths:true});
+},{modulePath:'/src/levels/spaghetti-rails-platforming.ts',source:m=>m.SPAGHETTI_RAILS_PLATFORMING_LEVEL,levelId:'spaghetti-rails-platforming',endlessDeaths:true});

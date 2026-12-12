@@ -58,7 +58,7 @@ g.renderQualitySettings.setRegularResolution(720);
 g.launchReview.beforeStep=()=>{
   if(!driving)return;const p=g.player;let best=Infinity,at=progress;
   for(let s=Math.max(0,progress-10);s<Math.min(DESERT_LENGTH,progress+30);s+=1){const q=desertPoint(s),d=(q[0]-p.pos.x)**2+(q[2]-p.pos.z)**2;if(d<best){best=d;at=s;}}
-  progress=at;const target=desertPoint(at+12),dx=target[0]-p.pos.x,dz=target[2]-p.pos.z,cf=p.raceInputBasis(g.getLevel()),distance=Math.hypot(dx,dz)||1;
+  progress=at;const target=desertPoint(at+12),dx=target[0]-p.pos.x,dz=target[2]-p.pos.z,cf=p.inputBasis(g.getLevel()),distance=Math.hypot(dx,dz)||1;
   g.input.moveY=(dx*cf.x+dz*cf.z)/distance*.65;g.input.moveX=(-dx*cf.z+dz*cf.x)/distance*.65;g.input.grabHeld=p.speed>18;
 };
 function update(){

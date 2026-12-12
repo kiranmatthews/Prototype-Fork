@@ -1,5 +1,5 @@
 import type {CustomComponent} from '../level';
-import type {SpaghettiPoint as P} from './spaghetti-rails';
+import type {SpaghettiPoint as P} from './spaghetti-platformer-p1';
 
 /** Jump language: amber takeoff chevrons, pale receiving brackets.
  * These flank the supported rail ends without collision or a grind line. */

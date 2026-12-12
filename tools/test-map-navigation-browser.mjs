@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'));
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
-const { CAMPAIGN_LEVELS: levels, CAMPAIGN_MAP_EDGES: edges, CAMPAIGN_ISLANDS: islands } = await server.ssrLoadModule('/src/campaign.ts');
+const { CAMPAIGN_LEVELS: levels, CAMPAIGN_MAP_ROUTES: edges, CAMPAIGN_ISLANDS: islands } = await server.ssrLoadModule('/src/campaign.ts');
 await server.close();
 const byKey = key => levels.find(level => level.progressKey === key);
 const onePerIsland = frame => {
@@ -37,7 +37,7 @@ try {
       await page.evaluate(() => {
         const g = window.__game;
         for (const progress of Object.values(g.campaign.active.levels))
-          Object.assign(progress, {cleared:true,crystal:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});
+          Object.assign(progress, {cleared:true,crystal:true,boxGem:true,timeMedal:'gold',cup:true});
         g.campaign.setMapFocus('treehouse-trail'); g.switchLevel('warproom');
       });
       await page.waitForFunction(() => window.__game.getWorldMapDiagnostics().skaters.length === 6);
@@ -59,7 +59,7 @@ try {
       // former winding made the right key walk left across the screen.
       for(const island of islands){
         await focus(island.levelKeys[0]);
-        for(const to of island.levelKeys.slice(1)){
+        for(const to of island.levelKeys.slice(1).filter(key=>!byKey(key).inactive)){
           await page.evaluate(()=>{
             const g=window.__game;let previous=g.player.renderPosition.clone();
             window.__coastFrames=[];window.__recordCoast=true;

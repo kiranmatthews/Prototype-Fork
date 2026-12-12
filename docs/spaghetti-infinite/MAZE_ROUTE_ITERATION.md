@@ -1,7 +1,7 @@
 # Lanternworks: an itinerary through the existing maze
 
 Local iteration, 2–3 November 2026. This replaces the straight stepping-stone
-box route from `149073f8`. The race remains at its previously approved layout.
+box route from `149073f8`.
 
 The original 616-platform maze is restored, including its six evenly spaced
 recovery tiers, small jump courts, ferries, crumbling ledges, kickers and spine
@@ -30,8 +30,7 @@ An ordered, smoothed 3D camera lane follows the itinerary. Carlisle's launch
 camera is enabled specifically for this looping platformer. Its persistent
 anchors rebase across the periodic seam in both camera slots. Spring air keeps
 its takeoff control frame so crossing another branch cannot turn the player's
-inputs mid-flight. Supported recovery releases a stale branch selection. The
-race retains its forward camera and existing settings.
+inputs mid-flight. Supported recovery releases a stale branch selection.
 
 ## Verification
 
@@ -44,8 +43,7 @@ race retains its forward camera and existing settings.
   connected rail network. Native movement/spin contacts collect all 110 crates
   at 94 stops; checkpoint, crystal and finish triggers pass.
 - 52,577 X/Z coverage checks and 2,148 collider rays retain complete fall
-  recovery. The sampled platformer misses land within 1.84 seconds. Race
-  coverage and periodic behaviour also pass unchanged.
+  recovery. The sampled platformer misses land within 1.84 seconds.
 - Chrome lite and full/native: authored-turn views, all six spring transfers,
   deep-wrap and obstructed-fall framing; no console errors. Native/MAX and
   normal presentation screenshots are retained. Apex screenshots pause only

@@ -1,5 +1,4 @@
 import { SKYSTREAM_SUN } from './skystreamSun';
-import {RALLY_NOISE,RALLY_SUN} from './rallyMaterials';
 import * as THREE from 'three';
 import { createSeaSkyGeometry, seaBackdropRadius } from './seaBackdrop';
 import {DESERT_PAINTED_SUN_UV} from './desertLighting';
@@ -15,7 +14,7 @@ export function installSkyProjection(
   hazeStrength: Scalar,
   opaque: Scalar,
   sea: Scalar,
-): { setDesertSun:(direction:readonly number[]|null)=>void;setCloudRoadSky:(enabled:boolean)=>void; setSeaLevel: (height: number | null) => void;setHazeElevation:(elevation:number)=>void;setDustHaze:(amount:number)=>void;setStormGlow:(strength:number,azimuth:number)=>void } {
+): { setDesertSun:(direction:readonly number[]|null)=>void;setCloudRoadSky:(enabled:boolean)=>void; setSeaLevel: (height: number | null) => void;setHazeElevation:(elevation:number)=>void;setStormGlow:(strength:number,azimuth:number)=>void } {
   const flatGeometry = sky.geometry;
   const seaGeometry = createSeaSkyGeometry();
   let seaLevel: number | null = null;
@@ -25,10 +24,8 @@ export function installSkyProjection(
   const textureTransform = { value: new THREE.Matrix3() };
   const poleColor = { value: new THREE.Color() };
   const hazeElevation = { value: .26 };
-  const dustHaze = { value: 0 };
   const cloudRoadSky={value:0},cloudSun={value:SKYSTREAM_SUN};
   const desertSun={value:new THREE.Vector4(0,1,0,0)};
-  const rallySun={value:new THREE.Vector3(...RALLY_SUN).normalize()};
   const stormGlow = { value: new THREE.Vector4(0,.27,-1,0) };
   let lastMap: THREE.Texture | null = null;
   sky.name = 'Distant sky backdrop';
@@ -71,7 +68,7 @@ export function installSkyProjection(
       uSkyHazeColor: hazeColor, uSkyHazeStrength: hazeStrength,
       uSkyOpaqueBackdrop: opaque, uSkySea: sea, uSkyPoleColor: poleColor,
       uSkyHazeElevation:hazeElevation,
-      uSkyStorm:stormGlow,uSkyDust:dustHaze,uRallySun:rallySun,uCloudRoadSky:cloudRoadSky,uCloudSun:cloudSun,
+      uSkyStorm:stormGlow,uCloudRoadSky:cloudRoadSky,uCloudSun:cloudSun,
       uDesertSun:desertSun,
     });
     shader.vertexShader = 'uniform mat4 uSkyCameraWorld; uniform float uSkySea; varying vec3 vSkyRay;\n' + shader.vertexShader;
@@ -102,12 +99,10 @@ export function installSkyProjection(
       uniform float uSkyHazeStrength, uSkyOpaqueBackdrop, uSkySea,uSkyHazeElevation;
       uniform float uCloudRoadSky;uniform vec3 uCloudSun;
       uniform vec4 uDesertSun;
-      uniform vec4 uSkyStorm;uniform float uSkyDust;uniform vec3 uRallySun;
-      ${RALLY_NOISE}
+      uniform vec4 uSkyStorm;
     ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 skyRay = normalize(vSkyRay);
-      if(uSkyDust<.5){
       #ifdef USE_MAP
         // Analytic longitude/latitude prevents a low-poly dome from bending
         // the waterline or pinching it at its triangle boundaries.
@@ -142,21 +137,6 @@ export function installSkyProjection(
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkyPoleColor,
           smoothstep(0.6, 0.96, skyRay.y));
       #endif
-      }else{
-        // The rally uses a clean analytic atmosphere. Do not sample the island
-        // panorama at all: recolouring it still leaves islands in the clouds.
-        float altitude=max(0.0,skyRay.y);
-        vec3 clearSky=mix(vec3(.88,.63,.32),vec3(.075,.32,.54),pow(altitude,.34));
-        vec2 cloudUv=skyRay.xz/(.22+abs(skyRay.y))*.85;
-        float cloud=rallyNoise(cloudUv*2.0)*.62+rallyNoise(cloudUv*5.4)*.27+rallyNoise(cloudUv*13.0)*.11;
-        float wisps=smoothstep(.51,.71,cloud)*(1.0-smoothstep(.62,.97,altitude));
-        clearSky=mix(clearSky,vec3(1.0,.87,.67),wisps*.60);
-        float sunDistance=length(skyRay-uRallySun);
-        float disc=1.0-smoothstep(.008,.011,sunDistance);
-        float corona=exp(-sunDistance*sunDistance*420.0);
-        float hazeGlow=exp(-sunDistance*sunDistance*12.0);
-        diffuseColor=vec4(clearSky+vec3(5.5,4.6,3.0)*disc+vec3(.7,.42,.17)*corona+vec3(.14,.075,.024)*hazeGlow,1.0);
-      }
       float stormCone=pow(max(0.0,dot(skyRay,normalize(uSkyStorm.xyz))),10.0);
       float stormCloud=smoothstep(.035,.18,skyRay.y)*(1.0-smoothstep(.55,.9,skyRay.y));
       diffuseColor.rgb+=vec3(.22,.28,.36)*uSkyStorm.w*stormCone*stormCloud*(1.0-uSkySea);
@@ -188,7 +168,7 @@ export function installSkyProjection(
     `);
   };
   material.customProgramCacheKey = () => 'sea-level-hemisphere-v10-matched-desert-sun';
-  return {setDesertSun(direction){if(direction)desertSun.value.set(direction[0],direction[1],direction[2],1);else desertSun.value.w=0;},setCloudRoadSky(enabled){cloudRoadSky.value=enabled?1:0;},setDustHaze(amount){dustHaze.value=THREE.MathUtils.clamp(amount,0,1);},setStormGlow(strength,azimuth){stormGlow.value.set(Math.sin(azimuth),.27,Math.cos(azimuth),THREE.MathUtils.clamp(strength,0,1));},setHazeElevation(elevation){hazeElevation.value=THREE.MathUtils.clamp(elevation,.02,1);},setSeaLevel(height) {
+  return {setDesertSun(direction){if(direction)desertSun.value.set(direction[0],direction[1],direction[2],1);else desertSun.value.w=0;},setCloudRoadSky(enabled){cloudRoadSky.value=enabled?1:0;},setStormGlow(strength,azimuth){stormGlow.value.set(Math.sin(azimuth),.27,Math.cos(azimuth),THREE.MathUtils.clamp(strength,0,1));},setHazeElevation(elevation){hazeElevation.value=THREE.MathUtils.clamp(elevation,.02,1);},setSeaLevel(height) {
     const enabled = height !== null;
     seaLevel = height; sea.value = enabled ? 1 : 0;
     sky.name = enabled ? 'Sea-level sky backdrop' : 'Distant sky backdrop';

@@ -11,7 +11,7 @@ const color=new THREE.Color(),vertex=new THREE.Vector3();
 export interface TempleFlameSample {age:number;seed:number;distance:number;travel:number;heat:number;radius:number;length:number;wave:number;x:number;y:number;z:number;yellow:number}
 export const createTempleFlameSample=():TempleFlameSample=>({age:0,seed:0,distance:0,travel:0,heat:0,radius:0,length:0,wave:0,x:0,y:0,z:0,yellow:0});
 
-/** The accepted Temple of Embers flame surface, shared by tiki breath and kart jets.
+/** The accepted Temple of Embers flame surface, used by tiki breath.
  * Two overlapping fans retain the original heat centres, ragged rims and cooling. */
 export function createTempleFlameGeometry(capacity:number){
   const geometry=new THREE.BufferGeometry(),indices:number[]=[];

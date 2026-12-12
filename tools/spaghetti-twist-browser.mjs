@@ -74,15 +74,6 @@ try{
  await page.evaluate(()=>{const g=window.__game,p=g.player;p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(15,20.08,-400),heading:p.camDir.clone().set(0,0,-1)});});
  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.__game.player.state==='finished',null,{timeout:15000});await page.keyboard.up('ArrowUp');
  report.finish=await page.evaluate(()=>({state:window.__game.player.state,crystal:window.__game.player.hasCrystal}));assert.ok(report.finish.crystal);await shot('finish');
- if(full){
-  await page.goto(base+'/?playtest&renderdiag&level=spaghetti-rails',{timeout:180000});
-  await page.waitForFunction(()=>window.__game?.getCurrentLevel().id==='spaghetti-rails'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:180000});
-  await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(null));await page.getByRole('button',{name:'RACE',exact:true}).click();
-  await page.waitForFunction(()=>window.__game.getSkateRace().phase==='running');
-  await page.keyboard.down('ArrowUp');await page.waitForTimeout(2000);await page.keyboard.up('ArrowUp');await shot('race-unchanged');
-  report.race=await page.evaluate(()=>{const g=window.__game;return {loop:g.getLevel().verticalLoop,state:g.player.state,speed:g.player.speed,phase:g.getSkateRace().phase};});
-  assert.ok(!report.race.loop.twist);assert.equal(report.race.loop.height,288);
- }
  assert.deepEqual(errors,[]);report.errors=errors;await writeFile(output+'/'+(full?'full':'lite')+'-browser.json',JSON.stringify(report,null,2));
  console.log(JSON.stringify({...report,wrap:{...report.wrap,samples:report.wrap.samples.length},repeatedFall:report.repeatedFall?{samples:report.repeatedFall.samples.length,deaths:report.repeatedFall.deaths}:undefined}));
 }catch(e){await shot('failure');await writeFile(output+'/'+(full?'full':'lite')+'-failure.json',JSON.stringify({...report,errors},null,2));throw e;}finally{await browser.close();}

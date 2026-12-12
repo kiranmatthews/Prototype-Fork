@@ -1,8 +1,6 @@
 import { t as message, label as localize, onLanguageChange } from './i18n';
 import { migrateParkDrive } from './legacyParkTuning';
 import {COLOURED_GEMS,type ColouredGemColour} from './colouredGems';
-import { RaceHud } from './race/hud';
-import type { RaceHudState } from './race/types';
 import { toolSectionId } from "./toolRoutes";
 import { DebugSidePanelGroup, type DebugSidePanel } from './debugSidePanels';
 // DOM overlay: Crash-style game HUD (counters that pop, THPS trick plate),
@@ -90,7 +88,6 @@ export interface Stats {
 }
 
 export interface HudState {
-  race?: RaceHudState;
   competitionFinishing?: boolean;
   /** Explicit opt-in for score-based challenges outside competition levels. */
   scoreChallengeActive?: boolean;
@@ -134,7 +131,6 @@ interface DebugMessageSnapshot {
 }
 
 export class UI {
-  readonly raceHud: RaceHud;
   private gameHudLayer: HTMLElement;
   private gameHudSurface!: GameHudSurface;
   private statsEl: HTMLElement;
@@ -581,7 +577,6 @@ export class UI {
     // to this parent only; descendants keep their live layout and animation
     // state for the native HUD renderer to read.
     this.gameHudLayer = div("game-hud-layer");
-    this.raceHud=new RaceHud();
     document.body.appendChild(this.gameHudLayer);
     this.bonusTransferHud=new BonusTransferHud(this.gameHudLayer);
 
@@ -924,9 +919,7 @@ export class UI {
     target: THREE.WebGLRenderTarget | null = renderer.getRenderTarget(),
     drawBeforeFade?: GameHudFrameState['drawBeforeFade'],
   ): boolean {
-    const racing=!!this.raceHud.state;
     const frame:GameHudFrameState={debugMessages:this.debugMessagesEnabled,boost:this.boostFrame,special:this.specialFrame,drawBeforeFade,
-      ...(racing?{life:null,fruit:null,crates:null,score:null,clock:null,trick:null,results:null,death:null}:{}),
       ...(this.bonusTransferHud.active?{drawExtra:(ctx:CanvasRenderingContext2D,size:{width:number;height:number})=>this.bonusTransferHud.paint(ctx,size.width,size.height)}:{})};
     if(target===null){
       const ratio=renderer.getPixelRatio();
@@ -1412,7 +1405,6 @@ export class UI {
       this.bonusTransferHud.setLifeFaceUrl(lifePortraitUrl(headStyle));
       this.lifeFaceStyle = headStyle;
     }
-    this.raceHud.update(s.race);
     if(performance.now()-this.bonusRevealStartedAt>500)this.gameHudLayer.classList.remove('hud-bonus-entering');
     if(s.bonusMode)s={...s,endlessDeaths:false};
     if(this.bonusTransferFrame)s={...s,
@@ -1448,7 +1440,7 @@ export class UI {
       this.hudVisibility.reset(s.fruitCollectionRevision, s.inventoryHeld);
     }
     let nextVisibility = this.hudVisibility.update({
-      mode: s.race ? "race" : this.hudMode === "hub" || this.hudMode === "competition" ? this.hudMode : s.bonusMode ? "bonus" : "standard",
+      mode: this.hudMode === "hub" || this.hudMode === "competition" ? this.hudMode : s.bonusMode ? "bonus" : "standard",
       fruitCollectionRevision: s.fruitCollectionRevision,
       inventoryHeld: s.inventoryHeld,
       hasEarnedRelic: s.hasCrystal || s.hasGem || s.hasComboGem || !!s.colouredGem,
@@ -1956,10 +1948,7 @@ export class UI {
 
   private syncHudVisibility(): void {
     if (!this.gameHudLayer) return;
-    const race = this.raceHud.state;
-    const raceSpecial = !!race && !race.vehicle && race.visible &&
-      (race.phase === 'running' || race.phase === 'countdown');
-    const avatarOnly = this.hudMode === 'competition' || !!race;
+    const avatarOnly = this.hudMode === 'competition';
     this.livesRowEl.classList.toggle('hud-avatar-only', avatarOnly);
     this.livesRowEl.classList.toggle('hud-deathcount', this.endlessDeaths && !avatarOnly);
     this.livesEl.style.display = avatarOnly ? 'none' : '';
@@ -2010,7 +1999,7 @@ export class UI {
     );
     this.setHudReveal(
       this.livesRowEl,
-      race ? raceSpecial : contextual && this.hudVisibilityFrame.showLife,
+      contextual && this.hudVisibilityFrame.showLife,
     );
     const explicitRunHud = this.runRowsHidden && !bonus;
     this.gameHudLayer.classList.toggle("hud-run-mode", explicitRunHud);

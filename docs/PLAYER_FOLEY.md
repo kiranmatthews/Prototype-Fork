@@ -32,7 +32,6 @@ The course uses real objects. Different simulations need their own actors, camer
 
 | Owner | Repeatable checks |
 | --- | --- |
-| Coconut Cart Rally and Slipstream | Start and abort countdown, drive past a rival, drift, jump, collide, boost, overheat, explode and restart. Check engine distance, thrust start/loop/end, skid, fire, crate gain, relay, warning, item and projectile events. No pedestrian feet underneath a kart. |
 | Jungle Cup and park skating | Countdown, trick streak, special, bail, reset and results. Push, put the board down, pivot both ways, stop, drop in and transfer a spine. The park has its own mute switch and media. |
 | Coastal Street, Rolling Bones, Cave Collapse and Jungle Minefield | Kite release, scrape and grab. Let the boulder catch the camera. Check the rolling bed, camera rush and three impacts separately. Test debris, collapse, mine alarm and detonation. |
 | Rooftop Relay and Carlisle harbour | Wait for a storm, pause mid-thunder and change level. Approach and leave the water, climb high, drop and teleport. Listen for distance and height changes, stopped tails and resumed beds. |
@@ -42,7 +41,7 @@ The course uses real objects. Different simulations need their own actors, camer
 
 ## What the rollback protects
 
-The baseline is `3ff71526`. All 107 registered IDs point to their original paths. Four previously unassigned recordings and seven credit or manifest files remain in place. The independent receipt also checks 56 files outside `public/sfx`, including dialogue, reference jumps and the embedded skate game. Regenerating the index never updates these hashes.
+The baseline is `3ff71526`. All 98 remaining registered IDs point to their original paths. Four previously unassigned recordings and six credit or manifest files remain in place. The independent receipt also checks 56 files outside `public/sfx`, including dialogue, reference jumps and the embedded skate game. Regenerating the index never updates these hashes.
 
 The replacement banks, their region list and the renderer that made them were removed. The engine still supports regions, actor gain, separate debounce channels, voice priority, bounded playback, material selection, loop continuity, deferred loading and optional reference jumps. The 14 surface names are test inputs. They currently share the original three shoe files, skate bed and grind bed. Wallrides keep their own original bed. A hanging bridge owns its own contact events. No replacement recording has been approved.
 

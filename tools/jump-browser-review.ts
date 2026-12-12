@@ -265,7 +265,7 @@ function setInspect(value: boolean) {
         {t: 'platform', p: [1080, -.09, -7], s: [20, .2, 16], slip:true, iceGrip:.08},
       ],
     }});
-    // Synthetic motion review has no race start. Keep its auto-created clock
+    // For this synthetic motion review, keep its auto-created clock
     // and combo orb out of the mount/ink silhouette at the inspection spawn.
     reviewLevel.setRunModesEnabled(false);
     resetInspector();

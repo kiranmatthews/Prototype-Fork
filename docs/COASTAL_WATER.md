@@ -31,8 +31,7 @@ Tidewater's engine, FFT, compute simulations, assets, or shader composition.
 - Sand and authored foam accents share the ocean's clock and surf parameters.
   The map retains its original sand/rock blends and shoreline outline controls.
 - The map's visual seabed shelves sit deep enough for the swell troughs. Far
-  ocean fill uses the same wave bands and camera-distance haze, including the
-  sea beneath the original Slipstream course.
+  ocean fill uses the same wave bands and camera-distance haze.
 - `materialStyle: "water"` is the editor-persistent, non-solid still-water
   material. Stagnant surfaces keep their original geometry and have no water
   animation shader. Custard Creek explicitly opts into the flowing treatment;
@@ -47,7 +46,7 @@ Tidewater's engine, FFT, compute simulations, assets, or shader composition.
 
 Every `CoastWater` consumer inherits the upgrade: the campaign map, source
 Beachfront, the native Descent coast, coastal street, Island Hopper,
-the Jungle swimming cove, Crab Chief reef, Slipstream scenery, and editor/custom
+the Jungle swimming cove, Crab Chief reef and editor/custom
 oceans. Tagged sheltered surfaces include the wreck moonpool and Deadwater
 maintenance wells. Recovered park authoring data also carries the tag;
 Deadwater Cup deliberately removes those wells and remains drained. Custard

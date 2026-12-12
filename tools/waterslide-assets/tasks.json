@@ -4,7 +4,7 @@
   "cliVersion": "0.3.1",
   "budgetCredits": 200,
   "startingBalance": 1431,
-  "scope": "The Slipstream abandoned waterslide, existing credits only; user maximum 200",
+  "scope": "Retained waterpark landmark source models",
   "tasks": {
     "broken-flume": {
       "resource": "image-to-3d",
@@ -44,47 +44,6 @@
           "path": ".img2threejs/waterslide-art/broken-flume/downloads/thumbnail.png",
           "bytes": 83926,
           "sha256": "2bd03637f66a0b94aa5447e016e846d0f0a55b5033a04ebd6caf2f20262647f0"
-        }
-      ]
-    },
-    "pump-station": {
-      "resource": "image-to-3d",
-      "state": "SUCCEEDED",
-      "operationId": "42cc3151-816f-4bad-8afc-6006886108b6",
-      "createdAt": "2026-10-15T10:40:38.345030+00:00",
-      "estimatedCredits": 15,
-      "payload": {
-        "image_url": "/Users/kiki/.codex/worktrees/slipstream-continuous/Prototype Fork/tools/waterslide-assets/references/pump-station.png",
-        "model_type": "smart-topology",
-        "ai_model": "meshy-t2",
-        "topology": "triangle",
-        "target_polycount": 7000,
-        "should_texture": true,
-        "enable_pbr": true,
-        "texture_resolution": "2k",
-        "target_formats": [
-          "glb"
-        ]
-      },
-      "balanceBefore": 1416,
-      "reference": "tools/waterslide-assets/references/pump-station.png",
-      "referenceSha256": "efeae6ec45c65877a241d8c9e0425e66a16df3767222fd16f73a7af6c5ad92d0",
-      "id": "01a13f26-555a-7773-a315-83b1eb4af10a",
-      "checkedAt": "2026-10-15T10:53:11.263693+00:00",
-      "progress": 100,
-      "consumedCredits": 15,
-      "finishedAt": 1792060871963,
-      "expiresAt": 1792320071963,
-      "downloads": [
-        {
-          "path": ".img2threejs/waterslide-art/pump-station/downloads/model.glb",
-          "bytes": 8700148,
-          "sha256": "6bb1f815da3f913e40baf1240b6a6591e889e3781034314b07d16ba797037b5b"
-        },
-        {
-          "path": ".img2threejs/waterslide-art/pump-station/downloads/thumbnail.png",
-          "bytes": 130602,
-          "sha256": "c000fdcd64920d24770a1bbb399886f41e0ba5ea39a75c8a25b65dc403ce42ca"
         }
       ]
     },
@@ -170,47 +129,6 @@
         }
       ]
     },
-    "ticket-booth": {
-      "resource": "image-to-3d",
-      "state": "SUCCEEDED",
-      "operationId": "9ff1ea7c-b1aa-44ac-b0f9-3033c0e1b56b",
-      "createdAt": "2026-10-15T11:02:36.253028+00:00",
-      "estimatedCredits": 15,
-      "payload": {
-        "image_url": "/Users/kiki/.codex/worktrees/slipstream-continuous/Prototype Fork/tools/waterslide-assets/references/ticket-booth.png",
-        "model_type": "smart-topology",
-        "ai_model": "meshy-t2",
-        "topology": "triangle",
-        "target_polycount": 6000,
-        "should_texture": true,
-        "enable_pbr": true,
-        "texture_resolution": "2k",
-        "target_formats": [
-          "glb"
-        ]
-      },
-      "balanceBefore": 1361,
-      "reference": "tools/waterslide-assets/references/ticket-booth.png",
-      "referenceSha256": "d45c9a37e228962e50dc8977183753bfd07660a0a6fd4823cfafb141b785691e",
-      "id": "01a13f3a-7156-7297-97cd-b5eee0807e52",
-      "checkedAt": "2026-10-15T11:18:10.066009+00:00",
-      "progress": 100,
-      "consumedCredits": 15,
-      "finishedAt": 1792062212935,
-      "expiresAt": 1792321412935,
-      "downloads": [
-        {
-          "path": ".img2threejs/waterslide-art/ticket-booth/downloads/model.glb",
-          "bytes": 8219536,
-          "sha256": "12ac75bcc4852919e6bfe0c1051eafbc2e11cce5b41465eb93d710022393a8d3"
-        },
-        {
-          "path": ".img2threejs/waterslide-art/ticket-booth/downloads/thumbnail.png",
-          "bytes": 305229,
-          "sha256": "1a4c99e5974be120fc0a0dd14f810cdfc0a476a249f71c1198432fd5db230b66"
-        }
-      ]
-    },
     "flume-support": {
       "resource": "image-to-3d",
       "state": "SUCCEEDED",
@@ -249,129 +167,6 @@
           "path": ".img2threejs/waterslide-art/flume-support/downloads/thumbnail.png",
           "bytes": 201784,
           "sha256": "eb5b825ff7b696586480a4cb7e044d0bdb5416ccb9762524522f712a80d2f4cc"
-        }
-      ]
-    },
-    "float-pile": {
-      "resource": "image-to-3d",
-      "state": "SUCCEEDED",
-      "operationId": "ab1e6d24-07a8-4723-8354-bd62be4b4a5d",
-      "createdAt": "2026-10-15T11:18:01.520487+00:00",
-      "estimatedCredits": 15,
-      "payload": {
-        "image_url": "/Users/kiki/.codex/worktrees/slipstream-continuous/Prototype Fork/tools/waterslide-assets/references/float-pile.png",
-        "model_type": "smart-topology",
-        "ai_model": "meshy-t2",
-        "topology": "triangle",
-        "target_polycount": 5000,
-        "should_texture": true,
-        "enable_pbr": true,
-        "texture_resolution": "2k",
-        "target_formats": [
-          "glb"
-        ]
-      },
-      "balanceBefore": 1331,
-      "reference": "tools/waterslide-assets/references/float-pile.png",
-      "referenceSha256": "d2ca07d2b1ca58de33b67dff209ff939226a25b9e68e5b92f93a5701854742ec",
-      "id": "01a13f48-8fd9-71ad-9aa2-0ae8e6f1802d",
-      "checkedAt": "2026-10-15T11:26:30.462920+00:00",
-      "progress": 100,
-      "consumedCredits": 15,
-      "finishedAt": 1792063123315,
-      "expiresAt": 1792322323315,
-      "downloads": [
-        {
-          "path": ".img2threejs/waterslide-art/float-pile/downloads/model.glb",
-          "bytes": 8449068,
-          "sha256": "35e694fabf6a348173f4de961209d7e8e41eb7e80efd30376b81a7520410f4ec"
-        },
-        {
-          "path": ".img2threejs/waterslide-art/float-pile/downloads/thumbnail.png",
-          "bytes": 195509,
-          "sha256": "57443916d34fd5fc834c4655cafbb6b469cd1ad42e1db94d4873da72dd90333f"
-        }
-      ]
-    },
-    "safety-barrier": {
-      "resource": "image-to-3d",
-      "state": "SUCCEEDED",
-      "operationId": "10614fa7-2ffa-4dc7-a4af-61751854d508",
-      "createdAt": "2026-10-15T11:18:05.469489+00:00",
-      "estimatedCredits": 15,
-      "payload": {
-        "image_url": "/Users/kiki/.codex/worktrees/slipstream-continuous/Prototype Fork/tools/waterslide-assets/references/safety-barrier.png",
-        "model_type": "smart-topology",
-        "ai_model": "meshy-t2",
-        "topology": "triangle",
-        "target_polycount": 4000,
-        "should_texture": true,
-        "enable_pbr": true,
-        "texture_resolution": "2k",
-        "target_formats": [
-          "glb"
-        ]
-      },
-      "balanceBefore": 1316,
-      "reference": "tools/waterslide-assets/references/safety-barrier.png",
-      "referenceSha256": "82e25cb9ce1ce81ad114ab3ccad4122f41d35c157d14947486c27312f2f60c45",
-      "id": "01a13f48-9eb9-71bd-882f-04f24ba81434",
-      "checkedAt": "2026-10-15T11:26:32.963949+00:00",
-      "progress": 100,
-      "consumedCredits": 15,
-      "finishedAt": 1792063118836,
-      "expiresAt": 1792322318836,
-      "downloads": [
-        {
-          "path": ".img2threejs/waterslide-art/safety-barrier/downloads/model.glb",
-          "bytes": 7401392,
-          "sha256": "27ad3aea28910ab2009ed860b61ae7f22067395b3019e7ad84c60336a6c44e71"
-        },
-        {
-          "path": ".img2threejs/waterslide-art/safety-barrier/downloads/thumbnail.png",
-          "bytes": 72790,
-          "sha256": "65f05be9dd8b027fe35c08d2e062bec1e77bd709ac271e81ba352c0b53bed469"
-        }
-      ]
-    },
-    "tropical-grove": {
-      "resource": "image-to-3d",
-      "state": "SUCCEEDED",
-      "operationId": "ed99ce2f-2c95-489e-b4df-26d99c19f6eb",
-      "createdAt": "2026-10-17T01:38:43.888080+00:00",
-      "estimatedCredits": 15,
-      "payload": {
-        "image_url": "/Users/kiki/.codex/worktrees/slipstream-continuous/Prototype Fork/tools/waterslide-assets/references/tropical-grove.png",
-        "model_type": "smart-topology",
-        "ai_model": "meshy-t2",
-        "topology": "triangle",
-        "target_polycount": 12000,
-        "should_texture": true,
-        "enable_pbr": true,
-        "texture_resolution": "4k",
-        "target_formats": [
-          "glb"
-        ]
-      },
-      "balanceBefore": 1211,
-      "reference": "tools/waterslide-assets/references/tropical-grove.png",
-      "referenceSha256": "40c87d9239d3c8904fe8b6f518e1067b30ebf70286915c41524e6756b67945cd",
-      "id": "01a14782-fa95-76f1-95bf-880995559c53",
-      "checkedAt": "2026-10-17T01:56:05.094474+00:00",
-      "progress": 100,
-      "consumedCredits": 15,
-      "finishedAt": 1792201217872,
-      "expiresAt": 1792460417872,
-      "downloads": [
-        {
-          "path": ".img2threejs/waterslide-art/tropical-grove/downloads/model.glb",
-          "bytes": 23352472,
-          "sha256": "afd9e0c77a7902b7a15f130a02e8bd6126ccf6125ffee0bac7f025bd0d3308cb"
-        },
-        {
-          "path": ".img2threejs/waterslide-art/tropical-grove/downloads/thumbnail.png",
-          "bytes": 329433,
-          "sha256": "d24e3e8e60c18a8dac4aac96c3a623d6e6a97ee4740febc670c02b13596badaf"
         }
       ]
     },

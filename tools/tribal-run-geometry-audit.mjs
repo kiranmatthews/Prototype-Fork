@@ -53,7 +53,7 @@ export function auditTribalGeometry(r){
  }
  assert.equal(source.components.filter(c=>c.t==='gate').length,1);
  assert.equal(l.checkpoints.length,9);assert.equal(l.cameraViews.length,0);
- assert.ok(!l.boulder&&!l.caveCollapse&&!l.skateRace,'Tribal Run must not become a chase or race');
+ assert.ok(!l.boulder&&!l.caveCollapse,'Tribal Run must not become a chase');
  assert.ok(source.killY<-11);
  for(const c of source.components.filter(c=>c.t==='mesh'&&c.solid!==false))assert.notEqual(c.edgeGrinding,false,'ordinary road edges must remain grindable');
  return{supportProbes,maxHeightError,openGaps,headingProbes,minHeadingDot,crateSeats,checkpoints:l.checkpoints.length,authoredRails:l.rails.length,surfaceEdges:l.surfaceEdgeRails.length};

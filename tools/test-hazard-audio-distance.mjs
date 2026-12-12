@@ -43,9 +43,7 @@ await withSkateRuntime(async({THREE,Level,server})=>{
     }
     for(let i=1;i<samples.length;i++)assert.ok(samples[i].volume<=samples[i-1].volume,spec.kind+' gets louder with distance');
     const diagonal=spec.range*.75;assert.equal(fire(diagonal,0,diagonal).length,0,'Use radial distance, not an axis-aligned box');
-    // Rival physics can temporarily overwrite playerPos; the human listener wins.
-    level.reset(true);level.raceAudioListener=at.clone().add(new THREE.Vector3(1000,0,0));level.playerPos.copy(at);spec.trigger(level);calls=[];level.update(0);assert.equal(calls.length,0);
-    report.push({kind:spec.kind,axisIndependent:true,radialCutoff:true,mechanismStillTransitions:true,oneCuePerTransition:true,humanListener:true,samples});
+    report.push({kind:spec.kind,axisIndependent:true,radialCutoff:true,mechanismStillTransitions:true,oneCuePerTransition:true,samples});
    }finally{level.dispose();}
   }
  }finally{sfx.play=originalPlay;}

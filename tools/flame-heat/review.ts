@@ -17,23 +17,12 @@ torchProfile.querySelector('select')!.onchange=e=>{
   }
 };
 let focus:THREE.Vector3|null=null,eye:THREE.Vector3|null=null,measure:unknown=null,benchmark:unknown=null,tikiReview=false;
-const kartButtons=document.createElement('span');kartButtons.innerHTML='<button>Review kart jets</button> <button>Review kart wreck</button>';panel.insertBefore(kartButtons,output);
-let kartFocus=false,kartFreeze=0;
-kartButtons.querySelectorAll('button').forEach((button,index)=>button.onclick=()=>{
-  const race=g.getSkateRace();if(!race.carts)return;
-  race.canStartTimeTrial=()=>true;race.start('time-trial',0);race.phase='running';
-  const carts=race.carts;carts.drive=()=>({moveX:0,moveY:0});
-  if(index===0)carts.thrustTime[0]=4;
-  else{carts.fleet.physics.carts[0].health=0;carts.wreck(0);}
-  kartFreeze=index===0?.45:1.6;
-  tikiReview=false;kartFocus=true;g.launchReview.rate=1;
-});
 const position=new THREE.Vector3();
 panel.querySelector('input')!.onchange=e=>{g.flameHeat.enabled=(e.target as HTMLInputElement).checked;};
 (panel.querySelector('[aria-label="Flame resolution"]') as HTMLSelectElement).onchange=e=>g.renderQualitySettings.setRegularResolution((e.target as HTMLSelectElement).value==='max'?null:720);
 (panel.querySelector('[aria-label="Flame animation"]') as HTMLSelectElement).onchange=e=>{const v=(e.target as HTMLSelectElement).value;g.flameHeat.reviewTime=v==='live'?null:Number(v);};
 buttons[0].onclick=()=>{
-  tikiReview=false;kartFocus=false;
+  tikiReview=false;
   const l=g.getLevel(),torch=l.torches.slice().sort((a:any,b:any)=>a.group.position.distanceToSquared(g.player.pos)-b.group.position.distanceToSquared(g.player.pos))[0];
   if(!torch)return;focus=torch.group.getWorldPosition(new THREE.Vector3());focus.y+=torch.group.userData.torchSpec.h+1;
   eye=focus.clone().add(new THREE.Vector3(-5,2,8));g.launchReview.rate=0;
@@ -44,13 +33,10 @@ buttons[1].onclick=()=>{
   tiki.update(c*.808-p,position);focus=tiki.group.localToWorld(new THREE.Vector3(0,1.2,4));
   eye=tiki.group.localToWorld(new THREE.Vector3(-9,5,10));g.launchReview.rate=0;
   tikiReview=true;
-  kartFocus=false;
 };
 buttons[2].onclick=()=>{g.launchReview.rate=0;};buttons[3].onclick=()=>{g.launchReview.rate=1;};
-buttons[4].onclick=()=>{focus=eye=null;tikiReview=kartFocus=false;g.launchReview.rate=1;};
+buttons[4].onclick=()=>{focus=eye=null;tikiReview=false;g.launchReview.rate=1;};
 g.launchReview.afterCamera=()=>{
-  if(kartFocus){const race=g.getSkateRace(),carts=race.carts;focus=carts.fleet.models[0].root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,1.3,0));eye=focus.clone().add(new THREE.Vector3(8,3.7,10));
-    if(kartFreeze&&race.elapsed>=kartFreeze){g.launchReview.rate=0;kartFreeze=0;}}
   if(tikiReview){const tiki=g.getLevel().fireTikis[0];tiki.update((tiki.spec.cycle??7.8)*.808-(tiki.spec.phase??0),tiki.group.position);}
   if(focus&&eye){g.camera.position.copy(eye);g.camera.up.set(0,1,0);g.camera.lookAt(focus);g.camera.updateMatrixWorld();}
 };

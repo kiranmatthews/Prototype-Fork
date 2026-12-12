@@ -170,6 +170,7 @@ function installHeadlessDom() {
     activeElement: null,
     querySelectorAll: selector => body.querySelectorAll(selector),
     fonts: null,
+    createTextNode: (text) => Object.assign(new FakeElement('text'), { textContent: text }),
     createElement: (tag) => new FakeElement(tag),
     createElementNS: (_namespace, tag) => new FakeElement(tag),
   };

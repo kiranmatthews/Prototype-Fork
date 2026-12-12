@@ -6,6 +6,7 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 import {makeInput} from './jungle-cup-harness.mjs';
 import { legacyCrateDimensionsPlugin } from './legacy-crate-envelope.mjs';
 const replay = JSON.parse(await readFile(new URL('./fixtures/slipstream-camera/replay.json', import.meta.url), 'utf8'));
+replay.level = 'landing-camera-fixture';
 await withBlockworksRuntime(async r => {
   const { Replayer } = await r.server.ssrLoadModule('/src/replay.ts');
   const { CameraFallHold } = await r.server.ssrLoadModule('/src/cameraRig.ts');
@@ -141,4 +142,4 @@ await withBlockworksRuntime(async r => {
   await writeFile(`${tmpdir()}/slipstream-fall-replay.json`, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
 }, { vitePlugins: [legacyCrateDimensionsPlugin()], modulePath: '/tools/fixtures/slipstream-camera/original-course.ts', source: m => m.SLIPSTREAM_2_LEVEL,
-  levelId: 'slipstream-2', endlessDeaths: true, maxFrames: 9000 });
+  levelId: replay.level, endlessDeaths: true, maxFrames: 9000 });

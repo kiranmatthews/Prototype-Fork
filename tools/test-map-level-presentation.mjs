@@ -7,6 +7,9 @@ const source = await readFile(new URL('../src/mapLevelPresentation.ts', import.m
 // renderer-owned presentation (its actual GPU path is browser-smoke-tested).
 const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ES2020 } }).outputText.replace(/^import .*;\n/gm, '');
 const { MapDeckFlip, MapLevelPresentation, MAP_DECK_FLIP_SECONDS: duration, mapTrialTime } = await import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`);
+// Match the default English catalog for keys and labels in this canvas fixture.
+globalThis.t = globalThis.label = text => text;
+globalThis.getLanguage = () => 'en';
 globalThis.TIME_MEDALS = ['gold', 'silver', 'bronze'];
 globalThis.TIME_MEDAL_COLORS = {gold: 0xf8c64e, silver: 0xc6d5e2, bronze: 0xc98246};
 globalThis.setTimeMedalTier = () => {};
@@ -63,7 +66,7 @@ assert.doesNotMatch(source, /COMBO_GEM_TINT/, 'retired compulsory combo slot ret
 assert.doesNotMatch(source, /new THREE.WebGLRenderer/, 'map cards must share the existing renderer');
 const ui = await readFile(new URL('../src/worldMapUI.ts', import.meta.url), 'utf8');
 assert.match(ui, /Your best times:.*mapTrialTime\(times\[i\]\)/, 'accessible map records omitted personal times');
-assert.match(source, /earned \? 'EARNED' : mapTrialTime\(targets\[tier\]\)/, 'earned medals replace obsolete target times');
+assert.match(source, /earned \? t\('EARNED'\) : mapTrialTime\(targets\[tier\]\)/, 'earned medals replace obsolete target times');
 assert.match(source, /renderer\.setRenderTarget\(oldTarget, oldFace, oldMip\)/);
 assert.match(source, /renderer\.setScissorTest\(scissorTest\); renderer\.autoClear = autoClear/);
 const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');

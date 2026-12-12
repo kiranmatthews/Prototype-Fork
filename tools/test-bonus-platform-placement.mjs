@@ -42,7 +42,7 @@ try {
  const {Level,findLevel}=await server.ssrLoadModule('/src/level.ts');
  const {CAMPAIGN_LEVELS}=await server.ssrLoadModule('/src/campaign.ts');
  const report=[];
- for(const entry of CAMPAIGN_LEVELS.filter(e=>!e.competition)){
+ for(const entry of CAMPAIGN_LEVELS.filter(e=>!e.placeholder&&!e.competition)){
   const definition=findLevel(entry.levelId)??findLevel(entry.fallbackLevelId);if(!definition){report.push({id:entry.levelId,requiresPublishedSnapshot:true});continue;}
   const level=new Level(new THREE.Scene(),definition);
   const platform=level.bonusPlatformDiagnostics;

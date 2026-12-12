@@ -56,12 +56,6 @@ build/typecheck, release-size check (997,265,231 bytes) and packaged Chrome
 replay/shortcut check pass. Packaged stamp: `Codex/sol fork · build 10-29 07:52 UTC`.
 Public deployment evidence is recorded in the release handoff.
 
-The older `test-camera-fall-replay.mjs` has a pre-existing mismatch in two late
-fatal-frame windows. The published baseline fails the same assertion. A
-side-by-side comparison confirmed identical hold decisions for all 8,347 frames
-between the old and new policies on that ordinary Slipstream fixture. Its three
-successful lower catches remain live. The legacy fixture was not rewritten.
-
 No level data changed, so `check:levels` was not needed. No `check:all` ran.
 
 To repeat the focused review, run `node tools/test-skystream-drop-camera.mjs`,

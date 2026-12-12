@@ -13,7 +13,11 @@ try {
  player.feed(out);assert.equal(out.jumpCancelled,true);assert.equal(out.jumpReleased,false);player.end();
  const legacy={...take,b:[1,1<<5]};assert.ok(isReplayFile(legacy));player.begin(legacy);player.feed(out);assert.equal(out.jumpCancelled,false);
  player.feed(out);assert.equal(out.jumpCancelled,false);assert.equal(out.jumpReleased,true);player.end();
- // Bits 13–16 append item/race/trial and analogue movement, 17–18 the debug checkpoint warps, 19 L2 (the board brake); bit 20 remains undeclared.
+ // Reserved bits in old recordings must leave live controls unchanged.
+ const reserved={...take,b:[7<<13,0]};assert.ok(isReplayFile(reserved));
+ const first=input(),next=input();player.begin(reserved);player.feed(first);player.feed(next);player.end();
+ assert.deepEqual(first,next);
+ // Bit 16 is analogue movement, 17–18 are the debug checkpoint warps, 19 is L2 (the board brake).
  assert.equal(isReplayFile({...take,b:[0,1<<19]}),true,'L2 channel refused');
  assert.equal(isReplayFile({...take,b:[0,1<<20]}),false,'undeclared channel accepted');
  console.log('PASS append-only cancellation replay bit, faithful abort playback, legacy lift semantics and unknown-bit rejection');

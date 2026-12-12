@@ -5,13 +5,11 @@ import {GameplayAnimationPresentation,gameplayAnimationDocument,prepareGameplayA
 import { createSkystreamSun } from './skystreamSun';
 import { installBananaBaySkySun } from './bananaBaySkySun';
 import { presentStartupFrame, finishStartup, failStartup, startupFailed } from "./startupScreen";
-import { LazyCountryClubCarts } from './golf-cart/lazyCarts';
 // Every built-in level's source: the game reads the registry from here on.
 // Keep it ahead of the imports that reach the toolkit (src/levelSources.ts).
 import './builtinLevels';
 import { SOUND_CHECK_ID } from './levels/sound-check';
 import { createSoundCheckHud } from './soundCheckHud';
-import { SkateRace } from './race/runtime';
 import {BoulderChaseCamera} from './boulderChase';
 import {CrackedDisplay} from './crackedDisplay';
 import {CarlisleSceneryCamera} from './carlisleSceneryCollision';
@@ -106,7 +104,6 @@ import { GameInterfaceSurface } from "./gameInterfaceSurface";
 import { BossPresentation } from './boss/presentation';
 import { ChiefCamera } from './boss/camera';
 import { ResultsPresentation } from "./resultsPresentation";
-import { RaceFinishPresentation } from "./race/finishPresentation";
 import { GameFlowVortexHost } from "./gameFlowVortex";
 import {
   CampaignStore,
@@ -689,7 +686,6 @@ function syncSkyBackdropVisibility(): void {
   sky.visible = !LITE && !fogBackdrop;
   skyMist.visible =
     skyCache.has(activeSky) &&
-    level.skateRace?.vehicle!=='golf-cart' &&
     !level.groundMeshes.some(mesh=>mesh.userData.cloudRoad) &&
     !level.water &&
     !LITE &&
@@ -779,7 +775,6 @@ function applyTheme(): void {
   skyOpaqueBackdrop.value=atmosphere.backdrop==='painted sky'?1:0;
   skyProjection.setHazeElevation(SKY_PRESETS[skyPreset].hazeElevation??.26);
   skyProjection.setStormGlow(0,Math.PI);stormSquall.stop();
-  skyProjection.setDustHaze(level.skateRace?.vehicle==='golf-cart'?1:0);
   scene.fog = editorViewActive || !atmosphere.fogEnabled ? null :
     new THREE.Fog(sceneFogColor, atmosphere.fogNear, atmosphere.fogFar);
   scene.background = sceneFogColor.clone();
@@ -905,7 +900,6 @@ async function prepareActivePresentationAssets(): Promise<void> {
     loadSky(activeSky),
     player.preparePresentationAssets(),
     worldMapController?.preparePresentation(),
-    skateRace.preparePresentationAssets(),
     level.prepareJungleAssets(),
     level.prepareSurfaceImages(),
     document.fonts?.ready,
@@ -1077,8 +1071,6 @@ function drawPrimaryScene(
     coastPost.resumeFromGameFlow();
     coastPostResumeCount++;
   }
-  const mud=skateRace.carts?.mud;
-  coastPost?.setMud(!editorViewActive&&!gameFlow.blocksGameplay&&mud?mud.lens:null,camera);
   const rain=level.rainPresentation;
   coastPost?.setRain(editorViewActive||gameFlow.blocksGameplay?0:rain.amount,rain.time);
   const storm=stormSquall.update(level,rain.time,
@@ -1120,13 +1112,12 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   const wantsPreCrtUi = coastPost?.active ?? false;
   const wantsPreCrtHud = showHud && wantsPreCrtUi;
   let overlayRan = false;
-  const raceUi=showHud&&!!ui.raceHud.state;
-  ui.setGameHudComposited(wantsPreCrtHud||raceUi);
-  gameInterface.setComposited(wantsPreCrtUi||raceUi);
+  ui.setGameHudComposited(wantsPreCrtHud);
+  gameInterface.setComposited(wantsPreCrtUi);
   renderPrimaryScene(
     dt,
     prepareOcean,
-    (wantsPreCrtUi||raceUi)
+    wantsPreCrtUi
       ? (context) => {
           const size = {
             width: context.inputWidth,
@@ -1149,18 +1140,17 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
 
   // Direct/lite fallback: the DOM copy remains visible, while the two
   // pre-existing WebGL overlay helpers still draw over the world.
-  ui.setGameHudComposited(raceUi);
-  gameInterface.setComposited(raceUi);
+  ui.setGameHudComposited(false);
+  gameInterface.setComposited(false);
   worldMapUI?.draw(renderer, dt);
   if (!showHud) return;
   player.drawFlyingFruit(renderer);
   ui.drawIcons(renderer, dt);
-  if(crackedDisplay.paintFrame || ui.raceHud.state){
+  if(crackedDisplay.paintFrame){
     // Direct/lite also captures world + cracks + curtain as one image.
     ui.setGameHudComposited(true);
     const size=renderer.getSize(new THREE.Vector2());
     ui.drawGameHud(renderer,{width:size.x,height:size.y},null,crackedDisplay.paintFrame);
-    if(raceUi)gameInterface.draw(renderer,{width:size.x,height:size.y},null);
   }
 }
 
@@ -1464,7 +1454,7 @@ const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
   bonusAvailable: () => level.allowsBonus && !level.bonusRoundCompleted,
 });
 const bossUI = new BossPresentation();
-const gameInterface = new GameInterfaceSurface(competitionUI, bossUI, ui.raceHud);
+const gameInterface = new GameInterfaceSurface(competitionUI, bossUI);
 const campaign = new CampaignStore();
 let worldMapController: WorldMapController | null = null;
 let worldMapUI: WorldMapUI | null = null;
@@ -1719,8 +1709,6 @@ let runStartRewards = {
   comboGem: false,
 };
 const player = new Player(scene);
-const skateRace=new SkateRace(scene,player,import.meta.env.DEV&&new URLSearchParams(location.search).has('fullRivals'),id=>campaign.runModesUnlocked(id));
-const countryClubCarts=new LazyCountryClubCarts(scene);
 let runStartInventory = { lives: player.lives, fruit: player.fruit };
 player.onWipeout = () => competition?.bail();
 const playerAnimationBinding = RigBinding.fromDefinition(player.animationRig.root,
@@ -1839,8 +1827,6 @@ player.enterLevel(current.id);
 player.hubMode = (current.id === "warproom" || level.isCampaignMap);
 applyEndlessDeaths();
 player.respawn(level, true);
-skateRace.attach(level,current.id);
-countryClubCarts.attach(level,current.id);
 applyRunModes(); // the saved MENU switch decides whether the pickups are there
 applyTheme();
 applyShadowFlags();
@@ -2039,6 +2025,7 @@ function switchLevel(
   // editor target from an older list — resolves to the default course rather
   // than taking the whole game down on entry.name.toUpperCase().
   const campaignTarget = campaignLevelById(id);
+  if (campaignTarget?.inactive) return false;
   const entry =
     findLevel(id) ??
     (campaignTarget?.fallbackLevelId
@@ -2112,8 +2099,6 @@ function switchLevel(
   player.competitionMode = isCompetitionLevel(entry.id);
   currentRunBonusBoxes = 0;
   player.respawn(level, true, preserveInventory, warpReturnPose ?? undefined);
-  skateRace.attach(level,entry.id);
-  countryClubCarts.attach(level,entry.id);
   syncCampaignPortalProgress();
   // Save data wins after the rider's hard reset. Level stores the crystal
   // baseline too, so a later reset cannot resurrect it.
@@ -2348,7 +2333,6 @@ function restoreCommittedRunRewards(): void {
 }
 
 function restartCurrentRun(): void {
-  if(skateRace.active){skateRace.reset(skateRace.mode);recorder.start(current.id,endlessDeathsOn);gameFlow.hide();paused=false;input.armMenuReleaseGuard();return;}
   guardGameplayFromMenu();
   if (!bonusSession) player.bankFlyingFruit();
   void gameFlow.transition(async () => {
@@ -2612,7 +2596,7 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
       if (current.id === "beachfront") introLevel = level;
     } catch (error) {
       // The destination is already live beneath the menu. A failed asset or
-      // lazy-module load (e.g. a cart-race chunk from an older deploy) must not
+      // lazy-module load must not
       // leave the confirmation over it, where every retry fails the same way.
       console.error(`Could not prepare ${destination.name}; returning to the Island Map.`, error);
       if (!returnToWarpRoom(targetId)) throw error;
@@ -3991,16 +3975,6 @@ player.onDeath = () => {
 };
 // Gameplay event hooks remain available for authored presentation. Do not
 // attach generic checkpoint, collectible or trick-instruction title popups.
-ui.raceHud.onStart=mode=>{if(mode==='race')input.raceStartPressed=true;else input.raceTrialStartPressed=true;};
-ui.raceHud.onItem=()=>{input.itemPressed=true;};
-ui.raceHud.onLeave=quitCurrentLevel;
-skateRace.onFinish=result=>{
-  if(result.mode==='time-trial'){
-    const medal=medalForTime(result.time,level.medalTimes);
-    campaign.commitTimeTrial(current.id,{time:result.time,medal});
-    recordTT(current.id,result.time);
-  }else campaign.commitRaceResult(current.id,{won:result.won,boxGem:result.boxGem});
-};
 player.onFinish = () => {
   pendingCompletion = { kind: bonusSession ? "bonus" : "normal" };
 };
@@ -4136,11 +4110,8 @@ const loopCameraFraming = new LoopCameraFraming();
 const cameraOverlayHeroFraming = new CameraHeroFraming();
 const boulderChaseCamera=new BoulderChaseCamera();
 const periodicSightline=new CameraSightline();
-const raceFinishPresentation=new RaceFinishPresentation();
-const raceFinishReducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
 let cameraVerticalLoopOffset=0;
 function updateCamera(dt: number): void {
-  raceFinishPresentation.restore(camera);
   if (cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
   const framingSnap = cameraRenderSnapVersion !== player.renderSnapVersion;
   periodicSightline.restore(camera);
@@ -4541,7 +4512,7 @@ const graphicsRecovery = new GraphicsRecovery(renderer.domElement, () => {
   recordPresentationStage('graphics-lost');
   sfx.stopLoops();suspendStormSquall();
   level.invalidateWarehouseEnvironment();
-  releaseLostGraphicsResources([scene,level,player,skateRace]);
+  releaseLostGraphicsResources([scene,level,player]);
   level.water?.resetGraphicsContext();
   // Release the post graph's owners as well as the driver's lost storage.
   // The next rendered frame recreates it with the same saved settings.
@@ -4588,9 +4559,7 @@ function allowRenderFrame(nowMs: number): boolean {
 function updateAudio(): void {
   const rain=level.atmosphere?.rain;
   sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
-  const carts = skateRace.carts;
-  const vehicleOwnsMovement = !!carts && (carts.isDriving(0) || carts.isAnimating(0));
-  player.updateMovementAudio(vehicleOwnsMovement, parkRiderPose?.brakeScraping === true);
+  player.updateMovementAudio(parkRiderPose?.brakeScraping === true);
   // Triple-mask invincibility gets its theme music for the whole ride.
   sfx.setLoop("uber", "uberMusic", player.uberTimer > 0, 0.65, 1);
   // Boulder rumble: the grind loop pitched way down, louder as it closes in.
@@ -4604,7 +4573,7 @@ function updateAudio(): void {
     0.3,
   );
 
-  if (!vehicleOwnsMovement) player.updateFootstepAudio();
+  player.updateFootstepAudio();
 }
 
 function currentHudState(): HudState {
@@ -4638,7 +4607,6 @@ function currentHudState(): HudState {
     hasGem: player.gemEarned && !runStartRewards.boxGem,
     hasComboGem: player.comboGemEarned && !runStartRewards.comboGem,
     colouredGem: level.colouredGemPickups.find(gem=>gem.collectedThisRun)?.colour,
-    race:skateRace.hud(),
     inventoryHeld: input.inventoryHeld,
     bonusMode: level.hudMode === "bonus",
   };
@@ -4792,12 +4760,6 @@ function advanceFrame(nowMs: number): void {
       return;
     }
   }
-  skateRace.attach(level,current.id);
-  countryClubCarts.attach(level,current.id);
-  countryClubCarts.setVisible(!editor.active);
-  skateRace.setVisible(!editor.active);
-  if(!gameFlow.blocksGameplay)skateRace.updateView(camera);
-  ui.raceHud.setBlocked(gameFlow.blocksGameplay||editor.active||paused);
   gameFlow.update(nowMs);
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
   const inSoundLab = current.id === SOUND_CHECK_ID;
@@ -4970,7 +4932,6 @@ function advanceFrame(nowMs: number): void {
   // pose followed by a catch-up step).
   while (acc + 1e-10 >= CONST.fixedStep) {
     launchReview?.beforeStep?.();
-    if(skateRace.active&&input.restartPressed){input.restartPressed=false;skateRace.reset(skateRace.mode);recorder.start(current.id,endlessDeathsOn);break;}
     const gameplayStep = competition?.phase !== 'finishing';
     // Placed in a park, he reads his stick against his own heading (or the authored view he stands in)
     // until the park camera has drawn him there, as Shopify's page sets it at a placement: not against
@@ -5009,13 +4970,6 @@ function advanceFrame(nowMs: number): void {
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);
-    else if(skateRace.active){
-      ui.raceHud.input(input);
-      // (the park camera reads each step, wherever it may film: a park, the chase camera, a skate surface)
-      parkChaseCamera.beforeStep(player);
-      skateRace.step(CONST.fixedStep,input);
-      parkChaseCamera.afterStep(player);
-    }
     else {
       parkChaseCamera.beforeStep(player);
       player.step(CONST.fixedStep, input, level);
@@ -5023,8 +4977,7 @@ function advanceFrame(nowMs: number): void {
       if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
     }
-    if(!skateRace.active)level.update(CONST.fixedStep);
-    countryClubCarts.step(CONST.fixedStep,player,skateRace);
+    level.update(CONST.fixedStep);
     player.flushLevelCrateRewards(level);
     competition?.trackActivity(CONST.fixedStep, player.competitionPerformingTrick);
     // Zero holds through all air/tricks/combos. A safe grounded end starts
@@ -5041,7 +4994,6 @@ function advanceFrame(nowMs: number): void {
     // Player.step authors the fixed pose. Only now is the simulation tick
     // complete and safe to publish to rendering.
     player.commitRenderStep(level);
-    if (skateRace.active) skateRace.commitRenderStep();
     // record exactly what the sim consumed (edges intact, pre-consume)
     // The finish is a presentation, like countdown/judging. Its HUD-dependent
     // duration must not consume a replay's next inputs or extend the recording.
@@ -5060,7 +5012,6 @@ function advanceFrame(nowMs: number): void {
   const renderAlpha = THREE.MathUtils.clamp(acc / CONST.fixedStep, 0, 1);
   try {
     player.applyRenderInterpolation(renderAlpha);
-    if(skateRace.active)skateRace.applyRenderInterpolation(renderAlpha);
     level.discardedBoards.applyRenderInterpolation(renderAlpha);
     level.applyCartonRenderInterpolation(renderAlpha);
 
@@ -5094,9 +5045,6 @@ function advanceFrame(nowMs: number): void {
     launchReview?.restoreCamera?.();
     if (!level.boulder?.course?.cameraRun && (player.waterDeathSurface!==null||(player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
     launchReview?.afterCamera?.();
-    raceFinishPresentation.frame(camera,skateRace,dt,window.innerWidth,window.innerHeight,
-      ui.raceHud.sceneViewport(window.innerWidth,window.innerHeight),raceFinishReducedMotion.matches);
-    if(skateRace.active)skateRace.updateView(camera);
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
   // Puffs integrate on the RENDER clock, not the fixed step: they are pure
   // decoration with no gameplay authority, and they must billboard against the
@@ -5200,7 +5148,6 @@ function advanceFrame(nowMs: number): void {
     // Render interpolation is presentation-only. Gameplay and the next fixed
     // tick must always see the exact current simulation-authored hierarchy.
     player.restoreRenderPose();
-    if(skateRace.active)skateRace.restoreRenderPose();
     level.discardedBoards.restoreRenderPose();
     level.restoreCartonRenderPose();
   }
@@ -5226,8 +5173,6 @@ requestAnimationFrame(frame);
   launchReview,
   getLaunchCameraDiagnostics: () => launchCamera.diagnostics,
   getParkCameraDiagnostics: () => parkChaseCamera.diagnostics,
-  getSkateRace: () => skateRace,
-  getGolfCarts: () => countryClubCarts.fleet,
   getCompetition: () => competition,
   competitionUI,
   competitionTuning: COMPETITION_TUNING,
@@ -5352,7 +5297,7 @@ level.updateSceneryView(camera);
 async function prepareStartupPresentation(): Promise<void> {
   await prepareLoadingVortexPresentation();
   await Promise.all([menuAssetsReady, level.prepareJungleAssets(), level.prepareSurfaceImages(),
-    player.preparePresentationAssets(), worldMapController?.preparePresentation(), skateRace.preparePresentationAssets(),
+    player.preparePresentationAssets(), worldMapController?.preparePresentation(),
     animationPreparation, level.mountedStart ? parkRiderPreparation : undefined]);
   await gameFlow.prepareMenuPresentation();
   await presentationAssets.waitUntilSettled();

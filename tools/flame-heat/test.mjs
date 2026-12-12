@@ -75,19 +75,8 @@ try{
   assert.ok(samples(breath.flames).every(p=>p[2]>2),'heat follows the travelling cutoff tail');
   breath.update(7.6,templeTikiPhase(7.6),true);assert.equal(samples(breath.flames).length,0);assert.ok(breath.diagnostics.embers>0);
   assert.equal(getFlameHeatSource(breath.embers),undefined,'cooling embers do not emit heat');
-  const {CartTempleJets}=await server.ssrLoadModule('/src/golf-cart/templeJets.ts');
-  const jets=new CartTempleJets(4),at=new THREE.Vector3(2,3,4),velocity=new THREE.Vector3(0,0,12),direction=new THREE.Vector3(1,0,0);
-  jets.emit(0,at,velocity,direction,1.25,7);jets.present(.03);const jetEarly=samples(jets)[0];
-  at.set(100,100,100);direction.set(-1,0,0);jets.present(.21);const jetLate=samples(jets)[0];
-  assert.ok(jetLate[0]>jetEarly[0]+2&&jetLate[2]>jetEarly[2],'heat retains packet birth transform and velocity');
-  jets.present(.34);assert.equal(samples(jets).length,0);
-  const {CartGouraudFire}=await server.ssrLoadModule('/src/golf-cart/gouraudFire.ts');
-  const fire=new CartGouraudFire(8,'heat lifecycle');
-  for(const kind of ['fire','ember'])fire.emit(0,at,velocity,direction,.3,.6,.5,3,kind);
-  fire.present(.15);assert.equal(fire.count,2);assert.equal(samples(fire).length,1);
-  fire.present(.55);assert.equal(samples(fire).length,0);
   const {SentryFireball}=await server.ssrLoadModule('/src/enemies/fireball.ts');
-  const ball=new SentryFireball(direction,4);assert.equal(samples(ball).length,1);assert.equal(getFlameHeatSource(ball).sprites.length,3);
+  const ball=new SentryFireball(new THREE.Vector3(-1,0,0),4);assert.equal(samples(ball).length,1);assert.equal(getFlameHeatSource(ball).sprites.length,3);
   ball.update(.2);assert.equal(samples(ball)[0][6],4);
   const {PuffSystem,PUFF_PRESETS,puffs}=await server.ssrLoadModule('/src/puffs.ts');
   const puffScene=new THREE.Scene(),puff=new PuffSystem(32);puff.attach(puffScene);
@@ -101,6 +90,6 @@ try{
   painted.clear();painted.emit('wood',new THREE.Vector3(0,0,-10),1,0,false);painted.update(.05);
   assert.equal(painted.root.children.flatMap(samples).length,0,'ordinary crate dust has no heat');painted.dispose();
   for(const m of [breath.flames,breath.embers]){m.geometry.dispose();m.material.dispose();}
-  jets.destroy();fire.destroy();ball.dispose();pass.dispose();hdr.dispose();
+  ball.dispose();pass.dispose();hdr.dispose();
   console.log('PASS shared flame heat: live sources, travelling tails, extinction, hidden/culled effects, bounded buffers, world→heat→fire ordering, HDR/resize, no extra world draw, state restoration and disposal');
 }finally{await server.close();}

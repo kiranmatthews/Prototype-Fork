@@ -48,7 +48,7 @@ def verify_assets(current):
               'art/carlisle-shipyard/integration/repair/cone/motion-cycles.webm'}
     types = set('.wav .mp3 .m4a .ogg .oga .opus .flac .aif .aiff .aac .webm .mov .mp4 .m4v .mid'.split())
     names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
-    tracked = {p for p in names if Path(p).suffix.lower() in types}
+    tracked = {p for p in names if Path(p).suffix.lower() in types and (ROOT / p).is_file()}
     public = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'public').rglob('*')
               if p.suffix.lower() in types and p.is_file()}
     same((tracked | public) - silent, current, 'audio paths')

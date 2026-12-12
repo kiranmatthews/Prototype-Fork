@@ -35,7 +35,7 @@ try {
     assert.equal(findLevel(entry.id)?.data, entry.data, `room ${entry.id} has no direct editor entry`);
   for (const parent of CAMPAIGN_LEVELS.filter(entry => levelAllowsBonus(entry.levelId))) {
     // These existing courses retain Easy Street; the six-island map adds no new bonus geometry.
-    if (['ghost-train','slipstream-2','hollowwake-descent','jungle-minefield'].includes(parent.levelId)) {
+    if (['ghost-train','hollowwake-descent','jungle-minefield'].includes(parent.levelId)) {
       assert.equal(resolveBonusLevel(parent.levelId), EASY_BONUS_LEVEL);
       continue;
     }
@@ -89,7 +89,6 @@ try {
       restoreIdleFruit(value) { assert.equal(value, parentFruit); },
     };
     const context = {
-      skateRace:{active:false},
       THREE, Level, scene, player, level: parentLevel, current: parentEntry, loadedLevelId: parentId,
       bonusSession: null, bonusDeparture: null, clearBonusDeparture:noop, clearBonusArrival:noop, beginBonusArrival:noop,
       startBonusDeparture(kind,receipt){events.push(['transfer',kind,receipt]);return Promise.resolve();}, competition: parentCompetition, competitionUI: { render: noop }, currentRunBonusBoxes: 0, endlessDeathsOn: false,

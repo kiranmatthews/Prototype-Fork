@@ -31,6 +31,14 @@
 .game-level-preview { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:100%; max-height:100%; object-fit:cover; border:0; }
 .game-level-list { grid-column:1; grid-row:2; min-width:0; min-height:0; display:grid; grid-auto-rows:minmax(max(44px,6vh),max-content); align-content:start; gap:.6vh; padding:0; overflow-x:hidden; }
 .game-level-list .game-level-row { display:flex; align-items:center; justify-content:space-between; min-width:0; min-height:0; height:100%; padding:.45vh 1vw; gap:1vw; font-size:var(--menu-section); border-radius:2px; color:#fff4d6; background:linear-gradient(#347b80,#153e4b); border:1px solid #52908b; }
+/* The PNG focus animation sets a per-frame inline filter. Retired levels
+   stay grey in both the DOM and the pre-CRT surface that reads this value. */
+.game-level-list .game-level-row:disabled {
+  --menu-png-colour-filter:grayscale(1) !important;
+  color:#d2d6d8; opacity:.55; cursor:default;
+  background:#182125 !important; border-color:#526064 !important;
+}
+.game-level-row:disabled .game-level-mark { color:inherit; }
 .game-level-label { min-width:0; text-align:left; }
 .game-level-mark { flex:none; }
 .game-level-row.chosen,.game-level-row.selected { background:linear-gradient(#ffe6a0,#efaa4e); color:#542615; }

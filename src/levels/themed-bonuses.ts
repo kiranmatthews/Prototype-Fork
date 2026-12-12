@@ -62,8 +62,6 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
     patterns:['fuse','bridge'],color:'#ba976e',accent:'#7ba6b4',tex:'stone',sky:'coast'},
   {parentId:'sky',key:'sky-bridge',name:'Bonus: Cloudtop Lockers',theme:'cloud',
     patterns:['relay','finite'],color:'#d4dde3',accent:'#9dbace',tex:'stone',sky:'day'},
-  {parentId:'slip',key:'slipstream',name:'Bonus: Slipstream Airlocks',theme:'slipstream',
-    patterns:['upper','relay','bridge'],color:'#91cbd1',accent:'#e9d598',tex:'pavement',sky:'day'},
   {parentId:'dark',key:'nightworks',name:'Bonus: Nightworks Fuse Store',theme:'nightworks',
     patterns:['fuse','return'],color:'#77748a',accent:'#db963f',tex:'stone',sky:'night'},
   {parentId:'beachfront',key:'beachside-run',name:'Bonus: Lifeguard Lockup',theme:'beach',

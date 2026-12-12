@@ -31,12 +31,6 @@
         "212029:1b63e621:2ba74dd"
       ]
     },
-    "slipstream-2": {
-      "name": "Slipstream 2",
-      "hashes": [
-        "561737:c24b491e:c1a6cd36"
-      ]
-    },
     "test": {
       "name": "Carlisle Coast",
       "hashes": [
@@ -116,12 +110,6 @@
         "102163:16d2edc1:eae333f9"
       ]
     },
-    "bonus-slipstream": {
-      "name": "Bonus: Slipstream Airlocks",
-      "hashes": [
-        "47326:85643b5:1b938843"
-      ]
-    },
     "bonus-nightworks": {
       "name": "Bonus: Nightworks Fuse Store",
       "hashes": [
@@ -150,12 +138,6 @@
       "name": "Bonus: Blockworks Reassembly",
       "hashes": [
         "19000:540b326:4fd8673e"
-      ]
-    },
-    "bonus-chimeworks": {
-      "name": "Bonus: Belfry Counterweights",
-      "hashes": [
-        "76905:a1906063:55d613d1"
       ]
     },
     "bonus-waterpark": {

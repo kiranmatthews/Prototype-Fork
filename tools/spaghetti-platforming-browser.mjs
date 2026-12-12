@@ -8,7 +8,7 @@ try{
  await page.waitForFunction(()=>!!window.__game,null,{timeout:25000});
  await page.evaluate(()=>{const g=window.__game;g.renderQualitySettings.setRegularResolution(null);g.gameFlow.requestGameplayFrame();});
  await page.waitForFunction(()=>!window.__game.gameFlow.blocksGameplay,null,{timeout:30000}).catch(error=>console.log('Startup did not clear within the bounded check: '+error.message));
- const state=await page.evaluate(()=>{const g=window.__game,l=g.getLevel();return {id:g.getCurrentLevel().id,race:!!g.getSkateRace()?.active,paths:l.railChoices?.paths.length,checkpoints:l.checkpoints.length,buffer:[g.renderer.domElement.width,g.renderer.domElement.height],position:g.player.pos.toArray(),grounded:g.player.grounded,flow:g.gameFlow.blocksGameplay,text:document.body.innerText.slice(-2500)};});
+ const state=await page.evaluate(()=>{const g=window.__game,l=g.getLevel();return {id:g.getCurrentLevel().id,paths:l.railChoices?.paths.length,checkpoints:l.checkpoints.length,buffer:[g.renderer.domElement.width,g.renderer.domElement.height],position:g.player.pos.toArray(),grounded:g.player.grounded,flow:g.gameFlow.blocksGameplay,text:document.body.innerText.slice(-2500)};});
  await page.screenshot({path:output+'/platforming-spawn.png'});await writeFile(output+'/report.json',JSON.stringify({state,errors},null,2));console.log(JSON.stringify({state,errors}));
- assert.equal(state.id,'spaghetti-rails-platforming');assert.equal(state.race,false);assert.equal(state.paths,18);assert.equal(state.checkpoints,41);assert.deepEqual(state.buffer,[2560,1440]);assert.equal(state.flow,false);assert.deepEqual(errors,[]);
+ assert.equal(state.id,'spaghetti-rails-platforming');assert.equal(state.paths,18);assert.equal(state.checkpoints,41);assert.deepEqual(state.buffer,[2560,1440]);assert.equal(state.flow,false);assert.deepEqual(errors,[]);
 }finally{await browser.close();}

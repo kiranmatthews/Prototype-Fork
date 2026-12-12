@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from "node:assert/strict";
 import { assertBeachStreetShore } from './beach-street-shore-contract.mjs';
 import { readFile, writeFile } from "node:fs/promises";
@@ -1674,7 +1675,7 @@ try {
     ...extractLevelCases(
       JSON.parse(await readFile(packPath, "utf8")),
       path.relative(ROOT, packPath),
-    ),
+    ).filter(supportedPackEntry),
   );
   // This verifier predates the source-owned Test Course. A bare id lookup
   // moved it from the pack copy to the built-in listed ahead of it, leaving

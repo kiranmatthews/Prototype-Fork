@@ -204,7 +204,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     // two held directions to .71 each. Compare actual horizontal travel.
     const walk = (x, y, z, yaw) => {
       p.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
-      p.resetRacePosition(level, new THREE.Vector3(x, y, z), p.camDir.clone(), true);
+      p.resetPosition(level, new THREE.Vector3(x, y, z), p.camDir.clone(), true);
     };
     const stride = (sample) => {
       const { x, z } = p.pos;
@@ -297,7 +297,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     const chase = new ParkChaseCamera(), eye = new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
     const sceneryCamera = new CarlisleSceneryCamera();
     const facing = new THREE.Vector3(Math.sin(-.6332), 0, Math.cos(-.6332));
-    p.resetRacePosition(level, new THREE.Vector3(-84.5435, 10.5253, 56.2174), facing, true);
+    p.resetPosition(level, new THREE.Vector3(-84.5435, 10.5253, 56.2174), facing, true);
     assert.equal(p.groundHit?.name, 'plaza pool');
     const pivot = p.pos.clone();
     const controls = makeInput({ lookX: 0, lookY: 0 });
@@ -325,7 +325,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     // The second run finishes obliquely against the logistics building.
     // The chase should keep its heading and use the available space above.
     facing.set(Math.sin(-.8042), 0, Math.cos(-.8042));
-    p.resetRacePosition(level, new THREE.Vector3(152.8991, 17.5998, -94.6305), facing, true);
+    p.resetPosition(level, new THREE.Vector3(152.8991, 17.5998, -94.6305), facing, true);
     for (let i = 0; i < 90; i++) {
       const distance = draw();
       assert.ok(distance > 5.5, `the logistics wall pulled the camera to ${distance} m`);
@@ -338,7 +338,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     // the bar. The chase shot is clear, but the scenery sweep from his legs
     // used to put the final eye inside him even after he stood up.
     facing.set(Math.sin(1.71), 0, Math.cos(1.71));
-    p.resetRacePosition(level, new THREE.Vector3(131.88463, 17.59984, -46.53125), facing, true);
+    p.resetPosition(level, new THREE.Vector3(131.88463, 17.59984, -46.53125), facing, true);
     assert.equal(p.groundHit?.name, 'globe plaza');
     for (const drag of [0, 36, -304, 304]) {
       chase.pointer(drag, 0);

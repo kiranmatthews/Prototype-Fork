@@ -46,16 +46,6 @@
 .controller-diagram-bindings dt { margin: 0; color: #9ee8d5; }
 .controller-diagram-bindings dd { margin: 0; }
 
-/* The map and race rules share this region with the controls. */
-.controller-diagram:is([data-controller-context="cart"], [data-controller-context="rail"]) {
-  grid-template: "caption" auto "picture" minmax(74px, 1fr) "bindings" auto / minmax(0, 1fr);
-  gap: .65vh;
-  font-size: var(--menu-caption);
-}
-.controller-diagram:is([data-controller-context="cart"], [data-controller-context="rail"]) figcaption {
-  font-size: var(--menu-body);
-}
-
 @media (max-aspect-ratio: 1/1) {
   .controller-diagram {
     grid-template: "caption" auto "picture" minmax(36px, 1fr) "bindings" auto / minmax(0, 1fr);
@@ -71,20 +61,4 @@
   }
   .controller-diagram figcaption { font-size: clamp(14px, 4.2vh, 21px); }
   .controller-diagram-bindings > div { padding-block: .06em; }
-}
-
-/* Keep the full race legend alongside the drawing when the grid also needs
-   to fit the kart or rail briefing into a compact screen. */
-@media (max-height: 500px), (max-width: 375px) and (max-aspect-ratio: 1/1) {
-  .race-controller-grid .controller-diagram {
-    grid-template: "caption caption" auto "picture bindings" minmax(0, 1fr) / minmax(0, .8fr) minmax(0, 1.4fr);
-    gap: .6vh 1.5vw;
-    font-size: clamp(10px, min(3.25vh, 3.6vw), 16px);
-  }
-  .race-controller-grid .controller-diagram figcaption { font-size: 1.2em; }
-  .race-controller-grid .controller-diagram-bindings > div {
-    grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);
-    gap: .35em;
-    padding-block: .1em;
-  }
 }

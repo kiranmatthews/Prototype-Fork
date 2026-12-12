@@ -9,8 +9,7 @@ Play: <http://127.0.0.1:5248/?playtest&level=spaghetti-rails-platforming>
 Preserve P1's folded maze exactly: 79 platforms, 54 authored rails, 18 branch
 routes, 41 checkpoint crates, 30 fruit and the corrected crystal/finish. The
 original geometry fingerprint is checked against the historical P1 hash.
-Remove its fatal abyss and replace the finite sky with distance fog. The race
-keeps the separate version 1 downhill layout and its existing improvements.
+Remove its fatal abyss and replace the finite sky with distance fog.
 
 ## Repeating space
 
@@ -51,8 +50,7 @@ changes were introduced.
   falls retained the camera orientation and input direction, with the visible
   body inside frame for all 683 sampled full-render frames. Up/down inspection
   shows the progressively rotated stack extending into fog. Console clean.
-- Separate full-render race smoke confirms its unchanged 288 m, non-twisting
-  wrap and working race start. Exact-geometry batching, legacy launch camera,
+- Exact-geometry batching, legacy launch camera,
   render interpolation and camera-rig regression checks pass.
 - `npm run check:levels`, `npm run build`, `git diff --check`: pass. Build
   offline version `497b71ca30729840d34a`, 1,751 files / 765.2 MiB. No full suite.
@@ -70,8 +68,8 @@ Level sources: `spaghetti-platformer-p1.ts` and
 `spaghetti-rails-platforming.ts`. Shared runtime changes:
 `verticalLoop.ts`, `player.ts`, `renderInterpolation.ts`, `main.ts`,
 `level.ts`, `cameraRig.ts`, `launchCamera.ts`. Rotation and airborne frame
-retention are opt-in through `verticalLoop.twist`; the race does not opt in.
-No `public/levels.json`, movement tuning or race-layout change.
+retention are opt-in through `verticalLoop.twist`.
+The shared level pack and movement tuning remain unchanged.
 
 The local server uses `.release-queue/serve-local-preview.mjs` and an isolated
 Vite cache on port 5248, avoiding stale dependency URLs from native test

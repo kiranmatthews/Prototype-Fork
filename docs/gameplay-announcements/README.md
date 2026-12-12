@@ -6,7 +6,7 @@ flags are discarded, while physical riding and competition loop scoring remain.
 
 Only explicit debug actions can request the shared announcement plate while
 **M / Show Debug Menus** is visible. Cup out-of-bounds returns stay silent
-with debug shown or hidden. Competition and race countdowns share the corner
+with debug shown or hidden. Competition countdowns share the corner
 clock HUD. Closing debug clears the active notice, timer and saved snapshots.
 
 `tools/test-gameplay-announcements-browser.mjs` drives Chrome at native

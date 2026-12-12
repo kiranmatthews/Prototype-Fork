@@ -3,7 +3,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 
 // Cross-component regressions: validate built collision, not copied coordinates.
-const ids=['jungle','flats','sky','slip','dark','coastal-street-run','codex-lab','crate-primer','switchyard','clockwork-gauntlet','ghost-train'];
+const ids=['jungle','flats','sky','dark','coastal-street-run','codex-lab','crate-primer','switchyard','clockwork-gauntlet','ghost-train'];
 const reports=[];
 await withBlockworksRuntime(async({server,Level,THREE})=>{
   const {BUILTIN_LEVELS}=await server.ssrLoadModule('/src/level.ts');

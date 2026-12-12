@@ -110,7 +110,7 @@ export const TUNING = {
   railTripSpeed: 12.5, // into a rail at/above this speed enters the shared obstacle-wipeout vocabulary; slower, the rail blocks (a bar across his travel is clambered over at any speed: RAIL_BAR in player.ts)
   grindDrag: 0, // friction a FLAT rail scrubs per second. 0 = a rail holds the speed you brought and only climbs cost you
   railSpeedBoost: 0, // flat speed handed to you on a rail entry. 0 = THPS speed-keep: a grind now KEEPS the speed you carried in (redirected along the rail, whatever the angle), so the rail no longer needs a consolation gift — only DOWNHILL rails add speed (slope gravity works the grind line)
-  perfectGrindSpeed: 48, // THE SLIPSTREAM: pop off after riding a rail end to end and you leave at this — well past downhillMax (30.5), so it is comfortably the fastest the board ever goes. It gets its own temporary ceiling while perfectGrindHold runs, so the usual clamps do not eat it
+  perfectGrindSpeed: 48, // Pop off after riding a rail end to end and you leave at this — well past downhillMax (30.5), so it is comfortably the fastest the board ever goes. It gets its own temporary ceiling while perfectGrindHold runs, so the usual clamps do not eat it
   perfectGrindHold: 3.9, // how long that over-ceiling speed is allowed to survive before the normal downhillMax clamp takes it back (heavyDrag is bleeding it the whole time)
   grindSpeed: 5, // reference speed: you grind at ENTRY speed; slower than this drifts harder
   grindJumpForce: 12.5, // vertical pop when jumping off a rail
@@ -796,7 +796,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   grindTrickBoost:
     'Speed added once when a rail departure lands a completed flip, grab or scored rotation back onto a rail, in campaign and competition. Plain hops and grind-style switches earn none. Repeated successful links build speed up to downhillMax; 0 disables this reward.',
   perfectGrindSpeed:
-    'THE SLIPSTREAM only. Ride a rail its WHOLE length — on at one end, off at the other, no bail — and you leave the rail at this speed. It sits above downhillMax on purpose: a perfect grind is meant to be the fastest the board ever moves, so the level built around one long rail line rewards committing to it.',
+    'On routes with a perfect grind boost, ride a rail its WHOLE length — on at one end, off at the other, no bail — and you leave the rail at this speed. It sits above downhillMax on purpose: a perfect grind is meant to be the fastest the board ever moves, so the level built around one long rail line rewards committing to it.',
   perfectGrindHold:
     'How long a perfect-grind launch is allowed to stay above the normal downhillMax ceiling. The quadratic heavyDrag is pulling it down the whole time; when this runs out the usual clamp takes back whatever is left.',
   grindSpeed:

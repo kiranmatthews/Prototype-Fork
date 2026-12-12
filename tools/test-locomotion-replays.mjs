@@ -67,6 +67,8 @@ try {
     const replay = JSON.parse(await readFile(new URL(`./fixtures/locomotion-${name}-replay.json`, import.meta.url), 'utf8'));
     const entry = JSON.parse(await readFile(new URL(`./fixtures/locomotion-${name}-course.json`, import.meta.url),'utf8'));
     assert.equal(entry.id,replay.level);
+    // A frozen physics fixture must never request a retired campaign ID.
+    if (name === 'slipstream') entry.id = replay.level = 'locomotion-fixture';
     const level = new Level(new THREE.Scene(), entry);
     const player = new Player(level.scene);
     // Keep pre-change crate contacts so this recorded route reaches its recovery.

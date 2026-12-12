@@ -11,7 +11,7 @@
 // Sibling of tools/level-geometry-report.mjs and tools/crate-placement-report.mjs and built the
 // same way: every level is constructed through the real Level class inside the headless
 // withSkateRuntime harness, published courses use their source definitions, the scope is the same (authored campaign courses plus the three puzzle-trilogy
-// layouts; races, competitions, parks and bonus rooms are skipped), the route line is chosen the
+// layouts; competitions, parks and bonus rooms are skipped), the route line is chosen the
 // same way (camnode lane, else spawn -> checkpoints -> gate) and the route floor is tracked by the
 // same walker as the geometry audit, so progress values line up with both audits.
 //
@@ -538,7 +538,7 @@ function measureLevel(THREE, level, target, ctx) {
   };
   const ground = [];
   // Outline crates and inactive outline surfaces: geometry that exists only after a ! switch.
-  const outlineBoxes = [...level.crates.filter(c => c.pending && !c.raceItem).map(c => c.box.clone()), ...(level.outlinedSurfaces ?? []).filter(o => !o.active).map(o => meshBox(o.mesh))];
+  const outlineBoxes = [...level.crates.filter(c => c.pending).map(c => c.box.clone()), ...(level.outlinedSurfaces ?? []).filter(o => !o.active).map(o => meshBox(o.mesh))];
   /** A leap the walker made across a stretch that outline geometry would bridge. */
   const switchGated = (s0, s1, c0, c1, y0, y1) => {
     if (!outlineBoxes.length) return false;
@@ -604,7 +604,7 @@ function measureLevel(THREE, level, target, ctx) {
   // ---- crates, wall colliders, outline geometry ----
   const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt' : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal'
     : c.multiHit ? 'multihit' : c.life ? 'life' : c.mask ? 'mask' : c.mystery ? 'mystery' : c.empty ? 'empty' : 'wood';
-  const crates = level.crates.filter(c => !c.raceItem && !c.concealed && c.alive !== false).map(c => ({ c, kind: kindOf(c), box: c.box.clone(), pending: !!c.pending }));
+  const crates = level.crates.filter(c => !c.concealed && c.alive !== false).map(c => ({ c, kind: kindOf(c), box: c.box.clone(), pending: !!c.pending }));
   const wallIndex = new BoxIndex(level.walls, b => b, 8);
   const insideWall = (x, y, z) => wallIndex.near(x, z).some(b => x > b.min.x + .02 && x < b.max.x - .02 && z > b.min.z + .02 && z < b.max.z - .02 && y > b.min.y && y < b.max.y);
   const outlineMeshes = (level.outlinedSurfaces ?? []).filter(s => !s.active).map(s => s.mesh);
@@ -1370,7 +1370,6 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level, CONST, T
     if (ONLY && !ONLY.includes(def.levelId)) continue;
     if (def.placeholder) { skipped.push({ ...base, reason: 'placeholder slot: no level authored yet' }); continue; }
     if (def.competition) { skipped.push({ ...base, reason: 'skate competition (judged trick runs, no platforming route)' }); continue; }
-    if (def.skateRace) { skipped.push({ ...base, reason: def.levelId === 'coconut-cart-rally' ? 'cart race' : 'skate race' }); continue; }
     const entry = api.findLevel(def.levelId);
     if (!entry) { skipped.push({ ...base, reason: 'level id not found' }); continue; }
     if (entry.data?.skatepark) { skipped.push({ ...base, reason: 'free-skate park (skatepark: true)' }); continue; }
@@ -1695,7 +1694,7 @@ function renderReport(out) {
     '- Vert numbers were measured on a 3.6 m transition; other radii behave differently. Half or quarter pipe is read from the vertramp component when one is found (default half). Kicker airs come from 4 m ramps at three rises; other shapes are interpolated. Wallrides assume a flat approach floor in front of the wall; the wallie\'s travel along the wall is not modelled and the off-grid test reads the visible wall face.',
     '- The state is the level at build time: movers at their base phase (their whole travel is swept, without timing), crumbles and phase pads solid, spin bridges closed, switches unpressed except in the switch pass. Trampoline air jumps and board double jumps are not included.',
     '- Visibility uses the meshes built synchronously in the headless level; art that streams in later (GLB props, some dressing) is missing, so line of sight can be optimistic. Fog is not applied (the level\'s fog far distance is recorded). The camera model ignores camera collision, lane look-ahead, side-scroll zones, boulder shots and the speed field-of-view push, and assumes a 16:9 frame.',
-    `- The rider box is the default character's (${C.envelope.riderHeight} m); Character Lab stature changes the band floor. Bonus rooms, races, competitions and parks are outside the scope (see Skipped); add a level with \`--levels id1,id2\`.`, '');
+    `- The rider box is the default character's (${C.envelope.riderHeight} m); Character Lab stature changes the band floor. Bonus rooms, competitions and parks are outside the scope (see Skipped); add a level with \`--levels id1,id2\`.`, '');
   return lines.join('\n');
 }
 

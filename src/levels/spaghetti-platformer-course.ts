@@ -21,7 +21,7 @@ export interface LanternJump {from:P;to:P;name:string;fromWidth?:number;fromDept
 /** A foot-and-board adventure with small jump courts, timing challenges and
  * reward detours. Rails connect the courts without replacing their centres. */
 export function createSpaghettiPlatformer(){
- const w=spaghettiWorld(true,-2080),jumps:LanternJump[]=[],chapters:{name:string;entry:P;landings:P[]}[]=[];
+ const w=spaghettiWorld(-2080),jumps:LanternJump[]=[],chapters:{name:string;entry:P;landings:P[]}[]=[];
  const entry:P=[-18,chapterHeights[0],18];
  w.slab('Lanternworks arrival',[-18,chapterHeights[0],16],38,44,'#d9c59b');
  for(let chapter=0;chapter<10;chapter++){

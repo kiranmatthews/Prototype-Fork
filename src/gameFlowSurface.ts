@@ -881,6 +881,7 @@ export class GameFlowSurface {
       ctx.restore(); this.primitiveCount++; return;
     }
     if (button.kind === "level") {
+      if (button.disabled) ctx.filter = 'grayscale(1)';
       paintMenuInset(ctx,rect);
       ctx.font = `${button.fontWeight} ${button.fontSize}px ${button.fontFamily}`;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = button.selected ? '#542615' : '#fff4d6';

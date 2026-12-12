@@ -14,9 +14,7 @@ import './level';
 import { SOUND_CHECK_ID, SOUND_CHECK_LEVEL } from './levels/sound-check';
 import type { LevelEntry } from './level';
 import { attachLevelSources } from './levelSources';
-import { SLIPSTREAM_COURSE_ID } from "./levels/slipstream-migration";
 import { SKY_BRIDGE_LEVEL } from './levels/sky-bridge';
-import { COCONUT_CART_RALLY_LEVEL } from './levels/coconut-cart-rally';
 import { SKYSTREAM_LEVEL } from './levels/skystream';
 import {HOLLOWWAKE_LEVEL} from './levels/hollowwake-descent';
 import {RIPCORD_RIVER_LEVEL,ROLLING_BONES_LEVEL} from './levels/ripcord-river';
@@ -28,22 +26,20 @@ import { FLATS_LEVEL } from './levels/flats';
 import { GHOST_TRAIN_LEVEL } from './levels/ghost-train';
 import { NIGHTWORKS_LEVEL } from "./levels/nightworks";
 import { NIGHTWORKS_AFTER_HOURS_LEVEL } from "./levels/nightworks-after-hours";
-import { SLIPSTREAM_LEVEL } from "./levels/slipstream";
 import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
 import { JUNGLE_TERRACES_LEVEL } from "./levels/jungle-sequels";
 import { CINDER_SANCTUM_LEVEL } from './levels/cinder-sanctum';
 import { PIRATE_WRECK_LEVEL } from './levels/pirate-wreck';
-import { DESERT_CANYON_LEVEL, SPAGHETTI_RAILS_LEVEL, SPAGHETTI_RAILS_PLATFORMING_LEVEL, CAVE_COLLAPSE_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, WAREHOUSE_REFERENCE_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
+import { DESERT_CANYON_LEVEL, SPAGHETTI_RAILS_PLATFORMING_LEVEL, CAVE_COLLAPSE_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, WAREHOUSE_REFERENCE_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
 import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
-import { COUNTRY_CLUB_LEVEL } from "./levels/country-club";
 import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
 import { MALL_LEVEL } from './levels/mall';
 import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
 import { CRAB_CHIEF_LEVEL } from './levels/crab-chief';
-import { WATERPARK_LEVEL } from "./levels/waterpark";
+import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
 import { BONE_YARD_LEVEL } from "./levels/bone-yard";
 import { TREEHOUSE_TRAIL_LEVEL } from "./levels/treehouse-trail";
@@ -56,7 +52,6 @@ import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
 import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
 import { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH } from './levels/banana-bay-water';
-import { WATERPARK_ISLAND_OCEAN_LOOK } from './levels/slipstream-island';
 import { UNITY_PORT_LEVELS } from "./levels/unity-ports";
 import { EASY_BONUS_LEVEL } from "./levels/bonus-easy";
 import { BONUS_LEVEL_ENTRIES, bonusCrateCount } from "./levels/themed-bonuses";
@@ -77,11 +72,8 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "jungle-terraces", name: JUNGLE_TERRACES_LEVEL.name, data: JUNGLE_TERRACES_LEVEL },
   { id: 'cinder-sanctum', name: CINDER_SANCTUM_LEVEL.name, data: CINDER_SANCTUM_LEVEL },
   { id: "flats", name: "Flats & Pipes", data: FLATS_LEVEL }, // sky-deck runway opening into the transition yard
-  { id: 'country-club', name: COUNTRY_CLUB_LEVEL.name, data: COUNTRY_CLUB_LEVEL },
   { id: "sky", name: "Sky Bridge", data: SKY_BRIDGE_LEVEL },
   { id: 'skystream', name: SKYSTREAM_LEVEL.name, data: SKYSTREAM_LEVEL },
-  { id: 'coconut-cart-rally', name: COCONUT_CART_RALLY_LEVEL.name, data: COCONUT_CART_RALLY_LEVEL },
-  { id: SLIPSTREAM_COURSE_ID, name: SLIPSTREAM_LEVEL.name, data: SLIPSTREAM_LEVEL },
   {id:"test",name:CARLISLE_COAST_LEVEL.name,data:CARLISLE_COAST_LEVEL},
   {id:'carlisle-coast',name:CARLISLE_TIDAL_RELAY_LEVEL.name,data:CARLISLE_TIDAL_RELAY_LEVEL},
   {id:"custard-creek",name:CUSTARD_CREEK_LEVEL.name,data:CUSTARD_CREEK_LEVEL},
@@ -91,7 +83,6 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   {id:"hollowwake-descent",name:HOLLOWWAKE_LEVEL.name,data:HOLLOWWAKE_LEVEL},
   { id: "dark", name: "The Nightworks" }, // cycling platforms, phase rocks and torch-lit ferries
   { id: "nightworks-after-hours", name: NIGHTWORKS_AFTER_HOURS_LEVEL.name, data: NIGHTWORKS_AFTER_HOURS_LEVEL },
-  { id: 'spaghetti-rails', name: SPAGHETTI_RAILS_LEVEL.name, data: SPAGHETTI_RAILS_LEVEL },
   { id: 'spaghetti-rails-platforming', name: SPAGHETTI_RAILS_PLATFORMING_LEVEL.name, data: SPAGHETTI_RAILS_PLATFORMING_LEVEL },
   { id: "warproom", name: "Island World Map" }, // legacy id, graph-driven map runtime
   { id: "beachfront", name: "Beachside Run" },
@@ -144,7 +135,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
 const sources = {
   BUILTIN_LEVELS,
   // src/level.ts
-  PUZZLE_LEVELS, RUMBLEWATER_RUN_LEVEL, SKY_BRIDGE_LEVEL, NIGHTWORKS_LEVEL, SLIPSTREAM_LEVEL, bonusCrateCount,
+  PUZZLE_LEVELS, RUMBLEWATER_RUN_LEVEL, SKY_BRIDGE_LEVEL, NIGHTWORKS_LEVEL, bonusCrateCount,
   BEACHFRONT_RUN_LEVEL, SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z, WATERPARK_ISLAND_OCEAN_LOOK,
   bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH,
   jungleShore, jungleRuinsDressing, jungleRuinsFinale, jungleFruitClusters,

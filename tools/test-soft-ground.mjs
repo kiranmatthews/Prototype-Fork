@@ -35,12 +35,12 @@ for(const tag of [true,false])await withBlockworksRuntime(async r=>{
   const d=fixture();d.components[1].groundSpeedLimit=invalid;assert.equal(api.normalizeCustomLevelData(d),null);
  }
  reports.push({mode:tag?'deep sand':'paint-only control',seconds:r.frame*r.dt,entrySpeed:entry.speed,settledSpeedRange:[Math.min(...soft),Math.max(...soft)],exitSpeed:Math.max(...exit)});
-},{modulePath:'/src/levels/country-club.ts',source:()=>fixture(tag),levelId:'soft-ground-fixture',maxFrames:5000});
+},{modulePath:'/src/levels/waterpark.ts',source:()=>fixture(tag),levelId:'soft-ground-fixture',maxFrames:5000});
 for(const input of [{moveY:1},{moveX:1},{moveX:.707,moveY:.707}])await withBlockworksRuntime(r=>{
  const {p}=r;for(let i=0;i<240;i++)r.tick(input);
  const distance=Math.hypot(p.pos.x,p.pos.z+40);
  assert.ok(distance>7&&distance<10.2,`walking escaped soft-ground pace: ${distance}`);
  reports.push({mode:'on-foot soft ground',input,distanceInFourSeconds:distance});
-},{modulePath:'/src/levels/country-club.ts',source:()=>fixture(),levelId:'soft-ground-fixture',start:[0,2.1,-40]});
-await writeFile(`${tmpdir()}/country-club-soft-ground.json`,JSON.stringify(reports,null,2));
+},{modulePath:'/src/levels/waterpark.ts',source:()=>fixture(),levelId:'soft-ground-fixture',start:[0,2.1,-40]});
+await writeFile(`${tmpdir()}/soft-ground.json`,JSON.stringify(reports,null,2));
 console.log(JSON.stringify(reports,null,2));

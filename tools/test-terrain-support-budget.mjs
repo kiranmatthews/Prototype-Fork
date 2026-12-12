@@ -1,3 +1,4 @@
+import { supportedPackEntry } from './level-pack-entries.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
@@ -279,7 +280,7 @@ try {
     sourceCaptures++;
     level.dispose();
   }
-  const published = JSON.parse(await readFile(new URL("../public/levels.json", import.meta.url), "utf8")).levels;
+  const published = JSON.parse(await readFile(new URL("../public/levels.json", import.meta.url), "utf8")).levels.filter(supportedPackEntry);
   for (const entry of published)
     assert.ok(api.normalizeCustomLevelData(JSON.parse(JSON.stringify(entry.data))), `${entry.id} published data rejected`);
   console.log(`Terrain support: ${baseline.triangleTests} → ${accelerated.triangleTests} triangle visits; ` +

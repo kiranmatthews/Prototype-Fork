@@ -5,8 +5,7 @@ import type { AnimationClip } from './animation/types';
 import { jakFootThrust, studyJumpVelocity, type OnFootJumpStudy } from './onFootJumpStudy';
 import { LedgeHandMotion } from './animation/ledgeHands';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
-import { createRaceRivalHead, createRaceRivalShirt, attachRaceRivalShorts, type RaceRivalShirt } from './character/raceRival';
-import type { RacePlayerHooks } from './race/types';
+import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
 import { trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
@@ -512,8 +511,7 @@ const SPIN_BRIDGE_SLING = {
   // high as any other (`ragBounce`) and keeps a third of its run along the ground each time it hits: one bounce
   // to see, a second to hear, and at rest within two metres of where it first came down.
   carry: 0.33,
-  // Where bail() will not make a body of him (a race stuns its rider instead), he is thrown as he was before:
-  // an ordinary air, and what is left of the carry on landing, on his feet and on the board.
+  // Landing carry for an ordinary throw that does not start a tumble, on foot and on the board.
   landingRun: 3.5,
   landingRoll: 6,
 };
@@ -1341,8 +1339,7 @@ export class Player {
   private readonly netRenderOffset = new THREE.Vector3();
   private readonly previousNetRenderOffset = new THREE.Vector3();
   private _renderSnapVersion = 0;
-  // this rider's place on the camera lane — private, so race rivals don't
-  // drag each other's frame around (see Level.laneDirAt)
+  // Keep the rider's position on the camera lane across steps (see Level.laneDirAt).
   readonly laneCursor: LaneCursor = newLaneCursor();
   private readonly laneSupportPoint = new THREE.Vector3();
   private viewInput = new CameraInputFrame();
@@ -1395,11 +1392,6 @@ export class Player {
   grounded = false;
   surfaceName = '-';
   runTime = 0;
-  raceHooks: RacePlayerHooks | null = null;
-  /** NPC pose sampling only; the motor, contacts and recovery still run every fixed step. */
-  racePresentationInterval = 0;
-  private racePresentationElapsed = 0;
-  private racePresentationPose = '';
   private runLevel: Level | null = null;
   /** The debug checkpoint warp the last step carried out: 1 on, -1 back, 0 none. */
   warpedThisStep: -1 | 0 | 1 = 0;
@@ -1847,6 +1839,7 @@ export class Player {
   private readonly bailEntryTravel = new THREE.Vector3();
   private bailDownT = 0;
   private bailKeepsBoard = false;
+  private keepBoardAtRest = false; // Stay mounted after a masked bail until push-off or dismount.
   private bailMash = 0; // button mashing shortens the knockdown
   private bailRush = 1; // 1..1+bailMashMax — also speeds the get-up pose so the mash READS
   private bailRecoverT = -1; // <0 physical tumble/settle; >=0 procedural roll-up
@@ -1978,7 +1971,7 @@ export class Player {
   // however steeply it banks" — a banked slide deck is not a transition just
   // because it leans; and `undefined` is unflagged geometry, where the angle
   // heuristic is all we have. Reading `false` as "unflagged" is what let the
-  // Slipstream's gutters get tracked as walls and glue riders to them.
+  // Narrow gutters get tracked as walls and glue riders to them.
   private get onTransition(): boolean {
     if (this.groundHit === null || this.groundHit.vert === false) return false;
     return this.groundHit.vert === true || this.groundHit.normal.y < TUNING.steepStand;
@@ -2476,8 +2469,6 @@ export class Player {
   // it: the feet (or the wheels) plant on the face for a beat, then spring you
   // up and away. On foot it chains between facing walls; on the board it turns
   // you around and scores as a trick. See the WALL PLANT block by stepWallride.
-  /** False for AI riders: they hold X as an accelerator, not as a timed press. */
-  wallPlantEnabled = true;
   private wallPlantBufferT = 0; // an early X press, waiting for the wall it was aimed at
   private wallPlantBufferTap = false; // ...and it has since been released (a tap, not a hold)
   private wallPlantFallbackTap = false; // the wall never came: the tap goes back to the double jump
@@ -2898,7 +2889,7 @@ export class Player {
   private riggedCartoonHandError: string | null = null;
   private readonly stretchableBones: StretchableBoneComponent[] = [];
   private meshyTorso: MeshyTorsoComponent | null = null;
-  private rivalShirt: RaceRivalShirt | null = null;
+  private rivalShirt: RivalShirt | null = null;
   private meshyHead: MeshyHeadComponent | null = null;
   private stormHead: StormHead | null = null;
   private stormHeadRequest: Promise<StormHead> | null = null;
@@ -3046,7 +3037,7 @@ export class Player {
   private rawInput!: Input; // pre-remap stick (see step): slam/grab-spin/balance
   private readonly treehouseStairInput = new TreehouseStairInput();
   private treehouseBoardBlocked = false;
-  private get boardMountBlocked(): boolean { return this.kiteReleased || this.treehouseBoardBlocked || this.raceHooks?.onFoot?.() === true; }
+  private get boardMountBlocked(): boolean { return this.kiteReleased || this.treehouseBoardBlocked; }
   // Travel axes, latched across zone boundaries: the course usually runs
   // along -Z ('S'), but turned stretches run along +X ('E') / -X ('W').
   private travelDir: 'S' | 'E' | 'W' | 'N' = 'S';
@@ -4738,8 +4729,6 @@ export class Player {
     };
   }
 
-  get vehicleVisualRoot():THREE.Group {return this.bodyGroup;}
-
   /** Presentation after native actions and deck contacts have resolved. */
   setFinalPoseOverlay(overlay: PlayerAnimationOverlay | null): () => void {
     const dispose = this.playerAnimationBridge.setFinalOverlay(overlay);
@@ -4755,17 +4744,6 @@ export class Player {
     return ()=>{if(this.authoredClipSource===source)this.authoredClipSource=null;};
   }
   authoredClip(id:string):AnimationClip|null {return this.authoredClipSource?.(id)??null;}
-
-  /** Vehicle presentation borrows this same rig; it never changes character size or physics. */
-  presentVehicleDriver(pose: PlayerAnimationOverlay): void {
-    this.clearCharacterAppearance();
-    this.playerAnimationBridge.applyDeformations({});
-    pose({rig:this.animationRig,deltaSeconds:0,
-      applyDeformations:values=>this.playerAnimationBridge.applyDeformations(values)});
-    if(this.gloveLeft)setCartoonGlovePose(this.gloveLeft,CARTOON_GLOVE_POSES.grab);
-    if(this.gloveRight)setCartoonGlovePose(this.gloveRight,CARTOON_GLOVE_POSES.grab);
-    this.syncCharacterAppearance({upperArmRestAngleWeight:0});
-  }
 
   /** Let the active animation document claim the complete low-pose parent
    * composition. The resolver stays document-aware so edited legacy clips and
@@ -5130,7 +5108,6 @@ export class Player {
 
   // Momentum-skate mode is live (board down, heading model driving) — used by
   // the audio loop so slow carves on a transition still sound like rolling.
-  private raceStartMounted=false;
   get boardRolling(): boolean {
     return this.freeSkate;
   }
@@ -5180,8 +5157,8 @@ export class Player {
   }
 
   /** Called only for the local rider, once after interpolation. */
-  updateMovementAudio(vehicle: boolean, braking: boolean): void {
-    const live = !vehicle && !this.resultsPose && this.worldMapBaseScale === null &&
+  updateMovementAudio(braking: boolean): void {
+    const live = !this.resultsPose && this.worldMapBaseScale === null &&
       this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished';
     if (!live) this.footstepAudio.reset();
     const ground = live && this.grounded && this.state === 'ride';
@@ -5366,7 +5343,7 @@ export class Player {
     const after: string = this.state; // (a wipeout can end him outright: a kite's tow does)
     if (after !== 'air') return;
     if (!this.isBailing) {
-      // No body was made of him (a race stuns its rider and lets him ride on): he is thrown as a jumper.
+      // Without a tumble, use the ordinary jump trajectory.
       this.airGrav = this.freeSkate ? 'board' : 'foot';
       this.speed = back; this.vVel = up;
       this.walkVelocity.copy(this.axisF).multiplyScalar(back);
@@ -5757,41 +5734,28 @@ export class Player {
     }
   }
 
-  // Everything a body has to LET GO OF when it is put down somewhere new:
-  // every timer, every latch, every hold on a rail/rope/ledge, and the frame
-  // it faces. Shared by the death respawn and the checkpoint warp, because a
-  // warp that skipped any of this would arrive still grinding a rail that is
-  // now four hundred units behind you.
-  /** Reset only rider movement. Race recovery never resets the world, tally or clock. */
-  resetRacePosition(level:Level,position:THREE.Vector3,facing:THREE.Vector3,onFoot=false):void {
-    this.pos.copy(position);this.laneCursor.s=-1;this.viewInput.reset();
-    this.settle(level,facing);this.axisF.copy(facing).setY(0).normalize();this.axisL.set(-this.axisF.z,0,this.axisF.x);
-    this.freeSkate=!onFoot;this.airFromSkate=!onFoot;this.raceStartMounted=!onFoot;this.skatePose=this.sidePose=this.deckPose=onFoot?0:1;this.invulnTimer=1.5;this.invulnSilent=true;
-    // Seed the actual road contact; ordinary movement owns the next step.
-    const support=this.queryGround(level);
-    if(support&&Math.abs(support.y-this.pos.y)<1.25){
-      this.groundHit=support;this.pos.y=support.y;this.grounded=true;
-      this.rideNormal.copy(support.normal);this.alignNormal.copy(support.normal);
-      this.lieOwn=this.lieSurfaceKnown=this.lieOnPipe=false;
+  /** Place the rider for a lab or playtest without resetting the world, tally or clock. */
+  resetPosition(level: Level, position: THREE.Vector3, facing: THREE.Vector3, onFoot = false): void {
+    this.pos.copy(position);
+    this.laneCursor.s = -1;
+    this.viewInput.reset();
+    this.settle(level, facing);
+    this.axisF.copy(facing).setY(0).normalize();
+    this.axisL.set(-this.axisF.z, 0, this.axisF.x);
+    this.freeSkate = this.airFromSkate = this.keepBoardAtRest = !onFoot;
+    this.skatePose = this.sidePose = this.deckPose = onFoot ? 0 : 1;
+    this.invulnTimer = 1.5;
+    this.invulnSilent = true;
+    const support = this.queryGround(level);
+    if (support && Math.abs(support.y - this.pos.y) < 1.25) {
+      this.groundHit = support;
+      this.pos.y = support.y;
+      this.grounded = true;
+      this.rideNormal.copy(support.normal);
+      this.alignNormal.copy(support.normal);
+      this.lieOwn = this.lieSurfaceKnown = this.lieOnPipe = false;
     }
     this.snapRenderInterpolation();
-  }
-
-  /** Park a reusable rival without retaining contacts or owners from its old world. */
-  releaseRaceLevel():void {
-    this.raceHooks=null;
-    this.runLevel=null;
-    this.rideRules?.release();
-    this.releaseDiscardedBoard();this.discardedBoardLevel=null;
-    this.groundHit=this.deathSupport=null;
-    this.railCand=null;this.grindRail=this.lastRail=null;
-    this.clearTightropeState(true);
-    this.naturalGrindRail=null;this.naturalGrindGrace=0;
-    this.grindRun=null;this.grindCrate=this.crateFloor=null;
-    this.ropeObj=null;this.lipPipe=this.hangPipe=null;this.authoredLip=null;
-    this.wallPath=null;this.wallBox=null;this.lockedCoping=null;this.parkWallGlue=false;
-    this.loopRide=null;this.sideView=null;this.sideLane=null;this.completedLoops.clear();
-    for(const fruit of this.fruits)this.retireFruit(fruit);
   }
 
   /** Clear active tightrope walk and rail-wreck straddle state. */
@@ -5822,28 +5786,16 @@ export class Player {
     }
   }
 
-  /** An intact, finite fall-and-get-up using the shared authored recovery. */
-  beginRaceStun(pop=4,side=1,forcedEjection=false):boolean {
-    // Leaving a destroyed/stolen seat follows resetRacePosition, which grants
-    // spawn protection. That protection must not swallow the visible fall.
-    const protection=this.invulnTimer,uber=this.uberTimer,hadBoard=this.freeSkate||this.airFromSkate;
-    if(forcedEjection){this.invulnTimer=0;this.uberTimer=0;}
-    const started=this.beginPvpKnockdown(pop,side);
-    this.uberTimer=uber;this.invulnTimer=Math.max(protection,this.invulnTimer);
-    if(!started)return false;
-    if(hadBoard)this.throwBoard(true);this.freeSkate=false;return true;
-  }
-
-  get raceHeading():THREE.Vector3 {return this.axisF.clone();}
-  applyRaceImpulse(direction:THREE.Vector3,speed:number):void {this.axisF.copy(direction).setY(0).normalize();this.speed=speed;}
-  raceInputBasis(level:Level):{x:number;z:number} {return this.courseInputDirection(level)??this.camDir;}
-
+  // Everything a body has to LET GO OF when it is put down somewhere new:
+  // every timer, every latch, every hold on a rail/rope/ledge, and the frame
+  // it faces. Shared by the death respawn and the checkpoint warp, because a
+  // warp that skipped any of this would arrive still grinding a rail that is
+  // now four hundred units behind you.
   private settle(level: Level, facing?: THREE.Vector3): void {
     this.runLevel = level;
     this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteReleaseT = -1; this.kiteFinishJump = false;
-    this.racePresentationElapsed=0;this.racePresentationPose='';
     this.breakApart?.reset();
     this.competitionFinishT = -1;
     this.competitionParkedBoard?.removeFromParent();
@@ -5964,6 +5916,7 @@ export class Player {
     this.slamHangT = 0;
     this.bailDownT = 0;
     this.bailKeepsBoard = false;
+    this.keepBoardAtRest = false;
     this.bailObstruction.reset();
     this.articulated?.clear();
     this.deckAngleValid = false;
@@ -6318,7 +6271,6 @@ export class Player {
 
   private holdBoardBrake(input: Input, level: Level): {stopped: boolean; blocked: boolean; brake: boolean; moveY: number} | null {
     if (!input.brakeHeld || input.grabHeld || input.jumpPressed || input.jumpReleased) return null;
-    if (level.skateRace) return null; // (L2 throws a race's item)
     if (!this.freeSkate || !this.grounded || this.state !== 'ride' || this.isBailing || this.dropInPerch) return null;
     const held = {stopped: Math.abs(this.speed) <= .15, blocked: this.grabBlockedUntilRelease, brake: this.oBrakeHold, moveY: input.moveY};
     if (held.stopped) {
@@ -7193,8 +7145,8 @@ export class Player {
     this.pipeFlipCd = Math.max(0, this.pipeFlipCd - dt);
     // TIME TRIAL clock: runs through everything you do — except while a
     // broken time crate's freeze is counting down, and never once you're
-    // dead or across the line. SkateRace owns its clock through recovery.
-    if (this.ttActive && !this.raceHooks && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished') {
+    // dead or across the line.
+    if (this.ttActive && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished') {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else this.ttTime += dt;
     }
@@ -7443,7 +7395,7 @@ export class Player {
       }
     }
     if (this.bailDownT === 0) {
-      if (this.bailKeepsBoard && this.freeSkate) this.raceStartMounted = true;
+      if (this.bailKeepsBoard && this.freeSkate) this.keepBoardAtRest = true;
       this.bailKeepsBoard = false;
       this.ragActive = false;
       this.railBailRef = null;
@@ -7841,7 +7793,7 @@ export class Player {
       // Breaking the last box no longer HANDS you the gem — it makes the gem
       // exist. Picking it up is below, and that is where the points are.
       if (
-        !this.bonusMode && !level.skateRace &&
+        !this.bonusMode &&
         !level.runMode &&
         !this.gemSpawned &&
         !this.gemEarned &&
@@ -7861,7 +7813,7 @@ export class Player {
           Math.max(Math.abs(this.speed), TUNING.maxSpeed, TUNING.downhillMax, TUNING.vertMax),
           Math.max(1, Math.min(TUNING.fallGravity, TUNING.boardFallGravity, TUNING.rampFallGravity, TUNING.pipeAirGravity)),
           CONST.maxFallSpeed);
-      if (!level.verticalLoop && (this.pos.y < level.killY || courseVoid || this.raceHooks?.unrecoverableFall?.())) this.die('pit');
+      if (!level.verticalLoop && (this.pos.y < level.killY || courseVoid)) this.die('pit');
     }
 
     // Like blast hazards, the encounter also advances while hanging or on a
@@ -8804,6 +8756,11 @@ export class Player {
 
   /** Convert world intent to genuine device samples for authoring/review pilots. */
   bossInputForWorld(x:number,z:number):ChiefDeviceInput {return this.chiefInput.inputForWorld(x,z,this.camDir);}
+
+  /** Course or camera frame for playtest tools steering the rider. */
+  inputBasis(level: Level): { x: number; z: number } {
+    return this.courseInputDirection(level) ?? this.camDir;
+  }
 
   private boardInputBasis(level: Level): { x: number; z: number } {
     const chase = (level.skatepark || TUNING.chaseCam > .5) && !level.boulder;
@@ -9888,15 +9845,15 @@ export class Player {
     // true stop or the deliberate pull-back dismount steps off.
     // (The air that carries a rider out of a side-on pipe lands like any other air: on the board. He gets
     // off it there the way he gets off it anywhere, by braking or by running out of speed.)
-    if(input.grabHeld||this.stepOff||!this.freeSkate||Math.abs(this.speed)>.5)this.raceStartMounted=false;
+    if (input.grabHeld || this.stepOff || !this.freeSkate || Math.abs(this.speed) > .5) this.keepBoardAtRest = false;
     // Under the board rules a board that stops is stood on, and only Circle held on it puts it away, on any
     // slope. A climb that runs out of speed rolls him back down fakie, on a hill as on a wall (the board
     // rules' roll back), and across ground too steep to stand a board on its nose drops down the fall line.
     const boardStopped = this.boardRules(level) && this.freeSkate && this.grounded && Math.abs(this.speed) <= 0.08 &&
-      !this.raceStartMounted && !this.parkBoardStanding && this.parkPushTime < 0 && this.softSkateImpactT <= 0 &&
+      !this.keepBoardAtRest && !this.parkBoardStanding && this.parkPushTime < 0 && this.softSkateImpactT <= 0 &&
       !steepGround;
     const steppedOff = boardStopped && input.grabHeld && this.brakeT >= .35;
-    const rollingOut = this.freeSkate && ((this.boardRules(level) && !steppedOff) || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
+    const rollingOut = this.freeSkate && ((this.boardRules(level) && !steppedOff) || this.alwaysSkate || this.keepBoardAtRest || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
     this.stepOff = false;
     const looseDeck = !!(this.flyBoard && this.flyBoard.visible);
     // A thrown deck is never recovered by proximity or carried speed. Only
@@ -11192,7 +11149,7 @@ export class Player {
       // Left the ground without jumping: rolling off a kicker on the board is a
       // board air; stepping off a ledge on foot is a platforming fall.
       this.airGrav = this.freeSkate ? 'board' : 'foot';
-      // Off a kicker lip or a sloped run-out (Slipstream downhill): ballistic.
+      // Off a kicker lip or a sloped run-out: ballistic.
       this.floatAir = this.freeSkate && (this.takeoffTy > 0.05 || this.rideNormal.y < 0.985);
       // Authored kicker launch: leaving an uphill lip converts the climb to
       // lift (forward travel only — backing off an edge just drops).
@@ -13628,7 +13585,7 @@ export class Player {
     // state-local timers (uber already advanced before this early route)
     this.spinCd = Math.max(0, this.spinCd - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-    if (this.ttActive && !this.raceHooks) {
+    if (this.ttActive) {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else this.ttTime += dt;
     }
@@ -15679,8 +15636,7 @@ export class Player {
     );
   }
 
-  /** Side knockdown (race stuns, cart contacts): the bail recovery without
-   * damage or a thrown deck. */
+  /** A side knockdown uses bail recovery without damage or a thrown deck. */
   beginPvpKnockdown(pop: number, sideSign: number): boolean {
     if (
       this.isBailing ||
@@ -15713,7 +15669,6 @@ export class Player {
   private bail(masked = false, impactSpeed = this.speed, cause: WipeoutCause = 'balance', impact = Math.abs(impactSpeed), releaseSpin?: THREE.Vector3): void {
     this.retireWallKickFlight(); // a tumble reads momentum as axisF * speed
     if (this.kiteTowing) { this.die(cause); return; }
-    if(this.runLevel?.skateRace){if(this.raceHooks)this.raceHooks.hazard(cause);else this.beginRaceStun();return;}
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.tripObstacle = null;
     this.softSkateImpactT = 0;
@@ -16123,7 +16078,7 @@ export class Player {
     const instability = TUNING.balanceDrift * (1 + ramp) * speedFactor * styleWobble;
     const runSign = Math.sign(this.balance || 1);
     // Read live tuning against the current catch, not the combo's age.
-    const calm = this.balanceEntryEase(TUNING.grindCalm) * (this.runLevel?.skateRace?.grindBalanceScale ?? 1);
+    const calm = this.balanceEntryEase(TUNING.grindCalm);
     let lean = this.rawInput.moveX;
     if (this.sideOnBalanceLatch !== 0) {
       if (Math.abs(lean) > 0.3 && Math.sign(lean) === this.sideOnBalanceLatch) lean = 0;
@@ -18002,10 +17957,6 @@ export class Player {
       const solid=c.metal||c.metalBounce||c.bang||c.nitroBang;
       const crateTouch=crateStompContacts.has(c)||(solid?this.playerBox:this.crateBodyBox).intersectsBox(c.box);
       if (!c.alive || c.pending) continue; // outline ghosts: no collision at all
-      if(level.skateRace&&c.mystery){
-        if(crateTouch&&this.raceHooks?.canCollectItem?.()!==false)this.smashCrate(level,c);
-        continue; // A full slot leaves the item box for another rider.
-      }
       // A METAL BOX COMING DOWN ON YOU IS A DEATH. It cannot be smashed and it
       // cannot be stomped aside, so standing under one is not a situation with
       // an out. Same terms as a crusher: uber and invuln wave it off, a mask
@@ -19106,7 +19057,7 @@ export class Player {
       this.parkGoalHintShown = true;
       this.onCourseHint('EXIT LOCKED', `${level.skateCollectathon!.collected}/${level.skateCollectathon!.tokens.length} ${level.skateCollectathon!.noun.toLowerCase()} — explore above`);
     } else if (!touchingFinish) this.parkGoalHintShown = false;
-    if (!level.skateRace && !this.competitionMode && parkGoalsComplete && (level.boss ? level.boss.canFinish : touchingFinish)) {
+    if (!this.competitionMode && parkGoalsComplete && (level.boss ? level.boss.canFinish : touchingFinish)) {
       this.bankCombo(); // whatever is pending counts as you arrive
       sfx.play('gate', 1);
       this.state = 'finished';
@@ -19408,7 +19359,7 @@ export class Player {
   /** What breaking a crate pays. `blasted`: a Nitro's or a TNT's blast broke it, and whatever was in it went up
    * with it: no fruit, life or mask (the box still counts; the caller tallies it). */
   private crateReward(c: Crate, fruitOverride?: number, blasted = false): void {
-    if(this.runLevel?.skateRace||c.empty)return;
+    if (c.empty) return;
     // Explosives now count toward the box tally, but blowing one up is not a
     // reward — no fruit falls out of a nitro.
     if (c.nitro || c.tnt) return;
@@ -19452,7 +19403,6 @@ export class Player {
   }
 
   private gainLife(): void {
-    if(this.runLevel?.skateRace)return;
     this.runLevel?.lockTrialClock();
     if (this.endlessDeaths) this.totalDeaths = Math.max(0, this.totalDeaths - 1);
     else this.lives++;
@@ -19462,7 +19412,6 @@ export class Player {
 
   // Central wumpa collection: 100 fruit converts into a life, Crash rules.
   private collectFruit(): void {
-    if(this.runLevel?.skateRace)return;
     this.runLevel?.lockTrialClock();
     this.fruitCollectionRevision++;
     if (this.endlessDeaths) {
@@ -19495,7 +19444,6 @@ export class Player {
   }
 
   flushLevelCrateRewards(level: Level): void {
-    if(level.skateRace)return;
     for (const crate of level.consumeBlastBroken()) {
       this.cratesBroken++;
       this.score(CONST.ptsCrate, 'Box');
@@ -19595,7 +19543,6 @@ export class Player {
   // payload reads at a glance because the cluster is bigger, not because the
   // pieces went further.
   private spawnFruit(box: THREE.Box3, n = CONST.fruitPerCrate): void {
-    if(this.runLevel?.skateRace)return;
     const cx = (box.min.x + box.max.x) / 2;
     const cy = (box.min.y + box.max.y) / 2;
     const cz = (box.min.z + box.max.z) / 2;
@@ -20302,7 +20249,7 @@ export class Player {
     if (!this.isBailing) {
       if (into < Math.max(8, TUNING.wallBailSpeed * .65)) return false;
       this.bail(false, this.speed, 'wall', into);
-      if (!this.isBailing) return true; // race stun owns its separate response
+      if (!this.isBailing) return true; // A fatal impact already started the death sequence.
     }
     if (this.articulated?.active && this.bailRecoverT >= 0) this.interruptBailRecovery();
     const n = Player.RAG_NORMAL.set(nx, 0, nz);
@@ -22899,7 +22846,7 @@ export class Player {
     this.hangClipT += dt * this.hangClipRate;
     this.updateSpin(dt, input);
     // the time-trial clock keeps running — hanging is not a pause button
-    if (this.ttActive && !this.raceHooks) {
+    if (this.ttActive) {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else this.ttTime += dt;
     }
@@ -23467,7 +23414,7 @@ export class Player {
   /** Every air that may plant. The states left out own X themselves (vert, a
    * held grab, the slam), own the body (bails, kite, loops) or are not play. */
   private wallPlantAllowed(level: Level): boolean {
-    return this.wallPlantEnabled && level.wallPlants && !legacyWallPlantReplay() &&
+    return level.wallPlants && !legacyWallPlantReplay() &&
       this.state === 'air' && !this.grounded && !this.isBailing && !this.wallriding &&
       !this.vertAir && !this.pipeHang && !this.slamActive && !this.grabbing &&
       !this.hubMode && !this.kiteTowing && !level.kiteTow && !level.boss &&
@@ -26031,9 +25978,6 @@ export class Player {
     if (this.bailing) this.stepDeathFall(dt, level);
     this.respawnTimer -= dt;
     if (this.respawnTimer <= 0) {
-      if (level.skateRace && this.raceHooks?.respawn) {
-        this.raceHooks.respawn();this.onRespawn();return;
-      }
       if (this.ttDied || this.comboDied) {
         // a special-mode death: back to the very start, mode off
         const retryTimeTrial = this.ttDied;
@@ -26150,8 +26094,6 @@ export class Player {
   }
 
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
-    const raceFall=!!this.runLevel?.skateRace;
-    if(raceFall&&cause!=='pit'&&cause!=='water'){this.raceHooks?.hazard(cause,origin);return;}
     if (this.state === 'dead' || this.state === 'gameover') return;
     if (this.hubMode) {
       this.speed = 0;
@@ -26187,10 +26129,9 @@ export class Player {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.state = 'dead';
-    if(!raceFall)this.runLevel?.lockTrialClock();
+    this.runLevel?.lockTrialClock();
     this.gameOverPending = false;
-    if (raceFall) { /* A race fall uses this presentation without spending lives or ending the trial. */ }
-    else if (this.competitionMode) this.totalDeaths++;
+    if (this.competitionMode) this.totalDeaths++;
     else if (this.ttActive) this.ttDied = true; // trials never cost a life — the restart is the price
     else if (this.comboRun) {
       this.comboDied = true; // same deal for combo runs
@@ -26254,7 +26195,6 @@ export class Player {
     this.emergencyEjectLandingPending = false;
     this.airGrabShown = null;
     this.onDeath();
-    if(raceFall)this.raceHooks?.fallStarted?.();
   }
 
   // ------------------------------------------------------------------ misc --
@@ -26428,7 +26368,7 @@ export class Player {
       crateContact = null;
     this.raycaster.set(new THREE.Vector3(cx, this.pos.y + 2.5, cz), DOWN);
     this.raycaster.far = 12;
-    const hits = this.raycaster.intersectObjects(this.raceHooks?.groundCandidates?.(cx,cz)??level.groundMeshes, false);
+    const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
     // A box standing on nothing (a level with no floor under it) is still a
     // floor: answer with the lid rather than falling through it.
     if (hits.length === 0) {
@@ -26463,16 +26403,11 @@ export class Player {
       const groundedQuery = this.state === 'ride' && this.grounded;
       const closedDeck = h.object.userData.solidSides ||
         (h.object.userData.nativeRampDeck && groundedQuery);
-      const openRoad = !!level.skateRace && groundedQuery && h.object.userData.vert === false && !h.object.userData.halfpipe;
-      if ((closedDeck || openRoad) && h.face) {
-        // Race roads can overlap a lower floor just like closed decks. Keep
-        // their two-sided support, but reject unreachable overhead faces so
-        // a race wipeout can settle. Other levels retain their recorded
-        // movement, and halfpipes keep their independent contact rules.
+      if (closedDeck && h.face) {
+        // Skip the underside of a closed deck and any unreachable overhead face.
         const normal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
-        const normalY = closedDeck ? normal.y : Math.abs(normal.y);
-        const reach = normalY < CONST.steepSnapNormal ? TUNING.wallStick : .8;
-        if ((closedDeck && normal.y <= .01) || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
+        const reach = normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8;
+        if (normal.y <= .01 || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
       }
       if (h.object.userData.loopRadius && h.face &&
           h.face.normal.clone().transformDirection(h.object.matrixWorld).y <= 0.05) continue;
@@ -26661,7 +26596,7 @@ export class Player {
   private queryShadowGround(level: Level, includeCrates = false): number | null {
     this.raycaster.set(new THREE.Vector3(this.pos.x, this.pos.y + 2.5, this.pos.z), DOWN);
     this.raycaster.far = 120;
-    const hits = this.raycaster.intersectObjects(this.raceHooks?.groundCandidates?.(this.pos.x,this.pos.z)??level.groundMeshes, false);
+    const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
     let groundY: number | null = null;
     let fatal = false;
     for (const hit of hits) {
@@ -28675,18 +28610,6 @@ export class Player {
         this.rideNormal.y < TUNING.footGrip - .03)) this.interruptBailRecovery();
     this.updateSurfaceAlignment(dt);
     this.followCameraLie(dt);
-    this.racePresentationElapsed += dt;
-    const racePose=[this.state,this.grounded,this.isBailing,this.freeSkate,this.wallriding,this.slamActive,this.flipT>0,this.spinning,this.crawling].join(':');
-    if(this.racePresentationInterval>0&&this.racePresentationElapsed<this.racePresentationInterval&&
-        this.racePresentationPose===racePose&&!this.isBailing&&!this.spinning){
-      // Carry the last sampled silhouette exactly with the physical root. No
-      // state, timers, velocities, contacts, or supported recovery are skipped.
-      this.interactionShift.copy(this.pos).sub(this.group.position);
-      this.group.position.copy(this.pos);this.characterBounds.translate(this.interactionShift);
-      this.interactionAt.copy(this.pos);this.group.updateMatrixWorld(true);return;
-    }
-    const poseSeconds=this.racePresentationElapsed;
-    this.racePresentationElapsed=0;this.racePresentationPose=racePose;
     const activeProtection = !this.articulated?.active && this.isBailing && this.ragActive && TUNING.ragFlail > 0 && this.bailRecoverT < 0 &&
       !this.playerAnimationBridge.previewActive && this.state !== 'dead' && this.state !== 'gameover';
     const floor = activeProtection ? this.groundHit : null;
@@ -28703,7 +28626,7 @@ export class Player {
       const skipBailSurface = skipInvisibleRailBailWall
         ? (s: SolidSurface) => s.owner instanceof THREE.Box3 && this.runLevel!.isInvisibleWall(s.owner)
         : undefined;
-      activeRig.simulate(poseSeconds,this.pos,this.grounded,this.bailResponse.floorTime,
+      activeRig.simulate(dt,this.pos,this.grounded,this.bailResponse.floorTime,
         this.state === 'dead' ? this.deathSupport : this.groundHit, bailWall,this.runLevel?.worldSolids,this.airGravityAt(),skipBailSurface);
       this.ragQ.copy(activeRig.orientation);
       this.setRagdollWorldSpin(activeRig.angularVelocity);
@@ -28720,13 +28643,13 @@ export class Player {
       this.playerAnimationBridge.applyDeformations(activeRig.strain());
       this.syncCharacterAppearance({deferWorldMatrices:true});
       this.syncRiggedCartoonHands();
-    } else this.syncVisual(input, poseSeconds);
+    } else this.syncVisual(input, dt);
     if (activeRig) activeRig.posedPhysics = !!physicalPose;
-    if (this.bailPhysics === 'active' && poseSeconds > 0) {
+    if (this.bailPhysics === 'active' && dt > 0) {
       const mounted = this.freeSkate || this.state === 'grind' || this.state === 'air' && this.airFromSkate;
       if (mounted && this.boardG && !this.isBailing) {
-        this.sampleReleaseSpin(this.boardG, this.lastDeckAngle, this.deckSpin, poseSeconds, 18);
-        this.sampleReleaseSpin(this.spineG ?? this.bodyGroup, this.lastMountedTorso, this.mountedTorsoSpin, poseSeconds, 12);
+        this.sampleReleaseSpin(this.boardG, this.lastDeckAngle, this.deckSpin, dt, 18);
+        this.sampleReleaseSpin(this.spineG ?? this.bodyGroup, this.lastMountedTorso, this.mountedTorsoSpin, dt, 12);
         this.deckAngleValid = true;
       } else {
         this.deckAngleValid = false;
@@ -28745,7 +28668,7 @@ export class Player {
           REACH_C.set(this.pos.x, this.groundHit.y, this.pos.z));
         if (Number.isFinite(clear)) seat = (.025 - clear) / this.groundHit.normal.y;
       }
-      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,poseSeconds);
+      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt);
       if (!this.ragActive && this.bailRecoverT>=0 && this.grounded) activeRig.plantRise(this.ragdollPoseJoints(),rising);
       // Getting up, each segment keeps the length it stands with as it comes round from where it lay, and is the game's
       // own pose's again only as he arrives on his feet (SkaterRagdollRig.rigid). It is measured here, as his hands and
@@ -28828,7 +28751,7 @@ export class Player {
     }
     if (this.isBailing && this.bailRecoverT >= 0 && this.riderG && !this.playerAnimationBridge.previewActive) {
       this.riderG.localToWorld(Player.RAG_CENTER.set(0, this.characterWaistLocal(.82), 0)).sub(this.pos);
-      this.bailPoseCarry.record(this.ragdollPoseJoints(), activeRig ? this.riderG.matrixWorld : this.bodyGroup.matrixWorld, Player.RAG_CENTER, this.playerAnimationBridge, poseSeconds);
+      this.bailPoseCarry.record(this.ragdollPoseJoints(), activeRig ? this.riderG.matrixWorld : this.bodyGroup.matrixWorld, Player.RAG_CENTER, this.playerAnimationBridge, dt);
     }
     else if (!this.isBailing || this.playerAnimationBridge.previewActive) this.bailPoseCarry.reset();
   }
@@ -29382,7 +29305,7 @@ export class Player {
       // Ice and other slick ground lay the whole rig on the slope, however gentle, as a park's ground does.
       // Under a rider there the ride is the native ice-skate layer's, which draws the deck level with the
       // root: on a 14 degree chute it stood 14 degrees off the ice it was rolling down.
-      alignTarget = (this.runLevel?.skatepark || this.raceHooks || this.groundHit.gravityTrack || this.groundHit.slippy) && this.freeSkate ? 1 : t * t * (3 - 2 * t);
+      alignTarget = (this.runLevel?.skatepark || this.groundHit.gravityTrack || this.groundHit.slippy) && this.freeSkate ? 1 : t * t * (3 - 2 * t);
       targetNormal = this.rideNormal;
     }
     this.lieTarget = alignTarget; this.lieTargetNormal = targetNormal; this.lieEase = 12;
@@ -32216,7 +32139,7 @@ export class Player {
     if (!(shortsHipLeft instanceof THREE.Bone) || !(shortsHipRight instanceof THREE.Bone)) {
       throw new Error('procedural character requires both upper-leg bones');
     }
-    if(this.rivalColor)attachRaceRivalShorts(legs,shortsHipLeft,shortsHipRight);
+    if(this.rivalColor)attachRivalShorts(legs,shortsHipLeft,shortsHipRight);
     else this.meshyShorts = createMeshyShorts({
       mount: riderG,
       hips: legs,
@@ -32288,7 +32211,7 @@ export class Player {
     visualCenter.position.y = MESHY_HEAD_VISUAL_CENTER_Y;
     headPresentation.add(visualCenter);
     this.headVisualCenter = visualCenter;
-    if(this.rivalColor)headPresentation.add(createRaceRivalHead(this.rivalColor));
+    if(this.rivalColor)headPresentation.add(createRivalHead(this.rivalColor));
     else {this.meshyHead = createMeshyHead();headPresentation.add(this.meshyHead.mesh);}
 
     // Retain empty auxiliary nodes so saved clips and procedural driver IDs
@@ -32422,7 +32345,7 @@ export class Player {
     if (!(clavicleLeft instanceof THREE.Bone) || !(clavicleRight instanceof THREE.Bone)) {
       throw new Error('procedural character requires both conventional clavicles');
     }
-    if(this.rivalColor)this.rivalShirt=createRaceRivalShirt({mount:riderG,torsoRoot:upper,spine,chest,neck},this.rivalColor);
+    if(this.rivalColor)this.rivalShirt=createRivalShirt({mount:riderG,torsoRoot:upper,spine,chest,neck},this.rivalColor);
     else this.meshyTorso = createMeshyTorso({
       mount: riderG,
       torsoRoot: upper,

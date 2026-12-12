@@ -7,7 +7,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const CSP=["default-src 'none'","script-src 'self' blob: 'wasm-unsafe-eval'","style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:","media-src 'self' blob: data:","connect-src 'self' blob: data:","worker-src 'self' blob:","object-src 'none'","frame-src 'none'","base-uri 'none'","form-action 'none'","frame-ancestors 'none'"].join('; ');
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=new URL(process.argv[2]||'http://127.0.0.1:5348/');
-const output=process.env.STARTUP_OUTPUT||'/private/tmp/slipstream-startup-browser';
+const output=process.env.STARTUP_OUTPUT||'/private/tmp/startup-browser';
 await mkdir(output,{recursive:true});
 const html=await(await fetch(base)).text();
 const entry=new URL(html.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/)?.[1],base);
@@ -25,7 +25,7 @@ async function run(name,options,action){
  try{const detail=await action({context,page,errors});assert.deepEqual(external,[]);rows.push({name,...detail,errors,external});console.log(JSON.stringify(rows.at(-1)));}
  finally{await writeFile(output+'/report.json',JSON.stringify({base:base.href,entry:entry.pathname,main:main.pathname,rows},null,2));await context.close();}
 }
-const play=()=>new URL('?playtest&level=slipstream-race&lite',base).href;
+const play=()=>new URL('?playtest&level=waterpark&lite',base).href;
 try{
  for(const name of ['delayed-entry','missing-entry'])await run(name,{},async({page})=>{
   let release;const held=new Promise(resolve=>release=resolve);
@@ -46,7 +46,7 @@ try{
   await page.evaluate(()=>localStorage.setItem('solProtoStartupProbe','keep me'));
   await page.unroute(main.href);errors.length=0;
   await Promise.all([page.waitForEvent('domcontentloaded'),page.getByRole('link',{name:'Reload game'}).press('Enter')]);await ready(page);
-  const recovered=await page.evaluate(()=>({url:location.href,saved:localStorage.getItem('solProtoStartupProbe'),level:window.__game.getCurrentLevel().id}));assert.equal(recovered.saved,'keep me');assert.equal(recovered.url,play());assert.equal(recovered.level,'slipstream-race');assert.deepEqual(errors,[]);return{failed,recovered};
+  const recovered=await page.evaluate(()=>({url:location.href,saved:localStorage.getItem('solProtoStartupProbe'),level:window.__game.getCurrentLevel().id}));assert.equal(recovered.saved,'keep me');assert.equal(recovered.url,play());assert.equal(recovered.level,'waterpark');assert.deepEqual(errors,[]);return{failed,recovered};
  });
  for(const kind of ['webgl','preparation','frame'])await run(kind+'-failure',{},async({page,errors})=>{
   await page.addInitScript(kind=>{
@@ -58,7 +58,7 @@ try{
   if(kind==='frame')assert.equal(await page.evaluate(()=>window.__badFrames),1,'Fatal startup frames must stop retrying');
   await page.screenshot({path:`${output}/${kind}-failure.png`});const injectedErrors=[...errors];if(kind==='preparation'){assert.equal(await page.locator('#game-startup-reload').evaluate(e=>document.activeElement===e&&!e.closest('[inert]')),true);errors.length=0;await Promise.all([page.waitForEvent('domcontentloaded'),page.getByRole('link',{name:'Reload game'}).press('Enter')]);await ready(page);assert.deepEqual(errors,[]);state.keyboardRecovery=true;}return{...state,injectedErrors};
  });
- for(const variant of [{name:'lite',query:'?playtest&level=slipstream-race&lite',viewport:{width:1280,height:720}},{name:'full-mobile',query:'',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'},{name:'full-4x3',query:'',viewport:{width:960,height:720}}])await run(variant.name,variant,async({page,errors})=>{
+ for(const variant of [{name:'lite',query:'?playtest&level=waterpark&lite',viewport:{width:1280,height:720}},{name:'full-mobile',query:'',viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'},{name:'full-4x3',query:'',viewport:{width:960,height:720}}])await run(variant.name,variant,async({page,errors})=>{
   await page.addInitScript(()=>{window.__startupSamples=[];window.__startupTasks=[];new PerformanceObserver(list=>{for(const task of list.getEntries())window.__startupTasks.push({start:task.startTime,ms:task.duration});}).observe({type:'longtask',buffered:true});let last='';const sample=()=>{const root=document.getElementById('game-startup'),g=window.__game,state=!root?'removed':root.hidden?'hidden':'status';const row={ms:performance.now(),state,loading:g?.gameFlow.startupLoading??null,frames:g?.getGameFlowVortexDiagnostics().renderedFrames??0,context:g?.gameFlow.vortexContext??null,font:g?.getFontDiagnostics().ready??null};const key=JSON.stringify({...row,ms:0,frames:row.frames>0});if(key!==last){last=key;window.__startupSamples.push(row);}if(state!=='removed')requestAnimationFrame(sample);};requestAnimationFrame(sample);});
   await page.route(/\/(fonts\/roo-counter-v[^/]*\.png|[^/]*\.(woff2?|ttf|otf))(\?.*)?$/,async route=>{await new Promise(resolve=>setTimeout(resolve,1200));await route.continue();});
   // Hold only the heavy entry so the screenshot is a real pre-evaluation paint.

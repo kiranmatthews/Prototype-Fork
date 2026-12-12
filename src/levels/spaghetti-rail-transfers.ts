@@ -1,5 +1,5 @@
 import { roundCorners } from '../pathNodes';
-import type { SpaghettiPoint as P, SpaghettiRun } from './spaghetti-rails';
+import type { SpaghettiPoint as P, SpaghettiRun } from './spaghetti-platformer-p1';
 
 /** Turn a continuous sketch into distinct editable rails with real air gaps.
  * Each gap has a straight departure and a long, parallel receiving window.

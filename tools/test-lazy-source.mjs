@@ -18,8 +18,7 @@ try{
  lazySourceField(replaced,'components',()=>{built++;return [{t:'gate'}];});
  replaced.components=[{t:'platform'}];assert.deepEqual(structuredClone(replaced),{components:[{t:'platform'}]});assert.equal(built,0,'explicit replacement must not build discarded source geometry');
  const undefinedValue=lazySource(()=>{built++;return undefined;});undefinedValue();undefinedValue();assert.equal(built,1,'undefined is still a successfully cached result');
- const c=await server.ssrLoadModule('/src/levels/country-club.ts'),h=await server.ssrLoadModule('/src/levels/hollowwake-descent.ts');
- assert.equal(c.COUNTRY_CLUB_LEVEL.name,'Country Club Circuit');assert.equal(typeof Object.getOwnPropertyDescriptor(c.COUNTRY_CLUB_LEVEL,'components').get,'function','course metadata must leave terrain deferred');
+ const h=await server.ssrLoadModule('/src/levels/hollowwake-descent.ts');
  const tunnels=h.HOLLOWWAKE_LEVEL.components.filter(c=>c.nm==='Seamless circular tunnel collision · no exposed coping');
  assert.equal(tunnels.length,h.HOLLOWWAKE_TUNNELS.length);
  assert.ok(tunnels.every(c=>typeof Object.getOwnPropertyDescriptor(c,'vertices').get==='function'),'route metadata must leave tunnel geometry deferred');
@@ -31,7 +30,7 @@ try{
  const expected=original.HOLLOWWAKE_LEVEL.components.find(c=>c.nm==='Seamless circular tunnel collision · no exposed coping').vertices;
  const x=tunnels[0].p[0];tunnels[0].p[0]+=10;
  assert.deepEqual(tunnels[0].vertices,expected);tunnels[0].p[0]=x;
- for(const level of [c.COUNTRY_CLUB_LEVEL,h.HOLLOWWAKE_LEVEL]){
+ for(const level of [h.HOLLOWWAKE_LEVEL]){
   const cloned=structuredClone(level);assert.deepEqual(level,cloned);assert.ok(cloned.components.length>0);
   assert.ok(cloned.components.some(c=>c.t==='gate'));
  }

@@ -17,7 +17,7 @@ try{
    result.stamp=await page.locator('.hud-build').textContent();assert.match(result.stamp,/Codex\/sol fork/);
    const focus=async key=>{
     await page.evaluate(async key=>{const g=window.__game;
-     for(const p of Object.values(g.campaign.active.levels))Object.assign(p,{cleared:true,crystal:true,boxGem:true,timeMedal:'gold',cup:true,raceWon:true});
+     for(const p of Object.values(g.campaign.active.levels))Object.assign(p,{cleared:true,crystal:true,boxGem:true,timeMedal:'gold',cup:true});
      g.campaign.setMapFocus(key);g.switchLevel('warproom');await g.getLevel().prepareJungleAssets();
      g.renderQualitySettings.setRegularResolution(null);g.crtGuestSettings.setEnabled(false);
     },key);

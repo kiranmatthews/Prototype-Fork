@@ -30,7 +30,7 @@ as optional `CustomLevelData.relicTime` in seconds and survives local saves,
 export/import, duplication and undo/redo. “Use default relic time” removes the
 override; opening the editor does not write the default into old data. The
 accepted range is 0.01–86400 seconds. The same resolved target feeds relic
-awards, normal-clear/trial results, the map race card and the progress ledger.
+awards, normal-clear/trial results, the map medal card and the progress ledger.
 Matching it exactly earns the relic; no additional relic tiers are introduced.
 
 Bonus entrances are unavailable throughout time-trial mode, even after the

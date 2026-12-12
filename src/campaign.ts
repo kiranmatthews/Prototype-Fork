@@ -92,11 +92,12 @@ export interface CampaignLevelDefinition {
   competition?: boolean;
   /** An ordinary course can omit its bonus detour while keeping its crystal. */
   bonus?: boolean;
-  skateRace?: boolean;
-  /** A first-place race finish awards this course's clear gem. */
-  gemReward?: 'win';
   /** Reserved map destination; never loads a substitute gameplay course. */
   placeholder?: boolean;
+  /** Retired placeholders retain their map geometry but are never destinations. */
+  inactive?: boolean;
+  /** Keep an oversized pad when its original boss is retired. */
+  largeHub?: boolean;
   previewKey?: string;
   /** Existing free skate parks have no timed-trial medal. */
   timeTrial?: boolean;
@@ -106,11 +107,11 @@ export interface CampaignLevelDefinition {
 }
 
 export type CampaignIslandId = "island-1" | "island-2" | "island-3" | "island-4" | "island-5" | "hidden-shores";
-export type SecretRequirement = 'medals-5' | 'gems-5' | 'medals-10' | 'gems-15' | 'medals-20' | 'main-medals' | 'all-clear-gems' | 'all-rewards';
+export type SecretRequirement = 'medals-5' | 'gems-5' | 'medals-10' | 'gems-15' | 'medals-20' | 'all-clear-gems' | 'all-rewards';
 export const SECRET_REQUIREMENT_LABELS: Record<SecretRequirement, string> = {
   'medals-5': '5 time trial medals', 'gems-5': '5 clear gems',
   'medals-10': '10 time trial medals', 'gems-15': '15 clear gems',
-  'medals-20': '20 time trial medals', 'main-medals': 'All main game medals',
+  'medals-20': '20 time trial medals',
   'all-clear-gems': 'All main + earlier secret clear gems',
   'all-rewards': 'All main + earlier secret gems, medals + coloured gems',
 };
@@ -190,9 +191,6 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
   {
     progressKey: "slipstream",
     levelId: "slipstream-race",
-    fallbackLevelId: "slip",
-    bonus: false,
-    skateRace: true,
     name: "Slipstream",
     relicTime: 160,
     islandId: "island-1",
@@ -367,10 +365,10 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'codex-switchback': {name:'Haunted Hassle'},
   'ghost-train': {name:'Ghost Train'},
   'hollowwake-descent': {name:'Tunnelbore Tracks',levelId:'hollowwake-descent',previewKey:'hollowwake-descent',relicTime:180},
-  slipstream: {name:'Slipstream',boss:true,skateRace:true},
+  slipstream: {name:'Slipstream',placeholder:true,inactive:true,largeHub:true},
   'waterpark-cup': {name:'Deadwater Cup',boss:true,competition:true},
   'carlisle-coast': {name:'Carlisle Coast',levelId:'carlisle-coast',previewKey:'carlisle-coast',bonus:true,relicTime:500},
-  'country-club': {name:'Country Club Circuit',levelId:'country-club',previewKey:'country-club',skateRace:true,bonus:false},
+  'country-club': {name:'Country Club Circuit',levelId:'country-club',placeholder:true,inactive:true},
   'rooftop-relay': {name:'Hogsworth Harbour',levelId:'rooftop-relay',previewKey:'rooftop-relay'},
   'maynard-course-4': {name:'Mayfield Mall',levelId:'mayfield-mall',previewKey:'mayfield-mall',bonus:true,relicTime:100},
   // The next two open slots (17 November 2026). The sixth was reserved for a Maynard Quay boss; it now holds an
@@ -382,16 +380,16 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'jungle-minefield': {name:'Nightmare Grove',levelId:'jungle-minefield',previewKey:'jungle-minefield'},
   'nightworks-after-hours': {name:'Guptus Eruptus'},
   nightworks: {name:'Torchlight Trouble'},
-  'quagmire-race': {name:'Spaghetti Rails',levelId:'spaghetti-rails',previewKey:'spaghetti-rails',boss:true,skateRace:true,gemReward:'win',bonus:false,relicTime:115},
+  'quagmire-race': {name:'Spaghetti Rails',levelId:'spaghetti-rails',placeholder:true,inactive:true,largeHub:true},
   'quagmire-boss': {name:'Monster Final Boss',placeholder:true,boss:true},
-  ...Object.fromEntries((Object.keys(SECRET_REQUIREMENT_LABELS) as SecretRequirement[]).map((requirement,index) =>
-    [`secret-${index+1}`, {name:['5 Medals','5 Clear Gems','10 Medals','15 Clear Gems','20 Medals','All Main Medals','All Clear Gems','All Gems & Medals'][index],placeholder:true,secretRequirement:requirement}])),
   'secret-1': {name:'Sky Bridge',levelId:'sky',previewKey:'sky-bridge',secretRequirement:'medals-5'},
   'secret-2': {name:'Temple of Embers',levelId:'jungle-terraces',previewKey:'jungle-terraces',relicTime:240,secretRequirement:'gems-5'},
   'secret-3': {name:'The Ancient Gates',levelId:'jungle-gate-run',previewKey:'jungle-gate',secretRequirement:'medals-10'},
   'secret-4': {name:'Rolling Bones',levelId:'rolling-bones',previewKey:'rolling-bones',relicTime:118,secretRequirement:'gems-15'},
   'secret-5': {name:'The Skystream',levelId:'skystream',previewKey:'skystream',relicTime:180,secretRequirement:'medals-20'},
-  'secret-6': {name:'Coconut Cart Rally',levelId:'coconut-cart-rally',previewKey:'coconut-cart-rally',skateRace:true,gemReward:'win',bonus:false,relicTime:125,secretRequirement:'main-medals'},
+  'secret-6': {name:'Coconut Cart Rally',levelId:'coconut-cart-rally',placeholder:true,inactive:true},
+  'secret-7': {name:'All Clear Gems',placeholder:true,secretRequirement:'all-clear-gems'},
+  'secret-8': {name:'All Gems & Medals',placeholder:true,secretRequirement:'all-rewards'},
 };
 
 /** Original coastal slots, retained for exact saved-map migration. */
@@ -431,7 +429,7 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelDefinition[] = CAMPAIGN_ISLA
     };
     // Unbuilt ordinary slots can be inspected along the trail. A missing boss
     // still seals the next island; no placeholder ever earns a synthetic clear.
-    if (!definition.placeholder || definition.boss) previous = key;
+    if (!definition.inactive && (!definition.placeholder || definition.boss)) previous = key;
     return definition;
   }),
 );
@@ -526,9 +524,20 @@ export const CAMPAIGN_MAP_EDGES: readonly CampaignMapEdgeDefinition[] = CAMPAIGN
     fromDirection:direction,toDirection:OPPOSITE_MAP_DIRECTION[direction], ...(crossing ? {lift:12} : {})};
 });
 
-export const CAMPAIGN_BOSSES = CAMPAIGN_LEVELS.filter(level => level.boss);
+/** Keep the physical trail and editor points intact. Navigation joins the
+ * original trail segments across inactive pads in one uninterrupted move. */
+export const CAMPAIGN_MAP_ROUTES = CAMPAIGN_MAP_EDGES.flatMap((edge,index) => {
+  if (CAMPAIGN_LEVELS[index].inactive) return [];
+  let end = index + 1;
+  while (CAMPAIGN_LEVELS[end]?.inactive) end++;
+  if (end >= CAMPAIGN_LEVELS.length) return [];
+  const last = CAMPAIGN_MAP_EDGES[end - 1];
+  return [{...edge, to:last.to, toDirection:last.toDirection, segments:CAMPAIGN_MAP_EDGES.slice(index,end)}];
+});
+
+export const CAMPAIGN_BOSSES = CAMPAIGN_LEVELS.filter(level => level.boss && !level.inactive);
 export const campaignHasCourseRewards = (level: CampaignLevelDefinition): boolean =>
-  !level.competition && (!level.boss || level.skateRace === true);
+  !level.placeholder && !level.competition && !level.boss;
 export const campaignHasTimeTrial = (level: CampaignLevelDefinition): boolean =>
   campaignHasCourseRewards(level) && level.timeTrial !== false;
 
@@ -546,7 +555,7 @@ export function secretRequirementMet(key: string, save: CampaignSaveV1 | null): 
   if (!destination?.secretRequirement || !save) return false;
   const main = CAMPAIGN_LEVELS.filter(level => level.islandId !== 'hidden-shores' && campaignHasCourseRewards(level));
   const secrets = CAMPAIGN_LEVELS.filter(level => level.islandId === 'hidden-shores');
-  const earlier = secrets.slice(0,secrets.indexOf(destination));
+  const earlier = secrets.slice(0,secrets.indexOf(destination)).filter(campaignHasCourseRewards);
   const courses = [...main,...earlier];
   const earned = (level: CampaignLevelDefinition) => save.levels[level.progressKey];
   const medals = courses.filter(level => campaignHasTimeTrial(level) && earnedTimeMedal(earned(level))).length;
@@ -557,7 +566,6 @@ export function secretRequirementMet(key: string, save: CampaignSaveV1 | null): 
     case 'medals-10': return medals >= 10;
     case 'gems-15': return gems >= 15;
     case 'medals-20': return medals >= 20;
-    case 'main-medals': return main.filter(campaignHasTimeTrial).every(level => !!earnedTimeMedal(earned(level)));
     case 'all-clear-gems': return courses.every(level => earned(level)?.boxGem);
     case 'all-rewards': {
       const coloured = courses.filter(level => level.colouredGem);
@@ -572,7 +580,7 @@ export function secretRequirementMet(key: string, save: CampaignSaveV1 | null): 
 export function secretIslandUnlocked(save: CampaignSaveV1 | null): boolean {
   return !!save && CAMPAIGN_BOSSES.every(level => {
     const progress = save.levels[level.progressKey];
-    return level.competition ? progress?.cup === true : level.skateRace ? progress?.raceWon === true : progress?.cleared === true;
+    return level.competition ? progress?.cup === true : progress?.cleared === true;
   }) && CAMPAIGN_LEVELS.some(level => secretRequirementMet(level.progressKey,save));
 }
 
@@ -636,17 +644,18 @@ export function campaignLevelByKey(key: string): CampaignLevelDefinition | null 
 /** Secret Island offers gems and medals; crystals belong to main courses. */
 export function levelAllowsCrystal(id: string): boolean {
   const definition = campaignLevelById(id) ?? campaignLevelByKey(id);
-  return definition?.islandId !== 'hidden-shores' && !definition?.placeholder && (!definition?.boss || definition?.skateRace === true) && !definition?.competition;
+  return !definition || (definition.islandId !== 'hidden-shores' && campaignHasCourseRewards(definition));
 }
 
 /** A course can explicitly omit a bonus without becoming a boss encounter. */
 export function levelAllowsBonus(id: string): boolean {
   const definition = campaignLevelById(id) ?? campaignLevelByKey(id);
-  return !definition?.placeholder && (!definition?.boss || definition?.skateRace === true) && !definition?.competition && definition?.bonus !== false;
+  return !definition || (campaignHasCourseRewards(definition) && definition.bonus !== false);
 }
 
 export function isCampaignLevel(id: string): boolean {
-  return LEVEL_BY_ID.has(id);
+  const level = campaignLevelById(id);
+  return !!level && !level.placeholder;
 }
 
 export interface CampaignLevelProgress {
@@ -658,8 +667,6 @@ export interface CampaignLevelProgress {
   timeRelic: boolean;
   /** Venue trophy; only an overall competition win awards it. */
   cup?: boolean;
-  /** Race crystal provenance, independent of retained pre-race adventure awards. */
-  raceWon?: boolean;
   /** Highest earned tier. Missing on old saves: timeRelic=true means gold. */
   timeMedal?: TimeMedal;
   bestTime?: number;
@@ -821,8 +828,9 @@ function cloneSave(save: Readonly<CampaignSaveV1>): CampaignSaveV1 {
  * as a stable fallback; browsing hubs must not change the image. */
 export function campaignSavePreviewLevel(save: Readonly<CampaignSaveV1>) {
   const finished = save.lastFinishedLevel && campaignLevelByKey(save.lastFinishedLevel);
-  if (finished) return finished;
-  const completed = (key: string) => save.levels[key]?.cleared || (save.levels[key]?.bestTime ?? 0) > 0;
+  if (finished && !finished.placeholder) return finished;
+  const completed = (key: string) => !campaignLevelByKey(key)?.placeholder &&
+    (save.levels[key]?.cleared || (save.levels[key]?.bestTime ?? 0) > 0);
   const progression = CAMPAIGN_ISLANDS.flatMap(island => island.levelKeys);
   const key = progression.reverse().find(completed);
   return (key && campaignLevelByKey(key)) || campaignLevelByKey(CAMPAIGN_START_LEVEL_KEY)!;
@@ -842,13 +850,13 @@ function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelP
   const timeMedal = earnedTimeMedal(raw);
   return {
     cleared: raw.cleared === true,
-    crystal: levelAllowsCrystal(levelId) && raw.crystal === true,
+    // Preserve banked awards on retired slots without counting them as goals.
+    crystal: raw.crystal === true && (campaignLevelById(levelId)?.inactive || levelAllowsCrystal(levelId)),
     boxGem: raw.boxGem === true,
     comboGem: raw.comboGem === true,
     ...(raw.colouredGem === true ? {colouredGem:true} : {}),
     timeRelic: timeMedal !== null,
     ...(raw.cup === true ? { cup: true } : {}),
-    ...(raw.raceWon === true ? { raceWon: true } : {}),
     ...(timeMedal ? { timeMedal } : {}),
     bestTime: trialTimes[0],
     ...(trialTimes.length ? { trialTimes } : {}),
@@ -891,8 +899,12 @@ function normalizeSave(value: unknown, slot: number): CampaignSaveV1 | null {
       timeMedal, timeRelic:!!timeMedal, trialTimes,
     },campaignLevelByKey(key)!.levelId);
   }
-  const mapFocus=reassignedCourseKey(raw.mapFocus);
-  const lastFinishedLevel=reassignedCourseKey(raw.lastFinishedLevel);
+  const savedLevel = (value: unknown) => {
+    const key = value === 'island-hopper' ? 'beachside-run' : reassignedCourseKey(value);
+    return typeof key === 'string' ? campaignLevelByKey(key) : null;
+  };
+  const focus = savedLevel(raw.mapFocus === 'slipstream-2' || raw.mapFocus === 'chimeworks' ? 'slipstream' : raw.mapFocus);
+  const finished = savedLevel(raw.lastFinishedLevel);
   const rawLives =
     typeof raw.lives === "number" && Number.isFinite(raw.lives)
       ? Math.floor(raw.lives)
@@ -917,15 +929,8 @@ function normalizeSave(value: unknown, slot: number): CampaignSaveV1 | null {
       !invalidLives && typeof raw.fruit === "number" && Number.isFinite(raw.fruit)
         ? Math.max(0, Math.min(99, Math.floor(raw.fruit)))
         : 0,
-    mapFocus: raw.mapFocus === 'island-hopper' ? 'beachside-run' :
-      raw.mapFocus === "slipstream-2" || raw.mapFocus === "chimeworks" ? "slipstream" :
-      typeof mapFocus === "string" && campaignLevelByKey(mapFocus)
-        ? mapFocus
-        : undefined,
-    lastFinishedLevel:
-      raw.lastFinishedLevel === 'island-hopper' ? 'beachside-run' :
-      typeof lastFinishedLevel === 'string' && campaignLevelByKey(lastFinishedLevel)
-        ? lastFinishedLevel : undefined,
+    mapFocus: focus?.progressKey,
+    lastFinishedLevel: finished?.inactive ? undefined : finished?.progressKey,
     levels,
   };
 }
@@ -1085,6 +1090,14 @@ export class CampaignStore {
     if (!save) return null;
     if (this.dirtyValue && !options.discardDirty) return null;
     this.activeValue = cloneSave(save);
+    // Resolve retired focus against the loaded save's actual unlocks. Prefer
+    // the next playable stop on this trail, then the one immediately before it.
+    const focus = save.mapFocus;
+    if (focus && campaignLevelByKey(focus)?.inactive) {
+      const route = CAMPAIGN_MAP_ROUTES.find(r => r.segments.some(edge => edge.to === focus));
+      const nearby = route && [route.to, route.from].find(key => this.levelPlayable(key));
+      this.activeValue.mapFocus = nearby ?? this.recommendedMapLevelKey();
+    }
     this.dirtyValue = false;
     this.lastSlot = save.slot;
     writeLastSlot(save.slot);
@@ -1206,7 +1219,7 @@ export class CampaignStore {
   levelUnlocked(levelIdOrKey: string): boolean {
     const definition =
       campaignLevelById(levelIdOrKey) ?? campaignLevelByKey(levelIdOrKey);
-    if (!definition || !this.activeValue) return false;
+    if (!definition || definition.inactive || !this.activeValue) return false;
     if (this.inspectionUnlocks) return true;
     if (definition.islandId === 'hidden-shores') return secretIslandUnlocked(this.activeValue);
     // Previously completed courses stay playable when a new opening level is
@@ -1216,7 +1229,6 @@ export class CampaignStore {
     const cleared = definition.unlockAfter.map(key => {
       const prerequisite = campaignLevelByKey(key), progress = this.activeValue?.levels[key];
       if (prerequisite?.boss && prerequisite.competition) return progress?.cup === true;
-      if (prerequisite?.boss && prerequisite.skateRace) return progress?.raceWon === true;
       return progress?.cleared === true;
     });
     return definition.unlockMode === "any"
@@ -1231,7 +1243,7 @@ export class CampaignStore {
       && (this.inspectionUnlocks || !definition.secretRequirement || secretRequirementMet(definition.progressKey, this.activeValue));
   }
 
-  /** Availability is separate from map travel: placeholders are safe stops. */
+  /** Planned placeholders permit map travel, while inactive slots are bypassed. */
   levelPlayable(levelIdOrKey: string): boolean {
     const definition = campaignLevelById(levelIdOrKey) ?? campaignLevelByKey(levelIdOrKey);
     return !!definition && !definition.placeholder && this.levelRevealed(levelIdOrKey);
@@ -1239,7 +1251,7 @@ export class CampaignStore {
 
   levelStatus(levelIdOrKey: string): string {
     const definition = campaignLevelById(levelIdOrKey) ?? campaignLevelByKey(levelIdOrKey);
-    if (!definition) return t('Unavailable');
+    if (!definition || definition.inactive) return t('Unavailable');
     if (this.inspectionUnlocks) return definition.placeholder ? t('Unlocked · Coming soon') : t('Ready to play');
     if (definition.secretRequirement) {
       const requirement = label(SECRET_REQUIREMENT_LABELS[definition.secretRequirement]);
@@ -1282,18 +1294,6 @@ export class CampaignStore {
     this.noteWorkingChange();
   }
 
-  /** Crossing the race line completes the course; first place awards its authored winner reward. */
-  commitRaceResult(levelId:string,rewards:{won:boolean;boxGem:boolean}):CampaignLevelProgress|null {
-    const progress=this.levelProgress(levelId);
-    if(!progress||!campaignLevelById(levelId)?.skateRace||campaignLevelById(levelId)?.placeholder)return null;
-    const before=JSON.stringify(progress),finishedChanged=this.updateLastFinishedLevel(levelId);
-    progress.cleared=true;
-    if(rewards.won){progress.crystal=levelAllowsCrystal(levelId);progress.raceWon=true;}
-    progress.boxGem ||= campaignLevelById(levelId)?.gemReward==='win' ? rewards.won : rewards.boxGem;
-    if(JSON.stringify(progress)!==before||finishedChanged)this.noteWorkingChange();
-    return progress;
-  }
-
   commitClear(
     levelId: string,
     rewards: {
@@ -1304,7 +1304,7 @@ export class CampaignStore {
   ): CampaignLevelProgress | null {
     const progress = this.levelProgress(levelId);
     if (!progress || campaignLevelById(levelId)?.placeholder) return null;
-    if (campaignLevelById(levelId)?.competition || campaignLevelById(levelId)?.skateRace) return progress;
+    if (campaignLevelById(levelId)?.competition) return progress;
     const finishedChanged = this.updateLastFinishedLevel(levelId);
     const before = { ...progress };
     progress.cleared = true;

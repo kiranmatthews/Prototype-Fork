@@ -40,4 +40,4 @@ if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
  assert.ok(report.maxFloorError<.25,'upright stacks retain close support across the sloping trail');
  p.respawn(l,true);assert.ok(l.crates.every(c=>c.alive));report.reset={crates:l.crates.length,enemies:l.enemies.length};
  await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 180 Dusty Road supply crates from separately staged main-route approaches, support and full reset');
-},{modulePath:'/src/levels/desert-canyon.ts',source:m=>m.DESERT_CANYON_LEVEL,levelId:'bryce-canyon',controlFrame:r=>r.p.raceInputBasis(r.l),maxFrames:70000});
+},{modulePath:'/src/levels/desert-canyon.ts',source:m=>m.DESERT_CANYON_LEVEL,levelId:'bryce-canyon',controlFrame:r=>r.p.inputBasis(r.l),maxFrames:70000});

@@ -108,10 +108,10 @@ sfx.ctx.state='suspended';const beforeSuspendedStorm=sources.length;
 assert.equal(sfx.playManaged('storm','rooftopThunder',.3),undefined);assert.equal(sources.length,beforeSuspendedStorm,'Autoplay suspension must not queue old thunder');sfx.ctx.state='running';
 // Rival one-shots are quieter without stealing the hero's matching cue or changing settings.
 sfx.ctx.currentTime+=.1;const beforeScoped=sources.length;
-sfx.withGain(0,()=>sfx.play('railLand',.7,1,0),'race-rivals');assert.equal(sources.length,beforeScoped);
-sfx.withGain(.2,()=>sfx.play('railLand',.7,1,0),'race-rivals');assert.ok(Math.abs(sources.at(-1).output.gain.value-.14)<1e-9);
+sfx.withGain(0,()=>sfx.play('railLand',.7,1,0),'test-source');assert.equal(sources.length,beforeScoped);
+sfx.withGain(.2,()=>sfx.play('railLand',.7,1,0),'test-source');assert.ok(Math.abs(sources.at(-1).output.gain.value-.14)<1e-9);
 sfx.play('railLand',.7,1,0);assert.equal(sources.length,beforeScoped+2);assert.equal(sources.at(-1).output.gain.value,.7);
-assert.throws(()=>sfx.withGain(.1,()=>{throw new Error('scope exit');},'race-rivals'));
+assert.throws(()=>sfx.withGain(.1,()=>{throw new Error('scope exit');},'test-source'));
 sfx.ctx.currentTime+=.1;sfx.play('railLand',.7,1,0);assert.equal(sources.at(-1).output.gain.value,.7);
 let requests=0;
 globalThis.fetch=async(_url,{signal})=>{requests++;return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true});});};

@@ -156,13 +156,12 @@ console.warn = (...args) => { if (!expectedAssetLog(args[0])) originalWarn(...ar
 console.error = (...args) => { if (!expectedAssetLog(args[0])) originalError(...args); };
 let level;
 try {
-  const { Level, BUILTIN_LEVELS, normalizeCustomLevelData } = await server.ssrLoadModule("/src/level.ts");
+  const { Level, normalizeCustomLevelData } = await server.ssrLoadModule("/src/level.ts");
   const { ASTRA_CHIMEWORKS_LEVEL: data, CHIMEWORKS_ROUTE: route } = await server.ssrLoadModule("/src/levels/astra-chimeworks.ts");
   const { Player } = await server.ssrLoadModule("/src/player.ts");
   const { TUNING, CONST } = await server.ssrLoadModule("/src/tuning.ts");
   const scene = new THREE.Scene();
-  const entry = { id: "astra-chimeworks", name: data.name, data };
-  assert.ok(BUILTIN_LEVELS.some(entry => entry.id === "slipstream-race" && entry.data?.skateRace?.stages.includes("Chimeworks") && entry.data.components.some(c => c.nm === "Final chord / generous catch")), "Chimeworks must be included in the continuous Slipstream");
+  const entry = { id: "chimeworks-fixture", name: data.name, data };
   assert.ok(normalizeCustomLevelData(data), "source component contract was rejected");
   level = new Level(scene, entry);
   level.update(0);

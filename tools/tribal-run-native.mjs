@@ -16,7 +16,7 @@ await withBlockworksRuntime(async r=>{
  assert.ok(levelModule.normalizeCustomLevelData(r.source));
  assert.equal(levelModule.findLevel('tribal-run').data,r.source);
  assert.equal(campaign.campaignLevelByKey('tribal-run').levelId,'tribal-run');
- assert.ok(!r.source.chase&&!r.source.collapse&&!r.source.race);
+ assert.ok(!r.source.chase&&!r.source.collapse);
  const tuning=JSON.stringify(r.TUNING);
  r.report={stage:'spawn',actions:[],evidence:[],phase,upper,start,sourceSha256:createHash('sha256').update(JSON.stringify(r.source)).digest('hex')};
  const station={basins:515,loom:902,stair:1405,finale:1650}[phase];

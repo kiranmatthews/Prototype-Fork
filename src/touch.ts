@@ -168,7 +168,7 @@ export class TouchControls {
     return this.triggerActive('transfer');
   }
 
-  /** L2: the board's brake, and the weapon in a race. */
+  /** L2 brakes without dismounting. */
   brakeActive(): boolean {
     return this.triggerActive('brake');
   }
@@ -291,7 +291,7 @@ export class TouchControls {
     const trigger = this.triggerTouches.get(id);
     const wasObserved = this.triggerObserved.delete(id);
     if (trigger === 'brake' && !cancelled && !wasObserved) {
-      // Preserve a sub-frame tap (e.g. firing a race weapon or quick tap) for one poll
+      // Preserve a sub-frame brake tap for one poll
       // without adding 450 ms of sticky brake lag after releasing a held L2 press.
       this.triggerPulses.set(owner, { key: 'brake', until: 0, pending: true, oneFrame: true });
     }

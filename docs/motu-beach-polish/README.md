@@ -25,8 +25,7 @@ unchanged. This event intentionally has no checkpoint or finish gate: its
 
 - `src/levels/jungle-cup.ts` and `src/levels/motu-beach-art.ts`: level data.
 - `src/motuBeachPresentation.ts`: scoped PBR surfaces, crowd and sun resources.
-- `src/golf-cart/stadiumCrowd.ts`: optional seat layout; the default rally
-  transforms, colours, vertex/index data and shader are unchanged.
+- `src/golf-cart/stadiumCrowd.ts`: spectator seating and rendering.
 - `src/level.ts`: construction, update, view and disposal hooks, activated by
   the source apron marker. Editor capture/rebuild retains that marker.
 - `src/main.ts`: respect Motu's authored sun/sky across all three heats.

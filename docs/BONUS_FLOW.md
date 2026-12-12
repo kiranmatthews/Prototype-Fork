@@ -14,7 +14,6 @@ Every non-boss campaign course has a distinct bonus room selected by `resolveBon
 | Jungle Ruins | Fern Reliquary | 22 | Crate Primer layout: attack lessons, deployed bridges, upper key, explosives and Nitro |
 | Carlisle Coast | Quayside Cargo | 6 | cap before fuse → visible switch bridge |
 | Sky Bridge | Cloudtop Lockers | 7 | retain gap anchors → finite supports |
-| Slipstream | Slipstream Airlocks | 9 | arrow before reward → retain gap anchors → visible switch bridge |
 | Nightworks | Nightworks Fuse Store | 7 | cap before fuse → reveal and return |
 | Beachside Run | Lifeguard Lockup | 26 | Switchyard layout: finite stacks, paired enemies, independent circuits and crumble finale |
 | Coastal | Rooftop Deliveries | 36 | Clockwork Gauntlet layout: relay, timed phases, lift, return galleries and sentry finale |

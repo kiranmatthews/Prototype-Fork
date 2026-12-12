@@ -14,13 +14,13 @@ try{
   const {Player}=await server.ssrLoadModule('/src/player.ts');
   const {Level,findLevel}=await server.ssrLoadModule('/src/level.ts');
   const {WorldMapController}=await server.ssrLoadModule('/src/worldMapController.ts');
-  const {CAMPAIGN_MAP_EDGES,campaignLevelByKey}=await server.ssrLoadModule('/src/campaign.ts');
+  const {CAMPAIGN_MAP_ROUTES,campaignLevelByKey}=await server.ssrLoadModule('/src/campaign.ts');
   const {islandViewAngle}=await server.ssrLoadModule('/src/mapView.ts');
   const a=await server.ssrLoadModule('/src/animation/index.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
   const replay=JSON.parse(await readFile(new URL('./fixtures/world-map-skid-inputs.json',import.meta.url),'utf8'));
   const scene=new THREE.Scene(),level=new Level(scene,findLevel(replay.level)),p=new Player(scene);
-  for(const edge of CAMPAIGN_MAP_EDGES){
+  for(const edge of CAMPAIGN_MAP_ROUTES){
     assert.equal(level.campaignMapNeighbor(edge.from,1,0,()=>true),edge.to,'Next hub must use right');
     assert.equal(level.campaignMapNeighbor(edge.to,-1,0,()=>true),edge.from,'Previous hub must use left');
     assert.equal(level.campaignMapNeighbor(edge.from,1,0,()=>false),null,'Direction must not bypass locks');

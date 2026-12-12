@@ -7,7 +7,7 @@ DOM and pre-CRT HUD and discards any saved copy.
 
 Keep the playfield clear during ordinary gameplay, even with debug controls
 visible. An out-of-bounds return in a skate competition silently moves the
-skater back to safe ground. Competition and race countdowns use the corner
+skater back to safe ground. Competition countdowns use the corner
 clock HUD. Use the existing HUD or world feedback for other gameplay events.
 Pause, Options and results are dedicated menu screens.
 
@@ -46,7 +46,8 @@ Player-facing menus are game screens, composed for a TV frame. They must not beh
 - Map Level Stats retains level selection and entry. Gameplay pause keeps the Level Select name and requires confirmation before abandoning the current run; cancel preserves it.
 - Map progression uses Left for previous and Right for next, including the first/last hub's links to adjacent islands. Camera rotation never remaps these directions. Reserve Up/Down for an authored fork with an obvious vertical relationship. Keyboard, stick, hints and empty-space taps share these slots; direct hub selection still follows the connected route.
 - Each unlocked island has exactly one visible skater. The active rider owns the current island during both idle and coast travel; other islands have one resident waiting at the entry or exit facing campaign progress. Both islands stay occupied during a pan, with an exact-position handoff and no duplicate on either coast. Coastal routes wind screen-right for forward progression. Resident skaters share the authored surfaces and textures with independent bone poses, remain beneath CRT, and release their own resources when leaving the map.
-- Level Select and Level Stats show only unlocked levels and islands. Locked names, previews and island pages remain hidden. Unlocked planned slots show Coming Soon without fabricated reward ownership. The localhost `playtest` inspection session reveals every slot without awarding progress. Selection never grants entry: the menu and host independently enforce campaign gates. Actual map travel still requires unlocked routes, including the all-bosses secret-island gate. Completed main courses remain available to older saves; loading another save immediately replaces their availability. See `docs/CAMPAIGN_ISLANDS.md` for the canonical roster.
+- Level Select and Level Stats hide locked levels and undiscovered islands. On a discovered island, inactive slots retain their original number and name in grey. They cannot receive focus or launch a level, even in debug or local `playtest`. They never reveal an island on their own. Map travel passes over the grey pads without stopping.
+- Unlocked planned slots show Coming Soon. The menu and host independently enforce campaign gates, including the all-bosses gate to Secret Island. Completed playable courses stay available to older saves. Loading another save immediately updates availability. See [the campaign roster](CAMPAIGN_ISLANDS.md).
 - Short level lists start at the top of their assigned region with normal row heights; do not stretch a single unlocked row to fill the list. Keep the 44px desktop / 48px touch minimum and bounded scrolling for longer lists.
 - Pause and Options use actions/options on the left and the overall collectibles sheet on the right. No progress bar or separate map Progress submenu.
 - Submenu hints are Select and clickable Back; paginated guides also show Left/Right Page. Never show Up/Down Choose. Touch has no menu hints and uses a corner close action instead. Back is never a menu-list row.

@@ -12,7 +12,7 @@ await withSkateRuntime(async ({ server, THREE, Level, player, CONST }) => {
     ['curved course entrance', {}, 'z', bend],
     ['curved course after turn', { p:[50,-.5,-60] }, 'x', bend],
     ['westbound lane', {}, 'x', [[40,0,0],[0,0,0],[-40,0,0]].map(p => ({t:'camnode',p}))],
-    ['race guide without camera nodes', {}, 'x', [], {railNavigation:{line:[[-40,0,0,12],[40,0,0,12]]}}],
+    ['rail guide without camera nodes', {}, 'x', [], {railNavigation:{line:[[-40,0,0,12],[40,0,0,12]]}}],
     ['upper deck of a crossing', {p:[0,19.5,0]}, 'x', [[0,0,40],[0,0,-40],[-60,10,-60],[-60,20,0],[60,20,0]].map(p => ({t:'camnode',p}))],
     ['ice opt-in', { slip: true, edgeGrinding: true }],
     ['ice helper', icePlatform([0, 0, 0], [8, 1, 12])],

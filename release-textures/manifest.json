@@ -3299,19 +3299,6 @@
       "sourceSha256": "93c5fec00c3a3c883b922b89f97fc3d69cf3bbceb7232507bc18083bc2545d19"
     },
     {
-      "width": 1024,
-      "height": 1024,
-      "lossless": false,
-      "quality": 90,
-      "psnr": 40.16804130755319,
-      "p99": 7,
-      "max": 21,
-      "meanAbs": 1.8446556727091472,
-      "sha256": "999f149da7a6e99ed5cf55cf13ccd006d0a570edf5c04a1c165f9f96bfeece4c",
-      "bytes": 249374,
-      "sourceSha256": "f490234a7028282faacbf3443e9d3fb26db85f3087901aa2fd951553c3ffc6a6"
-    },
-    {
       "width": 2048,
       "height": 2048,
       "lossless": false,
@@ -10152,17 +10139,6 @@
           "index": 0,
           "sourceSha256": "a81d6560c9cde39b543b100e55d1276dbd150f4ee65bece01e7fc8ffb3dfc4b5",
           "sha256": "337c4668bb25c54e1177cc194b7d750a78f6f9c59732074be5370c54c8e635e2"
-        }
-      ]
-    },
-    {
-      "file": "waterslide/safety-barrier.glb",
-      "sourceSha256": "eb80caa673398fd268f01a182499e2e9ea9388b529c9d7122afb90cac13f96f3",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "f490234a7028282faacbf3443e9d3fb26db85f3087901aa2fd951553c3ffc6a6",
-          "sha256": "999f149da7a6e99ed5cf55cf13ccd006d0a570edf5c04a1c165f9f96bfeece4c"
         }
       ]
     }

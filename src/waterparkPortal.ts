@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type {CustomComponent} from './level';
-import type {RacePoint} from './race/types';
+import type {CoursePoint} from './coursePath';
 
 const up=new THREE.Vector3(0,1,0);
 const round=(n:number)=>Math.round(n*1e5)/1e5;
@@ -44,7 +44,7 @@ function portalMeshData(origin:THREE.Vector3,outward:THREE.Vector3,contour:Conto
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();
  const component=(nm:string,v:number[],idx:number[],col:number[],normals:number[],tex='solid'):CustomComponent=>({
-  t:'mesh',p:origin.toArray().map(round) as RacePoint,vertices:v,indices:idx,colors:col,normals,tex,
+  t:'mesh',p:origin.toArray().map(round) as CoursePoint,vertices:v,indices:idx,colors:col,normals,tex,
   color:'#ffffff',solid:false,scenerySolid:false,edgeGrinding:false,castShadow:true,doubleSided:false,grp:434,nm,
  });
  const rim=component(`${name} / beveled portal collar`,vertices,indices,colors,Array.from(geometry.attributes.normal.array));

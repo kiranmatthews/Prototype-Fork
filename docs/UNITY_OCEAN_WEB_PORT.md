@@ -2,8 +2,7 @@
 
 This repository now uses a clean Three.js port of the production Unity
 Beachfront ocean. The former web-only four-harmonic shoreline solver, moving
-edge, breaker ribbon, swash sheet, wet-sand sheet, sky-atlas reflection and
-Slipstream plasma sea are no longer runtime systems.
+edge, breaker ribbon, swash sheet, wet-sand sheet and sky-atlas reflection are no longer runtime systems.
 
 ## Source of truth
 
@@ -151,7 +150,6 @@ Add `?lite` or `&lite` to the corresponding query for the fallback. Verify:
 - the player walks into the shallows and stops at the curved 3.5m edge;
 - the ordinary Descent spawn still sees ocean along the high road;
 - Beachside has one menu row, seven joined boardwalks and no blue slab ocean;
-- Slipstream uses the shared two-wave runtime, not its removed plasma shader;
 - repeated level switches produce no console/WebGL errors;
 - WATER studio reports active reflection/prepass dimensions and stable FPS.
 

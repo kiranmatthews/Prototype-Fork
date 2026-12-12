@@ -1,10 +1,19 @@
 import * as THREE from 'three';
+import type { UnityOceanParams } from '../unityOcean';
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 import { createLoopMeshData, sampleLoop } from '../loopRide';
 import { WATERPARK_CORE, WATERPARK_SPAWN, WATERPARK_GIANT, WATERPARK_GIANT_EXIT, WATERPARK_GIANT_EXIT_WIDTHS, WATERPARK_POOLS, WATERPARK_LOOPS, WATERPARK_COASTER_RAMPS, WATERPARK_CHECKPOINTS, WATERPARK_DOWNHILL, WATERPARK_GRADE, WATERPARK_JUMPS, WATERPARK_FINISH, waterparkSpillwayY } from './waterpark-route';
 import { buildWaterparkArt, WATERPARK_ART_GROUPS, WATERPARK_ART_LINEAR_LAYOUT, artSign, artBeam } from './waterpark-art';
 import { arrangeWaterparkCrates } from './waterpark-crate-arrangement';
 export { WATERPARK_POOLS, WATERPARK_GIANT, WATERPARK_GIANT_EXIT, WATERPARK_JUMPS, WATERPARK_CHECKPOINTS, WATERPARK_LOOP, WATERPARK_LOOPS, WATERPARK_COASTER_RAMPS, WATERPARK_SPAWN, WATERPARK_DOWNHILL, WATERPARK_GRADE, WATERPARK_FINISH } from './waterpark-route';
+
+// Shared lagoon palette for authored waterpark oceans.
+export const WATERPARK_ISLAND_OCEAN_LOOK:Partial<UnityOceanParams>={
+ deep:{r:.018,g:.28,b:.34,a:1},shallow:{r:.08,g:.62,b:.55,a:.7},
+ peak:{r:.28,g:.58,b:.55,a:.13},normalStrength:1.05,
+ reflectionStrength:.32,reflectionFresnel:8,reflectionDistortion:.6,
+ causticsStrength:.4,depthDistance:2.5,foamStrength:.48,intersectionWidth:.85,
+};
 
 type P=[number,number,number];
 // One forward route down a hillside. The retained waterpark architecture is

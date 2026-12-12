@@ -21,7 +21,6 @@ import {COUNTRY_CLUB_ASSETS} from './countryClubAssets';
 import {ROOFTOP_KOOK_ASSETS} from './rooftopKookAssets';
 import { SUNNY_BEACH_ASSETS } from './sunnyBeachAssets';
 import { JUNGLE_MODULES } from "./jungleModules";
-import {WATERSLIDE_ASSETS} from './waterslideAssets';
 import {HOLLOWWAKE_ASSETS} from './hollowwakeAssets';
 import { DROWNED_CROWN_ASSETS } from "./drownedCrownAssets";
 import { MAP_MODULES } from "./mapModules";
@@ -131,7 +130,6 @@ const ASSETS = {
   ...GROVE_ASSETS,
   ...DESERT_ASSETS,
   ...ANCIENT_GATES_ASSETS,
-  ...WATERSLIDE_ASSETS,
   ...MAP_MODULES,
   ...NIGHTWORKS_MODULES,
   ...JUNGLE_EDITOR_ASSETS,

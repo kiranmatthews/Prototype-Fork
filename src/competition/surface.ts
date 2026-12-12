@@ -1,4 +1,4 @@
-import { loadMenuArtwork, paintMenuBackdrop, paintMenuPanel, paintMenuRewardSocket, paintMenuRewardWell } from '../menuTheme';
+import { loadMenuArtwork, paintMenuBackdrop, paintMenuPanel } from '../menuTheme';
 import { updateMenuPngFocus } from '../menuPngFocus';
 import { paintSilverSecondaryText } from "../secondaryText";
 import { paintInputPrompts } from '../inputPromptUI';
@@ -84,7 +84,6 @@ export class CompetitionSurface {
     if(element.classList.contains('secondary-silver')&&!element.classList.contains('input-prompt-row')){paintSilverSecondaryText(ctx,element.firstChild?.textContent??'',rect.x,rect.y,parseFloat(style.fontSize));ctx.restore();return;}
     if(element.classList.contains('input-glyph')){ctx.restore();return;}
     if(element.classList.contains('game-control-hint')){const alpha=ctx.globalAlpha;ctx.globalAlpha=1;paintInputPrompts(ctx,element);ctx.globalAlpha=alpha;}
-    if(element.classList.contains('game-reward-slot')){const earned=(element as HTMLElement).dataset.earned==='true';paintMenuRewardWell(ctx,rect,earned);if(!earned)paintMenuRewardSocket(ctx,rect,(element as HTMLElement).dataset.reward??'gem');const picture=element.querySelector('img');if(picture)this.paintElement(ctx,picture);ctx.restore();return;}
     if(element instanceof SVGSVGElement){this.paintSvg(ctx,element);ctx.restore();return;}
     if(element instanceof HTMLImageElement){
       if(element.complete&&element.naturalWidth){
@@ -114,7 +113,7 @@ export class CompetitionSurface {
   private paintBox(ctx: CanvasRenderingContext2D, element: Element, r: DOMRect, style: CSSStyleDeclaration): void {
     const running=element.classList.contains('is-running');
     let fill: string|CanvasGradient=style.backgroundColor;
-    if(element===this.root&&!running&&!element.classList.contains('race-finished')){
+    if(element===this.root&&!running){
       const display=presentationCssViewport();
       ctx.save();ctx.translate(display.left,display.top);paintMenuBackdrop(ctx,display.width,display.height);ctx.restore();return;
     }

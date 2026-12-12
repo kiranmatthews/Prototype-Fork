@@ -130,26 +130,6 @@ try {
     await page.screenshot({ path: `${output}/${lite ? 'lite' : 'native'}-authored.png` });
     run.restored = await page.evaluate(() => window.__game.getVertexLightingDiagnostics());
     if (!lite) {
-      await page.evaluate(() => { const g = window.__game; g.vertexLightingSettings.setEnabled(true); g.switchLevel('coconut-cart-rally'); });
-      await page.waitForFunction(() => {
-        const g = window.__game;
-        return g.getCurrentLevel().id === 'coconut-cart-rally' && !g.gameFlow.blocksGameplay && g.getLoadingDiagnostics().pending.length === 0;
-      }, null, { timeout: 180000 });
-      await page.getByRole('button', { name: 'RACE', exact: true }).click();
-      await page.waitForFunction(() => window.__game.getSkateRace().phase === 'running', null, { timeout: 30000 });
-      await page.waitForTimeout(500);
-      run.stadium = await page.evaluate(() => ({
-        lighting: window.__game.getVertexLightingDiagnostics(),
-        lamps: window.__game.getLevel().stadiumLightingDiagnostics,
-        glError: window.__game.renderer.getContext().getError(),
-      }));
-      assert.equal(run.stadium.lamps.pool, 6);
-      assert.equal(run.stadium.lighting.enabled, true);
-      assert.equal(run.stadium.glError, 0);
-      await page.screenshot({ path: `${output}/stadium-native-vertex.png` });
-      await page.evaluate(() => window.__game.renderQualitySettings.setRegularResolution(720));
-      await page.waitForTimeout(200);
-      await page.screenshot({ path: `${output}/stadium-normal-vertex.png` });
       await page.evaluate(() => { const g = window.__game; g.vertexLightingSettings.setEnabled(false); g.switchLevel('codex-lab'); });
       await page.waitForFunction(() => window.__game.getCurrentLevel().id === 'codex-lab' && !window.__game.gameFlow.blocksGameplay, null, { timeout: 180000 });
       assert.deepEqual(await page.evaluate(() => window.__game.getVertexLightingDiagnostics()), { enabled: false, materials: 0 });

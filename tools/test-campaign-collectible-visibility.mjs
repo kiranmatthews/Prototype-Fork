@@ -290,7 +290,6 @@ const { inventory } = evaluateTypeScript(`
   export function inventory(player, runStartRewards, colouredGemPickups = []) {
     const input = { inventoryHeld: true };
     const competition = null;
-    const skateRace = { hud: () => null };
     const level = { allowsCrystal: true, runMode: false, hudMode: "normal", totalCrates: 12, colouredGemPickups };
     const sourceComboLabelLine = () => "";
     ${hudProjection}

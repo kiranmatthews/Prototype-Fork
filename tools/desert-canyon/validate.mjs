@@ -86,7 +86,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   }
   const steer=(s,pace=1)=>{
     const q=m.desertPoint(s),dx=q[0]-p.pos.x,dz=q[2]-p.pos.z,d=Math.hypot(dx,dz)||1;
-    const cf=p.raceInputBasis(level);
+    const cf=p.inputBasis(level);
     return {moveX:(-dx*cf.z+dz*cf.x)/d*pace,moveY:(dx*cf.x+dz*cf.z)/d*pace};
   };
   const launchS=fromVista?m.DESERT_VISTA_START+20:6;
@@ -104,7 +104,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
     for(const gap of m.DESERT_GAPS)if(at>gap.from&&at<gap.to&&!p.grounded)airborneGaps.add(gap.name);
     assert.ok(!['dead','gameover'].includes(p.state),`Descent death at ${at}: ${p.pos.toArray()}`);
     stuck=Math.abs(progress-lastProgress)<1?stuck+1:0;lastProgress=progress;
-    assert.ok(stuck<300,`Pilot stalled: ${JSON.stringify({progress,position:p.pos.toArray(),freeSkate:p.freeSkate,speed:p.speed,input:steer(at+6),basis:p.raceInputBasis(level),axis:p.axisF.toArray(),bailing:p.isBailing,ground:p.groundHit?.name})}`);
+    assert.ok(stuck<300,`Pilot stalled: ${JSON.stringify({progress,position:p.pos.toArray(),freeSkate:p.freeSkate,speed:p.speed,input:steer(at+6),basis:p.inputBasis(level),axis:p.axisF.toArray(),bailing:p.isBailing,ground:p.groundHit?.name})}`);
     if(at>60&&at<100)assert.ok(p.state!=='hang'&&!p.isBailing,'Boardwalk jump must clear the landing without a ledge catch or bail');
     if(routeFrames%1200===0)console.log(JSON.stringify({routeFrames,progress,position:p.pos.toArray(),state:p.state}));
   }
@@ -133,7 +133,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step})=>{
   for(let i=0;i<40;i++)step(makeInput());
   const shoulderTarget=m.desertPoint(shoulderS,12);let shoulderDistance=Infinity;
   for(let i=0;i<420;i++){
-    const dx=shoulderTarget[0]-p.pos.x,dz=shoulderTarget[2]-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.raceInputBasis(level);
+    const dx=shoulderTarget[0]-p.pos.x,dz=shoulderTarget[2]-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.inputBasis(level);
     shoulderDistance=Math.min(shoulderDistance,d);
     if(d<1.5)break;
     step(makeInput({moveX:(-dx*cf.z+dz*cf.x)/d*.7,moveY:(dx*cf.x+dz*cf.z)/d*.7}));

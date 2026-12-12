@@ -31,7 +31,7 @@ try {
         if(g.launchReview)g.launchReview.rate=0;
         await Promise.all(l.crates.map(c=>c.woodCrate?.ready??c.explosiveBundle?.ready));
         const expected=1.152;
-        const wrongSizes=l.crates.filter(c=>Math.abs(c.box.max.y-c.box.min.y-(l.skateRace&&c.mystery?2*expected:expected))>1e-6).length;
+        const wrongSizes=l.crates.filter(c=>Math.abs(c.box.max.y-c.box.min.y-expected)>1e-6).length;
         const wood=l.crates.filter(c=>c.woodCrate).map(c=>{
           c.mesh.updateWorldMatrix(true,true);
           const size=new c.box.constructor().setFromObject(c.woodCrate.visual).getSize(new V());

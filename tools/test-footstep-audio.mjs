@@ -151,7 +151,7 @@ try {
   for (const [label, expected] of [
     ['office', 'concrete'], ['desert-trail', 'dirt'], ['coast-bedrock', 'stone'], ['custard-sandstone','stone'],
     ['tribal-weave', 'wood'], ['kook-branch-metal', 'metal'], ['country-turf', 'grass'], ['asphalt', 'asphalt'],
-    ['treehouse-beach', 'sand'], ['waterslide-fiberglass', 'concrete'], ['rally-mud', 'mud'], ['snow','snow'],
+    ['treehouse-beach', 'sand'], ['waterslide-fiberglass', 'concrete'], ['snow','snow'],
   ]) assert.equal(contactMaterial({ name: label }), expected, label);
   const support = { mesh: floor, surface: 'grass' };
   for (const [flags, expected] of [

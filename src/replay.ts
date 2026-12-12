@@ -65,19 +65,17 @@ const CHANNELS = [
   'transferHeld',
   'transferPressed',
   'jumpCancelled',
-  'itemPressed',
-  'raceStartPressed',
-  'raceTrialStartPressed',
+  null, null, null, // Retired bits 13–15. Preserve the following channels in older takes.
   'moveAnalog',
   'warpForwardPressed',
   'warpBackPressed',
   'brakeHeld', // L2: the board's brake that keeps him on it
 ] as const;
 
-type InputLike = { moveAnalog?: boolean; raceSeed?:number; moveX: number; moveY: number; jumpCancelled?: boolean; itemPressed?: boolean; raceStartPressed?: boolean; raceTrialStartPressed?: boolean;
+type InputLike = { moveAnalog?: boolean; moveX: number; moveY: number; jumpCancelled?: boolean;
   warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean;
   spinDirection?: { x: number; y: number }; grabDirection?: { x: number; y: number } } &
-  Record<Exclude<(typeof CHANNELS)[number], 'jumpCancelled' | 'itemPressed' | 'raceStartPressed' | 'raceTrialStartPressed' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
+  Record<Exclude<(typeof CHANNELS)[number], null | 'jumpCancelled' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
 type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unknown };
 
@@ -126,8 +124,6 @@ export interface ReplayFile {
   footStridePolicy?: 1;
   /** Rail walks ease through reversals and slip according to floor clearance. */
   tightropePolicy?: 1;
-  /** [input frame, fresh unsigned seed] for each race start; absent legacy takes use the level seed. */
-  raceSeeds?: Array<[number,number]>;
   /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
    * differs from that frame's stick (a quick chord let go before the poll). Absent: every
    * press used its frame's stick, as all takes before the latch did. */
@@ -153,7 +149,7 @@ const safeTuningKey = (value: unknown): value is string =>
  * Full replay boundary validation. Loading calls this before switching level,
  * changing run rules, ending an active take, or applying tuning. Besides the
  * schema/version, the fixed-step byte streams must agree exactly with
- * `frames`; button masks may contain only declared input-channel bits.
+ * `frames`. Accept retired bit positions on load and ignore them during playback.
  */
 export function isReplayFile(value: unknown): value is ReplayFile {
   if (!isRecord(value) || value.v !== 2) return false;
@@ -209,17 +205,6 @@ export function isReplayFile(value: unknown): value is ReplayFile {
     }
   }
 
-  if(value.raceSeeds!==undefined){
-    if(!Array.isArray(value.raceSeeds)||value.raceSeeds.length>frames)return false;
-    let last=-1;
-    for(const entry of value.raceSeeds){
-      if(!Array.isArray(entry)||entry.length!==2)return false;
-      const [frame,seed]=entry;
-      if(!Number.isInteger(frame)||frame<=last||frame<0||frame>=frames||!Number.isInteger(seed)||seed<1||seed>0xffffffff)return false;
-      last=frame;
-    }
-  }
-
   if (!isRecord(value.tuning) || Object.keys(value.tuning).length > 512) return false;
   for (const [key, number] of Object.entries(value.tuning))
     if (!safeTuningKey(key) || typeof number !== 'number' || !Number.isFinite(number)) return false;
@@ -255,7 +240,6 @@ export class Recorder {
   private tuningPrev: Record<string, number> = {};
   private tuningChanges: Array<[number, string, number]> = [];
   private truncated = false;
-  private raceSeeds:Array<[number,number]>=[];
   private dirs: Array<[number, 0 | 1, number, number]> = [];
   private endlessDeaths = false;
 
@@ -267,7 +251,6 @@ export class Recorder {
     this.b = [];
     this.cy = [];
     this.tuningChanges = [];
-    this.raceSeeds=[];
     this.dirs = [];
     this.truncated = false;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
@@ -289,9 +272,11 @@ export class Recorder {
         this.tuningPrev[k] = t[k];
       }
     }
-    if(input.raceSeed!==undefined&&input.raceSeed>0)this.raceSeeds.push([this.b.length,input.raceSeed>>>0]);
     let mask = 0;
-    for (let i = 0; i < CHANNELS.length; i++) if (input[CHANNELS[i]]) mask |= 1 << i;
+    for (let i = 0; i < CHANNELS.length; i++) {
+      const channel = CHANNELS[i];
+      if (channel && input[channel]) mask |= 1 << i;
+    }
     const mx = Math.round(input.moveX * 100) / 100, my = Math.round(input.moveY * 100) / 100;
     (['spin', 'grab'] as const).forEach((action, kind) => {
       const direction = input[`${action}Direction`];
@@ -337,7 +322,6 @@ export class Recorder {
       footMovementPolicy: 1,
       footStridePolicy: 1,
       tightropePolicy: 1,
-      raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
   }
@@ -348,7 +332,6 @@ export class Replayer {
   private data: ReplayFile | null = null;
   frame = 0;
   private nextChange = 0;
-  private nextRaceSeed = 0;
   private nextDir = 0;
   private savedTuning: Record<string, number> | null = null;
   private legacyCarveGripValues: Record<string, number> | null = null;
@@ -368,7 +351,6 @@ export class Replayer {
     this.data = data;
     this.frame = 0;
     this.nextChange = 0;
-    this.nextRaceSeed=0;
     this.nextDir = 0;
     this.savedTuning = { ...(TUNING as unknown as Record<string, number>) };
     const replayTuning = { ...data.tuning };
@@ -448,13 +430,13 @@ export class Replayer {
     if (refreshLegacyCarveGrip) this.refreshLegacyCarveGrip();
     if (refreshLegacyCamera) this.refreshLegacyCamera();
     if (this.nextChange !== changeBefore) this.onTuningApplied();
-    const seed=d.raceSeeds?.[this.nextRaceSeed];
-    input.raceSeed=seed?.[0]===this.frame?seed[1]:0;
-    if(seed?.[0]===this.frame)this.nextRaceSeed++;
     input.moveX = d.mx[this.frame];
     input.moveY = d.my[this.frame];
     const mask = d.b[this.frame];
-    for (let i = 0; i < CHANNELS.length; i++) input[CHANNELS[i]] = (mask & (1 << i)) !== 0;
+    for (let i = 0; i < CHANNELS.length; i++) {
+      const channel = CHANNELS[i];
+      if (channel) input[channel] = (mask & (1 << i)) !== 0;
+    }
     // A press without an entry used its frame's stick, which the player falls back to.
     input.spinDirection = input.grabDirection = undefined;
     for (let next = d.dirs?.[this.nextDir]; next?.[0] === this.frame; next = d.dirs?.[++this.nextDir])

@@ -84,50 +84,8 @@ try {
     await move('clock');
     await page.waitForFunction(() => window.__game.player.ttActive);
 
-    // Exercise the shared race menus and the production finish callback.
-    await page.evaluate(() => {
-      const g = window.__game;
-      const data = { v: 1, name: 'Race unlock review', spawn: [0, .1, 15], killY: -12, startWarpPad: false,
-        components: [{ t: 'platform', p: [0, -.5, -45], s: [30, 1, 150] }, { t: 'gate', p: [0, 0, -100] }],
-        skateRace: { v: 1, racers: 8, seed: 19, line: [[0, 0, 15, 30], [0, 0, -100, 30]], jumps: [], finishWidth: 28, originalLength: 86.4661654135 } };
-      g.saveUserLevel({ id: 'slipstream-race', name: data.name, data });
-      if (!g.switchLevel('slipstream-race')) throw Error('Race fixture failed to load');
-      g.gameFlow.hide();
-    });
-    await ready();
-    await page.waitForFunction(() => window.__game.ui.raceHud.state?.phase === 'grid');
-    assert.equal(await page.locator('[data-race-action="trial"]').count(), 0);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${output}/${lite ? 'lite' : 'full'}-race-locked.png` });
-    await page.evaluate(() => window.__game.getSkateRace().start('time-trial'));
-    assert.equal(await page.evaluate(() => window.__game.getSkateRace().phase), 'grid');
-    const finishRace = async won => {
-      await page.evaluate(won => {
-        const g = window.__game, r = g.getSkateRace(), p = g.player;
-        r.reset('race'); r.phase = 'running';
-        if (!won) r.riders[1].finish = .01;
-        p.resetRacePosition(r.level, p.pos.clone().set(0, 0, -100.1), p.pos.clone().set(0, 0, -1));
-        r.riders[0].progress = 114;
-      }, won);
-      await page.waitForFunction(() => window.__game.ui.raceHud.state?.phase === 'finished');
-    };
-    await finishRace(false);
-    assert.equal(await page.locator('[data-race-action="trial"]').count(), 0, 'losing finish cannot offer time trial');
-    await finishRace(true);
-    await page.locator('[data-race-action="trial"]').waitFor();
-    assert.equal(await page.evaluate(() => window.__game.campaign.levelProgress('slipstream-race').crystal), true);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${output}/${lite ? 'lite' : 'full'}-race-unlocked.png` });
-    await page.evaluate(() => { const g = window.__game; g.campaign.saveActive(); g.campaign.newGame(2); });
-    await page.locator('[data-race-action="trial"]').waitFor({ state: 'detached' });
-    await page.evaluate(() => window.__game.getSkateRace().start('time-trial'));
-    assert.equal(await page.evaluate(() => window.__game.getSkateRace().mode), 'race', 'fresh save cannot inherit another slot’s trial');
-    await page.evaluate(() => window.__game.campaign.load(1));
-    await page.locator('[data-race-action="trial"]').waitFor();
-    await page.locator('[data-race-action="trial"]').click();
-    await page.waitForFunction(() => window.__game.getSkateRace().mode === 'time-trial');
-    reports.push({ lite, ordinary: 'pickup/restart/crystal-free finish/secured finish/reload/activation pass', race: 'fresh/losing/winning/activation pass' });
-    console.log(`PASS ${lite ? 'lite' : 'full'} ordinary and race unlock flows`);
+    reports.push({ lite, ordinary: 'pickup/restart/crystal-free finish/secured finish/reload/activation pass' });
+    console.log(`PASS ${lite ? 'lite' : 'full'} ordinary unlock flows`);
     await context.close();
   }
   assert.deepEqual(errors, []);

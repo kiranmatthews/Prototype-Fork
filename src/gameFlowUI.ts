@@ -1288,10 +1288,14 @@ export class GameFlowUI {
   }
 
   private levelSelectKeys(): Set<string> {
-    // Discovery follows unlocks, including each secret course's own condition.
-    // An unlocked placeholder can be inspected without permitting entry.
-    return new Set(CAMPAIGN_LEVELS.filter(level => this.campaign.levelRevealed(level.progressKey))
-      .map(level => level.progressKey));
+    // A retired row keeps its place once its island is discovered. It must
+    // never reveal an island on its own, especially Secret Island.
+    const revealed = CAMPAIGN_LEVELS.filter(level => this.campaign.levelRevealed(level.progressKey));
+    const islands = new Set(revealed.map(level => level.islandId));
+    const keys = new Set(revealed.map(level => level.progressKey));
+    for (const level of CAMPAIGN_LEVELS)
+      if (level.inactive && islands.has(level.islandId)) keys.add(level.progressKey);
+    return keys;
   }
 
   private levelSelectIslands(visible = this.levelSelectKeys()) {
@@ -1348,8 +1352,8 @@ export class GameFlowUI {
     const definitions = island.levelKeys
       .filter(key => visible.has(key))
       .map(key => campaignLevelByKey(key)!).filter(Boolean);
-    if (!definitions.some(def => def.progressKey === this.levelSelectKey))
-      this.levelSelectKey = definitions[0].progressKey;
+    if (!definitions.some(def => !def.inactive && def.progressKey === this.levelSelectKey))
+      this.levelSelectKey = definitions.find(def => !def.inactive)!.progressKey;
     layout.dataset.island = island.id;
     const columns = element('div', 'game-level-columns');
     if (this.levelSelectSlide) columns.classList.add(this.levelSelectSlide > 0 ? 'island-from-right' : 'island-from-left');
@@ -1362,7 +1366,8 @@ export class GameFlowUI {
     });
     const list = element('div', 'game-level-list game-scroll-segment');
     list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', `${island.name} levels`);
-    for (const [index, definition] of definitions.entries()) {
+    for (const definition of definitions) {
+      const number = island.levelKeys.indexOf(definition.progressKey) + 1;
       const progress = this.campaign.levelProgress(definition.levelId);
       let touchActivation = false;
       const row = this.button('', () => {
@@ -1374,14 +1379,17 @@ export class GameFlowUI {
       row.classList.add('game-level-row'); row.dataset.levelKey = definition.progressKey;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-label', `${localize(definition.name)}, ${this.campaign.levelStatus(definition.progressKey)}`);
-      row.dataset.availability = definition.placeholder ? 'planned' : this.campaign.levelPlayable(definition.progressKey) ? 'ready' : 'locked';
-      const label = element('span', 'game-level-label'); label.textContent = `${String(index + 1).padStart(2, '0')}  ${localize(definition.name.toUpperCase())}`;
-      const marker = element('span', 'game-level-mark'); marker.textContent = definition.placeholder ? '…' : progress?.cleared ? '✓' : this.campaign.levelPlayable(definition.progressKey) ? '' : '·';
+      row.disabled = !!definition.inactive;
+      const playable = this.campaign.levelPlayable(definition.progressKey);
+      row.dataset.availability = row.disabled ? 'inactive' : definition.placeholder ? 'planned' : playable ? 'ready' : 'locked';
+      const label = element('span', 'game-level-label'); label.textContent = `${String(number).padStart(2, '0')}  ${localize(definition.name.toUpperCase())}`;
+      const marker = element('span', 'game-level-mark');
+      marker.textContent = row.disabled ? '—' : definition.placeholder ? '…' : progress?.cleared ? '✓' : playable ? '' : '·';
       row.append(label, marker);
       row.addEventListener('pointerdown', event => { touchActivation = event.pointerType === 'touch'; });
       row.addEventListener('pointercancel', () => { touchActivation = false; });
       row.addEventListener('dblclick', () => {
-        if (!touchActivation && inputPrompts.family !== 'touch' && row.isConnected && this.screen === 'level-select') this.playSelectedLevel();
+        if (!row.disabled && !touchActivation && inputPrompts.family !== 'touch' && row.isConnected && this.screen === 'level-select') this.playSelectedLevel();
       });
       list.append(row);
       if (definition.progressKey === this.levelSelectKey) this.selected = this.navButtons.indexOf(row);
@@ -1403,7 +1411,7 @@ export class GameFlowUI {
     if (!force && key === this.levelSelectKey) return;
     const definition = campaignLevelByKey(key);
     const detail = this.levelSelectDetail;
-    if (!definition || !detail || !this.levelSelectKeys().has(key)) return;
+    if (!definition || definition.inactive || !detail || !this.levelSelectKeys().has(key)) return;
     this.levelSelectKey = key; this.levelSelectMemories.set(definition.islandId, key);
     for (const row of this.panel.querySelectorAll<HTMLButtonElement>('.game-level-row')) {
       const chosen = row.dataset.levelKey === key;
@@ -1436,7 +1444,7 @@ export class GameFlowUI {
     const medal = earnedTimeMedal(progress);
     if (definition.competition) rewards.append(rewardSlot('cup', !!progress?.cup));
     else {
-      const entries = [['crystal', !!progress?.crystal, 'CRYSTAL'], ['gem', !!progress?.boxGem, definition.gemReward==='win'?'WIN RACE':'ALL BOXES'], ['medal', !!medal, 'TIME TRIAL']] as const;
+      const entries = [['crystal', !!progress?.crystal, 'CRYSTAL'], ['gem', !!progress?.boxGem, 'ALL BOXES'], ['medal', !!medal, 'TIME TRIAL']] as const;
       for (const [kind, earned, label] of entries) {
         if (kind === 'crystal' && !levelAllowsCrystal(definition.levelId)) continue;
         if (kind === 'medal' && !campaignHasTimeTrial(definition)) continue;

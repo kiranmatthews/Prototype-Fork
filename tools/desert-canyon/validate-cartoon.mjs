@@ -47,7 +47,7 @@ await withSkateRuntime(async({level,player:p,THREE,server,step,Level})=>{
   p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(0,0,-1)});
   for(let i=0;i<30;i++)step(makeInput());assert.equal(gem.collected,false,'A distant gem must not auto-award');
   let frames=0;for(;frames<240&&!gem.collected;frames++){
-    const dx=x-p.pos.x,dz=z-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.raceInputBasis(level);
+    const dx=x-p.pos.x,dz=z-p.pos.z,d=Math.hypot(dx,dz)||1,cf=p.inputBasis(level);
     step(makeInput({moveX:(-dx*cf.z+dz*cf.x)/d*.7,moveY:(dx*cf.x+dz*cf.z)/d*.7}));
   }
   assert.ok(gem.collected&&!gem.group.visible,'Walking into the yellow gem must collect it');

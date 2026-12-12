@@ -10,11 +10,11 @@ const browser=await chromium.launch({headless:true,channel:'chrome'});
 const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log('CONSOLE ERROR',m.text());}});
 try{
- for(const id of ['spaghetti-rails','spaghetti-rails-platforming']){
+ {
+  const id='spaghetti-rails-platforming';
   await page.goto(base+'/?playtest&renderdiag&level='+id+(full?'':'&lite'),{timeout:180000});
   await page.waitForFunction(id=>window.__game?.getCurrentLevel().id===id&&!window.__game.gameFlow.blocksGameplay,id,{timeout:180000});
   if(full)await page.evaluate(()=>window.__game.renderQualitySettings.setRegularResolution(null));
-  if(id==='spaghetti-rails'){await page.getByRole('button',{name:'RACE',exact:true}).click();await page.waitForFunction(()=>window.__game.getSkateRace().phase==='running');}
   await page.waitForTimeout(800);
   const spawn=await page.evaluate(()=>{const g=window.__game;return {position:g.player.pos.toArray(),grounded:g.player.grounded,loop:g.getLevel().verticalLoop,view:g.getLevel().verticalLoopDiagnostics,render:g.renderer.info.render,stamp:document.querySelector('.hud-build')?.textContent};});
   await page.screenshot({path:out+'/'+id+'-spawn.png'});
@@ -36,7 +36,7 @@ try{
   assert.equal(wrap.offset,288);assert.equal(wrap.deaths,travel.deaths);
   assert.ok(wrap.seam&&Math.abs(wrap.seam.cameraStep)<10&&Math.abs(wrap.seam.riderStep)<10,'Camera and rendered rider remain continuous through the coordinate rebase');
   await page.screenshot({path:out+'/'+id+'-catch.png'});
-  if(full&&id==='spaghetti-rails-platforming'){
+  if(full){
    // Inspect the exact rendered mesh looking along both vertical directions.
    // This one-frame view only changes a cloned camera, never gameplay state.
    for(const direction of [-1,1]){
@@ -45,7 +45,7 @@ try{
    }
   }
   let finish=null;
-  if(id==='spaghetti-rails-platforming'){
+  {
    await page.evaluate(()=>{const g=window.__game,l=g.getLevel(),p=g.player,gate=l.captureData().components.find(c=>c.t==='gate');p.respawn(l,true,false,{position:p.pos.clone().set(0,gate.p[1]+.08,gate.p[2]+13),heading:p.axisF.clone().set(0,0,-1)});});
    await page.keyboard.down('ArrowUp');
    await page.waitForFunction(()=>window.__game.player.state==='finished',null,{timeout:15000});

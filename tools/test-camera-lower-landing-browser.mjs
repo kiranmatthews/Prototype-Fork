@@ -12,7 +12,8 @@ const source = await readFile(new URL('./fixtures/slipstream-camera/original-cou
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
 const { SLIPSTREAM_2_LEVEL: data, SLIPSTREAM_2_GAPS: gaps, slipstream2Point: point, slipstream2Progress: progress } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 // A named archival fixture bypasses the exact-published-snapshot upgrade.
-data.name = 'Original Slipstream replay fixture';
+data.name = 'Original landing camera fixture';
+replay.level = 'landing-camera-fixture';
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
 const errors = [], reports = [];
 try {
@@ -20,8 +21,8 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(data => { localStorage.setItem('solProtoUserLevels', JSON.stringify([{ id: 'slipstream-2', name: data.name, data }])); localStorage.setItem('solProtoCloudPulled', '1'); }, data);
-    await page.goto(`${base.replace(/\/$/, '')}/?playtest&level=slipstream-2${lite ? '&lite' : ''}`);
+    await page.addInitScript(data => { localStorage.setItem('solProtoUserLevels', JSON.stringify([{ id: 'landing-camera-fixture', name: data.name, data }])); localStorage.setItem('solProtoCloudPulled', '1'); }, data);
+    await page.goto(`${base.replace(/\/$/, '')}/?playtest&level=landing-camera-fixture${lite ? '&lite' : ''}`);
     await page.waitForFunction(() => window.__game && !window.__game.gameFlow.blocksGameplay, null, { timeout: 120000 });
     const stamp = await page.locator('.hud-build').textContent(); assert.match(stamp, /Codex\/sol fork/);
     await page.evaluate(({ replay }) => {

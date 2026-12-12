@@ -2,7 +2,7 @@
 
 **12 December 2026 · Prototype Fork** · [Listening guide](PLAYER_FOLEY.md) · [Sound Check](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sound-check) · [Runtime calls](PLAYER_SOUND_MAP.md)
 
-**Hold production release of the current audio.** The build from `318a183b` delivered all 167 audio files under `public/` unchanged, including the opt-in study and four unused takes. A mute, hidden menu or unused ID still leaves a downloadable file. The audit does not change playback or approve a replacement.
+**Hold production release of the current audio.** The current inventory covers 158 audio files under `public/`, including the opt-in study and four unused takes. A mute, hidden menu or unused ID still leaves a downloadable file. The audit does not change playback or approve a replacement.
 
 ## What to open
 
@@ -22,21 +22,20 @@ Read **decision** as a release instruction. **Block** means remove, replace or s
 | --- | ---: | --- |
 | Block | **62** | 35 unverified uploads, 18 [Shopify extracts](../src/audio.ts), 3 Crash cues, 3 Jak cues and 3 dependent boulder hits. |
 | Review | 29 | 24 [enemy placeholders](../public/sfx/enemies/manifest.json), two slides, rain, thunder and the boulder rush. No borrowed recording found in these generators. |
-| Retain | 11 | Four kart files, two [harbour loops](../public/sfx/carlisle/CREDITS.md), three [trashcan cuts](../public/sfx/trashcan/CREDITS.md) and two [moa cuts](../public/sfx/moa-caw-license.json) have CC0 receipts. Preserve the parent sources and edits. |
-| Credit | 5 | [Kart credits and edits](../public/sfx/karts/CREDITS.md) cover the engine, skid and three boost files. Include Iwan Gabovitch (qubodup), Tom Haigh (audible-edge), titles, links, CC BY 3.0 and modifications in accessible release credits. |
-| **Mixer total** | **107** | These are registrations. Four more archived takes under `public/sfx` have no mixer ID. |
+| Retain | 7 | Two [harbour loops](../public/sfx/carlisle/CREDITS.md), three [trashcan cuts](../public/sfx/trashcan/CREDITS.md) and two [moa cuts](../public/sfx/moa-caw-license.json) have CC0 receipts. Preserve the parent sources and edits. |
+| **Mixer total** | **98** | These are registrations. Four more archived takes under `public/sfx` have no mixer ID. |
 
-The other **56** public files are blocked pending removal or evidence. That brings the total to **118 blocked files out of 167**. The outside groups are 42 park effects containers, seven park music tracks, six optional Jak jumps and the Storm dialogue. The 192 park slices are inside the 42 containers. Do not add the slice count to the file count.
+The other **56** public files are blocked pending removal or evidence. That brings the total to **118 blocked files out of 158**. The outside groups are 42 park effects containers, seven park music tracks, six optional Jak jumps and the Storm dialogue. The 192 park slices are inside the 42 containers. Do not add the slice count to the file count.
 
 ### Evidence that changes the work
 
 * The owner identified THPS, Jak and Daxter and Crash Bandicoot placeholders. The [initial import](https://github.com/kiranmatthews/Prototype-Fork/commit/59d79222) calls them temporary uploads. No per-take THPS mapping was established. Treat all 35 unresolved uploads as blocked, including the supplied SPECIAL sting. A THPS-style feature is insufficient evidence of a specific recording.
 * History names the Crash [crystal](https://github.com/kiranmatthews/Prototype-Fork/commit/71d8c89a), [detonation](https://github.com/kiranmatthews/Prototype-Fork/commit/c59f82fe) and [Aku Aku theme](https://github.com/kiranmatthews/Prototype-Fork/commit/6a6d10ab). The [bridge manifest](../public/sfx/rope-bridge/manifest.json) identifies three Jak bank effects. The [study extractor](../tools/extract-jak-jump-audio.py) identifies six more. Retire the references from the public build even if the study is normally off.
 * The [camera generator](../tools/boulder-camera/generate-sfx.py) writes the rolling rush before loading `crunch.wav`. All three impacts contain that texture. Rebuild all three from a clean source when retiring `crunch`. Replacing the direct registration leaves the old mix intact.
-* `wumpa1` and `wumpa3` share identical bytes. So do `ledgeGrab` and `woosh3`. The 107 IDs resolve to 105 distinct file hashes.
+* `wumpa1` and `wumpa3` share identical bytes. So do `ledgeGrab` and `woosh3`. The 98 IDs resolve to 96 distinct file hashes.
 * [Shopify Skate](SKATE_ARCHIVE.md) has 101 named cues across 21 banks. Its 18 copied push, flick and board-down takes also live in the main mixer. Retire both copies. If the archive stays, clear its voice performances and both composition and master rights for each music track. No such grant was located here.
 * The [Storm notice](../public/characters/storm-head/NOTICE.txt) names ElevenLabs “Jerry B - California Surfer Dude”. Keep the [source hash](../tools/storm-head/README.md) and obtain generation-date commercial plan and voice-use evidence or recast. The head model's CC BY license covers the model. Check all three face performances after any timing change.
-* [Water death and race countdown](../src/audio.ts) already generate a plop and beep at runtime. These two events have no sample file. Do not count them as missing recordings or as new candidate variants.
+* [Water death and competition countdown](../src/audio.ts) already generate a plop and beep at runtime. These two events have no sample file. Do not count them as missing recordings or as new candidate variants.
 
 ## Which free recordings to test first
 
@@ -49,7 +48,7 @@ I compared peak-matched listening excerpts to the restored library, including fu
 | 3 · Steps | CON1–3 vs TIM1–3, then TAR, STL, SOIL, TURF, SAND, SNOW and ICE groups | Blind-test concrete and timber on the same animation first. Metal rings and ice snaps. The ICE cuts require attribution. ROCK and WADE contain multiple plants. MUD is a texture source. None of these proves a full walk and run set. |
 | 4 · Bridge and props | SPAN, GROAN1–2, BEAM1–2, BOX, GLASS, THUD | The wood flex is convincing but needs a separate physical attack. [Crate Break 4](https://freesound.org/s/66780/) has a sharp crack and individual pieces. Record a second complete break. Give glass and sign their own events. |
 | 5 · Movement and rewards | SWISH1–3, TURN1–3, FRUIT1–2, DING, LIFE | Ben Burnes supplies three different air strikes. Edit real rotational passes to picture. The bright reward cuts lack the current character voice and musical identity. Commission original cues for those moments. |
-| 6 · Detonation | Existing `kartExplosion`, then BLAST1–2 | Joth's [Chunky Explosion](https://opengameart.org/content/chunky-explosion) has the fuller low tail and a local CC0 receipt. Test it before buying another sound. |
+| 6 · Detonation | BLAST1–2 | Compare the attack and low tail against the current detonation. |
 
 Use the file comparison ID as a listening control. A similar control does not imply a route exists. An empty control means no matching current file. Individual cuts from one source recording count as alternatives only when they contain different performances. The 37 shortlisted board cuts have no overlapping source windows within any one recording.
 
@@ -66,7 +65,7 @@ The [routing map](../src/soundRoutes.ts) has 201 aliases. **131** reuse sounds a
 
 | Who | Work to do | Acceptance test |
 | --- | --- | --- |
-| Editor, first | Clear source evidence for RAIL, POP, DECK, PLANK, CON, TIM, BOX and SWISH. Retrieve the original files where a mirror used a preview. Audition Joth's kart explosion as a free alternative. | A/B against the control at matched perceived loudness. Keep the old timing, grip attack and release. Check for room tails, background speech, clipping and false contacts. |
+| Editor, first | Clear source evidence for RAIL, POP, DECK, PLANK, CON, TIM, BOX and SWISH. Retrieve the original files where a mirror used a preview. | A/B against the control at matched perceived loudness. Keep the old timing, grip attack and release. Check for room tails, background speech, clipping and false contacts. |
 | Owner, shoes and body | Record the same shoes on dry concrete and planks first. Aim for at least three independent walking and three running contacts per surface, alternating sides. Get two palms and light and heavy landings. Extend only after the pilot. Record cloth slides, get-up, hand-on-ledge, rope tension, loose chain and body hits. | At steady speed the first audible plant must coincide with the visible sole. Retest backing up, turns, crouch, jumps and a fast material change. Re-measure trims for each new take. |
 | Owner or field recordist, board | Separate shoe push, grip pivot and set-down performances. Get six of each for the existing pools. Record clean coasts without pushes, joint clicks, tail drag, wall contact, sustained truck-on-steel, concrete coping and deck slides. Capture starts, steady sections and releases separately. | Listen to three consecutive loop passes and speed changes without regular bumps, accelerating by itself or a seam click. TRUCK and COPING are short passes. A sustained grind is still missing. |
 | Owner, water and props | Record paired arm pulls, wake, full entry and exit, loaded bridge steps and landing, an intact crate breaking twice, actual spring return and stone impacts. Obtain separate wet and dry performances. | Test stops 15, 21, 24 and 25. Distinguish a splash from a death plop. Preserve the bridge's alternating strikes. |

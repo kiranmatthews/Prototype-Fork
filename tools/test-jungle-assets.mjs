@@ -92,7 +92,7 @@ globalThis.Image=class extends HeadlessImage {
 };
 globalThis.createImageBitmap=async()=>({width:1024,height:1024,close(){}});
 globalThis.ProgressEvent??=class{constructor(type,data){this.type=type;Object.assign(this,data);}};
-globalThis.fetch=async input=>{const url=typeof input==='string'?input:input.url;if(url.startsWith('blob:'))return nativeFetch(input);const match=new URL(url,'http://headless.invalid').pathname.match(/\/((?:jungle-kit\/(?:(?:modular|editor)\/)?|map-kit\/|nightworks-kit\/|ancient-gates-tripo\/|treehouse-trail\/|treehouse-trials\/|treehouse-trials-v[23]\/|carlisle-coast\/|carlisle-bonus\/|carlisle-coast-fidelity\/|beachfront\/|custard-creek\/|coastal-town\/|rooftop-kook\/|country-club-art\/|moonbone-vault\/|sunny-beach\/|waterslide\/|hollowwake\/|grove\/|desert-canyon\/(?:(?:vista|plants)\/)?|drowned-crown\/(?:(?:excellence|boards)\/)?|hazards\/)[\w-]+\.glb)$/);return match?new Response(await readFile(new URL('public/'+match[1],root))):new Response('',{status:404});};
+globalThis.fetch=async input=>{const url=typeof input==='string'?input:input.url;if(url.startsWith('blob:'))return nativeFetch(input);const match=new URL(url,'http://headless.invalid').pathname.match(/\/((?:jungle-kit\/(?:(?:modular|editor)\/)?|map-kit\/|nightworks-kit\/|ancient-gates-tripo\/|treehouse-trail\/|treehouse-trials\/|treehouse-trials-v[23]\/|carlisle-coast\/|carlisle-bonus\/|carlisle-coast-fidelity\/|beachfront\/|custard-creek\/|coastal-town\/|rooftop-kook\/|country-club-art\/|moonbone-vault\/|sunny-beach\/|hollowwake\/|grove\/|desert-canyon\/(?:(?:vista|plants)\/)?|drowned-crown\/(?:(?:excellence|boards)\/)?|hazards\/)[\w-]+\.glb)$/);return match?new Response(await readFile(new URL('public/'+match[1],root))):new Response('',{status:404});};
 const cacheDir=await mkdtemp(join(tmpdir(),'jungle-assets-'));
 const server=await createServer({configFile:false,cacheDir,logLevel:'silent',optimizeDeps:{noDiscovery:true},
  server:{middlewareMode:true,hmr:false,ws:false,watch:null},appType:'custom'});
@@ -221,18 +221,6 @@ try{
   assert.equal(template.map.colorSpace,THREE.SRGBColorSpace);assert.equal(template.map.image.width,1942);
   const draws=[];kit.root.traverse(o=>{if(o.isMesh&&o.userData.jungleAsset===kind)draws.push(o);});
   assert.ok(draws.length>0);for(const mesh of draws){assert.equal(mesh.material.isMeshBasicMaterial,true);assert.equal(mesh.material.fog,false);assert.equal(mesh.material.toneMapped,false);assert.equal(mesh.castShadow,false);assert.equal(mesh.receiveShadow,false);assert.equal(mesh.material.transparent,kind==='treehousemattemid');assert.equal(mesh.material.depthWrite,kind!=='treehousemattemid');assert.equal(mesh.material.alphaTest,kind==='treehousemattemid'?.005:0);}
- }
- // Far Country Club groves are shared alpha-tested image planes, without
- // shadows, collision or per-tree geometry; the real atmosphere still applies.
- for(const kind of ['countrywoodlanda','countrywoodlandb','countrywoodlandc']){
-  const draws=[];kit.root.traverse(o=>{if(o.isMesh&&o.userData.jungleAsset===kind)draws.push(o);});
-  assert.ok(draws.length);
-  for(const mesh of draws){
-   assert.equal(mesh.geometry.index.count,6);assert.equal(mesh.material.map.image.width,1536);
-   assert.equal(mesh.material.fog,true);assert.equal(mesh.material.alphaTest,.35);
-   assert.equal(mesh.material.transparent,false);assert.equal(mesh.material.depthWrite,true);
-   assert.equal(mesh.castShadow,false);assert.equal(mesh.userData.solidSurface,'none');
-  }
  }
  for(const kind of ['treehousecavearch','treehousecavewall','treehouserocksteps','treehouseporchhut','treehousecrabshack','treehousesugarcane','treehousebridgeend','treehousemossrock']){
   const template=await loadJungleAssetTemplate(kind),position=template.geometry.attributes.position;
@@ -415,36 +403,6 @@ try{
  shadowKit.setView(new THREE.Vector3(1000,0,1000),190);await shadowKit.ready();
  assert.equal(shadowKit.diagnostics.ready,0);assert.equal(shadowKit.root.children.length,0,'retiring cells releases both shadow and primary instances');
  shadowKit.dispose();shadowKit.withLowDetailShadows(()=>assert.equal(shadowKit.root.children.length,0));
- // Actual waterpark GLBs use the complete approved model in both primary
- // and reflected views, including 400 m beyond their former LOD threshold.
- const waterpark=new JungleAssetKit(true,false,false,true,'painterly');
- const waterKinds=['waterslidetropicalgrove','waterslideplantedcliff'];
- for(const kind of waterKinds)for(const z of [0,-400])waterpark.add({dkind:kind,p:[0,0,z],scenerySolid:false});
- waterpark.flush();waterpark.setView(new THREE.Vector3(),480);await waterpark.ready();
- assert.deepEqual(waterpark.errors,[]);
- for(const kind of waterKinds){
-  const cells=waterpark.root.children.filter(m=>m.userData.jungleAsset===kind);
-  assert.equal(cells.length,2,'each placement renders one complete mesh');
-  const close=cells.filter(m=>m.position.z===0),distant=cells.filter(m=>m.position.z===-400);
-  assert.equal(close.find(m=>m.visible).userData.sceneryLod,0,'close scenery keeps the original model');
-  assert.equal(distant.find(m=>m.visible).userData.sceneryLod,0,'distant scenery retains the complete model');
-  const near=close[0],far=distant[0];
-  assert.equal(near.geometry,far.geometry,'near and distant placements share the identical original geometry');
-  assert.equal(near.material,far.material,'distance does not replace the material or atlas');
-  for(const mesh of [near,far]){
-   const normals=mesh.geometry.attributes.normal;
-   for(let i=0;i<normals.count;i++){
-    const length=normals.getX(i)**2+normals.getY(i)**2+normals.getZ(i)**2;
-    assert.ok(Number.isFinite(length)&&Math.abs(length-1)<1e-6,'loaded scenery must have usable unit normals for normal-mapped lighting');
-   }
-  }
-  assert.doesNotMatch(shaderFor(near.material).fragmentShader,/sceneryDither|uJungleLodRange/);
-  assert.ok(cells.every(m=>m.userData.solidSurface==='none'),'visual detail never changes course collision');
- }
- const waterVisibility=waterpark.root.children.map(m=>m.visible);
- waterpark.withSceneryCapture(()=>assert.ok(waterpark.root.children.filter(m=>m.visible).every(m=>m.userData.sceneryLod===0)));
- assert.deepEqual(waterpark.root.children.map(m=>m.visible),waterVisibility);
- waterpark.dispose();
  const {Level,setEditorBuild,normalizeCustomLevelData,parseCustomLevelJson}=await server.ssrLoadModule('/src/level.ts');
  const horizonLevel=new Level(new THREE.Scene(),{id:'horizon-fog-probe',name:'Horizon fog probe',data:{v:1,name:'Horizon fog probe',spawn:[0,.1,0],killY:-20,jungleAtmosphere:true,keepPlayFog:true,atmosphere:{fogFar:280},components:[{t:'gate',p:[0,0,0]}]}});
  const requested=[];horizonLevel.jungleAssets={setView:(_position,distance)=>requested.push(distance),setWeatherWind(){},dispose(){}};

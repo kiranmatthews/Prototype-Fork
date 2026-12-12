@@ -95,7 +95,7 @@ try {
   assert.equal(await page.evaluate(() => window.__game.player.pos.x), -7);
   await hud.getByLabel('Show event history and original files').click({ timeout: 90000 });
   const files = hud.getByLabel('Original recording');
-  assert.equal(await files.locator('option').count(), 107);
+  assert.equal(await files.locator('option').count(), 98);
   await files.selectOption('crateBreak1');
   await hud.getByLabel('Play original once').click({ timeout: 90000 });
   await page.waitForFunction(

@@ -1,12 +1,14 @@
 # Six-island campaign
 
-The menu map has five main islands and one secret island: **39 destinations, 34 existing courses and 5 planned slots**. Player-facing names come from `src/campaign.ts`; existing editor IDs and save keys remain stable. The M editor catalogue retains original authoring names except the requested Jungle Gate Run rename to The Ancient Gates.
+Five main islands and one secret island share **39 map slots**. Of these, **32 are playable, four are inactive and three are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
+
+The playable courses offer 32 clears, 29 clear gems, 24 crystals, 28 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
 
 ## Island roster
 
-An em dash in the source column means a genuine Coming Soon placeholder. It cannot load another course or earn progress. Each island has its own map landmass, palette and relief; the route follows the listed order along curved coastal loops, with ocean crossings between a staggered archipelago.
+Inactive slots keep their grey pads, landmarks and place on each island’s route. Travel follows the same path and passes over an inactive pad without stopping. The planned slots still use Coming Soon.
 
-| Island | Menu name | Existing course / authoring ID |
+| Island | Menu name | Course / authoring ID or status |
 | --- | --- | --- |
 | Motu Motu | Treehouse Trail | Treehouse Trail · `treehouse-trail` |
 | | Banana Bay | Beachside Run · `beachfront` |
@@ -15,21 +17,21 @@ An em dash in the source column means a genuine Coming Soon placeholder. It cann
 | | Beach Street | Coastal Street Run · `coastal-street-run` |
 | | Motu Beach Invitational — boss competition | Jungle Cup · `jungle-cup` |
 | The Uga Isles | Sunset Safari | Custard Creek · `custard-creek` |
-| | Tribal Run | — |
-| | Waterfall Climb | — |
+| | Tribal Run | `tribal-run` |
+| | Waterfall Climb | `waterfall-climb` |
 | | Uga Ambush | Former Carlisle Coast · `test` |
 | | The Merchant Wreck | The Drowned Crown · `drowned-crown` |
-| | High Chief Uga Ha ku — boss | Crab Chief · `crab-chief`, as confirmed by the user |
+| | High Chief Uga Ha ku — boss | Crab Chief · `crab-chief` |
 | Spooky Shores | Deadwater Park | Deadwater Park · `waterpark` |
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Ghost Train | Ghost Train · `ghost-train` |
 | | Tunnelbore Tracks | Hollowwake Descent · `hollowwake-descent` |
-| | Slipstream — boss race | Slipstream · `slipstream-race` |
+| | Slipstream | Inactive |
 | | Deadwater Cup — boss competition | Deadwater Cup · `waterpark-cup` |
-| Maynard Quay | Carlisle Coast | — new course; distinct from Uga Ambush |
-| | Country Club Circuit | Country Club · `country-club` |
+| Maynard Quay | Carlisle Coast | `carlisle-coast` |
+| | Country Club Circuit | Inactive |
 | | Hogsworth Harbour | Rooftop Relay · `rooftop-relay` |
-| | Unnamed Course 4 | — |
+| | Mayfield Mall | `mayfield-mall` |
 | | Cinder Sanctum | Cinder Sanctum · `cinder-sanctum` (the switchback temple, formerly a Temple of Embers rebuild) |
 | | Powderkeg Peak | Powderkeg Peak · `powderkeg-peak` (in the slot once reserved for a Maynard Quay boss: an ordinary course, so clearing it opens Quagmire Caverns) |
 | Quagmire Caverns | Factory Fuss | Warehouse / Five Lines · `warehouse` |
@@ -37,10 +39,10 @@ An em dash in the source column means a genuine Coming Soon placeholder. It cann
 | | Nightmare Grove | No-Man’s Grove · `jungle-minefield` |
 | | Guptus Eruptus | Nightworks: After Hours · `nightworks-after-hours` |
 | | Torchlight Trouble | The Nightworks · `dark` |
-| | Skate Race — boss race | — |
-| | Monster Final Boss | — |
+| | Spaghetti Rails | Inactive |
+| | Monster Final Boss | Coming Soon |
 
-Country Club keeps its existing shared race runtime and race rewards. Factory Fuss currently uses the existing free-skate Warehouse, which does not offer a time-trial medal. Neither entry invents a new course or changes movement physics.
+Factory Fuss uses the free-skate Warehouse, which offers no time-trial medal.
 
 Dusty Road follows Factory Fuss and opens Nightmare Grove. Its Cactus Cache bonus has a high crate shelf, a switch-revealed bridge and a finite-bounce stack; the entrance is beside the desert-basin trail. The stable `bryce-canyon` ID preserves existing saves and links. Its map stop is appended to serialized point arrays, preserving every older hub index and position. The diorama reuses the canyon’s full-detail procedural hoodoos and Tripo cactus meshes.
 
@@ -48,7 +50,7 @@ Dusty Road follows Factory Fuss and opens Nightmare Grove. Its Cactus Cache bonu
 
 The five main islands form a winding archipelago. Secret Island floats at Y=125 above its centre. The camera orbits offshore and faces island centre; keyboard, controller and touch directions follow the resulting screen view.
 
-All **34 built courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
+All **32 playable courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
 
 `src/mapLandmarkLayouts.json` owns placements. `src/mapDioramas.ts` loads the full-detail geometry with no distance-based mesh replacement. The runtime manifest records 76 assets: 69 reused assets and seven new Meshy landmarks. Original LOD0 triangles, UVs and full-resolution colour, normal and material atlases are preserved. Only redundant lower-detail versions and unused animation channels are omitted from static map copies. The source GLBs remain unchanged. Normalized source kits use their authored proportions at placement.
 
@@ -56,7 +58,7 @@ New landmarks cost **105 credits of the authorized 500**. Exact prompts and the 
 
 ## Secret Island
 
-The first three secret slots now load Sky Bridge, Temple of Embers and The Ancient Gates (formerly Jungle Gate Run). The final five remain planned slots named by their unlock condition. Reaching the island requires **every main boss victory and at least one satisfied secret-course condition**. A cup requires an overall win and a boss race requires a race win; merely finishing either does not count. The missing Maynard and Quagmire bosses deliberately prevent a normal save from unlocking the secret island prematurely.
+The first five slots are playable. The sixth is inactive and has no unlock condition. The final two are planned. Reaching Secret Island requires **every main boss victory and at least one satisfied secret-course condition**. Each competition requires an overall win. The unfinished Quagmire boss still prevents normal saves from opening the island.
 
 | Slot | Menu name | Requirement |
 | --- | --- | --- |
@@ -65,22 +67,23 @@ The first three secret slots now load Sky Bridge, Temple of Embers and The Ancie
 | 3 | The Ancient Gates | At least 10 time-trial medals |
 | 4 | Rolling Bones | At least 15 all-boxes clear gems |
 | 5 | The Skystream | At least 20 time-trial medals |
-| 6 | All Main Medals | A medal on every main course that offers one |
-| 7 | All Clear Gems | Every main clear gem and the clear gems from secret slots 1–6 |
+| 6 | Coconut Cart Rally | Inactive |
+| 7 | All Clear Gems | Every main clear gem and the clear gems from secret slots 1–5 |
 | 8 | All Gems & Medals | Every main and earlier secret clear gem and medal, plus every authored coloured gem |
 
 Secret Island courses award **gems and medals only**. Crystals are suppressed even in older saved/editor level data, and old secret-course crystal ownership is removed from active progress and completion totals. Bonus rooms remain available. A normal clear unlocks time trials without requiring a crystal. The map card and Level Select show only the gem and medal sockets. Main-course crystal rules remain in effect.
 
 Each course contributes one medal regardless of tier; a bronze-to-gold upgrade does not count twice. Legacy relic ownership counts as gold. Crystal and retired combo-gem awards do not count as clear or coloured gems. Dusty Road’s yellow gem is the first authored coloured challenge. Its existing discovery ledger banks the pickup immediately, including standalone runs, and supplies ownership to the map board, level stats, completion totals and final campaign requirement. Explicit coloured-gem ownership in a campaign save is also accepted. Pause and Options show five separate coloured-gem sockets; the four future colours do not add completion requirements until their challenges are authored. Gameplay inventory only carries a gem found during the current visit; exiting or restarting clears that display without losing ownership.
 
-The final two conditions exclude the destination's own rewards and later locked slots. This avoids requiring a reward from an inaccessible course to unlock that same course. Planned main slots remain part of future “all” requirements, while the ordinary completion percentage counts only built courses.
+The last two conditions count rewards from playable main courses and earlier playable secret courses. Locked destinations never require their own rewards.
 
 ## Menu and save behaviour
 
-- Local inspection: `?playtest&level=warproom` on localhost opens all six islands and 39 slots in an ephemeral session, including all eight secret slots. The 34 built courses are playable; unfinished slots remain Coming Soon. It awards no progress and does not overwrite saved games. Add `lockedProgression` to test normal discovery rules; published hosts never receive the local override.
-- Level Stats / Level Select reveals only unlocked levels and islands. Locked names, previews, rows and island pages remain hidden; secret slots also require their individual medal/gem condition. Unlocked Coming Soon slots remain inspectable with keyboard, controller, mouse or touch, while the menu, host transition and map entry independently block unavailable gameplay.
-- The map's physical travel remains gated by progression. Unbuilt ordinary slots can be visited and do not strand existing courses later on that island. Unbuilt bosses keep the next island closed.
-- Old save progress follows stable keys. For example, `test-course` remains Uga Ambush; it is never transferred to the new Carlisle Coast placeholder. Already completed main courses remain selectable after the reorder.
+- On localhost, `?playtest&level=warproom` reveals all six islands in an ephemeral session with no saved progress. Add `lockedProgression` to check normal discovery rules. Published hosts never receive this override.
+- Level Stats and Level Select hide locked levels and undiscovered islands. Once an island is discovered, its inactive rows show the original number and name in grey. These rows cannot receive focus or launch a course, even in debug or local inspection. An inactive row alone never reveals an island.
+- Planned slots remain inspectable when unlocked. The menu, host transition and map entry independently block unavailable gameplay. An unbuilt boss still gates progression.
+- The four inactive slots grant no rewards and impose no prerequisites. Clearing Tunnelbore Tracks leads directly to Deadwater Cup, Carlisle Coast to Hogsworth Harbour, and Torchlight Trouble to the planned final boss. Secret Island travel skips slot 6.
+- Saves preserve old records under their original keys. An inactive entry cannot contribute to progress, unlocks or completion totals. Old map focus and save thumbnails fall back to active destinations.
 - Motu Motu places Ripcord River third and Jungle Ruins fourth. Existing medals, records and remembered completed courses retain their stable level keys; untouched older map captures adopt the new positions.
 - Unassigned and retired keys remain in the durable ledger, preserving their earned data. Editor map point indices are append-only; untouched old captures adopt the new layout while custom point coordinates remain untouched.
 - Planned cards use the shared Coming Soon illustration. Five newly assigned courses have compact previews captured from their real game geometry. Game-owned menu artwork remains in the existing pre-CRT pass.

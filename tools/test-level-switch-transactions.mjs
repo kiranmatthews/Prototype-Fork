@@ -91,7 +91,6 @@ try {
         transition(action) { context.transition = Promise.resolve().then(action); return context.transition; },
         hide() { this.hidden = true; mark("flow.hide")(); } },
       recorder: { start: mark("record.start") }, window: { __game: { level } },
-      skateRace: { attach: mark("race.attach") }, countryClubCarts: { attach: mark("carts.attach") },
       isCompetitionLevel, syncCompetitionLevel: mark("competition.sync"),
       endlessDeathsOn: false, syncCampaignPortalProgress: mark("campaign.portals"),
       adoptCommittedCampaignProgress: mark("campaign.adopt"), applyRunModes: mark("modes"),

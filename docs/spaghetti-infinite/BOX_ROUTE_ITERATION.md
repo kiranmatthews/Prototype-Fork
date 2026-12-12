@@ -20,11 +20,8 @@ removing landing coverage. All 656 landings remain connected, and average
 platform area is approximately 362.5 square metres including recovery shelves.
 The main stepping stones are 12 by 14 metres.
 
-This is a level-data change. The shared spaghetti helper now selects recovery
-destinations from actual shelf heights; the race's unchanged shelf positions
-produce the same choices. There are no runtime, player, tuning or camera
-changes in this increment. The earlier compact race and HUD work is preserved
-in local commit `1366361c` and its unpublished dependencies.
+The helper uses the actual shelf heights to select recovery destinations.
+Movement, tuning and camera settings remain unchanged.
 
 ## Validation
 
@@ -41,7 +38,7 @@ publication is included.
 The final coverage pass checks 52,577 XZ positions and 2,148 native collider
 rays. Sampled misses still land promptly. Six springs, three kickers, both
 spine chains and checkpoint/crystal/finish pass again after the layout change.
-Thirty-one native fork fixtures cover both courses; the platformer retains
+The platformer retains
 30 primary fork junctions. Eight full-render fall cases keep the rider visible
 without changing camera yaw. Required level checks and production build pass;
 offline version `8c1fd3e1a6653c5f88f9`. No full suite ran.
@@ -49,12 +46,12 @@ offline version `8c1fd3e1a6653c5f88f9`. No full suite ran.
 The older fork fixtures used 288-metre height assumptions. They now measure
 actual downhill grades, enter slopes at their physical ground height, and
 scale the expected minimum speed gain with the requested vertical compression.
-Actual race/platformer descents gain approximately 1.35 / 3.08 m/s from a
+The platformer descents gain approximately 3.08 m/s from a
 12 m/s entry. Normal gameplay tuning is unchanged.
 
 All six platformer recovery threads cross their first span junction and
 complete the following span with native balance inputs, including slow uphill
-links. Six race threads pass the same handoff check. The fixtures begin on
+links. The fixtures begin on
 the intended rail's approach, avoiding ambiguous catches at earlier crossings;
 the platformer pilot uses firm countersteering without changing player state
 or physics during traversal. No deaths occur in these fixtures.

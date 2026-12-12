@@ -8,7 +8,7 @@ export function isGraphicsReset(event: { type: string; graphicsReset?: boolean }
 /** Call while the context is lost, before Three creates its replacement caches.
  * Three's geometry/texture/instance disposal listeners otherwise retain the old
  * cache and try to delete invalid handles when an asset is later retired.
- * Include inactive owners as well as the scene (e.g. reusable race characters).
+ * Include inactive owners as well as the scene.
  * Do not dispose materials, close images, clear morph data or end asset leases. */
 export function releaseLostGraphicsResources(roots: readonly unknown[]): void {
   const seen = new Set<object>(), pending = [...roots];

@@ -16,7 +16,7 @@ This audit records whole-surface settings as of October 2026. The current defaul
 
 | Family | Restored behavior |
 | --- | --- |
-| Coastal Street, Jungle Gate, jungle sequels, Sky Bridge, Slipstream 2, Deadwater courses, Jungle Cup, Bone Yard, Crab Chief | Ordinary platforms, roads, ramps, courtyards, terraces and approaches inherit grindable edges. |
+| Coastal Street, Jungle Gate, jungle sequels, Sky Bridge, Deadwater courses, Jungle Cup, Bone Yard, Crab Chief | Ordinary platforms, roads, ramps, courtyards, terraces and approaches inherit grindable edges. |
 | Bonus courses and puzzle courses | Permanent courts and shelves grind; switch-built surfaces offer their edges only while solid. |
 | Treehouse Trail and the room | Visible deck supports, balcony/landing supports, bridge abutments, exact rock supports and solid room surfaces retain edges. |
 | Ghost Train | Paving, serving-table runways, measured banquet tables and raised dais supports retain their edges. |
@@ -41,7 +41,6 @@ repeated `false` in a general floor helper as evidence of an intentional choice.
 | Blockworks ground stratum | It lies beneath the authored ground-floor reset volume. |
 | Warehouse concrete foundation and roof | The floor's outer rim is beyond containment; the 48 m roof is an enclosing ceiling. All 23 exposed ramps, curved decks, banks and the freight lift retain their default edges (935 boundaries and 23 production-player catches in the expanded layout). |
 | Flats' two legacy practice slabs | Two individually authored historical opt-outs, preserved by the existing exact migration. |
-| Slipstream finish apron | Its low rim lies under the overlapping landing ribbon. |
 | True vert transitions and vertical loops | Their existing explicit coping/track policy defines the riding boundaries. |
 | Portal/finish/start pads and visual collision proxies | Their existing interaction or support owner remains authoritative; they are not generic deck helpers. |
 | Collision/support hulls beneath authored rails | The authored crest is already the grind path. Decorative hull creases must not compete with it, including on moving rock ridges. |

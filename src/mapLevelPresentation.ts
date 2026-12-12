@@ -279,7 +279,7 @@ export class MapLevelPresentation {
   private paintTrial(data: MapLevelCardData): void {
     const ctx = this.trialTexture.image.getContext("2d")!;
     ctx.clearRect(0, 0, 768, 800);
-    // A cut-paper race card, not another modal or stock announcement.
+    // Cut-paper edges frame the time trial records.
     const outline = (inset: number) => {
       ctx.beginPath();
       for (let i = 0; i <= 20; i++) {

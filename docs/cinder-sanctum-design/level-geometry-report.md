@@ -187,4 +187,4 @@ Selected by fixed rules (the most extreme instance of each pattern; rules marked
 - Everything is measured in the build-time state. Switch-activated outline crates and surfaces, deployed spin bridges and moving platforms are not walked; gaps they bridge appear as gaps or voids with the aid listed. Crumbling and phase pads count as solid.
 - Standability uses face normals (≈ 63° limit) and ignores ceilings, so a corridor column inside a closed building or under an overhang can see the floor beneath it; vert transitions, loops and tubes are walked only where they are flat enough.
 - Hazard sweeps are approximate envelopes (pendulum arc endpoints, fire-tiki breath sector at 65% of its turn, mover bounding boxes); enemy "edge" checks sample 16 points around each metre of patrol; danger/timing categories are by kind, not by measured lethality.
-- Bonus rooms, races, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.
+- Bonus rooms, competitions and free-skate parks are outside the scope (see Skipped). Add any level id with `--levels id1,id2`.
