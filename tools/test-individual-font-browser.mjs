@@ -6,16 +6,29 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:5675/');
 const library = JSON.parse(await readFile(new URL('../src/roo-type/individual-metrics.json', import.meta.url)));
 assert.deepEqual(library, JSON.parse(await readFile(new URL('../public/fonts/roo-locales/individual.json', import.meta.url))));
-const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩','読','载','シ','ツ','ッ','ソ','ン','？','！','，','／','³','½','は','決','新','戏','フ','ブ','プ','・','·','：','⏱'].includes(key.split('/')[1]));
-async function readMenuKana() {
+const examples = Object.keys(library.glyphs).filter(key => ['É','か','简','語','の','骨','直','返','肩','読','载','シ','ツ','ッ','ソ','ン','？','！','，','／','³','½','は','決','新','戏','フ','ブ','プ','・','·','：','⏱','ペ','同','品','夢'].includes(key.split('/')[1]));
+const menuForms = [
+  {char: 'フ', language: 'ja', parts: 1},
+  {char: 'ブ', language: 'ja', parts: 3},
+  {char: 'プ', language: 'ja', counters: 1},
+  {char: 'ペ', language: 'ja', counters: 1},
+  {char: 'び', language: 'ja', dakuten: 2},
+  {char: 'ず', language: 'ja', dakuten: 2},
+  {char: 'だ', language: 'ja', dakuten: 2},
+  {char: '同', language: 'ja', parts: 3, counters: 1},
+  {char: '品', language: 'ja', counters: 3},
+  {char: '品', language: 'zh-Hans', counters: 3},
+].filter(form => library.glyphs['jp/' + form.char]);
+
+async function readMenuForms(forms) {
   const side = 96;
   const samples = [];
   for (const size of [32, 48]) {
-    for (const char of ['フ', 'ブ', 'プ']) {
+    for (const {char, language} of forms) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = side;
       const ctx = canvas.getContext('2d', {willReadFrequently: true});
-      const options = {size, language: 'ja', palette: 'counter', lightPosition: 0, align: 'center'};
+      const options = {size, language, palette: 'counter', lightPosition: 0, align: 'center'};
       const deadline = performance.now() + 60000;
       while (!window.rooTypeLab.painter.draw(ctx, char, side / 2, side / 2, options)) {
         if (performance.now() > deadline) throw Error('Painting did not load for ' + char);
@@ -42,10 +55,23 @@ async function readMenuKana() {
             queue.push(next);
           }
         }
-        if (ink[start]) parts.push(queue.length);
-        else if (!touchesEdge) counters.push(queue.length);
+        if (ink[start] && queue.length >= 3) {
+          const xs = queue.map(pixel => pixel % side);
+          const ys = queue.map(pixel => Math.floor(pixel / side));
+          parts.push({area: queue.length, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys)});
+        } else if (!ink[start] && !touchesEdge && queue.length >= 3) {
+          counters.push(queue.length);
+        }
       }
-      samples.push({char, size, parts: parts.filter(area => area >= 3), counters});
+      const left = Math.min(...parts.map(part => part.left)), top = Math.min(...parts.map(part => part.top));
+      const width = Math.max(...parts.map(part => part.right)) - left + 1;
+      const height = Math.max(...parts.map(part => part.bottom)) - top + 1;
+      const dakuten = parts.filter(part => {
+        const cx = (part.left + part.right) / 2, cy = (part.top + part.bottom) / 2;
+        return cx >= left + width * .54 && cy <= top + height * .32 &&
+          part.right - part.left + 1 <= width * .32 && part.bottom - part.top + 1 <= height * .35;
+      }).length;
+      samples.push({char, language, size, parts: parts.map(part => part.area), counters, dakuten});
     }
   }
   return samples;
@@ -68,16 +94,15 @@ try {
     page.on('response', res => { const file = new URL(res.url()).pathname.split('/').pop(); if(file.startsWith('painted-')) responses.set(file,res); });
     await page.goto(new URL('roo-type-lab.html',base).href,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.rooTypeLab?.ready,null,{timeout:90000});
-    if (dpr === 1 && ['フ', 'ブ', 'プ'].every(char => library.glyphs['jp/' + char])) {
-      const kana = await page.evaluate(readMenuKana);
-      for (const sample of kana) {
-        if (sample.char === 'プ') {
-          assert.ok(sample.counters.some(area => area >= 3), JSON.stringify(sample));
-        } else {
-          assert.equal(sample.parts.length, sample.char === 'ブ' ? 3 : 1, JSON.stringify(sample));
-        }
+    if (dpr === 1) {
+      const samples = await page.evaluate(readMenuForms, menuForms);
+      for (const sample of samples) {
+        const form = menuForms.find(form => form.char === sample.char && form.language === sample.language);
+        if (form.parts !== undefined) assert.equal(sample.parts.length, form.parts, JSON.stringify(sample));
+        if (form.counters !== undefined) assert.equal(sample.counters.length, form.counters, JSON.stringify(sample));
+        if (form.dakuten !== undefined) assert.equal(sample.dakuten, form.dakuten, JSON.stringify(sample));
       }
-      console.log('PASS separate dakuten strokes and open handakuten in the Japanese menu font', kana);
+      console.log('PASS painted kana marks and open character counters at menu size', samples);
     }
     const stats = await page.evaluate(async examples => {
       const painter = window.rooTypeLab.painter;

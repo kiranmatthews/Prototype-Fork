@@ -3,7 +3,8 @@ import json
 import unicodedata
 from collections import Counter
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw
+from fontTools.pens.recordingPen import RecordingPen
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
 MESSAGES = ROOT / "src/i18n/messages"
@@ -25,11 +26,12 @@ def exterior_matte(image):
     return count / max(1,int(solid.sum())) if count > 36 else 0.0
 
 
-def font_ink(font, char, cell=240):
-    canvas = Image.new("L", (cell, cell))
-    l, t, r, b = font.getbbox(char)
-    ImageDraw.Draw(canvas).text(((cell - l - r) / 2, (cell - t - b) / 2), char, font=font, fill=255)
-    return canvas
+def regional_shape(font, glyphs, char):
+    name = font.getBestCmap()[ord(char)]
+    pen = RecordingPen()
+    glyphs[name].draw(pen)
+    return pen.value, font["hmtx"][name]
+
 
 def character_counts(code):
     catalog = json.loads((MESSAGES / (code + ".json")).read_text())
@@ -37,6 +39,7 @@ def character_counts(code):
     return Counter(unicodedata.normalize("NFC", "".join(catalog.values()) + "".join(dialogue)).upper())
 
 def records(jp, sc):
+    jp_glyphs, sc_glyphs = jp.getGlyphSet(), sc.getGlyphSet()
     existing = json.loads(BASE.read_text())["glyphs"]
     counts = {code: character_counts(code) for code in ("ja", "zh-Hans", "de", "es", "fr", "pt-BR")}
     ja = set(counts["ja"]) | set("日本語")
@@ -48,7 +51,8 @@ def records(jp, sc):
         if char in existing or char.isspace() or unicodedata.category(char) in ("Cc", "Cf"):
             continue
         frequency = sum(count[char] for count in counts.values())
-        if char in ja and char in zh and ord(char) >= 0x3400 and ImageChops.difference(font_ink(jp, char), font_ink(sc, char)).getbbox():
+        if (char in ja and char in zh and ord(char) >= 0x2e80
+                and regional_shape(jp, jp_glyphs, char) != regional_shape(sc, sc_glyphs, char)):
             yield dict(char=char, region="jp", count=frequency)
             yield dict(char=char, region="sc", count=frequency)
         else:

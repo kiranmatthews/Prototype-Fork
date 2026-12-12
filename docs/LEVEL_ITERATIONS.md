@@ -17869,6 +17869,12 @@ At 32 and 48 pixels, the game renderer showed both dakuten strokes above the cur
 
 In both play modes, 25 of the 26 distinct labels and values drawn by the image font on the Japanese Options screen used the original and individual artwork. The Simplified Chinese screen used those paintings for 19 of 26. Chrome verified all three display tiers, the glints, the original audio and six timed subtitles. The hosted-layout and self-contained Font Studio exports each contained 455 byte-verified members in a 302,031,073-byte ZIP. The hosted game build measured 989,715,392 bytes.
 
+At 23:51 UTC on December 11, about 14 hours and 24 minutes after the font brief, the game had 550 playable character forms from 3,300 separate full-resolution paintings. All 1,664 Western production lines, 276 of 416 Japanese lines and 204 of 416 Simplified Chinese lines used the original and individually painted lettering. The 550 forms included 88 shared forms, 261 Japanese forms and 201 Simplified Chinese forms.
+
+The Japanese and Simplified Chinese Options screens each displayed all 26 labels and values in the finished lettering in both Classic and Modern play. In Chrome at 32 and 48 pixels, both dakuten strokes remained visible on び, だ and ず. The centre of 同 remained open and 品 retained its three openings. Comparing the Japanese and mainland Chinese source outlines and advances confirmed that 95 of the 173 East Asian characters used in both translations require two regional drawings. [Compare the Japanese voicing marks at menu size](../art/roo-locale-font/individual/dakuten-spacing-proof.png).
+
+Seven older font pages containing 186 entries were retired. The hosted-layout and self-contained Font Studio exports each contained 631 byte-verified members in a 473,459,632-byte ZIP. The hosted game build measured 995,483,549 bytes.
+
 ## 2026-12-12 — Bone Man animation continuity
 
 Prompt to local playable took about 24 minutes. The stopped rider now settles onto one ride reference while the stand and pivot clips animate the body and board. The arm and leg solves use the rig’s joint rotations and preserve the standing shoe contact and relaxed fingers. Both speeds of pushing play the drive and return. The changes also cover the brake release, mount, landing, grab transition, Indy waist fold, jump ankle and hanging loop. The movement controller and source assets are unchanged.

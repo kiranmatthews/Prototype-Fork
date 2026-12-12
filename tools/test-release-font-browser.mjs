@@ -34,8 +34,19 @@ try{
 
  await page.evaluate(()=>{window.__fontCanvasBefore=document.querySelector('canvas').toDataURL();});
  const label=await page.locator('#atlas').textContent();
+ const sourceBytes=Object.values(expected).reduce((total,bytes)=>total+bytes.length,0);
+ // Allow the published archive to transfer at one MiB per second, plus startup time.
+ const downloadTimeout=60000+Math.ceil(sourceBytes/(1024*1024))*1000;
  const download=async name=>{
-  const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.locator('#atlas').click()]);
+  const started=Date.now(), initialRequests=requests.length;
+  let download;
+  try {
+   [download]=await Promise.all([page.waitForEvent('download',{timeout:downloadTimeout}),page.locator('#atlas').click()]);
+  } catch(error) {
+   report.downloadFailure={name,elapsedMs:Date.now()-started,requests:requests.length-initialRequests,
+    studioStatus:await page.locator('#report').innerText()};
+   throw error;
+  }
   assert.equal(download.suggestedFilename(),`roo-image-font-v${metrics.version}.zip`);
   const target=path.join(out,name);await download.saveAs(target);
   const raw=await readFile(target),actual=unzipSync(raw);
