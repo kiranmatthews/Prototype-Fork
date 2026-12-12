@@ -18003,3 +18003,13 @@ At 60 Hz the one-metre vault takes 51 steps, up from 28. The 2.4 m catch after a
 The approach still uses the previous reach window. New replays record the longer clock and old takes keep their release tick. Studio revision 46 refreshes the three shipped versions of each untouched climb and preserves local edits and deletions.
 
 The focused checks cover 41 traversal cases, nine full-rig climbs, board rules, replay timing, the animation catalogue and elasticity. Review used the native 1280 × 720 game rig on stepped platforms in Chromium, including the reverse view in switch stance. No level or control mappings changed.
+
+## 2026-12-12 — Smoothing the board climbs
+
+The first pass was playable locally about five minutes after the brief.
+
+Kept the choreography and the 51-frame vault and 65-frame catch in the two reference runs at 60 Hz. Each boot now follows its own arc from the incoming stance through the plant and back to the trucks. Turning a knee out of the way no longer whips the toes around. The wrists ease into the hold and pickup. The board rolls clear of the lip, and the rider eases into the first full stride without changing gameplay speed.
+
+On the one-metre vault the largest boot turn in a frame fell from 111° to 20°. On the 2.4 m catch it fell from 80° to 22°. The first two strides on the vault now cover 16.5 and 16.6 cm, previously 6.6 and 16.6 cm. Added regression checks for turns, sudden changes in leg and deck motion, and release speed, including slow entries and fast switch approaches.
+
+All 41 traversal cases and 11 full-rig climbs passed, along with the animation suite, character elasticity, the production build and the release size check. Reviewed 18 combinations of ledge height, stance and approach. The production build was ready about 24 minutes after the brief. In Chromium all four regular and switch takes landed back on the board without console errors. Their start, landing and sound cues matched the previous release frame for frame.

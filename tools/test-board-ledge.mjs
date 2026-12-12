@@ -294,7 +294,9 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
   // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
   // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
   for (const [label, name, speed, ollie, flip, late, ridingSwitch] of [['clamber', 'waist', 10, null],
-    ['clamber at shin height', 'shin', 10, null], ['clamber riding switch', 'waist', 10, null, undefined, false, true],
+    ['clamber from a slow roll', 'waist', 6, null], ['clamber at shin height', 'shin', 10, null],
+    ['clamber riding switch', 'waist', 10, null, undefined, false, true],
+    ['clamber at speed riding switch', 'chest', 16, null, undefined, false, true],
     ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
     ['ledge grab popped at the wall', 'high', 10, [20, 4], undefined, true],
     ['ledge grab riding switch', 'high', 10, [12, 4], undefined, false, true],
@@ -313,6 +315,9 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       rolled: 0, rolling: 0, slid: 0, planted: 0, tucked: Infinity, squashed: Infinity, shortened: Infinity, dipped: 0 };
     let deckWas = 0, maxTurn = 0, maxShift = 0, longest = 1, reboundLength = 1;
     const lastDeck = new V3(), lastRotation = new THREE.Quaternion();
+    const turns = new Map(), positions = new Map(), deltas = new Map();
+    let bootTurn = 0, wristTurn = 0, legChange = 0, boardChange = 0;
+    const strides = [];
     const hips = [];
     for (let i = 0; i < 500; i++) {
       if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
@@ -332,6 +337,32 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       // Him, and the deck, against the ledge and the ground.
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
       for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
+      // A knee can move a reasonable distance and then reverse on the
+      // next tick. Measure the change in motion as well as the distance.
+      for (const id of ['ankleLeft', 'ankleRight', 'wristLeft', 'wristRight']) {
+        const turn = joints.get(id).node.getWorldQuaternion(new THREE.Quaternion()).normalize();
+        if (turns.has(id)) {
+          const angle = THREE.MathUtils.radToDeg(turn.angleTo(turns.get(id)));
+          if (id.startsWith('ankle')) bootTurn = Math.max(bootTurn, angle);
+          else wristTurn = Math.max(wristTurn, angle);
+        }
+        turns.set(id, turn);
+      }
+      const board = p.boardG.getWorldPosition(new V3());
+      for (const part of ['kneeLeft', 'kneeRight', 'socket-foot-left', 'socket-foot-right', 'deck']) {
+        const now = part === 'deck' ? board : points[part];
+        if (positions.has(part)) {
+          const delta = now.clone().sub(positions.get(part));
+          if (deltas.has(part)) {
+            const change = delta.distanceTo(deltas.get(part));
+            if (part === 'deck') boardChange = Math.max(boardChange, change);
+            else legChange = Math.max(legChange, change);
+          }
+          if (part === 'deck' && !b && strides.length < 2) strides.push(-delta.z);
+          deltas.set(part, delta);
+        }
+        positions.set(part, now);
+      }
       // The endpoints alone miss a snap as the deck rolls onto its edge
       // or is laid flat. Measure the rendered orientation and centre too.
       const rotation = p.boardG.getWorldQuaternion(new THREE.Quaternion());
@@ -391,6 +422,12 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     }
     assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
     assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
+    assert.ok(bootTurn < 30 && wristTurn < 65, `${label}: boot turned ${bootTurn.toFixed(1)}°, wrist ${wristTurn.toFixed(1)}° in a frame`);
+    assert.ok(legChange < .24, `${label}: leg motion changed by ${legChange.toFixed(3)} m in one frame`);
+    assert.ok(boardChange < .17, `${label}: board motion changed by ${boardChange.toFixed(3)} m in one frame`);
+    // A fractional final tick used to almost stop the deck on release.
+    assert.ok(strides[0] > 0 && Math.abs(strides[0] - strides[1]) < .025,
+      `${label}: travel on release and the following step was ${strides.map(x => x.toFixed(3))} m`);
     assert.ok(maxTurn < Math.PI * (late ? 9 : 7), `${label}: deck turns ${THREE.MathUtils.radToDeg(maxTurn * dt).toFixed(1)} degrees in one frame`);
     assert.ok(maxShift < 22, `${label}: deck scoops at ${maxShift.toFixed(1)} m/s relative to the rider`);
     assert.ok(longest > 1.12 && reboundLength > 1.08, `${label}: missing extension on the drive or rebound (${longest}, ${reboundLength})`);
