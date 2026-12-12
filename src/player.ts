@@ -21,6 +21,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
+import { legacyParkStartReplay } from './boardRulesPolicy';
 import { legacyFootMovementReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
@@ -2140,9 +2141,16 @@ export class Player {
   private parkTurnLeft = 0;
   /** The stick he stopped on, held against the board, may turn him but pushes nothing off until it is let go. */
   private parkStopLatch = false;
-  get parkBoardStanding(): boolean { return this.parkRestTime >= .5 && this.freeSkate && this.grounded && this.state === 'ride'; }
+  get parkBoardStanding(): boolean {
+    // The reveal is posed before the first movement step finds the floor.
+    // A mounted start is already at rest during that handoff.
+    return this.freeSkate && this.grounded && this.state === 'ride' &&
+      (this.parkRestTime >= .5 || (this.standOnArrival && this.boardRules(this.runLevel) &&
+        Math.abs(this.speed) <= .15 && this.rideNormal.y > PARK_STAND_NORMAL && !this.groundHit?.mesh?.userData.solidDynamic));
+  }
   get parkRidePose() {
-    return {rest:this.parkRestTime, push:this.parkPushTime, steer:this.parkSteer??this.rawInput?.moveX??0,
+    return {rest:this.parkBoardStanding ? .5 : this.parkRestTime, push:this.parkPushTime,
+      steer:this.standOnArrival ? 0 : this.parkSteer??this.rawInput?.moveX??0,
       forward:this.axisF, normal:this.groundHit?.normal??this.rideNormal, charge:this.chargePose, stance:this.stance,
       braking:this.parkBraking && this.freeSkate && this.grounded && this.state==='ride'};
   }
@@ -5604,6 +5612,7 @@ export class Player {
   /** A clean spawn frame without consuming input or advancing gameplay. */
   private idlePresentationOffset=0;
   prepareStartPresentation(level: Level,dt=0): void {
+    this.findParkStartFloor(level);
     // A suspended parent may be hundreds of metres above the bonus floor.
     // Refresh this visual probe before the black curtain reveals its camera.
     this.shadowGroundY = this.queryShadowGround(level, true);
@@ -9415,9 +9424,22 @@ export class Player {
     this.parkStopLatch = false;
   }
 
+  /** Plant the shoe before the reveal or the first input, whichever comes
+   * first. Leave drops, moving supports and steep slopes to normal riding. */
+  private findParkStartFloor(level: Level): void {
+    if (!this.standOnArrival || this.groundHit || !this.parkBoardStanding || level.parkPending || legacyParkStartReplay()) return;
+    const floor = this.queryGround(level);
+    if (!floor || Math.abs(floor.y - this.pos.y) > .25 || floor.normal.y <= PARK_STAND_NORMAL ||
+        floor.mesh?.userData.solidDynamic || floor.lethal || floor.outOfBounds) return;
+    this.groundHit = floor;
+    this.pos.y = this.prevPos.y = floor.y;
+    this.rideNormal.copy(floor.normal);
+  }
+
   /** One foot on the ground, one on the deck. Steering turns in place and
    * a push carries the chosen heading into the ordinary skating motor. */
   private stepParkBoardStop(dt: number, input: Input, level: Level): boolean {
+    this.findParkStartFloor(level);
     // Rolling back down a slope he stopped climbing, he is not stood on the board until he brakes.
     const rollingBack = this.parkRestTime === 0 && this.rideRules?.rollBack.rollingBack === true &&
       !input.grabHeld && !input.brakeHeld;

@@ -40,7 +40,7 @@ import { setLegacySwimmingReplay } from './swimming';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay } from './boardRulesPolicy';
+import { setLegacyBoardRulesReplay, setLegacyParkStartReplay } from './boardRulesPolicy';
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
 import { setLegacyFootMovementReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -111,6 +111,8 @@ export interface ReplayFile {
   spinGlidePolicy?: 1;
   /** Shopify skate's board rules: a stopped board stays under him, turns on the spot and pushes off; L2 brakes; parks let him off it. */
   boardRulesPolicy?: 1;
+  /** A mounted park start can pivot or push from the first input. */
+  parkStartPolicy?: 1;
   /** On the board, a second X in an ollie's air is a double jump; Abandon Ship is a rapid double tap of X. */
   boardEjectPolicy?: 1;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -159,6 +161,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
   if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1) return false;
+  if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
@@ -314,6 +317,7 @@ export class Recorder {
       wallPlantPolicy: 1,
       spinGlidePolicy: 1,
       boardRulesPolicy: 1,
+      parkStartPolicy: 1,
       boardEjectPolicy: 1,
       footMovementPolicy: 1,
       raceSeeds: this.raceSeeds.map(([frame,seed])=>[frame,seed]),
@@ -367,6 +371,7 @@ export class Replayer {
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
     setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
     setLegacyBoardRulesReplay(data.boardRulesPolicy !== 1);
+    setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacyBoardEjectReplay(data.boardEjectPolicy !== 1);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
@@ -456,6 +461,7 @@ export class Replayer {
     setLegacyWallPlantReplay(false);
     setLegacySpinGlideReplay(false);
     setLegacyBoardRulesReplay(false);
+    setLegacyParkStartReplay(false);
     setLegacyBoardEjectReplay(false);
     setLegacyFootMovementReplay(false);
     this.data = null;

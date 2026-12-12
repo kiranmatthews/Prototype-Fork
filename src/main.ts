@@ -911,6 +911,7 @@ async function prepareActivePresentationAssets(): Promise<void> {
     document.fonts?.ready,
     sfx.prepare(),
     animationPreparation,
+    level.mountedStart ? parkRiderPreparation : undefined,
     menuAssetsReady,
   ]);
   await presentationAssets.waitUntilSettled();
@@ -1741,16 +1742,10 @@ const characterAnimationRuntime: CharacterAnimationRuntime =
 let gameplayAnimation:GameplayAnimationPresentation|null=null;
 // The standing board's footwork, as the Shopify park draws it: the slow stop,
 // the stand, the pivot, the step off and on, and the board's wall kick.
-// Shopify's rider clips arrive after the game has started; until they do, he
-// stands on the stopped board in his riding pose.
+// Load alongside the base animation. Only mounted starts need the standing
+// clip installed before the loading screen reveals the first pose.
 let parkRiderPose:ParkRiderPose|null=null;
-function attachParkRiderPose(presentation:GameplayAnimationPresentation):void{
-  loadParkRiderStock().then(stock=>{
-    const skate=presentation.skate,pose=new ParkRiderPose(player,skate.retarget.board,stock);
-    pose.install(skate);
-    parkRiderPose=pose;
-  }).catch(error=>console.warn('The standing board footwork could not be loaded.',error));
-}
+let parkRiderPreparation:Promise<void>|undefined;
 // The comparison lab owns A/B/C/D selection. Every ordinary game entry uses D.
 const comparisonAnimation=/\/(jump-review|skate-playtest)\.html$/.test(location.pathname);
 let animationPreparation: Promise<void> = Promise.resolve();
@@ -1778,8 +1773,12 @@ if(!comparisonAnimation){
     playerAnimationDocument=gameplayAnimationDocument(playerAnimationDocument,playerAnimationBinding.definition,assets.jak);
     characterAnimationRuntime.setDocument(playerAnimationDocument);
     gameplayAnimation=new GameplayAnimationPresentation(player,scene,assets);
-    attachParkRiderPose(gameplayAnimation);
   });
+  parkRiderPreparation=Promise.all([animationPreparation,loadParkRiderStock()]).then(([,stock])=>{
+    const skate=gameplayAnimation!.skate,pose=new ParkRiderPose(player,skate.retarget.board,stock);
+    pose.install(skate);
+    parkRiderPose=pose;
+  }).catch(error=>console.warn('The standing board footwork could not be loaded.',error));
 }
 
 // RUN MODES: the time trial and the combo run. Both start by walking into a
@@ -5345,7 +5344,8 @@ level.updateSceneryView(camera);
 async function prepareStartupPresentation(): Promise<void> {
   await prepareLoadingVortexPresentation();
   await Promise.all([menuAssetsReady, level.prepareJungleAssets(), level.prepareSurfaceImages(),
-    player.preparePresentationAssets(), worldMapController?.preparePresentation(), skateRace.preparePresentationAssets(), animationPreparation]);
+    player.preparePresentationAssets(), worldMapController?.preparePresentation(), skateRace.preparePresentationAssets(),
+    animationPreparation, level.mountedStart ? parkRiderPreparation : undefined]);
   await gameFlow.prepareMenuPresentation();
   await presentationAssets.waitUntilSettled();
   if(shellBypass&&!editor.active) {

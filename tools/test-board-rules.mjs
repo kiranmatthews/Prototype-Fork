@@ -49,10 +49,12 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   run(floor([], { skatepark: true }), ({ p, level, step }) => {
     assert.equal(level.parkCamera, true, 'a skatepark is seen from the park camera');
     assert.equal(level.mountedStart, true, 'a park starts its rider on the board');
+    assert.ok(p.parkBoardStanding, 'already at rest before the first input');
     let mark = heard.length;
     step(40);
     assert.ok(p.freeSkate && p.parkBoardStanding, 'he waits stood on the board, one foot down');
     assert.equal(since(mark, 'boardDown'), 0, 'arriving stood on the board makes no sound');
+    assert.equal(since(mark, 'concrete.walk'), 0, 'the shoe is already planted at spawn');
     mark = heard.length;
     step(90, { moveY: 1 });
     assert.ok(p.freeSkate && p.speed > 6, `the stick forward pushes off (${p.speed.toFixed(2)} m/s)`);
@@ -84,7 +86,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     mark = heard.length;
     step(60, { grabHeld: true });
     assert.equal(p.freeSkate, false, 'Circle held on a stopped board steps off it');
-    assert.ok(since(mark, 'boardDown') === 1 && since(mark, 'footstep') >= 1, `stepping off is heard: the nose down and his foot (${heard.slice(mark).join(', ')})`);
+    assert.ok(since(mark, 'boardDown') === 1 && since(mark, 'concrete.walk') >= 1, `stepping off is heard: the nose down and his foot (${heard.slice(mark).join(', ')})`);
     step(90);
     assert.equal(p.freeSkate, false, 'off the board by his own choice, he stays off it');
   });

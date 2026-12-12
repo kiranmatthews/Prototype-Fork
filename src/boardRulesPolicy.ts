@@ -11,3 +11,9 @@
 let legacyReplay = false;
 export function setLegacyBoardRulesReplay(value: boolean): void { legacyReplay = value; }
 export function legacyBoardRulesReplay(): boolean { return legacyReplay; }
+
+// A held direction on the first tick of an older park take rolled the board
+// before the controller had found the ground for a standing pivot or push.
+let legacyParkStart = false;
+export function setLegacyParkStartReplay(value: boolean): void { legacyParkStart = value; }
+export function legacyParkStartReplay(): boolean { return legacyParkStart; }

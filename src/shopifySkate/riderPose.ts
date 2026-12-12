@@ -213,6 +213,8 @@ class StockFootwork {
   }
   step(dt:number,input:Player['parkRidePose'],speedPark:number,phase:string):number {
     const canStart=phase!=='land' && phase!=='mount';
+    // A restart can go straight to a push without a loading-screen pose.
+    if(!this.current && canStart && input.push>=0)this.enter('Stand Idle',0);
     const tiltedStepOff=this.current==='Step Off' && this.pitch>=STEP_OFF_TILT_THRESHOLD;
     const tiltedSlowStop=this.current==='Slow Stop' && this.pitch>=.22;
     const canStepOn=this.current==='Stand Idle' || this.current==='Stand Pivot' || tiltedStepOff || tiltedSlowStop;
@@ -234,8 +236,11 @@ class StockFootwork {
       this.interruptWeight=0;
       if(!this.current){
         if(!canStart)return 0;
-        this.enter('Brake Frontside',0);
-        this.weight=0;
+        // A freshly placed rider is already standing. A rolling stop starts
+        // with a partial rest timer and still plays the brake and step off.
+        const standing=input.rest>=.5;
+        this.enter(standing?'Stand Idle':'Brake Frontside',0);
+        this.weight=standing?1:0;
       }else if(this.current==='Slow Stop'){
         // If Slow Stop already has the tail planted down and nose pitched up, flow
         // directly into Stand Idle / Stand Pivot instead of flattening through
@@ -537,7 +542,7 @@ export class ParkRiderPose {
     if(input.rest>0)return true;
     const cur=this.footwork.current;
     if(cur==='Jump on Board')return true;
-    if(input.push>=0 && (cur==='Stand Idle' || cur==='Stand Pivot' || (cur==='Step Off' && this.footwork.pitch>=STEP_OFF_TILT_THRESHOLD) || (cur==='Slow Stop' && this.footwork.pitch>=.22)))
+    if(input.push>=0 && (!cur || cur==='Stand Idle' || cur==='Stand Pivot' || (cur==='Step Off' && this.footwork.pitch>=STEP_OFF_TILT_THRESHOLD) || (cur==='Slow Stop' && this.footwork.pitch>=.22)))
       return true;
     return this.footwork.weight>=.25;
   }

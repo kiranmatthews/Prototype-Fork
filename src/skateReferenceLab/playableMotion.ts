@@ -872,7 +872,10 @@ export class PlayableSkateMotion {
     // enter/exit thresholds prevent a low-speed boundary from chattering.
     const parkFootworkOwnsPush = Boolean(this.enabled && mounted && p.grounded && this.groundPoseOwnsPush?.());
     const parkHeld = Boolean(this.holdRidePose?.()) || parkFootworkOwnsPush;
-    this.footworkBlend = this.enabled && mounted && p.grounded
+    // Stand Idle is relative to the upright ride reference. At spawn there
+    // is no previous pose to blend in from, even on a zero-time reveal.
+    const startStanding = !this.lastPose && parkFootworkOwnsPush && (p.parkBoardStanding || p.parkRidePose.push>=0);
+    this.footworkBlend = startStanding ? 1 : this.enabled && mounted && p.grounded
       ? THREE.MathUtils.clamp(this.footworkBlend + (parkHeld ? 1 : -1)*dt/.22,0,1) : 0;
     const recoverySpeed=Math.max(0,Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed,groundSpeedLimit(p.groundHit)));
     const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&input.jumpHeld
@@ -1209,7 +1212,7 @@ export class PlayableSkateMotion {
     this.retarget.board.updateWorldMatrix(true,false);
     const mountBoard=this.phase==='mount'?this.retarget.board.matrixWorld.clone():null;
     const mountHips=mountBoard?this.retarget.rig.jointsById.get('hips')!.node.getWorldPosition(new THREE.Vector3()):null;
-    if (loopEntry) {this.fromPose = this.fromPreviousPose = null; this.fade = 1;}
+    if (loopEntry || startStanding) {this.fromPose = this.fromPreviousPose = null; this.fade = 1;}
     this.blendTransition(dt);
     // Body anticipation blends into the hop; the released board follows its
     // source path continuously instead of blending back through a carried pose.

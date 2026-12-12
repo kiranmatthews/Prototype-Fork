@@ -17930,3 +17930,9 @@ About 28 minutes from brief to verified register. Documentation and checks only.
 The [audio register](AUDIO_PRODUCTION.md) covers 171 files, 192 embedded park slices, 201 requests, three channel overrides and 14 material bays. The shortlist has 109 distinct free-source candidates. The review pack stays outside Pages. Listening judgements and rights evidence are recorded separately.
 
 The production build, release-size check, Sound Check coverage against the release, and Python register check including all review file hashes passed. All 167 public audio files matched the build byte for byte. Known placeholders and unresolved permissions remain production blockers.
+
+## 2026-12-12 — One-foot idle at park starts
+
+The one-foot start was playable locally about six minutes after the request. Parks that start on the board now reveal the skater with one shoe planted and the nose up. The game loads the footwork alongside the main animation and finds the floor before revealing the skater. He can pivot in place or push off on the first input. Braking and stepping off during play keep their existing animations.
+
+At native resolution in Chromium, Shopify Beach and Kona held the same floor height through the reveal, pivoted at zero speed and pushed off immediately with no console errors. The motion checks cover the planted shoe and raised board at spawn and restart. New replays record the first-input behaviour. The earlier Shopify Beach replay preserved movement across all 12,685 frames. The motion, board rules, Shopify Beach, production build and release-size checks passed.

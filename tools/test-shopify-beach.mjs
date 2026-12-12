@@ -71,8 +71,33 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     const put = (x, y, z) => { p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = 0; p.speed = 0; p.walkVelocity.set(0, 0, 0);
       p.state = 'air'; p.grounded = false; p.groundHit = null; };
 
+    // A held direction on the very first tick now pivots on the planted
+    // foot. Older recordings rolled before the first floor contact.
+    const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+    const recording = new Recorder(), playback = new Replayer();
+    recording.start(entry.id);
+    recording.record(makeInput({ moveX: 1 }), p.camDir);
+    const start = recording.export();
+    assert.equal(start.parkStartPolicy, 1);
+    assert.ok(isReplayFile(start) && !isReplayFile({ ...start, parkStartPolicy: 2 }));
+    for (const legacy of [true, false]) {
+      const file = { ...start };
+      if (legacy) delete file.parkStartPolicy;
+      playback.begin(file);
+      const facing = p.axisF.clone();
+      assert.ok(playback.feed(input, p.camDir));
+      p.step(dt, input, level);
+      if (legacy) assert.ok(p.speed > .15, 'old take lost its first rolling step');
+      else assert.ok(p.speed === 0 && p.axisF.distanceTo(facing) > .01, 'the first input should turn in place');
+      playback.end();
+      p.respawn(level, true, true);
+    }
+
     // ---- The start: stood on the board, one foot down, on the receipt, looking out over the park.
-    step(30);
+    assert.ok(p.parkBoardStanding, 'the park reveal starts with a foot down');
+    step(1);
+    assert.ok(p.parkBoardStanding && p.groundHit?.name === 'reciept', 'still standing on the first input frame');
+    step(29);
     assert.ok(p.grounded && p.state === 'ride', 'he stands at the start');
     assert.equal(p.groundHit?.name, 'reciept', 'on the receipt');
     assert.ok(Math.abs(p.pos.x - SHOPIFY_BEACH_SPAWN[0]) < .05 && Math.abs(p.pos.z - SHOPIFY_BEACH_SPAWN[2]) < .05 &&
@@ -159,8 +184,6 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
 
     // On foot at the boardwalk, the input layer has already normalised the
     // two held directions to .71 each. Compare actual horizontal travel.
-    const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
-    const recording = new Recorder(), playback = new Replayer();
     const walk = (x, y, z, yaw) => {
       p.camDir.set(Math.sin(yaw), 0, Math.cos(yaw));
       p.resetRacePosition(level, new THREE.Vector3(x, y, z), p.camDir.clone(), true);

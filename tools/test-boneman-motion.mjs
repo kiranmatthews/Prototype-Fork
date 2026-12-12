@@ -124,6 +124,39 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
     assert.ok(metrics.degrees<1.7 && metrics.elbowStep<.011,'standing joints snapped');
     assert.ok(metrics.drift<.002 && metrics.boardAcceleration<.003,'planted shoe or board jumped at wrap');
     assert.ok(metrics.mountKnee<30 && metrics.brakeArm<25,'mount or stop changed the bend plane abruptly');
+
+    // The loading screen samples the final pose before movement has run.
+    // Check the drawn shoe and board too, since the controller was already
+    // reporting a stand while the rider was still playing Brake Frontside.
+    level.skatepark=true;
+    p.onRespawn=()=>park.reset();
+    const shoe=node('ankleRight').getObjectByName('socket-foot-right');
+    const checkStand=()=>{
+      assert.ok(p.parkBoardStanding && m.phase==='ride');
+      assert.equal(park.lastStopClip,'Stand Idle');
+      assert.equal(park.lastStopWeight,1);
+      assert.ok(board.getWorldDirection(new THREE.Vector3()).y>.25,'the nose is still down');
+      assert.ok(Math.abs(at(shoe).y-p.pos.y)<.04,'the back shoe is still on the board');
+    };
+    for(const dt of [0,CONST.fixedStep]){
+      p.respawn(level,true);
+      p.prepareStartPresentation(level,dt);
+      assert.ok(p.groundHit && Math.abs(p.pos.y)<.001,'the reveal should already be at floor height');
+      checkStand();
+      if(dt===0){
+        for(let i=0;i<75;i++){tick();checkStand();}
+      }
+      tick({moveY:1});
+      assert.ok(p.speed>0 && park.lastStopClip==='Jump on Board','first input should push from the stand');
+    }
+    p.respawn(level,true);
+    tick();
+    checkStand();
+    tick({moveX:1});
+    assert.ok(p.speed===0 && park.lastStopClip==='Stand Pivot','turn on the tail from rest');
+    p.respawn(level,true);
+    tick({moveY:1});
+    assert.ok(p.speed>0 && park.lastStopClip==='Jump on Board','push immediately on a restart without a reveal');
   }finally{
     presentation.dispose();runtime.dispose();ink.dispose();
   }
