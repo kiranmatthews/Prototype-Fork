@@ -1,0 +1,205 @@
+request,output,state,options,next_action
+asphalt.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+asphalt.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+asphalt.palm0,,Missing,,Record alternating palm plants.
+asphalt.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+asphalt.roll,skateLoop,Shared,ROAD,Obtain steady wheel coast on asphalt. Wallride overrides this route.
+asphalt.run0,footstep1,Shared,TAR1 TAR2 TAR3,Obtain three distinct run contacts for asphalt. Check for actual gait and plant.
+asphalt.run1,footstep2,Shared,TAR1 TAR2 TAR3,Obtain three distinct run contacts for asphalt. Check for actual gait and plant.
+asphalt.run2,footstep3,Shared,TAR1 TAR2 TAR3,Obtain three distinct run contacts for asphalt. Check for actual gait and plant.
+asphalt.scrape,grindLoop,Shared,,Separate tail braking and grind on asphalt. Body drag and mud rev are muted by channel.
+asphalt.walk0,footstep1,Shared,TAR1 TAR2 TAR3,Obtain three distinct walk contacts for asphalt. Check for actual gait and plant.
+asphalt.walk1,footstep2,Shared,TAR1 TAR2 TAR3,Obtain three distinct walk contacts for asphalt. Check for actual gait and plant.
+asphalt.walk2,footstep3,Shared,TAR1 TAR2 TAR3,Obtain three distinct walk contacts for asphalt. Check for actual gait and plant.
+boardCatch,,Missing,CATCH1 CATCH2,"Try an isolated in-air deck catch, separate from touchdown."
+bodySlam,crunch,Shared,THUD,"Need a full, heavy landing distinct from the light plant."
+chainCatch,ledgeGrab,Shared,LINK1 LINK2 LINK3,Capture metal tension plus hand impact.
+chainGrip,,Missing,LINK1 LINK2 LINK3,Try a short link rattle and real hand grab.
+checkpoint,,Intentionally silent,,Leave quiet. Level already plays lifeGet on activation.
+cloud.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+cloud.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+cloud.palm0,,Missing,,Record alternating palm plants.
+cloud.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+cloud.roll,skateLoop,Shared,,Obtain steady wheel coast on cloud. Wallride overrides this route.
+cloud.run0,footstep1,Shared,,Obtain three distinct run contacts for cloud. Check for actual gait and plant.
+cloud.run1,footstep2,Shared,,Obtain three distinct run contacts for cloud. Check for actual gait and plant.
+cloud.run2,footstep3,Shared,,Obtain three distinct run contacts for cloud. Check for actual gait and plant.
+cloud.scrape,grindLoop,Shared,,Separate tail braking and grind on cloud. Body drag and mud rev are muted by channel.
+cloud.walk0,footstep1,Shared,,Obtain three distinct walk contacts for cloud. Check for actual gait and plant.
+cloud.walk1,footstep2,Shared,,Obtain three distinct walk contacts for cloud. Check for actual gait and plant.
+cloud.walk2,footstep3,Shared,,Obtain three distinct walk contacts for cloud. Check for actual gait and plant.
+concrete.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+concrete.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+concrete.palm0,,Missing,,Record alternating palm plants.
+concrete.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+concrete.roll,skateLoop,Shared,SMOOTH,Obtain steady wheel coast on concrete. Wallride overrides this route.
+concrete.run0,footstep1,Shared,CON1 CON2 CON3,Obtain three distinct run contacts for concrete. Check for actual gait and plant.
+concrete.run1,footstep2,Shared,CON1 CON2 CON3,Obtain three distinct run contacts for concrete. Check for actual gait and plant.
+concrete.run2,footstep3,Shared,CON1 CON2 CON3,Obtain three distinct run contacts for concrete. Check for actual gait and plant.
+concrete.scrape,grindLoop,Shared,COPING1 COPING2,Separate tail braking and grind on concrete. Body drag and mud rev are muted by channel.
+concrete.walk0,footstep1,Shared,CON1 CON2 CON3,Obtain three distinct walk contacts for concrete. Check for actual gait and plant.
+concrete.walk1,footstep2,Shared,CON1 CON2 CON3,Obtain three distinct walk contacts for concrete. Check for actual gait and plant.
+concrete.walk2,footstep3,Shared,CON1 CON2 CON3,Obtain three distinct walk contacts for concrete. Check for actual gait and plant.
+dash,,Missing,SWISH1 SWISH2 SWISH3,Test air onset against existing boost transition. Avoid a second impact.
+dirt.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+dirt.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+dirt.palm0,,Missing,,Record alternating palm plants.
+dirt.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+dirt.roll,skateLoop,Shared,,Obtain steady wheel coast on dirt. Wallride overrides this route.
+dirt.run0,footstep1,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct run contacts for dirt. Check for actual gait and plant.
+dirt.run1,footstep2,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct run contacts for dirt. Check for actual gait and plant.
+dirt.run2,footstep3,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct run contacts for dirt. Check for actual gait and plant.
+dirt.scrape,grindLoop,Shared,,Separate tail braking and grind on dirt. Body drag and mud rev are muted by channel.
+dirt.walk0,footstep1,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct walk contacts for dirt. Check for actual gait and plant.
+dirt.walk1,footstep2,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct walk contacts for dirt. Check for actual gait and plant.
+dirt.walk2,footstep3,Shared,SOIL1 SOIL2 SOIL3,Obtain three distinct walk contacts for dirt. Check for actual gait and plant.
+dismount,,Missing,DECK1 DECK2 DECK3 DECK4 DECK5 DECK6,Record a foot leaving the deck and a separate shoe plant.
+flip,,Missing,FLICK1 FLICK2,Check visual flick timing. Record six distinct griptape sweeps.
+gate,lifeGet,Shared,LIFE,Decide whether to share the replacement reward.
+getUp,,Missing,GRIP1 GRIP2,"Perform clothing shift, support hand and short effort."
+grass.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+grass.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+grass.palm0,,Missing,,Record alternating palm plants.
+grass.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+grass.roll,skateLoop,Shared,,Obtain steady wheel coast on grass. Wallride overrides this route.
+grass.run0,footstep1,Shared,TURF1 TURF2 TURF3,Obtain three distinct run contacts for grass. Check for actual gait and plant.
+grass.run1,footstep2,Shared,TURF1 TURF2 TURF3,Obtain three distinct run contacts for grass. Check for actual gait and plant.
+grass.run2,footstep3,Shared,TURF1 TURF2 TURF3,Obtain three distinct run contacts for grass. Check for actual gait and plant.
+grass.scrape,grindLoop,Shared,,Separate tail braking and grind on grass. Body drag and mud rev are muted by channel.
+grass.walk0,footstep1,Shared,TURF1 TURF2 TURF3,Obtain three distinct walk contacts for grass. Check for actual gait and plant.
+grass.walk1,footstep2,Shared,TURF1 TURF2 TURF3,Obtain three distinct walk contacts for grass. Check for actual gait and plant.
+grass.walk2,footstep3,Shared,TURF1 TURF2 TURF3,Obtain three distinct walk contacts for grass. Check for actual gait and plant.
+grunt1,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+grunt2,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+grunt3,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+ice.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+ice.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+ice.palm0,,Missing,,Record alternating palm plants.
+ice.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+ice.roll,skateLoop,Shared,,Obtain steady wheel coast on ice. Wallride overrides this route.
+ice.run0,footstep1,Shared,ICE1 ICE2 ICE3,Obtain three distinct run contacts for ice. Check for actual gait and plant.
+ice.run1,footstep2,Shared,ICE1 ICE2 ICE3,Obtain three distinct run contacts for ice. Check for actual gait and plant.
+ice.run2,footstep3,Shared,ICE1 ICE2 ICE3,Obtain three distinct run contacts for ice. Check for actual gait and plant.
+ice.scrape,grindLoop,Shared,,Separate tail braking and grind on ice. Body drag and mud rev are muted by channel.
+ice.walk0,footstep1,Shared,ICE1 ICE2 ICE3,Obtain three distinct walk contacts for ice. Check for actual gait and plant.
+ice.walk1,footstep2,Shared,ICE1 ICE2 ICE3,Obtain three distinct walk contacts for ice. Check for actual gait and plant.
+ice.walk2,footstep3,Shared,ICE1 ICE2 ICE3,Obtain three distinct walk contacts for ice. Check for actual gait and plant.
+manual,skateTransition,Shared,,Record balancing truck creak and rear wheel contact.
+metal.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+metal.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+metal.palm0,,Missing,,Record alternating palm plants.
+metal.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+metal.roll,skateLoop,Shared,GUTTER,Obtain steady wheel coast on metal. Wallride overrides this route.
+metal.run0,footstep1,Shared,STL1 STL2 STL3,Obtain three distinct run contacts for metal. Check for actual gait and plant.
+metal.run1,footstep2,Shared,STL1 STL2 STL3,Obtain three distinct run contacts for metal. Check for actual gait and plant.
+metal.run2,footstep3,Shared,STL1 STL2 STL3,Obtain three distinct run contacts for metal. Check for actual gait and plant.
+metal.scrape,grindLoop,Shared,TRUCK1 TRUCK2,Separate tail braking and grind on metal. Body drag and mud rev are muted by channel.
+metal.walk0,footstep1,Shared,STL1 STL2 STL3,Obtain three distinct walk contacts for metal. Check for actual gait and plant.
+metal.walk1,footstep2,Shared,STL1 STL2 STL3,Obtain three distinct walk contacts for metal. Check for actual gait and plant.
+metal.walk2,footstep3,Shared,STL1 STL2 STL3,Obtain three distinct walk contacts for metal. Check for actual gait and plant.
+mud.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+mud.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+mud.palm0,,Missing,,Record alternating palm plants.
+mud.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+mud.roll,skateLoop,Shared,,Obtain steady wheel coast on mud. Wallride overrides this route.
+mud.run0,footstep1,Shared,MUD1 MUD2 MUD3,Obtain three distinct run contacts for mud. Check for actual gait and plant.
+mud.run1,footstep2,Shared,MUD1 MUD2 MUD3,Obtain three distinct run contacts for mud. Check for actual gait and plant.
+mud.run2,footstep3,Shared,MUD1 MUD2 MUD3,Obtain three distinct run contacts for mud. Check for actual gait and plant.
+mud.scrape,grindLoop,Shared,,Separate tail braking and grind on mud. Body drag and mud rev are muted by channel.
+mud.walk0,footstep1,Shared,MUD1 MUD2 MUD3,Obtain three distinct walk contacts for mud. Check for actual gait and plant.
+mud.walk1,footstep2,Shared,MUD1 MUD2 MUD3,Obtain three distinct walk contacts for mud. Check for actual gait and plant.
+mud.walk2,footstep3,Shared,MUD1 MUD2 MUD3,Obtain three distinct walk contacts for mud. Check for actual gait and plant.
+pad,skateTransition,Shared,,Design a distinct acceleration cue.
+portal,woosh2,Shared,SWISH1 SWISH2 SWISH3,Design an original portal entry.
+revert,skateTransition,Shared,BRAKE1 BRAKE2,Record pivot under load.
+rollRecovery,footstep2,Shared,GRIP1 GRIP2,Record a roll through clothes and a push off.
+ropeCatch,ledgeGrab,Shared,GRIP1 GRIP2,Capture rope snap under body weight.
+ropeGrip,,Missing,,"Record rope fibres, tension and hand shift."
+ropeSlide,grindLoop,Shared,,Record a taut fibre slide separately.
+rubber.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+rubber.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+rubber.palm0,,Missing,,Record alternating palm plants.
+rubber.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+rubber.roll,skateLoop,Shared,,Obtain steady wheel coast on rubber. Wallride overrides this route.
+rubber.run0,footstep1,Shared,,Obtain three distinct run contacts for rubber. Check for actual gait and plant.
+rubber.run1,footstep2,Shared,,Obtain three distinct run contacts for rubber. Check for actual gait and plant.
+rubber.run2,footstep3,Shared,,Obtain three distinct run contacts for rubber. Check for actual gait and plant.
+rubber.scrape,grindLoop,Shared,,Separate tail braking and grind on rubber. Body drag and mud rev are muted by channel.
+rubber.walk0,footstep1,Shared,,Obtain three distinct walk contacts for rubber. Check for actual gait and plant.
+rubber.walk1,footstep2,Shared,,Obtain three distinct walk contacts for rubber. Check for actual gait and plant.
+rubber.walk2,footstep3,Shared,,Obtain three distinct walk contacts for rubber. Check for actual gait and plant.
+sand.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+sand.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+sand.palm0,,Missing,,Record alternating palm plants.
+sand.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+sand.roll,skateLoop,Shared,,Obtain steady wheel coast on sand. Wallride overrides this route.
+sand.run0,footstep1,Shared,SAND1 SAND2 SAND3,Obtain three distinct run contacts for sand. Check for actual gait and plant.
+sand.run1,footstep2,Shared,SAND1 SAND2 SAND3,Obtain three distinct run contacts for sand. Check for actual gait and plant.
+sand.run2,footstep3,Shared,SAND1 SAND2 SAND3,Obtain three distinct run contacts for sand. Check for actual gait and plant.
+sand.scrape,grindLoop,Shared,,Separate tail braking and grind on sand. Body drag and mud rev are muted by channel.
+sand.walk0,footstep1,Shared,SAND1 SAND2 SAND3,Obtain three distinct walk contacts for sand. Check for actual gait and plant.
+sand.walk1,footstep2,Shared,SAND1 SAND2 SAND3,Obtain three distinct walk contacts for sand. Check for actual gait and plant.
+sand.walk2,footstep3,Shared,SAND1 SAND2 SAND3,Obtain three distinct walk contacts for sand. Check for actual gait and plant.
+snow.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+snow.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+snow.palm0,,Missing,,Record alternating palm plants.
+snow.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+snow.roll,skateLoop,Shared,,Obtain steady wheel coast on snow. Wallride overrides this route.
+snow.run0,footstep1,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct run contacts for snow. Check for actual gait and plant.
+snow.run1,footstep2,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct run contacts for snow. Check for actual gait and plant.
+snow.run2,footstep3,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct run contacts for snow. Check for actual gait and plant.
+snow.scrape,grindLoop,Shared,,Separate tail braking and grind on snow. Body drag and mud rev are muted by channel.
+snow.walk0,footstep1,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct walk contacts for snow. Check for actual gait and plant.
+snow.walk1,footstep2,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct walk contacts for snow. Check for actual gait and plant.
+snow.walk2,footstep3,Shared,SNOW1 SNOW2 SNOW3,Obtain three distinct walk contacts for snow. Check for actual gait and plant.
+splash,,Missing,WET1 WET2 WET3,Record a full body entry. Water death already has waterPlop.
+stone.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+stone.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+stone.palm0,,Missing,,Record alternating palm plants.
+stone.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+stone.roll,skateLoop,Shared,PAVE,Obtain steady wheel coast on stone. Wallride overrides this route.
+stone.run0,footstep1,Shared,ROCK,Obtain three distinct run contacts for stone. Check for actual gait and plant.
+stone.run1,footstep2,Shared,ROCK,Obtain three distinct run contacts for stone. Check for actual gait and plant.
+stone.run2,footstep3,Shared,ROCK,Obtain three distinct run contacts for stone. Check for actual gait and plant.
+stone.scrape,grindLoop,Shared,,Separate tail braking and grind on stone. Body drag and mud rev are muted by channel.
+stone.walk0,footstep1,Shared,ROCK,Obtain three distinct walk contacts for stone. Check for actual gait and plant.
+stone.walk1,footstep2,Shared,ROCK,Obtain three distinct walk contacts for stone. Check for actual gait and plant.
+stone.walk2,footstep3,Shared,ROCK,Obtain three distinct walk contacts for stone. Check for actual gait and plant.
+stroke1,,Missing,,Record left pull and exit.
+stroke2,,Missing,,Record a different right pull and exit.
+swimExit,,Missing,WET1 WET2 WET3,Record a dripping lift and pool-edge plant.
+swimWake,,Missing,,Record a sustained surface wake and a tail.
+trampoline,crateBounce,Shared,BOING1 BOING2,"Record elastic tension, spring and rebound."
+truckGrind,grindLoop,Shared,TRUCK1 TRUCK2,Obtain a sustained steel grind.
+wallKick,footstep1,Shared,,Record an angled kick against a wall.
+water.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+water.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+water.palm0,,Missing,,Record alternating palm plants.
+water.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+water.roll,skateLoop,Shared,,Obtain steady wheel coast on water. Wallride overrides this route.
+water.run0,footstep1,Shared,WADE,Obtain three distinct run contacts for water. Check for actual gait and plant.
+water.run1,footstep2,Shared,WADE,Obtain three distinct run contacts for water. Check for actual gait and plant.
+water.run2,footstep3,Shared,WADE,Obtain three distinct run contacts for water. Check for actual gait and plant.
+water.scrape,grindLoop,Shared,,Separate tail braking and grind on water. Body drag and mud rev are muted by channel.
+water.walk0,footstep1,Shared,WADE,Obtain three distinct walk contacts for water. Check for actual gait and plant.
+water.walk1,footstep2,Shared,WADE,Obtain three distinct walk contacts for water. Check for actual gait and plant.
+water.walk2,footstep3,Shared,WADE,Obtain three distinct walk contacts for water. Check for actual gait and plant.
+windRush,,Missing,WIND,Record steady clean air with no surf or trees.
+wood.fall,,Missing,,Capture heavy landing weight. Avoid a second shoe transient.
+wood.impact,,Missing,,Capture light landing weight. Avoid a second shoe transient.
+wood.palm0,,Missing,,Record alternating palm plants.
+wood.palm1,,Missing,,Record a second palm. Separate the loose-board contact sharing this route before assigning hand audio.
+wood.roll,skateLoop,Shared,PLANK,Obtain steady wheel coast on wood. Wallride overrides this route.
+wood.run0,footstep1,Shared,TIM1 TIM2 TIM3,Obtain three distinct run contacts for wood. Check for actual gait and plant.
+wood.run1,footstep2,Shared,TIM1 TIM2 TIM3,Obtain three distinct run contacts for wood. Check for actual gait and plant.
+wood.run2,footstep3,Shared,TIM1 TIM2 TIM3,Obtain three distinct run contacts for wood. Check for actual gait and plant.
+wood.scrape,grindLoop,Shared,,Separate tail braking and grind on wood. Body drag and mud rev are muted by channel.
+wood.walk0,footstep1,Shared,TIM1 TIM2 TIM3,Obtain three distinct walk contacts for wood. Check for actual gait and plant.
+wood.walk1,footstep2,Shared,TIM1 TIM2 TIM3,Obtain three distinct walk contacts for wood. Check for actual gait and plant.
+wood.walk2,footstep3,Shared,TIM1 TIM2 TIM3,Obtain three distinct walk contacts for wood. Check for actual gait and plant.
+yelp1,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+yelp2,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+yelp3,takeDamage,Shared,,Record three distinct efforts and three hurt reactions with the same performer.
+channel/wallride,wallrideLoop,Override,,Overrides material.roll. Record a vertical contact pass.
+channel/body-drag,,Missing,,Cloth and body on the matching floor. Separate from the tail scrape.
+channel/mud-rev,,Missing,,Sticky wheel churn and release. Separate from running steps.

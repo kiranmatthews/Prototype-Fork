@@ -17916,3 +17916,11 @@ The three fixes were playable locally about 16 minutes after the follow-up. The 
 In Chromium at native 1280 × 720, the walker travelled 2.40 m along the bowl, stayed level on the lower plaza, idled for all 108 frames in the corner and ran back out. No console errors. The Shopify Beach, park collision, world solids, moving platform and precision jump checks passed. All 12,685 frames of the older input recording reproduced the same movement and animation trace as before. New recordings opt into the fixes. The release fits the Pages budget.
 
 Two other checks failed identically on the unchanged base at `ba53a191`. The vert run-up test expected a settled hang on a square block. The historical locomotion test needed a temporary document stub to run and then reported the same test-course trajectory hash mismatch on both versions.
+
+## 2026-12-12 — Audio rights and replacement review
+
+About 28 minutes from brief to verified register. Documentation and checks only. The playable build and all recordings are unchanged.
+
+The [audio register](AUDIO_PRODUCTION.md) covers 171 files, 192 embedded park slices, 201 requests, three channel overrides and 14 material bays. The shortlist has 109 distinct free-source candidates. The review pack stays outside Pages. Listening judgements and rights evidence are recorded separately.
+
+The production build, release-size check, Sound Check coverage against the release, and Python register check including all review file hashes passed. All 167 public audio files matched the build byte for byte. Known placeholders and unresolved permissions remain production blockers.

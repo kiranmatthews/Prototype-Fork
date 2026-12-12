@@ -1,6 +1,6 @@
 # Sound Check listening guide
 
-[Play Sound Check](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sound-check) · [Station, component, file and trigger index](PLAYER_SOUND_MAP.md) · [Surface catalogue](SOUND_SURFACES.md) · [Foot contact timing](FOOTSTEP_AUDIO.md) · [Original file hashes](../tools/player-foley/originals.json)
+[Play Sound Check](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=sound-check) · [Station, component, file and trigger index](PLAYER_SOUND_MAP.md) · [Surface catalogue](SOUND_SURFACES.md) · [Foot contact timing](FOOTSTEP_AUDIO.md) · [Original file hashes](../tools/player-foley/originals.json) · [Production rights, missing cues and replacement candidates](AUDIO_PRODUCTION.md)
 
 ## Start a take
 
