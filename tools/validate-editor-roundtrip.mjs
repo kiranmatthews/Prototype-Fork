@@ -103,6 +103,7 @@ function installHeadlessDom() {
   };
 
   globalThis.document = {
+    documentElement: { hasAttribute: () => false },
     fonts: null,
     createElement(tag) {
       return tag === "canvas"

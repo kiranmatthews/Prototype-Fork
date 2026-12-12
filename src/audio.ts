@@ -1,27 +1,22 @@
 import { TRASHCAN_FILES, TRASHCAN_SOUNDS } from './trashcanSounds';
-// The offline renderer packs related mono takes into lossless banks. A cue owns
-// a source-time slice, shared by every pitch, emitter and loop instance.
-import bankIndex from './playerFoley.json';
-interface Cue { bank: string; start: number; duration: number; loop: boolean }
-const cues = new Map<string,Cue>();
-const banks: Record<string,string> = {};
-for (const [bank, entries] of Object.entries(bankIndex)) {
-  const key = 'player/' + bank;
-  banks[key] = key + '.flac';
-  for (const [name,[start,duration,loop]] of Object.entries(entries))
-    cues.set(name,{bank:key,start,duration,loop:!!loop});
-}
+import { attackOffset, cues, resolveSound } from './soundRoutes';
 
-const FILES: Record<string, string> = {
-  ...banks,
+export type SoundEvent = { request: string; sound: string | null; channel: string; at: number; status: 'play' | 'loop' | 'planned' | 'unavailable' };
+
+export const FILES: Record<string, string> = {
   ...TRASHCAN_FILES,
   bridgeStepLeft:'rope-bridge/step-left.wav',bridgeStepRight:'rope-bridge/step-right.wav',bridgeLand:'rope-bridge/land.wav',
   kartLanding:'karts/landing-crunch-v1.wav',kartEngine:'karts/engine-rattle-v2.wav', kartSkid:'karts/skid.m4a', kartCrash:'karts/crash.wav',
   kartExplosion:'karts/explosion.m4a', kartFire:'karts/fire-crackle-v2.wav',
   kartThrusterStart:'karts/thruster-start.wav', kartThrusterLoop:'karts/thruster-loop.wav', kartThrusterEnd:'karts/thruster-end.wav',
+  ollie: 'ollie.wav',
+  railLand: 'rail-land.wav',
   grindLoop: 'grinding-loop.wav',
   skateLoop: 'skating-loop.wav',
   wallrideLoop: 'skating-loop-5.wav',
+  skateHalt: 'skate-halt.wav',
+  skateTransition: 'skate-transition.wav',
+  crunch: 'crunch.wav',
   boulderCameraRush: 'boulder-camera/rolling-rush.wav',
   boulderCameraHit1: 'boulder-camera/camera-hit-1.wav',
   boulderCameraHit2: 'boulder-camera/camera-hit-2.wav',
@@ -29,7 +24,29 @@ const FILES: Record<string, string> = {
   footstep1: 'foot-step.wav',
   footstep2: 'foot-step-2.wav',
   footstep3: 'foot-step-3.wav',
+  spin1: 'spin-1.wav',
+  spin2: 'spin-3.wav',
+  spin3: 'spin-4.wav',
+  // Generated placeholders: tools/make-slide-sounds.py
+  slide: 'slide.wav',
+  slideJump: 'slide-jump.wav',
+  woosh: 'woosh.wav',
+  woosh2: 'woosh-2.wav',
+  woosh3: 'woosh-3.wav',
+  ledgeGrab: 'ledge-grab.wav',
+  crateBreak1: 'crate-break-1.wav',
+  crateBreak2: 'crate-break-2.wav',
+  crateBounce: 'crate-bounce.wav',
+  bouncyBounce: 'bouncy-box-bounce.wav',
+  wumpa1: 'wumpa-get.wav',
+  wumpa2: 'wumpa-get-2.wav',
+  wumpa3: 'fruit-get.wav',
+  maskGet: 'mask-get.wav',
+  crystalGet: 'crystal-collect.mp3', // Crash crystal pickup jingle
+  maskLoss: 'mask-loss.wav',
+  lifeGet: 'life-get.wav',
   takeDamage: 'take-damage.wav',
+  death: 'death.wav',
   tntCount: 'tnt-count.wav',
   tntCount2: 'tnt-count-2.wav',
   tntBoom: 'explosion.mp3', // the real nitro/TNT detonation
@@ -64,7 +81,17 @@ const FILES: Record<string, string> = {
   enemyGoblinMutter: 'enemies/goblin-mutter.wav',
   enemyOrganicDown: 'enemies/organic-down.wav',
   enemyMachineDown: 'enemies/machine-down.wav',
+  fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it
   uberMusic: 'uber-music.mp3', // triple-mask invincibility theme
+  specialTrick: 'special-trick.mp3', // supplied SPECIAL-trick sting
+  // Shopify skate's own one-shots for the board (its sfx/oneshots sprite, cut a slice to a file):
+  // placeholders until the board's sounds are remade. A foot pushing off, the deck set down on
+  // its tail or its wheels, and a shoe scuffing the griptape round as the board pivots.
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap(i => [
+    [`boardPush${i}`, `shopify/push-${i}.m4a`],
+    [`boardDown${i}`, `shopify/board-down-${i}.m4a`],
+    [`boardScuff${i}`, `shopify/flick-${i}.m4a`],
+  ])),
 };
 
 /** Avoid consecutive repeats when choosing a board take. */
@@ -110,6 +137,14 @@ function requestAmbientSession(): void {
 }
 
 class SfxEngine {
+  // The lab subscribes only while open. Report actual starts and deliberate
+  // gaps separately, and never let a diagnostic interrupt playback.
+  onSound?: (event: SoundEvent) => void;
+  private report(request: string, sound: string | null, channel: string, status: SoundEvent['status']): void {
+    try { this.onSound?.({ request, sound, channel, status, at: this.ctx?.currentTime ?? 0 }); }
+    catch { /* Diagnostics cannot interrupt playback. */ }
+  }
+  private readonly observedLoops = new Map<string, string>();
   volume = 0.5; // master
   jumpAudioSource = 'Project sounds';
   readonly jumpAudioPlays = { jump: 0, doubleJump: 0 };
@@ -218,7 +253,7 @@ class SfxEngine {
         // declare the polite session BEFORE the context exists, so its very
         // first activation is already "mix with others"
         requestAmbientSession();
-        this.ctx = new AudioContext();
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
         this.master = this.ctx.createGain();
         this.master.gain.value = this.volume;
         this.sfxBus = this.ctx.createGain();
@@ -234,7 +269,7 @@ class SfxEngine {
       this.loading = true;
       const controller=this.loadController=new AbortController();
       const context=this.ctx;
-      // The packed single-file build injects data URIs; the site fetches individual banks.
+      // The packed single-file build injects data URIs; the site fetches the original files.
       const embedded = (window as unknown as Record<string, unknown>).__SFX_DATA as
         | Record<string, string>
         | undefined;
@@ -273,13 +308,20 @@ class SfxEngine {
   play(name: string, vol = 1, rate = 1, pitchVariance = 0.04): (()=>void)|undefined {
     try {
       const ctx = this.ctx;
+      const request = name;
+      const target = resolveSound(request);
+      if (target === null) { this.report(request, null, this.emitterChannel, 'planned'); return; }
+      name = target;
       const cue = cues.get(name);
       const buf = this.buffers.get(cue?.bank ?? name);
       const music=this.isMusic(name),bus=music?this.musicBus:this.sfxBus;
       if(!music)vol*=this.emitterGain;
-      if (!ctx || !bus || !buf || vol<=.001) return;
-      if (cue && (ctx.state !== 'running' || cue.loop)) return;
-      const vocal = cue?.bank === 'player/reactions';
+      if (!ctx || !bus || !buf || ctx.state !== 'running') {
+        this.report(request, name, this.emitterChannel, 'unavailable');
+        return;
+      }
+      if (vol <= .001 || cue?.loop) return;
+      const vocal = name === 'takeDamage' || name === 'death' || /^((grunt|yelp)[1-3])$/.test(request);
       if (vocal && name !== 'death' && ctx.currentTime - this.reactionTime < .36) return;
       // debounce: a blast breaking 6 crates shouldn't stack 6 full-gain hits
       const now = ctx.currentTime;
@@ -292,7 +334,7 @@ class SfxEngine {
       if (vocal) {
         this.reaction?.();
         this.reactionTime = now;
-      } else if (cue && this.attacks.size >= 16) {
+      } else if (!music && this.attacks.size >= 16) {
         this.attacks.values().next().value?.();
       }
       const src = ctx.createBufferSource();
@@ -317,18 +359,19 @@ class SfxEngine {
         release();
       };
       src.onended = release;
-      if (cue) {
-        src.start(0, cue.start, cue.duration);
-        if (vocal) this.reaction = cancel;
-        else this.attacks.add(cancel);
-      } else src.start();
+      if (cue) src.start(0, cue.start, cue.duration);
+      else if (attackOffset[name]) src.start(0, attackOffset[name]);
+      else src.start();
+      if (vocal) this.reaction = cancel;
+      else if (!music) this.attacks.add(cancel);
+      this.report(request, name, this.emitterChannel, 'play');
       return cancel;
     } catch {
       /* ignore */
     }
   }
 
-  /** Jump and double jump each own an independent take. */
+  /** Ordinary launches use the original pitched second shoe recording. */
   playJump(second = false): void {
     const key = second ? 'doubleJump' : 'jump';
     const choices = this.jumpReferences?.[key];
@@ -339,7 +382,7 @@ class SfxEngine {
       this.previousJumpReference.set(key, index);
       stop = this.play(choices[index], second ? .6 : .55, 1, 0);
     } else {
-      stop = this.play(key, second ? .52 : .46, 1, .035);
+      stop = this.play('footstep2', second ? .6 : .55, second ? 1.8 : 1.5);
     }
     if (stop) this.jumpAudioPlays[key]++;
   }
@@ -410,6 +453,7 @@ class SfxEngine {
       spray.buffer=buffer;filter.type='lowpass';filter.frequency.value=1700;wet.gain.value=.17*scale;
       spray.connect(filter);filter.connect(wet);wet.connect(this.sfxBus);
       spray.onended=()=>{spray.disconnect();filter.disconnect();wet.disconnect();};spray.start(now);
+      this.report('waterPlop','waterPlop',this.emitterChannel,'play');
     }catch{/* Audio availability never owns the water contact. */}
   }
 
@@ -425,6 +469,7 @@ class SfxEngine {
       tone.connect(gain); gain.connect(this.sfxBus);
       tone.onended = () => { tone.disconnect(); gain.disconnect(); };
       tone.start(now); tone.stop(now + 0.15);
+      this.report('countdownBeep','countdownBeep',this.emitterChannel,'play');
     } catch { /* Audio availability never owns the run lifecycle. */ }
   }
 
@@ -433,7 +478,7 @@ class SfxEngine {
   private tails = new Set<LoopChannel>();
   private retire(loop: LoopChannel): void {
     const now = this.ctx?.currentTime ?? 0;
-    if (cues.has(loop.name) && this.tails.size < 6 && loop.gain.gain.setTargetAtTime) {
+    if (this.tails.size < 6 && loop.gain.gain.setTargetAtTime) {
       this.tails.add(loop);
       loop.gain.gain.setTargetAtTime(0, now, .012);
       loop.src.stop(now + .065);
@@ -448,19 +493,40 @@ class SfxEngine {
     try {
       const ctx = this.ctx;
       const existing = this.loops.get(id);
+      if (!active) this.observedLoops.delete(id);
       if (!active && !existing) return;
+      const request = name;
+      const target = resolveSound(request, id);
+      const changed = active && this.onSound && this.observedLoops.get(id) !== request;
+      if (target === null) {
+        if (existing) { this.loops.delete(id); this.retire(existing); }
+        if (changed) {
+          this.observedLoops.set(id, request);
+          this.report(request, null, id, 'planned');
+        }
+        return;
+      }
+      name = target;
       const bus = this.isMusic(name) ? this.musicBus : this.sfxBus;
       const cue = cues.get(name);
       const buf = this.buffers.get(cue?.bank ?? name);
       if (!active || !ctx || !bus || !buf || (cue && (!cue.loop || ctx.state !== 'running'))) {
+        if (changed && !existing && this.observedLoops.get(id) !== '?' + request) {
+          this.observedLoops.set(id, '?' + request);
+          this.report(request, name, id, 'unavailable');
+        }
         if (existing) {
           this.loops.delete(id);
           this.retire(existing);
         }
         return;
       }
+      if (changed) {
+        this.observedLoops.set(id, request);
+        this.report(request, name, id, 'loop');
+      }
       if (existing && existing.name === name) {
-        if (cue && existing.gain.gain.setTargetAtTime) {
+        if (existing.gain.gain.setTargetAtTime) {
           if (Math.abs(existing.volume - vol) > .001) {
             existing.gain.gain.setTargetAtTime(vol, ctx.currentTime, .024);
             existing.volume = vol;
@@ -492,7 +558,7 @@ class SfxEngine {
       gain.connect(bus);
       const loop = { src, gain, name, volume: vol, rate };
       src.onended = () => { this.tails.delete(loop); src.disconnect(); gain.disconnect(); };
-      if (cue && gain.gain.setTargetAtTime) {
+      if (gain.gain.setTargetAtTime) {
         gain.gain.value = 0;
         gain.gain.setTargetAtTime(vol, ctx.currentTime, .013);
       }
@@ -513,6 +579,7 @@ class SfxEngine {
   stopLoops(): void {
     for(const stop of this.managedShots.values())stop();
     this.managedShots.clear();
+    this.observedLoops.clear();
     for (const loop of this.tails) {
       try { loop.src.stop(); loop.src.disconnect(); loop.gain.disconnect(); } catch { /* already ended */ }
     }

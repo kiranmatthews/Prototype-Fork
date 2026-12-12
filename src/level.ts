@@ -140,7 +140,7 @@ import {WorldSolids} from "./worldSolids";
 import {DesertContacts,hasDesertContacts,isDesertRock} from './desertContacts';
 import {MeshSideCollisions} from "./meshSideCollisions";
 import {WorldSurfaceBinding,meshScenerySolid} from "./worldSurfaceBinding";
-import { boardTake, sfx } from "./audio";
+import { sfx } from "./audio";
 import { contactMaterial } from "./playerSound";
 import { TRASHCAN_SOUNDS } from "./trashcanSounds";
 import { rooReady, rooLoaded } from "./roofont"; // crate stencils are set in Roo
@@ -5846,7 +5846,7 @@ export class Level {
     this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root);
     this.discardedBoards.onImpact = (broken, speed, floor) => {
       const volume = Math.min(broken ? .4 : .28, .07 + speed * .012);
-      sfx.play(broken ? 'crateBreak1' : boardTake('boardDown'), volume, broken ? 1.15 : 1.08);
+      sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3);
       if (floor) {
         const material = contactMaterial(floor, this.wetsFeet(floor.x, floor.y, floor.z));
         sfx.play(material + '.palm1', volume * .7, 1.18);
@@ -11868,12 +11868,13 @@ export class Level {
     fruit = 0,
     masks = 0,
     points = 0,
-    impact: 'pop' | 'smash' = 'pop',
+    impact: 'pop' | 'smash' | 'silent' = 'pop',
   ): void {
     const firstHit = !cp.active;
     cp.active = true;
     Object.assign(cp, this.bankCheckpointSnapshot(cp.spawnPos, cratesBroken, fruit, masks, points));
     this.activeCheckpoint = cp;
+    if (impact === 'silent') return; // Lab navigation is not a physical contact.
     if (firstHit && impact === 'smash' && cp.art) {
       this.shatterCrateArt(cp.art, cp.mesh, cp.box);
     } else if (firstHit) {

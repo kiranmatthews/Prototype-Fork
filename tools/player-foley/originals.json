@@ -1,0 +1,477 @@
+{
+  "base": "3ff71526ffbf6b329d9b7b2953589bd8f60041d1",
+  "files": {
+    "boulder-camera/camera-hit-1.wav": {
+      "id": "boulderCameraHit1",
+      "sha256": "7046f5a8cd5da49d1eda03e5132ec98a2898452e0e65715c2ef7f7214e95e8ee"
+    },
+    "boulder-camera/camera-hit-2.wav": {
+      "id": "boulderCameraHit2",
+      "sha256": "bff063eec2d814a58508c8de1357597ba417c4b254b81a891e3835431f9f008d"
+    },
+    "boulder-camera/camera-hit-3.wav": {
+      "id": "boulderCameraHit3",
+      "sha256": "4f19866c1d6fd04d56a4b453ad5cba8cc58a40eb73cc51d6ba150c660d930921"
+    },
+    "boulder-camera/manifest.json": {
+      "id": null,
+      "sha256": "62eaba2df40e34d33713abc03d95853ae79304ee2f291a178cb1c3c012faeed8"
+    },
+    "boulder-camera/rolling-rush.wav": {
+      "id": "boulderCameraRush",
+      "sha256": "aba9fdf112720e773aeed5860986bb02eb8d8af5c188f483a1666181d35799f4"
+    },
+    "bouncy-box-bounce.wav": {
+      "id": "bouncyBounce",
+      "sha256": "fce7a6fad3f8033bef026cc5f228c12a059df38e3a3d2bd666c3758108924210"
+    },
+    "carlisle/CREDITS.md": {
+      "id": null,
+      "sha256": "25b2df8e2759d133315400730af44e7e31f0991d2c9ec643473c714075472ef2"
+    },
+    "carlisle/coastal-wind.wav": {
+      "id": "carlisleWind",
+      "sha256": "e40fab9780218b583f04956945caed7b09bb86e6f74dfcf9fbd11cbe6489d220"
+    },
+    "carlisle/harbour-water.wav": {
+      "id": "carlisleWater",
+      "sha256": "832e69197064eb17a3e3d8b8e7907f52edb0332b8dfa78f3248443f4f2791dd1"
+    },
+    "crate-bounce.wav": {
+      "id": "crateBounce",
+      "sha256": "543d71199e7f6fbfebf06ed9b2af986c9386f780596708ea442493264f60055c"
+    },
+    "crate-break-1.wav": {
+      "id": "crateBreak1",
+      "sha256": "c0dbe5ca43591df551636be90036a5d4cefe3017e32e354f26c9b34e4661d044"
+    },
+    "crate-break-2.wav": {
+      "id": "crateBreak2",
+      "sha256": "0cad34e6e7fd7d38288132fd023b4d23755af598c2c2a344244fdd9ed04e8ff6"
+    },
+    "crunch.wav": {
+      "id": "crunch",
+      "sha256": "3a13071c133a8b4e8f3b2147f4056e82346b8819071ecdf4ea6ec54829fd5927"
+    },
+    "crystal-collect.mp3": {
+      "id": "crystalGet",
+      "sha256": "3a25feda5efdcd12add628d52768dc43607d9a9877cfd6a159787b617e44f439"
+    },
+    "death.wav": {
+      "id": "death",
+      "sha256": "9bc469d2025e8742a2e21d1e34433fc7a0985a7bd62a59b84bae5665843ec18f"
+    },
+    "enemies/bull-brake.wav": {
+      "id": "enemyBullBrake",
+      "sha256": "0f8e9aded3e90bf75b85c80ff6908f52a3b30e4195cac67c4976f9f53eef51b9"
+    },
+    "enemies/bull-charge.wav": {
+      "id": "enemyBullCharge",
+      "sha256": "d28678ec008df83e01aa8934b23c9d56463cf75d7c2e5370f56084b1a0952c92"
+    },
+    "enemies/bull-snort.wav": {
+      "id": "enemyBullSnort",
+      "sha256": "59aa4a8cd0d91aa7c0dbcf552d85c73c6095f4a1e45e6f54850b4e4b6c6d95d7"
+    },
+    "enemies/bull-step.wav": {
+      "id": "enemyBullStep",
+      "sha256": "16a9c5afd81e9558efedc889effaf192a03d9a140bbdba057ceb461f059427c9"
+    },
+    "enemies/crab-clack.wav": {
+      "id": "enemyCrabClack",
+      "sha256": "a2d4f321b3da3c6d61e316afd19fb51659d28eda756c51fd3902e4de5fff7b76"
+    },
+    "enemies/crab-step.wav": {
+      "id": "enemyCrabStep",
+      "sha256": "67ec2b12f9d35f47faf36842dc40b151fed70f9ae61d180cafe954111ba11e73"
+    },
+    "enemies/drone-hover.wav": {
+      "id": "enemyDroneHover",
+      "sha256": "d2a36d91fffe1eb9d99f02303214d96152ea589206d904d21463ce106c0ad4ab"
+    },
+    "enemies/drone-swoop.wav": {
+      "id": "enemyDroneSwoop",
+      "sha256": "45d50468feb7a2733b87536862cdef05cfbb2108942261823c1fdc5f5a0df18c"
+    },
+    "enemies/frog-croak.wav": {
+      "id": "enemyFrogCroak",
+      "sha256": "e59ea2ac6c7ed80b23369f2753e0b209e0df25d06d452485bdaef7789ad49bf9"
+    },
+    "enemies/frog-hop.wav": {
+      "id": "enemyFrogHop",
+      "sha256": "93b69eef4670a73263044a35522fafb117bbf1e3ec2347e29004883b6cf0719b"
+    },
+    "enemies/frog-land.wav": {
+      "id": "enemyFrogLand",
+      "sha256": "35bb561116faed51a41aa8082c30734501acf0c248818a7a36b96c73ddfc16e4"
+    },
+    "enemies/goblin-mutter.wav": {
+      "id": "enemyGoblinMutter",
+      "sha256": "e8f8254bf4d257f509e4392c38867738b70fb99290f95f079b299974dfef5bf5"
+    },
+    "enemies/karen-notice.wav": {
+      "id": null,
+      "sha256": "799ba41a2341acc9bfda45b1b89feba6af91d0f2f2747e7edb84fa9f3bcb86da"
+    },
+    "enemies/karen-screech.wav": {
+      "id": null,
+      "sha256": "53dc727f091e5936eb74b29051637948b5b6bdbeecb59726ebc92445c52d5f0a"
+    },
+    "enemies/machine-down.wav": {
+      "id": "enemyMachineDown",
+      "sha256": "50f940f55c45d12b708e154b37dbfec83a8a47a8aed597e19cae017cb8ee2a8a"
+    },
+    "enemies/manifest.json": {
+      "id": null,
+      "sha256": "d0acd6eff97cfe7878b0f6b318e5f998857cb87de7ad41ea822b4a4a4ac4c5f2"
+    },
+    "enemies/metal-step.wav": {
+      "id": "enemyMetalStep",
+      "sha256": "25be4d3d3e227ef36f2ac94ef3710d6e4cc636b6332db4f4b0717a0b71190c15"
+    },
+    "enemies/organic-down.wav": {
+      "id": "enemyOrganicDown",
+      "sha256": "f1a46fa548c7f7c5f48d70d77f7a7a3396a012bf727c55350944193763b22985"
+    },
+    "enemies/sentry-charge.wav": {
+      "id": "enemySentryCharge",
+      "sha256": "b19cd5bf352f6394ae9473c2c879c7e1062cf3b067069e03e05d64f6d615e643"
+    },
+    "enemies/sentry-cool.wav": {
+      "id": "enemySentryCool",
+      "sha256": "e36e79f3787d696df3cdedd38ff0952301911f1efec9409fbe555d206935dade"
+    },
+    "enemies/sentry-fire.wav": {
+      "id": "enemySentryFire",
+      "sha256": "0f1669206c4b59754fbc215994856d178ebff79ad89ef3cc70dab781593fc5fa"
+    },
+    "enemies/spiker-snuffle.wav": {
+      "id": "enemySpikerSnuffle",
+      "sha256": "e6d9fbbf8c7346e6bf4161f250d9762cdbcf9c10838c49be36ec68fb1ae3fa0c"
+    },
+    "enemies/spiker-step.wav": {
+      "id": "enemySpikerStep",
+      "sha256": "708f9f9227bc9720ffd4058a11b2274b4f49ad47665eaa254afabbf18b4e76a8"
+    },
+    "enemies/spinner-close.wav": {
+      "id": "enemySpinnerClose",
+      "sha256": "7d1e038acad7b19e9e5ef3527a4d8e35d9ea45fa42b3ec792b4214e73009e648"
+    },
+    "enemies/spinner-open.wav": {
+      "id": "enemySpinnerOpen",
+      "sha256": "94929d89a632b7ca9ad2714e12d0d6c40451d017426e5b383945dca4659cbce9"
+    },
+    "enemies/turtle-grumble.wav": {
+      "id": "enemyTurtleGrumble",
+      "sha256": "62182b5ac38c34f059c1c137ca8fa3e73916a5f724eacb978c292f99e18bf7e1"
+    },
+    "enemies/turtle-step.wav": {
+      "id": "enemyTurtleStep",
+      "sha256": "49b120861fa75c71253eb58ab8ede156fbe67c8a9446962570232b322661e065"
+    },
+    "explosion.mp3": {
+      "id": "tntBoom",
+      "sha256": "94a5062071cd683a75de04c2b3f193da5fde2aa6bfb11d49ee03e651d237c28a"
+    },
+    "foot-step-2.wav": {
+      "id": "footstep2",
+      "sha256": "51c2f499f0f20ae4b8dddde653bf20a5d5c9e2027b7c747f9456249ab517dda3"
+    },
+    "foot-step-3.wav": {
+      "id": "footstep3",
+      "sha256": "a344abdf9384c385b184bab8686921d6627dc91e06292f33c77cf9772b268ba4"
+    },
+    "foot-step.wav": {
+      "id": "footstep1",
+      "sha256": "6d51262eae76b8c2a7e19e7e44c82fdf8801fc85502b1a6087dd308c34945c3d"
+    },
+    "fruit-get.wav": {
+      "id": "wumpa3",
+      "sha256": "e3944ec658dce10dca45b2cbbf7ab65f66acff663052105cc0562980a99b3429"
+    },
+    "grinding-loop.wav": {
+      "id": "grindLoop",
+      "sha256": "834e3555102b7ece5185334dfe816f86ab9341b4f15c856dbd5407e60f5c42fe"
+    },
+    "karts/CREDITS.md": {
+      "id": null,
+      "sha256": "f36e281d18c375c2c71bce4ccb2f6ad2f643d836c0cd35df2bb1c28257839179"
+    },
+    "karts/crash.wav": {
+      "id": "kartCrash",
+      "sha256": "c6fab8320d3084e0f95b9e1016a956049c084ce05d5552df6fbb8d3d6539e8ab"
+    },
+    "karts/engine-rattle-v2.wav": {
+      "id": "kartEngine",
+      "sha256": "5615cdad5b35d416801477104ca6c30044763a25c54691ac2807c3025ce0548d"
+    },
+    "karts/explosion.m4a": {
+      "id": "kartExplosion",
+      "sha256": "f7c89331c28aa6bd99409abcfa4c6304dcc95c87c959479f30232e86befcb4c7"
+    },
+    "karts/fire-crackle-v2.wav": {
+      "id": "kartFire",
+      "sha256": "2b5832d8e6befe65d22ed58d104266ede3491d7d47c435a32a46a8e55106cf19"
+    },
+    "karts/landing-crunch-v1.wav": {
+      "id": "kartLanding",
+      "sha256": "99d374666770fee00fca6e3abc07f566cd1e5ce0fb1557e6fc98697d9398f12f"
+    },
+    "karts/skid.m4a": {
+      "id": "kartSkid",
+      "sha256": "eebfce09c8a6f17066cb84043a2597d875b38f52462dff3dde93c73d05665914"
+    },
+    "karts/thruster-end.wav": {
+      "id": "kartThrusterEnd",
+      "sha256": "dbc238d6cec692f7a4183e8ee163b76aa7768f21b6598d7ae3c7acc6533124ff"
+    },
+    "karts/thruster-loop.wav": {
+      "id": "kartThrusterLoop",
+      "sha256": "87fcfed9eecc7ed5b9f4f3c3030c01640f80ffd269f546936876d5c5f1456680"
+    },
+    "karts/thruster-start.wav": {
+      "id": "kartThrusterStart",
+      "sha256": "7e04656cc896ae1466d38fd4c9d3a8ec11ab6ac6f05f4a0ae38a568c0e390fe4"
+    },
+    "ledge-grab.wav": {
+      "id": "ledgeGrab",
+      "sha256": "9f832a57c8af847109acd13200f83ce7619caed4943038d3152ce94ed7c93d9b"
+    },
+    "life-get.wav": {
+      "id": "lifeGet",
+      "sha256": "a192d18c78492ef67206dddaf92a8b1febcc4daa906eb8aaefe93bec32e1be25"
+    },
+    "mask-get.wav": {
+      "id": "maskGet",
+      "sha256": "16856296bdfe1fc5ba05145a8b1b30e5e535c34689f64bbf144817909900744f"
+    },
+    "mask-loss.wav": {
+      "id": "maskLoss",
+      "sha256": "921868978cf4610b315623c62a11b94475f3b803a545bb61d8cf069786c3310f"
+    },
+    "moa-caw-license.json": {
+      "id": null,
+      "sha256": "5c82ab8640f137db78f8a65507110ec2222443c9d7695136e2a69cbef9f9475e"
+    },
+    "moa-caw-peck.wav": {
+      "id": "moaPeck",
+      "sha256": "8193734499686504e72461879ebd81b42a2d546231129dd8ca578a1b62509d00"
+    },
+    "moa-caw.wav": {
+      "id": "moaSquawk",
+      "sha256": "56a81986ec96f8a9855b6915360049d956dd4873f3ab656b90f4eadcaed5186e"
+    },
+    "moa-peck.wav": {
+      "id": null,
+      "sha256": "263f79fed7fb77b58d11f0d4293b078dbeac0764db3030fb6d1d6a5af2ade5e5"
+    },
+    "moa-squawk.wav": {
+      "id": null,
+      "sha256": "7c04ed8e58787cc0bf32bd1daf6c8a515466b422b111cc8c8d9c8839619ef0c4"
+    },
+    "ollie.wav": {
+      "id": "ollie",
+      "sha256": "a94257294e106da633e21acea3f42d6dc1d94ff8a12afd4f983392a6e528ea5a"
+    },
+    "rail-land.wav": {
+      "id": "railLand",
+      "sha256": "afb3c370c24bd9062da3941a31faa18997bb23c8b68bd92fed901f18979b716d"
+    },
+    "rope-bridge/land.wav": {
+      "id": "bridgeLand",
+      "sha256": "cc6c24f5415d7170f696888da98ad08dedb6b7683603e3d3c1eea836c7c315f4"
+    },
+    "rope-bridge/manifest.json": {
+      "id": null,
+      "sha256": "e90ea2bf6e7b19cb14535ea47c1d83afa979056c1851bc69cdb4a2342d75d0ec"
+    },
+    "rope-bridge/step-left.wav": {
+      "id": "bridgeStepLeft",
+      "sha256": "d7e74704f68fbe2954120dc43939e729dd3a464af123300a90225a87313be578"
+    },
+    "rope-bridge/step-right.wav": {
+      "id": "bridgeStepRight",
+      "sha256": "0d7a9df08f83225e6e4adafbb903db1a8caeb2e100aca7ab48948d7d81fc3538"
+    },
+    "shopify/board-down-1.m4a": {
+      "id": "boardDown1",
+      "sha256": "285c5d73e00686b1299397db7f291d2ede2576cd31d2ca51a9690a9e1e4bac98"
+    },
+    "shopify/board-down-2.m4a": {
+      "id": "boardDown2",
+      "sha256": "8cdbdd6cf96a19a08c9639b28f85e290c8cee001088d80e92d0696c9052baa68"
+    },
+    "shopify/board-down-3.m4a": {
+      "id": "boardDown3",
+      "sha256": "f948732bffadce7822a4a806b52db8f22322336ef54aa3ebfb2a8a084c0d8d1f"
+    },
+    "shopify/board-down-4.m4a": {
+      "id": "boardDown4",
+      "sha256": "90d286a0b812ab4f143df32654c5b2eaae33580e75685f460f8d1da6779ee18d"
+    },
+    "shopify/board-down-5.m4a": {
+      "id": "boardDown5",
+      "sha256": "9390622e86573ff372f109ec44174808d9d3108331da28941f1847808003941f"
+    },
+    "shopify/board-down-6.m4a": {
+      "id": "boardDown6",
+      "sha256": "540a6e69addd25c9ef45bc7221c0ca534ea3b5a828ae01fba4a9b401cccefec8"
+    },
+    "shopify/flick-1.m4a": {
+      "id": "boardScuff1",
+      "sha256": "cdbb3da8327c9ecd9e7c8f9d188e5df28dcf4b3fed586dab5bee356d11c72325"
+    },
+    "shopify/flick-2.m4a": {
+      "id": "boardScuff2",
+      "sha256": "0eca20935cff4ea08085231b87c088ac53344800a4777f02c6c09b2936ab8787"
+    },
+    "shopify/flick-3.m4a": {
+      "id": "boardScuff3",
+      "sha256": "22693df207fb07080791491d2dd11e07ce7c46087fa6a31cd36884b55ef1ac60"
+    },
+    "shopify/flick-4.m4a": {
+      "id": "boardScuff4",
+      "sha256": "a049840d3b1b1425f415aa2336cf79e6b58ef2f8f1209f44cfce4069c4750e86"
+    },
+    "shopify/flick-5.m4a": {
+      "id": "boardScuff5",
+      "sha256": "f0e576a739dd183da69d737f98a4884ac57f72e1beabaa385c6478840f06d315"
+    },
+    "shopify/flick-6.m4a": {
+      "id": "boardScuff6",
+      "sha256": "094977286c9476196c1cb39e815f07182c46c97cc4ab47aeecd33855435286d4"
+    },
+    "shopify/push-1.m4a": {
+      "id": "boardPush1",
+      "sha256": "54b7ba5e1eeb9860dbd5f8309fa9476f8e254b1dfd4a4d33bb1659130fb101b6"
+    },
+    "shopify/push-2.m4a": {
+      "id": "boardPush2",
+      "sha256": "09ad5c623db86318a94146b6e7c5214b13110270039c690af7feaf539f9f6cda"
+    },
+    "shopify/push-3.m4a": {
+      "id": "boardPush3",
+      "sha256": "3536220ab1088b347e8ee557d4a51fe58434aedffe509166bb6e2fedccd22e89"
+    },
+    "shopify/push-4.m4a": {
+      "id": "boardPush4",
+      "sha256": "e6f723fce684588c895cdd11645f58f6dfb90e59a9742889ab2894217656df6e"
+    },
+    "shopify/push-5.m4a": {
+      "id": "boardPush5",
+      "sha256": "be04eb74da4d79ff9cb5ebddc12d1c51e792d3dd4b319640dc558f7bfbb60fa9"
+    },
+    "shopify/push-6.m4a": {
+      "id": "boardPush6",
+      "sha256": "42e4a34df2ee5f9f23a950888720b02cbca0cb09393b220a086d9393c37f3be0"
+    },
+    "skate-halt.wav": {
+      "id": "skateHalt",
+      "sha256": "407f49fac8991144d5a1cdc0e3ac07a82ddcb7069a91ad1d0745b76a10a0ae5c"
+    },
+    "skate-transition.wav": {
+      "id": "skateTransition",
+      "sha256": "18f00b0264f70e31c6bae50f20f516620d95a087a0b9b78feaca19c6d01d4a42"
+    },
+    "skating-loop-5.wav": {
+      "id": "wallrideLoop",
+      "sha256": "6de4abe3484e05aa106d09ec9047dde9e938dda08f2a53c346e5154b431fb2c0"
+    },
+    "skating-loop.wav": {
+      "id": "skateLoop",
+      "sha256": "902eed322611f48606dd233de88a540df774591add7b2fe616ec2a205f9bfbde"
+    },
+    "slide-jump.wav": {
+      "id": "slideJump",
+      "sha256": "4eb25f4f0878f286e4c83b5a6f9fce9aecd66e3b7835d6e6cf4d63d15be35eda"
+    },
+    "slide.wav": {
+      "id": "slide",
+      "sha256": "88759d11fc8a4755d552bfbf21cc6659d8d2715474c1edbfc004629ac13740e9"
+    },
+    "special-trick.mp3": {
+      "id": "specialTrick",
+      "sha256": "b6e0c45a7adddb854e393e24b8a4f751548f84f107fb7230935a921edfd84840"
+    },
+    "spin-1.wav": {
+      "id": "spin1",
+      "sha256": "2acc09fbb7bb4f309f62074cca4106abb801f9918eb685842082d0068b0e347e"
+    },
+    "spin-3.wav": {
+      "id": "spin2",
+      "sha256": "456b60aa6d710f044858bf23d2724935b2510b82d2fe3e8e9f7011cde517622d"
+    },
+    "spin-4.wav": {
+      "id": "spin3",
+      "sha256": "dacac70c360ef4e031889051c7f801feb23d60937fcef66a4010a5a8d091013c"
+    },
+    "spin-away.wav": {
+      "id": "fruitSpun",
+      "sha256": "ddf030c258e25c4e6812208ed9935be51d6ae38c22c2fe483b809a81be6fbd63"
+    },
+    "take-damage.wav": {
+      "id": "takeDamage",
+      "sha256": "ab2339b4d0bd483f231aff4bfaa6cb8c393de18fd6305e9c152e41f5ca184075"
+    },
+    "tnt-count-2.wav": {
+      "id": "tntCount2",
+      "sha256": "94f31bd3446d75a7734a9c6633a560ae656888a588755a425b280819aa2e4531"
+    },
+    "tnt-count.wav": {
+      "id": "tntCount",
+      "sha256": "e350f6c4b7597c8bd92de6e92e686f76992863e3a601143754d81ddc2fd1fa22"
+    },
+    "trashcan/CREDITS.md": {
+      "id": null,
+      "sha256": "6d02269cb5dad67e509d8bcbe61e4d06ab8ee53fe5dd920fa4fcacfaa8eefdcd"
+    },
+    "trashcan/body-fall.mp3": {
+      "id": "trashcanFall",
+      "sha256": "6278bc754f13e04b9b516e380d8260a71d9e7992c25fefb7e6cba2c6120272d7"
+    },
+    "trashcan/crumple.mp3": {
+      "id": "trashcanCrush",
+      "sha256": "b91ab4d1996e3a51d4b473a3eccf2f13417538252082c4fe7fd90ed128b6354b"
+    },
+    "trashcan/lid-spin.mp3": {
+      "id": "trashcanLid",
+      "sha256": "476b8a0c530b8228b7dd40fc5c7dc0e78a5447fdac6b5746cb7cd25e8f5a34bc"
+    },
+    "uber-music.mp3": {
+      "id": "uberMusic",
+      "sha256": "9f1ba82e7bcd8806aae9e1369088ac53cbc286f2f6219010bcad35bab2d90fcc"
+    },
+    "unsure.wav": {
+      "id": "enemyDown",
+      "sha256": "a0c4e82fc78b98deb5b9e4660024eaaf2d3a119c6d610b49b87e53851895e37f"
+    },
+    "weather/rooftop-rain.wav": {
+      "id": "rooftopRain",
+      "sha256": "e16c25f5f6c65452fe543f84543173b41fc7cd126876a1d323161b4ea6116eed"
+    },
+    "weather/rooftop-thunder.wav": {
+      "id": "rooftopThunder",
+      "sha256": "3a6c14e52e1194a074434c2120732207691fe2c475f97808b7ebc9119b4b57ea"
+    },
+    "woosh-2.wav": {
+      "id": "woosh2",
+      "sha256": "878a3bb79bf8d9400a662430dce5c6f2806525941fb54ee4c18eac960b886fb1"
+    },
+    "woosh-3.wav": {
+      "id": "woosh3",
+      "sha256": "9f832a57c8af847109acd13200f83ce7619caed4943038d3152ce94ed7c93d9b"
+    },
+    "woosh.wav": {
+      "id": "woosh",
+      "sha256": "e571fa85d22f421f8b077f5e683143324c5d1343dfc42b3ec74834fc6fa5eee5"
+    },
+    "wumpa-get-2.wav": {
+      "id": "wumpa2",
+      "sha256": "40366fec9b4e635e96c16f0025f70e779a9f462886ec29799e327b1edebacdb8"
+    },
+    "wumpa-get.wav": {
+      "id": "wumpa1",
+      "sha256": "e3944ec658dce10dca45b2cbbf7ab65f66acff663052105cc0562980a99b3429"
+    }
+  }
+}

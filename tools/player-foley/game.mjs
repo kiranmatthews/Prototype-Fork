@@ -1,11 +1,9 @@
 // Smoke the deployed player bundle at MAX/native with a real keyboard event.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:4173/';
-const { asphalt } = JSON.parse(readFileSync(new URL('../../src/playerFoley.json', import.meta.url)));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM,
   headless: true,
@@ -62,10 +60,10 @@ try {
         if (sfx.emitterChannel.startsWith('footsteps-')) {
           trace.sounds.push({
             frame: g.frameStats.frame,
-            offset: args[1],
+            offset: args[1] ?? 0,
             length: args[2],
             state: ctx.state,
-            asphalt: node.buffer === sfx.buffers.get('player/asphalt'),
+            id: [...sfx.buffers].find(([, buffer]) => buffer === node.buffer)?.[0],
           });
         }
         return start(...args);
@@ -84,7 +82,7 @@ try {
   assert.match(spawn.stamp, /Codex\/sol fork/);
   assert.equal(spawn.quality, 'max');
   assert.ok(spawn.triangles > 0);
-  assert.equal(spawn.banks, 16);
+  assert.equal(spawn.banks, 0);
   await page.keyboard.down('KeyW');
   await page.waitForFunction(
     () => new Set(window.__foley.contacts.map((c) => c.side)).size === 2,
@@ -102,15 +100,10 @@ try {
     assert.equal(contact.surface, 'asphalt');
     const sound = sounds[i];
     assert.equal(sound.frame, contact.frame);
-    assert.ok(sound.asphalt && sound.state === 'running');
-    const gait = contact.speed > 0.55 ? 'run' : 'walk';
-    assert.ok(
-      [0, 1, 2].some((take) => {
-        const [at, length] = asphalt['asphalt.' + gait + take];
-        return at === sound.offset && length === sound.length;
-      }),
-      'wrong attack for the current gait',
-    );
+    assert.equal(sound.state, 'running');
+    assert.match(sound.id, /^footstep[123]$/);
+    assert.equal(sound.offset, {footstep1: .00817, footstep2: .01025, footstep3: 0}[sound.id]);
+    assert.equal(sound.length, undefined, 'unexpected bank slice');
   }
   assert.deepEqual(errors, []);
   console.log('PASS', { contacts, sounds, position });

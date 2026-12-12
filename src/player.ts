@@ -5122,7 +5122,7 @@ export class Player {
     const wind = live && this.state === 'air' && !this.wallriding && !roll ?
       Math.min(1,Math.max(0,(Math.hypot(speed,this.vVel)-17)/31)) : 0;
     this.sound.mix({
-      material, speed, roll, grind, wind, braking:roll && ground && braking && speed>.4,
+      material, speed, boardSpeed: this.speed, roll, grind, wind, braking:roll && ground && braking && Math.abs(this.speed)>.4,
       wall:live && this.wallriding ? this.wallMaterial : null,
       scrape:ground && (this.sliding || this.isBailing || this.slipping || (material==='ice' && !roll)),
       swim:live && this.swimming, kite:live && this.kiteScraping,
@@ -5178,12 +5178,13 @@ export class Player {
         heights[index] = Math.min(heights[index], _plantV.dot(normal) / normal.y);
       }
     }
-    for (const side of this.footstepAudio.contacts.sample(heights, hint === ICE_WALK_CLIP_ID)) {
+    const speed = this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed);
+    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9)) {
       const hit = this.groundHit;
       const surface = this.supportSound(hit);
       const bridge=hit?.mesh?ropeBridgeContacts.get(hit.mesh):undefined;
-      if(bridge)bridge.step(side,this.animationPlanarSpeed/Math.max(.001,TUNING.walkSpeed));
-      else this.footstepAudio.play(side, surface, this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed));
+      if (bridge) bridge.step(side, speed);
+      else this.footstepAudio.play(side, surface, speed);
     }
   }
 
@@ -5363,7 +5364,7 @@ export class Player {
     this.speedPadCap = Math.max(this.speedPadCap, hit?.speedPadSpeed ?? 48);
     this.registerSkateBoost();
     this.emitSparks(10, SPEED_PAD_GREEN, 1.8);
-    sfx.play('pad', .47);
+    sfx.play('pad', .75, 1.35);
     sfx.play('dash',.35);
   }
 
@@ -5418,7 +5419,7 @@ export class Player {
       };
     }
     this.score(CONST.ptsBouncy, 'Boing');
-    sfx.play('trampoline', .63, input.jumpHeld ? 1.12 : .96);
+    sfx.play('trampoline', .8, input.jumpHeld ? 1.25 : 1.05);
     return true;
   }
 
@@ -6140,7 +6141,7 @@ export class Player {
   // at that point in the course, so a death should return you there, and the
   // crate snapshot it takes is the honest one for having got here without
   // breaking anything on the way.
-  warpCheckpoint(level: Level, dir: number): boolean {
+  warpCheckpoint(level: Level, dir: number, lab?: { index: number; x: number }): boolean {
     if (level.runMode || this.competitionMode) return false; // no checkpoints in a trial/combo run
     const stops = [{ cp: null as Checkpoint | null, at: level.spawnPos }];
     for (const cp of level.checkpoints) stops.push({ cp, at: cp.spawnPos });
@@ -6156,19 +6157,26 @@ export class Player {
     }
     // In Sound Check the stops mark entrances. Skating past a section's
     // midpoint must not make the next keypress skip an entire material.
-    if (level.id === SOUND_CHECK_ID) near = soundBayIndex(this.pos.z);
-    const i = near + (dir < 0 ? -1 : 1);
-    if (i < 0 || i >= stops.length) return false;
+    const inLab = level.id === SOUND_CHECK_ID;
+    if (lab && !inLab) return false;
+    if (inLab) near = soundBayIndex(this.pos.z);
+    const i = lab?.index ?? near + (dir < 0 ? -1 : 1);
+    if (!Number.isInteger(i) || i < 0 || i >= stops.length) return false;
     const stop = stops[i];
+    // A direct station or lane audition is a fresh take, including boxes,
+    // breakable scenery and enemies. K/L retain their normal progression.
+    if (lab) this.respawn(level, true);
     this.laneCursor.s = -1; this.viewInput.reset();this.chiefInput.reset(); // a teleport invalidates the lane's continuity bias
     this.pos.copy(stop.at);
+    if (inLab) this.pos.x = lab?.x ?? 0;
     level.playerPos.copy(this.pos);
     level.clearProjectiles(); // no orange orb may follow a debug warp from the old section
     this.settle(level);
     if (stop.cp && !stop.cp.active)
-      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.masks, this.points);
+      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.masks, this.points, inLab ? 'silent' : 'pop');
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
-    else if (level.id === SOUND_CHECK_ID) level.currentSpawn.copy(level.spawnPos);
+    else if (inLab) level.currentSpawn.copy(level.spawnPos);
+    if (inLab) level.currentSpawn.x = this.pos.x;
     level.caveCollapse?.reset(this.pos);
     if(level.boulder?.course){
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
@@ -7505,7 +7513,7 @@ export class Player {
         this.landingScoring = false;
         this.comboTimer = Math.max(this.comboTimer, TUNING.manualLandGrace);
         this.emitSparks(6, 0xa0e8ff, 1.4);
-        sfx.play('revert', .51);
+        sfx.play('revert', .55, 1.3);
         this.sound.hit(this.supportSound(),.38);
       }
     }
@@ -9335,7 +9343,7 @@ export class Player {
   private returnFromOutOfBounds(level:Level):void {
     // Out over a park's sea, he goes in with the game's own splash.
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
-    if(sea!==null&&this.pos.y<sea+.5)sfx.play('splash',.77,.89);
+    if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
     this.loseCombo();this.grindBoostT=0;
     this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();this.chiefInput.reset();
     this.settle(level,this.recoveryHeading);
@@ -9458,7 +9466,7 @@ export class Player {
       this.endParkBoardStop();
       this.pullbackBrakeLatched = false;
       this.sound.hit(this.supportSound(),.36);
-      sfx.play(boardTake('boardPush'), .33, 1, .023);
+      sfx.play(boardTake('boardPush'), .45, 1, .023);
       this.parkPushTime = dt;
       this.speed = parkPushSpeed(dt);
       this.skateMountT = 0;
@@ -9912,7 +9920,7 @@ export class Player {
     } else if (!free && this.freeSkate) {
       if (this.grounded && steppedOff && !this.isBailing) {
         sfx.play('dismount', .35);
-        sfx.play(this.supportSound() + '.walk0', .29);
+        this.sound.hit(this.supportSound(), .29);
       }
       this.softSkateImpactT = 0;
       this.stance = DEFAULT_SKATE_STANCE; // feet down: reset the next mount's facing
@@ -12677,7 +12685,7 @@ export class Player {
     this.rollOffT = 0;
     this.skateBlockT = this.rollLandingDuration;
     this.lastJumpType = 'Roll Landing';
-    sfx.play('getUp', .43, .83);
+    sfx.play('rollRecovery', .65, .85);
     this.emitDust(3);
   }
 
@@ -12929,6 +12937,8 @@ export class Player {
         groundY: this.pos.y,
         strength: Math.min(2.2, 0.3 + (into - 3.2) / 9),
       });
+      sfx.play('crunch', Math.min(.55, into / 32),
+        THREE.MathUtils.clamp(1.3 - into * .02, .78, 1.28), .06);
       if (this.ragImpacts > 1) this.sound.hit(this.supportSound(hit),Math.min(.64,into/27),true);
       this.emitSparks(3, 0xffb545, 1.2);
     }
@@ -12996,7 +13006,7 @@ export class Player {
     this.speed = 0;
     this.score(CONST.ptsSlam, 'Body Slam');
     this.sound.hit(this.supportSound(),.9,true);
-    sfx.play('bodySlam', .68);
+    sfx.play('bodySlam', .9);
     this.emitSparks(12, 0xd8e6ff, 2.5);
     for (const c of level.crates) {
       if (!c.alive || c.bouncy || c.metalBounce || c.pending) continue;
@@ -13529,7 +13539,7 @@ export class Player {
       }
       this.ropeFaceYaw = Math.atan2(-fx, -fz);
       this.visualYaw = this.ropeFaceYaw; // snap on grab, no turn-in jitter
-      sfx.play(rs.rigid ? 'metal.palm0' : 'ropeCatch', .6, .85);
+      sfx.play(rs.rigid ? 'chainCatch' : 'ropeCatch', .6, .85);
       this.emitDust(2);
       return true;
     }
@@ -13987,8 +13997,7 @@ export class Player {
         : null,
     });
     if (attached && this.ropeBody.holds > previousHolds) {
-      const grip = rope?.rigid ? 'metal.palm' : 'wood.palm';
-      sfx.play(grip + (this.ropeBody.holds % 2), .23, .85);
+      sfx.play(rope?.rigid ? 'chainGrip' : 'ropeGrip', .23, .85);
     }
     this.ropeLeftGripError = result.leftGripError;
     this.ropeRightGripError = result.rightGripError;
@@ -14336,7 +14345,7 @@ export class Player {
     this.manualArmed = 0;
     this.manualArmT = 0;
     this.score(CONST.ptsManualBase, type === 1 ? 'Manual' : 'Nose Manual', 'manual');
-    sfx.play('manual',.35,type===1?1:1.16);
+    sfx.play('manual', .35);
   }
 
   // Release the manual. The caller owns whether this closes the combo.
@@ -16616,9 +16625,8 @@ export class Player {
       : level?.zoneAt(this.pos.x, this.pos.z)?.line ? heldAtCatch : 0;
     // (the sparks a grind strikes are the rail sparks' alone: `grindSparkRail`)
     const sound = this.railMaterial();
-    if (sound==='rope') sfx.play('ropeCatch',.59);
-    else if (sound==='metal') sfx.play('railLand',.66);
-    else this.sound.hit(sound,.74);
+    sfx.play('railLand', .8);
+    if (sound !== 'metal' && sound !== 'rope') this.sound.hit(sound, .74);
     // THPS SPEED-KEEP: the rail REDIRECTS the speed you brought instead of
     // dispensing its own. A clean aligned hit keeps everything; a hard
     // sideways clip is blended down toward the along component (a boardslide
@@ -16838,7 +16846,7 @@ export class Player {
     this.invulnSilent = true; // the tumble is the tell, not the flicker
     this.loseCombo();
     sfx.play('crunch', 0.9, 0.85); // the snap
-    this.sound.reaction(true);
+    this.sound.reaction(true, .7);
     this.emitSparks(10, 0xb08040, 2.2); // splinters off the broken deck
     this.startRagdoll('air'); // no thrown deck — this one snapped to pieces
   }
@@ -17750,7 +17758,7 @@ export class Player {
         this.laneCursor.s = -1; this.viewInput.reset();this.chiefInput.reset();
         this.returnPortalCoolT = 0.35;
         this.emitSparks(12, 0x9f72ff, 2);
-        sfx.play('portal',.54);
+        sfx.play('portal', .85, 1.2);
       }
     }
     const half = this.hitboxHalf;
@@ -19110,7 +19118,7 @@ export class Player {
     } else if (!touchingFinish) this.parkGoalHintShown = false;
     if (!level.skateRace && !this.competitionMode && parkGoalsComplete && (level.boss ? level.boss.canFinish : touchingFinish)) {
       this.bankCombo(); // whatever is pending counts as you arrive
-      sfx.play('gate', .71);
+      sfx.play('gate', 1);
       this.state = 'finished';
       // Planted, not coasting — but only when you actually landed on it.
       // Killing the speed of someone who jumped THROUGH the glow would stop
@@ -23855,7 +23863,7 @@ export class Player {
       this.emitSparks(7, 0xffd0a0, 1.6);
     } else {
       this.score(CONST.ptsWallKick, 'Wall Kick');
-      sfx.play('wallKick', .54, 0.8 + chain * 0.06);
+      sfx.play('wallKick', .9, 0.8 + chain * 0.06);
       sfx.play('ledgeGrab', 0.45, 1.2 + chain * 0.05); // the palm slaps the face with the soles
       // The hit lands on the wall, not in the air under the feet: a burst
       // off the face where the soles meet it.
@@ -25082,8 +25090,8 @@ export class Player {
     this.walkRamp = 0;
     this.surfaceName = ropeInfo.isRope ? 'rope' : 'skinny rail';
 
-    sfx.play(ropeInfo.isRope?'ropeCatch':'metal.walk0', .43);
-    if(!ropeInfo.isRope)sfx.play('railLand', .24, 1.48);
+    sfx.play('footstep2', .55, ropeInfo.isRope ? 1.04 : 1.18);
+    sfx.play('railLand', ropeInfo.isRope ? .16 : .24, ropeInfo.isRope ? 1.15 : 1.48);
   }
 
   /** Resolve world-space horizontal stick intent for tightrope movement/jumps. */
@@ -25317,8 +25325,8 @@ export class Player {
       const stepSign = Math.sin(this.tightropeStepPhase) >= 0 ? 1 : -1;
       if (stepSign !== this.tightropeStepSign) {
         this.tightropeStepSign = stepSign;
-        sfx.play(ropeInfo.isRope?'wood.palm1':'metal.walk2', .34, targetSpeed < 0 ? 1.08 : 1.24);
-        if(!ropeInfo.isRope)sfx.play('railLand', .11, 1.75);
+        sfx.play('footstep2', .34, targetSpeed < 0 ? 1.08 : 1.24);
+        sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75);
       }
     }
   }
@@ -25600,6 +25608,7 @@ export class Player {
     if (outcome === 'nutshot') {
       sfx.play('railLand', 0.72, 0.56);
       sfx.play('crunch', 0.78, 0.52);
+      sfx.play('takeDamage', .72, 1.36);
       this.emitSparks(10, 0xffd166, 2.0);
     } else if (outcome === 'tummy') {
       sfx.play('railLand', 0.68, 0.62);
@@ -25797,6 +25806,7 @@ export class Player {
     const heavy = wasSlam || fallSpeed >= 16;
     sfx.play('railLand', heavy ? 1.0 : 0.85, heavy ? 0.44 : 0.56);
     sfx.play('crunch', heavy ? 1.0 : 0.88, heavy ? 0.4 : 0.5);
+    sfx.play('takeDamage', heavy ? 1 : .85, heavy ? 1.28 : 1.38);
     this.emitSparks(heavy ? 18 : 12, 0xffd166, heavy ? 3.0 : 2.3);
     if (heavy) this.emitSparks(8, 0xff5a5f, 2.4);
     puffs.burst('dustRing', pt.x, pt.y + 0.25, pt.z, {
@@ -25901,6 +25911,7 @@ export class Player {
 
     sfx.play('railLand', 1.0, 0.42);
     sfx.play('crunch', 1.0, 0.38);
+    sfx.play('takeDamage', 1, 1.2);
     this.emitSparks(20, 0xffd166, 3.2);
     this.emitSparks(10, 0xff5a5f, 2.6);
     puffs.burst('dustRing', pt.x, pt.y + 0.2, pt.z, {
@@ -26043,7 +26054,7 @@ export class Player {
     this.swimEffects??=new SwimEffects();
     if(!this.swimEffects.group.parent)this.group.parent?.add(this.swimEffects.group);
     this.swimEffects.reset();this.swimEffects.step(1/60,this.drowningWater,this.pos,0,true,true);
-    sfx.play('splash',.77,.89);
+    sfx.waterPlop();
   }
 
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
@@ -26133,7 +26144,7 @@ export class Player {
     this.manualing = 0; this.lipStallT = 0; this.wallriding = false;
     this.wallKickAir = false; this.rearmWallPlant();
     this.grounded = supported;
-    if(cause!=='water')sfx.play('death', .72, 1, .02);
+    if(cause!=='water')sfx.play('death', .9);
     // the pending combo dies with you; banked points survive
     this.comboPoints = 0;
     this.comboMult = 0;

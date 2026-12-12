@@ -10,7 +10,8 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 });
 try {
-  const { BUILTIN_LEVELS } = await server.ssrLoadModule('/src/level.ts');
+  const { BUILTIN_LEVELS } = await server.ssrLoadModule('/src/builtinLevels.ts');
+  if (!BUILTIN_LEVELS.length) throw Error('Missing level catalogue');
   const types = new Map(),
     textures = new Map(),
     flags = new Map(),

@@ -25,144 +25,88 @@ try {
   );
   await page.goto(new URL('__foley_test', base).href);
   const report = await page.evaluate(async () => {
-    const { sfx, PlayerSound, manifest } = await import('/tools/player-foley/harness.mjs');
-    function check(test, id) {
-      if (!test) throw Error(id);
-    }
-    await sfx.prepare();
+    const { sfx, FILES, MATERIALS, soundRoutes, resolveSound, attackOffset } = await import('/tools/player-foley/harness.mjs');
+    function check(test, id) { if (!test) throw Error(id); }
+    await sfx.prepare(Object.keys(FILES));
     sfx.unlock();
     const ctx = sfx.ctx;
     check(ctx.state === 'running', 'audio locked');
-    let shots = 0,
-      loops = 0,
-      peak = 0,
-      decodedBytes = 0,
-      worstSeam = 0;
-    const seen = new Set();
-    for (const [bank, entries] of Object.entries(manifest)) {
-      const buffer = sfx.buffers.get('player/' + bank);
-      check(buffer, 'cannot decode ' + bank);
-      const pcm = buffer.getChannelData(0),
-        rate = buffer.sampleRate;
-      decodedBytes += pcm.byteLength;
-      let end = 0;
-      for (const [cue, [time, length, loop]] of Object.entries(entries)) {
-        const start = Math.round(time * rate),
-          stop = Math.round((time + length) * rate);
-        check(!seen.has(cue) && start >= end && stop <= pcm.length, 'unexpected region ' + cue);
-        seen.add(cue);
-        end = stop;
-        let energy = 0,
-          delta = 0,
-          attack = 0;
-        for (let j = start; j < stop; j++) {
-          const x = pcm[j];
-          peak = Math.max(peak, Math.abs(x));
-          energy += x * x;
-          delta += (x - pcm[j - 1]) ** 2;
-          if (j < start + 0.025 * rate) attack = Math.max(attack, Math.abs(x));
-        }
-        check(energy / (stop - start) > 1e-5 && peak < 1, 'empty, invalid or clipped ' + cue);
-        if (loop) {
-          const seam = Math.abs(pcm[start] - pcm[stop - 1]) / Math.sqrt(delta / (stop - start));
-          check(seam < 6, 'loop discontinuity ' + cue);
-          worstSeam = Math.max(worstSeam, seam);
-          loops++;
-        } else {
-          if (/\.(walk|run|palm)/.test(cue)) check(attack > 0.04, 'late contact ' + cue);
-          shots++;
-        }
-      }
+    for (const id of Object.keys(FILES)) {
+      const buf = sfx.buffers.get(id);
+      check(buf && buf.length > 0 && buf.getChannelData(0).some(v => Math.abs(v) > .001), 'empty or missing ' + id);
     }
-    const mix = new PlayerSound();
-    const frame = {
-      material: 'wood',
-      speed: 18,
-      roll: true,
-      braking: false,
-      grind: null,
-      scrape: false,
-      wall: null,
-      swim: false,
-      wind: 0,
-      kite: false,
-      mud: 0,
-    };
-    mix.mix(frame);
-    check(sfx.loops.has('skate'), 'no wheel channel');
-    const first = sfx.loops.get('skate').src;
-    for (let i = 0; i < 100; i++)
-      mix.mix({ ...frame, material: i % 2 === 1 ? null : 'wood', speed: i * 0.1 + 2 });
-    check(sfx.loops.get('skate').src === first, 'wheel loop restarted');
-    mix.mix({ ...frame, material: 'ice' });
-    check(sfx.tails.size === 1 && sfx.loops.get('skate').src !== first, 'missing material crossfade');
-    await new Promise((r) => setTimeout(r, 140));
-    check(!sfx.tails.size, 'crossfade leaked');
-    sfx.setVolumes({ sfxVolume: 0, musicVolume: 1 });
-    check(
-      sfx.loops.get('skate').name === 'ice.roll' && sfx.sfxBus.gain.value === 0,
-      'mute changed playback state',
-    );
-    for (const cue of Object.keys(manifest.actions).slice(0, 36)) sfx.play(cue, 0.1);
-    check(sfx.attacks.size === 16, 'missing polyphony limit');
-    mix.reaction(true);
-    const voice = sfx.reaction;
-    mix.reaction(false);
-    check(voice && sfx.reaction === voice && sfx.attacks.size === 16, 'reaction was stolen');
-    mix.mix({ ...frame, roll: false, grind: 'rope', wall: 'stone', scrape: true, material: 'sand' });
-    check(sfx.loops.get('grind')?.name === 'ropeSlide', 'wrong rope');
-    check(sfx.loops.get('wallride')?.name === 'stone.roll', 'wrong wall');
-    check(sfx.loops.get('body-drag')?.name === 'sand.scrape', 'wrong body contact');
-    for (let i = 0; i < 40; i++) mix.mix({ ...frame, material: i % 2 ? 'grass' : 'water' });
-    check(sfx.tails.size <= 6 && sfx.loops.size === 1, 'unbounded surface switches');
-    sfx.stopLoops();
-    check(!sfx.loops.size && !sfx.tails.size, 'teardown');
-    await new Promise((r) => setTimeout(r, 1500));
-    check(!sfx.attacks.size && !sfx.reaction, 'one-shot leak');
-
-    // Re-decode at the other common hardware rate. Exercise every actual
-    // source region for three periods and compare periods two and three.
-    const rates = [44100, 48000];
-    let repeatError = 0, repeats = 0;
-    for (const [bank, entries] of Object.entries(manifest)) {
-      const regions = Object.entries(entries).filter(([, [, , loop]]) => loop);
-      if (!regions.length) continue;
-      const bytes = await (await fetch('/sfx/player/' + bank + '.flac')).arrayBuffer();
-      for (const rate of rates) {
+    check(![...sfx.buffers.keys()].some(id => id.startsWith('player/')), 'replacement bank');
+    for (const [id, target] of soundRoutes) {
+      check(resolveSound(id) === target && (target === null || sfx.buffers.has(target)), 'unresolved ' + id);
+    }
+    const trace = [];
+    sfx.onSound = e => trace.push(e);
+    const onset = {};
+    for (const [index, id] of ['footstep1','footstep2','footstep3'].entries()) {
+      const buf = sfx.buffers.get(id), pcm = buf.getChannelData(0);
+      const peak = pcm.reduce((p, s) => Math.max(p, Math.abs(s)), 0);
+      const frame = pcm.findIndex(x => Math.abs(x) >= .1 * peak);
+      const ms = 1000 * (frame / buf.sampleRate - (attackOffset[id] ?? 0));
+      check(ms >= 0 && ms < 3, id + ' attack at ' + ms);
+      onset[id] = ms.toFixed(2);
+      const stop = sfx.play('grass.run' + index, .5, 1, 0);
+      check(stop && trace.at(-1).sound === id, 'wrong take');
+      stop();
+    }
+    sfx.play('wood.impact');
+    check(trace.at(-1).status === 'planned' && !trace.at(-1).sound, 'new layer leaked');
+    for (const id of ['crateBreak1', 'crateBreak2', 'yelp1', 'death', 'bridgeStepLeft', 'bridgeStepRight', 'bridgeLand']) {
+      const stop = sfx.play(id);
+      check(stop && trace.at(-1).sound === (id === 'yelp1' ? 'takeDamage' : id), 'wrong recording ' + id);
+      stop();
+    }
+    sfx.waterPlop();
+    sfx.countdownBeep();
+    check(trace.slice(-2).map(e => e.sound).join() === 'waterPlop,countdownBeep', 'missing procedural event');
+    const rendered = [];
+    for (const [channel, suffix, id] of [
+      ['skate','roll','skateLoop'], ['grind','scrape','grindLoop'], ['wallride','roll','wallrideLoop'],
+    ]) {
+      let node;
+      for (const material of MATERIALS) {
+        sfx.setLoop(channel, material + '.' + suffix, true, .3, 1);
+        const live = sfx.loops.get(channel)?.src;
+        check(live && live.loop && live.buffer === sfx.buffers.get(id), 'wrong loop ' + channel);
+        check(!node || node === live, 'restarted ' + channel + ' at ' + material);
+        node = live;
+      }
+      check(node.loopStart === 0 && node.loopEnd * node.buffer.sampleRate === node.buffer.length-1, 'loop end');
+      // Render multiple turns at both common device rates. Compare with the
+      // decoded file frame by frame, catching static, frozen tails and wraps.
+      const bytes = await (await fetch('/sfx/' + FILES[id])).arrayBuffer();
+      for (const rate of [44100, 48000]) {
         const decoder = new OfflineAudioContext(1, 1, rate);
-        const buffer = await decoder.decodeAudioData(bytes.slice(0));
-        for (const [cue, [start, duration]] of regions) {
-          sfx.setLoop('audit', cue, true, 0.5, 1);
-          const live = sfx.loops.get('audit').src;
-          check(live.loopStart === start && live.loopEnd === start + duration, 'wrong region ' + cue);
-          check(live.buffer === sfx.buffers.get('player/' + bank), 'wrong bank ' + cue);
-          sfx.stopLoops();
-          const period = Math.round(duration * rate);
-          const offline = new OfflineAudioContext(1, period * 3, rate);
-          const node = offline.createBufferSource();
-          node.buffer = buffer;
-          node.loop = true;
-          node.loopStart = live.loopStart;
-          node.loopEnd = live.loopEnd;
-          node.connect(offline.destination);
-          node.start(0, start);
-          const rendered = (await offline.startRendering()).getChannelData(0);
-          let power = 0, error = 0;
-          for (let i = period; i < 2 * period; i++) {
-            power += rendered[i] ** 2;
-            error += (rendered[i] - rendered[i + period]) ** 2;
-          }
-          check(power > 1 && error / power < 0.005, 'failed repeated loop ' + cue + ' at ' + rate);
-          repeatError = Math.max(repeatError, error / power);
-          repeats++;
+        const buf = await decoder.decodeAudioData(bytes.slice(0));
+        const period = buf.length-1;
+        const offline = new OfflineAudioContext(buf.numberOfChannels, period*3, rate);
+        const src = offline.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.loopStart = node.loopStart;
+        src.loopEnd = period / rate;
+        src.connect(offline.destination);
+        src.start();
+        const result = await offline.startRendering();
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+          const input = buf.getChannelData(ch), out = result.getChannelData(ch);
+          let worst = 0;
+          for (let i = 0; i < out.length; i++) worst = Math.max(worst, Math.abs(out[i] - input[i % period]));
+          check(worst < .0001, id + ' playback deviated at ' + rate + ' by ' + worst);
         }
+        rendered.push(id + '@' + rate);
       }
     }
-    check(repeats === loops * rates.length, 'missing loop tests');
-    return { shots, loops, peak, worstSeam, decodedBytes, repeats, repeatError };
+    sfx.stopLoops();
+    check(!sfx.loops.size && !sfx.tails.size, 'pause leaked loops');
+    return { decoded: sfx.buffers.size, aliases: soundRoutes.size, onset, rendered };
   });
-  console.log(report);
   assert.deepEqual(errors, []);
+  console.log('PASS', report);
 } finally {
   await browser.close();
 }

@@ -1,3 +1,4 @@
+import { addActionBays, SOUND_ACTIONS } from './sound-actions';
 import type { CustomComponent, CustomLevelData } from '../level';
 import type { ContactMaterial } from '../playerSound';
 
@@ -28,8 +29,10 @@ export const SOUND_BAYS: readonly {
   { material: 'cloud', label: 'Clouds', tex: 'solid', color: '#faf3ff' },
 ];
 
+export const SOUND_STOPS = [...SOUND_BAYS, ...SOUND_ACTIONS];
+
 export function soundBayIndex(z: number): number {
-  return Math.max(0, Math.min(SOUND_BAYS.length, Math.floor(-z / BAY_LENGTH)));
+  return Math.max(0, Math.min(SOUND_STOPS.length, Math.floor(-z / BAY_LENGTH)));
 }
 
 // Paint only. A single mesh per section keeps the arrows and the bail
@@ -118,7 +121,8 @@ for (const [i, { material, label, tex, color }] of SOUND_BAYS.entries()) {
   });
 }
 
-const end = -BAY_LENGTH * SOUND_BAYS.length;
+addActionBays(components, SOUND_BAYS.length, BAY_LENGTH);
+const end = -BAY_LENGTH * SOUND_STOPS.length;
 components.push(
   // Keep the optional trial pickup behind the start, out of every approach.
   { t: 'clock', p: [8.5, 0, -1.5] },
@@ -130,6 +134,6 @@ components.push(
 
 export const SOUND_CHECK_LEVEL: CustomLevelData = {
   v: 1, name: 'Sound Check', sky: 'day', spawn: [0, .08, -3], startWarpPad: false,
-  groups: SOUND_BAYS.map(({ label }, i) => ({ id: i + 1, nm: label, editorOnly: true })),
+  groups: SOUND_STOPS.map((bay, i) => ({ id: i + 1, nm: bay.label, editorOnly: !('id' in bay && bay.id === 'blast') })),
   edgeGrindingRevision: 1, crateLayoutRevision: 1, killY: -12, components,
 };

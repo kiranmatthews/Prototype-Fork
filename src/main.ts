@@ -1444,6 +1444,7 @@ resize();
 
 const input = new Input(false, () => gameFlow?.developerChromeVisible ?? false);
 const ui = new UI();
+const soundTraceEnabled = new URLSearchParams(location.search).get('soundTrace') === '1';
 let soundCheckHud: ReturnType<typeof createSoundCheckHud> | undefined;
 // Side-by-side park camera playtests: ?strafe=1 or ?strafe=0 sets Strafe Holds Camera, and
 // ?phonelens=1 or ?phonelens=0 Shopify Phone Lens, over any saved tuning (the rows show it).
@@ -4792,11 +4793,19 @@ function advanceFrame(nowMs: number): void {
   ui.raceHud.setBlocked(gameFlow.blocksGameplay||editor.active||paused);
   gameFlow.update(nowMs);
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
-  if (current.id === SOUND_CHECK_ID && !gameFlow.blocksGameplay && !editor.active && !paused) {
-    soundCheckHud ??= createSoundCheckHud(input);
+  const inSoundLab = current.id === SOUND_CHECK_ID;
+  if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
+    if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {
+      soundCheckHud.dispose();
+      soundCheckHud = undefined;
+    }
+    soundCheckHud ??= createSoundCheckHud(input, inSoundLab, (index, x) => {
+      if (current.id === SOUND_CHECK_ID && !editor.active && !paused && !gameFlow.blocksGameplay)
+        player.warpCheckpoint(level, 1, { index, x });
+    });
     soundCheckHud.update(player);
   } else if (soundCheckHud) {
-    soundCheckHud.root.remove();
+    soundCheckHud.dispose();
     soundCheckHud = undefined;
   }
   competitionUI.setInputBlocked(gameFlow.blocksGameplay||editor.active);

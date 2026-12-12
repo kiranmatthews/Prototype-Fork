@@ -102,7 +102,12 @@ try {
     for (const event of steady) {
       const index = event.side === 'left' ? 0 : 1, i = rendered.findIndex(r => r.frame === event.frame);
       const previous = rendered[i - 1].heights[index], before = rendered[i - 2].heights[index], now = event.heights[index];
-      assert.ok(now <= .012 || previous <= before + .0003 && previous <= now + .0003, `${name}: attack away from sole landing`);
+      const next = rendered[i + 1].heights[index];
+      // Judge independently against the shoe's observed minimum, including
+      // the frame AFTER playback. No rising-foot event beyond one frame.
+      const low = now <= previous + .0003 && now <= next + .0003;
+      const afterLow = previous <= before + .0003 && previous <= now + .0003;
+      assert.ok(now <= .012 || low || afterLow, JSON.stringify({ name, frame: event.frame, before, previous, now, next }));
       assert.ok(now <= event.heights[1 - index] + .006, `${name}: airborne swing foot sounded`);
     }
     results.push({ name, steps: steady.length, meanInterval: (steady.at(-1).frame - steady[0].frame) / (60 * (steady.length - 1)) });

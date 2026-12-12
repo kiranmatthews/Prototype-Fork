@@ -15,10 +15,11 @@ const stones=[
   {t:'decor',dkind:'trialsv2riverstonec',p:[34.8,-14.7,-238.1],s:[6.5,1,4]},
 ];
 try{
+  // Initialise the SSR level registry before its water modules import it back.
+  const {Level,normalizeCustomLevelData,parseCustomLevelJson,migrateCustomLevel}=await server.ssrLoadModule('/src/level.ts');
   const {createJungleStreamMaterial,jungleStreamContacts,JungleStreamSkyReflection}=await server.ssrLoadModule('/src/jungleStream.ts');
   const {createStandingWaterMaterial,isStandingWater}=await server.ssrLoadModule('/src/standingWater.ts');
   const {TREEHOUSE_SOFT_SHADOW_CHUNK,addTreehouseTrialsMaterialLook}=await server.ssrLoadModule('/src/treehouseTrialsPresentation.ts');
-  const {Level,normalizeCustomLevelData,parseCustomLevelJson,migrateCustomLevel}=await server.ssrLoadModule('/src/level.ts');
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(water.vertices,3));geo.setIndex(water.indices);geo.computeVertexNormals();
   const originalPositions=Array.from(geo.attributes.position.array),originalIndices=Array.from(geo.index.array);
   const contacts=jungleStreamContacts(water,geo,[...stones,

@@ -1,21 +1,20 @@
 // Run with node tools/player-foley/course.mjs. Use production physics and
 // sample the sound mixer, including the dry structures above the wading pool.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { Vector3 } from 'three';
 import { withBlockworksRuntime } from '../blockworks-runner.mjs';
 
-const banks = JSON.parse(await readFile(new URL('../../src/playerFoley.json', import.meta.url), 'utf8'));
 await withBlockworksRuntime(async ({ p, l, tick, server, sourceModule }) => {
-  const { SOUND_BAYS, SOUND_CHECK_LEVEL, BAY_LENGTH } = sourceModule;
+  const { MATERIALS } = await server.ssrLoadModule('/src/soundRoutes.ts');
+  const { SOUND_STOPS, SOUND_BAYS, SOUND_CHECK_LEVEL, BAY_LENGTH } = sourceModule;
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const { contactMaterial } = await server.ssrLoadModule('/src/playerSound.ts');
   const { sfx } = await server.ssrLoadModule('/src/audio.ts');
   const order = SOUND_BAYS.map(bay => bay.material);
   assert.ok(normalizeCustomLevelData(SOUND_CHECK_LEVEL));
-  assert.deepEqual([...order].sort(), Object.keys(banks).filter(key => banks[key][key + '.roll']).sort());
-  assert.equal(l.checkpoints.length, order.length - 1);
-  assert.equal(l.rails.length, order.length * 4); // two copings, grind rail and trip bar
+  assert.deepEqual(order, MATERIALS);
+  assert.equal(l.checkpoints.length, SOUND_STOPS.length - 1);
+  assert.ok(l.rails.length >= order.length * 4); // two copings, grind rail and trip bar
 
   for (const [i, material] of order.entries()) {
     tick({ warpForwardPressed: i > 0 });
@@ -53,7 +52,7 @@ await withBlockworksRuntime(async ({ p, l, tick, server, sourceModule }) => {
     for (const jumpHeld of [false, true]) {
       p.respawn(l, true);
       const contacts = [];
-      for (let f = 0; f < 4250 && p.state !== 'finished'; f++) {
+      for (let f = 0; f < 9800 && p.state !== 'finished'; f++) {
         tick({ moveY: 1, jumpHeld });
         p.updateMovementAudio(false, false);
         if (p.pos.z > -order.length * BAY_LENGTH) {
@@ -62,7 +61,7 @@ await withBlockworksRuntime(async ({ p, l, tick, server, sourceModule }) => {
         }
       }
       assert.deepEqual(contacts, order);
-      assert.equal(p.state, 'finished');
+      assert.equal(p.state, 'finished', JSON.stringify([p.pos, p.state, p.isBailing, jumpHeld]));
       assert.deepEqual(roll, jumpHeld ? [...order, 'concrete'].map(key => key + '.roll') : []);
     }
   } finally {
@@ -113,7 +112,92 @@ await withBlockworksRuntime(async ({ p, l, tick, server, sourceModule }) => {
   let fell = false;
   for (let f = 0; f < 220; f++) fell = tick().state === 'dead' || fell;
   assert.ok(fell && p.grounded && p.pos.z === l.spawnPos.z);
-  console.log('Sound Check passed all surfaces, obstacles, checkpoint skips, falls and both centre runs.');
+  // Exercise real interactions. A station label or a successful direct
+  // audio preview does not prove that the player can actually reach a cue.
+  const a = await server.ssrLoadModule('/src/animation/index.ts');
+  const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  const { resolveSound } = await server.ssrLoadModule('/src/soundRoutes.ts');
+  await p.preparePresentationAssets();
+  const rig = a.RigBinding.fromSculptRuntime(p.animationRig.root);
+  const runtime = createCharacterAnimationRuntime(p, a.createPlayerStarterAnimationSuite(rig.definition));
+  const play = sfx.play, plop = sfx.waterPlop;
+  const calls = [];
+  sfx.play = name => { calls.push(name); };
+  sfx.waterPlop = () => { calls.push('waterPlop'); };
+  function take(id, x, frames, { jump, spin, board = false, render = false } = {}) {
+    const index = SOUND_STOPS.findIndex(bay => bay.id === id);
+    calls.length = 0;
+    assert.ok(index >= 0 && p.warpCheckpoint(l, 1, { index, x }));
+    assert.equal(l.currentSpawn.x, x);
+    assert.ok(!calls.includes('lifeGet'), 'debug navigation sounded like a checkpoint');
+    runtime.restart();
+    let launched = false;
+    const states = new Set();
+    for (let f = 0; f < frames; f++) {
+      const d = -index * BAY_LENGTH - p.pos.z;
+      const launch = !launched && d > jump;
+      if (launch) launched = true;
+      tick({ moveY: 1, jumpHeld: board || launch, spinHeld: Math.abs(d-spin) < 1.3, grindHeld: id === 'balance' });
+      states.add(p.state);
+      if (render) {
+        const onDeck = p.groundHit?.mesh.userData.bridgeBoard;
+        const count = calls.length;
+        p.applyRenderInterpolation(1);
+        p.updateFootstepAudio();
+        p.restoreRenderPose();
+        if (onDeck) assert.ok(!calls.slice(count).some(c => /[.](run|walk)/.test(c)), 'doubled bridge step');
+      }
+    }
+    return states;
+  }
+  function expect(...ids) {
+    for (const id of ids) assert.ok(calls.includes(id), 'missing ' + id + ' in ' + JSON.stringify(calls));
+  }
+  try {
+    assert.equal(l.ropeBridges.diagnostics.decks, 1);
+    assert.ok(l.ropeBridges.diagnostics.boards > 1);
+    take('bridges', -7, 200, { render: true });
+    expect('bridgeStepRight','bridgeStepLeft');
+    assert.ok(l.ropeBridges.diagnostics.carried > 0);
+    take('bridges', -7, 180, { render: true, jump: 8 });
+    expect('bridgeLand');
+    assert.equal(calls.filter(c => c === 'bridgeLand').length, 1);
+    take('bridges', 7, 160, { spin: 11 });
+    expect('woosh2');
+    assert.ok(p.grounded && p.pos.z < -SOUND_BAYS.length * BAY_LENGTH - 20);
+    assert.ok(take('ledge', -7, 155, { jump: 11 }).has('hang'));
+    expect('ledgeGrab');
+    assert.ok(take('swing', -7, 145, { jump: 11 }).has('rope'));
+    expect('ropeCatch', 'ropeGrip');
+    assert.ok(take('swing', 9, 136, { jump: 11 }).has('rope'));
+    expect('chainCatch', 'chainGrip');
+    assert.ok(take('balance', -7, 110, { board: true }).has('grind'));
+    expect('railLand');
+    for (let n = 0; n < 2; n++) {
+      take('boxes', -7, 115, { spin: 12 });
+      assert.equal(calls.filter(key => /^crateBreak[12]$/.test(key)).length, 1, 'wood box or reset failed');
+    }
+    take('impact', -7, 145, { board: true });
+    expect('pad');
+    assert.ok(calls.some(key => resolveSound(key) === 'takeDamage'));
+    take('props', -7, 120, { board: true });
+    expect('trashcanCrush', 'trashcanFall');
+    take('props', 7, 150, { board: true });
+    expect('crateBreak1', 'crateBreak2');
+    assert.ok(take('swim', -7, 160).has('swim'));
+    expect('splash');
+    assert.ok(take('swim', 7, 150).has('dead'));
+    expect('waterPlop');
+    take('tricks', 7, 146);
+    expect('portal');
+    take('pickup', 7, 225, { jump: 21.5 });
+    assert.ok(l.crystalPickup?.collected, JSON.stringify([p.pos, calls]));
+    expect('crystalGet');
+    console.log('PASS Sound Check surfaces, both centre runs, stations, original wood, voice, bridge, ledge, chain, rope, water and props.');
+  } finally {
+    sfx.play = play;
+    sfx.waterPlop = plop;
+  }
 }, {
   modulePath: '/src/levels/sound-check.ts',
   source: s => s.SOUND_CHECK_LEVEL,

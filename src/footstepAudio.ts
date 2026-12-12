@@ -1,5 +1,6 @@
 import { sfx } from './audio';
 import {contactMaterial, type ContactMaterial} from './playerSound';
+import { MATERIALS } from './soundRoutes';
 import type { SurfaceKind } from './puffs';
 
 export type FootSide = 'left' | 'right';
@@ -12,7 +13,7 @@ export type FootstepGait = 'walk' | 'run';
 export const FOOTSTEP_BANKS: Partial<Record<FootstepSurface, Partial<Record<FootstepGait, readonly string[]>>>> = {
   generic: { walk: ['concrete.walk0','concrete.walk1','concrete.walk2'], run: ['concrete.run0','concrete.run1','concrete.run2'] },
 };
-for (const surface of ['concrete','asphalt','stone','dirt','sand','grass','wood','metal','ice','cloud','water','mud','snow','rubber'] as const) {
+for (const surface of MATERIALS) {
   FOOTSTEP_BANKS[surface] = {
     walk: [0,1,2].map(i=>surface+'.walk'+i),
     run: [0,1,2].map(i=>surface+'.run'+i),
@@ -31,6 +32,7 @@ export function footstepSurface(surface: SurfaceKind, materialName: string): Foo
 
 interface FootContact {
   previous: number;
+  drop: number;
   peak: number;
   trough: number;
   armed: boolean;
@@ -47,7 +49,7 @@ export class FootstepContacts {
 
   reset(): void { this.feet = null; }
 
-  sample(heights: readonly [number, number], scuffing = false): FootSide[] {
+  sample(heights: readonly [number, number], scuffing = false, running = false): FootSide[] {
     if (!heights.every(Number.isFinite)) { this.reset(); return []; }
     if (this.scuffing !== scuffing) this.reset();
     this.scuffing = scuffing;
@@ -55,7 +57,7 @@ export class FootstepContacts {
     // other even at contact. Relative lift removes the shared torso bounce;
     // a fresh rise and completed fall identify each small corrective scuff.
     const signals = scuffing ? [heights[0] - heights[1], heights[1] - heights[0]] : heights;
-    this.feet ??= signals.map(height => ({ previous: height, peak: height, trough: height, armed: false, descending: false })) as [FootContact, FootContact];
+    this.feet ??= signals.map(height => ({ previous: height, drop: 0, peak: height, trough: height, armed: false, descending: false })) as [FootContact, FootContact];
     const landed: FootSide[] = [];
     for (const index of [0, 1] as const) {
       const foot = this.feet[index], height = heights[index], other = heights[1 - index];
@@ -70,13 +72,21 @@ export class FootstepContacts {
       foot.peak = Math.max(foot.peak, signal);
       if (signal < foot.previous - .0003) foot.descending = true;
       const atFloor = !scuffing && height <= .012 && height <= foot.previous + .0003;
+      // The floating jog never crosses the ground plane. Waiting for the
+      // first upward sample costs a frame. On a braking downstroke recognise
+      // the low point while the sole is still descending. Always require a
+      // full relative lift and fall. Glides and hand plants use their own cues.
+      const drop = foot.previous - signal;
+      const settling = running && !scuffing && signal < .115 && drop >= 0 &&
+        foot.drop > .008 && drop <= Math.min(.008, foot.drop * .48) && foot.peak - signal > .14;
       const bottomOfStride = foot.descending && signal >= foot.previous - .0003;
-      if (foot.armed && foot.peak - signal >= .025 && (scuffing || height <= other + .006) && (atFloor || bottomOfStride)) {
+      if (foot.armed && foot.peak - signal >= .025 && (scuffing || height <= other + .006) && (atFloor || settling || bottomOfStride)) {
         landed.push(index === 0 ? 'left' : 'right');
         foot.armed = false;
         foot.descending = false;
         foot.peak = foot.trough = signal;
       }
+      foot.drop = drop;
       foot.previous = signal;
     }
     return landed;

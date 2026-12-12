@@ -94,21 +94,21 @@ export function contactMaterial(hit?: Support | null, wet = false): ContactMater
 // Audio events never consume the simulation's random stream.
 export class PlayerSound {
   private voice = 0;
-  private impact = 0;
   private lastSupport: ContactMaterial = 'concrete';
 
   reset(): void {
     this.lastSupport = 'concrete';
   }
 
-  reaction(strong: boolean): void {
+  reaction(strong: boolean, volume = .8): void {
     this.voice = (this.voice + 1) % 3;
-    sfx.play((strong ? 'yelp' : 'grunt') + (1 + this.voice), strong ? 0.71 : 0.58, 1, 0.034);
+    sfx.play((strong ? 'yelp' : 'grunt') + (1 + this.voice), volume);
   }
 
   hit(surface: ContactMaterial, force: number, heavy = false): void {
     const level = Math.min(1, Math.max(0.05, force));
-    const kind = heavy ? 'fall' : 'run' + (this.impact++ % 3);
+    // An extra impact layer must never double the attack of a planted shoe.
+    const kind = heavy ? 'fall' : 'impact';
     sfx.play(surface + '.' + kind, level * 0.75, heavy ? 1.1 - level * 0.21 : 1, 0.043);
   }
 
@@ -117,6 +117,7 @@ export class PlayerSound {
   mix(frame: {
     material: ContactMaterial | null;
     speed: number;
+    boardSpeed: number;
     roll: boolean;
     braking: boolean;
     grind: 'rope' | ContactMaterial | null;
@@ -131,16 +132,15 @@ export class PlayerSound {
     const s = this.lastSupport,
       speed = Math.abs(frame.speed),
       velocity = Math.min(1, speed / 32);
-    const grit = frame.grind;
-    sfx.setLoop('skate', s + '.roll', frame.roll, 0.14 + 0.4 * Math.sqrt(velocity), 0.68 + velocity * 0.88);
+    const grit = frame.grind, board = Math.abs(frame.boardSpeed);
+    sfx.setLoop('skate', s + '.roll', frame.roll, Math.min(.55, .15 + board / 90), .85 + board / 120);
     sfx.setLoop(
       'grind',
       grit === 'rope' ? 'ropeSlide' : !grit || grit === 'metal' ? 'truckGrind' : grit + '.scrape',
       !!grit,
-      0.29 + 0.26 * velocity,
-      0.78 + 0.58 * velocity,
+      .55, 1,
     );
-    sfx.setLoop('tail-scrape', s + '.scrape', frame.braking, 0.14 + 0.29 * velocity, 0.7 + 0.46 * velocity);
+    sfx.setLoop('tail-scrape', s + '.scrape', frame.braking, Math.min(.34, .08 + board / 45), .62 + board / 70);
     sfx.setLoop(
       'body-drag',
       s + '.scrape',
@@ -152,10 +152,9 @@ export class PlayerSound {
       'wallride',
       (frame.wall ?? 'concrete') + '.roll',
       !!frame.wall,
-      0.31 + 0.17 * velocity,
-      1.04 + 0.45 * velocity,
+      .5, 1.15,
     );
-    sfx.setLoop('kite-scrape', 'metal.scrape', frame.kite, 0.38, 0.76);
+    sfx.setLoop('kite-scrape', 'metal.scrape', frame.kite, .65, .78);
     sfx.setLoop(
       'swim',
       'swimWake',

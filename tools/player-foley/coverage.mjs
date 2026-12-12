@@ -1,0 +1,180 @@
+// Review the diff after --write. A regenerated table cannot approve audio.
+// originals.json is a separate, pinned receipt for the pre-replacement tree.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
+import ts from 'typescript';
+
+const read = name => readFileSync(name, 'utf8');
+const filesUnder = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+  entry.isDirectory() ? filesUnder(dir + '/' + entry.name) : [dir + '/' + entry.name]).sort();
+const snapshot = JSON.parse(read('tools/player-foley/originals.json'));
+const original = {};
+const archive = [];
+const root = 'public/sfx/';
+for (const [path, { id, sha256 }] of Object.entries(snapshot.files)) {
+  assert.equal(createHash('sha256').update(readFileSync(root + path)).digest('hex'), sha256, 'changed original ' + path);
+  if (id) original[id] = path;
+  else archive.push(path);
+}
+assert.deepEqual(filesUnder('public/sfx').map(path => path.slice(root.length)), Object.keys(snapshot.files).sort(),
+  'unexpected asset in the baseline library');
+
+const result = await build({
+  stdin: { contents: "export * from './src/audio'; export * from './src/soundRoutes'; export * from './src/levels/sound-check';",
+    resolveDir: process.cwd() },
+  bundle: true, format: 'esm', write: false, define: { 'import.meta.env': '{}' },
+});
+globalThis.window = { addEventListener() {} };
+const { FILES, MATERIALS, cues, soundRoutes, resolveSound, SOUND_BAYS, SOUND_STOPS, SOUND_CHECK_LEVEL } =
+  await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+assert.deepEqual(FILES, original, 'original logical name or path changed');
+assert.equal(cues.size, 0, 'unapproved sample regions');
+assert.deepEqual(SOUND_BAYS.map(b => b.material), [...MATERIALS]);
+for (const [key, id] of soundRoutes) {
+  assert.equal(resolveSound(key), id);
+  assert.ok(id === null || Object.hasOwn(FILES, id), 'missing alias target ' + key);
+}
+for (const material of MATERIALS) {
+  for (const gait of ['run','walk']) for (let i = 0; i < 3; i++)
+    assert.equal(resolveSound(material + '.' + gait + i), 'footstep' + (i + 1));
+  for (const [suffix, channel, expected] of [
+    ['roll','skate','skateLoop'], ['roll','wallride','wallrideLoop'], ['scrape','grind','grindLoop'],
+    ['scrape','body-drag',null], ['scrape','mud-rev',null],
+  ]) assert.equal(resolveSound(material + '.' + suffix, channel), expected);
+}
+
+const references = [
+  [/^bridge/, '15 left · hanging deck, distinct steps and touchdown'],
+  [/^footstep/, '01–14 · shoe contact, jump fallback, vault and clamber'],
+  [/^ledgeGrab/, '16–17 · jump from the stripe, catch rope, chain or ledge'],
+  [/^board(Push|Down|Scuff)/, 'Park mode · push, put down, pivot on griptape'],
+  [/^(grindLoop|railLand)/, '01–14 left, 18 · lock on, grind, brake, balance or vault'],
+  [/^skateLoop/, '01–14 middle · hold board and cross a seam'],
+  [/^wallrideLoop/, '19 left · ride the long wall'],
+  [/^(skateTransition|skateHalt|ollie|specialTrick)/, '01–14 right, 19, 27 · launch, halt, land and trick'],
+  [/^(slide|spin|woosh)/, '01 middle, 15–19, 26–28 · action, traversal and mechanisms'],
+  [/^(crunch|takeDamage|death)/, '20, 24, 28 · impact, damage and fatal fall'],
+  [/^(bouncyBounce|crateBounce|crateBreak)/, '13, 21, 25 · net, boxes, board and scenery'],
+  [/^(wumpa|mask|lifeGet|crystalGet|fruitSpun|uberMusic)/, '22 · collect, spin away, lose a mask or stack three. Checkpoint and tally reuse rewards'],
+  [/^tnt/, '23 · fuse alternation and detonation, also minefields and race items'],
+  [/^trashcan/, '25 left · hit the can, watch the body and lid separately'],
+  [/^enemy(Bull|Drone|Frog|Sentry)/, '30 · approach, let the attack finish, retreat and return'],
+  [/^enemy(Metal|Goblin)/, 'Ghost Train or Nightworks · variant footsteps and idle'],
+  [/^enemy/, '29–30 · patrol, attack and defeat. Alternate variants use the enemy table'],
+  [/^moa/, '31 · wait for the two beak beats'],
+  [/^kart/, 'Coconut Cart Rally · drive, drift, land, crash, burn, boost and release'],
+  [/^boulderCamera/, 'Rolling Bones · let the chase reach the camera'],
+  [/^carlisle/, 'Carlisle shipyard · change height over water'],
+  [/^rooftop/, 'Rooftop Relay · wait for a storm and pause during thunder'],
+];
+const rows = [], line = text => rows.push(text ?? '');
+const q = text => '`' + String(text).replaceAll('`', '′').replaceAll('|', '\\|') + '`';
+const table = columns => {
+  line('| ' + columns.join(' | ') + ' |');
+  line('| ' + columns.map(() => '---').join(' | ') + ' |');
+};
+const row = (...cells) => line('| ' + cells.join(' | ') + ' |');
+const gap = 'Planned, silent';
+const count = Object.keys(FILES).length;
+const silent = [...soundRoutes.values()].filter(id => id === null).length;
+const course = SOUND_CHECK_LEVEL.components;
+line('# Sound Check reference');
+line();
+line('Generated by ' + q('node tools/player-foley/coverage.mjs --write') + '. See the [listening plan](PLAYER_FOLEY.md) for controls, recording decisions and tests.');
+line();
+line('## Stations');
+line();
+table(['Stop', 'Fixture', 'Left lane', 'Right lane']);
+for (const [i, station] of SOUND_STOPS.entries()) {
+  assert.ok(course.some(c => c.grp === i + 1), station.label);
+  row(i+1, station.label, station.left ?? 'Grind rail, outer trip bar', station.right ?? 'Kicker and pad');
+}
+line();
+line('## Original library');
+line();
+line(count + ' registered IDs. The [receipt](../tools/player-foley/originals.json) pins all ' + Object.keys(snapshot.files).length +
+  ' files and original assignments at ' + q(snapshot.base) + '. A suggested test is not a listening approval.');
+line();
+table(['ID', 'File under public/sfx', 'Test']);
+for (const id of Object.keys(FILES).sort()) {
+  const test = references.find(([regex]) => regex.test(id));
+  assert.ok(test, 'provide a listening test for ' + id);
+  row(q(id), q(FILES[id]), test[1]);
+}
+line();
+line('Retained outside the mixer registry. These have no active game route in this snapshot.');
+line();
+for (const name of archive) line('- ' + q(name) + (/\.wav$/.test(name) ? ' — archived take' : ' — metadata'));
+line();
+line('## Logical requests');
+line();
+line(soundRoutes.size + ' aliases, including ' + silent + ' deliberately silent entries. Direct IDs use the library above. Channel overrides below take precedence.');
+line();
+table(['Request', 'Default output']);
+for (const key of [...soundRoutes.keys()].sort()) row(q(key), resolveSound(key) ? q(resolveSound(key)) : gap);
+line();
+table(['Channel', 'Example request', 'Effective output']);
+for (const [channel, request] of [
+  ['skate','wood.roll'], ['grind','truckGrind'], ['grind','ropeSlide'], ['grind','stone.scrape'],
+  ['tail-scrape','wood.scrape'], ['kite-scrape','metal.scrape'], ['body-drag','wood.scrape'],
+  ['wallride','wood.roll'], ['swim','swimWake'], ['air-rush','windRush'], ['mud-rev','mud.scrape'],
+]) {
+  const target = resolveSound(request, channel);
+  row(q(channel), q(request), target ? q(target) : gap);
+}
+
+// Parse the real calls, including multiline expressions, helper calls, enemy
+// event tables and the original procedural/HTML outputs outside the library.
+const calls = [];
+function scan(path) {
+  const source = read(path);
+  if (!/sfx\b|playEnemySound|updateEnemySounds|\.setLoop\(|AudioContext|new Audio\(|\.onImpact|\.play\('trashcan|\.impact\(board|ropeBridgeContacts|\.countdownBeep\(/.test(source)) return;
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const walk = (node, owner) => {
+    if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isClassDeclaration(node)
+      || ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) && node.name) owner = node.name.getText(file);
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      const callee = node.expression.getText(file);
+      let idx;
+      if (/^(sfx|this\.audio)\.(play|playManaged|setLoop|playJump|countdownBeep|waterPlop)$/.test(callee))
+        idx = /setLoop|playManaged/.test(callee) ? 1 : /\.play$/.test(callee) ? 0 : -1;
+      else if (/^(this\.playCrateSound|this\.shot)$/.test(callee)) idx = 1;
+      else if (callee === 'this.playNearbySound' || callee === 'this.play' && /\/(audio|trashcan)\.ts$/.test(path)
+        || callee === 'sound' && path.endsWith('enemies/sounds.ts')) idx = 0;
+      else if (/^(this\.sound\.(hit|reaction|mix)|this\.footstepAudio\.(palm|play)|bridge\.step|boardTake|updateEnemySounds|playEnemySound|this\.impact|this\.onImpact|voice\.play|Audio|AudioContext|ctx\.createOscillator|this\.ctx\.createOscillator)$/.test(callee)) idx = -1;
+      if (idx !== undefined) {
+        const arg = node.arguments?.[idx];
+        if (arg && ts.isStringLiteralLike(arg)) {
+          const target = resolveSound(arg.text);
+          assert.ok(target === null || Object.hasOwn(FILES, target), 'unresolved literal ' + arg.text + ' in ' + path);
+        }
+        const at = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+        const text = node.getText(file).replace(/\s+/g,' ').replace(/\s*\/\/[^\n]*/g, '');
+        calls.push({ path, at, owner, text: callee === 'this.sound.mix' ? 'this.sound.mix(…)' : text });
+      }
+    }
+    ts.forEachChild(node, child => walk(child, owner));
+  };
+  walk(file, 'module');
+}
+for (const path of filesUnder('src')) if (path.endsWith('.ts') && !path.endsWith('.d.ts')) scan(path);
+assert.ok(calls.length >= 300 && calls.some(r => r.path === 'src/ropeBridges.ts'));
+line();
+line('## Source index');
+line();
+line(calls.length + ' call sites and table entries. Counts include stop branches, helper layers and multiple uses of shared recordings. Dynamic expressions show the runtime choices. This is a static index, not a count of unique sounds or successful plays.');
+let previous;
+for (const { path, at, owner, text } of calls) {
+  if (previous !== path) {
+    line(); line('### ' + path); line();
+    table(['Line', 'Owner', 'Call']);
+    previous = path;
+  }
+  row('[' + at + '](../' + path + '#L' + at + ')', q(owner), q(text));
+}
+const output = rows.join('\n') + '\n', dest = 'docs/PLAYER_SOUND_MAP.md';
+if (process.argv.includes('--write')) writeFileSync(dest, output);
+else assert.ok(read(dest) === output, 'stale sound map, review changes and run coverage.mjs --write');
+console.log('PASS', { files: Object.keys(snapshot.files).length, ids: count, requests: soundRoutes.size, silent, sites: calls.length });
