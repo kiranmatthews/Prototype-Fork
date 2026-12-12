@@ -25,6 +25,10 @@ const menuForms = [
   // Each 日 in 晶 has two openings. Each corner of 器 contains one 口.
   {char: '晶', language: 'zh-Hans', openings: [[.25,0,.75,.48,2], [0,.48,.49,1,2], [.51,.48,1,1,2]]},
   {char: '器', language: 'zh-Hans', openings: [[0,0,.41,.34,1], [.59,0,1,.34,1], [0,.65,.41,1,1], [.59,.65,1,1,1]]},
+  // The Japanese 竜 in 滝 retains four windows in its central 田.
+  {char: '滝', language: 'ja', openings: [[.34,.42,.61,.59,1], [.61,.42,.86,.59,1], [.34,.59,.61,.77,1], [.61,.59,.86,.77,1]]},
+  // On the right of 橋, include the hole inside the lower 口 itself.
+  {char: '橋', language: 'ja', openings: [[.51,.19,.80,.36,1], [.51,.36,.80,.52,1], [.54,.72,.755,.91,1]]},
 ].filter(form => ['jp/', 'sc/', 'common/'].some(region => library.glyphs[region + form.char]));
 for (const key of Object.keys(library.glyphs)) {
   if (!key.startsWith('jp/')) continue;

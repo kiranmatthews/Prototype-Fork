@@ -42,6 +42,14 @@ try {
   assert.deepEqual(make('E\u0301', 'fr'), make('É', 'fr'));
   const painted = (await json('src/roo-type/individual-metrics.json')).glyphs;
   const paintedKeys = Object.keys(painted);
+  if (painted['jp/「'] && painted['jp/」']) {
+    const opening = make('「', 'ja').glyphs[0].glyph;
+    const closing = make('」', 'ja').glyphs[0].glyph;
+    assert.ok(opening.inkLeft > closing.inkLeft + .35 && opening.inkTop < closing.inkTop - .2,
+      'Japanese quotation marks occupy opposite corners of their cells');
+    assert.equal(opening.advance, closing.advance);
+    assert.ok(Math.abs(opening.advance - 1.02) < .005);
+  }
   for (const [smallChar, fullChar] of ['っつ','ッツ','ぁあ','ぃい','ぅう','ぇえ','ぉお',
     'ァア','ィイ','ゥウ','ェエ','ォオ','ゃや','ゅゆ','ょよ','ャヤ','ュユ','ョヨ']) {
     if (!painted['jp/' + smallChar] || !painted['jp/' + fullChar]) continue;

@@ -17881,6 +17881,12 @@ All 1,079 required forms had an individually painted gold master by 00:56 UTC on
 
 The Font Studio now streams the archive into a single browser download so Chrome can save the full set. The hosted and self-contained Font Studio downloads each contained 867 byte-verified files in a 711,434,930-byte ZIP. The update retired 7 earlier atlas pages containing 179 entries. The hosted game build measured 989,998,558 bytes.
 
+At 06:38 UTC on December 12, about 21 hours and 11 minutes after the brief, the game had 1,000 playable character forms from 6,000 separate full-resolution paintings. These included 88 shared forms, 440 Japanese forms and 472 Simplified Chinese forms. The original and individual artwork covered all 1,664 Western production lines, 400 of 416 Japanese lines and 366 of 416 Simplified Chinese lines.
+
+The Japanese bridge kanji 橋 keeps the small 口 open inside its lower arch. The 田 in 滝 has four separate windows at 32 and 48 pixels in all three texture sizes. The new individual paintings preserve those shapes in both palettes. [Compare the original and revised menu lettering](../art/roo-locale-font/individual/menu-size-openings-proof.png).
+
+The hosted and self-contained Font Studio downloads each contained 1,037 byte-verified files in a 900,731,757-byte ZIP. The update retired 15 earlier atlas pages containing 379 entries. The hosted game build measured 990,084,672 bytes.
+
 ## 2026-12-12 — Bone Man animation continuity
 
 Prompt to local playable took about 24 minutes. The stopped rider now settles onto one ride reference while the stand and pivot clips animate the body and board. The arm and leg solves use the rig’s joint rotations and preserve the standing shoe contact and relaxed fingers. Both speeds of pushing play the drive and return. The changes also cover the brake release, mount, landing, grab transition, Indy waist fold, jump ankle and hanging loop. The movement controller and source assets are unchanged.
