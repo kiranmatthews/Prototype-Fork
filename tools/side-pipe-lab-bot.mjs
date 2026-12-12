@@ -94,12 +94,12 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
     if (from) { p.pos.set(from[0], from[1], 0); p.prevPos.copy(p.pos); }
     const log = { mounts: [], perches: [], hangs: [], stalls: [], exits: new Map(), transfers: new Map(), kills: [], waits: new Map(),
       switchAt: null, grinds: [], maxZ: 0, deaths: 0, bails: 0, grabs: 0, finished: false, t: 0, checkpoints: 0,
-      respawns: [], masksSpent: 0, firstEastReach: new Map(), eastmostBeforeSwitch: -Infinity, trouble: [], maxHeadingZ: 0,
+      respawns: [], firstEastReach: new Map(), eastmostBeforeSwitch: -Infinity, trouble: [], maxHeadingZ: 0,
       peak: new Map(), bounces: [], rides: [], cratesBroken: 0, topSpeed: new Map(), minY: Infinity, maxY: -Infinity,
       stairs: new Set(), pads: new Set(), slots: new Set(), stomps: [] };
     let jump = 0, jumpFrames = 14, stuck = 0, lastX = p.pos.x, spinWas = false, spinAge = 0, grindWas = false, grindAge = 0, hang = 0, heldWas = false;
     let perched = 0;
-    let prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, masks: p.masks, stall: false, perch: false, pipe: false,
+    let prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, stall: false, perch: false, pipe: false,
       x: p.pos.x, surface: p.surfaceName, grounded: p.grounded, crates: level.crates.filter(c => c.alive).length, vV: 0 };
     const alive = new Map(level.enemies.map(e => [e, e.alive]));
     const swing = new Map(); // pipe -> { side, peak } for the wall currently being climbed
@@ -323,13 +323,12 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (off?.flying) { if (p.state === 'air') off.exitSpin = Math.max(off.exitSpin, Math.abs(p.grabSpinAngle)); else off.flying = false; }
       if (p.state === 'hang' && prev.state !== 'hang') { log.grabs++; log.trouble.push(`ledge grab at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       if (p.isBailing && !prev.bail) { log.bails++; log.trouble.push(`bailed at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
-      if (p.masks < prev.masks) log.masksSpent++;
       log.checkpoints = level.checkpoints.filter(c => c.active).length;
       if (p.totalDeaths > prev.deaths) { log.deaths++; log.trouble.push(`died at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       if (prev.state === 'dead' && p.state !== 'dead') log.respawns.push({ x: p.pos.x, y: p.pos.y });
       if (trace && (!traceX || (p.pos.x > traceX[0] && p.pos.x < traceX[1])) && (i % trace === 0 || p.state !== prev.state || p.freeSkate !== prev.free))
         console.log(`## t${log.t.toFixed(2)} x${p.pos.x.toFixed(2)} y${p.pos.y.toFixed(2)} v${p.speed.toFixed(1)} vV${p.vVel.toFixed(1)} ${p.state}/${p.freeSkate ? 'board' : 'foot'}/${p.grounded ? 'gnd' : 'air'}${p.vertAir ? '/vert' : ''}${standing ? '/WAIT' : ''} ${p.surfaceName}${p.state === 'grind' ? ` bal ${p.balance.toFixed(2)} stick ${moveX}` : ''} lt${level.time.toFixed(2)}`);
-      prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, masks: p.masks, stall: stalled,
+      prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, stall: stalled,
         perch: p.dropInPerch, pipe: p.grounded && !!p.groundHit?.halfpipe,
         x: p.pos.x, surface: p.surfaceName, grounded: p.grounded, crates, vV: p.vVel };
       if (p.state === 'finished') { log.finished = true; return true; }

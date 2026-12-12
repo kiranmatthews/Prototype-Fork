@@ -192,7 +192,7 @@ export async function createPlaytest(menu: (message?: string) => void): Promise<
       look.step(input.lookX, input.lookY, dt);look.apply(camera, aim);
       snapVersion = p.renderSnapVersion;
       portrait.apply(camera, true);
-      presentation.prepareRender(camera);p.prepareMaskPresentation();puffs.update(dt, camera);
+      presentation.prepareRender(camera);puffs.update(dt, camera);
       sky.position.copy(camera.position);sun.target.position.copy(subject);sun.position.copy(subject);sun.position.x-=26;sun.position.y+=48;sun.position.z+=21;
       scene.updateMatrixWorld(true);camera.updateMatrixWorld();
       renderer.setRenderTarget(null);

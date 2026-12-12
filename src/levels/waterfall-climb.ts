@@ -58,7 +58,7 @@ function foe(name:string,p:P,kind:'hopper'|'turtle'|'spiker'='hopper',range=1.5)
 // Every crossing below is authored in context. Helpers make objects, never a
 // repeated chapter or switchback. Long connected stretches belong to skating.
 chapter(10,'Reedwater',[0,0,9],[-3,1.2,-91],'offset stones, a thin log and a drifting leaf');
-pad('Rooted arrival bank',[0,0,5],14,28);cache('Reedwater mask',[3,0,5],'mask');
+pad('Rooted arrival bank',[0,0,5],14,28);cache('Reedwater cargo',[3,0,5],'wood');
 pad('First wet stone',[-2,.3,-17],7,9);jump('Leave the river bank',[0,0,-8],[-2,.3,-13.5]);
 pad('Narrow fallen branch',[-2,.3,-35],3.6,19,'timber');jump('Land along the branch',[-2,.3,-20.6],[-2,.3,-26.4]);
 pad('Dragonfly stone',[1,.9,-51],7,7);jump('Branch to raised stone',[-2,.3,-43.6],[.1,.9,-48.4]);
@@ -74,7 +74,7 @@ path('Ride the fallen cedar',[[-3,1.2,-98],[1,2,-132],[10,4,-176],[7,7,-217],[-8
 pad('Cedar rail mounting crown',[-8,7,-286],10,13,'timber');
 pad('Cedar far-bank catch',[-2,7,-361],23,34);
 rail('Cedar spine over open river',[[-8,7.65,-280],[-8,8.2,-295],[-3,10,-315],[5,9,-333],[0,7.65,-353]],[-8,7,-282],[0,7,-357]);
-cache('Far-bank cedar cache',[4,7,-360],'mystery');cp('Lotus lookout checkpoint',[-4,7,-365]);
+cache('Far-bank cedar cache',[4,7,-360],'wood');cp('Lotus lookout checkpoint',[-4,7,-365]);
 
 chapter(12,'Lotus locks',[0,7,-371],[0,7,-466],'spin leaf, fragile stones and lateral ferry');
 pad('Lotus lock sill',[0,7,-375],11,10);jump('Step off the cedar bank',[0,7,-370],[0,7,-371.4]);
@@ -96,7 +96,7 @@ path('Millrace receiving channel',[[10,1.5,-624],[9,2,-645],[-10,4,-680],[-5,7,-
 WATERFALL_BEATS.push({name:'Ollie the broken millrace',from:[10,2,-610.8],to:[10,1.5,-628],kind:'gap'});
 act('ollie','Ollie the broken millrace',[10,1.5,-632],{from:[10,2,-610.8]});
 act('skate','Carve uphill into the catch basin',[0,9,-770],{points:[[10,1.5,-632],[9,2,-645],[-10,4,-680],[-5,7,-721],[0,9,-770]],stop:true});
-pad('Millrace catch basin',[0,9,-777],24,26);cache('Catch basin supplies',[-5,9,-778],'mystery');cp('Thunder pools checkpoint',[5,9,-781]);
+pad('Millrace catch basin',[0,9,-777],24,26);cache('Catch basin supplies',[-5,9,-778],'wood');cp('Thunder pools checkpoint',[5,9,-781]);
 
 chapter(14,'Thunder pools',[0,9,-790],[0,12,-1080],'rising pool jumps and a root-bank sprint');
 pad('Pool one stone',[-4,9.6,-799],7,12);jump('Jump toward the left cascade',[-3,9,-789],[-3,9.6,-793.7]);
@@ -115,7 +115,7 @@ export const WATERFALL_FACE_Z=-1114;
 const Z=-1112,LZ=Z-8;
 chapter(20,'Thunder basin',[0,12,-1080],[-42,12,Z],'waterfall reveal and hidden bonus');
 pad('Thunder basin breathing bank',[0,12,-1090],112,34);cp('Foot of the falls checkpoint',[0,12,-1090]);
-cache('Thunder basin mask',[5,12,-1091],'mask');
+cache('Thunder basin cargo',[5,12,-1091],'wood');
 add({t:'bonusplatform',p:[-24,12,-1086],to:[-19,12.12,-1086],grp:20,nm:'Behind the spray bonus entrance'});
 act('bonus','Hidden spillway entrance',[-19,12,-1086]);
 walk([-41,12,-1104],'Follow the basin toward the gatehouse');
@@ -132,7 +132,7 @@ pad('Carved gatehouse shelf',[19,20.3,Z],6,8);jump('Leave the hinge balcony',[12
 pad('Gatehouse upper ledge',[28,22.2,Z],6,6);jump('Climb beside the carved head',[21.3,20.3,Z],[26,22.2,Z]);
 pad('Gatehouse turning drum bank',[36,23.8,Z],5,9);jump('Turn at the narrow end',[30.3,22.2,Z],[34.3,23.8,Z]);
 pad('Gatehouse upper balcony',[26,25.4,Z-8],26,8);jump('Rise onto the return balcony',[36,23.8,Z-3.6],[35,25.4,Z-4.9]);
-walk([22,25.4,Z-8],'Cross the broad upper balcony');cache('Gatehouse upper cache',[19,25.4,Z-8],'mystery');
+walk([22,25.4,Z-8],'Cross the broad upper balcony');cache('Gatehouse upper cache',[19,25.4,Z-8],'wood');
 path('Gatehouse return beam',[[14,25.4,LZ],[4,25.4,LZ],[0,25.4,LZ]],7,false);walk([4,25.4,Z-8]);walk([0,25.4,LZ]);
 pad('Waterwheel lower dock',[-1,25.4,LZ],12,10);cp('Waterwheel checkpoint',[-3,25.4,LZ+1.7]);
 
@@ -156,7 +156,7 @@ chapter(24,'The bell platforms',[57,77.4,Z-14],[-34,119.4,Z],'three distinct bou
 // ascent column empty: the player never jumps into the underside of a shelf.
 pad('Lower bell receiving shelf',[42,91.4,Z-14],11,9);
 drum('Lower bell drum',[52,77.4,Z-10],[46,91.4,Z-12],36);
-cache('Lower bell reward',[40,91.4,Z-14],'mystery');
+cache('Lower bell reward',[40,91.4,Z-14],'wood');
 bridge('Bell keeper hinge',[36.5,91.4,Z-14],9.3,180,5.4);
 pad('Bell keeper drum bank',[22,91.4,Z-14],12,10);
 jump('Activate the bell keeper crossing',[37.4,91.4,Z-14],[27,91.4,Z-14],'Bell keeper hinge');
@@ -166,14 +166,14 @@ cache('Middle bell reward',[6,105.4,Z-10]);
 pad('Upper bell receiving shelf',[-5,119.4,Z-5],12,12);
 drum('Upper bell drum',[3,105.4,Z-10],[-.5,119.4,Z-6],36);
 path('Cloud-rest root bridge',[[-7,119.4,Z],[-18,119.4,Z],[-34,119.4,Z]],9,false);walk([-29,119.4,Z]);
-pad('Cloud rest balcony',[-34,119.4,Z],18,15);cp('Cloud rest checkpoint',[-36,119.4,Z+2]);cache('Cloud rest mask',[-38,119.4,Z-2],'mask');
+pad('Cloud rest balcony',[-34,119.4,Z],18,15);cp('Cloud rest checkpoint',[-36,119.4,Z+2]);cache('Cloud rest cargo',[-38,119.4,Z-2],'wood');
 
 chapter(25,'The broken crown',[-34,119.4,Z],[50,155.4,Z],'fragile approaches, short lifts and a final drum');
 pad('Broken crown first shelf',[-20,121.1,Z],9,8);jump('Leave cloud rest',[-26,119.4,Z],[-22.5,121.1,Z]);
 pad('Hanging rotten beam',[-10,122.4,Z],6,6,'crumble');jump('Land on the rotten beam',[-16.3,121.1,Z],[-12.2,122.4,Z]);
 bridge('Rotten beam hinge',[-6.7,123.8,Z],9.1,0,5.4);
 pad('Crown hinge refuge',[6.5,123.8,Z],9,9);jump('Spin before the beam gives way',[-7.8,122.4,Z],[3,123.8,Z],'Rotten beam hinge');
-cache('Crown refuge supplies',[7,123.8,Z],'mystery');
+cache('Crown refuge supplies',[7,123.8,Z],'wood');
 pad('Counterweight middle dock',[22,132.4,Z],9,9);
 mover('Crown counterweight step',[16,128.1,Z],5.5,6,'y',4.3,.85,-Math.PI/2,[10.1,123.8,Z],[18.5,132.4,Z],132.4);
 pad('Counterweight upper dock',[35,141.4,Z],13,11);

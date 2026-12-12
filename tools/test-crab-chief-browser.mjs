@@ -69,8 +69,8 @@ try {
       const step=p.step.bind(p);p.step=(dt,input,level)=>{step(dt,input,level);if(p.state==='dead')window.chiefDeathSeen=true;};
     });
     await page.waitForFunction(()=>window.chiefDeathSeen&&window.__game.player.state==='ride',null,{timeout:30000});
-    const retry=await page.evaluate(()=>{const g=window.__game,p=g.player,b=g.getLevel().boss;return{phase:b.phase,health:b.health,lives:p.lives,masks:p.masks,pos:p.pos.toArray(),ramp:b.phaseGeometry.rampActive,tongue:b.phaseGeometry.tongueActive};});
-    assert.equal(retry.phase,1);assert.equal(retry.health,9);assert.equal(retry.lives,3);assert.equal(retry.masks,2);
+    const retry=await page.evaluate(()=>{const g=window.__game,p=g.player,b=g.getLevel().boss;return{phase:b.phase,health:b.health,lives:p.lives,pos:p.pos.toArray(),ramp:b.phaseGeometry.rampActive,tongue:b.phaseGeometry.tongueActive};});
+    assert.equal(retry.phase,1);assert.equal(retry.health,9);assert.equal(retry.lives,3);
     assert.equal(retry.ramp,false);assert.equal(retry.tongue,false);
     await page.screenshot({path:`${output}/${lite?'lite':'full'}-retry.png`});
     // Genuine held keyboard movement must stay in the visible screen frame.

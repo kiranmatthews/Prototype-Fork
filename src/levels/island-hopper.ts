@@ -252,7 +252,7 @@ CRATE_DISTANCES.forEach((distance, index) => {
   if ((distance >= 34 && distance <= 74) || (distance >= 204 && distance <= 244))
     lateral = index % 2 === 0 ? -2.6 : 2.6;
   const p = offsetFromFrame(distance, lateral);
-  const kind = index % 7 === 4 ? "mystery" : index % 11 === 8 ? "bouncy" : "wood";
+  const kind = index % 7 !== 4 && index % 11 === 8 ? "bouncy" : "wood";
   add({ t: "crate", p, kind, nm: `Crate ${index + 1}`, grp: GROUP.actors });
 });
 

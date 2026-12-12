@@ -95,7 +95,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   // puts him back on it. Abandon ship works in a judged competition run, and a huge drop bails him on any level.
   run(floor([], { skatepark: true, hugeDropBail: false }), ({ p, level, step, mount }) => {
     step(40); step(90, { moveY: 1 });
-    p.bail(false, p.speed, 'balance');
+    p.bail(p.speed, 'balance');
     assert.equal(p.freeSkate, false, 'a wipeout throws him off the board');
     step(900, {}, () => p.bailDownT <= 0 && !p.isBailing);
     step(60);

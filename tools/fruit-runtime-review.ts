@@ -38,7 +38,7 @@ const count=params.get('level')==='beachfront'?5:4;
 for(let i=0;i<count;i++)button(`Cluster ${i+1}`,()=>selectCluster(i));
 button('Walk through',()=>{startFruit=p.fruit;frames=190;action='walk';});
 button('Crate approach',()=>{
- const l=g.getLevel();const target=l.crates.find((c:any)=>!c.tnt&&!c.nitro&&!c.metal&&!c.bouncy&&!c.mask&&!c.mystery&&!c.life&&!c.multiHit);
+ const l=g.getLevel();const target=l.crates.find((c:any)=>!c.tnt&&!c.nitro&&!c.metal&&!c.bouncy&&!c.life&&!c.multiHit);
  if(!target)throw new Error('No ordinary crate');
  const at=target.box.getCenter(new THREE.Vector3());at.z+=2.8;position(at);crate=target;selected=[];startFruit=p.fruit;
 });

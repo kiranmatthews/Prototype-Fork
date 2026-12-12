@@ -48,7 +48,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
           p.balance = sign; p.balanceVel = sign * 5; p.balanceCritT = TUNING.bailGrace + .05; p.step(CONST.fixedStep, input, level);
         } else if (cause === 'pvp') p.beginPvpKnockdown(5, 1);
         else {
-          p.bail(false, p.speed, cause, 30);
+          p.bail(p.speed, cause, 30);
           if (cause === 'wall' || cause === 'trip') {
             p.startRagdoll(cause === 'wall' ? 'back' : 'forward'); p.vVel = cause === 'wall' ? 3.6 : 7;
             p.state = 'air'; p.grounded = false; p.airFromSkate = false; p.airMomentum = true;

@@ -24,7 +24,7 @@ try{
   }
   const r=await page.evaluate(()=>window.ancientPilotReport);reports.push({kind,...r});
   await writeFile(`${output}/${tag}-journeys.json`,JSON.stringify(reports,null,2));
-  assert.equal(r.done,true);assert.equal(r.failure,null);assert.equal(r.sourceMatches,true);assert.equal(r.maskHits,0);
+  assert.equal(r.done,true);assert.equal(r.failure,null);assert.equal(r.sourceMatches,true);
   return r;
  };
  await pilot('main',{from:completeCourse?0:9,to:9,stopAtBonus:true});await ready('bonus:jungle-gate-run');

@@ -440,7 +440,7 @@ for(const [index,[x,y,z,axis]] of MAYFIELD_DELIVERIES.entries()){
  const name=`Section ${Math.floor(index/2)+1} · ${index%2?'receiving':'dispatch'} supplies`;
  for(let col=0;col<3;col++)for(let tier=0;tier<(col===2?1:2);tier++)
   add({t:'crate',p:[x+(axis==='x'?(col-1)*.96:0),y+tier*.96,z+(axis==='z'?(col-1)*.96:0)],
-   kind:[3,9,17].includes(index)&&col===1&&tier===1?'mask':'wood',nm:`${name} · ${col+1}.${tier+1}`});
+   kind:'wood',nm:`${name} · ${col+1}.${tier+1}`});
 }
 // Optional stockroom patrols teach the same spin counter on roomy floors.
 // Their wider later patrols guard supplies while the centre riding line stays open.

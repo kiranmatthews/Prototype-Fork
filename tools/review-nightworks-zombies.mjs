@@ -44,7 +44,7 @@ try{
  await load('dark');
  await page.waitForFunction(()=>window.__game.player.grounded);
  const recovery=await page.evaluate(()=>{const g=window.__game,l=g.getLevel(),p=g.player,cp=l.checkpoints[0];
-  p.lives=8;l.activateCheckpoint(cp,p.cratesBroken,p.fruit,p.masks,p.points);
+  p.lives=8;l.activateCheckpoint(cp,p.cratesBroken,p.fruit,p.points);
   const deaths=p.totalDeaths;p.pos.set(200,l.killY-2,0);p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.vVel=-8;
   return {deaths,spawn:cp.spawnPos.toArray()};
  });

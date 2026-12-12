@@ -48,9 +48,9 @@ await withBlockworksRuntime(async r=>{
  assert.equal(ghostContact(),false);
  for(const crate of l.crates.filter(c=>c.bang))l.triggerBang(crate);
  assert.equal(ghostContact(),true);
- l.activateCheckpoint(l.checkpoints[0],0,0,0,0);l.reset(false);assert.equal(ghostContact(),true);
+ l.activateCheckpoint(l.checkpoints[0],0,0,0);l.reset(false);assert.equal(ghostContact(),true);
  l.reset(true);assert.equal(ghostContact(),false);
- l.activateCheckpoint(l.checkpoints[0],0,0,0,0);
+ l.activateCheckpoint(l.checkpoints[0],0,0,0);
  for(const crate of l.crates.filter(c=>c.bang))l.triggerBang(crate);
  l.reset(false);assert.equal(ghostContact(),false);
  const captured=l.captureData();assert.ok(normalizeCustomLevelData(captured));
@@ -85,7 +85,7 @@ await withBlockworksRuntime(async r=>{
  const first=ramps[0],firstLow=new THREE.Vector3(...first.low),firstHigh=new THREE.Vector3(...first.high);
  const f=firstHigh.clone().sub(firstLow).setY(0).normalize(),right=new THREE.Vector3(-f.z,0,f.x);
  const beside=firstLow.clone().lerp(firstHigh,.85).setY(firstLow.y+.02).addScaledVector(right,first.width/2+1);
- p.respawn(l,true,false,{position:beside});r.stepFor(2);p.bail(false,0);
+ p.respawn(l,true,false,{position:beside});r.stepFor(2);p.bail(0);
  r.stepFor(180);assert.ok(!p.isBailing&&p.grounded,'side-adjacent wipeout must recover');
  console.log(`PASS ${contacts} swept wedge side/end contacts, top clearance, ghost/checkpoint lifecycle, capture and recorded approach recovery (${maxUnrecovered} frames).`);
 });

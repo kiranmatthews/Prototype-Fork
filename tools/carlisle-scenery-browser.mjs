@@ -15,7 +15,7 @@ try{
  await page.evaluate(async()=>{const g=window.__game;g.restoreBuiltin('test');await g.switchLevel('test');g.campaign.startEphemeral();await g.getLevel().prepareJungleAssets();});
  await page.waitForFunction(()=>!window.__game.gameFlow.blocksGameplay,null,{timeout:180000});
  for(const [name,x,y] of [['west-turn',4,-19],['west-exit',16,-19],['east-approach',138.75,-16],['east-turn',152,-16]]){
-  await page.evaluate(({x,y})=>{const g=window.__game,p=g.player;p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(x,y+.2,-1720),heading:p.camDir.clone().set(1,0,0)});p.invulnTimer=100;p.invulnSilent=true;p.lives=30;},{x,y});
+  await page.evaluate(({x,y})=>{const g=window.__game,p=g.player;p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(x,y+.2,-1720),heading:p.camDir.clone().set(1,0,0)});p.invulnTimer=100;p.lives=30;},{x,y});
   await page.waitForTimeout(1800);await page.evaluate(async()=>window.__game.getLevel().prepareJungleAssets());await page.waitForTimeout(250);
   const sample=await page.evaluate(()=>{const g=window.__game,p=g.player,l=g.getLevel(),target=p.pos.clone().add(p.pos.clone().set(0,1,0));
    const ray=p.raycaster,visible=[];l.root.traverse(o=>{if(!o.isMesh||o.userData.editorGhost)return;for(let a=o;a;a=a.parent)if(!a.visible)return;visible.push(o);});
@@ -46,7 +46,7 @@ try{
    if(selected)break;
   }
   if(!selected)throw Error('Missing standable visible rock face');
-  const feet=selected.point.clone();p.respawn(l,true,false,{position:feet.clone().add(mid.clone().set(0,.2,0)),heading:mid.clone().set(0,0,-1)});p.invulnTimer=100;p.invulnSilent=true;
+  const feet=selected.point.clone();p.respawn(l,true,false,{position:feet.clone().add(mid.clone().set(0,.2,0)),heading:mid.clone().set(0,0,-1)});p.invulnTimer=100;
   return{name:mesh.name,feet:feet.toArray()};
  });
  await page.waitForTimeout(900);

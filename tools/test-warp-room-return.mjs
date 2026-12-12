@@ -396,7 +396,7 @@ const server = await createServer({
 const originalWarn = console.warn;
 const originalError = console.error;
 const expectedAssetLog = (value) =>
-  /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(
+  /GLB|skateboard trucks|spin model failed/.test(
     String(value ?? ""),
   );
 console.warn = (...args) => {

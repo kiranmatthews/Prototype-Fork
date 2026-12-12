@@ -336,7 +336,7 @@ try {
       const t = performance.now();
       if (cause === 'pvp') p.beginPvpKnockdown(5, 1);
       else {
-        p.bail(false, p.speed, cause, 30);
+        p.bail(p.speed, cause, 30);
         if (cause === 'wall' || cause === 'trip') {
           p.startRagdoll(cause === 'wall' ? 'back' : 'forward');
           p.vVel = cause === 'wall' ? 3.6 : 7; p.state = 'air'; p.grounded = false;

@@ -289,15 +289,6 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     legs[0].every((length, i) => Math.abs(length - legs[1][i]) < 0.015),
     'A repeated bail changed the rig proportions: ' + JSON.stringify(legs),
   );
-  trial.reset('free');
-  input.moveY = 0;
-  p.bail(true, 6, 'contact', 6);
-  assert.ok(p.isBailing);
-  for (let frame = 0; frame < 240; frame++) {
-    trial.tick(CONST.fixedStep, input);
-    assert.ok(p.freeSkate && p.boardG.visible && !p.ragdollDiagnostics.deckLoose, 'Masked fall lost its deck');
-  }
-  assert.ok(!p.isBailing);
   costs.sort((a, b) => a - b);
   console.log('Articulated simulation and surface sampling per tick', {
     samples: costs.length,

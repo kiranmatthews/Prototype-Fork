@@ -16,14 +16,14 @@ await withBlockworksRuntime(async r=>{
    assert.ok(ray.intersectObjects(l.groundMeshes,false).length,`Unsupported ${spec.foe} patrol endpoint ${i}`);
   }
   p.respawn(l,true,false,{position:new THREE.Vector3(...route.toWorld(s-6,route.groundAt(s-6)+.12,0))});
-  p.masks=0;r.stepFor(20);
+  r.stepFor(20);
   const start=r.frame,deaths=p.totalDeaths;
   r.until(()=>!enemy.alive,()=>{
    const cam=l.cameraDirAt(p.pos.x,p.pos.y,p.pos.z)??{x:0,z:-1};p.camDir.set(cam.x,0,cam.z);
    const d=enemy.group.position.clone().sub(p.pos),near=enemy.box.distanceToPoint(p.pos)<2.1;
    const waitForHop=enemy.kind==='hopper'&&enemy.state!=='crouch'&&near;
    return{...r.worldDirectionInput(d,waitForHop?0:.42),spinHeld:near&&!waitForHop&&(p.spinning||!r.lastInput.spinHeld)};
-  },{maxFrames:600,label:`unmasked ${spec.foe} encounter at ${s}`});
+  },{maxFrames:600,label:`${spec.foe} encounter at ${s}`});
   r.stepFor(30);assert.equal(p.totalDeaths,deaths);assert.ok(!p.isBailing&&p.grounded);
   report.push({s,foe:spec.foe,patrolProbes:21,frames:r.frame-start,deaths:p.totalDeaths-deaths,defeated:!enemy.alive});
  }

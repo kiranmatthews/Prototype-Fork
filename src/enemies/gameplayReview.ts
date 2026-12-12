@@ -8,7 +8,7 @@ type Hook='onDeath'|'onRespawn'|'onCheckpoint'|'onFinish';
 interface ReviewPlayer {
   pos:THREE.Vector3;prevPos:THREE.Vector3;axisF:THREE.Vector3;axisL:THREE.Vector3;
   state:string;grounded:boolean;vVel:number;speed:number;surfaceName:string;
-  lives:number;totalDeaths:number;points:number;masks:number;spinTimer:number;
+  lives:number;totalDeaths:number;points:number;spinTimer:number;
   laneCursor:{s:number};viewInput:{reset():void};
   settle(level:Level,facing?:THREE.Vector3):void;
   snapRenderInterpolation():void;prepareStartPresentation(level:Level):void;
@@ -34,7 +34,7 @@ function snapshot():Record<string,unknown> {
   if(!game)return {ready:false};
   const p=game.player,l=game.getLevel(),e=l.enemies.find(value=>value.kind===selected);
   return {level:game.getCurrentLevel().id,blocked:game.gameFlow.blocksGameplay,screen:game.gameFlow.currentScreen,
-    player:{state:p.state,position:position(p.pos),grounded:p.grounded,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,masks:p.masks,spinning:p.spinTimer>0},
+    player:{state:p.state,position:position(p.pos),grounded:p.grounded,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,spinning:p.spinTimer>0},
     checkpoint:l.activeCheckpoint?l.checkpoints.findIndex(cp=>cp===l.activeCheckpoint):null,currentSpawn:position(l.currentSpawn),
     selected:selected,enemy:e?{alive:e.alive,state:e.state,position:position(e.group.position),flags:{spin:e.spinKill,stomp:e.stompKill,melee:e.meleeKill,touchHurt:e.touchHurt},model:structuredClone(e.visual.diagnostics)}:null,
     readyModels:l.enemies.filter(value=>value.visual.diagnostics.status==='ready').length,totalEnemies:l.enemies.length,
@@ -99,8 +99,7 @@ async function probe(label:string,action:()=>void|Promise<void>,waitMs:number,ob
 const hasEvent=(type:string)=>(_a:unknown,_b:unknown,list:typeof events)=>list.some(event=>event.type===type);
 const encounterChanged=(before:Record<string,unknown>,after:Record<string,unknown>,list:typeof events):boolean=>
   Boolean((before.enemy as {alive:boolean})?.alive&&!(after.enemy as {alive:boolean})?.alive)||
-  list.some(event=>event.type==='onDeath')||
-  (before.player as {masks:number})?.masks!==(after.player as {masks:number})?.masks;
+  list.some(event=>event.type==='onDeath');
 function inspect(kind:EnemyKind):void {
   if(busy)return;
   selected=kind;required('selected').textContent=`${kind} selected · setup leaves the enemy alive and its AI running.`;

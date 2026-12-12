@@ -334,12 +334,12 @@ export function buildCinderSanctum(): TempleRoute {
   // =========================================================================
   // LEG 1 · THE RAVINE FLOOR (−18 → 149, north, floor at 0). Open sky, 28 m
   // wide, narrowing to a walled corner court where the route turns west.
-  // Learn the smash speed on three stacks, take the mask from the shrine, read
+  // Learn the smash speed on three stacks, visit the shrine, read
   // the sleeping sentinel, grind the gutter, meet two crabs in the open. The
   // aqueduct the player will ride back along runs the length of the east rim
   // sixteen metres overhead.
   // =========================================================================
-  rooms.push({ name: 'Ravine floor', a: -16, b: L2, mode: 'board', lesson: 'smash the stagger at speed, take the mask, read the sleeping flame, grind the gutter, meet the crabs in the open, stop in the corner court' });
+  rooms.push({ name: 'Ravine floor', a: -16, b: L2, mode: 'board', lesson: 'smash the stagger at speed, read the sleeping flame, grind the gutter, meet the crabs in the open, stop in the corner court' });
   masonry(-18, 0, -7, 7, 4, 'Ravine lip: the arrival ledge');
   flight(0, 30, 4, 0, -7, 7, 'Arrival bank down to the ravine floor', false);
   const r1half = (s: number) => s < 100 ? 14 : 14 - 5.6 * (Math.min(125, s) - 100) / 25, r1y = () => 0;
@@ -347,10 +347,10 @@ export function buildCinderSanctum(): TempleRoute {
   // S0 · TEACH board smashing (XV.4, XVI.1): three stacks on the line where the bank has just given speed. At 12.5 m/s
   // and above a whole stack clears for one contact; a cruising rider trips and learns the speed rule where it is cheap.
   tower(34, -1.5, 0, ['wood', 'wood', 'wood'], 'Smash stagger: first stack, left');
-  tower(39, 1.5, 0, ['wood', 'wood', 'mystery'], 'Smash stagger: the tall one carries the question mark');
+  tower(39, 1.5, 0, ['wood', 'wood', 'wood'], 'Smash stagger: tall stack');
   tower(44, 0, 0, ['wood', 'wood', 'wood'], 'Smash stagger: third stack, centre');
-  shrine(40, -11.4, 0, 1, 'Mask shrine');
-  stack(40, -10.2, 0, 'wood', 'mask', 'The shrine stack: the mask on top, protection before the first flame');
+  shrine(40, -11.4, 0, 1, 'Supply shrine');
+  stack(40, -10.2, 0, 'wood', 'wood', 'The shrine stack: supplies before the first flame');
   // R10 · the checkpoint inside a fast-line crate group: stacks 1.5 m off the line, threaded at cruise or taken at speed.
   stack(47, -1.5, 0, 'wood', 'wood', 'Checkpoint lane stack, left'); checkpoint(50, 0, 0, 'Ravine floor checkpoint'); stack(53, 1.5, 0, 'wood', 'wood', 'Checkpoint lane stack, right');
   // A raised jade channel on the floor: its bed is at grade and its copings stand 0.67 m up, an ollie onto the grind.
@@ -365,12 +365,12 @@ export function buildCinderSanctum(): TempleRoute {
   rowAlong(84, 5.8, 0, ['wood', 'wood', 'wood'], 'Row beside the gutter coping: a parallel grind line');
   crate(100, 7.3, .67 + 2.1, 'wood', 'Above the coping: a grind jump breaks it', 'suspended');
   sentinel(70, -9.5, 0, 1, 14, 12, 0, 'Sleeping sentinel of the ravine: a slow, narrow sigh');
-  tower(70, -5, 0, ['wood', 'wood', 'mystery'], 'Stack inside the sleeping sentinel\'s sigh', 'sweep');
+  tower(70, -5, 0, ['wood', 'wood', 'wood'], 'Stack inside the sleeping sentinel\'s sigh', 'sweep');
   // The crab debuts across a 28 m floor with room to steer round it (XIII.2); the block behind its walk is the bait.
   patrol(95, 0, 0, 'grunt', 2.5, 1.35, 'first crab crossing the open floor: spin or stomp, escape either side');
   patrol(118, 3, 0, 'grunt', 2, 1.5, 'second crab, before the court');
   rowAcross(104, -4.48, 0, ['wood', 'wood'], 'Bait block behind the first crab, front row'); rowAcross(104.96, -4.48, 0, ['wood', 'wood'], 'Bait block behind the first crab, back row');
-  tower(112, 0, 0, ['wood', 'wood', 'mystery'], 'Court gate stack: the last thing to smash at speed');
+  tower(112, 0, 0, ['wood', 'wood', 'wood'], 'Court gate stack: the last thing to smash at speed');
   // The corner court: a walled save (Ruination) where the ravine ends and the pillar chain leaves westward.
   masonry(125, L2, -8, 8, 0, 'Corner court at the stair foot', { lip: false });
   stack(134, -1.5, 0, 'wood', 'wood', 'Court lane stack, left'); sideCheckpoint(140, -5.4, 0, 142.6, -6.6, 'Corner court checkpoint: beside the west arch, off the board line'); stack(140, 1.5, 0, 'wood', 'wood', 'Court lane stack, right');
@@ -405,7 +405,7 @@ export function buildCinderSanctum(): TempleRoute {
   // The hex pad is the rest after three gaps, and the 3 × 2 wall with the '?' in its top row stands on it (walk round or break through).
   ledge(L2 + 34.5, 0, 4, 7, 7, 'Hexagonal rest pad', true);
   rowAcross(L2 + 36.5, -.96, 4, ['wood', 'wood', 'wood'], 'Rest pad wall, base row');
-  rowAcross(L2 + 36.5, -.96, 4.96, ['wood', 'mystery', 'wood'], 'Rest pad wall, top row: the question mark is in the middle', 'cap');
+  rowAcross(L2 + 36.5, -.96, 4.96, ['wood', 'wood', 'wood'], 'Rest pad wall, top row', 'cap');
   ledge(L2 + 43.5, -2, 5.5, 4, 4, 'Pillar three', true); ledge(L2 + 51, 2, 7, 4, 4, 'Pillar four', true);
   arc(L2 + 6, L2 + 8.3, -1, .5, .8, 'Fruit onto pillar one'); arc(L2 + 10.8, L2 + 12.8, 0, 1.5, .8, 'Fruit onto pillar two'); arc(L2 + 15.3, L2 + 18, .8, 2.5, .9, 'Fruit onto the walkway');
   arc(L2 + 28, L2 + 31, 0, 3.5, .9, 'Fruit onto the rest pad'); arc(L2 + 38, L2 + 41.5, -1, 5, .9, 'Fruit onto pillar three'); arc(L2 + 45.5, L2 + 49, 0, 6.3, .9, 'Fruit onto pillar four'); arc(L2 + 53, L2 + 56, 1, 7.8, .8, 'Fruit onto the landing court');
@@ -413,9 +413,9 @@ export function buildCinderSanctum(): TempleRoute {
 
   // ---- THE LANDING COURT (L2+56 → L3 at 8): three lessons, each alone and a beat apart --------------------------
   masonry(L2 + 56, L3, -10, 10, 8, 'Landing court');
-  crate(L2 + 57.5, -4, 8, 'mystery', 'Landing marker at the court\'s threshold');
+  crate(L2 + 57.5, -4, 8, 'wood', 'Landing marker at the court\'s threshold');
   // R11 · a count trap at an attractor: the court corner beside the exit, behind a fallen block, where momentum carries past.
-  stack(L2 + 58, 8.5, 8, 'wood', 'mystery', 'Count trap in the court corner behind the fallen block');
+  stack(L2 + 58, 8.5, 8, 'wood', 'wood', 'Count trap in the court corner behind the fallen block');
   add({ t: 'decor', dkind: 'fracturedstoneblock', p: pt(L2 + 56.6, 8, 9), s: [2.2, 1.1, 1.1], yaw: 40 + yawAt(L2 + 56), solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Fallen block of the court' });
   checkpoint(L2 + 61, -4, 8, 'Landing court checkpoint');
   // The mossback debuts on the open court, no lethal edge within reach: stomp it for a springboard, or walk round it.
@@ -423,7 +423,7 @@ export function buildCinderSanctum(): TempleRoute {
   // R4 · TNT clearer, four metres past the turtle: stomp the stack and retreat 3.5 m. The '?' beside it is inside the
   // blast: break it first, or the blast counts it and what was in it is lost (a blast pays nothing: bible V.1).
   stack(L2 + 70, 4, 8, 'tnt', 'tnt', 'TNT clearer: stomp it, then retreat', 'fuse');
-  crate(L2 + 70, 4.96, 8, 'mystery', 'Inside the blast: break it first, or it counts and its contents are lost', 'blast');
+  crate(L2 + 70, 4.96, 8, 'wood', 'Inside the blast: break it first, or it counts and its contents are lost', 'blast');
   // R2 · arrow tool gate by the exit: the floating row needs the arrow and the double jump (head 7.6 m); a floor double jump (5.5 m) fails.
   crate(L2 + 80, 8.5, 8, 'bouncy', 'Arrow: the tool for the row above');
   rowAcross(L2 + 80, 7.54, 8 + 6.5, ['wood', 'life', 'wood'], 'Row above the arrow: arrow bounce, then double jump', 'suspended');
@@ -432,7 +432,7 @@ export function buildCinderSanctum(): TempleRoute {
   sentinel(L2 + 82, -9, 8, 1, 10, 20, 1.3, 'Waking sentinel of the landing court');
   stack(L2 + 82, -5, 8, 'wood', 'wood', 'Offering inside the landing court sentinel\'s sweep', 'sweep');
   ledge(L2 + 83.5, -8, 14.2, 3.5, 3.5, 'Balcony over the sentinel: double jump and grab');
-  tower(L2 + 83.5, -8, 14.2, ['wood', 'wood', 'mystery'], 'Balcony stack: the double jump\'s first prize', 'perch');
+  tower(L2 + 83.5, -8, 14.2, ['wood', 'wood', 'wood'], 'Balcony stack: the double jump\'s first prize', 'perch');
   // Walls round the save: the south side, the west end, and the north side either side of the way out to the ledges.
   parapet(L2 + 56, L3, -10.6, 8, 'Landing court parapet, south'); parapetAcross(L3 - .5, -10.6, 10.6, 8, 'Landing court parapet, west');
   parapet(L2 + 56, L2 + 61, 10.6, 8, 'Landing court parapet, north jamb'); parapet(L2 + 81, L3, 10.6, 8, 'Landing court parapet, north jamb');
@@ -451,7 +451,7 @@ export function buildCinderSanctum(): TempleRoute {
   const hops: [number, number, number, number][] = [[L3 + 5.5, -2, 10, 4], [L3 + 13, 2, 12, 4], [L3 + 21.5, 0, 14, 6], [L3 + 30, -2, 15, 4], [L3 + 37.5, 2, 16, 4]];
   for (const [i, [q, x, y, d]] of hops.entries()) ledge(q, x, y, i === 2 ? 6 : 3.5, d, i === 2 ? 'Rest tier of the fallen flight' : `Fallen ledge ${i + 1}`);
   rowAcross(L3 + 19.5, -2.98, 14, ['wood', 'wood'], 'Rest tier block, front row', 'rest');
-  rowAcross(L3 + 20.46, -2.98, 14, ['wood', 'mystery'], 'Rest tier block, back row', 'rest');
+  rowAcross(L3 + 20.46, -2.98, 14, ['wood', 'wood'], 'Rest tier block, back row', 'rest');
   ledge(L3 + 30, -9.5, 15, 3.5, 3.5, 'Side ledge over the ravine: a jump out and back'); crate(L3 + 30, -9.5, 15, 'life', 'Life on the side ledge', 'perch');
   patrol(L3 + 37.5, 2, 16, 'grunt', 1, 1.2, 'crab on the fifth landing: spin in the air or land beside it');
   for (let i = 0; i < hops.length - 1; i++) arc(hops[i][0] + hops[i][3] / 2, hops[i + 1][0] - hops[i + 1][3] / 2, (hops[i][1] + hops[i + 1][1]) / 2, hops[i][2] + 1, 1, 'Fruit between the fallen ledges');
@@ -459,17 +459,17 @@ export function buildCinderSanctum(): TempleRoute {
   // ---- THE FUSE COURT (L3+43 → L4 at 16), roofed ---------------------------------------------------------
   masonry(L3 + 43, L4, -10, 10, 16, 'The fuse court');
   checkpoint(L3 + 49, 4, 16, 'Fuse court checkpoint');
-  stack(L3 + 46, 6.5, 16, 'wood', 'mystery', 'Count trap beside the checkpoint');
+  stack(L3 + 46, 6.5, 16, 'wood', 'wood', 'Count trap beside the checkpoint');
   // B2 · the same silhouette with the TNT on top: stomp the cap, retreat; the blast takes the base and the '?'
   // (both count; what was in the '?' is lost with it, unless it is broken first).
   stack(L3 + 55, -4, 16, 'wood', 'tnt', 'TNT on top: the clearer\'s silhouette, the hazard moved', 'fuse');
-  crate(L3 + 55, -3.04, 16, 'mystery', 'Inside the blast: counted by it, its contents lost unless broken first', 'blast');
-  stack(L3 + 59, -3, 16, 'wood', 'mask', 'Mask before the stair');
+  crate(L3 + 55, -3.04, 16, 'wood', 'Inside the blast: counted by it, its contents lost unless broken first', 'blast');
+  stack(L3 + 59, -3, 16, 'wood', 'wood', 'Crate before the stair');
   rowAcross(L3 + 65, 3.52, 16, ['wood', 'wood'], 'Court pyramid base');
-  crate(L3 + 65, 4, 16.96, 'mystery', 'Court pyramid top', 'cap');
+  crate(L3 + 65, 4, 16.96, 'wood', 'Court pyramid top', 'cap');
   // Rung 3 of the sentinel ladder, inverted: the reward is inside the sweep; go in while it is cool.
   sentinel(L3 + 68, -9, 16, 1, 9, 24, 2.6, 'Waking sentinel of the fuse court');
-  tower(L3 + 68, -5, 16, ['wood', 'wood', 'mystery'], 'Stack inside the fuse court sentinel\'s sweep', 'sweep');
+  tower(L3 + 68, -5, 16, ['wood', 'wood', 'wood'], 'Stack inside the fuse court sentinel\'s sweep', 'sweep');
   add({ t: 'decor', dkind: 'roofedtemple', p: pt(L3 + 59.5, 16, 0), s: [22, 11, 22], yaw: yawAt(L3 + 59), openFloor: true, seed: 311, solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Roof of the fuse court' });
   for (const [q, x] of [[L3 + 49.5, -9], [L3 + 49.5, 9], [L3 + 63, -9], [L3 + 72, 9]] as const) column(q, x, 16, 9, 'Fuse court column');
   parapet(L3 + 43, L4, -10.6, 16, 'Fuse court parapet, west'); parapetAcross(L4 - .5, -10.6, 10.6, 16, 'Fuse court parapet, north');
@@ -508,7 +508,7 @@ export function buildCinderSanctum(): TempleRoute {
   patrol(L4 + 61, 0, 24, 'spiker', 3, 1.2, 'bristleback debut on the open stair top: spin it, never stomp it');
   rowAcross(L4 + 67, -5.96, 24, ['wood', 'multihit', 'wood'], 'Sandwich base row: the striped crate is the springboard');
   crate(L4 + 67, -5, 24 + 3.15, 'multihit', 'Sandwich lid: a plain jump from the base bonks it', 'suspended');
-  tower(L4 + 67, 5, 24, ['wood', 'wood', 'mystery'], 'Stair top stack');
+  tower(L4 + 67, 5, 24, ['wood', 'wood', 'wood'], 'Stair top stack');
   checkpoint(L4 + 71, 0, 24, 'Stair top checkpoint');
   parapet(L4 + 56, L5, -8.6, 24, 'Stair top parapet, north'); parapetAcross(L5 - .5, -8.6, 8.6, 24, 'Stair top parapet, east');
   parapet(L4 + 56, L4 + 80, 8.6, 24, 'Stair top parapet, south'); parapet(L4 + 90, L5, 8.6, 24, 'Stair top parapet, south jamb');
@@ -539,7 +539,7 @@ export function buildCinderSanctum(): TempleRoute {
   for (let q = L5 + 4; q <= L5 + 48; q += 6) if (q !== L5 + 10 && q !== L5 + 22 && q !== L5 + 34) fruit(q, 0, mainFloorAt(q) - .2, 'Sluice fruit line');
   // R8 · smash lane on the descent: three stacks twelve metres apart on the bed line.
   stack(L5 + 10, 1.5, mainFloorAt(L5 + 10), 'wood', 'wood', 'Smash lane: first stack');
-  stack(L5 + 22, .8, mainFloorAt(L5 + 22), 'wood', 'mystery', 'Smash lane: the question mark rides the second stack');
+  stack(L5 + 22, .8, mainFloorAt(L5 + 22), 'wood', 'wood', 'Smash lane: second stack');
   stack(L5 + 34, -2.3, mainFloorAt(L5 + 34), 'wood', 'wood', 'Smash lane: third stack, in the bend');
   // The aqueduct: three level spans with the Ravine Break (7 m) and the Far Break (11 m) between them.
   channel([{ s: L5 + 52, x: 0, y: 16 }, { s: L5 + 96, x: 0, y: 16 }], 'Aqueduct channel, first span');
@@ -558,7 +558,7 @@ export function buildCinderSanctum(): TempleRoute {
   checkpoint(L5 + 124, 0, 16, 'Run-up checkpoint: forty-two clear metres to the Far Break');
   // XVII.1 · the Far Break: 11 m level. A cruise ollie (9.4 m) fails; 18 m/s clears it (12.6 m). Nothing stands on the 42 m run-up.
   arc(L5 + 166, L5 + 177, 0, 16.4, 2.2, 'Far Break');
-  crate(L5 + 184, 0, 16, 'mystery', 'Landing marker beyond the Far Break');
+  crate(L5 + 184, 0, 16, 'wood', 'Landing marker beyond the Far Break');
   stack(L5 + 190, -1.5, 16, 'wood', 'wood', 'Third span lane stack, east'); stack(L5 + 196, 1.5, 16, 'wood', 'wood', 'Third span lane stack, west');
   // The third span is where a rider sheds the Far Break's speed: its checkpoint stands ten metres short of the pair so a stop
   // before the sentinels is a real option, and the colonnade's last floor runs on into the cistern passage.
@@ -581,19 +581,19 @@ export function buildCinderSanctum(): TempleRoute {
   for (let q = L5 + 57; q <= L5 + 216; q += 6) { add({ t: 'decor', dkind: 'stonelintel', p: pt(q, 23.3, colX - colHalf - .9), s: [6.3, 1, 1.1], yaw: yawAt(q), solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Colonnade lintel' }); add({ t: 'decor', dkind: 'stoneroof', p: pt(q, 24.3, colX - 1.2), s: [6.3, 1.1, 6], yaw: yawAt(q), solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Colonnade roof' }); }
   parapet(L5 + 50, L5 + 216, colX + colHalf + .7, 16, 'Colonnade parapet toward the channel');
   rowAcross(L5 + 68, -12.48, 16, ['wood', 'wood'], 'Colonnade block, front row'); rowAcross(L5 + 68.96, -12.48, 16, ['wood', 'wood'], 'Colonnade block, back row');
-  rowAlong(L5 + 124, colX, 16, ['wood', 'mystery', 'wood'], 'Colonnade row: a grind line between the fallen floors');
+  rowAlong(L5 + 124, colX, 16, ['wood', 'wood', 'wood'], 'Colonnade row: a grind line between the fallen floors');
   patrol(L5 + 136, colX, 16, 'hopper', 1.2, 1.1, 'spring frog on the colonnade, its second rung: between the fallen floors');
-  stack(L5 + 166, colX, 16, 'wood', 'mystery', 'Colonnade stack after the third fallen floor');
+  stack(L5 + 166, colX, 16, 'wood', 'wood', 'Colonnade stack after the third fallen floor');
   // The aqueduct head joins the channel bank to the colonnade: the walkers' way, and the frog's debut on 6 × 12 m with no lethal edge in reach.
   masonry(L5 + 50, L5 + 62, colX + colHalf, -3.4, 16, 'Aqueduct head: the walkers\' way onto the colonnade', { lip: false });
   patrol(L5 + 54, -7, 16, 'hopper', 1, 1.1, 'spring frog debut on the aqueduct head: spin only while it is grounded');
-  tower(L5 + 60, -7.2, 16, ['wood', 'wood', 'mystery'], 'Aqueduct head stack');
+  tower(L5 + 60, -7.2, 16, ['wood', 'wood', 'wood'], 'Aqueduct head stack');
   // The abutment court above the spawn ledge: channel and colonnade meet, the pair flanks the way in (rung 4: combine).
   masonry(L5 + 216, L6, -8, 8, 16, 'Abutment court');
   // The pair stands just inside the court's mouth, clear of the lane's turn east (z 27) and of the cistern passage.
   const PAIR = L5 + 220;
   sentinel(PAIR, -6.2, 16, 1, 8, 24, 0, 'Abutment sentinel, east'); sentinel(PAIR, 6.2, 16, -1, 8, 24, 0, 'Abutment sentinel, west');
-  stack(L5 + 228, 6.5, 16, 'wood', 'mystery', 'Count trap in the court corner over the ravine');
+  stack(L5 + 228, 6.5, 16, 'wood', 'wood', 'Count trap in the court corner over the ravine');
   tower(L5 + 231.5, 0, 16, ['wood', 'wood', 'wood'], 'Abutment stack beyond the sweep');
   parapet(L5 + 216, L6, 8.6, 16, 'Abutment court parapet over the ravine'); // The turning apron (world space; stations past the leg's end belong to the cistern): fourteen metres of court beyond the
   // lane's bend, so a rider who misses the turn rolls out and comes back instead of meeting a wall eight metres on.
@@ -634,7 +634,7 @@ export function buildCinderSanctum(): TempleRoute {
   masonry(hallA, hallB, 12, 20, 16, 'Cistern south floor', { lip: false });
   masonry(hallA, L6 + 34, -20, -12, 16, 'Cistern north cornice', { lip: false });
   rowAcross(bowlC - bowlHalf + 1.2, -.48, 18.6, ['wood', 'wood'], 'Pair above the entry lip: pop off the lip before the drop', 'suspended');
-  rowAcross(L6 + 55, -2.98, 18, ['wood', 'mystery'], 'Pair on the exit arc: a fast crossing flies out of the bowl; veer north at the top', 'suspended');
+  rowAcross(L6 + 55, -2.98, 18, ['wood', 'wood'], 'Pair on the exit arc: a fast crossing flies out of the bowl; veer north at the top', 'suspended');
   for (const q of [bowlC - 4, bowlC, bowlC + 4]) fruit(q, 0, q === bowlC ? bowlBase : bowlBase + 1.2, 'Reservoir fruit');
   const cornice: [number, number, number][] = [[L6 + 38, -16, 17.5], [L6 + 44, -15, 18.5], [L6 + 50, -17, GALLERY], [L6 + 56, -15, GALLERY], [L6 + 62, -17, GALLERY], [L6 + 68, -15, GALLERY], [L6 + 73, -11, GALLERY]];
   for (const [i, [q, x, y]] of cornice.entries()) ledge(q, x, y, 4, 4, i === 6 ? 'Cornice landing before the gallery' : `Cornice step ${i + 1}`);
@@ -643,7 +643,7 @@ export function buildCinderSanctum(): TempleRoute {
   rowAcross(L6 + 36, 15.04, 16, ['wood', 'metal', 'wood'], 'Cover row before the ember sentry');
   patrol(L6 + 41, 16, 16, 'sentry', 0, 1, 'ember sentry on the south floor: it shoots only what it can see');
   promised(L6 + 54.5, 5.5, 16, 'wood', 'Promise block, front left'); promised(L6 + 54.5, 6.46, 16, 'wood', 'Promise block, front right');
-  promised(L6 + 55.46, 5.5, 16, 'wood', 'Promise block, back left'); promised(L6 + 55.46, 6.46, 16, 'mystery', 'Promise block, back right');
+  promised(L6 + 55.46, 5.5, 16, 'wood', 'Promise block, back left'); promised(L6 + 55.46, 6.46, 16, 'wood', 'Promise block, back right');
   sentinel(L6 + 60, 9, 16, -1, 8, 28, 1.6, 'Niche sentinel sweeping the exit lip');
   flight(hallB, L6 + 75.6, 16, GALLERY, -8, 8, 'Cistern ramp up to the gallery', false);
   masonry(L6 + 24, L6 + 32, -27, -20, 16, 'Side chapel of the Vault', { lip: false, kind: 'side' });
@@ -652,7 +652,7 @@ export function buildCinderSanctum(): TempleRoute {
   torch(L6 + 28, -26.5, 16, 'Chapel brazier', 1.5, 1);
   masonry(L6 + 75.6, L7, -8, 8, GALLERY, 'Cistern exit gallery');
   sideCheckpoint(L6 + 81, -4.2, GALLERY, L6 + 78.8, -4.6, 'Gallery checkpoint: on the way to the steps, off the board line');
-  tower(L6 + 86, -5, GALLERY, ['wood', 'wood', 'wood'], 'Gallery stack, north'); tower(L6 + 86, 5, GALLERY, ['wood', 'wood', 'mystery'], 'Gallery stack, south');
+  tower(L6 + 86, -5, GALLERY, ['wood', 'wood', 'wood'], 'Gallery stack, north'); tower(L6 + 86, 5, GALLERY, ['wood', 'wood', 'wood'], 'Gallery stack, south');
   parapetAcross(L7 - .5, -8.6, 8.6, GALLERY, 'Gallery parapet, east'); parapet(L6 + 75.6, L7, 8.6, GALLERY, 'Gallery parapet, south');
   for (let q = L6 + 12; q <= L7; q += 11) for (const side of [-1, 1]) { if (q > L6 + 68 && side < 0) continue; const half = q < hallA ? 9 : q > L6 + 68 ? 9 : side < 0 ? 28 : 21; plant(q % 22 ? 'trialsv2cavewalla' : 'trialsv2cavewallb', q, side * (half + 5), 15.4, 12.5, 'Cistern wall', side > 0 ? 180 : 0, G.landscape); plant(q % 22 ? 'trialsv2cavewallb' : 'trialsv2cavewalla', q + 4, side * (half + 6), 22, 12.5, 'Cistern wall, upper course', side > 0 ? 180 : 0, G.landscape); }
   for (let q = L6 + 16; q <= L6 + 68; q += 18) for (const x of [-12, 6]) plant(q % 36 ? 'trialsv2caveroofa' : 'trialsv2caveroofb', q, x, 29, 20, 'Cistern dome', 0, G.landscape);
@@ -678,9 +678,9 @@ export function buildCinderSanctum(): TempleRoute {
   const terraceSentinels: [number, number][] = [[T + 17.5, -6], [T + 25.5, 6], [T + 68.5, -6]];
   for (let q = T + 2.5; q < END - 6; q += 2.65) for (let x = -18.5; x <= 18.5; x += 2.65) { if ((q > T + 35.5 && q < T + 61.5 && Math.abs(x) < 7.5) || terraceSentinels.some(([ts, tx]) => Math.abs(q - ts) < 3.2 && Math.abs(x - tx) < 3.2) || rnd(q * 3 + x) < .14) continue; add({ t: 'decor', dkind: 'stonepaver', p: pt(q, 29.85, x), s: [2.5, .23, 2.55], yaw: 90 + yawAt(q), solid: false, scenerySolid: false, castShadow: false, color: rnd(q + x) > .5 ? '#e2dcc3' : '#f1e6cb', grp: G.masonry, nm: 'Terrace paving' }); }
   tower(T + 3.5, -1.5, 30, ['wood', 'wood', 'wood'], 'Terrace lane stack, left'); checkpoint(T + 6.5, 0, 30, 'Terrace checkpoint'); tower(T + 9.5, 1.5, 30, ['wood', 'wood', 'wood'], 'Terrace lane stack, right');
-  stack(T + 4.5, 6.5, 30, 'wood', 'mystery', 'Count trap beside the terrace checkpoint');
+  stack(T + 4.5, 6.5, 30, 'wood', 'wood', 'Count trap beside the terrace checkpoint');
   rowAcross(T + 15.5, -14.96, 30, ['wood', 'wood', 'wood'], 'Procession wall, base row');
-  rowAcross(T + 15.5, -14.96, 30.96, ['wood', 'mystery', 'wood'], 'Procession wall, top row: the question mark is in the middle', 'cap');
+  rowAcross(T + 15.5, -14.96, 30.96, ['wood', 'wood', 'wood'], 'Procession wall, top row', 'cap');
   const DAIS = 32;
   masonry(T + 37.5, T + 59.5, -6, 6, DAIS, 'Brazier dais', { thick: 2, lip: true });
   const bank = { rise: 13.2, arc: 32 }, bankS = T + 28.5, bankLip = bankS + bank.rise * Math.sin(bank.arc * Math.PI / 180);
@@ -697,7 +697,7 @@ export function buildCinderSanctum(): TempleRoute {
   sentinel(T + 68.5, -6, 30, 1, 7.8, 28, 7.53, 'Terrace sentinel beyond the dais: the wave\'s break');
   patrol(T + 37.5, 18.2, 30, 'charger', 18, 2.4, 'russet bull running the right side of the terrace: read the windup, keep left, strike while it is dizzy', true);
   tower(T + 74.5, 3, 30, ['wood', 'wood', 'wood'], 'Height budget stack: stomp the top once, then double jump');
-  crate(T + 74.5, 3, 38.4, 'mystery', 'Target 8.4 m up: reached only from the intact stack', 'suspended');
+  crate(T + 74.5, 3, 38.4, 'wood', 'Target 8.4 m up: reached only from the intact stack', 'suspended');
   crate(T + 78.5, -4, 30, 'nitrobang', 'Green switch, the last thing before the gate: it counts both Nitro rows');
   add({ t: 'decor', dkind: 'roofedtemple', p: pt(T + 85.5, 30, 0), s: [19, 13.5, 14], yaw: yawAt(T + 85), openFloor: true, seed: 860, solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Sanctuary roof over the gate' });
   for (const side of [-1, 1]) for (const along of [-5.3, 5.3]) { add({ t: 'wall', p: pt(T + 85.5 + along, 30, side * 7.8), s: [2.2, 8, 2.2], invisible: true, grp: G.masonry, nm: 'Sanctuary column core' }); scenery.push({ s: T + 85.5 + along, x: side * 7.8, y: 30, radius: 1.2, nm: 'Sanctuary column' }); }
@@ -740,7 +740,7 @@ export function buildCinderSanctum(): TempleRoute {
     add({ t: 'decor', dkind: 'stonelintel', p: pt((a + b) / 2, 16.02, x), s: [r4(b - a), .5, .55], yaw: yawAt(a) + 90, seed: 577, solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Fallen beam across the Far Break · stone' }); }
 
   // The apron pays for the roll-out: two stacks and two braziers in its far corners, so missing the bend finds something.
-  for (const x of [11.5, 20.5]) { add({ t: 'crate', p: W3(x, 16, 46.6), kind: 'wood', grp: G.crates, nm: 'Turning apron stack' }); add({ t: 'crate', p: W3(x, 16.96, 46.6), kind: 'mystery', grp: G.crates, nm: 'Turning apron stack: cap' }); }
+  for (const x of [11.5, 20.5]) { add({ t: 'crate', p: W3(x, 16, 46.6), kind: 'wood', grp: G.crates, nm: 'Turning apron stack' }); add({ t: 'crate', p: W3(x, 16.96, 46.6), kind: 'wood', grp: G.crates, nm: 'Turning apron stack: cap' }); }
   for (const x of [9.2, 22.8]) add({ t: 'torch', p: W3(x, 16, 48.4), rise: 1.8, w: 1.1, grp: G.lamps, nm: 'Turning apron brazier' });
   // The finish: braziers either side of the gate under the sanctuary roof.
   torch(T + 86.5, -3.4, 30, 'Gate brazier', 2, 1.3); torch(T + 86.5, 3.4, 30, 'Gate brazier', 2, 1.3);

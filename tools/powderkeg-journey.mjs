@@ -212,7 +212,7 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       leap([0, Z(116)], [0, Z(121.2), 5], { label: 'second crevasse off the ice shelf' });
       walk(-3.4, Z(123.4)); still(20, 'bank the powder landing checkpoint');
       walk(-1, Z(130), { keep: true }); walk(0, Z(139), { keep: true });
-      if (collect) { walk(-3.1, Z(148.3), { tol: .35 }); for (let k = 0; k < 3; k++) { spinOnce('mask stack'); still(12, 'settle'); } walk(0, Z(146.2), { tol: .4 }); }
+      if (collect) { walk(-3.1, Z(148.3), { tol: .35 }); for (let k = 0; k < 3; k++) { spinOnce('crate stack'); still(12, 'settle'); } walk(0, Z(146.2), { tol: .4 }); }
       walk(0, Z(146.5), { keep: true });
       leap([0, Z(151)], [0, Z(155.4), 7.5], { label: 'first pillar' });
       leap([0, Z(157.3)], [0, Z(161.6), 8], { label: 'second pillar', tap: true });
@@ -312,9 +312,9 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       if (bridge().length < 4) fail('the switch did not build the bridge');
       // Walk the lids: a jump onto a wooden lid is a stomp and would break the footing.
       walk(29.8, z, { keep: true }); walk(25.9, z, { tol: .3, noSpin: true });
-      if (debug) log(`bridge end: masks ${p.masks} uber ${p.uberTimer.toFixed(1)} crates ${bridge().map(c => c.mesh.position.x.toFixed(1)).join(',')} at ${p.pos.x.toFixed(2)},${p.pos.y.toFixed(2)}`);
+      if (debug) log(`bridge end: uber ${p.uberTimer.toFixed(1)} crates ${bridge().map(c => c.mesh.position.x.toFixed(1)).join(',')} at ${p.pos.x.toFixed(2)},${p.pos.y.toFixed(2)}`);
       jump(23.6, z, B[6].y, { label: 'off the bridge', charge: 12, tol: 1.8, noSpin: true });
-      walk(23.5, z - .45, { tol: .3 }); for (let k = 0; k < 2; k++) { spinOnce('mask stack past the bridge'); still(12, 'settle'); } walk(22.2, z, { tol: .3 });
+      walk(23.5, z - .45, { tol: .3 }); for (let k = 0; k < 2; k++) { spinOnce('crate stack past the bridge'); still(12, 'settle'); } walk(22.2, z, { tol: .3 });
       waitStamper(19.5, z, .8, 'twin stampers, first'); walk(16.6, z);
       waitStamper(13.5, z, .8, 'twin stampers, second'); walk(11, z, { keep: true });
       leap([B[6].x0, z], [4.8, z, B[7].y], { label: 'last pillar', hold: 1 });
@@ -322,7 +322,7 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       walk(-5.5, z, { keep: true }); walk(-15, z, { keep: true }); walk(-23.4, z); still(20, 'bank the summit checkpoint');
     } },
     { name: 'powderkeg run', run() {
-      // The mask for the run stands in a pile on the summit, beside the way to the start arch.
+      // A crate pile stands on the summit, beside the way to the start arch.
       if (collect) { walk(-26.6, ROW_B + 3.1, { tol: .35 }); for (let k = 0; k < 4; k++) { spinOnce('summit pile'); still(14, 'let the pile settle'); } walk(-27.5, ROW_B, { tol: .4 }); }
       mount(-36, -614);
       if (collect) ride(RUN2, RUN2.length - 40, { label: 'powderkeg run, every box', push: true, pops: [243, 595], grinds: [{ pop: 50.6, end: 85 }, { pop: 450.6, end: 462 }],

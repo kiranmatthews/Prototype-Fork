@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { withChiefRuntime } from './crab-chief-harness.mjs';
 import { runChiefJourney } from './crab-chief-pilot.mjs';
 await withChiefRuntime(async context => {
-  const generator = runChiefJourney(context), output = '/private/tmp/crab-chief-review';
+  const generator = runChiefJourney(context), output = join(tmpdir(), 'crab-chief-review');
   await mkdir(output, { recursive: true });
   try {
     let step = generator.next(), oldStage = '';
     while (!step.done) {
       context.tick(step.value); step = generator.next();
       if (context.stage !== oldStage && context.l.boss.state !== 'slam-tell') {
-        console.log(JSON.stringify({ stage: context.stage, frame: context.frame, p: context.p.pos.toArray(), hp: context.l.boss.health, masks: context.p.masks, charge: context.l.boss.charge }));
+        console.log(JSON.stringify({ stage: context.stage, frame: context.frame, p: context.p.pos.toArray(), hp: context.l.boss.health, charge: context.l.boss.charge }));
         oldStage = context.stage;
       }
     }

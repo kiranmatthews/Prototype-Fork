@@ -15,8 +15,8 @@ deck(-16,52,0,'Hoard arrival and return court');
 box(-7,0,'wood','Gatekeeper welcome');box(-7,.96,'wood','Gatekeeper welcome cap');
 box(6,0,'bouncy','Keep the jade arrow');
 deck(10,21,6.4,'Hidden jade gallery',true,20);
-box(13,6.4,'life','Revealed jade life',true,20);box(17.5,6.4,'mystery','Revealed jade cache',true,20);
-box(31,0,'wood','First sealed offering');box(31,.96,'mystery','First sealed offering cap');
+box(13,6.4,'life','Revealed jade life',true,20);box(17.5,6.4,'wood','Revealed jade cache',true,20);
+box(31,0,'wood','First sealed offering');box(31,.96,'wood','First sealed offering cap');
 box(39,0,'bang','Jade gallery seal',false,20);
 fruit(6,12,3.2,2.4);
 
@@ -24,10 +24,10 @@ fruit(6,12,3.2,2.4);
 box(47,0,'bang','Three-stone causeway seal',false,21);
 for(const [i,[x,y]] of [[58,1],[66,2],[74,1.2]].entries()){
  deck(x-2.1,x+2.1,y,`Restored causeway stone ${i+1}`,true,21);
- box(x,y,i===1?'mystery':'wood',`Causeway offering ${i+1}`,true,21);
+ box(x,y,'wood',`Causeway offering ${i+1}`,true,21);
 }
 deck(80,104,0,'Hammered copper store');box(86,0,'wood','Copper store parcel');
-box(91,0,'multihit','Copper fruit chest');box(97,0,'mystery','Copper store cache');
+box(91,0,'multihit','Copper fruit chest');box(97,0,'wood','Copper store cache');
 fruit(51,58,.5);fruit(75,81,.4);
 
 // A genuine steel-and-wood relay: remove each cap while retaining its support.
@@ -36,7 +36,7 @@ for(const [i,x] of [108,112.5,117,121.5,126].entries()){
 }
 deck(130,157,0,'Five-bounce treasury');
 box(137,0,'multihit','Treasury lower finite chest');box(137,.96,'multihit','Treasury upper finite chest');
-box(137,8.2,'life','Treasury crown before supports');box(148,0,'mystery','Treasury exit cache');
+box(137,8.2,'life','Treasury crown before supports');box(148,0,'wood','Treasury exit cache');
 fruit(103,108,1);fruit(126,131,1);
 
 // The final vertical detour can be returned from after its arrow is collected.
@@ -44,7 +44,7 @@ box(153,0,'bouncy','Final hoard arrow');deck(158,169,6,'Last offering shelf');
 box(161,6,'wood','Last shelf offering');box(165,6,'life','Last shelf life');
 deck(157,172,0,'Arrow return passage');
 deck(178,201,0,'Hoard departure court');box(183,0,'wood','Departure offering');
-box(183,.96,'wood','Departure offering cap');box(190,0,'mystery','Gatekeeper farewell');
+box(183,.96,'wood','Departure offering cap');box(190,0,'wood','Gatekeeper farewell');
 fruit(171,179,0);fruit(153,160,3,2.4);
 for(const [a,b] of [[52,80],[104,130],[172,178]])add({t:'pit',p:[(a+b)/2,-7,0],s:[b-a,1,6.4],nm:'Hoard open chasm',grp:1});
 add({t:'gate',p:[197,0,0],yaw:90,nm:'Return with the Gatekeeper’s Hoard',grp:1});

@@ -46,22 +46,22 @@ try {
           const wall = name === 'wall', trip = name === 'trip';
           const pos = p.pos.clone().set(wall ? -7 : trip ? 7 : 0, .04, name === 'crush' ? -40 : -20);
           p.respawn(level, true, true, { position: pos, heading: pos.clone().set(0, 0, -1) });
-          p.lives = 4; p.masks = name === 'protected-blast' ? 1 : 0; p.invulnTimer = p.uberTimer = 0;
+          p.lives = 4; p.invulnTimer = p.uberTimer = 0;
           crusher.phase = -level.time; update(0); tick(); p.rawInput = neutral;
           anchor.copy(pos).add({ x: 0, y: .8, z: wall || trip ? -9 : 0 });
           p.freeSkate = wall || trip || name === 'balance'; p.speed = wall || trip ? 24 : name === 'balance' ? 10 : 0;
-          if (name === 'balance') p.bail(false, 10, 'balance');
+          if (name === 'balance') p.bail(10, 'balance');
           if (name === 'pvp') p.beginPvpKnockdown(5, 1);
-          if (name === 'blast' || name === 'protected-blast') level.detonate(tnt);
+          if (name === 'blast') level.detonate(tnt);
           if (name === 'crush') { crusher.phase = .38 * crusher.cycle - level.time; update(0); }
           if (name === 'contact') p.die('contact');
           let incident = 0, maxProbes = 0;
           for (let i = 0; i < 150; i++) {
             tick(); const d = p.breakApartDiagnostics; maxProbes = Math.max(maxProbes, d?.probesThisStep ?? 0);
-            if (p.isBailing || p.state === 'dead' || name === 'protected-blast' && p.masks === 0) incident++;
+            if (p.isBailing || p.state === 'dead') incident++;
             if (incident >= 21) break;
           }
-          const row = { name, state: p.state, lives: p.lives, masks: p.masks, bailing: p.isBailing,
+          const row = { name, state: p.state, lives: p.lives, bailing: p.isBailing,
             active: false, ...p.breakApartDiagnostics, maxProbes };
           return row;
         },
@@ -73,12 +73,11 @@ try {
       };
     });
     for (const [name, style] of [['balance', null], ['pvp', null], ['wall', 'head-pop'], ['trip', 'waist-split'],
-      ['protected-blast', null], ['contact', null], ['blast', 'blast'], ['crush', 'crush']]) {
+      ['contact', null], ['blast', 'blast'], ['crush', 'crush']]) {
       const row = await page.evaluate(name => window.__wipeoutDeployed.run(name), name);
       assert.equal(row.active, Boolean(style), name); if (style) assert.equal(row.style, style, name);
       assert.ok(row.maxProbes <= 2, name);
       if (['contact', 'blast', 'crush'].includes(name)) { assert.equal(row.state, 'dead'); assert.equal(row.lives, 3); }
-      if (name === 'protected-blast') { assert.notEqual(row.state, 'dead'); assert.equal(row.masks, 0); }
       await page.screenshot({ path: `${output}/${lite ? 'lite' : 'full'}-${name}.png` });
       const recovered = await page.evaluate(() => window.__wipeoutDeployed.recover());
       assert.notEqual(recovered.state, 'dead'); assert.equal(recovered.active, false); assert.equal(recovered.bailing, false);

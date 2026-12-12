@@ -67,7 +67,7 @@ export function buildRumblewaterDownstream(C:CustomComponent[],k:Course):void {
  gap(1247,1370,6,9,'Counterweight broken high aqueduct');
  rail(1236,1293,s=>6*split(s),s=>.8+1.2*smooth((s-1236)/40),'First transfer launch',[1253,1277]);
  rail(1301,1390,s=>6*split(s),1.25,'First transfer receiver',[1310,1334,1358,1381]);beat(1293,'transfer','First eight-metre rail transfer');
- fruit(1240,1260,inner);fruit(1281,1311,inner);fruit(1340,1380,inner);box(1352,inner(1352),'mystery');
+ fruit(1240,1260,inner);fruit(1281,1311,inner);fruit(1340,1380,inner);box(1352,inner(1352),'wood');
  bank(1412,1436,16);
  boulderFork(1216,1416,[{offset:inner},{offset:s=>6*split(s),lift:s=>(s<1293?.8+1.2*smooth((s-1236)/40):s<1301?2-.75*smooth((s-1293)/8):1.25)*smooth((s-1224)/12)*(1-smooth((s-1384)/22))}],'Counterweight islands / transfer rails');
  C.push({t:'bonusplatform',p:p(736,h(736),4),to:p(741,h(741)+.1),grp:111,nm:'Sheltered mill bonus'});

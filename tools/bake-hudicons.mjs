@@ -25,7 +25,7 @@ const { chromium } = require('playwright-core');
 
 // size:  longest side of the emitted image. The HUD's biggest slot is
 //        clamp(52, 9.5vh, 84)px, so 192 covers it at a 2x device ratio with
-//        headroom; the mask sticker is only ever drawn ~100px on a crate face.
+//        headroom.
 // floor: alpha below this is cleared. Per-file, because one file's faint edge
 //        is genuine feather and another's is cruft.
 // trim:  crop to the artwork. OFF where a crop would change the aspect the game
@@ -38,8 +38,8 @@ const { chromium } = require('playwright-core');
 const JOBS = [
   // The life icon fills its frame edge to edge — nothing to crop, just oversized.
   { src: 'art/hud-roo.png', dst: 'public/roo.png', size: 192, floor: 8, trim: false },
-  // The mask crate's sticker is stretched into a SQUARE box on the crate face
-  // (see maskTexture). Its ink is 552x473, so trimming to that and then drawing
+  // The crossbones artwork is drawn square. Its ink is 552x473, so cropping
+  // to its bounds and then drawing
   // it square would stretch the bones 17% taller. Scale only.
   {
     src: 'art/hud-crossbones.png',

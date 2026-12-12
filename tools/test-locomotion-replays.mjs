@@ -52,7 +52,7 @@ globalThis.Request = class extends NativeRequest {
 globalThis.fetch = async () => new Response('', { status: 404 });
 const originalWarn = console.warn;
 const originalError = console.error;
-const expectedAssetLog = (value) => /mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value));
+const expectedAssetLog = (value) => /skateboard trucks|spin model failed/.test(String(value));
 console.warn = (...args) => { if (!expectedAssetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!expectedAssetLog(args[0])) originalError(...args); };
 

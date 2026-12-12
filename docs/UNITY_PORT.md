@@ -29,9 +29,9 @@ from the fixed-step loop.
 | Wallride | wallride block | `wallrideGravity`, `wallrideMaxTime`, `wallCharge*` | |
 | Ledge grab | `stepHang` + `tryLedgeGrab` | `ledgeGrabTime` | |
 | Rope swing | `stepRope` | `rope*` | Rope is driven by `Level`; the player never bends it. |
-| Ragdoll / bail | `bail()`, `startRagdoll()`, `settle()` | `bailSpeedKeep`, `bailMash*`, `ragSpin`, `CONST.bailDownTime`, `CONST.maskInvuln` | `isBailing` ⇔ `bailDownT > 0`. **Every** interaction handler must consult it (see §6 gotchas). |
+| Ragdoll / bail | `bail()`, `startRagdoll()`, `settle()` | `bailSpeedKeep`, `bailMash*`, `ragSpin`, `CONST.bailDownTime`, `CONST.bailInvuln` | `isBailing` ⇔ `bailDownT > 0`. **Every** interaction handler must consult it (see §6 gotchas). |
 | Collision | `collide(level)` | `CONST.playerHalf` | AABB vs `level.walls`, crates, enemies, killboxes. See §3. |
-| Scoring / combo | `score()`, combo fields | `combo*`, `pts*` in CONST | Repeat-devaluation table, spin+grab merge, mask specials. |
+| Scoring / combo | `score()`, combo fields | `combo*`, `pts*` in CONST | Repeat-devaluation table, spin+grab merge, timed invincibility specials. |
 | Checkpoints / lives | `respawn()`, `settle()` | `CONST.respawnDelay` | `respawn(level, hard)`: soft = checkpoint, hard = new run (**reseeds the PRNG**). |
 | Camera rig | `main.ts` `updateCamera` | `cam*` keys | Ground-anchored Crash-style rig + optional chase cam + editor-drawn camera lane. `camSpeedFovBoost` adds an eased board-only lens push from cruise to max speed; split-screen riders own independent boosts and authored review/boulder shots remain authoritative. |
 | Input | `input.ts`, `touch.ts` | — | See §5. |

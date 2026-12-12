@@ -78,7 +78,7 @@ function arch(x: number, y: number, z: number, w: number, height: number) {
 deck('Overture / launch balcony', 0, 48, 12, 18, 24, G.overture);
 add({ t: 'clock', p: [4, 48, 16], grp: G.overture });
 
-box(-5, 48, 7, 'mask', G.overture);
+box(-5, 48, 7, 'wood', G.overture);
 box(5, 48, 7, 'life', G.overture);
 path('Overture / brass downhill', overture, 14, G.overture, true);
 for (const [x, y, z] of [[7, 44, -44], [15, 39, -80], [1, 35, -114]] as Point[]) {
@@ -116,7 +116,7 @@ deck('Harp / reunion stage', 18, 29, -322, 30, 26, G.harp, C.rose);
 checkpoint(18, 29, -321, G.harp);
 add({ t: 'crystal', p: [18, 29, -328], grp: G.harp });
 box(8, 29, -324, 'multihit', G.harp);
-box(28, 29, -324, 'mask', G.harp);
+box(28, 29, -324, 'wood', G.harp);
 // A small optional bounce solo, returning to the same safe stage.
 add({ t: 'trampoline', nm: 'Solo / hold jump for the high note', p: [28, 29.12, -332], s: [4.5, 0.4, 4.5], bounce: 19, legacyBounce: 16, amp: 1.25, grp: G.harp });
 deck('Solo / elevated reward', 35, 33, -332, 6, 8, G.harp, C.brass);
@@ -138,7 +138,7 @@ for (let i = 0; i < 3; i++) {
 }
 deck('Crescendo / last checkpoint', 18, 28, -418, 20, 20, G.finale);
 checkpoint(18, 28, -418, G.finale);
-box(12, 28, -420, 'mask', G.finale);
+box(12, 28, -420, 'wood', G.finale);
 box(24, 28, -420, 'wood', G.finale);
 
 // IV. CRESCENDO: the route opens into a banked half-pipe trough. No compulsory

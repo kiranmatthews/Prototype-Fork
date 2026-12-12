@@ -71,7 +71,7 @@ export function jungleRuinsFinale(): { components: CustomComponent[]; groups: Cu
   const fruit = (p: Point, nm: string) => add({ t: 'wumpa', p, grp: 261, nm });
   const cargo=(p:Point,count:number,nm:string,grp=261)=>{
     for(let i=0;i<count;i++)add({t:'crate',p:[p[0]+(i%2-.5)*.96,p[1]+Math.floor(i/2)*.96,p[2]],
-      kind:i<2?'wood':'mystery',grp,nm});
+      kind:'wood',grp,nm});
   };
   const checkpoint = (p: Point, nm: string) => add({ t: 'checkpoint', p, grp: 266, nm });
   const node = (p: Point, radius = 0) => add({ t: 'camnode', p, radius, grp: 266, nm: 'Finale camera spine' });

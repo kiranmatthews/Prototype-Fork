@@ -101,8 +101,7 @@ p.step = (dt: number, input: any, liveLevel: any) => {
   effectTimes.add(effectMs);
   const d = p.breakApartDiagnostics;
   maxProbes = Math.max(maxProbes, d?.probesThisStep ?? 0); peakParts = Math.max(peakParts, d?.active ? d.parts : 0);
-  if (incidentAge < 0 && (p.isBailing || p.state === 'dead' || p.softSkateImpactT > 0 ||
-    mode === 'Masked blast' && p.masks === 0)) incidentAge = 0;
+  if (incidentAge < 0 && (p.isBailing || p.state === 'dead' || p.softSkateImpactT > 0)) incidentAge = 0;
   if (incidentAge >= 0) incidentAge += dt;
   if (p.ragdollWallImpactCount > previousWallImpacts && wallTrace.length < 12) {
     wallTrace.push({age:incidentAge, at:p.pos.toArray(), velocity:[p.axisF.x*p.speed,p.vVel,p.axisF.z*p.speed]});
@@ -132,7 +131,7 @@ function start(kind: string, pause = REVIEW_SECONDS) {
   if (!level.groundMeshes.includes(recoveryDeck)) level.groundMeshes.push(recoveryDeck);
   if (!level.walls.includes(recoveryDeckWall)) level.walls.push(recoveryDeckWall);
   recoveryDeck.visible = true; recoveryDeckRemovedAt = -1; removeRecoveryDeck = kind === 'Vanishing floor';
-  const wall = kind === 'Heavy wall' || kind === 'Head hit' || kind === 'Slow bump' || kind === 'Held-mask wall';
+  const wall = kind === 'Heavy wall' || kind === 'Head hit' || kind === 'Slow bump';
   const trip = kind === 'Low trip' || kind === 'Mid trip';
   const edge = kind === 'Pit edge' || kind === 'Angled edge' || kind === 'Bailing into edge';
   const bank = kind === 'Bank tumble';
@@ -142,7 +141,6 @@ function start(kind: string, pause = REVIEW_SECONDS) {
   const z = edge ? -27 : /blast|Blast/.test(kind) ? -40 : kind === 'Mid trip' ? -38 : kind === 'Crusher' ? -46 : kind === 'Pit fall' ? -78 : -20;
   p.respawn(level, true, true, { position: new THREE.Vector3(x, bank ? 4.04 : .04, z), heading: new THREE.Vector3(0, 0, -1) });
   level.discardedBoards.clear(); // each review shows only this incident's deck
-  p.masks = kind.startsWith('Masked') || kind === 'Held-mask wall' ? 1 : 0;
   p.lives = 4;
   p.invulnTimer = 0; p.uberTimer = 0;
   p.onDeath = () => {};
@@ -158,10 +156,9 @@ function start(kind: string, pause = REVIEW_SECONDS) {
     for (let i = 0; i < 12; i++) { p.balance = manualKind * .8; native(1 / 60, neutral, level); }
     p.balance = manualKind; p.balanceVel = manualKind * 5; p.balanceCritT = 10;
     native(1 / 60, neutral, level); // real meter failure path, before it clears the needle
-  } else if (balanceCase) { p.balance = kind === 'Balance left' ? -1 : 1; p.bail(false, 10, 'balance'); }
-  if (bank) { p.speed = 12; p.bail(false, 12, 'balance', 12); }
-  if (kind === 'Masked bail') p.bail(true, 24, 'landing', 30);
-  if (kind === 'Blast' || kind === 'Masked blast') level.detonate(reviewTnt);
+  } else if (balanceCase) { p.balance = kind === 'Balance left' ? -1 : 1; p.bail(10, 'balance'); }
+  if (bank) { p.speed = 12; p.bail(12, 'balance', 12); }
+  if (kind === 'Blast') level.detonate(reviewTnt);
   if (kind === 'Crusher') { reviewCrusher.phase = .38 * reviewCrusher.cycle - level.time; nativeUpdate(0); }
   if (kind === 'High fall') {
     p.pos.y = 32; p.prevPos.copy(p.pos); p.airPeakY = 32; p.vVel = -8; p.speed = 6;
@@ -173,7 +170,7 @@ function start(kind: string, pause = REVIEW_SECONDS) {
     p.state = 'air'; p.grounded = false; p.vVel = -4;
     p.freeSkate = true; p.airFromSkate = true; p.airMomentum = true; p.airGrav = 'board';
     if (kind === 'Angled edge') { p.axisF.set(.5, 0, -Math.sqrt(.75)); p.axisL.set(p.axisF.z, 0, -p.axisF.x); }
-    if (kind === 'Bailing into edge') { p.bail(false, 24, 'landing', 20); p.speed = 24; }
+    if (kind === 'Bailing into edge') { p.bail(24, 'landing', 20); p.speed = 24; }
   }
   mode = kind; manual = false; frozen = false; armed = true; freezeAt = pause === REVIEW_SECONDS && (kind === 'Heavy wall' || kind === 'High fall') ? 5.5 : pause; timings.reset();
   freezeRecall = false; incidentAge = -1; maxProbes = peakParts = 0; effectTimes.reset();
@@ -211,7 +208,7 @@ const diagnostics = document.createElement('details'), summary = document.create
 summary.textContent = 'Motion diagnostics'; diagnostics.append(summary, status);
 panel.append(testControls, diagnostics); document.body.append(panel);
 function add(label: string, fn: () => void) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; b.style.cssText = 'padding:7px;margin:2px'; controls.append(b); }
-for (const name of ['Head hit', 'Heavy wall', 'High fall', 'Low trip', 'Mid trip', 'Side bail', 'Balance bail', 'Balance left', 'Manual back', 'Nose manual forward', 'Bank tumble', 'Pit edge', 'Angled edge', 'Bailing into edge', 'Vanishing floor', 'Slow bump', 'Held-mask wall', 'Masked bail', 'Masked blast', 'Contact death', 'Blast', 'Crusher', 'Pit fall']) add(name, () => start(name));
+for (const name of ['Head hit', 'Heavy wall', 'High fall', 'Low trip', 'Mid trip', 'Side bail', 'Balance bail', 'Balance left', 'Manual back', 'Nose manual forward', 'Bank tumble', 'Pit edge', 'Angled edge', 'Bailing into edge', 'Vanishing floor', 'Slow bump', 'Contact death', 'Blast', 'Crusher', 'Pit fall']) add(name, () => start(name));
 add('Verify bails', verifyBails);
 for (const name of ['Board toss', 'Board roll', 'Board skid', 'Board wall', 'Board pile']) add(name, () => startBoard(name));
 add('Verify boards', verifyBoards);
@@ -282,7 +279,7 @@ async function verifyBails() {
   verifying = true;
   const rows: any[] = [];
   const failures: string[] = [];
-  for (const kind of ['Head hit', 'Heavy wall', 'High fall', 'Low trip', 'Mid trip', 'Side bail', 'Balance bail', 'Balance left', 'Manual back', 'Nose manual forward', 'Bank tumble', 'Pit edge', 'Angled edge', 'Bailing into edge', 'Vanishing floor', 'Held-mask wall', 'Masked bail', 'Blast', 'Crusher', 'Pit fall']) {
+  for (const kind of ['Head hit', 'Heavy wall', 'High fall', 'Low trip', 'Mid trip', 'Side bail', 'Balance bail', 'Balance left', 'Manual back', 'Nose manual forward', 'Bank tumble', 'Pit edge', 'Angled edge', 'Bailing into edge', 'Vanishing floor', 'Blast', 'Crusher', 'Pit fall']) {
     start(kind, 1000);
     const fatal = ['Blast', 'Crusher', 'Pit fall'].includes(kind);
     const balanceCase = ['Balance bail', 'Balance left', 'Manual back', 'Nose manual forward'].includes(kind);
@@ -404,7 +401,7 @@ function bodyLead() {
 function snapshot() {
   return { mode, frozen, presentation: { blocked: g.gameFlow.blocksGameplay,
     loading: g.getLoadingDiagnostics(), renderedFrames: g.frameStats.frame },
-    state: p.state, bailing: p.isBailing, ragActive: p.ragActive, masks: p.masks, lives: p.lives,
+    state: p.state, bailing: p.isBailing, ragActive: p.ragActive, lives: p.lives,
     position: p.pos.toArray(), speed: p.speed, bodyLead: bodyLead(), grounded: p.grounded, supportClearance: supportClearance(),
     knockdown: { strength:p.bailKnockdown.strength, supportTime:p.bailKnockdown.supportTime, restTime:p.bailKnockdown.restTime },
     waistBend: p.spineG?.rotation.toArray(),

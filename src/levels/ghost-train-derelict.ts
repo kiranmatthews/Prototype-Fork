@@ -105,7 +105,7 @@ export function addDerelictGhostScenes(C:CustomComponent[],q:Context):void {
     add({t:'crate',p:point(s,undefined,u),kind:'wood',grp:roomAt(s).grp,nm:'Abandoned ride supply box'});
     add({t:'wumpa',p:point(s,height(s)+1.7,u),grp:roomAt(s).grp,nm:'Supply box fruit reward'});
   }
-  for(const s of [65,818,1369,1965])add({t:'crate',p:point(s,undefined,-1.8),kind:'mask',grp:roomAt(s).grp,nm:'Caretaker recovery mask'});
+  for(const s of [65,818,1369,1965])add({t:'crate',p:point(s,undefined,-1.8),kind:'wood',grp:roomAt(s).grp,nm:'Caretaker supplies'});
   // Large front-facing names make the theatrical reveals legible in motion.
   for(const [s,variant]of [[14,0],[72,1],[236,5],[593,4],[846,6],[1125,1],[1449,2],[1698,6],[2229,7]])
     add({t:'decor',dkind:'ghostneon',p:point(s,height(s)+3.9),w:5.3,rise:1.5,yaw:yaw(s),vr:variant,color:'#91ff45',grp:roomAt(s).grp,nm:'Big flickering chamber title'});

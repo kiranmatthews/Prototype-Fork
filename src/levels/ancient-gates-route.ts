@@ -46,12 +46,12 @@ const crusher=(x:number,y:number,cycle:number,phase:number,nm:string):void=>add(
 const bell=(x:number,y:number,speed:number,phase:number,nm:string):void=>add({t:'pendulum',p:[x,y+7,0],len:6,amp:.95,speed,phase,yaw:90,nm,grp:group});
 
 // 1: the gaps change width and height. The second enemy punishes stomping.
-deck(-24,6,0,'Gatehouse arrival');box(-6,0,'mask','Gatehouse guardian mask');
+deck(-24,6,0,'Gatehouse arrival');box(-6,0,'wood','Gatehouse guardian supplies');
 deck(10,18,1,'Low root tooth');deck(23,29,2.6,'High root tooth');deck(35,42,1.2,'Dropped root tooth');
 deck(49,62,3,'Crab watch ledge');deck(68,87,3,'Bristle approach');
 bridge(87,3,8,'First split timber gate');deck(95,112,3,'Root Steps refuge');
 foe(56,3,'grunt',2.2,'Crab on the long landing',1.7);foe(77,3,'spiker',2.4,'Bristleback demands a spin',1.6);
-box(15,1,'wood','First root offering');box(39,1.2,'mystery','Low root offering');
+box(15,1,'wood','First root offering');box(39,1.2,'wood','Low root offering');
 for(const [a,b,y] of [[6,10,0],[18,23,1],[29,35,1.8],[42,49,2],[62,68,3]]){pit(a,b,'Root ravine');fruit(a-.8,b+1,y);}
 pit(87,95,'Timber gate ravine');
 
@@ -68,7 +68,7 @@ group=3;deck(230,246,5,'Mossback approach');deck(252,264,6.2,'Mossback lower sta
 deck(289,300,9.4,'Mossback crown stair');deck(308,325,8.2,'Watcher descent');deck(331,350,7,'Mossback refuge');
 foe(258,6.2,'turtle',1.5,'Lower Mossback',1.5);foe(276,8,'hopper',1.8,'Stair spring frog',1.6);
 foe(295,9.4,'turtle',1.4,'Upper Mossback',1.7);foe(317,8.2,'floater',2,'Parapet watcher',1.3);
-box(239,5,'wood','Mossback stair supplies');box(338,7,'mystery','Watcher landing reward');
+box(239,5,'wood','Mossback stair supplies');box(338,7,'wood','Watcher landing reward');
 for(const [a,b,y] of [[246,252,5.8],[264,270,7.1],[282,289,8.7],[300,308,8.8],[325,331,7.8]]){pit(a,b,'Mossback stair gap');fruit(a,b,y);}
 
 // 4: a long ferry followed by a lift. Neither chasm is a foot-jump shortcut.
@@ -76,7 +76,7 @@ group=4;deck(350,374,7,'Counterweight observation court');foe(362,7,'spinner',0,
 add({t:'mover',p:[390,7,0],s:[7,.85,6.4],axis:'x',amp:12,speed:.55,phase:-Math.PI/2,nm:'Long counterweight ferry',grp:group});
 deck(406,421,7,'Counterweight transfer ledge');
 add({t:'mover',p:[429,10.5,0],s:[6,.85,6.4],axis:'y',amp:3.5,speed:.7,phase:-Math.PI/2,nm:'Counterweight crown lift',grp:group});
-deck(438,464,14,'Counterweight upper court');box(450,14,'mask','Hammer Gallery guardian mask');
+deck(438,464,14,'Counterweight upper court');box(450,14,'wood','Hammer Gallery guardian supplies');
 pit(374,406,'Counterweight ferry chasm');pit(421,438,'Counterweight lift shaft');fruit(369,379,7);fruit(402,408,7);
 
 // 5: safe observation pockets separated by real broken floor, not a flat gauntlet.
@@ -92,7 +92,7 @@ group=6;deck(598,627,9,'Aqueduct skate runway');
 add({t:'ramp',p:[630.5,9,0],len:7,rise:1.3,w:6.4,yaw:-90,tex:'checker',color:'#9ca19a',nm:'Broken aqueduct kicker',grp:group});
 deck(651,667,10.3,'Aqueduct receiving arch');deck(691,711,8,'Aqueduct rail receiver');
 add({t:'rail',p:[664,10.65,0],pts:[[0,0,0,0],[8,0,0,-.15],[17,0,0,-1.3],[30,0,0,-2.3]],nm:'Descending aqueduct grind',grp:group});
-pit(634,651,'Committed aqueduct jump');pit(667,691,'Aqueduct missing arch');fruit(632,653,10.2,3.6);box(659,10.3,'mystery','Aqueduct landing cache');
+pit(634,651,'Committed aqueduct jump');pit(667,691,'Aqueduct missing arch');fruit(632,653,10.2,3.6);box(659,10.3,'wood','Aqueduct landing cache');
 
 // 7: five enemy rules on different islands, ending in a long bull arena/refuge.
 group=7;deck(711,734,8,'Bristle orchard wall');deck(740,754,9.2,'Frog branch');deck(760,774,7.5,'Watcher branch');
@@ -108,7 +108,7 @@ group=8;deck(844,870,6,'Fire breath observation court');
 add({t:'firetiki',p:[861,6,-4.3],yaw:0,amp:0,range:8,cycle:4.5,phase:.15,nm:'Lantern mouth crossing',grp:group});
 deck(876,887,7.4,'Lantern crossing launch');
 for(const [i,[x,y]] of [[895,8],[907,9],[919,10]].entries())add({t:'phasepad',p:[x,y,0],s:[6,.65,6.4],cycle:12,beats:3,...(i?{beat:i}:{}),nm:`Lantern step ${i+1}`,grp:group});
-deck(930,950,10,'Lantern Crossing refuge');box(938,10,'mystery','Lantern keeper cache');
+deck(930,950,10,'Lantern Crossing refuge');box(938,10,'wood','Lantern keeper cache');
 pit(870,876,'Fire court break');pit(887,930,'Lantern staircase abyss');fruit(869,877,6.7);fruit(887,895,7.8);fruit(920,931,10);
 
 // 9: cross-depth swings are readable from the side; each receiving tooth differs.
@@ -128,7 +128,7 @@ deck(1115,1142,8,'Reliquary discovery court');
 add({t:'platform',p:[1128,7.4,-3.7],s:[18,1.2,5.8],tex:'checker',color:'#85918b',nm:'Optional reliquary alcove',grp:group});
 add({t:'bonusplatform',p:[1128,8,-4.2],to:[1137,8.12,0],nm:'The Gatekeeper’s Hoard entrance',grp:group});
 add({t:'mover',p:[1155,8,0],s:[6,.85,6.4],axis:'x',amp:8,speed:.8,phase:0,nm:'Sunken cross-current ferry',grp:group});
-deck(1170,1190,8,'Sunken Switchyard refuge');box(1175,8,'mask','Crown guardian mask');pit(1083,1115,'Unrestored staircase chasm');pit(1142,1170,'Sunken ferry crossing');fruit(1109,1117,8);
+deck(1170,1190,8,'Sunken Switchyard refuge');box(1175,8,'wood','Crown guardian supplies');pit(1083,1115,'Unrestored staircase chasm');pit(1142,1170,'Sunken ferry crossing');fruit(1109,1117,8);
 
 // 11: the two steel arrows survive retries. The watcher is beyond the landing.
 group=11;deck(1190,1203,8,'Crown first launcher');box(1198,8,'metalbounce','Lower crown arrow');
@@ -144,7 +144,7 @@ group=12;crumble(1300,23,4.4,'Last Gate falling tooth one',.65);crumble(1310,21.
 deck(1329,1342,18.5,'Last whirler court');foe(1336,18.5,'spinner',0,'Last Gate Brass Whirler',0);deck(1349,1356,17,'Last isolated keystone');
 deck(1362,1390,16,'Ancient Gates sanctuary');foe(1368,16,'grunt',1.2,'Sanctuary sentinel crab',2.2);
 pit(1294,1329,'Last Gate falling abyss');pit(1342,1349,'Last whirler gap');pit(1356,1362,'Final gate gap');
-fruit(1293,1300,23.7);fruit(1302,1310,22.3);fruit(1312,1320,20.8);fruit(1322,1330,19.3);fruit(1341,1350,17.8);fruit(1355,1363,16.5);box(1372,16,'mystery','Last gate offering');
+fruit(1293,1300,23.7);fruit(1302,1310,22.3);fruit(1312,1320,20.8);fruit(1322,1330,19.3);fruit(1341,1350,17.8);fruit(1355,1363,16.5);box(1372,16,'wood','Last gate offering');
 box(1374,16,'nitrobang','Clear the gate mine');
 
 for(const [i,p] of ANCIENT_GATES_CHECKPOINTS.entries())add({t:'checkpoint',p:[...p],nm:`Gate ${i+1} — ${ANCIENT_GATES_SECTIONS[i+1].name}`,grp:i+1});

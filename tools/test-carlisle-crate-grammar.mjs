@@ -5,7 +5,7 @@ const out=process.env.CARLISLE_CRATE_OUTPUT||'/tmp/carlisle-crates',report={harv
 await mkdir(out,{recursive:true});
 await withBlockworksRuntime(async r=>{
  const {l,p,THREE,source}=r;
- assert.equal(l.crates.length,419);assert.equal(l.totalCrates,376);assert.equal(l.bonusCrateTotal,21);assert.equal(l.enemies.length,0);assert.equal(l.crates.filter(c=>c.mask).length,4);
+ assert.equal(l.crates.length,419);assert.equal(l.totalCrates,376);assert.equal(l.bonusCrateTotal,21);assert.equal(l.enemies.length,0);
  const before=await readFile(process.env.CARLISLE_CRATE_BASELINE||out+'/before-main.json','utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT'&&!process.env.CARLISLE_CRATE_BASELINE)return null;throw e;});
  if(before){
  assert.deepEqual(source.components.filter(c=>c.t!=='crate'),before.components.filter(c=>c.t!=='crate'));
@@ -30,10 +30,10 @@ await withBlockworksRuntime(async r=>{
   p.respawn(l,true,false,{position:hit.point.clone().add(new THREE.Vector3(0,.08,0)),heading:new THREE.Vector3(0,0,-1)});
   r.stepFor(15);
   r.until(()=>boxes.every(b=>!b.alive),()=>({...r.steerToward(boxes.filter(b=>b.alive).sort((a,b)=>a.box.min.y-b.box.min.y)[0].mesh.position,{pace:.22}),spinHeld:r.frame%24<12}),{maxFrames:900,label:name});
-  assert.equal(p.totalDeaths,0);report.harvests.push({name,count:boxes.length,masks:boxes.filter(b=>b.mask).length,deaths:p.totalDeaths});
+  assert.equal(p.totalDeaths,0);report.harvests.push({name,count:boxes.length,deaths:p.totalDeaths});
  }
  p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));report.fullReset=true;
- report.inventory={physical:l.crates.length,counted:l.crates.filter(b=>!b.metal&&!b.bang&&!b.nitroBang).length,gemTally:l.totalCrates,checkpoints:l.checkpoints.length,bonus:l.bonusCrateTotal,enemies:l.enemies.length,masks:l.crates.filter(b=>b.mask).length};
+ report.inventory={physical:l.crates.length,counted:l.crates.filter(b=>!b.metal&&!b.bang&&!b.nitroBang).length,gemTally:l.totalCrates,checkpoints:l.checkpoints.length,bonus:l.bonusCrateTotal,enemies:l.enemies.length};
  await writeFile(out+'/after-main.json',JSON.stringify(source));
 },{modulePath:'/src/levels/carlisle-tidal-relay.ts',levelId:'carlisle-coast',source:m=>m.CARLISLE_TIDAL_RELAY_LEVEL,allowCheckpointTrips:true});
 await writeFile(out+'/grammar.json',JSON.stringify(report,null,2)+'\n');console.log('PASS all nine quay harvests (104 crates), supported footprints and full reset (baseline preservation when supplied)');

@@ -97,14 +97,19 @@ try{
  const center=e.attackBox.getCenter(new THREE.Vector3());e.visual.getAttackPosition(tip);near(center.distanceTo(tip),0,'animated attack alignment');
  near(e.group.position.distanceTo(home),0,'no hidden root lunge');
  // Real Player collision must take a hit outside the body, and avoid it to the side.
+ const victim=new Player(scene);victim.rawInput={moveX:0,moveY:0,consumeEdges(){}};
+ victim.pos.copy(center).setY(0);victim.prevPos.copy(victim.pos);victim.state='ride';victim.grounded=true;
+ victim.spinTimer=0;victim.invulnTimer=victim.uberTimer=0;
+ victim.playerBox.setFromCenterAndSize(center,new THREE.Vector3(.7,1.5,.7));
+ assert.equal(victim.playerBox.intersectsBox(e.box),false,'peck extends beyond body contact');
+ victim.pos.x+=2;victim.playerBox.translate(new THREE.Vector3(2,0,0));victim.collide(level);
+ assert.equal(victim.state,'ride','side dodge avoids hit');
+ victim.pos.x-=2;victim.playerBox.translate(new THREE.Vector3(-2,0,0));victim.collide(level);
+ assert.equal(victim.state,'dead','real Player receives the bill hit');
+ // Keep the peck in flight. Respawning the victim would reset the encounter.
+ for(let i=0;i<120&&e.state==='peck';i++)tick();
+ assert.equal(e.state,'recover');assert.ok(e.attackBox.isEmpty());assert.equal(e.touchHurt,false,'recovery is safe');
  const player=new Player(scene);player.rawInput={moveX:0,moveY:0,consumeEdges(){}};
- player.pos.copy(center).setY(0);player.prevPos.copy(player.pos);player.state='ride';player.grounded=true;
- player.spinTimer=0;player.masks=1;player.invulnTimer=player.uberTimer=0;
- player.playerBox.setFromCenterAndSize(center,new THREE.Vector3(.7,1.5,.7));
- assert.equal(player.playerBox.intersectsBox(e.box),false,'peck extends beyond body contact');
- player.collide(level);assert.equal(player.masks,0,'real Player receives the bill hit');
- player.masks=1;player.invulnTimer=0;player.pos.x+=2;player.playerBox.translate(new THREE.Vector3(2,0,0));player.collide(level);assert.equal(player.masks,1,'side dodge avoids hit');
- while(e.state!=='recover')tick();assert.ok(e.attackBox.isEmpty());assert.equal(e.touchHurt,false,'recovery is safe');
  player.pos.copy(e.group.position);player.prevPos.copy(player.pos);player.spinTimer=.3;player.spinBox.copy(e.box);player.playerBox.copy(e.box);player.collide(level);assert.equal(e.alive,false,'spin defeats moa');assert.ok(e.attackBox.isEmpty(),'defeat clears the bill hitbox');
  assert.equal(e.state,'roast');assert.ok(e.roast);assert.equal(e.flungT,undefined);
  for(let i=0;i<90;i++){tick();player.collide(level);}assert.ok(e.roast&&e.group.visible,'killing spin must leave a persistent chicken');

@@ -32,7 +32,7 @@ try {
    const component=data.components.find(c=>c.nm===jump.name&&(c.t==='trampoline'||c.t==='mover'));
    const machine=jump.moving?level.movers.find(m=>m.mesh.name===jump.name):null;
    const start=machine?machine.mesh.position.clone().add(new THREE.Vector3(0,component.s[1]/2+.15,0)):new THREE.Vector3(...component.p).add(new THREE.Vector3(0,.15,0));
-   p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;p.masks=0;
+   p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;
    const target=api.carlislePoint(...jump.to), pilot=airCargoPilot(encounter,target,{avoid,held}), samples=[];
    const crates=authored.filter(c=>c.nm?.startsWith(encounter.prefix+' · ')), rewards=crates.filter(c=>c.kind==='wood').map(live);
    let launched=false, landed=false, launch=0,frame=0;
@@ -52,7 +52,7 @@ try {
   const encounter=encounters.find(e=>e.name==='Storm crosswind row');
   const nitro=live(authored.find(c=>c.nm===encounter.prefix+' · nitro 1.3'));
   p.respawn(level,true,false,{position:nitro.mesh.position.clone().add(new THREE.Vector3(0,3,0)),heading:new THREE.Vector3(0,0,-1)});
-  p.totalDeaths=0;p.freeSkate=false;p.speed=0;p.masks=0;
+  p.totalDeaths=0;p.freeSkate=false;p.speed=0;
   for(let f=0;f<100&&!p.totalDeaths&&p.state!=='dead';f++)tick({});
   report.directNitro={state:p.state,deaths:p.totalDeaths};assert.ok(p.totalDeaths||p.state==='dead','the lowered row must be a live hazard');
   p.respawn(level,true);const clear=level.crates.find(c=>c.nitroBang);level.breakCrate(clear);

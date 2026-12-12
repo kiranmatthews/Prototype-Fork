@@ -27,7 +27,7 @@ try{
  }
  const report={stage,base,errors,scenes:[]};
  for(const [name,x] of scenes){
-  await page.evaluate(x=>{const g=window.__game,p=g.player,l=g.getLevel();p.respawn(l,true,false,{position:p.pos.clone().set(x,.15,0),heading:p.camDir.clone().set(1,0,0)});p.lives=30;p.invulnTimer=100;p.invulnSilent=true;},x);
+  await page.evaluate(x=>{const g=window.__game,p=g.player,l=g.getLevel();p.respawn(l,true,false,{position:p.pos.clone().set(x,.15,0),heading:p.camDir.clone().set(1,0,0)});p.lives=30;p.invulnTimer=100;},x);
   await page.waitForTimeout(2000);
   await page.evaluate(async()=>window.__game.getLevel().prepareJungleAssets());
   await page.waitForTimeout(600);

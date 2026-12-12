@@ -20,7 +20,7 @@ export function* runLedgerBonus(r){
  yield* c.hit(named('Room 1 return: far reveal switch'),'reveal high ledger gallery');
  yield* c.walk([room.launchX+1.8,0,0],'return to the retained donor');
  yield* c.bounce(arrow,[room.shelf.a+1.3,room.shelf.y,0],'held arrow and double to gallery',{double:true,airSpinAbove:room.shelf.y-1.2});
- yield* harvest('Room 1 return: upper life');yield* harvest('Room 1 return: upper mystery');
+ yield* harvest('Room 1 return: upper life');yield* harvest('Room 1 return: upper parcel');
  yield* c.walk([room.shelf.a+.5,room.shelf.y,0],'leave harvested gallery');
  yield* c.hop([room.launchX-2,0,0],'descend before clearing donor',{heightTolerance:.2});
  c.check(arrow.alive,'donor was lost before rewards');yield* c.hit(arrow,'clear arrow last');
@@ -41,7 +41,7 @@ export function* runLedgerBonus(r){
  yield* harvest('Room 2 fuse: refuge reward');yield* harvest('LEDGER / fuse recovery');
  yield* c.hit(named('Room 3 bridge: local switch'),'materialize bridge');yield* c.hop([67.4,0,0],'pass bridge switch');
  yield* harvest('LEDGER / revealed bridge cargo');yield* harvest('Room 3 bridge: receiver reward');
- yield* harvest('Room 3 bridge: receiver mystery');yield* harvest('LEDGER / exit count');
+ yield* harvest('Room 3 bridge: receiver parcel');yield* harvest('LEDGER / exit count');
  yield* c.walk([101,0,0],'approach earned gem');yield* c.clearAll();yield* c.finish();
  c.check(p.totalDeaths===0,'positive journey hid a reset');
  return {state:p.state,gemEarned:p.gemEarned,totalCrates:l.totalCrates,cratesBroken:p.cratesBroken,deaths:p.totalDeaths};

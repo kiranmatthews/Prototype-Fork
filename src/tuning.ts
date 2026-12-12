@@ -1019,7 +1019,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'PERFECT BOUNCE: hold X on the exact Arrow-crate impact tick and the launch is multiplied by this (1 = feature off).',
   slamRadius:
     'Pancake slam blast radius. Its shock travels up to 3 units downward through metal support stacks, with only 0.6 upward allowance.',
-  nitroRadius: 'Nitro explosion radius — everything (including you, unmasked) within it when a nitro pops.',
+  nitroRadius: 'Nitro explosion radius — everything (including you) within it when a nitro pops.',
   tntRadius: 'TNT explosion radius once the 3-2-1 fuse runs out (or it is spun/slammed).',
   boulderSpeed:
     'Boulder Dash chase speed. The boulder rubber-bands around this base — faster when it has passed you or lags too far, a touch slower when right on your heels. Higher = a tighter, scarier chase.',
@@ -1154,14 +1154,14 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
 export const CONST = {
   carveBrakeAngle: 2.7, // rad (~155 deg): stick pulled this far from the heading = brake/dismount, not a carve
   fixedStep: 1 / 60, // deterministic chunky update rate
-  bailDownTime: 1.1, // knocked-down beat after a mask-less bail before getting up
+  bailDownTime: 1.1, // knocked-down beat after a bail before getting up
   deathWatchTime: 1.5, // visible corpse motion before the existing death fade
   respawnDelay: 0.7, // quick Crash-style respawn
   playerHalf: { x: 0.5, y: 0.46, z: 0.5 }, // baseline capsule-ish AABB; Character Lab stature scales only the live Y half-height
   spinReach: 0.8, // extra horizontal hit reach while spinning (arm+board span)
   spinCooldown: 0.15,
-  maskInvuln: 1.15, // grace after a mask absorbs a hit or bail — must OUTLAST bailDownTime (1.1), or the last beat of a now-MOVING downed body is unprotected and can slide into a nitro
-  uberTime: 12, // third mask = Crash-style invincibility for this long
+  bailInvuln: 1.15, // minimum recovery grace after a wipeout
+  uberTime: 12, // timed invincibility in seconds
   coyoteTime: 0.28, // ledge-edge press grace: start X within this window and the release latch below lets the gesture finish
   coyoteReleaseTime: 0.22, // once X starts inside coyote time, this bounded release window survives the edge timer expiring
   teeterSpeed: 4, // below this speed, an overhanging edge makes you teeter
@@ -1204,7 +1204,7 @@ export const CONST = {
   flipTime: DECK_TRICKS[0].duration, // how long a flip trick takes the deck to complete — finish it in the air or the landing goes sketchy and pays nothing
   ptsFlip: DECK_TRICKS[0].points, // base for a flip trick (kickflip family), scored the moment the deck completes mid-air
   ptsRevert: 100, // R2 within the beat after a transition touchdown: the pivot that keeps a vert combo alive into the manual
-  uberScoreMult: 2, // three masks banked (uber): every trick goes SPECIAL — renamed on the plate and paying this multiple
+  uberScoreMult: 2, // trick score multiplier during invincibility
   hangLatMax: 40, // pipe hang: cap on the off-axis lateral carry. Effectively uncapped now (THPS conserves coping drift — a hard angled carve genuinely flies you down the pipe); out-running the pipe is the hang-end bail's job, not a clamp's
   rollOffLevelTime: 1.5, // riding out a pipe's open END partway up the wall: the body levels from the wall tilt to wheels-down over this many airborne seconds — touch down still tilted (off a saving surface) and it's the bail you were carrying
   ropeGrabRadius: 1.1, // jump within this of a swing rope's line to catch it

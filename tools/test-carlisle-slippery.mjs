@@ -53,7 +53,7 @@ await withSkateRuntime(async({THREE,level,player:p,CONST,TUNING,server})=>{
   if(run.gaps.length)continue;
   const start=Math.max(run.a+1,0),initialU=run.bounds(start).reduce((a,b)=>a+b)/2;
   p.respawn(level,true,false,{position:new THREE.Vector3(...point(start,run.height(start,initialU)+.12,initialU)),heading:new THREE.Vector3(...point(start+2,0)).sub(new THREE.Vector3(...point(start,0)))});
-  p.totalDeaths=0;p.masks=0;let wetFrames=0,maxSide=0,maxSpeed=0,finished=false,failed=null,frame=0;
+  p.totalDeaths=0;let wetFrames=0,maxSide=0,maxSpeed=0,finished=false,failed=null,frame=0;
   const samples=[],pilot=crossingPilot(run,point);
   for(;frame<1800;frame++){
    const control=pilot({at:p.pos.toArray(),velocity:p.walkVelocity.toArray(),side:p.axisL.toArray(),grounded:p.grounded,spring:p.trampolineAir,vy:p.vVel});
@@ -71,7 +71,7 @@ await withSkateRuntime(async({THREE,level,player:p,CONST,TUNING,server})=>{
  }
  let lethal=0;
  for(const run of runs)for(const h of run.hazards){
-  p.respawn(level,true,false,{position:new THREE.Vector3(...point(h.s,h.y+.12,h.u)),heading:new THREE.Vector3(0,0,-1)});p.masks=0;p.invulnTimer=0;p.uberTimer=0;
+  p.respawn(level,true,false,{position:new THREE.Vector3(...point(h.s,h.y+.12,h.u)),heading:new THREE.Vector3(0,0,-1)});p.invulnTimer=0;p.uberTimer=0;
   p.step(CONST.fixedStep,makeInput(),level);level.update(CONST.fixedStep);
   assert.equal(p.state,'dead',`spikes are harmless: ${run.name}/${h.s}`);lethal++;
  }

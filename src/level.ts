@@ -263,8 +263,6 @@ export interface Crate {
   metal?: boolean; // plain METAL box: never breaks, uncounted, LETHAL if it lands on you
   tnt?: boolean; // red TNT: solid box; stomp lights the 3-2-1 fuse, spin/slam detonates
   fuse?: number; // seconds left on a lit TNT
-  mask?: boolean; // Aku crate: breaking it grants a protective mask
-  mystery?: boolean; // ? crate: random reward (wumpa burst, mask, or a life)
   life?: boolean; // extra-life crate: breaking it grants one life
   multiHit?: boolean; // wood crate: five stomps/head-bumps, two fruit each
   hitsRemaining?: number; // live multi-hit counter (starts at five)
@@ -285,7 +283,7 @@ export interface Crate {
   boost?: "speed" | "balance"; // COMBO RUN: breaking this crate = a speed burst / a perfect-balance window
   ttOrigMap?: THREE.Texture | null; // the normal-mode face, restored when the trial ends
   // Its last break was a Nitro's or a TNT's blast: it counts toward the box total, but whatever was in it went up
-  // with it (no fruit, life or mask). Set by the blast; every break clears it first (breakCrate).
+  // with it (no fruit or life). Set by the blast; every break clears it first (breakCrate).
   lostToBlast?: boolean;
 }
 
@@ -335,7 +333,7 @@ export interface Enemy {
 }
 
 // A slow orb lobbed by a sentry. Straight-line flight; hitting the player
-// hurts (mask/die), same as any touch hazard.
+// is lethal, same as any touch hazard.
 /**
  * A corridor centreline: how far the path has drifted sideways and risen or
  * fallen by a given world z. One function drives the floor mesh, the kerbs
@@ -797,7 +795,6 @@ export interface CheckpointSnapshot {
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
-  savedMasks: number;
   savedPoints: number;
 }
 
@@ -950,10 +947,8 @@ export interface CustomComponent {
     | "metal"
     | "nitro"
     | "tnt"
-    | "mask"
     | "life"
     | "multihit"
-    | "mystery"
     | "bang"
     | "nitrobang";
   dkind?: DecorKind; // decor: which prop (see DECOR_KINDS)
@@ -1447,6 +1442,14 @@ function defaultGateFor(d: CustomLevelData): CustomComponent {
 // LEGACY MIGRATION + structural normalization. This is idempotent: opening an
 // already-current level cannot keep rewriting it, while old organizational
 // metadata remains visible in the modern group outliner.
+// Old editor saves still need their stacks, bridges and completion counts.
+function migrateRetiredCrate(c: CustomComponent): void {
+  if (c.t !== 'crate') return;
+  const kind: string | undefined = c.kind;
+  if (kind === 'mask' || kind === 'mystery')
+    c.kind = 'wood';
+}
+
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
   migrateDrownedCamera(d);
   // Boss retries bank phase progress in the encounter and start on the pier.
@@ -1483,6 +1486,7 @@ export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = 
     ocean.geometryVersion = 2;
   }
   d.components = d.components.map((c) => {
+    migrateRetiredCrate(c);
     delete c.trafficRoad;
     if (c.t === 'worldmap' && c.pts) c.pts = migrateCampaignMapPoints(c.pts) as typeof c.pts;
     if(isStandingWater(c))c.materialStyle='water';
@@ -2786,8 +2790,8 @@ export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh",
 ]);
 const VALID_CRATE_KINDS = new Set<NonNullable<CustomComponent["kind"]>>([
-  "wood", "bouncy", "metalbounce", "metal", "nitro", "tnt", "mask",
-  "life", "multihit", "mystery", "bang", "nitrobang", "empty",
+  "wood", "bouncy", "metalbounce", "metal", "nitro", "tnt",
+  "life", "multihit", "bang", "nitrobang", "empty",
 ]);
 
 const finiteTuple = (
@@ -3289,6 +3293,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
     if (component?.t === 'mesh' && 'sourceBox' in component) delete component.sourceBox;
+    if (migrate && component) migrateRetiredCrate(component);
     // Older editor saves may carry the retired loop-unlocks-exit flag. Keep
     // their riding geometry, but never retain that rule in normalized data.
     if (component && typeof component === 'object' && 'loopRequired' in component) {
@@ -3994,8 +3999,8 @@ export function normalizeUserLevelEntries(value: unknown): LevelEntry[] | null {
           isPublishedStockLevel(entry);
         const data = stock ? entry.data : normalizeLevelDataFields(entry.data, true, { crateLayout: false });
         if (!data) return null;
-        // Stock archives bypass geometry migration. Strip their retired finish
-        // rule too, so library export and the next load keep only the ride.
+        // Preserve stock crate data for its exact archive fingerprint. The
+        // resolved source and editable copies use the current crate types.
         if (stock) for (const component of data.components) {
           if ('loopRequired' in component) delete component.loopRequired;
         }
@@ -4865,9 +4870,7 @@ export class Level {
   private sceneryCaptureGroups: CustomGroup[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;
   private tntTexCache = new Map<string, THREE.CanvasTexture>();
-  private maskTex: THREE.CanvasTexture | null = null;
   private lifeTex: THREE.CanvasTexture | null = null;
-  private mysteryTex: THREE.CanvasTexture | null = null;
   private plainTex: THREE.CanvasTexture | null = null;
   private nitroTex: THREE.CanvasTexture | null = null;
   private cpTex: THREE.CanvasTexture | null = null;
@@ -6442,7 +6445,7 @@ export class Level {
   /**
    * ONE BOX, SMASHED. Routed through blastBroken so the player tallies, scores
    * and — this is the point — hands over the CONTENTS exactly as if it had
-   * been spun: fruit, a mask, whatever the '?' rolls. Explosives detonate
+   * been spun, including fruit and extra lives. Explosives detonate
    * instead of being quietly deleted; metal and '!' switches survive, as ever.
    */
   smashGrindCrate(c: Crate): void {
@@ -7528,17 +7531,13 @@ export class Level {
                 ? "metal"
                 : cr.tnt
                   ? "tnt"
-                  : cr.mask
-                    ? "mask"
-                    : cr.life
-                      ? "life"
-                      : cr.multiHit
-                        ? "multihit"
-                        : cr.mystery
-                          ? "mystery"
-                          : cr.bang
-                            ? "bang"
-                            : "wood";
+                  : cr.life
+                    ? "life"
+                    : cr.multiHit
+                      ? "multihit"
+                      : cr.bang
+                        ? "bang"
+                        : "wood";
       const gids = cr.groupIds ?? [];
       for (let gi = 0; gi < gids.length; gi++) {
         if (!seenGroups.has(gids[gi])) {
@@ -11182,7 +11181,7 @@ export class Level {
               // Plain steel survives a blast. Only a box actually cleared
               // belongs in the tally queue; otherwise every growing blast
               // tick could count the same intact steel again. It counts, but
-              // its contents went up with it: no fruit, life or mask.
+              // its contents went up with it: no fruit or life.
               if (!c.alive) {
                 c.lostToBlast = true;
                 this.blastBroken.push(c);
@@ -11730,13 +11729,12 @@ export class Level {
     cp: Checkpoint,
     cratesBroken: number,
     fruit = 0,
-    masks = 0,
     points = 0,
     impact: 'pop' | 'smash' | 'silent' = 'pop',
   ): void {
     const firstHit = !cp.active;
     cp.active = true;
-    Object.assign(cp, this.bankCheckpointSnapshot(cp.spawnPos, cratesBroken, fruit, masks, points));
+    Object.assign(cp, this.bankCheckpointSnapshot(cp.spawnPos, cratesBroken, fruit, points));
     this.activeCheckpoint = cp;
     if (impact === 'silent') return; // Lab navigation is not a physical contact.
     if (firstHit && impact === 'smash' && cp.art) {
@@ -11753,18 +11751,16 @@ export class Level {
     position: THREE.Vector3,
     cratesBroken: number,
     fruit: number,
-    masks: number,
     points: number,
   ): void {
     this.setBonusPlatformLocked(true);
-    this.bankCheckpointSnapshot(position, cratesBroken, fruit, masks, points);
+    this.bankCheckpointSnapshot(position, cratesBroken, fruit, points);
   }
 
   private bankCheckpointSnapshot(
     position: THREE.Vector3,
     cratesBroken: number,
     fruit: number,
-    masks: number,
     points: number,
   ): CheckpointSnapshot {
     const snapshot: CheckpointSnapshot = {
@@ -11776,7 +11772,6 @@ export class Level {
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
-      savedMasks: masks,
       savedPoints: points,
     };
     this.currentSpawn.copy(position);
@@ -13478,22 +13473,22 @@ export class Level {
     this.root.updateMatrixWorld(true);
     // Legacy-grid harvests become touching native 1.152 m formations. Groups
     // sit on shoulders; the clear route and all-box route remain distinct.
-    const cargo = (z:number,off:number,kinds:Parameters<Level["crate"]>[3][],job:string,y=gy(z)):void => {
-      kinds.forEach((kind,i)=>{
-        this.crate(gx(z)+off+(i%2-.5)*.96,y+Math.floor(i/2)*.96,z,kind);
+    const cargo = (z:number,off:number,count:number,job:string,y=gy(z)):void => {
+      for(let i=0;i<count;i++){
+        this.crate(gx(z)+off+(i%2-.5)*.96,y+Math.floor(i/2)*.96,z);
         this.crates[this.crates.length-1].mesh.name=job;
-      });
+      }
     };
     const fruitAt = (z:number,off=0,h=1.25):void => this.pickup(gx(z)+off,gy(z)+h,z);
     for (const fruit of jungleFruitClusters(gx,gy)) this.pickup(...fruit.p);
 
-    // Ten crates to the first bank: spin, a protected crab lesson, then an
+    // Ten crates to the first bank: spin, a crab lesson, then an
     // isolated TNT decision with a clear retreat across the broad corridor.
-    cargo(-8,-2.2,[undefined,undefined,'mystery','mystery'],'TEACH / clearing harvest wall');
-    cargo(-52,2.4,[undefined,undefined,'mask'],'PREPARE / crab lesson shelter');
+    cargo(-8,-2.2,4,'TEACH / clearing harvest wall');
+    cargo(-52,2.4,3,'PREPARE / crab lesson shelter');
     this.crate(-2.2,gy(-88),-88,'tnt');this.crates[this.crates.length-1].mesh.name='TEACH / side fuse with open right refuge';
     this.crate(-1.24,gy(-88),-88);this.crates[this.crates.length-1].mesh.name='TOOL / fuse-cleared stock';
-    this.crate(-1.24,gy(-88)+.96,-88,'mystery');this.crates[this.crates.length-1].mesh.name='REWARD / fuse stock lid';
+    this.crate(-1.24,gy(-88)+.96,-88);this.crates[this.crates.length-1].mesh.name='REWARD / fuse stock lid';
     fruitAt(-13,-1.5);fruitAt(-13,1.5);
     this.log(gx(-28)-6.5,gx(-28)+6.5,gy(-28),-28);
     for(let i=0;i<5;i++)fruitAt(-33-i*2.6,0,1.6);
@@ -13503,47 +13498,47 @@ export class Level {
     for(let i=0;i<5;i++)fruitAt(-103-i*2.4,0,1.6);
 
     this.checkpoint(gy(-116),-116,gx(-116));
-    cargo(-124,-2.4,[undefined,undefined,'mystery'],'COUNT / stock just after the checkpoint');
+    cargo(-124,-2.4,3,'COUNT / stock just after the checkpoint');
     this.enemy(.3,2.9,gy(-140),-140,1.6,'x','turtle'); // shell lesson; clear left opt-out
-    cargo(-146,2.4,[undefined,undefined,'mystery'],'TEST / harvest beyond the shell patrol');
+    cargo(-146,2.4,3,'TEST / harvest beyond the shell patrol');
     for(let i=0;i<4;i++)fruitAt(-146-i*2.4,0,1.5);
-    cargo(-164,-2.5,[undefined,undefined,'mystery','mask'],'PREPARE / trunk departure harvest');
+    cargo(-164,-2.5,4,'PREPARE / trunk departure harvest');
     for(let i=0;i<9;i++){const z=-178-i*7;this.pickup(gx(z),gy(z)+1.5,z);}
 
     this.checkpoint(gy(-246),-246,gx(-246));
-    cargo(-254,2.4,[undefined,undefined,'mystery','mystery'],'REST / ravine receiving court');
+    cargo(-254,2.4,4,'REST / ravine receiving court');
     this.enemy(-3.4,-1.4,gy(-266),-266,1.8,'x','grunt'); // repeat beside the optional left harvest
-    cargo(-278,-2.4,[undefined,undefined,'mask'],'PREPARE / temple climb stock');
+    cargo(-278,-2.4,3,'PREPARE / temple climb stock');
     this.enemy(.4,2.8,0,-314,1.6,'x','turtle'); // right shoulder; first left stair remains clear
-    cargo(-354,-3.5,[undefined,undefined,'mystery'],'COUNT / third temple course harvest',6.9);
+    cargo(-354,-3.5,3,'COUNT / third temple course harvest',6.9);
     this.pickup(-2.6,3.6,-334);this.pickup(2.6,5.9,-346);
     this.pickup(-2.6,8.2,-358);this.pickup(2.6,10.5,-370);
 
     this.checkpoint(11.5,-396,0);
     this.enemy(2.8,5.2,11.5,-404,2.1,'x','grunt'); // guarded shoulder, passing lane on the left
-    cargo(-414,-3.4,[undefined,undefined,'mystery','mystery'],'REST / temple terrace harvest',11.5);
+    cargo(-414,-3.4,4,'REST / temple terrace harvest',11.5);
     this.fruitRow(-394,-424,12.8,7,0);
-    cargo(-428,3.4,[undefined,undefined,'mask'],'PREPARE / long-peck lesson refuge',11.5);
+    cargo(-428,3.4,3,'PREPARE / long-peck lesson refuge',11.5);
     this.enemy(-2.2,2.2,11.5,-439,1.45,'x','moa'); // broad debut before the descent
     // The descent and rail stay clear of the former stationary blade enemy.
     this.crate(2.4,gy(-500),-500);this.crates[this.crates.length-1].mesh.name='LANDING / far-bank marker';
     for(let i=0;i<5;i++)fruitAt(-508-i*2.6,0,1.5);
     this.enemy(.5,2.9,gy(-512),-512,1.45,'x','moa'); // peck reprise after a generous receiving bank
-    cargo(-546,-2.4,[undefined,'mystery'],'TEST / guarded last straight harvest');
+    cargo(-546,-2.4,2,'TEST / guarded last straight harvest');
     this.enemy(-3.4,-1.4,gy(-548),-548,2,'x','grunt');
     for(let i=0;i<5;i++)fruitAt(-565-i*2.4,0,1.6);
 
     this.checkpoint(gy(-580),-580,gx(-580));
     this.log(gx(-592)-6.5,gx(-592)+6.5,gy(-592),-592);
-    cargo(-604,2.4,[undefined,undefined,'mystery','mystery'],'COUNT / harvest behind the log');
+    cargo(-604,2.4,4,'COUNT / harvest behind the log');
     this.enemy(-3,-.6,gy(-616),-616,1.8,'x','turtle'); // shell reprise; right-hand clear route
     for(let i=0;i<4;i++)fruitAt(-622-i*2.4,0,1.5);
     // A visible Nitro frame on the left. The centre/right route stays open;
     // the final green switch credits this optional stock after checkpoint retry.
-    for(const [x,up,kind]of [[-3.2,0,'nitro'],[-2.24,0,undefined],[-1.28,0,'nitro'],[-2.24,.96,'mystery']] as const){
+    for(const [x,up,kind]of [[-3.2,0,'nitro'],[-2.24,0,undefined],[-1.28,0,'nitro'],[-2.24,.96,undefined]] as const){
       this.crate(x,gy(-636)+up,-636,kind);this.crates[this.crates.length-1].mesh.name='FRAME / deferred Nitro-side cache';
     }
-    cargo(-668,2.4,[undefined,'mystery'],'REST / sanctuary approach stock');
+    cargo(-668,2.4,2,'REST / sanctuary approach stock');
     for(let i=0;i<4;i++)fruitAt(-656-i*2.4,0,1.6);
 
     // ---- CAMERA LANE -------------------------------------------------------
@@ -18219,10 +18214,8 @@ export class Level {
       | "metalbounce"
       | "metal"
       | "tnt"
-      | "mask"
       | "life"
       | "multihit"
-      | "mystery"
       | "empty"
       | "bang"
       | "nitrobang",
@@ -18268,20 +18261,10 @@ export class Level {
         color: 0xffffff,
         map: this.tntTexture("TNT"),
       });
-    } else if (kind === "mask") {
-      mat = new THREE.MeshLambertMaterial({
-        color: 0xffffff,
-        map: this.maskTexture(),
-      });
     } else if (kind === "life") {
       mat = new THREE.MeshLambertMaterial({
         color: 0xffffff,
         map: this.lifeTexture(),
-      });
-    } else if (kind === "mystery") {
-      mat = new THREE.MeshLambertMaterial({
-        color: 0xffffff,
-        map: this.mysteryTexture(),
       });
     } else if (kind === "bang") {
       mat = new THREE.MeshLambertMaterial({
@@ -18380,11 +18363,9 @@ export class Level {
       metalBounce: kind === "metalbounce",
       metal: kind === "metal",
       tnt: kind === "tnt",
-      mask: kind === "mask",
       life: kind === "life",
       multiHit: kind === "multihit",
       hitsRemaining: kind === "multihit" ? 5 : undefined,
-      mystery: kind === "mystery",
       bang: kind === "bang",
       nitroBang: kind === "nitrobang",
       groupIds: opts?.groupIds,
@@ -18685,45 +18666,6 @@ export class Level {
     return this.metalTex;
   }
 
-  // Big orange '?' on plain wood.
-  private mysteryTexture(): THREE.CanvasTexture {
-    if (!this.mysteryTex)
-      this.mysteryTex = Level.makeTex((ctx) => {
-        Level.crateWood(ctx, false);
-        this.crateLabel(ctx, "?", 22, "#ff8c1a", "#5a2d08", 16, 17);
-      });
-    return this.mysteryTex;
-  }
-
-  // Mask crate: the authored crossbones sticker (public/crossbones.png, alpha)
-  // composited over a wood crate face. Higher-res than the 32px PSX faces so the
-  // painted bones read; the sticker loads async and repaints when ready.
-  private maskTexture(): THREE.CanvasTexture {
-    if (this.maskTex) return this.maskTex;
-    const S = 128;
-    const canvas = document.createElement("canvas");
-    canvas.width = S;
-    canvas.height = S;
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingEnabled = false;
-    ctx.save();
-    ctx.scale(S / 32, S / 32); // crateWood authors in 32-space
-    Level.crateWood(ctx, false);
-    ctx.restore();
-    const tex = new THREE.CanvasTexture(canvas);
-    this.maskTex = tex;
-    const img = new Image();
-    img.onload = () => {
-      const pad = Math.round(S * 0.11); // sit the sticker inside the crate's beveled frame
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(img, pad, pad, S - pad * 2, S - pad * 2);
-      tex.needsUpdate = true;
-    };
-    const url = import.meta.env.BASE_URL + "crossbones.png";
-    trackPresentationImage(img, url);
-    img.src = url;
-    return tex;
-  }
 
   // Extra-life crate: the same authored Roo portrait used by the lives HUD,
   // composited over a plain wood face so the reward reads before it is hit.
@@ -19465,9 +19407,9 @@ export class Level {
   }
 
   // Flip the whole level in/out of trial dress: checkpoints + wumpa vanish,
-  // and the breakable boxes reshuffle — every third plain/mystery box becomes
+  // and the breakable boxes reshuffle — every third plain box becomes
   // a numbered TIME crate (breaking it freezes the clock that many seconds),
-  // the rest turn into plain boxes with nothing inside. Arrows, masks, nitros,
+  // the rest turn into plain boxes with nothing inside. Arrows, nitros,
   // TNTs, switches, and metal keep their jobs. Fully reversible.
   setTimeTrial(on: boolean): void {
     if (this.timeTrial === on) return;
@@ -19503,7 +19445,6 @@ export class Level {
         !c.metalBounce &&
         !c.metal &&
         !c.tnt &&
-        !c.mask &&
         !c.bang &&
         !c.nitroBang;
       if (!convertible) continue;
@@ -20436,7 +20377,6 @@ export class Level {
       savedSpinBridges: [],
       savedCratesBroken: 0,
       savedFruit: 0,
-      savedMasks: 0,
       savedPoints: 0,
     });
   }
@@ -20512,10 +20452,9 @@ export class Level {
       this.crate(-8, E, z);
       this.crate(-12, E, z + 6);
     }
-    // crates ON the center rail line: plain ones punish slow grinds, the
-    // mask crate always pops (grind-through reward)
+    // Plain crates on the center rail punish slow grinds.
     this.crate(-10, E, -70);
-    this.crate(-10, E, -100, "mask");
+    this.crate(-10, E, -100);
     // arrow crates with their classic floating fruit crate above
     this.crate(9, E, -40, "bouncy");
     this.crate(-2, E, -60, "bouncy");

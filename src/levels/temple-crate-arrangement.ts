@@ -21,7 +21,7 @@ export const TEMPLE_OFFERING_GROUPS = [
 
 export function arrangeTempleCrates(route:TempleRoute):void {
   const replaced=new Set([
-    'Protection before the first temple ascent','Protection for the skyline route',
+    'Supplies before the first temple ascent','Supplies for the skyline route',
     'Opening spin rhythm, on supported stone','Three-box skating pickup line',
     'Optional striped rhythm on the quiet back edge','Optional rhythm box clear of the pipe takeoff',
     'Slow down at the switch court','Rewards after the created bridge',
@@ -51,7 +51,7 @@ export function arrangeTempleCrates(route:TempleRoute):void {
     const alongX=Math.abs(f.fx)>=Math.abs(f.fz),sign=Math.sign(alongX?f.fx:f.fz);
     for(const [i,[u,h]] of shapes[n].entries())add({t:'crate',
       p:[p[0]+(alongX?u*sign:0),p[1]+h,p[2]+(alongX?0:u*sign)],grp:213,
-      kind:i===n-1?([-5,544,1032].includes(s)?'mask':'mystery'):'wood',
+      kind:'wood',
       nm:`Ember offering / section ${section} / cache ${number} / box ${i+1}`});
   }
   // Keep the seven optional stair decisions and their earned lives. Move
@@ -59,7 +59,7 @@ export function arrangeTempleCrates(route:TempleRoute):void {
   for(const [j,c] of route.climbs.entries())for(let i=1;i<c.steps;i+=2){
     const s=c.a+(i+.62)*(c.b-c.a)/c.steps,y=c.base+(c.top-c.base)*(i+1)/c.steps;
     for(let tier=0;tier<2;tier++)add({t:'crate',p:route.toWorld(s,y+.035+tier*.96,c.side-.8),grp:213,
-      kind:tier===0?'wood':i+2>=c.steps?'life':'mystery',
+      kind:tier===0?'wood':i+2>=c.steps?'life':'wood',
       nm:`Ember stair offering / climb ${j+1} / step ${i+1} / box ${tier+1}`});
   }
 }

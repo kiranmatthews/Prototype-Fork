@@ -12,14 +12,14 @@ export function* runHauntedBonus(r){
  yield* c.hit(named('Room 1 return: far reveal switch'),'reveal haunted gallery');
  yield* c.walk([room.launchX+1.8,0,0],'return to retained donor');
  yield* c.bounce(arrow,[room.shelf.a+1.3,room.shelf.y,0],'held arrow and double to gallery',{double:true,airSpinAbove:room.shelf.y-1.2});
- yield* harvest('Room 1 return: upper life');yield* harvest('Room 1 return: upper mystery');
+ yield* harvest('Room 1 return: upper life');yield* harvest('Room 1 return: upper parcel');
  yield* c.walk([room.shelf.a+.5,room.shelf.y,0],'leave harvested gallery');
  yield* c.hop([room.launchX-2,0,0],'descend before clearing donor',{heightTolerance:.2});
  c.check(arrow.alive,'donor lost before rewards');yield* c.hit(arrow,'clear arrow last');
  yield* c.walk([room.switchX-2,0,0],'spent return switch approach');yield* c.hop([room.switchX+2.4,0,0],'pass spent return switch');
  yield* harvest('HAUNTED BONUS / return recovery');
  yield* c.hit(named('Room 2 bridge: local switch'),'materialize bridge');yield* c.hop([41.4,0,0],'pass bridge switch');
- yield* harvest('HAUNTED BONUS / bridge cargo');yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver mystery');
+ yield* harvest('HAUNTED BONUS / bridge cargo');yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver parcel');
  const x=76,upper=named('Room 3 finite: upper finite support'),lower=named('Room 3 finite: lower finite support'),cap=named('Room 3 finite: upper cap'),hits=upper.hitsRemaining;
  yield* c.walk([x-1.7,0,0],'finite-stack approach');yield* c.charge();yield* c.tick({jumpReleased:true});
  yield* c.until(()=>upper.hitsRemaining<hits,()=>c.steer([x,upper.box.max.y,0]),{label:'upper support contact',limit:160});

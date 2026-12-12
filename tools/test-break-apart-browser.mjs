@@ -9,7 +9,7 @@ const evidence = [], errors = [];
 const cases = [
   ['Head hit', null, 0], ['Low trip', null, 0],
   ['Side bail', null, 0], ['Balance bail', null, 0], ['Slow bump', null, 0],
-  ['Held-mask wall', null, 0], ['Masked bail', null, 0], ['Masked blast', null, 0], ['Contact death', null, 0],
+  ['Contact death', null, 0],
   ['Blast', 'blast', 9], ['Crusher', 'crush', 9], ['Pit fall', null, 0],
 ];
 try {
@@ -36,10 +36,9 @@ try {
         assert.equal(row.state, 'dead', `${name} actual fatal path`);
         assert.equal(row.lives, 3, `${name} charges exactly one life`);
       }
-      if (name.startsWith('Masked')) { assert.notEqual(row.state, 'dead', name); assert.equal(row.masks, 0, name); }
       const filename = `${lite ? 'lite' : 'full'}-${name.toLowerCase().replaceAll(' ', '-')}`;
       await page.screenshot({ path: `${output}/${filename}.png` });
-      if (['Head hit', 'Low trip', 'Held-mask wall', 'Side bail', 'Balance bail', 'Masked bail'].includes(name)) {
+      if (['Head hit', 'Low trip', 'Side bail', 'Balance bail'].includes(name)) {
         await page.evaluate(() => window.__boneReview.resume());
         await page.waitForFunction(() => !window.__game.player.isBailing, null, { timeout: 15000 });
         assert.equal(await page.evaluate(() => Boolean(window.__game.player.breakApartDiagnostics?.active)), false);

@@ -96,7 +96,7 @@ try {
     }
     freshB();for(let f=0;f<60;f++){stepB(makeInput({jumpHeld:true,jumpPressed:f===0}));assert.equal(ink.boardScribble.active,false,'stationary jump charge triggered mount ink');}
     freshB();for(let f=0;f<16;f++)stepB(makeInput({jumpHeld:true,jumpPressed:f===0,moveY:1}));
-    assert.equal(ink.boardScribble.stage,'prepare');b.bail(false,8,'trip');stepB();assert.equal(ink.boardScribble.active,false);assert.deepEqual(counts(),[0,0]);
+    assert.equal(ink.boardScribble.stage,'prepare');b.bail(8,'trip');stepB();assert.equal(ink.boardScribble.active,false);assert.deepEqual(counts(),[0,0]);
     // Review both complete source clips through the installed final callback.
     // Catch samples were measured from source board/right-hand separation.
     const catchResults=[];
@@ -126,15 +126,15 @@ try {
       assert.deepEqual(counts(),[0,1]);catchResults.push({name,first,last,peakFrame,catchFrame,endFrame,apexTicks});
     }
     const bailResults=[];
-    for(const [phase,age,masked] of [['mount',.10,false],['ride',.1,false],['ride',.1,true],['dismount',.20,false],['dismount',.4,false],['dismount',1.45,false]]){
+    for(const [phase,age] of [['mount',.10],['ride',.1],['dismount',.20],['dismount',.4],['dismount',1.45]]){
       freshB();reach(phase==='dismount'?'ride':phase,phase==='dismount'?0:age);
       if(phase==='dismount')reach('dismount',age);
-      const before=counts();b.bail(masked,Math.max(8,b.speed),'trip');assert.ok(b.isBailing);
+      const before=counts();b.bail(Math.max(8,b.speed),'trip');assert.ok(b.isBailing);
       for(let f=0;f<360;f++){
         stepB();assert.equal(ink.boardScribble.active,false,`ink during ${phase} bail/recovery at ${f}`);
         assert.deepEqual(counts(),before,`bail/recovery fired an equipment cue (${phase}, ${f})`);
       }
-      bailResults.push({phase,age,masked,counts:counts()});
+      bailResults.push({phase,age,counts:counts()});
     }
     // Repeated visibility changes are not equipment events, including while a
     // different pose owner (rail, ledge, flip, slide, manual, vert) has control.

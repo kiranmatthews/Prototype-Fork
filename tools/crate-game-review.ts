@@ -19,7 +19,7 @@ spawn.z += 45;
 level.slab('Crate review apron', spawn.z + 8, spawn.z - 30, spawn.y, 32,
   new THREE.MeshStandardMaterial({ color: 0x566978, roughness: .9 }), false, spawn.x);
 const normalFov = g.camera.fov;
-const kinds = ['wood', 'mystery', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'mask', 'life', 'bang', 'nitrobang', 'empty'];
+const kinds = ['wood', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'life', 'bang', 'nitrobang', 'empty'];
 const crates: any[] = [];
 kinds.forEach((kind, i) => {
   level.crate(spawn.x + (i % 5 - 2) * 4.5, spawn.y, spawn.z - 10 - Math.floor(i / 5) * 5.5, kind === 'wood' ? undefined : kind, { noAuto: true, currentLayout: true });

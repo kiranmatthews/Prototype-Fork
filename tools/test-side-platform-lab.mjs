@@ -109,7 +109,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   for (const type of Object.keys(NOT_PLACED)) assert.ok(CUSTOM_COMPONENT_TYPES.has(type), `${type} is still a type the game has`);
   const kindsOf = (list, t, key) => new Set(list.filter(c => c.t === t).map(c => c[key]));
   const crateKinds = new Set([...kindsOf(parts, 'crate', 'kind'), ...kindsOf(pipeParts, 'crate', 'kind')]);
-  for (const kind of ['wood', 'bouncy', 'metalbounce', 'metal', 'nitro', 'tnt', 'mask', 'life', 'multihit', 'mystery', 'bang', 'nitrobang', 'empty'])
+  for (const kind of ['wood', 'bouncy', 'metalbounce', 'metal', 'nitro', 'tnt', 'life', 'multihit', 'bang', 'nitrobang', 'empty'])
     assert.ok(crateKinds.has(kind), `the crate kind "${kind}" is in one of the two labs`);
   const foeKinds = new Set([...kindsOf(parts, 'enemy', 'foe'), ...kindsOf(pipeParts, 'enemy', 'foe')]);
   for (const foe of ['grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa'])
@@ -373,7 +373,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
         ride(k);
         const rag = p.ragdollDiagnostics;
         if (left === null && !was && p.isBailing && timed.state === 'closing')
-          left = { out: p.pos.x - M.hinge2, board: onBoard, k, ragdoll: rag.active && rag.thrownByBridge, deck: rag.deckLoose, air: !p.grounded && p.state === 'air', masks: p.masks };
+          left = { out: p.pos.x - M.hinge2, board: onBoard, k, ragdoll: rag.active && rag.thrownByBridge, deck: rag.deckLoose, air: !p.grounded && p.state === 'air' };
         if (left === null) continue;
         const out = p.pos.x - M.hinge2, high = p.pos.y - top;
         if (hit === null) {
@@ -390,7 +390,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       assert.ok(left && left.ragdoll && left.air, `${how}: he is thrown as a body as the leaf is let go, limp and in the air`);
       assert.ok(p.state !== 'dead' && p.totalDeaths === deaths && hit && rest && up, `${how}: he crashes, comes to rest and gets up, alive (${JSON.stringify({ hit, rest, up, state: p.state })})`);
       assert.ok(hit.ragdoll && hit.out < -1.5 && hit.out > -4.5, `${how}: his first impact is on the bank behind the hinge, still a body (${hit.out.toFixed(1)} m)`);
-      assert.ok(hit.safe && p.masks === left.masks, `${how}: it costs him nothing: no mask is spent, and nothing can hurt him while he is down`);
+      assert.ok(hit.safe, `${how}: nothing can hurt him while he is down`);
       assert.ok(apex > 2.2 && behind > -0.01, `${how}: over the leaf, which comes up behind him and not through him (apex ${apex.toFixed(1)} m, leaf ${(behind * 57.3).toFixed(0)} deg behind at its nearest)`);
       assert.ok(rest.rebounds >= 1 && bounce > 0.3, `${how}: he bounces off the bank (${rest.rebounds} rebounds, ${bounce.toFixed(2)} m up after the first impact)`);
       assert.ok(rest.out > -7 && up.out > -7.5 && furthest > -7.5, `${how}: and comes to rest on it within 7 m of the hinge (at rest ${rest.out.toFixed(1)} m, up at ${up.out.toFixed(1)} m)`);

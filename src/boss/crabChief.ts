@@ -15,10 +15,10 @@ export type ChiefState = 'waiting' | 'intro' | 'idle' | 'slam-tell' | 'slam' | '
   'volley' | 'sweep-tell' | 'sweep' | 'recover' | 'tongue-form' | 'tongue-open' | 'ramp-form' | 'ramp-open' | 'hurt' | 'phase' | 'defeated';
 export interface BossPlayerSample {
   position: THREE.Vector3; state: string; speed: number; grounded: boolean;
-  skating: boolean; grinding: boolean; attacking: boolean; spinning?: boolean; immune: boolean; shielded: boolean;
+  skating: boolean; grinding: boolean; attacking: boolean; spinning?: boolean; immune: boolean;
   rail?: Rail | null; support?: THREE.Object3D | null;
 }
-export interface BossStepResult { hurt: boolean; fatal: boolean; strike: boolean; impact?: 'crush'; }
+export interface BossStepResult { hurt: boolean; strike: boolean; impact?: 'crush'; }
 type Wave = { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number; previous: number; life: number; speed: number; };
 type Bubble = { mesh: THREE.Mesh; velocity: THREE.Vector3; previous: THREE.Vector3; life: number; };
 type Spark = { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; total: number; };
@@ -27,7 +27,7 @@ export const CHIEF_PHASES = [
   { name: 'TONGUE RIDER', subtitle: 'Ride the unfurled tongue to the chief.', color: '#70e9db' },
   { name: 'SAND LAUNCH', subtitle: 'Use the formed sand kicker to reach the chief with a spin.', color: '#ffa7a0' },
 ] as const;
-const blank = (): BossStepResult => ({ hurt: false, fatal: false, strike: false });
+const blank = (): BossStepResult => ({ hurt: false, strike: false });
 const clamp = THREE.MathUtils.clamp;
 
 /** Deterministic combat driven from Player.step. It cannot alter movement
@@ -220,7 +220,7 @@ export class CrabChiefEncounter {
       case 'ramp-open': if(t>13)this.enter('idle'); break;
       case 'hurt': if (t > 1.05) {
         if (this.health > 0 && this.health % 3 === 0) { this.phase++; this.charge = 0;
-          this.clearAttacks(); this.enter('phase'); sfx.play('maskGet', .7, .8); }
+          this.clearAttacks(); this.enter('phase'); sfx.play('crystalGet', .7, .8); }
         else this.enter('idle');
       } break;
       case 'phase': if (t > 3) this.enter('idle'); break;
@@ -244,7 +244,6 @@ export class CrabChiefEncounter {
     }
     if (danger && !this.defeated && !p.immune && this.invulnerability <= 0) {
       result.hurt = true; this.invulnerability = 1.65; this.playerHits++;
-      result.fatal = !p.shielded;
       this.burst(p.position.clone().add(new THREE.Vector3(0, .8, 0)), 8); sfx.play('takeDamage', .65, .95);
     }
     return result;

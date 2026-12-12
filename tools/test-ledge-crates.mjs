@@ -27,7 +27,7 @@ await withSkateRuntime(async ({THREE,Level,Player,CONST,TUNING,server})=>{
   return{p,l,c:l.crates[0],tick,caught,point};
  };
  try{
-  for(const axis of ['x','z'])for(const sign of [-1,1])for(const kind of ['wood','mystery','multihit','bouncy']){
+  for(const axis of ['x','z'])for(const sign of [-1,1])for(const kind of ['wood','multihit','bouncy']){
    const f=make(kind,axis,sign);assert.ok(f.caught,`${axis}/${sign}/${kind}: no catch`);
    for(let i=0;i<10;i++)f.tick();
    f.tick({jumpPressed:true,jumpHeld:true});

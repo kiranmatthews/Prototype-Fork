@@ -47,7 +47,7 @@ existing switch groups and checkpoint state; ghosts are not rideable.
 | Crown sweep | Last sustained curve and ice launch, three roof climbs, a returning finish grind and gate |
 
 The key puzzle uses three independent groups. The right key builds a safe
-lower reward perch with a mask and optional bonus entrance; it does not open
+lower reward perch with a wooden box and optional bonus entrance; it does not open
 the main crossing. The left key builds the stair to the upper key. The upper
 key builds the curved high crossing. Each steel deck materializes together
 with supporting legs on permanent footings below the hazard surface.

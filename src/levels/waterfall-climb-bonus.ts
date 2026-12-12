@@ -12,9 +12,9 @@ deck(78,90,2.4,'Ferry shore');deck(110,128,4.5,'Treasury switch terrace');deck(1
 C.push({t:'spinbridge',p:[9,0,0],s:[10.8,.4,4.8],cycle:.32,hold:7,tex:'solid',color:'#c2ac7a',grp:3,nm:'First waterwheel'});
 C.push({t:'mover',p:[64,2.4,0],s:[7.5,.6,5.4],axis:'x',amp:7,speed:.55,phase:0,tex:'creek-raft',grp:3,nm:'Bell keeper ferry'});
 for(const [i,x,y]of [[0,96,3.1],[1,104,3.8]])C.push({t:'crumble',p:[x,y,0],s:[6,.6,5.4],shake:2.1,speed:24,tex:'waterfall-timber',color:'#c68f61',grp:3,nm:'Rotten treasury beam '+(i+1)});
-box(-7,0,'Arrival parcel');box(-3,0,'Arrival pair');box(-3,.96,'Arrival pair cap');box(3,0,'First wheel supplies','mystery');
+box(-7,0,'Arrival parcel');box(-3,0,'Arrival pair');box(-3,.96,'Arrival pair cap');box(3,0,'First wheel supplies','wood');
 box(25,1.2,'First receiver cache');box(28,1.2,'First receiver pair');box(28,2.16,'First receiver cap');
-box(39,2.4,'Bell rope launcher','bouncy');box(39,9.6,'High bell cache','life');box(47,2.4,'Bell keeper provisions','mystery');
+box(39,2.4,'Bell rope launcher','bouncy');box(39,9.6,'High bell cache','life');box(47,2.4,'Bell keeper provisions','wood');
 box(81,2.4,'Ferry shore pair');box(81,3.36,'Ferry shore pair cap');
 box(96,3.1,'Rotten beam parcel 1');box(104,3.8,'Rotten beam parcel 2');
 box(114,4.5,'Treasury pair');box(114,5.46,'Treasury pair cap');box(121,4.5,'Sluice seal switch','bang');
@@ -22,7 +22,7 @@ for(const [i,x,y]of [[0,133.5,5.2],[1,141.5,6]]){
  C.push({t:'platform',p:[x,y-.6,0],s:[4.8,1.2,5],outline:true,tex:'solid',color:'#a7afb1',grp:20,nm:'Revealed spillway stone '+(i+1)});
  box(x,y,'Revealed spillway parcel '+(i+1),'wood',true);
 }
-for(const [x,y,name,kind]of [[153,6.8,'Treasury lower','wood'],[153,7.76,'Treasury crown','wood'],[161,6.8,'Keeper life','life'],[168,6.8,'Last spillway parcel','mystery']] as const)box(x,y,name,kind);
+for(const [x,y,name,kind]of [[153,6.8,'Treasury lower','wood'],[153,7.76,'Treasury crown','wood'],[161,6.8,'Keeper life','life'],[168,6.8,'Last spillway parcel','wood']] as const)box(x,y,name,kind);
 for(const [x,y]of [[11,1.8],[17,1.8],[32,3.6],[55,3.6],[74,3.6],[92,4.4],[100,5],[108,5.7],[130,6.4],[138,7],[146,7.8]])C.push({t:'wumpa',p:[x,y,0],grp:2});
 C.push({t:'gate',p:[174,6.8,0],yaw:90,w:5,nm:'Return from the hidden spillway'},
  {t:'pit',p:[84,-5,0],s:[210,1,18],invisible:true,nm:'Spillway water'},

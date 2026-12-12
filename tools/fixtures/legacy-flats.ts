@@ -69,10 +69,9 @@ export function buildLegacyFlats(this: any): void {
       this.crate(-8, E, z);
       this.crate(-12, E, z + 6);
     }
-    // crates ON the center rail line: plain ones punish slow grinds, the
-    // mask crate always pops (grind-through reward)
+    // Crates on the center rail line.
     this.crate(-10, E, -70);
-    this.crate(-10, E, -100, "mask");
+    this.crate(-10, E, -100);
     // arrow crates with their classic floating fruit crate above
     this.crate(9, E, -40, "bouncy");
     this.crate(-2, E, -60, "bouncy");

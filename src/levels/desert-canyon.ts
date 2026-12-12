@@ -478,7 +478,7 @@ for(const [index,[station,leftY,rightY]] of DESERT_SUPPLY_STATIONS.entries()){
     const p=desertPoint(station,side*2.7),height=side<0?2:3,base=side<0?leftY:rightY;
     const name=`Section ${Math.floor(index/2)+1} · supply ${index%2+1} · ${side<0?'left':'right'}`;
     for(let tier=0;tier<height;tier++)add({t:'crate',p:[p[0],base+tier*.96,p[2]],
-      kind:side>0&&tier===height-1?'mystery':'wood',grp:52,nm:`${name} · tier ${tier+1}`});
+      kind:'wood',grp:52,nm:`${name} · tier ${tier+1}`});
   }
 }
 return C;

@@ -42,7 +42,7 @@ try{
  assert.ok(Math.abs(Math.asin(report.environment.sunDirection[1])*180/Math.PI-17.41005)<.01,'actual rendered evening sun direction');
  report.spawn=await snapshot();assert.equal(report.spawn.grounded,true);assert.match(report.spawn.stamp,/Codex\/sol fork/);
  for(const scene of selected?scenes.filter(s=>selected.includes(s.name)):scenes){
-  await page.evaluate(({position,heading})=>{const g=window.__game,p=g.player,l=g.getLevel();g.campaign.startEphemeral();p.respawn(l,true,false,{position:p.pos.clone().fromArray(position),heading:p.axisF.clone().fromArray(heading)});p.lives=30;p.invulnTimer=120;p.invulnSilent=true;p.commitRenderStep(l);},scene);
+  await page.evaluate(({position,heading})=>{const g=window.__game,p=g.player,l=g.getLevel();g.campaign.startEphemeral();p.respawn(l,true,false,{position:p.pos.clone().fromArray(position),heading:p.axisF.clone().fromArray(heading)});p.lives=30;p.invulnTimer=120;p.commitRenderStep(l);},scene);
   await page.waitForTimeout(500);await page.evaluate(async()=>window.__game.getLevel().prepareJungleAssets());await page.waitForTimeout(200);
   await measure(30);const state=await snapshot();assert.ok(state.grounded,`${scene.name} supported camera fixture: ${JSON.stringify(state)}`);assert.ok(state.position.every(Number.isFinite));
   assert.deepEqual(state.assets?.errors??[],[],`${scene.name} streamed assets`);assert.equal(state.assets?.pendingCells??0,0);

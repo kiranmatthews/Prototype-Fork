@@ -17,7 +17,7 @@ await withSkateRuntime(async({level,player:p,CONST,TUNING,THREE})=>{
    const start=bypass?first.from:beat.start,station=start[0]+(mounted?5.8:0),at=point(station,start[1]+.12,start[2]??0);
    level.time=0;level.update(0);p.totalDeaths=0;p.respawn(level,true,false,{position:new THREE.Vector3(...at),heading:new THREE.Vector3(...point(station+3,0)).sub(new THREE.Vector3(...point(station,0)))});
    if(mounted){p.freeSkate=true;p.speed=TUNING.downhillMax;p.lastPlanar=p.speed;}
-   p.masks=0;const pilot=grindPilot(beat,api.CARLISLE_RELAY_JUMPS,point,{bypass,noPop:!bypass});let completed=false,frame=0;
+   const pilot=grindPilot(beat,api.CARLISLE_RELAY_JUMPS,point,{bypass,noPop:!bypass});let completed=false,frame=0;
    for(;frame<3600;frame++){
     const control=pilot.sample(observeGrindPlayer(p,level));if(control.done){completed=true;break;}
     const input=makeInput(control.input);p.rawInput=input;p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);input.consumeEdges();if(p.isBailing||p.totalDeaths||p.state==='dead')break;

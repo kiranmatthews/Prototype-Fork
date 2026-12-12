@@ -10,7 +10,7 @@ export const SOUND_ACTIONS = [
   { id: 'wall', label: 'Wall & air', left: 'Wallride or kick', right: 'Boost into jump' },
   { id: 'impact', label: 'Bails', left: 'High collision', right: 'Low trip' },
   { id: 'boxes', label: 'Crate sounds', left: 'Spin through wood', right: 'Bounce & steel' },
-  { id: 'pickup', label: 'Pickups', left: 'Masks & extra life', right: 'Jump for crystal' },
+  { id: 'pickup', label: 'Pickups', left: 'Extra life', right: 'Jump for crystal' },
   { id: 'blast', label: 'Fuse & switches', left: 'Jump on TNT', right: 'Switches & nitro' },
   { id: 'swim', label: 'Deep water', left: 'Dive, stroke, exit', right: 'Water death' },
   { id: 'props', label: 'Breakable props', left: 'Hit trash cans', right: 'Glass & sign' },
@@ -107,11 +107,10 @@ export function addActionBays(components: Part[], first: number, length: number)
         }
         break;
       case 'boxes':
-        crate(-7,13,'wood'); crate(-7,19,'empty'); crate(-7,25,'multihit'); crate(-7,31,'mystery');
+        crate(-7,13,'wood'); crate(-7,19,'empty'); crate(-7,25,'multihit');
         crate(7,13,'bouncy'); crate(7,22,'metalbounce'); crate(7,31,'metal');
         break;
       case 'pickup':
-        for (const d of [12,18,24]) crate(-7,d,'mask');
         crate(-7,30,'life');
         // The optional crystal sits above the right lane. The same kicker
         // and raised pad from the material bays provide a short run-up.

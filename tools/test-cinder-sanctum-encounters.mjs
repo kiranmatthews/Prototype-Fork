@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 // Every patrol stands on supported ground along its whole walk and can be
-// defeated without a mask by an unassisted rider using ordinary inputs,
+// defeated by an unassisted rider using ordinary inputs,
 // starting beside it on its own floor.
 await withBlockworksRuntime(async r=>{
  const {p,l,THREE}=r,route=r.sourceModule.CINDER_SANCTUM_ROUTE,report=[];
@@ -18,7 +18,7 @@ await withBlockworksRuntime(async r=>{
   const spot=candidates.find(([cs,cx])=>{const y=route.floorAt(cs,cx);return y!==undefined&&Math.abs(y-spec.p[1])<.5;})??candidates[0];
   const start=route.toWorld(spot[0],spec.p[1]+.12,spot[1]);
   p.respawn(l,true,false,{position:new THREE.Vector3(...start)});
-  p.masks=0;r.stepFor(20);
+  r.stepFor(20);
   const begin=r.frame,deaths=p.totalDeaths;
   r.until(()=>!enemy.alive,()=>{
    const cam=l.cameraDirAt(p.pos.x,p.pos.y,p.pos.z)??{x:0,z:-1};p.camDir.set(cam.x,0,cam.z);
@@ -36,7 +36,7 @@ await withBlockworksRuntime(async r=>{
    const ahead=p.pos.clone().addScaledVector(d.clone().setY(0).normalize(),.9),[as,,ax]=route.toLocal(ahead.toArray());
    const safe=route.floorAt(as,ax)!==undefined;
    return{...r.worldDirectionInput(d,waitForHop||!safe?0:spec.foe==='sentry'?.8:.42),spinHeld:near&&!waitForHop&&(p.spinning||!r.lastInput.spinHeld)};
-  },{maxFrames:900,label:`unmasked ${spec.foe} encounter at ${s.toFixed(0)}`});
+  },{maxFrames:900,label:`${spec.foe} encounter at ${s.toFixed(0)}`});
   r.stepFor(30);
   report.push({s:+s.toFixed(1),x:+x.toFixed(1),foe:spec.foe,frames:r.frame-begin,deaths:p.totalDeaths-deaths,defeated:!enemy.alive,bailing:p.isBailing,grounded:p.grounded,state:p.state});
   console.log(JSON.stringify(report.at(-1)));

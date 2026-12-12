@@ -37,7 +37,7 @@ await withBlockworksRuntime(async r=>{
   assert.equal(p.totalDeaths,0);report.harvests.push({name:g.name,count:g.boxes.length,frames:r.frame-first,deaths:p.totalDeaths,newGroup:g.newGroup});
  }
  p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));report.fullReset=true;
- report.inventory={physical:l.crates.length,counted:l.crates.filter(b=>!b.metal).length,gemTally:l.totalCrates,checkpoints:l.checkpoints.length,bonus:l.bonusCrateTotal,masks:l.crates.filter(b=>b.mask).length,multiHit:l.crates.filter(b=>b.multiHit).length,enemies:l.enemies.length};
+ report.inventory={physical:l.crates.length,counted:l.crates.filter(b=>!b.metal).length,gemTally:l.totalCrates,checkpoints:l.checkpoints.length,bonus:l.bonusCrateTotal,multiHit:l.crates.filter(b=>b.multiHit).length,enemies:l.enemies.length};
 },{modulePath:'/src/levels/codex-lab.ts',source:()=>source,levelId:'rooftop-relay',allowCheckpointTrips:true,controlFrame:r=>r.p.courseInputDirection(r.l)??r.p.camDir});
 await writeFile(out+'/grammar.json',JSON.stringify(report,null,2)+'\n');
 console.log('PASS '+report.harvests.length+' staged approaches collect all 79 main crates; eight grouped deliveries have supported footprints; full reset restores 103 physical crates');

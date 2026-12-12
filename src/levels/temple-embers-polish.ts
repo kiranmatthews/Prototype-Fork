@@ -131,7 +131,7 @@ export function polishTempleEmbers(route: TempleRoute): void {
     crate(s+ds,side,row*.96,'metal','Lantern stair: permanent footing after the switch',210,true);
   add({t:'platform',p:point(524,8,7.15),s:[5,1.3,4.8],tex:'stone',color:'#b6bf9e',grp:215,
     nm:'Lantern stair upper offering shelf'});
-  for(const [s,side,kind]of [[523,7.2,'life'],[525,7.2,'mystery'],[525,9,'wood']] as const)
+  for(const [s,side,kind]of [[523,7.2,'life'],[525,7.2,'wood'],[525,9,'wood']] as const)
     crate(s,side,7.8,kind,'Lantern stair: reward for restoring and climbing the steps');
   for(const [s,y]of [[511,1.1],[514.5,3],[517.5,4.9],[521,6.8]])add({t:'wumpa',p:point(s,8,y),grp:213,nm:'Lantern stair ascending fruit clue'});
 
@@ -142,7 +142,7 @@ export function polishTempleEmbers(route: TempleRoute): void {
     const reward=components.find(c=>c.t==='crate'&&c.nm?.endsWith('safe recovery reward')&&Math.abs(route.toLocal(c.p)[0]-(s+5.5))<.2)!;
     reward.grp=grp;reward.outline=true;reward.nm='Fuse court: restored cache beyond the blast radius';
     crate(s+1.55,-2.3,0,'bang','Fuse court: prime the capped TNT, retreat, and let the blast restore the cache',grp);
-    crate(s+6.8,-2.3,0,'mystery','Fuse court: second restored refuge offering',grp,true);
+    crate(s+6.8,-2.3,0,'wood','Fuse court: second restored refuge offering',grp,true);
     for(const u of [-1,1])decor('stonepaver',s+5.5,u*1.1,-.14,[2.5,.2,2.5],'Pale safe-refuge paving','#c7d3b6');
   }
 
@@ -168,7 +168,7 @@ export function polishTempleEmbers(route: TempleRoute): void {
   }
   for(const c of route.climbs)for(let i=1;i<c.steps;i+=2){
     const s=c.a+(i+.62)*(c.b-c.a)/c.steps,y=c.base+(c.top-c.base)*(i+1)/c.steps;
-    add({t:'crate',p:route.toWorld(s,y+.035,c.side-1.3),kind:i+2>=c.steps?'life':'mystery',grp:213,
+    add({t:'crate',p:route.toWorld(s,y+.035,c.side-1.3),kind:i+2>=c.steps?'life':'wood',grp:213,
       nm:'Pilgrim stair offering: reward the deliberate climbing route'});
   }
 

@@ -19,7 +19,7 @@ await withChiefRuntime(async ({ l, p, tick }) => {
     assert.equal(boss.phase,1);assert.equal(boss.health,9);assert.equal(boss.state,'waiting');
     assert.equal(boss.hits,0);assert.equal(boss.charge,0);assert.equal(boss.canFinish,false);
     assert.equal(boss.strikes.length,0);assert.equal(boss.phaseGeometry.rampActive,false);
-    assert.equal(boss.phaseGeometry.tongueActive,false);assert.equal(p.masks,2);
+    assert.equal(boss.phaseGeometry.tongueActive,false);
     assert.equal(p.lives,lives-(endless?0:1),'fight reset changed life accounting');
     results.push({endless,phase,health,state,lives:p.lives,resetHealth:boss.health});
   }

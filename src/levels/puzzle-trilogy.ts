@@ -114,7 +114,7 @@ function course(index:number,name:string,end:number) {
 const a=course(0,'Crate Primer',160);
 a.section('1 · Read the box',-8,20,0,'Safe reward boxes, a visible grunt, then one ordinary gap.');
 a.deck(-8,16,0,'Open teaching terrace');
-a.crate(-2,0,'mask','Protection for the first combat lesson');
+a.crate(-2,0,'wood','Supplies for the first combat lesson');
 a.crate(2,0,'wood','Spin or stomp on supported ground');
 a.crate(6,0,'multihit','Five bounces or one spin: optional rhythm lesson');
 a.enemy(12,0,'grunt',1.4,1.2);
@@ -134,7 +134,7 @@ a.section('4 · Preserve the key',56,100,.6,'Keep the wooden arrow, reach the hi
 a.deck(56,80,.6,'Key-room staging terrace');a.checkpoint(59,.6);
 a.crate(63,.6,'bouncy','Preserve this launch until the upper key and boxes are claimed');
 a.shelf(66,74,8,'High key gallery');
-a.crate(67,8,'wood','Upper gallery box 1');a.crate(69,8,'mystery','Upper gallery box 2');
+a.crate(67,8,'wood','Upper gallery box 1');a.crate(69,8,'wood','Upper gallery box 2');
 a.bridge(80,100,.6,72,8,10,'First materialisation circuit');
 a.actions.push({kind:'bounce',x:63,y:.6,to:68,top:8,note:'Bounce to the high gallery and activate !; descend left and destroy the arrow only after its work is done. Early spinning the arrow loses the key route until checkpoint retry.'});
 a.section('5 · Combine the rules',100,160,.6,'Checkpoint, rebound gap, spiked foe, then a green Nitro switch.');
@@ -149,12 +149,12 @@ a.jump(116,.6,121,1.56);a.jump(121,1.56,125,1.2);
 a.deck(124,160,1.2,'Final synthesis terrace');a.enemy(131,1.2,'spiker',1.2,1.3);
 a.clear(138,1.2);
 for(const x of [144,145,146])a.crate(x,1.2,'nitro','Green danger field: clear or jump for a mastery line');
-a.crate(149,1.2,'mystery','Final reward after the cleared field');
+a.crate(149,1.2,'wood','Final reward after the cleared field');
 a.finish(155,1.2);
 
 const b=course(1,'Switchyard',228);
 b.section('1 · Bounce to the gallery',-8,42,0,'Higher reward line and a raised switch approach.');
-b.deck(-8,22,0,'Gallery admission');b.crate(-2,0,'mask','Shield for the machinery route');
+b.deck(-8,22,0,'Gallery admission');b.crate(-2,0,'wood','Supplies for the machinery route');
 b.crate(5,0,'multihit','Lower finite bounce support: do not spin the stack yet');
 b.crate(5,.96,'multihit','Upper finite bounce support');
 b.crate(5,9,'life','Upper-first target: lost if both striped supports are cleared early');
@@ -193,11 +193,11 @@ for(const x of [189,190,191,192])b.crate(x,2.8,'nitro','Later Nitro field; same 
 b.section('6 · Finite footing finale',196,228,2.8,'Crumble landing, step up, then an attack-rule reprise.');
 b.add({t:'crumble',p:[199,2.8,0],s:[3.6,.6,5.4],shake:1.1,tex:'wood',color:'#c3a56c',grp:4,nm:'Warning-before-collapse crossing'});
 b.actions.push({kind:'crumble',x:194,y:2.8,to:204,top:4,note:'Cross the warning deck without lingering; the next permanent landing is higher.'});
-b.arc(195,203,3.4);b.deck(202,228,4,'Final rule reprise');b.enemy(208,4,'turtle',1,1.3);b.enemy(216,4,'spiker',1,1.5);b.crate(221,4,'mystery','Mastery reward');b.finish(225,4);
+b.arc(195,203,3.4);b.deck(202,228,4,'Final rule reprise');b.enemy(208,4,'turtle',1,1.3);b.enemy(216,4,'spiker',1,1.5);b.crate(221,4,'wood','Mastery reward');b.finish(225,4);
 
 const c=course(2,'Clockwork Gauntlet',286);
 c.section('1 · Anchor relay',-8,38,0,'Immediately remix high rewards, spiked contact and destructible bridge footing.');
-c.deck(-8,22,0,'Foundry intake');c.crate(-2,0,'mask','Opening gauntlet shield');c.enemy(10,0,'spiker',1.7,1.8);
+c.deck(-8,22,0,'Foundry intake');c.crate(-2,0,'wood','Opening gauntlet supplies');c.enemy(10,0,'spiker',1.7,1.8);
 c.crate(17,0,'bouncy','Preserve the intake launch until the upper box is gone');c.crate(17,9.2,'life','High reward needs the intact wooden arrow');
 c.crate(27,0,'metalbounce','First relay arrow',1);c.crate(29,1.2,'metal','Relay retry anchor',1);c.crate(29,2.16,'wood','Relay reward');c.crate(33,0,'metalbounce','Second relay arrow',1);
 c.jump(21.6,0,27,.96);c.jump(27,.96,29,2.16);c.jump(29,2.16,33,.96);c.jump(33,.96,40,1.6);
@@ -234,7 +234,7 @@ c.crate(216,4,'bouncy','Conserve this launch for BOTH high galleries');c.shelf(2
 for(const x of [225,226,227])for(let row=0;row<3;row++)c.crate(x,4+row*.96,'nitro','Three-high danger wall below the clear perch');
 c.actions.push({kind:'bounce',x:216,y:4,to:221,top:12.4,note:'First bounce to green !221 to clear the wall; keep the same arrow for the later backward sweep.'});
 c.bridge(200,211,12.4,233.5,4,12,'Final return circuit');
-for(const x of [201,204,208])c.crate(x,13.6,'mystery','Last return row: appears only after the far !',12);
+for(const x of [201,204,208])c.crate(x,13.6,'wood','Last return row: appears only after the far !',12);
 c.actions.push({kind:'bounce',x:216,y:4,to:208,top:12.4,note:'After green !, advance to !233.5, return left using the still-intact arrow216, clear the new upper gallery, come back right, and only now spin the arrow.'});
 c.crate(232,4,'life','Reward beyond the Nitro wall');
 c.section('7 · Composed finale',233,286,4,'Explosive selection, a ranged telegraph, and finite footing before the final step.');
@@ -242,7 +242,7 @@ c.deck(233,255,4,'Final attack and fuse apron');c.crate(237,4,'tnt','Final selec
 c.enemy(249,4,'sentry',0,1);
 c.add({t:'crumble',p:[259,4,0],s:[4,.6,5.4],shake:.85,tex:'wood',color:'#c5a263',grp:4,nm:'Final finite landing, familiar mechanic'});
 c.actions.push({kind:'crumble',x:253,y:4,to:265,top:5.2,note:'Read the sentry windup from permanent floor, cross the crumble pad, land on the last terrace.'});
-c.arc(254,259,4);c.arc(259,264,5.2);c.deck(263,286,5.2,'Final mastery landing');c.crate(271,5.2,'mystery','Visible final reward');c.crate(275,5.2,'wood','Last collectible on permanent floor');c.finish(281,5.2);
+c.arc(254,259,4);c.arc(259,264,5.2);c.deck(263,286,5.2,'Final mastery landing');c.crate(271,5.2,'wood','Visible final reward');c.crate(275,5.2,'wood','Last collectible on permanent floor');c.finish(281,5.2);
 
 export const PUZZLE_LEVELS:LevelEntry[]=[
   {id:'crate-primer',name:'Crate Primer',data:a.data()},

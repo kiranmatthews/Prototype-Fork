@@ -196,7 +196,7 @@ floor(-61, -47, START_TOP, 'Start: the floor you begin on');
 add({ t: 'clock', p: [SPAWN_X - 4.6, START_TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, behind the start' });
 crate(SPAWN_X + 5.5, START_TOP, 'wood', 'Start: supplies');
 crate(SPAWN_X + 5.5 + G, START_TOP, 'wood', 'Start: supplies');
-crate(SPAWN_X + 5.5 + G, START_TOP + G, 'mystery', 'Start: supplies (cap)');
+crate(SPAWN_X + 5.5 + G, START_TOP + G, 'wood', 'Start: supplies (cap)');
 export const SLOT_DEBUT = { x0: -47, x1: -43, beat: 0 };
 pit(-47, -43, START_TOP, 'Slot steps: a gap a jump clears, bridged by the first step');
 floor(-43, -35, START_TOP, 'Slot steps: the floor between');
@@ -284,7 +284,7 @@ const YARD_X0 = -67;
 floor(YARD_X0, -61, START_TOP, 'Wall yard: run-up floor behind the start');
 export const YARD_VAULT = yardWall('Wall yard 1: vaulted out of', YARD_X0, START_TOP, 0, 7);
 // (overhead, because a deck here is a run-up: a box standing in the lane would stop the run at the wall)
-overhead(YARD_VAULT.lipX - 4.9, YARD_VAULT.lipY, ['wood', 'mystery', 'wood'], 'Wall yard: overhead row on the first deck');
+overhead(YARD_VAULT.lipX - 4.9, YARD_VAULT.lipY, ['wood', 'wood', 'wood'], 'Wall yard: overhead row on the first deck');
 export const YARD_CLIMB = yardWall('Wall yard 2: climbed out of', YARD_VAULT.lipX - YARD_VAULT.deck, YARD_VAULT.lipY, 1.35, 7);
 for (const x of [1.6, 2.6, 3.6, 4.6]) fruit(YARD_CLIMB.lipX - x, YARD_CLIMB.lipY + 1.15);
 export const YARD_GRAB = yardWall('Wall yard 3: leapt for and caught', YARD_CLIMB.lipX - YARD_CLIMB.deck, YARD_CLIMB.lipY, 2.5, 7);
@@ -298,7 +298,7 @@ fruitOverLip(P0, -1, [1.4, 2.6, 3.8]);
 // braked there he is on his feet 1.7 m on, so everything between pipes can be
 // played as ordinary platforming: steps to jump, gaps, boxes to spin.
 floor(P0.eastLip + P0.eastDeck, 34, START_TOP, 'Roll-in: landing floor');
-overhead(27.5, START_TOP, ['wood', 'mystery', 'wood'], 'Roll-in: overhead row past the landing');
+overhead(27.5, START_TOP, ['wood', 'wood', 'wood'], 'Roll-in: overhead row past the landing');
 
 // ============================================================== 1 · PUMP ==
 // A step, one plain gap on foot, then the pipe whose east wall is nearly
@@ -309,7 +309,7 @@ overhead(27.5, START_TOP, ['wood', 'mystery', 'wood'], 'Roll-in: overhead row pa
 const PUMP_TOP = r(START_TOP + STEP);
 floor(34, 44, PUMP_TOP, 'Pump: step up');
 checkpoint(34 + STEP_CP, PUMP_TOP, 'Checkpoint 1: on foot before the pump pipe');
-pyramid(34 + STEP_BOXES, PUMP_TOP, 'mystery', 'Pump: on-foot stack after the checkpoint');
+pyramid(34 + STEP_BOXES, PUMP_TOP, 'wood', 'Pump: on-foot stack after the checkpoint');
 pit(44, 47.5, PUMP_TOP, 'Gap before the pump pipe');
 floor(47.5, 53, PUMP_TOP, 'Pump: approach floor');
 for (const x of [48.5, 50, 51.5]) fruit(x, PUMP_TOP + 1.15);
@@ -326,7 +326,7 @@ export const L1 = pipe('P1 spine catch pipe', P1.eastLip, P1.eastLipY - 5, 2, [5
 fruitOnWall(L1, 1, 3);
 export const SPINE_LANDING = { x0: L1.eastLip + L1.eastDeck, x1: L1.eastLip + L1.eastDeck + 8, top: L1.eastLipY };
 floor(SPINE_LANDING.x0, SPINE_LANDING.x1, SPINE_LANDING.top, 'Pump: landing floor past the spine');
-overhead(SPINE_LANDING.x0 + 2.5, SPINE_LANDING.top, ['wood', 'wood', 'mystery'], 'Pump: overhead row past the spine');
+overhead(SPINE_LANDING.x0 + 2.5, SPINE_LANDING.top, ['wood', 'wood', 'wood'], 'Pump: overhead row past the spine');
 
 // ============================================================ 2 · PLUNGE ==
 actStone = SLATE;
@@ -354,7 +354,7 @@ crate(BIG_AIR.x, BIG_AIR.y, 'life', 'Plunge: the big-air box, a full hang up');
 // each 1.5 m under the last, and they are run, not stood on.
 export const DOWN = { x0: DEEP.eastLip + DEEP.eastDeck, x1: DEEP.eastLip + DEEP.eastDeck + 11, top: DEEP.eastLipY };
 floor(DOWN.x0, DOWN.x1, DOWN.top, 'Plunge: landing floor');
-overhead(DOWN.x0 + 3.5, DOWN.top, ['wood', 'mystery', 'wood'], 'Plunge: overhead row past the landing');
+overhead(DOWN.x0 + 3.5, DOWN.top, ['wood', 'wood', 'wood'], 'Plunge: overhead row past the landing');
 export const TRENCH = { x0: DOWN.x1, x1: DOWN.x1 + 5, top: DOWN.top, floor: r(DOWN.top - 1.5) };
 floor(TRENCH.x0, TRENCH.x1, TRENCH.floor, 'Plunge: the trench under the first falling slab', STONE_DARK);
 add({ t: 'crumble', p: [(TRENCH.x0 + TRENCH.x1) / 2, TRENCH.top, 0], s: [5, 0.6, DEPTH], grp: GR.hazards,
@@ -363,7 +363,7 @@ const STAIRS_X0 = TRENCH.x1 + 12;
 floor(TRENCH.x1, STAIRS_X0, DOWN.top, 'Plunge: rest floor before the falling stairs');
 // (The stack stands 9 m back from the brink: its cap drops into the lane when the base is spun.)
 checkpoint(TRENCH.x1 + 0.9, DOWN.top, 'Checkpoint 3: before the falling stairs');
-pyramid(TRENCH.x1 + 2.3, DOWN.top, 'mystery', 'Plunge: stack before the falling stairs');
+pyramid(TRENCH.x1 + 2.3, DOWN.top, 'wood', 'Plunge: stack before the falling stairs');
 // (A running jump carries 5.3 m, and 5.8 m to a landing 1.5 m lower: each
 // slab is 5 m long behind a 3 m gap, so the jump lands on its first half.)
 export const CRUMBLE_STAIRS = [0, 1, 2].map(k => ({
@@ -391,7 +391,7 @@ foe('grunt', BASIN.x0 + 16, BASIN.top, 2.5, 2.4, 'Crab: first met on foot, on ro
 foe('spiker', BASIN.x0 + 29, BASIN.top, 2.5, 2.4, 'Bristleback: first met alone. Spin it; never land on it');
 foe('turtle', BASIN.x0 + 41, BASIN.top, 1.5, 2, 'Mossback: land on it and its shell is a spring');
 // A shell bounce heads 6.1 m; a double jump off the floor heads 5.5.
-(['wood', 'mystery', 'wood'] as const).forEach((kind, i) =>
+(['wood', 'wood', 'wood'] as const).forEach((kind, i) =>
   crate(BASIN.x0 + 40 + i * G, BASIN.top + 5.7, kind, 'Basin: the row over the Mossback, one shell bounce up'));
 
 // ============================================================= 4 · CLIMB ==
@@ -408,7 +408,7 @@ export const LEDGE_A = { x0: BASIN.x1, x1: BASIN.x1 + 18, top: r(BASIN.top + 3) 
 floor(LEDGE_A.x0, LEDGE_A.x1, LEDGE_A.top, 'Climb: first ledge');
 export const PERCH = { x0: LEDGE_A.x0 + 1.5, x1: LEDGE_A.x0 + 7.5, top: r(LEDGE_A.top + 3.8) };
 slab(PERCH.x0, PERCH.x1, PERCH.top, 'Climb: the perch only the held bounce reaches');
-pyramid(PERCH.x0 + 3, PERCH.top, 'mystery', 'Climb: stack on the perch');
+pyramid(PERCH.x0 + 3, PERCH.top, 'wood', 'Climb: stack on the perch');
 foe('floater', LEDGE_A.x0 + 12, LEDGE_A.top, 2, 2, 'Watcher: first met on roomy ground. Spin it as it swoops');
 // A lift, met with solid ground under it: its deck rests flush in a recess
 // of the ledge, and a walker who arrives while it is up is simply collected.
@@ -420,7 +420,7 @@ add({ t: 'mover', p: [(LIFT1.x0 + LIFT1.x1) / 2, r((LIFT1.low + LIFT1.high) / 2)
 export const LEDGE_B = { x0: LIFT1.x1, x1: LIFT1.x1 + 16, top: LIFT1.high };
 floor(LEDGE_B.x0, LEDGE_B.x1, LEDGE_B.top, 'Climb: second ledge');
 checkpoint(LEDGE_B.x0 + 3, LEDGE_B.top, 'Checkpoint 5: the top of the first lift');
-pyramid(LEDGE_B.x0 + 5.5, LEDGE_B.top, 'mystery', 'Climb: stack on the second ledge');
+pyramid(LEDGE_B.x0 + 5.5, LEDGE_B.top, 'wood', 'Climb: stack on the second ledge');
 // Timed footing. The first pad bridges a gap a jump clears anyway, in view of
 // a fixed floor to watch a whole cycle from: solid 2 s in every 4, its outline
 // gathering over its last 0.9. The pair after it takes turns over a drop: the
@@ -457,8 +457,8 @@ add({ t: 'mover', p: [(LIFT2.x0 + LIFT2.x1) / 2, r((LIFT2.low - LIFT2.dip + LIFT
 export const LEDGE_C = { x0: LIFT2.x1, x1: LIFT2.x1 + 20, top: LIFT2.high };
 floor(LEDGE_C.x0, LEDGE_C.x1, LEDGE_C.top, 'Climb: third ledge');
 checkpoint(LEDGE_C.x0 + 3, LEDGE_C.top, 'Checkpoint 6: the top of the second lift');
-pyramid(LEDGE_C.x0 + 6, LEDGE_C.top, 'mask', 'Climb: a mask before the frog, the ferry and the gallery');
-overhead(LEDGE_C.x0 + 8.6, LEDGE_C.top, ['wood', 'wood', 'mystery'], 'Climb: overhead row on the third ledge');
+pyramid(LEDGE_C.x0 + 6, LEDGE_C.top, 'wood', 'Climb: a crate before the frog, the ferry and the gallery');
+overhead(LEDGE_C.x0 + 8.6, LEDGE_C.top, ['wood', 'wood', 'wood'], 'Climb: overhead row on the third ledge');
 foe('hopper', LEDGE_C.x0 + 14, LEDGE_C.top, 2, 2.4, 'Spring frog: first met on roomy ground');
 // A ferry over a 16 m drop, and the Bristleback from the basin waiting where
 // it lands: the spin you learned on open ground, now at the end of a ride.
@@ -478,7 +478,7 @@ for (const [i, c] of CRUSHERS.entries())
   add({ t: 'crusher', p: [c.x, GALLERY.top, 0], s: [3, 3, DEPTH], cycle: 3.2, phase: c.phase, grp: GR.hazards,
     nm: i === 0 ? 'Crusher: first met alone, with a floor to watch it from' : 'Crusher: half a cycle behind the first' });
 // (The row between them is the dare: there is a second and a half to head it in.)
-overhead(GALLERY.x0 + 19.05, GALLERY.top, ['wood', 'mystery', 'wood'], 'Climb: overhead row between the crushers');
+overhead(GALLERY.x0 + 19.05, GALLERY.top, ['wood', 'wood', 'wood'], 'Climb: overhead row between the crushers');
 foe('grunt', GALLERY.x0 + 31, GALLERY.top, 2, 2.4, 'Crab: just past the second crusher');
 const RISE = { x0: GALLERY.x1, x1: GALLERY.x1 + 8, top: r(GALLERY.top + STEP) };
 floor(RISE.x0, RISE.x1, RISE.top, 'Climb: step up');
@@ -489,12 +489,12 @@ actStone = STONE;
 // The top of the course, and the long way down on the board: a 7 m drop into
 // a flat 28 m long. A stack stands on the riding line (the drop brings more
 // than the 12.5 m/s that smashes it) and the crab from the basin patrols
-// beyond it: the same spin, at twice the speed. A mask waits on the brink.
+// beyond it: the same spin, at twice the speed. A crate waits on the brink.
 export const VALLEY_BRINK = { x0: RISE.x1, x1: RISE.x1 + 10, top: r(RISE.top + STEP) };
 floor(VALLEY_BRINK.x0, VALLEY_BRINK.x1, VALLEY_BRINK.top, 'Valley: the brink');
 checkpoint(VALLEY_BRINK.x0 + STEP_CP, VALLEY_BRINK.top, 'Checkpoint 8: before the valley');
-crate(VALLEY_BRINK.x0 + 6, VALLEY_BRINK.top, 'mask', 'Valley: a mask before the crab on the line');
-crate(VALLEY_BRINK.x0 + 6 + G, VALLEY_BRINK.top, 'wood', 'Valley: the mask stands in a pair');
+crate(VALLEY_BRINK.x0 + 6, VALLEY_BRINK.top, 'wood', 'Valley: a crate before the crab on the line');
+crate(VALLEY_BRINK.x0 + 6 + G, VALLEY_BRINK.top, 'wood', 'Valley: the crate stands in a pair');
 export const VALLEY = pipe('P3 valley pipe', VALLEY_BRINK.x1 + 4, VALLEY_BRINK.top - 7, 14, [7, 4.5], [4, 6]);
 fruitOnWall(VALLEY, -1, 6);
 export const VALLEY_STACK = { x: VALLEY.cross - 8 };
@@ -506,7 +506,7 @@ fruitOnWall(VALLEY, 1, 4);
 fruitOverLip(VALLEY, 1, [1.5, 3]);
 const VALLEY_OUT = VALLEY.eastLip + VALLEY.eastDeck;
 floor(VALLEY_OUT, VALLEY_OUT + 12, VALLEY.eastLipY, 'Valley: landing floor');
-overhead(VALLEY_OUT + 3.5, VALLEY.eastLipY, ['wood', 'wood', 'mystery'], 'Valley: overhead row past the landing');
+overhead(VALLEY_OUT + 3.5, VALLEY.eastLipY, ['wood', 'wood', 'wood'], 'Valley: overhead row past the landing');
 
 // ============================================================ 6 · SWITCH ==
 // A step and three short jumps on foot with a rest, then the pipe with no
@@ -527,7 +527,7 @@ floor(SWITCH_X0, SWITCH_X0 + 10, SWITCH_TOP, 'Switch pipe: approach floor');
 for (const [x, top] of [[HOPS_X0 + 11.5, HOPS_TOP], [HOPS_X0 + 19, SWITCH_TOP], [SWITCH_X0 + 2, SWITCH_TOP]])
   fruit(x, top + 1.15);
 checkpoint(SWITCH_X0 + 3.5, SWITCH_TOP, 'Checkpoint 9: before the switch pipe');
-pyramid(SWITCH_X0 + 6, SWITCH_TOP, 'mystery', 'Switch pipe: on-foot stack on the approach');
+pyramid(SWITCH_X0 + 6, SWITCH_TOP, 'wood', 'Switch pipe: on-foot stack on the approach');
 export const SWITCH_PIPE = pipe('P4 switch pipe', SWITCH_X0 + 14, SWITCH_TOP - 3.5, 2.5, [3.5, 3.5], [4, 0]);
 // 6 m over the lip: a double jump off the deck heads 5.5 m, so only a hang
 // reaches it — and the first west hang of a held-right swing (7 m) does.
@@ -543,7 +543,7 @@ pit(SWITCH_SLAB.x0 + 2.2, SWITCH_SLAB.x1, SWITCH_TOP, 'Switch: the hole behind t
 // the Whirler's blades are out 2.2 s and in 1.35. Wait short of it; go in.
 export const SWITCH_OUT = { x0: SWITCH_SLAB.x1, x1: SWITCH_SLAB.x1 + 20, top: SWITCH_TOP };
 floor(SWITCH_OUT.x0, SWITCH_OUT.x1, SWITCH_TOP, 'Switch pipe: landing floor');
-overhead(SWITCH_OUT.x0 + 4, SWITCH_TOP, ['mystery', 'wood', 'wood'], 'Switch pipe: overhead row past the landing');
+overhead(SWITCH_OUT.x0 + 4, SWITCH_TOP, ['wood', 'wood', 'wood'], 'Switch pipe: overhead row past the landing');
 foe('spinner', SWITCH_OUT.x0 + 14, SWITCH_TOP, 0, 0, 'Whirler: first met alone, with a floor to wait on');
 
 // =========================================================== 7 · CASCADE ==
@@ -568,7 +568,7 @@ fruitOnWall(C3, 1, 3);
 fruitOverLip(C3, 1, [1.5, 3, 4.5]);
 export const CASCADE_OUT = { x0: C3.eastLip + C3.eastDeck, x1: C3.eastLip + C3.eastDeck + 14, top: C3.eastLipY };
 floor(CASCADE_OUT.x0, CASCADE_OUT.x1, CASCADE_OUT.top, 'Cascade: landing floor');
-overhead(CASCADE_OUT.x0 + 5, CASCADE_OUT.top, ['wood', 'mystery', 'wood'], 'Cascade: overhead row past the landing');
+overhead(CASCADE_OUT.x0 + 5, CASCADE_OUT.top, ['wood', 'wood', 'wood'], 'Cascade: overhead row past the landing');
 
 // ============================================================== 8 · RAIL ==
 actStone = STONE;
@@ -610,7 +610,7 @@ pit(RAIL_PIPE.eastLip + 2.2, RAIL_CATCH.westLip, RAIL_CATCH.floorY, 'Rail: the d
 fruitOnWall(RAIL_CATCH, 1, 3);
 export const RAIL_OUT = { x0: RAIL_CATCH.eastLip + RAIL_CATCH.eastDeck, x1: RAIL_CATCH.eastLip + RAIL_CATCH.eastDeck + 12, top: RAIL_CATCH.eastLipY };
 floor(RAIL_OUT.x0, RAIL_OUT.x1, RAIL_OUT.top, 'Rail: landing floor');
-overhead(RAIL_OUT.x0 + 3.5, RAIL_OUT.top, ['wood', 'wood', 'mystery'], 'Rail: overhead row past the landing');
+overhead(RAIL_OUT.x0 + 3.5, RAIL_OUT.top, ['wood', 'wood', 'wood'], 'Rail: overhead row past the landing');
 
 // ========================================================= 9 · LONG RAIL ==
 // The same catch, and now the rail is 52 m long and falls 16 m to the gate.
@@ -621,7 +621,7 @@ const LONG_TOP = r(RAIL_OUT.top + STEP);
 const LONG_X0 = RAIL_OUT.x1;
 floor(LONG_X0, LONG_X0 + 8, LONG_TOP, 'Long rail pipe: step up');
 checkpoint(LONG_X0 + STEP_CP, LONG_TOP, 'Checkpoint 12: before the long rail');
-pyramid(LONG_X0 + STEP_BOXES, LONG_TOP, 'mystery', 'Long rail pipe: on-foot stack after the checkpoint');
+pyramid(LONG_X0 + STEP_BOXES, LONG_TOP, 'wood', 'Long rail pipe: on-foot stack after the checkpoint');
 export const LONG_PIPE = pipe('P10 long rail pipe', LONG_X0 + 12, LONG_TOP - 3.5, 2.5, [3.5, 3.5], [4, 0]);
 fruitOverLip(LONG_PIPE, -1, [1.4, 2.6, 3.8]);
 fruitOverLip(LONG_PIPE, 1, [1.0, 2.0]);
@@ -631,7 +631,7 @@ const FINISH_TOP = r(LONG_RAIL.y1 - 1.3);
 export const FINISH = { x0: LONG_RAIL.x1 - 3.5, x1: LONG_RAIL.x1 + 48.5, top: FINISH_TOP };
 pit(LONG_PIPE.eastLip + 2.2, FINISH.x0, FINISH_TOP, 'Long rail: the drop under the grind');
 floor(FINISH.x0, FINISH.x1, FINISH_TOP, 'Finish floor');
-overhead(FINISH.x0 + 26, FINISH_TOP, ['wood', 'mystery', 'wood'], 'Finish: overhead exit count');
+overhead(FINISH.x0 + 26, FINISH_TOP, ['wood', 'wood', 'wood'], 'Finish: overhead exit count');
 add({ t: 'gate', p: [FINISH.x0 + 38, FINISH_TOP, 0], yaw: 90, grp: GR.finish, nm: 'Finish gate' });
 
 // ====================================================== camera and plane ==

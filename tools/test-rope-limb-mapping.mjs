@@ -11,7 +11,7 @@ runInThisContext('const noop = () => {};' + harness.slice(
 ) + '\ninstallHeadlessDom();');
 const server = await createServer({ logLevel:'silent', server:{middlewareMode:true} });
 const warn = console.warn, error = console.error;
-const expected = value => /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value ?? ''));
+const expected = value => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
 console.warn = (...args) => { if (!expected(args[0])) warn(...args); };
 console.error = (...args) => { if (!expected(args[0])) error(...args); };
 try {

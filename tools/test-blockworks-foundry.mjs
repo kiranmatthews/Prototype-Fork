@@ -161,7 +161,7 @@ export function runFoundry(r,{exerciseReward=true,verifyRespawn=true}={}) {
   const storedCheckpoint=l.activeCheckpoint;
   assert.ok(storedCheckpoint.spawnPos.distanceTo(new THREE.Vector3(...cp.p))<4,'wrong checkpoint activated');
   const savedMetal=usedNames.flatMap(name=>metal(f.groups[name])).map(c=>({c,position:c.mesh.position.clone()}));
-  // Walk beyond the real road edge. Masks may absorb the first basin contact;
+  // Walk beyond the real road edge.
   // ordinary death/respawn must eventually restore the checkpoint snapshot.
   if(verifyRespawn) {
   until(()=>p.state==='dead',()=>steerToward(point(1284,8.4,30)),{maxFrames:900,allowDeath:true,label:'fall into the reset basin'});

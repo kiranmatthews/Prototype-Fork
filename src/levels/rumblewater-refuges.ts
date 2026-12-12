@@ -83,7 +83,7 @@ export function buildRumblewaterRefuges(C:CustomComponent[],sampler:CreekSampler
   for(let i=-2;i<=2;i++)C.push({t:'decor',dkind:'stonestep',p:p(ridge,h(ridge)-.1,i*2.1),s:[2.1,.315,.735],yaw:yaw(ridge),scenerySolid:false,solid:false,grp,nm:`${name} Meshy trip ridge`});
   C.push({t:'tumblezone',checkpointTrip:true,p:p(entry-.2,h(entry)+5.5),s:[10.8,12,1.4],yaw:yaw(entry),grp,nm:`${name} mandatory board trip`});
   C.push({t:'checkpoint',p:p(checkpoint),grp,nm:`${name} sheltered checkpoint`});
-  for(const [s,u,kind]of [[checkpoint-4,-3.5,'wood'],[checkpoint+3,-3.5,'wood'],[checkpoint+5,3.5,'mystery']] as const)
+  for(const [s,u,kind]of [[checkpoint-4,-3.5,'wood'],[checkpoint+3,-3.5,'wood'],[checkpoint+5,3.5,'wood']] as const)
    C.push({t:'crate',p:p(s,h(s),u),kind,grp,nm:`${name} safe supplies`});
   for(const s of [entry+6,exit-6])for(const side of [-1,1])
    C.push({t:'torch',p:p(s,h(s)+2.1,side*7.0),w:.55,rise:2.1,grp,nm:`${name} warm wall torch`});

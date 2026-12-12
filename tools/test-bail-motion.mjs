@@ -95,7 +95,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       p.respawn(level, true, true); p.invulnTimer = 0; p.step(CONST.fixedStep, input, level);
       p.speed = cause === 'balance' ? 0 : 24; p.freeSkate = true;
       if (cause === 'pvp') p.beginPvpKnockdown(5, 1);
-      else p.bail(false, 24, cause, 30);
+      else p.bail(24, cause, 30);
       let frames = 0, impact = 0, peak = 0;
       for (; frames < 240 && p.isBailing; frames++) {
         p.step(CONST.fixedStep, input, level); p.refreshGroundPresentation(level);

@@ -74,7 +74,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server }) =
     const p = new Player(scene);
     p.bailPhysics = physics;
     p.respawn(level, true, true, { position: v(x, .04, 0), heading: v(Math.sin(yaw), 0, -Math.cos(yaw)) });
-    p.step(dt, input, level); p.invulnTimer = 0; p.freeSkate = true; p.masks = 0; p.lives = 4;
+    p.step(dt, input, level); p.invulnTimer = 0; p.freeSkate = true; p.lives = 4;
     return p;
   }
   function flight(kind, assist) {

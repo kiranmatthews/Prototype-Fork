@@ -103,8 +103,12 @@ const references = [
   [/^(crunch|takeDamage|death)/, '20, 24, 28 · impact, damage and fatal fall'],
   [/^(bouncyBounce|crateBounce|crateBreak)/, '13, 21, 25 · net, boxes, board and scenery'],
   [
-    /^(wumpa|mask|lifeGet|crystalGet|fruitSpun|uberMusic)/,
-    '22 · collect, spin away, lose a mask or stack three. Checkpoint and tally reuse rewards',
+    /^uberMusic$/,
+    'Timed invincibility. No pickup currently starts it',
+  ],
+  [
+    /^(wumpa|lifeGet|crystalGet|fruitSpun)/,
+    '22 · collect or spin away. Checkpoint and tally reuse rewards',
   ],
   [/^tnt/, '23 · fuse alternation and detonation, also minefields'],
   [/^trashcan/, '25 left · hit the can, watch the body and lid separately'],

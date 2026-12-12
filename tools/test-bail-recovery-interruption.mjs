@@ -91,7 +91,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST, TUNING }) =
         } else if (cause === 'pvp') p.beginPvpKnockdown(5, seed0 % 2 ? -1 : 1);
         else {
           const heavy = cause === 'heavy-wall';
-          p.bail(false, heavy ? 40 : 24, heavy ? 'wall' : 'trip', heavy ? 40 : 30);
+          p.bail(heavy ? 40 : 24, heavy ? 'wall' : 'trip', heavy ? 40 : 30);
           p.startRagdoll(heavy ? 'back' : 'forward'); p.vVel = heavy ? 3.6 : 7;
           p.state = 'air'; p.grounded = false; p.airFromSkate = false; p.airMomentum = true;
         }

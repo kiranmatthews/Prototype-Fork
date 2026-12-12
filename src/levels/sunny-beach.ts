@@ -65,13 +65,13 @@ const lagoonPile=(d:number,lateral:number,kinds:CargoKind[],job:string)=>{
   kinds.forEach((kind,i)=>components.push({t:'crate',p:[q[0]+(i%2-.5)*.96,q[1]+Math.floor(i/2)*.96,q[2]],kind,nm:`Lagoon / ${job}`,grp:72}));
 };
 for(const [i,d]of [29,119,207].entries())for(const side of [-1,1])
-  lagoonPile(d,side*2.2,['wood','wood','mystery'],`HARVEST / island ${i+1} stock ${side}`);
+  lagoonPile(d,side*2.2,['wood','wood','wood'],`HARVEST / island ${i+1} stock ${side}`);
 for(const [i,d]of [58,147,235].entries())
-  lagoonPile(d,i%2?-1.8:1.8,['wood','wood','mystery'],`ANTICIPATE / flat court before crossing ${i+1}`);
+  lagoonPile(d,i%2?-1.8:1.8,['wood','wood','wood'],`ANTICIPATE / flat court before crossing ${i+1}`);
 for(const [i,d]of [96,183,267].entries())
-  lagoonPile(d,i%2?1.8:-1.8,['wood','mystery'],`LANDING / island arrival ${i+2}`);
-lagoonPile(291,-2.2,['wood','wood','mystery'],'LAST CHANCE / before the final rope');
-lagoonPile(359,2.2,['wood','wood','mystery','mystery','mystery'],'REST / final lagoon island wall');
+  lagoonPile(d,i%2?1.8:-1.8,['wood','wood'],`LANDING / island arrival ${i+2}`);
+lagoonPile(291,-2.2,['wood','wood','wood'],'LAST CHANCE / before the final rope');
+lagoonPile(359,2.2,['wood','wood','wood','wood','wood'],'REST / final lagoon island wall');
 
 // Fully editable scenery. A clear corridor surrounds every playable surface;
 // the original cliff boundary remains the only cliff gameplay proxy.

@@ -36,7 +36,7 @@ export async function withChiefRuntime(run) {
       const row = { frame, position: p.pos.toArray(), state: p.state, speed: p.speed, grounded: p.grounded,
         deaths: p.totalDeaths, bailing: p.isBailing, rail: p.grindRail ? l.rails.indexOf(p.grindRail) : null,
         phase: l.boss.phase, boss: l.boss.state, bossTime: l.boss.stateTime, health: l.boss.health,
-        masks:p.masks, charge: l.boss.charge, input: sample };
+        charge: l.boss.charge, input: sample };
       trace.push(row); return row;
     };
     return await run({ l, p, tick, trace, scene, module, server, camera, bossCamera, source: CRAB_CHIEF_LEVEL, TUNING, get frame() { return frame; } });

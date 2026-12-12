@@ -1059,30 +1059,6 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         }),
       },
       {
-        label: "mask",
-        icon: (x) => {
-          box(x, "#b5762f", "#7a4a18");
-          glyph(x, "☻", "#e89040");
-        },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "mask",
-        }),
-      },
-      {
-        label: "? crate",
-        icon: (x) => {
-          box(x, "#b5762f", "#7a4a18");
-          glyph(x, "?", "#ff8c1a");
-        },
-        make: (at) => ({
-          t: "crate",
-          p: [at.x, at.y + 0.5, at.z],
-          kind: "mystery",
-        }),
-      },
-      {
         label: "! crate",
         icon: (x) => {
           box(x, "#b5762f", "#7a4a18");
@@ -1922,10 +1898,8 @@ const CRATE_KINDS = [
   "metal",
   "nitro",
   "tnt",
-  "mask",
   "life",
   "multihit",
-  "mystery",
   "empty",
   "bang",
   "nitrobang",

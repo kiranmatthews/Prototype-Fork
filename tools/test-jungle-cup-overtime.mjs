@@ -83,13 +83,6 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
   for(let i=0;i<600&&bail.phase==='running';i++){step(makeInput());bail.stepRun(CONST.fixedStep,player.points,player.competitionComboActive,player.competitionReadyToStop);}
   assert.equal(bail.phase,'finishing');bail.stepFinish(.6,true,true);
   assert.equal(bail.runs[0].gameplayScore,1234);assert.equal(bail.runs[0].bails,1);
-  // A protected wipeout that preserves the string is still the same combo.
-  place();seedCombo();const protectedRun=fresh();
-  protectedRun.stepRun(60,player.points,player.competitionComboActive);
-  player.bail(true);
-  assert.equal(player.competitionComboActive,true,'protected combo was cut off during recovery');
-  assert.equal(protectedRun.stepRun(1/60,player.points,player.competitionComboActive),false);
-
   // An already-started flip is visible as a live combo before its award.
   place();player.state='air';player.grounded=false;player.airFromSkate=true;player.airGrav='board';
   assert.equal(player.competitionComboActive,false,'bare ollie invented a combo');
@@ -134,13 +127,16 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
     step(makeInput());assert.equal(player.freeSkate,true,'air recovery retained a foot state');
     assert.equal(player.airFromSkate,true);assert.equal(player.airGrav,'board');assert.equal(player.boardSnapT,0);
   }finally{setLegacyBoardRulesReplay(false);}
-  // Abandon Ship works in a judged competition run as on any course: a second
-  // jump in the air leaves the board, and the air lands on foot.
+  // The first airborne tap pops the board. A second quick tap ejects the rider.
   place();player.chargeTimer=.4;player.chargedJump(CONST.fixedStep);
   step(makeInput({jumpHeld:true,jumpPressed:true}));
   for(let i=0;i<3;i++)step(makeInput({jumpHeld:true}));
   step(makeInput({jumpReleased:true}));
-  assert.equal(player.lastJumpType,'Emergency Eject','a second jump in a competition air kept the board');
+  assert.equal(player.lastJumpType,'Board Double Jump');
+  assert.equal(player.freeSkate,true);
+  step(makeInput({jumpHeld:true,jumpPressed:true}));
+  step(makeInput({jumpReleased:true}));
+  assert.equal(player.lastJumpType,'Emergency Eject','a double tap in a competition air kept the board');
   assert.equal(player.freeSkate,false,'a competition air kept the rider on the board');
   for(let i=0;i<240&&!player.grounded;i++)step(makeInput());
   assert.equal(player.grounded,true,'the competition air never landed');assert.equal(player.freeSkate,false,'landed on the board');
@@ -157,5 +153,5 @@ await withSkateRuntime(async ({ THREE, server, player, level, step, CONST }) => 
   beginVertBoardRelease(player.vertBoardRelease);
   for(let i=0;i<2;i++){step(makeInput({jumpHeld:true,jumpPressed:true}));step(makeInput({jumpReleased:true}));}
   assert.equal(player.vertBoardRelease.stage,3);assert.equal(player.freeSkate,false,'the competition vert release kept the board');
-  console.log('PASS competition overtime: 100-minute extension, final bank/bail, safe landing/recovery before finishing, reset/pause, real manual linking and pending flips; a wipeout ending on foot (an older take recalling the board), and a second release or a vert third release that abandons ship.');
+  console.log('PASS competition overtime: 100-minute extension, final bank/bail, safe landing/recovery before finishing, reset/pause, real manual linking and pending flips; a wipeout ending on foot (an older take recalling the board), and a double tap or a vert third release that abandons ship.');
 });

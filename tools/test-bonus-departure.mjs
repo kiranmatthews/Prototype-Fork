@@ -34,8 +34,8 @@ function fixture(reducedMotion=false){
  const pos={x:3,y:1.05,z:-20};
  const player={
   pos:new THREE.Vector3(pos.x,pos.y,pos.z),group:new THREE.Group(),vVel:0,grounded:true,state:'ride',runTime:18.25,
-  lives:4,fruit:90,masks:2,uberTimer:9,bonusMode:false,hubMode:false,competitionMode:false,ttActive:false,
-  captureRunState(){return {pos:{...this.pos},runTime:this.runTime,lives:this.lives,fruit:this.fruit,masks:this.masks,uberTimer:this.uberTimer};},
+  lives:4,fruit:90,uberTimer:9,bonusMode:false,hubMode:false,competitionMode:false,ttActive:false,
+  captureRunState(){return {pos:{...this.pos},runTime:this.runTime,lives:this.lives,fruit:this.fruit,uberTimer:this.uberTimer};},
   captureIdleFruit:()=>[],bankFlyingFruit:noop,
   collapseRenderInterpolation(){Object.assign(this.group.position,this.pos);},
   prepareStartPresentation(){Object.assign(this.group.position,this.pos);},

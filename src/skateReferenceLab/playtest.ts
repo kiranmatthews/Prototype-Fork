@@ -80,7 +80,7 @@ async function start() {
   });
   canvas.addEventListener('pointerdown',()=>canvas.focus());
   function tick() {
-    if(bailRequested){bailRequested=false;(p as any).bail(false,Math.abs(p.speed),'trip');}
+    if(bailRequested){bailRequested=false;(p as any).bail(Math.abs(p.speed),'trip');}
     // Briefly relax direction during the held-button anticipation, then
     // reapply it. This is ordinary controller input, not a staged source pose.
     const reversing=holdDemo&&demoTime>=.7&&demoTime<.75;

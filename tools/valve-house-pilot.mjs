@@ -23,13 +23,13 @@ export function* runValveHouseBonus(r){
  yield* c.until(()=>!tnt.alive&&l.explosions.length===0,{}, {label:'post-blast recovery',limit:240});
  yield* harvest('Room 1 fuse: refuge reward');yield* harvest('VALVE / fuse recovery');
  yield* c.hit(named('Room 2 bridge: local switch'),'materialize bridge');yield* c.hop([33.4,0,0],'pass bridge switch');
- yield* harvest('VALVE / revealed crossing');yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver mystery');
+ yield* harvest('VALVE / revealed crossing');yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver parcel');
  const room=r.course.rooms[2],arrow=named('Room 3 return: conserved arrow');
  yield* c.walk([room.launchX-2,0,0],'preserve return arrow');yield* c.hop([room.launchX+3,0,0],'pass return arrow');
  yield* c.hit(named('Room 3 return: far reveal switch'),'reveal high valve gallery');
  yield* c.walk([room.launchX+1.8,0,0],'return to retained donor');
  yield* c.bounce(arrow,[room.shelf.a+1.3,room.shelf.y,0],'held arrow and double to gallery',{double:true,airSpinAbove:room.shelf.y-1.2});
- yield* harvest('Room 3 return: upper life');yield* harvest('Room 3 return: upper mystery');
+ yield* harvest('Room 3 return: upper life');yield* harvest('Room 3 return: upper parcel');
  yield* c.walk([room.shelf.a+.5,room.shelf.y,0],'leave harvested gallery');
  yield* c.hop([room.launchX-2,0,0],'descend before clearing donor',{heightTolerance:.2});
  c.check(arrow.alive,'donor lost before rewards');yield* c.hit(arrow,'clear arrow last');

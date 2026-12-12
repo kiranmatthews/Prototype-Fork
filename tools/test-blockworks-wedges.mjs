@@ -54,10 +54,10 @@ await withBlockworksRuntime(async r=>{
  const {normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
  assert.ok(normalizeCustomLevelData(source));
  const captured=l.captureData();assert.equal(captured.components.filter(c=>c.outline&&c.t==='mesh').length,ghosts.length);
- const cp=l.checkpoints[0];l.activateCheckpoint(cp,0,0,0,0);l.reset(false);
+ const cp=l.checkpoints[0];l.activateCheckpoint(cp,0,0,0);l.reset(false);
  assert.ok(ghosts.every(o=>l.groundMeshes.includes(o)),'checkpoint reset lost built ramps');
  l.reset(true);assert.ok(ghosts.every(o=>!l.groundMeshes.includes(o)),'hard reset left switch ramps active');
- l.activateCheckpoint(cp,0,0,0,0);
+ l.activateCheckpoint(cp,0,0,0);
  for(const c of l.crates.filter(c=>c.bang))l.triggerBang(c);
  l.reset(false);assert.ok(ghosts.every(o=>!l.groundMeshes.includes(o)),'checkpoint restored ramps built after the save');
  console.log('PASS all 19 wedge lines supported and unobstructed; partial widths; switch activation, capture and reset');

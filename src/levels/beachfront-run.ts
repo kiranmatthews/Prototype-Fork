@@ -363,21 +363,21 @@ const movedCrates: Readonly<Record<number, readonly [number, number]>> = {
 
 const crateDefinitions = [
   [-1, 54, "wood"],
-  [-3, 85, "mystery"],
+  [-3, 85, "wood"],
   [4, 118, "wood"],
   [5.2, 138, "wood"],
   [3, 204, "metal"],
   [-2, 246, "wood"],
-  [5.8, 278, "mystery"],
+  [5.8, 278, "wood"],
   [-4, 327, "wood"],
   [3, 370, "wood"],
   [6, 406, "bouncy"],
   [-4, 488, "wood"],
   [5, 525, "wood"],
-  [1, 564, "mystery"],
+  [1, 564, "wood"],
   [-3, 631, "wood"],
   [5.6, 670, "wood"],
-  [2, 702, "mask"],
+  [2, 702, "wood"],
 ] as const;
 
 crateDefinitions.forEach(([lateral, distance, kind], index) => {

@@ -24,7 +24,7 @@ Campaign courses with bonus platforms use `resolveBonusLevel(parentId)` in `src/
 | Nightworks: After Hours | After Hours Dispatch | 11 | retain gap anchors → cap before fuse → reveal and return |
 | Temple Terraces | Jade Reservoir | 9 | finite supports → visible switch bridge → cap before fuse |
 | Temple Skyline | Sun-Crown Treasury | 10 | reveal and return → retain gap anchors → arrow before reward |
-| Cinder Sanctum | Cinder Vault | 17 | mask before fire → cross a sentinel's sweep → arrow to a high switch creates the bridge → cap before fuse → jump three nitro, count them from the green switch (see [CINDER_SANCTUM_DESIGN.md](CINDER_SANCTUM_DESIGN.md)) |
+| Cinder Sanctum | Cinder Vault | 17 | wood before fire → cross a sentinel's sweep → arrow to a high switch creates the bridge → cap before fuse → jump three nitro, count them from the green switch (see [CINDER_SANCTUM_DESIGN.md](CINDER_SANCTUM_DESIGN.md)) |
 | Powderkeg Peak | Cold Storage | 17 | calm pile on snow → brake row on ice under a stamper → arrow kept for the high shelf → cap before fuse beside a Nitro-framed life → `!` bridge to the green switch |
 | The Drowned Crown | The Captain’s Last Ledger | 9 | reveal and return → cap before fuse → visible switch bridge |
 | The Bone Yard | Ivory Salvage | 10 | retain gap anchors → finite supports → reveal and return |
@@ -41,13 +41,11 @@ Courses without an assigned room, including unknown editor courses, share Willow
 
 Rolling Bones and its `secret-4` progress alias resolve to the separate **Moonbone Vault**, also available directly as `bonus-rolling-bones`. Its night sky, cool moonlight, giant ivory ribs, skull crypts and crescent moon frame an original 106 m route. The blackwater borrows the active night sky for its reflection. The vertical lift, four collapsing vertebrae and descending perches use existing native components; all sixteen crates and the return gate are reachable through ordinary input. Ripcord retains Sluicekeeper’s Cache and its own box total.
 
-A completed bonus also acts as a checkpoint crate: the supported return point becomes the respawn point, and the parent crate, outline, switch, partial multi-hit and deployed-bridge states are banked together with its box count, masks and score. Banking adds no extra physical crate or box to the level's total. Later deaths restore this snapshot and retain the completed bonus tally and locked entrance. A failed bonus preserves the previous checkpoint; a fresh run clears the bonus checkpoint and reopens the entrance. Reward inventory continues through the existing campaign autosave preference.
+A completed bonus also acts as a checkpoint crate: the supported return point becomes the respawn point, and the parent crate, outline, switch, partial multi-hit and deployed-bridge states are banked together with its box count and score. Banking adds no extra physical crate or box to the level's total. Later deaths restore this snapshot and retain the completed bonus tally and locked entrance. A failed bonus preserves the previous checkpoint; a fresh run clears the bonus checkpoint and reopens the entrance. Reward inventory continues through the existing campaign autosave preference.
 
 Discarded boards survive a successful bonus detour, but a bonus death clears the suspended parent's pile on return, matching normal death/respawn cleanup.
 
-Masks and remaining third-mask invincibility carry into the bonus and back out at their current values, on both completion and failure. Bonus damage can therefore consume a carried mask, and bonus pickups can add protection. Loading fades do not consume invincibility time. Restarting or abandoning the entire parent run still follows the ordinary fresh-run rules.
-
-The live Player owns protection on return: resuming a suspended parent restores its world and run counters, never its old mask count or invincibility timer. A completed bonus banks the player's actual returned mask count in its new checkpoint, including zero.
+Timed invincibility carries into a bonus room. The live timer continues during play and pauses during loading fades. Returning to the parent keeps the remaining time. Checkpoints never restore an earlier timer.
 
 A successful exit keeps the bonus room in view. BONUS clears as the character settles into the exit light and rises. During the 2.8-second receipt, only spinning fruit flies from the bottom bonus row to the parent total above. The crate icons and life portraits stay beside their counters as the numbers update in place. The bottom counters fade when depleted. The receipt accounts for fruit rollover and Modern death reduction. The return action banks the final inventory and checkpoint once under black, before the parent reveal. A failed exit skips the receipt and preserves the original purse.
 

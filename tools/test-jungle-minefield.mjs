@@ -96,9 +96,9 @@ await withBlockworksRuntime(async r=>{
  assert.ok(l.raycastGround(ray).length,'closed ceiling above spawn');
  ray.set(r.p.pos.clone().add(new r.THREE.Vector3(0,3,0)),new r.THREE.Vector3(0,0,1));ray.far=40;
  assert.ok(l.walls.some(box=>{const hit=ray.ray.intersectBox(box,new r.THREE.Vector3());return hit&&hit.distanceTo(ray.ray.origin)<ray.far;}),'sealed rear chamber behind camera');
- // Native player death does not permit a protective mask to reveal safe ground.
+ // Mine contact is fatal.
  const f=data.minefields[1],spot=f.spots[0];r.p.pos.set(spot[0],.01,spot[1]);r.p.prevPos.copy(r.p.pos);r.p.settle(l);r.stepFor(10);
- assert.notEqual(r.p.state,'dead');r.p.pos.set(5,.01,f.p[2]);r.p.prevPos.copy(r.p.pos);r.p.masks=2;r.stepFor(1);assert.equal(r.p.state,'dead');
+ assert.notEqual(r.p.state,'dead');r.p.pos.set(5,.01,f.p[2]);r.p.prevPos.copy(r.p.pos);r.stepFor(1);assert.equal(r.p.state,'dead');
  l.activateCheckpoint(l.checkpoints[0],0);r.p.respawn(l,false);r.stepFor(20);assert.ok(r.p.grounded);assert.ok(r.p.pos.distanceTo(l.checkpoints[0].spawnPos)<.5);assert.ok(l.minefields.fields.every(f=>!f.detonated));
  // Every checkpoint must restore supported feet, including the ramp-side camp.
  for(const cp of l.checkpoints){

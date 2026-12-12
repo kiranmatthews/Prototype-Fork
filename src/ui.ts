@@ -83,7 +83,7 @@ export interface Stats {
   railDist: number;
   crates: string;
   fruit: number;
-  masks: string;
+  invincibility: number;
   time: number;
 }
 
@@ -1845,7 +1845,7 @@ export class UI {
       row("rail dist", railDist) +
       row("crates", s.crates) +
       row("wumpa", String(s.fruit)) +
-      row("mask", s.masks) +
+      (s.invincibility > 0 ? row("invincible", s.invincibility.toFixed(1) + "s") : "") +
       row("time", s.time.toFixed(2) + "s");
   }
 

@@ -158,7 +158,7 @@ function takeoff(s:number,u=0,width=9,guide=true){
 // First leap previews the same paired stone markers used throughout the run.
 buildBoulderCradle(C,sampler,rumbleYaw,-25,10,'Opening release tower');
 bank(-62,86,18);gap(86,95);bank(95,136,18);takeoff(86,0,18);
-fruit(12,70,0);box(35,4,'mask');box(56,-4);box(60,-4);box(110,3,'mystery');
+fruit(12,70,0);box(35,4,'wood');box(56,-4);box(60,-4);box(110,3,'wood');
 C.push({t:'clock',p:rumblePoint(2,rumbleHeight(2),5),nm:'Rumblewater time trial'});
 
 
@@ -202,7 +202,7 @@ boulderFork(584,712,[{offset:s=>-7.2*chaseMill(s)},{offset:s=>7*chaseMill(s),
 
 // The old finale becomes the threshold to the working mill district. Its
 // generous early jump remains a teaching beat; the chase continues downstream.
-bank(714,759,22);box(748,4,'mask');
+bank(714,759,22);box(748,4,'wood');
 pipe(759,842,4.6,3.7,0,'First thunder chute');rail(770,831,s=>3.4-5.8*smooth((s-780)/42),.76,'Threshold diagonal grind');
 fruit(772,824,s=>-2.7*Math.sin((s-772)/21));gap(842,853,0,32,'Millrace threshold leap');takeoff(842,0,17);
 bank(853,892,18,0,'Millrace arrival');fruit(859,884,0,1,5);

@@ -186,15 +186,13 @@ for(let i=0;i<4;i++)C.push(...RUMBLEWATER_RUN_LEVEL.components.filter(c=>c.grp==
 // can earn the same box gem without reversing into an active boulder.
 for(const [i,room]of RIPCORD_REFUGES.entries()){
  const s=room.checkpoint;
- if(i===0)cargo(s-9,-3.8,['wood','wood','mystery'],'TEACH / sheltered arrival harvest');
- cargo(s-7,3.8,['wood','wood','mystery','mystery'],`${room.name} / REST / arrival wall`);
- cargo(s-2,-3.8,['wood','mystery','mystery'],`${room.name} / COUNT / checkpoint-side harvest`);
- // Boulder impacts and river falls bypass masks; do not promise protection
- // that the next run cannot honor. Keep this a last safe harvest instead.
- cargo(s+5,3.8,['wood','wood','mystery'],`${room.name} / LAST CHANCE / safe departure stock`);
+ if(i===0)cargo(s-9,-3.8,['wood','wood','wood'],'TEACH / sheltered arrival harvest');
+ cargo(s-7,3.8,['wood','wood','wood','wood'],`${room.name} / REST / arrival wall`);
+ cargo(s-2,-3.8,['wood','wood','wood'],`${room.name} / COUNT / checkpoint-side harvest`);
+ cargo(s+5,3.8,['wood','wood','wood'],`${room.name} / LAST CHANCE / safe departure stock`);
 }
-cargo(RIPCORD_END-14,-4,['wood','wood','mystery','mystery'],'REWARD / sanctuary harvest after the escape rail');
-cargo(RIPCORD_END-6,4,['wood','mystery','mystery'],'COUNT / last sanctuary stock before the gate');
+cargo(RIPCORD_END-14,-4,['wood','wood','wood','wood'],'REWARD / sanctuary harvest after the escape rail');
+cargo(RIPCORD_END-6,4,['wood','wood','wood'],'COUNT / last sanctuary stock before the gate');
 
 // Retain the river's established art vocabulary around the new centreline.
 const artSampler={point:(s:number,y=ripcordHeight(s),u=0)=>ripcordPoint(s,y,u*1.3),height:ripcordHeight};

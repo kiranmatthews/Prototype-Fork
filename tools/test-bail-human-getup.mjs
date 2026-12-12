@@ -55,7 +55,7 @@ await withSkateRuntime(async({THREE,server,Player,Level,CONST,TUNING})=>{
         const sign=cause==='manual'?1:-1;p.enterManual(sign);
         for(let i=0;i<12;i++){p.balance=sign*.8;p.step(CONST.fixedStep,input,level);}
         p.balance=sign;p.balanceVel=sign*5;p.balanceCritT=TUNING.bailGrace+.05;p.step(CONST.fixedStep,input,level);
-      } else {p.balance=initialSeed%2?1:-1;p.bail(false,10,'balance');}
+      } else {p.balance=initialSeed%2?1:-1;p.bail(10,'balance');}
       let entered=false,completed=false,recoveryFrame=-1,maxCurl=0,maxGather=0,maxAsymmetry=0,minClearance=Infinity;
       let restFrames=0,faceUpFrames=0,maxRest=0,peakSeverity=0,maxScans=0;
       let entryHeadChange=0,maxEarlyHeadChange=0;

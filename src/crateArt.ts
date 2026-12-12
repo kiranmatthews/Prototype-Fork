@@ -11,19 +11,17 @@ import { currentMultihitCrate, prepareMultihitCrate, createMultihitContents, upd
 
 /** One authored kit for the whole family. All six faces retain their geometry
  * at every distance. The invisible owner cube remains the gameplay collider. */
-export type CrateArtKind = 'wood' | 'empty' | 'mystery' | 'life' | 'mask' | 'multihit' |
+export type CrateArtKind = 'wood' | 'empty' | 'life' | 'multihit' |
   'bouncy' | 'metalbounce' | 'metal' | 'tnt' | 'nitro' | 'bang' | 'nitrobang' | 'checkpoint';
 export const CRATE_ART_KINDS: readonly CrateArtKind[] = [
-  'wood', 'empty', 'mystery', 'life', 'mask', 'multihit', 'bouncy', 'metalbounce',
+  'wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce',
   'metal', 'tnt', 'nitro', 'bang', 'nitrobang', 'checkpoint',
 ];
 type Palette = { wood: string; edge: string; ink: string; shadow: string; metal?: boolean };
 const PALETTES: Record<CrateArtKind, Palette> = {
   wood: { wood: '#a85a24', edge: '#e5a04c', ink: '#ffe5a0', shadow: '#462718' },
   empty: { wood: '#a85a24', edge: '#d88f3e', ink: '#efca83', shadow: '#462718' },
-  mystery: { wood: '#bc6f22', edge: '#ecad4d', ink: '#fff0a4', shadow: '#63351b' },
   life: { wood: '#a85a24', edge: '#e5a04c', ink: '#ffe8a5', shadow: '#462718' },
-  mask: { wood: '#a85a24', edge: '#e5a04c', ink: '#ffe2a3', shadow: '#462718' },
   multihit: { wood: '#b55a22', edge: '#e99943', ink: '#ffe9ae', shadow: '#4e2f20' },
   bouncy: { wood: '#a85a24', edge: '#e5a04c', ink: '#fff0aa', shadow: '#462718' },
   metalbounce: { wood: '#356376', edge: '#709ba6', ink: '#fff0aa', shadow: '#182e3b', metal: true },
@@ -277,15 +275,6 @@ function icon(c: CanvasRenderingContext2D, kind: CrateArtKind, value: string, to
     c.beginPath(); c.moveTo(128, 214); c.bezierCurveTo(75, 174, 20, 135, 35, 77);
     c.bezierCurveTo(48, 24, 108, 28, 128, 73); c.bezierCurveTo(148, 28, 210, 24, 222, 77);
     c.bezierCurveTo(237, 135, 181, 174, 128, 214); c.closePath(); c.stroke(); c.fill();
-  } else if (kind === 'mask') {
-    // The game's protection reward is a bone: retain its familiar crossbones.
-    for (const angle of [-.72, .72]) {
-      c.save(); c.translate(128, 128); c.rotate(angle);
-      c.beginPath(); c.moveTo(-16, -70); c.bezierCurveTo(-54, -106, -6, -119, 0, -92);
-      c.bezierCurveTo(8, -120, 53, -105, 16, -70); c.lineTo(16, 70);
-      c.bezierCurveTo(53, 105, 8, 120, 0, 92); c.bezierCurveTo(-6, 119, -54, 106, -16, 70);
-      c.closePath(); c.stroke(); c.fill(); c.restore();
-    }
   } else if (kind === 'bouncy' || kind === 'metalbounce') {
     c.beginPath(); c.moveTo(128, 21); c.lineTo(220, 106); c.lineTo(164, 106); c.lineTo(164, 181);
     c.lineTo(91, 181); c.lineTo(91, 106); c.lineTo(36, 106); c.closePath(); c.stroke(); c.fill();
@@ -296,7 +285,6 @@ function icon(c: CanvasRenderingContext2D, kind: CrateArtKind, value: string, to
   } else if (kind === 'nitrobang') { text('!', 164, 115); c.fillStyle = p.ink; c.fillRect(59, 208, 138, 9); }
   else if (kind === 'checkpoint') text('C', 198);
   else if (kind === 'bang') text('!', 190);
-  else if (kind === 'mystery') text('?', 196);
 }
 function labelMaterial(kind: CrateArtKind, value: string): THREE.MeshStandardMaterial {
   const key = `${kind}:${value}`, cached = labels.get(key); if (cached) return cached;

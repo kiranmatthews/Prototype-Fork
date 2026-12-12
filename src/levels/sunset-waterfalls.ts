@@ -132,7 +132,7 @@ export function buildSunsetWaterfalls(course:Course):CustomComponent[]{
    prop('custardboulder',(start+end)/2,y-26,0,[33,25.5,end-start+10],18,`Waterfall ${kind} shelf bedrock`);
    if(kind==='rest'){
     C.push({t:'checkpoint',p:point(s,y),grp,nm:`Waterfall terrace ${s} · safe restart`});
-    for(const u of [-7,7])C.push({t:'crate',kind:u<0?'wood':'mystery',p:point(s+6,y,u),grp,nm:'Waterfall terrace supplies'});
+    for(const u of [-7,7])C.push({t:'crate',kind:'wood',p:point(s+6,y,u),grp,nm:'Waterfall terrace supplies'});
    }else C.push({t:'gate',p:point(SUNSET_WATERFALL_FINISH,y),yaw,grp,nm:'Sunset Safari · waterfall run finish'});
   }
  });

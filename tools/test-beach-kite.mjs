@@ -86,7 +86,7 @@ try{
    }
    resetAt(0,350);tick(makeInput({spinPressed:true}));for(let i=0;i<240&&!l.activeCheckpoint;i++)tick(makeInput({moveX:Math.max(-1,Math.min(1,(-p.pos.x*5-p.kiteMotion.wind*KITE_TOW.windDrift)/KITE_TOW.steeringSpeed))}));
    assert.ok(l.activeCheckpoint,'Checkpoint is collected by normal kite contact: '+JSON.stringify({...snap(),cp:l.checkpoints[0].mesh.position.toArray(),active:l.checkpoints[0].active}));
-   const spawn=l.currentSpawn.clone();p.bail(false,p.speed,'wall');assert.equal(p.state,'dead');
+   const spawn=l.currentSpawn.clone();p.bail(p.speed,'wall');assert.equal(p.state,'dead');
    for(let i=0;i<360&&p.state==='dead';i++)tick();
    assert.ok(p.pos.distanceTo(spawn)<1,'Fatal bail returns to the earned checkpoint');
    assert.equal(p.lives,9);report.respawn=snap();

@@ -101,7 +101,7 @@ function rail(a:number,b:number,u:Scalar=0,lift=.72,name='Creek grind line'){
 }
 const crate=(s:number,u=0,kind:CustomComponent['kind']='wood',lift=0)=>add({t:'crate',p:custardPoint(s,custardHeight(s)+lift,u),kind,grp:section(s).grp,nm:`${section(s).name} · ${kind} reward`});
 const enemy=(s:number,u:number,foe:NonNullable<CustomComponent['foe']>,range=0,speed=0)=>add({t:'enemy',p:custardPoint(s,custardHeight(s),u),foe,range,speed,grp:section(s).grp,nm:`${section(s).name} · ${foe}`});
-function rewardLine(a:number,b:number,u:Scalar=0,spacing=10){for(let s=a,i=0;s<=b;s+=spacing,i++)crate(s,value(u,s),i%7===6?'mystery':'wood');}
+function rewardLine(a:number,b:number,u:Scalar=0,spacing=10){for(let s=a;s<=b;s+=spacing)crate(s,value(u,s));}
 function cp(s:number,u=0){add({t:'checkpoint',p:custardPoint(s,custardHeight(s),u),grp:section(s).grp,nm:`${section(s).name} · safe restart`});}
 function pad(s:number,w:number,d:number,u=0,top=custardHeight(s),name='Mill stone island'){
  if(name==='Chicane stone nose'){
@@ -116,7 +116,7 @@ function pad(s:number,w:number,d:number,u=0,top=custardHeight(s),name='Mill ston
 // route reading before any long rail or drop; the outside line stays open.
 ribbon(-16,240,14,0,'Lockyard towpath');
 for(const [s,u,phase] of [[90,-2,0],[148,2,.5]]){add({t:'crusher',p:custardPoint(s,custardHeight(s),u),s:[5,4.622,4.31],dkind:'custardboulder',color:'#fff9e8',cycle:3.4,phase,grp:20,nm:'Early lock mossy stamping boulder'});pad(s,4,10,u<0?5.5:-5.5,custardHeight(s)+1.8,'Chicane stone nose');}
-rewardLine(24,65,s=>2.5*Math.sin(s/22));crate(74,-5,'mask');rewardLine(165,225,s=>3*Math.sin(s/25));enemy(201,0,'turtle',1,.8);cp(226,3.5);
+rewardLine(24,65,s=>2.5*Math.sin(s/22));crate(74,-5,'wood');rewardLine(165,225,s=>3*Math.sin(s/25));enemy(201,0,'turtle',1,.8);cp(226,3.5);
 // 2. Two actual banks flank an empty millrace. Left is faster with two
 // charged gaps; right trades speed for a collapsing plank crossing.
 ribbon(240,270,s=>mix(14,20,(s-240)/30));
@@ -132,7 +132,7 @@ rail(278,326,-8.1,.8,'Outside bank coping');cp(548,2.5);
 // curved rail, then sweep onto the highest terrace. No straight rail ladder.
 ribbon(560,660,12,0,'Ascending mill crown');gap(660,720,0,28,'Broken crown aqueduct');ribbon(720,850,13,0,'Upper mill terrace');
 rail(642,738,s=>1.5*Math.sin((s-642)*Math.PI/96),.72,'Crown aqueduct crossing');
-rewardLine(575,628,s=>-3*Math.sin((s-575)/35));enemy(618,3,'charger',2,1.2);rewardLine(755,821,3);crate(786,-3,'bouncy');crate(786,-3,'mystery',.96);cp(752,-3.5);cp(841,4);
+rewardLine(575,628,s=>-3*Math.sin((s-575)/35));enemy(618,3,'charger',2,1.2);rewardLine(755,821,3);crate(786,-3,'bouncy');crate(786,-3,'wood',.96);cp(752,-3.5);cp(841,4);
 // An optional elevator leads to a compact mill roof reward, beside the
 // continuous main ascent. Its silhouette gives the crown a vertical centre.
 pad(791,9,16,-18,custardHeight(791)+5,'Mill reward roof');const liftP=custardPoint(791,custardHeight(791)+2.5,-11);add({t:'mover',p:liftP,s:[5,.8,6],axis:'y',amp:2.5,speed:.65,phase:-Math.PI/2,grp:22,nm:'Optional mill roof lift'});crate(791,-18,'life',5);
@@ -156,7 +156,7 @@ ribbon(1510,1622,14,0,'Reedbed ferry approach');gap(1622,1662,0,30,'Moving ferry
 const ferryP=custardPoint(1642),ferryDir=custardTangent(1642),ferryAxis=Math.abs(ferryDir[0])>Math.abs(ferryDir[2])?'x':'z';
 add({t:'mover',p:ferryP,s:[10,.8,10],axis:ferryAxis,amp:15,speed:.6,grp:25,nm:'Reedbed ferry'});
 ribbon(1740,1820,6,-5,'Left reedbank');ribbon(1740,1820,6,5,'Right reedbank');rewardLine(1535,1605,3);enemy(1576,-3,'spinner');rewardLine(1690,1730,-3);
-rail(1726,1812,5,.8,'Reedbank fast rail');rewardLine(1750,1800,-5);crate(1792,-5,'mask');cp(1674,4);cp(1810,-5);
+rail(1726,1812,5,.8,'Reedbank fast rail');rewardLine(1750,1800,-5);crate(1792,-5,'wood');cp(1674,4);cp(1810,-5);
 // 7. A wide descending quarry run gives skating room after the ferry. The
 // boulders sweep across flat supported courts, while crate arcs pull wide.
 ribbon(1820,2100,s=>18+4*Math.max(...[1862,1950,2030].map(c=>1-smooth((Math.abs(s-c)-11)/8))),0,'Boulder-run carving bank');

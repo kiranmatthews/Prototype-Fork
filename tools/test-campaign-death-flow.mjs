@@ -178,7 +178,7 @@ const server = await createServer({
 const originalWarn = console.warn;
 const originalError = console.error;
 const expectedAssetLog = (value) =>
-  /GLB|skull mask failed|crossbones failed|skateboard trucks|spin model failed/.test(
+  /GLB|skateboard trucks|spin model failed/.test(
     String(value ?? ""),
   );
 console.warn = (...args) => {
@@ -392,7 +392,7 @@ try {
   touchClock(eligibility);
   assert.equal(eligibility.player.ttActive, false, "hidden clock still started a trial");
 
-  for (const reward of ["world milk", "loose milk", "mask", "life", "crystal", "box gem", "combo orb"]) {
+  for (const reward of ["world milk", "loose milk", "life", "crystal", "box gem", "combo orb"]) {
     const { player, level } = eligibility;
     player.respawn(level, true, true);
     clockState(eligibility, true);
@@ -410,8 +410,7 @@ try {
       player.step(CONST.fixedStep, makeInput(), level);
       assert.ok(player.fruits.some(f => f.phase === "fly"));
       assert.equal(player.fruit, fruit);
-    } else if (reward === "mask") player.gainMask();
-    else if (reward === "life") player.gainLife();
+    } else if (reward === "life") player.gainLife();
     else if (reward === "crystal") level.collectCrystal();
     else if (reward === "box gem") { level.awardGem(player.pos); level.collectGem(); }
     else level.collectComboOrb();
@@ -444,14 +443,13 @@ try {
     clockState(eligibility, true);
   }
   // Repeated failed trials always offer another attempt, including at zero
-  // reserve lives and after taking a mask during the trial.
+  // reserve lives.
   for (const endlessDeaths of [false, true]) {
     const retry = createPlayer({ lives: 0, fruit: 58, endlessDeaths });
     for (let attempt = 0; attempt < 3; attempt++) {
       clockState(retry, true);
       touchClock(retry);
       assert.equal(retry.player.ttActive, true);
-      retry.player.gainMask();
       retry.player.die();
       resolveDeath(retry);
       clockState(retry, true);
@@ -471,7 +469,7 @@ try {
   // A second rider shares the same lock; a fresh level has its own eligibility.
   const partner = new Player(new THREE.Scene());
   partner.respawn(eligibility.level);
-  partner.gainMask();
+  partner.gainLife();
   clockState(eligibility, false);
   const fresh = createPlayer();
   eligibility.player.respawn(fresh.level, true, true);

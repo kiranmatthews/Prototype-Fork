@@ -6,8 +6,8 @@ type Course={point:(s:number,y?:number,u?:number)=>P;progress:(p:P)=>number;tang
  * collision/art geometry, then regroup rewards at their established anchors. */
 export function arrangeSunsetSafariCrates(C:CustomComponent[],course:Course):void {
  const old=C.filter(c=>c.t==='crate'),cargo:CustomComponent[]=[];
- const anchor=(s:number,kind?:CustomComponent['kind'])=>{
-  const candidates=old.filter(c=>(kind?c.kind===kind:c.kind==='wood'||c.kind==='mystery')&&c.p[1]>-30);
+ const anchor=(s:number,kind:CustomComponent['kind']='wood')=>{
+  const candidates=old.filter(c=>c.kind===kind&&c.p[1]>-30);
   return candidates.reduce((a,b)=>Math.abs(course.progress(a.p)-s)<Math.abs(course.progress(b.p)-s)?a:b);
  };
  const cluster=(base:CustomComponent,count:number,job:string)=>{
@@ -15,7 +15,7 @@ export function arrangeSunsetSafariCrates(C:CustomComponent[],course:Course):voi
   for(let i=0;i<count;i++){
    const p=[...base.p] as P;p[1]+=(count===4?Math.floor(i/2):i)*.96;
    if(count===4)p[axis]+=(i%2-.5)*.96;
-   cargo.push({...base,p,kind:i===0&&base.kind==='mask'?'mask':i>=(count===4?2:1)?'mystery':'wood',nm:`SUNSET / ${job}`});
+   cargo.push({...base,p,kind:'wood',nm:`SUNSET / ${job}`});
   }
  };
  // Ten on each branch of the split millrace; ten in every other checkpoint
@@ -37,14 +37,14 @@ export function arrangeSunsetSafariCrates(C:CustomComponent[],course:Course):voi
   [2406,4,'COUNT / spring chapter entry'],[2418,3,'PREPARE / first spring'],
  ];
  for(const [s,count,job]of groups)cluster(anchor(s),count,job);
- cluster(anchor(74,'mask'),3,'PREPARE / protection before stamping locks');
- cluster(anchor(1792,'mask'),4,'PREPARE / protection before quarry');
+ cluster(anchor(74),3,'PREPARE / cargo before stamping locks');
+ cluster(anchor(1792),4,'PREPARE / cargo before quarry');
  // The arrow has its visible cap; the only main life remains on the optional
  // high mill roof. Neither tool is needed for the clear route.
- for(const c of old)if(c.kind==='bouncy'||(c.kind==='mystery'&&Math.abs(course.progress(c.p)-786)<.7)||
+ for(const c of old)if(c.kind==='bouncy'||(c.kind==='wood'&&Math.abs(course.progress(c.p)-786)<.7)||
    (c.kind==='life'&&Math.abs(course.progress(c.p)-791)<.7))cargo.push({...c,p:[...c.p],nm:`SUNSET / TOOL / ${c.kind==='life'?'optional mill roof life':'arrow and upper reward'}`});
  const nitro=anchor(2265,'nitro');
- for(let i=0;i<3;i++)cargo.push({...nitro,p:[nitro.p[0],nitro.p[1]+i*.96,nitro.p[2]],kind:i<2?'nitro':'mystery',nm:'SUNSET / FRAME / deferred crown-side cargo'});
+ for(let i=0;i<3;i++)cargo.push({...nitro,p:[nitro.p[0],nitro.p[1]+i*.96,nitro.p[2]],kind:i<2?'nitro':'wood',nm:'SUNSET / FRAME / deferred crown-side cargo'});
  cluster(anchor(2278,'nitro'),3,'COUNT / checkpoint shoulder before crown rail');
  cluster(anchor(2408,'nitrobang'),3,'PREPARE / sheltered spring supplies');
  // Sheltered rest ledges own all cargo in the spring finale. Springs, their
@@ -68,6 +68,6 @@ export function arrangeSunsetSafariCrates(C:CustomComponent[],course:Course):voi
 export function arrangeWillowmillCrates(C:CustomComponent[]):void {
  for(let i=C.length-1;i>=0;i--)if(C[i].t==='crate')C.splice(i,1);
  for(const [x,y,count]of [[-9,0,4],[-3,0,3],[7,.35,4],[14,.35,4],[26,0,4],[35,0,4],[45,0,3]])
-  for(let i=0;i<count;i++)C.push({t:'crate',p:[x+(count===4?(i%2)*.96:0),y+(count===4?Math.floor(i/2):i)*.96,0],kind:i>=(count===4?2:1)?'mystery':'wood',grp:2,nm:`WILLOWMILL / ${x<0?'TEACH':x<20?'TEST':'REWARD'} / terrace harvest`});
+  for(let i=0;i<count;i++)C.push({t:'crate',p:[x+(count===4?(i%2)*.96:0),y+(count===4?Math.floor(i/2):i)*.96,0],kind:'wood',grp:2,nm:`WILLOWMILL / ${x<0?'TEACH':x<20?'TEST':'REWARD'} / terrace harvest`});
  C.push({t:'crate',kind:'life',p:[21,4.3,0],grp:2,nm:'WILLOWMILL / RISK / high reward over the second water gap'});
 }

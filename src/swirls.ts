@@ -133,7 +133,7 @@ export const SWIRL_PRESETS: Record<string, SwirlPreset> = {
     swallow: 0.207, spin: -0.561, spinDiff: 0,
     current: 0, currentRate: -8, pulse: 0, pulseRate: 0,
   },
-  // The invincibility-mask backdrop: one broad soft ring over deep blue,
+  // The invincibility backdrop: one broad soft ring over deep blue,
   // near-static palette.
   akuHalo: {
     radius: 4, segs: 24, billboard: true,

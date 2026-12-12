@@ -30,7 +30,7 @@ export function* runQuaysideBonus(r){
  c.check(group('QUAYSIDE / TEST / bridge cargo').every(b=>b.pending),'bridge payload active before switch');
  yield* c.hit(button,'materialize the native bridge');yield* c.hop([33.4,0,0],'pass the used switch');
  yield* harvest('QUAYSIDE / TEST / bridge cargo');
- yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver mystery');
+ yield* harvest('Room 2 bridge: receiver reward');yield* harvest('Room 2 bridge: receiver parcel');
  yield* harvest('QUAYSIDE / COUNT / exit cargo');yield* c.walk([67,0,0],'approach the earned gem');
  yield* c.clearAll();yield* c.finish();c.check(p.totalDeaths===0,'positive journey used a reset');
  return {state:p.state,gemEarned:p.gemEarned,totalCrates:l.totalCrates,cratesBroken:p.cratesBroken,deaths:p.totalDeaths};

@@ -31,7 +31,7 @@ globalThis.Request = class extends NativeRequest {
 };
 globalThis.fetch = async () => new Response('', { status: 404 });
 const originalWarn = console.warn, originalError = console.error;
-const assetLog = value => /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value ?? ''));
+const assetLog = value => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
 console.warn = (...args) => { if (!assetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!assetLog(args[0])) originalError(...args); };
 
@@ -109,22 +109,19 @@ try {
   player.prepareStartPresentation(level);
   assert.equal(player.groundBelowY, 0, 'bonus first-frame camera retained the parent floor');
   assert.deepEqual(player.pos.toArray(), spawnBefore, 'camera preparation changed physics');
-  player.masks = 2; player.uberTimer = 4; player.totalDeaths = 3;
+  player.uberTimer = 4; player.totalDeaths = 3;
   const state = player.captureRunState();
   assert.equal(state.uberTimer, 4);
-  // The suspended parent can hold more OR less protection than the player
-  // has now. Returning must never restore that stale mask count or timer.
-  for (const [masks, uberTimer] of [[0, 0], [1, 0], [2, 0], [2, 2]]) {
-    player.totalDeaths = 0; player.masks = masks; player.uberTimer = uberTimer;
+  // Returning must not rewind the live timer to the parent snapshot.
+  for (const uberTimer of [0, 2]) {
+    player.totalDeaths = 0; player.uberTimer = uberTimer;
     player.resumeSuspendedLevel(level, level.spawnPos, state);
-    assert.equal(player.masks, masks, 'bonus return restored stale parent masks');
     assert.equal(player.uberTimer, uberTimer, 'bonus return restored stale invincibility');
     assert.equal(player.totalDeaths, 3, 'bonus return lost parent deaths');
   }
-  const unprotectedParent = { ...state, masks: 0, uberTimer: 0 };
-  player.masks = 2; player.uberTimer = 5;
+  const unprotectedParent = { ...state, uberTimer: 0 };
+  player.uberTimer = 5;
   player.resumeSuspendedLevel(level, level.spawnPos, unprotectedParent);
-  assert.equal(player.masks, 2, 'bonus return discarded earned masks');
   assert.equal(player.uberTimer, 5, 'settling erased earned invincibility');
   const inventoryBeforeFlight = [player.fruit, player.lives, player.points, player.fruitCollectionRevision];
   player.showBonusFruitPayout(5);
@@ -185,7 +182,7 @@ try {
   assert.doesNotMatch(main, /startBonusPayout\(bonusLives/, 'parent gameplay must not pay a second time');
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /BONUS BANKED|bonusPayoutAnnounced/);
-  console.log('PASS Willowmill Cache: terrace reward support, 2 real-Player short jumps, mask/uber carry, visible rollover-safe payout and black-only routing');
+  console.log('PASS Willowmill Cache: terrace reward support, 2 real-Player short jumps, invincibility carry, visible rollover-safe payout and black-only routing');
 } finally {
   await server.close();
   console.warn = originalWarn; console.error = originalError;

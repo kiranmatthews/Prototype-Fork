@@ -31,7 +31,7 @@ export async function withBananaBay(run,{bonus=false,start}={}) {
     if(process.env.BANANA_BAY_DIAGNOSTICS)console.log('Banana Bay: stepping',p.pos.toArray());
     let frame=0,last={};const trace=[],report={actions:[],evidence:[]};
     const snapshot=()=>({frame,p:p.pos.toArray(),state:p.state,grounded:p.grounded,speed:p.speed,vVel:p.vVel,
-      deaths:p.totalDeaths,cratesBroken:p.cratesBroken,masks:p.masks,ground:p.groundHit?.name,input:{...last}});
+      deaths:p.totalDeaths,cratesBroken:p.cratesBroken,ground:p.groundHit?.name,input:{...last}});
     const r={THREE,server,...api,sourceModule,source,route,scene,l,p,id,CONST,TUNING,dt:CONST.fixedStep,trace,report,snapshot,
       get frame(){return frame;},tick(sample={}){
         const input=normalizeGameInput(sample,last);last={...sample};

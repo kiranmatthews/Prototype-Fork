@@ -7,14 +7,13 @@ import {ANCIENT_GATES_BONUS} from '../src/levels/ancient-gates-bonus';
 /** Inject device samples into real fixed steps; restore normal input on exit. */
 export function installAncientPilot(kind,options={}){
  const g=window.__game,p=g.player,l=g.getLevel(),source=kind==='bonus'?ANCIENT_GATES_BONUS:JUNGLE_GATE_RUN_LEVEL;
- const report=window.ancientPilotReport={done:false,failure:null,frame:0,stage:'start',actions:[],evidence:[],maskHits:0,
+ const report=window.ancientPilotReport={done:false,failure:null,frame:0,stage:'start',actions:[],evidence:[],
   sourceMatches:JSON.stringify(g.getCurrentLevel().data)===JSON.stringify(source)};
  const r={p,l,source,report,TUNING:g.TUNING,get frame(){return report.frame;}};
  const pilot=kind==='bonus'?runAncientGatesBonus(r):kind==='entrance'?approachAncientHoard(r):runAncientGates(r,options);
  let next=pilot.next(),last={},advanced=false;
- const original={step:p.step,commit:p.commitRenderStep,spend:p.spendMask};
- const restore=()=>{p.step=original.step;p.commitRenderStep=original.commit;p.spendMask=original.spend;};
- p.spendMask=function(...args){const spent=original.spend.apply(this,args);if(spent)report.maskHits++;return spent;};
+ const original={step:p.step,commit:p.commitRenderStep};
+ const restore=()=>{p.step=original.step;p.commitRenderStep=original.commit;};
  p.step=function(dt,input,level){
   if(report.done)return original.step.call(this,dt,input,level);
   const s=next.value??{};input.moveX=s.moveX??0;input.moveY=s.moveY??0;

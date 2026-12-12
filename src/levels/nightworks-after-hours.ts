@@ -203,7 +203,7 @@ export function createNightworksAfterHours():CustomLevelData {
  for(const [i,[x,y,z]] of AFTER_HOURS_SUPPLIES.entries()){
   const section=Math.floor(i/2)+1,cells=[[-.96,0],[0,0],[.96,0],[-.48,.96],[.48,.96]];
   cells.forEach(([dx,dy],box)=>add({t:'crate',p:[x+dx,y+dy,z],grp:section,
-   kind:box===4?([10,12,14].includes(i)?'mask':'mystery'):'wood',
+   kind:'wood',
    nm:`Guptus supply / section ${section} / cache ${i%2+1} / box ${box+1}`}));
  }
  return {v:1,name:'Nightworks: After Hours',spawn:[0,10.1,10],killY:-35,sky:'night',keepPlayFog:true,

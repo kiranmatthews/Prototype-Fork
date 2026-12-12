@@ -122,7 +122,7 @@ for(const [i,line] of CUSTARD_CREEK_BOX_LINES.entries()) {
   const count=Math.floor((line.b-line.a)/9)+1;
   for(let j=0;j<count;j++) {
     const s=line.a+(line.b-line.a)*j/Math.max(1,count-1),u=custardBoxOffset(s);
-    const kind:CustomComponent['kind']=j===count-1&&i%4===1?'mask':j===count-1&&i%4===3?'life':'wood';
+    const kind:CustomComponent['kind']=j===count-1&&i%4===3?'life':'wood';
     const component:CustomComponent={t:'crate',p:custardPoint(s,u),kind,grp:line.grp,nm:`${line.name} · box ${j+1}`};
     line.boxes.push({s,u,component});add(component);
   }
@@ -131,7 +131,7 @@ for(const [i,line] of CUSTARD_CREEK_BOX_LINES.entries()) {
 for(const s of [204,676,1000,1312,1596,1918,2172]) {
   const u=-4.8;
   add({t:'crate',p:custardPoint(s,u),kind:'wood',grp:reach(s).grp,nm:'Creekside reward stack · base'});
-  add({t:'crate',p:custardPoint(s,u,.96),kind:'mystery',grp:reach(s).grp,nm:'Creekside reward stack · prize'});
+  add({t:'crate',p:custardPoint(s,u,.96),kind:'wood',grp:reach(s).grp,nm:'Creekside reward stack · prize'});
 }
 
 export const CUSTARD_CREEK_CHECKPOINTS = [154,294,458,606,752,906,1034,1160,1272,1394,1524,1634,1748,1880,2006,2128]

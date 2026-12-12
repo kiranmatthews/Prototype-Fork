@@ -45,13 +45,11 @@ export function* runSwitchyardJourney(r) {
   }
   function* prime(crate, retreat, label) {
     const x = crate.mesh.position.x, y = crate.box.min.y;
-    const masksBefore=p.masks;
     yield* c.walk([x - 1.65, y, 0], `${label} takeoff`);
     yield* c.charge(); yield* c.tick({ jumpReleased: true });
     yield* c.until(() => crate.fuse !== undefined || !crate.alive,
       () => c.steer([x, y + .96, 0]), { label: `${label} stomp fuse`, limit: 140 });
-    if(!crate.alive)c.check(p.uberTimer>0||p.masks<masksBefore,
-      `${label} immediate detonation needs native mask protection`);
+    c.check(crate.alive, `${label} must start the fuse without immediate detonation`);
     yield* grounded(retreat, `${label} leave blast radius`);
     yield* c.until(() => !crate.alive && l.explosions.length === 0, {},
       { label: `${label} complete countdown`, limit: 240 });

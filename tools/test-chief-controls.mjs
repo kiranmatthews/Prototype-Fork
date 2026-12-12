@@ -14,14 +14,11 @@ await withChiefRuntime(async({l,p,bossCamera,camera,server})=>{
     bossCamera.restore(camera);bossCamera.apply(camera,boss,p.renderPosition,1/60);
     p.camDir.copy(bossCamera.heading);input.consumeEdges();
   };
-  assert.equal(p.masks,2,'boss arrival did not grant two masks');
   assert.equal('playerHealth' in boss,false,'boss retained a separate heart pool');
   assert.equal('playerHealth' in boss.diagnostics,false,'boss still exposed heart health');
-  p.masks=0;p.respawn(l,false);assert.equal(p.masks,2,'soft boss retry did not restore two masks');
-  p.masks=0;p.respawn(l,true);assert.equal(p.masks,2,'hard boss restart did not restore two masks');
   // Combat is suppressed in these movement fixtures; all Player input,
   // terrain, momentum, jump and collision paths remain production code.
-  boss.step=()=>({hurt:false,fatal:false,strike:false});
+  boss.step=()=>({hurt:false,strike:false});
   // Arena rail curb contacts are tested by the fight pilot, separately from
   // this control-basis fixture. Keep its walking/cardinal paths unobstructed.
   l.rails.length=0;
@@ -37,7 +34,8 @@ await withChiefRuntime(async({l,p,bossCamera,camera,server})=>{
   for(let i=0;i<8;i++)for(const [mx,my] of [[0,1],[1,0],[0,-1],[-1,0]]){
     const angle=i*Math.PI/4;place(angle);
     const forward=p.camDir.clone(),right=new THREE.Vector3(-forward.z,0,forward.x),start=p.pos.clone();
-    for(let frame=0;frame<20;frame++){
+    // Allow half a second for the walk acceleration before measuring displacement.
+    for(let frame=0;frame<30;frame++){
       const before=p.pos.clone(),heading=p.camDir.clone();
       step({moveX:mx,moveY:my});
       const moved=p.pos.clone().sub(before).setY(0);
@@ -84,7 +82,7 @@ await withChiefRuntime(async({l,p,bossCamera,camera,server})=>{
     assert.equal(p.isBailing,false);
   }
   for(const angle of [Math.PI,Math.PI*.75,Math.PI*1.25]){
-    place(angle);assert.equal(p.masks,2);
+    place(angle);
     for(let i=0;i<45;i++)step({moveX:1,jumpHeld:true});
     assert.equal(p.boardRolling,true);step({moveX:1,jumpHeld:false});
     assert.equal(p.state,'air');const launch=p.axisF.clone();let airborneFrames=0;
@@ -95,7 +93,7 @@ await withChiefRuntime(async({l,p,bossCamera,camera,server})=>{
     }
     assert.ok(airborneFrames>10,'behind-chief fixture never flew a real skating arc');
     assert.equal(p.state,'ride');assert.equal(p.grounded,true);assert.equal(p.totalDeaths,0);
-    assert.equal(p.masks,2);landings++;
+    landings++;
   }
   const frame=new ChiefInputFrame();
   frame.sample(0,1,{x:0,z:-1});assert.deepEqual(frame.sample(0,1,{x:0,z:1}),{x:0,z:1});
@@ -110,5 +108,5 @@ await withChiefRuntime(async({l,p,bossCamera,camera,server})=>{
     assert.ok(Math.abs(basis.z*input.moveY+basis.x*input.moveX-world.z)<1e-6);
   }
   boss.step=originalStep;
-  console.log(`PASS chief controls: ${walking} real walking and ${skating} mount/carve fixtures around front/back/sides, ${landings} behind-chief skating ollie/landing paths, held screen-relative steering, immutable airborne heading, fresh screen frame, read-only world-intent conversion, two-mask arrival/retries and no heart pool.`);
+  console.log(`PASS chief controls: ${walking} real walking and ${skating} mount/carve fixtures around front/back/sides, ${landings} behind-chief skating ollie/landing paths, held screen-relative steering, immutable airborne heading, fresh screen frame, read-only world-intent conversion, no heart pool.`);
 });

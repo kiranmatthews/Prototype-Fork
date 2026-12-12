@@ -90,26 +90,16 @@ deleted if that artwork is not wanted.
 
 ## HUD icons
 
-Same story: the crate and fruit counters, the life face and the mask crate's
-crossbones sticker are all drawn artwork, kept at full resolution in
-`art/hud-*.png`.
+The original crate, fruit, life and crossbones artwork lives in
+`art/hud-*.png`. The crate and fruit counters now use 3D models.
 
 ```
 node tools/bake-hudicons.mjs
 ```
 
-That writes `public/{crate,apple,roo,crossbones}.png`. The sources are 640–1024px
-renders of things the game draws at 30–100px, so the baker floors each one's
-alpha, trims to the artwork's own edges where a crop is safe, and fits the
-longest side to the size that's actually used. Together that takes the four from
-1.49MB to 226KB.
-
-Two of the passes are deliberately selective. The crate arrives with a faint
-wash of low-alpha pixels across its whole canvas — its corner sits at alpha 27 —
-which draws as a dim grey square over bright scenery, so its floor is high;
-the apple's faint edge is genuine feather and keeps a low one. And the
-crossbones is NOT trimmed: its ink is 552x473 but the crate face stretches it
-into a square box, so cropping to the ink would stretch the bones 17% taller.
+The baker writes the life portrait to `public/roo.png` and the Game Over
+fallback to `public/crossbones.png`. It preserves the transparent margins
+around the crossbones so the square image keeps its original proportions.
 
 The sky paintings are left at full size on purpose. They are not oversized —
 each is wrapped twice around the sky dome, so a 90-degree view already upscales

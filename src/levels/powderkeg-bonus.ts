@@ -70,7 +70,7 @@ function createPowderkegBonus(): CustomLevelData {
   deck(L.arrival[0], L.arrival[1], L.arrival[2], 'Loading bay: arrival and the opening pile', snow);
   crate('Loading pile (teach): base', 4, 0);
   crate('Loading pile (teach): upper box drops when the base goes', 4, .96);
-  crate('Loading pile (teach): mystery beside the stack', 4.96, 0, 'mystery');
+  crate('Loading pile (teach): parcel beside the stack', 4.96, 0, 'wood');
   lamp(-8, 0, 'Arrival lamp'); lamp(9, 0, 'Loading bay lamp');
   chasm(L.arrival[1], L.ice[0], 'First drop: a plain gap down onto the ice');
 
@@ -86,7 +86,7 @@ function createPowderkegBonus(): CustomLevelData {
     for (const dx of [-1.65, 1.65]) { trestles.beam([x + dx, y - .2, back], [x + dx, top, back], .3); trestles.beam([x + dx, top, back], [x + dx, top, .7], .26); trestles.beam([x + dx, top - 2.2, back], [x + dx, top, back + 2], .18); }
     trestles.beam([x - 1.9, top + .1, .4], [x + 1.9, top + .1, .4], .3); }
   crate('Brake row (test): stops the slide past the stamper', 24.3, L.ice[2]);
-  crate('Brake row (test): mystery in the middle', 25.26, L.ice[2], 'mystery');
+  crate('Brake row (test): parcel in the middle', 25.26, L.ice[2], 'wood');
   crate('Brake row (test): last box before the run-up', 26.22, L.ice[2]);
   lamp(31, L.ice[2], 'Ice locker lamp at the run-up');
   chasm(L.ice[1], L.crumble[0], 'Gap to the crumbling shelf');
@@ -104,20 +104,20 @@ function createPowderkegBonus(): CustomLevelData {
   deck(L.arrow[0], L.arrow[1], L.arrow[2], 'High shelf: the arrow gate', snow);
   crate('Arrow gate (tool): keep it until both high boxes are down', POWDERKEG_BONUS_ARROW_X, 0, 'bouncy');
   crate('Arrow gate (reward): life on the high shelf, arrow + double jump only', POWDERKEG_BONUS_ARROW_X - .48, POWDERKEG_BONUS_HIGH_Y, 'life');
-  crate('Arrow gate (reward): mystery on the high shelf, arrow + double jump only', POWDERKEG_BONUS_ARROW_X + .48, POWDERKEG_BONUS_HIGH_Y, 'mystery');
+  crate('Arrow gate (reward): parcel on the high shelf, arrow + double jump only', POWDERKEG_BONUS_ARROW_X + .48, POWDERKEG_BONUS_HIGH_Y, 'wood');
   lamp(47, 0, 'High shelf lamp'); lamp(57, 0, 'High shelf lamp');
   chasm(L.arrow[1], L.vault[0], 'Gap up to the powder vault');
 
   // Beat 4 · Powder vault (stone). A wooden cap sits on a TNT: stomp the cap,
   // drop onto the TNT to light it, and retreat to the lamp-lit refuge 4 m back.
-  // The mystery beside it is inside the blast: break it first, or the blast
+  // The parcel beside it is inside the blast: break it first, or the blast
   // counts it and what was in it is lost. Further on, a life is framed by two
   // Nitro and can only be taken from above.
   deck(L.vault[0], L.vault[1], L.vault[2], 'Powder vault: fuse refuge, TNT and the Nitro frame', { tex: 'stone', color: ROCK }, 'rock');
   const v = L.vault[2], tnt = POWDERKEG_BONUS_TNT_X, life = POWDERKEG_BONUS_LIFE_X;
   crate('Fuse order (trap): TNT under the cap; light it by stomp, never spin it', tnt, v, 'tnt');
   crate('Fuse order (trap): wooden cap, stomp it first', tnt, v + .96);
-  crate('Fuse order (reward): mystery inside the blast, break it first or its contents are lost', tnt + 2, v, 'mystery');
+  crate('Fuse order (reward): parcel inside the blast, break it first or its contents are lost', tnt + 2, v, 'wood');
   lamp(POWDERKEG_BONUS_REFUGE_X - 1, v, 'Fuse refuge lamp: wait here, 4 m from the TNT');
   crate('Nitro frame (risk): near Nitro, jump it', life - 1.92, v, 'nitro');
   crate('Nitro frame (risk): life taken from above only', life, v, 'life');

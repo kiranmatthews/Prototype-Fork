@@ -116,7 +116,7 @@ function supply(s:number,y:number,x:number,count:number,group:number,name:string
   const cells=count===5?[[-.96,0],[0,0],[.96,0],[-.48,.96],[.48,.96]]:
     count===4?[[-.48,0],[.48,0],[-.48,.96],[.48,.96]]:
     Array.from({length:count},(_,tier)=>[0,tier*.96]);
-  cells.forEach(([dx,dy],i)=>add({t:'crate',kind:count>2&&i===cells.length-1?'mystery':'wood',
+  cells.forEach(([dx,dy],i)=>add({t:'crate',kind:'wood',
     p:point(s,y+dy,x+dx),grp:group,nm:`${name} · box ${i+1}`}));
 }
 function camp(s:number,id:number,checkpoint:boolean){

@@ -45,7 +45,7 @@ try {
       const snapshot=()=>({frame:report.frame,position:p.pos.toArray(),state:p.state,grounded:p.grounded,
         speed:p.speed,verticalSpeed:p.vVel,bailing:p.isBailing,deaths:p.totalDeaths,gemEarned:p.gemEarned,ground:p.groundHit?.name,
         mover:p.groundHit?.moverId??null,input:{...last},
-        ...(p.pos.x>210?{masks:p.masks,playerBounds:{min:p.playerBox.min.toArray(),max:p.playerBox.max.toArray()},
+        ...(p.pos.x>210?{playerBounds:{min:p.playerBox.min.toArray(),max:p.playerBox.max.toArray()},
           projectiles:l.projectiles.filter(shot=>Math.abs(shot.mesh.position.x-p.pos.x)<24)
             .map(shot=>({position:shot.mesh.position.toArray(),velocity:shot.vel.toArray(),min:shot.box.min.toArray(),max:shot.box.max.toArray()}))}:{}),
       });

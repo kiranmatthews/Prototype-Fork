@@ -103,7 +103,7 @@ installHeadlessDom();
 const server = await createServer({ logLevel: "silent", server: { middlewareMode: true } });
 const originalWarn = console.warn;
 const originalError = console.error;
-const expectedAssetLog = (value) => /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value ?? ""));
+const expectedAssetLog = (value) => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ""));
 console.warn = (...args) => { if (!expectedAssetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!expectedAssetLog(args[0])) originalError(...args); };
 
@@ -169,27 +169,27 @@ try {
     if (mode === "endless") assert.equal(f.player.totalDeaths,1,"Modern life crate did not remove a death");
   }
 
-  // The third mask owns a temporary full/ready SPECIAL override without
-  // minting permanent progress underneath it.
-  const maskData = levelData(["mask", "mask", "mask"]);
-  const maskLevel = new Level(new THREE.Scene(), {
-    id: "triple-mask-special",
-    name: maskData.name,
-    data: maskData,
-  });
-  const maskPlayer = new Player(maskLevel.scene);
-  maskPlayer.respawn(maskLevel, true);
-  fixtures.push(maskLevel);
-  maskPlayer.special.award(SPECIAL_POINTS_TO_FULL / 2);
-  for (const crate of maskLevel.crates) maskPlayer.smashCrate(maskLevel, crate);
-  assert.equal(maskPlayer.masks, 2, "third mask did not preserve the two banked masks");
-  assert.ok(maskPlayer.uberTimer > 0, "third mask did not start uber time");
-  assert.equal(maskPlayer.specialMeter, 100, "triple mask did not force a full meter");
-  assert.equal(maskPlayer.specialReady, true, "triple mask did not authorize SPECIAL tricks");
-  assert.equal(maskPlayer.special.value, 50, "triple mask mutated earned SPECIAL progress");
-  maskPlayer.uberTimer = 0;
-  assert.equal(maskPlayer.specialMeter, 50, "uber expiry did not reveal earned progress");
-  assert.equal(maskPlayer.specialReady, false, "uber expiry permanently armed SPECIAL");
+  // Invincibility overlays the earned meter, independently of crate rewards.
+  const power = create("wood");
+  power.player.special.award(SPECIAL_POINTS_TO_FULL / 2);
+  power.player.smashCrate(power.level, power.crate);
+  assert.equal(power.player.invincible, false);
+  power.player.startInvincibility();
+  assert.equal(power.player.invincible, true);
+  assert.equal(power.player.specialMeter, 100);
+  assert.equal(power.player.specialReady, true);
+  assert.equal(power.player.special.value, 50);
+  assert.equal(power.player.uberTimer, CONST.uberTime);
+  power.level.explosions.push({ center: power.player.pos.clone(), t: CONST.blastGrow, radius: 3 });
+  power.player.blastCheck(power.level);
+  assert.notEqual(power.player.state, 'dead', 'invincibility did not block a blast');
+  assert.equal(power.player.totalDeaths, 0);
+  power.player.uberTimer = CONST.fixedStep;
+  power.level.explosions.length = 0;
+  power.player.step(CONST.fixedStep, makeInput(), power.level);
+  assert.equal(power.player.invincible, false);
+  assert.equal(power.player.specialMeter, 50);
+  assert.equal(power.player.specialReady, false);
 
   const fruitEvent = create("life").player;
   fruitEvent.fruit = 99;
@@ -282,7 +282,7 @@ try {
   assert.equal(blast.crate.alive, false); assert.equal(blast.player.cratesBroken, 1);
   assert.equal(activeFruit(blast.player), 0, "a blast counts the box and pays nothing, not even the consolation fruit");
 
-  // A Nitro or TNT blast counts every box it breaks, and pays nothing for them: no fruit, life or mask.
+  // A Nitro or TNT blast counts every box it breaks, and pays nothing for them: no fruit or life.
   const pair = (kinds) => {
     const scene = new THREE.Scene();
     const data = levelData(kinds);
@@ -298,15 +298,14 @@ try {
     for (let i = 0; i < 60; i++) { f.level.update(CONST.fixedStep); f.player.flushLevelCrateRewards(f.level); }
   };
   for (const explosive of ["tnt", "nitro"]) {
-    for (const kind of ["life", "mask", "wood", "mystery", "multihit"]) {
+    for (const kind of ["life", "wood", "multihit"]) {
       const f = pair([explosive, kind]);
-      const lives = f.player.lives, masks = f.player.masks;
+      const lives = f.player.lives;
       blowUp(f);
       const what = `${kind} broken by a ${explosive} blast`;
       assert.equal(f.target.alive, false, `${what}: the blast reaches it`);
       assert.equal(f.player.cratesBroken, 2, `${what}: it counts (and so does the ${explosive})`);
       assert.equal(f.player.lives, lives, `${what}: no life`);
-      assert.equal(f.player.masks, masks, `${what}: no mask`);
       assert.equal(activeFruit(f.player), 0, `${what}: no fruit`);
     }
   }
@@ -322,10 +321,11 @@ try {
   crushed.level.crushCrate(crushed.target);
   crushed.player.flushLevelCrateRewards(crushed.level);
   assert.equal(crushed.player.lives, crushedLives + 1, "a boulder-crushed life crate pays its life");
-  const ground = pair(["wood", "mask"]);
+  const ground = pair(["wood", "life"]);
+  const grindLives = ground.player.lives;
   ground.level.smashGrindCrate(ground.target);
   ground.player.flushLevelCrateRewards(ground.level);
-  assert.equal(ground.player.masks, 1, "a grind-smashed mask crate pays its mask");
+  assert.equal(ground.player.lives, grindLives + 1, "grinding a life crate pays its life");
   // ...and a box a blast once took pays again when it comes back (a restart) and is broken some other way.
   const again = pair(["tnt", "life"]);
   blowUp(again);
@@ -340,7 +340,7 @@ try {
   const checkpoint = create("multihit", { checkpoint: true });
   checkpoint.level.hitMultiCrate(checkpoint.crate);
   checkpoint.level.hitMultiCrate(checkpoint.crate);
-  checkpoint.level.activateCheckpoint(checkpoint.level.checkpoints[0], 0, 0, 0, 0);
+  checkpoint.level.activateCheckpoint(checkpoint.level.checkpoints[0], 0, 0, 0);
   checkpoint.level.hitMultiCrate(checkpoint.crate);
   checkpoint.level.hitMultiCrate(checkpoint.crate);
   assert.equal(checkpoint.crate.hitsRemaining, 1);
@@ -357,7 +357,7 @@ try {
   assert.equal(checkpoint.crate.art.root.visible, true, "standard mode lost the wood crate");
   assert.equal(checkpoint.crate.mesh.material.visible, false, "solid proxy cube covers the wood model");
 
-  console.log("Validated life/multi-hit crates, triple-mask SPECIAL, fruit HUD events, rewards (a Nitro or TNT blast counts a box and pays nothing), contacts, checkpoints, and capture.");
+  console.log("Validated life/multi-hit crates, timed invincibility, fruit HUD events, rewards (a Nitro or TNT blast counts a box and pays nothing), contacts, checkpoints, and capture.");
 } finally {
   // Async fallback asset loaders report their expected failures just after
   // construction. Keep the filter installed until those microtasks/timers

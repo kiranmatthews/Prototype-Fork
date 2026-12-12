@@ -88,7 +88,7 @@ function extract(level,data,entry) {
     objects.push({id:serial('R',i),kind:'rail',name:source.component?.nm|| (rail.coping?'Surface edge rail':'Grind rail'),...source,points,bounds:pointsBox(points),coping:rail.coping,conditional:!rail.grindable});
   });
   level.crates.forEach((c,i)=>{
-    const kind=c.nitro?'nitro':c.tnt?'tnt':c.bang?'switch':c.nitroBang?'nitro clear':c.metal?'metal':c.bouncy?'bounce':c.metalBounce?'metal bounce':c.mask?'mask':c.life?'life':c.multiHit?'multihit':c.mystery?'mystery':'wood';
+    const kind=c.nitro?'nitro':c.tnt?'tnt':c.bang?'switch':c.nitroBang?'nitro clear':c.metal?'metal':c.bouncy?'bounce':c.metalBounce?'metal bounce':c.life?'life':c.multiHit?'multihit':'wood';
     addBox(c.box,serial('K',i),'crate',`${kind} crate`,{...sourceFor(c.mesh),crateKind:kind,conditional:!!c.pending});
   });
   level.checkpoints.forEach((c,i)=>addPoint(c.spawnPos,serial('CP',i),'checkpoint',`Checkpoint ${i+1}`,sourceFor(c.mesh)));

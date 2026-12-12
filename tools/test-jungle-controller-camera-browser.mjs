@@ -43,7 +43,7 @@ try{
   // A supported camera first, then a staged missed landing in the real first pit.
   await page.evaluate(()=>{
    const g=window.__game,p=g.player,l=g.getLevel();window.__pad.axes.fill(0);
-   p.respawn(l,true,true,{position:p.pos.clone().set(1.6,2,-32)});p.endlessDeaths=true;p.masks=0;p.invulnTimer=0;
+   p.respawn(l,true,true,{position:p.pos.clone().set(1.6,2,-32)});p.endlessDeaths=true;p.invulnTimer=0;
    window.__fall={samples:[],active:false,initialSnap:p.renderSnapVersion,respawned:false};
    const native=p.restoreRenderPose.bind(p);
    p.restoreRenderPose=()=>{

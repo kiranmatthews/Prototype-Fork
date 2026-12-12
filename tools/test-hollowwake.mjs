@@ -4,9 +4,8 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const mode=process.argv[2]??'left',report={mode};
 try{await withBlockworksRuntime(async r=>{
  const m=r.sourceModule,s=()=>m.hollowProgress(r.p.pos);
- report.enemyDefeats=[];report.maskHits=0;
+ report.enemyDefeats=[];
  const killEnemy=r.l.killEnemy;r.l.killEnemy=function(e,fling,stroke){const alive=e.alive,result=killEnemy.call(this,e,fling,stroke);if(alive&&!e.alive)report.enemyDefeats.push({name:m.HOLLOWWAKE_ENCOUNTERS[r.l.enemies.indexOf(e)]?.name,kind:e.kind,by:fling||stroke?'player':'boulder',at:s()});return result;};
- const spendMask=r.p.spendMask;r.p.spendMask=function(){const spent=spendMask.call(this);if(spent){report.maskHits++;report.maskHitAt=s();report.maskHitStack=new Error().stack;throw Error('Pilot took a mask hit at '+s());}return spent;};
  const smack=r.p.wallSmack;report.solidHits=[];r.p.wallSmack=function(x,z,speed,box){report.solidHits.push({at:s(),speed,box:box?[box.min.toArray(),box.max.toArray()]:null,crate:r.l.crates.findIndex(c=>c.box===box),wall:r.l.walls.indexOf(box)});return smack.call(this,x,z,speed,box);};
  const bail=r.p.bail;report.bails=[];r.p.bail=function(...args){report.bails.push({args,at:s(),frame:r.frame,position:this.pos.toArray(),vel:[this.speed,this.vVel],vertAir:this.vertAir,spin:this.grabSpinAngle,grab:this.grabPhase,flip:this.flipT,pipeEnd:this.pipeEndFly,stack:new Error().stack.split('\n').slice(1,5),ground:this.groundHit?.mesh?.name});return bail.apply(this,args);};
  const {normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
@@ -56,7 +55,7 @@ try{await withBlockworksRuntime(async r=>{
   return follow(u,{jumpHeld:true,spinHeld:encounter?(attack&&!r.p.spinning&&r.p.spinCd<=0):r.frame%30<8});
  };
  r.until(()=>r.p.state==='finished',driver,{maxFrames:18000,label:'complete '+mode+' cave route'});
- assert.equal(r.p.totalDeaths,0);assert.equal(report.maskHits,0);assert.equal(r.l.checkpoints.filter(c=>c.active).length,5);
+ assert.equal(r.p.totalDeaths,0);assert.equal(r.l.checkpoints.filter(c=>c.active).length,5);
  assert.ok(report.enemyDefeats.some(e=>e.by==='player'),'runner defeated live cave wildlife');assert.ok(report.enemyDefeats.some(e=>e.by==='boulder'),'pursuing boulder cleared bypassed wildlife');
  report.pass=true;report.final=r.snapshot();report.seconds=r.frame*r.dt;report.jumps=jumped.size;report.forks=r.l.boulder.course.forks.map(f=>f.choice);
  // Replay the real movement trace through the production camera, including

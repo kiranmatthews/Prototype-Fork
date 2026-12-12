@@ -17,7 +17,6 @@ await withBlockworksRuntime(async r=>{
  const kinds=m.RUMBLEWATER_DIFFICULTY.map(a=>new Set(a.beats.map(b=>b.kind)));
  assert.ok(kinds[1].has('transfer')&&kinds[1].has('crumble')&&kinds[1].has('swing'),'second act introduces new traversal and timing');
  assert.ok(kinds[2].has('double-jump')&&kinds[2].has('rolling')&&kinds[2].size>=10,'final act adds skills and combines the earlier ones');
- assert.equal(data.components.filter(c=>c.t==='crate'&&c.kind==='mask').length,2,'later acts do not provide an automatic third-mask invulnerability chain');
  const cams=data.components.filter(c=>c.t==='camnode');
  assert.ok(m.rumbleProgress(cams[0].p)>m.RUMBLEWATER_END&&m.rumbleProgress(cams.at(-1).p)<0,'camera covers every act and the landing');
  for(let i=1;i<cams.length;i++)assert.ok(m.rumbleProgress(cams[i].p)<m.rumbleProgress(cams[i-1].p),'ordered reverse camera spine');

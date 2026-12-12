@@ -18,7 +18,7 @@ try{
  assert.equal(normalized.components.filter(c=>c.cameraCutaway).length,data.components.filter(c=>c.cameraCutaway).length,'cutaway flags survive editor normalization');
  const invalid=structuredClone(data);invalid.components[0].cameraCutaway='yes';assert.equal(normalizeCustomLevelData(invalid),null,'cutaway flags must be booleans');
  assert.equal(sections.length,15);assert.ok(sections.every(s=>s.count>0));
- const kinds=new Set(boxes.map(c=>c.kind));for(const kind of ['wood','metalbounce','mystery','life','mask','nitro','bang','nitrobang'])assert.ok(kinds.has(kind),kind);
+ const kinds=new Set(boxes.map(c=>c.kind));for(const kind of ['wood','metalbounce','life','nitro','bang','nitrobang'])assert.ok(kinds.has(kind),kind);
  assert.equal(boxes.filter(c=>c.kind==='bang').length,2,'two distinct optional switch puzzles');
  const clear=boxes.filter(c=>c.kind==='nitrobang');assert.equal(clear.length,1);assert.ok(Math.abs(clear[0].p[0]-152)>=3,'finish route stays clear');
  level=new Level(new THREE.Scene(),{id:'test',name:data.name,data});await level.prepareJungleAssets();level.root.updateMatrixWorld(true);

@@ -10,7 +10,7 @@ export function arrangeWaterparkCrates(data:CustomLevelData):void {
  data.components=data.components.filter(c=>c.t!=='crate');
  const jobs=['admission choice','arcade detour','survivor count'];
  for(const [i,[x,y,z,count]]of WATERPARK_CARGO.entries())for(let tier=0;tier<count;tier++)
-  data.components.push({t:'crate',p:[x,y+tier*1.152,z],kind:tier?'mystery':'wood',grp:9400+Math.floor(i/3),
+  data.components.push({t:'crate',p:[x,y+tier*1.152,z],kind:'wood',grp:9400+Math.floor(i/3),
    nm:`DEADWATER / ${jobs[Math.floor(i/3)]} / ${i+1}${tier?` · upper ${tier}`:''}`});
  data.groups=[...(data.groups??[]),...jobs.map((nm,i)=>({id:9400+i,nm:'Deadwater cargo · '+nm}))];
  data.crateLayoutRevision=1;
@@ -21,10 +21,10 @@ export function arrangeValveHouseCrates(data:CustomLevelData):void {
  const C=data.components;
  C.find(c=>c.nm==='Room 1 fuse: wooden takeoff cap')!.p[1]=1.152;
  const stack=(base:CustomComponent,count:number)=>{
-  for(let i=1;i<count;i++)C.push({...base,p:[base.p[0],base.p[1]+i*1.152,base.p[2]],kind:'mystery',nm:`${base.nm} · upper ${i}`});
+  for(let i=1;i<count;i++)C.push({...base,p:[base.p[0],base.p[1]+i*1.152,base.p[2]],kind:'wood',nm:`${base.nm} · upper ${i}`});
  };
  for(const [name,count]of [['Room 1 fuse: refuge reward',3],['Room 2 bridge: receiver reward',3],
-  ['Room 2 bridge: receiver mystery',4],['Room 3 return: upper life',3],['Room 3 return: upper mystery',3]] as const){
+  ['Room 2 bridge: receiver parcel',4],['Room 3 return: upper life',3],['Room 3 return: upper parcel',3]] as const){
   const base=C.find(c=>c.nm===name)!;
   if(name.startsWith('Room 3'))base.p[1]=8.4;
   stack(base,count);

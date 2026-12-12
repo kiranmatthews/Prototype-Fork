@@ -125,7 +125,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         return run();
       },
 
-      // the mask is spun; the TNT is jumped ONTO over the boxes beside it, and left; the lone nitro is
+      // the crate is spun; the TNT is jumped ONTO over the boxes beside it, and left; the lone nitro is
       // jumped; the green ! is spun, and only then is the way under the roof open
       explosives: s => {
         const tnt = crateNear(s.marks.tnt, c => c.tnt), M = s.marks;

@@ -65,7 +65,7 @@ export function* runPrimer(r) {
   yield* c.stepFor(45);
   for(const x of [144,145,146])c.check(!at(x,1.2).alive,`Nitro ${x} remains`);
   yield* c.hop([140.2,1.2,0],'hop over the spent solid green switch');
-  if(at(149,1.2).alive)yield* c.hit(at(149,1.2),'final mystery reward');
+  if(at(149,1.2).alive)yield* c.hit(at(149,1.2),'final parcel reward');
   yield* harvest(148,152,'final sanctuary harvest');
   yield* c.clearAll('Primer active-stage crate route');
   const completion=yield* c.finish('cross the real Primer finish gate',{limit:200});

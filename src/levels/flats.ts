@@ -575,7 +575,7 @@ export const FLATS_LEVEL:CustomLevelData={
         90,
         -100
       ],
-      "kind": "mask"
+      "kind": "wood"
     },
     {
       "t": "crate",

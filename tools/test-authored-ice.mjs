@@ -8,7 +8,7 @@ const harness = await readFile(new URL('./test-crouch-jump-slam.mjs', import.met
 runInThisContext('const noop=()=>{};' + harness.slice(harness.indexOf('function installHeadlessDom()'), harness.indexOf('\nconst held')) + '\ninstallHeadlessDom();');
 const server = await createServer({ logLevel: 'silent', server: { middlewareMode: true } });
 const warn = console.warn, error = console.error;
-const assetLog = value => /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value ?? ''));
+const assetLog = value => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
 console.warn = (...args) => { if (!assetLog(args[0])) warn(...args); };
 console.error = (...args) => { if (!assetLog(args[0])) error(...args); };
 const levels = [];

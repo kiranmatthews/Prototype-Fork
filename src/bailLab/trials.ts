@@ -66,7 +66,7 @@ interface TrialControls {
   balanceCritT: number;
   invulnTimer: number;
   enterManual(direction: number): void;
-  bail(masked: boolean, speed: number, cause: 'contact', impact: number, spin?: Vector3): void;
+  bail(speed: number, cause: 'contact', impact: number, spin?: Vector3): void;
   enterGrind(rail: Rail, sample: RailSample, level: Level): void;
 }
 const forward = new Vector3(0, 0, -1);
@@ -110,7 +110,6 @@ export class BailTrial {
     p.resetPosition(level, start, name === 'boardwalk' ? boardwalkHeading : forward, name === 'drop');
     if (name === 'boardwalk') p.speed = 17;
     p.endlessDeaths = true;
-    p.masks = 0;
     this.controls.invulnTimer = 0;
   }
   // Local to a synchronous trial tick. The classic solver uses Math.random
@@ -166,7 +165,7 @@ export class BailTrial {
       p.speed = 3.984;
       if (this.frame === 26) {
         p.vVel = 5.903;
-        c.bail(false, p.speed, 'contact', Math.hypot(p.speed, p.vVel), airborneSpin);
+        c.bail(p.speed, 'contact', Math.hypot(p.speed, p.vVel), airborneSpin);
       } else {
         const previous = [input.jumpPressed, input.jumpHeld, input.jumpReleased, input.spinPressed];
         input.jumpPressed = this.frame === 4;
@@ -184,11 +183,11 @@ export class BailTrial {
     }
     if (name === 'stairs' && this.frame <= 14) {
       p.speed = 6;
-      if (this.frame === 14) c.bail(false, p.speed, 'contact', p.speed);
+      if (this.frame === 14) c.bail(p.speed, 'contact', p.speed);
     }
     if (name === 'rolling' && this.frame <= 30) {
       p.speed = 5.811;
-      if (this.frame === 30) c.bail(false, p.speed, 'contact', p.speed, rollingSpin);
+      if (this.frame === 30) c.bail(p.speed, 'contact', p.speed, rollingSpin);
     }
     if (this.frame === 2 && name === 'grind') {
       const rail = this.level.rails[0];

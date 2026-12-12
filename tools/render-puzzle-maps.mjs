@@ -7,8 +7,8 @@ await server.close();
 const out=new URL('../docs/puzzle-maps/',import.meta.url);await mkdir(out,{recursive:true});
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const colors={wood:'#ce9a5d',bouncy:'#eeae54',metalbounce:'#bdcbd5',metal:'#8a9bab',multihit:'#81bbe1',
-  life:'#dd93bc',mask:'#9ecc91',mystery:'#d9b286',tnt:'#e76855',nitro:'#99d24e',bang:'#e5c56d',nitrobang:'#99d24e'};
-const labels={wood:'W',bouncy:'↑',metalbounce:'↑M',metal:'M',multihit:'5',life:'L',mask:'A',mystery:'?',tnt:'T',nitro:'N',bang:'!',nitrobang:'!N'};
+  life:'#dd93bc',tnt:'#e76855',nitro:'#99d24e',bang:'#e5c56d',nitrobang:'#99d24e'};
+const labels={wood:'W',bouncy:'↑',metalbounce:'↑M',metal:'M',multihit:'5',life:'L',tnt:'T',nitro:'N',bang:'!',nitrobang:'!N'};
 for(const entry of PUZZLE_LEVELS){
  const data=entry.data;
  const views=[['overview',-8,data.components.find(c=>c.t==='gate').p[0]+5],

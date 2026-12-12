@@ -62,8 +62,7 @@ const slate = (x0: number, x1: number, z0: number, z1: number, bottom: number, t
 const backing = (x0: number, x1: number, z0: number, z1: number, bottom: number, top: number, nm: string): CustomComponent =>
   block(x0, x1, z0, z1, top, top - bottom, nm, { tex: 'solid', color: '#3d4259', edgeGrinding: false, grp: G.rock });
 /** A touch-kill sheet at height `y` (the engine's box reaches 0.25 m above and 1.75 m below it), and an unseen deadly
- * floor just under that box. A mask spends itself on the sheet and its wearer falls on through: the floor is what
- * makes a pit a pit for them too, so nobody is left standing at the bottom of one or falls on out of the world. */
+ * floor to catch riders who pass through the sheet during recovery grace. */
 const kill = (x0: number, x1: number, z0: number, z1: number, y: number, nm: string): CustomComponent => {
   const f = r3(y - 1.95);
   add({ t: 'mesh', p: [0, 0, 0], vertices: [r3(x0), f, r3(z0), r3(x1), f, r3(z0), r3(x1), f, r3(z1), r3(x0), f, r3(z1)], indices: [0, 3, 2, 0, 2, 1], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
@@ -176,38 +175,38 @@ for (const q of CREVASSES) {
 for (const side of [-1, 1]) fence(side * (HALF - .1) - .2, side * (HALF - .1) + .2, -191, -12, -2, 30, 'Gully lip fence');
 
 // Kindling Steps · content. Jobs are named per cluster (bible, law 3).
-stack(-4, 0, -8, ['wood', 'mystery'], 'Yard stack (teach: top first or the fruit crate drops)'); crate(-4.96, 0, -8, 'wood', 'Yard stack: the step beside it');
+stack(-4, 0, -8, ['wood', 'wood'], 'Yard stack (teach: top first or the fruit crate drops)'); crate(-4.96, 0, -8, 'wood', 'Yard stack: the step beside it');
 fruitLine([0, 0, -10], [0, 1.6, -20], 5); fruitLine([0, 1.6, -22], [0, 1.6, -26], 3);
 foe('grunt', 0, 1.6, -29, 3.6, 2.5, 'Snow crab, alone on a wide shelf (debut)');
 rowOf(3.5, 1.6, -34, ['wood', 'wood'], 'Pair past the crab (reward)');
 fruitLine([0, 1.6, -35.6], [0, 2.5, -38.8], 3, .9);
 fruitLine([0, 2.5, -41], [0, 2.5, -47], 4);
-rowOf(-.96, 2.5, -50, ['wood', 'mystery', 'wood'], 'Row at the far end of the mill pond (teach: spin while you slide)');
+rowOf(-.96, 2.5, -50, ['wood', 'wood', 'wood'], 'Row at the far end of the mill pond (teach: spin while you slide)');
 fruitLine([0, 2.5, -56], [0, 2.5, -60], 3);
 add({ t: 'stone', p: [0, 2.5, -62.5], axis: 'x', range: 4.5, speed: 4.5, radius: 1.1, tex: 'ice', color: BOULDER, grp: G.hazards, nm: 'Boulder in its trough across the gully (debut: stand and watch, cross behind it)' });
 tracks.push({ x: 0, y: 2.5, z: -62.5, alongX: true, reach: 4.5 + 1.1 + .3, half: 1.3 });
 fruitLine([0, 2.5, -65.5], [3, 2.5, -70], 3); fruitLine([3, 2.5, -71.4], [3, 2.5, -73.6], 2);
-crate(-3, 2.5 + 1.4, -72.5, 'mystery', 'Over the open half of the crevasse, above a spin from either bank (reward for the risk: jump the gap through it)');
+crate(-3, 2.5 + 1.4, -72.5, 'wood', 'Over the open half of the crevasse, above a spin from either bank (reward for the risk: jump the gap through it)');
 rowOf(-4.36, 2.5, -79, ['wood', 'bouncy', 'wood'], 'Arrow crate between two boxes on the runway (teach the tool; break its neighbours first and it is still there)');
 // The pair hangs side by side 8.3 m over the runway: past a floor double jump and past a plain bounce off the arrow
 // (7.6 m and 7.9 m to the top of the hair), well inside the bounce with a double jump at its top (9.5 m). That move,
 // with a grab, is what the adit asks later. Side by side, not stacked: an upper box would sit at the very limit of it.
-rowOf(-3.88, 2.5 + 8.3, -79, ['wood', 'mystery'], 'The pair only the arrow reaches (teach: double jump at the top of the bounce)');
+rowOf(-3.88, 2.5 + 8.3, -79, ['wood', 'wood'], 'The pair only the arrow reaches (teach: double jump at the top of the bounce)');
 for (const dy of [3, 4.6, 6.2]) fruit(-3.4, 2.5 + dy, -79);
 fruitLine([0, 2.5, -84.6], [0, 2.5, -88.6], 5, 1.8);
-stack(3.8, 2.5, -95, ['wood', 'wood', 'mystery'], 'Stack on the first landing (marks the landing; the double jump reaches its top)');
+stack(3.8, 2.5, -95, ['wood', 'wood', 'wood'], 'Stack on the first landing (marks the landing; the double jump reaches its top)');
 fruitLine([0, 2.5, -99.6], [0, 5, -105], 4); fruitLine([0, 5, -107], [0, 5, -113], 4); fruitLine([0, 5, -115.6], [0, 5, -119.4], 5, 1.7);
 rowOf(3.6, 5, -127, ['tnt', 'wood'], 'TNT with one box beside it on the powder landing (debut: the whole west half is the refuge)');
 fruitLine([0, 5, -131.6], [0, 7, -137], 4);
 foe('spiker', 0, 7, -141.5, 3, 2.5, 'Bristleback, alone on a wide shelf (debut: do not stomp; seven clear metres between its beat and the pillar field)');
-stack(-4.2, 7, -148.6, ['wood', 'mask'], 'Mask on a box before the pillar field');
+stack(-4.2, 7, -148.6, ['wood', 'wood'], 'Stack before the pillar field');
 fruitLine([0, 7, -150.6], [0, 7.5, -154.4], 4, 1.4); fruitLine([0, 7.5, -157], [0, 8, -160.8], 4, 1.4); fruitLine([0, 8, -163.5], [0, 8.5, -167.4], 4, 1.4);
 foe('grunt', 0, 8.5, -169.2, 1.5, 1.6, 'Snow crab on the third pillar (occupied landing: spin as you land)');
 for (const dy of [0, CR]) rowOf(-3.9, 9.4 + dy, -178, ['wood', 'wood'], dy ? 'Lookout block, upper tier' : 'Lookout block (reward after the pillar field)');
 rowOf(4.3, 9.4, -176.2, ['nitro', 'nitro'], 'Nitro by the east wall of the lookout shelf (debut, on foot and at rest: look, do not touch)', true);
 fruitLine([0, 9.4, -184.4], [0, CREST_Y, -189], 3);
 crate(-.96, CREST_Y, -CREST_S, 'wood', 'Flanking the crest checkpoint, west'); crate(.96, CREST_Y, -CREST_S, 'wood', 'Flanking the crest checkpoint, east');
-stack(3.4, CREST_Y, -191.6, ['wood', 'mystery'], 'Behind the crest checkpoint, toward the camera (count trap at an attractor)');
+stack(3.4, CREST_Y, -191.6, ['wood', 'wood'], 'Behind the crest checkpoint, toward the camera (count trap at an attractor)');
 
 // ───────────────────────────── The two runs ─────────────────────────────
 const RUN1 = new Path('First Tracks', 0, -206, 0,
@@ -373,42 +372,40 @@ runStack(RUN1, 96, 3, ['wood', 'wood', 'wood'], 'Tall stack on the inside of the
 runFruit(RUN1, 103, 118, 3, -2.6, 3);
 runStack(RUN1, 124, -2.6, ['wood', 'wood'], 'Slalom, left');
 runFruit(RUN1, 130, 146, -2.6, 2.6, 4);
-runStack(RUN1, 152, 2.6, ['wood', 'mystery'], 'Slalom, right (it leaves the rider on the far side from the Nitro)');
+runStack(RUN1, 152, 2.6, ['wood', 'wood'], 'Slalom, right (it leaves the rider on the far side from the Nitro)');
 runNitro(RUN1, 168, -1, 'Nitro on the left edge of the straight (debut on a board: beside the line, in view for the whole straight)');
 runFruit(RUN1, 160, 178, 2.6, 0, 4); runFruit(RUN1, 184, 198, -.6, -2.8, 3);
 runStack(RUN1, 204, -2.8, ['wood', 'wood', 'wood'], 'Tall stack at the apex of the second bend');
 runFruit(RUN1, 211, 232, -2.8, 0, 4); runFruit(RUN1, 240, 258, 0, 0, 4); runFruit(RUN1, 280, 292, 0, 0, 3);
 runFruit(RUN1, 310, 318, 0, 1.2, 3);
-runStack(RUN1, 322, 1.2, ['wood', 'wood', 'mystery'], 'Tall stack past the boulders (the group the checkpoint closes)');
+runStack(RUN1, 322, 1.2, ['wood', 'wood', 'wood'], 'Tall stack past the boulders (the group the checkpoint closes)');
 runFruit(RUN1, 346, 372, 1.2, 2.6, 5);
 // The half crevasse: ride on down the right, ollie it, or grind the log across it. The plain fruit keeps to the sound
 // half; only the bowed line over the gap offers the jump.
 runFruit(RUN1, 384, 414, 2.6, 2.6, 5); runFruit(RUN1, 402.5, 411.5, -1.5, -1.5, 5, 1.3);
 runRail(RUN1, 396, 420, -3.7, .55, 'Log rail over the half crevasse (the other way across)');
 runFruit(RUN1, 398, 418, -3.7, -3.7, 5);
-runStack(RUN1, 433, -2.6, ['wood', 'wood', 'mystery'], 'Tall stack where the jump and the grind meet again (either way across pays; the fruit differs)');
+runStack(RUN1, 433, -2.6, ['wood', 'wood', 'wood'], 'Tall stack where the jump and the grind meet again (either way across pays; the fruit differs)');
 runFruit(RUN1, 440, 456, -1, 2.6, 4);
 runStack(RUN1, 462, 2.6, ['wood', 'wood', 'wood'], 'Tall stack on the inside of the last bend');
 // The run-out is nearly level: a board that only coasts from the last checkpoint is down to 12 m/s here, under the speed
 // that smashes a box. So this fruit passes beside the run-out stack, not into it: the boxes are for a rider who pushes.
 runFruit(RUN1, 469, 489, 2.6, -1, 4);
-runStack(RUN1, 496, -2.8, ['wood', 'wood'], 'Run-out stack, left'); runStack(RUN1, 520, 2.8, ['wood', 'mystery'], 'Run-out stack, right (a second of travel after the left, and before anyone brakes for the shore)');
+runStack(RUN1, 496, -2.8, ['wood', 'wood'], 'Run-out stack, left'); runStack(RUN1, 520, 2.8, ['wood', 'wood'], 'Run-out stack, right (a second of travel after the left, and before anyone brakes for the shore)');
 runFruit(RUN1, 538, 554, 0, 0, 3);
 
 // Powderkeg Run: everything the mountain has taught, at speed.
 runFruit(RUN2, 6, 30, 0, 0, 5);
-// The mask for the last run stands on the summit, on foot (see the summit's dressing). It used to be a block to ram on
-// the level ridge, forty metres in, where a board that only coasted tripped on it with the fruit leading straight at it.
 runRail(RUN2, 52, 84, 3.2, .6, 'Ridge fence rail');
 runFruit(RUN2, 54, 82, 3.2, 3.2, 6);
 foe('floater', on(RUN2, 68, 3.2)[0], on(RUN2, 68, 3.2)[1], on(RUN2, 68, 3.2)[2], 8, 3, 'Watcher over the ridge rail (spin from the grind)');
 runFruit(RUN2, 92, 104, 3.2, 3.2, 3);
-runStack(RUN2, 110, 3.2, ['wood', 'wood', 'mystery'], 'Tall stack beyond the ridge rail, where the face has given the board its speed');
+runStack(RUN2, 110, 3.2, ['wood', 'wood', 'wood'], 'Tall stack beyond the ridge rail, where the face has given the board its speed');
 runFruit(RUN2, 117, 136, 3.2, -2.4, 4);
 runStack(RUN2, 142, -2.4, ['wood', 'wood', 'wood'], 'Tall stack on the inside of the long bend');
 runFruit(RUN2, 150, 176, -2.4, 0, 4);
 runFruit(RUN2, 212, 236, 0, 0, 4); runFruit(RUN2, 242.5, 254.5, 0, 0, 6, 1.5);
-runStack(RUN2, 270, 0, ['wood', 'wood', 'mystery'], 'Tall stack dead ahead of the landing (the group the checkpoint closes)');
+runStack(RUN2, 270, 0, ['wood', 'wood', 'wood'], 'Tall stack dead ahead of the landing (the group the checkpoint closes)');
 runNitro(RUN2, 312, 1, 'Nitro on the inside of the first chicane bend');
 runFruit(RUN2, 296, 326, -1, -2.6, 5); runFruit(RUN2, 332, 362, 2.6, 0, 5);
 runNitro(RUN2, 346, -1, 'Nitro on the inside of the second chicane bend');
@@ -416,7 +413,7 @@ runStack(RUN2, 372, 0, ['wood', 'wood', 'wood'], 'Tall stack out of the chicane 
 runFruit(RUN2, 418, 442, 0, -3.6, 4);
 { // One-way grind bridge: a crate row at deck height across the second crevasse. Ridden, it is consumed behind the rider.
   const lip = on(RUN2, 452, -3.6), far = on(RUN2, 461, -3.6), n = 8, z0 = (lip[2] + far[2]) / 2 + (n - 1) / 2 * CR;
-  rowOf(lip[0], lip[1] - .3 - 1.152, z0, ['wood', 'wood', 'wood', 'mystery', 'wood', 'wood', 'wood', 'wood'], 'Crate bridge over the crevasse', true);
+  rowOf(lip[0], lip[1] - .3 - 1.152, z0, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Crate bridge over the crevasse', true);
 }
 runFruit(RUN2, 450.5, 462.5, 2, 2, 6, 1.5);
 // Third rung of the Nitro ladder: both edges at once, a stride apart, and the lane is the middle.
@@ -424,8 +421,8 @@ runNitro(RUN2, 494, -1, 'Nitro gate in the last chicane, left'); runNitro(RUN2, 
 runFruit(RUN2, 472, 488, 0, 0, 3); runFruit(RUN2, 508, 526, 0, 0, 4);
 runStack(RUN2, 534, 0, ['wood', 'wood', 'wood'], 'Tall stack before the last checkpoint (the group the checkpoint closes)');
 runFruit(RUN2, 594.5, 607.5, 0, 0, 7, 1.6);
-runStack(RUN2, 617, 0, ['wood', 'wood', 'mystery'], 'Tall stack dead ahead of the landing past the long gap');
-stack(FINISH[0] - 4.6, FINISH[1], FINISH[2] + 8, ['wood', 'mystery'], 'Works yard stack'); crate(FINISH[0] - 3.64, FINISH[1], FINISH[2] + 8, 'wood', 'Works yard stack: the step beside it');
+runStack(RUN2, 617, 0, ['wood', 'wood', 'wood'], 'Tall stack dead ahead of the landing past the long gap');
+stack(FINISH[0] - 4.6, FINISH[1], FINISH[2] + 8, ['wood', 'wood'], 'Works yard stack'); crate(FINISH[0] - 3.64, FINISH[1], FINISH[2] + 8, 'wood', 'Works yard stack: the step beside it');
 
 // ───────────────────────────── The tarn and the hoist ─────────────────────────────
 add({ t: 'platform', p: [0, TARN_Y - .13, -582], s: [34, .3, 22], pts: [[-17, -11, 9], [17, -11, 9], [17, 11, 9], [-17, 11, 9]], tex: 'ice', color: ICE, slip: true, edgeGrinding: false, grp: G.ground, nm: 'Tarn ice' });
@@ -558,12 +555,12 @@ add({ t: 'zone', p: [87, B0_Y, ROW_B + 1], s: [6, 1, 6], dir: 'S', grp: G.camera
 // The Headwall · content.
 const SWITCH = 12;
 groups.push({ id: SWITCH, nm: 'Switch bridge over the long gap: outlines until the ! fires' });
-rowOf(8, 6, ROW_A, ['wood', 'wood'], 'Pair on the hoist landing (open the row)'); crate(8.96, 6 + CR, ROW_A, 'mystery', 'On the hoist landing pair');
+rowOf(8, 6, ROW_A, ['wood', 'wood'], 'Pair on the hoist landing (open the row)'); crate(8.96, 6 + CR, ROW_A, 'wood', 'On the hoist landing pair');
 stamper(17, 6, ROW_A, 0, 'Ice stamper over solid ledge (debut: eleven metres of floor to watch a full cycle from)');
 fruitLine([25.6, 6, ROW_A], [29, 7, ROW_A], 3, 1.2);
 foe('spiker', 35.2, 7, ROW_A, 1.8, 2, 'Bristleback patrolling the take-off (the landing end of its ledge stays clear)');
 fruitLine([37.6, 7, ROW_A], [41.4, 8, ROW_A], 3, 1.3);
-crate(42.75, 8 + 2.3, ROW_A, 'mystery', 'Over the lone pillar (marks the landing; a jump collects it)');
+crate(42.75, 8 + 2.3, ROW_A, 'wood', 'Over the lone pillar (marks the landing; a jump collects it)');
 fruitLine([44.2, 8, ROW_A], [48.1, 9, ROW_A], 3, 1.3);
 stamper(53, 9, ROW_A, 0, 'Stamper pair, first');
 crate(57, 9, ROW_A, 'wood', 'In the pocket between the stampers (one crate per safe window)');
@@ -571,7 +568,7 @@ stamper(61, 9, ROW_A, 3.2 - 8 / 9, 'Stamper pair, second: open 0.9 s after the f
 rowOf(71.54, 9, ROW_A - 1.4, ['wood', 'tnt', 'wood'], 'TNT between two boxes on the rest ledge (test: the plank behind and the take-off ahead both lie outside the blast)');
 fruitLine([78.6, 9, ROW_A], [82.4, 10.2, ROW_A], 3, 1.6);
 stamper(84.5, 10.2, ROW_A, 0, 'Stamper on the far bank: jump as it rises');
-stack(100.2, 14.6, ROW_A, ['wood', 'mystery'], 'At the dead end of the second buttress tier (reward for going the wrong way first)');
+stack(100.2, 14.6, ROW_A, ['wood', 'wood'], 'At the dead end of the second buttress tier (reward for going the wrong way first)');
 // The turn: the route leaves the east landing into the screen and then west, and the camera turns with it from the
 // side view to a view along the upper row. Fruit draws it, from the checkpoint round the corner.
 fruitLine([88.6, B0_Y, ROW_A - .6], [88.6, B0_Y, ROW_A - 2.6], 2); fruitLine([87.4, B0_Y, ROW_A - 5.6], [85.6, B0_Y, ROW_B + 1], 2); fruitLine([83.6, B0_Y, ROW_B + .4], [81, B0_Y, ROW_B], 2);
@@ -580,12 +577,11 @@ rowOf(67.9, B0_Y, ROW_B - 1.4, ['wood', 'wood'], 'On the ice by the far lip, aga
 // A full running jump off the ice comes down at x 62.2; the bristleback keeps to the last metre and a half of the pillar,
 // 2.6 m further on, so even that landing has room to stop or spin in. (It used to land a hand's width from its spines.)
 foe('spiker', 58.3, 19.8, ROW_B, .15, 1.2, 'Bristleback at the far end of the landing pillar: any jump off the ice lands clear of it');
-// The mask waits on the far side of the crate bridge: a third mask smashes every box it touches, the bridge included.
-stack(23.8, 22.6, ROW_B - 1.4, ['wood', 'mask'], 'Mask on a box at the end of the bridge, before the twin stampers');
+stack(23.8, 22.6, ROW_B - 1.4, ['wood', 'wood'], 'Stack at the end of the bridge, before the twin stampers');
 rowOf(34.55, 21.8, ROW_B - 1.4, ['nitro', 'life', 'nitro'], 'Life framed by Nitro against the wall, six metres past the landing: only from above');
 crate(30.2, 21.8, ROW_B - 1.4, 'bang', 'Switch by the lip, against the wall, three clear metres from the Nitro: it builds the crate bridge', { grp: SWITCH });
 // (Its lids lie a finger under the ledge they leave: flush, stepping onto the first box hung on a rounding error.)
-rowOf(27.1 - 1.5 * CR, 21.8 - 1.152 - .02, ROW_B, ['wood', 'mystery', 'wood', 'wood'], 'Switch bridge', false, { grp: SWITCH, outline: true });
+rowOf(27.1 - 1.5 * CR, 21.8 - 1.152 - .02, ROW_B, ['wood', 'wood', 'wood', 'wood'], 'Switch bridge', false, { grp: SWITCH, outline: true });
 stamper(19.5, 22.6, ROW_B, 0, 'Twin stampers, first');
 foe('grunt', 16.5, 22.6, ROW_B, .7, 1.4, 'Snow crab in the pocket between the twin stampers (arrive spinning)');
 stamper(13.5, 22.6, ROW_B, 1.6, 'Twin stampers, second: half a cycle off, so the pocket is a stop');
@@ -668,14 +664,14 @@ add({ t: 'camnode', p: [CAVE_X + ADIT_LEN / 2, 8, CAVE_Z - 2], s: [ADIT_LEN + 20
 // straight back out through it.)
 add({ t: 'returnportal', p: [CAVE_X + 1.8, -.3, CAVE_Z - 1.9], s: [3, 3.3, .9], yaw: 0, to: ADIT_BACK, exitYaw: 0, grp: G.course, nm: 'Back out to the east landing (for anyone who has seen enough)' });
 rowOf(CAVE_X + 6.6, 0, CAVE_Z - 1.4, ['wood', 'wood'], 'Pair on the adit landing, against the wall (open the route)');
-rowOf(CAVE_X + 17, .8, CAVE_Z - 1.4, ['wood', 'mystery'], 'Pair on the glazed drift, against the wall (bait: the slide carries a spin on toward the Nitro)');
+rowOf(CAVE_X + 17, .8, CAVE_Z - 1.4, ['wood', 'wood'], 'Pair on the glazed drift, against the wall (bait: the slide carries a spin on toward the Nitro)');
 crate(CAVE_X + 21.5, .8, CAVE_Z - 1.4, 'nitro', 'Nitro by the wall near the end of the ice (the lane along the lip stays clear, and so does the take-off)');
 stamper(CAVE_X + 41.3, 2.8, CAVE_Z, 0, 'Quick stamper, first: four metres of sound floor to read it from', { cycle: 2.6 });
 // Against the wall: in the lane it left less than a body's width to either stamper, and standing beside it was fatal.
-crate(CAVE_X + 44.3, 2.8, CAVE_Z - 1.4, 'mystery', 'In the pocket between the quick stampers, against the wall (the pocket itself stays three clear metres)');
+crate(CAVE_X + 44.3, 2.8, CAVE_Z - 1.4, 'wood', 'In the pocket between the quick stampers, against the wall (the pocket itself stays three clear metres)');
 stamper(CAVE_X + 47.3, 2.8, CAVE_Z, 1.3, 'Quick stamper, second: half a cycle off, with six metres of floor beyond it for the run-up', { cycle: 2.6 });
 foe('spiker', CAVE_X + 62.6, 3.6, CAVE_Z, .35, 1.4, 'Bristleback on the far two metres of the pillar past the wide gap (the near three are the landing: arrive spinning)');
-rowOf(CAVE_X + 67.6, 4.4, CAVE_Z - 1.4, ['wood', 'mystery'], 'Pair on the arrow floor, against the wall (rest before the climb)');
+rowOf(CAVE_X + 67.6, 4.4, CAVE_Z - 1.4, ['wood', 'wood'], 'Pair on the arrow floor, against the wall (rest before the climb)');
 crate(CAVE_X + 73.2, 4.4, CAVE_Z, 'metalbounce', 'Steel arrow to the gem shelf (it cannot be spent, and no box stands near enough to stand in for it)');
 stack(CAVE_X + 81, GEM_Y, CAVE_Z - 1.4, ['wood', 'wood', 'life'], 'Tower on the gem shelf: the life on top');
 add({ t: 'colouredgem', gemColour: 'blue', p: [CAVE_X + 78.6, GEM_Y, CAVE_Z], grp: G.course, nm: 'The blue gem' });
@@ -828,7 +824,7 @@ add({ t: 'camnode', p: [45, 14, ROW_A + .5], s: [132, 62, 12], cameraView: true,
 // The summit: the last hut and the start arch of Powderkeg Run.
 prop('treehouseporchhut', ground(-24.5, -622.5), 0, 'Summit hut'); lamp(-17.4, -619.2);
 add({ t: 'bonusplatform', p: [-21, SUMMIT_Y, -607.2], to: [-21, r3(SUMMIT_Y + .12), -610.8], grp: G.course, nm: 'Cold Storage: the bonus round and its safe return (on the summit, once the Headwall has taught everything in it)' });
-stack(-27.6, SUMMIT_Y, ROW_B + 4.4, ['wood', 'mask'], 'Summit pile, beside the way to the run: the mask for it'); rowOf(-26.64, SUMMIT_Y, ROW_B + 4.4, ['wood', 'wood'], 'Summit pile: the boxes beside the mask stack');
+stack(-27.6, SUMMIT_Y, ROW_B + 4.4, ['wood', 'wood'], 'Summit pile, beside the way to the run: upper crate'); rowOf(-26.64, SUMMIT_Y, ROW_B + 4.4, ['wood', 'wood'], 'Summit pile: the boxes beside the first stack');
 { const q = on(RUN2, 9, 0); prop('crowncrashoakarch', [q[0], q[1] - .1, q[2]], 90, 'Powderkeg Run start arch', { s: [15, 9.4, 3.5] }); }
 // The powder works: the yard at the bottom of the mountain.
 prop('trialsv2crabshack', ground(FINISH[0] + 12, FINISH[2] + 14), 270, 'Powder works store'); prop('treehouseporchhut', ground(FINISH[0] - 12.5, FINISH[2] + 16), 90, 'Powder works hut');

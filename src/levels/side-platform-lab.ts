@@ -134,7 +134,7 @@ floor(START.x0, START.x1, TOP, 'Start: arrival floor');
 // On one plane the default stopwatch would stand in the only lane, and a time
 // trial strips the checkpoints. It waits BEHIND the spawn.
 add({ t: 'clock', p: [-20.6, TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, behind the start' });
-pyramid(-9, TOP, 'mystery', 'Start: the first boxes');
+pyramid(-9, TOP, 'wood', 'Start: the first boxes');
 
 // =============================================================== GROUND ==
 // The things you stand on that are not a flat box.
@@ -145,7 +145,7 @@ pyramid(-9, TOP, 'mystery', 'Start: the first boxes');
   ramp(a + 8, a + 14, t, 1.5, 'Ramp rising east (yaw -90)');
   block(a + 14, a + 22, t, t + 1.5, 'Ramps: the block between them');
   ramp(a + 28, a + 22, t, 1.5, 'Ramp falling east (yaw 90)');
-  pyramid(a + 17, t + 1.5, 'mystery', 'Ramps: boxes on the block');
+  pyramid(a + 17, t + 1.5, 'wood', 'Ramps: boxes on the block');
   fruitRow(a + 9, a + 13, t + 1.9, 3);
   // ...and a ramp with something at stake: it ends on a brink, and what it gives is height over the gap
   ramp(a + 30, a + 36, t, 1.3, 'Kicker to the brink');
@@ -182,7 +182,7 @@ pyramid(-9, TOP, 'mystery', 'Start: the first boxes');
     // (its posts are piles: they stand in the pool under it, a hand's breadth under its surface, wherever the deck humps)
     terrainSupports: false, supportBaseY: r(t - PIT_DROP - 0.3), baySpacing: 5, spacing: 0.55, grp: GR.floor,
     nm: 'Timber road: 30 m of planks on a timber trestle, humped in the middle' });
-  pyramid(a + 19, t + 1.4, 'mystery', 'Timber road: boxes on the hump');
+  pyramid(a + 19, t + 1.4, 'wood', 'Timber road: boxes on the hump');
   floor(a + 38, a + 46, t, 'Timber road: way off');
   mark('from', a + 8); mark('to', a + 38);
   end(a + 46, t);
@@ -228,7 +228,7 @@ const GOO = { pace: 1.4, colour: '#ffffff' };
   goo(a + 8, a + 17, `Sticky floor: 9 m at ${GOO.pace} m/s`);
   floor(a + 17, a + 25, t, 'Sticky floor: firm ground');
   goo(a + 25, a + 31, 'Sticky floor: boxes in it');
-  pyramid(a + 27.4, t, 'mystery', 'Boxes standing in the goo');
+  pyramid(a + 27.4, t, 'wood', 'Boxes standing in the goo');
   floor(a + 31, a + 40, t, 'Sticky floor: way off');
   mark('from', a + 8); mark('to', a + 17); mark('second', a + 25); mark('secondEnd', a + 31);
   end(a + 40, t);
@@ -263,7 +263,7 @@ const GOO = { pace: 1.4, colour: '#ffffff' };
   crate(a + 9.5, t, 'multihit', 'Five-hit box: bounce on it five times');
   // (a jump that passes within a stride of a floating box is drawn up into it: this row hangs 3 m short of
   // where the hop at the arrow begins)
-  for (let i = -1; i <= 1; i++) crate(a + 9.5 + i * G, t + 3.5, 'mystery', 'What the five-hit box bounces you into');
+  for (let i = -1; i <= 1; i++) crate(a + 9.5 + i * G, t + 3.5, 'wood', 'What the five-hit box bounces you into');
   // (an arrow stands AGAINST its wall: a jump at the wall comes down on it, and the bounce goes up the face)
   crate(a + 17.4, t, 'bouncy', 'Wooden arrow at the foot of the wall');
   for (const dy of [2.4, 3.6, 4.8]) fruit(a + 17.4, t + dy);
@@ -271,7 +271,7 @@ const GOO = { pace: 1.4, colour: '#ffffff' };
   // steel is ground: a row of it to walk along, and one block of the other kind of steel to hop
   for (let i = 0; i < 3; i++) crate(a + 23 + i * G, t + WALL_1, 'metal', 'Steel crates: a deck 1.15 m up');
   add({ t: 'metal', p: [r(a + 29.5), r(t + WALL_1), 0], grp: GR.crates, nm: 'A steel block that is not a crate (the `metal` part)' });
-  crate(a + 23 + G, t + WALL_1 + 3.7, 'mystery', 'A box over the steel deck: a jump from the deck is drawn up into it');
+  crate(a + 23 + G, t + WALL_1 + 3.7, 'wood', 'A box over the steel deck: a jump from the deck is drawn up into it');
   crate(a + 35.4, t + WALL_1, 'metalbounce', 'Steel arrow: hold Jump as you land on it');
   for (const dy of [2.6, 4, 5.4, 6.6]) fruit(a + 35.4, t + WALL_1 + dy);
   floor(a + 36, a + 48, t + WALL_1 + WALL_2, 'Arrows: the high road');
@@ -282,7 +282,7 @@ const GOO = { pace: 1.4, colour: '#ffffff' };
 { // ---- EXPLOSIVES: TNT alone, a nitro alone, and a nitro that cannot be jumped until the green ! has cleared it
   const { a, t, mark } = begin('explosives', 'Explosives', STONE);
   floor(a, a + 60, t, 'Explosives: ground');
-  crate(a + 6, t, 'mask', 'A mask before the explosives');
+  crate(a + 6, t, 'wood', 'A crate before the explosives');
   for (let i = -2; i <= 2; i++) crate(a + 14 + i * G, t, i === 0 ? 'tnt' : 'wood', i === 0 ? 'TNT: stomp it and leave (three seconds)' : 'What the TNT takes with it');
   crate(a + 28, t, 'nitro', 'A nitro alone in the lane: jumped');
   crate(a + 38, t, 'nitrobang', 'Green !: every nitro goes off, from here');
@@ -541,11 +541,11 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 { // ---- THE BULL: it charges the length of its floor and then stands dizzy
   const { a, t, mark } = begin('bull', 'The bull', STONE);
   floor(a, a + 14, t, 'Bull: a place to watch from');
-  crate(a + 7, t, 'mask', 'A mask before the bull');
+  crate(a + 7, t, 'wood', 'A crate before the bull');
   floor(a + 14, a + 34, t, 'Bull: its floor', { color: PEN });
   foe('charger', a + 24, t, 9, 2.4, 'Russet Bull: struck while it winds up or while it is dizzy');
   floor(a + 34, a + 46, t, 'Bull: way off');
-  pyramid(a + 38, t, 'mystery', 'Boxes behind the bull');
+  pyramid(a + 38, t, 'wood', 'Boxes behind the bull');
   mark('pen', a + 14); mark('bull', a + 24); mark('penEnd', a + 34);
   end(a + 46, t);
 }

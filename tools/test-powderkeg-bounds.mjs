@@ -1,5 +1,5 @@
 // Powderkeg Peak · the edges of the world. Each case is something a player found (or a random walker did) that must
-// stay closed: ground with nothing under it, a fence that ends early, a pit that lets a masked player live at its
+// stay closed: ground with nothing under it, a fence that ends early, a pit that lets a player live at its
 // bottom, a jump that falls short and flies on under the mountain, a lip that can be grabbed but never climbed.
 import assert from 'node:assert/strict';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
@@ -34,24 +34,24 @@ await withBlockworksRuntime(async r => {
     check(`${name}, ${side < 0 ? 'left' : 'right'} bank, ${back} m before its end`, Math.abs(lat) < 9.2 && !p.totalDeaths, `lateral ${lat.toFixed(1)} ${at()}`);
   }
 
-  // 3. A pit is a pit with a mask on too: nobody is left standing at the bottom, and nobody falls for long.
+  // 3. Nobody is left standing at the bottom, and nobody falls for long.
   const falls = [
     ['the half crevasse', -3, 2.5, -70.2, 0, -1], ['the first crevasse', 2, 2.5, -84.2, 0, -1], ['the second crevasse', -2, 5, -115.2, 0, -1],
     ['the pillar field', 3.5, 7, -150.2, 0, -1], ['a gap in the lower row', 37.4, 7, PLAN.ROW_A, 1, 0], ['a gap in the upper row', 29.9, 21.8, PLAN.ROW_B - .6, -1, 0],
     ['a gap in the Old Adit', PLAN.CAVE_X + 9.4, 0, PLAN.CAVE_Z, 1, 0],
   ];
-  for (const [name, x, y, z, hx, hz] of falls) for (const masks of [0, 2]) {
-    put(x, y, z, hx, hz); p.masks = masks; let seconds = null, lowest = y;
+  for (const [name, x, y, z, hx, hz] of falls) {
+    put(x, y, z, hx, hz); let seconds = null, lowest = y;
     for (let i = 0; i < 480; i++) { r.tick(toward(hx, hz, i < 70 ? 1 : 0)); lowest = Math.min(lowest, p.pos.y); if (p.totalDeaths) { seconds = i * dt; break; } }
-    check(`falling into ${name} with ${masks} masks`, seconds !== null && seconds < 3.2 && lowest > y - 17, seconds === null ? `still alive after 8 s at ${at()}` : `dead after ${seconds.toFixed(1)} s, ${(y - lowest).toFixed(1)} m down`);
+    check(`falling into ${name}`, seconds !== null && seconds < 3.2 && lowest > y - 17, seconds === null ? `still alive after 8 s at ${at()}` : `dead after ${seconds.toFixed(1)} s, ${(y - lowest).toFixed(1)} m down`);
   }
   // [run, name, near lip, far lip, lane, run-up: each starts past the last boulder or box before its crevasse]
   const GAPS = [[RUN1, 'First Tracks', 404, 410, -1.5, 46], [RUN2, 'Powderkeg Run', 244, 253, 0, 34], [RUN2, 'Powderkeg Run', 452, 461, 2, 36], [RUN2, 'Powderkeg Run', 596, 606, 0, 46]];
-  for (const [path, name, a, b, lat] of GAPS) for (const masks of [0, 2]) {
+  for (const [path, name, a, b, lat] of GAPS) {
     const q = path.w(a - 4, lat), f = path.at(a), y0 = q[1];
-    put(q[0], q[1] + .3, q[2], f.fx, f.fz); p.masks = masks; let seconds = null, lowest = y0;
+    put(q[0], q[1] + .3, q[2], f.fx, f.fz); let seconds = null, lowest = y0;
     for (let i = 0; i < 480; i++) { r.tick(toward(f.fx, f.fz, i < 80 ? 1 : 0)); lowest = Math.min(lowest, p.pos.y); if (p.totalDeaths) { seconds = i * dt; break; } }
-    check(`walking into the crevasse at ${name} ${a} with ${masks} masks`, seconds !== null && seconds < 3.4 && lowest > y0 - 17, seconds === null ? `still alive after 8 s at ${at()}` : `dead after ${seconds.toFixed(1)} s, ${(y0 - lowest).toFixed(1)} m down`);
+    check(`walking into the crevasse at ${name} ${a}`, seconds !== null && seconds < 3.4 && lowest > y0 - 17, seconds === null ? `still alive after 8 s at ${at()}` : `dead after ${seconds.toFixed(1)} s, ${(y0 - lowest).toFixed(1)} m down`);
   }
 
   // 4. A jump that falls short of a crevasse's far lip ends in the crevasse, or on the snow: never under the mountain.
@@ -60,7 +60,7 @@ await withBlockworksRuntime(async r => {
   for (const [path, name, a, b, lat, runUp] of GAPS) {
     for (const pop of [null, 14, 9, 6, 3.5, 1.5, .4]) {
       const q = path.w(a - runUp, lat), f = path.at(a);
-      put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz); p.masks = 0;
+      put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz);
       const aim = () => { const s = path.nearest(p.pos.x, p.pos.z, 60)?.s ?? a, t = path.w(s + 9, lat); return toward(t[0] - p.pos.x, t[2] - p.pos.z); };
       for (let i = 0; i < 400 && !p.freeSkate; i++) r.tick({ ...aim(), jumpHeld: true });
       let popped = pop === null, lowest = 0, died = false, frames = 0, speed = 0;
@@ -78,7 +78,7 @@ await withBlockworksRuntime(async r => {
     }
     {
       const q = path.w(a - 7, lat), f = path.at(a);
-      put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz); p.masks = 0;
+      put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz);
       const go = () => toward(f.fx, f.fz); let lowest = 0, died = false, doubled = false, leapt = false, hung = 0, frames = 0;
       for (let i = 0; i < 700; i++) {
         const s = path.nearest(p.pos.x, p.pos.z, 60)?.s ?? 0; let sample = go();
@@ -96,7 +96,7 @@ await withBlockworksRuntime(async r => {
     // Arriving at the far lip from the air at several heights: over it, onto it, hanging from it, or into the pit.
     for (const drop of [.5, .1, -.3, -.7, -1.2, -2]) {
       const q = path.w(b - 1.1, lat), f = path.at(b);
-      put(q[0], path.elev(b) + drop, q[2], f.fx, f.fz); p.masks = 0;
+      put(q[0], path.elev(b) + drop, q[2], f.fx, f.fz);
       let lowest = 0, died = false, hung = 0, frames = 0;
       for (let i = 0; i < 500; i++) {
         const s = path.nearest(p.pos.x, p.pos.z, 60)?.s ?? 0; let sample = toward(f.fx, f.fz);

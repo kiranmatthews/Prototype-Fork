@@ -22,7 +22,7 @@ Read the passages and review checks for the feature in the brief. **Read, cite o
 4. **Introduce a new crate behaviour where failure is cheap.** Show the crate on its own before asking the player to combine it with other crates or hazards under pressure. → VI.2
 5. **Order is the puzzle.** A support must last until its target is reached. An arrow or switch must be available when the player needs it. Play the tempting wrong order and check its consequence. → VII
 6. **Give explosives a job.** TNT can clear, launch, bridge, trigger or time an action. Nitro can shape a lane, block a rail or frame a reward. Place the counter where the player can act on it. → V.1–V.2
-7. **Price rewards by risk.** Put lives on a deliberate optional risk and masks before the hardest stretch. → IV.8
+7. **Price rewards by risk.** Let players take an optional risk for an extra life. → IV.8
 8. **Place checkpoints around level sections and challenging stretches of platforming.** Choose a safe restart that lets the player retry the challenge or bank a hard section they have cleared. Short, easy stretches can share a checkpoint. Keep the spawn on stable ground. → VI.1
 9. **On fast and forced lines a crate's lane is a steering command.** Thin out crates as speed rises and keep boost gates clear. Explosives on grind rails are a core design element. Give the rider a visible, playable solution at approach speed. They can jump and re-grind, switch rails mid-grind, or solve a puzzle that clears the line. → VIII.1, XVI.10
 10. **Put hard recombinations on optional routes.** Bonus rooms, secrets and gem paths can carry the most demanding all-box puzzles. By default the all-box goal can be completed independently of a no-death run. → VI.4
@@ -55,11 +55,11 @@ The companion file contains the underlying maps, comparisons, campaign audits an
 
 | Component | What it gives a level author |
 |---|---|
-| `wood`, `mystery` | Breakable supports, stepping stones and rewards. Put the target where the player can see why preserving or breaking its support matters. |
+| `wood` | Breakable supports, stepping stones and rewards. Put the target where the player can see why preserving or breaking its support matters. |
 | `multihit` | A repeatable payout and a support with a finite number of uses. Pair it with a target at a height the remaining support can reach. |
 | `bouncy`, `metalbounce` | A breakable or permanent launcher. Holding Jump at contact gives more height. Check the target against head reach and feet reach separately (XV.2). |
 | `metal` | Permanent, uncounted footing. Landing on an arrowless metal lid stops the fall, including when holding Jump. This applies to placed crates, revealed metal outlines and both spent `!` switches. A stomp on a live switch gives its one-time activation rebound. |
-| `life`, `mask` | Reward a risk or supply protection. Play mode determines how life pickups affect the counter. |
+| `life` | Reward an optional risk. Play mode determines how life pickups affect the counter. |
 | `checkpoint` | A restart for the section the player is about to retry. Place on stable ground (VI.1). |
 | `tnt`, `nitro` | Timed and contact explosives. They can remove crates, chain into other explosives or shape a rail puzzle (V, XV.7, XVI.10). |
 | `bang`, `outline: true`, `grp` | A switch materialises the outlines in its group. Give the player a way to see or rediscover what changed. |
@@ -92,7 +92,7 @@ On foot, the player can stop, inspect a stack and return. On a fast line, lay gr
 | IV.5 Camera | Signpost a reward hidden by the foreground, a camera turn or an object the player just passed. Show a promise before asking for a return trip. |
 | IV.6 Checkpoints and bonuses | Once a section needs a checkpoint, place it where the retry works. On a ride a group can lead into it. A bonus pad can share the safe floor when it serves the same section. |
 | IV.7 Count traps | Use natural distractions, one-way exits and overshoots. Give an attentive player a clue before their last chance to collect. |
-| IV.8 Rewards | Place lives on optional risks and masks where protection will matter on the next demanding stretch. |
+| IV.8 Rewards | Place lives on optional risks. |
 
 [Placement examples and sources are in footnote IV.](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-iv)
 
@@ -102,7 +102,7 @@ On foot, the player can stop, inspect a stack and return. On a fast line, lay gr
 
 Use TNT to clear a group, spring off a lid, provide temporary stepping stones, open a structure, activate a switch, start a timed escape or frame a precise pickup. Specify what the blast must reach and where the player can escape. Test the trigger used on the actual approach. A fast board hit and a stomp have different consequences.
 
-A box a TNT or Nitro blast breaks counts toward the box total, but whatever was in it is lost: no fruit, life or mask. A reward inside a blast is the player's only if they break it before the explosive goes off, so a blast never pays a prize.
+A box a TNT or Nitro blast breaks counts toward the box total, but whatever was in it is lost: no fruit or life. A reward inside a blast is the player's only if they break it before the explosive goes off, so a blast never pays a prize.
 
 ### V.2 Nitro
 
@@ -132,9 +132,9 @@ Miss late in the challenge and play again from the checkpoint. Leave enough room
 
 Introduce the crate vocabulary a section needs, then combine it into an order puzzle or a hazard. Tools and explosives should be familiar before an irreversible use. Save more involved switches and return trips for later in the route.
 
-### VI.3 Masks and lives
+### VI.3 Lives
 
-Place masks in time to help with the intended difficulty peak. Put a life where collecting it asks for some extra risk. The player's mode controls what that pickup awards.
+Put a life where collecting it asks for some extra risk. The player's mode controls what that pickup awards.
 
 ### VI.4 Clearing the level and breaking every box
 
@@ -159,7 +159,7 @@ The component examples in XIX.1 show these patterns at playable dimensions. [Foo
 
 Crates on a riding line tell the player where to steer. Use a row to hold a lane, an alternating group to cue a slalom, and a single crate to mark a landing. Keep boost gates clear. Give the player more distance between decisions as approach speed rises.
 
-**Explosives belong on grind rails.** Show the obstacle and its solution before the rider must commit. Leave time to jump it and re-grind, to transfer to a reachable parallel rail, or to clear the explosive through a puzzle action before riding through. Test the intended line unmasked at the speeds the section supports, including the landing or rejoin. [Rail puzzle recipes](#xvi10-explosive-rail-puzzles)
+**Explosives belong on grind rails.** Show the obstacle and its solution before the rider must commit. Leave time to jump it and re-grind, to transfer to a reachable parallel rail, or to clear the explosive through a puzzle action before riding through. Test the intended line at the speeds the section supports, including the landing or rejoin. [Rail puzzle recipes](#xvi10-explosive-rail-puzzles)
 
 ### VIII.2–VIII.5 Chases, rides, vehicles and rails
 
@@ -316,7 +316,7 @@ standing jumps were not measured and travel less.
 
 ### XV.4 Riding into a crate
 
-Any registered movement direction on a mounted board breaks ordinary wooden crates on side contact, even while creeping. This includes mystery, life, mask, multi-hit and wooden arrow crates. The same contact banks a checkpoint. It works in platforming courses and skate parks.
+Any registered movement direction on a mounted board breaks ordinary wooden crates on side contact, even while creeping. This includes life, multi-hit and wooden arrow crates. The same contact banks a checkpoint. It works in platforming courses and skate parks.
 
 When a board breaks a crate, play the full smash animation with pieces of its painted shell and impact dust. This also applies to grinds and to checkpoint crates banked by a board impact.
 
@@ -352,9 +352,8 @@ the row (or a crate stacked on it) ends the rail.
 
 | Crate obstructing the grind | Result |
 |---|---|
-| Ordinary wood, including a wooden arrow | Holding any movement direction smashes it at any grind speed. A neutral grind at 12.5 m/s or faster also smashes it. On a slower neutral grind a mask pays for the hit, otherwise the rider falls. |
-| Mask crate | Grinding through it collects it at any speed. |
-| TNT | A slow unprotected rider is knocked off. A fast hit or a mask-paid hit detonates it. |
+| Ordinary wood, including a wooden arrow | Holding any movement direction smashes it at any grind speed. A neutral grind at 12.5 m/s or faster also smashes it. A slower neutral grind knocks the rider off. |
+| TNT | A slow hit knocks the rider off. A fast hit detonates it. |
 | Steel | Knocks the rider off unless protected. |
 | `!` | The grind triggers the switch and continues. |
 
@@ -362,7 +361,7 @@ the row (or a crate stacked on it) ends the rail.
 
 TNT and Nitro share radius **2.75 m**, growing over 0.35 s (front ≈ 7.9 m/s). The rider dies within
 radius + 0.5 m while it grows; crates within ≈ 3.35 m of the centre break (arrow crates are immune,
-steel survives, switches flip, other explosives chain). A box it breaks counts and pays nothing: no fruit, life or mask. TNT fuse 3 s. Because the front is slower
+steel survives, switches flip, other explosives chain). A box it breaks counts and pays nothing: no fruit or life. TNT fuse 3 s. Because the front is slower
 than cruise, **anything the rider lights while rolling away at ≥ 8 m/s is safe; anything they ride
 through is not.** A blast covers about two crates on each side of the explosive.
 
@@ -718,8 +717,8 @@ An ordinary crate on the line can be broken by steering, even on a slow grind. A
   approach and ride it through to the rejoin or exit.
 - **Clear the line.** For example, place a reachable detonator before a Nitro-blocked rail and let the
   rider see what it clears. Test the sequence from the section's normal entry and after a retry.
-- **Play the solution.** At the intended approach speeds, an unmasked rider must be able to see the
-  cue, act in time and continue safely. A hit absorbed by a mask does not demonstrate clearance.
+- **Play the solution.** At the intended approach speeds, a rider must be able to see the
+  cue, act in time and continue safely.
 
 ### XVI.11 Fuse kick
 - **Engine**: a 3–12 m/s bump lights a 3 s fuse; the blast front (≈ 7.9 m/s) is slower than cruise.
@@ -746,8 +745,8 @@ The recipes give the approach, the player's available action and how to verify i
 
 Three engine facts drive every pattern here:
 
-- **Contact with a live enemy on the board is a hit.** Only a stomp, a spin, a slide or mask
-  invincibility defeats an enemy; riding into one costs the mask or the run, whatever the speed.
+- **Contact with a live enemy on the board is a hit.** Only a stomp, a spin, a slide or timed
+  invincibility defeats an enemy. Riding into one costs a life at any speed.
   Enemies on a skate line are therefore hazards with a counter, not obstacles to plough through.
 - **The spin works on the ground, in the air, on a grind, on a rope and while hanging** (not while
   bailing). A skater can spin an enemy off a rail without leaving it.
@@ -929,7 +928,7 @@ For a new section or level commissioned from scratch, also ride or run any requi
 [Footnote XIX](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-xix)
 
 Component format (see `CustomComponent` in `src/level.ts`): a crate is
-`{t:'crate', kind, p:[x, bottomY, z]}` with `kind` one of `wood, mystery, life, mask, multihit,
+`{t:'crate', kind, p:[x, bottomY, z]}` with `kind` one of `wood, life, multihit,
 bouncy, metalbounce, metal, tnt, nitro, bang, nitrobang`; `outline:true` makes it a ghost until a
 `bang` with the same `grp` is hit; `nm` names it for the editor. Positions are on the **0.96 grid**
 and touching formations are enlarged ×1.2 about their own centre at build time — so an authored row
@@ -971,34 +970,32 @@ the intact stack plus a double jump.
 {t:'crate', kind:'wood',    p:[0, 0,    -60]},
 {t:'crate', kind:'wood',    p:[0, 0.96, -60]},
 {t:'crate', kind:'wood',    p:[0, 1.92, -60], nm:'Top: stomp this once, then double jump'},
-{t:'crate', kind:'mystery', p:[0, 8.4,  -60], nm:'Target: head reach 9.0 m from the intact top'},
+{t:'crate', kind:'wood', p:[0, 8.4,  -60], nm:'Target: head reach 9.0 m from the intact top'},
 // Forgiving variant: make the top crate multihit (five stomps from the same 3.46 m lid).
 ```
 Check: stomp + double jump from the intact top (lid 3.46 m, head ≈ 9.0 m) breaks the target; any earlier
 spin (the column settles to a 2.30 m lid, head ≈ 7.8 m) or a stomp without the double jump loses it.
 After each stomp the remaining support is lower. Test whether the overhead target is still reachable after a premature spin.
 
-**R4 · TNT clearer with a reward to take first (V.1, B3).** A TNT whose blast clears a guard, with a mask
-crate inside the blast: the mask is the player's only if they break its crate before the TNT goes off.
+**R4 · TNT clearer with a reward to take first (V.1, B3).** Put a life crate within range of a TNT stack that clears a guard.
+The player must collect the life before the blast.
 ```js
 {t:'crate', kind:'tnt',  p:[0,    0,    -80]},
 {t:'crate', kind:'tnt',  p:[0,    0.96, -80], nm:'Lit by stomping from the enemy bounce'},
-{t:'crate', kind:'mask', p:[1.92, 0,    -80], nm:'Inside the 3.35 m blast: take it before the TNT goes off'},
+{t:'crate', kind:'life', p:[1.92, 0,    -80], nm:'Inside the 3.35 m blast: take it before the TNT goes off'},
 // enemy patrol 2-3 m in front; refuge platform >= 3.5 m from the TNT centre
 ```
-Check: lighting it and retreating clears the enemy, and the mask crate counts but its mask is lost;
-breaking the mask crate first, without touching the TNT, keeps the mask; spinning it next to the TNT
-kills. Repeat the same layout later without the mask as the test.
+Light the fuse and retreat. Check that the blast clears the enemy and counts the life crate without awarding a life.
+Try again and collect the life first. Make sure the player can reach it without touching the TNT.
 
 **R5 · Nitro frame (IV.8, B8).** A single reward approachable only from the open side.
 ```js
-{t:'crate', kind:'mystery', p:[0,     0, -100]},
+{t:'crate', kind:'wood', p:[0,     0, -100]},
 {t:'crate', kind:'nitro',   p:[-1.92, 0, -100]},
 {t:'crate', kind:'nitro',   p:[ 1.92, 0, -100]},
 {t:'crate', kind:'nitro',   p:[0,     0, -101.92]},
-{t:'crate', kind:'mask',    p:[0,     0, -90], nm:'Mask one cluster before the frame'},
 ```
-Check: a front spin collects the `?` without touching Nitro; a slam or a sideways spin kills. Place
+Check that a front spin breaks the wood without touching Nitro. A slam or a sideways spin kills. Place
 the level's `nitrobang` near the gate so these three Nitro are credited at the end.
 
 **R6 · Switch-built crate bridge (C1, XVI.6).** A switch at the near edge materialises a crate row over
@@ -1026,7 +1023,7 @@ completes it; falling mid-way and respawning restores it; on foot the lids can b
 ```js
 // on a >= 10 % descent after a straight where charge reaches >= 18 m/s
 {t:'crate', kind:'wood',    p:[0,   ySlope(0),  -200]},
-{t:'crate', kind:'mystery', p:[0.8, ySlope(6),  -206]},
+{t:'crate', kind:'wood', p:[0.8, ySlope(6),  -206]},
 {t:'crate', kind:'wood',    p:[0,   ySlope(12), -212]},
 ```
 Check the first crate with a slow steered board, a neutral cruise and a fast coast. Hold a direction to smash the whole line. On foot, spin the crates.
@@ -1051,7 +1048,7 @@ Check: the line that collects both crates also breaks the checkpoint; no checkpo
 **R11 · Count trap at an attractor (IV.7).**
 ```js
 {t:'checkpoint',            p:[0,   0, -400]},
-{t:'crate', kind:'mystery', p:[2.5, 0, -397], nm:'Behind the checkpoint, toward the camera'},
+{t:'crate', kind:'wood', p:[2.5, 0, -397], nm:'Behind the checkpoint, toward the camera'},
 ```
 Check: visible when the player turns; not visible in the default forward framing; counted.
 
@@ -1207,7 +1204,7 @@ geometry checks below.
 - [ ] Each checkpoint marks a meaningful section boundary or a challenging stretch of platforming.
   Miss near the end of the stretch and retry from its checkpoint to check the amount of replay (VI.1).
 - [ ] For a new crate behaviour, review its introduction and later combinations (VI.2).
-- [ ] Masks precede the hardest stretch; lives sit on risk, never on the safe line (IV.8).
+- [ ] Lives reward an optional risk (IV.8).
 - [ ] Timing corridors carry no crates or one per safe window (IV.4).
 
 **Per level**
@@ -1219,7 +1216,7 @@ geometry checks below.
 - [ ] Every arrow has a target; every multi-hit crate supports something; every switch's outlines are
   visible (or deliberately hidden with a signpost).
 - [ ] Count traps sit at attractors (IV.7), not in arbitrary corners.
-- [ ] Fast lines have clear boost gates. For any on-rail explosive, an unmasked rider can see and
+- [ ] Fast lines have clear boost gates. For any on-rail explosive, a rider can see and
   complete a jump and re-grind, a mid-grind rail switch, or a puzzle that clears the line (VIII.1).
 - [ ] `node tools/crate-placement-report.mjs --levels <id> --json <scratch>/crates.json --md <scratch>/crates.md`
   (without `--json` and `--md` it overwrites the committed audit) shows mean cluster size ≥ 2.5, single

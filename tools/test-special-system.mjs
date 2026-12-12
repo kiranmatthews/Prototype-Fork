@@ -141,18 +141,18 @@ for (const contract of [
 }
 assert.match(
   player,
-  /get specialMeter\(\)[\s\S]{0,180}effectiveValue\(this\.tripleMaskSpecialActive\)/,
-  'triple mask must present full SPECIAL without mutating earned meter',
+  /get specialMeter\(\)[\s\S]{0,180}effectiveValue\(this\.invincible\)/,
+  'invincibility must present full SPECIAL without mutating earned meter',
 );
 assert.match(
   player,
-  /get specialReady\(\)[\s\S]{0,180}effectiveReady\(this\.tripleMaskSpecialActive\)/,
-  'triple mask readiness must use the same temporary context as its meter',
+  /get specialReady\(\)[\s\S]{0,180}effectiveReady\(this\.invincible\)/,
+  'invincibility readiness must use the same temporary context as its meter',
 );
 for (const category of ['flip', 'grab', 'grind']) {
   assert.ok(
-    player.includes(`this.special.peek('${category}', tripleMaskSpecial)`),
-    `triple mask readiness missing from ${category} command routing`,
+    player.includes(`this.special.peek('${category}', invincible)`),
+    `invincibility readiness missing from ${category} command routing`,
   );
 }
 const uberTick = 'this.uberTimer = Math.max(0, this.uberTimer - dt);';
@@ -170,7 +170,7 @@ const deathMethod = player.slice(deathStart, player.indexOf('\n  private ', deat
 assert.ok(
   deathMethod.indexOf('this.uberTimer = 0;') >= 0 &&
     deathMethod.indexOf('this.uberTimer = 0;') < deathMethod.indexOf("this.state = 'dead';"),
-  'death must revoke the triple-mask SPECIAL override immediately',
+  'death must revoke the invincibility SPECIAL override immediately',
 );
 
 const hud = await readFile(`${root}src/gameHudSurface.ts`, 'utf8');

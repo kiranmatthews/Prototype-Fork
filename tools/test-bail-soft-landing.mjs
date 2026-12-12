@@ -70,7 +70,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, pla
       level.skatepark = park;
       const actor = new Player(scene); actor.rawInput = input; actor.respawn(level, true);
       actor.step(CONST.fixedStep, input, level); actor.invulnTimer = 0;
-      actor.bail(false, 20, 'landing', 2); actor.state = 'air'; actor.grounded = false;
+      actor.bail(20, 'landing', 2); actor.state = 'air'; actor.grounded = false;
       actor.pos.set(0, .01, 0); actor.prevPos.copy(actor.pos);
       actor.speed = 20; actor.vVel = -.1; actor.airMomentum = true;
       actor.slideFromWalk = true; actor.airFromSkate = true;
@@ -94,7 +94,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, pla
     Object.assign(TUNING, original);
     for (const contacts of [0, 1]) for (const upward of [false, true]) {
       const actor = new Player(scene); actor.rawInput = input; actor.respawn(level, true);
-      actor.invulnTimer = 0; actor.bail(false, 0, 'landing', 6);
+      actor.invulnTimer = 0; actor.bail(0, 'landing', 6);
       actor.state = 'air'; actor.grounded = false; actor.airFromSkate = false; actor.airGrav = 'foot';
       actor.pos.set(0, 10, 0); actor.prevPos.copy(actor.pos); actor.vVel = upward ? 6 : -6;
       actor.ragImpacts = contacts; const before = actor.vVel;
@@ -112,7 +112,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, TUNING, server, pla
     for (const { tuning, speed, descent, rise, fall } of scenarios) {
       const actor = new Player(scene); actor.rawInput = input; actor.respawn(level, true);
       actor.step(CONST.fixedStep, input, level); actor.invulnTimer = 0;
-      actor.bail(false, speed, 'landing', descent);
+      actor.bail(speed, 'landing', descent);
       actor.state = 'air'; actor.grounded = false; actor.airFromSkate = false;
       actor.pos.set(0, .1, 0); actor.prevPos.copy(actor.pos);
       actor.speed = speed; actor.vVel = -descent; actor.airMomentum = true;

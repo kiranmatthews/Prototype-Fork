@@ -17514,3 +17514,13 @@ Passed level checks, editor round trips, trampoline contact, steering, animation
 Playable at native resolution in Chromium about 13 minutes after the brief. With a simulated 1280 × 900 screen and a 1167 × 900 viewport, the original loading canvas left the same 113-pixel strip as the phone screenshot. The game, loading animation and transition curtain now extend behind the landscape status rail when the safe areas account for the missing width. The camera uses the full canvas. Fixed buttons and counters stay inside the touch area without subtracting the rail twice.
 
 The production build and Pages size check passed. In Wall Plant Lab, tools/test-home-screen-browser.mjs checked an 806 × 626 viewport on an 890 × 626 screen, all four face buttons, late insets, the rail on either side, a viewport kept clear of the rail, portrait rotation and a full-width viewport. The browser console was clean. The phone dimensions and safe areas were emulated. No physical iPhone Duo was available.
+
+## 2026-12-13 — Retire mask and question-mark crates
+
+Playable in Chromium at native 1280 × 720 about 26 minutes after the brief.
+
+Removed both crate types, mask inventory, damage absorption, boss starting protection, player attachments and the two dedicated sound effects. Timed invincibility still lasts 12 seconds. A future trigger can call `Player.startInvincibility()`. No pickup starts it today.
+
+Compared 69 source level definitions. Ordinary wood preserves 1,462 positions, including stacks and switch bridges. Sound Check dropped four demonstration boxes. Only explicit editor saves pin a copy of that course. Edited saves convert the retired types to wood on load. The registry preserves exact archived originals so untouched copies keep following the current course after a reload.
+
+Level and sound checks passed. Focused tests covered crate contacts, bonus returns, checkpoint totals, wipeouts, lethal hits and SPECIAL meter recovery. The Crab Chief pilot finished all nine strikes without a hit. Chromium verified crate contact, blast immunity, timer expiry, pit respawn and the finish gate at native resolution with a clean console.

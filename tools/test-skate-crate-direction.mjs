@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
-const kinds = ['wood', 'mystery', 'life', 'mask', 'multihit', 'bouncy', 'metal', 'tnt', 'nitro'];
+const kinds = ['wood', 'life', 'multihit', 'bouncy', 'metal', 'tnt', 'nitro'];
 const components = [
   { t: 'platform', p: [36, -.5, 0], s: [110, 1, 50], edgeGrinding: false },
   ...kinds.map((kind, i) => ({ t: 'crate', kind, p: [i * 8, 0, 0] })),
@@ -46,7 +46,6 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     player.speed = speed;
     player.vVel = 0;
     player.invulnTimer = 0;
-    player.masks = 0;
   }
   const ride = (input, frames = 24) => {
     let bailed = false;
@@ -69,7 +68,7 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   }
   level.skatepark = false;
   player.competitionMode = false;
-  for (const kind of ['mystery', 'life', 'mask', 'multihit', 'bouncy']) {
+  for (const kind of ['life', 'multihit', 'bouncy']) {
     const x = kinds.indexOf(kind) * 8;
     approach(x, 3);
     ride({ moveX: .01 });
@@ -113,7 +112,7 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   assert.equal(player.cratesBroken, 1, 'checkpoint must count once');
   const checkpoint = level.checkpoints[0];
   assertFullSmash(checkpoint);
-  level.activateCheckpoint(checkpoint, 2, 3, 0, 4, 'smash');
+  level.activateCheckpoint(checkpoint, 2, 3, 4, 'smash');
   assertFullSmash(checkpoint);
   assert.equal(checkpoint.savedPoints, 4, 'an explicit repeat save must refresh the snapshot');
   approach(72, 0);
@@ -126,11 +125,9 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     for (let i = 0; i < 16 && player.state !== 'grind'; ++i)
       step(makeInput({ grindPressed: i === 0, grindHeld: true }));
     assert.equal(player.state, 'grind', 'fixture did not catch the rail');
-    player.masks = 1;
     ride({ grindHeld: true, moveY: .01 }, 42);
     assert.equal(crateAt(x).alive, false, 'slow steered grind failed to smash rail obstacle');
     assertFullSmash(crateAt(x));
-    assert.equal(player.masks, 1, 'steered grind spent a mask to break wood');
     assert.equal(player.state, 'grind', 'steered rider lost the rail');
   }
 }, { levelEntry });

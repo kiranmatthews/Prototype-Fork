@@ -1,6 +1,5 @@
 import { SOUND_CHECK_ID, soundBayIndex } from './levels/sound-check';
 import {COLOURED_GEMS} from './colouredGems';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { AnimationClip } from './animation/types';
 import { jakFootThrust, studyJumpVelocity, type OnFootJumpStudy } from './onFootJumpStudy';
 import { LedgeHandMotion } from './animation/ledgeHands';
@@ -89,7 +88,6 @@ import { naturalRailLandingTime, railLandingFraction } from './grindLanding';
 import { Halfpipe } from './halfpipe';
 import {verticalLoopShift,verticalLoopTransform,verticalLoopYaw} from './verticalLoop';
 import { copingPlane, nearestCoping, nextCoping } from './vertHangPlane';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { milkBlob, setMilkVariant, updateMilkMotion, kickMilkMotion, resetMilkMotion, copyMilkMotion, MILK_SIZE as WUMPA_SIZE } from './milk';
 import { puffs, surfaceFromName, type SurfaceKind } from './puffs';
 import {
@@ -379,7 +377,6 @@ export interface PlayerRunState {
   totalDeaths?: number;
   cratesBroken: number;
   bonusCrates: number;
-  masks: number;
   uberTimer?: number;
   points: number;
   runTime: number;
@@ -1399,8 +1396,7 @@ export class Player {
   bonusCrates = 0; // parent-level tally banked from its linked bonus stage
   fruit = 0; // wumpa collected
   fruitCollectionRevision = 0; // monotonic HUD event: includes 99->0 and endless-mode fruit
-  masks = 0; // Aku masks held (max 2): absorb one hit or bail; the 3rd = uber
-  uberTimer = 0; // Crash third-mask invincibility: auto-smash, perfect balance
+  uberTimer = 0; // Timed invincibility, independent of ordinary recovery grace.
   // Reserve-life counter: zero still means the current, final attempt is live.
   // Game Over happens only when a new death begins with no reserves remaining.
   lives = 4;
@@ -1562,7 +1558,6 @@ export class Player {
       totalDeaths: this.totalDeaths,
       cratesBroken: this.cratesBroken,
       bonusCrates: this.bonusCrates,
-      masks: this.masks,
       uberTimer: this.uberTimer,
       points: this.points,
       runTime: this.runTime,
@@ -1838,8 +1833,7 @@ export class Player {
   private detachedJumpBail = false;
   private readonly bailEntryTravel = new THREE.Vector3();
   private bailDownT = 0;
-  private bailKeepsBoard = false;
-  private keepBoardAtRest = false; // Stay mounted after a masked bail until push-off or dismount.
+  private keepBoardAtRest = false; // Stay mounted after a lab reset until push-off or dismount.
   private bailMash = 0; // button mashing shortens the knockdown
   private bailRush = 1; // 1..1+bailMashMax — also speeds the get-up pose so the mash READS
   private bailRecoverT = -1; // <0 physical tumble/settle; >=0 procedural roll-up
@@ -2856,21 +2850,9 @@ export class Player {
   private charging = false;
   private chargePlanted = false; // charge began at a standstill: feet pinned
   private chargePose = 0;
-  private invulnTimer = 0; // grace after a mask absorbs a hit
-  // The alpha flicker used to double as the bail indicator. Now the RAGDOLL is
-  // the indicator, so wipeout-origin grace runs silent — the flicker is only
-  // for a mask absorbing a hit, where the body isn't tumbling to tell you.
-  private invulnSilent = false;
-  private maskMesh: THREE.Mesh | null = null;
-  private maskBones: THREE.Object3D | null = null; // 3D crossbones under the skull on the 2nd mask
-  private maskAnchor = new THREE.Vector3(); // scratch: head world position for the floating mask
-  private readonly maskViewForward = new THREE.Vector3();
-  private readonly maskViewRight = new THREE.Vector3();
-  private readonly maskBoundCenter = new THREE.Vector3();
-  private readonly maskBoundSize = new THREE.Vector3();
-  private readonly maskBasis = new THREE.Matrix4();
-  private maskSparks: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number; maxLife: number }[] = [];
-  private maskSparkT = 0; // pink-spark emission accumulator (2nd + 3rd mask)
+  private invulnTimer = 0; // Short protection during wipeouts and recovery.
+  private invincibilitySparks: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number; maxLife: number }[] = [];
+  private invincibilitySparkT = 0;
   private spinEffects: SpinEffectsPresentation | null = null;
   private readonly spinStanceBounds = new THREE.Box3();
   private floorX!: THREE.Group; // landing X pinned to the floor under the skater
@@ -2903,8 +2885,6 @@ export class Player {
   private characterRenderBatches: CharacterRigidMeshBatches | null = null;
   private headVisualCenter: THREE.Object3D | null = null;
   private headLookSocket: THREE.Object3D | null = null;
-  private readonly headForward = new THREE.Vector3();
-  private readonly headWorldQuaternion = new THREE.Quaternion();
   private upperG: THREE.Bone | null = null; // legacy torso control below the lower spine
   private spineG: THREE.Bone | null = null; // lower-spine additive/keyframe bone
   private headM: THREE.Bone | null = null; // semantic animated head bone above the profile mount
@@ -3191,27 +3171,6 @@ export class Player {
     this.floorX = xGroup;
     this.floorXMat = xMat;
 
-    // Floating Aku mask, visible while you hold one.
-    const mask = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.55, 0.12),
-      new THREE.MeshLambertMaterial({ color: 0xd08a3a }),
-    );
-    const maskEyeMat = new THREE.MeshBasicMaterial({ color: 0x3a2210 });
-    for (const side of [-0.1, 0.1]) {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.03), maskEyeMat);
-      eye.position.set(side, 0.08, 0.07);
-      mask.add(eye);
-    }
-    mask.visible = false;
-    scene.add(mask);
-    this.maskMesh = mask;
-    this.installSkullMask(); // swap the box mask for the sculpted spiked skull once it loads
-    this.installMaskBones(); // 3D crossbones under the skull, shown only on the 2nd mask
-
-    // (The mask used to wear a big fiery-pink aura sprite behind it. It read as
-    // a bloom smeared over the skull rather than light coming off it, and it
-    // fought the black rim the skull already carries, so it is gone. The radial
-    // helper below still builds the perfect-grind halo.)
     const radial = (stops: [number, string][]): THREE.CanvasTexture => {
       const cv = document.createElement('canvas');
       cv.width = cv.height = 128;
@@ -3224,10 +3183,7 @@ export class Player {
       t.needsUpdate = true;
       return t;
     };
-    // A second bloom of the same make for the perfect-grind boost. Its own
-    // sprite rather than sharing the mask's: both can be live at once (uber
-    // AND a perfect grind), and one would otherwise be overwriting the
-    // other's position and scale every frame.
+    // Perfect-grind boost halo.
     const boostGlow = new THREE.Sprite(
       new THREE.SpriteMaterial({
         // A HALO, not a fireball. The first build peaked white-hot at the
@@ -3252,8 +3208,7 @@ export class Player {
     boostGlow.visible = false;
     scene.add(boostGlow);
     this.boostGlow = boostGlow;
-    // Pink spark pool: a comet-tail of embers streaming off the mask on the 2nd
-    // mask and off the skater on the 3rd. Reused round-robin.
+    // Pink embers trail the skater during invincibility.
     const sparkTex = radial([
       [0.0, 'rgba(255,190,225,1.0)'],
       [0.4, 'rgba(255,45,150,0.9)'],
@@ -3271,7 +3226,7 @@ export class Player {
       );
       sp.visible = false;
       scene.add(sp);
-      this.maskSparks.push({ sprite: sp, vel: new THREE.Vector3(), life: 0, maxLife: 1 });
+      this.invincibilitySparks.push({ sprite: sp, vel: new THREE.Vector3(), life: 0, maxLife: 1 });
     }
 
     // Chunky PS1 spark pool for grinds and grab-boost landings.
@@ -3365,20 +3320,17 @@ export class Player {
     return this.tightropeRail ? Math.max(0, this.tightropeDuration - this.tightropeAge) : 0;
   }
 
-  // The third mask is represented by the timed uber state, not masks === 3:
-  // the two banked masks remain in `masks` while this temporary state runs.
-  // Keep this as context supplied to SpecialSystem rather than minting earned
-  // meter, so expiry reveals the ordinary meter that was underneath it.
-  private get tripleMaskSpecialActive(): boolean {
+  // Force SPECIAL without changing the earned meter underneath it.
+  get invincible(): boolean {
     return this.uberTimer > 0;
   }
 
   get specialMeter(): number {
-    return this.special.effectiveValue(this.tripleMaskSpecialActive);
+    return this.special.effectiveValue(this.invincible);
   }
 
   get specialReady(): boolean {
-    return this.special.effectiveReady(this.tripleMaskSpecialActive);
+    return this.special.effectiveReady(this.invincible);
   }
 
   get activeSpecialName(): string | null {
@@ -3408,19 +3360,19 @@ export class Player {
       let switchLanding = halves % 2 !== 0;
       const label = `${switchLanding ? 'Switch ' : ''}${halves * 180}°`;
       let pay = Math.round(halves * CONST.ptsSpin * this.trickRepeat(label));
-      if (this.uberTimer > 0) pay *= CONST.uberScoreMult;
+      if (this.invincible) pay *= CONST.uberScoreMult;
       return {
         points: this.comboPoints + pay,
         multiplier: this.comboMult + 1,
         labels: sourceComboLabelLine(projectComboLabels(this.comboLabels,
-          `${this.uberTimer > 0 ? 'Tiki ' : ''}${label}`)),
+          `${this.invincible ? 'Invincible ' : ''}${label}`)),
         sequence: 1000000 + halves,
       };
     }
     const base = this.specialFlip?.points ?? deckTrickInfo(this.flipKind).points;
     let pay = Math.round(base * this.trickRepeat(this.flipName));
-    if (this.uberTimer > 0) pay *= CONST.uberScoreMult;
-    const shown = `${this.uberTimer > 0 ? 'Tiki ' : ''}${this.flipName}`;
+    if (this.invincible) pay *= CONST.uberScoreMult;
+    const shown = `${this.invincible ? 'Invincible ' : ''}${this.flipName}`;
     return {
       points: this.comboPoints + pay,
       multiplier: this.comboMult + 1,
@@ -5033,7 +4985,7 @@ export class Player {
       if (fruit.phase !== 'off' && fruit.phase !== 'fly') objects.push(fruit.mesh);
     for (const spark of this.sparks)
       if (spark.life > 0) objects.push(spark.mesh);
-    for (const spark of this.maskSparks)
+    for (const spark of this.invincibilitySparks)
       if (spark.life > 0) objects.push(spark.sprite);
     this.renderInterpolator.capture(objects);
     this.renderPosition.copy(this.pos);
@@ -5293,7 +5245,7 @@ export class Player {
    * crawling, standing or met in the air over it: he leaves it going up and back toward the hinge, at a speed
    * that first brings him down on the bank behind it. He is thrown as a BODY: this is a wipeout (`bail`), the
    * game's own ragdoll, turning the way the leaf turned, and what happens on the bank is its crash, its bounces
-   * and its get-up. Nothing steers it. It costs no mask and no life; a rider's deck is thrown its own way.
+   * and its get-up. Nothing steers it. It costs no life; a rider's deck is thrown its own way.
    */
   private slingFromSpinBridge(bridge: SpinBridge): void {
     if (this.isBailing) return;
@@ -5338,7 +5290,7 @@ export class Player {
     this.slingAir = true;
     bridge.holdBehind(0);
     sfx.play('woosh2', 0.9, 0.7);
-    this.bail(false, back, 'contact', Math.hypot(back, up));
+    this.bail(back, 'contact', Math.hypot(back, up));
     this.detachedJumpBail = false; // the bridge owns this launch trajectory
     const after: string = this.state; // (a wipeout can end him outright: a kite's tow does)
     if (after !== 'air') return;
@@ -5563,14 +5515,13 @@ export class Player {
     this.pos.copy(placement?.position ?? (hard ? level.spawnPos : level.currentSpawn));
     level.playerPos.copy(this.pos); // keep the boulder trigger honest across respawns
     if (hard) this.runTime = 0;
-    // Box/mask/score state follows the checkpoint. Wumpa is global campaign
+    // Box and score state follows the checkpoint. Wumpa is global campaign
     // inventory: a normal death cannot roll it back, while a hard new run may
     // explicitly preserve or reset it through preserveInventory.
     this.cratesBroken = level.activeCheckpoint ? level.activeCheckpoint.savedCratesBroken : 0;
     this.fruit = hard
       ? 0
       : preservedFruit;
-    this.masks = level.boss ? 2 : level.activeCheckpoint ? level.activeCheckpoint.savedMasks : 0;
     this.points = level.activeCheckpoint ? level.activeCheckpoint.savedPoints : 0;
     if (hard && preserveInventory) {
       this.lives = preservedLives;
@@ -5590,7 +5541,7 @@ export class Player {
   resumeSuspendedLevel(
     level: Level,
     position: THREE.Vector3,
-    state: Omit<PlayerRunState, 'masks' | 'uberTimer'>,
+    state: Omit<PlayerRunState, 'uberTimer'>,
   ): void {
     const carriedUberTimer = this.uberTimer;
     this.runTrickUses = new Map(state.trickHistory ?? []);
@@ -5613,8 +5564,7 @@ export class Player {
     this.pos.copy(position);
     level.playerPos.copy(this.pos);
     this.settle(level);
-    // A stale parent snapshot must not refill spent masks or rewind/erase
-    // third-mask time. settle() resets movement and its transient timers.
+    // Restore the live timer after settle(), without rewinding time spent in the bonus.
     this.uberTimer = carriedUberTimer;
     this.onRespawn();
   }
@@ -5746,7 +5696,6 @@ export class Player {
     this.freeSkate = this.airFromSkate = this.keepBoardAtRest = !onFoot;
     this.skatePose = this.sidePose = this.deckPose = onFoot ? 0 : 1;
     this.invulnTimer = 1.5;
-    this.invulnSilent = true;
     const support = this.queryGround(level);
     if (support && Math.abs(support.y - this.pos.y) < 1.25) {
       this.groundHit = support;
@@ -5874,7 +5823,6 @@ export class Player {
     this.pipeEndFly = false;
     this.rollOffT = 0;
     this.invulnTimer = 0;
-    this.invulnSilent = false;
     this.slideTimer = 0;
     this.slideDistanceLeft = 0;
     this.slideContactLatch = false;
@@ -5916,7 +5864,6 @@ export class Player {
     this.slamActive = false;
     this.slamHangT = 0;
     this.bailDownT = 0;
-    this.bailKeepsBoard = false;
     this.keepBoardAtRest = false;
     this.bailObstruction.reset();
     this.articulated?.clear();
@@ -6197,7 +6144,7 @@ export class Player {
     level.clearProjectiles(); // no orange orb may follow a debug warp from the old section
     this.settle(level);
     if (stop.cp && !stop.cp.active)
-      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.masks, this.points, inLab ? 'silent' : 'pop');
+      level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
@@ -6402,7 +6349,7 @@ export class Player {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else if (this.kiteMotion.started) this.ttTime += dt;
     }
-    this.invulnTimer = this.uberTimer = this.masks = 0;
+    this.invulnTimer = this.uberTimer = 0;
     this.freeSkate = this.skateOn = true;
     this.kiteGrabBoostHold=Math.max(0,this.kiteGrabBoostHold-dt);
     if(this.kiteGrabBoostHold===0)this.kiteGrabBoost=Math.max(0,this.kiteGrabBoost-KITE_GRAB.boostDecay*dt);
@@ -6794,24 +6741,21 @@ export class Player {
       } as Input;
       this.rawInput = input;
     }
-    // Uber advances once for every live simulation route (ordinary play, rope,
-    // and ledge hang) before SPECIAL is sampled. Keeping the tick here prevents
-    // the final fraction of a mask frame from authorizing a move after the
-    // powerup has expired later in the same step.
+    // Tick before sampling SPECIAL on every live route, including ropes and ledges.
     this.uberTimer = Math.max(0, this.uberTimer - dt);
-    const tripleMaskSpecial = this.tripleMaskSpecialActive;
+    const invincible = this.invincible;
     // SPECIAL commands live in raw SCREEN directions, before course/skate
     // remapping. Decode the two direction taps now so Triangle can reach grind
     // routing and same-tick ollie releases can reach Square air specials.
     this.special.step(dt, input.moveX, input.moveY);
     this.pendingSpecialFlip = input.spinPressed
-      ? this.special.peek('flip', tripleMaskSpecial)
+      ? this.special.peek('flip', invincible)
       : null;
     this.pendingSpecialGrab = input.grabPressed
-      ? this.special.peek('grab', tripleMaskSpecial)
+      ? this.special.peek('grab', invincible)
       : null;
     this.pendingSpecialGrind = input.grindPressed
-      ? this.special.peek('grind', tripleMaskSpecial)
+      ? this.special.peek('grind', invincible)
       : null;
     if (this.state === 'air' && this.ropeReleaseDuration > 0 && !this.doubleJumpAir) {
       // The backflip was paced for a drop back to the height it left. Where the floor is nearer than that
@@ -7371,8 +7315,6 @@ export class Player {
       }
     }
     if (this.bailDownT === 0) {
-      if (this.bailKeepsBoard && this.freeSkate) this.keepBoardAtRest = true;
-      this.bailKeepsBoard = false;
       this.ragActive = false;
       this.railBailRef = null;
       this.railBailKind = 'none';
@@ -7418,7 +7360,7 @@ export class Player {
     }
     this.sketchyT = Math.max(0, this.sketchyT - dt);
     this.softSkateImpactT = Math.max(0, this.softSkateImpactT - dt);
-    if (this.uberTimer > 0 && Math.random() < 0.5) this.emitSparks(1, 0xffd700, 1.2);
+    if (this.invincible && Math.random() < 0.5) this.emitSparks(1, 0xffd700, 1.2);
     if (this.grindBoostT > 0 && Math.random() < 0.7) this.emitSparks(1, 0xff4fd8, 1.6);
     // Actual planar speed from last step's displacement (any direction) —
     // the skate-entry gate uses this so sideways motion counts, not just the
@@ -7637,7 +7579,7 @@ export class Player {
         // Airborne landings own the spring launch in stepAir instead.
         if (this.state === 'ride' && this.grounded && this.freeSkate &&
             !this.isBailing && this.groundHit?.trampolineBounce !== undefined) {
-          this.bail(false, this.speed, 'trip');
+          this.bail(this.speed, 'trip');
         }
         break;
       }
@@ -8005,16 +7947,15 @@ export class Player {
       this.comboUses.set(label, uses + 1);
       pay = Math.round(base * repeat);
     }
-    // Three masks banked = the special state: every trick is renamed on the
-    // plate and pays extra — the THPS special-meter payoff, earned Crash-style.
-    if (isTrick && this.uberTimer > 0 && label) {
+    // Invincibility renames tricks and multiplies their value.
+    if (isTrick && this.invincible && label) {
       pay *= CONST.uberScoreMult;
-      shown = 'Tiki ' + label;
+      shown = 'Invincible ' + label;
     }
     if (inTrick && isTrick) this.special.award(pay);
     if (inTrick && isTrick && held) {
       this.heldTrickScores.set(held, {raw:base,paid:pay,factor:repeat,
-        power:this.uberTimer>0?CONST.uberScoreMult:1,seconds:0});
+        power:this.invincible?CONST.uberScoreMult:1,seconds:0});
     }
     if (inTrick) {
       this.comboPoints += pay;
@@ -8188,7 +8129,7 @@ export class Player {
       grounded: this.grounded, skating: this.freeSkate || this.airFromSkate,
       rail:this.grindRail,support:this.groundHit?.mesh,spinning:this.spinning,
       grinding: this.state === 'grind', attacking: this.spinning || this.flipT > 0 || this.slamActive || this.slamSquash > 0,
-      immune: this.invulnTimer > 0 || this.uberTimer > 0, shielded: this.masks > 0,
+      immune: this.invulnTimer > 0 || this.invincible,
     });
     if (result.strike && level.boss.phase > 1) {
       // An earned mouth grind or airborne spin rebounds into the arena.
@@ -8206,59 +8147,37 @@ export class Player {
       this.airborneT = 0; this.launchVy = this.vVel;
       this.charging = false; this.chargeTimer = 0;
     }
-    if (result.hurt && !this.spendMask()) {
-      if (result.fatal) this.die(result.impact ?? 'contact', level.boss.target);
-      else { this.invulnTimer = 1.65; this.invulnSilent = false; this.emitSparks(8, 0xffa56d, 2); }
-    }
+    if (result.hurt) this.die(result.impact ?? 'contact', level.boss.target);
   }
 
-  // Crash mask rules: masks come from mask crates only. The first two are
-  // held; the THIRD triggers temporary invincibility (uber) — auto-smash on
-  // touch, perfect rail balance, immune to everything except the pit.
-  private gainMask(): void {
+  /** Start or refresh timed invincibility. No gameplay trigger is currently assigned. */
+  startInvincibility(): void {
     this.runLevel?.lockTrialClock();
-    if (this.masks >= 2 || this.uberTimer > 0) {
-      this.uberTimer = CONST.uberTime;
-      this.emitSparks(14, 0xffd700, 2.5);
-      sfx.play('lifeGet', 1.0);
-    } else {
-      this.masks++;
-      sfx.play('maskGet', 0.9);
-    }
+    this.uberTimer = CONST.uberTime;
+    this.emitSparks(14, 0xffd700, 2.5);
+    sfx.play('lifeGet', 1.0);
   }
 
-  // Spend a mask to survive something. Returns true if one was available.
   // A BLAST DOESN'T CARE WHAT YOU WERE DOING. This used to live inside the
   // ride/air/grind block of step(), which meant a bomb going off in your face
   // while you hung off a ledge or rode a rope did nothing at all — and the
   // rope spin can set off a TNT itself. Called from every live path now.
-  // Uber, masks, and the flicker after spending one still block it.
   private blastCheck(level: Level): void {
     const st = this.state as MoveState;
     if (st === 'dead' || st === 'gameover' || st === 'finished') return;
     if(level.minefields?.contact(this.pos,this.prevPos,this.grounded,this.grindRail)){
       this.die('blast',this.pos);return;
     }
-    if (this.invulnTimer > 0 || this.uberTimer > 0) return;
+    if (this.invulnTimer > 0 || this.invincible) return;
     const center = BLAST_AT.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
     for (const ex of level.explosions) {
       if (ex.safe || ex.t > CONST.blastGrow + 0.05) continue;
       const r = ex.radius * Math.min(1, ex.t / CONST.blastGrow);
       if (center.distanceTo(ex.center) < r + 0.5) {
-        if (!this.spendMask()) this.die('blast', ex.center);
+        this.die('blast', ex.center);
         return;
       }
     }
-  }
-
-  private spendMask(): boolean {
-    if (this.masks <= 0) return false;
-    this.masks--;
-    this.invulnTimer = CONST.maskInvuln;
-    this.invulnSilent = false; // a mask absorb DOES flicker — no tumble to read
-    sfx.play('maskLoss', 0.9);
-    this.emitSparks(8, 0xffd27a, 2);
-    return true;
   }
 
   private clearCoyoteJumpWindow(): void {
@@ -9214,7 +9133,7 @@ export class Player {
       this.loopFailure={elapsed:0,tumbleStarted:false,
         side:rollAxis.clone().multiplyScalar(edgeFall?Math.sign(ride.lateral):-Math.sign(ride.shape.offset||1)),rollAxis,
         backward:new THREE.Vector3(-tangent.x,0,-tangent.z).normalize(),normal:normal.clone(),focus:this.pos.clone()};
-      this.bail(false,result.speed);
+      this.bail(result.speed);
       this.speed=retainedSpeed;this.vVel=retainedVertical;
       if (ride.side) {
         // (fallen from a side loop, he comes down in the lane of the half he fell from: onto its quarter, or past it)
@@ -9651,7 +9570,7 @@ export class Player {
       let control = fightStick * lipSgn * TUNING.lipControl;
       control *= this.safeGain(this.balanceEntryAge, control, runSign);
       this.stepBalanceCore(dt, runSign, instability, control, lipRamp);
-      if (this.uberTimer > 0 || this.balanceBoostT > 0) {
+      if (this.invincible || this.balanceBoostT > 0) {
         this.balance = 0;
         this.balanceVel = 0;
       }
@@ -9850,13 +9769,13 @@ export class Player {
     // Enter/leave free-heading mode. Walking and canned slides keep the
     // classic course-axis model; the board carves free — everywhere,
     // transitions included.
-    const free = this.bailKeepsBoard || (
+    const free =
       skating &&
       boardAvailable &&
       this.slideTimer <= 0 &&
       !slamFlat &&
       !this.crawling &&
-      this.skateBlockT <= 0);
+      this.skateBlockT <= 0;
     if (free && !this.freeSkate) {
       if (this.grounded && !this.isBailing) {
         sfx.play(boardTake('boardDown'), .31);
@@ -12414,13 +12333,11 @@ export class Player {
         const saved =
           hit.halfpipe !== undefined || hit.vert === true || hit.normal.y < TUNING.steepStand;
         if (stillTilted && !saved) {
-          if (this.uberTimer > 0) {
+          if (this.invincible) {
             // uber shrugs the whole thing off — ride on
           } else {
             this.landingScoring = false;
-            // A mask softens the SAME crash now — the ragdoll still plays and
-            // the combo survives it — instead of the old alpha-flash absorb.
-            this.bail(this.masks > 0);
+            this.bail();
             this.startRagdoll('side', Math.sign(this.speed) || 1);
             this.noteRagdollGroundImpact(hit);
             this.vVel = 3.4 + Math.min(2.2, Math.abs(this.speed) * 0.12);
@@ -12470,7 +12387,7 @@ export class Player {
       //  - Spin within spinTolerance of the 180 line = clean SWITCH landing:
       //    the stance flips and you ride away facing backward.
       //  - Anything between = you landed funny: bail.
-      // Uber shrugs a bail off; a mask absorbs it; otherwise you tumble.
+      // Invincibility prevents the landing bail.
       const TAU = Math.PI * 2;
       const a2 = ((this.grabSpinAngle % TAU) + TAU) % TAU;
       const dev0 = Math.min(a2, TAU - a2);
@@ -12502,7 +12419,7 @@ export class Player {
       const funny = (spun && offLine > sketchNet) || lateSpecialFlip;
       const sketchy = (spun && !funny && offLine > tol) || (flipLate && !funny);
       if (this.grabPhase !== 'none' || funny) {
-        if (this.uberTimer > 0) {
+        if (this.invincible) {
           this.grabPhase = 'none';
           this.grabT = 0;
           this.grabGraceTimer = 0;
@@ -12512,10 +12429,7 @@ export class Player {
           this.clearSpecialMoves();
         } else {
           this.landingScoring = false;
-          // A mask no longer buys the alpha-flash ride-on: the SAME crash
-          // plays (ragdoll and all) — the mask makes it cheap instead: a
-          // shorter knockdown, the deck stays with you, the combo survives.
-          this.bail(this.masks > 0);
+          this.bail();
           this.noteRagdollGroundImpact(hit);
           // A botched landing SLAPS the transition and the body kicks back up
           // off it — that rebound is what puts the ragdoll on show (grounded,
@@ -12585,8 +12499,8 @@ export class Player {
             // biggest air trick from the anti-farming curve.
             let fold = Math.round(spinBase * this.trickRepeat(spinName));
             this.comboUses.set(spinName, (this.comboUses.get(spinName) ?? 0) + 1);
-            if (this.uberTimer > 0) fold *= CONST.uberScoreMult;
-            const pfx = this.airGrabShown.startsWith('Tiki ') ? 'Tiki ' : '';
+            if (this.invincible) fold *= CONST.uberScoreMult;
+            const pfx = this.airGrabShown.startsWith('Invincible ') ? 'Invincible ' : '';
             this.renameLabel(this.airGrabShown, `${pfx}${spinName} ${this.grabTrickName}`);
             this.comboPoints += fold;
             this.comboHudActionRevision++;
@@ -12964,7 +12878,7 @@ export class Player {
     incomingPlanarZ: number,
     metalSpringImpact = false,
   ): boolean {
-    if ((this.slamActive && !metalSpringImpact) || this.isBailing || this.uberTimer > 0) return false;
+    if ((this.slamActive && !metalSpringImpact) || this.isBailing || this.invincible) return false;
     const descent = Math.max(0, this.airPeakY - hit.y);
     if (!metalSpringImpact && descent + 1e-4 < TUNING.hugeDropDistance) return false;
     const nl = Math.hypot(hit.normal.x, hit.normal.y, hit.normal.z) || 1;
@@ -12987,7 +12901,7 @@ export class Player {
       this.slamTailT = -1;
       sfx.play('crunch', .9, .55);
     }
-    this.bail(this.masks > 0, this.speed, 'landing', normalImpact);
+    this.bail(this.speed, 'landing', normalImpact);
     return true;
   }
 
@@ -13455,7 +13369,7 @@ export class Player {
     this.playerBox.setFromCenterAndSize(ROPE_P.set(this.pos.x, this.pos.y + half.y, this.pos.z), ROPE_V.set(half.x * 2, half.y * 2, half.z * 2));
     for (const pendulum of level.pendulums) {
       if (pendulum.box.isEmpty() || !this.playerBox.intersectsBox(pendulum.box)) continue;
-      if (this.uberTimer > 0 || this.invulnTimer > 0 || this.spendMask()) continue;
+      if (this.invincible || this.invulnTimer > 0) continue;
       this.ropeBody.release(0);
       this.ropeObj = null;
       this.ropeClimbDirection = 0;
@@ -14268,7 +14182,7 @@ export class Player {
         control *= this.safeGain(this.balanceEntryAge, control, runSign);
         const settle = this.balanceEntryEase(TUNING.manualCalm);
         this.stepBalanceCore(dt, runSign, instability * settle, control, ramp, settle);
-        if (this.uberTimer > 0 || this.balanceBoostT > 0) {
+        if (this.invincible || this.balanceBoostT > 0) {
           this.balance = 0;
           this.balanceVel = 0;
         }
@@ -15405,12 +15319,6 @@ export class Player {
     this.clearSpecialMoves();
   }
 
-  // Botched a grab landing: no death — you eat the floor, the pending combo
-  // is gone, and you shoulder-roll back to motion once the tumble finds stable
-  // ground. MASKED (a mask spent on a skating crash): the same wipeout at half
-  // severity — the ragdoll still plays (no more alpha-flash absorb), but the
-  // knockdown is short, the deck stays with you, and the combo survives the
-  // tumble. That's what the mask buys now: continuity, not invisibility.
   /** Capture every planar motion channel before wipeout cancellation clears it. */
   private captureWipeoutVelocity(out: THREE.Vector3): boolean {
     const exactSlide =
@@ -15564,7 +15472,6 @@ export class Player {
   }
 
   private armBailRecovery(duration: number): void {
-    this.bailKeepsBoard = false;
     this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailSpinSeed = this.simSeed;
@@ -15619,7 +15526,7 @@ export class Player {
     if (
       this.isBailing ||
       this.invulnTimer > 0 ||
-      this.uberTimer > 0 ||
+      this.invincible ||
       this.state === 'dead' ||
       this.state === 'gameover'
     )
@@ -15639,12 +15546,11 @@ export class Player {
     this.airMomentum = true;
     this.armBailRecovery(0.9);
     this.invulnTimer = Math.max(1.1, this.bailDownT + 0.15);
-    this.invulnSilent = true;
     this.startRagdoll('side', sideSign);
     return true;
   }
 
-  private bail(masked = false, impactSpeed = this.speed, cause: WipeoutCause = 'balance', impact = Math.abs(impactSpeed), releaseSpin?: THREE.Vector3): void {
+  private bail(impactSpeed = this.speed, cause: WipeoutCause = 'balance', impact = Math.abs(impactSpeed), releaseSpin?: THREE.Vector3): void {
     this.retireWallKickFlight(); // a tumble reads momentum as axisF * speed
     if (this.kiteTowing) { this.die(cause); return; }
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
@@ -15663,11 +15569,6 @@ export class Player {
     const travelX = this.axisF.x * travelSign, travelZ = this.axisF.z * travelSign;
     const fallX = manualFailure ? -balanceSign * travelX : -travelZ * balanceSign;
     const fallZ = manualFailure ? -balanceSign * travelZ : travelX * balanceSign;
-    if (masked) {
-      this.masks--;
-      sfx.play('maskLoss', 0.9);
-      this.emitSparks(8, 0xffd27a, 2);
-    }
     // The knockdown scales with the crash: a walking-pace flop is the old
     // beat, a full-charge wreck stays down nearly a second longer (mash still
     // shortens it). The invuln grace is pinned to OUTLAST whatever we rolled —
@@ -15681,9 +15582,7 @@ export class Player {
     const entryX = BAIL_V.x, entryZ = BAIL_V.z;
     const entryPlanar = BAIL_V.length();
     const entryVertical = this.vVel;
-    const bailDuration =
-      (CONST.bailDownTime + Math.min(0.9, entryPlanar * 0.035)) *
-      (masked ? 0.55 : 1);
+    const bailDuration = CONST.bailDownTime + Math.min(0.9, entryPlanar * 0.035);
     // Keep (a fraction of) the momentum instead of zeroing it: a 23 u/s crash
     // and a walking-pace crash should not be the same event. vVel is left alone
     // so the fall completes naturally rather than freeze-framing in the air.
@@ -15694,7 +15593,6 @@ export class Player {
     this.vertLatVel *= TUNING.bailSpeedKeep;
     this.armBailRecovery(bailDuration);
     if (this.bailPhysics === 'active') {
-      this.bailKeepsBoard = masked && hadBoard;
       this.bailEntryTravel.set(entryX, entryVertical, entryZ);
       this.bailSeverity = impact;
       this.feetFirstLanding = cause === 'landing' && !hadBoard;
@@ -15705,15 +15603,8 @@ export class Player {
       if (this.bailKnockdown.strength > 0)
         this.bailRecoverDuration = BAIL_RECOVER_TIME + .5 * this.bailKnockdown.strength;
     }
-    this.invulnTimer = Math.max(CONST.maskInvuln, this.bailDownT + 0.15);
-    this.invulnSilent = true; // the ragdoll IS the indicator — no alpha flash
-    if (masked) {
-      // the combo lives through the knockdown, with a beat past the get-up
-      // to continue the line
-      this.comboTimer = Math.max(this.comboTimer, this.bailDownT + 1.0);
-    } else {
-      this.loseCombo();
-    }
+    this.invulnTimer = Math.max(CONST.bailInvuln, this.bailDownT + 0.15);
+    this.loseCombo();
     this.sound.reaction(cause==='rail' || impact>14 || Math.abs(entryVertical)>14);
     this.emitSparks(8, 0xffb545, 2);
     if (cause === 'balance') {
@@ -15728,7 +15619,7 @@ export class Player {
           this.vVel, entryZ * carry + fallZ * slip));
       }
       this.bailMotion.reset();
-      const canStepOff = manualFailure && hadBoard && !masked && this.grounded && this.state === 'ride' &&
+      const canStepOff = manualFailure && hadBoard && this.grounded && this.state === 'ride' &&
         this.groundHit && !this.groundHit.lethal && !this.groundHit.outOfBounds && !this.groundHit.slippy &&
         !this.slipping && this.groundHit.normal.y >= .78 && entryPlanar >= .8 && Math.max(entryPlanar, impact) <= 7;
       if (canStepOff) {
@@ -15753,8 +15644,7 @@ export class Player {
     } else this.startRagdoll(cause === 'wall' ? 'back' : cause === 'trip' || cause === 'rail' ? 'forward' : 'air',
       0, this.bodyGroup, false, releaseSpin);
     if (!this.articulated?.active && !this.bailStagger.active) this.bailMotion.impact(Math.max(Math.abs(impactSpeed), impact) * .65);
-    // A MASKED crash keeps the deck with you — the quick get-up rides on.
-    if (hadBoard && !masked) {
+    if (hadBoard) {
       this.throwBoard();
       if (this.bailPhysics === 'active' && this.looseBoard) {
         const along = manualFailure ? -balanceSign : 0;
@@ -16025,7 +15915,7 @@ export class Player {
     // rails. Left/right input fights it; slow grinds are somewhat wobblier.
     // Pegging the meter starts a short CRITICAL beat — slam the stick the
     // other way and you can still save it — before the bail.
-    // The third-mask uber locks the needle dead center.
+    // Invincibility locks the needle dead center.
     const rawSpeedFactor = THREE.MathUtils.clamp(
       TUNING.grindSpeed / Math.max(this.grindVel, 1),
       0.6,
@@ -16065,7 +15955,7 @@ export class Player {
     let control = lean * TUNING.balanceControl;
     control *= this.safeGain(this.balanceEntryAge, control, runSign);
     this.stepBalanceCore(dt, runSign, instability * calm, control, ramp, calm);
-    if (rail.chiefTongueAssist || this.uberTimer > 0 || this.balanceBoostT > 0) {
+    if (rail.chiefTongueAssist || this.invincible || this.balanceBoostT > 0) {
       this.balance = 0;
       this.balanceVel = 0;
     } // perfect balance
@@ -16074,11 +15964,6 @@ export class Player {
       if (Math.sign(this.balanceVel) === this.balance) this.balanceVel = 0; // kill outward momentum: a counter-tap can still save it
       this.balanceCritT += dt;
       if (this.balanceCritT > TUNING.bailGrace) {
-        // NO MASK SAVE. A mask is armour against things that hit you; falling
-        // off a rail is a skill you did not execute, and letting a mask undo
-        // it meant the balance meter had no teeth while you were holding one.
-        // The third-mask invincibility (uberTimer) still pins the needle at
-        // zero further up, so being genuinely invincible still can't bail.
         if (this.tryGrindDropIn(level)) {
           return;
         } else {
@@ -16880,8 +16765,7 @@ export class Player {
     this.balance = 0;
     this.balanceCritT = 0;
     this.sound.reaction(false);
-    this.invulnTimer = CONST.maskInvuln; // consistent with every other wipeout
-    this.invulnSilent = true; // the tumble is the tell, not the flicker
+    this.invulnTimer = CONST.bailInvuln; // consistent with every other wipeout
     this.loseCombo();
     this.emitSparks(8, 0xffb545, 2);
     // A failed rail balance is a WIPEOUT: the body rolls off the
@@ -17580,7 +17464,7 @@ export class Player {
       this.captureWipeoutVelocity(BAIL_V);
       const entrySpeed=Math.max(8,Math.hypot(BAIL_V.x,BAIL_V.z));
       // Preserve the real board for bail() to eject, including a rail entry.
-      this.airFromSkate=true;this.bail(false,entrySpeed,'trip',entrySpeed);
+      this.airFromSkate=true;this.bail(entrySpeed,'trip',entrySpeed);
       if(this.grindRail)this.railLeft();this.grindRail=null;this.grindRun=null;this.grindCrate=null;
       this.wallriding=false;this.wallPath=null;this.vertAir=this.pipeHang=this.vertTracked=false;
       this.hangPipe=null;this.lockedCoping=null;this.parkWallGlue=false;this.vertLatVel=0;this.pipeEndFly=false;this.rollOffT=0;
@@ -17712,7 +17596,7 @@ export class Player {
         if (hit === 'trip') {
           const speed = this.state === 'grind' ? this.grindVel : this.speed;
           this.airFromSkate = true;
-          this.bail(false, speed, 'trip', Math.abs(speed));
+          this.bail(speed, 'trip', Math.abs(speed));
           this.tripObstacle = can.tripBounds;
           if (this.grindRail) { this.railLeft(); this.grindRail = null; this.grindRun = null; this.grindCrate = null; }
           if (this.articulated?.active) this.articulated.wall = this.tripObstacle;
@@ -17935,10 +17819,7 @@ export class Player {
       const solid=c.metal||c.metalBounce||c.bang||c.nitroBang;
       const crateTouch=crateStompContacts.has(c)||(solid?this.playerBox:this.crateBodyBox).intersectsBox(c.box);
       if (!c.alive || c.pending) continue; // outline ghosts: no collision at all
-      // A METAL BOX COMING DOWN ON YOU IS A DEATH. It cannot be smashed and it
-      // cannot be stomped aside, so standing under one is not a situation with
-      // an out. Same terms as a crusher: uber and invuln wave it off, a mask
-      // is spent, otherwise it is fatal.
+      // Falling metal is fatal outside invincibility or recovery grace.
       if (
         (c.metal || c.metalBounce || c.bang || c.nitroBang) &&
         c.fallVel !== undefined &&
@@ -17947,7 +17828,7 @@ export class Player {
         crateTouch &&
         this.isCenteredFallingMetalContact(c.box)
       ) {
-        if (this.uberTimer <= 0 && this.invulnTimer <= 0 && !this.spendMask()) {
+        if (!this.invincible && this.invulnTimer <= 0) {
           this.die('crush', c.box.getCenter(BLAST_AT));
           return;
         }
@@ -18011,14 +17892,10 @@ export class Player {
         break;
       }
       if (c.nitro) {
-        // Nitro: body contact detonates it — fatally, unless uber or a mask
-        // (or the invuln flicker from one) absorbs the hit.
+        // Protected riders can detonate Nitro safely on contact.
         if (crateTouch) {
-          if (this.uberTimer > 0 || this.invulnTimer > 0) {
+          if (this.invincible || this.invulnTimer > 0) {
             level.detonate(c, true); // plow straight through it
-          } else if (this.spendMask()) {
-            level.detonate(c, true);
-            this.speed *= 0.6;
           } else {
             level.detonate(c);
             this.die('blast', c.mesh.position);
@@ -18038,9 +17915,6 @@ export class Player {
         // away — the box was scenery with a countdown. The blast is lethal now
         // however it started, so the only question is whether you are clear of
         // it: light the fuse and run, or pop it at speed and outrun the sphere.
-        // Uber, a mask, and the flicker after spending one still cover you
-        // (the blast test player-side reads those), so nothing that used to
-        // protect you stopped protecting you.
         if (this.spinHitsCrate(level, c)) {
           level.detonate(c);
         } else if (crateTouch) {
@@ -18050,10 +17924,10 @@ export class Player {
             // body back into the sky — the same defect the plain-crate,
             // arrow-crate and '!' branches each guard against.
             if (this.grounded) this.pushOutOfCrate(c.box);
-          } else if (this.uberTimer > 0 || this.sliding || mantleContact) {
+          } else if (this.invincible || this.sliding || mantleContact) {
             level.detonate(c);
           } else if (this.state === 'grind') {
-            if (this.grindVel >= TUNING.smashSpeed || this.spendMask()) level.detonate(c);
+            if (this.grindVel >= TUNING.smashSpeed) level.detonate(c);
             else this.bailFromRail(0);
           } else if (crateStompContacts.has(c)) {
             if (this.slamActive) {
@@ -18106,20 +17980,11 @@ export class Player {
             // tumbling body: the trampoline is scenery (no mid-ragdoll Boing)
             if (this.grounded) this.pushOutOfCrate(c.box);
           } else if (this.state === 'grind') {
-            // Wood uses the ordinary board contact rule. A mask can absorb
-            // a slow coasting impact on wood or let the rider pass metal.
-            //
-            // The metal case MUST read the invuln window first. Metal is never
-            // removed, so the overlap persists for as many fixed steps as it
-            // takes to grind clear — and an unguarded spendMask() here charged
-            // a mask EVERY ONE of those steps, emptying the whole stock and
-            // then bailing anyway. One mask now buys the pass-through and its
-            // invuln covers the rest of the contact.
             if (c.bouncy) {
-              if (canSmashWood || this.spendMask())
+              if (canSmashWood)
                 this.smashCrate(level, c);
               else this.bailFromRail(0);
-            } else if (this.invulnTimer <= 0 && !this.spendMask()) {
+            } else if (this.invulnTimer <= 0) {
               this.bailFromRail(0);
             }
           } else if (crateStompContacts.has(c) && this.slamActive) {
@@ -18160,7 +18025,7 @@ export class Player {
             this.vVel = -1; // head bonk on the underside
           } else if (
             c.bouncy &&
-            (this.uberTimer > 0 || mantleContact ||
+            (this.invincible || mantleContact ||
               (this.freeSkate && canSmashWood))
           ) {
             // A side hit breaks a wooden arrow. Landing on its lid bounces above.
@@ -18195,8 +18060,8 @@ export class Player {
             this.vVel = Math.min(this.vVel, -1);
           } else if (this.state === 'grind') {
             // a slab across the rail line knocks you off like any other
-            // unbreakable box, unless a mask covers it
-            if (this.invulnTimer <= 0 && !this.spendMask()) this.bailFromRail(0);
+            // An unbreakable box stops the grind outside recovery grace.
+            if (this.invulnTimer <= 0) this.bailFromRail(0);
           } else if (this.isLatchedCrateTopCarry(c.box)) {
             // Crate-top carry, not a side impact.
           } else {
@@ -18236,7 +18101,7 @@ export class Player {
             this.vVel = -1;
           } else if (this.state === 'grind') {
             level.triggerBang(c); // grind-through flips it — no bail, no shove
-          } else if (this.sliding || this.uberTimer > 0) {
+          } else if (this.sliding || this.invincible) {
             level.triggerBang(c);
             this.pushOutOfCrate(c.box);
           } else if (this.isLatchedCrateTopCarry(c.box)) {
@@ -18261,15 +18126,15 @@ export class Player {
           // the sky.) Airborne it arcs clean over with no shove — a push here
           // pins the arc against the near face; down and sliding it's a wall.
           if (this.grounded) this.pushOutOfCrate(c.box);
-        } else if (this.uberTimer > 0 && !crateStompContacts.has(c)) {
+        } else if (this.invincible && !crateStompContacts.has(c)) {
           // Uber: boxes shatter on touch (stomps below still bounce).
           this.smashCrate(level, c);
         } else if (this.sliding || mantleContact) {
           // Slides and pull-ups smash wood without breaking stride.
           this.smashCrate(level, c);
         } else if (this.state === 'grind') {
-          // Slow coasting can knock the rider off. A mask crate always pays out.
-          if (c.mask || canSmashWood || this.spendMask()) this.smashCrate(level, c);
+          // Slow coasting can knock the rider off.
+          if (canSmashWood) this.smashCrate(level, c);
           else this.bailFromRail(0);
         } else if (crateStompContacts.has(c)) {
           // Crash rules: landing on top breaks it and bounces you — high
@@ -18413,7 +18278,7 @@ export class Player {
           sfx.play('crateBounce', 0.7);
           continue;
         }
-        if (!crabStomp && (this.uberTimer > 0 || this.sliding) && e.meleeKill) {
+        if (!crabStomp && (this.invincible || this.sliding) && e.meleeKill) {
           // Uber plows through; Crash 3 rules: the slide takes out enemies too.
           if (level.killEnemy(e, undefined, this.debrisSpinToken))
             this.score(CONST.ptsEnemy, 'Takedown');
@@ -18443,19 +18308,11 @@ export class Player {
           // Not a valid attack for this foe. If it's dangerous right now it
           // hurts (spikes, active blades, a dashing bull, a bad-timed stomp on
           // a leaping frog); if it's in a safe window (retracted blades, a
-          // dizzy bull) you just bump it. invuln grace + mask absorb apply.
+          // dizzy bull) you just bump it.
           if (!e.touchHurt) continue;
-          if (this.uberTimer > 0 || this.invulnTimer > 0) continue;
+          if (this.invincible || this.invulnTimer > 0) continue;
           this.enemyTouch.copy(bodyContact ? e.box : e.attackBox!).expandByScalar(-0.15);
           if (!this.playerBox.intersectsBox(this.enemyTouch)) continue;
-          if (this.spendMask()) {
-            const away = this.pos.clone().sub(e.group.position).setY(0);
-            if (away.lengthSq() < 0.01) away.copy(this.axisF).multiplyScalar(-1);
-            away.normalize();
-            this.pos.addScaledVector(away, 1.1);
-            this.speed *= 0.4;
-            continue;
-          }
           // Only a descending hopper arriving above the torso is a crush.
           // Side contact keeps the ordinary intact defeat animation.
           const crushed = e.kind === 'hopper' && e.vy < -1 &&
@@ -18506,43 +18363,34 @@ export class Player {
         }
         continue;
       }
-      if (this.uberTimer > 0 || this.sliding) {
+      if (this.invincible || this.sliding) {
         level.defeatAngryBall(value);
         this.score(CONST.ptsEnemy, 'Angry Ball');
         continue;
       }
       if (this.invulnTimer > 0) continue;
-      if (this.spendMask()) {
-        this.speed *= 0.5;
-        continue;
-      }
       this.die();
       return;
     }
 
-    // Sentry orbs: contact hurts (uber/invuln/mask absorb it); the orb pops.
+    // Sentry orbs: contact hurts (temporary protection blocks it); the orb pops.
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
       const pr = level.projectiles[i];
       if (!this.playerBox.intersectsBox(pr.box)) continue;
       level.popProjectile(i);
-      if (this.uberTimer > 0 || this.invulnTimer > 0) continue;
-      if (this.spendMask()) { this.speed *= 0.6; continue; }
+      if (this.invincible || this.invulnTimer > 0) continue;
       this.die();
       return;
     }
 
-    // Chase-course boulders are fatal mass: masks and temporary protection cannot stop them.
+    // Chase-course boulders are fatal mass: temporary protection cannot stop them.
     for (const st of level.stones) {
       if (this.playerBox.intersectsBox(st.box)) {
         if(st.chase||level.boulder?.course){
           this.fatalChaseBoulder=st.chase?(level.boulder?.course?.actors.findIndex(a=>a.stone===st)??-1):-1;
           this.die('crush',st.box.getCenter(BLAST_AT));return;
         }
-        if (this.uberTimer > 0 || this.invulnTimer > 0) continue;
-        if (this.spendMask()) {
-          this.speed *= 0.5;
-          continue;
-        }
+        if (this.invincible || this.invulnTimer > 0) continue;
         this.die('crush', st.box.getCenter(BLAST_AT));
         return;
       }
@@ -18567,11 +18415,7 @@ export class Player {
         // Post-bail invulnerability shields against enemies/repeat hits, not
         // against falling off a rail or rope directly into a death pit basin.
         const railBailPit = isPit && this.isBailing && this.railBailRef !== null;
-        if (!railBailPit && (this.uberTimer > 0 || this.invulnTimer > 0)) continue;
-        if (!railBailPit && this.spendMask()) {
-          this.speed *= 0.5;
-          continue;
-        }
+        if (!railBailPit && (this.invincible || this.invulnTimer > 0)) continue;
         this.die(railBailPit ? 'pit' : 'contact');
         return;
       }
@@ -18598,11 +18442,7 @@ export class Player {
       if (!this.playerBox.intersectsBox(cr.box)) continue;
       if (cr.crushing) {
         if(level.boulder?.course){this.die('crush',cr.box.getCenter(BLAST_AT));return;}
-        if (this.uberTimer > 0 || this.invulnTimer > 0) continue;
-        if (this.spendMask()) {
-          this.speed *= 0.5;
-          continue;
-        }
+        if (this.invincible || this.invulnTimer > 0) continue;
         this.die('crush', cr.box.getCenter(BLAST_AT));
         return;
       }
@@ -19086,7 +18926,6 @@ export class Player {
     this.cancelWipeoutActions();
 
     this.bailDownT = 0;
-    this.bailKeepsBoard = false;
     this.bailObstruction.reset();
     this.articulated?.clear();
     this.bailRecoverT = -1;
@@ -19149,7 +18988,6 @@ export class Player {
     this.flipTimer = 0;
     this.flipT = 0;
     this.invulnTimer = 0;
-    this.invulnSilent = false;
 
     const planar = BAIL_V.length();
     if (planar > 1e-4) {
@@ -19218,7 +19056,7 @@ export class Player {
     }
     const impact = this.freeSkate || this.state === 'grind' ? 'smash' : 'pop';
     sfx.play('checkpoint', .52);
-    level.activateCheckpoint(cp, this.cratesBroken, this.fruit, this.masks, this.points, impact);
+    level.activateCheckpoint(cp, this.cratesBroken, this.fruit, this.points, impact);
     this.onCheckpoint();
   }
 
@@ -19333,17 +19171,15 @@ export class Player {
     this.crateReward(c, fruitOverride);
   }
 
-  // What falls out of a broken box. Mystery crates roll their contents.
   /** What breaking a crate pays. `blasted`: a Nitro's or a TNT's blast broke it, and whatever was in it went up
-   * with it: no fruit, life or mask (the box still counts; the caller tallies it). */
+   * with it: no fruit or life (the box still counts; the caller tallies it). */
   private crateReward(c: Crate, fruitOverride?: number, blasted = false): void {
     if (c.empty) return;
     // Explosives now count toward the box tally, but blowing one up is not a
     // reward — no fruit falls out of a nitro.
     if (c.nitro || c.tnt) return;
     // RUN-MODE rules (time trial / combo run): numbered crates freeze the
-    // clock, boost crates pay out speed or perfect balance, masks still
-    // work — everything else is an empty box. No fruit, no lives.
+    // clock and balance crates grant perfect balance. Other boxes pay nothing.
     if (this.ttActive || this.comboRun || c.timeSecs || c.boost) {
       if (c.timeSecs) {
         this.ttFreeze += c.timeSecs;
@@ -19353,28 +19189,18 @@ export class Player {
         this.balanceBoostT = Math.min(this.balanceBoostT + 6, 24); // stacks — up to four laps of the ring
         this.emitSparks(10, 0x46e882, 2.2);
         sfx.play('crystalGet', 0.5, 1.2);
-      } else if (c.mask && !blasted) {
-        this.gainMask();
       }
       return;
     }
     if (blasted) return;
     if (fruitOverride !== undefined) {
       this.spawnFruit(c.box, fruitOverride);
-    } else if (c.mask) {
-      this.gainMask();
     } else if (c.life) {
       this.gainLife();
     } else if (c.multiHit) {
       // A force-smash (spin/slam/skate/grind) bypasses the five-hit
       // sequence and pays the deliberately smaller one-fruit consolation.
       this.spawnFruit(c.box, 1);
-    } else if (c.mystery) {
-      const r = this.simRand();
-      if (r < 0.55) this.spawnFruit(c.box, 5);
-      else if (r < 0.8) this.spawnFruit(c.box, 10);
-      else if (r < 0.93) this.gainMask();
-      else this.gainLife();
     } else {
       this.spawnFruit(c.box);
     }
@@ -20175,7 +20001,7 @@ export class Player {
       // Wall impacts roll launch before bail(); the thrown board then consumes
       // its own deterministic samples, and carry is selected afterward.
       const launch = this.bailPhysics === 'classic' ? this.lowObstacleTripLaunch(s0, box.max.y) : 0;
-      this.bail(false, s0, 'trip', Math.abs(s0) * frontal);
+      this.bail(s0, 'trip', Math.abs(s0) * frontal);
       this.tripObstacle = box;
       if (this.articulated?.active) {
         this.articulated.wall = box;
@@ -20193,7 +20019,7 @@ export class Player {
       this.emitSparks(8, 0xffd166, 2);
       return;
     }
-    this.bail(false, s0, 'wall', Math.abs(s0) * frontal);
+    this.bail(s0, 'wall', Math.abs(s0) * frontal);
     if (this.articulated?.active) {
       if (box) this.articulated.wall = box;
       this.speed = 0;
@@ -20226,7 +20052,7 @@ export class Player {
     if (into <= .75) return this.isBailing;
     if (!this.isBailing) {
       if (into < Math.max(8, TUNING.wallBailSpeed * .65)) return false;
-      this.bail(false, this.speed, 'wall', into);
+      this.bail(this.speed, 'wall', into);
       if (!this.isBailing) return true; // A fatal impact already started the death sequence.
     }
     if (this.articulated?.active && this.bailRecoverT >= 0) this.interruptBailRecovery();
@@ -20304,7 +20130,7 @@ export class Player {
       if (level.isRopeRail(rail)) continue;
       this.pos.y = s.point.y + 0.02; // folded over the bar
       const signedEntrySpeed = this.speed;
-      this.bail(false, signedEntrySpeed, 'rail', Math.max(-this.vVel, Math.abs(signedEntrySpeed))); // preserve the incoming contact before launch
+      this.bail(signedEntrySpeed, 'rail', Math.max(-this.vVel, Math.abs(signedEntrySpeed))); // preserve the incoming contact before launch
       if (this.articulated?.active) {
         this.articulated.rail = rail;
         this.regrindCd = Math.max(this.regrindCd, .5);
@@ -20338,7 +20164,7 @@ export class Player {
     const cz = (box.min.z + box.max.z) / 2 - this.pos.z;
     const cl = Math.hypot(cx, cz) || 1;
     if ((cx * this.axisF.x * dir + cz * this.axisF.z * dir) / cl < 0.55) return false;
-    this.bail(false, s0, 'trip'); // combo gone, deck thrown, invuln on (keeps ~half the speed)
+    this.bail(s0, 'trip'); // combo gone, deck thrown, invuln on (keeps ~half the speed)
     if (this.articulated?.active) {
       this.articulated.wall = this.tripObstacle = box;
       return true;
@@ -23066,9 +22892,7 @@ export class Player {
 
   // The hang must not be a damage shelter: the boulder, blasts, crushers,
   // foes, and sentry orbs still connect while you dangle (pits/killY cannot
-  // reach a hang). Uber/invuln shrug it off; a mask breaks the GRIP instead
-  // of you; bare-handed, it's a death like any other. Returns true if the
-  // hang ended (dead or knocked off).
+  // reach a hang). Return true if the hit ended the hang.
   private hangHazards(level: Level): boolean {
     if(level.desertContacts?.fatal(this.prevPos,this.pos,this.hitboxHalf)){this.die('contact');return true;}
     const cx = this.pos.x;
@@ -23111,11 +22935,7 @@ export class Player {
       }
     }
     if (!hit) return false;
-    if (this.uberTimer > 0 || this.invulnTimer > 0) return false;
-    if (this.spendMask()) {
-      this.ledgeLetGo(); // the hit knocks you off the wall, not out
-      return true;
-    }
+    if (this.invincible || this.invulnTimer > 0) return false;
     this.die(cause, origin);
     return true;
   }
@@ -24095,7 +23915,7 @@ export class Player {
     // at chest height can't be tumbled over — that one's a clothesline,
     // the old near-side knockdown, whipped backward.
     const low = railY < this.pos.y + Math.max(0, TUNING.tripMaxHeight);
-    this.bail(false, signedEntrySpeed, low ? 'trip' : 'wall', impact);
+    this.bail(signedEntrySpeed, low ? 'trip' : 'wall', impact);
     // Kite contact is fatal. Its collapse owns the state and velocity;
     // the ordinary caught-truck launch must not revive it as an air state.
     if ((this.state as MoveState) === 'dead') return;
@@ -24790,7 +24610,7 @@ export class Player {
         this.pos.x = s.point.x + nx * (RAIL_BAR.body + 0.01);
         this.pos.z = s.point.z + nz * (RAIL_BAR.body + 0.01);
         const signedEntrySpeed = this.speed;
-        this.bail(false, signedEntrySpeed, 'rail', Math.max(closing, Math.abs(signedEntrySpeed) * 0.6));
+        this.bail(signedEntrySpeed, 'rail', Math.max(closing, Math.abs(signedEntrySpeed) * 0.6));
         if ((this.state as MoveState) === 'dead') return true;
         this.regrindCd = Math.max(this.regrindCd, 0.5);
         if (this.articulated?.active) this.articulated.rail = rail;
@@ -25591,7 +25411,7 @@ export class Player {
               side * 0.35 * TUNING.ragSpin,
               railFz * side * 1.05 * TUNING.ragSpin,
             );
-    this.bail(false, mag, 'rail', Math.max(outcome === 'side' ? 6 : 8, mag), releaseSpin);
+    this.bail(mag, 'rail', Math.max(outcome === 'side' ? 6 : 8, mag), releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
     this.railBailRef = rail;
     this.railBailKind = 'slip';
@@ -25786,7 +25606,7 @@ export class Player {
       (-perpZ * foldPitch + tz * sideRoll) * TUNING.ragSpin,
     );
     const impact = Math.max(fallSpeed, planarSpeed, wasSlam ? CONST.slamSpeed : 8);
-    this.bail(false, planarSpeed, 'rail', impact, releaseSpin);
+    this.bail(planarSpeed, 'rail', impact, releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
     this.railBailRef = rail;
     this.railBailKind = 'nutshot';
@@ -25896,7 +25716,7 @@ export class Player {
       (tz * sideSign * slamSpin - perpZ * 1.8) * TUNING.ragSpin,
     );
     const impact = Math.max(fallSpeed, planarSpeed, CONST.slamSpeed);
-    this.bail(false, planarSpeed, 'rail', impact, releaseSpin);
+    this.bail(planarSpeed, 'rail', impact, releaseSpin);
     if ((this.state as MoveState) === 'dead') return;
     this.railBailRef = rail;
     this.railBailKind = 'slam';
@@ -26100,9 +25920,7 @@ export class Player {
       }
       if (style && (this.freeSkate || this.airFromSkate) && !this.looseBoard) this.throwBoard(true);
     }
-    // A pit/death ends the worn third mask immediately. Respawn also clears it,
-    // but waiting for the blackout would leave forced SPECIAL (and uber audio)
-    // live after the mask visual and player agency were already gone.
+    // Death ends forced SPECIAL and its theme immediately.
     this.uberTimer = 0;
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
@@ -30614,14 +30432,7 @@ export class Player {
       if (this.boardSnapT > 0) this.boardG.visible = false; // snapped: no deck until the get-up ends
     }
     if (this.upperG) this.upperG.rotation.z = (grabMirrored ? -.10 : .10) * this.grabRoll * this.grabPose; // the grab's roll goes with its arms
-    // Mask hovers at the shoulder; the whole body flickers during
-    // mask-invulnerability grace — but NOT during a wipeout's own grace:
-    // the ragdoll already says everything the flash used to.
-    this.bodyGroup.visible =
-      this.invulnTimer <= 0 ||
-        this.invulnSilent ||
-        Math.sin(this.runTime * 45) > -0.2 ||
-        this.state === 'dead';
+    this.bodyGroup.visible = true;
     // On foot, an ordinary attack replaces the rider with the baked character
     // sculpture and character rings. A spin that STARTS while genuinely
     // grounded on the skateboard keeps the native rider/deck rotation and gets
@@ -30642,8 +30453,6 @@ export class Player {
       this.spinEffects.update({
         step: Math.floor(this.runTime * 60 + 0.000000001),
         active,
-        // Do not fold bodyVisible into this authority: invulnerability flicker
-        // must never let one attack-start tick route a board spin to the halo.
         boardAttached,
         groundedSkate,
         bodyVisible,
@@ -31621,10 +31430,6 @@ export class Player {
       _plantC.set(0, mountPose.lift, 0).applyMatrix4(_plantInv).sub(_plantO);
       this.riderG.position.add(_plantC);
     }
-    // Rope grips and sole planting can still translate the body root. Resolve
-    // the mask from the final head socket only after every post-pose correction.
-    // Mask sockets live under the presentation mount, so sample them only after
-    // both the authored head pose and the head profile land.
     this.playerAnimationBridge.applyFinalOverlay(dt);
     // (going up a ledge: what is kept out of it is kept out of it in the pose as it will be drawn)
     this.alignBoardLedge(dt, true);
@@ -31642,42 +31447,30 @@ export class Player {
     if (this.boardLedgeRolling) this.boardClimbTakeOff(this.boardLedge!);
     // (...and the deck, as it will be drawn: a hand that takes it up takes it from there)
     if (this.boardG) { this.boardG.getWorldPosition(this.drawnDeckAt).sub(this.pos); this.boardG.getWorldQuaternion(this.drawnDeckQ); }
-    this.prepareMaskPresentation();
-    if (this.maskMesh) {
-      const uber = this.uberTimer > 0;
-      const two = !uber && this.masks >= 2;
-      const vis = this.maskMesh.visible;
-      // Pink spark comet-tail on the 2nd + 3rd mask: streams off the mask (2nd)
-      // or the skater (3rd), trailing opposite to how the skater is moving.
-      if ((two || uber) && vis) {
-        this.maskSparkT += dt;
-        const interval = uber ? 0.022 : 0.032;
-        const ex = uber ? this.pos.x : this.maskMesh.position.x;
-        const ey = uber ? this.pos.y + 1.1 : this.maskMesh.position.y;
-        const ez = uber ? this.pos.z : this.maskMesh.position.z;
-        const spread = uber ? 0.7 : 0.4;
-        while (this.maskSparkT >= interval) {
-          this.maskSparkT -= interval;
-          const s = this.maskSparks.find((k) => k.life <= 0);
-          if (!s) break;
-          s.sprite.position.set(
-            ex + (Math.random() - 0.5) * spread,
-            ey + (Math.random() - 0.5) * spread,
-            ez + (Math.random() - 0.5) * spread,
-          );
-          s.vel.set(
-            -this.lastVelX * 0.35 + (Math.random() - 0.5) * 1.2,
-            Math.random() * 0.8 + 0.3,
-            -this.lastVelZ * 0.35 + (Math.random() - 0.5) * 1.2,
-          );
-          s.maxLife = 0.4 + Math.random() * 0.3;
-          s.life = s.maxLife;
-        }
+    if (this.invincible && this.state !== 'dead' && this.state !== 'gameover') {
+      this.invincibilitySparkT += dt;
+      const interval = 0.022;
+      const spread = 0.7;
+      while (this.invincibilitySparkT >= interval) {
+        this.invincibilitySparkT -= interval;
+        const s = this.invincibilitySparks.find((k) => k.life <= 0);
+        if (!s) break;
+        s.sprite.position.set(
+          this.pos.x + (Math.random() - 0.5) * spread,
+          this.pos.y + 1.1 + (Math.random() - 0.5) * spread,
+          this.pos.z + (Math.random() - 0.5) * spread,
+        );
+        s.vel.set(
+          -this.lastVelX * 0.35 + (Math.random() - 0.5) * 1.2,
+          Math.random() * 0.8 + 0.3,
+          -this.lastVelZ * 0.35 + (Math.random() - 0.5) * 1.2,
+        );
+        s.maxLife = 0.4 + Math.random() * 0.3;
+        s.life = s.maxLife;
       }
     }
-    // Advance every live pink spark (runs even after the mask is spent so a
-    // trailing ember finishes fading instead of snapping off).
-    for (const s of this.maskSparks) {
+    // Let the last sparks fade after invincibility expires.
+    for (const s of this.invincibilitySparks) {
       if (s.life <= 0) continue;
       s.life -= dt;
       if (s.life <= 0) {
@@ -31694,85 +31487,6 @@ export class Player {
       s.sprite.scale.setScalar(0.28 * (0.35 + 0.65 * f));
     }
 
-  }
-
-  /** Resolve attachments from the final head pose and the visible camera.
-   * Also runs after render interpolation/camera updates: independently lerping
-   * a world-space mask cuts through a rotating head and lags a turning camera.
-   * This changes presentation only; camDir remains the recorded control input. */
-  prepareMaskPresentation(): void {
-    const mask = this.maskMesh;
-    if (!mask) return;
-    const worn = this.uberTimer > 0;
-    mask.visible = (this.masks > 0 || worn) && this.state !== 'dead' && this.state !== 'gameover';
-    if (this.maskBones) this.maskBones.visible = mask.visible && !worn && this.masks >= 2;
-    if (!mask.visible) return;
-    if (this.headVisualCenter) this.headVisualCenter.getWorldPosition(this.maskAnchor);
-    else if (this.headM) this.headM.getWorldPosition(this.maskAnchor);
-    else this.maskAnchor.set(this.group.position.x, this.group.position.y + 1.42, this.group.position.z);
-    const face = this.stormHead?.root.visible ? this.stormHead : null;
-    const head = face?.root ?? this.meshyHead?.mesh;
-    mask.position.set(0, 0, 0);
-    if (worn) {
-      if (this.headLookSocket) {
-        // Nonuniform head/body scales can shear the socket matrix. Build an
-        // orthonormal frame around its actual gaze instead of decomposing a
-        // sheared matrix into a drifting/non-unit quaternion.
-        this.headLookSocket.getWorldDirection(this.headForward);
-        this.maskViewRight.setFromMatrixColumn(this.headLookSocket.matrixWorld, 1).cross(this.headForward).normalize();
-        this.maskViewForward.crossVectors(this.headForward, this.maskViewRight).normalize();
-        this.maskBasis.makeBasis(this.maskViewRight, this.maskViewForward, this.headForward);
-        this.headWorldQuaternion.setFromRotationMatrix(this.maskBasis);
-      } else {
-        this.headWorldQuaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, this.visualYaw + Math.PI);
-      }
-      // Both the skull asset and the look socket face local +Z.
-      mask.quaternion.copy(this.headWorldQuaternion);
-      mask.rotateY(Math.sin(this.runTime * 5) * 0.05);
-      this.headForward.set(0, 0, 1).applyQuaternion(mask.quaternion);
-      mask.scale.setScalar(0.82);
-      this.maskAnchor.y += 0.03 + Math.sin(this.runTime * 9) * 0.03;
-      const back = -this.maskProjectionEdge(mask, this.headForward, false) * 1.05;
-      const clearance = head
-        ? this.maskProjectionEdge(head, this.headForward, true, face?.bounds) - this.maskAnchor.dot(this.headForward) + back + 0.035
-        : 0.42;
-      mask.position.copy(this.maskAnchor).addScaledVector(this.headForward, Math.max(0.42, clearance));
-    } else {
-      if (this.cam) this.cam.getWorldDirection(this.maskViewForward);
-      else this.maskViewForward.copy(this.camDir);
-      this.maskViewForward.y = 0;
-      if (this.maskViewForward.lengthSq() < 1e-8) this.maskViewForward.copy(this.camDir);
-      this.maskViewForward.normalize();
-      this.maskViewRight.set(-this.maskViewForward.z, 0, this.maskViewForward.x);
-      const yaw = Math.atan2(this.maskViewForward.x, this.maskViewForward.z);
-      // Reset ALL axes. A worn pose or quaternion interpolation may have left
-      // an equivalent Euler representation with nonzero pitch and roll.
-      mask.rotation.set(0, yaw + Math.PI + Math.sin(this.runTime * 2.4) * 0.32, 0);
-      mask.scale.setScalar(0.85);
-      this.maskAnchor.y += 0.34 + Math.sin(this.runTime * 3) * 0.09;
-      this.maskAnchor.addScaledVector(this.maskViewForward, -0.18);
-      const left = -this.maskProjectionEdge(mask, this.maskViewRight, false) * 1.05;
-      const clearance = head
-        ? this.maskProjectionEdge(head, this.maskViewRight, true, face?.bounds) - this.maskAnchor.dot(this.maskViewRight) + left + 0.16
-        : 0.95;
-      mask.position.copy(this.maskAnchor).addScaledVector(this.maskViewRight, Math.max(0.95, clearance));
-    }
-  }
-
-  /** Project a rigid surface's cached local box without scanning its vertices.
-   * Keeps both head profiles and their editable proportions clear of the mask. */
-  private maskProjectionEdge(mesh: THREE.Object3D, axis: THREE.Vector3, maximum: boolean, bounds?: THREE.Box3): number {
-    const geometry = (mesh as THREE.Mesh).geometry;
-    if (!bounds && !geometry.boundingBox) geometry.computeBoundingBox();
-    const box = bounds ?? geometry.boundingBox!;
-    mesh.updateWorldMatrix(true, false);
-    box.getCenter(this.maskBoundCenter).applyMatrix4(mesh.matrixWorld);
-    box.getSize(this.maskBoundSize).multiplyScalar(0.5);
-    const e = mesh.matrixWorld.elements, { x, y, z } = axis;
-    const radius = this.maskBoundSize.x * Math.abs(x * e[0] + y * e[1] + z * e[2]) +
-      this.maskBoundSize.y * Math.abs(x * e[4] + y * e[5] + z * e[6]) +
-      this.maskBoundSize.z * Math.abs(x * e[8] + y * e[9] + z * e[10]);
-    return this.maskBoundCenter.dot(axis) + (maximum ? radius : -radius);
   }
 
   private tailBodies_(): TailCollider[] {
@@ -31811,136 +31525,6 @@ export class Player {
       b.r = 0.1 * scale;
     }
     return this.tailBodies;
-  }
-
-
-  // ——— Aku mask reward (models/skull.glb) ———————————————————————————————
-  // The floating mask you carry after smashing a mask crate is a sculpted
-  // spiked skull. Loaded once, its geometry is re-centered on its own bbox
-  // center and baked to size, so the maskMesh's frame-driven scale/rotation
-  // still work and rotation.y is a true spin-in-place (correct central axis).
-  private installSkullMask(): void {
-    const src =
-      (window as { __SKULL_GLB?: string }).__SKULL_GLB ||
-      import.meta.env.BASE_URL + 'models/skull.glb';
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
-      src,
-      (gltf) => {
-        if (!this.maskMesh) return;
-        let source: THREE.Mesh | null = null;
-        gltf.scene.traverse((o) => {
-          if (!source && (o as THREE.Mesh).isMesh) source = o as THREE.Mesh;
-        });
-        if (!source) return;
-        const src = source as THREE.Mesh;
-        // Re-center on the bbox center and bake a fit-scale into the geometry so
-        // the tallest dimension spans ~0.9 units (about the old box's reach).
-        const geo = (src.geometry as THREE.BufferGeometry).clone();
-        geo.computeBoundingBox();
-        const bb = geo.boundingBox!;
-        geo.translate(
-          -(bb.min.x + bb.max.x) / 2,
-          -(bb.min.y + bb.max.y) / 2,
-          -(bb.min.z + bb.max.z) / 2,
-        );
-        const span = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
-        const k = span > 0 ? 0.9 / span : 1;
-        geo.scale(k, k, k);
-        // Swap the box face + eyes for the skull (keep the crossbones child).
-        for (const c of [...this.maskMesh.children]) {
-          if (c.userData.maskBones) continue;
-          this.maskMesh.remove(c);
-        }
-        (this.maskMesh.geometry as THREE.BufferGeometry).dispose();
-        this.maskMesh.geometry = geo;
-        // A floating magical mask should read like the bright, evenly-lit
-        // reference render regardless of which way it has spun into the scene
-        // light. Plain Lambert goes muddy on its shadowed side, so light it
-        // partly from itself: the same texture as an emissive map keeps the
-        // cream bone bright and consistent while direct light still adds form.
-        const tex = (src.material as THREE.MeshStandardMaterial).map ?? null;
-        this.maskMesh.material = new THREE.MeshLambertMaterial({
-          map: tex,
-          emissive: 0xffffff,
-          emissiveMap: tex,
-          emissiveIntensity: 0.6,
-          side: THREE.DoubleSide,
-        });
-        // Black stroke around the skull: an inverted-hull outline — the same
-        // geometry, a hair larger, rendered back-faces-only in flat black, so a
-        // crisp black rim shows around the silhouette (and through the eyes).
-        const outline = new THREE.Mesh(
-          geo,
-          new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }),
-        );
-        outline.scale.setScalar(1.05);
-        outline.raycast = () => {};
-        this.maskMesh.add(outline);
-      },
-      undefined,
-      (e) => console.warn('skull mask failed to load (mask stays a box):', e),
-    );
-  }
-
-  // ——— Crossbones under the 2nd mask (models/crossbones.glb) ————————————————
-  // A sculpted bone X that hangs beneath the skull to make the classic
-  // skull-and-crossbones — shown ONLY on the 2nd held mask (state 2). It rides
-  // the mask as a child, so it shares the mask's stroke+glow treatment: its own
-  // inverted-hull black outline, sitting inside the mask's pink aura.
-  private installMaskBones(): void {
-    const src =
-      (window as { __BONES_GLB?: string }).__BONES_GLB ||
-      import.meta.env.BASE_URL + 'models/crossbones.glb';
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
-      src,
-      (gltf) => {
-        if (!this.maskMesh) return;
-        let found: THREE.Mesh | null = null;
-        gltf.scene.traverse((o) => {
-          if (!found && (o as THREE.Mesh).isMesh) found = o as THREE.Mesh;
-        });
-        if (!found) return;
-        const m = found as THREE.Mesh;
-        // Re-center on the bbox and bake a fit-scale (span ~0.9, matching the skull).
-        const geo = (m.geometry as THREE.BufferGeometry).clone();
-        geo.computeBoundingBox();
-        const bb = geo.boundingBox!;
-        geo.translate(
-          -(bb.min.x + bb.max.x) / 2,
-          -(bb.min.y + bb.max.y) / 2,
-          -(bb.min.z + bb.max.z) / 2,
-        );
-        const span = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
-        const k = span > 0 ? 0.92 / span : 1;
-        geo.scale(k, k, k);
-        const tex = (m.material as THREE.MeshStandardMaterial).map ?? null;
-        const bones = new THREE.Mesh(
-          geo,
-          new THREE.MeshLambertMaterial({
-            map: tex,
-            emissive: 0xffffff,
-            emissiveMap: tex,
-            emissiveIntensity: 0.6,
-            side: THREE.DoubleSide,
-          }),
-        );
-        const outline = new THREE.Mesh(
-          geo,
-          new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }),
-        );
-        outline.scale.setScalar(1.05);
-        outline.raycast = () => {};
-        bones.add(outline);
-        bones.raycast = () => {};
-        bones.userData.maskBones = true; // installSkullMask preserves this child
-        bones.position.set(0, -0.52, -0.02); // hang beneath the skull's jaw
-        bones.visible = false; // only the 2nd mask shows it (toggled in syncVisual)
-        this.maskBones = bones;
-        this.maskMesh.add(bones);
-      },
-      undefined,
-      (e) => console.warn('crossbones failed to load (2nd mask stays skull-only):', e),
-    );
   }
 
   // ——— Baked character spin presentation ———————————————————————————————

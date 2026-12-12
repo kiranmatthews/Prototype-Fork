@@ -137,9 +137,9 @@ for(const s of [250,518,824,1088,1380,1508,1650,1994,2218]){
 const crate=(s:number,u=0,kind:CustomComponent['kind']='wood',name='Island guardian supplies')=>C.push({t:'crate',p:point(s,tribalHeight(s),tribalOffset(s)+u),kind,grp:group(s),nm:name});
 for(const s of [30,139,173,274,384,441,515,548,663,770,840,921,974,1008,1107,1255,1364,1403,1527,1610,1668,1769,1871,1928,2010,2121,2232,2299]){
  if(TRIBAL_RUN_SLIDES.some(([a,b])=>s>=a&&s<=b))continue;
- crate(s,-3.6);if(s%3===0)crate(s+3,3.7,'mystery');
+ crate(s,-3.6);if(s%3===0)crate(s+3,3.7,'wood');
 }
-for(const s of [70,264,538,957,1118,1397,1666,2020,2234])crate(s,3.7,'mask','Mask before the next platforming phrase');
+for(const s of [70,264,538,957,1118,1397,1666,2020,2234])crate(s,3.7,'wood','Crate before the next platforming phrase');
 const finishRail=TRIBAL_RUN_CROSSINGS[TRIBAL_RUN_CROSSINGS.length-1],crystalStation=2273,crystalT=smooth((crystalStation-finishRail.a)/(finishRail.b-finishRail.a));
 C.push({t:'clock',p:point(9,0,4.5),grp:10,nm:'Optional time trial'},
  {t:'bonusplatform',p:point(986,0,7.5),to:point(1002,.12,7.5),grp:13,nm:'The Resonance Vault entrance'},

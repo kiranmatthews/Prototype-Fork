@@ -7,6 +7,6 @@ export function arrangeMoonboneCrates(components:CustomComponent[]):void{
  // 14.84m here. The 15m life requires the preserved arrow's stronger bounce.
  components.find(c=>c.nm==='Moon-eye high life')!.p[1]=15;
  for(const [name,x,y,row]of MOONBONE_DELIVERIES){const shape=row?[[-1.92,0],[-.96,0],[0,0],[.96,0],[1.92,0]]:[[-.96,0],[0,0],[.96,0],[-.48,.96],[.48,.96]];
-  shape.forEach(([u,h],i)=>components.push({t:'crate',p:[x+u,y+h,0],kind:i===4?'mystery':'wood',grp:2,nm:`Moonbone delivery / ${name} / box ${i+1}`}));
+  shape.forEach(([u,h],i)=>components.push({t:'crate',p:[x+u,y+h,0],kind:'wood',grp:2,nm:`Moonbone delivery / ${name} / box ${i+1}`}));
  }
 }

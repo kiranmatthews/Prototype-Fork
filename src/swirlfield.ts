@@ -158,7 +158,7 @@ export const FIELD_SWIRL_PRESETS: Record<string, FieldSwirlPreset> = {
     hueCycle: 0, alpha: 1, body: 1, rim: 0.609,
     spin: -0.167, spinDiff: 0.3, pulse: 0.404, pulseRate: 6,
   },
-  // The invincibility-mask backdrop: no filament, big soft blue bands.
+  // The invincibility backdrop: no filament, big soft blue bands.
   fieldHalo: {
     blend: 'alpha', blendBright: 'add',
     radius: 4, rings: 8, segs: 24, billboard: true,

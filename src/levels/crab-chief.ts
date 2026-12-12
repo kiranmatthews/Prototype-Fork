@@ -53,7 +53,7 @@ for (const side of [-1, 1]) {
   add({ t: 'rail', p: [0, REEF.railY, 0], pts: points, nm: `${side < 0 ? 'West' : 'East'} pearl-charge rail` });
   for (const z of [3, -7, -19, -31])
     add({ t: 'torch', p: [side * 23.5, 0, z], rise: 2.8, w: .65, nm: 'Reef fire basket' });
-  for (const z of [0, -25]) add({ t: 'crate', p: [side * 18, .9, z], kind: 'mask', nm: 'Optional storm protection' });
+  for (const z of [0, -25]) add({ t: 'crate', p: [side * 18, .9, z], kind: 'wood', nm: 'Optional storm supplies' });
 }
 // A printed spiral and shell-inlay rings make the arena read as a deliberate
 // ceremonial place without hiding the attack circles under busy floor detail.

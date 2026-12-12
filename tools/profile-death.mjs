@@ -54,7 +54,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
         } else if (mode === 'pvp') p.beginPvpKnockdown(5, 1);
         else if (mode !== 'idle') {
           p.freeSkate = true; p.speed = mode === 'balance' ? 10 : 24;
-          p.bail(false, p.speed, mode); p.startRagdoll(mode === 'wall' ? 'back' : mode === 'trip' ? 'forward' : 'air');
+          p.bail(p.speed, mode); p.startRagdoll(mode === 'wall' ? 'back' : mode === 'trip' ? 'forward' : 'air');
         }
         triggers.push(performance.now() - start);
         for (let i = 0; i < 180; i++) {

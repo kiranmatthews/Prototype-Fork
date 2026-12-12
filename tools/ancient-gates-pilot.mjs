@@ -38,7 +38,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
   r.report.evidence.push({action:name,launch:launch.position,landing:p.pos.toArray(),double:popped,ground:p.groundHit?.name});
  };
  const fight=function*(x,name){
-  const e=l.enemies.find(e=>Math.abs((e.x0+e.x1)/2-x)<.1),masks=p.masks;
+  const e=l.enemies.find(e=>Math.abs((e.x0+e.x1)/2-x)<.1);
   c.check(e,`${name} exists`);
   if(e.kind==='floater'){
    yield* walk(e.x0-2,e.baseY,`${name} takeoff`);yield* c.charge();yield* c.tick({jumpReleased:true});
@@ -58,7 +58,6 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    if(e.kind==='moa')yield* c.until(()=>e.group.position.x>(e.x0+e.x1)/2,{},{label:`${name} turns away`,limit:600});
    yield* c.enemy(e,name);
   }
-  c.check(p.masks>=masks,`${name} must not spend a mask to conceal contact`);
  };
  const bridge=function*(x,name){const b=l.spinBridges.find(b=>Math.abs(b.component.p[0]-x)<.01);c.check(b,`${name} exists`);
   yield* walk(x-1.2,b.component.p[1],`read ${name}`);yield* c.tick({spinHeld:true});
@@ -94,7 +93,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
  for(let section=from;section<=to;section++){
   r.report.section=section;r.report.stage=`Section ${section+1}`;
   if(section===0){
-   yield* hit('Gatehouse guardian mask');yield* walk(5,0);yield* hop(11.3,1,'root tooth one');
+   yield* hit('Gatehouse guardian supplies');yield* walk(5,0);yield* hop(11.3,1,'root tooth one');
    yield* hit('First root offering');yield* walk(17.2,1);yield* hop(24.4,2.6,'rising root tooth');
    yield* walk(28.2,2.6);yield* hop(36.5,1.2,'falling root tooth');yield* hit('Low root offering');
    yield* walk(41.2,1.2);yield* hop(50.5,3,'long rising root gap');yield* fight(56,'read the first crab');
@@ -125,7 +124,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* hop(()=>[429,lift.mesh.position.y+.425,0],null,'board the rising crown lift',{double:true,tolerance:2.7,heightTolerance:.25});
    c.check(p.groundHit?.moverId===1,'actual lift support');
    yield* c.until(()=>lift.mesh.position.y>12.7,{}, {label:'ride to the high counterweight court',limit:1000});
-   yield* hop(439.2,14,'leave lift at the upper court');yield* hit('Hammer Gallery guardian mask');yield* checkpoint(456);
+   yield* hop(439.2,14,'leave lift at the upper court');yield* hit('Hammer Gallery guardian supplies');yield* checkpoint(456);
   }else if(section===4){
    yield* hammer(477,14);yield* walk(485,14);yield* hop(495.4,14,'first hammer floor opening');
    yield* hammer(507,14);yield* walk(517,14);yield* hop(525.2,12.5,'drop to swinging gallery tooth');
@@ -190,7 +189,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* hop(()=>[ferry.mesh.position.x,8,0],null,'board sunken ferry',{double:true,tolerance:2.8});
    c.check(p.groundHit?.moverId===2,'actual second ferry support');
    yield* c.until(()=>ferry.mesh.position.x>1161,{},{label:'ride out of the switchyard',limit:800});
-   yield* hop(1171.3,8,'sunken ferry receiver');yield* hit('Crown guardian mask');yield* checkpoint(1181);
+   yield* hop(1171.3,8,'sunken ferry receiver');yield* hit('Crown guardian supplies');yield* checkpoint(1181);
   }else if(section===10){
    yield* c.bounce(c.crateNamed('Lower crown arrow'),[1210,15,0],'lower crown ascent',{double:true});
    yield* c.bounce(c.crateNamed('Upper crown arrow'),[1230,22,0],'upper crown ascent',{double:true});yield* fight(1236,'crown Violet Watcher');

@@ -63,7 +63,7 @@ under the aqueduct (never over the ravine floor), the cistern drain, under the s
 | 1–3 Crates are a second game; cluster, don't sprinkle; one named job per cluster | Every placement is a cluster with a job named in its component label. Result: 165 counted crates in 65 clusters, mean 2.55, nine singles. |
 | 4 Introduce alone, recombine later | Board smashing, TNT, the arrow, the double jump, each sentinel rung and each enemy kind first appear alone where failure is cheap; the fuse court, the abutment and the terrace recombine them. |
 | 5 Order is the puzzle | A one-shot height budget (R3), an arrow gate (R2) and a TNT with its payout beside it have tempting wrong orders that lose a box. |
-| 6–7 Explosives have jobs; price rewards by risk | TNT: a clearer with a payout (teach), then the same silhouette with the TNT on top (test). Nitro: two rows that bound the landing lane behind the dais, counted by the green `!` last. Lives: over the ravine, over a Nitro row, above an arrow gate. Masks: the shrine, and one in the fuse court. |
+| 6–7 Explosives have jobs; price rewards by risk | TNT: a clearer with a payout (teach), then the same silhouette with the TNT on top (test). Nitro: two rows that bound the landing lane behind the dais, counted by the green `!` last. Lives: over the ravine, over a Nitro row, above an arrow gate. |
 | 8 Checkpoints mark section boundaries and challenging stretches | The ravine corner court gives the player a restart for the pillar chain. The landing court banks the climb before the fallen ledges. Section 4 below records all eleven checkpoints. |
 | 9 Fast-line crates steer the rider | The sluice has smash stacks and the Ravine Break has a crate bridge. This course's Nitro rows frame the landing lane behind the dais. |
 | 12 Escalate one variable at a time | Sentinels progress from a single head to a pair and finally a wave. |
@@ -81,21 +81,20 @@ optional route and rejoins at the cistern passage.
 
 | # | Stations | Leg | Floor | Mode | New element | Counted | Clusters |
 |---|---|---|---|---|---|---|---|
-| S0 | −18 → 50 | 1 | 4 → 0 | board | smash speed (three 3-stacks after the bank) | 13 | 3-stack, 3-stack with a `?`, 3-stack, shrine stack with the mask on top, lane 2-stack |
+| S0 | −18 → 50 | 1 | 4 → 0 | board | smash speed (three 3-stacks after the bank) | 13 | three 3-stacks, shrine stack, lane 2-stack |
 | S1 | 50 → 137 | 1 | 0 | board | sentinel debut; the gutter grind; crabs in the open; the corner court | 18 | lane 2-stack, 3-row beside the coping, one box over the coping, sweep 3-stack, 2 × 2 bait block behind the crab, 3-stack on the line, court lane 2-stack |
-| S2 | 137 → 210 | 1 → 2 | 0 → 8 | foot | the first lethal gaps (pillar chain); the crab along the lane | 11 | court lane 2-stack, 3 × 2 wall with a `?` on the hex pad, landing `?`, trap 2-stack |
-| S3 | 210 → 284 | 2 → 3 | 8 → 16 | foot | TNT (teach), the arrow gate, the double jump, the ledges | 19 | TNT clearer + `?`, arrow + 3-row above it, sweep 2-stack, balcony 3-stack, rest-tier 2 × 2 block, side-ledge life, court trap 2-stack |
-| S4 | 284 → 382 | 3 → 4 | 16 → 24 | foot (side view) | TNT (test), the slab, the bristleback | 20 | TNT-on-top + `?`, mask stack, pyramid, sweep 3-stack, one stack between the mossback and the slab, sandwich (row + lid), stair-top 3-stack |
+| S2 | 137 → 210 | 1 → 2 | 0 → 8 | foot | the first lethal gaps (pillar chain); the crab along the lane | 11 | court lane 2-stack, 3 × 2 wall on the hex pad, landing wooden crate, trap 2-stack |
+| S3 | 210 → 284 | 2 → 3 | 8 → 16 | foot | TNT (teach), the arrow gate, the double jump, the ledges | 19 | TNT clearer + wooden crate, arrow + 3-row above it, sweep 2-stack, balcony 3-stack, rest-tier 2 × 2 block, side-ledge life, court trap 2-stack |
+| S4 | 284 → 382 | 3 → 4 | 16 → 24 | foot (side view) | TNT (test), the slab, the bristleback | 20 | TNT-on-top + wooden crate, wood stack, pyramid, sweep 3-stack, one stack between the mossback and the slab, sandwich (row + lid), stair-top 3-stack |
 | S5 | 382 → 468 | 4 → 5 | 24 → 16 | board | the smash lane on a descent; the frog | 11 | three 2-stacks 12 m apart (R8), head 3-stack, lane 2-stack |
 | S6 | 468 → 530 | 5 | 16 | board | the one-way crate bridge | 14 | lane 2-stack, 6-crate bridge (R7), landing marker; colonnade block |
-| S7 | 530 → 616 | 5 | 16 | board | the charge gap | 9 | landing `?`, two lane 2-stacks; colonnade row and stack |
+| S7 | 530 → 616 | 5 | 16 | board | the charge gap | 9 | landing wooden crate, two lane 2-stacks; colonnade row and stack |
 | S8 | 616 → 649 | 5 → 6 | 16 | board | the abutment pair (declared timing peak, IV.4); the first board turn | 7 | trap 2-stack, 3-stack beyond the sweep, cistern lane 2-stack |
 | S9 | 649 → 723 | 6 | 16 → 19.5 | board / foot | the censer; cover crates; the cornice switch and its promise | 15 | lane 2-stack, pair over the entry lip, pair on the exit arc, cover row (wood, steel, wood), promise 2 × 2 block (ghost until the `!`) |
 | S10 | 723 → 765 | 6 → 7 | 19.5 → 30 | foot | the sanctuary steps | 8 | gallery 3-stacks, terrace lane 3-stack |
-| S11 | 765 → 860 | 7 | 30 | board | the sentinel wave; Nitro rows; the green `!` | 20 | lane 3-stack, trap 2-stack, 3 × 2 wall with a `?`, two Nitro rows of three, life over the right row, height-budget 3-stack + `?`, green `!` |
+| S11 | 765 → 860 | 7 | 30 | board | the sentinel wave; Nitro rows; the green `!` | 20 | lane 3-stack, trap 2-stack, 3 × 2 wall, two Nitro rows of three, life over the right row, height-budget 3-stack + wooden crate, green `!` |
 
-Lives: three (the arrow gate's row, the side ledge, over the Nitro). Masks: two (the shrine stack, the
-fuse-court stack). The nine singles are the box over the coping, the two landing markers, the arrow,
+Lives: three (the arrow gate's row, the side ledge, over the Nitro). The nine singles are the box over the coping, the two landing markers, the arrow,
 the side-ledge life, the sandwich lid, the Ravine Break landing marker, the height-budget target and
 the life over the Nitro.
 
@@ -106,23 +105,23 @@ Mode S skating, P platforming, R rest. Crates name their recipe where one applie
 | Stations | Beat | Mode | Crash half → skating half | Crates | Enemy | Fire / timer |
 |---|---|---|---|---|---|---|
 | −18–30 | Arrival ledge and bank | S | open safe: a lit ledge, a 4 m bank | — | — | — |
-| 34–44 | Smash stagger | S | three 3-stacks on the line: at ≥ 12.5 m/s they clear whole, slower trips (XV.4) | 3, 3 (`?` top), 3 | — | — |
-| 40 | Shrine | S | the mask on a wood crate in its niche to the left | 2 | — | — |
+| 34–44 | Smash stagger | S | three 3-stacks on the line: at ≥ 12.5 m/s they clear whole, slower trips (XV.4) | 3, 3, 3 | — | — |
+| 40 | Shrine | S | two wooden crates in its niche to the left | 2 | — | — |
 | 47–53 | Checkpoint lane group | S | R10 with stacks 1.5 m off the line | 2, 2 | — | — |
 | 60–112 | Gutter grind | S | ollie onto the coping on the right; a 3-row on the floor beside it is a parallel line; one box over the coping for a grind jump (XVI.9) | 3, 1 | — | sleeping sentinel at 70 (debut, 14 s cycle) with a 3-stack in its sigh |
 | 95–118 | Crabs in the open | S | across the 28 m floor, roomy, opt-out (XIII.2); a 2 × 2 bait block behind the first; a 3-stack on the line at 112 | 4, 3 | crab, crab | — |
 | 125–149 | Corner court | S→P | a walled court: lane stacks round the checkpoint, parapets on three sides, the arch west; brake, dismount | 2, 2 | — | — |
-| 149–205 | Pillar chain | P | two plinths (+1, +1 m), a 1.6 m walkway with the crab pacing along it, the hex rest pad with a 3 × 2 wall and its `?`, two pillars (+1.5, +1.5), the landing court; the gaps are 3–3.5 m over the void | 6 | crab (along) | — |
-| 205–235 | Landing court | P | the `?` marks the landing; a trap stack in the corner; checkpoint; the mossback debuts on 20 × 30 m of floor; the TNT clearer (R4) with its `?` beside it; the arrow gate (R2) to a floating row; the sentinel one beat on with the balcony above its sweep (double jump and grab) | 1, 2, 4, 4, 2, 3 | mossback (debut) | sentinel at 231 (repeat) |
+| 149–205 | Pillar chain | P | two plinths (+1, +1 m), a 1.6 m walkway with the crab pacing along it, the hex rest pad with a 3 × 2 wall and its wooden crate, two pillars (+1.5, +1.5), the landing court; the gaps are 3–3.5 m over the void | 6 | crab (along) | — |
+| 205–235 | Landing court | P | the wooden crate marks the landing; a trap stack in the corner; checkpoint; the mossback debuts on 20 × 30 m of floor; the TNT clearer (R4) with its wooden crate beside it; the arrow gate (R2) to a floating row; the sentinel one beat on with the balcony above its sweep (double jump and grab) | 1, 2, 4, 4, 2, 3 | mossback (debut) | sentinel at 231 (repeat) |
 | 235–278 | Fallen ledges | P | six hops of 3.5 m rising +2, +2, +2, +1, +1, 0 up the ravine's west wall; a 6 m tier after three with a 2 × 2 block; a crab on the fifth ledge (spin in the air); a life on a side ledge 4 m out | 4, 1 | crab (landing) | — |
-| 278–311 | Fuse court (roofed) | P | trap behind the checkpoint; the clearer's silhouette with the TNT on top (B2); mask stack; pyramid; the sentinel's sweep stack is the invert | 2, 3, 2, 3, 3 | — | sentinel at 303 (invert) |
+| 278–311 | Fuse court (roofed) | P | trap behind the checkpoint; the clearer's silhouette with the TNT on top (B2); wood stack; pyramid; the sentinel's sweep stack is the invert | 2, 3, 2, 3, 3 | — | sentinel at 303 (invert) |
 | 311–367 | Broken stair (side view) | P | 7 m wide between stepped parapets; two 2.5 m breaks; the mossback paces the second flight; one stack in the safe window; the stone slab stamps the third flight (cycle 3.6 s): wait as it rests, go as it rises | 2 | mossback (on the line) | slab at 357 |
 | 367–406 | Stair top | R→S | the bristleback debuts alone on a 16 × 39 m floor; a payout sandwich (R1); a 3-stack; checkpoint; drop into the sluice | 3 + 1, 3 | bristleback (debut) | — |
 | 406–458 | The sluice | S | 15 % descent through two bends: smash lane (R8), three 2-stacks 12 m apart | 2, 2, 2 | — | — |
 | 456–468 | Aqueduct head (the fork) | S / P | the frog debuts on the 6 × 12 m head; checkpoint in a lane group in the channel; walkers step onto the colonnade | 3, 2, 2 | frog (debut) | — |
 | 502–509 | Ravine Break | S | 7 m level break (plain board band); a 6-crate row on the bed line is a one-way grind bridge (R7); the ollie is the fast line | 6, 1 | — | — |
 | 530–572 | Clear run-up | S | checkpoint, then 42 m with nothing to do but charge (XVII.1) | — | — | — |
-| 572–583 | Far Break | S | 11 m level charge gap: a cruise ollie (9.4 m) fails, 18 m/s (12.6 m) clears | landing `?` | — | — |
+| 572–583 | Far Break | S | 11 m level charge gap: a cruise ollie (9.4 m) fails, 18 m/s (12.6 m) clears | landing wooden crate | — | — |
 | 583–616 | Third span | S | lane beats one each side; the checkpoint ten metres short of the pair, so a stop is a real option | 2, 2 | — | — |
 | 616–640 | Abutment court | S | both breaths meet in the middle: cross in the cool phase (combine); the lane turns east over the spawn ledge; trap in the corner; a 3-stack beyond | 2, 3 | — | pair at 626 |
 | 640–656 | Cistern entry | S | checkpoint lane group under the passage vault | 2, 2 | — | — |
@@ -132,7 +131,7 @@ Mode S skating, P platforming, R rest. Crates name their recipe where one applie
 | 676–696 | South floor | S / P | cover row before the sentry (wood, steel, wood); the promised 2 × 2 block appears when the switch fires: switch, then return down the ramp (VII C2) | 3, 4 | — | — |
 | 705–728 | Ramp and gallery | S→P | ride up; the checkpoint, then two 3-stacks with the lane open between them | 3, 3 | — | — |
 | 728–758 | Sanctuary steps | P | four 3 m gaps rising 2.25 m; the bristleback on the second step (rung 2); no crates on the steps | — | bristleback (landing) | — |
-| 758–786 | Terrace approach | S | lane 3-stacks round the checkpoint, a trap beside it, a 3 × 2 wall with a `?` on the left; two heads 8 m apart phased 0.67 s for 12 m/s (XVII.3) | 3, 3, 2, 6 | — | sentinels at 776 (left) and 784 (right) |
+| 758–786 | Terrace approach | S | lane 3-stacks round the checkpoint, a trap beside it, a 3 × 2 wall on the left; two heads 8 m apart phased 0.67 s for 12 m/s (XVII.3) | 3, 3, 2, 6 | — | sentinels at 776 (left) and 784 (right) |
 | 787–818 | Dais launch | S | the shallow bank throws any speed onto the 22 m dais; crystal and braziers | — | bull on the far right (debut: the dais is the perch) | — |
 | 818–846 | Behind the dais | S / P | two Nitro rows 1.5 m outside the dais's width bound the landing lane (XVI.10) with a life 3.5 m over the right row; the third head half a cycle off is the wave's break; the one-shot height budget (R3); the green `!` counts the rows; the gate | 3 + 3, 1, 3 + 1, `!` | — | sentinel at 827 |
 
@@ -174,7 +173,7 @@ rider may time it or ride round its track).
 | Stair breaks (329, 347) | pit | 2.5 m, rising with the stair | plain | the mossback after the first, the slab after the second (XVII side view) | the next flight |
 | Colonnade floors (482, 522, 562) | pit | 2.8–3 m | plain | the frog between the second and third | walled 6 m walkway |
 | Ravine Break (502–509) | pit | 7 m, level | full ollie from cruise (9.4 m) or grind the bridge | the bridge is consumed; the fast line is free | the channel bed, a marker 1.5 m off the line |
-| Far Break (572–583) | pit | 11 m, level | charge (12.6 m at 18 m/s) | 42 m clear run-up; checkpoint at its start | the bed, a `?` 7 m on |
+| Far Break (572–583) | pit | 11 m, level | charge (12.6 m at 18 m/s) | 42 m clear run-up; checkpoint at its start | the bed, a wooden crate 7 m on |
 | Reservoir (667–690) | banked trough | — | drop in | none; the sentry's line is blocked below the rim | — |
 | Cornice (678–713) | pit under the last three | 2 m | step | the drain under the last steps | 4 m ledges, 4 m landing |
 | Sanctuary steps (732–756) | pit | 3 m, +2.25 m | plain | the bristleback on step two | 5 m steps |
@@ -219,8 +218,8 @@ line. Corner courts carry their checkpoint inside the walls.
   right-angle joins between legs. For an explosive rail puzzle, verify the rider's solution in play.
 - Runtime: 2,417 support probes over 72 floors and eleven safe checkpoint warps; world collision
   audit 0 hits; the input-only journey from spawn to gate through all seven legs (8,066 steps /
-  134.4 s, zero deaths, 69 boxes), and from each room boundary; twelve unmasked encounters; fire
-  contact, mask absorption and ledge hang; the side-scroll zone's camera (looks −Z from the stair's
+  134.4 s, zero deaths, 69 boxes), and from each room boundary; twelve encounters; fire
+  contact and ledge hang; the side-scroll zone's camera (looks −Z from the stair's
   south side) and control frame confirmed on grounded probes; `check:levels`; production build;
   release size under the 1,000,000,000-byte budget; Chromium lite pass over 32 rooms and full pass
   over 8 with clean consoles. Evidence in `docs/cinder-sanctum-design/` (measured under the old `jungle-terraces` id).

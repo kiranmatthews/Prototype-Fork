@@ -192,7 +192,7 @@ export class SpecialSystem {
     this.taps = [];
   }
 
-  /** Unmasked bail/death: THPS's lit bar is lost with the combo. */
+  /** Bail/death: THPS's lit bar is lost with the combo. */
   wipe(): void {
     this.value = 0;
     this.armed = false;

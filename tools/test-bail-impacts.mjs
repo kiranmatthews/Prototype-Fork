@@ -26,7 +26,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player }) => {
     const speed = 24 / Math.cos(angle);
     p.invulnTimer = 0; p.speed = speed; p.state = 'air'; p.grounded = false; p.vVel = -4;
     p.freeSkate = p.airFromSkate = p.airMomentum = true; p.airGrav = 'board';
-    if (alreadyBailing) { p.bail(false, 24, 'landing', 20); p.speed = speed; }
+    if (alreadyBailing) { p.bail(24, 'landing', 20); p.speed = speed; }
     let bounced = false, recovered = false, floorContacts = 0, last = 0, first = null;
     const before = new THREE.Vector3(), spin = new THREE.Vector3();
     try {

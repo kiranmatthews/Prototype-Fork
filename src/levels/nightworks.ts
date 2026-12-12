@@ -242,9 +242,9 @@ export function createNightworksLevel(): CustomLevelData {
     [8,56,-321],[8,56,-327],[-45.4,64,-322],[-40.6,64,-322],
   ];
   for (const [i,[x,y,z]] of supplies.entries()) {
-    const section=Math.floor(i/2)+1,cap=[0,4,18].includes(i)?"mask":"mystery";
+    const section=Math.floor(i/2)+1;
     for (const [j,[dx,dy]] of [[-.96,0],[0,0],[.96,0],[-.48,.96],[.48,.96]].entries())
-      add({t:"crate",p:[x+dx,y+dy,z],kind:j===4?cap:"wood",
+      add({t:"crate",p:[x+dx,y+dy,z],kind:"wood",
         nm:`Torchlight supply / section ${section} / cache ${i%2+1} / box ${j+1}`});
   }
   return {v:1,name:"The Nightworks",spawn:[0,.1,4],killY:-26,sky:"night",keepPlayFog:true,components};

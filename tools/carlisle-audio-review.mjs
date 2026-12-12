@@ -40,7 +40,7 @@ try{
  }
  const encounter=api.CARLISLE_RELAY_AIR_CARGO.find(e=>e.name==='Socket starboard gap'),jump=api.CARLISLE_RELAY_JUMPS.find(j=>j.name===encounter.jump),target=api.carlislePoint(...jump.to);
  await press({jumpHeld:true});await page.waitForTimeout(80);
- await page.evaluate(name=>{const g=window.__game,p=g.player,c=g.getCurrentLevel().data.components.find(c=>c.nm===name&&c.t==='trampoline');p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(c.p[0],c.p[1]+.15,c.p[2]),heading:p.pos.clone().set(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;p.masks=0;},jump.name);
+ await page.evaluate(name=>{const g=window.__game,p=g.player,c=g.getCurrentLevel().data.components.find(c=>c.nm===name&&c.t==='trampoline');p.respawn(g.getLevel(),true,false,{position:p.pos.clone().set(c.p[0],c.p[1]+.15,c.p[2]),heading:p.pos.clone().set(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;},jump.name);
  const pilot=airCargoPilot(encounter,target,{sideDeadzone:.85}),samples=[];let launched=false,landed=false,previous=0;
  for(let i=0;i<500;i++){
   const p=await page.evaluate(()=>{const g=window.__game,p=g.player,f=p.courseInputDirection(g.getLevel())??p.camDir;return{at:p.pos.toArray(),forward:[f.x,0,f.z],side:[-f.z,0,f.x],spring:p.trampolineAir,vy:p.vVel,grounded:p.grounded,state:p.state,deaths:p.totalDeaths,bail:p.isBailing,broken:p.cratesBroken,mix:{...g.getLevel().carlisleShipyardDiagnostics.ambience}};});samples.push(p);

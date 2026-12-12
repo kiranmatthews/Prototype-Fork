@@ -56,7 +56,7 @@ try{
   await place(s,run.height(s,0)+.15);await page.screenshot({path:`${out}/${mode}-descent-${index+1}.png`});}
  if(!lite){await place(18,.15);await page.evaluate(()=>{const g=window.__game;g.renderQualitySettings.setRegularResolution(480);g.crtGuestSettings.setEnabled(true);});await page.waitForTimeout(200);await page.screenshot({path:`${out}/full-normal.png`});await page.evaluate(()=>{const g=window.__game;g.renderQualitySettings.setRegularResolution(null);g.crtGuestSettings.setEnabled(false);});}
  const hazard=runs[0].hazards[0];await place(hazard.s,hazard.y+.12,hazard.u);
- await page.evaluate(()=>{const p=window.__game.player;p.masks=0;p.invulnTimer=0;p.uberTimer=0;});
+ await page.evaluate(()=>{const p=window.__game.player;p.invulnTimer=0;p.uberTimer=0;});
  await page.waitForFunction(()=>window.__game.player.state==='dead',null,{timeout:4000});report.hazardDeath=true;
  // Checkpoint activation and a real fall restore the small dry restart island.
  await place(202,.15);await page.keyboard.press('KeyF',{delay:180});

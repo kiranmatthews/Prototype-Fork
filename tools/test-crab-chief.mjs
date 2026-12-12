@@ -16,7 +16,7 @@ await withChiefRuntime(async ({ l, p, tick, source, module }) => {
   const geometry=boss.phaseGeometry,terraceRails=l.rails.filter(rail=>rail!==geometry.tongueRail);
   assert.equal(terraceRails.length,2);assert.ok(l.rails.includes(geometry.tongueRail));assert.equal(geometry.tongueActive,false);
   assert.equal(l.clockPickup, null); assert.equal(l.comboOrb, null);
-  assert.equal(p.masks,2);assert.equal('playerHealth' in boss,false);
+  assert.equal('playerHealth' in boss,false);
   for (let i = 0; i < 30; i++) tick();
   assert.equal(p.grounded, true); assert.equal(p.state, 'ride'); assert.ok(Math.abs(p.pos.y) < .01);
   // The old finish location cannot end an undefeated boss encounter. It
@@ -53,7 +53,7 @@ await withChiefRuntime(async ({ l, p, tick, source, module }) => {
   for (let i = 0; i < 240 && p.state !== 'dead'; i++) tick();
   assert.equal(p.state, 'dead', 'deep lagoon did not kill a fall');
   for (let i = 0; i < 240 && p.state === 'dead'; i++) tick();
-  assert.equal(p.state, 'ride'); assert.ok(p.pos.distanceTo(saved) < 1, 'lagoon death missed the original spawn');assert.equal(p.masks,2);
+  assert.equal(p.state, 'ride'); assert.ok(p.pos.distanceTo(saved) < 1, 'lagoon death missed the original spawn');
   assert.equal(p.grounded,true);assert.equal(l.checkpoints.length,0);assert.equal(l.activeCheckpoint,null);
   p.respawn(l, true);
 
@@ -76,7 +76,7 @@ await withChiefRuntime(async ({ l, p, tick, source, module }) => {
   // Contact/attack unit scenarios use the actual generated tongue Rail and
   // sand ground object. Production movement is proven separately by the pilot.
   const actor = { position:new THREE.Vector3(0,0,-16),state:'ride',speed:0,grounded:true,
-    skating:false,grinding:false,attacking:false,spinning:false,immune:true,shielded:false,rail:null,support:null };
+    skating:false,grinding:false,attacking:false,spinning:false,immune:true,rail:null,support:null };
   const step=()=>{const result=boss.step(dt,actor);boss.present(dt);return result;};
   const until=predicate=>{for(let i=0;i<1800&&!predicate();i++)step();assert.ok(predicate(),`FSM timed out in ${boss.state}`);};
   const rest=()=>{Object.assign(actor,{state:'ride',speed:0,grounded:true,skating:false,grinding:false,attacking:false,spinning:false,rail:null,support:null});actor.position.set(0,0,-16);};
@@ -151,21 +151,18 @@ await withChiefRuntime(async ({ l, p, tick, source, module }) => {
   assert.equal(boss.phase,1);assert.equal(boss.health,9);assert.equal(boss.hits,0);
   boss.reset(true);assert.equal(boss.health,9);assert.equal(boss.phase,1);assert.equal(boss.canFinish,false);
 
-  // Telegraph lock, swept-wave damage, mask survival, cooldown and lethal
-  // unmasked contact. Damage owns masks through Player, with no heart pool.
+  // Telegraph lock, swept-wave damage, cooldown and lethal contact.
   rest();actor.immune=false;until(()=>boss.state==='slam-tell');const locked=boss.target.clone();actor.position.x=8;
   for(let i=0;i<20;i++)step();assert.ok(boss.target.equals(locked),'aim moved after the telegraph');
   actor.position.copy(locked);until(()=>boss.state==='slam');let damage;
   for(let i=0;i<15;i++){const result=step();if(result.hurt)damage=result;}
-  assert.equal(damage?.hurt,true);assert.equal(damage?.fatal,true);assert.equal(boss.playerHits,1);
-  for(let i=0;i<30;i++)assert.equal(step().hurt,false,'hazard applied mask damage every frame');
-  boss.reset(true);rest();actor.shielded=true;actor.immune=false;until(()=>boss.state==='slam');damage=undefined;
-  for(let i=0;i<15;i++){const result=step();if(result.hurt)damage=result;}
-  assert.equal(damage?.hurt,true);assert.equal(damage?.fatal,false);assert.equal('playerHealth' in boss.diagnostics,false);
-  p.respawn(l,true,false,{position:new THREE.Vector3(0,.1,-16)});assert.equal(p.masks,2);const maskStates=[p.masks],startingLives=p.lives;
-  for(let i=0;i<2500&&p.state!=='dead';i++){tick();if(p.masks!==maskStates.at(-1))maskStates.push(p.masks);}
-  assert.deepEqual(maskStates,[2,1,0]);assert.equal(p.state,'dead');assert.equal(p.lives,startingLives-1,'third unmasked hit did not cost a life');assert.equal(boss.playerHits,3);
+  assert.equal(damage?.hurt,true);assert.equal(boss.playerHits,1);
+  for(let i=0;i<30;i++)assert.equal(step().hurt,false,'hazard applied damage every frame');
+  p.respawn(l,true,false,{position:new THREE.Vector3(0,.1,-16)});
+  const startingLives=p.lives;
+  for(let i=0;i<2500&&p.state!=='dead';i++)tick();
+  assert.equal(p.state,'dead');assert.equal(p.lives,startingLives-1,'first hit did not cost a life');assert.equal(boss.playerHits,1);
   const stopped=boss.time;for(let i=0;i<10;i++)tick();assert.equal(boss.time,stopped,'fight advanced during the death fade');
-  p.respawn(l,false);assert.equal(p.masks,2);
-  console.log(`PASS Crab Chief: editor schema, supported original spawn/lagoon retry, no checkpoint crate/crystal/warp pad, ${model.diagnostics.triangles} triangles and all new poses finite; nine phase-specific strikes, irrelevant terrace rails, required tongue arc/end, fast sand contact→air ticket→spin/height/range, full-fight death resets, locked telegraphs and two-mask→fatal damage with no hearts.`);
+  p.respawn(l,false);
+  console.log(`PASS Crab Chief: editor schema, supported original spawn/lagoon retry, no checkpoint crate/crystal/warp pad, ${model.diagnostics.triangles} triangles and all new poses finite; nine phase-specific strikes, irrelevant terrace rails, required tongue arc/end, fast sand contact→air ticket→spin/height/range, full-fight death resets, locked telegraphs and lethal contact with no hearts.`);
 });

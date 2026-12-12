@@ -1063,7 +1063,6 @@ function drawPrimaryScene(
   preCrtOverlay?: CoastPostPreCrtOverlay,
 ): void {
   if(renderer.getContext().isContextLost())return;
-  player.prepareMaskPresentation();
   updateSceneryForCurrentView();
   if (!preCrtOverlay) gameInterface.setComposited(false);
   configureCoastPost(
@@ -2762,7 +2761,6 @@ function enterBonusRound(fromLanding = false): void {
     puffs.attach(scene);
     player.respawn(level, true, true);
     player.bonusMode = true;
-    player.masks = parentState.masks;
     player.uberTimer = parentState.uberTimer ?? 0;
     player.hubMode = false;
     // Crash-style bonus economy: the parent inventory is suspended. The
@@ -2807,7 +2805,7 @@ function returnFromBonus(completed: boolean): void {
         { lives: bonusLives, fruit: bonusFruit },
       )
     : { lives: session.parentState.lives, fruit: session.parentState.fruit };
-  const state: Omit<PlayerRunState, 'masks' | 'uberTimer'> = {
+  const state: Omit<PlayerRunState, 'uberTimer'> = {
     ...session.parentState,
     lives: endlessDeathsOn ? session.parentState.lives : inventory.lives,
     fruit: inventory.fruit,
@@ -2842,7 +2840,7 @@ function returnFromBonus(completed: boolean): void {
     applyEndlessDeaths();
     player.restoreIdleFruit(session.parentFruit);
     if (completed) {
-      level.activateBonusCheckpoint(session.returnPoint, state.cratesBroken, state.fruit, player.masks, state.points);
+      level.activateBonusCheckpoint(session.returnPoint, state.cratesBroken, state.fruit, state.points);
       campaign.updateInventory(state.lives, state.fruit);
     }
     applyRunModes();
@@ -4597,8 +4595,7 @@ function updateAudio(): void {
   const rain=level.atmosphere?.rain;
   sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
   player.updateMovementAudio(parkRiderPose?.brakeScraping === true);
-  // Triple-mask invincibility gets its theme music for the whole ride.
-  sfx.setLoop("uber", "uberMusic", player.uberTimer > 0, 0.65, 1);
+  sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1);
   // Boulder rumble: the grind loop pitched way down, louder as it closes in.
   const bo = level.boulder;
   const bDist = bo?.course ? Math.abs(bo.course.playerProgress-bo.course.progress) : bo ? Math.abs(bo.st.mesh.position.z - player.pos.z) : 999;
@@ -5138,10 +5135,7 @@ function advanceFrame(nowMs: number): void {
       railDist: player.railCandidateDist,
       crates: `${player.cratesBroken}/${level.totalCrates}`,
       fruit: player.fruit,
-      masks:
-        player.uberTimer > 0
-          ? `INVINCIBLE ${player.uberTimer.toFixed(1)}s`
-          : String(player.masks),
+      invincibility: player.uberTimer,
       time: player.runTime,
     });
 

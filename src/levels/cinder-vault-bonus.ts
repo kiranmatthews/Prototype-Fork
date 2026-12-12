@@ -11,7 +11,7 @@ const CUBE = {
 };
 
 /** Five rooms, one each for the temple's own vocabulary, in the order the
- * main course taught them: the mask before fire, a flame sentinel sweeping
+ * main course taught them: offerings before fire, a flame sentinel sweeping
  * the lane, an arrow that must be kept until a high switch creates the jade
  * bridge, the cap-before-fuse vault, and the nitro corridor whose green
  * switch counts every volatile offering. Movement, crates, fire and the
@@ -33,14 +33,13 @@ export function createCinderVaultBonus(): BonusCourse {
   };
   const lamp = (x: number, nm: string): void => add({ t: 'torch', p: [x, 0, -2.6], rise: 1.7, w: .95, grp: 90, nm });
 
-  // Room 1 · Offering vestibule: the count, the spin, and the mask that makes
-  // the next room forgiving. Every crate is visible from the arrival deck.
+  // Room 1 · Offering vestibule: practice counting and spinning. Every crate is visible from the arrival deck.
   deck(-10, 0, 0, 'Vault arrival and observation');
   deck(0, 20, 0, 'Offering vestibule');
   crate('Vestibule offering', 3, 0);
   crate('Vestibule offering pair', 6, 0);
-  crate('Ember mask: protection before the first flame', 10, 0, 'mask');
-  crate('Vestibule mystery', 14, 0, 'mystery');
+  crate('Ember offering before the first flame', 10, 0, 'wood');
+  crate('Vestibule parcel', 14, 0, 'wood');
   fruitArc(0, 10, 0, .4);
   lamp(1, 'Vestibule lamp'); lamp(17, 'Vestibule lamp');
 
@@ -68,9 +67,9 @@ export function createCinderVaultBonus(): BonusCourse {
   crate('Vault arrow: preserve it until the high switch is struck', 45, 0, 'bouncy');
   deck(47.5, 56.5, 7.8, 'High switch shelf');
   crate('High jade switch: strike it from the shelf', 51, 7.8, 'bang', 21);
-  crate('Shelf mystery', 55, 7.8, 'mystery');
+  crate('Shelf parcel', 55, 7.8, 'wood');
   crate('Receiver offering', 77, 0);
-  crate('Receiver mystery', 80, 0, 'mystery');
+  crate('Receiver parcel', 80, 0, 'wood');
   fruitArc(45, 49, 3, 3);
   fruitArc(CINDER_VAULT_BRIDGE[0], CINDER_VAULT_BRIDGE[1], 0, .35);
   lamp(43.5, 'Switch court lamp'); lamp(86, 'Receiver court lamp');
@@ -81,7 +80,7 @@ export function createCinderVaultBonus(): BonusCourse {
   crate('Vault timed support', 96, 0, 'tnt');
   crate('Vault wooden takeoff cap', 96, .96);
   crate('Vault life before the fuse', 96, 9, 'life');
-  crate('Vault refuge mystery', 103, 0, 'mystery');
+  crate('Vault refuge parcel', 103, 0, 'wood');
   fruitArc(96, 91.5, 0);
   lamp(90, 'Vault refuge lamp'); lamp(112, 'Vault exit lamp');
 

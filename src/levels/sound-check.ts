@@ -135,5 +135,5 @@ components.push(
 export const SOUND_CHECK_LEVEL: CustomLevelData = {
   v: 1, name: 'Sound Check', sky: 'day', spawn: [0, .08, -3], startWarpPad: false,
   groups: SOUND_STOPS.map((bay, i) => ({ id: i + 1, nm: bay.label, editorOnly: !('id' in bay && bay.id === 'blast') })),
-  edgeGrindingRevision: 1, crateLayoutRevision: 1, killY: -12, components,
+  crateLayoutRevision: 1, killY: -12, components,
 };

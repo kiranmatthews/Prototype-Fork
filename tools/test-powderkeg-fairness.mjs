@@ -78,7 +78,7 @@ await withBlockworksRuntime(async r => {
   // cleared by holding the ollie for the last few metres (a bare tap falls short, by design).
   const ride = (path, s0, lat0, lane, to, { hold = null, pop = null } = {}) => {
     const q = path.w(s0, lat0), f = path.at(s0);
-    put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz); p.masks = 0;
+    put(q[0], m.POWDERKEG_MOUNTAIN.y(q[0], q[2]), q[2], f.fx, f.fz);
     const aim = () => { const s = path.nearest(p.pos.x, p.pos.z, 60)?.s ?? s0, t = path.w(s + 9, lane(s)); return toward(t[0] - p.pos.x, t[2] - p.pos.z); };
     for (let i = 0; i < 400 && !p.freeSkate; i++) r.tick({ ...aim(), jumpHeld: true });
     const out = { bails: [], died: false, speedAtPop: 0, slowest: 99 }; let wasBailing = false, popped = false;

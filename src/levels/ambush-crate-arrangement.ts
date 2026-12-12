@@ -11,12 +11,12 @@ export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelDat
  };
  const column=(deck:number,x:number,z:number,count:number,kind:CustomComponent['kind']='wood')=>{
   const name=`${current.name} / cargo ${++formation}`;
-  for(let tier=0;tier<count;tier++)box(deck,x,z,tier?'mystery':kind,tier,current.group,false,tier?`${name} · upper ${tier}`:name);
+  for(let tier=0;tier<count;tier++)box(deck,x,z,tier?'wood':kind,tier,current.group,false,tier?`${name} · upper ${tier}`:name);
  };
  const stagger=(deck:number,x:number,z:number)=>{
   const name=`${current.name} / cargo ${++formation}`;
   // A three-high contact and one low tail both clear at charged board speed.
-  for(let tier=0;tier<3;tier++)box(deck,x,z+.48,tier?'mystery':'wood',tier,current.group,false,tier?`${name} · upper ${tier}`:name);
+  for(let tier=0;tier<3;tier++)box(deck,x,z+.48,'wood',tier,current.group,false,tier?`${name} · upper ${tier}`:name);
   box(deck,x,z-.48,'wood',0,current.group,false,`${name} · tail`);
  };
  const section=(name:string,mode:CarlisleBoxSection['mode'],build:()=>void)=>{
@@ -28,13 +28,13 @@ export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelDat
   for(let step=0;step<3;step++)for(let tier=0;tier<=step;tier++)
    box(deck,x,z-step*1.15,'wood',tier,group,true,`${current.name} / revealed cargo ${step}-${tier}`);
  };
- section('01 Depot and rope stores','mixed',()=>{column(0,-3,-18,3);column(3,-2.8,-98,3);column(3,-3.6,-140,4,'mask');});
+ section('01 Depot and rope stores','mixed',()=>{column(0,-3,-18,3);column(3,-2.8,-98,3);column(3,-3.6,-140,4,'wood');});
  section('02 Stair detour and lower street','mixed',()=>{column(19,3.3,-213,4,'life');column(4,-3,-215,3);column(6,-3,-302,3);});
  section('03 Warehouse deferred cargo','mixed',()=>{
-  column(7,3,-434,3,'mask');column(9,-3,-515,4);
+  column(7,3,-434,3,'wood');column(9,-3,-515,4);
   box(9,3.2,-519,'nitro',0,current.group,false,'Warehouse deferred Nitro A');
   box(9,4.4,-519,'nitro',0,current.group,false,'Warehouse deferred Nitro B');
-  box(9,3.2,-519,'mystery',1,current.group,false,'Warehouse deferred cap');
+  box(9,3.2,-519,'wood',1,current.group,false,'Warehouse deferred cap');
  });
  section('04 Channel harvests','skate',()=>{column(10,0,-681,3);column(11,-1.2,-738,3);stagger(11,1.2,-794);});
  section('05 Market optional count','mixed',()=>{
@@ -43,11 +43,11 @@ export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelDat
  });
  section('06 Hill-climb rests','skate',()=>{column(35,-2.8,-1279,3);column(35,-2.8,-1303,3);column(37,-2.8,-1353,4);});
  section('07 Short crest connection','mixed',()=>{column(37,-2.8,-1373,3);column(39,-2.8,-1397,3);});
- section('08 Upper street choices','mixed',()=>{column(39,-2.8,-1414,3);column(40,-3,-1485,3,'mask');column(41,3,-1535,4);});
+ section('08 Upper street choices','mixed',()=>{column(39,-2.8,-1414,3);column(40,-3,-1485,3,'wood');column(41,3,-1535,4);});
  section('09 Lift district ledge','mixed',()=>{column(43,0,-1587,3);column(43,2,-1614,3);column(44,5,-1622,4);});
  section('10 High lift and crystal plaza','mixed',()=>{column(45,-6.2,-1631.5,4,'life');column(46,-5,-1676,3);column(50,49,-1722.5,3);});
- section('11 Side-scroll upper choice','mixed',()=>{column(52,104,-1717.5,3,'mask');column(53,125,-1720,3);column(58,155,-1818,4);});
- section('12 Harbour shoulder count','mixed',()=>{column(60,156,-1963.5,3);column(60,146.5,-1960,3,'mask');column(60,156,-1972.5,4);});
+ section('11 Side-scroll upper choice','mixed',()=>{column(52,104,-1717.5,3,'wood');column(53,125,-1720,3);column(58,155,-1818,4);});
+ section('12 Harbour shoulder count','mixed',()=>{column(60,156,-1963.5,3);column(60,146.5,-1960,3,'wood');column(60,156,-1972.5,4);});
  section('13 Harbour local reveal','foot',()=>{column(61,152,-1991,4);reveal(61,147.5,-2031,9201);});
  section('14 Both sides of the dock','foot',()=>{
   column(62,146.5,-2070,3);column(63,146.5,-2118,3);column(63,146.5,-2129,4);
@@ -80,9 +80,9 @@ export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelDat
 export function arrangeQuaysideCrates(data:CustomLevelData):void {
  const C=data.components;
  const column=(base:CustomComponent,count:number)=>{
-  for(let i=1;i<count;i++)C.push({...base,p:[base.p[0],base.p[1]+i*.96,base.p[2]],kind:'mystery',nm:`${base.nm} · upper ${i}`});
+  for(let i=1;i<count;i++)C.push({...base,p:[base.p[0],base.p[1]+i*.96,base.p[2]],kind:'wood',nm:`${base.nm} · upper ${i}`});
  };
- for(const [name,count]of [['Room 1 fuse: refuge reward',3],['Room 2 bridge: receiver reward',3],['Room 2 bridge: receiver mystery',4]] as const)
+ for(const [name,count]of [['Room 1 fuse: refuge reward',3],['Room 2 bridge: receiver reward',3],['Room 2 bridge: receiver parcel',4]] as const)
   column(C.find(c=>c.nm===name)!,count);
  for(const [x,name,outline]of [[-3,'QUAYSIDE / TEACH / arrival cargo',false],[21,'QUAYSIDE / REST / fuse recovery',false],
   [43,'QUAYSIDE / TEST / bridge cargo',true],[65,'QUAYSIDE / COUNT / exit cargo',false]] as const){

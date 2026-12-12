@@ -95,7 +95,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
     parent.breakCrate(wood); player.cratesBroken = 2;
     milk.hitsRemaining = 3; parent.setCratePending(outline, false); bang.bangUsed = true;
     parent.spinBridges[0].restore(true);
-    player.lives = 4; player.fruit = 90; player.masks = 2; player.points = 150;
+    player.lives = 4; player.fruit = 90; player.points = 150;
     const parentState = player.captureRunState(), returnPoint = parent.bonusReturnPoint();
     const total = parent.totalCrates;
     const context = {
@@ -118,7 +118,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
       context.bonusSession = { parentLevel: parent, parentEntry: entry, parentState,
         returnPoint, parentFruit: [], parentCompetition: null, parentBonusMode: false, parentHubMode: false, parentCompetitionMode: false };
       context.level = bonus;
-      player.bonusMode = true; player.lives = 1; player.fruit = 25; player.cratesBroken = 1; player.masks = 1;
+      player.bonusMode = true; player.lives = 1; player.fruit = 25; player.cratesBroken = 1;
       context.returnFromBonus(completed); await context.transition;
       assert.deepEqual(player.pos.toArray(), returnPoint.toArray(), 'ordinary bonus return keeps its authored point on success and failure');
       if (!completed) {
@@ -135,7 +135,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
     assert.equal(campaign.listSlots()[0].levels.jungle.cleared, false, 'bonus clear finishes the parent level');
     for (let death = 0; death < 2; death++) {
       wood.alive = true; milk.hitsRemaining = 1; parent.setCratePending(outline, true); bang.bangUsed = false;
-      parent.spinBridges[0].restore(false); player.cratesBroken = 99; player.masks = 0; player.points = 900;
+      parent.spinBridges[0].restore(false); player.cratesBroken = 99; player.points = 900;
       player.bonusCrates = 1; player.lives = 5 - death; player.fruit = 20 + death;
       player.respawn(parent, false, true);
       assert.equal(parent.activeCheckpoint, banked);
@@ -144,7 +144,7 @@ await withSkateRuntime(async ({ THREE, Level, Player, scene, server }) => {
       assert.equal(outline.pending, false); assert.equal(bang.bangUsed, true);
       assert.equal(parent.spinBridges[0].activated, true);
       assert.equal(player.cratesBroken, 2); assert.equal(player.bonusCrates, 1);
-      assert.equal(player.masks, 1); assert.equal(player.points, 150);
+      assert.equal(player.points, 150);
       assert.equal(player.lives, 5 - death); assert.equal(player.fruit, 20 + death);
       assert.equal(parent.bonusRoundCompleted, true, 'death reopened an already paid bonus');
     }

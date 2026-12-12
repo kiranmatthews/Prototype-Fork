@@ -8,7 +8,7 @@ const data={v:1,name:'Fast crate landing',spawn:[0,.1,10],killY:-20,components:[
 await withSkateRuntime(async({player:p,level,CONST,TUNING})=>{
  p.competitionMode=false;const tuning=JSON.stringify(TUNING);let checks=0;
  const drop=(index,above,xOffset=0)=>{
-  p.respawn(level,true);const c=level.crates[index];p.totalDeaths=0;p.freeSkate=p.airFromSkate=false;p.speed=0;p.masks=0;
+  p.respawn(level,true);const c=level.crates[index];p.totalDeaths=0;p.freeSkate=p.airFromSkate=false;p.speed=0;
   p.pos.set(c.mesh.position.x+xOffset,c.box.max.y+above,c.mesh.position.z);p.prevPos.copy(p.pos);
   p.grounded=false;p.state='air';p.vVel=-CONST.maxFallSpeed;p.airGrav='foot';p.trampolineAir=true;
   const input=makeInput();p.rawInput=input;p.step(CONST.fixedStep,input,level);

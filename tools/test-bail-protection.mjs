@@ -92,7 +92,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
     rider.freeSkate = true; rider.speed = 12; rider.balance = 1; rider.invulnTimer = 0;
     const response = rider.bailMotion.protection;
     if (!active) response.observe = () => response.reset();
-    if (mode === 'balance') rider.bail(false, rider.speed, 'balance', 20);
+    if (mode === 'balance') rider.bail(rider.speed, 'balance', 20);
     else rider.beginPvpKnockdown(5, 1);
     const marks = [], point = new THREE.Vector3(), other = new THREE.Vector3();
     for (let frame = 0; frame < 140; frame++) {
@@ -126,9 +126,9 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
     const rider = new Player(scene), input = makeInput({});
     rider.respawn(level, true);
     rider.step(CONST.fixedStep, input, level);
-    rider.masks = 0; rider.lives = 4; rider.invulnTimer = 0;
+    rider.lives = 4; rider.invulnTimer = 0;
     rider.freeSkate = true; rider.speed = 12; rider.balance = 1;
-    rider.bail(false, rider.speed, 'balance', 20);
+    rider.bail(rider.speed, 'balance', 20);
     rider.step(CONST.fixedStep, input, level);
     assert.ok(energy(rider.bailMotion.protection.drive, 8, 14) > .1);
     const grounds = level.groundMeshes, walls = level.walls;

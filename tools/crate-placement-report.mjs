@@ -44,19 +44,19 @@ const T = {
   floatLink: 4,      // floating crates within this distance chain into a floating group
   groupLink: 4,      // clusters whose crates come within this distance form a loose group
 };
-const KINDS = ['wood', 'empty', 'mystery', 'life', 'mask', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'];
-const REWARD = new Set(['wood', 'empty', 'mystery', 'life', 'mask', 'multihit']);
+const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'];
+const REWARD = new Set(['wood', 'empty', 'life', 'multihit']);
 const EXPLOSIVE = new Set(['tnt', 'nitro']);
 const ARROW = new Set(['bouncy', 'metalbounce']);
 const UNCOUNTED = new Set(['bang', 'nitrobang', 'metalbounce', 'metal']); // Level.totalCrates rule
 const TARGET = new Set([...REWARD, 'bouncy', 'metalbounce', 'bang', 'nitrobang']); // crates a player sets out to reach
 // Composition keys used by the Crash maps in docs/crate-bible/data (multihit ~ striped bounce crate).
-const CRASH_KEY = { wood: 'wood', empty: 'wood', mystery: 'question', multihit: 'multiHit', bouncy: 'arrowWood',
-  metalbounce: 'arrowSteel', metal: 'steel', life: 'life', mask: 'aku', tnt: 'tnt', nitro: 'nitro',
+const CRASH_KEY = { wood: 'wood', empty: 'wood', multihit: 'multiHit', bouncy: 'arrowWood',
+  metalbounce: 'arrowSteel', metal: 'steel', life: 'life', tnt: 'tnt', nitro: 'nitro',
   bang: 'switch', nitrobang: 'switchGreen', checkpoint: 'checkpoint' };
 const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt'
   : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal' : c.multiHit ? 'multihit'
-  : c.life ? 'life' : c.mask ? 'mask' : c.mystery ? 'mystery' : c.empty ? 'empty' : 'wood';
+  : c.life ? 'life' : c.empty ? 'empty' : 'wood';
 
 const r2 = v => v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 100) / 100;
 const r1 = v => v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10) / 10;
@@ -798,7 +798,7 @@ function compactJson(value, indent = '') {
   return `{\n${Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => `${next}${JSON.stringify(k)}: ${compactJson(v, next)}`).join(',\n')}\n${indent}}`;
 }
 // ---- report -----------------------------------------------------------------
-const LABEL = { wood: 'wood', empty: 'empty', mystery: '?', life: 'life', mask: 'mask', multihit: 'multi-hit', bouncy: 'arrow',
+const LABEL = { wood: 'wood', empty: 'empty', life: 'life', multihit: 'multi-hit', bouncy: 'arrow',
   metalbounce: 'steel arrow', metal: 'steel', tnt: 'TNT', nitro: 'Nitro', bang: '!', nitrobang: 'green !', checkpoint: 'checkpoint' };
 const kindText = (m, outline) => [...KINDS.filter(k => m?.[k]).map(k => `${LABEL[k]} ${m[k]}`),
   ...KINDS.filter(k => outline?.[k]).map(k => `outline ${LABEL[k]} ${outline[k]}`)].join(', ') || '—';
@@ -959,7 +959,7 @@ function renderReport(out) {
   lines.push('## Headline numbers', '',
     `- ${A.levels} campaign courses (${A.routeKm} km of route between spawn and gate) and ${P.levels} puzzle-trilogy levels (${P.routeKm} km) were built through the real \`Level\` class.${failed.length ? ` ${failed.length} failed to build: ${failed.map(f => `\`${f.id}\``).join(', ')}.` : ''}`,
     `- Campaign: ${A.physical} crates, of which ${A.counted} count toward the gem tally, plus ${A.checkpoints} checkpoint crates. ${A.levels - A.withCrates} courses contain no crates except checkpoints.`,
-    `- Solid crate kinds: ${kindShare(A, ['wood', 'mystery', 'mask', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'])}. Outline (switch-activated) crates: ${kindText({}, A.outlineByKind)}.`,
+    `- Solid crate kinds: ${kindShare(A, ['wood', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'])}. Outline (switch-activated) crates: ${kindText({}, A.outlineByKind)}.`,
     `- Density: median ${A.per100m.median} counted crates per 100 m of route (range ${A.per100m.min}–${A.per100m.max}; ${A.per100m.overall} overall). The puzzle levels average ${P.per100m.overall} per 100 m.`,
     `- Checkpoint spacing along the route: median ${A.checkpointGap.median} m (range ${A.checkpointGap.min}–${A.checkpointGap.max} m). Puzzle levels: median ${P.checkpointGap.median} m.`,
     `- Clusters: ${frac(A.singles, A.clusters)} of ${A.clusters} collectible clusters are single crates, with mean size ${A.meanClusterSize} and the tallest collectible stack ${A.maxStack} high. ` +

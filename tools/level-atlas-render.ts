@@ -13,7 +13,7 @@ configureJungleAssetRenderer(renderer);configureCityAssetRenderer(renderer);
 document.querySelector('#preview')!.append(renderer.domElement);
 const canvas=document.createElement('canvas'),context=canvas.getContext('2d')!;
 const save=async(name:string,data:unknown)=>{const r=await fetch('/__atlas/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,data})});if(!r.ok)throw new Error(await r.text());};
-const crateKind=(c:any)=>c.nitro?'nitro':c.tnt?'tnt':c.bang?'switch':c.nitroBang?'nitro-clear':c.metal?'metal':c.bouncy?'bounce':c.metalBounce?'metal-bounce':c.mask?'mask':c.life?'life':c.multiHit?'multihit':c.mystery?'mystery':'wood';
+const crateKind=(c:any)=>c.nitro?'nitro':c.tnt?'tnt':c.bang?'switch':c.nitroBang?'nitro-clear':c.metal?'metal':c.bouncy?'bounce':c.metalBounce?'metal-bounce':c.life?'life':c.multiHit?'multihit':'wood';
 const portraitCache=new Set<string>();
 const previewButton=document.createElement('button');previewButton.textContent='Save atlas preview';document.querySelector('#start')!.after(previewButton);
 previewButton.onclick=async()=>{

@@ -85,10 +85,10 @@ const segDist2D = (px, pz, ax, az, bx, bz) => {
 };
 const boxGap = (a, b) => Math.hypot(Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x),
   Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y), Math.max(0, a.min.z - b.max.z, b.min.z - a.max.z));
-const KINDS = ['wood', 'empty', 'mystery', 'life', 'mask', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'];
+const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'metal', 'tnt', 'nitro', 'bang', 'nitrobang'];
 const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt'
   : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal' : c.multiHit ? 'multihit'
-  : c.life ? 'life' : c.mask ? 'mask' : c.mystery ? 'mystery' : c.empty ? 'empty' : 'wood';
+  : c.life ? 'life' : c.empty ? 'empty' : 'wood';
 const ENEMY_KINDS = ['grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa'];
 const ENEMY_NAMES = { grunt: 'Coral Crab', spiker: 'Bristleback', turtle: 'Mossback', charger: 'Russet Bull', hopper: 'Spring Frog',
   floater: 'Violet Watcher', sentry: 'Ember Sentry', spinner: 'Brass Whirler', moa: 'Moa' };

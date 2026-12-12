@@ -9,7 +9,7 @@ await withSkateRuntime(async({THREE,Level,Player,CONST,server})=>{
   try{
     for(const fatal of [false,true]){
       const p=new Player(level.scene);p.enterLevel('hard-debris');p.respawn(level,true,false,{position:new THREE.Vector3(0,3,0),heading:new THREE.Vector3(0,0,-1)});
-      if(fatal){p.die();p.respawnTimer=20;}else p.bail(false,40);
+      if(fatal){p.die();p.respawnTimer=20;}else p.bail(40);
       p.state=fatal?'dead':'air';p.grounded=false;p.speed=40;p.vVel=0;p.bailVelocity.set(0,0,-40);
       for(let i=0;i<35;i++){p.step(CONST.fixedStep,makeInput(),level);level.update(CONST.fixedStep);assert.ok(p.pos.z> -2.97,'fallen body crossed hard mesh');}
       results.push({mode:fatal?'corpse':'ragdoll',position:p.pos.toArray(),speed:p.speed});

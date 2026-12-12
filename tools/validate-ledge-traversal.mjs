@@ -205,8 +205,6 @@ const expectedAssetLog = (value) => {
   const message = String(value ?? "");
   return (
     message.includes("GLB") ||
-    message.includes("skull mask failed") ||
-    message.includes("crossbones failed") ||
     message.includes("procedural skateboard trucks") ||
     message.includes("spin model failed")
   );

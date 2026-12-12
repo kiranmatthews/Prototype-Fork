@@ -54,7 +54,7 @@ fruit([2,8,-132],[-3,8.7,-141],5,1.2);
 fruit([-2.6,8.7,-144],[.2,9.3,-150],4,1);
 fruit([.4,9.3,-156],[-3.8,9.9,-162],4,1);
 fruit([-3.8,9.9,-166.3],[-1.8,9.9,-173],4,1);
-crate([-3.5,9.9,-178], 'mystery');
+crate([-3.5,9.9,-178], 'wood');
 
 // 2. Complete opening-boardwalk models, uniformly scaled. Small lateral
 // offsets expose the next landing; their unequal gap widths create a rhythm.
@@ -68,7 +68,7 @@ fruit([-1.3,10.5,-207.3],[1.3,10.5,-214.3],4,1.2);
 block('crane observation dock', [1,10.5,-233], 10,10,3.6,rest,chamfer(10,10,1));
 checkpoint([3.7,10.5,-233], '03 · swinging freight');
 fruit([1.3,10.5,-223],[.5,10.5,-230],4,1);
-crate([-2.5,10.5,-234], 'mask');
+crate([-2.5,10.5,-234], 'wood');
 
 // 3. Two different ferries: first align sideways; then follow longitudinal
 // motion. Fixed islands on either side let the player stop and read the cycle.
@@ -105,7 +105,7 @@ for (const [i,x,y,z,w] of [[0,-2,12.2,-285.5,4.6],[1,2,12.6,-293,4.4],
 }
 block('last safe muster', [0,13.4,-318], 10,9,4.5,rest,chamfer(10,9,1));
 checkpoint([2.7,13.4,-318], '05 · the broken stern');
-crate([-3.1,13.4,-319], 'mask');
+crate([-3.1,13.4,-319], 'wood');
 
 // 5. Recombine the opening dogleg with rising, clipped silhouettes and
 // different enemies. Each enemy occupies the far half of a substantial pad.
@@ -157,7 +157,7 @@ fruit([0,20.4,-456],[0,20.4,-463.6],4,1);
 // shelves rejoin before the checkpoint; no camera can hide an ambush here.
 block('port shelf',[-5,21.2,-481],5.5,7,6,raised,chamfer(5.5,7,.7));
 block('starboard shelf',[5,21.2,-481],5.5,7,6,raised,chamfer(5.5,7,.7));
-crate([-5.7,21.2,-482.2],'mystery');
+crate([-5.7,21.2,-482.2],'wood');
 enemy('turtle on the alternate high shelf',[5.5,21.2,-482],'turtle',.45,.7);
 block('high cargo diamond',[0,22,-492],7.5,8,8,grey,chamfer(7.5,8,1.6));
 enemy('hopper beyond the diamond landing',[1.8,22,-493.6],'hopper',.45,1);
@@ -232,8 +232,8 @@ for(const [a,b] of [
   [[93.7,19.5,-618],[101.8,18.6,-618]],[[107.5,18.6,-618],[114,17.5,-618]],
   [[123.5,17.5,-618],[130.4,16.6,-618]],[[139.5,16.6,-618],[145,16,-618]],
 ] as [P,P][]) fruit(a,b,4,1);
-crate([48.5,19.6,-620.2],'mask');
-crate([106.7,18.6,-620.2],'mystery');
+crate([48.5,19.6,-620.2],'wood');
+crate([106.7,18.6,-620.2],'wood');
 add({t:'zone',p:[77,20,-618],s:[144,36,18],dir:'E',grp:11,nm:'Wreck broadside · eastward side-scrolling controls'});
 // End at X148, before the preserved bridge starts at X151.
 add({t:'camnode',p:[71,20,-618],s:[154,36,20],cameraView:true,cameraPresentationOnly:true,

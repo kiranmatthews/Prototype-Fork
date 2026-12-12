@@ -21,8 +21,7 @@ thumbnail is captured from actual gameplay geometry.
   segments. Two optional raised lines offer another route over the baths.
 - Ten swinging axes and 15 mechanical food/armour enemies retain their native
   collision and combat behaviour. Enemies stand clear of jump receivers.
-- Twenty-three checkpoints shorten retries. Recoverable masks and side boxes
-  punctuate the route.
+- Twenty-three checkpoints shorten retries. Side boxes punctuate the route.
 - The train/rail camera looks down far enough to see the next carriage interior.
   Deep decorative doorway arches no longer pass over the following camera.
 

@@ -502,7 +502,7 @@ const lanePattern = [0, -3.4, 3.4, -1.7, 1.7];
 for (let index = 0; index < 52; index++) {
   const unityZ = resolveSafeActorZ(lerp(30, 2970, index / 51));
   const kind: NonNullable<CustomComponent["kind"]> =
-    index % 13 === 8 ? "bouncy" : index % 7 === 4 ? "mystery" : "wood";
+    index % 13 === 8 ? "bouncy" : "wood";
   const reservedSide = reservedSideAt(unityZ);
   add({
     t: "crate",

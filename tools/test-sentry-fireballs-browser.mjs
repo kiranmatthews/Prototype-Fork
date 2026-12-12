@@ -95,14 +95,14 @@ try {
         if (m.material) m.material.addEventListener('dispose', () => disposed++);
       });
       player.pos.copy(shot.mesh.position); player.pos.y = 0.03;
-      player.prevPos.copy(player.pos); player.masks = 1;
+      player.prevPos.copy(player.pos);
       player.invulnTimer = player.uberTimer = 0;
       const neutral = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false,
         jumpReleased: false, grindHeld: false, grindPressed: false, spinHeld: false,
         spinPressed: false, grabHeld: false, grabPressed: false, transferHeld: false,
         transferPressed: false, inventoryHeld: true };
       nativeStep(1 / 60, neutral, level);
-      const hit = { masks: player.masks, remaining: level.projectiles.length, disposed, state: player.state };
+      const hit = { remaining: level.projectiles.length, disposed, state: player.state };
       const from = player.pos.clone().set(0, 1, 0), target = from.clone().set(0, 1, 10);
       level.spawnProjectile(sentry, from, target);
       level.reset(true);
@@ -113,8 +113,8 @@ try {
       hit.glError = window.__game.renderer.getContext().getError();
       return hit;
     });
-    assert.equal(contact.masks, 0); assert.equal(contact.remaining, 0);
-    assert.equal(contact.disposed, 6); assert.notEqual(contact.state, 'dead');
+    assert.equal(contact.remaining, 0);
+    assert.equal(contact.disposed, 6); assert.equal(contact.state, 'dead');
     assert.equal(contact.afterReset, 0); assert.equal(contact.afterDefeat, 0);
     assert.equal(contact.glError, 0);
     await page.evaluate(() => {
@@ -147,7 +147,7 @@ try {
     await page.waitForFunction(() => window.__game.player.state === 'finished' || window.__game.gameFlow.blocksGameplay);
     row.levelFlow = 'supported spawn, native traversal, checkpoint, pit respawn, finish';
     evidence.push({ lite, ...row, contact });
-    console.log(`PASS ${lite ? 'lite' : 'full'}: real sentry/muzzle, 10.5 m/s, three views, mask contact, disposal, checkpoint, pit respawn and finish.`);
+    console.log(`PASS ${lite ? 'lite' : 'full'}: real sentry/muzzle, 10.5 m/s, three views, lethal contact, disposal, checkpoint, pit respawn and finish.`);
     await page.close();
   }
   assert.deepEqual(errors, []);

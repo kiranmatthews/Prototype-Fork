@@ -3508,7 +3508,7 @@
           -5,
           -95
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3517,7 +3517,7 @@
           -13.5,
           -932
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3724,7 +3724,7 @@
           -5.5,
           -195
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3787,7 +3787,7 @@
           -13,
           -322
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3931,7 +3931,7 @@
           -13,
           -545
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3958,7 +3958,7 @@
           0,
           -6
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3967,7 +3967,7 @@
           0,
           -6
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -3976,7 +3976,7 @@
           0,
           -6
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4264,7 +4264,7 @@
           0,
           -18
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4273,7 +4273,7 @@
           -5,
           -118
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4282,7 +4282,7 @@
           -13,
           -345
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4291,7 +4291,7 @@
           -13,
           -558
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4300,7 +4300,7 @@
           -13.5,
           -934
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4336,7 +4336,7 @@
           -21.5,
           -1115
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4354,7 +4354,7 @@
           -22,
           -1177
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4516,7 +4516,7 @@
           -16,
           -1363
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4543,7 +4543,7 @@
           -13,
           -1465
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4552,7 +4552,7 @@
           -13,
           -1535
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4579,7 +4579,7 @@
           -19,
           -1595
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4606,7 +4606,7 @@
           -13.8,
           -1622
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4615,7 +4615,7 @@
           -9,
           -1632
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4678,7 +4678,7 @@
           -16,
           -1720
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4714,7 +4714,7 @@
           -11.5,
           -1720
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4804,7 +4804,7 @@
           -24.9,
           -1945
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -4894,7 +4894,7 @@
           -26,
           -1990
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -5128,7 +5128,7 @@
           -26,
           -2035
         ],
-        "kind": "mystery"
+        "kind": "wood"
       },
       {
         "t": "crate",
@@ -5137,7 +5137,7 @@
           -26,
           -2045
         ],
-        "kind": "mask"
+        "kind": "wood"
       },
       {
         "t": "enemy",

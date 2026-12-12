@@ -42,7 +42,7 @@ try{
   if(process.env.COASTAL_SCENES&&!process.env.COASTAL_SCENES.split(',').includes(s.id))continue;
   if(current!==s.level){await page.evaluate(async id=>{const g=window.__game;g.restoreBuiltin(id);await g.switchLevel(id);await g.getLevel().prepareJungleAssets();},s.level);current=s.level;}
   await page.waitForFunction(()=>!window.__game.gameFlow.blocksGameplay,null,{timeout:180000});
-  await page.evaluate(s=>{const g=window.__game,p=g.player,l=g.getLevel();g.campaign.startEphemeral();p.respawn(l,true,false,{position:p.pos.clone().set(...s.position),heading:p.camDir.clone().set(s.level==='bonus-coastal'?1:0,0,s.level==='bonus-coastal'?0:-1)});p.invulnTimer=120;p.invulnSilent=true;p.lives=99;},s);
+  await page.evaluate(s=>{const g=window.__game,p=g.player,l=g.getLevel();g.campaign.startEphemeral();p.respawn(l,true,false,{position:p.pos.clone().set(...s.position),heading:p.camDir.clone().set(s.level==='bonus-coastal'?1:0,0,s.level==='bonus-coastal'?0:-1)});p.invulnTimer=120;p.lives=99;},s);
   await page.waitForTimeout(1300);
   await page.evaluate(async()=>window.__game.getLevel().prepareJungleAssets());
   await page.waitForTimeout(200);

@@ -66,7 +66,7 @@ export function makeBonusCourse({ name, patterns, style }: {
       deck(a,a+11);deck(a+23,b);
       deck(a+11,a+23,0,'Visible bridge created by its local switch',true,room.group);
       crate(room,'local switch',a+5,0,'bang');
-      crate(room,'receiver reward',a+27,0,'wood');crate(room,'receiver mystery',a+30,0,'mystery');
+      crate(room,'receiver reward',a+27,0,'wood');crate(room,'receiver parcel',a+30,0,'wood');
       fruitArc(a+11,a+23,0,.35);
     } else if (pattern === 'relay') {
       room.gap={a:a+7,b:a+21};room.anchors=[a+9.2,a+12.4,a+15.6,a+18.8];
@@ -89,7 +89,7 @@ export function makeBonusCourse({ name, patterns, style }: {
         deck(room.shelf.a,room.shelf.b,room.shelf.y,'Upper reward gallery',returns,returns?room.group:1);
         const rewardY=room.shelf.y+(returns?1.2:0);
         crate(room,'upper life',a+12,rewardY,'life',returns);
-        crate(room,'upper mystery',a+15,rewardY,'mystery',returns);
+        crate(room,'upper parcel',a+15,rewardY,'wood',returns);
         if (returns) crate(room,'far reveal switch',room.switchX!,0,'bang');
         fruitArc(a+7,a+11,3,3);
       } else if (pattern === 'finite') {
@@ -103,7 +103,7 @@ export function makeBonusCourse({ name, patterns, style }: {
         crate(room,'timed support',a+8,0,'tnt');
         crate(room,'wooden takeoff cap',a+8,.96,'wood');
         crate(room,'upper cap before fuse',a+8,9,'life');
-        crate(room,'refuge reward',a+15,0,'mystery');
+        crate(room,'refuge reward',a+15,0,'wood');
         fruitArc(a+8,room.refugeX,0);
       }
     }

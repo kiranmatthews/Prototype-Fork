@@ -198,7 +198,7 @@ assert.equal(coastal.components.filter(c => c.nm?.startsWith('stair handrail '))
 // Each formation is named for its job on the ride. Ordinary kite contact has
 // to smash all of it: no explosives, and no mask that implies crash protection.
 assert.ok(kiteCargo.every(c => /^Kite (TEACH|TEST|LANDING|COUNT|REST) \/ \S/.test(c.nm ?? '')));
-assert.ok(kiteCargo.every(c => c.kind === 'wood' || c.kind === 'mystery'));
+assert.ok(kiteCargo.every(c => c.kind === 'wood'));
 assert.equal(
   coastal.components.filter((component) => component.dkind === "roadarrow").length,
   99,

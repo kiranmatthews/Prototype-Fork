@@ -5,8 +5,8 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const { selectWipeoutStyle } = await server.ssrLoadModule('/src/character/wipeoutPolicy.ts');
   const boundaries = [['wall', 18], ['trip', 16], ['rail', 16], ['landing', 22]];
   for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water', 'blast', 'crush']) {
-    for (const impact of [0, 16, 18, 22, 100, NaN]) for (const protectedHit of [false, true])
-      assert.equal(selectWipeoutStyle(cause, impact, false, protectedHit), null, `${cause}/${impact} detached a nonfatal body`);
+    for (const impact of [0, 16, 18, 22, 100, NaN])
+      assert.equal(selectWipeoutStyle(cause, impact, false), null, `${cause}/${impact} detached a nonfatal body`);
   }
   for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water'])
     assert.equal(selectWipeoutStyle(cause, 100, true), null);
@@ -19,7 +19,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   } });
   const p = new Player(scene), input = makeInput({}); p.rawInput = input;
   const reset = () => {
-    p.respawn(level, true); p.invulnTimer = p.uberTimer = p.masks = 0; p.lives = 5;
+    p.respawn(level, true); p.invulnTimer = p.uberTimer = 0; p.lives = 5;
     scene.updateMatrixWorld(true); p.step(CONST.fixedStep, input, level);
   };
   const active = () => !!p.breakApartDiagnostics?.active;
@@ -27,15 +27,12 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const evidence = [];
   try {
     for (const [cause, threshold] of boundaries) {
-      for (const masked of [false, true]) {
-        reset(); p.speed = threshold; p.freeSkate = true;
-        if (masked) p.masks = 1;
-        p.bail(masked, threshold, cause); tick();
-        assert.equal(active(), false, `${cause} must stay intact`);
-        assert.equal(p.breakApart, null, `${cause} allocated a debris system`);
-        assert.equal(p.state === 'dead', false); assert.equal(p.lives, 5);
-        evidence.push({ cause, masked, style: active() ? p.breakApartDiagnostics.style : 'intact' });
-      }
+      reset(); p.speed = threshold; p.freeSkate = true;
+      p.bail(threshold, cause); tick();
+      assert.equal(active(), false, `${cause} must stay intact`);
+      assert.equal(p.breakApart, null, `${cause} allocated a debris system`);
+      assert.equal(p.state === 'dead', false); assert.equal(p.lives, 5);
+      evidence.push({ cause, style: active() ? p.breakApartDiagnostics.style : 'intact' });
     }
     reset(); p.speed = 30; p.freeSkate = true; p.bail(); tick();
     assert.equal(active(), false, 'high-speed balance miss detached pieces');
@@ -43,10 +40,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     for (const cause of ['contact', 'pit', 'water']) {
       reset(); p.die(cause); tick(); assert.equal(active(), false, `${cause} should remain intact`);
     }
-    // Real blast collision and shield arbitration, including the hanging path.
-    for (const hanging of [false, true]) for (const protection of ['none', 'mask', 'invulnerable', 'uber']) {
+    // Real blast collision and invincibility, including the hanging path.
+    for (const hanging of [false, true]) for (const protection of ['none', 'invulnerable', 'uber']) {
       reset();
-      if (protection === 'mask') p.masks = 1;
       if (protection === 'invulnerable') p.invulnTimer = 1;
       if (protection === 'uber') p.uberTimer = 1;
       level.explosions.push({ center: new THREE.Vector3(0, .9, 0), radius: 4, t: CONST.blastGrow, safe: false });
@@ -74,12 +70,12 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         new THREE.Vector3(.8, height + 1, .8)), alive: true, kind: 'hopper', vy,
         touchHurt: true, spinKill: false, stompKill: false, meleeKill: false, spinRecoil: false });
       p.collide(level); level.enemies.length = 0; tick();
-      assert.equal(p.state, 'dead', `hopper ${height}/${vy} did not connect: ${JSON.stringify({pos:p.pos.toArray(), box:p.playerBox, half:p.hitboxHalf, masks:p.masks, invuln:p.invulnTimer, uber:p.uberTimer})}`);
+      assert.equal(p.state, 'dead', `hopper ${height}/${vy} did not connect: ${JSON.stringify({pos:p.pos.toArray(), box:p.playerBox, half:p.hitboxHalf, invuln:p.invulnTimer, uber:p.uberTimer})}`);
       assert.equal(active() ? p.breakApartDiagnostics.style : null, expected,
         'only a descending overhead enemy should crush');
     }
     // Intact bail can turn fatal; the existing fatal breakup still works.
-    reset(); p.speed = 24; p.freeSkate = true; p.bail(false, 24, 'wall'); tick();
+    reset(); p.speed = 24; p.freeSkate = true; p.bail(24, 'wall'); tick();
     assert.equal(active(), false);
     p.die('blast', new THREE.Vector3(-2, .4, 0)); tick();
     assert.equal(p.breakApartDiagnostics.style, 'blast'); assert.equal(p.breakApartDiagnostics.fatal, true);

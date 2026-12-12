@@ -174,8 +174,7 @@ await withBlockworksRuntime(async r => {
   // Beat 5 · the switch, the steel bridge and its cargo, the green switch and the gate.
   const sx = m.POWDERKEG_BONUS_SWITCH_X;
   // (the run-up stops well short of the frame's far Nitro, 5.1 m back from the exit, backing up gently so as not to
-  // slide on into it: touching it is a death. A blast pays nothing, so the fuse-order '?' gives no mask to spend on
-  // it. From there the charge waits until he is running: begun from a standstill it plants him, and held, puts him
+  // slide on into it: touching it is a death. From there the charge waits until he is running: begun from a standstill it plants him, and held, puts him
   // on the board, which rolls him past the switch)
   walk(S.vault[1] - 1.4, { label: 'vault exit', tol: .4 }); walk(S.vault[1] - 3.2, { label: 'run-up room', tol: .25, pace: .5 });
   leap(S.vault[1], S.switch[0] + 1.7, S.switch[2], { label: 'onto the switch landing', hold: 2 });

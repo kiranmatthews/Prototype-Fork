@@ -76,17 +76,17 @@ try {
     assert.equal(parentLevel.totalCrates, (isCup ? 0 : count) + 1);
     const parentFruit = [{ preserved: true }], events = [];
     const player = {
-      lives: 4, fruit: 90, masks: 2, uberTimer: 4, totalDeaths: 3, cratesBroken: 1,
+      lives: 4, fruit: 90, uberTimer: 4, totalDeaths: 3, cratesBroken: 1,
       bonusCrates: 0, bonusMode: false, hubMode: false, competitionMode: isCup, ttActive: false, fruitCollectionRevision: 0,
       pos: parentLevel.spawnPos.clone(),
       bankFlyingFruit: noop, setCampaignRelics: noop, commitRenderStep: noop,
-      captureRunState() { return { lives: this.lives, fruit: this.fruit, masks: this.masks,
+      captureRunState() { return { lives: this.lives, fruit: this.fruit,
         uberTimer: this.uberTimer, totalDeaths: this.totalDeaths, cratesBroken: this.cratesBroken, bonusCrates: this.bonusCrates }; },
       captureIdleFruit: () => parentFruit,
       respawn(candidate) { this.pos.copy(candidate.spawnPos); this.cratesBroken = 0; },
       resumeSuspendedLevel(_level, point, state) {
-        const { masks, uberTimer } = this;
-        Object.assign(this, state, { masks, uberTimer }); this.pos.copy(point); this.bonusMode = false;
+        const { uberTimer } = this;
+        Object.assign(this, state, { uberTimer }); this.pos.copy(point); this.bonusMode = false;
       },
       restoreIdleFruit(value) { assert.equal(value, parentFruit); },
     };
@@ -161,7 +161,7 @@ try {
         assert.equal(player.lives, 0); assert.equal(player.fruit, 0);
         context.syncSkyBackdropVisibility();
         assert.equal(context.sky.visible, bonusLevel.atmosphere?.backdrop !== 'fog', 'bonus ignores its authored backdrop');
-        player.lives = 1; player.fruit = 25; player.cratesBroken = count; player.masks = 1; player.uberTimer = 2;
+        player.lives = 1; player.fruit = 25; player.cratesBroken = count; player.uberTimer = 2;
         context.returnFromBonus(completed); await context.transition;
         assert.equal(context.level, parentLevel); assert.equal(context.current, parentEntry);
         assert.equal(context.bonusSession, null); assert.equal(bonusLevel.root.parent, null);
@@ -174,7 +174,7 @@ try {
         assert.equal(player.competitionMode, isCup);
         assert.equal(player.bonusMode, false, 'collection HUD changed the parent gameplay rules');
         assert.equal(parentLevel.hudMode, parentHud ?? 'standard');
-        assert.equal(player.masks, 1); assert.equal(player.uberTimer, 2);
+        assert.equal(player.uberTimer, 2);
         assert.equal(player.lives, completed ? 6 : 4); assert.equal(player.fruit, completed ? 15 : 90);
         assert.equal(player.bonusCrates, completed ? count : 0);
         assert.equal(context.currentRunBonusBoxes, completed ? count : 0);
@@ -182,7 +182,6 @@ try {
         if (completed) {
           assert.deepEqual(parentLevel.currentSpawn.toArray(), player.pos.toArray(), 'bonus clear did not bank its return point');
           assert.equal(parentLevel.activeCheckpoint.savedCratesBroken, 1);
-          assert.equal(parentLevel.activeCheckpoint.savedMasks, 1);
         } else assert.equal(parentLevel.activeCheckpoint, null, 'failed bonus created a checkpoint');
         assert.equal(events.filter(event => event[0] === 'transfer').length, completed ? 1 : 0);
       }

@@ -40,7 +40,7 @@ async function place(position,capture=false){
     // Static shot review may sit beside a patrolling hazard for many frames.
     // Grace affects only damage during captures; the input smoke calls
     // respawn without it and uses the authored contacts and movement.
-    if(capture){p.invulnTimer=120;p.invulnSilent=true;}
+    if(capture){p.invulnTimer=120;}
   },{position,capture});
   await page.waitForTimeout(500);
   await page.evaluate(async()=>window.__game.getLevel().prepareJungleAssets());

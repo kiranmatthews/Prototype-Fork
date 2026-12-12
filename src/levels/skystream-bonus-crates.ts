@@ -8,7 +8,7 @@ export function arrangeCumulusCrates(components:CustomComponent[]):void{
  for(let i=components.length-1;i>=0;i--)if(components[i].t==='crate')components.splice(i,1);
  for(const [i,[x,y,row]]of CUMULUS_DELIVERIES.entries()){
   const shape=row?[[-1.44,0],[-.48,0],[.48,0],[1.44,0]]:[[-.48,0],[.48,0],[-.48,.96],[.48,.96]];
-  shape.forEach(([u,h],j)=>components.push({t:'crate',p:[x+u,y+h,0],kind:j===3?'mystery':'wood',grp:2,nm:`Cumulus delivery / island ${i+1} / box ${j+1}`}));
+  shape.forEach(([u,h],j)=>components.push({t:'crate',p:[x+u,y+h,0],kind:'wood',grp:2,nm:`Cumulus delivery / island ${i+1} / box ${j+1}`}));
  }
  components.push({t:'crate',p:[58.7,187,0],kind:'life',grp:2,nm:'Cumulus final-flight life'});
 }

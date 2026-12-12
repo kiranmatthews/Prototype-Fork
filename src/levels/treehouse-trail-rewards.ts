@@ -33,46 +33,46 @@ const pile=(p:Point,kinds:NonNullable<CustomComponent['kind']>[],job:string)=>
   kinds.forEach((kind,i)=>crate([p[0]+(i%2-.5)*.96,p[1]+Math.floor(i/2)*.96,p[2]],kind,job));
 
 // 9 crates before C1. The two-high clearing L teaches a visible lid reward;
-// the forest stack repeats it, and the mask is collected before the descent.
-pile([10.3,0,9.1],['wood','wood','mystery'],'TEACH · clearing lid reward');
-stack([37.7,0,-23],['multihit','wood','mystery'],'TEACH · striped support on safe forest ground');
-pile([32.3,0,-26],['wood','wood','mask'],'PROTECT · before the descent');
+// the forest stack repeats it, and the last stack is collected before the descent.
+pile([10.3,0,9.1],['wood','wood','wood'],'TEACH · clearing lid reward');
+stack([37.7,0,-23],['multihit','wood','wood'],'TEACH · striped support on safe forest ground');
+pile([32.3,0,-26],['wood','wood','wood'],'PREPARE · before the descent');
 
 // 10 between C1 and C2. These three singles are intentional landing markers,
 // off the downhill centreline; the first rest after the jumps holds a wall.
 crate([37.4,-5.62,-57],'wood','LANDING · first lower landing');
-crate([32.6,-9.55,-82],'mystery','LANDING · second lower landing');
+crate([32.6,-9.55,-82],'wood','LANDING · second lower landing');
 crate([37.4,-13.5,-108],'wood','LANDING · last lower landing');
-pile([32.3,-14,-123],['wood','mystery','wood','mystery'],'REST · fern grove harvest wall');
-stack([37.7,-14,-133],['wood','mystery','wood'],'COUNT · coastal checkpoint approach');
+pile([32.3,-14,-123],['wood','wood','wood','wood'],'REST · fern grove harvest wall');
+stack([37.7,-14,-133],['wood','wood','wood'],'COUNT · coastal checkpoint approach');
 
 // 12 between C2 and C3. Multi-hit now supports a target; the arrow has an
 // explicit overhead reward before the bonus asks the player to conserve it.
 // This first arrow is a forgiving payout, not a double-jump-proof height lock.
-stack([32.3,-14,-152],['multihit','wood','mystery'],'TEST · harvest lid before guarded striped base');
+stack([32.3,-14,-152],['multihit','wood','wood'],'TEST · harvest lid before guarded striped base');
 crate([37.7,-14,-167],'bouncy','TEACH · arrow under the shop rewards');
-stack([37.7,-9.65,-167],['mystery','wood'],'TOOL TARGET · shop arrow rewards');
-pile([32.3,-14,-199],['wood','wood','mystery'],'REWARD · shaded village pocket');
-stack([37.7,-14,-209],['multihit','wood','mystery'],'TEST · village striped support');
+stack([37.7,-9.65,-167],['wood','wood'],'TOOL TARGET · shop arrow rewards');
+pile([32.3,-14,-199],['wood','wood','wood'],'REWARD · shaded village pocket');
+stack([37.7,-14,-209],['multihit','wood','wood'],'TEST · village striped support');
 
 // 10 between C3 and C4. The stepping stones and rock treads stay pickup-free;
 // supported banks and the broad upper landing carry the collection stops.
-pile([32.3,-14,-243],['wood','wood','mystery'],'REST · far riverbank');
-pile([37.7,-14,-251],['wood','mystery','wood'],'ANTICIPATE · cave-climb waiting ground');
-pile([32.3,-7.2,-286],['wood','mystery','wood','mystery'],'REWARD · upper climb landing');
+pile([32.3,-14,-243],['wood','wood','wood'],'REST · far riverbank');
+pile([37.7,-14,-251],['wood','wood','wood'],'ANTICIPATE · cave-climb waiting ground');
+pile([32.3,-7.2,-286],['wood','wood','wood','wood'],'REWARD · upper climb landing');
 
 // 10 between C4 and C5. The pipe is a deliberate skating breather. Its centre,
 // transitions and coping stay clear; these groups occupy the flat end courts.
-pile([37.7,-7.2,-293],['wood','wood','mask'],'PROTECT · cavern entrance');
-stack([32.3,-7.2,-340],['wood','wood','mystery'],'REST · last flat of the pipe');
-pile([37.7,-7.2,-344],['wood','mystery','wood','mystery'],'MODE CHANGE · dismount before the rope');
+pile([37.7,-7.2,-293],['wood','wood','wood'],'PREPARE · cavern entrance');
+stack([32.3,-7.2,-340],['wood','wood','wood'],'REST · last flat of the pipe');
+pile([37.7,-7.2,-344],['wood','wood','wood','wood'],'MODE CHANGE · dismount before the rope');
 
 // 11 after C5. The checkpoint restores these before the one-way rope crossing.
 // No box or enemy occupies the rope, its central run-up or its receiving pad.
-stack([31.7,-7.2,-347.5],['wood','wood','mystery'],'LAST CHANCE · left of the rope runway');
-stack([39.8,-7.2,-349.2],['multihit','wood','mystery'],'TEST · runway support at the right shoulder');
-pile([37.7,-7.2,-390],['wood','mystery','wood','mystery'],'REWARD · sunlit finish wall');
-crate([32.6,-7.2,-396],'mystery','COUNT · look beside the exit before leaving');
+stack([31.7,-7.2,-347.5],['wood','wood','wood'],'LAST CHANCE · left of the rope runway');
+stack([39.8,-7.2,-349.2],['multihit','wood','wood'],'TEST · runway support at the right shoulder');
+pile([37.7,-7.2,-390],['wood','wood','wood','wood'],'REWARD · sunlit finish wall');
+crate([32.6,-7.2,-396],'wood','COUNT · look beside the exit before leaving');
 
 for(const [p,name] of [
   [[4,0,8],'clearing handful'],[[35,0,-25],'forest entrance handful'],

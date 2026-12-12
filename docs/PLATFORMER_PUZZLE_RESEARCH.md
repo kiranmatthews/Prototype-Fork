@@ -185,7 +185,7 @@ These facts come from local `src/level.ts`, `src/player.ts` and `src/enemies/typ
 
 | Affordance | Actual behavior and consequence for authoring |
 | --- | --- |
-| `wood`, `mystery`, `mask`, `life` | Breakable rewards. Use deterministic kinds where a required protective reward matters; a mystery crate is not a guaranteed resource. |
+| `wood`, `life` | Breakable rewards. Use deterministic kinds where a required protective reward matters; a mystery crate is not a guaranteed resource. |
 | `multihit` | Five-hit crate. Can be used as a finite support budget. It is not the same as a slam-only armored Crash crate. |
 | `bouncy` | Held Jump at contact gives a higher launch; spin/slam can destroy it. Preserve it until all dependent targets are collected. |
 | `metalbounce`, `metal` | Reusable arrow / solid metal. Uncounted. Plain metal is lethal if it falls onto the player. |

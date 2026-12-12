@@ -18,7 +18,7 @@ for(const [i,island] of SKYSTREAM_BONUS_ISLANDS.entries()){
   components.push({t:'platform',p:[(left+right)/2,top-.09,0],s:[right-left,.18,depth],
     cloudRoad:true,tex:'solid',seed:7301+i*1949,nm:`Cumulus landing ${i+1}`,grp:1});
   for(const x of boxes){
-    const kind=++box===17?'life':box===18?'mask':'wood';
+    const kind=++box===17?'life':'wood';
     components.push({t:'crate',p:[x,top,0],kind,nm:`Cloud cache ${box}`,grp:2});
   }
   for(const x of [left+1.4,(left+right)/2,right-1.4])

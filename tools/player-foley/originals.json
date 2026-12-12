@@ -201,14 +201,6 @@
       "id": "lifeGet",
       "sha256": "a192d18c78492ef67206dddaf92a8b1febcc4daa906eb8aaefe93bec32e1be25"
     },
-    "mask-get.wav": {
-      "id": "maskGet",
-      "sha256": "16856296bdfe1fc5ba05145a8b1b30e5e535c34689f64bbf144817909900744f"
-    },
-    "mask-loss.wav": {
-      "id": "maskLoss",
-      "sha256": "921868978cf4610b315623c62a11b94475f3b803a545bb61d8cf069786c3310f"
-    },
     "moa-caw-license.json": {
       "id": null,
       "sha256": "5c82ab8640f137db78f8a65507110ec2222443c9d7695136e2a69cbef9f9475e"

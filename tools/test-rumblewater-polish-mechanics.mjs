@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const report={pace:[],fatal:[],trips:[],crateKinds:[]};
-const kinds=['wood','bouncy','metalbounce','metal','nitro','tnt','mask','life','multihit','mystery','bang','nitrobang'];
+const kinds=['wood','bouncy','metalbounce','metal','nitro','tnt','life','multihit','bang','nitrobang'];
 const fixture={v:1,name:'Rumblewater contact fixture',spawn:[0,.12,0],killY:-40,startWarpPad:false,components:[
  {t:'platform',p:[0,-.5,-190],s:[40,1,450]},
  {t:'tumblezone',p:[0,5,-8],s:[12,12,2],checkpointTrip:true},
@@ -30,8 +32,8 @@ await withBlockworksRuntime(async r=>{
   }
   report.pace.push({stage,speed});
  }
- for(const protection of ['mask','uber','invulnerability']){
-  r.p.respawn(r.l,true);r.stepFor(20);r.p.masks=3;
+ for(const protection of ['uber','invulnerability']){
+  r.p.respawn(r.l,true);r.stepFor(20);
   r.p.uberTimer=protection==='uber'?30:0;r.p.invulnTimer=protection==='invulnerability'?30:0;
   r.until(()=>r.p.pos.z<-7,{moveY:1},{maxFrames:300,label:'begin lethal chase'});
   let contact=false;
@@ -41,17 +43,17 @@ await withBlockworksRuntime(async r=>{
   }
   assert.ok(contact);report.fatal.push(protection);
  }
- r.p.respawn(r.l,true);r.p.masks=3;r.p.uberTimer=r.p.invulnTimer=30;
+ r.p.respawn(r.l,true);r.p.uberTimer=r.p.invulnTimer=30;
  r.l.boulder.st.box.setFromCenterAndSize(r.p.pos.clone().add(new THREE.Vector3(0,.7,0)),new THREE.Vector3(2,3,2));
  r.p.state='hang';assert.ok(r.p.hangHazards(r.l));assert.equal(r.p.state,'dead');report.fatal.push('hanging');
  for(const state of ['ride','air','grind']){
-  r.p.respawn(r.l,true);r.stepFor(2);r.p.masks=3;r.p.uberTimer=r.p.invulnTimer=30;
+  r.p.respawn(r.l,true);r.stepFor(2);r.p.uberTimer=r.p.invulnTimer=30;
   r.p.prevPos.set(0,state==='air'?3:.1,-7.8);r.p.pos.set(0,state==='air'?3:.1,-8.2);
   r.p.axisF.set(0,0,-1);r.p.axisL.set(-1,0,0);r.p.speed=24;r.p.state=state;
   r.p.freeSkate=state==='ride';r.p.airFromSkate=state==='air';
   if(state==='grind'){r.p.grindRail=r.l.rails[0];r.p.grindVel=-24;r.p.grindT=12;}
   assert.ok(r.p.checkpointTrip(r.l));assert.ok(r.p.isBailing&&r.p.checkpointTripActive);
-  assert.equal(r.p.checkpointTripCount,1);assert.equal(r.p.masks,3,'a safe entrance trip does not spend a mask');
+  assert.equal(r.p.checkpointTripCount,1);
   assert.equal(r.p.freeSkate,false);assert.equal(r.p.airFromSkate,false);assert.equal(r.p.state,'air');assert.ok(r.p.vVel>0);
   assert.equal(r.p.grindRail,null);assert.ok(!r.p.checkpointTrip(r.l),'one crossing cannot trip twice');report.trips.push(state);
  }
@@ -68,4 +70,4 @@ await withBlockworksRuntime(async r=>{
  r.p.respawn(r.l,true);r.l.update(0);assert.ok(traps.every(t=>!t.crushed),'respawn restores demolished hazards');
  report.traps=['crusher and frame','pendulum and gallows','cross-rolling stone'];console.log(JSON.stringify(report));
 },{modulePath:'/src/levels/rumblewater-run.ts',levelId:'rumblewater-run',source:()=>fixture,maxFrames:6000});
-await writeFile('/private/tmp/rumblewater-polish-mechanics.json',JSON.stringify(report,null,2));
+await writeFile(join(tmpdir(), 'rumblewater-polish-mechanics.json'),JSON.stringify(report,null,2));

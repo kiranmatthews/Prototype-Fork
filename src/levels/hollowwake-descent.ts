@@ -86,7 +86,7 @@ function box(s:number,branch=-1,u=0,kind:CustomComponent['kind']='wood'){
  if(kind==='metal'||kind==='nitro')HOLLOWWAKE_OBSTACLES.push({s,branch,u,kind});
 }
 function fruit(a:number,b:number,branch=-1,u=0){for(let s=a;s<=b;s+=11)C.push({t:'wumpa',p:hollowPoint(s,branch,u,hollowFloorRise(u,hollowRadius(s))+1),grp:hollowGroup(s),nm:'Escape line'});}
-box(32,-1,3,'mask');box(58,-1,-3);box(61,-1,-3);fruit(12,82);
+box(32,-1,3,'wood');box(58,-1,-3);box(61,-1,-3);fruit(12,82);
 // Six authored acts progressively combine jumps, alternating crate gates,
 // broken-footing choices and sweeping grind routes. Their scenery is separate.
 for(const [index,act]of HOLLOWWAKE_ACTS.entries()){
@@ -114,7 +114,7 @@ for(const f of HOLLOWWAKE_FORKS)for(const branch of [0,1]){
 for(const [i,room]of HOLLOWWAKE_ROOMS.entries()){
  C.push({t:'checkpoint',p:hollowPoint(room.checkpoint),grp:30+i,nm:room.name+' checkpoint'});
  C.push({t:'tumblezone',checkpointTrip:true,p:hollowPoint(room.entry+.3,-1,0,5),s:[10.4,12,1.1],yaw:hollowYaw(room.entry),grp:30+i,nm:room.name+' stone threshold'});
- box(room.checkpoint+4,-1,-2.5);box(room.checkpoint-3,-1,2.5,'mystery');
+ box(room.checkpoint+4,-1,-2.5);box(room.checkpoint-3,-1,2.5,'wood');
  C.push({t:'pit',p:hollowPoint((room.entry+room.exit)/2,-1,0,-10),s:[60,1,40],invisible:true,grp:30+i,nm:'Refuge undersurface recovery'});
 }
 for(const g of HOLLOWWAKE_GAPS)C.push({t:'pit',p:hollowPoint(g.s+g.len/2,g.branch,0,-7),s:[g.branch<0?52:18,1,g.len+2],yaw:hollowYaw(g.s,g.branch),invisible:true,grp:hollowGroup(g.s),nm:'Open tunnel-floor break'});

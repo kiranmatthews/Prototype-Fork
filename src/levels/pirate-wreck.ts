@@ -398,8 +398,8 @@ for(const p of [[-12,-4,-180],[-10,-4,-202],[12,-4,-187],[11,-4,-201]] as P[]){
  M.box('Cargo chest',[p[0],p[1]+.75,p[2]-2],[2.2,1.5,1.5],SEA.timber);
 }
 add({t:'crate',p:[-4,-4,-185],kind:'wood',nm:'Salvage cargo'});
-add({t:'crate',p:[3,-4,-195],kind:'mystery',nm:'Old smugglers provisions'});
-add({t:'crate',p:[-9.5,-4,-195],kind:'mask',nm:'Hold guardian cache'});
+add({t:'crate',p:[3,-4,-195],kind:'wood',nm:'Old smugglers provisions'});
+add({t:'crate',p:[-9.5,-4,-195],kind:'wood',nm:'Hold guardian cache'});
 add({t:'enemy',p:[-4,-4,-199],foe:'grunt',range:3,speed:.9,nm:'Hold scavenger'});
 checkpoint([3,-4,-201],'03 · Below the waterline');
 fruit([-8,-4,-165],[-8,-4,-180],4);fruit([1,-4,-184],[1,-4,-198],5);

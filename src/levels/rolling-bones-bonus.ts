@@ -25,14 +25,14 @@ deck(65, 68.5, 4.2, 'Descending jawbone perch');
 deck(70.5, 73, 2.1, 'Lower jawbone perch');
 
 crate(-1, 0, 'wood', 'Crypt offering'); crate(-1, .96, 'wood', 'Crypt offering cap');
-crate(4, 0, 'mystery', 'Sarcophagus waiting cache');
+crate(4, 0, 'wood', 'Sarcophagus waiting cache');
 crate(19, 6, 'wood', 'Upper gallery cache'); crate(19, 6.96, 'wood', 'Upper gallery cap');
-crate(24, 6, 'mystery', 'Ivory arch cache'); crate(28, 6, 'wood', 'Last cache before the bones');
+crate(24, 6, 'wood', 'Ivory arch cache'); crate(28, 6, 'wood', 'Last cache before the bones');
 crate(52, 6, 'wood', 'Far crypt cache'); crate(52, 6.96, 'wood', 'Far crypt cap');
-crate(56, 6, 'mystery', 'Moon-eye offering');
+crate(56, 6, 'wood', 'Moon-eye offering');
 crate(60, 6, 'bouncy', 'Moon-eye arrow'); crate(60, 13.2, 'life', 'Moon-eye high life');
 crate(77, 0, 'wood', 'Vault cache'); crate(77, .96, 'wood', 'Vault cache cap');
-crate(81, 0, 'mystery', 'Last moonbone mystery'); crate(85, 0, 'life', 'Vault life');
+crate(81, 0, 'wood', 'Last moonbone parcel'); crate(85, 0, 'life', 'Vault life');
 add({ t: 'gate', nm: 'Moonbone return to Rolling Bones', p: [90, 0, 0], yaw: 90, grp: 1 });
 for (const [x, y] of [[12, 2], [12, 4], [12, 6], [33, 7.7], [36, 8.1], [39, 8.3], [42, 8.1], [45, 7.7], [65, 7], [68, 5.6], [71, 4.6], [74, 2.8]])
   add({ t: 'wumpa', p: [x, y, 0], grp: 2 });

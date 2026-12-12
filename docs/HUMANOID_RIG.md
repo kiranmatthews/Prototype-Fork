@@ -46,7 +46,7 @@ around that attachment point and intentionally allow extreme cartoon ranges
 on the mount and is postmultiplied across every animation, so it is inherited by
 Run and action poses without entering TransformControls or saved head keys.
 The Skull, the only head, persists its six-value head profile.
-The look and mask-center sockets are rebased to the imported face while empty
+The look socket is rebased to the imported face while empty
 ear/ponytail nodes preserve old animation IDs.
 
 The visible shorts are the attributed static Meshy **Midnight Chain Denim**

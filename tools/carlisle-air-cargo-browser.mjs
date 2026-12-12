@@ -36,7 +36,7 @@ try{
     const c=g.getCurrentLevel().data.components.find(c=>c.nm===name&&(c.t==='trampoline'||c.t==='mover'));
     const m=c.t==='mover'?l.movers.find(m=>m.mesh.name===name):null;
     const at=m?m.mesh.position.clone().add(p.pos.clone().set(0,c.s[1]/2+.15,0)):p.pos.clone().set(c.p[0],c.p[1]+.15,c.p[2]);
-    p.respawn(l,true,false,{position:at,heading:p.pos.clone().set(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;p.masks=0;
+    p.respawn(l,true,false,{position:at,heading:p.pos.clone().set(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;
     q.contacts=[];p.commitRenderStep(l);p.collapseRenderInterpolation();
    };
    return g.getCurrentLevel().data.components.filter(c=>c.nm?.startsWith('Air cargo · ')).map(c=>({name:c.nm,p:c.p}));

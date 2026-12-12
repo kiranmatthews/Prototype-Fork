@@ -31,7 +31,7 @@ Distances are from each station's start; heights are over its floor.
 | 6 | Sticky floor | 228–268 | 9 m of goo (`tex: 'goo'` with `groundSpeedLimit` 1.4); then 6 m of it with boxes standing in it | trudge: the 40 m take 13 s; see [sticky floor](#sticky-floor) |
 | 7 | Water | 268–318 | a pool to swim, 22 m long and 2.65 m deep, a ramp in and a ramp out; then 4 m of water that kills | swim; a tap over the second |
 | 8 | Arrows and steel | 318–366 | `empty` boxes, a `multihit` box, a wooden arrow (`bouncy`) at a 4.6 m wall, a deck of three steel crates (`metal`), a steel block (the `metal` part), a steel arrow (`metalbounce`) at a 6 m wall | a hop at each wall comes down on its arrow; **Jump held** onto the steel arrow (20 m/s against 16) |
-| 9 | Explosives | 366–426 | a mask; a `tnt` between four wooden boxes; a `nitro`; a `nitrobang`; a `nitro` under a 2.6 m roof, a life on the roof | jump onto the TNT and leave (3 s: it takes its four neighbours); jump the nitro; **spin the green `!`**, which clears every nitro, the one under the roof included |
+| 9 | Explosives | 366–426 | a wooden box and a `tnt` between four wooden boxes; a `nitro`; a `nitrobang`; a `nitro` under a 2.6 m roof, a life on the roof | jump onto the TNT and leave (3 s: it takes its four neighbours); jump the nitro; **spin the green `!`**, which clears every nitro, the one under the roof included |
 | 10 | Spin bridges | 426–478 | an 8 m `spinbridge` leaf; a 10 m one with `hold` 4 | spin beside each: the first lies down for good, the second for four seconds, and then it is let go; see [spin bridges](#spin-bridges) |
 | 11 | Rope bridges | 478–546 | a 22 m suspended deck (`bridgeSpan` boards, hand ropes, bearer ropes); a 20 m one with two rotten boards (`crumble`) | run: the deck gives 0.5 m under a runner, 0.8 m under a body stood at its middle, 1.4 m when jumped on; a rotten board shakes for 1 s and falls |
 | 12 | Trampolines | 546–598 | a rope `trampoline` set in the floor; one on four piles over a pit, against a 5 m wall | walk onto the first (it gives 0.4 m under you) and hop on it; jump onto the second with **Jump held at the landing**; see [trampolines](#trampolines) |
@@ -41,7 +41,7 @@ Distances are from each station's start; heights are over its floor.
 | 16 | Rolling stones | 882–942 | a `stone` rolling 9 m each way ALONG the line at 5 m/s (`axis` x); one rolling across it at 6 m/s | jump the first as it comes (the top of a tap over it); pass behind the second |
 | 17 | Fire | 942–996 | two `torch`es; a `firetiki` head breathing across the line; two more out of step, one turning; 4 m of lava | pass each head as its breath stops (a 5 s round: cool for 2.7 s, a warning for 0.8 s, fire for 1.15 s); a tap over the lava |
 | 18 | Thorns | 996–1036 | three `thorn` patches 7 m apart, the last two wide | a tap over each (a landing has 2 m of run before the next) |
-| 19 | The bull | 1036–1082 | a mask; a `charger` on a 20 m floor of its own | wait off its floor until it has charged; spin it while it stands dizzy (it is harmless then) |
+| 19 | The bull | 1036–1082 | a wooden box and a `charger` on a 20 m floor of its own | wait off its floor until it has charged; spin it while it stands dizzy (it is harmless then) |
 | 20 | The turret | 1082–1132 | a steel crate; two holes 1.6 m deep; a `sentry`; a wall at its back | see [the turret](#the-turret) |
 | 21 | The bird | 1132–1166 | a `moa` | spin it |
 | 22 | Ropes | 1166–1236 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
@@ -137,7 +137,7 @@ A leaf stands upright at a brink and is spun down across the gap. It is a floor 
   | the middle of this 10 m leaf | 4.7 m | 1.5 | 2.97 m, 0.82 s | 1.5 m | 5.4 m, about 2.9 s |
   | its far end | 7 m | 2 | 2.92 m, 1.0 s | 2.1 m | 6.4 m, about 3.2 s |
 
-  It costs no mask and no life, and he cannot be hurt while he is down. A rider loses his deck, as in any
+  It costs no life, and he cannot be hurt while he is down. A rider loses his deck, as in any
   board wipeout, and gets up on foot. A thrown body keeps a third of its run at each impact, so the bounces
   stay on the bank: give a bank 7 m of floor behind its hinge. The leaf comes up behind the body it threw
   and does not stand upright, a wall again, until he is clear of it.

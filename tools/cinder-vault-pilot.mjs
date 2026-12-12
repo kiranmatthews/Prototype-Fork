@@ -9,19 +9,16 @@ export function* runCinderVaultJourney(r){
   const c=puzzleControls(r),{p,l}=r,deaths=p.totalDeaths;
   const hit=function*(name){const box=c.crateNamed(name);c.check(box,`missing crate ${name}`);if(box.alive)yield* c.hit(box,name);};
   yield* c.stepFor(20);c.check(p.grounded,'supported reliquary arrival');
-  // Room 1 · vestibule: the count, the spin and the mask.
-  for(const name of ['Vestibule offering','Vestibule offering pair','Ember mask: protection before the first flame','Vestibule mystery'])yield* hit(name);
-  c.check(p.masks>=1,'the vestibule mask must protect the rider before the first flame');
+  // Room 1 · vestibule: count and spin.
+  for(const name of ['Vestibule offering','Vestibule offering pair','Ember offering before the first flame','Vestibule parcel'])yield* hit(name);
   // Room 2 · ember gate: read a complete flame from the safe lamp, then take
   // both offerings and leave the sweep while the sentinel is still cooling.
   const tiki=l.fireTikis[0];c.check(tiki,'the ember gate needs its sentinel');
   yield* c.walk([23.5,0,0],'read the ember gate from the safe lamp');
   yield* c.until(()=>tiki.state.phase==='fire',{}, {label:'watch one complete flame cross the lane',limit:1200});
   yield* c.until(()=>tiki.state.phase==='cool',{}, {label:'wait for the sentinel to cool',limit:600});
-  const masksBefore=p.masks;
   yield* hit('Ember gate offering');yield* hit('Ember gate offering pair');
   yield* c.walk([39,0,0],'leave the sweep before the next windup');
-  c.check(p.masks===masksBefore,'a well-timed crossing spends no mask');
   // Room 3 · jade bridge chain: arrow → shelf → high switch → bridge → arrow last → cross.
   const arrow=c.crateNamed('Vault arrow: preserve it until the high switch is struck');
   const bridge=l.outlinedSurfaces.find(s=>s.component.nm.startsWith('Visible jade bridge'));
@@ -30,13 +27,13 @@ export function* runCinderVaultJourney(r){
   yield* hit('High jade switch: strike it from the shelf');
   c.check(l.groundMeshes.includes(bridge.mesh),'the high switch must create the real jade bridge');
   yield* c.hop([53.4,7.8,0],'hop over the spent switch along the shelf',{tolerance:.8});
-  yield* hit('Shelf mystery');
+  yield* hit('Shelf parcel');
   yield* c.walk([56,7.8,0],'shelf edge above the switch court');
   yield* c.hop([58.5,0,0],'descend to the court before the chasm',{heightTolerance:.2});
   c.check(arrow.alive,'the arrow must survive until the shelf work is done');
   yield* hit('Vault arrow: preserve it until the high switch is struck');
   yield* c.walk([CINDER_VAULT_BRIDGE[1]+1.5,0,0],'cross the created jade bridge');
-  yield* hit('Receiver offering');yield* hit('Receiver mystery');
+  yield* hit('Receiver offering');yield* hit('Receiver parcel');
   // Room 4 · fuse vault: cap and life first, then prime the TNT and retreat.
   const x=96,wood=c.crateNamed('Vault wooden takeoff cap'),cap=c.crateNamed('Vault life before the fuse'),tnt=c.crateNamed('Vault timed support');
   yield* c.walk([x-2.1,0,0],'upper-first staging');
@@ -52,7 +49,7 @@ export function* runCinderVaultJourney(r){
   yield* c.until(()=>tnt.fuse!==undefined,()=>c.steer([x,tnt.box.max.y,0]),{label:'prime the fuse by contact',limit:160});
   yield* c.until(()=>p.grounded,()=>c.steer([91.5,0,0]),{label:'leave the blast radius',limit:240});yield* c.stepFor(20);
   yield* c.until(()=>!tnt.alive&&l.explosions.length===0,{}, {label:'supported post-blast recovery',limit:240});
-  yield* hit('Vault refuge mystery');
+  yield* hit('Vault refuge parcel');
   // Room 5 · nitro corridor: jump each volatile offering, then count them all.
   for(const nx of CINDER_VAULT_NITRO_X){
     yield* c.walk([nx-2.6,0,0],`approach volatile offering ${nx}`);
@@ -66,5 +63,5 @@ export function* runCinderVaultJourney(r){
   yield* c.clearAll('all seventeen reliquary offerings');
   const result=yield* c.finish('return through the reliquary gate');
   c.check(p.totalDeaths===deaths,'the reliquary journey must not hide a reset');
-  return {id:r.id,state:p.state,gemEarned:p.gemEarned,totalCrates:l.totalCrates,cratesBroken:p.cratesBroken,deaths:p.totalDeaths-deaths,masks:p.masks,...result};
+  return {id:r.id,state:p.state,gemEarned:p.gemEarned,totalCrates:l.totalCrates,cratesBroken:p.cratesBroken,deaths:p.totalDeaths-deaths,...result};
 }

@@ -47,7 +47,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, step, TUNING, CONST }) 
     level.reset?.(true); p.respawn(level, true);
     const events = []; let prev = { state: p.state, free: p.freeSkate, bail: p.isBailing, vert: p.vertAir, gnd: p.grounded, stall: false };
     let apex = -Infinity, wallMax = -Infinity, lastSide = -1, t = 0, grindWas = false, spinWas = false, ollieWas = false, hangN = 0, xWas = false, perched = 0;
-    const foes = level.enemies ?? []; let foesAlive = foes.filter(e => e.alive).length; let bangs = level.crates.filter(c => c.bang && c.bangUsed).length; let deaths = p.totalDeaths; let masks = p.masks;
+    const foes = level.enemies ?? []; let foesAlive = foes.filter(e => e.alive).length; let bangs = level.crates.filter(c => c.bang && c.bangUsed).length; let deaths = p.totalDeaths;
     for (let i = 0; i < num('N', 1500); i++) {
       t = i * CONST.fixedStep;
       const input = makeInput();

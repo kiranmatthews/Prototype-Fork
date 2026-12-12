@@ -16,7 +16,7 @@ The sources below were opened and read for this iteration. Developer statements 
 
 3. **Gavin and Rubin, part 6.** The original game deliberately used a guided camera for detailed action courses. Rubin discusses flaws in the first game's continue system and describes help for struggling players through protection and additional continues. [Primary developer account](https://all-things-andy-gavin.com/2011/02/07/making-crash-bandicoot-part-6/)
 
-   **Application:** author a continuous ordered camera lane through all three acts. Put checkpoints at completed lessons and before the exposed finale, with masks at the first patrol, bonus rest cove and later transition. Use the existing checkpoint and protection systems; do not add a new difficulty engine.
+   **Application:** author a continuous ordered camera lane through all three acts. Put checkpoints at completed lessons and before the exposed finale. Use the existing checkpoint and protection systems; do not add a new difficulty engine.
 
 4. **Taylor Kurosaki and Dan Tanguay, Stormy Ascent retrospective.** Kurosaki calls out his early difficulty-curve inexperience. Tanguay describes a much longer course with increasingly fast hazards, requiring both skill and endurance; the original was cut because there was insufficient time to make it easier. It reused Slippery Climb's assets for new challenges. [Primary developer interview](https://blog.playstation.com/2017/07/20/previously-unreleased-stormy-ascent-level-out-today-for-crash-bandicoot-n-sane-trilogy/)
 

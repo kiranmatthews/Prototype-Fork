@@ -105,7 +105,7 @@ function templeCourse(variant: 1 | 2, profile: readonly Point[], end: number) {
       groups.push({id:group,nm:`${nm} · return reward circuit`});
       crate(returnSwitch,y,'bang',`${nm}: reveal the earlier balcony rewards`,-2.3,group);
       crate(x+4,y+7.8,'life',`${nm}: return after !, use the preserved arrow, then clear it`,-2.3,group,true);
-      crate(x+6,y+7.8,'mystery',`${nm}: second return target`,-2.3,group,true);
+      crate(x+6,y+7.8,'wood',`${nm}: second return target`,-2.3,group,true);
     }else{
       crate(x+4,y+7.8,'life',`${nm}: high target before the arrow`,-2.3);
       crate(x+6,y+7.8,'wood',`${nm}: upper companion reward`,-2.3);
@@ -116,7 +116,7 @@ function templeCourse(variant: 1 | 2, profile: readonly Point[], end: number) {
     // Deliberately off the fast central line, with six metres of clear refuge.
     crate(x,y,'tnt',`${nm}: prime from above, leave the marked refuge clear`,-2.3);
     crate(x,y+.96,'wood',`${nm}: collect the cap without a ground spin`,-2.3);
-    crate(x+5.5,y,'mystery',`${nm}: safe recovery reward`,-2.3);
+    crate(x+5.5,y,'wood',`${nm}: safe recovery reward`,-2.3);
   };
   const finish = (y:number) => {
     add({t:'crystal',p:[end-20,y,1.25],grp:5,nm:'Temple summit crystal'});
@@ -148,7 +148,7 @@ function templeCourse(variant: 1 | 2, profile: readonly Point[], end: number) {
 const TERRACES_PROFILE: readonly Point[] = [[-20,0],[34,0],[80,9],[164,9],[234,22.5],[294,22.5],[354,34.5],[490,34.5]];
 const a=templeCourse(1,TERRACES_PROFILE,490);
 a.slab(-20,34,0,'Fern court: learn the reward and skating lanes');
-a.crate(1,0,'mask','Protection before the first temple ascent');
+a.crate(1,0,'wood','Supplies before the first temple ascent');
 for(const x of [9,13,17])a.crate(x,0,'wood','Opening spin rhythm, on supported stone',1.25);
 a.checkpoint(25,0,'Fern court checkpoint before the upper-first room');
 a.preserve(28,0,'Fern court upper-first lesson');
@@ -174,13 +174,13 @@ a.slab(424,438,34.5,'Clear approach to the sanctuary jump');
 a.slab(438,452,34.5,'Flat sanctuary ollie approach after the temple turn');
 a.gap(452,458,34.5,'Six-metre sanctuary ollie');a.rail(447,465,35.2,35.2,'Sanctuary gap grind alternative',-2.5);
 a.slab(458,490,34.5,'Broad sanctuary landing and finish');
-for(const x of [463,466])a.crate(x,34.5,'mystery','Landing rewards set behind the clear touchdown',-2.3);
+for(const x of [463,466])a.crate(x,34.5,'wood','Landing rewards set behind the clear touchdown',-2.3);
 a.finish(34.5);
 
 const SKYLINE_PROFILE: readonly Point[] = [[-20,0],[50,0],[140,17.25],[250,17.25],[340,34.5],[464,34.5],[510,46],[594,46],[642,57.5],[650,57.5],[694,57.5],[764,69],[818,69]];
 const b=templeCourse(2,SKYLINE_PROFILE,818);
 b.slab(-20,50,0,'High temple arrival and open skating runway');
-b.crate(0,0,'mask','Protection for the skyline route');
+b.crate(0,0,'wood','Supplies for the skyline route');
 for(const x of [10,14,18])b.crate(x,0,'wood','Three-box skating pickup line',1.25);
 b.checkpoint(26,0,'Arrival checkpoint before the return-gallery puzzle');
 b.preserve(31,0,'Return-gallery plan',45,30);
@@ -211,7 +211,7 @@ b.rail(604,642,49.1,58.2,'Descending aqueduct finale',-2.5);
 b.slab(642,650,57.5,'Flat final ollie apron above the temple court');
 b.gap(650,657,57.5,'Seven-metre final skate jump');b.rail(642,665,58.2,58.2,'Final gap gold grind',-2.5);
 b.slab(657,694,57.5,'Deep sanctuary landing after the skyline run');
-for(const x of [667,670,673])b.crate(x,57.5,'mystery','Finish rewards beyond the clear touchdown',-2.3);
+for(const x of [667,670,673])b.crate(x,57.5,'wood','Finish rewards beyond the clear touchdown',-2.3);
 b.slope(694,764,57.5,69,'Last temple storey: climb onto the sanctuary core');
 b.line(702,754,58.8143,67.3571);
 b.slab(764,818,69,'Upper temple terrace and playable sanctuary hall');

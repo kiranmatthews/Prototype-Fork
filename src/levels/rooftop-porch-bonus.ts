@@ -23,20 +23,20 @@ for(const [a,b,y] of STORM_PORCH_DECKS)deck(a,b,y,'Sheltered painted porch floor
 // Read the high delivery shelf, keep its arrow, collect upstairs, then come
 // back for the arrow. The permanent shelf cannot be destroyed by collecting it.
 crate(-3,0,'wood','Welcome parcel');crate(-3,.96,'wood','Welcome parcel cap');
-crate(1,0,'mystery','Calling-card parcel');
+crate(1,0,'wood','Calling-card parcel');
 crate(7,0,'bouncy','Delivery shelf arrow');
 deck(10,18,4.2,'Upper delivery shelf',3.6);
-crate(12,4.2,'life','Upstairs invitation');crate(15.5,4.2,'mystery','Upstairs provisions');
+crate(12,4.2,'life','Upstairs invitation');crate(15.5,4.2,'wood','Upstairs provisions');
 crate(21,0,'wood','Repair supplies');crate(21,.96,'wood','Repair supplies cap');
 
 // A real six-metre floor opening. Spin the upright maintenance leaf and wait
 // for it to settle before crossing; scenery never supplies invisible support.
 components.push({t:'spinbridge',p:[26,0,-4.5],s:[6,.34,17.4],cycle:.75,tex:'plank',color:'#c7cfca',grp:3,nm:'Fold-down porch repair bridge'});
-crate(36,0,'wood','Bridge receiver parcel');crate(40,0,'mystery','Dry store delivery');
+crate(36,0,'wood','Bridge receiver parcel');crate(40,0,'wood','Dry store delivery');
 for(const [a,b,y] of [[44,48,1.2],[50,54,2.4],[56,60,1.2]])deck(a,b,y,'Stepped pantry storage bench',3.6);
 crate(46,1.2,'wood','Lower pantry parcel');
 crate(52,2.4,'multihit','Pantry fruit hamper');crate(52,3.36,'wood','Pantry hamper cap');
-crate(58,1.2,'mystery','Descending pantry parcel');
+crate(58,1.2,'wood','Descending pantry parcel');
 crate(64,0,'wood','Bell-pull parcel');crate(64,.96,'wood','Bell-pull parcel cap');
 
 // The bell-pull switch restores three separate porch boards. Their stepped
@@ -44,10 +44,10 @@ crate(64,0,'wood','Bell-pull parcel');crate(64,.96,'wood','Bell-pull parcel cap'
 crate(68,0,'bang','Porch bell-pull switch');
 for(const [i,[x,y]] of STORM_PORCH_STEPS.entries()){
  components.push({t:'mesh',p:[x,y-.3,-4.5],...repairBoard,tex:'plank',color:'#c4d0c9',outline:true,grp:20,nm:`Revealed porch board ${i+1}`});
- crate(x,y,i===1?'mystery':'wood',`Bell-pull crossing parcel ${i+1}`,true);
+ crate(x,y,'wood',`Bell-pull crossing parcel ${i+1}`,true);
 }
 crate(91,0,'wood','Departure parcel');crate(91,.96,'wood','Departure parcel middle');crate(91,1.92,'wood','Departure parcel crown');
-crate(97,0,'mystery','Last dry delivery');
+crate(97,0,'wood','Last dry delivery');
 // The dry supplies are small cargo columns, not isolated fruit markers.
 // Preserve the arrow, pantry support and single landing markers on the
 // restored boards. Only the optional upstairs delivery pays a life.

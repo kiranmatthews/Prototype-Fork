@@ -603,7 +603,7 @@ function measureLevel(THREE, level, target, ctx) {
 
   // ---- crates, wall colliders, outline geometry ----
   const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt' : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal'
-    : c.multiHit ? 'multihit' : c.life ? 'life' : c.mask ? 'mask' : c.mystery ? 'mystery' : c.empty ? 'empty' : 'wood';
+    : c.multiHit ? 'multihit' : c.life ? 'life' : c.empty ? 'empty' : 'wood';
   const crates = level.crates.filter(c => !c.concealed && c.alive !== false).map(c => ({ c, kind: kindOf(c), box: c.box.clone(), pending: !!c.pending }));
   const wallIndex = new BoxIndex(level.walls, b => b, 8);
   const insideWall = (x, y, z) => wallIndex.near(x, z).some(b => x > b.min.x + .02 && x < b.max.x - .02 && z > b.min.z + .02 && z < b.max.z - .02 && y > b.min.y && y < b.max.y);
@@ -999,7 +999,7 @@ function measureLevel(THREE, level, target, ctx) {
     const covered = crates.some(o => o !== cr && Math.abs(o.box.min.y - cr.box.max.y) < .1 && Math.abs((o.box.min.x + o.box.max.x) / 2 - (cr.box.min.x + cr.box.max.x) / 2) < .4 && Math.abs((o.box.min.z + o.box.max.z) / 2 - (cr.box.min.z + cr.box.max.z) / 2) < .4);
     if (covered) continue;
     const k = cr.kind, lid = lidOf(cr);
-    const kinds = ['wood', 'empty', 'mystery', 'life', 'mask', 'multihit'].includes(k) ? [['crate stomp + double jump', REACH.crateStomp, true]]
+    const kinds = ['wood', 'empty', 'life', 'multihit'].includes(k) ? [['crate stomp + double jump', REACH.crateStomp, true]]
       : ['bouncy', 'metalbounce'].includes(k) ? [['arrow bounce + double jump', REACH.arrow, true], ['held arrow bounce + double jump', REACH.arrowHeld, true]] : k === 'tnt' ? [['TNT stomp + double jump', REACH.crateStomp, true]] : [];
     for (const [label, apex, dbl] of kinds) {
       const arc = AR.launch(apex, dbl), reach = lid + arc.maxOver(cd) >= yLo, access = reachPoint((cr.box.min.x + cr.box.max.x) / 2, lid, (cr.box.min.z + cr.box.max.z) / 2, .6);

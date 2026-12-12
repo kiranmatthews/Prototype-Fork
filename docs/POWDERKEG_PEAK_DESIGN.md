@@ -86,9 +86,9 @@ run) → pillar whose near four metres are clear, a bristleback keeping to its
 far end (a full running jump off the ice lands 2.6 m short of it) →
 three rotten shelves → switch ledge: checkpoint C8 by the lip, a life framed
 by Nitro against the wall, three clear metres, the `!` by
-the lip → switch bridge of four crates → four metres of floor, a mask → twin
+the lip → switch bridge of four crates → four metres of floor, a wooden crate → twin
 stampers half a cycle apart with a crab in the pocket → last pillar → summit
-(C9, the crystal, the bonus pad, a calm pile with the mask for the last run).
+(C9, the crystal, the bonus pad, a pile of wooden crates before the last run).
 
 **S4 Powderkeg Run.** Piste signs and fruit down the dead-level ridge → ridge
 rail with a watcher over it → tall
@@ -180,9 +180,7 @@ wall with a post-and-rail fence to explain it.
 
 More, from the polish pass:
 
-- A mask spends itself on a kill sheet and its wearer falls on through. Every
-  pit here has an unseen deadly floor just under its sheet (`kill()` adds both),
-  or a masked player stands alive at the bottom, or falls out of the world.
+- Every pit has an unseen deadly floor just under its kill sheet. The `kill()` helper adds both.
 - A crevasse drawn in the piste is scenery. Each is closed by unseen walls just
   under the snow at both lips, and the kill sheet steps down under the landing:
   a board that comes in just under the far lip rides over a low wall.
@@ -221,7 +219,7 @@ snow summit.
 | Input-only pilot with the gem route | 204.0 s, no deaths |
 | Collector's line (`POWDERKEG_COLLECT=1`) | 221.3 s, no deaths; all 12 checkpoints and 123 of the 138 counted crates |
 | Bonus round pilot | 39.5 s, 17 of 17 counted boxes |
-| Edges of the world (`tools/test-powderkeg-bounds.mjs`) | 103 cases: the hoist pit, both banks of both runs to their last metre, every pit with and without masks, short jumps and lip grabs at all four board crevasses, the east landing's edges, two lips that used to be grabbable |
+| Edges of the world (`tools/test-powderkeg-bounds.mjs`) | The hoist pit, both banks of both runs to their last metre, every pit, short jumps and lip grabs at all four board crevasses, the east landing's edges, two lips that used to be grabbable |
 | Fair restarts and landings (`tools/test-powderkeg-fairness.mjs`) | 23 cases: every on-foot checkpoint held forward for 1.25 s, the full jump off the glazed ice, the adit's pocket, arrival and wide gap, coasting down the fruit of both runs, the long gap from its checkpoint |
 | `npm run check:levels` | passes |
 | Crate report (`tools/crate-placement-report.mjs --levels powderkeg-peak`) | figures above |

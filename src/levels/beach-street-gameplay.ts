@@ -143,7 +143,7 @@ export function enhanceBeachStreet(data:CustomLevelData,heightAt:(z:number)=>num
   }
   // Named cargo follows the suggested steering line, beyond jump receiving
   // zones or before the next approach. Ordinary kite contact smashes these
-  // stacks even at brake speed; explosives and ineffective masks stay out.
+  // stacks even at brake speed; explosives stay out.
   // Long sections carry ten boxes. The four short canal/checkpoint sections
   // carry six, preserving their clear approach and landing windows.
   const cargo:readonly (readonly [number,number,string])[]=[
@@ -161,7 +161,7 @@ export function enhanceBeachStreet(data:CustomLevelData,heightAt:(z:number)=>num
   ];
   for(const [z,count,job]of cargo)for(let i=0;i<count;i++){
     const dz=count===4?(i%2)*.96:0,tier=count===4?Math.floor(i/2):i;
-    put({t:'crate',p:at(beachKiteLine(z+dz),z+dz,tier*.96),kind:tier?'mystery':'wood',nm:`Kite ${job}`});
+    put({t:'crate',p:at(beachKiteLine(z+dz),z+dz,tier*.96),kind:'wood',nm:`Kite ${job}`});
   }
   data.groups=[...(data.groups??[]),{id:11,nm:'Kite run · steer, hop, combine'}];
 }

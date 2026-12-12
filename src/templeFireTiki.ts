@@ -18,7 +18,7 @@ const assets=new AssetCache<string,THREE.Group>(async()=>{
   root.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;geometries.add(mesh.geometry);for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof THREE.Texture)textures.add(v);}});
   for(const g of geometries)g.dispose();for(const m of materials)m.dispose();disposeTextures(textures);
 });
-/** Environment hazard, sharing the game's ordinary contact/mask rules.
+/** Environment hazard, sharing the game's ordinary contact rules.
  * Flames and contact volumes follow the heading at emission, then cool in flight. */
 export class TempleFireTiki {
   readonly group=new THREE.Group();

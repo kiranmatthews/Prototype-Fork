@@ -25,7 +25,7 @@ try{
    const anchor=e.group.position.clone();const render=g.renderer.render.bind(g.renderer);
    g.renderer.render=(scene,camera)=>{if(camera===g.camera){camera.position.copy(anchor).add({x:8,y:5,z:9});camera.lookAt(anchor.clone().add({x:0,y:2,z:0}));camera.fov=43;camera.updateProjectionMatrix();}return render(scene,camera);};
    const place=(at)=>{g.gameFlow.hide();p.respawn(l,true,true,{position:at,heading:at.clone().set(0,0,-1)});p.freeSkate=true;p.speed=0;p.invulnTimer=p.uberTimer=0;};
-   place(anchor.clone().add({x:1.5,y:.04,z:6.5}));p.masks=1;
+   place(anchor.clone().add({x:1.5,y:.04,z:6.5}));
    const events={finish:0,steam:0};const spawnPuff=g.puffs.spawn.bind(g.puffs);g.puffs.spawn=(preset,...args)=>{if(preset===g.PUFF_PRESETS.steam)events.steam++;return spawnPuff(preset,...args);};const finish=p.onFinish;p.onFinish=(...args)=>{events.finish++;return finish(...args);};
    window.__moaProbe={states,sample,e,place,anchor,events};
    const bounds=root=>{const box=e.box.clone().makeEmpty(),point=p.pos.clone();root.updateWorldMatrix(true,true);root.traverse(n=>{if(n.isMesh&&!n.userData.characterRenderProxy&&n.geometry.attributes.position){if(n.isSkinnedMesh)n.skeleton.update();for(let i=0;i<n.geometry.attributes.position.count;i++){n.getVertexPosition(i,point).applyMatrix4(n.matrixWorld);box.expandByPoint(point);}}});return box.getSize(p.pos.clone()).toArray();};
@@ -36,15 +36,15 @@ try{
   await page.waitForTimeout(1700);
   await page.screenshot({path:`${output}/${lite?'lite':'full'}-size-walk.png`});
   const idle=await page.evaluate(()=>({states:[...window.__moaProbe.states],audio:window.__moaAudio.filter(s=>Math.abs(s.duration-1.14)<.01),frames:window.__moaProbe.sample.length}));
-  await page.evaluate(()=>{const g=window.__game,q=window.__moaProbe;q.place(q.anchor.clone().add({x:0,y:.04,z:3.05}));g.player.masks=1;});
+  await page.evaluate(()=>{const g=window.__game,q=window.__moaProbe;q.place(q.anchor.clone().add({x:0,y:.04,z:3.05}));});
   await page.waitForFunction(()=>window.__moaProbe.e.state==='windup',null,{timeout:12000});
   await page.screenshot({path:`${output}/${lite?'lite':'full'}-windup.png`});
-  await page.waitForFunction(()=>window.__game.player.masks===0,null,{timeout:10000});
-  const peck=await page.evaluate(()=>({state:window.__moaProbe.e.state,alive:window.__moaProbe.e.alive,masks:window.__game.player.masks,audio:window.__moaAudio.filter(s=>Math.abs(s.duration-.22)<.005)}));
+  await page.waitForFunction(()=>window.__game.player.state==='dead',null,{timeout:10000});
+  const peck=await page.evaluate(()=>({state:window.__moaProbe.e.state,alive:window.__moaProbe.e.alive,audio:window.__moaAudio.filter(s=>Math.abs(s.duration-.22)<.005)}));
   assert.equal(peck.alive,true);assert.ok(peck.audio.length>0);
   await page.screenshot({path:`${output}/${lite?'lite':'full'}-peck-hit.png`});
   // Actual normal spin input after staging within the body attack envelope.
-  await page.evaluate(()=>{const g=window.__game,q=window.__moaProbe;q.place(q.anchor.clone().add({x:-.85,y:.04,z:0}));g.player.masks=1;window.__moaInput={spinHeld:true,spinPressed:true};});
+  await page.evaluate(()=>{const g=window.__game,q=window.__moaProbe;q.place(q.anchor.clone().add({x:-.85,y:.04,z:0}));window.__moaInput={spinHeld:true,spinPressed:true};});
   await page.waitForFunction(()=>!window.__moaProbe.e.alive,null,{timeout:5000});
   await page.evaluate(()=>{window.__moaInput={};});
   await page.waitForTimeout(1300);

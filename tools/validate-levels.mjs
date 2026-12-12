@@ -19,9 +19,10 @@ if (!declaredTypes || !ts.isArrayLiteralExpression(declaredTypes) ||
   throw new Error("Cannot inspect the runtime component type allowlist");
 const componentTypes = new Set(declaredTypes.elements.map(element => element.text));
 const deckTricks = new Set(["kick", "heel", "shove", "imposs", "varial"]);
+// This validator reads the frozen archive only. Normalize retired rewards as the editor does.
 const crateKinds = new Set([
-  "wood", "bouncy", "metalbounce", "metal", "nitro", "tnt", "mask",
-  "life", "multihit", "mystery", "bang", "nitrobang", "empty",
+  "wood", "bouncy", "metalbounce", "metal", "nitro", "tnt",
+  "life", "multihit", "bang", "nitrobang", "empty",
 ]);
 
 const finiteTuple = (value, length) =>
@@ -114,7 +115,7 @@ for (const [levelIndex, level] of (payload.levels ?? []).entries()) {
     if (
       component.t === "crate" &&
       component.kind !== undefined &&
-      !crateKinds.has(component.kind)
+      !crateKinds.has(["mask", "mystery"].includes(component.kind) ? "wood" : component.kind)
     )
       errors.push(`${path}.kind has unsupported crate kind ${component.kind}`);
     if (

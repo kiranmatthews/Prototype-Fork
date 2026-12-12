@@ -38,9 +38,7 @@ export const FILES: Record<string, string> = {
   wumpa1: 'wumpa-get.wav',
   wumpa2: 'wumpa-get-2.wav',
   wumpa3: 'fruit-get.wav',
-  maskGet: 'mask-get.wav',
   crystalGet: 'crystal-collect.mp3', // Crash crystal pickup jingle
-  maskLoss: 'mask-loss.wav',
   lifeGet: 'life-get.wav',
   takeDamage: 'take-damage.wav',
   death: 'death.wav',
@@ -79,7 +77,7 @@ export const FILES: Record<string, string> = {
   enemyOrganicDown: 'enemies/organic-down.wav',
   enemyMachineDown: 'enemies/machine-down.wav',
   fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it
-  uberMusic: 'uber-music.mp3', // triple-mask invincibility theme
+  uberMusic: 'uber-music.mp3', // invincibility theme
   specialTrick: 'special-trick.mp3', // supplied SPECIAL-trick sting
   // Shopify skate's own one-shots for the board (its sfx/oneshots sprite, cut a slice to a file):
   // placeholders until the board's sounds are remade. A foot pushing off, the deck set down on

@@ -7,7 +7,7 @@ const harness=await readFile(new URL('./test-crouch-jump-slam.mjs',import.meta.u
 runInThisContext('const noop=()=>{};'+harness.slice(harness.indexOf('function installHeadlessDom()'),harness.indexOf('\nconst held'))+'\ninstallHeadlessDom();');
 const server=await createServer({logLevel:'silent',server:{middlewareMode:true}});
 const warn=console.warn,error=console.error;
-const expected=v=>/GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(v??''));
+const expected=v=>/GLB|skateboard trucks|spin model failed/.test(String(v??''));
 console.warn=(...a)=>{if(!expected(a[0]))warn(...a);};console.error=(...a)=>{if(!expected(a[0]))error(...a);};
 try{
   const {Player}=await server.ssrLoadModule('/src/player.ts');

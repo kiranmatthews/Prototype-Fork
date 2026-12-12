@@ -132,7 +132,7 @@ add({t:'pit',p:[0,BLOCKWORKS_GROUND+.35,20-ROUTE_END/2],s:[250,1,ROUTE_END+80],i
  railLine(112,198,s=>mix(2.2,-1.6,(s-112)/86),-4.4,g,'Outside arc over the first gap');
  enemy(130,-.52,'turtle',g,-1.5,1.2,.85);fruit(130,2.4,g,-1.5);fruitLine(20,60,0,g);fruitLine(145,163,lerpY(120,166,0,-2.4),g,0,9);
  enemy(48,0,'moa',g,0,2.3,1.45);C[C.length-1].nm='Moa crossing · dodge the peck';
- mark(153,-1.72,g);mark(164,-2.3,g);fruit(171,.3,g);crate(28,0,'mask',g,-4);
+ mark(153,-1.72,g);mark(164,-2.3,g);fruit(171,.3,g);crate(28,0,'wood',g,-4);
  add({t:'clock',p:routePoint(8,0,4),grp:g});
 }
 
@@ -171,7 +171,7 @@ add({t:'pit',p:[0,BLOCKWORKS_GROUND+.35,20-ROUTE_END/2],s:[250,1,ROUTE_END+80],i
 export const BLOCKWORKS_VERT_AQUEDUCT={
  from:770,to:920,floor:0,radius:3.6,flatHalf:2.6,deck:1.2,lipHeight:3.6,lipOffset:6.2,
  targets:[
-  ...[-2.4,0,2.4].map((d,i)=>({s:826+d,y:14.4,u:6.2,kind:(i===1?'mystery':'wood') as NonNullable<CustomComponent['kind']>,name:`Right high-air crate ${i+1}`})),
+  ...[-2.4,0,2.4].map((d,i)=>({s:826+d,y:14.4,u:6.2,kind:('wood') as NonNullable<CustomComponent['kind']>,name:`Right high-air crate ${i+1}`})),
   ...[-2.4,0,2.4].map((d,i)=>({s:874+d,y:15.2,u:-6.2,kind:(i===1?'life':'wood') as NonNullable<CustomComponent['kind']>,name:`Left high-air crate ${i+1}`})),
  ].map(t=>({...t,p:routePoint(t.s,t.y,t.u)})),
  guides:[826,874].flatMap((s,i)=>{const side=i===0?1:-1;return [[1.2,1.2],[3.8,1.5],[5.8,3.8],[6.2,6.5],[6.2,9.5],[6.2,12.2]]
@@ -224,7 +224,7 @@ export const BLOCKWORKS_FOUNDRY={
  for(const p of f.bridge)steelPier(p.s,p.top,p.u,102,g,-2.4,4);
  for(const p of f.reward)steelPier(p.s,p.top,p.u,101,g,-2.4,4);
  const reward=routePoint(1131,3.6,11);
- box(reward,3.6,10,6,g,0,GREY[2],'Lower reward and bonus perch');crate(1131,3.6,'mask',g,11);fruit(1131,4.9,g,9);
+ box(reward,3.6,10,6,g,0,GREY[2],'Lower reward and bonus perch');crate(1131,3.6,'wood',g,11);fruit(1131,4.9,g,9);
  add({t:'bonusplatform',p:[reward[0]+3,3.6,reward[2]],to:[reward[0]-1.6,3.7,reward[2]+1],grp:g,nm:'Optional foundry bonus'});
  // A modest precision detour: same-height 2.2m gap, narrower 2.4m landing,
  // and an unobstructed return to the reward roof. Its column reaches ground.
@@ -771,21 +771,18 @@ export const ROOFTOP_RELAY_LEVEL:CustomLevelData=(()=>{
  for(const d of ROOFTOP_DISTRICTS){
   const r=ROOFTOP_ROOFS[d.first],s=r.a+18,u=d.index%2?5.6:-5.6;
   // Ten parcels on the fixed refuge roof, outside the wet running line.
-  // A single mask precedes the later districts; plain caps have no false
-  // multi-hit/tool promise. Author touching columns on the legacy crate grid.
   for(let row=0;row<2;row++)for(let col=0;col<3;col++)for(let tier=0;tier<(col===2?1:2);tier++){
-   const protection=[2,4,5].includes(d.index)&&row===0&&col===1&&tier===1;
-   supply(r,s+row*.96,u+(col-1)*.96,protection?'mask':'wood',tier,`${d.name} · terrace deliveries · ${row+1}.${col+1}.${tier+1}`);
+   supply(r,s+row*.96,u+(col-1)*.96,'wood',tier,`${d.name} · terrace deliveries · ${row+1}.${col+1}.${tier+1}`);
   }
  }
  for(const r of ROOFTOP_ROOFS.filter(r=>r.kind==='garden'&&r.width>=24)){
   supply(r,r.b-18,-5.4,'wood',0,'Garden service delivery');
-  supply(r,r.b-19.15,-5.4,'mystery',0,'Optional garden cache');
+  supply(r,r.b-19.15,-5.4,'wood',0,'Optional garden cache');
  }
  for(const index of [35,41,43]){
   const r=ROOFTOP_ROOFS[index];
   // The first twelve metres of each receiver remain completely open.
-  supply(r,r.a+16,(index===35?-1:1)*Math.min(r.width/2-2,4.8),'mystery',0,'Reward after the long roof transfer');
+  supply(r,r.a+16,(index===35?-1:1)*Math.min(r.width/2-2,4.8),'wood',0,'Reward after the long roof transfer');
  }
  // Keep the district catering supplies after removing the pig residents.
  for(const [index,sides]of [[8,[7]],[23,[-7]],[43,[-8,10]]] as [number,number[]][]){
@@ -800,10 +797,10 @@ export const ROOFTOP_RELAY_LEVEL:CustomLevelData=(()=>{
  }
  for(const c of ROOFTOP_CHECKPOINTS){
   const r=ROOFTOP_ROOFS[c.index],p=c.p;components.push({t:'checkpoint',p,grp:300+r.district,nm:`${ROOFTOP_DISTRICTS[r.district].name} · refuge`});
-  if(c.index===ROOFTOP_DISTRICTS[r.district].last)components.push({t:'crate',p:rooftopWorld(c.s+4,p[1],2.4),kind:r.district%3===2?'life':'mask',grp:300+r.district,nm:'Refuge supply'});
+  if(c.index===ROOFTOP_DISTRICTS[r.district].last)components.push({t:'crate',p:rooftopWorld(c.s+4,p[1],2.4),kind:r.district%3===2?'life':'wood',grp:300+r.district,nm:'Refuge supply'});
  }
  for(const f of ROOFTOP_FORKS){
-  components.push({t:'crate',p:rooftopWorld(f.b-8,f.top,roofForkOffset(f.b-8,f.index)+2.4),kind:'mystery',grp:300+f.index,nm:`${f.name} reward`});
+  components.push({t:'crate',p:rooftopWorld(f.b-8,f.top,roofForkOffset(f.b-8,f.index)+2.4),kind:'wood',grp:300+f.index,nm:`${f.name} reward`});
  }
  const crystalFork=ROOFTOP_FORKS.find(f=>f.crystal)!,crystalRoofs=ROOFTOP_BRANCH_ROOFS.filter(r=>r.route===crystalFork.index),crystalRoof=crystalRoofs[Math.floor(crystalRoofs.length/2)],crystalS=(crystalRoof.a+crystalRoof.b)/2;
  components.push({t:'crystal',p:rooftopWorld(crystalS,rooftopSurfaceY(crystalRoof,crystalS)+1,roofForkOffset(crystalS,crystalFork.index)),grp:300+crystalFork.index,nm:'Pelican Point rooftop crystal'});

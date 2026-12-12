@@ -50,13 +50,13 @@ start.onclick = () => {
     commit(...args); if (!advanced || review.done) return; advanced = false; review.frame++;
     review.stage = context.stage; review.states.add(`${boss.phase}:${boss.state}`);
     review.trace.push({ frame: review.frame, position: p.pos.toArray(), state: p.state, deaths: p.totalDeaths,
-      bailing: p.isBailing, boss: boss.state, phase: boss.phase, health: boss.health, masks:p.masks, charge: boss.charge,
+      bailing: p.isBailing, boss: boss.state, phase: boss.phase, health: boss.health, charge: boss.charge,
       input:{moveX:last.moveX,moveY:last.moveY,grindHeld:last.grindHeld,jumpHeld:last.jumpHeld},balanceMeter:p.balanceMeter,
       activeBubbles:boss.diagnostics.activeBubbles });
     try { next = generator.next(); if (next.done) { review.done = true; review.result = next.value; } }
     catch (error) { review.failed = String(error); review.done = true; }
     report.textContent = review.failed ? `FAIL ${review.failed}` : review.done ? `PASS · ${review.frame} frames · 9 strikes · boss victory completion · ${p.totalDeaths} deaths` :
-      `${review.stage} · frame ${review.frame} · chief ${boss.health}/9 · masks ${p.masks}`;
+      `${review.stage} · frame ${review.frame} · chief ${boss.health}/9`;
     if (review.done) { review.boss = boss.diagnostics; review.states = [...review.states]; report.dataset.outcome = review.failed ? 'failed' : 'passed'; evidence.textContent = JSON.stringify(review); }
   };
   let lastFrame = -15;

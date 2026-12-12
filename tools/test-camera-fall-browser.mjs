@@ -57,7 +57,7 @@ try {
         const place = () => {
           p.respawn(level, true, true, { position: p.pos.clone().set(0, 8.05, 0), heading: p.pos.clone().set(0, 0, -1) });
           p.lives = 5; p.freeSkate = true; p.speed = 0;
-          if (mode === 'lethal-floor') { p.masks = 0; p.invulnTimer = 4; }
+          if (mode === 'lethal-floor') { p.invulnTimer = 4; }
           state.jumpAge = -1;
           state.initialSnap = p.renderSnapVersion;
         };

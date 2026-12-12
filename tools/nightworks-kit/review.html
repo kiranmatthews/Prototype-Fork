@@ -24,7 +24,7 @@ button('Lite render',()=>{frame.src='/?playtest&level=dark&frameprobe&renderdiag
 button('Restart',()=>{frame.src='/?playtest&level=dark&frameprobe&renderdiag';});
 button('Editor',()=>{const g=get();if(!g.gameFlow.developerChromeVisible)key('KeyM','keydown');g.openEditor();});
 setInterval(()=>{const w=frame.contentDocument,g=get();if(!w||!g)return;const d=JSON.parse(w.querySelector('#render-diagnostics')?.textContent||'{}');
- if(document.querySelector('#art-protection').checked){g.player.invulnTimer=.6;g.player.invulnSilent=true;}
+ if(document.querySelector('#art-protection').checked){g.player.invulnTimer=.6;}
  const f=JSON.parse(w.querySelector('#frame-probe')?.textContent||'{}');
  status.textContent=JSON.stringify({pos:[f.simX,f.simY,f.simZ],grounded:f.grounded,state:f.state,lives:g.player.lives,wind:d.jungle?.windTime,assets:g.getLevel().nightworksRocks?.diagnostics,frameTiming:d.frameTiming,draw:d.sceneDraw,buffer:d.drawingBuffer});
 },250);

@@ -95,7 +95,7 @@ installHeadlessDom();
 const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
 const originalWarn = console.warn;
 const originalError = console.error;
-const expectedAssetLog = (value) => /GLB|mask failed|crossbones failed|skateboard trucks|spin model failed/.test(String(value ?? ''));
+const expectedAssetLog = (value) => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
 console.warn = (...args) => { if (!expectedAssetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!expectedAssetLog(args[0])) originalError(...args); };
 

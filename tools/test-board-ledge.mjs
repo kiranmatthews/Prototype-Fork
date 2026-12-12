@@ -48,7 +48,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
   const place = (x, z, hx, hz, skate, speed) => {
     p.respawn(level, true, false, { position: new THREE.Vector3(x, FLOOR + 0.05, z), heading: new THREE.Vector3(hx, 0, hz) });
     p.pos.set(x, FLOOR, z); p.prevPos.copy(p.pos); p.state = 'ride'; p.grounded = true; p.groundHit = p.queryGround(level);
-    p.invulnTimer = 0; p.masks = 0;
+    p.invulnTimer = 0;
     const n = Math.hypot(hx, hz);
     p.axisF.set(hx / n, 0, hz / n); p.axisL.set(p.axisF.z, 0, -p.axisF.x);
     p.freeSkate = p.skateOn = skate; p.speed = speed;

@@ -47,7 +47,7 @@ try{
  const display=await page.evaluate(()=>({buffer:[window.__game.renderer.domElement.width,window.__game.renderer.domElement.height],resolution:window.__game.renderQualitySettings.regularResolution,crt:window.__game.crtGuestSettings.enabled}));
  await page.screenshot({path:`${output}/${tag}-end.png`});await writeFile(`${output}/${tag}.json`,JSON.stringify({report,errors,display},null,2));
  console.log(JSON.stringify({result:report.result,failure:report.failure,errors,display}));
- assert.equal(report.done,true);assert.equal(report.failure,null);assert.equal(report.sourceMatches,true);assert.equal(report.result.deaths,0);assert.equal(report.maskHits,0);assert.deepEqual(errors,[]);
+ assert.equal(report.done,true);assert.equal(report.failure,null);assert.equal(report.sourceMatches,true);assert.equal(report.result.deaths,0);assert.deepEqual(errors,[]);
  if(native)assert.deepEqual(display.buffer,[2560,1440]);
  if(trial)assert.ok(report.result.trialTime<=report.result.medalTimes.bronze,'Reference route must earn an authored medal');
 }finally{await browser.close();}

@@ -1,20 +1,20 @@
 import type {CustomComponent} from '../level';
 
 export const ANCIENT_HOARD_DELIVERIES = [
- ['arrival',-7,0,'pyramid','mystery'],
+ ['arrival',-7,0,'pyramid','wood'],
  ['jade-gallery',15,6.4,'pyramid','life'],
- ['sealed-court',32.92,0,'row','mystery'],
- ['copper-store',91,0,'row','mystery'],
- ['treasury-exit',149.92,0,'row','mystery'],
+ ['sealed-court',32.92,0,'row','wood'],
+ ['copper-store',91,0,'row','wood'],
+ ['treasury-exit',149.92,0,'row','wood'],
  ['last-shelf',163,6,'pyramid','life'],
- ['departure',187,0,'row','mystery'],
+ ['departure',187,0,'row','wood'],
 ] as const;
 
 export function arrangeAncientHoardCrates(components:CustomComponent[]):void{
  const retained=new Set(['Treasury lower finite chest','Treasury upper finite chest','Treasury crown before supports']);
  for(let i=components.length-1;i>=0;i--){const c=components[i];
   if(c.t!=='crate')continue;
-  if(c.kind==='bouncy'||(['wood','mystery','life','multihit'].includes(c.kind??'wood')&&!c.outline&&!retained.has(c.nm??'')&&!c.nm?.startsWith('Relay cap ')))components.splice(i,1);
+  if(c.kind==='bouncy'||(['wood','life','multihit'].includes(c.kind??'wood')&&!c.outline&&!retained.has(c.nm??'')&&!c.nm?.startsWith('Relay cap ')))components.splice(i,1);
   else if(c.nm==='Revealed jade life'||c.nm==='Revealed jade cache')components.splice(i,1);
  }
  // One finite chest plus a real double jump reaches 8.77m. The 9m crown

@@ -394,8 +394,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- 4 · the crab charges for a missed spin ---------------------------------
   const careless = play({ spin: false, from: [VALLEY.westLip - 3, VALLEY.westLipY + 0.15],
-    until: log => log.deaths > 0 || log.masksSpent > 0 || log.bails > 0, seconds: 12 });
-  assert.ok(careless.deaths + careless.masksSpent + careless.bails > 0,
+    until: log => log.deaths > 0 || log.bails > 0, seconds: 12 });
+  assert.ok(careless.deaths + careless.bails > 0,
     'P3: riding the valley without a spin runs into the crab');
 
   // ---- 4b · at a lip he walked up to, he waits to be told ---------------------------
@@ -953,7 +953,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       until: (log, q) => log.stomps.length > 0 && q.grounded });
     assert.equal(row().length, 3, 'reference: the row over the Mossback is three boxes');
     assert.ok(stomp.stomps[0]?.kind === 'turtle', `Mossback: the jump lands on its back (${stomp.trouble.join('; ')})`);
-    assert.ok(row().some(c => !c.alive) && stomp.deaths + stomp.bails + stomp.masksSpent === 0,
+    assert.ok(row().some(c => !c.alive) && stomp.deaths + stomp.bails === 0,
       `Mossback: the bounce off its shell heads the row ${rowAt - BASIN.top} m over the floor (rose to y ${f1(stomp.maxY)})`);
   }
 

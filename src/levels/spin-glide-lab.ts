@@ -123,7 +123,7 @@ export const SPIN_GLIDE_LAB_LEVEL: CustomLevelData = {
     floor(12, 14, 12, 0, 0, 1, "Start pad", REST),
     launchLip(-2, 12, 0, 0, 1, "Debut launch lip"),
     { t: "crate", p: [3.2, 0, 2.0], kind: "wood", grp: 1, nm: "Warm-up left" },
-    { t: "crate", p: [4.16, 0, 2.0], kind: "mystery", grp: 1, nm: "Warm-up right" },
+    { t: "crate", p: [4.16, 0, 2.0], kind: "wood", grp: 1, nm: "Warm-up right" },
     { t: "crate", p: [3.68, 0.96, 2.0], kind: "wood", grp: 1, nm: "Warm-up top" },
     // Sunken non-lethal floor underneath the 8.5 m debut gap, plus a return ramp back up.
     floor(-2, 8.5, 12, 0, -1.5, 1, "Safe debut trench", TRENCH, "stone"),
@@ -158,7 +158,7 @@ export const SPIN_GLIDE_LAB_LEVEL: CustomLevelData = {
     floor(-29.0, 10, 12, 0, 0, 2, "Checkpoint 1 deck", REST),
     { t: "checkpoint", p: [0, 0, -34.5], grp: 2, nm: "Checkpoint 1" },
     { t: "crate", p: [3.2, 0, -34.5], kind: "wood", grp: 2 },
-    { t: "crate", p: [4.16, 0, -34.5], kind: "mystery", grp: 2 },
+    { t: "crate", p: [4.16, 0, -34.5], kind: "wood", grp: 2 },
     { t: "crate", p: [3.68, 0.96, -34.5], kind: "wood", grp: 2 },
 
     // ---- 2A. LATERAL WRAP AROUND BARRIER WALL (z -39 -> -63.5) -------------
@@ -202,7 +202,7 @@ export const SPIN_GLIDE_LAB_LEVEL: CustomLevelData = {
     floor(-73.0, 11, 10, 0, 0, 3, "Checkpoint 2 deck", REST),
     { t: "checkpoint", p: [0, 0, -79.0], grp: 3, nm: "Checkpoint 2" },
     { t: "crate", p: [-3.2, 0, -79.0], kind: "wood", grp: 3 },
-    { t: "crate", p: [-4.16, 0, -79.0], kind: "mask", grp: 3, nm: "Mask before out-and-back & Nitro" },
+    { t: "crate", p: [-4.16, 0, -79.0], kind: "wood", grp: 3, nm: "Crate before out-and-back & Nitro" },
     { t: "crate", p: [-3.68, 0.96, -79.0], kind: "wood", grp: 3 },
 
     // ---- 3. OUT-AND-BACK SWITCH & SIDE REWARD (z -84 -> -121) --------------
@@ -283,7 +283,7 @@ export const SPIN_GLIDE_LAB_LEVEL: CustomLevelData = {
     floor(-158.5, 12, 12, 0, 0, 5, "Checkpoint 4 valley deck", REST),
     { t: "checkpoint", p: [0, 0, -165.0], grp: 5, nm: "Checkpoint 4" },
     { t: "crate", p: [3.2, 0, -165.0], kind: "wood", grp: 5 },
-    { t: "crate", p: [4.16, 0, -165.0], kind: "mystery", grp: 5 },
+    { t: "crate", p: [4.16, 0, -165.0], kind: "wood", grp: 5 },
     { t: "crate", p: [3.68, 0.96, -165.0], kind: "wood", grp: 5 },
 
     // ---- 5A. FINALE MEGA-CHASM BOUNCE-CHAIN (z -170.5 -> -204.5) -----------
@@ -337,7 +337,7 @@ export const SPIN_GLIDE_LAB_LEVEL: CustomLevelData = {
     floor(-227.5, 16.5, 14, 0, 0, 7, "Victory plaza", PLAZA, "checker"),
     { t: "crate", p: [3.5, 0, -231.5], kind: "nitrobang", grp: 7, nm: "Nitro detonator" },
     { t: "crate", p: [-3.2, 0, -231.5], kind: "wood", grp: 7 },
-    { t: "crate", p: [-4.16, 0, -231.5], kind: "mystery", grp: 7 },
+    { t: "crate", p: [-4.16, 0, -231.5], kind: "wood", grp: 7 },
     { t: "crate", p: [-3.68, 0.96, -231.5], kind: "wood", grp: 7 },
     { t: "gate", p: [0, 0, -239.0], grp: 7, nm: "Finish gate" },
   ],
