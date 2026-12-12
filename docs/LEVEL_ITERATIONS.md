@@ -17936,3 +17936,11 @@ The production build, release-size check, Sound Check coverage against the relea
 The one-foot start was playable locally about six minutes after the request. Parks that start on the board now reveal the skater with one shoe planted and the nose up. The game loads the footwork alongside the main animation and finds the floor before revealing the skater. He can pivot in place or push off on the first input. Braking and stepping off during play keep their existing animations.
 
 At native resolution in Chromium, Shopify Beach and Kona held the same floor height through the reveal, pivoted at zero speed and pushed off immediately with no console errors. The motion checks cover the planted shoe and raised board at spawn and restart. New replays record the first-input behaviour. The earlier Shopify Beach replay preserved movement across all 12,685 frames. The motion, board rules, Shopify Beach, production build and release-size checks passed.
+
+## 2026-12-12 — Park camera after a fall beside a low rail
+
+Playable locally about ten minutes after the report. In the new Shopify Beach recording the rider gets up beside the logistics rail at frame 5,308. The chase camera had room, but a second scenery check from leg height hit the bar and pulled the view into the rider. In parks this check can now use the higher aim point when the vertical path to it is clear. Both routes respect walls and ceilings. Scenery still uses the original path outside parks.
+
+The replay stores heading but omits pitch and distance. At the recorded position and heading with the default pitch, the regression test measured 0.90 m to the aim point before the fix. Chromium at native 1280 × 720 held 6.34 m across the turn after the fix. At 60 Hz the full 5,574-frame comparison preserved movement and steering, with the final camera changing only on frames 5,308 through 5,376. The recorded turn also kept over 6.3 m of clearance at four pitches between 0° and 25°.
+
+The Shopify Beach test now checks the final scenery pass at the pool, the building and the rail. All three locations passed in Chromium with no console errors. The camera controls, low bar, wall behind a bar, low ceiling, non-park cliff, production build and release-size checks passed.

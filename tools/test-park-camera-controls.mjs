@@ -143,6 +143,38 @@ try {
     barrier.material.dispose();
   }
 
+  // The scenery pass runs after the chase. A higher sightline is only safe
+  // when the pivot is reachable and there is room from there to the eye.
+  {
+    const { CarlisleSceneryCamera, CarlisleSceneryCollision } = await server.ssrLoadModule('/src/carlisleSceneryCollision.ts');
+    const camera = shot(), subject = new THREE.Vector3(), eye = new THREE.Vector3(0, 3.8, 6);
+    const test = (boxes, park = true) => {
+      const scenery = new CarlisleSceneryCollision(), overlay = new CarlisleSceneryCamera();
+      const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+      for (const [size, centre] of boxes) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+        mesh.position.fromArray(centre);
+        scenery.addMesh(mesh);
+      }
+      camera.position.copy(eye);
+      overlay.apply(camera, scenery, subject, dt, true, false, park ? TUNING.parkCamAim : undefined);
+      const result = camera.position.clone();
+      overlay.restore(camera);
+      assert.ok(camera.position.equals(eye), 'scenery clearance fed back into the chase');
+      for (const mesh of scenery.meshes) mesh.geometry.dispose();
+      scenery.dispose();
+      material.dispose();
+      return result;
+    };
+    const bar = [[4, .15, .15], [0, 1, .8]], wall = [[4, 8, .2], [0, 2, 4]], roof = [[4, .1, 6], [0, 1.1, 0]];
+    assert.ok(test([bar]).equals(eye), 'a low bar pulled the camera in');
+    assert.ok(test([bar], false).z < .8, 'non-park scenery clearance changed');
+    assert.ok(test([wall]).z < 3.9, 'the raised sightline crossed a wall');
+    assert.ok(test([roof]).y < 1.05, 'the pivot passed through a low ceiling');
+    const between = test([bar, wall]);
+    assert.ok(between.z > 3.5 && between.z < 3.9, 'the camera should fit between the rail and the wall');
+  }
+
   // Answer 16: the right stick looks round him while he rolls, and hands back when let go.
   {
     const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);

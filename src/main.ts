@@ -4195,7 +4195,8 @@ function updateCamera(dt: number): void {
   chiefCamera.apply(camera,level.boss,subject,dt,framingSnap);
   if(level.boss)camControlDir.copy(chiefCamera.heading);
   launchCamera.apply(camera,subject,level.verticalLoop&&!level.verticalLoop.launchCamera?null:player.launchCameraPresentation,dt,framingSnap,input.lookX);
-  carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'?null:level.carlisleScenery,subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
+  carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'?null:level.carlisleScenery,subject,dt,framingSnap,
+    zoneDirection==='E'||zoneDirection==='W',level.parkCamera?TUNING.parkCamAim:undefined);
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
 }
 

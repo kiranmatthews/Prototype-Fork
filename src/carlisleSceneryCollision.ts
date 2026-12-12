@@ -78,19 +78,31 @@ export class CarlisleSceneryCamera {
  private readonly position=new THREE.Vector3();
  private readonly orientation=new THREE.Quaternion();
  private readonly anchor=new THREE.Vector3();
+ private readonly parkPivot=new THREE.Vector3();
  private readonly aim=new THREE.Vector3();
  restore(camera:THREE.PerspectiveCamera):void {
   if(!this.applied)return;
   camera.position.copy(this.position);camera.quaternion.copy(this.orientation);this.applied=false;
  }
  apply(camera:THREE.PerspectiveCamera,scenery:CarlisleSceneryCollision|null,
-  subject:THREE.Vector3,dt:number,snap=false,sideScroll=false):void {
+  subject:THREE.Vector3,dt:number,snap=false,sideScroll=false,parkAim?:number):void {
   if(!scenery?.meshes.length){this.fraction=1;return;}
   // The lower-body origin stays within the collision capsule, even beneath
   // an overhang above the forgiving gameplay body. Aim at the visible torso.
   this.anchor.copy(subject).y+=.58;this.aim.copy(subject).y+=1.3;
   const radius=Math.max(.22,camera.near*Math.hypot(1,Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect));
-  const target=scenery.cameraFraction(this.anchor,camera.position,radius,sideScroll);
+  let target=scenery.cameraFraction(this.anchor,camera.position,radius,sideScroll);
+  if(target<1&&parkAim!==undefined){
+   // A low rail can cross the leg sweep even with a clear view of the rider.
+   // Check up to the park camera's pivot first so a low roof still blocks it.
+   this.parkPivot.copy(subject).y+=parkAim;
+   if(scenery.cameraFraction(this.anchor,this.parkPivot,radius,sideScroll)===1){
+    // A wall beyond the rail can still limit the higher sightline. Retract
+    // along the path we actually swept, stopping before that wall.
+    const above=scenery.cameraFraction(this.parkPivot,camera.position,radius,sideScroll);
+    if(above>target){this.anchor.copy(this.parkPivot);target=above;}
+   }
+  }
   this.fraction=snap||target<this.fraction?target:THREE.MathUtils.lerp(this.fraction,target,1-Math.exp(-8*Math.max(0,dt)));
   if(this.fraction>.9999){this.fraction=1;return;}
   this.position.copy(camera.position);this.orientation.copy(camera.quaternion);this.applied=true;
