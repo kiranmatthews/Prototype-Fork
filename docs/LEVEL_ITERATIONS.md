@@ -18033,3 +18033,11 @@ At frame 7961 of the Sky Bridge recording, the player reappeared with forward al
 On ordinary ground the walk covered 4 m per cycle for about 2 m of travel under the two shoes. Ground speed now follows the stride through the walk/run blend. The same forward input covers 2.51 m in the first 45 frames, down from 3.45 m. The authored clips, blend timing and 9 m/s endpoint are unchanged. Older recordings retain their original movement rules.
 
 The regression checks cover a pit death on the last reserve, held input, jump landings, shoe travel, analogue and diagonal movement and replay compatibility. The recording omits starting inventory, so the local replay test supplied eight reserves to reach the final life. Native 1280 × 720 Chromium checked the checkpoint, pit, respawn and finish gate without console errors.
+
+## 2026-12-12 — Low rail falls and slow tightrope steps
+
+The first pass was playable locally about 11 minutes after the brief. On the Bone Yard crossbar, the slow walk covered 79 cm forward and 82 cm backward in separate 1.6 s runs. The supporting shoe stayed within 6 mm of the bar. A close-up prompted a second pass to let the raised shoe swing around the planted one.
+
+A balance slip with less than 95 cm under the rail follows the wobble sideways. A jump back onto the same bar still lands astride it. The rider clears the walking collision radius during the push to stand. Backing up keeps the rider and chase camera facing along the rail. The balance window and top speeds are unchanged. Older recordings retain their original rail movement rules.
+
+The rail checks cover sole contact, reversal, both slip directions, low re-landings, slow exits, moving rails and Sky Bridge ropes. Native 1280 × 800 Chromium checked Bone Yard's crossbar, checkpoints, pit respawn and finish gate. Shopify Beach held the camera heading through a full reversal and passed both walk-offs and the jump into a grind. Both browser consoles were clean. The production build and release-size check passed.

@@ -111,7 +111,12 @@ export async function checkShopifyTightrope(page) {
     const fwdDist = ((afterFwd.x - walkStart.x) * fx + (afterFwd.z - walkStart.z) * fz) * R;
     const stillWalkingAfterFwd = p.tightropeWalking;
     input.moveY = -1;
-    for (let i = 0; i < 20 && p.tightropeWalking; i++) tick();
+    let backHeading = 1;
+    for (let i = 0; i < 20 && p.tightropeWalking; i++) {
+      tick();
+      // The host camera reads +Z where the rider reads -Z.
+      backHeading = Math.min(backHeading, sim.ctrl.heading.x * fx - sim.ctrl.heading.z * fz);
+    }
     const afterBack = p.pos.clone();
     const backDist = ((afterFwd.x - afterBack.x) * fx + (afterFwd.z - afterBack.z) * fz) * R;
     const stillWalkingAfterBack = p.tightropeWalking;
@@ -299,6 +304,7 @@ export async function checkShopifyTightrope(page) {
       fwdDist: +fwdDist.toFixed(2),
       stillWalkingAfterFwd,
       backDist: +backDist.toFixed(2),
+      backHeading,
       stillWalkingAfterBack,
       sawWobble,
       slippedBail,
@@ -328,6 +334,7 @@ export async function checkShopifyTightrope(page) {
   assert.ok(result.enteredTightrope && result.clearCamera, `failed to enter tightrope walk on Beach rail: ${text}`);
   assert.ok(result.stillWalkingAfterFwd && result.fwdDist > 0.3, `forward tightrope walk failed: ${text}`);
   assert.ok(result.stillWalkingAfterBack && result.backDist > 0.2, `backward tightrope walk failed: ${text}`);
+  assert.ok(result.backHeading > 0.99, `backsteps flipped the host camera heading: ${text}`);
   assert.ok(result.sawWobble && result.slippedBail && result.slipSameSide && result.flailArmSpan > 0.8,
     `expected frantic flailing wobble then same-direction slip wipeout: ${text}`);
   assert.ok(result.walkOffFwdOk && result.walkOffBackOk,

@@ -760,7 +760,9 @@ export class ParkChaseCamera {
   private subjectHeading(player: Player): Readonly<THREE.Vector3> {
     const p = player as unknown as {freeSkate: boolean; isBailing: boolean; walkVelocity?: Readonly<THREE.Vector3>};
     const walk = p.walkVelocity;
-    if (walk && !p.freeSkate && !p.isBailing) {
+    // Backing along a rail keeps the rider facing down the bar. Following
+    // signed velocity here would turn the stick's own reference frame around.
+    if (walk && !p.freeSkate && !p.isBailing && !player.tightropeWalking) {
       const pace = Math.hypot(walk.x, walk.z);
       if (pace > .5) return this.walkHeading.set(walk.x / pace, 0, walk.z / pace);
     }
@@ -835,6 +837,9 @@ export class ParkChaseCamera {
     this.forward.set(Math.sin(yaw), 0, -Math.cos(yaw));
     this.feet.set(subject.x, subject.y, -subject.z).multiplyScalar(RIDER_SCALE);
     this.armVelocity.set(this.velocity.x, this.velocity.y, -this.velocity.z).multiplyScalar(RIDER_SCALE);
+    // The arm also uses travel to initiate a camera pass. Track the live
+    // feet but let the rail tangent alone steer it, even on moving rails.
+    if (player.tightropeWalking) this.armVelocity.set(0, 0, 0);
     // Looked round, the chase starts from where he is looking.
     syncChaseArmToFreeOrbit(this);
     const hold = steer && this.strafeHold(player, controls);

@@ -43,6 +43,8 @@ const fixture = {
     { t: 'rail', p: [108, 1.0, 0], len: 14, yaw: 0, axis: 'x', amp: 3.2, speed: 1.5, phase: 0, nm: 'Moving test rail' },
     // [11] Cross-corridor X-axis rail for left/right walk-off & flail alignment tests
     { t: 'rail', p: [0, 0.85, -30], len: 16, yaw: 90, nm: 'Cross-corridor X rail' },
+    // Just high enough to balance on, low enough to block a walker like a kerb.
+    { t: 'rail', p: [-12, 0.27, 0], len: 16, yaw: 0, nm: 'Shin-height rail' },
     { t: 'gate', p: [80, 0, -80] },
   ],
 };
@@ -163,6 +165,92 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
   assert.ok(p.tightropeWalking, 'should still be on tightrope during backward walk');
   const zAfterBack = p.pos.z;
   assert.ok(zAfterBack > zAfterFwd + 0.5, `backward tightrope walk did not move back: ${zAfterFwd.toFixed(2)} -> ${zAfterBack.toFixed(2)}`);
+
+  // A light stick should produce alternating, planted steps, including in reverse.
+  // Measure the drawn soles in world space, not just the player's displacement.
+  for (const moveY of [0.19, -0.22]) {
+    placeOnFloor(0, 14);
+    dropOnto(midFlat.x, flatTopY, midFlat.z);
+    p.tightropeDuration = 4;
+    const facing = p.axisF.clone();
+    const feet = () => soleMeshes.map(sole => new THREE.Box3().setFromObject(sole, true));
+    for (let i = 0; i < 12; i++) tick({ moveY: 0.03 });
+    assert.equal(p.pos.z, midFlat.z, 'neutral stick noise moved the rider');
+    const lifted = new Set();
+    let contacts = 0, previous = feet();
+    for (let i = 0; i < 94; i++) {
+      tick({ moveY, moveAnalog: true });
+      assert.ok(p.tightropeWalking && p.skateCameraHeading.dot(facing) > 0.99);
+      assert.ok(Math.abs(p.visualYaw) < 0.02, 'backsteps turned the body around');
+      const current = feet();
+      for (const [foot, box] of current.entries()) {
+        if (box.min.y < flatTopY + 0.05) continue;
+        lifted.add(foot);
+        const support = 1 - foot;
+        assert.ok(Math.abs(current[support].min.y - flatTopY) < 0.015, 'support foot floated');
+        assert.ok(Math.abs(current[support].min.z - previous[support].min.z) < 0.002, 'support foot slid');
+        if (Math.abs(box.min.z - current[support].min.z) < 0.10) {
+          assert.ok(Math.abs(box.min.x - current[support].min.x) > 0.18, 'swinging shoe passed through the planted shoe');
+        }
+        contacts++;
+      }
+      previous = current;
+    }
+    assert.ok(lifted.size === 2 && contacts > 24, 'slow walk did not take two clear steps');
+    const travel = (midFlat.z - p.pos.z) * Math.sign(moveY);
+    assert.ok(travel > 0.6 && travel < 1, `expected a controlled creep, moved ${travel} m`);
+    for (let i = 0; i < 14; i++) tick();
+    assert.ok(feet().every(box => Math.abs(box.min.y - flatTopY) < 0.015), 'both shoes should settle when stopped');
+    assert.equal(p.speed, 0);
+  }
+
+  // A recording made before paced reversals still changes direction on the original tick.
+  {
+    const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+    const recorder = new Recorder(), playback = new Replayer();
+    recorder.start('rail-tightrope-fixture');
+    for (const moveY of [1, 1, 1, 1, 1, 1, 1, -1]) recorder.record(makeInput({ moveY }), p.camDir);
+    const take = recorder.export();
+    assert.equal(take.tightropePolicy, 1);
+    assert.ok(!isReplayFile({ ...take, tightropePolicy: 2 }));
+    for (const legacy of [true, false]) {
+      placeOnFloor(0, 14);
+      dropOnto(midFlat.x, flatTopY, midFlat.z);
+      playback.begin(legacy ? { ...take, tightropePolicy: undefined } : take);
+      try {
+        const input = makeInput();
+        for (let i = 0; i < take.frames; i++) {
+          assert.ok(playback.feed(input, p.camDir));
+          tick(input);
+        }
+        if (legacy) assert.equal(p.speed, -RAIL_TIGHTROPE.backSpeed);
+        else assert.ok(p.speed > 0 && p.speed < RAIL_TIGHTROPE.walkSpeed, 'full reversal skipped braking');
+      } finally { playback.end(); }
+    }
+  }
+
+  // A low bar cannot accommodate the hanging legs of a folded slip. Force both
+  // fold rolls and check the fall, get-up and first ordinary collision frames.
+  for (const side of [-1, 1]) {
+    placeOnFloor(-12, 14);
+    dropOnto(-12, 0.27 + RAIL_TIGHTROPE.tubeRadius, 0);
+    assert.ok(p.tightropeWalking);
+    p.tightropeSlipSide = side;
+    p.tightropeDuration = 0.25;
+    p.simSeed = side === 1 ? 1 : 4; // next draw is 0.627 (straddle) or 0.924 (tummy)
+    for (let i = 0; i < 80 && p.tightropeWalking; i++) tick({ moveY: -0.25 });
+    assert.equal(p.railSlipVariant, 'side');
+    assert.ok(p.articulated?.active && p.vVel <= 0, 'low slip should drop into the live ragdoll');
+    for (let i = 0; i < 200 && p.isBailing; i++) {
+      tick();
+      assert.ok((p.pos.x + 12) * side > 0 && p.pos.y >= -0.05, 'low slip crossed the bar or sank into the floor');
+    }
+    assert.ok(!p.isBailing && p.grounded && !p.tightropeWalking);
+    assert.ok((p.pos.x + 12) * side >= p.hitboxHalf.x + CONST.railBlockRadius, 'stood inside the bar collision skin');
+    const stood = p.pos.clone();
+    for (let i = 0; i < 5; i++) tick();
+    assert.ok(p.pos.distanceTo(stood) < 0.1 && !p.isBailing, 'ordinary collision shoved the rider after recovery');
+  }
 
   // 3. Random 1-3 s balance timer varies across runs, warns (losing balance), then slips off into zero-bounce real ragdoll!
   const durations = [];
@@ -715,7 +803,24 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
     }
   }
 
-  console.log('PASS rail tightrope fixture: flat/sloped/curved/moving rails, solo+bridge ropes, flail+same-dir bails (8/8), all-dir end walk-offs (8/8), nutshots, slams & determinism');
+  // Deliberately jumping back onto a shin-high bar still hits the rail, then
+  // clears its full walking radius before the collision filter switches off.
+  const low = l.rails.find(r => r.bar && Math.abs(r.pointAt(r.totalLength / 2).x + 12) < 0.1);
+  const reentry = runNutshotScenario({ rail: low });
+  assert.ok(reentry.sawArticulatedRail && reentry.recovered && reentry.peakVy <= 0.75);
+  assert.ok(low.closestXZ(reentry.endPos).distXZ >= p.hitboxHalf.x + CONST.railBlockRadius);
+  tick();
+  assert.ok(p.pos.distanceTo(reentry.endPos) < 0.08, 'walk collision popped the rider sideways after a low re-landing');
+
+  // Backing off at a fraction of walking speed must not turn into a running launch.
+  placeOnFloor(0, 14);
+  dropOnto(0, flatTopY, flatRail.totalLength / 2 - 0.1);
+  assert.ok(p.tightropeWalking);
+  for (let i = 0; i < 50 && p.tightropeWalking; i++) tick({ moveY: -0.16, moveAnalog: true });
+  assert.ok(!p.tightropeWalking && !p.isBailing && p.state === 'air');
+  assert.ok(p.walkVelocity.z > 0 && p.walkVelocity.z < 0.5, 'slow backstep gained speed at the rail tip');
+
+  console.log('PASS rail tightrope fixture: low bails, planted slow steps and reversals, flat/sloped/curved/moving rails, solo+bridge ropes, flail+same-dir bails (8/8), all-dir end walk-offs (8/8), nutshots, slams & determinism');
 
   // 19. Real SidePlatformLab & Sky Bridge checks (reusing the same Vite SSR server):
   //     - SidePlatformLab moving ferry rail: walks East & West, walks off ends cleanly, and losing balance

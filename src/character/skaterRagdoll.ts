@@ -252,6 +252,7 @@ export class SkaterRagdoll {
   private cameDown = 0; // how fast it came down lately (m/s, negative): see step
   private readonly railPerp = new Vec3(1, 0, 0);
   private railContact = false;
+  private lowStraddle = false;
   private railPerchAge = 0;
   private railAirTime = 0;
   private railBiasSign = 1;
@@ -803,13 +804,14 @@ export class SkaterRagdoll {
    * horizontal travel and rail slope/curve with zero synthetic upward bounce.
    */
   applyRailImpact(
-    mode: 'nutshot' | 'slam' | 'tummy' | 'slip',
+    mode: 'nutshot' | 'lowStraddle' | 'slam' | 'tummy' | 'slip',
     fallVy: number,
     railTangent: Point3,
     sideBias = 0,
     sideTip = 0,
   ): void {
     this.railFree = true;
+    this.lowStraddle = mode === 'lowStraddle';
     this.railContact = true;
     this.railPerchAge = 0;
     this.railAirTime = 0;
@@ -821,7 +823,7 @@ export class SkaterRagdoll {
     this.railBiasSign = sideBias !== 0 ? Math.sign(sideBias) : this.lead;
     const down = Math.min(0, fallVy);
     const speedDown = -down;
-    if (mode === 'nutshot') {
+    if (mode === 'nutshot' || this.lowStraddle) {
       const pelvisVy = clamp(down * 0.03, -0.7, 0);
       const bellyVy = clamp(down * 0.18, -7.5, 0);
       const upperVy = clamp(down * 0.42, -21.0, 0);
@@ -1773,6 +1775,14 @@ export class SkaterRagdoll {
       this.world.step(h);
       this.contacts(h);
       this.measure();
+      // With steel under the hips and a floor under the shoes, the braced
+      // joints can launch the whole rider. Absorb that upward impulse while
+      // preserving the relative motion of the limbs and the sideways roll.
+      if (railDriven && this.lowStraddle && this.velocity.y > 0) {
+        for (const b of this.parts) b.velocity.y -= this.velocity.y;
+        this.velocity.y = 0;
+        this.speed = this.sense.floorSpeed;
+      }
     }
     if (railDriven) {
       // Cannon-es owns 3D motion while the body folds/slides/tips off the rail;

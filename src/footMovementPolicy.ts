@@ -8,3 +8,8 @@ export function legacyFootMovementReplay(): boolean { return legacyReplay; }
 let linearStride = false;
 export function setLinearStrideReplay(value: boolean): void { linearStride = value; }
 export function linearStrideReplay(): boolean { return linearStride; }
+
+// Earlier rail walks changed speed instantly and could fold across very low bars.
+let legacyTightrope = false;
+export function setLegacyTightropeReplay(value: boolean): void { legacyTightrope = value; }
+export function legacyTightropeReplay(): boolean { return legacyTightrope; }

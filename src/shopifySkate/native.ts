@@ -675,7 +675,7 @@ export class BoneManRuntime {
     const velocity = this.velocity;
     const V=ctrl.body.position.constructor,Q=ctrl.body.rotation.constructor;
     const walkX=p.walkVelocity?.x??0,walkZ=p.walkVelocity?.z??0;
-    const walkLen=!p.freeSkate && !p.isBailing ? Math.hypot(walkX,walkZ) : 0;
+    const walkLen=!p.freeSkate && !p.isBailing && !p.tightropeWalking ? Math.hypot(walkX,walkZ) : 0;
     const heading=p.freeSkate ? p.axisF
       : walkLen > .5 ? this.walkHeading.set(walkX/walkLen,0,walkZ/walkLen)
       : this.player.skateCameraHeading;
@@ -686,7 +686,10 @@ export class BoneManRuntime {
     const x=p.pos.x*RIDER_SCALE,y=p.pos.y*RIDER_SCALE,z=p.pos.z*RIDER_SCALE;
     ctrl.body.position=new V(x,y+ctrl.CapsuleHeight*.5,-z);
     ctrl.body.rotation=new Q(0,-Math.sin(half),0,Math.cos(half));
-    ctrl.body.linearVelocity=new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
+    // As in ParkChaseCamera, track his feet but keep the host chase arm
+    // from treating a backstep as a run past the camera.
+    ctrl.body.linearVelocity=p.tightropeWalking ? new V(0,0,0)
+      : new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
     // (climbing a box or tightrope-walking a rail is not an air: Shopify's camera would hold its aim at the floor he left)
     const riding=p.grounded||this.clamber.active||p.tightropeWalking;

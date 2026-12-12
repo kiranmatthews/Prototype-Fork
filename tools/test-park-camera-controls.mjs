@@ -255,6 +255,19 @@ try {
     assert.ok(result.walkHeading.skating < 15, `a skater was chased along a walk velocity (${result.walkHeading.skating})`);
   }
 
+  // Backing along the bar must not flip the camera or the next step's stick.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    p.tightropeWalking = true;
+    run(.5, cam, camera, p, {});
+    for (const pace of [.3, 2.75, .3, 0]) {
+      p.walkVelocity.set(0, 0, pace);
+      run(.5, cam, camera, p, { move: [0, -1], velocity: p.walkVelocity });
+      assert.ok(degrees(flat(camera), NORTH) < 5 && degrees(cam.heading, NORTH) < 5,
+        'camera followed the backstep around the rail');
+    }
+  }
+
   // Audit (b): a mouse drag looks round him in Shopify's units (0.3° a pixel), and peeks over a course surface.
   {
     const cam = new ParkChaseCamera(), camera = shot(), p = rider();

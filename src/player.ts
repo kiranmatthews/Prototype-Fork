@@ -22,8 +22,8 @@ import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay } from './boardRulesPolicy';
-import { legacyFootMovementReplay, linearStrideReplay } from './footMovementPolicy';
-import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
+import { legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
@@ -1027,6 +1027,7 @@ const _plantML = new THREE.Matrix4();
 const _plantV = new THREE.Vector3();
 const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
+const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
  * body turns to face where it is going, and 0.5 m/s before its step clock runs. Each is kept as the same
@@ -3542,6 +3543,7 @@ export class Player {
 
   /** Heading is simulation-owned; trick/body rotations never steer the lens. */
   get skateCameraHeading(): Readonly<THREE.Vector3> {
+    if (this.tightropeRail) return this.axisF;
     if ((this.runLevel?.parkSurfaces || this.runLevel?.parkCamera) && !this.freeSkate && !this.isBailing)
       return this.parkCameraForward.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     // The rail owns motion during a grind; axisF still describes the approach
@@ -7346,11 +7348,13 @@ export class Player {
       // Low speed alone must not turn a fresh spill into an upright kneel.
       // Reserve time for the fall without letting cosmetic pose/randomness
       // change the controller clock or hold a wedged body indefinitely.
-      const stillOnRail =
-        this.railBailRef !== null &&
-        !!articulated &&
-        articulated.age < 1.25 &&
-        (articulated.perchedOnRail || this.railBailRef.closestXZ(this.pos).distXZ < 0.34);
+      const railContact = stableGround ? this.railBailRef?.closestXZ(this.pos) : null;
+      const lowRail = !!railContact && !legacyTightropeReplay() &&
+        Math.abs(railContact.point.y - this.pos.y) < RAIL_TIGHTROPE.foldClearance;
+      // On a low bar a trailing hand or foot can still touch steel while the
+      // torso is already on the floor. Let the supported rider start rising.
+      const stillOnRail = railContact && articulated && articulated.age < 1.25 &&
+        (railContact.distXZ < RAIL_BAR.body || (articulated.perchedOnRail && !lowRail));
       const canStartRecovery =
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
@@ -7363,46 +7367,10 @@ export class Player {
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
         (this.bailDownT <= recoverDuration + 1e-6 ||
           Math.abs(this.speed) <= BAIL_RECOVER_START_SPEED));
+      if (railContact && (canStartRecovery || (lowRail && this.bailRecoverT >= 0))) {
+        this.clearRailForRecovery(level, railContact, lowRail, dt);
+      }
       if (canStartRecovery) {
-        if (this.railBailRef) {
-          const rs = this.railBailRef.closestXZ(this.pos);
-          const half = this.hitboxHalf;
-          // If an airborne rail bail tumbled past an invisible single-plane corridor wall
-          // onto a wider solid platform below, place recovery back inside the playable lane.
-          const clampInsideInvisibleWalls = (px: number, pz: number): [number, number] => {
-            let nx = px, nz = pz;
-            for (const w of level.walls) {
-              if (!level.isInvisibleWall(w)) continue;
-              if (this.pos.y < w.min.y - 1 || this.pos.y > w.max.y + 1) continue;
-              if (nx >= w.min.x - 0.5 && nx <= w.max.x + 0.5) {
-                if (rs.point.z < w.min.z && nz > w.min.z - half.z - 0.04) nz = w.min.z - half.z - 0.04;
-                else if (rs.point.z > w.max.z && nz < w.max.z + half.z + 0.04) nz = w.max.z + half.z + 0.04;
-              }
-              if (nz >= w.min.z - 0.5 && nz <= w.max.z + 0.5) {
-                if (rs.point.x < w.min.x && nx > w.min.x - half.x - 0.04) nx = w.min.x - half.x - 0.04;
-                else if (rs.point.x > w.max.x && nx < w.max.x + half.x + 0.04) nx = w.max.x + half.x + 0.04;
-              }
-            }
-            return [nx, nz];
-          };
-          [this.pos.x, this.pos.z] = clampInsideInvisibleWalls(this.pos.x, this.pos.z);
-          if (rs.distXZ < 0.44 && Math.abs(rs.point.y - this.pos.y) < 1.4) {
-            const tLen = Math.hypot(rs.tangent.x, rs.tangent.z) || 1;
-            const px = -rs.tangent.z / tLen, pz = rs.tangent.x / tLen;
-            const dx = this.pos.x - rs.point.x, dz = this.pos.z - rs.point.z;
-            const dot = dx * px + dz * pz;
-            const side = Math.abs(dot) > 0.01 ? Math.sign(dot) : (this.tightropeSlipSide || 1);
-            const [targetX, targetZ] = clampInsideInvisibleWalls(
-              rs.point.x + px * side * 0.46,
-              rs.point.z + pz * side * 0.46,
-            );
-            const sideGround = this.queryGround(level, targetX - this.pos.x, targetZ - this.pos.z, this.pos.y + 0.5);
-            if (sideGround && Math.abs(sideGround.y - this.pos.y) < 0.5) {
-              this.pos.x = targetX;
-              this.pos.z = targetZ;
-            }
-          }
-        }
         // The ordinary recovery plants at the collision-resolved player position.
         // Discard the blocked velocity so the first push cannot re-enter the rail.
         if (pinned) {
@@ -23977,6 +23945,53 @@ export class Player {
     this.wallPlantChain = 0;
   }
 
+  private clearRailForRecovery(
+    level: Level, rs: ReturnType<Rail['closestXZ']>, lowRail: boolean, dt: number,
+  ): void {
+    const half = this.hitboxHalf;
+    // If an airborne rail bail tumbled past an invisible single-plane corridor wall
+    // onto a wider solid platform below, place recovery back inside the playable lane.
+    const clampInsideInvisibleWalls = (px: number, pz: number): [number, number] => {
+      let nx = px, nz = pz;
+      for (const w of level.walls) {
+        if (!level.isInvisibleWall(w)) continue;
+        if (this.pos.y < w.min.y - 1 || this.pos.y > w.max.y + 1) continue;
+        if (nx >= w.min.x - 0.5 && nx <= w.max.x + 0.5) {
+          if (rs.point.z < w.min.z && nz > w.min.z - half.z - 0.04) nz = w.min.z - half.z - 0.04;
+          else if (rs.point.z > w.max.z && nz < w.max.z + half.z + 0.04) nz = w.max.z + half.z + 0.04;
+        }
+        if (nz >= w.min.z - 0.5 && nz <= w.max.z + 0.5) {
+          if (rs.point.x < w.min.x && nx > w.min.x - half.x - 0.04) nx = w.min.x - half.x - 0.04;
+          else if (rs.point.x > w.max.x && nx < w.max.x + half.x + 0.04) nx = w.max.x + half.x + 0.04;
+        }
+      }
+      return [nx, nz];
+    };
+    [this.pos.x, this.pos.z] = clampInsideInvisibleWalls(this.pos.x, this.pos.z);
+    // Clear the same skin that railBlock will enforce on the first
+    // walking frame. Spread the shift across the push to stand.
+    const clearance = lowRail ? half.x + CONST.railBlockRadius + 0.02 : 0.46;
+    if (rs.distXZ < (lowRail ? clearance : 0.44) && Math.abs(rs.point.y - this.pos.y) < 1.4) {
+      const tLen = Math.hypot(rs.tangent.x, rs.tangent.z) || 1;
+      const px = -rs.tangent.z / tLen, pz = rs.tangent.x / tLen;
+      const dx = this.pos.x - rs.point.x, dz = this.pos.z - rs.point.z;
+      const dot = dx * px + dz * pz;
+      const side = Math.abs(dot) > 0.01 ? Math.sign(dot) : (this.tightropeSlipSide || 1);
+      const [targetX, targetZ] = clampInsideInvisibleWalls(
+        rs.point.x + px * side * clearance,
+        rs.point.z + pz * side * clearance,
+      );
+      const sideGround = this.queryGround(level, targetX - this.pos.x, targetZ - this.pos.z, this.pos.y + 0.5);
+      if (sideGround && Math.abs(sideGround.y - this.pos.y) < 0.5 &&
+          (!lowRail || (!sideGround.lethal && !sideGround.outOfBounds && sideGround.normal.y >= TUNING.footGrip - 0.03))) {
+        const distance = Math.hypot(targetX - this.pos.x, targetZ - this.pos.z);
+        const shift = lowRail ? Math.min(1, 2.4 * dt * this.bailRush / Math.max(distance, 1e-6)) : 1;
+        this.pos.x = THREE.MathUtils.lerp(this.pos.x, targetX, shift);
+        this.pos.z = THREE.MathUtils.lerp(this.pos.z, targetZ, shift);
+      }
+    }
+  }
+
   // Grind rails are SOLID to a grounded skater who meets them side-on without
   // jumping or grinding: a walk is stopped like a curb, and a fast skate CATCHES
   // a truck and TRIPS (a non-lethal stumble). Grinding (a held Triangle snaps you
@@ -25196,16 +25211,21 @@ export class Player {
     // Careful forward or backward tightrope walking along the bar/rope.
     const wobbleScale = losing ? THREE.MathUtils.lerp(1, RAIL_TIGHTROPE.wobbleSpeedScale, this.tightropeWobble) : 1;
     const chargeScale = this.charging ? 0.55 : 1;
-    let targetSpeed = 0;
-    if (along > 0.08) targetSpeed = along * RAIL_TIGHTROPE.walkSpeed * wobbleScale * chargeScale;
-    else if (along < -0.08) targetSpeed = along * RAIL_TIGHTROPE.backSpeed * wobbleScale * chargeScale;
+    const legacy = legacyTightropeReplay();
+    const { deadZone, walkSpeed, backSpeed, acceleration, braking } = RAIL_TIGHTROPE;
+    const effort = legacy ? (Math.abs(along) > 0.08 ? along : 0)
+      : Math.sign(along) * Math.max(0, Math.abs(along) - deadZone) / (1 - deadZone);
+    const requested = effort * (effort < 0 ? backSpeed : walkSpeed) * wobbleScale * chargeScale;
 
     // Slight slope feel: uphill is slightly steadier/slower, downhill a touch brisker.
-    const slopeY = tan.y * this.tightropeDir * Math.sign(targetSpeed || 1);
-    targetSpeed *= THREE.MathUtils.clamp(1 - slopeY * 0.25, 0.72, 1.25);
+    const slopeY = tan.y * this.tightropeDir * Math.sign(requested);
+    const targetSpeed = requested * THREE.MathUtils.clamp(1 - slopeY * 0.25, 0.72, 1.25);
+    const slowing = this.speed * targetSpeed < 0 || Math.abs(targetSpeed) < Math.abs(this.speed);
+    const change = (slowing ? braking : acceleration) * dt;
+    const speed = legacy ? targetSpeed : this.speed + THREE.MathUtils.clamp(targetSpeed - this.speed, -change, change);
 
     const prevT = this.tightropeT;
-    const deltaT = this.tightropeDir * targetSpeed * dt;
+    const deltaT = this.tightropeDir * speed * dt;
     const nextT = prevT + deltaT;
     const sharpCorner =
       Math.abs(deltaT) > 1e-6
@@ -25213,7 +25233,7 @@ export class Player {
         : null;
     const walkedPastEnd =
       !rail.closed &&
-      Math.abs(targetSpeed) > 0.05 &&
+      (!legacy || Math.abs(speed) > 0.05) &&
       ((nextT <= 0 && deltaT < 0) || (nextT >= rail.totalLength && deltaT > 0));
     const topOff = this.tightropeRadius(rail, level);
     if (sharpCorner || walkedPastEnd) {
@@ -25224,11 +25244,11 @@ export class Player {
         ? sharpCorner.t
         : THREE.MathUtils.clamp(nextT, 0, rail.totalLength);
       const endPt = rail.pointAt(this.tightropeT);
-      const stepDir = Math.sign(targetSpeed) || 1;
+      const stepDir = Math.sign(speed) || 1;
       const exitDirX = railFx * stepDir;
       const exitDirZ = railFz * stepDir;
-      const stepDist = Math.max(Math.abs(targetSpeed) * dt, 0.08);
-      const walkOutSpeed = Math.max(Math.abs(targetSpeed), 2.2);
+      const stepDist = Math.max(Math.abs(deltaT), 0.08);
+      const walkOutSpeed = legacy ? Math.max(Math.abs(speed), 2.2) : Math.abs(speed);
       let exitVx = exitDirX * walkOutSpeed + (isMovingRail ? this.tightropeRailVel.x : 0);
       let exitVz = exitDirZ * walkOutSpeed + (isMovingRail ? this.tightropeRailVel.z : 0);
       const exitMag = Math.hypot(exitVx, exitVz);
@@ -25293,7 +25313,7 @@ export class Player {
         this.groundHit = this.queryGround(level);
         this.grounded = this.groundHit !== null;
         this.state = this.grounded ? 'ride' : 'air';
-        this.walkVelocity.set(railFx * targetSpeed, 0, railFz * targetSpeed);
+        this.walkVelocity.set(railFx * speed, 0, railFz * speed);
         this.speed = this.walkVelocity.dot(this.axisF);
         sfx.play(this.supportSound()+'.walk1', 0.45, 1.05);
         return;
@@ -25304,21 +25324,29 @@ export class Player {
     this.axisF.set((nextTan.x / nextLenXZ) * this.tightropeDir, 0, (nextTan.z / nextLenXZ) * this.tightropeDir);
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     this.pos.set(pt.x, pt.y + topOff, pt.z);
-    this.speed = targetSpeed;
+    this.speed = speed;
     this.vVel = 0;
     this.grounded = true;
     this.freeSkate = false;
-    this.walkVelocity.copy(this.axisF).multiplyScalar(targetSpeed);
-    this.tightropeMove = THREE.MathUtils.clamp(targetSpeed / RAIL_TIGHTROPE.walkSpeed, -1, 1);
+    this.walkVelocity.copy(this.axisF).multiplyScalar(speed);
+    const pace = THREE.MathUtils.clamp(speed / walkSpeed, -1, 1);
+    this.tightropeMove += (pace - this.tightropeMove) * Math.min(1, 16 * dt);
 
-    if (Math.abs(targetSpeed) > 0.15) {
-      this.tightropeStepPhase += targetSpeed * dt * 4.2;
-      const stepSign = Math.sin(this.tightropeStepPhase) >= 0 ? 1 : -1;
-      if (stepSign !== this.tightropeStepSign) {
-        this.tightropeStepSign = stepSign;
-        sfx.play('footstep2', .34, targetSpeed < 0 ? 1.08 : 1.24);
-        sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75);
-      }
+    // Advance by signed distance on the rail, excluding any motion of the rail
+    // itself. When stopped, finish setting the lifted foot down in place.
+    if (speed !== 0) {
+      const stepLength = tightropeStepLength(this.tightropeMove) * this.bodyGroup.scale.z;
+      this.tightropeStepPhase += Math.PI * speed * dt / stepLength;
+    } else {
+      const rest = Math.round(this.tightropeStepPhase / Math.PI) * Math.PI;
+      this.tightropeStepPhase += THREE.MathUtils.clamp(rest - this.tightropeStepPhase, -14 * dt, 14 * dt);
+    }
+    // Latch the opposite plant, so a reversal near contact can't double-tap.
+    const contact = Math.cos(this.tightropeStepPhase);
+    if (contact * this.tightropeStepSign < -0.96) {
+      this.tightropeStepSign *= -1;
+      sfx.play('footstep2', .34, speed < 0 ? 1.08 : 1.24);
+      sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75);
     }
   }
 
@@ -25388,15 +25416,21 @@ export class Player {
     isMovingRail = false,
   ): void {
     const side = this.tightropeSlipSide < 0 ? -1 : 1;
+    const railSide = side * this.tightropeDir;
     const pt = rail.pointAt(this.tightropeT);
     const tan = rail.tangentAt(this.tightropeT);
     const orientedTan = this.tightropeOrientedTan.set(railFx, tan.y * this.tightropeDir, railFz);
     const perpX = -railFz * side;
     const perpZ = railFx * side;
     const isRope = level.isRopeRail(rail);
+    const floorBelow = this.queryGround(level, pt.x - this.pos.x, pt.z - this.pos.z, pt.y + 0.04);
+    const clearance = floorBelow ? pt.y - floorBelow.y : Infinity;
+    // Keep the seeded draw even on a low rail. Folding here would put the
+    // legs through the floor, so tip straight out of the live wobble instead.
     const slipRoll = this.simRand();
+    const lowRail = !legacyTightropeReplay() && clearance < RAIL_TIGHTROPE.foldClearance;
     const outcome: 'side' | 'nutshot' | 'tummy' =
-      slipRoll < 0.45 ? 'side' : slipRoll < 0.73 ? 'nutshot' : 'tummy';
+      lowRail || slipRoll < 0.45 ? 'side' : slipRoll < 0.73 ? 'nutshot' : 'tummy';
 
     // Keep horizontal travel tight so losing balance drops BoneMan steeply beside
     // or across the rope/rail instead of flinging him sideways across the level.
@@ -25418,8 +25452,6 @@ export class Player {
     const carryX = railFx * alongCarry + railVx + perpX * latSpeed;
     const carryZ = railFz * alongCarry + railVz + perpZ * latSpeed;
     const mag = Math.hypot(carryX, carryZ) || latSpeed;
-    const floorBelow = this.queryGround(level, pt.x - this.pos.x, pt.z - this.pos.z, pt.y + 0.04);
-    const clearance = floorBelow ? pt.y - floorBelow.y : 2.5;
 
     this.tightropeRail = null;
     this.tightropeJumpRail = null;
@@ -25573,6 +25605,9 @@ export class Player {
     if ((this.state as MoveState) === 'dead') return;
     this.railBailRef = rail;
     this.railBailKind = 'slip';
+    // bail() clears the walk. Preserve the fall side in the rail's own frame
+    // for a centred recovery, including when facing against its tangent.
+    if (lowRail) this.tightropeSlipSide = railSide;
     this.railSlipOutcome = outcome;
     this.regrindCd = Math.max(this.regrindCd, 0.5);
     if (this.articulated?.active) {
@@ -25775,7 +25810,8 @@ export class Player {
     }
     if (this.articulated?.active) {
       this.articulated.rail = rail;
-      this.articulated.body.applyRailImpact('nutshot', entryVy, orientedTan, tipSide);
+      const lowRail = !legacyTightropeReplay() && clearance < RAIL_TIGHTROPE.foldClearance;
+      this.articulated.body.applyRailImpact(lowRail ? 'lowStraddle' : 'nutshot', entryVy, orientedTan, tipSide);
       this.vVel = Math.min(0, this.articulated.body.velocity.y);
       this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y);
     } else {
@@ -26929,23 +26965,20 @@ export class Player {
     ] as const) {
       const target = sample.legs[idx];
       const down = Math.max(legLen * 0.44, baseDown - target.lift);
+      const hipX = blend(base.x, base.x * 0.84);
+      const dx = target.aside - (hipX + sample.hipAside);
+      const hipRoll = THREE.MathUtils.clamp(Math.atan2(dx, down), -0.47, 0.47);
+      // Roll the entire bent leg about the hip. Rolling just the thigh
+      // shortens the supporting leg and slides the sole as the hips sway.
       const pose = solveSagittalLegTarget(
-        down,
+        down / Math.cos(hipRoll),
         target.ahead,
         target.toePitch,
         Math.abs(knee.position.y),
         Math.abs(ankle.position.y),
       );
-      const hipX = blend(base.x, base.x * 0.84);
-      const reachLen = Math.max(0.25, Math.hypot(down, target.ahead));
-      const dx = target.aside - (hipX + sample.hipAside);
-      const hipRoll = Math.asin(THREE.MathUtils.clamp(dx / reachLen, -0.45, 0.45));
       leg.position.set(hipX, blend(leg.position.y, hipY), blend(leg.position.z, 0));
-      leg.rotation.set(
-        blend(leg.rotation.x, pose.hipPitch),
-        leg.rotation.y * (1 - w),
-        blend(leg.rotation.z, hipRoll),
-      );
+      leg.quaternion.slerp(_soleTo.setFromEuler(_plantAngles.set(pose.hipPitch, 0, hipRoll)), w);
       knee.rotation.set(
         blend(knee.rotation.x, pose.kneeFlex),
         knee.rotation.y * (1 - w),
