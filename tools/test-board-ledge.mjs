@@ -318,6 +318,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     const turns = new Map(), positions = new Map(), deltas = new Map();
     let bootTurn = 0, wristTurn = 0, legChange = 0, boardChange = 0;
     const strides = [];
+    let wheelsAt, frontAt, rearAt;
     const hips = [];
     for (let i = 0; i < 500; i++) {
       if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
@@ -373,13 +374,36 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       }
       lastDeck.copy(centre); lastRotation.copy(rotation);
       const M = p.boardG.matrixWorld, inverse = new THREE.Matrix4().copy(M).invert();
+      let wheelHeight = Infinity;
       for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck && !(late && frames <= 2)) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q;
+        if (part.endsWith('wheel')) wheelHeight = Math.min(wheelHeight, q.y - top);
         // (taken up from where the ride had it, its middle only goes up on its way to his hand)
         if (part === 'middle' && b && frames <= 6) { if (frames > 1) worst.dipped = Math.max(worst.dipped, deckWas - q.y); deckWas = q.y; } }
       const lengths = LENGTHS.map(control => p.playerAnimationBridge.deformationValue(control));
       if (b) longest = Math.max(longest, lengths[0]);
       else if (p.boardLedgeAfterT >= 0) reboundLength = Math.max(reboundLength, lengths[0]);
       const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - DECK_TOP), Math.max(0, Math.abs(q.x) - DECK_WIDE), Math.max(0, Math.abs(q.z) - DECK_HALF)); };
+      // Check the rendered contacts, independently of the animation clock.
+      // Both shoes should still be well above the board when a truck lands.
+      if (b && b.t > b.seconds - .18 && wheelsAt === undefined) {
+        for (const side of ['left', 'right']) for (const part of ['heel', 'foot', 'toe']) {
+          const q = points[`socket-${part}-${side}`].clone().applyMatrix4(inverse);
+          const gap = box(q, -DECK_WIDE, DECK_WIDE, DECK_TOP - DECK_THICK, DECK_TOP, -DECK_HALF, DECK_HALF);
+          assert.ok(gap > .02, `${label}: deck swept into the ${side} ${part} during the throw`);
+          if (part === 'foot' && wheelHeight < .006) {
+            assert.ok(q.y - DECK_TOP > .15, `${label}: ${side} boot came down with the wheels`);
+          }
+        }
+        if (wheelHeight < .006) {
+          wheelsAt = i;
+          assert.ok(points.hips.z - board.z > .05, `${label}: missing forward throw`);
+          assert.ok(points['socket-grip-right'].distanceTo(board) > .6, `${label}: hand followed the board to the ground`);
+        }
+      }
+      if (wheelsAt !== undefined) {
+        if (offDeck(ridingSwitch ? 'right' : 'left') < .02) frontAt ??= i;
+        if (offDeck(ridingSwitch ? 'left' : 'right') < .02) rearAt ??= i;
+      }
       // His hands: the left on the top while it bears on it, the right on the deck while it carries it.
       if (b) {
         // Rolling in he is on the deck yet, at his legs' own lengths or near them; and the foot he steps off onto stays where it comes down.
@@ -422,6 +446,8 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     }
     assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
     assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
+    assert.ok(frontAt - wheelsAt >= 3 && frontAt - wheelsAt <= 6 && rearAt > frontAt && rearAt - frontAt <= 3,
+      `${label}: expected wheels, front shoe, rear shoe in sequence, got ${wheelsAt}, ${frontAt}, ${rearAt}`);
     assert.ok(bootTurn < 30 && wristTurn < 65, `${label}: boot turned ${bootTurn.toFixed(1)}°, wrist ${wristTurn.toFixed(1)}° in a frame`);
     assert.ok(legChange < .24, `${label}: leg motion changed by ${legChange.toFixed(3)} m in one frame`);
     assert.ok(boardChange < .17, `${label}: board motion changed by ${boardChange.toFixed(3)} m in one frame`);

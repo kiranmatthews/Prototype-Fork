@@ -18041,3 +18041,13 @@ The first pass was playable locally about 11 minutes after the brief. On the Bon
 A balance slip with less than 95 cm under the rail follows the wobble sideways. A jump back onto the same bar still lands astride it. The rider clears the walking collision radius during the push to stand. Backing up keeps the rider and chase camera facing along the rail. The balance window and top speeds are unchanged. Older recordings retain their original rail movement rules.
 
 The rail checks cover sole contact, reversal, both slip directions, low re-landings, slow exits, moving rails and Sky Bridge ropes. Native 1280 × 800 Chromium checked Bone Yard's crossbar, checkpoints, pit respawn and finish gate. Shopify Beach held the camera heading through a full reversal and passed both walk-offs and the jump into a grind. Both browser consoles were clean. The production build and release-size check passed.
+
+## 2026-12-13 — Throw-down remounts after board climbs
+
+The first version was playable locally about six minutes after the brief.
+
+Matched the low vault and high catch to the standing mount. The wrist sends the deck ahead of the hips, the fingers open and the skater watches the board drop as he pulls his knees up. The front wheels tap down first with the board sound. In both reference runs the lead boot caught the grip four frames later and the rear boot followed after another two. The knees continue to bend as control returns.
+
+The remount changes the pose and sound only. Across 18 combinations of height, speed, stance and entry the release frame and controller positions through the first eight steps of roll-away matched the previous pass exactly. The regression test measures clearance while the board turns, the gap under both soles at wheel contact and the order of the foot plants.
+
+The 41 traversal cases, 11 full-rig climbs, animation suite, character elasticity, production build and release size check passed. The production build was ready about 20 minutes after the brief. Chromium at native 1280 × 720 confirmed both remounts in regular and switch stance, each with one new wheel contact cue and no console errors.
