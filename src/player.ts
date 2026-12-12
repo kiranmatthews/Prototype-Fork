@@ -25,7 +25,7 @@ import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay } f
 import { legacyFootMovementReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
-import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
+import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
 import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
@@ -149,6 +149,7 @@ import {
   SpinEffectsPresentation,
   type SpinPresentationDiagnostics,
 } from './spin-effects/presentation';
+import { GROUND_SPINS, sampleGroundSpin, type GroundSpinMotion } from './skateGroundSpin';
 import { groundedSkateSpinEligible } from './spin-effects/routing';
 import { SpecialSystem, type SpecialTrick } from './specialTricks';
 import {
@@ -1589,6 +1590,8 @@ export class Player {
   private characterTailVisibleValue = DEFAULT_CHARACTER_TAIL_VISIBLE;
 
   private spinTimer = 0;
+  private groundSpinIndex = -1;
+  private groundSpinMotion: GroundSpinMotion | null = null;
   private spinCrouched = false;
   private readonly crouchSpinStackRemainder = new Set<Crate>();
   private debrisSpinToken: object = {};
@@ -3647,6 +3650,7 @@ export class Player {
     // These foot-driven clips own their arm/leg deformation; an early
     // input must not route through the on-foot spin overlay.
     if(this.state==='air'&&this.airFromSkate&&this.flipT>0&&(this.flipKind==='imposs'||this.flipKind==='varial'||this.flipKind==='varial-heel'||this.flipKind==='hardflip'||this.flipKind==='inward-heel'))return 'player.skate';
+    if (this.groundSpinMotion) return 'player.skate';
     // Keep the low source pose running beneath the smear. Switching to the
     // standing spin clip made its outgoing pose flash through at spin end.
     if ((this.spinTimer > 0 && !this.crawling) || this.flipT > 0) return 'player.spin';
@@ -5842,6 +5846,8 @@ export class Player {
     this.state = 'ride';
     this.grounded = true;
     this.spinTimer = 0;
+    this.groundSpinMotion = null;
+    this.groundSpinIndex = -1;
     this.spinCrouched = false;
     this.crouchSpinStackRemainder.clear();
     this.spinCd = 0;
@@ -17050,6 +17056,15 @@ export class Player {
     this.flipT=0;this.specialFlip=null;this.flipDuration=CONST.flipTime;
   }
 
+  private canPoseGroundSpin(): boolean {
+    return groundedSkateSpinEligible({
+      active: this.spinning, movementState: this.state, grounded: this.grounded,
+      freeSkate: this.freeSkate, boardVisible: this.boardG?.visible ?? false,
+    }) && this.skateMountT < 0 && !this.isBailing && !this.manualing && !this.wallriding &&
+      !this.kiteTowing && this.lipStallT <= 0 && this.revertPoseT <= 0 &&
+      !this.boardLedgeOwnsRide && !this.railVaultOwnsRide && !this.dropInOwnsRide;
+  }
+
   private updateSpin(dt: number, input: Input): void {
     if (!this.spinning && !this.crawling) this.crouchSpinStackRemainder.clear();
     // A KNOCKED-DOWN BODY CANNOT ATTACK. Square is one of the buttons the
@@ -17109,6 +17124,13 @@ export class Player {
         if (this.grounded) this.spinStanceBounds.min.y = Math.max(0, this.spinStanceBounds.min.y);
       }
       this.spinTimer = TUNING.spinDuration;
+      // Advance only on an accepted, mounted spin. A landing partway through
+      // a different attack must never drop a hand onto the pavement.
+      this.groundSpinMotion = null;
+      if (this.canPoseGroundSpin()) {
+        this.groundSpinIndex = (this.groundSpinIndex + 1) % GROUND_SPINS.length;
+        this.groundSpinMotion = sampleGroundSpin(this.groundSpinIndex, 0, this.stance);
+      }
       this.debrisSpinToken = {};
       sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5);
       if (this.isOnFootAirSpinEligible()) {
@@ -17225,7 +17247,11 @@ export class Player {
       } else {
         this.spinTimer -= dt;
         const progress = 1 - Math.max(this.spinTimer, 0) / TUNING.spinDuration;
-        this.spinAngle = progress * Math.PI * 2;
+        if (this.groundSpinMotion) {
+          this.groundSpinMotion = this.canPoseGroundSpin()
+            ? sampleGroundSpin(this.groundSpinIndex, progress, this.stance) : null;
+        }
+        this.spinAngle = this.groundSpinMotion?.angle ?? progress * Math.PI * 2;
       }
       if (this.spinTimer <= 0) {
         this.endAirSpinGlide(true);
@@ -29274,6 +29300,7 @@ export class Player {
   }
 
   private syncVisual(input: Input, dt: number): void {
+    if (this.groundSpinMotion && !this.canPoseGroundSpin()) this.groundSpinMotion = null;
     this.articulated?.restore();
     this.clearCharacterAppearance();
     this.bailPoseCarry.restore();
@@ -30240,13 +30267,13 @@ export class Player {
     }
     // A readable hand pose is part of the procedural motion layer. Authored
     // finger tracks run afterward and therefore remain the final authority.
-    const gloveOpen = THREE.MathUtils.clamp(Math.max(crawlMove, crouchW * 0.35), 0, 1);
+    const gloveOpen = THREE.MathUtils.clamp(Math.max(crawlMove, crouchW * 0.35, this.groundSpinMotion?.arms ?? 0), 0, 1);
     const gloveGrip = THREE.MathUtils.clamp(
       Math.max(this.grabPose, ledgeW, ropeHangW, this.grindArmPose, this.kiteTowing || this.kiteVisual?.flyingAway && !this.kiteReleased ? 1 : 0),
       0,
       1,
     );
-    const gloveFist = this.spinning ? 1 : 0;
+    const gloveFist = this.spinning && !this.groundSpinMotion ? 1 : 0;
     let glovePose = blendCartoonGlovePose(
       CARTOON_GLOVE_POSES.relaxed,
       CARTOON_GLOVE_POSES.open,
@@ -31386,6 +31413,7 @@ export class Player {
         (this.boardLedgeAfterT>=0?THREE.MathUtils.smoothstep(this.boardLedgeAfterT,0,BOARD_LEDGE_AFTER.give):1)));
     if(this.kiteTowing&&this.kiteGrab.hang>0)this.playerAnimationBridge.modulateDeformations(
       kiteGrabElasticity(this.kiteGrab.hang,this.kiteGrab.pose,this.stance,this.kiteGrab.returnAge));
+    if (this.groundSpinMotion) this.playerAnimationBridge.modulateDeformations(skateGroundSpinElasticity(this.groundSpinMotion));
     if(revertMotion)this.playerAnimationBridge.modulateDeformations(skateRevertElasticity(revertMotion,this.revertPoseSign));
     const nineHundred=this.specialGrab?.id==='the-900'||this.nineHundredPose&&this.grabPose>.001;
     if(nineHundred && this.grabPose>0)
@@ -31469,6 +31497,7 @@ export class Player {
           (0),
         deckYaw: this.deckYawOffset, speed: this.speed, charge: this.chargePose, balance: this.balance,
         verticalVelocity: this.vVel, launchVelocity: this.launchVy,
+        groundSpin: this.groundSpinMotion, handMeasure: this.handMeasure, groundNormal: this.groundHit?.normal,
         iceBrace: iceSkate?.knee,
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
         mount: mountPose.tuck + .75 * mountPose.settle,

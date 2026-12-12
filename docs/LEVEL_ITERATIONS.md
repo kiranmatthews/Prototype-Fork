@@ -18013,3 +18013,13 @@ Kept the choreography and the 51-frame vault and 65-frame catch in the two refer
 On the one-metre vault the largest boot turn in a frame fell from 111° to 20°. On the 2.4 m catch it fell from 80° to 22°. The first two strides on the vault now cover 16.5 and 16.6 cm, previously 6.6 and 16.6 cm. Added regression checks for turns, sudden changes in leg and deck motion, and release speed, including slow entries and fast switch approaches.
 
 All 41 traversal cases and 11 full-rig climbs passed, along with the animation suite, character elasticity, the production build and the release size check. Reviewed 18 combinations of ledge height, stance and approach. The production build was ready about 24 minutes after the brief. In Chromium all four regular and switch takes landed back on the board without console errors. Their start, landing and sound cues matched the previous release frame for frame.
+
+## 2026-12-12 — Surf-style spins on a rolling board
+
+The four spins were playable locally about nine minutes after the brief. The final hand and wrist pass took another six minutes.
+
+Successive grounded Spin presses cycle through a tall windmill over the rear truck, a trailing-hand sweep, an upright high hook and a leading-hand sweep. The low turns open the knees, shift the hips away from the reach and roll the glove onto the fingertips. The free arm follows the turn back into the ride. Both stances use the same attack clock, cooldown and travel as before.
+
+The focused test follows 576 fixed steps across both stances and the native and library poses. The deck eases into and out of one full turn in 0.30 seconds, with less than two degrees on each boundary step. Both low moves hold the surface for five steps. Browser review also checked the rendered gloves on a 1-in-5 ramp, where the fingertip clearance stayed within 4 mm of the slope during contact.
+
+The native 1280 × 720 Warehouse run played the four moves with no console errors. Both sweeps stayed within 4 mm of the floor during contact. Air turns, grabs, flips, rail catches, spin effects, character elasticity, the production build and the release size check passed.

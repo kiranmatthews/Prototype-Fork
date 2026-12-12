@@ -2,6 +2,7 @@ import { skateGrabTweak } from '../skateGrabMotion';
 import type { GrabTrickKind } from '../skateTricks';
 import { createProceduralDriver } from './document';
 import type { AnimationClip, AnimationTrack, RigDefinition } from './types';
+import type { GroundSpinMotion } from '../skateGroundSpin';
 import { sampleSkateRevert } from '../skateBodyMotion';
 import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
@@ -15,6 +16,7 @@ type Amplitudes = readonly [number,number,number,number,number];
 const PROFILES:Record<string,Amplitudes> = {
   idle:[.022,.012,.022,.008,.010], walk:[.040,.020,.035,.035,.048], run:[.070,.025,.050,.055,.080],
   'ice-skate':[.040,.020,.045,0,0], // independent upper-body rebound; feet retain deck contact
+  'skate-spin':[.085,.13,.16,0,0],
   'vert-pump':[.055,.025,.045,0,0],
   'storm-avatar':[.075,.12,.14,0,0], // expressive cartoon rib-cage squash/stretch and raised-arm reach; planted feet stay fixed
   'spine-transfer':[.065,.035,.055,0,0], // planted deck contacts keep both leg lengths
@@ -264,6 +266,20 @@ export function skateImpossibleElasticity(motion:ReturnType<typeof sampleImpossi
     const leading=id.includes(`.${stance>0?'right':'left'}.`);
     const target=part===0?.88:part===1?1.45:part===2?1.55:leading?(part===3?.60:.56):(part===3?1.02:1.04);
     const base=ollie[id]??1;values[id]=base+(target-base)*motion.wrap;
+  }
+  return values;
+}
+
+/** Let the reaching arm stretch independently while both legs stay planted. */
+export function skateGroundSpinElasticity(m: GroundSpinMotion): Record<string, number> {
+  const profile = PROFILES['skate-spin'], values: Record<string, number> = {};
+  for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
+    if (!profile[part]) continue;
+    const reach = m.dragHand && target.includes(m.dragHand) ? 1 : .55;
+    const amount = part === 0
+      ? -.65 * m.load + (m.dragHand ? -.65 : .68) * m.shape + .44 * m.rebound
+      : reach * m.arms - .24 * m.load - .22 * m.rebound;
+    values[target] = 1 + profile[part] * amount;
   }
   return values;
 }

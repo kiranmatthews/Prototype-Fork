@@ -71,9 +71,8 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
     results.push({name,frames:current.checked});
     console.log(JSON.stringify({name,frames:current.checked,maxOriginalDelta:current.maxOriginalDelta,failure:failures.get(name)}));current=null;
   };
-  // A grab or a deck flip out of the library's air is come to by degrees: a grab over its own reach
-  // (0.15 s), a flip over a quarter of a second (test-skate-spin-continuity follows both). From then
-  // on its pose is the controller's alone, as every other action's is from its first frame.
+  // Ground spins blend from riding for at most .075 s. Air grabs and flips
+  // have their own handovers. Each must then match the native pose exactly.
   const settled=(owns,seconds)=>{
     let since=-1;
     return player=>{
@@ -86,9 +85,9 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
     assert.equal(motion.diagnostics.nativeOwner,null,'completed action still suppresses the new suite');
     assert.ok(motion.sourceName,'completed action did not resume the source motion');
   };
-  run('grounded spin',()=>{},p=>p.spinning,f=>({spinPressed:f===0,spinHeld:f<2}));
+  run('grounded spin',()=>{},settled(p=>p.spinning,.075),f=>({spinPressed:f===0,spinHeld:f<2}));
   rejoined();
-  run('repeat grounded spin',()=>{},p=>p.spinning,f=>({moveY:1,spinPressed:f===0||f===55,spinHeld:f===0||f===55}),100);
+  run('repeat grounded spin',()=>{},settled(p=>p.spinning,.075),f=>({moveY:1,spinPressed:f===0||f===55,spinHeld:f===0||f===55}),100);
   rejoined();
   // A bare stick spin is not a native action: the library keeps its own air
   // pose and turns it (test-skate-spin-continuity), where it used to be cut

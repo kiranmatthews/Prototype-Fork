@@ -891,12 +891,13 @@ export class PlayableSkateMotion {
     const previousOwner=this.nativeOwner;
     this.nativeOwner=this.nativePoseOwner;
     const leavingLibrary=previousOwner===null&&this.phase!=='foot'&&this.lastPose!==null;
-    // A trick is eased into only out of a board air, by a rig whose root can be written the controller's
-    // way round (a spin on the ground, or on foot, is a cut as it was). Begun, it is seen through
-    // whichever of them owns him: a flip is the spin's for its first 0.3 s and its own after.
-    const trick=this.nativeOwner===null?undefined:TRICK_HANDOVER[this.nativeOwner];
+    // Carry the outgoing ride around with the deck. Arrive before the
+    // glove touches down, even at shorter attack durations.
+    const groundSpin = this.nativeOwner === SPIN_OWNER && p.groundSpinMotion;
+    const trick = groundSpin ? { seconds: Math.min(.075, TUNING.spinDuration * .25), arrived: smooth }
+      : this.nativeOwner === null ? undefined : TRICK_HANDOVER[this.nativeOwner];
     const handoverSeconds=this.nativeOwner===null?undefined:HANDOVER_SECONDS[this.nativeOwner]
-      ??(this.trickHandover||leavingLibrary&&mounted&&!p.grounded&&this.carried.length?trick?.seconds:undefined);
+      ??(this.trickHandover||leavingLibrary&&mounted&&(!p.grounded||groundSpin)&&this.carried.length?trick?.seconds:undefined);
     if(handoverSeconds===undefined)this.handover=this.trickHandover=null;
     else if(leavingLibrary){
       this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
