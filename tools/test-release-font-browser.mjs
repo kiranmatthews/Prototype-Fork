@@ -24,36 +24,43 @@ try{
  await page.locator('#shimmer').uncheck();await page.waitForTimeout(250);
  const metrics=await page.evaluate(()=>window.rooTypeLab.metrics());report.version=metrics.version;
  const original=await readFile(new URL(`../public/fonts/roo-image-font-v${metrics.version}.zip`,import.meta.url));
- const expected=unzipSync(original),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const fingerprint=bytes=>({bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+ const expected=Object.fromEntries(Object.entries(unzipSync(original)).map(([name,bytes])=>[name,fingerprint(bytes)]));
  const individualMetadata=await readFile(new URL('../public/fonts/roo-locales/individual.json',import.meta.url));
- expected['roo-locales/individual.json']=individualMetadata;
+ expected['roo-locales/individual.json']=fingerprint(individualMetadata);
  const painted=JSON.parse(individualMetadata);
  const nativeFiles=[...Object.values(painted.glyphs).map(entry=>entry[0]),...Object.values(painted.loadingWords??{}).map(word=>word.file)];
  for(const file of nativeFiles)
-  expected['roo-locales/'+file]=await readFile(new URL('../art/roo-locale-font/runtime/'+file,import.meta.url));
+  expected['roo-locales/'+file]=fingerprint(await readFile(new URL('../art/roo-locale-font/runtime/'+file,import.meta.url)));
 
  await page.evaluate(()=>{window.__fontCanvasBefore=document.querySelector('canvas').toDataURL();});
  const label=await page.locator('#atlas').textContent();
- const sourceBytes=Object.values(expected).reduce((total,bytes)=>total+bytes.length,0);
+ const sourceBytes=Object.values(expected).reduce((total,entry)=>total+entry.bytes,0);
  // Allow the published archive to transfer at one MiB per second, plus startup time.
  const downloadTimeout=60000+Math.ceil(sourceBytes/(1024*1024))*1000;
  const download=async name=>{
   const started=Date.now(), initialRequests=requests.length;
+  const target=path.join(out,name);
   let download;
   try {
    [download]=await Promise.all([page.waitForEvent('download',{timeout:downloadTimeout}),page.locator('#atlas').click()]);
+   assert.equal(download.suggestedFilename(),`roo-image-font-v${metrics.version}.zip`);
+   await download.saveAs(target);
   } catch(error) {
    report.downloadFailure={name,elapsedMs:Date.now()-started,requests:requests.length-initialRequests,
+    reason:await download?.failure(),
     studioStatus:await page.locator('#report').innerText()};
    throw error;
   }
-  assert.equal(download.suggestedFilename(),`roo-image-font-v${metrics.version}.zip`);
-  const target=path.join(out,name);await download.saveAs(target);
   const raw=await readFile(target),actual=unzipSync(raw);
   assert.deepEqual(Object.keys(actual).sort(),Object.keys(expected).sort());
-  for(const key of Object.keys(expected))assert.equal(hash(actual[key]),hash(expected[key]),key+' must preserve its original bytes');
+  const entries=Object.entries(actual).map(([name,data])=>{
+   const entry=fingerprint(data);
+   assert.deepEqual(entry,expected[name],name+' must preserve its original bytes');
+   return{name,...entry};
+  });
   assert.equal(await page.locator('#atlas').isEnabled(),true);assert.equal(await page.locator('#atlas').textContent(),label);
-  return{bytes:raw.length,entries:Object.entries(actual).map(([name,bytes])=>({name,bytes:bytes.length,sha256:hash(bytes)}))};
+  return{bytes:raw.length,entries};
  };
  report.firstDownload=await download('font-first.zip');
  // A failed request must leave the studio usable and its action retryable.

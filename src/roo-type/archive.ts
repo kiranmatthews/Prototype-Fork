@@ -10,12 +10,7 @@ export async function buildRooFontArchive(fonts: URL, version: number, fetcher: 
   if (manifest.v !== 1 || manifest.version !== version || !Array.isArray(manifest.entries) ||
       !manifest.entries.length || manifest.entries.length > 4096) throw Error('Invalid font archive manifest');
   const { Zip, ZipPassThrough } = await import('three/examples/jsm/libs/fflate.module.js');
-  const parts: Blob[] = [], names = new Set<string>();
-  const writer = new Zip((error, chunk) => {
-    if (error) throw error;
-    const data = chunk.buffer instanceof ArrayBuffer ? new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.byteLength) : new Uint8Array(chunk);
-    parts.push(new Blob([data]));
-  });
+  const names = new Set<string>();
   let sources: ReturnType<typeof fontArtSources> | undefined;
   async function readEntry(entry: ArchiveEntry): Promise<Uint8Array<ArrayBuffer>> {
     if (!/^(?:roo-locales\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(entry.name) || names.has(entry.name) ||
@@ -49,17 +44,36 @@ export async function buildRooFontArchive(fonts: URL, version: number, fetcher: 
     }
     return bytes;
   }
-  // Preserve archive order while fetching a few independent character textures together.
+  // Stream one archive into the browser's backing store. Thousands of separate
+  // Blob objects can make a full-size font unreadable at download time.
   const concurrentDownloads = 4;
-  for (let start = 0; start < manifest.entries.length; start += concurrentDownloads) {
-    const entries = manifest.entries.slice(start, start + concurrentDownloads);
-    const contents = await Promise.all(entries.map(readEntry));
-    for (const [index, entry] of entries.entries()) {
-      const member = new ZipPassThrough(entry.name);
-      writer.add(member);
-      member.push(contents[index], true);
-    }
-  }
-  writer.end();
-  return new Blob(parts, {type: 'application/zip'});
+  let nextEntry = 0;
+  let writer: InstanceType<typeof Zip>;
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start(controller) {
+      writer = new Zip((error, chunk) => {
+        if (error) throw error;
+        const bytes = chunk.buffer instanceof ArrayBuffer
+          ? new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+          : new Uint8Array(chunk);
+        controller.enqueue(bytes);
+      });
+    },
+    async pull(controller) {
+      const entries = manifest.entries.slice(nextEntry, nextEntry + concurrentDownloads);
+      if (entries.length === 0) {
+        writer.end();
+        controller.close();
+        return;
+      }
+      const contents = await Promise.all(entries.map(readEntry));
+      for (const [index, entry] of entries.entries()) {
+        const member = new ZipPassThrough(entry.name);
+        writer.add(member);
+        member.push(contents[index], true);
+      }
+      nextEntry += entries.length;
+    },
+  });
+  return new Response(stream, {headers: {'Content-Type': 'application/zip'}}).blob();
 }
