@@ -42,7 +42,7 @@ const data = { v: 1, name: 'Board ledges', spawn: [0, .1, 12], killY: -30, compo
 const levelEntry = { id: '__board_ledge', name: data.name, data };
 
 await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }) => {
-  const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+  const { setLegacyBoardRulesReplay, setLegacyBoardClimbReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   p.competitionMode = false; p.endlessDeaths = true;
   const dt = CONST.fixedStep;
   const place = (x, z, hx, hz, skate, speed) => {
@@ -101,8 +101,8 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
     place(laneX('waist'), FACE_Z + 7, 0, -1, true, speed);
     const r = run(Math.ceil(9 / speed * 60), {}, 30);
     wentUp(`skating at ${speed} into a 1.0 m ledge`, r, 'clamber', 1.0, 'player.board-clamber', 0.9, Math.min(speed, 16));
-    // It is quick: a hand on the top and over, in about half a second, and never a stop on the way.
-    assert.ok(r.moveFrames >= 22 && r.moveFrames <= 36, `skating at ${speed}: the clamber takes ${r.moveFrames} steps`);
+    // A 1 m vault has a full load, push and flight at every approach speed.
+    assert.ok(r.moveFrames >= 50 && r.moveFrames <= 52, `skating at ${speed}: the clamber takes ${r.moveFrames} steps`);
     assert.ok(r.slowest > 1.5, `skating at ${speed}: he all but stops in it (${r.slowest.toFixed(2)} m/s at its slowest)`);
     checks++;
   }
@@ -181,6 +181,15 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
     place(laneX(name), FACE_Z + from + 0.56, 0, -1, true, speed);
     return run(100, i => ({ jumpHeld: i < hold, jumpPressed: i === 0, jumpReleased: i === hold, ...(typeof extra === 'function' ? extra(i) : extra) }), 30);
   };
+  // Recordings made before the longer moves must still meet their next
+  // input on the same simulation tick.
+  setLegacyBoardClimbReplay(true);
+  try {
+    place(laneX('waist'), FACE_Z + 7, 0, -1, true, 10);
+    assert.equal(run(100, {}, 30).moveFrames, 28);
+    assert.equal(ollie('high', 10, 12, 4).moveFrames, 30);
+    checks += 2;
+  } finally { setLegacyBoardClimbReplay(false); }
   // An ollie that comes up short of a top: clambered from the air.
   r = ollie('head', 10, 8, 4);
   wentUp('an ollie short of a 1.6 m top', r, 'clamber', 1.6, 'player.board-clamber', 0.9, 10);
@@ -195,7 +204,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
     r = ollie(name, speed, hold, from);
     // (it costs him a little of his pace: he is let go at 85% of what he met it with)
     wentUp(`an ollie at ${speed} to a ${laneTop(name)} m lip`, r, 'grab', laneTop(name), 'player.board-ledge-grab', 0.75, speed);
-    assert.ok(r.moveFrames >= 26 && r.moveFrames <= 46, `an ollie at ${speed} to a ${laneTop(name)} m lip: the grab takes ${r.moveFrames} steps`);
+    assert.ok(r.moveFrames >= 61 && r.moveFrames <= 75, `an ollie at ${speed} to a ${laneTop(name)} m lip: the grab takes ${r.moveFrames} steps`);
     checks++;
   }
   // One that clears the top is an ollie onto it.
@@ -284,7 +293,9 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
   // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
   // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
-  for (const [label, name, speed, ollie, flip, late, ridingSwitch] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
+  for (const [label, name, speed, ollie, flip, late, ridingSwitch] of [['clamber', 'waist', 10, null],
+    ['clamber at shin height', 'shin', 10, null], ['clamber riding switch', 'waist', 10, null, undefined, false, true],
+    ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
     ['ledge grab popped at the wall', 'high', 10, [20, 4], undefined, true],
     ['ledge grab riding switch', 'high', 10, [12, 4], undefined, false, true],
     ['ledge grab popped at the wall riding switch', 'high', 10, [20, 4], undefined, true, true]]) {
@@ -362,15 +373,15 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       const from = Object.fromEntries(Object.entries(points).map(([part, q]) => [part, q.clone().sub(p.pos)]));
       if (before) for (const part of Object.keys(from)) { const d = from[part].distanceTo(before[part]); if (d > worst.jump) { worst.jump = d; worst.jumpAt = `${part}, ${where}`; } }
       before = from;
-      hips.push({ t: b ? b.t : Infinity, off: b ? b.off : 0, y: points.hips.y, over: points.hips.y - p.pos.y, landed: !b && p.grounded });
-      if (!b && p.grounded && p.boardLedgeAfterT < 0 && hips.filter(h => h.landed).length > 30) break;
+      hips.push({ phase: b ? b.t / b.seconds : 1, t: b ? b.t : Infinity, off: b ? b.off : 0, y: points.hips.y, over: points.hips.y - p.pos.y, landed: !b && p.grounded });
+      if (!b && p.grounded && p.boardLedgeAfterT < 0 && hips.filter(h => h.landed).length > 50) break;
     }
     assert.ok(seen && kind === (label.startsWith('ledge grab') ? 'grab' : 'clamber'), `${label}: it was not begun (${kind || 'nothing'})`);
     assert.ok(!p.isBailing && offBoard === 0 && p.freeSkate && p.state === 'ride' && p.grounded && Math.abs(p.pos.y - top) < 0.05, `${label}: he is not riding on its top after it (${p.state}, y ${p.pos.y.toFixed(2)})`);
     assert.ok(worst.body < 0.08, `${label}: he goes through the ledge or the ground (${worst.body.toFixed(3)} m in: ${worst.bodyAt})`);
     assert.ok(worst.deck < 0.08, `${label}: the deck goes through the ledge or the ground (${worst.deck.toFixed(3)} m in: its ${worst.deckAt})`);
     // (from the ground at the wall his hand has the whole of the face to go up to the lip, at no more than a hand's pace: it is on its hold a frame late)
-    assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < (late ? 0.1 : 0.06), `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
+    assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < .02, `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
     assert.ok(worst.holding >= 5 && worst.held < 0.1, `${label}: the deck is not in his right hand (${worst.held.toFixed(3)} m from it at the worst of ${worst.holding} steps)`);
     if (!ollie) assert.ok(worst.plant < 0.06, `${label}: his left foot does not come down beside the deck where he steps off it (${worst.plant.toFixed(3)} m off)`);
     if (!ollie) {
@@ -380,10 +391,10 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     }
     assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
     assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
-    assert.ok(maxTurn < Math.PI * 10, `${label}: deck turns ${THREE.MathUtils.radToDeg(maxTurn * dt).toFixed(1)} degrees in one frame`);
+    assert.ok(maxTurn < Math.PI * (late ? 9 : 7), `${label}: deck turns ${THREE.MathUtils.radToDeg(maxTurn * dt).toFixed(1)} degrees in one frame`);
     assert.ok(maxShift < 22, `${label}: deck scoops at ${maxShift.toFixed(1)} m/s relative to the rider`);
     assert.ok(longest > 1.12 && reboundLength > 1.08, `${label}: missing extension on the drive or rebound (${longest}, ${reboundLength})`);
-    assert.ok(worst.jump < 0.75, `${label}: a part of him is somewhere else from one frame to the next (${worst.jump.toFixed(3)} m: ${worst.jumpAt})`);
+    assert.ok(worst.jump < .55, `${label}: a part of him is somewhere else from one frame to the next (${worst.jump.toFixed(3)} m: ${worst.jumpAt})`);
     if (late) assert.ok(worst.dipped < 0.03, `${label}: the deck is thrown up the face as he takes it up, and comes back down (${worst.dipped.toFixed(3)} m)`);
     // Its weight.
     const during = hips.filter(h => h.t < Infinity), after = hips.filter(h => h.t === Infinity);
@@ -395,6 +406,16 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     const sink = ollie ? NaN : FLOOR + rode - lowest.y, lowAt = lowest.t / during[during.length - 1].t;
     if (!ollie) assert.ok(sink > 0.15 && lowAt > 0.15 && lowAt < 0.4, `${label}: he does not sink onto the foot he steps off onto (${sink.toFixed(2)} m under where he rode, ${lowAt.toFixed(2)} of the way through)`);
     assert.ok(crest > 0.85, `${label}: his pelvis does not go well over the top (${crest.toFixed(2)} m over it)`);
+    const near = phase => during.reduce((a, b) => Math.abs(b.phase - phase) < Math.abs(a.phase - phase) ? b : a);
+    if (kind === 'grab') {
+      assert.ok(near(.17).y - near(.29).y > .16, `${label}: no swing down under the catching hand`);
+      assert.ok(near(.62).y - near(.38).y > .4, `${label}: no drive off the wall`);
+    }
+    const apex = near(kind === 'grab' ? .91 : .835);
+    assert.ok(apex.y - after[0].y > .075 && during.at(-1).y < during.at(-3).y,
+      `${label}: his weight is not coming down as the deck returns`);
+    assert.ok(giveAt >= 4 && giveAt < 12, `${label}: knees took the landing in ${giveAt} ticks`);
+    assert.equal(p.boardLedgeOwnsRide, false, `${label}: recovery never returned to riding`);
     // (popped at the wall he was crouched over a held X as it began: where he rode then is not his riding height)
     assert.ok((late || rode - give > 0.1) && rebound - give > 0.1, `${label}: the landing does not give and come back up (down ${(rode - give).toFixed(2)} m under where he rode, back up ${(rebound - give).toFixed(2)} m)`);
     // No part of his pelvis's way up is a lurch: it never goes further in a frame than a body can.

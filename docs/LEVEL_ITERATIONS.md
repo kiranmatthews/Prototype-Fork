@@ -17993,3 +17993,13 @@ saved preset. Roo lettering and focus filters retain their own controls.
 Chromium checked all eight languages in SVG and Canvas at five viewport
 sizes with an old preset in storage. The layout, prompt, interface cache,
 production build and release size checks passed.
+
+## 2026-12-12 — Weight and timing in mounted climbs
+
+Both new takes were playable locally about nine minutes after the brief. The first production build and size check passed after about 23 minutes.
+
+At 60 Hz the one-metre vault takes 51 steps, up from 28. The 2.4 m catch after a rolling ollie takes 65, up from 31. The low vault loads one foot, drives the opposite knee and rolls the deck under the leading boot. The high catch swings down from the lip, plants each boot, then pulls and presses over the wrist. The upper rail stays in the carrying hand. The hips crest before the wheels return and the legs absorb the landing. Recovery plays for another 0.61 seconds while already skating.
+
+The approach still uses the previous reach window. New replays record the longer clock and old takes keep their release tick. Studio revision 46 refreshes the three shipped versions of each untouched climb and preserves local edits and deletions.
+
+The focused checks cover 41 traversal cases, nine full-rig climbs, board rules, replay timing, the animation catalogue and elasticity. Review used the native 1280 × 720 game rig on stepped platforms in Chromium, including the reverse view in switch stance. No level or control mappings changed.

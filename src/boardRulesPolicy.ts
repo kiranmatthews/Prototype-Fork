@@ -22,3 +22,9 @@ export function legacyParkStartReplay(): boolean { return legacyParkStart; }
 let legacySideSpin = false;
 export function setLegacySideSpinReplay(value: boolean): void { legacySideSpin = value; }
 export function legacySideSpinReplay(): boolean { return legacySideSpin; }
+
+// A board climb owns the simulation clock through release. Old recordings
+// need the shorter traverse to reach the next input on the original tick.
+let legacyBoardClimb = false;
+export function setLegacyBoardClimbReplay(value: boolean): void { legacyBoardClimb = value; }
+export function legacyBoardClimbReplay(): boolean { return legacyBoardClimb; }

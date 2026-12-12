@@ -6,9 +6,7 @@ import { sampleSkateRevert } from '../skateBodyMotion';
 import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
 import { BOX_CLAMBER_ELASTIC_BEATS } from './boxClamber';
-import { BOARD_CLAMBER_ELASTIC_BEATS, BOARD_LEDGE_GRAB_ELASTIC_BEATS } from './boardLedge';
-import { sampleScalarKeys } from './sampling';
-import type { ScalarKeyframe } from './types';
+import { BOARD_CLAMBER_ELASTIC_BEATS, BOARD_LEDGE_GRAB_ELASTIC_BEATS, CLAMBER_REACH, GRAB_REACH } from './boardLedge';
 import type { SpineTransferMotion, VertAirPose } from '../vertSkateMotion';
 
 export const CHARACTER_ELASTICITY_REVISION = 1;
@@ -52,7 +50,7 @@ const PROFILES:Record<string,Amplitudes> = {
   // grab hangs his whole weight off one arm at the catch, so its arms go
   // longer; it is squashed against the face and long again up it. Back on the deck the deck owns both feet, so the
   // landing's give and rebound there keep the legs' lengths.
-  'board-clamber':[.165,.09,.13,.10,.13], 'board-ledge-grab':[.18,.12,.16,.12,.15], 'board-ledge-board':[.145,.09,.14,0,0],
+  'board-clamber':[.165,.21,.26,.10,.13], 'board-ledge-grab':[.18,.18,.23,.12,.15], 'board-ledge-board':[.145,.09,.14,0,0],
   'launch-rise':[.14,.10,.15,.08,.10], 'launch-float':[.045,.05,.075,.045,.065],
   'launch-gather':[.05,.035,.05,.025,.035],
   'launch-board-rise':[.12,.10,.15,0,0], 'launch-board-float':[.04,.05,.075,0,0],
@@ -120,8 +118,8 @@ export function withCharacterElasticity(clip:AnimationClip,rig?:RigDefinition):A
         :name==='vert-climb'?[[0,0],[.09,-.85],[.18,.75],[.26,.2],[.42,-.9],[.58,.55],[.73,-.65],[.87,.7],[1,0]]
         :name==='box-clamber'?BOX_CLAMBER_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
         :name==='rail-vault'?RAIL_VAULT_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
-        :name==='board-clamber'?BOARD_CLAMBER_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
-        :name==='board-ledge-grab'?BOARD_LEDGE_GRAB_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
+        :name==='board-clamber'?(part===1||part===2?CLAMBER_REACH:BOARD_CLAMBER_ELASTIC_BEATS).map(([phase,value])=>[phase,value])
+        :name==='board-ledge-grab'?(part===1||part===2?GRAB_REACH:BOARD_LEDGE_GRAB_ELASTIC_BEATS).map(([phase,value])=>[phase,value])
         :name==='vert-leap'?[[0,0],[.10,-.35],[.25,-1],[.36,.2],[.47,1],[.66,.7],[.86,1],[1,0]]
         :name==='vert-miss'?[[0,0],[.023,-.35],[.058,-1],[.084,.2],[.109,1],[.153,.8],[.20,1],[.222,.5],[.262,.15],[.30,-.6],[.367,.3],[.434,-1],[.524,-.6],[.602,-.85],[.658,.6],[.72,.2],[.793,-.5],[.86,-.3],[.93,.4],[1,0]]
         :name==='slam'?[[0,0],[.60,.35],[.84,-1],[.94,.5],[1,0]]
@@ -208,18 +206,6 @@ export function skateRailVaultElasticity(amount:number):Record<string,number>{
 export function skateBoardLedgeElasticity(amount:number):Record<string,number>{
   const values:Record<string,number>={},profile=PROFILES['board-ledge-board'],a=Math.max(-1,Math.min(1,amount));
   for(const [target,part] of ELASTIC_LENGTH_CONTROLS)values[target]=1+profile[part]*a;
-  return values;
-}
-
-const beatKeys=(beats:readonly (readonly [number,number])[]):ScalarKeyframe[]=>beats.map(([time,value],i)=>({id:`beat:${i}`,time,value,interpolation:'cubic'}));
-const BOARD_CLAMBER_KEYS=beatKeys(BOARD_CLAMBER_ELASTIC_BEATS);
-/** The board clamber's own lengths at `progress` through it (0..1), read as its clip's tracks are. Gameplay keys them
- * with this while he is still rolling in on the deck, before the clip is his pose: its sink begins there, and the clip
- * goes on from it. */
-export function skateBoardClamberElasticity(progress:number):Record<string,number>{
-  const values:Record<string,number>={},profile=PROFILES['board-clamber'];
-  const own=sampleScalarKeys(BOARD_CLAMBER_KEYS,Math.max(0,Math.min(1,progress)))??0;
-  for(const [target,part] of ELASTIC_LENGTH_CONTROLS)values[target]=1+profile[part]*own;
   return values;
 }
 

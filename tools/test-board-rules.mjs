@@ -134,6 +134,9 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   const recorder = new Recorder(), playback = new Replayer();
   recorder.start('board-rules'); recorder.record(makeInput({ moveY: 1 }));
   const take = recorder.export();
+  const { legacyBoardClimbReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+  assert.equal(take.boardClimbPolicy, 1);
+  assert.equal(isReplayFile({ ...take, boardClimbPolicy: 2 }), false);
   assert.equal(take.sideSpinPolicy, 1);
   assert.equal(isReplayFile({ ...take, sideSpinPolicy: 2 }), false);
   const zone = dir => ({ t: 'zone', p: [0, 0, 0], s: [380, 1, 18], dir, sideOn: true });
@@ -153,8 +156,9 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     });
   }
   for (const legacy of [true, false]) {
-    playback.begin(legacy ? { ...take, sideSpinPolicy: undefined } : take);
+    playback.begin(legacy ? { ...take, sideSpinPolicy: undefined, boardClimbPolicy: undefined } : take);
     try {
+      assert.equal(legacyBoardClimbReplay(), legacy);
       run(floor(legacy ? [zone('E')] : []), ({ p, step, mount }) => {
         mount(legacy ? { moveX: 1 } : { moveY: 1 });
         p.chargeTimer = .4; p.chargedJump(dt);
@@ -164,6 +168,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
         assert.ok(p.grabSpinAngle > 0, 'left still rotates');
       });
     } finally { playback.end(); }
+    assert.equal(legacyBoardClimbReplay(), false);
   }
 
   // A pipe can be seen across its section even outside a travel zone.

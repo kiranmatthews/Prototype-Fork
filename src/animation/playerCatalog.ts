@@ -164,7 +164,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 45;
+export const PLAYER_STARTER_CATALOG_VERSION = 46;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -1957,6 +1957,17 @@ export function reconcilePlayerStarterAnimationSuite(
     const replacement = starters.find(clip => clip.id === RAIL_VAULT_CLIP_ID);
     if (replacement)
       clips = clips.map(clip => clip.id === RAIL_VAULT_CLIP_ID && Math.abs(clip.duration - RAIL_VAULT_SECONDS) > 1e-3 ? replacement : clip);
+  }
+
+  if (previousVersion < 46) {
+    // All three shipped v45 takes used the short clock. Only replace
+    // the original tracks. Keep Studio edits and deliberate deletions.
+    const shipped: Record<string, string[]> = {
+      [BOARD_CLAMBER_CLIP_ID]: ['839d0226', 'ecb178ed', '85c91c78'],
+      [BOARD_LEDGE_GRAB_CLIP_ID]: ['91106ab4', '3218f1ef', '75683b6f'],
+    };
+    clips = clips.map(clip => shipped[clip.id]?.includes(canonicalLegacyStarterClipSignature(clip))
+      ? starters.find(starter => starter.id === clip.id) ?? clip : clip);
   }
 
   const existingIds = new Set(clips.map((clip) => clip.id));

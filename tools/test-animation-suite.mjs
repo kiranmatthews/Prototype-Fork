@@ -344,7 +344,8 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 45);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 46);
+  // (46 retimed and reauthored both board climbs)
   // (45 added going up a ledge with the board: the board clamber and the board ledge grab)
   // (44 added the clamber onto a box on foot)
   // (43 gave the rail vault its time: a saved copy at its first length is replaced)
@@ -874,6 +875,20 @@ try {
     'retired Pace Stop was appended');
   assert.equal(findClip(upgradedCatalog, 'player.run'), undefined,
     'a clip from an already-seen revision was resurrected');
+
+  // The board climb clock follows normalized markers. Preserve authored
+  // copies and removals when refreshing the two v45 source takes.
+  const lowClimb = findClip(parsedSuite, 'player.board-clamber');
+  const highClimb = findClip(parsedSuite, 'player.board-ledge-grab');
+  assert.ok(lowClimb.duration > .8 && highClimb.duration > 1.2);
+  assert.ok(highClimb.markers.some(m => m.name === 'hang'));
+  for (const c of [lowClimb, highClimb]) assert.ok(c.markers.some(m => m.name === 'float'));
+  const savedClimbs = reconcilePlayerStarterAnimationSuite({ ...parsedSuite,
+    clips: parsedSuite.clips.filter(c => c.id !== lowClimb.id).map(c => c.id === highClimb.id
+      ? { ...c, name: 'My high catch', duration: .68 } : c),
+    metadata: { ...parsedSuite.metadata, playerStarterCatalogVersion: 45 } }, binding.definition);
+  assert.equal(findClip(savedClimbs, lowClimb.id), undefined);
+  assert.equal(findClip(savedClimbs, highClimb.id).name, 'My high catch');
 
   // Catalog v43 gave the rail vault its time. Its clock is gameplay's, so a saved copy at its first
   // length is replaced whether or not it was touched; one at the new length is left as it is.
