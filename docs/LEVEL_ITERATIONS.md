@@ -17524,3 +17524,11 @@ Removed both crate types, mask inventory, damage absorption, boss starting prote
 Compared 69 source level definitions. Ordinary wood preserves 1,462 positions, including stacks and switch bridges. Sound Check dropped four demonstration boxes. Only explicit editor saves pin a copy of that course. Edited saves convert the retired types to wood on load. The registry preserves exact archived originals so untouched copies keep following the current course after a reload.
 
 Level and sound checks passed. Focused tests covered crate contacts, bonus returns, checkpoint totals, wipeouts, lethal hits and SPECIAL meter recovery. The Crab Chief pilot finished all nine strikes without a hit. Chromium verified crate contact, blast immunity, timer expiry, pit respawn and the finish gate at native resolution with a clean console.
+
+## 2026-12-12 — iPhone Duo Home Screen with zero side insets
+
+Playable in Chromium at native resolution about eight minutes after the follow-up. The first fix left the strip on the phone. The [reported Duo measurements](https://github.com/get-bb/bb/issues/8903) show an 867-point window on a 951-point screen with zero right inset. The game now sizes the loading artwork and world from the available screen and window measurements independently of the safe areas. Controls stay inside the interactive window.
+
+The page requests both horizontal edges from WebKit. The manifest requests fullscreen and allows rotation. On systems with a Fullscreen API, the first title-menu choice requests fullscreen if the installed landscape window is still narrow. Holding the BONEMAN logo for two seconds shows local screen, window, safe area, fullscreen and canvas measurements for 15 seconds.
+
+The production build and hosting size check passed. Chromium exercised loading, Wall Plant Lab, all four touch buttons, missing and partial side insets, rotation, smaller windows and the title readout. The first menu tap entered fullscreen and opened the selected menu with a clean console. A regular browser tab kept its original width. A physical Duo is still needed to verify whether WebKit paints the area behind the clock.

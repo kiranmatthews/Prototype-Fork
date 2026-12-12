@@ -1,8 +1,8 @@
 {
   "name": "BONEMAN",
   "short_name": "BONEMAN",
-  "display": "standalone",
-  "orientation": "portrait",
+  "display": "fullscreen",
+  "orientation": "any",
   "background_color": "#1a1c24",
   "theme_color": "#1a1c24",
   "id": "./",

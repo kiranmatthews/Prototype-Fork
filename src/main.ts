@@ -23,6 +23,7 @@ import { rooAtlasDiagnostics } from './roo-type/atlas';
 import { menuAssetsReady } from './roo-type/menuAssets';
 import { sceneryDecoderDiagnostics } from './sceneryTextureLoader';
 import { installShadowTextureCleanup } from "./shadowTextureCleanup";
+import { installHomeScreen } from "./homeScreen";
 import { resizeRendererSurface } from "./render-quality/surfaceSize";
 import { prepareWorldFrame, finishWorldFrame } from "./render-quality/worldFrame";
 import { releaseLostGraphicsResources } from './lostGraphicsResources';
@@ -1282,16 +1283,7 @@ function renderVortexWithGameFlow(
   presentStartupFrame();
 }
 
-// WebKit can report the safe areas after the resize event on a turn or unfold.
-// Measure both sides together because the status rail can be on either side.
-const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-const statusRail = homeScreen ? document.createElement("div") : null;
-if (statusRail) {
-  statusRail.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;height:0;" +
-    "width:calc(env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px))";
-  document.body.append(statusRail);
-  if (typeof ResizeObserver === "function") new ResizeObserver(resize).observe(statusRail);
-}
+const homeScreenSize = installHomeScreen(resize);
 
 function resize(): void {
   let w = window.innerWidth;
@@ -1299,13 +1291,11 @@ function resize(): void {
   // A detached/background iOS viewport may briefly report zero. Treating its
   // height as one would turn a fixed-height preset into an enormous texture.
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
-  if (statusRail) {
-    // screen can stay portrait-ordered in landscape. As on the skate page,
-    // only fill a rail-sized gap that iOS lets this page paint behind.
-    const longEdge = Math.max(screen.width, screen.height);
-    const gap = longEdge - w;
-    if (w > h && gap > 0 && gap <= 140 && gap <= statusRail.offsetWidth + 2) w = longEdge;
-    if (h > w && screen.height > h) h = screen.height;
+  if (homeScreenSize) {
+    const size = homeScreenSize(w, h);
+    document.documentElement.style.setProperty("--game-extra-width", (size.w - w) + "px");
+    w = size.w;
+    h = size.h;
   }
   document.documentElement.style.setProperty("--vw", w + "px");
   document.documentElement.style.setProperty("--vh", h + "px");
@@ -1444,7 +1434,6 @@ window.addEventListener("resize", resize);
 // iOS standalone launches don't reliably fire 'resize' once the viewport
 // settles behind the Dynamic Island / home indicator — catch the stragglers.
 window.visualViewport?.addEventListener("resize", resize);
-if (homeScreen) window.addEventListener("pageshow", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 250));
 setTimeout(resize, 400);
 setTimeout(resize, 1200);

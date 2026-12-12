@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
+// Vite's file watcher otherwise adds its own timers to the simulated worker deadlines below.
+const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, watch: null } });
 const nodes = new Set(), listeners = new Set(), workers = [];
 const timers = new Map(); let timerId = 0;
 const delays = new Map();

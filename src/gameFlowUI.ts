@@ -2399,8 +2399,11 @@ export class GameFlowUI {
       .game-transition-curtain.holding-loading-frame { background-color: #171526; }
       .game-loading-held-frame { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
       .game-loading-motion { position:fixed; z-index:99; inset:0; pointer-events:none; opacity:1; transition:opacity .52s ease; }
-      /* Fixed layers resolve 100% against the viewport, even when #app is wider. */
+      /* A fixed layer can be clipped to the smaller WebKit viewport even
+         with an explicit width. Put the loader on the same page as #app. */
       .game-loading-motion, .game-transition-curtain { width:var(--vw,100%); height:var(--vh,100%); }
+      html[data-home-screen] :is(.game-loading-motion, .game-transition-curtain) { position:absolute; }
+      html[data-home-screen] .game-logo { pointer-events:auto; touch-action:none; }
       .game-loading-motion[hidden] { display:none !important; }
       .game-loading-motion.revealing { opacity:0; }
       @media (prefers-reduced-motion: reduce) { .game-loading-motion { transition:none; } }
