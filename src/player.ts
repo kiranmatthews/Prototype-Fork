@@ -15,7 +15,7 @@ import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
 import { sampleTeeterMotion, probeTeeterEdge } from './teeterMotion';
-import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_BRACE, WALL_PLANT_CROUCH,
+import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
@@ -23721,10 +23721,10 @@ export class Player {
     this.wallPlantNormal.set(face.nx, 0, face.nz);
     this.wallPlantSpot.set(face.x, this.pos.y, face.z);
     this.wallPlantIncoming.set(vx, 0, vz);
-    // An early press chose its side when it was claimed; the reach is already on its way.
-    if (!early) this.chooseWallPlantSide(face.nx, face.nz, vx, vz);
-    this.wallPlantLeanNormal.copy(this.wallPlantNormal);
     if (!early) {
+      // Remember the approach for a possible late press. Contact alone
+      // leaves the current jump or fall in control of the pose.
+      this.chooseWallPlantSide(face.nx, face.nz, vx, vz);
       this.wallPlantContactT = Math.max(0, TUNING.wallPlantWindow);
       return false;
     }
@@ -29566,10 +29566,8 @@ export class Player {
     // both soles and one palm on the wall, hips sat back off it, chest turned
     // open, head looking over the shoulder at the way out — and leaves it
     // with a push: the soles stay planted while the legs fire, then the drawn
-    // body catches the real one up in one surge. A face just hit is braced on
-    // while the press is still open, so a late plant grows out of a hold
-    // instead of popping in. This block sets the weights, the lean and the
-    // lag; poseWallPlantContacts() pins the contacts after every other layer.
+    // body catches the real one up in one surge. Only a buffered press can
+    // start the reach before the plant. The late input window is pose-free.
     const wallAir = this.state === 'air' && !this.grounded && !this.isBailing;
     const wallPlanted = wallAir && this.wallPlantStickT > 0;
     // The launch step has already flown: that step counts as time off the wall.
@@ -29579,26 +29577,18 @@ export class Player {
     const wallPeel = this.wallPlantBoard && wallFlight >= 0
       ? THREE.MathUtils.smoothstep(wallFlight, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_FROM + WALL_PLANT_PEEL_SECONDS) : 0;
     const wallLeaving = wallPushing || this.wallPlantBoard && wallFlight >= 0 && wallPeel < 1;
-    // A somersault keeps the trunk until it is round: the hold and the reach
-    // only lean the body part of the way to the crouch, and part of the way
-    // from upside down changes sides as he turns, throwing him belly up. The
-    // plant itself ends the turn and takes the whole body.
-    const wallLoose = !wallPlanted && !wallLeaving && wallAir && !this.somersaulting;
-    const wallBracing = wallLoose && !this.freeSkate && this.wallPlantContactT > 0;
-    const wallReaching = wallLoose && !wallBracing && this.wallPlantBufferT > 0;
+    // A somersault keeps the trunk until the turn finishes or a plant takes over.
+    const wallReaching = wallAir && !wallPlanted && !wallLeaving && !this.somersaulting && this.wallPlantBufferT > 0;
     // On foot the soles go on the wall. On the board the deck does, flat on
     // the face under both feet, and the skate contact layer keeps them on it.
     const wallCrouch = wallPlanted || wallLeaving ? !this.wallPlantBoard : !this.freeSkate;
     // The frame the pose is drawn in follows the wall in play, except while
     // leaving one: those feet, or that deck, are still on the wall they planted on.
-    if (!wallLeaving) {
-      this.wallPlantDrawNormal.copy(wallPlanted || wallBracing ? this.wallPlantNormal : this.wallPlantLeanNormal);
+    if (wallPlanted || wallReaching) {
+      this.wallPlantDrawNormal.copy(wallPlanted ? this.wallPlantNormal : this.wallPlantLeanNormal);
       this.wallPlantDrawSide = this.wallPlantSide;
-      // A plant's marks stay put; the brace slides down the face with the
-      // body; a reach aims at the spot the body is about to meet, level with it.
       if (wallPlanted) this.wallPlantBase.copy(this.wallPlantSpot);
-      else if (wallBracing) this.wallPlantBase.set(this.pos.x, this.pos.y, this.pos.z);
-      else if (wallReaching) this.wallPlantBase.set(this.wallPlantAheadSpot.x, this.pos.y, this.wallPlantAheadSpot.z);
+      else this.wallPlantBase.set(this.wallPlantAheadSpot.x, this.pos.y, this.wallPlantAheadSpot.z);
     }
     // An early press reaches for the wall on the way in: the nearer the face,
     // the further into the crouch, feet and palm leading.
@@ -29609,7 +29599,7 @@ export class Player {
       wallReach = WALL_PLANT_REACH_FOR * (1 - THREE.MathUtils.smoothstep(gap, 0, WALL_PLANT_REACH_FROM));
     }
     if (!wallLeaving) {
-      const clingTarget = wallPlanted ? 1 : wallBracing ? WALL_PLANT_BRACE : wallReach;
+      const clingTarget = wallPlanted ? 1 : wallReach;
       this.wallPlantCling += (clingTarget - this.wallPlantCling) *
         Math.min(1, (wallPlanted ? 55 : clingTarget > this.wallPlantCling ? 24 : 30) * dt);
       if (clingTarget === 0 && this.wallPlantCling < 0.004) this.wallPlantCling = 0;
@@ -29618,7 +29608,7 @@ export class Player {
     if (wallReaching) this.wallPlantSeatBase.set(this.pos.x, this.pos.y, this.pos.z);
     else this.wallPlantSeatBase.copy(this.wallPlantBase);
     const wallFired = this.wallPlantFired = wallLeaving ? wallPlantPushProgress(wallFlight) : 0;
-    const wallDrawn = wallPlanted || wallBracing || wallLeaving || wallReaching ? this.wallPlantCling : 0;
+    const wallDrawn = wallPlanted || wallLeaving || wallReaching ? this.wallPlantCling : 0;
     // A grab keeps its own hands, tuck and deck: the perch gives way to it, and only the lean is left.
     const wallHandsFree = wallCrouch ? 1 : 1 - THREE.MathUtils.smoothstep(this.grabPose, 0, 0.5);
     const wallOn = wallCrouch ? wallDrawn : 0, wallDeckOn = wallCrouch ? 0 : wallDrawn;
@@ -29633,7 +29623,7 @@ export class Player {
     this.wallPlantPerchW = shopifyDeckPlant ? 0 : wallDeckOn * wallHandsFree * (1 - wallFired);
     this.wallPlantFreeW = shopifyDeckPlant ? 0 : wallDrawn * wallHandsFree * (1 - wallFired);
     this.wallPlantDeckPose = !shopifyDeckPlant && !wallCrouch && (wallDrawn > 1e-3 || wallFlight >= 0 && wallFlight < WALL_PLANT_LEAP_SECONDS);
-    const wallLooking = !shopifyDeckPlant && (wallPlanted || wallBracing || wallFlight >= 0 && wallFlight < WALL_PLANT_PUSH_SECONDS + 0.03);
+    const wallLooking = !shopifyDeckPlant && (wallPlanted || wallFlight >= 0 && wallFlight < WALL_PLANT_PUSH_SECONDS + 0.03);
     this.wallPlantLookW += ((wallLooking ? 1 : 0) - this.wallPlantLookW) * Math.min(1, (wallLooking ? 30 : 14) * dt);
     if (!wallLooking && this.wallPlantLookW < 0.004) this.wallPlantLookW = 0;
     // The lean: coiled a little back off the face, then out along the launch
@@ -29642,7 +29632,6 @@ export class Player {
     const wallLean = shopifyDeckPlant ? 0
       : wallPlanted ? coiled
       : wallPushing ? THREE.MathUtils.lerp(coiled, WALL_PLANT_LEAN, wallFired)
-      : wallBracing ? coiled * WALL_PLANT_BRACE
       : wallReaching ? coiled * this.wallPlantCling : 0;
     // Eased as a vector (the wall's normal times the angle), so a lean still
     // settling from the last wall blends through upright into the next one's
@@ -31413,33 +31402,29 @@ export class Player {
     // WALL PLANT: the coil on the face, the stretch of the push and the leap
     // that follows it. The contacts themselves are pinned later, once every
     // other layer has had its say (poseWallPlantContacts).
-    const wallPlantHeld = this.wallPlantStickT > 0;
-    const wallPlantLive = !this.isBailing && this.state === 'air' && !this.playerAnimationBridge.previewActive &&
-      (wallPlantHeld || this.wallPlantSeatW > 0 || this.wallPlantPerchW > 0 || this.wallPlantAge >= 0 &&
+    const wallPlantLive = wallAir && !this.playerAnimationBridge.previewActive &&
+      (wallPlanted || this.wallPlantSeatW > 0 || this.wallPlantPerchW > 0 || this.wallPlantAge >= 0 &&
         this.wallPlantAge < Math.max(WALL_PLANT_RELEASE_SECONDS + 0.06, WALL_PLANT_LEAP_SECONDS));
     this.wallPlantLeapW = 0;
     if (wallPlantLive) {
-      const hold = !wallPlantHeld ? this.wallPlantCling
+      const hold = !wallPlanted ? this.wallPlantCling
         : this.wallPlantStickTotal > 0 ? 1 - this.wallPlantStickT / this.wallPlantStickTotal : 1;
       // Before the plant the body is whatever it is now; from the plant on, what it was then.
-      const coming = !wallPlantHeld && (this.wallPlantContactT > 0 || this.wallPlantBufferT > 0);
-      const bracing = coming;
-      const onBoard = coming ? this.freeSkate : this.wallPlantBoard;
-      const plant = sampleWallPlantMotion(hold, wallPlantHeld || coming ? -1 : this.wallPlantAge, onBoard);
+      const onBoard = wallReaching ? this.freeSkate : this.wallPlantBoard;
+      const plant = sampleWallPlantMotion(hold, wallPlanted || wallReaching ? -1 : this.wallPlantAge, onBoard);
+      const leap = sampleWallPlantLeap(wallReaching ? -1 : wallFlight);
       if (onBoard) {
         if (!this.shopifyBoardWallPlant) {
           // The board wallplant: the skate contact layer keeps both feet on the
           // deck and the contact pass owns the hands. The back rounds over the
           // knees while he is perched, then opens into the leap; a grab takes
           // the arms straight back.
-          const leap = sampleWallPlantLeap(wallPlantHeld || coming || this.wallPlantAge < 0 ? -1 : this.wallPlantAge + CONST.fixedStep);
           if (this.spineG) this.spineG.rotation.x += 0.3 * this.wallPlantPerchW - 0.22 * leap.arch;
           this.wallPlantLeapW = this.grabbing || this.grabPose > 0.01 ? 0 : leap.spread;
         }
       } else {
         // Coiled, the chest curls in over the knees. Off the wall it arches open:
         // arms thrown wide, the open-side knee driven up, the pushing leg long behind.
-        const leap = sampleWallPlantLeap(wallPlantHeld || bracing || this.wallPlantAge < 0 ? -1 : this.wallPlantAge + CONST.fixedStep);
         if (this.spineG) this.spineG.rotation.x += 0.34 * this.wallPlantSeatW - 0.3 * leap.arch;
         this.wallPlantLeapW = leap.spread; // the arms are reached in the world, with the contacts
         const [driveLeg, driveKnee] = this.wallPlantHighLegL ? [this.legL, this.kneeL] : [this.legR, this.kneeR];

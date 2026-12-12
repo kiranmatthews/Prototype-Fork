@@ -46,9 +46,6 @@ export const WALL_PLANT_PERCH = {
  * to come away, and the seconds it takes to get back under the feet. */
 export const WALL_PLANT_PEEL_FROM = 0.03;
 export const WALL_PLANT_PEEL_SECONDS = 0.14;
-/** How far the body is drawn onto a face it has just hit, while the press is
- * still open: the brace that a late plant grows out of. */
-export const WALL_PLANT_BRACE = 0.6;
 /** An early press reaches for the wall on the way in: how far into the crouch
  * it gets by the time the body arrives, and from how many metres out. */
 export const WALL_PLANT_REACH_FOR = 0.8;

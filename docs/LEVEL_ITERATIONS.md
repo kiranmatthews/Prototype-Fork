@@ -18051,3 +18051,9 @@ Matched the low vault and high catch to the standing mount. The wrist sends the 
 The remount changes the pose and sound only. Across 18 combinations of height, speed, stance and entry the release frame and controller positions through the first eight steps of roll-away matched the previous pass exactly. The regression test measures clearance while the board turns, the gap under both soles at wheel contact and the order of the foot plants.
 
 The 41 traversal cases, 11 full-rig climbs, animation suite, character elasticity, production build and release size check passed. The production build was ready about 20 minutes after the brief. Chromium at native 1280 × 720 confirmed both remounts in regular and switch stance, each with one new wheel contact cue and no console errors.
+
+## 2026-12-13 — Keep the jump pose on ordinary wall contact
+
+Playable locally about four minutes after the brief. A wall hit still opens the late kick window. The rider keeps the current jump or fall until a press starts a plant. An early press can still reach for the wall on approach.
+
+The Bone Yard replay had nine wall contacts and one kick. At native 1280 × 800, Chromium showed no plant pose during the 110 frames waiting for input. The crouch began with the press at 12.70 s. Position and speed matched the earlier run across all 1,389 frames. The checkpoint, pit respawn and finish passed with a clean console. The wall plant suite, production build and release size check passed.

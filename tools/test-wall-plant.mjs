@@ -562,24 +562,41 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       const m = await server.ssrLoadModule('/src/wallPlantMotion.ts');
       const pose = () => p.wallPlantPoseDiagnostics;
       const off = () => { const d = pose(); return d.seat === 0 && d.soles === 0 && d.palm === 0; };
-      // A late press: the wall is braced on while the press is open...
+      // A wall can offer a kick throughout an ordinary jump without taking
+      // over the feet, hand, head or body tilt, even if we keep pushing in.
+      const assertUnplanted = () => {
+        const d = pose();
+        assert.ok(off() && d.cling === 0 && d.look === 0 && d.lean === 0 && d.leap === 0,
+          `wall contact posed a jump without a plant press: ${JSON.stringify(d)}`);
+      };
+      place(1.3, -10);
+      runJump(-1, 0);
+      fly(toward(-1, 0), onFace);
+      assertUnplanted();
+      for (let i = 0; i < 60 && !p.grounded; i++) {
+        tick(toward(-1, 0));
+        assertUnplanted();
+      }
+      assert.ok(p.grounded && p.wallPlantChain === 0, 'a passive wall touch should end in a normal landing');
+
+      // A late press still plants immediately, even without a preparatory crouch.
       place(1.3, -10);
       runJump(-1, 0);
       assert.ok(off() && pose().cling === 0, 'the crouch was drawn in open air');
       fly(toward(-1, 0), onFace);
-      for (let i = 0; i < 6; i++) tick(toward(-1, 0));
-      let d = pose();
-      assert.ok(d.cling > m.WALL_PLANT_BRACE * .8 && d.cling <= m.WALL_PLANT_BRACE + 1e-9, `no brace on the face just hit: ${d.cling}`);
-      assert.ok(d.seat === d.cling && d.soles === d.cling && d.palm === d.cling && d.look > .8, `the brace is not the whole crouch: ${JSON.stringify(d)}`);
-      const side = d.side;
-      assert.ok(side === 1 || side === -1);
-      // ...and the plant grows out of it: three points pinned to the wall.
+      for (let i = 0; i < 6; i++) {
+        tick(toward(-1, 0));
+        assertUnplanted();
+      }
+      assert.ok(onFace(), 'the late press window closed early');
       tick({ ...toward(-1, 0), jumpHeld: true });
+      const side = pose().side;
+      assert.ok(pose().seat > .9 && pose().look > 0, 'the accepted press did not start the plant');
       tick({ jumpHeld: true });
       tick({});
-      d = pose();
+      let d = pose();
       assert.ok(p.wallPlantStickT > 0, 'the fixture plant did not hold');
-      assert.equal(d.side, side, 'the chest changed sides between the brace and the plant');
+      assert.equal(d.side, side, 'the chest changed sides during the plant');
       assert.ok(d.seat > .99 && d.soles > .99 && d.palm > .99, `the plant is not fully drawn: ${JSON.stringify(d)}`);
       assert.ok(d.soleError > 0 && d.soleError < .03, `a sole is ${d.soleError} m off its mark on the wall`);
       assert.ok(d.palmError > 0 && d.palmError < .05, `the palm is ${d.palmError} m off its mark on the wall`);
@@ -630,8 +647,8 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       assert.equal(pose().side, early, 'the chest changed sides between the reach and the plant');
       // A running jump's somersault keeps the trunk while it turns: part of
       // the crouch under a body going head over heels changes sides as it
-      // passes upside down, and throws him belly up. The face is not braced
-      // on until the turn is round, and the plant still takes the whole body.
+      // passes upside down, and throws him belly up. Contact leaves the
+      // turn alone and an accepted plant still takes the whole body.
       const { JAK_DIRECT_PHYSICS } = await server.ssrLoadModule('/src/animation/jakDirectMotion.ts');
       p.onFootJumpStudy = { ...JAK_DIRECT_PHYSICS, flip: true };
       try {
@@ -653,7 +670,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
         assert.ok(d.seat > .99 && d.soles > .99 && d.palm > .99, `the plant out of a somersault is not fully drawn: ${JSON.stringify(d)}`);
       } finally { p.onFootJumpStudy = null; }
     }
-    report.push('three-point crouch: brace, pinned soles and palm, push, leap, reach, somersault');
+    report.push('ordinary wall contact, late plant, pinned soles and palm, push, leap, reach, somersault');
 
     // 20. Deterministic: the same inputs make the same run.
     const record = () => {
