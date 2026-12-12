@@ -59,7 +59,7 @@ const ARM = {
   roofReach: 4.4, roofClear: .6, roofLeast: .1, roofDown: 8, roofUp: 3,
   dropAhead: 1.5, dropAheadMost: 7, dropProbe: 2.5, dropFar: 8.5, dropNone: 6, dropLeast: 1,
   dropAngle: 15, dropAngleMost: 45, dropRate: 30, dropSamples: 5,
-  castRadius: .25, reachLeast: .8, lead: .15, swingUp: 40, swingUpRate: 160,
+  castRadius: .25, reachLeast: .8, lead: .15, swingUp: 55, swingUpRate: 240, swingDownRate: 40,
   reachIn: 10, reachOut: 4, reachSlack: .2, reachPast: .1,
   turnRate: 14, trackTime: .25, aimOver: 3,
 };
@@ -97,7 +97,7 @@ const travel = new THREE.Vector3(), feet = new THREE.Vector3(), base = new THREE
 const armDir = new THREE.Vector3(), wanted = new THREE.Vector3(), faced = new THREE.Vector3();
 const across = new THREE.Vector3(), offset = new THREE.Vector3(), probe = new THREE.Vector3();
 const goal = new THREE.Vector3(), sight = new THREE.Vector3(), lead = new THREE.Vector3();
-const leadFrom = new THREE.Vector3(), leadDir = new THREE.Vector3(), lifted = new THREE.Vector3();
+const leadFrom = new THREE.Vector3();
 const desiredVel = new THREE.Vector3(), lag = new THREE.Vector3(), lagVel = new THREE.Vector3();
 const lookDir = new THREE.Vector3(), lookRight = new THREE.Vector3(), lookUp = new THREE.Vector3();
 const lookBasis = new THREE.Matrix4(), turned = new THREE.Quaternion();
@@ -111,6 +111,69 @@ function lookRotation(direction: THREE.Vector3, out: THREE.Quaternion): THREE.Qu
   lookRight.normalize();
   lookUp.crossVectors(lookDir, lookRight);
   return out.setFromRotationMatrix(lookBasis.makeBasis(lookRight, lookUp, lookDir));
+}
+
+/** Lift a blocked sightline over a bank before shortening it. Always probe
+ * from the requested pitch: probing from last frame's lifted eye makes the
+ * bank disappear, lowers the eye again and repeats the close-up. */
+class ArmClearance {
+  lift = 0;
+  private readonly raised = new THREE.Vector3();
+
+  /** Adjust the direction in place, preserving yaw. Return the available
+   * distance on the resulting ray, including the camera's clearance. */
+  resolve(world: ArmWorld, from: THREE.Vector3, direction: THREE.Vector3, span: number,
+    dt: number, snap: boolean, ahead?: THREE.Vector3): number {
+    if (snap) this.lift = 0;
+    const cast = (origin: THREE.Vector3, ray: THREE.Vector3) => {
+      const hit = world.spherecast(origin, ray, span, ARM.castRadius);
+      return hit === null ? span : Math.max(0, hit - .05);
+    };
+    const straight = cast(from, direction);
+    // Anticipate a bank by lifting early. Only a real obstruction can
+    // shorten the arm: the projected path can graze a wall we never cross.
+    const origin = straight < span || !ahead ? from : ahead;
+    const room = origin === from ? straight : cast(origin, direction);
+    if (room === span && !this.lift) return span;
+
+    const flat = Math.hypot(direction.x, direction.z);
+    const pitch = Math.atan2(direction.y, flat) * RAD;
+    const maxLift = clamp(75 - pitch, 0, ARM.swingUp);
+    if (flat < 1e-4 || !maxLift) { this.lift = 0; return straight; }
+    const raise = (angle: number) => {
+      const a = (pitch + angle) * DEG, scale = Math.cos(a) / flat;
+      return this.raised.set(direction.x * scale, Math.sin(a), direction.z * scale);
+    };
+    // Use the shallowest clear angle. Against a taller wall keep the
+    // extra room a partial lift buys, even if the full span won't fit.
+    let required = 0, best = room;
+    for (let low = 0; low < maxLift && best < span; low += 10) {
+      let high = Math.min(low + 10, maxLift);
+      const available = cast(origin, raise(high));
+      if (available <= best) continue;
+      if (available === span) {
+        for (let i = 0; i < 2; i++) {
+          const mid = (low + high) / 2;
+          if (cast(origin, raise(mid)) === span) high = mid;
+          else low = mid;
+        }
+      }
+      required = high;
+      best = available;
+    }
+    if (best < span && best < room + .5) required = 0;
+    const rate = required > this.lift ? ARM.swingUpRate : ARM.swingDownRate;
+    this.lift = Math.min(maxLift, snap ? required : toward(this.lift, required, rate * dt));
+    // Finish a small correction now instead of cutting in for its last frame.
+    if (straight < span && required > this.lift && required - this.lift <= rate * dt) this.lift = required;
+    if (!this.lift) return straight;
+    const raised = raise(this.lift), available = cast(from, raised);
+    if (available < straight) { this.lift = 0; return straight; }
+    direction.copy(raised);
+    return available;
+  }
+
+  reset(): void { this.lift = 0; }
 }
 
 class ChaseArm {
@@ -131,7 +194,8 @@ class ChaseArm {
   private heightVel = 0;
   private slopeElevation = ARM.elevation;
   private dropElevation = 0;
-  private swingUp = 0;
+  private readonly clearance = new ArmClearance();
+  get lift(): number { return this.clearance.lift; }
   private wasSlack = false;
   private excess = 0;
   private roof = Infinity;
@@ -187,7 +251,7 @@ class ChaseArm {
     else { this.heldDir.copy(armDir); this.holding = true; }
     this.updateSlope(vel, speed, air, elevation, n, snap);
     this.updateDrop(subject.world, speed, air, subject.grinding, n, snap);
-    const tilt = clamp(Math.max(this.slopeElevation, this.dropElevation) + this.swingUp, -10, 75);
+    const tilt = clamp(Math.max(this.slopeElevation, this.dropElevation), -10, 75);
     const flat = distance * Math.cos(tilt * DEG);
     // Travelling at the camera, the arm goes slack and lets him pass beside it.
     const away = moving ? armDir.dot(travel) : 1;
@@ -356,50 +420,28 @@ class ChaseArm {
     sight.subVectors(to, from);
     const span = sight.length();
     if (span < .001) {
-      this.position.copy(to); this.swingUp = toward(this.swingUp, 0, ARM.swingUpRate * .25 * dt); this.reach = -1;
+      this.position.copy(to); this.clearance.reset(); this.reach = -1;
       return;
     }
     sight.divideScalar(span);
-    const clear = this.framing.clear;
-    const cast = (origin: THREE.Vector3, direction: THREE.Vector3, far: number) =>
-      clear ? null : world.spherecast(origin, direction, far, ARM.castRadius);
-    const room = (direction: THREE.Vector3) => {
-      const touch = cast(from, direction, span);
-      return touch === null ? span : Math.max(ARM.reachLeast, touch - .05);
-    };
-    const straight = room(sight);
-    let open = straight;
-    // Where he will be in a moment: what comes between by then pulls it in now.
+    // The predicted sightline is parallel to the current one.
     lead.set(this.vel.x, 0, this.vel.z);
     let ahead = lead.length() * ARM.lead;
-    if (ahead > .15) {
+    if (!this.framing.clear && ahead > .15) {
       lead.normalize();
-      const touch = cast(from, lead, ahead);
+      const touch = world.spherecast(from, lead, ahead, ARM.castRadius);
       if (touch !== null) ahead = Math.max(0, touch - .05);
     }
-    if (ahead > .15) {
-      leadFrom.copy(from).addScaledVector(lead, ahead);
-      leadDir.copy(to).addScaledVector(lead, ahead).sub(leadFrom);
-      const far = leadDir.length();
-      if (far > .001) {
-        leadDir.divideScalar(far);
-        const touch = cast(leadFrom, leadDir, far);
-        if (touch !== null) open = Math.min(open, Math.max(ARM.reachLeast, touch - .05));
-      }
+    let open = span;
+    if (this.framing.clear) this.clearance.reset();
+    else {
+      const predicted = ahead > .15 ? leadFrom.copy(from).addScaledVector(lead, ahead) : undefined;
+      open = Math.max(ARM.reachLeast, this.clearance.resolve(world, from, sight, span, dt, snap, predicted));
     }
-    // Pulled in close, it goes up over what is behind him if there is room above.
-    let lift = 0;
-    if (open < Math.min(2.5, span) - .05) {
-      const level = Math.hypot(sight.x, sight.z), pitch = Math.atan2(sight.y, Math.max(level, 1e-4)) * RAD;
-      const up = Math.min(85, pitch + ARM.swingUp) * DEG, unit = level > 1e-4 ? 1 / level : 0;
-      lifted.set(sight.x * unit * Math.cos(up), Math.sin(up), sight.z * unit * Math.cos(up));
-      if (room(lifted) > open + .5) lift = ARM.swingUp * (1 - open / 2.5);
-    }
-    this.swingUp = snap ? lift : toward(this.swingUp, lift, (lift > this.swingUp ? ARM.swingUpRate : ARM.swingUpRate * .25) * dt);
     if (snap || this.reach < 0) this.reach = open;
     else if (open < this.reach - ARM.reachSlack) this.reach += (open - ARM.reachSlack * .5 - this.reach) * ease(ARM.reachIn, dt);
     else if (open > this.reach) this.reach = toward(this.reach, open, ARM.reachOut * dt);
-    if (straight < span) this.reach = Math.min(this.reach, straight + ARM.reachPast);
+    if (open < span) this.reach = Math.min(this.reach, open + ARM.reachPast);
     this.position.copy(from).addScaledVector(sight, Math.min(this.reach, span));
   }
 }
@@ -418,7 +460,8 @@ const pitchOf = (v: THREE.Vector3) => Math.atan2(v.y, Math.hypot(v.x, v.z)) * RA
 const orbitArm = new THREE.Vector3(), orbitOut = new THREE.Vector3(), orbitAim = new THREE.Vector3(), orbitBack = new THREE.Vector3();
 
 interface OrbitInput {
-  pivot: THREE.Vector3; armPosition: THREE.Vector3; armRotation: THREE.Quaternion; world: ArmWorld;
+  pivot: THREE.Vector3; armTarget: THREE.Vector3; armPosition: THREE.Vector3; armRotation: THREE.Quaternion;
+  armLift: number; world: ArmWorld;
   dx: number; dy: number; wheel: number;
   allowed: boolean; grounded: boolean; speed: number; driving: boolean;
   /** Look round him while he moves, too. */
@@ -443,6 +486,7 @@ class FreeOrbit {
   private wantRadius = 3;
   private radius = 3;
   private reach = 3;
+  private readonly clearance = new ArmClearance();
 
   reset(): void { this.active = false; this.weight = 0; this.returning = false; this.swingYaw = NaN; }
 
@@ -452,58 +496,62 @@ class FreeOrbit {
     const leave = !input.allowed || !input.grounded ||
       ((input.speed > ORBIT.endSpeed || input.driving) && !(input.rolling && looking));
     if (may && looking) {
-      if (!this.active || this.weight < 1)
-        this.takeUp(this.active ? this.position : input.armPosition, this.active ? this.rotation : input.armRotation, input.pivot);
+      if (!this.active || this.weight < 1) this.takeUp(input);
       this.active = true; this.returning = false; this.weight = 1;
       this.wantYaw += input.dx * ORBIT.perUnit;
       this.wantPitch = clamp(this.wantPitch + input.dy * ORBIT.perUnit, ORBIT.pitchLeast, ORBIT.pitchMost);
       if (input.wheel !== 0)
         this.wantRadius = clamp(this.wantRadius * Math.exp(input.wheel * ORBIT.wheel), ORBIT.radiusLeast, ORBIT.radiusMost);
     }
+    if (this.active && leave) this.returning = true;
+    if (this.returning) {
+      this.weight = Math.max(0, this.weight - dt / input.release);
+      if (this.weight === 0) this.reset();
+    }
     if (!this.active) { this.position.copy(input.armPosition); this.rotation.copy(input.armRotation); return; }
     const follow = 1 - Math.exp(-dt / ORBIT.follow);
     this.yaw += (this.wantYaw - this.yaw) * follow;
     this.pitch += (this.wantPitch - this.pitch) * follow;
     this.radius += (this.wantRadius - this.radius) * follow;
-    if (leave) this.returning = true;
-    if (this.returning) this.weight = Math.max(0, this.weight - dt / input.release);
-    this.place(orbitOut, this.yaw, this.pitch);
-    const room = this.room(input.world, input.pivot, orbitOut, this.radius);
-    this.reach = room < this.reach ? room : Math.min(room, this.reach + (room - this.reach) * (1 - Math.exp(-6 * dt)));
-    let yaw = this.yaw, pitch = this.pitch, reach = this.reach, aimYaw = this.aimYaw, aimPitch = this.aimPitch;
+
+    let yaw = this.yaw, pitch = this.pitch, reach = this.radius, aimYaw = this.aimYaw, aimPitch = this.aimPitch;
     const share = smooth(this.weight);
     if (share < 1) {
       // Handing back: ease from the orbit to wherever the arm stands now.
       orbitArm.subVectors(input.armPosition, input.pivot);
-      const armReach = orbitArm.length(), armYaw = yawOf(orbitArm), armPitch = pitchOf(orbitArm);
+      const armReach = orbitArm.length(), armYaw = yawOf(orbitArm), armPitch = pitchOf(orbitArm) - input.armLift;
       if (Number.isNaN(this.swingYaw)) this.swingYaw = wrapDegrees(yaw - armYaw);
       yaw = armYaw + this.swingYaw * share;
       pitch = armPitch + (pitch - armPitch) * share;
       reach = armReach + (reach - armReach) * share;
-      this.place(orbitOut, yaw, pitch);
-      reach = Math.min(reach, this.room(input.world, input.pivot, orbitOut, reach));
       orbitAim.copy(AHEAD).applyQuaternion(input.armRotation);
       orbitBack.copy(orbitArm).negate();
       const yawOff = wrapDegrees(yawOf(orbitAim) - yawOf(orbitBack)), pitchOff = pitchOf(orbitAim) - pitchOf(orbitBack);
       aimYaw = yawOff + wrapDegrees(aimYaw - yawOff) * share;
       aimPitch = pitchOff + (aimPitch - pitchOff) * share;
     }
-    this.position.copy(input.pivot).addScaledVector(orbitOut, reach);
+    this.place(orbitOut, yaw, pitch);
+    const room = Math.max(ORBIT.reachLeast, this.clearance.resolve(input.world, input.pivot, orbitOut, reach, dt, false));
+    this.reach = Math.min(room, mix(room, this.reach, share * Math.exp(-6 * dt)));
+    this.position.copy(input.pivot).addScaledVector(orbitOut, this.reach);
     orbitBack.subVectors(input.pivot, this.position);
     this.place(orbitAim, yawOf(orbitBack) + aimYaw, clamp(pitchOf(orbitBack) + aimPitch, -89, 89));
     lookRotation(orbitAim, this.rotation);
-    if (this.weight <= 0) { this.active = false; this.returning = false; this.swingYaw = NaN; }
   }
 
-  private takeUp(position: THREE.Vector3, rotation: THREE.Quaternion, pivot: THREE.Vector3): void {
-    orbitArm.subVectors(position, pivot);
-    const reach = orbitArm.length();
+  private takeUp(input: OrbitInput): void {
+    // Preserve the visible eye on entry. Keep collision lift and shortening
+    // separate from the player's requested pitch and orbit radius.
+    if (!this.active) this.clearance.lift = input.armLift;
+    const position = this.active ? this.position : input.armPosition;
+    const rotation = this.active ? this.rotation : input.armRotation;
+    orbitArm.subVectors(position, input.pivot);
     this.yaw = yawOf(orbitArm);
-    this.pitch = clamp(pitchOf(orbitArm), ORBIT.pitchLeast, ORBIT.pitchMost);
+    this.pitch = clamp(pitchOf(orbitArm) - this.clearance.lift, ORBIT.pitchLeast, ORBIT.pitchMost);
     this.wantYaw = this.yaw; this.wantPitch = this.pitch;
-    this.radius = clamp(reach, ORBIT.radiusLeast, ORBIT.radiusMost);
+    this.radius = clamp(input.armTarget.distanceTo(input.pivot), ORBIT.radiusLeast, ORBIT.radiusMost);
     this.wantRadius = this.radius;
-    this.reach = reach;
+    this.reach = orbitArm.length();
     this.swingYaw = NaN;
     orbitAim.copy(AHEAD).applyQuaternion(rotation);
     orbitBack.copy(orbitArm).negate();
@@ -514,11 +562,6 @@ class FreeOrbit {
   private place(out: THREE.Vector3, yaw: number, pitch: number): void {
     const a = yaw * DEG, b = pitch * DEG;
     out.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
-  }
-
-  private room(world: ArmWorld, pivot: THREE.Vector3, direction: THREE.Vector3, far: number): number {
-    const touch = world.spherecast(pivot, direction, far, ARM.castRadius);
-    return touch === null ? far : Math.max(ORBIT.reachLeast, touch - .05);
   }
 }
 
@@ -794,8 +837,8 @@ export class ParkChaseCamera {
     const dx = steer ? controls.lookX * lookRate + this.pending.x * lookScale : 0;
     const dy = steer ? -controls.lookY * lookRate + this.pending.y * lookScale : 0;
     this.pending.set(0, 0);
-    this.free.update(dt, {pivot: this.arm.lookPoint, armPosition: this.arm.position, armRotation: this.arm.rotation,
-      world: this.world, dx, dy, wheel: 0,
+    this.free.update(dt, {pivot: this.arm.lookPoint, armTarget: this.arm.trk, armPosition: this.arm.position, armRotation: this.arm.rotation,
+      armLift: this.arm.lift, world: this.world, dx, dy, wheel: 0,
       allowed: steer, grounded: this.grounded, speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
       driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.brakeHeld,
       rolling: TUNING.parkCamRollingLook > .5, release: TUNING.parkCamLookReturn});

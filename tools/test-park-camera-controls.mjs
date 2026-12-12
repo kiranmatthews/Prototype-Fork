@@ -84,6 +84,65 @@ try {
       `a standing look should hold about 45° (${result.standstillLook})`);
   }
 
+  // A low barrier behind a stopped rider used to make the arm rise, see a
+  // clear path, drop back behind the barrier and pull in again indefinitely.
+  {
+    const barrier = new THREE.Mesh(new THREE.BoxGeometry(6, 2, .2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    barrier.position.set(0, 1, 1.7);
+    barrier.updateMatrixWorld();
+    const empty = level.raycastGround;
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);
+    const pivot = p.pos.clone().setY(TUNING.parkCamAim);
+    const reach = () => camera.position.distanceTo(pivot);
+    run(.5, cam, camera, p, {});
+    const normal = camera.position.clone();
+    level.raycastGround = ray => ray.intersectObject(barrier, false);
+    run(1, cam, camera, p, {});
+    const settled = camera.position.clone();
+    for (let i = 0; i < steps(3); i++) {
+      tick(cam, camera, p);
+      assert.ok(reach() > 5 && camera.position.distanceTo(settled) < .05, 'the camera pumped against a low barrier');
+      const ray = new THREE.Raycaster(pivot, camera.position.clone().sub(pivot).normalize(), 0, reach());
+      assert.equal(level.raycastGround(ray).length, 0, 'the camera looked through the barrier');
+    }
+
+    // A full-height wall still limits the shot. Looking away should recover
+    // the normal distance even if the look began against the wall.
+    barrier.scale.y = 8;
+    barrier.updateMatrixWorld();
+    run(1, cam, camera, p, {});
+    assert.ok(camera.position.z < 1.6, 'the camera crossed the wall');
+    tick(cam, camera, p, { pointer: [600, 0] });
+    run(2, cam, camera, p, {});
+    assert.ok(cam.diagnostics.orbiting && camera.position.z < 0, 'free look did not turn away from the wall');
+    assert.ok(Math.abs(reach() - normal.distanceTo(pivot)) < .05, 'free look kept the wall-shortened distance');
+    assert.ok(Math.abs(camera.position.y - normal.y) < .05, 'free look kept the collision lift');
+
+    // With a ceiling over the wall there is no route above it.
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(10, .2, 10), barrier.material);
+    ceiling.position.y = 3.2;
+    ceiling.updateMatrixWorld();
+    level.raycastGround = ray => ray.intersectObjects([barrier, ceiling], false);
+    const covered = new ParkChaseCamera();
+    run(1, covered, camera, p, {});
+    assert.ok(camera.position.y < 3.1 && camera.position.z < 1.6, 'the arm passed through the ceiling or wall');
+
+    // Moving sideways, the predicted path crosses a post that the actual
+    // view misses. The rider stops before reaching it.
+    barrier.scale.set(.05, 8, 1);
+    barrier.position.set(1.4, 1, 1);
+    barrier.updateMatrixWorld();
+    level.raycastGround = ray => ray.intersectObject(barrier, false);
+    const passing = new ParkChaseCamera();
+    run(.5, passing, camera, p, {});
+    tick(passing, camera, p, { velocity: new THREE.Vector3(8, 0, 0) });
+    assert.ok(camera.position.distanceTo(p.pos) > 6.5, 'a predicted obstruction alone pulled the eye in');
+    level.raycastGround = empty;
+    ceiling.geometry.dispose();
+    barrier.geometry.dispose();
+    barrier.material.dispose();
+  }
+
   // Answer 16: the right stick looks round him while he rolls, and hands back when let go.
   {
     const cam = new ParkChaseCamera(), camera = shot(), p = rider(true);

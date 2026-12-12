@@ -17888,3 +17888,11 @@ The animated contact checks cover 17 movement cases including crawling and swimm
 The first local production build was playable about 11 minutes after the brief. The test course has fourteen 40 m sections, each with a clear centre, a steel rail, a trip bar, a ramp to a grindable ledge and two halfpipe walls. K and L or the on-screen arrows move one material at a time. The [listening guide](PLAYER_FOLEY.md#sound-check) covers the markings and special surfaces.
 
 The first obstacle run caught the board following a continuous halfpipe floor under the ramp. Separating the floor and walls fixed the approach. The focused test covers every surface and wheel loop, the ramp landings, both lip launches and returns, the rail, trip bar, checkpoint navigation, falls and the gate. Chromium at MAX/native verified the controls and material readout. The broader `check:levels` task encounters a pre-existing missing `document.documentElement` in the jungle asset test fixture.
+
+## 2026-12-12 — Park camera close-ups at Shopify Beach
+
+The first local camera fix was playable about nine minutes after the report. Both the chase and free look now check the unobstructed camera angle each frame. They lift over a bank when there is room and ease down when the path clears. A predicted collision can start the lift. Only an obstruction on the actual sightline can pull the camera closer. Turning away from a wall restores the requested height and distance.
+
+The first recording reached the 20-minute limit. Reconstructing its last turn at the plaza pool with the default pitch showed the camera pulling from 6.34 m to 2.49 m from its aim point. The recording stores heading but omits pitch and camera distance. In a 60 Hz comparison using the second recording's inputs, the minimum distance in the final 20 seconds rose from 2.92 m to 4.26 m. The original camera spent 91 of those 1,200 frames inside 4 m and the revised camera spent none. Tight spaces can still require a shorter shot.
+
+The park camera and Shopify Beach checks cover a low barrier, a ceiling, a passing obstacle, recovery from free look, the pool bank and the wall by the logistics building. In Chromium at native 1280×720, the camera kept the whole skater in frame at both locations and eased down when turned away. The console showed no errors. The lens, steering rules and skating physics are unchanged.

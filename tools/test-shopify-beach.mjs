@@ -10,7 +10,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
 
-await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Level, Player }) => {
+await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNING, Level, Player }) => {
   const { findLevel, parseCustomLevelJson } = await server.ssrLoadModule('/src/level.ts');
   const { SHOPIFY_BEACH_SPAWN, SHOPIFY_BEACH_LEVEL } = await server.ssrLoadModule('/src/levels/shopify-beach.ts');
   stock.dispose();
@@ -156,6 +156,46 @@ await withSkateRuntime(async ({ server, scene, level: stock, CONST, TUNING, Leve
     step(30);
     assert.ok(!finished && p.state !== 'finished', 'standing in the plaza corner ends nothing');
     assert.ok(p.grounded && p.pos.y > 19 && p.pos.y < 22, `he stands on the plaza there (${p.pos.y.toFixed(2)} m)`);
+
+    // The first replay ends on this bank. Sweep through its recorded
+    // headings at the default pitch, then look back across the pool.
+    const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
+    const chase = new ParkChaseCamera(), eye = new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
+    const facing = new THREE.Vector3(Math.sin(-.6332), 0, Math.cos(-.6332));
+    p.resetRacePosition(level, new THREE.Vector3(-84.5435, 10.5253, 56.2174), facing, true);
+    assert.equal(p.groundHit?.name, 'plaza pool');
+    const pivot = p.pos.clone();
+    const controls = makeInput({ lookX: 0, lookY: 0 });
+    const draw = () => {
+      chase.beforeStep(p);
+      chase.afterStep(p);
+      chase.update(eye, dt, p.pos, p, level, controls, 1);
+      pivot.copy(p.pos).setY(p.pos.y + TUNING.parkCamAim);
+      return eye.position.distanceTo(pivot);
+    };
+    const radius = draw(), startY = eye.position.y;
+    for (const drag of [632, -632]) {
+      chase.pointer(drag, 0);
+      for (let i = 0; i < 75; i++) {
+        assert.ok(Math.abs(draw() - radius) < .05, 'looking across the bank zoomed in on the rider');
+        const ray = new THREE.Raycaster(pivot, eye.position.clone().sub(pivot).normalize(), .01, radius);
+        assert.equal(level.raycastGround(ray).length, 0, 'the pool wall blocked the rider');
+      }
+      if (drag > 0) assert.ok(eye.position.y > startY + .5, 'the eye did not rise over the pool bank');
+      else assert.ok(Math.abs(eye.position.y - startY) < .05, 'the eye stayed raised after looking away');
+    }
+
+    // The second run finishes obliquely against the logistics building.
+    // The chase should keep its heading and use the available space above.
+    facing.set(Math.sin(-.8042), 0, Math.cos(-.8042));
+    p.resetRacePosition(level, new THREE.Vector3(152.8991, 17.5998, -94.6305), facing, true);
+    for (let i = 0; i < 90; i++) {
+      const distance = draw();
+      assert.ok(distance > 5.5, `the logistics wall pulled the camera to ${distance} m`);
+      const sight = eye.position.clone().sub(pivot).normalize();
+      assert.equal(level.raycastGround(new THREE.Raycaster(pivot, sight, .01, distance)).length, 0);
+      assert.ok(sight.setY(0).normalize().dot(facing) < -.99, 'the camera turned the controls at the wall');
+    }
     console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), a swim back to the beach, rail grind, and no gate or pad.`);
   } finally {
     globalThis.fetch = ownFetch; console.warn = ownWarn;
