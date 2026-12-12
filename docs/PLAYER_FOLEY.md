@@ -33,7 +33,7 @@ The course uses real objects. Different simulations need their own actors, camer
 | Owner | Repeatable checks |
 | --- | --- |
 | Jungle Cup and park skating | Countdown, trick streak, special, bail, reset and results. Push, put the board down, pivot both ways, stop, drop in and transfer a spine. The park has its own mute switch and media. |
-| Coastal Street, Rolling Bones, Cave Collapse and Jungle Minefield | Kite release, scrape and grab. Let the boulder catch the camera. Check the rolling bed, camera rush and three impacts separately. Test debris, collapse, mine alarm and detonation. |
+| Coastal Street, Rolling Bones and Jungle Minefield | Kite release, scrape and grab. Let the boulder catch the camera. Check the rolling bed, camera rush and three impacts separately. Test debris, mine alarm and detonation. |
 | Rooftop Relay and Carlisle harbour | Wait for a storm, pause mid-thunder and change level. Approach and leave the water, climb high, drop and teleport. Listen for distance and height changes, stopped tails and resumed beds. |
 | Crab Chief, Ghost Train, Nightworks and Side Platform Lab | Compare boss warning, slam, sweep, projectile, hit, phase and defeat. Check ghost metal steps, goblin calls, guardians, moving rails, special hazards and locked trick rails in context. |
 | Campaign, map, bonus and UI | Walk, board, turn and arrive on the map. Enter and exit a bonus, bank crates, collect gems, start a trial or combo and watch the results count up. Check touch feedback on a touch device, fast transitions, menu pause and page hide. Use a campaign save for gated rewards. |

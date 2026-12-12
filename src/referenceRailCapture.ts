@@ -4,7 +4,7 @@ import type {Rail,RailSample} from './rails';
 export type NativePoint=[number,number,number];
 export interface ReferenceRailFrame {origin:NativePoint;axes:NativePoint;unit:number;}
 // Native 20.12 line-pair decisions, independently checked against the pinned
-// source's C++ and GTE routines. See docs/mall/rail-capture.json.
+// source's C++ and GTE routines. See tools/test-school-source-capture-math.mjs.
 const short=(n:number)=>(n<<16)>>16;
 const sub=(a:NativePoint,b:NativePoint):NativePoint=>a.map((n,i)=>(n-b[i])|0) as NativePoint;
 const shift=(a:NativePoint,b:number):NativePoint=>a.map(n=>n>>b) as NativePoint;

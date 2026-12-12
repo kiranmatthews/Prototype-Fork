@@ -1,6 +1,6 @@
 # Unity level ports
 
-This pass covers six current Unity scenes. Five remain source-owned
+This pass covers four Unity scenes. Three remain source-owned
 `CustomLevelData`; Beachside Run now composes its component-authored gameplay
 overlay with the already-audited Unity sand/ocean/post runtime. Imported Unity
 meshes never own gameplay collision.
@@ -19,13 +19,9 @@ meshes never own gameplay collision.
 | Browser level | Unity authority | Notes |
 | --- | --- | --- |
 | Beachside Run | `BeachfrontRun.unity` / `SourceLevelPortSceneBuilder.BeachfrontRun.cs` | One consolidated level: exact 371×65 sand, curved MatrixRex ocean/post stack and dense camera spine; seven continuous procedural boardwalk runs, source actors, separate coast/cliff collision, and 150 instances of the aggressively compressed Stonecliff Bastion mesh. |
-| Bonus Level | `BonusLevel.unity` and partial builders | Seven supports, all 33 puzzle crates, lift, rail crossing, one-line containment and the registered four-layer parallax painting. |
 | Coastal Street Run | `CoastalStreetRun.unity` / `SourceLevelPortSceneBuilder.CoastalStreetRun.cs` | Exact 23-grade road, four gaps, 46 shoulders, source-count actors, 64-house left-side town rhythm and painted route arrows. The screen-right coast uses the authored 3.4 km MatrixRex ocean layout and the shared Beachside sand material instead of the former blue slab/procedural-sand approximation. |
 | Island Hopper | `IslandHopper.unity` / builder | Five four-ring sand shelves and one-draw animated foam, eleven source-topology timber/scaffold paths, exact jump joins, two snapping ropes, the MatrixRex ocean and authored actor rhythm. |
 | Jungle Gate Run | `JungleGateRun.unity` / builder | Fourteen side-view platforms, two kickers, six thorn gaps, required grind rails, bounce crates and depth containment. Its level-local full ledge assist turns all six source-disabled receiving terraces into generous recovery catches without moving the rail/skate gaps; a normal Boing still cannot clear either Arrow climb. |
-| MeshyLook Thorn Courtyards | `MeshyLookDev.unity` / `MeshyLookDevSceneBuilder.cs` | Four instances of the actual compressed Meshy stone courtyard, hidden deterministic ride hulls, visible thorn wells, eight ridge rails, a forward-looking +X camera, and code-native pulsing thorns. A web-only finish makes the Unity look-dev row a complete menu level. |
-
-The Unity bonus above is retained as the original challenge/reference. Campaign bonus platforms now use the shorter, easier `src/levels/bonus-easy.ts` course (18 crates and two short gaps); see `docs/BONUS_FLOW.md`.
 
 ## Shared presentation
 
@@ -36,11 +32,6 @@ global conveniences, not level-owned saved values; this intentionally leaves
 room for per-level persistence later without maintaining multiple render
 stacks. The source values, stage order, performance caps and diagnostics are
 recorded in `docs/UNITY_VISUAL_TREATMENT.md`.
-
-Bonus uses the four owner-supplied, registered 1672×941 layers in
-`public/bonus-parallax/`. A camera-aligned compositor preserves the Unity
-motion vectors, aspect-cover crop, smooth player-driven offset, warm-window
-emission and ambient drift.
 
 ## Beachside consolidation
 
@@ -120,14 +111,6 @@ highest valid support at or immediately below their authored base before using
 the legacy upward-repair path, preventing the lower sand shelf from stealing a
 crate that belongs on the timber deck.
 
-## Thorn fairness
-
-The Meshy thorn artwork is procedural and visual-only. Each glowing cluster
-keeps the source visual footprint (about `2.14 × 1.01 × 2.26 m`) while its
-separate lethal core is only `1.15 × 1.25 m` in XZ and tops out just below the
-deck. This removes the Unity version's roughly half-metre early kill on every
-side while retaining luminous tips as readable warning.
-
 ## Deliberate approximations
 
 - Beachside deliberately joins Unity's four jump islands in each boardwalk
@@ -143,8 +126,3 @@ side while retaining luminous tips as readable warning.
 - Island Hopper batches the five playable-island foam rings into one draw and
   omits the source's 18 distant sea-stack foam rings with the reduced distant
   rock dressing.
-- Bonus's direct floating mask uses a mask crate until a standalone custom
-  mask-pickup component is introduced.
-- The actual Meshy courtyard now ships as a 127 KB visual-only GLB. Hidden
-  procedural ride hulls keep browser collision deterministic; thorn geometry
-  and its smaller lethal cores remain code-native.

@@ -40,4 +40,4 @@ await withBlockworksRuntime(async r=>{
  assert.equal(normalizeCustomLevelData({...data,components:[...data.components,{...mesh,breakable:'sign'}]}),null);
  assert.equal(normalizeCustomLevelData({...base,components:[...base.components,...Array.from({length:129},(_,i)=>({...mesh,breakGroup:i+1}))]}),null);
  level.dispose();console.log(JSON.stringify({sweptThinPanel:true,diagonalMiss:true,groupedContact:true,oneShot:true,borrowedResourcesRetained:true,fragmentLifetime:true,resetCycles:20,editorRoundTrip:true,invalidDataRejected:true}));
-},{modulePath:'/src/levels/mall-measured.ts',source:()=>base,levelId:'breakable-test',maxFrames:1});
+},{modulePath:'/src/breakableScenery.ts',source:()=>base,levelId:'breakable-test',maxFrames:1});

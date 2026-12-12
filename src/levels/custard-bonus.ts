@@ -1,5 +1,4 @@
 import type {CustomComponent,CustomLevelData} from '../level';
-import {EASY_BONUS_LEVEL} from './bonus-easy';
 import {buildCreekBank,buildCreekCollision,type CreekBank} from './custard-terrain';
 import {arrangeWillowmillCrates} from './custard-crate-arrangement';
 
@@ -13,8 +12,7 @@ const sampler={point:(s:number,y=0,u=0):P=>[s,y,u],height:()=>0};
 const prop=(dkind:CustomComponent['dkind'],p:P,s:P,yaw=0,nm='Custard bonus scenery',color='#ffffff')=>
   C.push({t:'decor',dkind,p,s,yaw,color,scenerySolid:false,solid:false,edgeGrinding:false,grp:91,nm});
 
-// These established anchors define the sculpted bank. Keep that geometry
-// independent of subsequent crate changes in the shared Easy Street room.
+// Keep the sculpted bank independent of subsequent crate changes.
 const BANK_ANCHORS=[-9,-6,-3,0,7,10,13,16,16,18,25,28,31,34,37,40,43,46,50];
 for(const [a,b,y] of [[-16,2,0],[4,20,.35],[22,54,0]]){
   const anchors=BANK_ANCHORS.filter(x=>x>=a&&x<=b)
@@ -38,8 +36,16 @@ for(const [a,b,y] of [[-16,2,0],[4,20,.35],[22,54,0]]){
   for(let x=a+2,i=0;x<b-1;x+=4.1,i++)for(const z of [-3.4,3.4])
     prop('custardboulder',[x,y-4.4,z],[4.8,4.437,4.137],i*67,'Custard bonus eroded stone face','#fff9e6');
 }
-for(const c of EASY_BONUS_LEVEL.components)if(c.t!=='platform')C.push(JSON.parse(JSON.stringify(c)));
-for(const c of C)if(c.t==='gate')c.nm='Custard bonus return above the millpond';
+for (const x of [-11, -8, -5, -2, 6, 9, 12, 15, 24, 27, 30, 33, 36, 39, 42])
+  C.push({ t: "wumpa", p: [x, (x >= 4 && x <= 20 ? 0.35 : 0) + 1.15, 0], grp: 2 });
+for (const z of [-0.83, 0.83]) C.push({ t: "wall", p: [19, -14, z],
+  s: [80, 42, 0.6], invisible: true, nm: "Side-scrolling boundary", grp: 3 });
+C.push(
+  { t: "zone", p: [19, 0, 0], s: [80, 1, 18], dir: "E", grp: 3 },
+  { t: "camnode", p: [-18, 0, 0], radius: 5, grp: 3 },
+  { t: "camnode", p: [56, 0, 0], radius: 5, grp: 3 },
+  { t: "gate", p: [50, 0, 0], yaw: 90, nm: 'Custard bonus return above the millpond', grp: 4 },
+);
 
 // Three real depth bands: generated distant valley, alpha woodland, then
 // individually instanced meshy trees/rock/mill silhouettes and live water.
@@ -65,11 +71,15 @@ for(const [a,b] of [[2,4],[20,22]])C.push({t:'pit',p:[(a+b)/2,-3.1,0],s:[b-a,1,9
 
 arrangeWillowmillCrates(C);
 export const CUSTARD_BONUS_LEVEL:CustomLevelData={
-  ...EASY_BONUS_LEVEL,name:'Bonus: Willowmill Cache',sky:'sunset',killY:-9,
+  v:1,spawn:[-12,.12,0],hudMode:"bonus",name:'Bonus: Willowmill Cache',sky:'sunset',killY:-9,
   jungleAtmosphere:true,jungleStyle:'painterly',jungleDepthFade:false,keepPlayFog:true,
   atmosphere:{fogEnabled:true,fogNear:48,fogFar:180,fogColor:'#c8ab83',ambientSky:'#e4dac1',ambientGround:'#9a8860',
     ambientIntensity:1.65,sunColor:'#ffdab0',sunIntensity:2.0,fillColor:'#c4d8ce',fillIntensity:.58,shadowStrength:.72,
     sunDirection:[-.7,.65,.3],drawDistance:250,backdrop:'painted sky',fallbackTop:'#ddbcaf',fallbackBottom:'#ffda99',
     fallbackFog:'#c8ab83',fallbackSunColor:'#ffe3a4',fallbackSunU:.2,fallbackSunV:.4,fallbackStars:false,fallbackRidges:false},
-  components:C,groups:[...EASY_BONUS_LEVEL.groups!,{id:91,nm:'Storyboard · layered willow millpond'},{id:92,nm:'Storyboard · live creek water'}],
+  components:C,
+  groups:[
+    {id:1,nm:'Permanent broad terraces'}, {id:2,nm:'Safe rewards'},
+    {id:3,nm:'Left-to-right camera and containment',editorOnly:true}, {id:4,nm:'Return gate'},
+    {id:91,nm:'Storyboard · layered willow millpond'},{id:92,nm:'Storyboard · live creek water'}],
 };

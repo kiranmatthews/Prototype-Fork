@@ -176,7 +176,7 @@ try {
   assert.equal(registry.setUserLevels([...retired, 'u1'].map(id => ({id, name:data.name, data}))), true);
   for (const id of retired) assert.equal(registry.findLevel(id), null, id);
   assert.equal(registry.findLevel('u1').name, data.name);
-  assert.ok(registry.findLevel('spaghetti-rails-platforming')?.data.railNavigation);
+  assert.equal(registry.findLevel('spaghetti-rails-platforming'), null);
 
   console.log('PASS inactive slots, unchanged map trails, boss progression, reward totals and V1 saves.');
 } finally {

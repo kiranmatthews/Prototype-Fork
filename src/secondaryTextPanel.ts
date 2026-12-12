@@ -53,7 +53,7 @@ export function createSecondaryTextPanel(): HTMLDetailsElement {
   const style = document.createElement("style");
   style.textContent = `
     .secondary-text-tuner { display:none; position:fixed; z-index:130; left:16px; top:16px; color:#e9eff3; font:13px/1.4 system-ui,sans-serif; }
-    body:not(.game-shell-transitioning):not(.game-debug-hidden) .secondary-text-tuner { display:block; }
+    body:not(.game-debug-hidden) .secondary-text-tuner { display:block; }
     .secondary-text-tuner summary { cursor:pointer; width:max-content; padding:7px 11px; border:1px solid #a6b6c4; border-radius:5px; background:#15212bea; font-size:11px; font-weight:800; }
     .secondary-text-tuner-body { width:310px; max-width:calc(100vw - 32px); max-height:calc(100dvh - 150px); overflow:auto; box-sizing:border-box; padding:12px; background:#15212bf5; border:1px solid #8194a2; border-radius:0 8px 8px; }
     .secondary-text-tuner header { display:flex; align-items:center; justify-content:space-between; gap:8px; }

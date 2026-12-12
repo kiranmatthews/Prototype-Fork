@@ -12,7 +12,7 @@ try {
   for(const test of [
     {name:'lite-stack',level:'flats',lite:true},
     {name:'native-stack',level:'flats',native:true},
-    {name:'bonus-lane',level:'bonus-easy'},
+    {name:'bonus-lane',level:'bonus-custard-creek'},
     {name:'foundry',level:'codex-lab',native:true},
   ]) {
     if(process.env.CRATE_BROWSER_CASES&&!process.env.CRATE_BROWSER_CASES.split(',').includes(test.name))continue;

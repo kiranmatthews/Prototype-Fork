@@ -2,7 +2,7 @@
 
 The pursuit course grows from twelve counted rewards to sixty in eighteen groups, ten per checkpoint section. All rewards are on shared ground: before the pursuit, inside the five protected checkpoint rooms, or after the final catwalk. The behind-start group and last supplies are deliberate count checks. Four masks prepare the chase; safe rewards remain wood and mystery crates. The six steel steering obstacles and seventeen existing enemies retain their positions, patrols and three counters. Although the source considers Nitro candidates, its existing clearance filter removes all of them; the effective level has no Nitro and needs no remote switch.
 
-Easy Street is reused unchanged from the preceding [Ghost Train review](../ghost-train/README.md), where native and browser runs collected all twenty-four crates and earned its gem. The parent tally is 89: sixty ordinary crates, five checkpoints and twenty-four bonus crates.
+Willowmill Cache supplies the shared bonus. The parent tally is now 92 with sixty ordinary crates, five checkpoints and 27 bonus crates.
 
 Validation:
 

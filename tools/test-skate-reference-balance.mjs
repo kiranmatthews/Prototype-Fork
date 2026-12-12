@@ -6,7 +6,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 // Compile the vetted balance statements directly from the pinned research
 // checkout. Keep third-party C++ in /tmp, not copied into the game repository.
-const sourcePath=process.env.THPS_PHYSICS_CPP||'/private/tmp/mall-recreation/research/decomp/game_src_physics.cpp';
+const sourcePath=process.env.THPS_PHYSICS_CPP||'/tmp/skate-reference/research/decomp/game_src_physics.cpp';
 const source=await readFile(sourcePath,'utf8');
 const sourceSHA256=createHash('sha256').update(source).digest('hex');
 const catchStart=source.indexOf('\tif (mRailStart != m6E4)');
@@ -15,7 +15,7 @@ const catchBody=source.slice(catchStart,catchEnd);
 const balanceStart=source.indexOf('\tmBalance += mBalance / (GetStat(3) * 3 + 28)');
 const balanceEnd=source.indexOf('\n\t{\n\t\tMATRIX Rail_RotMatrix;',balanceStart);
 assert.ok(catchStart>0&&catchEnd>catchStart&&balanceStart>0&&balanceEnd>balanceStart);
-const dir='/private/tmp/mall-recreation/balance-oracle24';await mkdir(dir,{recursive:true});
+const dir='/tmp/skate-reference/balance-oracle24';await mkdir(dir,{recursive:true});
 const cpp=`#include <iostream>\n#include <cstdint>\n#include <cstdlib>\n#define ABS(x) std::abs(x)
 uint32_t seed=1; int Rnd(int n){seed=seed*1664525u+1013904223u;return int((uint64_t(seed)*n)>>32);}
 int Cheat_L2KillsBaddies=0;
@@ -90,6 +90,7 @@ await withSkateRuntime(async({server,THREE,Player,Level,scene,CONST})=>{
   }
  }finally{l.dispose();}
  const report={integration,sourcePath,sourceSHA256,sourceRevision:'d9319c8d5b42c431de02bec0f02f0cf955f2fbae',oracle:'Compiled unmodified source balance/catch statements with deterministic RNG and state stubs.',scenarios,optionalOnExistingProfiles:true,invalidStatsRejected:true};
- await writeFile('/private/tmp/mall-recreation/measured/reference-balance.json',JSON.stringify(report,null,2));
+ await mkdir('/tmp/skate-reference/measured',{recursive:true});
+ await writeFile('/tmp/skate-reference/measured/reference-balance.json',JSON.stringify(report,null,2));
  console.log(JSON.stringify(report));
 });

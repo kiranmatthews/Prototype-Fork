@@ -23,7 +23,7 @@ retained through the app update and rendered all eight new models afterward.
 | Carlisle Coast | 28 |
 | Coastal Street Run | 16 |
 | Codex Geometry Lab | 12 |
-| Treehouse Trail, Slipstream, Nightworks, World Map, Descent, Beachside Run, both Bonus levels, Island Hopper, Jungle Gate Run, Meshylook Thorns, Jungle Cup, Chimeworks and Backport Lab | 0 |
+| Treehouse Trail, Slipstream, Nightworks, World Map, Descent, Beachside Run, Island Hopper, Jungle Gate Run, Jungle Cup and Chimeworks | 0 |
 
 Synced overrides also passed: Flats 3, Sky 2, Carlisle 28 and Slipstream 0.
 Grindosaurus and Angry Ball are separate mechanics and were explicitly excluded

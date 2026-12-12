@@ -3,7 +3,6 @@ import { createCalderaBonus } from './nightworks-caldera-bonus';
 import { TEMPLE_NIGHT_ATMOSPHERE } from './temple-night-route';
 import type { CustomLevelData, LevelEntry, SkyPreset } from '../level';
 import { campaignLevelById, campaignLevelByKey, levelAllowsBonus } from '../campaign';
-import { EASY_BONUS_LEVEL } from './bonus-easy';
 import {RUMBLEWATER_BONUS_LEVEL} from './rumblewater-bonus';
 import {ROLLING_BONES_BONUS_LEVEL} from './rolling-bones-bonus';
 import { CUSTARD_BONUS_LEVEL } from './custard-bonus';
@@ -154,13 +153,16 @@ BONUS_LEVEL_ENTRIES.push({id:'bonus-cinder-sanctum',name:CINDER_VAULT_BONUS_LEVE
 BONUS_BY_PARENT_ID.set('powderkeg-peak',POWDERKEG_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-powderkeg-peak',name:POWDERKEG_BONUS_LEVEL.name,data:POWDERKEG_BONUS_LEVEL});
 
-/** Unknown editor courses keep the small safe room; campaign aliases share
- * their parent's explicit room, so renamed/editable replacements stay linked. */
-export function resolveBonusLevel(parentId:string):CustomLevelData {
+// The picker groups only explicitly linked rooms with their parent.
+export function authoredBonusLevel(parentId:string):CustomLevelData | undefined {
   const definition=campaignLevelById(parentId)??campaignLevelByKey(parentId);
-  // Island slot changes must not detach an existing course's authored bonus.
   return BONUS_BY_PARENT_ID.get(definition?.levelId??parentId)
-    ??BONUS_BY_KEY.get(definition?.progressKey??parentId)??EASY_BONUS_LEVEL;
+    ??BONUS_BY_KEY.get(definition?.progressKey??parentId);
+}
+
+// Unassigned entrances and editor courses use Willowmill's short terrace route.
+export function resolveBonusLevel(parentId:string):CustomLevelData {
+  return authoredBonusLevel(parentId) ?? CUSTARD_BONUS_LEVEL;
 }
 
 const UNCOUNTED_CRATES=new Set(['metal','metalbounce','bang','nitrobang']);

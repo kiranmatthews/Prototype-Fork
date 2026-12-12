@@ -623,10 +623,6 @@
       "sourceSha256": "0b4e479912c07ba5c6f1f25f18108a7999fcc2189e98070e9d4f9b6df03ae735",
       "sourceBytes": 166576
     },
-    "meshy/ancient-stone-courtyard.glb": {
-      "sourceSha256": "820899ca1d314fb56cccc7eeb49caa15d9e9f05fe3e16e5a42ae97ea53b01ebb",
-      "sourceBytes": 129660
-    },
     "models/crossbones.glb": {
       "sourceSha256": "c1b40d2636f43417aac129a139b1b37b868870e4435887d66d05331259373ae7",
       "sourceBytes": 81948
@@ -6647,31 +6643,6 @@
       "max": 25,
       "psnr": 40.57532381154813,
       "savedBytes": 20700
-    },
-    {
-      "sourceSha256": "abc4436806bf693f94b86a8379bf3285e344ef4c987181951edb6821ede69e13",
-      "sourceBytes": 63262,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "meshy/ancient-stone-courtyard.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "a6c75d6de36a9d7de43df3a5824e4b8faae02d25a94928970b92ec464706b693",
-      "encodedBytes": 45182,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.647082010904948,
-      "p99": 6.0,
-      "max": 18,
-      "psnr": 41.28497147584479,
-      "savedBytes": 18080
     },
     {
       "sourceSha256": "b4e7f2c3fc0f1c305b9693826d5926e5d3d30cfd76da62cb8ed17eb2a34bb683",

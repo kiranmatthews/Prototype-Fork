@@ -328,8 +328,12 @@ export class GameFlowUI {
     void rooReady.then(() => this.invalidatePreCrt());
   }
 
+  get isLoading(): boolean {
+    return this.startupLoading || this.transitionActive;
+  }
+
   get blocksGameplay(): boolean {
-    return this.startupLoading || this.transitionActive || this.screen !== null;
+    return this.isLoading || this.screen !== null;
   }
 
   setStartupLoading(active: boolean): void {
@@ -562,7 +566,7 @@ export class GameFlowUI {
 
   /** Options/Escape/P routing is polled by the gameplay Input owner. */
   handlePauseToggle(): boolean {
-    if (this.transitionActive) return true;
+    if (this.isLoading) return true;
     if (this.screen === 'trick-guide' || this.screen === 'language') { this.goBack(); return true; }
     if (this.screen === "confirm-level-select") {
       this.screen = "level-select";
@@ -1900,7 +1904,7 @@ export class GameFlowUI {
   }
 
   /** Pause and M share one persisted switch, including debug focus ownership. */
-  private toggleDeveloperChrome(persist = true): void {
+  toggleDeveloperChrome(persist = true): void {
     const restoreMenuFocus = this.isDeveloperChromeTarget(document.activeElement);
     this.debugVisible = !this.debugVisible;
     this.callbacks.onDeveloperChromeChange?.(this.debugVisible);
@@ -1927,7 +1931,6 @@ export class GameFlowUI {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (this.startupLoading) return;
     const target = event.target as HTMLElement | null;
     const editing = target && !target.matches('.game-volume-input') && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
     if (editing && !(event.code === "KeyM" && target instanceof HTMLInputElement && ["checkbox", "range", "button"].includes(target.type))) return;
@@ -1936,7 +1939,7 @@ export class GameFlowUI {
       return;
     }
     if (this.isDeveloperChromeTarget(target)) return;
-    if (!this.screen || this.transitionActive || event.repeat) return;
+    if (!this.screen || this.isLoading || event.repeat) return;
     // With developer chrome exposed, let native Tab leave the roving GameFlow
     // buttons and reach those real controls. Arrows/gamepad still own the menu.
     if (this.debugVisible && event.code === "Tab") return;
@@ -2096,6 +2099,7 @@ export class GameFlowUI {
       this.focusFrame = requestAnimationFrame(() => {
         this.focusFrame = null;
         if (
+          !(this.debugVisible && this.isDeveloperChromeTarget(document.activeElement)) &&
           selected.isConnected &&
           this.navButtons[this.selected] === selected &&
           !selected.disabled
@@ -2227,7 +2231,7 @@ export class GameFlowUI {
       else element.setAttribute("aria-hidden", previous);
     }
     this.modalAriaHidden.clear();
-    this.focusBeforeModal?.focus({ preventScroll: true });
+    if (!this.isDeveloperChromeTarget(document.activeElement)) this.focusBeforeModal?.focus({ preventScroll: true });
     this.focusBeforeModal = null;
   }
 
@@ -2402,17 +2406,12 @@ export class GameFlowUI {
       body.game-shell-transitioning .game-hud-layer,
       body.game-shell-transitioning .tc-zone,
       body.game-shell-transitioning .tc-pause,
-      body.game-shell-transitioning .side-wrap,
-      body.game-shell-transitioning .hud-build,
-      body.game-shell-transitioning [data-crt-guest-panel-host],
-      body.game-shell-transitioning [data-render-quality-panel-host],
-      body.game-shell-transitioning [data-skateboard-panel-host],
-      body.game-shell-transitioning [data-spin-panel-host],
-      body.game-shell-transitioning visual-treatment-panel { opacity: 0 !important; pointer-events: none !important; }
+      body.game-shell-transitioning .hud-build { opacity: 0 !important; pointer-events: none !important; }
       body.game-shell-modal .game-hud-layer, body.game-warp-room .game-hud-layer { opacity: 0 !important; pointer-events: none !important; }
-      /* M is an explicit developer override. Its tools sit above the GameFlow
-         semantic buttons but below the transition curtain's hard input guard. */
-      body.game-debug-visible .side-wrap,
+      /* Only the debug drawers and their tabs cross the loading input guard.
+         A fatal startup error still owns the entire viewport. */
+      body.game-debug-visible #game-startup:not([data-failed]) { z-index: 100; }
+      body.game-debug-visible .side-wrap { z-index: 101 !important; }
       body.game-debug-visible .hud-build,
       body.game-debug-visible .hud-capbadge,
       body.game-debug-visible [data-crt-guest-panel-host],

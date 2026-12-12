@@ -59,7 +59,7 @@ compares the requested neutral materials and Nitro green. The
 
 Use `tools/crate-review-vite.config.ts` for an isolated dev cache.
 `crate-art-review.html` exposes the six-side, fruit-count, fragment contact and
-burst-pool checks. `crate-game-review.html?playtest&level=bonus-easy` exercises
+burst-pool checks. `crate-game-review.html?playtest&level=bonus-custard-creek` exercises
 the actual Player/Level behavior; append `&lite` for the quick pass. These are
 development harnesses, not new player-facing menus.
 

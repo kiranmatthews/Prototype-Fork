@@ -3,7 +3,6 @@
 
 This independent reader follows the documented six-channel codec and model-space
 transform contract. Original assets are inputs, never bundled with this tool.
-See docs/mall/actor-scale.json for source revisions, hashes and calibration limits.
 """
 import argparse
 import hashlib

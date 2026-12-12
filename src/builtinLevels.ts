@@ -30,11 +30,10 @@ import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
 import { JUNGLE_TERRACES_LEVEL } from "./levels/jungle-sequels";
 import { CINDER_SANCTUM_LEVEL } from './levels/cinder-sanctum';
 import { PIRATE_WRECK_LEVEL } from './levels/pirate-wreck';
-import { DESERT_CANYON_LEVEL, SPAGHETTI_RAILS_PLATFORMING_LEVEL, CAVE_COLLAPSE_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, WAREHOUSE_REFERENCE_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
+import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
 import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
 import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
-import { MALL_LEVEL } from './levels/mall';
 import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
@@ -43,7 +42,6 @@ import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
 import { BONE_YARD_LEVEL } from "./levels/bone-yard";
 import { TREEHOUSE_TRAIL_LEVEL } from "./levels/treehouse-trail";
-import { BACKPORT_LAB_LEVEL } from "./levels/backport-lab";
 import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
 import { SPIN_GLIDE_LAB_LEVEL } from "./levels/spin-glide-lab";
 import { EMBER_COURT_LEVEL } from './levels/ember-court';
@@ -53,7 +51,6 @@ import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
 import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
 import { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH } from './levels/banana-bay-water';
 import { UNITY_PORT_LEVELS } from "./levels/unity-ports";
-import { EASY_BONUS_LEVEL } from "./levels/bonus-easy";
 import { BONUS_LEVEL_ENTRIES, bonusCrateCount } from "./levels/themed-bonuses";
 import { jungleShore } from "./levels/jungle-shore";
 import { jungleRuinsDressing } from "./levels/jungle-ruins-art";
@@ -83,13 +80,11 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   {id:"hollowwake-descent",name:HOLLOWWAKE_LEVEL.name,data:HOLLOWWAKE_LEVEL},
   { id: "dark", name: "The Nightworks" }, // cycling platforms, phase rocks and torch-lit ferries
   { id: "nightworks-after-hours", name: NIGHTWORKS_AFTER_HOURS_LEVEL.name, data: NIGHTWORKS_AFTER_HOURS_LEVEL },
-  { id: 'spaghetti-rails-platforming', name: SPAGHETTI_RAILS_PLATFORMING_LEVEL.name, data: SPAGHETTI_RAILS_PLATFORMING_LEVEL },
   { id: "warproom", name: "Island World Map" }, // legacy id, graph-driven map runtime
   { id: "beachfront", name: "Beachside Run" },
   { id: "bryce-canyon", name: DESERT_CANYON_LEVEL.name, data: DESERT_CANYON_LEVEL },
   ...UNITY_PORT_LEVELS,
   { id: 'drowned-crown', name: PIRATE_WRECK_LEVEL.name, data: PIRATE_WRECK_LEVEL },
-  { id: "bonus-easy", name: EASY_BONUS_LEVEL.name, data: EASY_BONUS_LEVEL },
   ...BONUS_LEVEL_ENTRIES,
   { id: 'crab-chief', name: CRAB_CHIEF_LEVEL.name, data: CRAB_CHIEF_LEVEL },
   { id:'ghost-train', name:GHOST_TRAIN_LEVEL.name, data:GHOST_TRAIN_LEVEL },
@@ -102,16 +97,12 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'side-pipe-lab-forward', name: SIDE_PIPE_LAB_FORWARD_LEVEL.name, data: SIDE_PIPE_LAB_FORWARD_LEVEL }, // the same course met head-on, the camera behind the rider
   { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
   {id:'ember-court',name:EMBER_COURT_LEVEL.name,data:EMBER_COURT_LEVEL},
-  { id: "cave-collapse", name: CAVE_COLLAPSE_LEVEL.name, data: CAVE_COLLAPSE_LEVEL },
   { id: 'waterfall-climb', name: WATERFALL_CLIMB_LEVEL.name, data: WATERFALL_CLIMB_LEVEL },
   { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },
   { id: "jungle-minefield", name: JUNGLE_MINEFIELD_LEVEL.name, data: JUNGLE_MINEFIELD_LEVEL },
   { id: "rooftop-relay", name: ROOFTOP_RELAY_LEVEL.name, data: ROOFTOP_RELAY_LEVEL },
   { id: 'mayfield-mall', name: MAYFIELD_MALL_LEVEL.name, data: MAYFIELD_MALL_LEVEL },
-  { id: 'mall', name: MALL_LEVEL.name, data: MALL_LEVEL },
   { id: "school-miami", name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL },
-
-  { id: "warehouse-reference", name: WAREHOUSE_REFERENCE_LEVEL.name, data: WAREHOUSE_REFERENCE_LEVEL },
   { id: "shopify-beach", name: SHOPIFY_BEACH_LEVEL.name, data: SHOPIFY_BEACH_LEVEL }, // the archived Shopify skate build's beach park, with none of its goals
   { id: "jungle-cup", name: JUNGLE_CUP_LEVEL.name, data: JUNGLE_CUP_LEVEL },
   { id: 'warehouse', name: WAREHOUSE_PARK_LEVEL.name, data: WAREHOUSE_PARK_LEVEL },
@@ -121,11 +112,6 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "bone-yard", name: BONE_YARD_LEVEL.name, data: BONE_YARD_LEVEL },
   { id: "waterpark", name: WATERPARK_LEVEL.name, data: WATERPARK_LEVEL },
   { id: 'waterpark-cup', name: WATERPARK_CUP_LEVEL.name, data: WATERPARK_CUP_LEVEL },
-  {
-    id: "backport-lab",
-    name: BACKPORT_LAB_LEVEL.name,
-    data: BACKPORT_LAB_LEVEL,
-  }, // reusable Unity-backport mechanics and procedural-path validation course
   { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
   { id: "spin-glide-lab", name: SPIN_GLIDE_LAB_LEVEL.name, data: SPIN_GLIDE_LAB_LEVEL }, // on-foot mid-air spin glide practice & showcase stations
   { id: SOUND_CHECK_ID, name: SOUND_CHECK_LEVEL.name, data: SOUND_CHECK_LEVEL },

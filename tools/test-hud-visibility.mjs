@@ -233,8 +233,8 @@ const frame = (overrides = {}) => ({
     /builtin\.data\?\.hudMode && override\.data && !override\.data\.hudMode/,
     "legacy edited bonus levels do not inherit built-in HUD semantics",
   );
-  const bonus = await text("src/levels/bonus-level.ts");
-  assert.match(bonus, /hudMode: "bonus"/, "the source bonus stage is not marked");
+  const bonus = await text("src/levels/bonus-course-kit.ts");
+  assert.match(bonus, /hudMode:\s*'bonus'/, "the source bonus stage is not marked");
   const touch = await text("src/touch.ts");
   assert.match(touch, /brakeActive\(\): boolean/,
     "touch controls have no L2 brake trigger");

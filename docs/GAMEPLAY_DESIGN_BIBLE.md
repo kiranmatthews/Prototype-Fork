@@ -450,8 +450,6 @@ Check that a required enemy counter is available in this roster. A spinner on a 
   `openingDrop` and a `tunnel` camera mode. This is the engine's version of Crash Dash and Boulders.
 - `minefields` — pressure fields (`p`, `s`, `spots`, `rectangles`); a rail with `minefieldTrap` set
   detonates one on contact.
-- `caveCollapse` — a collapse that follows a `path` after a `trigger`, with `headStart`, `warning`,
-  `speed` and `spacing`: a falling-rock pursuer.
 
 **Units differ between primitives.** `phase` is seconds on a `crusher` and a `firetiki`, radians on a
 `mover`, `pendulum` and `ropeswing`, and a *fraction of the cycle* on a `phasepad` and a `slotstep`.
@@ -502,7 +500,7 @@ walk, but a skater at cruise covers 38–48 m per cycle and needs the window ali
 
 For a requested new build, use XV.9 to select the jump band. A coupled landing can be 2.5–4.5 m deep and a teaching or checkpoint floor at least 6 m deep. Give teaching jumps about 5–7 m of flat floor between them on foot. On the board, space them by time at the riding speed (XV.12).
 
-For a sustained movement challenge, `crumble`, `phasepad`, a sinking `mover`, `boulderChase` and `caveCollapse` can remove the option to stop. A turtle shell, a stomped grunt and a Grindosaurus spine can each supply a different route or counter.
+For a sustained movement challenge, `crumble`, `phasepad`, a sinking `mover` and `boulderChase` can remove the option to stop. A turtle shell, a stomped grunt and a Grindosaurus spine can each supply a different route or counter.
 
 ### XV.14 Side-on pipes (measured)
 

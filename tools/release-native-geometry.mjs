@@ -464,7 +464,6 @@ export const NATIVE_GEOMETRY_FILES=[
  "map-landmarks/watermill.glb",
  "map-landmarks/wheel.glb",
  "map-landmarks/willow.glb",
- "meshy/ancient-stone-courtyard.glb",
  "models/crossbones.glb",
  "models/skull.glb",
  "models/smear.glb",

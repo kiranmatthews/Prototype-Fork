@@ -2,7 +2,7 @@ import { BoxGeometry, ShapeGeometry } from 'three';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json';
 import type { CustomLevelData } from '../level';
-import { MALL_LEVEL } from './mall';
+import { MAYFIELD_ARCHITECTURE } from './mayfield-architecture';
 import { sourceAssembly } from './mayfield-source';
 import { makeBonusCourse } from './bonus-course-kit';
 
@@ -39,7 +39,7 @@ function sign(label:string,x:number,y:number,width:number,color='#7d6596'){
 // Keep an actual slice of the Mall's first galleria at full scale, facing the
 // side-view play plane. Only the rear half is retained, so no foreground wall
 // hides the crate decisions. It is scenery and cannot bridge the service gap.
-const gallery=sourceAssembly(MALL_LEVEL,c=>c.t==='mesh',{
+const gallery=sourceAssembly(MAYFIELD_ARCHITECTURE,c=>c.t==='mesh',{
   pivot:[15,118.786,-80],target:[0,0,6],yaw:-90,scale:[1,1,1],
 },'Mayfield bonus / original Mall galleria',91,[80,175],[-40,5]);
 for(const c of gallery){c.solid=false;delete c.solidSides;delete c.skateCamera;delete c.gravityTrack;c.edgeGrinding=false;}

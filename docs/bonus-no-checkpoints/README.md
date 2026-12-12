@@ -48,7 +48,7 @@ presented as input-only playthroughs.
 
 The older combined bonus-flow test stops at its expectation that Skystream has
 a unique bonus. The unchanged starting commit already resolves Skystream to
-Easy Street. The older donor-equivalence test passes Jungle, then expects
+the shared fallback. The older donor-equivalence test passes Jungle, then expects
 Beachside platforms to remain meshes; the starting commit already replaces
 those with Banana Bay woodpaths. Both mismatches were confirmed by bundling
 the original sources from `aac956ab544572811e0787815450ce8718e09343`.

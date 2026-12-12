@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 import {makeInput} from './jungle-cup-harness.mjs';
 
@@ -22,7 +22,6 @@ await withBlockworksRuntime(async r => {
     l.skateReference = f.source ? reference : undefined;
     p.respawn(l, true, false); rail.coping = f.coping;
     // Independent crossing fixtures exercise the production contact method.
-    // The complete Mall route test separately uses only device input.
     const q = rail.pointAt(rail.totalLength / 2);
     p.pos.copy(q); p.pos.y -= .05;
     p.prevPos.copy(q); p.prevPos.y += .2;
@@ -33,6 +32,7 @@ await withBlockworksRuntime(async r => {
     fixtures.push({...f, actualSmack: smack}); assert.equal(smack, f.smack, f.name);
   }
   assert.equal(JSON.stringify(r.TUNING), tuning);
-  await writeFile('/private/tmp/mall-recreation/measured/reference-coping.json', JSON.stringify({fixtures, tuningUnchanged: true}, null, 2));
+  await mkdir('/tmp/skate-reference/measured',{recursive:true});
+  await writeFile('/tmp/skate-reference/measured/reference-coping.json', JSON.stringify({fixtures, tuningUnchanged: true}, null, 2));
   console.log('PASS fresh coping roll-off; real jump, late fall, ordinary bar and existing-level contacts retained.');
-}, {modulePath: '/src/levels/mall-measured.ts', source: () => data, levelId: 'reference-coping', maxFrames: 1});
+}, {modulePath: '/tools/skate-reference-measurements.ts', source: () => data, levelId: 'reference-coping', maxFrames: 1});

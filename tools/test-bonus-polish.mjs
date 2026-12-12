@@ -35,13 +35,12 @@ const assetLog = value => /GLB|mask failed|crossbones failed|skateboard trucks|s
 console.warn = (...args) => { if (!assetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!assetLog(args[0])) originalError(...args); };
 
-const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
+const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, watch: null, hmr: false } });
 
 
 try {
-  const { EASY_BONUS_LEVEL: data, DEFAULT_BONUS_CRATE_COUNT: count } = await server.ssrLoadModule('/src/levels/bonus-easy.ts');
-  const { BONUS_LEVEL: original } = await server.ssrLoadModule('/src/levels/bonus-level.ts');
   const { Level, findLevel } = await server.ssrLoadModule('/src/level.ts');
+  const { CUSTARD_BONUS_LEVEL: data } = await server.ssrLoadModule('/src/levels/custard-bonus.ts');
   const parentLevel = new Level(new THREE.Scene(), { id:'jungle', name:'Trial bonus sentinel', data:{
     v:1, name:'Trial bonus sentinel', spawn:[0,.1,0], killY:-20,
     components:[{t:'platform',p:[0,-.5,-40],s:[40,1,120]},{t:'gate',p:[0,.5,-80]}],
@@ -83,18 +82,16 @@ try {
   const { Player } = await server.ssrLoadModule('/src/player.ts');
   const { BonusPayout } = await server.ssrLoadModule('/src/bonusPayout.ts');
   const { mergeCompletedBonusInventory } = await server.ssrLoadModule('/src/campaign.ts');
-  assert.equal(count, 24);
-  assert.equal(original.components.filter(c => c.t === 'crate').length, 34, 'original challenge was overwritten');
-  assert.equal(findLevel('bonus-easy').data, data);
+  assert.equal(findLevel('bonus-custard-creek').data, data);
   assert.equal(data.hudMode, 'bonus');
   assert.equal(data.components.filter(c => c.t === 'gate').length, 1);
   assert.ok(data.components.some(c => c.t === 'zone' && c.dir === 'E'));
   assert.ok(data.components.every(c => !['mover', 'rail', 'crusher', 'enemy', 'crumble'].includes(c.t)));
   assert.ok(data.components.every(c => !['nitro', 'tnt'].includes(c.kind)));
-  const level = new Level(new THREE.Scene(), { id: 'bonus-easy', name: data.name, data });
-  assert.equal(level.totalCrates, count);
+  const level = new Level(new THREE.Scene(), { id: 'bonus-custard-creek', name: data.name, data });
+  assert.equal(level.totalCrates, 27);
   const supports = level.groundMeshes.filter(mesh => !mesh.userData.finishPad);
-  for (const crate of data.components.filter(c => c.t === 'crate')) {
+  for (const crate of data.components.filter(c => c.t === 'crate' && c.kind !== 'life')) {
     const ray = new THREE.Raycaster(new THREE.Vector3(crate.p[0], crate.p[1] + 0.1, 0), new THREE.Vector3(0, -1, 0), 0, 4);
     assert.ok(ray.intersectObjects(supports, false).length, 'a reward depends on a destructible bridge');
   }
@@ -188,7 +185,7 @@ try {
   assert.doesNotMatch(main, /startBonusPayout\(bonusLives/, 'parent gameplay must not pay a second time');
   const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /BONUS BANKED|bonusPayoutAnnounced/);
-  console.log('PASS easier default bonus: permanent reward support, 2 real-Player short jumps, preserved original course, mask/uber carry, visible rollover-safe payout and black-only routing');
+  console.log('PASS Willowmill Cache: terrace reward support, 2 real-Player short jumps, mask/uber carry, visible rollover-safe payout and black-only routing');
 } finally {
   await server.close();
   console.warn = originalWarn; console.error = originalError;

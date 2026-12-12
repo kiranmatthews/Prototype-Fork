@@ -65,7 +65,7 @@ Skipped:
 | Monster Final Boss | `planned-quagmire-boss` | placeholder slot: no level authored yet |
 | All Clear Gems | `planned-secret-7` | placeholder slot: no level authored yet |
 | All Gems & Medals | `planned-secret-8` | placeholder slot: no level authored yet |
-| 26 bonus stages | `bonus rooms` | separate bonus-room levels reached from bonus platforms, not CAMPAIGN_LEVELS entries; measure with --levels bonus-level,bonus-easy,... |
+| 26 bonus stages | `bonus rooms` | separate bonus-room levels reached from bonus platforms, not CAMPAIGN_LEVELS entries; measure with --levels bonus-jungle,bonus-custard-creek,... |
 
 ## Method
 

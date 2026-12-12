@@ -90,7 +90,7 @@ try{
   const bandHeights=[];
   for(const n of [9,10,99]){await game.evaluate(n=>window.rooReviewFruit=n,n);await game.waitForTimeout(350);bandHeights.push(await game.locator('.hud-fruit-row .hud-num').evaluate(e=>e.getBoundingClientRect().height));}
   assert.ok(Math.max(...bandHeights)-Math.min(...bandHeights)<.5,'digit count changed the text cap band');
-  await game.evaluate(()=>{window.rooForceBonus=true;window.__game.ui.setLevel('bonus-easy','bonus',0,true);});await game.waitForTimeout(600);
+  await game.evaluate(()=>{window.rooForceBonus=true;window.__game.ui.setLevel('bonus-custard-creek','bonus',0,true);});await game.waitForTimeout(600);
   assert.ok(await game.locator('.hud-bonus-title').isVisible());
   await game.screenshot({path:out+`/bonus-${lite?'lite':'full'}.png`});
   await game.setViewportSize({width:1672,height:941});await game.waitForTimeout(250);

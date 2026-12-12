@@ -1,4 +1,4 @@
-import textures from './levels/mall-art-textures.json';
+import textures from './levels/mayfield-textures.json';
 
 export const MALL_TEXTURE_KINDS = textures.map(texture => texture.kind);
 const byKind = new Map(textures.map(texture => [texture.kind, texture]));

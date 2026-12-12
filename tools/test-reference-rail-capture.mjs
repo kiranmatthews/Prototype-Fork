@@ -44,6 +44,6 @@ await withSkateRuntime(async({server,THREE,Player,Level,scene,CONST})=>{
   }
  }finally{level.dispose();}
  const report={sweptCrossing:true,outsideRadiusRejected:true,groundSideRejected:true,outwardEndpointRejected:true,alternateEligibleChain:true,inwardEndpointAccepted:true,disabledRailRejected:true,sourceFrameMapping:true,editorRoundTrip:true,invalidFramesRejected:true,legacyProfilesOptOut:true,productionCapture:true,sharedCooldownSeconds:CONST.regrindCooldown};
- await mkdir('/private/tmp/mall-recreation/measured',{recursive:true});
- await writeFile('/private/tmp/mall-recreation/measured/capture-integration.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+ await mkdir('/tmp/skate-reference/measured',{recursive:true});
+ await writeFile('/tmp/skate-reference/measured/capture-integration.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 });

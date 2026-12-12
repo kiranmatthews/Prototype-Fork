@@ -24,15 +24,15 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | High Chief Uga Ha ku | — | [Evidence](crab-chief/README.md) |
 | Deadwater Park | Bonus: Deadwater Valve House | [Evidence](waterpark/README.md) |
 | Haunted Hassle | Bonus: Haunted Hassle | [Evidence](codex-lab/README.md) |
-| Ghost Train | Bonus: Easy Street | [Evidence](ghost-train/README.md) |
-| Tunnelbore Tracks | Bonus: Easy Street | [Evidence](hollowwake-descent/README.md) |
+| Ghost Train | Willowmill Cache | [Evidence](ghost-train/README.md) |
+| Tunnelbore Tracks | Willowmill Cache | [Evidence](hollowwake-descent/README.md) |
 | Deadwater Cup | — | [Evidence](waterpark-cup/README.md) |
 | Carlisle Coast | Bonus: Springtide Skippers | [Evidence](carlisle-coast/README.md) |
 | Hogsworth Harbour | Bonus: The Storm Parlour | [Evidence](rooftop-relay/README.md) |
 | Mayfield Mall | Bonus: After Hours | [Evidence](mayfield-mall/README.md) |
 | Factory Fuss | — | [Evidence](warehouse/README.md) |
 | Dusty Road | Bonus: Cactus Cache | [Evidence](bryce-canyon/README.md) |
-| Nightmare Grove | Bonus: Easy Street | [Evidence](jungle-minefield/README.md) |
+| Nightmare Grove | Willowmill Cache | [Evidence](jungle-minefield/README.md) |
 | Guptus Eruptus | Bonus: Caldera Counterweights | [Evidence](nightworks-after-hours/README.md) |
 | Torchlight Trouble | Bonus: Nightworks Fuse Store | [Evidence](dark/README.md) |
 | Sky Bridge | Bonus: Cloudtop Lockers | [Evidence](sky/README.md) |
@@ -41,4 +41,4 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | Rolling Bones | Bonus: Moonbone Vault | [Evidence](rolling-bones/README.md) |
 | The Skystream | Bonus: Cumulus Cache | [Evidence](skystream/README.md) |
 
-Ghost Train and Tunnelbore Tracks share Easy Street; that room is counted once.
+Ghost Train, Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. The archived totals describe the original review.

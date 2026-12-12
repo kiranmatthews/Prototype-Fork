@@ -2154,9 +2154,6 @@ export class Player {
     return !!this.runLevel?.parkSurfaces && this.grounded && this.freeSkate && this.state === 'ride' &&
       this.groundHit?.mesh?.userData.pipeTransition === true && this.rideNormal.y < .995;
   }
-  private readonly sourcePropSweepStart = new THREE.Vector3();
-  private readonly sourcePropSweepEnd = new THREE.Vector3();
-  private readonly sourcePropVelocity = new THREE.Vector3();
   private readonly surfaceVelocity = new THREE.Vector3();
   private readonly parkCameraForward = new THREE.Vector3();
   private parkRestTime = 0;
@@ -6200,7 +6197,6 @@ export class Player {
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
-    level.caveCollapse?.reset(this.pos);
     if(level.boulder?.course){
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
@@ -6219,9 +6215,9 @@ export class Player {
       // World-space history and momentum cross the seam as one rigid frame.
       // Scalar speeds, trick angles, timers and local animation do not change.
       for(const point of [this.pos,this.prevPos,this.renderPosition,this.vertAnchor,this.naturalGrindEnd,
-        this.sourcePropSweepStart,this.sourcePropSweepEnd,this.bailRecoveryAnchor])point.applyMatrix4(matrix);
+        this.bailRecoveryAnchor])point.applyMatrix4(matrix);
       for(const direction of [this.axisF,this.axisL,this.camDir,this.walkVelocity,this.walkIntent,this.slideVec,
-        this.surfaceVelocity,this.sourcePropVelocity,this.parkCameraForward,this.naturalGrindVelocity,
+        this.surfaceVelocity,this.parkCameraForward,this.naturalGrindVelocity,
         this.alignNormal,this.lieUp,this.lieSurface,this.rideNormal,this.vertNormal,this.wallNormal,this.spinePoseFrom,this.spinePoseAxis,
         this.bailVelocity,this.bailRecoveryMomentum,this.bailRecoverySpin,this.netRenderOffset,this.previousNetRenderOffset])direction.applyQuaternion(rotation);
       this.ragQ.premultiply(rotation);this.bailRecoveryOrientation.premultiply(rotation);
@@ -6360,31 +6356,12 @@ export class Player {
     // Detached sockets are a final presentation layer. Never let them enter
     // the authored-pose baseline, interaction bounds or movement simulation.
     this.breakApart?.restore();
-    const capture = level.sourcePropFrame && level.sourceProps.objects.length ? level.sourcePropFrame : undefined;
-    if(capture){
-      // Original mPos sits thirty native units above supported contact. Keep
-      // the previous step's origin: prevPos is retired by measurePlanar.
-      this.sourcePropSweepStart.copy(this.pos);
-      if(this.grounded)this.sourcePropSweepStart.addScaledVector(this.rideNormal,30*capture.unit);
-      else this.sourcePropSweepStart.y+=30*capture.unit;
-    }
     this.stepSideLanes(dt, level);
     // (where a side loop keeps his lane, toward or away from the lens is not a way he can go: the stick's left
     // and right are the way along the line, and its up and down ask for nothing)
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
     this.holdOutOfSideLoops(level);
-    if(capture&&(this.state==='ride'||this.state==='air')){
-      this.sourcePropSweepEnd.copy(this.pos);
-      if(this.grounded)this.sourcePropSweepEnd.addScaledVector(this.rideNormal,30*capture.unit);
-      else this.sourcePropSweepEnd.y+=30*capture.unit;
-      const v=this.sourcePropVelocity;
-      if(this.grounded)skateSurfaceDirection(v,this.axisF,this.rideNormal).multiplyScalar(this.speed);
-      else if(this.vertAir)v.set(-this.vertNormal.z*this.vertLatVel,this.vVel,this.vertNormal.x*this.vertLatVel);
-      else v.set(this.axisF.x*this.speed+this.axisL.x*this.slideAirLat,this.vVel,this.axisF.z*this.speed+this.axisL.z*this.slideAirLat);
-      level.sourceProps.touch(this.sourcePropSweepStart,this.sourcePropSweepEnd,v);
-    }
-
     this.kiteVisual?.stepFlyaway(dt);
     this.breakApart?.step(dt, level, this.bailRecoverT >= 0,
       this.bailDownT / this.bailRush, this.isBailing);
@@ -6679,11 +6656,6 @@ export class Player {
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
     }
     level.playerPos.copy(this.pos); // the boulder chase reads this
-    if(level.caveCollapse?.consumeWarning())this.onCourseHint?.('CAVE-IN!', 'Keep moving · jump the broken causeways');
-    // Falling cave mass remains lethal while airborne, grinding or hanging.
-    if(this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished'&&level.caveCollapse?.hitsPlayer(this.pos,this.prevPos)){
-      this.die('crush');return;
-    }
     // A foot jump keeps the slippery descent's on-foot ownership. Clearing
     // this in the air lets the landing's carried speed mount a board without
     // the hold-X + direction gesture. Other traversal and bails still retire it.

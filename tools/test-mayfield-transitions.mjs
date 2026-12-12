@@ -4,6 +4,27 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 const out=process.env.MAYFIELD_OUTPUT||'/tmp/mayfield-validation';await mkdir(out,{recursive:true});
 await withBlockworksRuntime(async r=>{
  const {p,l,THREE,sourceModule:m}=r,report=[];
+ // The loading wing's transformed solids must stay closed after vertex welding.
+ for(const name of ['Left smooth roll-in','Kicker gap · launch','Kicker gap · receiver','Taxi transfer · hood roof boot']){
+  const profiles=m.MAYFIELD_MALL_LEVEL.components.filter(c=>c.t==='mesh'&&c.nm?.endsWith(' / '+name));
+  assert.ok(profiles.length,name);
+  for(const {vertices,indices,solidSides} of profiles){
+   assert.ok(solidSides,name);
+   const vertex=i=>new THREE.Vector3().fromArray(vertices,3*i),edges=new Map();
+   let volume=0;
+   for(let i=0;i<indices.length;i+=3){
+    const [a,b,c]=indices.slice(i,i+3),A=vertex(a),B=vertex(b),C=vertex(c);
+    assert.ok(B.clone().sub(A).cross(C.clone().sub(A)).lengthSq()>1e-14,name+' degenerate face');
+    volume+=A.dot(B.cross(C))/6;
+    for(const [x,y] of [[a,b],[b,c],[c,a]]){
+     const key=Math.min(x,y)+'/'+Math.max(x,y);
+     edges.set(key,(edges.get(key)??0)+1);
+    }
+   }
+   assert.ok(volume>0,name+' reversed shell');
+   assert.ok([...edges.values()].every(count=>count===2),name+' open or nonmanifold edge');
+  }
+ }
  for(const fixture of m.MAYFIELD_VERT_TESTS.filter(f=>!process.argv.includes('--timber')||f.name.includes('timber')))for(const side of [-1,1]){
   const [x,y,z]=fixture.p;
   p.respawn(l,true,false,{position:new THREE.Vector3(x-side*3,y+.08,z),heading:new THREE.Vector3(side,0,0)});r.stepFor(5);

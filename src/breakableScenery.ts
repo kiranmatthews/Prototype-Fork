@@ -80,8 +80,7 @@ export class BreakableScenery {
       uv: uv ? new THREE.Vector2(uv.getX(i), uv.getY(i)) : new THREE.Vector2(),
       color: colors ? new THREE.Vector3().fromBufferAttribute(colors, i) : new THREE.Vector3(1, 1, 1),
     });
-    // Bounded even for large imported surfaces. Mall's source objects all fit;
-    // subdivision turns the original four-triangle signs into smaller pieces.
+    // Cap the fragment count on large surfaces and subdivide coarse signs.
     for (let i = 0; i < count; i += Math.max(1, Math.ceil(count / 64))) {
       triangles.push([0, 1, 2].map(k => vertex(index ? index.getX(i * 3 + k) : i * 3 + k)) as Triangle);
     }

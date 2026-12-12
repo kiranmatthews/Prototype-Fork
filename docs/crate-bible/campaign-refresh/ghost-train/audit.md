@@ -24,7 +24,6 @@ Included: every authored campaign platforming course in `CAMPAIGN_LEVELS` (the C
 | Island | Course | Level id | Source |
 |---|---|---|---|
 | Spooky Shores | Ghost Train | `ghost-train` | builtin-data |
-| — | Bonus: Easy Street | `bonus-easy` | builtin-data |
 
 Skipped:
 
@@ -52,21 +51,18 @@ Skipped:
 | Level | Course | Route m | Crates | Counted | CPs | Counted /100 m | CP gap median / max | Kinds | Counted crates per section (start → gate) |
 |---|---|---|---|---|---|---|---|---|---|
 | `ghost-train` | Ghost Train | 2296 | 225 | 225 | 23 | 9.8 | 77.8 / 222 | wood 63, ? 157, mask 5 | 10 · 10 · 6 · 10 · 10 · 10 · 3 · 10 · 10 · 10 · 10 · 10 · 6 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
-| `bonus-easy` | Bonus: Easy Street | 62 | 24 | 24 | 0 | 38.71 | 62 / 62 | wood 8, ? 16 | 24 |
 
 ### Clusters, support and reach
 
 | Level | Collectible clusters | Singles | Mean size | Max stack | Largest | Arrangements | Floating crates | Over void | Near drop | Above reach (served by) | On / off / detour | Uncounted-only clusters |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `ghost-train` | 68 | 0 (0%) | 3.31 | 4 | 4 | stack 68 | 0 | 0 | 26 | 21 (stack 21) | 225 / 0 / 0 | — |
-| `bonus-easy` | 8 | 0 (0%) | 3 | 3 | 3 | stack 8 | 0 | 0 | 0 | 0 | 24 / 0 / 0 | — |
 
 ### Explosives, switches, tools and skating
 
 | Level | TNT | Nitro | Green ! (m before gate) | Explosive clusters (mixed) | TNT with crates in blast | Switches → outlines | Arrows (targets) | Multi-hit | Crate rails: runs / crates / longest / over gaps | On / near rail | Downhill / after pad | Near enemy | Near hazard |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `ghost-train` | 0 | 0 | — | 0 (0) | 0 | 0 | 0 | 0 | 0 / 0 / 0 / 0 | 0 / 8 | 0 / 0 | 0 | mover 9 |
-| `bonus-easy` | 0 | 0 | — | 0 (0) | 0 | 0 | 0 | 0 | 0 / 0 / 0 / 0 | 0 / 0 | 0 / 0 | 0 | — |
 
 ## Aggregate statistics
 

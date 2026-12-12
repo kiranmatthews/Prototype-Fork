@@ -1,6 +1,6 @@
 import { CAMPAIGN_LEVELS, campaignLevelById } from './campaign';
 import type { LevelEntry } from './level';
-import { BONUS_LEVEL_ENTRIES, resolveBonusLevel } from './levels/themed-bonuses';
+import { BONUS_LEVEL_ENTRIES, authoredBonusLevel } from './levels/themed-bonuses';
 
 // Use the authored bonus associations, including parents whose map/save keys
 // have changed. Saved editor copies need not share the source data object.
@@ -22,7 +22,8 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
     if (shown.has(entry.id)) return;
     shown.add(entry.id);
     rows.push({ ...entry, name, number });
-    const bonusId = bonusIdByData.get(resolveBonusLevel(entry.id));
+    const room = authoredBonusLevel(entry.id);
+    const bonusId = room && bonusIdByData.get(room);
     const bonus = bonusId ? byId.get(bonusId) : undefined;
     if (bonus && !shown.has(bonus.id)) {
       shown.add(bonus.id);
@@ -39,10 +40,10 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
   // Unmapped tools and custom courses follow the map in registry order, with
   // their authored bonuses beside them too. These unassigned rows have no number.
   for (const entry of entries) {
-    if (!bonusIds.has(entry.id) && entry.id !== 'bonus-easy') append(entry);
+    if (!bonusIds.has(entry.id)) append(entry);
   }
   for (const entry of entries) {
-    if (!shown.has(entry.id)) append(entry, entry.id === 'bonus-easy' ? 'Bonus' : entry.name);
+    if (!shown.has(entry.id)) append(entry);
   }
   return rows;
 }

@@ -24,7 +24,7 @@ Open **M → TUNER → SKATING · ALL LEVELS** to tune the board. A single edit 
 
 Two presses of X within 0.3 s (Abandon Ship Double Tap, press to press) throw the board: Abandon Ship, the emergency eject. The second press's release throws it, and holding that press for up to 0.4 s charges the throw as before. The first tap of the pair is still a tap, so the board pops once before it is thrown. A press held longer than a tap loads the landing's ollie, and a press a wall has claimed is its wall plant. A mounted trampoline flight has no double jump: one tap there does nothing, and the double tap abandons the board. On foot a trampoline flight's air jump is one press and release, as it was. A vert air keeps its own release sequence.
 
-Use the same steering, braking, rollout, slope response, air control, landing rules and grind balance in every mode. Build different challenges through actual geometry, surface materials and placed features such as boost pads. Imported School and Mall measurements describe the reference courses. They supply no alternate drive, ollie or rail physics.
+Use the same steering, braking, rollout, slope response, air control, landing rules and grind balance in every mode. Build different challenges through actual geometry, surface materials and placed features such as boost pads. Imported School measurements describe the reference course. They supply no alternate drive, ollie or rail physics.
 
 ## Board rules in every level
 
@@ -51,7 +51,7 @@ Park and competition levels (and any non-boulder level with Chase Camera enabled
 
 The lens there defaults to Shopify's 66.67° (`parkCamLens`), on the flat, on banks and in vert air alike. **SKATE PARK · CAMERA** live-drives the park camera through its distance, height, elevation, aim, tilt, follow, turn, swing, rolling-look, strafe-hold, phone-lens and wall-frame controls, and a level's own camera rig takes precedence over distance and height. The former park camera still films takes recorded before these rules.
 
-A surface that asks for the vert camera (`skateCamera` on a part: the School's and the Mall's transitions) gets the park camera's wall frame on these levels. The separate vert rig and its own lens (Park Camera FOV, 49° from the factory) would cut in wherever such a surface begins, so it stands down wherever the park camera films; it still films those surfaces on a level the park camera does not film and in a take recorded before these rules.
+A surface that asks for the vert camera (`skateCamera` on a part: the School and Mayfield Mall transitions) gets the park camera's wall frame on these levels. The separate vert rig and its own lens (Park Camera FOV, 49° from the factory) would cut in wherever such a surface begins, so it stands down wherever the park camera films; it still films those surfaces on a level the park camera does not film and in a take recorded before these rules.
 
 A park starts its rider on the board unless its data says `alwaysSkate: false`, and hands the board back after a wipeout taken on it. It no longer holds him there: he can step off, walk, climb and catch ledges in any park or competition, and mount again with X and the stick. A start that stands in a turned travel zone faces him, and points his board, along that zone; after that his frame on foot is the camera's.
 

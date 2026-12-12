@@ -6,7 +6,7 @@ const out=process.env.HOLLOWWAKE_CRATE_OUTPUT||'/tmp/hollowwake-crates';await mk
 const report={harvests:[],maxFloorDifference:0};
 await withBlockworksRuntime(async r=>{
  const {p,l,THREE,sourceModule:m}=r,ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),groups=new Map();
- assert.equal(l.crates.length,66);assert.equal(l.totalCrates,89);assert.equal(l.bonusCrateTotal,24);assert.equal(l.enemies.length,17);
+ assert.equal(l.crates.length,66);assert.equal(l.totalCrates,92);assert.equal(l.bonusCrateTotal,27);assert.equal(l.enemies.length,17);
  for(const box of l.crates){if(box.metal)continue;const name=r.source.components[box.mesh.userData.editorIdx].nm.replace(/ \/ \d+$/,'');if(!groups.has(name))groups.set(name,[]);groups.get(name).push(box);}
  for(const [name,boxes]of groups){
   const x=boxes[0].mesh.position.x,z=boxes[0].mesh.position.z,y=Math.min(...boxes.map(b=>b.box.min.y)),s=m.hollowProgress([x,y,z]);

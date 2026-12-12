@@ -1,4 +1,8 @@
-# Debug menu names and order — updated 29 October 2026
+# Debug menu names and order — updated 13 December 2026
+
+Press **M** during startup or a transition to show the debug tabs. Use **MENU**
+to select a level. The most recent choice opens after the current load completes.
+If the game is still starting up, it remembers the M press until the tabs are ready.
 
 The debug MENU now takes campaign names and progression order from
 `CAMPAIGN_LEVELS`. Each authored bonus follows its parent with the label
@@ -11,19 +15,18 @@ and active-row highlighting. Unassigned courses and tools follow the map in
 their existing registry order without numbers. Their authored bonuses also
 follow their parents without numbers.
 
-The shared Easy Street fallback has no single parent and is labeled `Bonus`.
-The standalone Unity prototype `Bonus Level` retains its existing name. The
-underlying registry IDs, saved editor names, data and geometry are unchanged.
+Courses without an authored bonus can enter Willowmill Cache. Only Sunset Safari
+gets its menu row, so the shared fallback never appears as an extra entry.
 Renamed map slots and stale saved bonus titles still resolve through their
 existing authored bonus associations.
 
 [Retired bonus names](../retired-bonus-level-names.txt) contains 22 distinct
 reusable titles, one per line, with the former `Bonus:` prefix removed.
-[The label review](labels.json) records all 66 IDs, old/new labels, numbers and
-bonus parent IDs. The 31 assigned parents and their 20 bonuses are numbered;
-the 15 unassigned rows are unnumbered.
-The latest addition is `The Skystream Bonus`, immediately after `The Skystream`;
-its previous title, `Cumulus Cache`, is preserved in the text list.
+[The label review](labels.json) records the 73 current stock IDs, source names,
+menu labels, numbers and parent IDs. The picker numbers 32 campaign courses
+and their 25 bonuses. The other 16 entries are unnumbered.
+
+The October test notes below describe the menu at the time of those checks.
 
 ## Initial validation — 28 October
 

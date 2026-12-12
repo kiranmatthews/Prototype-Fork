@@ -4,7 +4,7 @@ import { releaseImageUrl } from './releaseImageUrls';
 import {GameplayAnimationPresentation,gameplayAnimationDocument,prepareGameplayAnimationAssets} from './gameplayAnimationScheme';
 import { createSkystreamSun } from './skystreamSun';
 import { installBananaBaySkySun } from './bananaBaySkySun';
-import { presentStartupFrame, finishStartup, failStartup, startupFailed } from "./startupScreen";
+import { takeStartupDebugToggle, presentStartupFrame, finishStartup, failStartup, startupFailed } from "./startupScreen";
 // Every built-in level's source: the game reads the registry from here on.
 // Keep it ahead of the imports that reach the toolkit (src/levelSources.ts).
 import './builtinLevels';
@@ -1876,11 +1876,17 @@ gameFlow = new GameFlowUI(
     warmDestinationFrame: warmDestinationPresentation,
     captureLoadingFrame: captureLoadingPresentation,
     prepareDestinationFrame: prepareDestinationPresentation,
-    onTransitionComplete: () => { guardGameplayFromMenu();clearBonusArrival();loadingVortex.release(); },
+    onTransitionComplete: () => {
+      guardGameplayFromMenu();
+      clearBonusArrival();
+      loadingVortex.release();
+      applyQueuedDebugLevel();
+    },
   },
   gameAudioOptions,
 );
 gameFlow.setStartupLoading(true);
+if (takeStartupDebugToggle()) gameFlow.toggleDeveloperChrome();
 worldMapUI = new WorldMapUI(campaign, {
   getRelicTarget: (id) => resolveRelicTime(id, findLevel(id)?.data),
   getMedalTargets: (id) => resolveMedalTimes(id, findLevel(id)?.data),
@@ -3833,8 +3839,22 @@ window.addEventListener("drop", (e) => {
       }
     });
 });
+// A startup playtest can itself contain a transition. Wait for both owners
+// to release the scene, then revalidate only the most recent MENU request.
+let queuedDebugLevel: string | null = null;
+function applyQueuedDebugLevel(): void {
+  if (gameFlow.isLoading || !queuedDebugLevel || startupFailed) return;
+  const id = queuedDebugLevel;
+  queuedDebugLevel = null;
+  ui.onLevelSelect(id);
+}
+
 ui.onLevelSelect = (id) => {
   if (!findLevel(id)) return;
+  if (gameFlow.isLoading) {
+    queuedDebugLevel = id;
+    return;
+  }
   guardGameplayFromMenu();
   // The M-menu is an explicit developer action in production too. Let the
   // transition owner serialize loading, including clicks from paused/title UI.
@@ -5326,7 +5346,8 @@ async function prepareStartupPresentation(): Promise<void> {
   recordPresentationStage('startup:ready');
   finishStartup();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
-  if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
+  if (queuedDebugLevel) applyQueuedDebugLevel();
+  else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
     await openStormDialogue(
       stormTake(playtestParams.get('take')),
       playtestParams.has('compare'),

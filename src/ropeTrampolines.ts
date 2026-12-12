@@ -6,8 +6,7 @@ import type { CustomLevelData } from './level';
 
 /**
  * THE ROPE TRAMPOLINE: what every `trampoline` is unless its course gives it a
- * housing of its own (Carlisle's marine net, the Spaghetti springs, the tribal
- * nets of the waterfalls, which are this same net on a frame the course builds).
+ * housing of its own, as in Carlisle's marine net or the tribal waterfall nets.
  *
  * A knotted brown rope net, lashed inside a slim timber frame with a post at
  * each corner, standing where the plain pad stood and exactly as big. Only the

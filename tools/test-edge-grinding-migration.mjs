@@ -5,7 +5,7 @@ import { withSkateRuntime } from './jungle-cup-harness.mjs';
 await withSkateRuntime(async ({server})=>{
   const api=await server.ssrLoadModule('/src/level.ts');
   const {upgradeKnownEdgeDefaults,edgeGrindingFingerprint}=await server.ssrLoadModule('/src/edgeGrindingMigration.ts');
-  const legacy=JSON.parse(await readFile(new URL('./fixtures/edge-grinding-legacy-bonus.json',import.meta.url),'utf8'));
+  const legacy=JSON.parse(await readFile(new URL('./fixtures/edge-grinding-legacy-gate.json',import.meta.url),'utf8'));
   const builtin=api.BUILTIN_LEVELS.find(e=>e.id===legacy.id),clone=value=>JSON.parse(JSON.stringify(value));
   assert.equal(upgradeKnownEdgeDefaults(legacy,builtin),builtin);
   for(const edit of [e=>e.data.components[0].p[0]+=.01,e=>e.data.components[0].color='#abcdef',

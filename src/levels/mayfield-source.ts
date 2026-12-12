@@ -1,4 +1,5 @@
 import type {CustomComponent,CustomLevelData} from '../level';
+type SourceAssembly=Pick<CustomLevelData,'components'>;
 export type P=[number,number,number];
 export type SourceTransform={pivot:P;target:P;scale?:P;yaw?:number};
 type Vertex={p:P;uv?:number[];color?:number[];normal?:number[]};
@@ -9,7 +10,7 @@ function clip(poly:Vertex[],z:number,sign:number,axis=2):Vertex[]{const out:Vert
 /** Open a floor-level doorway in measured, source-space architecture. Retain
  * the facade above and beside the opening, including its UVs, and split the
  * matching invisible wall contacts into jambs and a real overhead lintel. */
-export function sourceDoorway(level:CustomLevelData,min:P,max:P):CustomLevelData {
+export function sourceDoorway(level:SourceAssembly,min:P,max:P):SourceAssembly {
  const planes:[number,number,number][]=[[0,min[0],1],[0,max[0],-1],[1,min[1],1],[1,max[1],-1],[2,min[2],1],[2,max[2],-1]];
  return {...level,components:level.components.flatMap(original=>{
   if(original.t==='mesh'&&original.vertices&&original.indices){
@@ -50,9 +51,9 @@ export function sourceDoorway(level:CustomLevelData,min:P,max:P):CustomLevelData
  })};
 }
 /** Re-author source assemblies at selected room planes; sliceX opens a rear-only backdrop. */
-export function sourceAssembly(level:CustomLevelData,pick:(c:CustomComponent)=>boolean,t:SourceTransform,label:string,grp:number,strip?:[number,number],sliceX?:[number,number]):CustomComponent[]{
+export function sourceAssembly(level:SourceAssembly,pick:(c:CustomComponent)=>boolean,t:SourceTransform,label:string,grp:number,strip?:[number,number],sliceX?:[number,number]):CustomComponent[]{
  const out:CustomComponent[]=[],s=t.scale??[1,1,1];
- const prepare=(c:CustomComponent)=>{c.grp=grp;c.nm=`${label} / ${c.nm??c.t}`;delete c.sourceBox;delete c.breakable;delete c.breakGroup;if(c.t==='platform'||c.t==='ramp')delete c.edgeGrinding;return c;};
+ const prepare=(c:CustomComponent)=>{c.grp=grp;c.nm=`${label} / ${c.nm??c.t}`;delete c.breakable;delete c.breakGroup;if(c.t==='platform'||c.t==='ramp')delete c.edgeGrinding;return c;};
  for(const original of level.components){if(!pick(original)||['gate','checkpoint','camnode','zone','pit','clock','comboorb'].includes(original.t))continue;
   const c=structuredClone(original);
   if(c.t==='mesh'&&c.vertices){

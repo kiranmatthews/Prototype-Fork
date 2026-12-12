@@ -40,21 +40,17 @@ import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
-import {CaveCollapse,validCaveCollapse,type CaveCollapseData} from './caveCollapse';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
-import type { ReferenceRailFrame } from './referenceRailCapture';
 import { MALL_TEXTURE_KINDS, mallArt } from './mallArt';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { Trashcan } from './trashcan';
-import {SourceBouncyProps,validSourceBox,type SourceBoxData} from './sourceBouncyProps';
 import { kineticPose } from './kineticPlatforms';
 import { custardWaterfallMaterial } from './custardWaterfall';
 import {createWaterfallClimbCurtain} from './waterfallClimbMaterials';
 import { HazardVisuals } from './hazardVisuals';
 import { createCarlisleCones, isCarlisleConeRow } from './carlisleCone';
 import { createCarlisleShipyard, isCarlisleShipyard, isCarlisleMassing } from './carlisleShipyard';
-import { SpaghettiSprings } from './spaghettiSprings';
 import { marineNetBounds } from './trampolineSurface';
 import {createTribalTrampolines,isTribalTrampoline} from './tribalTrampolines';
 import { createRopeTrampolines } from './ropeTrampolines';
@@ -197,10 +193,6 @@ import {
   createProceduralThornCluster,
   type ProceduralThornCluster,
 } from "./proceduralThorns";
-import {
-  createMeshyCourtyardVisual,
-  releaseMeshyCourtyard,
-} from "./meshyCourtyard";
 import {
   accelerateGroundMeshes,
   disposeGroundAcceleration,
@@ -906,7 +898,6 @@ export interface CustomComponent {
   colors?: number[];
   doubleSided?: boolean;
   solidSides?: boolean; // mesh: swept player contact on vertical faces; native top support stays unchanged
-  sourceBox?: SourceBoxData; // nonblocking PS1 wooden-box prop; requires a registered source frame
   breakable?: BreakableKind; // non-solid mesh: shatter on swept body contact
   breakGroup?: number; // positive ID joining separate visual meshes into one breakable object
   cloudRoad?: boolean; // platform or paired ribbon mesh/vertramp: cloud volume over separate smooth contact
@@ -1109,7 +1100,6 @@ export const DECOR_KINDS = [
   "trashcan", // ground-based crushable metal prop, w = uniform scale
   "braidedrope", // static decorative rope: s = diameter X/Y and length Z, p = centre
   "roadarrow", // graded three-piece route arrow; visual only
-  "meshycourtyard", // owner-supplied Ancient Stone Courtyard mesh
   // THE LIBRARY FAMILIES. Six kinds backed by fifty-five external meshes (see
   // props.ts). Each one is a whole species rather than a single shape: pick a
   // model, a tint, a size, a spin and a lean and no two placings match.
@@ -1152,7 +1142,6 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   trashcan: "crushable trashcan",
   braidedrope: "braided support rope",
   waterparkportal: "weathered waterpark portal",
-  meshycourtyard: "Meshy stone courtyard",
   tree: "tree (library)",
   plants: "plant (library)",
   boulder: "boulder (library)",
@@ -1166,7 +1155,6 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
 export const TEX_KINDS = [
   'goo', // sticky floor: with a `groundSpeedLimit` it holds what stands on it (see stickyGoo.ts)
   ...Object.keys(TRIBAL_RUN_TEXTURES),
-  'spaghetti-basalt','spaghetti-cavern',
   'skystream-marble',
   'cardboard',
   'desert-trail','desert-sandstone','country-turf','waterslide-fiberglass','rally-mud','rally-sponsors','rally-cloth',
@@ -1224,11 +1212,16 @@ export const TEX_KINDS = [
   "metal",
 ] as const;
 
-// RETIRED: Inside Your Room and its nine images are deleted. These kinds are
-// accepted on import only so a copy saved in an editor library stays readable:
-// migration swaps the three surfaces for stock ones and drops the planes that
-// existed only to show a poster or a window matte.
-const RETIRED_ROOM_SURFACES = new Map<string, string>([
+// Import-only material substitutions keep old editor geometry readable.
+// Limit them to the exact retired tags so unknown textures still fail validation.
+const RETIRED_SURFACES = new Map<string, string>([
+  ['mall-56fd7f01', 'solid'], ['mall-1bfadb74', 'solid'], ['mall-03e4af1e', 'solid'],
+  ['mall-a171dc1f', 'solid'], ['mall-46ee94c0', 'solid'], ['mall-7d5a192d', 'solid'],
+  ['mall-18074f78', 'solid'], ['mall-a9fc9d94', 'solid'], ['mall-d90da7ba', 'solid'],
+  ['mall-2610c854', 'solid'], ['mall-d053bae1', 'solid'], ['mall-e8c4f7c6', 'solid'],
+  ['mall-74e398f1', 'solid'], ['mall-5de068e2', 'solid'], ['mall-box-870d565c', 'solid'],
+  ['mall-box-e53d8f03', 'solid'],
+  ['spaghetti-basalt', 'stone'], ['spaghetti-cavern', 'stone'],
   ['room-timber', 'wood'], ['room-bark', 'waterfall-bark'], ['room-rug', 'solid'],
 ]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
@@ -1272,7 +1265,6 @@ export interface CustomLevelData {
   name: string;
   minefields?: MinefieldData[];
   boulderChase?: BoulderChaseData;
-  caveCollapse?: CaveCollapseData;
   /** Branch-aware camera and input guide for platforming. */
   railNavigation?: RailNavigationData;
   spawn: [number, number, number];
@@ -1466,11 +1458,13 @@ export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = 
   d.components = d.components.filter(c => c.t !== "enemy" || (c as { foe?: string }).foe !== "car");
   // Retire pig actors from old editor/offline saves without discarding their levels.
   d.components = d.components.filter(c => c.t !== "enemy" || c.kookRole === undefined);
-  // Retire Inside Your Room's art from saved copies without discarding their geometry.
-  if (d.components.some(c => c.tex !== undefined && (RETIRED_ROOM_PICTURES.has(c.tex) || RETIRED_ROOM_SURFACES.has(c.tex)))) {
+  // Old courtyard visuals carried no collision. The separate ride hulls stay editable.
+  d.components = d.components.filter(c => (c.dkind as string | undefined) !== 'meshycourtyard');
+  // Substitute stock materials for retired textures in editor copies.
+  if (d.components.some(c => c.tex !== undefined && (RETIRED_ROOM_PICTURES.has(c.tex) || RETIRED_SURFACES.has(c.tex)))) {
     d.components = d.components.filter(c => c.tex === undefined || !RETIRED_ROOM_PICTURES.has(c.tex));
     for (const c of d.components) {
-      const stock = c.tex === undefined ? undefined : RETIRED_ROOM_SURFACES.get(c.tex);
+      const stock = c.tex === undefined ? undefined : RETIRED_SURFACES.get(c.tex);
       if (stock) c.tex = stock;
     }
   }
@@ -2721,12 +2715,13 @@ function builtins(): LevelEntry[] {
 }
 const RETIRED_ISLAND_HOPPER_IDS = new Set(['island-hopper', 'bonus-island-hopper']);
 const RETIRED_DESCENT_IDS = new Set(['descent', 'bonus-descent']);
-const RETIRED_ROOM_IDS = new Set(['inside-your-room']);
 // Old editor entries can coexist with active projects in a local library.
 // Never register an inactive slot or its former aliases as a playable copy.
 const RETIRED_COURSE_ALIASES = new Set([
   'slip', 'slipstream', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous',
   'bonus-slipstream', 'bonus-chimeworks',
+  'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',
+  'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
 ]);
 function isRetiredCourse(id: string): boolean {
   return campaignLevelById(id)?.inactive === true || RETIRED_COURSE_ALIASES.has(id);
@@ -2815,7 +2810,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase", "caveCollapse",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce",
@@ -2827,7 +2822,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "dir", "gemColour",
-  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "sourceBox", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3061,9 +3056,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const MAX_GENERATED_SAMPLES = 500_000;
   const MAX_PATH_LENGTH = 20_000;
   const source = value as CustomLevelData | null;
-  // Preserve saved/editor geometry from the retired scenery experiment.
-  if (source && typeof source === 'object' && !Array.isArray(source))
-    delete (source as CustomLevelData & { splatScenery?: unknown }).splatScenery;
+  // Keep the editable geometry when a saved course used a retired effect.
+  if (source && typeof source === 'object' && !Array.isArray(source)) {
+    const legacy = source as CustomLevelData & { splatScenery?: unknown; caveCollapse?: unknown };
+    delete legacy.splatScenery;
+    delete legacy.caveCollapse;
+  }
   if (
     !source ||
     source.v !== 1 ||
@@ -3117,7 +3115,6 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
-  if(source.caveCollapse!==undefined&&!validCaveCollapse(source.caveCollapse))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;
     if(!rig||!hasOnlyKeys(rig,new Set(['camDist','camHeight','camPitch','camFov']))||
@@ -3243,7 +3240,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const curves = new Set(["corner", "spline"]);
   const vertKinds = new Set(["quarter", "half"]);
   const kinds = VALID_CRATE_KINDS;
-  const decorKinds = new Set(DECOR_KINDS);
+  const decorKinds = new Set<string>(DECOR_KINDS);
+  if (migrate) decorKinds.add('meshycourtyard'); // import only, removed below
   const foes = new Set<string>([
     "grunt", "spiker", "turtle", "charger", "hopper", "floater", "sentry",
     "spinner", "moa", ...(migrate ? ["car"] : []), // accepted only for legacy removal
@@ -3252,8 +3250,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const directions = new Set(["E", "W", "N", "S"]);
   const structureStyles = new Set(["light", "island", "beach"]);
   const textureKinds = new Set<string>([
-    ...TEX_KINDS, // retired room art is accepted only for legacy removal
-    ...(migrate ? [...RETIRED_ROOM_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
+    ...TEX_KINDS, // retired art is accepted only for legacy removal
+    ...(migrate ? [...RETIRED_SURFACES.keys(), ...RETIRED_ROOM_PICTURES] : []),
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
@@ -3284,11 +3282,12 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const singletonKinds = new Set<string>();
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
-  const sourceBoxes=new Map<number,string>();
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ropeswing", "grindosaurus", "angryball", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
+    // Keep ordinary meshes in older editor copies of the loose box stacks.
+    if (component?.t === 'mesh' && 'sourceBox' in component) delete component.sourceBox;
     // Older editor saves may carry the retired loop-unlocks-exit flag. Keep
     // their riding geometry, but never retain that rule in normalized data.
     if (component && typeof component === 'object' && 'loopRequired' in component) {
@@ -3423,14 +3422,6 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
     if (component.smoothCollision !== undefined && (component.t !== 'mesh' || !component.normals)) return null;
     if (component.skateCamera !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false)) return null;
-    if(component.sourceBox!==undefined){
-      if(component.t!=='mesh'||component.solid!==false||component.breakable||component.invisible||component.outline||component.materialStyle||component.s||
-        !validSourceBox(component.sourceBox)||!source.skateReference?.railCapture||source.skateReference.railCapture.axes[1]!==-2||component.sourceBox.angles[0]||component.sourceBox.angles[2]||
-        Math.abs((component.yaw??0)+component.sourceBox.angles[1]*360/4096)>1e-6)return null;
-      const signature=JSON.stringify([component.sourceBox,component.p,component.yaw]);
-      if(sourceBoxes.has(component.sourceBox.id)&&sourceBoxes.get(component.sourceBox.id)!==signature)return null;
-      sourceBoxes.set(component.sourceBox.id,signature);if(sourceBoxes.size>64)return null;
-    }
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.breakable !== undefined) {
       if (component.t !== 'mesh' || component.solid !== false || component.invisible || component.outline ||
@@ -4232,7 +4223,7 @@ export function levelList(): LevelEntry[] {
   // Retired built-in overrides may remain in local/exported editor archives,
   // but must not resurrect a deleted game level as a new custom menu row.
   for (const u of user) {
-    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && !RETIRED_ROOM_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline") out.push(u);
+    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline") out.push(u);
   }
   return out;
 }
@@ -4667,7 +4658,6 @@ export class Level {
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
-  sourcePropFrame: ReferenceRailFrame | undefined;
   // Presentation semantics are authored with data so edited/copied bonus
   // stages retain their HUD without relying on a special registry id.
   hudMode: "standard" | "bonus" | "hub" = "standard";
@@ -4690,8 +4680,6 @@ export class Level {
     hStep: number;
     heights: number[];
   } | null = null;
-
-  caveCollapse: CaveCollapse | null = null;
 
   // --- motion toolkit ---
   movers: Mover[] = [];
@@ -4850,7 +4838,6 @@ export class Level {
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
   readonly trashcans: Trashcan[] = [];
-  readonly sourceProps = new SourceBouncyProps();
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
   private thornClusters: ProceduralThornCluster[] = [];
@@ -4862,7 +4849,6 @@ export class Level {
   private carlisleCones:ReturnType<typeof createCarlisleCones>=null;
   private carlisleShipyard:ReturnType<typeof createCarlisleShipyard>=null;
   private tribalTrampolines:ReturnType<typeof createTribalTrampolines>=null;
-  private spaghettiSprings:SpaghettiSprings|null=null;
   private ropeTrampolines:ReturnType<typeof createRopeTrampolines>=null;
   private ancientMechanisms:AncientGatesMechanisms|null=null;
   private cityAssets: CityAssetKit | null = null;
@@ -4873,7 +4859,6 @@ export class Level {
   jungleStyle:'painterly'|undefined;
   private jungleTime = { value: 0 };
   private sceneryCaptureGroups: CustomGroup[] = [];
-  private meshyCourtyards: THREE.Group[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;
   private tntTexCache = new Map<string, THREE.CanvasTexture>();
   private maskTex: THREE.CanvasTexture | null = null;
@@ -5079,10 +5064,6 @@ export class Level {
     if (cached) return cached;
     const tribal=TRIBAL_RUN_TEXTURES[kind];
     if(tribal){const texture=Level.finishTex(this.surfaceImage(tribal.file),tribal.repeat);this.surfTexCache.set(kind,texture);return texture;}
-    if(kind==='spaghetti-basalt'||kind==='spaghetti-cavern'){
-      const texture=Level.finishTex(this.surfaceImage(`spaghetti-rails/${kind==='spaghetti-basalt'?'basalt':'cavern'}.webp`),kind==='spaghetti-basalt');
-      this.surfTexCache.set(kind,texture);return texture;
-    }
     if(kind==='rally-sponsors'){const t=Level.finishTex(this.surfaceImage('rally/sponsors-v3.webp'));t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;this.surfTexCache.set(kind,t);return t;}
     if(kind==='skystream-marble'){
       const texture=Level.finishTex(this.surfaceImage('skystream/ivory-marble.webp'));
@@ -5797,7 +5778,6 @@ export class Level {
       }
     };
     this.breakableScenery.onBreak = kind => sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15);
-    this.sourceProps.onHit=()=>sfx.play('crateBreak1',.25,.85);
     this.discardedBoards.onSpinHit = (position, removed) => {
       puffs.burst(removed ? 'dustLand' : 'crateSmash', position.x, position.y, position.z,
         { surface: 'wood', groundY: position.y - 0.1, strength: removed ? 0.8 : 0.55 });
@@ -7003,7 +6983,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.sourceBox&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7112,7 +7092,6 @@ export class Level {
       this.lethalWater.push({mesh,bounds:geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld)});
     }
     if(c.breakable)this.breakableScenery.add(mesh,c.breakable,c.breakGroup);
-    if(c.sourceBox&&this.sourcePropFrame)this.sourceProps.add(mesh,c.sourceBox,this.sourcePropFrame);
     if(c.outline&&c.solid!==false){
       mesh.userData.outlinedSurface=true;
       this.outlinedSurfaces.push({mesh,component:JSON.parse(JSON.stringify(c)),groups:outlineGroups,
@@ -8065,8 +8044,6 @@ export class Level {
       ? new SkateCollectathon(false, data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
       : data.skateCollectathon ? new SkateCollectathon(data.warehouseArt===true) : null;
     this.skateReference = this.skatepark && data.skateReference ? {...data.skateReference, stats: {...data.skateReference.stats}} : undefined;
-    this.sourcePropFrame = this.skateReference?.railCapture
-      ? { ...this.skateReference.railCapture, unit: this.skateReference.metresPerUnit } : undefined;
     this.allBalanceCrates = data.allBalanceCrates === true;
     this.perfectGrindBoost = data.perfectGrindBoost === true;
     this.hugeDropBail = data.hugeDropBail !== false;
@@ -8100,7 +8077,6 @@ export class Level {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
       this.tribalTrampolines=createTribalTrampolines(data,this.groundMeshes);
-      if(data.verticalLoop&&data.name.startsWith('Spaghetti Rails'))this.spaghettiSprings=new SpaghettiSprings(data,this.groundMeshes);
       // Every trampoline none of those dressed is the rope one: a knotted net in a timber frame.
       this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
     }
@@ -9272,7 +9248,7 @@ export class Level {
             const pad = this.buildMechanicPad(c, 0xff8a2b, 0x4a1600);
             pad.userData.trampolineBounce = Math.max(0.1, c.speed ?? 16);
             pad.userData.trampolineHeldMult = Math.max(1, c.amp ?? 1.25);
-            if (isCarlisleShipyard(data)||isTribalTrampoline(c)||(data.verticalLoop&&data.name.startsWith('Spaghetti Rails'))) pad.userData.trampolineNetBounds = marineNetBounds(c.s?.[0] ?? 5, c.s?.[2] ?? 5);
+            if (isCarlisleShipyard(data)||isTribalTrampoline(c)) pad.userData.trampolineNetBounds = marineNetBounds(c.s?.[0] ?? 5, c.s?.[2] ?? 5);
           } else if (c.t === "speedpad") {
             const pad = this.buildMechanicPad(c, 0x2bdfff, 0x00334a);
             // Black and green chevrons that run the way the pad sends a rider (its local -Z), and a green glow.
@@ -9351,14 +9327,6 @@ export class Level {
       const id=data.components[rail.object.userData.editorIdx]?.minefieldTrap;
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
-    if(data.caveCollapse){
-      this.caveCollapse=new CaveCollapse(data.caveCollapse);this.root.add(this.caveCollapse.group);
-      (this.caveCollapse.rubble.material as THREE.MeshLambertMaterial).map=this.surfaceTexture('custard-sandstone');
-      this.caveCollapse.onImpact=at=>{
-        const volume=Math.max(.08,.55-this.playerPos.distanceTo(at)/100);sfx.play('crunch',volume,.6);
-        puffs.burst('dustLandHeavy',at.x,at.y+.2,at.z,{strength:1.4,count:8,groundY:at.y,surface:'stone',tint:0xb1a08b,ambient:true});
-      };
-    }
     if(data.boulderChase){
       const spec=data.boulderChase,start=spec.path[0],stones:Stone[]=[];
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
@@ -9393,7 +9361,6 @@ export class Level {
     this.pickupVisualBatch?.dispose();this.pickupVisualBatch=null;
     this.crateShellBatchWanted=false;this.crateShellBatch?.dispose();this.crateShellBatch=null;
     this.chaseLightning?.dispose();this.chaseLightning=undefined;
-    this.caveCollapse?.dispose();this.caveCollapse=null;
     for (const tiki of this.fireTikis) tiki.dispose();
     this.clockVisual?.dispose();
     this.clockVisual = null;
@@ -9403,7 +9370,6 @@ export class Level {
     this.breakableScenery.dispose();
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
-    this.sourceProps.dispose();
     this.boss?.dispose();
     this.boss = null; // Meshy leases are released before the ordinary root traversal.
     if(this.bonusPlatform)this.bonusPlatform.group.userData.bonusStoneDisposed=true;
@@ -9429,7 +9395,6 @@ export class Level {
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
     this.shopifyPark?.dispose();this.shopifyPark=null;
     this.tribalTrampolines?.dispose();this.tribalTrampolines=null;
-    this.spaghettiSprings?.dispose();this.spaghettiSprings=null;
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
     this.ancientMechanisms?.dispose();this.ancientMechanisms=null;
     this.hazardVisuals?.dispose();this.hazardVisuals=null;
@@ -9452,9 +9417,6 @@ export class Level {
     this.ghostTrainAssets?.dispose();this.ghostTrainAssets=null;
     this.warehousePresentation?.dispose();this.warehousePresentation=null;
     this.emberCourt?.dispose();this.emberCourt=null;
-    for (const courtyard of this.meshyCourtyards)
-      releaseMeshyCourtyard(courtyard);
-    this.meshyCourtyards.length = 0;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
     const preservedTextures = new Set<THREE.Texture>();
@@ -10526,13 +10488,11 @@ export class Level {
   update(dt: number): void {
     this.motuBeach?.update(this.standingWaterClock.value);
     this.rainWeather?.update(dt);
-    this.caveCollapse?.update(dt,this.playerPos);
     this.minefields?.update(dt);
     this.carlisleCones?.update(dt,this.playerPos);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
     this.tribalTrampolines?.update(dt);
-    this.spaghettiSprings?.update(dt);
     this.ropeTrampolines?.update(dt);
     this.skateCollectathon?.update(this.time);
     this.worldSurfaceBinding?.beginStep();
@@ -10541,7 +10501,6 @@ export class Level {
     this.nightworksPlume?.advance(dt);
     this.breakableScenery.update(dt);
     for (const can of this.trashcans) can.update(dt, this);
-    this.sourceProps.update(dt,this.groundMeshes,this.killY);
     for (const bridge of this.spinBridges) bridge.update(dt);
     this.syncSpinBridgeFloors();
     this.boss?.present(dt);
@@ -11881,7 +11840,6 @@ export class Level {
     this.crateEffects.clear();
     this.breakableScenery.reset(hard);
     if (hard) for (const can of this.trashcans) can.reset();
-    this.sourceProps.reset(hard);
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
     if (hard) {
@@ -12088,7 +12046,6 @@ export class Level {
 
     // Boulder: back to its mark a fair headstart behind wherever you respawn,
     // waiting for you to move before it rolls again.
-    this.caveCollapse?.reset(this.currentSpawn);
     if(this.boulder?.course){
       this.chaseLightning?.reset();this.boulder.course.reset(this.currentSpawn,hard);this.boulder.st=this.boulder.course.stone;this.boulder.active=false;this.boulder.falling=false;
     } else if (this.boulder) {
@@ -17204,7 +17161,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.spaghettiSprings?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   async prepareGhostTrainAssets():Promise<void> {await Promise.all([this.ghostTrainAssets?.ready(),prepareCastleTextures(),...this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>e.visual.ready)]);}
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   get ghostTrainDiagnostics() {return {scenery:this.ghostTrainAssets?.diagnostics??null,textures:castleTextureDiagnostics(),enemies:this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>({skin:e.group.userData.ghostSkin,...e.visual.diagnostics,articulation:e.group.userData.ghostArticulation,contacts:e.group.userData.ghostFootContacts,servo:e.group.userData.ghostServo,height:e.group.userData.ghostHeight}))};}
@@ -17435,24 +17392,6 @@ export class Level {
         return this.coastalHouse(c);
       case "roadarrow":
         return this.coastalRoadArrow(c);
-      case "meshycourtyard": {
-        const visual = createMeshyCourtyardVisual();
-        visual.position.set(x, y, z);
-        visual.scale.setScalar(c.w ?? 11.52);
-        const yaw = new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 1, 0),
-          THREE.MathUtils.degToRad(c.yaw ?? 90),
-        );
-        const pitch = new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 0, 1),
-          THREE.MathUtils.degToRad(c.amp ?? 0),
-        );
-        // Unity authored module rotation = pitch-about-world-Z * yaw-about-Y.
-        visual.quaternion.copy(yaw).premultiply(pitch);
-        this.meshyCourtyards.push(visual);
-        this.root.add(visual);
-        return;
-      }
     }
   }
 

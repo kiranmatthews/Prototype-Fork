@@ -27,12 +27,11 @@ The current live version remains until the coordinator publishes this increment.
 
 ## Real game browser checks
 
-Chrome used `crate-game-review.html?playtest&level=bonus-easy&lite`, then the
-same URL without `lite`. This session-only fixture adds a supported apron and
-uses real Level and Player methods. It waits for normal startup warm-up before
-adding its test objects. Selecting a type respawns/reset the fixture; it does
-not edit the published level pack. The large codex-lab scenery startup was
-replaced by this lightweight course for focused checks.
+The recorded Chrome checks used the former standalone bonus in both reduced
+and native resolution. To repeat them, use
+`crate-game-review.html?playtest&level=bonus-custard-creek`. The fixture adds
+a supported apron after startup and uses the game’s Level and Player methods.
+Selecting a crate type resets the fixture for the current session.
 
 Observed in the actual game:
 

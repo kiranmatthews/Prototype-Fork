@@ -5,11 +5,10 @@
 | 0 | Fork baseline and publishing setup | Setup phase | Setup phase | 0 | Workflow, fork config, docs, validation | Baseline production build and browser smoke test passed. |
 | 1 | Long mixed-flow switchback: winding skate descents, dedicated side-scroll climb, straight ridge, and on-foot uphill platforming | ~33 min | Automatic from `main` | 0 | `src/levels/codex-lab.ts`, `src/level.ts` | 1.28 km longitudinal span; 575 components; 215-node camera spine (8 m maximum spacing); one tightly bounded side-scroll zone; five board-speed gaps; 16-piece foot climb; eight checkpoints. Replaced repeated berm boxes with one spline-driven swept wall per side, continuous UVs and smooth longitudinal normals; collision uses 2 m maximum intervals with adaptive curve subdivision. Lite and full-render browser passes, checkpoint warps, live side-scroll handling, finish approach, console, level validator, type-check and production build passed. |
 | 2 | Replace every web sea implementation with the complete Unity Beachfront ocean, shoreline and effects stack | ~30 min | Automatic from `main` | 1 | `src/unityOcean.ts`, `src/coastpost.ts`, `src/water.ts`, `src/waterstudio.ts`, `src/level.ts`, `src/main.ts`, MatrixRex assets | Removed the four-wave coastline solver, swash/wet sheets and Slipstream plasma shader. Ported the two audited Gerstners, curved ribbon, deep coverage, horizon fill, planar reflection, opaque color/depth, refraction, caustics, depth foam, normals/specular, coastal sand and mask, solid shallow-water boundary, polygon deep-water fallback, Unity atmosphere, bloom and lens profile. Full/lite browser passes, repeated level switching, high-road and shoreline views, animated surface, legal-shallows stop, asset hashes, validator, bundle and console/WebGL checks passed. |
-| 3 | Unity gameplay/QoL backport: movement, slides, bails, crates, board/trick rules, reusable mechanics, and procedural timber/bamboo authoring | ~75 min | Automatic from `main` | 0 | `src/player.ts`, `src/tuning.ts`, `src/level.ts`, `src/editor.ts`, `src/main.ts`, `src/ui.ts`, `src/levels/backport-lab.ts` | Added 0.75/0.45 walking inertia, the 11/0.55 double jump, exact five-metre slide, generic fold-over and huge-drop bails, corrected crate/Slam/Arrow rules, intentional deck recall, emergency eject, multi-flip and grind approach rules, optional Endless Deaths, seven reusable editor primitives, and spline wood/bamboo paths with seamless collision. Added Backport Mechanics Lab. Level/ocean validators, type-check, production build, lite/full browser passes, primitive visuals, selectable rule UI and console checks passed. |
+| 3 | Unity gameplay/QoL backport: movement, slides, bails, crates, board/trick rules, reusable mechanics, and procedural timber/bamboo authoring | ~75 min | Automatic from `main` | 0 | `src/player.ts`, `src/tuning.ts`, `src/level.ts`, `src/editor.ts`, `src/main.ts`, `src/ui.ts` | Added 0.75/0.45 walking inertia, the 11/0.55 double jump, exact five-metre slide, generic fold-over and huge-drop bails, corrected crate/Slam/Arrow rules, intentional deck recall, emergency eject, multi-flip and grind approach rules, optional Endless Deaths, seven reusable editor primitives, and spline wood/bamboo paths with seamless collision. Level/ocean validators, type-check, production build, lite/full browser passes, primitive visuals, selectable rule UI and console checks passed. |
 | 4 | Exhaustive editor no-op and round-trip hardening | ~120 min | Automatic from `main` | 0 | `src/editor.ts`, `src/level.ts`, `src/main.ts`, `tools/validate-editor-roundtrip.mjs`, `tools/validate-levels.mjs` | Added transactional hidden pick proxies so open/select/close preserves the exact live level, player, replay, pause, split-screen, camera, fog, sky/RNG and fixed-step state; pure sparse-default property rendering; complete new-primitive rotate/scale/resize fields, including runtime-matched banked path scaling; gesture rollback; per-level editor views; safe import/group normalization; surfaced storage failures; helper-resource disposal; and automatic editable copies for lossy hand-built courses. Added lite/full data, runtime, malformed-group and sparse-primitive round-trip gates plus real-browser no-op selection, transform, paused-state, hand-built-level and console passes. |
 | 5 | Editor-native procedural bendy walls and Jungle Ruins wall replacement | ~35 min | Automatic from `main` | 0 | `src/level.ts`, `src/editor.ts`, `tools/validate-editor-roundtrip.mjs`, `tools/validate-levels.mjs` | Added the `wallpath` open/closed spline/fillet primitive with continuous swept geometry and UVs, height/thickness/collision/visibility/material controls, path-aware wallrides, complete editor knot/property/transform support and capture-safe identity. Replaced the Jungle's stair-stepped earth-bank boxes with 18 smooth scenery sweeps and its 20 repeated temple/finish boxes with four footprint-exact structural wall paths; retained independent pit liners. |
-| 6 | Port six current Unity courses, including the initial Beachside boardwalk islands, Bonus parallax, right-side Coastal beach, Island/Jungle routes, and fair glowing Meshy thorns | ~45 min | Automatic from `main` | 0 | `src/levels/*-run.ts`, `src/levels/island-hopper.ts`, `src/levels/bonus-level.ts`, `src/levels/meshylook-thorns.ts`, `src/bonusParallax.ts`, `src/proceduralThorns.ts`, `src/visual-treatment/` | Added six source-owned, editor-compatible levels. Beachside initially had 28 procedural wood paths in seven four-island sequences with 2.75–5.25 m jump gaps and sand-connected access ends; Coastal retained all 23 road grades/four gaps and moved the shared beach treatment to screen right; Island retained 11 joined timber paths and two rope crossings; Jungle retained its exact side-view platforms, kickers and required rails; Bonus used its registered four-layer camera-space painting; Meshy used visible code-native pulsing thorns over separate 1.15×1.25 m lethal cores. Added one global LOOK tab for grading/bloom/vignette source presets. |
-| 7 | Restore MeshyLook's actual stone bridge art and forward-looking camera | ~30 min | Automatic from `main` | 0 | `public/meshy/ancient-stone-courtyard.glb`, `src/meshyCourtyard.ts`, `src/levels/meshylook-thorns.ts`, `src/level.ts`, `src/editor.ts`, `tools/bake-meshy-courtyard.py` | Replaced the visible procedural banks with four exact-transform instances of the owner-supplied Meshy Ancient Stone Courtyard while retaining the 16 ramps as hidden deterministic collision. Reduced the 41.38 MiB source handoff to a canonical, core-glTF 127 KB GLB (1,065 triangles, embedded 512 px JPEG, no decoder extension), added cached shared loading/editor controls/provenance, and removed the E travel zone so the existing +X spine drives the authored behind-the-rider shot. Browser measurement matched Unity's spawn camera exactly (`camera.x=-8.438585`, rider `x=-3.538585`, zero lateral offset); the actual bridge, four glowing thorn wells, supported spawn, one network fetch and clean console were verified. |
+| 6 | Port Unity courses including the initial Beachside islands, Coastal beach and Island/Jungle routes | ~45 min | Automatic from `main` | 0 | `src/levels/*-run.ts`, `src/levels/island-hopper.ts`, `src/proceduralThorns.ts`, `src/visual-treatment/` | Added six source-owned, editor-compatible levels. Beachside initially had 28 procedural wood paths in seven four-island sequences with 2.75–5.25 m jump gaps and sand-connected access ends; Coastal retained all 23 road grades/four gaps and moved the shared beach treatment to screen right; Island retained 11 joined timber paths and two rope crossings; Jungle retained its exact side-view platforms, kickers and required rails. Added one global LOOK tab for grading/bloom/vignette source presets. |
 | 8 | Merge Beachside with the exact Unity Beachfront, join every boardwalk and restore Stonecliff Bastion | ~45 min | Automatic from `main` | 0 | `src/beachfront*.ts`, `src/levels/beachfront-run.ts`, `src/level.ts`, `public/beachfront/`, boardwalk/cliff validators | Removed the duplicate approximate menu row, blue ocean slabs, broad pits and procedural boulders. The canonical Beachside now combines the literal 371×65 sand, 821-row MatrixRex ocean/post path and 149-node camera lane with seven continuous 16-knot boardwalks, source actors, curved coast/cliff collision and all 150 Stonecliff transforms. The decoder-free cliff GLB retains 2,270 triangles yet is only 158KB. Runtime rays hit all 21 former boardwalk gaps; full/lite ocean diagnostics, repeated level switching, source hashes, editor capture, production build and clean browser console passed. |
 | 9 | Authorized clean-room reconstruction of Kraftpaper's Crash NST Maker “Jungle Cliff” mod | ~75 min | Automatic from `main` | 0 | `tools/iga_igz_layout.py`, `src/levels/jungle-cliff.ts`, `docs/JUNGLE_CLIFF_PORT.md`, focused importer/level validators | Parsed the 2,398-member IGA v11 archive read-only, recovered 442 camera objects, six camera splines, 192 positioned crate records and the 501-entry static-collision map, then rebuilt the layout with existing procedural primitives only. The playable course retains the winding jungle rise, fixed west-facing cliff section, upper temple corridor, finish elevation and a condensed portal-linked death route; 106 camera nodes, 31 crates plus three checkpoint boxes, source special-crate families and supported checkpoint plinths fit within 279 components. No source art/audio/mesh data ships. Synthetic importer tests, real-archive inventory/camera dump, level/editor round trip, full suite, TypeScript, production build and lite/full browser/console checks passed. |
 | 10 | Coherent campaign shell: launch/save flow, row warp room, pause/options, Crash-style bonuses, progression, game over and run results | ~35 min | Automatic from `main` | 0 | `src/campaign.ts`, `src/gameFlowUI.ts`, `src/main.ts`, `src/player.ts`, `src/level.ts`, canonical level data, audio/HUD tests | Added three durable save slots with four-life/zero-fruit recovery, stable canonical progress keys, crystal/gem/relic totals and clear+crystal run-mode unlocks. Rebuilt the hub as a safe HUD-less nine-portal gallery with Roo labels and fade travel; every canonical course now has a run-local bonus platform linked to a suspended-parent copy of the 34-box bonus, preserving checkpoints, loose rewards, RNG and global inventory while making bonus deaths free. Added interactive mouse/keyboard/gamepad launch, pause thumbnail, split audio options, results and 3D bone-mask game-over screens; M now hides all authoring chrome. Added missing canonical crystals, time-relic targets, final-box settling, modal input isolation, mobile/short-viewport handling and campaign regression coverage. |
@@ -18,7 +17,7 @@
 | 13 | Reuse the preserved Gouraud sine-field vortex for title, loading and Game Over backgrounds | ~25 min | Automatic from `main` | 0 | `src/gameFlowVortex.ts`, `src/gameFlowUI.ts`, `src/main.ts`, `src/swirlfield.ts`, campaign presentation tests | Promoted the pre-band `FIELD_SWIRL_PRESETS.vortex` lab effect into one persistent presentation stage. Its 361-vertex, two-pass textureless field now fills the title/save stack, staged loading transitions and Game Over on the same 60 Hz presentation clock as gameplay. Loading fades black into the live field, holds a complete frame through synchronous level construction and paints the destination before reveal. The 3D skull/crossbones moved into the same renderer and loads once per session, removing repeated Game Over WebGL contexts and model parsing while retaining a PNG failure fallback. Zeroed vortex features skip unused sine work and all streamed attributes use dynamic GPU hints. Animated title, visible loading handoff, combined mask/vortex, full/lite build and clean-console browser passes succeeded. |
 | 14 | Unify all main-canvas presentation at 60 Hz | ~10 min | Automatic from `main` | 0 | `src/gameFlowVortex.ts`, `src/main.ts`, game-flow/render-quality tests | Removed the nested 30 Hz timestamp gate from the shared vortex stage so title, loading, Game Over and active play all draw on the single `GAMEPLAY_RENDER_HZ = 60` scheduler. This also removes timestamp-quantization aliasing between two cadence gates. Vortex time now consumes the real accepted-frame delta on high-refresh/uncapped paths, and presentation renderer state restores inside `finally` so an exceptional UI draw cannot contaminate gameplay. Exact 60 Hz limiter tests, shared-stage ownership tests, TypeScript, production build and browser handoff diagnostics passed. |
 | 15 | Add a metal Nitro `!` clear crate at the end of every Nitro-bearing level | ~20 min | Automatic from `main` | 0 | `src/level.ts`, Nitro switch regression tests | Added one derived, uncounted green metal detonator on a supported finish approach whenever a level owns Nitro boxes. The rule runs per Level instance, so bonus stages clear only their own Nitros and receive a switch only when their own layout needs one. Existing authored switches remain authoritative; generated switches stay out of captured level data. Detonation, exact box tallying, reset/retrigger behavior, rotated gates, parent/bonus isolation, all built-ins and every published level are regression-tested. |
-| 16 | Restore performance after the Gouraud game-flow integration with explicit render/asset lifetimes | ~35 min | Automatic from `main` | 0 | `src/gameFlowVortex.ts`, `src/gameFlowUI.ts`, `src/main.ts`, `src/coastpost.ts`, `src/bonusParallax.ts`, presentation/lifecycle tests | Proved the game-flow field never ticked during gameplay, then removed its residual and peak costs structurally without reducing its quality: title/loading/Game Over retain full drawing-buffer resolution and the shared 60 Hz presentation cadence. The host owns zero THREE resources while inactive and destroys the complete stage at gameplay handoff. Gameplay composer/SMAA/Bloom/CRT targets collapse to 1×1 before the vortex allocates and restore under the opaque fade without reloading LUTs or shaders, so the two full-quality render graphs never coexist. Sky residency is bounded to the active preset with stale loads cancelled and both canvas/GPU storage released on eviction; the unused startup sky load is gone. Bonus parallax's four large layers load only on bonus entry, settle behind the loading screen, and dispose on return. The inactive transition curtain leaves the compositor entirely. Diagnostics verified mutually exclusive post/vortex ownership, one cached sky, no bonus assets in ordinary play, and sustained 60 Hz gameplay after handoff; focused tests, full/lite browser visuals and console checks passed. |
+| 16 | Restore performance after the Gouraud game-flow integration with explicit render/asset lifetimes | ~35 min | Automatic from `main` | 0 | `src/gameFlowVortex.ts`, `src/gameFlowUI.ts`, `src/main.ts`, `src/coastpost.ts`, presentation/lifecycle tests | Proved the game-flow field never ticked during gameplay, then removed its residual and peak costs structurally without reducing its quality: title/loading/Game Over retain full drawing-buffer resolution and the shared 60 Hz presentation cadence. The host owns zero THREE resources while inactive and destroys the complete stage at gameplay handoff. Gameplay composer/SMAA/Bloom/CRT targets collapse to 1×1 before the vortex allocates and restore under the opaque fade without reloading LUTs or shaders, so the two full-quality render graphs never coexist. Sky residency is bounded to the active preset with stale loads cancelled and both canvas/GPU storage released on eviction; the unused startup sky load is gone. The inactive transition curtain leaves the compositor entirely. Diagnostics verified mutually exclusive post/vortex ownership, one cached sky, no bonus assets in ordinary play, and sustained 60 Hz gameplay after handoff; focused tests, full/lite browser visuals and console checks passed. |
 | 17 | Remove redundant entry splashes and honor previously collected level rewards | ~15 min | Automatic from `main` | 0 | `src/main.ts`, `src/level.ts`, `src/player.ts`, campaign presentation/collectible tests | Removed the generic level-name and “Bonus Round” centre-screen splashes; the portal/Bonus HUD already communicates both states, while checkpoint, mode and banked/lost reward feedback remains. Campaign save progress now projects silently into the live Level after hard run setup: an already-owned crystal stays collected and hidden across restarts and an already-owned box gem cannot materialize or score again, while fresh rewards retain their normal pickup/reset behavior. The committed crystal baseline also survives shared two-player resets; time-trial and combo replay objectives remain available. |
 | 18 | Add save-aware Continue to the launch menu | ~10 min | Automatic from `main` | 0 | `src/campaign.ts`, `src/gameFlowUI.ts`, campaign flow/presentation tests | The launch menu now puts Continue first whenever at least one valid durable save exists, making it the default keyboard/gamepad selection and routing through the same fade, inventory restore, warp-room load and asset preparation as Load Game. The last successfully created/loaded slot is remembered across reloads; pre-existing saves fall back deterministically to the newest valid slot. Empty, malformed, stale and ephemeral slots cannot expose Continue. |
 | 19 | Make the Gouraud Field Lab context-aware | ~30 min | Automatic from `main` | 0 | `src/fieldstudio.ts`, `src/fieldStudioPresets.ts`, `src/gameFlowVortexProfiles.ts`, `src/gameFlowVortex.ts`, context/lifecycle tests | Split the full-screen field into independent Menu/Title, Warp/Loading and Game Over source profiles and added a persistent four-workspace lab with a preserved Scratch draft. Context selection restores its exact controls, template and seed; Reset affects only that context, while Copy Active, Copy All and Download All produce promotion-ready output. Legacy single lab drafts migrate safely into Scratch. The preview now privately owns one field, survives level-system clears, pauses without reallocating and releases replaced topology buffers. Runtime context changes use immutable lazy stages, derive cover from the active radius, allocate skull-mask resources only for Game Over, remain direct full-resolution at 60 Hz, and still release every presentation resource for gameplay. `#fieldstudio` now opens the lab directly. |
@@ -41,7 +40,7 @@
 | 36 | Warp Room Modern/Classic play-mode option | ~50 min | Automatic from `main` | 0 | `src/campaign.ts`, `src/gameFlowUI.ts`, `src/gameFlowSurface.ts`, `src/main.ts`, campaign regressions, play-mode docs | Added Play mode to Warp Room pause → Options, sharing the existing debug preference and applying the existing endless-deaths rule to normal campaign play. Classic remains the fresh-browser default. The choice persists across reload/Continue without changing hub position, inventory or progress; course menus omit it and the callback rejects non-hub changes. Bonus and replay rule ownership remain separate. Corrected toggle text fitting in the Canvas menu mirror and narrow-screen card padding so long mode values remain legible. Full build passed. A fresh non-debug browser campaign verified selection/persistence, Modern zero-life respawn, Classic Game Over, non-hub restriction, preserved hub state, and desktop/mobile visual layout with no console errors. |
 | 37 | Live end-of-run character and 3D reward presentation | ~70 min | Automatic from `main` | 1 non-blocking | `src/resultsPresentation.ts`, `src/player.ts`, `src/level.ts`, `src/main.ts`, GameFlow UI/surface, results tests and docs | Replaced results-only frozen rendering with a presentation-clock scene: looping catching-breath idle without new rewards, or open arms and raised gaze beneath the actual crystal, clear/green gems and shared Warp Room time-relic asset. Finish pad and obstructing systemic Nitro switch art are temporarily hidden, with the skater seated on real end-area support. Box totals remain UI; trial results emphasize run time, the existing 1:00 target and top-three local times including saved campaign bests. No new relic tiers or gameplay tuning. Added camera-space bounds fitting for desktop/portrait/landscape, resource-safe cleanup and preserved pause caching. Full build passed. Tests cover eight reward variants, all nine campaign staging supports, looping without simulation drift, responsive bounds and shared-resource preservation. Lite/full browser passes verify actual finish routing, single trial-history writes, reward combinations, Jungle/Beachside backgrounds, mobile layouts and Retry/Continue with no console errors. |
 | 38 | Readiness-driven loading and clean transition handoffs | ~35 min | Automatic from `main` | 0 | `src/presentationLoading.ts`, GameFlow UI/surface, HUD surface, `src/main.ts`, `src/level.ts`, `src/player.ts`, `src/audio.ts`, loading tests/docs | Replaced short fixed loading delays with opaque-black readiness gates: prepare and paint the actual vortex before revealing it, keep it fully visible for at least two seconds while loading, fade back to black only after asset settlement, warm destination pose/camera/shaders/HUD/post, then reveal the clean scene before releasing input. Added nested Three.js request tracking plus canvas portrait/sticker images, character imports/attachments, audio decode, fonts, saved animation data and initial level-data readiness. Ocean reflection art starts before gameplay. Retained existing optional-asset fallbacks, immediate pause/resume, reduced-motion behavior and all movement/simulation rules. Loading retires the menu cursor and restores HUD/menu under black to avoid late popping. Full build passed. Browser tests deliberately delayed character textures and cold Beachside assets, verified cached minimum dwell and opaque stages, entered a real Warp Room portal, held/released direction across arrival, checked portrait/reduced-motion, and completed live results/Continue with no console errors. |
-| 39 | Easier default bonus, board spin interactions and bonus/HUD polish | ~40 min | Automatic from `main` | 0 | `src/levels/bonus-easy.ts`, `src/bonusPayout.ts`, Level/Player/UI/flow, debris batches, regressions and docs | Added a 62 m left-to-right default bonus with broad permanent terraces, two 2 m hops, 18 crates and safe life/mask rewards; preserved the original Unity bonus. Bonus travel and completed-run results now use asset-ready black fades without a vortex. Masks and remaining third-mask time carry in/out, including failed bonuses; successful fruit/lives are banked safely then count into the returned parent HUD with rollover handling, including Modern mode. Completed trick copy expires and resets at run boundaries. Spins break intact discarded boards, while a later spin poofs fragments; batched slots compact safely and newborn pieces cannot be erased by the same attack. L2 uses enlarged, uncovered real collectible meshes with radial fitting and portrait counter spacing. Refreshed the hidden spawn-camera ground probe and bonus facing. Validation covers real short jumps, finish-trigger routing, successful/failed mask carry, Classic/Modern payout, trick expiry/reset, sleeping/awake board attacks, batch growth/compaction and desktop/portrait rendering without console errors. |
+| 39 | Board spin interactions and bonus/HUD polish | ~40 min | Automatic from `main` | 0 | `src/bonusPayout.ts`, Level/Player/UI/flow, debris batches, regressions and docs | Bonus travel and completed-run results now use asset-ready black fades without a vortex. Masks and remaining third-mask time carry in/out, including failed bonuses; successful fruit/lives are banked safely then count into the returned parent HUD with rollover handling, including Modern mode. Completed trick copy expires and resets at run boundaries. Spins break intact discarded boards, while a later spin poofs fragments; batched slots compact safely and newborn pieces cannot be erased by the same attack. L2 uses enlarged, uncovered real collectible meshes with radial fitting and portrait counter spacing. Refreshed the hidden spawn-camera ground probe and bonus facing. Validation covers real short jumps, finish-trigger routing, successful/failed mask carry, Classic/Modern payout, trick expiry/reset, sleeping/awake board attacks, batch growth/compaction and desktop/portrait rendering without console errors. |
 | 40 | Clear discarded boards between lives | ~10 min | Automatic from `main` | 0 | Debris owner, Level reset, bonus return, board/respawn regressions and docs | Added a reusable pile clear that removes awake boards, sleeping batches and fragments, invalidates stale interpolation/handles, and keeps the Level owner available for new discards without disposing borrowed skateboard assets. Soft death respawns and hard run resets clear the pile. Bonus death clears the suspended parent pile on return; successful bonus detours and ordinary remounts still preserve it. Unit/browser checks cover mixed debris, repeated clearing, new-life spawning/breakage, real death/respawn, restart and both bonus outcomes. |
 | 41 | Replace the Warp Room with a graph-driven tropical island world map | ~25 min prompt-to-playable | Automatic from `main` | 0 | `src/worldMap.ts`, `src/worldMapController.ts`, `src/worldMapUI.ts`, campaign/GameFlow/Player/Input/Level integration and regressions | Replaced the free-roam portal gallery with two procedural Pacific-island dioramas over the audited Unity ocean: gradient sand/green shelves, palm batches, mountain ranges, waterfalls, nine supported hubs and two boss-marked island endpoints. Stable progress keys now own prerequisites, an explicit branch/join and reversible route edges; normal clears unlock time-trial UI and the next frontier without changing the V1 save schema. Keyboard, gamepad and touch use one discrete direction per press/tap, with quick touch edges latched across RAFs. Selected trail travel is fully scripted and three connections use the live character rig's canned boardslide pose without exposing mount/trick controls. Quit Level, Game Over No and Results Continue restore the exact originating hub. The always-visible 16:9 shell shows hub status, four saved collectibles and post-clear best/target time, with direct View Progress, Options, Save/Load and confirmed Quit Game actions; the responsive touch shell retains labelled utilities and the existing D-pad/face controls. Full campaign and repository regressions, TypeScript, production build, desktop/touch browser entry/return/menu checks and clean console passed. |
 | 42 | Make the world map genuinely ocean-led and finish its presentation plumbing | ~20 min prompt-to-playable | Automatic from `main` | 0 | `src/worldMap.ts`, map controller/UI, campaign saves, input, camera/shadows, map/results/mobile regressions and `docs/WORLD_MAP.md` | Fixed the map shoreline winding that had back-face culled the detailed MatrixRex ribbon and left only its flat horizon filler. Rebuilt the composition as nine data-positioned playable island lobes plus scenic cays over thirteen opaque shallow bathymetry shelves, with full reflection/depth passes, map-scaled Fresnel/normal/caustic ranges, refracted coral, visible projected caustics and shader intersection foam. Added sculpted gradient mountain ranges clear of finale hubs, terrain foundations under every elevated pad, fully capacity-backed instanced tapered palms/coconuts/shrubs/flowers/reefs, layered animated waterfalls, route waypoints, stepping-slab trails, dimmed locked rails and supports, and closer selected-hub/travel camera staging with a broader map shadow frustum. Map focus now persists backward-compatibly in V1 saves; keyboard taps latch like touch; the fork is a true all-clear join; first-clear route reveals do not repeat; authored direction slots keep every unlocked edge reversible; boardslides have canned approach, mount, sparks, camera move and landing; short-desktop and portrait utilities remain reachable without overlap. Removed invented cultural naming in favour of `Island 1`/`Island 2` placeholders. A manually selected native 1920×1080 full-quality diagnostic pass produced a 1920×1080 prepass and 806×454 reflection target, animated water across more than a third of frame, responsive 390×844 layout and no console errors. Finale hubs are reserved presentation nodes; boss combat remains future level work. |
@@ -2970,7 +2969,7 @@ Validation: 8,685 full-render browser steps at native 3840 × 2160, six checkpoi
 
 ## 2026-10-20 · Uniform bonus camera at 26 m
 
-- Route every bonus presentation through one shared side-view angle and 49° lens, including the original bonus, Easy Street, editor saves, and both player cameras. Set the follow distance to **26 m** after reviewing the initially requested 45 m view. Keep camera volumes and cardinal zones responsible for the existing movement controls; ordinary authored cameras retain their 18 m cap. Preserve the supported-floor jump behavior already present in the working tree.
+- Route every bonus presentation through one shared side-view angle and 49° lens, including editor saves, and both player cameras. Set the follow distance to **26 m** after reviewing the initially requested 45 m view. Keep camera volumes and cardinal zones responsible for the existing movement controls; ordinary authored cameras retain their 18 m cap. Preserve the supported-floor jump behavior already present in the working tree.
 - Extend the focused camera check for all 20 current bonus levels, legacy movement, volume exits, differing saved views and base lenses, exact distance/orientation, desktop/portrait framing, high bounces, receiver landings and respawn. Validate camera components independently of scenery: the existing whole-level normalization check also failed on the unchanged Nightworks source.
 - Real Chrome confirms all 20 bonus cameras at 26 m and 49°, supported spawns, rightward movement and stable jumping. Review Carlisle, Nightworks and Jade Reservoir with full rendering, plus portrait framing; no console errors. The focused camera regression and TypeScript/production Vite build pass. Run the existing build commands directly with the bundled Node runtime because npm is unavailable. No level geometry, movement tuning or published pack changes; no full suite.
 - Prompt-to-playable: approximately 30 minutes from the initial inspection around 19 October 23:00 UTC through the verified 26 m revision at 23:30 UTC, including the earlier 45 m review. Local review captures and telemetry: `/private/tmp/bonus-uniform-camera-browser/`. Commit only this camera change locally and defer publication under the slow-network workflow.
@@ -3474,279 +3473,6 @@ Validation: 8,685 full-render browser steps at native 3840 × 2160, six checkpoi
 - TypeScript and the production build pass (offline version `ac3f335b888e2eb5eac6`); existing bundle-size notice remains, full suite not run. Current-source lite and full-render previews each pass twenty bails and five board cases. Visually compare Contact death, manual collapse, curled side recovery and heavy-wall rest, with clean final consoles. Leave a normal-source full-render review on port 5398 with automatic refresh disabled because concurrent level edits kept resetting the shared lab. Earlier incomplete concurrent School edits were temporarily isolated for diagnosis; final checks and both accepted previews use the normal current source.
 - Elapsed pass-to-validated-local-preview: approximately 46 minutes, including about eight minutes of initial inspection before the saved baseline. Keep the task-owned commit local on `codex/fluid-intact-bails`, preserving shared HEAD/index and unrelated work. No remote transfer. Evidence directory: `/private/tmp/bail-contact-collapse-20261022`.
 
-### 2026-10-23 — Recreate the original Mall course for the skater
-
-- Build a separate selectable Mall · New York from the supplied VGCartography cutaway and corroborating route descriptions. Preserve the concurrently edited Geometry Lab. Approximately 412 m of descending course includes the entry/fountain, upper gap, coffee grind, Flying Leap and suspended rails, opposing elevator quarters, lower escalator, crossed rails, outdoor plaza, mezzanine, 32 stairs and exit quarter. Use 178 editor components with 34 grind paths and five checkpoints; no movement tuning or player changes.
-- Iterate geometry against the production skater: watertight floor joins, smooth stair collision envelopes, widened gallery landing, delayed hanging-rail catch, tangent crossrail exits and a clear plaza entrance. Invisible gates with an explicit width can finish across their doorway; visible/default pads keep their previous trigger.
-- Main, upper/reward, coffee and mezzanine input-only routes finish in 18.58–19.12 simulation seconds without bails/deaths or tuning overrides. Grounded speed after acceleration stays above 22.86 m/s. All three verts climb, launch and return; supports, actual checkpoint activation, K/L warps, pit recovery and exit completion pass. Real Chrome lite/full runs have clean consoles. Separately inspect settled full-render views after two blank screenshot captures; do not confuse paused inspection with continuous traversal evidence.
-- Package-equivalent check:levels, TypeScript and production build pass using the installed Node runtime; npm unavailable. No full suite. Final local build: a83e8763450a32fc087c. See docs/MALL_RECREATION.md and docs/mall/validation.json for evidence, reference links and controls.
-- Scale is inferred from the image and fitted to this skater, not certified against an original metric collision mesh. Native collectibles/checkpoints replace THPS challenge logic; directories are scenery. Keep that fidelity boundary explicit. Prompt-to-validated-playable: approximately 50 minutes from 2026-10-22 10:57 UTC to 11:47 UTC (23:57–00:47 NZDT).
-- Keep task-owned changes on a local codex/mall-recreation commit. Preserve shared HEAD/index and unrelated changes; no push, publication, upload or deployment under the slow-network workflow.
-
-
-### 2026-10-23 — Mall fidelity pass: original PS1 route connections
-
-- Compare the supplied cutaway with the original PlayStation walkthrough and gameplay footage. Add the entrance return quarter; align the uphill escalator and upper gap through the fountain; restore the right-side car jump and ascending bank to the Flying Leap. Replace curved hanging rails with straight paired upper/lower light beams and matching water-channel rims. Fit rectangular light housings, reposition the two atrium planters, widen the turn clearance, and shorten the arcade ledge runout before the narrow connector.
-- Raise the hidden-rail reward so it requires an ollie. Validate the ollie, fresh grind re-catch and safe onward landing from both upper approaches; a no-ollie control correctly misses the reward. Identify caught rails by their authored names, so a fountain rim cannot masquerade as the lower light beam. Align the lower route's takeoff and catch inputs without changing movement physics.
-- Five continuous production-input routes finish in 17.92–18.82 simulation seconds with zero bails/deaths. Main/fountain/mezzanine retain at least 22.86 m/s, coffee/lower beam 21.05 m/s, and the five-metre uphill car bank retains 16.51 m/s. All four quarters climb, launch and settle onto supported ground; all five checkpoint supports and pit recovery pass. MENU selection and K/L recovery pass in Chrome. Car and coffee run in lite Chrome; fountain/reward runs in full rendering; all report no console errors and unchanged tuning.
-- Fix a full-render camera obstruction above the fountain by giving the entry, gallery and light well a shared high ceiling, then rebuild and verify the same full route with the camera view clear. Final local build: c434b4b497a1b9a0b3ee. Package-equivalent check:levels, TypeScript and production Vite build pass. No full suite. Updated screenshots and machine-readable results are in docs/mall/; references and remaining fidelity limits are in docs/MALL_RECREATION.md.
-- Second pass takes approximately 49 minutes, from 11:47 to 12:36 UTC; cumulative prompt-to-this-validated-playable time is approximately 99 minutes. Metric widths, heights, ramp radii and hidden contours remain inferred; an original Mall mesh/collision export or calibrated measurements are still needed to certify 1:1. Keep the goal open and all work local. No push, publish, upload or deployment.
-
-
-## 2026-10-23 — Mall secondary routes and banked exit
-
-- Brief: continue the original 1999 Mall reconstruction with smooth skating as the priority. Added the separate left escalator into the Flying Leap, three long grindable planters and lower-beam letter placement; made the crossed rails straight. Original PS1 footage at 6:12–6:22 informed the blue bank trough, side awnings, raised exit passage, paired stair-side transitions and narrow parking doorway. Geometry uses existing editor components; no movement tuning or player edits.
-- Elapsed: approximately **30 minutes for this pass** (12:38–13:08 UTC), approximately **131 minutes from the original prompt to this playable revision** (10:57–13:08 UTC). Research and verification included.
-- Validation: six spawn-to-finish input-only routes complete without bails/deaths and catch an actual diagonal crossrail; the second-escalator route also catches the upper light beam and reward. Both blue banks and both exit banks pass normal-input fixtures. The no-ollie upper-beam control misses the reward. Spawn, five checkpoints, MENU selection, K/L and pit recovery pass. `check:levels`, TypeScript and production build pass; full suite not requested. Lite and full Chrome runs match the current source, preserve tuning and report no console errors. Build `e85e64eca9e9bdc8513c`.
-- Evidence: `docs/MALL_RECREATION.md`, `docs/mall/validation.json`, updated gameplay screenshots and a plaza inspection view. First-concourse oval planter/short combo rails, a true beam-to-beam reward transfer and exact source dimensions remain open; this is not claimed as a completed 1:1 reconstruction.
-- Delivery: validated task-owned changes committed locally under the temporary slow-network workflow. No push, upload or deployment.
-
-
-## 2026-10-23 — Mall first-concourse grinds and true beam transfer
-
-- Brief: continue the original 1999 Mall recreation, prioritising continuous skating and source combo relationships. Widened the first raised island, added its round planter and two short outward-facing poles, and moved the directory onto the island. The planter has an explicit closed grind path; a minimal shared Rail/Player extension wraps that path while retaining open-rail run-offs and sharp-corner exits. Movement tuning and forces are unchanged.
-- Elapsed: approximately **30 minutes for this pass** (13:09–13:39 UTC), approximately **162 minutes from the original prompt to this playable revision** (10:57–13:39 UTC). Research and verification included.
-- Validation: all six continuous routes finish with zero bails/deaths. Fountain, car and second-escalator approaches now transfer between the distinct upper beams, holding the receiving rail for 20, 28 and 18 frames. The no-ollie control misses the reward. The circular rim passes two laps in either direction, plus a normal spawn approach at 22.34 m/s; lite and full Chrome match at 290 frames / 2.12 laps. The complete fountain route also passes full rendering. Focused concourse placements transfer to Coffee Grind and the planter rim, sustain those grinds and land without bails. Spawn, all five checkpoints, vert/blue-bank surfaces, MENU, K/L and pit recovery pass. `check:levels`, TypeScript and production build pass; full suite not requested. Build `346d577ed5ff9a63e965`.
-- Known validation limit: the existing rail-air-transfer test reports a Boardslide torso-orientation assertion. An isolated transform using the pre-pass shared source reproduces the identical failure; this pass does not include unrelated torso changes. New loop, seam, open-end and sharp-corner checks pass.
-- Evidence: `docs/MALL_RECREATION.md`, `docs/mall/validation.json`, refreshed cutaway/fountain/atrium images, a concourse inspection and a full-render planter view. The goal stays open: raised-deck skirts/undersides, wall/ceiling joins, the first escalator side profile, source proportions and simplified massing still need a fidelity pass.
-- Delivery: task-owned changes committed locally under the slow-network workflow; no push, upload or deployment.
-
-
-### Mall — solid decks, open passages and continuous enclosure (2026-10-23 NZDT)
-
-- Continuing the original 1999 Mall recreation goal. Active iteration began 2026-10-22 13:42:13 UTC; validated playable at 14:16:46 UTC: **34 minutes 33 seconds**. This is a local structural checkpoint, not a claim of finished 1:1 fidelity.
-- Closed the raised deck skirts/soffits and added inset wall cores to escalators and banks. A targeted test first reproduced skating through the escalator body, then verified that its side blocks entry. Kept both lower passages open and supported. Added masonry supports beside the gallery and outside the final banked route.
-- Replaced the second fountain island's abrupt face with a receiving bank. Adjusted the input-only fountain launch to the lip so the landing retains 22.86 m/s; no movement tuning or runtime edits. Replaced disconnected roof boxes with three continuous ceiling meshes and closed the atrium wall tops.
-- Six normal-controller routes finish with zero bails/deaths in 18.12–19.03 s. Upper, car and second-escalator approaches retain the real opposite-beam transfers; the no-ollie control misses the reward. Closed planter laps, side combos, quarters, blue banks, spawn, five checkpoints and pit recovery pass.
-- Structural fixtures pass for the escalator side, first-island and gallery underpasses, downward-facing soffit, jump back to the lower floor, and 477 ceiling probes. `check:levels`, TypeScript and production build pass. The full suite was not requested or run.
-- Real Chrome lite/full upper routes match at 1,125 frames, preserve tuning, load the exact source and report no console errors. Full-render planter laps repeat 290 frames. MENU/K/L/pit smoke passes. Final local build: `1699536471361e61c273`.
-- Source frame review at 1:12–1:15 confirms the offset first escalator and lower aisle; 5:15 shows the second gallery's open masonry support arrangement. The water trough beside the first escalator, side-access contours, exact bank/deck dimensions, storefront/fountain massing and absolute scale remain to refine. The outside of the final bank briefly obstructs the camera; the central stair route is now checked separately and has a clear view.
-- Saved updated screenshots and `docs/mall/validation.json`. All work stays local under the slow-network workflow; no push, upload or deployment. Unrelated shared work is preserved. The goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, trough and exit enclosure (pass 6)
-
-- Brief: continue the original 1999 Mall recreation, prioritising source routes and smooth play at the existing skater scale.
-- Elapsed: approximately 21 minutes from this continuation at 14:18 UTC to the validated playable build at 14:39 UTC; about 33 minutes including browser review and evidence packaging.
-- Added the first-escalator water trough, its chamfered grind rim and masonry; moved the first deck supports outward to preserve the adjacent lower aisle. Added source-derived masonry wings and a ceiling around the exit stair chamber, closing the unintended route behind its banks. No movement or runtime edits.
-- Validation: seven continuous input-only routes finish without bails/deaths; the new underpass stays below the first deck. The mezzanine jump first lands after all 32 stairs. Trough rim grind/ollie, exit-wall contact, verts, blue banks, loop/side combos, structural clearance and roof probes pass. `check:levels`, TypeScript and production build pass. Lite/full underpass, full mezzanine, MENU/K/L and pit recovery pass in Chrome, with matching source and unchanged tuning, no console errors. Build `68310faa353ad9b20a95`.
-- Delivery: local-only commit on `codex/mall-recreation`; no push or deployment. Original fountain intermediate landing, upper exit passage and exact source dimensions still require comparison. Goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, fountain passage and two-jump route (pass 7)
-
-- Brief: continue the original 1999 Mall recreation with source-faithful routes and smooth skating at the existing character scale.
-- Elapsed: approximately 43 minutes from this continuation at 14:55 UTC to the fully reviewed playable build at 15:38 UTC, including camera and rendered-pose corrections.
-- Replaced the decorative fountain centre with a faceted through-opening, rideable intermediate floor, solid uprights and cap. Rebuilt the descending launch and flat-front receiving bank. Added a local feathered camera volume that clears the launch and keeps the skater visible through the opening. No shared runtime or movement tuning edits.
-- Validation: eight continuous input-only routes finish without bails/deaths. The controlled fountain route lands inside and jumps out; the unbraked route retains over 22 m/s. Three takeoff positions across two metres pass, as do solid-upright contact, underpasses, verts, banks, rail combos and recovery checks. `check:levels`, TypeScript and production build pass. Lite/full controlled fountain and full fast fountain runs have clear sightlines, rendered headroom, matching source, unchanged tuning and no console errors. MENU/K/L and pit recovery pass. Build `ebce5f1de0bce0fa2d96`.
-- Delivery: local-only commit on `codex/mall-recreation`; no push or deployment. Precise concourse proportions, upper exit passage, storefront massing and measured source dimensions remain open. Goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, folded entrance and solid ramp footprints (pass 8)
-
-- Brief: restore the original opening route and retain smooth play at the existing skater scale. Source review of the supplied cutaway, original PS1 footage at 1:00–1:12, and the original Planet Tony Hawk guide identified the missing two-quarter entrance.
-- Elapsed: approximately 51 minutes from this continuation at 15:40 UTC to the fully reviewed playable build at 16:31 UTC, including research and both native quarter-pipe variants.
-- Added the upper starting ramp, gold quarter, descending return lane and separating wedge above the lower doorway. The existing blue quarter now forms the second return. Narrowed the doorway, restored its glass/signs and left-hand letter marker, moved the first checkpoint beyond it, and closed the high-air side-wall collision. Corrected raised slab cores to follow their polygon footprints; the previous world bounding boxes could snag an angled Flying Leap approach. No shared runtime or movement tuning edits.
-- Validation: eight input-only routes finish from the new upper spawn with zero bails/deaths. Normal and charged-pop entrance runs reach the doorway in 477/527 fixed steps, with two supported quarter returns and 23.85–29.41 m/s return speeds. High-air wall coverage, four quarters, both exit banks, rail combos, fountain timing/body, structural clearance, checkpoint and pit recovery checks pass. `check:levels`, TypeScript and production build pass. Final lite ground and full controlled/fast fountain browser runs have matching source, unchanged tuning, clear entrance/fountain sightlines and no console errors. MENU/K/L and native recovery pass on build `45348859a79c0b67d34b`.
-- Delivery: local-only commit on `codex/mall-recreation`; no push, upload or deployment. The folded topology is now present, while exact source dimensions, first-island proportions, upper exit passage and remaining architectural details still need comparison. Goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, oval bench and first-island proportions (pass 9)
-
-- Brief: continue the original 1999 Mall reconstruction with gameplay smoothness and source obstacle placement as the priorities. Original PS1 footage at 4:31–4:33 and the supplied cutaway resolve the first-island feature as a long low bench with rounded ends.
-- Elapsed: approximately 38 minutes from this continuation at 16:34 UTC to the fully reviewed playable build at 17:12 UTC, including reference comparison and input-only route refinement.
-- Replaced the circular planter with a centered 6.4 × 2.4 m oval bench and closed grind rim. Extended the first deck to a 14 m approach, moved the first escalator and adjacent trough forward, and placed the directory before the bench. Their metric dimensions remain inferred. No shared runtime, camera or movement tuning edits.
-- Validation: all eight continuous routes finish without bails/deaths. The unbraked fountain line retains 22.78 m/s; three controlled takeoff timings land inside and jump out while retaining 12.41–13.11 m/s. The bench supports 2.10 laps in each direction and 2.12 laps at 20.38 m/s from the real spawn. Both side-pole transfers, trough rim, native body/underpass/roof checks, quarters, banks and recovery pass. Pilots use normal steering, braking and jump release only; the altered approach requires an earlier carve and a grounded countersteer for the second fountain jump.
-- `check:levels`, TypeScript and production build pass. Lite ground and full controlled fountain, fast fountain, bench and mezzanine browser runs have matching source, unchanged tuning and no console errors. Entrance/fountain sightlines stay clear; the fast rendered head clears the cap by at least 0.46 m. MENU/K/L and native pit recovery pass. Build `89cb8423f81900b6a8ce`, 503 components / 45 rails. Saved current screenshots and validation data.
-- Delivery: local-only commit on `codex/mall-recreation`; no push, upload or deployment. Exact source dimensions, the upper exit passage, storefront massing and remaining architectural fidelity still require comparison. The goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, courtyard wall transitions (pass 10)
-
-- Brief: continue the original 1999 Mall recreation, prioritizing source obstacle arrangement and smooth skating. Original PS1 footage at 6:15–6:17 and the supplied cutaway confirm curved wall bases along both long sides of the final courtyard.
-- Elapsed: approximately 37 minutes from this continuation at 17:14 UTC to the fully reviewed playable build at 17:51 UTC, including reference comparison, geometry iteration and native/browser checks.
-- Added both 44 m courtyard transitions with 2.6 m radii, 85° arcs and 0.9 m decks. Joined the raised ledges to their toes, added shallow inner banks, moved the long grinds beside the planters and applied the existing coping flag so their flush edges do not behave like street barriers. Narrowed the adjoining mezzanine approach to 3.4 m. These dimensions remain inferred. No shared runtime or movement tuning was edited by this task.
-- Validation: all eight continuous routes finish without bails/deaths. Each courtyard wall supports ordinary and charged airs and returns to the inner aisle at 22.86–23.45 m/s. Both 45.10 m ledges grind fully in either direction; both wall copings sustain 19.02 m grinds and inward ollies to supported landings. The tests identify the intended wall or rail and use ordinary input after explicit section placements. General surface, checkpoint and pit recovery checks pass.
-- `check:levels`, TypeScript and production build pass. Lite ground, full fast-fountain and full mezzanine browser runs finish with matching source and no console errors. Two full-render courtyard replays exactly reproduce the native traces, with clear sightlines and camera distance above 5.12 m. MENU/K/L and native pit recovery pass. Build `9a799a4e10bba42ceaab`, 623 components / 47 rails. A concurrent shared camera edit was present before the final build; its tested hash is recorded, and that file is not part of this commit.
-- Delivery: local-only commit on `codex/mall-recreation`; no push, upload or deployment. Remaining fidelity work includes the blue-bank curvature and flared ends, exact planter/ledge proportions, original upper exit/parking structure and absolute dimensions. The goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, pool and canopy correction (pass 11)
-
-- Brief: continue matching the original 1999 Mall, prioritizing native skating and source obstacle arrangement. Close original footage at 6:12–6:13 and the contemporary Planet Tony Hawk guide resolve the centre as a recessed pool, a preceding launch wedge and two elevated blue canopy roofs.
-- Elapsed: approximately 42 minutes from this continuation at 17:54 UTC to the final reviewed playable build at 18:36 UTC, including reference comparison, collision iteration and browser checks.
-- Replaced the former raised blue trough with a real floor opening and 0.8 m basin, two 1.15 m tan wedges, and two closed curved canopy roofs with four solid posts and four grind edges. Moved the reward above the pool and the mezzanine approach beyond the left canopy. These dimensions remain inferred. Local feathered camera volumes prevent canopy edges from collapsing the view during wall returns. The fountain follow distance is also shortened by 0.5 m to clear its exit bevel. Shared movement, collision, rail, camera runtime and tuning are unchanged.
-- Validation: nine native spawn-to-finish routes complete with no bails/deaths. The pool jump lands at 22.54 m/s; two moderate-speed takeoff timings also clear the pool. A grounded roll-through leaves the reward uncollected. Both canopy roofs skate through; their four edges grind 14.96–15.03 m to supported landings. Both courtyard walls, four complete 45.10 m ledge grinds, two coping ollies, spawn/checkpoint support and pit recovery pass.
-- `check:levels`, TypeScript and production build pass; no full-suite run. Five complete Chrome routes and four full-render section replays pass on matching source with clear sightlines and no console errors. Pool roll/jump reward outcomes are confirmed on the rendered character; section replays exactly reproduce native end poses. MENU/K/L and ordinary reserve-life pit recovery pass. Build `42159cc7d598f5582719`, 636 components / 51 grind paths.
-- Delivery: local-only commit on `codex/mall-recreation`; no push, upload or deployment. Remaining visible differences include the four broad tan planter banks and trees, courtyard facade height/windows, original upper exit and parking corridor, and precise source dimensions. The goal remains active.
-
-
-## 2026-10-23 — THPS Mall recreation, courtyard planters and exit sequence (pass 12)
-
-- Brief: continue recreating the original Mall with smooth native skating and source obstacle placement. Original PS1 footage at 6:16–6:22 resolves the upper passage, descending lower approach, ledged corridor, separate stairs and parking runout.
-- Elapsed: approximately 44 minutes from this continuation at 18:37 UTC to the reviewed playable build at 19:20 UTC, including reference comparison, geometry iteration and browser checks.
-- Replaced four narrow hedge boxes with broad battered tree planters on 0.3 m ledges, widened their inside grind lines and lowered the courtyard facade to 5.8 m with window bands. Pool side banks meet the ledges continuously. Raised canopy roofs to clear the actual rendered skater; the four roof grinds remain usable, including transfers onto the lower ledges.
-- Rebuilt the final sequence: a flat mezzanine at Y=2.8 over the descending approach, lower corridor at Y=-3 with paired low ledges, a separate 32-stair descent to Y=-10, a 6.2 m glass doorway and a parking room with two column rows. The gate moves to the far parking exit. Removed the invented courtyard access ramp and large exit halfpipe; source-sized wall fillets flank the stairs. A rear-wedge ollie reaches the mezzanine and a second ollie clears every stair. Dimensions remain inferred.
-- Local camera components keep the low passage/parking view clear and shorten the stair camera arm for both grounded descents and the airborne mezzanine line. Shared movement, rail, collision, camera runtime and tuning remain unchanged. The last checkpoint is off the central line before the stairs so its activation does not interrupt a direct run.
-- Validation: nine native spawn-to-finish routes with no bails/deaths; supported spawn/checkpoints and pit recovery; courtyard returns, ledge/coping grinds, pool jump/reward negative control, roof lines past the trees and four canopy grinds. Both corridor ledges grind 22.03 m and both stair rails 23.04 m to supported ground. The native runs precede one camera-only vector/distance adjustment; an exact source comparison proves all geometry unchanged afterward.
-- `check:levels`, TypeScript and production build pass; no full-suite run. Final Chrome checks cover lite main, full main/fast fountain/mezzanine/pool, four full-render courtyard/pool replays, MENU/K/L and reserve-life pit recovery. Source matches, camera sightlines and rendered-head clearance pass without console errors. Build `3ba2261de64b2be4408b`, 497 components / 52 grind paths.
-- Delivery: local-only commit on `codex/mall-recreation`; no push, upload or deployment. The goal remains active for a final source comparison, wallride/jump mezzanine access, original dimensions and remaining architectural/presentation differences.
-
-
-### 2026-10-23 — Mall pass 13: wallride access, breakable stack and exit clearance
-
-- Validate the original right-wallride/wallie access to the mezzanine from the actual spawn using native input. Three launch stations spanning 2 m succeed; nominal wallride route finishes in 26.45 s with 58 supported deck frames. The rear-wedge route also reaches the deck. Both skate through a six-crate 3/2/1 stack and ollie beyond all 32 final stairs; the lower route leaves the stack intact. Replace the two solid placeholder boxes with native empty crates.
-- Raise the exit roof underside from 7.7 to 8.1 m to clear the rendered wallie; seal the wedge above the descending stair walls. Use short inward-facing local courtyard cameras to clear canopy posts. No Mall changes to shared movement, collision, rail or tuning files.
-- Pin the runtime at `/private/tmp/mall-recreation/snapshot-13` while concurrent chase-camera work continues. All ten complete native routes, surfaces/checkpoints/pit recovery, exit ledges/stair rails, four complete Chrome routes, four courtyard/pool replays and MENU/K/L checks pass. Full-render consoles are clean. QA separates slender-post centre-ray crossings and rejects episodes over 50 ms; the final main and wallride runs have none. `check:levels`, TypeScript and production build pass (`f6678e9bf971b38c90cb`). Full suite not requested or run. A mechanical School `.at(-1)` compatibility repair is excluded from the Mall commit.
-- Source review at 5:59–6:04 found a remaining crossrail mismatch: recessed approach, pointed central directory island and broad curved-end beams. The goal remains active. The user authorized original PS1 extraction research; shared public PSX/TRG tooling findings with the School, Kona and Warehouse chats at their request. A community Mall port is being inspected for geometry measurements.
-- Evidence: `docs/MALL_RECREATION.md`, `docs/mall/validation.json` and updated game-camera/inspection images. Elapsed continuation-to-validated-playable checkpoint: approximately 52 minutes, including source audit and a pinned rebuild after concurrent runtime changes. Keep local on `codex/mall-recreation`; no push, upload or deployment.
-
-
-### 2026-10-23 — Mall measured PS1 conversion survey
-
-- Follow the user’s authorization to investigate original PS1 data. Find the public THPS Mall v2.0 conversion by letmynutzgo, whose readme identifies PS1 extraction through THUG Tools and scripting by TylerLasagna. Read only collision and literal node-array data from the 6.39 MB archive; preserve source/member SHA-256 hashes.
-- Add a repeatable standard-library reader and an unscaled survey: 60 objects, 8,872 vertices, 10,110 triangles, 773 conversion rail nodes and 649 links. Verify all collision vertices, indices, terrain and flags against a separate reader, plus archive bounds and rail targets. Review the upward-facing floor plan against the supplied Mall image. No game scripts are executed or copied into the runtime.
-- Record the conversion’s limitations: rail noding and collision flags may differ from retail; cereal-box appearance and multiplayer nodes are mod changes. The survey is measurement evidence, not yet playable geometry. One uniform skater scale and movement validation are the next step. Raw textures, render meshes, audio and executable scripts remain outside the repository.
-- Share the PS1 parsing/decompilation research with the other level-recreation chats at the user’s explicit request. Current playable Mall remains the pass-13 validated build; source geometry and runtime are unchanged by this survey checkpoint, so the same build/browser results apply. Elapsed archive inspection to saved survey: approximately 12 minutes. Keep local; no push, upload or deployment.
-
-## 2026-10-23 · Mall measured PS1 integration and skater calibration
-
-Replaced the image-based Mall with static architecture recovered from letmynutzgo’s public PS1 conversion. Retained 8,650 collision control vertices, 9,826 source triangles and 637 unique rail edges; decoded 125 original textures and 208 static render meshes. Conversion provenance and asset hashes are recorded. This is not retail-disc verification.
-
-Used one uniform 0.045 scale for the existing visible rider. Full-render arcade measurements leave at least 0.36 m above the head. Source-unit seam welding preserves rail and transition topology across scale changes. Shared tangent refinement and overlapping collision chunks retain the original control vertices, keep vert contact continuous, and fit existing editor limits (2,316 components, 6.93 MB). Only Mall texture/material hooks were added to the shared Level toolkit; no movement or tuning change belongs to this task.
-
-Native main, full-render and production-lite routes finish in 83.57 simulation seconds with no bail/death and a 16.20 m/s minimum after the entrance. Full render maintained roughly 60 simulation steps per second. Both courtyard wall airs, the atrium wall return, bench/display-ledge/low-arch grinds and their exits, 58 surface probes, supported spawn/five checkpoints, editor save/load, MENU/K/L and reserve-life recovery pass. The rail audit explicitly checks the intended rail: the adjacent display ledge is distinct from the still-unverified escalator handrail. Required check:levels, TypeScript and production build pass; check:all was not run. Build 98fb38960f88ecb3a3b2 is frozen locally in snapshot-15.
-
-This integration pass began at 20:31 UTC on 22 October. First measured native finish: 21:33:51 UTC, **62 min 51 s prompt-to-playable**. Calibration and final validation continued through 2026-10-22T22:34:25.965617+00:00. The original 1:1 goal remains active: Flying Leap/upper-route access, original rail provenance, breakables/collectibles and remaining animated scenery still need work. All work stays local; no push or deployment.
-
-## 2026-10-23 · Mall escalator landing and upper-route audit
-
-Fixed a reproducible trip at the first up-escalator landing: the source deck’s buried front face became an upright native wall that caught the board before its wheels reached the join. Level data now splits the proxy at measured floor edges and omits only spans with strict supported ground on both sides of their top. All 8,650 source collision control vertices remain unchanged; exposed garden skirts and gallery guardrails retain collision. No shared movement, tuning or camera code changes.
-
-Both escalators pass uphill and downhill with normal controller input, no ollie, zero airborne frames and no bail. Minimum landing-seam speeds are 13.61/14.99 m/s for the first escalator and 21.00/9.45 m/s for the gallery escalator. The actual first-escalator handrail (source path 115) passes a 24-frame, 4.50 m grind and a clean exit onto the ramp. Native and full-production browser fixtures agree. The full course still finishes in 83.57 simulation seconds, with no bail/death and a 16.20 m/s minimum after the entrance.
-
-Required level checks, TypeScript, production build, source/vert/rail/editor tests, full browser and lite MENU/K/L/pit recovery pass; console errors are empty. Local build 4e73d849aaac896482cf is frozen in snapshot-16 and served at port 5288. The source data is 2,309 components / 6,932,561 bytes.
-
-The continuation’s first recorded start was 22:38:34 UTC on 22 October. First corrected escalator playability was recorded 2026-10-22T22:51:50.587029+00:00, approximately **13 min 16 s prompt-to-playable** for this focused correction. Final browser validation: 2026-10-22T23:05:08.097215+00:00. The 1:1 goal remains active: the Flying Leap probe still hits the outer gallery rail during descent, scale remains provisional, and original breakables/collectibles/animated scenery need further work. No push or publication.
-
-## 2026-10-23 · Mall Flying Leap and suspended-beam route
-
-Separated the original gallery Flying Leap from the secret-tape route using the January 2000 PS1 guide. The correct tape approach is the right-hand rail beside the descending path. Ordinary input now catches measured path 60, transfers to beam 54, grinds its complete 135.18 m over 381 frames, runs off and rolls away. Two different gallery takeoffs clear the front guard and land cleanly. Native and full-production browser traces agree; the tape fixture takes 948 frames, with no bail and zero console errors.
-
-The gallery landing previously triggered the fork’s 24 m height-damage bail. Inspection of the published PS1 airborne/landing code supports keeping alignment and trick judgement without that automatic height rule. Added the optional `hugeDropBail` level field (default true) and enabled `false` only for Mall. Both regular-air and wall-ride landing call sites honor it. No movement tuning, speed, gravity, ollie arc, camera or rail physics changes. A controlled 40 m drop proves identical pre-contact trajectories: default/true still bail; false rolls away. Editor capture/import, type validation and the existing huge-drop regression suite pass.
-
-Required level checks, TypeScript and production build pass. The native full Mall route still finishes in 83.57 s without bail/death; full-render gap tests and lite MENU/K/L/pit recovery pass. Build 24630cb74a2cabd250e7 is frozen in snapshot-17, served locally on port 5289. The previously validated full-main browser capture remains identified as pass 16. Screenshots of the gallery air and beam grind were visually reviewed.
-
-First recorded continuation: 2026-10-22T23:07:35+00:00; all three corrected gaps first passed at 2026-10-22T23:23:04.659676+00:00, **15 min 29 s prompt-to-playable**. Final validation: 2026-10-22T23:30:03.812701+00:00. The 1:1 goal stays active: remaining alternate routes, final scale/timing comparison, original breakables and collectibles, sky and animated water still need work. Local commit only; no push or publication.
-
-## 2026-10-23 · Mall original glass and directory contact
-
-Linked the two source glass objects and five directory signs to their render meshes by checksum. COL 33–37 map to SCN 27–31; using sector indices directly would hide unrelated scenery. COL 38 has no intact render object, so it does not become an extra door. The entrance glass’s two source meshes break together.
-
-Added optional non-solid mesh `breakable`/`breakGroup` fields and a bounded scenery owner. Swept body contact clears each object once without a speed tax or collision change. All seven native approaches produce identical positions, speeds and states with breaking disabled/enabled. Falls retain current-run progress; new runs restore the art. Temporary source-textured fragments shrink rapidly, fade within 0.9 s, use one draw per source mesh and release their own geometry/materials without releasing borrowed textures. Initial full-size debris obscured the camera; visual review caught it, and the refined full-render result was checked again. Source effects/audio are not claimed.
-
-Generic thin-pane and diagonal-near-miss tests, grouped visibility, 20 reset cycles, resource disposal, editor capture/import and malformed/oversized data validation pass. All seven full-production browser approaches pass without bail or console errors. The native and full-browser main route both finish in 5014 steps (83.57 simulation seconds), unchanged movement and tuning; lite MENU, five checkpoint warps and pit recovery pass. Exact required check:levels package script, TypeScript and production build pass. No check:all.
-
-Continuation began 2026-10-22T23:32:29+00:00; all seven native lines confirmed by 2026-10-22T23:46:23+00:00, **13 min 54 s prompt-to-playable**. Final validation 2026-10-22T23:54:41.100782+00:00. Build 6b21d6701b64413eecca, frozen snapshot-18, local preview port 5290. Full 1:1 goal remains active for scale/timing, further alternate lines, original rail verification, directory reward and other collectibles/boxes/sky/water. Local commit only; no push or publication.
-
-
-## 2026-10-23 · Mall fountain and measured wall openings
-
-The fountain passage looked open but its connected triangle frame had become a filled rectangular wall. Both ordinary-input exits bailed in the previous geometry. Clip enclosed wall envelopes against the measured coplanar triangles, retaining separate upper/lower bands. Nineteen envelopes now produce 69 endpoint-height profiles; 1,035 independent interior samples remain inside source triangles. Existing source control vertices, render art, 637 rail edges and movement settings stay unchanged. The data has 2,359 components and 1,591 wall segments.
-
-Reuse the School task's shared `wallHeights` support for exact sloped edges and include that necessary scoped dependency and its check in the local commit. Rectangular, rotated and bevelled-frame tests pass, as do invalid-data rejection, interpolated contacts and four generic native approaches. Live shared implementation files were not overwritten; independent concurrent vert edits are excluded from the Mall branch patch and identified in the frozen runtime manifest.
-
-Both fountain exits now land cleanly with ordinary input: native 170/172 steps, full renderer 170/171 steps. The whole native and full-render Mall route still completes in 5,014 steps (83.57 simulation seconds), with no bail/death and no browser console errors. Source vertices, surface probes, three-scale topology, rails, verts, both escalators, Flying Leap and the suspended-beam transfer pass. Lite MENU/K/L/pit recovery, exact check:levels and a clean TypeScript/production build pass. The first build caught unsupported Array.at; the indexing replacement was checked before the successful rebuild. No check:all.
-
-The flight experiments separately exposed the raised display approach and source movement differences. Preserve their measurements in scale-physics-research.json; no experimental gravity, pop or speed setting is adopted. The source mMaxSpeed is a drag threshold, not a universal hard cap. A provisional candidate traversed the opening but still needs a full entry/rollout and source-scale audit.
-
-Continuation started 2026-10-23T00:14:09+00:00; full-browser opening checks confirmed 2026-10-23T00:39:06.072973+00:00, **24 min 57 s prompt-to-verified-playable**. Final validation 2026-10-23T00:46:42.187355+00:00. Build af458a43df3417103f74, frozen snapshot-19, preview port 5291. Goal remains active for original scale/rails, complete alternate routes and remaining goals/collectibles/box/sky/water behavior. Local commit only; no push or publication.
-
-
-## 2026-10-23 · Mall retail rail registration
-
-Recover only SKMALL.PSX and SKMALL_T.TRG from the indexed retail THPS2 pack (517,440 raw range bytes; no full disc download or execution). Record hashes and the retained-version caveat. Register 97.49% of conversion vertex positions to the retained original mesh with one uniform factor, 0.40177774038477515, axis reversal and translation. Maximum residual is 0.00751 converted units; this measures the source relationship but does not settle actor-relative world scale.
-
-Decode normal-start activation instead of importing every type-10/11 TRG node. Re_Start_Mall pulses command points 0 and 441, producing 73 native chains / 214 segments including four authored overlaps / 210 unique edges. Exclude alternate-restart activator 759. Replace the conversion's 127 paths and 637 unique edges with these measured chains, preserving endpoints and overlaps. The level now has 2,305 components and occupies 6,920,214 bytes as JSON; collision/render control points remain unchanged. Reuse the committed School decoder from b69bb15 without overwriting its live geometry-export additions.
-
-Native rail approaches, both escalators in both directions, three vert returns, both fountain exits and three-scale topology pass. Main traversal remains 5,014 steps / 83.57 simulation seconds with no bail/death. Native and full-production browser tests pass two Flying Leap releases and the tape transfer from chain 282→281 to 134→135: 381 beam frames, 135.00 m, then a clean grounded rollout. Real-browser MENU, K/L checkpoints and pit recovery pass. No console errors, movement tuning changes or shared runtime changes. Exact check:levels and build pass; no check:all. The reference audit rejects truncated geometry and unknown activation commands and verifies independent binary node positions.
-
-Continuation began 2026-10-23T00:52:22+00:00; full browser completion 2026-10-23T01:09:20.495672+00:00, **16 min 58 s prompt-to-verified-playable**. Evidence finalized 2026-10-23T01:13:32.835413+00:00; production 7a2b5653de8c469d3507, snapshot-20, local preview port 5292. Keep the goal active for final scale, complete fountain entry, alternate routes and remaining goals/collectibles/box/sky/water behavior. Commit locally only; no push, upload or deployment.
-
-
-## 2026-10-23 · Mall animated actor scale survey
-
-Decode the retained HAWK reference locally without game execution. All 78 compressed clip byte budgets match, with only two zero padding bytes in the final clip; all 4,096 computed sin/cos pairs match the pinned native source table. Independent fixtures verify signed deltas, truncating interpolation, overflow, absolute bone rotations, parent-relative translations and stitch references. Render the original coasting, charged and airborne poses in three views to check anatomy and seams. The raw character vertices and animation translations both use 16ths of an engine unit; static bind bounds cannot establish riding height.
-
-Measure only the fork's visible posed rider, excluding boards, hidden alternate parts and GPU proxies. Both lite and full browser runs cover 240 frames per pose and sample the last 60 after charged speed reaches 23 m/s. At the retained 0.045 conversion scale, original crouch height is 2.535–2.637 m and ours 2.587–2.630 m, with roughly 1% mean-height difference. Coasting proportions and cruiser length differ, so this supports charged-riding scale without claiming an exact all-pose match. Correct the earlier unfiltered whole-player-height description; no character, level scale, movement or shared runtime change.
-
-Extend the isolated fountain experiment beyond its airborne exit. All three candidate releases land, then bail after five grounded frames near X=-7861, Z=374. Record the failure and restore both experimental runtime files byte-for-byte before building. The candidate is partial, retains an incorrect hard-cap approximation and is not shipped.
-
-Required check:levels, TypeScript and production build pass. Fresh lite MENU/K/L/pit smoke and full-render actor checks have zero console errors. Existing full main/rail/gap gameplay evidence is explicitly inherited from unchanged pass 20. Build 3f4248e1153716794a75, snapshot-21, preview port 5293. Source clips, helpers and comparison evidence are shared with School, Kona and Warehouse under the user's instruction.
-
-Research began 2026-10-23T01:16:42+00:00 and completed 2026-10-23T01:46:44.130611+00:00, **30 min 2 s to verified research**. No new geometry brief or prompt-to-new-playable time applies; the retained pass-20 playable baseline took 16 min 58 s. Goal remains active for full fountain rollout, source movement comparison and remaining fidelity features. Commit locally only; no push, upload or deployment.
-
-
-## 2026-10-23 · Mall source parameters and complete fountain rollout
-
-Enable a level-scoped PS1 reference profile at the measured original-unit scale, using Tony's first-board stats 4/8/8. Apply source ground/air gravity, 0.30 s charge, flat/air-stat pop and additive slope/rail takeoff velocity. Auto-kick acts for five ticks in twenty; the clock pauses in air. Measured linear drag gets stronger above mMaxSpeed; ordinary ground speed has no hard cap. Other levels keep their existing behavior and global TUNING is untouched. A 960-frame drive/turn/jump/brake/coast trace matches snapshot-21 exactly; independent parameter/cadence, default park-tuning and editor validation tests pass.
-
-Retain the receiving ramp's actual source curb (collision sector 18, triangles 1744–1745). Four ordinary ollies complete upper display → car ramp → fountain → receiving ramp. Extending the test down the whole ramp exposed a false rail landing at coping nodes 24→26: the rider had not jumped and was still in departure grace. The source profile now allows that fresh coping roll-off. Independent cases keep real jumped rail landings, later falls, ordinary bars and existing-level bails. All three release variations reach the flat concourse and roll for thirty grounded frames, in 562/549/549 steps; native and full browser positions agree within numerical precision.
-
-Main route finishes natively and in the final full renderer in 3841 steps (64.02 s), without bail/death or console errors. Fresh rails, both escalators, three verts, Flying Leap and complete 134.94 m tape-beam route pass. Lite MENU, five K/L checkpoints and pit recovery pass. Exact required check:levels and build pass; no check:all. The first browser main-route attempt started after auto-kick had moved during page loading; the fixture now resets once before controller input, matching the native supported start. No in-run placement or speed writes.
-
-The profile remains a parameter adaptation: original fixed-point integration, push-animation gating, crouched-target decay, steering/braking, contact tracking, terrain/special behavior and parts of rail physics still differ. No geometry control points moved. The 1:1 goal remains active for these differences, further alternate routes and remaining boxes/goals/collectibles/sky/water.
-
-Continuation began 2026-10-23T01:49:21+00:00; final verified playable 2026-10-23T02:32:43.291490+00:00, **43 min 22 s prompt-to-verified-playable**. Build 804169c7e6aa1cac5d2f, snapshot-22, local preview 5294. Commit task-owned hunks locally with shared HEAD/index preserved; no push, upload or deployment.
-
-
-## 2026-10-23 · Mall source rail momentum, release order and final speed limit
-
-Inspect the pinned original Rail_Update/StartGrind/DoOnRailPhysics/HandleJump/DoPhysics paths. Rail catch direction initially follows velocity, so its speed-stat impulse is a forward boost (7.0512 m/s at the measured Mall scale). Apply full 3D entry projection, source air-gravity on slopes, native 30 Hz low-speed assistance and reversal, tangent-preserving runoff without a pop, and a 17.578125-degree local-plane directional ollie. Handle jump release before advancing past a rail endpoint. Keep all source geometry control points and default tuning unchanged.
-
-Correct pass 22's incomplete speed-cap conclusion: mMaxSpeed selects stronger ground drag, but DoPhysics later imposes a separate MAXSPEED(50) full-vector limit (50.559329 m/s here). Verify drag below that limit and a fast falling vector at the limit. Independent tests cover 21 cadence cases, four 3D entries, six runoffs, twelve directional exits and the last-supported ollie. Four real source rail approaches sustain 24 grind frames and land cleanly. The display's inward diagonal lands on its edge; a neutral along-rail exit clears it. No collider was removed to make that test pass.
-
-Main route remains 3841 frames / 64.02 s without bail or death. Flying Leap releases finish in 388/391 frames. The tape route catches original 282→281, uses a straight charged ollie near conversion X=-4135, then catches 134→135, grinds 127.03 m over 242 frames, runs off without a pop and rolls away (677 total frames). Native and full-render positions agree. The complete three fountain variations remain 562/549/549 frames. Escalators and three vert returns pass. Lite MENU/K/L/pit recovery and full-render main/gaps/fountain have zero console errors. The 960-frame default movement digest is unchanged. Exact check:levels and build pass; no check:all.
-
-Keep the preview frozen while other tasks edit shared files. Include minimum already-used coping/startWarpPad schema and unlit-material cache types in the isolated task branch; its older player needs the source-profile exit arguments explicitly declared. Preserve all concurrent default grind work in the live checkout. Remaining source differences include catch eligibility, balance, smooth-corner velocity projection, fixed-point rounding, steering/braking and terrain/special behavior; the 1:1 goal remains active.
-
-Continuation started 2026-10-23T02:36:55+00:00; verified playable 2026-10-23T03:07:25.923330+00:00; **30 min 30 s prompt-to-verified-playable**. Build 39caa737128e4da340eb, snapshot-23, preview 5295. Local commit only; preserve shared HEAD and index, with no upload, push or deployment.
-
-
-## 2026-10-23 · Mall original balance and rail-corner momentum
-
-Apply the pinned PS1 integer grind-balance recurrence at 30 Hz, with neutral arming after catch, strict >4000 bail, original chain identity, re-entry rail-time adjustments, air-history retention and ground reset. Make balance stat optional so existing profiles retain their behavior; Mall opts into stat 5. Correct the old first-board label: 4/8/8/5 is Tony’s first stat upgrade over base 3/7/7/4. Project momentum at each soft rail join without moving source geometry. The production RNG and post-step state boundary remain explicit approximations.
-
-Eighteen traces across stats 1/5/8, two seeds and 30/60/120 Hz match a compiled original C++ oracle, including a nonzero ground reset and first bail. Independent production input sustains an eight-second grind with countersteering (9.3% peak); unattended balance bails at frame 123. Six forward/reverse soft/hard corner cases pass. The actual display chain crosses native nodes 59 and 60 at 24.99→21.14→17.90 m/s. Natural runoff and an inward ollie hit a real storefront wall; an outward ollie eight metres before the endpoint completes 111 grind frames and thirty grounded rollout frames. No collision or source node was removed.
-
-All five measured rail approaches pass natively and in the full renderer. Main route remains 3841 frames / 64.02 s, no bail/death. Flying Leap finishes in 388/391 frames; the complete tape route in 677, including 242 beam frames / 127.03 m and 8.425% maximum balance. Lite MENU/K/L/pit and full main/gaps/rails have zero console errors. Default 960-frame digest is identical to pass 23. Exact check:levels/build and isolated task-branch type-check/source rails/source balance/main route pass. No check:all. Prior fountain/upper/vert evidence keeps its pass-23 build label.
-
-Continuation began 2026-10-23T03:11:15+00:00; verified playable 2026-10-23T03:48:04.095447+00:00; **36 min 49 s prompt-to-verified-playable**. Build 1635c1e5d850dd19eea4, snapshot-24, preview 5296. Local commit only; preserve shared HEAD/index and all other task edits. The literal 1:1 goal remains active.
-
-
-## 2026-10-23 · Mall source rail capture
-
-Port the original integer/GTE line-pair query behind an optional registered source frame. Search the travelled segment, use the strict 100-unit distance and grounded Y-down rule, reject outward endpoints while continuing to other eligible rails, require current grind input and apply the five-tick departure cooldown. The native motion origin is 30 units above contact. Preserve original rail/control vertices and all default movement settings. The source offer runs at 30 Hz; this adaptation uses the prior 60 Hz step, and full trick/handplant/snap/state timing remains incomplete.
-
-The production math matches compiled original C++ in 10,006 cases, including parallel and degenerate lines; all 3,072 midpoint square-root entries match. A preliminary audit used a nonexistent lateral field; those results were discarded and the audit was corrected and rerun. Integration tests cover swept crossings, strict distance, grounded side, invalid-near-endpoint alternatives, source axes, disabled rails, held input and editor round-trip.
-
-Five intended rail approaches pass natively and in the full renderer. The display route crosses both original bends at 27.56→23.31→19.74 m/s, grinds 101 frames / 41.25 m, then completes thirty grounded rollout frames. The tape route catches rails 41 and 38, grinds the beam for 243 frames / 126.63 m, and rolls away cleanly. Main route remains 3841 frames / 64.02 s; both Flying Leap releases pass. Native fountain variants and vert returns pass. Lite checkpoint/pit/menu and full main/rails/gaps have zero console errors. Default 960-frame digest is unchanged. Exact check:levels/build and scoped branch type-check/capture/main route pass. No check:all, push or deployment.
-
-Continuation began 2026-10-23T03:50:26+00:00; verified playable 2026-10-23T04:32:10.433851+00:00; **41 min 44 s prompt-to-verified-playable**. Build 3d243395401e89a0d653, snapshot-25, preview 5297. Task-owned local commit; shared HEAD/index and other task changes preserved. Source findings shared with the authorized School, Warehouse and Kona chats, with version and timing limits. The literal 1:1 goal remains active.
-
-
-## 2026-10-23 · Mall original loose box stacks
-
-Recover the 29,748-byte `SKMALL_O.PSX` object record with a bounded range read and decode the original six-face wooden model, two textures and twelve TRG placements. Exclude altered conversion props. Preserve measured architecture, rail graph, uniform scale and all global movement settings.
-
-Add optional nonblocking source-box support: swept unrotated bounds, original native impulse/gravity/drag at 30 Hz, source retirement count, smooth render interpolation and restart lifecycle. Geometry and authored poses round-trip unchanged. 1,007 compiled-source impulse/free-flight comparisons, deterministic decoder repeat, twelve independent placement reads and four malformed-source checks pass. Contact boundaries, first-hit behavior, finite retirement and reset semantics pass.
-
-Two supported-start controller fixtures cover both stacks and the descent beneath them, 285 frames in total. Contacts are original nodes 520 and 514 at frames 23 and 96. Every player frame is identical with interactions disabled, and matches both lite/full browsers and the scoped task runtime. The main course remains 3,841 frames / 64.02 s in native and full browser, with no bail/death/console errors. MENU/K/L/pit recovery and default movement digest pass. Exact check:levels/build and scoped TypeScript pass. Full suite not run.
-
-The complete upper approach remains unverified: preliminary flat/late-ollie starts hit a measured raised edge with interactions disabled and were rejected as traversal evidence. Floating-point prop contacts/rotation, independent RNG, 60 Hz contact sampling and local sound remain adaptations. Retained THPS2 Mall bytes are not certified as a 1999-disc match. Goal remains active.
-
-Started 2026-10-23T04:35:17+00:00; verified playable 2026-10-23T05:12:12.102572+00:00; **36.9 minutes prompt-to-verified-playable**. Build 715803b3706e5211a841, snapshot26, preview 5298. User-requested source knowledge was sent to School, Warehouse and Kona, with experimental/verified work distinguished. Task-owned changes saved locally; no push, upload or deployment.
-
 ### 2026-10-23 — School Miami reference reconstruction
 
 - Recreated the supplied original THPS School map as the independent `school-miami` free skate session, exported through the lab and registered in the built-in level registry. Kept Blockworks, the shared editor pack and movement tuning untouched by this task. Use `/?playtest&level=school-miami`; the normal campaign progression is unchanged.
@@ -4080,36 +3806,6 @@ Started 2026-10-23T04:35:17+00:00; verified playable 2026-10-23T05:12:12.102572+
 - Elapsed: geometry continuation began 05:16:41 UTC; final full-render traversal verified 2026-10-23T05:44:01.323013+00:00 — **27.3 minutes to verified playable**. The user's wrap-up steering arrived during this iteration, at approximately 05:30 UTC. Further reconstruction is stopped at the requested checkpoint. Original art and the previously recorded source-parity limitations remain open.
 - Delivery: local task-branch commit only; preserve shared HEAD/index and concurrent work. No publication.
 
-### 2026-10-23 — Warehouse reference layout, scaled to the current skater
-
-- Rebuild the original Warehouse plan as **Warehouse · Reference** (`warehouse-reference`) in `src/levels/codex-lab.ts`, registered separately from the existing Geometry Lab. Trace the user's overhead image with one uniform 0.14 metre-per-pixel transform: the main slab is 53.34 × 48.86 m, the halfpipe is 27.58 m long with a 7 m flat and 2.8 m transitions, the kicker gap is 4.34 m, the Big Rail is 0.78 m high and the high wall rail is 5.25 m. The plan fixes horizontal placement; heights are estimates calibrated to this project's avatar and unchanged movement, not verified original-engine dimensions.
-- Include both 6.3 m roll-ins, the start quarterpipe, raised loading bay, both coping/channel gaps, the long curved wall transitions and rear box deck, opposed kickers, taxi transfer, kinked Big Rail, high rail, main halfpipe with separate exterior transfer banks, suspended room, five box piles, closed industrial shell and pitched roof. Keep visual plywood flat so it does not introduce accidental bumps. Preserve the prototype's skater, controls, crate/checkpoint behaviour and free-skate mode; this is a geometry reconstruction, not a port of the original game's letter/tape goals, breakable-glass logic or textures. No finish gate interrupts the source's continuous skating space.
-- Smoothness iterations: 49-sample roll-ins stay in ground contact all the way down; 32/40-segment wall/pipe curves return cleanly; ordinary exterior banks stay separate from native vert collision so cross-pipe jumps do not reverse unexpectedly. Replace the loading-bay block edge with a continuous deck, use thin room flooring for head clearance, and leave body-collider space behind the visible wall/vert contact plane. No task changes to player physics, camera tuning or `src/tuning.ts`.
-- **27 real-Player line checks pass over 3,155 fixed steps, zero bails:** supported spawn, both roll-ins, seven transition locations, four consecutive halfpipe airs, pipe transfers both ways, six successful room timings, taxi, kicker gap both ways, Big Rail kink, both channel transfers, high rail and checkpoint. Five stack supports pass ray tests. An injected out-of-bounds fall touches the real pit and returns to the banked checkpoint after one death in 153 steps. The maximum position step is 0.702 m at a rail catch; normal roll-in steps stay below 0.416 m. The tests assert unchanged runtime tuning.
-- Real Chrome input/camera checks pass nine lines in lite and eleven in full rendering, including both channel gaps in full, with clean consoles and the **Codex/sol fork** stamp. The final full-render spawn sample has 16.7 ms median / 16.8 ms p95 rAF intervals over 60 intervals on this machine; it is not a worst-case FPS claim. Batch ordinary scenery through the existing toolkit. Inspect roof-off plan/isometric views and the skater passing inside the room. `npm run check:levels` script and `npm run build` script pass; existing bundle-size notice remains; full suite not run.
-- Play locally at `http://127.0.0.1:5278/?playtest&level=warehouse-reference` (full render) or append `&lite`. Hold Jump to crouch/charge, release to ollie; use Grind for the Big Rail and coping/channel lines. The suspended room accepts a short bank ollie at ordinary pace; a full-speed charged bank pop follows the separate higher roof-clearance line. `K`/`L` remain the native checkpoint warp controls.
-- Reference research: [original Warehouse guide](https://planettonyhawk.gamespy.com/Viewbb0e.html?id=2&view=thps_faqs_guides.Detail) and [Warehouse reconstruction discussion with source views](https://forums.sketchup.com/t/modeling-tony-hawk-s-pro-skater-warehouse-in-sketchup/261833), alongside both user-supplied maps. No downloaded assets, new engine subsystem or published pack change. Evidence: `docs/performance/warehouse-reference.json` and `docs/art-reviews/warehouse-reference/`.
-- Elapsed prompt-to-supported-playable preview: approximately 24 minutes; prompt-to-full-render validated geometry: approximately 65 minutes. Final local documentation/commit follows that validation. Keep the task-owned local commit on `codex/warehouse-reference`; the shared working checkout and other in-progress edits remain intact. No push, upload or deployment under the temporary slow-network instruction.
-
-
-### 2026-10-23 — Warehouse scale and opening halfpipe gap
-
-- User correction: keep the layout, enlarge it relative to the skater, and make the first outside halfpipe face a launch ramp. Apply a uniform 1.5× environment transform to positions, heights, dimensions, mesh scales, rail/path points, spawn, recovery volumes and fog. Main slab is now 80.01 × 73.29 m at 0.21 m per plan pixel. Native breakable crates retain stock dimensions and tight stacking. Player scale, movement, camera and tuning are untouched by this brief.
-- Replace each steep 1.8 m outside run with a 7.5 m run at the new scale, rising 4.2 m through an eased toe and a straight upper face of approximately 31°. Keep the ordinary-bank collision classification for forward launches and the native inner vert profile. Widen the coping deck to 0.975 m to prevent the rail catching the board on a grounded approach; align the end aprons and floor detail cutouts to the wider banks.
-- Validate the complete opening line from the actual balcony with zero initial speed. All five crouch-release stations spanning 2.94 m clear both copings and land beyond the opposite bank. The smallest measured far-coping clearance is 0.78 m. Also pass reverse transfer, bank roll-in without an ollie, bank-to-coping grind, repeated vert airs, six charged secret-room routes, Big Rail/high rail, kicker gaps, channel gaps, taxi, supported box stacks and native checkpoint/pit recovery.
-- Validation: 34 native controller cases / 5,396 fixed steps, zero bails; 14 live controller routes each in lite and full Chrome, zero console errors. Both opening roll-ins remain continuously grounded. The full spawn rendering sample is 16.7 ms median / 16.7 ms p95; this is a short spawn sample, not a whole-level performance bound. `check:levels` and production build pass (4e2dcc0b8f2e7bc061a3). Full suite not requested or run.
-- Timing: follow-up start 20:33:11 UTC → full-render validated at 20:59:07 UTC, approximately 26 minutes. Evidence: `docs/performance/warehouse-scale.json` and `docs/art-reviews/warehouse-reference/scaled-{approach,opening-gap,plan}.png`. Keep local on `codex/warehouse-reference`; no push, upload or deployment.
-
-
-### 2026-10-23 — Warehouse closed faces and matching collisions
-
-- Close the roll-ins, loading deck, box-shelf bank, kickers and taxi with outward-facing sides, ends and undersides. Keep separate normals at panel edges and retain the existing riding triangles. Fill the start balcony down to the floor. Add exact curved end caps to native quarterpipes; render-layer the wood panels where they meet coplanar concrete.
-- Replace the halfpipe's mismatched triangular end aprons with continuous hips matching its inner arc, coping overhang and outside banks. Close the rear ends and move floor-joint details clear of the hips. Preserve the enlarged level and tested bank/coping alignment; the outside-bank roll-in retains its previous maximum 0.377 m fixed-step movement. No shared movement, camera or tuning changes.
-- Back the exposed faces with recessed native wall colliders, keeping them below the board's reach on slopes. Leave clearance at the loading-deck coping to avoid catching a normal re-entry. Strengthen both channel checks to require a real jump and a grind catch on the receiving coping; the old checks could accept passage beneath an unclosed edge.
-- Validation: 39 native controller cases / 5,562 fixed steps, zero bails, supported spawn and box stacks, checkpoint and pit recovery. Seven closed manifold profiles, six exact side-face rays, 171 halfpipe seam samples (maximum 2.36 mm height difference) and three native side impacts pass. Both opening roll-ins stay grounded; the gap jump, vert airs and rails remain usable.
-- Seventeen live controller routes each in lite and full Chrome pass with zero console errors. Inspect eight full-render close-ups after the final render-only panel fix; an exact source comparison confirms unchanged collision geometry after the controller runs. Full spawn frame sample: 16.7 ms median / 16.7 ms p95, not a whole-level performance bound. `check:levels` and production build pass (43d614c3213a90c72b05); full suite not requested or run.
-- Timing: cleanup request at 21:26:51 UTC → validated at 22:20:03 UTC, approximately 53 minutes. Evidence: `docs/performance/warehouse-surfaces.json` and `docs/art-reviews/warehouse-reference/closed-*.png`. Keep the task-owned commit local on `codex/warehouse-reference`; no push, upload or deployment.
-
 ### 2026-10-23 — Kona PS1 measured reconstruction
 
 - Recreated the supplied PS1 Kona overview as the separate selectable **Kona · PS1** level (`kona`), exported through the lab. The first image-traced playable took about 14 minutes; source measurement, smoothing, gameplay iteration and full-render verification took approximately 100 minutes from the 11:03 UTC prompt. Preserve the other concurrent level briefs and shared editor pack.
@@ -4284,14 +3980,6 @@ Started 2026-10-23T04:35:17+00:00; verified playable 2026-10-23T05:12:12.102572+
 - Keep the balcony freely walkable. Block deliberate and momentum-triggered skateboard mounting across the balcony, landings and flights, including jump charging, and prevent grind catches from bypassing the restriction. Retain authored grindable edges and all geometry, camera settings and global movement tuning. Ground underneath the raised opening and the clearing remain unrestricted; the normal mount resumes there. Editor copies derive the same path from their support transforms.
 - Native regressions cover full and quarter-speed ascent/descent, nine charged jumps, four reversals/stops, balcony coverage, the ground beneath the structure and mounting in the clearing. All 17 traversal cases pass; full-speed traversal takes approximately 2.3 seconds and quarter-stick traversal approximately 8.2 seconds. The maximum measured centerline offset is 0.166 m. Real Chrome lite and full-render keyboard checks pass continuous ascent/descent, reversal, neutral stopping and four charged jumps with no deaths, bails, accidental mounts or console errors. Review the full-render stairs capture. The original 16 river/halfpipe support cases and eight boundary probes pass, as do real-browser checkpoint activation, kill-plane respawn and the finish gate. Add the native guide regression to the existing Pages workflow; the production build remains a required publication gate. No level data or tuning changed; no `check:all`.
 - Elapsed prompt-to-validated-playable: approximately **13 minutes** (04:10–04:23 UTC), including the browser-discovered endpoint handoff correction. Evidence: `docs/performance/treehouse-stair-guidance.json`; full-render capture: `/private/tmp/treehouse-stair-browser/full-stairs.png`. Publish through `origin/main` and verify the Pages deployment.
-
-## 2026-10-25 — Crumblewake Cave: procedural cave-in chase
-
-- Add a side-scrolling cave shelf, a skylight clearing with a native checkpoint, and a 220 m escape tunnel with three readable 3 m causeway breaks and a daylight finish. Keep the historical lab’s published Haunted Hassle intact; expose the new brief through `src/levels/codex-lab.ts` as the separate **Crumblewake Cave** menu entry (`cave-collapse`). Right enters the cave; down runs toward the camera, with no input flip in the clearing. Preserve all movement tuning and ordinary grindable edges.
-- Generate 48 seeded fracture rings / 432 rock pieces in two owned instanced batches. A proximity-gated warning releases a monotonic, bounded-speed fracture wave. Each block shakes, staggers, falls inward, rebounds finitely and stays as rubble. Swept fragment collision supplies the lethal mass; no moving kill plane, spawned rigid-body pile or growing debris list. Native reset, checkpoint warp, capture/import and disposal own the whole lifecycle. Reuse existing sandstone and effects; no new external assets.
-- The production-player input-only run clears in 37.22 seconds after a one-second waiting check, with zero deaths and all gaps landed. Real Chrome independently clears lite and full rendering in 2,234 fixed steps, with the clearing checkpoint earned and 43 sections collapsed by the exit. Browser keyboard checks verify supported spawn, a stationary collapse catch, a pit death, and both supported checkpoint retries, with clean consoles. Seed determinism, timestep stability, non-reversing pursuit, bounded validation, late-spawn head start and disposal tests pass. Evidence and reviewed captures: `docs/cave-collapse/validation.json` and `docs/cave-collapse/full-chase.png`.
-- Elapsed prompt-to-full-render-playable: approximately **22 minutes** (04:05–04:27 UTC), including jump-range measurement and camera/control refinement. Focused cave checks and the production build pass, including the full native route after integrating the latest published Treehouse change. Required level validation also passes; Pages verification remains the final release gate. Publish through `origin/main`. No `check:all`.
-- Delivery: let each active Pages run finish while retaining only the newest pending update. Repeated concurrent pushes had canceled releases before live verification. Preserve every existing validation step and the explicit-only full-suite condition.
 
 ## 2026-10-25 — Merchant wreck: doubled cargo course and broadside gallery
 
@@ -5138,22 +4826,6 @@ Native validation passes 24,924 nondegenerate mesh triangles, eight new brace sw
 
 Required level checks, TypeScript/build and release-size validation pass: 1,838 files, 999,498,661 / 1,000,000,000 bytes, offline version 52cc6b15700a60fa3cfd. The first level-check attempt was intentionally interrupted to provide the user's requested local preview, then completed after that preview tab closed. No check:all run, shared-runtime change, movement retuning, downloaded asset, geometry simplification or public/levels.json update. Evidence and source fingerprints are in [the loop-frame review](motu-loop-supports/README.md). Separate exact-mesh palm-contact preparation remains unreferenced and is not part of this increment.
 
-### 2026-10-27 — Spaghetti Rails: huge island rail race and preserved platformer
-
-The first superseded greybox was playable at 06:12:43 UTC: 28m39 of productive prompt-to-playable time after the recorded 2h31m42 crash/recovery exclusion (3h00m21 wall time from 03:12:22). Three productive greybox hours completed at 09:04:10 UTC after the two recorded capacity waits; art preparation began around 09:32. The user's later route-choice, huge-platform and imperfect-rival directions continued beyond that minimum. Final local validation completed around 10:56 UTC.
-
-The active Quagmire Caverns race uses seven 168×112 m decision islands with 288 m clear gaps, 48 continuous native curved-node rails and eight alternatives per chasm. All 96 rail endpoints have actual platform support. Nodes retain editable heights and corner curvature. Twelve deliberate optional transfers chain Lace into the eye → Pretzel heart → Needle-thread escape and bypass the long intact loops. The sampled network has at least 4.698 m over/under clearance, 38.669° maximum corner turn and no rider/platform intersection. Ordinary platform edges remain grindable; player movement and tuning are unchanged.
-
-Rivals use normal sampled, quantized balance corrections with occasional delayed reactions. Native balance, bails and recovery produce the mistakes. All eight finish the measured field: reference combo 96.317 s with no falls, same-combo rival 108.167 s with one fall, remaining rivals 180.233–241.633 s with one or two falls. The independent real-input KeyboardEvent run finishes all twelve transfers and eighteen combo threads in 129.817 s with one recovered fall. These are automated-input results, not a human fall-rate study.
-
-The user-rejected compact layout is saved independently as **Spaghetti Rails — Platforming**, ID `spaghetti-rails-platforming`, with a complete editor JSON. All 54 rails and 79 platforms keep their exact geometry, now with 41 ordinary checkpoints, fruit, a crystal and a normal finish instead of racers. Its native checkpoint/pit/finish fixtures and actual supported native-resolution browser pass; no full old-course traversal is claimed.
-
-Cavern art combines two new imagegen textures (518,824 delivered bytes), complete existing Meshy basalt/arches/ironwork, fixed procedural hanging basalt and riveted platform rims. The native-node iron rail skin follows the same physical contact line. The 136 added scenery components are noncolliding; no distance LOD, mesh decimation or silhouette substitute was introduced. Full/native 2560×1440 play views and normal 1280×720 presentation are reviewed with clean consoles. Live editor node Y/radius edits update native geometry and navigation, exact undo and TEST pass.
-
-Focused checks cover all eight first-island entries, 96 native endpoint contacts, 72/72 transfer fixtures at two speeds and three release offsets, 462 actual-thread navigation reacquisitions, six supported stopped pit returns and complete finish, ordinary-road race rules, stable Quagmire save/win/time-trial behavior, the separate platformer and independent keyboard traversal. All twenty `check:levels` commands and `build` pass; the suite's five unfinished tail checks were resumed after its initial time cap. No `check:all` run. The older local output is 1,000,017,506 bytes, 17,506 over its budget; the coordinator explicitly accepts final combined packaging as a dependency and reports 4,175,912 bytes of current headroom. No task art/geometry was pruned to fit the obsolete base.
-
-Evidence and reproduction: [validation](spaghetti-rails/VALIDATION.md), [current evidence](spaghetti-rails/evidence/validated/islands/), [art provenance](spaghetti-rails/ART_PROVENANCE.md), [preserved editor save](spaghetti-rails/spaghetti-rails-platforming.level.json), and [local playtest guide](https://github.com/kiranmatthews/Prototype-Fork/blob/e8194a057d2d2957f12a301f417e94960f7e9330/docs/spaghetti-rails/PLAYTEST_NOTES.md). Work stays on `codex/spaghetti-rails` in its own worktree; the release coordinator owns integration and publishing. `public/levels.json`, `src/player.ts` and `src/tuning.ts` are unchanged.
-
 ### 2026-10-27 — Jungle Ruins: clear the side-scrolling camera
 
 The preview feedback revealed that the aqueduct's final right-hand background canopy surrounded the camera on the lower ascent. The ordinary-camera baseline reproduced 19 blocked player/landing rays and 119 foreground foliage intersections across eight viewpoints. The complete canopy moves from `[56,-8,-1340]` to `[56,-8,-1418]`, behind the ascent. Exactly one decorative position changes; all 1,347 finale components, all 164 gameplay components, the neighbouring tree and full native asset geometry remain unchanged.
@@ -5279,14 +4951,6 @@ Evidence: [design/reference notes](waterfall-climb/REDESIGN.md), [replacement pl
 - Exact comparison preserves all 5,984 triangle positions and UVs, material/collision flags, the rest of the main level and the complete bonus. Main component count is now 864; gameplay fingerprints remain exactly unchanged.
 - Focused normalization, triangle/UV equivalence and gameplay fingerprint checks passed. The existing complete-route evidence is reused; required level checks, combined build/size and public smoke are handled by the release coordinator.
 - Repair elapsed approximately six minutes from failed schema check to validated geometry-preserving fix.
-
-### 2026-10-27 — Spaghetti Rails: steady decision-platform camera
-
-Prompt-to-playable was approximately eight minutes (request 18:43:38 UTC, local fix live by 18:51:17 UTC). Holding forward previously selected an outgoing rail before the player chose one, swinging the camera 52.124° and changing the input basis by 61.587° in one sample. Seven south-facing travel zones now hold the camera and controls steady across the decision platforms, using the existing zone component. Native rail navigation resumes beyond each rim. Geometry, node curvature/heights, art, movement, tuning and the separately saved platformer remain unchanged.
-
-Actual full-render 2560×1440 KeyboardEvents verify zero camera/input rotation across the opening deck and a deliberate left choice through 110 m of its curving rail, with no falls or console errors. The same runs pass at the normal 1280×720 game buffer; focused local validation completed approximately nineteen minutes after the request. Native checks cover all eight starting catches, 63 deck probes and 20,637 rail-camera samples across all 48 routes. The camera volumes only contain short supported rail ends; they do not capture loops on other storeys. This is focused opening/camera evidence, not a new full-course traversal claim.
-
-All twenty `check:levels` commands pass in 205.64 seconds, and the production build/type-check passes in 54.12 seconds. The exact existing package scripts ran with installed executables because npm is absent. No `check:all` run. [Validation and reproduction](spaghetti-rails/VALIDATION.md) and [before/after evidence](spaghetti-rails/evidence/validated/opening-camera/) accompany the new local increment; integration and publishing remain with the release coordinator.
 
 ## 2026-10-28 — Beach Street: charge, wind, pad contact and tethered bails
 
@@ -8200,36 +7864,6 @@ original-C++ rail oracle lacks its external source cache; current native Player
 coverage passes. No full suite ran. Evidence: `docs/natural-grind-landings/`.
 Prompt to first validated playable build: approximately 30 minutes.
 
-## 2026-11-02 — Forward spaghetti in an infinite vertical corridor
-
-Rebuild both Spaghetti Rails courses around six forward sections, three curved
-rail choices per section, overlapping XZ catch terraces and a 288 m periodic
-vertical cell. Falling through the seam preserves velocity, elapsed race time,
-score and checkpoint state; camera/render history rebase with the rider. The
-neighbouring views share native assets and batch exact static geometry, without
-introducing another simulation or distance-based mesh reductions.
-
-Each level includes three kicker/receiver jumps, two longitudinal halfpipes,
-two descending cascades of three crosswise halfpipes, and two Carlisle springs
-with elevated reward receivers. The platformer adds lower-route enemies, boxes,
-fruit, five checkpoints and the finish crystal. All rails advance forward;
-the broad lower finish collects every route. Ordinary edge grinding and the
-authored movement tuning remain intact.
-
-Prompt to playable with confirmed spring landings and native spine transfers:
-approximately **35 minutes**. Required level checks, interpolation, course
-projection, eight-racer completion, wrapped recovery, live editor edit/undo and
-production build pass. Chrome lite and full native 1440×900 checks show continuous
-camera/rider motion across the seam and clean consoles. The isolated full/native
-sample averages 25.18 ms in the eight-rider race and 16.80 ms in the platformer;
-these are measured local results, not a universal frame-rate guarantee.
-
-Validated 661,218 corridor coverage samples, ten real wrapped landings, four
-forward spine transfers, both spring receivers and all three kicker receivers.
-The integrated release is 803,483,131 bytes, below the 1 GB gate. Existing source
-archives and unrelated published/editor work remain intact. No full suite ran.
-Details and reproducible evidence: [spaghetti-infinite/VALIDATION.md](spaghetti-infinite/VALIDATION.md).
-
 ## 2026-11-02 — Reduce top-40 embedded textures and retire rooftop pigs
 
 Resize 104 embedded images in the 30 surviving GLBs from the catalogue's first
@@ -8261,27 +7895,6 @@ reproduces the stale hash and checks portable compaction after correction.
 The first public gameplay pass confirms all three reviewed levels and Rooftop
 checkpoint/respawn/finish with no errors. Asset and runtime validation remains
 applicable; the follow-up changes only the stock certificate and these notes.
-
-## 2026-11-02 — Sparse spaghetti islands, complete rails and fall visibility
-
-Replace most broad decision decks with smaller separate islands and distribute
-the catch platforms across four tiers. Average platform area falls about 46%;
-three large shared landings remain per course. Forty authored forward rails
-connect every platform, including four continuous lower recovery routes and
-links between heights, spring rewards and the final collector. Complete XZ
-landing coverage remains intact, with the original springs and spine transfers.
-
-Remove branch-driven camera turns, authored camera overrides and spring camera
-takeovers. Rebase the fall camera's remembered ledge through the vertical seam,
-clear obstructing platform undersides and keep the body framed through landing.
-The changes preserve normal camera heading/lens and movement tuning.
-
-Prompt to playable with confirmed feature traversal: approximately **31 minutes**.
-Coverage/connectivity, all eight recovery-route rides, eight-racer completion,
-spring/kicker/spine traversal, camera regressions, editor edit/undo, required
-level checks and production build pass. Chrome lite and full/native checks
-cover 2,406 fall/landing frames with visible body centres, fixed forward yaw and
-clean consoles. No full suite ran. Details: [sparse iteration](spaghetti-infinite/SPARSE_ITERATION.md).
 
 ## 2026-11-04 — Beach Street: Bahia beach and modular businesses
 
@@ -8609,197 +8222,6 @@ The shared enemy runtime check, production build/type-check and release-size
 check pass (814,174,039 bytes). Browser checks include front/40°/90°, normal and
 MAX/native rendering, full Tribal Run, contact hurt/respawn and a clean console.
 No full suite was run. See [guardian review](tribal-guardian/README.md).
-
-## 2026-11-02 — Distinct, longer spaghetti courses (local preview)
-
-Replace the shared six-section layout with separate race and platforming
-courses. The race is now 3.41 km with twelve long speed sections, over/under
-rail choices, chicanes, banking bowls and spaced interchanges. The platformer
-is about 2.1 km with ten individually patterned jump courts, fifty foot jumps,
-moving/crumbling transfers, guarded rewards, nine checkpoints and optional
-board routes. Teal lane markings and amber lantern landings distinguish them.
-
-Distribute recovery islands across six evenly spaced heights, including both
-sides of the periodic seam. Average platform area falls another 15%/24%; every
-island remains connected by rails and every corridor column still has a real
-landing. Pack exact recovery cuboids into small native mesh/BVH groups. Spread
-height exchanges along the courses. Rival pilots follow recovery rails and
-build speed before recatching them; player physics/tuning remain unchanged.
-
-Prompt to validated local build: approximately **52 minutes**. Fifty foot-jump
-fixtures, all twelve tier/rail-junction rides, spring/kicker/spine receivers,
-checkpoint/crystal/finish, full coverage/collider probes and an eight-rider
-race pass. All racers finish in 112.40–344.65 seconds with no deaths or resets.
-Chrome lite/full fall cameras and native-resolution layout review are clean.
-`npm run check:levels` and `npm run build` pass; no full suite ran.
-
-Kept local at the user's request. Preview server: port 5248. No publishing or
-shared level-pack changes. Details and compact evidence:
-[distinct iteration](spaghetti-infinite/DISTINCT_ITERATION.md).
-
-
-## 2026-11-02 — Branching and cross-height spaghetti rails (local preview)
-
-Keep the approved long layouts and all 888 racing / 608 platforming islands.
-Add multiple selectable rail departures at 30 primary platforms per course,
-plus 120 recovery junctions. Choices include level express routes, shallow
-and steep descents, racing lane changes and platforming cargo balconies.
-Replace short sideways-heavy zigzags with forward diagonals; sloped run-ins
-feed six existing kickers. Keep foot takeoffs and both spine chains clear.
-
-Use ordinary recovery/ollie inputs for rivals stranded on low-speed grinds or
-small landing rims. Partition exact periodic render geometry into local Y/Z
-groups, reducing submitted triangles by 40–53% in the reviewed views without
-changing silhouettes or collision. Player tuning and camera are unchanged.
-
-Prompt to validated local preview: approximately **43 minutes**. Fifty foot
-jumps, 35 native fork rides, 12 rail-span handoffs, all jump features, complete
-coverage, and eight finishing racers pass. Chrome lite/full/native confirms
-visible fall framing and clean consoles. Required level checks, build and
-exact-geometry preservation checks pass. No full suite, push or publication.
-Details: [fork iteration](spaghetti-infinite/FORK_ITERATION.md).
-
-## 2026-11-02 — Race rewards, compact height and shared speedometer (local preview)
-
-Shorten the race by one third to approximately 2.27 km, preserving eight full
-speed sections. Apply the user's chosen 48-metre wrap cell with two recovery
-heights 24 metres apart. The platformer keeps its separate 2.1 km course in a
-96-metre cell. Preserve full XZ recovery coverage, forward forks and native
-collision thickness; share complete periodic geometry out to the fog distance.
-
-Restore the race Special display, add a six-second Perfect Balance roulette
-item in place of nearby traps, place 759 frequent mystery pickups on rails at
-both heights and return them after 1.5 seconds. Eighteen race / six platformer
-springs reuse Carlisle's complete 14×16-metre marine nets. Only this race gets
-55% normal grind drift/noise and less precise club opponents. All race levels,
-including karts, display actual horizontal speed in km/h.
-
-Prompt-to-validated-build: approximately **86 minutes**, including successive
-playtest corrections. Eight native racers finish without deaths or resets;
-all 50 foot jumps, 24 springs, platformer kickers and spine transfers pass.
-Coverage and fall probes, native rewards, focused item/HUD/balance checks,
-Chrome lite/full/native, required level checks and production build pass.
-No full suite, global tuning change, shared-pack update, push or publication.
-Details: [race iteration](https://github.com/kiranmatthews/Prototype-Fork/blob/e8194a057d2d2957f12a301f417e94960f7e9330/docs/spaghetti-infinite/RACE_ITEMS_HEIGHT_ITERATION.md).
-
-## 2026-11-02 — A visible box route through the platformer (local preview)
-
-Give the platformer one continuous route through all ten jump courts to the
-crystal and finish. Place every required crate on its 115 marked stops, with
-fruit across gaps and persistent gold arrows/edges after collection. Add small
-stepping stones across balcony and chapter gaps, and align balconies toward
-the next court. Keep springs, kickers, spine transfers and rail choices as
-optional board routes. Move only nearby recovery shelves that obstruct the
-route, preserving all six heights, full XZ landing coverage and rail links.
-
-Prompt-to-validated-local-preview: approximately **45 minutes**. All 114 foot
-jumps, 229 crate supports and 114 next-box sightlines pass. Chrome lite/full
-checks show the next destination from all 114 takeoffs; fall framing remains
-visible with no camera yaw change or console errors. All spring/kicker/spine
-features, checkpoint/crystal/finish, 31 fork rides and twelve native recovery
-handoffs pass. Required level checks and production build pass. The earlier
-race layout and shared gameplay tuning remain intact.
-
-Kept local at the user's request; no push, publication or shared-pack change.
-Details: [box route iteration](spaghetti-infinite/BOX_ROUTE_ITERATION.md).
-
-
-## 2026-11-03 — A collectible itinerary through the existing 3D maze (local preview)
-
-Replace the rejected straight stepping-stone corridor with a 95-stop path
-through the original 616-platform maze. Fruit and crates lead across all six
-recovery heights, including ten backward and nine sideways legs. Six Carlisle
-marine nets are mandatory transfers, launching roughly 78–85 metres to existing
-shelves. Use 43 foot jumps and 44 rail legs, preserving the original courts,
-ferries, kickers and spine geometry. All 110 crates, ten checkpoints and the
-crystal lie on the marked route; persistent small arrows retain its direction.
-
-Add ordered 3D camera guidance and opt this platformer into Carlisle's launch
-camera. Rebase its anchors at the vertical seam and hold the takeoff control
-frame throughout spring flight. Plan new connectors around existing platform
-undersides at authoring time. The race layout and global tuning stay intact.
-
-Prompt-to-validated-local-preview: approximately **70 minutes**. All native
-foot jumps, rail legs, six direct spring receivers and 110 crate contacts pass,
-as do checkpoint/crystal/finish, full coverage, connectivity and seam checks.
-Chrome lite/full/native reviews include 38 authored views, twelve spring
-flights and six falls with visible characters and clean consoles. Required
-level checks and the production build pass. Per-leg fixtures establish the
-traversal evidence; an uninterrupted all-box playthrough was not performed.
-
-Kept local at the user's request; no push, publication or shared-pack change.
-Details: [maze route iteration](spaghetti-infinite/MAZE_ROUTE_ITERATION.md).
-
-## 2026-11-03 — Version 1 race restart with downhill decks (local preview)
-
-Restore the selected history version 1 race foundation: twelve sections,
-three primary lines, six recovery heights and the original 288-metre wrap.
-Keep the newer Special, Perfect Balance roulette, club rivals, easier balance,
-speedometer, frequent items and eighteen complete Carlisle marine nets.
-Lengthen every deck by 2–4× and give it a varying forward downhill grade.
-Refit rail heights and ramp joins to the actual surfaces; preserve the native
-rounded curves, all connected landing footprints and full recovery coverage.
-The platformer keeps its existing maze itinerary.
-
-The race has 904 decks, 183 rails, 706 mystery pickups and a roughly 3.47 km
-route. The final collector uses the longer deck to clear its descending joins.
-Eleven downhill rides, three kicker landings, all eighteen spring receivers,
-full coverage/connectivity, five wrapped falls, native rewards and eight
-finishing racers pass without deaths or resets. Update the club-rival rail-use
-assertion to permit individual platform-heavy recoveries on the longer decks;
-the recorded final run passes the extracted validator. Chrome lite/full/native
-checks show working HUDs, complete artwork, visible rider and clean consoles.
-Required level checks and production build pass. No global runtime/tuning or
-shared-pack changes, full suite, push or publication.
-
-Prompt to validated local preview: approximately **50 minutes**. Details:
-[downhill restart iteration](https://github.com/kiranmatthews/Prototype-Fork/blob/e8194a057d2d2957f12a301f417e94960f7e9330/docs/spaghetti-infinite/DOWNHILL_RESTART_ITERATION.md).
-
-## 2026-11-03 — P1 platformer with rotating infinite space (local preview)
-
-Restore the selected P1 folded maze: 79 platforms, 54 rails, eighteen branch
-routes and its original checkpoint/fruit/crystal route. Replace the fatal
-abyss with 192 m vertical repeats, each lower instance yawed five degrees.
-Measured free fall is 3.93 seconds through the first cell and 3.69 seconds at
-terminal speed thereafter. Real landing times depend on the original maze.
-
-Use one rigid transform for the neighbour geometry and player/camera seam.
-Preserve momentum, interpolation, input orientation and collected progress;
-hold the airborne camera frame until real support resumes P1's height-aware
-route. Exact shared geometry and bounded render neighbours keep resources
-constant through repeated falls. The race layout and physics tuning remain
-unchanged.
-
-Native still/moving/upward wraps, rotated landing collision, checkpoint,
-crystal and finish fixtures pass. Chrome lite/full/MAX and normal presentation
-show visible characters and continuous cameras, including 683 frames across
-three moving falls; consoles are clean. The separate race smoke, focused
-camera/interpolation/geometry regressions, required level checks and production
-build pass. No full all-box playthrough or full suite was run.
-
-Prompt to validated local preview: approximately **23 minutes**. No shared
-pack update, push or publication. Details and evidence:
-[P1 infinite twist iteration](spaghetti-infinite/P1_TWIST_ITERATION.md).
-
-## 2026-11-05 — Coordinated Spaghetti publication
-
-The user released the local-only hold and requested publication of the seven
-Spaghetti commits through `08dcece8`: the longer downhill race with Special,
-Perfect Balance and complete spring nets, plus the selected P1 platformer with
-192 m repeating space and five-degree rotation. Preserve both Tribal and
-Spaghetti trampoline lifecycles when integrating onto `fcde2825`; retain the
-current published level pack and the held OpenGOAL animation experiments.
-
-All 51 other changed source/tool files match the validated owner source exactly.
-Reuse the owner's full race, native geometry and level-validation evidence.
-The affected Tribal trampoline and race reward checks pass, as do the combined
-production build and release-size check (814,207,982 bytes). Production Chrome
-checks cover native/normal presentation, supported spawn, rotated catches,
-repeated moving falls with no deaths, crystal/finish, race Special and Perfect
-Balance, accurate HUD speed and all eighteen spring housings; consoles are clean.
-No full suite was run. Coordinator integration to validated production preview:
-approximately 13 minutes. Matching deployment and public verification are
-recorded separately in the local release ledger after publication.
 
 ## 2026-11-05 — Jungle Ruins crystal, finish foliage and forward alignment
 
@@ -12152,17 +11574,17 @@ Separate normal-input harvests collect all sixty-four new boxes, and six floor-s
 
 All 3,991 main and 143 bonus non-crate/enemy components remain unchanged. Required level checks, build and release check pass (959,305,099 bytes). [Evidence](crate-bible/campaign-refresh/codex-lab/README.md). Authorized publication awaits GitHub authentication.
 
-### 2026-11-14 — Campaign crate bible refresh: Ghost Train and Easy Street
+### 2026-11-14 — Campaign crate bible refresh: Ghost Train
 
-Fifteenth course, reviewed in approximately 27.1 minutes from 11:27 UTC. Ghost Train grows from seventeen to 225 counted crates in sixty-eight fixed-floor groups. Twenty-one checkpoint sections hold ten boxes; three short axe/transfer intervals hold six, three and six. All fifteen enemies retain their two counters, and all movement, geometry and art stay exact. Easy Street grows from eighteen scattered rewards to twenty-four grouped boxes while retaining its forgiving jumps. Original terrain anchors keep Willowmill Cache exactly unchanged.
+Fifteenth course, reviewed in approximately 27.1 minutes from 11:27 UTC. Ghost Train grows from seventeen to 225 counted crates in sixty-eight fixed-floor groups. Twenty-one checkpoint sections hold ten boxes; three short axe/transfer intervals hold six, three and six. All fifteen enemies retain their two counters, and all movement, geometry and art stay exact.
 
-All 225 main boxes are collected through separate normal-input harvests. One continuous native route banks 23 checkpoints and finishes in 438.90 simulated seconds with no death or reset. Native and browser Easy Street clears collect all boxes and earn the gem; failed-gap reset and existing cart, patrol, checkpoint and bonus contracts pass. Seven full-resolution views have clean consoles. Two stale pilot assumptions were corrected using fresh Grind presses and ordinary uphill double jumps; original-layout checks reproduce both failures. No continuous main all-box claim is made.
+All 225 main boxes are collected through separate normal-input harvests. One continuous native route banks 23 checkpoints and finishes in 438.90 simulated seconds with no death or reset. Cart, patrol and checkpoint regressions pass. Seven full-resolution views have clean consoles. Two stale pilot assumptions were corrected using fresh Grind presses and ordinary uphill double jumps; original-layout checks reproduce both failures. No continuous main all-box claim is made.
 
 Required level checks, build and release check pass (959,306,694 bytes). [Evidence](crate-bible/campaign-refresh/ghost-train/README.md). Authorized publication awaits GitHub authentication.
 
 ### 2026-11-14 — Campaign crate bible refresh: Tunnelbore Tracks
 
-Sixteenth course, reviewed in approximately 28.9 minutes from 11:54:30 UTC. Counted rewards grow from twelve to sixty in eighteen groups on shared safe ground, ten per checkpoint section. Four masks prepare pursuit segments; all six steel obstacles and seventeen enemies retain their three counters and placement. The effective source has no Nitro after its original clearance filter, so no remote switch is added. Easy Street remains the preceding course's validated twenty-four-box bonus.
+Sixteenth course, reviewed in approximately 28.9 minutes from 11:54:30 UTC. Counted rewards grow from twelve to sixty in eighteen groups on shared safe ground, ten per checkpoint section. Four masks prepare pursuit segments; all six steel obstacles and seventeen enemies retain their three counters and placement. The effective source has no Nitro after its original clearance filter, so no remote switch is added.
 
 Eighteen separately staged normal-input harvests collect all sixty boxes and verify full reset. Continuous left and right fork runs clear all five checkpoints in 95.42 and 96.85 simulated seconds without death or damage. Enemy support and camera-spine checks pass. Original-layout checks reproduce two stale pilot failures, resolved by a final ollie and earlier steering through the right bend. Main browser opening, checkpoint recovery and staged finish pass; four full-resolution views have clean consoles. No continuous all-box clear is claimed.
 
@@ -12230,7 +11652,7 @@ Required checks, build and release-size check pass: `de1c87dc733b80c294fe`, 959,
 
 ### 2026-11-14 — Campaign crate bible review: Nightmare Grove
 
-Twenty-fifth course; the shared Easy Street room is reused unchanged, leaving seventeen unique bonuses validated. Reviewed in approximately 25.2 minutes from 16:14 UTC. Grouped 24 scattered ordinary rewards into 18 supply groups holding 56 crates and replaced seven safe lives with ordinary rewards. With the five retained explosive crates, each checkpoint section now contains ten or eleven boxes. Five checkpoints and 24 shared bonus crates make a 90-box tally. Geometry, clues, rails, field wiring, movement and artwork are unchanged.
+Twenty-fifth course. Reviewed in approximately 25.2 minutes from 16:14 UTC. Grouped 24 scattered ordinary rewards into 18 supply groups holding 56 crates and replaced seven safe lives with ordinary rewards. With the five retained explosive crates, each checkpoint section now contains ten or eleven boxes. Geometry, clues, rails, field wiring, movement and artwork are unchanged.
 
 All new ordinary rewards pass staged native access checks. Ten field crossings and three extended refuge/clue sequences pass without deaths; no continuous main all-box clear is claimed. Existing minefield regressions, actual bonus entrance and return, browser checkpoint/pressure-death recovery, staged finish and 24-box bonus banking pass. Five full-resolution views are inspected with clean consoles. Native evidence output paths now work in the cloud workspace.
 
@@ -12251,14 +11673,6 @@ Twenty-seventh playable course and nineteenth unique bonus, reviewed in approxim
 All 120 main rewards pass separate normal-input approaches and reset. Native rock/camera and goblin regressions pass. Continuous native and browser bonus clears collect every box; both wrong orders, an actual cargo double-jump alternative, full retry, real entrance, supported return and parent banking pass. Browser checkpoint/fall recovery and staged finish pass; six full-resolution views are inspected with clean consoles. No continuous main-course or all-box clear is claimed.
 
 Required checks, build and release-size check pass: `fa387e11c8e1fa024fc1`, 959,314,619 bytes. [Evidence and limitations](crate-bible/campaign-refresh/dark/README.md). Authorized publication awaits GitHub authentication.
-
-### 2026-11-14 — Campaign crate bible review: Spaghetti Rails
-
-Twenty-eighth playable course, reviewed in approximately 15.6 minutes from 18:09:15 UTC. Retained 706 reusable racing-item boxes on the existing 183-rail, 904-platform network. Winning awards the campaign crystal and gem; there are no adventure checkpoints, enemies or bonus room.
-
-Every item passes native rail/deck alignment checks. An eight-rider race finishes for all competitors with zero deaths or race resets; the reference rider finishes in 109.57 simulated seconds. Six-tier item pickup/use/refill, all eighteen spring receivers, native geometry/recovery and win-only campaign progression pass. Browser opening, staged wrap recovery/finish/retry and three inspected full-render views pass with clean consoles. No continuous all-item clear is claimed.
-
-Source, movement, artwork and the published pack are unchanged, so the preceding Torchlight required checks, build and release remain valid (`fa387e11c8e1fa024fc1`, 959,314,619 bytes). [Evidence and scope](https://github.com/kiranmatthews/Prototype-Fork/blob/e8194a057d2d2957f12a301f417e94960f7e9330/docs/crate-bible/campaign-refresh/spaghetti-rails/README.md). Authorized publication awaits GitHub authentication.
 
 ### 2026-11-14 — Campaign crate bible review: Sky Bridge + Cloudtop Lockers
 
@@ -14621,7 +14035,6 @@ Wood-path meshes, before and after (instances; triangles):
 | Level | Instances | Triangles | Growth |
 |---|---|---|---|
 | Side Platform Lab | 271 to 422 | 81,750 to 115,190 | ×1.41 |
-| Backport Lab | 315 to 444 | 92,602 to 118,496 | ×1.28 |
 | Beachside Run | 1,231 to 2,204 | 359,796 to 573,668 | ×1.59 |
 | Bryce Canyon | 730 to 1,741 | 218,982 to 452,484 | ×2.07 |
 | Drowned Crown | 1,142 to 2,111 | 347,908 to 566,322 | ×1.63 |
@@ -14649,7 +14062,7 @@ They are instanced and culled by 24 m section as before. Frame time was not meas
   tap off the first swing rope plays the jump and no release clip; Jump held 0.6 s plays the backflip and
   then the jump; the chain is caught from 0.4 m before the ledge's end, 1.0 m down it, climbed down to
   2.68 m and up to 1.0, and left, with the three fruit taken. No console errors and no failed requests. The
-  workers' own films: seven leaps and the chain in lite; the lab's, Backport Lab's and Beachside Run's
+  workers' own films: seven leaps and the chain in lite; the lab's and Beachside Run's
   trestles at native resolution, and Bryce Canyon's in lite.
 - The full suite was not run (not asked for).
 
@@ -17796,7 +17209,7 @@ Prompt to playable was approximately 12 minutes. At native resolution, Chrome sw
 - **The commit-by-commit audit.** The 73 commits of BoneMan's work on the Shopify page and of its port (3–11 December) were read diff by diff into four ledgers (scratch, not in the repository), each item traced to where the main game runs it. What it found missing is carried over above: the wind in his clothes, the coast, the wall glance on every level, the look while rolling and by mouse, the trick-direction latch, the slow-catch slide-back, the touch re-measure, the box clamber anywhere, the walk-heading camera arm, the ropes and moving props, and the scenery. Four of the page's rules still run only on the beach, because they are measured against its imported triangles and copings: spine crossings, rails used as bars, and the hang from a narrow shelf and the reach for a diagonal wall (tuned for the beach's triangles; on BoneMan's own geometry they could make the tops of ramps grabbable).
 - **Key changes.** `src/tuning.ts`: three board rows and the camera's seventeen, the camera's three old rows retired; no existing value changed.
   - `src/character/clothWind.ts` (new) and `src/player.ts`: the wind in his clothes, stepped with him.
-  - `src/boardRideRules.ts`, `src/player.ts`, `src/shopifySkate/wallRollBack.ts`, `src/shopifySkate/grindSlideBack.ts`, `src/shopifySkate/boxClamber.ts`, `src/shopifySkate/boardPlant.ts`, `src/level.ts` (`clamberSurfaces`), `src/parkSurfaceIndex.ts`: the board rules above, run alike on every level. `src/levels/kona.ts`, `src/levels/mall-measured.ts`: no gate.
+  - `src/boardRideRules.ts`, `src/player.ts`, `src/shopifySkate/wallRollBack.ts`, `src/shopifySkate/grindSlideBack.ts`, `src/shopifySkate/boxClamber.ts`, `src/shopifySkate/boardPlant.ts`, `src/level.ts` (`clamberSurfaces`), `src/parkSurfaceIndex.ts`: the board rules above, run alike on every level. `src/levels/kona.ts` has no gate.
   - `src/inputBindings.ts`, `src/input.ts`, `src/touch.ts`, `src/controllerDiagram.ts`, `src/race/hud.ts`: L1 peek and L2 brake, the trick-direction latch, the touch re-measure. `src/replay.ts`: an optional `dirs` channel for a press whose direction differs from its frame's stick.
   - `src/grindSparks.ts` and `src/main.ts`: rail sparks only; the older grind trail and catch burst retired.
   - `src/parkChaseCamera.ts`, `src/skateChaseCamera.ts`, `src/main.ts`, `src/tuning.ts`: one park camera and its rows.
@@ -18075,3 +17488,13 @@ Ember Court was playable from MENU about 15 minutes after the report. The Fire S
 The [browser regression](../tools/test-ember-court-browser.mjs) reproduced the exception on the old build. At native 1280 × 720, Chromium opened the debug picker from the title screen, loaded the basin animation and moved Bone Man forward on supported ground without console errors.
 
 Switching from Sky Bridge also loaded all 15 fires. The basin stopped the player, a fall returned him to the entrance and the temple gate accepted the finish. The production build, release size and flame heat checks passed.
+
+## 2026-12-13 — Retire eight courses and open debug controls during loading
+
+The reduced picker was playable locally about five minutes after the brief. Its first loading-screen selections worked about eight minutes after the brief.
+
+Removed the eight requested entries and their dedicated files, including the standalone rail platformer left after the race retirement. Preserved shared scenery and mechanics. Warehouse, Mayfield Mall and After Hours generate the same level data as before. Unassigned bonus entrances now use Willowmill Cache and count its 27 crates. It appears once under Sunset Safari. Old stock overrides stay out of MENU and independently saved copies remain editable.
+
+Press M during startup or a transition, then use MENU to choose a level. The last valid choice runs after loading finishes. Chromium at native 1280 × 720 verified the input lock, TEXT, CRT, render controls and two successive level choices through to gameplay with no console errors.
+
+The registry, old saves, campaign slots, 29 bonus flows, shared geometry, tool directory, all 17 level checks, build and release size checks passed. A separate native browser run opened Ember Court from MENU with a live fire and responsive controls. The separate Mayfield transition check still reports a bail on the Kona timber ramp in the positive direction. Its movement trace matched the original checkout byte for byte.

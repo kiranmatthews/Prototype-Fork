@@ -7,7 +7,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 // Compile the vetted balance statements directly from the pinned research
 // checkout. Keep third-party C++ in /tmp, not copied into the game repository.
-const sourcePath=process.env.THPS_PHYSICS_CPP||'/private/tmp/mall-recreation/research/decomp/game_src_physics.cpp';
+const sourcePath=process.env.THPS_PHYSICS_CPP||'/tmp/skate-reference/research/decomp/game_src_physics.cpp';
 const source=await readFile(sourcePath,'utf8');
 const sourceSHA256=createHash('sha256').update(source).digest('hex');
 const catchStart=source.indexOf('\tif (mRailStart != m6E4)');

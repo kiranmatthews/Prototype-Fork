@@ -343,8 +343,7 @@ Five component types are in neither lab: `pipe` and `outline` are old save forma
 parts; `worldmap` is the campaign's map table; `comboorb` starts a run that has to reach the gate in one
 combo, which a bench of thirty stops cannot honour; and `rock`, the faceted boulder, was taken out of the
 game wherever it wore the brick masonry texture (with the carved block statue, `idol`, and the low wall
-that wandered across this line). It is kept only as the sandstone and sand outcrops of Cave Collapse and
-the waterpark. West, north and
+that wandered across this line). It forms the sand outcrops in the waterpark. West, north and
 south travel zones are camera directions, not objects, and every side-scrolling stretch in this game reads
 left to right.
 

@@ -3396,19 +3396,6 @@
       "sourceSha256": "2c8476f31bf6607c6175c15b85a68bf2958a841623a3f29a8fd11699bbdd7589"
     },
     {
-      "width": 512,
-      "height": 512,
-      "lossless": false,
-      "quality": 90,
-      "psnr": 41.28497147584479,
-      "p99": 6,
-      "max": 18,
-      "meanAbs": 1.647082010904948,
-      "sha256": "a6c75d6de36a9d7de43df3a5824e4b8faae02d25a94928970b92ec464706b693",
-      "bytes": 45182,
-      "sourceSha256": "abc4436806bf693f94b86a8379bf3285e344ef4c987181951edb6821ede69e13"
-    },
-    {
       "width": 1024,
       "height": 1024,
       "lossless": false,
@@ -9206,17 +9193,6 @@
           "index": 0,
           "sourceSha256": "3e0ca0ce9af1b14bf266f24ea6eb141c64ee0f13f3d3475fce71799b58a85221",
           "sha256": "fa0f61cf94cd2f2f0990f9e876f19b37240c6488a1ccd163e7e67942c4025644"
-        }
-      ]
-    },
-    {
-      "file": "meshy/ancient-stone-courtyard.glb",
-      "sourceSha256": "820899ca1d314fb56cccc7eeb49caa15d9e9f05fe3e16e5a42ae97ea53b01ebb",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "abc4436806bf693f94b86a8379bf3285e344ef4c987181951edb6821ede69e13",
-          "sha256": "a6c75d6de36a9d7de43df3a5824e4b8faae02d25a94928970b92ec464706b693"
         }
       ]
     },

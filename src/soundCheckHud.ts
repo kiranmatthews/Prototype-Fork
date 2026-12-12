@@ -114,7 +114,7 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
     ['ghost-train','Ghost enemies'], ['jungle-cup','Competition skating'],
     ['crab-chief','Boss phases'], ['rolling-bones','Boulder chase'],
     ['jungle-minefield','Minefields'],
-    ['coastal-street-run','Kite towing and scrapes'], ['cave-collapse','Cave collapse'],
+    ['coastal-street-run','Kite towing and scrapes'],
     ['side-platform-lab','Moving rails and creature hazards'], ['shopify-beach','Park skating and transfers'], ['warproom','World map'],
   ]) destinations.add(new Option(label, id));
   destinations.onchange = () => {

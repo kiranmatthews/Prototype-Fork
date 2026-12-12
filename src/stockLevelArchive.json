@@ -1,18 +1,6 @@
 {
   "v": 1,
   "levels": {
-    "backport-lab": {
-      "Backport Mechanics Lab": [
-        "2054:15c3424a:45ea3072",
-        "2078:fc73a3b1:e50b58fd",
-        "2095:545ff78b:fe2a9881",
-        "2119:7434d90:370e467e",
-        "2161:8e3df8b9:6e2465ad",
-        "2185:e9560c3a:67e6ae82",
-        "2202:a43f4d0e:b093eeba",
-        "2226:4936844d:391e3c75"
-      ]
-    },
     "beachside-run": {
       "Beachside Run": [
         "21917:d309717:5c85f079",
@@ -335,14 +323,6 @@
         "81371:ba39a1d7:6caa86dd"
       ]
     },
-    "bonus-easy": {
-      "Bonus: Easy Street": [
-        "2935:f6924cb:d0018f6b",
-        "2998:7573f6e3:a387c879",
-        "3001:187fc0ba:a4eac992",
-        "3064:8ebfb272:ede700b0"
-      ]
-    },
     "bonus-island-hopper": {
       "Bonus: Lagoon Relay": [
         "43212:a5a727d8:705a17aa",
@@ -515,24 +495,6 @@
         "22297:a52d6c1e:bcdf5a6e",
         "22301:2747767b:9097791",
         "22304:2cb2a4e9:cc79f24b"
-      ]
-    },
-    "bonus-level": {
-      "Bonus Level": [
-        "4632:fb92dfaa:e7fc75fa",
-        "4638:54d44f9e:42a49b8e",
-        "4663:2c3989d0:fb055a3a",
-        "4750:573bacc9:45dd37e5",
-        "4779:1b58106c:7fc8954",
-        "4781:b6bc337f:df4cecd",
-        "4785:71fc5468:2ea67520",
-        "4797:a8d6e5af:8cdb5ce1",
-        "4810:1e2c028e:480c0a64",
-        "4897:4e493f6f:6793c19b",
-        "4928:12e2de31:88cd9613",
-        "4943:dad3d3c8:600ea5c6",
-        "4979:6980066f:80b24ec5",
-        "5126:749f0169:72f4fe8b"
       ]
     },
     "bonus-mayfield-mall": {
@@ -851,14 +813,6 @@
         "522246:7d2c522f:ab78b209",
         "522268:3f520700:460cbf0c",
         "522292:bf4d0ba9:dee96b6f"
-      ]
-    },
-    "cave-collapse": {
-      "Crumblewake Cave": [
-        "16851:e9250abb:96641e43",
-        "16875:e4735d8c:1e0855bc",
-        "16895:222c8d41:95f85b7d",
-        "16919:2bd4b6ee:b9e3be1a"
       ]
     },
     "clockwork-gauntlet": {
@@ -1462,12 +1416,6 @@
         "5380329:48fd290d:6c69b2e1"
       ]
     },
-    "mall": {
-      "Mall · New York": [
-        "6973498:e69cf49b:546eb72f",
-        "6973522:aa68494:aea8d7c8"
-      ]
-    },
     "mayfield-mall": {
       "Mayfield Mall": [
         "1539136:489c8b0f:2636b731",
@@ -1480,18 +1428,6 @@
         "4951717:51884f98:1b3ea0dc",
         "5318118:752c942a:225d8d2",
         "5318170:9b9b7fa4:7a141e76"
-      ]
-    },
-    "meshylook-thorns": {
-      "MeshyLook Thorn Courtyards": [
-        "6586:71bc83cb:825f6f69",
-        "6610:1e0ff5bc:f0547b26",
-        "6629:75eed9ec:3408234a",
-        "6653:ff573bf3:326dfed5",
-        "7297:2cb09848:3b13e16",
-        "7321:c472d487:f9e37d1",
-        "7341:edfbc68d:58af1dc9",
-        "7365:1f9917d2:2ebddd1e"
       ]
     },
     "nightworks-after-hours": {
@@ -1620,20 +1556,6 @@
         "967295:24ff63f6:e68868fa",
         "971552:ca43505a:952be3bc",
         "971576:b0fb534d:732c20ab"
-      ]
-    },
-    "spaghetti-rails-platforming": {
-      "Spaghetti Rails — Platformin": [
-        "292102:a6a5d722:d3150e2a",
-        "292126:44764ea5:c4d22bb5",
-        "292135:a71c5f51:d5126517",
-        "292159:69f400ee:fadc9c68"
-      ],
-      "Spaghetti Rails — Platforming": [
-        "292102:a6a5d722:d3150e2a",
-        "292126:44764ea5:c4d22bb5",
-        "292135:a71c5f51:d5126517",
-        "292159:69f400ee:fadc9c68"
       ]
     },
     "splat-valley": {
@@ -1804,12 +1726,6 @@
         "829262:541dc976:3d18e864",
         "940034:2e5c55e6:626ef36",
         "940058:dfd8a4d3:dc3db315"
-      ]
-    },
-    "warehouse-reference": {
-      "Warehouse · Reference": [
-        "500187:a742deda:dcd386a2",
-        "500195:3929f3af:510ae177"
       ]
     },
     "waterfall-climb": {

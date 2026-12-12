@@ -26,7 +26,7 @@ try {
 } finally {
   await rm(sparseRoot, {recursive: true, force: true});
 }
-const expected = [...new Set(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
+const expected = [...new Set(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.html'], { cwd: root, encoding: 'utf8' })
   .trim().split('\n').filter(file => file.endsWith('.html') && file !== 'labs/index.html' && !file.startsWith('vendor/')))];
 assert.deepEqual(pages.map(page => page.source).sort(), expected.sort(), 'Every project-owned HTML entry must be discoverable');
 const { toolEntries } = await load('src/toolDirectoryEntries.ts');

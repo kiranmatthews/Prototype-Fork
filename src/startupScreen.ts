@@ -5,8 +5,22 @@ const reload = document.getElementById("game-startup-reload");
 let phase: "loading" | "presented" | "ready" | "failed" = "loading";
 export let startupFailed = false;
 
+// Remember M while bootstrap downloads the game, before its drawers exist.
+let debugTogglePending = false;
+function rememberDebugToggle(event: KeyboardEvent): void {
+  if (event.code === "KeyM" && !event.repeat && !startupFailed) debugTogglePending = !debugTogglePending;
+}
+window.addEventListener("keydown", rememberDebugToggle, true);
+
+export function takeStartupDebugToggle(): boolean {
+  window.removeEventListener("keydown", rememberDebugToggle, true);
+  return debugTogglePending;
+}
+
 // Native link keys must not reach partially initialized game/menu handlers.
-screen?.addEventListener("keydown", event => event.stopPropagation());
+screen?.addEventListener("keydown", event => {
+  if (startupFailed || event.code !== "KeyM") event.stopPropagation();
+});
 
 // A real navigation remains available even if this module never downloads.
 // With JavaScript, reload also preserves fragment/query and avoids partial retries.

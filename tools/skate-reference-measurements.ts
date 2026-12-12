@@ -62,7 +62,7 @@ export interface SkateReferencePhysics {
 
 /** Our 60 Hz integration of measured 30 Hz/Q12 parameters. This covers
  * ordinary auto-kick, gravity and pop, not source animation/special/terrain
- * state machines. Provenance and remaining differences: docs/MALL_RECREATION.md. */
+ * state machines. */
 export function createSkateReference(data: SkateReferenceData): SkateReferencePhysics {
   const unit = data.metresPerUnit, hz = 30, q = 4096;
   const speed = (offset: number) => Math.trunc((data.stats.speed + offset) * q * 45 / 28) / q * hz * unit;

@@ -25,21 +25,23 @@ try {
   const { Level, findLevel } = await server.ssrLoadModule('/src/level.ts');
   const { CAMPAIGN_LEVELS, campaignLevelById, levelAllowsBonus, isCampaignLevel, mergeCompletedBonusInventory } =
     await server.ssrLoadModule('/src/campaign.ts');
-  const { BONUS_LEVEL_ENTRIES, resolveBonusLevel, bonusCrateCount } =
+  const { BONUS_LEVEL_ENTRIES, authoredBonusLevel, resolveBonusLevel, bonusCrateCount } =
     await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
   const { JungleCupEvent } = await server.ssrLoadModule('/src/competition/event.ts');
   const { isCompetitionLevel, competitionCourse } = await server.ssrLoadModule('/src/competition/courses.ts');
-  const { EASY_BONUS_LEVEL } = await server.ssrLoadModule('/src/levels/bonus-easy.ts');
-  assert.equal(resolveBonusLevel('unknown-editor-parent'), EASY_BONUS_LEVEL);
+  const defaultRoom = findLevel('bonus-custard-creek').data;
+  assert.equal(resolveBonusLevel('unknown-editor-parent'), defaultRoom);
+  assert.equal(bonusCrateCount('unknown-editor-parent'), 27);
   for (const entry of BONUS_LEVEL_ENTRIES)
     assert.equal(findLevel(entry.id)?.data, entry.data, `room ${entry.id} has no direct editor entry`);
   for (const parent of CAMPAIGN_LEVELS.filter(entry => levelAllowsBonus(entry.levelId))) {
-    // These existing courses retain Easy Street; the six-island map adds no new bonus geometry.
+    // Unassigned entrances share the terrace route without adding duplicate menu entries.
     if (['ghost-train','hollowwake-descent','jungle-minefield'].includes(parent.levelId)) {
-      assert.equal(resolveBonusLevel(parent.levelId), EASY_BONUS_LEVEL);
+      assert.equal(authoredBonusLevel(parent.levelId), undefined);
+      assert.equal(resolveBonusLevel(parent.levelId), defaultRoom);
       continue;
     }
-    assert.notEqual(resolveBonusLevel(parent.levelId), EASY_BONUS_LEVEL, `${parent.name} still uses the shared fallback`);
+    assert.ok(authoredBonusLevel(parent.levelId), `${parent.name} still uses the shared fallback`);
     if (parent.fallbackLevelId) assert.equal(resolveBonusLevel(parent.fallbackLevelId), resolveBonusLevel(parent.levelId));
   }
 
@@ -89,6 +91,7 @@ try {
       restoreIdleFruit(value) { assert.equal(value, parentFruit); },
     };
     const context = {
+      parkChaseCamera:{ reset: noop },
       THREE, Level, scene, player, level: parentLevel, current: parentEntry, loadedLevelId: parentId,
       bonusSession: null, bonusDeparture: null, clearBonusDeparture:noop, clearBonusArrival:noop, beginBonusArrival:noop,
       startBonusDeparture(kind,receipt){events.push(['transfer',kind,receipt]);return Promise.resolve();}, competition: parentCompetition, competitionUI: { render: noop }, currentRunBonusBoxes: 0, endlessDeathsOn: false,

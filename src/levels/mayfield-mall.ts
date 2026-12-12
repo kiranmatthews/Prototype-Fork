@@ -2,10 +2,10 @@ import { BoxGeometry, BufferGeometry, Float32BufferAttribute, ShapeGeometry } fr
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json';
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
-import { MALL_LEVEL, mallPoint, mallSupport } from './mall';
+import { MAYFIELD_ARCHITECTURE, mallPoint, mallSupport } from './mayfield-architecture';
 import { SCHOOL_MIAMI_LEVEL, SCHOOL_TABLES, SCHOOL_LONG_CANOPY, SCHOOL_STAIRS } from './school-miami';
 import { KONA_LEVEL, KONA_SNAKE, konaSupport } from './kona';
-import { WAREHOUSE_REFERENCE_LEVEL } from './codex-lab';
+import { MAYFIELD_WAREHOUSE } from './mayfield-warehouse';
 import { sourceAssembly, sourceDoorway, transformPoint, type SourceTransform } from './mayfield-source';
 import {mallWalkway, mallGuard, mallGuardPath, mallLanding} from './mayfield-access';
 
@@ -61,7 +61,7 @@ export const MAYFIELD_GAPS:{a:number;b:number;y:number;w:number}[]=[];
 export const MAYFIELD_SOURCE_PROVENANCE:{source:string;assembly:string;components:number;triangles:number;solid:number;transform:SourceTransform;cut?:[number,number]}[]=[];
 export const MAYFIELD_JOINS:{name:string;points:P[];width:number}[]=[];
 export const MAYFIELD_EXPLORATION_LINES:{name:string;points:P[]}[]=[];
-function reuse(source:string,level:CustomLevelData,pick:(c:CustomComponent)=>boolean,t:SourceTransform,label:string,cut?:[number,number]) {
+function reuse(source:string,level:Pick<CustomLevelData,'components'>,pick:(c:CustomComponent)=>boolean,t:SourceTransform,label:string,cut?:[number,number]) {
   const parts=sourceAssembly(level,pick,t,label,group,cut);
   for(const c of parts)if(c.t==='mesh'&&c.solid!==false&&!c.vert)c.solidSides=true;
   C.push(...parts);
@@ -116,7 +116,7 @@ const sourceMain=[[-13100,760],[-10800,780],[-10000,1000],[-7700,1000],[-6850,90
 
 const upper:SourceTransform={pivot:[15,118.786,-80],target:[0,100,0],scale:[.96,1,.92]};
 section(799,'00 · Mall parking garage, quarter pipes and stacked descent');
-const parkingParts=reuse('mall',MALL_LEVEL,c=>c.breakable!=='sign'&&c.breakable!=='glass',upper,'Mall parking garage',[-65,60]);
+const parkingParts=reuse('mayfield-architecture',MAYFIELD_ARCHITECTURE,c=>c.breakable!=='sign'&&c.breakable!=='glass',upper,'Mall parking garage',[-65,60]);
 for(const c of parkingParts)if(c.t==='mesh'&&c.solid!==false){
  if(c.vert&&c.vertices&&c.indices){
   const geometry=new BufferGeometry();geometry.setAttribute('position',new Float32BufferAttribute(c.vertices,3));geometry.setIndex(c.indices);geometry.computeVertexNormals();
@@ -147,13 +147,13 @@ route(MAYFIELD_PARKING_ROUTE);
 cp(MAYFIELD_PARKING_ROUTE[17],'Parking garage exit');
 
 section(800,'01 · Original Mall upper galleria, fountain and escalators');
-const upperParts=reuse('mall',MALL_LEVEL,c=>c.breakable!=='sign',upper,'Mall upper galleria',[60,465]);
+const upperParts=reuse('mayfield-architecture',MAYFIELD_ARCHITECTURE,c=>c.breakable!=='sign',upper,'Mall upper galleria',[60,465]);
 const upperPath=mallRoute(upper,[[15,80],[15,100],[15,180],[28,232],[28,300],[16,350],[15.2,361],[5.75,374.56],[.8,408],[.8,465]],120);
 route(upperPath);sign('MAYFIELD MALL',18,113,28);cp(upperPath[2],'Galleria escalators');cp(upperPath[6],'Fountain gallery');
 // Full-size source directories now stand on the ground-floor route rather than
 // their original upper balconies. Their bodies have fitted ordinary contact.
 for(const [x,station,yaw]of [[28,72,-12],[-28,190,18]]){
- reuse('mall',MALL_LEVEL,c=>c.breakable==='sign'&&c.breakGroup===33,{pivot:[-15.99,136.87,-133.22],target:[x,100,-station],scale:[1,1,1],yaw},'Mall / relocated directory');
+ reuse('mayfield-architecture',MAYFIELD_ARCHITECTURE,c=>c.breakable==='sign'&&c.breakGroup===33,{pivot:[-15.99,136.87,-133.22],target:[x,100,-station],scale:[1,1,1],yaw},'Mall / relocated directory');
  add({t:'wall',nm:'Directory fitted body',p:[x,100,-station],s:[10.4,7.12,.35],yaw,invisible:true});
 }
 // Add ordinary access to the source sculpture mezzanine and upper balcony.
@@ -241,7 +241,7 @@ MAYFIELD_EXPLORATION_LINES.push(
 
 section(802,'03 · Original Mall crossrail arcade / reordered architectural bay');
 const arcade:SourceTransform={pivot:[237,38.583,-790],target:[0,arcadeY,-548],scale:[1.08,1,.95]};
-const arcadeParts=reuse('mall',MALL_LEVEL,c=>c.breakable!=='sign',arcade,'Mall crossrail arcade',[790,988]);
+const arcadeParts=reuse('mayfield-architecture',MAYFIELD_ARCHITECTURE,c=>c.breakable!=='sign',arcade,'Mall crossrail arcade',[790,988]);
 const arcadePath=mallRoute(arcade,[[221,790],[221,815],[221,850],[221,875],[237,910],[237,950],[237,988]],60);
 const arcadeEntry=mallApron('Arcade / fitted entry landing',arcade,790,1,193,280,40.1,221,mallSupport(221,-790,40.1),180);
 // A broad turning court closes the full diagonal junction at the downhill toe.
@@ -276,7 +276,7 @@ sign('AFTER HOURS BONUS',-MAYFIELD_BONUS_ENTRY[2],MAYFIELD_BONUS_ENTRY[1]+5.4,12
 section(803,'04 · Warehouse source roll-ins, halfpipe, banks and industrial shell');
 const warehouseFloor=arcadeY-10.8675;
 const roll:SourceTransform={pivot:[-5.355,9.45,24.36],target:[0,arcadeY,-765],scale:[2.05,1.15,1.15]};
-reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.nm?.startsWith('Left smooth roll-in')===true,roll,'Warehouse / original eased roll-in');
+reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.nm?.startsWith('Left smooth roll-in')===true,roll,'Warehouse / original eased roll-in');
 const rollEnd=transformPoint([-5.355,0,-4.41],roll);
 const rollPath=[transformPoint([-5.355,9.45,24.36],roll),transformPoint([-5.355,4.725,9.975],roll),rollEnd];
 const arcadeExit=mallApron('Arcade / fitted loading landing',arcade,988,-1,193,280,40.1,237,mallSupport(237,-988,40.1),24);
@@ -284,14 +284,14 @@ join(arcadeExit,rollPath[0],20,'Arcade to loading roll-in');route([arcadeExit,..
 floor(760,924,warehouseFloor,96,'#aaa99d');
 for(const side of[-1,1])mallGuardPath(add,'Loading roll-in edge',Array.from({length:17},(_,i)=>{const t=i/16;return[side*10.978,arcadeY-10.8675*t*t*(3-2*t),-765-33.0855*t] as P;}));
 const half:SourceTransform={pivot:[0,0,-28.35],target:[0,warehouseFloor,-830],scale:[1.05,1.05,1.05],yaw:90};
-reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.grp===501,half,'Warehouse / original halfpipe and suspended room');
+reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.grp===501,half,'Warehouse / original halfpipe and suspended room');
 const halfPath=[[0,0,-28.35],[20,0,-28.35],[41.37,0,-28.35]].map(p=>transformPoint(p as P,half));
 route([[0,warehouseFloor,-812],...halfPath,[0,warehouseFloor,-908]]);cp([0,warehouseFloor,-814],'Warehouse roll-in');
 // Actual kicker pair, Big Rail and taxi swap sides and separate into new lines.
-reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.grp===503,{pivot:[-12.6,0,-16.17],target:[29,warehouseFloor,-802],scale:[1,1,1],yaw:18},'Warehouse / rearranged kicker and Big Rail');
-reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.nm?.startsWith('Taxi')===true,{pivot:[14.8,0,-56.1],target:[-32,warehouseFloor,-883],scale:[1.2,1.2,1.2],yaw:48},'Warehouse / relocated taxi');
+reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.grp===503,{pivot:[-12.6,0,-16.17],target:[29,warehouseFloor,-802],scale:[1,1,1],yaw:18},'Warehouse / rearranged kicker and Big Rail');
+reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.nm?.startsWith('Taxi')===true,{pivot:[14.8,0,-56.1],target:[-32,warehouseFloor,-883],scale:[1.2,1.2,1.2],yaw:48},'Warehouse / relocated taxi');
 const shell:SourceTransform={pivot:[0,0,-15],target:[0,warehouseFloor,-838],scale:[1.15,1.15,1.15]};
-const warehouseShell=reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.grp===506||(c.grp===504&&c.nm?.includes('Weathered warehouse wall bay')===true),shell,'Warehouse / roof and original wall bays');
+const warehouseShell=reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.grp===506||(c.grp===504&&c.nm?.includes('Weathered warehouse wall bay')===true),shell,'Warehouse / roof and original wall bays');
 // Fit the retained wall bays to the loading floor. Open generous headers at
 // the entry, exit and side alcoves; opaque panels no longer hang across routes.
 for(const c of warehouseShell)if(c.nm?.includes('Weathered warehouse wall bay')&&c.vertices){
@@ -307,7 +307,7 @@ for(const c of warehouseShell)if(c.nm?.includes('Weathered warehouse wall bay')&
 
 for(const x of[-49,49])wall('Warehouse side contact',x,760,925,warehouseFloor,30,'#a8a295');
 // Move complete warehouse source box stacks into two loading islands.
-for(const x of[-30,30])reuse('warehouse-reference',WAREHOUSE_REFERENCE_LEVEL,c=>c.t==='crate'&&c.nm==='Source Box 1',{pivot:[-25,0,-70],target:[x,warehouseFloor,-902],scale:[1,1,1]},'Warehouse / box stack');
+for(const x of[-30,30])reuse('mayfield-warehouse',MAYFIELD_WAREHOUSE,c=>c.t==='crate'&&c.nm==='Source Box 1',{pivot:[-25,0,-70],target:[x,warehouseFloor,-902],scale:[1,1,1]},'Warehouse / box stack');
 const roomFloor=warehouseFloor+10.00125,roomRoof=warehouseFloor+17.388;
 const roomAccess:P[]=[[28,warehouseFloor,-825],[28,roomFloor,-851],[28,roomFloor,-867.5],[-28,roomFloor,-867.5],[-28,warehouseFloor,-911]];
 mallWalkway(add,'Loading / suspended office access',roomAccess,6);
@@ -370,8 +370,8 @@ mallWalkway(add,'Kona / garden return bank',[[-101,warehouseFloor-.6,-1038],[-10
 MAYFIELD_EXPLORATION_LINES.push({name:'Kona lower garden recovery',points:[[-101,warehouseFloor-.6,-1090],[-101,warehouseFloor-.6,-1038],[-101,warehouseFloor,-1033],[-101,warehouseFloor,-1028],[-101,warehouseFloor,-1005],[-42,warehouseFloor,-1005],[0,warehouseFloor,-1005],[0,warehouseFloor,-1004]]});
 section(805,'06 · Original Mall angled atrium, hanging bridge and great descent');
 const atrium:SourceTransform={pivot:[7.55,92.443,-485],target:[-2.4,snakePath[snakePath.length-1][1],-1260],scale:[.95,.95,.95],yaw:15};
-const atriumWithDoor=sourceDoorway(MALL_LEVEL,[-105,120.8,-492],[-95,128.8,-490]);
-const atriumParts=reuse('mall',atriumWithDoor,c=>c.breakable!=='sign',atrium,'Mall / angled atrium and suspended crossing',[485,790]);
+const atriumWithDoor=sourceDoorway(MAYFIELD_ARCHITECTURE,[-105,120.8,-492],[-95,128.8,-490]);
+const atriumParts=reuse('mayfield-architecture',atriumWithDoor,c=>c.breakable!=='sign',atrium,'Mall / angled atrium and suspended crossing',[485,790]);
 const atriumSource=[...sourceMain.map(([x,z])=>mallPoint(x,0,z)).filter(p=>-p[2]>=485&&-p[2]<700),[245,0,-700] as P,[242,0,-735] as P];
 const atriumPath=[transformPoint([7.55,mallSupport(7.55,-485,94),-485],atrium),...atriumSource.map(p=>transformPoint([p[0],mallSupport(p[0],p[2],94),p[2]],atrium)),transformPoint([221,mallSupport(221,-790,60),-790],atrium)];
 const atriumEntry=mallApron('Atrium / fitted entry landing',atrium,485,1,-54,32,94,7.55,mallSupport(7.55,-485,94),38);

@@ -3,7 +3,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {nativeLinePair,nativeSquareRoot,nativeRailCandidate} from './thps-rail-query.mjs';
-const base=process.env.THPS_SOURCE_CACHE||'/private/tmp/mall-recreation/research';
+const base=process.env.THPS_SOURCE_CACHE||'/tmp/skate-reference/research';
 const source=await readFile(`${base}/decomp/game_src_m3dutils.cpp`,'utf8');
 const maths=await readFile(`${base}/actor/m3dmaths.c`,'utf8');
 const data=await readFile(`${base}/decomp/game_data_m3dasm.cpp`,'utf8');
@@ -14,7 +14,7 @@ for(let i=0;i<3072;i++)assert.equal(table[i],Math.floor(Math.sqrt((i+1024+.5)*10
 const sqrt=maths.slice(maths.indexOf('int M3dMaths_SquareRoot0__Fi(int n)'),maths.indexOf('/* M3dMaths_MulDiv64__Fiii'));
 const geometry=source.slice(source.indexOf('static int Dot0('),source.indexOf('/* M3dUtils_NormaliseVector'));
 assert.ok(sqrt.length>100&&geometry.length>3000);
-const dir='/private/tmp/mall-recreation/catch-oracle25';await mkdir(dir,{recursive:true});
+const dir='/tmp/skate-reference/catch-oracle25';await mkdir(dir,{recursive:true});
 const cpp=`#include <iostream>\n#include <cstdint>\n#include "${base}/decomp/platform_pc_include_pc_geom.h"
 struct CVector{int vx,vy,vz;CVector operator-(const CVector&b)const{return{vx-b.vx,vy-b.vy,vz-b.vz};}CVector operator>>(int n)const{return{vx>>n,vy>>n,vz>>n};}void operator>>=(int n){vx>>=n;vy>>=n;vz>>=n;}void operator<<=(int n){vx<<=n;vy<<=n;vz<<=n;}};
 struct SVECTOR{int16_t vx,vy,vz,pad;};
@@ -52,4 +52,5 @@ assert.equal(nativeRailCandidate([rail],q([-150,0,650]),q([150,0,650]),[0,0,1]),
 assert.ok(nativeRailCandidate([rail],q([-150,0,650]),q([150,0,650]),[0,0,-1]));
 assert.equal(nativeRailCandidate([rail],q([-150,10,0]),q([150,10,0]),[1,0,0],{grounded:true}),null);
 const report={sourceRevision:'d9319c8d5b42c431de02bec0f02f0cf955f2fbae',sourceSHA256:createHash('sha256').update(source).digest('hex'),cppOracle:'Unmodified source Dot0/Lerp/LineLineClosestPoints, original pc_geom.h and SquareRoot0 implementation/table; only CVector storage/operators and IO are harness stubs.',linePairCases:cases.length,squareRootTableEntries:3072,fixtureResults:cases.slice(0,6).map(c=>nativeLinePair(...c)),strict100UnitLimit:true,outwardEndpointRejected:true,groundCannotReachUpward:true,productionModule:'src/referenceRailCapture.ts',integration:'Opt-in source coordinate frame; line-pair oracle does not prove full state-machine equivalence.'};
-await writeFile('/private/tmp/mall-recreation/measured/catch-math.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+await mkdir('/tmp/skate-reference/measured',{recursive:true});
+await writeFile('/tmp/skate-reference/measured/catch-math.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

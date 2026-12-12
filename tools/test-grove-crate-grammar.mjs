@@ -11,7 +11,7 @@ await withBlockworksRuntime(async r=>{
   assert.deepEqual(source.components.filter(c=>c.t==='crate'&&['tnt','nitro'].includes(c.kind)),before.components.filter(c=>c.t==='crate'&&['tnt','nitro'].includes(c.kind)));
   report.nonCratesExact=report.settingsExact=report.explosivesExact=true;
  }
- assert.equal(l.crates.length,62);assert.equal(l.totalCrates,90);assert.equal(l.bonusCrateTotal,24);assert.equal(l.checkpoints.length,5);assert.equal(l.enemies.length,0);
+ assert.equal(l.crates.length,62);assert.equal(l.totalCrates,93);assert.equal(l.bonusCrateTotal,27);assert.equal(l.checkpoints.length,5);assert.equal(l.enemies.length,0);
  const groups=new Map();
  for(const b of l.crates){const nm=source.components[b.mesh.userData.editorIdx]?.nm;if(!nm?.includes(' · box '))continue;const key=nm.split(' · box ')[0];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(b);}
  assert.equal(groups.size,18);const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);

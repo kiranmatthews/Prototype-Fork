@@ -86,13 +86,10 @@ Full-render combined production build (`1ae0c10` plus the performance patch). Th
 | Island World Map (warproom) | Pass | 0 | Map movement and safe recovery |
 | The Descent (descent) | Pass | 4 | Respawn and finish gate |
 | Beachside Run (beachfront) | Pass | 4 | Respawn and finish gate |
-| Bonus Level (bonus-level) | Pass | 0 | Respawn and finish gate |
 | Coastal Street Run (coastal-street-run) | Pass | 6 | Respawn and finish gate |
 | Island Hopper (island-hopper) | Pass | 3 | Respawn and finish gate |
 | Jungle Gate Run (jungle-gate-run) | Pass | 3 | Respawn and finish gate |
-| MeshyLook Thorn Courtyards (meshylook-thorns) | Pass | 0 | Respawn and finish gate |
 | The Drowned Crown (drowned-crown) | Pass | 4 | Respawn and finish gate |
-| Bonus: Easy Street (bonus-easy) | Pass | 0 | Respawn and finish gate |
 | Bonus: Canopy Cache (bonus-treehouse-trail) | Pass | 0 | Respawn and finish gate |
 | Bonus: Fern Reliquary (bonus-jungle) | Pass | 0 | Respawn and finish gate |
 | Bonus: Quayside Cargo (bonus-test-course) | Pass | 0 | Respawn and finish gate |
@@ -124,7 +121,6 @@ Full-render combined production build (`1ae0c10` plus the performance patch). Th
 | Deadwater Park (waterpark) | Pass | 2 | Respawn; finish admission superseded by the ungated-loop regression |
 | Deadwater Cup (waterpark-cup) | Pass | 0 | Run start and respawn |
 | The Chimeworks — Astra (astra-chimeworks) | Pass | 4 | Respawn and finish gate |
-| Backport Mechanics Lab (backport-lab) | Pass | 1 | Respawn and finish gate |
 
 ## Continuous follow-up
 

@@ -223,8 +223,7 @@ expect(
 );
 
 // M reveals developer chrome over game screens. Those body children cannot
-// remain inert/aria-hidden, and their elevated layer must stay below the fade
-// curtain so transitions retain ownership.
+// remain inert/aria-hidden. The tab pickers must also cross the loading curtain.
 for (const selector of [
   ".side-wrap",
   "[data-crt-guest-panel-host]",
@@ -252,6 +251,7 @@ const zOf = (selector) => {
 };
 const shellZ = zOf(".game-shell");
 const curtainZ = zOf(".game-transition-curtain");
+const motionZ = zOf(".game-loading-motion");
 const elevatedRule = rules.find(
   (rule) =>
     (rule.selector.includes("game-debug-visible") ||
@@ -264,9 +264,9 @@ const debugZ = elevatedRule
   ? Number.parseInt(declaration(elevatedRule.body, "z-index"), 10)
   : Number.NaN;
 expect(
-  shellZ !== null && curtainZ !== null &&
-    Number.isFinite(debugZ) && debugZ > shellZ && debugZ < curtainZ,
-  "visible debug chrome must be above the menu hit plane and below its transition curtain",
+  shellZ !== null && curtainZ !== null && motionZ !== null &&
+    Number.isFinite(debugZ) && debugZ > Math.max(shellZ, curtainZ, motionZ),
+  "debug drawers must be reachable above the menu, transition curtain and loading worker",
 );
 
 expect(

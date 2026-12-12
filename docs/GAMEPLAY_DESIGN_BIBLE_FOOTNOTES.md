@@ -1570,7 +1570,7 @@ The following comparisons and pipe measurements accompanied the original authori
 | Teaching jumps isolated, ≥ 4–6 u of flat floor between | ≥ 5–7 m of flat floor between teaching jumps; more on the board (one beat, XV.12) |
 | Coupled landings small (2–4 u), teaching landings wide | landing pads 2.5–4.5 m deep when coupled; ≥ 6 m deep when a lesson is new (coyote and edge catch forgive the take-off, nothing forgives a short landing on the board) |
 | Rest after 3–5 coupled jumps | same count; a rest is a fixed floor at least one beat long with nothing timed on it |
-| No-stop runs come from footing that disappears or a pursuer, never from width | `crumble`, `phasepad`, sinking `mover`, `boulderChase`, `caveCollapse` |
+| No-stop runs come from footing that disappears or a pursuer, never from width | `crumble`, `phasepad`, sinking `mover`, `boulderChase` |
 | Enemies as steps or springs (turtle, hippo, frog) | `turtle` shell, a stomped `grunt` carcass as a projectile, `grindosaurus` spine |
 
 | Band | On foot | On the board | Crash relationship it replaces | Use |

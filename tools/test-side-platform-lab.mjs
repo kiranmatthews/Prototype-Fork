@@ -38,8 +38,8 @@
 // Not in either lab, and why: `pipe` and `outline` are old save formats that load as other
 // parts; `worldmap` is the campaign's map table; `comboorb` starts a run that must reach the gate
 // in one combo, which a bench of twenty-eight stops cannot honour; `rock`, the faceted boulder, was
-// taken out of the game wherever it wore the brick masonry and is left only as the sandstone and
-// sand outcrops of Cave Collapse and the waterpark. Loops are a mesh field, not a
+// taken out of the game wherever it wore the brick masonry and remains in the waterpark
+// as sand outcrops. Loops are a mesh field, not a
 // type: a loop on one line is a side loop (`loopSide`), and this lab carries two (its Loops station).
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
@@ -100,7 +100,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const pipeParts = pipeLab.SIDE_PIPE_LAB_LEVEL.components;
   const NOT_PLACED = { pipe: 'an old save format: it loads as a vertramp', outline: 'an old save format: it loads as a wood crate',
     worldmap: 'the campaign map table', comboorb: 'starts a reach-the-gate-in-one-combo run, which a bench of stops cannot honour',
-    rock: 'the faceted boulder: taken out of the game wherever it wore the brick masonry, it is kept only as the sandstone and sand outcrops of Cave Collapse and the waterpark' };
+    rock: 'the faceted boulder: taken out of the game wherever it wore the brick masonry, it forms the sand outcrops in the waterpark' };
   const here = new Set(parts.map(c => c.t)), there = new Set(pipeParts.map(c => c.t));
   for (const type of CUSTOM_COMPONENT_TYPES) {
     if (type in NOT_PLACED) { assert.ok(!here.has(type) && !there.has(type), `${type} is in neither lab (${NOT_PLACED[type]})`); continue; }

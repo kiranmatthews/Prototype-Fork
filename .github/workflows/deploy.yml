@@ -30,15 +30,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Normal releases do not need 4.9 GB of authoring/review archives.
-          # Keep tool-catalogue HTML and the three imported level snapshots.
+          # Keep tool-catalogue HTML and the imported school geometry.
           sparse-checkout: |
             /*
             !/docs/
             !/art/
             /docs/**/*.html
             /art/**/*.html
-            /docs/mall/source-survey.json
-            /docs/mall/retail-rails.json
             /docs/school/source-geometry.json
           sparse-checkout-cone-mode: false
       - name: Restore authoring files for the explicitly requested full suite

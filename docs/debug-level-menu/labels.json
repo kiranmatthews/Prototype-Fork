@@ -26,30 +26,30 @@
     "parentId": "beachfront"
   },
   {
-    "id": "jungle",
-    "previousName": "Jungle Ruins",
-    "name": "Jungle Ruins",
-    "number": 3
-  },
-  {
-    "id": "bonus-jungle",
-    "previousName": "Bonus: Fern Reliquary",
-    "name": "Jungle Ruins Bonus",
-    "number": 3,
-    "parentId": "jungle"
-  },
-  {
     "id": "rumblewater-run",
     "previousName": "Ripcord River",
     "name": "Ripcord River",
-    "number": 4
+    "number": 3
   },
   {
     "id": "bonus-rumblewater-run",
     "previousName": "Bonus: Sluicekeeper’s Cache",
     "name": "Ripcord River Bonus",
-    "number": 4,
+    "number": 3,
     "parentId": "rumblewater-run"
+  },
+  {
+    "id": "jungle",
+    "previousName": "Jungle Ruins",
+    "name": "Jungle Ruins",
+    "number": 4
+  },
+  {
+    "id": "bonus-jungle",
+    "previousName": "Bonus: Fern Reliquary",
+    "name": "Jungle Ruins Bonus",
+    "number": 4,
+    "parentId": "jungle"
   },
   {
     "id": "coastal-street-run",
@@ -180,155 +180,191 @@
     "number": 16
   },
   {
-    "id": "slipstream-race",
-    "previousName": "The Slipstream",
-    "name": "Slipstream",
-    "number": 17
-  },
-  {
     "id": "waterpark-cup",
     "previousName": "Deadwater Cup",
     "name": "Deadwater Cup",
+    "number": 17
+  },
+  {
+    "id": "carlisle-coast",
+    "previousName": "Carlisle Coast",
+    "name": "Carlisle Coast",
     "number": 18
   },
   {
-    "id": "country-club",
-    "previousName": "Country Club Circuit",
-    "name": "Country Club Circuit",
-    "number": 19
+    "id": "bonus-carlisle-coast",
+    "previousName": "Bonus: Springtide Skippers",
+    "name": "Carlisle Coast Bonus",
+    "number": 18,
+    "parentId": "carlisle-coast"
   },
   {
     "id": "rooftop-relay",
     "previousName": "Rooftop Relay",
     "name": "Hogsworth Harbour",
-    "number": 20
+    "number": 19
   },
   {
     "id": "bonus-rooftop-relay",
     "previousName": "Bonus: The Storm Parlour",
     "name": "Hogsworth Harbour Bonus",
-    "number": 20,
+    "number": 19,
     "parentId": "rooftop-relay"
+  },
+  {
+    "id": "mayfield-mall",
+    "previousName": "Mayfield Mall",
+    "name": "Mayfield Mall",
+    "number": 20
+  },
+  {
+    "id": "bonus-mayfield-mall",
+    "previousName": "Bonus: After Hours",
+    "name": "Mayfield Mall Bonus",
+    "number": 20,
+    "parentId": "mayfield-mall"
+  },
+  {
+    "id": "cinder-sanctum",
+    "previousName": "Cinder Sanctum",
+    "name": "Cinder Sanctum",
+    "number": 21
+  },
+  {
+    "id": "bonus-cinder-sanctum",
+    "previousName": "Bonus: Cinder Vault",
+    "name": "Cinder Sanctum Bonus",
+    "number": 21,
+    "parentId": "cinder-sanctum"
+  },
+  {
+    "id": "powderkeg-peak",
+    "previousName": "Powderkeg Peak",
+    "name": "Powderkeg Peak",
+    "number": 22
+  },
+  {
+    "id": "bonus-powderkeg-peak",
+    "previousName": "Bonus: Cold Storage",
+    "name": "Powderkeg Peak Bonus",
+    "number": 22,
+    "parentId": "powderkeg-peak"
   },
   {
     "id": "warehouse",
     "previousName": "Warehouse / Five Lines",
     "name": "Factory Fuss",
-    "number": 21
+    "number": 23
+  },
+  {
+    "id": "bryce-canyon",
+    "previousName": "Dusty Road",
+    "name": "Dusty Road",
+    "number": 24
+  },
+  {
+    "id": "bonus-bryce-canyon",
+    "previousName": "Bonus: Cactus Cache",
+    "name": "Dusty Road Bonus",
+    "number": 24,
+    "parentId": "bryce-canyon"
   },
   {
     "id": "jungle-minefield",
     "previousName": "No-Man’s Grove",
     "name": "Nightmare Grove",
-    "number": 22
+    "number": 25
   },
   {
     "id": "nightworks-after-hours",
     "previousName": "Nightworks: After Hours",
     "name": "Guptus Eruptus",
-    "number": 23
+    "number": 26
   },
   {
     "id": "bonus-nightworks-after-hours",
     "previousName": "Bonus: Caldera Counterweights",
     "name": "Guptus Eruptus Bonus",
-    "number": 23,
+    "number": 26,
     "parentId": "nightworks-after-hours"
   },
   {
     "id": "dark",
     "previousName": "The Nightworks",
     "name": "Torchlight Trouble",
-    "number": 24
+    "number": 27
   },
   {
     "id": "bonus-nightworks",
     "previousName": "Bonus: Nightworks Fuse Store",
     "name": "Torchlight Trouble Bonus",
-    "number": 24,
+    "number": 27,
     "parentId": "dark"
-  },
-  {
-    "id": "spaghetti-rails",
-    "previousName": "Spaghetti Rails",
-    "name": "Spaghetti Rails",
-    "number": 25
   },
   {
     "id": "sky",
     "previousName": "Sky Bridge",
     "name": "Sky Bridge",
-    "number": 26
+    "number": 28
   },
   {
     "id": "bonus-sky-bridge",
     "previousName": "Bonus: Cloudtop Lockers",
     "name": "Sky Bridge Bonus",
-    "number": 26,
+    "number": 28,
     "parentId": "sky"
   },
   {
     "id": "jungle-terraces",
     "previousName": "Temple of Embers",
     "name": "Temple of Embers",
-    "number": 27
+    "number": 29
   },
   {
     "id": "bonus-jungle-terraces",
     "previousName": "Bonus: Ember Reliquary",
     "name": "Temple of Embers Bonus",
-    "number": 27,
+    "number": 29,
     "parentId": "jungle-terraces"
   },
   {
     "id": "jungle-gate-run",
     "previousName": "The Ancient Gates",
     "name": "The Ancient Gates",
-    "number": 28
+    "number": 30
   },
   {
     "id": "bonus-jungle-gate",
     "previousName": "Bonus: The Gatekeeper’s Hoard",
     "name": "The Ancient Gates Bonus",
-    "number": 28,
+    "number": 30,
     "parentId": "jungle-gate-run"
   },
   {
     "id": "rolling-bones",
     "previousName": "Rolling Bones",
     "name": "Rolling Bones",
-    "number": 29
+    "number": 31
   },
   {
     "id": "bonus-rolling-bones",
     "previousName": "Bonus: Moonbone Vault",
     "name": "Rolling Bones Bonus",
-    "number": 29,
+    "number": 31,
     "parentId": "rolling-bones"
   },
   {
     "id": "skystream",
     "previousName": "The Skystream",
     "name": "The Skystream",
-    "number": 30
+    "number": 32
   },
   {
     "id": "bonus-skystream",
     "previousName": "Bonus: Cumulus Cache",
     "name": "The Skystream Bonus",
-    "number": 30,
+    "number": 32,
     "parentId": "skystream"
-  },
-  {
-    "id": "coconut-cart-rally",
-    "previousName": "Coconut Cart Rally",
-    "name": "Coconut Cart Rally",
-    "number": 31
-  },
-  {
-    "id": "inside-your-room",
-    "previousName": "Inside Your Room",
-    "name": "Inside Your Room"
   },
   {
     "id": "flats",
@@ -336,34 +372,29 @@
     "name": "Flats & Pipes"
   },
   {
-    "id": "spaghetti-rails-platforming",
-    "previousName": "Spaghetti Rails — Platforming",
-    "name": "Spaghetti Rails — Platforming"
-  },
-  {
     "id": "warproom",
     "previousName": "Island World Map",
     "name": "Island World Map"
   },
   {
-    "id": "bonus-level",
-    "previousName": "Bonus Level",
-    "name": "Bonus Level"
+    "id": "side-pipe-lab",
+    "previousName": "Side Pipe Lab",
+    "name": "Side Pipe Lab"
   },
   {
-    "id": "meshylook-thorns",
-    "previousName": "MeshyLook Thorn Courtyards",
-    "name": "MeshyLook Thorn Courtyards"
+    "id": "side-pipe-lab-forward",
+    "previousName": "Side Pipe Lab (Forward)",
+    "name": "Side Pipe Lab (Forward)"
   },
   {
-    "id": "cave-collapse",
-    "previousName": "Crumblewake Cave",
-    "name": "Crumblewake Cave"
+    "id": "side-platform-lab",
+    "previousName": "Side Platform Lab",
+    "name": "Side Platform Lab"
   },
   {
-    "id": "mall",
-    "previousName": "Mall · New York",
-    "name": "Mall · New York"
+    "id": "ember-court",
+    "previousName": "Ember Court · Fire Lab",
+    "name": "Ember Court · Fire Lab"
   },
   {
     "id": "school-miami",
@@ -371,14 +402,24 @@
     "name": "School · Miami"
   },
   {
-    "id": "warehouse-reference",
-    "previousName": "Warehouse · Reference",
-    "name": "Warehouse · Reference"
+    "id": "shopify-beach",
+    "previousName": "Shopify Beach",
+    "name": "Shopify Beach"
   },
   {
-    "id": "kona",
-    "previousName": "Kona · PS1",
-    "name": "Kona · PS1"
+    "id": "crystal-trials",
+    "previousName": "Numbered crystal challenges",
+    "name": "Numbered crystal challenges"
+  },
+  {
+    "id": "crystal-trials-rejects",
+    "previousName": "Rejected challenge layouts",
+    "name": "Rejected challenge layouts"
+  },
+  {
+    "id": "crystal-trials-grid-reject",
+    "previousName": "Rejected layout 0 / Original grid",
+    "name": "Rejected layout 0 / Original grid"
   },
   {
     "id": "bone-yard",
@@ -392,13 +433,18 @@
     "parentId": "bone-yard"
   },
   {
-    "id": "backport-lab",
-    "previousName": "Backport Mechanics Lab",
-    "name": "Backport Mechanics Lab"
+    "id": "wallplant-lab",
+    "previousName": "Wall Plant Lab",
+    "name": "Wall Plant Lab"
   },
   {
-    "id": "bonus-easy",
-    "previousName": "Bonus: Easy Street",
-    "name": "Bonus"
+    "id": "spin-glide-lab",
+    "previousName": "Spin Glide Lab",
+    "name": "Spin Glide Lab"
+  },
+  {
+    "id": "sound-check",
+    "previousName": "Sound Check",
+    "name": "Sound Check"
   }
 ]

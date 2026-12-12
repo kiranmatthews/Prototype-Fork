@@ -49,12 +49,6 @@
         "19571:8f9548d3:1596ac45"
       ]
     },
-    "bonus-level": {
-      "name": "Bonus Level",
-      "hashes": [
-        "4785:71fc5468:2ea67520"
-      ]
-    },
     "coastal-street-run": {
       "name": "Coastal Street Run",
       "hashes": [
@@ -78,12 +72,6 @@
       "hashes": [
         "1782156:69616d:19073671",
         "1759647:b98cfa0e:7353c2b4"
-      ]
-    },
-    "bonus-easy": {
-      "name": "Bonus: Easy Street",
-      "hashes": [
-        "2998:7573f6e3:a387c879"
       ]
     },
     "bonus-treehouse-trail": {

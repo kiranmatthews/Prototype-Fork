@@ -1,28 +1,14 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
+import {runWillowmillBonus} from './willowmill-bonus-pilot.mjs';
 const report={bonus:null,water:[],hang:[]};
 await withBlockworksRuntime(async r=>{
  const {CUSTARD_BONUS_LEVEL:data}=r.sourceModule;
  const {normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
  assert.ok(normalizeCustomLevelData(data),'rebuilt bonus must round-trip through editor validation');
  assert.equal(r.l.crates.length,27);assert.equal(data.components.filter(c=>c.t==='gate').length,1);
- r.p.bonusMode=true;let hold=0,jumps=0;
- for(let frame=0;frame<6000&&r.p.state!=='finished';frame++){
-  const x=r.p.pos.x,targets=r.l.crates.filter(c=>c.alive&&!c.pending).sort((a,b)=>Math.abs(a.box.min.x-x)-Math.abs(b.box.min.x-x));
-  const target=targets[0],delta=(target?(target.box.min.x+target.box.max.x)/2:50)-x;
-  const direction=Math.abs(delta)>.75?Math.sign(delta):0;
-  const edge=direction>0?((x>.2&&x<2)||(x>18.7&&x<20)):direction<0?((x>4&&x<5.8)||(x>22&&x<23.8)):false;
-  const high=target&&Math.abs(delta)<1.3&&target.box.min.y>r.p.pos.y+.7;
-  const start=r.p.grounded&&(edge||high)&&hold===0;
-  if(start){hold=8;jumps++;}
-  r.tick({moveX:direction,jumpHeld:hold>1,jumpPressed:start,jumpReleased:hold===1,
-    spinHeld:frame%22<10,spinPressed:frame%22===0});
-  if(hold>0)hold--;
-  assert.notEqual(r.p.state,'dead',`bonus pilot died at ${r.p.pos.toArray()}`);
- }
- assert.equal(r.p.state,'finished','normal-input pilot must reach the actual return gate');
- assert.equal(r.p.cratesBroken,27,'normal-input pilot must collect every terrace reward and the gap life');
+ r.p.bonusMode=true;const jumps=runWillowmillBonus(r);
  assert.equal(r.p.gemEarned,false,'bonus crates bank toward the parent gem');assert.equal(r.p.totalDeaths,0);
  report.bonus={jumps,boxes:r.p.cratesBroken,gem:r.p.gemEarned,deaths:r.p.totalDeaths,position:r.p.pos.toArray()};
 },{modulePath:'/src/levels/custard-bonus.ts',source:m=>m.CUSTARD_BONUS_LEVEL,levelId:'bonus-custard-creek'});

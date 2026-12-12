@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 const compiled=await build({entryPoints:['src/referenceRailCapture.ts'],bundle:true,format:'esm',write:false});
 const {nativeLinePair,nativeSquareRoot,nativeRailCandidate}=await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
-const base=process.env.THPS_SOURCE_CACHE||'/private/tmp/mall-recreation/research';
+const base=process.env.THPS_SOURCE_CACHE||'/tmp/skate-reference/research';
 const source=await readFile(`${base}/decomp/game_src_m3dutils.cpp`,'utf8');
 const maths=await readFile(`${base}/actor/m3dmaths.c`,'utf8');
 const data=await readFile(`${base}/decomp/game_data_m3dasm.cpp`,'utf8');

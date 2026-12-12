@@ -6,7 +6,7 @@ const out = process.env.MAYFIELD_OUTPUT || '/tmp/mayfield-parking-validation';
 await mkdir(out, {recursive: true});
 await withBlockworksRuntime(async r => {
   const {p, l, THREE, server, sourceModule: m} = r;
-  const mall = await server.ssrLoadModule('/src/levels/mall.ts');
+  const mall = await server.ssrLoadModule('/src/levels/mayfield-architecture.ts');
   const {transformPoint} = await server.ssrLoadModule('/src/levels/mayfield-source.ts');
   const garage = m.MAYFIELD_SOURCE_PROVENANCE.find(a => a.assembly === 'Mall parking garage');
   assert.ok(garage.triangles > 10000 && garage.solid > 50);

@@ -44,6 +44,11 @@ Character assets use Tripo or Meshy as directed by the brief or available for th
 
 ## Labs, tuning and configuration
 
+Press **M** to show or hide the debug tabs, including during startup and level
+transitions. Open **MENU** to pick a level. If you select several destinations
+while the game is loading, the last selection opens when the current load ends.
+An early M press takes effect as soon as the controls are ready.
+
 Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-Fork/labs/)**
 (`labs/` on the development server). It lists every project-owned HTML review,
 embedded studio, graphics/configuration panel, movement-tuning section, editor
@@ -133,10 +138,6 @@ Death respawns automatically. Plug in a controller and press any button on it â€
 the detected name shows in the debug panel.
 
 ## The courses
-
-`Backport Mechanics Lab` is the compact validation course for speed and
-trampoline pads, trick gates/rails, return portals, and procedural wood/bamboo
-paths.
 
 `Side Pipe Lab` is a side-scrolling test course whose path runs through
 halfpipes seen across their section: walking up to a coping puts you on the

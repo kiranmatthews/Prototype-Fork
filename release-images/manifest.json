@@ -69,50 +69,6 @@
       "pixelSha256": "2c694391eced42e7f68af44beef2cd27bb86c4467ff3027439a58d3d4d9d81f6"
     },
     {
-      "file": "bonus-parallax/BonusParallax_BackgroundHouses.png",
-      "encoded": "8ea023368f0045a2bd6b50e7d8fb2c86262a5692714b13a3d13b2f4530d8eed6.webp",
-      "sourceBytes": 1932684,
-      "bytes": 1471812,
-      "sourceSha256": "d11b1dd7c06e0c892ae2fe29089f69cffcf3a5df158d2cb99b8c24377da84a01",
-      "sha256": "8ea023368f0045a2bd6b50e7d8fb2c86262a5692714b13a3d13b2f4530d8eed6",
-      "width": 1672,
-      "height": 941,
-      "pixelSha256": "1c89df2bc001cac046aacd6015a09637cf6c015cf801e051918e9c60d029f690"
-    },
-    {
-      "file": "bonus-parallax/BonusParallax_ForegroundHouses.png",
-      "encoded": "dd1a52df7575d7fd5940aec0d629686f5557ed3289ba525f58bfb3125222c206.webp",
-      "sourceBytes": 1473441,
-      "bytes": 1131270,
-      "sourceSha256": "244ac441ebc0dff9d72ae3e2c6bdc6146c8c02301aa63d7e2f24056c8a19fae6",
-      "sha256": "dd1a52df7575d7fd5940aec0d629686f5557ed3289ba525f58bfb3125222c206",
-      "width": 1672,
-      "height": 941,
-      "pixelSha256": "bdffd92b28bbc26aa854baf3a45fb141e0bd16d9928ab43c569b727a9ae10b29"
-    },
-    {
-      "file": "bonus-parallax/BonusParallax_Mountains.png",
-      "encoded": "4943dad5b324d32a7144a6a5d6e35547a4401fed8d69aa6d7a8ded327e90a7ba.webp",
-      "sourceBytes": 1784199,
-      "bytes": 1282270,
-      "sourceSha256": "9750eb2906ea0f1fb232d8e4820bc615a18ba6457bbbb083f5c6688818350aca",
-      "sha256": "4943dad5b324d32a7144a6a5d6e35547a4401fed8d69aa6d7a8ded327e90a7ba",
-      "width": 1672,
-      "height": 941,
-      "pixelSha256": "4d8dba151b6283313a801aa86c63c3bd38f8d35394ae18e01fc284995e4e2c02"
-    },
-    {
-      "file": "bonus-parallax/BonusParallax_Sky.png",
-      "encoded": "5c78d08d8fc1d86ec5729f0b951a2c96ce2ab4babdc269c72681845203a6df34.webp",
-      "sourceBytes": 1668622,
-      "bytes": 1288200,
-      "sourceSha256": "e43dc3ae70b6ca77534b168b7bc7468a7c9bb1ed8f23752c64715afe65dcab2d",
-      "sha256": "5c78d08d8fc1d86ec5729f0b951a2c96ce2ab4babdc269c72681845203a6df34",
-      "width": 1672,
-      "height": 941,
-      "pixelSha256": "d06d3a29dbac55711f48c1ee93347ba68cc97199469ac22c54e121f4085faca2"
-    },
-    {
       "file": "boss/chief-portrait.png",
       "encoded": "0a2a02d51376b46b9cc385376538a56c2802b1f87b382a820efd5c8fe23b3b37.webp",
       "sourceBytes": 228561,
@@ -386,17 +342,6 @@
       "width": 384,
       "height": 1152,
       "pixelSha256": "f6511140ae30fa9c469fca597e6b12a6039a38910648459e493f6dd32786e31c"
-    },
-    {
-      "file": "mall-reference/cabadfb6.png",
-      "encoded": "bb3b957bd98eba3dbd1aa0f87d34e0955ec599fc36b2113fb76b91feaa18fbed.webp",
-      "sourceBytes": 147856,
-      "bytes": 58344,
-      "sourceSha256": "4b29d32ace68912baa953ace13aa60f4915cc80a13ecb400abe44000285ed7f5",
-      "sha256": "bb3b957bd98eba3dbd1aa0f87d34e0955ec599fc36b2113fb76b91feaa18fbed",
-      "width": 512,
-      "height": 256,
-      "pixelSha256": "c519eac2f3f16dae0974dfa0fd2c5761f6694e2d34078228a02d5a765babf1f9"
     },
     {
       "file": "map-landmarks/cloud-bank.png",

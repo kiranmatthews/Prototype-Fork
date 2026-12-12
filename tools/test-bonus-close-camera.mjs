@@ -3,13 +3,13 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 
 await withBlockworksRuntime(async r=>{
  const {THEMED_BONUS_COURSES}=await r.server.ssrLoadModule('/src/levels/themed-bonuses.ts');
- const {EASY_BONUS_LEVEL}=await r.server.ssrLoadModule('/src/levels/bonus-easy.ts');
- const {BONUS_LEVEL}=await r.server.ssrLoadModule('/src/levels/bonus-level.ts');
+ const {CUSTARD_BONUS_LEVEL}=await r.server.ssrLoadModule('/src/levels/custard-bonus.ts');
  const {normalizeCustomLevelData}=await r.server.ssrLoadModule('/src/level.ts');
  const {CameraViewFraming,cameraViewAt,BONUS_PRESENTATION_VIEW}=await r.server.ssrLoadModule('/src/cameraViews.ts');
  // Legacy rooms use cardinal travel zones. A new cameraView would also opt
  // their physics into held-camera input, doubling the existing axis swap.
- for(const legacy of [EASY_BONUS_LEVEL,BONUS_LEVEL]){
+ {
+  const legacy=CUSTARD_BONUS_LEVEL;
   assert.ok(legacy.components.some(c=>c.t==='zone'&&c.dir==='E'));
   assert.ok(!legacy.components.some(c=>c.cameraView),'legacy zone movement must not acquire a camera-owned input frame');
   const level=new r.Level(new r.THREE.Scene(),{id:'bonus-legacy-camera-check',name:legacy.name,data:legacy});
@@ -18,7 +18,7 @@ await withBlockworksRuntime(async r=>{
    assert.equal(level.zoneAt(legacy.spawn[0],legacy.spawn[2])?.dir,'E');
   }finally{level.dispose();}
  }
- const courses=[...THEMED_BONUS_COURSES,{id:'bonus-easy',data:EASY_BONUS_LEVEL},{id:'bonus',data:BONUS_LEVEL}];
+ const courses=[...THEMED_BONUS_COURSES,{id:'bonus-custard-creek',data:CUSTARD_BONUS_LEVEL}];
  for(const course of courses){
   // Validate the camera export independently of each theme's scenery schema.
   const normalized=normalizeCustomLevelData({...course.data,components:course.data.components.filter(c=>c.t==='camnode')});assert.ok(normalized,course.id);

@@ -6,8 +6,8 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=(process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:5354').replace(/\/$/,'');
 const metadata=JSON.parse(await readFile(new URL('../src/edgeGrindingSnapshots.json',import.meta.url),'utf8'));
 const selected=process.env.EDGE_BROWSER_LEVELS?.split(',');
-const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','dark','descent','beachfront','meshylook-thorns','backport-lab'];
-const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','ghost-train','waterpark-cup','island-hopper','bonus-easy']);
+const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','dark','descent','beachfront'];
+const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','ghost-train','waterpark-cup','island-hopper','jungle-gate-run']);
 const mode=process.env.EDGE_BROWSER_MODE??'full';
 assert.ok(['full','lite','both'].includes(mode),'EDGE_BROWSER_MODE must be full, lite or both');
 const output=process.env.EDGE_REVIEW_OUTPUT||join(tmpdir(),'course-edges-browser');await mkdir(output,{recursive:true});
@@ -86,23 +86,23 @@ try{
       await writeFile(`${output}/review.json`,JSON.stringify({base,results,errors},null,2));
     }finally{await page.close();}
   }
-  const legacy=JSON.parse(await readFile(new URL('./fixtures/edge-grinding-legacy-bonus.json',import.meta.url),'utf8'));
+  const legacy=JSON.parse(await readFile(new URL('./fixtures/edge-grinding-legacy-gate.json',import.meta.url),'utf8'));
   for(const authored of [false,true]){
     const cached=JSON.parse(JSON.stringify(legacy));if(authored)cached.data.edgeGrindingRevision=1;
     const isolated=await browser.newContext({viewport:{width:1280,height:800}}),page=await isolated.newPage();
     await page.addInitScript(entry=>{
       navigator.getGamepads=()=>[];localStorage.setItem('solProtoUserLevels',JSON.stringify([entry]));
     },cached);
-    page.on('pageerror',e=>errors.push({id:'cached-bonus',authored,error:e.message}));
-    page.on('console',m=>{if(m.type()==='error')errors.push({id:'cached-bonus',authored,error:m.text()});});
+    page.on('pageerror',e=>errors.push({id:'cached-gate',authored,error:e.message}));
+    page.on('console',m=>{if(m.type()==='error')errors.push({id:'cached-gate',authored,error:m.text()});});
     try{
-      await page.goto(`${base}/?playtest&level=bonus-easy${mode==='lite'?'&lite':''}`,{timeout:120000});
+      await page.goto(`${base}/?playtest&level=${legacy.id}${mode==='lite'?'&lite':''}`,{timeout:120000});
       await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
       const actual=await page.evaluate(()=>{
         const l=window.__game.getLevel();return {rails:l.surfaceEdgeRails.length,
           disabled:l.builtFromData.components.filter(c=>c.t==='platform'&&c.edgeGrinding===false).length};
       });
-      if(authored){assert.equal(actual.disabled,3);assert.equal(actual.rails,0);}
+      if(authored){assert.equal(actual.disabled,14);assert.equal(actual.rails,0);}
       else {assert.equal(actual.disabled,0);assert.ok(actual.rails>0);}
       cacheResults.push({authored,...actual});console.log(`PASS browser cache: ${authored?'authored opt-outs preserved':'pristine defaults upgraded'}`);
     }finally{await isolated.close();}
