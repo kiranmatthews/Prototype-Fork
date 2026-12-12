@@ -74,7 +74,7 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 | Reaching a decked coping along its deck **on foot**, walking or running | **He gets on his board at the lip, and waits.** A run is slowed over the last 2 m of the deck, by where he is on it (20 m/s²), so the coping is arrived at and not run off: he is at a walk (under 2.2 m/s) when he reaches it, whatever he was holding. There the board is under him with its tail set on the coping, and he is in the wait of the next row for as long as he likes; the picture is handed from his run to that stance over 0.26 s. **Jump, or the stick pressed on afresh**, drops him in as below: the 0.16 s lean, then the drawn curve onto the wall under the lip, at 4 m/s. The direction he ran up holding is the run that brought him there, and asks for nothing until it has been let go. **The stick pressed back** steps him off the board, onto his feet on the deck where he stood. A jump thrown before the lip is a jump: he goes out over the pipe on foot. |
 | Rolling up to it **already on the board**, slowly (under 8 m/s as the set-up begins) | **He sets his tail on the coping and waits.** Over the last of the deck (0.45 to 2.2 m, as long as a 15 m/s² stop takes) he is slowed by where he is on it, his knees bend and the deck rocks back on its trailing wheels; at the lip those wheels go over the edge, the tail comes down on the deck behind it and he is at rest, nose up over the drop, over his back foot. He stands there the way a skater waits at the top of a ramp: back foot on the tail, front foot a little past the middle of the deck and not out on the nose (his ankles 0.77 m apart, as they are when he rides), nearly upright on soft knees (his hips 9 cm lower than he rides), his arms let down, his head turned 65° to look down the drop. There is no clock, no needle and no points. **Jump, or the stick pressed on into the pipe**, drops him in: a 0.16 s lean (his weight forward, the nose down) and then the ordinary drawn curve onto the wall under the lip, from rest, at 4 m/s. **The stick pressed back** rolls him off the lip onto the deck tail first at 2.6 m/s (the stance changes, so the body does not turn). The direction he arrived holding is the roll that brought him there: it asks for nothing until it has been let go. |
 | ...at a roll (8 to 17 m/s; the board's own cruise is 12) | **He drops straight in.** Over the last 1.2 to 2.8 m (about 0.2 s) he is slowed, eased on and eased off, to 55 % of his speed, crouching, with the nose lifted a little and put down again, and goes over the coping at that speed onto the wall (4.5 to 9.5 m/s into it). Nothing pauses it, and once that set-up has begun nothing he presses stops it short of leaving the deck (an ollie popped in it is an ollie: the set-up and its stance end as his wheels leave). |
-| ...flat out (17 m/s and up) | **He does not drop in.** He rolls off the edge into a plain board air, level, with all of his speed, and clears the curve: 17 m/s is 4.5 m of travel before he has fallen a 2.5 m wall. The stick that was rolling him there spins nothing until it has been let go. A staircase of verts is therefore one drop-in and then airs: a 5 m wall hands him 23 m/s at its foot. |
+| ...flat out (17 m/s and up) | **He does not drop in.** He rolls off the edge into a plain board air, level, with all of his speed, and clears the curve: 17 m/s is 4.5 m of travel before he has fallen a 2.5 m wall. Left and right still control travel throughout the air. A staircase of verts is therefore one drop-in and then airs: a 5 m wall hands him 23 m/s at its foot. |
 | On the pipe's surface on foot (jumped in, got up from a spill) | **On his feet**, like anywhere else: a pipe's surface does not put a board under a walker. Running at its wall is the vert run-up (`docs/VERT_RUN_UP.md`): climbed out of, caught, or come up short on, by the lip's height; a ridge shared with another pipe has no ledge and is always come up short on. X held with a direction is the ordinary push-off. |
 | On foot in the air at a lip (jumped to it, fell past it) | An ordinary **ledge catch**, hung from lying along the curve under it (`docs/VERT_RUN_UP.md`). |
 | Riding | The heading is locked to the cross axis. The stick never turns or brakes the board; any held direction still **carves** the walls for speed, and X held on a wall **pumps**. Circle is still the brake. The swing reverses wherever it dies, low on the transition included. |
@@ -83,10 +83,10 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 | Landing that pop-out | **On the board, like any other air**, rolling out at about 4.5 m/s, whatever the stick is doing. Leaving a pipe does not take the board away: he gets off it there the way he gets off it anywhere, by braking (the brake button, or the stick pulled back against the roll) or by letting it roll to a stop. A spine transfer and a rail keep it the same way. |
 | Hang, anything else | Drops back into the pipe: onto the curve where it left it, or, off a straight face, onto that face just under the lip. The stick alone does nothing, however long it is held. |
 | A second Jump in the same hang, or one in the air of a pop-out or a spine transfer | The game's Board Abandon, as in every pipe: the board is thrown and the rider comes down on foot. The Jump that made the transfer does not count against it. |
-| A direction already held when the air began | Does not spin the rider until it has been released once (it is the travel stick). A fresh direction spins, as in every other air. |
+| Airborne on the board in side view | **Up and down spin in opposite directions** on an ollie, grab or pipe hang. Up has the usual right spin and down has the usual left spin. Left and right remain available for travel and aiming an exit. |
 | A solid met in the hang (a `!` floated over the lip) | Stops the climb; the hang stays on its line instead of being pushed out behind the wall. |
 | A rail caught on a side-on line with a direction held | That direction does not tip the balance until it has been released once; a fresh left/right balances as on any rail. A rail under about a second long can be ridden on the held stick; a longer one cannot: the needle runs away untouched in about 1.2 s. Let go, then lean. |
-| The air off the end of a rail on a side-on line | The stick **along the line, toward travel**, never spins the board: after a grind balanced with left and right the natural next press is on toward travel, and it carries the rider on. The stick against travel is a fresh direction and spins, as in every other air. |
+| The air off the end of a rail in side view | Up and down spin here too. If a direction launched a lateral hop, release it before pressing it again to spin. |
 | A lip stall (the grind button held up the wall) with a direction held | The same: that direction does not tip the stall until it has been released once, so the stall settles back **into** the pipe. Left live, the travel stick points out the back of the far wall and throws the rider off behind it in 0.4 s. A fresh direction tips the stall as on any coping. |
 
 Nothing in `src/tuning.ts` changed.
@@ -322,7 +322,7 @@ it, and every input that names a direction is read against the camera:
 | Jump in the near hang, stick held left: out over the near lip | ...stick held **back** |
 | rolled up to a lip on the board, slowly: he waits; right or Jump goes, left rolls him back off it | **forward** or Jump goes, **back** rolls him back off it |
 | left/right on a rail: the balance | left/right on a rail: the balance |
-| the direction held up a wall spins nothing in the hang until it is let go (it is the travel stick) | left and right in a hang are always a fresh direction: forward and back are travel, and they never spin |
+| Up and down spin in a hang. Left and right aim an exit. | Left and right spin in a hang. Forward and back aim an exit. |
 
 What a forward player has to know that a side-scrolling one does not: **in a pipe the stick does not
 steer along it** (the ride is locked to the line across it, exactly as in the side view), so he leaves a
@@ -340,10 +340,10 @@ Both are opt-in and change nothing for a level that does not ask.
 
 - **`cameraTelephoto`** on a `cameraView` camnode (`src/cameraViews.ts`): a kept follow distance may
   pass the close rig's 18 m, up to 100 m. Only this level sets it.
-- **The air off a rail on a side-on line** (`spinStick` in `src/player.ts`): the stick along the line
-  toward travel is the travel stick, never a spin. Without it a grind that had been balanced — the
-  stick let go — ended with the first press of "right" turning the board sideways for the landing. It
-  applies only inside a `sideOn` zone.
+- **Spin controls** in `src/player.ts` use the vertical axis in east and west travel zones and on
+  side-on pipes seen across their section. The axis at take-off lasts until landing, even when
+  crossing a zone boundary. Chase-camera parks and forward courses keep horizontal spins. Replays
+  without `sideSpinPolicy` use the original controls.
 
 ## Shared rules this course changed
 

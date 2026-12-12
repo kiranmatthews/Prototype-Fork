@@ -330,6 +330,10 @@ export class AirTurn {
     this.flyingIn = !p.grounded;
     this.turnRate = 0;
 
+    const spinPressed = !input.jumpPressed && !input.jumpReleased && (p.sideScrollSpin != null
+      ? Math.abs(p.sideScrollSpin) > SPIN
+      : Math.abs(input.moveX) > SPIN && (p.sideOnSpinLatch === 0 || Math.sign(input.moveX) !== p.sideOnSpinLatch));
+
     // A pipe that a side-scrolling stretch looks across is ridden as the one line the camera can see, and its
     // swing only ever reverses: he comes back down that wall tail first, and its hang is the engine's own.
     const sideOn = p.hangPipe?.sideOn === true;
@@ -346,9 +350,6 @@ export class AirTurn {
         return;
       }
       if (airborne && (this.stage === 'turning' || this.stage === 'returning' || this.spine.steering)) {
-        const releasing = input.jumpPressed || input.jumpReleased;
-        const spinPressed = !releasing && Math.abs(input.moveX) > SPIN &&
-          (p.sideOnSpinLatch === 0 || Math.sign(input.moveX) !== p.sideOnSpinLatch);
         const spinning = p.grabSpinAngle !== 0 || spinPressed;
         if (spinning && !this.spine.steering) {
           const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z;
@@ -386,9 +387,6 @@ export class AirTurn {
     this.airTime += dt;
     this.refreshProjection(dt);
 
-    const releasing = input.jumpPressed || input.jumpReleased;
-    const spinPressed = !releasing && Math.abs(input.moveX) > SPIN &&
-      (p.sideOnSpinLatch === 0 || Math.sign(input.moveX) !== p.sideOnSpinLatch);
     const spinning = p.grabSpinAngle !== 0 || spinPressed;
 
     const flying = this.spine.heading !== null;

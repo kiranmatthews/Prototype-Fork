@@ -255,7 +255,7 @@ export class AirAttitude {
   private settleHeading(dt: number, timeLeft: number): void {
     const p = this.player as any;
     if (this.guards?.yawOwned?.()) return;
-    if (p.grabSpinAngle !== 0 || p.flipT > 0 || p.specialGrab || Math.abs(p.rawInput?.moveX ?? 0) > .15) return;
+    if (p.grabSpinAngle !== 0 || p.flipT > 0 || p.specialGrab || Math.abs(p.sideScrollSpin ?? p.rawInput?.moveX ?? 0) > .15) return;
     const vx = this.predictedBuf.velocity.x, vz = this.predictedBuf.velocity.z;
     const speedXZ = Math.hypot(vx, vz);
     if (speedXZ < 1) return;

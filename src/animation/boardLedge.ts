@@ -22,112 +22,103 @@ export const BOARD_CLAMBER_SECONDS = 0.46;
 export const BOARD_LEDGE_GRAB_SECONDS = 0.68;
 
 /**
- * The moments gameplay shares with each clip, as progress through it (0..1). `off`: his feet leave
- * the deck and it is in his hand. `plant` / `catch`: his hand is on the ledge and takes his weight.
+ * The moments gameplay shares with each clip, as progress through it (0..1). `off`: he starts the scoop
+ * from under his feet. `plant` / `catch`: his hand is on the ledge and takes his weight.
  * `kick`: (the grab) gathered against the face, his feet on it. `pull`: his chest is at the lip.
  * `over`: his hips are over the lip, on his arm. At 1 the deck is back under his folded legs.
  */
 export const BOARD_CLAMBER_MOMENTS = { off: 0.12, plant: 0.27, over: 0.64 } as const;
 export const BOARD_LEDGE_GRAB_MOMENTS = { off: 0.07, catch: 0.17, kick: 0.38, pull: 0.62, over: 0.82 } as const;
 
-/**
- * The trunk as these turn it: the whole of him tipped forward (`pitch`), onto his left side over
- * the planted hand (`side`) and turned a little toward it (`turn`); his back and chest follow, and
- * his head is carried level (`level` rolls it back the other way), eyes on where he is going.
- */
-const leaned = (pitch: number, side: number, turn: number, spine: number, chest: number, neck: number, head: number, level: number): Pose => ({
-  root: [pitch, turn, -side], hips: [0, 0, 0], spine: [spine, turn * 0.2, -side * 0.12], chest: [chest, turn * 0.25, -side * 0.08],
-  neck: [neck, 0, level * 0.4], head: [head, -turn * 0.4, level * 0.6], tail: [-(spine + chest) * 0.6, 0, side * 0.3],
+/** The shoulders wind over the supporting hand while the belt turns the
+ * other way to make room for the leading knee. The eyes can pick the
+ * landing out before either catches up. Angles in radians. */
+const lean = (pitch: number, bank: number, wind: number, fold: number, chin: number, look: number): Pose => ({
+  root: [pitch, wind * .35, -bank],
+  hips: [0, -wind * .8, bank * .15],
+  spine: [fold * .65, wind * .6, -bank * .23],
+  chest: [fold * .35, wind * .85, bank * .12],
+  neck: [chin * .42, look * .4, bank * .33],
+  head: [chin * .58, look * .6 - wind, bank * .58 - look * .24],
+  tail: [-fold * .68, -wind * .55, bank * .42],
 });
 
-/** Square to his way over the deck, knees bent: what both begin from and end in (the skate pose has him either side of it). */
-const ON_DECK = pose(leaned(.20, 0, 0, .10, .05, -.08, -.10, 0),
-  leg('Left', -.78, 1.18, -.30), leg('Right', -.62, 1.02, -.26),
-  arm('Left', -.30, .34, .70), arm('Right', .12, .36, .62));
-/** ...and the last of it: folded over the deck that has come back under him, arms wide for it. */
-const OVER_DECK = pose(leaned(.26, 0, 0, .14, .06, -.12, -.12, 0),
-  leg('Left', -1.22, 1.72, -.34), leg('Right', -1.06, 1.56, -.30),
-  arm('Left', .24, .62, .58, .10), arm('Right', -.20, .56, .52));
-
-/**
- * The clamber. Nothing is done by both sides at once: the left hand goes out while the right goes
- * down for the deck; the right knee leads the left over the lip; the hand that pushed trails as
- * the chest comes up; and his arms are still opening as his feet find the deck.
- */
+// Low vault. Wind down to the board, then punch the right knee past
+// the supporting arm. His heel and the board chase each other up.
 const CLAMBER: Beat[] = [
-  { p: 0, pose: ON_DECK },
-  // THE SINK: down over the deck, the right hand to its edge by his shin, the left already going out for the top.
-  { p: BOARD_CLAMBER_MOMENTS.off, pose: pose(leaned(.36, .06, .04, .20, .10, -.20, -.22, .04),
-    leg('Left', -1.02, 1.62, -.44), leg('Right', -.94, 1.52, -.40),
-    arm('Left', -1.02, .34, .52, .20), arm('Right', -.34, .22, .22, -.10)) },
-  // THE PLANT: the hand is on the top and he is going up off his left leg, long; the right knee comes up and through,
-  // and the deck comes up in his right hand.
-  { p: BOARD_CLAMBER_MOMENTS.plant, pose: pose(leaned(.42, .30, .10, .08, .03, -.18, -.20, .24),
-    leg('Left', .04, .14, .48, 0, .30), leg('Right', -1.42, 1.96, -.24, .16),
-    arm('Left', -1.30, .46, .30, .50), arm('Right', .06, .34, .46)) },
-  // Up onto the arm: his shoulder is over the hand and his hips are coming up beside it; the right knee is over the
-  // lip and the left leg is drawn up after it, folding.
-  { p: .46, pose: pose(leaned(.46, .52, .14, .14, .06, -.22, -.24, .42),
-    leg('Left', -.92, 1.86, .06, .14), leg('Right', -1.78, 2.14, -.30, .34),
-    arm('Left', -.78, .70, .16, .62), arm('Right', .16, .52, .50)) },
-  // OVER IT: on a straight arm, hips over the lip and both knees under his chest; the deck is level at his hip.
-  { p: BOARD_CLAMBER_MOMENTS.over, pose: pose(leaned(.44, .58, .16, .16, .06, -.22, -.22, .48),
-    leg('Left', -1.72, 2.30, -.30, .06), leg('Right', -1.88, 2.20, -.26, .26),
-    arm('Left', -.30, .86, .08, .60), arm('Right', .10, .58, .44)) },
-  // The arm gives and pushes him on: he comes upright off it and the hand trails; his legs open down for the deck,
-  // which the right hand is putting under them.
-  { p: .84, pose: pose(leaned(.32, .22, .06, .12, .05, -.16, -.16, .18),
-    leg('Left', -1.42, 1.80, -.20), leg('Right', -1.30, 1.62, -.12, .10),
-    arm('Left', .34, .58, .26, .34), arm('Right', -.42, .40, .36)) },
-  { p: 1, pose: OVER_DECK },
+  { p: 0, pose: pose(lean(.18, 0, -.06, .12, -.19, .08),
+    leg('Left', -.78, 1.18, -.30), leg('Right', -.62, 1.02, -.26),
+    arm('Left', -.30, .34, .70), arm('Right', .12, .36, .62)) },
+  { p: BOARD_CLAMBER_MOMENTS.off, pose: pose(lean(.43, -.10, -.21, .32, -.41, .20),
+    leg('Left', -1.10, 1.70, -.42, .15), leg('Right', -.98, 1.60, -.42),
+    arm('Left', -1.16, .45, .72, .26, .18), arm('Right', -.46, .14, .22, -.24, -.15)) },
+  { p: BOARD_CLAMBER_MOMENTS.plant, pose: pose(lean(.48, .28, .14, .13, -.53, .12),
+    leg('Left', .06, .24, .50, .04, .30), leg('Right', -1.55, 2.08, -.28, .25),
+    arm('Left', -1.42, .52, .56, .56, .24), arm('Right', .34, .36, .40, -.24, -.20)) },
+  // Long diagonal from the planted toes to the eyes. Leave the
+  // trailing leg out for a beat so the tuck has somewhere to come from.
+  { p: .41, pose: pose(lean(.55, .52, .16, .15, -.42, -.06),
+    leg('Left', .08, .88, .48, .18, .32), leg('Right', -1.92, 2.06, -.29, .38),
+    arm('Left', -.96, .72, .18, .66, .26), arm('Right', .48, .63, .69, -.12, -.26)) },
+  { p: .54, pose: pose(lean(.56, .64, .19, .30, -.46, -.26),
+    leg('Left', -1.12, 2.09, .14, .20), leg('Right', -2.02, 2.27, -.38, .30),
+    arm('Left', -.54, .84, .12, .68), arm('Right', .18, .69, .76, .10, -.14)) },
+  // He looks down the nose as the board comes forward. The left arm
+  // pushes behind, the right wrist rolls through and the chest opens.
+  { p: BOARD_CLAMBER_MOMENTS.over, pose: pose(lean(.47, .57, .11, .32, -.43, -.34),
+    leg('Left', -1.74, 2.36, -.22, .13), leg('Right', -1.92, 2.18, -.28, .18),
+    arm('Left', -.07, .92, .08, .60, -.08), arm('Right', -.32, .50, .61, .24, .22)) },
+  { p: .78, pose: pose(lean(.24, .25, -.24, .10, -.25, -.04),
+    leg('Left', -1.58, 2.20, .06, .10), leg('Right', -1.22, 1.44, -.16, .18),
+    arm('Left', .69, .84, .30, .34, -.32), arm('Right', -.88, .32, .24, .38, .24)) },
+  { p: .90, pose: pose(lean(.11, -.06, -.31, .04, -.19, .23),
+    leg('Left', -1.20, 1.76, -.25), leg('Right', -.82, 1.20, -.21, .14),
+    arm('Left', .79, .98, .65, -.08, -.37), arm('Right', -.97, .57, .54, .16, .10)) },
+  { p: 1, pose: pose(lean(.24, -.10, -.14, .17, -.27, .18),
+    leg('Left', -1.24, 1.72, -.34), leg('Right', -1.05, 1.52, -.32),
+    arm('Left', .42, .84, .75, -.16), arm('Right', -.52, .69, .58, -.04)) },
 ];
 
-/**
- * The ledge grab. He arrives long, is gathered against the face by his own way, and leaves it
- * long again: the catching arm leads everything, his legs swing in after it, the kick comes off
- * one foot and then the other, and his chest is over the lip before his knees are.
- */
+// High catch. Lead with the fingertips, swing under a long arm, gather
+// tight against the wall. The board hangs low until the legs fire.
 const GRAB: Beat[] = [
-  // In the air over the deck, the left arm already thrown up for the lip.
-  { p: 0, pose: pose(leaned(.12, 0, 0, .06, .02, -.14, -.20, 0),
+  { p: 0, pose: pose(lean(.15, -.04, -.08, .10, -.41, .22),
     leg('Left', -.86, 1.30, -.30), leg('Right', -.70, 1.12, -.26),
-    arm('Left', -2.10, .30, .50, .20), arm('Right', -.16, .32, .40)) },
-  // The deck is in his right hand and his feet are off it.
-  { p: BOARD_LEDGE_GRAB_MOMENTS.off, pose: pose(leaned(.06, .04, .02, .00, -.02, -.18, -.26, .02),
-    leg('Left', -.52, .96, -.10), leg('Right', -.40, .84, -.06),
-    arm('Left', -2.72, .22, .24, .36), arm('Right', -.10, .36, .52)) },
-  // THE CATCH: his fingers are over the lip and he is at his full length under it; his legs are still going the way
-  // he came, trailing, one knee bent.
-  { p: BOARD_LEDGE_GRAB_MOMENTS.catch, pose: pose(leaned(-.04, .10, .04, -.08, -.06, -.24, -.40, .08),
-    leg('Left', .16, .26, .50, 0, .24), leg('Right', -.20, .62, .40),
-    arm('Left', -3.06, .16, .06, .50), arm('Right', .10, .40, .66)) },
-  // His weight comes onto the arm and his legs swing in under him to the face: the left foot first.
-  { p: .27, pose: pose(leaned(-.10, .14, .06, -.02, .00, -.22, -.36, .12),
-    leg('Left', -1.02, 1.30, -.20), leg('Right', -.50, .86, .16),
-    arm('Left', -3.02, .18, .16, .52), arm('Right', .14, .44, .70)) },
-  // GATHERED against the face: both feet on it, knees up under him, hanging off a long arm. He is looking up at the lip.
-  { p: BOARD_LEDGE_GRAB_MOMENTS.kick, pose: pose(leaned(-.14, .18, .08, .10, .06, -.26, -.38, .16),
-    leg('Left', -1.64, 2.02, -.40), leg('Right', -1.36, 1.80, -.34),
-    arm('Left', -2.92, .22, .28, .50), arm('Right', .18, .48, .74)) },
-  // THE DRIVE: the left leg opens and throws him up the face, the right knee is coming up for the top, and the arm
-  // bends hard as his chest comes up to his hand.
-  { p: .50, pose: pose(leaned(.10, .26, .10, .04, .00, -.22, -.30, .22),
-    leg('Left', -.64, .78, .30, 0, .26), leg('Right', -1.52, 1.96, -.28, .12),
-    arm('Left', -2.20, .44, 1.10, .44), arm('Right', .20, .52, .80)) },
-  // His chest is at the lip, his elbow high over his hand: the pull is turning into a press. The left leg is long
-  // under him off its toes.
-  { p: BOARD_LEDGE_GRAB_MOMENTS.pull, pose: pose(leaned(.34, .36, .12, .12, .04, -.22, -.26, .30),
-    leg('Left', -.10, .22, .56, 0, .36), leg('Right', -1.74, 2.10, -.30, .22),
-    arm('Left', -1.26, .62, 1.62, .66), arm('Right', .18, .56, .70)) },
-  // OVER IT: on a straight arm, hips over the lip, both knees drawn up under his chest; the deck is level at his hip.
-  { p: BOARD_LEDGE_GRAB_MOMENTS.over, pose: pose(leaned(.46, .56, .16, .16, .06, -.22, -.22, .46),
-    leg('Left', -1.70, 2.28, -.30, .06), leg('Right', -1.88, 2.20, -.26, .26),
-    arm('Left', -.30, .86, .10, .60), arm('Right', .10, .58, .44)) },
-  // The arm pushes him on and trails; his legs open down for the deck going under them.
-  { p: .92, pose: pose(leaned(.32, .22, .06, .12, .05, -.16, -.16, .18),
-    leg('Left', -1.42, 1.80, -.20), leg('Right', -1.30, 1.62, -.12, .10),
-    arm('Left', .34, .58, .26, .34), arm('Right', -.42, .40, .36)) },
-  { p: 1, pose: OVER_DECK },
+    arm('Left', -1.98, .41, .62, .22), arm('Right', -.36, .25, .52, -.14)) },
+  { p: BOARD_LEDGE_GRAB_MOMENTS.off, pose: pose(lean(.08, .07, .12, -.04, -.53, .26),
+    leg('Left', -.45, .99, -.14), leg('Right', -.75, 1.10, .02, .12),
+    arm('Left', -2.76, .30, .26, .48, .18), arm('Right', -.20, .26, .32, -.25)) },
+  { p: BOARD_LEDGE_GRAB_MOMENTS.catch, pose: pose(lean(-.04, .13, .19, -.12, -.37, .16),
+    leg('Left', .24, .24, .58, .11, .30), leg('Right', -.26, 1.00, .32, .20, .22),
+    arm('Left', -3.05, .17, .07, .56, .18), arm('Right', .36, .38, .45, -.27, -.14)) },
+  { p: .26, pose: pose(lean(-.15, .20, .09, .01, -.32, .04),
+    leg('Left', -1.16, 1.32, -.26, .06), leg('Right', -.13, .74, .39, .15),
+    arm('Left', -3.04, .19, .11, .58, .09), arm('Right', .56, .44, .70, -.16, -.24)) },
+  { p: BOARD_LEDGE_GRAB_MOMENTS.kick, pose: pose(lean(-.13, .13, -.15, .32, -.53, .22),
+    leg('Left', -1.80, 2.12, -.46, .18), leg('Right', -1.49, 1.94, -.40, .23),
+    arm('Left', -2.86, .29, .39, .52), arm('Right', .41, .44, .87, -.21, -.36)) },
+  // Toe drive, right knee through, then pull the shoulder past the
+  // planted glove. Chin clears the lip well before the hips do.
+  { p: .52, pose: pose(lean(.16, .27, .20, .04, -.37, .13),
+    leg('Left', -.48, .68, .35, .06, .32), leg('Right', -1.67, 2.01, -.34, .26),
+    arm('Left', -2.06, .55, 1.22, .52, .28), arm('Right', .29, .67, .94, -.08, -.23)) },
+  { p: BOARD_LEDGE_GRAB_MOMENTS.pull, pose: pose(lean(.32, .42, .36, .07, -.43, -.16),
+    leg('Left', .10, .33, .56, .09, .40), leg('Right', -1.92, 2.14, -.28, .33),
+    arm('Left', -1.19, .81, 1.61, .70, .31), arm('Right', .08, .74, .83, .17, -.14)) },
+  { p: .72, pose: pose(lean(.54, .61, .27, .24, -.53, -.32),
+    leg('Left', -.66, 1.73, .28, .22), leg('Right', -2.02, 2.30, -.34, .26),
+    arm('Left', -.70, .90, .64, .66, .16), arm('Right', -.35, .57, .70, .32, .17)) },
+  { p: BOARD_LEDGE_GRAB_MOMENTS.over, pose: pose(lean(.47, .55, -.02, .32, -.42, -.34),
+    leg('Left', -1.82, 2.40, -.14, .16), leg('Right', -1.76, 2.02, -.24, .20),
+    arm('Left', .11, 1.06, .12, .58, -.16), arm('Right', -.86, .34, .32, .41, .27)) },
+  // A bigger throw of the free arm than on the low vault. As the deck
+  // levels, the leading leg opens first and the rear foot tucks in.
+  { p: .92, pose: pose(lean(.12, .11, -.29, .04, -.21, .15),
+    leg('Left', -1.46, 2.07, -.10), leg('Right', -.89, 1.24, -.16, .16),
+    arm('Left', .86, 1.18, .46, .14, -.46), arm('Right', -1.04, .55, .37, .08, .18)) },
+  { p: 1, pose: pose(lean(.28, -.14, -.20, .23, -.34, .23),
+    leg('Left', -1.29, 1.78, -.33), leg('Right', -1.10, 1.56, -.32),
+    arm('Left', .42, 1.00, .82, -.24), arm('Right', -.43, .79, .66, -.16)) },
 ];
 
 const TAGS = ['player', 'board', 'ledge', 'skate', 'squash-stretch'];
@@ -164,10 +155,10 @@ export function buildBoardLedgeGrabClip(rigId: string): AnimationClip {
  * landing's give and rebound on the deck after it itself, from there.
  */
 export const BOARD_CLAMBER_ELASTIC_BEATS: readonly (readonly [number, number])[] = [
-  [0, 0], [BOARD_CLAMBER_MOMENTS.off, -.8], [BOARD_CLAMBER_MOMENTS.plant, -.25], [.44, .9], [BOARD_CLAMBER_MOMENTS.over, -.55],
-  [.84, .7], [1, 0],
+  [0, 0], [BOARD_CLAMBER_MOMENTS.off, -.92], [BOARD_CLAMBER_MOMENTS.plant, -.10], [.415, 1],
+  [.59, -.84], [BOARD_CLAMBER_MOMENTS.over, -.72], [.85, .8], [1, 0],
 ];
 export const BOARD_LEDGE_GRAB_ELASTIC_BEATS: readonly (readonly [number, number])[] = [
-  [0, 0], [BOARD_LEDGE_GRAB_MOMENTS.off, .3], [BOARD_LEDGE_GRAB_MOMENTS.catch, 1], [.27, .35], [BOARD_LEDGE_GRAB_MOMENTS.kick, -1],
-  [.50, .85], [BOARD_LEDGE_GRAB_MOMENTS.pull, .4], [BOARD_LEDGE_GRAB_MOMENTS.over, -.55], [.92, .7], [1, 0],
+  [0, 0], [BOARD_LEDGE_GRAB_MOMENTS.off, .24], [BOARD_LEDGE_GRAB_MOMENTS.catch, 1], [.24, .75], [BOARD_LEDGE_GRAB_MOMENTS.kick, -1],
+  [.54, 1], [BOARD_LEDGE_GRAB_MOMENTS.pull, .7], [.775, -.85], [BOARD_LEDGE_GRAB_MOMENTS.over, -.63], [.93, .83], [1, 0],
 ];

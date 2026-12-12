@@ -270,41 +270,33 @@ skating before, during and after both: `player.board-clamber` and `player.board-
 the clips are the pose, scrubbed by that clock. Each is as long as its ledge asks: the clamber 0.36 s and 0.1 s
 for each metre it rises (0.46 s onto a 1 m top); the grab 0.5 s and 0.12 s for each metre over 1.25 m.
 
-The clamber, as shares of its length:
+On the **low clamber** he winds down over the board, steps onto the left foot and drives the right
+knee past his bracing hand. His trailing heel stays out through the first stretch. He looks down the
+nose as both legs tuck, then opens the front leg and throws the free arm behind him. An ollie that
+comes up short joins at the scoop. He reaches for the lip throughout the approach.
 
-| Part | Share | What he does |
-|---|---|---|
-| roll in | 0–0.12 | from the ground only: still on the deck and sinking on it, the right hand going down for the deck's edge and the left out for the top |
-| step off | 0.12–0.27 | the left foot goes straight down to the ground beside the deck, toes first, and takes his weight, and the deck's nose comes up into his right hand; he is lowest as the foot is loaded, 0.3 m under where he rode, and its knee gives (about 30°) and straightens again as he goes up off it |
-| up and over | 0.27–0.64 | up off that foot with his hand on the top; the right knee leads the left over the lip; his hips pass 0.62 m over the top on that arm, the deck on its edge at his right hip with its wheels out |
-| put | 0.64–1 | the arm pushes him on and trails; his legs open down and the deck goes level under them; he is let go just over the top |
+On the **high catch** his left glove hooks the edge at 17% of the climb. He swings from that arm,
+sets his feet on the wall in succession and compresses at 38%. The board trails low while he gathers.
+He kicks off the left foot, brings his chest over the lip at 62% and presses through the open palm.
+At 82% his hips are over the top and the right hand has sent the board ahead of the knees.
+When riding switch, the catching shoulder starts at the back. It turns square in 0.085 s and the
+glove hooks the top 8 cm from the edge to take the load on time.
 
-Met in the air (an ollie that came up short) there is no roll in and no foot on the ground: the deck is in his
-hand from the first frame, his pelvis is held no more than 0.33 m over the top while his hand bears on it, and
-he goes over as he does from the ground. Come to it higher than his arm reaches down, he folds over the lip and
-the hand goes with him without bearing.
+`BOARD_LEDGE_SWEEP` keys the nose angle and the forward and vertical travel of the right-hand grip
+for each climb. The deck moves clear of his feet and turns onto its rail over 0.145 s. The return
+begins 0.19 s before the end, with the deck flat under his feet by the last 0.02 s. The lift, roll and
+sideways sweep each ease once on their own interval. The fingers close as the rail reaches the glove
+and open as the wheels turn down. The hips shift across the support hand and back into skate stance.
 
-The ledge grab, for a lip over his chest that an ollie has brought within reach:
-
-| Part | Share | What he does |
-|---|---|---|
-| off | 0–0.07 | in the air over the deck with the left arm thrown up for the lip; the deck is taken in his right hand |
-| catch | 0.07–0.17 | his fingers are over the lip and he is at his full length under it (his pelvis no more than 1.05 m under the top), his legs still trailing the way he came |
-| gather | 0.17–0.38 | his weight comes onto the arm and his legs swing in to the face, the left foot first; gathered against it with his knees up |
-| drive | 0.38–0.62 | the left leg throws him up the face and the right knee comes up for the top; the pull turns into a press with his chest at the lip |
-| over | 0.62–0.82 | hips over the lip on a straight arm, knees under his chest, the deck level at his hip |
-| put | 0.82–1 | the arm pushes and trails; his legs open down for the deck going under them |
-
-Both end the same way. He comes down onto the top as off a kerb, and gameplay keys the landing on the deck
-(`BOARD_LEDGE_AFTER`, 0.36 s): he is let go folded over the deck, his pelvis 0.23 m under his riding height;
-it gives to 0.31 m under it by 0.12 s, is back up at it by 0.24 s and settles. That is as deep as an ordinary
-ollie's landing and twice as quick.
+After touchdown, `BOARD_LEDGE_AFTER` carries the first compression to 0.105 s, the rebound to 0.235 s
+and a small second dip to 0.335 s. The arms follow the shoulders 0.04 s later. The motion settles by
+0.46 s with both soles on the deck.
 
 | Profile | Torso, upper arm, forearm, thigh, shin | Where it squashes and stretches |
 |---|---|---|
-| `board-clamber` | .12 .07 .11 .10 .13 | keyed to the clip's own beats (`BOARD_CLAMBER_ELASTIC_BEATS`): a squash building as he sinks on the deck, fullest as he steps off it; all but his own length again as the foot is loaded; a stretch going up off it onto his arm, fullest as the foot leaves the ground; a squash folded over his hand at the lip; a stretch as his legs open down for the deck, and his own length again as it is under his feet. Gameplay keys the same lengths while he is still rolling in (`skateBoardClamberElasticity`), so the sink is one curve across the frame the clip becomes his pose |
-| `board-ledge-grab` | .13 .11 .15 .11 .14 | keyed to `BOARD_LEDGE_GRAB_ELASTIC_BEATS`: a little length as the deck is taken; the full stretch at the catch, his whole weight on one arm; the full squash gathered against the face; long again up it; a squash over his hand at the lip; a stretch opening down for the deck, and his own length again as it is under his feet |
-| `board-ledge-board` | .12 .08 .12 0 0 | back on the deck after either (`skateBoardLedgeElasticity`): the give and the rebound as he lands on the top, his trunk to 0.88 of its length by 0.12 s and 1.06 by 0.24 s. The squash comes on from his own length, where the clip leaves him (each clip's lengths end as they begin, at 1), and is whole as the landing has given. The deck owns both feet then, so the legs keep their lengths |
+| `board-clamber` | .165 .09 .13 .10 .13 | Compress on the roll in, take weight at close to normal leg length, stretch through the drive, tuck over the glove and extend to catch the board. `skateBoardClamberElasticity` samples the same curve on approach. |
+| `board-ledge-grab` | .18 .12 .16 .12 .15 | Stretch at the hang and again on the kick. Fold at the wall and over the lip. |
+| `board-ledge-board` | .145 .09 .14 0 0 | Compress the torso to about 0.86 of its length, rebound to 1.13 and settle. Keep leg lengths fixed for the sole contacts. |
 
 Two things about these lengths are not what they look like. A limb that holds something is keyed short only
 where it has room to be: his pelvis is where its path has it, so a planted leg keyed short under it is a
@@ -315,22 +307,16 @@ tuck is not applied (it cut his legs by a fifth, and lifted his feet off the dec
 keyed by `board-ledge-board` alone (with the air's catch over it his trunk was squashed to two thirds of its
 length).
 
-What is held is solved after the segment lengths and only as far as the limb goes: his left hand at one place
-on the top while it bears on it, the foot he stepped off onto where it came down, each foot where it is set on
-the face in the grab, and his right hand under the deck's rail while it carries it. Nothing of him or of the
-deck is in the ledge or the ground on the way: his soles, heels and toes, his knees and his palm are kept out
-of both, his feet are level on what they are on, and the deck's nose, tail and wheels clear the lip and the
-ground. Nothing is somewhere else from one frame to the next either: a foot or a hand goes no further in a
-frame than a limb swings (15 m/s), no foot is tipped faster than a foot turns, a knee is turned out of the
-ledge over three frames and let back over as many, and his pelvis is on one path from the frame the move
-begins. The foot he steps off onto reaches for its place at the leg's full length from the frame it leaves the
-deck (his pelvis is still too high for it to be down), and what keeps a foot out of the ground or the ledge
-moves it there in a line: a leg solved part of the way to a place swings its knee part of the way round, and
-slid the planted foot.
+After setting segment lengths, the contact solver places the supporting hand, the planted foot and
+the right glove on the rail. It also keeps the soles, heels, toes, knees and deck clear of the lip.
+A foot or hand can swing at up to 15 m/s relative to the ground or the rider. The trailing glove can
+reach 18 m/s during the switch catch. A knee turns out of the ledge over three frames and eases back
+over another three. The stepping foot reaches for the ground from the moment it leaves the board.
+The knee bends as the hips descend over that foot.
 
 An ollie popped right at the wall takes the deck up with its nose already in the face: the ride draws it there
 as he rolls in. It is not thrown up the face for that. The lift it was owed as it was last drawn is given as it
-goes out from under his feet (the first half of its 0.12 s to his hand), and by then its nose has been popped
+goes out from under his feet (the first half of its 0.145 s to his hand), and by then its nose has been popped
 up out of the face, two or three frames. Given at once, that lift put the deck up the face for one frame and
 brought it back down: 0.6 m with the board at full size. The deck's reach is the board's own
 (`skateboardSettings`), so at 0.74 of that size its nose is less far into the face and the throw is smaller;
@@ -368,19 +354,11 @@ wall's or the hang's.
   grab, no grab taken or trick called, the plain transfer's score.
 - `npm run check:vert-run-up`: the three vert run-up clips on the real rig on
   eleven fixture walls: hands on the coping, pelvis on its path, nothing popping.
-- `npm run check:board-ledge` (`tools/test-board-ledge.mjs`): the board clamber
-  and the board ledge grab on fourteen fixture ledges. 38 rule checks (which
-  tops are gone up from the ground and from a board air, at what pace, what
-  is left alone, and what a flip, a spin or a grab he was in comes to), then
-  five performances on the real rig (the clamber from the ground, from a board
-  air and out of a flip, the ledge grab, and the ledge grab from an ollie popped
-  right at the wall): on the board before and after, nothing in the ledge or the
-  ground, the left hand on its hold and the deck in the right, feet on the deck
-  rolling in and the planted foot still, the sink, the crest and the landing's
-  give and rebound, its squash the move's own, and no part of him further in a
-  frame than a body moves. The deck's measures are read from the board's
-  settings, at whatever size it is; popped at the wall, the deck is not thrown
-  up the face and brought back down.
+- `npm run check:board-ledge` runs 39 rule checks on fourteen fixture ledges, then measures seven
+  climbs on the real rig. It covers rolling in, a short ollie, an interrupted flip and both normal
+  and late high catches in each stance. It checks planted contacts, clearance, the path of the pelvis,
+  and the stretch on the drive and rebound. The deck must turn less than 30° per 60 Hz frame and
+  its centre must move at less than 22 m/s relative to the skater.
 - `tools/test-skate-contacts.mjs`: 13,382 contact/trick frames; 1.99 mm maximum
   sole and 1.00 mm palm error in the fixture. 552 of them are settled poses
   (air, ride, charge, manual and every grab, in both stances) turned on the

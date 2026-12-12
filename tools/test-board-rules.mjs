@@ -128,6 +128,57 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     });
   }
 
+  // The spin axis belongs to the launch, including grabs and an air
+  // crossing the end of the side view. Old takes still use horizontal.
+  const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+  const recorder = new Recorder(), playback = new Replayer();
+  recorder.start('board-rules'); recorder.record(makeInput({ moveY: 1 }));
+  const take = recorder.export();
+  assert.equal(take.sideSpinPolicy, 1);
+  assert.equal(isReplayFile({ ...take, sideSpinPolicy: 2 }), false);
+  const zone = dir => ({ t: 'zone', p: [0, 0, 0], s: [380, 1, 18], dir, sideOn: true });
+  for (const dir of ['E', 'W']) {
+    run(floor([zone(dir)]), ({ p, level, step, mount }) => {
+      const moveX = dir === 'E' ? 1 : -1;
+      mount({ moveX });
+      p.chargeTimer = .4; p.chargedJump(dt);
+      assert.ok(p.airFromSkate && p.state === 'air');
+      step(3, { moveX }); step(2, { moveX: -moveX, moveY: .29 });
+      assert.equal(p.grabSpinAngle, 0, 'travel and stick drift do not start a spin');
+      level.zones.length = 0;
+      step(3, { moveX, moveY: 1 });
+      assert.ok(p.grabSpinAngle < 0, 'up turns on the way out of a side view');
+      step(7, { moveY: -1, grabHeld: true });
+      assert.ok(p.grabPhase !== 'none' && p.grabSpinAngle > 0, 'down rotates a grab the other way');
+    });
+  }
+  for (const legacy of [true, false]) {
+    playback.begin(legacy ? { ...take, sideSpinPolicy: undefined } : take);
+    try {
+      run(floor(legacy ? [zone('E')] : []), ({ p, step, mount }) => {
+        mount(legacy ? { moveX: 1 } : { moveY: 1 });
+        p.chargeTimer = .4; p.chargedJump(dt);
+        step(3, { moveY: 1 });
+        assert.equal(p.grabSpinAngle, 0, 'forward travel or a legacy take keeps its original axis');
+        step(3, { moveX: -1 });
+        assert.ok(p.grabSpinAngle > 0, 'left still rotates');
+      });
+    } finally { playback.end(); }
+  }
+
+  // A pipe can be seen across its section even outside a travel zone.
+  run(floor([{ t: 'vertramp', vkind: 'half', sideOn: true, p: [0, 40, 0], len: 12, yaw: 0, w: 2.5, rise: 3.5 }],
+    { spawn: [0, 40.2, 0] }), ({ p, step }) => {
+    step(30);
+    p.freeSkate = true; p.axisF.set(1, 0, 0); p.axisL.set(0, 0, -1); p.speed = 20;
+    step(120, { moveX: 1 }, () => p.pipeHang);
+    assert.ok(p.pipeHang && p.vertAir, 'the pump launches a hang');
+    step(3, { moveX: -1 });
+    assert.equal(p.grabSpinAngle, 0, 'reversing travel in the hang is still horizontal');
+    step(3, { moveY: -1 });
+    assert.ok(p.grabSpinAngle > 0, 'down spins the hang');
+  });
+
   // ---- A side-scrolling line: the board points up the line or down it.
   run(floor([{ t: 'zone', p: [0, 0, 0], s: [380, 1, 18], dir: 'E', sideOn: true }]), ({ p, level, step, mount }) => {
     assert.equal(level.zoneAt(0, 0)?.line, true, 'the floor is played on one line');

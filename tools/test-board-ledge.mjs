@@ -284,20 +284,24 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
   // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
   // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
-  for (const [label, name, speed, ollie, flip, late] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
-    ['ledge grab popped at the wall', 'high', 10, [20, 4], undefined, true]]) {
+  for (const [label, name, speed, ollie, flip, late, ridingSwitch] of [['clamber', 'waist', 10, null], ['clamber from the air', 'head', 10, [8, 4]], ['clamber out of a flip', 'head', 10, [8, 4], 12], ['ledge grab', 'high', 10, [12, 4]],
+    ['ledge grab popped at the wall', 'high', 10, [20, 4], undefined, true],
+    ['ledge grab riding switch', 'high', 10, [12, 4], undefined, false, true],
+    ['ledge grab popped at the wall riding switch', 'high', 10, [20, 4], undefined, true, true]]) {
     const x = laneX(name), top = FLOOR + laneTop(name);
     // (6 m of ordinary riding first: what he is drawn as when it begins is the ride's own picture)
     const z0 = FACE_Z + (ollie ? ollie[1] + 0.56 : 3.2) + 6;
     p.respawn(level, true, false, { position: new V3(x, FLOOR + 0.05, z0), heading: new V3(0, 0, -1) });
     p.pos.set(x, FLOOR, z0); p.prevPos.copy(p.pos); p.state = 'ride'; p.grounded = true; p.groundHit = p.queryGround(level);
     p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.freeSkate = p.skateOn = true; p.speed = speed;
+    if (ridingSwitch) p.stance = -p.stance;
     // How far into the solid a point is (the ground in front of the face, the ledge behind it), m.
     const inSolid = (q, r) => { const inside = FACE_Z - q.z; return inside > 0 ? Math.min(top - (q.y - r), inside + r) : FLOOR - (q.y - r); };
     let f0 = -1, kind = '', seen = false, frames = 0, offBoard = 0, before = null, rode = NaN, riding = NaN;
     const worst = { body: -Infinity, bodyAt: '', deck: -Infinity, deckAt: '', hand: -Infinity, bearing: 0, plant: Infinity, held: -Infinity, holding: 0, jump: 0, jumpAt: '', sole: 0, soled: 0,
       rolled: 0, rolling: 0, slid: 0, planted: 0, tucked: Infinity, squashed: Infinity, shortened: Infinity, dipped: 0 };
-    let deckWas = 0;
+    let deckWas = 0, maxTurn = 0, maxShift = 0, longest = 1, reboundLength = 1;
+    const lastDeck = new V3(), lastRotation = new THREE.Quaternion();
     const hips = [];
     for (let i = 0; i < 500; i++) {
       if (f0 < 0 && p.pos.z <= z0 - 6) f0 = i;
@@ -317,11 +321,22 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       // Him, and the deck, against the ledge and the ground.
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
       for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
+      // The endpoints alone miss a snap as the deck rolls onto its edge
+      // or is laid flat. Measure the rendered orientation and centre too.
+      const rotation = p.boardG.getWorldQuaternion(new THREE.Quaternion());
+      const centre = p.boardG.getWorldPosition(new V3()).sub(p.pos);
+      if (before) {
+        maxTurn = Math.max(maxTurn, lastRotation.angleTo(rotation) / dt);
+        maxShift = Math.max(maxShift, centre.distanceTo(lastDeck) / dt);
+      }
+      lastDeck.copy(centre); lastRotation.copy(rotation);
       const M = p.boardG.matrixWorld, inverse = new THREE.Matrix4().copy(M).invert();
       for (const [part, dx, dy, dz] of DECK) { const q = new V3(dx, dy, dz).applyMatrix4(M); const d = inSolid(q, 0); if (d > worst.deck && !(late && frames <= 2)) { worst.deck = d; worst.deckAt = `${part}, ${where}`; } if (part === 'nose' || part === 'tail') points['deck ' + part] = q;
         // (taken up from where the ride had it, its middle only goes up on its way to his hand)
         if (part === 'middle' && b && frames <= 6) { if (frames > 1) worst.dipped = Math.max(worst.dipped, deckWas - q.y); deckWas = q.y; } }
       const lengths = LENGTHS.map(control => p.playerAnimationBridge.deformationValue(control));
+      if (b) longest = Math.max(longest, lengths[0]);
+      else if (p.boardLedgeAfterT >= 0) reboundLength = Math.max(reboundLength, lengths[0]);
       const offDeck = side => { const q = points[`socket-foot-${side}`].clone().applyMatrix4(inverse); return Math.max(Math.abs(q.y - DECK_TOP), Math.max(0, Math.abs(q.x) - DECK_WIDE), Math.max(0, Math.abs(q.z) - DECK_HALF)); };
       // His hands: the left on the top while it bears on it, the right on the deck while it carries it.
       if (b) {
@@ -365,6 +380,9 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     }
     assert.ok(worst.squashed > 0.84 && worst.squashed < 0.95 && worst.shortened > 0.97, `${label}: the landing's squash is not the move's own (his trunk ${worst.squashed.toFixed(3)} of its length, a leg ${worst.shortened.toFixed(3)} of its)`);
     assert.ok(worst.soled >= 40 && worst.sole < 0.06, `${label}: his feet are not on the deck after it (${worst.sole.toFixed(3)} m off it)`);
+    assert.ok(maxTurn < Math.PI * 10, `${label}: deck turns ${THREE.MathUtils.radToDeg(maxTurn * dt).toFixed(1)} degrees in one frame`);
+    assert.ok(maxShift < 22, `${label}: deck scoops at ${maxShift.toFixed(1)} m/s relative to the rider`);
+    assert.ok(longest > 1.12 && reboundLength > 1.08, `${label}: missing extension on the drive or rebound (${longest}, ${reboundLength})`);
     assert.ok(worst.jump < 0.75, `${label}: a part of him is somewhere else from one frame to the next (${worst.jump.toFixed(3)} m: ${worst.jumpAt})`);
     if (late) assert.ok(worst.dipped < 0.03, `${label}: the deck is thrown up the face as he takes it up, and comes back down (${worst.dipped.toFixed(3)} m)`);
     // Its weight.

@@ -52,7 +52,7 @@ const PROFILES:Record<string,Amplitudes> = {
   // grab hangs his whole weight off one arm at the catch, so its arms go
   // longer; it is squashed against the face and long again up it. Back on the deck the deck owns both feet, so the
   // landing's give and rebound there keep the legs' lengths.
-  'board-clamber':[.12,.07,.11,.10,.13], 'board-ledge-grab':[.13,.11,.15,.11,.14], 'board-ledge-board':[.12,.08,.12,0,0],
+  'board-clamber':[.165,.09,.13,.10,.13], 'board-ledge-grab':[.18,.12,.16,.12,.15], 'board-ledge-board':[.145,.09,.14,0,0],
   'launch-rise':[.14,.10,.15,.08,.10], 'launch-float':[.045,.05,.075,.045,.065],
   'launch-gather':[.05,.035,.05,.025,.035],
   'launch-board-rise':[.12,.10,.15,0,0], 'launch-board-float':[.04,.05,.075,0,0],

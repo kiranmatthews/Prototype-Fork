@@ -17,3 +17,8 @@ export function legacyBoardRulesReplay(): boolean { return legacyReplay; }
 let legacyParkStart = false;
 export function setLegacyParkStartReplay(value: boolean): void { legacyParkStart = value; }
 export function legacyParkStartReplay(): boolean { return legacyParkStart; }
+
+// Earlier takes used left/right for spins even while travelling across the screen.
+let legacySideSpin = false;
+export function setLegacySideSpinReplay(value: boolean): void { legacySideSpin = value; }
+export function legacySideSpinReplay(): boolean { return legacySideSpin; }
