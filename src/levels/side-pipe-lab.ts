@@ -382,7 +382,8 @@ for (const pad of CRUMBLE_STAIRS) {
 // spring — the one row in the basin hangs a shell bounce up.
 export const BASIN = { x0: STAIRS_X0 + 27, x1: STAIRS_X0 + 87, top: r(DOWN.top - 6) };
 pit(STAIRS_X0, BASIN.x0, BASIN.top, 'Plunge: the drop under the falling stairs');
-export const TRAMPOLINE = { x0: BASIN.x1 - 6, x1: BASIN.x1, top: BASIN.top, speed: 16, held: 1.4 };
+// Keep the regular arc below the perch grab and the held arc on its near edge, before the boxes.
+export const TRAMPOLINE = { x0: BASIN.x1 - 6, x1: BASIN.x1, top: BASIN.top, bounce: 16.3, held: 1.4 };
 floor(BASIN.x0, TRAMPOLINE.x0, BASIN.top, 'Basin floor');
 checkpoint(BASIN.x0 + 3, BASIN.top, 'Checkpoint 4: the bottom of the plunge');
 pyramid(BASIN.x0 + 6.5, BASIN.top, 'wood', 'Basin: stack after the checkpoint');
@@ -401,7 +402,7 @@ actStone = SAND;
 // onto the perch above the ledge. (Let go on the way up and the rise is cut.)
 floor(TRAMPOLINE.x0, TRAMPOLINE.x1, r(BASIN.top - 0.5), 'Basin: the bed under the trampoline', STONE_DARK);
 add({ t: 'trampoline', p: [(TRAMPOLINE.x0 + TRAMPOLINE.x1) / 2, TRAMPOLINE.top, 0], s: [TRAMPOLINE.x1 - TRAMPOLINE.x0, 0.5, DEPTH],
-  speed: TRAMPOLINE.speed, amp: TRAMPOLINE.held, grp: GR.hazards, nm: 'Trampoline: jump onto it; keep Jump held through the bounce for the high one' });
+  bounce: TRAMPOLINE.bounce, legacyBounce: 16, amp: TRAMPOLINE.held, grp: GR.hazards, nm: 'Trampoline: jump onto it; keep Jump held through the bounce for the high one' });
 for (const h of [1.6, 2.8, 4]) fruit(TRAMPOLINE.x0 + 2, TRAMPOLINE.top + h);
 export const LEDGE_A = { x0: BASIN.x1, x1: BASIN.x1 + 18, top: r(BASIN.top + 3) };
 floor(LEDGE_A.x0, LEDGE_A.x1, LEDGE_A.top, 'Climb: first ledge');

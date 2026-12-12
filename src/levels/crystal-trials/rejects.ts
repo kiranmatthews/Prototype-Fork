@@ -124,7 +124,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "speed": 22,
+        "bounce": 26,
+        "legacyBounce": 22,
         "amp": 1.25
       },
       {
@@ -2825,7 +2826,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "speed": 22,
+        "bounce": 22.3,
+        "legacyBounce": 22,
         "amp": 1.25
       },
       {
@@ -2944,7 +2946,8 @@ const EARLY_REJECTS: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "speed": 22,
+        "bounce": 22.3,
+        "legacyBounce": 22,
         "amp": 1.25
       },
       {

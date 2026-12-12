@@ -117,7 +117,7 @@ for (const [i, { material, label, tex, color }] of SOUND_BAYS.entries()) {
     uvs: [0,0, 1,0, 1,1, 0,1],
   });
   if (material === 'rubber') add('bounce test', {
-    t: 'trampoline', p: [8.4, .12, z - 20], s: [3.2, .28, 6], speed: 15, amp: 1.2,
+    t: 'trampoline', p: [8.4, .12, z - 20], s: [3.2, .28, 6], bounce: 22, legacyBounce: 15, amp: 1.2,
   });
 }
 

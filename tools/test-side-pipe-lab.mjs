@@ -330,7 +330,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(killed('spiker').some(k => k.x < BASIN.x1), 'basin: the Bristleback is spun');
   assert.ok(level.enemies.some(e => e.kind === 'turtle' && e.alive) && run.stomps.length === 0, 'basin: the Mossback is jumped clean over');
   // The climb.
-  assert.ok(run.bounces.length === 1 && Math.abs(run.bounces[0].vV - TRAMPOLINE.speed) < 0.6,
+  assert.ok(run.bounces.length === 1 && Math.abs(run.bounces[0].vV - TRAMPOLINE.bounce) < 0.6,
     `trampoline: one bounce at its plain launch speed (${run.bounces.map(b => f1(b.vV))})`);
   assert.ok(killed('floater').length === 2, 'climb: both Watchers fall to a jump-spin');
   const rides = [LIFT1, LIFT2, FERRY].map(m => run.rides.find(r => r.x > m.x0 - 0.5 && r.x < m.x1 + 0.5));
@@ -942,7 +942,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   {
     const high = play({ heldBounce: true, from: [BASIN.x0 + 1, BASIN.top + 0.12], seconds: 14,
       until: (log, q) => log.bounces.length > 0 && q.grounded });
-    assert.ok(high.bounces.length === 1 && Math.abs(high.bounces[0].vV - TRAMPOLINE.speed * TRAMPOLINE.held) < 0.8,
+    assert.ok(high.bounces.length === 1 && Math.abs(high.bounces[0].vV - TRAMPOLINE.bounce * TRAMPOLINE.held) < 0.8,
       `trampoline: Jump held at the landing launches at ${f1(high.bounces[0]?.vV ?? 0)} m/s (${TRAMPOLINE.held} times the plain bounce)`);
     measured.heldBounce = f1(high.bounces[0].vV);
     assert.ok(Math.abs(p.pos.y - PERCH.top) < 0.05 && p.pos.x > PERCH.x0 && p.pos.x < PERCH.x1 && high.grabs === 0,

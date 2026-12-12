@@ -151,13 +151,13 @@ into a timber frame, exactly as big as its pad.
 
 - It is **walked on like a floor**, and the net gives under a walker (0.4 m at the middle of a 5 m one).
   It goes down no further than whatever lies under it: a net laid on a solid floor does not sag.
-- **A body that lands on it is thrown**: 16 m/s here, 3.9 m up. **With Jump held at the landing** it is
-  thrown a quarter harder: 20 m/s, 6.1 m. In the air, a second press of Jump is the double jump; keep it
-  held from there down onto the net.
+- **Landing on either net** launches Bone Man at 17.5 m/s, about 4.5 m up. Hold **Jump** through
+  contact for 21.875 m/s and about 7.1 m of lift. Moving fast enough during the rise adds one turn.
+  Steering, the extra jump and the landing roll work as they do on Carlisle Coast.
 - The whole of the pad throws, frame and all, as the plain pad did.
 - A board that rolls onto one catches in the ropes and trips. Jumped onto, it is thrown like a walker.
-- The second net here stands against a 5 m wall. The plain bounce comes up 1.1 m short and comes back
-  down on the net; the held one clears the top with a metre to spare.
+- The second net stands against a 5 m wall. A plain bounce peaks about half a metre below the top.
+  A held bounce clears it by about 2 m.
 
 ### Rope swings
 
@@ -198,10 +198,8 @@ swings 3.4 m each way on a round of 4.6 s.
 - **The wheel** (`orbit: [5, 3.2]`, `axis: 'z'`) turns one way only: a deck comes over the top going west,
   down past the west floor, under, and up past the east floor. It is stepped onto as it comes level with
   the west floor and ridden under, 3.2 m down, for 6.3 s.
-- **The springboard** (`bounce: 16`) throws a body 3.75 m up, and a running body is 5.5 m on before it is
-  down to the 3 m shelf. It slides 1.3 m each way and no further from the wall than its middle can throw
-  him. It is 0.8 m high: it is landed on from a jump (a running tap pressed 5.6 m short of where it will
-  be).
+- **The springboard** (`bounce: 20`) launches Bone Man about 5.9 m up. It slides 1.3 m each way and
+  stays within jumping range of the 3 m shelf. Jump onto the board from the floor 0.8 m below it.
 - **The turntable** (`spin: 20`) lies along the line every 9 s and is under both brinks for a second
   either side of that. Across the line it is a 3.6 m island, a tap from either floor.
 - **The lift** (`lit`) carries a brazier, which is a light and nothing else.

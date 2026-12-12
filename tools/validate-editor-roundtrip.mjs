@@ -577,7 +577,7 @@ const NEW_PRIMITIVE_FIXTURE = {
       p: [-40, 0, -10],
       s: [7, 0.6, 3],
       yaw: 37,
-      speed: 19,
+      bounce: 19,
       amp: 1.4,
     },
     {
@@ -961,8 +961,9 @@ function assertPrimitiveFixture(canonical, level) {
   const speedPads = level.groundMeshes.filter((mesh) => mesh.name === "speedpad");
   assert.equal(trampolines.length, 2);
   assert.equal(speedPads.length, 2);
-  assert.equal(trampolines[0].userData.trampolineBounce, 16);
+  assert.equal(trampolines[0].userData.trampolineBounce, 22);
   assert.equal(trampolines[0].userData.trampolineHeldMult, 1.25);
+  assert.equal(trampolines[1].userData.trampolineBounce, 19);
   assert.equal(speedPads[0].userData.speedPadSpeed, 48);
   assert.equal(speedPads[0].userData.speedPadHold, 3.9);
   assert.equal(level.trickGates.length, 6);

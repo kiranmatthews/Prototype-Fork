@@ -441,7 +441,8 @@ export function streetLine(
           t: 'trampoline',
           p: world(centre),
           s: [13, 0.14, 29],
-          speed: 16.8,
+          bounce: 19,
+          legacyBounce: 16.8,
           amp: 1.04,
         });
       else {
@@ -449,14 +450,16 @@ export function streetLine(
           t: 'trampoline',
           p: world([a[0] - 0.5, a[1] - 4.5, a[2] - 0.18]),
           s: [15.5, 0.14, 23],
-          speed: 16.8,
+          bounce: 19,
+          legacyBounce: 16.8,
           amp: 1.04,
         });
         part('Second spring under the balcony', {
           t: 'trampoline',
           p: world([a[0] + 1.8, a[1] + 17.5, a[2]]),
           s: [17, 0.14, 21],
-          speed: 16.8,
+          bounce: 19,
+          legacyBounce: 16.8,
           amp: 1.04,
         });
       }
@@ -492,7 +495,8 @@ export function streetLine(
         t: 'trampoline',
         p: world([mark(0.47)[0], mark(0.47)[1], mark(0.27)[2] - 0.12]),
         s: [width + 1.4, 0.12, (b[1] - a[1]) * 0.4],
-        speed: 15.5,
+        bounce: 18,
+        legacyBounce: 15.5,
         amp: 1.05,
       });
       slab(

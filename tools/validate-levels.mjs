@@ -173,6 +173,10 @@ for (const [levelIndex, level] of (payload.levels ?? []).entries()) {
       if (component[key] !== undefined && !Number.isFinite(component[key]))
         errors.push(`${path}.${key} must be finite when present`);
     }
+    if (component.bounce !== undefined &&
+        (!["trampoline", "mover"].includes(component.t) || !Number.isFinite(component.bounce) ||
+          component.bounce < .1 || component.bounce > 160))
+      errors.push(`${path}.bounce must be a trampoline or mover launch speed from 0.1 to 160 m/s`);
     if (
       component.t === "trampoline" &&
       component.amp !== undefined &&

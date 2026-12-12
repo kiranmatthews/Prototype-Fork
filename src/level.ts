@@ -51,7 +51,7 @@ import {createWaterfallClimbCurtain} from './waterfallClimbMaterials';
 import { HazardVisuals } from './hazardVisuals';
 import { createCarlisleCones, isCarlisleConeRow } from './carlisleCone';
 import { createCarlisleShipyard, isCarlisleShipyard, isCarlisleMassing } from './carlisleShipyard';
-import { marineNetBounds } from './trampolineSurface';
+import { marineNetBounds, trampolineBounce } from './trampolineSurface';
 import {createTribalTrampolines,isTribalTrampoline} from './tribalTrampolines';
 import { createRopeTrampolines } from './ropeTrampolines';
 import { AncientGatesMechanisms } from './ancientGatesMechanisms';
@@ -860,7 +860,7 @@ export interface CustomComponent {
     | "rope" // sagging grindable rope: p = center (rope height), len along yaw, amp = sag, shake = grind-seconds before it snaps
     | "terrain" // DISPLACED GROUND STRIP: a rolling, winding, bumpy floor. p = the near end (highest z), pts = centreline nodes in the rail convention ([dx, dz, corner radius, dy]) relative to p, w = width across, amp = bump height, berms = mossy kerbs + grindable lips down both sides, curve:'spline' eases the whole cross-section through its nodes. The one component that is not a flat box.
     | "woodpath" // CURVED TIMBER/BAMBOO ROAD: pts = 3D centreline nodes, widths = per-node deck widths, 5th point value = bank degrees. One closed swept mesh owns seamless collision; planks/scaffold are visual.
-    | "trampoline" // broad bounce deck: p = top centre, s = [w,h,d], speed = launch velocity, amp = held-Jump multiplier
+    | "trampoline" // broad bounce deck: p = top centre, s = [w,h,d], bounce = launch velocity, amp = held-Jump multiplier
     | "speedpad" // board boost deck: p = top centre, s = [w,h,d], speed = target speed, cycle = hold seconds
     | "trickgate" // circular trick lock: p = aperture centre, yaw = plane heading, trick selects the required deck trick, radius = opening
     | "trickrail" // grind path locked until its required deck trick starts; straight or pts like rail
@@ -921,7 +921,8 @@ export interface CustomComponent {
   travelPhase?: number; // ropeswing: independent anchor cycle phase; absent follows phase for legacy files
   orbit?: [number, number]; // mover: ellipse radii in the plane normal to axis; p is its centre
   spin?: number; // mover: continuous yaw in degrees per second, independent of translation
-  bounce?: number; // mover: optional native trampoline launch velocity
+  bounce?: number; // trampoline or sprung mover: launch m/s. Old static pads used speed.
+  legacyBounce?: number; // pre-conversion impulse for playback of older runs only
   vkind?: "quarter" | "half"; // vertramp: one wall, or two facing each other with a flat between
   arc?: number; // vertramp: degrees round the transition (90 = vertical lip, ~60 = a crestable bowl wall)
   arcSteps?: number; // vertramp: bounded authored profile resolution; absent preserves the course default
@@ -2813,7 +2814,7 @@ const LEVEL_DATA_KEYS = new Set([
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
-  "orbit", "spin", "bounce",
+  "orbit", "spin", "bounce", "legacyBounce",
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
@@ -3079,7 +3080,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   )
     return null;
   const numericKeys: (keyof CustomComponent)[] = [
-    "spin", "bounce",
+    "spin", "bounce", "legacyBounce",
     "minefieldTrap", "loopRadius", "loopOffset",
     "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing",
@@ -3334,7 +3335,10 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.cycle !== undefined && component.cycle <= 0))) return null;
     if (component.orbit !== undefined && (component.t !== 'mover' || !finiteTuple(component.orbit, 2) || component.orbit.some(r => r < 0 || r > 120))) return null;
     if (component.spin !== undefined && (component.t !== 'mover' || Math.abs(component.spin) > 180)) return null;
-    if (component.bounce !== undefined && (component.t !== 'mover' || component.bounce < .1 || component.bounce > 160)) return null;
+    if (component.bounce !== undefined && ((component.t !== 'mover' && component.t !== 'trampoline') ||
+        component.bounce < .1 || component.bounce > 160)) return null;
+    if (component.legacyBounce !== undefined && (component.bounce === undefined ||
+        component.legacyBounce < .1 || component.legacyBounce > 160)) return null;
     aggregateNodes +=
       (component.pts?.length ?? 0) + (component.widths?.length ?? 0) + (component.wallHeights?.length ?? 0);
     if (aggregateNodes > MAX_AGGREGATE_NODES) return null;
@@ -3846,7 +3850,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           return null;
         break;
       case "trampoline":
-        if ((component.speed ?? 16) <= 0 || (component.amp ?? 1.25) < 1)
+        if ((component.speed !== undefined && component.speed <= 0) || (component.amp ?? 1.25) < 1)
           return null;
         break;
       case "speedpad":
@@ -9108,8 +9112,7 @@ export class Level {
             moving.mesh.rotation.y = moving.restYaw;
             if (c.orbit || c.spin) moving.carry = new THREE.Matrix4();
             if (c.bounce !== undefined) {
-              moving.mesh.userData.trampolineBounce = c.bounce;
-              moving.mesh.userData.trampolineHeldMult = 1.25;
+              this.configureTrampoline(moving.mesh, c);
               if (isCarlisleShipyard(data)) moving.mesh.userData.trampolineNetBounds = marineNetBounds(s[0], s[2]);
             }
             this.applyAuthoredMovingSurface(moving.mesh,c);
@@ -9246,8 +9249,7 @@ export class Level {
             else this.crystal(c.p[0], c.p[1], c.p[2]);
           } else if (c.t === "trampoline") {
             const pad = this.buildMechanicPad(c, 0xff8a2b, 0x4a1600);
-            pad.userData.trampolineBounce = Math.max(0.1, c.speed ?? 16);
-            pad.userData.trampolineHeldMult = Math.max(1, c.amp ?? 1.25);
+            this.configureTrampoline(pad, c);
             if (isCarlisleShipyard(data)||isTribalTrampoline(c)) pad.userData.trampolineNetBounds = marineNetBounds(c.s?.[0] ?? 5, c.s?.[2] ?? 5);
           } else if (c.t === "speedpad") {
             const pad = this.buildMechanicPad(c, 0x2bdfff, 0x00334a);
@@ -14486,6 +14488,13 @@ export class Level {
           this.walls.push(new THREE.Box3().setFromPoints([foot, head]).expandByScalar(layout.profile.postRadius + 0.015));
         }
     for(let i=wallBefore;i<this.walls.length;i++)this.worldWallSources.set(this.walls[i],deck);
+  }
+
+  private configureTrampoline(mesh: THREE.Mesh, c: CustomComponent): void {
+    const pad = mesh.userData;
+    pad.trampolineBounce = Math.max(.1, trampolineBounce(c));
+    pad.trampolineHeldMult = c.t === 'mover' ? 1.25 : Math.max(1, c.amp ?? 1.25);
+    pad.trampolineLegacyBounce = c.legacyBounce ?? (c.bounce === undefined ? c.speed ?? 16 : pad.trampolineBounce);
   }
 
   private buildMechanicPad(

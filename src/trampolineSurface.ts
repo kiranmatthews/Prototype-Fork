@@ -1,4 +1,18 @@
 import type { Object3D } from 'three';
+import type { CustomComponent } from './level';
+
+/** Upward metres per second before the held-Jump multiplier. On movers,
+ * speed and amp always describe platform travel. */
+export const DEFAULT_TRAMPOLINE_BOUNCE = 22;
+export function trampolineBounce(c: CustomComponent): number {
+  return c.bounce ?? (c.t === 'trampoline' ? c.speed ?? DEFAULT_TRAMPOLINE_BOUNCE : 0);
+}
+
+// Playback can start after the level has been built. Choose the original
+// impulse at contact so a recorded chain still meets the same platforms.
+let legacyReplay = false;
+export function setLegacyTrampolineReplay(value: boolean): void { legacyReplay = value; }
+export function legacyTrampolineReplay(): boolean { return legacyReplay; }
 
 /** The rope opening measured inside Carlisle's asymmetric metal housing.
  * Rendering and contact classification share these deck-local limits. */

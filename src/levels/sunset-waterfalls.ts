@@ -107,7 +107,7 @@ export function buildSunsetWaterfalls(course:Course):CustomComponent[]{
    const next=SUNSET_WATERFALL_ROUTE[i+1],name=`Waterfall spring ${++springIndex}`;
    const distance=Math.hypot(next.s-s,next.u-u),launch=waterfallLaunch(distance,next.y-y,node.d);
    const {w,d}=node,frameU=w*.4225,frameS=d*.451786,pileS=d*.414286,timber=Math.min(1.6,Math.max(.9,w*.08));
-   C.push({t:'trampoline',p:point(s,y,u),s:[w,.7,d],yaw,speed:launch,amp:1.25,
+   C.push({t:'trampoline',p:point(s,y,u),s:[w,.7,d],yaw,bounce:launch,amp:1.25,
     tex:'tribal-weave',color:'#795132',grp,nm:name});
    // The hand-built timber follows the exact Carlisle rope anchor footprint.
    for(const du of [-frameU,frameU])beam(`${name} · chunky side frame`,point(s-frameS,y-.55,u+du),point(s+frameS,y-.55,u+du),timber,timber);

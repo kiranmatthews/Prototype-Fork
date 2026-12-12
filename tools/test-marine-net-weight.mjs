@@ -44,7 +44,9 @@ await withSkateRuntime(async({player:p,level,CONST,THREE,server})=>{
   assert.equal(Math.abs(net.weightOffset(-24*.307,0)),0,'weight moved the bound edge');
   assert.equal(Math.abs(net.weightOffset(24*.357,0)),0,'weight moved the bound edge');
   const depth=net.diagnostics.weightDepth;
-  reset(new THREE.Vector3(10,.1,0));tick();
+  // Start flush with the rim so the ordinary step-down smoothing for a
+  // spawn above the floor cannot contribute to the measured net offset.
+  reset(new THREE.Vector3(10,data.components[1].p[1],0));tick();
   assert.ok(depth>.6&&net.diagnostics.weightDepth===0,'net did not relax after leaving');
   for(let f=0;f<20;f++)assert.equal(tick().lengthSq(),0,'metal rim inherited the net dent');
 

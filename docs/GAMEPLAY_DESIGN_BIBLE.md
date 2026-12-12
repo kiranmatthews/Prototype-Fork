@@ -434,7 +434,7 @@ Check that a required enemy counter is available in this roster. A spinner on a 
 | `firetiki` | turning carved head sweeping fire: `amp` sweep (28°, ≤ 60), `range` reach (7.1 m, 1–16), `cycle` (7.8 s, 4–30), `phase` in seconds | turns while cool 54 % (4.2 s) → **warning 16 %** (1.25 s, still) → **fires 23 %** (1.8 s, sweeping ±65 % of `amp`) → cool 7 % |
 | `ropeswing` | grab rope swinging in a plane: `len` (6 m), `amp` radians (0.85), `speed` (0 = natural pendulum), `phase`; `range` + `cycle` make the anchor travel | — |
 | `spinbridge` | timber the player spins open: `cycle` opening seconds; `hold` folds it after that long, otherwise it latches. A body on the ground behind its hinge is held at the brink until the leaf has landed (a jump with the spin in it goes on over) | a timed leaf is sprung: drawn down for the last 0.16 s of its hold, then let go, and it **throws** whatever is on it or in the air over it up and back over the hinge, a tumbling wipeout that crashes and bounces on the bank |
-| `trampoline` | broad bounce deck: `speed` launch velocity (16), `amp` held-Jump multiplier (1.25). Drawn as a rope net in a timber frame the size of the pad, unless its course dresses it otherwise; the whole pad throws | — |
+| `trampoline` | Set `bounce` to the upward launch speed in m/s (default 22). Holding Jump on contact multiplies it by `amp` (default 1.25). Older static pads can still use `speed`. | Every launch uses the Carlisle rise, float and landing gather. A `mover` with `bounce` uses the same launch and a 1.25 held multiplier. Its `speed` and `amp` still set platform motion. |
 | `speedpad` | board boost deck: `speed` target speed, `cycle` hold seconds. Its green chevrons run along its own −Z: turn it with `yaw` so they point down the line (it boosts a rider whichever way he crosses it) | — |
 | travelling `rail` | `amp`/`speed`/`axis` move the whole line on a cycle | sinusoidal like a mover |
 | `rope` | sagging grindable rope: `amp` sag (1.2 m); **snaps** after `shake` seconds of grinding (3 s) | — |
@@ -539,9 +539,9 @@ out of a jump or an ollie either (XV.3), so a step cannot be used to stop a boar
 
 **Approach and recovery.** A jump leaves the ground when Jump is *let go*: a tap carries 5.25 m, a 14-frame hold 5.3 m (5.85 m
 to a landing 1.5 m lower) after 2.1 m of run. A full stop from a run takes 1.9 m, so a waiting place is
-≥ 4 m of fixed floor. A `trampoline` at `speed` 16 throws 3.7 m, and 7.6 m with Jump held through the
-landing and the rise (`amp` 1.4; letting go on the way up cuts the rise at once); a plain bounce grabs
-any lip within 2.4 m above its apex. A `mover` coming down on a
+≥ 4 m of fixed floor. The Side Pipe Lab `trampoline` at `bounce` 16.3 launches 3.89 m, or
+7.70 m with Jump held through the landing and rise (`amp` 1.4). Allow for a ledge grab
+within 2.4 m above the plain apex. A `mover` coming down on a
 walker collects them unhurt. A Watcher hovering at 1.65 m is out of a grounded spin's reach and is
 walked under between swoops; a jump-spin takes it. A Mossback's shell bounce heads a row 5.7 m up; a
 double jump (5.5 m) does not. A stack's cap drops into the lane when its base is spun: keep stacks

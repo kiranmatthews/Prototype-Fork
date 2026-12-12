@@ -23,7 +23,7 @@ await withBlockworksRuntime(async r=>{
   ray.set(new THREE.Vector3(c.p[0],c.p[1]+2,c.p[2]),down);ray.far=5;
   const hit=l.raycastGround(ray).find(h=>h.object===mesh);assert.ok(hit);assert.ok(Math.abs(hit.point.y-c.p[1])<.001);
   assert.ok(!l.pitBoxes.some(b=>b.containsPoint(new THREE.Vector3(...c.p))&&!l.pitMissesPoly(b,c.p[0],c.p[2])),'reset volume must stay below each pad');
-  report.pads.push({name:c.nm,y:c.p[1],size:c.s,launch:c.speed});
+  report.pads.push({name:c.nm,y:c.p[1],size:c.s,launch:c.bounce});
  }
  // One initial placement on the old finish bank. Thereafter only ordinary input
  // samples move the production Player, including the two walkable terraces.

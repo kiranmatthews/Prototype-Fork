@@ -214,10 +214,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     trampoline: log => { assert.equal(log.facts.nets, 2, 'both trampolines are rope nets');
       assert.ok(log.facts.sag > 0.25, `the first net gives under a body stood on it (${log.facts.sag} m)`);
       const bounces = String(log.facts.bounces ?? '').split(',').map(Number);
-      assert.ok(Math.abs(bounces[0] - 16) < 0.6, `hopped on, it throws him at its plain speed (${bounces[0]} m/s)`);
-      assert.ok(bounces.some(v => Math.abs(v - 20) < 0.8) && log.facts.shelf, `Jump held at the landing is the high bounce, and it reaches the shelf (${log.facts.bounces} m/s)`); },
+      assert.ok(Math.abs(bounces[0] - 17.5) < 0.6, `hopped on, it throws him at its plain speed (${bounces[0]} m/s)`);
+      assert.ok(bounces.some(v => Math.abs(v - 17.5 * 1.25) < 0.8) && log.facts.shelf, `Jump held at the landing is the high bounce, and it reaches the shelf (${log.facts.bounces} m/s)`); },
     swings: (log, e) => assert.equal(e.swings, 4, 'four ropes are swung on'),
-    decks: log => { assert.ok(log.facts.wheelDip <= -3, `the wheel is ridden under (${log.facts.wheelDip} m)`); assert.ok(log.facts.springboardLaunch >= 15.5, `the springboard's bounce is taken (${log.facts.springboardLaunch} m/s)`); },
+    decks: log => { assert.ok(log.facts.wheelDip <= -3, `the wheel is ridden under (${log.facts.wheelDip} m)`); assert.ok(Math.abs(log.facts.springboardLaunch - 20) < 0.6, `the springboard's bounce is taken (${log.facts.springboardLaunch} m/s)`); },
     pendulums: (log, e) => { assert.ok(log.facts.underLongPendulum, 'the pendulum that swings along the line is run under while it is up');
       // (its chain is caught from a running jump off the ledge, over the ball; climbed down as far as it lets him and up
       // to its top; the fruit hung over it is taken; and it is leapt off)

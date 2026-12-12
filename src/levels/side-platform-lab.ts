@@ -344,13 +344,13 @@ function ropeBridge(x0: number, x1: number, top: number, boards: ('sound' | 'rot
 }
 
 // A rope trampoline is what every `trampoline` is: a knotted net in a timber frame, the size of its pad. It is
-// walked on like a floor and gives under a walker; a body that LANDS on it is thrown (16 m/s: 3.9 m), and
-// thrown a quarter harder with Jump held at the landing (20 m/s: 6.1 m). A board that rolls onto one trips.
-const NET = { speed: 16, held: 1.25, deep: 0.9 };
+// walked on like a floor and gives under a walker. The 4.5 m rise keeps the 5 m shelf a held-Jump
+// transfer. A board that rolls onto one trips.
+const NET = { bounce: 17.5, held: 1.25, deep: 0.9 };
 { // ---- TRAMPOLINES: one set in the floor to walk on and hop on; one out over a pit, under a shelf only the held bounce reaches
   const { a, t, mark } = begin('trampoline', 'Trampolines', STONE);
   const pad = (x0: number, x1: number, nm: string): void =>
-    add({ t: 'trampoline', p: [r((x0 + x1) / 2), r(t), 0], s: [r(x1 - x0), NET.deep, DEPTH], speed: NET.speed, amp: NET.held, grp: GR.movers, nm });
+    add({ t: 'trampoline', p: [r((x0 + x1) / 2), r(t), 0], s: [r(x1 - x0), NET.deep, DEPTH], bounce: NET.bounce, legacyBounce: 16, amp: NET.held, grp: GR.movers, nm });
   floor(a, a + 10, t, 'Trampolines: way on');
   // the first: nothing under it but its own bed, so the net sags to the full under a walker
   floor(a + 10, a + 15, r(t - NET.deep - 0.9), 'Trampolines: the bed under the first', { color: STONE_DARK });
@@ -415,9 +415,8 @@ const swing = (x: number, top: number, nm: string, extra: Extra = {}): void =>
     tex: 'stone', color: '#e2a640', grp: GR.movers, nm: 'Wheel: a deck on an orbit (two of them, opposite)' });
   floor(a + 24, a + 43, t, 'Moving decks: after the wheel');
   again(a + 26, t);
-  // (a bounce of 16 m/s rises 3.75 m and carries a running body 5.5 m before it is down to the shelf's height:
-  // the board slides no further from the wall than its middle can throw him)
-  add({ t: 'mover', p: [r(a + 39.4), r(t + 0.8), 0], s: [3.5, 0.8, DEPTH], axis: 'x', amp: 1.3, speed: 0.8, bounce: 16, tex: 'stone', color: '#e2a640',
+  // The springboard's centre stays within reach of the shelf throughout its slide.
+  add({ t: 'mover', p: [r(a + 39.4), r(t + 0.8), 0], s: [3.5, 0.8, DEPTH], axis: 'x', amp: 1.3, speed: 0.8, bounce: 20, legacyBounce: 16, tex: 'stone', color: '#e2a640',
     grp: GR.movers, nm: 'Sliding springboard: land on it from a jump' });
   for (const dy of [2.4, 3.4, 4.4]) fruit(a + 42.3, t + dy);
   floor(a + 43, a + 55, t + 3, 'Moving decks: the shelf the springboard reaches');

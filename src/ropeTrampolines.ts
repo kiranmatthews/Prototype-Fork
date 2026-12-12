@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CarlisleMarineNet, marineFrameHeight, type MarineNetLayout } from './carlisleMarineNet';
 import { trampolineSurfacePresentations } from './trampolineSurface';
-import type { CustomLevelData } from './level';
+import type { CustomComponent, CustomLevelData } from './level';
 
 /**
  * THE ROPE TRAMPOLINE: what every `trampoline` is unless its course gives it a
@@ -25,6 +25,12 @@ const LASH_GAP = 0.35;
 const PROUD = 0.035;
 const TIMBER_DARK = 0x3a2616;
 const ROPE = 0x8a6a44;
+
+// A rectangular springboard carries the same net as a fixed pad. Keep the
+// authored hull and fittings of custom movers such as the harbour skiff.
+function plainSpring(c: CustomComponent | undefined): boolean {
+  return c?.t === 'trampoline' || (c?.t === 'mover' && c.bounce !== undefined && !c.vertices && !c.dkind && !c.lit);
+}
 
 /** The frame's timber for a pad of this size. */
 export const ropeTrampolineBeam = (w: number, d: number): number =>
@@ -91,8 +97,8 @@ class RopeTrampolines {
       const pad = object as THREE.Mesh;
       if (!pad.isMesh || pad.userData.trampolineBounce === undefined || trampolineSurfacePresentations.has(pad)) continue;
       const c = data.components[pad.userData.editorIdx];
-      if (!c || c.t !== 'trampoline') continue;
-      const [w, authored, d] = c.s ?? [5, 0.45, 5];
+      if (!c || !plainSpring(c)) continue;
+      const [w, authored, d] = c.s ?? (c.t === 'mover' ? [6, 0.8, 6] : [5, 0.45, 5]);
       const thick = Math.max(0.08, authored), top = thick / 2;
       const mount = new THREE.Group();
       mount.name = 'Rope trampoline';
@@ -213,6 +219,6 @@ class RopeTrampolines {
 /** Dress every trampoline of the course that nothing else has dressed. `timber` makes the frame's material. */
 export function createRopeTrampolines(data: CustomLevelData, ground: THREE.Object3D[], timber: () => THREE.Material): RopeTrampolines | null {
   const plain = ground.some(object => object.userData.trampolineBounce !== undefined && !trampolineSurfacePresentations.has(object)
-    && data.components[object.userData.editorIdx]?.t === 'trampoline');
+    && plainSpring(data.components[object.userData.editorIdx]));
   return plain ? new RopeTrampolines(data, ground, timber()) : null;
 }

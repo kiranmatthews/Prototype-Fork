@@ -16,13 +16,20 @@ await withSkateRuntime(async({server,level,player:p,CONST,THREE})=>{
  assert.ok(normalizeCustomLevelData(structuredClone(data)));
  p.competitionMode=false;p.endlessDeaths=true;
  const tick=input=>{p.rawInput=input;p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);input.consumeEdges();};
+ // A rider already supported on a net may walk across it. Enter each
+ // measured takeoff through the same falling contact as a real landing.
+ const drop=start=>{
+  p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(0,0,-1)});
+  p.totalDeaths=0;p.freeSkate=false;p.speed=0;p.walkVelocity.set(0,0,0);
+  p.state='air';p.grounded=false;p.vVel=-1;
+ };
  const flights=[];
  for(const phase of (process.env.PHASES??'0').split(',').map(Number))for(const j of jumps){
   level.time=phase;level.update(0);
   const c=data.components.find(c=>c.nm===j.name&&(c.t==='trampoline'||c.t==='mover'));
   const machine=j.moving?level.movers.find(m=>m.mesh.name===j.name):null;
   const start=machine?machine.mesh.position.clone().add(new THREE.Vector3(0,c.s[1]/2+.15,0)):new THREE.Vector3(...c.p).add(new THREE.Vector3(0,.15,0));
-  p.respawn(level,true,false,{position:start,heading:new THREE.Vector3(0,0,-1)});p.totalDeaths=0;p.freeSkate=false;p.speed=0;
+  drop(start);
   let launched=false,landed=false,peak=p.pos.y,frames=0,launchAt=null,departure=null;
   const targetJump=jumps.find(q=>q.from[0]===j.to[0]),targetMover=targetJump?.moving?level.movers.find(m=>m.mesh.name===targetJump.name):null;
   const encounter=airCargo.find(e=>e.jump===j.name),cargoPilot=encounter?airCargoPilot(encounter,point(...j.to),{avoid:true}):null;
@@ -41,11 +48,11 @@ await withSkateRuntime(async({server,level,player:p,CONST,THREE})=>{
  }
  // Native neutral/held behavior: no horizontal movement without movement input.
  const pad=data.components.find(c=>c.t==='trampoline');let neutral=[];
- for(const held of [false,true]){p.respawn(level,true,false,{position:new THREE.Vector3(...pad.p).add(new THREE.Vector3(0,.15,0)),heading:new THREE.Vector3(0,0,-1)});p.speed=0;p.freeSkate=false;
+ for(const held of [false,true]){drop(new THREE.Vector3(...pad.p).add(new THREE.Vector3(0,.15,0)));
   for(let f=0;f<20;f++){tick(makeInput({jumpHeld:held}));if(p.vVel>15){neutral.push({held,up:p.vVel,drift:Math.hypot(p.pos.x-pad.p[0],p.pos.z-pad.p[2])});break;}}}
- console.log(JSON.stringify({neutral,padSpeed:pad.speed}));
+ console.log(JSON.stringify({neutral,padSpeed:pad.bounce}));
  assert.equal(neutral.length,2);assert.ok(neutral.every(r=>r.drift<.01));
- assert.ok(neutral.every(r=>Math.abs(r.up-pad.speed*(r.held?1.25:1))<.6));
+ assert.ok(neutral.every(r=>Math.abs(r.up-pad.bounce*(r.held?1.25:1))<.6));
  const m=level.movers.find(m=>m.spin&&!m.mesh.userData.trampolineBounce),local=new THREE.Vector3(3,1,3),before=local.clone().applyMatrix4(m.mesh.matrixWorld);level.update(.2);
  assert.ok(before.clone().add(level.moverDelta(level.movers.indexOf(m),before)).distanceTo(local.clone().applyMatrix4(m.mesh.matrixWorld))<1e-6);
  const out=process.env.CARLISLE_OUT??'docs/carlisle-relay';

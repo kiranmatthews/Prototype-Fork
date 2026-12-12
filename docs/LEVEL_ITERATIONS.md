@@ -17498,3 +17498,13 @@ Removed the eight requested entries and their dedicated files, including the sta
 Press M during startup or a transition, then use MENU to choose a level. The last valid choice runs after loading finishes. Chromium at native 1280 × 720 verified the input lock, TEXT, CRT, render controls and two successive level choices through to gameplay with no console errors.
 
 The registry, old saves, campaign slots, 29 bonus flows, shared geometry, tool directory, all 17 level checks, build and release size checks passed. A separate native browser run opened Ember Court from MENU with a live fire and responsive controls. The separate Mayfield transition check still reports a bail on the Kona timber ramp in the positive direction. Its movement trace matched the original checkout byte for byte.
+
+## 2026-12-13 — Carlisle launches on every trampoline
+
+Playable in Chromium about 15 minutes after the brief. The final local production build passed at 31 minutes.
+
+All 112 springs across 12 courses, including 10 moving platforms, use the Carlisle Coast rise, directional turn, float and landing gather. The push and gather fit the available airtime. The editor now exposes `bounce` in metres per second, with a default of 22 for new trampolines. Holding Jump still multiplies it. Old static `speed` values and recorded launch speeds remain supported.
+
+Raised the 36 smaller springs individually and kept the tuned Carlisle Coast and Custard Creek transfers intact. At native 1280 × 720, Chromium measured 4.49 m and 7.07 m on the two Side Platform Lab nets and 5.86 m on the moving board. Crystal Trial 16's first held launch stops 2.54 m below the final ledge, leaving the airborne crate in play.
+
+Passed level checks, editor round trips, trampoline contact, steering, animation, rolls, build and release size. Confirmed all 55 Carlisle transfers, three harbour timings, Tribal Run bonus, all four Waterfall drum transfers and Crystal Trials 2 and 16. Broader pilots still reported the same three ledge grabs in Side Pipe Lab and a timed rolling-stone failure in Side Platform Lab with the old and new launches. The continuous Waterfall pilot timed out at the fallen cedar before the drums.

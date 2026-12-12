@@ -118,7 +118,7 @@ add({ t: 'crystal', p: [18, 29, -328], grp: G.harp });
 box(8, 29, -324, 'multihit', G.harp);
 box(28, 29, -324, 'mask', G.harp);
 // A small optional bounce solo, returning to the same safe stage.
-add({ t: 'trampoline', nm: 'Solo / hold jump for the high note', p: [28, 29.12, -332], s: [4.5, 0.4, 4.5], speed: 16, amp: 1.25, grp: G.harp });
+add({ t: 'trampoline', nm: 'Solo / hold jump for the high note', p: [28, 29.12, -332], s: [4.5, 0.4, 4.5], bounce: 19, legacyBounce: 16, amp: 1.25, grp: G.harp });
 deck('Solo / elevated reward', 35, 33, -332, 6, 8, G.harp, C.brass);
 box(35, 33, -332, 'life', G.harp);
 for (let i = 0; i < 4; i++) fruit(28 + i * 2, 30.5 + Math.sin(i / 3 * Math.PI) * 4.5, -332, G.harp);

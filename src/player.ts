@@ -7,7 +7,7 @@ import { LedgeHandMotion } from './animation/ledgeHands';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { trampolineSurfacePresentations } from './trampolineSurface';
+import { legacyTrampolineReplay, trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -2036,14 +2036,17 @@ export class Player {
   get launchCameraPresentation(): LaunchPresentation | null {
     if (!this.trampolineAir || this.state !== 'air' || this.isBailing || this.vertAir ||
         this.slamActive || this.doubleJumpAir || this.swimming ||
-        (!this.bounceJump && !this.emergencyEjectLandingPending) ||
-        this.trampolineAirStrength < LAUNCH_JUMP.minimumStrength) return null;
+        (!this.bounceJump && !this.emergencyEjectLandingPending)) return null;
+    const strength = this.trampolineAirStrength;
+    if (legacyTrampolineReplay() && strength < LAUNCH_JUMP.minimumCameraWeight) return null;
+    const riseSeconds = this.trampolineLaunchSpeed / Math.max(1, TUNING.riseGravity);
+    const gatherSeconds = Math.min(LAUNCH_JUMP.gatherSeconds, Math.max(.1, riseSeconds * .35));
     const floor = this.groundBelowIsFatal ? null : this.groundBelowY;
     const contactTime = floor !== null && this.vVel < 0
       ? Math.max(0, this.pos.y - floor) / Math.max(1, -this.vVel) : Infinity;
-    return {id:this.trampolineLaunchId,strength:this.trampolineAirStrength,elapsed:this.trampolineElapsed,
-      rise:this.emergencyEjectLandingPending?1:launchRiseProgress(this.trampolineElapsed,this.vVel,this.trampolineLaunchSpeed),
-      gather:THREE.MathUtils.clamp(1-contactTime/LAUNCH_JUMP.gatherSeconds,0,1),
+    return {id:this.trampolineLaunchId,strength:Math.max(LAUNCH_JUMP.minimumCameraWeight,strength),elapsed:this.trampolineElapsed,
+      rise:this.emergencyEjectLandingPending?1:launchRiseProgress(this.trampolineElapsed,this.vVel,this.trampolineLaunchSpeed,riseSeconds),
+      gather:THREE.MathUtils.clamp(1-contactTime/gatherSeconds,0,1),
       verticalSpeed:this.vVel,board:this.airFromSkate};
   }
   /** Let Abandon Ship finish its flip, then resume the spring float/gather.
@@ -5437,7 +5440,8 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.jumpBufferT = 0;
-    this.vVel = hit.trampolineBounce * heldMultiplier;
+    const bounce = legacyTrampolineReplay() ? hit.mesh?.userData.trampolineLegacyBounce ?? hit.trampolineBounce : hit.trampolineBounce;
+    this.vVel = bounce * heldMultiplier;
     this.state = 'air';
     this.grounded = false;
     this.surfaceName = hit.name;
@@ -11992,7 +11996,8 @@ export class Player {
           Math.abs(this.speed) <= (this.footJumpStudyFlight?.runSpeed ?? TUNING.walkSpeed) + 0.5);
       const study = footAir ? this.footJumpStudyFlight : null;
       const doubleScale = this.doubleJumpAir ? TUNING.doubleJumpHorizontalScale : 1;
-      const springControl = this.trampolineAir && this.bounceJump ? this.trampolineAirStrength : 0;
+      const springAir = this.trampolineAir && this.bounceJump;
+      const springControl = springAir ? this.trampolineAirStrength : 0;
       const forwardSpeed = TUNING.walkSpeed * glideScale;
       const lateralSpeed = TUNING.walkSpeed * (1 + .6 * springControl) * glideScale;
       // Input already limits diagonals to the unit circle. Only trim excess
@@ -12038,11 +12043,12 @@ export class Player {
         const cap = this.gravityTrackAir ? Math.max(carryCap,Math.abs(this.speed)) : carryCap;
         this.speed = THREE.MathUtils.clamp(this.speed + rate * input.moveY * dt, -cap, cap);
       }
-      // Large spring airs allow a deliberate sidestep even on the board.
+      // Every spring allows a sidestep on the board. Only tall arcs need
+      // the extra lateral speed and braking authority.
       // Neutral input adds no drift and leaves carried forward speed intact.
       if (study) {
         this.pos.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL) * dt);
-      } else if ((footAir || springControl > 0) && Math.abs(input.moveX) > 0.05) {
+      } else if ((footAir || (springAir && (!legacyTrampolineReplay() || springControl > 0))) && Math.abs(input.moveX) > 0.05) {
         this.pos.addScaledVector(
           this.axisL,
           input.moveX * lateralSpeed * diag * doubleScale * dt,

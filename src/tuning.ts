@@ -647,7 +647,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   launchBackLean: 'Fraction of the launch pose\'s backward opening, applied live. Zero keeps the opening upright; one restores the original large arch. Does not remove the full somersault.',
   trampolineAirJumpMin: 'A fresh jump tap during a trampoline flight uses the Abandon Ship flip and momentum-preserving landing roll. On foot it is one tap; on a board it is Abandon Ship\'s rapid double tap. This is the tap\'s upward speed.',
   trampolineAirJumpMax: 'Upward speed after holding the trampoline air jump for 0.4 seconds. The mounted version (a double tap, holding the second press) discards the board; the on-foot version uses the same move.',
-  launchSomersault: 'Enable the automatic slow turn on strong trampoline launches, on foot or board. Ordinary running jumps and ollies do not trigger it. The manual second-jump flip is independent.',
+  launchSomersault: 'Enable the automatic turn on trampoline launches, on foot or board. Ordinary running jumps and ollies do not trigger it. The manual second-jump flip is independent.',
   launchSomersaultMinSpeed: 'Minimum actual horizontal speed to commit the turn during the trigger window. Moving in any direction counts; neutral vertical launches do not turn. Independent of walk speed.',
   launchSomersaultStart: 'Earliest start of the full turn. Rise progress runs from 0 at spring takeoff to 100 at the float pose just before the apex. A later speed trigger starts the turn immediately. Timing is held for each committed turn.',
   launchSomersaultDeadline: 'Latest rise progress at which reaching Trigger Speed can start a turn. Zero disables new triggers. The deadline stays before Turn Finish so late steering cannot cause an instant flip.',

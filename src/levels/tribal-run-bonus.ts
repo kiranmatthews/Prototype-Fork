@@ -7,7 +7,7 @@ const box=(x:number,y:number,name:string,kind:CustomComponent['kind']='wood',grp
 deck(-16,8,0,'Vault arrival');deck(10.5,19,1.2,'First listening step');deck(21.5,31,2.4,'Second listening step');
 deck(31,59,0,'Resonance drum recovery floor');
 deck(31,33,1.2,'Near drum recovery step');deck(38,41.5,1.2,'Far drum recovery step');
-C.push({t:'trampoline',p:[35,2.4,0],s:[6,.8,7],speed:21,amp:1.1,tex:'solid',color:'#d0b77c',grp:3,nm:'The resonance drum'});
+C.push({t:'trampoline',p:[35,2.4,0],s:[6,.8,7],bounce:25,legacyBounce:21,amp:1.1,tex:'solid',color:'#d0b77c',grp:3,nm:'The resonance drum'});
 deck(42,60,6.8,'High echo gallery');
 for(const [a,b]of [[63,67],[69.4,73.4],[75.8,79.8]])deck(a,b,6.8,'Revealed echo stepping stone',20,true);
 deck(82.2,90,3.4,'Lower answering drum');deck(92.5,116,0,'Vault return court');

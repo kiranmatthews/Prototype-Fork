@@ -1,7 +1,7 @@
 import type { CustomComponent, CustomLevelData } from '../level';
 
 const C: CustomComponent[] = [];
-const DECK = 1.2, SPRING = 25.6;
+const DECK = 1.2, SPRING = 28, OLD_SPRING = 25.6;
 export const CARLISLE_HARBOUR_DOCKS = [
   [-14, 3.3], [27, 37.3], [61, 68.3], [92, 98.3], [124, 145],
 ] as const;
@@ -19,7 +19,7 @@ for (const [i,[a,b]] of CARLISLE_HARBOUR_DOCKS.entries()) {
     C.push({t:'platform',nm:'Quay piling',p:[x,-1.8,z],s:[.55,4,.55],tex:'solid',color:'#56626a',grp:90});
 }
 for (const x of CARLISLE_HARBOUR_SPRINGS) {
-  C.push({t:'trampoline',nm:`Mooring spring ${x}`,p:[x,DECK+.02,0],s:[3.4,.6,4],speed:SPRING,amp:1.25,tex:'solid',color:'#cbaa72',grp:2});
+  C.push({t:'trampoline',nm:`Mooring spring ${x}`,p:[x,DECK+.02,0],s:[3.4,.6,4],bounce:SPRING,legacyBounce:OLD_SPRING,amp:1.25,tex:'solid',color:'#cbaa72',grp:2});
   // The buoy ends at the spring underside, never at its contact surface.
   C.push({t:'platform',nm:'Moored spring buoy',p:[x,-.08,0],s:[2.8,1.4,3.4],tex:'solid',color:'#56626a',grp:2});
 }
@@ -40,7 +40,7 @@ for (const boat of CARLISLE_HARBOUR_BOATS) {
   }
   for(let i=1;i<5;i++)indices.push(7,7+i,8+i);
   C.push({t:'mover',nm:boat.name,p:[boat.x,DECK,0],s:[l,h,w],vertices,indices,colors,grindTopTriangles:6,
-    axis:'x',amp:boat.amp,speed:boat.speed,phase:boat.phase,...(spring?{bounce:boat.bounce}:{}),tex:'solid',color:'#ffffff',grp:3});
+    axis:'x',amp:boat.amp,speed:boat.speed,phase:boat.phase,...(spring?{bounce:boat.bounce,legacyBounce:OLD_SPRING}:{}),tex:'solid',color:'#ffffff',grp:3});
 }
 
 // Rewards stay on fixed quays: collecting a stack never removes a boat or

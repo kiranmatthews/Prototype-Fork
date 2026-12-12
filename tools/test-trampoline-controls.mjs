@@ -5,11 +5,13 @@ const data={v:1,name:'Trampoline controls',spawn:[0,1,0],killY:-30,components:[
  {t:'platform',p:[0,-.5,-200],s:[300,1,700]},
  {t:'trampoline',p:[0,.2,0],s:[24,.6,24],speed:64,amp:1.25},
  {t:'mover',p:[40,.2,0],s:[24,.6,24],axis:'x',amp:0,spin:8,bounce:64},
- {t:'trampoline',p:[80,.2,0],s:[24,.6,24],speed:16,amp:1.25},
+ {t:'trampoline',p:[80,.2,0],s:[5,.6,5],bounce:17.5,legacyBounce:16,amp:1.25},
+ {t:'mover',p:[110,.2,0],s:[5,.6,5],axis:'z',amp:.5,speed:.4,bounce:20,legacyBounce:16},
+ {t:'trampoline',p:[130,.2,0],s:[5,.6,5],speed:16,amp:1.25},
  {t:'gate',p:[0,0,-500]},
 ]};
 
-await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
+await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  p.competitionMode=false;
  const original=JSON.stringify(TUNING),dt=CONST.fixedStep,rows=[];
  const tick=(sample={})=>{const input=makeInput(sample);p.rawInput=input;p.step(dt,input,level);level.update(dt);};
@@ -68,9 +70,46 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
   }
   rows.push({kind:x===0?'static':'moving',board,sidewaysMetresInHalfSecond:side,neutral});
  }
- // Small native springs keep their existing walking air control and camera.
- launch(80,{held:false});tick({moveX:1});
- assert.equal(p.launchCameraPresentation,null);assert.ok(Math.abs(p.pos.x-80-TUNING.walkSpeed*dt)<.001);
+ // Short launches play the same sequence, with a restrained camera. A mover's
+ // travel, a held bounce and an old speed-only file all have distinct meanings.
+ const {normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
+ const capture=normalizeCustomLevelData(level.captureData());
+ assert.equal(capture.components[3].bounce,17.5);
+ assert.equal(capture.components[4].speed,.4);
+ for(const override of [{bounce:0},{bounce:-1},{bounce:Infinity},{bounce:161},{bounce:'20'},{t:'speedpad',bounce:12}])
+  assert.equal(normalizeCustomLevelData({...data,components:[{...data.components[3],...override}]}),null);
+ for(const [x,bounce] of [[80,17.5],[110,20],[130,16]])for(const board of [false,true])for(const held of [false,true]){
+  const start=launch(x,{board,held}),clips=new Set(),turn=[];
+  assert.equal(start.vy,bounce*(held?1.25:1));
+  assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
+  let peak=0;
+  for(let frame=0;frame<120&&p.trampolineAir&&!p.grounded;frame++){
+   clips.add(p.animationClipHint);
+   peak=Math.max(peak,p.pos.y-start.y);
+   if(p.launchSomersaultProgress!==null)turn.push(p.launchSomersaultProgress);
+   tick({moveX:1});p.commitRenderStep(level);
+   if(!frame)assert.ok(Math.abs(p.pos.x-x-TUNING.walkSpeed*dt)<.001,'short launch sidestep');
+  }
+  assert.deepEqual([...clips],['rise','float','gather'].map(phase=>'player.launch-'+(board?'board-':'')+phase));
+  assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
+  assert.ok(p.grounded&&!p.isBailing&&p.launchPresentation===null);
+  assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
+  rows.push({x,board,held,peak});
+ }
+ const {Recorder,Replayer,isReplayFile}=await server.ssrLoadModule('/src/replay.ts');
+ const recorder=new Recorder(),playback=new Replayer();
+ recorder.start('test');recorder.record(makeInput());
+ const current=recorder.export(),old={...current};delete old.trampolinePolicy;
+ assert.equal(current.trampolinePolicy,1);
+ assert.equal(isReplayFile({...current,trampolinePolicy:2}),false);
+ playback.begin(old);
+ for(const x of [80,110]){
+  assert.equal(launch(x,{held:false}).vy,16);
+  assert.equal(p.launchCameraPresentation,null);
+ }
+ playback.end();
+ assert.equal(launch(80,{held:false}).vy,17.5);
+ assert.ok(p.launchCameraPresentation);
  // An ordinary board ollie retains its input sequence and has no spring steering.
  p.respawn(level,true,false,{position:new THREE.Vector3(-70,.12,0),heading:new THREE.Vector3(0,0,-1)});
  p.freeSkate=true;p.speed=12;for(let i=0;i<12;i++)tick({jumpHeld:true});tick({jumpReleased:true});
@@ -81,6 +120,6 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE})=>{
  assert.equal(p.lastJumpType,'Board Double Jump');assert.equal(p.freeSkate,true);
  tick({jumpPressed:true,jumpHeld:true});tick({jumpReleased:true});assert.equal(p.lastJumpType,'Emergency Eject');
  assert.equal(JSON.stringify(TUNING),original);
- console.log(JSON.stringify({rows,ordinaryOllie:true,footAirPop:true,smallSpringUnchanged:true,tuningUnchanged:true},null,2));
+ console.log(JSON.stringify({rows,ordinaryOllie:true,footAirPop:true,shortLaunches:true,legacyReplay:true,tuningUnchanged:true},null,2));
  console.log('PASS trampoline sidesteps, countersteering, braking, neutral carry, native arcs and double-tap abandon-ship.');
 },{levelEntry:{id:'__trampoline-controls',name:data.name,data}});

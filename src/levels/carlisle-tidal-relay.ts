@@ -62,7 +62,7 @@ function moving(nm:string,s:number,y:number,w:number,d:number,o:Partial<CustomCo
  return add({t:'mover',nm,p:carlislePoint(s,y,u),s:[w,h,d],yaw:frame(s).yaw,axis:'x',amp:0,speed:.45,tex:'solid',color:MACHINE,
  vertices:[-a,-h/2,b,a,-h/2,b,a,h/2,b,-a,h/2,b,-a,-h/2,-b,a,-h/2,-b,a,h/2,-b,-a,h/2,-b],
  indices:[3,2,6,3,6,7,0,4,5,0,5,1,0,1,2,0,2,3,4,7,6,4,6,5,0,3,7,0,7,4,1,5,6,1,6,2],grp:group(s),...o});}
-// Authoring measurement only. Emitted pads use native speed/held-Jump values.
+// Authoring measurement only. Emitted pads use native bounce/held-Jump values.
 // No target, homing, horizontal impulse or custom player physics is shipped.
 function flight(up:number,dy:number){let y=0,v=up;for(let n=1;n<1200;n++){const before=y;v=Math.max(-CONST.maxFallSpeed,v-(v>0?TUNING.riseGravity:TUNING.fallGravity)/60);y+=v/60;if(v<0&&y<=dy)return(n-1+(before-dy)/(before-y))/60;}return 20;}
 function spring(name:string,from:Station,to:Station,motion?:Partial<CustomComponent>,motionMargin=0){
@@ -76,7 +76,7 @@ function spring(name:string,from:Station,to:Station,motion?:Partial<CustomCompon
  // that trips a rolling board. Both trampoline and mover primitives place
  // their top at p.y; the mover builder already subtracts its half-height.
  if(motion)moving(name,from[0],from[1]+.02,15,16,{bounce:up,color:SPRING,...motion},from[2]??0);
- else{add({t:'trampoline',nm:name,p:[a[0],a[1]+.02,a[2]],s:[13,.6,14],yaw:frame(from[0]).yaw,speed:up,amp:1.25,tex:'solid',color:SPRING,grp:group(from[0])});
+ else{add({t:'trampoline',nm:name,p:[a[0],a[1]+.02,a[2]],s:[13,.6,14],yaw:frame(from[0]).yaw,bounce:up,amp:1.25,tex:'solid',color:SPRING,grp:group(from[0])});
   for(const u of [-5.6,5.6])for(const ds of [-5.7,5.7])box(`${name} · spring foot`,from[0]+ds,from[1]-.6,1.1,1.1,(from[2]??0)+u,3,DARK);}
  const time=flight(up*1.25,dy);let y=a[1],vy=up*1.25;
  for(let n=1;n<=Math.ceil(time*60);n++){vy=Math.max(-CONST.maxFallSpeed,vy-(vy>0?TUNING.riseGravity:TUNING.fallGravity)/60);y+=vy/60;
@@ -105,7 +105,7 @@ moving('Scissor · long blade',260,.35,22,66,{spin:9});moving('Scissor · cross 
 road('Scissor abutment',288,333,0,14);chain('Groyne rebound',[[337,0],[360,8],[382,0]]);road('Groyne catch',375,408,0,17);
 rest('Lift and skip',415,0);road('Lift approach',408,440,0,14);
 for(const [i,s] of [451,466,481,496].entries()){moving(`Tide steps · ${i+1}`,s,i,17,21,{axis:'y',amp:1,speed:.55,phase:i*.7});walk(`Tide step ${i+1}`,s,i);}
-add({t:'trampoline',nm:'Spring-tide reservoir · side recovery',p:carlislePoint(475,-7,21),s:[17,.7,78],yaw:frame(475).yaw,speed:25,amp:1.25,color:SPRING,grp:3});
+add({t:'trampoline',nm:'Spring-tide reservoir · side recovery',p:carlislePoint(475,-7,21),s:[17,.7,78],yaw:frame(475).yaw,bounce:25,amp:1.25,color:SPRING,grp:3});
 road('Lift exit',505,519,3,16);chain('Lift and skip',[[522,3],[548,17,-4],[577,10,3],[601,4]]);road('Lift catch',594,629,4,18);
 rest('Surf sockets',635,4);road('Socket approach',620,651,4,13);
 chain('Surf sockets',[[655,4],[682,16,-6],[710,5,7],[742,21,-6],[775,10,5],[809,4]]);road('Socket catch',802,839,4,18);

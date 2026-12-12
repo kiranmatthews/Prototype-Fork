@@ -8,7 +8,7 @@ export const LAUNCH_JUMP = {
   riseLoopAt: .88,
   gatherSeconds: .38,
   loopSeconds: 1.36,
-  minimumStrength: .12,
+  minimumCameraWeight: .12,
   waistPivot: .78,
   pedalHipSwing: .48,
   pedalKneeSwing: .62,
@@ -31,10 +31,13 @@ export interface LaunchPresentation {
   verticalSpeed: number;
   board: boolean;
 }
-export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number): number {
-  if (elapsed < LAUNCH_JUMP.pushSeconds) return .22 * Math.max(0, elapsed / LAUNCH_JUMP.pushSeconds);
+export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number, riseSeconds = Infinity): number {
+  // Leave room for the turn and pedal cycle on short springs. Long launches
+  // keep the original timing for loading the legs and pushing off.
+  const push = Math.max(.001, Math.min(LAUNCH_JUMP.pushSeconds, .22 * riseSeconds));
+  if (elapsed < push) return .22 * Math.max(0, elapsed / push);
   const ascent = Math.max(0, 1 - speed / Math.max(1, initialSpeed));
-  const pushFraction = ascent * LAUNCH_JUMP.pushSeconds / Math.max(LAUNCH_JUMP.pushSeconds, elapsed);
+  const pushFraction = ascent * push / elapsed;
   return Math.min(1, .22 + .78 * Math.max(0, ascent - pushFraction) / Math.max(.01, LAUNCH_JUMP.riseLoopAt - pushFraction));
 }
 export function launchClip(p: LaunchPresentation): LaunchClipId {

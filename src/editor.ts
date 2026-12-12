@@ -1,4 +1,5 @@
 import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
+import { DEFAULT_TRAMPOLINE_BOUNCE, trampolineBounce } from './trampolineSurface';
 import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
 import {WAREHOUSE_DECOR_KINDS} from './warehouseArt';
@@ -1712,7 +1713,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           t: "trampoline",
           p: [at.x, at.y + 0.45, at.z],
           s: [5, 0.45, 5],
-          speed: 16,
+          bounce: DEFAULT_TRAMPOLINE_BOUNCE,
           amp: 1.25,
         }),
       },
@@ -7904,6 +7905,15 @@ export class Editor {
       step = 0.5,
     ): void =>
       void this.propsEl.appendChild(this.numRow(label, get, set, step));
+    const bounceRow = (): void => num("bounce m/s", () => trampolineBounce(c), (v) => {
+      if (c.t === "mover" && v <= 0) {
+        delete c.bounce;
+        delete c.legacyBounce;
+      } else {
+        c.bounce = THREE.MathUtils.clamp(v, .1, 160);
+        if (c.t === "trampoline") delete c.speed;
+      }
+    }, 0.1);
     num(
       "x",
       () => c.p[0],
@@ -8801,7 +8811,7 @@ export class Editor {
       sizeRow(2, "depth");
       num("yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
       if (c.t === "trampoline") {
-        num("launch", () => c.speed ?? 16, (v) => (c.speed = Math.max(0.1, v)), 0.5);
+        bounceRow();
         num("held Jump ×", () => c.amp ?? 1.25, (v) => (c.amp = Math.max(1, v)), 0.05);
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
@@ -9551,6 +9561,7 @@ export class Editor {
         this.renderProps();
       });
       this.propsEl.appendChild(axisBtn);
+      bounceRow();
       num(
         "travel",
         () => c.amp ?? 4,
