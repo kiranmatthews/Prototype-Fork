@@ -35,7 +35,21 @@ export class ParkSurfaceIndex {
   /** Ground of the level's own that stands in the park (the pad he leaves by): found like any of the park's. */
   add(mesh:Mesh):void{
     mesh.updateWorldMatrix(true,false);
+    if(mesh.userData.solidDynamic && this.dynamic.includes(mesh))return;
     this.place(mesh);this.cache.clear();
+  }
+  /** Remove a dynamic or static surface (e.g. a conveyor box retracted into its hallway). */
+  remove(mesh:Mesh):void{
+    let changed=false;
+    for(const list of [this.dynamic,this.global]){
+      const i=list.indexOf(mesh);
+      if(i>=0){list.splice(i,1);changed=true;}
+    }
+    for(const list of this.cells.values()){
+      const i=list.indexOf(mesh);
+      if(i>=0){list.splice(i,1);changed=true;}
+    }
+    if(changed)this.cache.clear();
   }
   private place(mesh:Mesh):void{
     if(mesh.userData.solidDynamic){this.dynamic.push(mesh);return;}

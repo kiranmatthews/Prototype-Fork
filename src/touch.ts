@@ -84,7 +84,8 @@ export class TouchControls {
   spinHeld = false;
   grindHeld = false;
 
-  private triggerPulses = new Map<number, { key: TriggerKey; until: number; pending: boolean }>();
+  private triggerPulses = new Map<number, { key: TriggerKey; until: number; pending: boolean; oneFrame?: boolean; shown?: boolean }>();
+  private triggerObserved = new Set<number>();
   private dirIdx = -1; // active D-pad sector, -1 = neutral (hysteresis state)
   private padPointer: number | null = null;
   private lookPointer: number | null = null;
@@ -175,7 +176,7 @@ export class TouchControls {
   private triggerActive(key: TriggerKey): boolean {
     for (const held of this.triggerTouches.values()) if (held === key) return true;
     const now = performance.now();
-    for (const pulse of this.triggerPulses.values()) if (pulse.key === key && (pulse.pending || pulse.until > now)) return true;
+    for (const pulse of this.triggerPulses.values()) if (pulse.key === key && (pulse.pending || pulse.shown || pulse.until > now)) return true;
     return false;
   }
 
@@ -206,11 +207,15 @@ export class TouchControls {
 
   /** A frame stall cannot expire a gesture before the game ever observes it. */
   beginFrame(): void {
+    for (const [owner, pulse] of this.triggerPulses) if (pulse.oneFrame && pulse.shown) this.triggerPulses.delete(owner);
     this.syncAvailability();
+    for (const id of this.triggerTouches.keys()) this.triggerObserved.add(id);
     const now = performance.now();
     for (const pulse of this.triggerPulses.values()) {
       if (!pulse.pending) continue;
-      pulse.pending = false; pulse.until = now + SWIPE_HOLD_MS;
+      pulse.pending = false;
+      if (pulse.oneFrame) { pulse.shown = true; pulse.until = 0; }
+      else pulse.until = now + SWIPE_HOLD_MS;
     }
   }
 
@@ -218,7 +223,7 @@ export class TouchControls {
   syncAvailability(): void {
     this.screenAwake.sync(this.pageActive && !this.controlsBlocked());
     const now = performance.now();
-    for (const [owner, pulse] of this.triggerPulses) if (!pulse.pending && pulse.until <= now) this.triggerPulses.delete(owner);
+    for (const [owner, pulse] of this.triggerPulses) if (!pulse.pending && !pulse.shown && pulse.until <= now) this.triggerPulses.delete(owner);
     if (this.controlsBlocked()) this.releaseAll(true);
     else {
       if (this.padBlocked()) {
@@ -261,7 +266,7 @@ export class TouchControls {
       this.jumpReleases.clear(); this.transferPresses.clear();
       this.directionTap = null;
       this.directionOwner = null;
-      this.triggerPulses.clear(); this.refreshTriggers();
+      this.triggerPulses.clear(); this.triggerObserved.clear(); this.refreshTriggers();
       this.nativeContacts.clear();
     }
   }
@@ -284,8 +289,11 @@ export class TouchControls {
       if (cancelled && wasJump && !this.jumpHeld) this.jumpCancellation = true;
     }
     const trigger = this.triggerTouches.get(id);
-    if (trigger === 'brake' && !cancelled) {
-      this.triggerPulses.set(owner, { key: 'brake', until: performance.now() + SWIPE_HOLD_MS, pending: true });
+    const wasObserved = this.triggerObserved.delete(id);
+    if (trigger === 'brake' && !cancelled && !wasObserved) {
+      // Preserve a sub-frame tap (e.g. firing a race weapon or quick tap) for one poll
+      // without adding 450 ms of sticky brake lag after releasing a held L2 press.
+      this.triggerPulses.set(owner, { key: 'brake', until: 0, pending: true, oneFrame: true });
     }
     this.triggerTouches.delete(id);
     if (this.pausePointer === id) {

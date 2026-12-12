@@ -45,7 +45,8 @@ import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
 import { setLegacyFootMovementReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 
-const retiredParkTuner = (key:string):boolean => key.startsWith('park') && !Object.prototype.hasOwnProperty.call(TUNING,key);
+const retiredTuner = (key:string):boolean =>
+  (key.startsWith('park') || key === 'underRailCooldown') && !Object.prototype.hasOwnProperty.call(TUNING,key);
 
 // the button channels the sim reads, packed into one bitmask per frame.
 // APPEND-ONLY: bit positions are the file format — old replays simply never
@@ -382,7 +383,7 @@ export class Replayer {
     delete replayTuning.camOffset;
     // Missing park values use this build's defaults; retired multipliers must
     // never become live properties or silently affect the absolute profile.
-    for (const key of Object.keys(replayTuning)) if (retiredParkTuner(key)) delete replayTuning[key];
+    for (const key of Object.keys(replayTuning)) if (retiredTuner(key)) delete replayTuning[key];
     // Earlier recordings predate trick rewards and steering tuners. Keep
     // their original trajectories; new takes explicitly record these values.
     Object.assign(TUNING, PARK_CAMERA_DEFAULTS,
@@ -422,7 +423,7 @@ export class Replayer {
         if (k === 'camDist' || k === 'camHeight' || k === 'camTilt' || k === 'camOffset')
           refreshLegacyCamera = true;
       }
-      if (k !== 'carveGrip' && k !== 'carveGripRatio' && k !== 'camTilt' && k !== 'camOffset' && !retiredParkTuner(k)) t[k] = v;
+      if (k !== 'carveGrip' && k !== 'carveGripRatio' && k !== 'camTilt' && k !== 'camOffset' && !retiredTuner(k)) t[k] = v;
     }
     if (refreshLegacyCarveGrip) this.refreshLegacyCarveGrip();
     if (refreshLegacyCamera) this.refreshLegacyCamera();

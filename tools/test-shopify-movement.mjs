@@ -3,6 +3,8 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
  globalThis.location=window.location;
+ document.documentElement.style??={};
+ document.documentElement.style.setProperty??=(()=>{});
  const {BoneManRuntime,adoptPark}=await server.ssrLoadModule('/src/shopifySkate/native.ts');
  const {standRailsFree}=await server.ssrLoadModule('/src/shopifySkate/railBars.ts');
  const {Rail}=await server.ssrLoadModule('/src/rails.ts');
@@ -10,7 +12,7 @@ await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
  const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
  const floor=new THREE.Mesh(new THREE.BoxGeometry(300,1,300),material);floor.position.y=-.5;floor.updateMatrixWorld(true);
  const ledge=new THREE.Mesh(new THREE.BoxGeometry(8,4,8),material);ledge.position.set(30,2,-4);ledge.updateMatrixWorld(true);
- // Freestanding Shopify-style raised rail (y = 4.5 m over the floor, clear air below for Under-Rail Hang) with its own tube collider mesh.
+ // Freestanding Shopify-style raised rail (y = 4.5 m over the floor) with its own tube collider mesh.
  const railTube=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.12,20),material);railTube.position.set(-20,4.44,-10);railTube.updateMatrixWorld(true);
  const freeRail=new Rail([new THREE.Vector3(-20,4.5,0),new THREE.Vector3(-20,4.5,-20)],false,false);
  for(const mesh of [floor,ledge,railTube])mesh.userData={authoredGround:true,solidSides:true};
@@ -64,7 +66,7 @@ await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
   let sawAbandonGlide=false;
   for(let i=0;i<60&&!p.grounded;i++){tick({spinPressed:i===3,spinHeld:i>=3,moveX:i>=3?-1:0});if(p.airSpinGliding){sawAbandonGlide=true;break;}}
   assert.ok(sawAbandonGlide,'Spin Glide must work right out of Abandon Ship');passed.push('Abandon Ship -> spin glide');
-  // Skinny rail tightrope walk (forward + backward), jump-to-grind, Under-Rail Hang, and hilarious re-land wreck
+  // Skinny rail tightrope walk (forward + backward), jump-to-grind, and hilarious re-land wreck
   place();dropOnRail();
   assert.equal(p.tightropeWalking,true,'landing on foot atop a freestanding Shopify rail must enter tightrope walk');
   const z0=p.pos.z;for(let i=0;i<20&&p.tightropeWalking;i++)tick({moveY:1});const zFwd=p.pos.z;
@@ -72,16 +74,18 @@ await withSkateRuntime(async({THREE,server,scene,Player,CONST,TUNING})=>{
   for(let i=0;i<20&&p.tightropeWalking;i++)tick({moveY:-1});
   assert.ok(p.tightropeWalking&&p.pos.z>zFwd+0.35,'tightrope backward walk on Shopify rail');
   passed.push('rail tightrope walk');
-  // Jump off -> catch Triangle grind -> press Circle to hang under high rail!
+  // Jump off -> catch Triangle grind -> pressing Circle stays on top of the rail!
   tick({jumpPressed:true,jumpHeld:true});for(let i=0;i<5;i++)tick({jumpHeld:true});tick({jumpReleased:true});
-  let gotGrind=false,gotUnder=false,underPressed=false;
-  for(let i=0;i<90;i++){
-   if(!gotGrind){tick({grindPressed:i===8,grindHeld:i>=8});if(p.state==='grind')gotGrind=true;}
-   else{tick({grabPressed:!underPressed,grabHeld:true});underPressed=true;if(p.railUnder){gotUnder=true;break;}}
+  let gotGrind=false;
+  for(let i=0;i<45;i++){
+   tick({grindPressed:i===8,grindHeld:i>=8});
+   if(p.state==='grind'){gotGrind=true;break;}
   }
   assert.ok(gotGrind,'jump off tightrope into Triangle grind on Shopify rail');
-  assert.ok(gotUnder,'pressing Circle while grinding a high Shopify rail must hang underneath it');
-  passed.push('tightrope -> grind + under-rail hang');
+  for(let i=0;i<20;i++)tick({grabPressed:i===0,grabHeld:true});
+  assert.equal(p.state,'grind','Circle on a high rail must keep grinding on top');
+  assert.ok(p.pos.y>=4.5,'Circle on a high rail must stay on top of the bar');
+  passed.push('tightrope -> grind');
   // Jump off tightrope -> re-land on foot -> zero-bounce physical ragdoll nutshot!
   place();dropOnRail();assert.equal(p.tightropeWalking,true);
   for(let i=0;i<6;i++)tick();

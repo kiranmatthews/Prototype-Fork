@@ -817,8 +817,8 @@ void main() {
   gl_FragColor = vec4(mix(cool, albedo, lit) + emissive, alpha);
   pkInkId = vec4(vInk.rgb, 1.);
   pkInkInfo = vec4(.5, .5, vInk.a, 1.);
-  #include <colorspace_fragment>
   #include <fog_fragment>
+  #include <colorspace_fragment>
 }
 `;
 

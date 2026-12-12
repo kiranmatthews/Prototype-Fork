@@ -705,11 +705,10 @@ Put a short line of wooden crates on a readable straight or descent. Ride it slo
 
 An ordinary crate on the line can be broken by steering, even on a slow grind. A fast neutral grind can also break it. A grind-jump or a parallel rail gives the rider another way past. Use an avoidable explosive when the obstacle needs the player to solve a rail hazard.
 
-### XVI.9 Three-height rail pickups
+### XVI.9 Rail pickups above and beside
 - **Engine**: above — floating crates within grind-jump apex (≈ 2.4 m over the rail) break on contact
-  or stomp; beside — a parallel crate row is itself a grind line, collected by a rail transfer;
-  below — this game has an under-rail hang (Circle on a rail): **verify** how a crate at hanging height
-  is treated before building on it.
+  or stomp; beside — a parallel crate row is itself a grind line, collected by a rail transfer. Under-rail
+  hangs have been removed from the game, so do not place rail pickups that require hanging underneath a bar.
 - **Recipe**: the first crate of each rail move sits where dodging the obstacle puts the rider; the
   test version sits just past the obstacle in the opposite posture.
 

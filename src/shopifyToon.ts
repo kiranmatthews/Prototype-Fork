@@ -236,15 +236,18 @@ export class ShopifyToonPipeline {
       toonMaterials: this.bindings.size, riderCopies: this.standIns.size, bloomLevels: this.bloomDown.length};
   }
 
+  private ensureLookups(): void {
+    if (this.lookups.length) return;
+    this.lookups.push(loadUnitySmaaLookup('area.png', 'Shopify toon · SMAA area'), loadUnitySmaaLookup('search.png', 'Shopify toon · SMAA search'));
+    this.materials.weight.uniforms.tArea.value = this.lookups[0]; this.materials.weight.uniforms.tSearch.value = this.lookups[1];
+  }
+
   /** Draws the scene as the archive would, into `target` (or the screen). A SceneRenderCallback. */
   readonly render: SceneRenderCallback = (renderer, scene, camera, target) => {
     if (!this.supported || this.disposed || renderer !== this.renderer) return false;
     if (target) this.size.set(target.width, target.height); else renderer.getDrawingBufferSize(this.size);
     this.fit();
-    if (!this.lookups.length) {
-      this.lookups.push(loadUnitySmaaLookup('area.png', 'Shopify toon · SMAA area'), loadUnitySmaaLookup('search.png', 'Shopify toon · SMAA search'));
-      this.materials.weight.uniforms.tArea.value = this.lookups[0]; this.materials.weight.uniforms.tSearch.value = this.lookups[1];
-    }
+    this.ensureLookups();
     const previous = renderer.getRenderTarget(), autoClear = renderer.autoClear, background = scene.background;
     renderer.autoClear = false;
     try {
@@ -273,6 +276,7 @@ export class ShopifyToonPipeline {
     if (!this.supported || this.disposed) return;
     const renderer = this.renderer, previous = renderer.getRenderTarget();
     if (!this.width) { renderer.getDrawingBufferSize(this.size); this.fit(); }
+    this.ensureLookups();
     // A piece drawn in a copy of its material wears the copy while the programs are made, and no longer.
     const own: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
     scene.traverse(node => {

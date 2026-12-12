@@ -2,7 +2,7 @@ import { skateGrabTweak } from '../skateGrabMotion';
 import type { GrabTrickKind } from '../skateTricks';
 import { createProceduralDriver } from './document';
 import type { AnimationClip, AnimationTrack, RigDefinition } from './types';
-import { sampleUnderRailMotion, sampleSkateRevert } from '../skateBodyMotion';
+import { sampleSkateRevert } from '../skateBodyMotion';
 import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
 import { BOX_CLAMBER_ELASTIC_BEATS } from './boxClamber';
@@ -170,16 +170,8 @@ export function skateVertAirElasticity(air:VertAirPose):Record<string,number>{
   return values;
 }
 
-/** Long independent arm shafts carry the under-rail body. The contact solve
- * plants both palms afterward, so this small elastic sway cannot loosen grips. */
-export const SKATE_UNDER_RAIL_ARM_LIMIT = 5.75;
-export function skateUnderRailElasticity(weight:number,time:number,returning=false,releasing=false):Record<string,number> {
-  const motion=sampleUnderRailMotion(weight,returning,releasing);
-  const pulse=.025*Math.sin(time*3.8)*Math.max(0,weight)+motion.armExtra;
-  return {...Object.fromEntries(ELASTIC_LENGTH_CONTROLS.filter(([id])=>id.startsWith('deform.arm.')).map(([id])=>
-    [id,1+motion.armReach*((id.includes('.lower.')?3:2.8)-1+pulse)])),
-    'deform.torso.length':1+.46*motion.torsoDuck};
-}
+/** Maximum independent arm-shaft reach multiplier used by Tornado Twist and Kite Grab. */
+export const SKATE_ARM_REACH_LIMIT = 2.5;
 
 /** Tornado Twist reaches to its leading-hand Weddle grip from a high pelvis. */
 export function skate900Elasticity(weight:number,stance:number):Record<string,number> {

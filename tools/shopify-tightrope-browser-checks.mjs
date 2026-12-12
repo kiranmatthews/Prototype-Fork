@@ -246,65 +246,7 @@ export async function checkShopifyTightrope(page) {
       }
     }
 
-    // 5. Under-Rail Hang (press Circle/Q) on a real high-clearance Beach rail!
-    resetInput();
-    let highSpot = null;
-    for (const rail of level.rails) {
-      if (rail.coping || rail.trip || rail.totalLength < 4) continue;
-      for (const frac of [0.25, 0.5, 0.75]) {
-        const prevT = p.grindT;
-        p.grindT = rail.totalLength * frac;
-        const ok = p.underClearance(rail, level);
-        p.grindT = prevT;
-        if (ok) { highSpot = {rail, frac, pt: rail.pointAt(rail.totalLength * frac)}; break; }
-      }
-      if (highSpot) break;
-    }
-    let grindingTall = false, sawUnderRail = false;
-    if (highSpot) {
-      const t = highSpot.rail.totalLength * highSpot.frac;
-      const tallMid = highSpot.rail.pointAt(t);
-      const tallTan = highSpot.rail.tangentAt(t);
-      const tLen = Math.hypot(tallTan.x, tallTan.z) || 1;
-      const tHeading = new V(tallTan.x / tLen, 0, tallTan.z / tLen);
-      sim.teleported({
-        x: tallMid.x * R,
-        y: (tallMid.y + 0.4) * R + host.bodyOffset,
-        z: tallMid.z * R,
-        yawDeg: Math.atan2(-tHeading.x, -tHeading.z) * 180 / Math.PI,
-      });
-      n.frame(input, 0);
-      window.__presentShopifyCamera(draw, host.fixedStep);
-      p.respawn(level, true, true, {position: new V(tallMid.x, tallMid.y + 0.65, tallMid.z), heading: tHeading});
-      p.pos.set(tallMid.x, tallMid.y + 0.65, tallMid.z);
-      p.prevPos.copy(p.pos);
-      p.axisF.copy(tHeading);
-      p.axisL.set(-tHeading.z, 0, tHeading.x);
-      p.state = 'air';
-      p.grounded = false;
-      p.freeSkate = true;
-      p.airFromSkate = true;
-      p.speed = 9;
-      p.vVel = -1;
-      p.resetRenderInterpolation();
-      let underTapped = false;
-      for (let i = 0; i < 80; i++) {
-        if (!grindingTall) {
-          input.grindPressed = i === 0;
-          input.grindHeld = true;
-        } else {
-          input.grindHeld = false;
-          input.grabPressed = !underTapped;
-          input.grabHeld = true;
-          underTapped = true;
-        }
-        tick();
-        if (p.state === 'grind') grindingTall = true;
-        if (p.railUnder && n.diagnostics.railUnder) { sawUnderRail = true; break; }
-      }
-    }
-
-    // 6. Mid-Air Spin Glide on open plaza (normal foot jump + after Abandon Ship).
+    // 5. Mid-Air Spin Glide on open plaza (normal foot jump + after Abandon Ship).
     resetInput();
     sim.teleported({x: 65, y: 7.58, z: -10, yawDeg: 90});
     n.frame(input, 0);
@@ -373,8 +315,6 @@ export async function checkShopifyTightrope(page) {
       nutshotPeakVy: Number.isFinite(nutshotPeakVy) ? +nutshotPeakVy.toFixed(2) : null,
       sawRailSlam,
       railSlamSeverity: +railSlamSeverity.toFixed(2),
-      grindingTall,
-      sawUnderRail,
       sawSpinGlide,
       minGlideVy: +minGlideVy.toFixed(2),
       glideDrift: +glideDrift.toFixed(2),
@@ -397,7 +337,6 @@ export async function checkShopifyTightrope(page) {
     `expected zero-bounce physical ragdoll nutshot on foot re-land: ${text}`);
   assert.ok(result.sawRailSlam && result.railSlamSeverity >= 20,
     `expected impactful rail Body Slam ragdoll bail on Beach rail: ${text}`);
-  assert.ok(result.grindingTall && result.sawUnderRail, `expected under-rail hang on tall Beach freestanding rail: ${text}`);
   assert.ok(result.sawSpinGlide && result.minGlideVy > -6 && result.glideDrift > 1.2, `expected on-foot mid-air Spin Glide with steering in Shopify Skate: ${text}`);
   assert.ok(result.abandoned && result.sawAbandonGlide, `expected Abandon Ship -> Spin Glide in Shopify Skate: ${text}`);
   return result;

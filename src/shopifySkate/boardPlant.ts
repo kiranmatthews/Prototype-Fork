@@ -26,7 +26,8 @@ const from = new Vector3(), to = new Vector3();
 export function claimBoardPlant(player: unknown, level: Level, input: Input): boolean {
   const p = player as any, park = level.parkSurfaces;
   if (p.grounded && p.freeSkate && p.wallPlantBufferT > 0) p.wallPlantBufferT = 0;
-  if (!input.jumpPressed || !p.freeSkate || p.wallPlantBufferT > 0 || p.wallPlantContactT > 0 ||
+  if (!input.jumpPressed || !p.freeSkate || p.charging || p.coyoteTimer > 0 || p.coyoteReleaseT > 0 ||
+      TUNING.wallPlantBuffer <= 0 || p.wallPlantBufferT > 0 || p.wallPlantContactT > 0 ||
       p.wallPlantStickT > 0 || !p.wallPlantAllowed(level)) return false;
   const vx = p.lastVelX as number, vz = p.lastVelZ as number;
   if (Math.hypot(vx, vz) < Math.max(.5, TUNING.wallPlantMinSpeed)) return false;

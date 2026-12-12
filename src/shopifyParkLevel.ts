@@ -48,12 +48,13 @@ export class ShopifyParkLevel {
     const adopted = adoptPackedPark(this.level, ground.value);
     this.solids = adopted.solids;
     this.level.parkRideSources = {copings: adopted.copings, sea: adopted.sea};
-    this.level.parkRevision++;
     this.spawn = adopted.spawn; this.heading = adopted.heading;
     if (visual) { this.visual = visual; this.root.add(visual.root); }
     else console.warn(`Shopify park "${this.name}" has no picture: ${picture.status === 'rejected' ? picture.reason : ''}`);
     this.motion = new ShopifyParkMotion(this.level, {ropes: adopted.ropes, parts: adopted.parts, sea: adopted.sea}, visual);
     this.root.add(this.motion.group);
+    // Increment after motion owns its rope map so BoardRideRules excludes rope rails from freestanding bars.
+    this.level.parkRevision++;
     this.diagnostics = {colliders: adopted.colliders, faces: adopted.faces, rails: adopted.rails,
       drawn: visual?.drawn ?? 0, triangles: visual?.triangles ?? 0, casters: visual?.casters ?? 0};
     this.arrived = true;
@@ -73,6 +74,10 @@ export class ShopifyParkLevel {
   isRopeRail(rail: Rail): boolean { return this.motion?.isRopeRail(rail) ?? false; }
   /** The rider grinds a rail this step (Level.grindRope): a rope line is swung by his landing on it and leaving it. */
   grindRope(rail: Rail): void { this.motion?.grindRope(rail); }
+  /** On-foot tightrope walk on one of the park's rope lines. */
+  pressTightropeRope(rail: Rail, position: THREE.Vector3, impactSpeed = 0): { isRope: boolean; moving: boolean; motion: number } | null {
+    return this.motion?.pressTightropeRope(rail, position, impactSpeed) ?? null;
+  }
 
   /** (for checks) What the park animates for the eye as last drawn, and what moves in its steps. */
   get scene(): {visual: ShopifyParkVisual['motion'] | null; motion: ShopifyParkMotionDiagnostics | null} {
@@ -85,7 +90,11 @@ export class ShopifyParkLevel {
     this.disposed = true;
     this.motion?.dispose();
     this.motion = null;
-    for (const mesh of this.solids) mesh.geometry.dispose();
+    for (const mesh of this.solids) {
+      mesh.geometry.dispose();
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) material?.dispose();
+    }
     this.solids = [];
     this.visual?.root.removeFromParent();
     this.visual?.dispose();

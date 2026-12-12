@@ -58,7 +58,7 @@ const read = () => page.evaluate(() => {
 });
 
 try {
-  await page.goto(`${base}/?playtest&level=kona`, { waitUntil: 'domcontentloaded', timeout: 240000 });
+  await page.goto(`${base}/?playtest&level=mall`, { waitUntil: 'domcontentloaded', timeout: 240000 });
   await page.waitForFunction(() => window.__game && !window.__game.gameFlow.blocksGameplay, null, { timeout: 600000, polling: 250 })
     .catch(() => { throw new Error(`the page at ${base} did not start the game`); });
   await advance(.5);

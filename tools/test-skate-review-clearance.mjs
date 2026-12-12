@@ -7,7 +7,7 @@ await withSkateRuntime(async({player:p,THREE,server})=>{
   const {withSkatePresentationRig}=await server.ssrLoadModule('/src/animation/skateCatalog.ts');
   const {evaluateSkateboardSurfaceHeight}=await server.ssrLoadModule('/src/skateboard/model.ts');
   const catalog=JSON.parse(await readFile(new URL('../public/animations/skate-review/catalog.json',import.meta.url),'utf8'));
-  const selected=catalog.clips.filter(c=>/Skate · S(?:09|1[0-9]|2[0-5]|2[6-9]|3[0-8]|42) ·/.test(c.name));assert.equal(selected.length,31);
+  const selected=catalog.clips.filter(c=>/Skate · S(?:09|1[0-9]|2[0-5]|2[6-9]|3[0-8]) ·/.test(c.name));assert.equal(selected.length,30);
   const base=p.enterAnimationPreview();p.group.position.set(0,0,0);p.group.rotation.set(0,Math.PI,0);
   const binding=a.RigBinding.fromDefinition(base.root,withSkatePresentationRig(a.RigBinding.fromSculptRuntime(base.root).definition));
   const motion=a.createProceduralMotionContext(),shorts=p.riderG.getObjectByName('meshy-shorts-surface'),deck=p.boardG.getObjectByName('Deck_ContinuousRoundedKick');
@@ -79,9 +79,9 @@ await withSkateRuntime(async({player:p,THREE,server})=>{
         shorts.getVertexPosition(i,point).applyMatrix4(matrix);vertices++;
         if(Math.abs(point.x)>s.deckHalfWidth*k||point.z< -s.deckTailLength*k||point.z>s.deckNoseLength*k)continue;
         const gap=point.y-(s.boardToGroundDistance+evaluateSkateboardSurfaceHeight(s,point.x/k,point.z/k))*k;
-        const clearance=clip.metadata.skateReviewId==='grind:under'||footFlip||wrapped?(gap>=0?gap:-gap-s.deckThickness*k):gap;
+        const clearance=footFlip||wrapped?(gap>=0?gap:-gap-s.deckThickness*k):gap;
         minShorts=Math.min(minShorts,clearance);
-        if(clearance<(clip.metadata.skateReviewId==='grind:under'?.002:.02)&&failures.length<12)failures.push({clip:clip.name,time,kind:'shorts',gap:clearance});
+        if(clearance<.02&&failures.length<12)failures.push({clip:clip.name,time,kind:'shorts',gap:clearance});
       }
       if((footFlip||wrapped)&&time>=flipStart&&time<flipEnd){
         const centreY=(s.boardToGroundDistance+evaluateSkateboardSurfaceHeight(s,0,0)-s.deckThickness*.5)*k;
@@ -115,16 +115,10 @@ await withSkateRuntime(async({player:p,THREE,server})=>{
         minCoping=Math.min(minCoping,gap);
         if(gap<-.002&&failures.length<12)failures.push({clip:clip.name,time,kind:'coping',gap});
       }
-      if(clip.metadata.skateReviewId==='grind:under'){
-        const box=new THREE.Box3().setFromObject(p.headM),y=clip.metadata.reviewRailHeight;
-        const dx=Math.max(box.min.x,0,-box.max.x),dy=Math.max(box.min.y-y,0,y-box.max.y);
-        const gap=Math.hypot(dx,dy)-.09;minCoping=Math.min(minCoping,gap);
-        if(gap<-.001&&failures.length<12)failures.push({clip:clip.name,time,kind:'head/rail',gap});
-      }
     }
     if(footFlip)for(let i=1;i<flight.length-1;i++)assert.ok(flight[i+1]-2*flight[i]+flight[i-1]<.002,`${clip.name} accelerates upward toward the feet`);
     results.push({clip:clip.name,minShorts,minCoping,...(footFlip||wrapped?{minShoe}:{}),...(wrapped||varial?{minShin}:{})});
   }
   p.exitAnimationPreview();console.log({samples,vertices,results,failures});assert.deepEqual(failures,[]);
-  console.log('PASS S09–S38/S42 captured entry, trick and exit garment/board and rail clearance.');
+  console.log('PASS S09–S38 captured entry, trick and exit garment/board and rail clearance.');
 });

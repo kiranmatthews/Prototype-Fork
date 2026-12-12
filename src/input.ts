@@ -444,6 +444,8 @@ export class Input {
     const tc = this.touch;
     if (tc?.enabled && (tc.moveX || tc.moveY)) {
       x = tc.moveX; y = tc.moveY;
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
     } else {
       let pad: Gamepad | null | undefined = null;
       try { pad = this.claimedSlot === null ? null : navigator.getGamepads?.()[this.claimedSlot]; } catch { pad = null; }

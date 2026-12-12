@@ -157,7 +157,6 @@ This table identifies candidate fixtures by their source components. Some cues d
 | mall | 2376 | 3 | checkpoint, glass, pit, rail, sign |
 | school-miami | 275 | 5 | checkpoint, rail, vertramp |
 | warehouse-reference | 773 | 5 | box, checkpoint, pit, rail, vertramp |
-| kona | 1163 | 2 | checkpoint, rail |
 | shopify-beach | 4 | 0 | Basic contacts |
 | jungle-cup | 443 | 5 | rail, vertramp |
 | warehouse | 877 | 2 | checkpoint, gate, rail, vertramp |

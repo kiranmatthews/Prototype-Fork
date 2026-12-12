@@ -26,6 +26,10 @@ export async function withSkateRuntime(run, options = {}) {
   const ast = ts.createSourceFile('fixture.mjs', fixture, ts.ScriptTarget.Latest, true);
   const dom = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'installHeadlessDom');
   new Function('noop', dom.getText(ast) + '; installHeadlessDom();')(() => {});
+  if (globalThis.document?.documentElement) {
+    globalThis.document.documentElement.style ??= {};
+    globalThis.document.documentElement.style.setProperty ??= (() => {});
+  }
   await options.prepareRuntime?.();
   const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
   const warn = console.warn, error = console.error;

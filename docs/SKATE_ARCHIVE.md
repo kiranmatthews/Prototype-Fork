@@ -36,7 +36,7 @@ a button to claim the controller; USB/Bluetooth exposure depends on the browser.
 | Left stick / D-pad | Move |
 | Right stick | Look around with the selected skater's camera |
 | Cross / Space | Hold to charge, release to jump; fresh tap in foot air double-jumps |
-| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake and dismount / airborne grab / hang under high rails during a grind |
+| Circle / Q | On foot: crouch / slide / airborne slam. On board: brake and dismount / airborne grab |
 | L2 / I | On board: smooth brake to a stop while staying mounted on the board |
 | Square / F | BoneMan flip / spin; press or hold in foot air for mid-air Spin Glide |
 | Triangle / E | Grind, stall square-on at a lip, or catch a wallride while facing the wall in the air |
@@ -63,8 +63,7 @@ slam, ledge grab/climb, wall moves, and skinny-rail tightrope walking. Jumping
 and landing on foot atop a freestanding rail starts a 1–3 second tightrope walk
 (forward or backward) before he loses balance and slips off; jumping off and
 catching the rail with Triangle enters a grind, while jumping and re-landing on
-foot wrecks him off the bar. Press Circle while grinding a high rail with clear
-air below to swing underneath it. Hold Cross plus a direction to mount the board;
+foot wrecks him off the bar. Hold Cross plus a direction to mount the board;
 hold L2 (or I) to brake smoothly to a stop while staying mounted on the board,
 or hold Circle to brake and dismount. A tap of Cross during an ordinary ollie
 pops the board again and keeps it (the board's double jump, once per air); a

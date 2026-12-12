@@ -117,7 +117,6 @@ export const TUNING = {
   grindTransferSpeed: 4.8, // sideways launch speed from a direction held BEFORE releasing a rail ollie
   grindSlideBackEntry: 2.5, // BOARD RULES: a grind caught slower than this (m/s along the ground) up a sloped rail can stall and slide back down it fakie; any faster and the grind floor carries him up the climb
   grindTrickBoost: 3, // speed earned once when a rail departure lands an air trick onto a rail
-  underRailCooldown: 1.5, // seconds between under-rail hang switches (Circle on a rail)
   spinDuration: 0.3,
   spinAirCorrection: 0.5, // small vertical stall from spinning in air (not a rescue)
   // MID-AIR SPIN GLIDE (on-foot only, off the skateboard): spinning in mid-air
@@ -383,7 +382,6 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   grindTransferSpeed: { min: 0, max: 10, step: 0.1 },
   grindSlideBackEntry: { min: 0, max: 8, step: 0.25 },
   grindTrickBoost: { min: 0, max: 8, step: 0.5 },
-  underRailCooldown: { min: 0.5, max: 4, step: 0.1 },
   spinDuration: { min: 0.1, max: 1.2, step: 0.05 },
   flipHoldTime: { min: 0, max: 0.6, step: 0.02 },
   jumpFlipMinSpeed: { min: .1, max: 30, step: .05 },
@@ -805,7 +803,6 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'REFERENCE grind speed: you actually grind at whatever speed you arrive with, but slower than this wobbles the balance meter harder and faster than it steadies it.',
   grindJumpForce: 'Vertical pop of a fully-charged jump off a rail.',
   grindTransferSpeed: 'Sideways speed of a rail ollie when direction was held before releasing Jump. Tap jumps use 80%; full charge uses 100%, scaled by stick deflection. Neutral pops keep the rail line. Airborne direction spins without steering the flight.',
-  underRailCooldown: 'Cooldown between Circle switches on a rail (grind top <-> hanging underneath).',
   spinDuration: 'How long the Square spin attack stays active per press.',
   spinAirCorrection:
     'Small upward stall from spinning in the air (capped, never a full rescue) — legacy nudge when Mid-Air Spin Glide is off.',
@@ -1120,7 +1117,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
   { title: 'LEDGE GRAB', keys: ['ledgeGrabTime', 'ledgeClimbTime', 'ledgeClimbPop', 'ledgeReach'] },
   {
     title: 'GRINDS',
-    keys: ['railSnapDistance', 'grindApproachMargin', 'railTripSpeed', 'railSpeedBoost', 'grindSlideBackEntry', 'grindTrickBoost', 'grindDrag', 'perfectGrindSpeed', 'perfectGrindHold', 'grindSpeed', 'grindJumpForce', 'grindTransferSpeed', 'underRailCooldown', 'balanceDrift', 'balanceControl', 'balanceEntryLean', 'grindCalm', 'balanceSpeedEffect'],
+    keys: ['railSnapDistance', 'grindApproachMargin', 'railTripSpeed', 'railSpeedBoost', 'grindSlideBackEntry', 'grindTrickBoost', 'grindDrag', 'perfectGrindSpeed', 'perfectGrindHold', 'grindSpeed', 'grindJumpForce', 'grindTransferSpeed', 'balanceDrift', 'balanceControl', 'balanceEntryLean', 'grindCalm', 'balanceSpeedEffect'],
   },
   {
     title: 'BALANCE · SHARED',

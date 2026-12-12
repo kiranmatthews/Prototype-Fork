@@ -118,8 +118,11 @@ await withSkateRuntime(async ({server,THREE,scene,player:p,level,step,TUNING,CON
   TUNING.grindApproachMargin=0;assert.equal(p.tryGrind(true,level),true);
   prepareApproach(rail.totalLength-.05,new THREE.Vector3(0,0,-1));assert.equal(p.tryGrind(true,level),false,'one-frame endpoint catch returned');
   prepareApproach(rail.totalLength-.05,new THREE.Vector3(0,0,1));assert.equal(p.tryGrind(true,level),true,'inward endpoint catch was rejected');
-  Object.assign(TUNING,defaults);catchRail();p.balanceBoostT=2;TUNING.underRailCooldown=.7;
-  p.underClearance=()=>true;step(makeInput({grindHeld:true,grabPressed:true}));assert.equal(p.underCoolT,.7);
+  // Pressing Circle while grinding no longer swings underneath the rail.
+  Object.assign(TUNING,defaults);catchRail();p.balanceBoostT=2;
+  const railTopY=p.pos.y;
+  for(let i=0;i<15;i++)step(makeInput({grindHeld:true,grabPressed:i===0,grabHeld:true}));
+  assert.equal(p.state,'grind');assert.ok(Math.abs(p.pos.y-railTopY)<.05,'Circle on a rail must keep grinding on top');
   // Every exposed grind/manual/shared tuner has current documentation,
   // valid defaults and exactly one control in the panel.
   const allKeys=TUNING_SECTIONS.flatMap(section=>section.keys);

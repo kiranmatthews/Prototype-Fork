@@ -77,46 +77,6 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST})=>{
  judge('Jade perimeter bowl',sweptHangs('jungle-cup','Jade perimeter bowl',[1,10,28,46,64],[-45,-25,25,45],28),12);
  judge('Motu kidney bowl',sweptHangs('jungle-cup','Motu / lagoon kidney bowl',[1,19,37,55,73],[-45,-25,25,45],28),12);
 
- // Kona's pools are authored meshes: the hang re-seats on the wall.
- {
-  const l=build('kona'),p=rider(l,'kona');
-  const meshes=l.groundMeshes.filter(m=>m.userData.authoredVertMesh&&m.userData.vert===true);
-  assert.ok(meshes.length>0,'Kona transitions must stay authored vert meshes');
-  const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),N=new THREE.Vector3(),E=new THREE.Vector3(),F=new THREE.Vector3();
-  let faces=0,hangs=0,returns=0;
-  for(const mesh of meshes){
-   mesh.updateMatrixWorld(true);const pos=mesh.geometry.getAttribute('position'),idx=mesh.geometry.index;
-   for(let k=0,tris=(idx?idx.count:pos.count)/3;k<tris;k++){
-    const v=j=>idx?idx.getX(k*3+j):k*3+j;
-    A.fromBufferAttribute(pos,v(0)).applyMatrix4(mesh.matrixWorld);B.fromBufferAttribute(pos,v(1)).applyMatrix4(mesh.matrixWorld);C.fromBufferAttribute(pos,v(2)).applyMatrix4(mesh.matrixWorld);
-    N.crossVectors(E.subVectors(B,A),F.subVectors(C,A));if(N.lengthSq()<1e-6)continue;N.normalize();
-    if(Math.abs(N.y)>.3||Math.abs(N.y)<.02||faces++%60)continue;
-    const c=A.clone().add(B).add(C).divideScalar(3);let n=null,floor=0,reach=0;
-    for(const s of [1,-1]){const h=V(N.x*s,N.z*s).normalize();for(const d of [2.5,3.5,4.5,6]){p.pos.copy(c).addScaledVector(h,d);p.pos.y=c.y+.3;
-     const g=p.queryGround(l,0,0,c.y+.3);if(g&&g.y<c.y-1.5&&g.normal.y>.95){n=h;floor=g.y;reach=d;break;}}if(n)break;}
-    if(!n)continue;
-    const t=V(-n.z,n.x);
-    for(const deg of [-40,-20,20,40]){
-     const a=THREE.MathUtils.degToRad(deg),heading=n.clone().negate().multiplyScalar(Math.cos(a)).addScaledVector(t,Math.sin(a)).normalize();
-     const start=c.clone().addScaledVector(n,reach).addScaledVector(t,-Math.sin(a)*2);start.y=floor;
-     if(!place(p,l,start,heading,24))continue;
-     let hang=null,done=false;
-     for(let f=0;f<300&&!done;f++){
-      step(p,l);
-      if(p.vertAir&&!hang){hang={anchorY:p.vertAnchor.y};assert.ok(p.parkWallGlue,`Kona ${mesh.name}: an authored pool hang must re-seat on its wall`);hangs++;}
-      if(hang&&(p.isBailing||(!p.vertAir&&p.grounded))){
-       done=true;assert.ok(!p.isBailing,`Kona ${mesh.name}: hang bailed at ${p.pos.toArray().map(v=>v.toFixed(2))}`);
-       if(p.pos.y<hang.anchorY-.3||(p.groundHit?.vert===true&&p.groundHit.normal.y<.9))returns++;
-      }
-     }
-    }
-   }
-  }
-  assert.ok(hangs>=30&&returns>=hangs*.9,`Kona pools: ${returns} of ${hangs} glued hangs returned`);
-  console.log(`PASS Kona authored pools: ${hangs} glued hangs, ${returns} back on the transition, no bails.`);
-  l.dispose();
- }
-
  // Abandon Ship: a rapid double tap of X. One tap is the board's double jump.
  const ollieThenPress=(id,taps=1)=>{
   const l=build(id),p=rider(l,id);p.respawn(l,true,true);

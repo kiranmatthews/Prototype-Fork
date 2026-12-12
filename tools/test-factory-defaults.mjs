@@ -50,6 +50,7 @@ try {
     balanceControl:3.4,balanceDrift:.7,balanceEntryLean:.1,manualControl:4,manualDrift:.5,manualCalm:.35,manualArmWindow:.35,lipControl:2.2,balanceReentryRelief:.1 };
   delete expectedTuning.camTilt;
   delete expectedTuning.camOffset;
+  delete expectedTuning.underRailCooldown;
   assert.deepEqual(TUNING, expectedTuning);
   const { CrtGuestSettings } = await server.ssrLoadModule('/src/crt-guest/settings.ts');
   const crt = new CrtGuestSettings({ storage: null });

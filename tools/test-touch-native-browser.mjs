@@ -37,7 +37,7 @@ try {
     await page.evaluate(()=>window.__touchReview.clear());
     await page.getByRole('button',{name:'Transfer',exact:true}).tap();
     await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.transferPressed));
-    await page.getByRole('button',{name:'Inventory',exact:true}).tap();
+    await page.getByRole('button',{name:'Brake',exact:true}).tap();
     await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.brakeHeld));
     // Per-contact ownership and release routing use real browser propagation.
     const sequence=await page.evaluate(()=>{

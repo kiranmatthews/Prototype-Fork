@@ -4582,7 +4582,9 @@ export class Level {
     if (this.parkSurfaces) return this.parkSurfaces;
     if (this.standingSurfaces?.meshes !== this.groundMeshes.length) {
       const still = this.groundMeshes.filter(mesh => mesh.userData.moverId === undefined && mesh.userData.bridgeBoard !== true &&
-        mesh.userData.slotStepId === undefined && mesh.userData.solidDynamic !== true);
+        mesh.userData.slotStepId === undefined && mesh.userData.solidDynamic !== true &&
+        mesh.userData.crumbleId === undefined && mesh.userData.phasePad !== true &&
+        mesh.userData.ghostCartSize === undefined && !this.spinBridgeMeshes.has(mesh));
       for (const mesh of still) mesh.updateWorldMatrix(true, false);
       const index = new ParkSurfaceIndex(still, true), clear = new THREE.Box3();
       this.standingSurfaces = { meshes: this.groundMeshes.length, surfaces: {
@@ -4712,12 +4714,12 @@ export class Level {
   /** A park that holds its rider on the board. Parks let him off it now, so
    * only a take recorded before they did still reads true here. */
   get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
-  /** A park puts its rider on the board at the start, and hands the board
-   * back after a wipeout taken on it. */
-  get mountedStart(): boolean { return this.skatepark && this.builtFromData?.alwaysSkate !== false; }
-  /** Park and competition levels are filmed by the Shopify park camera: its
-   * chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
-  get parkCamera(): boolean { return this.skatepark && this.boardRules && !this.boulder; }
+  /** A park (or an explicit `alwaysSkate: true` course) puts its rider on the board at the start,
+   * and hands the board back after a wipeout taken on it. */
+  get mountedStart(): boolean { return this.builtFromData?.alwaysSkate === true || (this.skatepark && this.builtFromData?.alwaysSkate !== false); }
+  /** Park and competition levels (and any non-boulder level while Chase Camera is enabled) are filmed
+   * by the Shopify park camera: its chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
+  get parkCamera(): boolean { return (this.skatepark || TUNING.chaseCam > 0.5) && this.boardRules && !this.boulder; }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
@@ -15639,6 +15641,8 @@ export class Level {
     impactSpeed = 0,
     rider: object = rail,
   ): { isRope: boolean; moving: boolean; motion: number } {
+    const shopifyRope = this.shopifyPark?.pressTightropeRope(rail, position, impactSpeed);
+    if (shopifyRope) return shopifyRope;
     for (const r of this.ropes) {
       if (r.rail !== rail) continue;
       if (r.state === "idle" || r.state === "sag") {
@@ -15961,6 +15965,7 @@ export class Level {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), litMat);
     mesh.position.set(x, topY - height / 2, z);
     mesh.name = "phase pad";
+    mesh.userData.phasePad = true;
     this.root.add(mesh);
     this.groundMeshes.push(mesh); // starts solid; syncPhasePads() sets the real state
     const outlineMat = new THREE.LineBasicMaterial({ color: PHASE_GHOST.edgeColor, transparent: true, opacity: 0, depthWrite: true });

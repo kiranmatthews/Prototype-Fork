@@ -404,7 +404,7 @@ class ChaseArm {
     desiredVel.subVectors(desired, this.lastDesired).divideScalar(dt);
     lag.subVectors(this.trk, this.lastDesired);
     lagVel.subVectors(this.trkVel, desiredVel);
-    const omega = 2 / this.framing.trackTime, decay = Math.exp(-8 * dt);
+    const omega = 2 / this.framing.trackTime, decay = Math.exp(-omega * dt);
     for (const axis of ['x', 'y', 'z'] as const) {
       const away = lag[axis], rate = lagVel[axis], pull = rate + omega * away;
       lag[axis] = (away + pull * dt) * decay;
@@ -466,6 +466,8 @@ interface OrbitInput {
   allowed: boolean; grounded: boolean; speed: number; driving: boolean;
   /** Look round him while he moves, too. */
   rolling: boolean;
+  /** Pointer button still held in a mouse drag: hold the orbit across 0-delta frames. */
+  dragging: boolean;
   /** Seconds to hand a look back to the arm (Shopify's `release`, 0.9). */
   release: number;
 }
@@ -492,16 +494,17 @@ class FreeOrbit {
 
   update(dt: number, input: OrbitInput): void {
     const looking = input.dx !== 0 || input.dy !== 0 || input.wheel !== 0;
+    const holding = looking || (this.active && input.dragging);
     const may = input.allowed && input.grounded && (input.rolling || (input.speed < ORBIT.startSpeed && !input.driving));
     const leave = !input.allowed || !input.grounded ||
-      ((input.speed > ORBIT.endSpeed || input.driving) && !(input.rolling && looking));
+      ((input.speed > ORBIT.endSpeed || input.driving) && !(input.rolling && holding));
     if (may && looking) {
       if (!this.active || this.weight < 1) this.takeUp(input);
       this.active = true; this.returning = false; this.weight = 1;
       this.wantYaw += input.dx * ORBIT.perUnit;
       this.wantPitch = clamp(this.wantPitch + input.dy * ORBIT.perUnit, ORBIT.pitchLeast, ORBIT.pitchMost);
       if (input.wheel !== 0)
-        this.wantRadius = clamp(this.wantRadius * Math.exp(input.wheel * ORBIT.wheel), ORBIT.radiusLeast, ORBIT.radiusMost);
+        this.wantRadius = clamp(this.wantRadius * Math.exp(input.wheel * ORBIT.wheel), ORBIT.radiusLeast, Math.max(ORBIT.radiusMost, this.radius));
     }
     if (this.active && leave) this.returning = true;
     if (this.returning) {
@@ -549,7 +552,8 @@ class FreeOrbit {
     this.yaw = yawOf(orbitArm);
     this.pitch = clamp(pitchOf(orbitArm) - this.clearance.lift, ORBIT.pitchLeast, ORBIT.pitchMost);
     this.wantYaw = this.yaw; this.wantPitch = this.pitch;
-    this.radius = clamp(input.armTarget.distanceTo(input.pivot), ORBIT.radiusLeast, ORBIT.radiusMost);
+    const targetRadius = input.armTarget.distanceTo(input.pivot);
+    this.radius = clamp(targetRadius, ORBIT.radiusLeast, Math.max(ORBIT.radiusMost, targetRadius));
     this.wantRadius = this.radius;
     this.reach = orbitArm.length();
     this.swingYaw = NaN;
@@ -583,7 +587,12 @@ class LevelArmWorld implements ArmWorld {
   private first(origin: THREE.Vector3, direction: THREE.Vector3, far: number): THREE.Intersection | null {
     if (!this.level || far <= 0) return null;
     this.ray.set(origin, direction); this.ray.near = 0; this.ray.far = far;
-    return this.level.raycastGround(this.ray)[0] ?? null;
+    const targets = this.level.parkSurfaces?.nearby(
+      origin.x + direction.x * far * .5,
+      origin.z + direction.z * far * .5,
+      far * .5 + 2,
+    );
+    return (targets ? this.ray.intersectObjects(targets, false) : this.level.raycastGround(this.ray))[0] ?? null;
   }
 
   raycast(origin: THREE.Vector3, direction: Readonly<THREE.Vector3>, far: number, hit: ArmHit): boolean {
@@ -666,6 +675,7 @@ export class ParkChaseCamera {
   private readonly wall = {behind: 0, above: 0, tilt: 0};
   /** Mouse drag not yet looked with, in pixels. */
   private readonly pending = new THREE.Vector2();
+  private pointerDragging = false;
   /** The peek a mouse drag gives while the right stick is still (Shopify's page). */
   private readonly drag = new THREE.Vector2();
   private stepSnap = -1;
@@ -690,7 +700,7 @@ export class ParkChaseCamera {
   reset(): void {
     this.ready = this.trackingBoard = this.strafing = false;
     this.snap = -1; this.swing = 0; this.level = null;
-    this.look.reset(); this.pending.set(0, 0); this.drag.set(0, 0);
+    this.look.reset(); this.pending.set(0, 0); this.pointerDragging = false; this.drag.set(0, 0);
     this.arm.reset(); this.free.reset();
   }
 
@@ -700,6 +710,11 @@ export class ParkChaseCamera {
   pointer(dx: number, dy: number): void {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     this.pending.x += dx; this.pending.y += dy;
+  }
+
+  /** Track whether a mouse drag is still held so slow drags do not flicker back to the chase arm. */
+  setPointerDrag(active: boolean): void {
+    this.pointerDragging = active;
   }
 
   /** Filming a course level's skate surface in place of its course camera. */
@@ -841,7 +856,7 @@ export class ParkChaseCamera {
       armLift: this.arm.lift, world: this.world, dx, dy, wheel: 0,
       allowed: steer, grounded: this.grounded, speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
       driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.brakeHeld,
-      rolling: TUNING.parkCamRollingLook > .5, release: TUNING.parkCamLookReturn});
+      rolling: TUNING.parkCamRollingLook > .5, dragging: this.pointerDragging, release: TUNING.parkCamLookReturn});
     const at = this.free.position, turn = this.free.rotation;
     camera.position.set(at.x, at.y, -at.z).multiplyScalar(PARK_SCALE);
     camera.quaternion.set(-turn.x, -turn.y, turn.z, turn.w);

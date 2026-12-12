@@ -11,7 +11,7 @@ await withSkateRuntime(async ({server,player:p,level,step,TUNING})=>{
     input:[p.rawInput.moveX,p.rawInput.moveY],combo:p.comboMult,grindStyle:p.grindStyle,rail:level.grindRails.indexOf(p.grindRail),speed:p.speed,
     carry:p.comboBalance?{...p.comboBalance}:null,calm:TUNING.grindCalm,catchAge:p.balanceEntryAge,noisePhase:p.noisePhase,position:p.pos.toArray(),
     tuning:Object.fromEntries(Object.entries(TUNING).filter(([key])=>/^(balance|grindCalm|manual|bailGrace)/.test(key)))});
-  for(const name of ['bailFromRail','snapBoardFall','exitGrind','tryGrindDropIn'])if(typeof p[name]==='function'){
+  for(const name of ['bailFromRail','exitGrind','tryGrindDropIn'])if(typeof p[name]==='function'){
     const native=p[name].bind(p);p[name]=(...args)=>{exiting=name;return native(...args);};
   }
   const enter=p.enterGrind.bind(p);p.enterGrind=(...args)=>{enter(...args);lastCore=null;active={entry:snapshot(),samples:[],exit:null};rows.push(active);};

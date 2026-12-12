@@ -34,7 +34,7 @@ function read():RooAppearance{try{
 let appearance=read();
 let saved=true;
 export const rooAppearanceIsSaved=():boolean=>saved;
-const syncCss=()=>{if(typeof document!=='undefined')document.documentElement?.style?.setProperty('--roo-tracking',`${appearance.tracking}em`);};
+const syncCss=()=>{if(typeof document!=='undefined')document.documentElement?.style?.setProperty?.('--roo-tracking',`${appearance.tracking}em`);};
 syncCss();
 const motionMedia=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 export function getRooAppearance():Readonly<RooAppearance>{return appearance;}

@@ -158,7 +158,7 @@ The visible coping's centre is 5 cm above the analytic lip and its tube radius i
 
 The eight ordinary grinds now use the proportion-aware standing-height solve, with the hips aligned to the deck plane and knees bending in the shoes' forward direction. This removes the low generic trick squat and the one-legged collapse caused by combining Smith/Feeble deck tilt with the old whole-body balance lean. The torso carries a smaller balance correction independently. Shared segment elasticity, finite contact compression/rebound and a restrained jump preload remain active; named hanger/deck support points and movement physics are unchanged.
 
-Boardslide uses an 80° yaw and Lipslide 100°, mirrored through the existing entry direction and deck orientation. Both are 10° away from exact crosswise, with opposing leading ends in the ordinary orientation. Gameplay body yaw and board contacts share the same values. Darkslide keeps its existing 90° yaw, and the under-rail hanging pose keeps its separate constraints.
+Boardslide uses an 80° yaw and Lipslide 100°, mirrored through the existing entry direction and deck orientation. Both are 10° away from exact crosswise, with opposing leading ends in the ordinary orientation. Gameplay body yaw and board contacts share the same values. Darkslide keeps its existing 90° yaw. Under-rail hangs (former S42) were removed in catalogue revision 32.
 
 The final orientation is applied before the body's nonuniform proportion scale. Counter-rotating inside that scale skewed the leg frame during hard balance corrections and could detach a sole. The corrected order keeps both shoes planted while the pelvis stays high.
 

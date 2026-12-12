@@ -127,9 +127,10 @@ const CLEAR_AFTER = .35;
  * while he goes over that rail. Returns the rails that stand free. */
 /** True when Shopify's own tube/post collider for `rail` must yield so BoneMan's
  * native bar moves (rail vault, skinny-rail tightrope walk, rail-wreck straddle
- * and ragdoll, under-rail hang while grinding, and on-foot landing descent onto
- * the bar top) own the rail cleanly without double-collision. */
+ * and ragdoll, grinding, and on-foot landing descent onto the bar top) own the
+ * rail cleanly without double-collision. */
 function railColliderYields(p: any, rail: Rail): boolean {
+  if (!p) return false;
   if (
     p.railVault?.rail === rail ||
     p.tightropeRailRef === rail ||
@@ -145,7 +146,9 @@ function railColliderYields(p: any, rail: Rail): boolean {
 }
 
 export function standRailsFree(level: Level, rails: readonly Rail[], player: unknown): Rail[] {
-  const p = player as any, ray = new THREE.Raycaster(), free: Rail[] = [];
+  const holder = player && typeof player === 'object' && 'current' in player ? player as {current: unknown} : null;
+  const rider = () => (holder ? holder.current : player) as any;
+  const ray = new THREE.Raycaster(), free: Rail[] = [];
   ray.far = 3;
   for (const rail of rails) {
     if (rail.coping || rail.trip || !level.parkSurfaces) continue;
@@ -160,16 +163,19 @@ export function standRailsFree(level: Level, rails: readonly Rail[], player: unk
     if (open < samples * FREE) continue;
     free.push(rail);
     Object.defineProperty(rail, 'bar', {configurable: true,
-      get: () => !rail.coping && !rail.trip && !p.airFromSkate && (!p.freeSkate || p.grounded)});
+      get: () => {
+        const p = rider();
+        return !!p && !rail.coping && !rail.trip && !p.airFromSkate && (!p.freeSkate || p.grounded);
+      }});
     for (const surface of standOf(level, rail)) {
       const active = surface.active;
-      surface.active = () => !railColliderYields(p, rail) && (active ? active() : true);
+      surface.active = () => !railColliderYields(rider(), rail) && (active ? active() : true);
     }
     // (on the board, the ground probe found the top of the tube under him part way over, and stood him on it)
     for (const mesh of meshesOf(level, rail)) {
       const own = mesh.raycast;
       mesh.raycast = function (this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]) {
-        if (!railColliderYields(p, rail)) own.call(this, raycaster, hits);
+        if (!railColliderYields(rider(), rail)) own.call(this, raycaster, hits);
       };
     }
   }
@@ -220,6 +226,7 @@ export class RailHops {
   }
 
   load(rails: Rail[]): void { this.rails = rails; }
+  restart(): void { this.clearT = 0; this.kept = null; }
 
   beforeStep(): void {
     const p = this.player as any;

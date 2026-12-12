@@ -63,6 +63,11 @@ export class WallRollBack {
   /** Rolling back down from a climb that ran out of speed, not yet at the engine's own pace. */
   get rollingBack(): boolean { return this.rolling; }
 
+  /** Clear in-progress rollback and stale-stick memory on respawn, warp, or level change. */
+  restart(): void {
+    this.own = null; this.handed = 0; this.rolling = false; this.stale = null; this.kept = null;
+  }
+
   /** On a transition (or, with `hills`, any slope), his wheels on it, the wall not yet over him. */
   private onWall(): boolean {
     const p = this.player as any, n = p.rideNormal;

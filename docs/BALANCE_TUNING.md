@@ -50,7 +50,6 @@ The panel separates **GRINDS**, **BALANCE · SHARED**, and **MANUAL & LIP**. Sto
 | `perfectGrindSpeed`, `perfectGrindHold` | Speed and duration of the earned full-rail reward; not ordinary grind speed or balance immunity. |
 | `grindSpeed` | Live reference speed for balance instability. Actual rail speed comes from the approach. |
 | `grindJumpForce` | Ollie release velocity, scaled from 72% to 100% by charge. |
-| `underRailCooldown` | Cooldown assigned on the next under-rail switch. |
 | `balanceDrift`, `balanceControl` | Live grind pressure/correction. Drift also scales the cubic edge term. |
 | `balanceEntryLean` | Initial offset only for a new-combo grind; linked catches use retained balance. |
 | `grindCalm` | Live duration of each grind catch's pressure/noise easing; no speed scaling or cached value. |

@@ -82,21 +82,12 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
       assert.equal(clip.metadata.transitionCapture,'native Player.step inputs');
       assert.ok(trace.some(s=>s.state==='air')&&trace.at(-1).grounded,`${entry.name} does not show an exit and landing`);
     }
-    if((entry.id.startsWith('grind:')&&entry.id!=='grind:under')||entry.id==='special:darkslide'){
+    if(entry.id.startsWith('grind:')||entry.id==='special:darkslide'){
       const caught=trace.find(s=>s.state==='grind');
       const launch=trace.find(s=>s.state==='air'&&s.time>caught?.time);
       const landing=trace.find(s=>s.grounded&&s.time>launch?.time);
       assert.ok(launch&&Math.abs(launch.railLateral)>1,`${entry.name} lost its native side-hop exit`);
       assert.ok(landing&&Math.abs(landing.x)>.7,`${entry.name} does not land clear of the rail`);
-    }
-    if(entry.id==='grind:under'){
-      const at=t=>trace.filter(s=>s.time<=t).at(-1);
-      assert.equal(at(.2).underFlag,false);assert.equal(at(.95).underFlag,true);
-      assert.equal(at(2.1).underFlag,true);
-      assert.equal(at(2.4).state,'air');assert.equal(at(3.8).grounded,true);
-      const rootY=t=>a.sampleComposedClip(clip,t,motion).joints.skateBody.position[1];
-      assert.ok(rootY(.2)-rootY(.95)>1.6,'under-rail transition has no visible vertical travel');
-      assert.ok(rootY(3.8)<.25,'the drop never reaches the floor');
     }
     for(let f=0;f<45;f++){
       p.applyAnimationDeformations({});
@@ -115,5 +106,5 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
   const { siteEntries } = await import('./site-entries.mjs');
   assert.ok(html.includes("location.protocol === 'file:'")&&html.includes('location.replace'));
   assert.equal(siteEntries.skatePoseReview, 'skate-pose-review.html', 'contact sheet is absent from production build');
-  console.log(`PASS ${data.clips.length} editable skate captures; ${frames} finite playback frames, native entries/exits including the full S42 cycle, independent elasticity, board tracks/visibility, safe source upgrades, saved edits/deletions, complete preview restoration and published/file-link entry.`);
+  console.log(`PASS ${data.clips.length} editable skate captures; ${frames} finite playback frames, native entries/exits, independent elasticity, board tracks/visibility, safe source upgrades, saved edits/deletions, complete preview restoration and published/file-link entry.`);
 });

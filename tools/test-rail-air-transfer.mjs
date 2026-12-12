@@ -313,31 +313,6 @@ try {
     "sharp corner ejection adopted the outgoing tangent");
   cornerExit.level.dispose();
 
-  const underCornerExit = createPlayer();
-  underCornerExit.player.state = "grind";
-  underCornerExit.player.freeSkate = true;
-  underCornerExit.player.grindRail = rightAngleRail;
-  underCornerExit.player.grindT = 4.9;
-  underCornerExit.player.grindDir = 1;
-  underCornerExit.player.grindVel = 12;
-  underCornerExit.player.balance = 0;
-  underCornerExit.player.railUnder = true;
-  underCornerExit.player.underK = 1;
-  const underCornerInput = makeInput();
-  underCornerExit.player.rawInput = underCornerInput;
-  underCornerExit.player.stepGrind(
-    CONST.fixedStep,
-    underCornerInput,
-    underCornerExit.level,
-  );
-  assert.equal(underCornerExit.player.state, "air");
-  closeTo(
-    underCornerExit.player.vVel,
-    0.8,
-    "under-rail hard-corner safety pop",
-  );
-  underCornerExit.level.dispose();
-
   for (const sign of [-1, 1]) {
     const freeTransfer = createRailExit();
     const noR2 = stepAndMeasure(

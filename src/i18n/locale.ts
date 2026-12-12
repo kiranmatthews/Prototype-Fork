@@ -22,7 +22,7 @@ export function preferredLanguage(saved: unknown, preferred: readonly string[]):
 }
 
 // Only the game and its production-menu preview opt into the player's setting.
-const gameDocument = typeof document === 'undefined' || document.documentElement.hasAttribute('data-game-localization');
+const gameDocument = typeof document === 'undefined' || !!document.documentElement?.hasAttribute?.('data-game-localization');
 
 function initialLanguage(): GameLanguage {
   if (!gameDocument) return 'en';
@@ -34,7 +34,7 @@ let current = initialLanguage();
 const listeners = new Set<() => void>();
 export const getLanguage = (): GameLanguage => current;
 function updateDocument(): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !document.documentElement) return;
   document.documentElement.lang = current;
   if (!gameDocument) document.documentElement.translate = false;
 }

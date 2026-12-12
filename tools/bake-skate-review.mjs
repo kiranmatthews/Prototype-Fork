@@ -31,9 +31,8 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
   const rig=withSkatePresentationRig(base),binding=a.RigBinding.fromDefinition(p.animationRig.root,rig);
   const runtime=createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(base));
   const rail=new Rail([new THREE.Vector3(0,.8,4),new THREE.Vector3(0,.8,-4)],false);
-  const highRail=new Rail([new THREE.Vector3(0,4.5,70),new THREE.Vector3(0,4.5,-70)],false);
   const runRail=new Rail([new THREE.Vector3(0,.8,70),new THREE.Vector3(0,.8,-70)],false);
-  level.grindRails.push(runRail,highRail);level.rails.push(runRail,highRail);
+  level.grindRails.push(runRail);level.rails.push(runRail);
   const clips=[],fps=30;
   let maxRoundtrip=0;
   for(const entry of SKATE_REVIEW_ENTRIES){
@@ -56,7 +55,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
     const nativeBackflip=id==='kickflip-mctwist',nativeFootFlip=category==='flip'&&(id==='kick'||id==='heel'||id==='shove'||id==='imposs'||id==='varial'||id==='varial-heel'||id==='hardflip'||id==='inward-heel');
     const native=nativeGrind||nativeLip||nativeWall||nativeManual||nativeRevert||nativeBackflip||nativeFootFlip||nativeGrab;
     const arena=nativeLip||nativeBackflip?lipLevel:nativeWall?wallLevel:level;
-    const grindDirections={normal:[0,0],nose:[0,1],five0:[0,-1],board:[1,0],lip:[1,0],smith:[-1,-1],feeble:[1,-1],crook:[-1,1],under:[0,0]};
+    const grindDirections={normal:[0,0],nose:[0,1],five0:[0,-1],board:[1,0],lip:[1,0],smith:[-1,-1],feeble:[1,-1],crook:[-1,1]};
     const stateTrace=[];
     let lipEnteredAt=null,lipExitSent=false,landedAt=null,backflipAirFrames=0,footFlipAirFrames=0,indyAirFrames=0;
     const hold=category==='grind'||category==='lip'||id==='darkslide'||id==='Manual'||id==='Nose Manual'||id==='Wallride';
@@ -103,9 +102,6 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
         }else if(nativeManual){
           if(f===30)p.tryManual(id==='Manual'?1:-1);
           command.jumpHeld=f>=108&&f<120;command.jumpPressed=f===108;command.jumpReleased=f===120;
-        }else if(id==='under'){
-          if(f===24)command.grabHeld=command.grabPressed=true;
-          command.jumpHeld=f>=132&&f<138;command.jumpPressed=f===132;command.jumpReleased=f===138;
         }else{
           command.jumpHeld=f>=126&&f<138;command.jumpPressed=f===126;command.jumpReleased=f===138;
           // Commit the side hop before release. Post-pop input alone spins
@@ -126,14 +122,14 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
         if(nativeBackflip&&backflipAirFrames>0&&p.grounded&&landedAt===null)landedAt=time;
         if(nativeGrab&&indyAirFrames>0&&p.grounded&&landedAt===null)landedAt=time;
         if(nativeFootFlip&&footFlipAirFrames>0&&p.grounded&&landedAt===null)landedAt=time;
-        stateTrace.push({time,state:p.state,under:p.underK,underFlag:p.railUnder,lip:p.lipStallT>0,wall:p.wallriding,manual:p.manualing,grounded:p.grounded,y:p.pos.y,
+        stateTrace.push({time,state:p.state,lip:p.lipStallT>0,wall:p.wallriding,manual:p.manualing,grounded:p.grounded,y:p.pos.y,
           ...(nativeGrind?{x:p.pos.x,railLateral:p.grindAirLat}:{}),
           ...(nativeRevert?{stance:p.stance,reverting:p.revertPoseT>0}:{}),
           ...(nativeBackflip?{backflip:!!p.specialFlip}:{}),
           ...(nativeFootFlip?{flipping:p.flipT>0}:{}),
           ...(nativeGrab?{grabPhase:p.grabPhase,grabWeight:p.grabPose,stance:p.stance,deckYaw:p.deckYawOffset}:{})});
         if(nativeGrind&&f===(id==='darkslide'?2:0)){
-          assert.equal(p.grindStyle,id==='under'?'normal':id==='darkslide'?'board':id,`Wrong entry for ${entry.name}`);
+          assert.equal(p.grindStyle,id==='darkslide'?'board':id,`Wrong entry for ${entry.name}`);
           if(id==='darkslide')assert.equal(p.specialGrind?.id,'darkslide');
         }
         assert.equal(p.isBailing,false,`${entry.name} route bailed at ${time}`);
@@ -146,8 +142,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       const airborne=!hold&&(category==='flip'||category==='grab'||id==='Ollie'||category==='special')&&time>=flightStart&&time<flightEnd;
       p.state=category==='grind'||id==='darkslide'?'grind':airborne||id==='Wallride'?'air':'ride';p.grounded=p.state==='ride';
       p.airborneT=airborne?time-flightStart:0;p.launchVy=8;p.vVel=airborne?8*(1-2*flight):0;
-      p.grindStyle=category==='grind'&&id!=='under'?id:'board';p.grindRail=p.state==='grind'?(id==='under'?highRail:rail):null;p.grindT=4;p.grindDir=p.grindCrossDir=p.grindApproachSide=p.grindYawDir=1;
-      p.underK=0;p.railUnder=false;
+      p.grindStyle=category==='grind'?id:'board';p.grindRail=p.state==='grind'?rail:null;p.grindT=4;p.grindDir=p.grindCrossDir=p.grindApproachSide=p.grindYawDir=1;
       p.skateMountT=id==='Skate mount'&&time>=.5&&time<.94?time-.5:-1;
       p.grabKind=category==='grab'?id:'mute';p.grabPhase=category==='grab'&&time>.55&&time<flightEnd-.3?'held':'none';
       p.grabT=p.grabPhase==='held'?1:0;
@@ -169,16 +164,15 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       p.manualing=id==='Manual'?1:id==='Nose Manual'?-1:0;p.lipStallT=category==='lip'?5:0;p.lipStyle=category==='lip'?id:'axle';
       p.boardOllieAir=(id==='Ollie'||id==='kickflip-mctwist')&&airborne;p.wallriding=id==='Wallride';p.wallridePose=p.wallriding?1:0;p.wallNormal.set(1,0,0);
       p.pos.set(0,p.state==='grind'?.95:category==='lip'?.8:p.wallriding?1:airborne?Math.sin(Math.PI*flight)*1.15:0);p.prevPos.copy(p.pos);
-      if(id==='under'){p.snapEase=1;p.placeOnRail(highRail);p.prevPos.copy(p.pos);}
-      if(native){p.state='ride';p.grounded=true;p.grindRail=null;p.grindStyle='normal';p.underK=0;p.railUnder=false;p.specialGrind=null;p.manualing=0;p.lipStallT=0;p.wallriding=false;p.pos.set(0,0,0);p.prevPos.copy(p.pos);}
+      if(native){p.state='ride';p.grounded=true;p.grindRail=null;p.grindStyle='normal';p.specialGrind=null;p.manualing=0;p.lipStallT=0;p.wallriding=false;p.pos.set(0,0,0);p.prevPos.copy(p.pos);}
       p.syncVisual(makeInput(),dt);
     }
     for(let i=0;i<90;i++)pose(-1);
     if(nativeGrind){
-      p.state='air';p.grounded=false;p.grindRail=null;p.underK=0;p.railUnder=false;p.underCoolT=0;p.regrindCd=0;
+      p.state='air';p.grounded=false;p.grindRail=null;p.regrindCd=0;
       p.grindVel=p.speed=12;p.vVel=-1;p.balanceBoostT=60;p.balance=p.balanceVel=0;p.stance=1;
-      level.grindRails.length=0;level.rails.length=0;level.grindRails.push(id==='under'?highRail:runRail);level.rails.push(id==='under'?highRail:runRail);
-      p.pos.set(id==='lip'?.12:id==='board'?-.12:0,(id==='under'?4.5:.8)+.25,0);p.prevPos.copy(p.pos);
+      level.grindRails.length=0;level.rails.length=0;level.grindRails.push(runRail);level.rails.push(runRail);
+      p.pos.set(id==='lip'?.12:id==='board'?-.12:0,.8+.25,0);p.prevPos.copy(p.pos);
       p.axisF.set(id==='lip'||id==='board'?.3:0,0,-1).normalize();p.axisL.set(p.axisF.z,0,-p.axisF.x);
       p.visualYaw=Math.atan2(p.axisF.x,p.axisF.z)-Math.PI;
       if(id==='darkslide')p.special.award(1200);
@@ -195,7 +189,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       if(nativeFootFlip||nativeGrab){p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);p.charging=false;p.chargeTimer=0;p.speed=8;if(level.skatepark)p.parkVelocity.copy(p.axisF).multiplyScalar(8);}
     }
     for(let f=0;f<=Math.round(entry.duration*tickFps);f++){
-      pose(f/tickFps);if(f%2!==0&&!nativeLip&&!nativeBackflip&&!nativeFootFlip&&!nativeRevert&&!nativeGrab&&id!=='under')continue;
+      pose(f/tickFps);if(f%2!==0&&!nativeLip&&!nativeBackflip&&!nativeFootFlip&&!nativeRevert&&!nativeGrab)continue;
       const live=[...binding.joints.values()].map(node=>node.getWorldPosition(new THREE.Vector3()));
       p.clearCharacterAppearance();
       const scalars=Object.fromEntries(p.animationRig.deformations.map(d=>[d.controlId,p.playerAnimationBridge.deformationValue(d.controlId)]));
@@ -222,12 +216,10 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       assert.ok((nativeRevert||stateTrace.some(s=>s.state==='air'))&&stateTrace.at(-1).grounded,`${entry.name} must exit and land`);
       if(nativeGrind){
         assert.ok(stateTrace.some(s=>s.state==='grind'));
-        if(id!=='under'){
-          const catchTime=stateTrace.find(s=>s.state==='grind').time;
-          const launch=stateTrace.find(s=>s.state==='air'&&s.time>catchTime),landing=stateTrace.find(s=>s.grounded&&s.time>launch?.time);
-          assert.ok(launch&&Math.abs(launch.railLateral)>1,`${entry.name} must use held side-hop intent`);
-          assert.ok(landing&&Math.abs(landing.x)>.7,`${entry.name} must land clear of the solid rail`);
-        }
+        const catchTime=stateTrace.find(s=>s.state==='grind').time;
+        const launch=stateTrace.find(s=>s.state==='air'&&s.time>catchTime),landing=stateTrace.find(s=>s.grounded&&s.time>launch?.time);
+        assert.ok(launch&&Math.abs(launch.railLateral)>1,`${entry.name} must use held side-hop intent`);
+        assert.ok(landing&&Math.abs(landing.x)>.7,`${entry.name} must land clear of the solid rail`);
       }
       if(nativeLip)assert.ok(stateTrace.some(s=>s.lip)&&lipExitSent,'lip cycle must enter and exit');
       if(nativeWall)assert.ok(stateTrace.some(s=>s.wall),'wallride cycle never attached');
@@ -236,16 +228,11 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       if(nativeFootFlip)assert.ok(stateTrace.some(s=>s.flipping)&&landedAt!==null,`${entry.name} must pop, flick and land`);
       if(nativeGrab)assert.ok(stateTrace.some(s=>s.grabPhase==='held')&&landedAt!==null&&stateTrace.at(-1).grabWeight===0,`${entry.name} must grab, release and land: ${JSON.stringify({held:stateTrace.filter(s=>s.grabPhase==='held').length,landedAt,last:stateTrace.at(-1),kind:p.grabKind})}`);
       if(nativeBackflip)assert.ok(stateTrace.some(s=>s.backflip)&&landedAt!==null,'Backflip must launch, rotate and land');
-      if(id==='under'){
-        const at=t=>stateTrace[Math.round(t*60)];
-        assert.ok(at(.2).under<.01&&at(.95).under>.99&&at(2.1).under>.99);
-        assert.ok(at(2.4).state==='air'&&at(3.8).grounded,'under-rail drop did not land');
-      }
       clip.metadata.transitionCapture='native Player.step inputs';
-      clip.metadata.transitionEvidence=stateTrace.filter((s,i)=>nativeGrab||i===0||s.state!==stateTrace[i-1].state||s.underFlag!==stateTrace[i-1].underFlag||s.lip!==stateTrace[i-1].lip||s.wall!==stateTrace[i-1].wall||s.manual!==stateTrace[i-1].manual||s.stance!==stateTrace[i-1].stance||s.reverting!==stateTrace[i-1].reverting||s.backflip!==stateTrace[i-1].backflip||s.flipping!==stateTrace[i-1].flipping);
-      clip.metadata.reviewRailHeight=id==='under'?4.5:nativeLip||nativeBackflip?3.05:.8;
+      clip.metadata.transitionEvidence=stateTrace.filter((s,i)=>nativeGrab||i===0||s.state!==stateTrace[i-1].state||s.lip!==stateTrace[i-1].lip||s.wall!==stateTrace[i-1].wall||s.manual!==stateTrace[i-1].manual||s.stance!==stateTrace[i-1].stance||s.reverting!==stateTrace[i-1].reverting||s.backflip!==stateTrace[i-1].backflip||s.flipping!==stateTrace[i-1].flipping);
+      clip.metadata.reviewRailHeight=nativeLip||nativeBackflip?3.05:.8;
       if(nativeLip||nativeBackflip){clip.metadata.reviewPipe=true;clip.metadata.captureFps=60;}
-      if(id==='under'||nativeFootFlip||nativeRevert||nativeGrab)clip.metadata.captureFps=tickFps;
+      if(nativeFootFlip||nativeRevert||nativeGrab)clip.metadata.captureFps=tickFps;
       if(denseCapture)clip.metadata.inputFps=60;
     }
     clip.metadata.boardVisibility=frames.filter((f,i)=>i===0||f.boardVisible!==frames[i-1].boardVisible).map(f=>[f.time,f.boardVisible]);

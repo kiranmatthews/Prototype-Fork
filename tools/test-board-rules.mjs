@@ -289,6 +289,25 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   }
   assert.ok(carried > slid + 1, `the grind floor carries an ordinary catch on up the climb (${carried.toFixed(2)} m against ${slid.toFixed(2)} m)`);
 
+  // ---- Circle held on a walkable 25-degree flagged transition bank steps off cleanly instead of freezing.
+  {
+    const len = 30, rise = len * Math.tan(25 * Math.PI / 180);
+    run(floor([{ t: 'ramp', p: [0, 0, -15], len, rise, w: 12, vert: true, edgeGrinding: false }]), ({ p, level, step }) => {
+      step(20);
+      const bank = level.groundMeshes.find(m => m.position.z < -5);
+      if (bank) bank.userData.pipeTransition = true;
+      p.pos.set(0, rise * .5 + .5, -15); p.prevPos.copy(p.pos);
+      p.freeSkate = true; p.grounded = true; p.state = 'ride'; p.speed = 0;
+      p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0);
+      step(45, { grabHeld: true });
+      assert.equal(p.freeSkate, false, 'holding Circle on a walkable 25-degree flagged bank must step off instead of freezing');
+    });
+  }
+
+  // ---- Kona has been removed from built-in levels.
+  const { BUILTIN_LEVELS } = await server.ssrLoadModule('/src/builtinLevels.ts');
+  assert.equal(BUILTIN_LEVELS.some(entry => entry.id === 'kona'), false, 'Kona must not be registered in BUILTIN_LEVELS');
+
   console.log('Board rules passed: a stopped board is stood on, turned on the spot and stepped off, in a park, on a side-scrolling line and on a linear course; ' +
     `a stalled climb rolls back fakie, pumping across a side-on pipe (${middle['true/true'].toFixed(1)} against ${middle['true/false'].toFixed(1)} m/s); ` +
     'a held stick climbs a hill a board can be stood on, a let-go one rolls back, and only a slow catch slides back down a rail.');

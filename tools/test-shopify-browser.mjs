@@ -265,7 +265,7 @@ await run('railhop',base+'skate/?webgl=true&player=boneman&level=beach',async(pa
 await run('tightrope',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{
  await wait(()=>window.shopifyBoneMan?.native?.steps>30);
  report.tightrope=await checkShopifyTightrope(page);
- console.log('BoneMan tightrope-walks freestanding skinny rails, grinds out of hops, wrecks on foot re-land, spin-glides in foot air, and hangs under high rails',JSON.stringify(report.tightrope));
+ console.log('BoneMan tightrope-walks freestanding skinny rails, grinds out of hops, wrecks on foot re-land, and spin-glides in foot air',JSON.stringify(report.tightrope));
 });
 
 await run('sparks',base+'skate/?webgl=true&player=boneman&level=beach',async(page,wait)=>{

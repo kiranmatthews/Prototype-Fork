@@ -31,7 +31,7 @@ const PARK_ONLY: ReadonlySet<string> = new Set(['tryAdjacentSpineTransfer']);
 
 /** The rails that stand free in each Shopify park, found once for each park the level is handed: finding
  * them teaches the level's rails and their colliders to yield to the rider. */
-const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]}>();
+const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]; rider: {current: unknown}}>();
 
 /** The board rules BoneMan learned in Shopify's skate park, for every level.
  *
@@ -110,7 +110,7 @@ export class BoardRideRules {
 
   /** Let go of everything under way: a new level, a respawn, a warp. */
   private restart(): void {
-    this.spine.restart(); this.airTurn.restart(); this.airAttitude.restart(); this.clamber.restart();
+    this.spine.restart(); this.rollBack.restart(); this.railHops.restart(); this.airTurn.restart(); this.airAttitude.restart(); this.clamber.restart();
   }
 
   private load(level: Level): void {
@@ -121,8 +121,12 @@ export class BoardRideRules {
     this.spine.load(this.park ? sources?.copings ?? [] : [], level, sources?.sea ?? (() => null));
     let free = freeRails.get(level);
     if (!free || free.revision !== level.parkRevision) {
-      free = {revision: level.parkRevision, rails: this.park ? standRailsFree(level, level.rails, this.player) : []};
+      const rider = {current: this.player as unknown};
+      const nonRopeRails = level.rails.filter(r => !level.isRopeRail(r));
+      free = {revision: level.parkRevision, rails: this.park ? standRailsFree(level, nonRopeRails, rider) : [], rider};
       freeRails.set(level, free);
+    } else {
+      free.rider.current = this.player;
     }
     this.railHops.load(free.rails);
     this.restart();
@@ -132,8 +136,11 @@ export class BoardRideRules {
    * or parked with none, keeps nothing of the one he left. His next step reads the level it is run on. */
   release(level: Level | null = null): void {
     if (this.level === null || this.level === level) return;
+    const free = freeRails.get(this.level);
+    if (free && free.rider.current === this.player) free.rider.current = null;
     this.level = null;
     this.revision = 0;
+    this.on = false;
     this.park = false;
     this.spine.release();
     this.railHops.load([]);

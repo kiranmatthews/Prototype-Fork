@@ -128,14 +128,9 @@ async function start(){
           pipeFrameBounds.getCenter(target);
         }
         if(card.entry.id==='special:darkslide')target.y+=.15;
-        if(card.entry.id==='grind:under'){
-          const hips=hipsNode.getWorldPosition(new THREE.Vector3());
-          const deck=board.getWorldPosition(new THREE.Vector3());
-          target.set((hips.x+deck.x)*.5,rootPosition[1]+1.65,(hips.z+deck.z)*.5);
-        }
         const mode=card.view.value||view.value;
         const angle=mode==='front'?-2.35:mode==='rear'?.8:mode==='side'?-Math.PI/2:mode==='nose'?Math.PI:clock*.28;
-        const distance=card.entry.id==='grind:under'?9.6:card.entry.id==='special:darkslide'?8.6:airborne?7.8:6.7;
+        const distance=card.entry.id==='special:darkslide'?8.6:airborne?7.8:6.7;
         camera.position.copy(target).add(new THREE.Vector3(Math.sin(angle)*distance,1.7,Math.cos(angle)*distance));camera.lookAt(target);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();
         renderer.setViewport(r.left,height-r.bottom,r.width,r.height);renderer.setScissor(r.left,height-r.bottom,r.width,r.height);renderer.render(scene,camera);
       }

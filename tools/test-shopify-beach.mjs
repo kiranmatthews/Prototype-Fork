@@ -172,6 +172,24 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       assert.equal(p.state, 'grind', 'Triangle over a rail grinds it');
       step(20, { grindHeld: true });
       assert.equal(p.state, 'grind', 'and stays on it');
+      // Pressing Circle while grinding no longer drops underneath the rail.
+      const grindY = p.pos.y;
+      step(15, { grabPressed: true, grabHeld: true });
+      assert.equal(p.state, 'grind', 'Circle on a Beach rail keeps grinding on top');
+      assert.ok(Math.abs(p.pos.y - grindY) < .2, 'Circle on a Beach rail does not drop underneath');
+    }
+
+    // ---- Shopify Beach rope lines support on-foot tightrope walking & rope sway, and dt=0 updates stay finite.
+    {
+      const ropeRail = level.rails.find(r => level.isRopeRail(r) && r.totalLength > 8);
+      assert.ok(ropeRail, 'Shopify Beach has rope rails');
+      assert.equal(ropeRail.bar, false, 'rope rails are excluded from freestanding bar overrides');
+      const mid = ropeRail.pointAt(ropeRail.totalLength * .5);
+      const press = level.pressTightropeRope(ropeRail, mid, 4);
+      assert.equal(press.isRope, true, 'pressTightropeRope recognizes Shopify Beach ropes');
+      assert.equal(press.moving, true, 'landing impact sets the Shopify Beach rope swaying');
+      level.update(0);
+      assert.ok(Number.isFinite(level.shopifyPark.scene.motion.maxSwing), 'dt=0 motion update stays finite');
     }
 
     // ---- No way out is built into it: the plaza corner where a pad once stood is plain ground of the park.

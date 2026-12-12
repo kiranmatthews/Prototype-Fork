@@ -347,6 +347,48 @@ try {
     assert.ok(p.camDir.equals(NORTH), 'once drawn, the camera’s own heading is the stick frame again');
   }
 
+  // ---- Follow damping uses TUNING.parkCamFollow, rolling mouse drag holds across 0-delta frames,
+  // and high parkCamDist does not snap inward on orbit takeUp.
+  {
+    const baseTuning = JSON.parse(factory);
+    const measureLag = (followTime) => {
+      TUNING.parkCamFollow = followTime;
+      const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+      run(.2, cam, camera, p, {});
+      p.pos.set(0, 0, -4);
+      for (let i = 0; i < 10; i++) tick(cam, camera, p, {});
+      return camera.position.z;
+    };
+    const tightZ = measureLag(.08), looseZ = measureLag(.6);
+    TUNING.parkCamFollow = baseTuning.parkCamFollow;
+    assert.ok(tightZ < looseZ - .3, `parkCamFollow must affect ChaseArm.track damping (tight=${tightZ.toFixed(2)}, loose=${looseZ.toFixed(2)})`);
+
+    TUNING.parkCamRollingLook = 1;
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    run(.2, cam, camera, p, {});
+    p.pos.set(0, 0, -5);
+    cam.setPointerDrag(true);
+    cam.pointer(80, 0);
+    tick(cam, camera, p, { move: [0, 1] });
+    assert.equal(cam.diagnostics.orbiting, true);
+    for (let i = 0; i < 10; i++) { p.pos.z -= .25; tick(cam, camera, p, { move: [0, 1] }); }
+    assert.equal(cam.diagnostics.returning, false, 'holding a mouse drag while rolling must not flicker into returning on 0-delta frames');
+    cam.setPointerDrag(false);
+    tick(cam, camera, p, { move: [0, 1] });
+    assert.equal(cam.diagnostics.returning, true, 'releasing the mouse drag while rolling hands back to the chase arm');
+    TUNING.parkCamRollingLook = baseTuning.parkCamRollingLook;
+
+    TUNING.parkCamDist = 14;
+    const farCam = new ParkChaseCamera(), farEye = shot(), farP = rider();
+    run(.3, farCam, farEye, farP, {});
+    const distBefore = farEye.position.distanceTo(new THREE.Vector3(0, TUNING.parkCamAim, 0));
+    farCam.pointer(25, 0);
+    run(.3, farCam, farEye, farP, {});
+    const distAfter = farEye.position.distanceTo(new THREE.Vector3(0, TUNING.parkCamAim, 0));
+    TUNING.parkCamDist = baseTuning.parkCamDist;
+    assert.ok(distAfter > distBefore - 1.5, `orbit takeUp snapped inward from ${distBefore.toFixed(2)} m to ${distAfter.toFixed(2)} m`);
+  }
+
   assert.equal(JSON.stringify(TUNING), factory, 'a check left tuning changed');
   console.log(JSON.stringify(result, null, 1));
   console.log('PASS park camera rows at Shopify defaults, standstill and rolling look with hand-back, strafe switch, walk heading, mouse drag look/peek, course-surface overlay in place of the older chase cameras, touch-only phone lens and placement stick frame');

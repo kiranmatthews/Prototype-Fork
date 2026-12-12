@@ -826,8 +826,6 @@ These original media files are also pinned. Native park audio uses its own asset
 | [16635](../src/player.ts#L16635) | `enterGrind` | `sfx.play('railLand', .8)` |
 | [16636](../src/player.ts#L16636) | `enterGrind` | `this.sound.hit(sound, .74)` |
 | [16721](../src/player.ts#L16721) | `applyPerfectGrind` | `sfx.play('crystalGet', 0.7, 1.5)` |
-| [16855](../src/player.ts#L16855) | `snapBoardFall` | `sfx.play('crunch', 0.9, 0.85)` |
-| [16856](../src/player.ts#L16856) | `snapBoardFall` | `this.sound.reaction(true, .7)` |
 | [16948](../src/player.ts#L16948) | `tryGrindDropIn` | `sfx.play('skateTransition', 0.6)` |
 | [16988](../src/player.ts#L16988) | `bailFromRail` | `this.sound.reaction(false)` |
 | [17051](../src/player.ts#L17051) | `tryStartDeckTrick` | `sfx.play('flip',.42)` |

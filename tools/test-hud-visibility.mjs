@@ -210,7 +210,7 @@ const frame = (overrides = {}) => ({
   // board rules of every level), so a take has to carry it or a braked run plays back unbraked.
   assert.match(
     channels,
-    /'inventoryHeld'/,
+    /'brakeHeld'/,
     "L2 brakes the board: a take that leaves it out replays a braked run unbraked",
   );
 
@@ -245,10 +245,10 @@ const frame = (overrides = {}) => ({
   const bonus = await text("src/levels/bonus-level.ts");
   assert.match(bonus, /hudMode: "bonus"/, "the source bonus stage is not marked");
   const touch = await text("src/touch.ts");
-  assert.match(touch, /inventoryActive\(\): boolean/,
-    "touch controls have no L2-equivalent inventory gesture");
-  assert.match(input, /inventory = inventory \|\| tc\.inventoryActive\(\)/,
-    "touch inventory gesture is not merged into presentation input");
+  assert.match(touch, /brakeActive\(\): boolean/,
+    "touch controls have no L2 brake trigger");
+  assert.match(input, /brake = brake \|\| tc\.brakeActive\(\)/,
+    "touch L2 brake trigger is not merged into input");
 }
 
 console.log("Validated regular/bonus HUD visibility, fruit timer, earned-only relics, and L2 toggle semantics.");

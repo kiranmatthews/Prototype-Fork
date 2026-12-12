@@ -996,6 +996,7 @@ function configureCoastPost(enabled: boolean): void {
 function releaseGameplayPostForGameFlow(): void {
   cloudPathPass.release();
   flameHeat.release();
+  shopifyToon.release();
   if (!coastPost || coastPost.suspended) return;
   coastPost.suspendForGameFlow();
   coastPostSuspendCount++;
@@ -2091,6 +2092,8 @@ function switchLevel(
   cloudPathPass.release();
   desertHeat.release();
   flameHeat.release();
+  shopifyToon.release();
+  parkChaseCamera.reset();
   level.dispose(candidate);
   puffs.clear(); // no cloud from the level you just left hanging over the new one
   swirls.clear();
@@ -2196,6 +2199,7 @@ function handleCompetitionAction(action: CompetitionAction): void {
   }
   if (action === "start" && competition.startRun()) {
     applyTheme();
+    parkChaseCamera.reset();
     player.respawn(level, true, true);
     player.competitionMode = true;
     scene.updateMatrixWorld(true);
@@ -2358,6 +2362,7 @@ function restartCurrentRun(): void {
       swirls.clear();
       fieldSwirls.clear();
       puffs.attach(scene);
+      parkChaseCamera.reset();
       player.respawn(level, true, true);
       adoptCommittedCampaignProgress(current.id);
       applyRunModes();
@@ -2374,6 +2379,7 @@ function restartCurrentRun(): void {
       gameFlow.setWarpRoom(false);
     } else {
       restoreCommittedRunRewards();
+      parkChaseCamera.reset();
       player.respawn(level, true, true);
       adoptCommittedCampaignProgress(current.id);
       applyRunModes();
@@ -4515,14 +4521,15 @@ parkChaseCamera.touchScreen = TOUCH_PRESENTATION;
   canvas.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "mouse" || (event.button !== 0 && event.button !== 2) || !lookable()) return;
     dragging = true; lastX = event.clientX; lastY = event.clientY;
+    parkChaseCamera.setPointerDrag(true);
   });
   window.addEventListener("pointermove", (event) => {
     if (!dragging || event.pointerType !== "mouse") return;
     if (lookable()) parkChaseCamera.pointer(event.clientX - lastX, event.clientY - lastY);
     lastX = event.clientX; lastY = event.clientY;
   });
-  window.addEventListener("pointerup", (event) => { if (event.pointerType === "mouse" && event.buttons === 0) dragging = false; });
-  window.addEventListener("blur", () => { dragging = false; });
+  window.addEventListener("pointerup", (event) => { if (event.pointerType === "mouse" && event.buttons === 0) { dragging = false; parkChaseCamera.setPointerDrag(false); } });
+  window.addEventListener("blur", () => { dragging = false; parkChaseCamera.setPointerDrag(false); });
   canvas.addEventListener("contextmenu", (event) => { if (lookable()) event.preventDefault(); });
 }
 

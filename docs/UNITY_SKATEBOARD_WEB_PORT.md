@@ -59,7 +59,7 @@ tests still describe a superseded 0.82 m deck and are not parity authority.
 
 `src/player.ts` only swaps the old cosmetic box/cylinder hierarchy for this
 complete cloneable presentation. It retains all existing mounted, loose,
-flip, grab, manual, grind, wallride, under-rail, and replay transforms. The
+flip, grab, manual, grind, wallride, and replay transforms. The
 rider's non-uniform presentation scale is cancelled on the board so the Unity
 metre dimensions remain exact in world space. Foot planting reads the live
 grip height. Discarded boards use their full visible bounds when settling,

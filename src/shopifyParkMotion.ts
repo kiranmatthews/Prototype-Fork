@@ -315,7 +315,7 @@ export class ShopifyParkMotion {
   // (the arcs: drawn only, by the time the frame is drawn at)
   private readonly arcSlots: Arc[] = [];
   private arcClock = -1; private arcSeen = {catches: 0, pops: 0}; private arcOwed = 0; private arcJag = -1;
-  private arcRiding: Rope | null = null; private arcsStruck = 0;
+  private arcRiding: Rope | null = null; private arcsStruck = 0; private arcDrawn = 0;
 
   constructor(private readonly level: Level, sources: ShopifyParkMotionSources, private readonly visual: ShopifyParkVisual | null) {
     this.group.name = 'Shopify park motion';
@@ -335,12 +335,26 @@ export class ShopifyParkMotion {
   isRopeRail(rail: Rail): boolean { return this.ropeOf.has(rail); }
   /** The rider grinds `rail` this step (Level.grindRope). */
   grindRope(rail: Rail): void { const rope = this.ropeOf.get(rail); if (rope) this.ridden = rope; }
+  /** On-foot tightrope walk on a park rope: kicks the line on landing impact and reports sway. */
+  pressTightropeRope(rail: Rail, position: THREE.Vector3, impactSpeed = 0): { isRope: boolean; moving: boolean; motion: number } | null {
+    const rope = this.ropeOf.get(rail);
+    if (!rope) return null;
+    if (impactSpeed > 0.4) {
+      const line = rope.pointAt(rope.paramOf(position), rope.u, ROPE_POINT);
+      const beside = (position.x - line.x) * rope.across.x + (position.z - line.z) * rope.across.z;
+      const way = Math.abs(beside) >= .05 * K ? -Math.sign(beside) : 1;
+      rope.kick(KICK_TEST.copy(rope.across).multiplyScalar(way * Math.max(1.5 * K, impactSpeed * .6)), position);
+    }
+    const motion = clamp(Math.abs(rope.u) / (.25 * K) + Math.abs(rope.uDot) / (1.2 * K), 0, 1);
+    const moving = Math.abs(rope.u) > 1e-4 || Math.abs(rope.uDot) > 1e-4 || motion > 0.03;
+    return { isRope: true, moving, motion };
+  }
 
   /** One of the level's fixed steps, after the rider's own and before its moving platforms are moved. */
   step(dt: number): void {
     this.time += dt; this.steps++;
     const at = this.level.playerPos;
-    if (this.hasLast) this.velocity.subVectors(at, this.last).divideScalar(dt); else this.velocity.set(0, 0, 0);
+    if (this.hasLast && dt > 0) this.velocity.subVectors(at, this.last).divideScalar(dt); else this.velocity.set(0, 0, 0);
     // (a rider put somewhere else did not get there by moving)
     if (this.velocity.lengthSq() > 60 * 60) this.velocity.set(0, 0, 0);
     const now = this.ridden;
@@ -411,13 +425,14 @@ export class ShopifyParkMotion {
     const point = new THREE.Vector3(), before = new THREE.Vector3(), after = new THREE.Vector3(), tangent = new THREE.Vector3();
     const toEye = new THREE.Vector3(), side = new THREE.Vector3(), front = new THREE.Vector3(), eye = new THREE.Vector3();
     const flat = new THREE.Vector3();
-    let drawnAt = -1, drawnFor: THREE.Camera | null = null;
+    let drawnFrame = -1, drawnFor: THREE.Camera | null = null;
     // Placed by the time the frame is drawn at, for the camera it is drawn for: the rope where it swings, each
     // pennant turned about it by the wind across it and its rope's swing.
-    const place = (camera: THREE.Camera) => {
+    const place = (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => {
+      const frame = renderer.info.render.frame;
+      if (frame === drawnFrame && camera === drawnFor) return;
+      drawnFrame = frame; drawnFor = camera;
       const now = performance.now();
-      if (now === drawnAt && camera === drawnFor) return;
-      drawnAt = now; drawnFor = camera;
       eye.setFromMatrixPosition(camera.matrixWorld);
       const position = ropeGeometry.getAttribute('position') as THREE.BufferAttribute, normal = ropeGeometry.getAttribute('normal') as THREE.BufferAttribute;
       this.ropes.forEach((rope, r) => {
@@ -460,8 +475,8 @@ export class ShopifyParkMotion {
         fp.needsUpdate = fn.needsUpdate = true;
       }
     };
-    lines.onBeforeRender = (_renderer, _scene, camera) => place(camera);
-    if (pennants) pennants.onBeforeRender = (_renderer, _scene, camera) => place(camera);
+    lines.onBeforeRender = (renderer, _scene, camera) => place(renderer, camera);
+    if (pennants) pennants.onBeforeRender = (renderer, _scene, camera) => place(renderer, camera);
     if (arcs) arcs.onBeforeRender = (_renderer, _scene, camera) => this.placeArcs(arcs, camera);
   }
 
@@ -548,12 +563,12 @@ export class ShopifyParkMotion {
     const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, colour = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
     const eye = ARC_EYE.setFromMatrixPosition(camera.matrixWorld);
     let used = 0;
-    this.arcSlots.forEach((arc, slot) => {
-      if (!arc.alive) return;
+    for (const arc of this.arcSlots) {
+      if (!arc.alive) continue;
       const look = ARC_KINDS[arc.kind], age = now - arc.born;
       const fade = arc.snapped >= 0 ? 1 - (now - arc.snapped) / .08 : 1 - (age / arc.life) ** 2;
       const glow = Math.max(0, fade) * look.bright * (1 + look.flash * Math.exp(-30 * Math.max(0, age - .02)));
-      used = slot + 1;
+      const slot = used++;
       let random = arc.seed;
       const next = () => { random = (random * 16807) % 2147483647; return random / 2147483647; };
       let first = slot * ARC_VERTICES;
@@ -598,11 +613,14 @@ export class ShopifyParkMotion {
         ARC_BRANCH_TO.copy(ARC_DIR).multiplyScalar(Math.cos(turn))
           .addScaledVector(ARC_T, Math.sin(turn) * Math.cos(around)).addScaledVector(ARC_E, Math.sin(turn) * Math.sin(around))
           .multiplyScalar(shown ? length * look.branchLength * (.5 + .5 * next()) : 0).add(start);
-        stroke(start.clone(), ARC_BRANCH_TO.clone(), ARC_BRANCH, look.jag * 1.3, look.width * .6, shown ? glow * .75 : 0);
+        stroke(ARC_BRANCH_A.copy(start), ARC_BRANCH_B.copy(ARC_BRANCH_TO), ARC_BRANCH, look.jag * 1.3, look.width * .6, shown ? glow * .75 : 0);
       }
-    });
-    position.needsUpdate = colour.needsUpdate = true;
-    mesh.geometry.setDrawRange(0, used * ARC_INDICES);
+    }
+    if (used > 0 || this.arcDrawn > 0) {
+      if (used > 0) position.needsUpdate = colour.needsUpdate = true;
+      mesh.geometry.setDrawRange(0, used * ARC_INDICES);
+      this.arcDrawn = used;
+    }
   }
 
   // ---- conveyors ---------------------------------------------------------------------------------------------------
@@ -703,9 +721,15 @@ export class ShopifyParkMotion {
 
   private setEnabled(box: Box, enabled: boolean): void {
     box.enabled = enabled;
-    const ground = this.level.groundMeshes, at = ground.indexOf(box.collider!);
-    if (enabled && at < 0) ground.push(box.collider!);
-    else if (!enabled && at >= 0) ground.splice(at, 1);
+    const mesh = box.collider!;
+    const ground = this.level.groundMeshes, at = ground.indexOf(mesh);
+    if (enabled) {
+      if (at < 0) ground.push(mesh);
+      this.level.parkSurfaces?.add(mesh);
+    } else {
+      if (at >= 0) ground.splice(at, 1);
+      this.level.parkSurfaces?.remove(mesh);
+    }
   }
 
   private stepBelts(dt: number, rider: THREE.Vector3): void {
@@ -803,6 +827,10 @@ export class ShopifyParkMotion {
     const away = BALL_NORMAL.subVectors(at, BALL_NEAR), apart = away.length();
     if (apart < BALL_RADIUS + RIDER_RADIUS) {
       if (apart > 1e-5) away.divideScalar(apart); else away.set(1, 0, 0);
+      if (ball.ground && away.y < 0) {
+        away.y = 0;
+        if (away.lengthSq() > 1e-6) away.normalize(); else away.set(1, 0, 0);
+      }
       at.copy(BALL_NEAR).addScaledVector(away, BALL_RADIUS + RIDER_RADIUS);
       const closing = BALL_MOVE.subVectors(this.velocity, velocity).dot(away);
       if (closing > 0) velocity.addScaledVector(away, closing * (1 + BALL_RESTITUTION));
@@ -950,4 +978,4 @@ const BALL_NORMAL = new THREE.Vector3(), BALL_MOVE = new THREE.Vector3(), BALL_D
 const BALL_NEAR = new THREE.Vector3(), BALL_TURN = new THREE.Quaternion(), BALL_AXIS = new THREE.Vector3(), BALL_GROUND = new THREE.Vector3();
 const ARC_BOARD = new THREE.Vector3(), ARC_EYE = new THREE.Vector3(), ARC_DIR = new THREE.Vector3(), ARC_T = new THREE.Vector3(), ARC_E = new THREE.Vector3();
 const ARC_X = new THREE.Vector3(1, 0, 0), ARC_POINT = new THREE.Vector3(), ARC_SIDE = new THREE.Vector3();
-const ARC_BRANCH_FROM = new THREE.Vector3(), ARC_BRANCH_TO = new THREE.Vector3(), ARC_OFFSETS = new Float32Array((ARC_MAIN + 1) * 2);
+const ARC_BRANCH_FROM = new THREE.Vector3(), ARC_BRANCH_TO = new THREE.Vector3(), ARC_BRANCH_A = new THREE.Vector3(), ARC_BRANCH_B = new THREE.Vector3(), ARC_OFFSETS = new Float32Array((ARC_MAIN + 1) * 2);

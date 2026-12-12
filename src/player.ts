@@ -24,8 +24,8 @@ import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay } from './boardRulesPolicy';
 import { legacyFootMovementReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, type TightropeMotionSample } from './railTightropeMotion';
-import { SkateBalanceArms, SKATE_UNDER_RAIL_DEPTH, SKATE_UNDER_RAIL_TRANSITION, sampleUnderRailMotion, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
-import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skateUnderRailElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_UNDER_RAIL_ARM_LIMIT } from './animation/elasticity';
+import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
+import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skateBoardClamberElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
 import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
@@ -951,11 +951,6 @@ const VERT_TRACK_STEPS = [0.15, 0.05, 0, -0.12, -0.26, -0.45, -0.7];
 // 15 cm above it down to 76 cm below, and seats the rider 7.6 cm off the face.
 const PARK_WALL_GLUE = { reach: 0.762, clearance: 0.0762, maxTurnDot: 0.5, steepNormalY: 0.5 } as const;
 const PARK_WALL_GLUE_STEPS = [0.1524, 0.0762, 0.0381, 0, ...Array.from({ length: 10 }, (_, i) => -0.0762 * (i + 1))];
-// Under-rail hang: how far the FEET ride below the rail line while hanging
-// underneath (hands + crosswise board grip the rail overhead), and how long
-// the committed swing between top and under takes.
-const UNDER_RAIL_DEPTH = SKATE_UNDER_RAIL_DEPTH;
-const UNDER_RAIL_TRANSITION = SKATE_UNDER_RAIL_TRANSITION;
 // Deck-plant fallback for a malformed/custom board. The production value is
 // read live from boardG.userData.gripTop so the Unity shape lab can tune it.
 const PLANT_DECK_TOP = SKATEBOARD_GRIP_TOP;
@@ -2690,12 +2685,7 @@ export class Player {
   private headYawPose = 0;
   private balanceArmMotion = new SkateBalanceArms();
   private grindArmPose = 0; // arms out wide for balance on the rail
-  private railUnder = false; // hanging BENEATH the rail (board crosswise in the hands)
-  private underK = 0; // 0 = on top, 1 = hanging under; eased committed transition
-  private grindUsedUnder = false; // Grindosaurus runs must remain top-side for the whole ride
-  private underCoolT = 0; // switch cooldown: no rapid top/under spam
-  private underProbeT = 0; // periodic clearance re-check while hanging (terrain rises -> pop back up)
-  private boardSnapT = 0; // board snapped by an under-hang bail: hidden until this runs out
+  private boardSnapT = 0; // board hidden briefly during a bail recovery
   private grindYawDir = 1;
   private grindCrossDir = 1; // latched rail-perpendicular sign that matches screen input
   private grabTrickName = 'Grab'; // variant name for the combo readout
@@ -5874,10 +5864,6 @@ export class Player {
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
     this.slideCrawlChain = false;
-    this.railUnder = false;
-    this.underK = 0;
-    this.grindUsedUnder = false;
-    this.underCoolT = 0;
     this.boardSnapT = 0;
     this.brakeT = 0;
     this.endParkBoardStop();
@@ -7098,7 +7084,6 @@ export class Player {
     // jump. Steering only after takeoff never rolls — this is read AT launch.
     this.dirHoldT = Math.hypot(input.moveX, input.moveY) > 0.5 ? this.dirHoldT + dt : 0;
     this.slideCd = Math.max(0, this.slideCd - dt);
-    this.underCoolT = Math.max(0, this.underCoolT - dt);
     this.boardSnapT = Math.max(0, this.boardSnapT - dt);
     // Active slide time is derived from the exact distance/speed invariant in
     // stepRide. A free-running countdown would end between fixed samples and
@@ -9628,7 +9613,7 @@ export class Player {
         if (this.dropInTipT >= SIDE_ON_DROP_IN.tipSeconds) this.endDropInPerch();
         return;
       }
-      const aimable = !!level.parkSurfaces && !lip.pipe;
+      const aimable = this.boardRules(level) && !lip.pipe;
       if (aimable && input.grabHeld) {
         this.brakeT += dt;
         if (this.brakeT >= .35) {
@@ -9858,7 +9843,7 @@ export class Player {
     // rules' roll back), and across ground too steep to stand a board on its nose drops down the fall line.
     const boardStopped = this.boardRules(level) && this.freeSkate && this.grounded && Math.abs(this.speed) <= 0.08 &&
       !this.raceStartMounted && !this.parkBoardStanding && this.parkPushTime < 0 && this.softSkateImpactT <= 0 &&
-      !steepGround && !onPipe && !this.onTransition;
+      !steepGround;
     const steppedOff = boardStopped && input.grabHeld && this.brakeT >= .35;
     const rollingOut = this.freeSkate && ((this.boardRules(level) && !steppedOff) || this.alwaysSkate || this.raceStartMounted || Math.abs(this.speed) > 0.08 || (this.softSkateImpactT > 0 && !input.grabHeld)) && !this.stepOff;
     this.stepOff = false;
@@ -15029,7 +15014,7 @@ export class Player {
     this.crawling = false;
     this.teetering = false;
     this.skateBlockT = 0;
-    if (!(fromPerch && !lip.pipe && this.runLevel?.parkSurfaces)) this.axisF.copy(lip.inward);
+    if (!(fromPerch && !lip.pipe && this.boardRules(this.runLevel))) this.axisF.copy(lip.inward);
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.speed = carry;
     this.state = 'ride';
@@ -15396,10 +15381,9 @@ export class Player {
     }
   }
 
-  // THE one combo-loss path. There are four ways to wipe out and two of them
-  // (bailFromRail — the ONLY bail a grind can produce — and snapBoardFall) used
-  // to drop the combo in total silence, so losing a twelve-trick rail line read
-  // exactly like losing a bare hop.
+  // THE one combo-loss path. Every wipeout (including bailFromRail, the ONLY
+  // bail a grind can produce) funnels through here so dropping a combo always
+  // reports the lost line consistently.
   private loseCombo(): void {
     if (this.comboHasTrick && this.comboMult > 0) {
       // Freeze the exact combo before clearing gameplay state. The HUD may not
@@ -15476,8 +15460,6 @@ export class Player {
     this.grindRail = null;
     this.grindRun = null;
     this.grindCrate = null;
-    this.railUnder = false;
-    this.underK = 0;
     if (this.manualing !== 0) this.endManual();
     this.manualArmed = 0;
     this.manualArmT = 0;
@@ -16103,12 +16085,7 @@ export class Player {
         // it meant the balance meter had no teeth while you were holding one.
         // The third-mask invincibility (uberTimer) still pins the needle at
         // zero further up, so being genuinely invincible still can't bail.
-        if (this.railUnder) {
-          // hanging underneath, the grip is all there is: the board SNAPS and
-          // you drop straight off — ground below breaks the fall, a pit doesn't
-          this.snapBoardFall();
-          return;
-        } else if (this.tryGrindDropIn(level)) {
+        if (this.tryGrindDropIn(level)) {
           return;
         } else {
           // thrown toward the deck / uphill side: the honest bail — and the
@@ -16119,42 +16096,6 @@ export class Player {
       }
     } else {
       this.balanceCritT = 0;
-    }
-
-    // UNDER-RAIL HANG: Circle swings you beneath the rail (board held
-    // crosswise in both hands) and back up — a committed swing each way, on a
-    // cooldown so it can't be spammed. Going under needs clear air below;
-    // while under, rising terrain pops you back on top before it clips.
-    if (input.grabPressed && this.underCoolT <= 0) {
-      if (this.railUnder) {
-        this.railUnder = false;
-        this.underCoolT = TUNING.underRailCooldown;
-        sfx.play('woosh', 0.5, 1.15);
-      } else if (this.underClearance(rail, level)) {
-        this.railUnder = true;
-        this.grindUsedUnder = true;
-        this.underCoolT = TUNING.underRailCooldown;
-        this.underProbeT = 0;
-        this.score(140, 'Under-Rail');
-        sfx.play('woosh2', 0.55, 0.9);
-      } else {
-        sfx.play('skateHalt', 0.2, 1.5); // no room below: the press just clicks off
-      }
-    }
-    this.underK = THREE.MathUtils.clamp(
-      this.underK + (this.railUnder ? 1 : -1) * (dt / UNDER_RAIL_TRANSITION),
-      0,
-      1,
-    );
-    if (this.railUnder && this.underK >= 1) {
-      this.underProbeT += dt;
-      if (this.underProbeT >= 0.15) {
-        this.underProbeT = 0;
-        if (!this.underClearance(rail, level)) {
-          this.railUnder = false; // terrain rose to meet the feet: free auto-return
-          sfx.play('woosh', 0.4, 1.2);
-        }
-      }
     }
 
     const nextGrindT = this.grindT + (referenceDistance ?? this.grindDir * this.grindVel * dt);
@@ -16171,7 +16112,7 @@ export class Player {
       this.placeOnRail(rail);
       this.tickGrindCrate(level);
       this.lastJumpType = 'Sharp Rail Exit';
-      this.exitGrind(this.underK > 0.5 ? 0.8 : 2.5, level);
+      this.exitGrind(2.5, level);
       sfx.play('railLand', 0.55, 1.35);
       return;
     }
@@ -16189,13 +16130,13 @@ export class Player {
       this.tickGrindCrate(level);
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
-      this.exitGrind(this.underK > 0.5 && endCoverY === null ? 0.8 : 2.5, level); // from under, no pop up through the rail
+      this.exitGrind(2.5, level);
       if (perfect) this.applyPerfectGrind();
       return;
     }
 
     this.placeOnRail(rail);
-    if (!this.railUnder && this.underK < 0.25 && level.isBearerRopeRail(rail)) {
+    if (level.isBearerRopeRail(rail)) {
       const coverY = this.bearerRopeCoverY(rail, rail.pointAt(this.grindT), level);
       if (coverY !== null) {
         // Reached an intact boardwalk plank or stone landing resting on top of
@@ -16233,25 +16174,20 @@ export class Player {
       const t = Math.min(1, this.chargeTimer / (TUNING.jumpChargeTime));
       this.charging = false;
       this.chargeTimer = 0;
-      this.lastJumpType = this.underK > 0.5 ? 'Under-Rail Drop' : 'Grind Exit';
+      this.lastJumpType = 'Grind Exit';
       sfx.play('ollie', 0.7);
       const perfect = this.perfectGrindRun(rail, level);
       // Read intent before the release edge. A direction first pressed on
       // takeoff belongs to the air trick, not an accidental lateral launch.
       const side = this.grindJumpSide(level, this.rawInput.moveX, this.rawInput.moveY);
       const previousSide = this.grindJumpSide(level, previousX, previousY);
-      const topOllie = this.underK <= 0.5;
       // Original HandleJump uses rider-relative left/right, independent of camera.
-      const transfer = !topOllie ? 0 : side * previousSide > 0 ? side * TUNING.grindTransferSpeed * THREE.MathUtils.lerp(0.8, 1, t) : 0;
-      // from underneath, X lets go — a small drop away, never a pop up
-      // through the rail overhead
+      const transfer = side * previousSide > 0 ? side * TUNING.grindTransferSpeed * THREE.MathUtils.lerp(0.8, 1, t) : 0;
       this.exitGrind(
-        this.underK > 0.5
-          ? 1.0
-          : THREE.MathUtils.lerp(TUNING.grindJumpForce * 0.72, TUNING.grindJumpForce, t),
+        THREE.MathUtils.lerp(TUNING.grindJumpForce * 0.72, TUNING.grindJumpForce, t),
         level,
         transfer,
-        topOllie,
+        true,
       );
       if (perfect) this.applyPerfectGrind();
       // grind exits are board airs: no somersault
@@ -16617,10 +16553,6 @@ export class Player {
       this.confirmSpecial(entrySpecial);
     }
     this.grindTickT = 0; this.grindStyleT = 0;
-    this.railUnder = false; // every grind starts on top (the switch cooldown carries over)
-    this.underK = 0;
-    this.grindUsedUnder = false;
-    this.underProbeT = 0;
     this.floatAir = false; // the ramp-launch tag dies here — a rail exit re-declares its own air
     this.flipT = 0; // a deck that caught a rail mid-flip is ON the rail — no corkscrew, no late score
     this.specialFlip = null;
@@ -16693,12 +16625,6 @@ export class Player {
   private placeOnRail(rail: Rail): void {
     const p = rail.pointAt(this.grindT);
     this.pos.set(p.x, p.y + CONST.railRideHeight, p.z);
-    // Under-rail hang: the body swings to hands-overhead beneath the line
-    // (underK eases through the committed switch, so this is the animation).
-    if (this.underK > 0) {
-      const k = sampleUnderRailMotion(this.underK,!this.railUnder,false).bodyDrop;
-      this.pos.y -= k * (UNDER_RAIL_DEPTH + CONST.railRideHeight);
-    }
     // Glide onto the rail: the entry offset eases away over railSnapEase
     // seconds instead of yanking the body sideways in a single frame.
     if (this.snapEase < 1) {
@@ -16720,12 +16646,7 @@ export class Player {
 
   private completeGrindosaurusRun(rail: Rail, level: Level): void {
     const value = level.grindosaurusFor(rail);
-    if (
-      !value?.alive ||
-      this.railUnder ||
-      this.underK > 1e-4 ||
-      this.grindUsedUnder
-    )
+    if (!value?.alive)
       return;
     const coverage = Math.abs(this.grindT - this.grindEntryT) / rail.totalLength;
     if (coverage + 1e-6 < value.requiredCoverage) return;
@@ -16835,49 +16756,6 @@ export class Player {
     // Grind exits fly forward: the rail speed rides through the whole air,
     // even if it's below walking pace (footAir must not zero it).
     this.airMomentum = true;
-  }
-
-  // Room to hang beneath the rail here? The body needs UNDER_RAIL_DEPTH of
-  // clear air below the line — checked on the switch AND re-probed while
-  // hanging, so rising terrain pops you back on top instead of clipping.
-  private underClearance(rail: Rail, level: Level): boolean {
-    const p = rail.pointAt(this.grindT);
-    const ray = new THREE.Raycaster(
-      new THREE.Vector3(p.x, p.y - 0.35, p.z),
-      LEDGE_DOWN,
-      0,
-      UNDER_RAIL_DEPTH + 0.45,
-    );
-    const targets = level.parkSurfaces?.nearby(p.x, p.z) ?? level.groundMeshes;
-    return ray.intersectObjects(targets, false).length === 0;
-  }
-
-  // The needle pegged while hanging underneath: the board SNAPS (it was the
-  // grip), and you drop straight down on foot. Ground below breaks the fall
-  // into a tumble; over a pit there's nothing to break it at all.
-  private snapBoardFall(): void {
-    this.railLeft();
-    this.grindRail = null;
-    this.railUnder = false;
-    this.state = 'air';
-    this.airFromSkate = false;
-    this.airGrav = 'foot'; // the board is in pieces: fall like a platformer
-    this.freeSkate = false; // the board is in pieces — whatever comes next is on foot
-    this.speed = Math.max(1.5, this.grindVel * 0.4);
-    this.vVel = -1.5;
-    this.airMomentum = false;
-    this.armBailRecovery(0.9); // the tumble + procedural roll-up own the recovery
-    this.boardSnapT = 1.7; // deck stays gone through the fall and the get-up
-    this.regrindCd = CONST.regrindCooldown * 2;
-    this.balance = 0;
-    this.balanceCritT = 0;
-    this.invulnTimer = CONST.maskInvuln; // consistent with every other wipeout
-    this.invulnSilent = true; // the tumble is the tell, not the flicker
-    this.loseCombo();
-    sfx.play('crunch', 0.9, 0.85); // the snap
-    this.sound.reaction(true, .7);
-    this.emitSparks(10, 0xb08040, 2.2); // splinters off the broken deck
-    this.startRagdoll('air'); // no thrown deck — this one snapped to pieces
   }
 
   // THE ONE PLACE the needle becomes a direction in the world.
@@ -17129,7 +17007,7 @@ export class Player {
     if(this.queuedFlip){this.queuedFlip.time-=dt;if(this.queuedFlip.time<=0)this.queuedFlip=null;}
     // Square commonly precedes releasing X by a few frames. Retain its
     // direction through a charged rail exit just as we do a ground ollie.
-    const railOllie = this.state==='grind' && !this.railUnder;
+    const railOllie = this.state==='grind';
     const bufferOllieDeckTrick = input.spinPressed && this.freeSkate && this.charging &&
       ((this.state==='ride' && this.grounded) || railOllie);
     if(input.spinPressed && (boardAir || bufferOllieDeckTrick)) {
@@ -17723,8 +17601,6 @@ export class Player {
         this.grindRail = null;
         this.grindRun = null;
         this.grindCrate = null;
-        this.railUnder = false;
-        this.underK = 0;
         if (this.manualing !== 0) this.endManual();
         this.wallriding = false;
         this.wallBox = null;
@@ -18594,14 +18470,11 @@ export class Player {
         (this.spinning && this.spinBox.intersectsBox(value.body));
       if (!value.alive || !contact) continue;
       // Its spine has exactly one safe interaction: an upright, top-side
-      // grind on that same moving rail. Under-rail catches and every body
-      // attack remain lethal; the creature is retired only by riding enough
-      // of the spine all the way off an endpoint.
+      // grind on that same moving rail. Every body attack remains lethal; the
+      // creature is retired only by riding enough of the spine off an endpoint.
       if (
         this.state === 'grind' &&
-        this.grindRail === value.rail &&
-        !this.railUnder &&
-        this.underK <= 1e-4
+        this.grindRail === value.rail
       )
         continue;
       this.die();
@@ -24952,16 +24825,17 @@ export class Player {
     if (level.grindosaurusFor(rail)) return false;
     const lenXZ = Math.hypot(sampleTangent.x, sampleTangent.z);
     if (lenXZ < RAIL_TIGHTROPE.minHorizontalTangent) return false;
-    // In imported skateparks (Shopify Skate), standRailsFree already verified
-    // >= 0.25m clearance around every freestanding bar/rope and tagged `rail.bar`.
-    if (level.parkSurfaces) return rail.bar;
     // Rope-bridge lower bearer ropes support tightrope walking wherever no intact
     // board or anchor landing currently covers them from above.
     if (level.isBearerRopeRail(rail)) {
       return this.bearerRopeCoverY(rail, samplePoint, level) === null;
     }
-    // All active rope bridge hand ropes and sole/standalone ropes support tightrope walking.
+    // All active rope bridge hand ropes, standalone ropes, and Shopify park rope lines
+    // support tightrope walking before falling back to freestanding bar clearance.
     if (level.isRopeRail(rail)) return true;
+    // In imported skateparks (Shopify Skate), standRailsFree already verified
+    // >= 0.25m clearance around every freestanding bar and tagged `rail.bar`.
+    if (level.parkSurfaces) return rail.bar;
     // Authored non-edge rails (bars, moving rails, woodpath handrails, ravine log,
     // ported skatepark rails): verify the bar is raised above solid ground rather
     // than sitting flush along a platform, ledge, or planter edge.
@@ -26776,16 +26650,16 @@ export class Player {
     this.bodyGroup.quaternion.multiply(_trickRotationQ);
   }
 
-  private plantOnDeck(underW: number, mounting = false): void {
+  private plantOnDeck(ropeHangW: number, mounting = false): void {
     const rg = this.riderG;
     if (!rg) return;
     const legs = this.legs;
     const bg = this.boardG;
     const { legR, legL, kneeR, kneeL, ankleR, ankleL } = this;
     // Weight: only while the deck is genuinely flat under her feet. A wallride
-    // has it on its edge against the wall, an under-rail hang has it overhead
-    // in both hands, a grab has it in one — solving "soles onto the grip" in
-    // any of those would drag her off the board. (The wallride was tried and
+    // has it on its edge against the wall, a rope hang has both hands overhead,
+    // a grab has it in one — solving "soles onto the grip" in any of those
+    // would drag her off the board. (The wallride was tried and
     // rejected on the picture: with the deck rolled a quarter turn, "out of
     // the deck" is sideways, and it pushed her behind the board instead of
     // onto its face. It gets most of the win anyway — dropping the old fixed
@@ -26799,7 +26673,7 @@ export class Player {
     const w =
       (mounting ? 1 : THREE.MathUtils.smoothstep(this.deckPose, 0, 0.5)) *
       (1 - this.wallridePose) *
-      (1 - underW) *
+      (1 - ropeHangW) *
       (1 - this.grabPose) *
       (1 - this.slidePose) *
       (1 - this.ledgePose) *
@@ -29666,7 +29540,7 @@ export class Player {
       this.walkIntent.lengthSq() > 1e-6;
     if (this.state === 'dead' || this.state === 'gameover') {
       targetYaw = this.deathFacingYaw;
-    } else if (this.boardRules(this.runLevel) && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || (this.dropInPerch && !!this.runLevel?.parkSurfaces))) {
+    } else if (this.boardRules(this.runLevel) && ((this.freeSkate && this.grounded && (this.parkRestTime > 0 || this.parkPushTime >= 0)) || (this.dropInPerch && !this.lipPipe))) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
     } else if (this.state === 'hang' || (this.ledgeDropFall && this.state === 'air' && !this.doubleJumpAir)) {
       // The hands own facing from the first catch frame, including shimmy,
@@ -30022,12 +29896,8 @@ export class Player {
     // Baked Mixamo hang clips drive the limbs when one is playing (catch,
     // idle loop, shimmies, clamber, drop/fall exits); the hand-authored pose
     // below is the fallback. Channels are anatomical — see hangAnims.ts.
-    // Under-rail hang weight: underK eases through the committed swing while
-    // grinding; any exit (drop, snap, rail end) lets it bleed off in the air.
-    if (this.state !== 'grind') this.underK = Math.max(0, this.underK - dt * 4);
-    // the rope hang borrows the under-rail body: both arms up gripping a line
-    // overhead, legs dangling (the board rides up into the hands too)
-    const underW = Math.max(this.underK, this.state === 'rope' ? 1 : 0);
+    // Rope hang body weight: both arms up gripping the line overhead, legs dangling.
+    const ropeHangW = this.state === 'rope' ? 1 : 0;
     const HS = this.hangPoseSample(ledgeW);
     const dangle = ledgeW * Math.sin(this.runTime * 1.7) * 0.08; // idle leg sway
     if (this.legL && this.legR) {
@@ -30035,8 +29905,8 @@ export class Player {
       // crawl: hips COUNTER the 0.75 body pitch (negative = knee swings
       // forward) so the thighs stay under the body — knees at the ground,
       // never feet flung up behind the pitched-over torso.
-      this.legL.rotation.x = swing + 1.6 * flipTuck + 0.55 * this.slidePose - 0.9 * crawlMove - 1.2 * crouchW + underW * (0.2 + 0.08 * Math.sin(this.runTime * 2.4)) + (HS ? -HS.legL * 0.5 * HS.w : ledgeW * (0.16 + dangle) - 1.15 * mantle); // hang legs: clip or authored
-      this.legR.rotation.x = -swing + 1.6 * flipTuck + 1.35 * this.slidePose - 0.9 * crawlMove - 1.2 * crouchW + underW * (0.2 - 0.08 * Math.sin(this.runTime * 2.4)) + (HS ? -HS.legR * 0.5 * HS.w : ledgeW * (0.1 - dangle) - 0.5 * mantle);
+      this.legL.rotation.x = swing + 1.6 * flipTuck + 0.55 * this.slidePose - 0.9 * crawlMove - 1.2 * crouchW + ropeHangW * (0.2 + 0.08 * Math.sin(this.runTime * 2.4)) + (HS ? -HS.legL * 0.5 * HS.w : ledgeW * (0.16 + dangle) - 1.15 * mantle); // hang legs: clip or authored
+      this.legR.rotation.x = -swing + 1.6 * flipTuck + 1.35 * this.slidePose - 0.9 * crawlMove - 1.2 * crouchW + ropeHangW * (0.2 - 0.08 * Math.sin(this.runTime * 2.4)) + (HS ? -HS.legR * 0.5 * HS.w : ledgeW * (0.1 - dangle) - 0.5 * mantle);
       // Crash-reference high knees: the swing-through leg lifts extra hard
       // (thigh toward horizontal), giving the run its cartoon prance.
       const liftL = walkBack * this.walkAmp;
@@ -30127,8 +29997,8 @@ export class Player {
       const mountFold = 0.32 * mountPose.tuck + 0.24 * mountPose.settle;
       const stanceR = 0.7 * sk + 0.5 * this.grindArmPose + chargeBend + mountFold; // front leg
       const stanceL = 0.5 * sk + 0.5 * this.grindArmPose + chargeBend + mountFold; // back leg
-      this.kneeR.rotation.x = straight * (stanceR + tuck + backR + frontR + 0.35 * this.slidePose) + 0.38 * underW + (HS ? HS.kneeR * 0.65 * HS.w : ledgeW * (0.5 - dangle) + 0.8 * mantle);
-      this.kneeL.rotation.x = straight * (stanceL + tuck + backL + frontL + 1.0 * this.slidePose) + 0.38 * underW + (HS ? HS.kneeL * 0.65 * HS.w : ledgeW * (0.62 + dangle) + 0.95 * mantle); // hang shins: clip or authored
+      this.kneeR.rotation.x = straight * (stanceR + tuck + backR + frontR + 0.35 * this.slidePose) + 0.38 * ropeHangW + (HS ? HS.kneeR * 0.65 * HS.w : ledgeW * (0.5 - dangle) + 0.8 * mantle);
+      this.kneeL.rotation.x = straight * (stanceL + tuck + backL + frontL + 1.0 * this.slidePose) + 0.38 * ropeHangW + (HS ? HS.kneeL * 0.65 * HS.w : ledgeW * (0.62 + dangle) + 0.95 * mantle); // hang shins: clip or authored
       this.legR.rotation.x -= straight * 0.5 * stanceR;
       this.legL.rotation.x -= straight * 0.5 * stanceL;
 
@@ -30206,7 +30076,7 @@ export class Player {
     const deckFootPlant =
       THREE.MathUtils.smoothstep(this.deckPose, 0, 0.5) *
       (1 - this.wallridePose) *
-      (1 - underW) *
+      (1 - ropeHangW) *
       (1 - this.grabPose) *
       (1 - this.slidePose) *
       (1 - this.ledgePose);
@@ -30269,7 +30139,7 @@ export class Player {
       // pinning the neck at its limit while the eyes point across the rail.
       // Keep a fixed side through the 80/100-degree slide bias so switching
       // Board/Lip cannot make the gaze flip at the +/-pi boundary.
-      if (crossRail && !this.specialGrind && underW < .001 &&
+      if (crossRail && !this.specialGrind && ropeHangW < .001 &&
           this.grindCrossDir * this.stance < 0) {
         const lookTurn = Math.min(Math.PI / 2,
           GRIND_CONTACTS[this.grindStyle].yaw + Math.PI / 2 - maxCrossGrindHeadYaw);
@@ -30281,7 +30151,7 @@ export class Player {
       if (this.state === 'hang') this.upperG.rotation.y = 0;
       // Crash runs chest-out, almost leaning BACK — never hunched forward.
       // Hanging, the chest presses gently toward the wall instead.
-      this.upperG.rotation.x = -0.07 * this.walkAmp - 0.12 * underW + (HS ? HS.spine * 0.7 * HS.w : 0.16 * ledgeW + 0.5 * mantle); // hang chest: clip or authored
+      this.upperG.rotation.x = -0.07 * this.walkAmp - 0.12 * ropeHangW + (HS ? HS.spine * 0.7 * HS.w : 0.16 * ledgeW + 0.5 * mantle); // hang chest: clip or authored
     }
     // Waist-seated additive spine layer. It is neutral until the full-body
     // keyframe sampler supplies a rest-relative quaternion here; the legacy
@@ -30342,7 +30212,7 @@ export class Player {
     // finger tracks run afterward and therefore remain the final authority.
     const gloveOpen = THREE.MathUtils.clamp(Math.max(crawlMove, crouchW * 0.35), 0, 1);
     const gloveGrip = THREE.MathUtils.clamp(
-      Math.max(this.grabPose, ledgeW, underW, this.grindArmPose, this.kiteTowing || this.kiteVisual?.flyingAway && !this.kiteReleased ? 1 : 0),
+      Math.max(this.grabPose, ledgeW, ropeHangW, this.grindArmPose, this.kiteTowing || this.kiteVisual?.flyingAway && !this.kiteReleased ? 1 : 0),
       0,
       1,
     );
@@ -30448,7 +30318,7 @@ export class Player {
     if (this.armR) {
       this.armR.rotation.x =
         grabArmR * this.grabPose + anti + sym + slideR + 0.4 * this.wallridePose + 0.06 * breathe * idleW + // lead hand reaches down the wall; breath sways the idle hang
-        0.18 * underW + (HS ? (HS.armXR + gripTrem) * HS.w : (0.3 + gripTrem + 0.55 * ck) * ledgeW + handOver); // hang arm swing: clip or authored
+        0.18 * ropeHangW + (HS ? (HS.armXR + gripTrem) * HS.w : (0.3 + gripTrem + 0.55 * ck) * ledgeW + handOver); // hang arm swing: clip or authored
       this.armR.rotation.z =
         leanR -
         this.grabPose * grabInR +
@@ -30456,7 +30326,7 @@ export class Player {
         1.25 * limbDropPose + // slam starfish
         2.1 * this.starPose + // star jump: arms thrown up-out
         (2.1 + 0.6 * riseK) * jp + // jump: arms thrown overhead, easing as she drops
-        2.45 * underW + (HS ? (HS.armZR - leanR) * HS.w : (2.5 - 2.0 * ck) * ledgeW) + // arm raise: clip is an absolute elevation, so the base lean blends out
+        2.45 * ropeHangW + (HS ? (HS.armZR - leanR) * HS.w : (2.5 - 2.0 * ck) * ledgeW) + // arm raise: clip is an absolute elevation, so the base lean blends out
         1.05 * this.wallridePose + // wallride: arm flung out for balance
         0.35 * this.skatePose; // loose skate arms
     }
@@ -30468,7 +30338,7 @@ export class Player {
         slideL -
         0.65 * this.wallridePose +
         0.06 * breathe * idleW + // trailing arm swept back; breath sways the idle hang
-        0.18 * underW + (HS ? (HS.armXL - gripTrem) * HS.w : (0.3 - gripTrem + 0.55 * ck) * ledgeW - handOver); // hang arm swing: clip or authored
+        0.18 * ropeHangW + (HS ? (HS.armXL - gripTrem) * HS.w : (0.3 - gripTrem + 0.55 * ck) * ledgeW - handOver); // hang arm swing: clip or authored
       this.armL.rotation.z =
         -leanL +
         this.grabPose * grabInL -
@@ -30481,7 +30351,7 @@ export class Player {
         1.25 * limbDropPose -
         2.1 * this.starPose - // star jump: arms thrown up-out
         (2.1 + 0.6 * riseK) * jp - // jump: arms thrown overhead, easing as she drops
-        2.45 * underW - // under-rail: this whole chain subtracts, so the minus ahead of this term raises the arm
+        2.45 * ropeHangW - // rope hang: this whole chain subtracts, so the minus ahead of this term raises the arm
         (HS ? (HS.armZL - leanL) * HS.w : (2.5 - 2.0 * ck) * ledgeW) - // arm raise: clip is an absolute elevation, so the base lean blends out
         1.05 * this.wallridePose - // wallride: arm flung out for balance
         0.35 * this.skatePose;
@@ -30500,7 +30370,7 @@ export class Player {
           0.25 * this.skatePose +
           0.45 * crawlMove +
           0.3 * crouchW +
-          0.3 * underW + (HS ? HS.elbR * 0.8 * HS.w : 0.25 * ledgeW) + // grip elbows: clip or authored
+          0.3 * ropeHangW + (HS ? HS.elbR * 0.8 * HS.w : 0.25 * ledgeW) + // grip elbows: clip or authored
           0.3 * this.slidePose) *
         straight;
       const bendL =
@@ -30511,7 +30381,7 @@ export class Player {
           0.3 * jp +
           0.25 * this.skatePose +
           0.45 * crawlMove +
-          0.3 * underW + (HS ? HS.elbL * 0.8 * HS.w : 0.25 * ledgeW) + // grip elbows: clip or authored
+          0.3 * ropeHangW + (HS ? HS.elbL * 0.8 * HS.w : 0.25 * ledgeW) + // grip elbows: clip or authored
           0.3 * crouchW) *
         straight;
       if (this.elbowR) this.elbowR.rotation.x = -Math.max(0.05, bendR);
@@ -30522,9 +30392,8 @@ export class Player {
     // current gameplay pose without accumulated transforms.
     this.wristR?.rotation.set(0, 0, 0);
     this.wristL?.rotation.set(0, 0, 0);
-    // ROPE: both hands meet on the line overhead. The under-rail grip spreads
-    // the hands to two rail-ends; on a rope they grip the same point, so raise
-    // both arms straight up and twist them inward until the hands come together.
+    // ROPE: both hands meet on the line overhead — raise both arms straight up
+    // and twist them inward until the hands come together.
     if (this.state === 'rope' && this.armR && this.armL) {
       this.armR.rotation.set(0, -0.5, 2.72);
       this.armL.rotation.set(0, 0.5, -2.72);
@@ -30615,9 +30484,6 @@ export class Player {
       // wallride is live — zero them EVERY frame or the .add() accumulates
       this.boardG.position.x = 0;
       this.boardG.position.z = 0;
-      // UNDER-RAIL HANG: the deck leaves the feet and goes CROSSWISE overhead,
-      // gripped at both ends — riding just beneath the rail line.
-      // The rail grip is solved against both trucks after proportions below.
       if (this.state === 'rope') this.boardG.visible = false;
       // WALLRIDE: the deck's wall pose is authored in WORLD space — griptape
       // out along the wall normal (toward the rider), length down the ride
@@ -31429,7 +31295,7 @@ export class Player {
     // fall on a spring of their own. Anything that owns the body stands it down.
     const vertAirOwned = this.animationClipHint==='player.skate' && this.freeSkate && this.vertAir && !this.grounded &&
       this.state==='air' && !this.isBailing && !this.boardAbandonActive && this.grabPhase==='none' && this.grabPose<.01 &&
-      this.flipT<=0 && !this.specialFlip && !this.specialGrab && this.lipStallT<=0 && this.underK<=0 &&
+      this.flipT<=0 && !this.specialFlip && !this.specialGrab && this.lipStallT<=0 &&
       this.wallPlantDeckW<=0 && this.competitionFinishT<0 && !this.resultsPose;
     if(vertAirOwned && !this.vertAirOwned)this.vertAirVariant++;
     this.vertAirOwned = vertAirOwned;
@@ -31457,8 +31323,6 @@ export class Player {
     const nineHundred=this.specialGrab?.id==='the-900'||this.nineHundredPose&&this.grabPose>.001;
     if(nineHundred && this.grabPose>0)
       this.playerAnimationBridge.modulateDeformations(skate900Elasticity(this.grabPose,this.stance));
-    if(this.underK>0 && !this.isBailing && (this.state==='grind'||this.state==='air'))
-      this.playerAnimationBridge.modulateDeformations(skateUnderRailElasticity(this.underK,this.runTime,this.state==='grind'&&!this.railUnder,this.state!=='grind'));
     // A caught rope stretches the arms and torso as the weight comes on, and they spring back (last frame's state).
     const ropeStretch = this.ropeBody.deformations();
     if (ropeStretch) this.playerAnimationBridge.modulateDeformations(ropeStretch);
@@ -31506,7 +31370,7 @@ export class Player {
       // in front of both shoulders instead of across a side-on torso.
       if (this.upperG) this.upperG.rotation.y = -(this.bodyGroup.rotation.y - this.visualYaw - this.grabSpinAngle);
     }
-    this.plantOnDeck(underW, this.skateMountT >= 0);
+    this.plantOnDeck(ropeHangW, this.skateMountT >= 0);
     let skateContactOwned = false;
     if (this.boardG && this.riderG) {
       // Map/start/results poses run before the first gameplay input poll and
@@ -31540,8 +31404,6 @@ export class Player {
         verticalVelocity: this.vVel, launchVelocity: this.launchVy,
         iceBrace: iceSkate?.knee,
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
-        underWeight: this.underK,
-        underReturning: this.state==='grind'&&!this.railUnder,
         mount: mountPose.tuck + .75 * mountPose.settle,
         manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabDrawnKind(), grabWeight: this.grabPose,
         kiteIndy:this.kiteTowing,
@@ -32267,7 +32129,7 @@ export class Player {
       arm.add(elbowJoint);
       const upperArmBone = createStretchableBone({
         id: `upper-arm-${anatomicalSide}`,
-        maxScale: 1.58 * SKATE_UNDER_RAIL_ARM_LIMIT,
+        maxScale: 1.58 * SKATE_ARM_REACH_LIMIT,
         length: 0.22,
         knobRadius: 0.043,
         knobTwist: side * 0.08,
@@ -32284,7 +32146,7 @@ export class Player {
       elbowJoint.add(wrist);
       const lowerArmBone = createStretchableBone({
         id: `lower-arm-${anatomicalSide}`,
-        maxScale: 1.58 * SKATE_UNDER_RAIL_ARM_LIMIT,
+        maxScale: 1.58 * SKATE_ARM_REACH_LIMIT,
         length: 0.195,
         knobRadius: 0.039,
         knobTwist: -side * 0.06,
@@ -32741,16 +32603,16 @@ export class Player {
           name: 'Torso Length', defaultValue: 1, min: 0.55, max: 1.5,
         },
         'deform.arm.upper.left.length': {
-          name: 'Left Upper Arm Length', defaultValue: 1, min: 0.55, max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          name: 'Left Upper Arm Length', defaultValue: 1, min: 0.55, max: SKATE_ARM_REACH_LIMIT,
         },
         'deform.arm.lower.left.length': {
-          name: 'Left Forearm Length', defaultValue: 1, min: 0.55, max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          name: 'Left Forearm Length', defaultValue: 1, min: 0.55, max: SKATE_ARM_REACH_LIMIT,
         },
         'deform.arm.upper.right.length': {
-          name: 'Right Upper Arm Length', defaultValue: 1, min: 0.55, max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          name: 'Right Upper Arm Length', defaultValue: 1, min: 0.55, max: SKATE_ARM_REACH_LIMIT,
         },
         'deform.arm.lower.right.length': {
-          name: 'Right Forearm Length', defaultValue: 1, min: 0.55, max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          name: 'Right Forearm Length', defaultValue: 1, min: 0.55, max: SKATE_ARM_REACH_LIMIT,
         },
         'deform.leg.upper.left.length': {
           name: 'Left Thigh Length', defaultValue: 1, min: 0.55, max: 1.75,
@@ -32794,7 +32656,7 @@ export class Player {
           downstreamJointIds: ['elbowLeft'],
           lengthAxis: [0, -1, 0],
           min: 0.55,
-          max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          max: SKATE_ARM_REACH_LIMIT,
           volume: 'preserve-cross-section-area',
         },
         {
@@ -32803,7 +32665,7 @@ export class Player {
           downstreamJointIds: ['wristLeft'],
           lengthAxis: [0, -1, 0],
           min: 0.55,
-          max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          max: SKATE_ARM_REACH_LIMIT,
           volume: 'preserve-cross-section-area',
         },
         {
@@ -32812,7 +32674,7 @@ export class Player {
           downstreamJointIds: ['elbowRight'],
           lengthAxis: [0, -1, 0],
           min: 0.55,
-          max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          max: SKATE_ARM_REACH_LIMIT,
           volume: 'preserve-cross-section-area',
         },
         {
@@ -32821,7 +32683,7 @@ export class Player {
           downstreamJointIds: ['wristRight'],
           lengthAxis: [0, -1, 0],
           min: 0.55,
-          max: SKATE_UNDER_RAIL_ARM_LIMIT,
+          max: SKATE_ARM_REACH_LIMIT,
           volume: 'preserve-cross-section-area',
         },
         {

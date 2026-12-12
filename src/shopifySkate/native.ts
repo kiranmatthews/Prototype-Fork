@@ -763,7 +763,7 @@ export class BoneManRuntime {
     const p=this.player as any;
     return {active:this.active,level:this.levelId,steps:this.steps,position:p.pos.clone().multiplyScalar(RIDER_SCALE).toArray(),state:p.state,
       speed:p.speed*RIDER_SCALE,riderScale:RIDER_SCALE,grounded:p.grounded,skating:p.boardRolling,vertAir:p.vertAir,pipeHang:Boolean(p.pipeHang),
-      grinding:p.state==='grind',railUnder:Boolean(p.railUnder),lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
+      grinding:p.state==='grind',lip:p.lipStallT>0?p.lipStyle:null,charging:p.charging,
       tightrope:Boolean(p.tightropeWalking),tightropeState:p.tightropeState,tightropeWreck:Boolean(p.tightropeWreckActive),
       railBailType:p.railBailType,spinGliding:Boolean(p.airSpinGliding),bailing:Boolean(p.isBailing),
       boarding:this.boarding,landingImpact:this.landingImpact,ownSoundQuiet:this.ownSoundQuiet,
