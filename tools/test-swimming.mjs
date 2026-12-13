@@ -72,6 +72,7 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   player.vVel=-22;player.airFromSkate=true;player.bailDownT=1;player.ragActive=true;
   for(let i=0;i<360;i++)tick(makeInput());
   assert.equal(player.state,'swim');assert.equal(player.isBailing,false);
+  assert.equal(player.paddleboarding,false,'a knockdown conjured a new board');
   // The new cove remains enclosed while pushing hard against each open-water edge.
   const b=capture.ocean.swimBounds;
   for (const [moveX,moveY] of [[-1,0],[1,0],[0,-1],[-1,-1],[1,-1]]) {
@@ -94,6 +95,7 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
       take.feed(device,player.camDir);player.step(CONST.fixedStep,device,level);level.update(CONST.fixedStep);player.commitRenderStep(level);
       if(player.swimming){
         waterEntry=frame;
+        assert.equal(player.paddleboarding,false,'old take changed to a paddleboard');
         const lane=level.laneDirAt(player.pos.x,player.pos.y,player.pos.z);
         assert.ok(player.axisF.x*lane.x+player.axisF.z*lane.z>.999,'backward board entry inverted swimming');
         break;
@@ -107,15 +109,26 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   for(const yaw of [0,Math.PI/2,Math.PI,3*Math.PI/2])for(const [mx,my] of [[0,1],[1,0],[0,-1],[-1,0],[.71,.71],[-.71,-.71]]){
     player.respawn(level,true);player.pos.set(8,-1.6,52);player.prevPos.copy(player.pos);
     player.axisF.set(Math.sin(yaw),0,Math.cos(yaw));player.axisL.set(Math.cos(yaw),0,-Math.sin(yaw));
-    player.freeSkate=true;player.state='air';player.grounded=false;player.speed=12;player.vVel=0;
+    player.freeSkate=player.airFromSkate=true;player.state='air';player.grounded=false;player.speed=12;player.vVel=0;
     for(let i=0;i<90;i++){player.step(CONST.fixedStep,makeInput({moveX:mx,moveY:my}),level);level.update(CONST.fixedStep);}
-    assert.equal(player.state,'swim');
+    assert.ok(player.paddleboarding && player.boardG.visible);
     const lane=level.laneDirAt(player.pos.x,player.pos.y,player.pos.z),v=player.swimVelocity;
     const wx=lane.x*my-lane.z*mx,wz=lane.z*my+lane.x*mx;
     assert.ok((v.x*wx+v.z*wz)/(v.length()*Math.hypot(wx,wz))>.999,'swim intent depends on prior board heading');
   }
+  // Skate down the real beach, turn around in the waves and keep rolling
+  // uphill. No second mount gesture or grounded pickup should be needed.
+  player.respawn(level,true);
+  for (let i=0;i<400&&!player.swimming;i++) tick(makeInput({moveY:-1,jumpHeld:true,jumpPressed:i===0}));
+  assert.ok(player.paddleboarding && player.boardG.visible,'board disappeared going into the cove');
+  for(let i=0;i<155;i++)tick(makeInput({moveY:-1}));
+  for(let i=0;i<440&&player.swimming;i++)tick(makeInput({moveY:1}));
+  assert.ok(player.grounded && player.freeSkate && player.boardG.visible && player.speed>5 && player.axisF.z<-.98,
+    'beaching lost the board, heading or forward momentum');
+  for(let i=0;i<60;i++)tick(makeInput({moveY:1}));
+  assert.ok(player.pos.z<20 && player.freeSkate && player.skateMountT<0,'remount failed to roll onto dry sand');
   player.respawn(level,true);assert.equal(player.swimming,false);assert.equal(player.swimVelocity.length(),0);
-  console.log('PASS animated-wave swimming, source loops/migration, 30/60/120 Hz buoyancy/drag, spawn → wade → swim → idle → shore, hard-fall recovery, reset, five fast edge approaches and ocean capture.');
+  console.log('PASS animated-wave swimming, source loops/migration, 30/60/120 Hz buoyancy/drag, spawn → wade → swim → idle → shore, hard-fall recovery, reset, five fast edge approaches, ocean capture and board ride → paddle → remount.');
   console.log('Water/head range', level.water.seaLevel, headYs.length? [Math.min(...headYs),Math.max(...headYs)]:[]);
   runtime.dispose();level.dispose();
 });

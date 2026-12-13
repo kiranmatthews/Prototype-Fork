@@ -17548,3 +17548,9 @@ Playable in Chromium at MAX/native about nine minutes after the request. The sid
 All 36 converted pads launch at 1.2 times their previous speed. The 76 original pads keep their tuning. In Side Platform Lab a regular bounce rises about 6.5 m and holding Jump gives 10.2 m. Both now clear the 5 m shelf. In Side Pipe Lab a regular bounce can catch the upper perch by hand, while a held bounce lands on it. Replays from both earlier versions keep their recorded launch speeds.
 
 The trampoline suites, level checks, production build and hosting size check passed. Compared all 12 converted settings on foot and on the board, with and without Jump held. Tested camera framing at 30, 60 and 120 Hz, both Side Pipe landings, the Waterfall drums, Carlisle Harbour, Tribal Run and Crystal Trial 16. Chromium covered normal, held and repeated launches and the moving springboard at native resolution with no console errors.
+
+## 2026-12-13 — Paddle the skateboard through swimmable water
+
+Playable in native Chromium about 13 minutes after the request. Ride down the beach behind Jungle Ruins spawn to try it. The rider folds onto the floating deck, sculls at rest and alternates strokes as speed builds. The hands brace and both feet sweep around the deck to pop up for a charged water ollie or roll ashore. A fresh dismount press sends the board loose and returns control to ordinary swimming. Old recordings retain their original immersion and jump timing.
+
+The pool controls, wave and replay checks passed, along with the production build and hosting size check. Native browser testing covered the cove, board recovery on splashdown, discard, the ride out, checkpoint, pit respawn and finish. The two death tests bundled with the swimming checks expect delayed ragdoll activation. They failed at the same assertions on the unchanged 976a5a41 baseline and passed with classic physics selected for diagnosis.

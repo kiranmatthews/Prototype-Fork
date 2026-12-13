@@ -966,7 +966,9 @@ export class PlayableSkateMotion {
       this.poseYaw=null;this.across=0;
       this.iceBlend=0;
       this.mountPreparation=0;this.preparedMount='';
-      this.wasMounted=mounted;this.wasGrounded=p.grounded;this.opacity(1);return;
+      // The deck stayed with the swimmer. Skip the dry-land summon and
+      // its ink effect when the paddle pop-up hands back to riding.
+      this.wasMounted=mounted||p.paddleboarding;this.wasGrounded=p.grounded;this.opacity(1);return;
     }
     const iceTarget=ice&&p.groundHit?.slippy;
     this.iceBlend=THREE.MathUtils.clamp(this.iceBlend+(iceTarget?1:-1)*Math.max(0,dt)/(iceTarget ? .24 : .28),0,1);

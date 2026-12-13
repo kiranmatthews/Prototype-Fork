@@ -57,6 +57,11 @@ export class SwimEffects {
     this.positions.array.fill(0); this.colors.array.fill(0);
     this.positions.needsUpdate = this.colors.needsUpdate = true;
   }
+  ripple(position: Readonly<THREE.Vector3>, size: number): void {
+    const ring = this.rings[this.next++ % RINGS];
+    ring.age = 0; ring.size = size;
+    ring.x = position.x; ring.z = position.z;
+  }
   step(dt: number, water: Pick<CoastWater,'heightAt'> | null, position: Readonly<THREE.Vector3>,
     speed: number, wet: boolean, swimming: boolean): void {
     if (!water) { this.reset(); return; }
@@ -64,9 +69,7 @@ export class SwimEffects {
     const entering = swimming && !this.swimming;
     this.timer -= dt;
     if (wet && (!this.wet || entering || this.timer <= 0)) {
-      const ring = this.rings[this.next++ % RINGS];
-      ring.age = 0; ring.size = entering ? .65 : swimming ? .42 : .25;
-      ring.x = position.x; ring.z = position.z;
+      this.ripple(position, entering ? .65 : swimming ? .42 : .25);
       this.timer = swimming ? speed > .4 ? .32 : .85 : speed > .2 ? .28 : 1;
       if (entering) this.drops.forEach((drop, i) => {
         const angle = i / this.drops.length * Math.PI * 2;

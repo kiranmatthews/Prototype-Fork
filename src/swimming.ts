@@ -11,6 +11,11 @@ let legacyReplay = false;
 export function setLegacySwimmingReplay(value: boolean): void { legacyReplay = value; }
 export function legacySwimmingReplay(): boolean { return legacyReplay; }
 
+// Pre-paddle recordings submerge on the same frame whether mounted or on foot.
+let legacyBoard = false;
+export function setLegacyPaddleboardReplay(value: boolean): void { legacyBoard = value; }
+export function legacyPaddleboardReplay(): boolean { return legacyBoard; }
+
 /** Stick magnitude sets pace; digital input reaches full pace more gradually.
  * Exact exponential response makes held-direction ramp-up independent of FPS. */
 export function stepSwimVelocity(velocity: THREE.Vector3, forward: Readonly<THREE.Vector3>,

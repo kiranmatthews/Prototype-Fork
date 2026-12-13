@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import type { PlayerAnimationRig } from './animation/bridge';
+import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
+import { solveTwoBoneIk } from './animation/ik';
+import { SWIMMING } from './swimming';
+
+const { smoothstep, lerp } = THREE.MathUtils;
+const TAU = 2 * Math.PI;
+const X = new THREE.Vector3(1, 0, 0);
+const Y = new THREE.Vector3(0, 1, 0);
+// Waterline is between the wheel axles and grip tape. Separate entry and
+// beach depths stop a small wave from remounting and dismounting every tick.
+export const PADDLEBOARD = { enterDepth: .28, exitDepth: .105, immersion: .085 } as const;
+const exitSeconds = { shore: .44, jump: .24, discard: .36 };
+type Exit = keyof typeof exitSeconds;
+
+/** Fixed-step clock. Turning the deck never rotates the camera input frame. */
+export class PaddleboardMotion {
+  afloat = false;
+  exit: Exit | null = null;
+  age = 0;
+  progress = 0;
+  yaw = 0;
+  bank = 0;
+  phase = 0;
+  pace = 0;
+  press = 0;
+  impact = 0;
+
+  reset(): void {
+    this.afloat = false;
+    this.exit = null;
+    this.age = this.progress = this.phase = this.pace = this.press = this.bank = 0;
+  }
+
+  enter(heading: THREE.Vector3, verticalSpeed: number): void {
+    this.afloat = true;
+    this.yaw = Math.atan2(-heading.x, -heading.z);
+    this.impact = .35 + .65 * Math.min(1, Math.abs(verticalSpeed) / 16);
+  }
+
+  step(dt: number, velocity: THREE.Vector3, charging: boolean): void {
+    this.age += dt;
+    const speed = velocity.length();
+    const a = speed > .08 ? Math.atan2(-velocity.x, -velocity.z) - this.yaw : 0;
+    const turn = Math.atan2(Math.sin(a), Math.cos(a));
+    this.yaw += THREE.MathUtils.clamp(turn * (1 - Math.exp(-12 * dt)), -9 * dt, 9 * dt);
+    this.bank += (Math.sin(turn) - this.bank) * (1 - Math.exp(-8 * dt));
+    this.pace = Math.min(1, speed / SWIMMING.fastSpeed);
+    this.phase += dt * TAU * (.43 + .62 * this.pace);
+    this.press += ((charging ? 1 : 0) - this.press) * (1 - Math.exp(-15 * dt));
+  }
+
+  leave(exit: Exit): void {
+    this.afloat = false;
+    this.exit = exit;
+    this.progress = 0;
+  }
+
+  stepExit(dt: number): void {
+    if (!this.exit) return;
+    this.progress += dt / exitSeconds[this.exit];
+    if (this.progress >= 1) this.reset();
+  }
+
+  get stroke(): number { return smoothstep(this.pace, .03, .58) * (1 - this.brace); }
+  get stroking(): boolean { return this.stroke > .12; }
+  get weight(): number {
+    return 1 - smoothstep(this.progress, this.exit === 'discard' ? 0 : .32, 1);
+  }
+  get brace(): number {
+    return Math.max(1 - smoothstep(this.age, .27, .57), this.press,
+      this.exit && this.exit !== 'discard' ? smoothstep(this.progress, 0, .22) : 0);
+  }
+  get tuck(): number {
+    return Math.max(1 - smoothstep(this.age, .10, .45), .38 * this.press,
+      this.exit && this.exit !== 'discard' ? smoothstep(this.progress, .06, .55) : 0);
+  }
+  get dip(): number { return this.impact * Math.sin(this.age * 15) * (1 - smoothstep(this.age, .03, .55)); }
+
+  deformations(): Record<string, number> {
+    const amplitudes = characterElasticityAmplitudes('paddleboard');
+    const lengths: Record<string, number> = {};
+    for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
+      const phase = this.phase + (target.includes('.right.') ? Math.PI : 0);
+      const pulse = part === 0 ? -.85 * this.dip - .6 * this.tuck + .18 * Math.cos(phase * 2)
+        : part < 3 ? Math.cos(phase - .25 * part) * this.stroke
+        : Math.sin(phase * 3 - .35 * part) * this.stroke;
+      lengths[target] = 1 + amplitudes[part] * pulse * this.weight;
+    }
+    return lengths;
+  }
+}
+
+/** Author the pose in metres on the live deck. Entry starts at the last
+ * actual skate pose. Pop-ups blend into the current planted skate pose, so
+ * changing stance or landing on a bank cannot leave a second board behind. */
+export class PaddleboardPose {
+  private readonly joints: { node: THREE.Object3D; entry: THREE.Quaternion; base: THREE.Quaternion }[] = [];
+  private readonly hips;
+  private readonly spine;
+  private readonly torso;
+  private readonly chest;
+  private readonly neck;
+  private readonly head;
+  private readonly limbs;
+  private readonly entryHip = new THREE.Vector3();
+  private readonly localHip = new THREE.Vector3();
+  private readonly parentFromDeck = new THREE.Matrix4();
+  private readonly rotation = new THREE.Quaternion();
+  private readonly target = new THREE.Vector3();
+  private readonly pole = new THREE.Vector3();
+  private readonly offset = new THREE.Vector3();
+  private readonly turn = new THREE.Quaternion();
+  private readonly frame = new THREE.Quaternion();
+  private applied = false;
+
+  constructor(rig: PlayerAnimationRig, private readonly deck: THREE.Object3D) {
+    const bind = (id: string) => {
+      const node = rig.jointsById.get(id)!.node;
+      this.joints.push({ node, entry: new THREE.Quaternion(), base: new THREE.Quaternion() });
+      return node;
+    };
+    this.hips = bind('hips');
+    this.torso = bind('torsoRoot');
+    this.spine = bind('spine');
+    this.chest = bind('chest');
+    this.neck = bind('neck');
+    this.head = bind('head');
+    this.limbs = (['Left', 'Right'] as const).map(side => ({
+      sign: side === 'Left' ? 1 : -1,
+      clavicle: bind('clavicle' + side), root: bind('shoulder' + side),
+      mid: bind('elbow' + side), end: bind('wrist' + side),
+      hip: bind('hip' + side), knee: bind('knee' + side), ankle: bind('ankle' + side),
+      foot: new THREE.Vector3(), bend: new THREE.Vector3(), sole: new THREE.Quaternion(),
+      grip: rig.root.getObjectByName('socket-grip-' + side.toLowerCase())!,
+    }));
+  }
+
+  private captureStance(): void {
+    this.deck.getWorldQuaternion(this.frame).invert();
+    for (const { ankle, knee, foot, bend, sole } of this.limbs) {
+      this.deck.worldToLocal(ankle.getWorldPosition(foot));
+      this.deck.worldToLocal(knee.getWorldPosition(bend));
+      ankle.getWorldQuaternion(sole).premultiply(this.frame).normalize();
+    }
+  }
+
+  captureEntry(): void {
+    this.captureStance();
+    for (const joint of this.joints) joint.entry.copy(joint.node.quaternion);
+    this.deck.worldToLocal(this.hips.getWorldPosition(this.entryHip));
+    this.deck.getWorldQuaternion(this.rotation).invert();
+    this.joints[0].entry.premultiply(this.hips.parent!.getWorldQuaternion(new THREE.Quaternion())).premultiply(this.rotation);
+  }
+
+  restore(): void {
+    if (!this.applied) return;
+    for (const joint of this.joints) joint.node.quaternion.copy(joint.base);
+    this.applied = false;
+  }
+
+  apply(m: PaddleboardMotion, body: THREE.Object3D): void {
+    const deck = this.deck, rider = this.hips.parent!;
+    const top = Number(deck.userData.gripTop);
+    const { phase, tuck, brace, stroke, weight, dip } = m;
+    const entry = 1 - smoothstep(m.age, 0, .23);
+    const breath = Math.sin(m.age * 3.4);
+    const roll = -.15 * Math.sin(phase) * stroke - .08 * m.bank;
+    const slip = m.exit === 'discard' ? Math.sin(m.progress * Math.PI) : 0;
+    const mounting = m.exit === 'jump' || m.exit === 'shore';
+    if (mounting) this.captureStance();
+    if (m.afloat) {
+      body.position.set(0, 0, 0);
+      body.rotation.set(0, m.yaw, 0);
+      deck.visible = true;
+      deck.position.set(0, (.009 * breath - .025 * dip) / body.scale.y, 0);
+      deck.rotation.set(-.035 - .02 * breath + .12 * dip - .035 * m.press, 0, .45 * roll);
+    } else if (m.exit === 'jump') {
+      // The dry ollie tips the nose up immediately. Let the hands lift off
+      // first, then let the deck pitch under the incoming feet.
+      const flat = 1 - smoothstep(m.progress, .09, .78);
+      this.frame.copy(deck.parent!.getWorldQuaternion(this.turn)).invert()
+        .multiply(body.parent!.getWorldQuaternion(this.turn))
+        .multiply(this.turn.setFromAxisAngle(Y, m.yaw))
+        .multiply(this.turn.setFromAxisAngle(X, -.055));
+      deck.quaternion.slerp(this.frame.normalize(), flat);
+      deck.position.multiplyScalar(1 - flat);
+    }
+    deck.updateWorldMatrix(true, false);
+    rider.updateWorldMatrix(true, false);
+    this.parentFromDeck.copy(rider.matrixWorld).invert().multiply(deck.matrixWorld);
+    this.parentFromDeck.decompose(this.offset, this.rotation, this.target);
+    this.rotation.normalize();
+    for (const joint of this.joints) joint.base.copy(joint.node.quaternion);
+    this.applied = true;
+
+    // Fold the knees before sliding the legs back. Keep the belt line against
+    // the grip while the shoulders roll independently through the catch.
+    this.localHip.set(.18 * slip, top + .225 + .46 * tuck - .025 * dip, -.19 + .09 * tuck);
+    this.localHip.lerp(this.entryHip, entry).applyMatrix4(this.parentFromDeck);
+    rider.position.add(this.offset.copy(this.localHip).sub(this.hips.position)
+      .multiply(rider.scale).applyQuaternion(rider.quaternion).multiplyScalar(weight));
+    const pitch = 1.52 - .52 * tuck;
+    this.hips.rotation.set(pitch, roll * .28 + .55 * slip, 0);
+    this.hips.quaternion.slerp(this.joints[0].entry, entry).premultiply(this.rotation);
+    this.torso.rotation.set(0, 0, 0);
+    this.spine.rotation.set(-.14 + .40 * tuck - .038 * breath, roll, 0);
+    this.chest.rotation.set(-.13 + .34 * tuck, roll * .6, .075 * stroke * Math.cos(phase));
+    this.neck.rotation.set(-.42 + .22 * tuck, 0, 0);
+    this.head.rotation.set(-.61 + .12 * tuck + .06 * breath, -.22 * m.bank, -.6 * roll);
+
+    for (const { sign, hip, knee, ankle, clavicle, root, mid, end, grip } of this.limbs) {
+      const a = phase + (sign < 0 ? Math.PI : 0);
+      const kick = .09 * Math.sin(3 * a) * stroke + .04 * breath;
+      const thigh = 1.49 - 2.5 * tuck ** 2 + kick;
+      const shin = 1.75 + .44 * Math.sin(tuck * Math.PI) - .62 * tuck - kick;
+      hip.rotation.set(thigh - pitch, 0, sign * (.18 + .14 * tuck));
+      knee.rotation.set(shin - thigh, 0, 0);
+      ankle.rotation.set(.51 - 1.44 * tuck + kick, -.1 * sign, 0);
+      clavicle.rotation.set(0, -.17 * sign * stroke * Math.cos(a), 0);
+      root.rotation.set(-1.05, 0, .48 * sign);
+      mid.rotation.set(-.75, 0, 0);
+      end.rotation.set(.18, 0, -.16 * sign);
+
+      // Low underwater pull, wide high-elbow recovery, small idle scull.
+      // During the pop both palms come in to support the chest on the nose.
+      const pull = Math.sin(a), recover = Math.max(0, -pull);
+      const x = lerp(.37 + .035 * breath, .43 + .24 * recover, stroke);
+      const y = lerp(-.01 + .035 * Math.sin(a), .025 - .23 * pull + .13 * recover, stroke);
+      const z = lerp(.29 + .1 * Math.cos(a), .35 + .39 * Math.cos(a), stroke);
+      this.target.set(sign * lerp(x, .145, brace), top + lerp(y, .095, brace), lerp(z, .26, brace)).applyMatrix4(deck.matrixWorld);
+      this.pole.set(sign * .95, top + .36 + .5 * recover * stroke, -.14).applyMatrix4(deck.matrixWorld);
+      solveTwoBoneIk({ root, mid, end, target: this.target, pole: this.pole, solveSpace: body, tolerance: .002 });
+      if (brace > .001) {
+        // The hand socket's +Z is the back of the glove and -Y points
+        // down the fingers. Lay the palms flat with fingers down the nose.
+        end.getWorldQuaternion(this.turn).invert().multiply(grip.getWorldQuaternion(this.frame)).invert();
+        deck.getWorldQuaternion(this.frame).multiply(this.rotation.setFromAxisAngle(X, -Math.PI / 2)).multiply(this.turn);
+        this.frame.premultiply(mid.getWorldQuaternion(this.turn).invert());
+        end.quaternion.slerp(this.frame.normalize(), brace);
+      }
+    }
+    for (const joint of this.joints) {
+      if (entry && joint.node !== this.hips) joint.node.quaternion.slerp(joint.entry, entry);
+      if (weight < 1) joint.node.quaternion.slerp(joint.base, 1 - weight);
+    }
+    // A straight blend of leg rotations swings both shoes through the deck.
+    // Sweep each ankle out past its edge, then tuck towards the measured
+    // stance. Reversing the arc unfolds the legs on splashdown.
+    const plant = mounting ? smoothstep(m.progress, .12, .8) : 1 - smoothstep(m.age, .04, .42);
+    if (plant > 0 && (mounting || m.afloat)) {
+      const arc = Math.sin(Math.PI * plant);
+      const solve = smoothstep(plant, 0, .25) * (1 - smoothstep(mounting ? m.progress : plant, .91, 1));
+      for (const { sign, hip, knee, ankle, foot, bend, sole } of this.limbs) {
+        this.target.set(sign * .3, top + .28, -.96).lerp(foot, plant);
+        this.target.x += sign * .19 * arc;
+        this.target.y += .22 * arc;
+        this.target.applyMatrix4(deck.matrixWorld);
+        this.pole.set(sign * .60, top + .42, .65).lerp(bend, smoothstep(plant, .26, 1)).applyMatrix4(deck.matrixWorld);
+        solveTwoBoneIk({ root: hip, mid: knee, end: ankle, target: this.target, pole: this.pole,
+          solveSpace: body, weight: solve, tolerance: .002 });
+        this.rotation.setFromAxisAngle(X, 2.1).slerp(sole, plant);
+        this.rotation.premultiply(deck.getWorldQuaternion(this.turn)).premultiply(knee.getWorldQuaternion(this.frame).invert());
+        ankle.quaternion.slerp(this.rotation.normalize(), solve);
+      }
+    }
+    rider.updateWorldMatrix(true, true);
+  }
+}
