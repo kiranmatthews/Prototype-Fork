@@ -2043,8 +2043,7 @@ export class Player {
   private trampolineLaunchSpeed = 0;
   private trampolineTiming = NORMAL_FLIGHT;
   private trampolineElapsed = 0;
-  private trampolineTakeoffY = 0;
-  private trampolineDip = 0;
+  private trampolineContact: { top: number; depth: number; load: number; bottomAt: number } | null = null;
   private trampolineLaunchId = 0;
   private trampolineSomersaultStart = -1;
   private trampolineSomersaultEnd = 1;
@@ -3449,7 +3448,11 @@ export class Player {
    * Until that decision ends the air, the camera must keep steering readable.
    * Reuse the result instead of running another, shorter landing forecast. */
   cameraCanRecoverFall(level: Level): boolean {
-    return (level.verticalLoop !== undefined || level.fallRecoveryDrop !== undefined) && this.state === 'air' && !this.grounded;
+    if (this.state !== 'air' || this.grounded) return false;
+    // The drawn feet can be below the spring even though the collision body
+    // is already climbing. That dip is never a fall through the platform.
+    if (this.trampolineContact && this.trampolineAir && this.bounceJump && this.vVel > 0) return true;
+    return level.verticalLoop !== undefined || level.fallRecoveryDrop !== undefined;
   }
 
   /** Presentation-only forecast for a descending gap jump. Sweep a short arc
@@ -5015,23 +5018,33 @@ export class Player {
       net.press(_renderDelta.x,_renderDelta.z);
       this.netRenderOffset.setFromMatrixColumn(support.matrixWorld,1)
         .multiplyScalar(net.weightOffset(_renderDelta.x,_renderDelta.z));
-    }else if(this.trampolineDip>0 && this.trampolineAir && this.bounceJump && this.trampolineElapsed<.34){
-      // Follow the web to the bottom, then join the arc with matching
-      // velocity at both ends. A straight pose fade doubles the lift speed.
-      const age=this.trampolineElapsed, load=4*CONST.fixedStep;
-      const rise=Math.max(0,this.pos.y-this.trampolineTakeoffY);
-      if(age<=load){
-        const weight=Math.sin((age+CONST.fixedStep)/(load+CONST.fixedStep)*Math.PI/2);
-        this.netRenderOffset.set(0,-rise-weight*this.trampolineDip,0);
-      }else{
-        const speed=this.trampolineLaunchSpeed*this.trampolineTiming.vertical;
-        const gravity=TUNING.riseGravity*this.trampolineTiming.vertical**2;
-        const duration=Math.min(.25, .4*speed/Math.max(1,gravity));
-        const t=Math.min(1,(age-load)/duration);
-        const atLoad=speed-gravity*(load+CONST.fixedStep*.5);
-        const gap=this.trampolineDip+load*(atLoad+gravity*load*.5);
-        const lag=(gap*(1+2*t)+atLoad*duration*t)*(1-t)**2;
-        this.netRenderOffset.set(0,-Math.min(lag,rise+this.trampolineDip),0);
+    } else if (this.trampolineContact && this.trampolineAir && this.bounceJump) {
+      const { top, depth, load, bottomAt } = this.trampolineContact;
+      const elapsed = this.trampolineElapsed - bottomAt;
+      if (elapsed <= 0) {
+        // Slow continuously to rest at the bottom of the web.
+        const compression = depth * (1 - (elapsed / load) ** 2);
+        this.netRenderOffset.set(0, top - this.pos.y - compression, 0);
+      } else {
+        // Match the integrated ascent at the bottom, including its half-step
+        // correction. Release the velocity difference quickly, then close the
+        // remaining distance gently so there's no second kick on the way up.
+        const rate = this.trampolineTiming.vertical;
+        const speed = (this.trampolineLaunchSpeed - .5 * TUNING.riseGravity * CONST.fixedStep) * rate;
+        const gravity = TUNING.riseGravity * rate ** 2;
+        const gap = depth + bottomAt * (speed - .5 * gravity * bottomAt);
+        // Fade out before the apex and shorten the release near the rigid rim.
+        const duration = Math.min(.25, .4 * speed / gravity, 8 * gap / speed);
+        if (elapsed >= duration) {
+          this.netRenderOffset.set(0, 0, 0);
+          this.trampolineContact = null;
+        } else {
+          const t = elapsed / duration, remaining = 1 - t;
+          const lag = gap * (1 + 2 * t) * remaining ** 2 + (speed - gravity * bottomAt) * elapsed * remaining ** 6;
+          // A low ceiling may already have cut the ascent short.
+          const rise = Math.max(0, this.pos.y - top);
+          this.netRenderOffset.set(0, -Math.min(lag, rise + depth), 0);
+        }
       }
     }else{
       // Release the visual seating through takeoff, without popping the model
@@ -5477,6 +5490,7 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.jumpBufferT = 0;
+    const descent = Math.max(0, -this.vVel * this.springTiming.vertical);
     const bounce = trampolineLaunchSpeed(hit.trampolineBounce, hit.mesh);
     this.vVel = bounce * heldMultiplier;
     this.state = 'air';
@@ -5492,8 +5506,7 @@ export class Player {
     this.trampolineLaunchSpeed = this.vVel;
     this.trampolineTiming = trampolineTiming(bounce, hit.mesh);
     this.trampolineElapsed = 0;
-    this.trampolineTakeoffY = this.pos.y;
-    this.trampolineDip = 0;
+    this.trampolineContact = null;
     this.trampolineLaunchId++;
     this.trampolineSomersaultStart = -1;
     this.trampolineSomersaultEnd = 1;
@@ -5501,7 +5514,18 @@ export class Player {
     // Save the contact in deck space now so moving/spinning nets keep the dent attached.
     if (hit.mesh) {
       const contact = hit.mesh.worldToLocal(this.pos.clone());
-      this.trampolineDip = trampolineSurfacePresentations.get(hit.mesh)?.launchDip?.(contact.x,contact.z,this.vVel) ?? 0;
+      const available = trampolineSurfacePresentations.get(hit.mesh)?.launchDip?.(contact.x, contact.z, this.vVel) ?? 0;
+      // A light landing uses less web. Limit the compression speed to the
+      // spring's rating on steep returns so the impact still reads. Under
+      // constant deceleration the average speed is half the entry speed.
+      const depth = Math.min(available, descent * CONST.fixedStep);
+      if (depth > 0) {
+        const load = 2 * Math.min(CONST.fixedStep, depth / Math.min(descent, this.trampolineLaunchSpeed));
+        // Only the fraction of this tick after crossing the deck loads it.
+        const crossing = Math.max(0, this.prevPos.y - hit.y) / descent;
+        const used = THREE.MathUtils.clamp(CONST.fixedStep - crossing, 0, load);
+        this.trampolineContact = { top: hit.y, depth, load, bottomAt: load - used };
+      }
       hit.mesh.userData.trampolineVisualImpact = {
         id: (hit.mesh.userData.trampolineVisualImpact?.id ?? 0) + 1,
         x: contact.x, z: contact.z, speed: this.vVel,

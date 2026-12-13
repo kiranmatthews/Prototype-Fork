@@ -8,6 +8,7 @@ const data={v:1,name:'Trampoline controls',spawn:[0,1,0],killY:-30,components:[
  {t:'trampoline',p:[80,.2,0],s:[5,.6,5],bounce:21,legacyBounce:16,amp:1.25},
  {t:'mover',p:[110,.2,0],s:[5,.6,5],axis:'z',amp:.5,speed:.4,bounce:24,legacyBounce:16},
  {t:'trampoline',p:[130,.2,0],s:[5,.6,5],speed:16,amp:1.25},
+ {t:'trampoline',p:[-110,.5,0],s:[6,.5,6],bounce:19.56,legacyBounce:16,amp:1.4},
  {t:'gate',p:[0,0,-500]},
 ]};
 
@@ -97,7 +98,8 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
    if(frame<21){
     const y=p.pos.y;
     p.applyRenderInterpolation(1);
-    if(frame===3) assert.ok(p.group.position.y<start.y-.1,'net and rider should compress together');
+    if(frame===0) assert.ok(p.group.position.y<start.y-.1,'net and rider should compress together');
+    if(frame===3) assert.ok(p.group.position.y>start.y,'rider lingered in the shallow net');
     if(frame===20) assert.ok(Math.abs(p.group.position.y-y)<.002,'rider should have followed the release');
     fastestRelease=Math.max(fastestRelease,p.group.position.y-lastY);
     lastY=p.group.position.y;
@@ -115,6 +117,35 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
   assert.ok(fastestRelease<1.3*start.vy*dt,'sudden vertical catch-up after net release');
   rows.push({x,board,held,peak,frame,travel:p.pos.x-start.x});
+ }
+ // Side Pipe Lab's stationary chain. The ordinary and boosted drops cross
+ // the deck at different points within a tick. Both should carry straight
+ // through the impact, with one short dip and no pause before rising.
+ const {CameraFallHold}=await server.ssrLoadModule('/src/cameraRig.ts');
+ const camera=new CameraFallHold(), first=launch(-110,{held:false});
+ const releaseFrames=18;
+ let measured=0;
+ for(const [held,period] of [[false,78],[true,78],[true,110],[false,110]]){
+  const id=p.trampolineLaunchId, heights=[];
+  for(let i=measured+1;i<=period+releaseFrames;i++){
+   tick({jumpHeld:held});p.commitRenderStep(level);
+   assert.equal(p.trampolineLaunchId,id+Number(i>=period),'linked launch timing changed');
+   if(i>=period-2)for(const alpha of [0,.5,1]){
+    p.applyRenderInterpolation(alpha);
+    assert.equal(camera.shouldHold(p,level.killY,()=>p.cameraLandingAhead(level),()=>p.cameraCanRecoverFall(level)),
+      false,'camera mistook net compression for a fall into a pit');
+    if(alpha===1)heights.push(p.renderPosition.y-first.y);
+    p.restoreRenderPose();
+   }
+  }
+  const [before,approach,impact,...rise]=heights;
+  assert.ok(approach-impact<=before-approach+.04,'one-frame plunge into the net');
+  const low=Math.min(...heights),bottom=heights.indexOf(low)-2;
+  assert.ok(low<-.35&&low>=-.451&&bottom>=0&&bottom<=2,'missed or prolonged compression');
+  assert.ok(rise[4]>0&&rise[5]>rise[4],'slow rebound from the web');
+  assert.ok(Math.abs(rise.at(-1)-(p.pos.y-first.y))<.001,'net offset outlasted release');
+  assert.equal(p.cameraCanRecoverFall(level),false,'bounce kept overriding ordinary fall checks');
+  measured=releaseFrames;
  }
  const {Recorder,Replayer,isReplayFile}=await server.ssrLoadModule('/src/replay.ts');
  const recorder=new Recorder(),playback=new Replayer();
