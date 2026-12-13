@@ -47,7 +47,7 @@ import { meshContactNormal } from './meshContactNormal';
 import { SwimEffects } from './swimEffects';
 import {
   SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay,
-  originalPaddleboardReplay, deepWaterPhysics, legacyShoreReplay, plungeSeconds, plungeDepth,
+  originalPaddleboardReplay, deepWaterPhysics, legacyShoreReplay, legacyWaterRailReplay, plungeSeconds, plungeDepth,
 } from './swimming';
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
@@ -1417,6 +1417,12 @@ export class Player {
   }
   get steppingOntoPaddleboard(): boolean { return this.paddle.exit === 'mount'; }
   get waterJumping(): boolean { return this.state === 'air' && this.swimJumpAir; }
+  private get waterRailApproach(): boolean {
+    return this.waterJumping && this.paddle.jumping && !legacyWaterRailReplay();
+  }
+  private get canLandGrind(): boolean {
+    return this.freeSkate || this.airFromSkate || this.waterRailApproach;
+  }
 
   grounded = false;
   surfaceName = '-';
@@ -2616,6 +2622,7 @@ export class Player {
   get grindSparkRail(): {tangent: THREE.Vector3; dir: number} | null {
     const rail = this.grindRail;
     if (this.state !== 'grind' || !rail || this.isBailing || this.runLevel?.isRopeRail(rail)) return null;
+    if (this.paddle.exit === 'grind' && this.paddle.grindSeat < 1) return null;
     const view = this.grindSparkView;
     view.tangent.copy(rail.tangentAt(this.grindT)); view.dir = this.grindDir;
     return view;
@@ -6458,7 +6465,7 @@ export class Player {
     this.wrapVerticalSpace(level);
     this.naturalGrindGrace = Math.max(0, this.naturalGrindGrace - dt);
     if (!this.naturalGrindGrace || this.state !== 'air' || this.grounded ||
-        this.isBailing || this.wallriding || !(this.freeSkate || this.airFromSkate) ||
+        this.isBailing || this.wallriding || !this.canLandGrind ||
         !this.naturalGrindRail?.grindable) {
       this.naturalGrindRail = null; this.naturalGrindGrace = 0;
     }
@@ -6898,12 +6905,13 @@ export class Player {
     this.swimFast = legacySwimmingReplay() && this.swimming && input.jumpHeld;
     if (this.swimming || this.carryingPaddleboard) {
       // Spend only a fresh dismount. A brake or grab held through splashdown
-      // must not throw the board. Water owns X and masks dry-land tricks.
+      // must not throw the board. A carried jump still accepts Grind.
       if ((this.paddleboarding || this.carryingPaddleboard) && input.grabPressed) this.discardPaddleboard();
       input = { ...input,
         ...(legacySwimmingReplay() ? { jumpHeld: false, jumpPressed: false, jumpReleased: false } : {}),
         grabHeld: false, grabPressed: false, spinHeld: false, spinPressed: false,
-        grindHeld: false, grindPressed: false, transferHeld: false, transferPressed: false } as Input;
+        ...(!this.waterRailApproach ? { grindHeld: false, grindPressed: false } : {}),
+        transferHeld: false, transferPressed: false } as Input;
       this.rawInput = input;
     }
     // An X press that began in air owns its immediate landing release. A
@@ -7861,7 +7869,7 @@ export class Player {
         break;
     }
 
-    // Land a water jump on foot. Give the lead shoe one running step to
+    // Land a water jump on shore. Give the lead shoe one running step to
     // take the impact and the hand time to release the board ahead of it.
     if (this.paddle.jumping || this.paddle.landing) {
       if (this.isBailing || this.sliding || this.looseBoard) this.paddle.reset();
@@ -7871,7 +7879,8 @@ export class Player {
           this.paddle.progress = 1;
           this.swimJumpAir = true;
         }
-        this.paddle.steer(dt, this.walkVelocity);
+        this.paddle.steer(dt, this.walkVelocity,
+          this.vVel < 0 && !!this.naturalGrindRail && this.naturalGrindGrace < .16);
         // Soften a direction change in the held pose on an immediate
         // second jump, including one launched mid-splashdown.
         const rise = THREE.MathUtils.clamp(this.vVel / 12, -1, 1);
@@ -7885,6 +7894,10 @@ export class Player {
         } else if (this.paddle.progress >= 1) this.remountPaddleboard();
       } else this.paddle.reset();
     }
+
+    // A quick hop off the bar ends the handoff, even if we catch it again.
+    if ((this.paddle.exit === 'grind' && this.state !== 'grind') ||
+        (this.paddle.exit === 'drop' && !this.tightropeWalking)) this.paddle.reset();
 
     // A lost balance ends the step's movement where it is found, before the root has been moved: the root stood
     // still for the one step the fall began in, and the whole of him was seen to catch in the air and go on. The
@@ -8061,6 +8074,10 @@ export class Player {
   }
 
   private discardPaddleboard(): void {
+    if (this.waterRailApproach) {
+      this.naturalGrindRail = null;
+      this.naturalGrindGrace = 0;
+    }
     this.paddlePose?.captureRelease();
     this.throwBoard(true);
     if (this.looseBoard) {
@@ -8077,6 +8094,26 @@ export class Player {
     this.chargeTimer = 0;
     this.swimImmersion = SWIMMING.idleImmersion;
     if (this.swimming) sfx.play('splash', .42);
+  }
+
+  /** Release from the drawn hand. Carry a little momentum along the bar,
+   * but let the deck tumble down the side it is already on. */
+  private dropPaddleboardOnRail(point: THREE.Vector3, tx: number, tz: number): void {
+    this.paddlePose?.captureRelease();
+    this.throwBoard(true);
+    this.boardSnapT = 0; // no bail recovery lockout on a jump straight back into a grind
+    if (this.looseBoard) {
+      const at = this.looseBoard.root.position;
+      const across = (at.z - point.z) * tx - (at.x - point.x) * tz;
+      const side = Math.sign(across) || 1;
+      const toss = side * THREE.MathUtils.clamp((.85 - Math.abs(across)) / .17, 1.8, 4.6);
+      const along = .35 * (this.walkVelocity.x * tx + this.walkVelocity.z * tz);
+      this.flyBoardVel.set(tx * along - tz * toss, THREE.MathUtils.clamp(this.vVel * .3, -6, -1),
+        tz * along + tx * toss);
+      this.flyBoardAng.set(tx * side * 4, 1.2, tz * side * 4);
+    }
+    this.paddle.leave('drop');
+    this.swimJumpAir = false;
   }
 
   /** Keep the full planar velocity when planting the deck on land. */
@@ -16515,6 +16552,9 @@ export class Player {
   }
 
   private railApproachVelocity(lateral: number): THREE.Vector3 {
+    // A carried water jump uses the walking frame. Its forward speed alone
+    // loses all travel along a rail approached with the stick to one side.
+    if (this.waterRailApproach) return this.naturalGrindVelocity.copy(this.walkVelocity).setY(this.vVel);
     if (this.vertAir && !this.grounded)
       return this.naturalGrindVelocity.set(-this.vertNormal.z * this.vertLatVel, this.vVel, this.vertNormal.x * this.vertLatVel);
     return this.naturalGrindVelocity.set(
@@ -16524,7 +16564,7 @@ export class Player {
   }
 
   private deferNaturalGrind(rail: Rail): boolean {
-    if (this.state !== 'air' || this.grounded || !(this.freeSkate || this.airFromSkate) ||
+    if (this.state !== 'air' || this.grounded || !this.canLandGrind ||
         this.slamActive || this.wallriding || rail.chiefTongueAssist) return false;
     const lateral = this.slideAirLat + (this.grindExitAir ? this.grindAirLat : 0);
     const v = this.railApproachVelocity(lateral);
@@ -16550,7 +16590,7 @@ export class Player {
     const rail = this.naturalGrindRail;
     if (!rail?.grindable || this.naturalGrindGrace <= 0 || this.state !== 'air' ||
         this.grounded || this.isBailing || this.slamActive || this.wallriding ||
-        !(this.freeSkate || this.airFromSkate)) return false;
+        !this.canLandGrind) return false;
     const fraction = railLandingFraction(rail, this.prevPos, this.pos,
       CONST.railRideHeight, CONST.playerHalf.x + CONST.railBlockRadius);
     if (fraction === null) return false;
@@ -16732,7 +16772,15 @@ export class Player {
     // catch direction retains its speed rather than reversing at the rail.
     const railLat = this.grindExitAir ? this.grindAirLat : 0;
     const { x: worldVx, z: worldVz } = this.railApproachVelocity(railLat);
-    const planarIn = this.vertAir || railLat !== 0 ? Math.hypot(worldVx, worldVz) : Math.abs(this.speed);
+    const planarIn = this.vertAir || railLat !== 0 || this.waterRailApproach ? Math.hypot(worldVx, worldVz) : Math.abs(this.speed);
+    if (this.waterRailApproach) {
+      this.paddlePose?.captureGrind(this.bodyGroup);
+      this.paddle.leave('grind');
+      this.swimJumpAir = this.doubleJumpAir = false;
+      this.freeSkate = this.airFromSkate = true;
+      this.airGrav = 'board';
+      this.walkVelocity.set(0, 0, 0);
+    }
     this.grindEntryPlanar = planarIn;
     this.retireHeldVertRelease();
     // A rail catch ends the flight immediately, including the first rendered
@@ -25387,6 +25435,7 @@ export class Player {
       : -Math.cos(this.visualYaw);
     const dir = facingX * tx + facingZ * tz < 0 ? -1 : 1;
 
+    if (this.waterRailApproach) this.dropPaddleboardOnRail(sample.point, tx, tz);
     this.endAirSpinGlide(false);
     this.spinTimer = 0;
     this.spinAngle = 0;
@@ -30732,6 +30781,8 @@ export class Player {
       setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, press));
       const grip = Math.max(this.paddle.openPalm, this.paddle.railReach);
       setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, grip));
+    } else if (this.paddle.exit === 'drop' && this.tightropeWalking && this.gloveRight) {
+      setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, this.paddle.weight));
     } else if (this.boardLedge && this.gloveLeft && this.gloveRight) {
       const b = this.boardLedge, S = THREE.MathUtils.smoothstep;
       const over = (b.kind === 'clamber' ? BOARD_CLAMBER_MOMENTS : BOARD_LEDGE_GRAB_MOMENTS).over * b.seconds;
@@ -31850,7 +31901,9 @@ export class Player {
     // A caught rope stretches the arms and torso as the weight comes on, and they spring back (last frame's state).
     const ropeStretch = this.ropeBody.deformations();
     if (ropeStretch) this.playerAnimationBridge.modulateDeformations(ropeStretch);
-    const paddlePose = this.paddleboarding || this.carryingPaddleboard || (this.paddle.exit === 'discard' ? this.swimming || this.waterJumping :
+    const paddlePose = this.paddleboarding || this.carryingPaddleboard ||
+      (this.paddle.exit === 'grind' && this.state === 'grind') ||
+      (this.paddle.exit === 'discard' ? this.swimming || this.waterJumping :
       this.paddle.exit === 'shore' && (this.state === 'air' || this.state === 'ride') && this.freeSkate &&
       !this.isBailing && !this.wallriding && !this.grabbing && this.flipT <= 0);
     if (paddlePose) this.playerAnimationBridge.modulateDeformations(this.paddle.deformations());
@@ -32038,7 +32091,10 @@ export class Player {
       this.riderG.position.add(_plantC);
     }
     this.playerAnimationBridge.applyFinalOverlay(dt);
-    if (paddlePose && !this.playerAnimationBridge.previewActive) this.paddlePose?.apply(this.paddle, this.bodyGroup);
+    if (!this.playerAnimationBridge.previewActive) {
+      if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);
+      else if (this.paddle.exit === 'drop' && tightropeActive) this.paddlePose?.applyRailDrop(this.paddle);
+    }
     // (going up a ledge: what is kept out of it is kept out of it in the pose as it will be drawn)
     this.alignBoardLedge(dt, true);
     // (last of all, on the pose as it will be drawn: the soles, the deck and the skate motion all move his feet)

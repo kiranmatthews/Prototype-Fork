@@ -12,14 +12,15 @@ export function setLegacySwimmingReplay(value: boolean): void { legacyReplay = v
 export function legacySwimmingReplay(): boolean { return legacyReplay; }
 
 // Pre-paddle recordings submerge on the same frame whether mounted or on foot.
-export const WATER_POLICY = 4;
-export type WaterPolicy = 1 | 2 | 3 | typeof WATER_POLICY;
+export const WATER_POLICY = 5;
+export type WaterPolicy = 1 | 2 | 3 | 4 | typeof WATER_POLICY;
 let boardPolicy: 0 | WaterPolicy = WATER_POLICY;
 export function setPaddleboardReplayPolicy(value: 0 | WaterPolicy): void { boardPolicy = value; }
 export function legacyPaddleboardReplay(): boolean { return boardPolicy === 0; }
 export function originalPaddleboardReplay(): boolean { return boardPolicy === 1; }
 export function deepWaterPhysics(): boolean { return boardPolicy >= 3; }
 export function legacyShoreReplay(): boolean { return boardPolicy < 4; }
+export function legacyWaterRailReplay(): boolean { return boardPolicy < 5; }
 
 /** A slam always plunges. Fall speed scales the duration on either trajectory.
  * An ordinary water jump returning to the surface keeps its quick rebound. */

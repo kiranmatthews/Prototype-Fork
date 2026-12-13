@@ -15,7 +15,7 @@ const RIGHT_PALM = new THREE.Quaternion().setFromAxisAngle(Z, .29).multiply(FING
 const LEFT_PALM = new THREE.Quaternion().setFromAxisAngle(Z, -.29).multiply(FINGERS_FORWARD);
 // Old replays changed state when the wheels got wet.
 export const LEGACY_PADDLEBOARD = { enterDepth: .28, exitDepth: .105, immersion: .085 } as const;
-const exitSeconds = { shore: .44, jump: .18, land: .18, mount: .16, discard: .36 };
+const exitSeconds = { shore: .44, jump: .18, land: .18, mount: .16, discard: .36, drop: .24, grind: .18 };
 
 // Exact underdamped response to a moving equilibrium. Falling into the water
 // retains momentum below the waterline and releases it on the rebound.
@@ -52,12 +52,15 @@ export class PaddleboardMotion {
   returning = false;
   private exitCarry = 0;
   rise = 0;
+  private grindPrep = 0;
 
   get jumping(): boolean { return this.exit === 'jump'; }
   get landing(): boolean { return this.exit === 'land'; }
+  get grindLowering(): number { return this.jumping ? smoothstep(this.grindPrep, 0, 1) : 0; }
+  get grindSeat(): number { return smoothstep(this.progress, 0, .8); }
   get carry(): number {
     if (this.jumping) return lerp(this.exitCarry, 1, smoothstep(this.progress, 0, 1));
-    if (this.exit === 'discard') return this.exitCarry;
+    if (this.exit === 'discard' || this.exit === 'grind') return this.exitCarry;
     if (this.landing) return 1 - smoothstep(this.progress, .27, 1);
     return this.afloat && this.returning ? 1 - smoothstep(this.age, 0, .21) : 0;
   }
@@ -67,7 +70,7 @@ export class PaddleboardMotion {
     this.exit = null;
     this.returning = false;
     this.kickDrive = this.kickPhase = this.exitCarry = 0;
-    this.beachLift = this.rise = this.pitch = this.pitchRate = 0;
+    this.beachLift = this.rise = this.pitch = this.pitchRate = this.grindPrep = 0;
     this.age = this.progress = this.phase = this.pace = this.press = this.bank = 0;
   }
 
@@ -116,7 +119,10 @@ export class PaddleboardMotion {
     return paddleSpring(y, vy, target, dt, 11.5, .34 + drag);
   }
 
-  steer(dt: number, velocity: THREE.Vector3): void {
+  steer(dt: number, velocity: THREE.Vector3, approachingRail = false): void {
+    // Start lowering in the hand on a buffered catch. A missed approach
+    // or a double jump can still ease back to the ordinary carry.
+    this.grindPrep = THREE.MathUtils.clamp(this.grindPrep + (approachingRail ? 1 : -1) * dt / .1, 0, 1);
     const speed = velocity.length();
     const a = speed > .08 ? Math.atan2(-velocity.x, -velocity.z) - this.yaw : 0;
     const turn = Math.atan2(Math.sin(a), Math.cos(a));
@@ -154,7 +160,8 @@ export class PaddleboardMotion {
   get armStroke(): number { return smoothstep(this.pace, .03, .58) * (1 - this.handBrace); }
   get weight(): number {
     if (this.jumping) return 1;
-    return 1 - smoothstep(this.progress, this.exit === 'discard' ? 0 : .32, 1);
+    const release = this.exit === 'discard' || this.exit === 'drop' || this.exit === 'grind';
+    return 1 - smoothstep(this.progress, release ? 0 : .32, 1);
   }
   get brace(): number {
     return Math.max(1 - smoothstep(this.age, .27, .57), this.press,
@@ -188,7 +195,7 @@ export class PaddleboardMotion {
  * actual skate pose. Pop-ups blend into the current planted skate pose, so
  * changing stance or landing on a bank cannot leave a second board behind. */
 export class PaddleboardPose {
-  private readonly joints: { node: THREE.Object3D; entry: THREE.Quaternion; base: THREE.Quaternion }[] = [];
+  private readonly joints: { node: THREE.Object3D; entry: THREE.Quaternion; base: THREE.Quaternion; upper: boolean }[] = [];
   private readonly hips;
   private readonly spine;
   private readonly torso;
@@ -197,6 +204,9 @@ export class PaddleboardPose {
   private readonly head;
   private readonly limbs;
   private readonly entryHip = new THREE.Vector3();
+  private readonly entryBody = new THREE.Quaternion();
+  private readonly entryBoard = new THREE.Vector3();
+  private readonly entryTurn = new THREE.Quaternion();
   private readonly localHip = new THREE.Vector3();
   private readonly parentFromDeck = new THREE.Matrix4();
   private readonly rotation = new THREE.Quaternion();
@@ -209,12 +219,12 @@ export class PaddleboardPose {
   private applied = false;
 
   constructor(rig: PlayerAnimationRig, private readonly deck: THREE.Object3D) {
-    const bind = (id: string) => {
+    const bind = (id: string, upper = true) => {
       const node = rig.jointsById.get(id)!.node;
-      this.joints.push({ node, entry: new THREE.Quaternion(), base: new THREE.Quaternion() });
+      this.joints.push({ node, entry: new THREE.Quaternion(), base: new THREE.Quaternion(), upper });
       return node;
     };
-    this.hips = bind('hips');
+    this.hips = bind('hips', false);
     this.torso = bind('torsoRoot');
     this.spine = bind('spine');
     this.chest = bind('chest');
@@ -224,7 +234,7 @@ export class PaddleboardPose {
       sign: side === 'Left' ? 1 : -1,
       clavicle: bind('clavicle' + side), root: bind('shoulder' + side),
       mid: bind('elbow' + side), end: bind('wrist' + side),
-      hip: bind('hip' + side), knee: bind('knee' + side), ankle: bind('ankle' + side),
+      hip: bind('hip' + side, false), knee: bind('knee' + side, false), ankle: bind('ankle' + side, false),
       foot: new THREE.Vector3(), bend: new THREE.Vector3(), sole: new THREE.Quaternion(),
       grip: rig.root.getObjectByName('socket-grip-' + side.toLowerCase())!,
     }));
@@ -254,6 +264,58 @@ export class PaddleboardPose {
     for (const joint of this.joints) joint.entry.copy(joint.node.quaternion);
   }
 
+  captureGrind(body: THREE.Object3D): void {
+    this.captureRelease();
+    this.entryBody.copy(body.quaternion);
+    this.deck.getWorldPosition(this.entryBoard).sub(body.parent!.getWorldPosition(this.offset));
+    this.deck.getWorldQuaternion(this.entryTurn).normalize();
+  }
+
+  /** The feet take the bar immediately. The empty hand follows the falling
+   * board briefly, then sweeps out into the live balance pose. */
+  applyRailDrop(m: PaddleboardMotion): void {
+    for (const joint of this.joints) {
+      joint.base.copy(joint.node.quaternion);
+      if (joint.upper) joint.node.quaternion.slerp(joint.entry, m.weight);
+    }
+    this.applied = true;
+    const follow = Math.sin(Math.PI * smoothstep(m.progress, 0, .7));
+    this.limbs[1].mid.rotateX(.36 * follow);
+    this.limbs[1].end.rotateZ(-.42 * follow);
+    this.hips.parent!.updateWorldMatrix(true, true);
+  }
+
+  /** The grind solver already knows the live truck/deck contact and stance.
+   * Lower the deck outside the knee, turn it flat and let the shoes catch
+   * up. Keep both ends of the sweep relative to the moving skater. */
+  private applyGrind(m: PaddleboardMotion, body: THREE.Object3D): void {
+    const deck = this.deck, rider = this.hips.parent!;
+    const { grindSeat: seat, weight } = m;
+    deck.getWorldPosition(this.target);
+    deck.getWorldQuaternion(this.turn).normalize();
+    body.parent!.getWorldPosition(this.offset).add(this.entryBoard);
+    this.target.lerp(this.offset, 1 - seat);
+    const arc = Math.sin(Math.PI * seat);
+    this.target.x += .3 * arc * Math.cos(m.yaw);
+    this.target.z -= .3 * arc * Math.sin(m.yaw);
+    this.target.y -= .22 * arc;
+    this.turn.slerp(this.entryTurn, 1 - seat);
+
+    body.quaternion.slerp(this.entryBody, weight);
+    body.position.multiplyScalar(1 - weight);
+    // Keep both soles above the edge until the griptape turns up.
+    body.position.y += .17 * arc;
+    rider.position.lerp(this.entryHip, weight);
+    for (const joint of this.joints) joint.node.quaternion.slerp(joint.entry, weight);
+    for (const leg of this.limbs) {
+      leg.hip.rotateX(-.32 * arc);
+      leg.knee.rotateX(.56 * arc);
+    }
+    deck.position.copy(deck.parent!.worldToLocal(this.target));
+    deck.quaternion.copy(deck.parent!.getWorldQuaternion(this.frame).invert()).multiply(this.turn);
+    body.updateWorldMatrix(true, true);
+  }
+
   restore(): void {
     if (!this.applied) return;
     for (const joint of this.joints) joint.node.quaternion.copy(joint.base);
@@ -266,6 +328,10 @@ export class PaddleboardPose {
     const { phase, tuck, handBrace: brace, armStroke: stroke, weight, dip, kick, kickPhase } = m;
     for (const joint of this.joints) joint.base.copy(joint.node.quaternion);
     this.applied = true;
+    if (m.exit === 'grind') {
+      this.applyGrind(m, body);
+      return;
+    }
     if (m.exit === 'discard') {
       // The charge crouch still has a short settle on the base animation.
       body.position.multiplyScalar(1 - weight);
@@ -445,12 +511,12 @@ export class PaddleboardPose {
       turn(end, -.12, 0, -.14 * sign);
     }
 
-    const side = smoothstep(w, 0, .7), lift = smoothstep(w, .15, 1);
-    this.target.set(-.535 * side - .18 * Math.sin(w * Math.PI), (1.27 + .08 * rise) * lift, .02 * w)
+    const side = smoothstep(w, 0, .7), lift = smoothstep(w, .15, 1), lower = m.grindLowering;
+    this.target.set(-.535 * side - .18 * Math.sin(w * Math.PI) - .08 * lower, (1.27 + .08 * rise - .3 * lower) * lift, .02 * w)
       .applyMatrix4(deck.matrixWorld);
     deck.position.copy(deck.parent!.worldToLocal(this.target));
     deck.quaternion.multiply(this.turn.setFromAxisAngle(X, (-.23 - .1 * rise) * w))
-      .multiply(this.turn.setFromAxisAngle(Z, -1.45 * w));
+      .multiply(this.turn.setFromAxisAngle(Z, (-1.45 + .24 * lower) * w));
     deck.updateWorldMatrix(true, false);
     const { root, mid, end, grip } = this.limbs[1];
     // Catch the upper rail between the thumb and fingers. The grip socket

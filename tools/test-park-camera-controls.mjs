@@ -248,6 +248,28 @@ try {
     restore();
   }
 
+  // Surface buoyancy leaves grounded false. The stick still orbits in both
+  // axes, and releasing it while paddling hands back to the chase.
+  {
+    const cam = new ParkChaseCamera(), camera = shot(), p = rider();
+    Object.assign(p, { state: 'swim', grounded: false, skateCameraSupported: false });
+    const swim = { move: [0, 1], velocity: new THREE.Vector3(0, 0, -6) };
+    run(1, cam, camera, p, swim);
+    const pitch = camera.getWorldDirection(new THREE.Vector3()).y;
+    run(.4, cam, camera, p, { ...swim, look: [1, .35] });
+    assert.ok(cam.diagnostics.orbiting && degrees(flat(camera), NORTH) > 45, 'paddling blocked camera yaw');
+    assert.ok(Math.abs(camera.getWorldDirection(new THREE.Vector3()).y - pitch) > .1, 'paddling blocked camera pitch');
+    tick(cam, camera, p, swim);
+    assert.ok(cam.diagnostics.returning);
+    run(1.5, cam, camera, p, swim);
+    assert.ok(!cam.diagnostics.orbiting && degrees(flat(camera), NORTH) < 5);
+    run(.25, cam, camera, p, { look: [-1, 0] });
+    assert.ok(cam.diagnostics.orbiting, 'treading water blocked the camera');
+    p.state = 'air';
+    tick(cam, camera, p, { look: [-1, 0] });
+    assert.ok(cam.diagnostics.returning, 'a water jump should release the orbit like a normal jump');
+  }
+
   // Answer 19: Strafe Holds Camera. Walk ahead, then push the stick to one side.
   const strafe = hold => {
     TUNING.parkCamStrafeHold = hold;

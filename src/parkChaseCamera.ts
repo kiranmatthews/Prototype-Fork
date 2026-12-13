@@ -765,7 +765,8 @@ export class ParkChaseCamera {
     if (heading.x * heading.x + heading.z * heading.z >= 1e-8) this.currentYaw = Math.atan2(heading.x, heading.z);
     if (placed) this.previousYaw = this.currentYaw;
     this.grinding = p.state === 'grind';
-    this.grounded = !this.grinding && (p.grounded || this.climbing || player.tightropeWalking);
+    // Surface buoyancy supports the chase and free look until the swimmer jumps.
+    this.grounded = !this.grinding && (p.grounded || p.state === 'swim' || this.climbing || player.tightropeWalking);
     this.tapping = this.grinding || p.lipStallT > 0;
   }
 
