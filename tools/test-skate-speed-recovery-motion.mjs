@@ -79,7 +79,21 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
   // cutoff for the ordinary forward-stick push.
   const savedCruise=TUNING.cruiseSpeed,savedMax=TUNING.maxSpeed;
   try{
-    TUNING.cruiseSpeed=20;TUNING.maxSpeed=30;reset(60,-1);
+    TUNING.cruiseSpeed=20;TUNING.maxSpeed=30;
+    // At this cruise setting the standing mount finishes below push speed.
+    // Keep the original hold through acceleration, then slow down again.
+    players.forEach(player=>{player.enterLevel('push-recovery');player.respawn(level,true,true);});
+    runtime.restart();
+    for(let f=0;f<150;f++){
+      step(60,{jumpHeld:true,jumpPressed:f===0,moveY:f<12?0:1});
+      if(p.freeSkate&&motion.phase!=='mount')
+        assert.equal(motion.phase,'charge','the initial acceleration displaced the mount crouch');
+    }
+    assert.ok(p.freeSkate&&motion.lifeDiagnostics.down>.75,'held X never loaded the board');
+    players.forEach(player=>{player.speed=4;player.lastPlanar=4;});
+    step(60,{jumpHeld:true});
+    assert.ok(motion.diagnostics.speedRecoveryPush,'the mount suppressed a later recovery push');
+    reset(60,-1);
     players.forEach(player=>{player.speed=10;player.lastPlanar=10;});
     let pushes=0;for(let f=0;f<300;f++){
       step(60,{jumpHeld:true});if(motion.phase.startsWith('push'))pushes++;

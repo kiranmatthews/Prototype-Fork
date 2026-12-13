@@ -5,7 +5,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 
 const bank=async name=>JSON.parse(gunzipSync(await readFile(new URL(`../public/motion-study/${name}/motion.json.gz`,import.meta.url))));
 const [skate,jak]=await Promise.all([bank('skate'),bank('jak')]);
-await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
+await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
   const {PlayableSkateMotion}=await server.ssrLoadModule('/src/skateReferenceLab/playableMotion.ts');
   const {boardGroundClearance}=await server.ssrLoadModule('/src/skateReferenceLab/boardGrounding.ts');
   const {skateboardSettings}=await server.ssrLoadModule('/src/skateboard/settings.ts');
@@ -36,6 +36,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
       assert.ok(p.pos.distanceTo(control.pos)<1e-8,'mount presentation moved the controller');
       for(const key of ['speed','vVel','grounded','state','freeSkate','airFromSkate','stance'])assert.equal(p[key],control[key],`${key} changed`);
       const prepare=motion.boardScribble.stage==='prepare',mount=motion.phase==='mount';
+      if (mountFrames && !mount) {
+        assert.equal(motion.phase,'charge',`${source}: held X did not carry straight into the crouch`);
+        assert.equal(p.chargeTimer,TUNING.jumpChargeTime,'mount restarted the charge');
+        assert.ok(motion.lifeDiagnostics.down>.75,'held X should already be crouched when the mount finishes');
+      }
       const hips=point(p,'hips'),head=point(p,'head').sub(p.pos),board=motion.retarget.board.getWorldPosition(new THREE.Vector3());
       if(prepare||mount){
         if(prepare){
@@ -71,6 +76,10 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
     if(outcome==='mount'){
       assert.ok(mountFrames>15);assert.equal(motion.boardScribble.appearances,1);
       assert.ok(minSoleClearance>-.02,`step-on sole went through the deck (${source}): ${minSoleClearance}; ${JSON.stringify(worstSole)}`);
+      const release=makeInput({moveY:1,jumpReleased:true});
+      for (const player of players) { player.rawInput=release; player.step(1/60,release,level); }
+      level.update(1/60);frames++;
+      assert.ok(p.airFromSkate && p.vVel===TUNING.ollieVelocity,'single X release missed the charged ollie');
     }else{
       assert.equal(motion.boardScribble.appearances,0);assert.equal(motion.boardScribble.active,false);
       assert.equal(motion.diagnostics.mountPreparation,0,'cancel did not settle');assert.equal(motion.retarget.board.visible,false);

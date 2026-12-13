@@ -182,7 +182,7 @@ export class PlayableSkateMotion {
   private readonly rerooted: readonly THREE.Object3D[];
   private wasMounted = false;
   private wasGrounded = true;
-  private mountHold = false;
+  private mountCharge = false;
   private pushFast = false;
   private speedRecoveryPush = false;
   private resetVersion = -1;
@@ -497,9 +497,9 @@ export class PlayableSkateMotion {
     this.dismountInkStarted = this.baselineBoardVisible = false;
     this.baselineBoardAlpha = 1;
     this.phase = 'foot'; this.time = 0; this.clip = null;
-    this.sourceName='';this.previousFootSpeed=0;this.mountHold=false;this.visits.clear();
+    this.sourceName='';this.previousFootSpeed=0;this.visits.clear();
     this.mountPreparation=this.mountStart=0;this.preparedMount='';
-    this.speedRecoveryPush=false;
+    this.mountCharge=this.speedRecoveryPush=false;
     this.sourceStance=DEFAULT_SKATE_STANCE;
     this.footworkBlend=0;
     this.dismountRunBlend=0;
@@ -707,7 +707,7 @@ export class PlayableSkateMotion {
   /** The riding pose, upright or charging: several of the source's stances
    * mixed by the rider's springs. The last one sampled is always a stance
    * with both feet on the deck, which is what the contact fit reads. */
-  private sampleRide(): Record<string, number> {
+  private sampleRide(mount?: {clip: SourceClip; time: number; weight: number}): Record<string, number> {
     const rt=this.retarget,life=this.life,options={travel:false,rest:false};
     // The park clips are deltas from a single upright Ride Idle. Settle onto
     // that reference while they take over. Keep advancing the springs and the
@@ -754,6 +754,12 @@ export class PlayableSkateMotion {
     if(this.footworkBlend>0){
       const moving=this.capture();
       scalars=mix(moving,scalars,reference(),smooth(this.footworkBlend));
+    }
+    // Fold into the crouch during the mount's recovery. Sample the step-on
+    // last so its foot contacts still drive the deck solve.
+    if(mount){
+      const crouch=this.capture();
+      scalars=mix(crouch,scalars,rt.apply(mount.clip,mount.time,options),mount.weight);
     }
     return scalars;
   }
@@ -880,12 +886,18 @@ export class PlayableSkateMotion {
     this.footworkBlend = startStanding ? 1 : this.enabled && mounted && p.grounded
       ? THREE.MathUtils.clamp(this.footworkBlend + (parkHeld ? 1 : -1)*dt/.22,0,1) : 0;
     const recoverySpeed=Math.max(0,Math.min(TUNING.cruiseSpeed,TUNING.maxSpeed,groundSpeedLimit(p.groundHit)));
-    const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&input.jumpHeld
-      &&!input.jumpCancelled&&!input.grabHeld;
+    const holdingX = input.jumpHeld && !input.jumpCancelled;
+    const belowPushSpeed = Math.abs(p.speed) < recoverySpeed * (this.speedRecoveryPush ? .98 : .65);
+    // A standing mount starts slowly. Keep its held charge through the
+    // initial acceleration, then let later losses of speed earn a push.
+    if (!holdingX || !mounted || !p.grounded || !belowPushSpeed) this.mountCharge = false;
+    else if (!this.wasMounted || this.phase === 'mount') this.mountCharge = true;
+    const recoveryEligible=this.enabled&&mounted&&p.grounded&&!parkFootworkOwnsPush&&
+      holdingX&&!this.mountCharge&&!input.grabHeld;
     const finishingPush=this.speedRecoveryPush&&(this.phase==='push-enter'||
       this.phase==='push'&&this.clip!==null&&this.time+dt<clipDuration(this.clip));
-    this.speedRecoveryPush=recoveryEligible&&recoverySpeed>0&&(finishingPush||Math.abs(p.speed)<
-      recoverySpeed*(this.speedRecoveryPush?.98:.65));
+    this.speedRecoveryPush=recoveryEligible&&recoverySpeed>0&&(finishingPush||belowPushSpeed);
+    const charge = holdingX && !parkHeld && !this.speedRecoveryPush;
     // A revert, a 180 landing or rolling back on a ramp can change the lead
     // foot. Keep the outgoing stance through pickup, when Player is on foot.
     const stanceChanged=mounted&&p.stance!==this.sourceStance;
@@ -1030,12 +1042,12 @@ export class PlayableSkateMotion {
     this.wasMounted = mounted; this.wasGrounded = p.grounded;
     this.idleClock += dt; this.time += dt;
     this.fade = Math.min(1, this.fade + dt / (this.phase === 'land' ? LAND_BLEND_SECONDS : .18));
-    this.advanceLife(dt, wanted && mounted && (this.phase === 'ride' || this.phase === 'charge'), wanted && this.phase === 'charge');
+    this.advanceLife(dt, wanted && mounted && (this.phase === 'ride' || this.phase === 'charge'),
+      wanted && (this.phase === 'charge' || this.phase === 'mount' && charge));
 
     if (!wanted) {
       if (this.phase !== 'foot') this.enter('foot');
     } else if (entered && p.grounded) {
-      this.mountHold = Boolean(input.jumpHeld);
       // The swimmer already released the real deck during the landing step.
       this.enter('mount', p.steppingOntoPaddleboard ? 'BR_RUN_FWD_50_INTO_MOUNT'
         : this.preparedMount||this.mountName(this.previousFootSpeed));
@@ -1050,15 +1062,16 @@ export class PlayableSkateMotion {
     } else if (!mounted && !p.grounded) {
       if(this.phase!=='foot')this.enter('foot');
     } else if (this.phase === 'land' && mounted && this.time >= RIDE_LIFE.foldFrame / this.clip!.fps &&
-        input.jumpHeld && !input.jumpCancelled && !this.speedRecoveryPush) {
+        holdingX && !this.speedRecoveryPush) {
       // Held through a landing, the charge takes him at the landing's own low
       // point instead of letting him stand up first to crouch again.
-      this.mountHold = false;
       this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
       this.life.down = this.life.held = RIDE_LIFE.full; this.life.downSpeed = 0;
     } else if (this.phase === 'mount' || this.phase === 'dismount' || this.phase === 'land') {
       if (this.time >= clipDuration(this.clip!)-(this.phase==='mount'?this.mountStart:0)) {
-        if (mounted) this.ride(); else {
+        if (mounted && this.phase === 'mount' && charge) this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
+        else if (mounted) this.ride();
+        else {
           const alreadyRunning=this.phase==='dismount'&&this.dismountRunBlend>=1;
           this.enter('foot');
           // The live gait has already taken over; do not fade from a frozen
@@ -1068,8 +1081,6 @@ export class PlayableSkateMotion {
       }
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
-      if (!input.jumpHeld) this.mountHold = false;
-      const charge = !parkFootworkOwnsPush && input.jumpHeld && !input.jumpCancelled && !this.mountHold && !this.speedRecoveryPush;
       const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
@@ -1078,7 +1089,7 @@ export class PlayableSkateMotion {
         const wasCharge = this.phase === 'charge';
         this.ride();
         if (wasCharge) {this.fromPose = null; this.fade = 1;}
-      } else if (charge && !parkHeld && this.phase !== 'charge') {
+      } else if (charge && this.phase !== 'charge') {
         const riding = this.phase === 'ride';
         this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
         if (riding) {this.fromPose = null; this.fade = 1;}
@@ -1139,7 +1150,9 @@ export class PlayableSkateMotion {
       }
       return scalars;
     };
-    let scalars = riding ? this.sampleRide() : sampleClip();
+    const mountWeight = this.phase === 'mount' && charge ? smooth((clipDuration(this.clip!) - sampleTime) / .2) : 1;
+    let scalars = riding ? this.sampleRide() : mountWeight < 1
+      ? this.sampleRide({clip:this.clip!,time:sampleTime,weight:mountWeight}) : sampleClip();
     // A spun board air takes him across to his other stance as it goes round. The source is one rider
     // led by one foot, so the half turn he lands is not in it: turned half round as he stands, his head
     // would look back up the way he came and his chest be closed to where he is going, and the stance

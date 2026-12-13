@@ -17626,3 +17626,9 @@ In Chromium the player ran up and down the wooden steps and up the narrow steps 
 Playable in Chromium at MAX/native about nine minutes after the request. Holding X and steering plants both palms and drives an alternating kick from the hips through the knees and shoes. The kick slows with the board, continues through reversals and settles when the stick returns to centre. X held before entry still needs a fresh press to arm a water jump.
 
 The wake follows each downstroke. Dismounts now blend from the last kick or arm carry. Jumping again during splashdown lifts the board from its current position. The default animation checks covered eight directions with digital and analogue input, three stick strengths and six interruption timings. The pool and Jungle Ruins checks also covered cancellation, shallow water, both shore exits and replay controls.
+
+## 2026-12-13 — Carry held X through a skateboard mount
+
+Playable in Chromium at MAX/native about seven minutes after the request. Holding X through a standing, walking or running mount now folds the skater into the board crouch over the last 0.2 seconds of the step-on. A slow start keeps the charge through acceleration. Losing speed later can still prompt a push. Releasing X fires the existing charged ollie.
+
+The mount checks cover continuous holds, cancellation and release. The recovery check starts X before a direction at a higher cruise speed. Five input traces matched the prior movement and charge frame for frame. The crouch checks passed at 30, 60 and 120 fps. The separate hump check in test-skate-life measured the same 0.562 m head step on the previous and updated builds.
