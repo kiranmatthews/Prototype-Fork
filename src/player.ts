@@ -3573,13 +3573,6 @@ export class Player {
     return this.axisF;
   }
   get authoredSkateCamera(): boolean { return this.grounded ? this.groundHit?.skateCamera === true || this.groundHit?.halfpipe?.object.userData.skateCamera === true : this.skateCameraAir; }
-  get cameraHeadPosition(): Readonly<THREE.Vector3> | null {
-    return (this.headVisualCenter ?? this.headM)?.getWorldPosition(this.cameraPoseHead) ?? null;
-  }
-  /** The current contact plane, before the board's visual lean is smoothed. */
-  get cameraSupportNormal(): Readonly<THREE.Vector3> | null {
-    return this.grounded ? this.groundHit?.normal ?? this.rideNormal : null;
-  }
   get skateCameraSupported(): boolean { return this.grounded || this.state === 'grind'; }
   get skateCameraBailing(): boolean { return this.isBailing; }
   /** Translation imposed by the collision solver this tick, separate

@@ -12,7 +12,8 @@ import { SOUND_CHECK_ID } from './levels/sound-check';
 import { createSoundCheckHud } from './soundCheckHud';
 import {BoulderChaseCamera} from './boulderChase';
 import {CrackedDisplay} from './crackedDisplay';
-import { CameraForeground } from './cameraForeground';
+import {CarlisleSceneryCamera} from './carlisleSceneryCollision';
+import {CameraWalls} from './cameraWalls';
 import {LaunchCamera} from './launchCamera';
 import { requestedTool } from "./toolRoutes";
 import { debugLevelMenu } from './debugLevelMenu';
@@ -209,7 +210,7 @@ const NO_OCEAN_PASSES = window.location.search.includes("nopasses");
 // '?notoon' draws a Shopify park the main game's own way, for comparing the two.
 const NO_SHOPIFY_TOON = window.location.search.includes("notoon");
 const renderer = new THREE.WebGLRenderer({ antialias: !LITE_RENDER });
-const cameraForeground = new CameraForeground(renderer);
+const cameraWalls = new URLSearchParams(location.search).get('camera') === 'walls' ? new CameraWalls(renderer) : undefined;
 const globalVertexLighting = new GlobalVertexLighting(renderer);
 // A park of the archived Shopify skate build is drawn that build's way (shopifyToon.ts); every other level is untouched.
 const shopifyToon = new ShopifyToonPipeline(renderer, TOUCH_PRESENTATION);
@@ -919,11 +920,7 @@ async function prepareActivePresentationAssets(): Promise<void> {
   await graphicsRecovery.ready();
   settleParkArrival();
   // As the archive does behind its loader: every shader the park's frame will use is made ready before it is shown.
-  if (shopifyToonActive()) {
-    cameraForeground.prepare(level.pickRoot);
-    shopifyToon.setCharacter(player.group);
-    await shopifyToon.warm(scene, camera);
-  }
+  if (shopifyToonActive()) { shopifyToon.setCharacter(player.group); await shopifyToon.warm(scene, camera); }
 }
 
 /** Whether the frame is drawn the archived Shopify build's way: in its parks, outside the editor's clear view. */
@@ -1057,10 +1054,10 @@ function renderPrimaryScene(
     !characterLab && !animationStudio && !stormCutscene && !(resultsPresentation && gameFlow.currentScreen === "results");
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION && gameplay);
   try {
-    if (gameplay) cameraForeground.begin(camera, level.pickRoot, player.renderPosition, player.cameraSupportNormal, player.cameraHeadPosition);
+    if (gameplay && parkChaseCamera.ready) cameraWalls?.begin(camera, player.renderPosition);
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
   } finally {
-    cameraForeground.end();
+    cameraWalls?.end();
     cameraPortraitFraming.restore(camera);
   }
 }
@@ -2100,6 +2097,7 @@ function switchLevel(
   desertHeat.release();
   flameHeat.release();
   shopifyToon.release();
+  cameraWalls?.release();
   parkChaseCamera.reset();
   level.dispose(candidate);
   puffs.clear(); // no cloud from the level you just left hanging over the new one
@@ -4137,11 +4135,12 @@ let cameraRenderSnapVersion = -1;
 const camF = new THREE.Vector3(0, 0, -1);
 // The camera BoneMan plays under in the Shopify skate park: parks, competitions, every level under the
 // tuner's chase camera, and the skate surfaces of the course levels.
-const parkChaseCamera = new ParkChaseCamera(true);
+const parkChaseCamera = new ParkChaseCamera(cameraWalls);
 
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
 const cameraFallHold = new CameraFallHold();
+const carlisleSceneryCamera = new CarlisleSceneryCamera();
 const chiefCamera = new ChiefCamera();
 const cameraHeroFraming = new CameraHeroFraming();
 const loopCameraFraming = new LoopCameraFraming();
@@ -4153,6 +4152,7 @@ function updateCamera(dt: number): void {
   if (cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
   const framingSnap = cameraRenderSnapVersion !== player.renderSnapVersion;
   periodicSightline.restore(camera);
+  carlisleSceneryCamera.restore(camera);
   launchCamera.restore(camera);
   chiefCamera.restore(camera);
   parkChaseCamera.restoreOverlay(camera);
@@ -4215,6 +4215,9 @@ function updateCamera(dt: number): void {
   const sideLaunch = zoneDirection==='E' || zoneDirection==='W' ||
     (!!launch && !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5);
   launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch);
+  // The chase already includes scenery in its pitch and distance solve.
+  carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
+    subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
 }
 

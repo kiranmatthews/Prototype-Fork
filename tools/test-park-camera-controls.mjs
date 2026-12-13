@@ -130,97 +130,129 @@ try {
       `a standing look should hold about 45° (${result.standstillLook})`);
   }
 
-  // Use the same aperture for a stock course material and a custom
-  // instanced mesh streamed after startup. Neither the hero nor the
-  // reflected scene should acquire a hole.
+  // A rail may cover the rider in projection without touching the eye.
+  // Keep the chase and the orbit identical to open space in that case.
   {
-    const { CameraForeground } = await server.ssrLoadModule('/src/cameraForeground.ts');
-    const camera = shot(), root = new THREE.Group(), scene = new THREE.Scene();
-    const hero = new THREE.Mesh(), floor = new THREE.Mesh();
-    scene.add(root, hero); root.add(floor);
-    const shader = {uniforms: {}, fragmentShader: THREE.ShaderLib.basic.fragmentShader};
-    const renderer = {
-      renderBufferDirect() {}, getRenderTarget: () => null,
-      getCurrentViewport: v => v.set(8, 16, 900, 1600),
-    };
-    const foreground = new CameraForeground(renderer);
-    const draw = (object, lens = camera) => renderer.renderBufferDirect(lens, scene, object.geometry, object.material, object);
-    const feet = new THREE.Vector3(2, 3, -6), up = new THREE.Vector3(.8, .6, 0);
-    camera.setViewOffset(1800, 1600, 900, 0, 900, 1600);
-    camera.position.set(-2, 6, 2);
-    camera.lookAt(feet);
-    foreground.prepare(root);
-    foreground.begin(camera, root, feet, up);
-    draw(floor);
-    floor.material.onBeforeCompile(shader, renderer);
-    assert.ok(shader.fragmentShader.includes('clearRiderView();'));
-    const {uRiderView, uViewRay, uRidePlane} = shader.uniforms;
-    const target = feet.clone().setY(feet.y + 1.4), projected = target.clone().project(camera);
-    const pixel = new THREE.Vector2(8 + (projected.x + 1) * 450, 16 + (projected.y + 1) * 800);
-    const v = uRiderView.value, r = uViewRay.value;
-    assert.ok(v.z < -5 && Math.abs((pixel.x * r.x + r.z) * -v.z - v.x) < 1e-6 &&
-      Math.abs((pixel.y * r.y + r.w) * -v.z - v.y) < 1e-6, 'window missed the rider in an offset viewport');
-    const slope = feet.clone().add(new THREE.Vector3(.6, -.8, 0)).applyMatrix4(camera.matrixWorldInverse);
-    assert.ok(Math.abs(uRidePlane.value.dot(new THREE.Vector4(...slope.toArray(), 1))) < 1e-6, 'lost the sloping floor');
-    draw(floor, camera.clone());
-    assert.equal(uRiderView.value.z, 0, 'cutaway leaked into another camera');
-    const late = new THREE.InstancedMesh(floor.geometry, new THREE.ShaderMaterial(), 2);
-    late.material.onBeforeCompile = s => { s.uniforms.old = {value: 1}; };
-    root.add(late); draw(late); draw(late);
-    const custom = {uniforms: {}, fragmentShader: 'void main(void) { gl_FragColor = vec4(1.); }'};
-    late.material.onBeforeCompile(custom, renderer);
-    assert.equal(custom.uniforms.old.value, 1);
-    assert.equal(custom.uniforms.uRiderView.value.z, v.z);
-    assert.equal(custom.fragmentShader.match(/clearRiderView\(\);/g).length, 1);
-    draw(hero);
-    assert.equal(hero.material.onBeforeCompile, THREE.Material.prototype.onBeforeCompile);
-    foreground.end();
-    assert.equal(uRiderView.value.z, 0, 'cutaway leaked out of gameplay');
-
-    // A bank can carry the head well to one side of the feet. Fit the
-    // opening to that lean, and clear the previous floor on takeoff.
-    const head = feet.clone().add(new THREE.Vector3(2.1, 1.2, .3));
-    foreground.begin(camera, root, feet, null, head);
-    draw(floor);
-    const span = shader.uniforms.uRiderSpan.value;
-    assert.ok(Math.abs(span.x) > .4 && uRiderView.value.distanceTo(
-      feet.clone().lerp(head, .5).applyMatrix4(camera.matrixWorldInverse)) < 1e-6, 'lost a leaning rider');
-    assert.deepEqual(uRidePlane.value.toArray(), [0, 0, 0, 1]);
-    foreground.end();
-    floor.material.dispose(); floor.geometry.dispose(); late.material.dispose(); hero.material.dispose(); hero.geometry.dispose();
-  }
-
-  // In gameplay any level can let the camera see through a blocker.
-  // Even a post right at the aim point cannot reduce orbit or chase reach.
-  {
-    TUNING.parkCamDist += 3;
-    const cam = new ParkChaseCamera(true), eye = shot(), p = rider(true);
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 12, .1), new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
-    const pivot = p.pos.clone().setY(TUNING.parkCamAim);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(10, .14, .12),
+      new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
     const empty = level.raycastGround;
-    run(.3, cam, eye, p);
-    const eyeBefore = eye.position.clone(), distance = eyeBefore.distanceTo(pivot);
-    assert.ok(distance > 8, 'the extended arm did not reach the chosen distance');
-    level.raycastGround = ray => ray.intersectObject(wall, false);
-    for (const z of [3, .05, 1.7, 3, .05, 1.7]) {
-      wall.position.z = z; wall.updateMatrixWorld();
-      tick(cam, eye, p);
-      assert.ok(eye.position.distanceTo(eyeBefore) < .02, 'the foreground moved the camera');
+    const cam = new ParkChaseCamera(), eye = shot(), p = rider(true);
+    const twin = new ParkChaseCamera(), clear = shot(), q = rider(true);
+    const pivot = p.pos.clone().setY(TUNING.parkCamAim);
+    for (let frame = 0; frame < 100; frame++) {
+      const args = frame === 44 ? {pointer: [130, 0]} : {};
+      tick(twin, clear, q, args);
+      bar.position.lerpVectors(pivot, clear.position, .28);
+      bar.updateMatrixWorld();
+      level.raycastGround = ray => ray.intersectObject(bar, false);
+      tick(cam, eye, p, args);
+      level.raycastGround = empty;
+      assert.ok(eye.position.distanceTo(clear.position) < 1e-5, 'a rail changed the camera path');
+      assert.ok(eye.quaternion.angleTo(clear.quaternion) < 1e-5);
     }
-    tick(cam, eye, p, {pointer: [600, 0]});
-    for (let i = 0; i < 60; i++) {
-      tick(cam, eye, p);
-      assert.ok(Math.abs(eye.position.distanceTo(pivot) - distance) < .05, 'manual look lost the requested radius');
-    }
-    assert.ok(eye.position.z < 0);
-    level.raycastGround = empty;
-    wall.geometry.dispose(); wall.material.dispose(); restore();
+    bar.geometry.dispose(); bar.material.dispose();
   }
+
+  // A renderer can batch a wall between two rails. A sweep across the
+  // panel in one frame must omit exactly that entire panel in this view.
+  {
+    const {CameraWalls} = await server.ssrLoadModule('/src/cameraWalls.ts');
+    const calls = [];
+    const renderer = {renderBufferDirect: (...args) => calls.push(args[5])};
+    const walls = new CameraWalls(renderer), eye = shot(), other = shot();
+    const root = new THREE.Group(), feet = new THREE.Vector3();
+    const boxes = [[6, .12, .18, 1], [6, 4, .12, 3], [6, .12, .18, 4.5]].map(([w,h,d,z]) =>
+      new THREE.BoxGeometry(w,h,d).translate(0, 1.5, z).toNonIndexed());
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(
+      boxes.flatMap(box => Array.from(box.attributes.position.array)), 3));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+    root.add(mesh);
+    walls.prepare(root, 1);
+    const draw = (camera, group = null) => {
+      calls.length = 0;
+      renderer.renderBufferDirect(camera, root, geometry, mesh.material, mesh, group);
+      return [...calls];
+    };
+    const move = z => { eye.position.set(0, 1.5, z); walls.begin(eye, feet); };
+    move(2);
+    assert.deepEqual(draw(eye), [null]);
+    walls.predict(eye.position, new THREE.Vector3(0, 1.5, 5));
+    assert.deepEqual(draw(eye), [null], 'a predicted wall disappeared before the camera reached it');
+    move(5);
+    const rails = [{start: 0, count: 36}, {start: 72, count: 36}];
+    assert.deepEqual(draw(eye), rails, 'rail triangles lost or panel left visible');
+    assert.deepEqual(draw(eye, {start: 0, count: 72}), rails.slice(0, 1));
+    assert.deepEqual(draw(other), [null], 'the other camera lost geometry');
+    walls.end();
+    assert.deepEqual(draw(eye), [null], 'occlusion persisted after drawing');
+    move(5.5);
+    assert.deepEqual(draw(eye), rails, 'the panel returned between the rider and the camera');
+    move(2);
+    assert.deepEqual(draw(eye), [null], 'the panel stayed hidden on returning to the rider’s side');
+    walls.reset();
+    move(5);
+    assert.deepEqual(draw(eye), [null], 'a placement was mistaken for a camera sweep');
+    assert.equal(geometry.attributes.position.count, 108);
+    assert.equal(mesh.visible, true);
+    for (const box of boxes) box.dispose();
+    geometry.dispose(); mesh.material.dispose();
+  }
+
+
+  // Roll backwards through a thin wall and forward again. Compare both
+  // solutions on the same arm. The prediction alone never hides the wall.
+  {
+    const {CameraWalls} = await server.ssrLoadModule('/src/cameraWalls.ts');
+    const {CameraClearance} = await server.ssrLoadModule('/src/cameraClearance.ts');
+    const root = new THREE.Group(), wall = new THREE.Mesh(new THREE.BoxGeometry(9, 5, .15),
+      new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
+    wall.position.set(0, 2.5, 6);
+    root.add(wall); root.updateMatrixWorld(true);
+    const world = {pickRoot: root, parkRevision: 1, raycastGround: ray => ray.intersectObject(wall, false)};
+    for (const fps of [15, 30, 60]) for (const pass of [false, true]) {
+      let drawn = false;
+      const renderer = {renderBufferDirect() { drawn = true; }};
+      const walls = pass ? new CameraWalls(renderer) : undefined;
+      const solver = new CameraClearance(walls), eye = shot();
+      let crossed = false, previous = 0;
+      for (let frame = 0; frame <= fps * 3; frame++) {
+        const feet = new THREE.Vector3(0, 0, 2 - 4 * Math.abs(Math.min(2, frame / fps) - 1));
+        const pivot = feet.clone().setY(1.6);
+        eye.position.set(0, 3.8, feet.z + 6);
+        eye.lookAt(pivot);
+        solver.apply(eye, pivot, world, 1 / fps, frame === 0);
+        const arm = eye.position.clone().sub(pivot);
+        assert.ok(Math.abs(arm.length() - Math.hypot(6, 2.2)) < .001, 'camera lost distance');
+        const pitch = Math.asin(arm.y / arm.length());
+        if (frame) assert.ok(Math.abs(pitch - previous) * fps < 2.36, 'camera snapped up or down');
+        previous = pitch;
+        assert.ok(eye.getWorldDirection(new THREE.Vector3()).angleTo(arm.clone().negate()) < 1e-6);
+        if (walls) {
+          walls.begin(eye, feet);
+          drawn = false;
+          renderer.renderBufferDirect(eye, root, wall.geometry, wall.material, wall, null);
+          walls.end();
+          if (!drawn) crossed = true;
+          assert.ok(drawn || eye.position.z >= 5.75, 'hid an uncrossed wall');
+          assert.ok(Math.abs(eye.position.y - 3.8) < .001, 'passing through a single wall caused a false rise');
+        }
+        if (!walls || drawn) {
+          const ray = new THREE.Raycaster(pivot, arm.clone().normalize(), 0, arm.length());
+          assert.equal(world.raycastGround(ray).length, 0, 'wall covered the rider');
+        }
+      }
+      assert.equal(crossed, pass);
+      walls?.release();
+    }
+    wall.material.dispose(); wall.geometry.dispose();
+  }
+
 
   // Resolve alternating contact pushes on physics ticks, even when
   // several of them happen between frames. Then resume ordinary travel.
   for (const hz of [30, 60, 120]) {
-    const cam = new ParkChaseCamera(true), eye = shot(), p = rider(true);
+    const cam = new ParkChaseCamera(), eye = shot(), p = rider(true);
     const shift = p.cameraContactShift = new THREE.Vector3();
     run(.4, cam, eye, p);
     const start = eye.position.clone(), before = eye.position.clone();
@@ -248,7 +280,6 @@ try {
     assert.ok(degrees(flat(eye), EAST) < 8, 'camera did not resume tracking');
   }
 
-  // A standalone view without a foreground shader still has physical clearance.
   // A low barrier behind a stopped rider used to make the arm rise, see a
   // clear path, drop back behind the barrier and pull in again indefinitely.
   {

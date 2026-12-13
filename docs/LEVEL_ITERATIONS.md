@@ -17758,3 +17758,11 @@ Playable in Chromium at MAX/native about nine minutes after the request. Shopify
 The archive places Atlantis 2 km west of Beach. The new pack brings the start, 95 collision meshes and 15 grind lines back to the model's coordinates. The surface check matched the picture to the ground within 2 cm at six points from the deck to the outer sand. The rider rolled in, caught the middle rail, launched and returned on both concrete and rock, and respawned on the deck after falling off the map.
 
 In the packaged game at 1280 × 720, the MENU switch from Atlantis to Beach and back restored each park's own ground, ropes and water settings with one sky dome. The browser console stayed clear. Both parks passed their ride checks.
+
+## 2026-12-14 — Compare two chase cameras at the Beach rail
+
+Both views were playable in Chromium at MAX/native about 14 minutes after the request. The shared chase, free look and vert camera now check the final shot once. The default keeps the scenery intact, looks ahead along the camera's arc, rises over broad obstructions and angles down with the rider in frame. It shortens the arm when a wall and ceiling leave no higher route. Narrow bars and short contact corrections can pass through the picture without pulling the camera in.
+
+Append `&camera=walls` to a playtest URL for the second view. A sweep of the actual camera position can hide an entire freestanding wall panel in the gameplay draw, even when the panel shares a mesh with a rail. Looking across a wall or predicting contact cannot hide it. Connected ground, thick solids and moving geometry use physical clearance. The old screen-space cutout shader is gone. Both views leave collision, player input and replay rules alone.
+
+In the 21-52-55 Beach recording, both views kept the full requested arm at 15, 20, 30 and 60 fps. At 60 fps the first rose by up to 27.4° and the second by 14.5°. Only the blue panel disappeared in the second view, for frames 530–539 (counting from zero). The rail stayed whole. The 1280 × 720 captures matched the original rider positions in both views. The packaged game also passed the rail and tall wall checks and switched between Beach and Atlantis without browser errors.
