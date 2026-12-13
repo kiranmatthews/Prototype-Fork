@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type {Level} from './level';
-import type {CameraWalls} from './cameraWalls';
 
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -40,7 +39,7 @@ export class CameraClearance {
   private room = Infinity;
   private anticipating = 0;
 
-  constructor(private readonly walls?: CameraWalls) { this.ray.firstHitOnly = !walls; }
+  constructor() { this.ray.firstHitOnly = true; }
 
   private probe(level: Level, height: number, side = 0): number {
     const ray = this.ray, {origin, direction} = ray.ray;
@@ -53,10 +52,7 @@ export class CameraClearance {
     const near = level.parkSurfaces?.nearby((origin.x + this.eye.x) * .5, (origin.z + this.eye.z) * .5, .5 * length + .5);
     this.hits.length = 0;
     const hits = near ? ray.intersectObjects(near, false, this.hits) : level.raycastGround(ray);
-    let distance = Infinity;
-    for (const hit of hits) {
-      if (!this.walls?.allows(hit)) { distance = hit.distance; break; }
-    }
+    let distance = hits[0]?.distance ?? Infinity;
     const scenery = level.carlisleScenery;
     if (scenery?.meshes.length) {
       const fraction = scenery.cameraFraction(origin, this.eye, .025);
@@ -110,11 +106,6 @@ export class CameraClearance {
   }
 
   apply(camera: THREE.PerspectiveCamera, pivot: THREE.Vector3, level: Level, dt: number, snap: boolean): void {
-    if (this.walls) {
-      if (snap) this.walls.reset();
-      this.walls.prepare(level.pickRoot, level.parkRevision);
-      this.walls.plan(camera.position);
-    }
     const offset = this.eye.subVectors(camera.position, pivot);
     const radius = offset.length();
     if (radius < .5) return;
@@ -134,7 +125,6 @@ export class CameraClearance {
           const ahead = yaw + rate * time;
           this.right.set(Math.cos(ahead), 0, -Math.sin(ahead));
           this.eye.set(Math.sin(ahead), Math.tan(pitch), Math.cos(ahead)).setLength(radius).add(this.from);
-          this.walls?.predict(camera.position, this.eye);
           // A prediction must actually reach the surface. Counting the
           // lens margin here causes a false rise just before a crossing.
           const mid = this.probe(level, 0);

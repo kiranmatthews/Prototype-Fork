@@ -153,69 +153,18 @@ try {
     bar.geometry.dispose(); bar.material.dispose();
   }
 
-  // A renderer can batch a wall between two rails. A sweep across the
-  // panel in one frame must omit exactly that entire panel in this view.
+  // As the unadjusted eye moves through a wall and back, rise over
+  // the wall at full radius, then settle back to the requested height.
   {
-    const {CameraWalls} = await server.ssrLoadModule('/src/cameraWalls.ts');
-    const calls = [];
-    const renderer = {renderBufferDirect: (...args) => calls.push(args[5])};
-    const walls = new CameraWalls(renderer), eye = shot(), other = shot();
-    const root = new THREE.Group(), feet = new THREE.Vector3();
-    const boxes = [[6, .12, .18, 1], [6, 4, .12, 3], [6, .12, .18, 4.5]].map(([w,h,d,z]) =>
-      new THREE.BoxGeometry(w,h,d).translate(0, 1.5, z).toNonIndexed());
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(
-      boxes.flatMap(box => Array.from(box.attributes.position.array)), 3));
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
-    root.add(mesh);
-    walls.prepare(root, 1);
-    const draw = (camera, group = null) => {
-      calls.length = 0;
-      renderer.renderBufferDirect(camera, root, geometry, mesh.material, mesh, group);
-      return [...calls];
-    };
-    const move = z => { eye.position.set(0, 1.5, z); walls.begin(eye, feet); };
-    move(2);
-    assert.deepEqual(draw(eye), [null]);
-    walls.predict(eye.position, new THREE.Vector3(0, 1.5, 5));
-    assert.deepEqual(draw(eye), [null], 'a predicted wall disappeared before the camera reached it');
-    move(5);
-    const rails = [{start: 0, count: 36}, {start: 72, count: 36}];
-    assert.deepEqual(draw(eye), rails, 'rail triangles lost or panel left visible');
-    assert.deepEqual(draw(eye, {start: 0, count: 72}), rails.slice(0, 1));
-    assert.deepEqual(draw(other), [null], 'the other camera lost geometry');
-    walls.end();
-    assert.deepEqual(draw(eye), [null], 'occlusion persisted after drawing');
-    move(5.5);
-    assert.deepEqual(draw(eye), rails, 'the panel returned between the rider and the camera');
-    move(2);
-    assert.deepEqual(draw(eye), [null], 'the panel stayed hidden on returning to the rider’s side');
-    walls.reset();
-    move(5);
-    assert.deepEqual(draw(eye), [null], 'a placement was mistaken for a camera sweep');
-    assert.equal(geometry.attributes.position.count, 108);
-    assert.equal(mesh.visible, true);
-    for (const box of boxes) box.dispose();
-    geometry.dispose(); mesh.material.dispose();
-  }
-
-
-  // Roll backwards through a thin wall and forward again. Compare both
-  // solutions on the same arm. The prediction alone never hides the wall.
-  {
-    const {CameraWalls} = await server.ssrLoadModule('/src/cameraWalls.ts');
     const {CameraClearance} = await server.ssrLoadModule('/src/cameraClearance.ts');
-    const root = new THREE.Group(), wall = new THREE.Mesh(new THREE.BoxGeometry(9, 5, .15),
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(9, 5, .15),
       new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
     wall.position.set(0, 2.5, 6);
-    root.add(wall); root.updateMatrixWorld(true);
-    const world = {pickRoot: root, parkRevision: 1, raycastGround: ray => ray.intersectObject(wall, false)};
-    for (const fps of [15, 30, 60]) for (const pass of [false, true]) {
-      let drawn = false;
-      const renderer = {renderBufferDirect() { drawn = true; }};
-      const walls = pass ? new CameraWalls(renderer) : undefined;
-      const solver = new CameraClearance(walls), eye = shot();
-      let crossed = false, previous = 0;
+    wall.updateMatrixWorld();
+    const world = {raycastGround: ray => ray.intersectObject(wall, false)};
+    for (const fps of [15, 30, 60]) {
+      const solver = new CameraClearance(), eye = shot();
+      let previous = 0, peak = 0;
       for (let frame = 0; frame <= fps * 3; frame++) {
         const feet = new THREE.Vector3(0, 0, 2 - 4 * Math.abs(Math.min(2, frame / fps) - 1));
         const pivot = feet.clone().setY(1.6);
@@ -228,26 +177,15 @@ try {
         if (frame) assert.ok(Math.abs(pitch - previous) * fps < 2.36, 'camera snapped up or down');
         previous = pitch;
         assert.ok(eye.getWorldDirection(new THREE.Vector3()).angleTo(arm.clone().negate()) < 1e-6);
-        if (walls) {
-          walls.begin(eye, feet);
-          drawn = false;
-          renderer.renderBufferDirect(eye, root, wall.geometry, wall.material, wall, null);
-          walls.end();
-          if (!drawn) crossed = true;
-          assert.ok(drawn || eye.position.z >= 5.75, 'hid an uncrossed wall');
-          assert.ok(Math.abs(eye.position.y - 3.8) < .001, 'passing through a single wall caused a false rise');
-        }
-        if (!walls || drawn) {
-          const ray = new THREE.Raycaster(pivot, arm.clone().normalize(), 0, arm.length());
-          assert.equal(world.raycastGround(ray).length, 0, 'wall covered the rider');
-        }
+        peak = Math.max(peak, eye.position.y);
+        const ray = new THREE.Raycaster(pivot, arm.clone().normalize(), 0, arm.length());
+        assert.equal(world.raycastGround(ray).length, 0, 'wall covered the rider');
       }
-      assert.equal(crossed, pass);
-      walls?.release();
+      assert.ok(peak > 5, 'camera did not rise over the wall');
+      assert.ok(Math.abs(eye.position.y - 3.8) < .02, 'camera stayed elevated after clearing the wall');
     }
     wall.material.dispose(); wall.geometry.dispose();
   }
-
 
   // Resolve alternating contact pushes on physics ticks, even when
   // several of them happen between frames. Then resume ordinary travel.

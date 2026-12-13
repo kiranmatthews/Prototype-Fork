@@ -13,7 +13,6 @@ import { createSoundCheckHud } from './soundCheckHud';
 import {BoulderChaseCamera} from './boulderChase';
 import {CrackedDisplay} from './crackedDisplay';
 import {CarlisleSceneryCamera} from './carlisleSceneryCollision';
-import {CameraWalls} from './cameraWalls';
 import {LaunchCamera} from './launchCamera';
 import { requestedTool } from "./toolRoutes";
 import { debugLevelMenu } from './debugLevelMenu';
@@ -210,7 +209,6 @@ const NO_OCEAN_PASSES = window.location.search.includes("nopasses");
 // '?notoon' draws a Shopify park the main game's own way, for comparing the two.
 const NO_SHOPIFY_TOON = window.location.search.includes("notoon");
 const renderer = new THREE.WebGLRenderer({ antialias: !LITE_RENDER });
-const cameraWalls = new URLSearchParams(location.search).get('camera') === 'walls' ? new CameraWalls(renderer) : undefined;
 const globalVertexLighting = new GlobalVertexLighting(renderer);
 // A park of the archived Shopify skate build is drawn that build's way (shopifyToon.ts); every other level is untouched.
 const shopifyToon = new ShopifyToonPipeline(renderer, TOUCH_PRESENTATION);
@@ -1054,10 +1052,8 @@ function renderPrimaryScene(
     !characterLab && !animationStudio && !stormCutscene && !(resultsPresentation && gameFlow.currentScreen === "results");
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION && gameplay);
   try {
-    if (gameplay && parkChaseCamera.ready) cameraWalls?.begin(camera, player.renderPosition);
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
   } finally {
-    cameraWalls?.end();
     cameraPortraitFraming.restore(camera);
   }
 }
@@ -2097,7 +2093,6 @@ function switchLevel(
   desertHeat.release();
   flameHeat.release();
   shopifyToon.release();
-  cameraWalls?.release();
   parkChaseCamera.reset();
   level.dispose(candidate);
   puffs.clear(); // no cloud from the level you just left hanging over the new one
@@ -4135,7 +4130,7 @@ let cameraRenderSnapVersion = -1;
 const camF = new THREE.Vector3(0, 0, -1);
 // The camera BoneMan plays under in the Shopify skate park: parks, competitions, every level under the
 // tuner's chase camera, and the skate surfaces of the course levels.
-const parkChaseCamera = new ParkChaseCamera(cameraWalls);
+const parkChaseCamera = new ParkChaseCamera();
 
 const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {CameraClearance} from './cameraClearance';
-import type {CameraWalls} from './cameraWalls';
 import {SkateChaseCamera} from './skateChaseCamera';
 import {CameraLookOffset} from './cameraLook';
 import {syncChaseArmToFreeOrbit} from './shopifySkate/camera';
@@ -473,9 +472,7 @@ const wrapRadians = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angl
 const peekAim = new THREE.Vector3();
 
 export class ParkChaseCamera {
-  private readonly clearance: CameraClearance;
-
-  constructor(walls?: CameraWalls) { this.clearance = new CameraClearance(walls); }
+  private readonly clearance = new CameraClearance();
 
   /** The flat way the stick's "up" points: the screen's, or on a standing
    * board and a steep wall his own damped travel frame. */

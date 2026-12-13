@@ -17763,6 +17763,14 @@ In the packaged game at 1280 × 720, the MENU switch from Atlantis to Beach and 
 
 Both views were playable in Chromium at MAX/native about 14 minutes after the request. The shared chase, free look and vert camera now check the final shot once. The default keeps the scenery intact, looks ahead along the camera's arc, rises over broad obstructions and angles down with the rider in frame. It shortens the arm when a wall and ceiling leave no higher route. Narrow bars and short contact corrections can pass through the picture without pulling the camera in.
 
-Append `&camera=walls` to a playtest URL for the second view. A sweep of the actual camera position can hide an entire freestanding wall panel in the gameplay draw, even when the panel shares a mesh with a rail. Looking across a wall or predicting contact cannot hide it. Connected ground, thick solids and moving geometry use physical clearance. The old screen-space cutout shader is gone. Both views leave collision, player input and replay rules alone.
+The second view hid an entire freestanding wall panel when the camera crossed it, even when the panel shared a mesh with a rail. Looking across a wall or predicting contact never hid it. Connected ground, thick solids and moving geometry used physical clearance. The old screen-space cutout shader was removed. Both views left collision, player input and replay rules alone.
 
 In the 21-52-55 Beach recording, both views kept the full requested arm at 15, 20, 30 and 60 fps. At 60 fps the first rose by up to 27.4° and the second by 14.5°. Only the blue panel disappeared in the second view, for frames 530–539 (counting from zero). The rail stayed whole. The 1280 × 720 captures matched the original rider positions in both views. The packaged game also passed the rail and tall wall checks and switched between Beach and Atlantis without browser errors.
+
+## 2026-12-14 — Keep the rising chase camera
+
+Playable in Chromium at MAX/native about four minutes after the decision. Kept A's smooth rise over obstacles and removed B's wall hiding and URL switch. Old comparison links now use A too.
+
+The camera and rider traces matched the selected version exactly across all 908 frames of the 21-52-55 Beach replay. At 15, 30 and 60 fps the camera cleared the test wall at full distance and returned to its normal height.
+
+The packaged game passed the rail and tall wall checks through the old B link. Switching from Beach to Atlantis and back produced no browser errors.
