@@ -17604,3 +17604,19 @@ The landing roll now releases planted contacts at an edge, carries the hips into
 Playable at MAX/native in Chromium about 11 minutes after the request. The middle of the deck settles about 5 cm below the surface at full pace and 20 cm below it at rest. The tail drops further as the rider slows. Skating continues across wet sand until there is 1.4 m of water under the surface. At 1.04 m on the way out, the board lowers onto the sand during the pop-up.
 
 In Jungle Ruins, the one-metre drop on foot reached 1.85 m below the waves. A body slam reached 2.61 m and a nine-metre fall reached 2.64 m. Each spent about two thirds of a second below 2.15 m. The browser checks covered both shore exits, dismounting, collision, checkpoint, pit recovery and the gate. The water controls, bounded pool, waves, replay, production build and release size checks passed.
+
+## 2026-12-13 — Follow stairs, ramp crests and curved ledges
+
+Playable in Chromium at MAX/native about 21 minutes after the request. Reviewed the full 7,931-tick Beach run and checked the contact changes from the approaches in the recording. The first clean landing changes the route, so each later approach was also tested independently.
+
+| Recorded time | What happened | Shared fix |
+| --- | --- | --- |
+| 5.6 s | Steering across a 45 cm drop produced a 60° spin and an immediate bail. | Brief passive roll-offs keep steering. Slow, low, off-axis hops can land sketchy. Ollies and grabs retain their spin controls. |
+| 10 s and 65 s | The rider could pass through tall green blocks. | The park packer now takes the top and sides of opaque hedges from the static model. All 22 are present before play, even without a renderer. |
+| 22–24 s | A flat deck hid the curved wall below the hands. Dropping in turned the view 33° in one frame. | Probe below the lip for the existing curved hang. Blend the eye around the rider and limit automatic camera turns. |
+| 31–39 s | The bench and planter squeezed the rider down into the ground. | Round the horizontal collision footprint and resolve side contacts laterally. |
+| 43–60 s and 104–111 s | A chest ray caught the next short riser. Tall treads caused repeated clambers going up and falls going down. | Read the adjoining treads, check headroom, follow their flat normals and ease the drawn height. Standalone boxes still use the clamber. |
+| 73 and 81 s | The kicker's end panel halved speed just before takeoff. | Check whether the supporting slope reaches the top of that panel before treating it as a wall. |
+| 125–129 s | The character's head passed through the underside of the ramp. | Check the ceiling across the head and shoulders and keep travel along the slope. |
+
+In Chromium the player ran up and down the wooden steps and up the narrow steps without a clamber or a fall. The largest vertical changes per frame were 12.2 cm on the wooden steps and 8.4 cm on the narrow steps. The old recording kept its movement and falls. A new recording made with the same input stream matched all 7,931 frames on playback, including four falls on its new route.

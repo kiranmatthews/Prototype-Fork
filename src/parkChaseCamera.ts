@@ -442,12 +442,11 @@ class ChaseArm {
     else if (open < this.reach - ARM.reachSlack) this.reach += (open - ARM.reachSlack * .5 - this.reach) * ease(ARM.reachIn, dt);
     else if (open > this.reach) this.reach = toward(this.reach, open, ARM.reachOut * dt);
     if (open < span) {
-      // An outer probe grazing a post should compress the arm progressively.
-      // Only the inner sightline can force an immediate cut to avoid a wall.
+      // Soften the outer probes grazing a post or rail. Only a blocked
+      // line of sight needs an immediate cut to stay in front of a wall.
       const limit = open + ARM.reachPast;
-      if (this.reach > limit) {
-        const inside = world.spherecast(from, sight, this.reach, ARM.castRadius * .28);
-        this.reach = Math.min(this.reach, Math.max(limit, inside ?? span));
+      if (this.reach > limit && world.raycast(from, sight, this.reach, this.hit)) {
+        this.reach = Math.min(this.reach, Math.max(limit, this.hit.distance - .06));
       }
     }
     this.position.copy(from).addScaledVector(sight, Math.min(this.reach, span));
