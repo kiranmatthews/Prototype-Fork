@@ -151,13 +151,15 @@ into a timber frame, exactly as big as its pad.
 
 - It is **walked on like a floor**, and the net gives under a walker (0.4 m at the middle of a 5 m one).
   It goes down no further than whatever lies under it: a net laid on a solid floor does not sag.
-- **Landing on either net** launches Bone Man at 17.5 m/s, about 4.5 m up. Hold **Jump** through
-  contact for 21.875 m/s and about 7.1 m of lift. Moving fast enough during the rise adds one turn.
+- **Landing on either net** launches Bone Man at 21 m/s, about 6.5 m up. Hold **Jump** through
+  contact for 26.25 m/s and about 10.2 m of lift. Moving fast enough during the rise adds one turn.
   Steering, the extra jump and the landing roll work as they do on Carlisle Coast.
 - The whole of the pad throws, frame and all, as the plain pad did.
 - A board that rolls onto one catches in the ropes and trips. Jumped onto, it is thrown like a walker.
-- The second net stands against a 5 m wall. A plain bounce peaks about half a metre below the top.
-  A held bounce clears it by about 2 m.
+- Both bounces clear the 5 m wall beside the second net. Ease off Right as you pass over the shelf.
+- The side camera keeps its angle and lens. Bone Man sinks into the net, springs up through the
+  frame and falls back past the same scenery. The camera lifts as he approaches the top of the
+  picture, holds through the apex and settles back after landing.
 
 ### Rope swings
 
@@ -198,7 +200,7 @@ swings 3.4 m each way on a round of 4.6 s.
 - **The wheel** (`orbit: [5, 3.2]`, `axis: 'z'`) turns one way only: a deck comes over the top going west,
   down past the west floor, under, and up past the east floor. It is stepped onto as it comes level with
   the west floor and ridden under, 3.2 m down, for 6.3 s.
-- **The springboard** (`bounce: 20`) launches Bone Man about 5.9 m up. It slides 1.3 m each way and
+- **The springboard** (`bounce: 24`) launches Bone Man about 8.5 m up. It slides 1.3 m each way and
   stays within jumping range of the 3 m shelf. Jump onto the board from the floor 0.8 m below it.
 - **The turntable** (`spin: 20`) lies along the line every 9 s and is under both brinks for a second
   either side of that. Across the line it is a 3.6 m island, a tap from either floor.

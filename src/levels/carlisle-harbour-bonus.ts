@@ -1,7 +1,7 @@
 import type { CustomComponent, CustomLevelData } from '../level';
 
 const C: CustomComponent[] = [];
-const DECK = 1.2, SPRING = 28, OLD_SPRING = 25.6;
+const DECK = 1.2, SPRING = 33.6, OLD_SPRING = 25.6;
 export const CARLISLE_HARBOUR_DOCKS = [
   [-14, 3.3], [27, 37.3], [61, 68.3], [92, 98.3], [124, 145],
 ] as const;

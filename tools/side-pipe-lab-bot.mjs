@@ -1,6 +1,6 @@
 // The Side Pipe Lab route bot: the REAL Player and Level, driven the way a
-// side-scrolling player holds the pad. Right is held from the first step to
-// the gate; the bot adds a jump at each gap, step and falling stair, a spin
+// side-scrolling player holds the pad. Run right, easing off above the
+// selected landing. Add a jump at each gap, step and falling stair, a spin
 // at each enemy, box and checkpoint, Jump at each lip he has walked up to
 // (he is on his board there, waiting to be told), Jump in each east hang (the
 // pop-out and the spine transfer), the grind button at the rail — and it
@@ -220,6 +220,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       const watcher = spin && level.enemies.find(e => e.alive && e.kind === 'floater' && e.group.position.x - x < 2.4 && e.group.position.x - x > 1.2 &&
         Math.abs(e.group.position.y - y) < 2.5);
       if (watcher && walking && jump === 0) startJump(3);
+      // Ease off over the intended landing. Holding right through the
+      // longer flight grabs the perch on the low line or overshoots it high.
+      if (p.trampolineAir && p.state === 'air' && x >= (heldBounce ? lab.PERCH.x0 + .9 : lab.LEDGE_A.x0 + .55)) moveX = 0;
       const input = { moveX, moveY: depth, grabHeld: braking };
 
       stuck = walking && !standing && moveX !== 0 && Math.abs(x - lastX) < 0.002 ? stuck + 1 : 0;

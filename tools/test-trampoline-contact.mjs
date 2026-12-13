@@ -61,7 +61,7 @@ await withSkateRuntime(async ({ player: p, level, CONST, THREE, TUNING }) => {
     const liveRagdoll = !!p.articulated?.active, headAtTrip = p.headM.getWorldPosition(new THREE.Vector3());
     if (liveRagdoll) assert.ok(p.bailRecoveryMomentum.x < -.5, `trip not pitched along travel: ${p.bailRecoveryMomentum.toArray()}`);
     else assert.ok(p.ragForwardTrip, 'classic trip was not a forward trip');
-    assert.equal(bails.length, 1); assert.equal(bails[0][2], 'trip'); assert.equal(p.trampolineLaunchId, entryId);
+    assert.equal(bails.length, 1); assert.equal(bails[0][1], 'trip'); assert.equal(p.trampolineLaunchId, entryId);
     for (let f = 0; f < 30; f++) tick();
     assert.equal(p.trampolineLaunchId, entryId, 'ragdoll bounced off the net');
     if (liveRagdoll) {
@@ -86,7 +86,7 @@ await withSkateRuntime(async ({ player: p, level, CONST, THREE, TUNING }) => {
     jumpFromNet(); const bigId = p.trampolineLaunchId;
     for (let f = 0; f < 360 && !p.isBailing; f++) tick({ moveX: Math.abs(10 - p.pos.x) > .15 ? Math.sign(10 - p.pos.x) : 0 });
     assert.ok(p.isBailing && p.groundHit.trampolineRim, 'big bounce onto metal did not ragdoll');
-    assert.equal(bails.at(-1)[2], 'landing'); assert.ok(bails.at(-1)[3] >= TUNING.hugeDropImpact);
+    assert.equal(bails.at(-1)[1], 'landing'); assert.ok(bails.at(-1)[2] >= TUNING.hugeDropImpact);
     assert.equal(p.trampolineLaunchId, bigId, 'metal rim relaunched the big bounce');
 
     // The asymmetric visual opening follows every mover pose and yaw.

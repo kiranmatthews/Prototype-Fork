@@ -156,9 +156,9 @@ expanded course was laid out with.
 | Run | 9 m/s, reached in 0.75 s (12 m/s²); a full stop from a run takes 1.9 m | a place to wait is ≥ 4 m of fixed floor short of the brink |
 | Jump | It leaves the ground when Jump is **let go**. A tap carries 5.25 m; held 14 frames it carries 5.3 m (5.85 m to a landing 1.5 m lower) and takes off 2.1 m after the press | falling stairs: 5 m slabs behind 3 m gaps, 1.5 m apart in height, so each jump lands on a slab's first half |
 | `crumble` | sags 0.13 m under the feet through its 0.85 s warning; a runner is across a 5 m slab in 0.56 s | debut over a trench shallow enough to jump out of (1.5 m), then over the drop |
-| `trampoline`, `bounce` 16.3 | A landing from the air launches 3.89 m, or 7.70 m with Jump held through contact and the rise (`amp` 1.4). | Both clear the 3 m wall. The held bounce reaches the upper perch. |
-| A ledge near that bounce | a plain bounce grabs any lip within 2.4 m above its apex | hang a bonus perch ≥ 2.5 m over the plain apex and under the held one (here 6.8 m over the net) |
-| Holding Jump | The spring launches at 22.82 m/s with Jump held. | Approach the west half of the net to land on the near edge of the perch before the crate stack. |
+| `trampoline`, `bounce` 19.56 | A landing from the air launches 5.64 m, or 11.13 m with Jump held through contact and the rise (`amp` 1.4). | Both clear the 3 m wall. The held bounce reaches the upper perch. |
+| A ledge near that bounce | The perch sits 6.8 m above the net. | A normal bounce can now end in a ledge grab. |
+| Holding Jump | The spring launches at 27.384 m/s with Jump held. | Land on the west half of the net. Ease off Right over the near edge of the perch to land before the crate stack. |
 | `mover` on `y` (a lift) | a walker under a descending deck is collected onto it, unhurt | the first lift can rest flush in a 0.5 m recess over solid ground; over a drop let the deck dip 0.4 m under the bank, so boarding is a step down for over a second |
 | `mover` on `x` (a ferry), 5.9 m each way at 0.8 rad/s | within 0.45 m of a bank for 0.86 s in every 7.85 s | rest gap 0.1 m; a 0.25–0.5 m gap is walked over at a run |
 | `phasepad`, 4 s cycle, lit share 0.6 | lit 2.4 s, strobing through the last 0.9; two pads half a cycle apart overlap for 0.4 s | "when the pad under you starts to strobe, the one ahead has just lit" |

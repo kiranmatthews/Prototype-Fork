@@ -441,7 +441,7 @@ export function streetLine(
           t: 'trampoline',
           p: world(centre),
           s: [13, 0.14, 29],
-          bounce: 19,
+          bounce: 22.8,
           legacyBounce: 16.8,
           amp: 1.04,
         });
@@ -450,7 +450,7 @@ export function streetLine(
           t: 'trampoline',
           p: world([a[0] - 0.5, a[1] - 4.5, a[2] - 0.18]),
           s: [15.5, 0.14, 23],
-          bounce: 19,
+          bounce: 22.8,
           legacyBounce: 16.8,
           amp: 1.04,
         });
@@ -458,7 +458,7 @@ export function streetLine(
           t: 'trampoline',
           p: world([a[0] + 1.8, a[1] + 17.5, a[2]]),
           s: [17, 0.14, 21],
-          bounce: 19,
+          bounce: 22.8,
           legacyBounce: 16.8,
           amp: 1.04,
         });
@@ -495,7 +495,7 @@ export function streetLine(
         t: 'trampoline',
         p: world([mark(0.47)[0], mark(0.47)[1], mark(0.27)[2] - 0.12]),
         s: [width + 1.4, 0.12, (b[1] - a[1]) * 0.4],
-        bounce: 18,
+        bounce: 21.6,
         legacyBounce: 15.5,
         amp: 1.05,
       });

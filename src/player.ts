@@ -6,7 +6,7 @@ import { LedgeHandMotion } from './animation/ledgeHands';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { legacyTrampolineReplay, trampolineSurfacePresentations } from './trampolineSurface';
+import { legacyTrampolineReplay, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -2016,6 +2016,8 @@ export class Player {
   private trampolineAir = false;
   private trampolineLaunchSpeed = 0;
   private trampolineElapsed = 0;
+  private trampolineTakeoffY = 0;
+  private trampolineDip = 0;
   private trampolineLaunchId = 0;
   private trampolineSomersaultStart = -1;
   private trampolineSomersaultEnd = 1;
@@ -4961,6 +4963,14 @@ export class Player {
       net.press(_renderDelta.x,_renderDelta.z);
       this.netRenderOffset.setFromMatrixColumn(support.matrixWorld,1)
         .multiplyScalar(net.weightOffset(_renderDelta.x,_renderDelta.z));
+    }else if(this.trampolineDip>0 && this.trampolineAir && this.bounceJump && this.trampolineElapsed<.17){
+      // Let the shoes or wheels ride the web down through the compression
+      // pose, then catch up during extension. Collision and control stay live.
+      const age=this.trampolineElapsed;
+      const load=Math.sin(Math.min(1,(age+CONST.fixedStep)/.05)*Math.PI/2);
+      const release=THREE.MathUtils.smoothstep(age,.033,.14);
+      const rise=Math.max(0,this.pos.y-this.trampolineTakeoffY);
+      this.netRenderOffset.set(0,-(rise+load*this.trampolineDip)*(1-release),0);
     }else{
       // Release the visual seating through takeoff, without popping the model
       // up or adding any velocity/height to the actual jump.
@@ -5392,7 +5402,7 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.jumpBufferT = 0;
-    const bounce = legacyTrampolineReplay() ? hit.mesh?.userData.trampolineLegacyBounce ?? hit.trampolineBounce : hit.trampolineBounce;
+    const bounce = trampolineLaunchSpeed(hit.trampolineBounce, hit.mesh);
     this.vVel = bounce * heldMultiplier;
     this.state = 'air';
     this.grounded = false;
@@ -5406,6 +5416,8 @@ export class Player {
     this.trampolineAir = true;
     this.trampolineLaunchSpeed = this.vVel;
     this.trampolineElapsed = 0;
+    this.trampolineTakeoffY = this.pos.y;
+    this.trampolineDip = 0;
     this.trampolineLaunchId++;
     this.trampolineSomersaultStart = -1;
     this.trampolineSomersaultEnd = 1;
@@ -5413,6 +5425,7 @@ export class Player {
     // Save the contact in deck space now so moving/spinning nets keep the dent attached.
     if (hit.mesh) {
       const contact = hit.mesh.worldToLocal(this.pos.clone());
+      this.trampolineDip = trampolineSurfacePresentations.get(hit.mesh)?.launchDip?.(contact.x,contact.z,this.vVel) ?? 0;
       hit.mesh.userData.trampolineVisualImpact = {
         id: (hit.mesh.userData.trampolineVisualImpact?.id ?? 0) + 1,
         x: contact.x, z: contact.z, speed: this.vVel,

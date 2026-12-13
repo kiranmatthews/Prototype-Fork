@@ -382,8 +382,8 @@ for (const pad of CRUMBLE_STAIRS) {
 // spring — the one row in the basin hangs a shell bounce up.
 export const BASIN = { x0: STAIRS_X0 + 27, x1: STAIRS_X0 + 87, top: r(DOWN.top - 6) };
 pit(STAIRS_X0, BASIN.x0, BASIN.top, 'Plunge: the drop under the falling stairs');
-// Keep the regular arc below the perch grab and the held arc on its near edge, before the boxes.
-export const TRAMPOLINE = { x0: BASIN.x1 - 6, x1: BASIN.x1, top: BASIN.top, bounce: 16.3, held: 1.4 };
+// The regular arc can catch the perch by hand. A held jump clears it on the way up.
+export const TRAMPOLINE = { x0: BASIN.x1 - 6, x1: BASIN.x1, top: BASIN.top, bounce: 19.56, held: 1.4 };
 floor(BASIN.x0, TRAMPOLINE.x0, BASIN.top, 'Basin floor');
 checkpoint(BASIN.x0 + 3, BASIN.top, 'Checkpoint 4: the bottom of the plunge');
 pyramid(BASIN.x0 + 6.5, BASIN.top, 'wood', 'Basin: stack after the checkpoint');
@@ -407,7 +407,7 @@ for (const h of [1.6, 2.8, 4]) fruit(TRAMPOLINE.x0 + 2, TRAMPOLINE.top + h);
 export const LEDGE_A = { x0: BASIN.x1, x1: BASIN.x1 + 18, top: r(BASIN.top + 3) };
 floor(LEDGE_A.x0, LEDGE_A.x1, LEDGE_A.top, 'Climb: first ledge');
 export const PERCH = { x0: LEDGE_A.x0 + 1.5, x1: LEDGE_A.x0 + 7.5, top: r(LEDGE_A.top + 3.8) };
-slab(PERCH.x0, PERCH.x1, PERCH.top, 'Climb: the perch only the held bounce reaches');
+slab(PERCH.x0, PERCH.x1, PERCH.top, 'Climb: hold Jump for a clean landing on the perch');
 pyramid(PERCH.x0 + 3, PERCH.top, 'wood', 'Climb: stack on the perch');
 foe('floater', LEDGE_A.x0 + 12, LEDGE_A.top, 2, 2, 'Watcher: first met on roomy ground. Spin it as it swoops');
 // A lift, met with solid ground under it: its deck rests flush in a recess
