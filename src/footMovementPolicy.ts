@@ -17,8 +17,8 @@ export function legacyTightropeReplay(): boolean { return legacyTightrope; }
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following and passive roll-off steering.
 // Version 1 also treated the hedge guide meshes as solid park geometry.
-export const GEOMETRY_POLICY = 4;
-export type GeometryPolicy = 1 | 2 | 3 | typeof GEOMETRY_POLICY;
+export const GEOMETRY_POLICY = 5;
+export type GeometryPolicy = 1 | 2 | 3 | 4 | typeof GEOMETRY_POLICY;
 let geometry: GeometryPolicy | undefined = GEOMETRY_POLICY;
 export function setGeometryReplayPolicy(value: GeometryPolicy | undefined): void { geometry = value; }
 export function legacyGeometryReplay(): boolean { return geometry === undefined; }
@@ -26,3 +26,4 @@ export function solidHedgeReplay(): boolean { return geometry === 1; }
 export function legacyGrabReleaseReplay(): boolean { return (geometry ?? 0) < 2; }
 export function legacyLedgeReplay(): boolean { return (geometry ?? 0) < 3; }
 export function legacyStepReplay(): boolean { return (geometry ?? 0) < 4; }
+export function legacyBoardSeamReplay(): boolean { return (geometry ?? 0) < 5; }

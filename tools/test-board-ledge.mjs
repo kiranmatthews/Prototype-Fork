@@ -26,6 +26,7 @@ const LANES = [
   ['kerb', 0.2], ['shin', 0.3], ['knee', 0.6], ['waist', 1.0], ['chest', 1.2], ['head', 1.6],
   ['over', 2.0], ['high', 2.4], ['tall', 3.0], ['wall', 5.5],
   ['thin', 1.0], ['topped', 1.0], ['barred', 1.0], ['open', 0],
+  ['bank', 1.5], ['bankStep', 1.8],
 ];
 const laneX = name => -168 + LANES.findIndex(lane => lane[0] === name) * 24;
 const laneTop = name => LANES.find(lane => lane[0] === name)[1];
@@ -33,6 +34,8 @@ const data = { v: 1, name: 'Board ledges', spawn: [0, .1, 12], killY: -30, compo
   { t: 'platform', p: [0, FLOOR - .5, 0], s: [420, 1, 240] },
   // (each ledge: 10 m wide, its face at FACE_Z looking back up the lane, its top 60 m deep)
   ...LANES.filter(([name, h]) => h > 0 && name !== 'thin').map(([name, h]) => ({ t: 'platform', p: [laneX(name), FLOOR + h / 2, FACE_Z - 30], s: [10, h, 60] })),
+  // The same 6 m approach as Side Platform Lab, flush or with a real 30 cm step.
+  ...['bank', 'bankStep'].map(name => ({ t: 'ramp', p: [laneX(name), FLOOR, FACE_Z + 3], w: 10, len: 6, rise: 1.5 })),
   // A wall with a top too thin to ride away along.
   { t: 'platform', p: [laneX('thin'), FLOOR + .5, FACE_Z - .25], s: [10, 1, .5] },
   // Something standing on the top, just inside its lip.
@@ -254,13 +257,24 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
   wentUp('a grab released at the last moment', releaseAt(14), 'clamber', 1.6, 'player.board-clamber', .9, 10);
   notGoneUp('a grab being let go at a 1.6 m ledge', releaseAt(15));
   const { GEOMETRY_POLICY, setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-  setGeometryReplayPolicy(1);
+  const bank = name => {
+    place(laneX(name), FACE_Z + 7, 0, -1, true, 16);
+    return run(50, {}, 30);
+  };
   try {
+    setGeometryReplayPolicy(1);
     notGoneUp('a replay predating the first release tick', releaseAt(14));
+    setGeometryReplayPolicy(4);
+    assert.equal(bank('bank').moves, 1, 'earlier takes retain their clamber at the ramp join');
   } finally {
     setGeometryReplayPolicy(GEOMETRY_POLICY);
   }
-  checks += 5;
+  const joined = bank('bank');
+  notGoneUp('a ramp meeting the deck at the same height', joined);
+  assert.ok(joined.bail < 0 && p.grounded && p.freeSkate && p.pos.z < FACE_Z - 1 && p.speed > 6,
+    `lost the ride at a ramp join (${say(joined)})`);
+  wentUp('a 30 cm step above the ramp', bank('bankStep'), 'clamber', laneTop('bankStep'), 'player.board-clamber', .75, 10);
+  checks += 8;
   console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);
 }, { levelEntry });
 // The two moves as the game's own animation draws them (the clamber from the ground, the clamber

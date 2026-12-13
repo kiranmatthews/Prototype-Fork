@@ -22,7 +22,7 @@ import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1162,6 +1162,13 @@ interface LedgeTop {
   receiverDrop?: number;
   /** The top belongs to a vert: its deck, behind its coping. */
   vert?: boolean;
+}
+
+/** Compare the two walkable surfaces at the same point on their shared edge. */
+function ledgeHeightAt(top: LedgeTop, x: number, z: number): number {
+  if (!top.slope) return top.y;
+  const { normal, constant } = top.slope;
+  return -(normal.x * x + normal.z * z + constant) / normal.y;
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -24824,6 +24831,14 @@ export class Player {
 
     // His line crosses the lip here. The top goes on from it, level, with room on it for him and for the deck.
     const lipX = sx + fx * (out / into), lipZ = sz + fz * (out / into);
+    // At speed the wheels may still be metres down a ramp. Check for an
+    // exposed step at the lip before taking the board off a continuous track.
+    if (!legacyBoardSeamReplay()) {
+      const y = ledgeHeightAt(top, lipX, lipZ);
+      const outside = this.probeWalkableLedgeTop(level, lipX + nx * .05, lipZ + nz * .05,
+        y + .5, y - .5, y - .5, y + .5, true);
+      if (outside && y - ledgeHeightAt(outside, lipX, lipZ) < B.least - 1e-5) return false;
+    }
     const tx = -nz, tz = nx; // (along the lip, to his left)
     const stands = (depth: number, aside = 0): boolean => {
       const hit = this.probeWalkableLedgeTop(level, lipX + fx * (depth / into) + tx * aside, lipZ + fz * (depth / into) + tz * aside,

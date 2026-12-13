@@ -17702,3 +17702,11 @@ The native 1280 × 720 Chromium review showed the contact and tuck in Side Pipe 
 Playable in Side Pipe Lab at MAX/native about four minutes after the request. A belly-first landing now earns that trampoline’s held-Jump boost and high spring sound. Holding X during the slam gives the same single boost. The next ordinary landing uses the base speed. Recordings made before this change keep their original launch heights and flight timing.
 
 The 1280 × 720 Chromium run in Side Pipe Lab matched all 110 flight samples for a slam, held X and both together. All three peaked at 11.13 m, compared with 5.63 m for the normal bounce. The console was clean. Trampoline tests, including playback of the previous rules, the production build and the release-size check passed.
+
+## 2026-12-13 — Ride through joins at the top of a ramp
+
+Playable in Chromium at MAX/native about nine minutes after the report. The Side Platform Lab recording ending in 10-57-08 started board clambers at 4:55 and 5:01, coming up opposite sides of the same raised block. The skater was still 3.05 m and 2.52 m from the respective joins. The board now checks how far the two surfaces actually step up where they meet, projecting the slope to the edge. A continuous surface keeps the board underfoot. A genuine step or open ledge can still be climbed.
+
+Re-running all 18,681 inputs with the new contact rule matched the original until frame 17,735. Both false clambers disappeared. The skater crossed the two uphill joins at 20.39 and 22.45 m/s. In the Lab, all eight ramp joins stayed free of clambers at three approach speeds. A separate 30 cm step at the end of a ramp still triggered a climb. Earlier recordings keep their original contact decisions.
+
+Chromium at 1280 × 720 reproduced both catches under the original rules. The same final run with the fix stayed on the board at both joins with no bails or console errors. The board ledge and Shopify Beach checks, production build and release size check passed.
