@@ -649,7 +649,7 @@ export interface ParkCameraControls {
 }
 
 const wrapRadians = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
-const peekAim = new THREE.Vector3(), IDENTITY = new THREE.Quaternion();
+const peekAim = new THREE.Vector3();
 
 export class ParkChaseCamera {
   /** The flat way the stick's "up" points: the screen's, or on a standing
@@ -699,7 +699,8 @@ export class ParkChaseCamera {
   private readonly shownTurn = new THREE.Quaternion();
   private readonly shownArm = new THREE.Vector3();
   private readonly desiredArm = new THREE.Vector3();
-  private readonly arc = new THREE.Quaternion();
+  private readonly inverseTurn = new THREE.Quaternion();
+  private readonly wallArm = new THREE.Vector3();
   private readonly pivot = new THREE.Vector3();
   private strafing = false;
   // Over a course level's skate surface: the course camera's shot it stands in for.
@@ -911,26 +912,31 @@ export class ParkChaseCamera {
         grounded: player.skateCameraSupported, bailing: player.skateCameraBailing}, swingStep, !this.trackingBoard,
         this.swing > 0 ? level.parkSurfaces?.nearby(subject.x, subject.z, 30) ?? level.groundMeshes : [], undefined, wall);
     }
-    if (this.swing > 0) {
-      this.look.apply(this.lens, this.rig.aim);
-      camera.position.lerp(this.lens.position, this.swing);
-      camera.quaternion.slerp(this.lens.quaternion, this.swing);
-    }
-    // Opposing chase and wall shots can change places in a single tick
-    // on a drop-in. Move around the rider, keeping the lens and the eye
-    // together. A chord across that arc would pass through his head.
+    // Interpolate the eye offset in each shot's camera space. A world
+    // space chord between opposite views passes through the rider, and
+    // rotating the lens separately can lose him off the bottom of the shot.
     this.pivot.copy(subject).y += TUNING.parkCamAim;
     this.desiredArm.subVectors(camera.position, this.pivot);
+    if (this.swing > 0) {
+      this.look.apply(this.lens, this.rig.aim);
+      this.wallArm.subVectors(this.lens.position, this.pivot)
+        .applyQuaternion(this.inverseTurn.copy(this.lens.quaternion).invert());
+      this.desiredArm.applyQuaternion(this.inverseTurn.copy(camera.quaternion).invert()).lerp(this.wallArm, this.swing);
+      camera.quaternion.slerp(this.lens.quaternion, this.swing);
+      this.desiredArm.applyQuaternion(camera.quaternion);
+      camera.position.copy(this.desiredArm).add(this.pivot);
+    }
+    // A steep wall can receive the full weight in one tick. Bound the
+    // orbit per second, leaving placement cuts and manual look immediate.
     if (!snap && !this.free.active && dt > 0) {
       const angle = this.shownTurn.angleTo(camera.quaternion);
       const orbit = this.shownArm.angleTo(this.desiredArm);
       const share = Math.min(1, 270 * DEG * dt / Math.max(1e-6, angle, orbit));
       if (share < 1) {
-        const length = mix(this.shownArm.length(), this.desiredArm.length(), share);
-        this.arc.setFromUnitVectors(this.shownArm.normalize(), this.desiredArm.normalize());
-        this.arc.slerp(IDENTITY, 1 - share);
-        camera.position.copy(this.shownArm).applyQuaternion(this.arc).multiplyScalar(length).add(this.pivot);
+        this.shownArm.applyQuaternion(this.inverseTurn.copy(this.shownTurn).invert());
+        this.desiredArm.applyQuaternion(this.inverseTurn.copy(camera.quaternion).invert());
         camera.quaternion.slerp(this.shownTurn, 1 - share);
+        camera.position.lerpVectors(this.shownArm, this.desiredArm, share).applyQuaternion(camera.quaternion).add(this.pivot);
       }
     }
     this.shownArm.subVectors(camera.position, this.pivot);

@@ -295,11 +295,13 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     walk(102.46538, 17.59984, -63.87446, .3423);
     p.walkVelocity.set(2.89449, 0, -5.15467);
     p.walkRamp = 1;
-    const corner = p.pos.clone();
+    // With round shoulders the centre is .504 m from both planes.
+    // The old axis-aligned box stopped .68 m away at this heading.
+    const corner = new THREE.Vector3(102.402, 17.59984, -64.129);
     for (let i = 0; i < 60; i++) {
       stride(makeInput({ moveY: -1 }));
       if (i > 5) {
-        assert.ok(p.pos.distanceTo(corner) < .03, 'the walker passed through the corner');
+        assert.ok(p.pos.distanceTo(corner) < .03, `the walker left the corner at ${p.pos.toArray()}`);
         assert.equal(p.animationClipHint, 'player.idle', 'ran in place between the bench and glass');
         assert.ok(p.walkVelocity.length() < .08, 'kept moving into the other wall');
       }

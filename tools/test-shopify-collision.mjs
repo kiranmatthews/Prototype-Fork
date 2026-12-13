@@ -212,6 +212,21 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
         inside === 0 && p.pos.z < -9 && Math.abs(p.pos.y - .2) < .1, `ticks inside the upper deck ${inside}, ends ${at()}`);
     }
 
+    // Steering while the wheels briefly lose support on a lip must not
+    // initiate a scored spin or turn a short drop into a failed trick.
+    {
+      park([{name: 'floor', shape: FLOOR}, {name: 'landing', shape: box(-8, 8, 0, .45, -8, 6)}]);
+      place(0, .55, 2); roll(20);
+      let air = 0, spin = 0, bail = false;
+      run(65, () => ({moveX: p.pos.z < -7.7 && p.pos.z > -12 ? 1 : 0}), () => {
+        if (!p.grounded) air++;
+        spin = Math.max(spin, Math.abs(p.grabSpinAngle));
+        bail ||= p.isBailing;
+      });
+      check('steer over a shallow drop', air > 0 && !bail && spin === 0 && p.pos.z < -12 && p.grounded,
+        `${at()}, ${air} airborne ticks, ${spin} radians`);
+    }
+
     // 6. A deck whose sides lean out: rolling off its edge is a drop, not a ride down the wall.
     {
       const deck = solid([[-4.3, 0, 6], [4.3, 0, 6], [4.3, 0, -8.3], [-4.3, 0, -8.3]], [[-4, 3, 6], [4, 3, 6], [4, 3, -8], [-4, 3, -8]]);

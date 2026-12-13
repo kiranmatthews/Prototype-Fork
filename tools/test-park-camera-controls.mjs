@@ -46,6 +46,28 @@ try {
   const result = {};
   process.on('exit', code => { if (code) console.log(JSON.stringify(result, null, 1)); });
 
+  // Dropping from a ledge onto a steep transition can put the wall
+  // camera almost opposite the walk camera in a single physics step.
+  for (const hz of [30, 60, 120]) {
+    const cam = new ParkChaseCamera(), eye = shot(), p = rider();
+    run(.4, cam, eye, p, {});
+    const before = eye.quaternion.clone(), focus = p.pos.clone().setY(TUNING.parkCamAim);
+    p.boardRolling = p.freeSkate = true;
+    p.parkVertCameraWeight = 1;
+    p.skateCameraHeading.set(.1, 0, 1).normalize();
+    p.skateCameraUp.set(.1, .2, 1).normalize();
+    for (let i = 0; i < hz; i++) {
+      cam.beforeStep(p); cam.afterStep(p);
+      cam.update(eye, 1 / hz, p.pos, p, level, controls(), 1);
+      const degreesPerSecond = before.angleTo(eye.quaternion) * 180 / Math.PI * hz;
+      assert.ok(degreesPerSecond <= 270.01, `wall transition turned at ${degreesPerSecond}°/s`);
+      const screen = focus.clone().project(eye);
+      assert.ok(Math.abs(screen.x) < .8 && Math.abs(screen.y) < .8 && screen.z < 1,
+        `lost rider at ${hz} Hz on frame ${i}: ${screen.toArray()}`);
+      before.copy(eye.quaternion);
+    }
+  }
+
   // Defaults: every row starts at the value the camera used before it was a row.
   {
     const cam = new ParkChaseCamera(), camera = shot(), p = rider();
