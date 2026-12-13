@@ -17598,3 +17598,9 @@ The production build, release size, map, results, menu, Modern Life, bonus and i
 Playable in Chromium at MAX/native about ten minutes after the request. The default directional flip carries into the float, eases 11° past upright and rocks back once. On Side Platform Lab the regular turn took 44 frames, up from 36, and the held turn took 55, up from 46. Flight, steering and pedal timing are unchanged.
 
 The landing roll now releases planted contacts at an edge, carries the hips into the fall and finishes on its original clock. All eight lab runs completed 54 frames, including departures after five and 25 frames. Position and velocity matched the previous runs at every step. Regression checks cover the lower landing, a fresh jump just past the lip and the settled turn on foot and board.
+
+## 2026-12-13 — Settle the paddleboard and deepen hard water entries
+
+Playable at MAX/native in Chromium about 11 minutes after the request. The middle of the deck settles about 5 cm below the surface at full pace and 20 cm below it at rest. The tail drops further as the rider slows. Skating continues across wet sand until there is 1.4 m of water under the surface. At 1.04 m on the way out, the board lowers onto the sand during the pop-up.
+
+In Jungle Ruins, the one-metre drop on foot reached 1.85 m below the waves. A body slam reached 2.61 m and a nine-metre fall reached 2.64 m. Each spent about two thirds of a second below 2.15 m. The browser checks covered both shore exits, dismounting, collision, checkpoint, pit recovery and the gate. The water controls, bounded pool, waves, replay, production build and release size checks passed.

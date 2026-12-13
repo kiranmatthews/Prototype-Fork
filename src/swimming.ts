@@ -12,10 +12,26 @@ export function setLegacySwimmingReplay(value: boolean): void { legacyReplay = v
 export function legacySwimmingReplay(): boolean { return legacyReplay; }
 
 // Pre-paddle recordings submerge on the same frame whether mounted or on foot.
-let boardPolicy: 0 | 1 | 2 = 2;
-export function setPaddleboardReplayPolicy(value: 0 | 1 | 2): void { boardPolicy = value; }
+export const WATER_POLICY = 3;
+export type WaterPolicy = 1 | 2 | typeof WATER_POLICY;
+let boardPolicy: 0 | WaterPolicy = WATER_POLICY;
+export function setPaddleboardReplayPolicy(value: 0 | WaterPolicy): void { boardPolicy = value; }
 export function legacyPaddleboardReplay(): boolean { return boardPolicy === 0; }
 export function originalPaddleboardReplay(): boolean { return boardPolicy === 1; }
+export function deepWaterPhysics(): boolean { return boardPolicy === WATER_POLICY; }
+
+/** A slam always plunges. Fall speed scales the duration on either trajectory.
+ * An ordinary water jump returning to the surface keeps its quick rebound. */
+export function plungeSeconds(vy: number, slam: boolean, skateAir: boolean): number {
+  if (slam) return 1.05;
+  return 1.05 * THREE.MathUtils.smoothstep(-vy, skateAir ? 20 : 26, skateAir ? 34 : 40);
+}
+
+/** Depress the equilibrium briefly, then ease it back to the moving surface.
+ * The usual buoyancy solver controls both descent and recovery. */
+export function plungeDepth(remaining: number): number {
+  return 1.25 * THREE.MathUtils.smoothstep(remaining, 0, .87);
+}
 
 /** Stick magnitude sets pace; digital input reaches full pace more gradually.
  * Exact exponential response makes held-direction ramp-up independent of FPS. */

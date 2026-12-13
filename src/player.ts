@@ -44,8 +44,11 @@ import { KiteBonusDock } from './kiteBonus';
 import { groundDriveCeiling, groundSpeedLimit, softGroundSpeed } from './softGround';
 import { meshContactNormal } from './meshContactNormal';
 import { SwimEffects } from './swimEffects';
-import { SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay } from './swimming';
-import { PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
+import {
+  SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay,
+  originalPaddleboardReplay, deepWaterPhysics, plungeSeconds, plungeDepth,
+} from './swimming';
+import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
 import { ChiefInputFrame, type ChiefDeviceInput, type ChiefInputDirection } from './boss/inputFrame';
@@ -1383,6 +1386,8 @@ export class Player {
   private swimEffects: SwimEffects | null = null;
   private swimFast = false; // legacy replay only
   private swimJumpAir = false;
+  private readonly swimVolume = { bottom: -Infinity };
+  private swimPlungeT = 0;
   private swimImmersion: number = SWIMMING.idleImmersion;
   private drowningY:number|null=null;
   private drowningTime=0;
@@ -5916,6 +5921,7 @@ export class Player {
     this.swimVelocity.set(0, 0, 0);
     this.swimEffects?.reset();
     this.swimFast = this.swimJumpAir = false;
+    this.swimPlungeT = 0;
     this.paddle.reset();
     this.swimImmersion = SWIMMING.idleImmersion;
     this.drowningY=null;this.drowningTime=0;
@@ -6772,16 +6778,30 @@ export class Player {
     this.rawInput = input;
     if (this.state !== 'air') this.swimJumpAir = false;
     this.paddle.stepExit(dt);
-    const waterSurface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y);
+    const waterSurface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y, this.swimVolume);
     if (waterSurface !== null && (this.state === 'ride' || this.state === 'air') &&
         !(this.swimJumpAir && this.vVel > 0)) {
       // A park can set freeSkate at placement even for an underwater
       // spawn. In flight the actual takeoff owns the deck.
       const mounted = !legacyPaddleboardReplay() && ((this.state === 'ride' ? this.freeSkate : this.airFromSkate) || this.carryingPaddleboard) &&
         !this.isBailing && !this.looseBoard && !this.boardMountBlocked && !this.emergencyEjectLandingPending && !this.sliding;
-      const depth = this.state === 'air' && !originalPaddleboardReplay() ? PLANT_DECK_TOP : PADDLEBOARD.enterDepth;
-      if (this.pos.y < waterSurface - (mounted ? depth : SWIMMING.enterDepth))
-        this.enterSwimming(waterSurface, mounted);
+      if (deepWaterPhysics()) {
+        // Contact and available depth are separate. Keep riding over wet
+        // sand, but catch a falling deck at the surface over a deep pool.
+        const falling = this.state === 'air' && this.vVel < 0;
+        const plunge = falling ? plungeSeconds(this.vVel, this.slamActive, mounted && !this.carryingPaddleboard) : 0;
+        const contact = falling && (mounted || plunge > 0) ? PLANT_DECK_TOP : SWIMMING.enterDepth;
+        if (this.pos.y < waterSurface - contact) {
+          const bed = this.queryGround(level, 0, 0, waterSurface);
+          const floor = Math.max(bed?.y ?? -Infinity, this.swimVolume.bottom);
+          if (waterSurface - floor >= SWIMMING.enterDepth)
+            this.enterSwimming(waterSurface, mounted, plunge);
+        }
+      } else {
+        const depth = this.state === 'air' && !originalPaddleboardReplay() ? PLANT_DECK_TOP : LEGACY_PADDLEBOARD.enterDepth;
+        if (this.pos.y < waterSurface - (mounted ? depth : SWIMMING.enterDepth))
+          this.enterSwimming(waterSurface, mounted, 0);
+      }
     }
     this.swimFast = legacySwimmingReplay() && this.swimming && input.jumpHeld;
     if (this.swimming || this.carryingPaddleboard) {
@@ -7865,23 +7885,27 @@ export class Player {
       this.swimming ? this.swimVelocity.length() : this.walkVelocity.length(), wet, this.swimming);
   }
 
-  private enterSwimming(surface: number, mounted: boolean): void {
+  private enterSwimming(surface: number, mounted: boolean, plunge: number): void {
+    this.swimPlungeT = plunge;
+    const wading = deepWaterPhysics() && this.state === 'ride';
     this.swimVelocity.copy(this.walkVelocity);
     if (this.freeSkate || this.airFromSkate) this.swimVelocity.copy(this.axisF).multiplyScalar(this.speed);
     this.swimVelocity.clampLength(0, SWIMMING.fastSpeed);
     const returning = this.carryingPaddleboard;
     this.paddle.reset();
     if (mounted) {
-      this.paddle.enter(this.axisF, this.vVel, returning);
+      this.paddle.enter(this.axisF, wading ? 0 : this.vVel, returning, wading);
       if (this.boardG) {
         this.paddlePose ??= new PaddleboardPose(this.animationRig, this.boardG);
         if (!returning) this.paddlePose.captureEntry();
       }
-      this.pos.y = Math.max(this.pos.y, surface - (originalPaddleboardReplay() ? .145 : PLANT_DECK_TOP + .075));
+      const maxDepth = deepWaterPhysics() ? SWIMMING.enterDepth :
+        originalPaddleboardReplay() ? .145 : PLANT_DECK_TOP + .075;
+      this.pos.y = Math.max(this.pos.y, surface - maxDepth);
       this.slideGraceT = this.crouchGraceT = this.lastTy = this.liftTyT = 0;
       this.gravityTrackAir = false;
     }
-    this.swimImmersion = mounted ? PADDLEBOARD.originalImmersion : SWIMMING.idleImmersion;
+    this.swimImmersion = mounted ? LEGACY_PADDLEBOARD.immersion : SWIMMING.idleImmersion;
     sfx.play('splash', .42 + Math.min(.36, Math.abs(this.vVel)*.018));
     this.state = 'swim';
     this.grounded = false;
@@ -7929,7 +7953,8 @@ export class Player {
     this.rideNormal.set(0, 1, 0);
     this.groundHit = null;
     const entrySpeed = originalPaddleboardReplay() ? 0 : -Math.min(4.6, .65 + Math.abs(this.vVel) * .36);
-    this.vVel = mounted ? entrySpeed : Math.max(-3, Math.min(2, this.vVel));
+    const initial = mounted ? entrySpeed : Math.max(-3, Math.min(2, this.vVel));
+    this.vVel = wading ? 0 : initial - 5 * plunge;
   }
 
   private discardPaddleboard(): void {
@@ -7998,7 +8023,7 @@ export class Player {
     this.pos.addScaledVector(this.swimVelocity, dt);
     this.speed = this.swimVelocity.dot(this.axisF);
     this.lastPlanar = this.swimVelocity.length();
-    const nextSurface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y) ?? surface;
+    const nextSurface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y, this.swimVolume) ?? surface;
     const ground = this.queryGround(level);
     // Match the ordinary X tap/hold/release gesture. A held button carried in
     // from a fall is not a new jump; the water needs a fresh press.
@@ -8025,7 +8050,9 @@ export class Player {
       }
     }
     if (mounted) this.paddle.step(dt, this.swimVelocity, this.charging);
-    if (ground && nextSurface - ground.y < (mounted ? PADDLEBOARD.exitDepth : SWIMMING.exitDepth) && ground.normal.y > .65) {
+    const exitDepth = mounted && !deepWaterPhysics() ? LEGACY_PADDLEBOARD.exitDepth : SWIMMING.exitDepth;
+    if (ground && nextSurface - ground.y < exitDepth && ground.normal.y > .65) {
+      if (mounted && deepWaterPhysics()) this.paddle.beachLift = Math.max(0, this.pos.y - ground.y);
       this.state = 'ride'; this.grounded = true; this.pos.y = ground.y;
       this.groundHit = ground; this.rideNormal.copy(ground.normal); this.surfaceName = ground.name;
       if (mounted) this.remountPaddleboard();
@@ -8034,19 +8061,22 @@ export class Player {
       this.jumpReleaseRearmRequired = this.swimFast;
       return;
     }
-    const floor = ground ? ground.y + .03 : -Infinity;
+    const plunge = plungeDepth(this.swimPlungeT);
+    this.swimPlungeT = Math.max(0, this.swimPlungeT - dt);
+    const bed = ground ? ground.y + .03 : -Infinity;
+    const floor = deepWaterPhysics() ? Math.max(bed, this.swimVolume.bottom + .03, level.killY + .1) : bed;
     if (mounted && !originalPaddleboardReplay()) {
-      const heave = this.paddle.float(this.pos.y, this.vVel, nextSurface, PLANT_DECK_TOP, dt);
+      const heave = this.paddle.float(this.pos.y, this.vVel, nextSurface, PLANT_DECK_TOP, dt, plunge);
       this.pos.y = Math.max(floor, heave.position);
       this.vVel = heave.position < floor ? Math.max(0, heave.velocity) : heave.velocity;
     } else {
-      const immersion = mounted ? PADDLEBOARD.originalImmersion :
+      const immersion = mounted ? LEGACY_PADDLEBOARD.immersion :
         this.swimVelocity.length() > .35 ? SWIMMING.strokeImmersion : SWIMMING.idleImmersion;
       this.swimImmersion += (immersion - this.swimImmersion) * (1 - Math.exp(-8 * dt));
-      const float = stepSwimBuoyancy(this.pos.y, this.vVel, nextSurface, this.swimImmersion, dt);
-      const waterline = nextSurface - PADDLEBOARD.originalImmersion;
+      const float = stepSwimBuoyancy(this.pos.y, this.vVel, nextSurface, this.swimImmersion + plunge, dt);
+      const waterline = nextSurface - LEGACY_PADDLEBOARD.immersion;
       this.pos.y = Math.max(floor, mounted ? THREE.MathUtils.clamp(float.y, waterline - .045, waterline + .035) : float.y);
-      this.vVel = float.velocity;
+      this.vVel = deepWaterPhysics() && float.y < floor ? Math.max(0, float.velocity) : float.velocity;
     }
     this.grounded = false; this.groundHit = null;
     this.surfaceName = 'water';

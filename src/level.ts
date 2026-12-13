@@ -10283,18 +10283,29 @@ export class Level {
   }
 
   /** Explicit water triangles own their footprint and depth; oceans retain their bounds. */
-  swimmingSurfaceAt(x: number, z: number, feetY=Infinity): number | null {
+  swimmingSurfaceAt(x: number, z: number, feetY=Infinity, volume?: {bottom:number}): number | null {
+    // A deep plunge must stay inside the selected water volume, even if
+    // an authored pool has no solid floor at its lower boundary.
+    if (volume) volume.bottom = -Infinity;
     let surface:number|null=null;
     for(const {mesh,bounds,depth} of this.swimmingPools){
       if(x<bounds.min.x||x>bounds.max.x||z<bounds.min.z||z>bounds.max.z||feetY<bounds.min.y-depth-.5)continue;
       this.poolRay.ray.origin.set(x,bounds.max.y+1,z);this.poolRay.ray.direction.set(0,-1,0);
       this.poolRay.far=bounds.max.y-bounds.min.y+2;this.poolHits.length=0;
       this.poolRay.intersectObject(mesh,false,this.poolHits);
-      const hit=this.poolHits[0];if(hit&&feetY>=hit.point.y-depth-.5&&(surface===null||hit.point.y>surface))surface=hit.point.y;
+      const hit=this.poolHits[0];
+      if(hit&&feetY>=hit.point.y-depth-.5&&(surface===null||hit.point.y>surface)){
+        surface=hit.point.y;
+        if(volume)volume.bottom=surface-depth;
+      }
     }
     const b = this.capturedOceanSpec?.swimBounds;
     if(this.water&&b&&x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]){
-      const ocean=this.water.heightAt(x,z);if(surface===null||ocean>surface)surface=ocean;
+      const ocean=this.water.heightAt(x,z);
+      if(surface===null||ocean>surface){
+        surface=ocean;
+        if(volume)volume.bottom=-Infinity;
+      }
     }
     return surface;
   }

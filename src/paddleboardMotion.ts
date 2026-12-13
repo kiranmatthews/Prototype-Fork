@@ -3,14 +3,14 @@ import type { PlayerAnimationRig } from './animation/bridge';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 import { solveTwoBoneIk } from './animation/ik';
 import { SKATEBOARD_GRIP_TOP } from './skateboard/model';
-import { SWIMMING } from './swimming';
+import { deepWaterPhysics, SWIMMING } from './swimming';
 
 const { smoothstep, lerp } = THREE.MathUtils;
 const TAU = 2 * Math.PI;
 const X = new THREE.Vector3(1, 0, 0);
 const Z = new THREE.Vector3(0, 0, 1);
-// Leave a depth gap at the beach so a little wave cannot toggle skating.
-export const PADDLEBOARD = { enterDepth: .28, exitDepth: .105, originalImmersion: .085 } as const;
+// Old replays changed state when the wheels got wet.
+export const LEGACY_PADDLEBOARD = { enterDepth: .28, exitDepth: .105, immersion: .085 } as const;
 const exitSeconds = { shore: .44, jump: .18, land: .18, mount: .16, discard: .36 };
 
 // Exact underdamped response to a moving equilibrium. Falling into the water
@@ -41,6 +41,8 @@ export class PaddleboardMotion {
   impact = 0;
   pitch = 0;
   private pitchRate = 0;
+  private wadedIn = false;
+  beachLift = 0;
   returning = false;
   rise = 0;
 
@@ -56,12 +58,13 @@ export class PaddleboardMotion {
     this.afloat = false;
     this.exit = null;
     this.returning = false;
-    this.rise = this.pitch = this.pitchRate = 0;
+    this.beachLift = this.rise = this.pitch = this.pitchRate = 0;
     this.age = this.progress = this.phase = this.pace = this.press = this.bank = 0;
   }
 
-  enter(heading: THREE.Vector3, verticalSpeed: number, returning: boolean): void {
+  enter(heading: THREE.Vector3, verticalSpeed: number, returning: boolean, wading: boolean): void {
     this.afloat = true;
+    this.wadedIn = wading;
     this.returning = returning;
     if (returning) this.rise = THREE.MathUtils.clamp(verticalSpeed / 12, -1, 1);
     if (!returning) this.yaw = Math.atan2(-heading.x, -heading.z);
@@ -75,20 +78,29 @@ export class PaddleboardMotion {
     this.pace = Math.min(1, velocity.length() / SWIMMING.fastSpeed);
     this.phase += dt * TAU * (.43 + .62 * this.pace);
     this.press += ((charging ? 1 : 0) - this.press) * (1 - Math.exp(-15 * dt));
-    // His weight rests aft. The nose rises with speed and each push.
-    const trim = -.153 - .055 * this.pace - .075 * this.press
+    // At rest the hips sink the tail. As the strokes pick up, the board
+    // planes flatter and the rider's weight moves towards the nose.
+    const running = deepWaterPhysics() ? lerp(-.56, -.27, this.planing) : -.153 - .055 * this.pace;
+    const trim = running - .075 * this.press
       + .029 * Math.sin(this.age * 4) - .024 * Math.cos(2 * this.phase) * this.stroke;
     const angle = paddleSpring(this.pitch, this.pitchRate, trim, dt, 13, .48);
     this.pitch = angle.position;
     this.pitchRate = angle.velocity;
   }
 
-  float(y: number, vy: number, surface: number, gripTop: number, dt: number) {
+  private get planing(): number { return smoothstep(this.pace, .04, .7); }
+
+  float(y: number, vy: number, surface: number, gripTop: number, dt: number, plunge: number) {
     // Only the timber displaces water. The trucks hang below it. Apply
     // alternating pulls and the two-handed push as load on that spring.
     const load = .095 * this.press + .027 * Math.sin(2 * this.phase - .6) * this.stroke;
-    const target = surface - gripTop * Math.cos(this.pitch) - load + .022 * Math.sin(3.8 * this.age);
-    return paddleSpring(y, vy, target, dt, 11.5, .34);
+    const draft = deepWaterPhysics() ? lerp(.205, .05, this.planing) : 0;
+    const target = surface - gripTop * Math.cos(this.pitch) - load - draft - plunge + .022 * Math.sin(3.8 * this.age);
+    // Settling from a submerged beach approach needs more drag than
+    // small ripples so the wheels do not spring clear of the water.
+    const surfacing = this.wadedIn ? 1 - smoothstep(this.age, .26, .53) : 0;
+    const drag = .48 * Math.max(surfacing, smoothstep(plunge, .22, .85));
+    return paddleSpring(y, vy, target, dt, 11.5, .34 + drag);
   }
 
   steer(dt: number, velocity: THREE.Vector3): void {
@@ -222,7 +234,15 @@ export class PaddleboardPose {
     const roll = -.15 * Math.sin(phase) * stroke - .08 * m.bank;
     const slip = m.exit === 'discard' ? Math.sin(m.progress * Math.PI) : 0;
     const mounting = m.exit === 'shore';
-    if (mounting) this.captureStance();
+    if (mounting) {
+      this.captureStance();
+      // The wheels are now on sand below the waterline. Lower the visible
+      // deck with the pop-up instead of snapping it down on the first frame.
+      if (m.beachLift > 0) {
+        body.position.y += m.beachLift * (1 - smoothstep(m.progress, 0, 1));
+        deck.rotation.x += m.pitch * (1 - smoothstep(m.progress, 0, .55));
+      }
+    }
     if (m.landing) {
       // The live ground pose owns the feet and impact compression. Lower
       // the board a stride ahead before the running step-on takes over.
@@ -263,7 +283,8 @@ export class PaddleboardPose {
     this.torso.rotation.set(0, 0, 0);
     this.spine.rotation.set(-.14 + .40 * tuck - .038 * breath, roll, 0);
     this.chest.rotation.set(-.13 + .34 * tuck, roll * .6, .075 * stroke * Math.cos(phase));
-    this.neck.rotation.set(-.42 + .22 * tuck, 0, 0);
+    const lookAhead = .8 * Math.max(0, -m.pitch - .23);
+    this.neck.rotation.set(-.42 + .22 * tuck + lookAhead, 0, 0);
     this.head.rotation.set(-.61 + .12 * tuck + .06 * breath, -.22 * m.bank, -.6 * roll);
 
     for (const { sign, hip, knee, ankle, clavicle, root, mid, end, grip } of this.limbs) {

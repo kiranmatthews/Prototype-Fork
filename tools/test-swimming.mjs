@@ -119,13 +119,23 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   // Skate down the real beach, turn around in the waves and keep rolling
   // uphill. No second mount gesture or grounded pickup should be needed.
   player.respawn(level,true);
-  for (let i=0;i<400&&!player.swimming;i++) tick(makeInput({moveY:-1,jumpHeld:true,jumpPressed:i===0}));
+  let waded=false;
+  for (let i=0;i<400&&!player.swimming;i++){
+    const water=level.swimmingSurfaceAt(player.pos.x,player.pos.z);
+    const depth=water===null?0:water-(player.queryGround(level)?.y??-Infinity);
+    tick(makeInput({moveY:-1,jumpHeld:true,jumpPressed:i===0}));
+    if(depth>.25 && depth<1.25){
+      waded=true;
+      assert.ok(!player.swimming && !player.paddle.exit,'switched to paddling over shallow sand');
+    }
+  }
+  assert.ok(waded,'did not ride through the shallows');
   assert.ok(player.paddleboarding && player.boardG.visible,'board disappeared going into the cove');
   for(let i=0;i<155;i++)tick(makeInput({moveY:-1}));
   for(let i=0;i<440&&player.swimming;i++)tick(makeInput({moveY:1}));
   assert.ok(player.grounded && player.freeSkate && player.boardG.visible && player.speed>5 && player.axisF.z<-.98,
     'beaching lost the board, heading or forward momentum');
-  for(let i=0;i<60;i++)tick(makeInput({moveY:1}));
+  for(let i=0;i<105;i++)tick(makeInput({moveY:1}));
   assert.ok(player.pos.z<20 && player.freeSkate && player.skateMountT<0,'remount failed to roll onto dry sand');
   // A jump clearing the water keeps the real board in hand at first
   // contact. The running mount follows one step later, with no new input.
@@ -137,7 +147,7 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   player.state='air';player.grounded=false;player.airFromSkate=true;
   player.speed=3;player.vVel=-1.5;player.axisF.set(0,0,-1);player.camDir.copy(player.axisF);
   const run=extra=>tick(makeInput({moveY:1,moveAnalog:true,...extra}));
-  for(let i=0;i<190 && player.pos.z>28.5;i++)run();
+  for(let i=0;i<190 && player.pos.z>31.5;i++)run();
   assert.ok(player.paddleboarding);
   for(let i=0;i<20;i++)run({jumpHeld:true,jumpPressed:i===0});
   run({jumpReleased:true});
