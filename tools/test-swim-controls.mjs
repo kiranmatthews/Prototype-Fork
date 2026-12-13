@@ -21,7 +21,7 @@ const bytes=await readFile(new URL('../public/characters/three-finger-hand/three
 const hand=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 
 await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
-  const { SWIMMING, stepSwimVelocity, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay, deepWaterPhysics } = await server.ssrLoadModule('/src/swimming.ts');
+  const { SWIMMING, stepSwimVelocity, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay, deepWaterPhysics, legacyShoreReplay } = await server.ssrLoadModule('/src/swimming.ts');
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
   const { paddleSpring } = await server.ssrLoadModule('/src/paddleboardMotion.ts');
   const { evaluateSkateboardHalfWidth, evaluateSkateboardSurfaceHeight } = await server.ssrLoadModule('/src/skateboard/model.ts');
@@ -277,12 +277,15 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   const recorder=new Recorder();recorder.start('swim-controls');
   for(const analog of [false,true])recorder.record(makeInput({moveY:.5,moveAnalog:analog}));
   const take=recorder.export();assert.equal(take.swimmingControlsPolicy,1);assert.ok(isReplayFile(take));
-  assert.equal(take.paddleboardPolicy,3);assert.ok(!isReplayFile({...take,paddleboardPolicy:4}));
+  assert.equal(take.paddleboardPolicy,4);assert.ok(!isReplayFile({...take,paddleboardPolicy:5}));
   assert.equal(take.b[1],1<<16);assert.equal(isReplayFile({...take,swimmingControlsPolicy:2}),false);
   const replay=new Replayer(),out=makeInput();replay.begin(take);
   assert.equal(legacyPaddleboardReplay(),false);
   assert.equal(legacySwimmingReplay(),false);replay.feed(out);assert.equal(out.moveAnalog,false);replay.feed(out);assert.equal(out.moveAnalog,true);replay.end();
-  assert.ok(deepWaterPhysics());
+  assert.ok(deepWaterPhysics() && !legacyShoreReplay());
+  take.paddleboardPolicy=3;assert.ok(isReplayFile(take));replay.begin(take);
+  assert.ok(deepWaterPhysics() && legacyShoreReplay());replay.end();
+  assert.ok(!legacyShoreReplay());
   take.paddleboardPolicy=2;assert.ok(isReplayFile(take));replay.begin(take);
   assert.ok(!deepWaterPhysics() && !originalPaddleboardReplay() && !legacyPaddleboardReplay());replay.end();
   assert.ok(deepWaterPhysics());

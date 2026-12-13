@@ -115,7 +115,8 @@ export interface ReplayFile {
   surfaceFrictionPolicy?: 1;
   /** X jumps; movement magnitude controls swimming pace. */
   swimmingControlsPolicy?: 1;
-  /** 1 used water ollies, 2 introduced arm carries, 3 tests depth and retains entry momentum. */
+  /** 1 used water ollies, 2 introduced arm carries, 3 tests depth and retains entry momentum.
+   * 4 steers in the walking frame and paddles to the bank before riding out. */
   paddleboardPolicy?: WaterPolicy;
   /** 1 converted the pads, 2 increased their impulse, 3 slowed short flights, 4 boosts body slams. */
   trampolinePolicy?: TrampolinePolicy;
@@ -197,7 +198,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1 && value.geometryPolicy !== 2 && value.geometryPolicy !== 3 && value.geometryPolicy !== 4 && value.geometryPolicy !== GEOMETRY_POLICY) return false;
   if (value.tightropePolicy !== undefined && value.tightropePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
-  if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2 && value.paddleboardPolicy !== WATER_POLICY) return false;
+  if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2 && value.paddleboardPolicy !== 3 && value.paddleboardPolicy !== WATER_POLICY) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
     return false;

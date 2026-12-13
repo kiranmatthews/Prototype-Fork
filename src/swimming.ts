@@ -12,13 +12,14 @@ export function setLegacySwimmingReplay(value: boolean): void { legacyReplay = v
 export function legacySwimmingReplay(): boolean { return legacyReplay; }
 
 // Pre-paddle recordings submerge on the same frame whether mounted or on foot.
-export const WATER_POLICY = 3;
-export type WaterPolicy = 1 | 2 | typeof WATER_POLICY;
+export const WATER_POLICY = 4;
+export type WaterPolicy = 1 | 2 | 3 | typeof WATER_POLICY;
 let boardPolicy: 0 | WaterPolicy = WATER_POLICY;
 export function setPaddleboardReplayPolicy(value: 0 | WaterPolicy): void { boardPolicy = value; }
 export function legacyPaddleboardReplay(): boolean { return boardPolicy === 0; }
 export function originalPaddleboardReplay(): boolean { return boardPolicy === 1; }
-export function deepWaterPhysics(): boolean { return boardPolicy === WATER_POLICY; }
+export function deepWaterPhysics(): boolean { return boardPolicy >= 3; }
+export function legacyShoreReplay(): boolean { return boardPolicy < 4; }
 
 /** A slam always plunges. Fall speed scales the duration on either trajectory.
  * An ordinary water jump returning to the surface keeps its quick rebound. */
@@ -36,12 +37,13 @@ export function plungeDepth(remaining: number): number {
 /** Stick magnitude sets pace; digital input reaches full pace more gradually.
  * Exact exponential response makes held-direction ramp-up independent of FPS. */
 export function stepSwimVelocity(velocity: THREE.Vector3, forward: Readonly<THREE.Vector3>,
-  x: number, y: number, analog: boolean, dt: number, legacyFast = false): void {
+  x: number, y: number, analog: boolean, dt: number, legacyFast = false, lateral?: Readonly<THREE.Vector3>): void {
   const length = Math.hypot(x, y);
   const topSpeed = legacyReplay && !legacyFast ? SWIMMING.speed : SWIMMING.fastSpeed;
   const scale = topSpeed / Math.max(1, length);
-  const tx = (forward.x * y - forward.z * x) * scale;
-  const tz = (forward.z * y + forward.x * x) * scale;
+  // In mirrored travel zones the walking frame supplies the other perpendicular.
+  const tx = (forward.x * y + (lateral?.x ?? -forward.z) * x) * scale;
+  const tz = (forward.z * y + (lateral?.z ?? forward.x) * x) * scale;
   const previousSpeed = Math.hypot(velocity.x, velocity.z);
   const k = 1 - Math.exp(-(length > .05 ? SWIMMING.acceleration : SWIMMING.drag) * dt);
   velocity.x += (tx - velocity.x) * k;

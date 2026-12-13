@@ -47,7 +47,7 @@ import { meshContactNormal } from './meshContactNormal';
 import { SwimEffects } from './swimEffects';
 import {
   SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay,
-  originalPaddleboardReplay, deepWaterPhysics, plungeSeconds, plungeDepth,
+  originalPaddleboardReplay, deepWaterPhysics, legacyShoreReplay, plungeSeconds, plungeDepth,
 } from './swimming';
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
@@ -7057,6 +7057,13 @@ export class Player {
     }
     const zone = level.zoneAt(this.pos.x, this.pos.z);
     const wantDir = zone ? zone.dir : 'S';
+    // Splashdown keeps the board's world velocity and yaw, but a backward
+    // entry must not reverse the controls for paddling or the next jump.
+    if ((this.swimming || this.waterJumping || this.carryingPaddleboard) && !legacyShoreReplay()) {
+      if (this.swimming && !laneDir && !chaseMode) this.setTravelDir(wantDir);
+      // On a single line, depth input would point the board into the side wall.
+      if (zone?.line && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
+    }
     // Corner flips are a WALKING concept — free-heading skating just carves
     // through corners, so the axes are left alone while on the board. A lane
     // owns the axes outright (continuous turns, no cardinal flips) — EXCEPT
@@ -8113,7 +8120,8 @@ export class Player {
       return;
     }
     // Walking and swimming share the course/camera input frame, including analogue diagonals.
-    stepSwimVelocity(this.swimVelocity, this.axisF, input.moveX, input.moveY, input.moveAnalog, dt, this.swimFast);
+    stepSwimVelocity(this.swimVelocity, this.axisF, input.moveX, input.moveY, input.moveAnalog, dt,
+      this.swimFast, legacyShoreReplay() ? undefined : this.axisL);
     this.pos.addScaledVector(this.swimVelocity, dt);
     this.speed = this.swimVelocity.dot(this.axisF);
     this.lastPlanar = this.swimVelocity.length();
@@ -8147,7 +8155,11 @@ export class Player {
       const kicking = input.jumpHeld && !input.jumpCancelled && Math.hypot(input.moveX, input.moveY) > .05;
       this.paddle.step(dt, this.swimVelocity, this.charging, kicking);
     }
-    const exitDepth = mounted && !deepWaterPhysics() ? LEGACY_PADDLEBOARD.exitDepth : SWIMMING.exitDepth;
+    // A swimmer can wade out waist-deep. On a bank too steep to push up,
+    // keep paddling until the rising ground actually reaches the wheels.
+    const bank = mounted && !legacyShoreReplay() && ground && ground.normal.y <= PARK_STAND_NORMAL;
+    const exitDepth = bank ? PLANT_DECK_TOP :
+      mounted && !deepWaterPhysics() ? LEGACY_PADDLEBOARD.exitDepth : SWIMMING.exitDepth;
     if (ground && nextSurface - ground.y < exitDepth && ground.normal.y > .65) {
       if (mounted && deepWaterPhysics()) this.paddle.beachLift = Math.max(0, this.pos.y - ground.y);
       this.state = 'ride'; this.grounded = true; this.pos.y = ground.y;
@@ -10745,8 +10757,11 @@ export class Player {
       // Under the board rules the stick held on into a climb keeps him going up any slope a board can be
       // stood on, if slowly: he still has a foot to push with there. Steeper than that, or on a transition,
       // a climb lasts as long as its speed, and the board rules roll him back down it fakie when it is spent.
+      // The foot planting during the shore remount can finish a slow exit
+      // up a walkable bank. Releasing or reversing gives gravity control.
+      const shorePush = this.paddle.exit === 'shore' && !legacyShoreReplay() && !steepGround;
       this.pushClimbing = this.boardRules(level) && this.freeSkate && this.grounded && climbAsked && !braking &&
-        ty > 0.02 && this.rideNormal.y > PARK_STAND_NORMAL && !this.onTransition && !onPipe;
+        ty > 0.02 && (this.rideNormal.y > PARK_STAND_NORMAL || shorePush) && !this.onTransition && !onPipe;
       if (this.pushClimbing)
         this.speed = Math.max(this.speed, Math.min(TUNING.climbHoldSpeed, groundSpeedLimit(this.groundHit)));
       // HALFPIPE near-frictionless: the general idle friction (7) bleeds a swing

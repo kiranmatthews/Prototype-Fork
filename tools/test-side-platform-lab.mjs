@@ -261,6 +261,39 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(plain.ok && plain.finished && !plain.facts.cloud && !plain.facts.bonusStone && plain.evidence.finale.doors === 1,
     `the finale's plain way goes past both arrows, under the ledge, to the gate (${told(plain)})`);
 
+  // Roll into the pool from either side. A leftward entry used to reverse
+  // both paddling and the jump, and both banks remounted the rider too deep.
+  for (const dir of [-1, 1]) {
+    const { pool, poolEnd } = S.water.marks;
+    const start = dir > 0 ? pool : poolEnd, bank = dir > 0 ? poolEnd : pool;
+    level.reset(true); level.time = 0;
+    p.respawn(level, true, false, { position: p.pos.clone().set(start - dir * 5, S.water.top + .15, 0),
+      heading: p.pos.clone().set(dir, 0, 0) });
+    for (let i = 0; i < 20; i++) bot.tick(makeInput());
+    for (let i = 0; i < 180 && !p.swimming; i++)
+      bot.tick(makeInput({ moveX: dir, jumpPressed: i === 0, jumpHeld: true }));
+    assert.ok(p.paddleboarding, 'rode into the pool on the board');
+    bot.tick(makeInput({ moveX: dir, jumpReleased: true }));
+    for (let i = 0; i < 50; i++) bot.tick(makeInput({ moveX: dir, moveY: -1 }));
+    assert.ok(p.paddleboarding && p.swimVelocity.x * dir > 5 && Math.abs(p.swimVelocity.z) < .01,
+      'kept the direction held through splashdown without steering into the side wall');
+    for (let i = 0; i < 8; i++) bot.tick(makeInput({ moveX: dir, jumpPressed: i === 0, jumpHeld: true }));
+    bot.tick(makeInput({ moveX: dir, jumpReleased: true }));
+    assert.ok(p.carryingPaddleboard);
+    const takeoff = p.pos.x;
+    for (let i = 0; i < 12; i++) bot.tick(makeInput({ moveX: dir, moveY: 1 }));
+    assert.ok(p.carryingPaddleboard && (p.pos.x - takeoff) * dir > 1 && Math.abs(p.walkVelocity.z) < .01,
+      'carried the board in the requested direction');
+    for (let i = 0; i < 60 && !p.swimming; i++) bot.tick(makeInput({ moveX: dir }));
+    assert.ok(p.paddleboarding, 'recovered the board after jumping');
+    for (let i = 0; i < 180 && (p.pos.x - bank) * dir < .6; i++) {
+      const previous = p.pos.x;
+      bot.tick(makeInput({ moveX: dir }));
+      assert.ok((p.pos.x - previous) * dir > 0 && !p.boardLedge && !p.isBailing, 'no rollback or clamber at the bank');
+    }
+    assert.ok(p.grounded && p.freeSkate && (p.pos.x - bank) * dir >= .6, 'rode out without needing a jump');
+  }
+
   // ---- whatever the clock says ---------------------------------------------------------
   for (const [id, warms] of [['swings', [1.3, 2.9, 7]], ['decks', [2.3, 4.7]], ['pendulums', [1.7, 2.6]], ['stones', [3.4]], ['fire', [3.4]], ['turret', [3.4]],
     ['bird', [5.1]], ['ferry', [1.7, 5.1]], ['spine', [5.1]], ['bull', [3.4]]]) {

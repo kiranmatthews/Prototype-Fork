@@ -17710,3 +17710,13 @@ Playable in Chromium at MAX/native about nine minutes after the report. The Side
 Re-running all 18,681 inputs with the new contact rule matched the original until frame 17,735. Both false clambers disappeared. The skater crossed the two uphill joins at 20.39 and 22.45 m/s. In the Lab, all eight ramp joins stayed free of clambers at three approach speeds. A separate 30 cm step at the end of a ramp still triggered a climb. Earlier recordings keep their original contact decisions.
 
 Chromium at 1280 × 720 reproduced both catches under the original rules. The same final run with the fix stayed on the board at both joins with no bails or console errors. The board ledge and Shopify Beach checks, production build and release size check passed.
+
+## 2026-12-14 — Paddle across the pool and ride out in either direction
+
+Playable in Chromium at MAX/native about ten minutes after the report. In the Side Platform Lab take ending in 10-59-40, a rollback or a leftward splash could leave the board's heading in charge of the next swim and carried jump. At 7:13 the skater kept returning to the same bank, entering the water ten times in ten seconds. Movement now uses the walking controls on entry while the board keeps its momentum and turns independently. In a single-plane zone, up and down no longer paddle against an invisible side wall.
+
+On a bank too steep for normal pushing, the rider paddles until the wheels meet the ramp. Holding toward the bank lets the planting foot finish the push during the remount. The ordinary dry hill and pipe rules still apply outside that short transition. Earlier recordings retain their original water behaviour.
+
+For the comparison, playback used the original rules up to the approach at 7:13. In Chromium at 1280 × 720 the same held left and X gave four water entries under the old rules and one with the fix. He kept moving left for all 253 simulation frames, rolling clear of the far bank about three seconds after entry. The console was clean. The dedicated pool check passed in both directions, including diagonal input, jumping with the board, landing back in the water and riding out without a second jump.
+
+The swim controls, open-water tests, production build and release size check passed. All 30 Lab stations passed from their checkpoints. The wider Lab check stopped at the rolling stones with a 3.4 s offset. The previous commit 6473178f reproduced the same death at x 898.66 m after 1.88 s.
