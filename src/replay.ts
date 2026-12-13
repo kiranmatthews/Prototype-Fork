@@ -117,7 +117,7 @@ export interface ReplayFile {
   swimmingControlsPolicy?: 1;
   /** 1 used water ollies, 2 introduced arm carries, 3 tests depth and retains entry momentum. */
   paddleboardPolicy?: WaterPolicy;
-  /** 1 converted the pads, 2 increased their impulse, 3 slows short spring flights. */
+  /** 1 converted the pads, 2 increased their impulse, 3 slowed short flights, 4 boosts body slams. */
   trampolinePolicy?: TrampolinePolicy;
   /** Extra skate speed earned from a sustained top-speed push or boost. */
   skateOverdrivePolicy?: 1;
@@ -188,7 +188,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
-  if (value.trampolinePolicy !== undefined && value.trampolinePolicy !== 1 && value.trampolinePolicy !== 2 && value.trampolinePolicy !== TRAMPOLINE_POLICY) return false;
+  if (value.trampolinePolicy !== undefined && value.trampolinePolicy !== 1 && value.trampolinePolicy !== 2 && value.trampolinePolicy !== 3 && value.trampolinePolicy !== TRAMPOLINE_POLICY) return false;
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;

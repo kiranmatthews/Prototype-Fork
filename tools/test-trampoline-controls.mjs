@@ -16,12 +16,15 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  p.competitionMode=false;
  const original=JSON.stringify(TUNING),dt=CONST.fixedStep,rows=[];
  const tick=(sample={})=>{const input=makeInput(sample);p.rawInput=input;p.step(dt,input,level);level.update(dt);};
- const launch=(x,{board=false,held=true}={})=>{
+ const launch=(x,{board=false,held=true,slam=false}={})=>{
   p.respawn(level,true,false,{position:new THREE.Vector3(x,1,0),heading:new THREE.Vector3(0,0,-1)});
   p.freeSkate=board;p.speed=board?12:0;p.walkVelocity.set(0,0,0);
   // Fixture enters through a falling contact, not supported auto-launch.
   p.state='air';p.grounded=false;p.vVel=-1;p.trampolineAir=false;p.bounceJump=false;p.airJumpUsed=true;
-  for(let i=0;i<30;i++){tick({jumpHeld:held});if(p.trampolineAir&&p.bounceJump)break;}
+  for(let i=0;i<60;i++){
+   tick({jumpHeld:held,grabPressed:slam&&i===0,grabHeld:slam&&i===0});
+   if(p.trampolineAir&&p.bounceJump)break;
+  }
   assert.ok(p.trampolineAir&&p.bounceJump,'fixture did not hit the native spring');
   assert.equal(p.freeSkate,board);assert.equal(p.airGrav,'foot','bounce gravity changed');
   return {y:p.pos.y,vy:p.vVel,x:p.pos.x,z:p.pos.z,speed:p.speed};
@@ -151,8 +154,8 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,3);
- assert.equal(isReplayFile({...current,trampolinePolicy:4}),false);
+ assert.equal(current.trampolinePolicy,4);
+ assert.equal(isReplayFile({...current,trampolinePolicy:5}),false);
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);
@@ -164,7 +167,7 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  assert.equal(launch(110,{held:true}).vy,25);
  assert.equal(launch(0,{held:false}).vy,64);
  playback.end();
- // Replay the previous release. Compare the same pads, boost choices and
+ // Replay the unretimed release. Compare the same pads, boost choices and
  // steering on both feet and wheels, including moving takeoffs.
  playback.begin({...current,trampolinePolicy:2});
  for(const row of rows.filter(r=>r.x===80||r.x===110||r.x===130)){
@@ -181,6 +184,24 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(Math.abs(row.travel-(p.pos.x-start.x))<.4,'same input overshot the landing');
  }
  playback.end();
+ // The previous release already slowed short bounces, but only held Jump
+ // earned the boost. Compare the complete flight through the next contact.
+ const flight=(held,slam)=>{
+  const {vy}=launch(-110,{held,slam}),id=p.trampolineLaunchId,heights=[];
+  while(p.trampolineLaunchId===id&&heights.length<150){heights.push(p.pos.y);tick();}
+  assert.equal(p.trampolineLaunchId,id+1);
+  return {vy,heights};
+ };
+ const plain=flight(false,false),boost=flight(true,false);
+ assert.ok(boost.vy>plain.vy);
+ const previous={...current,trampolinePolicy:3};
+ assert.ok(isReplayFile(previous));
+ playback.begin(previous);
+ assert.deepEqual(flight(false,true),plain);
+ assert.deepEqual(flight(true,true),boost);
+ playback.end();
+ assert.deepEqual(flight(false,true),boost);
+ assert.deepEqual(flight(true,true),boost);
  assert.equal(launch(80,{held:false}).vy,21);
  assert.ok(p.launchCameraPresentation);
  // An ordinary board ollie retains its input sequence and has no spring steering.

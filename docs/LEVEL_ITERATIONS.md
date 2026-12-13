@@ -17696,3 +17696,9 @@ Playable in Side Pipe Lab at MAX/native about 15 minutes after the request. A bo
 The recovery takes up to 0.84 seconds and finishes before the apex on shorter springs. Steering stays live through the flip without triggering a second turn. The visual compression follows the net while the existing launch speed, gravity and held-Jump boost determine the arc. An ordinary landing on the same trampoline returns to its usual bounce.
 
 The native 1280 × 720 Chromium review showed the contact and tuck in Side Pipe Lab without console errors. Simulation checks covered small and moving pads, marine nets, and the 20 woven springs from Sunset Waterfalls. The animation catalog, runtime, ground slam, launch, trampoline and landing-roll checks passed, as did the production build and release-size check.
+
+## 2026-12-13 — Body slams earn the high trampoline bounce
+
+Playable in Side Pipe Lab at MAX/native about four minutes after the request. A belly-first landing now earns that trampoline’s held-Jump boost and high spring sound. Holding X during the slam gives the same single boost. The next ordinary landing uses the base speed. Recordings made before this change keep their original launch heights and flight timing.
+
+The 1280 × 720 Chromium run in Side Pipe Lab matched all 110 flight samples for a slam, held X and both together. All three peaked at 11.13 m, compared with 5.63 m for the normal bounce. The console was clean. Trampoline tests, including playback of the previous rules, the production build and the release-size check passed.

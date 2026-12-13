@@ -50,7 +50,8 @@ await withSkateRuntime(async ({player:p, level, Level, scene, THREE, CONST}) => 
         if (frames === 0) {
           assert.equal(previousClip, 'player.slam');
           assert.equal(clip, 'player.launch-slam');
-          assert.equal(p.vVel, mesh.userData.trampolineBounce * (held ? mesh.userData.trampolineHeldMult : 1));
+          assert.equal(p.vVel, mesh.userData.trampolineBounce * mesh.userData.trampolineHeldMult,
+            held ? 'slam stacked with held Jump' : 'slam missed the held-Jump boost');
         }
         if (clip === 'player.launch-slam') {
           assert.ok(!recovered);
@@ -79,6 +80,7 @@ await withSkateRuntime(async ({player:p, level, Level, scene, THREE, CONST}) => 
       p.restoreRenderPose();
       if (count === 2) {
         assert.equal(clip,'player.launch-rise','next ordinary contact repeated the slam');
+        assert.equal(p.vVel, mesh.userData.trampolineBounce, 'slam boost carried into the next bounce');
         return;
       }
       if (recovered && (steer || moving || world===coast) && p.vVel<=0) return;

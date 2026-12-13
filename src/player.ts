@@ -7,7 +7,7 @@ import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { legacyTrampolineReplay, NORMAL_FLIGHT, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
+import { legacyTrampolineReplay, NORMAL_FLIGHT, trampolineBoosted, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -5503,7 +5503,7 @@ export class Player {
       return false;
     this.pos.y = hit.y;
     const slam = this.slamActive;
-    const heldMultiplier = input.jumpHeld ? (hit.trampolineHeldMult ?? 1) : 1;
+    const boosted = trampolineBoosted(input.jumpHeld, slam);
     if (this.manualing !== 0) this.endManual();
     // The spring ends a slide attack, but its inherited foot momentum still
     // belongs to the feet when this bounce lands.
@@ -5519,7 +5519,7 @@ export class Player {
     this.jumpBufferT = 0;
     const descent = Math.max(0, -this.vVel * this.springTiming.vertical);
     const bounce = trampolineLaunchSpeed(hit.trampolineBounce, hit.mesh);
-    this.vVel = bounce * heldMultiplier;
+    this.vVel = bounce * (boosted ? hit.trampolineHeldMult ?? 1 : 1);
     this.state = 'air';
     this.grounded = false;
     this.surfaceName = hit.name;
@@ -5567,7 +5567,7 @@ export class Player {
       };
     }
     this.score(CONST.ptsBouncy, 'Boing');
-    sfx.play('trampoline', .8, input.jumpHeld ? 1.25 : 1.05);
+    sfx.play('trampoline', .8, boosted ? 1.25 : 1.05);
     return true;
   }
 
