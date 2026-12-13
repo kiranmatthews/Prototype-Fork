@@ -1,4 +1,5 @@
 import { Box3, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
+import { legacySkateMotionReplay } from '../boardRulesPolicy';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 import type { Rail } from '../rails';
 import { bailSurfaceHeight, type BailSurface } from './bailSurface';
@@ -148,7 +149,7 @@ const RISE = {
    * thing he has, half a metre from its joint to the back of it. Turned to how the game's pose holds it while his
    * shoulders were still on the floor, it went that far into the floor.)
    */
-  head: { up: [0.3, 0.8], by: [0.5, 0.75] },
+  head: { up: [0.3, 0.8], by: [0.5, 0.75], release: .14 },
   /** An elbow of an arm he leans on points up off the floor by this much while that shoulder is at the floor, and
    * by none of it once the shoulder is `low` over it (m): it is not under the floor his hand is on. */
   elbow: { up: 0.8, low: 0.45 },
@@ -385,6 +386,7 @@ export class SkaterRagdollRig {
   private trackingRelease = false;
   private supported = false;
   private lastPoseAge = 0;
+  private readonly releaseRoot = new Vector3();
   private skinLift = 0;
   private skinDropSpeed = 0;
   private readonly axes = new Float64Array(9);
@@ -514,9 +516,9 @@ export class SkaterRagdollRig {
     this.posedPhysics = false;
     this.resuming = resume;
     this.trackingRelease = resume;
+    this.lastPoseAge = 0;
+    for (let i = 0; i < joints.length; i++) this.appliedAngles[i].copy(this.entryAngles[i]);
     if (resume) {
-      this.lastPoseAge = 0;
-      for (let i = 0; i < joints.length; i++) this.appliedAngles[i].copy(this.entryAngles[i]);
       joints[1]!.localToWorld(this.releasedHead.set(0, 0.3, 0)).sub(root);
       if (this.riseSamples < 2) this.headCarry.set(0, 0, 0);
       this.carriedHead.copy(this.releasedHead);
@@ -526,6 +528,7 @@ export class SkaterRagdollRig {
     // last little foot flick can dominate the small angular signal there.
     const catchAlongTravel = travel && !resume && (kind === 'air' || kind === 'forward') &&
       Math.hypot(travel.x, travel.z) > .4 && Math.hypot(spin.x, spin.z) < 1.5;
+    this.releaseRoot.copy(root);
     this.body.begin(this.pose, root, spin, kind,
       catchAlongTravel ? travel.x : -spin.z, catchAlongTravel ? travel.z : spin.x, travel, landmarks, fingertips, bulk,
       { x: this.entryX, y: this.entryY });
@@ -1165,6 +1168,7 @@ export class SkaterRagdollRig {
     this.limbCarried.fill(false);
     this.limbTurned.fill(false);
     joints[1]!.getWorldQuaternion(this.headLanded).normalize();
+    this.headHeld.copy(this.headLanded);
     this.headUp = 0;
     this.lastRiseRoot.copy(root);
     this.lastRiseT = -1;
@@ -1401,15 +1405,24 @@ export class SkaterRagdollRig {
   }
 
   /** His head lies as it landed until it is up off the floor: see RISE.head. */
-  private holdHead(head: Object3D, root: Vector3, t: number): void {
+  private holdHead(head: Object3D, root: Vector3, t: number, stepped: boolean): void {
     if (this.headUp >= 1) return;
     head.getWorldPosition(this.mark);
     const height = this.mark.y - this.floorAt(this.mark.x, this.mark.z, root), rule = RISE.head;
-    this.headUp = Math.max(this.headUp, smooth((height - rule.up[0]) / (rule.up[1] - rule.up[0])),
-      smooth((t - rule.by[0]) / (rule.by[1] - rule.by[0])));
+    // The shoulders can push the head through most of the height window
+    // in one step. Limit that release in time and count each step once.
+    const previous = this.headUp;
+    const up = smooth((height - rule.up[0]) / (rule.up[1] - rule.up[0]));
+    const released = legacySkateMotionReplay() ? up : Math.min(up, previous + (stepped ? this.riseDt / rule.release : 0));
+    this.headUp = Math.max(previous, released, smooth((t - rule.by[0]) / (rule.by[1] - rule.by[0])));
     if (this.headUp >= 1) return;
     head.getWorldQuaternion(this.turn).normalize();
-    this.turnTo(head, this.headHeld.copy(this.headLanded).slerp(this.turn, this.headUp));
+    // The rising torso can turn the target past 180° from where the head
+    // landed. Recomputing the shortest arc from there can switch sides in
+    // a frame. Release only the remaining turn from the last held pose.
+    if (legacySkateMotionReplay()) this.headHeld.copy(this.headLanded).slerp(this.turn, this.headUp);
+    else this.headHeld.slerp(this.turn, (this.headUp - previous) / (1 - previous));
+    this.turnTo(head, this.headHeld);
   }
 
   /**
@@ -1694,6 +1707,13 @@ export class SkaterRagdollRig {
     // The simulated body: each joint as the solver has it, hung from the pivots it was released on.
     const p = this.body.points;
     this.riseTarget.fromArray(p, 24).lerp(this.from.fromArray(p, 33), 0.5);
+    // A wall sweep can put the controller back from the pose just sampled.
+    // Share the blocked travel across contact and the first simulated
+    // step. Leave the solver's positions and incoming velocity intact.
+    if (this.wall && this.body.age === 0 && !legacySkateMotionReplay()) {
+      const blocked = this.mark.subVectors(root, this.releaseRoot).setY(0).clampLength(0, .4);
+      this.riseTarget.addScaledVector(blocked, .25);
+    }
     this.before.copy(this.orientation);
     this.posed = joints;
     const elapsed = Math.max(0, this.body.age - this.lastPoseAge);
@@ -1751,7 +1771,10 @@ export class SkaterRagdollRig {
       this.normal.crossVectors(this.from, this.to).normalize();
       this.from.crossVectors(this.to, this.normal);
       joint.quaternion.setFromRotationMatrix(this.frame.makeBasis(this.from, this.to, this.normal));
-      if (this.resuming && this.body.age < RESUME.seconds) {
+      // A wall can fold the whole shoulder-to-wrist chain on the first
+      // impact tick. Ease the arms into that solution just as on re-entry.
+      const wallArm = this.wall && i >= 2 && i <= 7 && !legacySkateMotionReplay();
+      if ((this.resuming || wallArm) && this.body.age < RESUME.seconds) {
         // A fall taken up again out of a get-up: each joint comes round from the turn it was last drawn at, no
         // faster than this, so that what he was doing is not dropped in a step. That is for its first moments, and
         // by less and less: the rate grows until it is no limit at all, and from then on he is drawn as he is
@@ -1981,7 +2004,7 @@ export class SkaterRagdollRig {
       pitch -= give;
     }
     // ---- his head: as it lay, until it is up off the floor (RISE.head)
-    this.holdHead(joints[1]!, root, t);
+    this.holdHead(joints[1]!, root, t, stepped);
     // ---- where each foot is held: where it landed, then in under him to where it stands (RISE.stance)
     const hold = RISE.hold, gather = RISE.gather;
     const held = smooth((t - hold[0]) / (hold[1] - hold[0])) * (1 - this.riseMoving);

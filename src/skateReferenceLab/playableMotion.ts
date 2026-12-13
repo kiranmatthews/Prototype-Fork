@@ -12,6 +12,7 @@ import {CONST,TUNING} from '../tuning';
 import {groundSpeedLimit} from '../softGround';
 import {groundBoard,boardGroundClearance} from './boardGrounding';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
+import {legacySkateMotionReplay} from '../boardRulesPolicy';
 
 type Pose = {p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3}[];
 type FootContact = {side:'Left'|'Right';p:THREE.Vector3;q:THREE.Quaternion};
@@ -172,6 +173,7 @@ export class PlayableSkateMotion {
   private previousDt = 1/60;
   private transitionDt = 1/60;
   private transitionAge = 0;
+  private transitionDecay = .045;
   private fade = 1;
   // The heading the last pose was written under, while it was the library's.
   private poseYaw: number | null = null;
@@ -387,7 +389,10 @@ export class PlayableSkateMotion {
     const p=this.p;
     if(p.carryingPaddleboard)return 'paddleboard';
     if(!['ride','air'].includes(p.state))return p.state;
-    if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||p.bailRiseAge>=0)return 'bail recovery';
+    // The last rebound plays over the first free strides. Once control
+    // returns, let those strides prepare and commit a real board mount.
+    if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||
+        p.bailRiseAge>=0&&legacySkateMotionReplay())return 'bail recovery';
     if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
     // (a ledge he is going up with the board has all of him, whatever he was in the middle of as it took him: a grab
     // he was letting go of is not still his pose's owner)
@@ -407,9 +412,13 @@ export class PlayableSkateMotion {
     if(p.vertAir||p.pipeHang||p.freeSkate&&p.grounded&&p.onTransition)return TRANSITION_OWNER;
     if(p.nativeAirPresentation||p.launchPresentation)return 'special launch';
     if(p.kiteTowing||p.kiteReleased||p.kiteBonusDocked)return 'kite';
-    if(p.sliding||p.crawling||p.slidePose>.001||p.crawlPose>.001)return 'slide / crouch';
+    // A previous on-foot action can still be fading out when the mount
+    // commits. Let the step-on blend from those last few frames. A live
+    // action (including taking a wall or a rail) keeps its own contacts.
+    const steppingOn = !legacySkateMotionReplay() && p.grounded && p.skateMountT>=0 && p.freeSkate;
+    if(p.sliding||p.crawling||!steppingOn&&(p.slidePose>.001||p.crawlPose>.001))return 'slide / crouch';
     if(p.slamActive||p.slamFlatT>0||p.slamSquash>0||p.starTimer>0||p.starPose>.001)return 'slam / split jump';
-    if(p.slipping||p.teetering||p.teeterPose>.001)return 'surface balance';
+    if(p.slipping||p.teetering||!steppingOn&&p.teeterPose>.001)return 'surface balance';
     if(p.sketchyT>0)return SKETCHY_OWNER;
     if(p.competitionFinishT>=0||p.resultsPose||p.worldMapBaseScale!=null)return 'course presentation';
     if(!ordinaryMotionHints.has(p.animationClipHint))return p.animationClipHint;
@@ -527,7 +536,7 @@ export class PlayableSkateMotion {
     // Continue the outgoing velocity briefly instead of holding a still pose.
     // Its travel decays to a finite limit as the new clip takes over. Source
     // clocks, contacts, dimensions, and the native controller keep their timing.
-    const tau=(this.phase==='land'?LAND_BLEND_SECONDS:.18)*.25;
+    const tau=this.transitionDecay;
     const travel=tau*(1-Math.exp(-this.transitionAge/tau))/this.transitionDt;
     const weight=smooth(this.fade), delta=new THREE.Quaternion(),q=new THREE.Quaternion();
     this.nodes.forEach((n,i)=>{
@@ -769,7 +778,12 @@ export class PlayableSkateMotion {
     return {down:+life.down.toFixed(4),lean:+life.lean.toFixed(4),bump:+life.bump.toFixed(4)};
   }
 
-  private startTransition(keepGroundPose = false): void {
+  private startTransition(keepGroundPose = false, next = this.phase): void {
+    // A returning grab can still have a full reach's velocity on its
+    // last frame. Carry at most half a tick of that motion into the air
+    // pose, keeping the full blend time for the limbs to settle.
+    const leavingAction = next==='air' && this.phase==='foot' && !legacySkateMotionReplay();
+    this.transitionDecay = leavingAction ? .5 * CONST.fixedStep : (next==='land'?LAND_BLEND_SECONDS:.18)*.25;
     const outgoing = keepGroundPose ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
     const prev = keepGroundPose ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
     this.fromPose = outgoing ?? this.capture(); this.fade = 0;
@@ -779,7 +793,10 @@ export class PlayableSkateMotion {
     const staysOnGroundPose = Boolean(this.groundPose) && this.enabled && this.nativeOwner===null &&
       Boolean(this.p.freeSkate) && Boolean(this.p.grounded) &&
       phase!=='dismount' && phase!=='air' && phase!=='foot';
-    this.startTransition(staysOnGroundPose);
+    // Ride and charge sample the same moving pose. Switching between
+    // them must preserve a blend still arriving from a different action.
+    const sameRide = (phase==='ride'||phase==='charge') && (this.phase==='ride'||this.phase==='charge');
+    if(!sameRide||legacySkateMotionReplay())this.startTransition(staysOnGroundPose,phase);
     this.phase = phase; this.time = 0; this.sourceName = name;
     if(phase==='dismount')this.dismountRunBlend=0;
     this.clip = name ? this.clips.get(name)! : null;
@@ -830,7 +847,8 @@ export class PlayableSkateMotion {
   }
   private prepareMount(dt: number, applyDeformations: PlayerAnimationOverlayContext['applyDeformations']): void {
     const holding=this.preparingMount;
-    if(holding&&!this.preparedMount)this.preparedMount=this.mountName(this.previousFootSpeed);
+    if(holding && (!this.preparedMount || !legacySkateMotionReplay() && this.mountPreparation < .45))
+      this.preparedMount=this.mountName(this.previousFootSpeed);
     this.mountPreparation=THREE.MathUtils.clamp(this.mountPreparation+(holding?dt/Math.max(1/60,TUNING.skateHoldTime):-dt/.18),0,1);
     if(!this.mountPreparation){this.preparedMount='';return;}
     this.sourceStance=this.p.stance;
@@ -904,7 +922,11 @@ export class PlayableSkateMotion {
     if(mounted)this.sourceStance=p.stance;
     const previousOwner=this.nativeOwner;
     this.nativeOwner=this.nativePoseOwner;
-    const leavingLibrary=previousOwner===null&&this.phase!=='foot'&&this.lastPose!==null;
+    // A loaded transition already owns the native rig. Carry that pose
+    // through the same reach as a grab out of a street ollie.
+    const fromVert = !legacySkateMotionReplay() && previousOwner===TRANSITION_OWNER &&
+      p.vertAir && this.nativeOwner===GRAB_OWNER && !p.specialGrab;
+    const leavingLibrary=(previousOwner===null&&this.phase!=='foot'||fromVert)&&this.lastPose!==null;
     // Carry the outgoing ride around with the deck. Arrive before the
     // glove touches down, even at shorter attack durations.
     const groundSpin = this.nativeOwner === SPIN_OWNER && p.groundSpinMotion;
@@ -1088,12 +1110,15 @@ export class PlayableSkateMotion {
       if (parkHeld && this.phase !== 'ride') {
         const wasCharge = this.phase === 'charge';
         this.ride();
-        if (wasCharge) {this.fromPose = null; this.fade = 1;}
+        if (wasCharge && legacySkateMotionReplay()) {this.fromPose = null; this.fade = 1;}
       } else if (charge && this.phase !== 'charge') {
         const riding = this.phase === 'ride';
         this.enter('charge','R_ANTIC_OLLIE_N_0_CYC');
-        if (riding) {this.fromPose = null; this.fade = 1;}
-      } else if (!charge && this.phase === 'charge') {this.ride(); this.fromPose = null; this.fade = 1;}
+        if (riding && legacySkateMotionReplay()) {this.fromPose = null; this.fade = 1;}
+      } else if (!charge && this.phase === 'charge') {
+        this.ride();
+        if (legacySkateMotionReplay()) {this.fromPose = null; this.fade = 1;}
+      }
       else if (pushing && pushSpeedAllowed && this.phase === 'ride') {
         this.pushFast = Math.abs(p.speed) > 10; this.enter('push-enter',this.pushName('INTO'));
       } else if (!pushing && (this.phase === 'push' || this.phase === 'push-enter')) {

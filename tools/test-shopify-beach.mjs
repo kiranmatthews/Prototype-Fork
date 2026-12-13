@@ -299,6 +299,50 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       level.update(dt);
       return Math.hypot(p.pos.x - x, p.pos.z - z) / dt;
     };
+    // Two approaches from the same take. On the short quarter the grind
+    // line runs through the chest sweep. On the long curved wall, a ray
+    // along the takeoff tangent predicts a flat landing inside the bowl.
+    const quarter = (low, spin = false) => {
+      p.respawn(level, true, true);
+      const dir = (low ? new THREE.Vector3(.573, 0, .82) : new THREE.Vector3(-.905, 0, -.425)).normalize();
+      p.resetPosition(level, low ? new THREE.Vector3(12.40, 11.2, 91.35) : new THREE.Vector3(20.64, 13.745, 14.41), dir);
+      p.camDir.copy(dir);
+      p.invulnTimer = 0;
+      p.standOnArrival = false;
+      p.charging = true;
+      p.chargeTimer = low ? .116 : .35;
+      p.speed = low ? 20.63 : 24.25;
+      let air = 0, peak = 0, tilt = 0;
+      for (let i = 0; i < 126; i++) {
+        const spinNow = spin && air === 18;
+        const moveX = spinNow ? -1 : !air && (low || i >= 6) ? 1 : 0;
+        stride(makeInput({ jumpHeld: true, moveX, grabPressed: air === 5, grabHeld: air >= 5 }));
+        if (spinNow) assert.ok(Math.abs(p.grabSpinAngle - dt * TUNING.grabSpinRate) < 1e-6,
+          'sideways drift added rotation to the first manual spin step');
+        if (p.isBailing || (air && p.grounded)) break;
+        if (p.vertAir) {
+          air++;
+          peak = Math.max(peak, p.vVel);
+          if (air > 8) tilt = Math.max(tilt, Math.abs(p.alignNormal.y));
+        }
+      }
+      return { air, peak, tilt };
+    };
+    for (const low of [true, false]) {
+      const { air, peak, tilt } = quarter(low);
+      assert.ok(air > (low ? 30 : 70) && peak > 12, 'the coping stopped the climb');
+      assert.ok(tilt < .02, 'the deck turned towards the floor in a wall hang');
+      assert.ok(p.grounded && !p.isBailing && p.sketchyT > 0 && p.speed > 0, 'a held grab should scrub speed on touchdown');
+    }
+    assert.ok(quarter(false, true).air > 70 && !p.isBailing, 'manual spin interrupted the hang');
+    playback.begin({ ...start, boardRulesPolicy: 2 });
+    try {
+      assert.equal(quarter(true).air, 0);
+      assert.ok(p.isBailing, 'earlier recordings still hit the grind line');
+      assert.ok(quarter(false).tilt > .75, 'earlier recordings keep their predicted landing plane');
+    } finally { playback.end(); }
+    p.respawn(level, true, true);
+
     const startRun = () => {
       walk(137, 11.2, 51, .66);
       p.walkRamp = 1;

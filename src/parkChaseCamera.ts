@@ -4,6 +4,7 @@ import {CameraLookOffset} from './cameraLook';
 import {syncChaseArmToFreeOrbit} from './shopifySkate/camera';
 import {PARK_SCALE, RIDER_SCALE} from './shopifySkate/riderScale';
 import {CONST, TUNING} from './tuning';
+import {legacySkateMotionReplay} from './boardRulesPolicy';
 import type {Player} from './player';
 import type {Level} from './level';
 
@@ -187,6 +188,7 @@ class ChaseArm {
   slack = false;
   standing = 0;
   lastWantYaw = NaN;
+  steering = 1;
   readonly trk = new THREE.Vector3();
   readonly trkVel = new THREE.Vector3();
   readonly lastDesired = new THREE.Vector3();
@@ -333,7 +335,7 @@ class ChaseArm {
     this.spinRate += (Math.abs(turn) * RAD / dt - this.spinRate) * ease(ARM.spinSmooth, dt);
     const swingSpeed = (moving ? ARM.swingSpeedMoving : ARM.swingSpeedStill) * this.framing.swing;
     const keep = 1 - ARM.spinKeep * swingSpeed / Math.max(this.spinRate, 1e-6);
-    const share = Math.max(ARM.spinShare, keep) * (1 - clamp01((speed - ARM.facingSpeed) / 2)) *
+    const share = this.steering * Math.max(ARM.spinShare, keep) * (1 - clamp01((speed - ARM.facingSpeed) / 2)) *
       (1 - smooth((Math.acos(clamp01(level)) * RAD - ARM.spinPitch) / 30));
     if (share <= 0) return;
     const to = Math.atan2(arm.x, arm.z) + turn * share;
@@ -347,7 +349,7 @@ class ChaseArm {
     if (turn > Math.PI) turn -= 2 * Math.PI; else if (turn < -Math.PI) turn += 2 * Math.PI;
     const off = Math.abs(turn) * RAD;
     if (off < .001) return;
-    const share = this.framing.swing;
+    const share = this.steering * this.framing.swing;
     let rate = mix(ARM.swingRate, ARM.swingRateMost, off / 45) * share;
     if (!moving) rate *= .4;
     const step = Math.min(off * ease(rate, dt), (moving ? ARM.swingSpeedMoving : ARM.swingSpeedStill) * share * dt) * DEG;
@@ -695,6 +697,8 @@ export class ParkChaseCamera {
   private level: Level | null = null;
   private swing = 0;
   private trackingBoard = false;
+  private recovering = false;
+  private chaseReturn = 0;
   private readonly shownTurn = new THREE.Quaternion();
   private readonly shownArm = new THREE.Vector3();
   private readonly desiredArm = new THREE.Vector3();
@@ -846,6 +850,13 @@ export class ParkChaseCamera {
     framing.trackTime = TUNING.parkCamFollow;
     framing.turnRate = TUNING.parkCamTurn;
     framing.swing = TUNING.parkCamSwing;
+    // Keep tracking position as a fall slows, but hold the bearing through
+    // the rise. Ease both pivots and travel steering back in together.
+    if (snap) { this.recovering = false; this.chaseReturn = 0; }
+    this.recovering = player.skateCameraBailing && !legacySkateMotionReplay() &&
+      (this.recovering || player.bailRecoveryK > 0 || Math.hypot(this.velocity.x, this.velocity.z) < 5);
+    this.chaseReturn = this.recovering ? 1 : Math.max(0, this.chaseReturn - dt / .38);
+    this.arm.steering = smooth(1 - this.chaseReturn);
     const yaw = this.previousYaw + wrapRadians(this.currentYaw - this.previousYaw) * clamp01(alpha);
     this.forward.set(Math.sin(yaw), 0, -Math.cos(yaw));
     this.feet.set(subject.x, subject.y, -subject.z).multiplyScalar(RIDER_SCALE);
@@ -855,7 +866,7 @@ export class ParkChaseCamera {
     if (player.tightropeWalking) this.armVelocity.set(0, 0, 0);
     // Looked round, the chase starts from where he is looking.
     syncChaseArmToFreeOrbit(this);
-    const hold = steer && this.strafeHold(player, controls);
+    const hold = (steer && this.strafeHold(player, controls)) || this.recovering;
     this.arm.update(dt, {grounded: this.grounded, grinding: this.grinding, tapping: this.tapping, hold,
       feet: this.feet, velocity: this.armVelocity, forward: this.forward, world: this.world});
     // The right stick and a mouse drag look round him in Shopify's units: its

@@ -28,6 +28,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
     let preparation=0,mountFrames=0,minBelow=Infinity,minAhead=Infinity,maxBoardStep=0,maxHeadStep=0,maxFootError=0,minSoleClearance=Infinity,source='',worstSole;
     for(let f=0;f<warmup+120;f++){
       const t=f-warmup,cancel=outcome==='cancel'&&t>=20;
+      // X is already down when the recovery hands control back.
+      if(warmup===0 && t===0)for(const player of players)player.bailRiseAge=.2;
+      // A crouch ending on the commitment step must also hand off once.
+      if(warmup===20 && outcome==='mount' && t===Math.ceil(60*TUNING.skateHoldTime)-1)
+        for(const player of players)player.crawlPose=.02;
       const held=t>=0&&(outcome!=='release'||t<20);
       const input=makeInput({moveY:cancel?0:1,jumpHeld:held,jumpPressed:held&&!previousHeld,jumpReleased:!held&&previousHeld,jumpCancelled:cancel});
       previousHeld=held;
@@ -59,7 +64,8 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
         }
         const delta=board.clone().sub(hips);minBelow=Math.min(minBelow,-delta.y);minAhead=Math.min(minAhead,delta.dot(p.axisF));
         const support=new THREE.Plane().setFromNormalAndCoplanarPoint(p.groundHit.normal,p.pos);
-        assert.ok(boardGroundClearance(motion.retarget.board,support)>=.002-1e-7,'mount deck went through the floor');
+        const clearance=boardGroundClearance(motion.retarget.board,support);
+        assert.ok(clearance>=.002-1e-7,`${outcome} at ${t} after ${warmup} ticks: deck clearance ${clearance}`);
         const relative=board.clone().sub(p.pos);
         if(previousBoard)maxBoardStep=Math.max(maxBoardStep,relative.distanceTo(previousBoard));
         if(previousHead)maxHeadStep=Math.max(maxHeadStep,head.distanceTo(previousHead));

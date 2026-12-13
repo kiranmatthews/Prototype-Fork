@@ -46,6 +46,30 @@ try {
   const result = {};
   process.on('exit', code => { if (code) console.log(JSON.stringify(result, null, 1)); });
 
+  // Rolling to a stop and getting up can swing both the skater's heading
+  // and the direction of his last tiny steps through a half-turn.
+  {
+    const cam = new ParkChaseCamera(), eye = shot(), p = rider();
+    run(.4, cam, eye, p);
+    p.skateCameraBailing = p.isBailing = true;
+    p.bailRecoveryK = .5;
+    const bearing = flat(eye);
+    for (let i = 0; i < 42; i++) {
+      p.skateCameraHeading.set(Math.sin(i * .34), 0, Math.cos(i * .34));
+      p.walkVelocity.set(i < 24 ? .9 : -.9, 0, 0);
+      tick(cam, eye, p, { velocity: p.walkVelocity });
+      assert.ok(degrees(flat(eye), bearing) < 3, 'getting up dragged the camera around');
+    }
+    p.skateCameraBailing = p.isBailing = false;
+    p.bailRecoveryK = 0;
+    p.skateCameraHeading.copy(EAST);
+    const running = { velocity: p.walkVelocity.copy(EAST).multiplyScalar(8), move: [0, 1] };
+    run(2 * dt, cam, eye, p, running);
+    assert.ok(degrees(flat(eye), bearing) < 3, 'the return to running snapped the camera');
+    run(2, cam, eye, p, running);
+    assert.ok(degrees(flat(eye), EAST) < 6, 'the chase never picked up the new direction');
+  }
+
   // Dropping from a ledge onto a steep transition can put the wall
   // camera almost opposite the walk camera in a single physics step.
   for (const hz of [30, 60, 120]) {

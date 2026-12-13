@@ -116,6 +116,7 @@ export class AirAttitude {
     private readonly projector = new AirProjector(),
     private readonly guards?: {
       crossingActive?: () => boolean;
+      holdVertPlane?: () => boolean;
       yawOwned?: () => boolean;
       sea?: (x: number, z: number) => number | null;
     },
@@ -167,7 +168,7 @@ export class AirAttitude {
   /** A vert air on a park wall's own plane. (An analytic pipe's hang keeps the engine's rules for its ends.) */
   private vertOurs(): boolean {
     const p = this.player as any;
-    return this.airborne() && p.vertAir && !p.hangPipe;
+    return this.airborne() && p.vertAir && !p.hangPipe && !this.guards?.holdVertPlane?.();
   }
 
   /** The board's lie is drawn here and not by the engine: a board air lined up with its flight and its landing,

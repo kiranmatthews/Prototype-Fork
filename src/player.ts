@@ -20,7 +20,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -1879,6 +1879,7 @@ export class Player {
   private bailMinimumFallTime = .32;
   private bailBalanceFall = false;
   private bailRiseAge = -1;
+  private bailStrideStart = 0;
   private readonly bailRiseMotion = new BailRiseMotion();
   private bailRecoveryBlend = 0; // outgoing tumble ownership at supported handoff
   private bailRecoverySprawl = 0; // captured limb spread, released on the same recovery clock
@@ -7526,6 +7527,7 @@ export class Player {
     // frame — otherwise you walk away with rotated/inverted controls until
     // something else happens to reset them (the halfpipe-bail hijack).
     if (bailWas > 0 && this.bailDownT === 0 && !this.freeSkate && (this.state === 'ride' || this.state === 'air')) {
+      this.bailStrideStart = this.bailRiseAge;
       // Collision is authoritative. The cached recovery vector is authored
       // before collide(), so a wall may have stopped or redirected it since;
       // axisF*speed is the actual final fixed-step velocity.
@@ -12482,6 +12484,10 @@ export class Player {
     if (landNow && hit) {
       this.footStudyImpact = Math.max(0, -this.vVel);
       const audibleSkateLanding = !this.skateSoundContact;
+      // The release sequence survives drifting beyond the coping.
+      const vertCatch = !legacySkateMotionReplay() && this.airFromSkate && this.freeSkate &&
+        (this.vertAir || this.pipeHang || this.vertBoardRelease.stage === 1 || this.vertBoardRelease.stage === 2) &&
+        !this.isBailing && !this.specialGrab && !this.specialGrabLanding && !this.specialFlip;
       const vertPressStillHeld =
         input.jumpHeld &&
         this.vertBoardRelease.pressArmed;
@@ -12720,14 +12726,19 @@ export class Player {
         this.advanceGrabRelease(dt);
       }
 
-      // GRAB LANDING RULES:
-      //  - Circle still held (or the pose still returning — grabRelease is
-      //    how long that takes) = bail. Release early enough to be neutral.
-      //  - Spin within spinTolerance of the travel line = clean landing.
-      //  - Spin within spinTolerance of the 180 line = clean SWITCH landing:
-      //    the stance flips and you ride away facing backward.
-      //  - Anything between = you landed funny: bail.
-      // Invincibility prevents the landing bail.
+      // On vert the hand can finish letting go as the knees compress.
+      // A release mostly complete earns the normal catch. Late or held
+      // grabs cost speed. Keep the drawn pose easing out in either case.
+      let rushedCatch = false;
+      if (vertCatch && this.grabPhase !== 'none') {
+        rushedCatch = this.grabPhase !== 'exit' || input.grabHeld ||
+          this.grabT + 1e-7 < TUNING.grabRelease * .6;
+        this.grabPhase = 'none';
+        this.grabT = 0;
+        this.grabGraceTimer = rushedCatch ? 0 : CONST.grabGrace;
+        this.grabBlockedUntilRelease = input.grabHeld;
+        this.queuedGrab = null;
+      }
       const TAU = Math.PI * 2;
       const a2 = ((this.grabSpinAngle % TAU) + TAU) % TAU;
       const dev0 = Math.min(a2, TAU - a2);
@@ -12761,8 +12772,12 @@ export class Player {
       const recovery = !legacyGeometryReplay() && !this.vertAir && Math.abs(this.speed) < 4 &&
         this.airPeakY - hit.y < 1.25 && Math.abs(this.grabSpinAngle) < Math.PI * 1.5 &&
         !flipLate && !this.airGrabShown && this.grabPhase === 'none';
-      const funny = (spun && offLine > sketchNet && !recovery) || lateSpecialFlip;
-      const sketchy = (spun && !funny && offLine > tol) || (flipLate && !funny);
+      // The trucks can scrub the last two ticks of a vert rotation.
+      // A board square across the fall line still cannot roll out.
+      const catchNet = vertCatch ? Math.max(sketchNet, Math.min(THREE.MathUtils.degToRad(73),
+        sketchNet + 2 * CONST.fixedStep * TUNING.grabSpinRate)) : sketchNet;
+      const funny = (spun && offLine > catchNet && !recovery) || lateSpecialFlip;
+      const sketchy = !funny && ((spun && offLine > tol) || flipLate || rushedCatch);
       if (this.grabPhase !== 'none' || funny) {
         if (this.invincible) {
           this.grabPhase = 'none';
@@ -17637,8 +17652,6 @@ export class Player {
           if (this.grabT >= CONST.grabTransition) this.grabPhase = 'held';
         }
         // A grab uses the same rotation axis as a bare air.
-        // The trajectory is locked either way — but land mid-pose or too far
-        // off-axis and you bail (a near miss is a sketchy landing now).
         const gsp = this.spinStick();
         if (gsp !== 0) {
           this.grabSpinAngle -= (TUNING.grabSpinRate) * Math.sign(gsp) * dt;
@@ -17652,8 +17665,8 @@ export class Player {
           this.awardHeldScore('grab',.25,grabTrickInfo(this.grabKind).rate);
         }
       } else {
-        // Released: reach back OUT of the pose. Only once that motion
-        // finishes does the payout window open — land before then = bail.
+        // The normal payout window opens when the hand returns. Vert
+        // catches can finish the release as the knees compress.
         if (this.grabPhase === 'enter' || this.grabPhase === 'held') {
           this.grabPhase = 'exit';
           this.grabT = 0;
@@ -24375,6 +24388,12 @@ export class Player {
       if (rail.coping && ((this.kiteTowing && s.point.y <= this.pos.y + 0.2) ||
           (authoredVert && Math.abs(s.point.y - this.pos.y) <= 0.2))) continue;
       if (this.groundHit && this.groundHit.normal.y < TUNING.steepStand) continue;
+      // Short quarters put the coping inside the body sweep while the
+      // trucks are still on the shallow part. Only a grind line above
+      // the climb yields. Freestanding and trip rails still hit.
+      if (!legacySkateMotionReplay() && this.freeSkate && rail.coping && edgeGrindLine &&
+          this.onTransition && this.groundHit && s.point.y > this.pos.y &&
+          mx * this.groundHit.normal.x + mz * this.groundHit.normal.z < 0) continue;
       // Vertical overlap: the rail line must sit within the body column (from a
       // shade below the feet up to a shade over the head) to count — a rail well
       // overhead is walk-under, one below the deck you're on is ignored.
@@ -29378,7 +29397,18 @@ export class Player {
       ? 1 - THREE.MathUtils.smoothstep(this.bailRecoverT / Math.max(.05, this.bailRecoverDuration), .5, .78) : 1;
     const corrected = physical ? this.articulated!.releaseSkinSupport(Math.max(0,(.012-distance)/support.normal.y)*arriving,dt) :
       rolling ? target : Math.max(target, (.025 - distance) / support.normal.y);
-    this.bailSupportOffset = corrected * rollWeight;
+    // Once running, the feet set stride height. Full-body support can
+    // still clear a low knee, but pulling a lifted foot down to the ramp
+    // yanked him through the first stride and sank the incoming deck.
+    const rising = !legacySkateMotionReplay() && !this.isBailing && this.bailRiseAge >= 0 && !rolling;
+    // Classic rolls carry a signed offset through the upright handoff.
+    // The physical rig already uses lift-only support during its rise.
+    const striding = rising && this.bailPhysics === 'active' && (this.charging || this.animationClipHint === 'player.run');
+    const prepare = rising && this.charging
+      ? THREE.MathUtils.smoothstep(this.skateCharge / Math.max(.01, TUNING.skateHoldTime), .3, .9) : 0;
+    const release = striding && corrected < 0
+      ? THREE.MathUtils.smoothstep(this.bailRiseAge - this.bailStrideStart, .04, .14) : 0;
+    this.bailSupportOffset = corrected * rollWeight * (1 - prepare) * (1 - release);
     if (Math.abs(this.bailSupportOffset) < 1e-5) return;
     const seated = physical ? this.riderG : this.bodyGroup;
     this.liftBailSkin(seated, measured);
@@ -29730,6 +29760,9 @@ export class Player {
           this.crawling || this.sliding || this.wallriding || this.grabbing) {
         this.skateMountT = -1;
       } else {
+        // The deck seats the shoes from commitment. The overlay blends
+        // from the last live stride.
+        if (!legacySkateMotionReplay()) this.bailRiseAge = -1;
         this.skateMountT += dt;
         if (this.skateMountT >= SKATE_MOUNT_DURATION) this.skateMountT = -1;
       }
@@ -29965,6 +29998,10 @@ export class Player {
     let intentFacing = false;
     const iceWalking = this.animationClipHint === ICE_WALK_CLIP_ID || this.animationClipHint === ICE_GLIDE_CLIP_ID;
     const slopeMotion = this.slipperySlopeFootMotion;
+    // Recovery can hand control back while facing across the new stride.
+    // Limit only the drawn turn, leaving the first movement input intact.
+    const risingOnFoot = !legacySkateMotionReplay() && this.bailRiseAge >= 0 && !this.isBailing &&
+      this.state === 'ride' && this.grounded && !this.freeSkate;
     const onFootRunReversal =
       this.walkTurnaround &&
       this.state === 'ride' &&
@@ -30005,6 +30042,11 @@ export class Player {
       // still faces the edge while the feet/deck retain their contact solver.
       targetYaw = wrapAngle(Math.atan2(this.teeterDirection.x, this.teeterDirection.z) -
         Math.PI - this.stance * (Math.PI / 2) * this.sidePose);
+    } else if (this.vertAir && !this.grounded && !legacySkateMotionReplay() &&
+        !this.isBailing && !this.spinePoseDuration && !this.rideRulesView?.crossingNormal) {
+      // Seating on a coping and drifting along it are not facing inputs.
+      // AirTurn supplies the base yaw. The player's spin goes on top.
+      targetYaw = this.visualYaw;
     } else if (iceWalking) {
       // Use this step's remapped input, including the first landing frame.
       // Coasting retains the last facing instead of turning back toward drift.
@@ -30101,7 +30143,7 @@ export class Player {
       this.visualYaw = stepFacingYaw(
         this.visualYaw,
         targetYaw,
-        RUN_REVERSAL_YAW_RATE * dt,
+        (risingOnFoot ? 4 * Math.PI : RUN_REVERSAL_YAW_RATE) * dt,
         turnSign,
       );
     } else if (this.wallPlantStickT > 0 || this.wallPlantSeatW > 0 || this.wallPlantSoleW > 0 || this.wallPlantPerchW > 0 ||
@@ -30113,6 +30155,9 @@ export class Player {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, rate * dt);
     } else if (this.tightropeRail !== null) {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 24 * dt);
+    } else if (risingOnFoot) {
+      const turn = wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 14 * dt);
+      this.visualYaw += THREE.MathUtils.clamp(turn, -4 * Math.PI * dt, 4 * Math.PI * dt);
     } else {
       this.visualYaw +=
         wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 14 * dt);
@@ -31036,8 +31081,8 @@ export class Player {
     }
 
     // Grab tuck + Crash front-flip + slide/crawl crouch + slam poses,
-    // blended (they're mutually exclusive in practice). The grab pose ramps
-    // over grabTransition — land while it's anywhere but flat and you bail.
+    // blended (they're mutually exclusive in practice). An ordinary vert
+    // grab can finish returning to neutral during the landing compression.
     // (a spine transfer is drawn in a grab of its own: the pose goes to it the same way, and no grab is taken)
     const transferGrab = this.spineGrabDrawn();
     if (transferGrab > 0) this.spineGrabShown = true;
@@ -31045,8 +31090,7 @@ export class Player {
     // reached for once the drawn one has been let go)
     else if (this.grabPose <= 0 || (this.grabbing && (this.grabKind === this.spinePoseGrab || this.grabPose <= 0.3))) this.spineGrabShown = false;
     const targetPose = this.spineGrabShown ? (this.grabbing ? 0 : transferGrab) : this.grabbing ? 1 : 0;
-    // reach IN at the snappy constant; the return-to-neutral matches the
-    // grabRelease slider, so what you see IS the bail window
+    // The reach uses a fixed time. The return follows the grabRelease slider.
     // (the transfer's own grab was never taken and has no bail window: it is let go in the time its release is drawn to)
     const grabRelease = Math.max(TUNING.grabRelease, 0.05);
     const grabRate =
@@ -31766,7 +31810,10 @@ export class Player {
     if (Math.abs(this.stickyTorso - 1) > 1e-4) this.playerAnimationBridge.modulateDeformations({ 'deform.torso.length': this.stickyTorso });
 
     // (the fold he drops in with is not a pump of the wall: only what is charged beyond it is)
-    const vertPump = this.freeSkate && this.grounded && this.onTransition && !this.isBailing ? Math.max(0, this.chargePose - this.dropInCrouchPose) : 0;
+    // Carry the pump through takeoff on the charge's own release curve.
+    // Dropping it in one tick straightened the knees and flung both arms.
+    const pumping = this.grounded ? this.onTransition : this.vertAir && !legacySkateMotionReplay();
+    const vertPump = this.freeSkate && pumping && !this.isBailing ? Math.max(0, this.chargePose - this.dropInCrouchPose) : 0;
     const spineMotion = this.spineTransferMotion();
     if(vertPump>0||spineMotion)this.playerAnimationBridge.modulateDeformations(skateVertElasticity(vertPump,spineMotion));
     // A vert air nobody is steering is not a held pose (VertAirMotion): chest,

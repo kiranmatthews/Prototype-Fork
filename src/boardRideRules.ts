@@ -2,7 +2,8 @@ import type {Vector3} from 'three';
 import type {Input} from './input';
 import type {Level} from './level';
 import type {Rail} from './rails';
-import {CONST} from './tuning';
+import {CONST, TUNING} from './tuning';
+import {legacySkateMotionReplay} from './boardRulesPolicy';
 import {AirAttitude} from './shopifySkate/airAttitude';
 import {AirProjector} from './shopifySkate/airProjection';
 import {AirTurn} from './shopifySkate/airTurn';
@@ -85,13 +86,28 @@ export class BoardRideRules {
     this.railHops = new RailHops(p);
     this.airTurn = new AirTurn(p, this.spine, () => this.level, this.projector);
     this.spine.onFly = () => this.airTurn.flyBegan();
+    // A straight forecast cuts across a curved bowl and sees its flat
+    // floor. Use the contact below the actual skater. Only hand a hang
+    // to the landing solver when descending clear of the wall.
+    const holdVertPlane = () => {
+      if (legacySkateMotionReplay() || !p.vertAir || p.grounded) return false;
+      const floor = p.groundHit;
+      if (p.vVel >= 0 || floor?.vert || floor?.halfpipe || floor?.mesh?.userData.pipeTransition) return true;
+      if (!floor) return Boolean(p.lockedCoping || p.parkWallGlue);
+      // A real deck underneath a drifting hang needs only the final
+      // fraction of the descent to get wheels down. Leave the apex alone.
+      const catchTime = .32;
+      return p.pos.y - floor.y > catchTime * (.5 * TUNING.pipeAirGravity * catchTime - p.vVel);
+    };
+    this.airTurn.holdVertPlane = holdVertPlane;
     this.airAttitude = new AirAttitude(p, () => this.level, this.projector, {
       crossingActive: () => this.spine.crossingActive,
+      holdVertPlane,
       yawOwned: () => this.airTurn.active,
       sea: (x, z) => this.sources()?.sea?.(x, z) ?? null,
     });
     this.airAttitude.install();
-    this.airTurn.upOwned = () => this.airAttitude.levelling;
+    this.airTurn.upOwned = () => holdVertPlane() || this.airAttitude.levelling;
     this.airTurn.landingIn = () => this.airAttitude.landsWithin;
     // (after the spine tilt and air attitude hooks: the turn's runs last before the engine's facing)
     this.airTurn.install();

@@ -99,6 +99,8 @@ export class AirTurn {
   private readonly wall = new THREE.Vector3();
   /** The board's lie is being turned onto a landing off this wall (`AirAttitude`): its up is not nudged from here. */
   upOwned: (() => boolean) | null = null;
+  /** On a held wall plane the engine keeps the facing we leave it. */
+  holdVertPlane?: () => boolean;
   /** Seconds until the landing that turn is fitted to, where one is plotted: his heading comes round in the same time. */
   landingIn: (() => number | null) | null = null;
   /** Signed yaw rate of the active graceful aerial turn (rad/s). */
@@ -403,12 +405,12 @@ export class AirTurn {
       return;
     }
 
-    // If the player takes manual rotation control mid-vert-air (outside a spine transfer),
-    // fold any partial AirTurn rotation seamlessly into `grabSpinAngle` (0.0° visual pop)
-    // and hand full rotation + miss/bail judgment straight to Player like the full game.
+    // Hand off to manual rotation without changing the drawn yaw. On a
+    // held wall leave any automatic turn in the base pose so only player
+    // input counts toward spin scoring and the landing.
     if (spinning && !this.spine.steering && (this.stage === 'turning' || this.stage === 'returning')) {
       const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z;
-      const baseYaw = this.squareLaunch
+      const baseYaw = this.holdVertPlane?.() ? p.visualYaw : this.squareLaunch
         ? (this.flipped ? this.target : this.start)
         : (Math.hypot(vx, vz) > 1.5 * dt ? wrap(Math.atan2(vx, vz) - Math.PI) : this.target);
       const carry = wrap(p.visualYaw - baseYaw);

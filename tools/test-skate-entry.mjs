@@ -40,16 +40,16 @@ await withSkateRuntime(async ({ player: p, level, TUNING, server, step }) => {
   recorder.start('__skate_entry_bank');
   recorder.record(makeInput());
   const take = recorder.export();
-  assert.equal(take.boardRulesPolicy, 2);
-  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, boardRulesPolicy: 3 }));
-  for (const boardRulesPolicy of [2, 1, undefined]) {
+  assert.equal(take.boardRulesPolicy, 3);
+  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, boardRulesPolicy: 4 }));
+  for (const boardRulesPolicy of [3, 2, 1, undefined]) {
     replay.begin({ ...take, boardRulesPolicy });
     try {
       assert.equal(level.boardRules, boardRulesPolicy !== undefined);
       stand();
       tick({ jumpPressed: true, jumpHeld: true });
       tick({ jumpHeld: true });
-      assert.equal(p.freeSkate, boardRulesPolicy !== 2, 'only older recordings should mount on the second tick');
+      assert.equal(p.freeSkate, (boardRulesPolicy ?? 0) < 2, 'only older recordings should mount on the second tick');
     } finally { replay.end(); }
   }
   jump(7);

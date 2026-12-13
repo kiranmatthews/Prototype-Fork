@@ -56,13 +56,15 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,TUNING,server})=>
   // A switch 540 released nine 60 Hz ticks before contact, inclusive of
   // the landing step. The 150 ms release is complete exactly at touchdown.
   const {GEOMETRY_POLICY, setGeometryReplayPolicy} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-  function grabLanding(ticks, angle = -3 * Math.PI) {
+  function grabLanding(ticks, angle = -3 * Math.PI, fromVert = false) {
     place();
     p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.pos.y=3;p.prevPos.copy(p.pos);
     p.vVel=0;p.grabPhase='held';p.grabSpinAngle=angle;
     const before=p.stance;
     for(let i=1;i<ticks;i++)step(makeInput());
     p.pos.y=.02;p.prevPos.copy(p.pos);p.vVel=-1;p.grabSpinAngle=angle;
+    // A vert air which drifted off the end can finish on flat ground.
+    if(fromVert)p.vertBoardRelease.stage=1;
     step(makeInput({grabHeld:ticks===0}));
     return before;
   }
@@ -75,6 +77,21 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,TUNING,server})=>
   setGeometryReplayPolicy(1);
   grabLanding(9); assert.ok(p.isBailing,'older takes keep their touchdown timing');
   setGeometryReplayPolicy(GEOMETRY_POLICY);
+  assert.equal(grabLanding(6,-3*Math.PI,true),-p.stance);
+  assert.ok(!p.isBailing && !p.sketchyT && p.comboLabels.includes('Switch 540°'));
+  const cleanSpeed=p.speed;
+  grabLanding(4,-3*Math.PI-THREE.MathUtils.degToRad(70),true);
+  assert.ok(!p.isBailing && p.sketchyT>0 && p.speed<cleanSpeed && p.comboLabels.includes('Sketchy Switch 540°'));
+  grabLanding(0,0,true);
+  assert.ok(!p.isBailing && p.sketchyT>0 && p.speed<cleanSpeed && p.grabBlockedUntilRelease);
+  grabLanding(6,Math.PI/2,true);
+  assert.ok(p.isBailing,'even a released vert grab cannot roll out broadside');
+  const {setLegacySkateMotionReplay}=await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+  setLegacySkateMotionReplay(true);
+  try {
+    grabLanding(6,-3*Math.PI,true);
+    assert.ok(p.isBailing,'older takes keep their original vert timing');
+  } finally { setLegacySkateMotionReplay(false); }
   // A catch finishing on the touchdown tick scores once; an actually
   // unfinished ordinary flip gets the shared sketchy touchdown and loses its points.
   place();p.pos.y=.02;p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.vVel=-1;

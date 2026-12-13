@@ -18,6 +18,12 @@ let legacySlopeMount = false;
 export function setLegacySlopeMountReplay(value: boolean): void { legacySlopeMount = value; }
 export function legacySlopeMountReplay(): boolean { return legacySlopeMount; }
 
+// V3 keeps the hang in the wall frame, clears low coping and judges
+// catches on the board. Old takes also need the pose that fed their falls.
+let legacySkateMotion = false;
+export function setLegacySkateMotionReplay(value: boolean): void { legacySkateMotion = value; }
+export function legacySkateMotionReplay(): boolean { return legacySkateMotion; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;
