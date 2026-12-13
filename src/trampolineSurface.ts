@@ -1,4 +1,4 @@
-import type { Object3D } from 'three';
+import { MathUtils, type Object3D } from 'three';
 import type { CustomComponent } from './level';
 
 /** Upward metres per second before the held-Jump multiplier. On movers,
@@ -10,13 +10,27 @@ export function trampolineBounce(c: CustomComponent): number {
 
 // Playback can start after the level has been built. Choose the original
 // impulse at contact so a recorded chain still meets the same platforms.
-let replayPolicy: 0 | 1 | 2 = 2;
-export function setTrampolineReplayPolicy(policy: 0 | 1 | 2): void { replayPolicy = policy; }
+export const TRAMPOLINE_POLICY = 3;
+export type TrampolinePolicy = 1 | 2 | typeof TRAMPOLINE_POLICY;
+let replayPolicy: 0 | TrampolinePolicy = TRAMPOLINE_POLICY;
+export function setTrampolineReplayPolicy(policy: 0 | TrampolinePolicy): void { replayPolicy = policy; }
 export function legacyTrampolineReplay(): boolean { return replayPolicy === 0; }
 export function trampolineLaunchSpeed(bounce: number, mesh?: Object3D): number {
   if (replayPolicy === 0) return mesh?.userData.trampolineLegacyBounce ?? bounce;
   if (replayPolicy === 1) return mesh?.userData.trampolineFirstConversion ?? bounce;
   return bounce;
+}
+
+export const NORMAL_FLIGHT = { vertical: 1, planar: 1, rounding: 0 };
+
+/** The unboosted rating sets the tempo so holding Jump extends the flight.
+ * Ease the short nets through the apex. Allow for that extra hang time
+ * in the travel across the pad so the same inputs still reach the shelf. */
+export function trampolineTiming(bounce: number, mesh?: Object3D) {
+  const originalMarine = mesh?.userData.trampolineNetBounds && mesh.userData.trampolineFirstConversion === undefined;
+  if (replayPolicy < TRAMPOLINE_POLICY || originalMarine) return NORMAL_FLIGHT;
+  const rounding = 1 - MathUtils.smoothstep(bounce, 24, 39);
+  return { vertical: 1 - .24 * rounding, planar: 1 - .30 * rounding, rounding };
 }
 
 /** The rope opening measured inside Carlisle's asymmetric metal housing.

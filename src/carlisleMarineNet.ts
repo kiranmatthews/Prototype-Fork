@@ -36,9 +36,8 @@ const deform = /* glsl */`
     float radius=length(hit);
     float local=exp(-dot(hit,hit)*2.8);
     float envelope=.18+.82*dome;
-    // The short framed nets load in three ticks. Their return wave then
-    // travels at the same rate as the marine net, including in shadow passes.
-    float t=netAge+netImpact.w*min(.05,netAge);
+    // Both webs take about 90 ms to reach full compression.
+    float t=netAge;
     float settle=1.-smoothstep(1.4,2.,t);
     float rebound=sin(t*15.)*exp(-t*2.8)*1.3;
     float wave=sin(radius*11.-t*17.)*exp(-pow((radius-t*1.4)/.32,2.))*exp(-t*2.5)*.15;
@@ -184,7 +183,7 @@ export class CarlisleMarineNet {
           objectNormal=normalize(vec3(objectNormal.x-dx*objectNormal.y,objectNormal.y,objectNormal.z-dz*objectNormal.y));
         `);
       };
-      material.customProgramCacheKey=()=>`marine-rope-v5-${material.type}`;
+      material.customProgramCacheKey=()=>`marine-rope-v6-${material.type}`;
     }
     this.mesh=new THREE.Mesh(shared.geometry,this.material);this.mesh.name='Woven ropes, knots and eight threaded lashings';
     this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.customDepthMaterial=this.depth;this.mesh.customDistanceMaterial=this.distance;
@@ -206,7 +205,7 @@ export class CarlisleMarineNet {
     const depth=this.impactDepth(speed);
     const b=this.uniforms.netBounds.value;
     // A native rim contact transmits its load to the adjacent bound edge.
-    this.uniforms.netImpact.value.set(THREE.MathUtils.clamp(x,b.x-b.z*.94,b.x+b.z*.94),THREE.MathUtils.clamp(z,b.y-b.w*.94,b.y+b.w*.94),depth,this.framed?1:0);this.uniforms.netAge.value=0;
+    this.uniforms.netImpact.value.set(THREE.MathUtils.clamp(x,b.x-b.z*.94,b.x+b.z*.94),THREE.MathUtils.clamp(z,b.y-b.w*.94,b.y+b.w*.94),depth,0);this.uniforms.netAge.value=0;
     this.diagnostics.impacts++;this.diagnostics.hit=[x,z];this.diagnostics.depth=depth;this.diagnostics.age=0;
   }
   /** A one-step lease: supported walkers renew it after each simulation step.

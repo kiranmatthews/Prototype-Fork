@@ -4,17 +4,17 @@ import type { AnimationClip, PoseBuffer, RigDefinition, QuaternionTuple, Vec3Tup
 
 /** Presentation tuning only. Launch impulse, gravity and steering stay in Player. */
 export const LAUNCH_JUMP = {
-  pushSeconds: .19,
-  riseLoopAt: .88,
-  gatherSeconds: .38,
-  loopSeconds: 1.36,
+  pushSeconds: .24,
+  riseLoopAt: .94,
+  gatherSeconds: .42,
+  loopSeconds: 1.8,
   minimumCameraWeight: .12,
   waistPivot: .78,
-  pedalHipSwing: .48,
-  pedalKneeSwing: .62,
+  pedalHipSwing: .44,
+  pedalKneeSwing: .56,
   pedalKneeLag: .13,
-  pedalRiseCycles: 1,
-  pedalRiseBlend: .18,
+  pedalRiseCycles: .70,
+  pedalRiseBlend: .56,
   pedalRiseStart: .22,
 } as const;
 export const LAUNCH_CLIPS = {
@@ -32,10 +32,12 @@ export interface LaunchPresentation {
   board: boolean;
 }
 export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number, riseSeconds = Infinity): number {
-  // Leave room for the turn and pedal cycle on short springs. Long launches
-  // keep the original timing for loading the legs and pushing off.
+  // Let the knees load with the ropes before the full extension.
   const push = Math.max(.001, Math.min(LAUNCH_JUMP.pushSeconds, .22 * riseSeconds));
-  if (elapsed < push) return .22 * Math.max(0, elapsed / push);
+  if (elapsed < push) {
+    const t = Math.max(0, elapsed / push);
+    return .22 * t * (.65 + .35 * t);
+  }
   const ascent = Math.max(0, 1 - speed / Math.max(1, initialSpeed));
   const pushFraction = ascent * push / elapsed;
   return Math.min(1, .22 + .78 * Math.max(0, ascent - pushFraction) / Math.max(.01, LAUNCH_JUMP.riseLoopAt - pushFraction));
@@ -114,11 +116,14 @@ function build(rigId: string, phase: 'rise' | 'float' | 'gather', board: boolean
   const beat=(p:number,keys:number[],idle:number,amp=0,lag=0,catchValue=idle)=>phase==='rise'
     ?curve(keys,p):phase==='float'?idle+amp*wave(p,lag):THREE.MathUtils.lerp(idle,catchValue,smooth(p));
   const pedal=(p:number,keys:number[],idle:number,amp:number,lag:number,catchValue:number)=>{
-    if(phase!=='rise')return beat(p,keys,idle,amp,lag,catchValue);
-    // Keep the initial load/extension, then pedal during the same rising arc
-    // as the slow turn. One whole cycle meets the float's opening leg pose.
+    // One broad exchange of the leading leg through the turn. Keep the
+    // ankle following the knee across the seam, wherever the pedal ends.
+    const span=LAUNCH_JUMP.pedalRiseCycles;
+    const start=(1-span)/2;
+    if(phase==='float')return idle+amp*wave(start+span+p,lag);
+    if(phase==='gather')return beat(p,keys,idle,amp,lag,catchValue);
     const cycle=Math.max(0,(p-LAUNCH_JUMP.pedalRiseStart)/(1-LAUNCH_JUMP.pedalRiseStart));
-    return THREE.MathUtils.lerp(curve(keys,p),idle+amp*wave(cycle*LAUNCH_JUMP.pedalRiseCycles,lag),
+    return THREE.MathUtils.lerp(curve(keys,p),idle+amp*wave(start+cycle*span,lag),
       smooth(cycle/LAUNCH_JUMP.pedalRiseBlend));
   };
   const pitch=(p:number)=>beat(p,[.04,.15,-.18,-.64,.08,.64],.64,.065,0,.02);
@@ -168,7 +173,7 @@ function build(rigId: string, phase: 'rise' | 'float' | 'gather', board: boolean
     rootMotion:'presentation waist pivot only; world translation belongs to gameplay',
     motionDesign:'footage reconstruction: load, extend, backward opening, asymmetric float, landing gather',
     ...(board?{launchUpperBodyOnly:true}:{}),
-    ...(!board&&phase!=='gather'?{launchPedalRevision:1}:{}),
+    ...(!board&&phase!=='gather'?{launchPedalRevision:2}:{}),
   };
   if(phase==='rise')clip.markers=[['compression',.065],['push',.22],['open',.46],['float',1]].map(([name,p])=>({id:`${id}:${name}`,name:String(name),time:Number(p)}));
   return clip;

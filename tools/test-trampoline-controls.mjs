@@ -82,18 +82,20 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   const start=launch(x,{board,held}),clips=new Set(),turn=[];
   assert.equal(start.vy,bounce*(held?1.25:1));
   assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
-  let peak=0;
-  for(let frame=0;frame<120&&p.trampolineAir&&!p.grounded;frame++){
+  let peak=0,frame=0,lastY=start.y,fastestRelease=0;
+  for(;frame<150&&p.trampolineAir&&!p.grounded;frame++){
    clips.add(p.animationClipHint);
    peak=Math.max(peak,p.pos.y-start.y);
    if(p.launchSomersaultProgress!==null)turn.push(p.launchSomersaultProgress);
    tick({moveX:1});p.commitRenderStep(level);
-   if(!frame)assert.ok(Math.abs(p.pos.x-x-TUNING.walkSpeed*dt)<.001,'short launch sidestep');
-   if(frame===1 || frame===9){
+   if(!frame)assert.ok(Math.abs(p.pos.x-x-.7*TUNING.walkSpeed*dt)<.001,'short launch sidestep');
+   if(frame<21){
     const y=p.pos.y;
     p.applyRenderInterpolation(1);
-    if(frame===1) assert.ok(p.group.position.y<start.y-.1,'net and rider should compress together');
-    else assert.ok(Math.abs(p.group.position.y-y)<.002,'rider should have followed the release');
+    if(frame===3) assert.ok(p.group.position.y<start.y-.1,'net and rider should compress together');
+    if(frame===20) assert.ok(Math.abs(p.group.position.y-y)<.002,'rider should have followed the release');
+    fastestRelease=Math.max(fastestRelease,p.group.position.y-lastY);
+    lastY=p.group.position.y;
     assert.equal(p.pos.y,y);
     p.restoreRenderPose();
    }
@@ -102,14 +104,15 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
   assert.ok(p.grounded&&!p.isBailing&&p.launchPresentation===null);
   assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
-  rows.push({x,board,held,peak});
+  assert.ok(fastestRelease<1.3*start.vy*dt,'sudden vertical catch-up after net release');
+  rows.push({x,board,held,peak,frame,travel:p.pos.x-start.x});
  }
  const {Recorder,Replayer,isReplayFile}=await server.ssrLoadModule('/src/replay.ts');
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,2);
- assert.equal(isReplayFile({...current,trampolinePolicy:3}),false);
+ assert.equal(current.trampolinePolicy,3);
+ assert.equal(isReplayFile({...current,trampolinePolicy:4}),false);
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);
@@ -120,6 +123,23 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  assert.equal(launch(80,{held:false}).vy,17.5);
  assert.equal(launch(110,{held:true}).vy,25);
  assert.equal(launch(0,{held:false}).vy,64);
+ playback.end();
+ // Replay the previous release. Compare the same pads, boost choices and
+ // steering on both feet and wheels, including moving takeoffs.
+ playback.begin({...current,trampolinePolicy:2});
+ for(const row of rows.filter(r=>r.x===80||r.x===110||r.x===130)){
+  const start=launch(row.x,row);
+  let frame=0,peak=0;
+  while(frame<120&&p.trampolineAir&&!p.grounded){
+   peak=Math.max(peak,p.pos.y-start.y);
+   tick({moveX:1});frame++;
+  }
+  assert.ok(p.grounded&&!p.isBailing);
+  if(row.x===80&&!row.held)assert.equal(frame,59,'earlier recording lost its flight time');
+  assert.ok(row.frame>1.35*frame && row.frame<1.55*frame,'short flight should have a longer arc');
+  assert.ok(Math.abs(row.peak-peak)<.01,'retiming changed the height');
+  assert.ok(Math.abs(row.travel-(p.pos.x-start.x))<.4,'same input overshot the landing');
+ }
  playback.end();
  assert.equal(launch(80,{held:false}).vy,21);
  assert.ok(p.launchCameraPresentation);

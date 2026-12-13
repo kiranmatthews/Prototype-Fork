@@ -6,7 +6,7 @@ import { LedgeHandMotion } from './animation/ledgeHands';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { legacyTrampolineReplay, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
+import { legacyTrampolineReplay, NORMAL_FLIGHT, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -2019,6 +2019,7 @@ export class Player {
   private launchVy = 0; // vertical pop this air started with — scales the double-jump window
   private trampolineAir = false;
   private trampolineLaunchSpeed = 0;
+  private trampolineTiming = NORMAL_FLIGHT;
   private trampolineElapsed = 0;
   private trampolineTakeoffY = 0;
   private trampolineDip = 0;
@@ -2031,6 +2032,11 @@ export class Player {
     return THREE.MathUtils.smoothstep(rise, 12, 55);
   }
 
+  private get springTiming() {
+    return this.trampolineAir && this.bounceJump && !this.isBailing && !this.slamActive &&
+      !this.vertAir && !this.doubleJumpAir && !this.airSpinGlideActive ? this.trampolineTiming : NORMAL_FLIGHT;
+  }
+
   /** Camera owns the whole spring flight, including its optional second pop.
    * A temporary flip must not release the shot or restart its launch identity. */
   get launchCameraPresentation(): LaunchPresentation | null {
@@ -2039,15 +2045,18 @@ export class Player {
         (!this.bounceJump && !this.emergencyEjectLandingPending)) return null;
     const strength = this.trampolineAirStrength;
     if (legacyTrampolineReplay() && strength < LAUNCH_JUMP.minimumCameraWeight) return null;
-    const riseSeconds = this.trampolineLaunchSpeed / Math.max(1, TUNING.riseGravity);
+    const rate = this.springTiming.vertical;
+    const riseSeconds = this.trampolineLaunchSpeed / (Math.max(1, TUNING.riseGravity) * rate);
     const gatherSeconds = Math.min(LAUNCH_JUMP.gatherSeconds, Math.max(.1, riseSeconds * .35));
     const floor = this.groundBelowIsFatal ? null : this.groundBelowY;
+    // Start reaching for the floor while the descent is still accelerating.
+    const drop = floor === null ? 0 : Math.max(0, this.pos.y - floor);
     const contactTime = floor !== null && this.vVel < 0
-      ? Math.max(0, this.pos.y - floor) / Math.max(1, -this.vVel) : Infinity;
+      ? 2 * drop / (rate * (Math.sqrt(this.vVel ** 2 + 2 * this.airGravityAt() * drop) - this.vVel)) : Infinity;
     return {id:this.trampolineLaunchId,strength:Math.max(LAUNCH_JUMP.minimumCameraWeight,strength),elapsed:this.trampolineElapsed,
       rise:this.emergencyEjectLandingPending?1:launchRiseProgress(this.trampolineElapsed,this.vVel,this.trampolineLaunchSpeed,riseSeconds),
       gather:THREE.MathUtils.clamp(1-contactTime/gatherSeconds,0,1),
-      verticalSpeed:this.vVel,board:this.airFromSkate};
+      verticalSpeed:this.vVel*rate,board:this.airFromSkate};
   }
   /** Let Abandon Ship finish its flip, then resume the spring float/gather.
    * Physics still owns the second pop, momentum and supported landing roll. */
@@ -4967,14 +4976,24 @@ export class Player {
       net.press(_renderDelta.x,_renderDelta.z);
       this.netRenderOffset.setFromMatrixColumn(support.matrixWorld,1)
         .multiplyScalar(net.weightOffset(_renderDelta.x,_renderDelta.z));
-    }else if(this.trampolineDip>0 && this.trampolineAir && this.bounceJump && this.trampolineElapsed<.17){
-      // Let the shoes or wheels ride the web down through the compression
-      // pose, then catch up during extension. Collision and control stay live.
-      const age=this.trampolineElapsed;
-      const load=Math.sin(Math.min(1,(age+CONST.fixedStep)/.05)*Math.PI/2);
-      const release=THREE.MathUtils.smoothstep(age,.033,.14);
+    }else if(this.trampolineDip>0 && this.trampolineAir && this.bounceJump && this.trampolineElapsed<.34){
+      // Follow the web to the bottom, then join the arc with matching
+      // velocity at both ends. A straight pose fade doubles the lift speed.
+      const age=this.trampolineElapsed, load=4*CONST.fixedStep;
       const rise=Math.max(0,this.pos.y-this.trampolineTakeoffY);
-      this.netRenderOffset.set(0,-(rise+load*this.trampolineDip)*(1-release),0);
+      if(age<=load){
+        const weight=Math.sin((age+CONST.fixedStep)/(load+CONST.fixedStep)*Math.PI/2);
+        this.netRenderOffset.set(0,-rise-weight*this.trampolineDip,0);
+      }else{
+        const speed=this.trampolineLaunchSpeed*this.trampolineTiming.vertical;
+        const gravity=TUNING.riseGravity*this.trampolineTiming.vertical**2;
+        const duration=Math.min(.25, .4*speed/Math.max(1,gravity));
+        const t=Math.min(1,(age-load)/duration);
+        const atLoad=speed-gravity*(load+CONST.fixedStep*.5);
+        const gap=this.trampolineDip+load*(atLoad+gravity*load*.5);
+        const lag=(gap*(1+2*t)+atLoad*duration*t)*(1-t)**2;
+        this.netRenderOffset.set(0,-Math.min(lag,rise+this.trampolineDip),0);
+      }
     }else{
       // Release the visual seating through takeoff, without popping the model
       // up or adding any velocity/height to the actual jump.
@@ -5423,6 +5442,7 @@ export class Player {
     this.bounceRefresh();
     this.trampolineAir = true;
     this.trampolineLaunchSpeed = this.vVel;
+    this.trampolineTiming = trampolineTiming(bounce, hit.mesh);
     this.trampolineElapsed = 0;
     this.trampolineTakeoffY = this.pos.y;
     this.trampolineDip = 0;
@@ -11502,6 +11522,12 @@ export class Player {
             ? TUNING.rampFallGravity // ramp/downhill launch: ballistic fall, THPS-style
             : TUNING.boardFallGravity
           : TUNING.fallGravity;
+    // Ease short springs through the apex. Switching from 33 to 119 at
+    // zero vertical speed made the downward half look like a slam.
+    if (verticalSpeed <= 0 && this.springTiming.rounding > 0) {
+      const falling = THREE.MathUtils.smoothstep(-verticalSpeed, 0, .65 * this.trampolineLaunchSpeed);
+      flatG = THREE.MathUtils.lerp(flatG, TUNING.riseGravity, this.springTiming.rounding * (1 - falling));
+    }
     // ON-FOOT SPIN GLIDE: slowed helicopter descent while spinning off the
     // board, with a smooth ease back to snappy fallGravity when released.
     if (!board && verticalSpeed <= 0 && !this.isBailing) {
@@ -11868,6 +11894,10 @@ export class Player {
       sfx.play('woosh3', 0.8);
     }
 
+    // Integrate each axis in spring time, including the acceleration
+    // and the measured landing speed. Input and world time stay live.
+    const timing = this.springTiming;
+    const verticalDt = dt * timing.vertical, travelDt = dt * timing.planar;
     const railRagdoll =
       this.isBailing && this.ragActive && this.articulated?.active && this.articulated.body.railFree
         ? this.articulated.body
@@ -11946,7 +11976,7 @@ export class Player {
         this.airSpinGlideEaseT = Math.max(0, this.airSpinGlideEaseT - dt);
       }
       const g = this.airGravityAt();
-      this.vVel -= g * dt;
+      this.vVel -= g * verticalDt;
       // Soft helicopter descent cap while spin-gliding on foot. Eases in
       // smoothly so catching a fast fall feels cushioned rather than snapped.
       if (this.airSpinGlideActive) {
@@ -12054,32 +12084,36 @@ export class Player {
         // An authored pad keeps its finite speed window across a jump, just as on the ground.
         const carryCap = Math.max(TUNING.downhillMax, this.grindBoostT > 0 ? this.speedPadCap : 0, this.skateOverdriveCeiling);
         const cap = this.gravityTrackAir ? Math.max(carryCap,Math.abs(this.speed)) : carryCap;
-        this.speed = THREE.MathUtils.clamp(this.speed + rate * input.moveY * dt, -cap, cap);
+        this.speed = THREE.MathUtils.clamp(this.speed + rate * input.moveY * travelDt, -cap, cap);
       }
       // Every spring allows a sidestep on the board. Only tall arcs need
       // the extra lateral speed and braking authority.
       // Neutral input adds no drift and leaves carried forward speed intact.
       if (study) {
-        this.pos.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL) * dt);
+        this.pos.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL) * travelDt);
       } else if ((footAir || (springAir && (!legacyTrampolineReplay() || springControl > 0))) && Math.abs(input.moveX) > 0.05) {
         this.pos.addScaledVector(
           this.axisL,
-          input.moveX * lateralSpeed * diag * doubleScale * dt,
+          input.moveX * lateralSpeed * diag * doubleScale * travelDt,
         );
       }
     }
 
     const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
     if (!railRagdoll) {
-      this.pos.addScaledVector(this.axisF, this.speed * dt);
+      this.pos.addScaledVector(this.axisF, this.speed * travelDt);
       // A side-hop is a launch impulse, independent of later spin/grab input.
       // Both campaign and park controls carry it through the complete flight.
       if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
       if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
-      this.pos.y += this.vVel * dt;
+      this.pos.y += this.vVel * verticalDt;
+      // Semi-implicit Euler loses half a step of lift. Retain the same
+      // correction as the original arc, even on a slower spring clock.
+      if (verticalDt < dt && this.vVel > 0)
+        this.pos.y -= .5 * TUNING.riseGravity * (dt - verticalDt) * verticalDt;
     }
-    const incomingPlanarX = (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-6);
-    const incomingPlanarZ = (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-6);
+    const incomingPlanarX = (this.pos.x - this.prevPos.x) / Math.max(travelDt, 1e-6);
+    const incomingPlanarZ = (this.pos.z - this.prevPos.z) / Math.max(travelDt, 1e-6);
     this.airPeakY = Math.max(this.airPeakY, this.pos.y);
 
     // Commit once from actual travel, not camera-relative facing or a raw key.

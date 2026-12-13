@@ -17562,3 +17562,11 @@ Playable on the island map in Chromium at native resolution about nine minutes a
 On iOS Home Screen launches the game now anchors the menus, map, touch controls and full-screen effects to the same non-scrolling page as the loading art. Buttons stay inside the layout viewport. The map's level card and time records project onto the displayed canvas so they line up with their controls.
 
 The production build, release size and focused loading, map and touch checks passed. At MAX/native, `tools/test-home-screen-continue.mjs` opened a temporary save with Continue, visited the map and Options, returned to the map, entered a level and paused. The canvas stayed at 951 × 669 with page scale 1, no fixed layer spanning the right edge and no browser errors. Rotation and smaller-window checks passed too. Chromium cannot verify how iOS paints the area behind the clock.
+
+## 2026-12-13 — Slower trampoline arcs and leg swings
+
+Playable in the full game at native resolution about ten minutes after the request. Small springs take more time to load, lift and fall. Gravity builds gradually through the apex. Slower horizontal travel keeps the same shelf within reach. The effect tapers off with spring strength, and the original marine transfers keep their flight times. Ordinary jumps, the air pop and the world clock are unchanged. Earlier replays retain their original timing.
+
+The net and rider compress together. A curved release carries his feet or wheels into the rising arc. His legs exchange the lead once and carry the same pedal phase into a 1.8 s float loop. He starts reaching for the ground based on estimated time to contact. Catalog revision 47 updates unedited stock poses.
+
+At 60 Hz the Side Platform Lab test rose 6.51 m in a flight lasting 85 frames, previously 59. Holding Jump gave 10.22 m in 106 frames, previously 73. Verified both Side Pipe landings and the 5 m shelf, the moving springboard, Carlisle Harbour, Tribal Run and Crystal Trial 16. Compared all 12 converted settings on foot and on the board. The trampoline, launch, animation suite, build and release size checks passed. Chromium covered foot and board landings at MAX/native with no console errors.

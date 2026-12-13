@@ -185,7 +185,7 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
     ? id.replace('player.native-air-','player.') : id;
   from = nativeAir(from); to = nativeAir(to)!;
   if (!from) return 0;
-  if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .045 : .14;
+  if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .075 : .14;
   if (isLaunchClip(from)) return to === LAND_CLIP_ID ? LAND_IMPACT_CROSSFADE_SECONDS : .12;
   if (to === SLOPE_SLIDE_CLIP_ID) return .12;
   if (from === SLOPE_SLIDE_CLIP_ID) return .14;

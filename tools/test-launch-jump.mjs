@@ -68,6 +68,25 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
   }
   const area=Math.abs(pedal.slice(1).reduce((a,p,i)=>a+pedal[i][0]*p[1]-p[0]*pedal[i][1],0))/2;
   assert.ok(area>.15,'shoe motion collapsed to a straight kick instead of an oval');
+  // A short spring gets one unhurried exchange of the leading foot.
+  const riseClip=suite.clips.find(c=>c.id===LAUNCH_CLIPS.rise);
+  const legAngle=(pose,joint)=>new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...pose.joints[joint].quaternion),'XYZ').x;
+  const finalRise=a.sampleComposedClip(riseClip,riseClip.duration,motion);
+  const firstFloat=a.sampleComposedClip(float,0,motion);
+  for(const part of ['hip','knee','ankle','toe'])for(const side of ['Left','Right']){
+    const id=part+side;
+    assert.ok(Math.abs(legAngle(finalRise,id)-legAngle(firstFloat,id))<1e-6,id+' snapped at the apex');
+  }
+  let previous,fastest=0;
+  for(let i=0;i<=50;i++){
+    const phase=launchRiseProgress(i/60,21*(1-i/50),21,50/60);
+    if(phase<.22)continue;
+    const pose=a.sampleComposedClip(riseClip,phase*riseClip.duration,motion);
+    if(previous)for(const joint of ['hipLeft','hipRight','kneeLeft','kneeRight'])
+      fastest=Math.max(fastest,Math.abs(legAngle(previous,joint)-legAngle(pose,joint)));
+    previous=pose;
+  }
+  assert.ok(fastest<.15,'leg flick during the turn: '+fastest);
   for(const apex of [.8,2,4]){
     let last=-1;
     for(let t=0;t<=apex+.2;t+=1/120){const phase=launchRiseProgress(t,50*(1-t/apex),50);assert.ok(phase>=last&&phase<=1);last=phase;}

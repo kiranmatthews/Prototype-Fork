@@ -344,7 +344,7 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 46);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 47);
   // (46 retimed and reauthored both board climbs)
   // (45 added going up a ledge with the board: the board clamber and the board ledge grab)
   // (44 added the clamber onto a box on foot)
