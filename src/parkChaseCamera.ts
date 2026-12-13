@@ -257,7 +257,7 @@ class ChaseArm {
     const flat = distance * Math.cos(tilt * DEG);
     // Travelling at the camera, the arm goes slack and lets him pass beside it.
     const away = moving ? armDir.dot(travel) : 1;
-    if (!hold && !this.slack && moving && away < ARM.slackEnter && out <= flat * 1.4) { this.slack = true; this.passSign = 0; }
+    if (!hold && this.steering > 0 && !this.slack && moving && away < ARM.slackEnter && out <= flat * 1.4) { this.slack = true; this.passSign = 0; }
     else if (this.slack && (hold || !moving || away > ARM.slackLeave || out > flat * 1.4)) this.slack = false;
     if (this.slack) {
       this.lastWantYaw = NaN;
@@ -294,7 +294,7 @@ class ChaseArm {
     }
     const span = Math.max(.5, Math.hypot(base.x - this.ground.x, base.z - this.ground.z));
     let want = base.y + Math.min(ARM.heightMost * framing.height, Math.max(.4, span * Math.tan(tilt * DEG)));
-    const roof = this.roofOver(subject.world) ?? Infinity;
+    const roof = framing.clear ? Infinity : this.roofOver(subject.world) ?? Infinity;
     if (roof === Infinity) this.roof = Infinity;
     else if (snap) this.roof = roof;
     else {
@@ -419,6 +419,10 @@ class ChaseArm {
 
   /** Keep the level out from between the camera and him. */
   private collide(world: ArmWorld, from: THREE.Vector3, to: THREE.Vector3, dt: number, snap: boolean): void {
+    if (this.framing.clear) {
+      this.position.copy(to); this.clearance.reset(); this.reach = -1;
+      return;
+    }
     sight.subVectors(to, from);
     const span = sight.length();
     if (span < .001) {
@@ -429,17 +433,13 @@ class ChaseArm {
     // The predicted sightline is parallel to the current one.
     lead.set(this.vel.x, 0, this.vel.z);
     let ahead = lead.length() * ARM.lead;
-    if (!this.framing.clear && ahead > .15) {
+    if (ahead > .15) {
       lead.normalize();
       const touch = world.spherecast(from, lead, ahead, ARM.castRadius);
       if (touch !== null) ahead = Math.max(0, touch - .05);
     }
-    let open = span;
-    if (this.framing.clear) this.clearance.reset();
-    else {
-      const predicted = ahead > .15 ? leadFrom.copy(from).addScaledVector(lead, ahead) : undefined;
-      open = Math.max(ARM.reachLeast, this.clearance.resolve(world, from, sight, span, dt, snap, predicted));
-    }
+    const predicted = ahead > .15 ? leadFrom.copy(from).addScaledVector(lead, ahead) : undefined;
+    const open = Math.max(ARM.reachLeast, this.clearance.resolve(world, from, sight, span, dt, snap, predicted));
     if (snap || this.reach < 0) this.reach = open;
     else if (open < this.reach - ARM.reachSlack) this.reach += (open - ARM.reachSlack * .5 - this.reach) * ease(ARM.reachIn, dt);
     else if (open > this.reach) this.reach = toward(this.reach, open, ARM.reachOut * dt);
@@ -469,6 +469,7 @@ const pitchOf = (v: THREE.Vector3) => Math.atan2(v.y, Math.hypot(v.x, v.z)) * RA
 const orbitArm = new THREE.Vector3(), orbitOut = new THREE.Vector3(), orbitAim = new THREE.Vector3(), orbitBack = new THREE.Vector3();
 
 interface OrbitInput {
+  cutaway: boolean;
   pivot: THREE.Vector3; armTarget: THREE.Vector3; armPosition: THREE.Vector3; armRotation: THREE.Quaternion;
   armLift: number; world: ArmWorld;
   dx: number; dy: number; wheel: number;
@@ -543,8 +544,11 @@ class FreeOrbit {
       aimPitch = pitchOff + (aimPitch - pitchOff) * share;
     }
     this.place(orbitOut, yaw, pitch);
-    const room = Math.max(ORBIT.reachLeast, this.clearance.resolve(input.world, input.pivot, orbitOut, reach, dt, false));
-    this.reach = Math.min(room, mix(room, this.reach, share * Math.exp(-6 * dt)));
+    if (input.cutaway) this.reach = reach;
+    else {
+      const room = Math.max(ORBIT.reachLeast, this.clearance.resolve(input.world, input.pivot, orbitOut, reach, dt, false));
+      this.reach = Math.min(room, mix(room, this.reach, share * Math.exp(-6 * dt)));
+    }
     this.position.copy(input.pivot).addScaledVector(orbitOut, this.reach);
     orbitBack.subVectors(input.pivot, this.position);
     this.place(orbitAim, yawOf(orbitBack) + aimYaw, clamp(pitchOf(orbitBack) + aimPitch, -89, 89));
@@ -653,6 +657,8 @@ const wrapRadians = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angl
 const peekAim = new THREE.Vector3();
 
 export class ParkChaseCamera {
+  constructor(readonly visualClearance = false) {}
+
   /** The flat way the stick's "up" points: the screen's, or on a standing
    * board and a steep wall his own damped travel frame. */
   readonly heading = new THREE.Vector3(0, 0, -1);
@@ -679,6 +685,10 @@ export class ParkChaseCamera {
   private readonly armVelocity = new THREE.Vector3();
   private readonly stepOrigin = new THREE.Vector3();
   private readonly velocity = new THREE.Vector3();
+  private readonly contactLag = new THREE.Vector3();
+  private readonly previousLag = new THREE.Vector3();
+  private readonly focus = new THREE.Vector3();
+  private impactTime = 0;
   private readonly walkHeading = new THREE.Vector3();
   /** The wall frame's place, from the Wall Frame rows. */
   private readonly wall = {behind: 0, above: 0, tilt: 0};
@@ -696,6 +706,7 @@ export class ParkChaseCamera {
   private snap = -1;
   private level: Level | null = null;
   private swing = 0;
+  private wallEntry = 0;
   private trackingBoard = false;
   private recovering = false;
   private chaseReturn = 0;
@@ -717,6 +728,7 @@ export class ParkChaseCamera {
   reset(): void {
     this.ready = this.trackingBoard = this.strafing = false;
     this.snap = -1; this.swing = 0; this.level = null;
+    this.contactLag.set(0, 0, 0); this.previousLag.set(0, 0, 0); this.impactTime = 0;
     this.look.reset(); this.pending.set(0, 0); this.pointerDragging = false; this.drag.set(0, 0);
     this.arm.reset(); this.free.reset();
   }
@@ -760,6 +772,23 @@ export class ParkChaseCamera {
     // Placed, he is not on screen until the camera draws him again.
     if (placed) { this.velocity.set(0, 0, 0); this.ready = false; }
     else this.velocity.subVectors(player.pos, this.stepOrigin).divideScalar(CONST.fixedStep);
+    // A solver push out of a post is neither a carve nor a pass toward
+    // the camera. Feed the arm only the travelled part, and let the focus
+    // take up the lateral correction over several ticks. Work in fixed
+    // steps so two impacts between renders cannot erase one another.
+    if (!this.ready || this.free.active || player.skateCameraBailing || player.vertAir) {
+      this.contactLag.set(0, 0, 0); this.previousLag.set(0, 0, 0); this.impactTime = 0;
+    } else {
+      const dt = CONST.fixedStep, shift = player.cameraContactShift;
+      this.previousLag.copy(this.contactLag);
+      this.contactLag.multiplyScalar(Math.exp(-dt / .09));
+      this.impactTime = Math.max(0, this.impactTime - dt);
+      if (shift && shift.lengthSq() > .07 ** 2) {
+        this.contactLag.add(shift).clampLength(0, .8);
+        this.impactTime = .42;
+      }
+      this.velocity.addScaledVector(this.previousLag, 1 / dt).addScaledVector(this.contactLag, -1 / dt);
+    }
     this.previousYaw = this.currentYaw;
     const heading = this.subjectHeading(player);
     if (heading.x * heading.x + heading.z * heading.z >= 1e-8) this.currentYaw = Math.atan2(heading.x, heading.z);
@@ -843,7 +872,11 @@ export class ParkChaseCamera {
     const back = (rig?.camDist ?? TUNING.parkCamDist) * RIDER_SCALE, eye = (rig?.camHeight ?? TUNING.parkCamHeight) * RIDER_SCALE;
     const framing = this.arm.framing;
     framing.distance = framing.height = Math.hypot(back, eye - ARM.base) / ARM.distance;
-    framing.clear = this.clear;
+    // Renderers with a foreground window can keep the intended radius,
+    // including manual look and course overlays. Standalone views still
+    // use the physical arm when they cannot draw through scenery.
+    const cutaway = this.visualClearance;
+    framing.clear = this.clear || cutaway;
     // The tuner's rows, Shopify's own values at their defaults.
     framing.elevation = TUNING.parkCamElevation - ARM.elevation;
     framing.look = TUNING.parkCamAim / (ARM.look * PARK_METRE);
@@ -857,17 +890,18 @@ export class ParkChaseCamera {
     this.recovering = player.skateCameraBailing && !legacySkateMotionReplay() &&
       (this.recovering || player.bailRecoveryK > 0 || Math.hypot(this.velocity.x, this.velocity.z) < 5);
     this.chaseReturn = this.recovering ? 1 : Math.max(0, this.chaseReturn - dt / .38);
-    this.arm.steering = smooth(1 - this.chaseReturn);
+    this.arm.steering = smooth(1 - this.chaseReturn) * smooth(1 - this.impactTime / .32);
     const yaw = this.previousYaw + wrapRadians(this.currentYaw - this.previousYaw) * clamp01(alpha);
     this.forward.set(Math.sin(yaw), 0, -Math.cos(yaw));
-    this.feet.set(subject.x, subject.y, -subject.z).multiplyScalar(RIDER_SCALE);
+    this.focus.lerpVectors(this.previousLag, this.contactLag, clamp01(alpha)).negate().add(subject);
+    this.feet.set(this.focus.x, this.focus.y, -this.focus.z).multiplyScalar(RIDER_SCALE);
     this.armVelocity.set(this.velocity.x, this.velocity.y, -this.velocity.z).multiplyScalar(RIDER_SCALE);
     // The arm also uses travel to initiate a camera pass. Track the live
     // feet but let the rail tangent alone steer it, even on moving rails.
     if (player.tightropeWalking) this.armVelocity.set(0, 0, 0);
     // Looked round, the chase starts from where he is looking.
     syncChaseArmToFreeOrbit(this);
-    const hold = (steer && this.strafeHold(player, controls)) || this.recovering;
+    const hold = (steer && this.strafeHold(player, controls)) || this.recovering || this.impactTime > .32;
     this.arm.update(dt, {grounded: this.grounded, grinding: this.grinding, tapping: this.tapping, hold,
       feet: this.feet, velocity: this.armVelocity, forward: this.forward, world: this.world});
     // The right stick and a mouse drag look round him in Shopify's units: its
@@ -882,7 +916,7 @@ export class ParkChaseCamera {
     const dx = steer ? controls.lookX * lookRate + this.pending.x * lookScale : 0;
     const dy = steer ? -controls.lookY * lookRate + this.pending.y * lookScale : 0;
     this.pending.set(0, 0);
-    this.free.update(dt, {pivot: this.arm.lookPoint, armTarget: this.arm.trk, armPosition: this.arm.position, armRotation: this.arm.rotation,
+    this.free.update(dt, {cutaway, pivot: this.arm.lookPoint, armTarget: this.arm.trk, armPosition: this.arm.position, armRotation: this.arm.rotation,
       armLift: this.arm.lift, world: this.world, dx, dy, wheel: 0,
       allowed: steer, grounded: this.grounded, speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
       driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.brakeHeld,
@@ -901,9 +935,16 @@ export class ParkChaseCamera {
     // Banks and vert air: his own wall frame, by how steep he stands.
     const p = player as unknown as {vertAir: boolean; grounded: boolean; vVel: number};
     const wanted = player.parkVertCameraWeight;
-    if (snap) { this.swing = wanted; this.trackingBoard = false; this.look.reset(); this.drag.set(0, 0); }
-    else this.swing = THREE.MathUtils.lerp(this.swing, wanted,
-      1 - Math.exp(-(wanted > this.swing ? TUNING.parkCamWallIn : TUNING.parkCamWallOut) * Math.min(dt, .1)));
+    if (snap) { this.swing = wanted; this.wallEntry = 0; this.trackingBoard = false; this.look.reset(); this.drag.set(0, 0); }
+    else {
+      // Dropping straight onto a steep bank can ask for the entire wall
+      // shot in one tick. Ease into that first swing. Normal roll-ins and
+      // takeoffs keep their existing tracking rate.
+      if (!this.swing && wanted > .5 && p.grounded) this.wallEntry = .1;
+      this.wallEntry = Math.max(0, this.wallEntry - dt);
+      const rate = wanted > this.swing ? TUNING.parkCamWallIn * (1 - this.wallEntry / .1) : TUNING.parkCamWallOut;
+      this.swing = THREE.MathUtils.lerp(this.swing, wanted, 1 - Math.exp(-rate * Math.min(dt, .1)));
+    }
     if (this.swing < .001 && wanted === 0) this.swing = 0;
     this.look.step(controls.lookX || this.drag.x, controls.lookY || this.drag.y, dt);
     this.drag.multiplyScalar(Math.exp(-5 * dt));
@@ -921,7 +962,7 @@ export class ParkChaseCamera {
       this.rig.update(this.lens, {position: subject, heading: player.skateCameraHeading, up: player.skateCameraUp,
         vertAir: p.vertAir, vertNormal: this.vertNormal ?? player.vertNormal, verticalSpeed: p.vVel, speed: player.cameraSkateSpeed,
         grounded: player.skateCameraSupported, bailing: player.skateCameraBailing}, swingStep, !this.trackingBoard,
-        this.swing > 0 ? level.parkSurfaces?.nearby(subject.x, subject.z, 30) ?? level.groundMeshes : [], undefined, wall);
+        this.swing > 0 && !cutaway ? level.parkSurfaces?.nearby(subject.x, subject.z, 30) ?? level.groundMeshes : [], undefined, wall);
     }
     // Interpolate the eye offset in each shot's camera space. A world
     // space chord between opposite views passes through the rider, and
@@ -941,7 +982,10 @@ export class ParkChaseCamera {
     // orbit per second, leaving placement cuts and manual look immediate.
     if (!snap && !this.free.active && dt > 0) {
       const angle = this.shownTurn.angleTo(camera.quaternion);
-      const orbit = this.shownArm.angleTo(this.desiredArm);
+      // During ordinary travel the eye is already tracked in world space.
+      // A collision can displace the pivot without moving the eye. Capping
+      // that as an orbit would tow the camera with the very same jolt.
+      const orbit = this.swing > 0 ? this.shownArm.angleTo(this.desiredArm) : 0;
       const share = Math.min(1, 270 * DEG * dt / Math.max(1e-6, angle, orbit));
       if (share < 1) {
         this.shownArm.applyQuaternion(this.inverseTurn.copy(this.shownTurn).invert());

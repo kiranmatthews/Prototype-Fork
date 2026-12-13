@@ -130,6 +130,125 @@ try {
       `a standing look should hold about 45° (${result.standstillLook})`);
   }
 
+  // Use the same aperture for a stock course material and a custom
+  // instanced mesh streamed after startup. Neither the hero nor the
+  // reflected scene should acquire a hole.
+  {
+    const { CameraForeground } = await server.ssrLoadModule('/src/cameraForeground.ts');
+    const camera = shot(), root = new THREE.Group(), scene = new THREE.Scene();
+    const hero = new THREE.Mesh(), floor = new THREE.Mesh();
+    scene.add(root, hero); root.add(floor);
+    const shader = {uniforms: {}, fragmentShader: THREE.ShaderLib.basic.fragmentShader};
+    const renderer = {
+      renderBufferDirect() {}, getRenderTarget: () => null,
+      getCurrentViewport: v => v.set(8, 16, 900, 1600),
+    };
+    const foreground = new CameraForeground(renderer);
+    const draw = (object, lens = camera) => renderer.renderBufferDirect(lens, scene, object.geometry, object.material, object);
+    const feet = new THREE.Vector3(2, 3, -6), up = new THREE.Vector3(.8, .6, 0);
+    camera.setViewOffset(1800, 1600, 900, 0, 900, 1600);
+    camera.position.set(-2, 6, 2);
+    camera.lookAt(feet);
+    foreground.prepare(root);
+    foreground.begin(camera, root, feet, up);
+    draw(floor);
+    floor.material.onBeforeCompile(shader, renderer);
+    assert.ok(shader.fragmentShader.includes('clearRiderView();'));
+    const {uRiderView, uViewRay, uRidePlane} = shader.uniforms;
+    const target = feet.clone().setY(feet.y + 1.4), projected = target.clone().project(camera);
+    const pixel = new THREE.Vector2(8 + (projected.x + 1) * 450, 16 + (projected.y + 1) * 800);
+    const v = uRiderView.value, r = uViewRay.value;
+    assert.ok(v.z < -5 && Math.abs((pixel.x * r.x + r.z) * -v.z - v.x) < 1e-6 &&
+      Math.abs((pixel.y * r.y + r.w) * -v.z - v.y) < 1e-6, 'window missed the rider in an offset viewport');
+    const slope = feet.clone().add(new THREE.Vector3(.6, -.8, 0)).applyMatrix4(camera.matrixWorldInverse);
+    assert.ok(Math.abs(uRidePlane.value.dot(new THREE.Vector4(...slope.toArray(), 1))) < 1e-6, 'lost the sloping floor');
+    draw(floor, camera.clone());
+    assert.equal(uRiderView.value.z, 0, 'cutaway leaked into another camera');
+    const late = new THREE.InstancedMesh(floor.geometry, new THREE.ShaderMaterial(), 2);
+    late.material.onBeforeCompile = s => { s.uniforms.old = {value: 1}; };
+    root.add(late); draw(late); draw(late);
+    const custom = {uniforms: {}, fragmentShader: 'void main(void) { gl_FragColor = vec4(1.); }'};
+    late.material.onBeforeCompile(custom, renderer);
+    assert.equal(custom.uniforms.old.value, 1);
+    assert.equal(custom.uniforms.uRiderView.value.z, v.z);
+    assert.equal(custom.fragmentShader.match(/clearRiderView\(\);/g).length, 1);
+    draw(hero);
+    assert.equal(hero.material.onBeforeCompile, THREE.Material.prototype.onBeforeCompile);
+    foreground.end();
+    assert.equal(uRiderView.value.z, 0, 'cutaway leaked out of gameplay');
+
+    // A bank can carry the head well to one side of the feet. Fit the
+    // opening to that lean, and clear the previous floor on takeoff.
+    const head = feet.clone().add(new THREE.Vector3(2.1, 1.2, .3));
+    foreground.begin(camera, root, feet, null, head);
+    draw(floor);
+    const span = shader.uniforms.uRiderSpan.value;
+    assert.ok(Math.abs(span.x) > .4 && uRiderView.value.distanceTo(
+      feet.clone().lerp(head, .5).applyMatrix4(camera.matrixWorldInverse)) < 1e-6, 'lost a leaning rider');
+    assert.deepEqual(uRidePlane.value.toArray(), [0, 0, 0, 1]);
+    foreground.end();
+    floor.material.dispose(); floor.geometry.dispose(); late.material.dispose(); hero.material.dispose(); hero.geometry.dispose();
+  }
+
+  // In gameplay any level can let the camera see through a blocker.
+  // Even a post right at the aim point cannot reduce orbit or chase reach.
+  {
+    TUNING.parkCamDist += 3;
+    const cam = new ParkChaseCamera(true), eye = shot(), p = rider(true);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 12, .1), new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
+    const pivot = p.pos.clone().setY(TUNING.parkCamAim);
+    const empty = level.raycastGround;
+    run(.3, cam, eye, p);
+    const eyeBefore = eye.position.clone(), distance = eyeBefore.distanceTo(pivot);
+    assert.ok(distance > 8, 'the extended arm did not reach the chosen distance');
+    level.raycastGround = ray => ray.intersectObject(wall, false);
+    for (const z of [3, .05, 1.7, 3, .05, 1.7]) {
+      wall.position.z = z; wall.updateMatrixWorld();
+      tick(cam, eye, p);
+      assert.ok(eye.position.distanceTo(eyeBefore) < .02, 'the foreground moved the camera');
+    }
+    tick(cam, eye, p, {pointer: [600, 0]});
+    for (let i = 0; i < 60; i++) {
+      tick(cam, eye, p);
+      assert.ok(Math.abs(eye.position.distanceTo(pivot) - distance) < .05, 'manual look lost the requested radius');
+    }
+    assert.ok(eye.position.z < 0);
+    level.raycastGround = empty;
+    wall.geometry.dispose(); wall.material.dispose(); restore();
+  }
+
+  // Resolve alternating contact pushes on physics ticks, even when
+  // several of them happen between frames. Then resume ordinary travel.
+  for (const hz of [30, 60, 120]) {
+    const cam = new ParkChaseCamera(true), eye = shot(), p = rider(true);
+    const shift = p.cameraContactShift = new THREE.Vector3();
+    run(.4, cam, eye, p);
+    const start = eye.position.clone(), before = eye.position.clone();
+    let sim = 0;
+    for (let f = 1; f <= hz; f++) {
+      const until = f / (hz * dt);
+      while (sim + 1 <= until) {
+        cam.beforeStep(p);
+        shift.x = sim++ % 2 ? -.65 : .65;
+        p.pos.add(shift);
+        cam.afterStep(p);
+      }
+      const alpha = until - sim;
+      cam.update(eye, 1 / hz, p.pos.clone().addScaledVector(shift, alpha - 1), p, level, controls(), alpha);
+      assert.ok(eye.position.distanceTo(before) * hz < 3, 'solver push dragged the eye at ' + hz + ' Hz');
+      assert.ok(degrees(flat(eye), NORTH) < 3, 'impulse became a camera turn of ' + degrees(flat(eye), NORTH));
+      before.copy(eye.position);
+    }
+    shift.set(0, 0, 0);
+    run(1, cam, eye, p);
+    assert.ok(cam.contactLag.length() < .001 && eye.position.distanceTo(start) < .18 && degrees(flat(eye), NORTH) < 2,
+      'contact bias persisted at ' + hz + ' Hz');
+    p.skateCameraHeading.copy(EAST);
+    run(2, cam, eye, p, {velocity: EAST.clone().multiplyScalar(8)});
+    assert.ok(degrees(flat(eye), EAST) < 8, 'camera did not resume tracking');
+  }
+
+  // A standalone view without a foreground shader still has physical clearance.
   // A low barrier behind a stopped rider used to make the arm rise, see a
   // clear path, drop back behind the barrier and pull in again indefinitely.
   {

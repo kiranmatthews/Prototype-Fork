@@ -22,7 +22,7 @@ import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -3573,8 +3573,18 @@ export class Player {
     return this.axisF;
   }
   get authoredSkateCamera(): boolean { return this.grounded ? this.groundHit?.skateCamera === true || this.groundHit?.halfpipe?.object.userData.skateCamera === true : this.skateCameraAir; }
+  get cameraHeadPosition(): Readonly<THREE.Vector3> | null {
+    return (this.headVisualCenter ?? this.headM)?.getWorldPosition(this.cameraPoseHead) ?? null;
+  }
+  /** The current contact plane, before the board's visual lean is smoothed. */
+  get cameraSupportNormal(): Readonly<THREE.Vector3> | null {
+    return this.grounded ? this.groundHit?.normal ?? this.rideNormal : null;
+  }
   get skateCameraSupported(): boolean { return this.grounded || this.state === 'grind'; }
   get skateCameraBailing(): boolean { return this.isBailing; }
+  /** Translation imposed by the collision solver this tick, separate
+   * from the travel that should steer the chase camera. */
+  readonly cameraContactShift = new THREE.Vector3();
   get parkVertCameraWeight(): number {
     if (this.vertAir && !this.grounded) return 1;
     if (!this.freeSkate || !this.grounded || !this.groundHit?.vert || this.dropInPerch || this.isBailing) return 0;
@@ -6403,6 +6413,7 @@ export class Player {
   }
 
   step(dt: number, input: Input, level: Level): void {
+    this.cameraContactShift.set(0, 0, 0);
     this.bailFeedback = input.replayBail;
     // Keep the take-off controls through a jump across a camera boundary. Sample
     // before a side lane removes depth input and before the assisted air turn.
@@ -7938,9 +7949,11 @@ export class Player {
     if (this.state === 'ride' || this.state === 'air' || this.state === 'grind' || this.state === 'swim') {
       this.wrapVerticalSpace(level);
       const beforeCollisionSpeed = Math.abs(this.speed);
+      const travelX = this.pos.x, travelZ = this.pos.z;
       this.collide(level);
       // (a solid's sideways push-out was just resolved: the hang goes back on its line)
       this.pinSideOnHang();
+      this.cameraContactShift.set(this.pos.x - travelX, 0, this.pos.z - travelZ);
       if (Math.abs(this.speed) < beforeCollisionSpeed - 1e-7) this.skateOverdrive.interrupt();
       this.flushLevelCrateRewards(level);
       // All boxes broken -> the gem materializes on the spot, Crash rules.
@@ -21042,7 +21055,6 @@ export class Player {
     this.airGrav = 'board'; // riding a wall puts you on the board, however you arrived
     this.charging = false;
     sfx.play('woosh2', 0.5);
-    this.emitSparks(4, 0xffd0a0, 1);
     return true;
   }
 
@@ -23629,7 +23641,6 @@ export class Player {
       this.airGrav = 'board';
       sfx.play('ollie', 0.6 + 0.4 * charge, 1 - 0.15 * charge); // deeper/louder the more you loaded it
       sfx.play('woosh2', 0.7);
-      this.emitSparks(6 + Math.round(charge * 8), 0xffd0a0, 1.2);
       return;
     }
 
@@ -23678,7 +23689,6 @@ export class Player {
       this.wallTickT -= 0.25;
       this.awardHeldScore('wallride',.25,CONST.ptsWallrideTick*4);
     }
-    this.emitSparks(1, 0xffd0a0, 0.7); // trail of sparks off the trucks
 
     let off = pathOff;
     if (this.wallPath && pathSample) {
@@ -24461,7 +24471,30 @@ export class Player {
       }
       // Skimming ALONG the rail (riding beside it) is not a side-on hit — let it
       // pass so a parallel graze never wrestles you.
-      if (moveMag > 1e-4 && Math.abs(mx * s.tangent.x + mz * s.tangent.z) / moveMag > 0.85) continue;
+      if (moveMag > 1e-4 && Math.abs(mx * s.tangent.x + mz * s.tangent.z) / moveMag > 0.85) {
+        // On a curved rail a skim can cross the tube before the tangent
+        // changes enough for a side hit. Slide along the near side while
+        // closing, preserving the speed along the rail and the stance.
+        if (!legacyBoardSupportReplay() && this.freeSkate && edgeGrindLine && !rail.coping &&
+            s.point.y > this.pos.y + RAIL_BAR.minHeight && s.distXZ < half.x &&
+            Math.abs((this.pos.x - s.point.x) * s.tangent.x + (this.pos.z - s.point.z) * s.tangent.z) <= RAIL_BAR.beyond) {
+          const scale = side / Math.hypot(perpX, perpZ), nx = perpX * scale, nz = perpZ * scale;
+          const into = this.axisF.x * nx + this.axisF.z * nz;
+          if (into * this.speed < 0 && (sideNow - sidePrev) * side < 0) {
+            // If already overlapping (for example on landing), undo
+            // at most the inward travel and a little of the overlap.
+            const push = Math.min(half.x, sidePrev * scale + .04) - sideNow * scale;
+            this.pos.x += nx * push;
+            this.pos.z += nz * push;
+            this.axisF.set(this.axisF.x - nx * into, 0, this.axisF.z - nz * into);
+            this.speed *= this.axisF.length();
+            this.axisF.normalize();
+            this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+            return;
+          }
+        }
+        continue;
+      }
       // Eject to the near side, a hair past the skin so we don't re-hit next step.
       this.pos.x = s.point.x + perpX * side * (reach + 0.02);
       this.pos.z = s.point.z + perpZ * side * (reach + 0.02);
@@ -26805,6 +26838,16 @@ export class Player {
       if (closedDeck && h.face) {
         // Skip the underside of a closed deck and any unreachable overhead face.
         const normal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+        // A rounded rail or bevel can be steep enough for the extended
+        // transition snap, even at chest height. The face must lead up
+        // from the previous wheel contact within the ordinary step range.
+        // Leave authored transitions, air landings and grinds to their solvers.
+        if (groundedQuery && this.freeSkate && !this.isBailing && !legacyBoardSupportReplay() &&
+            h.point.y > this.prevPos.y + .8 && normal.y > .01 && normal.y < CONST.steepSnapNormal &&
+            !h.object.userData.vert && !h.object.userData.gravityTrack && !h.object.userData.halfpipe) {
+          const climb = ((this.prevPos.x - cx) * normal.x + (this.prevPos.z - cz) * normal.z) / normal.y;
+          if (h.point.y > this.prevPos.y + .8 + Math.max(0, climb)) continue;
+        }
         const reach = normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8;
         if (normal.y <= .01 || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
       }

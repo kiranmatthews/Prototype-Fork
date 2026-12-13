@@ -197,7 +197,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
-  if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1 && value.geometryPolicy !== 2 && value.geometryPolicy !== 3 && value.geometryPolicy !== 4 && value.geometryPolicy !== GEOMETRY_POLICY) return false;
+  if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1 && value.geometryPolicy !== 2 && value.geometryPolicy !== 3 && value.geometryPolicy !== 4 && value.geometryPolicy !== 5 && value.geometryPolicy !== GEOMETRY_POLICY) return false;
   if (value.tightropePolicy !== undefined && value.tightropePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
   if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2 && value.paddleboardPolicy !== 3 && value.paddleboardPolicy !== 4 && value.paddleboardPolicy !== WATER_POLICY) return false;

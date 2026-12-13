@@ -13,7 +13,7 @@ const code = ts.transpileModule(main.slice(begin, end), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
 const makeRig = new Function('deps', `
-  const {THREE,TUNING,CarlisleSceneryCamera,BoulderChaseCamera,LoopCameraFraming,CameraHeroFraming,ChiefCamera,SkateChaseCamera,SkateChaseCameraOverlay,cameraRigFraming,setCameraRigAim,CameraFallHold,CourseCameraHeading,fitCameraRigHorizontal,cameraViewAt,cameraViewDirection,
+  const {THREE,TUNING,LaunchCamera,CameraSightline,ParkChaseCamera,BoulderChaseCamera,LoopCameraFraming,CameraHeroFraming,ChiefCamera,SkateChaseCamera,SkateChaseCameraOverlay,cameraRigFraming,setCameraRigAim,CameraFallHold,CourseCameraHeading,fitCameraRigHorizontal,cameraViewAt,cameraViewDirection,
     CameraViewFraming,CameraLookOffset,speedSkateFovTarget,stepSpeedSkateFov,
     newLaneCursor,level,player,camera}=deps;
   const current={id:'codex-lab'},worldMapController=null,oceanOverview=false,oceanReview=false;
@@ -22,6 +22,7 @@ const makeRig = new Function('deps', `
   const camF=new THREE.Vector3(0,0,-1),camControlDir=new THREE.Vector3(0,0,-1);
   const prevPlayerPos=new THREE.Vector3(),camTarget=new THREE.Vector3(),aimSmooth=new THREE.Vector3();
   const cameraLaneTarget=new THREE.Vector3(),cameraViewForward=new THREE.Vector3(),cameraLaneOrigin=new THREE.Vector3(),cameraLaneHeading=new CourseCameraHeading(),skateChaseCamera=new SkateChaseCamera();
+  const parkChaseCamera=new ParkChaseCamera(true),frameStats={alpha:.5};
   let cameraRenderSnapVersion=-1,camAnchorY=player.renderPosition.y,camBack=0,sideF=0,boulderF=0;
   let camSpeedFovBoost=0,cam2SpeedFovBoost=0,camRoll=0;
   ${code}
@@ -34,7 +35,9 @@ await withBlockworksRuntime(async r => {
   const tuningBefore = JSON.stringify(TUNING);
   const { Level, newLaneCursor, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const { cameraRigFraming, setCameraRigAim, CameraFallHold,CourseCameraHeading, fitCameraRigHorizontal } = await server.ssrLoadModule('/src/cameraRig.ts');
-  const { CarlisleSceneryCamera } = await server.ssrLoadModule('/src/carlisleSceneryCollision.ts');
+  const { LaunchCamera } = await server.ssrLoadModule('/src/launchCamera.ts');
+  const { CameraSightline } = await server.ssrLoadModule('/src/cameraSightline.ts');
+  const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
   const { BoulderChaseCamera } = await server.ssrLoadModule('/src/boulderChase.ts');
   const { ChiefCamera } = await server.ssrLoadModule('/src/boss/camera.ts');
   const { SkateChaseCamera, SkateChaseCameraOverlay } = await server.ssrLoadModule('/src/skateChaseCamera.ts');
@@ -60,7 +63,7 @@ await withBlockworksRuntime(async r => {
   const camera = new THREE.PerspectiveCamera(TUNING.camFov, 16/9, .1, 500);
   const previousCamera = camera.clone();
   const defaults = new Proxy(l, { get: (target, key) => key === 'cameraAirLift' ? undefined : Reflect.get(target, key, target) });
-  const deps = { THREE,TUNING,CarlisleSceneryCamera,BoulderChaseCamera,LoopCameraFraming,CameraHeroFraming,ChiefCamera,SkateChaseCamera,SkateChaseCameraOverlay,cameraRigFraming,setCameraRigAim,CameraFallHold,CourseCameraHeading,fitCameraRigHorizontal,cameraViewAt,cameraViewDirection,
+  const deps = { THREE,TUNING,LaunchCamera,CameraSightline,ParkChaseCamera,BoulderChaseCamera,LoopCameraFraming,CameraHeroFraming,ChiefCamera,SkateChaseCamera,SkateChaseCameraOverlay,cameraRigFraming,setCameraRigAim,CameraFallHold,CourseCameraHeading,fitCameraRigHorizontal,cameraViewAt,cameraViewDirection,
     CameraViewFraming,CameraLookOffset,speedSkateFovTarget,stepSpeedSkateFov,newLaneCursor,player:p };
   const rig = makeRig({ ...deps, level:l, camera });
   const legacy = makeRig({ ...deps, level:defaults, camera:previousCamera });

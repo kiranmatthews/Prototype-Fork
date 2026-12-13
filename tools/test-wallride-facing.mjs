@@ -22,7 +22,13 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
     surfaces.push({name:`curved/${side}`,normal,point,box,thickness:path.halfThickness});
   }
   let attempts=0,accepted=0,frames=0;
-  for(const surface of surfaces)for(const stance of [-1,1])for(const movement of ['forward','reverse','into','away','up','down'])for(const angle of [0,60,90,120,180]){
+  const emit=p.emitSparks.bind(p);
+  let wallSparks=0;
+  p.emitSparks=(count,colour,kick)=>{
+    if (colour===0xffd0a0) wallSparks+=count;
+    emit(count,colour,kick);
+  };
+  for(const surface of surfaces)for(const stance of [-1,1])for(const movement of ['forward','reverse','into','away','up','down'])for(const angle of [0,60,90,120,180])for(const jump of (angle<76 ? [false,true] : [false])){
     const n=surface.normal,tangent=v(-n.z,0,n.x);
     const velocity=movement==='forward'?tangent.clone().multiplyScalar(12):movement==='reverse'?tangent.clone().multiplyScalar(-12)
       :movement==='into'?n.clone().multiplyScalar(-12):movement==='away'?n.clone().multiplyScalar(12):v(0,movement==='up'?9:-9,0);
@@ -44,15 +50,21 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
     accepted++;
     if(!p.wallPath){p.wallBox=surface.box;}
     for(let frame=0;frame<20;frame++){
-      p.step(1/60,makeInput(),level);frames++;
+      p.step(1/60,makeInput({jumpHeld:jump}),level);frames++;
       assert.equal(p.wallriding,true,'a valid direction lost its wallride');
       const f=p.riderG.getWorldDirection(v()),horizontal=Math.hypot(f.x,f.z);
       assert.ok(-(f.x*p.wallNormal.x+f.z*p.wallNormal.z)/horizontal>.9,'torso turned its back to the wall while riding');
+    }
+    if (jump) {
+      p.stepWallride(1/60,makeInput({jumpReleased:true}),level);
+      assert.ok(!p.wallriding && p.state==='air' && p.vVel>0,'jump did not release the ride');
+      continue;
     }
     p.riderG.rotateY(Math.PI);
     p.stepWallride(1/60,makeInput(),level);
     assert.equal(p.wallriding,false,'a back-to-wall pose retained the wallride');
   }
+  assert.equal(wallSparks,0,'wall ride emitted sparks on entry, traversal or jump');
   level.dispose();
   console.log(`PASS ${attempts} facing/direction cases, ${accepted} permitted entries and ${frames} native wallride frames; straight/curved walls, both sides/stances, head-on/reverse/vertical travel, back-facing rejection and continuation gate.`);
 });

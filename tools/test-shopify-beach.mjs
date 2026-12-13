@@ -131,11 +131,12 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 5);
+    assert.equal(start.geometryPolicy, 6);
     assert.ok(isReplayFile({...start, geometryPolicy: 2}));
     assert.ok(isReplayFile({...start, geometryPolicy: 3}));
     assert.ok(isReplayFile({...start, geometryPolicy: 4}));
-    assert.ok(!isReplayFile({...start, geometryPolicy: 6}));
+    assert.ok(isReplayFile({...start, geometryPolicy: 5}));
+    assert.ok(!isReplayFile({...start, geometryPolicy: 7}));
     const guideTake = {...start, geometryPolicy: 1};
     assert.ok(isReplayFile(guideTake));
     playback.begin(guideTake);
@@ -299,6 +300,31 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       level.update(dt);
       return Math.hypot(p.pos.x - x, p.pos.z - z) / dt;
     };
+    // Landing alongside a curved handrail. Its top is a steep bevel at
+    // chest height, and its changing tangent used to let the board cross
+    // the line before throwing it sideways from a standstill.
+    const besideRail = () => {
+      p.respawn(level, true, true);
+      const dir = new THREE.Vector3(.979, 0, -.206).normalize();
+      p.resetPosition(level, new THREE.Vector3(-15.56, 17.444, -18.09), dir);
+      p.camDir.copy(dir);
+      p.invulnTimer = 0; p.standOnArrival = false; p.speed = 14.98;
+      let rise = 0, push = 0;
+      for (let i = 0; i < 36; i++) {
+        stride(makeInput({}));
+        rise = Math.max(rise, p.pos.y - 17.444);
+        push = Math.max(push, p.cameraContactShift.length());
+      }
+      return {rise, push, speed: p.speed};
+    };
+    playback.begin({ ...start, geometryPolicy: 5 });
+    try {
+      const old = besideRail();
+      assert.ok(old.rise > .3 && old.push > .5, JSON.stringify(old));
+    } finally { playback.end(); }
+    const skim = besideRail();
+    assert.ok(skim.rise < .1 && skim.push < .2 && skim.speed > 9 && p.grounded && !p.isBailing, JSON.stringify(skim));
+
     // Two approaches from the same take. On the short quarter the grind
     // line runs through the chest sweep. On the long curved wall, a ray
     // along the takeoff tangent predicts a flat landing inside the bowl.
