@@ -259,7 +259,7 @@ export const REJECTED_GRID: CustomLevelData = {
         0.45,
         6
       ],
-      "bounce": 26,
+      "bounce": 31.2,
       "legacyBounce": 22,
       "amp": 1.25,
       "grp": 101

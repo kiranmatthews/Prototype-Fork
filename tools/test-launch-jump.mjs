@@ -93,6 +93,35 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
     shot.apply(camera,subject,null,1/hz,true);assert.equal(shot.diagnostics.weight,0);
   }
   assert.ok(trajectories[0].distanceTo(trajectories[2])<.35,'render-rate-dependent camera');
+  // The long side lens stays parallel to play, including over a repeated
+  // landing. Both a 5 m shelf and a full-height drum must leave headroom.
+  for(const hz of [30,60,120])for(const [distance,fov,pitch,peak] of [[52,18,6,6.5],[52,18,6,10.2],[18,49,8,37]]){
+    const camera=new THREE.PerspectiveCamera(fov,16/9,.1,2000),shot=new LaunchCamera();
+    const pose=new THREE.Vector3(),a=THREE.MathUtils.degToRad(pitch);
+    let high=-Infinity,atImpact=0;
+    for(let i=0;i<=3*hz;i++){
+      const t=i/hz,phase=t%1,active=t<2;
+      pose.set(t*8,active?4*peak*phase*(1-phase):0,0);
+      shot.restore(camera);
+      camera.position.copy(pose).add(new THREE.Vector3(0,1.3+distance*Math.sin(a),distance*Math.cos(a)));
+      camera.rotation.set(-a,0,0);
+      const base=camera.position.clone(),angle=camera.quaternion.clone();
+      const launch=active?{id:1+Math.floor(t),strength:.12,elapsed:phase,rise:phase*2,gather:0,verticalSpeed:4*peak*(1-2*phase),board:false}:null;
+      shot.apply(camera,pose,launch,1/hz,i===0,1,true);
+      camera.updateMatrixWorld();
+      assert.equal(camera.fov,fov);
+      assert.ok(camera.quaternion.angleTo(angle)<1e-7 && camera.position.x===base.x && camera.position.z===base.z);
+      const head=pose.clone().add(new THREE.Vector3(0,2.5,0)).project(camera).y;
+      assert.ok(head<.9 && pose.clone().project(camera).y>-.88,'side shot cropped the rider');
+      high=Math.max(high,head);
+      if(i===hz)atImpact=camera.position.y;
+      if(i===hz+1 && peak<11)assert.ok(Math.abs(camera.position.y-atImpact)<.42,'jump cut between two bounces');
+      if(t===3)assert.ok(camera.position.distanceTo(base)<1e-8,'side shot did not settle');
+      shot.restore(camera);
+      assert.ok(camera.position.distanceTo(base)<1e-8);
+    }
+    assert.ok(high>.56,'vertical follow hid the rise');
+  }
   const orbit=new LaunchCamera(),orbitCamera=new THREE.PerspectiveCamera(49),orbitSubject=new THREE.Vector3();
   orbitCamera.position.set(0,8,12);
   const orbitLaunch={id:1,strength:1,elapsed:1,rise:.7,gather:0,verticalSpeed:20,board:false};

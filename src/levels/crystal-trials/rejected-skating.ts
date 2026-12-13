@@ -1983,7 +1983,7 @@ export const REJECTED_SKATING: RejectedCrystalTrial[] = [
           0.4,
           20
         ],
-        "bounce": 22.3,
+        "bounce": 26.76,
         "legacyBounce": 22,
         "amp": 1.25
       },

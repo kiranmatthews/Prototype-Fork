@@ -14490,6 +14490,9 @@ export class Level {
     pad.trampolineBounce = Math.max(.1, trampolineBounce(c));
     pad.trampolineHeldMult = c.t === 'mover' ? 1.25 : Math.max(1, c.amp ?? 1.25);
     pad.trampolineLegacyBounce = c.legacyBounce ?? (c.bounce === undefined ? c.speed ?? 16 : pad.trampolineBounce);
+    // Only converted pads received the 1.2× increase. Recover their first
+    // authored speeds exactly for runs recorded between the two releases.
+    if (c.legacyBounce !== undefined) pad.trampolineFirstConversion = Number((pad.trampolineBounce / 1.2).toFixed(2));
   }
 
   private buildMechanicPad(

@@ -133,7 +133,7 @@ import {
   stepSpeedSkateFov,
 } from "./cameraSpeedEffect";
 import { CameraLookOffset } from "./cameraLook";
-import { cameraViewAt, cameraViewDirection, CameraViewFraming, BONUS_PRESENTATION_VIEW } from "./cameraViews";
+import { cameraViewAt, cameraViewDirection, cameraSideWeight, CameraViewFraming, BONUS_PRESENTATION_VIEW } from "./cameraViews";
 import { cameraRigFraming, setCameraRigAim, CourseCameraHeading, fitCameraRigHorizontal, CameraFallHold } from "./cameraRig";
 import {CameraSightline} from './cameraSightline';
 import {verticalLoopTransform,verticalLoopYaw} from './verticalLoop';
@@ -4195,7 +4195,13 @@ function updateCamera(dt: number): void {
     parkChaseCamera.overlay(camera, parkOverlay, dt, subject, player, level, input, frameStats.alpha);
   chiefCamera.apply(camera,level.boss,subject,dt,framingSnap);
   if(level.boss)camControlDir.copy(chiefCamera.heading);
-  launchCamera.apply(camera,subject,level.verticalLoop&&!level.verticalLoop.launchCamera?null:player.launchCameraPresentation,dt,framingSnap,input.lookX);
+  // Bonus framing already holds the ground and tracks tall arcs. Keep side
+  // shots parallel to the play plane, including authored side-view volumes.
+  const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
+    ? null : player.launchCameraPresentation;
+  const sideLaunch = zoneDirection==='E' || zoneDirection==='W' ||
+    (!!launch && !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5);
+  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch);
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'?null:level.carlisleScenery,subject,dt,framingSnap,
     zoneDirection==='E'||zoneDirection==='W',level.parkCamera?TUNING.parkCamAim:undefined);
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);

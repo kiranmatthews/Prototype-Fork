@@ -538,8 +538,8 @@ out of a jump or an ollie either (XV.3), so a step cannot be used to stop a boar
 
 **Approach and recovery.** A jump leaves the ground when Jump is *let go*: a tap carries 5.25 m, a 14-frame hold 5.3 m (5.85 m
 to a landing 1.5 m lower) after 2.1 m of run. A full stop from a run takes 1.9 m, so a waiting place is
-≥ 4 m of fixed floor. The Side Pipe Lab `trampoline` at `bounce` 16.3 launches 3.89 m, or
-7.70 m with Jump held through the landing and rise (`amp` 1.4). Allow for a ledge grab
+≥ 4 m of fixed floor. The Side Pipe Lab `trampoline` at `bounce` 19.56 launches 5.64 m, or
+11.13 m with Jump held through the landing and rise (`amp` 1.4). Allow for a ledge grab
 within 2.4 m above the plain apex. A `mover` coming down on a
 walker collects them unhurt. A Watcher hovering at 1.65 m is out of a grounded spin's reach and is
 walked under between swoops; a jump-spin takes it. A Mossback's shell bounce heads a row 5.7 m up; a

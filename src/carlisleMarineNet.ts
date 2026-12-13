@@ -36,7 +36,9 @@ const deform = /* glsl */`
     float radius=length(hit);
     float local=exp(-dot(hit,hit)*2.8);
     float envelope=.18+.82*dome;
-    float t=netAge;
+    // The short framed nets load in three ticks. Their return wave then
+    // travels at the same rate as the marine net, including in shadow passes.
+    float t=netAge+netImpact.w*min(.05,netAge);
     float settle=1.-smoothstep(1.4,2.,t);
     float rebound=sin(t*15.)*exp(-t*2.8)*1.3;
     float wave=sin(radius*11.-t*17.)*exp(-pow((radius-t*1.4)/.32,2.))*exp(-t*2.5)*.15;
@@ -68,6 +70,7 @@ export class CarlisleMarineNet {
   private readonly distance:THREE.MeshDistanceMaterial;
   private readonly shared:SharedRopes;
   private readonly resourceKey:string;
+  private readonly framed:boolean;
   private readonly maxDepth:number;
   private readonly weightDepth:number;
   private pressed=false;
@@ -77,6 +80,7 @@ export class CarlisleMarineNet {
     const [x0,x1,z0,z1]=layout?.bounds??marineNetBounds(w,d);
     const cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2,hz=(z1-z0)/2;
     this.uniforms.netBounds.value.set(cx,cz,hx,hz);
+    this.framed=layout?.key==='framed';
     this.maxDepth=Math.min(2.25,Math.min(w,d)*.175);
     this.weightDepth=Math.min(.65,Math.min(w,d)*.085);
     this.uniforms.netLoad.value.w=THREE.MathUtils.clamp(Math.min(w,d)*.18,1.2,3.4);
@@ -180,17 +184,29 @@ export class CarlisleMarineNet {
           objectNormal=normalize(vec3(objectNormal.x-dx*objectNormal.y,objectNormal.y,objectNormal.z-dz*objectNormal.y));
         `);
       };
-      material.customProgramCacheKey=()=>`marine-rope-v4-${material.type}`;
+      material.customProgramCacheKey=()=>`marine-rope-v5-${material.type}`;
     }
     this.mesh=new THREE.Mesh(shared.geometry,this.material);this.mesh.name='Woven ropes, knots and eight threaded lashings';
     this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.customDepthMaterial=this.depth;this.mesh.customDistanceMaterial=this.distance;
     this.group.add(this.mesh);
   }
+  private impactDepth(speed:number):number {
+    // On small pads a full stroke has to read in a wide side view.
+    return this.maxDepth*(this.framed ? THREE.MathUtils.clamp(speed/30,.88,1) : THREE.MathUtils.clamp(speed/52,.5,1.25));
+  }
+  launchDip(x:number,z:number,speed:number):number {
+    if(!this.framed)return 0;
+    const b=this.uniforms.netBounds.value;
+    const u=(x-b.x)/b.z,v=(z-b.y)/b.w;
+    const dome=Math.max(0,1-u*u)*Math.max(0,1-v*v);
+    // Same envelope as the shader, fading to zero on rigid timber.
+    return Math.min(.7,this.floor,this.impactDepth(speed)*(.18+.82*dome))*THREE.MathUtils.smoothstep(dome,0,.2);
+  }
   impact(x:number,z:number,speed:number) {
-    const depth=this.maxDepth*THREE.MathUtils.clamp(speed/52,.5,1.25);
+    const depth=this.impactDepth(speed);
     const b=this.uniforms.netBounds.value;
     // A native rim contact transmits its load to the adjacent bound edge.
-    this.uniforms.netImpact.value.set(THREE.MathUtils.clamp(x,b.x-b.z*.94,b.x+b.z*.94),THREE.MathUtils.clamp(z,b.y-b.w*.94,b.y+b.w*.94),depth,0);this.uniforms.netAge.value=0;
+    this.uniforms.netImpact.value.set(THREE.MathUtils.clamp(x,b.x-b.z*.94,b.x+b.z*.94),THREE.MathUtils.clamp(z,b.y-b.w*.94,b.y+b.w*.94),depth,this.framed?1:0);this.uniforms.netAge.value=0;
     this.diagnostics.impacts++;this.diagnostics.hit=[x,z];this.diagnostics.depth=depth;this.diagnostics.age=0;
   }
   /** A one-step lease: supported walkers renew it after each simulation step.

@@ -344,10 +344,9 @@ function ropeBridge(x0: number, x1: number, top: number, boards: ('sound' | 'rot
 }
 
 // A rope trampoline is what every `trampoline` is: a knotted net in a timber frame, the size of its pad. It is
-// walked on like a floor and gives under a walker. The 4.5 m rise keeps the 5 m shelf a held-Jump
-// transfer. A board that rolls onto one trips.
-const NET = { bounce: 17.5, held: 1.25, deep: 0.9 };
-{ // ---- TRAMPOLINES: one set in the floor to walk on and hop on; one out over a pit, under a shelf only the held bounce reaches
+// walked on like a floor and gives under a walker. A board that rolls onto one trips.
+const NET = { bounce: 21, held: 1.25, deep: 0.9 };
+{ // ---- TRAMPOLINES: one in the floor and one over a pit below a shelf.
   const { a, t, mark } = begin('trampoline', 'Trampolines', STONE);
   const pad = (x0: number, x1: number, nm: string): void =>
     add({ t: 'trampoline', p: [r((x0 + x1) / 2), r(t), 0], s: [r(x1 - x0), NET.deep, DEPTH], bounce: NET.bounce, legacyBounce: 16, amp: NET.held, grp: GR.movers, nm });
@@ -355,11 +354,11 @@ const NET = { bounce: 17.5, held: 1.25, deep: 0.9 };
   // the first: nothing under it but its own bed, so the net sags to the full under a walker
   floor(a + 10, a + 15, r(t - NET.deep - 0.9), 'Trampolines: the bed under the first', { color: STONE_DARK });
   pad(a + 10, a + 15, 'Rope trampoline: walk onto it and it gives; land on it and it throws you');
-  for (const h of [1.6, 2.8, 4, 5.4]) fruit(a + 12.5, t + h); // the top one is the held bounce's
+  for (const h of [1.6, 2.8, 4, 5.4]) fruit(a + 12.5, t + h); // collect the whole line on the rise
   floor(a + 15, a + 26, t, 'Trampolines: between the two');
-  // the second: out over a pit on four piles, against a wall 5 m high. The plain bounce comes up short of the top
+  // the second: out over a pit on four piles, against a wall 5 m high. The normal bounce clears it and holding Jump gives extra reach
   pit(a + 26, a + 35.5, t, 'Under the second trampoline');
-  pad(a + 29.5, a + 35.5, 'Rope trampoline over the pit: keep Jump held through the bounce for the shelf');
+  pad(a + 29.5, a + 35.5, 'Rope trampoline over the pit: hold Jump for more height above the shelf');
   for (const x of [a + 29.8, a + 35.2]) for (const z of [-2.7, 2.7])
     add({ t: 'platform', p: [r(x), r(t - NET.deep - (PIT_DROP - NET.deep) / 2), z], s: [0.5, r(PIT_DROP - NET.deep), 0.5], tex: 'wood', color: TIMBER,
       grp: GR.movers, nm: 'Trampoline pile' });
@@ -416,7 +415,7 @@ const swing = (x: number, top: number, nm: string, extra: Extra = {}): void =>
   floor(a + 24, a + 43, t, 'Moving decks: after the wheel');
   again(a + 26, t);
   // The springboard's centre stays within reach of the shelf throughout its slide.
-  add({ t: 'mover', p: [r(a + 39.4), r(t + 0.8), 0], s: [3.5, 0.8, DEPTH], axis: 'x', amp: 1.3, speed: 0.8, bounce: 20, legacyBounce: 16, tex: 'stone', color: '#e2a640',
+  add({ t: 'mover', p: [r(a + 39.4), r(t + 0.8), 0], s: [3.5, 0.8, DEPTH], axis: 'x', amp: 1.3, speed: 0.8, bounce: 24, legacyBounce: 16, tex: 'stone', color: '#e2a640',
     grp: GR.movers, nm: 'Sliding springboard: land on it from a jump' });
   for (const dy of [2.4, 3.4, 4.4]) fruit(a + 42.3, t + dy);
   floor(a + 43, a + 55, t + 3, 'Moving decks: the shelf the springboard reaches');

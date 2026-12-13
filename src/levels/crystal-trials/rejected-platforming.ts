@@ -153,7 +153,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "bounce": 26,
+        "bounce": 31.2,
         "legacyBounce": 22,
         "amp": 1.25
       },
@@ -2119,7 +2119,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "bounce": 22.3,
+        "bounce": 26.76,
         "legacyBounce": 22,
         "amp": 1.25
       },
@@ -3432,7 +3432,7 @@ export const REJECTED_PLATFORMING: RejectedCrystalTrial[] = [
           0.45,
           6
         ],
-        "bounce": 22.3,
+        "bounce": 26.76,
         "legacyBounce": 22,
         "amp": 1.25
       },

@@ -155,16 +155,16 @@ chapter(24,'The bell platforms',[57,77.4,Z-14],[-34,119.4,Z],'three distinct bou
 // Drums are approached from a safe rim. Their offset receivers leave the
 // ascent column empty: the player never jumps into the underside of a shelf.
 pad('Lower bell receiving shelf',[42,91.4,Z-14],11,9);
-drum('Lower bell drum',[52,77.4,Z-10],[46,91.4,Z-12],36);
+drum('Lower bell drum',[52,77.4,Z-10],[46,91.4,Z-12],43.2);
 cache('Lower bell reward',[40,91.4,Z-14],'wood');
 bridge('Bell keeper hinge',[36.5,91.4,Z-14],9.3,180,5.4);
 pad('Bell keeper drum bank',[22,91.4,Z-14],12,10);
 jump('Activate the bell keeper crossing',[37.4,91.4,Z-14],[27,91.4,Z-14],'Bell keeper hinge');
 pad('Middle bell receiving shelf',[8,105.4,Z-10],12,10);
-drum('Middle bell drum',[18,91.4,Z-14],[12.5,105.4,Z-10],36);
+drum('Middle bell drum',[18,91.4,Z-14],[12.5,105.4,Z-10],43.2);
 cache('Middle bell reward',[6,105.4,Z-10]);
 pad('Upper bell receiving shelf',[-5,119.4,Z-5],12,12);
-drum('Upper bell drum',[3,105.4,Z-10],[-.5,119.4,Z-6],36);
+drum('Upper bell drum',[3,105.4,Z-10],[-.5,119.4,Z-6],43.2);
 path('Cloud-rest root bridge',[[-7,119.4,Z],[-18,119.4,Z],[-34,119.4,Z]],9,false);walk([-29,119.4,Z]);
 pad('Cloud rest balcony',[-34,119.4,Z],18,15);cp('Cloud rest checkpoint',[-36,119.4,Z+2]);cache('Cloud rest cargo',[-38,119.4,Z-2],'wood');
 
@@ -180,7 +180,7 @@ pad('Counterweight upper dock',[35,141.4,Z],13,11);
 mover('Crown counterweight return',[29,136.9,Z],5.5,6,'y',4.5,.85,Math.PI/2,[25.3,132.4,Z],[30,141.4,Z],141.4);
 cp('Last spray checkpoint',[34,141.4,Z+2]);
 pad('Skywater summit ledge',[49,155.4,Z],15,14);
-drum('Last spray drum',[39,141.4,Z],[43,155.4,Z],36);
+drum('Last spray drum',[39,141.4,Z],[43,155.4,Z],43.2);
 
 export const WATERFALL_SUMMIT_Y=155.4;
 chapter(40,'The river source',[49,155.4,Z],[68,155.4,Z],'quiet summit and finish');

@@ -5,8 +5,8 @@ const data={v:1,name:'Trampoline controls',spawn:[0,1,0],killY:-30,components:[
  {t:'platform',p:[0,-.5,-200],s:[300,1,700]},
  {t:'trampoline',p:[0,.2,0],s:[24,.6,24],speed:64,amp:1.25},
  {t:'mover',p:[40,.2,0],s:[24,.6,24],axis:'x',amp:0,spin:8,bounce:64},
- {t:'trampoline',p:[80,.2,0],s:[5,.6,5],bounce:17.5,legacyBounce:16,amp:1.25},
- {t:'mover',p:[110,.2,0],s:[5,.6,5],axis:'z',amp:.5,speed:.4,bounce:20,legacyBounce:16},
+ {t:'trampoline',p:[80,.2,0],s:[5,.6,5],bounce:21,legacyBounce:16,amp:1.25},
+ {t:'mover',p:[110,.2,0],s:[5,.6,5],axis:'z',amp:.5,speed:.4,bounce:24,legacyBounce:16},
  {t:'trampoline',p:[130,.2,0],s:[5,.6,5],speed:16,amp:1.25},
  {t:'gate',p:[0,0,-500]},
 ]};
@@ -74,11 +74,11 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  // travel, a held bounce and an old speed-only file all have distinct meanings.
  const {normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
  const capture=normalizeCustomLevelData(level.captureData());
- assert.equal(capture.components[3].bounce,17.5);
+ assert.equal(capture.components[3].bounce,21);
  assert.equal(capture.components[4].speed,.4);
  for(const override of [{bounce:0},{bounce:-1},{bounce:Infinity},{bounce:161},{bounce:'20'},{t:'speedpad',bounce:12}])
   assert.equal(normalizeCustomLevelData({...data,components:[{...data.components[3],...override}]}),null);
- for(const [x,bounce] of [[80,17.5],[110,20],[130,16]])for(const board of [false,true])for(const held of [false,true]){
+ for(const [x,bounce] of [[80,21],[110,24],[130,16]])for(const board of [false,true])for(const held of [false,true]){
   const start=launch(x,{board,held}),clips=new Set(),turn=[];
   assert.equal(start.vy,bounce*(held?1.25:1));
   assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
@@ -89,6 +89,14 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
    if(p.launchSomersaultProgress!==null)turn.push(p.launchSomersaultProgress);
    tick({moveX:1});p.commitRenderStep(level);
    if(!frame)assert.ok(Math.abs(p.pos.x-x-TUNING.walkSpeed*dt)<.001,'short launch sidestep');
+   if(frame===1 || frame===9){
+    const y=p.pos.y;
+    p.applyRenderInterpolation(1);
+    if(frame===1) assert.ok(p.group.position.y<start.y-.1,'net and rider should compress together');
+    else assert.ok(Math.abs(p.group.position.y-y)<.002,'rider should have followed the release');
+    assert.equal(p.pos.y,y);
+    p.restoreRenderPose();
+   }
   }
   assert.deepEqual([...clips],['rise','float','gather'].map(phase=>'player.launch-'+(board?'board-':'')+phase));
   assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
@@ -100,15 +108,20 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,1);
- assert.equal(isReplayFile({...current,trampolinePolicy:2}),false);
+ assert.equal(current.trampolinePolicy,2);
+ assert.equal(isReplayFile({...current,trampolinePolicy:3}),false);
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);
   assert.equal(p.launchCameraPresentation,null);
  }
  playback.end();
+ playback.begin({...current,trampolinePolicy:1});
  assert.equal(launch(80,{held:false}).vy,17.5);
+ assert.equal(launch(110,{held:true}).vy,25);
+ assert.equal(launch(0,{held:false}).vy,64);
+ playback.end();
+ assert.equal(launch(80,{held:false}).vy,21);
  assert.ok(p.launchCameraPresentation);
  // An ordinary board ollie retains its input sequence and has no spring steering.
  p.respawn(level,true,false,{position:new THREE.Vector3(-70,.12,0),heading:new THREE.Vector3(0,0,-1)});

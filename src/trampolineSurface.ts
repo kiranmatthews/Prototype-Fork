@@ -10,9 +10,14 @@ export function trampolineBounce(c: CustomComponent): number {
 
 // Playback can start after the level has been built. Choose the original
 // impulse at contact so a recorded chain still meets the same platforms.
-let legacyReplay = false;
-export function setLegacyTrampolineReplay(value: boolean): void { legacyReplay = value; }
-export function legacyTrampolineReplay(): boolean { return legacyReplay; }
+let replayPolicy: 0 | 1 | 2 = 2;
+export function setTrampolineReplayPolicy(policy: 0 | 1 | 2): void { replayPolicy = policy; }
+export function legacyTrampolineReplay(): boolean { return replayPolicy === 0; }
+export function trampolineLaunchSpeed(bounce: number, mesh?: Object3D): number {
+  if (replayPolicy === 0) return mesh?.userData.trampolineLegacyBounce ?? bounce;
+  if (replayPolicy === 1) return mesh?.userData.trampolineFirstConversion ?? bounce;
+  return bounce;
+}
 
 /** The rope opening measured inside Carlisle's asymmetric metal housing.
  * Rendering and contact classification share these deck-local limits. */
@@ -22,6 +27,8 @@ export function marineNetBounds(width: number, length: number): [number, number,
 /** Render-only weight contact. The collider and the movement controller keep
  * their authored support plane; no spring impulse is generated here. */
 export interface TrampolineSurfacePresentation {
+  /** Visual travel available under the rider at takeoff, in metres. */
+  launchDip?(x: number, z: number, speed: number): number;
   press(x: number, z: number): void;
   weightOffset(x: number, z: number): number;
 }
