@@ -11,6 +11,14 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
   const rig=a.RigBinding.fromSculptRuntime(p.animationRig.root).definition;
   const suite=a.createPlayerStarterAnimationSuite(rig),motion=a.createProceduralMotionContext();
   const float=suite.clips.find(c=>c.id===LAUNCH_CLIPS.float);
+  const preSlam=structuredClone(suite);
+  preSlam.metadata.playerStarterCatalogVersion=47;
+  preSlam.clips=preSlam.clips.filter(c=>c.id!==LAUNCH_CLIPS.slam);
+  const dive=preSlam.clips.find(c=>c.id==='player.slam');
+  dive.playbackSpeed=.92;
+  const withSlam=a.reconcilePlayerStarterAnimationSuite(preSlam,rig);
+  assert.equal(withSlam.clips.filter(c=>c.id===LAUNCH_CLIPS.slam).length,1);
+  assert.deepEqual(withSlam.clips.find(c=>c.id===dive.id),dive,'spring recovery replaced an edited dive');
   const old=structuredClone(suite);old.metadata.playerStarterCatalogVersion=35;
   const oldFloat=old.clips.find(c=>c.id===LAUNCH_CLIPS.float);delete oldFloat.metadata.launchPedalRevision;
   oldFloat.playbackSpeed=1.1;

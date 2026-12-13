@@ -42,7 +42,7 @@ export function marineNetBounds(width: number, length: number): [number, number,
  * their authored support plane; no spring impulse is generated here. */
 export interface TrampolineSurfacePresentation {
   /** Visual travel available under the rider at takeoff, in metres. */
-  launchDip?(x: number, z: number, speed: number): number;
+  launchDip?(x: number, z: number, speed: number, slam?: boolean): number;
   press(x: number, z: number): void;
   weightOffset(x: number, z: number): number;
 }

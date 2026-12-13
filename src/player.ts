@@ -2045,6 +2045,7 @@ export class Player {
   private trampolineLaunchSpeed = 0;
   private trampolineTiming = NORMAL_FLIGHT;
   private trampolineElapsed = 0;
+  private trampolineSlamDuration = 0;
   private trampolineContact: { top: number; depth: number; load: number; bottomAt: number } | null = null;
   private trampolineLaunchId = 0;
   private trampolineSomersaultStart = -1;
@@ -2088,7 +2089,11 @@ export class Player {
   /** Let Abandon Ship finish its flip, then resume the spring float/gather.
    * Physics still owns the second pop, momentum and supported landing roll. */
   get launchPresentation(): LaunchPresentation | null {
-    return this.emergencyEjectLandingPending&&this.flipTimer>0?null:this.launchCameraPresentation;
+    if (this.emergencyEjectLandingPending && this.flipTimer > 0) return null;
+    const launch = this.launchCameraPresentation;
+    if (launch && !this.emergencyEjectLandingPending && launch.elapsed < this.trampolineSlamDuration && launch.rise < 1)
+      launch.slamProgress = launch.elapsed / this.trampolineSlamDuration;
+    return launch;
   }
   /** The original ejection owns its flip/fall until the supported landing roll. */
   get boardAbandonActive(): boolean { return this.emergencyEjectLandingPending; }
@@ -3806,11 +3811,11 @@ export class Player {
         : 0.5 * (1 - this.bailDownT / Math.max(CONST.bailDownTime, 0.001))
       : 0;
     const forwardRoll = this.forwardRollPresentation();
+    const launch = isLaunchClip(clipId) ? this.launchPresentation : null;
     let actionProgress = 0;
-    if (isLaunchClip(clipId)) {
-      const launch = this.launchPresentation;
+    if (launch) {
       actionProgress = clipId === LAUNCH_CLIPS.gather || clipId === LAUNCH_CLIPS.boardGather
-        ? launch?.gather ?? 0 : launch?.rise ?? 0;
+        ? launch.gather : launch.slamProgress ?? launch.rise;
     } else if (clipId === ROLL_LANDING_CLIP_ID) {
       actionProgress = this.rollLandingT / this.rollLandingDuration;
     } else if (isVertRunClip(clipId) || clipId === BOX_CLAMBER_CLIP_ID) {
@@ -3924,6 +3929,7 @@ export class Player {
           footSpeed: this.walkVelocity.length(),
           travelSign,
           launchId: this.trampolineLaunchId,
+          launchRise: launch?.rise ?? 0,
           iceEffort,
           iceSideSlip,
           stickyPace,
@@ -5041,13 +5047,14 @@ export class Player {
         const gravity = TUNING.riseGravity * rate ** 2;
         const gap = depth + bottomAt * (speed - .5 * gravity * bottomAt);
         // Fade out before the apex and shorten the release near the rigid rim.
-        const duration = Math.min(.25, .4 * speed / gravity, 8 * gap / speed);
+        const slam = this.trampolineSlamDuration > 0;
+        const duration = Math.min(slam ? .42 : .25, .4 * speed / gravity, 8 * gap / speed);
         if (elapsed >= duration) {
           this.netRenderOffset.set(0, 0, 0);
           this.trampolineContact = null;
         } else {
           const t = elapsed / duration, remaining = 1 - t;
-          const lag = gap * (1 + 2 * t) * remaining ** 2 + (speed - gravity * bottomAt) * elapsed * remaining ** 6;
+          const lag = gap * (1 + 2 * t) * remaining ** 2 + (speed - gravity * bottomAt) * elapsed * remaining ** (slam ? 4 : 6);
           // A low ceiling may already have cut the ascent short.
           const rise = Math.max(0, this.pos.y - top);
           this.netRenderOffset.set(0, -Math.min(lag, rise + depth), 0);
@@ -5489,19 +5496,20 @@ export class Player {
     if (
       hit.trampolineBounce === undefined ||
       this.isBailing ||
-      this.slamActive ||
       this.slamFlatT > 0 ||
       this.state !== 'ride' ||
       !this.grounded
     )
       return false;
     this.pos.y = hit.y;
+    const slam = this.slamActive;
     const heldMultiplier = input.jumpHeld ? (hit.trampolineHeldMult ?? 1) : 1;
     if (this.manualing !== 0) this.endManual();
     // The spring ends a slide attack, but its inherited foot momentum still
     // belongs to the feet when this bounce lands.
     this.cancelSlideTraversal(true);
     this.slamActive = false;
+    if (slam) this.slamSquash = 0;
     this.slamHangT = 0;
     this.slamFlatT = 0;
     this.slamTailT = -1;
@@ -5527,18 +5535,26 @@ export class Player {
     this.trampolineElapsed = 0;
     this.trampolineContact = null;
     this.trampolineLaunchId++;
-    this.trampolineSomersaultStart = -1;
+    // Finish the dive's forward rotation once, even if the player steers
+    // hard enough to trigger the usual directional somersault.
+    this.trampolineSlamDuration = slam ? Math.min(LAUNCH_JUMP.slamSeconds, .80 * this.trampolineRiseSeconds) : 0;
+    this.trampolineSomersaultStart = slam ? Infinity : -1;
     this.trampolineSomersaultEnd = 1;
     // Presentation-only impact stamp: the native launch has already been resolved.
     // Save the contact in deck space now so moving/spinning nets keep the dent attached.
     if (hit.mesh) {
       const contact = hit.mesh.worldToLocal(this.pos.clone());
-      const available = trampolineSurfacePresentations.get(hit.mesh)?.launchDip?.(contact.x, contact.z, this.vVel) ?? 0;
+      const available = trampolineSurfacePresentations.get(hit.mesh)?.launchDip?.(contact.x, contact.z, this.vVel, slam) ?? 0;
       // A light landing uses less web. Limit the compression speed to the
       // spring's rating on steep returns so the impact still reads. Under
       // constant deceleration the average speed is half the entry speed.
       const depth = Math.min(available, descent * CONST.fixedStep);
-      if (depth > 0) {
+      if (slam) {
+        // Follow the net through its first downswing. The belly and palms
+        // arrive before the elastic kick, even on the tall marine springs.
+        const load = Math.min(.09, .13 * this.trampolineSlamDuration);
+        this.trampolineContact = { top: hit.y, depth: available, load, bottomAt: Math.max(0, load - CONST.fixedStep) };
+      } else if (depth > 0) {
         const load = 2 * Math.min(CONST.fixedStep, depth / Math.min(descent, this.trampolineLaunchSpeed));
         // Only the fraction of this tick after crossing the deck loads it.
         const crossing = Math.max(0, this.prevPos.y - hit.y) / descent;
@@ -12667,24 +12683,10 @@ export class Player {
         this.emitSparks(8, 0xa0e8ff, 2);
       }
 
-      // A trampoline owns a clean Slam contact just like an Arrow crate: the
-      // plummet is cancelled before it can emit its floor shock/score, then
-      // the pad launches immediately. Bail/eject/huge-drop arbitration has
-      // already run above and cannot reach this ordinary-landing branch.
-      if (this.slamActive && hit.trampolineBounce !== undefined) {
-        this.slamActive = false;
-        this.slamHangT = 0;
-        this.slamFlatT = 0;
-        this.slamTailT = -1;
-        this.slamSquash = 0;
-        if (this.launchFromTrampoline(hit, input)) {
-          this.landingScoring = false;
-          return;
-        }
-      }
-
+      // Let the spring see the incoming slam before clearing it. Only solid
+      // ground should emit the floor shock and lock into the recovery roll.
       if (this.slamActive) {
-        this.slamImpact(level);
+        if (!this.launchFromTrampoline(hit, input)) this.slamImpact(level);
         this.landingScoring = false;
         return;
       }

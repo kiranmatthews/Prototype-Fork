@@ -5,6 +5,7 @@ import type { AnimationClip, PoseBuffer, RigDefinition, QuaternionTuple, Vec3Tup
 /** Presentation tuning only. Launch impulse, gravity and steering stay in Player. */
 export const LAUNCH_JUMP = {
   pushSeconds: .24,
+  slamSeconds: .84,
   riseLoopAt: .94,
   gatherSeconds: .42,
   loopSeconds: 1.8,
@@ -20,6 +21,7 @@ export const LAUNCH_JUMP = {
 export const LAUNCH_CLIPS = {
   rise: 'player.launch-rise', float: 'player.launch-float', gather: 'player.launch-gather',
   boardRise: 'player.launch-board-rise', boardFloat: 'player.launch-board-float', boardGather: 'player.launch-board-gather',
+  slam: 'player.launch-slam',
 } as const;
 export type LaunchClipId = typeof LAUNCH_CLIPS[keyof typeof LAUNCH_CLIPS];
 export interface LaunchPresentation {
@@ -30,6 +32,8 @@ export interface LaunchPresentation {
   gather: number;
   verticalSpeed: number;
   board: boolean;
+  /** Only the first rise after a belly-first impact. */
+  slamProgress?: number;
 }
 export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number, riseSeconds = Infinity): number {
   // Let the knees load with the ropes before the full extension.
@@ -44,6 +48,7 @@ export function launchRiseProgress(elapsed: number, speed: number, initialSpeed:
 }
 export function launchClip(p: LaunchPresentation): LaunchClipId {
   if (p.gather > 0) return p.board ? LAUNCH_CLIPS.boardGather : LAUNCH_CLIPS.gather;
+  if (p.slamProgress !== undefined) return LAUNCH_CLIPS.slam;
   if (p.rise < 1) return p.board ? LAUNCH_CLIPS.boardRise : LAUNCH_CLIPS.rise;
   return p.board ? LAUNCH_CLIPS.boardFloat : LAUNCH_CLIPS.float;
 }

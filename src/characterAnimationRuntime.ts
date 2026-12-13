@@ -64,7 +64,7 @@ export const ACTION_PROGRESS_TIMELINE_CLIP_IDS = [
   'player.native-air-jump',
   'player.native-air-fall',
   'player.native-air-double-jump',
-  LAUNCH_CLIPS.rise, LAUNCH_CLIPS.gather, LAUNCH_CLIPS.boardRise, LAUNCH_CLIPS.boardGather,
+  LAUNCH_CLIPS.rise, LAUNCH_CLIPS.gather, LAUNCH_CLIPS.boardRise, LAUNCH_CLIPS.boardGather, LAUNCH_CLIPS.slam,
   ROLL_LANDING_CLIP_ID,
   ...Object.values(VERT_RUN_CLIP_IDS),
   BOX_CLAMBER_CLIP_ID,
@@ -185,6 +185,8 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
     ? id.replace('player.native-air-','player.') : id;
   from = nativeAir(from); to = nativeAir(to)!;
   if (!from) return 0;
+  if (to === LAUNCH_CLIPS.slam) return .035;
+  if (from === LAUNCH_CLIPS.slam && to === LAUNCH_CLIPS.rise) return 0; // already moving with the rise
   if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .075 : .14;
   if (isLaunchClip(from)) return to === LAND_CLIP_ID ? LAND_IMPACT_CROSSFADE_SECONDS : .12;
   if (to === SLOPE_SLIDE_CLIP_ID) return .12;
@@ -1460,6 +1462,18 @@ export class CharacterAnimationRuntime {
         (this.player.onFootJumpStudy?.nativePhysics ? 1 - smoothstep01((time * 60 - 28) / 12) : 1);
       const other = sampleComposedClip(alternate, time, motion);
       return blendPoses(pose, other, weight);
+    }
+    if (includeVariant && clip.id === LAUNCH_CLIPS.slam && motion.actionProgress > .74) {
+      // Open into the actual moving pedal pose. A tall spring and a short
+      // one reach different points in the rise as the flip unwinds.
+      const rise = this.findPlayableClip(LAUNCH_CLIPS.rise);
+      if (rise) {
+        const phase = motion.inputs?.launchRise ?? 0;
+        const at = MathUtils.lerp(rise.range.start, rise.range.end, phase);
+        const target = this.samplePoseAt(rise, at, {...motion, actionProgress:phase}, true);
+        return blendPoses(withControlDefaults(pose, this.controlDefaults), withControlDefaults(target, this.controlDefaults),
+          MathUtils.smoothstep(motion.actionProgress, .74, 1));
+      }
     }
     if(includeVariant&&(clip.id===LAUNCH_CLIPS.rise||clip.id===LAUNCH_CLIPS.boardRise))
       return tuneLaunchBackLean(pose,TUNING.launchBackLean,this.binding.definition);

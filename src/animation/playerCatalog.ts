@@ -17,6 +17,7 @@ import { buildRailVaultClip, RAIL_VAULT_CLIP_ID, RAIL_VAULT_SECONDS } from './ra
 import { buildBoxClamberClip, BOX_CLAMBER_CLIP_ID } from './boxClamber';
 import { buildBoardClamberClip, buildBoardLedgeGrabClip, BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID } from './boardLedge';
 import { buildLaunchClips, LAUNCH_CLIPS } from './launchJump';
+import { buildTrampolineSlamClip } from './trampolineSlam';
 import { QUATERNIUS_IDLE_DURATION, QUATERNIUS_IDLE_ROOT_KEYS,
   QUATERNIUS_IDLE_ROTATION_KEYS, QUATERNIUS_IDLE_SOURCE } from './quaterniusIdle.generated';
 import { CROUCH_CLIP_IDS, CROUCH_TRANSITION_DURATION, QUATERNIUS_CRAWL_PALMS, QUATERNIUS_LOW_POSE_OWNERSHIP } from './crouch';
@@ -164,7 +165,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 47;
+export const PLAYER_STARTER_CATALOG_VERSION = 48;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -430,6 +431,7 @@ const PLAYER_STARTER_CLIP_INTRODUCED_IN_VERSION: Record<
   [SLOPE_SLIDE_CLIP_ID]: 34,
   [LAUNCH_CLIPS.rise]: 35, [LAUNCH_CLIPS.float]: 35, [LAUNCH_CLIPS.gather]: 35,
   [LAUNCH_CLIPS.boardRise]: 35, [LAUNCH_CLIPS.boardFloat]: 35, [LAUNCH_CLIPS.boardGather]: 35,
+  [LAUNCH_CLIPS.slam]: 48,
   'player.swim': 20,
   'player.swim-idle': 20,
   'player.run': 1,
@@ -1584,6 +1586,7 @@ function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: b
     buildDoubleJump(rigId, true),
     buildFall(rigId),
     ...buildLaunchClips(rigId, includeTorsoRoot),
+    buildTrampolineSlamClip(rigId, typeof rig === 'string' ? undefined : rig.joints.find(j => j.id === 'hips')?.rest.position[1]),
     buildLand(rigId),
     buildRollLandingClip(rigId),
     ...buildVertRunClips(rigId),

@@ -193,13 +193,14 @@ export class CarlisleMarineNet {
     // On small pads a full stroke has to read in a wide side view.
     return this.maxDepth*(this.framed ? THREE.MathUtils.clamp(speed/30,.88,1) : THREE.MathUtils.clamp(speed/52,.5,1.25));
   }
-  launchDip(x:number,z:number,speed:number):number {
-    if(!this.framed)return 0;
+  launchDip(x:number,z:number,speed:number,slam=false):number {
+    if(!this.framed&&!slam)return 0;
     const b=this.uniforms.netBounds.value;
     const u=(x-b.x)/b.z,v=(z-b.y)/b.w;
     const dome=Math.max(0,1-u*u)*Math.max(0,1-v*v);
     // Same envelope as the shader, fading to zero on rigid timber.
-    return Math.min(.7,this.floor,this.impactDepth(speed)*(.18+.82*dome))*THREE.MathUtils.smoothstep(dome,0,.2);
+    const stroke=this.impactDepth(speed)*(.18+.82*dome);
+    return Math.min(this.floor,slam ? .9*stroke : Math.min(.7,stroke))*THREE.MathUtils.smoothstep(dome,0,.2);
   }
   impact(x:number,z:number,speed:number) {
     const depth=this.impactDepth(speed);

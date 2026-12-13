@@ -17688,3 +17688,11 @@ At 1:35 the far corner of the pool wall blocked the player for almost ten second
 Tested 24 cm and 72 cm steps, separate and joined stair meshes, two crossings of a sloped bank and the same wall approached from below. All 6,593 frames of the original recording matched the previous simulation under its saved movement rules. New recordings use the updated rules.
 
 In the packaged game at 1280 × 720, the player crawled the full ten steps down and back up without losing contact or exceeding crawl speed. Both approaches to the rim landed after 11 airborne ticks. Chromium logged no errors. The focused movement, collision, balance, diagonal ledge, Shopify Beach, build and release-size checks passed.
+
+## 2026-12-13 — Belly-first trampoline landings
+
+Playable in Side Pipe Lab at MAX/native about 15 minutes after the request. A body slam now carries the dive down into the web. The palms and shoes follow, the back arches as the ropes recoil, and the skater folds his hands towards his shins for the rest of the forward turn. He opens into the leg cycle at its current point in the ascent.
+
+The recovery takes up to 0.84 seconds and finishes before the apex on shorter springs. Steering stays live through the flip without triggering a second turn. The visual compression follows the net while the existing launch speed, gravity and held-Jump boost determine the arc. An ordinary landing on the same trampoline returns to its usual bounce.
+
+The native 1280 × 720 Chromium review showed the contact and tuck in Side Pipe Lab without console errors. Simulation checks covered small and moving pads, marine nets, and the 20 woven springs from Sunset Waterfalls. The animation catalog, runtime, ground slam, launch, trampoline and landing-roll checks passed, as did the production build and release-size check.
