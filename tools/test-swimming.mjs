@@ -127,8 +127,42 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
     'beaching lost the board, heading or forward momentum');
   for(let i=0;i<60;i++)tick(makeInput({moveY:1}));
   assert.ok(player.pos.z<20 && player.freeSkate && player.skateMountT<0,'remount failed to roll onto dry sand');
+  // A jump clearing the water keeps the real board in hand at first
+  // contact. The running mount follows one step later, with no new input.
+  const {PlayableSkateMotion}=await server.ssrLoadModule('/src/skateReferenceLab/playableMotion.ts');
+  const {gunzipSync}=await import('node:zlib');
+  const clips=JSON.parse(gunzipSync(await readFile(new URL('../public/motion-study/skate/motion.json.gz',import.meta.url))));
+  const motion=new PlayableSkateMotion(player,clips,{continuousTransitions:true});
+  player.pos.set(0,level.water.seaLevel+1.2,35);player.prevPos.copy(player.pos);
+  player.state='air';player.grounded=false;player.airFromSkate=true;
+  player.speed=3;player.vVel=-1.5;player.axisF.set(0,0,-1);player.camDir.copy(player.axisF);
+  const run=extra=>tick(makeInput({moveY:1,moveAnalog:true,...extra}));
+  for(let i=0;i<190 && player.pos.z>28.5;i++)run();
+  assert.ok(player.paddleboarding);
+  for(let i=0;i<20;i++)run({jumpHeld:true,jumpPressed:i===0});
+  run({jumpReleased:true});
+  assert.ok(player.carryingPaddleboard);
+  for(let i=0;i<100 && !player.grounded;i++)run();
+  assert.ok(player.grounded && player.carryingPaddleboard && !player.freeSkate && player.boardG.visible,
+    'water jump should touch down on foot with the board');
+  const landedZ=player.pos.z;
+  let steps=0;
+  while(!player.freeSkate && steps<20){
+    run();steps++;
+    assert.ok(player.grounded && player.boardG.visible && !player.isBailing);
+  }
+  assert.ok(steps>=5 && steps<=15 && player.steppingOntoPaddleboard && player.skateMountT>=0);
+  assert.ok(landedZ-player.pos.z>.7 && player.speed>5,'running step lost approach speed');
+  assert.equal(motion.sourceName,'BR_RUN_FWD_50_INTO_MOUNT');
+  assert.equal(motion.boardScribble.active,false,'a second deck was summoned');
+  for(let i=0;i<65;i++){
+    run();
+    assert.ok(player.boardG.visible && motion.boardAlpha>.99,'the carried board flashed out during the step-on');
+  }
+  motion.dispose();
+  assert.ok(player.freeSkate && player.skateMountT<0 && player.boardG.visible);
   player.respawn(level,true);assert.equal(player.swimming,false);assert.equal(player.swimVelocity.length(),0);
-  console.log('PASS animated-wave swimming, source loops/migration, 30/60/120 Hz buoyancy/drag, spawn → wade → swim → idle → shore, hard-fall recovery, reset, five fast edge approaches, ocean capture and board ride → paddle → remount.');
+  console.log('PASS animated-wave swimming, source loops/migration, 30/60/120 Hz buoyancy/drag, spawn → wade → swim → idle → shore, hard-fall recovery, reset, five fast edge approaches, ocean capture, board ride → paddle → remount and water jump → feet → running mount.');
   console.log('Water/head range', level.water.seaLevel, headYs.length? [Math.min(...headYs),Math.max(...headYs)]:[]);
   runtime.dispose();level.dispose();
 });

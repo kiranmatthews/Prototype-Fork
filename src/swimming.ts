@@ -12,9 +12,10 @@ export function setLegacySwimmingReplay(value: boolean): void { legacyReplay = v
 export function legacySwimmingReplay(): boolean { return legacyReplay; }
 
 // Pre-paddle recordings submerge on the same frame whether mounted or on foot.
-let legacyBoard = false;
-export function setLegacyPaddleboardReplay(value: boolean): void { legacyBoard = value; }
-export function legacyPaddleboardReplay(): boolean { return legacyBoard; }
+let boardPolicy: 0 | 1 | 2 = 2;
+export function setPaddleboardReplayPolicy(value: 0 | 1 | 2): void { boardPolicy = value; }
+export function legacyPaddleboardReplay(): boolean { return boardPolicy === 0; }
+export function originalPaddleboardReplay(): boolean { return boardPolicy === 1; }
 
 /** Stick magnitude sets pace; digital input reaches full pace more gradually.
  * Exact exponential response makes held-direction ramp-up independent of FPS. */

@@ -385,6 +385,7 @@ export class PlayableSkateMotion {
    * final pose also erased spins and a releasing grab's hand. */
   private get nativePoseOwner(): string | null {
     const p=this.p;
+    if(p.carryingPaddleboard)return 'paddleboard';
     if(!['ride','air'].includes(p.state))return p.state;
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||p.bailRiseAge>=0)return 'bail recovery';
     if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
@@ -442,6 +443,7 @@ export class PlayableSkateMotion {
     if(this.phase!==previous){
       this.dismountInkStarted=false;
       if(this.phase==='mount'){
+        if(p.steppingOntoPaddleboard){ink.cancel();return;}
         const prepared=ink.preparing;
         ink.start(true,prepared?MOUNT_CLEAR_DURATION:SCRIBBLE_DURATION,prepared?0:8);
         return;
@@ -1034,7 +1036,9 @@ export class PlayableSkateMotion {
       if (this.phase !== 'foot') this.enter('foot');
     } else if (entered && p.grounded) {
       this.mountHold = Boolean(input.jumpHeld);
-      this.enter('mount', this.preparedMount||this.mountName(this.previousFootSpeed));
+      // The swimmer already released the real deck during the landing step.
+      this.enter('mount', p.steppingOntoPaddleboard ? 'BR_RUN_FWD_50_INTO_MOUNT'
+        : this.preparedMount||this.mountName(this.previousFootSpeed));
       this.mountStart=mountStarts[this.sourceName]/this.clip!.fps;
       this.mountPreparation=0;this.preparedMount='';
     } else if (left && p.grounded) {
@@ -1261,7 +1265,7 @@ export class PlayableSkateMotion {
       this.boardGroundLift=groundBoard(this.retarget.board,this.boardSupport,this.boardLift);
       this.fitBlendedFeet(sourceFeet,nativeFeet,iceWeight);
     }
-    this.opacity(this.phase==='mount' ? smooth(this.time/.10)
+    this.opacity(this.phase==='mount' && !p.steppingOntoPaddleboard ? smooth(this.time/.10)
       : this.phase==='dismount' ? smooth((clipDuration(this.clip!)-this.time)/.14) : 1);
     this.retarget.board.visible = true;
     // Contacts include the actual shoe size and limb proportions. Strip only

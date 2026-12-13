@@ -44,7 +44,7 @@ import { KiteBonusDock } from './kiteBonus';
 import { groundDriveCeiling, groundSpeedLimit, softGroundSpeed } from './softGround';
 import { meshContactNormal } from './meshContactNormal';
 import { SwimEffects } from './swimEffects';
-import { SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay } from './swimming';
+import { SWIMMING, stepSwimVelocity, stepSwimBuoyancy, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay } from './swimming';
 import { PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
@@ -1390,6 +1390,10 @@ export class Player {
   get waterDeathSurface():number|null{return this.drowningY;}
   get swimming(): boolean { return this.state === 'swim'; }
   get paddleboarding(): boolean { return this.swimming && this.paddle.afloat; }
+  get carryingPaddleboard(): boolean {
+    return (this.waterJumping && this.paddle.jumping) || (this.grounded && this.paddle.landing);
+  }
+  get steppingOntoPaddleboard(): boolean { return this.paddle.exit === 'mount'; }
   get waterJumping(): boolean { return this.state === 'air' && this.swimJumpAir; }
 
   grounded = false;
@@ -6757,16 +6761,17 @@ export class Player {
         !(this.swimJumpAir && this.vVel > 0)) {
       // A park can set freeSkate at placement even for an underwater
       // spawn. In flight the actual takeoff owns the deck.
-      const mounted = !legacyPaddleboardReplay() && (this.state === 'ride' ? this.freeSkate : this.airFromSkate) &&
+      const mounted = !legacyPaddleboardReplay() && ((this.state === 'ride' ? this.freeSkate : this.airFromSkate) || this.carryingPaddleboard) &&
         !this.isBailing && !this.looseBoard && !this.boardMountBlocked && !this.emergencyEjectLandingPending && !this.sliding;
-      if (this.pos.y < waterSurface - (mounted ? PADDLEBOARD.enterDepth : SWIMMING.enterDepth))
+      const depth = this.state === 'air' && !originalPaddleboardReplay() ? PLANT_DECK_TOP : PADDLEBOARD.enterDepth;
+      if (this.pos.y < waterSurface - (mounted ? depth : SWIMMING.enterDepth))
         this.enterSwimming(waterSurface, mounted);
     }
     this.swimFast = legacySwimmingReplay() && this.swimming && input.jumpHeld;
-    if (this.swimming) {
+    if (this.swimming || this.carryingPaddleboard) {
       // Spend only a fresh dismount. A brake or grab held through splashdown
       // must not throw the board. Water owns X and masks dry-land tricks.
-      if (this.paddleboarding && input.grabPressed) this.discardPaddleboard();
+      if ((this.paddleboarding || this.carryingPaddleboard) && input.grabPressed) this.discardPaddleboard();
       input = { ...input,
         ...(legacySwimmingReplay() ? { jumpHeld: false, jumpPressed: false, jumpReleased: false } : {}),
         grabHeld: false, grabPressed: false, spinHeld: false, spinPressed: false,
@@ -7724,6 +7729,28 @@ export class Player {
         break;
     }
 
+    // Land a water jump on foot. Give the lead shoe one running step to
+    // take the impact and the hand time to release the board ahead of it.
+    if (this.paddle.jumping || this.paddle.landing) {
+      if (this.isBailing || this.sliding || this.looseBoard) this.paddle.reset();
+      else if (this.state === 'air') {
+        if (this.paddle.landing) {
+          this.paddle.leave('jump');
+          this.paddle.progress = 1;
+          this.swimJumpAir = true;
+        }
+        this.paddle.steer(dt, this.walkVelocity);
+        this.paddle.rise = THREE.MathUtils.clamp(this.vVel / 12, -1, 1);
+      } else if (this.state === 'ride' && this.grounded) {
+        if (this.paddle.jumping) {
+          this.paddle.leave('land');
+          this.walkRamp = this.walkRampForSpeed(this.walkVelocity.length());
+          this.boardRunCarry = true;
+          this.boardRunCarryT = ROLL_LANDING_CONTROL_SECONDS;
+        } else if (this.paddle.progress >= 1) this.remountPaddleboard();
+      } else this.paddle.reset();
+    }
+
     // A lost balance ends the step's movement where it is found, before the root has been moved: the root stood
     // still for the one step the fall began in, and the whole of him was seen to catch in the air and go on. The
     // root keeps the travel he fell with through that step; collision resolves it below as it does any other.
@@ -7830,18 +7857,19 @@ export class Player {
     this.swimVelocity.copy(this.walkVelocity);
     if (this.freeSkate || this.airFromSkate) this.swimVelocity.copy(this.axisF).multiplyScalar(this.speed);
     this.swimVelocity.clampLength(0, SWIMMING.fastSpeed);
+    const returning = this.carryingPaddleboard;
     this.paddle.reset();
     if (mounted) {
-      this.paddle.enter(this.axisF, this.vVel);
+      this.paddle.enter(this.axisF, this.vVel, returning);
       if (this.boardG) {
         this.paddlePose ??= new PaddleboardPose(this.animationRig, this.boardG);
-        this.paddlePose.captureEntry();
+        if (!returning) this.paddlePose.captureEntry();
       }
-      this.pos.y = Math.max(this.pos.y, surface - PADDLEBOARD.immersion - .06);
+      this.pos.y = Math.max(this.pos.y, surface - (originalPaddleboardReplay() ? .145 : PLANT_DECK_TOP + .075));
       this.slideGraceT = this.crouchGraceT = this.lastTy = this.liftTyT = 0;
       this.gravityTrackAir = false;
     }
-    this.swimImmersion = mounted ? PADDLEBOARD.immersion : SWIMMING.idleImmersion;
+    this.swimImmersion = mounted ? PADDLEBOARD.originalImmersion : SWIMMING.idleImmersion;
     sfx.play('splash', .42 + Math.min(.36, Math.abs(this.vVel)*.018));
     this.state = 'swim';
     this.grounded = false;
@@ -7888,7 +7916,8 @@ export class Player {
     this.walkVelocity.set(0, 0, 0);
     this.rideNormal.set(0, 1, 0);
     this.groundHit = null;
-    this.vVel = mounted ? 0 : Math.max(-3, Math.min(2, this.vVel));
+    const entrySpeed = originalPaddleboardReplay() ? 0 : -Math.min(4.6, .65 + Math.abs(this.vVel) * .36);
+    this.vVel = mounted ? entrySpeed : Math.max(-3, Math.min(2, this.vVel));
   }
 
   private discardPaddleboard(): void {
@@ -7896,35 +7925,44 @@ export class Player {
     if (this.looseBoard) {
       // Push the real deck across the surface, clear of the swimming arms.
       const yaw = this.paddle.yaw;
-      this.flyBoardVel.copy(this.swimVelocity);
+      this.flyBoardVel.copy(this.carryingPaddleboard ? this.walkVelocity : this.swimVelocity);
       this.flyBoardVel.x += 3.6 * Math.cos(yaw);
       this.flyBoardVel.z -= 3.6 * Math.sin(yaw);
-      this.flyBoardVel.y = 2.1;
+      this.flyBoardVel.y = this.carryingPaddleboard ? this.vVel + .8 : 2.1;
       this.flyBoardAng.set(.8, 2.4, -1.6);
     }
-    this.paddle.leave('discard');
+    if (this.carryingPaddleboard) this.paddle.reset();
+    else this.paddle.leave('discard');
     this.charging = false;
     this.chargeTimer = 0;
     this.swimImmersion = SWIMMING.idleImmersion;
-    sfx.play('splash', .42);
+    if (this.swimming) sfx.play('splash', .42);
   }
 
-  /** The board is already under the rider. Carry the full planar velocity
-   * across the handoff, including a sideways paddle or a stationary pop. */
-  private remountPaddleboard(exit: 'shore' | 'jump'): void {
-    this.paddle.leave(exit);
-    this.speed = this.swimVelocity.length();
-    if (this.speed > .05) this.axisF.copy(this.swimVelocity).normalize();
+  /** Keep the full planar velocity when planting the deck on land. */
+  private remountPaddleboard(): void {
+    const stepOn = this.paddle.landing;
+    const velocity = stepOn ? this.walkVelocity : this.swimVelocity;
+    this.speed = velocity.length();
+    if (this.speed > .05) this.axisF.copy(velocity).normalize();
     else this.axisF.set(-Math.sin(this.paddle.yaw), 0, -Math.cos(this.paddle.yaw));
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
-    this.swimVelocity.set(0, 0, 0);
-    this.freeSkate = this.keepBoardAtRest = true;
-    this.stepOff = this.walkTurnaround = this.iceSlideCarry = this.boardRunCarry = false;
+    this.keepBoardAtRest = true;
+    this.stepOff = false;
     this.skateBlockT = this.brakeT = 0;
-    this.skateMountT = -1;
-    this.walkIntent.set(0, 0, 0);
     this.visualYaw = this.paddle.yaw;
-    sfx.play('swimExit', .57);
+    if (stepOn) {
+      this.paddle.leave('mount');
+      this.mountBoardFromFoot();
+    } else {
+      this.paddle.leave('shore');
+      this.swimVelocity.set(0, 0, 0);
+      this.freeSkate = true;
+      this.walkTurnaround = this.iceSlideCarry = this.boardRunCarry = false;
+      this.skateMountT = -1;
+      this.walkIntent.set(0, 0, 0);
+      sfx.play('swimExit', .57);
+    }
   }
 
   private stepSwimming(dt: number, input: Input, level: Level): void {
@@ -7933,7 +7971,7 @@ export class Player {
     if (surface === null) {
       this.state = 'air';
       if (mounted) {
-        this.remountPaddleboard('shore');
+        this.remountPaddleboard();
         this.airFromSkate = true;
         this.airGrav = 'board';
         return;
@@ -7957,15 +7995,20 @@ export class Player {
       if (this.charging && input.jumpHeld)
         this.chargeTimer = Math.min(this.chargeTimer + dt, TUNING.jumpChargeTime);
       if (this.charging && input.jumpReleased) {
-        if (mounted) this.remountPaddleboard('jump');
+        const ollie = mounted && originalPaddleboardReplay();
+        if (ollie) this.remountPaddleboard();
         else {
+          if (mounted) {
+            this.paddle.leave('jump');
+            this.visualYaw = this.paddle.yaw;
+          }
           this.walkVelocity.copy(this.swimVelocity);
           this.swimVelocity.set(0, 0, 0);
           sfx.play('swimExit', .57);
         }
         this.chargedJump(dt);
         this.swimJumpAir = true;
-        this.lastJumpType = mounted ? 'Paddleboard Ollie' : 'Water Jump';
+        this.lastJumpType = ollie ? 'Paddleboard Ollie' : mounted ? 'Paddleboard Jump' : 'Water Jump';
         return;
       }
     }
@@ -7973,21 +8016,26 @@ export class Player {
     if (ground && nextSurface - ground.y < (mounted ? PADDLEBOARD.exitDepth : SWIMMING.exitDepth) && ground.normal.y > .65) {
       this.state = 'ride'; this.grounded = true; this.pos.y = ground.y;
       this.groundHit = ground; this.rideNormal.copy(ground.normal); this.surfaceName = ground.name;
-      if (mounted) this.remountPaddleboard('shore');
+      if (mounted) this.remountPaddleboard();
       else { this.walkVelocity.copy(this.swimVelocity); this.swimVelocity.set(0, 0, 0); }
       this.vVel = 0; this.airborneT = 0;
       this.jumpReleaseRearmRequired = this.swimFast;
       return;
     }
-    const immersion = mounted ? PADDLEBOARD.immersion :
-      this.swimVelocity.length() > .35 ? SWIMMING.strokeImmersion : SWIMMING.idleImmersion;
-    this.swimImmersion += (immersion - this.swimImmersion) * (1 - Math.exp(-8 * dt));
-    const float = stepSwimBuoyancy(this.pos.y, this.vVel, nextSurface, this.swimImmersion, dt);
-    // Keep the wheels submerged and the grip dry on fast-moving swells.
-    const waterline = nextSurface - PADDLEBOARD.immersion;
-    const y = mounted ? THREE.MathUtils.clamp(float.y, waterline - .045, waterline + .035) : float.y;
-    this.pos.y = Math.max(ground ? ground.y + .03 : -Infinity, y);
-    this.vVel = float.velocity;
+    const floor = ground ? ground.y + .03 : -Infinity;
+    if (mounted && !originalPaddleboardReplay()) {
+      const heave = this.paddle.float(this.pos.y, this.vVel, nextSurface, PLANT_DECK_TOP, dt);
+      this.pos.y = Math.max(floor, heave.position);
+      this.vVel = heave.position < floor ? Math.max(0, heave.velocity) : heave.velocity;
+    } else {
+      const immersion = mounted ? PADDLEBOARD.originalImmersion :
+        this.swimVelocity.length() > .35 ? SWIMMING.strokeImmersion : SWIMMING.idleImmersion;
+      this.swimImmersion += (immersion - this.swimImmersion) * (1 - Math.exp(-8 * dt));
+      const float = stepSwimBuoyancy(this.pos.y, this.vVel, nextSurface, this.swimImmersion, dt);
+      const waterline = nextSurface - PADDLEBOARD.originalImmersion;
+      this.pos.y = Math.max(floor, mounted ? THREE.MathUtils.clamp(float.y, waterline - .045, waterline + .035) : float.y);
+      this.vVel = float.velocity;
+    }
     this.grounded = false; this.groundHit = null;
     this.surfaceName = 'water';
     this.walkAmp = 0;
@@ -8919,7 +8967,7 @@ export class Player {
     // Under the board rules a park lets him off the board, and he gets up from a wipeout on foot, as on the
     // Shopify page: off it, he stays off until he mounts again with X and the stick. Only a take recorded
     // before parks let him off the board holds him on it, and recalls it after a wipeout.
-    if (!this.alwaysSkate || this.isBailing || this.emergencyEjectLandingPending || this.swimJumpAir ||
+    if (!this.alwaysSkate || this.isBailing || this.emergencyEjectLandingPending || this.swimJumpAir || this.paddle.landing ||
         (this.state !== 'ride' && this.state !== 'air' && this.state !== 'grind')) return;
     if (this.freeSkate && this.boardSnapT <= 0 && this.looseBoard === null) return;
     // Always-skate parks recall a board at the first controllable recovery
@@ -9878,7 +9926,7 @@ export class Player {
     // A thrown deck is never recovered by proximity or carried speed. Only
     // the normal hold-X + direction commitment recalls it; until that point
     // steep ground and bailout momentum remain genuinely on foot.
-    const boardAvailable = !this.boardMountBlocked && ((!looseDeck && !this.boardRunCarry && !this.iceSlideCarry) || pushingOff);
+    const boardAvailable = !this.paddle.landing && !this.boardMountBlocked && ((!looseDeck && !this.boardRunCarry && !this.iceSlideCarry) || pushingOff);
     // On steep ground the board only pops out when it's a RIDER (charge/
     // momentum/rollout) — a walker (footPlant OR footSlip) stays on foot and
     // obeys footGrip. Standing still on a bank no longer flashes the board.
@@ -29681,7 +29729,7 @@ export class Player {
     if (this.kiteTowing && this.state !== 'grind') targetYaw *= this.kitePoseMotion;
     const loopYawSnap = this.loopYawSnap && !!this.loopRide;
     this.loopYawSnap = false;
-    if (this.paddleboarding) {
+    if (this.paddleboarding || this.carryingPaddleboard) {
       this.visualYaw = this.paddle.yaw;
     } else if (loopYawSnap) {
       this.visualYaw = targetYaw; // (taken on partway up a side loop's quarter: see loopYawSnap)
@@ -31400,8 +31448,8 @@ export class Player {
     // A caught rope stretches the arms and torso as the weight comes on, and they spring back (last frame's state).
     const ropeStretch = this.ropeBody.deformations();
     if (ropeStretch) this.playerAnimationBridge.modulateDeformations(ropeStretch);
-    const paddlePose = this.paddleboarding || (this.paddle.exit === 'discard' ? this.swimming :
-      this.paddle.exit && (this.state === 'air' || this.state === 'ride') && this.freeSkate &&
+    const paddlePose = this.paddleboarding || this.carryingPaddleboard || (this.paddle.exit === 'discard' ? this.swimming :
+      this.paddle.exit === 'shore' && (this.state === 'air' || this.state === 'ride') && this.freeSkate &&
       !this.isBailing && !this.wallriding && !this.grabbing && this.flipT <= 0);
     if (paddlePose) this.playerAnimationBridge.modulateDeformations(this.paddle.deformations());
     if (this.softSkateImpactT > 0 && this.freeSkate && this.grounded && this.state === 'ride' && !this.isBailing) {

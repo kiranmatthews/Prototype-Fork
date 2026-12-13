@@ -40,7 +40,7 @@ import {
   setLegacyCarveGripReplayCurve,
 } from './carveGrip';
 import { setLegacyVisualSurfaceFrictionReplay } from './surfaceFriction';
-import { setLegacyPaddleboardReplay, setLegacySwimmingReplay } from './swimming';
+import { setPaddleboardReplayPolicy, setLegacySwimmingReplay } from './swimming';
 import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } from './trampolineSurface';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
@@ -115,8 +115,8 @@ export interface ReplayFile {
   surfaceFrictionPolicy?: 1;
   /** X jumps; movement magnitude controls swimming pace. */
   swimmingControlsPolicy?: 1;
-  /** Mounted water entries float at deck height and keep the board. */
-  paddleboardPolicy?: 1;
+  /** 1 used the water ollie. 2 floats at deck height and carries the board in the arm. */
+  paddleboardPolicy?: 1 | 2;
   /** 1 converted the pads, 2 increased their impulse, 3 slows short spring flights. */
   trampolinePolicy?: TrampolinePolicy;
   /** Extra skate speed earned from a sustained top-speed push or boost. */
@@ -192,7 +192,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
   if (value.tightropePolicy !== undefined && value.tightropePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
-  if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1) return false;
+  if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2) return false;
 
   if (!Array.isArray(value.mx) || !Array.isArray(value.my) || !Array.isArray(value.b))
     return false;
@@ -340,7 +340,7 @@ export class Recorder {
       endlessDeaths: this.endlessDeaths,
       surfaceFrictionPolicy: 1,
       swimmingControlsPolicy: 1,
-      paddleboardPolicy: 1,
+      paddleboardPolicy: 2,
       trampolinePolicy: TRAMPOLINE_POLICY,
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
@@ -399,7 +399,7 @@ export class Replayer {
     setLegacyCarveGripReplayCurve(this.legacyCarveGripValues);
     setLegacyVisualSurfaceFrictionReplay(data.surfaceFrictionPolicy !== 1);
     setLegacySwimmingReplay(data.swimmingControlsPolicy !== 1);
-    setLegacyPaddleboardReplay(data.paddleboardPolicy !== 1);
+    setPaddleboardReplayPolicy(data.paddleboardPolicy ?? 0);
     setTrampolineReplayPolicy(data.trampolinePolicy ?? 0);
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
@@ -501,7 +501,7 @@ export class Replayer {
     setLegacyCarveGripReplayCurve(null);
     setLegacyVisualSurfaceFrictionReplay(false);
     setLegacySwimmingReplay(false);
-    setLegacyPaddleboardReplay(false);
+    setPaddleboardReplayPolicy(2);
     setTrampolineReplayPolicy(TRAMPOLINE_POLICY);
     setLegacySkateOverdriveReplay(false);
     setLegacyWallPlantReplay(false);

@@ -11,8 +11,15 @@ const fixture = park => ({ id: 'swim-controls', name: 'Swim controls', data: {
   ],
 } });
 await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
-  const { SWIMMING, stepSwimVelocity, legacySwimmingReplay, legacyPaddleboardReplay } = await server.ssrLoadModule('/src/swimming.ts');
+  const { SWIMMING, stepSwimVelocity, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay } = await server.ssrLoadModule('/src/swimming.ts');
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+  const { paddleSpring } = await server.ssrLoadModule('/src/paddleboardMotion.ts');
+  const expected = paddleSpring(-.2,-3,-.17,.3,11.5,.34);
+  for (const hz of [30,60,120]) {
+    let f = {position:-.2, velocity:-3};
+    for (let i=0;i<.3*hz;i++) f=paddleSpring(f.position,f.velocity,-.17,1/hz,11.5,.34);
+    assert.ok(Math.abs(f.position-expected.position)<1e-10 && Math.abs(f.velocity-expected.velocity)<1e-10);
+  }
   const forward = new THREE.Vector3(0,0,-1), speeds=[];
   const accelerate = (analog, strength, seconds, hz=60, x=0) => {
     const velocity = new THREE.Vector3();
@@ -79,7 +86,13 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
         p.freeSkate=p.airFromSkate=true;p.vVel=-7;p.speed=4;p.axisF.copy(forward);p.camDir.copy(forward);
         tick({jumpHeld:true,grabHeld:true},40);tick({jumpReleased:true});
         assert.ok(p.paddleboarding && p.boardG.visible && !p.freeSkate && !p.airFromSkate);
-        assert.ok(p.pos.y>-.15 && p.pos.y<0,'board sank below the surface');
+        assert.ok(p.pos.y>-.3 && p.pos.y<0,'board did not resurface');
+        tick({},60);
+        const deck=p.boardG,top=deck.userData.gripTop;
+        const gripHeight=z=>deck.localToWorld(new THREE.Vector3(0,top,z)).y;
+        assert.ok(Math.abs(gripHeight(0))<.04 && p.pos.y<-.13,'waterline missed the wood');
+        assert.ok(gripHeight(-.55)<-.04 && gripHeight(.55)>.04,'tail should sink below the nose');
+        assert.ok(deck.localToWorld(new THREE.Vector3(0,0,.36)).y<0,'front wheels should be submerged');
       };
       enterMounted();
       const wrist = new THREE.Vector3();
@@ -94,25 +107,43 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       tick({jumpPressed:true,jumpHeld:true},10);tick({jumpCancelled:true});tick({jumpReleased:true});
       assert.ok(p.paddleboarding);
       tick({moveX:1,moveAnalog:true},90);
-      tick({moveX:1,jumpPressed:true,jumpHeld:true},18);tick({moveX:1,jumpReleased:true});
-      assert.ok(p.waterJumping && p.airFromSkate && p.freeSkate && p.boardOllieAir && p.boardG.visible);
-      assert.equal(p.lastJumpType,'Paddleboard Ollie');
-      assert.ok(p.axisF.x>.99 && p.speed>5.8,'ollie lost lateral paddle momentum');
+      tick({moveX:1,jumpPressed:true,jumpHeld:true},18);
+      assert.ok(p.pos.y<-.21,'two-hand push failed to submerge the deck');
+      tick({moveX:1,jumpReleased:true});
+      assert.ok(p.carryingPaddleboard && !p.airFromSkate && !p.freeSkate && !p.boardOllieAir && p.boardG.visible);
+      assert.equal(p.lastJumpType,'Paddleboard Jump');
+      assert.ok(p.walkVelocity.x>5.8,'water jump lost lateral paddle momentum');
+      let carried=0;
       for(let i=0;i<120&&!p.swimming;i++){
         tick();
-        assert.ok(p.boardG.visible,'deck flashed off during the water ollie');
-        if(p.waterJumping)for(const ankle of [p.ankleL,p.ankleR]){
-          const point=p.boardG.worldToLocal(ankle.getWorldPosition(wrist));
-          if(Math.abs(point.x)<.18 && Math.abs(point.z)<.72)
-            assert.ok(point.y>p.boardG.userData.gripTop,'ankle crossed through the deck during the pop-up');
+        assert.ok(p.boardG.visible,'deck flashed off during the water jump');
+        if(p.carryingPaddleboard && p.paddle.carry===1){
+          carried++;
+          const grip=p.boardG.worldToLocal(p.gloveRight.gripSocket.getWorldPosition(wrist));
+          assert.ok(grip.distanceTo(new THREE.Vector3(.14,p.boardG.userData.gripTop-.045,.14))<.03,'hand lost the rail');
+          const boardHeight=p.boardG.getWorldPosition(wrist).y;
+          for(const ankle of [p.ankleL,p.ankleR])
+            assert.ok(boardHeight-ankle.getWorldPosition(wrist).y>.3,'deck drifted under the feet');
         }
       }
-      assert.ok(p.paddleboarding && p.boardG.visible,'ollie lost the board on splashdown');
-      tick({},45);tick({grabPressed:true,grabHeld:true});
+      assert.ok(carried>12 && p.paddleboarding && p.boardG.visible,'jump lost the board on splashdown');
+      let dip=0,rebound=-1;
+      for(let i=0;i<45;i++){
+        tick();dip=Math.min(dip,p.pos.y);
+        if(i>12)rebound=Math.max(rebound,p.pos.y);
+      }
+      assert.ok(dip<-.32 && rebound>-.14 && p.paddleboarding,'splash missed the dip or rebound');
+      tick({grabPressed:true,grabHeld:true});
       assert.ok(p.swimming && !p.paddleboarding && !p.boardG.visible && p.flyBoard?.visible,'discard did not separate the deck');
       tick({},100);assert.ok(!p.paddleboarding && p.pos.y < -1.5);
       tick({jumpPressed:true,jumpHeld:true},3);tick({jumpReleased:true});
       assert.equal(p.lastJumpType,'Water Jump');assert.ok(!p.airFromSkate && !p.freeSkate);
+      enterMounted();
+      tick({jumpPressed:true,jumpHeld:true},5);tick({jumpReleased:true});tick({},14);
+      assert.ok(p.carryingPaddleboard);
+      tick({grabPressed:true,grabHeld:true});
+      assert.ok(!p.carryingPaddleboard && p.flyBoard?.visible && !p.boardG.visible,'air discard failed');
+      tick({},90);assert.ok(p.swimming && !p.paddleboarding && !p.boardG.visible,'discarded deck returned');
       enterMounted();
       p.pos.z=-59.98;p.prevPos.copy(p.pos);p.swimVelocity.copy(forward).multiplyScalar(4);
       tick({moveY:1},2);
@@ -123,16 +154,19 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   const recorder=new Recorder();recorder.start('swim-controls');
   for(const analog of [false,true])recorder.record(makeInput({moveY:.5,moveAnalog:analog}));
   const take=recorder.export();assert.equal(take.swimmingControlsPolicy,1);assert.ok(isReplayFile(take));
-  assert.equal(take.paddleboardPolicy,1);assert.ok(!isReplayFile({...take,paddleboardPolicy:2}));
+  assert.equal(take.paddleboardPolicy,2);assert.ok(!isReplayFile({...take,paddleboardPolicy:3}));
   assert.equal(take.b[1],1<<16);assert.equal(isReplayFile({...take,swimmingControlsPolicy:2}),false);
   const replay=new Replayer(),out=makeInput();replay.begin(take);
   assert.equal(legacyPaddleboardReplay(),false);
   assert.equal(legacySwimmingReplay(),false);replay.feed(out);assert.equal(out.moveAnalog,false);replay.feed(out);assert.equal(out.moveAnalog,true);replay.end();
+  take.paddleboardPolicy=1;assert.ok(isReplayFile(take));replay.begin(take);
+  assert.ok(originalPaddleboardReplay() && !legacyPaddleboardReplay());
+  replay.end();assert.equal(originalPaddleboardReplay(),false);
   delete take.paddleboardPolicy;replay.begin(take);assert.ok(legacyPaddleboardReplay() && !legacySwimmingReplay());
   replay.end();assert.equal(legacyPaddleboardReplay(),false);
   delete take.swimmingControlsPolicy;replay.begin(take);assert.equal(legacySwimmingReplay(),true);
   const old=new THREE.Vector3();for(let i=0;i<240;i++)stepSwimVelocity(old,forward,0,1,false,1/60);
   assert.ok(Math.abs(old.length()-SWIMMING.speed)<1e-6);replay.end();assert.equal(legacySwimmingReplay(),false);
   console.log(JSON.stringify({speeds}));
-  console.log('PASS swim controls, water jump/double/rearm, paddle strokes, mounted ollie, discard, pool edge, always-skate pools and replay controls');
+  console.log('PASS swim controls, water jump/double/rearm, paddle strokes, tail trim, buoyancy, arm carry, air and surface discard, pool edge, always-skate pools and replay controls');
 }, {levelEntry:fixture(false)});
