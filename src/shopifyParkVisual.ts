@@ -3,6 +3,7 @@ import {GLTFLoader, type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {warehouseTextureLoader} from './warehouseTextureLoader';
 import {PARK_SCALE} from './shopifySkate/riderScale';
+import {prepareAtlantis} from './shopifyAtlantis';
 import {PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shopifyParkShaders';
 import {createShopifyParkSky, SKY_HORIZON, type ShopifyParkSky} from './shopifyParkSky';
 import {findShopifyCloths, shopifyClothGeometry, shopifyClothTable} from './shopifyParkCloth';
@@ -65,7 +66,8 @@ export interface ShopifyConveyor {
 const GHOST_BELTS: ReadonlySet<string> = new Set(['conveyor_belt_02']);
 
 const ASSETS = 'skate/assets/';
-const MODELS: Readonly<Record<string, string>> = {beach: 'beach-BNRVQRXQ.glb'};
+const MODELS: Readonly<Record<string, string>> = {beach: 'beach-BNRVQRXQ.glb', atlantis: 'atlantis-5hC__k-G.glb'};
+export const SHOPIFY_PARKS: ReadonlySet<string> = new Set(Object.keys(MODELS));
 const FILES = {
   concrete: 'concrete_base-udzs4FVA.ktx2', noise: 'noise-Ck9lD19L.webp', stains: 'stains-CINJ9cVm.ktx2',
   plywood: 'plywood_grain-DxeOx71s.ktx2', logos: 'Logos_and_Patterns-DzGGCOfc.ktx2',
@@ -443,7 +445,7 @@ class Park implements ShopifyParkVisual {
   private madeUp = 0;
   private readonly painted = new Map<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 
-  constructor(private readonly gltf: GLTF, textures: Record<keyof typeof FILES | 'atlas' | 'words', THREE.Texture>,
+  constructor(private readonly gltf: GLTF, textures: Record<keyof typeof FILES | 'atlas', THREE.Texture> & {words?: THREE.Texture},
     private readonly extra: {clouds: THREE.Texture | null; land: THREE.Texture | null; stills: THREE.Texture | null;
       leaves: THREE.Texture | null; ivy: ShopifyIvy | null; hedges: ShopifyHedges | null}) {
     this.root.name = 'Shopify park'; this.root.scale.setScalar(PARK_SCALE);
@@ -1183,7 +1185,7 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
   const file = MODELS[name], compressed = warehouseTextureLoader();
   if (!file) throw new Error(`no Shopify park is called "${name}"`);
   if (!compressed) throw new Error('the compressed texture loader is not ready');
-  const base = import.meta.env.BASE_URL + ASSETS;
+  const base = import.meta.env.BASE_URL + ASSETS, beach = name === 'beach';
   const plain = new THREE.TextureLoader();
   const bytes = (name: string) => fetch(base + name).then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
   const [gltf, concrete, noise, stains, plywood, logos, clouds, land, stillsFile, ivyFile, leaves] = await Promise.all([
@@ -1191,10 +1193,11 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
     compressed.loadAsync(base + FILES.concrete), plain.loadAsync(base + FILES.noise), compressed.loadAsync(base + FILES.stains),
     compressed.loadAsync(base + FILES.plywood), compressed.loadAsync(base + FILES.logos),
     // (the sky and the globe go without their pictures rather than the park without its own)
-    compressed.loadAsync(base + CLOUDS).catch(() => null), compressed.loadAsync(base + LAND).catch(() => null),
+    compressed.loadAsync(base + CLOUDS).catch(() => null), beach ? compressed.loadAsync(base + LAND).catch(() => null) : null,
     // (and the patterns, the ivy and its leaves without theirs)
-    bytes(STILLS), bytes(IVY), plain.loadAsync(base + LEAVES).catch(() => null),
+    beach ? bytes(STILLS) : null, beach ? bytes(IVY) : null, beach ? plain.loadAsync(base + LEAVES).catch(() => null) : null,
   ]);
+  if (name === 'atlantis') prepareAtlantis(gltf);
   const hedges = await readShopifyHedges(gltf).catch(error => {
     console.warn('Shopify hedge foliage could not be loaded', error);
     return null;
@@ -1209,7 +1212,7 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
   return new Park(gltf, {
     concrete: tiling(concrete), noise: tiling(noise), stains: tiling(stains), plywood: tiling(plywood),
     logos: tiling(logos, true), atlas: tiling(atlas ?? new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), true),
-    words: wordsSheet(),
+    ...(beach ? {words: wordsSheet()} : {}),
   }, {clouds, land, stills, leaves, ivy, hedges});
 }
 

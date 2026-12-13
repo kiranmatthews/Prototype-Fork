@@ -41,7 +41,7 @@ The board rules BoneMan plays under in the Shopify skate park (`src/boardRideRul
 
 - **Box clambering and slow-entry rail slide-back work in every level.** On foot, pushing into a box or ledge too high to step onto and too low to hang from clambers up it. Catching a sloped rail slower than `grindSlideBackEntry` (2.5 m/s) can stall and slide back down it fakie, while catching at ordinary speed still keeps the engine's grind floor (3.5 m/s) so rail climbs on courses stay climbs.
 
-A level built from a Shopify park's own meshes (`shopifyPark` in level data, the Shopify Beach) adds what only its meshes can give: crossings and exits over its copings and its freestanding rails as bars.
+Shopify Beach and Shopify Atlantis (`shopifyPark` in level data) support crossings and exits over their copings and treat freestanding rails as bars.
 
 Rail grinds strike Shopify's continuous sparks from the board (`src/grindSparks.ts`) on top of the game's own bursts. Ropes strike none.
 

@@ -56,6 +56,7 @@
     "check:board-ledge": "node tools/test-board-ledge.mjs",
     "check:board-rules": "node tools/test-board-rules.mjs && node tools/test-box-clamber-anywhere.mjs && node tools/test-trick-direction-latch.mjs",
     "check:shopify-beach": "node tools/test-shopify-beach.mjs",
+    "check:shopify-atlantis": "node tools/test-shopify-atlantis.mjs",
     "check:shopify-toon": "node tools/test-shopify-toon.mjs",
     "check:cloth-wind": "node tools/test-cloth-wind.mjs",
     "check:rail-tightrope": "node tools/test-rail-tightrope.mjs",

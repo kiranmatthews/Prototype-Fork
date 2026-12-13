@@ -20,6 +20,9 @@ try{
   const data=entry.data;if(!data)continue;
   const components=data.components??[];
   for(const zone of components.filter(c=>c.t==='zone'&&(c.dir==='E'||c.dir==='W'))){
+   // Under the park chase camera a zone centred on spawn only sets the initial
+   // heading (Player.settle). Explicit single-line stretches still count.
+   if(data.skatepark&&!zone.sideOn&&zone.p[0]===data.spawn[0]&&zone.p[2]===data.spawn[2])continue;
    zones++;
    if(zone.dir==='W'){problems.push(`${entry.id}: "${zone.nm??'zone'}" scrolls right to left`);continue;}
    for(const view of components.filter(c=>c.t==='camnode'&&c.cameraView&&c.cameraPosition&&c.cameraTarget&&c.s)){

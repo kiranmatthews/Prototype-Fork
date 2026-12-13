@@ -17750,3 +17750,11 @@ With the original contact rules, all 908 positions matched the supplied take's r
 The window follows the projected line between his feet and head, including sideways leans and falls. In 1280 × 720 Chromium the rider stayed visible through a wall added to Flats & Pipes during play. The course eye moved less than 1 mm. The Shopify Beach rail check stayed grounded, with less than 10 cm of lateral correction. The browser reported no errors.
 
 Fourteen focused checks passed, including 30, 60 and 120 Hz camera tests, a streamed mesh and a second camera, high jumps, loops, waterpark and competition cameras, wall rides, trick and replay contacts. The high-air harness now supplies the launch, sightline and chase camera dependencies used by the game. The build and release size check passed.
+
+## 2026-12-14 — A dry Shopify Atlantis test park
+
+Playable in Chromium at MAX/native about nine minutes after the request. Shopify Atlantis starts on the board facing west across the bowls. It keeps the ship, rock quarters, ruins, rope and surrounding sand under Shopify Beach's painted sky and daylight. The sand rides as dry ground. There is no water, caustic lighting, fish, seaweed, coral or exit portal.
+
+The archive places Atlantis 2 km west of Beach. The new pack brings the start, 95 collision meshes and 15 grind lines back to the model's coordinates. The surface check matched the picture to the ground within 2 cm at six points from the deck to the outer sand. The rider rolled in, caught the middle rail, launched and returned on both concrete and rock, and respawned on the deck after falling off the map.
+
+In the packaged game at 1280 × 720, the MENU switch from Atlantis to Beach and back restored each park's own ground, ropes and water settings with one sky dome. The browser console stayed clear. Both parks passed their ride checks.

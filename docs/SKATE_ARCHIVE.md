@@ -127,37 +127,47 @@ not been verified. Saves remain in this browser under the game's `skate.*` keys,
 separate from BONEMAN's `solProto*` keys. Localhost progress does not automatically
 transfer to GitHub Pages; `skate/save-data.html` provides save export/import.
 
-## The beach as a BONEMAN level
+## The two parks in BONEMAN
 
-The beach park is also a level of the main game (**Shopify Beach**, `shopify-beach`,
-`src/levels/shopify-beach.ts`). It is the park alone: its ground, walls, rails, copings and sea, drawn
-with its own surfaces, with none of the archive's goals, characters, pickups, menus or music, and none of
-the archive's code running beside it.
+Choose either park in **MENU** or use a direct playtest link. Both start on the board and use the beach's
+painted sky, clouds, lighting, fog and chase camera. Neither runs the archived game.
+
+- [Shopify Beach](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=shopify-beach) starts on
+  the receipt above the plaza. Ride into the sea to swim back up the beach.
+- [Shopify Atlantis](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=shopify-atlantis) starts
+  facing west across the bowls. The sand around the park is dry, rideable ground. The park keeps the ship,
+  rope, ruins and rock quarters. It omits the return portal, seaweed, coral, fish and underwater effects.
+
+### How the parks load
 
 - **Ground and rails.** The archive builds its colliders, rails and copings at run time from its level
   model. `tools/extract-shopify-park.mjs` reads them once from the running page, exactly as the adapter
-  reads them each visit, and packs them into `public/shopify-park/beach.park.gz` (about 1.2 MB).
+  reads them each visit, and packs each park into `public/shopify-park/<map>.park.gz`. The archive loads
+  both maps when it starts in Atlantis. The extractor isolates Atlantis and removes the 2 km offset from
+  its colliders, rail and coping points and spawn. `src/shopifyAtlantis.ts` filters the same pieces for
+  collision, shadows and rendering.
   `src/shopifyParkCollision.ts` hands that pack to the level through the same measuring and adoption the
   adapter uses (`src/shopifySkate/parkAdoption.ts`), so BoneMan rides the same park in both. Run the tool
-  again only when the archive under `public/skate` changes:
+  again when the archive under `public/skate` or the Atlantis filter changes.
 
   ```sh
   node tools/extract-shopify-park.mjs http://127.0.0.1:4173/Prototype-Fork/ beach
+  node tools/extract-shopify-park.mjs http://127.0.0.1:4173/Prototype-Fork/ atlantis
   ```
 
 - **Picture.** `src/shopifyParkVisual.ts` draws the archive's own level model from `public/skate/assets`
   (the merged surface, decal, glass and plant meshes), and `src/shopifyParkShaders.ts` writes the
   archive's surface looks again for the main game's renderer from the tables that model carries. The
-  frame itself is the archive's too (below). The main game supplies the sun's direction, the sky and the
-  open sea.
-- **What the level adds.** A start on foot on the receipt above the plaza, facing down it. It is a park
-  like any other of the game's: no pad to arrive on, no gate or pad to leave by (a session ends from
-  the pause menu), no checkpoints. Out over the sea he is returned to the last safe ground.
+  frame itself is the archive's too (below). Both parks share the daylight settings in
+  `src/levels/shopify-park.ts`. Only Beach loads the sea and beach scenery.
+- **Sessions.** The level sources set the spawn and initial facing. Both parks have no gates, warp pads
+  or checkpoints. End a session from the pause menu.
 - **Rules.** The level plays under the board rules of every level plus the ones only a Shopify park's
   meshes need (`docs/SKATE_PARK_TUNING.md`), and is filmed by the park camera.
 
-`npm run check:shopify-beach` rides it: the start, the roll-in, the sea return, a rail grind, and that the
-plaza corner where a pad once stood ends nothing.
+`npm run check:shopify-beach` checks the start, roll-in, swim back, rail grind and former exit.
+`npm run check:shopify-atlantis` checks the drawing against the collision surfaces, dry ground, start,
+roll-in, rail grind, vert returns, restart and fall recovery.
 
 ### How the archive draws a frame, and what the beach level takes from it
 

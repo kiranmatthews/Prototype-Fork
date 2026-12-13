@@ -1,4 +1,5 @@
 import type { CustomComponent, CustomLevelData } from '../level';
+import { shopifyParkDaylight } from './shopify-park';
 
 // The beach park of the archived Shopify skate build, as a BoneMan level.
 //
@@ -27,14 +28,6 @@ const C: CustomComponent[] = [
 export const SHOPIFY_BEACH_LEVEL: CustomLevelData = {
   v: 1, name: 'Shopify Beach', spawn: SHOPIFY_BEACH_SPAWN, killY: -96,
   skatepark: true, startWarpPad: false,
-  shopifyPark: 'beach', sky: 'tropical-clouds', keepPlayFog: true,
-  atmosphere: {
-    // (the archive's own haze, its colour too, thickens from the eye out to 620 of its metres, which is 992 of the
-    // level's; the sky over it is the archive's own painted dome and clouds, which the park draws itself)
-    fogEnabled: true, fogNear: 0, fogFar: 992, fogColor: '#88c5e2', backdrop: 'fog',
-    ambientSky: '#dfeeff', ambientGround: '#d9c8ae', ambientIntensity: 1.25,
-    sunColor: '#fff4dc', sunIntensity: 1.6, sunDirection: [-0.4005, 0.4067, 0.8211],
-    fillColor: '#b8d4f0', fillIntensity: 0.35, shadowStrength: 1, drawDistance: 2000,
-  },
+  shopifyPark: 'beach', ...shopifyParkDaylight(),
   components: C,
 };

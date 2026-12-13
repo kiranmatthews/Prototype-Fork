@@ -8,11 +8,12 @@
 //
 //   node tools/extract-shopify-park.mjs http://127.0.0.1:4173/Prototype-Fork/ [map]
 //
-// Writes public/shopify-park/<map>.park.gz. Run it again only when the archive
-// under public/skate changes.
+// Writes public/shopify-park/<map>.park.gz. Rebuild when the archive under
+// public/skate or the dry park selection in src/shopifyAtlantis.ts changes.
 import {mkdir, writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
-import {parkModelSolids} from './park-model-solids.mjs';
+import {parkModelSolids, readParkGeometry} from './park-model-solids.mjs';
+import {prepareAtlantis} from '../src/shopifyAtlantis.ts';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.argv[2] || 'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/, '/');
@@ -54,7 +55,7 @@ try {
   const page = await browser.newPage({viewport: {width: 640, height: 360}, deviceScaleFactor: 1, serviceWorkers: 'block'});
   page.on('pageerror', error => console.warn('page error:', error.message));
   await page.addInitScript(() => { navigator.getGamepads = () => []; });
-  await page.goto(base + 'skate/?webgl=true', {waitUntil: 'domcontentloaded', timeout: 120000});
+  await page.goto(base + 'skate/?webgl=true&level=' + encodeURIComponent(wanted), {waitUntil: 'domcontentloaded', timeout: 120000});
   // The adapter's panel arrives once the archive has run its first steps: its host is then ready to read.
   await page.waitForFunction(() => window.shopifyBoneMan?.diagnostics.ready && window.sim?.stepCount > 240, null, {timeout: 600000, polling: 250});
   const park = await page.evaluate(() => {
@@ -91,7 +92,8 @@ try {
     // point. They are found again here from its answers: every line across the map on which the answer changes,
     // to a tenth of a millimetre, and then the answer inside each cell those lines make.
     const water = [];
-    if (host.sea) {
+    // Atlantis is a dry park in BoneMan. Its seabed is ordinary rideable ground.
+    if (host.level() === 'beach' && host.sea) {
       const span = {min: [Infinity, Infinity], max: [-Infinity, -Infinity]};
       sim.world.world.forEachCollider(collider => {
         const at = collider.translation();
@@ -158,7 +160,31 @@ try {
   });
   if (park.map !== wanted) throw new Error(`The archive opened on "${park.map}", not "${wanted}"`);
 
-  park.modelSolids = await parkModelSolids(park.map);
+  if (park.map === 'atlantis') {
+    // The archive keeps both parks live, with Atlantis translated 2 km west of
+    // the beach. Its collider vertices are model-local, its lines and start are not.
+    const origin = park.colliders.find(c => c.name === 'atlantis')?.position[0];
+    if (origin !== -2000 || !park.marker) throw new Error('Missing Atlantis origin or start');
+    const model = await readParkGeometry(park.map);
+    prepareAtlantis(model);
+    // One collider per rideable primitive. A rock and its coral share the same
+    // node name but have different face counts.
+    const pieces = new Set();
+    for (const node of model.scene.children) node.traverse(mesh => {
+      if (mesh.geometry?.userData.rideable) pieces.add(node.userData.name + ':' + mesh.geometry.index.count);
+    });
+    park.colliders = park.colliders.filter(c => c.position[0] === origin && c.indices &&
+      pieces.delete(c.name + ':' + Buffer.byteLength(c.indices, 'base64') / Uint32Array.BYTES_PER_ELEMENT));
+    if (pieces.size) throw new Error('Missing Atlantis colliders: ' + [...pieces].join(', '));
+    for (const collider of park.colliders) collider.position[0] -= origin;
+    for (const key of ['rails', 'copings']) {
+      park[key] = park[key].filter(line => line.points[0] < origin / 2);
+      for (const {points} of park[key]) for (let i = 0; i < points.length; i += 3) points[i] -= origin;
+    }
+    park.marker.foot[0] -= origin;
+  } else {
+    park.modelSolids = await parkModelSolids(park.map);
+  }
 
   // One file: a JSON header, then every collider's corners (32-bit floats) and faces (32-bit indices),
   // each packed so the file is about half the size and unpacks to the same numbers

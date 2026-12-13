@@ -36,6 +36,7 @@ import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
 import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
 import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
+import { SHOPIFY_ATLANTIS_LEVEL } from './levels/shopify-atlantis';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
 import { CRAB_CHIEF_LEVEL } from './levels/crab-chief';
 import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
@@ -104,6 +105,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'mayfield-mall', name: MAYFIELD_MALL_LEVEL.name, data: MAYFIELD_MALL_LEVEL },
   { id: "school-miami", name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL },
   { id: "shopify-beach", name: SHOPIFY_BEACH_LEVEL.name, data: SHOPIFY_BEACH_LEVEL }, // the archived Shopify skate build's beach park, with none of its goals
+  { id: "shopify-atlantis", name: SHOPIFY_ATLANTIS_LEVEL.name, data: SHOPIFY_ATLANTIS_LEVEL },
   { id: "jungle-cup", name: JUNGLE_CUP_LEVEL.name, data: JUNGLE_CUP_LEVEL },
   { id: 'warehouse', name: WAREHOUSE_PARK_LEVEL.name, data: WAREHOUSE_PARK_LEVEL },
   { id: 'crystal-trials', name: CRYSTAL_TRIALS_LEVEL.name, data: CRYSTAL_TRIALS_LEVEL },

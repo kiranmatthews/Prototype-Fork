@@ -5,8 +5,7 @@ import {adoptPackedPark, loadPackedPark} from './shopifyParkCollision';
 import {ShopifyParkMotion, type ShopifyParkMotionDiagnostics} from './shopifyParkMotion';
 import {loadShopifyParkVisual, type ShopifyParkVisual} from './shopifyParkVisual';
 
-/** The parks of the archived Shopify skate build a level can be built from (`shopifyPark` in its data). */
-export const SHOPIFY_PARKS: ReadonlySet<string> = new Set(['beach']);
+export {SHOPIFY_PARKS} from './shopifyParkVisual';
 
 /** A level's Shopify park: that build's own ground, rails and copings (shopifyParkCollision.ts) under its own
  * picture (shopifyParkVisual.ts), and what of it moves under its own simulation (shopifyParkMotion.ts), with none

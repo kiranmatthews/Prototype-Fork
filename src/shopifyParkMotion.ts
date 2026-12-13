@@ -329,7 +329,7 @@ export class ShopifyParkMotion {
     if (visual) this.drawRopes();
     for (const conveyor of visual?.conveyors ?? []) this.conveyor(conveyor, sources.parts.get(conveyor.name) ?? []);
     if (this.boxes.length) this.drawBoxes();
-    this.ball = visual ? this.makeBall() : null;
+    this.ball = visual && level.shopifyPark?.name === 'beach' ? this.makeBall() : null;
   }
 
   isRopeRail(rail: Rail): boolean { return this.ropeOf.has(rail); }
