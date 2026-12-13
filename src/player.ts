@@ -846,9 +846,11 @@ interface BoardLedge {
   hips: number; hipsX: number; hipsZ: number; hipsRate: number;
   /** Drawing: where his pelvis was put this frame (world; null until it is). */
   pelvisAt: THREE.Vector3 | null;
-  /** Incoming wrist positions relative to the rider. */
+  /** Take-off wrists relative to the rider and the bracing arm's last rotation. */
   braceStart: THREE.Vector3;
   gloveStart: THREE.Quaternion;
+  braceShoulder: THREE.Quaternion;
+  braceElbow: THREE.Quaternion;
   scoopStart: THREE.Vector3;
   /** Drawing, the grab: where each foot is set on the face (null until it is). */
   footLeft: THREE.Vector3 | null; footRight: THREE.Vector3 | null;
@@ -22903,8 +22905,17 @@ export class Player {
         target.lerp(VERT_RUN_AT.copy(b.braceStart).add(this.pos), 1 - take);
         const arc = 4 * take * (1 - take);
         target.y += (clamber ? .24 : .26) * arc;
-        target.x += arc * (.12 * b.nx - .15 * rx); target.z += arc * (.12 * b.nz - .15 * rz);
-        pole.x -= rx * .48 + b.fx * .32; pole.z -= rz * .48 + b.fz * .32;
+        // Ease the palm off as the hanging arm straightens. Interpolating
+        // a bent elbow into full extension dips the wrist between ticks.
+        if (!clamber) target.y += .008 * step(phase, .67, .73);
+        target.x += arc * (.14 * b.nx - .15 * rx); target.z += arc * (.14 * b.nz - .15 * rz);
+        // Continue the twist from the preceding solve. Starting from the
+        // clip each tick can flip the elbow halfway between two good poses.
+        const reach = (1 - .24 * step(t, hand, over)) * (1 - leave);
+        root.quaternion.slerp(b.braceShoulder, reach);
+        mid.quaternion.slerp(b.braceElbow, reach);
+        const back = .32 + (clamber ? 0 : .72) * (1 - take);
+        pole.x -= rx * .48 + b.fx * back; pole.z -= rz * .48 + b.fz * back;
         pole.y += .15 - .65 * (1 - take);
       } else {
         target.lerp(VERT_RUN_AT.copy(b.scoopStart).add(this.pos), 1 - take);
@@ -22938,7 +22949,7 @@ export class Player {
           const sample = finger.getWorldPosition(VERT_RUN_AT);
           back = Math.max(back, (boardLedgeDepth(b, sample) + (finger === glove.gripSocket ? .20 : .105)) * (1 - step(sample.y, top, top + .19)));
         }
-        if (b.grounded) back *= 1 - step(take, .27, .6);
+        back *= 1 - (b.grounded ? step(take, .27, .6) : step(take, .85, 1));
         if (back > .001) {
           end.getWorldPosition(target);
           target.x += b.nx * back; target.z += b.nz * back;
@@ -22949,6 +22960,10 @@ export class Player {
           end.quaternion.copy(above.invert().multiply(frame).normalize());
           end.updateWorldMatrix(true, true);
         }
+      }
+      if (brace) {
+        b.braceShoulder.copy(root.quaternion);
+        b.braceElbow.copy(mid.quaternion);
       }
     }
 
@@ -24779,7 +24794,8 @@ export class Player {
     const under = grounded ? null : this.queryGround(level, 0, 0);
     this.beginBoardLedge({ kind, trailingCatch, nx, nz, fx, fz, sign, fromX: sx, fromY: this.pos.y, fromZ: sz, top: top.y, lipX, lipZ, grounded,
       t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null,
-      braceStart: new THREE.Vector3(), gloveStart: new THREE.Quaternion(), scoopStart: new THREE.Vector3(), footLeft: null, footRight: null,
+      braceStart: new THREE.Vector3(), gloveStart: new THREE.Quaternion(),
+      braceShoulder: new THREE.Quaternion(), braceElbow: new THREE.Quaternion(), scoopStart: new THREE.Vector3(), footLeft: null, footRight: null,
       ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, lipTurn: 0,
       boots: { Left: null, Right: null } });
     return true;
@@ -24788,6 +24804,12 @@ export class Player {
   /** Take the boots and hands from their last ride pose in either stance. */
   private boardClimbTakeOff(b: BoardLedge): void {
     this.gloveRight?.root.getWorldPosition(b.scoopStart).sub(this.group.position);
+    const joints = this.animationRig.jointsById;
+    const shoulder = joints.get('shoulderLeft')?.node, elbow = joints.get('elbowLeft')?.node;
+    if (shoulder && elbow) {
+      b.braceShoulder.copy(shoulder.quaternion);
+      b.braceElbow.copy(elbow.quaternion);
+    }
     this.gloveLeft?.root.getWorldQuaternion(b.gloveStart).normalize();
     this.gloveLeft?.root.getWorldPosition(b.braceStart).sub(this.group.position);
     for (const side of HANDOVER_SIDES) {

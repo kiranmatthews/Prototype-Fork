@@ -248,11 +248,19 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
   assert.ok(r.grabbed, `a grab let go before a 1.6 m ledge: fixture, no grab was taken (${say(r)})`);
   wentUp('a grab let go before a 1.6 m ledge', r, 'clamber', 1.6, 'player.board-clamber', 0.9, 10);
   assert.ok(Math.abs(p.speed) < 12.5, `a grab let go before a 1.6 m ledge: its burst was paid on the top (${Math.abs(p.speed).toFixed(2)} m/s)`);
-  // ...and one he has not let go of, or is still letting go of (its release is its bail window), keeps its own
-  // ending, the wall's or the hang's: he is not gone up with the board.
-  r = ollie('head', 10, 8, 4, i => ({ grabHeld: i >= 10 && i < 14, grabPressed: i === 10 }));
-  notGoneUp('a grab being let go at a 1.6 m ledge', r);
-  checks += 3;
+  // The face is reached on tick 22. Releasing on 14 completes all nine
+  // ticks of the return, while releasing on 15 leaves the grab unfinished.
+  const releaseAt = tick => ollie('head', 10, 8, 4, i => ({ grabHeld: i >= 10 && i < tick, grabPressed: i === 10 }));
+  wentUp('a grab released at the last moment', releaseAt(14), 'clamber', 1.6, 'player.board-clamber', .9, 10);
+  notGoneUp('a grab being let go at a 1.6 m ledge', releaseAt(15));
+  const { setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+  setGeometryReplayPolicy(1);
+  try {
+    notGoneUp('a replay predating the first release tick', releaseAt(14));
+  } finally {
+    setGeometryReplayPolicy(2);
+  }
+  checks += 5;
   console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);
 }, { levelEntry });
 // The two moves as the game's own animation draws them (the clamber from the ground, the clamber
@@ -367,6 +375,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       const state = makeInput(ollie && j >= 0 ? { jumpHeld: j < ollie[0], jumpPressed: j === 0, jumpReleased: j === ollie[0], spinPressed: j === flip, spinHeld: j === flip } : {}); p.rawInput = state;
       if (!seen) riding = at('hips').y - p.pos.y;
       p.step(dt, state, level); level.update(dt);
+      p.commitRenderStep(level);
       if (j < 0) continue;
       const b = p.boardLedge;
       if (b && !seen) { seen = true; kind = b.kind; rode = riding; }
@@ -375,6 +384,20 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       if (!p.freeSkate) offBoard++;
       p.group.updateMatrixWorld(true);
       const where = b ? `${(b.t / b.seconds).toFixed(2)} of the way through` : `${p.boardLedgeAfterT >= 0 ? 'landing' : 'riding'} after it`;
+      // Two good wrist poses can hide a full turn between them when the
+      // upper arm and forearm interpolate their twists in opposite directions.
+      if (b && frames > 1) {
+        const wrist = joints.get('wristLeft').node;
+        const current = wrist.getWorldQuaternion(new THREE.Quaternion()).normalize();
+        p.applyRenderInterpolation(.5);
+        p.group.updateMatrixWorld(true);
+        const mid = wrist.getWorldQuaternion(new THREE.Quaternion()).normalize();
+        const inverse = p.boardG.matrixWorld.clone().invert();
+        assert.ok(mid.angleTo(current) < Math.PI / 3, `${label}: bracing wrist flipped between ticks, ${where}`);
+        for (const side of ['Left', 'Right']) checkArm(side, inverse, top, `${label} between ticks, ${where}`);
+        p.restoreRenderPose();
+        p.group.updateMatrixWorld(true);
+      }
       // Him, and the deck, against the ledge and the ground.
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
       for (const [part, r] of BODY) { const d = inSolid(points[part], r); if (d > worst.body) { worst.body = d; worst.bodyAt = `${part}, ${where}`; } }
