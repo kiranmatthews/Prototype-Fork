@@ -17532,3 +17532,11 @@ Playable in Chromium at native resolution about eight minutes after the follow-u
 The page requests both horizontal edges from WebKit. The manifest requests fullscreen and allows rotation. On systems with a Fullscreen API, the first title-menu choice requests fullscreen if the installed landscape window is still narrow. Holding the BONEMAN logo for two seconds shows local screen, window, safe area, fullscreen and canvas measurements for 15 seconds.
 
 The production build and hosting size check passed. Chromium exercised loading, Wall Plant Lab, all four touch buttons, missing and partial side insets, rotation, smaller windows and the title readout. The first menu tap entered fullscreen and opened the selected menu with a clean console. A regular browser tab kept its original width. A physical Duo is still needed to verify whether WebKit paints the area behind the clock.
+
+## 2026-12-13 — Keep the Duo game at its original scale
+
+Playable in Chromium at native resolution about nine minutes after receiving the phone readout. The December 12 22:19 UTC build showed a 951 × 734 canvas squeezed into 867 × 669 beside the clock. The actual outside window was 951 × 669 while the screen API still reported the folded 466 × 678 display. The phone had no Fullscreen API.
+
+The viewport now opts out of automatic shrink-to-fit. On narrow Home Screen launches it reapplies cover after the first layout. The document keeps the layout width while the game and loading layers extend to the outer edge. Resizing discards the inflated height when both window dimensions show the same zoom. The logo readout includes the visible viewport and its scale.
+
+The production build, hosting size, loading, game flow and touch checks passed. The browser test replayed the phone dimensions and checked the 951 × 669 camera and artwork, 867 × 669 page, touch buttons, rotation and smaller windows. A separate launch at device pixel ratio 3 used the normal 2× render cap. The picture extended through the extra 84 points in a document capture. Options opened with fullscreen unavailable and a regular tab kept its own width. Chromium cannot confirm the final iOS compositing behind the clock.

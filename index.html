@@ -2,9 +2,9 @@
 <html lang="en" data-game-localization>
   <head>
     <meta charset="UTF-8" />
-    <!-- WebKit can treat viewport-fit=cover as a hint. Request each side
-         explicitly as well on versions that support per-edge viewport fit. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, viewport-fit-left=cover, viewport-fit-right=cover" />
+    <!-- Keep a wider game surface at 1:1. Otherwise WebKit can zoom the
+         entire page out to fit the artwork beside the Duo's status column. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, viewport-fit=cover, viewport-fit-left=cover, viewport-fit-right=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -37,10 +37,11 @@
         -webkit-user-select: text;
         user-select: text;
       }
-      /* iOS Home Screen can leave the status rail or home indicator out of
-         the layout viewport. Only the artwork extends under those areas. */
-      html, body, #app { width: var(--vw, 100%); height: var(--vh, 100%); }
-      html[data-home-screen] body { position: relative; }
+      /* Keep the document at the layout viewport. Only the game surface
+         and loading layers can extend into the status column. */
+      #app { width: var(--vw, 100%); height: var(--vh, 100%); }
+      html[data-home-screen] body { position: relative; overflow: visible; }
+      html[data-home-screen] #app { position: absolute; top: 0; left: 0; }
       /* image-rendering is set live from main.ts's resize(): pixelated only
          when renderScale drops below 0.7, smooth linear upscale otherwise. */
       #app canvas { width: 100% !important; height: 100% !important; display: block; }

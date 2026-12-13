@@ -5,11 +5,28 @@ declare const __BUILD_TAG__: string;
 // where controls can go. They don't measure how much of the screen is missing.
 const MAX_STRIP = 140;
 
-export function installHomeScreen(resize: () => void) {
+function isHomeScreen(): boolean {
   const ios = navigator as Navigator & { standalone?: boolean };
-  const installed = ios.standalone === true ||
+  return ios.standalone === true ||
     (/iPhone|iPad|iPod/.test(ios.userAgent) && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
-  if (!installed) return null;
+}
+
+// WebKit can apply the initial viewport before it knows the Home Screen
+// window's insets. Reapply cover after the startup screen's first layout
+// only on a narrow launch, before any game surface can influence page zoom.
+export function deferHomeScreenCover() {
+  if (!isHomeScreen()) return;
+  const gap = window.outerWidth - document.documentElement.clientWidth;
+  if (gap <= 0 || gap > MAX_STRIP) return;
+  const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!viewport) return;
+  const cover = viewport.content;
+  viewport.content = cover.replace(/,\s*viewport-fit[^,]*/g, '');
+  return () => { viewport.content = cover; };
+}
+
+export function installHomeScreen(resize: () => void) {
+  if (!isHomeScreen()) return null;
 
   document.documentElement.setAttribute('data-home-screen', '');
   // Large CSS viewport units can settle separately from screen and innerWidth
@@ -41,6 +58,17 @@ export function installHomeScreen(resize: () => void) {
 
   return measure;
   function measure(width: number, height: number) {
+    // A restored page can report the zoomed-out *document* as innerWidth
+    // and innerHeight. On the Duo 951 × 734 is 867 × 669 scaled uniformly.
+    // Undo that fit before comparing the window and screen, otherwise the
+    // inflated height gets written straight back into the next frame.
+    const cssWidth = probe.offsetWidth, cssHeight = probe.offsetHeight;
+    const fitted = cssWidth > 0 && cssHeight > 0 && width > cssWidth && height > cssHeight &&
+      Math.abs(height * cssWidth / width - cssHeight) < 1;
+    if (fitted) {
+      width = cssWidth;
+      height = cssHeight;
+    }
     let w = width, h = height;
     function include(x: number, y: number) {
       // Ignore unrelated screen sizes during a fold, in a small window or
@@ -54,9 +82,10 @@ export function installHomeScreen(resize: () => void) {
     const short = Math.min(screen.width, screen.height);
     if (width > height) include(long, short);
     else include(short, long);
-    include(probe.offsetWidth, probe.offsetHeight);
+    include(cssWidth, cssHeight);
     include(window.outerWidth, window.outerHeight);
-    if (visualViewport?.scale === 1) include(Math.round(visualViewport.width), Math.round(visualViewport.height));
+    const visual = window.visualViewport;
+    if (!fitted && visual?.scale === 1) include(Math.round(visual.width), Math.round(visual.height));
     return { w, h };
   }
 }
@@ -73,6 +102,7 @@ function installScreenReadout(probe: HTMLElement): void {
     if (!(event.target instanceof Element) || !event.target.closest('.game-logo')) return;
     timer = window.setTimeout(() => {
       const canvas = document.querySelector('#app canvas')?.getBoundingClientRect();
+      const visual = window.visualViewport;
       const style = getComputedStyle(probe);
       const info = document.createElement('pre');
       info.lang = 'en';
@@ -84,7 +114,8 @@ function installScreenReadout(probe: HTMLElement): void {
         'Build ' + __BUILD_TAG__,
         'Screen ' + screen.width + ' × ' + screen.height + '   DPR ' + devicePixelRatio,
         'Window ' + innerWidth + ' × ' + innerHeight + '   Outer ' + outerWidth + ' × ' + outerHeight,
-        'Large ' + probe.offsetWidth + ' × ' + probe.offsetHeight,
+        'Large ' + probe.offsetWidth + ' × ' + probe.offsetHeight + '   Page ' + document.documentElement.clientWidth,
+        visual ? 'Visible ' + Math.round(visual.width) + ' × ' + Math.round(visual.height) + '   Scale ' + visual.scale.toFixed(3) : 'Visual viewport unavailable',
         'Fullscreen ' + (document.fullscreenElement ? 'active' : document.fullscreenEnabled ? 'available' : 'unavailable'),
         'Safe T/R/B/L ' + [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].join(' '),
         'Canvas ' + canvas?.width + ' × ' + canvas?.height,

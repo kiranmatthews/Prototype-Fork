@@ -17,9 +17,22 @@ try {
   });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'standalone', { value: true });
-    // iOS can keep the screen dimensions in portrait order after turning.
-    Object.defineProperty(screen, 'width', { value: 669 });
-    Object.defineProperty(screen, 'height', { value: 951 });
+    // Actual open Duo report. screen still describes the folded panel and
+    // the inner window reflects an auto-fit scale of 867 / 951.
+    if (location.search.includes('playtest')) {
+      Object.defineProperty(document, 'fullscreenEnabled', { value: false });
+      Object.defineProperty(screen, 'width', { configurable: true, value: 466 });
+      Object.defineProperty(screen, 'height', { configurable: true, value: 678 });
+      const original = {};
+      for (const [key, value] of Object.entries({ innerWidth: 951, innerHeight: 734, outerWidth: 951, outerHeight: 669 })) {
+        original[key] = Object.getOwnPropertyDescriptor(window, key);
+        Object.defineProperty(window, key, { configurable: true, value });
+      }
+      window.restoreWindowMetrics = () => Object.defineProperties(window, original);
+    } else {
+      Object.defineProperty(screen, 'width', { value: 669 });
+      Object.defineProperty(screen, 'height', { value: 951 });
+    }
   });
   // The missing 84 points are outside the reported window, so the right
   // inset can be zero even when the screen is wider than the window.
@@ -28,6 +41,13 @@ try {
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.__game?.getLoadingDiagnostics().animation.active &&
     document.querySelector('.game-transition-curtain.active'), null, { timeout: 120000 });
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+  for (const setting of ['minimum-scale=1', 'shrink-to-fit=no', 'viewport-fit=cover']) {
+    assert.ok(viewport.includes(setting), setting);
+  }
+  for (const selector of ['html', 'body']) {
+    assert.deepEqual(await page.locator(selector).boundingBox(), { x: 0, y: 0, width: 867, height: 669 }, selector);
+  }
   for (const selector of ['.game-loading-motion', '.game-transition-curtain']) {
     assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).position), 'absolute');
     assert.deepEqual(await page.locator(selector).boundingBox(), { x: 0, y: 0, width: 951, height: 669 }, selector);
@@ -43,6 +63,16 @@ try {
     assert.deepEqual(await page.locator('#app canvas').boundingBox(), { x: 0, y: 0, width, height });
     assert.equal(await page.evaluate(() => window.__game.camera.aspect), width / height);
   }
+  await checkGame(951, 669);
+  // Once the page returns to unit scale, neither the camera nor canvas
+  // should change. Restore the browser's own metrics for rotation checks.
+  await page.evaluate(() => {
+    window.restoreWindowMetrics();
+    Object.defineProperty(screen, 'width', { value: 669 });
+    Object.defineProperty(screen, 'height', { value: 951 });
+    window.dispatchEvent(new Event('resize'));
+  });
+  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight, visualViewport.scale]), [867, 669, 1]);
   await checkGame(951, 669);
   const right = await page.locator('.tc-cluster').boundingBox();
   assert.equal(right.x + right.width, 867 - 16, 'the fixed buttons should clear the rail only once');
