@@ -47,7 +47,9 @@ try{
   if(r.grounded&&r.at[0]>66&&r.at[1]>7.9)break;await page.waitForTimeout(16);
  }
  report.finished=await read();assert.ok(climbed&&report.finished.grounded&&report.finished.at[0]>66);
- assert.ok(report.frames.some(r=>r.state==='hang'&&r.spin&&r.bodyVisible&&(lite||r.spinPresentation.characterRingsVisible)),'no visible held-rider attack frame reviewed');
+ const attacks=report.frames.filter(r=>r.state==='hang'&&r.spin);
+ assert.ok(attacks.length,'no held-rider attack frame reviewed');
+ assert.ok(attacks.every(r=>r.bodyVisible&&!r.spinPresentation.characterRingsVisible&&!r.spinPresentation.groundedSkateRingsVisible),'spin rings returned on a ledge');
  report.source=await page.evaluate(()=>({build:document.querySelector('.hud-build')?.textContent,canvas:[window.__game.renderer.domElement.width,window.__game.renderer.domElement.height]}));
  assert.deepEqual(report.errors,[]);console.log('PASS',JSON.stringify({mode,frames:report.frames.length,shimmy:report.shimmy,finished:report.finished,source:report.source,errors:report.errors}));
 }catch(e){report.failure={message:e.message,player:await read().catch(()=>null)};throw e;}

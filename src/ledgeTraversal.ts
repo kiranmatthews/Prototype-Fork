@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { legacyLedgeReplay } from "./footMovementPolicy";
 
 export interface LedgeBasis {
   nx: number;
@@ -169,11 +170,20 @@ export function ledgeScreenGripIntent(
   const fz = length > 1e-6 ? cameraForward.z / length : -1;
   const rightX = -fz;
   const rightZ = fx;
-  return ledgeGripIntent(
+  const intent = ledgeGripIntent(
     rightX * moveX + fx * moveY,
     rightZ * moveX + fz * moveY,
     basis,
   );
+  // On a diagonal, a single up key can project equally onto the lip and
+  // the inward normal. Reserve that vertical press for the pull-up. Left
+  // and right can still traverse, and an ambiguous push away never drops.
+  if (!legacyLedgeReplay() && Math.abs(moveX) <= LEDGE_SHIM_INPUT_THRESHOLD &&
+      intent.away < -LEDGE_AWAY_INPUT_THRESHOLD && !intent.pullingToward) {
+    intent.pullingToward = true;
+    intent.shim = 0;
+  }
+  return intent;
 }
 
 /** The actual lip point beneath a hanging body centre. */
@@ -256,9 +266,19 @@ export function ledgeClimbPoint(
   to: THREE.Vector3,
   lipY: number,
   progress: number,
+  slopeLift = 0,
 ): THREE.Vector3 {
   const t = THREE.MathUtils.clamp(progress, 0, 1);
   const smooth = (v: number): number => THREE.MathUtils.smoothstep(v, 0, 1);
+  // On an incline, tuck above the high side before bringing the feet
+  // over, then settle to the actual foothold (which can be below the lip).
+  if (slopeLift > 0) {
+    const peak = Math.max(lipY, to.y) + slopeLift;
+    const height = THREE.MathUtils.lerp(from.y, peak, smooth(t / .62));
+    out.lerpVectors(from, to, smooth((t - .4) / .6));
+    out.y = THREE.MathUtils.lerp(height, to.y, smooth((t - .64) / .36));
+    return out;
+  }
   const vault = to.y < lipY - 0.1;
   const rise = smooth(t / (vault ? 0.4 : 0.65));
   const inward = smooth((t - (vault ? 0.42 : 0.35)) / (vault ? 0.31 : 0.65));

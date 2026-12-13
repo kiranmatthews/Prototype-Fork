@@ -1,4 +1,4 @@
-import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3, type Object3D} from 'three';
+import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3, type Object3D, type Plane} from 'three';
 
 import { legacyGeometryReplay } from './footMovementPolicy';
 
@@ -77,28 +77,39 @@ export class ParkSurfaceIndex {
     return result;
   }
 
-  blocksBody(body:Box3,supportY:number):boolean{
+  blocksBody(body:Box3,supportY:number,landingPlane?:Plane):boolean{
     this.clearance.copy(body);
     this.clearance.min.y=Math.max(body.min.y,supportY+.20);
     if(this.clearance.isEmpty())return false;
     const x=(body.min.x+body.max.x)/2,z=(body.min.z+body.max.z)/2;
     for(const mesh of this.nearby(x,z)){
       const tree=mesh.geometry.boundsTree;
-      if(!tree){if(this.exhaustive&&this.trianglesBlock(mesh))return true;continue;}
+      if(!tree){if(this.exhaustive&&this.trianglesBlock(mesh,landingPlane))return true;continue;}
       this.localBox.copy(this.clearance).applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert());
       if(tree.shapecast({
         intersectsBounds:b=>b.intersectsBox(this.localBox),
         intersectsTriangle:t=>{
           const tri=this.triangle.copy(t);
           for(const v of [tri.a,tri.b,tri.c])v.applyMatrix4(mesh.matrixWorld);
-          return this.clearance.intersectsTriangle(tri);
+          return this.triangleBlocks(tri, landingPlane);
         }
       }))return true;
     }
     return false;
   }
 
-  private trianglesBlock(mesh:Mesh):boolean{
+  private triangleBlocks(tri:Triangle, landingPlane?:Plane):boolean{
+    if (!this.clearance.intersectsTriangle(tri)) return false;
+    if (!landingPlane) return true;
+    // The high side of a sloping landing can enter the upright body box.
+    // Only its surface and faces ending flush with it are support. Keep
+    // checking every other triangle, even within the same collision mesh.
+    const highest = Math.max(landingPlane.distanceToPoint(tri.a),
+      landingPlane.distanceToPoint(tri.b), landingPlane.distanceToPoint(tri.c));
+    return Math.abs(highest) > .015;
+  }
+
+  private trianglesBlock(mesh:Mesh,landingPlane?:Plane):boolean{
     const geometry=mesh.geometry,position=geometry.getAttribute('position');
     if(!position)return false;
     if(!geometry.boundingBox)geometry.computeBoundingBox();
@@ -109,7 +120,7 @@ export class ParkSurfaceIndex {
       tri.a.fromBufferAttribute(position,a).applyMatrix4(mesh.matrixWorld);
       tri.b.fromBufferAttribute(position,b).applyMatrix4(mesh.matrixWorld);
       tri.c.fromBufferAttribute(position,c).applyMatrix4(mesh.matrixWorld);
-      if(this.clearance.intersectsTriangle(tri))return true;
+      if(this.triangleBlocks(tri, landingPlane))return true;
     }
     return false;
   }

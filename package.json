@@ -47,7 +47,7 @@
     "check:vert-air": "node tools/test-vert-air-motion.mjs && node tools/test-spine-transfer-flip.mjs",
     "check:vert-run-up": "node tools/test-vert-run-up.mjs",
     "check:teeter": "node tools/test-teeter.mjs",
-    "check:ledge": "node tools/validate-ledge-traversal.mjs",
+    "check:ledge": "node tools/validate-ledge-traversal.mjs && node tools/test-diagonal-ledges.mjs",
     "check:ledge-crates": "node tools/test-ledge-crates.mjs",
     "check:ghost-cart-ledges": "node tools/test-ghost-cart-ledges.mjs",
     "check:rope": "node tools/test-rope-board-transfer.mjs && node tools/test-rope-limb-mapping.mjs && node tools/test-rope-release-motion.mjs && node tools/test-chain-climb.mjs",

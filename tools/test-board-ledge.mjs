@@ -253,12 +253,12 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
   const releaseAt = tick => ollie('head', 10, 8, 4, i => ({ grabHeld: i >= 10 && i < tick, grabPressed: i === 10 }));
   wentUp('a grab released at the last moment', releaseAt(14), 'clamber', 1.6, 'player.board-clamber', .9, 10);
   notGoneUp('a grab being let go at a 1.6 m ledge', releaseAt(15));
-  const { setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+  const { GEOMETRY_POLICY, setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
   setGeometryReplayPolicy(1);
   try {
     notGoneUp('a replay predating the first release tick', releaseAt(14));
   } finally {
-    setGeometryReplayPolicy(2);
+    setGeometryReplayPolicy(GEOMETRY_POLICY);
   }
   checks += 5;
   console.log(`board ledge: ${checks} rule checks passed (clambered from ${0.27} to ${1.25} m over his wheels; caught up to ${(TUNING.ledgeReach + 0.25).toFixed(2)} m)`);

@@ -131,8 +131,9 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 2);
-    assert.ok(!isReplayFile({...start, geometryPolicy: 3}));
+    assert.equal(start.geometryPolicy, 3);
+    assert.ok(isReplayFile({...start, geometryPolicy: 2}));
+    assert.ok(!isReplayFile({...start, geometryPolicy: 4}));
     const guideTake = {...start, geometryPolicy: 1};
     assert.ok(isReplayFile(guideTake));
     playback.begin(guideTake);
@@ -161,6 +162,21 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       playback.end();
       p.respawn(level, true, true);
     }
+
+    // On the rising pool edge the upright clearance box overlaps the
+    // uphill half of the same walkable triangle. Use the packed park BVH.
+    const poolApproach = new THREE.Vector3(82.30954, 15.7539, 30.50150);
+    const inward = new THREE.Vector3(-.49854, 0, .86687).normalize();
+    p.resetPosition(level, poolApproach, inward, true);
+    put(...poolApproach.toArray());
+    p.vVel = -1; p.lastVelX = 4 * inward.x; p.lastVelZ = 4 * inward.z;
+    assert.ok(p.tryLedgeGrabMesh(level), 'catch the sloping pool rim');
+    step(18);
+    step(1, { spinPressed: true });
+    assert.ok(p.spinning && p.ledgePhase === 'climb', 'spin pulls the rider onto the bank');
+    step(70);
+    assert.ok(p.grounded && !p.freeSkate && p.groundHit?.name === 'plaza pool', 'stand on the pool rim');
+    p.respawn(level, true, true);
 
     // ---- The start: stood on the board, one foot down, on the receipt, looking out over the park.
     assert.ok(p.parkBoardStanding, 'the park reveal starts with a foot down');

@@ -22,7 +22,7 @@ import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1155,6 +1155,7 @@ interface GroundHit {
 
 interface LedgeTop {
   y: number;
+  slope?: THREE.Plane;
   moverId?: number;
   /** A slot step's edge: a hang from it is carried with the step (one standing on it is not). */
   slotStepId?: number;
@@ -1607,6 +1608,7 @@ export class Player {
   private groundSpinIndex = -1;
   private groundSpinMotion: GroundSpinMotion | null = null;
   private spinCrouched = false;
+  private ledgeSpin = false;
   private readonly crouchSpinStackRemainder = new Set<Crate>();
   private debrisSpinToken: object = {};
   private debrisSlamToken: object = {};
@@ -2479,6 +2481,7 @@ export class Player {
   // A hang caught off a run-up holds a coping: for it, a vert's lip is a ledge.
   private ledgeOnVert = false;
   private ledgeClimbT = 0; // clamber clock
+  private ledgeClimbLift = 0; // extra clearance over the uphill foot
   private ledgeClimbK = 0; // clamber progress 0..1 (drives the mantle pose)
   private ledgeClimbRecovery = -1; // D's short pose settle after control returns
   private readonly ledgeClimbFrom = new THREE.Vector3();
@@ -3669,7 +3672,7 @@ export class Player {
     if (this.groundSpinMotion) return 'player.skate';
     // Keep the low source pose running beneath the smear. Switching to the
     // standing spin clip made its outgoing pose flash through at spin end.
-    if ((this.spinTimer > 0 && !this.crawling) || this.flipT > 0) return 'player.spin';
+    if ((this.spinTimer > 0 && !this.crawling && !this.ledgeSpin) || this.flipT > 0) return 'player.spin';
     // A committed split jump owns its full airborne silhouette, even while
     // the old slide/crouch presentation weights are still easing away.
     if (this.state === 'air' && (this.slideJumpAir || this.doubleJumpAir)) {
@@ -5884,6 +5887,7 @@ export class Player {
     this.groundSpinMotion = null;
     this.groundSpinIndex = -1;
     this.spinCrouched = false;
+    this.ledgeSpin = false;
     this.crouchSpinStackRemainder.clear();
     this.spinCd = 0;
     this.slamFlatT = 0; // dying mid-pancake must not respawn you still flattened
@@ -6800,6 +6804,10 @@ export class Player {
     }
     this.vertLaunchT = Math.max(0, this.vertLaunchT - dt);
     this.ledgeCoolT = Math.max(0, this.ledgeCoolT - dt);
+    // The pull-up prepares a fraction of running speed. Convert it once
+    // to the walk/run blend so the first grounded stride keeps that pace.
+    if (this.ledgeClimbRecovery === 0 && !legacyLedgeReplay())
+      this.walkRamp = this.walkRampForSpeed(this.walkRamp * TUNING.walkSpeed);
     if (this.ledgeClimbRecovery >= 0) this.ledgeClimbRecovery = this.ledgeClimbRecovery >= JAK_LEDGE_MOTION.climbRecoverySeconds
       ? -1 : Math.min(JAK_LEDGE_MOTION.climbRecoverySeconds, this.ledgeClimbRecovery + dt);
     this.hangExitW = Math.max(0, this.hangExitW - dt * 2.6);
@@ -13972,7 +13980,8 @@ export class Player {
         !this.gloveLeft || !this.gloveRight || !this.bodyGroup.parent) {
       this.ledgeHands.reset();this.ledgeVisualCentre=null;this.ledgeReachLift=this.ledgeReachNeed=0;this.vertHangLean=this.vertHangLegs=0;return;
     }
-    const weight = this.ledgePhase === 'climb' ? 1 - THREE.MathUtils.smoothstep(this.ledgeClimbK, .45, .8)
+    const pullUp = this.ledgePhase === 'climb' && this.ledgeClimbLift > 0;
+    const weight = this.ledgePhase === 'climb' ? 1 - THREE.MathUtils.smoothstep(this.ledgeClimbK, pullUp ? .39 : .45, .8)
       : THREE.MathUtils.smoothstep(this.ledgeEaseT / LEDGE_EASE, 0, 1);
     if (weight <= 0) { this.vertHangLean=this.vertHangLegs=0; return; }
     const basis = ledgeBasis(this.ledgeNormal, CONST.playerHalf.x, CONST.playerHalf.z);
@@ -14032,7 +14041,10 @@ export class Player {
     const gripCentre=leftTarget.clone().add(rightTarget).multiplyScalar(.5);
     const left = this.gloveLeft.gripSocket, right = this.gloveRight.gripSocket;
     const midpoint = left.getWorldPosition(new THREE.Vector3()).add(right.getWorldPosition(new THREE.Vector3())).multiplyScalar(.5);
-    const delta = gripCentre.clone().sub(midpoint).multiplyScalar(weight);
+    const delta = gripCentre.clone().sub(midpoint);
+    // Let the chest rise into the uphill arm before releasing either hand.
+    // The hands remain pinned independently as the body clears the edge.
+    delta.y *= pullUp ? 1 - THREE.MathUtils.smoothstep(this.ledgeClimbK, .25, .8) : weight;
     // Hands may pause while the other reaches; the torso must keep following
     // the physical body, never be pulled sideways by the contact midpoint.
     const hips=this.animationRig.jointsById.get('hips')!.node.getWorldPosition(new THREE.Vector3());
@@ -14082,6 +14094,35 @@ export class Player {
     };
     solve(this.armR,this.elbowR,this.wristR,left,leftTarget,poleR);
     solve(this.armL,this.elbowL,this.wristL,right,rightTarget,poleL);
+    if (pullUp) {
+      // The uphill and downhill gloves stay at different heights. Bring the
+      // shoulders into reach of both plants as the elbows bend, then release
+      // that correction with the hands. The physics root keeps its own arc.
+      const pull = new THREE.Vector3();
+      const reach = (arm: THREE.Object3D, elbow: THREE.Object3D, glove: THREE.Object3D, target: THREE.Vector3) => {
+        const shoulder = arm.getWorldPosition(new THREE.Vector3());
+        const joint = elbow.getWorldPosition(new THREE.Vector3());
+        const span = shoulder.distanceTo(joint) + joint.distanceTo(glove.getWorldPosition(new THREE.Vector3())) - .015;
+        const offset = target.clone().sub(shoulder);
+        return () => {
+          const remaining = offset.clone().sub(pull);
+          const distance = remaining.length();
+          if (distance > span) pull.addScaledVector(remaining, (distance - span) / distance);
+        };
+      };
+      const fitLeft = reach(this.armR, this.elbowR, left, leftTarget);
+      const fitRight = reach(this.armL, this.elbowL, right, rightTarget);
+      for (let i = 0; i < 3; i++) { fitLeft(); fitRight(); }
+      if (pull.lengthSq() > 1e-8) {
+        pull.clampLength(0, .48).multiplyScalar(weight);
+        this.bodyGroup.position.add(parent.worldToLocal(pull.clone()).sub(parent.worldToLocal(new THREE.Vector3())));
+        this.bodyGroup.updateWorldMatrix(true,true);
+        poleR.add(pull); poleL.add(pull);
+        this.ledgeGripError = 0;
+        solve(this.armR,this.elbowR,this.wristR,left,leftTarget,poleR);
+        solve(this.armL,this.elbowL,this.wristL,right,rightTarget,poleL);
+      }
+    }
     // Re-measure after rotating the edited, non-uniform limb segments. Their
     // effective world reach can shorten around a corner, so finish the small
     // shoulder adjustment using the solved pose rather than a stale length.
@@ -17225,6 +17266,7 @@ export class Player {
       // Capture the last fully posed rider before the spin overlay or a late
       // slide cancel replaces it. Keep the offset relative to the moving root.
       this.spinCrouched = this.crawling;
+      this.ledgeSpin = this.state === 'hang';
       this.crouchSpinStackRemainder.clear();
       this.spinStanceBounds.makeEmpty();
       if (this.riderG && (this.sliding || this.crawling || this.slidePose > 0.01 || this.crawlPose > 0.01)) {
@@ -17365,6 +17407,7 @@ export class Player {
       }
       if (this.spinTimer <= 0) {
         this.endAirSpinGlide(true);
+        this.ledgeSpin = false;
         this.spinAngle = 0;
         this.spinCd = CONST.spinCooldown;
       }
@@ -20943,6 +20986,8 @@ export class Player {
         moverId: hit.object.userData.moverId as number | undefined,
         slotStepId: hit.object.userData.slotStepId as number | undefined,
         receiverDrop: data.ledgeReceiverDrop,
+        slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
+          ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
         vert,
       };
     }
@@ -20954,9 +20999,10 @@ export class Player {
     supportY: number,
     level: Level,
     half: { x: number; y: number; z: number } = this.hitboxHalf,
+    slope?: THREE.Plane,
   ): boolean {
     ledgeBodyBox(LEDGE_BODY, feet, half);
-    if(level.parkSurfaces?.blocksBody(LEDGE_BODY,supportY))return true;
+    if (level.parkSurfaces?.blocksBody(LEDGE_BODY, supportY, slope)) return true;
     for (const wall of level.walls)
       if (ledgeBlockerIntersects(wall, LEDGE_BODY, supportY)) return true;
     for (const crate of level.crates)
@@ -21104,8 +21150,19 @@ export class Player {
       if (lip === null) continue;
       if (drop > 0 && (lip.moverId !== rim!.moverId ||
           Math.abs(lip.y - (rim!.y - drop)) > 0.15)) continue;
-      const grip = drop > 0 ? rim! : lip;
       ledgeLandingPoint(landingOut, anchor, basis, depth, lip.y);
+      const grip = drop > 0 ? rim! : lip;
+      // A sloped lip can have a shallow raised rim. Fit the hands to
+      // the outer surface, and keep the measured landing for the feet.
+      if (grip.slope) {
+        const n = rim?.slope?.normal;
+        const grade = n ? (n.x * basis.nx + n.z * basis.nz) / n.y : 0;
+        const rise = rim ? rim.y + (depth - .06) * grade - lip.y : Infinity;
+        if (!drop && rim && n && grip.slope.normal.dot(n) > .92 && rise >= -.025 && rise <= .2) {
+          grip.y = rim.y - .06 * grade;
+          grip.slope = rim.slope;
+        } else grip.slope = undefined;
+      }
       LEDGE_PATH.copy(anchor).setY(grip.y - LEDGE_HANG_DEPTH);
       if (this.ledgeBodyBlocked(LEDGE_PATH, grip.y, level, half)) return null;
       return grip;
@@ -21113,12 +21170,12 @@ export class Player {
     return null;
   }
 
-  private ledgeClimbPathClear(to: THREE.Vector3, level: Level): boolean {
+  private ledgeClimbPathClear(to: THREE.Vector3, level: Level, slope?: THREE.Plane): boolean {
     for (const t of [0.2, 0.4, 0.6, 0.8, 1] as const) {
-      ledgeClimbPoint(LEDGE_PATH, this.pos, to, this.ledgeLip, t);
-      const supportY = to.y < this.ledgeLip - 0.1 && t >= 0.76
-        ? LEDGE_PATH.y : this.ledgeLip;
-      if (this.ledgeBodyBlocked(LEDGE_PATH, supportY, level)) return false;
+      ledgeClimbPoint(LEDGE_PATH, this.pos, to, this.ledgeLip, t, this.ledgeClimbLift);
+      const supportY = slope ? Math.min(to.y, this.ledgeLip)
+        : to.y < this.ledgeLip - 0.1 && t >= 0.76 ? LEDGE_PATH.y : this.ledgeLip;
+      if (this.ledgeBodyBlocked(LEDGE_PATH, supportY, level, this.hitboxHalf, slope)) return false;
     }
     return true;
   }
@@ -21514,6 +21571,7 @@ export class Player {
     this.rollOffT = 0;
     // A grip is fresh support: no stale jump, lateral launch or landing
     // buffer may resume after the pull-up. An active spin may continue.
+    if (this.spinning) this.ledgeSpin = true;
     this.clearCoyoteJumpWindow();
     this.jumpBufferT = this.jumpBufferCharge = this.airTapT = 0;
     this.airMomentum = this.slideJumpAir = false;
@@ -23098,7 +23156,7 @@ export class Player {
       this.ledgeClimbT += dt;
       const T = Math.max(0.12, TUNING.ledgeClimbTime) * (this.directFootStudy ? JAK_LEDGE_MOTION.climbTimeScale : 1);
       const t = Math.min(1, this.ledgeClimbT / T);
-      ledgeClimbPoint(this.pos, this.ledgeClimbFrom, this.ledgeClimbTo, this.ledgeLip, t);
+      ledgeClimbPoint(this.pos, this.ledgeClimbFrom, this.ledgeClimbTo, this.ledgeLip, t, this.ledgeClimbLift);
       this.ledgeClimbK = t;
       this.vVel = (this.pos.y - this.prevPos.y) / Math.max(dt, 1e-6);
       this.collide(level, true);
@@ -23238,7 +23296,9 @@ export class Player {
     this.ledgeClimbFrom.copy(this.pos);
     this.ledgeClimbTo.copy(this.ledgeLanding);
     this.ledgeClimbTo.y += this.directFootStudy ? 0 : 0.06;
-    if (!this.ledgeClimbPathClear(this.ledgeClimbTo, level)) return false;
+    const n = lip.slope?.normal;
+    this.ledgeClimbLift = n ? Math.min(.24, .32 * Math.hypot(n.x, n.z) / n.y) : 0;
+    if (!this.ledgeClimbPathClear(this.ledgeClimbTo, level, lip.slope)) return false;
     this.ledgePhase = 'climb';
     this.ledgeClimbT = 0;
     this.ledgeClimbK = 0;
@@ -30024,7 +30084,7 @@ export class Player {
       this.spinning && this.state === 'air' && this.flipT > 0;
     this.bodyGroup.rotation.y = this.state === 'hang' ? this.visualYaw :
       this.visualYaw +
-      (boardRoutedSpin ? 0 : this.spinAngle) +
+      (boardRoutedSpin || this.ledgeSpin ? 0 : this.spinAngle) +
       this.grabSpinAngle +
       appliedGrindYaw +
       sideYaw * (this.kiteTowing ? .35 : 1) + revertYaw;
@@ -30885,8 +30945,11 @@ export class Player {
     // its own low ring instance; board air, grinds, grabs and wallrides remain
     // halo-free. Gameplay timing, reach, scoring and audio stay in updateSpin.
     if (this.spinEffects) {
-      const active =
-        this.spinning && !this.bailing && this.state !== 'dead' && this.state !== 'gameover';
+      // Keep the hands on the lip. A late spin can outlast the climb, so
+      // suppress its trails and smear until the next distinct attack.
+      const reset = this.state === 'hang' || (this.spinning && this.ledgeSpin) || this.bailing ||
+        this.state === 'dead' || this.state === 'gameover';
+      const active = this.spinning && !reset;
       const bodyVisible = this.bodyGroup.visible;
       const boardAttached = this.boardG?.visible ?? false;
       const groundedSkate = groundedSkateSpinEligible({
@@ -30902,9 +30965,8 @@ export class Player {
         boardAttached,
         groundedSkate,
         bodyVisible,
-        preserveRider: this.state === 'hang',
         characterBounds: this.spinStanceBounds,
-        reset: this.bailing || this.state === 'dead' || this.state === 'gameover',
+        reset,
       });
       if (this.spinEffects.sculptureVisible) this.bodyGroup.visible = false;
     }
