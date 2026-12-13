@@ -47,7 +47,7 @@ import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
-import { setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
+import { setLegacyGeometryReplay, setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 import { packBail, unpackBail, validBailFrames, type BailFeedback, type BailFrame } from './character/bailFeedback';
 
@@ -141,6 +141,8 @@ export interface ReplayFile {
   footStridePolicy?: 1;
   /** Rail walks ease through reversals and slip according to floor clearance. */
   tightropePolicy?: 1;
+  /** Rounded side contacts, connected treads, model solids and roll-off steering. */
+  geometryPolicy?: 1;
   /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
    * differs from that frame's stick (a quick chord let go before the poll). Absent: every
    * press used its frame's stick, as all takes before the latch did. */
@@ -190,6 +192,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
+  if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1) return false;
   if (value.tightropePolicy !== undefined && value.tightropePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
   if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2 && value.paddleboardPolicy !== WATER_POLICY) return false;
@@ -353,6 +356,7 @@ export class Recorder {
       footMovementPolicy: 1,
       footStridePolicy: 1,
       tightropePolicy: 1,
+      geometryPolicy: 1,
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
   }
@@ -411,6 +415,7 @@ export class Replayer {
     setLegacyBoardEjectReplay(data.boardEjectPolicy !== 1);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
+    setLegacyGeometryReplay(data.geometryPolicy !== 1);
     setLegacyTightropeReplay(data.tightropePolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
@@ -513,6 +518,7 @@ export class Replayer {
     setLegacyBoardEjectReplay(false);
     setLegacyFootMovementReplay(false);
     setLinearStrideReplay(false);
+    setLegacyGeometryReplay(false);
     setLegacyTightropeReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();

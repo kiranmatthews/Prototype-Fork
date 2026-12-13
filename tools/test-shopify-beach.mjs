@@ -71,6 +71,15 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     const put = (x, y, z) => { p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = 0; p.speed = 0; p.walkVelocity.set(0, 0, 0);
       p.state = 'air'; p.grounded = false; p.groundHit = null; };
 
+    // Solid green volumes are available from the collision pack even
+    // when the headless renderer never loads the GLB. Probe the first
+    // planter along the receipt run and the one beside the docks.
+    for (const [x, z, floor] of [[-31, -15, 21.54], [166, 51, 12.08]]) {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, floor + 6, z), new THREE.Vector3(0, -1, 0), 0, 6);
+      const hedge = level.raycastGround(ray).find(hit => hit.object.name.startsWith('bush'));
+      assert.ok(hedge && hedge.point.y > floor + 1, `missing solid hedge over ${x}, ${z}`);
+    }
+
     // A held direction on the very first tick now pivots on the planted
     // foot. Older recordings rolled before the first floor contact.
     const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
@@ -78,6 +87,14 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.start(entry.id);
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
+    const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+    assert.equal(start.geometryPolicy, 1);
+    assert.ok(!isReplayFile({...start, geometryPolicy: 2}));
+    const previous = {...start}; delete previous.geometryPolicy;
+    playback.begin(previous);
+    assert.equal(legacyGeometryReplay(), true);
+    playback.end();
+    assert.equal(legacyGeometryReplay(), false);
     assert.equal(start.parkStartPolicy, 1);
     assert.ok(isReplayFile(start) && !isReplayFile({ ...start, parkStartPolicy: 2 }));
     for (const legacy of [true, false]) {

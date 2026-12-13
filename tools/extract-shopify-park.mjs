@@ -4,7 +4,7 @@
 //
 // The archive builds these at run time from its level model, so they are read
 // from the running page, exactly as the adapter (src/shopifySkate/native.ts)
-// reads them each visit. Nothing is measured or changed here: this is a copy.
+// reads them each visit. Static model solids omitted from that list are packed alongside it.
 //
 //   node tools/extract-shopify-park.mjs http://127.0.0.1:4173/Prototype-Fork/ [map]
 //
@@ -12,6 +12,7 @@
 // under public/skate changes.
 import {mkdir, writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
+import {parkModelSolids} from './park-model-solids.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.argv[2] || 'http://127.0.0.1:4173/Prototype-Fork/').replace(/\/?$/, '/');
@@ -156,6 +157,8 @@ try {
       colliders, rails: host.rails().map(line), copings: host.copings().map(line), water};
   });
   if (park.map !== wanted) throw new Error(`The archive opened on "${park.map}", not "${wanted}"`);
+
+  park.modelSolids = await parkModelSolids(park.map);
 
   // One file: a JSON header, then every collider's corners (32-bit floats) and faces (32-bit indices),
   // each packed so the file is about half the size and unpacks to the same numbers

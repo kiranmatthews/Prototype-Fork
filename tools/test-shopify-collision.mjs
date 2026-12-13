@@ -158,6 +158,46 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
       check('a slab overhead stops a jump', highest < 2.2 && p.grounded && p.pos.y < .1, `highest feet ${highest.toFixed(2)}, ends ${at()}`);
     }
 
+    // The same steps, made from separate colliders or one joined
+    // staircase. Start and finish on long landings in both directions.
+    for (const [rise, runLength] of [[.24, .48], [.72, 1.4]]) {
+      const count = 8, end = 3 + (count - 1) * runLength, height = count * rise;
+      const boxes = Array.from({length: count}, (_, i) =>
+        box(-5, 5, -.05, (i + 1) * rise, i === count - 1 ? -end - 8 : -3 - (i + 1) * runLength, -3 - i * runLength));
+      const shapes = rise < .5 ? boxes : [join(...boxes)];
+      park([{name: 'floor', shape: FLOOR}, ...shapes.map((shape, i) => ({name: 'step ' + i, shape}))]);
+      for (const descending of [false, true]) {
+        place(0, descending ? height + .1 : .1, descending ? -end - 2 : 0);
+        let maxChange = 0, previous = p.pos.y, detached = 0;
+        for (let f = 0; f < 180; f++) {
+          tick({moveY: descending ? -1 : 1});
+          const drawn = p.pos.y + p.stepRenderOffsetY;
+          maxChange = Math.max(maxChange, Math.abs(drawn - previous)); previous = drawn;
+          if (!p.grounded || p.state !== 'ride') detached++;
+          if (descending ? p.pos.z > -1 : p.pos.z < -end - 1) break;
+        }
+        check(`walk ${descending ? 'down' : 'up'} ${rise} m risers`,
+          !detached && maxChange < .18 && (descending ? p.pos.z > -1 && p.pos.y < .05 : p.pos.z < -end - 1 && Math.abs(p.pos.y - height) < .05),
+          `${at()}, ${detached} detached ticks, largest drawn step ${maxChange}`);
+      }
+    }
+
+    // A broad pitched ceiling meets the head while the small collision
+    // capsule still has room. Preserve travel along it and away from it.
+    {
+      const roof = solid([[-5, 4, 2], [5, 4, 2], [5, 1, -4], [-5, 1, -4]],
+        [[-5, 5, 2], [5, 5, 2], [5, 2, -4], [-5, 2, -4]]);
+      park([{name: 'floor', shape: FLOOR}, {name: 'roof', shape: roof}]);
+      const from = new THREE.Vector3(0, 0, 0), to = new THREE.Vector3(0, .45, 0), normal = new THREE.Vector3();
+      const blocked = level.parkSurfaces.resolveOverhang(from, to, 2.72, false, normal);
+      check('slope meets the crown', blocked && Math.abs(to.y - .28) < .01, String(to.y));
+      from.set(0, 0, -.55); to.set(.15, 0, -.7);
+      level.parkSurfaces.resolveOverhang(from, to, 2.72, true, normal);
+      check('slide under ramp', Math.abs(to.x - .15) < .001 && to.z >= -.561 && to.y === 0, String(to.toArray()));
+      from.copy(to); to.z += .3;
+      check('walk back out', !level.parkSurfaces.resolveOverhang(from, to, 2.72, true, normal), String(to.toArray()));
+    }
+
     // 5. A ledge inside one collider: leaving the upper deck is a drop to the lower one, outside the solid.
     for (const [height, speed] of [[1.1, 7], [.5, 14], [.4, 20], [.9, 3], [1.1, 0], [.5, 0]]) {
       const top = .2 + height, steps = join(box(-4, 4, 0, top, -8, 6), box(-4, 4, 0, .2, -60, -8));

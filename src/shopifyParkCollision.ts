@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {legacyGeometryReplay} from './footMovementPolicy';
 import type {Level} from './level';
 import {Rail} from './rails';
 import {boardNormalSamplers} from './meshContactNormal';
@@ -32,6 +33,7 @@ interface PackedHeader {
   marker: {foot: [number, number, number]; forward: [number, number, number]} | null;
   colliders: PackedCollider[]; rails: PackedLine[]; copings: PackedLine[];
   water?: PackedWater[];
+  modelSolids?: {name: string; vertices: number[]; indices: number[]}[];
   floats: number; indices: number;
   /** How many bytes its faces are packed into. */
   indexBytes: number;
@@ -339,6 +341,14 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     const lines = owner.moving ? nearby : [...nearby, ...paths];
     if (!owner.moving) for (const path of paths) generated.add(path);
     ownTransition(mesh, lines);
+  }
+  // Visual-only props have no authored transition, rail or moving body.
+  // Use the regular floor, wall, camera and ceiling owners for their facets.
+  if (!legacyGeometryReplay()) for (const solid of header.modelSolids ?? []) {
+    const geometry = parkColliderGeometry(solid);
+    if (!geometry) continue;
+    const mesh = parkColliderMesh(geometry, solid.name);
+    entries.push({mesh, moving: false, parts: [mesh], ramp: false, facets: facetsOf(geometry)});
   }
   // Everything above measured the park in its own metres.
   // What the level itself stands in the park (the pad he leaves by) is ground like the park's own.

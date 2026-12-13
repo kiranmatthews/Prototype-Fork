@@ -13,3 +13,9 @@ export function linearStrideReplay(): boolean { return linearStride; }
 let legacyTightrope = false;
 export function setLegacyTightropeReplay(value: boolean): void { legacyTightrope = value; }
 export function legacyTightropeReplay(): boolean { return legacyTightrope; }
+
+// Preserve the contact decisions of recordings made before rounded wall
+// slides, stair following and passive roll-off steering.
+let legacyGeometry = false;
+export function setLegacyGeometryReplay(value: boolean): void { legacyGeometry = value; }
+export function legacyGeometryReplay(): boolean { return legacyGeometry; }

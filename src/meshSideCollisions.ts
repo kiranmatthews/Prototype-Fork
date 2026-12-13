@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { legacyGeometryReplay } from './footMovementPolicy';
 import { WorldSolids, solidContact, type SolidQuery } from './worldSolids';
 
 /** Authored mesh walls and native moving-deck sides. Floors, ceilings and scenery retain
@@ -35,12 +36,15 @@ export class MeshSideCollisions {
     half: { x: number; y: number; z: number }, normal: THREE.Vector3, ignoreContact?:SolidQuery['ignoreContact'],
     soleClearance = .25, velocity?: THREE.Vector3): boolean {
     if (!this.geometries.length) return false;
-    // Keep the native box's horizontal reach even while crouching. A round
-    // capsule constrained by the short stance would shrink its X/Z footprint.
-    const radius = Math.hypot(half.x, half.z);
+    // Rounded shoulders fit the same passage at every heading. Keep the
+    // width independent of stance and leave overhead contacts to scenery.
+    const rounded = !legacyGeometryReplay();
+    const radius = rounded ? Math.max(half.x, half.z) : Math.hypot(half.x, half.z);
     if (!this.solids.resolve(previous, position, {
       low: 0, high: half.y * 2, radius,
-      supportRadius: n => Math.abs(n.x) * half.x + Math.abs(n.z) * half.z,
+      lateral: rounded,
+      supportRadius: rounded ? n => Math.hypot(n.x * half.x, n.z * half.z)
+        : n => Math.abs(n.x) * half.x + Math.abs(n.z) * half.z,
       soleClearance, // native platform sides also end below their rideable lip
       ignoreContact,
       ignoreGround: true,

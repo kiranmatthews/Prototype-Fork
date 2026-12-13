@@ -48,6 +48,8 @@ export interface SolidQuery {
   groundStep?:number;
   /** Coping below a mounted board is not an obstruction to the rider. */
   soleClearance?:number;
+  /** A side-only sweep must never turn a wall edge into a floor or ceiling. */
+  lateral?:boolean;
   ignore?:(surface:SolidSurface)=>boolean;
   ignoreContact?:(mesh:THREE.Mesh,point:THREE.Vector3,normal:THREE.Vector3,top:number)=>boolean;
 }
@@ -244,7 +246,9 @@ export class WorldSolids {
         const depth=Math.max(0,radius-distance);
         if(Math.abs(t-result.fraction)<1e-8&&result.surface&&depth<=result.depth)return;
         result.surface=surface;result.fraction=t;result.depth=depth;result.top=top;
-        result.normal.copy(this.normal);result.point.copy(this.trianglePoint);
+        result.normal.copy(this.normal);
+        if(q.lateral) { result.normal.y=0; result.normal.normalize(); }
+        result.point.copy(this.trianglePoint);
         result.position.lerpVectors(this.rootFrom,this.rootTo,t);
         result.surfaceDelta.copy(this.trianglePoint).applyMatrix4(surface.inverse).applyMatrix4(surface.previous).sub(this.trianglePoint).negate();
         return;

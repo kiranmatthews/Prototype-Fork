@@ -441,7 +441,15 @@ class ChaseArm {
     if (snap || this.reach < 0) this.reach = open;
     else if (open < this.reach - ARM.reachSlack) this.reach += (open - ARM.reachSlack * .5 - this.reach) * ease(ARM.reachIn, dt);
     else if (open > this.reach) this.reach = toward(this.reach, open, ARM.reachOut * dt);
-    if (open < span) this.reach = Math.min(this.reach, open + ARM.reachPast);
+    if (open < span) {
+      // An outer probe grazing a post should compress the arm progressively.
+      // Only the inner sightline can force an immediate cut to avoid a wall.
+      const limit = open + ARM.reachPast;
+      if (this.reach > limit) {
+        const inside = world.spherecast(from, sight, this.reach, ARM.castRadius * .28);
+        this.reach = Math.min(this.reach, Math.max(limit, inside ?? span));
+      }
+    }
     this.position.copy(from).addScaledVector(sight, Math.min(this.reach, span));
   }
 }
@@ -641,7 +649,7 @@ export interface ParkCameraControls {
 }
 
 const wrapRadians = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
-const peekAim = new THREE.Vector3();
+const peekAim = new THREE.Vector3(), IDENTITY = new THREE.Quaternion();
 
 export class ParkChaseCamera {
   /** The flat way the stick's "up" points: the screen's, or on a standing
@@ -688,6 +696,11 @@ export class ParkChaseCamera {
   private level: Level | null = null;
   private swing = 0;
   private trackingBoard = false;
+  private readonly shownTurn = new THREE.Quaternion();
+  private readonly shownArm = new THREE.Vector3();
+  private readonly desiredArm = new THREE.Vector3();
+  private readonly arc = new THREE.Quaternion();
+  private readonly pivot = new THREE.Vector3();
   private strafing = false;
   // Over a course level's skate surface: the course camera's shot it stands in for.
   private overlayOn = false;
@@ -903,6 +916,25 @@ export class ParkChaseCamera {
       camera.position.lerp(this.lens.position, this.swing);
       camera.quaternion.slerp(this.lens.quaternion, this.swing);
     }
+    // Opposing chase and wall shots can change places in a single tick
+    // on a drop-in. Move around the rider, keeping the lens and the eye
+    // together. A chord across that arc would pass through his head.
+    this.pivot.copy(subject).y += TUNING.parkCamAim;
+    this.desiredArm.subVectors(camera.position, this.pivot);
+    if (!snap && !this.free.active && dt > 0) {
+      const angle = this.shownTurn.angleTo(camera.quaternion);
+      const orbit = this.shownArm.angleTo(this.desiredArm);
+      const share = Math.min(1, 270 * DEG * dt / Math.max(1e-6, angle, orbit));
+      if (share < 1) {
+        const length = mix(this.shownArm.length(), this.desiredArm.length(), share);
+        this.arc.setFromUnitVectors(this.shownArm.normalize(), this.desiredArm.normalize());
+        this.arc.slerp(IDENTITY, 1 - share);
+        camera.position.copy(this.shownArm).applyQuaternion(this.arc).multiplyScalar(length).add(this.pivot);
+        camera.quaternion.slerp(this.shownTurn, 1 - share);
+      }
+    }
+    this.shownArm.subVectors(camera.position, this.pivot);
+    this.shownTurn.copy(camera.quaternion);
     camera.updateMatrixWorld();
     this.trackingBoard = tracking;
     // Preserve BoneMan's damped travel frame through curved vert/bank faces.

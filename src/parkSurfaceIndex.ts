@@ -1,5 +1,7 @@
 import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3, type Object3D} from 'three';
 
+import { legacyGeometryReplay } from './footMovementPolicy';
+
 export interface ParkWallFace {
   mesh: Mesh; normal: Vector3; point: Vector3; x: number; z: number; t: number;
 }
@@ -7,7 +9,8 @@ export interface ParkWallFace {
 const CELL=16;
 /** A deck this close over the chest has the body inside the solid it belongs to: under it there is no room to stand. */
 const SUNK=1.6;
-const skin=(normal:Vector3,half:{x:number;z:number})=>Math.abs(normal.x)*half.x+Math.abs(normal.z)*half.z+.025;
+const skin=(normal:Vector3,half:{x:number;z:number})=>.025+(legacyGeometryReplay()
+  ? Math.abs(normal.x)*half.x+Math.abs(normal.z)*half.z : Math.hypot(normal.x*half.x,normal.z*half.z));
 
 /** The imported parks contain a thousand independent Rapier colliders. Keep
  * camera, hand and wall queries on the actual triangles in the rider's area. */
@@ -109,6 +112,45 @@ export class ParkSurfaceIndex {
       if(this.clearance.intersectsTriangle(tri))return true;
     }
     return false;
+  }
+
+  /** The short gameplay capsule can pass beneath a handrail. A broad
+   * overhang, however, must also clear the head. Look for the same plane
+   * across the shoulders to keep individual bars, posts and trim out. */
+  private underside(x:number,y:number,z:number,reach:number,near:Mesh[]):number {
+    this.ray.set(this.origin.set(x,y,z),this.up);
+    this.ray.near=0;this.ray.far=reach;
+    for(const hit of this.ray.intersectObjects(near,false)){
+      if(!hit.face||hit.object.userData.solidDynamic)continue;
+      if(this.slope.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y<-.28)return hit.point.y;
+    }
+    return Infinity;
+  }
+
+  resolveOverhang(from:Vector3,to:Vector3,height:number,grounded:boolean,out:Vector3):boolean {
+    const near=this.nearby(to.x,to.z), base=Math.min(from.y,to.y)+.55;
+    const roof=this.underside(to.x,base,to.z,to.y+height-base,near);
+    if(!Number.isFinite(roof))return false;
+    out.copy(this.slope);
+    const reach=roof-base+1.25;
+    for(const [dx,dz] of [[.26,0],[-.26,0],[0,.26],[0,-.26]]){
+      const side=this.underside(to.x+dx,base,to.z+dz,reach,near);
+      if(Math.abs((side-roof)*out.y+out.x*dx+out.z*dz)>.12)return false;
+    }
+    // Use relative motion. Never pull somebody down through the floor or
+    // hold them under a low eave when they are already moving clear of it.
+    const dx=to.x-from.x,dz=to.z-from.z;
+    let depth=(to.y+height-roof)*-out.y;
+    if(!grounded&&to.y>from.y){
+      const drop=Math.min(to.y-from.y,depth/-out.y);
+      to.y-=drop;depth+=drop*out.y;
+    }
+    const inward=-(out.x*dx+out.z*dz),flat=out.x*out.x+out.z*out.z;
+    if(depth>0&&inward>0&&flat>1e-5){
+      const push=Math.min(depth,inward)/flat;
+      to.x+=out.x*push;to.z+=out.z*push;
+    }
+    return true;
   }
 
   /** Quarterpipes commonly have a vertical skirt below their curved skin and

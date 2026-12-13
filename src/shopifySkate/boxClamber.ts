@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {VERT_RUN_UP, VertWall} from '../vertRunUp';
 import {CONST} from '../tuning';
+import {legacyGeometryReplay} from '../footMovementPolicy';
+import {STAIR_RISE, walkableRiser} from '../footSteps';
 import type {Input} from '../input';
 import type {Level} from '../level';
 
@@ -214,7 +216,9 @@ export class BoxClambers {
 
     // Walkable staircases: if another rising step sits right behind this tread,
     // let normal foot walking climb the stairs instead of triggering a box clamber.
-    if (rise <= .65) {
+    if (!legacyGeometryReplay()) {
+      if (rise <= STAIR_RISE && walkableRiser(level.clamberSurfaces, ex, ez, d.x, d.z, p.pos.y, top)) return;
+    } else if (rise <= .65) {
       const nextTop = this.top(level, ex + d.x * .95, ez + d.z * .95, top + 1.2, top + .12);
       if (nextTop !== null && nextTop >= top + .15 && nextTop <= top + .68) return;
     }
