@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readParkGeometry } from './park-model-solids.mjs';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // The beach park of the archived Shopify skate build, as a level of the main game: its ground, rails and
@@ -10,6 +11,8 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
 
+// Decode before the harness installs its minimal DOM and navigator.
+const { scene: model, parser } = await readParkGeometry('beach');
 await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNING, Level, Player }) => {
   const { findLevel, parseCustomLevelJson } = await server.ssrLoadModule('/src/level.ts');
   const { SHOPIFY_BEACH_SPAWN, SHOPIFY_BEACH_LEVEL } = await server.ssrLoadModule('/src/levels/shopify-beach.ts');
@@ -71,14 +74,54 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     const put = (x, y, z) => { p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.vVel = 0; p.speed = 0; p.walkVelocity.set(0, 0, 0);
       p.state = 'air'; p.grounded = false; p.groundHit = null; };
 
-    // Solid green volumes are available from the collision pack even
-    // when the headless renderer never loads the GLB. Probe the first
-    // planter along the receipt run and the one beside the docks.
-    for (const [x, z, floor] of [[-31, -15, 21.54], [166, 51, 12.08]]) {
-      const ray = new THREE.Raycaster(new THREE.Vector3(x, floor + 6, z), new THREE.Vector3(0, -1, 0), 0, 6);
-      const hedge = level.raycastGround(ray).find(hit => hit.object.name.startsWith('bush'));
-      assert.ok(hedge && hedge.point.y > floor + 1, `missing solid hedge over ${x}, ${z}`);
+    // The hedge guides do not block the rider, even if no foliage loads.
+    function checkHedges(park, solid) {
+      for (const [x, z, floor] of [[-31, -15, 21.54], [166, 51, 11.934]]) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, floor + 6, z), new THREE.Vector3(0, -1, 0), 0, 6.1);
+        const hits = park.raycastGround(ray);
+        assert.equal(hits.some(hit => hit.object.name.startsWith('bush')), solid, `hedge at ${x}, ${z}`);
+        assert.ok(hits.some(hit => hit.object.name.startsWith('planter') && Math.abs(hit.point.y - floor) < .05), 'planters stay solid');
+      }
     }
+    checkHedges(level, false);
+
+    // Read the actual model without textures. All guide volumes should
+    // have foliage and an effects field, independent of gameplay collision.
+    const { buildHedges } = await server.ssrLoadModule('/src/shopifyParkHedges.ts');
+    const { HedgeEffects } = await server.ssrLoadModule('/src/shopifyHedgeEffects.ts');
+    const data = model.userData.bfcm_hedges;
+    const foliage = buildHedges(data, await parser.getDependency('bufferView', data.view), model);
+    assert.equal(foliage.guides.size, 22);
+    assert.equal(foliage.fields.length, data.hedges);
+    assert.equal(foliage.cards.index.count, 57576);
+    assert.equal(foliage.cores.index.count, 66906);
+    for (const geometry of [foliage.cards, foliage.cores]) {
+      for (const attribute of Object.values(geometry.attributes)) assert.ok(attribute.array.every(Number.isFinite));
+      assert.ok(geometry.index.array.every(i => i < geometry.attributes.position.count));
+      geometry.dispose();
+    }
+    const leaves = new HedgeEffects(foliage.fields, new THREE.Texture());
+    const rider = {pos: new THREE.Vector3(163, 12, 50.7), skateCameraHeading: new THREE.Vector3(1,0,0),
+      skateCameraUp: new THREE.Vector3(0,1,0), grounded: true, renderSnapVersion: 0};
+    const cross = () => {
+      for (let i = 0; i <= 70; i++) {
+        rider.pos.x = 163 + i * .1;
+        leaves.step(dt, rider);
+      }
+    };
+    leaves.step(dt, rider);
+    assert.equal(leaves.mesh.visible, false);
+    cross();
+    assert.ok(leaves.slot >= 64 && leaves.level > 0, 'entry and exit throw leaves and raise the rustle');
+    const emitted = leaves.slot;
+    for (let i = 0; i < 240; i++) leaves.step(dt, rider);
+    assert.equal(leaves.mesh.visible, false);
+    assert.equal(leaves.level, 0);
+    rider.renderSnapVersion++;
+    rider.pos.x = 166;
+    leaves.step(dt, rider);
+    assert.equal(leaves.slot, emitted, 'a respawn inside a hedge does not throw leaves');
+    leaves.dispose();
 
     // A held direction on the very first tick now pivots on the planted
     // foot. Older recordings rolled before the first floor contact.
@@ -88,8 +131,17 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 1);
-    assert.ok(!isReplayFile({...start, geometryPolicy: 2}));
+    assert.equal(start.geometryPolicy, 2);
+    assert.ok(!isReplayFile({...start, geometryPolicy: 3}));
+    const guideTake = {...start, geometryPolicy: 1};
+    assert.ok(isReplayFile(guideTake));
+    playback.begin(guideTake);
+    const oldPark = new Level(scene, entry);
+    await oldPark.shopifyPark.ready;
+    scene.updateMatrixWorld(true);
+    checkHedges(oldPark, true);
+    oldPark.dispose();
+    playback.end();
     const previous = {...start}; delete previous.geometryPolicy;
     playback.begin(previous);
     assert.equal(legacyGeometryReplay(), true);

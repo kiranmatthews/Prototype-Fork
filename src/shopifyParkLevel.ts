@@ -70,6 +70,8 @@ export class ShopifyParkLevel {
   /** One of the level's fixed steps (Level.update, before its moving platforms are moved). */
   update(dt: number): void { this.visual?.update(dt); this.motion?.step(dt); }
 
+  get hedgeEffects() { return this.visual?.hedgeEffects; }
+
   /** Whether a rail is one of the park's rope lines (sparkless, swinging: Level.isRopeRail). */
   isRopeRail(rail: Rail): boolean { return this.motion?.isRopeRail(rail) ?? false; }
   /** The rider grinds a rail this step (Level.grindRope): a rope line is swung by his landing on it and leaving it. */

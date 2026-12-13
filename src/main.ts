@@ -3906,6 +3906,7 @@ ui.onToggleEndlessDeaths = () => {
   // The click expresses a choice against the rule currently shown. Capture it
   // before replay cancellation restores the user's pre-replay preference.
   const desiredEndlessDeaths = !endlessDeathsOn;
+  const leavingParkReplay = replayer.active && !!level.shopifyPark;
   if (replayer.active) {
     replayer.end();
     restoreReplayRunRule();
@@ -3916,9 +3917,14 @@ ui.onToggleEndlessDeaths = () => {
   applyEndlessDeaths();
   // A ruleset switch starts a fresh standard run so lives, deaths, score and
   // checkpoint snapshots cannot straddle two incompatible economies.
-  player.respawn(level, true);
-  ui.setHUD(currentHudState(), 0);
-  recorder.start(current.id, endlessDeathsOn);
+  // Older takes can also own different park colliders. Rebuild them on
+  // cancellation just as we do when the replay runs to completion.
+  if (leavingParkReplay) switchLevel(current.id);
+  else {
+    player.respawn(level, true);
+    ui.setHUD(currentHudState(), 0);
+    recorder.start(current.id, endlessDeathsOn);
+  }
   ui.showDebugMessage("debug-control",
     endlessDeathsOn ? "ENDLESS DEATHS" : "CLASSIC LIVES",
     endlessDeathsOn
@@ -5013,6 +5019,7 @@ function advanceFrame(nowMs: number): void {
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
     }
     level.update(CONST.fixedStep);
+    level.shopifyPark?.hedgeEffects?.step(CONST.fixedStep, player);
     player.flushLevelCrateRewards(level);
     competition?.trackActivity(CONST.fixedStep, player.competitionPerformingTrick);
     // Zero holds through all air/tricks/combos. A safe grounded end starts

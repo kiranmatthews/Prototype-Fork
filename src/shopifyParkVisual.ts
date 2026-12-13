@@ -6,6 +6,9 @@ import {PARK_SCALE} from './shopifySkate/riderScale';
 import {PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shopifyParkShaders';
 import {createShopifyParkSky, SKY_HORIZON, type ShopifyParkSky} from './shopifyParkSky';
 import {findShopifyCloths, shopifyClothGeometry, shopifyClothTable} from './shopifyParkCloth';
+import {readShopifyHedges, type ShopifyHedges} from './shopifyParkHedges';
+import {HedgeEffects} from './shopifyHedgeEffects';
+import {hedgeMaterials} from './shopifyHedgeShaders';
 import {IVY_LEAF_COLOURS, readShopifyIvy, type ShopifyIvy} from './shopifyParkIvy';
 
 // The picture of a park of the archived Shopify skate build, drawn by the
@@ -32,9 +35,10 @@ export interface ShopifyParkVisual {
   casters: number;
   /** What the archive animates for the eye, as last drawn (for checks). */
   readonly motion: {time: number; sky: {dome: number; clouds: number}; screens: number; falls: number; globe: boolean;
-    wash: boolean; turbines: number; turbineTurn: number; cloths: {banners: number; sails: number}; ivy: {leaves: number; strands: number}};
+    wash: boolean; turbines: number; turbineTurn: number; cloths: {banners: number; sails: number}; ivy: {leaves: number; strands: number}; hedges: number};
   /** The park's conveyors as the file lists them (its own metres): what shopifyParkMotion.ts runs. */
   readonly conveyors: readonly ShopifyConveyor[];
+  readonly hedgeEffects: HedgeEffects | null;
   /** Readies a shape of the level's own to be drawn as the park's pieces are, in its light and with its ink line, and
    * hands back the material it wears. `_uber_color` in the shape is its colour (white if it has none); `parts`, how
    * many of its points each of its surfaces has, where it is more than one (each takes an ink line of its own). */
@@ -413,7 +417,8 @@ class Park implements ShopifyParkVisual {
   readonly root = new THREE.Group();
   drawn = 0; triangles = 0; casters = 0;
   readonly motion = {time: 0, sky: {dome: 0, clouds: 0}, screens: 0, falls: 0, globe: false, wash: false, turbines: 0, turbineTurn: 0,
-    cloths: {banners: 0, sails: 0}, ivy: {leaves: 0, strands: 0}};
+    cloths: {banners: 0, sails: 0}, ivy: {leaves: 0, strands: 0}, hedges: 0};
+  hedgeEffects: HedgeEffects | null = null;
   readonly conveyors: ShopifyConveyor[] = [];
   /** The time the park is drawn at: its own, from when it was first drawn (seconds). */
   private readonly time = {value: 0};
@@ -440,7 +445,7 @@ class Park implements ShopifyParkVisual {
 
   constructor(private readonly gltf: GLTF, textures: Record<keyof typeof FILES | 'atlas' | 'words', THREE.Texture>,
     private readonly extra: {clouds: THREE.Texture | null; land: THREE.Texture | null; stills: THREE.Texture | null;
-      leaves: THREE.Texture | null; ivy: ShopifyIvy | null}) {
+      leaves: THREE.Texture | null; ivy: ShopifyIvy | null; hedges: ShopifyHedges | null}) {
     this.root.name = 'Shopify park'; this.root.scale.setScalar(PARK_SCALE);
     this.root.add(gltf.scene);
     this.surfaces = {...(gltf.scene.userData.bfcm_ids as Record<string, number[]> | undefined)};
@@ -634,6 +639,7 @@ class Park implements ShopifyParkVisual {
       if (merged.has(node) || node === scene) return;
       if ((node as THREE.Line).isLine || (node as THREE.Points).isPoints) { drop.push(node); return; }
       if (!mesh.isMesh) return;
+      if (this.extra.hedges?.guides.has(mesh)) { drop.push(mesh); return; }
       const geometry = mesh.geometry, flags = geometry.userData ?? {};
       const from = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
       if (flags.uberMerged || flags.decalMerged || flags.glassMerged || flags.uberJoined || !geometry.getAttribute('normal')
@@ -696,6 +702,7 @@ class Park implements ShopifyParkVisual {
     this.turbines();
     this.cloths(banners);
     this.ivy();
+    if (this.extra.hedges) this.hedges(this.extra.hedges);
     if (this.cast(casters)) for (const mesh of whole) mesh.castShadow = false;
     this.hint(sheets);
     for (const node of drop) {
@@ -1012,6 +1019,25 @@ class Park implements ShopifyParkVisual {
     this.motion.cloths.banners = cloths.length - this.motion.cloths.sails;
   }
 
+  private hedges({cards, cores, fields, puffs}: ShopifyHedges): void {
+    this.owned.add(cards); this.owned.add(cores); this.owned.add(puffs);
+    // A shared depth pass prevents back leaves painting over nearer cards.
+    hedgeMaterials(puffs, this.time).forEach((material, order) => {
+      const mesh = new THREE.Mesh(order ? cards : cores, material);
+      mesh.name = material.name;
+      mesh.renderOrder = order;
+      this.root.add(mesh);
+      this.owned.add(material);
+      this.drawn++;
+      if (material.colorWrite) this.triangles += mesh.geometry.index!.count / 3;
+    });
+    this.motion.hedges = fields.length;
+    const leaf = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'shopify-park/hedge-leaf.webp');
+    this.hedgeEffects = new HedgeEffects(fields, leaf);
+    this.root.add(this.hedgeEffects.mesh);
+    this.owned.add(this.hedgeEffects);
+  }
+
   /** The ivy, read from the archive's own file: its leaves cut from its sheet of shapes and fluttering in its wind, and
    * its stems (shopifyParkIvy.ts). Neither casts a shadow (the shadow pass cannot cut a leaf out of its card). */
   private ivy(): void {
@@ -1169,6 +1195,10 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
     // (and the patterns, the ivy and its leaves without theirs)
     bytes(STILLS), bytes(IVY), plain.loadAsync(base + LEAVES).catch(() => null),
   ]);
+  const hedges = await readShopifyHedges(gltf).catch(error => {
+    console.warn('Shopify hedge foliage could not be loaded', error);
+    return null;
+  });
   const stills = stillsFile ? await stillsField(stillsFile).catch(() => null) : null;
   const ivy = ivyFile ? await readShopifyIvy(ivyFile, leaf => surfaceColour(500000 + leaf)).catch(() => null) : null;
   if (leaves) { leaves.colorSpace = THREE.NoColorSpace; leaves.anisotropy = 4; }
@@ -1180,7 +1210,7 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
     concrete: tiling(concrete), noise: tiling(noise), stains: tiling(stains), plywood: tiling(plywood),
     logos: tiling(logos, true), atlas: tiling(atlas ?? new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), true),
     words: wordsSheet(),
-  }, {clouds, land, stills, leaves, ivy});
+  }, {clouds, land, stills, leaves, ivy, hedges});
 }
 
 /** The archive's pattern fields (its VirtualShadows chunk, yx): four planes of bytes, gzipped, made one sheet that

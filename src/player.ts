@@ -22,7 +22,7 @@ import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, walkableRiser } from './footSteps';
-import { legacyGeometryReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -12641,6 +12641,13 @@ export class Player {
         return;
       }
 
+      // stepAir judges contact before updateGrab runs. Count the final tick
+      // of an ordinary release here, just as for a flip caught at touchdown.
+      // Special grabs have their own clock and must complete their rotation.
+      if (!legacyGrabReleaseReplay() && !this.specialGrab && !input.grabHeld && this.grabPhase === 'exit') {
+        this.advanceGrabRelease(dt);
+      }
+
       // GRAB LANDING RULES:
       //  - Circle still held (or the pose still returning — grabRelease is
       //    how long that takes) = bail. Release early enough to be neutral.
@@ -17432,6 +17439,14 @@ export class Player {
     sfx.play('woosh2',.4);
   }
 
+  private advanceGrabRelease(dt: number): void {
+    this.grabT += dt;
+    if (this.grabT + (legacyGrabReleaseReplay() ? 0 : 1e-7) >= TUNING.grabRelease) {
+      this.grabPhase = 'none';
+      this.grabGraceTimer = CONST.grabGrace;
+    }
+  }
+
   private updateGrab(dt: number, input: Input): void {
     this.grabGraceTimer = Math.max(0, this.grabGraceTimer - dt);
     if(!input.grabHeld){this.grabBlockedUntilRelease=false;this.queuedGrab=null;}
@@ -17535,12 +17550,10 @@ export class Player {
         if (this.grabPhase === 'enter' || this.grabPhase === 'held') {
           this.grabPhase = 'exit';
           this.grabT = 0;
+          // The pose starts returning on the first released frame.
+          if (!legacyGrabReleaseReplay()) this.advanceGrabRelease(dt);
         } else if (this.grabPhase === 'exit') {
-          this.grabT += dt;
-          if (this.grabT >= TUNING.grabRelease) {
-            this.grabPhase = 'none';
-            this.grabGraceTimer = CONST.grabGrace;
-          }
+          this.advanceGrabRelease(dt);
         }
         // HANG-TIME SPIN: the stick alone spins you in a vert air — no grab
         // needed. HOLD toward either end of the coping (even the direction you

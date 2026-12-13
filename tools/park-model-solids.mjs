@@ -3,21 +3,25 @@ import {MeshBasicMaterial} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-// The archive omits clipped hedges from its skating proxies. These are
-// opaque blocks with tops and sides, unlike palm fronds and leaf cards.
-// Bake the actual facets once. A missing or late picture at run time must
-// have no effect on a recording.
-export async function parkModelSolids(map) {
+export async function readParkGeometry(map) {
   const assets = new URL('../public/skate/assets/', import.meta.url);
   const file = (await readdir(assets)).find(name => name.startsWith(map + '-') && name.endsWith('.glb'));
-  if (!file) return [];
+  if (!file) return null;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   loader.register(parser => ({
     name: 'geometry-only',
     async loadMaterial(i) { return new MeshBasicMaterial({name: parser.json.materials[i].name}); },
   }));
   const bytes = await readFile(new URL(file, assets));
-  const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+}
+
+// Retain the old guide facets in newly packed parks for geometryPolicy 1
+// recordings. Live play only uses the archive's authored skating proxies.
+export async function parkModelSolids(map) {
+  const model = await readParkGeometry(map);
+  if (!model) return [];
+  const {scene} = model;
   scene.updateMatrixWorld(true);
   const solids = [];
   scene.traverse(mesh => {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {legacyGeometryReplay} from './footMovementPolicy';
+import {solidHedgeReplay} from './footMovementPolicy';
 import type {Level} from './level';
 import {Rail} from './rails';
 import {boardNormalSamplers} from './meshContactNormal';
@@ -342,9 +342,8 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     if (!owner.moving) for (const path of paths) generated.add(path);
     ownTransition(mesh, lines);
   }
-  // Visual-only props have no authored transition, rail or moving body.
-  // Use the regular floor, wall, camera and ceiling owners for their facets.
-  if (!legacyGeometryReplay()) for (const solid of header.modelSolids ?? []) {
+  // Only recordings made while the hedge guides were solid need their facets.
+  if (solidHedgeReplay()) for (const solid of header.modelSolids ?? []) {
     const geometry = parkColliderGeometry(solid);
     if (!geometry) continue;
     const mesh = parkColliderMesh(geometry, solid.name);

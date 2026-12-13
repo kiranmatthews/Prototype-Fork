@@ -53,6 +53,28 @@ await withSkateRuntime(async ({player:p,level,THREE,step,CONST,TUNING,server})=>
     assert.ok(p.comboLabels.includes(label));assert.equal(p.comboPoints,tricks.deckTrickInfo(kind).points);landings++;
   }
   assert.ok(maxRiderOffset<1.2,`foot solver dragged the rider during a flip: ${maxRiderOffset}`);
+  // A switch 540 released nine 60 Hz ticks before contact, inclusive of
+  // the landing step. The 150 ms release is complete exactly at touchdown.
+  const {setGeometryReplayPolicy} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+  function grabLanding(ticks, angle = -3 * Math.PI) {
+    place();
+    p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.pos.y=3;p.prevPos.copy(p.pos);
+    p.vVel=0;p.grabPhase='held';p.grabSpinAngle=angle;
+    const before=p.stance;
+    for(let i=1;i<ticks;i++)step(makeInput());
+    p.pos.y=.02;p.prevPos.copy(p.pos);p.vVel=-1;p.grabSpinAngle=angle;
+    step(makeInput({grabHeld:ticks===0}));
+    return before;
+  }
+  assert.equal(TUNING.grabRelease,.15);
+  assert.equal(grabLanding(9),-p.stance,'a completed 540 lands switch');
+  assert.ok(p.grounded&&!p.isBailing&&p.comboLabels.some(t=>t.includes('540')));
+  grabLanding(8); assert.ok(p.isBailing,'unfinished grab still bails');
+  grabLanding(0); assert.ok(p.isBailing,'holding through contact still bails');
+  grabLanding(9,Math.PI/2); assert.ok(p.isBailing,'release cannot save a sideways landing');
+  setGeometryReplayPolicy(1);
+  grabLanding(9); assert.ok(p.isBailing,'older takes keep their touchdown timing');
+  setGeometryReplayPolicy(2);
   // A catch finishing on the touchdown tick scores once; an actually
   // unfinished ordinary flip gets the shared sketchy touchdown and loses its points.
   place();p.pos.y=.02;p.prevPos.copy(p.pos);p.state='air';p.grounded=false;p.airFromSkate=true;p.airGrav='board';p.vVel=-1;

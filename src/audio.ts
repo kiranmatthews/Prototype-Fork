@@ -48,6 +48,7 @@ export const FILES: Record<string, string> = {
   moaSquawk: 'moa-caw.wav', // CC0 crow recording fitted to the original two mouth beats
   moaPeck: 'moa-caw-peck.wav',
   enemyDown: 'unsure.wav',
+  hedgeRustle: '../skate/assets/hedge-SWLp1Qh9.m4a',
   rooftopRain: 'weather/rooftop-rain.wav',
   rooftopThunder: 'weather/rooftop-thunder.wav',
   carlisleWater: 'carlisle/harbour-water.wav',
@@ -101,7 +102,7 @@ export function boardTake(kind: keyof typeof BOARD_TAKES): string {
 
 // Long environment beds are requested by their owning scenery, rather than
 // adding several megabytes to every level's initial sound bank.
-const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'carlisleWater', 'carlisleWind','bridgeStepLeft','bridgeStepRight','bridgeLand']);
+const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'hedgeRustle', 'carlisleWater', 'carlisleWind','bridgeStepLeft','bridgeStepRight','bridgeLand']);
 
 interface LoopChannel {
   src: AudioBufferSourceNode;
