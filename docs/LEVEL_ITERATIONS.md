@@ -17670,3 +17670,11 @@ Playable in Chromium at MAX/native about 20 minutes after the request. Rope nets
 Replayed all 14,525 input frames with extra reserve lives to get past Game Over. All 29 contacts, positions, velocities and clip choices matched the original simulation. The regular and held bounces still rose 5.63 m and 11.13 m. Trampoline, Carlisle launch, camera rig, pit replay, build and release-size checks passed.
 
 Compared a regular bounce and both held bounces at 1280 × 720 and 60 fps in Chromium. The view previously froze for nine, eight and eight frames at those contacts. It now moves every frame. The largest single-frame jump of the head on screen during the three impacts fell from 40 pixels to under three. Neither run logged a browser error.
+
+## 2026-12-13 — Pulling up over diagonal ledges
+
+Playable in Chromium at MAX/native about 13 minutes after the request. A straight press toward a diagonal lip can now start a climb when the camera gives it equal weight along and into the ledge. Sideways movement still shimmies. On a sloping edge each glove holds its own height, the rider lifts the uphill foot clear and the feet settle on the measured landing. Holding forward takes that momentum into the first stride. Releasing finishes standing.
+
+A spin on the lip can still break crates and trigger the climb. The old rings and spinning silhouette stay hidden even if the attack lasts past touchdown. Older recordings keep their original traversal rules.
+
+Tested the same 145 sloping catches on Shopify Beach before and after the change. All 63 successful climbs still landed, and another 35 landed, including the plaza pool and five side-ramp catches. The other 47 stayed blocked, including the fenced bowl and railway. Reviewed the pool climb in Chromium with no console errors. Added regression checks for the actual pool rim, both diagonal directions, hand contact, low ceilings, late spins and replay compatibility.
