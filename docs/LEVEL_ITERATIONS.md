@@ -17656,3 +17656,9 @@ Shared trick checks cover that boundary, one tick late, held grabs and crosswise
 Playable in Chromium at MAX/native about 14 minutes after the request. At 2:49 in the 07-51-18 Shopify Beach run, the stationary rider tapped X for seven ticks. On the second tick the charge alone used to bring out the board. The shared controller now keeps foot grip and downhill slip active during the charge. A sustained directional push still mounts, and the separate walk-up to the coping at 2:38 is unchanged.
 
 The original recording matched all 10,509 simulation frames. With only `boardRulesPolicy` advanced to 2, the first difference was frame 10,172. The rider jumped, landed and climbed out on foot. A 45° ramp test covers the tap, a short directional press, a long neutral hold, a committed push and playback across rule versions. The board spin test now releases the stick during its setup ollie so an older take reaches the test upright.
+
+## 2026-12-13 — Board placement and hand contact on ledge climbs
+
+Playable in Chromium at MAX/native about 29 minutes after the request. On low clambers and high catches, the board swings out beside the knee and clears the lip along its length. The rider braces one palm on top and hooks the other hand around the deck edge. The fingers release before the board rolls back underfoot. The bracing elbow keeps its rotation through the reach in switch.
+
+All 43 movement checks and 11 animation cases passed. The animation checks sample the skinned gloves and forearms on and between simulation frames. The largest measured gap at the grip during the carry was about 3 mm. Reviewed both moves in the browser through the landing and ride away.
