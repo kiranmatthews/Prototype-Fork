@@ -30480,7 +30480,12 @@ export class Player {
     const [ropeGripRight, ropeGripLeft] = this.ropeBody.grip;
     if (this.gloveLeft) setCartoonGlovePose(this.gloveLeft, ropeGripLeft > 0 ? blendCartoonGlovePose(glovePose, ROPE_GLOVE_POSE, ropeGripLeft) : glovePose);
     if (this.gloveRight) setCartoonGlovePose(this.gloveRight, ropeGripRight > 0 ? blendCartoonGlovePose(glovePose, ROPE_GLOVE_POSE, ropeGripRight) : glovePose);
-    if (this.boardLedge && this.gloveLeft && this.gloveRight) {
+    if ((this.paddleboarding || this.carryingPaddleboard) && this.gloveLeft && this.gloveRight) {
+      const press = this.paddle.openPalm * (1 - this.paddle.carry);
+      setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, press));
+      const grip = Math.max(this.paddle.openPalm, this.paddle.railReach);
+      setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, grip));
+    } else if (this.boardLedge && this.gloveLeft && this.gloveRight) {
       const b = this.boardLedge, S = THREE.MathUtils.smoothstep;
       const over = (b.kind === 'clamber' ? BOARD_CLAMBER_MOMENTS : BOARD_LEDGE_GRAB_MOMENTS).over * b.seconds;
       // Spread the bracing hand. Hook the edge during a high catch, then

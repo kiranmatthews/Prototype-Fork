@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 const fixture = park => ({ id: 'swim-controls', name: 'Swim controls', data: {
@@ -15,10 +17,41 @@ const fixture = park => ({ id: 'swim-controls', name: 'Swim controls', data: {
     { t: 'gate', p: [65, -8, 65] },
   ],
 } });
+const bytes=await readFile(new URL('../public/characters/three-finger-hand/three-finger-hand.glb',import.meta.url));
+const hand=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+
 await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   const { SWIMMING, stepSwimVelocity, legacySwimmingReplay, legacyPaddleboardReplay, originalPaddleboardReplay, deepWaterPhysics } = await server.ssrLoadModule('/src/swimming.ts');
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
   const { paddleSpring } = await server.ssrLoadModule('/src/paddleboardMotion.ts');
+  const { evaluateSkateboardHalfWidth, evaluateSkateboardSurfaceHeight } = await server.ssrLoadModule('/src/skateboard/model.ts');
+  const { createRiggedCartoonHandPairFromScene, attachAndSyncRiggedCartoonHandPair } =
+    await server.ssrLoadModule('/src/character/riggedCartoonHand.ts');
+  // A grip socket can be on target with the palm completely through the deck.
+  // Check the skinned surface against both faces of the curved plywood.
+  function checkHands(p) {
+    p.group.updateMatrixWorld(true);
+    const {settings:s,gripTop}=p.boardG.userData,scale=s.overallScale;
+    const inv=p.boardG.matrixWorld.clone().invert(),v=new THREE.Vector3();
+    for(const side of ['left','right']){
+      let above=false,below=false,clearance=Infinity;
+      for(const mesh of p.riggedCartoonHands[side].meshes){
+        const toDeck=inv.clone().multiply(mesh.matrixWorld);
+        for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+          const {x,y,z}=mesh.getVertexPosition(i,v).applyMatrix4(toDeck);
+          const u=2*z/(scale*(s.deckNoseLength+s.deckTailLength));
+          if(Math.abs(u)>1 || Math.abs(x)>scale*evaluateSkateboardHalfWidth(s,u))continue;
+          const top=gripTop+scale*evaluateSkateboardSurfaceHeight(s,x/scale,z/scale);
+          const bottom=top-scale*s.deckThickness;
+          clearance=Math.min(clearance,Math.max(y-top,bottom-y));
+          above ||= y>=top; below ||= y<=bottom;
+        }
+      }
+      assert.ok(clearance>=0,`${side} glove entered the deck at carry ${p.paddle.carry}`);
+      if(side==='right' && p.paddle.carry===1)
+        assert.ok(above && below && clearance<.015,'fingers and thumb lost the rail');
+    }
+  }
   const expected = paddleSpring(-.2,-3,-.17,.3,11.5,.34);
   for (const hz of [30,60,120]) {
     let f = {position:-.2, velocity:-3};
@@ -181,6 +214,9 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       drop(0,1,true);
       tick(forwardKick,60);checkKick(forwardKick);tick({jumpReleased:true});
       assert.ok(p.paddleboarding && !p.charging,'kicking with X held through entry armed a jump');
+      p.riggedCartoonHands=createRiggedCartoonHandPairFromScene(hand.scene);
+      attachAndSyncRiggedCartoonHandPair(p.riggedCartoonHands,p.gloveLeft,p.gloveRight);
+      p.riggedCartoonHandState='ready';
       tick({moveX:1,moveAnalog:true},90);
       tick({moveX:1,jumpPressed:true,jumpHeld:true},18);
       assert.ok(p.pos.y<-.21,'two-hand push failed to submerge the deck');
@@ -190,12 +226,11 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       assert.ok(p.walkVelocity.x>5.8,'water jump lost lateral paddle momentum');
       let carried=0;
       for(let i=0;i<120&&!p.swimming;i++){
+        checkHands(p);
         tick();
         assert.ok(p.boardG.visible,'deck flashed off during the water jump');
         if(p.carryingPaddleboard && p.paddle.carry===1){
           carried++;
-          const grip=p.boardG.worldToLocal(p.gloveRight.gripSocket.getWorldPosition(wrist));
-          assert.ok(grip.distanceTo(new THREE.Vector3(.14,p.boardG.userData.gripTop-.045,.14))<.03,'hand lost the rail');
           const boardHeight=p.boardG.getWorldPosition(wrist).y;
           for(const ankle of [p.ankleL,p.ankleR])
             assert.ok(boardHeight-ankle.getWorldPosition(wrist).y>.3,'deck drifted under the feet');
@@ -204,6 +239,7 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       assert.ok(carried>12 && p.paddleboarding && p.boardG.visible,'jump lost the board on splashdown');
       let dip=0,rebound=-1;
       for(let i=0;i<45;i++){
+        if(p.paddle.carry>0)checkHands(p);
         tick();dip=Math.min(dip,p.pos.y);
         if(i>12)rebound=Math.max(rebound,p.pos.y);
       }
@@ -217,7 +253,8 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       tick({jumpPressed:true,jumpHeld:true},3);tick({jumpReleased:true});
       assert.equal(p.lastJumpType,'Water Jump');assert.ok(!p.airFromSkate && !p.freeSkate);
       enterMounted();
-      tick({jumpPressed:true,jumpHeld:true},5);tick({jumpReleased:true});tick({},14);
+      tick({jumpPressed:true,jumpHeld:true},park?5:1);tick({jumpReleased:true});
+      for(let i=0;i<14;i++){checkHands(p);tick();}
       assert.ok(p.carryingPaddleboard);
       for(let i=0;i<100&&!p.paddleboarding;i++)tick();
       assert.ok(p.paddleboarding);

@@ -17632,3 +17632,9 @@ The wake follows each downstroke. Dismounts now blend from the last kick or arm 
 Playable in Chromium at MAX/native about seven minutes after the request. Holding X through a standing, walking or running mount now folds the skater into the board crouch over the last 0.2 seconds of the step-on. A slow start keeps the charge through acceleration. Losing speed later can still prompt a push. Releasing X fires the existing charged ollie.
 
 The mount checks cover continuous holds, cancellation and release. The recovery check starts X before a direction at a higher cruise speed. Five input traces matched the prior movement and charge frame for frame. The crouch checks passed at 30, 60 and 120 fps. The separate hump check in test-skate-life measured the same 0.562 m head step on the previous and updated builds.
+
+## 2026-12-13 — Wrap the hand around the board during water jumps
+
+Playable in Chromium at MAX/native about 15 minutes after the request. The wrist follows the upper edge as the deck rolls into the rider’s arm. The thumb rests on the grip side and the fingers wrap down the underside. A quick tap lifts the hand clear of the edge before it turns.
+
+The regression check now measures both fitted gloves against the curved plywood throughout the jump and splashdown. A separate sweep of 32 jumps covered taps during different paddle strokes, charged and stationary jumps, immediate re-jumps and the running step-on at the beach. No sampled glove vertices entered the deck.

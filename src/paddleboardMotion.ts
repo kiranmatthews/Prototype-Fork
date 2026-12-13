@@ -2,13 +2,17 @@ import * as THREE from 'three';
 import type { PlayerAnimationRig } from './animation/bridge';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 import { solveTwoBoneIk } from './animation/ik';
-import { SKATEBOARD_GRIP_TOP } from './skateboard/model';
+import { evaluateSkateboardSurfaceHeight, SKATEBOARD_GRIP_TOP } from './skateboard/model';
 import { deepWaterPhysics, SWIMMING } from './swimming';
 
 const { smoothstep, lerp } = THREE.MathUtils;
 const TAU = 2 * Math.PI;
 const X = new THREE.Vector3(1, 0, 0);
 const Z = new THREE.Vector3(0, 0, 1);
+const FINGERS_DOWN = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -Math.PI / 2);
+const FINGERS_FORWARD = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2);
+const RIGHT_PALM = new THREE.Quaternion().setFromAxisAngle(Z, .29).multiply(FINGERS_FORWARD);
+const LEFT_PALM = new THREE.Quaternion().setFromAxisAngle(Z, -.29).multiply(FINGERS_FORWARD);
 // Old replays changed state when the wheels got wet.
 export const LEGACY_PADDLEBOARD = { enterDepth: .28, exitDepth: .105, immersion: .085 } as const;
 const exitSeconds = { shore: .44, jump: .18, land: .18, mount: .16, discard: .36 };
@@ -145,6 +149,8 @@ export class PaddleboardMotion {
   }
   // Keep the hand support independent of the load on the buoyancy spring.
   get handBrace(): number { return Math.max(this.brace, this.kick); }
+  get openPalm(): number { return this.landing ? 0 : smoothstep(this.handBrace, 0, .32); }
+  get railReach(): number { return smoothstep(this.carry, 0, .24); }
   get armStroke(): number { return smoothstep(this.pace, .03, .58) * (1 - this.handBrace); }
   get weight(): number {
     if (this.jumping) return 1;
@@ -347,16 +353,17 @@ export class PaddleboardPose {
       const x = lerp(.37 + .035 * breath, .43 + .24 * recover, stroke);
       const y = lerp(-.01 + .035 * Math.sin(a), .025 - .23 * pull + .13 * recover, stroke);
       const z = lerp(.29 + .1 * Math.cos(a), .35 + .39 * Math.cos(a), stroke);
-      this.target.set(sign * lerp(x, .145, brace), top + lerp(y, .095, brace), lerp(z, .26, brace)).applyMatrix4(deck.matrixWorld);
+      // Open before crossing the edge, then settle the palm on the grip.
+      const over = 4 * brace * (1 - brace);
+      this.target.set(sign * (lerp(x, .145, smoothstep(brace, .24, 1)) + .16 * over),
+        top + lerp(y, .102, brace) + .15 * over, lerp(z, .26, brace)).applyMatrix4(deck.matrixWorld);
       this.pole.set(sign * .95, top + .36 + .5 * recover * stroke, -.14).applyMatrix4(deck.matrixWorld);
       solveTwoBoneIk({ root, mid, end, target: this.target, pole: this.pole, solveSpace: body, tolerance: .002 });
       if (brace > .001) {
         // The hand socket's +Z is the back of the glove and -Y points
         // down the fingers. Lay the palms flat with fingers down the nose.
-        end.getWorldQuaternion(this.turn).invert().multiply(grip.getWorldQuaternion(this.frame)).invert();
-        deck.getWorldQuaternion(this.frame).multiply(this.rotation.setFromAxisAngle(X, -Math.PI / 2)).multiply(this.turn);
-        this.frame.premultiply(mid.getWorldQuaternion(this.turn).invert());
-        end.quaternion.slerp(this.frame.normalize(), brace);
+        this.frame.copy(sign > 0 ? LEFT_PALM : RIGHT_PALM);
+        this.orientGlove(end, grip, m.openPalm);
       }
     }
     for (const joint of this.joints) {
@@ -385,6 +392,17 @@ export class PaddleboardPose {
     }
     if (m.carry > 0) this.applyCarry(m, body);
     else rider.updateWorldMatrix(true, true);
+  }
+
+  /** Match the glove to a deck-local frame after the elbow solve. Strip
+   * the wrist's rest mount and the common non-uniform body scale first. */
+  private orientGlove(end: THREE.Object3D, grip: THREE.Object3D, weight: number): void {
+    this.parentFromDeck.copy(end.matrixWorld).invert().multiply(grip.matrixWorld);
+    this.parentFromDeck.decompose(this.offset, this.turn, this.target);
+    this.parentFromDeck.copy(end.parent!.matrixWorld).invert().multiply(this.deck.matrixWorld);
+    this.parentFromDeck.decompose(this.offset, this.rotation, this.target);
+    this.rotation.multiply(this.frame).multiply(this.turn.invert());
+    end.quaternion.slerp(this.rotation.normalize(), weight);
   }
 
   /** Sweep the rail out past the right knee before lifting it to the ribs.
@@ -435,10 +453,29 @@ export class PaddleboardPose {
       .multiply(this.turn.setFromAxisAngle(Z, -1.45 * w));
     deck.updateWorldMatrix(true, false);
     const { root, mid, end, grip } = this.limbs[1];
-    this.target.set(.14, Number(deck.userData.gripTop) - .045, .14).applyMatrix4(deck.matrixWorld);
-    this.pole.set(-.02, -.40, -.30).applyMatrix4(deck.matrixWorld);
-    solveTwoBoneIk({ root, mid, end, effector: grip, target: this.target, pole: this.pole,
-      solveSpace: body, weight: smoothstep(w, .05, .66), tolerance: .002 });
+    // Catch the upper rail between the thumb and fingers. The grip socket
+    // is on the back of the glove, so solving it to the wood buries the palm.
+    const { settings, gripTop } = deck.userData;
+    const rail = settings.deckHalfWidth * settings.overallScale;
+    const rim = gripTop + settings.overallScale * evaluateSkateboardSurfaceHeight(settings, settings.deckHalfWidth, 0);
+    // The thumb web is .133 along the glove and .019 into the palm.
+    const span = end.scale.y / deck.scale.x;
+    const depth = end.scale.z / deck.scale.y;
+    const seat = rim - .5 * settings.deckThickness * settings.overallScale - .019 * depth;
+    const reach = m.railReach;
+    const liftHand = 1 - smoothstep(w, .14, .47);
+    this.target.set(-rail - .133 * span - .105 * Math.sin(Math.PI * w), seat + .36 * liftHand, .12 + .18 * (1 - w))
+      .applyMatrix4(deck.matrixWorld);
+    this.pole.set(-rail - .34, -.24, -.46).applyMatrix4(deck.matrixWorld);
+    solveTwoBoneIk({ root, mid, end, target: this.target, pole: this.pole,
+      solveSpace: body, weight: reach, tolerance: .002 });
+    // Aim along the exposed edge as it comes up to meet the hand. The
+    // actual reach varies over the jump and reverses on the way back down.
+    deck.worldToLocal(end.getWorldPosition(this.target));
+    const angle = Math.atan2(Math.max(0, -rail - this.target.x) / span, Math.max(0, this.target.y - seat) / depth);
+    const roll = smoothstep(w, .17, .47);
+    this.frame.copy(RIGHT_PALM).slerp(this.turn.setFromAxisAngle(Z, angle - .05).multiply(FINGERS_DOWN), roll);
+    this.orientGlove(end, grip, m.landing ? roll : Math.max(m.openPalm, reach));
     rider.updateWorldMatrix(true, true);
   }
 }
