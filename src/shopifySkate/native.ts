@@ -662,7 +662,7 @@ export class BoneManRuntime {
       const switchStance=p.boardRolling && p.stance!==DEFAULT_SKATE_STANCE;
       this.clothWind=THREE.MathUtils.damp(this.clothWind,(switchStance?-1:1)*speed/16,4,CONST.fixedStep);
       this.captureHeading();
-      this.takes.after(this.player.pos);
+      this.takes.after(this.player.pos, this.player.bailFeedback);
       input.consumeEdges();
       this.nativeTicks++;
       this.steps++;

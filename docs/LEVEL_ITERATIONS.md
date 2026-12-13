@@ -17570,3 +17570,11 @@ Playable in the full game at native resolution about ten minutes after the reque
 The net and rider compress together. A curved release carries his feet or wheels into the rising arc. His legs exchange the lead once and carry the same pedal phase into a 1.8 s float loop. He starts reaching for the ground based on estimated time to contact. Catalog revision 47 updates unedited stock poses.
 
 At 60 Hz the Side Platform Lab test rose 6.51 m in a flight lasting 85 frames, previously 59. Holding Jump gave 10.22 m in 106 frames, previously 73. Verified both Side Pipe landings and the 5 m shelf, the moving springboard, Carlisle Harbour, Tribal Run and Crystal Trial 16. Compared all 12 converted settings on foot and on the board. The trampoline, launch, animation suite, build and release size checks passed. Chromium covered foot and board landings at MAX/native with no console errors.
+
+## 2026-12-13 — Keep new replays on course after a fall
+
+Playable in Chromium at MAX/native about 17 minutes after the request. The Shopify Beach input stream first drifted during a wipeout at 2:28. A small change in the pose at impact changed the ragdoll's slide and the timing of the next jump.
+
+The main game and Shopify Skate now record the solver readings used for movement and getting up. A rail fall also records the body's position and vertical travel while the solver controls them. Ordinary movement still replays from controls and camera heading. Older files load with live fall physics. The current movement scheme keeps its ledge release and slam timing when a headless replay lacks the animation clips.
+
+Recorded all 14,940 supplied input frames with F8 and dropped the new file back into the game. Directions, buttons and camera headings matched the input stream. All 14,940 steps matched the new run through the fall, the ledge and the swim at a different rendering cadence. The fall added 57 samples, about 3.7 KB. Playback ended at a fresh spawn with no browser errors. Ground and rail regression tests change the tumble's initial spin and check every step through the return to play.

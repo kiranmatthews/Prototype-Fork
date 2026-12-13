@@ -1,4 +1,5 @@
-import {CAM_YAW_Q, Recorder, Replayer, isReplayFile, type ReplayFile} from '../replay';
+import {camYawOf, Recorder, Replayer, isReplayFile, type ReplayFile} from '../replay';
+import type {BailFeedback} from '../character/bailFeedback';
 import type {Input} from '../input';
 
 type Point = [number, number, number];
@@ -49,11 +50,6 @@ export interface ParkReplayFile extends ReplayFile {
 
 export const TRAIL_EVERY = 30;
 const MAX_LIST = 60 * 60 * 20;
-/** The yaw grid's last step inside ±π. Its end points, ±3.1416, lie just
- * past ±π: an aim drawn at one reads back as the other, so a camera facing
- * straight down -Z was recorded 1.5e-5 rad from the aim the run used. The
- * take keeps to the steps inside, each of which reads back as itself. */
-const YAW_END = Math.floor(Math.PI * CAM_YAW_Q);
 const round = (value: number, places: number) => Math.round(value * places) / places;
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, any> =>
@@ -148,8 +144,7 @@ export class ParkTakes {
   record(input: Input, aim: Aim, seen = true): void {
     this.recorded = false;
     if (!this.take) return;
-    const step = Math.round(Math.atan2(aim.x, aim.z) * CAM_YAW_Q);
-    const yaw = Math.max(-YAW_END, Math.min(YAW_END, step)) / CAM_YAW_Q;
+    const yaw = camYawOf(aim);
     aim.set(Math.sin(yaw), 0, Math.cos(yaw));
     input.moveX = round(input.moveX, 100);
     input.moveY = round(input.moveY, 100);
@@ -197,7 +192,7 @@ export class ParkTakes {
   }
 
   /** After a tick: extend the trail, or measure playback against it. */
-  after(position: {x: number; y: number; z: number}): void {
+  after(position: {x: number; y: number; z: number}, bail?: BailFeedback): void {
     if (this.replaying) {
       const frame = this.replayer.frame - 1, point = this.playing?.trail[this.nextTrail];
       if (!point || point[0] !== frame) return;
@@ -208,6 +203,7 @@ export class ParkTakes {
       return;
     }
     if (!this.recorded || !this.take) return;
+    if (bail) this.recorder.recordBail(bail);
     const frame = this.recorder.frames - 1;
     if ((frame + 1) % TRAIL_EVERY === 0)
       this.take.trail.push([frame, round(position.x, 1e4), round(position.y, 1e4), round(position.z, 1e4)]);

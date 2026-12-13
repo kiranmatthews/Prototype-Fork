@@ -28,6 +28,10 @@
 // camDir to that same 1e-4 rad grid before the sim ever sees it: recorded and
 // consumed are then the same value by construction. Files without `cy` are
 // older takes and simply keep using the live camera.
+//
+// The articulated ragdoll starts from the visible pose. Record its sparse
+// movement and recovery readings (`bails`) so differences in that pose can't
+// steer playback. Older takes continue to read the live solver.
 
 import { LEGACY_DRIVE_DEFAULTS, migrateParkDrive, sharedDriveKey } from './legacyParkTuning';
 import { TUNING, PARK_CAMERA_DEFAULTS } from './tuning';
@@ -45,6 +49,7 @@ import { setLegacyBoardRulesReplay, setLegacyParkStartReplay, setLegacySideSpinR
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
 import { setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
+import { packBail, unpackBail, validBailFrames, type BailFeedback, type BailFrame } from './character/bailFeedback';
 
 const retiredTuner = (key:string):boolean =>
   (key.startsWith('park') || key === 'underRailCooldown') && !Object.prototype.hasOwnProperty.call(TUNING,key);
@@ -74,6 +79,7 @@ const CHANNELS = [
 ] as const;
 
 type InputLike = { moveAnalog?: boolean; moveX: number; moveY: number; jumpCancelled?: boolean;
+  replayBail?: BailFeedback;
   warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean;
   spinDirection?: { x: number; y: number }; grabDirection?: { x: number; y: number } } &
   Record<Exclude<(typeof CHANNELS)[number], null | 'jumpCancelled' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
@@ -83,8 +89,13 @@ type AimLike = { x: number; z: number; set(x: number, y: number, z: number): unk
 // the yaw grid camDir is snapped to, shared by the recorder and main.ts so
 // that the value written to the file is bit-identical to the one the sim ran on
 export const CAM_YAW_Q = 1e4;
-export const camYawOf = (aim: { x: number; z: number }): number =>
-  Math.round(Math.atan2(aim.x, aim.z) * CAM_YAW_Q) / CAM_YAW_Q;
+// ±3.1416 lies outside atan2's range. Snapping that aim again when recording
+// would flip the sign, so stay on the last grid point inside each endpoint.
+const YAW_END = Math.floor(Math.PI * CAM_YAW_Q);
+export const camYawOf = (aim: { x: number; z: number }): number => {
+  const step = Math.round(Math.atan2(aim.x, aim.z) * CAM_YAW_Q);
+  return Math.max(-YAW_END, Math.min(YAW_END, step)) / CAM_YAW_Q;
+};
 
 export interface ReplayFile {
   v: 2;
@@ -96,6 +107,7 @@ export interface ReplayFile {
   my: number[];
   b: number[]; // button bitmask per frame
   cy?: number[]; // camera yaw per frame — absent in takes recorded before it
+  bails?: BailFrame[]; // sparse ragdoll readings on the frames that consumed them
   frames: number;
   truncated: boolean;
   endlessDeaths?: boolean; // absent legacy takes use classic lives
@@ -200,6 +212,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   )
     return false;
 
+  if (value.bails !== undefined && !validBailFrames(value.bails, frames)) return false;
   if (value.dirs !== undefined) {
     if (!Array.isArray(value.dirs) || value.dirs.length > frames * 2) return false;
     let last = -1;
@@ -242,6 +255,7 @@ export class Recorder {
   private my: number[] = [];
   private b: number[] = [];
   private cy: number[] = [];
+  private bails: BailFrame[] = [];
   private level = '';
   private tuning0: Record<string, number> = {};
   private tuningPrev: Record<string, number> = {};
@@ -257,6 +271,7 @@ export class Recorder {
     this.my = [];
     this.b = [];
     this.cy = [];
+    this.bails = [];
     this.tuningChanges = [];
     this.dirs = [];
     this.truncated = false;
@@ -302,6 +317,12 @@ export class Recorder {
     return this.b.length;
   }
 
+  /** Finish the most recently recorded input with the readings used in its step. */
+  recordBail(feedback: BailFeedback): void {
+    if (this.truncated || !this.frames) return;
+    this.bails.push(packBail(this.frames - 1, feedback));
+  }
+
   export(): ReplayFile {
     return {
       v: 2,
@@ -313,6 +334,7 @@ export class Recorder {
       my: this.my.slice(),
       b: this.b.slice(),
       cy: this.cy.slice(),
+      ...(this.bails.length ? { bails: this.bails.map((row): BailFrame => [...row]) } : {}),
       frames: this.b.length,
       truncated: this.truncated,
       endlessDeaths: this.endlessDeaths,
@@ -342,6 +364,7 @@ export class Replayer {
   frame = 0;
   private nextChange = 0;
   private nextDir = 0;
+  private nextBail = 0;
   private savedTuning: Record<string, number> | null = null;
   private legacyCarveGripValues: Record<string, number> | null = null;
   private legacyCameraValues: Record<string, number> | null = null;
@@ -361,6 +384,7 @@ export class Replayer {
     this.frame = 0;
     this.nextChange = 0;
     this.nextDir = 0;
+    this.nextBail = 0;
     this.savedTuning = { ...(TUNING as unknown as Record<string, number>) };
     const replayTuning = { ...data.tuning };
     Object.assign(replayTuning, migrateParkDrive(data.tuning, LEGACY_DRIVE_DEFAULTS));
@@ -409,6 +433,7 @@ export class Replayer {
   // Overwrite the live Input with the recorded frame. false = take is over
   // (tuning already restored) — the caller should reset to a clean level.
   feed(input: InputLike, aim?: AimLike): boolean {
+    input.replayBail = undefined;
     const d = this.data;
     if (!d) return false;
     if (this.frame >= d.frames) {
@@ -443,6 +468,11 @@ export class Replayer {
     if (this.nextChange !== changeBefore) this.onTuningApplied();
     input.moveX = d.mx[this.frame];
     input.moveY = d.my[this.frame];
+    const bail = d.bails?.[this.nextBail];
+    if (bail && bail[0] === this.frame) {
+      input.replayBail = unpackBail(bail);
+      this.nextBail++;
+    }
     const mask = d.b[this.frame];
     for (let i = 0; i < CHANNELS.length; i++) {
       const channel = CHANNELS[i];

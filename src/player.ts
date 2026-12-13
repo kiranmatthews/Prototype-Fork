@@ -3,6 +3,7 @@ import {COLOURED_GEMS} from './colouredGems';
 import type { AnimationClip } from './animation/types';
 import { jakFootThrust, studyJumpVelocity, type OnFootJumpStudy } from './onFootJumpStudy';
 import { LedgeHandMotion } from './animation/ledgeHands';
+import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
@@ -205,9 +206,10 @@ import { BailPoseCarry, BAIL_POSE_CARRY_SECONDS } from './character/bailPoseCarr
 import { BailGetUpPose, recoveryStrideMagnitude } from './character/bailGetUpPose';
 import { SkaterRagdollRig } from './character/skaterRagdollRig';
 import { BailSurfaceFootprint } from './character/bailSurface';
-import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection } from './character/skaterRagdoll';
+import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection, type SkaterRagdoll } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
 import { BailObstruction } from './character/bailObstruction';
+import { readBailFeedback, type BailFeedback } from './character/bailFeedback';
 import { BailKnockdown } from './character/bailKnockdown';
 import { BailContactPatch } from './character/bailContactPatch';
 import { BailResponse } from './character/bailResponse';
@@ -1820,6 +1822,8 @@ export class Player {
   // roll-up whose latter half accepts movement intent. Non-lethal by itself.
   bailPhysics: BailPhysics = 'active';
   private articulated: SkaterRagdollRig | null = null;
+  /** The solver input consumed by this fixed step, for the replay recorder. */
+  bailFeedback?: BailFeedback;
   private readonly bailPivotHomeMap = new Map<THREE.Object3D, THREE.Vector3>();
   private readonly stepOffFacing = new THREE.Quaternion(); // how he stood on the deck, in the world
   private readonly stepOffHips = new THREE.Vector3(); // ...and where his hips were, from the root
@@ -6279,6 +6283,7 @@ export class Player {
   }
 
   step(dt: number, input: Input, level: Level): void {
+    this.bailFeedback = input.replayBail;
     // Keep the take-off controls through a jump across a camera boundary. Sample
     // before a side lane removes depth input and before the assisted air turn.
     if (this.grounded || this.state !== 'air') {
@@ -7242,19 +7247,24 @@ export class Player {
       const footing = this.grounded && this.state === 'ride' && this.groundHit !== null &&
         !this.slipping &&
         this.rideNormal.y >= TUNING.footGrip - .03;
-      const pinned = !!articulated && this.ragActive && this.bailRecoverT < 0 &&
-        this.bailObstruction.stalled(dt, this.pos, articulated.center, articulated.sense.upright,
-          this.groundHit?.mesh,
-          footing && !this.groundHit?.lethal && !this.groundHit?.outOfBounds && articulated.age > .32 &&
-          (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12),
-          this.hitboxHalf.y / CONST.playerHalf.y, askingToRise);
+      if (articulated && this.bailRecoverT < 0 && !this.bailFeedback) {
+        const pinned = this.ragActive &&
+          this.bailObstruction.stalled(dt, this.pos, articulated.center, articulated.sense.upright,
+            this.groundHit?.mesh,
+            footing && !this.groundHit?.lethal && !this.groundHit?.outOfBounds && articulated.age > .32 &&
+            (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12),
+            this.hitboxHalf.y / CONST.playerHalf.y, askingToRise);
+        this.bailFeedback = readBailFeedback(articulated, pinned);
+      }
+      const feedback = articulated && this.bailFeedback;
+      const pinned = feedback?.pinned ?? false;
       // Sliding down a bank still needs to settle. A rider whose gameplay hull
       // and torso are pinned to the same place has already stopped travelling.
       const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
         !this.onTransition || this.rideNormal.y >= .97 || Math.abs(this.speed) <= 3);
       this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
-      if (articulated && this.bailRecoverT < 0) {
-        const laidOut = 1 - THREE.MathUtils.smoothstep(articulated.sense.upright, .1, .85);
+      if (feedback && this.bailRecoverT < 0) {
+        const laidOut = 1 - THREE.MathUtils.smoothstep(feedback.upright, .1, .85);
         // Off the floor it is hands down, a press, feet in under him, and up: about a second.
         // (A lever from lying to standing fitted in under half of one, and looked it.)
         this.bailRecoverDuration = .55 + .50 * laidOut + .06 * THREE.MathUtils.smoothstep(this.bailSeverity, 12, 38);
@@ -7277,14 +7287,14 @@ export class Player {
       // On a low bar a trailing hand or foot can still touch steel while the
       // torso is already on the floor. Let the supported rider start rising.
       const stillOnRail = railContact && articulated && articulated.age < 1.25 &&
-        (railContact.distXZ < RAIL_BAR.body || (articulated.perchedOnRail && !lowRail));
+        (railContact.distXZ < RAIL_BAR.body || (feedback?.perched && !lowRail));
       const canStartRecovery =
         this.bailRecoverT < 0 &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         !stillOnRail &&
         (articulated
           ? pinned || (this.bailResponse.shock < .72 &&
-            (articulated.behavior.ready || (askingToRise && articulated.behavior.canPush)))
+            (feedback?.ready || (askingToRise && feedback?.canPush)))
           : this.bailFallAge >= this.bailMinimumFallTime &&
         (!this.bailBalanceFall || this.bailHasFallen || this.bailFallAge >= .78) &&
         this.bailKnockdown.ready && this.bailResponse.shock < .66 &&
@@ -10026,10 +10036,10 @@ export class Player {
         // the same event regardless of how fast you were going.
         const falling = this.ragActive && this.articulated?.active ? this.articulated.body : null;
         if (falling && falling.age > 0) {
-          const velocity = falling.velocity;
-          const planar = Math.hypot(velocity.x, velocity.z);
+          const { vx, vz } = this.bailFeedback ??= readBailFeedback(falling, false);
+          const planar = Math.hypot(vx, vz);
           if (planar > .04) {
-            this.axisF.set(velocity.x / planar, 0, velocity.z / planar);
+            this.axisF.set(vx / planar, 0, vz / planar);
             this.axisL.set(this.axisF.z, 0, -this.axisF.x);
           }
           this.speed = planar;
@@ -11564,6 +11574,13 @@ export class Player {
           : flatG;
   }
 
+  // Rail contact can hand control to the solver midway through a step. Read
+  // that first contact immediately, before finishVisualStep advances the body.
+  private railFeedback(body: SkaterRagdoll) {
+    if (!this.bailFeedback?.rail) this.bailFeedback = readBailFeedback(body, false);
+    return this.bailFeedback.rail!;
+  }
+
   private stepAir(
     dt: number,
     input: Input,
@@ -11873,9 +11890,10 @@ export class Player {
       this.debrisSlamToken = {};
       this.vertAir = false; // the slam plummets straight down, no wall glue
       this.vertLatVel = 0;
-      // An authored pancake owns its own hang length, as it does its recovery.
+      // Keep the movement scheme's slam timing even if a headless replay
+      // has no animation document. Explicit clip overrides still win.
       const authoredHang = Number(this.pancakeSlamClip()?.metadata?.pancakeHang);
-      this.slamHangDuration = authoredHang > 0 ? authoredHang : CONST.slamHang;
+      this.slamHangDuration = authoredHang > 0 ? authoredHang : this.directScheme ? PANCAKE_SLAM.hang : CONST.slamHang;
       this.slamHangT = this.slamHangDuration;
       this.slamDropT = 0;
       this.grabPhase = 'none';
@@ -11905,28 +11923,30 @@ export class Player {
     if (railRagdoll) {
       // Cannon-es owns 3D gravity and rail-bar contact while folding/sliding off
       // the bar; sync Player's root and velocity from the solved articulated body.
+      const rail = this.railFeedback(railRagdoll);
+      const { vx, vz, perched } = this.bailFeedback!;
       if (railRagdoll.age > 0) {
-        this.pos.set(railRagdoll.center.x, railRagdoll.boundsMin.y, railRagdoll.center.z);
-        this.vVel = railRagdoll.velocity.y;
-        const planar = Math.hypot(railRagdoll.velocity.x, railRagdoll.velocity.z);
+        this.pos.set(rail.x, rail.low, rail.z);
+        this.vVel = rail.vy;
+        const planar = Math.hypot(vx, vz);
         if (planar > 0.04) {
-          this.axisF.set(railRagdoll.velocity.x / planar, 0, railRagdoll.velocity.z / planar);
+          this.axisF.set(vx / planar, 0, vz / planar);
           this.axisL.set(this.axisF.z, 0, -this.axisF.x);
         }
         this.speed = planar;
-        this.walkVelocity.set(railRagdoll.velocity.x, 0, railRagdoll.velocity.z);
+        this.walkVelocity.set(vx, 0, vz);
       }
       if (this.railBailRef && this.articulated?.rail === this.railBailRef && level.isRopeRail(this.railBailRef)) {
         const rs = this.railBailRef.closestXZ(this.pos);
         const nearRopeTop =
-          railRagdoll.perchedOnRail ||
+          perched ||
           (rs.distXZ < 0.42 &&
-            railRagdoll.boundsMax.y > rs.point.y - 0.08 &&
-            railRagdoll.center.y > rs.point.y - 0.30);
+            rail.high > rs.point.y - 0.08 &&
+            rail.y > rs.point.y - 0.30);
         if (nearRopeTop) {
           level.pressTightropeRope(this.railBailRef, this.pos, 0, this);
         } else if (
-          railRagdoll.center.y < rs.point.y - 0.28 ||
+          rail.y < rs.point.y - 0.28 ||
           (rs.distXZ > 0.52 && railRagdoll.age > 0.14)
         ) {
           // Once BoneMan has slipped below or clear of a flexible rope, let the
@@ -11947,7 +11967,7 @@ export class Player {
         // Authored plummet, gravity doesn't apply. A floaty pancake eases off
         // the hang into the very same peak speed instead of starting at it.
         this.slamDropT += dt;
-        const ramp = Number(this.pancakeSlamClip()?.metadata?.pancakeDropRamp);
+        const ramp = Number(this.pancakeSlamClip()?.metadata?.pancakeDropRamp ?? (this.directScheme ? PANCAKE_SLAM.dropRamp : 0));
         const eased = ramp > 0 ? Math.min(1, this.slamDropT / ramp) : 1;
         this.vVel = -CONST.slamSpeed * eased * eased;
       }
@@ -13053,7 +13073,7 @@ export class Player {
     // Stay down for a beat. An authored pancake owns its own recovery length,
     // so the lock always ends as its roll and spring-up do.
     const authoredRecovery = Number(this.pancakeSlamClip()?.metadata?.pancakeRecovery);
-    this.slamFlatDuration = authoredRecovery > 0 ? authoredRecovery : CONST.slamFlat;
+    this.slamFlatDuration = authoredRecovery > 0 ? authoredRecovery : this.directScheme ? PANCAKE_SLAM.recovery : CONST.slamFlat;
     this.slamFlatT = this.slamFlatDuration;
     this.speed = 0;
     this.score(CONST.ptsSlam, 'Body Slam');
@@ -22981,7 +23001,9 @@ export class Player {
   // it has been let go: a dismount is a drop, not a leap backwards.
   private ledgeHopDown(level: Level): void {
     this.ledgeAwayT = 0;
-    if (!this.directFootStudy || !this.authoredClip('player.hang')?.metadata?.jakLedge) { this.ledgeOffClip = -1; this.releaseLedgeDrop(level); return; }
+    // The wind-up changes the launch tick. Use the same movement rule with
+    // or without the hang clip (e.g. a headless replay of a recorded drop).
+    if (!this.directFootStudy) { this.ledgeOffClip = -1; this.releaseLedgeDrop(level); return; }
     this.ledgePhase = 'off';
     this.ledgeOffT = 0;
     this.ledgeOffClip = 0;
@@ -25557,11 +25579,12 @@ export class Player {
       } else {
         this.articulated.body.applyRailImpact('slip', -0.4, orientedTan, side);
       }
-      this.vVel = Math.min(0, this.articulated.body.velocity.y);
+      const contact = this.railFeedback(this.articulated.body);
+      this.vVel = Math.min(0, contact.vy);
       this.pos.set(
-        this.articulated.body.center.x,
-        Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y),
-        this.articulated.body.center.z,
+        contact.x,
+        Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, contact.low),
+        contact.z,
       );
       this.prevPos.copy(this.pos);
     } else {
@@ -25750,8 +25773,9 @@ export class Player {
       this.articulated.rail = rail;
       const lowRail = !legacyTightropeReplay() && clearance < RAIL_TIGHTROPE.foldClearance;
       this.articulated.body.applyRailImpact(lowRail ? 'lowStraddle' : 'nutshot', entryVy, orientedTan, tipSide);
-      this.vVel = Math.min(0, this.articulated.body.velocity.y);
-      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y);
+      const contact = this.railFeedback(this.articulated.body);
+      this.vVel = Math.min(0, contact.vy);
+      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, contact.low);
     } else {
       // Classic ragdoll fallback: no upward bounce, tip off the bar using real momentum & offset.
       const classicVx = entryVx * 0.75 + perpX * tipSide * (1.1 + Math.min(1.4, fallSpeed * 0.05));
@@ -25857,8 +25881,9 @@ export class Player {
     if (this.articulated?.active) {
       this.articulated.rail = rail;
       this.articulated.body.applyRailImpact('slam', entryVy, tan, sideSign);
-      this.vVel = Math.min(0, this.articulated.body.velocity.y);
-      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, this.articulated.body.boundsMin.y);
+      const contact = this.railFeedback(this.articulated.body);
+      this.vVel = Math.min(0, contact.vy);
+      this.pos.y = Math.max(floorBelow ? floorBelow.y + 0.01 : -Infinity, contact.low);
     } else {
       const classicVx = entryVx * 0.65 + perpX * sideSign * 2.4;
       const classicVz = entryVz * 0.65 + perpZ * sideSign * 2.4;
@@ -29661,7 +29686,7 @@ export class Player {
     } else if (loopYawSnap) {
       this.visualYaw = targetYaw; // (taken on partway up a side loop's quarter: see loopYawSnap)
     } else if (this.state === 'hang') {
-      this.visualYaw = this.ledgeSourceSeconds>LEDGE_EASE && this.authoredClip('player.hang')?.metadata?.jakLedge
+      this.visualYaw = this.ledgeSourceSeconds > LEDGE_EASE && this.directFootStudy
         ? stepFacingYaw(this.visualYaw,targetYaw,8*dt,1) : targetYaw;
     } else if (intentFacing) {
       // Pure lateral reversals are exactly PI apart, where "shortest" has no

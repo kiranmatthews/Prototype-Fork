@@ -4994,6 +4994,10 @@ function advanceFrame(nowMs: number): void {
       restartCurrentRun();
       break;
     }
+    // Snapshot the controls before movement can remap them. The HUD-dependent
+    // competition finish neither consumes playback nor extends the recording.
+    const recording = gameplayStep && !replayer.active;
+    if (recording) recorder.record(input, player.camDir);
     // The board's wall kick as the Shopify park draws it, wherever its rules hold.
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
@@ -5001,6 +5005,7 @@ function advanceFrame(nowMs: number): void {
     else {
       parkChaseCamera.beforeStep(player);
       player.step(CONST.fixedStep, input, level);
+      if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
       if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
@@ -5022,10 +5027,6 @@ function advanceFrame(nowMs: number): void {
     // Player.step authors the fixed pose. Only now is the simulation tick
     // complete and safe to publish to rendering.
     player.commitRenderStep(level);
-    // record exactly what the sim consumed (edges intact, pre-consume)
-    // The finish is a presentation, like countdown/judging. Its HUD-dependent
-    // duration must not consume a replay's next inputs or extend the recording.
-    if (gameplayStep && !replayer.active) recorder.record(input, player.camDir);
     input.consumeEdges(); // one press = one step
     acc = Math.max(0, acc - CONST.fixedStep);
     simSteps++;

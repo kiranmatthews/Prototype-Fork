@@ -11,6 +11,7 @@ import { TouchControls } from './touch';
 import { shapeLookStick } from './cameraLook';
 import { INPUT_BINDINGS, actionButtonDown } from './inputBindings';
 import { inputPrompts } from './inputPrompts';
+import type { BailFeedback } from './character/bailFeedback';
 
 export class Input {
   // Keyboard/D-pad movement is digital; analog sticks retain radial magnitude
@@ -46,6 +47,7 @@ export class Input {
   // samples. Keep its aim with that press without steering the next tick.
   spinDirection?: {x:number; y:number};
   grabDirection?: {x:number; y:number};
+  replayBail?: BailFeedback;
   transferPressed = false;
   restartPressed = false;
   /** The visible-debug checkpoint warp (K, L), asked for by main.ts and carried out by the next fixed step, so a
@@ -400,6 +402,7 @@ export class Input {
   // Called after the first fixed step of each frame so a single press only
   // fires once.
   consumeEdges(preserveJumpCancellation = false): void {
+    this.replayBail = undefined;
     this.spinDirection = this.grabDirection = undefined;
     this.jumpPressed = false;
     this.jumpReleased = false;
