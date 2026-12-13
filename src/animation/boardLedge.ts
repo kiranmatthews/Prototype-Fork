@@ -184,10 +184,10 @@ export const BOARD_LEDGE_GRAB_ELASTIC_BEATS: readonly (readonly [number, number]
 // The arms have their own tension. Don't shorten the reach to the rail
 // or the lip just because the torso is coiling up underneath the hand.
 export const CLAMBER_REACH = [
-  [0, 0], [.1, .24], [.235, 1], [.32, .71], [.445, .96], [.525, .38],
+  [0, 0], [.1, .24], [.235, 1], [.32, .71], [.445, .96], [.525, .96],
   [.62, .95], [.73, .59], [.83, .88], [.94, -.27], [1, 0],
 ] as const;
 export const GRAB_REACH = [
-  [0, 0], [.115, .63], [.19, .95], [.29, 1], [.38, .58], [.52, .8], [.645, -.08],
+  [0, 0], [.115, .63], [.19, .95], [.29, 1], [.38, .58], [.52, .8], [.645, .79],
   [.725, .51], [.808, 1], [.91, .76], [.975, -.19], [1, 0],
 ] as const;

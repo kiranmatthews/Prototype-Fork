@@ -110,6 +110,7 @@ import {
 import { RenderInterpolator } from './renderInterpolation';
 import {
   createSkateboardPresentation,
+  evaluateSkateboardSurfaceHeight,
   rebuildSkateboardPresentation,
   SKATEBOARD_GRIP_TOP,
 } from './skateboard/model';
@@ -735,10 +736,8 @@ const BOARD_LEDGE = {
   // no further than this to it.
   planted: 0.9, bear: .29, bearDip: .17,
   rollIn: 0.4, // how far he sinks on the deck as he rolls in (of the ride's own crouch): the rest of the way down is onto his foot
-  handIn: 0.13, handAside: 0.34, handUp: .073, // his hand on the top: in from the lip, to his left of his line, over the top
+  handIn: .128, handAside: .34, handUp: .169, // back of the bracing glove, measured from the lip
   driven: 0.45, // the grab: how much of his way up to over the lip he has come as his chest is at it
-  handPace: 15, // ...nor a hand
-  catchPace: 18, // the trailing glove crosses the body to catch a high lip when riding switch
   footAside: 0.13, // the grab: each foot is set on the face this far to its own side of his line...
   footUnder: 0.5, footStagger: 0.16, // ...this far under his pelvis as he is gathered, the right foot this much higher
   plantAside: 0.34, // from the ground: the foot he steps off the deck onto is this far to his left of his line (clear of the deck)
@@ -746,11 +745,12 @@ const BOARD_LEDGE = {
   // him, its top to him and its wheels out, its upper rail in his hand by his hip, along his way. From his pelvis:
   // this far to his right (more where his right leg is out that way: this clear of it, and no more than this),
   // this far up and ahead.
-  deckAside: 0.33, deckLegRoom: 0.13, deckAsideMost: 0.6, deckUp: .095, deckAhead: -0.05,
+  deckAside: .433, deckLegRoom: .165, deckAsideMost: 0.6, deckUp: .095, deckAhead: -0.05,
   deckRoom: 0.05, // nothing of it is nearer the ledge than this...
   deckFloor: 0.02, // ...nor nearer what is under it
   offLeast: 0.02, // s: from the ground he is on the deck at least this long (longer where its nose has further to roll to the face, up to the clip's own moment)
-  pickUp: .195, // s: it goes out from under his feet and up into his hand in this...
+  pickUp: .195, // seconds from stepping off to closing the hand on the rail
+  openBeforeRelease: .087, // seconds to slide the fingers off before the throw
   pop: 26, airPop: 9, popAhead: 0.05, // rad/s, s: its nose is popped up in front of a face it would be in no faster than this; this long before it would be
   letDown: 13, // rad/s: ...and let down again, as it goes over the lip, no faster than this
   // Seconds before riding again. In the standing mount the front
@@ -764,16 +764,16 @@ const BOARD_LEDGE = {
 const BOARD_LEDGE_SWEEP = {
   clamber: {
     at:      [0, .19, .32, .44, .54, .64, .74, .85, 1],
-    tip:     [0, .39, .84, .71, .38, .08, -.16, -.09, 0],
-    forward: [0, .06, -.14, -.24, -.09, .17, .32, .18, 0],
-    lift:    [0, -.05, -.08, .03, .14, .17, .05, -.09, 0],
+    tip:     [0, .26, .53, .4, .24, .08, -.16, -.09, 0],
+    forward: [0, .11, .14, .169, .165, .17, .28, .18, 0],
+    lift:    [0, -.05, -.035, .083, .12, .1, .05, -.09, 0],
     roll:    [0, -.19, -.06, .13, .21, .09, -.23, -.18, 0],
   },
   grab: {
     at:      [0, .17, .24, .32, .41, .54, .64, .74, .82, .9, 1],
-    tip:     [0, .82, 1.21, 1.17, 1.07, 1.16, .97, .43, .06, -.18, 0],
-    forward: [0, -.11, -.25, -.18, -.14, -.21, -.14, .09, .27, .23, 0],
-    lift:    [0, -.02, -.1, -.14, -.04, .05, .16, .23, .14, -.05, 0],
+    tip:     [0, .82, 1.21, 1.17, 1.07, .88, .62, .30, .06, -.18, 0],
+    forward: [0, -.02, -.11, -.1, -.06, .04, .091, .155, .21, .23, 0],
+    lift:    [0, .04, .01, -.07, -.04, .06, .15, .23, .07, -.05, 0],
     roll:    [0, -.08, .13, .09, -.08, .13, .23, .19, -.05, -.26, 0],
   },
 };
@@ -807,11 +807,11 @@ const CLIMB_BOOT = {
   },
   step: {
     at:      [.07, .2, .33, .46, .55, .65, .72, .78, .83, .9, 1],
-    forward: [  0,-.27, .36, .32, .27, .21, .16, .14, .22, .21, 0],
+    forward: [  0,-.27, .36, .32, .27, .18, .07, .11, .22, .21, 0],
     drop:    [.87, .93, .32, .49, .60, .42, .36, .32, .42, .59, .76],
-    out:     [.13, .22, .22, .22, .28, .31, .27, .22, .21, .22, .1],
+    out:     [.13, .22, .22, .22, .25, .28, .23, .20, .21, .22, .1],
     pitch:   [  0,-.62,1.31,1.31,1.25,1.14, .96, .52, .10,-.13, 0],
-    open:    [.33, .24, .58, .46, .39, .65, .85, .65, .37, .11, 0],
+    open:    [.33, .24, .58, .46, .39, .55, .7, .55, .37, .11, 0],
   },
 } as const;
 
@@ -846,8 +846,8 @@ interface BoardLedge {
   hips: number; hipsX: number; hipsZ: number; hipsRate: number;
   /** Drawing: where his pelvis was put this frame (world; null until it is). */
   pelvisAt: THREE.Vector3 | null;
-  /** Palm target, incoming glove rotation and the other hand relative to the rider at take-off. */
-  handTo: THREE.Vector3;
+  /** Incoming wrist positions relative to the rider. */
+  braceStart: THREE.Vector3;
   gloveStart: THREE.Quaternion;
   scoopStart: THREE.Vector3;
   /** Drawing, the grab: where each foot is set on the face (null until it is). */
@@ -914,6 +914,12 @@ const LEDGE_DECK_HIPS = new THREE.Vector3(), LEDGE_DECK_SIDE = new THREE.Vector3
 const LEDGE_DECK_OUT = new THREE.Vector3(), LEDGE_DECK_RAIL = new THREE.Vector3(), LEDGE_DECK_AT = new THREE.Vector3(), LEDGE_DECK_POINT = new THREE.Vector3();
 const LEDGE_DECK_Q = new THREE.Quaternion(), LEDGE_DECK_TO = new THREE.Quaternion(), LEDGE_DECK_TURN = new THREE.Quaternion();
 const LEDGE_DECK_KEPT = new THREE.Vector3();
+const LEDGE_HAND_Y = new THREE.Vector3(), LEDGE_HAND_Z = new THREE.Vector3();
+const LEDGE_HAND_AT = new THREE.Vector3(), LEDGE_HAND_OFFSET = new THREE.Vector3();
+const LEDGE_HAND_Q = new THREE.Quaternion(), LEDGE_HAND_MOUNT = new THREE.Quaternion(), LEDGE_HAND_PARENT = new THREE.Quaternion();
+function boardLedgeDepth(b: BoardLedge, point: THREE.Vector3): number {
+  return -((point.x - b.lipX) * b.nx + (point.z - b.lipZ) * b.nz);
+}
 // The ledge dismount (Jak's edge-grab-off, 0.4 s): the part of the clip played on the wall and how long that
 // takes; the hop and the drift out that the push is worth.
 const LEDGE_OFF = { clipSeconds: 0.4, windClip: 0.2, windSeconds: 0.15, hop: 2.4, push: 0.3, pushSeconds: 0.16 };
@@ -22161,10 +22167,6 @@ export class Player {
   private drawnPelvisY = Number.NaN;
   /** ...and how fast that was changing (m/s; 0 where the frame before drew none). */
   private drawnPelvisRate = 0;
-  /** Where his palms were last drawn (world), and where he was then. */
-  private readonly drawnPalmLeft = new THREE.Vector3();
-  private readonly drawnPalmRight = new THREE.Vector3();
-  private readonly drawnPalmsAt = new THREE.Vector3();
   private drawnPelvisX = 0;
   private drawnPelvisZ = 0;
 
@@ -22557,10 +22559,9 @@ export class Player {
       this.bodyGroup.updateWorldMatrix(true, true);
     }
     if (!shown) return;
+    if (late) return this.alignBoardLedgeContacts(b, excess);
     const t = b.t, s = b.seconds, top = b.top, clamber = b.kind === 'clamber';
-    const hand = (clamber ? BOARD_CLAMBER_MOMENTS.plant : BOARD_LEDGE_GRAB_MOMENTS.catch) * s;
-    const over = (clamber ? BOARD_CLAMBER_MOMENTS.over : BOARD_LEDGE_GRAB_MOMENTS.over) * s;
-    if (!late && !clamber && !b.footLeft) {
+    if (!clamber && !b.footLeft) {
       for (const side of HANDOVER_SIDES) {
         const left = side === 'Left', aside = (left ? 1 : -1) * B.footAside;
         const foot = new THREE.Vector3(b.lipX + b.nx * .095 + b.fz * aside,
@@ -22594,8 +22595,10 @@ export class Player {
       if (joint) aside = Math.max(aside, joint.getWorldPosition(VERT_RUN_AT).sub(hipsAt).dot(side) + B.deckLegRoom);
     }
     aside = Math.min(aside, B.deckAsideMost);
-    if (!late) b.aside = Number.isNaN(b.aside) ? aside : THREE.MathUtils.lerp(b.aside, aside, 1 - Math.exp(-dt * (aside > b.aside ? 22 : 12)));
-    const grip = LEDGE_DECK_GRIP.copy(hipsAt).addScaledVector(side, b.aside);
+    b.aside = Number.isNaN(b.aside) ? aside : THREE.MathUtils.lerp(b.aside, aside, 1 - Math.exp(-dt * (aside > b.aside ? 22 : 12)));
+    const clearKnee = clamber ? step(phase, .3, .455) * (1 - step(phase, .5, .66))
+      : step(phase, .64, .78) * (1 - step(phase, .8, .87));
+    const grip = LEDGE_DECK_GRIP.copy(hipsAt).addScaledVector(side, b.aside + (clamber ? .055 : .073) * clearKnee);
     const sweep = clamber ? BOARD_LEDGE_SWEEP.clamber : BOARD_LEDGE_SWEEP.grab;
     const ahead = B.deckAhead + throughKeys(sweep.at, sweep.forward, phase);
     grip.x += b.fx * ahead; grip.z += b.fz * ahead; grip.y += B.deckUp + throughKeys(sweep.at, sweep.lift, phase);
@@ -22615,19 +22618,23 @@ export class Player {
     const letGo = s - B.release, wheels = s - B.wheels;
     if (up < 1) {
       const from = VERT_RUN_AT.copy(rail).applyQuaternion(b.deckQ).add(b.deckAt).add(this.pos);
-      const across = step(up, 0, .69), lift = step(up, .035, .95);
+      const across = step(up, 0, .53), lift = step(up, .155, .95);
       grip.set(THREE.MathUtils.lerp(from.x, grip.x, across), THREE.MathUtils.lerp(from.y, grip.y, lift), THREE.MathUtils.lerp(from.z, grip.z, across));
+      // The deeper crouch for a low ledge puts the bent knee further out.
+      const low = 1 - step(top - b.ground, .3, .7);
+      const out = (.20 + low * .145) * Math.sin(Math.PI * up) ** 2;
+      grip.x += rx * out; grip.z += rz * out;
       q.copy(LEDGE_DECK_TO.copy(b.deckQ).slerp(q, step(up, 0, 1)));
     }
     // Throw ahead of the belt. Once it leaves the fingers, the centre
     // of the deck falls independently of the rising hips. Roll around
     // the plank's centre so the far rail doesn't sweep through his boots.
-    if (!late && t > s - B.putBack) {
+    if (t > s - B.putBack) {
       const flat = basis(LEDGE_DECK_TO, VERT_RUN_BASE.set(0, 1, 0), VERT_RUN_AT.set(b.fx * sigma, 0, b.fz * sigma));
       const wind = step(t, s - B.putBack, letGo);
       q.slerp(flat, step(t, letGo - .069, wheels));
-      const reach = .29 * (1 - step(t, letGo - .014, s - .008));
-      const out = .49 * (1 - step(t, letGo - .009, wheels + .012));
+      const reach = .23 * (1 - step(t, letGo - .014, s - .008));
+      const out = (clamber ? .51 : .59) * (1 - step(t, letGo - .009, wheels + .012));
       const flight = wheels - letGo;
       const height = clamber ? .49 : .39;
       // Accelerate through the throw to the speed needed at release,
@@ -22658,13 +22665,10 @@ export class Player {
       const need = run > 0.02 ? Math.min(Math.acos(Math.min(1, run / half)), Math.atan2(top + room - grip.y, run), 1.45) : 1.45;
       asked = Math.max(0, need - have);
     }
-    if (!late) {
-      const pop = b.grounded ? B.pop : B.airPop;
-      b.lipTurn += THREE.MathUtils.clamp(asked - b.lipTurn, -B.letDown * dt, pop * dt);
-    }
+    const pop = b.grounded ? B.pop : B.airPop;
+    b.lipTurn += THREE.MathUtils.clamp(asked - b.lipTurn, -B.letDown * dt, pop * dt);
     if (b.lipTurn > 1e-4 && about.lengthSq() > 1e-6) q.premultiply(LEDGE_DECK_TURN.setFromAxisAngle(about.normalize(), b.lipTurn));
     // ...and where any of it would still be in the ledge or the ground (its rails' ends, its wheels), it is that much higher.
-    const inLedge = (point: THREE.Vector3): number => -((point.x - b.lipX) * b.nx + (point.z - b.lipZ) * b.nz); // (m in over the lip; under 0, out in front of the face)
     const floor = b.grounded ? b.height[0] : b.ground;
     const at = LEDGE_DECK_AT.copy(grip).sub(VERT_RUN_AT.copy(rail).applyQuaternion(q));
     // Popping right at the wall, the deck pivots around the upper rail.
@@ -22677,10 +22681,9 @@ export class Player {
       let push = 0;
       for (const side of [-wide, wide]) {
         const tip = LEDGE_DECK_POINT.set(side, railY, sigma * half).applyQuaternion(q).add(at);
-        push = Math.max(push, (inLedge(tip) + room) * (1 - step(tip.y, top, top + room)));
+        push = Math.max(push, (boardLedgeDepth(b, tip) + room) * (1 - step(tip.y, top, top + room)));
       }
       const back = push * step(up, 0, .216);
-      grip.x += b.nx * back; grip.z += b.nz * back;
       at.x += b.nx * back; at.z += b.nz * back;
     }
     // (As it rolls under him its wheels are on the ground; it is clear of it by a little as it comes up off it.)
@@ -22689,36 +22692,62 @@ export class Player {
     let sunk = 0, inFace = 0;
     for (let i = 0; i < 8; i++) {
       const point = LEDGE_DECK_POINT.set((i & 1 ? 1 : -1) * (i < 4 ? wide : track), i < 4 ? railY : 0, (i & 2 ? 1 : -1) * (i < 4 ? half * 0.98 : truck)).applyQuaternion(q).add(at);
-      const inside = inLedge(point);
+      const inside = boardLedgeDepth(b, point);
       if (inside > 0) inFace = Math.max(inFace, Math.min(top + gap - point.y, inside * 3 + off));
       else sunk = Math.max(sunk, floor + off - point.y);
     }
     // (A deck that was in the face already as he took it up (ridden in nose first, and popped there) is not thrown up
     // the face for it: what it was owed as it was last drawn is given as it goes out from under his feet, and by then
     // its nose is up out of the face.)
-    if (!late && Number.isNaN(b.deckOwed)) b.deckOwed = inFace;
-    sunk = Math.max(sunk, inFace - (Number.isNaN(b.deckOwed) ? 0 : b.deckOwed) * (1 - step(up, 0, 0.5)));
-    if (sunk > 0) { grip.y += sunk; at.y += sunk; }
-    // (the hand takes the rail where the deck ended up after clearing the lip)
-    if (late) { at.copy(this.boardLedgeBoardAt); q.copy(this.boardLedgeBoardQ); grip.copy(VERT_RUN_AT.copy(rail).applyQuaternion(q)).add(at); }
-    else { this.boardLedgeBoardAt.copy(at); this.boardLedgeBoardQ.copy(q); }
-
-    if (!late) {
-      // Follow the toss with the eyes and shoulders. Pick up the line
-      // again as the front foot lands, even when turning into switch.
-      const watch = step(t, s - B.putBack, letGo + .035);
-      const head = joints.get('head')?.node;
-      if (watch && head) {
-        const ahead = step(t, wheels - .018, s);
-        joints.get('spine')?.node.rotateX(watch * (.16 - .09 * ahead));
-        head.updateWorldMatrix(true, false);
-        const gaze = VERT_RUN_AT.set(b.fx + rx * .2 * (1 - ahead), -.92 + .75 * ahead, b.fz + rz * .2 * (1 - ahead))
-          .transformDirection(WP_M.copy(head.matrixWorld).invert());
-        const turn = VERT_HANDOVER_Q.setFromUnitVectors(VERT_RUN_BASE.set(0, 0, 1), gaze);
-        head.quaternion.multiply(turn.slerp(LEDGE_DECK_TO.identity(), 1 - .78 * watch));
+    if (Number.isNaN(b.deckOwed)) b.deckOwed = inFace;
+    sunk = Math.max(sunk, inFace - b.deckOwed * (1 - step(up, 0, 0.5)));
+    at.y += Math.max(0, sunk);
+    // When the nose is up and the tail still hangs below the lip the
+    // endpoints can both be clear and the middle can cut the corner.
+    const along = VERT_RUN_AT.set(0, 0, sigma).applyQuaternion(q);
+    const into = -along.x * b.nx - along.z * b.nz;
+    if (up > 0 && t < letGo && into > 0 && along.y > 0) {
+      let clear = 0;
+      for (const sign of [-1, 1]) {
+        const centre = LEDGE_DECK_POINT.set(sign * wide, railY, 0).applyQuaternion(q).add(at);
+        const depth = boardLedgeDepth(b, centre), below = top - centre.y;
+        // The deepest point is where the distances into the face and
+        // below the top are equal, clamped to the length of the rail.
+        const cross = THREE.MathUtils.clamp((below - depth) / (into + along.y), -half, half);
+        clear = Math.max(clear, Math.min(depth + into * cross, below - along.y * cross) + .016);
       }
-      return;
+      clear *= step(up, 0, .35);
+      at.x += b.nx * clear; at.y += clear; at.z += b.nz * clear;
     }
+    this.boardLedgeBoardAt.copy(at);
+    this.boardLedgeBoardQ.copy(q);
+
+    // Follow the toss with the eyes and shoulders. Pick up the line
+    // again as the front foot lands, even when turning into switch.
+    const watch = step(t, s - B.putBack, letGo + .035);
+    const head = joints.get('head')?.node;
+    if (watch && head) {
+      const ahead = step(t, wheels - .018, s);
+      joints.get('spine')?.node.rotateX(watch * (.16 - .09 * ahead));
+      head.updateWorldMatrix(true, false);
+      const gaze = VERT_RUN_AT.set(b.fx + rx * .2 * (1 - ahead), -.92 + .75 * ahead, b.fz + rz * .2 * (1 - ahead))
+        .transformDirection(WP_M.copy(head.matrixWorld).invert());
+      const turn = VERT_HANDOVER_Q.setFromUnitVectors(VERT_RUN_BASE.set(0, 0, 1), gaze);
+      head.quaternion.multiply(turn.slerp(LEDGE_DECK_TO.identity(), 1 - .78 * watch));
+    }
+  }
+
+  /** Work from the final deck transform and the blended pose, after the
+   * skate layer has put the board and rider in their render frames. */
+  private alignBoardLedgeContacts(b: BoardLedge, excess: number): void {
+    const B = BOARD_LEDGE, step = THREE.MathUtils.smoothstep, joints = this.animationRig.jointsById;
+    const t = b.t, s = b.seconds, phase = t / s, top = b.top, clamber = b.kind === 'clamber';
+    const hand = (clamber ? BOARD_CLAMBER_MOMENTS.plant : BOARD_LEDGE_GRAB_MOMENTS.catch) * s;
+    const over = (clamber ? BOARD_CLAMBER_MOMENTS.over : BOARD_LEDGE_GRAB_MOMENTS.over) * s;
+    const letGo = s - B.release, wheels = s - B.wheels;
+    const sigma = b.deckSign, rx = -b.fz, rz = b.fx, floor = b.grounded ? b.height[0] : b.ground;
+    const spec = skateboardSettings.value, size = spec.overallScale, railY = spec.boardToGroundDistance * size;
+
     // Keep the ankle frame independent of the knee so the leg cannot
     // change sides as the toes come over the lip.
     for (const which of HANDOVER_SIDES) {
@@ -22775,7 +22804,7 @@ export class Player {
       const toeY = .26 * Math.sin(pitch);
       const clearance = (ahead: number, height: number): number => {
         const low = 1 - step(height, top - .055, top + .285);
-        return Math.max(0, inLedge(target) + ahead + .04) * low;
+        return Math.max(0, boardLedgeDepth(b, target) + ahead + .04) * low;
       };
       const back = Math.max(clearance(.25 * Math.cos(pitch), target.y + toeY), clearance(0, target.y)) * (1 - step(t, over, over + .10));
       target.x += b.nx * back; target.z += b.nz * back;
@@ -22819,96 +22848,106 @@ export class Player {
       end.updateWorldMatrix(true, true);
     }
 
-    // Brace and push with the left hand. Draw the throwing elbow
-    // back as the right hand swings forward, then let the wrist go.
-    const reachTo = (side: 'Left' | 'Right', target: THREE.Vector3, weight: number): void => {
-      if (weight <= .002) return;
-      const root = joints.get(`shoulder${side}`)?.node, mid = joints.get(`elbow${side}`)?.node;
-      const end = joints.get(`wrist${side}`)?.node;
-      if (!root || !mid || !end) return;
-      const effector = this.vertRunGrip(end);
-      const pole = root.getWorldPosition(VERT_RUN_POLE);
-      const draw = side === 'Right' ? step(t, letGo - .17, letGo - .052) * (1 - step(t, letGo, wheels)) : 0;
-      const outward = side === 'Left' ? .43 : -.35 + .13 * draw;
-      pole.x += b.fz * outward - b.fx * (.28 + .32 * draw);
-      pole.z -= b.fx * outward + b.fz * (.28 + .32 * draw);
-      pole.y += .12 * step(t, hand, over) - .15 * draw;
-      const each = 1 - Math.cbrt(1 - weight);
-      for (let i = 0; i < 3; i++)
-        solveTwoBoneIk({ root, mid, end, effector, target, pole, weight: each, accountForParentScale: true, chainOnly: true, tolerance: .001 });
-    };
-    if (t < hand) {
-      // Clear the corner on the way to the hold.
-      const u = dt / (hand - t + dt);
-      b.handTo.copy(this.drawnPalmLeft).lerp(b.hold, u);
-      b.handTo.y += (clamber ? .39 : .15) * (1 - u) * dt / (hand - b.off);
-    } else b.handTo.copy(b.hold);
-    // No hand is anywhere in a frame: from where it was last drawn it goes no further than an arm is thrown, over the
-    // ground or along with him, whichever is the less. (To a lip well over his head his hand is a few frames getting
-    // there; and the hand that has put the deck down is not whipped back up to where the pose has it.)
-    const paced = (which: 'Left' | 'Right'): void => {
+    // Solve the wrists in the rider's unscaled frame. The grip socket is
+    // on the back of the glove. Aiming it at either solid buries the palm.
+    const body = this.bodyGroup;
+    const toBody = WP_INV.copy(body.matrixWorld).invert();
+    const normal = LEDGE_NORMAL_MATRIX.setFromMatrix4(body.matrixWorld).transpose();
+    const deck = this.boardG;
+    for (const which of HANDOVER_SIDES) {
+      const brace = which === 'Left', glove = brace ? this.gloveLeft : this.gloveRight;
+      const root = joints.get(`shoulder${which}`)?.node, mid = joints.get(`elbow${which}`)?.node;
       const end = joints.get(`wrist${which}`)?.node;
-      if (!end) return;
-      const last = which === 'Left' ? this.drawnPalmLeft : this.drawnPalmRight;
-      const trailing = which === 'Left' && b.trailingCatch && t < hand + .04;
-      const palm = this.vertRunGrip(end).getWorldPosition(LEDGE_FOOT_AT), most = (trailing ? B.catchPace : B.handPace) * dt;
-      const world = LEDGE_FOOT_TO.copy(palm).sub(last), carried = LEDGE_FOOT_KEPT.copy(world).sub(this.pos).add(this.drawnPalmsAt);
-      const far = world.length(), farCarried = carried.length();
-      if (Math.min(far, farCarried) <= most) return;
-      if (farCarried <= far) palm.copy(last).add(this.pos).sub(this.drawnPalmsAt).addScaledVector(carried, most / farCarried);
-      else palm.copy(last).addScaledVector(world, most / far);
-      reachTo(which, palm, 1);
-    };
-    // In a short ollie the lip can still be beyond arm's length as the
-    // body starts to fold. Keep reaching instead of retracting mid-swing.
-    reachTo('Left', b.handTo, step(t, b.off, b.off + (b.trailingCatch ? .065 : .052)) * (1 - step(t, over - .039, over + .155)));
-    {
-      // Turn the palm onto the surface, in world space. Re-solve the
-      // socket after turning the wrist so the fingers don't slide around
-      // the lip as the elbow comes across it.
-      const glove = this.gloveLeft, wrist = joints.get('wristLeft')?.node;
-      const flat = step(t, b.off, hand + .017) * (1 - step(t, over - .045, over + .09));
-      if (glove && wrist && flat > .001) {
-        const gloveQ = glove.root.getWorldQuaternion(LEDGE_DECK_TO);
-        const up = VERT_RUN_BASE.set(0, 1, 0), back = VERT_RUN_AT.set(b.nx, 0, b.nz);
-        const aim = basis(LEDGE_DECK_TURN, back, up);
-        if (t < hand + .017) aim.slerp(b.gloveStart, 1 - flat);
-        else aim.slerp(gloveQ, 1 - flat);
-        wrist.quaternion.multiply(gloveQ.invert().multiply(aim));
-        wrist.updateWorldMatrix(true, true);
-        reachTo('Left', b.handTo, flat);
+      if (!glove || !root || !mid || !end?.parent || !deck) continue;
+      const take = step(t, b.off, brace ? hand : b.off + .095);
+      const leave = brace ? step(t, over - .04, over + .107) : step(t, letGo - .013, s - .02);
+      if (leave === 1) continue;
+
+      // -Y runs down the fingers, +Z is the back of the hand. Align the
+      // plane of the palm even when the character has nonuniform scale.
+      const y = LEDGE_HAND_Y, z = LEDGE_HAND_Z;
+      if (brace) {
+        y.set(b.nx, 0, b.nz);
+        z.set(0, 1, 0);
+      } else {
+        y.set(0, 0, sigma).transformDirection(deck.matrixWorld);
+        z.set(0, -1, 0).transformDirection(deck.matrixWorld);
       }
-      paced('Left');
-    }
-    // (...and is over the top on its way to it, and as it leaves it: never in the ledge, whatever it was paced to)
-    const wrist = joints.get('wristLeft')?.node;
-    if (wrist) {
-      const palm = this.vertRunGrip(wrist).getWorldPosition(LEDGE_FOOT_AT);
-      const under = top + B.handUp - palm.y, out = inLedge(palm) + 0.03;
-      if (under > 0.002 && out > 0) {
-        const moved = Math.min(under / 1.3, out);
-        palm.y += moved * 1.3; palm.x += b.nx * moved; palm.z += b.nz * moved;
-        reachTo('Left', palm, 1);
+      y.transformDirection(toBody);
+      z.applyMatrix3(normal).normalize();
+      if (!brace) y.crossVectors(z, y).normalize();
+      const frame = LEDGE_HAND_Q.setFromRotationMatrix(WP_M.makeBasis(VERT_RUN_POLE.crossVectors(y, z), y, z));
+      const point = LEDGE_HAND_AT, offset = LEDGE_HAND_OFFSET;
+      if (brace) {
+        // Roll onto the heel of the palm, thumb up and fingers over the top.
+        frame.multiply(LEDGE_DECK_TURN.setFromAxisAngle(VERT_UP, .34));
+        frame.multiply(LEDGE_DECK_TURN.setFromAxisAngle(VERT_RUN_AT.set(1, 0, 0), .105 - (clamber ? .25 : 1.12) * (1 - take)));
+        point.copy(b.hold);
+        offset.copy(glove.gripSocket.position).negate();
+      } else {
+        // Pin the opening between the thumb and fingers around the curved rail.
+        frame.multiply(LEDGE_DECK_TURN.setFromAxisAngle(VERT_RUN_AT.set(1, 0, 0), -.05));
+        const catchAt = b.off + B.pickUp;
+        const wrap = step(t, catchAt - .055, catchAt) * (1 - step(t, letGo - B.openBeforeRelease, letGo - .019));
+        const along = .16 * sigma, wide = spec.deckHalfWidth * size;
+        const rim = railY + size * (evaluateSkateboardSurfaceHeight(spec, spec.deckHalfWidth, along / size) - spec.deckThickness * .5);
+        point.set(-wide * sigma, rim, along).applyMatrix4(deck.matrixWorld);
+        // From the thumb web back to the wrist in the fitted glove.
+        // Withdraw along the fingers before rolling the board flat.
+        offset.set(0, .124 + .225 * (1 - wrap), .0275);
       }
-    }
-    // (...and down for it as it comes up to him: his arm is long to it before it is in his reach, and is not snapped onto it as it gets there)
-    const take = step(t, b.off, b.off + .101);
-    const scoop = LEDGE_FOOT_KEPT.copy(b.scoopStart).add(this.pos).lerp(grip, take);
-    // Finish the throw forward with open fingers. The hand trails out
-    // to balance the turn while the deck is already on its own.
-    const follow = step(t, letGo - .022, letGo + .052);
-    if (follow > 0) scoop.lerp(LEDGE_FOOT_TO.set(this.pos.x + rx * .51 + b.fx * .28,
-      top + .86, this.pos.z + rz * .51 + b.fz * .28), follow);
-    reachTo('Right', scoop, step(t, b.off, b.off + .075) * (1 - step(t, letGo, s - .008)));
-    paced('Right');
-    if (!b.grounded && t < b.off + .14) {
-      const right = joints.get('wristRight')?.node;
-      if (right) {
-        const palm = this.vertRunGrip(right).getWorldPosition(LEDGE_FOOT_AT);
-        const push = Math.min(inLedge(palm) + .03, top - palm.y + .05);
-        if (push > 0) {
-          palm.x += b.nx * push; palm.z += b.nz * push;
-          reachTo('Right', palm, 1);
+      const target = VERT_RUN_TO.copy(point).applyMatrix4(toBody)
+        .add(offset.multiply(end.scale).applyQuaternion(frame)).applyMatrix4(body.matrixWorld);
+      const pole = root.getWorldPosition(VERT_RUN_POLE);
+      if (brace) {
+        target.lerp(VERT_RUN_AT.copy(b.braceStart).add(this.pos), 1 - take);
+        const arc = 4 * take * (1 - take);
+        target.y += (clamber ? .24 : .26) * arc;
+        target.x += arc * (.12 * b.nx - .15 * rx); target.z += arc * (.12 * b.nz - .15 * rz);
+        pole.x -= rx * .48 + b.fx * .32; pole.z -= rz * .48 + b.fz * .32;
+        pole.y += .15 - .65 * (1 - take);
+      } else {
+        target.lerp(VERT_RUN_AT.copy(b.scoopStart).add(this.pos), 1 - take);
+        const around = .25 * 4 * take * (1 - take);
+        target.x += rx * around; target.z += rz * around;
+        const follow = step(t, letGo + .005, letGo + .061);
+        target.lerp(VERT_RUN_AT.set(this.pos.x + rx * .55 + b.fx * .26, top + .99,
+          this.pos.z + rz * .55 + b.fz * .26), follow);
+        pole.addScaledVector(VERT_RUN_AT.set(-sigma, 0, 0).transformDirection(deck.matrixWorld), .74);
+        pole.x += rx * .29 - b.fx * .17; pole.z += rz * .29 - b.fz * .17;
+        pole.y += .15;
+      }
+      const weight = step(t, b.off, b.off + .078) * (1 - leave);
+      solveTwoBoneIk({ root, mid, end, target, pole, weight: brace ? 1 - leave : weight, solveSpace: body, chainOnly: true, tolerance: .001 });
+
+      // Keep the glove in that frame independently of the elbow swivel.
+      const mount = LEDGE_HAND_MOUNT, above = LEDGE_HAND_PARENT;
+      glove.root.updateWorldMatrix(true, false);
+      WP_M.copy(end.matrixWorld).invert().multiply(glove.root.matrixWorld).decompose(point, mount, offset);
+      WP_M.multiplyMatrices(toBody, end.parent.matrixWorld).decompose(point, above, offset);
+      if (brace && weight < 1 && t < hand) {
+        const incoming = body.getWorldQuaternion(VERT_HANDOVER_Q).normalize().invert().multiply(b.gloveStart);
+        frame.slerp(incoming, 1 - weight);
+      }
+      end.quaternion.slerp(above.invert().multiply(frame).multiply(mount.invert()).normalize(), brace ? 1 - leave : weight);
+      end.updateWorldMatrix(true, true);
+      if (t < hand && (!b.grounded || take < .6)) {
+        // Late pop: bring the extended glove up the face before reaching over it.
+        let back = 0;
+        for (const finger of [glove.gripSocket, glove.fingers.index.tipSocket, glove.fingers.middle.tipSocket, glove.fingers.outer.tipSocket]) {
+          const sample = finger.getWorldPosition(VERT_RUN_AT);
+          back = Math.max(back, (boardLedgeDepth(b, sample) + (finger === glove.gripSocket ? .20 : .105)) * (1 - step(sample.y, top, top + .19)));
+        }
+        if (b.grounded) back *= 1 - step(take, .27, .6);
+        if (back > .001) {
+          end.getWorldPosition(target);
+          target.x += b.nx * back; target.z += b.nz * back;
+          WP_M.multiplyMatrices(toBody, end.parent.matrixWorld).decompose(point, above, offset);
+          frame.copy(above).multiply(end.quaternion);
+          solveTwoBoneIk({ root, mid, end, target, pole, solveSpace: body, chainOnly: true });
+          WP_M.multiplyMatrices(toBody, end.parent.matrixWorld).decompose(point, above, offset);
+          end.quaternion.copy(above.invert().multiply(frame).normalize());
+          end.updateWorldMatrix(true, true);
         }
       }
     }
@@ -22917,6 +22956,7 @@ export class Player {
     // shorter final stride across the roll-out, on the picture alone.
     const lag = b.exit * excess * step(t, Math.max(over, s - .17), s);
     if (lag > 0) {
+      const parent = this.bodyGroup.parent!;
       const zero = parent.worldToLocal(VERT_RUN_BASE.set(0, 0, 0));
       this.bodyGroup.position.sub(parent.worldToLocal(VERT_RUN_TO.set(b.fx * lag, 0, b.fz * lag)).sub(zero));
     }
@@ -24738,8 +24778,8 @@ export class Player {
     }
     const under = grounded ? null : this.queryGround(level, 0, 0);
     this.beginBoardLedge({ kind, trailingCatch, nx, nz, fx, fz, sign, fromX: sx, fromY: this.pos.y, fromZ: sz, top: top.y, lipX, lipZ, grounded,
-      t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null, handTo: hold.clone(), gloveStart: new THREE.Quaternion(),
-      scoopStart: new THREE.Vector3(), footLeft: null, footRight: null,
+      t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null,
+      braceStart: new THREE.Vector3(), gloveStart: new THREE.Quaternion(), scoopStart: new THREE.Vector3(), footLeft: null, footRight: null,
       ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, lipTurn: 0,
       boots: { Left: null, Right: null } });
     return true;
@@ -24747,8 +24787,9 @@ export class Player {
 
   /** Take the boots and hands from their last ride pose in either stance. */
   private boardClimbTakeOff(b: BoardLedge): void {
-    b.scoopStart.copy(this.drawnPalmRight).sub(this.drawnPalmsAt);
+    this.gloveRight?.root.getWorldPosition(b.scoopStart).sub(this.group.position);
     this.gloveLeft?.root.getWorldQuaternion(b.gloveStart).normalize();
+    this.gloveLeft?.root.getWorldPosition(b.braceStart).sub(this.group.position);
     for (const side of HANDOVER_SIDES) {
       const ankle = this.animationRig.jointsById.get(`ankle${side}`)?.node;
       const sole = soleSockets(ankle ?? null).foot;
@@ -30492,17 +30533,11 @@ export class Player {
     } else if (this.boardLedge && this.gloveLeft && this.gloveRight) {
       const b = this.boardLedge, S = THREE.MathUtils.smoothstep;
       const over = (b.kind === 'clamber' ? BOARD_CLAMBER_MOMENTS : BOARD_LEDGE_GRAB_MOMENTS).over * b.seconds;
-      // Spread the bracing hand. Hook the edge during a high catch, then
-      // flatten the fingers for the push. Close the other hand as the
-      // rail rolls into it and uncurl for the cast back under his feet.
-      const open = S(b.t, 0, b.off + .04) * (1 - S(b.t, over, b.seconds));
-      const hook = b.kind === 'grab'
-        ? S(b.t, b.off, BOARD_LEDGE_GRAB_MOMENTS.catch * b.seconds) * (1 - S(b.t, .45 * b.seconds, .65 * b.seconds)) : 0;
-      const cast = b.seconds - BOARD_LEDGE.release;
-      const hold = S(b.t, b.off + .045, b.off + .115) * (1 - S(b.t, cast - .03, cast + .022));
-      const loose = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, open);
-      setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(loose, CARTOON_GLOVE_POSES.curl, hook * .46));
-      setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(loose, CARTOON_GLOVE_POSES.grab, hold));
+      // Keep the thumb opposed to the fingers while the rail is in the hand.
+      const open = S(b.t, b.off, b.off + .055);
+      const spread = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, open);
+      setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(spread, glovePose, S(b.t, over + .045, b.seconds)));
+      setCartoonGlovePose(this.gloveRight, blendCartoonGlovePose(spread, glovePose, S(b.t, b.seconds - BOARD_LEDGE.release + .04, b.seconds)));
     } else if(this.specialFlip){
       const hand=this.stance>0?this.gloveRight:this.gloveLeft;
       if(hand)setCartoonGlovePose(hand,blendCartoonGlovePose(glovePose,CARTOON_GLOVE_POSES.grab,sampleBackflip(1-this.flipT/this.flipDuration).grab));
@@ -31807,10 +31842,6 @@ export class Player {
     this.drawnPelvisY = pelvis ? pelvis.getWorldPosition(VERT_RUN_AT).y - this.pos.y : Number.NaN;
     this.drawnPelvisRate = pelvis && !Number.isNaN(pelvisWas) && dt > 1e-6 ? (this.drawnPelvisY - pelvisWas) / dt : 0;
     if (pelvis) { this.drawnPelvisX = VERT_RUN_AT.x - this.pos.x; this.drawnPelvisZ = VERT_RUN_AT.z - this.pos.z; }
-    const leftWrist = this.animationRig.jointsById.get('wristLeft')?.node, rightWrist = this.animationRig.jointsById.get('wristRight')?.node;
-    if (leftWrist) this.vertRunGrip(leftWrist).getWorldPosition(this.drawnPalmLeft);
-    if (rightWrist) this.vertRunGrip(rightWrist).getWorldPosition(this.drawnPalmRight);
-    this.drawnPalmsAt.copy(this.pos);
     if (this.boardLedgeRolling) this.boardClimbTakeOff(this.boardLedge!);
     // (...and the deck, as it will be drawn: a hand that takes it up takes it from there)
     if (this.boardG) { this.boardG.getWorldPosition(this.drawnDeckAt).sub(this.pos); this.boardG.getWorldQuaternion(this.drawnDeckQ); }

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 // A LEDGE met on the board is gone up with the board (BOARD_LEDGE in src/player.ts): he is not
@@ -40,6 +42,8 @@ const data = { v: 1, name: 'Board ledges', spawn: [0, .1, 12], killY: -30, compo
   { t: 'gate', p: [0, 0, 100] },
 ] };
 const levelEntry = { id: '__board_ledge', name: data.name, data };
+const bytes = await readFile(new URL('../public/characters/three-finger-hand/three-finger-hand.glb', import.meta.url));
+const hand = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
 
 await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }) => {
   const { setLegacyBoardRulesReplay, setLegacyBoardClimbReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
@@ -285,12 +289,48 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     ['socket-toe-left', 0], ['socket-toe-right', 0], ['socket-grip-left', 0], ['socket-grip-right', 0]];
   // (...and of the deck, in its own frame, at the size the board is built at: its nose and tail, its wheels, and along its plank)
   const { skateboardSettings } = await server.ssrLoadModule('/src/skateboard/settings.ts');
+  const { evaluateSkateboardHalfWidth, evaluateSkateboardSurfaceHeight } = await server.ssrLoadModule('/src/skateboard/model.ts');
+  const { createRiggedCartoonHandPairFromScene, attachAndSyncRiggedCartoonHandPair } =
+    await server.ssrLoadModule('/src/character/riggedCartoonHand.ts');
+  p.riggedCartoonHands = createRiggedCartoonHandPairFromScene(hand.scene);
+  attachAndSyncRiggedCartoonHandPair(p.riggedCartoonHands, p.gloveLeft, p.gloveRight);
+  p.riggedCartoonHandState = 'ready';
   const board = skateboardSettings.value, size = board.overallScale;
   const DECK_HALF = Math.max(board.deckNoseLength, board.deckTailLength) * size, DECK_WIDE = board.deckHalfWidth * size, DECK_TOP = board.boardToGroundDistance * size, DECK_THICK = board.deckThickness * size;
   const TRUCK = Math.max(Math.abs(board.frontTruckLocalZ), Math.abs(board.rearTruckLocalZ)) * size, TRACK = board.wheelTrackHalfWidth * size;
   const DECK = [['nose', 0, DECK_TOP - DECK_THICK, DECK_HALF], ['tail', 0, DECK_TOP - DECK_THICK, -DECK_HALF], ['front left wheel', -TRACK, 0, TRUCK], ['front right wheel', TRACK, 0, TRUCK], ['back left wheel', -TRACK, 0, -TRUCK], ['back right wheel', TRACK, 0, -TRUCK],
     ['middle', 0, .05 * size, 0], ['front', 0, .08 * size, DECK_HALF / 2], ['back', 0, .08 * size, -DECK_HALF / 2]];
   const box = (q, x0, x1, y0, y1, z0, z1) => Math.hypot(Math.max(0, x0 - q.x, q.x - x1), Math.max(0, y0 - q.y, q.y - y1), Math.max(0, z0 - q.z, q.z - z1));
+  // A socket on the rail can still bury the glove in the wood. Measure both
+  // skinned gloves and the full forearms, including the approach and release.
+  function checkArm(side, inverse, top, where) {
+    const point = new V3();
+    const elbow = at('elbow' + side), wrist = at('wrist' + side);
+    let above = false, below = false, gap = Infinity, wall = Infinity;
+    const toLedge = v => Math.max(v.z - FACE_Z, v.y - top);
+    for (let i = 0; i <= 16; i++) {
+      point.lerpVectors(elbow, wrist, i / 16);
+      assert.ok(toLedge(point) > .06, `${where}: ${side} forearm in the ledge`);
+      point.applyMatrix4(inverse);
+      const d = box(point, -DECK_WIDE, DECK_WIDE, DECK_TOP - DECK_THICK, DECK_TOP, -DECK_HALF, DECK_HALF);
+      assert.ok(d > .06, `${where}: ${side} forearm through the board`);
+    }
+    for (const mesh of p.riggedCartoonHands[side.toLowerCase()].meshes) {
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+        wall = Math.min(wall, toLedge(point));
+        const { x, y, z } = point.applyMatrix4(inverse);
+        const u = 2 * z / (size * (board.deckNoseLength + board.deckTailLength));
+        if (Math.abs(u) > 1 || Math.abs(x) > size * evaluateSkateboardHalfWidth(board, u)) continue;
+        const height = DECK_TOP + size * evaluateSkateboardSurfaceHeight(board, x / size, z / size);
+        above ||= y >= height;
+        below ||= y <= height - DECK_THICK;
+        gap = Math.min(gap, Math.max(y - height, height - DECK_THICK - y));
+      }
+    }
+    assert.ok(wall >= 0 && gap >= 0, `${where}: ${side} glove clearance at ledge ${wall}, deck ${gap}`);
+    return { above, below, gap, wall };
+  }
   // (`flip`: Square is pressed that many steps after X. `late`: X is let go with the deck's nose at the wall already,
   // where the ride has drawn it in the face as he rolled in: it is out of it two frames after he takes it up.)
   for (const [label, name, speed, ollie, flip, late, ridingSwitch] of [['clamber', 'waist', 10, null],
@@ -333,7 +373,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
       if (!seen) continue;
       if (b) frames++;
       if (!p.freeSkate) offBoard++;
-      p.group.updateWorldMatrix(true, true);
+      p.group.updateMatrixWorld(true);
       const where = b ? `${(b.t / b.seconds).toFixed(2)} of the way through` : `${p.boardLedgeAfterT >= 0 ? 'landing' : 'riding'} after it`;
       // Him, and the deck, against the ledge and the ground.
       const points = Object.fromEntries(BODY.map(([part]) => [part, at(part)]));
@@ -412,11 +452,21 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
           const sole = points['socket-foot-left']; worst.slid = Math.max(worst.slid, Math.hypot(sole.x - b.plant.x, sole.z - b.plant.z)); worst.planted++;
         }
         const [bearsFrom, bearsTo] = BEARS[b.kind];
-        if (b.t >= bearsFrom * b.seconds && b.t <= bearsTo * b.seconds) { worst.hand = Math.max(worst.hand, points['socket-grip-left'].distanceTo(b.hold)); worst.bearing++; }
+        const brace = checkArm('Left', inverse, top, `${label}, ${where}`);
+        const grip = checkArm('Right', inverse, top, `${label}, ${where}`);
+        if (b.t >= bearsFrom * b.seconds && b.t <= bearsTo * b.seconds) {
+          assert.ok(brace.wall < .025, `${label}: bracing palm above the ledge, ${where}`);
+          worst.hand = Math.max(worst.hand, points['socket-grip-left'].distanceTo(b.hold)); worst.bearing++;
+        }
         if (b.plant) worst.plant = Math.min(worst.plant, points['socket-foot-left'].distanceTo(b.plant));
-        if (b.t >= b.off + 0.1 && b.t <= b.seconds - 0.18) {
-          const q = points['socket-grip-right'].clone().applyMatrix4(inverse);
-          worst.held = Math.max(worst.held, box(q, -DECK_WIDE, DECK_WIDE, DECK_TOP - DECK_THICK, DECK_TOP, -DECK_HALF, DECK_HALF)); worst.holding++;
+        // Once the board is on edge and until the fingers open for the cast,
+        // the thumb and fingers must be on opposite faces of the plywood.
+        if (b.t >= b.off + .195 && b.t <= b.seconds - .272) {
+          assert.ok(grip.above && grip.below, `${label}: lost the rail, ${where}`);
+          worst.held = Math.max(worst.held, grip.gap); worst.holding++;
+          const knee = points.kneeRight.clone().applyMatrix4(inverse);
+          assert.ok(box(knee, -DECK_WIDE, DECK_WIDE, DECK_TOP - DECK_THICK, DECK_TOP, -DECK_HALF, DECK_HALF) > .08,
+            `${label}: deck into the right knee, ${where}`);
         }
       } else {
         // ...and his feet on it once it is back under them.
@@ -437,7 +487,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST }) => {
     assert.ok(worst.deck < 0.08, `${label}: the deck goes through the ledge or the ground (${worst.deck.toFixed(3)} m in: its ${worst.deckAt})`);
     // (from the ground at the wall his hand has the whole of the face to go up to the lip, at no more than a hand's pace: it is on its hold a frame late)
     assert.ok(worst.bearing >= (kind === 'grab' ? 12 : 2) && worst.hand < .02, `${label}: his left hand is not on the top while it bears on it (${worst.hand.toFixed(3)} m off its hold, ${worst.bearing} steps)`);
-    assert.ok(worst.holding >= 5 && worst.held < 0.1, `${label}: the deck is not in his right hand (${worst.held.toFixed(3)} m from it at the worst of ${worst.holding} steps)`);
+    assert.ok(worst.holding >= 5 && worst.held < .015, `${label}: the deck is not in his right hand (${worst.held.toFixed(3)} m from it at the worst of ${worst.holding} steps)`);
     if (!ollie) assert.ok(worst.plant < 0.06, `${label}: his left foot does not come down beside the deck where he steps off it (${worst.plant.toFixed(3)} m off)`);
     if (!ollie) {
       assert.ok(worst.rolling >= 2 && worst.rolled < 0.06, `${label}: his feet are not on the deck as he rolls in (${worst.rolled.toFixed(3)} m off it at the worst of ${worst.rolling} steps)`);
