@@ -36,6 +36,8 @@ export class PaddleboardMotion {
   yaw = 0;
   bank = 0;
   phase = 0;
+  kickPhase = 0;
+  private kickDrive = 0;
   pace = 0;
   press = 0;
   impact = 0;
@@ -44,12 +46,14 @@ export class PaddleboardMotion {
   private wadedIn = false;
   beachLift = 0;
   returning = false;
+  private exitCarry = 0;
   rise = 0;
 
   get jumping(): boolean { return this.exit === 'jump'; }
   get landing(): boolean { return this.exit === 'land'; }
   get carry(): number {
-    if (this.jumping) return smoothstep(this.progress, 0, 1);
+    if (this.jumping) return lerp(this.exitCarry, 1, smoothstep(this.progress, 0, 1));
+    if (this.exit === 'discard') return this.exitCarry;
     if (this.landing) return 1 - smoothstep(this.progress, .27, 1);
     return this.afloat && this.returning ? 1 - smoothstep(this.age, 0, .21) : 0;
   }
@@ -58,6 +62,7 @@ export class PaddleboardMotion {
     this.afloat = false;
     this.exit = null;
     this.returning = false;
+    this.kickDrive = this.kickPhase = this.exitCarry = 0;
     this.beachLift = this.rise = this.pitch = this.pitchRate = 0;
     this.age = this.progress = this.phase = this.pace = this.press = this.bank = 0;
   }
@@ -72,11 +77,15 @@ export class PaddleboardMotion {
     this.impact = .35 + .65 * Math.min(1, Math.abs(verticalSpeed) / 16);
   }
 
-  step(dt: number, velocity: THREE.Vector3, charging: boolean): void {
+  step(dt: number, velocity: THREE.Vector3, charging: boolean, kicking: boolean): void {
     this.age += dt;
     this.steer(dt, velocity);
     this.pace = Math.min(1, velocity.length() / SWIMMING.fastSpeed);
     this.phase += dt * TAU * (.43 + .62 * this.pace);
+    // Drive with the stick, even through a zero-speed reversal. A held X
+    // coming into the water still kicks without arming a fresh jump.
+    this.kickDrive += ((kicking ? 1 : 0) - this.kickDrive) * (1 - Math.exp(-12 * dt));
+    this.kickPhase += dt * this.kickRate;
     this.press += ((charging ? 1 : 0) - this.press) * (1 - Math.exp(-15 * dt));
     // At rest the hips sink the tail. As the strokes pick up, the board
     // planes flatter and the rider's weight moves towards the nose.
@@ -112,6 +121,8 @@ export class PaddleboardMotion {
   }
 
   leave(exit: Exit): void {
+    // A second jump can interrupt the sweep back from the rider's arm.
+    this.exitCarry = this.carry;
     this.afloat = false;
     this.exit = exit;
     this.progress = 0;
@@ -120,12 +131,21 @@ export class PaddleboardMotion {
   stepExit(dt: number): void {
     if (!this.exit) return;
     this.progress += dt / exitSeconds[this.exit];
+    if (this.progress < 1) this.kickPhase += dt * this.kickRate * (1 - smoothstep(this.progress, 0, .5));
     if (this.jumping || this.landing) this.progress = Math.min(1, this.progress);
     else if (this.progress >= 1) this.reset();
   }
 
   get stroke(): number { return smoothstep(this.pace, .03, .58) * (1 - this.brace); }
-  get stroking(): boolean { return this.stroke > .12; }
+  private get kickRate(): number { return TAU * (1.35 + .9 * this.pace); }
+  get kick(): number {
+    const extend = smoothstep(this.age, .21, .47);
+    const plant = this.exit === 'shore' ? smoothstep(this.progress, 0, .32) : 0;
+    return smoothstep(this.kickDrive, .03, .97) * extend * (1 - plant);
+  }
+  // Keep the hand support independent of the load on the buoyancy spring.
+  get handBrace(): number { return Math.max(this.brace, this.kick); }
+  get armStroke(): number { return smoothstep(this.pace, .03, .58) * (1 - this.handBrace); }
   get weight(): number {
     if (this.jumping) return 1;
     return 1 - smoothstep(this.progress, this.exit === 'discard' ? 0 : .32, 1);
@@ -143,11 +163,13 @@ export class PaddleboardMotion {
   deformations(): Record<string, number> {
     const amplitudes = characterElasticityAmplitudes('paddleboard');
     const lengths: Record<string, number> = {};
+    const { armStroke, kick, kickPhase } = this;
     for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
-      const phase = this.phase + (target.includes('.right.') ? Math.PI : 0);
+      const side = target.includes('.right.') ? Math.PI : 0;
+      const phase = this.phase + side;
       const waterPulse = part === 0 ? -.85 * this.dip - .6 * this.tuck + .18 * Math.cos(phase * 2)
-        : part < 3 ? Math.cos(phase - .25 * part) * this.stroke
-        : Math.sin(phase * 3 - .35 * part) * this.stroke;
+        : part < 3 ? Math.cos(phase - .25 * part) * armStroke
+        : Math.sin(phase * 3 - .35 * part) * armStroke - kick * Math.cos(kickPhase + side - (part - 3) * .7);
       const airborne = part === 0 ? .75 * this.rise : part < 3 ? -.4 : .5 * this.rise;
       const pulse = lerp(waterPulse, airborne, this.carry);
       lengths[target] = 1 + amplitudes[part] * pulse * this.weight;
@@ -219,6 +241,13 @@ export class PaddleboardPose {
     this.joints[0].entry.premultiply(this.hips.parent!.getWorldQuaternion(new THREE.Quaternion())).premultiply(this.rotation);
   }
 
+  captureRelease(): void {
+    // The discarded deck immediately belongs to its own simulation.
+    // Keep the last actual kick or carry in rider space for the handoff.
+    this.entryHip.copy(this.hips.parent!.position);
+    for (const joint of this.joints) joint.entry.copy(joint.node.quaternion);
+  }
+
   restore(): void {
     if (!this.applied) return;
     for (const joint of this.joints) joint.node.quaternion.copy(joint.base);
@@ -228,11 +257,20 @@ export class PaddleboardPose {
   apply(m: PaddleboardMotion, body: THREE.Object3D): void {
     const deck = this.deck, rider = this.hips.parent!;
     const top = Number(deck.userData.gripTop);
-    const { phase, tuck, brace, stroke, weight, dip } = m;
+    const { phase, tuck, handBrace: brace, armStroke: stroke, weight, dip, kick, kickPhase } = m;
+    for (const joint of this.joints) joint.base.copy(joint.node.quaternion);
+    this.applied = true;
+    if (m.exit === 'discard') {
+      // The charge crouch still has a short settle on the base animation.
+      body.position.multiplyScalar(1 - weight);
+      rider.position.lerp(this.entryHip, weight);
+      for (const joint of this.joints) joint.node.quaternion.slerp(joint.entry, weight);
+      rider.updateWorldMatrix(true, true);
+      return;
+    }
     const entry = m.returning ? 0 : 1 - smoothstep(m.age, 0, .23);
     const breath = Math.sin(m.age * 3.4);
     const roll = -.15 * Math.sin(phase) * stroke - .08 * m.bank;
-    const slip = m.exit === 'discard' ? Math.sin(m.progress * Math.PI) : 0;
     const mounting = m.exit === 'shore';
     if (mounting) {
       this.captureStance();
@@ -264,8 +302,6 @@ export class PaddleboardPose {
     this.parentFromDeck.copy(rider.matrixWorld).invert().multiply(deck.matrixWorld);
     this.parentFromDeck.decompose(this.offset, this.rotation, this.target);
     this.rotation.normalize();
-    for (const joint of this.joints) joint.base.copy(joint.node.quaternion);
-    this.applied = true;
     if (m.landing || m.carry === 1) {
       this.applyCarry(m, body);
       return;
@@ -273,12 +309,12 @@ export class PaddleboardPose {
 
     // Fold the knees before sliding the legs back. Keep the belt line against
     // the grip while the shoulders roll independently through the catch.
-    this.localHip.set(.18 * slip, top + .225 + .46 * tuck - .025 * dip, -.19 + .09 * tuck);
+    this.localHip.set(0, top + .225 + .46 * tuck - .025 * dip, -.19 + .09 * tuck);
     this.localHip.lerp(this.entryHip, entry).applyMatrix4(this.parentFromDeck);
     rider.position.add(this.offset.copy(this.localHip).sub(this.hips.position)
       .multiply(rider.scale).applyQuaternion(rider.quaternion).multiplyScalar(weight));
     const pitch = 1.52 - .52 * tuck;
-    this.hips.rotation.set(pitch, roll * .28 + .55 * slip, 0);
+    this.hips.rotation.set(pitch, roll * .28 + .055 * kick * Math.sin(kickPhase), 0);
     this.hips.quaternion.slerp(this.joints[0].entry, entry).premultiply(this.rotation);
     this.torso.rotation.set(0, 0, 0);
     this.spine.rotation.set(-.14 + .40 * tuck - .038 * breath, roll, 0);
@@ -289,12 +325,17 @@ export class PaddleboardPose {
 
     for (const { sign, hip, knee, ankle, clavicle, root, mid, end, grip } of this.limbs) {
       const a = phase + (sign < 0 ? Math.PI : 0);
-      const kick = .09 * Math.sin(3 * a) * stroke + .04 * breath;
-      const thigh = 1.49 - 2.5 * tuck ** 2 + kick;
-      const shin = 1.75 + .44 * Math.sin(tuck * Math.PI) - .62 * tuck - kick;
+      // The hip leads. Delay the knee and then the shoe so the leg
+      // straightens on the downbeat and folds on the recovery.
+      const drift = .09 * Math.sin(3 * a) * stroke + .04 * breath;
+      const beat = kickPhase + (sign < 0 ? Math.PI : 0);
+      const swing = .68 + .32 * m.pace;
+      const thigh = lerp(1.49 - 2.5 * tuck ** 2 + drift, 1.53 + .34 * swing * Math.sin(beat), kick);
+      const shin = lerp(1.75 + .44 * Math.sin(tuck * Math.PI) - .62 * tuck - drift,
+        2.03 + .53 * swing * Math.sin(beat - .72), kick);
       hip.rotation.set(thigh - pitch, 0, sign * (.18 + .14 * tuck));
       knee.rotation.set(shin - thigh, 0, 0);
-      ankle.rotation.set(.51 - 1.44 * tuck + kick, -.1 * sign, 0);
+      ankle.rotation.set(lerp(.51 - 1.44 * tuck + drift, .64 + .22 * Math.sin(beat - 1.2), kick), -.1 * sign, 0);
       clavicle.rotation.set(0, -.17 * sign * stroke * Math.cos(a), 0);
       root.rotation.set(-1.05, 0, .48 * sign);
       mid.rotation.set(-.75, 0, 0);
@@ -326,7 +367,7 @@ export class PaddleboardPose {
     // Sweep each ankle out past its edge, then tuck towards the measured
     // stance. Reversing the arc unfolds the legs on splashdown.
     const plant = mounting ? smoothstep(m.progress, .12, .8) : 1 - smoothstep(m.age, .04, .42);
-    if (plant > 0 && (mounting || (m.afloat && !m.returning))) {
+    if (plant > 0 && (mounting || !m.returning)) {
       const arc = Math.sin(Math.PI * plant);
       const solve = smoothstep(plant, 0, .25) * (1 - smoothstep(mounting ? m.progress : plant, .91, 1));
       for (const { sign, hip, knee, ankle, foot, bend, sole } of this.limbs) {

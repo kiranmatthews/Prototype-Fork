@@ -17620,3 +17620,9 @@ Playable in Chromium at MAX/native about 21 minutes after the request. Reviewed 
 | 125–129 s | The character's head passed through the underside of the ramp. | Check the ceiling across the head and shoulders and keep travel along the slope. |
 
 In Chromium the player ran up and down the wooden steps and up the narrow steps without a clamber or a fall. The largest vertical changes per frame were 12.2 cm on the wooden steps and 8.4 cm on the narrow steps. The old recording kept its movement and falls. A new recording made with the same input stream matched all 7,931 frames on playback, including four falls on its new route.
+
+## 2026-12-13 — Kick while bracing on the paddleboard
+
+Playable in Chromium at MAX/native about nine minutes after the request. Holding X and steering plants both palms and drives an alternating kick from the hips through the knees and shoes. The kick slows with the board, continues through reversals and settles when the stick returns to centre. X held before entry still needs a fresh press to arm a water jump.
+
+The wake follows each downstroke. Dismounts now blend from the last kick or arm carry. Jumping again during splashdown lifts the board from its current position. The default animation checks covered eight directions with digital and analogue input, three stick strengths and six interruption timings. The pool and Jungle Ruins checks also covered cancellation, shallow water, both shore exits and replay controls.

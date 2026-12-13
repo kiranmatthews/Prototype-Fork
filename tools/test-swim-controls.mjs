@@ -150,8 +150,37 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       assert.ok(movingGrip>-.125 && movingGrip<.01,'moving board should skim just below the water');
       tick({},95);
       assert.ok(p.paddle.pitch<-.49 && p.pos.y<-.29,'did not sink back into idle trim');
-      tick({jumpPressed:true,jumpHeld:true},10);tick({jumpCancelled:true});tick({jumpReleased:true});
-      assert.ok(p.paddleboarding);
+      const held={jumpHeld:true};
+      const forwardKick={...held,moveY:1,moveAnalog:true};
+      const onDeck=node=>p.boardG.worldToLocal(node.getWorldPosition(new THREE.Vector3()));
+      const checkKick=input=>{
+        tick(input,24);
+        const plants=[onDeck(p.wristL),onDeck(p.wristR)];
+        let highLeft=false,highRight=false;
+        for(let i=0;i<45;i++){
+          tick(input);
+          assert.ok(p.paddleboarding && p.boardG.visible);
+          const a=onDeck(p.ankleL),b=onDeck(p.ankleR);
+          highLeft ||= a.y-b.y>.4; highRight ||= b.y-a.y>.4;
+          assert.ok(a.z<-.55 && b.z<-.55,'kick brought a shoe onto the tail');
+          assert.ok(onDeck(p.wristL).distanceTo(plants[0])<.025 && onDeck(p.wristR).distanceTo(plants[1])<.025,
+            'a planted palm drifted during the kick');
+        }
+        assert.ok(highLeft && highRight,'expected alternating kicks behind the board');
+      };
+      tick({...held,jumpPressed:true},20);
+      assert.equal(p.paddle.kick,0,'stationary charge kicked');
+      checkKick(forwardKick);
+      tick({...held,moveY:-1},10);
+      assert.ok(p.paddle.kick>.95,'reversal cut off the kick');
+      tick(held,22);
+      assert.ok(p.paddle.kick===0 && p.charging,'letting go of the stick should settle without jumping');
+      checkKick({...held,moveX:.35,moveY:.35,moveAnalog:true});
+      tick({jumpCancelled:true});tick({jumpReleased:true,moveY:1});tick({moveY:1},30);
+      assert.ok(p.paddleboarding && !p.paddle.kick && p.paddle.armStroke>.95,'cancel did not resume arm strokes');
+      drop(0,1,true);
+      tick(forwardKick,60);checkKick(forwardKick);tick({jumpReleased:true});
+      assert.ok(p.paddleboarding && !p.charging,'kicking with X held through entry armed a jump');
       tick({moveX:1,moveAnalog:true},90);
       tick({moveX:1,jumpPressed:true,jumpHeld:true},18);
       assert.ok(p.pos.y<-.21,'two-hand push failed to submerge the deck');
@@ -179,7 +208,10 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
         if(i>12)rebound=Math.max(rebound,p.pos.y);
       }
       assert.ok(dip<-.42 && rebound>-.31 && p.paddleboarding,'splash missed the dip or rebound');
+      tick({...forwardKick,jumpPressed:true},32);
+      const before=p.ankleL.getWorldPosition(new THREE.Vector3()).sub(p.pos);
       tick({grabPressed:true,grabHeld:true});
+      assert.ok(p.ankleL.getWorldPosition(wrist).sub(p.pos).distanceTo(before)<.12,'discard snapped out of a kick');
       assert.ok(p.swimming && !p.paddleboarding && !p.boardG.visible && p.flyBoard?.visible,'discard did not separate the deck');
       tick({},100);assert.ok(!p.paddleboarding && p.pos.y < -1.5);
       tick({jumpPressed:true,jumpHeld:true},3);tick({jumpReleased:true});
@@ -187,6 +219,14 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       enterMounted();
       tick({jumpPressed:true,jumpHeld:true},5);tick({jumpReleased:true});tick({},14);
       assert.ok(p.carryingPaddleboard);
+      for(let i=0;i<100&&!p.paddleboarding;i++)tick();
+      assert.ok(p.paddleboarding);
+      tick({},3);tick({jumpPressed:true,jumpHeld:true});
+      const returning=p.boardG.getWorldPosition(new THREE.Vector3()).sub(p.pos);
+      tick({jumpReleased:true});
+      assert.ok(p.carryingPaddleboard && p.boardG.getWorldPosition(wrist).sub(p.pos).distanceTo(returning)<.1,
+        'immediate re-jump dropped the carried board to the feet');
+      tick({},14);
       tick({grabPressed:true,grabHeld:true});
       assert.ok(!p.carryingPaddleboard && p.flyBoard?.visible && !p.boardG.visible,'air discard failed');
       tick({},90);assert.ok(p.swimming && !p.paddleboarding && !p.boardG.visible,'discarded deck returned');
@@ -218,5 +258,5 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   const old=new THREE.Vector3();for(let i=0;i<240;i++)stepSwimVelocity(old,forward,0,1,false,1/60);
   assert.ok(Math.abs(old.length()-SWIMMING.speed)<1e-6);replay.end();assert.equal(legacySwimmingReplay(),false);
   console.log(JSON.stringify({speeds}));
-  console.log('PASS swim controls, water jump/double/rearm, paddle strokes, shallow water, tail trim, plunges, buoyancy, arm carry, air and surface discard, pool edge, always-skate pools and replay controls');
+  console.log('PASS swim controls, water jump/double/rearm, paddle strokes, held-X kicks, shallow water, tail trim, plunges, buoyancy, arm carry, air and surface discard, pool edge, always-skate pools and replay controls');
 }, {levelEntry:fixture(false)});

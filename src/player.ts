@@ -5150,7 +5150,7 @@ export class Player {
 
   private readonly sound = new PlayerSound();
   private wallMaterial: ContactMaterial = 'concrete';
-  private handMotion: 'crawl' | 'swim' | null = null;
+  private strokeMotion: 'crawl' | 'swim' | 'kick' | null = null;
 
   private supportSound(hit = this.groundHit): ContactMaterial {
     const wet = hit && this.runLevel?.wetsFeet?.(this.pos.x,hit.y,this.pos.z);
@@ -5199,23 +5199,26 @@ export class Player {
     });
   }
 
-  private updateHandAudio(hint: string): void {
+  private updateStrokeAudio(hint: string): void {
     const motion = hint==='player.crawl' && this.grounded && !this.isBailing ? 'crawl' :
-      hint==='player.swim' && this.swimming ? 'swim' : null;
-    const hands = this.footstepAudio.hands;
-    if (this.handMotion !== motion) hands.reset();
-    this.handMotion = motion;
-    if (!motion || !this.wristL || !this.wristR) { hands.reset(); return; }
-    // Arm swing relative to the other hand removes body bob and wave motion.
-    const normal = motion==='swim' ? THREE.Object3D.DEFAULT_UP : this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
-    const left = this.wristL.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
-    const right = this.wristR.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
-    for (const side of hands.sample([left,right],true)) {
+      hint==='player.swim' && this.swimming ? (this.paddleboarding && this.paddle.kick > .3 ? 'kick' : 'swim') : null;
+    const contacts = this.footstepAudio.hands;
+    if (this.strokeMotion !== motion) contacts.reset();
+    this.strokeMotion = motion;
+    const leftLimb = motion === 'kick' ? this.ankleL : this.wristL;
+    const rightLimb = motion === 'kick' ? this.ankleR : this.wristR;
+    if (!motion || !leftLimb || !rightLimb) { contacts.reset(); return; }
+    // Relative lift removes body bob and waves. Move the wake to the
+    // actual downstroke when both palms are supporting the rider.
+    const normal = motion==='crawl' ? this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP : THREE.Object3D.DEFAULT_UP;
+    const left = leftLimb.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
+    const right = rightLimb.getWorldPosition(_plantV).sub(this.renderPosition).dot(normal);
+    for (const side of contacts.sample([left,right],true)) {
       if (this.paddleboarding) {
-        if (!this.paddle.stroking) continue;
-        this.swimEffects?.ripple((side === 'left' ? this.wristL : this.wristR).getWorldPosition(_plantV), .1);
+        if (motion !== 'kick' && this.paddle.armStroke <= .12) continue;
+        this.swimEffects?.ripple((side === 'left' ? leftLimb : rightLimb).getWorldPosition(_plantV), .1);
       }
-      this.footstepAudio.palm(side,motion==='swim' ? 'water' : this.supportSound(),motion==='swim');
+      this.footstepAudio.palm(side,motion==='crawl' ? this.supportSound() : 'water',motion!=='crawl');
     }
   }
 
@@ -5223,7 +5226,7 @@ export class Player {
    * No forward-speed timer: lateral/backward motion uses the same actual feet. */
   updateFootstepAudio(): void {
     const hint = this.animationClipHint;
-    this.updateHandAudio(hint);
+    this.updateStrokeAudio(hint);
     if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.sliding ||
         this.isBailing || this.slipping || this.teetering || this.resultsPose || this.worldMapBaseScale !== null ||
         (hint !== 'player.run' && hint !== ICE_WALK_CLIP_ID && hint !== STICKY_WALK_CLIP_ID) || this.proceduralFootwear.length !== 2) {
@@ -7780,7 +7783,10 @@ export class Player {
           this.swimJumpAir = true;
         }
         this.paddle.steer(dt, this.walkVelocity);
-        this.paddle.rise = THREE.MathUtils.clamp(this.vVel / 12, -1, 1);
+        // Soften a direction change in the held pose on an immediate
+        // second jump, including one launched mid-splashdown.
+        const rise = THREE.MathUtils.clamp(this.vVel / 12, -1, 1);
+        this.paddle.rise += THREE.MathUtils.clamp(rise - this.paddle.rise, -12 * dt, 12 * dt);
       } else if (this.state === 'ride' && this.grounded) {
         if (this.paddle.jumping) {
           this.paddle.leave('land');
@@ -7966,6 +7972,7 @@ export class Player {
   }
 
   private discardPaddleboard(): void {
+    this.paddlePose?.captureRelease();
     this.throwBoard(true);
     if (this.looseBoard) {
       // Push the real deck across the surface, clear of the swimming arms.
@@ -7976,8 +7983,7 @@ export class Player {
       this.flyBoardVel.y = this.carryingPaddleboard ? this.vVel + .8 : 2.1;
       this.flyBoardAng.set(.8, 2.4, -1.6);
     }
-    if (this.carryingPaddleboard) this.paddle.reset();
-    else this.paddle.leave('discard');
+    this.paddle.leave('discard');
     this.charging = false;
     this.chargeTimer = 0;
     this.swimImmersion = SWIMMING.idleImmersion;
@@ -8057,7 +8063,10 @@ export class Player {
         return;
       }
     }
-    if (mounted) this.paddle.step(dt, this.swimVelocity, this.charging);
+    if (mounted) {
+      const kicking = input.jumpHeld && !input.jumpCancelled && Math.hypot(input.moveX, input.moveY) > .05;
+      this.paddle.step(dt, this.swimVelocity, this.charging, kicking);
+    }
     const exitDepth = mounted && !deepWaterPhysics() ? LEGACY_PADDLEBOARD.exitDepth : SWIMMING.exitDepth;
     if (ground && nextSurface - ground.y < exitDepth && ground.normal.y > .65) {
       if (mounted && deepWaterPhysics()) this.paddle.beachLift = Math.max(0, this.pos.y - ground.y);
@@ -31591,7 +31600,7 @@ export class Player {
     // A caught rope stretches the arms and torso as the weight comes on, and they spring back (last frame's state).
     const ropeStretch = this.ropeBody.deformations();
     if (ropeStretch) this.playerAnimationBridge.modulateDeformations(ropeStretch);
-    const paddlePose = this.paddleboarding || this.carryingPaddleboard || (this.paddle.exit === 'discard' ? this.swimming :
+    const paddlePose = this.paddleboarding || this.carryingPaddleboard || (this.paddle.exit === 'discard' ? this.swimming || this.waterJumping :
       this.paddle.exit === 'shore' && (this.state === 'air' || this.state === 'ride') && this.freeSkate &&
       !this.isBailing && !this.wallriding && !this.grabbing && this.flipT <= 0);
     if (paddlePose) this.playerAnimationBridge.modulateDeformations(this.paddle.deformations());
