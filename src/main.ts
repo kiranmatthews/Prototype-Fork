@@ -888,9 +888,9 @@ const BOULDER_FOV = 27;
 const camera = new THREE.PerspectiveCamera(TUNING.camFov, 1, 0.1, 400);
 const cameraPortraitFraming = new CameraPortraitFraming();
 function frameResults(shot: ResultsPresentation): void {
-  // The lens covers the entire canvas. The results card stays in the tappable viewport.
-  shot.frameCamera(camera, renderQualitySizes.viewportWidth, renderQualitySizes.viewportHeight,
-    gameFlow.resultsSceneViewport(window.innerWidth, window.innerHeight));
+  const { viewportWidth, viewportHeight } = renderQualitySizes;
+  shot.frameCamera(camera, viewportWidth, viewportHeight,
+    gameFlow.resultsSceneViewport(viewportWidth, viewportHeight));
 }
 async function prepareActivePresentationAssets(): Promise<void> {
   if (resultsPresentation) frameResults(resultsPresentation);
@@ -1293,7 +1293,9 @@ function resize(): void {
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
   if (homeScreenSize) {
     const size = homeScreenSize(w, h);
-    document.documentElement.style.setProperty("--game-extra-width", (size.w - w) + "px");
+    const page = document.documentElement;
+    page.style.setProperty("--game-extra-width", size.extraWidth + "px");
+    page.toggleAttribute("data-status-column", size.statusColumn);
     w = size.w;
     h = size.h;
   }

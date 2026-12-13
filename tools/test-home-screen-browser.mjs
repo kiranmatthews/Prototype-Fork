@@ -63,7 +63,15 @@ try {
     assert.deepEqual(await page.locator('#app canvas').boundingBox(), { x: 0, y: 0, width, height });
     assert.equal(await page.evaluate(() => window.__game.camera.aspect), width / height);
   }
+  async function checkLifeEdge(expected) {
+    // A late safe inset can arrive one ResizeObserver callback after rotation.
+    await page.waitForFunction(expected => {
+      const el = document.querySelector('.hud-life-row');
+      return el && Math.abs(el.offsetLeft + el.offsetWidth - expected) <= 1;
+    }, expected);
+  }
   await checkGame(951, 669);
+  await checkLifeEdge(867 - 12);
   // Once the page returns to unit scale, neither the camera nor canvas
   // should change. Restore the browser's own metrics for rotation checks.
   await page.evaluate(() => {
@@ -75,18 +83,29 @@ try {
   assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight, visualViewport.scale]), [867, 669, 1]);
   await checkGame(951, 669);
   const right = await page.locator('.tc-cluster').boundingBox();
-  assert.equal(right.x + right.width, 867 - 16, 'the fixed buttons should clear the rail only once');
+  assert.equal(right.x + right.width, 951 - 16, 'the action buttons mirror the pad across the display');
+  assert.equal((await page.locator('.tc-pad').boundingBox()).x, 16);
   for (const [key, action] of Object.entries({ x: 'jumpHeld', o: 'grabHeld', sq: 'spinHeld', tri: 'grindHeld' })) {
     const box = await page.locator('[data-touch-button="' + key + '"]').boundingBox();
+    if (key === 'o') assert.ok(box.x + box.width / 2 > 867, 'Grab must exercise the column');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart',
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
     assert.ok(await page.evaluate(action => window.__touch[action], action), key);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await page.evaluate(action => window.__touch[action], action), false, key + ' released');
   }
+  const transfer = await page.locator('[data-touch-trigger="transfer"]').boundingBox();
+  assert.ok(transfer.x + transfer.width / 2 > 867);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart',
+    touchPoints: [{ x: transfer.x + transfer.width / 2, y: transfer.y + transfer.height / 2 }] });
+  assert.ok(await page.evaluate(() => window.__touch.transferActive() && !window.__touch.grindHeld));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await page.evaluate(() => window.__touch.transferActive()), false);
   for (const inset of [24, 84]) {
     await rail(inset);
     await checkGame(951, 669);
-    assert.equal(await page.locator('.tc-cluster').evaluate(el => el.getBoundingClientRect().right), 867 - 16);
+    await checkLifeEdge(867 - 12);
+    assert.equal(await page.locator('.tc-cluster').evaluate(el => el.getBoundingClientRect().right), 951 - 16);
   }
   await page.setViewportSize({ width: 867, height: 594 });
   await checkGame(951, 669);
@@ -97,8 +116,11 @@ try {
   await checkGame(669, 951);
   await page.setViewportSize({ width: 951, height: 669 });
   await checkGame(951, 669);
+  await rail(0);
+  await checkLifeEdge(951 - 42);
   await rail(84);
-  assert.equal(await page.locator('.tc-cluster').evaluate(el => el.getBoundingClientRect().right), 951 - 84 - 8);
+  await checkLifeEdge(951 - 84 - 12);
+  assert.equal(await page.locator('.tc-cluster').evaluate(el => el.getBoundingClientRect().right), 951 - 16);
   await page.setViewportSize({ width: 680, height: 535 });
   await checkGame(680, 535); // A genuinely smaller window stays windowed.
 
@@ -116,6 +138,19 @@ try {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   assert.ok(info.includes('Window 867 × 594') && info.includes('Canvas 951 × 669'), info);
   assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
+  for (const inset of [0, 24, 84]) {
+    await rail(inset);
+    const title = await page.locator('.game-logo').boundingBox();
+    assert.ok(Math.abs(title.x + title.width / 2 - 951 / 2) < 1, 'the status inset must not shift the title');
+  }
+  await page.setViewportSize({ width: 951, height: 669 });
+  await rail(84);
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-status-column'));
+  const fullTitle = await page.locator('.game-logo').boundingBox();
+  assert.deepEqual([fullTitle.x, fullTitle.width], [16, 919], 'a full page with a status inset keeps normal margins');
+  await page.setViewportSize({ width: 867, height: 594 });
+  await rail(0);
+  await checkGame(951, 669);
   await page.locator('.game-launch-card button').first().tap();
   await page.waitForFunction(() => document.fullscreenElement === document.documentElement &&
     window.__game.gameFlow.currentScreen !== 'launch', null, { timeout: 10000 });

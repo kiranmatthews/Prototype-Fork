@@ -4,6 +4,9 @@ declare const __BUILD_TAG__: string;
 // 951-point screen with *zero* horizontal safe-area insets. Insets describe
 // where controls can go. They don't measure how much of the screen is missing.
 const MAX_STRIP = 140;
+// The Duo's status column is 84 points. The landscape sensor inset on a
+// conventional iPhone is smaller (up to 59 points).
+const MIN_STATUS_INSET = 76;
 
 function isHomeScreen(): boolean {
   const ios = navigator as Navigator & { standalone?: boolean };
@@ -86,7 +89,12 @@ export function installHomeScreen(resize: () => void) {
     include(window.outerWidth, window.outerHeight);
     const visual = window.visualViewport;
     if (!fitted && visual?.scale === 1) include(Math.round(visual.width), Math.round(visual.height));
-    return { w, h };
+    // A restored innerWidth can already include the column. Compare to
+    // the page itself. Other launches expose a full page and a large inset.
+    const extraWidth = Math.max(0, w - (document.documentElement.clientWidth || width));
+    const statusColumn = w > h && (extraWidth > 0 ||
+      parseFloat(getComputedStyle(probe).paddingRight) >= MIN_STATUS_INSET);
+    return { w, h, extraWidth, statusColumn };
   }
 }
 
@@ -108,7 +116,7 @@ function installScreenReadout(probe: HTMLElement): void {
       info.lang = 'en';
       info.translate = false;
       info.id = 'game-screen-info';
-      info.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;' +
+      info.style.cssText = 'position:absolute;left:calc(var(--vw,100vw) / 2);top:calc(var(--vh,100vh) / 2);transform:translate(-50%,-50%);z-index:150;' +
         'pointer-events:none;background:#111e;color:white;font:12px/1.5 monospace;margin:0;padding:12px';
       info.textContent = [
         'Build ' + __BUILD_TAG__,

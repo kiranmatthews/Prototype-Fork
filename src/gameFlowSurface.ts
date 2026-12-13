@@ -263,22 +263,22 @@ function stableButtonColor(
 
 function rectFrom(
   element: Element,
-  origin: Readonly<{ left: number; top: number }>,
+  origin: Readonly<ReturnType<typeof presentationCssViewport>>,
 ): GameFlowSurfaceRect | null {
   const rect = element.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return null;
-  let left = -Infinity, top = -Infinity, right = Infinity, bottom = Infinity;
-  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+  // Mirror the menu's scroll clips onto the canvas. The document can be
+  // narrower than the canvas in a Home Screen app and is not a menu clip.
+  let left = origin.left, top = origin.top, right = left + origin.width, bottom = top + origin.height;
+  for (let ancestor = element.parentElement; ancestor && ancestor !== element.ownerDocument?.body; ancestor = ancestor.parentElement) {
     const style = getComputedStyle(ancestor), bounds = ancestor.getBoundingClientRect();
     if (/(hidden|auto|scroll|clip)/.test(style.overflowX)) { left = Math.max(left,bounds.left); right = Math.min(right,bounds.right); }
     if (/(hidden|auto|scroll|clip)/.test(style.overflowY)) { top = Math.max(top,bounds.top); bottom = Math.min(bottom,bounds.bottom); }
   }
   if (rect.right <= left || rect.left >= right || rect.bottom <= top || rect.top >= bottom) return null;
-  const clipped = Number.isFinite(left) || Number.isFinite(top);
   return Object.freeze({
     x: rect.left - origin.left, y: rect.top - origin.top, width: rect.width, height: rect.height,
-    ...(clipped ? {clip: {x:Math.max(left,0)-origin.left, y:Math.max(top,0)-origin.top,
-      width:Math.min(right,window.innerWidth)-Math.max(left,0), height:Math.min(bottom,window.innerHeight)-Math.max(top,0)}} : {}),
+    clip: {x:left-origin.left, y:top-origin.top, width:right-left, height:bottom-top},
   });
 }
 
@@ -313,13 +313,9 @@ export function snapshotGameFlowSurface(
   source: Readonly<GameFlowSurfaceDomSource>,
 ): GameFlowSurfaceRenderState {
   const rootRect = source.root.getBoundingClientRect();
-  const display = presentationCssViewport(rootRect);
-  const sourceWidth = display.width;
-  const sourceHeight = display.height;
-  const origin = {
-    left: display.left,
-    top: display.top,
-  };
+  const origin = presentationCssViewport(rootRect);
+  const sourceWidth = origin.width;
+  const sourceHeight = origin.height;
   const visible =
     source.screen !== null && !source.transitionActive && !source.root.hidden;
   if (!visible) {

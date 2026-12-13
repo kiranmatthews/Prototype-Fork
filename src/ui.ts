@@ -647,7 +647,7 @@ export class UI {
     this.bonusTitleEl = div("hud-reveal hud-bonus-title");
     this.bonusTitleAnimation = new BonusTitleAnimation(this.bonusTitleEl);
 
-    // Bottom-right life portrait; the Special ring shares its exact anchor.
+    // The life portrait and Special ring share one top-right anchor.
     // The top-right column is reserved for explicit run-mode clock/score UI.
     const tr = div("hud-tr");
     const livesRow = div("hud-counter hud-reveal hud-life-row");
@@ -1374,8 +1374,8 @@ export class UI {
     if (cs.display === "none" || cs.visibility === "hidden") return null;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return null;
-    const w = window.innerWidth || 1;
-    const h = window.innerHeight || 1;
+    const w = this.gameHudLayer.clientWidth || window.innerWidth || 1;
+    const h = this.gameHudLayer.clientHeight || window.innerHeight || 1;
     return { x: (r.left + r.width / 2) / w, y: (r.top + r.height / 2) / h };
   }
 
@@ -2308,8 +2308,13 @@ export class UI {
           scale 340ms cubic-bezier(0.16, 1.62, 0.32, 1),
           visibility 0s;
       }
+      /* Leave room for the ring beside the Duo clock. Bonus lives are
+         already down at the bottom, clear of the status icons. */
+      html[data-status-column] .game-hud-layer:not(.hud-bonus) {
+        --life-clearance: calc(max(var(--game-extra-width, 0px), env(safe-area-inset-right, 0px)) + 12px);
+      }
       .hud-life-row {
-        position: fixed; right: 30px; top: 20px; bottom: auto; z-index: 10;
+        position: fixed; right: max(30px, var(--life-clearance, 0px)); top: 20px; bottom: auto; z-index: 10;
         margin: 0; gap: 8px; pointer-events: none;
         --hud-reveal-x: 14px;
         transform-origin: right center;

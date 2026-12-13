@@ -718,6 +718,24 @@ export class TouchControls {
       e.preventDefault();
     };
     zone.addEventListener('pointerdown', down);
+    // In the Duo's extra column the browser can deliver a tap to the page,
+    // with the right coordinates but no button target. Reuse the normal
+    // press/capture/release path only for unclaimed touches in this zone.
+    if (!this.actionHost) window.addEventListener('pointerdown', e => {
+      const page = document.documentElement;
+      if (!page?.hasAttribute('data-status-column') || !this.accepts(e) ||
+          e.clientX < page.clientWidth || this.buttonsBlocked() || e.defaultPrevented) return;
+      const bounds = zone.getBoundingClientRect();
+      if (e.clientX >= bounds.right || e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
+      for (const [key, el] of this.triggerEls) {
+        const r = el.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) {
+          this.pressTrigger(key, el, e);
+          return;
+        }
+      }
+      down(e);
+    }, { passive: false });
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -774,12 +792,7 @@ export class TouchControls {
       el.setAttribute('aria-label', label); el.setAttribute('aria-pressed', 'false');
       el.dataset.touchTrigger = key;
       this.addButtonInk(el, glyph, label);
-      el.addEventListener('pointerdown', e => {
-        if (!this.accepts(e) || this.buttonsBlocked()) return;
-        this.triggerTouches.set(e.pointerId, key); this.capture(el, e);
-        if (key === 'transfer') this.transferPresses.add(this.pointerOwners.get(e.pointerId)!);
-        this.refreshTriggers(); e.preventDefault();
-      });
+      el.addEventListener('pointerdown', e => this.pressTrigger(key, el, e));
       el.addEventListener('click', event => {
         event.preventDefault(); el.blur();
         if (event.detail === 0 && !this.buttonsBlocked()) {
@@ -793,6 +806,13 @@ export class TouchControls {
       row.appendChild(el); this.triggerEls.set(key, el);
     }
     zone.appendChild(row);
+  }
+
+  private pressTrigger(key: TriggerKey, el: HTMLElement, e: PointerEvent): void {
+    if (!this.accepts(e) || this.buttonsBlocked()) return;
+    this.triggerTouches.set(e.pointerId, key); this.capture(el, e);
+    if (key === 'transfer') this.transferPresses.add(this.pointerOwners.get(e.pointerId)!);
+    this.refreshTriggers(); e.preventDefault();
   }
 
   private refreshTriggers(): void {
@@ -878,9 +898,7 @@ export class TouchControls {
       }
       body.tc-on {
         --tc-left-edge: max(16px, calc(env(safe-area-inset-left) + 8px));
-        /* Fixed controls already stop at the layout viewport. Count only
-           the part of the status rail that overlaps that viewport. */
-        --tc-right-edge: max(16px, calc(env(safe-area-inset-right) + 8px - var(--game-extra-width, 0px)));
+        --tc-right-edge: max(16px, calc(env(safe-area-inset-right) + 8px));
         --tc-bottom-edge: max(18px, calc(env(safe-area-inset-bottom) + 10px));
         --tc-top-edge: max(8px, env(safe-area-inset-top));
         --tc-size: min(clamp(144px, 40vh, 176px), calc((100vw - var(--tc-left-edge) - var(--tc-right-edge) - 16px) / 2));
@@ -924,6 +942,9 @@ export class TouchControls {
       body.side-panel-right-open:not(.game-debug-hidden) .tc-pause { display: none !important; }
       .tc-left { left: 0; width: 50vw; height: 52%; }
       .tc-right { right: 0; width: 50vw; height: max(62%, calc(var(--tc-size) + var(--tc-bottom-edge) + 62px)); }
+      html[data-status-column] body.tc-on { --tc-right-edge: 16px; }
+      html[data-status-column] .tc-zone { width: calc(var(--vw) / 2); }
+      html[data-status-column] .tc-right { left: calc(var(--vw) / 2); right: auto; }
       /* the two groups: identical footprint, identical height, identical
          distance from their screen edge — a matched pair */
       .tc-pad, .tc-cluster {
@@ -993,7 +1014,7 @@ export class TouchControls {
         right: max(42px, var(--tc-right-edge));
       }
       body.tc-on .hud-life-row {
-        right: max(42px, var(--tc-right-edge));
+        right: max(42px, var(--tc-right-edge), var(--life-clearance, 0px));
         top: max(8px, env(safe-area-inset-top));
         bottom: auto;
       }

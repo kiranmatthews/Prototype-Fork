@@ -39,21 +39,36 @@
       }
       /* WebKit can fill the status column with a fixed layer's background
          when that layer spans the viewport edge. This includes the invisible
-         input layers over the game. Anchor them to the non-scrolling page
-         instead, keeping buttons inside the touchable part of the screen. */
+         input layers over the game. Anchor them to the non-scrolling page. */
       .bonus-transfer-canvas { position: fixed; }
       html[data-home-screen] body { position: relative; overflow: visible; }
       html[data-home-screen] :is(
         #app, #game-startup, .game-loading-motion, .game-transition-curtain,
         .game-shell, .world-map-ui, .competition-host, .storm-dialogue-ui,
-        .tc-zone, .tc-look, .tc-pause, .bonus-transfer-canvas,
-        .hud-flash, .hud-fade, .hud-halo, .hud-death
+        .tc-zone, .tc-look, .tc-pause, .game-hud-layer, .storm-replay-ui
       ) { position: absolute; }
       html[data-home-screen] #app { top: 0; left: 0; }
-      /* Only artwork extends beyond the layout viewport. */
+      /* Give the menus, map and HUD the same centre as the camera while
+         keeping the non-scrolling page at WebKit's layout width. */
       #app, .game-loading-motion, .game-transition-curtain,
-      html[data-home-screen] :is(#game-startup, .hud-flash, .hud-fade, .hud-halo, .hud-death) {
+      html[data-home-screen] :is(
+        #game-startup, .game-shell, .world-map-ui, .game-hud-layer,
+        .competition-host, .storm-dialogue-ui
+      ) {
         width: var(--vw, 100%); height: var(--vh, 100%);
+      }
+      html[data-home-screen] .game-hud-layer { inset: 0; pointer-events: none; }
+      html[data-home-screen] .game-hud-layer > :not(.hud-tl),
+      html[data-home-screen] .game-hud-layer:not(.hud-bonus) > .hud-tl,
+      html[data-home-screen] .game-hud-layer.hud-bonus :is(.hud-fruit-row, .hud-crate-row) {
+        position: absolute;
+      }
+      html[data-home-screen] .storm-replay-ui { left: calc(var(--vw, 100vw) / 2); }
+      /* WebKit can report the column as an inset, as missing width or
+         both. Use the normal touch menu margins in each case. */
+      html[data-status-column] :is(body.tc-on, body[data-prompt-family="touch"])
+        :is(.game-shell .game-shell-panel, .competition-host:not(.is-running)) {
+        padding-inline: 16px;
       }
       /* image-rendering is set live from main.ts's resize(): pixelated only
          when renderScale drops below 0.7, smooth linear upscale otherwise. */

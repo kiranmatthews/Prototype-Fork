@@ -452,7 +452,7 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
 }
 :is(body[data-prompt-family="touch"],body.tc-on) .game-menu-hints { display:none; }
 :is(body[data-prompt-family="touch"],body.tc-on) .game-shell .game-map-close {
-  top:max(8px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right));
+  top:max(8px,env(safe-area-inset-top)); right:max(calc(12px + var(--game-extra-width,0px)),env(safe-area-inset-right));
 }
 .game-pause-actions .game-menu-list,.game-options-layout .game-toggle-list {
   overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
@@ -566,7 +566,7 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
 :is(body[data-prompt-family="touch"],body.tc-on) .game-level-label { min-width:0; }
 :is(body[data-prompt-family="touch"],body.tc-on) .game-level-mark { flex:none; }
 :is(body[data-prompt-family="touch"],body.tc-on) .game-screen-level-select .game-map-close {
-  top:max(12px,env(safe-area-inset-top)); right:max(16px,env(safe-area-inset-right));
+  top:max(12px,env(safe-area-inset-top)); right:max(calc(16px + var(--game-extra-width,0px)),env(safe-area-inset-right));
 }
 @media(max-aspect-ratio:1/1) {
   :is(body[data-prompt-family="touch"],body.tc-on) .game-level-columns {

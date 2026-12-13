@@ -16,6 +16,8 @@ export class BonusTransferHud {
   private face!:HTMLImageElement;
   private faceUrl='';
   private frame:BonusTransferFrame|null=null;
+  private layoutWidth=1;
+  private layoutHeight=1;
   private fruitSource: Rect = {x:0,y:0,width:0,height:0};
   private labels:{text:string;x:number;y:number;cap:number;maxWidth:number}[]=[];
   private faceRect: Rect | null = null;
@@ -43,7 +45,8 @@ export class BonusTransferHud {
     this.frame=frame;this.canvas.style.display=frame?'block':'none';
     if(!frame){this.icons.length=0;this.semantic.textContent='';return;}
     if(fruitSource)this.fruitSource=fruitSource;
-    const w=window.innerWidth,h=window.innerHeight;
+    const w=this.layoutWidth=this.canvas.clientWidth||window.innerWidth;
+    const h=this.layoutHeight=this.canvas.clientHeight||window.innerHeight;
     const dpr=Math.min(2,window.devicePixelRatio||1);
     if(this.canvas.width!==Math.round(w*dpr)||this.canvas.height!==Math.round(h*dpr)){
       this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
@@ -60,12 +63,13 @@ export class BonusTransferHud {
     const f=this.frame!;this.icons.length=0;this.faceRect=null;this.labels=[];
     const cap=Math.min(h*.092,w*.075),icon=Math.min(h*.105,w*.1),gap=Math.min(10,w*.012),top=h*.08;
     const fruitX=w*.06;
+    const lifeRight=Math.min(w*.94,(document.documentElement?.clientWidth||window.innerWidth)-12);
     const texts={fruit:String(f.parent.fruit),boxes:`${f.parent.boxes}/${f.receipt.parent.totalBoxes}`,lives:String(f.parent.lives)};
     for(const kind of ['fruit','boxes','lives'] as const){
       const maxWidth=w*.27-icon-gap;
       const measured=(layoutRooAtlas(ROO_ATLAS_METRICS.counter,texts[kind],0)?.width??2)*cap;
       const pair=icon+gap+Math.min(maxWidth,measured);
-      const x=kind==='fruit'?fruitX:kind==='boxes'?(w-pair)/2:w*.94-pair;
+      const x=kind==='fruit'?fruitX:kind==='boxes'?(w-pair)/2:lifeRight-pair;
       const rect={x,y:top,width:icon,height:icon};
       this.labels.push({text:texts[kind],x:x+icon+gap,y:top+icon*.48,cap,maxWidth});
       if(kind==='lives')this.faceRect=rect;
@@ -82,7 +86,7 @@ export class BonusTransferHud {
   }
   paint(ctx:CanvasRenderingContext2D,width:number,height:number){
     if(!this.frame)return;
-    ctx.save();ctx.scale(width/window.innerWidth,height/window.innerHeight);
+    ctx.save();ctx.scale(width/this.layoutWidth,height/this.layoutHeight);
     for(const l of this.labels){
       if(this.painter.draw(ctx,l.text,l.x,l.y,{size:l.cap,maxWidth:l.maxWidth,palette:'counter',alpha:this.frame.alpha}))continue;
       // A missing/offline atlas must never hide the reward receipt.

@@ -213,22 +213,22 @@ export class WorldMapUI {
       .world-map-semantic { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
       .world-map-touch-surface { display:none; position:absolute; inset:0; touch-action:none; user-select:none; }
       .world-map-island-name { position:absolute; left:max(28px,env(safe-area-inset-left)); top:max(25px,env(safe-area-inset-top)); max-width:43vw; margin:0; color:#fff; font-family:"Staging Secondary",Impact,sans-serif; font-size:clamp(24px,2.5vw,36px); font-weight:700; line-height:1; white-space:nowrap; -webkit-text-stroke:1px #000; paint-order:stroke fill; text-shadow:.5px .5px 0 #000,1px 1px 0 #000,1.5px 1.5px 0 #000,2px 2px 0 #000,2.5px 2.5px 0 #000,3px 3px 0 #000,3.5px 3.5px 0 #000,4px 4px 0 #000; }
-      .world-map-level-card { position:absolute; left:max(28px,env(safe-area-inset-left)); top:calc(max(25px,env(safe-area-inset-top)) + 40px); width:min(650px,43vw); aspect-ratio:2.45; }
-      .world-map-trial { position:absolute; right:max(30px,env(safe-area-inset-right)); top:max(30px,env(safe-area-inset-top)); width:min(350px,26vw); aspect-ratio:.96; }
+      .world-map-level-card { position:absolute; left:max(28px,env(safe-area-inset-left)); top:calc(max(25px,env(safe-area-inset-top)) + 40px); width:min(650px,43%); aspect-ratio:2.45; }
+      .world-map-trial { position:absolute; right:max(30px,env(safe-area-inset-right)); top:max(30px,env(safe-area-inset-top)); width:min(350px,26%); aspect-ratio:.96; }
       .world-map-enter-touch { display:none; }
       .world-map-action { border:0; color:#fff8db; font-family:inherit; cursor:pointer; touch-action:manipulation; }
       .world-map-action:focus-visible { outline:2px solid #e8f0f4; outline-offset:4px; border-radius:3px; }
       .world-map-action:hover strong { filter:brightness(1.2); }
       .world-map-actions { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; display: flex; flex-wrap:wrap; justify-content:center; gap: clamp(6px, 1.5vw, 26px); padding: 0; background: none; border: 0; }
-      .world-map-actions { width:max-content; max-width:calc(100vw - 24px); }
+      .world-map-actions { width:max-content; max-width:calc(100% - 24px); }
       .world-map-action { display:flex; align-items:center; gap:9px; padding:4px 5px; min-height:44px; background:transparent; flex-shrink:0; }
       .world-map-action strong { font-size:calc(clamp(19px, 1.65vw, 32px) * 41 / 32); line-height:1.15; white-space:nowrap; }
       .world-map-action .input-glyph { --prompt-icon-size:clamp(34px,2.5vw,48px); }
       @media (max-width:980px) {
         .world-map-actions { gap:5px; }
         .world-map-island-name { left:max(14px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top)); max-width:46vw; }
-        .world-map-level-card { left:max(14px,env(safe-area-inset-left)); top:calc(max(10px,env(safe-area-inset-top)) + 36px); width:46vw; }
-        .world-map-trial { right:max(14px,env(safe-area-inset-right)); top:max(10px,env(safe-area-inset-top)); width:min(240px,29vw); }
+        .world-map-level-card { left:max(14px,env(safe-area-inset-left)); top:calc(max(10px,env(safe-area-inset-top)) + 36px); width:46%; }
+        .world-map-trial { right:max(14px,env(safe-area-inset-right)); top:max(10px,env(safe-area-inset-top)); width:min(240px,29%); }
       }
       @media (max-height:520px) {
         .world-map-actions { bottom:max(10px,env(safe-area-inset-bottom)); }
