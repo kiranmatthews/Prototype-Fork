@@ -37,11 +37,24 @@
         -webkit-user-select: text;
         user-select: text;
       }
-      /* Keep the document at the layout viewport. Only the game surface
-         and loading layers can extend into the status column. */
-      #app { width: var(--vw, 100%); height: var(--vh, 100%); }
+      /* WebKit can fill the status column with a fixed layer's background
+         when that layer spans the viewport edge. This includes the invisible
+         input layers over the game. Anchor them to the non-scrolling page
+         instead, keeping buttons inside the touchable part of the screen. */
+      .bonus-transfer-canvas { position: fixed; }
       html[data-home-screen] body { position: relative; overflow: visible; }
-      html[data-home-screen] #app { position: absolute; top: 0; left: 0; }
+      html[data-home-screen] :is(
+        #app, #game-startup, .game-loading-motion, .game-transition-curtain,
+        .game-shell, .world-map-ui, .competition-host, .storm-dialogue-ui,
+        .tc-zone, .tc-look, .tc-pause, .bonus-transfer-canvas,
+        .hud-flash, .hud-fade, .hud-halo, .hud-death
+      ) { position: absolute; }
+      html[data-home-screen] #app { top: 0; left: 0; }
+      /* Only artwork extends beyond the layout viewport. */
+      #app, .game-loading-motion, .game-transition-curtain,
+      html[data-home-screen] :is(#game-startup, .hud-flash, .hud-fade, .hud-halo, .hud-death) {
+        width: var(--vw, 100%); height: var(--vh, 100%);
+      }
       /* image-rendering is set live from main.ts's resize(): pixelated only
          when renderScale drops below 0.7, smooth linear upscale otherwise. */
       #app canvas { width: 100% !important; height: 100% !important; display: block; }

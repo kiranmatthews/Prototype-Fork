@@ -9,6 +9,7 @@ import { mapSkateboardSettings, DEFAULT_MAP_SKATEBOARD_SETTINGS } from "./skateb
 import { TIME_MEDALS, defaultMedalTimes, type MedalTimes, type TimeMedal } from "./campaign";
 import { setTimeMedalTier, TIME_MEDAL_COLORS } from "./timeMedalModel";
 import { COLOURED_GEMS, type ColouredGemColour } from './colouredGems';
+import { presentationCssViewport } from './presentationCssViewport';
 
 export interface MapLevelCardData {
   key: string;
@@ -202,11 +203,12 @@ export class MapLevelPresentation {
     if (key !== this.inkKey) { this.updateBoard(false); this.paint(data); this.inkKey = key; }
     else if(lightPhase!==this.lightPhase)this.paint(data,false);
     this.lightPhase=lightPhase;
-    const w = window.innerWidth, h = window.innerHeight;
+    // Match the map's camera surface even when the touch layer is narrower.
+    const { width: w, height: h, left, top } = presentationCssViewport();
     this.camera.left = -w / 2; this.camera.right = w / 2;
     this.camera.top = h / 2; this.camera.bottom = -h / 2; this.camera.updateProjectionMatrix();
     const phase = this.flip.phase, lift = Math.sin(Math.PI * phase);
-    this.anchor.position.set(rect.x + rect.width / 2 - w / 2, h / 2 - rect.y - rect.height / 2 + lift * 9, 0);
+    this.anchor.position.set(rect.x - left + rect.width / 2 - w / 2, h / 2 - (rect.y - top) - rect.height / 2 + lift * 9, 0);
     this.anchor.scale.setScalar(rect.width / 2.2);
     this.anchor.rotation.z = 0.085;
     this.deckPivot.rotation.x = -0.08 + Math.PI * 2 * (phase * phase * (3 - 2 * phase));
@@ -218,7 +220,7 @@ export class MapLevelPresentation {
     // The poster changes with the same hidden-face swap as the deck printing.
     const tr = this.trialHost.getBoundingClientRect();
     this.trial.visible = data.trialUnlocked && tr.width > 1 && tr.height > 1;
-    this.trial.position.set(tr.x + tr.width / 2 - w / 2, h / 2 - tr.y - tr.height / 2, 0);
+    this.trial.position.set(tr.x - left + tr.width / 2 - w / 2, h / 2 - (tr.y - top) - tr.height / 2, 0);
     this.trial.scale.set(tr.width * 0.92, tr.height * 0.92, 1);
     this.trial.rotation.z = 0.06;
     const oldTarget = renderer.getRenderTarget(), oldFace = renderer.getActiveCubeFace(), oldMip = renderer.getActiveMipmapLevel();

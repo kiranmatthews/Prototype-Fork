@@ -23,7 +23,7 @@ export class BonusTransferHud {
 
   constructor(host:HTMLElement){
     this.canvas.className='bonus-transfer-canvas';
-    this.canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:12;display:none';
+    this.canvas.style.cssText='inset:0;width:100%;height:100%;pointer-events:none;z-index:12;display:none';
     this.canvas.setAttribute('aria-hidden','true');
     this.semantic.className='bonus-transfer-status';this.semantic.setAttribute('role','status');
     this.semantic.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
