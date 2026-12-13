@@ -43,3 +43,28 @@ export function walkableRiser(surfaces: ClamberSurfaces, x: number, z: number,
   }
   return false;
 }
+
+/** Fit the crawl across the treads carrying the knees and palms. Return
+ * a visual offset from the collision foot and the normal of that incline.
+ * A missing tread (a real drop) cannot pull the rider over the edge. */
+export function crawlTreads(surfaces: ClamberSurfaces, pos: Vector3, yaw: number, up: Vector3): number {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const height = (reach: number) => {
+    const y = tread(surfaces, pos.x + fx * reach, pos.z + fz * reach, pos.y, STAIR_RISE + .01);
+    if (y === null || Math.abs(y - pos.y) < .045) return 0;
+    return y - pos.y;
+  };
+  // The leading glove reaches past its plant before a rise. Start lifting
+  // then, but only pitch down once the palms actually pass a lip. Leave
+  // room for the trailing shoe as the knees come off the higher step.
+  const knees = height(-.78);
+  let palms = height(.76);
+  if (!palms && knees <= 0) palms = Math.max(0, height(1.22));
+  const grade = Math.max(-.55, Math.min(.55, (palms - knees) / 1.54));
+  up.set(-fx * grade, 1, -fz * grade).normalize();
+  // Uphill the chest has to lift before the centre crosses. Keep the
+  // trailing knee clear while the rider gathers on the new tread.
+  const chest = palms > 0 ? height(.22) - .22 * grade : -.08;
+  const centreClearance = knees < 0 ? -.25 * knees : -.08;
+  return Math.max(centreClearance, knees + .59 * grade, palms - .84 * grade, chest);
+}

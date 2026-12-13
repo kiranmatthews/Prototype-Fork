@@ -131,9 +131,10 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 3);
+    assert.equal(start.geometryPolicy, 4);
     assert.ok(isReplayFile({...start, geometryPolicy: 2}));
-    assert.ok(!isReplayFile({...start, geometryPolicy: 4}));
+    assert.ok(isReplayFile({...start, geometryPolicy: 3}));
+    assert.ok(!isReplayFile({...start, geometryPolicy: 5}));
     const guideTake = {...start, geometryPolicy: 1};
     assert.ok(isReplayFile(guideTake));
     playback.begin(guideTake);
@@ -376,6 +377,56 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     }
     for (let i = 0; i < 20; i++) stride(makeInput({ moveY: 1 }));
     assert.ok(p.pos.distanceTo(corner) > 1 && p.animationClipHint === 'player.run', 'could not leave the corner');
+
+    // 08-02-05 at 0:47. Hold the same approach for the whole flight.
+    // Losing contact used to turn each crawl step into a run-speed fall.
+    const wood = Math.atan2(.857, .515);
+    const crawl = makeInput({ moveY: 1, grabHeld: true });
+    const descend = () => {
+      walk(77.315, 18.4, 20.84, wood);
+      let drops = 0, airborne = 0, peak = 0, drawnStep = 0, tilt = 0;
+      for (let i = 0; i < 870; i++) {
+        const y = p.pos.y, drawn = y + p.stepRenderOffsetY;
+        peak = Math.max(peak, stride(crawl));
+        p.commitRenderStep(level);
+        if (y - p.pos.y > .65) drops++;
+        if (!p.grounded || !p.crawling) airborne++;
+        drawnStep = Math.max(drawnStep, Math.abs(p.pos.y + p.stepRenderOffsetY - drawn));
+        tilt = Math.max(tilt, 1 - p.crawlStepUp.y);
+        if (p.pos.y < 11.3) break;
+      }
+      return { drops, airborne, peak, drawnStep, tilt };
+    };
+    const stairs = descend();
+    assert.ok(stairs.drops === 10 && !stairs.airborne && stairs.peak < TUNING.crawlSpeed + .01 &&
+      stairs.drawnStep < .08 && stairs.tilt > .05, JSON.stringify(stairs));
+    for (let i = 0; i < 80; i++) { stride(crawl); p.commitRenderStep(level); }
+    assert.ok(p.crawlStepUp.y > .999 && Math.abs(p.stepRenderOffsetY) < .01, 'level out on the plaza');
+
+    // 1:35. The high corner of the pool skirt is at 19.93 m, but here
+    // the top of that face runs out at his soles. Cross at two speeds.
+    const leavePool = running => {
+      walk(80.70183, 17.27, 30.76418, Math.atan2(-.305, -.952));
+      if (running) p.walkRamp = 1;
+      let air = 0, peak = 0;
+      for (let i = 0; i < 55; i++) {
+        peak = Math.max(peak, stride(makeInput({ moveY: 1 })));
+        if (!p.grounded) air++;
+        else if (air) break;
+      }
+      return {air, peak, on: p.groundHit?.name};
+    };
+    for (const running of [false, true]) {
+      const exit = leavePool(running);
+      assert.ok(exit.air && exit.on === 'world_stairs_wood' && p.grounded && !p.isBailing &&
+        exit.peak < TUNING.walkSpeed + .05, JSON.stringify(exit));
+    }
+    playback.begin({ ...start, geometryPolicy: 3 });
+    try {
+      assert.ok(descend().airborne > 0, 'an older take keeps its airborne stair ticks');
+      assert.equal(leavePool(false).air, 0, 'an older take still meets the skirt');
+    } finally { playback.end(); }
+    assert.ok(leavePool(false).air, 'the live controller resumes after playback');
 
     // The first replay ends on this bank. Sweep through its recorded
     // headings at the default pitch, then look back across the pool.

@@ -48,10 +48,28 @@ export interface SolidQuery {
   groundStep?:number;
   /** Coping below a mounted board is not an obstruction to the rider. */
   soleClearance?:number;
+  /** On foot, compare the sole with the height here along a sloping side. */
+  localSole?:boolean;
   /** A side-only sweep must never turn a wall edge into a floor or ceiling. */
   lateral?:boolean;
   ignore?:(surface:SolidSurface)=>boolean;
   ignoreContact?:(mesh:THREE.Mesh,point:THREE.Vector3,normal:THREE.Vector3,top:number)=>boolean;
+}
+
+// Slice the side vertically at the contact, across its horizontal span.
+// The far end of a long ramp can extend metres above the foot at this end.
+function edgeHeight(a: THREE.Vector3, b: THREE.Vector3, u: number, v: number): number {
+  if (u * v > 0) return -Infinity;
+  if (Math.abs(u - v) < 1e-8) return Math.max(a.y, b.y);
+  return a.y + (b.y - a.y) * u / (u - v);
+}
+
+function wallHeightAt(tri: THREE.Triangle, point: THREE.Vector3, n: THREE.Vector3): number {
+  const { a, b, c } = tri;
+  const u = (a.x - point.x) * n.z - (a.z - point.z) * n.x;
+  const v = (b.x - point.x) * n.z - (b.z - point.z) * n.x;
+  const w = (c.x - point.x) * n.z - (c.z - point.z) * n.x;
+  return Math.max(edgeHeight(a, b, u, v), edgeHeight(b, c, v, w), edgeHeight(c, a, w, u));
 }
 
 /** Scene-independent hard-surface queries. Render LOD, visibility and materials
@@ -242,6 +260,18 @@ export class WorldSolids {
         if(oneSidedWall&&Math.abs(this.faceNormal.y)<.55&&this.normal.dot(this.faceNormal)<-.15)return;
         if(closing<=1e-9&&distance>=radius-.002)return;
         if(t>result.fraction+1e-8)return;
+        if (q.localSole && q.soleClearance !== undefined) {
+          const limit = Math.min(from.y, to.y) + q.soleClearance;
+          if (this.trianglePoint.y <= limit) {
+            const lip = wallHeightAt(this.tri, this.trianglePoint, this.tri.getNormal(this.faceNormal));
+            if (Number.isFinite(lip) && lip <= limit) return;
+          }
+          // Once the centre has crossed a rim, the heel can still overlap
+          // its side for a few falling ticks. Let outward travel clear it
+          // without a second shove. A return toward the wall still collides.
+          if (t === 0 && !surface.dynamic && to.y < from.y &&
+              this.normal.x * this.deltaA.x + this.normal.z * this.deltaA.z > 1e-7) return;
+        }
         if(q.ignoreContact?.(surface.mesh,this.trianglePoint,this.normal,top))return;
         const depth=Math.max(0,radius-distance);
         if(Math.abs(t-result.fraction)<1e-8&&result.surface&&depth<=result.depth)return;

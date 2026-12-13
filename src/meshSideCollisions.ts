@@ -34,7 +34,7 @@ export class MeshSideCollisions {
 
   resolve(previous: THREE.Vector3, position: THREE.Vector3,
     half: { x: number; y: number; z: number }, normal: THREE.Vector3, ignoreContact?:SolidQuery['ignoreContact'],
-    soleClearance = .25, velocity?: THREE.Vector3): boolean {
+    soleClearance = .25, velocity?: THREE.Vector3, localSole = false): boolean {
     if (!this.geometries.length) return false;
     // Rounded shoulders fit the same passage at every heading. Keep the
     // width independent of stance and leave overhead contacts to scenery.
@@ -45,6 +45,7 @@ export class MeshSideCollisions {
       lateral: rounded,
       supportRadius: rounded ? n => Math.hypot(n.x * half.x, n.z * half.z)
         : n => Math.abs(n.x) * half.x + Math.abs(n.z) * half.z,
+      localSole,
       soleClearance, // native platform sides also end below their rideable lip
       ignoreContact,
       ignoreGround: true,

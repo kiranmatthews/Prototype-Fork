@@ -179,6 +179,40 @@ await withSkateRuntime(async ({THREE, server, scene, Player, CONST, TUNING}) => 
         check(`walk ${descending ? 'down' : 'up'} ${rise} m risers`,
           !detached && maxChange < .18 && (descending ? p.pos.z > -1 && p.pos.y < .05 : p.pos.z < -end - 1 && Math.abs(p.pos.y - height) < .05),
           `${at()}, ${detached} detached ticks, largest drawn step ${maxChange}`);
+        place(0, descending ? height + .1 : .1, descending ? -end - 2 : 0);
+        let crawling = true;
+        previous = p.pos.y; maxChange = 0;
+        for (let f = 0; f < 1100; f++) {
+          tick({moveY: descending ? -1 : 1, grabHeld: true});
+          const drawn = p.pos.y + p.stepRenderOffsetY;
+          maxChange = Math.max(maxChange, Math.abs(drawn - previous)); previous = drawn;
+          crawling &&= p.crawling && p.grounded && p.state === 'ride';
+          if (descending ? p.pos.z > -1 : p.pos.z < -end - 1) break;
+        }
+        check(`crawl ${descending ? 'down' : 'up'} ${rise} m risers`, crawling && maxChange < .085 &&
+          (descending ? p.pos.z > -1 && p.pos.y < .05 : p.pos.z < -end - 1 && Math.abs(p.pos.y - height) < .05),
+          `${at()}, largest drawn step ${maxChange}`);
+      }
+    }
+
+    // The end wall of a sideways slope is one long triangle. Its uphill
+    // vertex must neither trap a runner nor open the same wall from below.
+    {
+      const bank = solid([[-6, 0, 0], [6, 0, 0], [6, 0, -8], [-6, 0, -8]],
+        [[-6, 2, 0], [6, 6, 0], [6, 6, -8], [-6, 2, -8]]);
+      park([{name: 'floor', shape: FLOOR}, {name: 'bank', shape: bank}]);
+      for (const x of [-1, 1]) {
+        place(x, 4 + x / 3 + .1, -3);
+        let left = false, peak = 0;
+        run(100, {moveY: 1}, () => {
+          left ||= !p.grounded;
+          peak = Math.max(peak, Math.hypot(p.pos.x - p.prevPos.x, p.pos.z - p.prevPos.z) / CONST.fixedStep);
+        });
+        check(`leave the pitched bank at x=${x}`, left && p.grounded && p.pos.z < -9 && p.pos.y < .05 &&
+          peak < TUNING.walkSpeed + .1, `${at()}, fastest step ${peak}`);
+        place(x, .1, -10);
+        run(70, {moveY: -1});
+        check(`the bank stays solid from below at x=${x}`, p.grounded && p.pos.z < -8.3 && p.pos.y < .05, at());
       }
     }
 

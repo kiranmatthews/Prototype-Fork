@@ -17678,3 +17678,13 @@ Playable in Chromium at MAX/native about 13 minutes after the request. A straigh
 A spin on the lip can still break crates and trigger the climb. The old rings and spinning silhouette stay hidden even if the attack lasts past touchdown. Older recordings keep their original traversal rules.
 
 Tested the same 145 sloping catches on Shopify Beach before and after the change. All 63 successful climbs still landed, and another 35 landed, including the plaza pool and five side-ramp catches. The other 47 stayed blocked, including the fenced bowl and railway. Reviewed the pool climb in Chromium with no console errors. Added regression checks for the actual pool rim, both diagonal directions, hand contact, low ceilings, late spins and replay compatibility.
+
+## 2026-12-13 — Crawling on stairs and stepping off sloped edges
+
+Playable in Chromium at MAX/native about 11 minutes after the request. At 0:47 in the Shopify Beach take ending in 08-02-05, each of ten drops briefly turned a crawl into a running fall. Crawling now follows connected treads in both directions. The height of the steps under the gloves and knees guides the pose. Holding the recorded approach through the full flight kept the player grounded at 1.1 m/s.
+
+At 1:35 the far corner of the pool wall blocked the player for almost ten seconds. The on-foot collision check now measures the wall at the contact point and lets the heels clear a rim as the player moves away. Both a standing start and a run cleared the rim and landed on the wooden stairs without a jump. No level data changed.
+
+Tested 24 cm and 72 cm steps, separate and joined stair meshes, two crossings of a sloped bank and the same wall approached from below. All 6,593 frames of the original recording matched the previous simulation under its saved movement rules. New recordings use the updated rules.
+
+In the packaged game at 1280 × 720, the player crawled the full ten steps down and back up without losing contact or exceeding crawl speed. Both approaches to the rim landed after 11 airborne ticks. Chromium logged no errors. The focused movement, collision, balance, diagonal ledge, Shopify Beach, build and release-size checks passed.

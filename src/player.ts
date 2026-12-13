@@ -21,8 +21,8 @@ import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay } from './boardRulesPolicy';
-import { FOOT_STEP, STAIR_RISE, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -2375,6 +2375,8 @@ export class Player {
   private readonly dropInOffset = new THREE.Vector3();
   private readonly previousDropInOffset = new THREE.Vector3();
   private stepRenderOffsetY = 0;
+  private readonly crawlStepUp = new THREE.Vector3(0, 1, 0);
+  private readonly previousCrawlStepUp = new THREE.Vector3(0, 1, 0);
   private stepRenderVelocity = 0;
   private previousStepRenderOffsetY = 0;
   private teeterPushT = 0;
@@ -4779,6 +4781,7 @@ export class Player {
     this.netRenderOffset.set(0,0,0);this.previousNetRenderOffset.set(0,0,0);
     this.dropInT = -1; this.dropInOffset.set(0,0,0); this.previousDropInOffset.set(0,0,0);
     this.stepRenderVelocity = this.stepRenderOffsetY = 0; this.previousStepRenderOffsetY = 0;
+    this.crawlStepUp.set(0, 1, 0); this.previousCrawlStepUp.copy(this.crawlStepUp);
     this.wallPlantHoldBack.set(0,0,0);this.wallPlantHoldBackDrawn.set(0,0,0);this.wallPlantHoldBackBefore.set(0,0,0);
     this.footstepAudio.reset();
     this.sound.reset();
@@ -4802,6 +4805,7 @@ export class Player {
     this.previousNetRenderOffset.copy(this.netRenderOffset);
     this.previousDropInOffset.copy(this.dropInOffset);
     this.previousStepRenderOffsetY = this.stepRenderOffsetY;
+    this.previousCrawlStepUp.copy(this.crawlStepUp);
     this.wallPlantHoldBackBefore.copy(this.wallPlantHoldBackDrawn);
     this.renderInterpolator.collapse();
     this.group.position.copy(this.pos);
@@ -5059,12 +5063,20 @@ export class Player {
     this.stepDropInPresentation();
     if (!this.grounded || this.freeSkate || this.isBailing || this.state !== 'ride') {
       this.stepRenderVelocity = this.stepRenderOffsetY = 0;
-    } else if (this.stepRenderOffsetY !== 0 || this.stepRenderVelocity !== 0) {
+      this.crawlStepUp.set(0, 1, 0);
+    } else if (this.crawling || this.crawlStepUp.y < .999999 || this.stepRenderOffsetY !== 0 || this.stepRenderVelocity !== 0) {
+      const crawling = this.crawling && !legacyStepReplay() && this.animationClipHint === 'player.crawl' &&
+        this.groundHit && !this.groundHit.vert && this.groundHit.normal.y > .99;
+      const up = _renderDelta.set(0, 1, 0);
+      const offset = crawling ? crawlTreads(level.clamberSurfaces, this.pos, this.visualYaw, up) : 0;
+      this.crawlStepUp.lerp(up, 1 - Math.exp(-16 * CONST.fixedStep)).normalize();
+      if (this.crawlStepUp.y > .999999) this.crawlStepUp.set(0, 1, 0);
       // Carry vertical speed between successive risers. Collision remains
       // seated on each tread, while the drawn feet and camera travel together.
-      const dt = CONST.fixedStep, omega = 25, decay = Math.exp(-omega * dt);
-      const pull = this.stepRenderVelocity + omega * this.stepRenderOffsetY;
-      this.stepRenderOffsetY = (this.stepRenderOffsetY + pull * dt) * decay;
+      const dt = CONST.fixedStep, omega = crawling ? 14 : 25, decay = Math.exp(-omega * dt);
+      const error = this.stepRenderOffsetY - offset;
+      const pull = this.stepRenderVelocity + omega * error;
+      this.stepRenderOffsetY = offset + (error + pull * dt) * decay;
       this.stepRenderVelocity = (this.stepRenderVelocity - omega * pull * dt) * decay;
       if (Math.abs(this.stepRenderOffsetY) < 1e-4 && Math.abs(this.stepRenderVelocity) < .005)
         this.stepRenderVelocity = this.stepRenderOffsetY = 0;
@@ -5093,6 +5105,10 @@ export class Player {
     this.group.position.add(_renderDelta.lerpVectors(this.previousNetRenderOffset,this.netRenderOffset,alpha));
     this.group.position.add(_renderDelta.lerpVectors(this.previousDropInOffset,this.dropInOffset,alpha));
     this.group.position.y += THREE.MathUtils.lerp(this.previousStepRenderOffsetY, this.stepRenderOffsetY, alpha);
+    if (this.crawlStepUp.y < .999999 || this.previousCrawlStepUp.y < .999999) {
+      const up = _renderDelta.lerpVectors(this.previousCrawlStepUp, this.crawlStepUp, alpha).normalize();
+      this.group.quaternion.premultiply(VERT_Q.setFromUnitVectors(VERT_UP, up));
+    }
     this.renderPosition.copy(this.group.position);
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
@@ -6406,6 +6422,7 @@ export class Player {
     // was recorded on, a take plays it back where it happened.
     this.warpedThisStep = 0;
     this.previousStepRenderOffsetY = this.stepRenderOffsetY;
+    this.previousCrawlStepUp.copy(this.crawlStepUp);
     const warp = input.warpForwardPressed ? 1 : input.warpBackPressed ? -1 : 0;
     if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
@@ -11106,7 +11123,7 @@ export class Player {
     const baseDownWindow = leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
     let downWindow = !this.freeSkate && !steepHit && previousGroundHit?.mesh?.userData.solidSides
       ? Math.min(baseDownWindow, FOOT_STEP) : baseDownWindow;
-    if (!legacyGeometryReplay() && hit && !this.freeSkate && !this.isBailing && !this.crawling &&
+    if (!legacyGeometryReplay() && hit && !this.freeSkate && !this.isBailing && (!this.crawling || !legacyStepReplay()) &&
         previousNormalY > .94 && hit.normal.y > .94 && !hit.vert && !previousGroundHit?.vert &&
         this.pos.y - hit.y > downWindow && this.pos.y - hit.y <= STAIR_RISE &&
         walkableRiser(level.clamberSurfaces, this.pos.x, this.pos.z, stepFromX - this.pos.x, stepFromZ - this.pos.z, hit.y, this.pos.y)) {
@@ -18852,9 +18869,11 @@ export class Player {
         this.translateCollisionBoxes(this.pos.x-meshContactX,this.pos.y-meshContactY,this.pos.z-meshContactZ);
       }
       const sideContactX=this.pos.x,sideContactY=this.pos.y,sideContactZ=this.pos.z;
-      const allowFootStep = !this.freeSkate && this.grounded && !this.crawling;
-      const walking = !!park && allowFootStep && this.state === 'ride' && !this.sliding &&
+      // A crawl has direct stick drive, but crosses the same risers as a walk.
+      const allowFootStep = !this.freeSkate && this.grounded && (!this.crawling || !legacyStepReplay());
+      const stepping = !!park && allowFootStep && this.state === 'ride' && !this.sliding &&
         !this.isBailing && !legacyFootMovementReplay();
+      const walking = stepping && !this.crawling;
       // Imported parks supply triangles instead of wall boxes. Give their actual
       // swept face to the same plant/ride rules before the solid can erase speed.
       let parkFace=park && !this.wallriding&&!this.vertAir&&!this.railVault&&
@@ -18863,7 +18882,7 @@ export class Player {
           (this.state==='air'&&this.rawInput.grindHeld?park.besideWall(this.pos,(this.riderG??this.bodyGroup).getWorldDirection(ROCK_CONTACT),this.hitboxHalf):null)):null;
       // A chest ray can see the *second* riser on shallow flights. Let
       // the same tread test that admits the feet release that wall too.
-      if (parkFace && walking && !legacyGeometryReplay() &&
+      if (parkFace && stepping && !legacyGeometryReplay() &&
           walkableRiser(park!, parkFace.point.x, parkFace.point.z, -parkFace.normal.x, -parkFace.normal.z, this.pos.y))
         parkFace = null;
       const wallMove=!!parkFace && (this.wallPlantTouch(null,level,dt,parkFace)||this.tryWallride(null,level,parkFace)||this.catchLedgeMesh(level,parkFace));
@@ -18952,7 +18971,7 @@ export class Player {
       let hitSide=false, slidVelocity=false;
       if(!wallMove&&!this.wallriding&&this.wallPlantStickT<=0&&this.state!=='hang'){
         hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact,
-          undefined, walking ? this.walkVelocity : undefined)??false;
+          undefined, walking ? this.walkVelocity : undefined, !this.freeSkate && !this.isBailing && !legacyStepReplay())??false;
         slidVelocity = hitSide && walking;
         // Tilted facades can meet the chest sweep without owning a vertical
         // solid triangle. Clip the inward travel and keep the sideways travel.
