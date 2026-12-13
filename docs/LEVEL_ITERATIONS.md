@@ -17638,3 +17638,15 @@ The mount checks cover continuous holds, cancellation and release. The recovery 
 Playable in Chromium at MAX/native about 15 minutes after the request. The wrist follows the upper edge as the deck rolls into the rider’s arm. The thumb rests on the grip side and the fingers wrap down the underside. A quick tap lifts the hand clear of the edge before it turns.
 
 The regression check now measures both fitted gloves against the curved plywood throughout the jump and splashdown. A separate sweep of 32 jumps covered taps during different paddle strokes, charged and stationary jumps, immediate re-jumps and the running step-on at the beach. No sampled glove vertices entered the deck.
+
+## 2026-12-13 — Bring the Shopify hedges back to the beach
+
+Playable in Chromium at MAX/native about 16 minutes after the request. The beach now grows all 22 hedges from the model’s 177 placements, with the archive’s cutouts, colours, wind and blossoms. The rider brushes through them, scattering leaves and stirring the rustle loop. Planters still support the rider. Only older geometry version 1 replays use the solid guides.
+
+Compared the expanded vertices, indices, normals, shader attributes and 30,860 contact samples against the archived game. All matched. The dock crossing produced 83 leaves, sounded while moving and faded to silence. The park and audio regression checks passed.
+
+## 2026-12-13 — Count a grab release through the landing tick
+
+Playable in Chromium at MAX/native about 12 minutes after the follow-up. The 07-49-21 replay released the Indy for nine ticks through touchdown. The rider now gets credit for all 150 ms and rides away switch from the 540. The first change in the rider’s position or state occurs at the landing. All 3,617 original frames still reproduce under the old rules.
+
+Shared trick checks cover that boundary, one tick late, held grabs and crosswise landings. The bail replay checks passed for drops, rail falls and ledge releases.
