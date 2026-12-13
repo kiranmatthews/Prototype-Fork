@@ -17650,3 +17650,9 @@ Compared the expanded vertices, indices, normals, shader attributes and 30,860 c
 Playable in Chromium at MAX/native about 12 minutes after the follow-up. The 07-49-21 replay released the Indy for nine ticks through touchdown. The rider now gets credit for all 150 ms and rides away switch from the 540. The first change in the rider’s position or state occurs at the landing. All 3,617 original frames still reproduce under the old rules.
 
 Shared trick checks cover that boundary, one tick late, held grabs and crosswise landings. The bail replay checks passed for drops, rail falls and ledge releases.
+
+## 2026-12-13 — Keep jump taps on foot on steep banks
+
+Playable in Chromium at MAX/native about 14 minutes after the request. At 2:49 in the 07-51-18 Shopify Beach run, the stationary rider tapped X for seven ticks. On the second tick the charge alone used to bring out the board. The shared controller now keeps foot grip and downhill slip active during the charge. A sustained directional push still mounts, and the separate walk-up to the coping at 2:38 is unchanged.
+
+The original recording matched all 10,509 simulation frames. With only `boardRulesPolicy` advanced to 2, the first difference was frame 10,172. The rider jumped, landed and climbed out on foot. A 45° ramp test covers the tap, a short directional press, a long neutral hold, a committed push and playback across rule versions. The board spin test now releases the stick during its setup ollie so an older take reaches the test upright.

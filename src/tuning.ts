@@ -94,7 +94,7 @@ export const TUNING = {
   pipeAirGravity: 31, // VERT AIR (pipes AND tracked walls): SYMMETRIC gravity above the coping (same up + down) so you drop back at the speed you left — THPS rules. Sitting just under the 33 rise keeps vert a touch floatier than street, which is what THPS's own Vert_Hang stat does; match it to 33 exactly and the branch buys nothing. Lower = floatier hangs.
   pipeSmooth: 25, // per-second easing of the ride plane across segmented transitions
   footGrip: 0.3, // ON FOOT: ground normal.y below this and feet can't grip — you slither down
-  steepStand: 0.76, // WITH MOMENTUM: normal.y below this pops the board out to ride the transition
+  steepStand: 0.76, // Below this normal.y a mounted rider rolls back on a bank.
   vertLip: 0.59, // slope (sine along travel) that counts as vert coping at the lip
   hangLaunch: 2.5, // extra UP pop when you release X right at the lip to fly into hang time
   hangSnapAngle: 6, // approach within this many degrees of straight-on snaps to pure vertical hang (no drift)
@@ -761,7 +761,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   footGrip:
     'ON FOOT ONLY: the steepest ground your feet can grip (higher = grips less). Below it a walker slides down the fall line instead of climbing — this is the ONE knob that stops walking up pipes. Test: walk up a ramp, raise this, the walk becomes a slither.',
   steepStand:
-    'WITH MOMENTUM: normal.y below this pops the board out so you ride the transition (banks, halfpipe walls). Only affects skaters/momentum now — feet obey footGrip. Test: roll at a ramp, lower this, the board comes out sooner.',
+    'Below this ground normal.y the board rolls back on banks and halfpipe walls. Raise it for rollback on gentler slopes. A jump charge on foot still uses footGrip.',
   vertLip:
     'Slope steepness (sine along travel) that counts as vert coping when you crest it — steeper than this gives THPS2 hang time; shallower is a plain kicker air. Test: hit the coping, lower it, ordinary ramps start giving hang time.',
   hangLaunch:

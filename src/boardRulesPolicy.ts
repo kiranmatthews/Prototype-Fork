@@ -12,6 +12,12 @@ let legacyReplay = false;
 export function setLegacyBoardRulesReplay(value: boolean): void { legacyReplay = value; }
 export function legacyBoardRulesReplay(): boolean { return legacyReplay; }
 
+// Before boardRulesPolicy 2, charging a jump on a bank bypassed the
+// hold-and-direction requirement on the second tick.
+let legacySlopeMount = false;
+export function setLegacySlopeMountReplay(value: boolean): void { legacySlopeMount = value; }
+export function legacySlopeMountReplay(): boolean { return legacySlopeMount; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;

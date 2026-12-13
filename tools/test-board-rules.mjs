@@ -35,10 +35,10 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
       return n;
     };
     /** The main game's own way onto a board from foot: X held with the stick, then let go. */
-    const mount = stick => {
+    const mount = (stick, rollout = stick) => {
       step(30);
       step(1, { jumpHeld: true, jumpPressed: true, ...stick }); step(34, { jumpHeld: true, ...stick });
-      step(1, { jumpReleased: true, ...stick }); step(80, stick);
+      step(1, { jumpReleased: true, ...rollout }); step(80, rollout);
     };
     try { script({ p, level, step, mount }); } finally { level.dispose(); }
   };
@@ -160,7 +160,9 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     try {
       assert.equal(legacyBoardClimbReplay(), legacy);
       run(floor(legacy ? [zone('E')] : []), ({ p, step, mount }) => {
-        mount(legacy ? { moveX: 1 } : { moveY: 1 });
+        // Holding right through the setup ollie spins the legacy rider into a bail.
+        mount(legacy ? { moveX: 1 } : { moveY: 1 }, {});
+        assert.ok(p.freeSkate && p.grounded && !p.isBailing, 'begin the spin check riding');
         p.chargeTimer = .4; p.chargedJump(dt);
         step(3, { moveY: 1 });
         assert.equal(p.grabSpinAngle, 0, 'forward travel or a legacy take keeps its original axis');

@@ -1,6 +1,61 @@
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
+// A bank steep enough for board rollback, but with plenty of grip on foot.
+const bank = {
+  v: 1, name: 'Jump from a standing start on a bank', spawn: [0, 20.05, 0], killY: -50,
+  components: [
+    { t: 'ramp', p: [0, 0, 0], len: 40, rise: 40, w: 30 },
+    { t: 'gate', p: [0, 0, 19] },
+  ],
+};
+await withSkateRuntime(async ({ player: p, level, TUNING, server, step }) => {
+  p.competitionMode = false;
+  const tick = (buttons = {}) => step(makeInput(buttons));
+  const stand = () => {
+    p.respawn(level, true);
+    for (let i = 0; i < 34; i++) tick();
+    assert.ok(p.grounded && !p.freeSkate && p.rideNormal.y < TUNING.steepStand && p.rideNormal.y > TUNING.footGrip);
+  };
+  const jump = (ticks, moveX = 0) => {
+    stand();
+    for (let i = 0; i < ticks; i++) {
+      tick({ jumpPressed: i === 0, jumpHeld: true, moveX });
+      assert.equal(p.freeSkate, false, `jump charge mounted the board on tick ${i + 1}`);
+    }
+    tick({ jumpReleased: true, moveX });
+    assert.ok(p.state === 'air' && !p.airFromSkate && !p.freeSkate, 'release should launch on foot');
+  };
+  jump(7); // Shopify Beach 07-51-18, frames 10171–10178.
+  jump(7, 1);
+  jump(60);
+  stand();
+  for (let i = 0; i < 90 && !p.freeSkate; i++) tick({ jumpPressed: i === 0, jumpHeld: true, moveX: 1 });
+  assert.ok(p.freeSkate && p.skateCharge >= TUNING.skateHoldTime, 'a committed push should still mount on a slope');
+  tick();
+  assert.ok(p.freeSkate, 'a mounted rider should keep rolling on a slope');
+
+  const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+  const recorder = new Recorder(), replay = new Replayer();
+  recorder.start('__skate_entry_bank');
+  recorder.record(makeInput());
+  const take = recorder.export();
+  assert.equal(take.boardRulesPolicy, 2);
+  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, boardRulesPolicy: 3 }));
+  for (const boardRulesPolicy of [2, 1, undefined]) {
+    replay.begin({ ...take, boardRulesPolicy });
+    try {
+      assert.equal(level.boardRules, boardRulesPolicy !== undefined);
+      stand();
+      tick({ jumpPressed: true, jumpHeld: true });
+      tick({ jumpHeld: true });
+      assert.equal(p.freeSkate, boardRulesPolicy !== 2, 'only older recordings should mount on the second tick');
+    } finally { replay.end(); }
+  }
+  jump(7);
+  console.log('PASS steep banks keep jump charges on foot, preserve committed mounts and reproduce earlier recordings.');
+}, { levelEntry: { id: '__skate_entry_bank', name: bank.name, data: bank } });
+
 const data = {
   v: 1, name: 'Slippery foot jump and skate entry', spawn: [0, 65.05, 0], killY: -50,
   components: [

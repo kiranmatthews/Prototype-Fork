@@ -20,7 +20,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -9928,10 +9928,8 @@ export class Player {
         this.skateCharge >= TUNING.skateHoldTime &&
         planarSpeed >= TUNING.skateEntrySpeed));
     this.skateOn = pushingOff;
-    // Ground too steep to RIDE (halfpipe transitions, steep banks): with real
-    // momentum the board pops out here. Steepness reads the SMOOTHED ride plane,
-    // not the raw facet: seams between transition boxes can return a side-face
-    // normal for one frame, and a single spike must not snap the board out.
+    // Read the smoothed ride plane so a single side face at a seam can't
+    // switch a rider into steep bank handling.
     const steepGround = this.groundHit !== null && this.rideNormal.y < TUNING.steepStand;
     // HALFPIPE surface (analytic transition wall or its flat bottom). Riding one
     // swaps the general ramp physics for a clean, energy-CONSERVING pendulum:
@@ -9949,20 +9947,16 @@ export class Player {
     const sidePipe = this.grounded && this.groundHit?.halfpipe?.sideOn ? this.groundHit.halfpipe : null;
     // ...and a side-on ZONE is a floor played on one line: no room to carve.
     const sideLine = sidePipe === null && level.zoneAt(this.pos.x, this.pos.z)?.line === true;
-    // ON FOOT the ONE authority is footGrip: a walker (no board momentum, no
-    // charge) can stand/walk on anything with rideNormal.y >= footGrip and
-    // SLIPS down anything steeper — no matter the stick direction. This is what
-    // makes footGrip the single legible knob for "can I walk up this pipe".
-    // A hair of hysteresis stops the boundary flickering into a slither.
+    // Keep foot grip (or slip) through a jump charge. On a bank as on
+    // flat ground, only a completed push-off turns that charge into a mount.
     const walkerCtx =
       !this.freeSkate &&
-      !this.charging &&
+      !(this.charging && legacySlopeMountReplay()) &&
       !pushingOff &&
       this.slideTimer <= 0 &&
       planarSpeed <= TUNING.walkSpeed + 0.5;
     const gripEdge = TUNING.footGrip - (this.slipping ? 0.03 : 0);
     const footSlip = walkerCtx && steepGround && this.rideNormal.y < gripEdge;
-    const footPlant = walkerCtx && steepGround && !footSlip;
     this.slipping = footSlip;
     // ROLLOUT: skating is a STATE, not a speed threshold. Once the board is
     // out it stays under you — through the whole friction roll-out down to a
@@ -9986,14 +9980,11 @@ export class Player {
     // the normal hold-X + direction commitment recalls it; until that point
     // steep ground and bailout momentum remain genuinely on foot.
     const boardAvailable = !this.paddle.landing && !this.boardMountBlocked && ((!looseDeck && !this.boardRunCarry && !this.iceSlideCarry) || pushingOff);
-    // On steep ground the board only pops out when it's a RIDER (charge/
-    // momentum/rollout) — a walker (footPlant OR footSlip) stays on foot and
-    // obeys footGrip. Standing still on a bank no longer flashes the board.
     const skating =
       pushingOff ||
       this.slideTimer > 0 ||
       (boardAvailable &&
-        ((steepGround && !footPlant && !footSlip) ||
+        ((steepGround && !walkerCtx) ||
           ((!this.directFootStudy || this.onFootJumpStudy?.nativeLocomotion) && planarSpeed > TUNING.walkSpeed + 0.5) ||
           rollingOut));
 

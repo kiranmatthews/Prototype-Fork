@@ -45,7 +45,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
+import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
 import { setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -125,8 +125,8 @@ export interface ReplayFile {
   wallPlantPolicy?: 1;
   /** On-foot mid-air spin glide slows descent and extends air time. */
   spinGlidePolicy?: 1;
-  /** Shopify skate's board rules: a stopped board stays under him, turns on the spot and pushes off; L2 brakes; parks let him off it. */
-  boardRulesPolicy?: 1;
+  /** 1 introduced Shopify skate's board rules. 2 keeps jump charges on foot on banks. */
+  boardRulesPolicy?: 1 | 2;
   /** A mounted park start can pivot or push from the first input. */
   parkStartPolicy?: 1;
   /** Up/down rotate the board in a side-scrolling air. */
@@ -184,7 +184,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
-  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1) return false;
+  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2) return false;
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
@@ -348,7 +348,7 @@ export class Recorder {
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
       spinGlidePolicy: 1,
-      boardRulesPolicy: 1,
+      boardRulesPolicy: 2,
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
@@ -408,7 +408,8 @@ export class Replayer {
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
     setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
-    setLegacyBoardRulesReplay(data.boardRulesPolicy !== 1);
+    setLegacyBoardRulesReplay(data.boardRulesPolicy === undefined);
+    setLegacySlopeMountReplay(data.boardRulesPolicy !== 2);
     setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
@@ -512,6 +513,7 @@ export class Replayer {
     setLegacyWallPlantReplay(false);
     setLegacySpinGlideReplay(false);
     setLegacyBoardRulesReplay(false);
+    setLegacySlopeMountReplay(false);
     setLegacyParkStartReplay(false);
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);
