@@ -79,14 +79,19 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  for(const override of [{bounce:0},{bounce:-1},{bounce:Infinity},{bounce:161},{bounce:'20'},{t:'speedpad',bounce:12}])
   assert.equal(normalizeCustomLevelData({...data,components:[{...data.components[3],...override}]}),null);
  for(const [x,bounce] of [[80,21],[110,24],[130,16]])for(const board of [false,true])for(const held of [false,true]){
-  const start=launch(x,{board,held}),clips=new Set(),turn=[];
+  const start=launch(x,{board,held}),clips=new Set(),turn=[],degrees=[];
   assert.equal(start.vy,bounce*(held?1.25:1));
   assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
   let peak=0,frame=0,lastY=start.y,fastestRelease=0;
   for(;frame<150&&p.trampolineAir&&!p.grounded;frame++){
    clips.add(p.animationClipHint);
    peak=Math.max(peak,p.pos.y-start.y);
-   if(p.launchSomersaultProgress!==null)turn.push(p.launchSomersaultProgress);
+   const pose=p.launchTurn;
+   if(pose){
+    turn.push(pose.progress);
+    degrees.push(THREE.MathUtils.radToDeg(pose.angle));
+    if(p.launchPresentation.rise<1)assert.ok(pose.progress<1,'full turn finished before the float');
+   }
    tick({moveX:1});p.commitRenderStep(level);
    if(!frame)assert.ok(Math.abs(p.pos.x-x-.7*TUNING.walkSpeed*dt)<.001,'short launch sidestep');
    if(frame<21){
@@ -102,6 +107,10 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   }
   assert.deepEqual([...clips],['rise','float','gather'].map(phase=>'player.launch-'+(board?'board-':'')+phase));
   assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
+  const rebound=degrees.slice(turn.indexOf(1));
+  assert.ok(rebound[0]>368&&Math.max(...degrees)<373,'missing or excessive follow-through');
+  assert.ok(Math.min(...rebound)<359.9&&Math.min(...rebound)>357,'missing or excessive recoil');
+  assert.ok(Math.abs(rebound.at(-1)-360)<.05,'somersault did not ease back upright');
   assert.ok(p.grounded&&!p.isBailing&&p.launchPresentation===null);
   assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
   assert.ok(fastestRelease<1.3*start.vy*dt,'sudden vertical catch-up after net release');

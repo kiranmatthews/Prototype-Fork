@@ -29,7 +29,7 @@ import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID } from './animation/stickyWalk';
 import { GooFlicks, GooStrands, MudSpin, MudWheels, StickyStruggle, type GooContact } from './stickyGoo';
 import { SLOPE_SLIDE_CLIP_ID } from './animation/slopeSlide';
-import { LAUNCH_JUMP, LAUNCH_CLIPS, launchRiseProgress, launchClip, isLaunchClip, launchSomersaultWindow, type LaunchClipId, type LaunchPresentation } from './animation/launchJump';
+import { LAUNCH_JUMP, LAUNCH_CLIPS, launchRiseProgress, launchClip, isLaunchClip, launchSomersaultWindow, launchSomersaultPose, type LaunchClipId, type LaunchPresentation } from './animation/launchJump';
 // Authored fake-physics board movement. No rigidbody, no forces: just a
 // heading, a scalar speed, a vertical velocity, and hand-tuned numbers from
 // tuning.ts. Ground following is a single downward raycast; slopes only exist
@@ -2045,6 +2045,10 @@ export class Player {
       !this.vertAir && !this.doubleJumpAir && !this.airSpinGlideActive ? this.trampolineTiming : NORMAL_FLIGHT;
   }
 
+  private get trampolineRiseSeconds(): number {
+    return this.trampolineLaunchSpeed / (Math.max(1, TUNING.riseGravity) * this.springTiming.vertical);
+  }
+
   /** Camera owns the whole spring flight, including its optional second pop.
    * A temporary flip must not release the shot or restart its launch identity. */
   get launchCameraPresentation(): LaunchPresentation | null {
@@ -2054,7 +2058,7 @@ export class Player {
     const strength = this.trampolineAirStrength;
     if (legacyTrampolineReplay() && strength < LAUNCH_JUMP.minimumCameraWeight) return null;
     const rate = this.springTiming.vertical;
-    const riseSeconds = this.trampolineLaunchSpeed / (Math.max(1, TUNING.riseGravity) * rate);
+    const riseSeconds = this.trampolineRiseSeconds;
     const gatherSeconds = Math.min(LAUNCH_JUMP.gatherSeconds, Math.max(.1, riseSeconds * .35));
     const floor = this.groundBelowIsFatal ? null : this.groundBelowY;
     // Start reaching for the floor while the descent is still accelerating.
@@ -2081,15 +2085,17 @@ export class Player {
       this.wallriding || this.wallridePose>.001 || this.gravityTrackAir ||
       this.ropeReleaseDuration>0 && this.ropeReleaseElapsed<this.ropeReleaseDuration);
   }
-  /** A single slow turn follows the measured rising arc, then finishes upright
-   * before the float. Mounted rider and deck share the same visual pivot. */
-  get launchSomersaultProgress(): number | null {
+  /** Mounted rider and deck share the same turn and rebound about the hips. */
+  private get launchTurn() {
     const launch=this.launchPresentation;
     if(!launch||TUNING.launchSomersault<.5||this.emergencyEjectLandingPending||
       !Number.isFinite(this.trampolineSomersaultStart)||this.trampolineSomersaultStart<0||
       !isLaunchClip(this.animationClipHint))return null;
-    return THREE.MathUtils.clamp((launch.rise-this.trampolineSomersaultStart)/
-      Math.max(.05,this.trampolineSomersaultEnd-this.trampolineSomersaultStart),0,1);
+    return launchSomersaultPose(launch, this.trampolineRiseSeconds,
+      this.trampolineSomersaultStart, this.trampolineSomersaultEnd, TUNING.launchSomersaultEase);
+  }
+  get launchSomersaultProgress(): number | null {
+    return this.launchTurn?.progress ?? null;
   }
   private skateCharge = 0; // commit meter: time X has been held WITH a direction
   private lastPlanar = 0; // measured ground speed last step, any direction
@@ -2150,6 +2156,7 @@ export class Player {
   private boardEjectTapT = Infinity; // seconds since X was last pressed in this board air: Abandon Ship is the second press of a rapid pair
   private rollLandingT = -1;
   private rollLandingDuration = ROLL_LANDING_DURATION;
+  private rollHipHeight: number | null = null;
   private boardRunCarry = false;
   private boardRunCarryT = 0;
   private readonly rollPalmTarget = new THREE.Vector3();
@@ -3595,6 +3602,16 @@ export class Player {
     return length > 1e-6 && this.walkTarget.dot(n) / length < -.2 ? 'uphill' : 'slide';
   }
 
+  /** Losing the floor mid-roll releases the contacts, not the shoulder turn.
+   * A fresh launch or another action still takes over on its first frame. */
+  private get playingLandingRoll(): boolean {
+    if (this.rollLandingT < 0 || this.isBailing || this.freeSkate || this.swimming ||
+        this.sliding || this.crawling || this.slamActive || this.spinTimer > 0) return false;
+    if (this.grounded) return this.state === 'ride';
+    return this.state === 'air' && this.vVel <= 0 && !this.airFromSkate && !this.doubleJumpAir &&
+      !this.nativeAirPresentation;
+  }
+
   /**
    * Read-only presentation intent for the authored-animation runtime. Landing
    * is detected there from gameplay-state edges rather than becoming a
@@ -3604,8 +3621,7 @@ export class Player {
     if (this.state === 'dead' || this.state === 'gameover') return 'player.death';
     if (this.bailStagger.active) return 'player.run';
     if (this.isBailing) return 'player.bail';
-    if (this.rollLandingT >= 0 && this.state === 'ride' && this.grounded && !this.freeSkate &&
-        !this.sliding && !this.crawling && !this.slamActive && this.spinTimer <= 0) return ROLL_LANDING_CLIP_ID;
+    if (this.playingLandingRoll) return ROLL_LANDING_CLIP_ID;
     if (this.swimming) return this.swimVelocity.length() > .35 ? 'player.swim' : 'player.swim-idle';
     if (this.state === 'rope') {
       return this.ropeClimbDirection === 0
@@ -7447,12 +7463,8 @@ export class Player {
     }
     this.teetering = false; // stepRide re-detects it each tick
     if (this.rollLandingT >= 0) {
-      if (this.state !== 'ride' || !this.grounded || this.isBailing || this.freeSkate ||
-          this.sliding || this.crawling || this.slamActive || this.spinTimer > 0) this.rollLandingT = -1;
-      else {
-        this.rollLandingT += dt;
-        if (this.rollLandingT >= this.rollLandingDuration) this.rollLandingT = -1;
-      }
+      this.rollLandingT += dt;
+      if (!this.playingLandingRoll || this.rollLandingT >= this.rollLandingDuration) this.rollLandingT = -1;
     }
     if (this.freeSkate || this.isBailing || this.state !== 'ride' || this.swimming) {
       this.boardRunCarry = false;
@@ -12811,6 +12823,7 @@ export class Player {
 
   private beginRollLandingPresentation(): void {
     this.rollLandingT = 0;
+    this.rollHipHeight = null;
     this.rollPalmPlanted = this.rollFootPlanted = false;
     this.rollLandingDuration = THREE.MathUtils.clamp(ROLL_LANDING_DURATION * 18 / Math.max(12, this.speed), .60, .90);
   }
@@ -29057,7 +29070,19 @@ export class Player {
    * gameplay position and velocity are never moved by these IK contacts. */
   private plantRollContacts(): void {
     const hit = this.groundHit;
-    if (!hit || !this.grounded) return;
+    if (!hit || !this.grounded) {
+      this.rollPalmPlanted = this.rollFootPlanted = false;
+      // The floor can seat a tucked shoulder well below the free-air pose.
+      // Carry the last hip height with the falling root, then ease it out.
+      if (this.rollHipHeight !== null && this.legs && this.bodyGroup.parent) {
+        const release = Math.min(.16, this.rollLandingDuration - this.rollLandingT + this.airborneT);
+        const weight = 1 - THREE.MathUtils.smoothstep(this.airborneT, 0, release);
+        const height = this.legs.getWorldPosition(_plantV).y - this.pos.y;
+        this.bailSupportOffset = (this.rollHipHeight - height) * weight;
+        if (weight > 0) this.liftBailSkin(this.bodyGroup, false);
+      }
+      return;
+    }
     const p = this.rollLandingT / this.rollLandingDuration;
     const plant = (from: number, to: number, target: THREE.Vector3, captured: boolean,
       root: THREE.Object3D | null, mid: THREE.Object3D | null, end: THREE.Object3D | null,
@@ -29095,6 +29120,7 @@ export class Player {
         this.bodyGroup.position.add(_plantC);
       }
     }
+    if (this.legs) this.rollHipHeight = this.legs.getWorldPosition(_plantV).y - this.pos.y;
   }
 
   private poseBailStagger(): void {
@@ -31593,12 +31619,9 @@ export class Player {
     this.rememberIdleStance(dt);
     this.rememberLowFeet(dt);
     this.handOverPlacedPose(dt);
-    const launchTurn=this.launchSomersaultProgress;
-    if(launchTurn!==null&&launchTurn>0&&launchTurn<1){
-      const turn=THREE.MathUtils.lerp(launchTurn,launchTurn*launchTurn*(3-2*launchTurn),
-        THREE.MathUtils.clamp(TUNING.launchSomersaultEase,0,1))*Math.PI*2;
-      this.rotateAttachedBodyAtHips(turn,-this.stance*Math.PI/2*this.sidePose);
-    }
+    const turn = this.launchTurn;
+    if (turn && turn.angle > 0 && turn.angle !== 2 * Math.PI)
+      this.rotateAttachedBodyAtHips(turn.angle, -this.stance * Math.PI / 2 * this.sidePose);
     // A transfer that goes over forwards as well: the whole of him, board and all, about his hips and
     // the transfer's own axis, on top of everything it is already doing. The lie the simulation keeps
     // (and a camera reads for its up) knows nothing of it.

@@ -17592,3 +17592,9 @@ Playable on the title screen at MAX/native about eight minutes after the request
 The direction pad and action buttons sit 16 points from opposite edges. Beyond the 867-point page, a touch can reach the document without targeting the visible button. The right-hand controls check the coordinates of those unclaimed presses and reuse normal button holds, releases and cancellation. Back stays within the touchable page.
 
 The production build, release size, map, results, menu, Modern Life, bonus and input checks passed. The broader HUD test still expects a debug text-panel selector missing from the unchanged b0779cb6 build. Chromium can check the layout and rendered picture, but only the phone can confirm how iOS overlays the clock.
+
+## 2026-12-13 — Trampoline flip and shoulder roll over a ledge
+
+Playable in Chromium at MAX/native about ten minutes after the request. The default directional flip carries into the float, eases 11° past upright and rocks back once. On Side Platform Lab the regular turn took 44 frames, up from 36, and the held turn took 55, up from 46. Flight, steering and pedal timing are unchanged.
+
+The landing roll now releases planted contacts at an edge, carries the hips into the fall and finishes on its original clock. All eight lab runs completed 54 frames, including departures after five and 25 frames. Position and velocity matched the previous runs at every step. Regression checks cover the lower landing, a fresh jump just past the lip and the settled turn on foot and board.

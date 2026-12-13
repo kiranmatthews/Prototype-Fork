@@ -11,7 +11,10 @@ for (const surface of ['dry', 'ice', 'slope']) {
       { t: 'trampoline', p: [0, y, 0], s: [6, .2, 6], speed: 28, amp: 1 },
       { t: 'gate', p: [80, 0, -250] },
     ] };
-  await withSkateRuntime(async ({ player: p, level, CONST, server }) => {
+  if (surface === 'dry') data.components.push(
+    { t: 'trampoline', p: [60, 6, 0], s: [5, .6, 5], bounce: 21 },
+    { t: 'platform', p: [60, 5.5, -7.35], s: [6, 1, 4], edgeGrinding: false });
+  await withSkateRuntime(async ({ player: p, level, CONST, server, THREE }) => {
     p.competitionMode = false;
     const a = await server.ssrLoadModule('/src/animation/index.ts');
     const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
@@ -33,12 +36,14 @@ for (const surface of ['dry', 'ice', 'slope']) {
       p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep); p.commitRenderStep(level);
       if (runtime.activeClipId === 'player.roll-land') {
         rollFrames++;
+        assert.deepEqual(p.riderG.scale.toArray(), [1, 1, 1]);
+      }
+      if (runtime.activeClipId === 'player.roll-land' && p.grounded) {
         const hit = p.groundHit;
         p.group.updateMatrixWorld(true);
         const clearance = p.interactionMeasure.sampledPlaneDistance(p.riderG, hit.normal, p.pos);
         minimumClearance = Math.min(minimumClearance, clearance);
         assert.ok(clearance >= -.015, `roll penetrated support: ${clearance}`);
-        assert.deepEqual(p.riderG.scale.toArray(), [1, 1, 1]);
       }
       return { position: p.pos.toArray(), velocity: p.walkVelocity.toArray(), speed: p.speed, vy: p.vVel,
         axis: p.axisF.toArray(), state: p.state, grounded: p.grounded, board: p.freeSkate,
@@ -84,6 +89,36 @@ for (const surface of ['dry', 'ice', 'slope']) {
         assert.deepEqual(run(true, board, moveY), baseline, 'landing animation changed gameplay');
       }
       assert.deepEqual(run(true, false, 1, true), run(false, false, 1, true), 'roll changed fresh-jump input');
+      if (surface === 'dry') for (const jump of [false, true]) {
+        p.beginRollLandingPresentation = beginPose;
+        p.respawn(level, true, false, { position: new THREE.Vector3(60, 7, 0), heading: new THREE.Vector3(0, 0, -1) });
+        previous = {}; rollFrames = 0;
+        p.freeSkate = false; p.state = 'air'; p.grounded = false; p.vVel = -1;
+        for (let i = 0; i < 150 && !rollFrames; i++) tick(p.trampolineAir ? { moveY: 1 } : {});
+        assert.ok(rollFrames === 1 && Math.abs(p.pos.y - 6) < .01, 'missed the short upper shelf');
+        let left = false, landed = false;
+        const hip = new THREE.Vector3();
+        for (let i = 1; i * CONST.fixedStep < p.rollLandingDuration - 1e-6; i++) {
+          const height = p.legs.getWorldPosition(hip).y - p.pos.y;
+          tick({ moveY: 1 });
+          assert.equal(runtime.activeClipId, 'player.roll-land', 'edge interrupted the shoulder roll');
+          assert.ok(Math.abs(p.rollLandingT - i * CONST.fixedStep) < 1e-6, 'roll paused or restarted');
+          if (!p.grounded && !left) {
+            left = true;
+            assert.ok(Math.abs(p.legs.getWorldPosition(hip).y - p.pos.y - height) < .1, 'hips popped off the ledge');
+            assert.ok(!p.rollPalmPlanted && !p.rollFootPlanted, 'roll remained pinned to the ledge');
+            if (jump) {
+              tick({ moveY: 1, jumpHeld: true }); tick({ moveY: 1 });
+              assert.ok(p.vVel > 0, 'edge roll blocked a coyote jump');
+              break;
+            }
+          }
+          if (left && p.grounded) landed = true;
+        }
+        assert.ok(left && (jump || landed), 'expected to roll off the shelf and onto the lower floor');
+        if (!jump) tick({ moveY: 1 });
+        assert.notEqual(runtime.activeClipId, 'player.roll-land', 'roll outlived its clock or a fresh jump');
+      }
       if (slope) assert.ok(slideRecoveries > 0, 'downhill roll did not recover into its shoe glide');
       console.log(`PASS ${surface} spring landings: forward roll, finite settle, fresh jump, exact movement/input/board parity; floor clearance ${minimumClearance.toFixed(4)}m.`);
     } finally { p.beginRollLandingPresentation = beginPose; runtime.dispose(); }

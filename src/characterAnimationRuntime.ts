@@ -342,6 +342,7 @@ export class CharacterAnimationRuntime {
     source: ClipId; runOffset: number; idleOffset: number; runClock: number; idleClock: number;
   } | null = null;
   private recoveryIdleWeight = 0;
+  private rollFallBlend = 0;
   private recoveryIdleTimelineTime: number | null = null;
   private landingRunBlendProgress = 0;
   private landingRunPreviousTime = 0;
@@ -1145,14 +1146,23 @@ export class CharacterAnimationRuntime {
       const runPose = run ? canonical(this.samplePoseAt(run, runTime, motion, true)) : null;
       const idlePose = idle ? canonical(this.samplePoseAt(idle, idleTime, motion, true)) : null;
       const moving = runPose ? idlePose ? smoothstep01(motion.normalizedSpeed / .2) : 1 : 0;
-      const locomotion = slope ? canonical(this.samplePoseAt(slope, clipTimeAt(slope, seconds), motion, true)) :
+      let locomotion = slope ? canonical(this.samplePoseAt(slope, clipTimeAt(slope, seconds), motion, true)) :
         runPose && idlePose ? blendPoses(idlePose, runPose, moving) : runPose ?? idlePose;
       const weight = smoothstep01((motion.actionProgress - ROLL_RUN_BLEND_START) / (.96 - ROLL_RUN_BLEND_START));
+      // The lip can pass under him even during the last stride. Ease the
+      // recovery target both ways in case he meets a lower platform mid-roll.
+      this.rollFallBlend = MathUtils.clamp(this.rollFallBlend + (motion.grounded ? -dt : dt) / .1, 0, 1);
+      const fall = weight > 0 && this.rollFallBlend > 0 ? this.findPlayableClip('player.fall') : null;
+      const falling = fall ? smoothstep01(this.rollFallBlend) : 0;
+      if (fall) {
+        const fallPose = canonical(this.samplePoseAt(fall, clipTimeAt(fall, seconds), motion, true));
+        locomotion = locomotion ? blendPoses(locomotion, fallPose, falling) : fallPose;
+      }
       if (locomotion) pose = blendPoses(canonical(pose), locomotion, weight);
-      this.recoveryIdleWeight = slope ? 0 : (1 - moving) * weight;
+      this.recoveryIdleWeight = slope ? 0 : (1 - moving) * weight * (1 - falling);
       this.pendingRunHandoffOffset = run ? runTime - run.range.start : null;
       this.pendingIdleHandoffOffset = idle ? idleTime - idle.range.start : null;
-    }
+    } else this.rollFallBlend = 0;
     let contactTransitionWeight: number | null = null;
     if (this.switchOutgoingPose && this.switchBlendDuration > 0) {
       const weight = smoothstep01(this.switchBlendElapsed / this.switchBlendDuration);

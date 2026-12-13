@@ -68,7 +68,7 @@ export function tuneLaunchBackLean(pose:PoseBuffer,amount:number,rig:RigDefiniti
   return {...pose,joints};
 }
 
-/** Keep even crossed live sliders inside a finite, upright-ending rise. */
+/** Keep even crossed live sliders inside a finite turn window. */
 export function launchSomersaultWindow(startPercent:number,deadlinePercent:number,endPercent:number) {
   const end=THREE.MathUtils.clamp(endPercent/100,.05,1);
   return {start:THREE.MathUtils.clamp(startPercent/100,0,end-.05),
@@ -76,6 +76,32 @@ export function launchSomersaultWindow(startPercent:number,deadlinePercent:numbe
 }
 
 const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t*t*(3-2*t); };
+
+/** Carry the full-length turn through the apex. The rise pose stops at the
+ * float, so continue its clock there without retiming the pedal or flight. */
+export function launchSomersaultPose(launch: LaunchPresentation, riseSeconds: number,
+  start: number, end: number, easing: number) {
+  const push = Math.min(LAUNCH_JUMP.pushSeconds, .22 * riseSeconds);
+  const floatAt = LAUNCH_JUMP.riseLoopAt * riseSeconds;
+  const secondsPerRise = Math.max(.01, (floatAt - push) / .78);
+  const rise = launch.rise + Math.max(0, launch.elapsed - floatAt) / secondsPerRise;
+  const span = Math.max(.05, end - start);
+  // Earlier finishes are explicit rise cues. The full window gets up to
+  // ten extra frames, leaving room for a small counter-swing before landing.
+  const duration = span * secondsPerRise;
+  const finish = duration + (end === 1 ? Math.min(.17, .22 * duration) : 0);
+  const elapsed = (rise - start) * secondsPerRise;
+  const progress = THREE.MathUtils.clamp(elapsed / finish, 0, 1);
+  const after = elapsed - finish;
+  const ease = THREE.MathUtils.clamp(easing, 0, 1);
+  // Keep progress monotone for the action clock. Only the posed angle rocks
+  // past upright and back, with zero velocity at both reversals and rest.
+  const overshoot = 11 - 12.75 * smooth(after / .16) + 1.75 * smooth((after - .16) / .1);
+  const angle = 2 * Math.PI * THREE.MathUtils.lerp(progress, smooth(progress), ease) +
+    THREE.MathUtils.degToRad(overshoot) * ease * smooth(progress) * (1 - smooth(launch.gather));
+  return { progress, angle };
+}
+
 const PHASE = [0, .065, .22, .46, .72, 1];
 /** Monotone Hermite: rounded arcs without stops at every key or angular overshoot. */
 function curve(values: number[], p: number): number {
