@@ -17662,3 +17662,11 @@ The original recording matched all 10,509 simulation frames. With only `boardRul
 Playable in Chromium at MAX/native about 29 minutes after the request. On low clambers and high catches, the board swings out beside the knee and clears the lip along its length. The rider braces one palm on top and hooks the other hand around the deck edge. The fingers release before the board rolls back underfoot. The bracing elbow keeps its rotation through the reach in switch.
 
 All 43 movement checks and 11 animation cases passed. The animation checks sample the skinned gloves and forearms on and between simulation frames. The largest measured gap at the grip during the carry was about 3 mm. Reviewed both moves in the browser through the landing and ride away.
+
+## 2026-12-13 — Continuous trampoline rebounds in Side Pipe Lab (Forward)
+
+Playable in Chromium at MAX/native about 20 minutes after the request. Rope nets now take up the landing according to the incoming speed, available depth and fraction of the step after contact. The rider springs back through deck height in four to five frames on the recorded chain, previously seven to eight. The camera recognises the dip below the deck as part of the launch, so it keeps following the rider. Carlisle's original nets keep their existing motion.
+
+Replayed all 14,525 input frames with extra reserve lives to get past Game Over. All 29 contacts, positions, velocities and clip choices matched the original simulation. The regular and held bounces still rose 5.63 m and 11.13 m. Trampoline, Carlisle launch, camera rig, pit replay, build and release-size checks passed.
+
+Compared a regular bounce and both held bounces at 1280 × 720 and 60 fps in Chromium. The view previously froze for nine, eight and eight frames at those contacts. It now moves every frame. The largest single-frame jump of the head on screen during the three impacts fell from 40 pixels to under three. Neither run logged a browser error.
