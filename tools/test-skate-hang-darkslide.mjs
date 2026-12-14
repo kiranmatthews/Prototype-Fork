@@ -21,6 +21,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level})=>{
     p.axisF.set(0,0,-direction);p.axisL.set(-direction,0,0);p.visualYaw=Math.atan2(p.axisF.x,p.axisF.z)-Math.PI;
     p.special.award(1200);
     let held=0,landed=false,previous=null;
+    const hips=p.animationRig.jointsById.get('hips').node, headPath=[];
     for(let f=0;f<=252;f++){
       const input=makeInput();
       if(f===2){input.grindPressed=input.grindHeld=true;input.moveX=1;}
@@ -42,6 +43,14 @@ await withSkateRuntime(async({player:p,server,THREE,Level})=>{
         assert.ok(joint('hips').y>Math.max(joint('knee-left').y,joint('knee-right').y)+.15,'Darkslide groin is below the knees');
         assert.ok(joint('hips').y-(feet[0].y+feet[1].y)/2>.7,'Darkslide collapsed into a deep squat');
         assert.ok(p.boardG.userData.skateContact.footError<.006,'Darkslide feet detached');
+        // Check the rider's balance during the hold, before loading the exit.
+        // Measuring in hip space excludes travel and the board's rotation.
+        if(f<load){
+          headPath.push(hips.worldToLocal(joint('head')));
+          if(headPath.length>10)headPath.shift();
+          if(headPath.length===10)assert.ok(new THREE.Box3().setFromPoints(headPath).getSize(v()).length()>.003,
+            `Darkslide held a rigid pose for nine ticks ending at ${f}`);
+        }
       }
       const current=joint('hips').sub(p.pos);
       if(previous&&current.distanceTo(previous)>maxDarkStep){maxDarkStep=current.distanceTo(previous);maxDarkCase={stance,direction,f,state:p.state,delta:current.clone().sub(previous).toArray()};}

@@ -892,6 +892,7 @@ function throughKeysAt(at: readonly number[], values: readonly number[], rates: 
 }
 /** Half the width of the column a glove and its forearm need clear under a lip. */
 const LEDGE_HAND_HALF = 0.14;
+const LEGACY_LEDGE_TRAVERSE_SPEED = 2.4;
 const LEDGE_EASE = 0.12;
 // Feet to raised fingertips at the baseline stature (shoulders 1.67 m, arm
 // 0.86 m, measured on the rig). A wall whose lip is lower than this above the
@@ -14115,7 +14116,10 @@ export class Player {
    * the collision body, lip traversal and skateboard solver untouched. */
   private alignAuthoredLedgeHands(dt:number): void {
     this.ledgeGripError = 0;
-    if (this.state !== 'hang' || !this.directFootStudy || !this.authoredClip('player.hang')?.metadata?.jakLedge ||
+    // Older spring catches retain trampolineAir for the recorded traverse and
+    // pull-up timing. The grip still belongs to the ledge once he catches it.
+    const springReplay = this.trampolineAir && this.directScheme && legacySpringCatchReplay();
+    if (this.state !== 'hang' || (!this.directFootStudy && !springReplay) || !this.authoredClip('player.hang')?.metadata?.jakLedge ||
         !this.armL || !this.armR || !this.elbowL || !this.elbowR || !this.wristL || !this.wristR ||
         !this.gloveLeft || !this.gloveRight || !this.bodyGroup.parent) {
       this.ledgeHands.reset();this.ledgeVisualCentre=null;this.ledgeReachLift=this.ledgeReachNeed=0;this.vertHangLean=this.vertHangLegs=0;return;
@@ -14135,7 +14139,9 @@ export class Player {
     }
     this.bodyGroup.updateWorldMatrix(true, true);
     const side = new THREE.Vector3(-basis.tx,0,-basis.tz);
-    if(this.ledgePhase==='grip')this.ledgeHands.update(dt,centre,side,Math.abs(this.ledgeShimmy)>.05,target=>{
+    // Keep each reach the same distance along the lip at either pace.
+    const reachDt = springReplay ? dt * LEGACY_LEDGE_TRAVERSE_SPEED / this.ledgeHands.traverseSpeed : dt;
+    if(this.ledgePhase==='grip')this.ledgeHands.update(reachDt,centre,side,Math.abs(this.ledgeShimmy)>.05,target=>{
       // A reach at a seam/corner must land on a real lip, not in empty air.
       // This runs only when choosing a new contact, not during its playback.
       // (What has to be clear beside him is an arm's width, not room for a second body: asked for that,
@@ -21744,8 +21750,7 @@ export class Player {
     // A two-handed ledge catch cannot leave the deck mounted. Detach before
     // zeroing speed/vVel so the loose board inherits the actual catch flight.
     this.detachBoardForTraversal(level);
-    // A catch can end a bounce without a grounded tick. Leaving spring air
-    // active disables the glove plants and selects the old, faster traverse.
+    // Only older recordings keep spring air for their faster traverse and pull-up.
     if (!legacySpringCatchReplay()) this.trampolineAir = false;
     // NOTE: axisF/axisL are the CONTROL FRAME (stick -> world), owned by the
     // zone/lane system — the hang must never rotate them (that scrambles the
@@ -22464,6 +22469,7 @@ export class Player {
     const now = run ? (run.plan.fromAir ? 'run-air' : run.plan.boxStep ? 'run-step' : 'run') : this.state === 'hang' ? 'hang' : this.isBailing || this.state === 'dead' || this.state === 'gameover' ? 'out'
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
       : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedge ? 'ledge'
+      : this.kiteDock ? 'kite-dock'
       : this.airSpinGlideActive ? 'glide' : this.state === 'air' && this.starTimer > 0 && !this.slideJumpAir ? 'star'
       : this.state === 'air' && !this.airFromSkate && this.teeterPose > 0 ? 'reach'
       : this.state === 'air' && this.kiteReleased && this.kiteFinishJump ? 'kite-jump' : 'free';
@@ -22487,6 +22493,7 @@ export class Player {
         : now === 'glide' || was === 'glide' && this.state === 'air' && !this.airFromSkate && !this.slamActive ? .115
         : now === 'star' && was === 'free' ? .07
         : was === 'reach' && now === 'free' && this.state === 'air' && !this.slamActive ? .095
+        : now === 'kite-dock' ? .145                                 // release the riding stance before the soles meet the pad
         : now === 'kite-jump' && was === 'free' ? .11
         : now === 'run' && this.sideLoopPush > .001 ? .115
         : 0;
@@ -23437,7 +23444,7 @@ export class Player {
           LEDGE_CANDIDATE,
           this.ledgeAnchor,
           basis,
-          shim * (this.directFootStudy ? this.ledgeHands.traverseSpeed : 2.4) * dt,
+          shim * (this.directFootStudy ? this.ledgeHands.traverseSpeed : LEGACY_LEDGE_TRAVERSE_SPEED) * dt,
         );
         const lip = this.resolveLedgeSupport(
           level,
@@ -32067,7 +32074,9 @@ export class Player {
     const tow = this.kiteTowing ? (1 - this.kiteGrab.hang) * THREE.MathUtils.smoothstep(this.kiteMotion.age, 0, .25) : 0;
     const coast = this.freeSkate && this.grounded && this.onTransition && !this.isBailing && !this.loopRide &&
       !this.wallriding && !this.lipStallT ? THREE.MathUtils.clamp(Math.abs(this.speed) / 7, 0, 1) : 0;
-    const railLoad = this.state === 'grind' && !this.specialGrind ? THREE.MathUtils.smoothstep(this.grindTime, 0, .25) : 0;
+    // A Darkslide changes the contact face of the board. The rider still
+    // balances over the rail, with the soles fitted after this weight shift.
+    const railLoad = this.state === 'grind' ? THREE.MathUtils.smoothstep(this.grindTime, 0, .25) : 0;
     const pressure = tow * (.38 + .23 * Math.sin(this.kiteMotion.age * 6.4) + .14 * Math.cos(this.kiteMotion.age * 3.7) +
         .17 * Math.abs(this.kiteMotion.wind)) +
       coast * (.18 + .15 * Math.sin(this.runTime * 6.8) + .46 * (1 - this.rideNormal.y)) +
@@ -32208,6 +32217,7 @@ export class Player {
         nineHundred,
         revert:revertMotion,revertSign:this.revertPoseSign,
         grind: this.state === 'grind' ? this.grindStyle : null, rail: this.grindRail,
+        railSeat: this.kiteTowing ? this.snapEase : undefined,
         railT: this.grindT, railDir: this.grindDir, crossDir: this.grindCrossDir,
         approachSide: this.grindApproachSide, crookedSide: this.grindYawDir || 1,
         darkslide: this.state === 'grind' && this.specialGrind?.id === 'darkslide',

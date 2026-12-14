@@ -15,6 +15,22 @@ const clamp = THREE.MathUtils.clamp;
 const smooth = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
 type Limb = { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; socket: THREE.Object3D };
 
+/** Minimum rise in deck space for the visible shoe to clear the curved grip. */
+export function skateShoeLift(mesh: THREE.Mesh, deck: THREE.Matrix4, s: SkateboardSettingsValue, margin: number): number {
+  mesh.updateWorldMatrix(true, false);
+  const toDeck = new THREE.Matrix4().copy(deck).invert().multiply(mesh.matrixWorld);
+  const scale = s.overallScale, point = new THREE.Vector3();
+  const vertices = mesh.geometry.attributes.position;
+  let lift = 0;
+  for (let j = 0; j < vertices.count; j++) {
+    point.fromBufferAttribute(vertices, j).applyMatrix4(toDeck);
+    if (Math.abs(point.x) > s.deckHalfWidth * scale || point.z < -s.deckTailLength * scale || point.z > s.deckNoseLength * scale) continue;
+    const top = (s.boardToGroundDistance + evaluateSkateboardSurfaceHeight(s, point.x / scale, point.z / scale)) * scale;
+    lift = Math.max(lift, top + margin - point.y);
+  }
+  return lift;
+}
+
 export interface SkatePoseInput {
   dt: number; time: number; active: boolean; grounded: boolean; stance: number;
   yaw: number; deckYaw: number; speed: number; charge: number; balance: number;
@@ -33,7 +49,7 @@ export interface SkatePoseInput {
   vertAir?: VertAirPose | null;
   manual: number; grab: GrabTrickKind; grabWeight: number;
   kiteIndy?: boolean;
-  grind: GrindStyle | null; rail: Rail | null; railT: number; railDir: number;
+  grind: GrindStyle | null; rail: Rail | null; railT: number; railDir: number; railSeat?: number;
   crossDir: number; approachSide: number; crookedSide: number;
   darkslide: boolean; ollie: boolean; flip: DeckTrickKind | null;
   nineHundred?: boolean;
@@ -728,7 +744,11 @@ export class SkateAnimation {
       this.forward.copy(tangent);
       this.frame.setFromRotationMatrix(this.matrix.makeBasis(this.right, this.up, tangent));
       // Rail visuals use a 0.09 m tube, including the ordinary coping rails.
-      this.support.copy(p.rail.pointAt(p.railT)).addScaledVector(this.up, .09);
+      // Under tow the board and bar stay with the rider through the catch.
+      // Fit the feet after the deck has followed the approach to the tube.
+      const railTop = p.rail.pointAt(p.railT).addScaledVector(this.up, .09);
+      if (p.railSeat === undefined) this.support.copy(railTop);
+      else this.support.lerp(railTop, smooth(p.railSeat));
       const d = GRIND_CONTACTS[p.grind];
       pitch = d.pitch;
       yaw = (p.darkslide ? Math.PI/2 : d.yaw) * (p.grind === 'smith' || p.grind === 'feeble' ? p.approachSide
@@ -1051,18 +1071,11 @@ export class SkateAnimation {
               const mesh=this.feet[i].end.getObjectByName(`${part}-${i===0?'right':'left'}`) as THREE.Mesh|undefined;
               if(mesh)surfaces.push(mesh);
             }
-            const point=new THREE.Vector3();let clearance=0;
-            for(const mesh of surfaces){
-              mesh.updateWorldMatrix(true,false);
-              const supportMatrix=shoveQ&&shoveP?new THREE.Matrix4().compose(shoveP,shoveQ,new THREE.Vector3(1,1,1)):this.board.matrixWorld;
-              const toBoard=new THREE.Matrix4().copy(supportMatrix).invert().multiply(mesh.matrixWorld);
-              for(let j=0;j<mesh.geometry.attributes.position.count;j++){
-                point.fromBufferAttribute(mesh.geometry.attributes.position,j).applyMatrix4(toBoard);
-                if(Math.abs(point.x)>s.deckHalfWidth*scale||point.z< -s.deckTailLength*scale||point.z>s.deckNoseLength*scale)continue;
-                // Also protect interpolation between the rapid departure keys.
-                clearance=Math.max(clearance,surface(point.x,point.z)+.003+.020*(footFlip?.departure??0)-point.y);
-              }
-            }
+            const support = shoveQ && shoveP ? new THREE.Matrix4().compose(shoveP, shoveQ, new THREE.Vector3(1,1,1)) : this.board.matrixWorld;
+            // Also protect interpolation between the rapid departure keys.
+            const margin = .003 + .020 * (footFlip?.departure ?? 0);
+            let clearance = 0;
+            for (const mesh of surfaces) clearance = Math.max(clearance, skateShoeLift(mesh, support, s, margin));
             if(clearance>0){target.addScaledVector(Y.clone().applyQuaternion(shoveQ??catchQ),clearance);error=this.solve(this.feet[i],target,soleQ,pole,1,192,footFrame,true);}
           }
         }
@@ -1253,7 +1266,8 @@ export class SkateAnimation {
       const toeSign = p.stance * parity;
       const x = grab.edge === 'toe' ? s.deckHalfWidth * scale * toeSign : grab.edge === 'heel' ? -s.deckHalfWidth * scale * toeSign : 0;
       const z = grab.edge === 'nose' ? s.deckNoseLength * scale * .96 : grab.edge === 'tail' ? -s.deckTailLength * scale * .96
-        : (grab.hand === 'leading' ? .10 : -.10) * parity;
+        // Reach along the heel edge past the leading thigh in a seated Melon.
+        : (melon ? .26 : grab.hand === 'leading' ? .10 : -.10) * parity;
       const target = this.board.localToWorld(new THREE.Vector3(x, surface(x, z), z));
       // Palm faces inward at the selected rail/tip; fingers curl underneath.
       // A palm-down floor-plant basis points the fingers away from the deck

@@ -21,6 +21,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, THREE, C
     p.commitRenderStep(level);
   };
   const gloves = () => [p.gloveLeft, p.gloveRight].map(g => g.gripSocket.getWorldPosition(new THREE.Vector3()));
+  const onLip = (hand, edge) => Math.abs(hand.x - edge.x0) < .003 && Math.abs(hand.y - edge.top - .025) < .003;
   const catchFromSpring = (delay, edge) => {
     p.respawn(level, true, false, { position: new THREE.Vector3(TRAMPOLINE.x0 + 1, TRAMPOLINE.top + .1, 0) });
     p.state = 'air';
@@ -34,6 +35,25 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, THREE, C
     assert.equal(p.ledgePhase, 'grip');
     assert.ok(Math.abs(p.ledgeLip - edge.top) < .001);
     for (let f = 0; f < 45; f++) tick();
+    for (const hand of gloves()) {
+      assert.ok(onLip(hand, edge), `glove at ${hand.toArray()} missed the edge at ${edge.x0}, ${edge.top}`);
+    }
+  };
+  const traverse = (edge, direction, frames, distance) => {
+    const start = p.pos.z;
+    const reached = [false, false];
+    for (let f = 0; f < frames; f++) {
+      const before = gloves();
+      tick(direction);
+      assert.equal(p.state, 'hang');
+      assert.equal(p.ledgePhase, 'grip');
+      const after = gloves();
+      assert.ok(after.some((hand, i) => hand.distanceTo(before[i]) < .003 && onLip(hand, edge)),
+        `both hands slipped on frame ${f}`);
+      after.forEach((hand, i) => { if (hand.y > edge.top + .075) reached[i] = true; });
+    }
+    assert.deepEqual(reached, [true, true], 'both hands must take turns reaching');
+    assert.ok(Math.abs(p.pos.z - start - direction * distance) < .005, 'traverse distance changed');
   };
   const recorder = new Recorder(), playback = new Replayer();
   try {
@@ -43,33 +63,12 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, THREE, C
     recorder.record(makeInput());
     playback.begin({ ...recorder.export(), trampolinePolicy: 4 });
     catchFromSpring(29, LEDGE_A);
-    const oldStart = p.pos.z;
-    for (let f = 0; f < 20; f++) tick(1);
-    assert.ok(Math.abs(p.pos.z - oldStart - .8) < .005, 'old replay changed speed');
+    for (const direction of [1, -1]) traverse(LEDGE_A, direction, 20, .8);
     playback.end();
 
     for (const [delay, edge] of [[5, PERCH], [29, LEDGE_A]]) {
       catchFromSpring(delay, edge);
-      const onLip = hand => Math.abs(hand.x - edge.x0) < .003 && Math.abs(hand.y - edge.top - .025) < .003;
-      for (const hand of gloves()) {
-        assert.ok(onLip(hand), `glove at ${hand.toArray()} missed the edge at ${edge.x0}, ${edge.top}`);
-      }
-      for (const direction of [-1, 1]) {
-        const start = p.pos.z;
-        const reached = [false, false];
-        for (let f = 0; f < 60; f++) {
-          const before = gloves();
-          tick(direction);
-          assert.equal(p.state, 'hang');
-          assert.equal(p.ledgePhase, 'grip');
-          const after = gloves();
-          assert.ok(after.some((hand, i) => hand.distanceTo(before[i]) < .003 && onLip(hand)),
-            `both hands slipped on frame ${f}`);
-          after.forEach((hand, i) => { if (hand.y > edge.top + .075) reached[i] = true; });
-        }
-        assert.deepEqual(reached, [true, true], 'both hands must take turns reaching');
-        assert.ok(Math.abs(p.pos.z - start - direction * p.ledgeHands.traverseSpeed) < .005);
-      }
+      for (const direction of [-1, 1]) traverse(edge, direction, 60, p.ledgeHands.traverseSpeed);
       for (let f = 0; f < 30; f++) tick();
       assert.equal(p.ledgeHands.reaching, false);
       if (edge === PERCH) {

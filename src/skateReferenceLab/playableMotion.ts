@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {Player} from '../player';
 import type {PlayerAnimationOverlayContext} from '../animation/bridge';
 import {characterElasticityAmplitudes,ELASTIC_LENGTH_CONTROLS} from '../animation/elasticity';
+import {skateShoeLift} from '../skateAnimation';
 import {solveTwoBoneIk} from '../animation/ik';
 import {closeLoop} from '../animation/loopSeam';
 import {skateboardSettings} from '../skateboard/settings';
@@ -665,7 +666,14 @@ export class PlayableSkateMotion {
       new THREE.Matrix4().copy(mount.matrixWorld).invert().multiply(deck).decompose(board.position,board.quaternion,board.scale);
     }
     applyDeformations(Object.fromEntries(lengths.map(([id,length])=>[id,THREE.MathUtils.lerp(1,length,arrived)])));
-    if(feet&&trick.feet&&trick.deck)this.fitBlendedFeet(trick.feet,feet,arrived);
+    if(feet&&trick.feet&&trick.deck){
+      // Measure the outgoing vert shoes at their displayed size, then store
+      // the fitted pose without applying the character proportions twice.
+      const fitSoles = this.nativeOwner === GRAB_OWNER && !!p.vertAir;
+      if (fitSoles) p.syncCharacterAppearance({upperArmRestAngleWeight:0});
+      this.fitBlendedFeet(trick.feet, feet, arrived, fitSoles);
+      if (fitSoles) p.clearCharacterAppearance();
+    }
   }
   private opacity(alpha: number): void {
     this.boardAlpha = alpha;
@@ -1401,7 +1409,7 @@ export class PlayableSkateMotion {
     });
   }
 
-  private fitBlendedFeet(source:FootContact[],native:FootContact[],weight:number):void {
+  private fitBlendedFeet(source:FootContact[],native:FootContact[],weight:number,fitSoles=false):void {
     const board=this.retarget.board,rig=this.retarget.rig;
     board.updateWorldMatrix(true,true);
     const boardQ=relativeRotation(board,this.body);
@@ -1420,6 +1428,17 @@ export class PlayableSkateMotion {
         solveTwoBoneIk({root,mid,end:ankle,target:end,pole,solveSpace:root.parent!,tolerance:.0005});
         ankle.quaternion.copy(relativeRotation(ankle.parent,this.body).invert()).multiply(orientation).normalize();
         ankle.updateWorldMatrix(true,true);
+        // The two end poses clear the deck, but rotating the ankle between
+        // them can bury a heel during a grab out of the transition.
+        if (n === 0 && fitSoles) {
+          const settings = board.userData.settings ?? skateboardSettings.value;
+          let lift = 0;
+          for (const part of ['sole', 'shoe', 'shoe-foxing']) {
+            const mesh = ankle.getObjectByName(`${part}-${side.toLowerCase()}`) as THREE.Mesh | undefined;
+            if (mesh) lift = Math.max(lift, skateShoeLift(mesh, board.matrixWorld, settings, .002));
+          }
+          if (lift > 0) target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(board.matrixWorld, 1), lift);
+        }
         if(socket.getWorldPosition(new THREE.Vector3()).distanceToSquared(target)<.0005**2)break;
       }
       this.iceFootError=Math.max(this.iceFootError,socket.getWorldPosition(new THREE.Vector3()).distanceTo(target));

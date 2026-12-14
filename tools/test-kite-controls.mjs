@@ -13,7 +13,21 @@ const out=process.env.BEACH_OUTPUT,report={started:new Date().toISOString()};if(
 try{
  await withSkateRuntime(async({THREE,Level,Player,scene,TUNING})=>{
   const l=new Level(scene,{id:'kite-controls',name:data.name,data}),p=new Player(scene);p.rawInput=makeInput();
-  const tick=(input=makeInput())=>{l.update(1/60);p.step(1/60,input,l);input.consumeEdges();};
+  // Subtract the approach itself. A catch must not place the rider at the
+  // rail or turn the torso onto the pad before the body gets there.
+  const tracked=['head','kneeLeft','kneeRight','ankleLeft','ankleRight'];
+  const offsets=()=>tracked.map(id=>p.animationRig.jointsById.get(id).node.getWorldPosition(new THREE.Vector3()).sub(p.pos));
+  const tick=(input=makeInput())=>{
+   const before=offsets();
+   l.update(1/60);p.step(1/60,input,l);input.consumeEdges();
+   if(p.state==='grind'||p.kiteBonusDocked){
+    offsets().forEach((joint,i)=>{
+     const delta=joint.distanceTo(before[i]);
+     const limit=p.kiteBonusDocked || i === 0 ? .30 : .40;
+     assert.ok(delta<limit,`Kite ${p.kiteBonusDocked?'dock':'grind'} snapped ${tracked[i]} by ${delta.toFixed(3)} m in one tick`);
+    });
+   }
+  };
   const reset=(x=0,z=0)=>{p.respawn(l,true,false,{position:new THREE.Vector3(x,.12,-z),heading:new THREE.Vector3(0,0,-1)});p.kiteMotion.reset(7);p.lives=9;};
   const launch=()=>tick(makeInput({spinPressed:true}));
   // Hold the centre lane against the seeded wind while charging. Drawn rails are solid bars
@@ -81,6 +95,8 @@ try{
    for(let i=0;i<240&&!p.kiteBonusDocked;i++)tick(makeInput({moveX:Math.max(-1,Math.min(1,(3-p.pos.x)*3)),moveY:Math.max(-.5,Math.min(.5,(p.balance*3+p.balanceVel*.8)/4))}));
    report.manualDock={docked:p.kiteBonusDocked,manual:p.manualing,armed:p.manualArmed};
    assert.ok(p.kiteBonusDocked,'Manual approach still catches the optional pad');assert.equal(p.manualing,0);assert.equal(p.manualArmed,0);
+   for(let i=0;i<24;i++)tick();
+   assert.ok(Math.max(...p.kiteDock.errors)<.05&&Math.max(...p.kiteDock.normalErrors)<.01);
    reset(-3,87);launch();for(let i=0;i<200;i++)tick(makeInput({moveX:Math.max(-1,Math.min(1,(-3-p.pos.x)*3))}));
    assert.ok(-p.pos.z>110);assert.equal(p.kiteBonusDocked,false,'Steering around preserves the main run');
    const grounds=l.groundMeshes.slice();l.setTimeTrial(true);assert.equal(l.kiteBonusPad,null);

@@ -7,7 +7,9 @@ await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   const a=await server.ssrLoadModule('/src/animation/index.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
   const {evaluateSkateboardSurfaceHeight}=await server.ssrLoadModule('/src/skateboard/model.ts');
-  const runtime=createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(a.RigBinding.fromSculptRuntime(p.animationRig.root).definition));
+  // The gameplay harness already owns the animation bridge. Installing
+  // the standalone grab rig over it would skip the transition into the grab.
+  const runtime=process.env.GAMEPLAY_ANIMATION_SCHEME==='D'?null:createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(a.RigBinding.fromSculptRuntime(p.animationRig.root).definition));
   const v=(...xyz)=>new THREE.Vector3(...xyz),at=name=>p.riderG.getObjectByName(name).getWorldPosition(v());
   const shorts=p.riderG.getObjectByName('meshy-shorts-surface'),point=v(),matrix=new THREE.Matrix4();
   // The current park's clear lanes to its perimeter walls (the shared harness's). Of the four this test
@@ -30,7 +32,7 @@ await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
   };
   const fail=e=>{if(errors.length<8&&!errors.some(old=>old.kind===e.kind))errors.push(e);};
   for(const stance of (process.env.GRAB_DEBUG?[Number(process.env.GRAB_DEBUG)]:[-1,1]))for(const deck of (process.env.GRAB_REVERSED?[Math.PI]:process.env.GRAB_DEBUG?[0]:[0,Math.PI]))for(const [position,heading] of (process.env.GRAB_DEBUG?walls.slice(0,1):walls)){
-    cases++;p.respawn(level,true,true,{position:v(...position),heading:v(...heading)});runtime.restart();
+    cases++;p.respawn(level,true,true,{position:v(...position),heading:v(...heading)});runtime?.restart();
     p.axisF.set(...heading);p.axisL.set(heading[2],0,-heading[0]);p.freeSkate=true;p.speed=15.3;p.stance=stance;p.deckYawOffset=deck;
     p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);
     for(let f=0;f<260&&!p.vertAir;f++)step(makeInput({jumpHeld:true}));assert.ok(p.vertAir);
@@ -103,8 +105,8 @@ await withSkateRuntime(async({player:p,server,THREE,level,step})=>{
     }
     assert.ok(started&&held>8&&released&&p.grounded,'missing grab entry/hold/release/landing');assert.equal(p.comboMult,1);assert.ok(p.comboPoints>=300);
   }
-  runtime.dispose();console.log({cases,frames,vertices,heldFrames,minShorts,minShoe,minHead,minHip,minWaistDegrees:minWaist*180/Math.PI,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,maxHand,maxSpineStepDegrees:maxSpineStep*180/Math.PI,maxWaistStepDegrees:maxWaistStep*180/Math.PI,minPalmFacing,armHeadHits,legHeadHits,armShortsHits,errors});assert.deepEqual(errors,[]);assert.ok(maxWaistStep<.5,'waist fold snaps');
-  console.log('PASS native',kind,'definition, planted grip/feet, garment/head clearance and clean entry/release/landing.');
+  runtime?.dispose();console.log({cases,frames,vertices,heldFrames,minShorts,minShoe,minHead,minHip,minWaistDegrees:minWaist*180/Math.PI,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,maxHand,maxSpineStepDegrees:maxSpineStep*180/Math.PI,maxWaistStepDegrees:maxWaistStep*180/Math.PI,minPalmFacing,armHeadHits,legHeadHits,armShortsHits,errors});assert.deepEqual(errors,[]);assert.ok(maxWaistStep<.5,'waist fold snaps');
+  console.log(runtime?'PASS native':'PASS gameplay',kind,'definition, planted grip/feet, garment/head clearance and clean entry/release/landing.');
 });
 
 }
