@@ -7,6 +7,7 @@ const levelEntry = { id: '__banked_lip', name: 'Banked lip', data: {
 
 await withSkateRuntime(async ({ level, player: p, server, THREE, CONST }) => {
   const { ParkSurfaceIndex } = await server.ssrLoadModule('/src/parkSurfaceIndex.ts');
+  const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
   const { Replayer, Recorder } = await server.ssrLoadModule('/src/replay.ts');
   const dt = CONST.fixedStep;
   const tick = buttons => {
@@ -52,6 +53,35 @@ await withSkateRuntime(async ({ level, player: p, server, THREE, CONST }) => {
   };
   const jump = { jumpPressed: true, jumpHeld: true };
   const spin = { spinPressed: true, spinHeld: true };
+  // A catch supports free look while both feet are still in the air.
+  {
+    const chase = new ParkChaseCamera(), camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
+    const look = (buttons = {}) => {
+      const input = makeInput({ lookX: 0, lookY: 0, ...buttons });
+      chase.beforeStep(p);
+      tick(input);
+      chase.afterStep(p);
+      chase.update(camera, dt, p.pos, p, level, input, 1);
+    };
+    catchLip(0);
+    look();
+    const start = camera.getWorldDirection(new THREE.Vector3());
+    const grip = p.pos.clone();
+    for (let i = 0; i < 18; i++) look({ lookX: .85, lookY: .5 });
+    const turned = camera.getWorldDirection(new THREE.Vector3());
+    assert.ok(chase.diagnostics.orbiting && !chase.diagnostics.returning, 'ledge grip blocked free look');
+    assert.ok(Math.abs(turned.y - start.y) > .1, 'ledge look lost pitch');
+    assert.ok(start.setY(0).angleTo(turned.setY(0)) > .4, 'ledge look lost yaw');
+    assert.ok(p.pos.distanceTo(grip) < .001 && !p.grounded && p.ledgePhase === 'grip');
+    for (let i = 0; i < 12; i++) look({ moveX: 1, lookX: -.35 });
+    assert.ok(p.state === 'hang' && p.pos.distanceTo(grip) > .1 && !chase.diagnostics.returning,
+      'shimmy interrupted the orbit');
+    look({ ...jump, lookX: .5 });
+    assert.ok(p.ledgePhase === 'climb' && !chase.diagnostics.returning, 'pull-up interrupted the orbit');
+    catchLip(0);
+    for (let i = 0; i < 24 && p.state === 'hang'; i++) look({ moveY: -1, lookX: .3 });
+    assert.ok(p.state === 'air' && chase.diagnostics.returning, 'letting go retained ledge look in free fall');
+  }
   const climb = buttons => {
     tick(buttons);
     assert.equal(p.ledgePhase, 'climb');

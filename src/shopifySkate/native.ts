@@ -691,8 +691,8 @@ export class BoneManRuntime {
     ctrl.body.linearVelocity=p.tightropeWalking ? new V(0,0,0)
       : new V(velocity.x*RIDER_SCALE,velocity.y*RIDER_SCALE,-velocity.z*RIDER_SCALE);
     ctrl.surfaceNormal=new V(p.rideNormal.x,p.rideNormal.y,-p.rideNormal.z);
-    // (climbing a box or tightrope-walking a rail is not an air: Shopify's camera would hold its aim at the floor he left)
-    const riding=p.grounded||this.clamber.active||p.tightropeWalking;
+    // The host uses Riding to allow camera orbit even when the hands support the rider.
+    const riding=p.grounded||this.clamber.active||p.tightropeWalking||this.player.ledgeCameraSupported;
     ctrl.movementState=p.state==='grind'?'Grinding':riding?'Riding':'Airborne';
     ctrl.spawnPending=false;ctrl.standingOff=this.player.parkBoardStanding;ctrl.standOffAtSpawn=false;
     ctrl.crouchHeld=p.charging;

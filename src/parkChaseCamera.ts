@@ -345,7 +345,7 @@ const orbitArm = new THREE.Vector3(), orbitOut = new THREE.Vector3(), orbitAim =
 interface OrbitInput {
   pivot: THREE.Vector3; armPosition: THREE.Vector3; armRotation: THREE.Quaternion;
   dx: number; dy: number; wheel: number;
-  allowed: boolean; grounded: boolean; speed: number; driving: boolean;
+  allowed: boolean; speed: number; driving: boolean;
   /** Look round him while he moves, too. */
   rolling: boolean;
   /** Pointer button still held in a mouse drag: hold the orbit across 0-delta frames. */
@@ -374,8 +374,8 @@ class FreeOrbit {
   update(dt: number, input: OrbitInput): void {
     const looking = input.dx !== 0 || input.dy !== 0 || input.wheel !== 0;
     const holding = looking || (this.active && input.dragging);
-    const may = input.allowed && input.grounded && (input.rolling || (input.speed < ORBIT.startSpeed && !input.driving));
-    const leave = !input.allowed || !input.grounded ||
+    const may = input.allowed && (input.rolling || (input.speed < ORBIT.startSpeed && !input.driving));
+    const leave = !input.allowed ||
       ((input.speed > ORBIT.endSpeed || input.driving) && !(input.rolling && holding));
     if (may && looking) {
       if (!this.active || this.weight < 1) this.takeUp(input);
@@ -725,7 +725,9 @@ export class ParkChaseCamera {
     this.pending.set(0, 0);
     this.free.update(dt, {pivot: this.arm.lookPoint, armPosition: this.arm.trk, armRotation: this.arm.rotation,
       dx, dy, wheel: 0,
-      allowed: steer, grounded: this.grounded, speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
+      // Hands on a ledge support free look without changing the chase arm's flight path.
+      allowed: steer && (this.grounded || player.ledgeCameraSupported),
+      speed: Math.hypot(this.armVelocity.x, this.armVelocity.z),
       driving: controls.moveX !== 0 || Math.abs(controls.moveY) > .12 || controls.grabHeld || controls.brakeHeld,
       rolling: TUNING.parkCamRollingLook > .5, dragging: this.pointerDragging, release: TUNING.parkCamLookReturn});
     const at = this.free.position, turn = this.free.rotation;

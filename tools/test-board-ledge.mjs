@@ -71,6 +71,7 @@ await withSkateRuntime(async ({ THREE, server, player: p, level, CONST, TUNING }
       const state = makeInput(typeof input === 'function' ? input(i) : input); p.rawInput = state;
       p.step(dt, state, level); level.update(dt);
       seen.frames++;
+      assert.equal(p.ledgeCameraSupported, !!p.boardLedge, 'ledge look must follow the active grab or clamber');
       if (p.isBailing && seen.bail < 0) seen.bail = i;
       if (p.boardLedge && !seen.moving) { seen.moves++; seen.entry = Math.abs(p.speed); }
       seen.moving = !!p.boardLedge;

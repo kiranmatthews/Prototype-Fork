@@ -17774,3 +17774,17 @@ Playable in Chromium at MAX/native about four minutes after the decision. Kept A
 The camera and rider traces matched the selected version exactly across all 908 frames of the 21-52-55 Beach replay. At 15, 30 and 60 fps the camera cleared the test wall at full distance and returned to its normal height.
 
 The packaged game passed the rail and tall wall checks through the old B link. Switching from Beach to Atlantis and back produced no browser errors.
+
+## 2026-12-14 — Look around while holding a ledge
+
+Playable in Chromium at MAX/native about nine minutes after the report. The park camera now accepts both right-stick axes while hanging, shimmying, pulling up or climbing over a ledge with the board. Letting go returns control to the chase camera. The grab and landing rules are unchanged.
+
+On the sloping Shopify Beach pool rim, a simulated gamepad turned the view 59° and tilted it 33° with zero movement at the grip. A 2.4 m board grab took 64 ticks with or without camera input and ended at the same spot. The browser logged no errors. Camera, controller, ledge and replay checks passed, along with the build and release size check.
+
+### Other right-stick limits
+
+- The park camera still blocks free look during grinds, rope hangs and swings, and ordinary airtime. This includes jumps out of water, wallrides, airborne bails and the wall run before catching a lip. Swimming and tightrope walking allow full orbit.
+- Course cameras and steep bank or vert shots allow a small peek that recentres. The high launch camera allows horizontal input. Side launches keep the underlying view.
+- Scripted cameras take over on the world map, in bonus rooms, during the Crab Chief fight, on loops and in the chases in Ripcord River, Rolling Bones and Hollowwake Descent. The game holds the shot during unrecoverable falls and most deaths.
+- Fixed camera zones can override the stick in parts of Treehouse Trail, The Ancient Gates, The Drowned Crown, Haunted Castle · Ghost Train, Haunted Hassle, Waterfall Climb, Powderkeg Peak, Side Pipe Lab, Side Platform Lab and the crystal challenge layouts. Neither Shopify Beach nor Shopify Atlantis has these zones.
+- Turning off **Park Look While Moving** restricts orbit to a standstill. After closing a menu, release held controls to restore input.

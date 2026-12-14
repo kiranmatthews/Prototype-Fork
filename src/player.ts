@@ -3474,6 +3474,8 @@ export class Player {
    * Reuse the result instead of running another, shorter landing forecast. */
   cameraCanRecoverFall(level: Level): boolean {
     if (this.state !== 'air' || this.grounded) return false;
+    // A board catch below the takeoff point can interrupt a held pit shot.
+    if (this.boardLedge) return true;
     // The drawn feet can be below the spring even though the collision body
     // is already climbing. That dip is never a fall through the platform.
     if (this.trampolineContact && this.trampolineAir && this.bounceJump && this.vVel > 0) return true;
@@ -3574,6 +3576,11 @@ export class Player {
   }
   get authoredSkateCamera(): boolean { return this.grounded ? this.groundHit?.skateCamera === true || this.groundHit?.halfpipe?.object.userData.skateCamera === true : this.skateCameraAir; }
   get skateCameraSupported(): boolean { return this.grounded || this.state === 'grind'; }
+  /** Allow looking from the catch through the pull-up or push-off. The
+   * scripted vert run shares 'hang' until the hands actually catch the lip. */
+  get ledgeCameraSupported(): boolean {
+    return this.state === 'hang' ? this.ledgePhase !== 'vert' : this.state === 'air' && this.boardLedge !== null;
+  }
   get skateCameraBailing(): boolean { return this.isBailing; }
   /** Translation imposed by the collision solver this tick, separate
    * from the travel that should steer the chase camera. */
