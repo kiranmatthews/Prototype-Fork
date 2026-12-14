@@ -63,10 +63,11 @@ export class BonusJumpGate {
   }
 }
 
-type Template={geometry:THREE.BufferGeometry;material:THREE.MeshLambertMaterial};
-let pending:Promise<Template>|undefined;
-function template(){
-  return pending??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}props/bonus-platform/question-masonry.glb`).then(gltf=>{
+type StoneModel='question-masonry'|'stone-circle';
+type Template={geometry:THREE.BufferGeometry;map:THREE.Texture|null};
+const pending:Partial<Record<StoneModel,Promise<Template>>>={};
+function template(model:StoneModel){
+  return pending[model]??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}props/bonus-platform/${model}.glb`).then(gltf=>{
     let source:THREE.Mesh|undefined;gltf.scene.updateMatrixWorld(true);gltf.scene.traverse(o=>{if((o as THREE.Mesh).isMesh)source=o as THREE.Mesh;});
     if(!source)throw new Error('Bonus platform GLB contains no mesh');
     // Meshy's source faces diagonally; put the question-mark dot toward +Z,
@@ -77,23 +78,44 @@ function template(){
     geometry.computeBoundingBox();geometry.computeBoundingSphere();geometry.userData.shared=true;
     const original=source.material as THREE.MeshStandardMaterial,map=original.map;
     if(map){map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;map.userData.shared=true;}
-    const material=new THREE.MeshLambertMaterial({map,color:0xffffff});material.userData.shared=true;
-    source.geometry.dispose();original.dispose();return{geometry,material};
+    source.geometry.dispose();original.dispose();return{geometry,map};
+  }).catch(error=>{
+    delete pending[model];
+    throw error;
   });
 }
 
-/** Artwork is Meshy's mesh; collision stays a level-owned flat circular deck. */
-export function attachBonusStone(group:THREE.Group):void {
-  group.userData.bonusStoneReady=false;
-  const fallback=new THREE.Mesh(new THREE.CylinderGeometry(BONUS_PLATFORM_RADIUS,BONUS_PLATFORM_RADIUS,BONUS_PLATFORM_HEIGHT,20),new THREE.MeshLambertMaterial({color:0x8c8575}));
-  fallback.position.y=BONUS_PLATFORM_HEIGHT/2;fallback.name='Bonus stone loading';group.add(fallback);
-  void template().then(({geometry,material})=>{
-    if(group.userData.bonusStoneDisposed)return;
-    group.remove(fallback);fallback.geometry.dispose();fallback.material.dispose();
-    const ownMaterial=material.clone();ownMaterial.userData.shared=false;
-    const stone=new THREE.Mesh(geometry,ownMaterial);stone.name='Meshy masonry question mark bonus platform';stone.castShadow=stone.receiveShadow=true;
-    stone.userData.bonusOpenColor=0xffffff;stone.userData.bonusOpenEmissive=0;
-    if(group.userData.bonusLocked)ownMaterial.color.setScalar(.46);
-    group.add(stone);group.userData.bonusStoneReady=true;
-  }).catch(error=>console.warn('[bonus] GLB stone platform failed',error));
+const loadingStone=new THREE.CylinderGeometry(BONUS_PLATFORM_RADIUS,BONUS_PLATFORM_RADIUS,BONUS_PLATFORM_HEIGHT,20)
+  .translate(0,BONUS_PLATFORM_HEIGHT/2,0);
+loadingStone.userData.shared=true;
+
+/** Only swap the artwork. The level owns the same solid deck in both states. */
+export function attachBonusStone(group:THREE.Group):(spent:boolean)=>void {
+  const material=new THREE.MeshLambertMaterial();
+  const stone=new THREE.Mesh<THREE.BufferGeometry>(loadingStone,material);
+  stone.castShadow=stone.receiveShadow=true;
+  group.add(stone);
+
+  function setSpent(spent:boolean){
+    group.userData.bonusLocked=spent;
+    group.userData.bonusStoneReady=false;
+    // The gold question mark is part of the mesh. Retire it immediately,
+    // even if the plain stone is still loading on the first successful exit.
+    stone.name='Bonus stone loading';
+    stone.geometry=loadingStone;
+    material.map=null;
+    material.color.setHex(spent?0x454d58:0x8c8575);
+    material.needsUpdate=true;
+    void template(spent?'stone-circle':'question-masonry').then(({geometry,map})=>{
+      if(group.userData.bonusStoneDisposed||group.userData.bonusLocked!==spent)return;
+      stone.name=spent?'Spent bonus stone':'Meshy masonry question mark bonus platform';
+      stone.geometry=geometry;
+      material.map=map;
+      material.color.setHex(spent?0x98a6b8:0xffffff);
+      material.needsUpdate=true;
+      group.userData.bonusStoneReady=true;
+    }).catch(error=>console.warn('[bonus] GLB stone platform failed',error));
+  }
+  setSpent(false);
+  return setSpent;
 }

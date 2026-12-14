@@ -17840,3 +17840,9 @@ The recordings share 14,440 input frames. At the switch pipe, the outward releas
 With reserve lives at checkpoint 11, position and speed matched the earlier run for all 1,118 frames leading up to the low jump. The rider fell 3.3 metres past the lip and respawned at the checkpoint. In Chromium the low jump missed the rail and a higher jump with Grind caught it, with no console errors.
 
 Both camera views passed the gap, missed rail, normal grind and small-wall checks. The course bot now waits until the switch has made the slab solid before deliberately jumping out. No level layout or tuning values changed.
+
+## 2026-12-14 — Show when a bonus platform is spent
+
+Playable in Side Platform Lab at MAX/native about 12 minutes after the request. A successful exit swaps the raised gold question mark for the existing carved stone circle, tinted slate. The collision deck stays in place. Dying in the bonus keeps the entrance open.
+
+In Chromium, a fall in the bonus led back to the marked pad. Entering again and reaching the exit left one solid, closed stone. A checkpoint respawn kept it spent and a fresh run restored the question mark. The browser logged no errors. The packaged models, a delayed load during restart, the bonus artwork and checkpoint tests, the build and the release size check all passed.

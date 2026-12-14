@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { createServer } from 'vite';
 
@@ -19,7 +20,7 @@ const element = () => ({
 });
 globalThis.document = { body: element(), fonts: null, createElement: element, createElementNS: element };
 globalThis.window = { location: { search: '?lite', href: 'http://headless.invalid/?lite' }, addEventListener: noop, removeEventListener: noop, devicePixelRatio: 1 };
-Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [] } });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'headless', getGamepads: () => [] } });
 globalThis.Image = class {
   addEventListener(type, callback) { if (type === 'error') queueMicrotask(callback); }
   removeEventListener() {}
@@ -29,9 +30,20 @@ const NativeRequest = globalThis.Request;
 globalThis.Request = class extends NativeRequest {
   constructor(input, init) { super(typeof input === 'string' && input.startsWith('/') ? `http://headless.invalid${input}` : input, init); }
 };
-globalThis.fetch = async () => new Response('', { status: 404 });
+// Load both real stone meshes locally. Only the browser's JPEG decoding is stubbed.
+const nativeFetch = globalThis.fetch;
+globalThis.self = globalThis;
+globalThis.ProgressEvent ??= class { constructor(type, data) { this.type = type; Object.assign(this, data); } };
+globalThis.createImageBitmap = async () => ({ width: 1024, height: 1024, close: noop });
+globalThis.fetch = async request => {
+  const url = String(request?.url ?? request);
+  if (url.startsWith('blob:')) return nativeFetch(request);
+  const stone = url.match(/\/props\/bonus-platform\/(question-masonry|stone-circle)\.glb$/);
+  if (stone) return new Response(await readFile(new URL(`../public/props/bonus-platform/${stone[1]}.glb`, import.meta.url)));
+  return new Response('', { status: 404 });
+};
 const originalWarn = console.warn, originalError = console.error;
-const assetLog = value => /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
+const assetLog = value => !String(value).startsWith('[bonus]') && /GLB|skateboard trucks|spin model failed/.test(String(value ?? ''));
 console.warn = (...args) => { if (!assetLog(args[0])) originalWarn(...args); };
 console.error = (...args) => { if (!assetLog(args[0])) originalError(...args); };
 
@@ -48,6 +60,16 @@ try {
   try {
     const platform = parentLevel.bonusPlatform;
     assert.ok(platform, 'fixture did not place a bonus entrance');
+    const artwork = async () => {
+      for (let i = 0; i < 200 && !parentLevel.bonusPlatformDiagnostics.modelReady; i++)
+        await new Promise(resolve => setTimeout(resolve, 10));
+      assert.ok(parentLevel.bonusPlatformDiagnostics.modelReady, 'bonus stone model failed to load');
+      const meshes = platform.group.children.filter(o => o.isMesh && o.visible && o !== platform.ground);
+      assert.equal(meshes.length, 1, 'expected one visible bonus stone');
+      return meshes[0];
+    };
+    const { geometry: marked, material: { map: question } } = await artwork();
+    assert.match(question.name, /question-masonry/);
     const trigger = platform.box.getCenter(new THREE.Vector3()), ground = [...parentLevel.groundMeshes];
     assert.equal(parentLevel.bonusPlatformAt(trigger), true);
     assert.equal(parentLevel.bonusPlatformAt(new THREE.Vector3(trigger.x,trigger.y-1,trigger.z)),false,'running underneath the raised deck must not trigger entry');
@@ -74,10 +96,16 @@ try {
     assert.equal(parentLevel.bonusPlatformAt(trigger), false, 'trial reset reenabled the bonus');
     parentLevel.setBonusPlatformLocked(true);
     parentLevel.setTimeTrial(false); parentLevel.setTimeTrial(false);
+    const spent = await artwork();
+    assert.notEqual(spent.geometry, marked, 'the gold question mark is built into the open mesh');
+    assert.match(spent.material.map.name, /stone-circle/);
     assert.equal(platform.group.visible, true);
     assert.deepEqual(parentLevel.groundMeshes, ground, 'mode changes lost/reordered/duplicated ground');
     assert.equal(parentLevel.bonusPlatformAt(trigger), false, 'mode change cleared the completed-bonus lock');
     parentLevel.setBonusPlatformLocked(false);
+    const fresh = await artwork();
+    assert.equal(fresh.geometry, marked, 'a fresh run needs its question mark back');
+    assert.equal(fresh.material.map, question);
     assert.equal(parentLevel.bonusPlatformAt(trigger), true);
   } finally { parentLevel.dispose(); }
   const { Player } = await server.ssrLoadModule('/src/player.ts');
@@ -173,7 +201,6 @@ try {
   assert.equal(modernPayout.fruitPaid, 25);
   const concurrent = new BonusPayout(1, 25);
   assert.deepEqual(concurrent.update({ lives: 5, fruit: 17 }, 0), { lives: 3, fruit: 92 }, 'live pickup/life loss was overwritten by payout');
-  const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
   for (const [name, next] of [['presentCampaignResults', 'showCampaignResults'], ['enterBonusRound', 'returnFromBonus'], ['returnFromBonus', 'checkCampaignEntrances']]) {
     const functionBody = main.slice(main.indexOf('function ' + name + '('), main.indexOf('function ' + next + '('));

@@ -4823,6 +4823,7 @@ export class Level {
     locked: boolean;
     laneFraction: number;
     entry: BonusJumpGate;
+    setSpent: (spent: boolean) => void;
   } | null = null;
   private kiteBonusEntry = false;
   /** Main-level tally extension supplied by its linked bonus stage. */
@@ -9837,16 +9838,9 @@ export class Level {
     if (!platform || platform.locked === locked) return;
     platform.locked = locked;
     this.kiteBonusEntry=false;
-    platform.entry.reset();platform.group.userData.bonusLocked=locked;
+    platform.entry.reset();
+    platform.setSpent(locked);
     platform.group.name = locked ? "bonus platform locked" : "bonus platform";
-    platform.group.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh || !(mesh.material instanceof THREE.MeshLambertMaterial)) return;
-      mesh.material.emissive.setHex(locked ? 0x080408 : Number(mesh.userData.bonusOpenEmissive??0x5b2300));
-      const openColor = Number(mesh.userData.bonusOpenColor);
-      if (Number.isFinite(openColor))
-        mesh.material.color.setHex(locked ? new THREE.Color(openColor).multiplyScalar(0.46).getHex() : openColor);
-    });
   }
 
   zoneAt(x: number, z: number): { dir: "E" | "W" | "N" | "S"; line?: boolean } | null {
@@ -12731,7 +12725,6 @@ export class Level {
     group.add(base);
     if(!this.kiteTow)this.groundMeshes.push(base);
     this.root.add(group);
-    attachBonusStone(group);
     this.bonusPlatform = {
       basePoint:new THREE.Vector3(x,deckY,z),
       group,
@@ -12745,6 +12738,7 @@ export class Level {
       locked: false,
       laneFraction,
       entry:new BonusJumpGate(),
+      setSpent:attachBonusStone(group),
     };
   }
 
