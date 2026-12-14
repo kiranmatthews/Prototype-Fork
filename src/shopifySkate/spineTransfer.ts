@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {copingPlane} from '../vertHangPlane';
 import {spineTransferDirectionHeld} from '../vertBoardRelease';
+import {legacyVertLandingReplay} from '../boardEjectPolicy';
 import {CONST, TUNING} from '../tuning';
 import {sfx} from '../audio';
 import type {Input} from '../input';
@@ -90,7 +91,7 @@ interface Exit {
  * - Unpaired lip (no opposite vert): projects real ballistic exit arcs across
  *   candidate speeds to find any safe area beyond the lip (decks, higher ledges
  *   below apex, lower drops, ramps or open park, excluding sea and hazards),
- *   releases the vert plane cleanly, and hands straight to `AirAttitude` +
+ *   uses normal outward drift if none is found, and hands straight to `AirAttitude` +
  *   `AirTurn` from the exact takeoff wall normal so he pitches and lands flush. */
 export class SpineTransfers {
   private copings: Coping[] = [];
@@ -502,7 +503,9 @@ export class SpineTransfers {
       if (past < .35) continue;
       return {rim, out, landingY: hit.point.y, speed, deck: false};
     }
-    return null;
+    // A clear lip is enough for a manual exit. The rim height times the
+    // animation over open space and never creates a landing surface.
+    return legacyVertLandingReplay() ? null : {rim, out, landingY: rim.y, speed: TUNING.vertDrift, deck: false};
   }
 
   /** Out over a lip with no paired spine behind it: armed now, released once over the coping. */

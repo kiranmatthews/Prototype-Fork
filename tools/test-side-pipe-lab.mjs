@@ -45,7 +45,7 @@
 //     (between its blades) by a spin, the Mossback jumped;
 //   · P3 VALLEY: the drop brings smashing speed to the stack on the riding
 //     line and the crab beyond it is spun from the board; unspun, it costs;
-//   · P4 SWITCH: with the `!` unhit there is no way out over the east wall;
+//   · P4 SWITCH: the rider skips the first exit over the pit,
 //     the west hang heads the `!`, and only then does the pop-out land;
 //   · P5–P7 CASCADE: two spine transfers in a row, each ridge crossed in the
 //     air, and the last pipe popped out of;
@@ -351,7 +351,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(switchHangs[0]?.side === 'east' && switchHangs[0].t < run.switchAt.t,
     'P4: the rider hangs over the bare east lip BEFORE the switch');
   assert.ok(run.eastmostBeforeSwitch <= SWITCH_PIPE.eastLip + 0.05,
-    `P4: with the ! unhit that hang's pop-out has nowhere to land and is not taken (eastmost x ${run.eastmostBeforeSwitch.toFixed(2)}, lip ${SWITCH_PIPE.eastLip})`);
+    `P4: holding right without Jump returns to the pipe before the switch (eastmost x ${run.eastmostBeforeSwitch.toFixed(2)}, lip ${SWITCH_PIPE.eastLip})`);
   assert.ok(run.exits.get(SWITCH_PIPE.name).t > run.switchAt.t && run.exits.get(SWITCH_PIPE.name).x < SWITCH_SLAB.x1,
     'P4: only after the switch does the pop-out land, on the slab it made solid');
   assert.equal(killed('spinner').length, 1, 'the Whirler is spun between its blades');

@@ -235,8 +235,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       // (held from the top of the jump onto the net, and kept held up the bounce: letting go cuts a rise short)
       if (heldBounce && p.state === 'air' && (log.bounces.length ? log.bounces.length === 1 && p.vVel > 0
         : p.vVel < 0 && inside(x, TRAMPOLINE.x0 - 1, TRAMPOLINE.x1))) held = true;
-      // POP OUT: one Jump in each east hang, right still held — the spine transfer's input
-      hang = pop && p.vertAir && at && x > at.cross && at !== RAIL_PIPE && at !== LONG_PIPE ? hang + 1 : 0;
+      // Wait for the switch to make the slab solid before jumping over its pit.
+      const takeExit = at !== RAIL_PIPE && at !== LONG_PIPE && (at !== SWITCH_PIPE || log.switchAt !== null);
+      hang = pop && p.vertAir && at && x > at.cross && takeExit ? hang + 1 : 0;
       if (hang >= 3 && hang < 7) held = true;
       if (go === 'jump' && perched >= 6 && perched < 9) held = true;
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;

@@ -1,11 +1,26 @@
-// Run the two rail gaps and the tiny return wall in isolation in both views.
+// Check deliberate exits over gaps, both rails and the tiny return wall.
 // node tools/test-vert-rail-exit.mjs
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
-await withSkateRuntime(async ({ server, scene, level: stock, player: p, CONST, Level, THREE }) => {
+await withSkateRuntime(async ({ server, scene, level: stock, player: p, CONST, TUNING, Level, THREE }) => {
   const { findLevel } = await server.ssrLoadModule('/src/level.ts');
-  const { RAIL_PIPE, LONG_PIPE, RAIL_CATCH } = await server.ssrLoadModule('/src/levels/side-pipe-lab.ts');
+  const { RAIL_PIPE, LONG_PIPE, RAIL_CATCH, SWITCH_PIPE } = await server.ssrLoadModule('/src/levels/side-pipe-lab.ts');
+  const { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy } = await server.ssrLoadModule('/src/boardEjectPolicy.ts');
+  // On an unpaired park coping the projector has no ground to aim at.
+  // Start above a clear rim in the empty fixture and keep the real vertical arc.
+  const { SpineTransfers } = await server.ssrLoadModule('/src/shopifySkate/spineTransfer.ts');
+  const park = new SpineTransfers(p);
+  park.load([], stock);
+  p.pos.set(0, 2, 0);
+  p.vVel = 5;
+  p.state = 'air';
+  p.vertAir = p.pipeHang = p.freeSkate = true;
+  p.grounded = false;
+  park.armExit({ x: 0, y: 0, z: 0, nx: -1, nz: 0, ended: false });
+  assert.ok(!p.vertAir && !p.grounded && p.axisF.x === 1 && p.speed === TUNING.vertDrift && p.vVel === 5,
+    'open park lip keeps the flight with normal outward drift');
+  park.release();
   stock.dispose();
   p.competitionMode = false;
   p.endlessDeaths = true;
@@ -54,8 +69,8 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, CONST, L
       assert.ok(descending && p.state === 'grind' && p.pos.x > pipe.eastLip + 1, label + ' lands on the rail');
     }
 
-    // Separate the exit decision from the grind input. A missing rail leaves
-    // a bare drop, and leaving a wall never presses Grind on the player's behalf.
+    // A missing rail leaves a bare drop. The jump still works, and leaving
+    // the wall never presses Grind on the player's behalf.
     const rail = level.rails.find(r => r.bar && Math.abs(r.points[0].x - RAIL_PIPE.eastLip) < 1);
     assert.ok(rail?.grindable);
     for (const route of ['direct', 'no grind', 'missing']) {
@@ -71,10 +86,54 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, CONST, L
         if (air && p.state !== 'air') break;
       }
       assert.ok(air, id + ' reached the hang');
-      assert.equal(crossed, route === 'no grind', id + ' exit over the gap on ' + route);
+      assert.equal(crossed, route !== 'direct', id + ' exit over the gap on ' + route);
       assert.equal(p.state === 'grind', route === 'direct', id + ' catch on ' + route);
     }
     rail.grindable = true;
+
+    // The low approach in the longer recording clears the lip but passes
+    // below the short rail. The pipe's invisible back used to shove him
+    // through the wall as he fell, even after he had left the hang.
+    place(RAIL_PIPE.cross + 2.01561, RAIL_PIPE.floorY, 1, 12.244);
+    let pastLip = false;
+    for (let k = 0; k < 130 && p.state !== 'dead'; k++) {
+      const before = p.pos.x;
+      step({
+        ...(k >= 33 && k < 58 ? outward : {}),
+        jumpPressed: k === 0 || k === 44, jumpHeld: k < 30 || (k >= 44 && k < 49),
+        jumpReleased: k === 30 || k === 49,
+      });
+      if (p.pos.x > RAIL_PIPE.eastLip + .5) pastLip = true;
+      if (pastLip) assert.ok(p.pos.x >= before, id + ' backing pushed a low exit into the pipe');
+    }
+    assert.ok(pastLip && p.state === 'dead', id + ' low jump misses the rail and falls');
+
+    // P4 has a real death gap until the opposite wall's switch is hit.
+    // A jump over the lip commits to the fall. The stick alone, neutral
+    // Jump and the recorded version 2 input all return to the same pipe.
+    for (const route of ['stick', 'neutral', 'replay', 'jump']) {
+      place(SWITCH_PIPE.cross, SWITCH_PIPE.floorY, 1, 20);
+      let air = 0, crossed = false;
+      try {
+        if (route === 'replay') setBoardEjectReplayPolicy(2);
+        for (let k = 0; k < 180; k++) {
+          if (air || p.vertAir) air++;
+          step({
+            ...(route === 'neutral' ? {} : outward),
+            ...(route === 'stick' ? {} : { jumpPressed: air === 3, jumpHeld: air >= 3 && air < 7, jumpReleased: air === 7 }),
+          });
+          if (p.pos.x > SWITCH_PIPE.eastLip + .5) {
+            if (!crossed) assert.ok(p.freeSkate && !p.vertAir && p.state === 'air', id + ' exits on the board');
+            crossed = true;
+          }
+          if (air && p.state !== 'air') break;
+        }
+      } finally { setBoardEjectReplayPolicy(BOARD_EJECT_POLICY); }
+      assert.ok(air, id + ' reached the switch pipe hang');
+      assert.equal(crossed, route === 'jump', id + ' crossed the bare lip on ' + route);
+      if (route === 'jump') assert.equal(p.state, 'dead', id + ' missed the switch and fell in the pit');
+      else assert.ok(p.grounded && p.groundHit?.halfpipe, id + ' returned on ' + route);
+    }
 
     // The one-metre west wall could skip the coping in one step, adding a
     // full horizontal launch to the vertical one. Include the recorded speed.
@@ -93,6 +152,6 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, CONST, L
     }
     level.dispose();
   }
-  console.log('PASS short and long rail exits and small-wall returns in both views');
+  console.log('PASS rail exits, deliberate jumps into a death gap and small-wall returns in both views');
 }, { levelEntry: { id: 'test', name: 'test', data: { v: 1, name: 'test', spawn: [0, 1, 0], killY: -10,
   components: [{ t: 'gate', p: [0, 0, -20] }] } } });

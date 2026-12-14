@@ -10,7 +10,7 @@ const data = { v: 1, name: 'Board double jump', spawn: [0, .05, 180], killY: -40
 await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
   const dt = CONST.fixedStep, saved = { ...TUNING };
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
-  const { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy, legacyBoardEjectReplay, legacyVertReleaseReplay } =
+  const { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy, legacyBoardEjectReplay, legacyVertReleaseReplay, legacyVertLandingReplay } =
     await server.ssrLoadModule('/src/boardEjectPolicy.ts');
   const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   let held = false, grabbed = false, frame = 0;
@@ -174,11 +174,17 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
     const recorder = new Recorder(); recorder.start('rolling-bones'); recorder.record(makeInput());
     const take = recorder.export();
     assert.ok(isReplayFile(take));
-    assert.equal(take.boardEjectPolicy, 2, 'a new take does not carry boardEjectPolicy');
-    assert.equal(isReplayFile({ ...take, boardEjectPolicy: 3 }), false, 'an invalid boardEjectPolicy was accepted');
+    assert.equal(take.boardEjectPolicy, 3, 'a new take does not carry boardEjectPolicy');
+    assert.equal(isReplayFile({ ...take, boardEjectPolicy: 4 }), false, 'an invalid boardEjectPolicy was accepted');
     const older = { ...take }; delete older.boardEjectPolicy;
     assert.ok(isReplayFile(older));
     const replay = new Replayer();
+    const railTake = { ...take, boardEjectPolicy: 2 };
+    assert.ok(isReplayFile(railTake));
+    replay.begin(railTake);
+    assert.ok(legacyVertLandingReplay() && !legacyVertReleaseReplay());
+    replay.end();
+    assert.ok(!legacyVertLandingReplay(), 'ending an old take kept the landing requirement');
     replay.begin({ ...take, boardEjectPolicy: 1 });
     assert.ok(!legacyBoardEjectReplay() && legacyVertReleaseReplay());
     replay.end();

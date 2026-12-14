@@ -6628,6 +6628,7 @@ export class Level {
           this.vertBacksSkipped++;
           continue;
         }
+        hp.backWalls[side < 0 ? 0 : 1] = backing;
         this.vertBacks.push(backing);
         this.walls.push(backing);
       }

@@ -3,8 +3,8 @@
 A halfpipe that a side-scrolling stretch looks **across**: the camera sees its section, the open end
 faces the lens, and the pipe is part of the path — in over one lip, out over the other. Walking up to a
 coping puts you on the board at the lip, waiting; **Jump, or the stick pressed on again,** drops you in;
-**Jump in the hang with the stick held out over the lip** pops you out again, on the board, over a deck
-or a reachable rail. **Grind** catches the rail on the way down. The test course is **Side Pipe Lab** (`side-pipe-lab`,
+**Jump in the hang with the stick held out over the lip** pops you out on the board, even over a pit.
+Use **Grind** to catch a rail on the way down. The test course is **Side Pipe Lab** (`side-pipe-lab`,
 `src/levels/side-pipe-lab.ts`), and **Side Pipe Lab (Forward)** (`side-pipe-lab-forward`) is the same
 course met head-on, the camera behind the rider ([below](#the-same-course-head-on)).
 
@@ -79,7 +79,7 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 | On foot in the air at a lip (jumped to it, fell past it) | An ordinary **ledge catch**, hung from lying along the curve under it (`docs/VERT_RUN_UP.md`). |
 | Riding | The heading is locked to the cross axis. The stick never turns or brakes the board; any held direction still **carves** the walls for speed, and X held on a wall **pumps**. Circle is still the brake. The swing reverses wherever it dies, low on the transition included. |
 | Reaching a lip | The ordinary coping launch: a vertical hang. |
-| **Tap Jump with the stick held out** over the lip during the hang | A pipe across the ridge takes priority for a **spine transfer**. Otherwise the board can drift out at `vertDrift` (4.5 m/s) over a deck, a floor, a solid switch slab or a grindable rail. At 1.2 m beyond the lip, the target must be no more than 0.75 m below it. A rail must also cross the downward flight path. Keep holding the direction until the board clears the target. An empty drop gives no exit. |
+| **Tap Jump with the stick held out** over the lip during the hang | A pipe across the ridge takes priority for a **spine transfer**. Otherwise the board drifts out at `vertDrift` (4.5 m/s), even over open space or a death gap. Hold the direction until the board clears the lip or any raised landing. A deck or rail can guide the timing. The rider can miss, fall or land normally. |
 | Landing that pop-out | **On the board, like any other air**, rolling out at about 4.5 m/s, whatever the stick is doing. Leaving a pipe does not take the board away: he gets off it there the way he gets off it anywhere, by braking (the brake button, or the stick pulled back against the roll) or by letting it roll to a stop. A spine transfer and a rail keep it the same way. |
 | Hang, anything else | Drops back into the pipe: onto the curve where it left it, or, off a straight face, onto that face just under the lip. The stick alone does nothing, however long it is held. |
 | **Double-tap Jump** in the hang or during a transfer | **Abandon Ship** needs two fresh presses within 0.30 s, timed from press to press as in an ollie. The tap that transfers counts as the first. Hold the second for up to 0.4 s to charge. A slower tap keeps the board and can retry a missed exit. |
@@ -244,7 +244,7 @@ drawn on, the pop-outs landing on the board (stick held or at rest) and the brak
 within a few metres, the stick alone never leaving a pipe, the short first swing and
 the transfer, the pumped shortcut, the plunge's air and its box, the falling stairs, both trampoline
 bounces, the Mossback's shell, the lifts, ferry, pads and crushers (and that a run which waits for
-nothing dies there), every enemy kind, the valley's stack and crab, the switch being the only way out,
+nothing dies there), every enemy kind, the valley's stack and crab, the switch making the exit slab solid,
 the two cascade transfers, the short rail on the travel stick, the long rail lost on it and ridden on the
 balance, the grind button held too early, a step that is bumped and not grabbed (walked into, rolled
 into, and ollied at off the board at the take's own 5.5 m/s; a 2.4 m wall a tap jump comes up short of

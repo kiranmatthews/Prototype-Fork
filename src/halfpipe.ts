@@ -77,6 +77,8 @@ export class Halfpipe {
   readonly object: THREE.Group;
   readonly walls: THREE.Mesh[] = []; // transitions and flat floor; registered as one analytic surface
   readonly decks: THREE.Mesh[] = []; // walk surfaces behind the copings (ordinary ground, not transition)
+  // Backing slabs installed by Level.sealVertBacks, indexed by wall side.
+  readonly backWalls: [THREE.Box3 | null, THREE.Box3 | null] = [null, null];
   private readonly wallR: readonly [number, number];
   private readonly wallLift: readonly [number, number];
   private readonly deckDepth: readonly [number, number];

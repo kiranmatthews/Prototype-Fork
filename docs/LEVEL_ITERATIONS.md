@@ -17830,3 +17830,13 @@ In Side Pipe Lab, the regular bounce away from the net spent 17 frames within 0.
 The lower and upper ledge catches, side steps on foot and board, body slam, second jump and landing rolls passed. The Side Platform Lab shelf and moving springboard, Tribal Run bonus, Crystal Trial 16, all 55 Carlisle Coast transfers and three harbour runs also passed.
 
 At 1280 × 720 in the packaged game, two 248-tick recordings matched live play on every tick for position, vertical speed and animation. Versions 4 and 5 preserved both previous bounce periods. The browser console stayed clear. The production build and release-size check passed.
+
+## 2026-12-14 — Let a vert exit miss
+
+The open gap was playable in Chromium at MAX/native about ten minutes after the report. A fresh Jump aimed over a lip can leave the wall even if no landing is in reach. A paired spine still takes priority. A raised landing can still time the release. Over empty space or a lethal drop the rider clears the lip and keeps the usual outward drift and vertical velocity. Holding a direction alone or tapping Jump with a neutral stick still returns the rider to the pipe.
+
+The recordings share 14,440 input frames. At the switch pipe, the outward release at frame 10,344 now leads to a fall through the inactive slab. The longer take also showed a low exit under the short rail at frame 18,863. Replaying that approach from the last checkpoint exposed the pipe's hidden backing pushing the rider back through the wall. Only the skater leaving that lip can pass its backing during the exit. Approaches from outside still meet it. Recording version 3 of the board eject rules keeps the previous behavior for old takes.
+
+With reserve lives at checkpoint 11, position and speed matched the earlier run for all 1,118 frames leading up to the low jump. The rider fell 3.3 metres past the lip and respawned at the checkpoint. In Chromium the low jump missed the rail and a higher jump with Grind caught it, with no console errors.
+
+Both camera views passed the gap, missed rail, normal grind and small-wall checks. The course bot now waits until the switch has made the slab solid before deliberately jumping out. No level layout or tuning values changed.

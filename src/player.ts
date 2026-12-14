@@ -22,7 +22,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
-import { legacyBoardEjectReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
+import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
@@ -2386,9 +2386,9 @@ export class Player {
   // lip stall parked on a side-on pipe's coping.
   private sideOnBalanceLatch = 0;
   // The pop-out is asked for the way a spine transfer is: Jump in the hang,
-  // with the stick held out over the lip. That release arms it; it is taken
-  // as soon as the air has cleared what it is to land on.
+  // with the stick held out over the lip. Take it once the lip is clear.
   private sideOnCarryArmed = false;
+  private exitBackWall: THREE.Box3 | null = null;
   // ...and how the rig comes up off the wall once it is (see
   // SIDE_ON_CARRY_LEVEL): how long ago, over how long, and how far over it lay.
   private carryLevelT = -1;
@@ -6140,6 +6140,7 @@ export class Player {
     this.sideOnSpinLatch = this.sideOnBalanceLatch = 0;
     this.sideScrollSpin = null;
     this.sideOnCarryArmed = false;
+    this.exitBackWall = null;
     this.carryLevelT = -1;
     this.lockedCoping=null;
     this.parkWallGlue=false;
@@ -15441,8 +15442,7 @@ export class Player {
    * to transfer to: Jump in the hang with the stick held out over the lip.
    * (Across a shared ridge that same release is the ordinary mirrored spine
    * transfer, taken before this is ever armed.) The air then leaves the wall
-   * as a plain board air that drifts out over a deck or rail. Direction
-   * alone does nothing, and a bare wall has nowhere to go: both drop back in.
+   * as a plain board air, even over a drop. Direction alone does nothing.
    */
   private stepSideOnCarry(level: Level): void {
     if (!this.sideOnCarryArmed) return;
@@ -15462,23 +15462,29 @@ export class Player {
       outX,
       outZ,
     )) { this.sideOnCarryArmed = false; return; } // the stick is half of the input
-    // Something to land on just past the lip, at about its height: the
-    // pipe's own deck, a platform butted against the wall, a ghost slab a
-    // switch has made real. A drop down the back of a bare wall is not an
-    // exit, and a ledge above the lip only once the air has cleared it.
+    // Use a deck or rail to time clearance and the turn off the wall.
+    // Over a gap the rider only has to clear the coping.
+    const lipY = rim ? rim.y : hp!.lipYOf(side);
     let landingY: number | null;
     if (rim) {
       landingY = level.meshCopings!.landingBeyond(new THREE.Vector3(rim.x,rim.y,rim.z), new THREE.Vector3(outX,0,outZ), this.pos.y);
     } else {
       const landing = this.queryGround(level, outX * 1.2, outZ * 1.2);
-      const lipY = hp!.lipYOf(side);
       landingY = landing && !landing.halfpipe && landing.normal.y >= .7 && !landing.lethal &&
         !landing.outOfBounds && landing.y >= lipY - .75 ? landing.y : null;
       if (landingY === null && !legacyVertReleaseReplay())
         landingY = this.sideOnRailLanding(level, outX, outZ, lipY);
     }
-    if (landingY === null) { this.sideOnCarryArmed = false; return; }
+    if (landingY === null) {
+      if (legacyVertLandingReplay()) { this.sideOnCarryArmed = false; return; }
+      landingY = lipY;
+    }
     if (this.pos.y < landingY + 0.12) return; // not over it yet: stay armed while the stick is held
+    // The slab that keeps outside approaches off the back of this pipe sits
+    // in empty space beyond the lip. A short exit can descend into that slab
+    // before clearing it. Let this flight pass through its own backing only.
+    this.exitBackWall = hp && !hp.deckOf(side) && !legacyVertLandingReplay()
+      ? hp.backWalls[side < 0 ? 0 : 1] : null;
     this.sideOnCarryArmed = false;
     this.vertAir = false;
     this.pipeHang = false;
@@ -19143,8 +19149,9 @@ export class Player {
         this.bailResponse.beginWallPass();
         BAIL_WALL_TRAVEL.set(this.axisF.x * this.speed, this.vVel, this.axisF.z * this.speed);
       }
+      if (this.state !== 'air' || !this.vertBoardRelease.transferred) this.exitBackWall = null;
       for (const w of level.walls) {
-        if (this.passesTripObstacle(w)) continue;
+        if (w === this.exitBackWall || this.passesTripObstacle(w)) continue;
         // Airborne rail bails must tumble freely off skinny bars/ropes even inside
         // narrow single-plane side-scrolling corridors instead of pinching on the rail.
         if (this.isBailing && this.railBailRef !== null && !this.grounded && level.isInvisibleWall(w)) continue;
