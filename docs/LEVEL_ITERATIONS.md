@@ -17788,3 +17788,13 @@ On the sloping Shopify Beach pool rim, a simulated gamepad turned the view 59° 
 - Scripted cameras take over on the world map, in bonus rooms, during the Crab Chief fight, on loops and in the chases in Ripcord River, Rolling Bones and Hollowwake Descent. The game holds the shot during unrecoverable falls and most deaths.
 - Fixed camera zones can override the stick in parts of Treehouse Trail, The Ancient Gates, The Drowned Crown, Haunted Castle · Ghost Train, Haunted Hassle, Waterfall Climb, Powderkeg Peak, Side Pipe Lab, Side Platform Lab and the crystal challenge layouts. Neither Shopify Beach nor Shopify Atlantis has these zones.
 - Turning off **Park Look While Moving** restricts orbit to a standstill. After closing a menu, release held controls to restore input.
+
+## 2026-12-14 — Transfer over the Side Pipe Lab rails
+
+Playable in Chromium at MAX/native about 13 minutes after the report. Side Pipe Lab and its forward view use the same player. A fresh Jump aimed over the lip during the hang now checks for a reachable rail when the gap has no deck. The skater drifts out on the usual board arc and can press Grind to catch on the descent. A neighbouring pipe still takes priority. Abandon Ship now uses the ordinary 0.30 s double tap in vert air, including across the lip.
+
+The short and long recordings share their first 20,693 frames. Both showed an eject after presses 88 ticks apart. The new cutoff kept the board at 19 ticks and threw it at 18. Moving the short rail approach's Jump press into the hang and keeping its recorded release and Grind timing landed the board 3.5 m past the lip. The original replay rules reproduced all 32,356 frames of the longer take.
+
+The one-metre wall after the short rail could lose contact on its last step and keep full forward speed as it launched upward. The shared pipe contact now follows that last bit of curve into the normal vert launch. All 72 browser approaches entered the hang. At the recorded approach speed, the wall stopped sending the rider 51 m back down the course. A deliberate exit over the gap still needs Grind to catch the rail. No level or physics tuning changed.
+
+Rail exits in both views, the vert release sequence, board double jumps, park and competition hangs, spine flips, the build and the release size check passed. Chromium logged no errors. Both full course tests still fail on the unchanged base as well. The side route grabs three earlier ledges and the forward route bails at x 347.2.

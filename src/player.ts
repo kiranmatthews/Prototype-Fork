@@ -19,7 +19,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
-import { legacyBoardEjectReplay } from './boardEjectPolicy';
+import { legacyBoardEjectReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
@@ -2197,9 +2197,8 @@ export class Player {
   private readonly rollFootTarget = new THREE.Vector3();
   private rollPalmPlanted = false;
   private rollFootPlanted = false;
-  // Vert jump input is a release-counted transaction: the launch owns release
-  // one, the next fresh press/release spends the one spine-transfer attempt,
-  // and the third release abandons the board. A held press never advances it.
+  // The launch press is separate. In the hang a fresh tap asks for a
+  // transfer, and only a rapid second press arms Abandon Ship.
   private readonly vertBoardRelease = createVertBoardReleaseState();
   // If a fresh air press survives touchdown, swallow its eventual release.
   // Without this latch the held button silently becomes a new ground charge.
@@ -7810,9 +7809,7 @@ export class Player {
           input = { ...input, jumpPressed: false, jumpReleased: false } as Input;
           this.rawInput = { ...this.rawInput, jumpPressed: false, jumpReleased: false } as Input;
         }
-        // Vert X is a strict release sequence. Resolve it before attachments:
-        // release 2 spends the single adjacent-spine attempt; release 3 throws
-        // the board. A consumed edge is hidden from every later air handler so
+        // Resolve vert X before attachments. Hide a consumed edge so
         // it cannot also buffer a landing jump, double-jump, or trigger a trick.
         const vertReleaseActive =
           this.vertAir ||
@@ -7824,16 +7821,13 @@ export class Player {
         if (vertRelease.action === 'transfer') {
           // No pipe mouth beyond the ridge: on a side-on pipe the same input
           // asks for the air out over the lip instead.
-          if (!this.tryAdjacentSpineTransfer(level)) this.armSideOnCarry();
+          if (this.tryAdjacentSpineTransfer(level)) this.vertBoardRelease.transferred = true;
+          else this.armSideOnCarry();
         }
         else if (vertRelease.action === 'abandon' && this.boardAbandonAllowed)
           this.performBoardAbandon(vertRelease.charge, 'Board Abandon', this.vertAir);
 
-        // An ordinary board air abandons the board on a rapid double tap of X;
-        // one tap alone is its double jump (stepAir), and he keeps the board.
-        // Vert retains its existing adjacent-spine transfer sequence. In a park
-        // or competition the vert's third release is still spent, but keeps
-        // the board.
+        // The same double tap in an ollie starts with the board double jump.
         const emergencyEjected =
           vertRelease.action === 'abandon' ? this.boardAbandonAllowed : this.tickEmergencyBoardEject(dt, input);
         const jumpActionConsumed = vertRelease.consumed || emergencyEjected;
@@ -11102,10 +11096,21 @@ export class Player {
       const lo = Math.min(ridingPipe.l0, ridingPipe.l1) - 0.3;
       const hi = Math.max(ridingPipe.l0, ridingPipe.l1) + 0.3;
       if (along >= lo && along <= hi && previousRideSide) {
-        const pr = ridingPipe.project(
-          ridingPipe.crossCoord(this.pos.x, this.pos.z),
-          this.pos.y,
-        );
+        const cross = ridingPipe.crossCoord(this.pos.x, this.pos.z);
+        let pr = ridingPipe.project(cross, this.pos.y);
+        // A fast climb can step straight past the last part of a small
+        // radius. Keep the final wall contact for the normal coping launch.
+        // Falling through to a kicker would spend the same speed twice.
+        if (ridingPipe.sideOn && this.freeSkate && !this.isBailing && this.landingLaunchLockT <= 0 &&
+            this.lastTy > TUNING.vertLip && !legacyVertReleaseReplay() &&
+            (!pr || Math.abs(pr.u) >= ridingPipe.uLipOf(pr.u) - .02)) {
+          const side = this.pipeSide(ridingPipe);
+          if (!ridingPipe.isOpen(side) && this.pos.y >= ridingPipe.lipYOf(side) - 1.2 &&
+              Math.abs(cross - ridingPipe.cross) >= ridingPipe.lipXOf(side) - .05) {
+            const u = side * (ridingPipe.uLipOf(side) - .05);
+            pr = { u, cross: ridingPipe.cross + ridingPipe.crossOffset(u), y: ridingPipe.surfaceY(u), pen: 0 };
+          }
+        }
         // |pen| window ≈ the old wallStick: near or into the surface = attached
         if (
           pr &&
@@ -11551,11 +11556,8 @@ export class Player {
 
 
 
-  /** Abandon Ship — the mounted air eject, and a vert air's board-throwing
-   * third release. Under the board rules it works everywhere, a judged
-   * competition run included, as on the Shopify beach. A take recorded
-   * before them keeps a competition rider on the board through it, and a
-   * take from before parks let him off the board keeps him on it there too. */
+  /** Ordinary and vert airs share the same dismount rules. Older park
+   * and competition replays can still require the rider to stay mounted. */
   private get boardAbandonAllowed(): boolean {
     return this.runLevel?.alwaysSkate !== true && (!this.competitionMode || this.boardRules(this.runLevel));
   }
@@ -11768,7 +11770,7 @@ export class Player {
   }
 
   /** Shared by real flight and the short rail-contact forecast. */
-  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT): number {
+  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false): number {
     if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
       return SKATER_FLIGHT_GRAVITY;
     if (this.footJumpStudyPhysics) return this.footJumpStudyPhysics.gravity;
@@ -11779,7 +11781,7 @@ export class Player {
           ? TUNING.boardRiseGravity
           : TUNING.riseGravity
         : board
-          ? this.floatAir
+          ? this.floatAir || exitingVert
             ? TUNING.rampFallGravity // ramp/downhill launch: ballistic fall, THPS-style
             : TUNING.boardFallGravity
           : TUNING.fallGravity;
@@ -11814,7 +11816,7 @@ export class Player {
     // to amplify high restitution). Preserve the authored initial trip arc.
     return this.isBailing && this.ragImpacts > 0
       ? Math.sqrt(TUNING.riseGravity * TUNING.fallGravity)
-      : this.vertAir || this.pipeHang
+      : !exitingVert && (this.vertAir || this.pipeHang)
         ? TUNING.pipeAirGravity
         : vertGravityTime > 0 && TUNING.vertGravityBlend > 0
           ? THREE.MathUtils.lerp(
@@ -15408,12 +15410,32 @@ export class Player {
     this.sideOnCarryArmed = true; // stepSideOnCarry reads the stick, this same step
   }
 
+  /** A rail over a gap can receive the same pop-out as a deck. Check for a
+   * real crossing on the outgoing arc without snapping or authorising a grind. */
+  private sideOnRailLanding(level: Level, outX: number, outZ: number, lipY: number): number | null {
+    const reach = CONST.playerHalf.x + CONST.railBlockRadius;
+    const probe = new THREE.Vector3(this.pos.x + outX * 1.2, lipY, this.pos.z + outZ * 1.2);
+    const velocity = { x: outX * TUNING.vertDrift, y: this.vVel, z: outZ * TUNING.vertDrift };
+    for (const rail of level.rails) {
+      if (!rail.grindable || !rail.bar || rail.chiefTongueAssist) continue;
+      const { point, tangent, distXZ } = rail.closestXZ(probe);
+      if (distXZ > reach || point.y < lipY - .75) continue;
+      const along = Math.abs(tangent.x * outX + tangent.z * outZ);
+      if (along < Math.hypot(tangent.x, tangent.z) * Math.sin(THREE.MathUtils.degToRad(TUNING.grindApproachMargin))) continue;
+      const due = naturalRailLandingTime(rail, this.pos, velocity,
+        (vy, elapsed) => this.airGravityAt(vy, Math.max(0, TUNING.vertGravityBlend - elapsed), true),
+        CONST.railRideHeight, reach, CONST.fixedStep, CONST.maxFallSpeed);
+      if (due !== null) return point.y + CONST.railRideHeight;
+    }
+    return null;
+  }
+
   /**
    * Popping OUT of a side-on pipe is the spine transfer's input with nowhere
    * to transfer to: Jump in the hang with the stick held out over the lip.
    * (Across a shared ridge that same release is the ordinary mirrored spine
    * transfer, taken before this is ever armed.) The air then leaves the wall
-   * as a plain board air that drifts out and lands on the deck. Direction
+   * as a plain board air that drifts out over a deck or rail. Direction
    * alone does nothing, and a bare wall has nowhere to go: both drop back in.
    */
   private stepSideOnCarry(level: Level): void {
@@ -15443,8 +15465,11 @@ export class Player {
       landingY = level.meshCopings!.landingBeyond(new THREE.Vector3(rim.x,rim.y,rim.z), new THREE.Vector3(outX,0,outZ), this.pos.y);
     } else {
       const landing = this.queryGround(level, outX * 1.2, outZ * 1.2);
+      const lipY = hp!.lipYOf(side);
       landingY = landing && !landing.halfpipe && landing.normal.y >= .7 && !landing.lethal &&
-        !landing.outOfBounds && landing.y >= hp!.lipYOf(side)-.75 ? landing.y : null;
+        !landing.outOfBounds && landing.y >= lipY - .75 ? landing.y : null;
+      if (landingY === null && !legacyVertReleaseReplay())
+        landingY = this.sideOnRailLanding(level, outX, outZ, lipY);
     }
     if (landingY === null) { this.sideOnCarryArmed = false; return; }
     if (this.pos.y < landingY + 0.12) return; // not over it yet: stay armed while the stick is held
@@ -15465,12 +15490,13 @@ export class Player {
     this.speed = TUNING.vertDrift;
     this.transferCoolT = 0.3;
     this.pipeLandGraceT = 0.35;
-    // This air spent the transfer release, exactly as a transfer across a ridge
-    // does. The release after it is still the Board Abandon: it is the same
-    // sequence whether there was a pipe beyond the lip or a deck.
-    this.vertBoardRelease.stage = 2;
-    this.vertBoardRelease.pressArmed = false;
-    this.vertBoardRelease.holdT = 0;
+    // Keep the tap clock (and any second press already charging) across the lip.
+    this.vertBoardRelease.transferred = true;
+    if (legacyVertReleaseReplay()) {
+      this.vertBoardRelease.stage = 2;
+      this.vertBoardRelease.pressArmed = false;
+      this.vertBoardRelease.holdT = 0;
+    }
     // ...and the rig, which lay along the wall, comes up onto its wheels over the first of that air:
     // by the time they are due down on what he is over, where there is the time for it.
     const gravity = Math.max(1, TUNING.pipeAirGravity);

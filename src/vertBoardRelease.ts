@@ -1,11 +1,16 @@
+import { TUNING } from './tuning';
+import { legacyVertReleaseReplay } from './boardEjectPolicy';
+
 export interface VertBoardReleaseState {
   /**
-   * 0 = no mounted vert-air sequence, 1 = launch spent,
-   * 2 = spine-transfer release spent, 3 = board-abandon release spent.
+   * 0 = inactive, 1 = first press, 2 = waiting for a double tap or
+   * charging its second press, 3 = board abandoned.
    */
   stage: 0 | 1 | 2 | 3;
   pressArmed: boolean;
   holdT: number;
+  sincePress: number;
+  transferred: boolean;
 }
 
 export interface VertBoardReleaseInput {
@@ -31,8 +36,7 @@ export const SPINE_TRANSFER_DIRECTION_DOT = 0.35;
 /**
  * Resolve the screen-space stick through the live camera-forward basis, then
  * require a deliberate component toward the adjacent pipe. This is separate
- * from the release transaction: an incorrectly aimed second release is still
- * spent, but it cannot teleport the rider across the spine.
+ * from the release transaction: a mis-aimed release still counts as a tap.
  */
 export function spineTransferDirectionHeld(
   moveX: number,
@@ -64,19 +68,20 @@ export function spineTransferDirectionHeld(
 }
 
 export function createVertBoardReleaseState(): VertBoardReleaseState {
-  return { stage: 0, pressArmed: false, holdT: 0 };
+  return { stage: 0, pressArmed: false, holdT: 0, sincePress: Infinity, transferred: false };
 }
 
 export function resetVertBoardRelease(state: VertBoardReleaseState): void {
   state.stage = 0;
   state.pressArmed = false;
   state.holdT = 0;
+  state.sincePress = Infinity;
+  state.transferred = false;
 }
 
 export function beginVertBoardRelease(state: VertBoardReleaseState): void {
+  resetVertBoardRelease(state);
   state.stage = 1;
-  state.pressArmed = false;
-  state.holdT = 0;
 }
 
 /**
@@ -95,7 +100,12 @@ export function stepVertBoardRelease(
     return { action: 'none', consumed: false, charge: 0 };
   }
 
+  // Match an ollie's press-to-press interval. A long second hold charges
+  // the eject, so decide on the press and keep that decision until release.
+  state.sincePress += Math.max(0, dt);
   if (input.jumpPressed && !state.pressArmed) {
+    if (!legacyVertReleaseReplay() && state.sincePress > TUNING.boardEjectDoubleTap) state.stage = 1;
+    state.sincePress = 0;
     state.pressArmed = true;
     state.holdT = 0;
   }
@@ -107,7 +117,7 @@ export function stepVertBoardRelease(
     return { action: 'none', consumed: false, charge: 0 };
   }
 
-  const action: VertBoardReleaseAction = state.stage === 1 ? 'transfer' : 'abandon';
+  const action: VertBoardReleaseAction = state.stage === 2 ? 'abandon' : state.transferred ? 'none' : 'transfer';
   const charge = Math.min(1, Math.max(0, state.holdT / HOLD_CHARGE_TIME));
   state.stage = state.stage === 1 ? 2 : 3;
   state.pressArmed = false;

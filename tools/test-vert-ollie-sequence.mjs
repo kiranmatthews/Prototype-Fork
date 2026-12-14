@@ -169,7 +169,7 @@ try {
   };
   const releaseState = createVertBoardReleaseState();
   beginVertBoardRelease(releaseState);
-  assert.deepEqual(releaseState, { stage: 1, pressArmed: false, holdT: 0 });
+  assert.deepEqual(releaseState, { ...createVertBoardReleaseState(), stage: 1 });
 
   let releaseStep = stepVertBoardRelease(releaseState, 1 / 60, {
     ...neutralReleaseInput,
@@ -177,7 +177,7 @@ try {
   });
   assert.equal(releaseStep.action, 'none', 'an unpaired release must not transfer');
   assert.equal(releaseStep.consumed, false, 'an unpaired release must remain available');
-  assert.deepEqual(releaseState, { stage: 1, pressArmed: false, holdT: 0 });
+  assert.deepEqual(releaseState, { ...createVertBoardReleaseState(), stage: 1 });
 
   releaseStep = stepVertBoardRelease(releaseState, 1 / 60, {
     ...neutralReleaseInput,
@@ -223,9 +223,30 @@ try {
   });
   assert.equal(releaseStep.action, 'none', 'the sequence is terminal after board abandon');
   assert.equal(releaseStep.consumed, false);
-  assert.deepEqual(releaseState, { stage: 3, pressArmed: false, holdT: 0 });
+  assert.equal(releaseState.stage, 3);
+  assert.equal(releaseState.pressArmed, false);
   resetVertBoardRelease(releaseState);
-  assert.deepEqual(releaseState, { stage: 0, pressArmed: false, holdT: 0 });
+  assert.deepEqual(releaseState, createVertBoardReleaseState());
+
+  // Time from press to press, including any hold before the first release.
+  const tap = { jumpPressed: true, jumpReleased: true, jumpHeld: false };
+  const press = { ...neutralReleaseInput, jumpPressed: true, jumpHeld: true };
+  const release = { ...neutralReleaseInput, jumpReleased: true };
+  const dt = CONST.fixedStep;
+  for (const gap of [18, 19]) {
+    beginVertBoardRelease(releaseState);
+    stepVertBoardRelease(releaseState, dt, press);
+    for (let i = 1; i < gap; i++) stepVertBoardRelease(releaseState, dt, i === gap - 1 ? release : { ...neutralReleaseInput, jumpHeld: true });
+    stepVertBoardRelease(releaseState, dt, press);
+    const result = stepVertBoardRelease(releaseState, .45, release);
+    assert.equal(result.action, gap === 18 ? 'abandon' : 'transfer', `vert presses ${gap} ticks apart`);
+  }
+  beginVertBoardRelease(releaseState);
+  stepVertBoardRelease(releaseState, dt, tap);
+  releaseState.transferred = true;
+  const slow = stepVertBoardRelease(releaseState, .5, tap);
+  assert.ok(slow.consumed && slow.action === 'none', 'slow tap repeated the transfer or threw the board');
+  assert.equal(stepVertBoardRelease(releaseState, dt, tap).action, 'abandon', 'a fresh pair after a transfer must still work');
 
   const chargedState = createVertBoardReleaseState();
   beginVertBoardRelease(chargedState);
@@ -245,7 +266,7 @@ try {
     jumpReleased: false,
   });
   resetVertBoardRelease(chargedState);
-  assert.deepEqual(chargedState, { stage: 0, pressArmed: false, holdT: 0 }, 'reset clears an armed release');
+  assert.deepEqual(chargedState, createVertBoardReleaseState(), 'reset clears an armed release');
 
   // Player integration: each release reaches exactly one gameplay action and
   // cannot leak into the ordinary air jump/buffer paths.

@@ -541,7 +541,7 @@ export class SpineTransfers {
     p.alignPose = 1;
     p.landingAlignPose = 1;
     const release = p.vertBoardRelease;
-    if (release) { release.stage = 2; release.pressArmed = false; release.holdT = 0; }
+    if (release) release.transferred = true;
     sfx.play('woosh2', .5);
     this.railGrace = EXIT_RAIL_GRACE;
     this.carry = {out: exit.out.clone(), landsIn: due};

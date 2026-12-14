@@ -74,7 +74,8 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
    * them; a browser can press real keys between them instead.
    * `pump` holds X on every transition; `spin` (default on) spins at enemies,
    * boxes and checkpoints; `pop` (default on) presses Jump once in each east
-   * hang; `grind` (default on) asks for the rail out of the rail pipe's east
+   * hang with a deck or spine. At the rail pipes the bot takes the original
+   * direct catch. `grind` (default on) asks for the rail out of the rail pipe's east
    * hang, and `grind: 'early'` also holds the button up that pipe's wall until
    * it has parked one lip stall; `depth` adds a toward/away stick; `jumpInAt`
    * leaves the deck before that lip in a jump; `patient: false` walks into
@@ -235,7 +236,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (heldBounce && p.state === 'air' && (log.bounces.length ? log.bounces.length === 1 && p.vVel > 0
         : p.vVel < 0 && inside(x, TRAMPOLINE.x0 - 1, TRAMPOLINE.x1))) held = true;
       // POP OUT: one Jump in each east hang, right still held — the spine transfer's input
-      hang = pop && p.vertAir && at && x > at.cross ? hang + 1 : 0;
+      hang = pop && p.vertAir && at && x > at.cross && at !== RAIL_PIPE && at !== LONG_PIPE ? hang + 1 : 0;
       if (hang >= 3 && hang < 7) held = true;
       if (go === 'jump' && perched >= 6 && perched < 9) held = true;
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;

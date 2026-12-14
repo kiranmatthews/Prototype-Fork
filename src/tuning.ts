@@ -723,7 +723,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   boardDoubleJumpVelocity:
     'BOARD DOUBLE JUMP: a quick tap of X in an ollie\'s air pops the board a second time and he stays on it. This is that pop\'s upward speed; it replaces the current rise or fall speed and keeps all travel. One per air, inside the double-jump window (scaled from a fully charged ollie), and switched by the Double Jump toggle. Vert airs, grabs and wall plants own their airs.',
   boardEjectDoubleTap:
-    'ABANDON SHIP timing: on the board in an ollie\'s air, two presses of X this close together (press to press) throw the board. The second press still charges the jump off for up to 0.4 seconds. A single tap is the board double jump, never the eject.',
+    'Two X presses this close together in board air trigger Abandon Ship. Timing runs from press to press. Hold the second press for up to 0.4 seconds to charge. One tap in an ollie can double jump, and one tap in a vert hang can transfer.',
   chargeBoost:
     'THE skate accelerator: holding X builds speed toward maxSpeed at this rate. Also how fast you dig out of a stop.',
   cruiseSpeed:

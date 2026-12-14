@@ -46,7 +46,7 @@ import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
-import { setLegacyBoardEjectReplay } from './boardEjectPolicy';
+import { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 import { packBail, unpackBail, validBailFrames, type BailFeedback, type BailFrame } from './character/bailFeedback';
@@ -136,8 +136,8 @@ export interface ReplayFile {
   sideSpinPolicy?: 1;
   /** Extended clamber and ledge catch timing on the board. */
   boardClimbPolicy?: 1;
-  /** On the board, a second X in an ollie's air is a double jump; Abandon Ship is a rapid double tap of X. */
-  boardEjectPolicy?: 1;
+  /** 1 added the board double jump. 2 times vert double taps and allows rail exits. */
+  boardEjectPolicy?: 1 | 2;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
   footMovementPolicy?: 1;
   /** Ordinary ground travel follows the walk/run stride length. */
@@ -194,7 +194,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.trampolinePolicy !== undefined && value.trampolinePolicy !== 1 && value.trampolinePolicy !== 2 && value.trampolinePolicy !== 3 && value.trampolinePolicy !== TRAMPOLINE_POLICY) return false;
-  if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1) return false;
+  if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1 && value.boardEjectPolicy !== BOARD_EJECT_POLICY) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
   if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1 && value.geometryPolicy !== 2 && value.geometryPolicy !== 3 && value.geometryPolicy !== 4 && value.geometryPolicy !== 5 && value.geometryPolicy !== GEOMETRY_POLICY) return false;
@@ -357,7 +357,7 @@ export class Recorder {
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
-      boardEjectPolicy: 1,
+      boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
       tightropePolicy: 1,
@@ -419,7 +419,7 @@ export class Replayer {
     setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
-    setLegacyBoardEjectReplay(data.boardEjectPolicy !== 1);
+    setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
     setGeometryReplayPolicy(data.geometryPolicy);
@@ -524,7 +524,7 @@ export class Replayer {
     setLegacyParkStartReplay(false);
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);
-    setLegacyBoardEjectReplay(false);
+    setBoardEjectReplayPolicy(BOARD_EJECT_POLICY);
     setLegacyFootMovementReplay(false);
     setLinearStrideReplay(false);
     setGeometryReplayPolicy(GEOMETRY_POLICY);

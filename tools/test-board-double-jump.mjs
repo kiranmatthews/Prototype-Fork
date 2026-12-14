@@ -10,7 +10,8 @@ const data = { v: 1, name: 'Board double jump', spawn: [0, .05, 180], killY: -40
 await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
   const dt = CONST.fixedStep, saved = { ...TUNING };
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
-  const { setLegacyBoardEjectReplay, legacyBoardEjectReplay } = await server.ssrLoadModule('/src/boardEjectPolicy.ts');
+  const { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy, legacyBoardEjectReplay, legacyVertReleaseReplay } =
+    await server.ssrLoadModule('/src/boardEjectPolicy.ts');
   const { setLegacyBoardRulesReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   let held = false, grabbed = false, frame = 0;
   const tick = (sample = {}) => {
@@ -163,26 +164,30 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
 
     // 9. A take from before the double tap replays with the gesture it was played with: one press and
     // release throws the board, and the board has no double jump.
-    setLegacyBoardEjectReplay(true);
+    setBoardEjectReplayPolicy(0);
     try {
       ollie();
       run = fly([[8, 10]], 12);
       assert.equal(run.ejectAt, 10, 'an older take did not eject on its one press and release');
       assert.equal(p.lastJumpType, 'Emergency Eject');
-    } finally { setLegacyBoardEjectReplay(false); }
+    } finally { setBoardEjectReplayPolicy(BOARD_EJECT_POLICY); }
     const recorder = new Recorder(); recorder.start('rolling-bones'); recorder.record(makeInput());
     const take = recorder.export();
     assert.ok(isReplayFile(take));
-    assert.equal(take.boardEjectPolicy, 1, 'a new take does not carry boardEjectPolicy');
-    assert.equal(isReplayFile({ ...take, boardEjectPolicy: 2 }), false, 'an invalid boardEjectPolicy was accepted');
+    assert.equal(take.boardEjectPolicy, 2, 'a new take does not carry boardEjectPolicy');
+    assert.equal(isReplayFile({ ...take, boardEjectPolicy: 3 }), false, 'an invalid boardEjectPolicy was accepted');
     const older = { ...take }; delete older.boardEjectPolicy;
     assert.ok(isReplayFile(older));
     const replay = new Replayer();
+    replay.begin({ ...take, boardEjectPolicy: 1 });
+    assert.ok(!legacyBoardEjectReplay() && legacyVertReleaseReplay());
+    replay.end();
+    assert.ok(!legacyVertReleaseReplay());
     replay.begin(take); assert.equal(legacyBoardEjectReplay(), false); replay.end();
     replay.begin(older); assert.equal(legacyBoardEjectReplay(), true, 'a take without the policy did not replay by the old gesture');
     replay.end(); assert.equal(legacyBoardEjectReplay(), false, 'ending playback left the old gesture on');
 
     console.log(report.join('\n'));
     console.log('PASS board double jump on one tap (one per air, windowed, board kept); Abandon Ship on a rapid double tap, charged by the second press; slow taps, holds, grabs, competitions and older takes.');
-  } finally { Object.assign(TUNING, saved); setLegacyBoardEjectReplay(false); p.competitionMode = false; }
+  } finally { Object.assign(TUNING, saved); setBoardEjectReplayPolicy(BOARD_EJECT_POLICY); p.competitionMode = false; }
 }, { levelEntry: { id: 'board-double-jump', name: data.name, data } });
