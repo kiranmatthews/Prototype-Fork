@@ -17,6 +17,7 @@ import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
 import { sampleTeeterMotion, probeTeeterEdge } from './teeterMotion';
+import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
@@ -1296,6 +1297,7 @@ const _wallHeading = new THREE.Vector3();
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 // Landing-X strength at full height (it fades in from nothing as you rise).
 const X_ALPHA = 0.85;
+const X_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
 const VERT_UP = new THREE.Vector3(0, 1, 0);
 const VERT_Q = new THREE.Quaternion();
@@ -2932,7 +2934,7 @@ export class Player {
   private invincibilitySparkT = 0;
   private spinEffects: SpinEffectsPresentation | null = null;
   private readonly spinStanceBounds = new THREE.Box3();
-  private floorX!: THREE.Group; // landing X pinned to the floor under the skater
+  private floorX!: THREE.Group; // landing X on the predicted contact surface
   private floorXMat!: THREE.MeshBasicMaterial; // shared by both bars — one opacity
   private armR: THREE.Bone | null = null; // upper-arm bones (fur arm + fishnet + glove inside)
   private armL: THREE.Bone | null = null;
@@ -3051,7 +3053,7 @@ export class Player {
   private rideNormal = new THREE.Vector3(0, 1, 0);
   private shadowGroundY: number | null = null; // long-range floor probe for the blob shadow
   private shadowGroundIsFatal = false;
-  private lastGroundY = 0; // most recent real floor level — the landing X hovers here over a pit
+  private lastGroundY = 0; // last real ground for the kite presentation
   private groundHit: GroundHit | null = null;
   /** On a loop: how far round it (`angle`, 0..2π, from the foot it was entered at). A side loop is gone round
    * from either foot: `reverse` is from its exit foot, backwards, and `side` is that loop. */
@@ -3221,11 +3223,11 @@ export class Player {
     }
     this.installSpinEffects(); // current-character static smear + orbital rings
 
-    // Landing X: a small cross pinned to the floor under the skater — the
+    // Landing X: a small cross on the projected touchdown surface — the
     // precise "you land HERE" mark. There used to be a soft dark blob under it
     // too, from back when that was the only shadow in the game; the real cast
     // shadow does that job now, so the blob was just a second smudge stacked
-    // on the first. The X rides a long-range floor probe, growing a touch with
+    // on the first. The X follows the current flight, growing a touch with
     // height so it stays readable from big airs, and FADING with that height
     // so it is gone while you are stood on the floor (where it marks nothing
     // you can't already see) and reads back in as you leave the ground.
@@ -3460,7 +3462,7 @@ export class Player {
 
   // The floor under the skater, wherever they are in the air — the camera
   // rig anchors its height to THIS (Crash rules: jumps tilt the view, they
-  // never yank the rig skyward), and it's what the shadow/landing-X ride.
+  // never yank the rig skyward). The landing X separately looks ahead.
   get groundBelowY(): number | null {
     return this.shadowGroundY;
   }
@@ -11775,8 +11777,22 @@ export class Player {
         : 0;
   }
 
-  /** Shared by real flight and the short rail-contact forecast. */
-  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false): number {
+  // Shared by the controller and its landing forecast. Spin glide eases
+  // towards a slow fall, then the terminal cap keeps the feet within ray reach.
+  private airFallSpeed(vy: number, dt: number): number {
+    if (this.airSpinGlideActive) {
+      const limit = -Math.max(.5, TUNING.spinGlideMaxFall);
+      if (vy < limit) {
+        vy += (limit - vy) * Math.min(1, 22 * dt);
+        if (Math.abs(vy - limit) < .05) vy = limit;
+      }
+    }
+    return Math.max(vy, -CONST.maxFallSpeed);
+  }
+
+  /** Shared by real flight and the rail and landing forecasts. */
+  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false,
+    glideEase = this.airSpinGlideEaseT): number {
     if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
       return SKATER_FLIGHT_GRAVITY;
     if (this.footJumpStudyPhysics) return this.footJumpStudyPhysics.gravity;
@@ -11802,8 +11818,8 @@ export class Player {
     if (!board && verticalSpeed <= 0 && !this.isBailing) {
       if (this.airSpinGlideActive) {
         flatG = TUNING.spinGlideGravity;
-      } else if (this.airSpinGlideEaseT > 0 && TUNING.spinGlideEase > 0) {
-        const k = THREE.MathUtils.clamp(this.airSpinGlideEaseT / TUNING.spinGlideEase, 0, 1);
+      } else if (glideEase > 0 && TUNING.spinGlideEase > 0) {
+        const k = THREE.MathUtils.clamp(glideEase / TUNING.spinGlideEase, 0, 1);
         flatG = THREE.MathUtils.lerp(TUNING.fallGravity, TUNING.spinGlideGravity, k * k);
       }
     }
@@ -12256,20 +12272,7 @@ export class Player {
         this.airSpinGlideEaseT = Math.max(0, this.airSpinGlideEaseT - dt);
       }
       const g = this.airGravityAt();
-      this.vVel -= g * verticalDt;
-      // Soft helicopter descent cap while spin-gliding on foot. Eases in
-      // smoothly so catching a fast fall feels cushioned rather than snapped.
-      if (this.airSpinGlideActive) {
-        const glideFloor = -Math.max(0.5, TUNING.spinGlideMaxFall);
-        if (this.vVel < glideFloor) {
-          this.vVel += (glideFloor - this.vVel) * Math.min(1, 22 * dt);
-          if (Math.abs(this.vVel - glideFloor) < 0.05) this.vVel = glideFloor;
-        }
-      }
-      // Terminal velocity: cap the fall so one step can never drop farther
-      // than the ground ray can reach up (2.5u) — otherwise a fast fall
-      // tunnels straight through a deck and you die under the level.
-      if (this.vVel < -CONST.maxFallSpeed) this.vVel = -CONST.maxFallSpeed;
+      this.vVel = this.airFallSpeed(this.vVel - g * verticalDt, dt);
     }
 
     // A wipeout/board-abandon air gets its own dependable rescue steering.
@@ -27034,38 +27037,54 @@ export class Player {
     this.prevPos.copy(this.pos);
   }
 
-  private syncFloorX(): void {
-    if (this.swimming) { this.floorX.visible = false; return; }
-    // Landing X: persistent live vertical projection, snapped to whatever
-    // floor is below the final player position. It grows a touch with height
-    // so it reads from the top of a big air.
-    const xFade = (height: number): number =>
-      THREE.MathUtils.clamp((height - 0.3) / 1.5, 0, 1);
-    const show = (height: number, floorY: number): void => {
-      const opacity =
-        X_ALPHA *
-        (this.state === 'air'
-          ? Math.max(0.5, xFade(height))
-          : xFade(height));
-      this.floorXMat.opacity = opacity;
-      this.floorX.visible = opacity > 0.02;
-      this.floorX.position.set(this.pos.x, floorY + 0.05, this.pos.z);
-      this.floorX.scale.setScalar(Math.min(1.6, 0.9 + height * 0.06));
-    };
-    if (
-      this.shadowGroundY !== null &&
-      this.state !== 'dead' &&
-      this.state !== 'gameover'
-    ) {
-      show(Math.max(0, this.pos.y - this.shadowGroundY), this.shadowGroundY);
-    } else if (this.state === 'air' && this.pos.y >= this.lastGroundY - 0.3) {
-      // Over a pit: retain the established current-X/Z fallback at the last
-      // real ground plane. This is intentionally not speculative trajectory
-      // prediction; live steering/double-jump/slam may still change the air.
-      show(Math.max(0, this.pos.y - this.lastGroundY), this.lastGroundY);
-    } else {
-      this.floorX.visible = false;
+  private readonly landingX = new LandingIndicator();
+  private readonly landingOverlaps = (box: THREE.Box3, x: number, z: number) => this.crateLidOverlapsSole(box, x, z);
+
+  /** Forecast one tick without advancing any input, timer, collision or camera state. */
+  private readonly advanceLanding = (feet: THREE.Vector3, vy: number, elapsed: number): number => {
+    const dt = CONST.fixedStep;
+    if (this.kiteTowing) {
+      vy -= this.kiteMotion.gravity(vy > 0) * dt;
+      feet.y += vy * dt;
+      return vy;
     }
+    const verticalDt = dt * trampolineVerticalRate(this.springTiming, vy, this.trampolineLaunchSpeed);
+    const gravity = this.airGravityAt(vy, Math.max(0, this.vertGravT - elapsed), false, Math.max(0, this.airSpinGlideEaseT - elapsed));
+    vy = this.airFallSpeed(vy - gravity * verticalDt, dt);
+    feet.y += vy * verticalDt;
+    if (verticalDt !== dt && vy > 0) feet.y -= .5 * TUNING.riseGravity * (dt - verticalDt) * verticalDt;
+    return vy;
+  };
+
+  private syncFloorX(level: Level): void {
+    const marker = this.floorX;
+    marker.visible = false;
+    if (this.swimming || this.state === 'dead' || this.state === 'gameover') return;
+    let x = this.pos.x, z = this.pos.z, y = this.shadowGroundY, normal = VERT_UP;
+    if (this.state === 'air' && !this.grounded && !this.vertAir && !this.pipeHang &&
+        !this.wallriding && !this.isBailing && !this.slamActive && this.wallPlantStickT <= 0) {
+      // measurePlanar runs at the start of the tick. Read this tick's actual
+      // travel so takeoff, braking and steering change the X immediately.
+      const dx = this.pos.x - this.prevPos.x, dz = this.pos.z - this.prevPos.z;
+      const projection = this.landingX;
+      if (!projection.predict(level, this.pos, dx, this.vVel, dz, this.advanceLanding, this.landingOverlaps)) return;
+      ({x, y, z} = projection.point);
+      normal = projection.normal;
+    } else if (y === null || this.shadowGroundIsFatal || y <= level.killY || y > this.pos.y + .35) return;
+
+    // In a head-on chase shot the rider can cover the whole distant X.
+    // Let its arms extend past him, closing in as he approaches contact.
+    const height = Math.max(0, this.pos.y - y);
+    const reach = Math.hypot(x - this.pos.x, z - this.pos.z);
+    const fade = THREE.MathUtils.clamp((height + reach * .3 - .3) / 1.5, 0, 1);
+    this.floorXMat.opacity = X_ALPHA * (this.state === 'air' ? Math.max(.5, fade) : fade);
+    marker.visible = this.floorXMat.opacity > .02;
+    // A change of destination must not draw an interpolated X through the void.
+    if (Math.hypot(marker.position.x - x, marker.position.y - y - .05, marker.position.z - z) > .6)
+      this.renderInterpolator.hold([marker]);
+    marker.position.set(x, y + .05, z);
+    marker.quaternion.setFromUnitVectors(VERT_UP, normal).multiply(X_FLAT);
+    marker.scale.setScalar(Math.min(1.6, .9 + height * .06) + Math.min(4.8, reach * .29));
   }
 
   private refreshGroundPresentation(level: Level): void {
@@ -27078,7 +27097,7 @@ export class Player {
     this.shadowGroundY = this.isBailing && this.grounded && this.groundHit
       ? this.groundHit.y : this.queryShadowGround(level, true);
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;
-    this.syncFloorX();
+    this.syncFloorX(level);
   }
 
   // Long-range terrain probe. Teeter's lethal-drop decision retains its

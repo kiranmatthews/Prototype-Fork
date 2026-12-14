@@ -267,6 +267,90 @@ try {
     assert.equal(touchdown, true, `${direction}: never landed on the lift`);
   }
 
+  // A board gap, a high landing with another deck below, a drop that
+  // passes under an overhead deck, and a bank. Use the real fixed-step
+  // controller for the expected point, independently of the marker.
+  const platform = (x, y, z, length) => ({
+    t: "platform", p: [x, y - .5, z], s: [8, 1, length], edgeGrinding: false,
+  });
+  const id = "landing-flight";
+  const course = new Level(scene, { id, name: id, data: {
+    v: 1, name: id, spawn: [0, .1, 0], killY: -50,
+    components: [
+      platform(0, 0, 1, 4), platform(0, 0, -23, 12),
+      platform(16, 2, -20, 12), platform(16, -18, -20, 40),
+      platform(32, 9, -26, 20), platform(32, -7, -28, 12),
+      { t: "ramp", p: [48, -2, -23], w: 8, len: 14, rise: 4, edgeGrinding: false },
+      platform(64, -21, -8, 24), { t: "gate", p: [0, 0, -28] },
+    ],
+  } });
+  course.update(0);
+  scene.updateMatrixWorld(true);
+  player.enterLevel(id);
+  const launch = (x, board = true, speed = 24) => {
+    player.respawn(course, true);
+    player.pos.set(x, 1.5, 0);
+    player.prevPos.copy(player.pos);
+    player.axisF.set(0, 0, -1);
+    player.axisL.set(1, 0, 0);
+    player.grounded = false;
+    player.groundHit = null;
+    player.state = "air";
+    player.freeSkate = player.skateOn = player.airFromSkate = player.airMomentum = board;
+    player.airGrav = board ? "board" : "foot";
+    player.floatAir = board;
+    player.speed = board ? speed : 0;
+    player.vVel = 14;
+    player.airPeakY = player.pos.y;
+    player.snapRenderInterpolation();
+    input.moveY = 1;
+    input.moveX = 0;
+  };
+  const tick = () => {
+    player.step(CONST.fixedStep, input, course);
+    course.update(CONST.fixedStep);
+    player.commitRenderStep(course);
+    input.consumeEdges();
+  };
+  for (const [x, name, targetY] of [[0, "16 m gap", 0], [16, "upper deck", 2],
+    [32, "underpass", -7], [48, "bank", null], [64, "drop on foot", -21]]) {
+    launch(x, x !== 64);
+    const samples = [];
+    for (let i = 0; i < 140; i++) {
+      tick();
+      if (player.grounded) break;
+      assert.equal(player.state, "air", name);
+      assert.ok(player.floorX.visible, `${name}: X missing at step ${i}`);
+      if (x === 0 && i === 20) assert.equal(player.groundBelowY, null, "camera probe must stay over the gap");
+      if (x === 48) {
+        const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(player.floorX.quaternion);
+        assert.ok(normal.distanceTo(new THREE.Vector3(0, 14, 4).normalize()) < 1e-5, "bank normal");
+      }
+      samples.push(player.floorX.position.clone().sub(new THREE.Vector3(0, .05, 0)));
+    }
+    assert.ok(player.grounded && samples.length > 20, `${name}: missed landing`);
+    if (targetY !== null) assert.ok(Math.abs(player.pos.y - targetY) < .001, `${name}: wrong deck`);
+    for (const [i, sample] of samples.entries()) {
+      const error = sample.distanceTo(player.pos);
+      assert.ok(error < .001, `${name}: error ${error} m at step ${i}`);
+    }
+    assert.equal(player.floorX.visible, false, `${name}: X still visible after contact`);
+  }
+  launch(0, true, 8);
+  for (let i = 0; i < 55; i++) {
+    tick();
+    assert.equal(player.floorX.visible, false, "short jump must not mark empty space or the launch ledge");
+  }
+  launch(64, false);
+  tick();
+  const ahead = player.floorX.position.clone();
+  input.moveY = 0;
+  tick();
+  assert.ok(player.floorX.visible && player.floorX.position.z > ahead.z + 1, "braking must retarget immediately");
+  assert.ok(Math.abs(player.floorX.position.z - player.pos.z) < 1e-6, "neutral foot input stops drift");
+  course.dispose();
+  console.log("Validated landing X against actual board and foot contacts across gaps, decks, a bank and a deep drop.");
+
   const main = await readFile(`${root}src/main.ts`, "utf8");
   // Check statement order inside the actual fixed-step loop. A character
   // count between calls makes an unrelated comment break this invariant.
