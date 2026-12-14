@@ -7,7 +7,7 @@ import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { legacyTrampolineReplay, NORMAL_FLIGHT, trampolineBoosted, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
+import { legacySpringCatchReplay, legacyTrampolineReplay, NORMAL_FLIGHT, trampolineBoosted, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -21684,6 +21684,9 @@ export class Player {
     // A two-handed ledge catch cannot leave the deck mounted. Detach before
     // zeroing speed/vVel so the loose board inherits the actual catch flight.
     this.detachBoardForTraversal(level);
+    // A catch can end a bounce without a grounded tick. Leaving spring air
+    // active disables the glove plants and selects the old, faster traverse.
+    if (!legacySpringCatchReplay()) this.trampolineAir = false;
     // NOTE: axisF/axisL are the CONTROL FRAME (stick -> world), owned by the
     // zone/lane system — the hang must never rotate them (that scrambles the
     // controls after you let go). The hang's facing is owned by syncVisual.

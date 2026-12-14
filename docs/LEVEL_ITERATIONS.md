@@ -17806,3 +17806,11 @@ Playable in Chromium at MAX/native about 14 minutes after the report. The board 
 In Side Pipe Lab (Forward), the recorded Up press at 29.63 s met the rider rolling toward the camera at 6.94 m/s. With the old controls he turned and accelerated. With the same inputs under the new rule he stopped in 0.47 s over 1.25 m and kept his heading. Older recordings keep their original steering. The headless replay comparison matched all 27,722 frames under the saved rules.
 
 The steering test covered every whole-degree heading and both sides of the brake threshold. In the packaged game, eight gamepad directions from 12 m/s all stopped in 2.80 m on flat ground. A 135° turn kept its speed. Chromium reported no errors. The separate full-course bot still bails at x 347.2, as it did on the unmodified game.
+
+## 2026-12-14 — Catch and shimmy after a trampoline bounce
+
+Playable in Chromium at MAX/native about 18 minutes after the report. Grabbing a ledge directly from a bounce skipped the grounded step that ends trampoline flight. The gloves floated about a metre above the edge and both hands slid together at 2.4 m/s. A catch now ends that flight immediately, restoring the normal hand placements, 1 m/s shimmy, pull-up and drop. Earlier recordings keep their original movement rules.
+
+Playback from spawn diverged before the recorded bail. Starting one metre before the Side Pipe Lab (Forward) trampoline at frame 62,670, the final 1,236 recorded inputs reproduced a normal grab followed by the bad catch on the same lip at frame 63,499. Both versions reached the lip on the same frame. After settling, at least one glove stayed planted on all 391 measured frames with the fix. The two gloves never slid together.
+
+The regression test covers the lower ledge and upper perch, both directions, hand changes, stopping, climbing, dropping and replay timing. Chromium showed the hands wrapping over both edges with no console errors.

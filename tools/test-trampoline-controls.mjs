@@ -154,8 +154,9 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,4);
- assert.equal(isReplayFile({...current,trampolinePolicy:5}),false);
+ assert.equal(current.trampolinePolicy,5);
+ assert.ok(isReplayFile({...current,trampolinePolicy:4}));
+ assert.equal(isReplayFile({...current,trampolinePolicy:6}),false);
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);

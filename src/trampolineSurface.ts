@@ -10,11 +10,13 @@ export function trampolineBounce(c: CustomComponent): number {
 
 // Playback can start after the level has been built. Choose the original
 // impulse at contact so a recorded chain still meets the same platforms.
-export const TRAMPOLINE_POLICY = 4;
-export type TrampolinePolicy = 1 | 2 | 3 | typeof TRAMPOLINE_POLICY;
+export const TRAMPOLINE_POLICY = 5;
+export type TrampolinePolicy = 1 | 2 | 3 | 4 | typeof TRAMPOLINE_POLICY;
 let replayPolicy: 0 | TrampolinePolicy = TRAMPOLINE_POLICY;
 export function setTrampolineReplayPolicy(policy: 0 | TrampolinePolicy): void { replayPolicy = policy; }
 export function legacyTrampolineReplay(): boolean { return replayPolicy === 0; }
+/** Older takes traversed faster and pulled up sooner after catching a lip from a bounce. */
+export function legacySpringCatchReplay(): boolean { return replayPolicy < 5; }
 /** A slam earns the same single boost as held Jump. Older takes needed the button. */
 export function trampolineBoosted(jumpHeld: boolean, slam: boolean): boolean {
   return jumpHeld || (slam && replayPolicy >= 4);
