@@ -20,7 +20,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -3095,7 +3095,7 @@ export class Player {
   private brakeT = 0; // how long Circle has been held as a brake on the board (eases the slow-down in)
   private brakeLockT = 0; // pull-back-brake RUN lock timer; refreshed while braking near a stop, counts down once the brake releases (then eases the walk back)
   private brakeRampT = 0; // after the run lock, walk/sidestep ease-back timer (counts down; movement scales 0->1 over brakeLockRamp)
-  private pullbackBrakeLatched = false; // chase-cam board pull-back brake latch: prevents minor thumb drift from popping into an infinite carve loop
+  private chaseBrakeAngle: number | null = null; // stick direction at the start of a chase-camera stop
   private oBrakeHold = false; // Circle brake CROUCH lock: no crawl until you release Circle (the classic lock-til-release, kept separate from the run lock)
   private walkRamp = 0; // regular-walk intent fraction (0->1 over walkRampTime, then eases down over walkSlowdownTime)
   private walkVelocity = new THREE.Vector3(); // physical on-foot momentum, including sidesteps and release coast
@@ -6018,7 +6018,7 @@ export class Player {
     this.parkBraking = false;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
-    this.pullbackBrakeLatched = false;
+    this.chaseBrakeAngle = null;
     this.oBrakeHold = false;
     this.walkRamp = 0;
     this.swimVelocity.set(0, 0, 0);
@@ -6468,6 +6468,9 @@ export class Player {
     if (warp && this.warpCheckpoint(level, warp)) this.warpedThisStep = warp;
     if (this.grounded) this.footJumpStudyLaunch = null;
     this.runLevel = level;
+    if (this.chaseBrakeAngle !== null && !legacySkateBrakeReplay() &&
+        (!this.freeSkate || !this.grounded || this.state !== 'ride' || this.isBailing || input.grabHeld))
+      this.chaseBrakeAngle = null;
     if ((this.parkPushTime >= 0 || this.parkRestTime > 0) && (!this.freeSkate || !this.grounded || this.state !== 'ride')) {
       this.parkPushTime = -1;
       this.endParkBoardStop();
@@ -9178,7 +9181,7 @@ export class Player {
     this.slideLandClamp = false;
     this.brakeLockT = 0;
     this.brakeRampT = 0;
-    this.pullbackBrakeLatched = false;
+    this.chaseBrakeAngle = null;
     if (this.state === 'ride' && this.walkVelocity.lengthSq() > 0.01) {
       this.speed = this.walkVelocity.length();
       this.axisF.copy(this.walkVelocity).multiplyScalar(1 / this.speed);
@@ -9675,6 +9678,14 @@ export class Player {
     return this.groundHit?.halfpipe?.sideOn || level.zoneAt(this.pos.x, this.pos.z)?.line === true ? 'line' : 'screen';
   }
 
+  // Once a pull starts braking, the chase camera can swing behind the rider.
+  // Keep that same stick hold braking until it is released or redirected.
+  private holdingChaseBrake(x: number, y: number): boolean {
+    if (this.chaseBrakeAngle === null || (x === 0 && y === 0)) return false;
+    if (legacySkateBrakeReplay()) return y < -.35 && y < -Math.abs(x);
+    return Math.abs(wrapAngle(Math.atan2(x, y) - this.chaseBrakeAngle)) < Math.PI - CONST.carveBrakeAngle;
+  }
+
   private endParkBoardStop(): void {
     this.parkRestTime = this.parkSteerHold = this.parkTurnLeft = this.parkTurnT = 0;
     this.parkSteer = null;
@@ -9734,7 +9745,10 @@ export class Player {
     // from there. Across the screen he turns on the spot until the board all
     // but faces the stick, and pushes straight: a floor a board wide leaves a
     // carve no room. L2 held keeps him where he stands.
-    const asked = frame === 'screen' ? held > .35 && Math.abs(Math.atan2(side, ahead)) < PARK_PUSH_CONE : ahead > .35;
+    const holdingBrake = frame === 'board' && Math.abs(this.speed) <= .15 && this.holdingChaseBrake(raw.moveX, raw.moveY);
+    const asked = frame === 'screen'
+      ? held > .35 && Math.abs(Math.atan2(side, ahead)) < PARK_PUSH_CONE
+      : ahead > .35 && !holdingBrake;
     // (the stick held through the stop may turn him, but only a fresh press, or X, pushes off)
     const push = !turning && (input.jumpPressed || (asked && !this.parkBrakeHold && !this.parkStopLatch));
     if (Math.abs(this.speed) > .15 || (!this.parkBoardStanding && (push || this.charging) && !input.grabHeld)) {
@@ -9744,7 +9758,7 @@ export class Player {
     }
     if (this.parkBoardStanding && push && !input.grabHeld) {
       this.endParkBoardStop();
-      this.pullbackBrakeLatched = false;
+      this.chaseBrakeAngle = null;
       this.sound.hit(this.supportSound(),.36);
       sfx.play(boardTake('boardPush'), .45, 1, .023);
       this.parkPushTime = dt;
@@ -9766,13 +9780,13 @@ export class Player {
     if (!stoodBefore && this.parkRestTime >= .5) sfx.play(boardTake('boardDown'), .45, .95, .03);
     const turnsHim = !this.parkStopLatch || this.parkRestTime >= HELD_TURN_GRACE;
     this.brakeT = input.grabHeld ? this.brakeT + dt : 0;
-    const backBrake = raw.moveY < -.35 && raw.moveY < -Math.abs(raw.moveX);
-    if (!backBrake) this.pullbackBrakeLatched = false;
+    const backBrake = holdingBrake || (raw.moveY < -.35 && raw.moveY < -Math.abs(raw.moveX));
+    if (!holdingBrake) this.chaseBrakeAngle = null;
     if (input.grabHeld) {
       this.oBrakeHold = true;
       if (this.brakeT >= .35) {
         this.endParkBoardStop();
-        this.pullbackBrakeLatched = false;
+        this.chaseBrakeAngle = null;
         // (his foot comes off the tail and the nose comes down on its wheels)
         sfx.play(boardTake('boardDown'), .5, 1.05, .03); sfx.play(this.supportSound()+'.walk1', .5, 1.1);
         this.softSkateImpactT = 0;
@@ -10541,9 +10555,7 @@ export class Player {
         // board out of the picture nor skid it to a halt mid-swing.
         const rx = sidePipe ? 0 : this.rawInput.moveX;
         const ry = sidePipe || this.manualing !== 0 ? 0 : this.rawInput.moveY;
-        // (during a MANUAL, up/down is the balance pole ONLY — no accel, no
-        // pull-back brake — while left/right keeps steering the line; a pure
-        // side stick sits at 90° off the heading, well under the brake angle)
+        // During a manual, up/down controls balance and left/right only steers.
         if (rx !== 0 || ry !== 0) {
           // screen-up = the camera's forward: -Z normally, the LANE tangent on
           // camera-spine levels, the live camera aim in chase mode — the same
@@ -10559,39 +10571,30 @@ export class Player {
             rx,
             ry,
             CONST.carveBrakeAngle,
+            this.manualing !== 0 || legacySkateBrakeReplay(),
           );
           if (sideLine) {
             // On one line a reversal has nowhere to carve to. Read the stick
-            // along the travel axis only: with the board it rides on, against
-            // it is the pull-back brake (which rolls to a stop and steps off,
-            // so walking back is the way home). Toward or away from the lens
-            // asks for nothing.
+            // along the travel axis only. Against the board it brakes.
+            // Toward or away from the lens asks for nothing.
             const along = steering.targetX;
             const against = Math.abs(along) > 0.35 && along * this.axisF.x < 0;
             steering = { targetX: this.axisF.x, targetZ: 0, angle: against ? Math.PI : 0,
               intent: against ? 'pullback-brake' : 'carve' };
-            this.pullbackBrakeLatched = false;
+            this.chaseBrakeAngle = null;
           } else if (chaseBoard) {
-            // In a chase-camera park, pulling the left stick toward the camera
-            // (rear ±45° cone) while rolling generally away from the camera must
-            // reliably brake instead of falling just short of the 155° fixed-corridor
-            // cutoff and looping endlessly as the chase camera follows the turn.
+            // Keep the park's wider screen-down assist for a camera following
+            // behind. A direct reversal can start a stop from any camera angle.
             const backPull = ry < -0.35 && ry < -Math.abs(rx);
             const forwardTravel = this.axisF.x * cfc.x + this.axisF.z * cfc.z;
-            if (backPull && (forwardTravel >= 0 || this.pullbackBrakeLatched)) {
+            if (this.manualing || !this.holdingChaseBrake(rx, ry)) this.chaseBrakeAngle = null;
+            if (this.chaseBrakeAngle !== null || (backPull && forwardTravel >= 0)) {
               steering = { ...steering, intent: 'pullback-brake' };
-              this.pullbackBrakeLatched = true;
-            } else {
-              this.pullbackBrakeLatched = false;
+              if (legacySkateBrakeReplay()) this.chaseBrakeAngle = Math.PI;
             }
           } else {
-            this.pullbackBrakeLatched = false;
+            this.chaseBrakeAngle = null;
           }
-          // A pull-back stop is a SCREEN-LONGITUDINAL reversal, not every
-          // direction that happens to oppose the current heading. Left/right
-          // reversals and diagonal redirects are hard carves on every surface.
-          // This distinction is resolved in the same camera/lane frame as the
-          // target direction, so it survives bends and chase-camera rotation.
           const ang = steering.angle;
           this.iceSkateSteering = ang;
           if (this.softSkateImpactT > 0 &&
@@ -10611,11 +10614,8 @@ export class Player {
             // gravity too, so a held stick welded you to a 62-degree kicker face
             // and nothing could move you off it.
           } else if (steering.intent === 'pullback-brake') {
-            // Pulling (nearly) opposite your travel = the brake: speed bleeds to
-            // a FULL stop and then steps off at ~0. It EASES OUT near rest (rate
-            // scales with speed) so it rolls smoothly to zero like the no-input
-            // decay, instead of snapping off at walking pace. Diagonals still
-            // carve — only a true screen-back pull against forward travel skids.
+            // Brake along the current heading and ease out near rest.
+            if (chaseBoard && !sideLine && !legacySkateBrakeReplay()) this.chaseBrakeAngle ??= Math.atan2(rx, ry);
             if (this.speed > 12 && this.haltCd <= 0) {
               sfx.play('skateHalt', 0.6);
               this.haltCd = 0.6;
@@ -10624,11 +10624,7 @@ export class Player {
             const ease = 0.25 + 0.75 * Math.min(1, s / Math.max(TUNING.cruiseSpeed, 1));
             this.speed = Math.max(0, this.speed - TUNING.turnaround * ease * slick * dt);
             braking = true;
-            // The stick is still yanked BACKWARD, so once you're under walking
-            // pace refresh the post-brake lock: walk/sidestep stay dead (no
-            // instant reverse sprint), and the lock counts down + eases back only
-            // after you let the stick go. Meanwhile the brake bleeds to a full
-            // stop on the board and the rollout steps you off at ~0 (no snap).
+            // Prevent a held brake from becoming an immediate reverse sprint.
             if (this.speed <= TUNING.walkSpeed + 0.5) this.brakeLockT = TUNING.brakeLockTime;
           } else {
             climbAsked = Math.abs(ang) < CLIMB_CONE;
@@ -10659,11 +10655,11 @@ export class Player {
             else if (!this.charging && !onPipe) this.cruiseEase(dt, steepGround);
           }
         } else if (this.charging && this.speed > 1) {
-          this.pullbackBrakeLatched = false;
+          this.chaseBrakeAngle = null;
           if (this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
             this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
         } else {
-          this.pullbackBrakeLatched = false;
+          this.chaseBrakeAngle = null;
           // TRULY idle (no stick, no X): friction bleeds you all the way to a
           // stop, below cruise. Coasting WITH a direction held (above) settles
           // to cruise and holds; letting go completely rolls you out. The pipe
@@ -13671,7 +13667,7 @@ export class Player {
       this.brakeT = 0;
       this.brakeLockT = 0;
       this.brakeRampT = 0;
-    this.pullbackBrakeLatched = false;
+      this.chaseBrakeAngle = null;
       this.oBrakeHold = false;
       this.greaseT = 0;
       this.grindBoostT = 0;

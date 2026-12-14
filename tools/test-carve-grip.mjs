@@ -24,7 +24,7 @@ try {
     migrateLegacySavedCarveGrip,
   } = await server.ssrLoadModule('/src/carveGrip.ts');
   const { solveSkateSteering } = await server.ssrLoadModule('/src/skateSteering.ts');
-  const { TUNING, TUNING_RANGES, TUNING_SECTIONS, TUNING_VERSION } =
+  const { CONST, TUNING, TUNING_RANGES, TUNING_SECTIONS, TUNING_VERSION } =
     await server.ssrLoadModule('/src/tuning.ts');
   const { Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
 
@@ -33,7 +33,7 @@ try {
   assert.equal('carveGripRatio' in TUNING, false);
   assert.deepEqual(TUNING_RANGES.carveGripLow, { min: 0, max: 1440, step: 0.0625 });
   assert.deepEqual(TUNING_RANGES.carveGripHigh, { min: 0, max: 1440, step: 0.0625 });
-  const skating = TUNING_SECTIONS.find((section) => section.title === 'SKATING');
+  const skating = TUNING_SECTIONS.find((section) => section.title === 'SKATING · ALL LEVELS');
   assert.ok(skating?.keys.includes('carveGripLow'));
   assert.ok(skating?.keys.includes('carveGripHigh'));
   assert.equal(skating?.keys.includes('carveGripRatio'), false);
@@ -46,83 +46,38 @@ try {
     heading[0], heading[1],
     screenForward[0], screenForward[1],
     input[0], input[1],
-    2.7,
+    CONST.carveBrakeAngle,
   );
-  assert.equal(
-    solveSteering({ heading: [0, -1], input: [0, -1] }).intent,
-    'pullback-brake',
-    'screen-back against forward travel was not a pull-back stop',
-  );
-  assert.equal(
-    solveSteering({ heading: [1, 0], input: [-1, 0] }).intent,
-    'carve',
-    'left/right reversal was misclassified as a stop',
-  );
-  assert.ok(
-    solveSteering({ heading: [1, 0], input: [-1, 0] }).angle > 0,
-    'right-to-left reversal did not choose its arc through screen-forward',
-  );
-  assert.ok(
-    solveSteering({ heading: [-1, 0], input: [1, 0] }).angle < 0,
-    'left-to-right reversal did not choose its arc through screen-forward',
-  );
-  assert.equal(
-    solveSteering({ heading: [1, 0], input: [-Math.SQRT1_2, Math.SQRT1_2] }).intent,
-    'carve',
-    'forward diagonal redirect was misclassified as a stop',
-  );
-  assert.equal(
-    solveSteering({ heading: [0, 1], input: [0, 1] }).intent,
-    'carve',
-    'forward input against screen-back travel was misclassified as pull-back',
-  );
-  assert.equal(
-    solveSteering({ heading: [1, 0], screenForward: [1, 0], input: [0, -1] }).intent,
-    'pullback-brake',
-    'rotated camera frame changed the pull-back gesture',
-  );
-  assert.equal(
-    solveSteering({ heading: [0.6, -0.8], input: [-0.6, -0.8] }).intent,
-    'pullback-brake',
-    'forward-dominant reverse input did not stop',
-  );
-  assert.equal(
-    solveSteering({ heading: [0.8, -0.6], input: [-0.8, -0.6] }).intent,
-    'carve',
-    'side-dominant reverse input did not hard-carve',
-  );
-  assert.equal(
-    solveSteering({
-      heading: [Math.SQRT1_2, -Math.SQRT1_2],
-      input: [-Math.SQRT1_2, -Math.SQRT1_2],
-    }).intent,
-    'carve',
-    '45-degree intent tie did not resolve toward carving',
-  );
+  // Screen up is -Z. Sweep through the axes, their diagonals and arbitrary
+  // headings with both full and partial stick, on both sides of the cutoff.
   const headingAt = (degrees) => {
     const radians = degrees * Math.PI / 180;
     return [Math.sin(radians), -Math.cos(radians)];
   };
-  assert.equal(
-    solveSteering({ heading: headingAt(26), input: [0, -1] }).intent,
-    'carve',
-    'sub-threshold reverse angle stopped instead of carving',
-  );
-  assert.equal(
-    solveSteering({ heading: headingAt(24), input: [0, -1] }).intent,
-    'pullback-brake',
-    'above-threshold reverse angle carved instead of stopping',
-  );
+  for (let degrees = 0; degrees < 360; degrees++) {
+    const heading = headingAt(degrees);
+    for (const offset of [0, -24, 24, -26, 26, 90]) {
+      const [x, z] = headingAt(degrees + offset);
+      const length = offset ? .6 : 1;
+      const input = [-x * length, z * length];
+      assert.equal(solveSteering({ heading, input }).intent,
+        Math.abs(offset) <= 24 ? 'pullback-brake' : 'carve',
+        `heading ${degrees}°, stick ${offset}° from opposite`);
+    }
+  }
+  assert.equal(solveSteering({ heading: [0, 1], input: [0, 0] }).intent, 'carve',
+    'a neutral stick must not brake');
   const rotation = 0.73;
   const rotate = ([x, z]) => [
     x * Math.cos(rotation) + z * Math.sin(rotation),
     -x * Math.sin(rotation) + z * Math.cos(rotation),
   ];
-  const baseStop = solveSteering({ heading: [0, -1], input: [0, -1] });
+  const baseStop = solveSteering({ heading: [.8, .6], input: [-.8, .6] });
+  assert.equal(baseStop.intent, 'pullback-brake');
   const rotatedStop = solveSteering({
-    heading: rotate([0, -1]),
+    heading: rotate([.8, .6]),
     screenForward: rotate([0, -1]),
-    input: [0, -1],
+    input: [-.8, .6],
   });
   assert.equal(rotatedStop.intent, baseStop.intent,
     'world rotation changed screen-relative stop intent');

@@ -17798,3 +17798,11 @@ The short and long recordings share their first 20,693 frames. Both showed an ej
 The one-metre wall after the short rail could lose contact on its last step and keep full forward speed as it launched upward. The shared pipe contact now follows that last bit of curve into the normal vert launch. All 72 browser approaches entered the hang. At the recorded approach speed, the wall stopped sending the rider 51 m back down the course. A deliberate exit over the gap still needs Grind to catch the rail. No level or physics tuning changed.
 
 Rail exits in both views, the vert release sequence, board double jumps, park and competition hangs, spine flips, the build and the release size check passed. Chromium logged no errors. Both full course tests still fail on the unchanged base as well. The side route grabs three earlier ledges and the forward route bails at x 347.2.
+
+## 2026-12-14 — Brake opposite travel in every direction
+
+Playable in Chromium at MAX/native about 14 minutes after the report. The board now brakes when the stick points within about 25° of the reverse of its travel, including toward the camera, sideways and on diagonals. The chase camera can swing behind the rider while the brake is held without starting a turn or a push. The braking rate, rear assist in parks, manual balance and side-on pipe pump are unchanged.
+
+In Side Pipe Lab (Forward), the recorded Up press at 29.63 s met the rider rolling toward the camera at 6.94 m/s. With the old controls he turned and accelerated. With the same inputs under the new rule he stopped in 0.47 s over 1.25 m and kept his heading. Older recordings keep their original steering. The headless replay comparison matched all 27,722 frames under the saved rules.
+
+The steering test covered every whole-degree heading and both sides of the brake threshold. In the packaged game, eight gamepad directions from 12 m/s all stopped in 2.80 m on flat ground. A 135° turn kept its speed. Chromium reported no errors. The separate full-course bot still bails at x 347.2, as it did on the unmodified game.

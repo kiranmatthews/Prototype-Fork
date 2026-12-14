@@ -319,65 +319,63 @@ try {
     return { pipe, along };
   };
 
-  // Directional intent is global and camera-relative: an opposite lateral
-  // direction means "carve around", not "stop", on both ordinary ground and
-  // a halfpipe. The exact 180-degree tie turns through screen-forward.
+  // A 135° redirect stays outside the brake cone and carves on both surfaces.
+  const redirect = { moveX: -1, moveY: 1 };
   const flatHardCarve = prepareSteeringPlayer(1, 0);
   const flatStartZ = flatHardCarve.pos.z;
   let flatCarveMinSpeed = flatHardCarve.speed;
   for (let frame = 0; frame < 46; frame++) {
-    flatHardCarve.step(CONST.fixedStep, makeInput({ moveX: -1 }), integrationLevel);
+    flatHardCarve.step(CONST.fixedStep, makeInput(redirect), integrationLevel);
     flatCarveMinSpeed = Math.min(flatCarveMinSpeed, flatHardCarve.speed);
   }
   assert.equal(flatHardCarve.brakeLockT, 0,
-    'ordinary lateral reversal leaked into the pull-back lock');
+    'ordinary redirect leaked into the pull-back lock');
   assert.ok(flatCarveMinSpeed > 12,
     'ordinary lateral hard carve scrubbed away its momentum');
   assert.ok(flatHardCarve.axisF.z < -0.75 && flatHardCarve.pos.z < flatStartZ - 8,
-    'ordinary lateral reversal did not carve through screen-forward');
+    'ordinary redirect did not carve through screen-forward');
 
   const pipeHardCarve = prepareSteeringPlayer(1, 0);
   const { along: pipeStartAlong } = placeOnPipe(pipeHardCarve);
-  pipeHardCarve.pipeLandGraceT = 0.2;
   let pipeCarveMinSpeed = pipeHardCarve.speed;
-  pipeHardCarve.step(CONST.fixedStep, makeInput({ moveX: -1 }), integrationLevel);
-  pipeCarveMinSpeed = Math.min(pipeCarveMinSpeed, pipeHardCarve.speed);
-  assert.ok(Math.abs(pipeHardCarve.axisF.z) < 1e-9 && pipeHardCarve.haltCd === 0,
-    'landing grace did not suppress stale opposite carve input');
-  for (let frame = 1; frame < 46; frame++) {
-    pipeHardCarve.step(CONST.fixedStep, makeInput({ moveX: -1 }), integrationLevel);
+  for (let frame = 0; frame < 46; frame++) {
+    pipeHardCarve.step(CONST.fixedStep, makeInput(redirect), integrationLevel);
     pipeCarveMinSpeed = Math.min(pipeCarveMinSpeed, pipeHardCarve.speed);
   }
   assert.equal(pipeHardCarve.brakeLockT, 0,
-    'pipe lateral reversal leaked into the pull-back lock');
+    'pipe redirect leaked into the pull-back lock');
   assert.ok(pipeCarveMinSpeed > 12 && pipeHardCarve.freeSkate,
     'pipe lateral hard carve stopped or dismounted the board');
   assert.ok(pipeHardCarve.axisF.z < -0.75 && pipeHardCarve.pos.z < pipeStartAlong - 8,
-    'pipe lateral reversal did not carve out along the channel');
+    'pipe redirect did not carve out along the channel');
 
-  // A true screen-back pull against screen-forward travel remains the stop
-  // gesture everywhere; only the accidental lateral/opposite case changed.
-  const gracePullback = prepareSteeringPlayer(0, -1);
-  placeOnPipe(gracePullback);
-  gracePullback.pipeLandGraceT = 0.2;
-  const graceStartSpeed = gracePullback.speed;
-  gracePullback.step(CONST.fixedStep, makeInput({ moveY: -1 }), integrationLevel);
-  assert.ok(gracePullback.speed > graceStartSpeed - 0.1 && gracePullback.haltCd === 0,
-    'fresh pipe landing treated stale climb input as an immediate pull-back');
+  // A direct reversal should slow the board on its original line at any bearing.
+  for (const [x, z] of [[0, -1], [0, 1], [1, 0], [-1, 0], [.8, .6], [-.6, .8]]) {
+    const opposite = { moveX: -x, moveY: z };
+    const gracePullback = prepareSteeringPlayer(x, z);
+    placeOnPipe(gracePullback);
+    gracePullback.pipeLandGraceT = 0.2;
+    const graceStartSpeed = gracePullback.speed;
+    gracePullback.step(CONST.fixedStep, makeInput(opposite), integrationLevel);
+    assert.ok(gracePullback.speed > graceStartSpeed - 0.1 && gracePullback.haltCd === 0,
+      'fresh pipe landing treated stale climb input as an immediate pull-back');
 
-  for (const [label, onPipe] of [['flat', false], ['pipe', true]]) {
-    const pullback = prepareSteeringPlayer(0, -1);
-    if (onPipe) placeOnPipe(pullback);
-    let maxLock = 0;
-    for (let frame = 0; frame < 46; frame++) {
-      pullback.step(CONST.fixedStep, makeInput({ moveY: -1 }), integrationLevel);
-      maxLock = Math.max(maxLock, pullback.brakeLockT);
+    for (const surface of ['flat', 'pipe']) {
+      const label = `${surface} (${x}, ${z})`;
+      const pullback = prepareSteeringPlayer(x, z);
+      if (surface === 'pipe') placeOnPipe(pullback);
+      // Across the narrow trough, start slow enough to stop before the far wall.
+      if (x !== 0) pullback.speed = 7;
+      const heading = pullback.axisF.clone();
+      let maxLock = 0;
+      for (let frame = 0; frame < 46 && pullback.speed > .15; frame++) {
+        pullback.step(CONST.fixedStep, makeInput(opposite), integrationLevel);
+        maxLock = Math.max(maxLock, pullback.brakeLockT);
+        assert.ok(pullback.axisF.dot(heading) > .999, `${label} turned while braking`);
+      }
+      assert.ok(maxLock > 0, `${label} pull-back did not arm the stop lock`);
+      assert.ok(pullback.speed < (x === 0 ? 27.2 * 0.5 : .16), `${label} pull-back did not slow the board`);
     }
-    assert.ok(maxLock > 0, `${label} pull-back did not arm the stop lock`);
-    assert.ok(pullback.speed < 27.2 * 0.5,
-      `${label} pull-back did not substantially stop forward travel`);
-    assert.ok(pullback.axisF.z < -0.999,
-      `${label} pull-back rotated the heading instead of stopping it`);
   }
 
   integrationPlayer.state = 'air';

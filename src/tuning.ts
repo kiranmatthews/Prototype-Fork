@@ -130,7 +130,7 @@ export const TUNING = {
   spinGlideMaxFall: 3.2, // soft helicopter terminal fall speed while actively spin-gliding
   spinGlideControl: 1.05, // forward/backward/lateral direct air-speed multiplier while spin-gliding
   spinGlideEase: 0.14, // seconds to blend fallGravity smoothly back in when a glide releases or runs out
-  turnaround: 35, // PULL-BACK BRAKE: bleed rate when yanking the stick against travel (the dismount)
+  turnaround: 35, // Pull-back brake deceleration against the direction of travel
   brakeRampTime: 0.4, // Circle brake on the board: seconds of HOLDING before the slow-down reaches full force (eases in, so a tap barely bites)
   brakeLockTime: 0.6, // after a brake (Circle or pull-back) stops you, movement stays LOCKED this long (measured from when you release the brake) — no instant reverse-run / insta-crouch
   brakeLockRamp: 0.55, // after the lock, how long walk/crawl movement takes to ease from zero back to full (0 = snap straight to full)
@@ -821,7 +821,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   spinGlideEase:
     'Seconds over which full on-foot fall gravity smoothly blends back in when you release Spin or run out of glide time, preventing a sudden gravity cliff.',
   turnaround:
-    'PULL-BACK BRAKE (still live!): carving handles all turning now, but yanking the stick (near-)opposite your travel bleeds speed at this rate — the intentional slow-down-and-dismount. Also the FULL-FORCE rate the Circle brake ramps up to. Higher = harder stops.',
+    'Hold the stick opposite your travel to brake, even when skating sideways, diagonally or toward the camera. Higher values stop the board faster. Circle also builds up to this braking rate.',
   brakeRampTime:
     'Circle brake on the board eases in: a quick TAP barely slows you, and the slow-down accelerates the longer you hold, reaching full force (the turnaround rate) after this many seconds — so you cannot insta-stop with one tap. Lower = the brake bites sooner.',
   brakeLockTime:
@@ -1152,7 +1152,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
 // Fixed authored constants that are part of the feel but stay off the sliders
 // to keep the panel focused.
 export const CONST = {
-  carveBrakeAngle: 2.7, // rad (~155 deg): stick pulled this far from the heading = brake/dismount, not a carve
+  carveBrakeAngle: 2.7, // radians from the heading (about 25° either side of directly opposite)
   fixedStep: 1 / 60, // deterministic chunky update rate
   bailDownTime: 1.1, // knocked-down beat after a bail before getting up
   deathWatchTime: 1.5, // visible corpse motion before the existing death fade

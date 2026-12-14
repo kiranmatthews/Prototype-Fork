@@ -10,12 +10,8 @@ export interface SkateSteeringSolution {
 const EPSILON = 1e-6;
 
 /**
- * Resolve a skate direction in the same screen-relative frame used by the
- * camera/lane controls, then distinguish a real pull-back stop from a hard
- * carve. A stop is specifically a screen-back-dominant gesture against
- * screen-forward-dominant travel. Lateral reversals and diagonal redirects
- * remain full-rate carves even when they initially point 180 degrees away
- * from the current heading.
+ * Transform the stick through the camera or lane, then measure its angle
+ * against the direction of travel. The brake cone rotates with the board.
  */
 export function solveSkateSteering(
   headingX: number,
@@ -25,6 +21,7 @@ export function solveSkateSteering(
   moveX: number,
   moveY: number,
   brakeAngle: number,
+  screenBackOnly = false,
 ): SkateSteeringSolution {
   let sfX = Number.isFinite(screenForwardX) ? screenForwardX : 0;
   let sfZ = Number.isFinite(screenForwardZ) ? screenForwardZ : -1;
@@ -64,29 +61,19 @@ export function solveSkateSteering(
   const side = targetX * hZ - targetZ * hX;
   let angle = Math.atan2(side, forward);
 
-  const travelForward = hX * sfX + hZ * sfZ;
-  const travelRight = hX * srX + hZ * srZ;
-  const backDominant = inputY < -Math.abs(inputX);
-  const forwardDominant = travelForward > Math.abs(travelRight);
   const threshold = Number.isFinite(brakeAngle)
     ? Math.max(0, Math.min(Math.PI, brakeAngle))
     : Math.PI;
-  const intent: SkateSteeringIntent =
-    Math.abs(angle) > threshold && backDominant && forwardDominant
-      ? 'pullback-brake'
-      : 'carve';
-
-  // Exact lateral reversals have two equally short 180-degree arcs. Choose
-  // the one through screen-forward, so left<->right hard carves never swing
-  // toward the camera merely because atan2 received a different signed zero.
-  if (
-    intent === 'carve' &&
-    forward < -1 + EPSILON &&
-    Math.abs(side) <= EPSILON &&
-    Math.abs(travelRight) > Math.abs(travelForward)
-  ) {
-    angle = Math.sign(travelRight || 1) * Math.PI;
+  let brake = Math.abs(angle) > threshold;
+  if (screenBackOnly) {
+    // Old recordings braked only on a downward pull against upward travel.
+    // Their exact lateral reversals took the turn through screen-forward.
+    const travelForward = hX * sfX + hZ * sfZ;
+    const travelRight = hX * srX + hZ * srZ;
+    brake = brake && inputY < -Math.abs(inputX) && travelForward > Math.abs(travelRight);
+    if (forward < -1 + EPSILON && Math.abs(side) <= EPSILON && Math.abs(travelRight) > Math.abs(travelForward))
+      angle = Math.sign(travelRight) * Math.PI;
   }
 
-  return { targetX, targetZ, angle, intent };
+  return { targetX, targetZ, angle, intent: brake ? 'pullback-brake' : 'carve' };
 }

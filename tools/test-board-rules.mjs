@@ -139,6 +139,33 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   assert.equal(isReplayFile({ ...take, boardClimbPolicy: 2 }), false);
   assert.equal(take.sideSpinPolicy, 1);
   assert.equal(isReplayFile({ ...take, sideSpinPolicy: 2 }), false);
+  // The camera is looking at the rolling rider from the front. Up brakes.
+  // While the camera comes round behind, the same hold must finish the stop
+  // without turning into a push. Previous recordings still carve through it.
+  for (const policy of [3, 4]) {
+    playback.begin({ ...take, boardRulesPolicy: policy });
+    try {
+      run(floor([], { skatepark: true }), ({ p, step }) => {
+        step(90, { moveY: 1 });
+        const speed = p.speed;
+        assert.ok(speed > 6 && facing(p, 0, -1) > .999);
+        p.camDir.set(0, 0, 1);
+        step(1, { moveY: 1 });
+        if (policy === 3) {
+          assert.ok(!p.parkRidePose.braking && Math.abs(p.axisF.x) > .01, 'old take lost its reverse carve');
+          return;
+        }
+        assert.ok(p.parkRidePose.braking && p.speed < speed, 'up should brake travel toward the camera');
+        p.camDir.set(0, 0, -1);
+        step(120, { moveY: 1 });
+        assert.ok(stopped(p) && p.parkBoardStanding && facing(p, 0, -1) > .999, 'held brake became a push or turn');
+        step(1);
+        step(60, { moveY: 1 });
+        assert.ok(p.speed > 3, 'a fresh push should release the brake');
+      });
+    } finally { playback.end(); }
+  }
+
   const zone = dir => ({ t: 'zone', p: [0, 0, 0], s: [380, 1, 18], dir, sideOn: true });
   for (const dir of ['E', 'W']) {
     run(floor([zone(dir)]), ({ p, level, step, mount }) => {

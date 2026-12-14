@@ -31,6 +31,7 @@ Use the same steering, braking, rollout, slope response, air control, landing ru
 The board rules BoneMan plays under in the Shopify skate park (`src/boardRideRules.ts`) apply wherever he rides: campaign corridors, side-scrolling stretches, parks and competitions.
 
 - **A board that stops is still stood on.** He waits with one foot down. Nothing dismounts him for standing still.
+- **Hold the stick opposite the direction of travel to brake.** When skating toward the camera, hold up. When skating down and right, hold up and left. Free skating gives you about 25° of leeway either side of the opposite direction. The chase camera keeps its wider allowance for pulling down while riding away. Release and press again to push off.
 - **Hills and slopes roll back when stalled.** On every level, a held stick pushes the board up any slope it can be stood on (`climbHoldSpeed`). Letting go, or stalling on ground too steep to stand a board on, rolls him back down fakie still on the board. Held X still drives the board up an ordinary hill.
 - **The stick turns a stood board where it stands**, and then pushes off. Behind a park's chase camera the stick is read against the camera. On a linear course the board turns on the spot until it points within about 25° of the stick, then pushes. On a side-scrolling stretch the board only ever points up the line or down it: pulling back brakes to a stop, and a fresh press against the way it points turns him right round where he stands (through facing the camera) before he pushes back along the line.
 - **Circle steps off.** Rolling, Circle is the brake. Held for 0.35 s on a stopped board it puts the board away, on any slope. L2 is a second brake.
@@ -67,6 +68,6 @@ An edited platforming value takes precedence when an old save contains conflicti
 
 A take recorded before the board rules plays back without them (`setLegacyBoardRulesReplay` in `src/boardRulesPolicy.ts`): its parks keep him on the board, a stopped board dismounts as it did, and the former park camera films it.
 
-New takes carry `boardRulesPolicy: 2`. Older takes retain the automatic mount that could occur on the second tick of a jump charge on a steep bank.
+New recordings use `boardRulesPolicy: 4` for braking in every direction. Earlier recordings keep the original braking and carving decisions. Versions before 3 also keep the previous vert and catch behavior. Versions before 2 retain the automatic mount that could occur on the second tick of a jump charge on a steep bank.
 
 A take recorded before the board's double jump plays back with the gesture it was played with (`setLegacyBoardEjectReplay` in `src/boardEjectPolicy.ts`): one press and release of X in an ollie's air throws the board, and the board has no double jump. New takes carry `boardEjectPolicy: 1`.

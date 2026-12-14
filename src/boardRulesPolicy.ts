@@ -24,6 +24,11 @@ let legacySkateMotion = false;
 export function setLegacySkateMotionReplay(value: boolean): void { legacySkateMotion = value; }
 export function legacySkateMotionReplay(): boolean { return legacySkateMotion; }
 
+// Before V4 the board could carve through a direct reversal across or down the screen.
+let legacySkateBrake = false;
+export function setLegacySkateBrakeReplay(value: boolean): void { legacySkateBrake = value; }
+export function legacySkateBrakeReplay(): boolean { return legacySkateBrake; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;
