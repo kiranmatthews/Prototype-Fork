@@ -34,6 +34,8 @@ uniform float uWorld;
 bool inkNone(vec4 e) { return e.r + e.b < .5 / 255. && e.g > 1. - .5 / 255.; }
 bool inkDepthOnly(vec4 e) { return e.r + e.g < .5 / 255. && e.b > 1. - .5 / 255.; }
 float inkFlags(vec4 info) { return floor(info.z * 16. + .5); }
+// Character lines (6) with depth breaks (8) pick out the overlapping ribs.
+const float RIB_FLAGS = 14.;
 /** The archive's metres in front of the eye, from the depth image. */
 float inkDepth(float stored) {
   float r = stored * 2. - 1.;
@@ -67,6 +69,7 @@ void main() {
       same = same && id.a > .5 && dot(e, e) == 0.;
     }
     float flags = inkFlags(texelFetch(tInfo, at, 0));
+    if (flags == RIB_FLAGS) same = false; // A rib gap can be smaller than the foliage depth threshold.
     steady = max(steady, step(1.5, mod(flags, 8.)));
     leaves = max(leaves, step(7.5, flags));
   }
@@ -161,7 +164,8 @@ bool inkBorder(vec2 at, float radius, vec4 id, vec4 info, float depth, bool dept
     if ((differs && (depthOnly || otherDepthOnly)) || crease) otherDepth = inkDepthAt(there);
     bool edge = differs && !((depthOnly || otherDepthOnly) && abs(otherDepth - depth) < min(otherDepth, depth) * tolerance);
     if (crease && !edge) {
-      float least = max(1.46 * mix(.12, 1., info.x * info.x), INK_CREASE_SLOPE * min(otherDepth, depth));
+      float least = inkFlags(info) == RIB_FLAGS ? .04 :
+        max(1.46 * mix(.12, 1., info.x * info.x), INK_CREASE_SLOPE * min(otherDepth, depth));
       edge = inkFlags(texelFetch(tInfo, there, 0)) >= 7.5 && other.a > .5 && !otherDepthOnly && !otherNone
         && abs(otherDepth - depth) > least;
     }
@@ -316,6 +320,9 @@ export const TOON_PARS = /* glsl */`
 uniform float shopifyInkIndex;
 uniform float shopifyInkFlags;
 uniform float shopifyShadowed;
+#ifdef SHOPIFY_TORSO
+uniform vec3 shopifyBoneColor;
+#endif
 flat varying float vShopifyPart;
 layout(location = 1) out highp vec4 shopifyInkId;
 layout(location = 2) out highp vec4 shopifyInkInfo;
@@ -328,9 +335,18 @@ vec3 shopifySurface(float n) {
 }
 vec3 shopifyToon(vec3 albedo, float facing, float shadow) {
   float soft = max(fwidth(facing) * .5, 1e-4);
+  #ifdef SHOPIFY_SKULL
+    // The orange eyes and dark sockets have very little blue. Lift the
+    // ivory midtones more than those details and soften the band boundary.
+    albedo = mix(albedo, sqrt(albedo), .55 * smoothstep(.02, .25, albedo.b)) * 1.18;
+    soft = max(soft, .08);
+  #endif
   float lit = smoothstep(.18 - soft, .18 + soft, facing) * shadow;
   vec3 cool = albedo * vec3(.3277781, .3915725, .6866853);
   cool = max(mix(vec3(dot(cool, vec3(.2126, .7152, .0722))), cool, 1.15), vec3(0.));
+  #ifdef SHOPIFY_SKULL
+    cool = mix(cool, albedo, .27);
+  #endif
   return mix(cool, albedo, lit);
 }
 `;
@@ -351,8 +367,15 @@ export const TOON_LIGHT = /* glsl */`
       toonLight.shadowRadius, toonAt), clamp(min(toonInside.x, toonInside.y) / ${PARK_SHADOW_FADE}, 0., 1.));
   }
   #endif
+  float ink = shopifyInkFlags;
+  #ifdef SHOPIFY_TORSO
+    if (vShopifyPart > .5) {
+      diffuseColor.rgb = shopifyBoneColor;
+      ink += 8.; // Depth breaks where a rib hides another on the same connected piece.
+    }
+  #endif
   outgoingLight = shopifyToon(diffuseColor.rgb, toonFacing, toonShadow) + totalEmissiveRadiance;
   shopifyInkId = vec4(shopifySurface(shopifyInkIndex + vShopifyPart), 1.);
-  shopifyInkInfo = vec4(.5, .5, shopifyInkFlags / 16., 1.);
+  shopifyInkInfo = vec4(.5, .5, ink / 16., 1.);
 }
 `;

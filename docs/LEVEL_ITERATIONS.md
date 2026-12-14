@@ -17862,3 +17862,11 @@ Playable in Chromium at MAX/native about eight minutes after the report. The glo
 Both park loaders now measure unnamed fixed pieces together. The normal shared-edge and slope tests pick out the rideable faces. The board can clear a backing contact just behind the closed rim of its current ramp. The exposed cylinder and flat deck keep their collisions. The source model and movement tuning are unchanged. Geometry version 8 preserves the split for older recordings.
 
 Across 64 points on the ring, 256 charged approaches and 128 coasting approaches launched, landed and rolled back to the plaza without bailing. Chromium also confirmed a slow roll back down the face and lip stalls at three angles. The Shopify Beach and park collision tests passed, including checks for the original replay geometry and contact on the other side of the cylinder.
+
+## 2026-12-14 — Match BoneMan’s ribs to his arms and soften the skull shading
+
+Playable in the main game at MAX/native about eight minutes after the request. In Shopify Beach and Atlantis, the exposed bones now use the arms’ ivory colour, two-tone light and outline. The shirt keeps its fabric. Depth differences pick out ribs that overlap in the same piece of the skeleton.
+
+The skull has brighter midtones and lighter shadows. Its lighting now blends across triangles and texture seams, preserving the spikes, sockets and teeth. The park renderer restores the original meshes after each draw.
+
+Checked both parks at native resolution. The head and torso tests cover lighting at texture seams, the shirt boundary and skin weights. The browser check confirmed the skull uses vertex normals, the torso receives the arm colour and the regular materials return on leaving. Desktop, touch, build and release size checks passed.

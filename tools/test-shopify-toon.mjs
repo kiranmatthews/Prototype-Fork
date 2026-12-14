@@ -46,10 +46,21 @@ const read = page => page.evaluate(() => {
   });
   g.player.group.traverse(node => {
     if (!node.isMesh) return;
+    if (node.userData.meshyHeadRuntime) out.rider.originalHead = node.material.flatShading && !node.geometry.hasAttribute('normal');
+    if (node.userData.meshyTorsoRuntime) out.rider.originalTorso = !node.geometry.hasAttribute('shopifyBonePart');
+    if (node.material?.name === 'character-bone-clay') out.rider.ivory = node.material.color.toArray().map(Math.fround);
     if (node.userData.characterRenderProxy) { out.rider.proxies++; if (!node.visible) out.rider.hidden++; return; }
     for (const material of Array.isArray(node.material) ? node.material : [node.material])
       if (material?.customProgramCacheKey().includes('|shopify-toon')) out.rider.changed.push(`${node.name}: ${material.name}`);
   });
+  if (out.toon.active) {
+    const programs = g.renderer.info.programs, gl = g.renderer.getContext();
+    const skull = programs.find(p => p.cacheKey.includes('SHOPIFY_SKULL'))?.program;
+    out.rider.skull = !!skull && gl.getAttribLocation(skull, 'normal') >= 0;
+    const torso = programs.find(p => p.cacheKey.includes('SHOPIFY_TORSO'))?.program;
+    const color = torso && gl.getUniformLocation(torso, 'shopifyBoneColor');
+    if (color) out.rider.ribs = Array.from(gl.getUniform(torso, color));
+  }
   return out;
 });
 
@@ -98,6 +109,12 @@ const lightLag = (page, count) => page.evaluate(frameCount => new Promise(done =
 /** The rider's small rigid pieces are still drawn as one mesh a material, each of his own materials as it was made. */
 function riderIntact(state, when) {
   assert.deepEqual(state.rider.changed, [], `none of the rider's own materials is changed ${when}`);
+  assert.ok(state.rider.originalHead && state.rider.originalTorso, `the original Meshy surfaces are restored ${when}`);
+  if (state.toon.active) {
+    assert.ok(state.rider.skull, `the skull has its own smooth toon program ${when}`);
+    assert.ok(state.rider.ivory && state.rider.ribs, `the arm and torso bone colours are available ${when}`);
+    assert.deepEqual(state.rider.ribs, state.rider.ivory, `the torso shader receives the arm bone colour ${when}`);
+  }
   assert.ok(state.rider.proxies > 0, 'the rider has pieces drawn as one mesh');
   assert.equal(state.rider.hidden, 0, `none of them has been broken up again ${when}`);
   assert.equal(state.rider.batches.batches, state.rider.proxies, `every one is whole ${when}`);

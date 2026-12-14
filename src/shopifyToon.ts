@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {toonSkull, toonTorso} from './character/shopifyToonGeometry';
 import type {SceneRenderCallback} from './frozenScenePass';
 import {UNITY_SMAA_SOURCES, loadUnitySmaaLookup} from './unitySmaa';
 import {PARK_SCALE} from './shopifySkate/riderScale';
@@ -87,7 +88,7 @@ const lit = (material: THREE.Material): boolean => {
 };
 
 /** The archive's light and line outputs, written into a lit material's own shader. */
-function applyToon(shader: Shader, binding: Binding): void {
+function applyToon(shader: Shader, binding: Binding, boneColor: THREE.IUniform<THREE.Color>): void {
   if (shader.fragmentShader.includes('shopifyInkId') || !shader.fragmentShader.includes('#include <opaque_fragment>')) return;
   const main = /void\s+main\s*\(\s*\)\s*\{/;
   if (!main.test(shader.vertexShader) || !main.test(shader.fragmentShader)) return;
@@ -95,7 +96,12 @@ function applyToon(shader: Shader, binding: Binding): void {
   shader.uniforms.shopifyInkFlags = binding.flags;
   shader.uniforms.shopifyShadowed = binding.shadowed;
   // The rider's small rigid parts are drawn as one mesh (character/rigidMeshBatch.ts): each keeps a surface of its own.
-  const part = shader.vertexShader.includes('attribute float rigidPart') ? 'rigidPart' : '0.';
+  let part = shader.vertexShader.includes('attribute float rigidPart') ? 'rigidPart' : '0.';
+  if (shader.defines?.SHOPIFY_TORSO) {
+    shader.uniforms.shopifyBoneColor = boneColor;
+    shader.vertexShader = 'attribute float shopifyBonePart;\n' + shader.vertexShader;
+    part = 'shopifyBonePart';
+  }
   shader.vertexShader = shader.vertexShader.replace(main, found => `flat varying float vShopifyPart;\n${found}\n  vShopifyPart = ${part};`);
   shader.fragmentShader = shader.fragmentShader.replace(main, found => `${TOON_PARS}\n${found}`)
     .replace('#include <opaque_fragment>', `${TOON_LIGHT}\n#include <opaque_fragment>`);
@@ -147,6 +153,8 @@ export class ShopifyToonPipeline {
   private readonly clearColour = new Float32Array([0, 0, 0, 1]);
   private readonly haze = new THREE.Color();
   private character: THREE.Object3D | null = null;
+  private readonly boneColor = {value: new THREE.Color()};
+  private readonly riderSurfaces: {mesh: THREE.Mesh; source: THREE.BufferGeometry; toon: THREE.BufferGeometry}[] = [];
   private nextSurface = 0;
   private width = 0;
   private height = 0;
@@ -223,10 +231,20 @@ export class ShopifyToonPipeline {
     renderer.renderBufferDirect = this.draw;
   }
 
-  /** The rider: what is drawn under this takes a character's line. */
+  /** Keep the two toon meshes for this rider while the park is active.
+   * Everything under this root takes the character's thinner ink line. */
   setCharacter(root: THREE.Object3D | null): void {
     if (root === this.character) return;
+    for (const {toon} of this.riderSurfaces) toon.dispose();
+    this.riderSurfaces.length = 0;
     this.character = root; this.characters = new WeakMap();
+    root?.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return;
+      // Follow the arm material itself, including any change to its tint.
+      if (node.material.name === 'character-bone-clay') this.boneColor.value = node.material.color;
+      const make = node.userData.meshyHeadRuntime ? toonSkull : node.userData.meshyTorsoRuntime ? toonTorso : null;
+      if (make) this.riderSurfaces.push({mesh: node, source: node.geometry, toon: make(node.geometry)});
+    });
   }
 
   /** (`width` and `height` are of the picture the world is drawn into, which a large screen is filled from) */
@@ -264,6 +282,7 @@ export class ShopifyToonPipeline {
 
   /** Leaving the park: the main game's materials take their own light again and the images are let go. */
   release(): void {
+    this.setCharacter(null);
     if (!this.bindings.size && !this.standIns.size && !this.width) return;
     for (const [material, binding] of [...this.bindings]) this.unbind(material, binding);
     for (const [material, standIn] of [...this.standIns]) this.forget(material, standIn);
@@ -377,8 +396,11 @@ export class ShopifyToonPipeline {
     scene.background = null;
     this.drawing = true;
     try {
+      // The original Meshy geometry is shared with other views of the rider.
+      for (const {mesh, toon} of this.riderSurfaces) mesh.geometry = toon;
       renderer.render(scene, camera);
     } finally {
+      for (const {mesh, source} of this.riderSurfaces) mesh.geometry = source;
       this.drawing = false;
       scene.background = background;
       renderer.setRenderTarget(this.world);
@@ -489,6 +511,14 @@ export class ShopifyToonPipeline {
       follow(copy, material);
       standIn.frame = this.frames;
     }
+    // Apply after follow(), which also copies the original flat shading.
+    if (copy instanceof THREE.MeshStandardMaterial) {
+      if (object.userData.meshyHeadRuntime) {
+        copy.flatShading = false;
+        copy.defines.SHOPIFY_SKULL = 1;
+      }
+      if (object.userData.meshyTorsoRuntime) copy.defines.SHOPIFY_TORSO = 1;
+    }
     return copy;
   }
 
@@ -524,11 +554,12 @@ export class ShopifyToonPipeline {
       this.unbind(material, existing);
     }
     const compile = material.onBeforeCompile, key = material.customProgramCacheKey;
+    const boneColor = this.boneColor;
     const binding: Binding = {
       compile, key, live: true, index: {value: 0}, flags: {value: 0}, shadowed: {value: 1},
       wrappedCompile(this: THREE.Material, shader, renderer) {
         compile.call(this, shader, renderer);
-        if (binding.live) applyToon(shader, binding);
+        if (binding.live) applyToon(shader, binding, boneColor);
       },
       wrappedKey(this: THREE.Material): string {
         const original = key === THREE.Material.prototype.customProgramCacheKey ? compile.toString() : key.call(this);

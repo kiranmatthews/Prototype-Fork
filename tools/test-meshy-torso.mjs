@@ -125,6 +125,19 @@ try {
   assert.equal(component.mesh.isSkinnedMesh, true);
   assert.equal(component.triangles, 10889);
   assert.equal(component.mesh.geometry.getAttribute('position').count, 6758);
+  const { toonTorso } = await server.ssrLoadModule('/src/character/shopifyToonGeometry.ts');
+  const toon = toonTorso(component.mesh.geometry), ids = toon.getAttribute('shopifyBonePart').array;
+  assert.equal(ids.filter(id => id === 0).length, 1786, 'the entire tank top keeps its fabric');
+  assert.equal(new Set(ids).size, 10, 'the shirt and nine separate skeleton pieces');
+  for (let i = 0; i < toon.index.count; i += 3) {
+    const id = ids[toon.index.getX(i)];
+    assert.equal(ids[toon.index.getX(i + 1)], id);
+    assert.equal(ids[toon.index.getX(i + 2)], id);
+  }
+  assert.deepEqual(toon.attributes.skinWeight.array, component.mesh.geometry.attributes.skinWeight.array);
+  assert.equal(toon.morphAttributes.position.length, 2);
+  toon.dispose();
+  assert.equal(component.mesh.geometry.getAttribute('shopifyBonePart'), undefined);
   assert.equal(component.mesh.geometry.getAttribute('normal'), undefined);
   assert.equal(component.mesh.geometry.getAttribute('uv').count, 6758);
   assert.equal(component.mesh.geometry.getAttribute('skinIndex').count, 6758);

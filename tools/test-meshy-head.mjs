@@ -45,6 +45,19 @@ try {
   assert.equal(component.mesh.geometry.getAttribute('uv').count, 9930);
   assert.equal(component.mesh.geometry.getIndex().count, 49608);
   assert.equal(MESHY_HEAD_ASSET.indexedVertices, 9930);
+  // Coincident corners on opposite sides of a UV seam share their toon normal.
+  const { toonSkull } = await server.ssrLoadModule('/src/character/shopifyToonGeometry.ts');
+  const skull = toonSkull(component.mesh.geometry), corners = new Map();
+  assert.deepEqual(skull.index.array, component.mesh.geometry.index.array);
+  for (let i = 0; i < skull.attributes.position.count; i++) {
+    const key = new THREE.Vector3().fromBufferAttribute(skull.attributes.position, i).toArray().join(',');
+    const normal = new THREE.Vector3().fromBufferAttribute(skull.attributes.normal, i);
+    assert.ok(Math.abs(normal.length() - 1) < 1e-5, 'every corner has a unit normal');
+    if (corners.has(key)) assert.ok(normal.equals(corners.get(key)), 'no lighting seam at a UV split');
+    else corners.set(key, normal);
+  }
+  assert.ok(corners.size < skull.attributes.position.count);
+  skull.dispose();
   assert.equal(component.mesh.geometry.getAttribute('normal'), undefined);
   assert.equal(component.mesh.material.flatShading, true);
   assert.equal(component.mesh.material.map.colorSpace, THREE.SRGBColorSpace);
@@ -215,14 +228,14 @@ try {
     'the Skull is the only head: the removed alternate head and fitted skin must stay out of the player');
   assert.match(playerSource, /setCharacterHeadStyle/);
   assert.match(playerSource, /socket-head-visual-center/);
-  assert.match(playerSource, /headLookSocket\.getWorldDirection/);
+  assert.match(playerSource, /const eye\s*=\s*this\.headLookSocket\s*\?\?\s*this\.headM;[\s\S]{0,400}eye\.getWorldDirection\(/);
   const finalOverlayIndex = playerSource.indexOf('this.playerAnimationBridge.applyOverlay(dt, batchBailDeformations);');
   const finalAppearanceIndex = playerSource.indexOf(
     'this.syncCharacterAppearance(',
     finalOverlayIndex,
   );
   const finalSolePlantIndex = playerSource.indexOf(
-    'this.plantOnDeck(underW, this.skateMountT >= 0);',
+    'this.plantOnDeck(ropeHangW, this.skateMountT >= 0);',
     finalAppearanceIndex,
   );
   assert.ok(finalOverlayIndex >= 0 && finalAppearanceIndex > finalOverlayIndex);
