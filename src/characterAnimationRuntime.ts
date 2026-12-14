@@ -1,6 +1,7 @@
 import type { Player, PlayerAnimationClipHint } from './player';
 import { MathUtils } from 'three';
 import { JakAirPoseSpring } from './jakAirMotion';
+import { fallThrough, plungePose, plummet, starJump } from './animation/flightMotion';
 import { PoseInertia, WeightInertia } from './animation/poseInertia';
 import type { InertiaShape } from './animation/poseInertia';
 import type { JakLowCuts } from './animation/jakLowMotion';
@@ -185,6 +186,7 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
     ? id.replace('player.native-air-','player.') : id;
   from = nativeAir(from); to = nativeAir(to)!;
   if (!from) return 0;
+  if (to === 'player.spin' && AIRBORNE_CLIP_IDS.has(from)) return .115;
   if (to === LAUNCH_CLIPS.slam) return .035;
   if (from === LAUNCH_CLIPS.slam && to === LAUNCH_CLIPS.rise) return 0; // already moving with the rise
   if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .075 : .14;
@@ -860,6 +862,7 @@ export class CharacterAnimationRuntime {
       const switchBlendDuration = this.inertiaCut ? 0 : this.manualClipId === null
         ? idleHandoffOffset !== null || runHandoffOffset !== null && clip.metadata?.jakDirect ? 0 : previousClipId === RUN_STOP_CLIP_ID ? .12 : locomotionSwitch
           ? clip.id === 'player.idle' ? LOCOMOTION_STOP_BLEND_SECONDS : LOCOMOTION_START_BLEND_SECONDS
+          : (intent.motion.inputs?.starAge ?? -1) >= 0 && clip.id === 'player.jump' ? .19
           : clip.metadata?.jakDirect ? (previousClipId ? directDoubleSwitch ? directDoubleBlend : clip.id === LAND_CLIP_ID ? .02
             : ROPE_ATTACHED_CLIP_IDS.has(previousClipId) || previousClipId === UNITY_ROPE_CLIP_IDS.release ? authoredSwitchBlendDuration(previousClipId, clip.id)
             : clip.id==='player.hang'||clip.id==='player.jak-hang-shift' ? .14
@@ -1253,6 +1256,18 @@ export class CharacterAnimationRuntime {
       const weight = 1 - smoothstep01((progress - 1.14) / .16);
       const turned = blendPoses(pose, rollPose, weight);
       pose.joints.hips = turned.joints.hips;
+    }
+    // Keep the composed pose as the next transition's source. These moving
+    // tails never run on a planted frame, in the editor or over a board trick.
+    if (this.manualClipId === null && !motion.grounded && motion.inputs) {
+      const { swimSlamAge, slamDrop, slamLead, starAge, airAge } = motion.inputs;
+      if (swimSlamAge >= 0 && clip.id.startsWith('player.swim')) pose = plungePose(pose, swimSlamAge);
+      else if (slamDrop >= 0 && clip.metadata?.pancakeSlam) plummet(pose, slamDrop, slamLead);
+      else if (starAge >= 0 && clip.id === 'player.jump') starJump(pose, starAge);
+      else if (motion.inputs.ropeHop && clip.id === 'player.jump') fallThrough(pose, airAge, 10);
+      else if (clip.id === 'player.double-jump' || clip.id === 'player.native-air-double-jump' ||
+          clip.id === 'player.native-air-fall' || clip.id === 'player.fall')
+        fallThrough(pose, airAge, -motion.verticalVelocity);
     }
     const directLandingSpring = clip.metadata?.jakDirect && this.transient?.kind === 'landing';
     if (this.manualClipId === null && clip.metadata?.jakDirect && (directLandingSpring || !motion.grounded &&

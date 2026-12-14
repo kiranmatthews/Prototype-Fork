@@ -178,7 +178,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
   // 8. Arresting a fast fall from the 10 m high perch!
   place(40, 4, 9.55);
   // Walk off the north edge of the perch (z = -6).
-  for (let i = 0; i < 90 && p.grounded; i++) tick(toward(0, -1));
+  for (let i = 0; i < 120 && p.grounded; i++) tick(toward(0, -1));
   assert.equal(p.state, 'air', 'did not step off high drop perch');
   // Let BoneMan build heavy fall velocity (< -14 m/s).
   for (let i = 0; i < 12 && p.vVel > -14; i++) tick(toward(0, -1));

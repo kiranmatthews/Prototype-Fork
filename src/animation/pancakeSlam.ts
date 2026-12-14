@@ -4,7 +4,7 @@ import {sampleQuaternionKeys} from './sampling';
 import type {AnimationClip,AnimationTrack,QuaternionKeyframe,RigDefinition,QuaternionTuple} from './types';
 
 /** Three gameplay clocks drive one timeline. The hang plays `0..hang`; the
- * drop plays `hang..groundStart` and holds there for a long fall; the first
+ * drop plays `hang..groundStart` under the ongoing plummet motion; the first
  * contact starts `groundStart..duration`, which is also the control lock.
  *
  * The keys below are written on a brisk authoring clock (`HANG`, `GROUND`,

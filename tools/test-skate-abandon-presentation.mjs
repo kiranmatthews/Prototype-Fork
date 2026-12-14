@@ -31,8 +31,11 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
       player.grounded=true;player.state='ride';player.groundHit=player.queryGround(level);
     });
     motion.setActive(true);
-    let held=false,hadAbandon=false,hadInversion=false,hadRoll=false;
+    let held=false,hadAbandon=false,hadInversion=false,hadRoll=false,airFrames=0;
+    const head = p.animationRig.jointsById.get('head').node;
+    const relativeHead = () => head.getWorldPosition(new THREE.Vector3()).sub(p.pos);
     const step=(jumpHeld=false,moveY=0)=>{
+      const before = relativeHead();
       const input=makeInput({moveY,jumpHeld,jumpPressed:jumpHeld&&!held,jumpReleased:!jumpHeld&&held});held=jumpHeld;
       for(const player of players){player.step(1/60,input,level);player.commitRenderStep(level);}
       level.update(1/60);frames++;
@@ -42,9 +45,12 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,CONST})=>{
       if(p.emergencyEjectLandingPending||p.rollLandingT>=0){
         hadAbandon=true;
         const rolling=p.rollLandingT>=0;
-        // The final roll intentionally recovers into the selected run cycle.
-        // Its flip and planted contact phase must still be the original action.
-        if(!rolling||p.rollLandingT/p.rollLandingDuration<.6){
+        // The handover eases out of the moving ollie for .16 s. The rest of
+        // the flip and the planted phase are still exactly the native action.
+        if (!rolling) airFrames++;
+        if (continuousTransitions && !rolling && airFrames < 10) {
+          assert.ok(relativeHead().distanceTo(before) < .4, 'ejection snapped the head out of the ollie');
+        } else if(!rolling||p.rollLandingT/p.rollLandingDuration<.6){
           const a=pose(p),b=pose(old);
           a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-7,
             `${useD?'D':'native'} ${continuousTransitions?'fluid':'baseline'} abandon pose ${i} differs at ${frames}: ${v} vs ${b[i]}`));

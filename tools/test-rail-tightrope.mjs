@@ -670,10 +670,18 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, player: p, level: 
     const liveMid = movingRail.pointAt(movingRail.totalLength * 0.5).clone();
     dropOnto(liveMid.x, liveMid.y + RAIL_TIGHTROPE.tubeRadius, liveMid.z);
     assert.equal(p.tightropeWalking, true, 'moving rail must enter tightrope');
-    const x0 = p.pos.x, z0 = p.pos.z;
-    for (let f = 0; f < 24 && p.tightropeWalking; f++) tick({});
+    const z0 = p.pos.z;
+    // The rail can reverse midway through the sample. Check that the rider
+    // follows the live midpoint each tick and count distance in both directions.
+    let travel = 0;
+    for (let f = 0; f < 32 && p.tightropeWalking; f++) {
+      const before = p.pos.x, railX = movingRail.pointAt(movingRail.totalLength * .5).x;
+      tick({});
+      travel += Math.abs(p.pos.x - before);
+      assert.ok(Math.abs(p.pos.x - railX) < .1, 'rider slipped off the moving rail');
+    }
     assert.ok(p.tightropeWalking, 'standing on moving rail should stay attached');
-    assert.ok(Math.abs(p.pos.x - x0) > 0.3, `moving rail must carry BoneMan horizontally: ${x0.toFixed(2)} -> ${p.pos.x.toFixed(2)}`);
+    assert.ok(travel > 0.3, `moving rail must carry BoneMan horizontally: ${travel.toFixed(2)} m`);
     for (let f = 0; f < 20 && p.tightropeWalking; f++) tick(toward(0, -1));
     assert.ok(p.pos.z < z0 - 0.5, `walking along moving rail should advance cleanly: ${z0.toFixed(2)} -> ${p.pos.z.toFixed(2)}`);
   }

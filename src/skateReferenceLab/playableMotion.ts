@@ -30,6 +30,9 @@ const TRANSITION_OWNER = 'vert / transition';
 const SKETCHY_OWNER = 'sketchy landing';
 // (Player's own state: any state but riding and the air is its owner by name)
 const GRIND_OWNER = 'grind';
+const EJECT_OWNER = 'abandon ship';
+const MANUAL_OWNER = 'manual / release';
+const BALANCE_OWNER = 'surface balance';
 /** Native poses that come on by degrees out of plain riding, and the seconds the
  * library pose takes to give way to each: a wallplant's reach, the set-up for
  * a drop-in (the knees bending and the tail going down as he comes up to a
@@ -41,7 +44,10 @@ const GRIND_OWNER = 'grind';
 // (so is going up a ledge with the board: the clamber onto its top, and the catch of its lip out of an ollie)
 // (a spun air is the library's own now, so the wobble of a landing just off its line is come to out of it)
 // (and so is the rail it comes down on: cut, a plain ollie's catch turned his head 52 degrees and put a hand 1.27 m from where it had been, in the one step)
-const HANDOVER_SECONDS: Readonly<Record<string, number>> = {[WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2, [RAIL_VAULT_OWNER]: .07, [BOARD_LEDGE_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1};
+const HANDOVER_SECONDS: Readonly<Record<string, number>> = {
+  [EJECT_OWNER]: .16, finished: .14, [WALLPLANT_OWNER]: .08, [DROP_IN_OWNER]: .2,
+  [RAIL_VAULT_OWNER]: .07, [BOARD_LEDGE_OWNER]: .07, [TRANSITION_OWNER]: .2, [SKETCHY_OWNER]: .1, [GRIND_OWNER]: .1,
+};
 const SPIN_OWNER = 'spin';
 const DECK_TRICK_OWNER = 'deck trick';
 const GRAB_OWNER = 'grab / release';
@@ -219,6 +225,7 @@ export class PlayableSkateMotion {
   private handover: Pose | null = null;
   private handoverAge = 0;
   private handoverSeconds = .08;
+  private grindFrame: THREE.Quaternion | null = null;
   // (set as well while that hand-over is a trick's)
   private trickHandover: TrickHandover | null = null;
   private iceBlend = 0;
@@ -397,16 +404,16 @@ export class PlayableSkateMotion {
     // returns, let those strides prepare and commit a real board mount.
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||
         p.bailRiseAge>=0&&legacySkateMotionReplay())return 'bail recovery';
-    if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return 'abandon ship';
+    if(p.boardAbandonActive||p.animationClipHint==='player.roll-land')return EJECT_OWNER;
     // (a ledge he is going up with the board has all of him, whatever he was in the middle of as it took him: a grab
     // he was letting go of is not still his pose's owner)
     if(p.boardLedgeOwnsRide)return BOARD_LEDGE_OWNER;
-    if(p.spinning)return SPIN_OWNER;
+    if(p.spinning && !p.deckSpinLanding)return SPIN_OWNER;
     if(p.flipT>0||p.specialFlip)return DECK_TRICK_OWNER;
     if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return GRAB_OWNER;
     // (a rig whose hips and deck cannot be carried round has no way across to its other stance: its spun air is the controller's, as it was)
     if(!this.carried.length&&!p.grounded&&Math.abs(p.grabSpinAngle)>.0001)return 'air spin';
-    if(p.manualing||Math.abs(p.manualPitch)>.001)return 'manual / release';
+    if(p.manualing||Math.abs(p.manualPitch)>.001)return MANUAL_OWNER;
     if(p.revertPoseT>0)return 'revert';
     if(p.wallriding||p.wallridePose>.001)return 'wallride / release';
     if(p.wallPlantOwnsRide)return WALLPLANT_OWNER;
@@ -422,7 +429,7 @@ export class PlayableSkateMotion {
     const steppingOn = !legacySkateMotionReplay() && p.grounded && p.skateMountT>=0 && p.freeSkate;
     if(p.sliding||p.crawling||!steppingOn&&(p.slidePose>.001||p.crawlPose>.001))return 'slide / crouch';
     if(p.slamActive||p.slamFlatT>0||p.slamSquash>0||p.starTimer>0||p.starPose>.001)return 'slam / split jump';
-    if(p.slipping||p.teetering||!steppingOn&&p.teeterPose>.001)return 'surface balance';
+    if(p.slipping||p.teetering||!steppingOn&&p.teeterPose>.001)return BALANCE_OWNER;
     if(p.sketchyT>0)return SKETCHY_OWNER;
     if(p.competitionFinishT>=0||p.resultsPose||p.worldMapBaseScale!=null)return 'course presentation';
     if(!ordinaryMotionHints.has(p.animationClipHint))return p.animationClipHint;
@@ -505,6 +512,7 @@ export class PlayableSkateMotion {
     if (rewindClocks) this.idleClock = this.life.clock = 0;
     this.boardScribble.reset();
     this.nativeOwner=null;
+    this.grindFrame=null;
     this.iceBlend=this.iceFootError=0;
     this.boardGroundLift=0;
     this.dismountInkStarted = this.baselineBoardVisible = false;
@@ -944,17 +952,37 @@ export class PlayableSkateMotion {
     // through the same reach as a grab out of a street ollie.
     const fromVert = !legacySkateMotionReplay() && previousOwner===TRANSITION_OWNER &&
       p.vertAir && this.nativeOwner===GRAB_OWNER && !p.specialGrab;
-    const leavingLibrary=(previousOwner===null&&this.phase!=='foot'||fromVert)&&this.lastPose!==null;
+    // A slip off the coping starts on a nearly vertical tangent. Carry the
+    // last balanced pose into the turn, including its deck and bent knees.
+    const offCoping = previousOwner===GRIND_OWNER && this.nativeOwner===TRANSITION_OWNER && p.grounded;
+    // Catching an unfinished trick changes the rider from the tuck to a
+    // balance correction while the attack timer can still be running.
+    const caughtTrick = this.nativeOwner===SKETCHY_OWNER && p.grounded &&
+      (previousOwner===SPIN_OWNER || previousOwner===DECK_TRICK_OWNER);
+    if (this.nativeOwner===GRIND_OWNER && this.body.parent)
+      (this.grindFrame ??= new THREE.Quaternion()).copy(this.body.parent.quaternion);
+    else if (!offCoping && !(this.nativeOwner===TRANSITION_OWNER && previousOwner===TRANSITION_OWNER && this.handover))
+      this.grindFrame=null;
+    const leavingLibrary=(previousOwner===null&&this.phase!=='foot'||fromVert||offCoping||caughtTrick)&&this.lastPose!==null;
     // Carry the outgoing ride around with the deck. Arrive before the
     // glove touches down, even at shorter attack durations.
     const groundSpin = this.nativeOwner === SPIN_OWNER && p.groundSpinMotion;
+    // A pushing foot may still be behind the tail when the front wheels
+    // lift or run off a lip. Bring it back in the moving deck's frame.
+    const balancing = this.options.continuousTransitions && mounted &&
+      (this.nativeOwner===MANUAL_OWNER || this.nativeOwner===BALANCE_OWNER && !p.grounded);
     const trick = groundSpin ? { seconds: Math.min(.075, TUNING.spinDuration * .25), arrived: smooth }
+      : balancing ? { seconds: .135, arrived: smooth }
       : this.nativeOwner === null ? undefined : TRICK_HANDOVER[this.nativeOwner];
-    const handoverSeconds=this.nativeOwner===null?undefined:HANDOVER_SECONDS[this.nativeOwner]
-      ??(this.trickHandover||leavingLibrary&&mounted&&(!p.grounded||groundSpin)&&this.carried.length?trick?.seconds:undefined);
+    // Ease the rider off a live ollie. The discarded board is independent,
+    // and a touchdown must immediately own the planted part of the roll.
+    const handoverSeconds=this.nativeOwner===null ||
+      this.nativeOwner===EJECT_OWNER && (!this.options.continuousTransitions || p.grounded)
+      ? undefined : HANDOVER_SECONDS[this.nativeOwner]
+      ??(this.trickHandover||leavingLibrary&&mounted&&(!p.grounded||groundSpin||balancing)&&this.carried.length?trick?.seconds:undefined);
     if(handoverSeconds===undefined)this.handover=this.trickHandover=null;
     else if(leavingLibrary){
-      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
+      this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=offCoping ? .17 : handoverSeconds;this.trickHandover=null;
       if(trick)this.beginTrick(trick.arrived);
       // A rail turns him as it takes him: across it for a slide, and along it
       // from wherever a spin had left him. Joint by joint, his root and what
@@ -1001,11 +1029,22 @@ export class PlayableSkateMotion {
           // A deck he has in his hand is where his hand has it. Eased there from under his feet with the
           // rest of him, it lagged its own pop by three frames, and its nose went through the face it was
           // being stood in front of. It is kept, in the world, through the blend.
-          const board=this.nativeOwner===BOARD_LEDGE_OWNER&&p.boardLedgeHoldsDeck?this.retarget.board:null,mount=board?.parent??null;
+          // The wheels of a sketchy landing are already on the pavement.
+          const keepBoard = this.nativeOwner===SKETCHY_OWNER || this.nativeOwner===BOARD_LEDGE_OWNER&&p.boardLedgeHoldsDeck;
+          const board=keepBoard?this.retarget.board:null,mount=board?.parent??null;
           let world:THREE.Matrix4|null=null;
           const own=board&&mount?[mount,board].map(n=>({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()})):null;
           if(board){board.updateWorldMatrix(true,false);world=board.matrixWorld.clone();}
           this.blend(this.handover,arrived);
+          // The surface alignment lives above the animated rig. Ease that
+          // turn after the wheel solver has seated the deck on the true
+          // normal. Feeding a halfway normal into that solver lifts the feet.
+          if (this.grindFrame && this.nativeOwner===TRANSITION_OWNER && this.body.parent) {
+            const frame = this.body.parent.quaternion;
+            const turn = frame.clone().slerp(this.grindFrame, 1 - arrived).premultiply(frame.clone().invert());
+            this.body.position.applyQuaternion(turn);
+            this.body.quaternion.premultiply(turn);
+          }
           if(board&&mount&&world&&own){
             // (Its mount and its size are its own from the first frame: eased as well, they sheared it, and its tail
             // was a hand's width under the ground for the two frames it was being stood up.)

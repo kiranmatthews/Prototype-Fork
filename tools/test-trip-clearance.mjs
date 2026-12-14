@@ -5,11 +5,11 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 // Checking only isBailing misses a trip whose speed is erased one tick later.
 await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPlayer }) => {
   const input = makeInput({}), rows = [];
-  async function run({ kind = 'wall', height = .5, speed = 24, seed = 1, angle = 0, blocker = false, cosmetic }) {
+  async function run({ kind = 'wall', height = .5, speed = 24, seed = 1, angle = 0, blocker = false, cosmetic, activeStance }) {
     const travel = new THREE.Vector3(Math.sin(angle), 0, -Math.cos(angle));
     const scene = new THREE.Scene();
     const obstacle = kind === 'rail'
-      ? { t: 'rail', p: [0, height, 0], len: 8, yaw: 90 }
+      ? { t: 'rail', trip: true, p: [0, height, 0], len: 8, yaw: 90 }
       : { t: 'wall', p: [0, 0, 0], s: [8, height, .8] };
     const level = new Level(scene, { id: 'trip-clearance', name: 'Trip clearance', data: {
       v: 1, name: 'Trip clearance', spawn: [-travel.x * 4, .04, -travel.z * 4], killY: -20,
@@ -24,6 +24,9 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPla
     } });
     if (kind === 'crate') { level.crate(0, 0, 0, undefined, { noAuto: true }); height = level.crates.at(-1).box.max.y; }
     const p = new Player(scene); p.rawInput = input; p.respawn(level, true);
+    // Only classic mode throws the controller over the obstacle. Active
+    // falls resolve the impact through the moving limbs at the near face.
+    p.bailPhysics = activeStance ? 'active' : 'classic';
     p.step(CONST.fixedStep, input, level); p.freeSkate = true; p.invulnTimer = 0; p.simSeed = seed;
     p.axisF.copy(travel); p.axisL.set(p.axisF.z, 0, -p.axisF.x);
     p.speed = speed;
@@ -39,6 +42,23 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPla
       return visualSeed / 4294967296;
     } : () => cosmetic;
     try {
+      if (activeStance) {
+        p.stance = activeStance;
+        p.airFromSkate = true;
+        p.skatePose = p.deckPose = p.sidePose = 1;
+        let contact = false, fell = false;
+        for (let i = 0; i < 225; i++) {
+          previous.copy(p.pos);
+          p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep);
+          assert.ok(p.pos.distanceTo(previous) < .55, `${name}: discontinuous wall response`);
+          contact ||= p.pos.z <= 1;
+          fell ||= p.isBailing;
+          if (fell && !p.isBailing) break;
+        }
+        assert.ok(contact && p.grounded && !p.isBailing && p.state === 'ride', `${name}: missing recovery`);
+        assert.equal(fell, speed === 24, `${name}: expected a glance at 22 and a fall at 24`);
+        return;
+      }
       for (let i = 0; i < 360; i++) {
         previous.copy(p.pos); const beforeSpeed = Math.abs(p.speed);
         p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep);
@@ -80,9 +100,10 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPla
       rows.push({ kind, height, speed, seed, angle, blocker, impactZ: +firstImpact[2].toFixed(3), apex: +apex.toFixed(3), minimumBodyLead });
     } finally { Math.random = random; level.dispose(); }
   }
-  // Under the board rules a wall trips him from their smack speed (21.6 m/s); slower, it glances him off.
-  // Rails and crates keep the engine's own speeds.
-  const wallTrip = 22;
+  for (const activeStance of [-1, 1]) for (const speed of [22, 24]) await run({ speed, activeStance });
+  // Allow for the speed lost on the four-metre approach. At 22 m/s
+  // the board glances away and the next fall can be off the platform.
+  const wallTrip = 23.5;
   for (const height of [.5, 1.1]) for (const speed of [wallTrip, 24]) for (const seed of [1, 71, 9301]) await run({ height, speed, seed });
   for (const angle of [.45, Math.PI]) await run({ height: 1.1, angle });
   for (const height of [.5, 1.1]) for (const speed of [13, 24]) await run({ kind: 'rail', height, speed });

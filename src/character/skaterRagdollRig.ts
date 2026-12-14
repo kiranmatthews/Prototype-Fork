@@ -1699,8 +1699,12 @@ export class SkaterRagdollRig {
    * One frame of the fall (`phase` under 0) or of the get-up (its time, 0..1). `seat` is how far the game will have
    * raised (or lowered) its own pose to stand it on the floor once the get-up is over: what he arrives at.
    */
-  poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3, seat = 0, dt = 1 / 60): void {
+  poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3, seat = 0, dt = 1 / 60, support?: BailSurface | null): void {
     if (phase >= 0) {
+      // While control returns the root can already be striding up a bank.
+      // Keep the takeoff orientation for the roll but project planted limbs
+      // from the current tangent plane, not the one at the foot of the bank.
+      if (support && support.normal.y >= .45) this.riseFloor = support;
       this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt);
       return;
     }

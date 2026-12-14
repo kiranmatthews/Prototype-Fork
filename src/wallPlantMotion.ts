@@ -55,7 +55,9 @@ export const WALL_PLANT_REACH_FROM = 1.7;
 export const WALL_PLANT_PUSH_SECONDS = 0.06;
 export const WALL_PLANT_CATCH_SECONDS = 0.14;
 /** Share of its real speed the drawn body moves at while the legs are firing. */
-const WALL_PLANT_PUSH_PACE = 0.3;
+// The shaft of the trailing leg reaches full extension before the soles
+// release. Keep the hips close enough for both toes until that beat.
+const WALL_PLANT_PUSH_PACE = 0.19;
 /** Seconds of leap flourish after the launch, start to finish. */
 export const WALL_PLANT_LEAP_SECONDS = 0.46;
 

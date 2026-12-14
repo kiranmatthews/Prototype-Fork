@@ -31,7 +31,8 @@ export async function withSkateRuntime(run, options = {}) {
     globalThis.document.documentElement.style.setProperty ??= (() => {});
   }
   await options.prepareRuntime?.();
-  const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
+  const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true },
+    plugins: options.vitePlugins });
   const warn = console.warn, error = console.error;
   console.warn = (...a) => { if (!/failed|GLB|procedural skateboard/i.test(String(a[0]))) warn(...a); };
   console.error = (...a) => { if (!/failed|GLB/i.test(String(a[0]))) error(...a); };

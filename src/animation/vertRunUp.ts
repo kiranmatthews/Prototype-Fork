@@ -204,7 +204,7 @@ export function buildVertMissClip(rigId: string): AnimationClip {
       leg('Left', -.40, .78, .30), leg('Right', .02, .40, .50),
       arm('Left', -2.84, .22, .36, .70), arm('Right', -3.08, .12, .05, .50)) },
     // Sliding: palms dragging at the length of his arms, toes scraping, and a look down over his shoulder at where he is going.
-    { p: .262, pose: pose(trunk(-.18, .06, .02, -.10, .06, 0, 0, 1.0, .18),
+    { p: .262, pose: pose(trunk(-.20, .06, .02, -.10, .06, 0, 0, 1.0, .18),
       leg('Left', -.56, 1.02, .38), leg('Right', -.74, 1.26, .34),
       arm('Left', -2.80, .30, .40, .85), arm('Right', -2.66, .34, .54, .85)) },
     // The transition takes his feet and his knees go: he is sat back off the wall with nothing behind him.

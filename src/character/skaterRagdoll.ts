@@ -887,7 +887,11 @@ export class SkaterRagdoll {
         }
       }
       if (Math.abs(railTangent.y) > 0.05) {
-        const slopeKick = clamp(speedDown * 0.14, 0.35, 2.8) * (railTangent.y < 0 ? 1 : -1);
+        // Keep the component of the impact along the slope. Killing all
+        // vertical velocity on contact also killed the downhill part of the
+        // fall and left the pelvis perched across an inclined rail.
+        const along = Math.abs(railTangent.y) * speedDown;
+        const slopeKick = (clamp(speedDown * .14, .35, 2.8) + Math.min(1.8, along)) * (railTangent.y < 0 ? 1 : -1);
         for (const b of this.parts) {
           b.velocity.x += railTangent.x * slopeKick;
           b.velocity.z += railTangent.z * slopeKick;

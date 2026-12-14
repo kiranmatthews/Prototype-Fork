@@ -25,7 +25,10 @@ try {
   const supported = (level, c) => {
     const ray = new THREE.Raycaster(c.base.clone().add(new THREE.Vector3(0, 4, 0)), new THREE.Vector3(0, -1, 0), 0, 8);
     const hits = level.raycastGround ? level.raycastGround(ray) : ray.intersectObjects(level.groundMeshes, false);
-    return hits.some(hit => hit.object === c.mesh);
+    // A suspended deck retains its collapse state on the parent. Its moving
+    // planks own the actual contact geometry (RopeBridges.bindDeck).
+    return hits.some(({object}) => object === c.mesh ||
+      (object.userData.bridgeBoard && object.parent === c.mesh && object.userData.crumbleId === c.mesh.userData.crumbleId));
   };
   const restored = (level, c) => {
     assert.equal(c.state, 'idle');

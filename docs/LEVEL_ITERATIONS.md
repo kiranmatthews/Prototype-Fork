@@ -17908,3 +17908,24 @@ The following cases reproduced in the production game at MAX/native. Measurement
 Other review targets include neutral kite towing, late eject falls, drop-ins, tightrope hops and chain swings. Keep the hand and shoe contacts when adding motion. The long Indy spine transfer showed a 55 mm grip gap and wall-plant push-off showed a 59 mm toe gap. Loaded rope and bridge travel worked. Five drops onto restored Sky Bridge pads found support despite a ground-query mesh identity mismatch. The 120 interrupted bail recoveries completed. The original Jungle Gate Run replay did not reproduce its expected crash. Screenshots, individual traces and diagnostic reruns are kept outside the repository.
 
 The main sweep recorded 264,351 steps and 162 distinct directed hint changes. Across 68 named checks, 56 passed and 12 failed on the original assertions or setup. These outcomes include the contact failures above. The Spin Glide Lab passed after allowing enough time to walk off its perch. The rail-air fixture passed after supplying neutral input before the scripted exit. In the 22 m/s low-wall fixture, the rider glanced away and the test measured a subsequent fall off the platform. At 24 m/s the rider bailed at the wall. The 25 browser playbacks produced no console or page errors. Build and release-size checks passed.
+
+## 2026-12-14 — Water slam and movement follow-through
+
+Playable in the local production build about 45 minutes after the request. The slam now carries the chest through the surface, draws the knees and chin in, rolls forward underwater and finishes with an arm sweep and a kick into the live swim stroke. The swimmer's buoyancy sets the depth. A shallow shelf supports the head and toes, and a water jump can interrupt the roll. An ordinary splash still goes straight into swimming.
+
+Long drops, second jumps, crouch jumps, spin glides, ejections and jumps through a finish gate now keep moving through their transitions. A late shove-it leaves the spin with the deck. The pushing foot returns to the board on a manual or roll-off. Added follow-through for kite towing, ropes, tightropes, grinds and transfers. Wall plants, the Indy grip, coping drops and the return to running on a side loop use the current support or contact. A rail wipeout carries part of the impact downhill. The course clock still stops at the gate while the airborne rider finishes landing. No changes to the movement tuner or level data.
+
+In matched 60 Hz captures, head movement relative to the player on the transition tick changed as follows.
+
+| Transition | Before | After |
+| --- | ---: | ---: |
+| Slam into a deep pool | 116.1 cm | 4.5 cm |
+| Long slam onto the floor | 64.5 cm | 0.8 cm |
+| Emergency eject | 143.4 cm | 4.9 cm |
+| Jump into glide | 71.3 cm | 19.2 cm |
+| Right-angle run turn | 54.8 cm | 19.2 cm |
+| Side-loop recovery | 111.3 cm | 4.3 cm |
+
+Replayed 1,728 input combinations across 864 ground and 864 airborne entries, plus 30 longer sequences. Across those 125,904 steps the scan found no nine-tick window with more than 13 cm of travel and at most 3 mm of joint motion relative to the hips. Followed up on contact timing, late spins, ledges and manual flicks separately. The new flight test checks the plunge, shallow bed, interrupted roll, high falls, glide, turns, roll-offs, manuals, both stances and airborne finishes. The board double jump still plays one whoosh on the accepted second release. Build and release-size checks passed. The final 1280 × 720 MAX browser run covered nine scenarios without page or console errors.
+
+The 27 focused checks passed across this iteration. The original Jungle Gate Run take needs its archived course, historical crate envelope and classic fall. It reproduced the crash at frame 218, carried 3.00 m right over the next 20 ticks and had zero depth drift. The low-wall test now checks a glance and an active fall in each stance alongside the 25 classic trips. Grounded and airborne deaths cover both the authored collapse and the active fall, including the final reserve.

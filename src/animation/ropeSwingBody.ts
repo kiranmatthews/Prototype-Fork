@@ -504,6 +504,11 @@ export class RopeSwingBody {
       }
     } else if (legW > 0 && bones.legL && bones.kneeL && bones.ankleL && bones.legR && bones.kneeR && bones.ankleR) {
       const settled = attached ? smooth((this.attachedAge - B.catchClampDelay) / B.catchClamp) : 1, tuck = smooth(f.charge);
+      // Brace at the bottom of the swing, relax on the way up. A clamped
+      // foot stays put on the chain: only the free leg pumps fore and aft.
+      const pump = settled * (1 - tuck) * (1 - this.scramble);
+      const drive = pump * Math.tanh(gripVel.dot(forward) / 3);
+      const brace = pump * this.swingLoad;
       const cp = Math.cos(B.footPoint), sp = Math.sin(B.footPoint);
       // Down the free legs as drawn: their own pendulum, brought round with the torso while a catch runs out, and
       // drawn up toward the chest by a charge.
@@ -525,12 +530,15 @@ export class RopeSwingBody {
         if (clamp < 1) {
           // Free: the foot hangs from the hip, out to its own side, one leg a little longer than the other.
           v1.copy(v3).multiplyScalar(length * (B.legHang - .3 * tuck - (sign > 0 ? .13 : 0))).add(v0).addScaledVector(side, sign * .1).addScaledVector(forward, sign * .05);
+          v1.addScaledVector(forward, -.18 * drive).addScaledVector(ropeAxis, -.12 * brace);
           v4.lerpVectors(v1, v4, clamp);
           // ...and comes round to the rope on an arc about the hip, never folding up through it.
           const near = v1.subVectors(v4, v0).length(); if (near < length * .62 && near > 1e-4) v4.copy(v0).addScaledVector(v1, length * .62 / near);
         }
         // Knees out past the rope and wide of it, so the thighs go round it; ahead of the body when hanging free.
-        pole.copy(v0).addScaledVector(forward, .7).addScaledVector(side, sign * (.25 + .5 * clamp)).addScaledVector(ropeAxis, .15 * clamp);
+        pole.copy(v0).addScaledVector(forward, .7 + .24 * drive)
+          .addScaledVector(side, sign * (.25 + .5 * clamp + .36 * brace))
+          .addScaledVector(ropeAxis, .15 * clamp - .22 * drive);
         keepC.copy(ankle.quaternion);
         this.solve(leg, knee, ankle, v4, pole, legW, 4);
         knee.updateWorldMatrix(true, false);

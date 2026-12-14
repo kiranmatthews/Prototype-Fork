@@ -73,6 +73,8 @@ function cascade({ p, level, CONST, THREE, bot, lab }, each = () => {}, stage = 
       cur.taken = Math.max(cur.taken, p.grabPhase !== 'none' || p.grabbing ? 1 : 0); cur.trick = Math.max(cur.trick, p.flipT, p.specialFlip ? 1 : 0);
       const frame = { progress: p.spinePoseElapsed / p.spinePoseDuration, flip: p.spineFlipAngle, step, grab: d.grabDrawn, knee: p.boardG.userData.vertMotion?.kneeFlex ?? 0,
         hand: d.grabDrawn > 0 ? p.boardG.userData.skateGrab?.error ?? 1 : 0,
+        arms: ['elbow-left', 'wrist-left', 'elbow-right', 'wrist-right'].map(name =>
+          p.legs.worldToLocal(node(name).getWorldPosition(new THREE.Vector3()))),
         // along the lie he is kept on: his hips over the board's own place, his head over his hips, the board over his hips
         hipsUp: hips.clone().sub(p.pos).dot(lie), headUp: head.clone().sub(hips).dot(lie), boardUp: board.clone().sub(hips).dot(lie), off: body.angleTo(lie),
         // and how far his hips are off the deck, along the deck's own up
@@ -159,6 +161,17 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   });
   const second = cascade(world), third = cascade(world), fourth = cascade(world);
   const passes = [first, second, third, fourth], all = passes.flat();
+  // A rigid grab could pass the turn and grip checks purely by spinning
+  // about the hips. Look for follow-through inside that moving frame.
+  let heldWindows = 0;
+  for (const { frames } of all) for (let i = 9; i < frames.length; i++) {
+    const window = frames.slice(i - 9, i + 1);
+    if (!window.every(f => f.grab > .95)) continue;
+    heldWindows++;
+    assert.ok(window.some(f => f.arms.some((v, j) => v.distanceTo(window[0].arms[j]) > .004)),
+      'both arms froze during the held transfer');
+  }
+  assert.ok(heldWindows > 0, 'missing a sustained transfer grab');
   const sharpest = t => Math.max(...t.frames.map(f => f.step)), jerk = t => Math.max(...t.frames.slice(2).map((f, k) => Math.abs(f.step - t.frames[k + 1].step)));
   if (process.env.SPINE_FLIP_TRACE) console.log('TRACE', JSON.stringify({ repeat, passes: passes.map(turns => turns.map(t => ({ n: t.number, chance: t.chance, kind: t.kind, flight: +t.flight.toFixed(3), d: +t.duration.toFixed(3),
     flips: t.flips, frames: t.frames.length, body: +deg(t.bodySwept).toFixed(1), lie: +deg(t.lieSwept).toFixed(1), normal: +deg(t.normalSwept).toFixed(1), turn: +deg(t.turn).toFixed(1), paid: t.paid, inFlight: t.paidInFlight,

@@ -45,6 +45,9 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   assert.notDeepEqual(clip.tracks[0].keys[0].value,clip.tracks[0].keys.at(-1).value,'death loop was closed by importer');
   const hips=player.animationRig.jointsById.get('hips').node;
   let poses=0,worstClearance=Infinity;
+  // The one-shot Death01 clip owns a short unsupported fall in classic
+  // mode. The active solver takes that same fall on the first air tick.
+  player.bailPhysics='classic';
   for(const height of [0,5])for(const yaw of [0,Math.PI/2]){
     player.respawn(level,true);player.pos.set(0,height,0);player.prevPos.copy(player.pos);player.visualYaw=yaw;
     player.grounded=height===0;player.vVel=height?-2:0;player.speed=0;
@@ -65,6 +68,29 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
       poses++;
     }
     assert.ok(Number.isFinite(minY)&&minY<.3,'fall never meets the ground');
+  }
+  player.bailPhysics='active';
+  for(const height of [0,5])for(const yaw of [0,Math.PI/2]){
+    player.respawn(level,true);
+    player.step(CONST.fixedStep,makeInput(),level); // acquire the real support before leaving it
+    assert.ok(player.groundHit && player.grounded);
+    player.pos.set(0,height,0);player.prevPos.copy(player.pos);player.visualYaw=yaw;
+    player.grounded=height===0;player.vVel=height?-2:0;player.speed=0;player.lives=1;
+    player.die('contact');
+    let supported=false,frames=0;
+    while(player.state==='dead' && frames++<240){
+      player.step(CONST.fixedStep,makeInput(),level);
+      assert.equal(player.lives,0);
+      if(player.state!=='dead')break;
+      assert.equal(player.ragActive,height>0,'wrong owner for the fatal fall');
+      if(player.grounded){
+        supported=true;
+        assert.ok(Math.abs(player.pos.y)<.01,'fatal fall lost its landing surface');
+      }
+    }
+    assert.ok(supported && frames>30);
+    assert.equal(player.state,'ride','last reserve did not respawn');
+    assert.ok(!player.ragActive && player.grounded,'fall carried into the next life');
   }
   console.log('Minimum sampled-support clearance:',worstClearance);
   runtime.dispose();level.dispose();

@@ -1408,6 +1408,8 @@ export class Player {
   private swimJumpAir = false;
   private readonly swimVolume = { bottom: -Infinity };
   private swimPlungeT = 0;
+  private swimSlamAge = -1;
+  private swimSlamFloor = -Infinity;
   private swimImmersion: number = SWIMMING.idleImmersion;
   private drowningY:number|null=null;
   private drowningTime=0;
@@ -1625,6 +1627,7 @@ export class Player {
   private groundSpinMotion: GroundSpinMotion | null = null;
   private spinCrouched = false;
   private ledgeSpin = false;
+  private spinOwnedByDeck = false;
   private readonly crouchSpinStackRemainder = new Set<Crate>();
   private debrisSpinToken: object = {};
   private debrisSlamToken: object = {};
@@ -2046,6 +2049,7 @@ export class Player {
   // inheriting the last air's.
   private airGrav: 'foot' | 'board' = 'foot';
   private grabSpinAngle = 0; // directional grab-spin; land off-axis = bail
+  private glideDrawYaw = 0;
   private spinAngle = 0; // spin-attack rotation (visual only)
   private visualYaw = 0; // Crash-style body facing vs. movement heading
   private resultsPose: 'rest' | 'celebrate' | null = null;
@@ -3340,6 +3344,11 @@ export class Player {
     return this.spinTimer > 0;
   }
 
+  /** The attack can still score, but both feet are back on the deck. */
+  get deckSpinLanding(): boolean {
+    return this.spinning && this.spinOwnedByDeck && this.grounded && this.freeSkate;
+  }
+
   /** True while the on-foot mid-air spin glide is actively slowing descent. */
   get airSpinGliding(): boolean {
     return this.airSpinGlideActive;
@@ -3709,7 +3718,7 @@ export class Player {
     // These foot-driven clips own their arm/leg deformation; an early
     // input must not route through the on-foot spin overlay.
     if(this.state==='air'&&this.airFromSkate&&this.flipT>0&&(this.flipKind==='imposs'||this.flipKind==='varial'||this.flipKind==='varial-heel'||this.flipKind==='hardflip'||this.flipKind==='inward-heel'))return 'player.skate';
-    if (this.groundSpinMotion) return 'player.skate';
+    if (this.groundSpinMotion || this.deckSpinLanding) return 'player.skate';
     // Keep the low source pose running beneath the smear. Switching to the
     // standing spin clip made its outgoing pose flash through at spin end.
     if ((this.spinTimer > 0 && !this.crawling && !this.ledgeSpin) || this.flipT > 0) return 'player.spin';
@@ -3927,6 +3936,12 @@ export class Player {
         actionProgress,
         inputs: {
           pancakeSlamTime:this.pancakeSlamTime(),
+          slamDrop: this.slamActive && this.slamHangT <= 0 ? this.slamDropT : -1,
+          slamLead: this.slamLead(),
+          swimSlamAge: this.swimming ? this.swimSlamAge : -1,
+          airAge: this.airborneT,
+          ropeHop: this.tightropeJumpRail && this.state === 'air' ? 1 : 0,
+          starAge: this.starTimer > 0 && !this.slideJumpAir ? .6 - this.starTimer : -1,
           pancakeSlamTail:this.slamTailT,
           jakSlideTime:this.jakSlideTime(),
           jakSlideRise:this.slideRiseT,
@@ -5953,6 +5968,7 @@ export class Player {
     this.groundSpinIndex = -1;
     this.spinCrouched = false;
     this.ledgeSpin = false;
+    this.spinOwnedByDeck = false;
     this.crouchSpinStackRemainder.clear();
     this.spinCd = 0;
     this.slamFlatT = 0; // dying mid-pancake must not respawn you still flattened
@@ -6034,6 +6050,7 @@ export class Player {
     this.swimEffects?.reset();
     this.swimFast = this.swimJumpAir = false;
     this.swimPlungeT = 0;
+    this.swimSlamAge = -1;
     this.paddle.reset();
     this.swimImmersion = SWIMMING.idleImmersion;
     this.drowningY=null;this.drowningTime=0;
@@ -6191,6 +6208,7 @@ export class Player {
     this.ledgePose = 0;
     this.ledgePhase = 'grip';
     this.vertRun = null; this.vertRunScan = null; this.vertRunCoolT = 0; this.vertRunStallT = 0; this.vertRunBlend = 0; this.vertRunGripped = false; this.ledgeOnVert = false;
+    this.glideDrawYaw = 0;
     this.handoverT = -1; this.handoverWas = ''; this.ledgeDropFall = this.ledgeDropLatch = false; this.ledgeOffClip = -1; this.ledgeDropPushT = 9;
     this.ledgeClimbT = 0;
     this.ledgeClimbK = 0;
@@ -8023,6 +8041,10 @@ export class Player {
 
   private enterSwimming(surface: number, mounted: boolean, plunge: number): void {
     this.swimPlungeT = plunge;
+    this.swimSlamAge = this.slamActive && !mounted && plunge > 0 ? 0 : -1;
+    // The authored hips are already horizontal. Do not tip their parent
+    // forward again when the swim clip inherits the descending pose.
+    if (this.slamActive && this.pancakeSlamClip()) this.dropPose = 0;
     const wading = deepWaterPhysics() && this.state === 'ride';
     this.swimVelocity.copy(this.walkVelocity);
     if (this.freeSkate || this.airFromSkate) this.swimVelocity.copy(this.axisF).multiplyScalar(this.speed);
@@ -8163,6 +8185,8 @@ export class Player {
   }
 
   private stepSwimming(dt: number, input: Input, level: Level): void {
+    if (this.swimSlamAge >= 0) this.swimSlamAge += dt;
+    if (this.swimSlamAge > 1.24) this.swimSlamAge = -1;
     const mounted = this.paddleboarding;
     const surface = level.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y);
     if (surface === null) {
@@ -8233,6 +8257,7 @@ export class Player {
     this.swimPlungeT = Math.max(0, this.swimPlungeT - dt);
     const bed = ground ? ground.y + .03 : -Infinity;
     const floor = deepWaterPhysics() ? Math.max(bed, this.swimVolume.bottom + .03, level.killY + .1) : bed;
+    this.swimSlamFloor = floor;
     if (mounted && !originalPaddleboardReplay()) {
       const heave = this.paddle.float(this.pos.y, this.vVel, nextSurface, PLANT_DECK_TOP, dt, plunge);
       this.pos.y = Math.max(floor, heave.position);
@@ -16576,10 +16601,24 @@ export class Player {
       this.speed = 0;
     }
     const hit = this.queryGround(level);
-    if (hit) {
-      this.pos.y = hit.y;
-      this.groundHit = hit;
+    if (!hit) return;
+    if (!this.grounded && (this.vVel > 0 || this.pos.y > hit.y)) {
+      // A gate can be crossed halfway through a jump. The course clock has
+      // stopped, but carry the airborne pose to the actual pad before landing.
+      this.airborneT += dt;
+      this.vVel -= this.airGravityAt() * dt;
+      this.pos.y += this.vVel * dt;
+      this.footStudyFrame += 60 * dt;
+      if (this.footJumpStudyFlight?.flip)
+        this.footStudyFlipProgress = Math.min(2, this.footStudyFlipProgress + dt / Math.max(.001, this.footStudyFlipDuration));
+      if (this.pos.y > hit.y) return;
     }
+    this.pos.y = hit.y;
+    this.groundHit = hit;
+    this.grounded = true;
+    this.vVel = 0;
+    this.boardOllieAir = this.doubleJumpAir = this.slideJumpAir = false;
+    this.footJumpStudyLaunch = null;
   }
 
   // ----------------------------------------------------------------- grind --
@@ -17422,6 +17461,7 @@ export class Player {
       // slide cancel replaces it. Keep the offset relative to the moving root.
       this.spinCrouched = this.crawling;
       this.ledgeSpin = this.state === 'hang';
+      this.spinOwnedByDeck = false;
       this.crouchSpinStackRemainder.clear();
       this.spinStanceBounds.makeEmpty();
       if (this.riderG && (this.sliding || this.crawling || this.slidePose > 0.01 || this.crawlPose > 0.01)) {
@@ -17499,6 +17539,9 @@ export class Player {
       this.ollieDeckTrickBufferT=0;this.queuedFlip=null;
     }
     if (this.spinTimer > 0) {
+      // The attack can outlast a late shove-it. Once the deck takes the
+      // spin, do not give its remaining angle to the rider on touchdown.
+      if (boardAir && this.flipT > 0) this.spinOwnedByDeck = true;
       if (this.airSpinGlideActive) {
         if (!this.isOnFootAirSpinEligible()) {
           this.endAirSpinGlide(false);
@@ -22389,6 +22432,7 @@ export class Player {
   private readonly drawnHips = new THREE.Vector3();
   private readonly handoverPose = new Map<THREE.Object3D, THREE.Quaternion>();
   private readonly handoverHips = new THREE.Vector3();
+  private readonly loopRiseTurn = new THREE.Quaternion();
   private handoverT = -1;
   private handoverSeconds = 0.26;
   private handoverWas = '';
@@ -22419,13 +22463,17 @@ export class Player {
     const run = this.state === 'hang' && this.ledgePhase === 'vert' ? this.vertRun : null;
     const now = run ? (run.plan.fromAir ? 'run-air' : run.plan.boxStep ? 'run-step' : 'run') : this.state === 'hang' ? 'hang' : this.isBailing || this.state === 'dead' || this.state === 'gameover' ? 'out'
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
-      : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedge ? 'ledge' : 'free';
+      : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedge ? 'ledge'
+      : this.airSpinGlideActive ? 'glide' : this.state === 'air' && this.starTimer > 0 && !this.slideJumpAir ? 'star'
+      : this.state === 'air' && !this.airFromSkate && this.teeterPose > 0 ? 'reach'
+      : this.state === 'air' && this.kiteReleased && this.kiteFinishJump ? 'kite-jump' : 'free';
     const was = this.handoverWas;
     this.handoverWas = now;
     if (now !== was && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
       // (a run-up met on his feet begins in the run's own pose and where it had drawn him, and a catch
       // has the hang's own easing onto the lip: those two are already seamless and are left alone)
       const seconds = now === 'run-air' ? 0.16                         // flown into a wall, or dropped onto one
+        : was === 'loop-rise' && now === 'free' ? .18
         : was === 'run-step' && now === 'free' ? 0.12                // extended step-up flows right back into the same run cycle
         : was.startsWith('run') && now === 'free' ? 0.22             // off the move onto his own feet
         : was === 'hang' && (now === 'drop' || now === 'free') ? 0.16 // let go of a ledge
@@ -22436,6 +22484,11 @@ export class Player {
         : was === 'vault' && now === 'free' ? 0.16                   // ...and back onto it in the air past the bar
         : was === 'free' && now === 'ledge' ? (this.boardLedge?.grounded ? .146 : .118)
         : was === 'ledge' && now === 'free' ? .195
+        : now === 'glide' || was === 'glide' && this.state === 'air' && !this.airFromSkate && !this.slamActive ? .115
+        : now === 'star' && was === 'free' ? .07
+        : was === 'reach' && now === 'free' && this.state === 'air' && !this.slamActive ? .095
+        : now === 'kite-jump' && was === 'free' ? .11
+        : now === 'run' && this.sideLoopPush > .001 ? .115
         : 0;
       this.dropInSteppedOff = false;
       if (seconds > 0) {
@@ -22443,6 +22496,10 @@ export class Player {
           let kept = this.handoverPose.get(node);
           if (!kept) this.handoverPose.set(node, kept = new THREE.Quaternion());
           kept.copy(drawn);
+        }
+        if (was === 'loop-rise' && this.riderG) {
+          const root = this.handoverPose.get(this.riderG);
+          if (root) this.bodyGroup.getWorldQuaternion(root).invert().multiply(this.loopRiseTurn);
         }
         this.handoverHips.copy(this.drawnHips);
         this.handoverT = 0;
@@ -27506,8 +27563,13 @@ export class Player {
     return clip?.metadata?.pancakeSlam?clip:null;
   }
 
-  /** The articulated slam's timeline: the hang, then the plummet (which holds
-   * its last pose through a long drop), then the grounded recovery. A clip
+  private slamLead(): number {
+    return this.slamActive && this.groundHit && this.vVel < 0
+      ? Math.max(0, this.pos.y - this.groundHit.y) / -this.vVel : 1;
+  }
+
+  /** The articulated slam's timeline: the hang, then the plummet (with
+   * live follow-through on long falls), then the grounded recovery. A clip
    * without the newer markers keeps its original hang-then-recovery layout. */
   private pancakeSlamTime():number {
     const metadata=this.pancakeSlamClip()?.metadata;
@@ -27518,9 +27580,26 @@ export class Player {
 
   /** Support the articulated slam with its actual posed surface. */
   private seatPancakeSlam():void {
+    if (this.swimming && this.swimSlamAge >= 0 && this.riderG && this.bodyGroup.parent) {
+      // On a shallow shelf the swimmer's feet stop descending before the
+      // roll finishes. Keep the crown and then the extending toes clear too.
+      if (this.pos.y - this.swimSlamFloor > 1) return;
+      this.group.updateMatrixWorld(true);
+      const clearance = this.interactionMeasure.sampledPlaneDistance(this.riderG, VERT_UP,
+        REACH_C.set(this.pos.x, this.swimSlamFloor, this.pos.z));
+      if (clearance < 0) this.liftSlamBody(-clearance);
+      return;
+    }
     const clip=this.animationClipHint==='player.slam'?this.pancakeSlamClip():null;
-    if(!this.grounded||!clip||
+    const approach = this.grounded ? 1 : this.slamActive && this.slamHangT <= 0
+      ? THREE.MathUtils.smoothstep(this.slamDropT, 0, .095) * (1 - THREE.MathUtils.smoothstep(this.slamLead(), 0, .145)) : 0;
+    if(!approach||!clip||
       !this.groundHit||!this.riderG||!this.bodyGroup.parent)return;
+    // In a pool, the swimmer takes over before we reach the solid bed.
+    if (!this.grounded && this.runLevel) {
+      const surface = this.runLevel.swimmingSurfaceAt(this.pos.x, this.pos.z, this.pos.y);
+      if (surface !== null && surface - this.groundHit.y >= SWIMMING.enterDepth) return;
+    }
     const normal=this.groundHit.normal;
     if(normal.y<.3)return;
     // The tucked recovery rolls over its actual surface instead of lifting
@@ -27536,12 +27615,20 @@ export class Player {
     const planted=Number.isFinite(feetDown)?THREE.MathUtils.smoothstep(time,feetDown-.05,feetDown):0;
     const target=THREE.MathUtils.lerp(.015,.006,planted);
     const contact=metadata.pancakeContactRoll?1:planted;
-    const lift=(target-distance)*(distance>target?contact:1);
+    // Finish lowering the extended body over the last few metres. Measure
+    // against the support plane translated up to the airborne controller.
+    const offset = distance - (this.pos.y - this.groundHit.y) * normal.y;
+    const lift=(target-offset)*(offset>target?contact:1)*approach;
     if(Math.abs(lift)<1e-8)return;
-    this.bodyGroup.parent.updateWorldMatrix(true,false);
-    _plantInv.copy(this.bodyGroup.parent.matrixWorld).invert();
+    this.liftSlamBody(lift / normal.y);
+  }
+
+  private liftSlamBody(height: number): void {
+    const parent = this.bodyGroup.parent!;
+    parent.updateWorldMatrix(true,false);
+    _plantInv.copy(parent.matrixWorld).invert();
     _plantO.set(0,0,0).applyMatrix4(_plantInv);
-    _plantC.set(0,lift/normal.y,0).applyMatrix4(_plantInv).sub(_plantO);
+    _plantC.set(0,height,0).applyMatrix4(_plantInv).sub(_plantO);
     this.bodyGroup.position.add(_plantC);
     // Attached glove/head skins must refresh bind inverses as well as bones;
     // otherwise the following bounds pass applies this root shift twice.
@@ -29159,7 +29246,7 @@ export class Player {
           REACH_C.set(this.pos.x, this.groundHit.y, this.pos.z));
         if (Number.isFinite(clear)) seat = (.025 - clear) / this.groundHit.normal.y;
       }
-      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt);
+      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt,this.groundHit);
       if (!this.ragActive && this.bailRecoverT>=0 && this.grounded) activeRig.plantRise(this.ragdollPoseJoints(),rising);
       // Getting up, each segment keeps the length it stands with as it comes round from where it lay, and is the game's
       // own pose's again only as he arrives on his feet (SkaterRagdollRig.rigid). It is measured here, as his hands and
@@ -29172,6 +29259,9 @@ export class Player {
       }
       this.bailStandingLengthsReady = true;
     }
+    // Physical posing replaces the visual transform *after* the ordinary
+    // contact pass. Test the resulting shoes and hands against the curve.
+    if (activeRig && this.isBailing) this.keepDrawnInsideSideLoop(dt);
     this.interactionVersion++;
     if (this.state === 'dead') {
       // Dead bodies cannot collect or attack. Do not reskin their entire mesh
@@ -29241,6 +29331,14 @@ export class Player {
       }
     }
     if (this.isBailing && this.bailRecoverT >= 0 && this.riderG && !this.playerAnimationBridge.previewActive) {
+      if (activeRig && this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos.x) && loop.outOfRing(this.pos) < .05)) {
+        // A curved floor has carried the recovering rider up the bank. Hand
+        // his final world orientation and planted pose to the first stride.
+        this.handoverWas = 'loop-rise';
+        this.riderG.getWorldQuaternion(this.loopRiseTurn);
+        for (const [node, drawn] of this.drawnPose) drawn.copy(node.quaternion);
+        this.legs?.getWorldPosition(this.drawnHips).sub(this.pos);
+      }
       this.riderG.localToWorld(Player.RAG_CENTER.set(0, this.characterWaistLocal(.82), 0)).sub(this.pos);
       this.bailPoseCarry.record(this.ragdollPoseJoints(), activeRig ? this.riderG.matrixWorld : this.bodyGroup.matrixWorld, Player.RAG_CENTER, this.playerAnimationBridge, dt);
     }
@@ -29839,9 +29937,14 @@ export class Player {
         this.carryLevelT += dt;
         const k = Math.min(1, this.carryLevelT / this.carryLevelSeconds);
         if (k >= 1) this.carryLevelT = -1;
+        // In an eleven-frame pop, spread the turn over the middle of the
+        // arc at constant speed, with matching acceleration at either end.
+        const ramp = .22, edge = Math.min(k, 1 - k);
+        const distance = (edge < ramp ? edge * edge / (2 * ramp) : edge - ramp / 2) / (1 - ramp);
+        const level = this.carryLevelSeconds < .21 ? (k < .5 ? distance : 1 - distance) : k * k * (3 - 2 * k);
         // (never further over than it already is: whatever else has stood him up meanwhile has stood him up)
         this.landingAlignPose = this.alignPose =
-          Math.min(this.landingAlignPose, this.carryLevelFrom * (1 - k * k * (3 - 2 * k)));
+          Math.min(this.landingAlignPose, this.carryLevelFrom * (1 - level));
         return;
       }
     }
@@ -30274,12 +30377,16 @@ export class Player {
       const turnSign = Math.abs(lateralIntent) > 0.25
         ? -Math.sign(lateralIntent)
         : -1;
-      this.visualYaw = stepFacingYaw(
-        this.visualYaw,
-        targetYaw,
-        (risingOnFoot ? 4 * Math.PI : RUN_REVERSAL_YAW_RATE) * dt,
-        turnSign,
-      );
+      // Give diagonal cuts time to redirect the leaning torso. A committed
+      // reversal still completes in its authored four frames.
+      const reversing = this.walkIntent.dot(this.walkVelocity) < -.9 * this.walkVelocity.length();
+      const maxTurn = risingOnFoot ? 4 * Math.PI * dt
+        : reversing || !this.directFootStudy ? RUN_REVERSAL_YAW_RATE * dt : 6 * Math.PI * dt;
+      this.visualYaw = stepFacingYaw(this.visualYaw, targetYaw, maxTurn, turnSign);
+    } else if (this.airSpinGlideActive) {
+      // Steering and the helicopter turn add together. Ease the heading
+      // underneath it when the stick reverses at the moment of the catch.
+      this.visualYaw = stepFacingYaw(this.visualYaw, targetYaw, 10 * dt, 1);
     } else if (this.wallPlantStickT > 0 || this.wallPlantSeatW > 0 || this.wallPlantSoleW > 0 || this.wallPlantPerchW > 0 ||
         this.state === 'air' && this.wallPlantAge >= 0 && this.wallPlantAge < 0.3) {
       // Onto the face at once. Off it, the turn to the way out is the twist
@@ -30307,14 +30414,17 @@ export class Player {
     this.revertPoseT = Math.max(0, this.revertPoseT - dt);
     const revertMotion=this.revertPoseT>0?sampleSkateRevert(SKATE_REVERT_DURATION-this.revertPoseT):null;
     const revertYaw = revertMotion ? this.revertPoseSign * Math.PI * (1-revertMotion.turn) : 0;
-    // Only an actual airborne deck trick owns the board's yaw. Merely routing
-    // spin VFX away from an attached board must not suppress the rider's native
-    // grounded/grind spin animation.
-    const boardRoutedSpin =
-      this.spinning && this.state === 'air' && this.flipT > 0;
+    const boardRoutedSpin = this.spinning && this.spinOwnedByDeck;
+    // The glide can end at any angle, including on a second jump. Carry
+    // through the remaining turn independently of the attack's hit window.
+    if (this.airSpinGlideActive) this.glideDrawYaw = this.spinAngle;
+    else if (this.state !== 'air' || this.airFromSkate || this.spinning || this.isBailing || this.slamActive)
+      this.glideDrawYaw = 0;
+    else if (this.glideDrawYaw !== 0)
+      this.glideDrawYaw = stepFacingYaw(this.glideDrawYaw, 0, 19 * dt, 1);
     this.bodyGroup.rotation.y = this.state === 'hang' ? this.visualYaw :
       this.visualYaw +
-      (boardRoutedSpin || this.ledgeSpin ? 0 : this.spinAngle) +
+      (boardRoutedSpin || this.ledgeSpin ? 0 : this.glideDrawYaw || this.spinAngle) +
       this.grabSpinAngle +
       appliedGrindYaw +
       sideYaw * (this.kiteTowing ? .35 : 1) + revertYaw;
@@ -31197,6 +31307,7 @@ export class Player {
         boardAttached,
         groundedSkate,
         bodyVisible,
+        articulated: this.airSpinGlideActive,
         characterBounds: this.spinStanceBounds,
         reset,
       });
@@ -31301,7 +31412,7 @@ export class Player {
     const outerSlide=this.jakSlideClip()?0:this.slidePose;
     // So does a keyed jump charge: its sink and its fold are its keys'.
     const keyedCharge=this.animationClipHint===JUMP_CHARGE_CLIP_ID&&!!this.authoredClip(JUMP_CHARGE_CLIP_ID)?.metadata?.jakCharge;
-    const directOwnsBody = pancakeSlam || keyedSlide || keyedCharge || this.directFootStudy && ['player.idle','player.run','player.jump','player.fall','player.double-jump','player.hang','player.climb',ICE_WALK_CLIP_ID,ICE_GLIDE_CLIP_ID,STICKY_WALK_CLIP_ID].includes(this.animationClipHint);
+    const directOwnsBody = pancakeSlam || keyedSlide || keyedCharge || this.directScheme && isVertRunClip(this.animationClipHint) || this.directFootStudy && ['player.idle','player.run','player.jump','player.fall','player.double-jump','player.hang','player.climb',ICE_WALK_CLIP_ID,ICE_GLIDE_CLIP_ID,STICKY_WALK_CLIP_ID].includes(this.animationClipHint);
     // D carries the body between standing, which owns its whole offset, and a
     // crouch or crawl whose clip does. The old idle breath and step bounce
     // would switch on between the two in a single frame, so they stay out.
@@ -31951,7 +32062,18 @@ export class Player {
     const pumping = this.grounded ? this.onTransition : this.vertAir && !legacySkateMotionReplay();
     const vertPump = this.freeSkate && pumping && !this.isBailing ? Math.max(0, this.chargePose - this.dropInCrouchPose) : 0;
     const spineMotion = this.spineTransferMotion();
-    if(vertPump>0||spineMotion)this.playerAnimationBridge.modulateDeformations(skateVertElasticity(vertPump,spineMotion));
+    // Load the outside leg through a transition, and give into the bar as
+    // the tow pulls. Apply this before measuring either hand or shoe contact.
+    const tow = this.kiteTowing ? (1 - this.kiteGrab.hang) * THREE.MathUtils.smoothstep(this.kiteMotion.age, 0, .25) : 0;
+    const coast = this.freeSkate && this.grounded && this.onTransition && !this.isBailing && !this.loopRide &&
+      !this.wallriding && !this.lipStallT ? THREE.MathUtils.clamp(Math.abs(this.speed) / 7, 0, 1) : 0;
+    const railLoad = this.state === 'grind' && !this.specialGrind ? THREE.MathUtils.smoothstep(this.grindTime, 0, .25) : 0;
+    const pressure = tow * (.38 + .23 * Math.sin(this.kiteMotion.age * 6.4) + .14 * Math.cos(this.kiteMotion.age * 3.7) +
+        .17 * Math.abs(this.kiteMotion.wind)) +
+      coast * (.18 + .15 * Math.sin(this.runTime * 6.8) + .46 * (1 - this.rideNormal.y)) +
+      railLoad * (.21 + .17 * Math.cos(this.grindTime * 6));
+    if (vertPump > 0 || spineMotion || pressure > 0)
+      this.playerAnimationBridge.modulateDeformations(skateVertElasticity(vertPump + .55 * pressure, spineMotion));
     // A vert air nobody is steering is not a held pose (VertAirMotion): chest,
     // head, arms, knees, hips and deck each follow the rise, the float and the
     // fall on a spring of their own. Anything that owns the body stands it down.
@@ -32069,7 +32191,7 @@ export class Player {
         deckYaw: this.deckYawOffset, speed: this.speed, charge: this.chargePose, balance: this.balance,
         verticalVelocity: this.vVel, launchVelocity: this.launchVy,
         groundSpin: this.groundSpinMotion, handMeasure: this.handMeasure, groundNormal: this.groundHit?.normal,
-        iceBrace: iceSkate?.knee,
+        iceBrace: iceSkate?.knee, pressure,
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
         mount: mountPose.tuck + .75 * mountPose.settle,
         manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabDrawnKind(), grabWeight: this.grabPose,
@@ -32132,6 +32254,22 @@ export class Player {
     this.advancePancakeTail(dt);
     this.rememberIdleStance(dt);
     this.rememberLowFeet(dt);
+    if (this.airSpinGlideActive && !this.playerAnimationBridge.previewActive) {
+      const phase = 12 * this.airSpinGlideAge;
+      if (this.armL && this.armR) {
+        this.armL.rotation.z = -1.58 + .21 * Math.sin(phase);
+        this.armR.rotation.z = 1.58 + .21 * Math.sin(phase - .45);
+      }
+      if (this.legL && this.legR && this.kneeL && this.kneeR) {
+        // The spin clip has no leg tracks. Keep one pair of targets across
+        // the end of the incoming blend, even after a split jump.
+        const scissor = Math.sin(phase - 1);
+        this.legL.rotation.set(-.29 - .22 * scissor, 0, -.25);
+        this.legR.rotation.set(-.29 + .22 * scissor, 0, .25);
+        this.kneeL.rotation.set(.6 + .31 * scissor, 0, 0);
+        this.kneeR.rotation.set(.6 - .31 * scissor, 0, 0);
+      }
+    }
     this.handOverPlacedPose(dt);
     const turn = this.launchTurn;
     if (turn && turn.angle > 0 && turn.angle !== 2 * Math.PI)
@@ -32183,7 +32321,7 @@ export class Player {
     // (going up a ledge: what is kept out of it is kept out of it in the pose as it will be drawn)
     this.alignBoardLedge(dt, true);
     // (last of all, on the pose as it will be drawn: the soles, the deck and the skate motion all move his feet)
-    this.keepDrawnInsideSideLoop(dt);
+    if (!this.articulated?.active || !this.isBailing) this.keepDrawnInsideSideLoop(dt);
     // (...and where that has his pelvis over the controller point: a picture that takes him over begins from there)
     const pelvis = this.animationRig.jointsById.get('hips')?.node, pelvisWas = this.drawnPelvisY;
     this.drawnPelvisY = pelvis ? pelvis.getWorldPosition(VERT_RUN_AT).y - this.pos.y : Number.NaN;

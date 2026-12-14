@@ -27,6 +27,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'ice-glide':[.035,.030,.055,0,0], // the chest and the balancing arms give and rebound; both gliding shoes keep their lengths
   'slope-slide':[.030,.025,.035,0,0], // upper-body rebound; both sliding shoes retain their lengths
   'swim-idle':[.025,.035,.045,.015,.022], swim:[.055,.060,.090,.045,.060],
+  'slam-plunge':[.135,.10,.14,.10,.13],
   paddleboard:[.065,.055,.085,.018,.028],
   'jump-charge':[.06,.04,.06,.035,.045], 'run-stop':[.05,.035,.05,.025,.04],
   jump:[.12,.08,.12,.12,.15], 'double-jump':[.12,.08,.12,.12,.15], 'slide-jump':[.12,.08,.12,.12,.15],

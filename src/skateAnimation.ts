@@ -24,6 +24,7 @@ export interface SkatePoseInput {
   groundNormal?: THREE.Vector3;
   iceBrace?: number; // cosmetic knee bend; sole targets remain unchanged
   vertPump?: number;
+  pressure?: number; // changing load on the legs under a tow, on a rail or on a transition
   spineTransfer?: SpineTransferMotion | null;
   /** The world axis a spine transfer turns about, in the sense of the turn:
    * what his head looks round and his freed arms stand off about. */
@@ -112,6 +113,7 @@ export class SkateAnimation {
   // pose writes only some of their angles, so each is put back before it runs.
   private chestBefore: THREE.Quaternion | null = null;
   private headBefore: THREE.Quaternion | null = null;
+  private neckBefore: THREE.Quaternion | null = null;
   private armBefore: [THREE.Quaternion | null, THREE.Quaternion | null] = [null, null];
   // The transfer last drawn: it is given back over a moment once the far wall has him, not in a frame.
   private transferLast: SpineTransferMotion | null = null;
@@ -223,7 +225,8 @@ export class SkateAnimation {
     if (this.chest && this.chestBefore) this.chest.quaternion.copy(this.chestBefore);
     if (this.head && this.headBefore) this.head.quaternion.copy(this.headBefore);
     for (const i of [0, 1] as const) if (this.hands && this.armBefore[i]) this.hands[i].root.quaternion.copy(this.armBefore[i]!);
-    this.chestBefore = this.headBefore = null;
+    if (this.head?.parent && this.neckBefore) this.head.parent.quaternion.copy(this.neckBefore);
+    this.chestBefore = this.headBefore = this.neckBefore = null;
     this.armBefore = [null, null];
     this.boardMount.scale.setScalar(1);
     this.board.scale.set(1 / 1.18, 1 / 1.36, 1 / 1.18);
@@ -621,6 +624,15 @@ export class SkateAnimation {
       contactBounce:p.grounded||uprightGrind?bounce:0, mount:clamp(p.mount??0,0,1),
       manual:p.manual !== 0 || !!p.lip || uprightGrind,
     });
+    if (p.pressure && !p.flip && (!p.manual || p.kiteIndy) && !waistGrab && !p.groundSpin) {
+      const load = p.pressure;
+      springFlex = Math.min(1.72, springFlex + .54 * load);
+      if (this.spine) {
+        this.spineBefore ??= this.spine.quaternion.clone();
+        this.spine.rotation.x += .24 * load;
+        this.spine.rotation.z += p.stance * .14 * load * Math.sin(p.time * 4.6);
+      }
+    }
     if (p.iceBrace) springFlex = Math.min(1.24, springFlex + clamp(p.iceBrace, 0, .5));
     if (p.crouch) springFlex = clamp(springFlex + .85 * clamp(p.crouch, -.4, 1.2), .3, 1.72);
     const carried = clamp(p.carry?.weight ?? 0, 0, 1), offDeck = clamp(p.carry?.offDeck ?? 0, 0, 1);
@@ -1279,7 +1291,8 @@ export class SkateAnimation {
       if(waistGrab&&gw>.95&&this.waist){
         // A small waist adjustment absorbs the changing segment elasticity;
         // it cannot collapse the legs or turn into the old deep spine fold.
-        for(let attempt=0;attempt<(scale<.95?5:3)&&handError>.003;attempt++){
+        const passes = transfer ? 9 : scale < .95 ? 5 : 3;
+        for(let attempt=0;attempt<passes&&handError>.003;attempt++){
           const wristGoal=target.clone().sub(hand.socket.getWorldPosition(new THREE.Vector3())).add(hand.end.getWorldPosition(new THREE.Vector3()));
           const a=this.waist.parent!.worldToLocal(hand.root.getWorldPosition(new THREE.Vector3())).sub(this.waist.position).normalize();
           const b=this.waist.parent!.worldToLocal(wristGoal).sub(this.waist.position).normalize();
@@ -1318,6 +1331,32 @@ export class SkateAnimation {
         // Fade the full arm chain; blending only its target can swing
         // the elbow across the head as the arched torso folds or releases.
         if(freeBase)for(let i=0;i<freeJoints.length;i++)freeJoints[i].quaternion.slerpQuaternions(freeBase[i],freeJoints[i].quaternion.clone(),method?smooth(gw/.65):smooth(gw));
+      }
+      if (transfer && ball > 0 && this.head?.parent) {
+        // Uncurl the neck as the board comes up. The gripping shoulder and
+        // wrist are already solved, so the gaze can lead the turn freely.
+        const neck = this.head.parent;
+        this.neckBefore ??= neck.quaternion.clone();
+        const axis = this.head.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(new THREE.Vector3())).normalize().cross(this.up);
+        const extension = .38 * ball * axis.length();
+        this.turnJoint(neck, axis.normalize(), extension);
+      } else if (kiteIndy && this.head?.parent) {
+        // Both hands are occupied. Let the eyes find the landing as the
+        // line pitches him through the apex, without moving either shoulder.
+        const neck = this.head.parent;
+        this.neckBefore ??= neck.quaternion.clone();
+        const weight = smooth(gw) * smooth(this.airAge / .27);
+        neck.rotation.x += weight * (.35 * Math.tanh(-(p.verticalVelocity ?? 0) / 6) + .12 * Math.sin(p.time * 8));
+        neck.rotation.z += weight * p.stance * .2 * Math.sin(p.time * 6.5);
+      }
+      if (!kiteIndy && !p.nineHundred && gw > .01) {
+        // Let the free arm counter the pitch on a sustained grab. The
+        // gripping hand, deck and soles keep their exact solved transforms.
+        const free = this.hands[1 - handIndex];
+        const reach = smooth(gw) * (transfer ? .8 * transfer.tuck : smooth(this.airAge / .32));
+        const phase = transfer ? 2 * Math.PI * transfer.progress : p.time * 9;
+        free.root.rotation.x += .19 * reach * Math.sin(phase);
+        free.mid.rotation.x += .25 * reach * Math.cos(phase - .5);
       }
       this.board.userData.skateGrab = { kind: grabKind, hand: hand.socket.name, target: target.toArray(), error: handError };
     } else delete this.board.userData.skateGrab;

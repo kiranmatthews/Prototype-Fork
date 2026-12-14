@@ -211,6 +211,7 @@ try {
       data: structuredClone(levelData),
     });
     const player = new Player(scene);
+    player.rawInput = makeInput();
     if (player.special) {
       player.special.value = 0;
       player.special.step = () => {};

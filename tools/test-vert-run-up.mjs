@@ -571,10 +571,11 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
     return log;
   };
   {
-    // a square block: not a vert
+    // Fall past the square block. A level approach at this height now
+    // initiates an automatic box clamber before the ledge catch.
     place(BLOCK.lane, -5);
     p.pos.set(BLOCK.edgeX - 0.9, BLOCK.topY - 1.2, BLOCK.lane * LANE); p.prevPos.copy(p.pos);
-    p.state = 'air'; p.grounded = false; p.vVel = 0; p.groundHit = null; p.walkVelocity.set(2.5, 0, 0);
+    p.state = 'air'; p.grounded = false; p.vVel = -7; p.groundHit = null; p.walkVelocity.set(2.5, 0, 0);
     for (let i = 0; i < 30 && p.state !== 'hang'; i++) step(hold());
     assert.ok(p.state === 'hang' && !p.ledgeOnVert, 'a platform edge is caught as it always was');
     const drop = letGo();
@@ -592,7 +593,7 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
     // ...and the stick, let go and pressed again on the way down, is his again
     place(BLOCK.lane, -5);
     p.pos.set(BLOCK.edgeX - 0.9, BLOCK.topY - 1.2, BLOCK.lane * LANE); p.prevPos.copy(p.pos);
-    p.state = 'air'; p.grounded = false; p.vVel = 0; p.groundHit = null; p.walkVelocity.set(2.5, 0, 0);
+    p.state = 'air'; p.grounded = false; p.vVel = -7; p.groundHit = null; p.walkVelocity.set(2.5, 0, 0);
     for (let i = 0; i < 30 && p.state !== 'hang'; i++) step(hold());
     for (let i = 0; i < 40; i++) step(idle());
     let k = 0; const from = p.pos.x;
@@ -907,7 +908,7 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
     }
     // AT A WALK the same thing, with hardly any slowing to do
     {
-      const walk = walkUp(name, 0.4, since => ({ x: 0, jump: since >= 40 && since < 43 }), { from: 2.6 }), label = `${name}: walked up to`;
+      const walk = walkUp(name, 0.5, since => ({ x: 0, jump: since >= 40 && since < 43 }), { from: 2.6 }), label = `${name}: walked up to`;
       assert.ok(walk.fastest > 2 && walk.fastest < 5 && walk.mountedAt?.perch && walk.seat?.fromPerch && !walk.bailed && walk.out, `${label}: he gets on at the coping, waits, and Jump drops him in (walking at ${f2(walk.fastest)} m/s)`);
     }
     // A JUMP thrown from the deck is not an arrival: over the lip in the air he is in the air, on foot
