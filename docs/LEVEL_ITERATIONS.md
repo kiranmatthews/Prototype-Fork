@@ -17846,3 +17846,9 @@ Both camera views passed the gap, missed rail, normal grind and small-wall check
 Playable in Side Platform Lab at MAX/native about 12 minutes after the request. A successful exit swaps the raised gold question mark for the existing carved stone circle, tinted slate. The collision deck stays in place. Dying in the bonus keeps the entrance open.
 
 In Chromium, a fall in the bonus led back to the marked pad. Entering again and reaching the exit left one solid, closed stone. A checkpoint respawn kept it spent and a fresh run restored the question mark. The browser logged no errors. The packaged models, a delayed load during restart, the bonus artwork and checkpoint tests, the build and the release size check all passed.
+
+## 2026-12-14 — Show Play below the selected map skateboard
+
+Playable in Chrome about eight minutes after the request. The Play button uses the current input glyph and the map’s silver lettering. It shows Cross on PlayStation and Enter on keyboard. The hint hides during travel and on unavailable levels. Touch keeps its single 48px-high Play button.
+
+Checked Sunset Safari with the keyboard and all five controller styles, including a portrait view with time-trial records. A simulated PS4 Cross press opened the level in the packaged game at native resolution. Mouse entry and touch entry passed without console errors. The map presentation, interface cache, mobile layout, input prompt, build and release size checks passed.

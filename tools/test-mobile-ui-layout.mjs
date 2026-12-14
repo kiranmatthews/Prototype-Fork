@@ -14,9 +14,10 @@ const worldMapUi = await text("src/worldMapUI.ts");
 const gameFlow = await text("src/gameFlowUI.ts");
 const gameFlowSurface = await text("src/gameFlowSurface.ts");
 const gameInterface = await text("src/gameInterfaceSurface.ts");
-assert.match(worldMapUi, /this\.enterButton\.textContent = t\("Play"\)/);
+assert.match(worldMapUi, /bindLabel\(touchLabel, "Play"\)/);
+assert.match(worldMapUi, /createInputGlyph\("mapEnter"\)/, "The level card must use the bound Play input");
 assert.doesNotMatch(worldMapUi, /this\.enterButton\.innerHTML/);
-assert.match(gameInterface, /this\.box\(ctx,enter\);\s*this\.text\(ctx,enter\)/, "Play must be text in the filtered interface too");
+assert.match(gameInterface, /this\.box\(ctx, button\);\s*this\.text\(ctx, button, touchLabel\.textContent/, "Play must be text in the filtered interface too");
 const menuLayout = await text("src/game-menu-layout.css");
 assert.match(gameFlow, /private backToMapOrPause\(\): void \{\s*if \(this\.mapDirect\) \{\s*this\.callbacks\.onResume\(\)/,
   "map-menu Back must resume the map without performing a pending quit/save action");

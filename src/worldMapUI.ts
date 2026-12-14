@@ -1,4 +1,4 @@
-import { label, t, onLanguageChange } from './i18n';
+import { bindLabel, label, t, onLanguageChange } from './i18n';
 import { silverSecondaryLabel } from "./secondaryText";
 import { createSecondaryTextPanel } from "./secondaryTextPanel";
 import { createInputGlyph } from "./inputPromptUI";
@@ -41,7 +41,7 @@ export class WorldMapUI {
   private readonly levelName = node("h1", "world-map-level-name");
   private readonly trial = node("div", "world-map-trial");
   private readonly collectibleRow = node("div", "world-map-collectibles");
-  private readonly enterButton = node("button", "world-map-enter-touch");
+  private readonly enterButton = node("button", "world-map-action world-map-enter");
   private selectedKey = CAMPAIGN_START_LEVEL_KEY;
   private moving = false;
   private presentation: MapLevelPresentation | null = null;
@@ -57,8 +57,9 @@ export class WorldMapUI {
     titleCopy.append(this.levelName, this.collectibleRow);
     this.collectibleRow.setAttribute("aria-label", "Level collectibles");
     this.enterButton.type = "button";
-    this.enterButton.setAttribute("aria-label", "Play selected level");
-    this.enterButton.textContent = t("Play");
+    const touchLabel = node("span", "world-map-enter-touch");
+    bindLabel(touchLabel, "Play");
+    this.enterButton.append(createInputGlyph("mapEnter"), silverSecondaryLabel(() => label("PLAY")), touchLabel);
     this.enterButton.addEventListener("click", () => { if (!this.moving && !this.enterButton.disabled) this.callbacks.onEnter(); });
     this.levelCard.append(titleCopy, this.enterButton);
     this.trial.setAttribute("aria-label", "Time trial records");
@@ -76,7 +77,6 @@ export class WorldMapUI {
     document.body.appendChild(this.root);
     this.injectStyle();
     onLanguageChange(() => {
-      this.enterButton.textContent = t('Play');
       if (!this.root.hidden) this.render(true);
     });
     createSecondaryTextPanel();
@@ -118,7 +118,7 @@ export class WorldMapUI {
     const progress = this.campaign.levelProgress(definition.levelId);
     const unlocked = this.campaign.levelUnlocked(definition.progressKey);
     this.enterButton.disabled = this.moving || !this.campaign.levelPlayable(definition.progressKey);
-    this.enterButton.setAttribute("aria-label", `Play ${definition.name}`);
+    this.enterButton.setAttribute("aria-label", `${t("Play")} ${label(definition.name)}`);
     this.root.dataset.selectedKey = definition.progressKey;
     this.root.classList.toggle("is-moving", this.moving);
     this.root.classList.toggle("is-locked", !unlocked);
@@ -215,7 +215,9 @@ export class WorldMapUI {
       .world-map-island-name { position:absolute; left:max(28px,env(safe-area-inset-left)); top:max(25px,env(safe-area-inset-top)); max-width:43vw; margin:0; color:#fff; font-family:"Staging Secondary",Impact,sans-serif; font-size:clamp(24px,2.5vw,36px); font-weight:700; line-height:1; white-space:nowrap; -webkit-text-stroke:1px #000; paint-order:stroke fill; text-shadow:.5px .5px 0 #000,1px 1px 0 #000,1.5px 1.5px 0 #000,2px 2px 0 #000,2.5px 2.5px 0 #000,3px 3px 0 #000,3.5px 3.5px 0 #000,4px 4px 0 #000; }
       .world-map-level-card { position:absolute; left:max(28px,env(safe-area-inset-left)); top:calc(max(25px,env(safe-area-inset-top)) + 40px); width:min(650px,43%); aspect-ratio:2.45; }
       .world-map-trial { position:absolute; right:max(30px,env(safe-area-inset-right)); top:max(30px,env(safe-area-inset-top)); width:min(350px,26%); aspect-ratio:.96; }
-      .world-map-enter-touch { display:none; }
+      .world-map-enter { position:absolute; pointer-events:auto; }
+      .world-map-enter-touch, body:not(.tc-on) .world-map-enter:disabled { display:none; }
+      body:not(.tc-on) .world-map-enter { left:50%; top:82%; transform:translateX(-50%); width:max-content; }
       .world-map-action { border:0; color:#fff8db; font-family:inherit; cursor:pointer; touch-action:manipulation; }
       .world-map-action:focus-visible { outline:2px solid #e8f0f4; outline-offset:4px; border-radius:3px; }
       .world-map-action:hover strong { filter:brightness(1.2); }
@@ -237,6 +239,7 @@ export class WorldMapUI {
       @media (orientation:portrait) {
         .world-map-island-name { top:max(24px,env(safe-area-inset-top)); left:5vw; max-width:90vw; }
         .world-map-level-card { top:calc(max(24px,env(safe-area-inset-top)) + 36px); left:5vw; width:90vw; }
+        body:not(.tc-on) .world-map-ui:has(.world-map-trial[aria-hidden="false"]) .world-map-enter { left:24%; top:89%; }
         .world-map-trial { top:calc(max(24px,env(safe-area-inset-top)) + 36px + 38vw); right:5vw; width:min(230px,46vw); }
         .world-map-actions { display: grid; grid-template-columns: repeat(2, max-content); column-gap:16px; row-gap:4px; }
         .world-map-action { min-width:44px; }
@@ -247,9 +250,11 @@ export class WorldMapUI {
       body.tc-on .world-map-trial[aria-hidden="false"] { pointer-events:auto; }
       body.tc-on .world-map-actions { z-index:1; bottom:max(16px, env(safe-area-inset-bottom)); }
       body.tc-on .world-map-action { min-height:48px; padding:6px 10px; touch-action:manipulation; }
-      body.tc-on .world-map-enter-touch { position:absolute; right:0; top:76%; pointer-events:auto; display:grid; place-items:center; width:92px; height:48px; padding:7px 12px; border:2px solid #d3ccc0; border-radius:12px; background:#20272b; box-shadow:0 3px 0 #080c10; color:#fff3d2; font:26px/1 "Staging Secondary", Impact, sans-serif; text-align:center; cursor:pointer; touch-action:manipulation; }
-      body.tc-on .world-map-enter-touch:disabled { opacity:.35; cursor:default; }
-      body.tc-on .world-map-enter-touch:focus-visible { outline:3px solid white; outline-offset:3px; }
+      body.tc-on .world-map-enter > :is(.input-glyph, strong) { display:none; }
+      body.tc-on .world-map-enter-touch { display:block; }
+      body.tc-on .world-map-enter { right:0; top:76%; display:grid; place-items:center; width:92px; height:48px; padding:7px 12px; border:2px solid #d3ccc0; border-radius:12px; background:#20272b; box-shadow:0 3px 0 #080c10; color:#fff3d2; font:26px/1 "Staging Secondary", Impact, sans-serif; text-align:center; cursor:pointer; touch-action:manipulation; }
+      body.tc-on .world-map-enter:disabled { opacity:.35; cursor:default; }
+      body.tc-on .world-map-enter:focus-visible { outline:3px solid white; outline-offset:3px; }
       @media (orientation:portrait) {
         body.tc-on .world-map-actions {
           left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right));

@@ -71,7 +71,7 @@ try {
     const camera = window.__worldMapUI.presentation.camera;
     return [camera.right - camera.left, camera.top - camera.bottom];
   }), [951, 669], 'the map card uses the same display as the game');
-  await page.locator('.world-map-action').nth(1).tap();
+  await page.locator('.world-map-actions button:has([data-input-action="mapOptions"])').tap();
   await page.waitForFunction(() => window.__game.gameFlow.currentScreen === 'options');
   await checkScreen('Map options', '.game-shell');
   await checkCentred('.game-options-layout');
@@ -81,7 +81,10 @@ try {
   await waitForMap();
   await checkScreen('Return to map', '.world-map-ui');
   await checkCentred('.world-map-actions');
-  await page.locator('.world-map-enter-touch').tap();
+  const play = page.locator('.world-map-enter');
+  assert.equal(await play.locator('.world-map-enter-touch').isVisible(), true);
+  assert.equal(await play.locator('[data-input-action="mapEnter"]').isVisible(), false, 'Touch should show just one plain Play label');
+  await play.tap();
   await page.waitForFunction(() => !window.__game.gameFlow.blocksGameplay && !document.body.classList.contains('world-map-active'));
   await checkScreen('Gameplay', '#app');
   await checkCentred('.game-hud-layer');
