@@ -17886,3 +17886,25 @@ Playable locally about 11 minutes after the request. The first ollie keeps its d
 The rise follows the current launch speed. The arms and chest keep balancing through extended falls. A spin carries on through the second jump, and letting go of a grab returns to the current point in the flight. The landing absorbs the fall and can flow straight into another charge.
 
 Checked short, apex and late taps in both stances, long drops, a grab, a half turn and a held landing. The motion check measures joints relative to the hips, clearance between the shoes and curved deck, and travel against a second rider without the overlay. The two riders matched through 1,856 simulation steps. The audio check covers accepted and ignored taps. Reviewed the jump in Side Pipe Lab at MAX/native.
+
+## 2026-12-14 — Movement and obstacle playtest
+
+The existing build at `edbf2d09` was playable at the start. The expanded input sweep finished about 41 minutes after the request. This was a review only. Gameplay, tuning, sound and level data are unchanged.
+
+Played all 32 combinations of Jump, Grab, Spin, Grind and Transfer with neutral or eight directions, on foot and in both board stances, on the ground and in the air. Verified the entry state for all 1,728 cases. Timings varied by case. The sweep and obstacle fixtures reached all nine movement states and 43 animation hints. This samples input histories and courses. It does not cover every possible timing or layout.
+
+The following cases reproduced in the production game at MAX/native. Measurements use 60 Hz steps and subtract the player's travel when comparing joints. Counts in the input sequences are ticks.
+
+| Reproduction | Visible result |
+| --- | --- |
+| Run off a 24 m lip on foot, wait five airborne ticks, then hold Grab. | The slam holds the entire pose through 18.4 m of free fall in 0.40 s. The body shifts down another 65 cm relative to the player at floor contact. See `pancakeSlamTime` and `seatPancakeSlam`. |
+| Start on a board at 12 m/s. Ride forward 20, hold Jump 7, release 4, hold 2, release 4, hold 7 with forward, then release. | Switching from Board Double Jump to Emergency Eject moves the head 1.43 m and hips 88 cm in one tick in either stance. The ordinary second pop moved the head about 1 cm. |
+| Jump from water and double jump, or double jump out of a high fall on foot. | The descent holds almost still for 0.15 s over 2.83 m into water and 7.80 m off the high lip. |
+| Run forward 15 ticks, center the stick, hold Jump and Grab for 35, then release. | The crouch jump holds the same silhouette for 0.30–0.40 s through the rise and apex. |
+| Run forward 21 ticks, hold Jump 8, release 9, then start Spin while moving forward. | The head moves about 72 cm in one tick as the spin sculpture takes over. A separate full-right to forward running turn moves the head 55 cm. |
+| Approach the 4 m radius side loop from the west and release the ollie 2.5 m before its foot. Release the stick in the air, then steer right on contact. | A foot socket sinks 53 cm into the ribbon during bail recovery. Returning to run moves the head 1.11 m while the player advances 2 mm. Six of nine approaches exceeded 20 cm on both this revision and `1800c2fa`. |
+| Press Grab while falling from 1 m over a deep pool. | On the first swim tick, the head moves 1.16 m and an ankle moves 1.48 m relative to the player. A plain drop entered swimming smoothly. |
+
+Other review targets include neutral kite towing, late eject falls, drop-ins, tightrope hops and chain swings. Keep the hand and shoe contacts when adding motion. The long Indy spine transfer showed a 55 mm grip gap and wall-plant push-off showed a 59 mm toe gap. Loaded rope and bridge travel worked. Five drops onto restored Sky Bridge pads found support despite a ground-query mesh identity mismatch. The 120 interrupted bail recoveries completed. The original Jungle Gate Run replay did not reproduce its expected crash. Screenshots, individual traces and diagnostic reruns are kept outside the repository.
+
+The main sweep recorded 264,351 steps and 162 distinct directed hint changes. Across 68 named checks, 56 passed and 12 failed on the original assertions or setup. These outcomes include the contact failures above. The Spin Glide Lab passed after allowing enough time to walk off its perch. The rail-air fixture passed after supplying neutral input before the scripted exit. In the 22 m/s low-wall fixture, the rider glanced away and the test measured a subsequent fall off the platform. At 24 m/s the rider bailed at the wall. The 25 browser playbacks produced no console or page errors. Build and release-size checks passed.
