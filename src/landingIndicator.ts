@@ -17,6 +17,8 @@ type NextHeight = (point: THREE.Vector3, speed: number, elapsed: number) => numb
 export class LandingIndicator {
   readonly point = new THREE.Vector3();
   readonly normal = new THREE.Vector3();
+  supportWidth = 0;
+  private readonly support = new THREE.Box3();
   private readonly ray = new THREE.Raycaster();
   private readonly hits: THREE.Intersection[] = [];
   private readonly heights = new Float64Array(MAX_STEPS + 1);
@@ -74,6 +76,10 @@ export class LandingIndicator {
       this.fatal = !!(data.lethal || data.outOfBounds);
       this.point.copy(hit.point);
       this.normal.copy(n);
+      const geometry = (hit.object as THREE.Mesh).geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      this.support.copy(geometry.boundingBox!).applyMatrix4(hit.object.matrixWorld);
+      this.supportWidth = Math.min(this.support.max.x - this.support.min.x, this.support.max.z - this.support.min.z);
     }
     this.hits.length = 0;
   }
@@ -150,6 +156,7 @@ export class LandingIndicator {
         this.fatal = !!crate.nitro;
         box.clampPoint(feet, this.point).y = lid;
         this.normal.copy(UP);
+        this.supportWidth = Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
       }
       if (this.fatal) return false;
       const landed = this.height > -Infinity;
@@ -170,4 +177,3 @@ export class LandingIndicator {
     return false;
   }
 }
-

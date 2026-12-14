@@ -17886,3 +17886,9 @@ Playable locally about 11 minutes after the request. The first ollie keeps its d
 The rise follows the current launch speed. The arms and chest keep balancing through extended falls. A spin carries on through the second jump, and letting go of a grab returns to the current point in the flight. The landing absorbs the fall and can flow straight into another charge.
 
 Checked short, apex and late taps in both stances, long drops, a grab, a half turn and a held landing. The motion check measures joints relative to the hips, clearance between the shoes and curved deck, and travel against a second rider without the overlay. The two riders matched through 1,856 simulation steps. The audio check covers accepted and ignored taps. Reviewed the jump in Side Pipe Lab at MAX/native.
+
+## 2026-12-14 — Predict the yellow landing X across open gaps
+
+Playable at MAX/native about six minutes after the request. The X uses the current step’s actual travel and the active jump’s gravity to find the first reachable support on the descent. It follows banks and moving platforms, responds to a second jump or a change of direction, and clears over missed jumps and blocked paths. The camera keeps its own ground check. Jump tuning and collision response are unchanged.
+
+Checked both 16 m Sky Bridge gaps in the full game. At a steady 24 m/s, all 56 airborne positions on each jump agreed with touchdown to within 1 mm after allowing for the marker’s 5 cm lift. The X widens in a straight chase shot to show around the rider. Its size scales back on small targets. The landing test also covers a high deck, an underpass, a bank, a 21 m drop on foot, braking, a second board pop, hazards, short jumps and both directions of the Nightworks lift.

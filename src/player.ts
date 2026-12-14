@@ -27084,7 +27084,21 @@ export class Player {
       this.renderInterpolator.hold([marker]);
     marker.position.set(x, y + .05, z);
     marker.quaternion.setFromUnitVectors(VERT_UP, normal).multiply(X_FLAT);
-    marker.scale.setScalar(Math.min(1.6, .9 + height * .06) + Math.min(4.8, reach * .29));
+    const base = Math.min(1.6, .9 + height * .06);
+    let scale = base + reach * .14;
+    if (this.cam && reach > 0) {
+      const eye = this.cam.position;
+      const ux = x - eye.x, uz = z - eye.z;
+      const t = ((this.pos.x - eye.x) * ux + (this.pos.z - eye.z) * uz) / Math.max(.001, ux * ux + uz * uz);
+      if (t > 0 && t < 1) {
+        const lateral = Math.hypot(eye.x + ux * t - this.pos.x, eye.z + uz * t - this.pos.z);
+        const above = THREE.MathUtils.lerp(eye.y, marker.position.y, t) - this.pos.y;
+        const miss = Math.hypot(lateral, Math.max(0, -above, above - 2));
+        scale += reach * .36 * (1 - THREE.MathUtils.smoothstep(miss, .12, .65));
+      }
+    }
+    // A cross spans .45 m at unit scale. Keep small pads and crate lids legible.
+    marker.scale.setScalar(Math.max(base, Math.min(scale, 8.5, this.landingX.supportWidth * 1.7)));
   }
 
   private refreshGroundPresentation(level: Level): void {

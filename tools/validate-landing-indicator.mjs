@@ -281,7 +281,7 @@ try {
       platform(16, 2, -20, 12), platform(16, -18, -20, 40),
       platform(32, 9, -26, 20), platform(32, -7, -28, 12),
       { t: "ramp", p: [48, -2, -23], w: 8, len: 14, rise: 4, edgeGrinding: false },
-      platform(64, -21, -8, 24), { t: "gate", p: [0, 0, -28] },
+      platform(64, -21, -8, 24), platform(80, 0, -20, 40), { t: "gate", p: [0, 0, -28] },
     ],
   } });
   course.update(0);
@@ -348,6 +348,46 @@ try {
   tick();
   assert.ok(player.floorX.visible && player.floorX.position.z > ahead.z + 1, "braking must retarget immediately");
   assert.ok(Math.abs(player.floorX.position.z - player.pos.z) < 1e-6, "neutral foot input stops drift");
+  player.applyRenderInterpolation(.5);
+  assert.ok(Math.abs(player.floorX.position.z - player.pos.z) < 1e-6, "render interpolation dragged the X across the gap");
+  player.restoreRenderPose();
+
+  launch(80);
+  player.boardOllieAir = true;
+  player.floatAir = false;
+  player.launchVy = player.vVel = 11;
+  for (let i = 0; i < 14; i++) tick();
+  const firstTarget = player.floorX.position.clone();
+  input.jumpPressed = input.jumpHeld = true;
+  tick();
+  input.jumpHeld = false;
+  input.jumpReleased = true;
+  tick();
+  assert.equal(player.lastJumpType, "Board Double Jump");
+  const secondTarget = player.floorX.position.clone();
+  assert.ok(player.floorX.visible && secondTarget.z < firstTarget.z - 1, "second pop must extend the forecast");
+  for (let i = 0; i < 100 && !player.grounded; i++) tick();
+  secondTarget.y -= .05;
+  assert.ok(player.grounded && secondTarget.distanceTo(player.pos) < .001, "double jump missed forecast");
+
+  launch(0);
+  tick();
+  const lower = course.groundMeshes.find(mesh => Math.abs(mesh.position.z + 23) < .01 && mesh.position.x === 0);
+  assert.ok(lower);
+  for (const property of ["lethal", "outOfBounds"]) {
+    lower.userData[property] = true;
+    player.commitRenderStep(course);
+    assert.equal(player.floorX.visible, false, property);
+    delete lower.userData[property];
+  }
+  for (const blockers of [course.pitBoxes, course.walls]) {
+    blockers.push(new THREE.Box3(new THREE.Vector3(-2, -1, -10), new THREE.Vector3(2, 6, -9)));
+    player.commitRenderStep(course);
+    assert.equal(player.floorX.visible, false, "blocked flight");
+    blockers.pop();
+  }
+  player.commitRenderStep(course);
+  assert.ok(player.floorX.visible, "restored support must be detected");
   course.dispose();
   console.log("Validated landing X against actual board and foot contacts across gaps, decks, a bank and a deep drop.");
 
