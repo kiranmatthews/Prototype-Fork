@@ -78,7 +78,7 @@ export const TUNING = {
   launchSomersaultEase: 1,
   chargeBoost: 9, // THE skate acceleration: holding X builds speed toward maxSpeed
   cruiseSpeed: 12, // baseline the board holds on its own while skating (no input)
-  climbHoldSpeed: 3, // BOARD RULES: the stick held on into a climb keeps the board going up any slope it can be stood on (to about 20°) at no less than this
+  climbHoldSpeed: 3, // BOARD RULES: a forward push maintains this speed on hills with running grip
   boardTurnRound: 0.45, // BOARD RULES: seconds a stood board takes to turn right round on a side-scrolling line
   chargeDecay: 10, // rate the board eases UP to cruiseSpeed when you're below it. (It no longer bleeds you DOWN to cruise — that was punishing you for steering, and overspeed now goes through the normal friction model.)
   downhillMax: 30.5, // hard ceiling for speed EARNED downhill (charge still tops at maxSpeed)
@@ -729,7 +729,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   cruiseSpeed:
     'Speed the board approaches on flat ground while steering. Hold Jump to accelerate toward the charged speed. Slopes, boosts and sustained overdrive can carry extra speed.',
   climbHoldSpeed:
-    'With the stick held on along the board up a slope it can be stood on (about 20 degrees or less), the board keeps climbing at no less than this, however steep: he still has a foot to push with. Let go, or on anything steeper or a transition, the climb lasts as long as its speed and then rolls him back down fakie. 0 turns the held climb off.',
+    'Hold forward along the board to keep at least this speed up hills with enough grip to run. Ease off and the board rolls back in the opposite stance when it runs out of speed. 0 turns the held climb off.',
   boardTurnRound:
     'How long a stood board takes to turn right round on a side-scrolling line, easing in and out. A stick held through the stop turns him; only a fresh press (or X) pushes him off.',
   chargeDecay:

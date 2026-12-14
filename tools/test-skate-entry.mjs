@@ -40,9 +40,9 @@ await withSkateRuntime(async ({ player: p, level, TUNING, server, step }) => {
   recorder.start('__skate_entry_bank');
   recorder.record(makeInput());
   const take = recorder.export();
-  assert.equal(take.boardRulesPolicy, 4);
-  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, boardRulesPolicy: 5 }));
-  for (const boardRulesPolicy of [4, 3, 2, 1, undefined]) {
+  assert.equal(take.boardRulesPolicy, 5);
+  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, boardRulesPolicy: 6 }));
+  for (const boardRulesPolicy of [5, 4, 3, 2, 1, undefined]) {
     replay.begin({ ...take, boardRulesPolicy });
     try {
       assert.equal(level.boardRules, boardRulesPolicy !== undefined);

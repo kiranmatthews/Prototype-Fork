@@ -145,6 +145,8 @@ import { BoardRideRules } from './boardRideRules';
 const PARK_PUSH_CONE = 25 * Math.PI / 180;
 /** Held within this of the board's heading, the stick asks it on up a climb. */
 const CLIMB_CONE = 50 * Math.PI / 180;
+const CLIMB_INPUT = .35;
+const CLIMB_ALIGN = 12 * Math.PI / 180;
 /** Across a slope too steep to stand a board on, its nose drops down the fall line this fast (rad/s). */
 const FALL_LINE_TURN = Math.PI;
 /** The stick held on from a brake turns a stopped board only once he has stood this long (s): let go as
@@ -3578,6 +3580,7 @@ export class Player {
     if (this.state === 'grind' && this.grindRail)
       return this.parkCameraForward.copy(this.grindRail.tangentAt(this.grindT))
         .multiplyScalar(this.grindDir);
+    if (this.ridingHill) return this.hillDirection(this.parkCameraForward);
     if ((this.runLevel?.skatepark || this.authoredSkateCamera) && this.grounded)
       return skateSurfaceDirection(this.parkCameraForward, this.axisF, this.skateCameraUp);
     return this.axisF;
@@ -9657,7 +9660,20 @@ export class Player {
   /** A stood board turning right round on a line: the heading it turns from, and how long it has been turning. */
   private parkTurnFrom = 0;
   private parkTurnT = 0;
-  /** This step the stick, held on into a climb, pushed the board up a slope it can be stood on. */
+  private get ridingHill(): boolean {
+    return this.freeSkate && this.grounded && this.rideNormal.y < .995 && this.rideNormal.y > .02 &&
+      this.rideRules?.rollBack.onHill === true;
+  }
+
+  // Preserve the horizontal bearing by solving for rise along the board.
+  // Projecting the whole vector onto a bank sends it sideways, then a
+  // following camera reads that slide as a fresh steering request.
+  private hillDirection(out: THREE.Vector3): THREE.Vector3 {
+    const n = this.rideNormal, f = this.axisF;
+    return out.set(f.x * n.y, -(f.x * n.x + f.z * n.z), f.z * n.y).normalize();
+  }
+
+  /** A deliberate uphill push is keeping the board moving this step. */
   pushClimbing = false;
   /** How fast he was going along the ground when he caught the rail he grinds (the board rules' slide back). */
   grindEntryPlanar = Infinity;
@@ -10463,7 +10479,8 @@ export class Player {
       // easy; no input bleeds friction back toward walking pace. A slide is
       // canned: it ignores the stick entirely and keeps its momentum.
       let braking = false; // set by either brake, so the downhill boost yields to it
-      let climbAsked = false; // the stick held on along the board: on a hill it can be stood on, a push
+      const hill = this.ridingHill;
+      let climbAsked = false;
       if (this.slideTimer > 0) {
         this.slideContactLatch = true;
         // The attack covers its authored distance. Dry ground brakes to a
@@ -10563,8 +10580,12 @@ export class Player {
         // Across a side-on pipe the ride is one line: the stick works the
         // walls (the carve below still reads it) but can neither turn the
         // board out of the picture nor skid it to a halt mid-swing.
-        const rx = sidePipe ? 0 : this.rawInput.moveX;
-        const ry = sidePipe || this.manualing !== 0 ? 0 : this.rawInput.moveY;
+        // A nearly released stick should coast up and back without steering
+        // into a turn when the camera starts following the return.
+        const coast = hill && !this.manualing &&
+          Math.hypot(this.rawInput.moveX, this.rawInput.moveY) <= CLIMB_INPUT;
+        const rx = sidePipe || coast ? 0 : this.rawInput.moveX;
+        const ry = sidePipe || coast || this.manualing !== 0 ? 0 : this.rawInput.moveY;
         // During a manual, up/down controls balance and left/right only steers.
         if (rx !== 0 || ry !== 0) {
           // screen-up = the camera's forward: -Z normally, the LANE tangent on
@@ -10583,6 +10604,7 @@ export class Player {
             CONST.carveBrakeAngle,
             this.manualing !== 0 || legacySkateBrakeReplay(),
           );
+          const forwardPush = !hill || (!this.manualing && Math.hypot(rx, ry) * Math.cos(steering.angle) > CLIMB_INPUT);
           if (sideLine) {
             // On one line a reversal has nowhere to carve to. Read the stick
             // along the travel axis only. Against the board it brakes.
@@ -10637,7 +10659,7 @@ export class Player {
             // Prevent a held brake from becoming an immediate reverse sprint.
             if (this.speed <= TUNING.walkSpeed + 0.5) this.brakeLockT = TUNING.brakeLockTime;
           } else {
-            climbAsked = Math.abs(ang) < CLIMB_CONE;
+            climbAsked = forwardPush && Math.abs(ang) < CLIMB_CONE;
             // Direct endpoint grip: low and high speed are independently
             // authored, with a fixed linear blend to maxSpeed and no hidden
             // ratio/multiplier clamp. Authored halfpipe surfaces retain a
@@ -10651,7 +10673,16 @@ export class Player {
               this.halfpipeSteering ? TUNING.pipeTurnRate : 0,
             );
             const maxTurn = THREE.MathUtils.degToRad(grip) * slick * dt;
-            const turn = THREE.MathUtils.clamp(ang, -maxTurn, maxTurn);
+            // At pushing speed, a straight stick nearly square to a steep
+            // bank follows the uphill line. Any lateral steering takes over.
+            let aim = ang;
+            if (hill && steepGround && chaseBoard && !sideLine && climbAsked && rx === 0 && ry > 0 &&
+                Math.abs(ang) < CLIMB_ALIGN && this.speed <= TUNING.skateEntrySpeed && this.rideNormal.y >= TUNING.footGrip) {
+              const n = this.rideNormal, f = this.axisF;
+              const uphill = Math.atan2(f.x * n.z - f.z * n.x, -f.dot(n));
+              if (Math.abs(uphill) < CLIMB_ALIGN) aim = THREE.MathUtils.damp(0, uphill, 4, dt);
+            }
+            const turn = THREE.MathUtils.clamp(aim, -maxTurn, maxTurn);
             const c = Math.cos(turn);
             const s = Math.sin(turn);
             const nfx = this.axisF.x * c + this.axisF.z * s;
@@ -10721,7 +10752,9 @@ export class Player {
       // travel. Bounded ±1, so a vert wall pulls hard but never explodes;
       // sign-safe, so stalling on a ramp rolls you back down it.
       let ty = 0;
-      if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
+      if (hill) {
+        ty = this.hillDirection(this.gravityRideDirection).y;
+      } else if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
         ty=skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal).y;
       } else if (this.groundHit) {
         const n = this.rideNormal;
@@ -10792,28 +10825,25 @@ export class Player {
         // anything the level flagged as vert
         this.speed += TUNING.pipePumpGain * transWeight * dt;
       }
-      // Sustained powered push on an ORDINARY uphill road must not chatter
-      // across the rollout threshold: held X is active drive even when
-      // symmetric slope gravity is stronger. Reuse the authored board-entry
-      // speed as the slow floor. Transitions/pipes deliberately retain honest
-      // stalls and rollback because pumping them is its own skill law.
+      // X alone can cruise up a gentle road. A steep bank needs a
+      // deliberate forward push and enough grip for a running step.
+      const canPush = this.rideNormal.y >= TUNING.footGrip;
       const poweredOrdinaryUphill =
         this.freeSkate &&
         this.charging &&
         !braking &&
         ty > 0.02 &&
+        (!hill || (canPush && (climbAsked || this.rideNormal.y > PARK_STAND_NORMAL))) &&
         !this.onTransition &&
         !onPipe;
       if (poweredOrdinaryUphill)
         this.speed = Math.max(this.speed, Math.min(TUNING.skateEntrySpeed, groundSpeedLimit(this.groundHit)));
-      // Under the board rules the stick held on into a climb keeps him going up any slope a board can be
-      // stood on, if slowly: he still has a foot to push with there. Steeper than that, or on a transition,
-      // a climb lasts as long as its speed, and the board rules roll him back down it fakie when it is spent.
-      // The foot planting during the shore remount can finish a slow exit
-      // up a walkable bank. Releasing or reversing gives gravity control.
+      // Standing still and pushing uphill have different grip limits.
+      // Keep the old standing limit for recordings and special surfaces.
       const shorePush = this.paddle.exit === 'shore' && !legacyShoreReplay() && !steepGround;
       this.pushClimbing = this.boardRules(level) && this.freeSkate && this.grounded && climbAsked && !braking &&
-        ty > 0.02 && (this.rideNormal.y > PARK_STAND_NORMAL || shorePush) && !this.onTransition && !onPipe;
+        ty > 0.02 && (hill ? canPush && TUNING.climbHoldSpeed > 0 :
+          (this.rideNormal.y > PARK_STAND_NORMAL || shorePush) && !this.onTransition && !onPipe);
       if (this.pushClimbing)
         this.speed = Math.max(this.speed, Math.min(TUNING.climbHoldSpeed, groundSpeedLimit(this.groundHit)));
       // HALFPIPE near-frictionless: the general idle friction (7) bleeds a swing
@@ -10904,7 +10934,7 @@ export class Player {
             this.pipeFlipCd = 0.3; // don't re-flip until gravity has pulled you away
             this.pipeLandGraceT = 0.35; // the flip turned you around: a still-held stick is stale intent, not a brake
           }
-        } else if (steepGround && this.speed < 2 && this.lastTy > -0.15) {
+        } else if (steepGround && this.speed < 2 && this.lastTy > -0.15 && !(hill && this.lastTy > .05)) {
           // GENERAL STALL FLIP, for every transition the analytic pipes don't
           // cover — bowls, corners, banked mesh walls.
           //
@@ -10986,6 +11016,8 @@ export class Player {
     // and flat ground keep the crisp planar step (identical math at n.y≈1).
     if (slideStepDistance >= 0) {
       this.pos.addScaledVector(this.slideVec, slideStepDistance);
+    } else if (this.ridingHill) {
+      this.pos.addScaledVector(this.hillDirection(this.gravityRideDirection), this.speed * dt);
     } else if(this.freeSkate&&this.grounded&&((this.groundHit?.gravityTrack&&this.onTransition)||(level.parkSurfaces&&meshWall))){
       // Preserve an angled approach as the wall stands upright. Projecting a
       // flat heading foreshortens the climb and turns it into a sideways skid.
@@ -19050,6 +19082,17 @@ export class Player {
           if (deck && !deck.pipe && mesh === deck.seat.mesh &&
               Math.abs(point.y-deck.center.y)<.7 && point.distanceToSquared(deck.center)<1.2) return true;
           if (this.freeSkate && park.shieldsRamp(mesh,point,normal,top,support)) return true;
+          // A ramp can cover the vertical end of another collider. Only
+          // ignore that end if the same riding surface continues over it.
+          if (crest && this.ridingHill && mesh !== crest.mesh &&
+              Math.abs(normal.y) < .35 && crest.normal.x * normal.x + crest.normal.z * normal.z > .12) {
+            const dx = point.x - this.pos.x - normal.x * .05, dz = point.z - this.pos.z - normal.z * .05;
+            const n = crest.normal, expected = this.pos.y - (dx * n.x + dz * n.z) / n.y;
+            if (top <= expected + .05) {
+              const floor = this.queryGround(level, dx, dz, expected + .14);
+              if (floor && floor.mesh === crest.mesh && floor.y >= top - .05 && floor.normal.dot(n) > .95) return true;
+            }
+          }
         }
         // Running up a curved transition/vert on foot: never let vertical lip
         // triangles of that same transition mesh shove the runner downward.

@@ -17862,3 +17862,11 @@ Playable in Chromium at MAX/native about eight minutes after the report. The glo
 Both park loaders now measure unnamed fixed pieces together. The normal shared-edge and slope tests pick out the rideable faces. The board can clear a backing contact just behind the closed rim of its current ramp. The exposed cylinder and flat deck keep their collisions. The source model and movement tuning are unchanged. Geometry version 8 preserves the split for older recordings.
 
 Across 64 points on the ring, 256 charged approaches and 128 coasting approaches launched, landed and rolled back to the plaza without bailing. Chromium also confirmed a slow roll back down the face and lip stalls at three angles. The Shopify Beach and park collision tests passed, including checks for the original replay geometry and contact on the other side of the cylinder.
+
+## 2026-12-14 — Push up a steep hill and roll back in the opposite stance
+
+Playable locally about 31 minutes after the report. The Beach recording showed the board bouncing off a buried edge between receipt colliders. A grounded rider now clears that edge only when the current riding surface continues over it. The board and chase camera share a horizontal bearing on a hill so holding straight ahead no longer steers a sideways slide.
+
+A forward push sustains a climb while there is enough grip to run. On a steep bank, a straight push at low speed eases the board uphill within 12° of that line. Lateral input takes over immediately. Easing off lets gravity stall the climb and reverse the board along its approach, from regular to fakie or back. Authored vert and halfpipes retain their pump rules. Older recordings use their original board physics.
+
+Tested both stances on the Beach receipt, weak and released input, pushing again just before a stall, the running grip limit, and ordinary and side-on pipes. Holding Up in Chrome at MAX/native climbed from 27.45 m to 50.45 m without a stance change or a console error.
