@@ -88,7 +88,7 @@ try{
    const captured=l.captureData();
    assert.deepEqual(captured.components.find(c=>c.t==='bonusplatform').p,[3,0,-100],'Editor capture stores the authored base, not the raised presentation');
    const ordinary=new Level(new THREE.Scene(),{id:'ordinary-bonus',name:'ordinary',data:{...data,kiteTow:false}});
-   try{assert.equal(ordinary.bonusPlatformDiagnostics.tilt,0);assert.equal(ordinary.consumeBonusLanding(new THREE.Vector3(3,1.05,-100),{enabled:true,grounded:true,jump:false,rising:false}),false);}
+   try{assert.equal(ordinary.bonusPlatformDiagnostics.tilt,0);assert.equal(ordinary.consumeBonusLanding(new THREE.Vector3(3,1.05,-100),{enabled:true,grounded:true,jump:false,rising:false}),true);}
    finally{ordinary.dispose();}
   }finally{l.dispose();}
  });

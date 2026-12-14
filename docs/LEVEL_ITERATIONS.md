@@ -17814,3 +17814,9 @@ Playable in Chromium at MAX/native about 18 minutes after the report. Grabbing a
 Playback from spawn diverged before the recorded bail. Starting one metre before the Side Pipe Lab (Forward) trampoline at frame 62,670, the final 1,236 recorded inputs reproduced a normal grab followed by the bad catch on the same lip at frame 63,499. Both versions reached the lip on the same frame. After settling, at least one glove stayed planted on all 391 measured frames with the fix. The two gloves never slid together.
 
 The regression test covers the lower ledge and upper perch, both directions, hand changes, stopping, climbing, dropping and replay timing. Chromium showed the hands wrapping over both edges with no console errors.
+
+## 2026-12-14 — Run onto a bonus platform
+
+Playable in Chromium at MAX/native about 8 minutes after the request. Stepping or landing on the top of a bonus stone starts the bonus once per visit. A jump still grants extra reach around the rim. Passing beside or below the stone leaves it alone. Older replays retain their original jump requirement.
+
+In Side Platform Lab, a temporary level run-up in the browser let the skater approach the raised stone on foot. Holding Right triggered one entry on the first grounded frame on top. The bonus room loaded with no console errors. The approach was only in the test. Focused landing, departure, retry, kite and replay checks passed, along with the build and release size check.

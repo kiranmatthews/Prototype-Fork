@@ -20,7 +20,7 @@ const code=ts.transpileModule([
  ...departure.statements.filter(ts.isVariableStatement).map(node=>node.getText(departure).replace(/^export /,'')),
  'const MINIMUM_VORTEX_MS=2000;',
  fn(departure,'bonusAlignmentPose'),fn(departure,'bonusDeparturePose'),fn(loading,'runLoadingTransition'),
- `class FlowForTest { ${['blocksGameplay','loadingPhase','transition'].map(method).join('\n')} }`,
+ `class FlowForTest { ${['isLoading','blocksGameplay','loadingPhase','transition'].map(method).join('\n')} }`,
  ...['clearBonusDeparture','clearBonusArrival','beginBonusArrival','renderWarpArrival','startBonusDeparture','renderBonusDeparture','presentCampaignResults','enterBonusRound','checkCampaignEntrances','advanceFrame'].map(name=>fn(main,name)),
  'globalThis.FlowForTest=FlowForTest; globalThis.loadingSequence=runLoadingTransition;',
 ].join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
@@ -63,6 +63,7 @@ function fixture(reducedMotion=false){
   applyRunModes:noop,applyTheme:noop,applyShadowFlags:noop,prepareActivePresentationAssets:async()=>{},currentHudState:()=>({}),
   reportedPresentationStage:'',recordPresentationStage:noop,graphicsRecovery:{lost:false},allowRenderFrame:()=>true,
   renderer:{info:{reset:noop}},clock:{getDelta:()=>1/60},launchReview:null,loadingVortex:{active:false},suspendStormSquall:noop,animationStudio:null,characterLab:null,
+  lastStormLevel:null,stormReplayHint:null,stormCutscene:null,SOUND_CHECK_ID:'sound-check',soundTraceEnabled:false,soundCheckHud:null,
   split2p:false,bossUI:{render:noop},editor:{active:false},paused:false,acc:7,sfx:{stopLoops:noop,play:noop},
   renderGameplayScene(){frames.push({renderX:player.group.position.x,renderY:player.group.position.y,physicalY:player.pos.y,time:player.runTime,uber:player.uberTimer,
     active:context.gameFlow.transitionActive,phase:context.gameFlow.loadingPhase});},

@@ -1,6 +1,7 @@
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {legacyBonusLandingReplay} from './footMovementPolicy';
 
 export const BONUS_PLATFORM_HEIGHT=1.05;
 export const BONUS_PLATFORM_RADIUS=1.6;
@@ -30,27 +31,35 @@ export function bonusLandingCatch(from:BonusLandingSample,to:BonusLandingSample)
   return Math.hypot(from.x+dx*t,from.z+dz*t)<=BONUS_ASSIST_RADIUS;
 }
 
-/** An actual rising jump arms one landing. Walking, falling and respawns do not. */
+/** Supported contact opens the bonus once. Only a jump can claim the wider rim. */
 export class BonusJumpGate {
   private armed=false;
+  private consumed=false;
   private previous:BonusLandingSample|null=null;
-  reset(){this.armed=false;this.previous=null;}
+  reset(){this.armed=false;this.consumed=false;this.previous=null;}
   step(state:{enabled:boolean;grounded:boolean;jump:boolean;rising:boolean;near:boolean;onTop:boolean;landing?:BonusLandingSample}):boolean {
     if(!state.enabled){this.reset();return false;}
-    const previous=this.previous;
-    this.previous=state.landing?{...state.landing}:null;
-    if(!state.grounded){
-      if(state.jump&&state.rising&&state.near)this.armed=true;
-      // A centered jump still lands normally. Only a rim graze needs an
-      // airborne catch; otherwise we'd turn every clean landing into a hop.
-      const grazing=state.landing&&Math.hypot(state.landing.x,state.landing.z)>BONUS_PLATFORM_RADIUS-.1;
-      if(this.armed&&!state.rising&&grazing&&state.landing&&previous&&bonusLandingCatch(previous,state.landing)){
-        this.reset();return true;
-      }
-      return false;
+    if(this.consumed){
+      // A rim catch and its subsequent touchdown are the same visit.
+      if(state.grounded ? state.onTop : state.near&&!state.rising)return false;
+      this.reset();
     }
-    const enter=this.armed&&(state.onTop||!!(state.landing&&previous&&bonusLandingCatch(previous,state.landing)));
-    this.reset();return enter;
+    if(!state.grounded&&state.jump&&state.rising&&state.near)this.armed=true;
+    const onDeck=state.grounded&&state.onTop&&(this.armed||!legacyBonusLandingReplay());
+    const {landing}=state;
+    // Let a centered jump touch down normally. Only a descending graze
+    // needs the airborne catch before the feet reach the deck.
+    const grazing=landing&&Math.hypot(landing.x,landing.z)>BONUS_PLATFORM_RADIUS-.1;
+    const assisted=this.armed&&landing&&this.previous&&(state.grounded||(!state.rising&&grazing))&&
+      bonusLandingCatch(this.previous,landing);
+    if(onDeck||assisted){
+      this.reset();
+      this.consumed=true;
+      return true;
+    }
+    if(state.grounded)this.reset();
+    else this.previous=landing?{...landing}:null;
+    return false;
   }
 }
 

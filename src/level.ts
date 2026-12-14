@@ -833,7 +833,7 @@ export interface CustomComponent {
     | "camnode" // camera-lane node: nodes chain in order into the lane the camera + controls steer along
     | "outline" // LEGACY ghost crate (old saves) — loads as a wood crate with outline: true
     | "checkpoint"
-    | "bonusplatform" // bonus-stage entrance: p = ground/base point; raised deck requires a jump, to = return feet point
+    | "bonusplatform" // bonus-stage entrance: p = ground/base point, enter on the raised deck, to = return feet point
     | "worldmap" // campaign diorama: p/yaw move its frame; pts are local hub feet coordinates in campaign order
     | "tumblezone" // invisible ragdoll trigger: p center, s bounds
     | "coastwall" // invisible continuous safety wall: p base, pts XZ path, w thickness, rise height
