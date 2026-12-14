@@ -378,6 +378,7 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
 .game-results-actions .game-menu-button { min-height:7vh; font-size:var(--menu-action); }
 .game-over-copy { bottom:13vh; width:86vw; max-width:none; gap:2vh 4vw; }
 .game-over-title { font-size:clamp(48px,12vh,144px); }
+.game-over-title:lang(ko) { line-height:1.1; }
 .game-over-question { font-size:var(--menu-action); }
 .game-over-actions { width:24vw; }
 .game-over-actions .game-menu-button { font-size:var(--menu-action); min-height:8vh; }
@@ -405,7 +406,7 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
   .game-save-browser .game-slot-detail { font-size:var(--menu-section); }
   .game-results-card { width:100%; max-height:66vh; align-self:end; }
   .game-results-actions .game-menu-button { min-height:6vh; }
-  .game-over-actions { width:26vw; min-width:0; }
+  .game-over-actions { width:26vw; }
   .game-over-copy { width:90vw; }
   .game-over-question { font-size:var(--menu-section); }
 }
@@ -515,7 +516,6 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
 :is(body[data-prompt-family="touch"],body.tc-on) .game-results-actions .game-menu-button {
   font-size:clamp(18px,5vw,30px); padding:8px;
 }
-:is(body[data-prompt-family="touch"],body.tc-on) .game-over-actions { width:max(96px,26vw); }
 @media(max-aspect-ratio:1/1) {
   :is(body[data-prompt-family="touch"],body.tc-on) .game-options-layout .game-toggle {
     flex-direction:column; flex-wrap:nowrap; justify-content:center; min-height:68px;
@@ -534,6 +534,16 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
   }
   :is(body[data-prompt-family="touch"],body.tc-on) .game-screen-confirm-quit-main .game-menu-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  /* A filled slot shares its first line between the slot number and progress. */
+  .game-save-browser .game-save-slot-inner:has(.game-slot-preview) {
+    grid-template-columns:minmax(0,.95fr) minmax(0,1fr) minmax(0,.55fr);
+    grid-template-rows:repeat(3,minmax(0,1fr)); gap:0 .7vw;
+  }
+  .game-save-browser .game-slot-preview { grid-row:1/-1; }
+  .game-save-browser .game-slot-level { grid-column:2/-1; }
+  .game-save-browser .game-slot-preview ~ .game-slot-detail { grid-column:3; grid-row:1; }
+  .game-save-browser .game-slot-preview ~ .game-slot-date { grid-column:2/-1; grid-row:3; }
+  :is(body[data-prompt-family="touch"],body.tc-on) .game-save-browser .game-slot-date { font-size:clamp(11px,3.8vh,14px); }
   :is(body[data-prompt-family="touch"],body.tc-on) .game-save-browser .game-slot-number,
   :is(body[data-prompt-family="touch"],body.tc-on) .game-save-browser .game-slot-detail { font-size:16px; }
   :is(body[data-prompt-family="touch"],body.tc-on) .game-save-browser .game-slot-level { font-size:14px; }
@@ -664,6 +674,7 @@ body.game-flow-vortex .game-shell:has(.game-screen-launch)::before {
   min-height:48px;
 }
 .game-language-card .game-panel-title { margin-bottom:1vh; }
+.game-options-layout .game-language strong { min-width:0; max-width:100%; }
 html:not(:lang(en)) .game-options-layout .game-toggle {
   flex-wrap:wrap;
   row-gap:.1em;

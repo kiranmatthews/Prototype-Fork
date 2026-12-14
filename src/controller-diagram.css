@@ -61,4 +61,28 @@
   }
   .controller-diagram figcaption { font-size: clamp(14px, 4.2vh, 21px); }
   .controller-diagram-bindings > div { padding-block: .06em; }
+
+  /* A paired controller still shares the phone screen with the touch pager. */
+  :is(body[data-prompt-family="touch"], body.tc-on) .controller-diagram {
+    grid-template-areas: "caption bindings" "picture bindings";
+    grid-template-columns: minmax(0, .7fr) minmax(0, 2fr);
+  }
+  :is(body[data-prompt-family="touch"], body.tc-on) .controller-diagram-bindings {
+    grid-template: repeat(6, auto) / repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    column-gap: 2vw;
+  }
+  :is(body[data-prompt-family="touch"], body.tc-on) .controller-diagram-bindings > div {
+    gap: .4em;
+    padding-block: 0;
+  }
+}
+
+/* Give translated bindings more room beside the controller on narrower TVs. */
+@media (orientation: landscape) and (min-height: 501px) and ((max-aspect-ratio: 5/3) or (max-height: 599px)) {
+  .controller-diagram {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr);
+    font-size: min(var(--menu-body), 2.25vw);
+  }
+  .controller-diagram-bindings > div { padding-block: .12em; }
 }

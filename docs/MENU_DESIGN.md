@@ -27,8 +27,9 @@ levels or importing files. The editor has no loop requirement control.
 Modern mode's gameplay life readout is one Roo PNG line (`3 DEATHS`) centred
 below the portrait/SPECIAL ring. It uses the shared menu action size and the
 same 0.882 cap-height conversion as menu PNG lettering, in both direct DOM
-and native pre-CRT rendering. Classic retains its large adjacent life count;
-competition's avatar-only and Bonus visibility rules are unchanged.
+and native pre-CRT rendering. Classic shows a large reserve count beside the
+portrait. Keep **0** visible for the final playable attempt. Game Over follows
+a death at 0. Competition's avatar-only and Bonus visibility rules are unchanged.
 
 Player-facing menus are game screens, composed for a TV frame. They must not behave like scrolling web pages.
 
@@ -79,7 +80,7 @@ touch landscape. Overflow stays inside the bounded action list. Home has no
 Save Offline action or offline-save status copy. Update Game appears only when
 an actual new release is available.
 
-For local visual review, open `menu-review.html?playtest` at MAX/native. The catalogue exposes 26 screens, including home/map Options, every confirmation, both result types, the competition introduction, guide, judges, standings, win and loss. Save previews and competition results are memory-only fixtures. The review entry is excluded from the production build. Audit layout checks viewport bounds, clipped controls, touch targets, page width, table cells and the full standings table. It does not replace visual inspection of text or actual gameplay navigation.
+For local visual review, open `menu-review.html?playtest` at MAX/native. The catalogue exposes 27 screens, including home/map Options, the language picker, every confirmation, both result types, the competition introduction, guide, judges, standings, win and loss. Save previews and competition results are memory-only fixtures. The review entry is excluded from the production build. Audit layout checks viewport bounds, clipped controls, touch targets, save slot contents, page width, table cells, Cup introduction visibility and the full standings table. It does not replace visual inspection of text or actual gameplay navigation.
 
 The Jungle Cup running clock uses the teal/blue Roo PNG atlas (`bonus` palette), through the shared DOM decorator and pre-CRT competition painter. Its live time remains semantic text; the run label keeps the existing secondary type.
 
@@ -147,10 +148,12 @@ resource release. `tools/test-loading-vortex-lifecycle.mjs` checks cancellation,
 late messages, failure coverage, timeout and repeated cleanup. These are focused
 checks, outside the Pages publishing path.
 
-`tools/test-menus-responsive-browser.mjs` covers all 26 catalogue screens, all adaptive
+`tools/test-menus-responsive-browser.mjs` covers all 27 catalogue screens, all adaptive
 guide pages, real touch actions, bounded swipes/focus, PNG labels and table cells.
 It supports `MENU_BROWSER=webkit`, `MENU_PROFILE=320x568,568x320,390x844`,
 `MENU_TOUCH=false` and `MENU_CUP=waterpark-cup` for additional compact/Cup checks.
+Use `MENU_LANGUAGES=all` or a list such as `MENU_LANGUAGES=fr,ko,pt-BR` to repeat
+the selected screens’ layout audits in those languages.
 `tools/test-level-stats-touch.mjs` exercises actual map entry and course launch with
 touch, keyboard and PlayStation prompts. `tools/test-menu-loading-browser.mjs`
 delays fonts, assets, warmup and final preparation and checks retained loading

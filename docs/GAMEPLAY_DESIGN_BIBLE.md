@@ -136,6 +136,8 @@ Introduce the crate vocabulary a section needs, then combine it into an order pu
 
 Put a life where collecting it asks for some extra risk. The player's mode controls what that pickup awards.
 
+In Classic the counter shows reserve lives. **Zero lives is a playable final attempt.** Dying at 1 spends the last reserve and respawns the player at 0. They can still finish the level or earn another life. Game Over occurs only when a death would consume a reserve and the player already has 0. Bonus attempts are free. In Modern, a life pickup removes one recorded death, down to zero. See [Play modes](PLAY_MODES.md).
+
 ### VI.4 Clearing the level and breaking every box
 
 Design both routes. Bonus rooms can hold dense vertical and return-trip puzzles. At a fork, signal the dead end before a one-way drop. Decide which boxes or remote switches affect the all-box goal, whether a vehicle destroys a way back, and what happens after a failed optional attempt. Keep the no-death and all-box goals independent by default.

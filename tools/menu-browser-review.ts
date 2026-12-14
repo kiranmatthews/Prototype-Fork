@@ -19,7 +19,7 @@ flow.callbacks.onNewGame=(slot:number)=>actions.push(`new:${slot}`);flow.callbac
 flow.callbacks.onSaveGame=()=>false;flow.callbacks.onAutosaveChange=()=>false;flow.callbacks.onQuitToMain=()=>false;
 flow.callbacks.onResultsRetry=()=>actions.push('results:retry');flow.callbacks.onResultsContinue=()=>actions.push('results:continue');
 flow.callbacks.onGameOverRetry=()=>actions.push('gameover:retry');flow.callbacks.onGameOverQuit=()=>actions.push('gameover:quit');
-const selectors=['launch','new-slots','load-slots','pause','map-pause','options','home-options','map-options','level-select','progress','save-load','confirm-new','confirm-save','confirm-load','confirm-quit-main','confirm-level-select','trick-guide','gameover','results','time-trial','cup-intro','cup-guide','cup-judges','cup-standings','cup-final-win','cup-final-loss'];
+const selectors=['launch','new-slots','load-slots','pause','map-pause','options','home-options','map-options','language','level-select','progress','save-load','confirm-new','confirm-save','confirm-load','confirm-quit-main','confirm-level-select','trick-guide','gameover','results','time-trial','cup-intro','cup-guide','cup-judges','cup-standings','cup-final-win','cup-final-loss'];
 const colouredReview=new URLSearchParams(location.search).has('colouredGems');
 if(colouredReview)selectors.push('dusty-level-stats','dusty-map-board');
 const panel=document.createElement('div');panel.id='menu-review';panel.className='side-wrap';
@@ -53,7 +53,10 @@ function show(name:string){
   }else if(name==='dusty-level-stats'){
     flow.showMapSection('level-select');flow.levelSelectIsland='island-5';flow.levelSelectKey='bryce-canyon';flow.render();
   }else if(name.startsWith('cup-')){
-    flow.hide();fixture=new JungleCupEvent(()=>.5);
+    flow.hide();
+    // The fixture clicks Guide before the next game frame can sync the input gate.
+    g.competitionUI.setInputBlocked(flow.blocksGameplay);
+    fixture=new JungleCupEvent(()=>.5);
     if(!['cup-intro','cup-guide'].includes(name))for(let i=0;i<(name.includes('final')?3:1);i++){
       fixture.startRun();fixture.stepPresentation(3);fixture.stepRun(60,name.includes('loss')?100:48000,false,true);fixture.stepFinish(1,true,true);fixture.stepPresentation(3);
       if(name!=='cup-judges')fixture.showStandings();
@@ -92,7 +95,24 @@ function audit(){
     const host=scrollHost(node);if(host){if(!inViewport(host.getBoundingClientRect()))problems.push('scroll region outside screen');continue;}
     if(!inViewport(rect))problems.push(node.textContent.trim());
   }
-  for(const table of root.querySelectorAll('.comp-table-wrap'))if(table.scrollHeight>table.clientHeight+2&&!scrollHost(table))problems.push('standings clipped');
+  for(const table of root.querySelectorAll('.comp-table-wrap')){
+    if(table.scrollHeight>table.clientHeight+2&&!scrollHost(table))problems.push('standings clipped');
+    if(table.scrollWidth>table.clientWidth+1)problems.push('standings require horizontal scrolling');
+  }
+  const intro=root.querySelector('.comp-intro-body');
+  const content=intro?.parentElement;
+  if(content&&intro.getBoundingClientRect().top+content.scrollTop<content.getBoundingClientRect().top-1)
+    problems.push('top of Cup introduction unreachable');
+  for(const guide of root.querySelectorAll('.game-trick-content,.comp-guide-grid'))
+    if(guide.scrollHeight>guide.clientHeight+1)problems.push('guide page clipped');
+  for(const slot of root.querySelectorAll('.game-save-slot')){
+    const r=slot.getBoundingClientRect();
+    for(const child of slot.querySelectorAll('.game-save-slot-inner > *')){
+      const box=child.getBoundingClientRect();
+      if(visible(child)&&(box.top<r.top-1||box.bottom>r.bottom+1||box.left<r.left-1||box.right>r.right+1))
+        problems.push('save slot overflow '+child.className);
+    }
+  }
   for(const button of root.querySelectorAll('button')){
     const r=button.getBoundingClientRect();if(!visible(button))continue;
     const scroll=scrollHost(button);

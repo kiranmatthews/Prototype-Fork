@@ -462,7 +462,9 @@ export function snapshotGameFlowSurface(
               .replace(/\s+/g, " ")
               .trim(),
         valueLabel: (value?.textContent ?? "").trim(),
-        stacked: toggle && style.flexDirection === "column",
+        // A localized value can wrap below its label even in a row layout.
+        stacked: toggle && (style.flexDirection === "column" ||
+          !!(labelRect && valueRect && valueRect.y >= labelRect.y + labelRect.height - 1)),
         paddingLeft: finiteCssNumber(style.paddingLeft, 25),
         paddingRight: finiteCssNumber(style.paddingRight, 25),
         gap: finiteCssNumber(style.columnGap, 12),
@@ -898,8 +900,9 @@ export class GameFlowSurface {
       if (button.kind === "toggle" && button.stacked) {
         const size = button.fontSize * .882;
         ctx.textAlign = 'center'; ctx.fillStyle = button.color;
-        for (const [label, offset] of [[button.label, -.8], [button.valueLabel, .8]] as const) {
-          const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2 + offset * button.fontSize;
+        const offset = Math.min(.8 * button.fontSize, rect.height / 4);
+        for (const [label, dy] of [[button.label, -offset], [button.valueLabel, offset]] as const) {
+          const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2 + dy;
           if (!png(rooMenuText(label), x, y, {size, palette:button.rooPalette, align:'center', maxWidth:Math.max(1,rect.width-16)})) ctx.fillText(label,x,y,Math.max(1,rect.width-16));
         }
       } else if (button.kind === "toggle") {

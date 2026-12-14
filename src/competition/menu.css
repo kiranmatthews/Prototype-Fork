@@ -10,7 +10,7 @@
 .comp-content { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .comp-content h2 { font:var(--menu-section)/1.2 Roo,Impact,sans-serif; color:#ffd575; text-align:center; margin:0 0 2vh; }
 .comp-content p { font:var(--menu-body)/1.35 'Staging Secondary',Impact,sans-serif; color:#efe3cc; margin:1.5vh 0; }
-.comp-intro .comp-content { display:flex; align-items:center; }
+.comp-intro .comp-content { display:flex; align-items:safe center; }
 .comp-intro-body { display:grid; grid-template-columns:26% minmax(0,1fr); align-items:center; gap:4vw; width:100%; }
 .comp-cup { width:100%; max-height:35vh; }
 .comp-cup svg { width:100%; height:32vh; }
@@ -33,10 +33,16 @@
 .comp-run-summary strong { font:var(--menu-section)/1 Roo,Impact,sans-serif; color:#ffd575; }
 .comp-history { display:flex; justify-content:center; gap:4vw; margin:1.5vh 0 0; font-size:var(--menu-caption); }
 .comp-history b { color:#ffd575; margin-left:1vw; }
-.comp-table-wrap { min-width:0; overflow-x:auto; }
+/* The results podium and the standings table share the available width. */
+.comp-table-wrap { min-width:0; overflow-x:auto; container-type:inline-size; }
+.comp-run-number { display:none; }
+@container (max-width:350px) {
+  .comp-run-label { display:none; }
+  .comp-run-number { display:inline; }
+}
 .comp-table-wrap table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 .comp-table-wrap th,.comp-table-wrap td { padding:.8vh .8vw; border-bottom:1px solid #36505a; text-align:right; font-size:var(--menu-body); white-space:nowrap; }
-.comp-table-wrap thead th { font-size:var(--menu-caption); color:#e8d5ad; }
+.comp-table-wrap thead th { font-size:clamp(12px,3.2cqi,var(--menu-caption)); color:#e8d5ad; }
 .comp-table-wrap th:first-child,.comp-table-wrap td:first-child { text-align:center; }
 .comp-table-wrap th:nth-child(2) { text-align:left; }
 .comp-table-wrap tbody th { display:flex; align-items:center; gap:1vw; font-weight:400; }
@@ -83,8 +89,8 @@
   .comp-judge { padding:1vh .8vw; }
   .comp-judge small { font-size:14px; }
   .comp-run-summary { flex-wrap:wrap; justify-content:center; }
-  .comp-table-wrap th,.comp-table-wrap td { padding:1vh .6vw; font-size:16px; }
-  .comp-table-wrap thead th { font-size:14px; }
+  .comp-table-wrap th,.comp-table-wrap td { padding:1vh .6vw; font-size:min(16px,5.4cqi); }
+  .comp-table-wrap thead th { font-size:clamp(12px,3.2cqi,14px); }
   .comp-table-wrap .comp-avatar { display:none; }
   .comp-podium { gap:1vw; }
   .comp-podium > div { padding:.8vh 1vw; gap:.5vh .8vw; }

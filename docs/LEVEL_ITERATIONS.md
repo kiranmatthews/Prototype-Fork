@@ -17846,3 +17846,11 @@ Both camera views passed the gap, missed rail, normal grind and small-wall check
 Playable in Side Platform Lab at MAX/native about 12 minutes after the request. A successful exit swaps the raised gold question mark for the existing carved stone circle, tinted slate. The collision deck stays in place. Dying in the bonus keeps the entrance open.
 
 In Chromium, a fall in the bonus led back to the marked pad. Entering again and reaching the exit left one solid, closed stone. A checkpoint respawn kept it spent and a fresh run restored the question mark. The browser logged no errors. The packaged models, a delayed load during restart, the bonus artwork and checkpoint tests, the build and the release size check all passed.
+
+## 2026-12-14 — Localized menus and Classic's last attempt
+
+Playable in Chromium at MAX/native about 24 minutes after the request. On short phones, filled save slots share the top line between the slot number and percentage so the course and date each have their own line. The Options artwork follows wrapped values, Game Over gives both choices room, and the Cup keeps its introduction reachable and its totals visible. The controller guide fits long translations on 4:3 displays and uses two columns of bindings on short touch screens.
+
+Classic still gives a final attempt at 0 lives. The game bible, agent instructions, play mode notes and all eight menu languages now say so. The trick guide explains side-view rotation, and Cup results use the current Collectibles name.
+
+Reviewed 27 menu variants in eight languages at eight sizes from 320 × 568 to 1920 × 1080, including both phone orientations and 4:3. Checked the guide pages, six controller layouts and all 35 selectable course details. Touch input switched languages and play modes, selected a save slot and answered the Game Over prompt. The campaign death test covered both the respawn from 1 to 0 and the next death at 0.

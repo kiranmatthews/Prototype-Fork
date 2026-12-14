@@ -4,7 +4,7 @@ import { DECK_TRICKS, GRAB_TRICKS, GRIND_TRICKS } from './skateTricks';
 import { SPECIAL_TRICKS } from './specialTricks';
 import { CONST } from './tuning';
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-export const TRICK_GUIDE_INTRO = 'Tap a face button with a direction. Short direction taps choose a trick; holding left or right also rotates the rider. Release grabs and catch flips before landing.';
+export const TRICK_GUIDE_INTRO = 'Tap a face button with a direction. To rotate, hold Up or Down in side view, or Left or Right in other views. Release grabs and catch flips before landing.';
 export function trickGuidePages(): string[] {
   const table=(rows:readonly {direction:string;label:string;points:number}[])=>`<table><thead><tr><th>${esc(t("DIRECTION"))}</th><th>${esc(t("TRICK"))}</th><th>${esc(t("BASE"))}</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${esc(label(row.direction))}</td><td>${esc(label(row.label))}</td><td>${row.points.toLocaleString(getLanguage())}</td></tr>`).join('')}</tbody></table>`;
   return [

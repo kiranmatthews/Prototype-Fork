@@ -39,8 +39,9 @@ try {
    await page.waitForFunction(()=>window.__menuReview&&!window.__game.gameFlow.transitionActive,null,{timeout:90000});
    await page.locator('[aria-label="Review prompts"]').selectOption(prompts);
    const screens=await page.evaluate(()=>window.__menuReview.selectors);
-   assert.equal(screens.length,26,'catalogue must cover each GameFlow and Cup screen plus home/map variants');
-   for(const screen of screens.filter(screen=>!process.env.MENU_SCREENS||process.env.MENU_SCREENS.split(',').includes(screen))){
+   assert.equal(screens.length,27,'catalogue must cover each GameFlow and Cup screen plus home/map variants');
+   const selectedScreens=screens.filter(screen=>!process.env.MENU_SCREENS||process.env.MENU_SCREENS.split(',').includes(screen));
+   for(const screen of selectedScreens){
     await page.evaluate(async({screen,courseId})=>{
      window.__menuReview.show(screen);
      if(courseId&&screen.startsWith('cup-')){
@@ -184,6 +185,26 @@ try {
    assert.equal(await page.locator('.game-shell').getAttribute('aria-modal'),'true');
    assert.equal(await page.evaluate(()=>window.__game.gameFlow.currentScreen),'pause');
    report.navigation.push({lite,width,height,debugToggle:true});
+   // Reuse the game and its in-memory saves across localized layout checks.
+   if(process.env.MENU_LANGUAGES){
+    const languages=await page.evaluate(async()=> (await import('/src/i18n/index.ts')).languageCodes);
+    for(const language of process.env.MENU_LANGUAGES==='all'?languages:process.env.MENU_LANGUAGES.split(',')){
+     assert.ok(languages.includes(language),'Unknown game language '+language);
+     await page.evaluate(async code=>(await import('/src/i18n/index.ts')).setLanguage(code),language);
+     for(const screen of selectedScreens){
+      const layout=await page.evaluate(async name=>{
+       const {waitForRooMenuText}=await import('/src/roo-type/menu.ts');
+       window.__menuReview.show(name);
+       if(name==='cup-guide'&&!window.__menuReview.root.querySelector('.comp-guide-grid'))throw Error('Cup guide did not open');
+       await waitForRooMenuText(window.__menuReview.root);
+       await document.fonts.ready;
+       return window.__menuReview.audit();
+      },screen);
+      assert.deepEqual(layout.problems,[],`${language} ${screen} ${width}x${height}: ${layout.problems.join(', ')}`);
+      report.layouts.push({...configuration,lite,screen,language});
+     }
+    }
+   }
    await context.close();
   }
  }

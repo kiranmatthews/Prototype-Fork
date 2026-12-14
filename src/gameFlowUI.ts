@@ -1577,7 +1577,7 @@ export class GameFlowUI {
         modeButton.setAttribute('aria-label', `Play mode: ${mode}. Activate to switch.`);
         description.textContent = mode === 'modern'
           ? t("Endless lives. Deaths are counted. No Game Over.")
-          : t("Limited lives. Lose your last life and face Game Over.");
+          : t("Limited lives. You get one last try at zero.");
       };
       syncMode();
       toggles.append(modeButton, description);

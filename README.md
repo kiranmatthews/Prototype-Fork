@@ -99,12 +99,12 @@ input. Trick gates display both the required move and its input recipe on the
 lock.
 
 On a rail, hold a direction before releasing Jump to hop toward that side.
-Release Jump from neutral to keep the rail's launch line; left/right pressed
-after takeoff spins without moving you sideways. Press Grind again in the air
-and hold it to catch the same rail on descent or a neighbouring rail during a
-transfer. Keeping the old Grind hold does not count; landing on a rail without
-the new press bails. A held transfer direction does not also spin: release it,
-then press again to add a rotation.
+Release Jump from neutral to keep the rail's launch line. After takeoff, hold
+Up or Down to spin in side view, or Left or Right in other views. Press
+Grind again in the air and hold it to catch the same rail on descent or a
+neighbouring rail during a transfer. You need a fresh press to avoid bailing.
+To spin after a directional hop, release the direction you used to launch
+and press it again.
 Jump charge and stick deflection control transfer distance; R2 and grabs do
 not change the flight path.
 
@@ -126,8 +126,12 @@ presses within 0.3 s) to perform the risky emergency eject, Abandon Ship; holdin
 the second press charges it. A press held longer than a tap still loads the
 landing's ollie, and a press a wall has claimed is still its Wallplant. A mounted
 trampoline flight has no double jump: one tap there does nothing, and the double
-tap abandons the board. The menu’s **STANDARD RULE** switch selects classic
-lives or the optional Endless Deaths score/death-count ruleset.
+tap abandons the board.
+
+Open **Options → Play mode** on the title screen or Island World Map to
+switch between [Classic and Modern](docs/PLAY_MODES.md). Classic gives you a
+final attempt at **0 lives**. Dying with no reserves left ends the game.
+Modern counts deaths and lets you keep playing.
 
 During mounted vert air, the next fresh Jump press/release attempts one spine
 transfer; one further fresh press/release abandons the board. Landing resets the
