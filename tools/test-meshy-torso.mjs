@@ -136,7 +136,27 @@ try {
   }
   assert.deepEqual(toon.attributes.skinWeight.array, component.mesh.geometry.attributes.skinWeight.array);
   assert.equal(toon.morphAttributes.position.length, 2);
+  assert.equal(toon.attributes.normal.count, ids.length);
+  assert.equal(toon.morphAttributes.normal.length, 2);
+  for (const delta of toon.morphAttributes.normal) {
+    for (let i = 0; i < ids.length; i++) {
+      const n = new THREE.Vector3().fromBufferAttribute(toon.attributes.normal, i);
+      n.add(new THREE.Vector3().fromBufferAttribute(delta, i));
+      assert.ok(Math.abs(n.length() - 1) < 1e-5, 'the tank and ribs stay smoothly lit as their shape changes');
+    }
+  }
   toon.dispose();
+  // Re-entering a park after skating elsewhere, the garment already has wind weights.
+  const moving = component.mesh.geometry.clone();
+  const clothWeights = new THREE.BufferAttribute(new Float32Array(ids.length).fill(.75), 1);
+  moving.setAttribute('clothWeight', clothWeights);
+  const returned = toonTorso(moving);
+  for (let i = 0; i < ids.length; i++) {
+    assert.equal(returned.attributes.clothWeight.getX(i), ids[i] ? 0 : .75);
+    assert.equal(clothWeights.getX(i), .75, 'the original wind painting stays intact');
+  }
+  returned.dispose();
+  moving.dispose();
   assert.equal(component.mesh.geometry.getAttribute('shopifyBonePart'), undefined);
   assert.equal(component.mesh.geometry.getAttribute('normal'), undefined);
   assert.equal(component.mesh.geometry.getAttribute('uv').count, 6758);

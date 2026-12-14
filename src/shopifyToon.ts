@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {toonSkull, toonTorso} from './character/shopifyToonGeometry';
+import {pinTorsoBones, smoothToonGeometry, toonTorso} from './character/shopifyToonGeometry';
 import type {SceneRenderCallback} from './frozenScenePass';
 import {UNITY_SMAA_SOURCES, loadUnitySmaaLookup} from './unitySmaa';
 import {PARK_SCALE} from './shopifySkate/riderScale';
@@ -97,6 +97,13 @@ function applyToon(shader: Shader, binding: Binding, boneColor: THREE.IUniform<T
   shader.uniforms.shopifyShadowed = binding.shadowed;
   // The rider's small rigid parts are drawn as one mesh (character/rigidMeshBatch.ts): each keeps a surface of its own.
   let part = shader.vertexShader.includes('attribute float rigidPart') ? 'rigidPart' : '0.';
+  if (shader.defines?.SHOPIFY_STRETCH) {
+    // Before rigidMeshBatch applies the part's animated normal matrix.
+    shader.vertexShader = 'attribute vec3 shopifyNormalDelta;\n' + shader.vertexShader.replace(
+      '#include <beginnormal_vertex>',
+      '#include <beginnormal_vertex>\nobjectNormal += shopifyNormalDelta * rigidState[int(rigidPart)].x;',
+    );
+  }
   if (shader.defines?.SHOPIFY_TORSO) {
     shader.uniforms.shopifyBoneColor = boneColor;
     shader.vertexShader = 'attribute float shopifyBonePart;\n' + shader.vertexShader;
@@ -153,6 +160,7 @@ export class ShopifyToonPipeline {
   private readonly clearColour = new Float32Array([0, 0, 0, 1]);
   private readonly haze = new THREE.Color();
   private character: THREE.Object3D | null = null;
+  private riderBatches: THREE.Object3D | null = null;
   private readonly boneColor = {value: new THREE.Color()};
   private readonly riderSurfaces: {mesh: THREE.Mesh; source: THREE.BufferGeometry; toon: THREE.BufferGeometry}[] = [];
   private nextSurface = 0;
@@ -231,20 +239,40 @@ export class ShopifyToonPipeline {
     renderer.renderBufferDirect = this.draw;
   }
 
-  /** Keep the two toon meshes for this rider while the park is active.
-   * Everything under this root takes the character's thinner ink line. */
+  /** The artist hands can finish loading and replace the batches on the same rider. */
   setCharacter(root: THREE.Object3D | null): void {
-    if (root === this.character) return;
+    if (root === this.character && (!this.riderBatches || this.riderBatches.parent)) return;
+    this.riderBatches = null;
     for (const {toon} of this.riderSurfaces) toon.dispose();
     this.riderSurfaces.length = 0;
     this.character = root; this.characters = new WeakMap();
     root?.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
-      // Follow the arm material itself, including any change to its tint.
-      if (node.material.name === 'character-bone-clay') this.boneColor.value = node.material.color;
-      const make = node.userData.meshyHeadRuntime ? toonSkull : node.userData.meshyTorsoRuntime ? toonTorso : null;
-      if (make) this.riderSurfaces.push({mesh: node, source: node.geometry, toon: make(node.geometry)});
+      const data = node.userData;
+      if (data.characterRenderProxy) this.riderBatches = node.parent;
+      // Keep the live arm colour and leave the original batched sources untouched.
+      if (node.material.name === 'character-bone-clay' && !data.characterRenderProxy) this.boneColor.value = node.material.color;
+      if (node.geometry.hasAttribute('normal')) return;
+      if (!data.meshyHeadRuntime && !data.meshyTorsoRuntime && !data.meshyShortsRuntime &&
+          !data.stretchableBonePart && !data.characterRenderProxy) return;
+      const source = node.geometry;
+      this.riderSurfaces.push({mesh: node, source, toon: data.meshyTorsoRuntime ? toonTorso(source) : smoothToonGeometry(source)});
     });
+  }
+
+  private setRiderGeometry(active: boolean): void {
+    for (const {mesh, source, toon} of this.riderSurfaces) {
+      // While the batch owns the draw, its disabled originals must keep
+      // their geometry for the batch's per-frame validation.
+      if (!mesh.layers.mask && mesh.geometry === source) continue;
+      // ClothWind paints these only on the first movement with a loaded fabric texture.
+      if (active && source.hasAttribute('clothWeight') && !toon.hasAttribute('clothWeight')) {
+        toon.setAttribute('clothNormal', source.getAttribute('clothNormal').clone());
+        toon.setAttribute('clothWeight', source.getAttribute('clothWeight').clone());
+        pinTorsoBones(toon);
+      }
+      mesh.geometry = active ? toon : source;
+    }
   }
 
   /** (`width` and `height` are of the picture the world is drawn into, which a large screen is filled from) */
@@ -316,6 +344,7 @@ export class ShopifyToonPipeline {
     try {
       // (a program is made for the image it draws into: the world's own)
       renderer.setRenderTarget(this.world);
+      this.setRiderGeometry(true);
       waiting = renderer.compile(scene, camera) as unknown as Set<THREE.Material>;
       // The frame's own passes too: each for an image of this frame, but the one that may be the screen's.
       const screen = renderer.outputColorSpace === THREE.SRGBColorSpace ? this.materials.blend : null;
@@ -325,6 +354,7 @@ export class ShopifyToonPipeline {
         for (const made of renderer.compile(this.triangle, this.flat) as unknown as Set<THREE.Material>) waiting.add(made);
       }
     } finally {
+      this.setRiderGeometry(false);
       for (const [mesh, material] of own) mesh.material = material;
       renderer.setRenderTarget(previous);
     }
@@ -397,10 +427,10 @@ export class ShopifyToonPipeline {
     this.drawing = true;
     try {
       // The original Meshy geometry is shared with other views of the rider.
-      for (const {mesh, toon} of this.riderSurfaces) mesh.geometry = toon;
+      this.setRiderGeometry(true);
       renderer.render(scene, camera);
     } finally {
-      for (const {mesh, source} of this.riderSurfaces) mesh.geometry = source;
+      this.setRiderGeometry(false);
       this.drawing = false;
       scene.background = background;
       renderer.setRenderTarget(this.world);
@@ -481,11 +511,10 @@ export class ShopifyToonPipeline {
 
   /** What a piece is drawn in: its own material, or a copy that follows it for a piece of the rider and for a material
    * the game shares between pieces (`userData.shared`), which may be drawn elsewhere in the same frame in a light of
-   * its own: the HUD's icon of a pickup lying in the park wears the pickup's material. (The one mesh the game makes
-   * of the rider's small pieces wears a copy of the game's own making, which is changed as any material is.) */
+   * its own: the HUD's icon of a pickup lying in the park wears the pickup's material. */
   private wears(material: THREE.Material, object: THREE.Object3D): THREE.Material {
-    if (material.userData.shopifyInk === true || !lit(material) || object.userData.characterRenderProxy === true
-      || this.uncopied.has(material) || (material.userData.shared !== true && !this.isCharacter(object))) return material;
+    if (material.userData.shopifyInk === true || !lit(material) || this.uncopied.has(material)
+      || (material.userData.shared !== true && !this.isCharacter(object))) return material;
     let standIn = this.standIns.get(material);
     if (!standIn) {
       let copy: THREE.Material;
@@ -512,12 +541,15 @@ export class ShopifyToonPipeline {
       standIn.frame = this.frames;
     }
     // Apply after follow(), which also copies the original flat shading.
-    if (copy instanceof THREE.MeshStandardMaterial) {
-      if (object.userData.meshyHeadRuntime) {
-        copy.flatShading = false;
-        copy.defines.SHOPIFY_SKULL = 1;
-      }
-      if (object.userData.meshyTorsoRuntime) copy.defines.SHOPIFY_TORSO = 1;
+    const data = object.userData;
+    if ((data.characterPart || data.riggedCartoonHandSurface || data.riggedCartoonHandDecoration || data.characterRenderProxy)
+        && 'flatShading' in copy && this.isCharacter(object)) {
+      copy.flatShading = false;
+      copy.defines ??= {};
+      copy.defines.SHOPIFY_RIDER = 1;
+      if (data.meshyHeadRuntime) copy.defines.SHOPIFY_SKULL = 1;
+      if (data.meshyTorsoRuntime) copy.defines.SHOPIFY_TORSO = 1;
+      if (data.characterRenderProxy && material.name === 'character-bone-clay') copy.defines.SHOPIFY_STRETCH = 1;
     }
     return copy;
   }

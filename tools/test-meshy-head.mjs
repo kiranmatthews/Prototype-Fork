@@ -46,8 +46,8 @@ try {
   assert.equal(component.mesh.geometry.getIndex().count, 49608);
   assert.equal(MESHY_HEAD_ASSET.indexedVertices, 9930);
   // Coincident corners on opposite sides of a UV seam share their toon normal.
-  const { toonSkull } = await server.ssrLoadModule('/src/character/shopifyToonGeometry.ts');
-  const skull = toonSkull(component.mesh.geometry), corners = new Map();
+  const { smoothToonGeometry } = await server.ssrLoadModule('/src/character/shopifyToonGeometry.ts');
+  const skull = smoothToonGeometry(component.mesh.geometry), corners = new Map();
   assert.deepEqual(skull.index.array, component.mesh.geometry.index.array);
   for (let i = 0; i < skull.attributes.position.count; i++) {
     const key = new THREE.Vector3().fromBufferAttribute(skull.attributes.position, i).toArray().join(',');

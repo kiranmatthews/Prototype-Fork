@@ -47,9 +47,11 @@ const read = page => page.evaluate(() => {
   g.player.group.traverse(node => {
     if (!node.isMesh) return;
     if (node.userData.meshyHeadRuntime) out.rider.originalHead = node.material.flatShading && !node.geometry.hasAttribute('normal');
-    if (node.userData.meshyTorsoRuntime) out.rider.originalTorso = !node.geometry.hasAttribute('shopifyBonePart');
+    if (node.userData.meshyTorsoRuntime) out.rider.originalTorso = node.material.flatShading &&
+      !node.geometry.hasAttribute('shopifyBonePart') && !node.geometry.hasAttribute('normal');
+    if (node.userData.meshyShortsRuntime) out.rider.originalShorts = node.material.flatShading && !node.geometry.hasAttribute('normal');
     if (node.material?.name === 'character-bone-clay') out.rider.ivory = node.material.color.toArray().map(Math.fround);
-    if (node.userData.characterRenderProxy) { out.rider.proxies++; if (!node.visible) out.rider.hidden++; return; }
+    if (node.userData.characterRenderProxy) { out.rider.proxies++; if (!node.visible) out.rider.hidden++; }
     for (const material of Array.isArray(node.material) ? node.material : [node.material])
       if (material?.customProgramCacheKey().includes('|shopify-toon')) out.rider.changed.push(`${node.name}: ${material.name}`);
   });
@@ -57,6 +59,16 @@ const read = page => page.evaluate(() => {
     const programs = g.renderer.info.programs, gl = g.renderer.getContext();
     const skull = programs.find(p => p.cacheKey.includes('SHOPIFY_SKULL'))?.program;
     out.rider.skull = !!skull && gl.getAttribLocation(skull, 'normal') >= 0;
+    const limbs = programs.find(p => p.cacheKey.includes('SHOPIFY_STRETCH'))?.program;
+    out.rider.limbs = !!limbs && gl.getAttribLocation(limbs, 'normal') >= 0 && gl.getAttribLocation(limbs, 'shopifyNormalDelta') >= 0;
+    out.rider.flat = [];
+    g.player.group.traverseVisible(node => {
+      if (!node.isMesh || !node.layers.mask) return;
+      const data = node.userData;
+      if (!data.characterPart && !data.characterRenderProxy && !data.riggedCartoonHandSurface) return;
+      const copy = g.shopifyToon.standIns.get(node.material)?.copy;
+      if (!copy?.defines?.SHOPIFY_RIDER || copy.flatShading) out.rider.flat.push(node.name);
+    });
     const torso = programs.find(p => p.cacheKey.includes('SHOPIFY_TORSO'))?.program;
     const color = torso && gl.getUniformLocation(torso, 'shopifyBoneColor');
     if (color) out.rider.ribs = Array.from(gl.getUniform(torso, color));
@@ -109,9 +121,11 @@ const lightLag = (page, count) => page.evaluate(frameCount => new Promise(done =
 /** The rider's small rigid pieces are still drawn as one mesh a material, each of his own materials as it was made. */
 function riderIntact(state, when) {
   assert.deepEqual(state.rider.changed, [], `none of the rider's own materials is changed ${when}`);
-  assert.ok(state.rider.originalHead && state.rider.originalTorso, `the original Meshy surfaces are restored ${when}`);
+  assert.ok(state.rider.originalHead && state.rider.originalTorso && state.rider.originalShorts, `the original Meshy surfaces are restored ${when}`);
   if (state.toon.active) {
     assert.ok(state.rider.skull, `the skull has its own smooth toon program ${when}`);
+    assert.ok(state.rider.limbs, `the arm and leg normals follow the live thickness morph ${when}`);
+    assert.deepEqual(state.rider.flat, [], `the whole rider has smooth shadows ${when}`);
     assert.ok(state.rider.ivory && state.rider.ribs, `the arm and torso bone colours are available ${when}`);
     assert.deepEqual(state.rider.ribs, state.rider.ivory, `the torso shader receives the arm bone colour ${when}`);
   }
@@ -227,6 +241,28 @@ try {
   assert.ok(lag.draws > 0 && lag.programs > 1, `pieces are drawn in the archive's light (${lag.draws} draws by ${lag.programs} programs)`);
   assert.ok(lag.turned > .01, `while the camera turns (${lag.turned})`);
   assert.ok(lag.view < 1e-4 && lag.sun < 1e-4, `each with this frame's camera and sun (off by ${lag.view} and ${lag.sun})`);
+
+  // Lighting normals must never replace the fabric's own wind directions.
+  const wind = await desk.page.evaluate(() => {
+    const g = window.__game, gl = g.renderer.getContext();
+    return g.shopifyToon.riderSurfaces
+      .filter(({mesh}) => mesh.userData.meshyTorsoRuntime || mesh.userData.meshyShortsRuntime)
+      .map(({mesh, toon, source}) => {
+        const {clothWeight, clothNormal, shopifyBonePart} = toon.attributes;
+        const material = g.shopifyToon.standIns.get(mesh.material).copy;
+        const program = g.renderer.properties.get(material).currentProgram.program;
+        const wind = gl.getUniformLocation(program, 'clothWind');
+        return {
+          morphs: toon.morphAttributes.normal.length,
+          sent: wind && gl.getUniform(program, wind),
+          directions: clothNormal.array.every((n, i) => n === source.attributes.clothNormal.array[i]),
+          weights: clothWeight.array.every((w, i) => w === (shopifyBonePart?.getX(i) ? 0 : source.attributes.clothWeight.getX(i))),
+        };
+      });
+  });
+  assert.deepEqual(wind.map(g => g.morphs).sort(), [2, 3]);
+  assert.ok(wind.every(g => g.directions && g.weights && Math.abs(g.sent) > 0),
+    'both garments receive wind with the painted fabric weights and directions, and the ribs stay still');
 
   // ---- The archive's pixel budget, forced to bite at this size: the world is drawn smaller and fills the screen.
   stage('the rider is lit by this frame\'s camera and sun');

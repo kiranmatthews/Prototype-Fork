@@ -29,6 +29,20 @@ try {
   assert.deepEqual(batches.diagnostics, { enabled: true, sources: 3, batches: 1, savedDrawsPerPass: 2 });
   const proxy = batches.root.children[0];
   assert.equal(proxy.geometry.index.count, geometry.index.count * 3);
+  // Three coincident sets of palette coordinates, including one reflected part.
+  const { smoothToonGeometry } = await server.ssrLoadModule('/src/character/shopifyToonGeometry.ts');
+  const smooth = smoothToonGeometry(proxy.geometry);
+  const { normal, shopifyNormalDelta } = smooth.attributes;
+  const stride = geometry.attributes.position.count * 3;
+  for (const attribute of [normal, shopifyNormalDelta]) {
+    const first = attribute.array.slice(0, stride);
+    assert.ok(first.some(v => Math.abs(v) > .01));
+    for (let i = 1; i < 3; i++)
+      assert.deepEqual(attribute.array.slice(i * stride, (i + 1) * stride), first, 'same local normals before mirroring');
+  }
+  assert.deepEqual(smooth.index.array, proxy.geometry.index.array);
+  assert.equal(proxy.geometry.hasAttribute('shopifyNormalDelta'), false);
+  smooth.dispose();
   assert.equal(proxy.geometry.morphAttributes.position, undefined);
   assert.equal(proxy.frustumCulled, false);
   assert.equal(proxy.layers.mask, 4);

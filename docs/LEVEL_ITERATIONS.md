@@ -17870,3 +17870,11 @@ Playable in the main game at MAX/native about eight minutes after the request. I
 The skull has brighter midtones and lighter shadows. Its lighting now blends across triangles and texture seams, preserving the spikes, sockets and teeth. The park renderer restores the original meshes after each draw.
 
 Checked both parks at native resolution. The head and torso tests cover lighting at texture seams, the shirt boundary and skin weights. The browser check confirmed the skull uses vertex normals, the torso receives the arm colour and the regular materials return on leaving. Desktop, touch, build and release size checks passed.
+
+## 2026-12-14 — Smooth the whole rider in the Shopify parks and keep the cloth wind
+
+Playable at MAX/native about seven minutes after the request. The shadow transition on the skull now continues across BoneMan’s limbs, gloves, clothes and footwear. The original textures, ink lines and skull highlights stay in place. Mirrored arms and legs calculate their lighting in each piece’s own coordinates, and the normals follow the thickness and clothing morphs.
+
+The tank top and shorts keep the wind shader, painted weights and wind directions. The toon copy picks up those attributes even when they first appear after the rider starts moving. Four skeleton vertices that picked up red from the fabric texture are pinned against wind on that copy.
+
+Compared the GPU vertex positions at an identical pose with wind off, live, forward and reversed in both Beach and Atlantis. All 1,394 weighted shirt vertices and 1,935 shorts vertices responded. None of the 4,972 skeleton vertices in the torso moved with wind. Also checked mirrored batches, the original game’s wind in both stances, desktop and touch rendering, leaving and returning to the park, and the release size.

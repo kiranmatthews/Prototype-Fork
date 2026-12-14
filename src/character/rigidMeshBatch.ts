@@ -346,6 +346,8 @@ export class CharacterRigidMeshBatches {
     for (const part of geometries) part.dispose();
     if (!geometry) return;
     geometry.name = `character-rigid-palette-${sourceMaterial.name || sourceMaterial.type}`;
+    // A pass deriving vertex normals later needs the winding before batching.
+    geometry.userData.rigidMirrored = parts.map(part => part.mirrored);
     // Generic Box3.setFromObject authoring/frame helpers already measure the
     // original meshes. Palette-space vertices must not add fictitious bounds.
     geometry.boundingBox = new THREE.Box3();

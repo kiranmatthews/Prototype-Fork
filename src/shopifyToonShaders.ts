@@ -337,14 +337,16 @@ vec3 shopifyToon(vec3 albedo, float facing, float shadow) {
   float soft = max(fwidth(facing) * .5, 1e-4);
   #ifdef SHOPIFY_SKULL
     // The orange eyes and dark sockets have very little blue. Lift the
-    // ivory midtones more than those details and soften the band boundary.
+    // ivory midtones more than those details.
     albedo = mix(albedo, sqrt(albedo), .55 * smoothstep(.02, .25, albedo.b)) * 1.18;
+  #endif
+  #ifdef SHOPIFY_RIDER
     soft = max(soft, .08);
   #endif
   float lit = smoothstep(.18 - soft, .18 + soft, facing) * shadow;
   vec3 cool = albedo * vec3(.3277781, .3915725, .6866853);
   cool = max(mix(vec3(dot(cool, vec3(.2126, .7152, .0722))), cool, 1.15), vec3(0.));
-  #ifdef SHOPIFY_SKULL
+  #ifdef SHOPIFY_RIDER
     cool = mix(cool, albedo, .27);
   #endif
   return mix(cool, albedo, lit);
