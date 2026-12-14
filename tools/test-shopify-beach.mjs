@@ -131,13 +131,14 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 7);
+    assert.equal(start.geometryPolicy, 8);
     assert.ok(isReplayFile({...start, geometryPolicy: 2}));
     assert.ok(isReplayFile({...start, geometryPolicy: 3}));
     assert.ok(isReplayFile({...start, geometryPolicy: 4}));
     assert.ok(isReplayFile({...start, geometryPolicy: 5}));
     assert.ok(isReplayFile({...start, geometryPolicy: 6}));
-    assert.ok(!isReplayFile({...start, geometryPolicy: 8}));
+    assert.ok(isReplayFile({...start, geometryPolicy: 7}));
+    assert.ok(!isReplayFile({...start, geometryPolicy: 9}));
     const guideTake = {...start, geometryPolicy: 1};
     assert.ok(isReplayFile(guideTake));
     playback.begin(guideTake);
@@ -145,8 +146,29 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     await oldPark.shopifyPark.ready;
     scene.updateMatrixWorld(true);
     checkHedges(oldPark, true);
+    // The globe's lower bank and LED wall are separate, unnamed colliders.
+    // Keep the old split for recordings. The flat cap must stay ordinary ground.
+    const globeX = 26.854, globeZ = 43.593;
+    const globeSurface = (park, radius) => park.raycastGround(new THREE.Raycaster(
+      new THREE.Vector3(globeX + radius, 19, globeZ + .32), new THREE.Vector3(0, -1, 0), 0, 6,
+    ))[0].object;
+    assert.ok(!globeSurface(oldPark, 18.8).userData.vert);
+    assert.ok(!globeSurface(oldPark, 17.4).userData.vert);
     oldPark.dispose();
     playback.end();
+    const globeWall = globeSurface(level, 17.4);
+    assert.ok(globeSurface(level, 18.8).userData.vert && globeWall.userData.vert);
+    assert.ok(!globeSurface(level, 16).userData.vert);
+    // The cylinder remains solid outside a mounted approach on this vert.
+    const outward = new THREE.Vector3(1, 0, 0);
+    const insideLip = new THREE.Raycaster(new THREE.Vector3(globeX + 18, 20, globeZ), outward.clone().negate(), 0, 2);
+    const proxy = insideLip.intersectObjects(level.parkSurfaces.nearby(globeX + 17, globeZ), false)
+      .find(hit => hit.object.name === 'collider_server_roof');
+    assert.ok(proxy, 'globe cylinder is still present');
+    const proxyTop = new THREE.Box3().setFromObject(proxy.object).max.y;
+    const shielded = (normal, support) => level.parkSurfaces.shieldsRamp(proxy.object, proxy.point, normal, proxyTop, support);
+    assert.ok(shielded(outward, globeWall));
+    assert.ok(!shielded(outward) && !shielded(outward.clone().negate(), globeWall));
     const previous = {...start}; delete previous.geometryPolicy;
     playback.begin(previous);
     assert.equal(legacyGeometryReplay(), true);
@@ -325,6 +347,31 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     } finally { playback.end(); }
     const skim = besideRail();
     assert.ok(skim.rise < .1 && skim.push < .2 && skim.speed > 9 && p.grounded && !p.isBailing, JSON.stringify(skim));
+
+    // Approach both the corners and the flats of the cylinder behind the
+    // globe's coping. The wheels should return down the same curved face.
+    for (const [angle, offset] of [[0, 0], [30, 0], [90, 0], [180, 15], [270, -15]]) {
+      const a = angle * Math.PI / 180, heading = a + offset * Math.PI / 180;
+      const dir = new THREE.Vector3(-Math.cos(heading), 0, -Math.sin(heading));
+      p.respawn(level, true, true);
+      p.resetPosition(level, new THREE.Vector3(globeX + 24 * Math.cos(a), 13.85, globeZ + 24 * Math.sin(a)), dir);
+      p.camDir.copy(dir);
+      p.invulnTimer = 0; p.standOnArrival = false; p.speed = 21;
+      p.charging = true; p.chargeTimer = .35;
+      let peak = 0, hang = 0, landed = false;
+      for (let i = 0; i < 160; i++) {
+        stride(makeInput({ jumpHeld: true }));
+        assert.ok(!p.isBailing && p.freeSkate, `globe ${angle}° lost the board`);
+        if (p.vertAir && p.pipeHang) {
+          hang++;
+          peak = Math.max(peak, p.pos.y);
+        }
+        if (hang && p.grounded && p.groundHit?.vert) landed = true;
+        if (landed && p.grounded && Math.hypot(p.pos.x - globeX, p.pos.z - globeZ) > 21) break;
+      }
+      assert.ok(hang > 45 && peak > 21, `globe ${angle}° stopped before a vert air`);
+      assert.ok(landed && p.grounded && p.pos.y < 14 && p.speed > 0, `globe ${angle}° failed to roll out`);
+    }
 
     // Two approaches from the same take. On the short quarter the grind
     // line runs through the chest sweep. On the long curved wall, a ray

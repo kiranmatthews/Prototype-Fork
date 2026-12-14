@@ -149,7 +149,8 @@ export interface ReplayFile {
   /** Rounded side contacts, connected treads and roll-off steering. V2 restores hedges and grab timing.
    * V3 climbs diagonal lips. V4 follows stairs in a crawl and measures wall height at the feet.
    * V5 checks for a step at a track join before starting a board climb.
-   * V6 updates board support. V7 lets grounded contact open a bonus platform. */
+   * V6 updates board support. V7 lets grounded contact open a bonus platform.
+   * V8 joins split park transitions and protects their closed rims. */
   geometryPolicy?: GeometryPolicy;
   /** [input frame, 0 Square | 1 Circle, x, y]: a press whose direction, latched at the press,
    * differs from that frame's stick (a quick chord let go before the poll). Absent: every
@@ -202,7 +203,9 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1 && value.boardEjectPolicy !== 2 && value.boardEjectPolicy !== BOARD_EJECT_POLICY) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
-  if (value.geometryPolicy !== undefined && value.geometryPolicy !== 1 && value.geometryPolicy !== 2 && value.geometryPolicy !== 3 && value.geometryPolicy !== 4 && value.geometryPolicy !== 5 && value.geometryPolicy !== 6 && value.geometryPolicy !== GEOMETRY_POLICY) return false;
+  if (value.geometryPolicy !== undefined &&
+      (typeof value.geometryPolicy !== 'number' || !Number.isInteger(value.geometryPolicy) ||
+       value.geometryPolicy < 1 || value.geometryPolicy > GEOMETRY_POLICY)) return false;
   if (value.tightropePolicy !== undefined && value.tightropePolicy !== 1) return false;
   if (value.swimmingControlsPolicy !== undefined && value.swimmingControlsPolicy !== 1) return false;
   if (value.paddleboardPolicy !== undefined && value.paddleboardPolicy !== 1 && value.paddleboardPolicy !== 2 && value.paddleboardPolicy !== 3 && value.paddleboardPolicy !== 4 && value.paddleboardPolicy !== WATER_POLICY) return false;

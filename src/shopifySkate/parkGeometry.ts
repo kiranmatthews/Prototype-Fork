@@ -1,6 +1,7 @@
 import {Box3, BufferAttribute, BufferGeometry, Mesh, Triangle, Vector3} from 'three';
 import {ExtendedTriangle} from 'three-mesh-bvh';
-import {PARK_SLOPE_NORMAL_Y, PARK_WALL_NORMAL_Y, searchTree} from './parkColliders';
+import {legacyParkTransitionReplay} from '../footMovementPolicy';
+import {PARK_SLOPE_NORMAL_Y, PARK_WALL_NORMAL_Y, searchTree, unnamedStaticCollider} from './parkColliders';
 
 interface Face {
   mesh: Mesh; index: number; ids: number[]; normal: Vector3; y: number;
@@ -370,6 +371,15 @@ function releaseFarGround(transitions: MeasuredTransition[]): ParkTransition[] {
  * object, `hinted` where the archive names it a ramp. */
 export function mapPark(groups: Iterable<{meshes: Mesh[]; hinted: boolean}>): ParkTransition[] {
   const measured:MeasuredTransition[]=[];
-  for(const {meshes,hinted} of groups)measured.push(...mapParkTransitions(meshes,hinted));
+  // A collider handle is unique per material, even on the same object.
+  // Measure unnamed static pieces together so the globe's run-in and LED
+  // wall can share an edge. Only welded neighbours can form a transition.
+  const unnamed:Mesh[]=[], joinUnnamed=!legacyParkTransitionReplay();
+  for(const {meshes,hinted} of groups){
+    if(joinUnnamed && !hinted && meshes.every(unnamedStaticCollider)){
+      unnamed.push(...meshes);
+    }else measured.push(...mapParkTransitions(meshes,hinted));
+  }
+  if(unnamed.length)measured.push(...mapParkTransitions(unnamed,false));
   return releaseFarGround(measured);
 }

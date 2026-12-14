@@ -8,6 +8,11 @@ import {ConvexGeometry} from 'three/examples/jsm/geometries/ConvexGeometry.js';
  * the way up to vertical. */
 export const PARK_WALL_NORMAL_Y = .2;
 
+/** Both park loaders fall back to the Rapier handle for an unnamed piece. */
+export function unnamedStaticCollider(mesh: THREE.Object3D): boolean {
+  return !mesh.userData.solidDynamic && mesh.name.startsWith('Shopify collider ');
+}
+
 export interface ParkColliderShape {
   vertices?: ArrayLike<number> | null;
   indices?: ArrayLike<number> | null;

@@ -1,6 +1,8 @@
 import {Box3, Matrix4, Mesh, Raycaster, Triangle, Vector3, type Object3D, type Plane} from 'three';
 
-import { legacyGeometryReplay } from './footMovementPolicy';
+import { legacyGeometryReplay, legacyParkTransitionReplay } from './footMovementPolicy';
+import { PARK_BODY, unnamedStaticCollider } from './shopifySkate/parkColliders';
+import { copingPlane } from './vertHangPlane';
 
 export interface ParkWallFace {
   mesh: Mesh; normal: Vector3; point: Vector3; x: number; z: number; t: number;
@@ -172,6 +174,21 @@ export class ParkSurfaceIndex {
     if (mesh === support && mesh.userData.authoredVertMesh) return true;
     const h=Math.hypot(normal.x,normal.z);if(h<.4)return false;
     const nx=normal.x/h,nz=normal.z/h,near=this.nearby(point.x,point.z);
+    // The Beach globe has a separate solid cylinder behind its coping.
+    // Its corners can catch the rider's shoulders through the upper wall.
+    // Shield only a static proxy within body reach behind a closed rim of
+    // the current support. An exposed face or a reverse contact stays solid.
+    if(support?.userData.authoredVertMesh && unnamedStaticCollider(support) && !mesh.userData.solidDynamic &&
+        mesh.name.startsWith('collider_') && !legacyParkTransitionReplay()){
+      const reach=PARK_BODY.side+.03;
+      for(const path of support.userData.vertCopings as Vector3[][] ?? []){
+        if(path.length<4 || path[0].distanceToSquared(path[path.length-1])>1e-6)continue;
+        const rim=copingPlane(path,point,normal);
+        if(!rim)continue;
+        const dx=rim.x-point.x,dz=rim.z-point.z;
+        if(dx*nx+dz*nz>.12 && dx*dx+dz*dz<=reach*reach)return true;
+      }
+    }
     for(const offset of [0,.24,-.24,.56,-.56,.82]){
       this.origin.set(point.x+nx*offset,point.y+1.9,point.z+nz*offset);
       this.ray.set(this.origin,this.down);this.ray.near=0;this.ray.far=2.75;

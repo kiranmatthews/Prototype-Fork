@@ -17854,3 +17854,11 @@ Playable in Chromium at MAX/native about 24 minutes after the request. On short 
 Classic still gives a final attempt at 0 lives. The game bible, agent instructions, play mode notes and all eight menu languages now say so. The trick guide explains side-view rotation, and Cup results use the current Collectibles name.
 
 Reviewed 27 menu variants in eight languages at eight sizes from 320 × 568 to 1920 × 1080, including both phone orientations and 4:3. Checked the guide pages, six controller layouts and all 35 selectable course details. Touch input switched languages and play modes, selected a save slot and answered the Game Over prompt. The campaign death test covered both the respawn from 1 to 0 and the next death at 0.
+
+## 2026-12-14 — Ride the vert around the Shopify Beach globe
+
+Playable in Chromium at MAX/native about eight minutes after the report. The globe's lower curve and upper LED band were separate unnamed collision meshes. Their unique physics handles made the importer measure them separately. All ten initial approaches turned back below the lip. Joining the pieces exposed a second obstruction at several angles. The corners of the solid cylinder behind the coping could catch the rider's shoulders through the wall.
+
+Both park loaders now measure unnamed fixed pieces together. The normal shared-edge and slope tests pick out the rideable faces. The board can clear a backing contact just behind the closed rim of its current ramp. The exposed cylinder and flat deck keep their collisions. The source model and movement tuning are unchanged. Geometry version 8 preserves the split for older recordings.
+
+Across 64 points on the ring, 256 charged approaches and 128 coasting approaches launched, landed and rolled back to the plaza without bailing. Chromium also confirmed a slow roll back down the face and lip stalls at three angles. The Shopify Beach and park collision tests passed, including checks for the original replay geometry and contact on the other side of the cylinder.
