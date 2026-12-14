@@ -156,7 +156,7 @@ expanded course was laid out with.
 | Run | 9 m/s, reached in 0.75 s (12 m/s²); a full stop from a run takes 1.9 m | a place to wait is ≥ 4 m of fixed floor short of the brink |
 | Jump | It leaves the ground when Jump is **let go**. A tap carries 5.25 m; held 14 frames it carries 5.3 m (5.85 m to a landing 1.5 m lower) and takes off 2.1 m after the press | falling stairs: 5 m slabs behind 3 m gaps, 1.5 m apart in height, so each jump lands on a slab's first half |
 | `crumble` | sags 0.13 m under the feet through its 0.85 s warning; a runner is across a 5 m slab in 0.56 s | debut over a trench shallow enough to jump out of (1.5 m), then over the drop |
-| `trampoline`, `bounce` 19.56 | A landing from the air launches 5.64 m, or 11.13 m with Jump held through contact and the rise (`amp` 1.4). | Both clear the 3 m wall. The held bounce reaches the upper perch. |
+| `trampoline`, `bounce` 19.56 | A landing from the air launches 5.63 m, or 11.13 m with Jump held at contact or a body slam (`amp` 1.4). | Both clear the 3 m wall. The high bounce reaches the upper perch. |
 | A ledge near that bounce | The perch sits 6.8 m above the net. | A normal bounce can now end in a ledge grab. |
 | Holding Jump | The spring launches at 27.384 m/s with Jump held. | Land on the west half of the net. Ease off Right over the near edge of the perch to land before the crate stack. |
 | `mover` on `y` (a lift) | a walker under a descending deck is collected onto it, unhurt | the first lift can rest flush in a 0.5 m recess over solid ground; over a drop let the deck dip 0.4 m under the bank, so boarding is a step down for over a second |

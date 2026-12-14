@@ -17820,3 +17820,13 @@ The regression test covers the lower ledge and upper perch, both directions, han
 Playable in Chromium at MAX/native about 8 minutes after the request. Stepping or landing on the top of a bonus stone starts the bonus once per visit. A jump still grants extra reach around the rim. Passing beside or below the stone leaves it alone. Older replays retain their original jump requirement.
 
 In Side Platform Lab, a temporary level run-up in the browser let the skater approach the raised stone on foot. Holding Right triggered one entry on the first grounded frame on top. The bonus room loaded with no console errors. The approach was only in the test. Focused landing, departure, retry, kite and replay checks passed, along with the build and release size check.
+
+## 2026-12-14 — Quicker apex on regular trampolines
+
+First playable in Chromium at MAX/native about six minutes after the report. Regular springs keep their push off the ropes and pass through the top more quickly. A steady horizontal speed preserves landing reach. The flip now follows the shorter rise so it carries smoothly into the float. The change tapers out with spring strength. Carlisle's nets, ordinary jumps and the camera keep their existing behaviour. Replays through trampoline policy 5 retain their original timing.
+
+In Side Pipe Lab, the regular bounce away from the net spent 17 frames within 0.5 m of the peak, down from 26 at 60 Hz. Travel in that band fell from 2.63 m to 1.93 m. The landing moved by less than 2 cm. In the forward view, the held jump spent 18 frames in that band, down from 27, and landed on the upper perch. Both peak heights stayed within 3 mm of the previous run.
+
+The lower and upper ledge catches, side steps on foot and board, body slam, second jump and landing rolls passed. The Side Platform Lab shelf and moving springboard, Tribal Run bonus, Crystal Trial 16, all 55 Carlisle Coast transfers and three harbour runs also passed.
+
+At 1280 × 720 in the packaged game, two 248-tick recordings matched live play on every tick for position, vertical speed and animation. Versions 4 and 5 preserved both previous bounce periods. The browser console stayed clear. The production build and release-size check passed.

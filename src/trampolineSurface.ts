@@ -10,8 +10,8 @@ export function trampolineBounce(c: CustomComponent): number {
 
 // Playback can start after the level has been built. Choose the original
 // impulse at contact so a recorded chain still meets the same platforms.
-export const TRAMPOLINE_POLICY = 5;
-export type TrampolinePolicy = 1 | 2 | 3 | 4 | typeof TRAMPOLINE_POLICY;
+export const TRAMPOLINE_POLICY = 6;
+export type TrampolinePolicy = 1 | 2 | 3 | 4 | 5 | typeof TRAMPOLINE_POLICY;
 let replayPolicy: 0 | TrampolinePolicy = TRAMPOLINE_POLICY;
 export function setTrampolineReplayPolicy(policy: 0 | TrampolinePolicy): void { replayPolicy = policy; }
 export function legacyTrampolineReplay(): boolean { return replayPolicy === 0; }
@@ -27,16 +27,32 @@ export function trampolineLaunchSpeed(bounce: number, mesh?: Object3D): number {
   return bounce;
 }
 
-export const NORMAL_FLIGHT = { vertical: 1, planar: 1, rounding: 0 };
+export const NORMAL_FLIGHT = { vertical: 1, planar: 1, rounding: 0, apex: 0, riseScale: 1 };
+const APEX_BAND = .65;
+
+/** Use the same speed band on both sides of the crest, including boosted launches. */
+export function trampolineApexWeight(speed: number, launchSpeed: number): number {
+  return 1 - MathUtils.smoothstep(Math.abs(speed), 0, APEX_BAND * launchSpeed);
+}
+
+/** Shorten the time spent moving nearly horizontally. Scaling the vertical
+ * step for both gravity and travel preserves the height of the arc. */
+export function trampolineVerticalRate(timing: typeof NORMAL_FLIGHT, speed: number, launchSpeed: number): number {
+  if (!timing.apex) return timing.vertical;
+  return timing.vertical / (1 - timing.apex * trampolineApexWeight(speed, launchSpeed));
+}
 
 /** The unboosted rating sets the tempo so holding Jump extends the flight.
- * Ease the short nets through the apex. Allow for that extra hang time
- * in the travel across the pad so the same inputs still reach the shelf. */
+ * Marine transfers keep their authored clocks, including the smaller skiffs. */
 export function trampolineTiming(bounce: number, mesh?: Object3D) {
-  const originalMarine = mesh?.userData.trampolineNetBounds && mesh.userData.trampolineFirstConversion === undefined;
-  if (replayPolicy < 3 || originalMarine) return NORMAL_FLIGHT;
+  const marine = mesh?.userData.trampolineNetBounds;
+  if (replayPolicy < 3 || (marine && mesh?.userData.trampolineFirstConversion === undefined)) return NORMAL_FLIGHT;
   const rounding = 1 - MathUtils.smoothstep(bounce, 24, 39);
-  return { vertical: 1 - .24 * rounding, planar: 1 - .30 * rounding, rounding };
+  const apex = replayPolicy >= 6 && !marine ? .4 * rounding : 0;
+  // Smoothstep averages 1/2 over the band. Match the turn to this shorter
+  // rise and spread the same horizontal reach evenly over the flight.
+  const riseScale = 1 - .5 * APEX_BAND * apex;
+  return { vertical: 1 - .24 * rounding, planar: (1 - .30 * rounding) / riseScale, rounding, apex, riseScale };
 }
 
 /** The rope opening measured inside Carlisle's asymmetric metal housing.

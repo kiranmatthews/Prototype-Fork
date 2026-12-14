@@ -42,9 +42,11 @@ Plan: trajectory-driven launch one-shot into a real-time asymmetric air loop, la
 
 ## Implemented adaptation
 
-Six editable clips cover the push, float and landing gather on foot and on the board. Loading the ropes and extending the legs takes up to .24 s. The remaining rise follows vertical speed. The float begins at 94% of the ascent time, with a 1.8 s loop that staggers shoulders, elbows, wrists and fingers. Head and chest counter the torso. Shared elasticity controls the stretch and rebound of each segment.
+Six editable clips cover the push, float and landing gather on foot and on the board. Loading the ropes and extending the legs takes up to .24 s. The float begins at 94% of the ascent time, with a 1.8 s loop that staggers shoulders, elbows, wrists and fingers. Head and chest counter the torso. Shared elasticity controls the stretch and rebound of each segment.
 
-The short springs give the motion more time while preserving the peak and the intended landing. Up to a bounce rating of 24, vertical motion runs at 76% and planar motion at 70% to account for the softer descent through the apex. The effect tapers off by 39. The original marine transfers retain their flight times. Holding Jump still multiplies the impulse. Replay policy 3 records the new timing.
+Regular springs keep the slower push off the net and pass through the apex more quickly. At ratings up to 24 the vertical step starts at 76% of normal. As vertical speed drops below 65% of launch speed, the time spent at each speed falls smoothly by up to 40%, then returns to normal on the descent. This shortens the rise by 13%. The turn follows that shorter rise, and horizontal travel stays steady at about 80.5% of normal speed to preserve reach. The effect tapers off by a rating of 39. Carlisle's marine transfers keep their previous timing.
+
+Holding Jump or landing a body slam earns one boost. Replay policy 6 records the quicker apex. Policies 3 to 5 retain the slower crest. Policy 4 introduced the boost for a slam without Jump held. Policy 5 ended the spring flight on a ledge catch.
 
 Fast directional trampoline launches add one slow somersault on foot or board. By default, planar speed measured in spring time must reach 7.2 m/s before rise progress .55. The turn starts no earlier than .22. A 100% finish carries the turn into the float, adding 22% of the original turn time up to .17 s. Earlier finish cues stay on the rise. At full easing the rider tips 11° past upright, rocks back 1.75° and settles over .26 s. The landing gather softens that rebound on short drops. The pedal and flight clocks continue unchanged.
 

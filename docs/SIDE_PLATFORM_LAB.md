@@ -153,7 +153,7 @@ into a timber frame, exactly as big as its pad.
   It goes down no further than whatever lies under it: a net laid on a solid floor does not sag.
 - **Landing on either net** gives about 6.5 m of lift at a bounce rating of 21. Hold **Jump** through
   contact to boost that to 26.25 and about 10.2 m. At the same landing height those arcs take
-  about 1.4 s and 1.75 s. Moving fast enough during the rise adds one turn.
+  about 1.22 s and 1.52 s. Moving fast enough during the rise adds one turn.
   Steering, the extra jump and the landing roll work as they do on Carlisle Coast.
 - The whole of the pad throws, frame and all, as the plain pad did.
 - A board that rolls onto one catches in the ropes and trips. Jumped onto, it is thrown like a walker.

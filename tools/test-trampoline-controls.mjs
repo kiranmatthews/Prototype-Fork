@@ -82,13 +82,18 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  assert.equal(capture.components[4].speed,.4);
  for(const override of [{bounce:0},{bounce:-1},{bounce:Infinity},{bounce:161},{bounce:'20'},{t:'speedpad',bounce:12}])
   assert.equal(normalizeCustomLevelData({...data,components:[{...data.components[3],...override}]}),null);
+ const crest=(samples,peak)=>{
+  const top=samples.filter(s=>peak-s.y<.5);
+  return {nearPeak:top.length,across:top.at(-1).x-top[0].x};
+ };
  for(const [x,bounce] of [[80,21],[110,24],[130,16]])for(const board of [false,true])for(const held of [false,true]){
-  const start=launch(x,{board,held}),clips=new Set(),turn=[],degrees=[];
+  const start=launch(x,{board,held}),clips=new Set(),turn=[],degrees=[],samples=[];
   assert.equal(start.vy,bounce*(held?1.25:1));
   assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
   let peak=0,frame=0,lastY=start.y,fastestRelease=0;
   for(;frame<150&&p.trampolineAir&&!p.grounded;frame++){
    clips.add(p.animationClipHint);
+   samples.push({x:p.pos.x,y:p.pos.y-start.y});
    peak=Math.max(peak,p.pos.y-start.y);
    const pose=p.launchTurn;
    if(pose){
@@ -96,8 +101,11 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
     degrees.push(THREE.MathUtils.radToDeg(pose.angle));
     if(p.launchPresentation.rise<1)assert.ok(pose.progress<1,'full turn finished before the float');
    }
+   const before=p.pos.x;
    tick({moveX:1});p.commitRenderStep(level);
-   if(!frame)assert.ok(Math.abs(p.pos.x-x-.7*TUNING.walkSpeed*dt)<.001,'short launch sidestep');
+   const step=p.pos.x-before;
+   if(!frame)assert.ok(step>.7*TUNING.walkSpeed*dt && step<TUNING.walkSpeed*dt,'short launch sidestep');
+   if(!p.grounded)assert.ok(Math.abs(step-(p.pos.x-start.x)/(frame+1))<.001,'sidestep sped up at the apex');
    if(frame<21){
     const y=p.pos.y;
     p.applyRenderInterpolation(1);
@@ -112,6 +120,8 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   }
   assert.deepEqual([...clips],['rise','float','gather'].map(phase=>'player.launch-'+(board?'board-':'')+phase));
   assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
+  const steps=degrees.slice(1).map((angle,i)=>angle-degrees[i]);
+  assert.ok(steps.every((step,i)=>!i||Math.abs(step-steps[i-1])<4),'somersault sped up at the float transition');
   const rebound=degrees.slice(turn.indexOf(1));
   assert.ok(rebound[0]>368&&Math.max(...degrees)<373,'missing or excessive follow-through');
   assert.ok(Math.min(...rebound)<359.9&&Math.min(...rebound)>357,'missing or excessive recoil');
@@ -119,7 +129,7 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(p.grounded&&!p.isBailing&&p.launchPresentation===null);
   assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
   assert.ok(fastestRelease<1.3*start.vy*dt,'sudden vertical catch-up after net release');
-  rows.push({x,board,held,peak,frame,travel:p.pos.x-start.x});
+  rows.push({x,board,held,peak,frame,...crest(samples,peak),travel:p.pos.x-start.x});
  }
  // Side Pipe Lab's stationary chain. The ordinary and boosted drops cross
  // the deck at different points within a tick. Both should carry straight
@@ -128,7 +138,7 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const camera=new CameraFallHold(), first=launch(-110,{held:false});
  const releaseFrames=18;
  let measured=0;
- for(const [held,period] of [[false,78],[true,78],[true,110],[false,110]]){
+ for(const [held,period] of [[false,68],[true,68],[true,95],[false,95]]){
   const id=p.trampolineLaunchId, heights=[];
   for(let i=measured+1;i<=period+releaseFrames;i++){
    tick({jumpHeld:held});p.commitRenderStep(level);
@@ -154,9 +164,9 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,5);
- assert.ok(isReplayFile({...current,trampolinePolicy:4}));
- assert.equal(isReplayFile({...current,trampolinePolicy:6}),false);
+ assert.equal(current.trampolinePolicy,6);
+ for(const trampolinePolicy of [0,4.5,'5',7])
+  assert.equal(isReplayFile({...current,trampolinePolicy}),false);
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);
@@ -180,13 +190,36 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   }
   assert.ok(p.grounded&&!p.isBailing);
   if(row.x===80&&!row.held)assert.equal(frame,59,'earlier recording lost its flight time');
-  assert.ok(row.frame>1.35*frame && row.frame<1.55*frame,'short flight should have a longer arc');
+  assert.ok(row.frame>1.2*frame && row.frame<1.32*frame,'short flight lost its measured rise and release');
   assert.ok(Math.abs(row.peak-peak)<.01,'retiming changed the height');
   assert.ok(Math.abs(row.travel-(p.pos.x-start.x))<.4,'same input overshot the landing');
  }
  playback.end();
- // The previous release already slowed short bounces, but only held Jump
- // earned the boost. Compare the complete flight through the next contact.
+ // Replay the longer crest. Compare actual time and lateral travel in
+ // the top half metre, as well as lift and reach across the entire jump.
+ const {trampolineTiming}=await server.ssrLoadModule('/src/trampolineSurface.ts');
+ const transfers=()=>[
+  trampolineTiming(64),
+  trampolineTiming(25,{userData:{trampolineNetBounds:true}}),
+  trampolineTiming(33.6,{userData:{trampolineNetBounds:true,trampolineFirstConversion:28}}),
+ ];
+ const currentTransfers=transfers();
+ const rounded={...current,trampolinePolicy:4};
+ assert.ok(isReplayFile(rounded));
+ playback.begin(rounded);
+ assert.deepEqual(transfers(),currentTransfers,'changed a huge spring or a marine transfer');
+ for(const row of rows.filter(r=>r.nearPeak)){
+  const start=launch(row.x,row),samples=[];
+  while(samples.length<150&&p.trampolineAir&&!p.grounded){
+   samples.push({x:p.pos.x,y:p.pos.y-start.y});tick({moveX:1});
+  }
+  const peak=Math.max(...samples.map(s=>s.y)),travel=p.pos.x-start.x;
+  const {nearPeak,across}=crest(samples,peak);
+  assert.ok(p.grounded&&!p.isBailing);
+  assert.ok(row.nearPeak<=.72*nearPeak,'lingered in the top half metre');
+  assert.ok(row.across<.84*across,'glided sideways across the crest');
+  assert.ok(Math.abs(peak-row.peak)<.01 && Math.abs(row.travel-travel)<.15,'lost the target platform');
+ }
  const flight=(held,slam)=>{
   const {vy}=launch(-110,{held,slam}),id=p.trampolineLaunchId,heights=[];
   while(p.trampolineLaunchId===id&&heights.length<150){heights.push(p.pos.y);tick();}
@@ -194,15 +227,29 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   return {vy,heights};
  };
  const plain=flight(false,false),boost=flight(true,false);
- assert.ok(boost.vy>plain.vy);
+ assert.equal(plain.heights.length,78);
+ assert.equal(boost.heights.length,110);
+ assert.deepEqual(flight(false,true),boost);
+ playback.end();
+ // The ledge-catch fix shipped with the same longer flight.
+ playback.begin({...current,trampolinePolicy:5});
+ assert.deepEqual(flight(false,false),plain);
+ assert.deepEqual(flight(false,true),boost);
+ playback.end();
+ // Before policy 4, only held Jump earned the boost.
  const previous={...current,trampolinePolicy:3};
  assert.ok(isReplayFile(previous));
  playback.begin(previous);
  assert.deepEqual(flight(false,true),plain);
  assert.deepEqual(flight(true,true),boost);
  playback.end();
- assert.deepEqual(flight(false,true),boost);
- assert.deepEqual(flight(true,true),boost);
+ const live=flight(true,false);
+ assert.equal(live.heights.length,95);
+ assert.deepEqual(flight(false,true),live);
+ assert.deepEqual(flight(true,true),live);
+ playback.begin(current);
+ assert.deepEqual(flight(true,false),live);
+ playback.end();
  assert.equal(launch(80,{held:false}).vy,21);
  assert.ok(p.launchCameraPresentation);
  // An ordinary board ollie retains its input sequence and has no spring steering.

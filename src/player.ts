@@ -7,7 +7,10 @@ import { PANCAKE_SLAM } from './animation/pancakeSlam';
 import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
-import { legacySpringCatchReplay, legacyTrampolineReplay, NORMAL_FLIGHT, trampolineBoosted, trampolineTiming, trampolineLaunchSpeed, trampolineSurfacePresentations } from './trampolineSurface';
+import {
+  legacySpringCatchReplay, legacyTrampolineReplay, NORMAL_FLIGHT, trampolineApexWeight, trampolineBoosted,
+  trampolineLaunchSpeed, trampolineSurfacePresentations, trampolineTiming, trampolineVerticalRate,
+} from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
 import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
@@ -2076,7 +2079,8 @@ export class Player {
   }
 
   private get trampolineRiseSeconds(): number {
-    return this.trampolineLaunchSpeed / (Math.max(1, TUNING.riseGravity) * this.springTiming.vertical);
+    const timing = this.springTiming;
+    return this.trampolineLaunchSpeed * timing.riseScale / (Math.max(1, TUNING.riseGravity) * timing.vertical);
   }
 
   /** Camera owns the whole spring flight, including its optional second pop.
@@ -2087,7 +2091,8 @@ export class Player {
         (!this.bounceJump && !this.emergencyEjectLandingPending)) return null;
     const strength = this.trampolineAirStrength;
     if (legacyTrampolineReplay() && strength < LAUNCH_JUMP.minimumCameraWeight) return null;
-    const rate = this.springTiming.vertical;
+    const timing = this.springTiming;
+    const rate = trampolineVerticalRate(timing, this.vVel, this.trampolineLaunchSpeed);
     const riseSeconds = this.trampolineRiseSeconds;
     const gatherSeconds = Math.min(LAUNCH_JUMP.gatherSeconds, Math.max(.1, riseSeconds * .35));
     const floor = this.groundBelowIsFatal ? null : this.groundBelowY;
@@ -2095,10 +2100,14 @@ export class Player {
     const drop = floor === null ? 0 : Math.max(0, this.pos.y - floor);
     const contactTime = floor !== null && this.vVel < 0
       ? 2 * drop / (rate * (Math.sqrt(this.vVel ** 2 + 2 * this.airGravityAt() * drop) - this.vVel)) : Infinity;
-    return {id:this.trampolineLaunchId,strength:Math.max(LAUNCH_JUMP.minimumCameraWeight,strength),elapsed:this.trampolineElapsed,
-      rise:this.emergencyEjectLandingPending?1:launchRiseProgress(this.trampolineElapsed,this.vVel,this.trampolineLaunchSpeed,riseSeconds),
-      gather:THREE.MathUtils.clamp(1-contactTime/gatherSeconds,0,1),
-      verticalSpeed:this.vVel*rate,board:this.airFromSkate};
+    return {
+      id: this.trampolineLaunchId, strength: Math.max(LAUNCH_JUMP.minimumCameraWeight, strength),
+      elapsed: this.trampolineElapsed,
+      rise: this.emergencyEjectLandingPending ? 1 : launchRiseProgress(
+        this.trampolineElapsed, this.vVel, this.trampolineLaunchSpeed, riseSeconds, timing.apex > 0),
+      gather: THREE.MathUtils.clamp(1 - contactTime / gatherSeconds, 0, 1),
+      verticalSpeed: this.vVel * rate, board: this.airFromSkate,
+    };
   }
   /** Let Abandon Ship finish its flip, then resume the spring float/gather.
    * Physics still owns the second pop, momentum and supported landing roll. */
@@ -5541,7 +5550,7 @@ export class Player {
     this.chargePlanted = false;
     this.chargeTimer = 0;
     this.jumpBufferT = 0;
-    const descent = Math.max(0, -this.vVel * this.springTiming.vertical);
+    const descent = Math.max(0, -this.vVel * trampolineVerticalRate(this.springTiming, this.vVel, this.trampolineLaunchSpeed));
     const bounce = trampolineLaunchSpeed(hit.trampolineBounce, hit.mesh);
     this.vVel = bounce * (boosted ? hit.trampolineHeldMult ?? 1 : 1);
     this.state = 'air';
@@ -11784,8 +11793,8 @@ export class Player {
     // Ease short springs through the apex. Switching from 33 to 119 at
     // zero vertical speed made the downward half look like a slam.
     if (verticalSpeed <= 0 && this.springTiming.rounding > 0) {
-      const falling = THREE.MathUtils.smoothstep(-verticalSpeed, 0, .65 * this.trampolineLaunchSpeed);
-      flatG = THREE.MathUtils.lerp(flatG, TUNING.riseGravity, this.springTiming.rounding * (1 - falling));
+      const weight = trampolineApexWeight(verticalSpeed, this.trampolineLaunchSpeed);
+      flatG = THREE.MathUtils.lerp(flatG, TUNING.riseGravity, this.springTiming.rounding * weight);
     }
     // ON-FOOT SPIN GLIDE: slowed helicopter descent while spinning off the
     // board, with a smooth ease back to snappy fallGravity when released.
@@ -12164,7 +12173,8 @@ export class Player {
     // Integrate each axis in spring time, including the acceleration
     // and the measured landing speed. Input and world time stay live.
     const timing = this.springTiming;
-    const verticalDt = dt * timing.vertical, travelDt = dt * timing.planar;
+    const verticalDt = dt * trampolineVerticalRate(timing, this.vVel, this.trampolineLaunchSpeed);
+    const travelDt = dt * timing.planar;
     const railRagdoll =
       this.isBailing && this.ragActive && this.articulated?.active && this.articulated.body.railFree
         ? this.articulated.body
@@ -12377,8 +12387,8 @@ export class Player {
       if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
       this.pos.y += this.vVel * verticalDt;
       // Semi-implicit Euler loses half a step of lift. Retain the same
-      // correction as the original arc, even on a slower spring clock.
-      if (verticalDt < dt && this.vVel > 0)
+      // correction as the original arc at every spring rate.
+      if (verticalDt !== dt && this.vVel > 0)
         this.pos.y -= .5 * TUNING.riseGravity * (dt - verticalDt) * verticalDt;
     }
     const incomingPlanarX = (this.pos.x - this.prevPos.x) / Math.max(travelDt, 1e-6);

@@ -120,7 +120,7 @@ export interface ReplayFile {
    * 5 lets a carried jump grind or release the deck on a tightrope. */
   paddleboardPolicy?: WaterPolicy;
   /** 1 converted the pads, 2 increased their impulse, 3 slowed short flights,
-   * 4 boosts body slams, 5 ends spring flight when the hands catch a ledge. */
+   * 4 boosts body slams, 5 ends spring flight on a ledge catch, 6 shortens the apex. */
   trampolinePolicy?: TrampolinePolicy;
   /** Extra skate speed earned from a sustained top-speed push or boost. */
   skateOverdrivePolicy?: 1;
@@ -196,7 +196,9 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
-  if (value.trampolinePolicy !== undefined && value.trampolinePolicy !== 1 && value.trampolinePolicy !== 2 && value.trampolinePolicy !== 3 && value.trampolinePolicy !== 4 && value.trampolinePolicy !== TRAMPOLINE_POLICY) return false;
+  if (value.trampolinePolicy !== undefined &&
+      (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
+       value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1 && value.boardEjectPolicy !== BOARD_EJECT_POLICY) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;

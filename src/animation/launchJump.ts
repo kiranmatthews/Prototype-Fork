@@ -35,14 +35,16 @@ export interface LaunchPresentation {
   /** Only the first rise after a belly-first impact. */
   slamProgress?: number;
 }
-export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number, riseSeconds = Infinity): number {
+export function launchRiseProgress(elapsed: number, speed: number, initialSpeed: number, riseSeconds = Infinity, variableRate = false): number {
   // Let the knees load with the ropes before the full extension.
   const push = Math.max(.001, Math.min(LAUNCH_JUMP.pushSeconds, .22 * riseSeconds));
   if (elapsed < push) {
     const t = Math.max(0, elapsed / push);
     return .22 * t * (.65 + .35 * t);
   }
-  const ascent = Math.max(0, 1 - speed / Math.max(1, initialSpeed));
+  // On a retimed arc, speed changes fastest just as the turn enters the
+  // float. Keep both halves on the same clock without delaying a bonk.
+  const ascent = variableRate && speed > 0 ? elapsed / riseSeconds : Math.max(0, 1 - speed / Math.max(1, initialSpeed));
   const pushFraction = ascent * push / elapsed;
   return Math.min(1, .22 + .78 * Math.max(0, ascent - pushFraction) / Math.max(.01, LAUNCH_JUMP.riseLoopAt - pushFraction));
 }
