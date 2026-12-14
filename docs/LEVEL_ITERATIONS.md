@@ -17878,3 +17878,11 @@ Playable at MAX/native about seven minutes after the request. The shadow transit
 The tank top and shorts keep the wind shader, painted weights and wind directions. The toon copy picks up those attributes even when they first appear after the rider starts moving. Four skeleton vertices that picked up red from the fabric texture are pinned against wind on that copy.
 
 Compared the GPU vertex positions at an identical pose with wind off, live, forward and reversed in both Beach and Atlantis. All 1,394 weighted shirt vertices and 1,935 shorts vertices responded. None of the 4,972 skeleton vertices in the torso moved with wind. Also checked mirrored batches, the original game’s wind in both stances, desktop and touch rendering, leaving and returning to the park, and the release size.
+
+## 2026-12-14 — Give the skating double jump a second push and a whoosh
+
+Playable locally about 11 minutes after the request. The first ollie keeps its deck pop. A second jump blends from the rider’s current pose into a fresh arm drive, shoulder turn and knee tuck. The board comes up with the feet, levels out and drops away from the hips as the legs open for landing. The second jump plays one short whoosh on release.
+
+The rise follows the current launch speed. The arms and chest keep balancing through extended falls. A spin carries on through the second jump, and letting go of a grab returns to the current point in the flight. The landing absorbs the fall and can flow straight into another charge.
+
+Checked short, apex and late taps in both stances, long drops, a grab, a half turn and a held landing. The motion check measures joints relative to the hips, clearance between the shoes and curved deck, and travel against a second rider without the overlay. The two riders matched through 1,856 simulation steps. The audio check covers accepted and ignored taps. Reviewed the jump in Side Pipe Lab at MAX/native.

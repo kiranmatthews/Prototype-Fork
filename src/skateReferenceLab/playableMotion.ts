@@ -11,6 +11,7 @@ import {BoardScribbleSequence, MOUNT_CLEAR_DURATION, SCRIBBLE_DURATION, type Boa
 import {CONST,TUNING} from '../tuning';
 import {groundSpeedLimit} from '../softGround';
 import {groundBoard,boardGroundClearance} from './boardGrounding';
+import {fitAirFeet, poseSkateAir, skateAirMotion} from './airMotion';
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {legacySkateMotionReplay} from '../boardRulesPolicy';
 
@@ -174,6 +175,9 @@ export class PlayableSkateMotion {
   private transitionDt = 1/60;
   private transitionAge = 0;
   private transitionDecay = .045;
+  private transitionDuration = .18;
+  private secondPopAt: number | null = null;
+  private popYaw: number | null = null;
   private fade = 1;
   // The heading the last pose was written under, while it was the library's.
   private poseYaw: number | null = null;
@@ -515,7 +519,7 @@ export class PlayableSkateMotion {
     Object.assign(this.life,{down:0,downSpeed:0,lean:0,leanSpeed:0,bump:0,bumpSpeed:0,height:Number.NaN,climb:0,held:0,kicked:0,pumping:0});
     this.roadKnown=false;
     this.lastPose = this.previousPose = this.lastBasePose = this.previousBasePose = this.fromPose = this.fromPreviousPose = this.handover = this.trickHandover = null; this.fade = 1;
-    this.poseYaw=null;this.across=0;
+    this.poseYaw=this.popYaw=this.secondPopAt=null;this.across=0;
     this.transitionAge=0;
     this.wasMounted = false; this.wasGrounded = true; this.standDismountActive = false; this.standDismount?.cancel(); this.opacity(1);
   }
@@ -542,8 +546,14 @@ export class PlayableSkateMotion {
     this.nodes.forEach((n,i)=>{
       const from=this.fromPose![i],previous=this.fromPreviousPose![i];
       n.position.lerp(from.p.clone().addScaledVector(from.p.clone().sub(previous.p),travel),1-weight);
-      delta.copy(previous.q).invert().multiply(from.q);
-      q.identity().slerp(delta,travel).premultiply(from.q);
+      if(n===this.body && this.popYaw!==null) {
+        // His spin continues through a second pop. Holding the old heading
+        // during the blend makes a half turn stop and then race to catch up.
+        q.setFromAxisAngle(UP,this.heading-this.popYaw).multiply(from.q);
+      } else {
+        delta.copy(previous.q).invert().multiply(from.q);
+        q.identity().slerp(delta,travel).premultiply(from.q);
+      }
       n.quaternion.slerp(q,1-weight);
       n.scale.lerp(from.s.clone().addScaledVector(from.s.clone().sub(previous.s),travel).max(new THREE.Vector3(.001,.001,.001)),1-weight);
     });
@@ -778,12 +788,13 @@ export class PlayableSkateMotion {
     return {down:+life.down.toFixed(4),lean:+life.lean.toFixed(4),bump:+life.bump.toFixed(4)};
   }
 
-  private startTransition(keepGroundPose = false, next = this.phase): void {
-    // A returning grab can still have a full reach's velocity on its
-    // last frame. Carry at most half a tick of that motion into the air
-    // pose, keeping the full blend time for the limbs to settle.
+  private startTransition(keepGroundPose = false, next = this.phase, pop = false): void {
+    // Don't project a grab's reach, a turn or a fall past a change
+    // in direction. Carry half a tick and let the limbs settle.
     const leavingAction = next==='air' && this.phase==='foot' && !legacySkateMotionReplay();
-    this.transitionDecay = leavingAction ? .5 * CONST.fixedStep : (next==='land'?LAND_BLEND_SECONDS:.18)*.25;
+    this.popYaw = pop ? this.poseYaw : null;
+    this.transitionDuration = pop ? .135 : next==='land' ? LAND_BLEND_SECONDS : .18;
+    this.transitionDecay = leavingAction || pop || next==='land' ? .5 * CONST.fixedStep : this.transitionDuration * .25;
     const outgoing = keepGroundPose ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
     const prev = keepGroundPose ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
     this.fromPose = outgoing ?? this.capture(); this.fade = 0;
@@ -893,6 +904,13 @@ export class PlayableSkateMotion {
       this.reset();this.resetVersion=p.animationResetVersion;
       this.wasMounted=mounted;this.wasGrounded=p.grounded;
     }
+    // Observe the controller's accepted second jump, never raw Jump (a
+    // charge, wall plant or eject can use the same button). Keep its time
+    // through native actions so releasing a grab cannot replay the pop.
+    const second = mounted && !p.grounded && p.boardOllieAir && p.airJumpUsed && !p.doubleJumpAir;
+    const popped = second && this.secondPopAt === null;
+    if (!second) this.secondPopAt = null;
+    else if (popped) this.secondPopAt = p.airborneT;
     // X already powers the native controller. Show that effort with the push
     // cycle below cruising speed, including a neutral/sideways stick. Separate
     // enter/exit thresholds prevent a low-speed boundary from chattering.
@@ -1063,7 +1081,7 @@ export class PlayableSkateMotion {
     const landed = p.grounded && !this.wasGrounded;
     this.wasMounted = mounted; this.wasGrounded = p.grounded;
     this.idleClock += dt; this.time += dt;
-    this.fade = Math.min(1, this.fade + dt / (this.phase === 'land' ? LAND_BLEND_SECONDS : .18));
+    this.fade = Math.min(1, this.fade + dt / this.transitionDuration);
     this.advanceLife(dt, wanted && mounted && (this.phase === 'ride' || this.phase === 'charge'),
       wanted && (this.phase === 'charge' || this.phase === 'mount' && charge));
 
@@ -1079,6 +1097,7 @@ export class PlayableSkateMotion {
       this.enter('dismount', p.walkVelocity.length()>2 ? 'BR_DISMOUNT_LO_INTO_RUN_FWD' : 'BR_DISMOUNT_LO_INTO_STAND_0');
     } else if (mounted && !p.grounded) {
       if (this.phase !== 'air') this.enter('air','OLLIE_LOW_A');
+      else if (popped) this.startTransition(false, 'air', true);
     } else if (mounted && landed) {
       this.enter('land', this.style==='Loose'?'L_LAND_HIGH_LOOSE_1_N':'L_LAND_HIGH_AGGR_1_N');
     } else if (!mounted && !p.grounded) {
@@ -1162,17 +1181,21 @@ export class PlayableSkateMotion {
     // Native skating adds a side-on root turn. Source hips already contain it.
     this.sourceFrame();
     let sampleTime = this.time+(this.phase==='mount'?this.mountStart:0);
-    if (this.phase === 'air') sampleTime = Math.min(clipDuration(this.clip!), this.time);
+    const air = this.phase === 'air' ? skateAirMotion(
+      Math.max(0, p.airborneT - (this.secondPopAt ?? 0)), p.vVel, p.launchVy, second) : null;
+    if (air) sampleTime = clipDuration(this.clip!) * air.progress;
     const riding = this.phase === 'ride' || this.phase === 'charge';
     const sampleClip = () => {
       let scalars = this.retarget.apply(this.clip!,sampleTime,{travel:false,rest:false});
-      if(this.phase==='air' && p.vVel<0) {
+      if(air && air.catchWeight>0) {
         const airPose=this.capture(),airScalars=scalars;
-        const weight=smooth(-p.vVel/7);
-        scalars=this.retarget.apply(this.clips.get('L_LAND_HIGH_AGGR_1_N')!,0,{travel:false,rest:false});
+        const weight=air.catchWeight;
+        const land=this.clips.get(this.style==='Loose'?'L_LAND_HIGH_LOOSE_1_N':'L_LAND_HIGH_AGGR_1_N')!;
+        scalars=this.retarget.apply(land,1.5*weight/land.fps,{travel:false,rest:false});
         this.blend(airPose,weight);
         for(const key of Object.keys(scalars))scalars[key]=THREE.MathUtils.lerp(airScalars[key]??1,scalars[key],weight);
       }
+      if(air)poseSkateAir(this.retarget,this.sourceStance,air,scalars);
       return scalars;
     };
     const mountWeight = this.phase === 'mount' && charge ? smooth((clipDuration(this.clip!) - sampleTime) / .2) : 1;
@@ -1215,16 +1238,21 @@ export class PlayableSkateMotion {
     }
     // The shared profile adds a small, finite chest settle. Source limb stretch
     // stays intact, and no parent/skeleton squash is used.
-    const amplitude = characterElasticityAmplitudes(this.phase==='land'?'land':'skate')[0];
-    const beat = this.phase==='land' ? -Math.sin(Math.min(1,this.time/clipDuration(this.clip!))*Math.PI*2)
-      : this.phase==='mount' ? Math.sin(this.time/(clipDuration(this.clip!)-this.mountStart)*Math.PI*2) : 0;
-    scalars['deform.torso.length'] = 1 + amplitude * beat;
+    if(!air) {
+      const amplitude = characterElasticityAmplitudes(this.phase==='land'?'land':'skate')[0];
+      const beat = this.phase==='land' ? -Math.sin(Math.min(1,this.time/clipDuration(this.clip!))*Math.PI*2)
+        : this.phase==='mount' ? Math.sin(this.time/(clipDuration(this.clip!)-this.mountStart)*Math.PI*2) : 0;
+      scalars['deform.torso.length'] = 1 + amplitude * beat;
+    }
     applyDeformations(scalars);
     // Source samples carry their ground height, above the ground the root
     // stands him on: level, or as far onto the surface as the controller has
     // laid it (all the way in a park, once it has come round).
     const lie: THREE.Quaternion = p.rootSurfaceAlignment, stands = new THREE.Vector3(0,1,0).applyQuaternion(lie);
-    this.fitSourceContacts(1, stands);
+    if (air) {
+      this.retarget.board.position.y += air.lift;
+      this.rider.position.y -= .055 + air.bend;
+    } else this.fitSourceContacts(1, stands);
     // Terrain orientation belongs to the native support frame; do not tilt
     // on-foot pickup around a deck axis.
     if (mounted && this.phase!=='mount' && p.grounded && p.groundHit?.normal) {
@@ -1308,7 +1336,13 @@ export class PlayableSkateMotion {
     this.retarget.board.visible = true;
     // Contacts include the actual shoe size and limb proportions. Strip only
     // those editable offsets before storing the corrected animation pose.
-    if(mountBoard)p.clearCharacterAppearance();
+    const planted = air ? smooth(this.time / .085)
+      : this.phase === 'land' ? 1 - smooth(this.time / .21) : 0;
+    if (planted > 0) {
+      p.syncCharacterAppearance({upperArmRestAngleWeight:0});
+      fitAirFeet(this.retarget, planted, air ? air.tuck * smooth(this.fade) : 0);
+    }
+    if(mountBoard || planted > 0)p.clearCharacterAppearance();
     this.lastPose = this.capture();
     this.poseYaw=heading;
     p.syncCharacterAppearance({upperArmRestAngleWeight:iceWeight*(p.characterUpperArmRestAngleWeight??0)});
@@ -1454,7 +1488,7 @@ export class PlayableSkateMotion {
       return {side,ankle,socket,position,target,weight:weight*contactWeight};
     });
     const supported=contacts.filter(c=>c.weight>.001);
-    if(!supported.length || this.phase==='air')return;
+    if(!supported.length)return;
     // Lower the pelvis as one translation before the per-leg solve. No leg
     // length scaling or whole-character compression is needed to meet the deck.
     const correction=supported.reduce((sum,c)=>sum+c.target.clone().sub(c.position).dot(up)*c.weight,0)/Math.max(1,supported.reduce((sum,c)=>sum+c.weight,0));

@@ -11584,7 +11584,7 @@ export class Player {
     this.launchVy = this.vVel;
     this.jumpBufferT = this.jumpBufferCharge = 0; // the tap was this jump, not a hop to make on landing
     this.lastJumpType = 'Board Double Jump';
-    sfx.play('ollie', 0.7, 1.12);
+    sfx.play('woosh2', 0.65, 1.08);
   }
 
   private tickEmergencyBoardEject(dt: number, input: Input): boolean {

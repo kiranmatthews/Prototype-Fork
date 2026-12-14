@@ -17,6 +17,7 @@ const PROFILES:Record<string,Amplitudes> = {
   idle:[.022,.012,.022,.008,.010], walk:[.040,.020,.035,.035,.048], run:[.070,.025,.050,.055,.080],
   'ice-skate':[.040,.020,.045,0,0], // independent upper-body rebound; feet retain deck contact
   'skate-spin':[.085,.13,.16,0,0],
+  'skate-air':[.075,.09,.12,0,0], // open on the pop, fold into the tuck, keep both soles on the deck
   'vert-pump':[.055,.025,.045,0,0],
   'storm-avatar':[.075,.12,.14,0,0], // expressive cartoon rib-cage squash/stretch and raised-arm reach; planted feet stay fixed
   'spine-transfer':[.065,.035,.055,0,0], // planted deck contacts keep both leg lengths

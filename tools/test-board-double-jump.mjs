@@ -9,6 +9,8 @@ const data = { v: 1, name: 'Board double jump', spawn: [0, .05, 180], killY: -40
 
 await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
   const dt = CONST.fixedStep, saved = { ...TUNING };
+  const { sfx } = await server.ssrLoadModule('/src/audio.ts');
+  const sounds = [], previousListener = sfx.onSound;
   const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
   const { BOARD_EJECT_POLICY, setBoardEjectReplayPolicy, legacyBoardEjectReplay, legacyVertReleaseReplay, legacyVertLandingReplay } =
     await server.ssrLoadModule('/src/boardEjectPolicy.ts');
@@ -48,14 +50,21 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
   const report = [];
 
   try {
+    sfx.onSound = ({ request }) => {
+      if (request === 'ollie' || request.startsWith('woosh')) sounds.push({ request, frame });
+    };
     // 1. A plain ollie, for the comparison.
     const launch = ollie();
+    assert.equal(sounds.at(-1)?.request, 'ollie', 'the first pop lost its deck sound');
+    sounds.length = 0;
     const plain = fly([]);
+    assert.deepEqual(sounds, [], 'a plain ollie played a second launch sound');
     assert.ok(p.grounded && onBoard(), 'the plain ollie did not land on the board');
     assert.deepEqual([...plain.labels], ['Board Ollie']);
 
     // 2. One tap: the board double jump. The deck pops again and he keeps it, with all his travel.
     ollie();
+    sounds.length = 0;
     let entry = p.speed;
     let run = fly([[8, 10]], 14);
     assert.deepEqual(run.pops.map(pop => pop.label), ['Board Double Jump'], 'one tap in an ollie\'s air did not double jump');
@@ -69,6 +78,7 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
     // ...one per air: a later tap (too late to pair with the first) is not another pop.
     const second = fly([[40, 42]]);
     assert.deepEqual(second.pops, [], 'a second tap in the same air popped again');
+    assert.deepEqual(sounds, [{ request: 'woosh2', frame: 10 }], 'only the accepted tap should whoosh, on release');
     assert.ok(p.grounded && onBoard(), 'the double jump did not land on the board');
     const peak = Math.max(run.peak, second.peak);
     assert.ok(peak > plain.peak + .5, `the double jump peaked at ${peak.toFixed(2)} m against the ollie's ${plain.peak.toFixed(2)}`);
@@ -195,5 +205,5 @@ await withSkateRuntime(async ({ server, player: p, level, CONST, TUNING }) => {
 
     console.log(report.join('\n'));
     console.log('PASS board double jump on one tap (one per air, windowed, board kept); Abandon Ship on a rapid double tap, charged by the second press; slow taps, holds, grabs, competitions and older takes.');
-  } finally { Object.assign(TUNING, saved); setBoardEjectReplayPolicy(BOARD_EJECT_POLICY); p.competitionMode = false; }
+  } finally { sfx.onSound = previousListener; Object.assign(TUNING, saved); setBoardEjectReplayPolicy(BOARD_EJECT_POLICY); p.competitionMode = false; }
 }, { levelEntry: { id: 'board-double-jump', name: data.name, data } });
