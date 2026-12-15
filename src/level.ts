@@ -431,7 +431,6 @@ interface Mover {
   speed: number;
   phase: number;
   lastDelta: THREE.Vector3;
-  poseTime?: number; // timestamp of the visible deck, before the level clock advances
   orbit?: [number, number];
   spin?: number;
   restYaw?: number;
@@ -10775,8 +10774,7 @@ export class Level {
     // at the top of their step so they ride along.
     for (const m of this.movers) {
       m.carry?.copy(m.mesh.matrixWorld).invert();
-      m.poseTime = this.time;
-      kineticPose(m.base, m.axisV, m.amp, m.speed, m.phase, m.poseTime, m.orbit, MR_DELTA);
+      kineticPose(m.base, m.axisV, m.amp, m.speed, m.phase, this.time, m.orbit, MR_DELTA);
       m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
       m.mesh.position.copy(MR_DELTA);
       if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.time;

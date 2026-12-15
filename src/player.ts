@@ -1299,9 +1299,6 @@ const _wallTravel = new THREE.Vector3();
 const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
-// Landing-X strength at full height (it fades in from nothing as you rise).
-const X_ALPHA = 0.85;
-const X_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
 const VERT_UP = new THREE.Vector3(0, 1, 0);
 const VERT_Q = new THREE.Quaternion();
@@ -3015,8 +3012,11 @@ export class Player {
   private invincibilitySparkT = 0;
   private spinEffects: SpinEffectsPresentation | null = null;
   private readonly spinStanceBounds = new THREE.Box3();
-  private floorX!: THREE.Group; // landing X on the predicted contact surface
-  private floorXMat!: THREE.MeshBasicMaterial; // shared by both bars — one opacity
+  private readonly floorX = new THREE.Group();
+  private readonly floorXMat = new THREE.MeshBasicMaterial({
+    color: 0xffe36e, transparent: true, depthWrite: false,
+  });
+  private readonly landingX = new LandingIndicator(this.floorX, this.floorXMat);
   private armR: THREE.Bone | null = null; // upper-arm bones (fur arm + fishnet + glove inside)
   private armL: THREE.Bone | null = null;
   private elbowR: THREE.Bone | null = null; // lower-arm bones inside each arm
@@ -3132,7 +3132,8 @@ export class Player {
   // The ride plane: ground normal eased over time, so segmented transitions
   // read as one continuous curve instead of a stack of facets.
   private rideNormal = new THREE.Vector3(0, 1, 0);
-  private shadowGroundY: number | null = null; // long-range floor probe for the blob shadow
+  private readonly shadowHits: THREE.Intersection[] = [];
+  private shadowGroundY: number | null = null; // long-range camera probe
   private shadowGroundIsFatal = false;
   private lastGroundY = 0; // last real ground for the kite presentation
   private groundHit: GroundHit | null = null;
@@ -3307,32 +3308,15 @@ export class Player {
     }
     this.installSpinEffects(); // current-character static smear + orbital rings
 
-    // Landing X: a small cross on the projected touchdown surface — the
-    // precise "you land HERE" mark. There used to be a soft dark blob under it
-    // too, from back when that was the only shadow in the game; the real cast
-    // shadow does that job now, so the blob was just a second smudge stacked
-    // on the first. The X follows the current flight, growing a touch with
-    // height so it stays readable from big airs, and FADING with that height
-    // so it is gone while you are stood on the floor (where it marks nothing
-    // you can't already see) and reads back in as you leave the ground.
-    const xMat = new THREE.MeshBasicMaterial({
-      color: 0xffe36e,
-      transparent: true,
-      opacity: X_ALPHA,
-      depthWrite: false,
-    });
-    const xGroup = new THREE.Group();
+    // The two bars share a height fade and follow the plane under the feet.
     for (const a of [Math.PI / 4, -Math.PI / 4]) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.08), xMat);
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.08), this.floorXMat);
       bar.rotation.z = a;
       bar.renderOrder = 2;
-      xGroup.add(bar);
+      this.floorX.add(bar);
     }
-    xGroup.rotation.x = -Math.PI / 2;
-    xGroup.visible = false;
-    scene.add(xGroup);
-    this.floorX = xGroup;
-    this.floorXMat = xMat;
+    this.floorX.visible = false;
+    scene.add(this.floorX);
 
     const radial = (stops: [number, string][]): THREE.CanvasTexture => {
       const cv = document.createElement('canvas');
@@ -3551,7 +3535,7 @@ export class Player {
 
   // The floor under the skater, wherever they are in the air — the camera
   // rig anchors its height to THIS (Crash rules: jumps tilt the view, they
-  // never yank the rig skyward). The landing X separately looks ahead.
+  // never yank the rig skyward).
   get groundBelowY(): number | null {
     return this.shadowGroundY;
   }
@@ -4940,6 +4924,7 @@ export class Player {
     this.wallPlantHoldBack.set(0,0,0);this.wallPlantHoldBackDrawn.set(0,0,0);this.wallPlantHoldBackBefore.set(0,0,0);
     this.footstepAudio.reset();
     this.sound.reset();
+    this.landingX.restore(this.pos);
     this.renderInterpolator.snap();
     this.group.position.copy(this.pos);
     this.renderPosition.copy(this.pos);
@@ -5053,6 +5038,7 @@ export class Player {
   /** A semantic teleport: collapse pose history and snap the camera subject. */
   snapRenderInterpolation(): void {
     this.resetRenderInterpolation();
+    this.landingX.reset();
     this._renderSnapVersion++;
   }
 
@@ -5241,7 +5227,7 @@ export class Player {
     const objects = this.renderObjects;
     objects.length = 0;
     this.collectRenderHierarchy(this.group);
-    objects.push(this.floorX, this.boostGlow);
+    objects.push(this.boostGlow);
     if (this.kiteVisual?.root.visible) this.collectRenderHierarchy(this.kiteVisual.root);
     for (const fruit of this.fruits)
       if (fruit.phase !== 'off' && fruit.phase !== 'fly') objects.push(fruit.mesh);
@@ -5265,6 +5251,9 @@ export class Player {
       const up = _renderDelta.lerpVectors(this.previousCrawlStepUp, this.crawlStepUp, alpha).normalize();
       this.group.quaternion.premultiply(VERT_Q.setFromUnitVectors(VERT_UP, up));
     }
+    if (posed && this.runLevel && !this.group.position.equals(this.pos))
+      this.landingX.interpolate(this.runLevel, this.group.position);
+    else this.landingX.restore(this.pos);
     this.renderPosition.copy(this.group.position);
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
@@ -5295,6 +5284,7 @@ export class Player {
 
   /** Put authoritative fixed-step transforms back immediately after drawing. */
   restoreRenderPose(): void {
+    this.landingX.restore(this.pos);
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
     this.renderPosition.copy(this.pos);
@@ -6573,6 +6563,7 @@ export class Player {
       this.renderInterpolator.translateWorldY(dy);
     }
     this.airPeakY+=dy;this.lastGroundY+=dy;
+    this.landingX.translateY(dy);
     if (this.regularBounce) this.regularBounce.deckY += dy;
     this.group.position.copy(this.pos);
     this.verticalLoopOffset+=dy;
@@ -12020,8 +12011,7 @@ export class Player {
         : 0;
   }
 
-  // Shared by the controller and its landing forecast. Spin glide eases
-  // towards a slow fall, then the terminal cap keeps the feet within ray reach.
+  // Spin glide eases towards a slow fall. The terminal cap keeps the feet within ray reach.
   private airFallSpeed(vy: number, dt: number): number {
     if (this.airSpinGlideActive) {
       const limit = -Math.max(.5, TUNING.spinGlideMaxFall);
@@ -12033,9 +12023,8 @@ export class Player {
     return Math.max(vy, -CONST.maxFallSpeed);
   }
 
-  /** Shared by real flight and the rail and landing forecasts. */
-  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false,
-    glideEase = this.airSpinGlideEaseT): number {
+  /** Shared by real flight and the short rail-contact forecast. */
+  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false): number {
     if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
       return SKATER_FLIGHT_GRAVITY;
     if (this.footJumpStudyPhysics) return this.footJumpStudyPhysics.gravity;
@@ -12061,8 +12050,8 @@ export class Player {
     if (!board && verticalSpeed <= 0 && !this.isBailing) {
       if (this.airSpinGlideActive) {
         flatG = TUNING.spinGlideGravity;
-      } else if (glideEase > 0 && TUNING.spinGlideEase > 0) {
-        const k = THREE.MathUtils.clamp(glideEase / TUNING.spinGlideEase, 0, 1);
+      } else if (this.airSpinGlideEaseT > 0 && TUNING.spinGlideEase > 0) {
+        const k = THREE.MathUtils.clamp(this.airSpinGlideEaseT / TUNING.spinGlideEase, 0, 1);
         flatG = THREE.MathUtils.lerp(TUNING.fallGravity, TUNING.spinGlideGravity, k * k);
       }
     }
@@ -27331,93 +27320,40 @@ export class Player {
     this.prevPos.copy(this.pos);
   }
 
-  private readonly landingX = new LandingIndicator();
-  private readonly landingOverlaps = (box: THREE.Box3, x: number, z: number) => this.crateLidOverlapsSole(box, x, z);
-
-  /** Forecast one tick without advancing any input, timer, collision or camera state. */
-  private readonly advanceLanding = (feet: THREE.Vector3, vy: number, elapsed: number): number => {
-    const dt = CONST.fixedStep;
-    if (this.kiteTowing) {
-      vy -= this.kiteMotion.gravity(vy > 0) * dt;
-      feet.y += vy * dt;
-      return vy;
-    }
-    const verticalDt = dt * trampolineVerticalRate(this.springTiming, vy, this.trampolineLaunchSpeed);
-    const gravity = this.airGravityAt(vy, Math.max(0, this.vertGravT - elapsed), false, Math.max(0, this.airSpinGlideEaseT - elapsed));
-    vy = this.airFallSpeed(vy - gravity * verticalDt, dt);
-    feet.y += vy * verticalDt;
-    if (verticalDt !== dt && vy > 0) feet.y -= .5 * TUNING.riseGravity * (dt - verticalDt) * verticalDt;
-    return vy;
-  };
-
-  private syncFloorX(level: Level): void {
-    const marker = this.floorX;
-    marker.visible = false;
-    if (this.swimming || this.state === 'dead' || this.state === 'gameover') return;
-    let x = this.pos.x, z = this.pos.z, y = this.shadowGroundY, normal = VERT_UP;
-    if (this.state === 'air' && !this.grounded && !this.vertAir && !this.pipeHang &&
-        !this.wallriding && !this.isBailing && !this.slamActive && this.wallPlantStickT <= 0) {
-      // measurePlanar runs at the start of the tick. Read this tick's actual
-      // travel so takeoff, braking and steering change the X immediately.
-      const dx = this.pos.x - this.prevPos.x, dz = this.pos.z - this.prevPos.z;
-      const projection = this.landingX;
-      if (!projection.predict(level, this.pos, dx, this.vVel, dz, this.advanceLanding, this.landingOverlaps)) return;
-      ({x, y, z} = projection.point);
-      normal = projection.normal;
-    } else if (y === null || this.shadowGroundIsFatal || y <= level.killY || y > this.pos.y + .35) return;
-
-    // In a head-on chase shot the rider can cover the whole distant X.
-    // Let its arms extend past him, closing in as he approaches contact.
-    const height = Math.max(0, this.pos.y - y);
-    const reach = Math.hypot(x - this.pos.x, z - this.pos.z);
-    const fade = THREE.MathUtils.clamp((height + reach * .3 - .3) / 1.5, 0, 1);
-    this.floorXMat.opacity = X_ALPHA * (this.state === 'air' ? Math.max(.5, fade) : fade);
-    marker.visible = this.floorXMat.opacity > .02;
-    // A change of destination must not draw an interpolated X through the void.
-    if (Math.hypot(marker.position.x - x, marker.position.y - y - .05, marker.position.z - z) > .6)
-      this.renderInterpolator.hold([marker]);
-    marker.position.set(x, y + .05, z);
-    marker.quaternion.setFromUnitVectors(VERT_UP, normal).multiply(X_FLAT);
-    const base = Math.min(1.6, .9 + height * .06);
-    let scale = base + reach * .14;
-    if (this.cam && reach > 0) {
-      const eye = this.cam.position;
-      const ux = x - eye.x, uz = z - eye.z;
-      const t = ((this.pos.x - eye.x) * ux + (this.pos.z - eye.z) * uz) / Math.max(.001, ux * ux + uz * uz);
-      if (t > 0 && t < 1) {
-        const lateral = Math.hypot(eye.x + ux * t - this.pos.x, eye.z + uz * t - this.pos.z);
-        const above = THREE.MathUtils.lerp(eye.y, marker.position.y, t) - this.pos.y;
-        const miss = Math.hypot(lateral, Math.max(0, -above, above - 2));
-        scale += reach * .36 * (1 - THREE.MathUtils.smoothstep(miss, .12, .65));
-      }
-    }
-    // A cross spans .45 m at unit scale. Keep small pads and crate lids legible.
-    marker.scale.setScalar(Math.max(base, Math.min(scale, 8.5, this.landingX.supportWidth * 1.7)));
-  }
-
   private refreshGroundPresentation(level: Level): void {
     if (this.state === 'dead' || this.state === 'gameover') {
-      this.floorX.visible = false;
+      this.landingX.reset();
       return;
     }
-    // Collision already found this exact supported bail plane this step. Reuse
-    // it instead of raycasting the entire level again for a landing indicator.
-    this.shadowGroundY = this.isBailing && this.grounded && this.groundHit
-      ? this.groundHit.y : this.queryShadowGround(level, true);
+    // A supported bail already has its contact plane. There is no airborne
+    // marker to draw and no need for another terrain query.
+    if (this.isBailing && this.grounded && this.groundHit) {
+      this.shadowGroundY = this.groundHit.y;
+      this.landingX.reset();
+    } else {
+      this.shadowGroundY = this.queryShadowGround(level, true);
+      if (this.swimming) this.landingX.reset();
+      else this.landingX.commit(level, this.pos, this.shadowHits,
+        this.grounded ? 'grounded' : this.state === 'air' ? 'air' : 'attached');
+      this.shadowHits.length = 0;
+    }
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;
-    this.syncFloorX(level);
   }
 
   // Long-range terrain probe. Teeter's lethal-drop decision retains its
   // original mesh-only result; camera/shadow presentation explicitly includes
   // live crate lids without making crates ordinary locomotion ground.
   private queryShadowGround(level: Level, includeCrates = false): number | null {
-    this.raycaster.set(new THREE.Vector3(this.pos.x, this.pos.y + 2.5, this.pos.z), DOWN);
-    this.raycaster.far = 120;
-    const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
+    this.raycaster.ray.origin.copy(this.pos).y += 2.5;
+    this.raycaster.ray.direction.copy(DOWN);
+    // Let the marker see deep drops without changing the camera or teeter range.
+    this.raycaster.far = includeCrates ? Math.max(120, this.raycaster.ray.origin.y - level.killY) : 120;
+    this.shadowHits.length = 0;
+    const hits = this.raycaster.intersectObjects(level.groundMeshes, false, this.shadowHits);
     let groundY: number | null = null;
     let fatal = false;
     for (const hit of hits) {
+      if (hit.distance > 120) break;
       const pipe = hit.object.userData.halfpipe as Halfpipe | undefined;
       if (
         pipe &&

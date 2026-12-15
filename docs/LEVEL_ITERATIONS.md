@@ -18306,3 +18306,11 @@ The rider flips over his toes around the line of his shoulders, in either stance
 Compared 334 frames across regular and boosted bounces in both stances. Height, speed, turn timing and clip sequence matched the original unobstructed flights. On the regular straight run the nose pitched at most 8° from level, down from 88°. Sole contact error stayed below 2 mm through the four turns. At the interrupted catch the deck moved 22 cm relative to the player in one tick, down from 1.65 m.
 
 Added tests for the axis, tuck, release and foot contact on fixed and moving springs, and for the reach out of an inverted flip in Side Pipe Lab. Rechecked on-foot launches, Abandon Ship, belly bounces and dry, icy and sloped landings.
+
+## 2026-12-15 — Landing X directly under the rider
+
+Playable in Sky Bridge at native resolution about nine minutes after the request.
+
+Removed the flight forecast. The X follows the rendered centre of the rider and rests on the nearest safe surface below the feet. It tilts with banks, tracks moving lifts and switches to a new deck as the rider crosses its edge. Over open air it keeps the height of the last floor until the rider falls below that height. A warp clears that reference. The camera still uses its own range and allows a foot to overlap a crate edge.
+
+Both 16 m gaps in Sky Bridge showed zero horizontal error across 565 samples in the browser. Checked 2,212 fixed and interpolated positions including missed jumps, steering, second jumps, underpasses, crates, crumbling pads, hazards and a 125 m drop. Also checked the rising and falling Nightworks lift, camera framing at crate edges, render interpolation and supported deaths.

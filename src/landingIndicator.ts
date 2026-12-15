@@ -1,179 +1,121 @@
 import * as THREE from 'three';
+import type { Halfpipe } from './halfpipe';
 import type { Level } from './level';
-import { kineticPose } from './kineticPlatforms';
-import { CONST } from './tuning';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const DOWN = new THREE.Vector3(0, -1, 0);
-const STEP = CONST.fixedStep;
-const MAX_STEPS = Math.ceil(5 / STEP);
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+const EPSILON = 1e-4;
+type Support = 'grounded' | 'air' | 'attached';
 
-type Mover = Level['movers'][number];
-type NextHeight = (point: THREE.Vector3, speed: number, elapsed: number) => number;
-
-/** The first support the airborne feet can contact if their present travel
- * continues. This only reads collision, never the camera's ground or the
- * player's contact/ledge state. All positions are in world coordinates. */
+/** A plumb line from the feet. Only completed simulation steps may change
+ * the reference height carried over a gap, regardless of render frame rate. */
 export class LandingIndicator {
-  readonly point = new THREE.Vector3();
-  readonly normal = new THREE.Vector3();
-  supportWidth = 0;
-  private readonly support = new THREE.Box3();
   private readonly ray = new THREE.Raycaster();
-  private readonly hits: THREE.Intersection[] = [];
-  private readonly heights = new Float64Array(MAX_STEPS + 1);
-  private readonly normalMatrix = new THREE.Matrix3();
-  private readonly feet = new THREE.Vector3();
-  private readonly n = new THREE.Vector3();
-  private readonly future = new THREE.Vector3();
-  private readonly span = new THREE.Box3();
-  private readonly bounds: THREE.Box3[] = [];
-  private readonly sphere = new THREE.Sphere();
-  private readonly surfaces: THREE.Mesh[] = [];
-  private readonly movers: Mover[] = [];
-  private readonly crates: Level['crates'] = [];
-  private readonly pits: THREE.Box3[] = [];
-  private readonly walls: THREE.Box3[] = [];
-  private height = -Infinity;
-  private fatal = false;
+  private readonly matrix = new THREE.Matrix3();
+  private readonly fixedNormal = new THREE.Vector3();
+  private readonly drawnNormal = new THREE.Vector3();
+  private fixedY: number | null = null;
+  private gapY: number | null = null;
+  private support: Support = 'grounded';
+  private interpolated = false;
 
-  // Cull once for the flight, rather than raycasting the level at every tick.
-  private collect(level: Level): void {
-    const { span } = this;
-    const size = Math.max(span.max.x - span.min.x, span.max.z - span.min.z);
-    const center = span.getCenter(this.future);
-    // Limit spatial index queries after a teleport or a very long glide.
-    const index = size < 200 ? level.parkSurfaces : undefined;
-    const meshes = index?.nearby(center.x, center.z, size / 2) ?? level.groundMeshes;
-    for (const mesh of meshes) {
-      const data = mesh.userData;
+  constructor(private readonly marker: THREE.Group, private readonly material: THREE.MeshBasicMaterial) {
+    this.ray.ray.direction.set(0, -1, 0);
+  }
+
+  reset(): void {
+    this.marker.visible = this.interpolated = false;
+    this.support = 'grounded';
+    this.fixedY = this.gapY = null;
+  }
+
+  translateY(dy: number): void {
+    if (this.fixedY !== null) this.fixedY += dy;
+    if (this.gapY !== null) this.gapY += dy;
+  }
+
+  /** Reuse the camera's sorted floor hits. The camera starts above the
+   * rider and can follow a crate by sole overlap. The X needs the centre. */
+  commit(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], support: Support): void {
+    this.support = support;
+    this.interpolated = false;
+    this.gapY = this.fixedY;
+    this.fixedY = this.surface(level, feet, hits, this.fixedNormal);
+    this.draw(feet, this.fixedY, this.fixedNormal);
+  }
+
+  /** A frame between steps can be on either side of a lip. Re-sample at
+   * the drawn root instead of blending two independent surface heights. */
+  interpolate(level: Level, feet: THREE.Vector3): void {
+    if (this.support === 'grounded') return;
+    this.interpolated = true;
+    this.ray.ray.origin.copy(feet).y += EPSILON;
+    this.ray.far = Math.max(0, this.ray.ray.origin.y - level.killY);
+    const hits = level.raycastGround(this.ray);
+    this.draw(feet, this.surface(level, feet, hits, this.drawnNormal), this.drawnNormal);
+  }
+
+  restore(feet: THREE.Vector3): void {
+    if (!this.interpolated) return;
+    this.interpolated = false;
+    this.draw(feet, this.fixedY, this.fixedNormal);
+  }
+
+  private surface(level: Level, feet: THREE.Vector3, hits: THREE.Intersection[], normal: THREE.Vector3): number | null {
+    const { x, y, z } = feet;
+    const top = y + EPSILON;
+    let floor = level.killY, fatal = false;
+    for (const hit of hits) {
+      if (hit.point.y > top || !hit.face) continue;
+      if (hit.point.y <= floor) break;
+      const data = hit.object.userData;
       const crumble = level.crumbles[data.crumbleId];
       if (crumble?.state === 'fall' || crumble?.state === 'gone') continue;
-      const mover = level.movers[data.moverId];
-      if (mover?.mesh === mesh) { this.movers.push(mover); continue; }
-      const geometry = mesh.geometry;
-      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      if (!span.intersectsSphere(this.sphere.copy(geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld))) continue;
-      if (!geometry.boundingBox) geometry.computeBoundingBox();
-      const box = this.bounds[this.surfaces.length] ??= new THREE.Box3();
-      box.copy(geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
-      if (span.intersectsBox(box)) this.surfaces.push(mesh);
-    }
-    for (const box of level.pitBoxes) if (span.intersectsBox(box)) this.pits.push(box);
-    for (const box of level.walls) if (span.intersectsBox(box)) this.walls.push(box);
-    for (const crate of level.crates)
-      if (crate.alive && !crate.pending && span.intersectsBox(crate.box)) this.crates.push(crate);
-  }
-
-  private consider(offsetY: number, previousY: number): void {
-    for (const hit of this.hits) {
-      if (!hit.face || hit.point.y + offsetY <= this.height) continue;
-      const n = this.n.copy(hit.face.normal).applyNormalMatrix(this.normalMatrix.getNormalMatrix(hit.object.matrixWorld));
-      if (n.y < .2) continue; // undersides and walls
-      const data = hit.object.userData, pipe = data.halfpipe;
-      if (pipe && !pipe.isRideSide(pipe.crossCoord(hit.point.x, hit.point.z), previousY - offsetY)) continue;
-      this.height = hit.point.y + offsetY;
-      this.fatal = !!(data.lethal || data.outOfBounds);
-      this.point.copy(hit.point);
-      this.normal.copy(n);
-      const geometry = (hit.object as THREE.Mesh).geometry;
-      if (!geometry.boundingBox) geometry.computeBoundingBox();
-      this.support.copy(geometry.boundingBox!).applyMatrix4(hit.object.matrixWorld);
-      this.supportWidth = Math.min(this.support.max.x - this.support.min.x, this.support.max.z - this.support.min.z);
-    }
-    this.hits.length = 0;
-  }
-
-  /** Read the point in the future deck's local frame, but draw it on the
-   * visible deck now. The next Player.step sees the current mover transform. */
-  private movingTop(mover: Mover, elapsed: number, top: number, previousY: number): void {
-    const { mesh, base, axisV, amp, speed, phase, orbit, spin } = mover;
-    kineticPose(base, axisV, amp, speed, phase, (mover.poseTime ?? 0) + elapsed, orbit, this.future);
-    const offset = this.future.y - mesh.position.y;
-    const origin = this.ray.ray.origin.set(this.feet.x, top, this.feet.z).sub(this.future);
-    if (spin) origin.applyAxisAngle(UP, -THREE.MathUtils.degToRad(spin) * elapsed);
-    origin.add(mesh.position);
-    this.ray.intersectObject(mesh, false, this.hits);
-    this.consider(offset, previousY);
-  }
-
-  predict(level: Level, start: THREE.Vector3, dx: number, vy: number, dz: number,
-    advance: NextHeight, overlaps: (box: THREE.Box3, x: number, z: number) => boolean): boolean {
-    // Integrate the vertical path once. Stop at the kill plane and only query
-    // scenery inside the resulting flight bounds, even on very deep courses.
-    const { feet, heights, span } = this;
-    feet.copy(start);
-    heights[0] = start.y;
-    let steps = 0, apex = 0;
-    while (steps < MAX_STEPS && feet.y > level.killY) {
-      steps++;
-      vy = advance(feet, vy, steps * STEP);
-      heights[steps] = feet.y;
-      if (vy > 0) apex = steps;
-    }
-    if (steps === apex) return false;
-    feet.set(start.x + dx * steps, heights[steps], start.z + dz * steps);
-    span.makeEmpty().expandByPoint(start).expandByPoint(feet);
-    span.max.y = heights[apex];
-    span.expandByScalar(.6);
-    this.collect(level);
-    const landed = this.trace(level, start, dx, dz, apex, steps, overlaps);
-    // Avoid retaining the previous level's scene graph when the player warps.
-    this.surfaces.length = this.movers.length = this.crates.length = this.pits.length = this.walls.length = 0;
-    return landed;
-  }
-
-  private trace(level: Level, start: THREE.Vector3, dx: number, dz: number, apex: number, steps: number,
-    overlaps: (box: THREE.Box3, x: number, z: number) => boolean): boolean {
-    const { feet, heights, ray } = this;
-    ray.ray.direction.copy(DOWN);
-    for (let i = 1; i <= steps; i++) {
-      feet.set(start.x + dx * i, heights[i], start.z + dz * i);
-      if (i <= apex) {
-        if (this.blocked(level)) return false;
-        continue;
+      const pipe = data.halfpipe as Halfpipe | undefined;
+      if (pipe) {
+        if (!pipe.isRideSide(pipe.crossCoord(x, z), y)) continue;
+        pipe.normalAt(pipe.pointToU(x, z), normal);
+      } else {
+        normal.copy(hit.face.normal).applyNormalMatrix(this.matrix.getNormalMatrix(hit.object.matrixWorld));
       }
-      // Match stepAir's reachable-height retry. A higher deck in the same
-      // column cannot mask a lower one, even on a fast drop or a narrow step.
-      const previousY = heights[i - 1];
-      const top = Math.max(previousY + .05, feet.y + .35), bottom = feet.y - .05;
-      this.height = -Infinity;
-      this.fatal = false;
-      ray.ray.origin.set(feet.x, top, feet.z);
-      ray.far = top - bottom;
-      for (let j = 0; j < this.surfaces.length; j++) {
-        const { min, max } = this.bounds[j];
-        if (bottom > max.y || top < min.y || feet.x < min.x || feet.x > max.x ||
-            feet.z < min.z || feet.z > max.z) continue;
-        ray.intersectObject(this.surfaces[j], false, this.hits);
-      }
-      this.consider(0, previousY);
-      for (const mover of this.movers) this.movingTop(mover, (i - 1) * STEP, top, previousY);
-      for (const crate of this.crates) {
-        const box = crate.box, lid = box.max.y;
-        if (lid < bottom || lid > top || lid <= this.height || !overlaps(box, feet.x, feet.z)) continue;
-        this.height = lid;
-        this.fatal = !!crate.nitro;
-        box.clampPoint(feet, this.point).y = lid;
-        this.normal.copy(UP);
-        this.supportWidth = Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
-      }
-      if (this.fatal) return false;
-      const landed = this.height > -Infinity;
-      if (landed) feet.y = this.height;
-      if (this.blocked(level)) return false;
-      if (landed) return true;
+      if (normal.y <= .05) continue;
+      floor = hit.point.y;
+      fatal = !!(data.lethal || data.outOfBounds);
+      break;
     }
-    return false;
+    for (const crate of level.crates) {
+      if (!crate.alive || crate.pending) continue;
+      const { min, max } = crate.box;
+      if (max.y <= floor || max.y > top || x < min.x || x > max.x || z < min.z || z > max.z) continue;
+      floor = max.y;
+      normal.copy(UP);
+      fatal = !!crate.nitro;
+    }
+    if (fatal) return null;
+    if (floor === level.killY) {
+      // With no ground, carry the last real height straight out from the
+      // lip. A missed jump loses the reference as the feet sink past it.
+      if (this.support !== 'air' || this.gapY === null || this.gapY > top) return null;
+      floor = this.gapY;
+      normal.copy(UP);
+    }
+    for (const pit of level.pitBoxes) {
+      if (pit.max.y >= floor && pit.min.y <= y && x >= pit.min.x && x <= pit.max.x &&
+          z >= pit.min.z && z <= pit.max.z && !level.pitMissesPoly(pit, x, z)) return null;
+    }
+    return floor;
   }
 
-  private blocked(level: Level): boolean {
-    const feet = this.feet;
-    if (feet.y <= level.killY) return true;
-    for (const pit of this.pits)
-      if (pit.containsPoint(feet) && !level.pitMissesPoly(pit, feet.x, feet.z)) return true;
-    for (const wall of this.walls)
-      if (feet.y < wall.max.y - .05 && wall.containsPoint(feet)) return true;
-    return false;
+  private draw(feet: THREE.Vector3, floor: number | null, normal: THREE.Vector3): void {
+    const marker = this.marker;
+    marker.visible = false;
+    if (floor === null || this.support === 'grounded') return;
+    const height = Math.max(0, feet.y - floor);
+    const fade = THREE.MathUtils.clamp((height - .3) / 1.5, 0, 1);
+    this.material.opacity = .85 * (this.support === 'air' ? Math.max(.5, fade) : fade);
+    marker.visible = this.material.opacity > .02;
+    marker.position.set(feet.x, floor + .05, feet.z);
+    marker.quaternion.setFromUnitVectors(UP, normal).multiply(FLAT);
+    marker.scale.setScalar(Math.min(1.6, .9 + height * .06));
   }
 }
