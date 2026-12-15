@@ -18326,3 +18326,13 @@ The movement pass had suppressed the fast character spin model during an airborn
 The regression test failed at hover entry before the fix. It now checks the visible model and its rotation through the glide, the rider's return after release, double jump and slam, and the board exclusion. The low-stance test checks the 15-tick handoff clock directly while gameplay halo lights are disabled. Replayed every station in Spin Glide Lab through the finish, plus the spin effects and flight transition checks.
 
 In the browser, a 27-frame hold had left the returning rider 162° off heading. The release error was zero for all five tested exits. Position, movement state and glide timing matched on all 364 frames before and after clearing the hidden turn.
+
+## 2026-12-15 — Fast board carry on tall trampolines
+
+Playable on the gameplay rig about five minutes after the request. The follow-up to protect ordinary cruising was playable after about ten minutes.
+
+A fast board could carry downhill speed through the full arc and rebuild it by holding forward. The tall spring range starts at an unboosted rating of 39 m/s. All 55 main Carlisle relay springs fall in that range. On those tall arcs, fast forward and reverse travel now top out at 1.25 times full running speed. A board already coasting keeps its ordinary carry, including the pump on a held jump. Shorter pads keep their original travel even when the boost lifts them past the threshold. Replay policy 7 preserves the old flight for earlier recordings.
+
+Compared 60 matched flights with policy 6. The 24 ordinary or coasting board runs and 16 on-foot runs matched frame for frame. The 20 fast, tall launches covered 1.25 times the on-foot distance with unchanged vertical motion. At the first Carlisle rating of 44.5 m/s, a full-speed board on a level landing went from 58.95 m to 24 m for a 19.2 m run. Holding Jump gave 31.5 m for a 25.2 m run.
+
+In native-resolution Chromium, a 23 m/s approach at Carlisle Coast’s first Foam Steps net produced the same 1.25 ratio up to contact, with and without Jump. Holding forward through the regular bounce reached the far rim of the next pad. Braking in the air linked both nets cleanly. The browser logged no errors.

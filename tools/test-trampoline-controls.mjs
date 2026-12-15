@@ -9,6 +9,7 @@ const data={v:1,name:'Trampoline controls',spawn:[0,1,0],killY:-30,components:[
  {t:'mover',p:[110,.2,0],s:[5,.6,5],axis:'z',amp:.5,speed:.4,bounce:24,legacyBounce:16},
  {t:'trampoline',p:[130,.2,0],s:[5,.6,5],speed:16,amp:1.25},
  {t:'trampoline',p:[-110,.5,0],s:[6,.5,6],bounce:19.56,legacyBounce:16,amp:1.4},
+ {t:'trampoline',p:[-35,.2,0],s:[16,.6,16],bounce:38,amp:1.25},
  {t:'gate',p:[0,0,-500]},
 ]};
 
@@ -16,9 +17,13 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  p.competitionMode=false;
  const original=JSON.stringify(TUNING),dt=CONST.fixedStep,rows=[];
  const tick=(sample={})=>{const input=makeInput(sample);p.rawInput=input;p.step(dt,input,level);level.update(dt);};
- const launch=(x,{board=false,held=true,slam=false}={})=>{
+ const launch=(x,{board=false,held=true,slam=false,entrySpeed}={})=>{
   p.respawn(level,true,false,{position:new THREE.Vector3(x,1,0),heading:new THREE.Vector3(0,0,-1)});
   p.freeSkate=board;p.speed=board?12:0;p.walkVelocity.set(0,0,0);
+  if(entrySpeed!==undefined){
+   p.airMomentum=p.airFromSkate=board;
+   p.speed=entrySpeed;
+  }
   // Fixture enters through a falling contact, not supported auto-launch.
   p.state='air';p.grounded=false;p.vVel=-1;p.trampolineAir=false;p.bounceJump=false;p.airJumpUsed=true;
   for(let i=0;i<60;i++){
@@ -228,9 +233,40 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());
  const current=recorder.export(),old={...current};delete old.trampolinePolicy;
- assert.equal(current.trampolinePolicy,6);
- for(const trampolinePolicy of [0,4.5,'5',7])
+ assert.equal(current.trampolinePolicy,7);
+ for(const trampolinePolicy of [0,4.5,'5',8])
   assert.equal(isReplayFile({...current,trampolinePolicy}),false);
+ // Measure from the net to the first return to deck height, before a
+ // landing or a rebound can add distance. Both modes get the same boost.
+ const reach=(x,held,entrySpeed,moveY)=>{
+  const start=launch(x,{board:entrySpeed!==undefined,held,entrySpeed});
+  const path=[];
+  do{
+   tick({moveY,jumpHeld:held});
+   path.push([start.z-p.pos.z,p.pos.y-start.y]);
+  }while(p.pos.y>start.y&&path.length<400);
+  assert.ok(path.length<400&&path.length>50);
+  return {distance:path.at(-1)[0],path};
+ };
+ for(const x of [0,40])for(const held of [false,true]){
+  const run=reach(x,held,undefined,1);
+  for(const [speed,stick] of [[TUNING.maxSpeed,1],[-TUNING.downhillMax,0]]){
+   const ride=reach(x,held,speed,stick);
+   assert.deepEqual(ride.path.map(p=>p[1]),run.path.map(p=>p[1]),'mounted bounce changed the vertical arc');
+   assert.ok(Math.abs(ride.distance/run.distance-Math.sign(speed)*1.25)<1e-6,'tall spring overshot the running bounce');
+  }
+ }
+ // A boosted 38 m/s spring exceeds 39 m/s at launch but is still an
+ // ordinary pad. Compare the entire flight with the previous replay rules.
+ const ordinary=()=>[false,true].map(held=>reach(-35,held,TUNING.maxSpeed,1));
+ const coast=()=>[false,true].map(held=>reach(0,held,TUNING.cruiseSpeed,0));
+ const liveOrdinary=ordinary(), slow=reach(0,false,8,0), cruising=coast();
+ playback.begin({...current,trampolinePolicy:6});
+ assert.deepEqual(ordinary(),liveOrdinary,'ordinary skate trampoline reach changed');
+ assert.deepEqual(reach(0,false,8,0),slow,'slow approach to a tall spring changed');
+ assert.deepEqual(coast(),cruising,'neutral cruise lost speed on a tall spring');
+ assert.ok(reach(0,false,TUNING.maxSpeed,1).distance>80,'old recording lost fast board carry');
+ playback.end();
  playback.begin(old);
  for(const x of [80,110]){
   assert.equal(launch(x,{held:false}).vy,16);

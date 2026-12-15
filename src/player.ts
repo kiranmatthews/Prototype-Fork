@@ -8,7 +8,7 @@ import { JAK_LEDGE_MOTION } from './animation/ledgeMotion';
 import { createRivalHead, createRivalShirt, attachRivalShorts, type RivalShirt } from './character/rival';
 import { surfaceGrip } from './surfaceBehavior';
 import {
-  legacySpringCatchReplay, legacyTrampolineReplay, NORMAL_FLIGHT, trampolineApexWeight, trampolineBoosted,
+  legacySpringCatchReplay, legacyTrampolineReplay, limitsTrampolineBoardSpeed, NORMAL_FLIGHT, trampolineApexWeight, trampolineBoosted,
   trampolineLaunchSpeed, trampolineSurfacePresentations, trampolineTiming, trampolineVerticalRate,
 } from './trampolineSurface';
 import type { SpinBridge } from './spinBridge';
@@ -2139,6 +2139,7 @@ export class Player {
   private regularBounce?: LaunchPresentation['regular'];
   private bounceBalance = 0;
   private trampolineLaunchSpeed = 0;
+  private trampolineBoardCap = Infinity;
   private trampolineTiming = NORMAL_FLIGHT;
   private trampolineElapsed = 0;
   private trampolineSlamDuration = 0;
@@ -5690,6 +5691,16 @@ export class Player {
     // Latch the bounce at contact. Releasing a boost in mid-air must not change the shot.
     this.trampolineLaunchSpeed = this.vVel;
     this.trampolineTiming = trampolineTiming(bounce, hit.mesh);
+    this.trampolineBoardCap = Infinity;
+    if (this.freeSkate && limitsTrampolineBoardSpeed(bounce)) {
+      // Both modes share the vertical arc. Trim fast approaches to 125% of
+      // running reach, preserving ordinary cruise and its landing pump.
+      const cruise = TUNING.cruiseSpeed + (input.jumpHeld ? TUNING.landPumpBoost : 0);
+      const carry = Math.abs(this.speed);
+      this.trampolineBoardCap = 1.25 * TUNING.walkSpeed;
+      if (carry <= cruise) this.trampolineBoardCap = Math.max(this.trampolineBoardCap, carry);
+      this.speed = THREE.MathUtils.clamp(this.speed, -this.trampolineBoardCap, this.trampolineBoardCap);
+    }
     this.regularBounce = boosted || slam ? undefined : {deckY: hit.y, rounding: this.trampolineTiming.rounding};
     this.bounceBalance = this.regularBounce ? this.bounceBalanceTarget(input) : 0;
     this.trampolineElapsed = 0;
@@ -12598,7 +12609,10 @@ export class Player {
         const rate = opposing ? acceleration * CONST.airBrakeFactor : acceleration;
         // An authored pad keeps its finite speed window across a jump, just as on the ground.
         const carryCap = Math.max(TUNING.downhillMax, this.grindBoostT > 0 ? this.speedPadCap : 0, this.skateOverdriveCeiling);
-        const cap = this.gravityTrackAir ? Math.max(carryCap,Math.abs(this.speed)) : carryCap;
+        // Holding forward through a long spring flight must not rebuild
+        // downhill speed. Keep braking and the separate sidestep available.
+        const ordinaryCap = this.gravityTrackAir ? Math.max(carryCap,Math.abs(this.speed)) : carryCap;
+        const cap = springAir ? Math.min(ordinaryCap, this.trampolineBoardCap) : ordinaryCap;
         this.speed = THREE.MathUtils.clamp(this.speed + rate * input.moveY * travelDt, -cap, cap);
       }
       // Every spring allows a sidestep on the board. Only tall arcs need
