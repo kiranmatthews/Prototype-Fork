@@ -2163,11 +2163,11 @@ export class Player {
     return this.trampolineLaunchSpeed * timing.riseScale / (Math.max(1, TUNING.riseGravity) * timing.vertical);
   }
 
-  /** Camera owns the whole spring flight, including its optional second pop.
-   * A temporary flip must not release the shot or restart its launch identity. */
+  /** Keep the same shot through a second pop or a body slam. The next
+   * net contact starts a new launch, even on the same trampoline. */
   get launchCameraPresentation(): LaunchPresentation | null {
     if (!this.trampolineAir || this.state !== 'air' || this.isBailing || this.vertAir ||
-        this.slamActive || this.doubleJumpAir || this.swimming ||
+        this.doubleJumpAir || this.swimming ||
         (!this.bounceJump && !this.emergencyEjectLandingPending)) return null;
     const strength = this.trampolineAirStrength;
     if (legacyTrampolineReplay() && strength < LAUNCH_JUMP.minimumCameraWeight) return null;
@@ -2190,10 +2190,10 @@ export class Player {
       verticalSpeed: this.vVel * rate, board: this.airFromSkate,
     };
   }
-  /** Let Abandon Ship finish its flip, then resume the spring float/gather.
-   * Physics still owns the second pop, momentum and supported landing roll. */
+  /** Let the slam or Abandon Ship flip own the rider's pose while the
+   * trampoline camera keeps tracking the flight. */
   get launchPresentation(): LaunchPresentation | null {
-    if (this.emergencyEjectLandingPending && this.flipTimer > 0) return null;
+    if (this.slamActive || (this.emergencyEjectLandingPending && this.flipTimer > 0)) return null;
     const launch = this.launchCameraPresentation;
     if (launch && !this.emergencyEjectLandingPending && launch.elapsed < this.trampolineSlamDuration && launch.rise < 1)
       launch.slamProgress = launch.elapsed / this.trampolineSlamDuration;

@@ -97,6 +97,37 @@ await withBlockworksRuntime(async({p,l,server,THREE,TUNING})=>{
       console.log(JSON.stringify({board,descending,clips:[...clips]}));
     }
 
+    // A body slam can land on the same net or the floor beyond it. The
+    // camera follows the original bounce until the actual contact in both.
+    for (const backToNet of [true,false]) {
+      setup(false);
+      for (let i=0;i<40;i++) tick({moveY:backToNet?0:1});
+      const launch=p.launchCameraPresentation;
+      let hung=false,dived=false;
+      for (let i=0;i<180;i++) {
+        const weight=shot.diagnostics.weight;
+        tick({grabHeld:i===0});
+        if (!p.grounded) assert.ok(shot.diagnostics.weight>=weight-1e-6,'camera faded during the slam or rebound');
+        if (!p.slamActive) break;
+        hung ||= p.vVel===0;
+        dived ||= p.vVel<0;
+        assert.equal(p.launchCameraPresentation?.id,launch.id,'slam cut the spring camera');
+        assert.equal(p.launchCameraPresentation.strength,launch.strength);
+        assert.equal(p.launchPresentation,null,'spring pose interrupted the slam');
+        assert.equal(p.animationClipHint,'player.slam');
+      }
+      assert.ok(hung&&dived&&!p.slamActive,'missed the slam hang, dive or impact');
+      if (backToNet) {
+        assert.equal(p.launchCameraPresentation?.id,launch.id+1);
+        assert.equal(p.animationClipHint,LAUNCH_CLIPS.slam);
+      } else {
+        assert.ok(p.grounded);
+        assert.equal(p.launchCameraPresentation,null);
+        for (let i=0;i<80;i++) tick();
+        assert.equal(shot.diagnostics.weight,0,'camera did not release on the floor');
+      }
+    }
+
     const turnCase=(overrides={},late=false)=>{
       Object.assign(TUNING,savedTuning,overrides);setup(false);
       let first=null,finish=null,frames=0,last=0;

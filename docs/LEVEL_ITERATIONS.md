@@ -18336,3 +18336,13 @@ A fast board could carry downhill speed through the full arc and rebuild it by h
 Compared 60 matched flights with policy 6. The 24 ordinary or coasting board runs and 16 on-foot runs matched frame for frame. The 20 fast, tall launches covered 1.25 times the on-foot distance with unchanged vertical motion. At the first Carlisle rating of 44.5 m/s, a full-speed board on a level landing went from 58.95 m to 24 m for a 19.2 m run. Holding Jump gave 31.5 m for a 25.2 m run.
 
 In native-resolution Chromium, a 23 m/s approach at Carlisle Coast’s first Foam Steps net produced the same 1.25 ratio up to contact, with and without Jump. Holding forward through the regular bounce reached the far rim of the next pad. Braking in the air linked both nets cleanly. The browser logged no errors.
+
+## 2026-12-15 — Keep the trampoline camera through a body slam
+
+Playable locally about four minutes after the request.
+
+The Custard Creek replay showed two slams on Waterfall Spring 1, starting at frames 11,279 and 11,508. Each slam released the camera at the start of the hang. The shot faded out before the rider reached the net and blended in again on the rebound.
+
+The slam now takes over the rider's pose while the spring camera tracks the hang and dive. Net contact starts the next launch with the existing framing. A solid landing releases the camera. The regression test failed on the first slam frame before the change and now checks both landings, the slam clip and the camera blend.
+
+Replayed the take in Chromium at native resolution. The rider stayed in frame through all 335 slam frames and both rebounds. Position, vertical speed, movement state and clip matched the original across all 11,859 frames. The camera also held through both dives when sampling the recorded movement at 30, 60, 120 and 144 Hz.
