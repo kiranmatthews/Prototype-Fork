@@ -93,7 +93,11 @@ export function launchSomersaultPose(launch: LaunchPresentation, riseSeconds: nu
   const push = Math.min(LAUNCH_JUMP.pushSeconds, .22 * riseSeconds);
   const floatAt = LAUNCH_JUMP.riseLoopAt * riseSeconds;
   const secondsPerRise = Math.max(.01, (floatAt - push) / .78);
-  const rise = launch.rise + Math.max(0, launch.elapsed - floatAt) / secondsPerRise;
+  // Hitting the underside of a ledge can zero the vertical speed mid-tuck.
+  // The float clip can start then, but the mounted turn must still reach
+  // its apex on its own clock so a grab inherits the actual rotation.
+  const sinceFloat = (launch.elapsed - floatAt) / secondsPerRise;
+  const rise = launch.rise + (launch.board && launch.rise === 1 ? sinceFloat : Math.max(0, sinceFloat));
   const span = Math.max(.05, end - start);
   // Earlier finishes are explicit rise cues. The full window gets up to
   // ten extra frames, leaving room for a small counter-swing before landing.

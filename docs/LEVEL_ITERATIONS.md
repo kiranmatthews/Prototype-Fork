@@ -18296,3 +18296,13 @@ Compared all 43 remote side branches with main at `67084068`. Thirty were alread
 The Shopify toon branch at `1800c2fa` already matched main across all four rendering files and their four tests. The player confirmed a hard refresh restored the look. Extended the browser check to visit Atlantis directly from Beach before leaving the parks and returning. No shader edits.
 
 Isolated checks passed for 209 reset fields, replay formats through board policy 5, render interpolation, 12 landing cases, 36 uphill cases and the rider's toon material selection, normal data, cloth and source geometry restoration. The expanded browser check still needs a WebGL run.
+
+## 2026-12-15 — Mounted trampoline front tuck
+
+Playable on the game rig about nine minutes after the request and in Side Pipe Lab at native resolution after about 14 minutes.
+
+The rider flips over his toes around the line of his shoulders, in either stance. His chin leads, his knees draw the board up, and his arms open as he extends to land. Both feet use the existing deck contacts. On a spring into the underside of the high perch, the turn keeps its clock when upward travel stops. The reach to the ledge now gives an inverted rider time to come upright.
+
+Compared 334 frames across regular and boosted bounces in both stances. Height, speed, turn timing and clip sequence matched the original unobstructed flights. On the regular straight run the nose pitched at most 8° from level, down from 88°. Sole contact error stayed below 2 mm through the four turns. At the interrupted catch the deck moved 22 cm relative to the player in one tick, down from 1.65 m.
+
+Added tests for the axis, tuck, release and foot contact on fixed and moving springs, and for the reach out of an inverted flip in Side Pipe Lab. Rechecked on-foot launches, Abandon Ship, belly bounces and dry, icy and sloped landings.

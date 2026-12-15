@@ -82,7 +82,38 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, THREE, C
         assert.equal(p.trampolineAir, false, 'drop resumed the previous bounce');
       }
     }
-    console.log('PASS Side Pipe Lab spring catches, hand plants, reversals, climb and drop');
+    // The underside of the high perch stops a regular bounce halfway
+    // through a mounted tuck. The grab starts on that same simulation tick.
+    for (const stance of [-1, 1]) {
+      p.respawn(level, true, false, {
+        position: new THREE.Vector3(TRAMPOLINE.x0 - .55, TRAMPOLINE.top + 3.5, -1.7),
+        heading: new THREE.Vector3(1, 0, 0),
+      });
+      p.stance = stance;
+      p.state = 'air';
+      p.grounded = false;
+      p.freeSkate = p.airFromSkate = p.airMomentum = true;
+      p.airGrav = 'board';
+      p.speed = 11.5;
+      p.vVel = -1;
+      const relative = node => node.getWorldPosition(new THREE.Vector3()).sub(p.pos);
+      const head = p.animationRig.jointsById.get('head').node;
+      for (let f = 0; f < 80 && !p.boardLedge; f++) {
+        const turn = p.launchSomersaultProgress, deck = relative(p.boardG), before = relative(head);
+        tick();
+        if (!p.boardLedge) continue;
+        assert.ok(turn > .4 && turn < .65 && p.boardLedge.kind === 'grab', 'missed the inverted catch');
+        assert.ok(relative(p.boardG).distanceTo(deck) < .32, 'deck skipped the rest of the flip');
+        assert.ok(relative(head).distanceTo(before) < .35, 'head snapped upright at the lip');
+      }
+      assert.ok(p.boardLedge && !p.launchPresentation);
+      for (let f = 0; f < 8; f++) {
+        const before = relative(head);
+        tick();
+        assert.ok(relative(head).distanceTo(before) < .5, 'rider snapped out of the tuck during the reach');
+      }
+    }
+    console.log('PASS Side Pipe Lab spring catches, hand plants, reversals, climb, drop and mounted flip into a ledge grab');
   } finally {
     if (playback.active) playback.end();
     level.dispose();

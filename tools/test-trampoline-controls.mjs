@@ -88,6 +88,8 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
  };
  for(const [x,bounce] of [[80,21],[110,24],[130,16]])for(const board of [false,true])for(const held of [false,true]){
   const start=launch(x,{board,held}),clips=new Set(),turn=[],degrees=[],samples=[];
+  if(board)p.stance=x===110?-1:1;
+  const boardTurn=[];
   assert.equal(start.vy,bounce*(held?1.25:1));
   assert.ok(p.launchCameraPresentation.strength>0&&p.launchCameraPresentation.strength<.3);
   let peak=0,frame=0,lastY=start.y,fastestRelease=0;
@@ -103,6 +105,19 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
    }
    const before=p.pos.x;
    tick({moveX:1});p.commitRenderStep(level);
+   const progress=p.launchSomersaultProgress;
+   if(board && progress!==null && progress>0 && progress<1){
+     // Remove the flight's own bank and climb. Both trucks should turn
+     // over together, even on a steered bounce off a moving platform.
+     const local=p.group.quaternion.clone().invert();
+     const nose=p.boardG.getWorldDirection(new THREE.Vector3()).applyQuaternion(local);
+     const normal=new THREE.Vector3(0,1,0).transformDirection(p.boardG.matrixWorld).applyQuaternion(local);
+     const joint=id=>p.animationRig.jointsById.get(id).node.getWorldPosition(new THREE.Vector3());
+     const deck=p.boardG.getWorldPosition(new THREE.Vector3());
+     assert.ok(Math.abs(nose.y)<.08,'spring somersault tipped the nose over the tail');
+     assert.ok(p.boardG.userData.skateContact.footError<.005,'shoe came off the deck in the tuck');
+     boardTurn.push({up:normal.y,height:joint('head').distanceTo(deck),reach:joint('hips').distanceTo(deck)});
+   }
    const step=p.pos.x-before;
    if(!frame)assert.ok(step>.7*TUNING.walkSpeed*dt && step<TUNING.walkSpeed*dt,'short launch sidestep');
    if(!p.grounded)assert.ok(Math.abs(step-(p.pos.x-start.x)/(frame+1))<.001,'sidestep sped up at the apex');
@@ -120,6 +135,14 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   }
   assert.deepEqual([...clips],['rise','float','gather'].map(phase=>'player.launch-'+(board?'board-':'')+phase));
   assert.ok(turn.length>10&&turn.at(-1)===1&&turn.every((v,i)=>!i||v>=turn[i-1]),'single smooth turn');
+  if(board){
+   const inverted=boardTurn.reduce((a,b)=>a.up<b.up?a:b);
+   assert.ok(inverted.up<-.95,'mounted rider never went upside down');
+   for(const end of [boardTurn[0],boardTurn.at(-1)]){
+    assert.ok(end.reach-inverted.reach>.25,'knees did not draw the board in and extend again');
+    assert.ok(end.height-inverted.height>.45,'trunk did not fold and open through the turn');
+   }
+  }
   const steps=degrees.slice(1).map((angle,i)=>angle-degrees[i]);
   assert.ok(steps.every((step,i)=>!i||Math.abs(step-steps[i-1])<4),'somersault sped up at the float transition');
   const rebound=degrees.slice(turn.indexOf(1));

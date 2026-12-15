@@ -1019,6 +1019,12 @@ export class PlayableSkateMotion {
     // hand-over is over: a trick's would go on standing his feet on a deck that is in his hand now.
     else if(this.nativeOwner===BOARD_LEDGE_OWNER&&previousOwner!==null&&previousOwner!==BOARD_LEDGE_OWNER&&this.lastPose){
       this.handover=this.lastPose;this.handoverAge=0;this.handoverSeconds=handoverSeconds;this.trickHandover=null;
+      // A spring can send him into the lip upside down. Give a large
+      // turn the whole reach to unwind, ending before the glove plants.
+      if(previousOwner==='special launch'){
+        const angle=this.lastPose[0].q.angleTo(this.body.quaternion);
+        this.handoverSeconds=THREE.MathUtils.clamp(angle/22,handoverSeconds,.115);
+      }
     }
     if(!mounted||!p.grounded||!this.enabled)this.iceBlend=0;
     const ice=this.nativeOwner==='ice balance';

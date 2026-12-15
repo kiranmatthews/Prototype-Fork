@@ -32431,6 +32431,7 @@ export class Player {
       if (this.upperG) this.upperG.rotation.y = -(this.bodyGroup.rotation.y - this.visualYaw - this.grabSpinAngle);
     }
     this.plantOnDeck(ropeHangW, this.skateMountT >= 0);
+    const turn = this.launchTurn;
     let skateContactOwned = false;
     if (this.boardG && this.riderG) {
       // Map/start/results poses run before the first gameplay input poll and
@@ -32462,6 +32463,7 @@ export class Player {
           (0),
         deckYaw: this.deckYawOffset, speed: this.speed, charge: this.chargePose, balance: this.balance,
         verticalVelocity: this.vVel, launchVelocity: this.launchVy,
+        launchTurn: this.airFromSkate ? turn?.progress : undefined,
         groundSpin: this.groundSpinMotion, handMeasure: this.handMeasure, groundNormal: this.groundHit?.normal,
         iceBrace: iceSkate?.knee, pressure,
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
@@ -32544,9 +32546,12 @@ export class Player {
       }
     }
     this.handOverPlacedPose(dt);
-    const turn = this.launchTurn;
-    if (turn && turn.angle > 0 && turn.angle !== 2 * Math.PI)
-      this.rotateAttachedBodyAtHips(turn.angle, -this.stance * Math.PI / 2 * this.sidePose);
+    if (turn && turn.angle > 0 && turn.angle !== 2 * Math.PI) {
+      // A mounted front tuck goes over the toes. Its axis runs nose to tail,
+      // parallel to the shoulders in either stance, even as the stance blends in.
+      const facing = this.airFromSkate ? 1 : 0;
+      this.rotateAttachedBodyAtHips(turn.angle, this.stance * Math.PI / 2 * (facing - this.sidePose));
+    }
     // A transfer that goes over forwards as well: the whole of him, board and all, about his hips and
     // the transfer's own axis, on top of everything it is already doing. The lie the simulation keeps
     // (and a camera reads for its up) knows nothing of it.
