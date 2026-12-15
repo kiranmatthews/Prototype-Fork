@@ -31,8 +31,6 @@ export interface SpinPresentationSample {
   readonly boardAttached: boolean;
   readonly groundedSkate: boolean;
   readonly bodyVisible: boolean;
-  /** Keep the live airborne rider inside the rings through glide and release. */
-  readonly articulated?: boolean;
   /** Pre-attack low stance, in the effect parent's local metre frame. */
   readonly characterBounds?: Readonly<THREE.Box3>;
   readonly reset?: boolean;
@@ -203,7 +201,7 @@ export class SpinEffectsPresentation {
     this.routeState = frame.state;
     this.sculpture.rotation.y = step * (SOURCE_RADIANS_PER_SECOND / 60);
     this.sculpture.visible =
-      frame.characterActive && !sample.articulated && sample.bodyVisible && this.assetReady;
+      frame.characterActive && sample.bodyVisible && this.assetReady;
 
     const characterRingsVisible =
       this.ringsEnabled && sample.bodyVisible &&

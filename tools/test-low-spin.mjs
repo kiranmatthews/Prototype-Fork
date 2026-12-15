@@ -5,6 +5,7 @@ const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-5, `${label}: ${a} 
 await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
   const a = await server.ssrLoadModule('/src/animation/index.ts');
   const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  const { SPIN_RING_LINGER_TICKS } = await server.ssrLoadModule('/src/spin-effects/settings.ts');
   const level = new Level(new THREE.Scene(), { id: 'low-spin', name: 'Low spin', data: {
     v: 1, name: 'Low spin', spawn: [0, .02, 0], killY: -20,
     components: [{ t: 'platform', p: [0, -.5, 0], s: [100, 1, 100] }, { t: 'gate', p: [0, 0, -45] }],
@@ -51,15 +52,18 @@ await withSkateRuntime(async ({ THREE, server, Level, Player, CONST }) => {
       assert.deepEqual(p.riderG.scale.toArray(), scale, 'live skeleton was scaled');
       const transform = effects.characterFrame.matrix.clone();
       effects.characterFrame.updateMatrix(); transform.copy(effects.characterFrame.matrix);
-      // Release crouch / let the slide end. The source height is latched until
-      // the next attack, including all fifteen ring-handoff ticks.
-      let lingering = false;
+      // Gameplay disables the halo lights. Check the handoff clock directly
+      // along with the swap back from the compressed spin model.
+      const linger = [];
       for (let f = 0; f < 50; f++) {
         tick(); effects.characterFrame.updateMatrix();
         assert.deepEqual(effects.characterFrame.matrix.elements, transform.elements, `${name}: spin grew during handoff`);
-        if (!p.spinning && effects.characterRings.visible) lingering = true;
+        assert.equal(effects.sculptureVisible, p.spinning, name);
+        assert.equal(p.bodyGroup.visible, !p.spinning, name);
+        const { lingerTicks } = effects.diagnostics;
+        if (!p.spinning && lingerTicks >= 0) linger.push(lingerTicks);
       }
-      assert.equal(lingering, true);
+      assert.deepEqual(linger, Array.from({ length: SPIN_RING_LINGER_TICKS }, (_, i) => i));
       tick({ spinPressed: true });
       assert.deepEqual(effects.characterFrame.scale.toArray(), [1, 1, 1], 'standing spin retained compression');
       assert.deepEqual(effects.characterFrame.position.toArray(), [0, 0, 0], 'standing spin retained low offset');

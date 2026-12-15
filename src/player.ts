@@ -31487,8 +31487,8 @@ export class Player {
     }
     if (this.upperG) this.upperG.rotation.z = (grabMirrored ? -.10 : .10) * this.grabRoll * this.grabPose; // the grab's roll goes with its arms
     this.bodyGroup.visible = true;
-    // On foot, an ordinary attack replaces the rider with the baked character
-    // sculpture and character rings. A spin that STARTS while genuinely
+    // On foot, the spin model replaces the rider for the entire attack,
+    // including a held hover. A spin that STARTS while genuinely
     // grounded on the skateboard keeps the native rider/deck rotation and gets
     // its own low ring instance; board air, grinds, grabs and wallrides remain
     // halo-free. Gameplay timing, reach, scoring and audio stay in updateSpin.
@@ -31513,11 +31513,15 @@ export class Player {
         boardAttached,
         groundedSkate,
         bodyVisible,
-        articulated: this.airSpinGlideActive,
         characterBounds: this.spinStanceBounds,
         reset,
       });
-      if (this.spinEffects.sculptureVisible) this.bodyGroup.visible = false;
+      if (this.spinEffects.sculptureVisible) {
+        this.bodyGroup.visible = false;
+        // The model spins independently. Clear the hidden turn so the
+        // rider reappears facing travel, even on an early release.
+        this.glideDrawYaw = 0;
+      }
     }
     // Perfect-grind bloom: pink, body-enveloping, fading out over the last
     // half second so the boost ENDING is as readable as it starting.

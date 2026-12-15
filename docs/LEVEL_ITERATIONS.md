@@ -18316,3 +18316,13 @@ Removed the flight forecast. The X follows the rendered centre of the rider and 
 Both 16 m gaps in Sky Bridge showed zero horizontal error across 565 samples in the browser. Checked 2,216 fixed and interpolated positions including missed jumps, steering, second jumps, underpasses, crates, crumbling pads, hazards and a 125 m drop. Also checked the rising and falling Nightworks lift, camera framing at crate edges, render interpolation and supported deaths.
 
 At takeoff, a downward ray could briefly hit the exposed end of the tilted box under each ramp. This pulled the marker down by 85 cm at Cloudbreak and 74 cm at Last Flight. The X now uses only the top of those ramps. An additional sweep covered 7,260 positions at five pitches and six headings in both directions. On replay the marker held its height to within a millimetre across all 400 samples over open air.
+
+## 2026-12-15 — Restore the spin model during hover
+
+Playable on the gameplay rig about three minutes after the request and in Spin Glide Lab at native resolution after about five minutes.
+
+The movement pass had suppressed the fast character spin model during an airborne hover. Restored the same swap as the on-foot attack for both a tap and a hold. The normal rider keeps animating underneath. When the spin model is visible, the rider discards the hidden turn so an early release or a double jump brings him back facing travel. The live animation still follows through if the model is loading.
+
+The regression test failed at hover entry before the fix. It now checks the visible model and its rotation through the glide, the rider's return after release, double jump and slam, and the board exclusion. The low-stance test checks the 15-tick handoff clock directly while gameplay halo lights are disabled. Replayed every station in Spin Glide Lab through the finish, plus the spin effects and flight transition checks.
+
+In the browser, a 27-frame hold had left the returning rider 162° off heading. The release error was zero for all five tested exits. Position, movement state and glide timing matched on all 364 frames before and after clearing the hidden turn.

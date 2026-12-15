@@ -1,5 +1,5 @@
 // Mid-air spin glide (on-foot only, off the skateboard): verifies physics
-// ballistics, forward/backward/lateral reach, slowed descent, early release,
+// ballistics, forward/backward/lateral reach, spin model swap, early release,
 // board exclusion, double-jump/slam/bounce interactions, replay compatibility,
 // and every obstacle in Spin Glide Lab using the production Player & Level.
 import assert from 'node:assert/strict';
@@ -24,6 +24,12 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
   const { normalizeCustomLevelData, BUILTIN_LEVELS } = await server.ssrLoadModule('/src/level.ts');
   const dt = CONST.fixedStep;
   const toward = (x, z, pace = 1) => worldDirectionInput({ x, z }, pace);
+  await p.preparePresentationAssets();
+  assert.ok(p.spinEffectDiagnostics.assetReady, p.spinEffectDiagnostics.assetError ?? 'spin model unavailable');
+  const checkSpinModel = (visible, label) => {
+    assert.equal(p.spinEffects.sculptureVisible, visible, label + ' spin model');
+    assert.equal(p.bodyGroup.visible, !visible, label + ' rider');
+  };
 
   const place = (x, z, y = 0.08) => {
     p.respawn(l, true, false, { position: new THREE.Vector3(x, y, z), heading: new THREE.Vector3(0, 0, -1) });
@@ -47,14 +53,25 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
     let maxY = p.pos.y;
     let minGlideVy = Infinity;
     let sawGlide = false;
+    let previousYaw = null;
     while (frames < limit && !p.grounded && p.state === 'air') {
       const sample = stepFn(frames, p);
       tick(sample);
       frames++;
       if (p.pos.y > maxY) maxY = p.pos.y;
       if (p.airSpinGliding) {
+        checkSpinModel(true, 'glide frame ' + frames);
+        const yaw = p.spinEffects.sculpture.rotation.y;
+        if (previousYaw !== null) {
+          assert.ok(Math.abs(yaw - previousYaw) > 1, 'hover lost the fast character spin');
+        }
+        previousYaw = yaw;
         sawGlide = true;
         if (p.vVel < minGlideVy) minGlideVy = p.vVel;
+      } else if (previousYaw !== null && !p.spinning) {
+        checkSpinModel(false, 'glide release');
+        assert.ok(Math.cos(p.bodyGroup.rotation.y - p.visualYaw) > .9999, 'rider unwound the hidden spin on release');
+        previousYaw = null;
       }
     }
     return {
@@ -206,6 +223,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
   let boardGlided = false;
   for (let i = 0; i < 60 && p.state === 'air'; i++) {
     tick({ ...toward(0, -1), spinHeld: p.vVel <= 2 });
+    checkSpinModel(false, 'mounted air');
     if (p.airSpinGliding) boardGlided = true;
   }
   assert.equal(boardGlided, false, 'mid-air spin glide erroneously activated on the skateboard!');
@@ -223,6 +241,8 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
   tick(toward(0, -1)); // release tap -> double jump fires!
   assert.equal(p.doubleJumpAir, true, 'double jump did not fire during spin glide');
   assert.equal(p.airSpinGliding, false, 'double jump did not release active spin glide');
+  checkSpinModel(false, 'double jump');
+  assert.ok(Math.cos(p.bodyGroup.rotation.y - p.visualYaw) > .9999, 'double jump inherited the hidden spin');
   assert.ok(Math.abs(p.airSpinGlideRemaining - fuelBeforeDj) < 0.05, 'double jump wiped remaining glide fuel');
 
   // 11. Pancake slam cancels spin glide cleanly.
@@ -233,6 +253,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, TH
   assert.ok(p.airSpinGliding);
   tick({ ...toward(0, -1), grabHeld: true });
   assert.equal(p.airSpinGliding, false, 'pancake slam did not cancel active spin glide');
+  checkSpinModel(false, 'pancake slam');
 
   // 12. Exhausted glide fuel still allows combat spin without extra float, and crate bounce re-arms fuel!
   place(-20, -4);
