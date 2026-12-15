@@ -32,6 +32,8 @@ export interface LaunchPresentation {
   gather: number;
   verticalSpeed: number;
   board: boolean;
+  /** Ordinary contact without a held jump, slam or subsequent air pop. */
+  regular?: {deckY: number; rounding: number};
   /** Only the first rise after a belly-first impact. */
   slamProgress?: number;
 }
@@ -107,6 +109,54 @@ export function launchSomersaultPose(launch: LaunchPresentation, riseSeconds: nu
   const angle = 2 * Math.PI * THREE.MathUtils.lerp(progress, smooth(progress), ease) +
     THREE.MathUtils.degToRad(overshoot) * ease * smooth(progress) * (1 - smooth(launch.gather));
   return { progress, angle };
+}
+
+/** A vertical spring opens up through the shoulders. Keep the authored load,
+ * push and per-segment stretch, but carry the chest over the feet instead of
+ * throwing it into the traveling somersault. One clock spans all three clips. */
+export function balanceVerticalBounce(pose: PoseBuffer, rig: RigDefinition, weight: number,
+  rise: number, gather: number, elapsed: number): PoseBuffer {
+  const joints = {...pose.joints};
+  const land = smooth(gather);
+  const open = smooth((rise - .07) / .35) * (1 - land);
+  const float = smooth((rise - .25) / .68) * (1 - land);
+  const phase = 2 * Math.PI * elapsed / LAUNCH_JUMP.loopSeconds;
+  const sway = Math.sin(phase);
+  const bend = (name: string, angle: number, strength = 1) => {
+    if (!strength) return;
+    const id = joints[name] ? name : rig.joints.find(j => j.aliases?.includes(name))?.id;
+    if (!id) return;
+    const source = joints[id];
+    if (!source?.quaternion) return;
+    const q = new THREE.Quaternion(...source.quaternion);
+    const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+    const before = e.x;
+    e.x = THREE.MathUtils.lerp(before, angle, strength * weight);
+    const joint = {...source, quaternion: q.setFromEuler(e).toArray() as QuaternionTuple};
+    if (name === 'root' && source.position) {
+      const [x, y, z] = source.position;
+      joint.position = [x, y + LAUNCH_JUMP.waistPivot * (Math.cos(before) - Math.cos(e.x)),
+        z + LAUNCH_JUMP.waistPivot * (Math.sin(before) - Math.sin(e.x))];
+    }
+    joints[id] = joint;
+  };
+  bend('root', .05 - .09 * open + float * (.04 + .025 * sway));
+  bend('hips', -.025 * float, .75);
+  bend('spine', .11 * (1 - open) - .045 * (open - float), .88);
+  bend('chest', .05 * (1 - open) + .025 * float * Math.sin(phase - .4), .84);
+  bend('neck', -.055 * (1 - open), .88);
+  bend('head', -.09 * (1 - open) + .045 * float * Math.sin(phase - .85), .9);
+  // Let the two knees trail the push at slightly different times. Board
+  // launches only supply upper-body channels, leaving both shoes to deck IK.
+  for (const side of ['Left', 'Right']) {
+    const lead = side === 'Left' ? 1 : -1;
+    bend('shoulder' + side, -.24 - lead * .24 * Math.sin(phase + .3), .69 * open);
+    bend('elbow' + side, -.68 + .15 * Math.sin(phase - .6 - lead * .45), .52 * open);
+    bend('hip' + side, -.30 - .21 * lead * Math.sin(phase + .52), .8 * float);
+    bend('knee' + side, .70 + .23 * lead * Math.sin(phase - .08), .8 * float);
+    bend('ankle' + side, -.10 - .14 * lead * Math.sin(phase - .45), .74 * float);
+  }
+  return {...pose, joints};
 }
 
 const PHASE = [0, .065, .22, .46, .72, 1];

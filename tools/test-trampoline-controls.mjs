@@ -160,6 +160,47 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.equal(p.cameraCanRecoverFall(level),false,'bounce kept overriding ordinary fall checks');
   measured=releaseFrames;
  }
+ // Follow several hands-off bounces through the real web dip. The side
+ // lens should return to the same frame, even though the launch ID changes.
+ const {LaunchCamera}=await server.ssrLoadModule('/src/launchCamera.ts');
+ const startY=launch(-110,{held:false}).y;
+ const views=[[6.5,7.5,34,56,false],[52,1.3,6,18,true]].map(([distance,height,pitch,fov,side])=>{
+  const angle=THREE.MathUtils.degToRad(pitch);
+  const offset=new THREE.Vector3(0,height+(side?distance*Math.sin(angle):0),side?distance*Math.cos(angle):distance);
+  return {shot:new LaunchCamera(),eye:new THREE.PerspectiveCamera(fov,16/9,.1,2000),angle,offset,side,ys:[]};
+ });
+ for(let frame=1;frame<=3*68;frame++){
+  tick();p.commitRenderStep(level);p.applyRenderInterpolation(1);
+  const spring=p.launchCameraPresentation;
+  assert.equal(spring.regular?.deckY,startY);
+  assert.equal(p.animationIntent.motion.inputs.launchBalance,1);
+  for(const {shot,eye,angle,offset,side,ys} of views){
+   const subject=p.renderPosition;
+   shot.restore(eye);
+   eye.position.copy(subject).add(offset);
+   eye.rotation.set(-angle,0,0);
+   shot.apply(eye,subject,spring,dt,frame===1,0,side);
+   ys.push(eye.position.y);
+   assert.ok(subject.clone().project(eye).y>-.88);
+   assert.ok(subject.clone().add(new THREE.Vector3(0,2.5,0)).project(eye).y<.9);
+  }
+  p.restoreRenderPose();
+ }
+ for(const {ys,side} of views){
+  for(let i=18;i<ys.length;i++){
+   assert.ok(Math.abs(ys[i]-2*ys[i-1]+ys[i-2])<.10,'abrupt camera reversal, tick '+i);
+   if(i>=136)assert.ok(Math.abs(ys[i]-ys[i-68])<.03,'linked camera drift, side='+side);
+  }
+ }
+ // A new steering input eases out of the balanced pose. Releasing a boost
+ // must not recategorize the flight already in progress.
+ tick({moveX:1});
+ const balance=p.animationIntent.motion.inputs.launchBalance;
+ assert.ok(balance>0&&balance<1);
+ launch(-110,{held:true});
+ tick();
+ assert.equal(p.launchCameraPresentation.regular,undefined);
+ assert.equal(p.animationIntent.motion.inputs.launchBalance,0);
  const {Recorder,Replayer,isReplayFile}=await server.ssrLoadModule('/src/replay.ts');
  const recorder=new Recorder(),playback=new Replayer();
  recorder.start('test');recorder.record(makeInput());

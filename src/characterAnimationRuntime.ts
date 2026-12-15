@@ -11,7 +11,7 @@ import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
 import { STICKY_WALK_CLIP_ID, STICKY_WALK_DURATION, STICKY_WALK_METRES, STICKY_WALK_PLANTED } from './animation/stickyWalk';
 import { SLOPE_SLIDE_CLIP_ID } from './animation/slopeSlide';
-import { LAUNCH_CLIPS, isLaunchClip, tuneLaunchBackLean } from './animation/launchJump';
+import { LAUNCH_CLIPS, isLaunchClip, tuneLaunchBackLean, balanceVerticalBounce } from './animation/launchJump';
 import { TUNING } from './tuning';
 import { ROLL_LANDING_CLIP_ID, ROLL_RUN_BLEND_START } from './animation/rollLanding';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
@@ -1490,8 +1490,14 @@ export class CharacterAnimationRuntime {
           MathUtils.smoothstep(motion.actionProgress, .74, 1));
       }
     }
-    if(includeVariant&&(clip.id===LAUNCH_CLIPS.rise||clip.id===LAUNCH_CLIPS.boardRise))
-      return tuneLaunchBackLean(pose,TUNING.launchBackLean,this.binding.definition);
+    if (includeVariant && isLaunchClip(clip.id)) {
+      const rising = clip.id === LAUNCH_CLIPS.rise || clip.id === LAUNCH_CLIPS.boardRise;
+      if (rising) pose = tuneLaunchBackLean(pose, TUNING.launchBackLean, this.binding.definition);
+      const inputs = motion.inputs;
+      if (inputs?.launchBalance) return balanceVerticalBounce(pose, this.binding.definition,
+        inputs.launchBalance, inputs.launchRise, inputs.launchGather, inputs.launchElapsed);
+      if (rising) return pose;
+    }
     const variant = includeVariant ? clipVariantBlend(clip) ?? (clip.id === 'player.run'
       ? { clipId: PLAYER_WALK_CLIP_ID, source: LOCOMOTION_WALK_BLEND_INPUT } : null) : null;
     if (!variant) return pose;

@@ -85,6 +85,25 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
     const id=part+side;
     assert.ok(Math.abs(legAngle(finalRise,id)-legAngle(firstFloat,id))<1e-6,id+' snapped at the apex');
   }
+  // Upright spring flight still has a moving lead knee and delayed arms.
+  // Exercise both sides of the rise-to-float seam at the lab's regular pace.
+  const {balanceVerticalBounce,tuneLaunchBackLean}=await server.ssrLoadModule('/src/animation/launchJump.ts');
+  const knees=[],arms=[];
+  for(let frame=32;frame<=50;frame++){
+    const elapsed=frame/60, rise=launchRiseProgress(elapsed,1,19.56,19.56*.87/(33*.76),true);
+    const sample=rise<1?tuneLaunchBackLean(a.sampleComposedClip(riseClip,rise,motion),TUNING.launchBackLean,rig)
+      :a.sampleComposedClip(float,(frame-39)/60,motion);
+    const pose=balanceVerticalBounce(sample,rig,1,rise,0,elapsed);
+    const pitch=['root','hips','spine','chest'].reduce((sum,name)=>sum+legAngle(pose,name),0);
+    assert.ok(Math.abs(pitch)<.12,'vertical launch pitched forward at the crest');
+    assert.deepEqual(pose.scalars,sample.scalars);
+    knees.push(legAngle(pose,'kneeLeft'));
+    arms.push(legAngle(pose,'shoulderLeft'));
+  }
+  for(const angles of [knees,arms])assert.ok(Math.max(...angles)-Math.min(...angles)>.1,'frozen at the crest');
+  const mounted=a.sampleComposedClip(suite.clips.find(c=>c.id===LAUNCH_CLIPS.boardFloat),.12,motion);
+  const neutralBoard=balanceVerticalBounce(mounted,rig,1,1,0,.76);
+  assert.deepEqual(Object.keys(neutralBoard.joints),Object.keys(mounted.joints),'added deck-owned channels');
   let previous,fastest=0;
   for(let i=0;i<=50;i++){
     const phase=launchRiseProgress(i/60,21*(1-i/50),21,50/60);

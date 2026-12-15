@@ -2064,6 +2064,8 @@ export class Player {
   private airPeakY = 0; // highest feet position in this authored air; huge-drop landing evidence
   private launchVy = 0; // vertical pop this air started with — scales the double-jump window
   private trampolineAir = false;
+  private regularBounce?: LaunchPresentation['regular'];
+  private bounceBalance = 0;
   private trampolineLaunchSpeed = 0;
   private trampolineTiming = NORMAL_FLIGHT;
   private trampolineElapsed = 0;
@@ -2108,6 +2110,7 @@ export class Player {
     return {
       id: this.trampolineLaunchId, strength: Math.max(LAUNCH_JUMP.minimumCameraWeight, strength),
       elapsed: this.trampolineElapsed,
+      regular: this.emergencyEjectLandingPending ? undefined : this.regularBounce,
       rise: this.emergencyEjectLandingPending ? 1 : launchRiseProgress(
         this.trampolineElapsed, this.vVel, this.trampolineLaunchSpeed, riseSeconds, timing.apex > 0),
       gather: THREE.MathUtils.clamp(1 - contactTime / gatherSeconds, 0, 1),
@@ -3979,6 +3982,9 @@ export class Player {
           travelSign,
           launchId: this.trampolineLaunchId,
           launchRise: launch?.rise ?? 0,
+          launchBalance: launch?.regular ? THREE.MathUtils.smoothstep(this.bounceBalance, 0, 1) : 0,
+          launchElapsed: launch?.elapsed ?? 0,
+          launchGather: launch?.gather ?? 0,
           iceEffort,
           iceSideSlip,
           stickyPace,
@@ -5540,6 +5546,10 @@ export class Player {
     sfx.play('dash',.35);
   }
 
+  private bounceBalanceTarget(input: Input): number {
+    return 1 - THREE.MathUtils.smoothstep(Math.hypot(input.moveX, input.moveY), .08, .55);
+  }
+
   /** Called only by airborne landing arbitration, never by grounded support. */
   private launchFromTrampoline(hit: GroundHit, input: Input): boolean {
     if (
@@ -5579,8 +5589,11 @@ export class Player {
     this.floatAir = false;
     this.bounceRefresh();
     this.trampolineAir = true;
+    // Latch the bounce at contact. Releasing a boost in mid-air must not change the shot.
     this.trampolineLaunchSpeed = this.vVel;
     this.trampolineTiming = trampolineTiming(bounce, hit.mesh);
+    this.regularBounce = boosted || slam ? undefined : {deckY: hit.y, rounding: this.trampolineTiming.rounding};
+    this.bounceBalance = this.regularBounce ? this.bounceBalanceTarget(input) : 0;
     this.trampolineElapsed = 0;
     this.trampolineContact = null;
     this.trampolineLaunchId++;
@@ -6389,6 +6402,7 @@ export class Player {
       this.renderInterpolator.translateWorldY(dy);
     }
     this.airPeakY+=dy;this.lastGroundY+=dy;
+    if (this.regularBounce) this.regularBounce.deckY += dy;
     this.group.position.copy(this.pos);
     this.verticalLoopOffset+=dy;
     this.fallCameraProbeValid=false;
@@ -6522,6 +6536,11 @@ export class Player {
     // and right are the way along the line, and its up and down ask for nothing)
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
+    if (this.trampolineAir && this.regularBounce) {
+      // Ease out on steering and keep an already committed turn on its own pose.
+      const target = this.trampolineSomersaultStart < 0 ? this.bounceBalanceTarget(input) : 0;
+      this.bounceBalance += THREE.MathUtils.clamp(target - this.bounceBalance, -dt / .2, dt / .2);
+    }
     this.holdOutOfSideLoops(level);
     this.kiteVisual?.stepFlyaway(dt);
     this.breakApart?.step(dt, level, this.bailRecoverT >= 0,
