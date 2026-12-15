@@ -13,7 +13,6 @@ import { SkateBodySpring, skateOlliePitch, sampleSkateRevert } from './skateBody
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const clamp = THREE.MathUtils.clamp;
 const smooth = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
-const TUCK_SHOULDERS = [-1, 1].map(side => new THREE.Quaternion().setFromEuler(new THREE.Euler(-.52, side * .08, side * .24)));
 type Limb = { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; socket: THREE.Object3D };
 
 /** Minimum rise in deck space for the visible shoe to clear the curved grip. */
@@ -36,8 +35,8 @@ export interface SkatePoseInput {
   dt: number; time: number; active: boolean; grounded: boolean; stance: number;
   yaw: number; deckYaw: number; speed: number; charge: number; balance: number;
   verticalVelocity?: number; launchVelocity?: number; mount?: number;
-  /** Progress of the automatic mounted trampoline somersault. */
-  launchTurn?: number;
+  /** The rider and deck pitch together about this world-space axis. */
+  launchTurn?: { progress: number; axis: THREE.Vector3 };
   groundSpin?: GroundSpinMotion | null;
   handMeasure?: CharacterInteractionBounds;
   groundNormal?: THREE.Vector3;
@@ -134,6 +133,7 @@ export class SkateAnimation {
   private headBefore: THREE.Quaternion | null = null;
   private neckBefore: THREE.Quaternion | null = null;
   private armBefore: [THREE.Quaternion | null, THREE.Quaternion | null] = [null, null];
+  private tuckElbowsBefore: THREE.Quaternion[] | null = null;
   // The transfer last drawn: it is given back over a moment once the far wall has him, not in a frame.
   private transferLast: SpineTransferMotion | null = null;
   private transferAxis = new THREE.Vector3();
@@ -244,6 +244,10 @@ export class SkateAnimation {
     if (this.chest && this.chestBefore) this.chest.quaternion.copy(this.chestBefore);
     if (this.head && this.headBefore) this.head.quaternion.copy(this.headBefore);
     for (const i of [0, 1] as const) if (this.hands && this.armBefore[i]) this.hands[i].root.quaternion.copy(this.armBefore[i]!);
+    if (this.hands && this.tuckElbowsBefore) {
+      for (const i of [0, 1]) this.hands[i].mid.quaternion.copy(this.tuckElbowsBefore[i]);
+      this.tuckElbowsBefore = null;
+    }
     if (this.head?.parent && this.neckBefore) this.head.parent.quaternion.copy(this.neckBefore);
     this.chestBefore = this.headBefore = this.neckBefore = null;
     this.armBefore = [null, null];
@@ -686,11 +690,11 @@ export class SkateAnimation {
     const air=p.vertAir&&p.vertAir.weight>.001&&!p.grind&&!p.lip&&!p.manual&&
       !p.nineHundred&&!p.revert&&p.wallWeight<.01?p.vertAir:null;
     if(air)springFlex=clamp(springFlex+air.knee*air.weight*(1-(transfer?.hold??0)),.55,1.72);
-    // The spring sets him tall first. Gather the legs as the turn speeds
-    // up, then extend them in time for the existing upright counter-swing.
-    const turn = p.launchTurn ?? 0;
-    const tuck = smooth(turn / .46) * (1 - smooth((turn - .46) / .48));
-    const tuckForward = .16 * p.stance * tuck;
+    // Finish the push while the shoulders dive. Gather the knees quickly,
+    // then send the deck back out once the rider has spotted the landing.
+    const turn = p.launchTurn?.progress ?? 0;
+    const tuck = smooth((turn - .09) / .36) * (1 - smooth((turn - .53) / .42));
+    const toeOffset = .08 * p.stance * tuck;
     if (tuck) springFlex = THREE.MathUtils.lerp(springFlex, 2.17, tuck);
     // In a transfer the grab is made small: knees to chest and the board brought up to him (`ball`), not the
     // stood-up reach the same grab is as a trick.
@@ -824,7 +828,7 @@ export class SkateAnimation {
     if(tweak)this.boardP.addScaledVector(grabForward,tweak.boardForward*tweakWeight).addScaledVector(this.up,tweak.boardLift*tweakWeight);
     // Bring the deck to the rider. The hip solver below spends the extra
     // lift on bending the knees while both soles stay on the grip.
-    if (tuck) this.boardP.addScaledVector(this.up, .34 * tuck).addScaledVector(this.right, tuckForward);
+    if (tuck) this.boardP.addScaledVector(this.up, .34 * tuck).addScaledVector(this.right, toeOffset);
     if(footFlip){
       const centreY=surface(0,0)-s.deckThickness*scale*.5;
       this.boardP.addScaledVector(this.up,centreY).addScaledVector(Y.clone().applyQuaternion(this.boardQ),-centreY);
@@ -975,7 +979,7 @@ export class SkateAnimation {
     // Pelvis follows the weighted truck while both feet retain their own
     // contact. The bounce is absorbed by knees, never by the rail/deck.
     const pelvis = footTargets[0].clone().add(footTargets[1]).multiplyScalar(.5);
-    if (tuck) pelvis.addScaledVector(this.right, -tuckForward);
+    if (tuck) pelvis.addScaledVector(this.right, -toeOffset);
     if (spin) pelvis.addScaledVector(this.forward, spin.hipAlong).addScaledVector(this.right, spin.hipAcross * p.stance);
     const load = p.grind ? pivotZ * .24 : p.manual ? pivotZ * .22 : 0;
     pelvis.addScaledVector(Z.clone().applyQuaternion(this.boardQ), load);
@@ -1120,32 +1124,53 @@ export class SkateAnimation {
     }
     // (a hand that is on the board, or on its way to or from it, is the grab's: these come in as it is freed)
     const handsFree=1-smooth(gw/(transfer?.9:.45));
-    if (turn > 0 && turn < 1 && handsFree) {
-      // Chin leads the turn and looks out first. The hands trail the knees
-      // on release, opening into the live float pose on the same clock.
-      const chin = smooth(turn / .32) * (1 - smooth((turn - .32) / .48));
-      const arms = smooth(turn / .49) * (1 - smooth((turn - .49) / .51)) * handsFree;
+    if (p.launchTurn && turn > 0 && turn < 1 && handsFree) {
+      // Keep the hips in skate stance. Turn the shoulders toward travel
+      // and curl over the leading knee, even when riding switch.
+      const axis = p.launchTurn.axis;
+      const chin = smooth(turn / .26) * (1 - smooth((turn - .43) / .32));
+      const dive = smooth(turn / .36) * (1 - smooth((turn - .48) / .42));
+      const lead = -airChest.dot(axis);
       if (this.waist) {
         this.waistBefore ??= this.waist.quaternion.clone();
-        this.waist.rotation.x += .53 * tuck;
+        this.waist.rotation.x += .30 * tuck;
+        this.turnJoint(this.waist, Y, .42 * lead * dive);
+        this.turnJoint(this.waist, axis, .50 * dive);
       }
       if (this.spine) {
         this.spineBefore ??= this.spine.quaternion.clone();
-        this.spine.rotation.x += .28 * tuck;
+        this.turnJoint(this.spine, Y, .32 * lead * dive);
+        this.turnJoint(this.spine, axis, .30 * dive);
       }
       if (this.chest) {
         this.chestBefore ??= this.chest.quaternion.clone();
-        this.chest.rotation.x += .15 * chin;
+        this.turnJoint(this.chest, axis, .21 * chin);
       }
       if (this.head?.parent) {
         this.neckBefore ??= this.head.parent.quaternion.clone();
-        this.head.parent.rotation.x += .36 * chin;
+        // Lift the chin before the knees open, still looking downrange.
+        const look = smooth(turn / .18) * (1 - smooth((turn - .7) / .3));
+        this.turnJoint(this.head.parent, Y, (.9 * look - .46 * dive) * lead);
+        this.turnJoint(this.head.parent, axis, .2 * look + .17 * chin);
       }
+      this.tuckElbowsBefore = this.hands.map(hand => hand.mid.quaternion.clone());
       for (const i of [0, 1] as const) {
+        // Sweep down to the outside of each bent knee, lead arm first.
+        // Follow the solved legs so the gloves stay clear of the face.
+        const delay = .035 * (i ? -lead : lead);
+        const arms = smooth(turn / (.34 + delay)) * (1 - smooth((turn - .54) / .4)) * handsFree;
         const hand = this.hands[i];
         this.armBefore[i] ??= hand.root.quaternion.clone();
-        hand.root.quaternion.slerp(TUCK_SHOULDERS[i], arms);
-        hand.mid.rotation.x = THREE.MathUtils.lerp(hand.mid.rotation.x, -.74 - .22 * chin, arms);
+        const side = i === front ? 1 : -1;
+        const target = this.feet[i].mid.getWorldPosition(new THREE.Vector3())
+          .addScaledVector(this.up, .12).addScaledVector(this.forward, .11 * side);
+        // Leave a bend in the elbow when the far knee is out of reach.
+        const shoulder = hand.root.getWorldPosition(new THREE.Vector3());
+        const elbow = hand.mid.getWorldPosition(new THREE.Vector3());
+        const reach = shoulder.distanceTo(elbow) + hand.end.getWorldPosition(this.temp).distanceTo(elbow);
+        target.sub(shoulder).clampLength(0, .92 * reach).add(shoulder);
+        const pole = shoulder.addScaledVector(this.forward, .53 * side).addScaledVector(airChest, -.23);
+        solveTwoBoneIk({root: hand.root, mid: hand.mid, end: hand.end, target, pole, weight: arms});
       }
     }
     // Out of the grab he is folded over the board at the waist: the grab's own hinge takes over from this as its hand goes down.

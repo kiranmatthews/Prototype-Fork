@@ -2147,6 +2147,7 @@ export class Player {
   private trampolineLaunchId = 0;
   private trampolineSomersaultStart = -1;
   private trampolineSomersaultEnd = 1;
+  private readonly trampolineSomersaultAxis = new THREE.Vector3();
 
   private get trampolineAirStrength(): number {
     const rise = this.trampolineLaunchSpeed ** 2 / (2 * Math.max(1, TUNING.riseGravity));
@@ -6557,7 +6558,7 @@ export class Player {
       for(const point of [this.pos,this.prevPos,this.renderPosition,this.vertAnchor,this.naturalGrindEnd,
         this.bailRecoveryAnchor])point.applyMatrix4(matrix);
       for(const direction of [this.axisF,this.axisL,this.camDir,this.walkVelocity,this.walkIntent,this.slideVec,
-        this.surfaceVelocity,this.parkCameraForward,this.naturalGrindVelocity,
+        this.surfaceVelocity,this.parkCameraForward,this.naturalGrindVelocity,this.trampolineSomersaultAxis,
         this.alignNormal,this.lieUp,this.lieSurface,this.rideNormal,this.vertNormal,this.wallNormal,this.spinePoseFrom,this.spinePoseAxis,
         this.bailVelocity,this.bailRecoveryMomentum,this.bailRecoverySpin,this.netRenderOffset,this.previousNetRenderOffset])direction.applyQuaternion(rotation);
       this.ragQ.premultiply(rotation);this.bailRecoveryOrientation.premultiply(rotation);
@@ -12650,11 +12651,17 @@ export class Player {
     const launch=this.launchPresentation;
     if(launch&&!this.emergencyEjectLandingPending&&isLaunchClip(this.animationClipHint)){
       const window=launchSomersaultWindow(TUNING.launchSomersaultStart,TUNING.launchSomersaultDeadline,TUNING.launchSomersaultEnd);
+      const planarSpeed=Math.hypot(incomingPlanarX,incomingPlanarZ);
       if(TUNING.launchSomersault>=.5&&this.trampolineSomersaultStart<0&&launch.rise<window.deadline&&
-        Math.hypot(incomingPlanarX,incomingPlanarZ)>=TUNING.launchSomersaultMinSpeed){
+        planarSpeed>=TUNING.launchSomersaultMinSpeed){
         this.trampolineSomersaultStart=Math.max(window.start,launch.rise);
         this.trampolineSomersaultEnd=window.end;
       }
+      // Up × travel pitches the rider forward, including switch and sideways
+      // launches. Track steering through the push, then keep one plane in air.
+      if(this.airFromSkate && planarSpeed>.01 && launch.rise<=this.trampolineSomersaultStart &&
+        Number.isFinite(this.trampolineSomersaultStart))
+        this.trampolineSomersaultAxis.set(incomingPlanarZ,0,-incomingPlanarX).normalize();
     }else if(this.trampolineAir)this.trampolineSomersaultStart=Infinity;
 
     if (this.tryNaturalGrindLanding(dt, input, level)) return;
@@ -30293,7 +30300,13 @@ export class Player {
     // numerically identical to the old code whenever the heading is -Z.
     this.group.rotation.set(0, Math.PI, 0);
     this.rootSurfaceAlignment.identity();
-    const roll = this.lean;
+    // A long board air normally pitches up into the current velocity. Fade
+    // that tilt and the steering bank out while the front tuck owns the deck.
+    const launchTurn = this.launchTurn;
+    const boardTurn = this.airFromSkate ? launchTurn : null;
+    const tuckWeight = boardTurn ? THREE.MathUtils.smoothstep(boardTurn.progress, 0, .28) *
+      (1 - THREE.MathUtils.smoothstep(boardTurn.progress, .68, 1)) : 0;
+    const roll = this.lean * (1 - tuckWeight);
     if (roll * roll > 1e-8 && this.lipStallT <= 0) {
       // visualYaw is updated below; a frame of lag on the AXIS is invisible
       // (the yaw is eased at 14/s) and keeps the euler reset above intact.
@@ -30322,7 +30335,7 @@ export class Player {
         // follows the entry bank, full horizontal turn and flat exit smoothly.
         VERT_Q.setFromUnitVectors(VERT_UP, this.alignNormal);
       }
-      if (!ownLie) VERT_Q2.identity().slerp(VERT_Q, this.alignPose);
+      if (!ownLie) VERT_Q2.identity().slerp(VERT_Q, this.alignPose * (1 - tuckWeight));
       this.group.quaternion.premultiply(VERT_Q2);
       this.rootSurfaceAlignment.copy(VERT_Q2);
     }
@@ -30477,6 +30490,10 @@ export class Player {
       // moving supports and mantle. Velocity is unrelated to the wall normal.
       // Let go, he falls as he hung: facing the ledge, until his feet are down.
       targetYaw = Math.atan2(this.ledgeNormal.x, this.ledgeNormal.z);
+    } else if (boardTurn && boardTurn.progress < .68) {
+      // Finish facing into the takeoff line. Follow new steering as the
+      // legs open, so a reversal cannot turn the tuck into a cartwheel.
+      targetYaw = Math.atan2(this.trampolineSomersaultAxis.z, -this.trampolineSomersaultAxis.x);
     } else if (this.loopRide) {
       // Surface rotation already turns the board over. Resolve heading in that
       // unrolled frame instead of applying a second 180-degree yaw at the top.
@@ -30616,7 +30633,7 @@ export class Player {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, rate * dt);
     } else if (this.tightropeRail !== null) {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 24 * dt);
-    } else if (risingOnFoot) {
+    } else if (risingOnFoot || (boardTurn && boardTurn.progress < 1)) {
       const turn = wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 14 * dt);
       this.visualYaw += THREE.MathUtils.clamp(turn, -4 * Math.PI * dt, 4 * Math.PI * dt);
     } else {
@@ -32385,7 +32402,6 @@ export class Player {
       if (this.upperG) this.upperG.rotation.y = -(this.bodyGroup.rotation.y - this.visualYaw - this.grabSpinAngle);
     }
     this.plantOnDeck(ropeHangW, this.skateMountT >= 0);
-    const turn = this.launchTurn;
     let skateContactOwned = false;
     if (this.boardG && this.riderG) {
       // Map/start/results poses run before the first gameplay input poll and
@@ -32417,7 +32433,7 @@ export class Player {
           (0),
         deckYaw: this.deckYawOffset, speed: this.speed, charge: this.chargePose, balance: this.balance,
         verticalVelocity: this.vVel, launchVelocity: this.launchVy,
-        launchTurn: this.airFromSkate ? turn?.progress : undefined,
+        launchTurn: boardTurn ? {progress: boardTurn.progress, axis: this.trampolineSomersaultAxis} : undefined,
         groundSpin: this.groundSpinMotion, handMeasure: this.handMeasure, groundNormal: this.groundHit?.normal,
         iceBrace: iceSkate?.knee, pressure,
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
@@ -32500,11 +32516,9 @@ export class Player {
       }
     }
     this.handOverPlacedPose(dt);
-    if (turn && turn.angle > 0 && turn.angle !== 2 * Math.PI) {
-      // A mounted front tuck goes over the toes. Its axis runs nose to tail,
-      // parallel to the shoulders in either stance, even as the stance blends in.
-      const facing = this.airFromSkate ? 1 : 0;
-      this.rotateAttachedBodyAtHips(turn.angle, this.stance * Math.PI / 2 * (facing - this.sidePose));
+    if (launchTurn && launchTurn.angle > 0 && launchTurn.angle !== 2 * Math.PI) {
+      if (boardTurn) this.rotateAttachedBodyAbout(this.trampolineSomersaultAxis, launchTurn.angle);
+      else this.rotateAttachedBodyAtHips(launchTurn.angle, -this.stance * Math.PI / 2 * this.sidePose);
     }
     // A transfer that goes over forwards as well: the whole of him, board and all, about his hips and
     // the transfer's own axis, on top of everything it is already doing. The lie the simulation keeps

@@ -112,16 +112,15 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
    tick({moveX:1});p.commitRenderStep(level);
    const progress=p.launchSomersaultProgress;
    if(board && progress!==null && progress>0 && progress<1){
-     // Remove the flight's own bank and climb. Both trucks should turn
-     // over together, even on a steered bounce off a moving platform.
-     const local=p.group.quaternion.clone().invert();
-     const nose=p.boardG.getWorldDirection(new THREE.Vector3()).applyQuaternion(local);
-     const normal=new THREE.Vector3(0,1,0).transformDirection(p.boardG.matrixWorld).applyQuaternion(local);
+     // At the first quarter turn the grip faces downrange, then back
+     // towards takeoff at the third, including a diagonal sidestep.
+     const travel=p.pos.clone().sub(p.prevPos).setY(0).normalize();
+     p.boardG.updateWorldMatrix(true,false);
+     const normal=new THREE.Vector3(0,1,0).transformDirection(p.boardG.matrixWorld);
      const joint=id=>p.animationRig.jointsById.get(id).node.getWorldPosition(new THREE.Vector3());
      const deck=p.boardG.getWorldPosition(new THREE.Vector3());
-     assert.ok(Math.abs(nose.y)<.08,'spring somersault tipped the nose over the tail');
      assert.ok(p.boardG.userData.skateContact.footError<.005,'shoe came off the deck in the tuck');
-     boardTurn.push({up:normal.y,height:joint('head').distanceTo(deck),reach:joint('hips').distanceTo(deck)});
+     boardTurn.push({up:normal.y,along:normal.dot(travel),height:joint('head').distanceTo(deck),reach:joint('hips').distanceTo(deck)});
    }
    const step=p.pos.x-before;
    if(!frame)assert.ok(step>.7*TUNING.walkSpeed*dt && step<TUNING.walkSpeed*dt,'short launch sidestep');
@@ -143,6 +142,9 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   if(board){
    const inverted=boardTurn.reduce((a,b)=>a.up<b.up?a:b);
    assert.ok(inverted.up<-.95,'mounted rider never went upside down');
+   const middle=boardTurn.indexOf(inverted);
+   assert.ok(boardTurn.slice(0,middle).some(t=>t.along>.95),'mounted flip did not pitch forward into travel');
+   assert.ok(boardTurn.slice(middle).some(t=>t.along<-.95),'mounted flip did not finish in the takeoff plane');
    for(const end of [boardTurn[0],boardTurn.at(-1)]){
     assert.ok(end.reach-inverted.reach>.25,'knees did not draw the board in and extend again');
     assert.ok(end.height-inverted.height>.45,'trunk did not fold and open through the turn');
@@ -158,6 +160,32 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(Math.abs(peak-start.vy**2/(2*TUNING.riseGravity))<.25,'apex must track the authored impulse');
   assert.ok(fastestRelease<1.3*start.vy*dt,'sudden vertical catch-up after net release');
   rows.push({x,board,held,peak,frame,...crest(samples,peak),travel:p.pos.x-start.x});
+ }
+ // Steer during the push, then countersteer once the turn starts. The
+ // deck and the rider should keep pitching along the launch line even on
+ // a tall arc, where the normal board pose would bank into the new heading.
+ for(const [x,entrySpeed,steer] of [[80,12,0],[80,-12,0],[80,0,1],[0,12,-1]])for(const stance of [1,-1]){
+  launch(x,{board:true,held:x===0,entrySpeed});p.stance=stance;
+  const joint=id=>p.animationRig.jointsById.get(id).node.getWorldPosition(new THREE.Vector3());
+  let travel,dived=false,tucked=false;
+  for(let frame=0;frame<160&&p.trampolineAir;frame++){
+   tick({moveX:frame<3?0:travel?-steer:steer});p.commitRenderStep(level);
+   const pose=p.launchTurn;
+   if(!pose || pose.progress<=0)continue;
+   travel??=p.pos.clone().sub(p.prevPos).setY(0).normalize();
+   const nose=p.boardG.getWorldDirection(new THREE.Vector3());
+   const up=new THREE.Vector3(0,1,0).transformDirection(p.boardG.matrixWorld);
+   if(pose.angle<Math.PI && up.dot(travel)>.97 && nose.y<-.94)dived=true;
+   if(up.y<-.98){
+    // Inverted, the tucked head is behind the hips in world space.
+    assert.ok(joint('head').sub(joint('hips')).dot(travel)<-.3,'torso folded across the deck');
+    for(const side of ['Left','Right'])
+     assert.ok(joint('wrist'+side).distanceTo(joint('knee'+side))<.65,'arm spread out in the tuck');
+    tucked=true;
+   }
+   if(pose.progress>.6)break;
+  }
+  assert.ok(dived&&tucked,`missing nose-first tuck: speed ${entrySpeed}, steer ${steer}, stance ${stance}`);
  }
  // Side Pipe Lab's stationary chain. The ordinary and boosted drops cross
  // the deck at different points within a tick. Both should carry straight

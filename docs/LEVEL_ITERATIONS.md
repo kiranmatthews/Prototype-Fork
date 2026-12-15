@@ -18346,3 +18346,13 @@ The Custard Creek replay showed two slams on Waterfall Spring 1, starting at fra
 The slam now takes over the rider's pose while the spring camera tracks the hang and dive. Net contact starts the next launch with the existing framing. A solid landing releases the camera. The regression test failed on the first slam frame before the change and now checks both landings, the slam clip and the camera blend.
 
 Replayed the take in Chromium at native resolution. The rider stayed in frame through all 335 slam frames and both rebounds. Position, vertical speed, movement state and clip matched the original across all 11,859 frames. The camera also held through both dives when sampling the recorded movement at 30, 60, 120 and 144 Hz.
+
+## 2026-12-15 — Flip forward off a trampoline on the skateboard
+
+Playable locally about eight minutes after the request.
+
+The old test kept the board's nose level through the flip, which rewarded a sideways roll. The rider now pitches nose first along the actual takeoff path in either stance. Steering during the push sets the direction. Steering after takeoff still changes the flight path, and the board turns toward the new heading as the rider opens.
+
+Reviewed [a skater's ollie](https://github.com/Aary3/Skateboard-trick-detection/blob/main/src/test/Tricks/Ollie/Ollie18.mov), [trampoline tucks](https://github.com/THOM4S05/trampoline-pose-portfolio/blob/main/docs/assets/red-tuck-backs.mp4) and [a front tuck](https://github.com/AirKyzzZ/pkvision/blob/main/data/final_clips/frontflip.mp4) frame by frame. The shoulders lead the dive, the gloves sweep toward the bent knees, and the head lifts before the legs extend. The normal steering lean and flight pitch ease out during the tuck.
+
+Checked both stances, ordinary and boosted launches, moving pads, reverse and lateral approaches, countersteering and an inverted ledge catch. The new direction check failed on the old roll. Four matched flights kept the same vertical arc, speed, clips and rotation timing across 334 frames. Both feet stayed within 2 mm of the deck targets during those turns.
