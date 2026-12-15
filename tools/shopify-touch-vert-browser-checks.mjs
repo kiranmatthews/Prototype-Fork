@@ -46,7 +46,7 @@ export async function checkShopifyTouchVerts(page) {
           bail:p.isBailing, pos:p.pos.clone().multiplyScalar(R).toArray(), mesh:p.groundHit?.mesh?.name, normal:p.groundHit?.normal.y,
           pitch:view.y, view:view.toArray(), heading:p.axisF.toArray(), deck:boardAxis.toArray(), facing:p.visualYaw, stock, swing:native.parkCamera.swing,
           standing:p.parkBoardStanding, planted:p.parkBoardStanding && planted(), crawl:p.crawling, state:p.state, phase:p.ledgePhase,
-          vertRun:p.vertRun?.plan.outcome, stick:controls.input.moveY, cross:controls.input.jumpHeld};
+          vertRun:p.vertRun?.plan.outcome, box:native.clamber.active, stick:controls.input.moveY, cross:controls.input.jumpHeld};
         history.push(s);
         if (s.bail || until?.(s)) break;
       }
@@ -81,8 +81,16 @@ export async function checkShopifyTouchVerts(page) {
         return history.at(-1);
       },
       wait(count) {tick(count); return history.at(-1);},
+      // Up a face onto the deck above it: until he stands on it, or hangs from its lip.
+      up(top) {
+        tick(220*K,s=>!s.vertRun && (s.state==='hang' && s.phase==='grip' ||
+          s.state==='ride' && s.grounded && Math.abs(s.pos[1]-top)<.15));
+        return {last:history.at(-1), approach:history.find(s=>s.vertRun)?.vertRun, box:history.some(s=>s.box),
+          hung:history.filter(s=>s.state==='hang' && s.phase==='grip').length};
+      },
+      // A lip out of his reach from the ground: until he hangs from it, and from the hang until he stands.
       grip() {
-        tick(220*K,s=>s.state==='hang' && s.phase==='grip' && !s.vertRun);
+        tick(220*K,s=>s.bail || s.state==='hang' && s.phase==='grip' && !s.vertRun);
         return {last:history.at(-1), approach:history.find(s=>s.vertRun)?.vertRun};
       },
       mantle() {
@@ -186,18 +194,42 @@ export async function checkShopifyTouchVerts(page) {
     await place({...flat,coastSpeed:.3});await wait(95);
     await send('touchStart',[ctx.circle]);const dismounted=await wait(29);await clear();
     assert.ok(!dismounted.board && !dismounted.crawl && dismounted.grounded,'holding Circle dismounts');
-    // A standing jump now reaches a ledge of about 2.4 m: the back of the big ramp's deck.
+    // The back of the big ramp's deck, from below: a ledge of about 2.4 m in Atlantis, taken
+    // with a standing jump, and of 3 m on the Beach, run at from the ground. This used to
+    // require a hang from its lip (the Beach's wall run planned as a grab) and a climb out on
+    // a second push. Two changes take him up in one move now, so this follows him onto the
+    // deck and lets go of the stick there:
+    // - Atlantis: since 5e3e10f0 the box clamber takes a hop that will not clear a top within
+    //   1.9 of his metres over his feet. It has him before the ledge catch could hang him, and
+    //   climbs him out over the lip.
+    // - The Beach: since 4fe4d6e8 the wall run climbs out onto a deck 0.45 of his metres deep
+    //   or deeper. It had hung him from any deck under 0.9, and this one is 0.65. The strip is
+    //   one board wide with the sea past it: held on, the stick has him over its far side 7
+    //   ticks after he stands (3 ticks after the old climb out), so it is let go as he stands.
     const ledge = ctx.atlantis ? {pos:[-1988.75,4.25,8.5],heading:[0,0,-1],top:6.569} :
       {pos:[139.64134,15.35,76.2648],heading:[.60212,0,.7984],top:18.35};
     await place(ledge);
     if(ctx.atlantis){await send('touchStart',[cross]);await wait(5);await clear();}
-    await push(false);const grip=await page.evaluate(()=>__phoneVertCheck.grip());await clear();
-    assert.ok(grip.last.state==='hang' && grip.last.phase==='grip' && !grip.last.board &&
-      (ctx.atlantis || grip.approach==='grab'),JSON.stringify(grip));
-    const settled=await wait(21);
-    assert.ok(settled.state==='hang' && Math.abs(settled.pos[1]-(ledge.top-1.25*own))<.18*own,JSON.stringify(settled));
-    await push(false);const climbed=await page.evaluate(()=>__phoneVertCheck.mantle());await clear();
-    assert.ok(climbed.state==='ride' && climbed.grounded && Math.abs(climbed.pos[1]-ledge.top)<.15,JSON.stringify(climbed));
+    await push(false);const up=await page.evaluate(top=>__phoneVertCheck.up(top),ledge.top);await clear();
+    assert.ok(up.approach==='climb' && up.box===ctx.atlantis && up.hung===0 && up.last.state==='ride' && up.last.grounded &&
+      !up.last.board && !up.last.bail && Math.abs(up.last.pos[1]-ledge.top)<.15,JSON.stringify(up));
+    const climbed=await wait(30),stood=await wait(10);
+    assert.ok(stood.state==='ride' && stood.grounded && !stood.board && !stood.bail && Math.abs(stood.pos[1]-ledge.top)<.15 &&
+      Math.hypot(...delta(stood.pos,climbed.pos))<.01 && Math.hypot(...delta(climbed.pos,up.last.pos))<own,
+      'with the stick let go he stays on the deck '+JSON.stringify({up:up.last,climbed,stood}));
+    if(!ctx.atlantis){
+      // The hang and the climb out on a second push, at a lip still out of his reach from the ground: the
+      // Beach wall the park case plans as a grab, its lip more than 3 of his metres over where a run up it
+      // ends. The park case has no such wall in Atlantis.
+      await place({pos:[-13.3154,7.2,33.4751],heading:[.66913,0,-.74314]});
+      await push(false);const grip=await page.evaluate(()=>__phoneVertCheck.grip());await clear();
+      assert.ok(grip.last.state==='hang' && grip.last.phase==='grip' && !grip.last.board && grip.approach==='grab',JSON.stringify(grip));
+      const settled=await wait(21);
+      assert.ok(settled.state==='hang' && Math.hypot(...delta(settled.pos,grip.last.pos))<.5*own,JSON.stringify({grip:grip.last,settled}));
+      await push(false);const mantled=await page.evaluate(()=>__phoneVertCheck.mantle());await clear();
+      assert.ok(mantled.state==='ride' && mantled.grounded && !mantled.board && !mantled.bail &&
+        Math.abs(mantled.pos[1]-settled.pos[1]-1.25*own)<.18*own,JSON.stringify({settled,mantled}));
+    }
     for(const route of roll){
       await page.evaluate(v=>__phoneVertCheck.place(v),route);await push(true);
       const r=await page.evaluate(route=>__phoneVertCheck.climb(route),route);

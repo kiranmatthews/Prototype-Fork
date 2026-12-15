@@ -354,19 +354,25 @@ export async function checkShopifyWindPixels(page) {
       for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
       const again=outline(0),later=outline(1);
       const moved=(a,b)=>a.reduce((s,n,i)=>s+(n!==b[i]),0);
-      let pinned=0,loose=0,movingBone=0,foliage=0;
+      let pinned=0,loose=0,moving=0,most=0,movingBone=0,foliage=0;
       const {color_1:weights,color}=garment.geometry.attributes;
       for(let i=0;i<weights.count;i++){
-        const w=weights.getW(i);if(w===0)pinned++;if(w>.3)loose++;
+        const w=weights.getW(i);if(w===0)pinned++;else moving++;if(w>.3)loose++;most=Math.max(most,w);
         if(part==='torso' && w>0 && color.getX(i)<=Math.max(color.getY(i),color.getZ(i))*1.3)movingBone++;
       }
       scene.traverse(o=>{
         if(o.isMesh && (o.geometry.hasAttribute('palmSway') || /lea[vf]/i.test(o.name)) && o.material?.positionNode)foliage++;
       });
       return {area:still.reduce((s,n)=>s+n,0),noise:moved(still,again),ahead:moved(still,ahead),back:moved(still,back),
-        reversed:moved(ahead,back),flutter:moved(ahead,later),pinned,loose,movingBone,foliage};
+        reversed:moved(ahead,back),flutter:moved(ahead,later),pinned,loose,moving,most,movingBone,foliage};
     },part);
-    assert.ok(metrics.pinned>100 && metrics.loose>100 && metrics.movingBone===0,JSON.stringify({part,metrics}));
+    // The tank hangs loose below its pinned straps. The shorts did too, until 4fe4d6e8 (9 December 2026) made
+    // them heavy denim: the wind now has their bottom cuff alone, at no more than 12 % of the tank's weight
+    // (renderProxy.weightCloth), stored in a byte of 127 for full weight. So no vertex of theirs can pass the
+    // .3 this check had counted as loose on both garments. The pixels below still show the cuff moving.
+    const denim=Math.round(127*.12)/255;
+    assert.ok(metrics.pinned>100 && metrics.movingBone===0 && (part==='torso' ? metrics.loose>100 :
+      metrics.moving>100 && metrics.loose===0 && metrics.most<=denim+1e-6),JSON.stringify({part,metrics}));
     assert.ok(metrics.area>400 && metrics.noise<10 && Math.min(metrics.ahead,metrics.back,metrics.reversed,metrics.flutter)>metrics.noise+30,JSON.stringify({part,metrics}));
     result[part]=metrics;
   }

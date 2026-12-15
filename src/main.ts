@@ -1366,7 +1366,7 @@ async function warmDestinationPresentation(): Promise<void> {
       resultsPresentation.update(0);
       frameResults(resultsPresentation);
     } else {
-      player.prepareStartPresentation(level,1/60);
+      poseBeforePlay(1/60);
       updateCamera(1);
     }
     if(!gameFlow.currentScreen&&!bonusArrival&&level.startWarpPosition&&player.runTime===0&&
@@ -1718,6 +1718,7 @@ let runStartRewards = {
 const player = new Player(scene);
 let runStartInventory = { lives: player.lives, fruit: player.fruit };
 player.onWipeout = () => competition?.bail();
+player.onPresentationRestart(() => recorder.forgetStartPoses());
 const playerAnimationBinding = RigBinding.fromDefinition(player.animationRig.root,
   withSkatePresentationRig(RigBinding.fromSculptRuntime(player.animationRig.root, { strict: false }).definition), { strict: false });
 const playerAnimationStarter = createPlayerStarterAnimationSuite(
@@ -2637,8 +2638,15 @@ function beginBonusArrival():void {
   bonusArrival={elapsed:0,revealed:false,reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     effect:new BonusWarpEffect(scene,player.pos)};
 }
-function renderWarpArrival(dt:number):void {
+/** Pose the rider on a frame that steps nothing: the course reveal and its
+ * warm-up. Those before a take's first step are part of where it starts, so
+ * the take keeps each one and playback poses him the same (see loadReplay). */
+function poseBeforePlay(dt:number):void {
   player.prepareStartPresentation(level,dt);
+  if(!replayer.active)recorder.notePose(dt);
+}
+function renderWarpArrival(dt:number):void {
+  poseBeforePlay(dt);
   level.updateSceneryPresentation(dt);updateWaterPresentation(dt);
   const arrival=bonusArrival,baseY=player.group.position.y;
   if(arrival){
@@ -3748,6 +3756,8 @@ function saveReplay(): void {
   );
 }
 
+// Replay the recorded course reveal immediately before the first fixed step.
+let pendingStartPoses: readonly number[] | null = null;
 function loadReplay(data: unknown): void {
   // Validate every byte stream and tuning tuple before ending a current take,
   // changing the temporary run rule, or rebuilding the level.
@@ -3770,6 +3780,8 @@ function loadReplay(data: unknown): void {
     applyEndlessDeaths();
   })) return; // clean slate: replay assumes a fresh level load
   replayer.begin(data);
+  // The live run's course reveal posed him before its first step (Recorder.notePose).
+  pendingStartPoses = data.startPoses ?? null;
   ui.setReplayBadge(true);
   ui.showDebugMessage("replay", "REPLAY", `${(data.frames / 60).toFixed(0)}s take`, 1400);
 }
@@ -4968,6 +4980,13 @@ function advanceFrame(nowMs: number): void {
   // by binary floating-point error (the visible symptom is another repeated
   // pose followed by a catch-up step).
   while (acc + 1e-10 >= CONST.fixedStep) {
+    if (pendingStartPoses) {
+      if (replayer.active) for (const seconds of pendingStartPoses) player.prepareStartPresentation(level, seconds);
+      pendingStartPoses = null;
+    }
+    // Drawing since the last step recomputed the rider's world matrices from
+    // the drawn pose; the step must find them as the last step left them.
+    player.beginFixedStep();
     launchReview?.beforeStep?.();
     const gameplayStep = competition?.phase !== 'finishing';
     // Placed in a park, he reads his stick against his own heading (or the authored view he stands in)

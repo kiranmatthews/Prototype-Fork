@@ -323,6 +323,55 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       level.update(dt);
       return Math.hypot(p.pos.x - x, p.pos.z - z) / dt;
     };
+    // Two climbs on the receipt. A buried wall at the joint between
+    // colliders used to rebound the board even at full speed.
+    const onReceipt = (x, y, z, degrees, speed, stance) => {
+      p.respawn(level, true, true);
+      const yaw = degrees * Math.PI / 180;
+      const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      p.resetPosition(level, new THREE.Vector3(x, y, z), dir);
+      p.camDir.copy(dir);
+      p.invulnTimer = 0; p.standOnArrival = false; p.speed = speed; p.stance = stance;
+      assert.equal(p.groundHit?.name, 'reciept');
+      return dir;
+    };
+    for (const stance of [-1, 1]) {
+      const dir = onReceipt(-73.56, 23.734, 5.733, -101.566, 10.31, stance);
+      const coast = makeInput({moveY: stance === 1 ? .2 : 0});
+      const before = p.rideRulesView.rollBack.count;
+      for (let i = 0; i < 60 && p.stance === stance; i++) {
+        stride(coast);
+        if (p.stance === stance) assert.ok(p.axisF.dot(dir) > .999, 'the seam cannot turn the board');
+      }
+      assert.equal(p.stance, -stance, 'a stall changes stance once');
+      const peak = p.pos.y;
+      for (let i = 0; i < 18; i++) stride(coast);
+      assert.equal(p.rideRulesView.rollBack.count, before + 1);
+      assert.ok(p.freeSkate && p.grounded && p.axisF.dot(dir) < -.999 && p.pos.y < peak - .4,
+        'roll back along the angled approach in the opposite stance');
+    }
+
+    // Feed the chase heading back into steering, as the game does. Holding
+    // forward on the upper bank must not amplify a sideways slip each tick.
+    const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
+    for (const charge of [false, true]) {
+      const dir = onReceipt(-108.768, 27.45, 7.583, -82.391, 15.51, charge ? 1 : -1);
+      const camera = new ParkChaseCamera(), lens = new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
+      const push = makeInput({ moveY: 1, jumpHeld: charge, lookX: 0, lookY: 0 });
+      p.charging = charge; p.chargeTimer = charge ? .35 : 0;
+      const stance = p.stance;
+      for (let i = 0; i < 750 && p.pos.y < 50.45; i++) {
+        camera.beforeStep(p);
+        stride(push);
+        camera.afterStep(p);
+        camera.update(lens, dt, p.pos, p, level, push, 1);
+        p.camDir.copy(camera.heading);
+        assert.ok(p.freeSkate && p.grounded && p.stance === stance && p.axisF.dot(dir) > .9,
+          `lost the uphill line at ${p.pos.toArray()} with X held = ${charge}`);
+      }
+      assert.ok(p.pos.y >= 50.45, 'a sustained push reaches the top of the receipt');
+    }
+
     // Landing alongside a curved handrail. Its top is a steep bevel at
     // chest height, and its changing tangent used to let the board cross
     // the line before throwing it sideways from a standstill.
@@ -549,7 +598,6 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
 
     // The first replay ends on this bank. Sweep through its recorded
     // headings at the default pitch, then look back across the pool.
-    const { ParkChaseCamera } = await server.ssrLoadModule('/src/parkChaseCamera.ts');
     const { CarlisleSceneryCamera } = await server.ssrLoadModule('/src/carlisleSceneryCollision.ts');
     const chase = new ParkChaseCamera(), eye = new THREE.PerspectiveCamera(60, 16 / 9, .1, 500);
     const sceneryCamera = new CarlisleSceneryCamera();

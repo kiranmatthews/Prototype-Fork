@@ -16306,6 +16306,27 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - `npm run build` and `npm run check:release` (`3715 files, 996,326,385 / 1,000,000,000 bytes`): pass.
   - MAX/native 1280×800 Chromium visual QA on packaged `dist/` with 0 console/page/HTTP errors: verified `Codex/sol fork` stamp, Sky Bridge rope slip-off nutshot (`dXZ=0.63`, `dropY=3.65`, `peakVy=-0.72`), tummy-shot (`dXZ=0.27`, `dropY=5.60`, `peakVy=-2.00`), and steep vertical drop (`dXZ=0.31`, `dropY=5.08`, `peakVy=-1.15`) — all three screenshots reviewed outside the repo — plus full Shopify Skate Beach BoneMan checks (`checkShopifyTightrope`, `checkShopifyRailHop`, `checkShopifyClamber`, skater switch-back).
 
+### 2026-12-09 — `check:animation-d` back to 46 of 46 on Linux: four stale checks, and no tracked files rewritten by a run
+
+- **Brief.** `npm run check:animation-d` reported 42 of 46 on `main`, with identical failures at `6cb3c2f1` and on later commits. Decide for each failure whether the test or the game is wrong, make the battery pass on Linux, and stop the battery rewriting tracked `docs/` files. Do not retune `src/tuning.ts`.
+- **Elapsed time.** About 55 min from the request (about 08:06 UTC) to the first complete 46/46 run on Linux (09:02 UTC).
+- **What was wrong.** All four were tests left behind by deliberate, recorded changes; the game is right in each. Only files under `tools/` change: no source, level data, tuning or fixture geometry, and nothing is skipped or loosened.
+
+| Check | Wrong side | What happened | Fix |
+|---|---|---|---|
+| `test-character-animation-runtime` (`44 !== 43` at line 72) | Test | The count is the gameplay route list, `PLAYER_STATE_CLIP_IDS` plus `PLAYER_TRANSITION_CLIP_IDS`. `5e3e10f0` (8 December, Shopify Skate clamber) added `player.box-clamber` to it and to `ACTION_PROGRESS_TIMELINE_CLIP_IDS`, and did not update the test. | Expect 44 routes, include the clamber in the authored-route check, and add it to the expected action-progress list (the next assertion, which would have failed as well). |
+| `test-ice-slide-carry` (`ENOENT … /private/tmp/ice-slide-carry-results.json`) | Test | Every assertion passed; the results file then went to a macOS-only path. | Write `ice-slide-carry-results.json` under `os.tmpdir()` (`argv[2]` is already the optional replay) and print where it went. |
+| `test-kite-controls` (`'dead' !== 'air'` at line 38) | Test; fails identically without `GAMEPLAY_ANIMATION_SCHEME=D` | The fixture seeds the kite's wind (`kiteMotion.reset(7)`; `KITE_TOW.windDrift`). Unsteered, the 48-frame charge run drifts about 3.6 m left into the side of the grind rail at x = −4, at 20.7 m/s with 3.5 m/s closing (a fall from 2.1 m/s at that speed). Since rails became solid bars on 2 December ("Rails are never passed through") that contact is a `trip`, and any bail on the tow is a death (`bail()` → `die()`). Behind it, the grind check rode 2 m past the rail's end before pressing Grind, which is now a head-on fall too. | The charge sweep and its float window hold the centre line against the wind, as the test's grind, collapse, crate and pad runs already steer their lanes. The grind run presses Grind early and holds it on the rail's line; it catches 1.2 m short of the end, the held-Grind approach catch the game documents. Launch speeds match the tuning formula and the float peak is 3.69 m. |
+| `test-trampoline-contact` (`assert.ok(p.isBailing && p.ragForwardTrip && !p.freeSkate)` at line 56) | Test; fails identically without D | The net trip happens as designed: cause `trip`, one bail, board thrown, no relaunch. `ragForwardTrip` is only the classic tumble's spin-frame flag. With the articulated skater ragdoll as the default fall (`bailPhysics: 'active'`, early December), `startRagdoll` clears it and hands the solver a world spin; under `classic` physics the same entry still sets it. | Assert the trip by what it does under either physics: he is off the deck, and the fall's world spin (`ragdollWorldSpin`) pitches him forward along his travel (+1.6 rad/s active, +5.9 rad/s classic). |
+
+- **D changes no outcome.** Kite controls and trampoline contact failed the same way with and without `GAMEPLAY_ANIMATION_SCHEME=D`, and pass the same way after the fix; the kite report's figures are identical in both modes.
+- **A run no longer dirties the tree.** `test-kite-controls`, `test-kite-spring`, `test-kite-finish` and `test-kite-grab` wrote their reports over tracked files in `docs/beach-street/kite-controls`, `kite-spring`, `wind-finish` and `docs/kite-indy`. They now write to the same folder names under the system temporary directory (`<tmp>/beach-street/<check>/`, `<tmp>/kite-indy/`) and print the path. `BEACH_OUTPUT=<docs folder>` still refreshes a docs copy, and now works for the grab test too. The committed copies are untouched. Kite tools outside this battery (`test-kite-motion`, `test-beach-kite`, `validate-beach-kite` and the kite browser captures) still default into `docs/`.
+- **Focused verification.**
+  - Each changed test on its own: `test-character-animation-runtime` passes; `test-kite-controls` and `test-trampoline-contact` pass with and without `GAMEPLAY_ANIMATION_SCHEME=D`; `test-ice-slide-carry`, `test-kite-spring`, `test-kite-finish` and `test-kite-grab` pass under D, and the last three write only to the temporary folder.
+  - `npm run check:animation-d` on Linux: 46 of 46 (a complete run ending 09:02 UTC), and 46 of 46 again from `npm run check:animation-d` as written, on the pushed commit `82e92628` (ending 09:26 UTC). `main` then gained `fa6e0232` (rope and tightrope slip-off falls, which changes bail and rail physics); merged with it, 46 of 46 once more (ending 10:15 UTC), and kite controls and trampoline contact still pass without D. `git status` is clean after each run.
+  - `npm run build` (`tsc --noEmit`, the Vite bundle and release asset packing): pass.
+  - No game code, level data or asset changed, so no player-facing feature was affected and the built page is the same game; no browser smoke test was needed for these test-only changes. The full suite was not run (not asked for).
+
 ### 2026-12-09 — 180 ollie: one continuous turn for head, body and deck (main game and Shopify Skate)
 
 - **Brief.** "In shopify fork and main game, when i 180 ollie, the Head direction and general smoothness and continuity of animation is very abrupt, like the shouldn't just snap to the new pose instantly."
@@ -16644,6 +16665,59 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - **`touch-vert-atlantis`** fails at its on-foot ledge grab (`tools/shopify-touch-vert-browser-checks.mjs:195`: he ends standing on the ledge on his board, `state: ride`, where a hang is expected) on this build and identically on the source before this change (`5debc0bc`); flagged separately.
 - **Published pages.** Held on its branch (`claude/affectionate-heisenberg-3i0in5`) until the owner's go-ahead at 03:01 UTC on 10 December. `main` had moved thirteen commits on by then: the trick hand-over, the spine transfer's redraw and the park stop transitions in the engine, the rest tests and log. On the merge with `1814c095`, which holds all of those engine changes, `npm run build` and `npm run check:release` (`3715 files, 996,344,409 / 1,000,000,000 bytes`) pass, and on its packaged build (`Codex/sol fork · build 12-10 03:03 UTC`) `angledair`, `airturn`, `landings`, `spine`, `attitude`, `rollback`, `walls`, `park-beach`, `park-atlantis`, `touch-vert-beach` and `root` pass, each with a clean console; `angledair` reads as above (its shoulder line 5.2–7.6° a tick). The five commits `main` gained during that run (to `f97146e8`) change only tests and the log. Pushed to `main` at 03:14 UTC (`03142852`); the push's own deploy succeeded and the page was live at 03:19 UTC as `Codex/sol fork · build 12-10 03:16 UTC`. On the published pages, in Chromium: `root`, `angledair`, `airturn`, `landings`, `spine` and `attitude` pass, each with a clean console and no failed or external request. `angledair` reads there as it did on the packaged build: all 16 runs keep the stance, heading 0.1–0.9° across the landing tick, the body's axis at most 1.4–3.2° a tick on the wall, the shoulder line at most 5.0–7.6° a tick over all 20, drifting take-offs 2.1–4.7° a tick, the measured approach away at 1.49 m/s for its 1.5. (The shoulder line's reading moves a couple of tenths of a degree between runs of the same build in two of the 16; the body's axis, the heading and the stance read the same on all three builds.)
 
+### 2026-12-10 — `check:swimming` runs to the end again: a fatal fall is the authored collapse first, under either bail physics
+
+- **Brief:** `node tools/test-swim-death-polish.mjs` failed at line 56 (`player.ragActive` true after `die()`), so
+  `check:swimming` stopped there, and with it any `full_suite` Pages run. Find whether the test or the game
+  changed and fix the real cause without weakening an assertion. Done when that test exits 0, `check:swimming`
+  runs to the end and `npm run build` passes.
+- **Elapsed:** about 30 min from the go-ahead (04:39 UTC) to validated (05:10 UTC), the browser comparison
+  included.
+- **What changed:** the game, by accident. The first bad commit is `d7aee3d1` (1 December), "Build an articulated
+  skater ragdoll and playable bail comparison lab". It made the articulated body (`bailPhysics = 'active'`) the
+  default. In the same commit it changed when the death step hands a corpse to the ragdoll, from 1.2 s to 0 s
+  under that default: `deathElapsed >= (bailPhysics === 'active' && !breakApart?.active ? 0 : 1.2)`. Its parent
+  `83a6dd75` passes the test (960 fatal-fall pose samples) and `d7aee3d1` fails at line 56. This clone reaches back
+  only to 3 December, where the test already fails. So the commit was found by reading `src/player.ts` through the
+  GitHub API across the 300 commits before that, then fetching the two commits by SHA to run the test.
+  - `test-death-performance`, the next check in `check:swimming`, failed on `main` for the same reason. Its deep
+    fall was a ragdoll at once, where it expects the authored collapse for 65 steps first (line 33). It passes at
+    `83a6dd75`.
+- **Why it is a regression and not a stale test:** a fatal fall is the CC0 Death01 collapse, held on its last
+  frame (row 114, when the owner asked for a simple fatal fall). Row 121 followed the owner's report of death lag
+  and request for canned grounded deaths, with physics kept for unsupported falls. It was built so that only a body
+  still unsupported after the 1.2 s collapse goes to the ragdoll. `docs/SWIMMING.md` (Fatal falls) and the comment
+  over the changed line ("Finish the canned fall first") still say so. `d7aee3d1`'s log entry and study cover
+  skating bails only and say nothing about deaths. Under the 0 s rule, a death that begins in the air never
+  reaches the held final pose (row 121's saving), or the head-and-heel settle that keeps the corpse out of the
+  floor. Both wait for a death that is not a ragdoll.
+  - The test's floor death became a ragdoll too. The test calls `die()` without a step first, so there is no
+    ground hit and the first death step takes the unsupported branch. Under the 0 s rule that one frame was enough.
+- **Fix (`src/player.ts`):** the ragdoll takes over at 1.2 s under either bail physics, as it did before
+  `d7aee3d1`. Under the articulated default it is the articulated body that takes over. Bails, the bail lab's
+  Classic/New comparison and the tuning are unchanged, and neither test changed.
+- **Checks:**
+  - `npm run check:swimming` runs to the end and passes, in 3 min 39 s: swim controls, swimming, swim death polish
+    (960 samples, minimum clearance 0.033 m) and death performance, its canned-to-ragdoll airborne hand-over
+    included.
+  - `test-camera-fall-replay`, `test-slippery-slope-motion`, `test-character-animation-runtime` and
+    `test-skater-ragdoll` pass, as they do on `main`.
+  - `npm run build` and `npm run check:release` (3715 files, 996,344,351 / 1,000,000,000 bytes): pass.
+  - Browser, Chromium at MAX/native 1440×900 on Side Pipe Lab's start floor: a death 5 m up and one 150 m up, with
+    game time read on every drawn frame.
+    - The published page without the fix (`build 12-10 03:31 UTC`): both are a ragdoll from the first frame
+      (0.1 s). The 5 m one lands at 0.3 s and is still a ragdoll at 3.1 s, never held.
+    - The release build with the fix (`build 12-10 04:58 UTC`): the 5 m death falls in Death01, is the canned
+      corpse on the floor from 0.3 s and is held from 1.4 s, never a ragdoll. The 150 m one falls in Death01 to
+      1.1 s and is a ragdoll from 1.2 s, 98 m up.
+    - On the floor at 1.3 s, the published page's corpse lies on its side with its legs in the air. The fixed
+      build's lies face down in Death01's final pose. There were no console errors and no failed requests on either.
+    - In headless software GL the death fade, a CSS transition timed by the wall clock (1.5 s), covers the screen
+      before 0.3 s of game time. The frames were taken with the fade hidden.
+- **Left as it was:** `test-slippery-slope-motion` rewrites `docs/carlisle-relay/slope-motion/native.json` every
+  time it runs (the committed copy still names `player.slide` where the game now plays `player.slope-slide`). The
+  rewritten copy was put back, not committed. Whether the rest of `check:all` passes was not checked here.
+
 ### 2026-12-10 — Shopify Skate movement engine, full Shopify stop/brake/put-away/Wallkick templates, 0.74 street-size board, vert spin bail restoration, and cloth wind tuning
 
 - **Brief.** Rapid interactive iteration on `shopify-live` covering level-agnostic on-foot traversal (walking off edges, stair vs clamber separation, extended-step low clamber in the regular run cycle, rail-hop vs clamber discrimination), two-stick camera running into camera after right-stick look without spin fighting, board pull-back/L2 braking without stuck left-turn loops, keyboard input restoration for BoneMan, Shopify `Slow Stop` tail-scrape braking and direct `Slow Stop -> Stand Idle/Pivot` flow, full Shopify motion template for stop/stand/pivot/put-away/jump-on across regular and fakie, `0.74` street-sized skateboard scale, removing automatic vert spin landing direction lock so missed spins bail honestly, cloth wind ripple tuning (~1.4× larger waves, minimal flutter on shorts), and Shopify `Wallkick` on-board wallplant animation, followed by full-suite validation and merge/publish to `main`.
@@ -16729,6 +16803,34 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - `npm run build` (`tsc --noEmit` + `vite build`) and `npm run check:release` (`3716 files, 996,389,963 / 1,000,000,000 bytes`): pass.
   - Packaged `dist/` in Chrome at MAX/native (1280×800, `Codex/sol fork · build 12-10 06:34 UTC`): `checkShopifyLandings` (all 8 cases: `ollieSpinRight/Left` `266°` bail, `ollieDropSpin` `447°` bail, `ollieGrabSpin` `309°` bail, `ollieCleanSpin` `180°` clean, `vertGrab` bail, `vertSpin` `464°` bail, `0` stopped-spin ticks, 18 m foot drop clean), `checkShopifyAirTurn`, `checkShopifyAirAttitude` (5 off-end + ollie/launch/fall), `checkShopifyAngledAir` (16 runs), and real-keyboard flat ollie spin bail (`Space` + `KeyD`, `-266.4°`, `zeroSpinTicks: 0`, `bailed: true`): all pass with 0 console/page/HTTP errors.
 
+### 2026-12-10 — Held Indy on the 0.74 board: the waist reaches by a measured turn, and `test-skate-indy-motion` passes again
+
+- **Brief.** `node tools/test-skate-indy-motion.mjs` has failed on `main` since `27c5ebb7` (36 `posture` lines: stance −1, frames 27–31, waist 1.9209 rad against the 1.90 limit). Find which change in that batch moved the waist, decide by looking at the pose whether the pose or the limit is wrong, and fix that one. Flagged in the board clamber entry above.
+- **Elapsed time.** ~52 min from the brief to the test passing on the fixed tree (`07:32–08:24 UTC`), most of it measuring both trees frame by frame and looking at the pose in the game before changing anything. Related checks, the build and the packaged-build review were done by `08:50 UTC`.
+- **What was found.**
+  - It is not a stance −1 fault. The test keeps its first twelve errors and prints the list three times, and the first twelve all come from stance −1. Recorded frame by frame, all sixteen cases (both stances, both deck directions, four walls) go over the limit in the same frames at the same angles.
+  - `27c5ebb7` changed the held Indy in two ways. The board at 0.74 puts the toe-edge grip 6.2 cm nearer the deck's centreline and his hips 1.8 cm higher over the narrower stance, so the authored hinge (1.82 rad forward, 0.58 rad toward the grabbing shoulder) leaves the straight arm short through the whole hold. On the full-size board (`cb66d58a`) the same hinge reached with the elbow bent: the arm at 91–96% of its length and the fold steady at 103.6°. The same batch also coarsened the bounded waist correction that makes up such a shortfall, from three steps of 0.025 rad to five of 0.035 rad.
+  - The steps are what the test caught. The fold sat at 105.8° from frame 10, jumped to 107.9° at frame 18 and to 110.1° at frames 26–28 as his hips rose through the air, 2.1° in one frame each time. Stepping 0.005 rad at a time showed what reaching the deck needs: 105.2° rising to 108.2–108.6°, depending on the wall. The last step overshot that by up to 1.8°.
+  - The arm solve's error cannot size the turn. With the grip 1–4 cm out of reach it does not return a straight arm pointing at the grip; it returns a bent arm 6–10 cm off.
+  - The transfer `Indy` waist and bank scaling and the transfer `Mute` arm fade from the same batch apply only during a spine transfer. They are not involved.
+- **Verdict: the pose, not the limit.** The smaller deck does need a deeper fold than the full-size board's, but that need tops out at 108.5°, inside the 1.90 rad (108.9°) limit. The remaining 1.6° and the two jumps came from the correction's coarse steps. In the game at 110.1° his head hangs visibly lower than in the authored pose, and the torso twitches twice during the hold. The limit is unchanged.
+- **Change.** `src/skateAnimation.ts` (drawing only) and a paragraph in `docs/SKATE_POSE_CONTACTS.md`. No value in `src/tuning.ts`, no grab definition, hinge, knee flex, level or test changed.
+  - The waist correction's turn is measured, not stepped. In the waist's parent space, below the visual's uneven scale, the arm keeps its length, so the triangle of waist, shoulder and wrist goal gives the swing that puts the goal one arm's length from the shoulder. It is taken at 99.8% of the arm so the elbow is not locked.
+  - The fixed step stays as the fallback for an arm that should reach and still misses. The total turn keeps the bound the steps had: 0.175 rad with the board under 0.95 of its size, 0.075 rad otherwise.
+  - A held frame now costs one correction solve, where it cost one to three.
+- **Verification.**
+  - `node tools/test-skate-indy-motion.mjs`: passes with `errors: []`. 16 cases, 1,304 frames, 352 of them held: waist no shallower than 105.23°, knees to 52.7°, hips no lower than 0.729 m, palm within 0.06 mm (2.9 mm before), soles within 2.2 mm, shorts 17.9 cm clear, largest waist move in a frame 17.25° (the grab entry, as before).
+  - Every held frame of all sixteen cases: fold 105.23–108.40° in stance −1 and 105.30–108.49° in stance +1, at most 0.28° between frames, palm within 0.1 mm, the arm at 99.8% of its length, knees and hips as before.
+  - The other seven grabs in both stances (Melon, Nosegrab, Tailgrab, Method, Mute, Stalefish, Japan): no correction runs in any held frame, palm within 1.0 mm, fold steady to 0.02°.
+  - `node tools/test-skate-contacts.mjs`, `tools/test-kite-grab.mjs` and `tools/test-spine-transfer-flip.mjs`: pass, their output identical to the untouched tip (`d42e18af`). `tools/test-halfpipe-contact.mjs`, `tools/test-side-pipe-lab-forward.mjs`, `tools/test-vert-air-motion.mjs` and `tools/test-vert-run-up.mjs`: pass. `tools/test-skate-solve-parity.mjs`: passes, with 16 fewer arm solves in its ride (6,026 from 6,042).
+  - `npm run build`: passes.
+  - Browser, packaged `dist/` in Chromium at MAX/native (1440×900, `Codex/sol fork · build 12-10 08:38 UTC`, board at 0.74), Jungle Cup. With real key presses in the game's own loop (Space into the vert, then Right + Q), both stances reach the Indy with the palm on the grip, hold it for 18 steps (fold 106.2° to 107.3°), let go and land 42 steps later without a bail. Stepped frame by frame and viewed from the side, the front and three-quarters at frames 12, 22 and 30: 105.3°, 107.2° and 108.4° in stance −1, 105.5°, 107.3° and 108.5° in stance +1, legs upright, the gloved hand on the toe edge between the feet, no console or page errors. The same views of `cb66d58a` (103.6°, full-size board) and of the tree before the fix (105.8°, 107.9°, 110.1°) were compared side by side outside the repository.
+- **Left as it was.**
+  - `npm run check:side-pipe` stops at its second member on `main` without this change. `tools/test-side-pipe-lab.mjs` fails at "an ollie on the board meets the face of a 1.6 m step below its lip (rose 1.69 m; the take's rose 1.03)". It passes at `27c5ebb7` and fails from `f3078419`: the board ledge grab now takes him up that step. Run one by one, its other five members pass. Flagged separately.
+  - `tools/test-skate-mute-motion.mjs`, `test-skate-nosegrab-motion.mjs`, `test-skate-tailgrab-motion.mjs` and `test-skate-grab-definitions.mjs` still stop at `assert.ok(p.vertAir)` before any pose, with and without this change: their lanes are the stale ones the Indy and Backflip tests had.
+  - The Indy's free arm is carried differently in the two stances: raised in stance −1, hanging toward the nose in stance +1. It is the same on the full-size board at `cb66d58a`. The grab definitions give the right and left arms fixed angles (`rightArm: 1.2, leftArm: -1.7`) that do not swap with the stance. The fold, head, shoulders and grabbing hand are mirror images of each other. Flagged separately.
+  - The test's twelve-error cap, which made an every-case fault read as a stance −1 one.
+
 ### 2026-12-10 — Mute, Nosegrab, Tailgrab and the grab definitions: stale run-ups replaced by the park's clear lanes
 
 - **Brief.** Four standalone grab pose tests failed on `main` (seen at `d42e18af`) before asserting any pose, each at `assert.ok(p.vertAir)`: `tools/test-skate-mute-motion.mjs` (line 31), `test-skate-nosegrab-motion.mjs` (20), `test-skate-tailgrab-motion.mjs` (20) and `test-skate-grab-definitions.mjs` (33). Reproduce each and confirm the lanes are the cause. Move them to the shared harness's `PERIMETER_APPROACHES` without changing an assertion or tolerance. If a check past the launch then fails on its merits, look at the pose in the game before deciding whether the pose or the limit is out of date. Done when all four exit 0 and `test-skate-indy-motion` and `test-skate-contacts` still pass.
@@ -16764,6 +16866,94 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - No game code changed, so there was no browser playtest.
 - **Published.** Pushed to `main` at 10:39 UTC (`16b6e59b`, a fast-forward from `d42e18af`). The push's own run (48527348843) built 10:40–10:43 UTC and deployed, live 10:44. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-10 10:41 UTC`, and the main game and `skate/?player=boneman&level=beach` load with 0 console or page errors and no failed requests.
 - **Left as it was.** `test-skate-indy-motion` fails on `main` until `b78e69c8` lands. These eight grab tests, like the Indy, Backflip and contact tests, are still in no npm suite, so nothing ran them when the course changed. Adding the trick-pose family to a suite outside the Pages publishing path is a separate decision.
+
+### 2026-12-10 — Design bible: the board clamber and board ledge grab
+
+- **Brief.** Bring `docs/GAMEPLAY_DESIGN_BIBLE.md` up to date with the board clamber and board ledge grab (the entry "Board clamber and board ledge grab: ledges gone up without leaving the board" above) without changing any game code. Restate the XV.3 "Ledge grab" row and the Side Pipe Lab paragraph so they describe both the on-foot hang and the board moves, taking the values from `BOARD_LEDGE` in `src/player.ts` and `docs/LEVEL_FILE_FORMAT.md`. Check the rest of the bible for statements that assume a step met on the board is only ever jumped or bumped.
+- **Elapsed time.** ~27 min from the prompt to the validated docs (`10:41–11:08 UTC`). That includes a dependency install, one run of `check:board-ledge`, the Side Pipe Lab probe and one production build.
+- **What was stale.** The bible was last changed on 2 December, before the board moves. XV.3 said a lip lower than the standing reach "is never hung from …, so a step is jumped clean or bumped and is never a way to stop a board". The Side Pipe Lab paragraph in XV.14 said such a lip "is not caught out of a jump or an ollie either". On foot both still hold. On the board neither does: a 0.27–1.25 m top ridden into at pace is clambered, and an ollie that comes up short of a step goes up it with the board.
+- **Changes** (docs only; no `src/`, level data or `src/tuning.ts`).
+  - XV.3, forgiveness table: the "Ledge grab" row is now "Ledge grab, and ledges on the board". The hang keeps its rule: room to hang under the lip, on foot or in a board air that neither board move takes. On the board, a ledge inside the envelope is gone up with the board. The row names `BOARD_LEDGE` and links the "A ledge met on the board…" section of `LEVEL_FILE_FORMAT.md` for what the top must be and where neither move happens, rather than copying those rules. The table's lead-in names `BOARD_LEDGE` as a source alongside `src/tuning.ts`.
+  - XV.14, the Side Pipe Lab paragraph: on foot a step is still jumped and never hung from. On the board an ollie into a 1.6 m step is clambered where his wheels are within 1.25 m of its top as he meets the face (left hand on the top, deck in the right), and caught with the board ledge grab where they are lower. Ridden into from the ground it is still a wall. He rides on along the top and meets what stands there under the crate-contact rule.
+  - Three more passages assumed the old rule. XV.2 gains a row for the reach of the board moves. XV.15's board Wallplant note now says a ledge face is gone up, not wiped out on, unless the plant was pressed first. The Part XX step check limits "nothing lower is hung from" to on foot and adds the board.
+  - `docs/GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md` carried a word-for-word copy of the Side Pipe Lab paragraph, so it has the same restatement.
+- **Left as it was.** XV.14's advice to end a fast run-out in a gate or a pipe, "never a step", and its review check. From the ground a step over 1.25 m is still a wall, and a fast ride into one is a fall.
+- **Checked against the game.**
+  - `npm run check:board-ledge`: pass. 38 rule checks ("clambered from 0.27 to 1.25 m over his wheels; caught up to 2.65 m") and the five drawn performances.
+  - A headless probe on Side Pipe Lab's 1.6 m "Pump: step up". It ran the game's own `Player` and `Level` through `tools/jungle-cup-harness.mjs` as a scratch script (not committed), with the stick held toward travel unless noted.
+    - Ridden into from the ground at 4.5 and 8 m/s: stopped at the face, no move.
+    - Ollies of 2, 8 and 12 steps from 2.2–4 m out at 10 m/s, and of 8 steps at 4.5 m/s: clambered, the top 0.68–1.22 m over his wheels. He was let go on the board on the top at 6.0–12.0 m/s and rode on past the checkpoint 2.8 m in.
+    - Popped right at the face (a 20-step hold from 4 m out): the board ledge grab, the top 1.60 m over his wheels, let go on the board at 11.0–11.2 m/s.
+    - A 21-step hold reached the face still on the ground at 13.2 m/s: the wall wipeout.
+- **Found, not changed** (outside a docs-only brief).
+  - A left or right stick held through either move turns the air spin as in any board air (`spinStick`), though the picture shows no spin, and the landing on the top judges it. In the probe, with the stick held toward travel, the spin reached about 200° by a clamber's let-go (close enough to 180° that it was not a bail) and 266° by the popped ledge grab's: a `balance` bail 0.2 m after the let-go. `tools/test-board-ledge.mjs` holds no stick through a move.
+  - With the stick neutral, the popped ledge grab lets him go at 11 m/s and he trips over the checkpoint crate 2.8 m in. That is the crate rule (XV.4), not the board move.
+  - `docs/SIDE_ON_PIPES.md` ("Steps on an on-foot floor are jumped") still says a lip lower than the standing reach is never "ollied at", and that a step is "never a way to stop a board".
+- **Verification.** `npm run build` (`tsc --noEmit` and `vite build`) and `npm run check:release` (`3716 files, 996,429,720 / 1,000,000,000 bytes`): pass. No game code changed, so there was no browser playtest.
+
+### 2026-12-10 — `check:side-pipe` runs to the end again: the ollie reference moved to a step the board ledge leaves alone
+
+- **Brief:** `node tools/test-side-pipe-lab.mjs` failed on `main` (seen at `d42e18af`), which stopped
+  `npm run check:side-pipe` at its second member: "reference: an ollie on the board meets the face of a 1.6 m step
+  below its lip (rose 1.69 m; the take's rose 1.03)". It passed at `cb66d58a` and `27c5ebb7` and failed from
+  `f3078419` on, the board clamber / board ledge grab work (entry above). Decide which side is out of date, and
+  restate the reference or fix the game, without deleting, skipping or weakening the assertion. Done when
+  `check:side-pipe` runs to the end and passes and `check:board-ledge` still passes.
+- **Elapsed:** about 35 min from the prompt (10:16 UTC) to all of that validated, the release-build browser check
+  included (10:51 UTC). The run at `27c5ebb7` and the knock-out runs below used a sparse scratch worktree, so this
+  checkout was never switched and its source never edited.
+- **What changed: the game, by design. The test was out of date.** The fixture's step is 1.6 m high with a top
+  20 m deep along his line and nothing on it. That is a plain ledge, exactly what `BOARD_LEDGE` goes up. The take's
+  ollie (coasting at 5.5 m/s, X held ten frames from 1.7 m out) is now a board clamber: met in the air, the top is
+  within 1.25 m of his wheels. He goes up onto the top and rides along it through the fixture's gate, so he rises
+  1.69 m and is never hung. The brief called it the ledge grab, but in this fixture it is the clamber. The board
+  ledge entry lists ollies into 1.6 m ledges among its browser checks. `check:board-ledge` also asserts that "an
+  ollie short of a 1.6 m top" is clambered.
+- **What the reference was for.** It made the next assertion mean something. That assertion covers the take of
+  26 November, an ollie that comes up short at a 1.6 m lip. It must not be hung from, because the floor under the
+  lip is within his standing reach (`ledgeHasHangingRoom`). On the deep step, a board rider no longer reaches that
+  rule. With the rule knocked out on the player instance, the same ollie is the same clamber and hangs 0 steps.
+- **Fix (`tools/test-side-pipe-lab.mjs` only).** `leap` now takes how far the step's top goes on along his line
+  (default 20 m, the fixture as it was). The reference and its rule now run on a top too thin to ride away along:
+  0.5 m, as in `check:board-ledge`'s own thin lane, which the board ledge leaves alone. The reference also asserts
+  that no board ledge move began there, and names the move if one ever does. That ollie rises 1.03 m, the take's
+  figure. It meets the face at y 0.79 and ends back on the floor at x 4.47. Frame for frame, that is what the
+  deep step gave at `27c5ebb7`, before the board ledge (the same probe run on both trees). The take's own deep step
+  stays in the test with what is still true there by design: the ollie is gone up with the board and is never hung
+  from. Every limit in both assertions is unchanged.
+- **Proved sensitive.** In a throwaway copy of the tree, `ledgeHasHangingRoom` was made to return true, first in
+  the leap fixture only and then everywhere. Both times the file fails at "an ollie that comes up short on a 1.6 m
+  step does not hang from it: he is back on the floor (hung 245 steps, ended x 4.44 y 0.35)". That is the take, feet
+  0.35 m off the floor. With the rule knocked out everywhere, the course run still finishes, and this is the first
+  assertion in the file to fail. The fixture was not opted out with `ledgeGrabs: false`, because that turns off the
+  hang catch itself before the rule is asked (`tryLedgeGrab`, `catchLedgeMesh`). Measured, the ollie then ends the
+  same with the rule in or out (hung 0 both ways), so the assertion would pass with the rule gone.
+- **Checks:**
+  - `node tools/test-side-pipe-lab.mjs`: passes (150 s). The course run reads as before: 832 m in 140.3 s, 12
+    checkpoints banked, no ledge grabs.
+  - `npm run check:side-pipe`: runs to the end and passes, all six members (halfpipe contact, both labs, vert air
+    motion, spine-transfer flip, vert run-up), in 9 min 14 s.
+  - `npm run check:board-ledge`: passes in 97 s (38 rule checks and the five drawn performances, at the figures
+    in its entry).
+  - `npm run build` and `npm run check:release` (3716 files, 996,429,720 of 1,000,000,000 bytes): pass.
+  - The release build (`Codex/sol fork · build 12-10 10:44 UTC`), served locally, in Chromium at 1440×900
+    (MAX/native), with real key presses on a stepped clock. Side Pipe Lab from `?playtest&level=side-pipe-lab`
+    spawns supported. The leap fixture was played both ways, as the test plays it: the push-off, the coast at
+    5.5 m/s, X held ten frames. On the 0.5 m top the ollie rises 1.03 m, no board move begins, he is never hung and
+    he is back on the floor at x 4.47. On the 20 m top it is a board clamber: he rises 1.69 m, is never hung and
+    rides the top on the board through the gate. No console or page errors, no failed requests. Frames were
+    reviewed outside the repository.
+  - Only the test and this log changed, so the shipped game is the same code. Level data, `public/levels.json` and
+    the tuning are untouched.
+- **Noticed, left alone:** `docs/GAMEPLAY_DESIGN_BIBLE.md` predates the board ledge. XV.3 still says a step met out
+  of a jump or an ollie "is jumped clean or bumped", and its Side Pipe Lab paragraph says nothing after a pipe "is
+  climbed by the hands". On the board both are now incomplete; `docs/LEVEL_FILE_FORMAT.md` has the board ledge
+  rule. Offered as a separate brief.
+- **Not yet published:** committed and pushed on `claude/nifty-euler-llzxrt`, held for the owner's go-ahead to
+  push it to `main`. At 10:52 UTC `main` had moved to `031352cc`, another chat's grab pose tests and their log entry,
+  and it is merged into the branch. That merge changes only four `tools/test-skate-*` checks and this log, so none of
+  the checks above was rerun: `src/`, both side-pipe labs, the board ledge test, their harness and the build inputs
+  are byte for byte the ones tested.
 
 ### 2026-12-10 — Each grab's free arm the same in both stances
 
@@ -17090,6 +17280,46 @@ The face-sculpt regression measures the original, middle and extreme eye opening
   - The main game (`flats`), on the keys: one tap is a Board Double Jump landed on the board; a rapid double tap is an Emergency Eject, the board loose and a Roll Landing.
   - The Shopify skate page, on the keys and stepped as above: one tap is a Board Double Jump, a second tap 0.47 s later throws nothing, a rapid double tap is an Emergency Eject and a Roll Landing, and Space 0.30 s before the logistics hall's wall plants him ("WALLPLANT 150 ×1"), board kept, no bail.
 
+### 2026-12-11 — Six stale checks of the Shopify skate page's browser suite brought up to date
+
+- **Brief.** Six cases of `tools/test-shopify-browser.mjs` fail on `main` (measured on the published site at `b69b22b7` and on a local packaged build): `touch-vert-beach`, `touch-vert-atlantis`, `replay`, `clamber`, `rider-beach` and `rider-atlantis`. (`walls` fails too and is a separate task; it was left alone.) Bisect each, decide whether the game or the check is out of date, and make each case pass against a packaged build or update its check with a comment naming the behaviour change that made the old expectation wrong. `npm run build` passes.
+- **Elapsed time.** ~1 h 29 min prompt-to-passing (`03:55–05:24 UTC`: all six reproduced on the packaged build of `main` at `2a1c11f8`, the bisects and traces, and the six updated checks passing against that build). Then ~1 h 56 min (`05:24–07:20`): the replay check's grab made safe against the page's frame timing (three more runs), the documentation, two merges of `main`, three production builds (a container restart at 05:42 stopped one run), all six on the final tree's packaged build (05:48–06:03) and again after the second merge (06:33–06:46), a hang-and-climb section added to the Beach touch case, seven more replay runs to look into one wipeout, two browser smoke tests and this entry. ~3 h 25 min from the prompt to the validated change.
+- **Verdict: all six checks were out of date. The game is unchanged.** Each case was bisected with that commit's own suite against that commit's own packaged build (`git archive`, `npm run build`, `vite preview` on a port of its own).
+
+  | Case | Last pass → first fail | What changed in the game | What the check expects now |
+  | --- | --- | --- | --- |
+  | `rider-beach`, `rider-atlantis` | `4e4c9fc2` → `4fe4d6e8` | The shorts became heavy denim: the wind has only their bottom cuff, at no more than 12 % of the tank's weight (`weightCloth` in `src/shopifySkate/renderProxy.ts`), stored as at most 15/255. The check counted a vertex over 0.3 as loose on both garments, so the shorts could never pass it. | The tank as before (841 vertices loose). The shorts: 6,283 pinned, 1,935 moving, none over 0.3 and none over 15/255. The pixel test is unchanged and passes for both garments (688 to 1,557 pixels of the shorts move with the wind ahead, back, reversed and fluttering; noise 0). |
+  | `clamber` | `4e4c9fc2` → `4fe4d6e8` | The clamber starts at 0.53 m (was 0.25), and on foot a riser up to 0.56 m no longer stops him. A top the wall run measures at up to 0.92 m of face is one long step in his run cycle (`player.run`, the plan's `boxStep`); `player.box-clamber` is kept from there to 1.12 m. | The pink box's 0.46 m step is run up in his stride (9 m/s, `player.run`, no clamber). The lifeguard hut (0.536 m of face) and the 0.87 m pink box are clambered with `player.run`, the 1.05 m platform with `player.box-clamber`, and the bench and the ledge with `player.vert-climb` as before. Letting go, holding on and the refused wall are unchanged. |
+  | `touch-vert-beach` | `4e4c9fc2` → `4fe4d6e8` | The wall run climbs out onto any park deck 0.45 of his metres deep or deeper: only a deck under 0.30 is grip-only now (it was any under 0.9). The scan of the big ramp's back deck read 0.45 then (it tried 0.45 and 0.9) and reads 0.65 now, so the run is planned as a `climb`, not a `grab`. | He climbs onto the deck in one move with no hang, and with the stick let go as he stands he stays there for 40 ticks. The hang and the climb out on a second push are now taken at the Beach wall the park case plans as a grab. |
+  | `touch-vert-atlantis` | `580ccb48` → `5e3e10f0` | The box clamber catches a hop that will not clear a top within 1.9 of his metres over his feet (`lowHop`). His standing jump at the big ramp's back deck, whose top is 1.81 over his feet, is caught before the ledge catch can hang him, and he climbs out over the lip. | His jump is caught by the clamber, he climbs onto the deck with no hang, and with the stick let go he stays there. |
+  | `replay` | `4e4c9fc2` → `4fe4d6e8` | The landing assist that let go of a held grab in the last quarter second of a board air is gone: its call left `src/shopifySkate/native.ts` in `4fe4d6e8`, and its file was deleted on 10 December (`d42e18af`). A grab held into touchdown is a wipeout, as in the main game. | The run's grab is one he lands (below), he must not wipe out, and playback must still retrace every step. |
+
+- **The replay case, traced.** Under software rendering the page reads the keys once a drawn frame, about every 30 of the take's frames (0.5 s), so every input of the take falls on a 30-frame boundary. In the failing run the third ollie leaves the ground on step 780 and lands on step 816. Q goes down on step 810 and stays down to 839, so the grab is held at touchdown and he wipes out on step 816; playback parts from the run on step 823. Two playbacks of the same saved take part from each other on that same step, so the cause is what the previous run leaves behind, not the recording: the wipeout's rag doll starts from how he is drawn, and the drawn grab pose is latched from the run before (`grabKind` indy against nose, `grabPitch` 0.6 against 1.25). Setting those alike before each playback brings the difference on step 823 down from 2.4e-3 m/s to 5e-12 m/s, but not to zero: the run cycle's phase, `mountedTorsoSpin` and the deformation values differ too. That is the separately written-up "playback drifting once a take contains a wipeout", left to its own task. The check now presses Circle from inside the page against the park's fixed step (0.02 s), with a real `keydown` and `keyup` on the page and a reading of the devices, 2 and 9 steps (0.04 s and 0.18 s) into the third air. The grab takes 0.15 s to come back, so the board is under him again a third of a second in; that air lasts 0.6 s, or 0.48 s when a slow machine has the run come down on the bank at the end of the flat. The run must show the grab and must not wipe out.
+- **The touch cases, traced.**
+  - Atlantis: Cross on tick 4, in the air by tick 9. On tick 21 the clamber hands the engine a `climb` (rise 1.49, deck 1.05), and he stands on the deck on tick 48 at 4.4 m/s. The old check held the stick on, and by tick 86 he had mounted the board and was perched at the coping: the reported failure.
+  - Beach: the wall run is a `climb` (rise 2.34, deck 0.65) on tick 65, and he stands on the deck on tick 109 at 4.32 m/s. The deck is a strip one board wide with the sea past it. With the stick held he is off its far side by tick 116 and falls out of the park: the reported death. Let go as he stands, he stops within one tick. On `4e4c9fc2`, with the stick held throughout, he hung on tick 96, climbed out from tick 134, stood on tick 164 and was off the far side on tick 167. The old check let go as he stood, so it never saw that.
+- **The clamber case, traced.** At the 0.46 m pink box he runs straight up on about tick 40, on over the box's 0.866 m top and down its far slope. The old report's rise of 0 was the floor beyond the box, not a refusal.
+- **A correction to the bisect.** The first `git bisect run` of `touch-vert-atlantis` named `4e4c9fc2`, wrongly. Its script looked for the preview server's pid with `ss`, which this machine lacks, and stopped only the `npx` wrapper. The first step's server kept the port, every later server failed `--strictPort`, and every later step ran against `dbcda325`'s build. Every commit was then run again with a server of its own, checked by pid to be the one answering. Pass: `dbcda325`, `d6a75e54`, `d849a4c1`, `9a197b1e`, `580ccb48`. Fail: `5e3e10f0`, `0d6444af`, `4e4c9fc2`, `4fe4d6e8` and `main`. Commits before 6 December predate the suite and were not tested.
+- **Key changes.** Checks, documentation and one comment. No game code, tuning, level data or `public/levels.json` changed. Nothing is skipped, and each old expectation is kept wherever the game still meets it.
+  - `tools/shopify-rider-browser-checks.mjs`, `tools/shopify-clamber-browser-checks.mjs`, `tools/shopify-touch-vert-browser-checks.mjs`, `tools/shopify-replay-browser-checks.mjs`: as above, each with a comment naming the commit and the change that moved it. The replay check also names the cause, step and place of a run's first wipeout.
+  - `docs/SKATE_ARCHIVE.md`: the clamber's bands and clips (in three places), the landing assist's removal, and what the replay case's run is.
+  - `src/shopifySkate/boxClamber.ts`: the class comment's bands (from 0.53 m, the `player.run` band, decks from 0.42 m). Comment only.
+- **Verification.**
+  - `npm run build`: pass on `main` at `2a1c11f8` (03:57 UTC), on this change merged with `main` at `584159bc` (05:40 and 05:47), and merged with `main` at `084d15d0` (06:32).
+  - Before: all six fail on the packaged build of `main` at `2a1c11f8` as reported (replay on step 823, 16.3704 against 16.3728 m/s; clamber `low` with `player.run`; the Beach death at (153.489, −60.401, 92.032); Atlantis perched at (−1988.734, 6.569, 2.922); the shorts `loose 0`).
+  - After, against the final tree's packaged build (`vite preview`), one case at a time in Chromium under software GL: all six pass (05:48–06:03 UTC), each with the suite's clean console, local assets and native-resolution rendering, 0 page errors, no failed request and no external request. The two touch cases again after the hang section was added: pass (06:08, 06:21).
+  - Merged with `main` at `084d15d0`: another chat's board double jump, double-tap Abandon Ship and hall-wall plant (`src/player.ts`, `src/tuning.ts`, `src/replay.ts`, `src/parkSurfaceIndex.ts`; one conflict, in this log, both entries kept). Against the merged tree's packaged build: `touch-vert-beach`, `touch-vert-atlantis`, `clamber`, `rider-beach` and `rider-atlantis` pass (06:33–06:46). The replay case failed on its first run there (below) and passed on the next seven.
+  - The replay case with the final grab: 3 runs against `2a1c11f8`'s build (1,110, 1,170 and 1,172 frames), 1 against the first final build (1,142) and 7 against the merged build. In each, playback is the same as the run on every step (largest distance 0) and the trail is within 1e-4 m. Three more runs with earlier, longer grabs (steps 6–18 and 3–13) also passed.
+  - Smoke tests in Chromium at 1280×800, on the first final build and on the merged one: the main page's stamp reads `Codex/sol fork · build 12-11 05:44 UTC`, then `06:30 UTC`; the skate page with BoneMan on the Beach loads, steps and runs on W; 0 console or page errors and no failed request.
+  - `check:all` was not run (not asked for).
+- **Left as it was.**
+  - Playback of a take with a wipeout in it still parts from the run (written up apart; what was measured is above).
+  - The replay case's run is not the same from one run to the next. Its keys and camera turns are sent in real time and the page reads them once a drawn frame, so its mount, ollies and carves fall on different steps each time: in these runs the first ollie took off on step 330, 360, 390 or 420, at 8.9 to 17.6 m/s, and two runs with the same inputs landed it 1.3 m apart in height. In 1 of 15 runs (the first on the merged tree) he wiped out on step 428, in the opening of the run, which this change leaves as it was, and the check failed on its new no-wipeout assertion. The old check would have failed at playback in the same way. That run's trace was not kept, and the cause of the wipeout is unknown; the check now reports it.
+  - The strip behind the Beach's big ramp: holding the stick on after climbing onto it runs him off its far side into the sea, 7 ticks after he stands (3 ticks on `4e4c9fc2`).
+  - `walls`, written up apart.
+  - The deployed site: tests and documentation are not part of it, and the comment is not in the bundle.
+- **Published.** Committed and pushed on the session branch `claude/sharp-meitner-6az65x`, not merged into `main`: this session pushes only to its own branch without the owner's go-ahead. Merging it changes nothing a player sees.
+
 ### 2026-12-11 — A fallen rider at a wall only his point can see, a bail part-way up the vert wall, and a hover below its coping
 
 - **Brief.** "Fix those": the two faults under "Found on the way" in the 2026-12-10 entry on the Jungle Cup parapet soft lock. (1) Ordinary walls were said to show a milder form of that soft lock when a deck ends just short of them. (2) A bail on the last grounded step up the Jungle Cup's south wall sent him through the wall's shell onto the foundation under the deck.
@@ -17149,6 +17379,88 @@ The face-sculpt regression measures the original, middle and extreme eye opening
 - **Published.** Pushed to `main` at 07:47:57 UTC (`7940b469`, a fast-forward from `69efc449`). Pages run `48739308372` built 07:48–07:52 UTC and deployed, live at 07:52:49 UTC, ~4 h 06 min from the prompt. Published page in Chromium at MAX/native (1440×900): `Codex/sol fork · build 12-11 07:50 UTC`, 0 console or page errors and no failed requests on every run.
   - Jungle Cup: the same climb and bail as above, at (0, 2.52, 47.93) and 21 m/s. He is up on his board after 2.38 s at (−0.71, 0.09, 45.30) with no step under the deck, and real keys ride him 4.3 m away.
   - Kona: the same two falls at 26 m/s. A limb at most 0.14 and 0.21 m past the face, no wall hit, up after 2.52 and 1.42 s, then ridden away on real keys.
+
+### 2026-12-11 — A take with a wipeout retraces its live run: every take starts from the same drawn pose
+
+- **Brief.** A take recorded with F8 (`exportReplay`/`loadReplay` in `src/main.ts`, `Recorder`/`Replayer` in `src/replay.ts`) played back deterministically until the rider wiped out. From the first fixed step on which the bailing body was on the ground, playback left the live run and the gap grew. Measured on the published site (`b69b22b7`):
+  - Flats & Pipes: bail in the air at step 228, body grounded at 233, first difference at 234 (3e-6 m, 1.7e-4 m/s).
+  - Kona: 219, 228 and 229, and 1.57 m apart by step 656.
+  - A 1,296-step Kona run without a wipeout retraced exactly.
+
+  The suspected cause was the rag doll starting from the drawn pose, which advances on the render clock. `test-locomotion-replays`, `test-skate-audio-replay` and `test-side-scroll-air-rescue` were already failing on `main`: check whether they fail for this reason before changing them. Done when a take that contains a wipeout retraces the live run on every fixed step in a browser (position, state and speed equal), a regression test covers it and `npm run build` passes. `src/tuning.ts` and the look of a wipeout stay as they are.
+- **Elapsed time.** ~4 h 20 min prompt-to-playable (`03:55–08:15 UTC`). That covered tracing the cause in the browser on a virtual frame clock, the fix, the regression test failing on `main` and passing on the branch, a merge of `main` (14 commits) and the test again on the merged tree. Then ~12 min for the build, the release check, the browser smoke test and this entry (`08:15–08:27 UTC`).
+- **Cause.** The suspicion was right about where, not when. The rag doll is begun from the drawn pose (`SkaterRagdollRig.begin(ragdollPoseJoints(), riderG, group.position, …, bailPivotHomes())`) and from the spin measured on the drawn torso (`mountedTorsoSpin`, sampled in `finishVisualStep`). During play that pose is stepped on the fixed clock (`racePresentationElapsed`). But playback did not start from the pose its take started from, and draws leaked into the steps:
+  - **The course reveal is posed on wall time.** Between a load and the first step he is posed by:
+    - the warm-up (`warmDestinationPresentation`);
+    - every frame of the loading transition's reveal (`renderWarpArrival` → `prepareStartPresentation(level, dt)`).
+
+    Each pass eases his pose, advances the idle sway's phase and collapses interpolation. The reveal lasts 520 ms of wall time (`runLoadingTransition`), so the number and length of those passes depend on the display and the machine. `loadReplay` loads the level directly and ran none.
+  - **His presentation carried over the load.** A take starts at a level load. `settle()` resets his gameplay state (and, since `main`'s `55991e21`, the eased crouch, lean and idle sway), but all of these came from whatever was drawn before the load:
+    - his pose filters, latches, clocks and variant counters;
+    - the measurements taken on the drawn pose (hips, deck, palms, soles, skin clearance);
+    - the rig's local transforms;
+    - the animation runtime's clip clocks;
+    - the skate motion's idle and life clocks;
+    - the stood board's references.
+
+    So playback in the same page started from the end of the live run, and in a fresh page from its boot.
+  - **Draws rewrote matrices the next step read.** After a draw, `restore()` put back the step's local transforms. The world matrices and attached skins' bind inverses stayed as the interpolated draw had computed them, and the step reads some of them before recomputing them.
+  - **Why it shows only after the body lands.** In the air a different starting pose only turns the body; his point follows the same path. The first contact is made by other parts at other depths, so the first step that differs is the one after the body first touches the ground: on `main` the new test's take lands its body on step 463 and its playback leaves on 464, as Flats did on the published site (233 → 234).
+- **Change.** No value in `src/tuning.ts` changed, and a wipeout is drawn as before.
+  - `src/player.ts`:
+    - `resetPresentationForTake()` is called from a hard respawn, after `settle()`, and by a race's reset, before it places each rider on the grid. It:
+      - takes off every layer drawn over the legacy pose;
+      - stands each node where it stood when he was built (the hands as loaded);
+      - puts the 212 presentation fields of `TAKE_START_FIELDS` back as declared (`chargePose`, `lean` and `idleAmp` are left to `settle()`);
+      - drops the rag-doll rig and the bail pose carry;
+      - forgets cached measurements;
+      - tells the presentations kept outside him (`onPresentationRestart`).
+    - `beginFixedStep()` runs before each step.
+  - `src/fieldSnapshot.ts` (new): keeps named fields as declared and puts them back, in place for three.js values and arrays. A name that is not a field throws when the rider is built.
+  - `src/characterAnimationRuntime.ts`, `src/skateReferenceLab/playableMotion.ts`, `src/shopifySkate/riderPose.ts`: `restartForTake()` on that signal. `src/character/interactionBounds.ts`: `forgetQueries()`.
+  - `src/replay.ts` and `src/main.ts`:
+    - A take keeps the seconds of each pass that posed him before its first step (`startPoses`). `poseBeforePlay` records them, and they are forgotten if his presentation starts over before that step.
+    - Playback poses him with them just before its first step. Takes without `startPoses` start as before.
+  - `src/renderInterpolation.ts`: `capture()` keeps each tracked object's matrices and bind inverse as the step left them. `restore()`, and `reinstate()` through `Player.beginFixedStep`, put them back. `tools/validate-render-interpolation.mjs` covers it.
+  - `src/race/runtime.ts`: the call in `reset()`.
+  - `tools/test-wipeout-replay-browser.mjs` (new; `npm run check:replay-wipeout`, not in `check:all`). It runs in Chromium on a virtual frame clock with real key events:
+    - Flats & Pipes, ending a first run mid-wipeout, then reloading the course through the loading transition and its reveal.
+    - A take that mounts, ollies, grabs too late, bails in the air and slides.
+    - Playback at irregular frame lengths in the same page and at 60 Hz in a fresh page.
+    - Every fixed step's position, state, speed, fall speed, bail and ground contact compared.
+- **Verification.**
+  - `npm run check:replay-wipeout` (Chromium, software GL):
+    - On `main` (`7940b469`, 640×360): the live take runs 648 steps, bails in the air from step 457 and lands its body on step 463. Playback in the same page at irregular frame lengths "left the live run on step 464". On `2a1c11f8`, before the merge, with its own take: grounded on 466, left on 467.
+    - On the branch merged with `main` (1280×720): the take records 4 reveal passes. All 648 steps equal the live run in the same page at irregular frame lengths and in a fresh page at 60 Hz: `PASS a take with a wipeout retraces the live run on every fixed step`.
+    - Each part is needed. Before the merge, with the reset and the reveal passes but without the kept matrices, playback left on step 464. While tracing, resetting the rider's own fields alone did not make it follow either: the reveal passes and the presentations kept outside him were needed as well.
+  - `npm run check:interpolation`: pass, including its new cases for the kept matrices.
+  - 26 suites near the change (replays, the interpolator, the animation runtime, races, bails and the rag doll, the wall plant, the double jump, cameras, footsteps, grinds and spins), run on the branch and on `main` (`7940b469`), each tree in its own worktree:
+    - 17 pass on both, once `test-character-animation-runtime`'s stand-in rider was given the new `onPresentationRestart`. The runtime calls it, and the test's fake rider lacked it.
+    - 9 fail on both, at the same first assertion with the same message (`test-bail-smoothness`'s figure aside: 176° where `main` has 171°). They are `test-skate-race-release` (the `bailFootprint.floor.mesh` leak), `test-bail-smoothness`, `test-marine-net-weight`, `test-warp-room-return`, `test-waterpark-camera-air`, `test-jump-skate-integration` (it needs `.skate-reference-data/motion.json`, which is not in the repository) and the three below.
+    - Figures differ where each case of a suite starts with a hard respawn and the rider used to carry the previous case's presentation into the next. Each case now gives the figures it gives when run alone, on `main` as on the branch:
+      - `test-skater-ragdoll`: the active rag doll's `wall` case runs 120 ticks, first touching with its left hand, forearm and elbow. On `main` it gives that alone, 110 after the `rear` case and 87 in the full run. 12 of its 22 rows differ from `main`; the two cases run alone on both trees (`rear` and `wall`) give the branch's figures.
+      - `test-bail-smoothness`: `nose` and `rolling` thrown 5.0 and 3.9 cm. On `main` they give that alone, and 2.7 and 6.3 cm in the full run.
+      - `test-footstep-audio`: the three cases' mean step interval is 0.2889 s each (0.2917, 0.2944 and 0.2931 s on `main`).
+    - Draws no longer leak into the step: `test-grind-head-stability`'s render divergence is 0.00000° (0.00577° on `main`); `test-loop-camera`'s camera peak is 0.4670871 m (0.4670975); `test-skate-spin-continuity`'s grab reach is 0.181 m a step (0.182). All three pass on both.
+  - `npx tsc --noEmit`, `npm run build` (141 s) and `npm run check:release`: pass (`3721 files, 997,718,243 / 1,000,000,000 bytes`).
+  - Browser, the production build (`vite preview`) in Chromium at MAX/native (1440×900), in real time on real key presses. 0 console or page errors and no failed request in both runs:
+    - Stamp `Codex/sol fork · build 12-11 08:16 UTC`.
+    - Flats & Pipes (`?playtest&level=flats`): he mounts and lands an ollie. A late grab wipes him out, the body lands and he gets up.
+    - A 354-step take is exported and played back to its end.
+    - The course reloads through the loading transition, and the reveal shows him standing in his idle at the spawn.
+    - With the debug controls shown, L warps him to the checkpoints at z −136 and (22, −270), and K back to −136 and to the spawn.
+- **The three tests already failing on `main`.** None fails for this reason, and none was changed. Each prints byte for byte the same with and without the change, in a Node harness with no frame loop or reveal and a rider built for each run:
+  - `test-skate-audio-replay`: the digest of its 2,228 movement samples before the bail differs (`d2d88636…`, expected `b7c9d462…`). The movement differs before any wipeout.
+  - `test-side-scroll-air-rescue`: "recording must reproduce the supplied board crash" (`undefined !== 218`): the take never reaches the crash. It reads the frozen `public/levels.json`.
+  - `test-locomotion-replays`: "test-course: facing/animation changed the physical trajectory": the trajectory's hash (`5877b08a…`) is not the historical one (`61a75bb4…`).
+- **Found on the way.** None is changed by this brief.
+  - **The camera's yaw at ±π.** `main.ts` snaps `camDir` to `camYawOf`'s 1e-4 rad grid, and a yaw within 5e-5 rad of ±π rounds to ±3.1416, outside [−π, π]. `Recorder` derives the yaw it records from that `camDir` again, and `atan2` wraps it. So playback hands the sim `camDir.x` = +7.35e-6 where the live run had −7.35e-6.
+    - Seen at step 226 of a Flats take, whose camera faces −Z. Positions were unaffected there.
+    - The lip stall's stick axis and the chase camera's travel frame read `camDir`.
+  - **The kite tow's wind.** `KiteTowMotion.reset()` seeds it from `Math.random()` at every respawn and settle. The wind feeds speed, drift and balance, so a take that tows on the kite cannot replay.
+  - **Race takes.** A race restart (`skateRace.reset` + `recorder.start`) starts a take without a hard respawn, and its playback starts from `switchLevel`. The race reset now starts every rider's presentation over, and reveal passes posed before it are forgotten. Whether a race take retraces its live run was not checked.
+- **Left as it was.** All of the above, and the nine suites that fail on `main`.
+- **Published.** Pushed to `claude/dreamy-meitner-w8xknp`, with `main` merged in up to `4d2161d3` (after `7940b469`, only this log changed). Not yet on `main` or the published page: publishing waits for the owner's go-ahead.
 
 ## 2026-12-11 — Eight-language menus and subtitles
 
@@ -17847,6 +18159,12 @@ Playable in Side Platform Lab at MAX/native about 12 minutes after the request. 
 
 In Chromium, a fall in the bonus led back to the marked pad. Entering again and reaching the exit left one solid, closed stone. A checkpoint respawn kept it spent and a fresh run restored the question mark. The browser logged no errors. The packaged models, a delayed load during restart, the bonus artwork and checkpoint tests, the build and the release size check all passed.
 
+## 2026-12-14 — Show Play below the selected map skateboard
+
+Playable in Chrome about eight minutes after the request. The Play button uses the current input glyph and the map’s silver lettering. It shows Cross on PlayStation and Enter on keyboard. The hint hides during travel and on unavailable levels. Touch keeps its single 48px-high Play button.
+
+Checked Sunset Safari with the keyboard and all five controller styles, including a portrait view with time-trial records. A simulated PS4 Cross press opened the level in the packaged game at native resolution. Mouse entry and touch entry passed without console errors. The map presentation, interface cache, mobile layout, input prompt, build and release size checks passed.
+
 ## 2026-12-14 — Localized menus and Classic's last attempt
 
 Playable in Chromium at MAX/native about 24 minutes after the request. On short phones, filled save slots share the top line between the slot number and percentage so the course and date each have their own line. The Options artwork follows wrapped values, Game Over gives both choices room, and the Cup keeps its introduction reachable and its totals visible. The controller guide fits long translations on 4:3 displays and uses two columns of bindings on short touch screens.
@@ -17862,6 +18180,14 @@ Playable in Chromium at MAX/native about eight minutes after the report. The glo
 Both park loaders now measure unnamed fixed pieces together. The normal shared-edge and slope tests pick out the rideable faces. The board can clear a backing contact just behind the closed rim of its current ramp. The exposed cylinder and flat deck keep their collisions. The source model and movement tuning are unchanged. Geometry version 8 preserves the split for older recordings.
 
 Across 64 points on the ring, 256 charged approaches and 128 coasting approaches launched, landed and rolled back to the plaza without bailing. Chromium also confirmed a slow roll back down the face and lip stalls at three angles. The Shopify Beach and park collision tests passed, including checks for the original replay geometry and contact on the other side of the cylinder.
+
+## 2026-12-14 — Push up a steep hill and roll back in the opposite stance
+
+Playable locally about 31 minutes after the report. The Beach recording showed the board bouncing off a buried edge between receipt colliders. A grounded rider now clears that edge only when the current riding surface continues over it. The board and chase camera share a horizontal bearing on a hill so holding straight ahead no longer steers a sideways slide.
+
+A forward push sustains a climb while there is enough grip to run. On a steep bank, a straight push at low speed eases the board uphill within 12° of that line. Lateral input takes over immediately. Easing off lets gravity stall the climb and reverse the board along its approach, from regular to fakie or back. Authored vert and halfpipes retain their pump rules. Older recordings use their original board physics.
+
+Tested both stances on the Beach receipt, weak and released input, pushing again just before a stall, the running grip limit, and ordinary and side-on pipes. Holding Up in Chrome at MAX/native climbed from 27.45 m to 50.45 m without a stance change or a console error.
 
 ## 2026-12-14 — Match BoneMan’s ribs to his arms and soften the skull shading
 
@@ -17886,6 +18212,12 @@ Playable locally about 11 minutes after the request. The first ollie keeps its d
 The rise follows the current launch speed. The arms and chest keep balancing through extended falls. A spin carries on through the second jump, and letting go of a grab returns to the current point in the flight. The landing absorbs the fall and can flow straight into another charge.
 
 Checked short, apex and late taps in both stances, long drops, a grab, a half turn and a held landing. The motion check measures joints relative to the hips, clearance between the shoes and curved deck, and travel against a second rider without the overlay. The two riders matched through 1,856 simulation steps. The audio check covers accepted and ignored taps. Reviewed the jump in Side Pipe Lab at MAX/native.
+
+## 2026-12-14 — Predict the yellow landing X across open gaps
+
+Playable at MAX/native about six minutes after the request. The X uses the current step’s actual travel and the active jump’s gravity to find the first reachable support on the descent. It follows banks and moving platforms, responds to a second jump or a change of direction, and clears over missed jumps and blocked paths. The camera keeps its own ground check. Jump tuning and collision response are unchanged.
+
+Checked both 16 m Sky Bridge gaps in the full game. At a steady 24 m/s, all 56 airborne positions on each jump agreed with touchdown to within 1 mm after allowing for the marker’s 5 cm lift. The X widens in a straight chase shot to show around the rider. Its size scales back on small targets. The landing test also covers a high deck, an underpass, a bank, a 21 m drop on foot, braking, a second board pop, hazards, short jumps and both directions of the Nightworks lift.
 
 ## 2026-12-14 — Movement and obstacle playtest
 
@@ -17954,3 +18286,13 @@ With the stick centred the rider opens through the shoulders and balances the ch
 The isolated simulation used the player’s spring code, the launch clips and Three.js r166. Compared 80 sequences at eight spring speeds on foot and board, including mixed held and regular bounces and changes in steering. All 23,130 steps matched the original heights, vertical speeds and clip timing. The regular Side Pipe Lab bounce repeated in 68 ticks and peaked at 5.63 m. Chest pitch at its crest went from about 42° to 2°. The camera sweep covered four views at 30, 60 and 120 Hz. The largest change in vertical camera travel between adjacent 60 Hz frames went from 16 cm to 6 cm in the forward view and 43 cm to 3 cm in the long side view.
 
 These are simulation measurements with an estimated torso centre. The full level, rendered mesh and browser console still need a browser check. Added coverage to `tools/test-trampoline-controls.mjs` and `tools/test-launch-jump.mjs` for the net, side and forward views, pitch, limb motion and steering. No physics, tuning, level data, sounds or water slam changes.
+
+## 2026-12-15 — Reconcile all published Bone Man branches
+
+About 13 minutes from the request to a merged candidate tested in simulation. The cloud computer could not start, so there is no local browser play time for this pass.
+
+Compared all 43 remote side branches with main at `67084068`. Thirty were already ancestors. Integrated the 13 remaining tips, including older copies of the same work. Kept the verified Haunted Hassle release, the current character rig, recent trampoline and skating animation work and the retirement of the race courses. Brought in hill rollback, landing prediction over gaps, the map Play prompt, held Indy and box clamber corrections, fatal drop animation, replay pose resets, tests and design notes. Initial poses and physical bail readings now travel together in a recording. Removed three obsolete wrist fields from the reset list.
+
+The Shopify toon branch at `1800c2fa` already matched main across all four rendering files and their four tests. The player confirmed a hard refresh restored the look. Extended the browser check to visit Atlantis directly from Beach before leaving the parks and returning. No shader edits.
+
+Isolated checks passed for 209 reset fields, replay formats through board policy 5, render interpolation, 12 landing cases, 36 uphill cases and the rider's toon material selection, normal data, cloth and source geometry restoration. The expanded browser check still needs a WebGL run.

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {withSkateRuntime} from './jungle-cup-harness.mjs';
 import {normalizeGameInput} from './blockworks-runner.mjs';
 
@@ -63,9 +65,12 @@ await withSkateRuntime(async({THREE,server,Level,Player,CONST,TUNING})=>{
   const mounting=create();slide(mounting,{moveY:1});hold(mounting,14);hold(mounting,100,{moveY:1,jumpHeld:true});
   assert.equal(mounting.p.freeSkate,true,'ice coast blocked a deliberate board commitment');assert.equal(mounting.p.iceSlideCarry,false);
   assert.equal(JSON.stringify(TUNING),tuning);
-  await writeFile('/private/tmp/ice-slide-carry-results.json',JSON.stringify(results,null,2));
+  // (argv[2] is an optional replay, so the measurements go to the platform's temporary directory)
+  const resultsFile=join(tmpdir(),'ice-slide-carry-results.json');
+  await writeFile(resultsFile,JSON.stringify(results,null,2));
   console.log('PASS eight-direction ice slide exits, held/released Circle, continuous coast, dry distance/recovery, surface crossings, jump/board ownership and reset');
   console.log(JSON.stringify(results));
+  console.log(`Results written to ${resultsFile}`);
 
   if(process.argv[2]){
    const replay=JSON.parse(await readFile(process.argv[2],'utf8')),{Replayer}=await server.ssrLoadModule('/src/replay.ts');

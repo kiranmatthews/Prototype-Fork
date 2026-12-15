@@ -184,19 +184,14 @@ export class GameInterfaceSurface {
     if (root.classList.contains('storm-face-study')) this.paintFaceStudy(ctx, root);
     const islandName = root.querySelector<HTMLElement>(".world-map-island-name");
     if (this.visible(islandName)) this.text(ctx, islandName, undefined, 4);
-    const card = root.querySelector<HTMLElement>(".world-map-level-card");
-    if (card && this.visible(card)) {
-      // Deck printing, trophies and trial records are real scene geometry,
-      // already drawn at the same pre-CRT seam. Only the touch hit target has
-      // a Canvas-native ink mirror here.
-      const enter = card.querySelector<HTMLElement>(".world-map-enter-touch");
-      if (this.visible(enter)) {
-        this.box(ctx,enter);
-        this.text(ctx,enter);
-      }
-    }
     for (const button of root.querySelectorAll<HTMLElement>(".world-map-action")) {
       if (!this.visible(button)) continue;
+      const touchLabel = button.querySelector<HTMLElement>(".world-map-enter-touch");
+      if (this.visible(touchLabel)) {
+        this.box(ctx, button);
+        this.text(ctx, button, touchLabel.textContent ?? "");
+        continue;
+      }
       const label = button.querySelector<HTMLElement>(".secondary-silver");
       if (this.visible(label)) {
         const { rect: r, style } = this.measure(label);

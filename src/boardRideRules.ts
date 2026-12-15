@@ -40,7 +40,7 @@ const freeRails = new WeakMap<Level, {revision: number; rails: Rail[]; rider: {c
  * player owns one set and runs it round its own step, in the page's order:
  * a wall glances him off instead of stopping him dead; a climb that runs out
  * of speed, on a transition or up a hill, rolls back down it fakie (unless the
- * stick held on is pushing him up a slope a board can be stood on); a grind
+ * stick held on is pushing him up a slope he can run on); a grind
  * caught pathetically slowly up a sloped rail stalls and slides back down it
  * (any faster, the engine's grind floor carries him up, so rail lifts stay
  * lifts); a board air is lined up with its flight and its landing; an unspun

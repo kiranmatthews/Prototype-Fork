@@ -93,9 +93,11 @@ keyboard hints when no hardware controller is active. A Play button on the selec
 settled and unlocked. Menu sections remain accessible during travel and pause
 it normally. Tapping a hub never auto-enters its level.
 
-The desktop map shows the selected-level card and utility menu. The separate
-region card, direction hints, arrow buttons and Enter Level panel are omitted;
-keyboard/gamepad input continues to drive navigation and entry unchanged.
+The desktop map shows a clickable Play hint below the selected skateboard’s
+collectibles when the rider is stationary and the level is playable. It uses
+the current map entry glyph (Cross on PlayStation, Enter on keyboard) and the
+same silver lettering as the utility menu. In portrait it shifts left to
+clear time-trial records when they are present.
 The launch screen presents “Boolie Roo” directly on its vortex, without a
 timber container, tagline or input hint. Map overlays remain hidden throughout
 the loading vortex and reappear only beneath the destination reveal.

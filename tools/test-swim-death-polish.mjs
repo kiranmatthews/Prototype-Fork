@@ -45,8 +45,8 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
   assert.notDeepEqual(clip.tracks[0].keys[0].value,clip.tracks[0].keys.at(-1).value,'death loop was closed by importer');
   const hips=player.animationRig.jointsById.get('hips').node;
   let poses=0,worstClearance=Infinity;
-  // The one-shot Death01 clip owns a short unsupported fall in classic
-  // mode. The active solver takes that same fall on the first air tick.
+  // Both physics modes keep the authored collapse through a short fall.
+  // test-death-performance covers the later handoff during a deep drop.
   player.bailPhysics='classic';
   for(const height of [0,5])for(const yaw of [0,Math.PI/2]){
     player.respawn(level,true);player.pos.set(0,height,0);player.prevPos.copy(player.pos);player.visualYaw=yaw;
@@ -82,7 +82,7 @@ await withSkateRuntime(async ({THREE, server, Level, Player, CONST}) => {
       player.step(CONST.fixedStep,makeInput(),level);
       assert.equal(player.lives,0);
       if(player.state!=='dead')break;
-      assert.equal(player.ragActive,height>0,'wrong owner for the fatal fall');
+      assert.equal(player.ragActive,false,'short fall interrupted the authored collapse');
       if(player.grounded){
         supported=true;
         assert.ok(Math.abs(player.pos.y)<.01,'fatal fall lost its landing surface');

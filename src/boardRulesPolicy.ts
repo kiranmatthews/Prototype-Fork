@@ -29,6 +29,11 @@ let legacySkateBrake = false;
 export function setLegacySkateBrakeReplay(value: boolean): void { legacySkateBrake = value; }
 export function legacySkateBrakeReplay(): boolean { return legacySkateBrake; }
 
+// Before V5 a held push stopped working above the board's standing angle.
+let legacyHillRide = false;
+export function setLegacyHillRideReplay(value: boolean): void { legacyHillRide = value; }
+export function legacyHillRideReplay(): boolean { return legacyHillRide; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;

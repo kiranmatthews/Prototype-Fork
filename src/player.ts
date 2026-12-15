@@ -17,6 +17,7 @@ import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
 import { sampleTeeterMotion, probeTeeterEdge } from './teeterMotion';
+import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
@@ -145,6 +146,8 @@ import { BoardRideRules } from './boardRideRules';
 const PARK_PUSH_CONE = 25 * Math.PI / 180;
 /** Held within this of the board's heading, the stick asks it on up a climb. */
 const CLIMB_CONE = 50 * Math.PI / 180;
+const CLIMB_INPUT = .35;
+const CLIMB_ALIGN = 12 * Math.PI / 180;
 /** Across a slope too steep to stand a board on, its nose drops down the fall line this fast (rad/s). */
 const FALL_LINE_TURN = Math.PI;
 /** The stick held on from a brake turns a stopped board only once he has stood this long (s): let go as
@@ -302,6 +305,7 @@ import {
 } from './character/proceduralFootwear';
 
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
+import { FieldSnapshot } from './fieldSnapshot';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -1297,6 +1301,7 @@ const _wallHeading = new THREE.Vector3();
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 // Landing-X strength at full height (it fades in from nothing as you rise).
 const X_ALPHA = 0.85;
+const X_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
 const VERT_UP = new THREE.Vector3(0, 1, 0);
 const VERT_Q = new THREE.Quaternion();
@@ -1306,6 +1311,76 @@ const LEAN_Q = new THREE.Quaternion();
 const _renderDelta = new THREE.Vector3(); // post-step root correction
 
 const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
+
+/** A node's local transform and morph weights as the rider was built (see Player.resetPresentationForTake). */
+interface TakeStartPose {
+  readonly position: THREE.Vector3;
+  readonly quaternion: THREE.Quaternion;
+  readonly scale: THREE.Vector3;
+  readonly morphs: readonly number[] | null;
+}
+
+/**
+ * The rider's fields that a take starts with as they were declared (see Player.resetPresentationForTake):
+ * his pose's filters, clocks, latches and variant counters, what was measured on the drawn pose, and the last
+ * step's measurements. Respawn and settle set his gameplay state; nothing here is theirs. A missing name throws
+ * when the rider is built.
+ */
+const TAKE_START_FIELDS: readonly string[] = [
+  // grab
+  'grabKind', 'grabTrickName', 'grabPose', 'grabPitch', 'grabRoll', 'armRPose', 'armLPose',
+  // the spin a wipeout takes from the drawn deck and torso (deckSpin and deckAngleValid are settle's)
+  'lastDeckAngle', 'lastMountedTorso', 'mountedTorsoSpin',
+  // standing idle
+  'idleStance', 'idleStanceValid', 'idleStanceT', 'idleStanceNext', 'idlePresentationOffset',
+  // slam and slide soles
+  'pancakeSoleMarks', 'pancakeSolesPlanted', 'pancakeSolesMeasured', 'slamDropT', 'slamFlatDuration', 'slamHangDuration',
+  'slideClipT', 'slideRiseT', 'slideJumpFallT', 'slideJumpLandT', 'slideJumpLanded', 'slideSeatLift', 'slideSoleMarks',
+  'slideStepFrom', 'slideStepTo', 'slideSoleHold', 'slideSolePhase', 'slideExitT', 'slideLegTurns', 'slideLegPosed',
+  'slideLegsHeld', 'slideLegsFreeT', 'slideTravel', 'slideTravelFrom', 'slideSolesMeasured',
+  // keyed clips that stand on held soles
+  'keyedHoldKind', 'keyedHoldTime', 'keyedEntering', 'keyedStanding', 'keyedSeatFrom', 'keyedSeatCarry', 'keyedSoleMarks',
+  'keyedSoleHold', 'keyedLegTurns', 'keyedLegsHeld', 'keyedLegsFreeT', 'keyedSeatHold', 'keyedSkidTake', 'keyedSkidWay',
+  'keyedSkidWayWorld', 'keyedSkidUnit', 'keyedSkidSeconds', 'keyedSkidSeatT', 'keyedSkidDusty', 'keyedSoleFit',
+  'keyedSoleFitWas', 'keyedSeatHeld',
+  // on-foot seating (the serials start over with the animation runtime's: CharacterAnimationRuntime.restartForTake)
+  'lowPoseCarry', 'lowPoseCarrySerial', 'lowPoseGathering', 'footSeatDrop', 'footSeatSerial', 'footSeatFrom',
+  'footSeatStanding', 'footSeatSlack', 'footSeatApplied', 'footSeatSeconds',
+  // crouch and crawl
+  'lowSoleHold', 'lowStance', 'lowStanceValid', 'lowSoleQuick', 'lowSoleGuard', 'lowHandGuard', 'lowHandLift', 'lowRiseT',
+  'lowCrouchT', 'lowBends', 'lowBendValid', 'lowBendSpin', 'lowBendLate', 'lowFeetCarry', 'lowFeetSerial', 'lowFeetBusy',
+  'lowFeetLeft', 'lowKneeLift', 'lowGathered', 'lowFeetSeen', 'lowFeetSeenLeft', 'lowFeetSeenCoast', 'lowFeetRate',
+  'lowFeetShownValid', 'lowFeetFrom', 'lowFeetShown', 'lowLegTurns', 'lowArmTurns', 'lowLegsHeld', 'lowArmsHeld',
+  'lowLegsFreeT', 'lowLegsFreeFor', 'lowArmsFreeT', 'lowHint', 'authoredLowPoseOuterOwnershipLatched',
+  // eased poses and pose clocks
+  'hangPose', 'dropPose', 'skatePose', 'sidePose', 'slidePose', 'crawlPose', 'jumpPose', 'starTimer',
+  'starPose', 'walkPhase', 'walkAmp', 'runStepSign', 'iceGaitPose', 'stickyLagDrawn', 'stickyPitch', 'stickyTorso',
+  'manualPitch', 'teeterPhase', 'teeterPose', 'grindPoseX', 'grindPoseZ', 'grindYawPose', 'grindCrossPose', 'grindArmPose',
+  'tightropePose', 'tightropePhase', 'rollPalmPlanted', 'rollFootPlanted', 'softSkateImpactSide',
+  // how the drawn root lies on the ground
+  'lieTarget', 'lieTargetNormal', 'lieEase', 'lieEngineNormal', 'lieUp', 'lieWeight', 'lieSurface', 'rootSurfaceAlignment',
+  'cameraLieNormal', 'cameraLiePose',
+  // spine transfers and vert airs (each counts its variants)
+  'spinePoseElapsed', 'spinePoseDuration', 'spinePoseFlight', 'spinePoseFrom', 'spinePoseAxis', 'spinePoseTurn',
+  'spinePoseVariant', 'spinePoseGrab', 'spineGrabShown', 'spinePoseFlips', 'spineFlipAngle', 'spineFlipChances',
+  'vertAirVariant', 'vertAirOwned',
+  // a wall plant as drawn, and the face the last one was on (the pose leans off it)
+  'wallPlantNormal', 'wallPlantSpot', 'wallPlantIncoming', 'wallPlantLeanNormal', 'wallPlantDeckLine',
+  'wallPlantPerchSeat', 'wallPlantPerchKnees', 'wallPlantPerchTurn', 'wallPlantHighLegL', 'wallPlantFreeArmL',
+  'wallPlantLeapW', 'wallPlantSoleError', 'wallPlantPalmError', 'wallPlantDrawNormal', 'wallPlantDrawSide',
+  'wallPlantBase', 'wallPlantSeatBase',
+  // stepping off the deck
+  'stepOffNodes', 'stepOffAge',
+  // measured on the drawn pose
+  'drawnHips', 'drawnDeckAt', 'drawnDeckQ', 'drawnPelvisY', 'drawnPelvisRate',
+  'drawnPelvisX', 'drawnPelvisZ', 'soleL', 'soleR', 'measuredInteractionVersion', 'interactionAt',
+  'interactionShift', 'bailStandingLengths', 'bailStandingLengthsReady',
+  // the last step's measurements and the stick's history
+  'lastVelX', 'lastVelZ', 'lastPlanar', 'launchVy', 'pfPrevVVel', 'flickUpT', 'flickDownT', 'railCand',
+  'railCandidateDist', 'lastJumpType',
+  // the foot-jump study's readings
+  'footStudyFrame', 'footStudyCharge', 'footStudyImpact', 'footStudyLaunchY', 'footStudyApexY', 'footStudyFlipDuration',
+];
 
 export class Player {
   /** Local comparison opt-in. A selection takes effect at the next foot launch. */
@@ -2940,7 +3015,7 @@ export class Player {
   private invincibilitySparkT = 0;
   private spinEffects: SpinEffectsPresentation | null = null;
   private readonly spinStanceBounds = new THREE.Box3();
-  private floorX!: THREE.Group; // landing X pinned to the floor under the skater
+  private floorX!: THREE.Group; // landing X on the predicted contact surface
   private floorXMat!: THREE.MeshBasicMaterial; // shared by both bars — one opacity
   private armR: THREE.Bone | null = null; // upper-arm bones (fur arm + fishnet + glove inside)
   private armL: THREE.Bone | null = null;
@@ -3059,7 +3134,7 @@ export class Player {
   private rideNormal = new THREE.Vector3(0, 1, 0);
   private shadowGroundY: number | null = null; // long-range floor probe for the blob shadow
   private shadowGroundIsFatal = false;
-  private lastGroundY = 0; // most recent real floor level — the landing X hovers here over a pit
+  private lastGroundY = 0; // last real ground for the kite presentation
   private groundHit: GroundHit | null = null;
   /** On a loop: how far round it (`angle`, 0..2π, from the foot it was entered at). A side loop is gone round
    * from either foot: `reverse` is from its exit foot, backwards, and `side` is that loop. */
@@ -3196,6 +3271,8 @@ export class Player {
 
   constructor(scene: THREE.Scene, private readonly rivalColor:string|null=null,
     private stormFaceDesign: StormHeadDesign = 'original') {
+    // (first, while every field still holds what it was declared with)
+    this.takeStartFields = new FieldSnapshot(this, TAKE_START_FIELDS);
     this.group = new THREE.Group();
     this.bodyGroup = this.buildVisual();
     CHARACTER_HEAD_STYLE_PLAYERS.add(this);
@@ -3214,6 +3291,7 @@ export class Player {
     this.group.rotation.y = Math.PI; // model nose points down the course (-Z)
     scene.add(this.group);
     this.rebuildHumanoidSkeleton();
+    this.recordTakeStartPose(this.bodyGroup);
     this.playerAnimationBridge = new PlayerAnimationBridge(this.group, this.bodyGroup);
     this.characterProportionLayer = new CharacterProportionLayer(this.bodyGroup);
     this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
@@ -3229,11 +3307,11 @@ export class Player {
     }
     this.installSpinEffects(); // current-character static smear + orbital rings
 
-    // Landing X: a small cross pinned to the floor under the skater — the
+    // Landing X: a small cross on the projected touchdown surface — the
     // precise "you land HERE" mark. There used to be a soft dark blob under it
     // too, from back when that was the only shadow in the game; the real cast
     // shadow does that job now, so the blob was just a second smudge stacked
-    // on the first. The X rides a long-range floor probe, growing a touch with
+    // on the first. The X follows the current flight, growing a touch with
     // height so it stays readable from big airs, and FADING with that height
     // so it is gone while you are stood on the floor (where it marks nothing
     // you can't already see) and reads back in as you leave the ground.
@@ -3473,7 +3551,7 @@ export class Player {
 
   // The floor under the skater, wherever they are in the air — the camera
   // rig anchors its height to THIS (Crash rules: jumps tilt the view, they
-  // never yank the rig skyward), and it's what the shadow/landing-X ride.
+  // never yank the rig skyward). The landing X separately looks ahead.
   get groundBelowY(): number | null {
     return this.shadowGroundY;
   }
@@ -3591,6 +3669,7 @@ export class Player {
     if (this.state === 'grind' && this.grindRail)
       return this.parkCameraForward.copy(this.grindRail.tangentAt(this.grindT))
         .multiplyScalar(this.grindDir);
+    if (this.ridingHill) return this.hillDirection(this.parkCameraForward);
     if ((this.runLevel?.skatepark || this.authoredSkateCamera) && this.grounded)
       return skateSurfaceDirection(this.parkCameraForward, this.axisF, this.skateCameraUp);
     return this.axisF;
@@ -4556,6 +4635,9 @@ export class Player {
     try {
       pendingPair = await loadRiggedCartoonHandPair();
       if (this.detachedDisposed) return;
+      // (as loaded: they arrive whenever loading ends, after however many steps have posed him)
+      this.recordTakeStartPose(pendingPair.left.root);
+      this.recordTakeStartPose(pendingPair.right.root);
       attachAndSyncRiggedCartoonHandPair(pendingPair, left, right);
       this.bodyGroup.updateMatrixWorld(true);
       this.riggedCartoonHands = pendingPair;
@@ -4832,6 +4914,18 @@ export class Player {
         this.authoredLowPoseOuterOwnership = null;
       }
     };
+  }
+
+  private readonly presentationRestartListeners = new Set<() => void>();
+  /**
+   * Presentations kept outside the rider (the animation document's runtime, the
+   * skate motion, the stood board's footwork) start over with him wherever a
+   * take starts: see resetPresentationForTake. The disposer removes only this
+   * listener.
+   */
+  onPresentationRestart(listener: () => void): () => void {
+    this.presentationRestartListeners.add(listener);
+    return () => { this.presentationRestartListeners.delete(listener); };
   }
 
   /**
@@ -5204,6 +5298,20 @@ export class Player {
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
     this.renderPosition.copy(this.pos);
+  }
+
+  /**
+   * Call before each fixed step of the frame loop. Every draw recomputes the
+   * rider's world matrices from the pose it draws, including draws that never
+   * interpolate (a pause screen, a presentation-only frame). The step reads
+   * some of them before recomputing them (a joint's parent, a skin's bind
+   * inverse; a wipeout's rag doll and its ground contacts start from them),
+   * so it must find them as the previous step left them, however the take is
+   * drawn. Without this, a replay drawn at another frame rate leaves its take
+   * on the step after a wipeout's body first touches the ground.
+   */
+  beginFixedStep(): void {
+    this.renderInterpolator.reinstate();
   }
 
   get characterRenderBatchDiagnostics() {
@@ -5657,6 +5765,68 @@ export class Player {
   /** Discontinuities reset presentation clocks without changing their owner. */
   animationResetVersion = 0;
 
+  /** Each node of the rider as it stood when he was built, before any pose was drawn on him. */
+  private readonly takeStartPose = new Map<THREE.Object3D, TakeStartPose>();
+  /** TAKE_START_FIELDS as they were declared. */
+  private readonly takeStartFields: FieldSnapshot;
+
+  private recordTakeStartPose(root: THREE.Object3D): void {
+    root.traverse((node) => {
+      if (this.takeStartPose.has(node)) return;
+      const influences = (node as THREE.Mesh).morphTargetInfluences;
+      this.takeStartPose.set(node, {
+        position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone(),
+        morphs: influences ? influences.slice() : null,
+      });
+    });
+  }
+
+  /**
+   * A take (F8) runs from a level load, and its replay starts from one, so neither may start from
+   * what the rider was drawn doing before the load. Gameplay reads the drawn pose: a wipeout's rag
+   * doll starts from it, with the spin measured on it, and his skin's clearance is measured on it.
+   * A pose, a pose filter, a clip's clock or a measurement left over from before made a replay part
+   * from its take at the first grounded step of a wipeout. Take off every layer drawn over the legacy
+   * pose, start the presentations kept outside him over (onPresentationRestart), stand each node
+   * where it stood when he was built and put TAKE_START_FIELDS back as they were declared. Called
+   * from a hard respawn after settle has set his gameplay state.
+   */
+  resetPresentationForTake(): void {
+    this.restoreRenderPose();
+    this.playerAnimationBridge.prepareLegacyPose();
+    for (const restart of this.presentationRestartListeners) restart();
+    this.articulated?.restore();
+    this.articulated = null;
+    this.bailPoseCarry.restore();
+    this.bailPoseCarry.reset();
+    this.clearCharacterAppearance();
+    this.bodyGroup.traverse((node) => {
+      const pose = this.takeStartPose.get(node);
+      if (!pose) return;
+      node.position.copy(pose.position);
+      node.quaternion.copy(pose.quaternion);
+      node.scale.copy(pose.scale);
+      const influences = (node as THREE.Mesh).morphTargetInfluences;
+      if (influences && pose.morphs?.length === influences.length)
+        for (let i = 0; i < influences.length; i++) influences[i] = pose.morphs[i];
+    });
+    // (facing the way settle turned him; his root as syncVisual stands it with nothing leaning it)
+    this.bodyGroup.rotation.set(0, this.visualYaw, 0);
+    this.group.position.copy(this.pos);
+    this.group.rotation.set(0, Math.PI, 0);
+    this.group.updateMatrixWorld(true);
+    this.takeStartFields.restore();
+    this.skateAnimation = null;
+    this.tail?.reset();
+    this.ropeBody.reset();
+    this.drawnPose.clear();
+    this.interactionMeasure.forgetQueries();
+    this.handMeasure.forgetQueries();
+    this.footMeasure.forgetQueries();
+    this.syncCharacterAppearance();
+    this.resetRenderInterpolation();
+  }
+
   // Soft respawn (death) returns to the last checkpoint; hard (R / new run)
   // returns to the start and relights checkpoints.
   respawn(
@@ -5744,6 +5914,7 @@ export class Player {
     // (a park's start faces the way its zone turns him, and so does a return to it)
     if (level.parkCamera) this.recoveryHeading.set(-Math.sin(this.visualYaw),0,-Math.cos(this.visualYaw));
     this.recoveryCandidateHeading.copy(this.recoveryHeading);this.recoverySampleTime=0;
+    if (hard) this.resetPresentationForTake();
     this.onRespawn();
   }
 
@@ -9702,7 +9873,20 @@ export class Player {
   /** A stood board turning right round on a line: the heading it turns from, and how long it has been turning. */
   private parkTurnFrom = 0;
   private parkTurnT = 0;
-  /** This step the stick, held on into a climb, pushed the board up a slope it can be stood on. */
+  private get ridingHill(): boolean {
+    return this.freeSkate && this.grounded && this.rideNormal.y < .995 && this.rideNormal.y > .02 &&
+      this.rideRules?.rollBack.onHill === true;
+  }
+
+  // Preserve the horizontal bearing by solving for rise along the board.
+  // Projecting the whole vector onto a bank sends it sideways, then a
+  // following camera reads that slide as a fresh steering request.
+  private hillDirection(out: THREE.Vector3): THREE.Vector3 {
+    const n = this.rideNormal, f = this.axisF;
+    return out.set(f.x * n.y, -(f.x * n.x + f.z * n.z), f.z * n.y).normalize();
+  }
+
+  /** A deliberate uphill push is keeping the board moving this step. */
   pushClimbing = false;
   /** How fast he was going along the ground when he caught the rail he grinds (the board rules' slide back). */
   grindEntryPlanar = Infinity;
@@ -10508,7 +10692,8 @@ export class Player {
       // easy; no input bleeds friction back toward walking pace. A slide is
       // canned: it ignores the stick entirely and keeps its momentum.
       let braking = false; // set by either brake, so the downhill boost yields to it
-      let climbAsked = false; // the stick held on along the board: on a hill it can be stood on, a push
+      const hill = this.ridingHill;
+      let climbAsked = false;
       if (this.slideTimer > 0) {
         this.slideContactLatch = true;
         // The attack covers its authored distance. Dry ground brakes to a
@@ -10608,8 +10793,12 @@ export class Player {
         // Across a side-on pipe the ride is one line: the stick works the
         // walls (the carve below still reads it) but can neither turn the
         // board out of the picture nor skid it to a halt mid-swing.
-        const rx = sidePipe ? 0 : this.rawInput.moveX;
-        const ry = sidePipe || this.manualing !== 0 ? 0 : this.rawInput.moveY;
+        // A nearly released stick should coast up and back without steering
+        // into a turn when the camera starts following the return.
+        const coast = hill && !this.manualing &&
+          Math.hypot(this.rawInput.moveX, this.rawInput.moveY) <= CLIMB_INPUT;
+        const rx = sidePipe || coast ? 0 : this.rawInput.moveX;
+        const ry = sidePipe || coast || this.manualing !== 0 ? 0 : this.rawInput.moveY;
         // During a manual, up/down controls balance and left/right only steers.
         if (rx !== 0 || ry !== 0) {
           // screen-up = the camera's forward: -Z normally, the LANE tangent on
@@ -10628,6 +10817,7 @@ export class Player {
             CONST.carveBrakeAngle,
             this.manualing !== 0 || legacySkateBrakeReplay(),
           );
+          const forwardPush = !hill || (!this.manualing && Math.hypot(rx, ry) * Math.cos(steering.angle) > CLIMB_INPUT);
           if (sideLine) {
             // On one line a reversal has nowhere to carve to. Read the stick
             // along the travel axis only. Against the board it brakes.
@@ -10682,7 +10872,7 @@ export class Player {
             // Prevent a held brake from becoming an immediate reverse sprint.
             if (this.speed <= TUNING.walkSpeed + 0.5) this.brakeLockT = TUNING.brakeLockTime;
           } else {
-            climbAsked = Math.abs(ang) < CLIMB_CONE;
+            climbAsked = forwardPush && Math.abs(ang) < CLIMB_CONE;
             // Direct endpoint grip: low and high speed are independently
             // authored, with a fixed linear blend to maxSpeed and no hidden
             // ratio/multiplier clamp. Authored halfpipe surfaces retain a
@@ -10696,7 +10886,16 @@ export class Player {
               this.halfpipeSteering ? TUNING.pipeTurnRate : 0,
             );
             const maxTurn = THREE.MathUtils.degToRad(grip) * slick * dt;
-            const turn = THREE.MathUtils.clamp(ang, -maxTurn, maxTurn);
+            // At pushing speed, a straight stick nearly square to a steep
+            // bank follows the uphill line. Any lateral steering takes over.
+            let aim = ang;
+            if (hill && steepGround && chaseBoard && !sideLine && climbAsked && rx === 0 && ry > 0 &&
+                Math.abs(ang) < CLIMB_ALIGN && this.speed <= TUNING.skateEntrySpeed && this.rideNormal.y >= TUNING.footGrip) {
+              const n = this.rideNormal, f = this.axisF;
+              const uphill = Math.atan2(f.x * n.z - f.z * n.x, -f.dot(n));
+              if (Math.abs(uphill) < CLIMB_ALIGN) aim = THREE.MathUtils.damp(0, uphill, 4, dt);
+            }
+            const turn = THREE.MathUtils.clamp(aim, -maxTurn, maxTurn);
             const c = Math.cos(turn);
             const s = Math.sin(turn);
             const nfx = this.axisF.x * c + this.axisF.z * s;
@@ -10766,7 +10965,9 @@ export class Player {
       // travel. Bounded ±1, so a vert wall pulls hard but never explodes;
       // sign-safe, so stalling on a ramp rolls you back down it.
       let ty = 0;
-      if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
+      if (hill) {
+        ty = this.hillDirection(this.gravityRideDirection).y;
+      } else if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
         ty=skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal).y;
       } else if (this.groundHit) {
         const n = this.rideNormal;
@@ -10837,28 +11038,25 @@ export class Player {
         // anything the level flagged as vert
         this.speed += TUNING.pipePumpGain * transWeight * dt;
       }
-      // Sustained powered push on an ORDINARY uphill road must not chatter
-      // across the rollout threshold: held X is active drive even when
-      // symmetric slope gravity is stronger. Reuse the authored board-entry
-      // speed as the slow floor. Transitions/pipes deliberately retain honest
-      // stalls and rollback because pumping them is its own skill law.
+      // X alone can cruise up a gentle road. A steep bank needs a
+      // deliberate forward push and enough grip for a running step.
+      const canPush = this.rideNormal.y >= TUNING.footGrip;
       const poweredOrdinaryUphill =
         this.freeSkate &&
         this.charging &&
         !braking &&
         ty > 0.02 &&
+        (!hill || (canPush && (climbAsked || this.rideNormal.y > PARK_STAND_NORMAL))) &&
         !this.onTransition &&
         !onPipe;
       if (poweredOrdinaryUphill)
         this.speed = Math.max(this.speed, Math.min(TUNING.skateEntrySpeed, groundSpeedLimit(this.groundHit)));
-      // Under the board rules the stick held on into a climb keeps him going up any slope a board can be
-      // stood on, if slowly: he still has a foot to push with there. Steeper than that, or on a transition,
-      // a climb lasts as long as its speed, and the board rules roll him back down it fakie when it is spent.
-      // The foot planting during the shore remount can finish a slow exit
-      // up a walkable bank. Releasing or reversing gives gravity control.
+      // Standing still and pushing uphill have different grip limits.
+      // Keep the old standing limit for recordings and special surfaces.
       const shorePush = this.paddle.exit === 'shore' && !legacyShoreReplay() && !steepGround;
       this.pushClimbing = this.boardRules(level) && this.freeSkate && this.grounded && climbAsked && !braking &&
-        ty > 0.02 && (this.rideNormal.y > PARK_STAND_NORMAL || shorePush) && !this.onTransition && !onPipe;
+        ty > 0.02 && (hill ? canPush && TUNING.climbHoldSpeed > 0 :
+          (this.rideNormal.y > PARK_STAND_NORMAL || shorePush) && !this.onTransition && !onPipe);
       if (this.pushClimbing)
         this.speed = Math.max(this.speed, Math.min(TUNING.climbHoldSpeed, groundSpeedLimit(this.groundHit)));
       // HALFPIPE near-frictionless: the general idle friction (7) bleeds a swing
@@ -10949,7 +11147,7 @@ export class Player {
             this.pipeFlipCd = 0.3; // don't re-flip until gravity has pulled you away
             this.pipeLandGraceT = 0.35; // the flip turned you around: a still-held stick is stale intent, not a brake
           }
-        } else if (steepGround && this.speed < 2 && this.lastTy > -0.15) {
+        } else if (steepGround && this.speed < 2 && this.lastTy > -0.15 && !(hill && this.lastTy > .05)) {
           // GENERAL STALL FLIP, for every transition the analytic pipes don't
           // cover — bowls, corners, banked mesh walls.
           //
@@ -11031,6 +11229,8 @@ export class Player {
     // and flat ground keep the crisp planar step (identical math at n.y≈1).
     if (slideStepDistance >= 0) {
       this.pos.addScaledVector(this.slideVec, slideStepDistance);
+    } else if (this.ridingHill) {
+      this.pos.addScaledVector(this.hillDirection(this.gravityRideDirection), this.speed * dt);
     } else if(this.freeSkate&&this.grounded&&((this.groundHit?.gravityTrack&&this.onTransition)||(level.parkSurfaces&&meshWall))){
       // Preserve an angled approach as the wall stands upright. Projecting a
       // flat heading foreshortens the climb and turns it into a sideways skid.
@@ -11820,8 +12020,22 @@ export class Player {
         : 0;
   }
 
-  /** Shared by real flight and the short rail-contact forecast. */
-  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false): number {
+  // Shared by the controller and its landing forecast. Spin glide eases
+  // towards a slow fall, then the terminal cap keeps the feet within ray reach.
+  private airFallSpeed(vy: number, dt: number): number {
+    if (this.airSpinGlideActive) {
+      const limit = -Math.max(.5, TUNING.spinGlideMaxFall);
+      if (vy < limit) {
+        vy += (limit - vy) * Math.min(1, 22 * dt);
+        if (Math.abs(vy - limit) < .05) vy = limit;
+      }
+    }
+    return Math.max(vy, -CONST.maxFallSpeed);
+  }
+
+  /** Shared by real flight and the rail and landing forecasts. */
+  private airGravityAt(verticalSpeed = this.vVel, vertGravityTime = this.vertGravT, exitingVert = false,
+    glideEase = this.airSpinGlideEaseT): number {
     if (this.detachedJumpBail && this.isBailing && this.ragActive && this.articulated?.active)
       return SKATER_FLIGHT_GRAVITY;
     if (this.footJumpStudyPhysics) return this.footJumpStudyPhysics.gravity;
@@ -11847,8 +12061,8 @@ export class Player {
     if (!board && verticalSpeed <= 0 && !this.isBailing) {
       if (this.airSpinGlideActive) {
         flatG = TUNING.spinGlideGravity;
-      } else if (this.airSpinGlideEaseT > 0 && TUNING.spinGlideEase > 0) {
-        const k = THREE.MathUtils.clamp(this.airSpinGlideEaseT / TUNING.spinGlideEase, 0, 1);
+      } else if (glideEase > 0 && TUNING.spinGlideEase > 0) {
+        const k = THREE.MathUtils.clamp(glideEase / TUNING.spinGlideEase, 0, 1);
         flatG = THREE.MathUtils.lerp(TUNING.fallGravity, TUNING.spinGlideGravity, k * k);
       }
     }
@@ -12301,20 +12515,7 @@ export class Player {
         this.airSpinGlideEaseT = Math.max(0, this.airSpinGlideEaseT - dt);
       }
       const g = this.airGravityAt();
-      this.vVel -= g * verticalDt;
-      // Soft helicopter descent cap while spin-gliding on foot. Eases in
-      // smoothly so catching a fast fall feels cushioned rather than snapped.
-      if (this.airSpinGlideActive) {
-        const glideFloor = -Math.max(0.5, TUNING.spinGlideMaxFall);
-        if (this.vVel < glideFloor) {
-          this.vVel += (glideFloor - this.vVel) * Math.min(1, 22 * dt);
-          if (Math.abs(this.vVel - glideFloor) < 0.05) this.vVel = glideFloor;
-        }
-      }
-      // Terminal velocity: cap the fall so one step can never drop farther
-      // than the ground ray can reach up (2.5u) — otherwise a fast fall
-      // tunnels straight through a deck and you die under the level.
-      if (this.vVel < -CONST.maxFallSpeed) this.vVel = -CONST.maxFallSpeed;
+      this.vVel = this.airFallSpeed(this.vVel - g * verticalDt, dt);
     }
 
     // A wipeout/board-abandon air gets its own dependable rescue steering.
@@ -19118,6 +19319,17 @@ export class Player {
           if (deck && !deck.pipe && mesh === deck.seat.mesh &&
               Math.abs(point.y-deck.center.y)<.7 && point.distanceToSquared(deck.center)<1.2) return true;
           if (this.freeSkate && park.shieldsRamp(mesh,point,normal,top,support)) return true;
+          // A ramp can cover the vertical end of another collider. Only
+          // ignore that end if the same riding surface continues over it.
+          if (crest && this.ridingHill && mesh !== crest.mesh &&
+              Math.abs(normal.y) < .35 && crest.normal.x * normal.x + crest.normal.z * normal.z > .12) {
+            const dx = point.x - this.pos.x - normal.x * .05, dz = point.z - this.pos.z - normal.z * .05;
+            const n = crest.normal, expected = this.pos.y - (dx * n.x + dz * n.z) / n.y;
+            if (top <= expected + .05) {
+              const floor = this.queryGround(level, dx, dz, expected + .14);
+              if (floor && floor.mesh === crest.mesh && floor.y >= top - .05 && floor.normal.dot(n) > .95) return true;
+            }
+          }
         }
         // Running up a curved transition/vert on foot: never let vertical lip
         // triangles of that same transition mesh shove the runner downward.
@@ -26599,9 +26811,11 @@ export class Player {
     }
     this.grounded = false;
     this.deathPoseFrozen = false;
-    // Finish the canned fall first. Only a continuing unsupported drop gets
+    // Finish the canned fall first (Death01 runs 1.2 s), under either bail
+    // physics: a death is not a bail, and the articulated body is only the
+    // tumble that takes over after it. Only a continuing unsupported drop gets
     // the existing tumble, with no recovery/second damage or life charge.
-    if (!this.deathRagdoll && this.deathElapsed >= (this.bailPhysics === 'active' && !this.breakApart?.active ? 0 : 1.2)) {
+    if (!this.deathRagdoll && this.deathElapsed >= 1.2) {
       this.deathRagdoll = true;
       // Keep Death01's finished joints while the existing bail tumble owns
       // outer motion; selecting a fresh bail clip would stand the corpse up.
@@ -27117,38 +27331,68 @@ export class Player {
     this.prevPos.copy(this.pos);
   }
 
-  private syncFloorX(): void {
-    if (this.swimming) { this.floorX.visible = false; return; }
-    // Landing X: persistent live vertical projection, snapped to whatever
-    // floor is below the final player position. It grows a touch with height
-    // so it reads from the top of a big air.
-    const xFade = (height: number): number =>
-      THREE.MathUtils.clamp((height - 0.3) / 1.5, 0, 1);
-    const show = (height: number, floorY: number): void => {
-      const opacity =
-        X_ALPHA *
-        (this.state === 'air'
-          ? Math.max(0.5, xFade(height))
-          : xFade(height));
-      this.floorXMat.opacity = opacity;
-      this.floorX.visible = opacity > 0.02;
-      this.floorX.position.set(this.pos.x, floorY + 0.05, this.pos.z);
-      this.floorX.scale.setScalar(Math.min(1.6, 0.9 + height * 0.06));
-    };
-    if (
-      this.shadowGroundY !== null &&
-      this.state !== 'dead' &&
-      this.state !== 'gameover'
-    ) {
-      show(Math.max(0, this.pos.y - this.shadowGroundY), this.shadowGroundY);
-    } else if (this.state === 'air' && this.pos.y >= this.lastGroundY - 0.3) {
-      // Over a pit: retain the established current-X/Z fallback at the last
-      // real ground plane. This is intentionally not speculative trajectory
-      // prediction; live steering/double-jump/slam may still change the air.
-      show(Math.max(0, this.pos.y - this.lastGroundY), this.lastGroundY);
-    } else {
-      this.floorX.visible = false;
+  private readonly landingX = new LandingIndicator();
+  private readonly landingOverlaps = (box: THREE.Box3, x: number, z: number) => this.crateLidOverlapsSole(box, x, z);
+
+  /** Forecast one tick without advancing any input, timer, collision or camera state. */
+  private readonly advanceLanding = (feet: THREE.Vector3, vy: number, elapsed: number): number => {
+    const dt = CONST.fixedStep;
+    if (this.kiteTowing) {
+      vy -= this.kiteMotion.gravity(vy > 0) * dt;
+      feet.y += vy * dt;
+      return vy;
     }
+    const verticalDt = dt * trampolineVerticalRate(this.springTiming, vy, this.trampolineLaunchSpeed);
+    const gravity = this.airGravityAt(vy, Math.max(0, this.vertGravT - elapsed), false, Math.max(0, this.airSpinGlideEaseT - elapsed));
+    vy = this.airFallSpeed(vy - gravity * verticalDt, dt);
+    feet.y += vy * verticalDt;
+    if (verticalDt !== dt && vy > 0) feet.y -= .5 * TUNING.riseGravity * (dt - verticalDt) * verticalDt;
+    return vy;
+  };
+
+  private syncFloorX(level: Level): void {
+    const marker = this.floorX;
+    marker.visible = false;
+    if (this.swimming || this.state === 'dead' || this.state === 'gameover') return;
+    let x = this.pos.x, z = this.pos.z, y = this.shadowGroundY, normal = VERT_UP;
+    if (this.state === 'air' && !this.grounded && !this.vertAir && !this.pipeHang &&
+        !this.wallriding && !this.isBailing && !this.slamActive && this.wallPlantStickT <= 0) {
+      // measurePlanar runs at the start of the tick. Read this tick's actual
+      // travel so takeoff, braking and steering change the X immediately.
+      const dx = this.pos.x - this.prevPos.x, dz = this.pos.z - this.prevPos.z;
+      const projection = this.landingX;
+      if (!projection.predict(level, this.pos, dx, this.vVel, dz, this.advanceLanding, this.landingOverlaps)) return;
+      ({x, y, z} = projection.point);
+      normal = projection.normal;
+    } else if (y === null || this.shadowGroundIsFatal || y <= level.killY || y > this.pos.y + .35) return;
+
+    // In a head-on chase shot the rider can cover the whole distant X.
+    // Let its arms extend past him, closing in as he approaches contact.
+    const height = Math.max(0, this.pos.y - y);
+    const reach = Math.hypot(x - this.pos.x, z - this.pos.z);
+    const fade = THREE.MathUtils.clamp((height + reach * .3 - .3) / 1.5, 0, 1);
+    this.floorXMat.opacity = X_ALPHA * (this.state === 'air' ? Math.max(.5, fade) : fade);
+    marker.visible = this.floorXMat.opacity > .02;
+    // A change of destination must not draw an interpolated X through the void.
+    if (Math.hypot(marker.position.x - x, marker.position.y - y - .05, marker.position.z - z) > .6)
+      this.renderInterpolator.hold([marker]);
+    marker.position.set(x, y + .05, z);
+    marker.quaternion.setFromUnitVectors(VERT_UP, normal).multiply(X_FLAT);
+    const base = Math.min(1.6, .9 + height * .06);
+    let scale = base + reach * .14;
+    if (this.cam && reach > 0) {
+      const eye = this.cam.position;
+      const ux = x - eye.x, uz = z - eye.z;
+      const t = ((this.pos.x - eye.x) * ux + (this.pos.z - eye.z) * uz) / Math.max(.001, ux * ux + uz * uz);
+      if (t > 0 && t < 1) {
+        const lateral = Math.hypot(eye.x + ux * t - this.pos.x, eye.z + uz * t - this.pos.z);
+        const above = THREE.MathUtils.lerp(eye.y, marker.position.y, t) - this.pos.y;
+        const miss = Math.hypot(lateral, Math.max(0, -above, above - 2));
+        scale += reach * .36 * (1 - THREE.MathUtils.smoothstep(miss, .12, .65));
+      }
+    }
+    // A cross spans .45 m at unit scale. Keep small pads and crate lids legible.
+    marker.scale.setScalar(Math.max(base, Math.min(scale, 8.5, this.landingX.supportWidth * 1.7)));
   }
 
   private refreshGroundPresentation(level: Level): void {
@@ -27161,7 +27405,7 @@ export class Player {
     this.shadowGroundY = this.isBailing && this.grounded && this.groundHit
       ? this.groundHit.y : this.queryShadowGround(level, true);
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;
-    this.syncFloorX();
+    this.syncFloorX(level);
   }
 
   // Long-range terrain probe. Teeter's lethal-drop decision retains its

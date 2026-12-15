@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {CONST, TUNING} from '../tuning';
 import type {Input} from '../input';
+import {legacyHillRideReplay} from '../boardRulesPolicy';
 
 /** Below this speed, his metres a second, the engine turns a stalled climb
  * down the fall line. */
@@ -43,8 +44,7 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
  *
  * The main game asks for `hills` too: there a climb that runs out of speed up
  * any slope rolls back down it the same way, as Shopify's own skater does,
- * unless the stick held on along the board is pushing him up a slope it can
- * be stood on (`pushClimbing`). The Shopify page keeps it to its walls. */
+ * unless he keeps pushing up a slope he could run on (`pushClimbing`). The Shopify page keeps it to its walls. */
 export class WallRollBack {
   /** His own speed while the engine is handed its turning speed. */
   private own: number | null = null;
@@ -62,6 +62,14 @@ export class WallRollBack {
 
   /** Rolling back down from a climb that ran out of speed, not yet at the engine's own pace. */
   get rollingBack(): boolean { return this.rolling; }
+
+  /** Ordinary hills follow the board's line. Authored vert and pipes keep
+   * their wall-relative pump and return, even on their gentler sections. */
+  get onHill(): boolean {
+    const hit = (this.player as any).groundHit;
+    return !!this.options.hills && !legacyHillRideReplay() && !!hit && !hit.vert && !hit.halfpipe &&
+      !hit.mesh?.userData.pipeTransition && !hit.name.startsWith('halfpipe') && !hit.gravityTrack && !hit.slipGravity;
+  }
 
   /** Clear in-progress rollback and stale-stick memory on respawn, warp, or level change. */
   restart(): void {
@@ -108,7 +116,7 @@ export class WallRollBack {
     // together, cannot take the engine under it.
     const handed = TURN + Math.max(.5, (TUNING.groundGravity + TUNING.turnaround) * CONST.fixedStep * 1.25);
     const own = this.own ?? p.speed;
-    // (pushed on up a slope a board can be stood on, he climbs at the engine's own pace)
+    // A sustained push already has its own minimum speed.
     if (p.lastTy <= CLIMBING || own >= handed || (this.options.hills && p.pushClimbing)) { this.own = null; return; }
     this.own = own;
     this.handed = handed;
@@ -136,7 +144,12 @@ export class WallRollBack {
       this.own = null;
       return false;
     }
-    const lost = handed - p.speed, next = own - lost, travelled = (handed + p.speed) / 2;
+    const lost = handed - p.speed, travelled = (handed + p.speed) / 2;
+    // The rider can start pushing again on the very last slow tick. Apply
+    // the push floor to the real speed as well as the one lent to the engine.
+    const next = this.onHill && p.pushClimbing
+      ? Math.max(own - lost, Math.min(p.speed, TUNING.climbHoldSpeed))
+      : own - lost;
     if (next > 0 || lost <= 1e-6) {
       // He climbs on at his own pace.
       const k = travelled > 1e-6 ? (own + Math.max(0, next)) / 2 / travelled : 0;
@@ -149,7 +162,11 @@ export class WallRollBack {
     // until his speed runs out, and down it with what gravity gives back.
     p.pos.sub(this.from).multiplyScalar(travelled > 1e-6 ? (own * own - next * next) / (2 * lost * travelled) : 0).add(this.from);
     const n = p.rideNormal, across = Math.hypot(n.x, n.z);
-    if (across > 1e-4) {
+    if (this.onHill) {
+      // Reverse both axes so an oblique approach retraces its own line.
+      p.axisF.negate();
+      p.axisL.negate();
+    } else if (across > 1e-4) {
       const x = n.x / across, z = n.z / across, along = -z * p.axisF.x + x * p.axisF.z;
       p.axisF.set(x - z * along, 0, z + x * along).normalize();
       p.axisL.set(p.axisF.z, 0, -p.axisF.x);

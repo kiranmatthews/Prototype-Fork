@@ -29,6 +29,17 @@
 // consumed are then the same value by construction. Files without `cy` are
 // older takes and simply keep using the live camera.
 //
+// The rider's drawn pose is not only presentation either: a wipeout's rag doll
+// starts from it and his skin's clearance is measured on it, so playback must
+// draw him exactly as the live run did. Two things used to differ. Whatever
+// was played before the load left its pose, pose filters and clip clocks on
+// him; Player.resetPresentationForTake starts all of them over wherever a take
+// starts. And the course reveal poses him on the display's frames between the
+// load and the first step; the take keeps the seconds of each of those passes
+// since his presentation last started over (`startPoses`), and playback poses
+// him the same just before its first step. Files without `startPoses` are
+// older takes and start from the load as before.
+//
 // The articulated ragdoll starts from the visible pose. Record its sparse
 // movement and recovery readings (`bails`) so differences in that pose can't
 // steer playback. Older takes continue to read the live solver.
@@ -45,7 +56,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
+import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -130,8 +141,9 @@ export interface ReplayFile {
   spinGlidePolicy?: 1;
   /** 1 introduced Shopify skate's board rules. 2 keeps bank jumps on foot.
    * 3 preserves vert hangs and updates catches, recovery and mounting.
-   * 4 brakes opposite travel in every direction. */
-  boardRulesPolicy?: 1 | 2 | 3 | 4;
+   * 4 brakes opposite travel in every direction.
+   * 5 climbs runnable hills and reverses along the board at a stall. */
+  boardRulesPolicy?: 1 | 2 | 3 | 4 | 5;
   /** A mounted park start can pivot or push from the first input. */
   parkStartPolicy?: 1;
   /** Up/down rotate the board in a side-scrolling air. */
@@ -156,9 +168,13 @@ export interface ReplayFile {
    * differs from that frame's stick (a quick chord let go before the poll). Absent: every
    * press used its frame's stick, as all takes before the latch did. */
   dirs?: Array<[number, 0 | 1, number, number]>;
+  /** Seconds of each pass that posed the rider between the load and the first step (the course reveal and
+   * its warm-up draw him idling): playback poses him the same before its first step. Absent in older takes. */
+  startPoses?: number[];
 }
 
 const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz, then the take stops honestly
+const MAX_START_POSES = 4096; // a reveal is about half a second; any display rate fits
 const MAX_BUTTON_MASK = (1 << CHANNELS.length) - 1;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -193,7 +209,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
   if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
-  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4) return false;
+  if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4 && value.boardRulesPolicy !== 5) return false;
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
@@ -225,6 +241,14 @@ export function isReplayFile(value: unknown): value is ReplayFile {
     (!Array.isArray(value.cy) ||
       value.cy.length > frames ||
       !value.cy.every((n) => typeof n === 'number' && Number.isFinite(n)))
+  )
+    return false;
+
+  if (
+    value.startPoses !== undefined &&
+    (!Array.isArray(value.startPoses) ||
+      value.startPoses.length > MAX_START_POSES ||
+      !value.startPoses.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1))
   )
     return false;
 
@@ -278,6 +302,7 @@ export class Recorder {
   private tuningChanges: Array<[number, string, number]> = [];
   private truncated = false;
   private dirs: Array<[number, 0 | 1, number, number]> = [];
+  private startPoses: number[] = [];
   private endlessDeaths = false;
 
   start(level: string, endlessDeaths = false): void {
@@ -290,6 +315,7 @@ export class Recorder {
     this.bails = [];
     this.tuningChanges = [];
     this.dirs = [];
+    this.startPoses = [];
     this.truncated = false;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
     this.tuningPrev = { ...this.tuning0 };
@@ -339,6 +365,19 @@ export class Recorder {
     this.bails.push(packBail(this.frames - 1, feedback));
   }
 
+  // Call with the seconds of each pass that poses the rider on a frame that
+  // steps nothing. Those before the first step are where the take starts.
+  notePose(seconds: number): void {
+    if (this.b.length === 0 && this.startPoses.length < MAX_START_POSES)
+      this.startPoses.push(Math.min(1, Math.max(0, seconds)));
+  }
+
+  // Call when the rider's presentation starts over (Player.onPresentationRestart):
+  // a race placing him on its grid during the reveal undoes the passes before it.
+  forgetStartPoses(): void {
+    if (this.b.length === 0) this.startPoses = [];
+  }
+
   export(): ReplayFile {
     return {
       v: 2,
@@ -361,7 +400,7 @@ export class Recorder {
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
       spinGlidePolicy: 1,
-      boardRulesPolicy: 4,
+      boardRulesPolicy: 5,
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
@@ -370,6 +409,7 @@ export class Recorder {
       footStridePolicy: 1,
       tightropePolicy: 1,
       geometryPolicy: GEOMETRY_POLICY,
+      ...(this.startPoses.length ? { startPoses: this.startPoses.slice() } : {}),
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
     };
   }
@@ -425,6 +465,7 @@ export class Replayer {
     setLegacySlopeMountReplay((data.boardRulesPolicy ?? 0) < 2);
     setLegacySkateMotionReplay((data.boardRulesPolicy ?? 0) < 3);
     setLegacySkateBrakeReplay((data.boardRulesPolicy ?? 0) < 4);
+    setLegacyHillRideReplay((data.boardRulesPolicy ?? 0) < 5);
     setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
@@ -531,6 +572,7 @@ export class Replayer {
     setLegacySlopeMountReplay(false);
     setLegacySkateMotionReplay(false);
     setLegacySkateBrakeReplay(false);
+    setLegacyHillRideReplay(false);
     setLegacyParkStartReplay(false);
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);

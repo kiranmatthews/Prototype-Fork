@@ -315,8 +315,18 @@ try {
   await frames(desk.page, 2);
   assert.ok(lit > unlit + .1, `a screen in view glows with its own lights (${lit.toFixed(3)} lit, ${unlit.toFixed(3)} with them out)`);
 
-  // ---- Leaving for another level: the game's own drawing, light and shadow box, and nothing of the park's kept.
+  // Keep the rider's shader variants through a direct park change.
   stage('the park\'s scene moves');
+  await desk.page.evaluate(() => { window.__game.switchLevel('shopify-atlantis'); });
+  await playing(desk.page);
+  await frames(desk.page, 6);
+  state = await read(desk.page);
+  assert.equal(state.park, 'atlantis');
+  assert.equal(state.toon.active, true, 'Atlantis also draws the rider with the Shopify shaders');
+  riderIntact(state, 'in Atlantis');
+
+  // ---- Leaving for another level: the game's own drawing, light and shadow box, and nothing of the park's kept.
+  stage('the Shopify rider is shaded in both parks');
   await desk.page.evaluate(id => { window.__game.switchLevel(id); }, OTHER_LEVEL);
   await playing(desk.page);
   await frames(desk.page, 6);
@@ -333,6 +343,7 @@ try {
   await playing(desk.page);
   await frames(desk.page, 6);
   state = await read(desk.page);
+  assert.equal(state.park, 'beach');
   assert.equal(state.toon.active, true, 'coming back, it is the archive\'s frame again');
   assert.deepEqual(state.sun, { half: 32, map: 2048, held: 2048 });
   riderIntact(state, 'after coming back');

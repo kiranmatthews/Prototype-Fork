@@ -5,8 +5,8 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 // a park behind its chase camera, a side-scrolling line, and a linear course with the camera behind.
 // On all three a board that stops is still stood on, it is turned where it stands, and Circle steps off it.
 // A stick held through a stop turns him but pushes nothing off; a fresh press does. A climb that runs out of
-// speed rolls back fakie, on a hill as on a pipe, unless the stick held on is pushing him up a slope a board
-// can be stood on; a grind caught pathetically slowly up a sloped rail slides back down it.
+// speed rolls back fakie, on a hill as on a pipe, unless the stick is pushing him up a runnable slope.
+// Separately, a grind caught pathetically slowly up a sloped rail slides back down it.
 
 const floor = (extra = [], more = {}) => ({ id: 'board-rules', name: 'Board rules', data: { v: 1, name: 'Board rules',
   spawn: [0, .12, 0], killY: -30, sky: 'day', ...more,
@@ -142,7 +142,7 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   // The camera is looking at the rolling rider from the front. Up brakes.
   // While the camera comes round behind, the same hold must finish the stop
   // without turning into a push. Previous recordings still carve through it.
-  for (const policy of [3, 4]) {
+  for (const policy of [3, 4, 5]) {
     playback.begin({ ...take, boardRulesPolicy: policy });
     try {
       run(floor([], { skatepark: true }), ({ p, step }) => {
@@ -324,21 +324,24 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
     `across a side-on pipe the held stick still pumps (${middle['true/true'].toFixed(2)} m/s held, ${middle['true/false'].toFixed(2)} let go)`);
   assert.ok(Math.abs(middle['true/false'] - middle['false/false']) < 1e-6, 'let go, the two pipes roll him back alike');
 
-  // ---- A hill. Held on, the stick pushes the board up any slope it can be stood on, if slowly; let go, or up
-  // a slope too steep to stand a board on, the climb runs out and rolls him back down fakie, still on the board.
-  for (const [deg, keep] of [[15, true], [15, false], [30, true]]) {
+  // Standing on a stopped board needs a gentle slope. Pushing only needs
+  // running grip. Keep the old 30-degree stall for recorded runs.
+  for (const [deg, effort, legacy = false] of [
+    [15, 1], [15, 0], [30, 1], [30, 1, true], [55, 1], [55, .2], [76, 1],
+  ]) {
     const len = 30, rise = len * Math.tan(deg * Math.PI / 180);
+    if (legacy) playback.begin({ ...take, boardRulesPolicy: 4 });
     run(floor([{ t: 'ramp', p: [0, 0, -15], len, rise, w: 12, edgeGrinding: false }]), ({ p, step }) => {
-      const what = `a ${deg} degree hill, the stick ${keep ? 'held on' : 'let go'}`;
+      const what = `${deg} degree hill, input ${effort}, legacy ${legacy}`;
       step(30);
       p.freeSkate = true; p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.speed = 6;
       const stance = p.stance, rolls = () => p.rideRulesView?.rollBack.count ?? 0;
       let least = Infinity;
-      step(900, keep ? { moveY: 1 } : {}, () => {
+      step(1200, { moveY: effort }, () => {
         if (p.pos.z < -3 && p.pos.z > -27) least = Math.min(least, p.speed);
         return rolls() > 0 || p.pos.z < -28;
       });
-      if (deg === 15 && keep) {
+      if (!legacy && deg < 76 && effort === 1) {
         assert.ok(p.pos.z < -28 && rolls() === 0, `${what}: he climbs it to the top (z ${p.pos.z.toFixed(2)})`);
         assert.ok(least >= TUNING.climbHoldSpeed - .05, `${what}: never slower than the held climb speed (${least.toFixed(2)} m/s)`);
         return;
@@ -350,7 +353,23 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
       step(600, {}, () => p.pos.z > 1);
       assert.ok(p.pos.z > 1 && p.freeSkate && p.state === 'ride' && p.stance === -stance, `${what}: down on the flat, still on the board, fakie`);
     });
+    if (legacy) playback.end();
   }
+
+  // Resume the push just before a stall. The real board speed must
+  // recover immediately, even when the rollback helper is slowing it.
+  run(floor([{ t: 'ramp', p: [0, 0, -10], len: 20, rise: 28, w: 12, edgeGrinding: false }]), ({p, step}) => {
+    step(30);
+    p.freeSkate = true; p.axisF.set(0, 0, -1); p.axisL.set(-1, 0, 0); p.speed = 6;
+    step(60, { moveY: 1 });
+    const stance = p.stance;
+    step(20, {}, () => p.speed < 1);
+    assert.ok(p.speed < 1 && p.stance === stance);
+    step(1, { moveY: 1 });
+    assert.ok(p.speed >= TUNING.climbHoldSpeed && p.stance === stance, 'pushing again saves a slow climb');
+    step(40, { jumpHeld: true }, () => p.stance !== stance);
+    assert.equal(p.stance, -stance, 'X alone cannot prop up a steep climb');
+  });
 
   // ---- A sloped rail. Caught pathetically slowly, a climbing grind stalls and slides back down; caught at any
   // ordinary speed, the grind floor carries him on up it (until, with nothing on the stick, he loses his balance).
@@ -395,5 +414,5 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
 
   console.log('Board rules passed: a stopped board is stood on, turned on the spot and stepped off, in a park, on a side-scrolling line and on a linear course; ' +
     `a stalled climb rolls back fakie, pumping across a side-on pipe (${middle['true/true'].toFixed(1)} against ${middle['true/false'].toFixed(1)} m/s); ` +
-    'a held stick climbs a hill a board can be stood on, a let-go one rolls back, and only a slow catch slides back down a rail.');
+    'a held stick climbs a runnable hill, releasing it rolls the board back, and only a slow catch slides back down a rail.');
 });
