@@ -14,6 +14,11 @@ let legacyTightrope = false;
 export function setLegacyTightropeReplay(value: boolean): void { legacyTightrope = value; }
 export function legacyTightropeReplay(): boolean { return legacyTightrope; }
 
+// A rope caught from a skateboard used to keep the deck's heading for the leap.
+let legacyRopeLeap = false;
+export function setLegacyRopeLeapReplay(value: boolean): void { legacyRopeLeap = value; }
+export function legacyRopeLeapReplay(): boolean { return legacyRopeLeap; }
+
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following and passive roll-off steering.
 // Version 1 also treated the hedge guide meshes as solid park geometry.

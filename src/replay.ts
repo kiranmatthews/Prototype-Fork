@@ -58,7 +58,7 @@ import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { setLegacySpinGlideReplay } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
-import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
+import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
 import { packBail, unpackBail, validBailFrames, type BailFeedback, type BailFrame } from './character/bailFeedback';
 
@@ -158,6 +158,8 @@ export interface ReplayFile {
   footStridePolicy?: 1;
   /** Rail walks ease through reversals and slip according to floor clearance. */
   tightropePolicy?: 1;
+  /** Rope leaps use the walking controls even after a mounted catch. */
+  ropeLeapPolicy?: 1;
   /** Rounded side contacts, connected treads and roll-off steering. V2 restores hedges and grab timing.
    * V3 climbs diagonal lips. V4 follows stairs in a crawl and measures wall height at the feet.
    * V5 checks for a step at a track join before starting a board climb.
@@ -219,6 +221,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.boardEjectPolicy !== undefined && value.boardEjectPolicy !== 1 && value.boardEjectPolicy !== 2 && value.boardEjectPolicy !== BOARD_EJECT_POLICY) return false;
   if (value.footMovementPolicy !== undefined && value.footMovementPolicy !== 1) return false;
   if (value.footStridePolicy !== undefined && value.footStridePolicy !== 1) return false;
+  if (value.ropeLeapPolicy !== undefined && value.ropeLeapPolicy !== 1) return false;
   if (value.geometryPolicy !== undefined &&
       (typeof value.geometryPolicy !== 'number' || !Number.isInteger(value.geometryPolicy) ||
        value.geometryPolicy < 1 || value.geometryPolicy > GEOMETRY_POLICY)) return false;
@@ -408,6 +411,7 @@ export class Recorder {
       footMovementPolicy: 1,
       footStridePolicy: 1,
       tightropePolicy: 1,
+      ropeLeapPolicy: 1,
       geometryPolicy: GEOMETRY_POLICY,
       ...(this.startPoses.length ? { startPoses: this.startPoses.slice() } : {}),
       ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
@@ -474,6 +478,7 @@ export class Replayer {
     setLinearStrideReplay(data.footStridePolicy !== 1);
     setGeometryReplayPolicy(data.geometryPolicy);
     setLegacyTightropeReplay(data.tightropePolicy !== 1);
+    setLegacyRopeLeapReplay(data.ropeLeapPolicy !== 1);
     // Retired controls never become live dynamic properties. Legacy takes use
     // the shadow above, translated into direct endpoints below.
     delete replayTuning.carveGrip;
@@ -581,6 +586,7 @@ export class Replayer {
     setLinearStrideReplay(false);
     setGeometryReplayPolicy(GEOMETRY_POLICY);
     setLegacyTightropeReplay(false);
+    setLegacyRopeLeapReplay(false);
     this.data = null;
     if (restoring) this.onTuningApplied();
   }

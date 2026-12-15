@@ -88,6 +88,8 @@ export interface RopeBodyFrame {
   /** The rope being held, or (for a moment after a leap) the one just left. */
   rope: FlexibleRopeState | null;
   attached: boolean;
+  /** Remaining swivel carried into the leap, in radians this step. */
+  releaseTurn: number;
   /** Off the ground: only then does a rope the body has just let go of give way to it. */
   airborne: boolean;
   /** Grip distance down the rope from its anchor, and that point in the world. */
@@ -370,6 +372,9 @@ export class RopeSwingBody {
         this.letGoPending = false; this.letGoFrame.copy(this.lastFrame); this.letGoHips.subVectors(this.lastHips, this.lastRoot);
         this.absorbing = false; this.absorb.set(0, 0, 0); this.absorbVel.set(0, 0, 0); this.spin.set(0, 0, 0); this.spinVel.set(0, 0, 0);
       }
+      // Follow a late change of direction with both sides of the blend.
+      // Otherwise the last hanging pose pins the chest until the arms open.
+      if (f.releaseTurn) this.letGoFrame.premultiply(q2.setFromAxisAngle(UP, f.releaseTurn));
       turn.copy(IDENTITY).slerp(q3.copy(this.letGoFrame).multiply(q2.copy(clipTorso).invert()), bodyW);
       forward.applyQuaternion(turn); side.applyQuaternion(turn);
     }

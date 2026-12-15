@@ -35,6 +35,14 @@ const course = {
     { t: 'ropeswing', p: [0, FLOOR + SWING.up, -70], len: SWING.len, amp: 0.2, speed: 0, phase: 0, yaw: 90, range: TRAVEL, cycle: 0.8, axis: 'z', travelPhase: 0 },
     // and one that hangs still: a leap straight up off it comes straight back down onto it
     { t: 'ropeswing', p: [0, FLOOR + SWING.up, 28], len: SWING.len, amp: 0, speed: 1, phase: 0, yaw: 90 },
+    // Two side views. Screen-right is +X in both, even on a westbound course.
+    ...['E', 'W'].flatMap((dir, i) => {
+      const x = i ? -20 : 20;
+      return [
+        { t: 'zone', p: [x, 0, 0], s: [20, 1, 12], dir, sideOn: true },
+        { t: 'ropeswing', p: [x, 10, 0], len: 9, amp: 0, speed: 1, phase: 0, yaw: 0 },
+      ];
+    }),
     { t: 'gate', p: [0, FLOOR + 0.5, -95] },
   ],
 };
@@ -190,6 +198,66 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       summary.push(`${test.name}: ${worst.turn.toFixed(0)} deg, caught after ${((caught - released) * DT).toFixed(2)} s`);
     }
   }
+  const swivel = (index, side, { board = false, legacy = false, reverseOnRelease = false } = {}) => {
+    level.reset(true); level.time = 0; level.update(0);
+    const rope = level.ropeSwings[index];
+    level.ropePointAt(rope, 4, point); point.y -= 1;
+    p.respawn(level, true, false, { position: point.clone(), heading: new THREE.Vector3(-side, 0, 0) });
+    p.pos.copy(point); p.prevPos.copy(point);
+    p.state = 'air'; p.grounded = false; p.groundHit = null; p.vVel = -1; p.ropeCoolT = 0;
+    p.lastVelX = -9 * side; p.lastVelZ = 0; p.walkVelocity.set(p.lastVelX, 0, 0);
+    if (board) {
+      p.freeSkate = p.airMomentum = p.airFromSkate = true; p.airGrav = 'board';
+      p.axisF.set(-side, 0, 0); p.axisL.set(0, 0, -side); p.speed = 9;
+    }
+    tick(makeInput({ moveX: -side }));
+    assert.ok(p.ropeObj === rope, 'missed the side-on rope');
+    for (let i = 0; i < 45; i++) tick(makeInput({ moveX: -side }));
+    const d = p.ropeD, grip = p.ropeGripWorld.clone(), expected = legacy ? -side : side;
+    const hip = () => node('hips').getWorldPosition(other).sub(p.ropeGripWorld);
+    const facing = () => p.bodyGroup.getWorldDirection(point).x;
+    assert.ok(hip().x * side > .28 && facing() * side < -.85, 'begin on the opposite side');
+    let arc = 0;
+    for (let i = 0; i < 25; i++) {
+      const yaw = p.visualYaw;
+      tick(makeInput({ moveX: side, moveY: i < 20 ? .7 : 0 }));
+      const delta = p.visualYaw - yaw, offset = hip();
+      assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < .3, 'snapped around the rope');
+      assert.ok(Math.hypot(offset.x, offset.z) > .27, 'cut through the rope');
+      assert.ok(Math.max(p.ropeAnimationDiagnostics.leftGripError, p.ropeAnimationDiagnostics.rightGripError) < .01, 'lost a grip');
+      arc = Math.max(arc, Math.abs(offset.z));
+    }
+    assert.ok(p.ropeD < d && p.ropeGripWorld.y > grip.y, 'turn blocked the climb');
+    if (!legacy) assert.ok(arc > .28, 'body never swung around the grip');
+    const height = p.ropeD;
+    for (let i = 0; i < 8; i++) tick(makeInput({ moveX: -.08 * side }));
+    assert.ok(hip().x * expected < -.28 && facing() * expected > .85, 'stick drift changed the chosen side');
+    const hold = board ? 30 : 2;
+    for (let i = 0; i < hold; i++) tick(makeInput({ moveX: side, jumpHeld: true, jumpPressed: !i }));
+    assert.equal(p.ropeD, height, 'horizontal input moved the grip');
+    assert.ok(hip().x * expected < -.28 && facing() * expected > .85, 'facing while charging');
+    const steer = reverseOnRelease ? -side : side;
+    const travel = legacy ? -steer : steer;
+    tick(makeInput({ moveX: steer, jumpReleased: true }));
+    assert.equal(p.state, 'air');
+    for (let i = 0; i < 7; i++) tick(makeInput({ moveX: steer }));
+    assert.ok((p.pos.x - grip.x) * travel > .4 && Math.abs(p.pos.z - grip.z) < .001, 'wrong leap direction');
+    assert.ok(-Math.sin(p.visualYaw) * travel > .95, 'jumped facing backward');
+    if (reverseOnRelease) assert.ok(facing() * travel > .85, 'release pose held the chest facing backward');
+  };
+  for (const index of [5, 6]) for (const side of [-1, 1]) swivel(index, side);
+  swivel(6, -1, { reverseOnRelease: true });
+  // Old takes retained the approaching board's axes even after the hands opened.
+  const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
+  const recorder = new Recorder(), playback = new Replayer();
+  recorder.start('rope-release-motion'); recorder.record(makeInput());
+  const take = recorder.export();
+  assert.equal(take.ropeLeapPolicy, 1);
+  assert.ok(isReplayFile(take) && !isReplayFile({ ...take, ropeLeapPolicy: 2 }));
+  playback.begin({ ...take, ropeLeapPolicy: undefined });
+  try { swivel(5, 1, { board: true, legacy: true }); } finally { playback.end(); }
+  swivel(5, 1, { board: true });
+  summary.push('side-on turns, climb, charge, board release and legacy replay');
   level.dispose();
   console.log(`PASS rope release motion: ${summary.join('; ')}`);
 }, { animationScheme: 'D' });

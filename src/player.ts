@@ -26,7 +26,7 @@ import { legacySpinGlideReplay } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -2401,7 +2401,7 @@ export class Player {
   private ropeLineAcross: 'x' | 'z' | null = null;
   private ropeLineAt = 0;
   private ropeJumpArm = false; // X must come UP once on the rope before hold-to-charge arms
-  private ropeFaceYaw = 0; // body faces the swing's travel line, not the flip-flopping velocity
+  private ropeFaceYaw = 0; // approach heading until the player chooses a side
   private ropeClimbPhase = 0;
   private ropeClimbDirection: -1 | 0 | 1 = 0;
   private ropeReleaseElapsed = 0;
@@ -14127,9 +14127,8 @@ export class Player {
       this.flipTimer = 0;
       this.spinTimer = 0;
       this.spinAngle = 0;
-      // Face the direction you were actually travelling when you grabbed, and
-      // hold it for the whole swing. Prefer the real displacement; fall back to
-      // the heading when nearly still.
+      // Start facing the approach. The swing reversing under the grip
+      // should never choose a new side for the rider.
       let fx = this.axisF.x;
       let fz = this.axisF.z;
       const vlen = Math.hypot(this.lastVelX, this.lastVelZ);
@@ -14164,6 +14163,13 @@ export class Player {
       this.state = 'air';
       this.ropeClimbDirection = 0;
       return;
+    }
+    // Rope input is still in screen space here. Aim across the view before
+    // handling Jump so even a last-moment change carries into the leap.
+    // A vertical climb or a neutral stick keeps the last chosen side.
+    if (Math.abs(input.moveX) > .2 && !legacyRopeLeapReplay()) {
+      const view = this.boardInputBasis(level);
+      this.ropeFaceYaw = Math.atan2(view.z * input.moveX, -view.x * input.moveX);
     }
     // climb: stick/arrows up walks the grip toward the anchor, down toward
     // the knot — while the whole rope keeps swinging. (A chain is held no
@@ -14281,6 +14287,7 @@ export class Player {
     this.clearCoyoteJumpWindow();
     this.speed = 0; // ordinary on-foot air drive owns planar release movement
     this.walkVelocity.set(0, 0, 0);
+    if (!legacyRopeLeapReplay()) this.restoreFootControlFrame(level);
     this.score(CONST.ptsRopeSwing, 'Rope Swing');
     sfx.play('woosh', 0.5, 1.1);
   }
@@ -14609,7 +14616,7 @@ export class Player {
   /** Unity applies its authored rope clips first, then pins both wrists back
    * onto the authoritative rope axis. Keep that same order so expressive
    * shoulders/elbows never make the grip visibly float off a tilted rope. */
-  private alignHandsToRopeGrip(dt: number): void {
+  private alignHandsToRopeGrip(dt: number, releaseTurn: number): void {
     if (
       !this.armL || !this.armR ||
       !this.elbowL || !this.elbowR ||
@@ -14628,7 +14635,7 @@ export class Player {
       legR: this.legR, kneeR: this.kneeR, ankleR: this.ankleR,
       head: this.headM,
     }, {
-      dt, rope, attached, airborne: this.state === 'air' && !this.grounded, ropeD: this.ropeD, grip: this.ropeGripWorld,
+      dt, rope, attached, releaseTurn, airborne: this.state === 'air' && !this.grounded, ropeD: this.ropeD, grip: this.ropeGripWorld,
       charge: attached && this.charging ? Math.min(1, this.chargeTimer / TUNING.jumpChargeTime) : 0,
       reach: !attached && this.ropeReachRope && this.ropeReachWeight > 0
         ? { rope: this.ropeReachRope, ropeD: this.ropeReachD, weight: this.ropeReachWeight * this.ropeReachWeight * (3 - 2 * this.ropeReachWeight) }
@@ -25672,8 +25679,8 @@ export class Player {
     return level.isRopeRail(rail) ? RAIL_TIGHTROPE.ropeRadius : RAIL_TIGHTROPE.tubeRadius;
   }
 
-  /** Restore the native course/camera walking control frame after leaving a tightrope rail. */
-  private restorePostTightropeFrame(level: Level): void {
+  /** Restore course/camera walking controls after a rope or tightrope. */
+  private restoreFootControlFrame(level: Level): void {
     const chaseMode = (level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder;
     const laneDir = this.courseInputDirection(level);
     if (laneDir || chaseMode) {
@@ -25933,7 +25940,7 @@ export class Player {
       this.tightropePose = 0;
       this.tightropeMove = 0;
       this.tightropeInstability = 0;
-      this.restorePostTightropeFrame(level);
+      this.restoreFootControlFrame(level);
       this.state = 'air';
       this.grounded = false;
       this.airGrav = 'foot';
@@ -26063,7 +26070,7 @@ export class Player {
       this.tightropeInstability = 0;
       this.charging = false;
       this.chargeTimer = 0;
-      this.restorePostTightropeFrame(level);
+      this.restoreFootControlFrame(level);
       this.state = 'air';
       this.grounded = false;
       this.freeSkate = false;
@@ -26095,7 +26102,7 @@ export class Player {
         this.tightropeInstability = 0;
         this.charging = false;
         this.chargeTimer = 0;
-        this.restorePostTightropeFrame(level);
+        this.restoreFootControlFrame(level);
         this.vVel = 0;
         this.freeSkate = false;
         this.airFromSkate = false;
@@ -26174,7 +26181,7 @@ export class Player {
     this.lastJumpType = 'Tightrope Jump';
 
     // Restore course/camera control frame immediately so airborne steering feels native.
-    this.restorePostTightropeFrame(level);
+    this.restoreFootControlFrame(level);
     const carryX = isMovingRail ? this.tightropeRailVel.x : 0;
     const carryZ = isMovingRail ? this.tightropeRailVel.z : 0;
     if (stick.mag > 0.1) {
@@ -30502,11 +30509,8 @@ export class Player {
         .applyQuaternion(VERT_Q.clone().invert());
       targetYaw = wrapAngle(Math.atan2(tangent.x, tangent.z) - Math.PI);
     } else if (this.state === 'rope' || this.ropeLeapAge >= 0) {
-      // On the swing rope, face the direction you were travelling when you
-      // grabbed (captured in tryRopeGrab) and hold it — the swing never turns
-      // you, and climbing up/down never turns you. Nor does letting go: the
-      // step the hands open in still moved him with the rope, and read as
-      // travel it turned a body let go on the backswing half round and back.
+      // The release frame still moves with the rope. Keep the chosen
+      // heading through hand-off even on the backswing.
       targetYaw = this.ropeFaceYaw;
     } else if (this.tightropeRail !== null) {
       targetYaw = wrapAngle(Math.atan2(this.axisF.x, this.axisF.z) - Math.PI);
@@ -30599,6 +30603,7 @@ export class Player {
     if (this.kiteTowing && this.state !== 'grind') targetYaw *= this.kitePoseMotion;
     const loopYawSnap = this.loopYawSnap && !!this.loopRide;
     this.loopYawSnap = false;
+    let ropeReleaseTurn = 0;
     if (this.paddleboarding || this.carryingPaddleboard) {
       this.visualYaw = this.paddle.yaw;
     } else if (loopYawSnap) {
@@ -30606,6 +30611,13 @@ export class Player {
     } else if (this.state === 'hang') {
       this.visualYaw = this.ledgeSourceSeconds > LEDGE_EASE && this.directFootStudy
         ? stepFacingYaw(this.visualYaw,targetYaw,8*dt,1) : targetYaw;
+    } else if (this.state === 'rope' || this.ropeLeapAge >= 0) {
+      // Arc around the grip in a quarter second. If Jump interrupted a
+      // turn, finish it while the leap still owns the facing direction.
+      const before = this.visualYaw;
+      const duration = this.state === 'rope' ? .25 : ROPE_LEAP_FACING_HOLD;
+      this.visualYaw = stepFacingYaw(before, targetYaw, Math.PI * dt / duration, Math.sign(input.moveX));
+      if (this.state !== 'rope') ropeReleaseTurn = wrapAngle(this.visualYaw - before);
     } else if (intentFacing) {
       // Pure lateral reversals are exactly PI apart, where "shortest" has no
       // unique sign. Turn toward screen-right clockwise and screen-left
@@ -32376,7 +32388,7 @@ export class Player {
         this.authoredCrawlContactPhase,
       );
     }
-    this.alignHandsToRopeGrip(dt);
+    this.alignHandsToRopeGrip(dt, ropeReleaseTurn);
     this.alignAuthoredLedgeHands(dt);
     this.alignVertRun(dt);
     this.alignRailVault();

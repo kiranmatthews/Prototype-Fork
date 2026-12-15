@@ -18356,3 +18356,13 @@ The old test kept the board's nose level through the flip, which rewarded a side
 Reviewed [a skater's ollie](https://github.com/Aary3/Skateboard-trick-detection/blob/main/src/test/Tricks/Ollie/Ollie18.mov), [trampoline tucks](https://github.com/THOM4S05/trampoline-pose-portfolio/blob/main/docs/assets/red-tuck-backs.mp4) and [a front tuck](https://github.com/AirKyzzZ/pkvision/blob/main/data/final_clips/frontflip.mp4) frame by frame. The shoulders lead the dive, the gloves sweep toward the bent knees, and the head lifts before the legs extend. The normal steering lean and flight pitch ease out during the tuck.
 
 Checked both stances, ordinary and boosted launches, moving pads, reverse and lateral approaches, countersteering and an inverted ledge catch. The new direction check failed on the old roll. Four matched flights kept the same vertical arc, speed, clips and rotation timing across 334 frames. Both feet stayed within 2 mm of the deck targets during those turns.
+
+## 2026-12-15 — Face the jump while climbing a rope
+
+Playable locally about five minutes after the request.
+
+Hold Right to swing to the left of the rope and look right. Left mirrors the move. The hands stay on the rope as the hips swing around it. Climbing, pausing and charging a jump keep the chosen side, even when the rope swings back. A reversal at release finishes as the arms open.
+
+A rope caught from a skateboard could still steer the leap along the deck's old heading. Letting go now restores walking controls. Older recordings keep the original steering and facing.
+
+Checked both directions on eastbound and westbound stretches, stick drift, climbing through the turn, tap and charged jumps, a reversal on release, and playback of the old board catch. Four matched runs kept the same grip height and vertical path. In Side Platform Lab the rider crossed all four ropes at two different start times and climbed the pendulum chain for all three fruit without leaving the play line.
