@@ -69,6 +69,9 @@ export class LandingIndicator {
       if (hit.point.y > top || !hit.face) continue;
       if (hit.point.y <= floor) break;
       const data = hit.object.userData;
+      // A kicker is a tilted box. Its end cap projects past the lip and
+      // faces slightly upward in world space. Only local +Y is the deck.
+      if (data.nativeRampDeck && hit.face.normal.y <= 0) continue;
       const crumble = level.crumbles[data.crumbleId];
       if (crumble?.state === 'fall' || crumble?.state === 'gone') continue;
       const pipe = data.halfpipe as Halfpipe | undefined;

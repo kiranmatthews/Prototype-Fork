@@ -458,6 +458,19 @@ try {
   check(player.pos, -125, "floor beyond the camera probe");
   assert.equal(player.groundBelowY, null, "extended X range changed the camera");
 
+  // The tilted box under a kicker projects past the top at its high end.
+  // Its narrow end cap is visible to a downward ray for a fraction of a tick.
+  const takeoffY = (29.95 - 23) * 4 / 14;
+  place(48, 4, -29.95);
+  check(player.pos, takeoffY, "last point on the kicker", bank);
+  place(48, 4, -30.15);
+  check(player.pos, takeoffY, "past the kicker lip");
+  player.applyRenderInterpolation(.5);
+  check(player.group.position, takeoffY, "over the kicker end cap");
+  player.restoreRenderPose();
+  place(48, 4, -30.4);
+  check(player.pos, takeoffY, "clear of the kicker");
+
   // On a height boundary the X must switch planes with the rendered centre,
   // even if the next fixed tick is already on the receiving deck.
   place(16, 5, -13.8);
