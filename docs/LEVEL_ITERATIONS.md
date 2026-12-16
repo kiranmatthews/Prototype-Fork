@@ -18714,3 +18714,24 @@ Checks:
   - There were no console errors and no failed requests.
 
 Found and left: the Island Map still draws the race's waterslide flumes and starting arch beside the Slipstream pad (`src/mapLandmarkLayouts.json`, "Waterslide race flumes and park starting arch").
+
+## 2026-12-16 — Grey box rows right below their originals in the level picker
+
+First playable about 10 minutes after the request (about 19:13 to 19:23 UTC, the first release build with the new order). The browser check and this entry took about another 15 minutes.
+
+The M menu's level picker now lists each grey box copy right below its original course, in this order: the course, its copy, the course's bonus room, then the copy's bonus room. For Tribal Run that is "8· Tribal Run", "Tribal Run (Grey Box)", "8· Tribal Run Bonus" and "Tribal Run (Grey Box) Bonus". Motu Beach Invitational has no bonus room, so its copy is followed by the next course. Before this change each copy came after its course's bonus room, as the Sunset Safari, Waterfall Climb and Tribal Run entries above describe. The picker has one ordering rule, so the new order applies to all 11 copies.
+
+Only the order changed. Row names, numbers and ids are the same, and so is the level each row opens. Copy rows still have no number, so the digit shortcuts still pick only numbered courses. A copy and its room are listed before their data downloads, and the rows stay the same after the download.
+
+The change is in `src/debugLevelMenu.ts`. The two comments in `src/greyboxLevels.ts` that describe the order now match it. The picker assertions in `tools/test-level-retirement.mjs` check the new order for the Sunset Safari and Waterfall Climb copies.
+
+Checks:
+- `tools/test-level-retirement.mjs` and `tools/test-debug-shortcuts.mjs` pass.
+- A headless print of the picker showed the new order for all 11 copies. The rows were the same after two copies were downloaded, one of them through its room's id.
+- The type-check, release build and release size check passed.
+- In Chromium at 1920 × 1080 on the release build:
+  - M and the MENU tab show the new order for Tribal Run, Treehouse Trail and Motu Beach Invitational.
+  - Clicking "Tribal Run (Grey Box) Bonus" before anything has downloaded opens the room as a level of its own, with the rider grounded, and marks its row as the level being played.
+  - Clicking "Treehouse Trail (Grey Box)" opens that copy, with the rider grounded.
+  - The rows stay the same after each download.
+  - There were no console errors and no failed requests.

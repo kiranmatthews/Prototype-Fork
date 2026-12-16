@@ -41,13 +41,17 @@ try {
   assert.deepEqual(api.normalizeCustomLevelData(normalized), normalized);
   for (const id of ['u1', 'warehouse', 'mayfield-mall', 'bonus-custard-creek'])
     assert.equal(menu.filter(row => row.id === id).length, 1, id);
+  // Each grey box row sits right below its original, before either copy is downloaded: the course,
+  // its copy, the course's bonus room, then the copy's bonus room.
   const parent = menu.findIndex(row => row.id === 'custard-creek');
-  assert.equal(menu[parent + 1].id, 'bonus-custard-creek');
-  assert.equal(menu[parent + 1].parentId, 'custard-creek');
-  // A grey box copy and its listed bonus room follow the course and its bonus, before either is downloaded.
+  assert.deepEqual(menu.slice(parent, parent + 4).map(row => row.id),
+    ['custard-creek', 'sunset-safari-greybox', 'bonus-custard-creek', 'bonus-sunset-safari-greybox']);
+  assert.equal(menu[parent + 2].parentId, 'custard-creek');
   const falls = menu.findIndex(row => row.id === 'waterfall-climb');
   assert.deepEqual(menu.slice(falls, falls + 4).map(row => row.id),
-    ['waterfall-climb', 'bonus-waterfall-climb', 'waterfall-climb-greybox', 'bonus-waterfall-climb-greybox']);
+    ['waterfall-climb', 'waterfall-climb-greybox', 'bonus-waterfall-climb', 'bonus-waterfall-climb-greybox']);
+  assert.equal(menu[falls + 1].parentId, undefined);
+  assert.equal(menu[falls + 2].parentId, 'waterfall-climb');
   assert.equal(menu[falls + 3].parentId, 'waterfall-climb-greybox');
   assert.equal(menu[falls + 3].name, 'Waterfall Climb (Grey Box) Bonus');
   assert.equal(new Set(menu.map(row => row.id)).size, menu.length);

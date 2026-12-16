@@ -4,15 +4,15 @@
 // grey shapes (Uga Ambush's copy keeps its textures), that is then edited by hand to rework the
 // layout and serves as the reference for the Unreal port. Each is a standalone data file under
 // src/levels/ with no link back to its parent. A copy can bring a greybox copy of its bonus room,
-// which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>), listed
-// after its copy and playable straight from the picker.
+// which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
+// playable straight from the picker.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
 // - Its data is downloaded only when it is opened, so it adds nothing to the launch download. Until
-//   then it is absent from the level list; the M menu's level picker still lists it after its parent
-//   course (by the id and name below), with its bonus room after it, and downloads the copy when
-//   either is picked or edited.
+//   then it is absent from the level list; the M menu's level picker still lists it (by the id and
+//   name below) right below its parent course, and its bonus room right below the course's bonus
+//   room, and downloads the copy when either is picked or edited.
 // - It is not a campaign course. It has no entry in src/campaign.ts, so finishing it commits no
 //   clear, crystal, gem or medal, it adds nothing to the totals and it never appears in Level Stats.
 //   Its time-trial times are shown and then dropped (see main.ts).

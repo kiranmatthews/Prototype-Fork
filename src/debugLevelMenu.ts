@@ -13,16 +13,35 @@ export interface DebugLevelMenuEntry extends LevelEntry {
   parentId?: string;
 }
 
+type GreyboxMenuEntry = NonNullable<ReturnType<typeof greyboxMenuEntry>>;
+
 /** Display names/order only: keep registry IDs, editor data and saves intact. */
 export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEntry[] {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const shown = new Set<string>();
   const rows: DebugLevelMenuEntry[] = [];
   let nextNumber = 1;
-  const append = (entry: LevelEntry, name = campaignLevelById(entry.id)?.name ?? entry.name, number?: number): void => {
+  // A grey box copy and its own bonus room are listed before their data is downloaded (main.ts
+  // downloads the copy when either is picked).
+  const appendCopy = (copy: GreyboxMenuEntry): void => {
+    if (shown.has(copy.id)) return;
+    shown.add(copy.id);
+    rows.push({ ...(byId.get(copy.id) ?? { id: copy.id }), name: copy.name });
+  };
+  const appendCopyRoom = (copy: GreyboxMenuEntry): void => {
+    const room = copy.bonus;
+    if (!room || shown.has(room.id)) return;
+    shown.add(room.id);
+    rows.push({ ...(byId.get(room.id) ?? { id: room.id }), name: `${copy.name} Bonus`, parentId: copy.id });
+  };
+  // Each grey box row sits right below its original: the course, its copy, the course's bonus room,
+  // then the copy's bonus room.
+  const append = (entry: LevelEntry, name = campaignLevelById(entry.id)?.name ?? entry.name, number?: number,
+    copy: GreyboxMenuEntry | null = null): void => {
     if (shown.has(entry.id)) return;
     shown.add(entry.id);
     rows.push({ ...entry, name, number });
+    if (copy) appendCopy(copy);
     const room = authoredBonusLevel(entry.id);
     const bonusId = room && bonusIdByData.get(room);
     const bonus = bonusId ? byId.get(bonusId) : undefined;
@@ -30,21 +49,18 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
       shown.add(bonus.id);
       rows.push({ ...bonus, name: `${name} Bonus`, number, parentId: entry.id });
     }
+    if (copy) appendCopyRoom(copy);
   };
 
   for (const course of CAMPAIGN_LEVELS) {
     if (course.placeholder) continue;
     const entry = byId.get(course.levelId)
       ?? (course.fallbackLevelId ? byId.get(course.fallbackLevelId) : undefined);
-    if (entry && !shown.has(entry.id)) append(entry, course.name, nextNumber++);
-    // A course's grey box copy follows it, then the copy's own bonus room, both listed before their
-    // data is downloaded (main.ts downloads the copy when either is picked).
-    const greybox = greyboxMenuEntry(course.progressKey);
-    if (greybox && !shown.has(greybox.id)) append(byId.get(greybox.id) ?? greybox, greybox.name);
-    const room = greybox?.bonus;
-    if (greybox && room && !shown.has(room.id)) {
-      shown.add(room.id);
-      rows.push({ ...(byId.get(room.id) ?? room), name: `${greybox.name} Bonus`, parentId: greybox.id });
+    const copy = greyboxMenuEntry(course.progressKey);
+    if (entry && !shown.has(entry.id)) append(entry, course.name, nextNumber++, copy);
+    else if (copy) {
+      appendCopy(copy);
+      appendCopyRoom(copy);
     }
   }
   // Unmapped tools and custom courses follow the map in registry order, with
