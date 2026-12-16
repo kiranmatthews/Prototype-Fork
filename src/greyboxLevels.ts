@@ -44,6 +44,9 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
+  { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
+    load: () => import('./levels/jungle-ruins-greybox').then(module => (
+      { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
