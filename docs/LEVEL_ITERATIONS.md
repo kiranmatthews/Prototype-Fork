@@ -18547,3 +18547,35 @@ The course kept 324 of the 957 components that Waterfall Climb builds. It lost 6
 Engine change: a moving platform with its own mesh and `tex: 'solid'` no longer carries a plain white texture map. It draws the same flat colour as before.
 
 Checks: type-check, level check and build passed; the level-retirement test (now checking the four picker rows) and the debug-shortcut test passed. Headlessly, the rider lands on the spawn and on all 49 stones, logs, banks and ledges at the same height in the copy as in the published course, and rides all five moving platforms the same way. In Chromium at 1920 × 1080 on the release build, the copy opens by address. The rider spawns supported and warps to all 10 checkpoints, on supported ground every time, up to the top of the falls. The bonus pad opens the grey bonus room. Picking the bonus room's own row from another level downloads it and opens it. There were no console errors or failed requests. Only shared game objects carry textures. The Island Map's GREY BOX button was not driven in the browser; it comes from the same registry entry, keyed on Waterfall Climb's progress key `waterfall-climb`.
+
+## 2026-12-16 — Grey box copy of The Merchant Wreck
+
+First playable about 20 minutes after the request; ready to publish about 85 minutes after it.
+
+The Merchant Wreck (level id and progress key `drowned-crown`) now has a grey box copy, The Merchant Wreck (Grey Box), with a grey box copy of its bonus room, Bonus: The Captain’s Last Ledger (Grey Box). It is wired like the Treehouse Trail copy: GREY BOX beside PLAY on the Island Map, `?playtest&level=merchant-wreck-greybox`, and rows in the M menu's level picker right after The Merchant Wreck and its bonus. The bonus room is a level of its own, `bonus-merchant-wreck-greybox`. The files are `src/levels/merchant-wreck-greybox.json`, `src/levels/merchant-wreck-greybox-bonus.json` and `src/levels/merchant-wreck-greybox.ts`. They were made once from the published course's built data. They name no other level, file or address, and the hand-coded wreck builder never runs for them.
+
+The course kept 1,328 of 1,620 components. Spawn, kill height, camera rig, checkpoints, crates, the collectible crystal and every collision surface are unchanged. These were removed:
+
+- Small plant models: 15 palms, 10 potted plants and 4 boughs.
+- The tunnel of 11 wooden horseshoe arches over the first rope bridge.
+- The 30 decorative crystal clusters. The level's collectible crystal stays.
+- Treasure chests and gold piles: 10 hoard models (the crowned hoard included) and 14 treasure mounds.
+- Lanterns: 37 brass lanterns, 30 torches, 48 hanging lamp cords, 2 lantern stakes and the lantern posts.
+- Props: 30 cargo stacks, 2 cargo lighters, the naval cannon, 8 awnings and their 6 bearers, 8 hanging tackles and 3 rope collars.
+- The big skull arch at the end, with its sculpted stone backing, the rock lintel and its 2 masonry colliders.
+- Mattes and light cards: the 2 harbour image mattes and 12 light shafts.
+
+Every surface is untextured flat grey. The animated sea is gone: two flat blue sheets with no collision sit over the harbour and the moonpool, so a fall still reaches the kill height. The painted night sky became plain grey fog. The ship hulls, rocks, cliffs, docks, ropes and walkways stay as grey shapes. One small tuft that is part of a cavern rock model remains. The 6 moving platforms carry their own plain box mesh, so they draw flat grey like Waterfall Climb's.
+
+The bonus room kept 73 of 131 components. It lost all 57 background scenery models and the closed cabin backing behind them.
+
+Engine change: in a grey box level, wooden walkway boards and posts now draw in the scenery's flat grey (`jungleStyle: 'greybox'`), not in their wood colours.
+
+Checks: type-check, `npm run check:levels`, the build, the release-size check and the level-retirement test passed. In Chromium at 1280 × 720:
+- On the dev server, the copy's 17 checkpoints were toured with no console errors.
+- On the release build, the Island Map showed GREY BOX beside PLAY on The Merchant Wreck, and pressing it opened the copy with the rider grounded at spawn.
+- A fall into the harbour respawned the rider.
+- The bonus pad opened the grey box room.
+- Riding into the finish gate showed the results card.
+- The picker listed The Merchant Wreck, The Merchant Wreck Bonus, The Merchant Wreck (Grey Box) and The Merchant Wreck (Grey Box) Bonus, and picking either grey row downloaded and opened it.
+- No console errors were logged.
