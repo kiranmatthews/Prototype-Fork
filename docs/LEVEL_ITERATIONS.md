@@ -18611,6 +18611,8 @@ Checks, in Chromium at 1920 × 1080 on the release build:
 
 Built headlessly, the copy keeps the published course's 170 crates and 14 checkpoints, and its pad counts the grey room's 25 crates, as the published pad counts its room's. The level check, the build and the release size check passed: the release built for this check was 956 MB of its 1 GB budget, and the copy is a 6 MB file that downloads only when it is opened.
 
+The first publication failed. Tribal Run's copy was merged in just before it, and the Pages build then ran out of its 4 GB heap in the release texture step, after bundling, so nothing deployed. Another chat then raised the build's heap to 6 GB. Separately, this copy's wrapper now imports both files as text and parses them when the copy loads. The data is unchanged. A plain JSON import becomes one JavaScript object literal, and the build keeps a syntax-tree node for every number in it; this copy has about 920,000 numbers. Under the old 4 GB heap, on the same source, the build's largest live heap fell from 3.87 GB, where it failed as it had on Pages, to 3.27 GB, and the picker check above passed again on that build. The other grey box copies still use plain JSON imports (about 18 MB in all). With the 6 GB heap and The Merchant Wreck's copy merged in, the build's largest live heap was 3.5 GB, the release was 964 MB of its 1 GB budget, and the picker check passed again.
+
 ## 2026-12-16 — Grey box copy of The Merchant Wreck
 
 First playable about 20 minutes after the request; ready to publish about 85 minutes after it.
@@ -18644,3 +18646,36 @@ Checks: type-check, `npm run check:levels`, the build, the release-size check an
 - No console errors were logged.
 
 Published in 236ffd5c8. The Pages build of the commit before it, 50a4af0fd, had run out of heap in the release texture step, so the same publish gave the Vite build a 6 GB heap; locally it peaks at 5.4 GB resident. On the live site the copy and its bonus room opened from their ids with the rider grounded, the `Codex/sol fork` stamp and no console errors.
+
+## 2026-12-16 — Grey box copy of Beach Street
+
+Beach Street's copy was first playable about 26 minutes after the request (10:47–11:13 UTC); browser checks of the bonus room, the M menu and the Island Map followed.
+
+Beach Street now has a grey box copy, `beach-street-greybox`, built like the Treehouse Trail and Banana Bay copies. The Island Map shows GREY BOX beside PLAY on Beach Street. The M menu's level picker lists the copy and its bonus room after Beach Street and its bonus room. Its files are `src/levels/beach-street-greybox.json` and `beach-street-greybox-bonus.json`, registered in `src/greyboxLevels.ts` under Beach Street's progress key, `coastal`. They began as a one-time copy of the course and room as the game builds them. The published course is built by code (`coastal-street-run.ts` and its decorators), but the copy is plain data: no value names another level, file or address.
+
+The course kept 2,963 of 9,442 components:
+
+- Each of the 238 town buildings and shops, all on the left of the street, became one plain grey block.
+- The hand-set stone sea wall became one block for each of its 259 bays, 197 piers and 28 access piers. Its invisible contact walls, rails and caps are unchanged.
+- Removed: the palms, flowers and planter pots; the 172 lampposts; the lighthouse, the clock and its building; the festival bunting; the painted route arrows; the offshore islands; and the painted sky.
+- The animated ocean and its shore became one flat blue sheet named "Flat sea", with no collision. The four pits and `killY` still catch a fall.
+- Every surface, the beach sand included, is flat untextured grey. The sand keeps its beach friction.
+- The kite run is unchanged: its tow kite keeps its own look.
+- Enemies, crates, fruit, checkpoints, the crystal and the gate stay. The four freight crushers keep their mechanic and draw in grey.
+
+Only campaign courses get a bonus pad placed for them, so the copy authors the pad Beach Street places: the kite frame at the course midpoint. The bonus room, Rooftop Deliveries (Grey Box), kept 150 of 981 components:
+
+- Removed: the rooftop town, its palms, lamps and rails, the distant lighthouse, and the two painted bay mattes.
+- Its decks were already plain boxes and are now grey, as are its phase pads, spin bridges, mover and crumble deck.
+
+Checks:
+
+- Type-check, the level check, the release build and the release-size check passed.
+- The release build needs the larger Vite heap that main gained at the same time (6 GB); with 4 GB, this copy on top of today's other copies ran the release-asset step out of memory.
+- After the merge, the M menu lists Beach Street (Grey Box) Bonus too, and `?playtest&level=bonus-beach-street-greybox` opens the room.
+- The copy was tested in a browser from the release build at 1440×900:
+  - The Island Map's GREY BOX action on Beach Street, with G, opens the copy.
+  - The M menu lists the copy.
+  - The rider spawns supported and the kite starts. Checkpoint warps ran the length of the course.
+  - Riding through the kite frame opens the grey bonus room.
+  - There were no console errors.
