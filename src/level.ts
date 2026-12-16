@@ -15658,8 +15658,10 @@ export class Level {
     // Native slab builders own this patterned clone; the replacement borrows
     // the level's shared metric texture and must retire the old clone here.
     previous.map?.dispose(); previous.dispose(); mesh.material=material;
-    material.map = this.surfaceTexture(c.tex ?? 'stone');
-    material.userData.texKind=c.tex ?? 'stone';
+    // A flat colour carries no texture, as on a static surface.
+    const kind = c.tex ?? 'stone';
+    material.map = kind === 'solid' || kind === 'rubber' ? null : this.surfaceTexture(kind);
+    material.userData.texKind=kind;
     material.color.set(c.color ?? '#ffffff'); material.emissive.set(c.emissive ?? '#000000');
     material.vertexColors = !!c.colors; material.needsUpdate = true;
     mesh.name = c.nm ?? mesh.name;
