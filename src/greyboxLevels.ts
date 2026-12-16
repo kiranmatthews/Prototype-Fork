@@ -8,7 +8,8 @@
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
 // - Its data is downloaded only when it is opened, so it adds nothing to the launch download. Until
-//   then it is absent from the level list (and from the M menu's level picker).
+//   then it is absent from the level list; the M menu's level picker still lists it after its parent
+//   course (by the id and name below) and downloads it when it is picked or edited.
 // - It is not a campaign course. It has no entry in src/campaign.ts, so finishing it commits no
 //   clear, crystal, gem or medal, it adds nothing to the totals and it never appears in Level Stats.
 //   Its time-trial times are shown and then dropped (see main.ts).
@@ -22,6 +23,8 @@ interface GreyboxData { level: CustomLevelData; bonus?: CustomLevelData }
 interface GreyboxLevel {
   /** Level id, as used by ?level= and the level list. */
   id: string;
+  /** The name in its data, for the level picker before the data is downloaded. */
+  name: string;
   /** Progress key of the campaign course this copy is opened from. */
   parentKey: string;
   load: () => Promise<GreyboxData>;
@@ -34,11 +37,11 @@ export interface LoadedGreyboxLevel {
 }
 
 const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
-  { id: 'treehouse-trail-greybox', parentKey: 'treehouse-trail',
+  { id: 'treehouse-trail-greybox', name: 'Treehouse Trail (Grey Box)', parentKey: 'treehouse-trail',
     load: () => import('./levels/treehouse-trail-greybox').then(module => (
       { level: module.TREEHOUSE_TRAIL_GREYBOX_LEVEL, bonus: module.TREEHOUSE_TRAIL_GREYBOX_BONUS })) },
   // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run.
-  { id: 'banana-bay-greybox', parentKey: 'beachside-run',
+  { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
 ];
@@ -48,6 +51,12 @@ const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
 /** The id of the greybox copy opened from this campaign course, if it has one. */
 export function greyboxLevelFor(parentKey: string): string | null {
   return GREYBOX_LEVELS.find(level => level.parentKey === parentKey)?.id ?? null;
+}
+
+/** The copy opened from this campaign course, as the level picker lists it. */
+export function greyboxMenuEntry(parentKey: string): { id: string; name: string } | null {
+  const level = GREYBOX_LEVELS.find(candidate => candidate.parentKey === parentKey);
+  return level ? { id: level.id, name: level.name } : null;
 }
 
 export function isGreyboxLevel(id: string): boolean {

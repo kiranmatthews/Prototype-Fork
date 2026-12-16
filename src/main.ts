@@ -3736,7 +3736,9 @@ function editLevel(
     2600,
   );
 }
-ui.onLevelEdit = (id: string) => whenEditorLoaded(() => editLevel(id));
+ui.onLevelEdit = (id: string) => {
+  if (!downloadGreyboxThen(id, () => ui.onLevelEdit?.(id))) whenEditorLoaded(() => editLevel(id));
+};
 // NEW: a blank slate that joins the menu immediately.
 ui.onLevelNew = () => whenEditorLoaded(() => {
   const data = starterCustomLevel();
@@ -3937,7 +3939,17 @@ function applyQueuedDebugLevel(): void {
   ui.onLevelSelect(id);
 }
 
+/** The level picker lists greybox copies before their data is downloaded: picking or editing one
+ * downloads it first, then repeats the request. */
+function downloadGreyboxThen(id: string, then: () => void): boolean {
+  if (findLevel(id) || !isGreyboxLevel(id)) return false;
+  void downloadGreyboxLevel(id).then(() => { ui.refreshLevels(); then(); },
+    error => console.error(`Could not download the greybox level ${id}.`, error));
+  return true;
+}
+
 ui.onLevelSelect = (id) => {
+  if (downloadGreyboxThen(id, () => ui.onLevelSelect(id))) return;
   if (!findLevel(id)) return;
   if (gameFlow.isLoading) {
     queuedDebugLevel = id;
