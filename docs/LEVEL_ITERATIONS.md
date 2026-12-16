@@ -18611,6 +18611,38 @@ Checks, in Chromium at 1920 × 1080 on the release build:
 
 Built headlessly, the copy keeps the published course's 170 crates and 14 checkpoints, and its pad counts the grey room's 25 crates, as the published pad counts its room's. The level check, the build and the release size check passed: the release built for this check was 956 MB of its 1 GB budget, and the copy is a 6 MB file that downloads only when it is opened.
 
+## 2026-12-16 — Grey box copy of The Merchant Wreck
+
+First playable about 20 minutes after the request; ready to publish about 85 minutes after it.
+
+The Merchant Wreck (level id and progress key `drowned-crown`) now has a grey box copy, The Merchant Wreck (Grey Box), with a grey box copy of its bonus room, Bonus: The Captain’s Last Ledger (Grey Box). It is wired like the Treehouse Trail copy: GREY BOX beside PLAY on the Island Map, `?playtest&level=merchant-wreck-greybox`, and rows in the M menu's level picker right after The Merchant Wreck and its bonus. The bonus room is a level of its own, `bonus-merchant-wreck-greybox`. The files are `src/levels/merchant-wreck-greybox.json`, `src/levels/merchant-wreck-greybox-bonus.json` and `src/levels/merchant-wreck-greybox.ts`. They were made once from the published course's built data. They name no other level, file or address, and the hand-coded wreck builder never runs for them.
+
+The course kept 1,328 of 1,620 components. Spawn, kill height, camera rig, checkpoints, crates, the collectible crystal and every collision surface are unchanged. These were removed:
+
+- Small plant models: 15 palms, 10 potted plants and 4 boughs.
+- The tunnel of 11 wooden horseshoe arches over the first rope bridge.
+- The 30 decorative crystal clusters. The level's collectible crystal stays.
+- Treasure chests and gold piles: 10 hoard models (the crowned hoard included) and 14 treasure mounds.
+- Lanterns: 37 brass lanterns, 30 torches, 48 hanging lamp cords, 2 lantern stakes and the lantern posts.
+- Props: 30 cargo stacks, 2 cargo lighters, the naval cannon, 8 awnings and their 6 bearers, 8 hanging tackles and 3 rope collars.
+- The big skull arch at the end, with its sculpted stone backing, the rock lintel and its 2 masonry colliders.
+- Mattes and light cards: the 2 harbour image mattes and 12 light shafts.
+
+Every surface is untextured flat grey. The animated sea is gone: two flat blue sheets with no collision sit over the harbour and the moonpool, so a fall still reaches the kill height. The painted night sky became plain grey fog. The ship hulls, rocks, cliffs, docks, ropes and walkways stay as grey shapes. One small tuft that is part of a cavern rock model remains. The 6 moving platforms carry their own plain box mesh, so they draw flat grey like Waterfall Climb's.
+
+The bonus room kept 73 of 131 components. It lost all 57 background scenery models and the closed cabin backing behind them.
+
+Engine change: in a grey box level, wooden walkway boards and posts now draw in the scenery's flat grey (`jungleStyle: 'greybox'`), not in their wood colours.
+
+Checks: type-check, `npm run check:levels`, the build, the release-size check and the level-retirement test passed. In Chromium at 1280 × 720:
+- On the dev server, the copy's 17 checkpoints were toured with no console errors.
+- On the release build, the Island Map showed GREY BOX beside PLAY on The Merchant Wreck, and pressing it opened the copy with the rider grounded at spawn.
+- A fall into the harbour respawned the rider.
+- The bonus pad opened the grey box room.
+- Riding into the finish gate showed the results card.
+- The picker listed The Merchant Wreck, The Merchant Wreck Bonus, The Merchant Wreck (Grey Box) and The Merchant Wreck (Grey Box) Bonus, and picking either grey row downloaded and opened it.
+- No console errors were logged.
+
 ## 2026-12-16 — Grey box copy of Beach Street
 
 Beach Street's copy was first playable about 26 minutes after the request (10:47–11:13 UTC); browser checks of the bonus room, the M menu and the Island Map followed.
@@ -18635,7 +18667,7 @@ Only campaign courses get a bonus pad placed for them, so the copy authors the p
 Checks:
 
 - Type-check, the level check, the release build and the release-size check passed.
-- With this copy on top of today's other grey box copies, the release build ran the Vite process out of its 4 GB heap during the release-asset step (current main alone still fitted). `npm run build` now gives Vite 8 GB; the type-check keeps 4 GB.
+- The release build needs the larger Vite heap that main gained at the same time (6 GB); with 4 GB, this copy on top of today's other copies ran the release-asset step out of memory.
 - After the merge, the M menu lists Beach Street (Grey Box) Bonus too, and `?playtest&level=bonus-beach-street-greybox` opens the room.
 - The copy was tested in a browser from the release build at 1440×900:
   - The Island Map's GREY BOX action on Beach Street, with G, opens the copy.

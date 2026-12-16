@@ -14448,6 +14448,11 @@ export class Level {
     // its native support, rail and barrier data stays available to the editor.
     if(!c.artProxy){
       const [planks,poles]=buildWoodPathMeshes(layout,c.seed??7319,c.plankPalette,c.polePalette);
+      // A greybox level draws a walkway's boards and posts in the scenery's one flat grey.
+      if(this.jungleStyle==='greybox'){
+        const grey=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR});
+        for(const part of [planks,poles])part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=grey;});
+      }
       this.root.add(planks,poles);
     }
 

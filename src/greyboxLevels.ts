@@ -84,6 +84,12 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: Quayside Cargo (Grey Box)',
     load: () => import('./levels/uga-ambush-greybox').then(module => (
       { level: module.UGA_AMBUSH_GREYBOX_LEVEL, bonus: module.UGA_AMBUSH_GREYBOX_BONUS })) },
+  // The Merchant Wreck's campaign entry keeps the level id and progress key of its earlier name, The
+  // Drowned Crown.
+  { id: 'merchant-wreck-greybox', name: 'The Merchant Wreck (Grey Box)', parentKey: 'drowned-crown',
+    bonusName: 'Bonus: The Captain’s Last Ledger (Grey Box)',
+    load: () => import('./levels/merchant-wreck-greybox').then(module => (
+      { level: module.MERCHANT_WRECK_GREYBOX_LEVEL, bonus: module.MERCHANT_WRECK_GREYBOX_BONUS })) },
   // Beach Street's campaign entry has the progress key 'coastal'.
   { id: 'beach-street-greybox', name: 'Beach Street (Grey Box)', parentKey: 'coastal',
     bonusName: 'Bonus: Rooftop Deliveries (Grey Box)',
