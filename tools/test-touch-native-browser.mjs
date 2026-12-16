@@ -16,10 +16,11 @@ try {
     page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await page.goto(`${base}touch-controls-review.html`,{waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(()=>window.__touchReview?.frames>2,null,{timeout:60000});
-    const layout=await page.locator('.tc-btn,.tc-trigger,.tc-arrow,.tc-pause').evaluateAll(els=>els.map(e=>{
+    const layout=await page.locator('.tc-btn,.tc-trigger,.tc-pause').evaluateAll(els=>els.map(e=>{
       const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,action:s.touchAction};
     }));
-    assert.equal(layout.length,11);
+    assert.equal(layout.length,7);
+    assert.equal(await page.locator('.tc-stick').count(),0,'the thumb-stick is drawn before a touch');
     for(const r of layout) {assert.ok(r.w>=48&&r.h>=48);assert.ok(r.x>=8&&r.y>=0&&r.right<=width-8&&r.bottom<=height-10);assert.equal(r.action,'none');}
     await page.screenshot({path:`${output}/${width}x${height}-native.png`});
     await page.evaluate(()=>window.__touchReview.clear());
@@ -41,10 +42,13 @@ try {
     await page.waitForFunction(()=>window.__touchReview.samples.some(s=>s.brakeHeld));
     // Per-contact ownership and release routing use real browser propagation.
     const sequence=await page.evaluate(()=>{
-      const t=window.__touch,z=document.querySelector('.tc-right'),l=document.querySelector('.tc-left'),r=document.querySelector('.tc-pad').getBoundingClientRect();
+      const t=window.__touch,z=document.querySelector('.tc-right'),l=document.querySelector('.tc-left'),r=l.getBoundingClientRect();
       const fire=(el,type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,clientX:x,clientY:y,button:0,buttons:type==='pointerup'?0:1}));
       const b=key=>{const r=document.querySelector(`[data-touch-button="${key}"]`).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
-      fire(l,'pointerdown',401,r.x+r.width/2,r.y+20);fire(z,'pointerdown',402,...b('x'));fire(z,'pointerdown',403,...b('tri'));
+      // The stick centres where the thumb lands; a 65 px push up is a full one.
+      const sx=r.x+r.width/2,sy=r.bottom-60;
+      fire(l,'pointerdown',401,sx,sy);const landed=[t.moveX,t.moveY,document.querySelectorAll('.tc-stick').length];
+      fire(window,'pointermove',401,sx,sy-65);fire(z,'pointerdown',402,...b('x'));fire(z,'pointerdown',403,...b('tri'));
       const held=[t.moveY,t.jumpHeld,t.grindHeld];fire(window,'pointerup',402,...b('x'));
       const partial=[t.moveY,t.jumpHeld,t.grindHeld];fire(window,'pointercancel',403,...b('tri'));fire(window,'pointerup',401,r.x,r.y);
       const neutral=[t.moveX,t.moveY,t.jumpHeld,t.grindHeld];
@@ -55,8 +59,9 @@ try {
       const gesture=new Event('gesturestart',{bubbles:true,cancelable:true});z.dispatchEvent(gesture);
       const context=new MouseEvent('contextmenu',{bubbles:true,cancelable:true});z.dispatchEvent(context);
       fire(z,'pointerdown',405,...b('x'));window.dispatchEvent(new Event('blur'));const blur=blocked();
-      return {held,partial,neutral,menu,stale,blur,gesturePrevented:gesture.defaultPrevented,contextPrevented:context.defaultPrevented};
+      return {landed,held,partial,neutral,menu,stale,blur,gesturePrevented:gesture.defaultPrevented,contextPrevented:context.defaultPrevented};
     });
+    assert.deepEqual(sequence.landed,[0,0,1],'a touch alone must draw the stick and steer nothing');
     assert.deepEqual(sequence.held,[1,true,true]);assert.deepEqual(sequence.partial,[1,false,true]);assert.deepEqual(sequence.neutral,[0,0,false,false]);
     for(const key of ['menu','stale','blur'])assert.deepEqual(sequence[key],[0,0,false,false,false,false]);
     assert.equal(sequence.gesturePrevented,true);assert.equal(sequence.contextPrevented,true);

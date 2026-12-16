@@ -33,15 +33,21 @@ with sync_playwright() as pw:
   native=page.evaluate('''() => {const c=window.__game.renderer.domElement;return [c.width,c.height,innerWidth,innerHeight,devicePixelRatio]}''')
   assert native[:2]==[int(n*native[4]) for n in native[2:4]],native
   report['nativePortrait']=native
-  pad=page.locator('.tc-pad').bounding_box();x=pad['x']+pad['width']/2;y=pad['y']+pad['height']*.18
-  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});frames(35)
+  # The thumb-stick centres where the thumb lands: touch, then push 70 px up.
+  zone=page.locator('.tc-left').bounding_box();x=zone['x']+zone['width']*.45;y=zone['y']+zone['height']-90
+  landed={'x':x,'y':y,'id':1};pushed={'x':x,'y':y-70,'id':1}
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[landed]})
+  assert page.evaluate('window.__touch.moveX===0 && window.__touch.moveY===0'), 'A touch alone steered'
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[pushed]});frames(35)
   cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});frames(15)
   report['afterTouch']=page.evaluate('window.__game.player.pos.toArray()')
-  assert report['afterTouch'][2]<report['start'][2]-2,'Touch pad did not move the player'
+  assert report['afterTouch'][2]<report['start'][2]-2,'Thumb-stick did not move the player'
   assert page.evaluate('!window.__game.player.freeSkate'), 'Direction alone mounted the board'
   page.screenshot(path=str(out/'play-portrait.png'))
   jump=page.locator('.tc-btn[aria-label="Jump"]').bounding_box()
-  fingers=[{'x':x,'y':y,'id':1},{'x':jump['x']+jump['width']/2,'y':jump['y']+jump['height']/2,'id':2}]
+  fingers=[pushed,{'x':jump['x']+jump['width']/2,'y':jump['y']+jump['height']/2,'id':2}]
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[landed]})
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[pushed]})
   cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':fingers})
   page.wait_for_function('window.__game.player.freeSkate',timeout=30000)
   cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});frames(90)

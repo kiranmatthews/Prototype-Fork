@@ -15,7 +15,7 @@ const INK = ".storm-dialogue-ui, .storm-replay-ui, .world-map-ui, .tc-zone, .tc-
 // Include only semantic nodes whose ink the painters below actually read.
 // Layout/style values are sampled every rendered frame: CSS transitions and
 // hover/focus never wait for a mutation observer or a lower-rate UI clock.
-const PAINT_NODES = ".world-map-ui, .world-map-island-name, .world-map-level-card, .world-map-enter-touch, .world-map-action, .world-map-action .secondary-silver, .world-map-action > span, .world-map-action kbd, .storm-face-label, .storm-face-transport, .storm-face-transport > *, .tc-zone, .tc-pad, .tc-btn, .tc-trigger, .tc-glyph, .tc-label, .tc-contact, .tc-look-cue, .tc-pause, .tc-arrow, .tc-pause span, .game-cartoon-cursor";
+const PAINT_NODES = ".world-map-ui, .world-map-island-name, .world-map-level-card, .world-map-enter-touch, .world-map-action, .world-map-action .secondary-silver, .world-map-action > span, .world-map-action kbd, .storm-face-label, .storm-face-transport, .storm-face-transport > *, .tc-zone, .tc-stick, .tc-stick-body, .tc-stick-ring, .tc-stick-halo, .tc-stick-heading, .tc-stick-ghost, .tc-stick-thumb, .tc-btn, .tc-trigger, .tc-glyph, .tc-label, .tc-contact, .tc-look-cue, .tc-pause, .tc-pause span, .game-cartoon-cursor";
 const PAINT_STYLES = [
   'display', 'opacity', 'backgroundColor', 'borderTopWidth', 'borderTopColor',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius',
@@ -47,7 +47,7 @@ export class GameInterfaceSurface {
       // This DOM ink is already invisible and mirrored into WebGL. Leaving
       // nine frosted-glass backdrops active still asks the browser to blur the
       // moving canvas at native device resolution, even when the game is 540p.
-      "body.game-interface-composited :is(.tc-arrow,.tc-btn,.tc-pause) { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }";
+      "body.game-interface-composited :is(.tc-btn,.tc-pause) { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }";
     document.head.appendChild(style);
     document.fonts?.addEventListener('loadingdone', this.invalidate);
     document.fonts?.addEventListener('loadingerror', this.invalidate);
@@ -237,15 +237,12 @@ export class GameInterfaceSurface {
     }
   }
   private paintTouch(ctx: CanvasRenderingContext2D): void {
-    for (const pad of document.querySelectorAll<HTMLElement>(".tc-pad, .tc-btn, .tc-trigger, .tc-look-cue, .tc-pause")) {
+    for (const stick of document.querySelectorAll<HTMLElement>(".tc-stick")) this.paintStick(ctx, stick);
+    for (const pad of document.querySelectorAll<HTMLElement>(".tc-btn, .tc-trigger, .tc-look-cue, .tc-pause")) {
       const zone = pad.closest(".tc-zone, .tc-look");
       if (!this.visible(pad) || (zone && !this.visible(zone))) continue;
       this.box(ctx,pad);
-      if (pad.matches(".tc-pad")) {
-        for (const arrow of pad.querySelectorAll<HTMLElement>(".tc-arrow")) { this.box(ctx,arrow); this.text(ctx,arrow); }
-        const contact = pad.querySelector<HTMLElement>('.tc-contact');
-        if (this.visible(contact)) this.box(ctx,contact);
-      } else if (pad.matches(".tc-pause")) {
+      if (pad.matches(".tc-pause")) {
         for (const bar of pad.querySelectorAll<HTMLElement>("span")) this.box(ctx,bar);
       } else if (pad.matches('.tc-look-cue')) {
         const contact = pad.querySelector<HTMLElement>('.tc-contact');
@@ -263,6 +260,60 @@ export class GameInterfaceSurface {
         ctx.stroke(); ctx.restore();
       }
     }
+  }
+  /** Shopify skate's thumb-stick. Its plates, rings and thumb are boxes read
+   * from the page, entrance and fade included; the arc, chevrons and the
+   * thumb's ring are drawn here from the push the controls record on it. */
+  private paintStick(ctx: CanvasRenderingContext2D, stick: HTMLElement): void {
+    const zone = stick.closest(".tc-zone");
+    const body = stick.querySelector<HTMLElement>(".tc-stick-body");
+    const thumb = stick.querySelector<HTMLElement>(".tc-stick-thumb");
+    if (!this.visible(stick) || (zone && !this.visible(zone)) || !this.visible(body) || !this.visible(thumb)) return;
+    const [tx = 0, ty = 0] = (stick.dataset.push ?? "").split(",").map(Number);
+    const pull = Math.min(1, Math.hypot(tx, ty) / 56);
+    const tilted = stick.classList.contains("tc-stick-tilt");
+    const { rect: plate, style: plateStyle } = this.measure(body);
+    const cx = plate.x + plate.width / 2, cy = plate.y + plate.height / 2, scale = plate.width / 118;
+    ctx.save(); ctx.globalAlpha *= Number(this.measure(stick).style.opacity);
+    this.box(ctx, body);
+    // The plate's own entrance fades and grows everything that rides on it.
+    ctx.globalAlpha *= Number(plateStyle.opacity);
+    ctx.strokeStyle = "#1e0b2e38"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, plate.width / 2 + .5, 0, Math.PI * 2); ctx.stroke();
+    for (const ring of stick.querySelectorAll<HTMLElement>(".tc-stick-ring, .tc-stick-halo")) if (this.visible(ring)) this.box(ctx, ring);
+    const heading = stick.querySelector<HTMLElement>(".tc-stick-heading");
+    if (this.visible(heading)) {
+      ctx.save(); ctx.globalAlpha *= Number(this.measure(heading).style.opacity);
+      ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.rotate(Math.atan2(tx, -ty));
+      ctx.lineCap = ctx.lineJoin = "round";
+      const reach = Math.PI * 52 / 180;
+      ctx.strokeStyle = tilted ? "#c288f7" : "#fff"; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(0, 0, 59, -Math.PI / 2 - reach, -Math.PI / 2 + reach); ctx.stroke();
+      // The chevrons lead the thumb outward; the second joins at a full push.
+      ctx.translate(0, -pull * 56);
+      const chevrons = new Path2D(tilted ? "M-10 -37L0 -47L10 -37M-9 -45L0 -54L9 -45" : "M-10 -37L0 -47L10 -37");
+      ctx.strokeStyle = "#1e0b2eb8"; ctx.lineWidth = 6.4; ctx.stroke(chevrons);
+      ctx.strokeStyle = tilted ? "#c288f7" : "#fff"; ctx.lineWidth = 3.6; ctx.stroke(chevrons);
+      ctx.restore();
+    }
+    for (const ghost of stick.querySelectorAll<HTMLElement>(".tc-stick-ghost")) if (this.visible(ghost)) this.box(ctx, ghost);
+    const { rect: knob, style: knobStyle } = this.measure(thumb);
+    const kx = knob.x + knob.width / 2, ky = knob.y + knob.height / 2, radius = knob.width / 2;
+    // Canvas shadows are measured in backing pixels, not in the page's.
+    const backing = ctx.getTransform().a;
+    ctx.save();
+    ctx.shadowColor = "#1e0b2e4d"; ctx.shadowBlur = 4 * backing; ctx.shadowOffsetY = 2 * backing;
+    ctx.fillStyle = knobStyle.backgroundColor;
+    ctx.beginPath(); ctx.arc(kx, ky, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    this.box(ctx, thumb);
+    if (stick.classList.contains("tc-stick-pull") || tilted) {
+      ctx.strokeStyle = tilted ? "#b678f2" : "#c288f7"; ctx.lineWidth = 3.5 * scale;
+      ctx.beginPath(); ctx.arc(kx, ky, radius - 3.25 * scale, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = "#1e0b2e"; ctx.lineWidth = 1.5 * scale;
+    ctx.beginPath(); ctx.arc(kx, ky, 9.25 * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
   }
   private paintCursor(ctx: CanvasRenderingContext2D): void {
     const cursor = document.querySelector(".game-cartoon-cursor");

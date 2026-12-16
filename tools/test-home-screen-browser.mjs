@@ -83,8 +83,10 @@ try {
   assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight, visualViewport.scale]), [867, 669, 1]);
   await checkGame(951, 669);
   const right = await page.locator('.tc-cluster').boundingBox();
-  assert.equal(right.x + right.width, 951 - 16, 'the action buttons mirror the pad across the display');
-  assert.equal((await page.locator('.tc-pad').boundingBox()).x, 16);
+  assert.equal(right.x + right.width, 951 - 16, 'the action buttons sit a margin in from the display edge');
+  // The thumb-stick has no fixed place: its zone is the display's left half.
+  const stickZone = await page.locator('.tc-left').evaluate(el => { const r = el.getBoundingClientRect(); return [r.x, r.right]; });
+  assert.deepEqual(stickZone, [0, 951 / 2], 'the thumb-stick zone is the left half of the display');
   for (const [key, action] of Object.entries({ x: 'jumpHeld', o: 'grabHeld', sq: 'spinHeld', tri: 'grindHeld' })) {
     const box = await page.locator('[data-touch-button="' + key + '"]').boundingBox();
     if (key === 'o') assert.ok(box.x + box.width / 2 > 867, 'Grab must exercise the column');

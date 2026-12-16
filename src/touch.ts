@@ -1,6 +1,7 @@
-// Mobile touch controls: an 8-way D-pad, face-button diamond, visible
-// R2/L2 controls, pause and a gentle camera peek. Legacy vertical flicks in
-// empty right-hand space remain available alongside the explicit triggers.
+// Mobile touch controls: Shopify skate's floating thumb-stick on the left,
+// the face-button diamond, visible R2/L2 controls, pause and a gentle camera
+// peek. Legacy vertical flicks in empty right-hand space remain available
+// alongside the explicit triggers.
 // Active only on coarse-pointer devices (or force-enabled with '?touch' for
 // testing) — desktop keeps keyboard/gamepad
 // untouched. The same class also flips the HUD into its compact phone layout
@@ -14,8 +15,8 @@ import { sfx } from './audio';
 import { bindLabel } from './i18n';
 import { TouchScreenAwake } from './touchScreenAwake';
 
-// 8 sectors, 45° apart, index 0 = East, counter-clockwise (atan2 space).
-// Diagonals emit both axes at ±1; Input's unit-clamp normalizes them.
+// 8 sectors, 45° apart, index 0 = East, counter-clockwise (atan2 space): the
+// stick's coarse heading, kept for the one-pulse direction tap.
 const SECTOR_XY: [number, number][] = [
   [1, 0],
   [1, 1],
@@ -26,6 +27,36 @@ const SECTOR_XY: [number, number][] = [
   [0, -1],
   [1, -1],
 ];
+
+// The left thumb-stick is Shopify skate's, measure for measure. It centres
+// wherever the thumb lands and stays there: the pad does not follow the thumb.
+const STICK_REACH_PX = 65; // thumb travel for a full push (their 130 px pad)
+const STICK_THUMB_PX = 56; // how far the drawn thumb rides at a full push
+const STICK_DEAD = 0.125; // share of the reach that reads as no push at all
+const STICK_SPAN = 0.8; // share of the reach from the dead zone to a full push
+const STICK_PULL = 0.15; // the drawn thumb takes its lilac ring
+const STICK_TILT = 0.82; // the drawn thumb fills and the second chevron shows
+const STICK_GHOST_PX = 8; // lifting from further out leaves two fading ghosts
+const STICK_RELEASE_MS = 320; // the released stick is gone from the page
+const STICK_HEADING =
+  '<svg viewBox="-80 -80 160 160" aria-hidden="true">' +
+  '<circle class="tc-stick-arc" r="59" pathLength="360" stroke-dasharray="104 256" stroke-dashoffset="-218"/>' +
+  '<g><path class="tc-stick-chev-ink" d="M-10 -33L0 -43L10 -33"/>' +
+  '<path class="tc-stick-chev-ink tc-stick-chev2" d="M-9 -45L0 -54L9 -45"/>' +
+  '<path class="tc-stick-chev" d="M-10 -33L0 -43L10 -33"/>' +
+  '<path class="tc-stick-chev tc-stick-chev2" d="M-9 -45L0 -54L9 -45"/></g></svg>';
+
+interface TouchStick {
+  root: HTMLElement;
+  body: HTMLElement;
+  heading: HTMLElement;
+  chevrons: Element | null;
+  thumb: HTMLElement;
+  x0: number; // where the thumb landed: the stick's centre
+  y0: number;
+  tx: number; // the drawn thumb's offset from that centre
+  ty: number;
+}
 
 interface BtnDef {
   key: 'x' | 'o' | 'sq' | 'tri';
@@ -39,7 +70,7 @@ interface BtnDef {
 
 // diamond offsets in % of the cluster box from its centre — at 38% button
 // size, ±31% puts every button edge EXACTLY at the box edge (no overflow,
-// no clipping, even visual padding against the mirrored D-pad)
+// no clipping, even visual padding against the screen edge)
 const BTNS: BtnDef[] = [
   { key: 'tri', glyph: '△', label: 'Grind', dx: 0, dy: -31, tickRate: 2.4 },
   { key: 'o', glyph: '○', label: 'Grab', dx: 31, dy: 0, tickRate: 2.0 },
@@ -86,18 +117,17 @@ export class TouchControls {
 
   private triggerPulses = new Map<number, { key: TriggerKey; until: number; pending: boolean; oneFrame?: boolean; shown?: boolean }>();
   private triggerObserved = new Set<number>();
-  private dirIdx = -1; // active D-pad sector, -1 = neutral (hysteresis state)
-  private padPointer: number | null = null;
+  private dirIdx = -1; // the stick's coarse sector, -1 = inside the dead zone
+  private padPointer: number | null = null; // the finger on the thumb-stick
+  private stickZone!: HTMLElement;
+  private stick: TouchStick | null = null; // drawn only while that finger is down
   private lookPointer: number | null = null;
   private lookStartX = 0;
   private lookStartY = 0;
-  private padEl!: HTMLElement;
-  private padContact!: HTMLElement;
   private lookCue!: HTMLElement;
   private lookContact!: HTMLElement;
   private pauseEl!: HTMLButtonElement;
   private pausePointer: number | null = null;
-  private arrowEls!: Record<'up' | 'down' | 'left' | 'right', HTMLElement>;
   private btnEls = new Map<string, HTMLElement>();
   private prevBtn = { x: false, o: false, sq: false, tri: false };
   // Unconsumed edges retain their owners. Cancelling one finger must never
@@ -123,7 +153,7 @@ export class TouchControls {
   private triggerTouches = new Map<number, TriggerKey>();
   private triggerEls = new Map<TriggerKey, HTMLButtonElement>();
   private layoutDirty = true;
-  private padBounds!: DOMRect;
+  private stickZoneBounds!: DOMRect;
   private buttonBounds = new Map<BtnDef['key'], DOMRect>();
   private viewportWidth = window.innerWidth;
   private viewportHeight = window.innerHeight;
@@ -144,7 +174,7 @@ export class TouchControls {
     }
     document.body.classList.add('tc-on');
     this.injectStyle();
-    this.buildDpad();
+    this.buildStick();
     this.buildButtons();
     this.buildLookSurface();
     this.buildPauseButton();
@@ -241,7 +271,7 @@ export class TouchControls {
     }
   }
 
-  /** One discrete map-navigation pulse from the most recent D-pad sector. */
+  /** One discrete direction pulse from the stick's most recent heading. */
   consumeDirectionTap(): [number, number] | null {
     const tap = this.directionTap;
     this.directionTap = null;
@@ -276,9 +306,7 @@ export class TouchControls {
     const owner = this.pointerOwners.get(id)!;
     if (id === this.padPointer) {
       this.padPointer = null; this.dirIdx = -1;
-      this.moveX = this.moveY = 0; this.paintArrows();
-      this.padEl.classList.remove('engaged');
-      this.padContact.style.left = this.padContact.style.top = '50%';
+      this.moveX = this.moveY = 0; this.releaseStick();
       if (cancelled && this.directionOwner === owner) this.directionTap = null;
     }
     if (id === this.lookPointer) this.clearLook();
@@ -459,7 +487,7 @@ export class TouchControls {
 
   private measureLayout(): void {
     if (!this.layoutDirty) return;
-    if (this.padEl) this.padBounds = this.padEl.getBoundingClientRect();
+    if (this.stickZone) this.stickZoneBounds = this.stickZone.getBoundingClientRect();
     for (const [key, el] of this.btnEls) this.buttonBounds.set(key as BtnDef['key'], el.getBoundingClientRect());
     this.layoutDirty = false;
   }
@@ -571,98 +599,112 @@ export class TouchControls {
     document.body.appendChild(button);
   }
 
-  // ---------- D-PAD (left zone) ----------
+  // ---------- THUMB-STICK (left zone) ----------
 
-  private buildDpad(): void {
+  private buildStick(): void {
     const zone = document.createElement('div');
     zone.className = 'tc-zone tc-left';
     zone.setAttribute('role', 'group'); zone.setAttribute('aria-label', 'Movement controls');
-    const pad = document.createElement('div');
-    pad.className = 'tc-pad';
-    this.padEl = pad;
-    const arrows = {} as Record<'up' | 'down' | 'left' | 'right', HTMLElement>;
-    const glyphs = { up: '▲', down: '▼', left: '◀', right: '▶' } as const;
-    for (const dir of ['up', 'down', 'left', 'right'] as const) {
-      const a = document.createElement('div');
-      a.className = `tc-arrow tc-a-${dir}`;
-      a.textContent = glyphs[dir];
-      pad.appendChild(a);
-      arrows[dir] = a;
-    }
-    this.arrowEls = arrows;
-    const contact = document.createElement('div');
-    contact.className = 'tc-contact tc-pad-contact';
-    contact.setAttribute('aria-hidden', 'true');
-    pad.appendChild(contact); this.padContact = contact;
-    zone.appendChild(pad);
+    this.stickZone = zone;
     document.body.appendChild(zone);
 
-    // One continuous surface: the WHOLE lower-left zone steers relative to the
-    // visible pad's centre, so the invisible hit area is far bigger than the
-    // drawn arrows and the thumb can slide between directions without lifting.
+    // One continuous surface: the stick centres wherever the thumb lands in
+    // the lower-left zone, so there is no fixed target to find by feel and
+    // nothing drawn over the game until it is touched.
     const down = (e: PointerEvent): void => {
       if (!this.accepts(e) || this.padBlocked() || this.padPointer !== null) return; // first touch drives, extras ignored
       this.padPointer = e.pointerId;
       this.capture(zone, e);
-      this.padEl.classList.add('engaged');
-      this.steer(e.clientX, e.clientY);
+      this.showStick(e.clientX, e.clientY);
       e.preventDefault();
     };
     zone.addEventListener('pointerdown', down);
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  private steer(cx: number, cy: number): void {
+  /** A fresh stick for each touch, so its entrance always plays and the one
+   * before can finish fading underneath. The zone is its positioning parent:
+   * the filtered presentation hides the zone's ink without moving it. */
+  private showStick(x: number, y: number): void {
     this.measureLayout();
-    const r = this.padBounds;
-    const dx = cx - (r.left + r.width / 2);
-    const dy = cy - (r.top + r.height / 2);
-    const dist = Math.hypot(dx, dy);
-    const reach = Math.max(1, Math.min(r.width, r.height) * .37);
-    const scale = Math.min(1, reach / Math.max(dist, 1));
-    this.padContact.style.left = `${r.width / 2 + dx * scale}px`;
-    this.padContact.style.top = `${r.height / 2 + dy * scale}px`;
-    // radial hysteresis: engage past 16px, only drop back to neutral inside 10px
-    if (this.dirIdx === -1 && dist < 16) return;
-    if (dist < 10) {
-      this.dirIdx = -1;
-      this.moveX = 0;
-      this.moveY = 0;
-      this.paintArrows();
-      return;
-    }
-    const ang = Math.atan2(-dy, dx); // screen-up = +Y = forward
-    const idx = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
-    if (this.dirIdx !== -1 && idx !== this.dirIdx) {
-      // angular hysteresis: hold the current sector until the thumb is
-      // clearly (30° > the 22.5° boundary) into a neighbour — no flicker
-      // when resting right on a boundary.
-      // The wrap has to fold into [0,PI] the hard way. `centre` runs 0..315deg
-      // but atan2 returns -180..180deg, so the raw gap reaches 315+180=495deg;
-      // the old `2PI - diff` only corrects a gap under 2PI, and past that it
-      // went NEGATIVE, which sails under the 30deg test and pins the sector.
-      // That locked the whole bottom of the pad: down-right could not step to
-      // down, down could not step to down-left, down-left could not step to
-      // left — the thumb had to be lifted back to the dead zone to escape.
-      const centre = this.dirIdx * (Math.PI / 4);
-      const diff = Math.abs(((ang - centre + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-      if (diff < (Math.PI / 180) * 30) return;
-    }
-    if (idx !== this.dirIdx) {
-      this.dirIdx = idx;
-      [this.moveX, this.moveY] = SECTOR_XY[idx];
-      this.directionTap = [this.moveX, this.moveY];
-      this.directionOwner = this.pointerOwners.get(this.padPointer!)!;
-      this.paintArrows();
-    }
+    const part = (className: string, parent?: HTMLElement): HTMLElement => {
+      const el = document.createElement('div'); el.className = className; parent?.appendChild(el); return el;
+    };
+    const root = part('tc-stick');
+    root.setAttribute('aria-hidden', 'true');
+    root.style.left = `${x - this.stickZoneBounds.left}px`;
+    root.style.top = `${y - this.stickZoneBounds.top}px`;
+    root.dataset.push = '0,0';
+    const body = part('tc-stick-body', root);
+    part('tc-stick-ring', body); part('tc-stick-halo', body);
+    const heading = part('tc-stick-heading', body);
+    heading.innerHTML = STICK_HEADING;
+    const thumb = part('tc-stick-thumb', body);
+    this.stick = { root, body, heading, chevrons: heading.querySelector('g'), thumb, x0: x, y0: y, tx: 0, ty: 0 };
+    this.stickZone.appendChild(root);
   }
 
-  private paintArrows(): void {
-    const a = this.arrowEls;
-    a.right.classList.toggle('on', this.moveX > 0);
-    a.left.classList.toggle('on', this.moveX < 0);
-    a.up.classList.toggle('on', this.moveY > 0);
-    a.down.classList.toggle('on', this.moveY < 0);
+  private steer(cx: number, cy: number): void {
+    const stick = this.stick;
+    if (!stick) return;
+    // The thumb's offset over the reach, held at the rim once it passes it.
+    let vx = (cx - stick.x0) / STICK_REACH_PX;
+    let vy = (stick.y0 - cy) / STICK_REACH_PX; // screen-up = +Y = forward
+    const reach = Math.hypot(vx, vy);
+    if (reach > 1) { vx /= reach; vy /= reach; }
+    // Shopify's response: nothing inside the dead zone, then a straight ramp
+    // that is already a full push a little short of the rim.
+    const n = Math.min(1, reach);
+    const push = n < STICK_DEAD ? 0 : Math.min(1, (n - STICK_DEAD) / STICK_SPAN);
+    this.moveX = push ? (vx / n) * push : 0;
+    this.moveY = push ? (vy / n) * push : 0;
+    const sector = push ? ((Math.round(Math.atan2(vy, vx) / (Math.PI / 4)) % 8) + 8) % 8 : -1;
+    if (sector !== this.dirIdx) {
+      this.dirIdx = sector;
+      if (sector !== -1) {
+        this.directionTap = [SECTOR_XY[sector][0], SECTOR_XY[sector][1]];
+        this.directionOwner = this.pointerOwners.get(this.padPointer!)!;
+      }
+    }
+    this.paintStick(vx * STICK_THUMB_PX, -vy * STICK_THUMB_PX);
+  }
+
+  /** The drawn thumb rides the finger; an arc and chevrons point the way, and
+   * the thumb takes a ring, then fills, as the push deepens. Drawn in half
+   * pixels: a thumb at rest trembles by less, and must not redraw the stick. */
+  private paintStick(x: number, y: number): void {
+    const stick = this.stick!;
+    const tx = Math.round(x * 2) / 2 || 0, ty = Math.round(y * 2) / 2 || 0;
+    if (tx === stick.tx && ty === stick.ty) return;
+    stick.tx = tx; stick.ty = ty;
+    const pull = Math.min(1, Math.hypot(tx, ty) / STICK_THUMB_PX);
+    stick.thumb.style.transform = `translate(${tx}px, ${ty}px)`;
+    stick.heading.style.opacity = String(Math.max(0, Math.min(1, (pull - .12) / .3)));
+    stick.heading.style.transform = `rotate(${Math.atan2(tx, -ty) * 180 / Math.PI}deg)`;
+    stick.chevrons?.setAttribute('transform', `translate(0 ${-pull * STICK_THUMB_PX})`);
+    stick.root.classList.toggle('tc-stick-pull', pull > STICK_PULL);
+    stick.root.classList.toggle('tc-stick-tilt', pull >= STICK_TILT);
+    // The Canvas mirror draws the arc and chevrons from this same offset.
+    stick.root.dataset.push = `${tx},${ty}`;
+  }
+
+  /** Lift: the thumb springs home past two ghosts of where it was, and the
+   * stick fades away. Nothing is left on screen until the next touch. */
+  private releaseStick(): void {
+    const stick = this.stick;
+    if (!stick) return;
+    this.stick = null;
+    const { root, body, thumb, tx, ty } = stick;
+    root.classList.add('tc-stick-released');
+    root.classList.remove('tc-stick-tilt'); root.classList.remove('tc-stick-pull');
+    if (Math.hypot(tx, ty) > STICK_GHOST_PX) for (const share of [.62, .28]) {
+      const ghost = document.createElement('div');
+      ghost.className = 'tc-stick-ghost';
+      ghost.style.transform = `translate(${tx * share}px, ${ty * share}px)`;
+      body.insertBefore(ghost, thumb);
+    }
+    thumb.style.transform = 'translate(0px, 0px)';
+    setTimeout(() => root.remove(), STICK_RELEASE_MS);
   }
 
   // ---------- FACE BUTTONS + R2 SWIPE (right zone) ----------
@@ -945,20 +987,15 @@ export class TouchControls {
       html[data-status-column] body.tc-on { --tc-right-edge: 16px; }
       html[data-status-column] .tc-zone { width: calc(var(--vw) / 2); }
       html[data-status-column] .tc-right { left: calc(var(--vw) / 2); right: auto; }
-      /* the two groups: identical footprint, identical height, identical
-         distance from their screen edge — a matched pair */
-      .tc-pad, .tc-cluster {
+      .tc-cluster {
         position: absolute;
-        bottom: var(--tc-bottom-edge);
+        bottom: var(--tc-bottom-edge); right: var(--tc-right-edge);
         width: var(--tc-size); height: var(--tc-size);
         pointer-events: none;
       }
-      .tc-pad { left: var(--tc-left-edge); }
-      .tc-cluster { right: var(--tc-right-edge); }
-      .tc-pad { border-radius: 50%; background: rgba(19,32,41,.22); }
       /* Fixed geometry and instant ink: highlights cannot move hit targets.
          No backdrop filters or perpetual animation on a phone GPU. */
-      .tc-arrow, .tc-btn, .tc-trigger {
+      .tc-btn, .tc-trigger {
         box-sizing: border-box;
         background: var(--tc-fill); border: 2px solid var(--tc-edge);
         box-shadow: 0 2px 6px rgba(0,0,0,.35);
@@ -967,19 +1004,9 @@ export class TouchControls {
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
       }
-      .tc-arrow {
-        position: absolute; width: max(48px, 34%); height: max(48px, 34%);
-        border-radius: 22%;
-        display: flex; align-items: center; justify-content: center;
-        font: 600 clamp(13px, 4vw, 19px)/1 -apple-system, system-ui, sans-serif;
-      }
-      .tc-arrow.on, .tc-btn.on, .tc-trigger.on {
+      .tc-btn.on, .tc-trigger.on {
         background: var(--tc-active); border-color: #fff2ce; color: #202e36;
       }
-      .tc-a-up { left: 33%; top: 0; border-radius: 30% 30% 14% 14%; }
-      .tc-a-down { left: 33%; bottom: 0; border-radius: 14% 14% 30% 30%; }
-      .tc-a-left { left: 0; top: 33%; border-radius: 30% 14% 14% 30%; }
-      .tc-a-right { right: 0; top: 33%; border-radius: 14% 30% 30% 14%; }
       .tc-btn {
         position: absolute; width: max(48px, 38%); height: max(48px, 38%);
         transform: translate(-50%, -50%);
@@ -998,8 +1025,71 @@ export class TouchControls {
       .tc-trigger .tc-glyph { font-size: 17px; }
       .tc-btn:focus-visible, .tc-trigger:focus-visible, .tc-pause:focus-visible { outline: 3px solid #ffd278; outline-offset: 3px; }
       .tc-contact { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%,-50%); box-sizing: border-box; border: 2px solid #fff4dc; border-radius: 50%; background: #f6ad45; pointer-events: none; }
-      .tc-pad-contact { opacity: .35; }
-      .tc-pad.engaged .tc-pad-contact { opacity: 1; }
+
+      /* ---------- Shopify skate's thumb-stick ----------
+         Their sizes, colours and timings. It is drawn where the thumb lands,
+         plays each of its animations once, and is removed after the lift.
+         Radii are lengths, not percentages: the Canvas mirror reads them. */
+      .tc-stick {
+        position: absolute; width: 118px; height: 118px; margin: -59px 0 0 -59px;
+        pointer-events: none; -webkit-user-select: none; user-select: none;
+      }
+      .tc-stick-body {
+        position: absolute; inset: 0; box-sizing: border-box;
+        background: #120c2047; border: 2px solid #fff; border-radius: 59px;
+        box-shadow: 0 0 0 1px #1e0b2e38;
+        animation: tcStickIn .18s cubic-bezier(.16,1,.3,1) both;
+      }
+      .tc-stick-ring, .tc-stick-halo {
+        position: absolute; inset: -2px; box-sizing: border-box;
+        border: 1.5px solid #ffffffb3; border-radius: 999px; pointer-events: none;
+        animation: tcStickRing .62s cubic-bezier(.2,.7,.3,1) both;
+      }
+      .tc-stick-halo { inset: -9px; border-width: 1px; animation: tcStickHalo .62s cubic-bezier(.2,.7,.3,1) 60ms both; }
+      .tc-stick-thumb, .tc-stick-ghost {
+        position: absolute; top: calc(50% - 27px); left: calc(50% - 27px);
+        width: 54px; height: 54px; box-sizing: border-box; border-radius: 999px;
+      }
+      .tc-stick-thumb {
+        background: #f7f5ef; border: 1.5px solid #1e0b2e8c;
+        box-shadow: 0 2px 4px #1e0b2e4d, inset 0 0 0 0 #c288f7;
+        transition: background-color .14s ease-out, box-shadow .14s ease-out;
+      }
+      .tc-stick-thumb::after {
+        content: ""; position: absolute; top: calc(50% - 10px); left: calc(50% - 10px);
+        width: 20px; height: 20px; box-sizing: border-box;
+        border: 1.5px solid #1e0b2e; border-radius: 50%;
+      }
+      .tc-stick-heading { position: absolute; inset: -23px; opacity: 0; }
+      .tc-stick-heading svg { display: block; width: 100%; height: 100%; overflow: visible; }
+      .tc-stick-arc { fill: none; stroke: #fff; stroke-width: 4.5px; stroke-linecap: round; transition: stroke .14s ease-out; }
+      .tc-stick-chev-ink { fill: none; stroke: #1e0b2eb8; stroke-width: 6.4px; stroke-linecap: round; stroke-linejoin: round; transform: translateY(-4px); }
+      .tc-stick-chev-ink.tc-stick-chev2 { transform: none; }
+      .tc-stick-chev { fill: none; stroke: #fff; stroke-width: 3.6px; stroke-linecap: round; stroke-linejoin: round; transition: stroke .14s ease-out; }
+      .tc-stick-chev:not(.tc-stick-chev2) { transform: translateY(-4px); }
+      .tc-stick-chev2 { opacity: 0; transition: opacity .14s ease-out; }
+      .tc-stick-pull .tc-stick-thumb { box-shadow: 0 2px 4px #1e0b2e4d, inset 0 0 0 3.5px #c288f7; }
+      .tc-stick-tilt .tc-stick-thumb {
+        background: #c288f7; border-color: #1e0b2eb3;
+        box-shadow: 0 2px 4px #1e0b2e52, inset 0 0 0 3.5px #b678f2;
+      }
+      .tc-stick-tilt .tc-stick-arc, .tc-stick-tilt .tc-stick-chev { stroke: #c288f7; }
+      .tc-stick-tilt .tc-stick-chev2 { opacity: 1; }
+      .tc-stick-released { animation: tcStickOut .3s ease-out forwards; }
+      .tc-stick-released .tc-stick-thumb { transition: transform .28s cubic-bezier(.34,1.56,.64,1), background-color .16s ease-out; }
+      .tc-stick-released .tc-stick-heading { transition: opacity .12s ease-out; opacity: 0 !important; }
+      .tc-stick-ghost { background: #ffffff38; border: 1.5px solid #fff9; animation: tcStickGhost .28s ease-out forwards; }
+      @keyframes tcStickIn { from { opacity: 0; transform: scale(.65); } to { opacity: 1; transform: scale(1); } }
+      @keyframes tcStickRing { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.4); } }
+      @keyframes tcStickHalo { from { opacity: .9; transform: scale(.94); } to { opacity: .35; transform: scale(1); } }
+      @keyframes tcStickOut { 0% { opacity: .9; } 40% { opacity: .7; } to { opacity: 0; } }
+      @keyframes tcStickGhost { from { opacity: .8; } to { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .tc-stick-body, .tc-stick-ring, .tc-stick-halo, .tc-stick-ghost, .tc-stick-released { animation: none; }
+        .tc-stick-ring, .tc-stick-ghost, .tc-stick-released { opacity: 0; }
+        .tc-stick-halo { opacity: .35; }
+        .tc-stick-thumb, .tc-stick-released .tc-stick-thumb { transition: none; }
+      }
       .tc-look-cue { position: absolute; display: none; width: 72px; height: 72px; transform: translate(-50%,-50%); border: 2px solid var(--tc-edge); border-radius: 50%; background: rgba(19,32,41,.35); pointer-events: none; }
       .tc-look-cue.on { display: block; }
 

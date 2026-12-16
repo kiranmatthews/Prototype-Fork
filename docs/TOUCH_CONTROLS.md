@@ -1,19 +1,49 @@
 # Touch controls
 
-The production overlay keeps the authored digital eight-way movement, face
-button mapping and gentle camera peek. It adds visible L2 Inventory and R2
-Transfer controls; intentional vertical flicks in empty right-hand space remain
-available. Face buttons include their action names, with semantic button labels
-and pressed states. Keyboard/assistive clicks provide a short action pulse.
+Movement is Shopify skate's floating thumb-stick, on the left. The production
+overlay keeps the authored face button mapping and gentle camera peek, with
+visible L2 Brake and R2 Transfer controls; intentional vertical flicks in empty
+right-hand space remain available. Face buttons include their action names, with
+semantic button labels and pressed states. Keyboard/assistive clicks provide a
+short action pulse.
+
+## Thumb-stick
+
+The stick is the left control of the Shopify skate archive (`public/skate`),
+ported measure for measure. That archive has no arrow pad: its movement control
+is this stick.
+
+- Nothing is drawn at rest. The stick appears centred under the thumb wherever
+  it lands in the lower-left zone (the left half of the screen, bottom 52%),
+  and stays centred there: it does not follow the thumb.
+- A touch alone steers nothing. Thumb travel of 65 px is the full reach, and
+  travel past it is held at the rim.
+- The first eighth of the reach is a dead zone. Past it the push climbs in a
+  straight line and is already full at 92.5% of the reach:
+  `push = min(1, (travel / 65 - 0.125) / 0.8)`.
+- The direction is the thumb's true direction. Nothing snaps to eight ways, and
+  a gentle push is a gentle input, as it is on a controller's stick. `Input`
+  marks touch movement as analog.
+- The drawn thumb rides up to 56 px from the centre. An arc and a chevron point
+  the way; the thumb takes a lilac ring past 15% of its travel and fills, with a
+  second chevron, from 82%.
+- On lift the thumb springs home past two fading ghosts and the stick fades. It
+  is removed from the page 320 ms later. A new touch during that fade draws its
+  own stick.
+- Only the first thumb in the zone drives; further touches there are ignored.
+
+Not ported, because the main game's board and on-foot movement already own
+them: Shopify's tap-to-push, its automatic cruise, its 1.35× steering gain and
+the tap burst. The stick is a plain two-axis input here.
 
 ## Input contract
 
 Each finger owns its starting control until lift or cancellation. Window
 capture-phase routing handles both moves and releases, including capture failure,
 a thumb crossing another zone and a descendant stopping propagation. Movement
-has radial and angular hysteresis; button slides require an eight-pixel advantage
-before switching, retain the last button across gaps, and cannot turn into a
-shoulder gesture after acquiring a face button.
+has the thumb-stick's dead zone and no hysteresis; button slides require an
+eight-pixel advantage before switching, retain the last button across gaps, and
+cannot turn into a shoulder gesture after acquiring a face button.
 
 Presses have distinct sequence owners, independent of reusable browser pointer
 IDs. Cancelling one contact cannot erase a completed tap or another owner's
@@ -47,19 +77,23 @@ intent before opening the menu.
 
 ## Presentation and browser gestures
 
-Both thumb groups fit side by side at 320 px width. Buttons and directional
-lobes retain at least 48 px targets, with additional clearance inside safe-area
-edges and above the home indicator. Pressed states change ink immediately and
-keep exactly the same target bounds. Dark plates, pale edges/lettering and warm
-active ink remain visible over bright and dark scenes. The D-pad contact marker
-shows steering displacement, and camera dragging shows an anchored contact cue.
-Bonus reward rows clear the shoulder controls, and the portrait heading sits
-below Pause.
+The stick zone and the action buttons fit side by side at 320 px width. Buttons
+retain at least 48 px targets, with additional clearance inside safe-area edges
+and above the home indicator. Pressed states change ink immediately and keep
+exactly the same target bounds. Dark plates, pale edges/lettering and warm
+active ink remain visible over bright and dark scenes. The thumb-stick keeps
+Shopify skate's own white, cream and lilac, and camera dragging shows an
+anchored contact cue. Bonus reward rows clear the shoulder controls, and the
+portrait heading sits below Pause.
 
-The native DOM and Canvas mirror below CRT use the same geometry and ink.
-Controls use no backdrop blur or perpetual animation. Pointer moves reuse cached
-control rectangles instead of reading layout. Idle Canvas ink reuses its texture;
-contact movement, highlights, labels and viewport changes invalidate the cache.
+The native DOM and Canvas mirror below CRT use the same geometry and ink. The
+mirror reads the stick's plate, rings, ghosts and thumb from the page, entrance
+and fade included, and draws its arc, chevrons and thumb ring from the push the
+controls record on it. Controls use no backdrop blur or perpetual animation: the
+stick's animations each play once. Pointer moves reuse cached control rectangles
+instead of reading layout. Idle Canvas ink reuses its texture; the drawn thumb
+moves in half pixels, so a thumb held still does not redraw it. Stick movement,
+highlights, labels and viewport changes invalidate the cache.
 
 Game surfaces use `touch-action: none`, suppress selection, callouts, context
 menus and tap highlights, and cancel game-surface gesture/double-click events.
@@ -86,10 +120,11 @@ contract](https://www.w3.org/TR/pointerevents3/).
 
 `node tools/test-touch-release.mjs` executes production TouchControls and Input.
 It covers capture/native fallback, completed and cancelled taps, ID reuse, shared
-button ownership, all eight sectors and hysteresis, 4,000 moves with zero layout
-reads, long holds, pulses across frame stalls, lifecycle/mode/graphics recovery,
-and keyboard/controller/menu-guard edge merging. It runs in the Pages workflow
-alongside the responsive layout regression.
+button ownership, the thumb-stick (landing centre, dead zone, ramp, true
+headings, drawing, lift and removal), 4,000 moves with zero layout reads, long
+holds, pulses across frame stalls, lifecycle/mode/graphics recovery, and
+keyboard/controller/stick/menu-guard edge merging. It runs with
+`npm run check:render-quality`, alongside the responsive layout regression.
 
 `tools/test-touch-controls-browser.mjs` exercises the actual game in real touch
 contexts. Chrome checks three actual contacts, individual lifts, cross-zone

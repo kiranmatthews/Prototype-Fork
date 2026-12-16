@@ -45,13 +45,14 @@ try {
       }
       const layout = await page.evaluate(() => {
         const box = e => { const r = e.getBoundingClientRect(); return { x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom }; };
-        const nodes = [...document.querySelectorAll('.tc-arrow,.tc-btn,.tc-trigger,.tc-pause')];
+        const nodes = [...document.querySelectorAll('.tc-btn,.tc-trigger,.tc-pause')];
         const centers = Object.fromEntries([...document.querySelectorAll('[data-touch-button],[data-touch-trigger]')].map(e => {
           const r = e.getBoundingClientRect(); return [e.dataset.touchButton || e.dataset.touchTrigger, {x:r.x+r.width/2,y:r.y+r.height/2}];
         }));
         return { enabled: window.__touch.enabled, pageWidth: document.documentElement.scrollWidth,
-          targets: nodes.map(e => ({ ...box(e), label:e.getAttribute('aria-label')||e.textContent, touchAction:getComputedStyle(e).touchAction, backdrop:getComputedStyle(e).backdropFilter })),
-          pad: box(document.querySelector('.tc-pad')), cluster: box(document.querySelector('.tc-cluster')), centers };
+          targets: nodes.map(e => ({ ...box(e), label:e.getAttribute('aria-label')||e.textContent, face:e.classList.contains('tc-btn'), touchAction:getComputedStyle(e).touchAction, backdrop:getComputedStyle(e).backdropFilter })),
+          stickZone: box(document.querySelector('.tc-left')), sticks: document.querySelectorAll('.tc-stick').length,
+          cluster: box(document.querySelector('.tc-cluster')), centers };
       });
       assert.equal(layout.enabled, true, 'real touch context is not detected');
       assert.equal(layout.pageWidth, width);
@@ -60,7 +61,10 @@ try {
         assert.ok(r.x >= 8 && r.y >= 0 && r.right <= width-8 && r.bottom <= height-10, 'unsafe target: ' + JSON.stringify(r));
         assert.equal(r.touchAction, 'none'); assert.equal(r.backdrop, 'none');
       }
-      assert.ok(layout.pad.right + 15 <= layout.cluster.x, 'thumb controls overlap');
+      // The thumb-stick is drawn only under a thumb, and its zone ends short
+      // of the action buttons.
+      assert.equal(layout.sticks, 0, 'the thumb-stick is drawn before a touch');
+      assert.ok(layout.stickZone.right <= layout.cluster.x, 'thumb controls overlap');
       await page.screenshot({ path: `${output}/${lite?'lite':'full'}-${width}x${height}-idle.png` });
       const state = () => page.evaluate(() => {
         const t = window.__touch, i = window.__game.input;
@@ -68,7 +72,7 @@ try {
           transfer:t.transferActive(),inventory:t.brakeActive(),inputMove:[i.moveX,i.moveY],
           owners:t.rightTouches.size+t.triggerTouches.size+(t.padPointer!==null)+(t.lookPointer!==null),
           page:[scrollX,scrollY],zoom:visualViewport?.scale,selection:getSelection()?.toString(),
-          highlighted:[...document.querySelectorAll('.tc-btn.on,.tc-arrow.on')].length};
+          highlighted:[...document.querySelectorAll('.tc-btn.on,.tc-stick:not(.tc-stick-released)')].length};
       });
       const neutral = async () => {
         const s = await state(); assert.deepEqual(s.move,[0,0]); assert.deepEqual(s.look,[0,0]);
@@ -91,25 +95,38 @@ try {
       // Actual touch input; three independently owned contacts across zones.
       if (cdp) {
         const point = (id,x,y) => ({id,x,y,radiusX:8,radiusY:8,force:1});
-        const padX = layout.pad.x+layout.pad.width/2, padY = layout.pad.y+24;
-        const p1=point(1,padX,padY),p2=point(2,layout.centers.x.x,layout.centers.x.y),p3=point(3,layout.centers.tri.x,layout.centers.tri.y);
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1,p2,p3]});
-        let s=await state(); assert.deepEqual(s.move,[0,1]); assert.deepEqual(s.held,[true,false,false,true]);
+        // Browsers deliver a touch move with the next frame, which can be
+        // after the command that sent it returns: wait for the push to land.
+        const pushed = async (x,y,message) => {
+          await page.waitForFunction(([x,y])=>Math.abs(window.__touch.moveX-x)<1e-6&&Math.abs(window.__touch.moveY-y)<1e-6,[x,y],{timeout:10000}).catch(()=>{});
+          const s=await state(); assert.ok(Math.abs(s.move[0]-x)<1e-6&&Math.abs(s.move[1]-y)<1e-6,`${message}: ${s.move}`); return s;
+        };
+        // The stick centres where the thumb lands: a touch alone steers
+        // nothing, and a 65 px push from there is a full one.
+        const stickX = layout.stickZone.x+layout.stickZone.width*.45, stickY = layout.stickZone.bottom-90;
+        const p0=point(1,stickX,stickY),p1=point(1,stickX,stickY-70),p2=point(2,layout.centers.x.x,layout.centers.x.y),p3=point(3,layout.centers.tri.x,layout.centers.tri.y);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p0,p2,p3]});
+        let s=await state(); assert.deepEqual(s.move,[0,0],'a touch alone steers'); assert.deepEqual(s.held,[true,false,false,true]);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[p1,p2,p3]});
+        s=await pushed(0,1,'a 65 px push is not a full one'); assert.deepEqual(s.held,[true,false,false,true]);
         await page.screenshot({path:`${output}/${lite?'lite':'full'}-${width}x${height}-held.png`});
-        const heldBounds=await page.locator('.tc-btn,.tc-arrow').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
-        const stable=layout.targets.filter(r=>r.label!=='Pause game'&&!r.label?.includes('Inventory')&&!r.label?.includes('Transfer')).map(r=>[r.x,r.y,r.width,r.height]);
+        const heldBounds=await page.locator('.tc-btn').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+        const stable=layout.targets.filter(r=>r.face).map(r=>[r.x,r.y,r.width,r.height]);
         assert.deepEqual(heldBounds,stable,'pressed state moves a hit target');
         // Lift only Jump while the movement and grind fingers remain.
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[p2]});
         s=await state(); assert.deepEqual(s.move,[0,1]); assert.deepEqual(s.held,[false,false,false,true]);
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(1,padX+layout.pad.width/2,padY+layout.pad.height/2),p3]});
-        s=await state(); assert.equal(s.move[0],1);
+        // A gentle push is a gentle input, in its true direction.
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(1,stickX+65*.525,stickY),p3]});
+        await pushed(.5,0,'gentle push is not half speed');
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(1,stickX+200,stickY+200),p3]});
+        await pushed(Math.SQRT1_2,-Math.SQRT1_2,'diagonal is not a true heading');
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await neutral();
         // Capture failure and propagation stops: window capture still routes.
         await page.evaluate(()=>{window.__captureOriginal=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(){throw new DOMException('capture unavailable');};});
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p1,p2]});
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(1,width-24,height/2),p2]});
-        s=await state(); assert.equal(s.move[0],1); assert.equal(s.held[0],true);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p0,p2]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(1,width-24,stickY),p2]});
+        s=await pushed(1,0,'window capture does not route the push'); assert.equal(s.held[0],true);
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await neutral();
         await page.evaluate(()=>{Element.prototype.setPointerCapture=window.__captureOriginal;});
         // A real upward swipe retains the shoulder pulse, while pinches and

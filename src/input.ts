@@ -229,8 +229,8 @@ export class Input {
       levelSelect = levelSelect || actionButtonDown(pad, 'mapLevelSelect');
     }
 
-    // Touch overlay merges like a second gamepad: the D-pad only speaks when
-    // touched, and edge flags fall out of the shared prev* comparison below.
+    // Touch overlay merges like a second gamepad: its thumb-stick only speaks
+    // when pushed, and edge flags fall out of the shared prev* comparison below.
     const otherJumpHeld = jump;
     this.otherJumpPressed ||= otherJumpHeld && !this.prevOtherJump;
     this.otherJumpReleased ||= !otherJumpHeld && this.prevOtherJump;
@@ -242,7 +242,7 @@ export class Input {
       if (tc.moveX !== 0 || tc.moveY !== 0) {
         moveX = tc.moveX;
         moveY = tc.moveY;
-        moveAnalog = false;
+        moveAnalog = true; // a stick: its own dead zone and ramp are applied
       }
       if (tc.lookX !== 0 || tc.lookY !== 0) {
         lookX = tc.lookX;
