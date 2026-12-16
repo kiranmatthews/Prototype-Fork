@@ -1,10 +1,11 @@
 // Greybox copies of campaign courses.
 //
 // A greybox copy is a development course: a one-time copy of a published course, stripped to flat
-// grey shapes, that is then edited by hand to rework the layout and serves as the reference for the
-// Unreal port. Each is a standalone data file under src/levels/ with no link back to its parent. A
-// copy can bring a greybox copy of its bonus room, which its own bonus pad then opens. That room is
-// a level of its own too (bonus-<copy id>), listed after its copy and playable straight from the picker.
+// grey shapes (Uga Ambush's copy keeps its textures), that is then edited by hand to rework the
+// layout and serves as the reference for the Unreal port. Each is a standalone data file under
+// src/levels/ with no link back to its parent. A copy can bring a greybox copy of its bonus room,
+// which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>), listed
+// after its copy and playable straight from the picker.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
@@ -78,6 +79,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: The Resonance Vault (Grey Box)',
     load: () => import('./levels/tribal-run-greybox').then(module => (
       { level: module.TRIBAL_RUN_GREYBOX_LEVEL, bonus: module.TRIBAL_RUN_GREYBOX_BONUS })) },
+  // Uga Ambush's campaign entry keeps the progress key of its first form, the test course.
+  { id: 'uga-ambush-greybox', name: 'Uga Ambush (Grey Box)', parentKey: 'test-course',
+    bonusName: 'Bonus: Quayside Cargo (Grey Box)',
+    load: () => import('./levels/uga-ambush-greybox').then(module => (
+      { level: module.UGA_AMBUSH_GREYBOX_LEVEL, bonus: module.UGA_AMBUSH_GREYBOX_BONUS })) },
   // Beach Street's campaign entry has the progress key 'coastal'.
   { id: 'beach-street-greybox', name: 'Beach Street (Grey Box)', parentKey: 'coastal',
     bonusName: 'Bonus: Rooftop Deliveries (Grey Box)',
