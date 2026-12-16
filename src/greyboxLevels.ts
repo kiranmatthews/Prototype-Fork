@@ -75,6 +75,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: The Hidden Spillway (Grey Box)',
     load: () => import('./levels/waterfall-climb-greybox').then(module => (
       { level: module.WATERFALL_CLIMB_GREYBOX_LEVEL, bonus: module.WATERFALL_CLIMB_GREYBOX_BONUS })) },
+  { id: 'tribal-run-greybox', name: 'Tribal Run (Grey Box)', parentKey: 'tribal-run',
+    bonusName: 'Bonus: The Resonance Vault (Grey Box)',
+    load: () => import('./levels/tribal-run-greybox').then(module => (
+      { level: module.TRIBAL_RUN_GREYBOX_LEVEL, bonus: module.TRIBAL_RUN_GREYBOX_BONUS })) },
   // Uga Ambush's campaign entry keeps the progress key of its first form, the test course.
   { id: 'uga-ambush-greybox', name: 'Uga Ambush (Grey Box)', parentKey: 'test-course',
     bonusName: 'Bonus: Quayside Cargo (Grey Box)',
