@@ -153,6 +153,12 @@ BONUS_LEVEL_ENTRIES.push({id:'bonus-cinder-sanctum',name:CINDER_VAULT_BONUS_LEVE
 BONUS_BY_PARENT_ID.set('powderkeg-peak',POWDERKEG_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-powderkeg-peak',name:POWDERKEG_BONUS_LEVEL.name,data:POWDERKEG_BONUS_LEVEL});
 
+/** Links a bonus room that arrived after launch to its course: a greybox copy brings its own room
+ * (src/greyboxLevels.ts). Link it before the course is built, which counts the room's crates. */
+export function registerBonusLevel(parentId:string,data:CustomLevelData):void {
+  BONUS_BY_PARENT_ID.set(parentId,data);
+}
+
 // The picker groups only explicitly linked rooms with their parent.
 export function authoredBonusLevel(parentId:string):CustomLevelData | undefined {
   const definition=campaignLevelById(parentId)??campaignLevelByKey(parentId);

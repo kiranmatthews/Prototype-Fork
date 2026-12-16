@@ -14,6 +14,7 @@ import { sfx } from "./audio";
 import { puffs } from "./puffs";
 import { lerpOrbitAngle, islandMapFrame } from "./mapView";
 import { WorldMapHubSkaters } from './worldMapHubSkaters';
+import { greyboxLevelFor } from './greyboxLevels';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MAP_PLAYER_SCALE = 4.6;
@@ -34,6 +35,8 @@ export interface WorldMapControllerCallbacks {
     directions: WorldMapDirections,
   ) => void;
   onEnterLevel: (levelId: string) => void;
+  /** Open the greybox copy of this campaign course (see greyboxLevels.ts). */
+  onEnterGreybox: (progressKey: string) => void;
   onOpenSection: (section: WorldMapSection) => void;
 }
 
@@ -266,6 +269,19 @@ export class WorldMapController {
     return true;
   }
 
+  /** Opens the selected course's greybox copy. A course without one ignores the press. */
+  enterGreybox(): boolean {
+    if (!this.level || this.travel) return false;
+    const definition = campaignLevelByKey(this.selectedKeyValue);
+    if (!definition || !greyboxLevelFor(definition.progressKey)) return false;
+    if (!this.campaign.levelPlayable(definition.progressKey)) {
+      sfx.play("enemyDown", 0.28, 0.9);
+      return false;
+    }
+    this.callbacks.onEnterGreybox(definition.progressKey);
+    return true;
+  }
+
   openSection(section: WorldMapSection): void {
     if (!this.level) return;
     this.callbacks.onOpenSection(section);
@@ -380,10 +396,13 @@ export class WorldMapController {
       this.navigate(input.moveX, input.moveY);
     }
 
+    // Circle (G) opens the greybox copy and Triangle (Q) asks to quit: the map reads those two as
+    // its own actions, not through the play buttons, whose keys differ.
     if (input.confirmPressed || input.jumpPressed) this.enterSelected();
-    else if (input.mapProgressPressed || input.grindPressed) this.openSection("options");
+    else if (input.mapGreyboxPressed) this.enterGreybox();
+    else if (input.mapProgressPressed) this.openSection("options");
     else if (input.mapSaveLoadPressed || input.spinPressed) this.openSection("save-load");
-    else if (input.mapQuitPressed || input.grabPressed) this.openSection("quit");
+    else if (input.mapQuitPressed) this.openSection("quit");
     this.syncSkaters();
   }
 

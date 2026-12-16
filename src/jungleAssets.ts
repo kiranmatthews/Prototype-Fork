@@ -514,6 +514,8 @@ export function addJungleDapple(material: THREE.Material, time: { value: number 
 }
 
 interface Bucket {scenerySolid?:boolean;retryCount?:number;castShadow?:boolean;cameraCutaway?:boolean;farMesh?:THREE.InstancedMesh;kind:RenderKind;transforms:THREE.Matrix4[];colors:THREE.Color[];bounds:THREE.Box3;mesh?:THREE.InstancedMesh;assets?:ReturnType<typeof createJungleAssetScope>;}
+/** The one colour of scenery models in a greybox level (CustomLevelData.jungleStyle 'greybox'). */
+export const GREYBOX_SCENERY_COLOUR=0x9a9a9a;
 export class JungleAssetKit {
   private assets=createJungleAssetScope();
   readonly root=new THREE.Group();readonly time={value:0};readonly errors:string[]=[];
@@ -544,7 +546,7 @@ export class JungleAssetKit {
   private lastViews:THREE.Vector3[]=[];
   private lastRadius=0;
   private cutaway=false;
-  constructor(private batched:boolean,private lite:boolean,private depthFade=false,private streamed=false,private style?:'painterly'){this.root.name="Jungle Ruins modular kit";this.root.userData.assetBatchRoot=true;}
+  constructor(private batched:boolean,private lite:boolean,private depthFade=false,private streamed=false,private style?:'painterly'|'greybox'){this.root.name="Jungle Ruins modular kit";this.root.userData.assetBatchRoot=true;}
   private material(kind:RenderKind,template:Template):THREE.MeshStandardMaterial|THREE.MeshLambertMaterial|THREE.MeshBasicMaterial {
     const cache=this.materials;
     const cached=cache.get(kind);if(cached)return cached;
@@ -577,6 +579,14 @@ export class JungleAssetKit {
         material.customProgramCacheKey=()=>`painted-matte-soft-border-v3-${spec.image?.includes('-alpha.')}-${spec.fadeWithFog===true}-${spec.featherAllEdges===true}`;
       }
       material.name=spec.label;material.userData.jungleAsset=true;material.userData.treehouseMatte=true;
+      cache.set(kind,material);return material;
+    }
+    if(this.style==='greybox'){
+      // A greybox level draws every model in one flat grey: no atlas, no normal map, no wind.
+      // A placement's own colour still tints it.
+      const material=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR,
+        side:spec.clay?THREE.FrontSide:spec.wind||spec.doubleSided?THREE.DoubleSide:THREE.FrontSide});
+      material.name=spec.label;material.userData.jungleAsset=true;
       cache.set(kind,material);return material;
     }
     if (kind === 'nightvolcano') {
@@ -658,7 +668,7 @@ export class JungleAssetKit {
     mesh.castShadow=!this.lite&&!spec.backdrop&&kind!=="joint"&&kind!=="earth"&&kind!=="coastcarpet"&&kind!=="coastfern"&&kind!=="coastfoliage"&&kind!=="coastv2grass"&&kind!=="coastv2grassb";
     if(kind.startsWith("coast"))mesh.userData.castShadow=mesh.castShadow;
     mesh.receiveShadow=!this.lite&&!spec.backdrop;
-    if(!spec.wind)return;
+    if(!spec.wind||this.style==='greybox')return;
     let depth=this.depths.get(kind);
     if(!depth){
       depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});

@@ -1,0 +1,76 @@
+// Greybox copies of campaign courses.
+//
+// A greybox copy is a development course: a one-time copy of a published course, stripped to flat
+// grey shapes, that is then edited by hand to rework the layout and serves as the reference for the
+// Unreal port. Each is a standalone data file under src/levels/ with no link back to its parent. A
+// copy can bring a greybox copy of its bonus room, which its own bonus pad then opens.
+//
+// - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
+//   by address with ?playtest&level=<id>.
+// - Its data is downloaded only when it is opened, so it adds nothing to the launch download. Until
+//   then it is absent from the level list (and from the M menu's level picker).
+// - It is not a campaign course. It has no entry in src/campaign.ts, so finishing it commits no
+//   clear, crystal, gem or medal, it adds nothing to the totals and it never appears in Level Stats.
+//   Its time-trial times are shown and then dropped (see main.ts).
+//
+// Only types come from level.ts, so the Island Map can ask which courses have a copy without
+// loading the level builder.
+import type { CustomLevelData, LevelEntry } from './level';
+
+interface GreyboxData { level: CustomLevelData; bonus?: CustomLevelData }
+
+interface GreyboxLevel {
+  /** Level id, as used by ?level= and the level list. */
+  id: string;
+  /** Progress key of the campaign course this copy is opened from. */
+  parentKey: string;
+  load: () => Promise<GreyboxData>;
+}
+
+export interface LoadedGreyboxLevel {
+  entry: LevelEntry;
+  /** The copy's own bonus room, where it has one. */
+  bonus: CustomLevelData | null;
+}
+
+const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
+  { id: 'treehouse-trail-greybox', parentKey: 'treehouse-trail',
+    load: () => import('./levels/treehouse-trail-greybox').then(module => (
+      { level: module.TREEHOUSE_TRAIL_GREYBOX_LEVEL, bonus: module.TREEHOUSE_TRAIL_GREYBOX_BONUS })) },
+  // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run.
+  { id: 'banana-bay-greybox', parentKey: 'beachside-run',
+    load: () => import('./levels/banana-bay-greybox').then(module => (
+      { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
+];
+
+const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
+
+/** The id of the greybox copy opened from this campaign course, if it has one. */
+export function greyboxLevelFor(parentKey: string): string | null {
+  return GREYBOX_LEVELS.find(level => level.parentKey === parentKey)?.id ?? null;
+}
+
+export function isGreyboxLevel(id: string): boolean {
+  return GREYBOX_LEVELS.some(level => level.id === id);
+}
+
+/** The campaign course a greybox copy is opened from: where the Island Map returns to. */
+export function greyboxParentKey(id: string): string | null {
+  return GREYBOX_LEVELS.find(level => level.id === id)?.parentKey ?? null;
+}
+
+/** Downloads a greybox copy once. The caller adds it to the level list and links its bonus room
+ * (registerLevelSource in level.ts, registerBonusLevel in levels/themed-bonuses.ts). */
+export function loadGreyboxLevel(id: string): Promise<LoadedGreyboxLevel> {
+  const level = GREYBOX_LEVELS.find(candidate => candidate.id === id);
+  if (!level) return Promise.reject(new Error(`No greybox level ${id}`));
+  let pending = loading.get(id);
+  if (!pending) {
+    pending = level.load().then((data): LoadedGreyboxLevel => (
+      { entry: { id, name: data.level.name, data: data.level }, bonus: data.bonus ?? null }));
+    // A failed download can be tried again.
+    pending.catch(() => loading.delete(id));
+    loading.set(id, pending);
+  }
+  return pending;
+}

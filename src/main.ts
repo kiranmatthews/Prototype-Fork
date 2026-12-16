@@ -84,6 +84,7 @@ import {
   normalizeCustomLevelData,
   borrowedValidatedLevelData,
   parseCustomLevelJson,
+  registerLevelSource,
   newLaneCursor,
   userLevelStorageHealthy,
   DEFAULT_SKY,
@@ -125,7 +126,8 @@ import {
   type GameAudioOptions,
   type GamePlayMode,
 } from "./campaign";
-import { resolveBonusLevel } from "./levels/themed-bonuses";
+import { greyboxLevelFor, greyboxParentKey, isGreyboxLevel, loadGreyboxLevel } from './greyboxLevels';
+import { registerBonusLevel, resolveBonusLevel } from "./levels/themed-bonuses";
 import { bonusDeparturePose, bonusAlignmentPose } from "./bonusDeparture";
 import {BonusWarpEffect} from './bonusWarp';
 import {bonusTransferFrame,BONUS_TRANSFER_SECONDS,type BonusReceipt} from './bonusTransfer';
@@ -1603,6 +1605,16 @@ let current: LevelEntry =
       : "warproom",
   ) ??
   findLevel(DEFAULT_LEVEL_ID)!;
+// A greybox copy is not in the launch download, so the level list above cannot hold it yet. When the
+// address, or the level remembered from the last development session, names one, it is fetched
+// after startup and opened then (see the end of startup).
+const startupGreyboxId = (() => {
+  const requested = playtestRequested ? playtestParams.get("level") ?? "" : "";
+  if (isGreyboxLevel(requested)) return requested;
+  if (linkedPlaytestLevel || !shellBypass || oceanReview || coastPhysicsReview) return null;
+  const remembered = localStorage.getItem("solProtoLevelId") ?? "";
+  return isGreyboxLevel(remembered) ? remembered : null;
+})();
 let level: Level;
 const initialSceneChildren = new Set(scene.children);
 // A launch that opens on the title draws none of this level behind it. Its
@@ -1863,7 +1875,8 @@ gameFlow = new GameFlowUI(
     onLevelSelect: selectLevelFromMenu,
     getLevelSelectFocus: () => (current.id === "warproom" || level.isCampaignMap)
       ? worldMapController?.selectedKey ?? campaign.recommendedMapLevelKey()
-      : campaignLevelById(bonusSession?.parentEntry.id ?? current.id)?.progressKey ?? campaign.recommendedMapLevelKey(),
+      : campaignLevelById(bonusSession?.parentEntry.id ?? current.id)?.progressKey
+        ?? greyboxParentKey(bonusSession?.parentEntry.id ?? current.id) ?? campaign.recommendedMapLevelKey(),
     onGameOverRetry: retryAfterGameOver,
     onGameOverQuit: quitAfterGameOver,
     onResultsRetry: retryFromResults,
@@ -1913,6 +1926,9 @@ worldMapUI = new WorldMapUI(campaign, {
   onEnter: () => {
     worldMapController?.enterSelected();
   },
+  onEnterGreybox: () => {
+    worldMapController?.enterGreybox();
+  },
   onOpenSection: (section) => {
     worldMapController?.openSection(section);
   },
@@ -1922,6 +1938,7 @@ worldMapController = new WorldMapController(campaign, player, {
     worldMapUI?.setSelection(progressKey, moving, directions);
   },
   onEnterLevel: enterCampaignLevel,
+  onEnterGreybox: enterGreyboxLevel,
   onOpenSection: openWorldMapSection,
 });
 if ((current.id === "warproom" || level.isCampaignMap)) {
@@ -2414,7 +2431,7 @@ function discardSuspendedBonus(): void {
 }
 
 function returnToWarpRoom(originLevelId: string): boolean {
-  const returnFromKey = campaignLevelById(originLevelId)?.progressKey ?? null;
+  const returnFromKey = campaignLevelById(originLevelId)?.progressKey ?? greyboxParentKey(originLevelId);
   const target = findLevel(campaignMapOriginId) ? campaignMapOriginId : "warproom";
   return switchLevel(target, false, true, returnFromKey);
 }
@@ -2563,7 +2580,8 @@ function showCampaignResults(): void {
 
 function showTimeTrialResults(time: number): void {
   player.bankFlyingFruit();
-  const { list: bestTimes } = recordTT(current.id, time);
+  // A greybox copy is not a course of its own: its time is shown and then dropped.
+  const { list: bestTimes } = isGreyboxLevel(current.id) ? { list: [time] } : recordTT(current.id, time);
   const savedBest = campaign.levelProgress(current.id)?.bestTime;
   if (savedBest != null && !bestTimes.includes(savedBest)) bestTimes.push(savedBest);
   const definition = campaignLevelById(current.id);
@@ -2626,6 +2644,43 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
     gameFlow.hide();
   }).then(() => {
     if (level === introLevel) return openStormDialogue();
+  });
+}
+
+/** Downloads a greybox copy (once) and makes it a level like any other: its bonus room is linked
+ * first, because building the course counts that room's crates. */
+async function downloadGreyboxLevel(id: string): Promise<void> {
+  const { entry, bonus } = await loadGreyboxLevel(id);
+  if (bonus) registerBonusLevel(entry.id, bonus);
+  registerLevelSource(entry);
+}
+
+/** Opens the greybox copy of a campaign course from the Island Map. The copy is not a campaign
+ * course: its data arrives on demand and nothing from its run is committed to the save. */
+function enterGreyboxLevel(parentKey: string): void {
+  const greyboxId = greyboxLevelFor(parentKey);
+  if (!greyboxId || !campaign.levelPlayable(parentKey)) return;
+  if (level.isCampaignMap) campaignMapOriginId = current.id;
+  campaign.updateInventory(player.lives, player.fruit);
+  void gameFlow.transition(async () => {
+    try {
+      await downloadGreyboxLevel(greyboxId);
+    } catch (error) {
+      // The map is still live beneath the loading screen; the transition reveals it again.
+      console.error(`Could not download the greybox level ${greyboxId}.`, error);
+      return;
+    }
+    if (!switchLevel(greyboxId, false, true)) return;
+    campaign.setMapFocus(parentKey);
+    paused = false;
+    try {
+      await prepareActivePresentationAssets();
+    } catch (error) {
+      console.error(`Could not prepare the greybox level ${greyboxId}; returning to the Island Map.`, error);
+      if (!returnToWarpRoom(greyboxId)) throw error;
+      await prepareActivePresentationAssets();
+    }
+    gameFlow.hide();
   });
 }
 
@@ -5402,6 +5457,13 @@ async function prepareStartupPresentation(): Promise<void> {
   // The title is on screen: the level's scenery now downloads behind it.
   releaseSceneryLoads();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
+  if (startupGreyboxId) {
+    // Opened like a level picked from the MENU, once its data has arrived.
+    void downloadGreyboxLevel(startupGreyboxId).then(() => {
+      queuedDebugLevel = startupGreyboxId;
+      applyQueuedDebugLevel();
+    }, error => console.error(`Could not download the greybox level ${startupGreyboxId}.`, error));
+  }
   if (queuedDebugLevel) applyQueuedDebugLevel();
   else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
     await openStormDialogue(

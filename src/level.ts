@@ -1324,8 +1324,9 @@ export interface CustomLevelData {
   jungleAtmosphere?: boolean; // authored enclosed jungle lighting + canopy shade
   /** Legacy Jungle death-pit darkening; false permits sunlit scenery below Y=-10. */
   jungleDepthFade?: boolean;
-  /** Scoped scenery materials; native Jungle rendering remains the default. */
-  jungleStyle?: 'painterly';
+  /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
+   * scenery model in one flat untextured grey, for a development copy of a course. */
+  jungleStyle?: 'painterly' | 'greybox';
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -2713,6 +2714,13 @@ onLevelSources(sources => {
   for (const { id } of BUILTIN_LEVELS) BUILTIN_IDS.add(id);
   for (const { id } of sources.PUZZLE_LEVELS) RETIRED_PUZZLE_IDS.add(id).add(`bonus-${id}`);
 });
+/** Adds a level source that arrived after launch (a greybox copy is downloaded only when opened).
+ * From then on it is found, listed and built like every other built-in. */
+export function registerLevelSource(entry: LevelEntry): void {
+  if (BUILTIN_IDS.has(entry.id)) return;
+  BUILTIN_LEVELS.push(entry);
+  BUILTIN_IDS.add(entry.id);
+}
 /** The built-in entries; throws on a page that has not loaded the level sources. */
 function builtins(): LevelEntry[] {
   levelSources();
@@ -3099,7 +3107,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
     return null;
-  if(source.jungleStyle!==undefined&&source.jungleStyle!=='painterly')return null;
+  if(source.jungleStyle!==undefined&&source.jungleStyle!=='painterly'&&source.jungleStyle!=='greybox')return null;
   if (source.medalTimes !== undefined &&
       (!source.medalTimes || !hasOnlyKeys(source.medalTimes, new Set(["gold", "silver", "bronze"]))))
     return null;
@@ -4866,7 +4874,7 @@ export class Level {
   nightworksRocks: NightworksRocks | null = null;
   jungleAtmosphere = false;
   jungleDepthFade = true;
-  jungleStyle:'painterly'|undefined;
+  jungleStyle:'painterly'|'greybox'|undefined;
   private jungleTime = { value: 0 };
   private sceneryCaptureGroups: CustomGroup[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;

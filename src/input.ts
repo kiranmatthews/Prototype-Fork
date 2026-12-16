@@ -61,6 +61,7 @@ export class Input {
   mapLevelSelectPressed = false;
   mapProgressPressed = false;
   mapSaveLoadPressed = false;
+  mapGreyboxPressed = false;
   mapQuitPressed = false;
   mapDirectionX = 0;
   mapDirectionY = 0;
@@ -91,6 +92,8 @@ export class Input {
   private prevRestart = false;
   private prevPause = false;
   private prevLevelSelect = false;
+  private prevMapGreybox = false;
+  private prevMapQuit = false;
   private menuReleaseGuard = false;
 
   // padOnly: one claimed gamepad only, no keyboard, no touch overlay and no
@@ -136,6 +139,7 @@ export class Input {
         }
         if (e.code === INPUT_BINDINGS.mapProgress.key) this.mapProgressPressed = true;
         if (e.code === INPUT_BINDINGS.mapSaveLoad.key) this.mapSaveLoadPressed = true;
+        if (e.code === INPUT_BINDINGS.mapGreybox.key) this.mapGreyboxPressed = true;
         if (e.code === INPUT_BINDINGS.mapQuit.key) this.mapQuitPressed = true;
         if (e.code === 'ArrowRight' || e.code === 'KeyD') this.mapDirectionX = 1;
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.mapDirectionX = -1;
@@ -183,6 +187,10 @@ export class Input {
     let restart = !solo && k.has(INPUT_BINDINGS.restart.key);
     let pause = !solo && (k.has(INPUT_BINDINGS.pause.key) || k.has('Escape'));
     let levelSelect = !solo && k.has(INPUT_BINDINGS.mapLevelSelect.key);
+    // The map's Circle and Triangle. Their keys arrive as events above; only the pad is polled, on
+    // its own so that the play keys for Grab and Grind (Q, E) do not open these.
+    let mapGreybox = false;
+    let mapQuit = false;
     let touchJumpPressed = false;
     let touchGrindPressed = false;
     let touchSpinPressed = false;
@@ -227,6 +235,8 @@ export class Input {
       restart = restart || actionButtonDown(pad, 'restart');
       pause = pause || actionButtonDown(pad, 'pause');
       levelSelect = levelSelect || actionButtonDown(pad, 'mapLevelSelect');
+      mapGreybox = actionButtonDown(pad, 'mapGreybox');
+      mapQuit = actionButtonDown(pad, 'mapQuit');
     }
 
     // Touch overlay merges like a second gamepad: its thumb-stick only speaks
@@ -311,6 +321,8 @@ export class Input {
       this.prevRestart = restart;
       this.prevPause = false;
       this.prevLevelSelect = levelSelect;
+      this.prevMapGreybox = mapGreybox;
+      this.prevMapQuit = mapQuit;
       this.consumeEdges(true);
       if (!stillHeld) this.menuReleaseGuard = false;
       return;
@@ -363,6 +375,8 @@ export class Input {
       (this.restartPressed || (restart && !this.prevRestart));
     this.pausePressed = this.pausePressed || (pause && !this.prevPause);
     this.mapLevelSelectPressed = this.mapLevelSelectPressed || (mapMode && levelSelect && !this.prevLevelSelect);
+    this.mapGreyboxPressed = this.mapGreyboxPressed || (mapMode && mapGreybox && !this.prevMapGreybox);
+    this.mapQuitPressed = this.mapQuitPressed || (mapMode && mapQuit && !this.prevMapQuit);
 
     this.prevJump = jump;
     this.prevGrind = grind;
@@ -372,6 +386,8 @@ export class Input {
     this.prevRestart = restart;
     this.prevPause = pause;
     this.prevLevelSelect = levelSelect;
+    this.prevMapGreybox = mapGreybox;
+    this.prevMapQuit = mapQuit;
   }
 
   // Drop the claimed pad and restart the audition from scratch.
@@ -419,6 +435,7 @@ export class Input {
     this.mapLevelSelectPressed = false;
     this.mapProgressPressed = false;
     this.mapSaveLoadPressed = false;
+    this.mapGreyboxPressed = false;
     this.mapQuitPressed = false;
     this.mapDirectionX = 0;
     this.mapDirectionY = 0;

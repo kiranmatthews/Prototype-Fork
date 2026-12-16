@@ -8,9 +8,10 @@ export const INPUT_BINDINGS = {
   restart: { key: 'KeyR', button: 8 }, pause: { key: 'KeyP', button: 9 },
   cutsceneSkip: { key: 'Escape', button: 3 },
   confirm: { key: 'Enter', button: 0 }, back: { key: 'Escape', button: 1 },
-  mapEnter: { key: 'Enter', button: 0 }, mapProgress: { key: 'KeyI', button: 3 },
+  mapEnter: { key: 'Enter', button: 0 }, mapProgress: { key: 'KeyI', button: 9 },
   mapOptions: { key: 'KeyP', button: 9 }, mapSaveLoad: { key: 'KeyL', button: 2 },
-  mapQuit: { key: 'KeyQ', button: 1 },
+  // Circle opens the selected course's greybox copy, so Quit Game sits on Triangle.
+  mapGreybox: { key: 'KeyG', button: 1 }, mapQuit: { key: 'KeyQ', button: 3 },
   mapLevelSelect: { key: 'Tab', button: 17 },
   up: { key: 'ArrowUp', button: 12 }, down: { key: 'ArrowDown', button: 13 },
   left: { key: 'ArrowLeft', button: 14 }, right: { key: 'ArrowRight', button: 15 },
