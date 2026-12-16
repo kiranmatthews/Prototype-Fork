@@ -2,6 +2,8 @@
 
 Read the passages and review checks for the feature in the brief. **Read, cite or apply gap-design principles only when the user explicitly requests a new section or level from scratch.** Skip those principles during edits, fixes and reviews of existing layouts.
 
+This bible tells the people and agents iterating on the levels what the design intends. It does not describe the levels as they stand, because they are still being designed. Keep notes on current levels, their crate totals, audit findings and records of completed work out of this file and its footnotes. Record completed work in the [iteration log](LEVEL_ITERATIONS.md).
+
 | To work on | Start here |
 |---|---|
 | The design rules | [Part 0](#part-0--the-laws) |
@@ -49,7 +51,7 @@ Read this group only when the user explicitly requests a new section or level fr
 
 ## Part I — Reference notes
 
-The companion file contains the underlying maps, comparisons, campaign audits and measurement sources. Each note corresponds to the part number used here. [Evidence and footnotes](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md)
+The companion file contains the underlying maps, comparisons and measurement sources. Each note corresponds to the part number used here. [Evidence and footnotes](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md)
 
 ## Part II — Crate vocabulary
 
@@ -931,7 +933,7 @@ Three engine facts drive every pattern here:
 
 Play the clear route and the all-box route. Look for strings of single pickups with no steering or timing decision, arrows with nothing to reach, accidental crate rails, and rewards that a fast line makes unreachable. Fix the named problem in the section. A crate count cannot tell you where a player should restart.
 
-For a new section or level commissioned from scratch, also ride or run any required crossing at its intended entry speed. Check the far landing, the next action and the retry. For a change to an existing layout, use the specific checks for the requested work. [Campaign audit and findings](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-xviii)
+For a new section or level commissioned from scratch, also ride or run any required crossing at its intended entry speed. Check the far landing, the next action and the retry. For a change to an existing layout, use the specific checks for the requested work.
 
 ## Part XIX — Authoring recipes
 
@@ -1167,7 +1169,7 @@ shelter 18–100 m long along the path, starting ≥ 3 × radius + 30 m after th
 the path start) and ending ≥ 3 × radius + 20 m before the path's end.
 Lane 7–8 m wide (1.3–1.5 × the 5.2 m diameter), hazards that ask for a lateral step or a jump and
 never a stop. Check: run each leg at 8 m/s with one mistake; the boulder must not reach the
-shelter first. On the board use paces above cruise (Rumblewater uses 23–30 m/s with charging).
+shelter first. On the board use paces above cruise. Paces of 23–30 m/s require the rider to charge.
 
 **RG7 · Board slalom lane (VIII, XV.12).** Decisions spaced one beat apart at cruise.
 ```js
@@ -1289,8 +1291,8 @@ geometry checks below.
   a step with the board where it is within the board-ledge envelope (XV.3).
 - [ ] Every side-scroll stretch reads left to right (owner's rule, November 2026): its travel zone heads
   east (`dir: 'E'`), any fixed side view over it looks from the south, and bonus rounds run toward +X. A
-  route that doubles back plays the westward leg into the screen, never side-on (Powderkeg Peak's upper
-  row). `node tools/test-side-scroll-direction.mjs` (in `check:levels`) checks every built-in level.
+  route that doubles back plays the westward leg into the screen, never side-on.
+  `node tools/test-side-scroll-direction.mjs` (in `check:levels`) checks every built-in level.
 
 **Per level (geometry)**
 - [ ] One hazard family (two at most) climbs debut → repeat → invert → combine; each enemy kind climbs its

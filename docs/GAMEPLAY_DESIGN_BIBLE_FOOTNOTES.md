@@ -1,13 +1,13 @@
 # Gameplay Design Bible footnotes
 
-The numbered notes correspond to parts of the [Gameplay Design Bible](GAMEPLAY_DESIGN_BIBLE.md). They record observations from the reference games, the campaign audit at the time it was run, and the conditions of engine measurements. The main guide holds the current authoring decisions. Consult gap research only for an explicit request to create a section or level from scratch.
+The numbered notes correspond to parts of the [Gameplay Design Bible](GAMEPLAY_DESIGN_BIBLE.md). They record observations from the reference games and the conditions of engine measurements. They do not describe this game's own levels, which are still being designed: keep level inventories, crate totals, audit findings and records of completed work out of both documents. The main guide holds the current authoring decisions. Consult gap research only for an explicit request to create a section or level from scratch.
 
 | Reference | Notes |
 |---|---|
 | Sources, counts and limits | [I](#note-i) · [Level map index](#level-map-index) · [Design-function tags](#design-function-tags) |
 | Crates, rewards, checkpoints and riding lines | [II](#note-ii) · [III](#note-iii) · [IV](#note-iv) · [V](#note-v) · [VI](#note-vi) · [VII](#note-vii) · [VIII](#note-viii) |
 | Footing, gaps, hazards, enemies and section flow | [IX](#note-ix) · [X](#note-x) · [XI](#note-xi) · [XII](#note-xii) · [XIII](#note-xiii) · [XIV](#note-xiv) |
-| Movement measurements, skate examples and campaign audit | [XV](#note-xv) · [XVI](#note-xvi) · [XVII](#note-xvii) · [XVIII](#note-xviii) · [XIX](#note-xix) |
+| Movement measurements, skate examples and recipe sources | [XV](#note-xv) · [XVI](#note-xvi) · [XVII](#note-xvii) · [XIX](#note-xix) |
 
 ## Note I
 
@@ -30,8 +30,7 @@ schema and citation codes. Cross-level numbers in the notes come from
 [`STATS.md`](crate-bible/STATS.md) (`node tools/crate-bible-stats.mjs`). Game-wide Crash 2 totals
 come from all 27 stage headers ([`c2-stage-counts.json`](https://github.com/kiranmatthews/Prototype-Fork/blob/9df65927eeac4909995c30e2f587e4a136577ecb/docs/crate-bible/data/c2-stage-counts.json)).
 Engine facts come from the real Player/Level ([`skate-crate-probe.json`](https://github.com/kiranmatthews/Prototype-Fork/blob/9df65927eeac4909995c30e2f587e4a136577ecb/docs/crate-bible/data/skate-crate-probe.json),
-`node tools/probe-crate-skate-rules.mjs`). The current game was audited level by level
-([`CURRENT_GAME_AUDIT.md`](crate-bible/CURRENT_GAME_AUDIT.md), `node tools/crate-placement-report.mjs`).
+`node tools/probe-crate-skate-rules.mjs`).
 
 ### I.2 Method and limits
 
@@ -93,10 +92,6 @@ checkpoints, crates and testing, labelled by how direct they are. This bible cit
 they support or qualify a finding and keeps them apart from what the maps measure: almost nothing
 first-hand survives about Crash 2 or 3 level design, and no developer published gap spacings.
 
-The current game's ground was audited too: [`CURRENT_GAME_GEOMETRY_AUDIT.md`](crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md)
-(`node tools/level-geometry-report.mjs`) walks every campaign course along its route and records gaps,
-landings, hazards, enemies and beats (Part XVIII).
-
 ## Note II
 
 **Crate types and their observed use**
@@ -107,17 +102,17 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
 
 | Crash type | Behaviour | Jobs it does in the maps | Share C2 / C3 | This game's kind |
 |---|---|---|---|---|
-| Wood | breaks to any attack or stomp; 1–8 fruit | rhythm on the line, walls to break through, stepping stones, supports under targets | 33 % / 36 % | `wood` (63 % of this game's solid crates) |
-| `?` | fruit or a life; repeated deaths can turn fruit-`?` into life-`?` (C3) | the "surprise" behind a wall, step-up crates, rewards after hazards | 22 % / 26 % | `mystery` (9 %) |
-| Striped / bounce | each stomp or head-bonk pays fruit (C2: up to 10; C3: 2 per bounce, breaks after 5); side-breaking pays nothing (C2) | sandwich payouts, finite height supports, footing that must outlive a target, bridges | 6 % / 4.5 % | `multihit` (1 %) |
+| Wood | breaks to any attack or stomp; 1–8 fruit | rhythm on the line, walls to break through, stepping stones, supports under targets | 33 % / 36 % | `wood` |
+| `?` | fruit or a life; repeated deaths can turn fruit-`?` into life-`?` (C3) | the "surprise" behind a wall, step-up crates, rewards after hazards | 22 % / 26 % | none (the retired `mystery` kind loads as `wood`) |
+| Striped / bounce | each stomp or head-bonk pays fruit (C2: up to 10; C3: 2 per bounce, breaks after 5); side-breaking pays nothing (C2) | sandwich payouts, finite height supports, footing that must outlive a target, bridges | 6 % / 4.5 % | `multihit` |
 | Wooden arrow | high bounce, higher with Jump held; breakable ("don't break it carelessly") | the height tool under a floating target; a tool that must survive | small | `bouncy` |
 | Steel arrow | same bounce, unbreakable, uncounted | permanent launcher, relay chains, bonus exits | small | `metalbounce` |
-| Steel block | unbreakable, uncounted | footing over gaps, the permanent part of a structure, caps that block the easy approach | uncounted | `metal` (12 %) |
+| Steel block | unbreakable, uncounted | footing over gaps, the permanent part of a structure, caps that block the easy approach | uncounted | `metal` |
 | Life | extra life ("often hidden in hard-to-find places") | risk prices: over Nitro, between mines, on enemy springboards, inside TNT rings | 1 % / 2 % | `life` |
-| Aku Aku | protective mask; three in a row = invincibility (C3) | placed one or two clusters **before** the hardest hazard | 2 % / 1 % | `mask` |
+| Aku Aku | protective mask; three in a row = invincibility (C3) | placed one or two clusters **before** the hardest hazard | 2 % / 1 % | none (the retired `mask` kind loads as `wood`) |
 | Checkpoint | respawn point; counts as a box | observed at section boundaries, including docks and bonus pads | 5 % / 4 % | checkpoint crate |
-| TNT | stomp → 3-count; side hit → instant blast; clears boxes and enemies | tool, springboard, bridge, key, timer, chain trigger, frame | 6 % / 5 % (C4 11 %) | `tnt` (1 %) |
-| Nitro | explodes on any touch; some hop; destroyed only by the green `!` (or blasts) | lane geometry, frames around a single reward, walls, lids, fields; **counted** | 17 % / 9 % (C4 17 %) | `nitro` (3 %) |
+| TNT | stomp → 3-count; side hit → instant blast; clears boxes and enemies | tool, springboard, bridge, key, timer, chain trigger, frame | 6 % / 5 % (C4 11 %) | `tnt` |
+| Nitro | explodes on any touch; some hop; destroyed only by the green `!` (or blasts) | lane geometry, frames around a single reward, walls, lids, fields; **counted** | 17 % / 9 % (C4 17 %) | `nitro` |
 | `!` switch | stomp/spin/blast turns its outline crates real; in Crash 3 Egypt it also moves platforms | builds bridges, stairs and reward rows; forces looking around and backtracking | uncounted | `bang` |
 | Green `!` | detonates every Nitro in the stage | the last object of the level, "essential for a perfect"; can clear Nitro the player never visited | uncounted | `nitrobang` |
 | Outline | pass-through ghost until its `!` is hit | promises visible before the switch, bridges, stairs, Nitro lids over rewards | 3 % / 5 % | `outline: true` + `grp` |
@@ -136,9 +131,8 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
   Nitro at the exit detonator).
 - *Uncounted metal is grammar, not reward.* Steel blocks, steel arrows and switches never count;
   they are the permanent skeleton of a structure, the parts that survive the player.
-- *This game's mix is inverted*: 63 % wood, 9 % `?`, 1 % TNT, 3 % Nitro, 1 % multi-hit and no
-  reinforced type, against Crash's 33–41 % wood, 13–26 % `?`, 5–11 % TNT, 9–17 % Nitro and ≈ 5 % striped.
-  Plain wood carries no decision; the other types do.
+- *Wood is under half the mix.* Crash's mix is 33–41 % wood, 13–26 % `?`, 5–11 % TNT, 9–17 % Nitro and
+  ≈ 5 % striped. Plain wood carries no decision; the other types do.
 
 ## Note III
 
@@ -163,8 +157,6 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
 
 - **Mean cluster size is 3.0 / 2.5 / 3.2 crates** (median 2). Single crates are a third to a
   half of clusters but only **12–17 % of all crates**: most crates live in structures.
-- **This game at the November 2026 audit: mean 1.56, 84 % singles, ≈ 58 % of counted crates
-  standing alone, tallest collectible stack 4.** Part XVIII shows where, and which run that was.
 
 ### III.2 What goes where inside a structure
 
@@ -427,7 +419,7 @@ crates beside a Nitro (Gee Wiz S2-a), wood–reinforced–TNT–reinforced pyram
 (A Real Grind S5), reinforced over TNT as a key ([Off-Balance](crate-bible/levels/c4-4-3-off-balance.md) S3-a),
 an iron-bound crate on a switch that builds a three-crate stair when slammed
 ([Air Crash](crate-bible/levels/c2-07-air-crash.md) B-b–B-d). **This game has no reinforced kind**
-(see XVIII.3, item 8).
+(Note II).
 
 ### V.5 Striped, arrow, slot and time crates
 
@@ -1894,153 +1886,6 @@ measured, and a layout has to allow for:
 
 - **Precedent.** The Eel Deal: an enemy knocked into a fan breaks a blade; Jetboard Jetty lures
   pirates into a lit TNT; Crash enemies turn into tools.
-
-## Note XVIII
-
-**Campaign and puzzle-course audits**
-
-XVIII.1–XVIII.3 cover crates; XVIII.4–XVIII.6 cover ground, gaps, hazards and enemies.
-
-**Which run these figures come from.** Every current-game figure in this note is from the audit runs
-of 9 November 2026 ([crate audit as stored then](https://github.com/kiranmatthews/Prototype-Fork/blob/12652980ed12cef094168b985f4afe9d16b70f05/docs/crate-bible/CURRENT_GAME_AUDIT.md),
-[geometry audit as stored then](https://github.com/kiranmatthews/Prototype-Fork/blob/12652980ed12cef094168b985f4afe9d16b70f05/docs/crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md)).
-Those runs covered 27 campaign courses and restored the frozen editor snapshot `public/levels.json`
-before building, so four courses (`custard-creek`, `drowned-crown`, `rooftop-relay`, `sky`) were
-measured from snapshot copies instead of their published sources. Since 16 December 2026 both audits
-build every course from its published source. The audits linked below were regenerated that day and
-cover 29 campaign courses: mean cluster size 3.38 (1.56 here) and 13 % single clusters (84 % here).
-Read the linked audits for today's values. The tables and lists below stay as the record of what the
-November audit found.
-
-From the [current-game audit](crate-bible/CURRENT_GAME_AUDIT.md): 27 campaign courses (57.6 km of
-route between spawn and gate) and the three puzzle-trilogy levels, built through the real `Level`.
-Bonus rooms and free-skate parks were outside the audit.
-
-### XVIII.1 The numbers side by side
-
-| Measure | Crash (2 / 3 / 4 maps) | This game: campaign | This game: puzzle trilogy |
-|---|---|---|---|
-| Mean crates per cluster | 3.0 / 2.5 / 3.2 | **1.56** | ≈ 1.3 |
-| Single clusters (share of clusters) | 34 / 39 / 46 % | **84 %** | 83 % |
-| Crates that stand alone (share of crates) | 12 / 16 / 17 % | **≈ 58 %** (730 of 1,255 counted) | ≈ 63 % |
-| Main-route crates between checkpoints (median) | 10 / 12 / 11 | **2** (mean 4.4); **82 of 286 sections have none** | 7 |
-| Checkpoint spacing | measured in boxes, with no comparable metre measurement | median **139 m** | 56 m |
-| Clusters holding TNT or Nitro | 23 / 16 / 19 % | ≈ 4 % (38 of ≈ 945) | 17 % |
-| …of which also hold rewards | 43–45 % | 13 % (5 of 38) | 2 of 10 |
-| Wood share of solid crates | 33–41 % | **63 %** | — |
-| `?` share | 13–26 % | 9 % | — |
-| TNT / Nitro share | 5–11 % / 9–17 % | 1 % / 3 % | — |
-| Striped / multi-hit share | 5 % | 1 % (15 crates) | 5 crates |
-| Reinforced (slam-only) crates | 3–5 % | **no such kind** | none |
-| Arrow crates with something to reach above | the tool is always for something | 14 of 26 (**12 have nothing above**) | 9 of 11 |
-| Green `!` | the level's last object, after its Nitro | 8 of 9 Nitro courses: within 40 m of the gate, after all Nitro ✔ | before each Nitro field ✘ |
-| Off the main line | 37 % of Crash 2 boxes in optional routes | 5 % of counted crates > 8 m from the camera lane (bonus rooms not counted) | 0 |
-| Crates per 100 m of route | (not measured in metres) | median **1.76** (0.22–7.8) | 11.2 |
-
-The campaign's routes are long and fast, so crates per metre exaggerates the gap; time on route was
-not measured on either side. The measured differences are **structural**: the crates exist, but they
-often stand alone (58 % of counted crates in the campaign, 12–17 % in the reference maps).
-This measures how boxes are grouped. Assess checkpoint placement by playing the retry (VI.1).
-
-### XVIII.2 Anti-patterns found (with locations)
-
-1. **Fruit on a string.** Evenly spaced single crates along the route: Sunset Safari (`custard-creek`)
-   has 16 such runs, the longest 20 crates one every 12 m with 99 % of its clusters single; 22 runs in
-   3 courses. Crash never does this on foot; on rides it uses lane beats, landing markers and
-   paired hazards instead (VIII).
-2. **Crate-free stretches.** The audit counted 82 checkpoint sections without boxes. Dusty Road,
-   Guptus Eruptus and Torchlight Trouble had none. A platforming stretch can stand on its own.
-3. **Tools for nothing.** 12 of 26 arrow crates have nothing above them to reach; 6 sit at a drop
-   edge or over a void. In Crash an arrow is always the answer to a visible question (V.5).
-4. **No order puzzles.** Tallest collectible stack is 4; only 57 stacks in the campaign; multi-hit
-   crates mostly stand alone (11 of 15). Nothing asks the player to choose an order (VII.A).
-5. **Explosives without jobs.** 17 TNT in 27 courses; TNT next to reward crates 7 times, usually
-   without a readable method. Crash gives every TNT one of seven jobs (V.1) and teaches it alone first.
-6. **Structural crates mistaken for crate design.** One switch in the Codex lab builds 400 steel
-   outline crates into 13-high towers — useful level geometry, but none of it is a crate decision.
-7. **Accidental grind lines.** 170 derived crate rails, 71 % only two crates long, 79 % hanging over
-   gaps (mostly Carlisle). Some are good one-way bridges (Carlisle's 21-crate "Crown cargo causeway"
-   is exactly XVI.3); many are unintended 2.3 m rails. Every crate row is a rail — decide it.
-8. **Accidental speed checks.** 78 counted crates sit on ≥ 10 % descents (41 of Skystream's 60), where
-   a fast board smashes them — or a slow one trips. Make these deliberate smash lanes (XVI.1) or move them.
-9. **Crates on rail lines by accident.** 5 crates within 1 m of an authored rail line (e.g. a life
-   crate on a Rolling Bones rail): each is a speed gate (XV.6) whether intended or not.
-10. **Stray placements.** Two reused 5-crate stacks float unreachable in Mayfield Mall (filed as a
-    separate task); a green `!` with no Nitro to clear (Ripcord River); a green `!` 886 m before the
-    gate with Nitro before it (Sunset Safari).
-11. **The puzzle trilogy inverts the green `!` rule**, placing it ahead of each Nitro field; Crash
-    places it after the Nitro it clears, as the final object.
-
-What already matches Crash: green `!` placement in the campaign; Temple of Embers' switch that
-reveals earlier balcony rewards (switch-then-return, VII C2); Carlisle's floating cargo reached by
-trampolines and crate chains (vertical access); the puzzle trilogy's density (11 per 100 m, 7 per
-section) and its use of order puzzles.
-
-### XVIII.4 Geometry, hazards and enemies: the numbers side by side
-
-From the [geometry audit](crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md) (`node tools/level-geometry-report.mjs`):
-the same 27 campaign courses and 3 puzzle-trilogy levels, built through the real `Level` and walked
-along the route line in 0.25 m steps, with reach judged against the measured ranges (XV.3). Crash
-figures are from the 36 level maps (IX–XIV; widths in crates converted at 1.152 m).
-
-| Measure | Crash (2–4 maps) | This game: campaign | This game: puzzle trilogy |
-|---|---|---|---|
-| Gap width, median | 2.5 u ≈ 2.9 m | **6 m** (quartiles 3–12.5 m) | 5.25 m |
-| Plain-jump gap against the hero's running jump | ≈ 2 u of a ≈ 4–5 u Crash jump: about half | **half of all gaps exceed the 5.85 m foot jump**; 37 % exceed the double jump | half exceed the foot jump |
-| Gaps coupled to an enemy, hazard, cycle or pursuer | ≈ 3 in 4 | **rare**: 4 danger hazards and 4 enemies at landings; 22 enemies at take-offs | timed pads and switches at every gap |
-| Landing after a gap, depth | 2–4 u ≈ 2.3–4.6 m when coupled; ≈ 4 u checkpoint pads | **median 28 m deep, 7.3 m wide**; 2 landings under 2 m | mostly 16–32 m |
-| Narrow footing (chokes) | ≈ 15 % of platforms are chokes; lanes narrow for finales | **1 % of the walk is narrower than 2 m** | 0 % |
-| Gaps per section | median 3 | **103 of 286 sections have no gap**; 0.81 gaps per 100 m | 3.25 per 100 m |
-| Enemies per section | median 2 (Crash 2: 4) | **185 of 286 sections have no enemy**; 10 courses have none on the route | 2.51 per 100 m |
-| Enemy placement | on the line ≈ 25 %, landing ≈ 20 %; ladders across → along → landing | patrols **across the route 129, along it 17**; 48 % within 2 m of a lethal drop | along 13, static 4 |
-| First appearance of an enemy kind | varied settings (XIII.2) | 29 of 64 alone on safe ground, 25 near a lethal edge | 9 of 13 alone on safe ground |
-| Danger hazards on the route | ≈ 2 per section | **74 in 11 courses; 16 courses have none** | none |
-| Footing timers | moving, sinking, crumbling, phase: about a quarter of platforms | movers 134, crumbles 119, phase pads 26 | spin bridges, crumbles, phase pads |
-| Crumble warning | readable (texture code, a shake) | **0.04–2.25 s** (median 0.7 s) | 0.85–1.1 s |
-| Beat spacing | one decision per 1.5–3 s (24–36 m at board cruise) | 3.84 beats per 100 m (one per 26 m), but **the median course has a 130 m stretch with no beat** (max 2,748 m) | 13.2 beats per 100 m |
-
-The campaign's *average* beat spacing is close to a Crash stream at board cruise. What differs is the
-structure. Width carries the difficulty instead of coupling: half the gaps are at or beyond the jump,
-and almost none have something waiting on the landing. Landings are huge, so the landing dial is
-never turned. Enemies stand on the first rung of every ladder (patrolling across the lane), often at
-lethal edges from their first appearance. Long empty stretches break the rhythm that the averages
-hide.
-
-### XVIII.5 Geometry anti-patterns found (with locations)
-
-1. **Width as the only dial.** 228 of 457 campaign gaps exceed a foot jump and 120 exceed even the
-   23 m/s ollie; 62 can be crossed only by a board at full charge (for example `rolling-bones`' 13.9 m
-   water gap). Crash keeps gaps at about half its jump and couples them (X.2–X.3). A board-only gap is
-   a fine speed check (XVII.1) when the run-up and the charge are visible; most are not built as one.
-2. **Gaps beyond every measured move with no aid.** 19 campaign gaps (for example a 55.9 m pit in
-   `carlisle-coast`). Either a launch the audit does not model, or a place where the route line leaves
-   the walkable path: check each one in the browser.
-3. **Uncoupled landings.** Only 4 of 74 danger hazards and 4 of 180 on-route enemies are at a landing;
-   Crash's defining coupling (an enemy waiting on a 2–4 u landing) is almost absent. `drowned-crown` is
-   the exception that shows the opposite error: 12 of its 13 enemies stand at gap edges, 11 at take-offs.
-4. **Landings too large to matter.** A 28 m deep, 7.3 m wide median landing means a jump never asks
-   for precision. Keep big floors for rests and checkpoints; shrink landings at test gaps (IX.2).
-5. **No chokes.** 1 % of the walk is narrower than 2 m. Crash narrows lanes deliberately before mode
-   changes, where enemies patrol and in finales (IX.5).
-6. **Empty sections and dead stretches.** 59 of 286 sections have no gap, enemy or danger hazard;
-   `bryce-canyon` runs 4,760 m without a gap and 2,748 m without any beat.
-7. **Enemies stuck on the first rung.** Patrols run across the route (129 of 165 moving patrols); few
-   run along it, few wait on landings or between hazards. The placement ladder of XIII.3 is unused.
-8. **Enemies at lethal edges.** 25 of 64 first appearances stand within 2 m of a lethal drop,
-   as do 48 % of all on-route enemies. At such placements, check whether the player can read the counter.
-9. **Hazards confined to a few courses.** 41 % of all danger hazards sit in three courses; 16 courses have
-   none. Crash 4 gives each level one hazard family and escalates it (XII.2); Crash 2 and 3 do the same
-   per section.
-10. **Warnings that cannot be read.** A crumble pad in `rumblewater-run` shakes for 0.04 s before it drops;
-    campaign crumble warnings range from 0.04 to 2.25 s. A lethal timer needs a readable telegraph (law 13).
-11. **A crusher on a landing.** In `drowned-crown` a crusher stands 2.4 m from the landing edge of a
-    4 m gap. Check whether its movement is visible before take-off.
-
-What already matches Crash: the puzzle trilogy's density (3.25 gaps, 2.51 enemies and 13.2 beats per
-100 m) and its gaps bridged by spin bridges, outline surfaces and crates; 9 of its 13 first appearances
-are alone on safe ground; `sky`'s first section reads like a Crash stream (`CRGHERGGHGCRGHCG`); the
-campaign's crusher cycles (median 3.5 s) and phase-pad cycles (4.4 s) sit in Crash's watchable 2–4.5 s
-range.
 
 ## Note XIX
 

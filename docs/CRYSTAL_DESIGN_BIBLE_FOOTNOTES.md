@@ -1,6 +1,6 @@
 # Crystal research footnotes
 
-This is the optional research record for the [BONE MAN crystal placement rules](CRYSTAL_DESIGN_BIBLE.md). The observations below describe particular games, editions and builds. Routine crystal placement and review use the rules page.
+This is the optional research record for the [BONE MAN crystal placement rules](CRYSTAL_DESIGN_BIBLE.md). The observations below describe particular games, editions and builds. They do not record where this game's own levels place their crystals, because those levels are still being designed. Routine crystal placement and review use the rules page.
 
 ## What the tape study covered
 
@@ -63,8 +63,6 @@ Each row identifies the observed pickup, the last move on the recorded line and 
 | [`thps4-london`](thps-bible/levels/thps4-london.md) | remake 2025 | air above an upper-roof quarter pipe or spine | vert | from the wire grind up |
 
 ## Historical BONE MAN measurements
-
-The earlier placement audit found 21 live crystals across 27 campaign courses in its sample. Twenty were authored, one came from the near-gate fallback, and 13 could be collected while standing on the main route floor. The result describes the level pack and camera settings used for that audit. The standing check alone cannot tell whether getting onto a particular roof or platform was challenging. [Audit with sampling method](thps-bible/CURRENT_GAME_CRYSTAL_AUDIT.md) · [Per-course records](thps-bible/data/current-game-crystals.json)
 
 The reach probe measured kicker ollies, vert airs, carves, rail exits, wallrides and other moves in a fixed-step simulation. A separate player harness exercised eight small layouts covering a pumped vert air, a drop-in to a kicker, a rail-end pop, a slipstream crossing, a wallie, a high wire, a roof drop and a carve transfer. The rail recipes isolated line geometry by disabling balance drift. Their saved outcomes refer to the tuning in that build. [Reach measurements](thps-bible/data/skate-reach-probe.json) · [Recorded recipe playthroughs](thps-bible/data/crystal-recipes-verified.json) · [Playable fixtures](../tools/verify-crystal-recipes.mjs)
 

@@ -18418,3 +18418,15 @@ The four stored records under `docs/crate-bible/` were regenerated from a run wi
 Restored today, the snapshot replaces six courses, and three of them measure differently. Its Temple of Embers is a different course of 830 m with the same figures as today's Cinder Sanctum, where the published one is 1,423 m. Its Sunset Safari has 148 crates standing alone where the published course has one. Its Ancient Gates has one more gap.
 
 Note XVIII of the gameplay bible footnotes compares this game with the reference games using the November figures. It now says which run they come from and links to those records, and its tables were not recomputed. The crystal audit already read the published sources, and its stored record is presented as a dated run, so it was left alone. `tools/level-atlas.mjs` still resolves levels through the snapshot. The build passed.
+
+## 2026-12-16 — Keep notes on current levels out of the design bible
+
+The bible and its footnotes were edited about ten minutes after the request. No game code, level or tool changed.
+
+The owner's rule: the bible tells the people and agents iterating on the levels what the design intends. It does not describe the levels as they stand, because they are still being designed, and it is not a record of completed work. The rule now opens the gameplay bible, its footnotes and the crystal footnotes.
+
+Removed from the gameplay bible footnotes: Note XVIII, which set an audit of this game's levels beside the reference games and listed the faults found in named courses; this game's crate mix in Note II; this game's cluster figures in III.1; and the sentences in Note I that pointed to the stored audits. Note II's table still maps each reference crate to the engine's kind, and now marks `mystery` and `mask` as retired. The main bible lost its link to the note and two passing references to current levels. The crystal footnotes lost the paragraph that counted this game's crystals.
+
+The removed fault lists named problems in particular courses. The design rules behind them are already laws or review checks in the main bible, so no rule was lost. All 469 relative links and anchors in the two bibles, their footnotes and the evidence folder's README resolve.
+
+The stored output of the crate, geometry and crystal audits and the campaign review archive are still under `docs/crate-bible/` and `docs/thps-bible/`. The bible no longer cites them. The build passed.

@@ -3,8 +3,11 @@
 The [gameplay bible footnotes](../GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md) connect the [authoring guide](../GAMEPLAY_DESIGN_BIBLE.md) to the sources in this folder:
 crate-by-crate maps of real Crash Bandicoot 2, 3 and 4 levels extended with their platforms, gaps,
 jump sequences, obstacles and enemies; the machine-readable records the statistics are computed
-from; audits of this game's own crate placement and level geometry; measured engine facts; and what
-the developers said about building these levels. (The folder keeps its original `crate-bible` name.)
+from; measured engine facts; and what the developers said about building these levels. (The folder
+keeps its original `crate-bible` name.)
+
+The folder also holds the stored output of the two audit tools for this game's own levels. The bible
+and its footnotes do not cite it, because the levels are still being designed.
 
 | Path | What it is |
 |---|---|
