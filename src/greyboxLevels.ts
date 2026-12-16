@@ -44,6 +44,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
+  // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run.
+  { id: 'ripcord-river-greybox', name: 'Ripcord River (Grey Box)', parentKey: 'rumblewater-run',
+    load: () => import('./levels/ripcord-river-greybox').then(module => (
+      { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
