@@ -3,6 +3,7 @@ import path from 'node:path';
 import {pruneRetiredFontAssets,prepareFontArchives,pruneLocalReviewAssets,prepareReviewCatalog,compactReleaseMetadata} from './release-assets.mjs';
 import {prepareReleaseTextures} from './release-textures.mjs';
 import {prepareTop40Textures} from './release-top40-textures.mjs';
+import {prepareMapTextures} from './release-map-textures.mjs';
 import {prepareSharedReleaseTextures} from './release-shared-textures.mjs';
 import {prepareNativeGeometry} from './release-native-geometry.mjs';
 import {prepareReleaseImages} from './release-images.mjs';
@@ -33,6 +34,9 @@ export function releaseBuild() {
       console.log(`Reviewed textures: ${textures.images} reviewed images in ${textures.models} models, ${(textures.savedBytes/1048576).toFixed(1)} MiB less hosted data; original art retained.`);
       const top40=await prepareTop40Textures({root,outDir});
       console.log(`Top-40 GLB textures: ${top40.images} images in ${top40.models} models resized and optimized, ${(top40.savedBytes/1048576).toFixed(1)} MiB less hosted data.`);
+      const map=await prepareMapTextures({root,outDir});
+      console.log(`World map textures: ${map.images} images in ${map.models} landmark models sized for the map view, ${(map.savedBytes/1048576).toFixed(1)} MiB less hosted data.`);
+      if(map.skipped.length)console.warn(`World map textures: ${map.skipped.length} model(s) kept their larger images (${map.skipped.map(s=>`${s.file}: ${s.reason}`).join(', ')}). Run tools/prepare-map-textures.py to refresh the batch.`);
       const shared=await prepareSharedReleaseTextures({root,outDir});
       console.log(`Shared textures: ${shared.images} exact images reused across ${shared.models} models, ${(shared.savedBytes/1048576).toFixed(1)} MiB less hosted data.`);
       const native=await prepareNativeGeometry({root,outDir});

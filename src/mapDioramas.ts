@@ -42,7 +42,8 @@ function releaseModel(root:THREE.Group):void {
   const geometry=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
   root.traverse(o=>{const mesh=o as THREE.Mesh;if(!mesh.isMesh)return;geometry.add(mesh.geometry);
     for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){materials.add(m);for(const t of Object.values(m))if((t as THREE.Texture)?.isTexture)textures.add(t as THREE.Texture);}});
-  for(const texture of takeMapSurfaceTextures(root))textures.add(texture);
+  const surface=takeMapSurfaceTextures(root);
+  surface.keep.forEach(texture=>textures.delete(texture));surface.dispose.forEach(texture=>textures.add(texture));
   geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());disposeTextures(textures);
 }
 const models=new AssetCache<string,THREE.Group>(async(asset,_dependency,wanted)=>{

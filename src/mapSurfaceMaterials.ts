@@ -1,8 +1,37 @@
 import * as THREE from 'three';
 
-const surfaceTextures=new WeakMap<THREE.Group,THREE.Texture[]>();
-export function takeMapSurfaceTextures(root:THREE.Group):THREE.Texture[]{
-  const maps=surfaceTextures.get(root)??[];surfaceTextures.delete(root);return maps;
+/** The stone and moss detail every weathered rock samples. One upload serves
+ * all of them; the rock that releases last hands the pair back for disposal. */
+interface RockDetail {users:number;textures:THREE.Texture[];ready:Promise<THREE.Texture[]>;}
+let rockDetail:RockDetail|null=null;
+const surfaceTextures=new WeakMap<THREE.Group,RockDetail>();
+function acquireRockDetail():RockDetail{
+  if(rockDetail){rockDetail.users++;return rockDetail;}
+  const loader=new THREE.TextureLoader();
+  const detail:RockDetail={users:1,textures:[],ready:Promise.allSettled(['custard-creek/sandstone-albedo.webp','carlisle-coast/moss-albedo.webp'].map(name=>
+    loader.loadAsync(import.meta.env.BASE_URL+name))).then(results=>{
+    const maps=results.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
+    const failed=results.find(result=>result.status==='rejected') as PromiseRejectedResult|undefined;
+    if(failed){
+      maps.forEach(texture=>texture.dispose());
+      if(rockDetail===detail)rockDetail=null;
+      throw failed.reason;
+    }
+    for(const texture of maps){texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=8;texture.userData.shared=true;}
+    detail.textures=maps;
+    return maps;
+  })};
+  rockDetail=detail;
+  return detail;
+}
+/** A released model's share of the rock detail: `dispose` when it was the last
+ * user, otherwise `keep`, because other rocks still draw with those textures. */
+export function takeMapSurfaceTextures(root:THREE.Group):{dispose:THREE.Texture[];keep:THREE.Texture[]}{
+  const detail=surfaceTextures.get(root);surfaceTextures.delete(root);
+  if(!detail)return {dispose:[],keep:[]};
+  if(--detail.users>0)return {dispose:[],keep:detail.textures};
+  if(rockDetail===detail)rockDetail=null;
+  return {dispose:detail.textures,keep:[]};
 }
 
 /** Map-only surface detail. Original Meshy meshes, UV atlases and normals remain intact. */
@@ -32,17 +61,10 @@ export async function prepareMapRockMaterials(root:THREE.Group,asset:string):Pro
     });
   }
   const look=ROCK_LOOKS[asset];if(!look)return;
-  const loader=new THREE.TextureLoader();
-  const results=await Promise.allSettled(['custard-creek/sandstone-albedo.webp','carlisle-coast/moss-albedo.webp'].map(name=>
-    loader.loadAsync(import.meta.env.BASE_URL+name)));
-  const maps=results.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
-  if(results.some(result=>result.status==='rejected')){
-    maps.forEach(texture=>texture.dispose());
-    throw (results.find(result=>result.status==='rejected') as PromiseRejectedResult).reason;
-  }
-  const [stone,moss]=maps;
-  for(const texture of maps){texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=8;texture.userData.shared=true;}
-  surfaceTextures.set(root,maps);
+  const detail=acquireRockDetail();
+  let stone:THREE.Texture,moss:THREE.Texture;
+  try{[stone,moss]=await detail.ready;}catch(error){detail.users--;throw error;}
+  surfaceTextures.set(root,detail);
   root.traverse(object=>{
     const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;
     for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){

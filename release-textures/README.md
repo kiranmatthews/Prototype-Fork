@@ -47,6 +47,32 @@ reduction. `tools/release-texture-policy.json` records limits and exceptions:
   incompatibilities, insufficient savings and failed quality gates keep the
   original encoding. Existing texture-decoder fallback behavior remains intact.
 
+## World map batch (`map-compact/`)
+
+The world map shows every landmark model at once, each a few hundred pixels
+tall, so it does not need the sizes a level's close-up props keep. After the
+reviewed batches above, the release build gives `public/map-landmarks/*.glb`
+smaller images from `map-compact/`: colour at most 512 pixels (WebP quality
+86), normals 256 and packed roughness/metalness 128 (both lossless). Each image
+is resized from its original, not from the 1024-pixel reviewed copy. Measured
+as a phone in December 2026, the map's download after the title fell from 88 MB
+to 48 MB and the textures its scene holds from 937 MB to 356 MB (that figure
+includes the map's sand and shared rock detail below); before/after captures at
+the map's camera distance show no visible difference.
+
+Prepare it again after adding or changing a landmark model, then commit it:
+
+```sh
+python3 tools/prepare-map-textures.py
+node tools/test-release-map-textures.mjs
+```
+
+A landmark that changed since the batch was prepared is not an error: the build
+leaves that model with the images the earlier steps gave it and names it in the
+build log (`tools/release-map-textures.mjs`). The map's sand reads its own
+512-pixel copies of the beach sand maps in `public/water/matrixrex/map/`, and
+its weathered rocks share one upload of their stone and moss detail.
+
 `manifest.json` pins every original model, source image and encoded payload by
 SHA-256 and records measured results, mip selections and the reviewed policy.
 `review.json` also records rejected candidates. WebP files are deduplicated by

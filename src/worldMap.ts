@@ -343,7 +343,10 @@ function loadMapSandTextures():MapSandTextures {
 }
 
 function mapSandMaterial(beachTime:{value:number},water:CoastWater,textures:MapSandTextures,dry=false): {material:THREE.MeshStandardMaterial;ready:Promise<void>} {
-  const owner = createUnitySandMaterial({name:"World map fine sand and pebbles",ownsTextures:false,loadTexture:url=>{
+  // The map sees its sand from far above, where one 5.4 m repeat covers a
+  // few dozen pixels. It reads 512-pixel copies of the beach levels' 2048 maps.
+  const owner = createUnitySandMaterial({name:"World map fine sand and pebbles",ownsTextures:false,loadTexture:source=>{
+    const url=source.replace(/sand-(color|normal|mask)\.png$/,'map/sand-$1.webp');
     let texture=textures.sand.get(url);
     if(!texture){texture=loadSceneryTexture(url);textures.sand.set(url,texture);}
     return texture;
