@@ -30,6 +30,7 @@ import { installHomeScreen } from "./homeScreen";
 import { resizeRendererSurface } from "./render-quality/surfaceSize";
 import { prepareWorldFrame, finishWorldFrame } from "./render-quality/worldFrame";
 import { releaseLostGraphicsResources } from './lostGraphicsResources';
+import { GraphicsResidency } from './graphicsResidency';
 import { GraphicsRecovery } from "./graphicsRecovery";
 import { installContextResourceRecovery } from "./contextResourceRecovery";
 import { warmSkinBoundsKernel, skinBoundsKernelDiagnostics } from './character/skinBoundsKernel';
@@ -263,6 +264,10 @@ Level.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+// After a level change, frees the shader programs and shared textures only
+// the levels left behind used (graphicsResidency.ts). '?keepgraphics' keeps them.
+const graphicsResidency = new URLSearchParams(window.location.search).has('keepgraphics')
+  ? null : new GraphicsResidency(renderer, { roots: () => [scene] });
 // The world root stays at identity. Avoid marking every descendant dirty on
 // every render; animated children still update their own transforms normally.
 scene.matrixAutoUpdate = false;
@@ -1143,6 +1148,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
         }
       : undefined,
   );
+  graphicsResidency?.frameDrawn(loadingVortex.active || (gameFlow?.loadingPhase ?? null) !== null);
   if (overlayRan) return;
 
   // Direct/lite fallback: the DOM copy remains visible, while the two
@@ -2068,6 +2074,8 @@ function switchLevel(
   } finally {
     if (changedBuildMode) setEditorBuild(!buildForEditor);
   }
+  // Note what the level being left drew while it is still in the scene.
+  graphicsResidency?.levelChanged();
   // Menu inventory/pause changes must precede respawn, but only after the
   // destination exists. A refused load leaves that live run state untouched.
   beforeSwitch?.();
@@ -5271,6 +5279,7 @@ requestAnimationFrame(frame);
   getRenderQualitySizes: () => ({ ...renderQualitySizes }),
   getGraphicsRecoveryDiagnostics: () => graphicsRecovery.diagnostics,
   getDecodedImageDiagnostics: () => decodedImageDiagnostics(),
+  getGraphicsResidencyDiagnostics: () => graphicsResidency?.diagnostics() ?? null,
   standsInForDecodedImage,
   getContextResourceRecoveryDiagnostics: contextResourceRecovery,
   getSkinBoundsKernelDiagnostics: skinBoundsKernelDiagnostics,

@@ -228,3 +228,170 @@ a level, compares every released picture's re-upload with its first upload byte
 for byte, resets the graphics context, compares again and requires a clean
 console. It passes on the release build for `drowned-crown`, `warproom`,
 `codex-lab` and `shopify-beach`.
+
+## Follow-up, 16 December 2026: graphics memory after leaving a level
+
+The previous follow-up left one thing open: graphics-process memory rose on
+each return to Drowned Crown, from 1,183 to 1,411 MiB over three returns. Most
+of that was the game's, and it is now freed. What remains comes from the
+software renderer the test browser uses.
+
+How it was measured: the release build served locally, and headless Chromium
+as a Pixel 7 in landscape at its full resolution. That browser draws with
+SwiftShader (ANGLE on Vulkan, in software). The route was the earlier one
+(Drowned Crown, world map, Drowned Crown, Codex Lab, Drowned Crown, world map,
+Drowned Crown), with Codex Lab and Drowned Crown once more after the fix. Each
+change goes through `gameFlow.transition` and `switchLevel`, as the menu does.
+After each arrival the tool waits for loading and picture release to finish,
+collects garbage and reads each browser process's proportional memory (PSS)
+from `/proc`. An init script counts the page's live WebGL textures, buffers,
+renderbuffers, framebuffers, programs and vertex arrays, and roughly what each
+holds. It keeps none of them alive: the browser deletes a WebGL object the page
+drops once it is garbage-collected. `tools/measure-level-return-memory.mjs`
+does all of this.
+
+Before the fix:
+
+| Arrival | Graphics process | Live programs | Live textures | Vertex arrays |
+| --- | ---: | ---: | ---: | ---: |
+| Drowned Crown | 1,181 MiB | 174 | 149 (807 MiB) | 1,037 |
+| World map | 930 MiB | 210 | 295 (482 MiB) | 1,376 |
+| Drowned Crown | 1,258 MiB | 242 | 160 (833 MiB) | 1,136 |
+| Codex Lab | 1,266 MiB | 284 | 160 (362 MiB) | 968 |
+| Drowned Crown | 1,370 MiB | 301 | 164 (898 MiB) | 1,231 |
+| World map | 1,047 MiB | 254 | 299 (546 MiB) | 1,439 |
+| Drowned Crown | 1,393 MiB | 285 | 164 (898 MiB) | 1,199 |
+
+Renderbuffers (2) and framebuffers (4) in Drowned Crown, and the buffer total
+(about 2,990 buffers, 34 MiB), did not change between returns. Render targets,
+shadow maps, post-processing and reflections were not growing. Two things were:
+
+- **Shader programs.** Three keeps every program a material has compiled until
+  the material is disposed. Materials that outlive a level (the rider's, the sky
+  backdrop, the cloud puffs, the shared crates, fruit and enemies, the passes)
+  compile another program wherever a level's fog, lights or shadows differ, and
+  kept the old one. By its third visit Drowned Crown held 301 programs, and
+  each brings vertex arrays of its own (1,231 by then).
+- **Shared art of levels left behind.** Art several levels share is built once
+  and kept for the session (`userData.shared`), so `Level.dispose` leaves it
+  alone, and its copy on the graphics chip stayed too. After Codex Lab the
+  riveted metal crate's three 2048-pixel pictures (21.3 MiB each) and its
+  painted marks stayed resident in every later level: 64.7 MiB.
+
+The world map's first visit also leaves the rider's skateboard pictures and a
+few smaller ones (26 MiB) for the next map visit. They are held once, not per
+visit, and were left alone. Three's `renderer.info.memory.geometries` climbs on
+every return (617, 651, 664, 676), with or without the fix, but that count
+overstates what is held. Some
+level geometry is dropped without `dispose()`, so Three never subtracts it. The
+browser deletes its buffers when they are garbage-collected (62 such buffers by
+the end of the route), and the live buffer count does not grow.
+
+The software renderer's own share was checked on a blank page in the same
+browser. 24 mipmapped 2048-pixel textures took the graphics process from 53 to
+596 MiB, and deleting them brought it back to 83 MiB, the same over three
+rounds: SwiftShader gives texture memory back. Programs are different. The same
+100 programs, compiled, drawn and deleted in each round, left the process
+76, 85, 92, 98, 106, 115, 123, 131, 139, 145, 150, 152, 156, 159, 160 and
+164 MiB after sixteen rounds. SwiftShader keeps about 0.08 MiB for every program
+the page compiles, even an identical one already deleted, slowing to 0.01 to
+0.04 MiB after about a thousand compiles. The page holds nothing for it.
+
+**The fix.** `src/graphicsResidency.ts` sweeps once after each `switchLevel`,
+when the new level has been drawn outside loading for at least 12 frames and
+1.5 seconds:
+
+- A material in use (in the scene now, or drawn since the change) keeps the
+  program it is on, every program drawn since the change and any compiled since
+  it, such as the loading warm-up's. Its other programs are released as Three's
+  own `releaseProgram` releases them. A program no material holds any more is
+  deleted, eight per frame.
+- A material that was in the scene at the change and is gone from it now, and
+  was not drawn since, gives up all its programs. Its next draw compiles again.
+- Such a material's shared textures lose their copy on the chip. A texture is
+  kept if something in use refers to it, if it was bound since the change (the
+  warm-up's uploads count) or if it cannot be uploaded again (a closed picture,
+  a render target, a video). The texture gets the `dispose` event a graphics
+  reset uses, marked `graphicsReset`: Three frees its copy, and the game keeps
+  the texture and its picture. On a return the loading warm-up uploads it again
+  before the level is shown.
+
+The sweep takes about 2 ms of each frame until it is done, so its work is
+spread over several frames instead of costing one frame. Anything drawn or bound
+before it ends counts as in use. A transition or another level change finishes
+it at once, behind the loading screen. A graphics reset part-way stops it, and
+the lost context's programs are not deleted. If the sweep ever fails, it turns
+itself off, says so once in the console, and the game carries on.
+
+After the fix, same route:
+
+| Arrival | Graphics process | Live programs | Live textures | Vertex arrays | Sweep freed |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Drowned Crown | 1,181 MiB | 174 | 149 (807 MiB) | 1,037 | |
+| World map | 866 MiB | 140 | 286 (426 MiB) | 1,255 | 70 programs, 9 textures (55 MiB) |
+| Drowned Crown | 1,251 MiB | 194 | 160 (833 MiB) | 1,049 | 47 programs |
+| Codex Lab | 1,201 MiB | 152 | 158 (335 MiB) | 732 | 87 programs, 2 textures (27 MiB) |
+| Drowned Crown | 1,291 MiB | 194 | 160 (833 MiB) | 1,049 | 58 programs, 4 textures (65 MiB) |
+| World map | 903 MiB | 140 | 286 (426 MiB) | 1,254 | 72 programs, 9 textures (55 MiB) |
+| Drowned Crown | 1,297 MiB | 194 | 160 (833 MiB) | 1,049 | 46 programs |
+| Codex Lab | 1,221 MiB | 152 | 158 (335 MiB) | 732 | 87 programs, 2 textures (27 MiB) |
+| Drowned Crown | 1,300 MiB | 194 | 160 (833 MiB) | 1,049 | 58 programs, 4 textures (65 MiB) |
+
+The live WebGL objects no longer grow on returns: four times in Drowned Crown,
+twice on the map and twice in Codex Lab. Programs, textures and their bytes,
+renderbuffers and framebuffers were identical on each return. Buffers and
+vertex arrays moved by at most four and one: Drowned Crown held 2,987 buffers on
+its first return and 2,991 on the next three, all 34 MiB, and the map 1,255 then
+1,254 vertex arrays. The graphics process in Drowned Crown read 1,251, 1,291,
+1,297 and 1,300 MiB, against 1,258, 1,370 and 1,393 before. Most of that rise
+came in the first round through Codex Lab (40 MiB); the next two rounds added 6
+and 3 MiB. It is not the page's: its objects were the same each time. Between
+two Drowned Crown visits the page compiled 289 to 312 programs, and the
+blank-page check shows SwiftShader keeping memory for every program compiled,
+less and less as compiles add up. A run of the earlier build that took the sweep
+in one frame read 1,251, 1,290, 1,296 and 1,301 MiB. The console stayed clean.
+
+Returning to Codex Lab after the sweep had dropped its crate art was also
+checked on its own. Every metal crate picture and painted mark was back on the
+chip when the transition ended, and read back byte for byte the same as on the
+first visit. Checkpoint warps through the course raised no errors.
+
+Limits:
+
+- Returning costs compile work instead. On each return the long-lived
+  materials compile their programs for the level again, during the loading
+  warm-up: about 170 compiles on arriving in Drowned Crown instead of about 100.
+  With a hardware GPU, Chrome's program cache usually makes a repeated compile
+  cheap. In SwiftShader each one also adds the renderer's own memory above.
+- A dropped picture is an `<img>` since the previous follow-up. Uploading it
+  again decodes it on the main thread, behind the loading screen; the
+  `redecoded` count reports it (7 over this route).
+- A program first needed after the first moments in a level, such as an effect
+  used later, compiles on first use, as it would on a first visit.
+- The sweep's own work took 3 to 22 ms on this machine, where SwiftShader also
+  draws on the processor, most of it checking materials: about 4,100 after
+  Codex Lab. At about 2 ms a frame it was spread over 2 to 11 frames. Taken in
+  one frame, as first built, it had cost up to 35 ms. Program deletions follow,
+  eight per frame.
+- Only `switchLevel` starts a sweep. Bonus rooms and editor rebuilds do not.
+  A material that is never in the game scene and was not drawn since the change
+  (another scene's, or a hidden HUD piece) is left alone.
+- Checked in Chromium with SwiftShader only. No phone or hardware GPU was
+  available for this pass.
+
+`?keepgraphics` in the address turns the sweep off, for comparing memory.
+`window.__game.getGraphicsResidencyDiagnostics()` reports `pending`, `sweeps`,
+programs released and deleted, textures released and their bytes, and the last
+sweep's counts, time and frames. A measurement should wait for `pending` to clear before
+reading memory. In SwiftShader at a phone's full resolution a frame can take
+seconds, so the sweep can end a minute or more after arrival.
+
+`node tools/test-graphics-residency.mjs` covers the rules, and checks that the
+Three internals they rely on are unchanged. It is part of
+`npm run check:renderer` and fails for each of thirty-four deliberate faults.
+`node tools/test-graphics-residency-browser.mjs <base URL>` runs a sweep on a
+real WebGL context. It checks that the old program is deleted on the chip, that
+a dropped texture leaves it and comes back with the same pixels, that no GL
+error occurs and that the console stays clean.
+`node tools/measure-level-return-memory.mjs <base URL> <route>` produces the
+tables above. It needs Linux for `/proc`.
