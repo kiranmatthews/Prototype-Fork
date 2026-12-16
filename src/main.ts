@@ -1,3 +1,5 @@
+// First, so its upload watch is in place before any module creates a texture.
+import { decodedImageDiagnostics, standsInForDecodedImage } from './decodedImageRelease';
 import { t as gameText } from './i18n';
 import { makeSkyTexture } from './proceduralSky';
 import { releaseImageUrl } from './releaseImageUrls';
@@ -4731,12 +4733,18 @@ function writeRenderDiagnostics(): void {
   });
 }
 
+/** Decoded model pictures freed after upload, for the stability report (megabytes, to stay small). */
+function releasedImagesBreadcrumb():Record<string,number> {
+  const {released,releasedBytes,kept,redecoded}=decodedImageDiagnostics();
+  return {released,mb:Math.round(releasedBytes/1e6),kept,redecoded};
+}
 function recordPresentationStage(stage:string):void {
   stabilityReport.record(stage,{
     level:current.id,loading:gameFlow.loadingPhase,competition:competition?.phase??null,
     viewport:[window.innerWidth,window.innerHeight,window.devicePixelRatio],
     render:[renderer.domElement.width,renderer.domElement.height],
     resources:{...renderer.info.memory},font:rooAtlasDiagnostics(),decoder:sceneryDecoderDiagnostics(renderer),
+    images:releasedImagesBreadcrumb(),
   });
 }
 let reportedPresentationStage='';
@@ -5262,6 +5270,8 @@ requestAnimationFrame(frame);
   spinPanel,
   getRenderQualitySizes: () => ({ ...renderQualitySizes }),
   getGraphicsRecoveryDiagnostics: () => graphicsRecovery.diagnostics,
+  getDecodedImageDiagnostics: () => decodedImageDiagnostics(),
+  standsInForDecodedImage,
   getContextResourceRecoveryDiagnostics: contextResourceRecovery,
   getSkinBoundsKernelDiagnostics: skinBoundsKernelDiagnostics,
   getRenderFrameLimiterStats: () => renderFrameLimiter.stats,

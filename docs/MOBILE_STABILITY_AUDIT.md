@@ -162,3 +162,69 @@ loading and context-recovery diagnostics.
 A physical-device retest is still necessary. Without an iOS crash/jetsam log,
 this audit supports specific allocation and CPU fixes, not a claim that every
 reported restart had one proven cause.
+
+## Follow-up, 16 December 2026: decoded model pictures are freed after upload
+
+GLTFLoader decodes every picture in a model to four bytes a pixel and keeps that
+copy for the life of the texture, although the graphics chip has its own from
+the first frame the texture is drawn. That was 170 MiB of page memory on the
+world map and 500 MiB in Drowned Crown.
+
+`src/decodedImageRelease.ts` frees those copies. After a texture's first upload
+it loads an `<img>` from the same file, makes that the texture's picture and
+closes the decoded copy. An `<img>` that is never drawn holds only the file's
+bytes, and Three can still upload from it: after a graphics reset, or for a
+clone with its own sampling, the browser decodes the picture again when the
+texture is next sent. `src/main.ts` imports the module first, so that it is
+watching before any other module creates a texture.
+
+Only pictures decoded the way GLTFLoader decodes them are released: straight
+alpha, no colour conversion, not flipped or resized. A picture keeps its decoded
+copy when a texture using it sets `flipY` or `premultiplyAlpha`, when two
+texture sources hold it, or when its replacement fails to load. Pictures the
+game decodes itself in another way are left alone, such as the four Blockworks
+mattes in Codex Lab.
+
+Page memory once each scene had settled, as a Pixel 7 in Chromium against a
+local copy of the release (MiB):
+
+| Scene | Pictures freed | Without | With | Graphics process |
+|---|---|---|---|---|
+| World map | 187 (170 MiB) | 1,013 | 844 | 792 and 789 |
+| Drowned Crown | 63 (500 MiB) | 1,359 | 863 | 1,184 both |
+| Codex Lab | 11 (92 MiB) | 1,350 | 1,261 | 844 both |
+
+Leaving and returning (Drowned Crown, world map, Drowned Crown, Codex Lab,
+Drowned Crown, world map, Drowned Crown) raised no page errors or texture
+warnings with or without the release. A level's models are decoded afresh on
+each return, so no released picture had to be decoded again. Page memory in
+Drowned Crown on the three returns was 1,009, 1,004 and 996 MiB with the release
+and 1,513, 1,558 and 1,559 MiB without it: the world map's pictures also stay
+freed while a level is played. Graphics-process memory rose the same way in
+both runs, from 1,183 MiB on the first visit to 1,411 MiB on the fourth, so that
+growth predates this change and remains to be looked at.
+
+Limits:
+
+- The peak while a level loads is unchanged (1,841 MiB in Drowned Crown either
+  way). A copy is freed after its upload, and uploads happen as loading ends.
+- A picture that has not been drawn stays decoded until it is. The world map
+  built behind the title keeps its decoded pictures until the map is shown.
+- After a graphics reset the browser decodes each released picture again on the
+  main thread as it is redrawn, so the first frames after a reset take longer.
+- Checked in Chromium only. WebKit was not available for this pass and no
+  physical phone was tested.
+
+`?keepimages` in the address turns the release off, for comparing memory.
+`window.__game.getDecodedImageDiagnostics()` reports `tracked`, `released`,
+`releasedBytes`, `kept`, `pending` and `redecoded`, and every presentation-stage
+entry in `stability-report.html` carries `released`, megabytes, `kept` and
+`redecoded` as `images`.
+
+`node tools/test-decoded-image-release.mjs` covers the rules against Three's
+real texture classes and is part of `npm run check:renderer`.
+`node tools/test-decoded-image-release-browser.mjs <base URL> <level id>` loads
+a level, compares every released picture's re-upload with its first upload byte
+for byte, resets the graphics context, compares again and requires a clean
+console. It passes on the release build for `drowned-crown`, `warproom`,
+`codex-lab` and `shopify-beach`.
