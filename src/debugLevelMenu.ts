@@ -37,15 +37,14 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
     const entry = byId.get(course.levelId)
       ?? (course.fallbackLevelId ? byId.get(course.fallbackLevelId) : undefined);
     if (entry && !shown.has(entry.id)) append(entry, course.name, nextNumber++);
-    // A course's grey box copy follows it, listed before its data is downloaded (main.ts
-    // downloads it when it is picked).
+    // A course's grey box copy follows it, then the copy's own bonus room, both listed before their
+    // data is downloaded (main.ts downloads the copy when either is picked).
     const greybox = greyboxMenuEntry(course.progressKey);
     if (greybox && !shown.has(greybox.id)) append(byId.get(greybox.id) ?? greybox, greybox.name);
-    // So does the copy's bonus room, where the copy lists it as a level of its own.
     const room = greybox?.bonus;
     if (greybox && room && !shown.has(room.id)) {
       shown.add(room.id);
-      rows.push({ ...(byId.get(room.id) ?? room), name: room.name, parentId: greybox.id });
+      rows.push({ ...(byId.get(room.id) ?? room), name: `${greybox.name} Bonus`, parentId: greybox.id });
     }
   }
   // Unmapped tools and custom courses follow the map in registry order, with

@@ -18516,13 +18516,45 @@ Checks, in Chromium at 1280×720 against the dev server:
 
 The Island Map's GREY BOX action was not driven in the browser; it comes from the same registry entry, keyed on Jungle Ruins' progress key `jungle`. The level check, the build and the release size check passed.
 
+## 2026-12-16 — Grey box copy of Sunset Safari
+
+The copy was first playable about 30 minutes after the request.
+
+Sunset Safari (data name Custard Creek) now has a grey box copy and a grey box copy of its bonus room, Willowmill Cache, wired like Treehouse Trail's and Banana Bay's. The Island Map shows GREY BOX beside PLAY on Sunset Safari. The files are `src/levels/sunset-safari-greybox.json`, `src/levels/sunset-safari-greybox-bonus.json` and `src/levels/sunset-safari-greybox.ts`. They were made once from the published course's built data and are never regenerated from it.
+
+The course kept 2,199 of 4,582 components. It lost every tree and plant (2,305 grass tufts, ferns, foliage, willows, canopy trees, crowns and thickets) and the 53 painted woodland image mattes. It also lost the 3 rolling stones, the 8 animated waterfall curtains with their 7 foam sheets and 8 submerged pool beds, and the painted sunset sky. Every surface is untextured: banks, river shoulders, gorges, timber and moving pieces are grey. The 29 creek and basin water surfaces are flat blue with no reflection or flow shader, and they still kill where they did. The two stamping boulders draw as plain grey blocks of the same size. The trampolines drew in a woven skin and are now the plain grey pad. The rock, cliff, pillar, hut and beam models stay, drawn in flat grey, and their warm colour tints were dropped. Crabs, turtles, crates, fruit, checkpoints, the crystal, the clock and the gate are unchanged. The published course places its bonus pad when it loads. The copy stores that same spot as data.
+
+The bonus room lost all 257 background scenery models, including the painted valley, forest and gorge cards. Its three sculpted sandstone shelves are now three plain grey blocks with the same footprint and walking height. The 12 invisible colliders along the old shelves' sides were removed, because the blocks are solid. The creek under the room is one flat blue sheet.
+
+A copy's bonus room is now a level of its own, `bonus-<copy id>`. It is downloaded with its copy and listed in the M menu's level picker under the copy: Sunset Safari, Sunset Safari Bonus, Sunset Safari (Grey Box), Sunset Safari (Grey Box) Bonus. It can be opened straight from the picker or by `?playtest&level=bonus-sunset-safari-greybox`. This also gives a row to the rooms of the Treehouse Trail, Banana Bay, Ripcord River and Jungle Ruins copies. Motu Beach Invitational's copy has no room. The copy's own bonus pad still opens the room.
+
+Checks: type-check and `npm run check:levels` passed. In Chromium at 1920×1080 against the dev server:
+- The copy opened from the Island Map's GREY BOX button.
+- The rider settled at spawn, and checkpoint warps across the course ended on supported ground.
+- The bonus pad opened the grey box room.
+- The room opened on its own from its id, and the picker rows were in the order above.
+- No console errors were logged.
+The copy has not been played through from start to gate.
+
+## 2026-12-16 — Grey box copy of Waterfall Climb
+
+First playable about 40 minutes after the request; ready to publish about 70 minutes after it.
+
+Waterfall Climb now has a grey box copy, Waterfall Climb (Grey Box), with a grey box copy of its bonus room, Bonus: The Hidden Spillway (Grey Box). It is wired like the Treehouse Trail copy: GREY BOX beside PLAY on the Island Map, `?playtest&level=waterfall-climb-greybox`, and a row in the M menu's level picker right after Waterfall Climb and its bonus. The copy's bonus room is also a level of its own, `bonus-waterfall-climb-greybox`, as every copy's room now is (see Sunset Safari above): the picker lists it on the next row, under the copy, and `?playtest&level=bonus-waterfall-climb-greybox` opens it. The copy's bonus pad still opens it too. Its files are `src/levels/waterfall-climb-greybox.json` and `src/levels/waterfall-climb-greybox-bonus.json`, behind a thin wrapper. Neither imports the published course, its builders or its art pass, and neither names another level, file or address. Both are built by the ordinary level-data builder and record no campaign progress.
+
+The course kept 324 of the 957 components that Waterfall Climb builds. It lost 640 pieces of art. These include every plant and tree model (willows, ferns, bank shrubs, grass, cliff foliage), the shore boulders and gorge cliffs, the sluice wheels and waterwheel, the gatehouse, aqueduct and summit stonework, the river beds and banks, and the falling curtain and its impact. The painted jungle backdrop is gone too. The 41 bevelled stepping stones, banks and falls ledges became plain grey blocks with the same tops. The 19 that stand in the river reach down below the water, and the falls ledges are 3 m deep. The two straight ribbons (the gatehouse return beam and the cloud-rest root bridge) became 1.5 m-thick blocks. The six curved skate ribbons, including the two aqueduct arcs in the falls section, are kept as plain grey surfaces, because they are the route. The river reaches, the plunge pool and the falls are flat blue sheets with no collision. The pits under them still kill. Every surface is untextured grey under a plain grey fog. The five moving platforms and the bonus room's one moving platform carry their own plain grey box. Crates, fruit, enemies, trampolines, checkpoints, the bonus pad, the crystal, the clock and the gate keep their own look. The bonus room lost its background scenery. Its decks are plain grey blocks of the same size over a flat blue pond.
+
+Engine change: a moving platform with its own mesh and `tex: 'solid'` no longer carries a plain white texture map. It draws the same flat colour as before.
+
+Checks: type-check, level check and build passed; the level-retirement test (now checking the four picker rows) and the debug-shortcut test passed. Headlessly, the rider lands on the spawn and on all 49 stones, logs, banks and ledges at the same height in the copy as in the published course, and rides all five moving platforms the same way. In Chromium at 1920 × 1080 on the release build, the copy opens by address. The rider spawns supported and warps to all 10 checkpoints, on supported ground every time, up to the top of the falls. The bonus pad opens the grey bonus room. Picking the bonus room's own row from another level downloads it and opens it. There were no console errors or failed requests. Only shared game objects carry textures. The Island Map's GREY BOX button was not driven in the browser; it comes from the same registry entry, keyed on Waterfall Climb's progress key `waterfall-climb`.
+
 ## 2026-12-16 — Grey box copy of Uga Ambush
 
 The copy was playable about 30 minutes after the request, built and ridden headlessly by the game's own level builder and rider. It was playable in a browser on the release build about 50 minutes after the request.
 
 Uga Ambush now has a grey box copy, Uga Ambush (Grey Box), with a copy of its bonus room, Bonus: Quayside Cargo (Grey Box). It uses the same wiring as the other copies. On the Island Map, the GREY BOX action beside PLAY opens it (Circle or G). It records no campaign progress and adds nothing to the totals. Its files are `src/levels/uga-ambush-greybox.json` and `src/levels/uga-ambush-greybox-bonus.json`, behind a thin wrapper and registered in `src/greyboxLevels.ts`. Both are built from their own data by the ordinary level-data builder. Nothing in them imports the published course, its bonus recipe or the builders that make them.
 
-The copy's bonus room is also a level of its own, `uga-ambush-greybox-bonus`. The M menu's level picker lists four rows together: Uga Ambush, its bonus, the copy, then the copy's bonus room. Picking either grey row downloads the copy first. A copy opts in with a `bonus` id and name in its registry entry. The other copies' rooms still open only from their bonus pads.
+The copy's bonus room is also a level of its own, `bonus-uga-ambush-greybox`, as every copy's room now is (see Sunset Safari above). The M menu's level picker lists Uga Ambush, Uga Ambush Bonus, Uga Ambush (Grey Box) and Uga Ambush (Grey Box) Bonus, in that order. Picking either grey row downloads the copy first, and the copy's bonus pad still opens the room.
 
 As asked, this copy keeps most of its texture, unlike the others. Surfaces keep their stone, earth and turf, and the rock models keep their painted look (`jungleStyle` stays `painterly`).
 
@@ -18534,7 +18566,7 @@ Neither the course nor its bonus room has water, so no water plane was added.
 
 Checks, in Chromium at 1920 × 1080 on the release build:
 - The Island Map shows GREY BOX beside PLAY on Uga Ambush. G opens the copy, and its data downloads only then.
-- Before the copy downloads, the level picker lists Uga Ambush, Uga Ambush Bonus, Uga Ambush (Grey Box) and Uga Ambush Bonus (Grey Box), in that order. Picking the grey bonus row downloads the copy and opens the room. The grey course row opens the course.
+- Before the copy downloads, the level picker lists the four rows above, in that order. Picking the grey bonus row downloads the copy and opens the room. The grey course row opens the course.
 - `?playtest&level=uga-ambush-greybox` opens the copy.
 - The rider is grounded at spawn and at all 14 checkpoints.
 - A hop on the bonus pad opens the grey bonus room, with the rider grounded at its spawn. A fall into its chasm kills, and leaving the room lands the rider on the pad's return point.

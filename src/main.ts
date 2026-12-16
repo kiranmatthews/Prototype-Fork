@@ -2655,9 +2655,8 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
   });
 }
 
-/** Downloads a greybox copy (once), given its id or its listed bonus room's, and makes it a level
- * like any other: its bonus room is linked first, because building the course counts that room's
- * crates. A room the copy lists as a level of its own joins the level list too. */
+/** Downloads a greybox copy (once) and makes it a level like any other: its bonus room is linked
+ * first, because building the course counts that room's crates. */
 async function downloadGreyboxLevel(id: string): Promise<void> {
   const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
