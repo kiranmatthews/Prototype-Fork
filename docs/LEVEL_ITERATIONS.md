@@ -18460,3 +18460,23 @@ Banana Bay kept 1,586 of 1,604 components. It lost its 15 enemies and the 220 hi
 The M menu's level picker lists each copy right after its parent course and its bonus room, from launch. Picking a copy there, or its edit button, downloads its data first and then opens it. Each copy is built from its own JSON by the ordinary level-data builder, never by its original's hand-coded builder. Each copy's bonus room is stored under the copy's own id. No value in the four files names another level, file or address. The copies share only the game's common models and objects with the other levels.
 
 Checks: the Treehouse copy was played in a browser from the release build (map hint, Circle and G entry, pause, time trial and results, checkpoint, pit respawn, bonus room and exit, an unchanged save, no console errors). The Banana Bay copy was built headlessly: the rider settles at spawn, all 83 boardwalk decks and ramps hold the rider, and all 166 walls are solid end to end with the deck beside them clear; the bonus room's 10 decks and 10 walls pass the same checks. Its crate total (226) and checkpoints (14) match the published course. It has not yet been played in a browser. Type-check and the level check passed.
+
+## 2026-12-16 — Grey box copy of Sunset Safari
+
+The copy was first playable about 30 minutes after the request.
+
+Sunset Safari (data name Custard Creek) now has a grey box copy and a grey box copy of its bonus room, Willowmill Cache, wired like Treehouse Trail's and Banana Bay's. The Island Map shows GREY BOX beside PLAY on Sunset Safari. The files are `src/levels/sunset-safari-greybox.json`, `src/levels/sunset-safari-greybox-bonus.json` and `src/levels/sunset-safari-greybox.ts`. They were made once from the published course's built data and are never regenerated from it.
+
+The course kept 2,199 of 4,582 components. It lost every tree and plant (2,305 grass tufts, ferns, foliage, willows, canopy trees, crowns and thickets) and the 53 painted woodland image mattes. It also lost the 3 rolling stones, the 8 animated waterfall curtains with their 7 foam sheets and 8 submerged pool beds, and the painted sunset sky. Every surface is untextured: banks, river shoulders, gorges, timber and moving pieces are grey. The 29 creek and basin water surfaces are flat blue with no reflection or flow shader, and they still kill where they did. The two stamping boulders draw as plain grey blocks of the same size. The trampolines drew in a woven skin and are now the plain grey pad. The rock, cliff, pillar, hut and beam models stay, drawn in flat grey, and their warm colour tints were dropped. Crabs, turtles, crates, fruit, checkpoints, the crystal, the clock and the gate are unchanged. The published course places its bonus pad when it loads. The copy stores that same spot as data.
+
+The bonus room lost all 257 background scenery models, including the painted valley, forest and gorge cards. Its three sculpted sandstone shelves are now three plain grey blocks with the same footprint and walking height. The 12 invisible colliders along the old shelves' sides were removed, because the blocks are solid. The creek under the room is one flat blue sheet.
+
+A copy's bonus room is now a level of its own, `bonus-<copy id>`. It is downloaded with its copy and listed in the M menu's level picker under the copy: Sunset Safari, Sunset Safari Bonus, Sunset Safari (Grey Box), Sunset Safari (Grey Box) Bonus. It can be opened straight from the picker or by `?playtest&level=bonus-sunset-safari-greybox`. This also gives Treehouse Trail's and Banana Bay's copies a row for their rooms. The copy's own bonus pad still opens the room.
+
+Checks: type-check and `npm run check:levels` passed. In Chromium at 1920×1080 against the dev server:
+- The copy opened from the Island Map's GREY BOX button.
+- The rider settled at spawn, and checkpoint warps across the course ended on supported ground.
+- The bonus pad opened the grey box room.
+- The room opened on its own from its id, and the picker rows were in the order above.
+- No console errors were logged.
+The copy has not been played through from start to gate.
