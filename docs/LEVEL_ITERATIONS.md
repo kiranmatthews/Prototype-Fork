@@ -18642,3 +18642,5 @@ Checks: type-check, `npm run check:levels`, the build, the release-size check an
 - Riding into the finish gate showed the results card.
 - The picker listed The Merchant Wreck, The Merchant Wreck Bonus, The Merchant Wreck (Grey Box) and The Merchant Wreck (Grey Box) Bonus, and picking either grey row downloaded and opened it.
 - No console errors were logged.
+
+Published in 236ffd5c8. The Pages build of the commit before it, 50a4af0fd, had run out of heap in the release texture step, so the same publish gave the Vite build a 6 GB heap; locally it peaks at 5.4 GB resident. On the live site the copy and its bonus room opened from their ids with the rider grounded, the `Codex/sol fork` stamp and no console errors.
