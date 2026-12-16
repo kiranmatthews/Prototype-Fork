@@ -20,10 +20,14 @@
 //
 // Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
 // it records no campaign progress.
+//
+// Both files are imported as text and parsed when the copy loads. A plain JSON import turns the
+// 6 MB course into one JavaScript object literal: the release build then holds a syntax-tree node for
+// every number in it, and ran out of memory.
 import type { CustomLevelData } from '../level';
-import level from './uga-ambush-greybox.json';
-import bonus from './uga-ambush-greybox-bonus.json';
+import level from './uga-ambush-greybox.json?raw';
+import bonus from './uga-ambush-greybox-bonus.json?raw';
 
-export const UGA_AMBUSH_GREYBOX_LEVEL = level as unknown as CustomLevelData;
+export const UGA_AMBUSH_GREYBOX_LEVEL = JSON.parse(level) as CustomLevelData;
 /** The room behind the course's bonus pad. It is also a level of its own in the level picker. */
-export const UGA_AMBUSH_GREYBOX_BONUS = bonus as unknown as CustomLevelData;
+export const UGA_AMBUSH_GREYBOX_BONUS = JSON.parse(bonus) as CustomLevelData;
