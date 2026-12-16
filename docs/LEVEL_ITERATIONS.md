@@ -18548,6 +18548,69 @@ Engine change: a moving platform with its own mesh and `tex: 'solid'` no longer 
 
 Checks: type-check, level check and build passed; the level-retirement test (now checking the four picker rows) and the debug-shortcut test passed. Headlessly, the rider lands on the spawn and on all 49 stones, logs, banks and ledges at the same height in the copy as in the published course, and rides all five moving platforms the same way. In Chromium at 1920 × 1080 on the release build, the copy opens by address. The rider spawns supported and warps to all 10 checkpoints, on supported ground every time, up to the top of the falls. The bonus pad opens the grey bonus room. Picking the bonus room's own row from another level downloads it and opens it. There were no console errors or failed requests. Only shared game objects carry textures. The Island Map's GREY BOX button was not driven in the browser; it comes from the same registry entry, keyed on Waterfall Climb's progress key `waterfall-climb`.
 
+## 2026-12-16 — Grey box copy of Tribal Run
+
+The copy was first playable about 30 minutes after the request and ready to publish about 95 minutes after it, after merging in four other copies published meanwhile.
+
+Tribal Run now has a grey box copy, Tribal Run (Grey Box), with a grey box copy of its bonus room, The Resonance Vault. It uses the same wiring as the other copies. On the Island Map, the GREY BOX action beside PLAY opens it (Circle or G). `?playtest&level=tribal-run-greybox` opens it by address, and `?playtest&level=bonus-tribal-run-greybox` opens the room as a level of its own. It records no campaign progress. The M menu's level picker lists Tribal Run, Tribal Run Bonus, Tribal Run (Grey Box) and Tribal Run (Grey Box) Bonus, in that order, as for the Sunset Safari copy. Its files are `src/levels/tribal-run-greybox.json` and `src/levels/tribal-run-greybox-bonus.json`, behind the thin wrapper `src/levels/tribal-run-greybox.ts` and registered in `src/greyboxLevels.ts`. Neither file names another level, file or address. Both are built from their own data by the ordinary level-data builder, not by Tribal Run's own builders.
+
+The course kept 1,055 of 2,339 components. It lost:
+- its 21 tribesmen;
+- 1,153 plant and tree models: 526 thickets, 262 ground cover, 264 forest trees and 101 canopy boughs;
+- the 106 painted understorey mattes;
+- the painted fresco behind the bonus stone and the two capitals that framed it;
+- the deep-water plane under the lagoon.
+
+The translucent lagoon became one flat, opaque blue plane named "Flat river", with no collision; the course's invisible pit still catches a fall into it. Every surface is flat untextured grey: the road, the 114 forest banks, the 29 moving drums, the 7 rails and the fire-head plinths. The 6 wet-moss chutes are a cooler grey, so the slippery ones still stand apart. The sky is plain grey fog. The stone ledges, shafts, bases, pillars, arch, buttresses and porch huts stay as grey shapes, and so do the sun drum, causeway skirts and banners. Crates, fruit, checkpoints, the crystal, the clock, the bonus pad, the gate, the 8 fire-head ambushes and the rider keep their own look.
+
+The original's 12 timber rafts are movers with no geometry of their own. The engine draws such a mover as its riveted blue metal plate, whatever its data says. In the copy, each raft carries the box the engine would have built, so its grey surface applies as it does on the other 17 drums. The box is the same shape, so its collision is unchanged.
+
+The bonus room kept 87 of 305 components. It lost all of its background scenery: columns, lintels, planters, ferns, the painted walls, banners, lanterns, the great sun drum and its frame, and the drum bodies, rims and skins dressed around its decks. Its 9 decks and 3 echo stepping stones are now plain grey blocks of the same size, and its 3 crumbling blocks are a warmer grey. Its pool is a flat blue plane. Its drum trampoline keeps the game's standard rope trampoline, which every trampoline uses.
+
+The brief asked for the copy and its room to be separate picker items right below their originals. The Sunset Safari copy had just published that feature for every copy, with the grey box pair right below the original pair. This copy uses it rather than adding a second way to list a room.
+
+Checks, in Chromium at 1920 × 1080 on the release build:
+- The copy opens by address, from the picker before its data has downloaded, and with G on the Island Map. The rider is grounded at spawn each time.
+- L warps through all 9 checkpoints, and the rider is supported at each.
+- A fall into open river costs a life and respawns the rider at the last checkpoint.
+- The course's own bonus pad opens the grey room, and a fall in the room returns the rider to the course.
+- The exit pad finishes the course with the results screen. The save gains no progress for the copy.
+- Picked in the picker before anything has downloaded, the copy's room opens as a level of its own, and the picker rows stay the same after the download.
+- Only shared objects carry textures in the course and the room: crates, checkpoints, the fire-heads, the clock, the bonus pad, the rope trampoline and crate dust. The moving drums also had a plain white map under their grey. The Waterfall Climb copy's engine change, merged before publishing, removes it.
+- There were no console errors and no failed requests.
+
+The type-check, build, level check and release size check passed.
+
+Found and left: Banana Bay's copy has one plain mover with no geometry of its own. By the same code path it should also draw as the metal plate. This was not checked in a browser.
+
+## 2026-12-16 — Grey box copy of Uga Ambush
+
+The copy was playable about 30 minutes after the request, built and ridden headlessly by the game's own level builder and rider. It was playable in a browser on the release build about 50 minutes after the request.
+
+Uga Ambush now has a grey box copy, Uga Ambush (Grey Box), with a copy of its bonus room, Bonus: Quayside Cargo (Grey Box). It uses the same wiring as the other copies. On the Island Map, the GREY BOX action beside PLAY opens it (Circle or G). It records no campaign progress and adds nothing to the totals. Its files are `src/levels/uga-ambush-greybox.json` and `src/levels/uga-ambush-greybox-bonus.json`, behind a thin wrapper and registered in `src/greyboxLevels.ts`. Both are built from their own data by the ordinary level-data builder. Nothing in them imports the published course, its bonus recipe or the builders that make them.
+
+The copy's bonus room is also a level of its own, `bonus-uga-ambush-greybox`, as every copy's room now is (see Sunset Safari above). The M menu's level picker lists Uga Ambush, Uga Ambush Bonus, Uga Ambush (Grey Box) and Uga Ambush (Grey Box) Bonus, in that order. Picking either grey row downloads the copy first, and the copy's bonus pad still opens the room.
+
+As asked, this copy keeps most of its texture, unlike the others. Surfaces keep their stone, earth and turf, and the rock models keep their painted look (`jungleStyle` stays `painterly`).
+
+The course kept 1,628 of its 4,082 components. It lost its 2,449 plant models: 2,273 turf tufts, 62 ferns, 58 leaf clusters, 28 hanging-leaf clusters and 28 distant canopy trees. None of them was solid. It also lost its 5 rolling boulders. The grunts and spikers stay, and so do the rocks, cliffs, earth banks and carved pillars. The published course places its bonus pad in code, which only campaign courses do, so the copy carries its own `bonusplatform` at the same spot with the same return point. Component names lost the "Carlisle " prefix left from the course's earlier name.
+
+The bonus room kept 60 of its 160 components. It lost all of its background scenery: 5 rear terraces, 5 carved pillars, the return gateway and its 2 footings, and the outer canyon spire. It also lost its 70 plant models and its 16 image mattes (3 canyon skylines, 3 distant ruins and 10 hanging-moss cards). Its painted canyon sky became the plain day sky. The 11 eroded rock roots under its courts stay as the courts' visible bodies. They are not background, and they sit below the court surfaces.
+
+Neither the course nor its bonus room has water, so no water plane was added.
+
+Checks, in Chromium at 1920 × 1080 on the release build:
+- The Island Map shows GREY BOX beside PLAY on Uga Ambush. G opens the copy, and its data downloads only then.
+- Before the copy downloads, the level picker lists the four rows above, in that order. Picking the grey bonus row downloads the copy and opens the room. The grey course row opens the course.
+- `?playtest&level=uga-ambush-greybox` opens the copy.
+- The rider is grounded at spawn and at all 14 checkpoints.
+- A hop on the bonus pad opens the grey bonus room, with the rider grounded at its spawn. A fall into its chasm kills, and leaving the room lands the rider on the pad's return point.
+- A fall off the course respawns the rider at the banked checkpoint, one life down.
+- Riding through the finish gate ends the run.
+- The save gained no progress, and there were no console errors.
+
+Built headlessly, the copy keeps the published course's 170 crates and 14 checkpoints, and its pad counts the grey room's 25 crates, as the published pad counts its room's. The level check, the build and the release size check passed: the release built for this check was 956 MB of its 1 GB budget, and the copy is a 6 MB file that downloads only when it is opened.
+
 ## 2026-12-16 — Grey box copy of The Merchant Wreck
 
 First playable about 20 minutes after the request; ready to publish about 85 minutes after it.
