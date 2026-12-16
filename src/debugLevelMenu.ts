@@ -41,6 +41,11 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
     // downloads it when it is picked).
     const greybox = greyboxMenuEntry(course.progressKey);
     if (greybox && !shown.has(greybox.id)) append(byId.get(greybox.id) ?? greybox, greybox.name);
+    // A copy whose bonus room is a level of its own lists that room under it.
+    if (greybox?.bonus && !shown.has(greybox.bonus.id)) {
+      shown.add(greybox.bonus.id);
+      rows.push({ ...(byId.get(greybox.bonus.id) ?? greybox.bonus), name: `${greybox.name} Bonus`, parentId: greybox.id });
+    }
   }
   // Unmapped tools and custom courses follow the map in registry order, with
   // their authored bonuses beside them too. These unassigned rows have no number.

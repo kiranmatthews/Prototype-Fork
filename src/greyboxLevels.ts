@@ -27,6 +27,9 @@ interface GreyboxLevel {
   name: string;
   /** Progress key of the campaign course this copy is opened from. */
   parentKey: string;
+  /** Where the copy's bonus room is a level of its own too: its id and name, so the level picker
+   * lists it under the copy and ?playtest&level=<bonusId> opens it. */
+  bonus?: { id: string; name: string };
   load: () => Promise<GreyboxData>;
 }
 
@@ -34,6 +37,8 @@ export interface LoadedGreyboxLevel {
   entry: LevelEntry;
   /** The copy's own bonus room, where it has one. */
   bonus: CustomLevelData | null;
+  /** That room as a level of its own, where the copy lists it in the level picker. */
+  bonusEntry: LevelEntry | null;
 }
 
 const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
@@ -48,42 +53,55 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'ripcord-river-greybox', name: 'Ripcord River (Grey Box)', parentKey: 'rumblewater-run',
     load: () => import('./levels/ripcord-river-greybox').then(module => (
       { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
+  { id: 'waterfall-climb-greybox', name: 'Waterfall Climb (Grey Box)', parentKey: 'waterfall-climb',
+    bonus: { id: 'waterfall-climb-greybox-bonus', name: 'Bonus: The Hidden Spillway (Grey Box)' },
+    load: () => import('./levels/waterfall-climb-greybox').then(module => (
+      { level: module.WATERFALL_CLIMB_GREYBOX_LEVEL, bonus: module.WATERFALL_CLIMB_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
+
+/** The copy that a level id names: the copy itself or its listed bonus room. */
+const copyOf = (id: string): GreyboxLevel | undefined =>
+  GREYBOX_LEVELS.find(level => level.id === id || level.bonus?.id === id);
 
 /** The id of the greybox copy opened from this campaign course, if it has one. */
 export function greyboxLevelFor(parentKey: string): string | null {
   return GREYBOX_LEVELS.find(level => level.parentKey === parentKey)?.id ?? null;
 }
 
-/** The copy opened from this campaign course, as the level picker lists it. */
-export function greyboxMenuEntry(parentKey: string): { id: string; name: string } | null {
+/** The copy opened from this campaign course, as the level picker lists it, with its bonus room
+ * where that is listed too. */
+export function greyboxMenuEntry(parentKey: string): { id: string; name: string; bonus?: { id: string; name: string } } | null {
   const level = GREYBOX_LEVELS.find(candidate => candidate.parentKey === parentKey);
-  return level ? { id: level.id, name: level.name } : null;
+  return level ? { id: level.id, name: level.name, bonus: level.bonus } : null;
 }
 
+/** A greybox copy, or a copy's bonus room listed as a level of its own. */
 export function isGreyboxLevel(id: string): boolean {
-  return GREYBOX_LEVELS.some(level => level.id === id);
+  return !!copyOf(id);
 }
 
-/** The campaign course a greybox copy is opened from: where the Island Map returns to. */
+/** The campaign course a greybox copy (or its listed bonus room) is opened from: where the Island
+ * Map returns to. */
 export function greyboxParentKey(id: string): string | null {
-  return GREYBOX_LEVELS.find(level => level.id === id)?.parentKey ?? null;
+  return copyOf(id)?.parentKey ?? null;
 }
 
 /** Downloads a greybox copy once. The caller adds it to the level list and links its bonus room
  * (registerLevelSource in level.ts, registerBonusLevel in levels/themed-bonuses.ts). */
 export function loadGreyboxLevel(id: string): Promise<LoadedGreyboxLevel> {
-  const level = GREYBOX_LEVELS.find(candidate => candidate.id === id);
+  // A listed bonus room arrives with its copy.
+  const level = copyOf(id);
   if (!level) return Promise.reject(new Error(`No greybox level ${id}`));
-  let pending = loading.get(id);
+  let pending = loading.get(level.id);
   if (!pending) {
-    pending = level.load().then((data): LoadedGreyboxLevel => (
-      { entry: { id, name: data.level.name, data: data.level }, bonus: data.bonus ?? null }));
+    pending = level.load().then((data): LoadedGreyboxLevel => ({
+      entry: { id: level.id, name: data.level.name, data: data.level }, bonus: data.bonus ?? null,
+      bonusEntry: level.bonus && data.bonus ? { id: level.bonus.id, name: data.bonus.name, data: data.bonus } : null }));
     // A failed download can be tried again.
-    pending.catch(() => loading.delete(id));
-    loading.set(id, pending);
+    pending.catch(() => loading.delete(level.id));
+    loading.set(level.id, pending);
   }
   return pending;
 }

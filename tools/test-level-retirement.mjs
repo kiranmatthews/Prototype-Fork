@@ -44,6 +44,12 @@ try {
   const parent = menu.findIndex(row => row.id === 'custard-creek');
   assert.equal(menu[parent + 1].id, 'bonus-custard-creek');
   assert.equal(menu[parent + 1].parentId, 'custard-creek');
+  // A grey box copy and its listed bonus room follow the course and its bonus, before either is downloaded.
+  const falls = menu.findIndex(row => row.id === 'waterfall-climb');
+  assert.deepEqual(menu.slice(falls, falls + 4).map(row => row.id),
+    ['waterfall-climb', 'bonus-waterfall-climb', 'waterfall-climb-greybox', 'waterfall-climb-greybox-bonus']);
+  assert.equal(menu[falls + 3].parentId, 'waterfall-climb-greybox');
+  assert.equal(menu[falls + 3].name, 'Waterfall Climb (Grey Box) Bonus');
   assert.equal(new Set(menu.map(row => row.id)).size, menu.length);
   console.log('PASS retired levels stay out of the registry and picker, saved copies and assigned bonuses survive');
 } finally { await server.close(); }
