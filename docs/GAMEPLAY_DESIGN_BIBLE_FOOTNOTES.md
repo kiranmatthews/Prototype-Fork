@@ -163,8 +163,8 @@ figures are shares of its known types (its 480p frames leave some crates `unknow
 
 - **Mean cluster size is 3.0 / 2.5 / 3.2 crates** (median 2). Single crates are a third to a
   half of clusters but only **12–17 % of all crates**: most crates live in structures.
-- **This game: mean 1.56, 84 % singles, ≈ 58 % of counted crates standing alone, tallest
-  collectible stack 4.** Part XVIII shows where.
+- **This game at the November 2026 audit: mean 1.56, 84 % singles, ≈ 58 % of counted crates
+  standing alone, tallest collectible stack 4.** Part XVIII shows where, and which run that was.
 
 ### III.2 What goes where inside a structure
 
@@ -1900,6 +1900,17 @@ measured, and a layout has to allow for:
 **Campaign and puzzle-course audits**
 
 XVIII.1–XVIII.3 cover crates; XVIII.4–XVIII.6 cover ground, gaps, hazards and enemies.
+
+**Which run these figures come from.** Every current-game figure in this note is from the audit runs
+of 9 November 2026 ([crate audit as stored then](https://github.com/kiranmatthews/Prototype-Fork/blob/12652980ed12cef094168b985f4afe9d16b70f05/docs/crate-bible/CURRENT_GAME_AUDIT.md),
+[geometry audit as stored then](https://github.com/kiranmatthews/Prototype-Fork/blob/12652980ed12cef094168b985f4afe9d16b70f05/docs/crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md)).
+Those runs covered 27 campaign courses and restored the frozen editor snapshot `public/levels.json`
+before building, so four courses (`custard-creek`, `drowned-crown`, `rooftop-relay`, `sky`) were
+measured from snapshot copies instead of their published sources. Since 16 December 2026 both audits
+build every course from its published source. The audits linked below were regenerated that day and
+cover 29 campaign courses: mean cluster size 3.38 (1.56 here) and 13 % single clusters (84 % here).
+Read the linked audits for today's values. The tables and lists below stay as the record of what the
+November audit found.
 
 From the [current-game audit](crate-bible/CURRENT_GAME_AUDIT.md): 27 campaign courses (57.6 km of
 route between spawn and gate) and the three puzzle-trilogy levels, built through the real `Level`.

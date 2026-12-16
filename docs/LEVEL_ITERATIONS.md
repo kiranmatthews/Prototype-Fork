@@ -18404,3 +18404,17 @@ The test passed locally about ten minutes after the request. No game code change
 A new check follows a landing departure into the bonus room and draws the arrival while the reveal waits. Each of the 32 arrival frames poses the rider on the bonus level. The bonus take starts from exactly those poses, so playback poses him the same, and keeps none of the frames drawn on the way out. A replay that lands on the pad still poses him but records nothing.
 
 The test now fails for each of twelve deliberate faults in `src/main.ts`: five in behaviour it already guarded, such as a leaked lift or a missing landing beat, and seven in how the arrival poses the rider and starts the bonus take. No `check:*` group runs this test, because `package.json` does not list it. The build passed.
+
+## 2026-12-16 — Level audits read the published level sources
+
+The audits reported the published levels about nine minutes after the request, and the stored records were regenerated six minutes later. No game code or level changed.
+
+`tools/level-geometry-report.mjs` and `tools/crate-placement-report.mjs` restored the frozen snapshot `public/levels.json` before building each course unless they were run with `--stock`. They now build every course from its published source. `--frozen-pack` restores the snapshot to reproduce an older run. `--stock` is still accepted and changes nothing, so command lines quoted in older documents keep working. Giving both options stops the run with an error.
+
+For Treehouse Trail, Sunset Safari and Sky Bridge, a run with no options gives the records that `--stock` gave before the change, and `--frozen-pack` gives the records that the old default gave. Timing fields, the commit and the source stamp were left out of that comparison.
+
+The four stored records under `docs/crate-bible/` were regenerated from a run with no options. They cover 29 campaign courses instead of 27, because Cinder Sanctum and Powderkeg Peak have been added since the run of 9 November. Treehouse Trail lists four enemies instead of two. Across the campaign, counted crates rose from 1,255 to 3,342 and single-crate clusters fell from 84% of all clusters to 13%. Every course in both runs has the same route length. Most of the difference comes from level changes since November: with the snapshot restored today, single-crate clusters are still only 24% of clusters.
+
+Restored today, the snapshot replaces six courses, and three of them measure differently. Its Temple of Embers is a different course of 830 m with the same figures as today's Cinder Sanctum, where the published one is 1,423 m. Its Sunset Safari has 148 crates standing alone where the published course has one. Its Ancient Gates has one more gap.
+
+Note XVIII of the gameplay bible footnotes compares this game with the reference games using the November figures. It now says which run they come from and links to those records, and its tables were not recomputed. The crystal audit already read the published sources, and its stored record is presented as a dated run, so it was left alone. `tools/level-atlas.mjs` still resolves levels through the snapshot. The build passed.

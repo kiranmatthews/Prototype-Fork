@@ -12,10 +12,10 @@ the developers said about building these levels. (The folder keeps its original 
 | `data/<id>.json` | The same level as structured records (schema below). |
 | `data/c2-stage-counts.json` | Box, checkpoint, life and Aku totals for all 27 Crash 2 stages, with the off-normal-course share (from the Famitsu guide headers). |
 | `data/skate-crate-probe.json` | Output of `node tools/probe-crate-skate-rules.mjs`: what the real Player/Level do when the board hits, grinds or rail-grinds into each crate type at a sweep of speeds. |
-| `data/current-game-crates.json` | Per-level crate and cluster records for this game (from `tools/crate-placement-report.mjs`). |
-| `data/current-game-geometry.json` | Per-level gap, landing, surface, hazard, enemy and beat records for this game (from `tools/level-geometry-report.mjs`). |
-| `CURRENT_GAME_AUDIT.md` | Quantitative audit of this game's crate placement. |
-| `CURRENT_GAME_GEOMETRY_AUDIT.md` | Quantitative audit of this game's gaps, platforms, hazards, enemies and rhythm. |
+| `data/current-game-crates.json` | Per-level crate and cluster records for this game, built from the published level sources (from `tools/crate-placement-report.mjs`). |
+| `data/current-game-geometry.json` | Per-level gap, landing, surface, hazard, enemy and beat records for this game, built from the published level sources (from `tools/level-geometry-report.mjs`). |
+| `CURRENT_GAME_AUDIT.md` | Quantitative audit of this game's crate placement. Its first line names the commit it was generated at. |
+| `CURRENT_GAME_GEOMETRY_AUDIT.md` | Quantitative audit of this game's gaps, platforms, hazards, enemies and rhythm. Its first line names the commit it was generated at. |
 | `STATS.md` | Cross-level crate statistics, regenerated with `node tools/crate-bible-stats.mjs`. |
 | `GEOMETRY_STATS.md` | Cross-level platform, gap, jump, obstacle, enemy and section statistics, regenerated with `node tools/crate-bible-geometry-stats.mjs`. |
 | `DEVELOPER_EVIDENCE.md` | Public statements by Naughty Dog, Mark Cerny, Vicarious Visions and Toys for Bob about level design, labelled by how direct they are, with principles and a source register. |
