@@ -18607,6 +18607,8 @@ Only campaign courses get a bonus pad placed for them, so the copy authors the p
 Checks:
 
 - Type-check, the level check, the release build and the release-size check passed.
+- With this copy on top of today's other grey box copies, the release build ran the Vite process out of its 4 GB heap during the release-asset step (current main alone still fitted). `npm run build` now gives Vite 8 GB; the type-check keeps 4 GB.
+- After the merge, the M menu lists Beach Street (Grey Box) Bonus too, and `?playtest&level=bonus-beach-street-greybox` opens the room.
 - The copy was tested in a browser from the release build at 1440×900:
   - The Island Map's GREY BOX action on Beach Street, with G, opens the copy.
   - The M menu lists the copy.
