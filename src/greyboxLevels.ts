@@ -60,6 +60,9 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'motu-beach-invitational-greybox', name: 'Motu Beach Invitational (Grey Box)', parentKey: 'jungle-cup',
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
+  { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
+    load: () => import('./levels/jungle-ruins-greybox').then(module => (
+      { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
   // Uga Ambush's campaign entry keeps the progress key of its first form, the test course.
   { id: 'uga-ambush-greybox', name: 'Uga Ambush (Grey Box)', parentKey: 'test-course',
     bonus: { id: 'uga-ambush-greybox-bonus', name: 'Uga Ambush Bonus (Grey Box)' },
