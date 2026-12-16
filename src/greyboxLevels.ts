@@ -90,6 +90,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: The Captain’s Last Ledger (Grey Box)',
     load: () => import('./levels/merchant-wreck-greybox').then(module => (
       { level: module.MERCHANT_WRECK_GREYBOX_LEVEL, bonus: module.MERCHANT_WRECK_GREYBOX_BONUS })) },
+  // Beach Street's campaign entry has the progress key 'coastal'.
+  { id: 'beach-street-greybox', name: 'Beach Street (Grey Box)', parentKey: 'coastal',
+    bonusName: 'Bonus: Rooftop Deliveries (Grey Box)',
+    load: () => import('./levels/beach-street-greybox').then(module => (
+      { level: module.BEACH_STREET_GREYBOX_LEVEL, bonus: module.BEACH_STREET_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
