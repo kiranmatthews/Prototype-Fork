@@ -47,7 +47,7 @@ try {
   // A grey box copy and its listed bonus room follow the course and its bonus, before either is downloaded.
   const falls = menu.findIndex(row => row.id === 'waterfall-climb');
   assert.deepEqual(menu.slice(falls, falls + 4).map(row => row.id),
-    ['waterfall-climb', 'bonus-waterfall-climb', 'waterfall-climb-greybox', 'waterfall-climb-greybox-bonus']);
+    ['waterfall-climb', 'bonus-waterfall-climb', 'waterfall-climb-greybox', 'bonus-waterfall-climb-greybox']);
   assert.equal(menu[falls + 3].parentId, 'waterfall-climb-greybox');
   assert.equal(menu[falls + 3].name, 'Waterfall Climb (Grey Box) Bonus');
   assert.equal(new Set(menu.map(row => row.id)).size, menu.length);
