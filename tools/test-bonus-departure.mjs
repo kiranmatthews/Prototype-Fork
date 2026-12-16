@@ -21,16 +21,17 @@ const code=ts.transpileModule([
  'const MINIMUM_VORTEX_MS=2000;',
  fn(departure,'bonusAlignmentPose'),fn(departure,'bonusDeparturePose'),fn(loading,'runLoadingTransition'),
  `class FlowForTest { ${['isLoading','blocksGameplay','loadingPhase','transition'].map(method).join('\n')} }`,
- ...['clearBonusDeparture','clearBonusArrival','beginBonusArrival','renderWarpArrival','startBonusDeparture','renderBonusDeparture','presentCampaignResults','enterBonusRound','checkCampaignEntrances','advanceFrame'].map(name=>fn(main,name)),
+ ...['clearBonusDeparture','clearBonusArrival','beginBonusArrival','poseBeforePlay','renderWarpArrival','startBonusDeparture','renderBonusDeparture','presentCampaignResults','enterBonusRound','checkCampaignEntrances','advanceFrame'].map(name=>fn(main,name)),
  'globalThis.FlowForTest=FlowForTest; globalThis.loadingSequence=runLoadingTransition;',
 ].join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 const server=await createServer({configFile:false,logLevel:'silent',server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
 const {bonusTransferFrame,BONUS_TRANSFER_SECONDS}=await server.ssrLoadModule('/src/bonusTransfer.ts');
+const {Recorder}=await server.ssrLoadModule('/src/replay.ts');
 await server.close();
 const noop=()=>{};
 const classes=()=>({add:noop,remove:noop,toggle:noop});
 function fixture(reducedMotion=false){
- const events=[],frames=[];
+ const events=[],frames=[],poses=[];
  const pos={x:3,y:1.05,z:-20};
  const player={
   pos:new THREE.Vector3(pos.x,pos.y,pos.z),group:new THREE.Group(),vVel:0,grounded:true,state:'ride',runTime:18.25,
@@ -38,7 +39,7 @@ function fixture(reducedMotion=false){
   captureRunState(){return {pos:{...this.pos},runTime:this.runTime,lives:this.lives,fruit:this.fruit,uberTimer:this.uberTimer};},
   captureIdleFruit:()=>[],bankFlyingFruit:noop,
   collapseRenderInterpolation(){Object.assign(this.group.position,this.pos);},
-  prepareStartPresentation(){Object.assign(this.group.position,this.pos);},
+  prepareStartPresentation(on,seconds){poses.push([on,seconds]);Object.assign(this.group.position,this.pos);},
   prepareBonusAlignmentPresentation(){Object.assign(this.group.position,this.pos);},
   step(){throw new Error('departure advanced gameplay physics');},
   respawn(){events.push('respawn');},
@@ -54,15 +55,15 @@ function fixture(reducedMotion=false){
   performance:{now:()=>0},Promise,console,document:{body:{classList:classes()}},window:{matchMedia:()=>({matches:reducedMotion})},
   player,p2:null,level:parent,current:{id:'jungle',name:'Jungle'},bonusSession:null,bonusDeparture:null,competition:null,
   isCampaignLevel:()=>true,isCompetitionLevel:()=>false,campaignLevelById:()=>({name:'Jungle'}),resolveBonusLevel:()=>({}),
-  Level:class {constructor(){this.hudMode='bonus';}},scene:{},loadedLevelId:'jungle',
+  Level:class {constructor(){this.hudMode='bonus';}updateSceneryPresentation(){}},scene:{},loadedLevelId:'jungle',
   ui:{setBonusTransfer(frame){if(frame)events.push(['receipt',frame]);},beginBonusReveal:noop,hideMessage:noop,hideTTResults:noop,resetHudTransients:noop,setEndlessDeaths:noop,setLevel:noop,setHUD(_state,dt){assert.equal(dt,0);}},
   clearResultsPresentation:noop,resultsPresentation:null,ResultsPresentation:class{constructor(){events.push('results');}},
   competitionUI:{render:noop,setInputBlocked:noop,updateInput:noop},competitionPresentationSuppressed:()=>false,
   puffs:{clear:noop,attach:noop},swirls:{clear:noop},fieldSwirls:{clear:noop},
-  input,recorder:{start:noop},endlessDeathsOn:false,
+  input,recorder:new Recorder(),replayer:{active:false},endlessDeathsOn:false,
   applyRunModes:noop,applyTheme:noop,applyShadowFlags:noop,prepareActivePresentationAssets:async()=>{},currentHudState:()=>({}),
   reportedPresentationStage:'',recordPresentationStage:noop,graphicsRecovery:{lost:false},allowRenderFrame:()=>true,
-  renderer:{info:{reset:noop}},clock:{getDelta:()=>1/60},launchReview:null,loadingVortex:{active:false},suspendStormSquall:noop,animationStudio:null,characterLab:null,
+  renderer:{info:{reset:noop}},clock:{getDelta:()=>1/60},launchReview:null,loadingVortex:{active:false},gameFlowVortex:{deactivate:noop},suspendStormSquall:noop,animationStudio:null,characterLab:null,
   lastStormLevel:null,stormReplayHint:null,stormCutscene:null,SOUND_CHECK_ID:'sound-check',soundTraceEnabled:false,soundCheckHud:null,
   split2p:false,bossUI:{render:noop},editor:{active:false},paused:false,acc:7,sfx:{stopLoops:noop,play:noop},
   renderGameplayScene(){frames.push({renderX:player.group.position.x,renderY:player.group.position.y,physicalY:player.pos.y,time:player.runTime,uber:player.uberTimer,
@@ -70,8 +71,10 @@ function fixture(reducedMotion=false){
  };
  runInNewContext(code,context);
  const originalLoading=context.loadingSequence;
+ // With drawReveal set, the display draws its frames while the reveal waits, as the game's frame loop does.
  context.runLoadingTransition=(hooks,reduced,vortex)=>originalLoading({...hooks,
-  phase(phase){events.push(phase);hooks.phase(phase);},wait:async()=>{},paint:async()=>{},now:()=>0},reduced,vortex);
+  phase(phase){events.push(phase);hooks.phase(phase);},paint:async()=>{},now:()=>0,
+  wait:async ms=>{if(context.drawReveal&&context.gameFlow.loadingPhase==='reveal')for(let t=0;t<ms;t+=1000/60)context.advanceFrame(t);}},reduced,vortex);
  const instance=new context.FlowForTest();
  Object.assign(instance,{transitionActive:false,startupLoading:false,screen:null,transitionPhase:null,reducedMotion,
   cursor:{classList:classes()},invalidatePreCrt:noop,requestGameplayFrame:noop,syncVortexBodyClass:noop,
@@ -81,7 +84,7 @@ function fixture(reducedMotion=false){
  const transition=instance.transition.bind(instance);
  instance.transition=(...args)=>context.pending=transition(...args);
  context.gameFlow=instance;
- return {context,events,frames,player,parent,input};
+ return {context,events,frames,poses,player,parent,input};
 }
 
 for(const reducedMotion of [false,true]){
@@ -136,6 +139,21 @@ for(const reducedMotion of [false,true]){
  assert.equal(c.bonusDeparture,null,'completed transition retained a stale departure');
  assert.equal(c.current.id,'bonus:jungle');
  assert.equal(c.gameFlow.blocksGameplay,false,'completion retained the input lock');
+}
+for(const replaying of [false,true]){
+ // The arrival after a landing departure poses him before the bonus take's first step (poseBeforePlay). The take keeps
+ // the seconds of each of those passes, and of nothing drawn on the way out, for playback to pose him the same. A
+ // replay that lands on the pad poses him alike but notes nothing.
+ const {context:c,frames,poses}=fixture();c.drawReveal=true;c.replayer.active=replaying;
+ c.enterBonusRound(true);
+ for(let frame=0;frame<100&&!c.gameFlow.loadingPhase;frame++){c.advanceFrame(frame*1000/60);await Promise.resolve();}
+ await c.pending;
+ const reveal=frames.filter(f=>f.phase==='reveal'),take=c.recorder.export();
+ assert.ok(reveal.length&&frames.length>reveal.length,'the landing departure did not lead into a drawn arrival');
+ assert.ok(poses.length===reveal.length&&poses.every(([on])=>on===c.level),'each arrival frame must pose him on the bonus level');
+ assert.equal(take.level,'bonus:jungle','the arrival did not start the bonus take');
+ assert.deepEqual(take.startPoses,replaying?undefined:poses.map(([,seconds])=>seconds),
+  replaying?'a playing replay noted the arrival as a take start':'the bonus take lost the arrival poses that playback repeats');
 }
 for(const reduced of [false,true]){
  const {context:c,player,frames}=fixture(reduced);player.pos.x=4.45;
@@ -214,4 +232,4 @@ for(const invalid of ['disallowed','completed','trial','levelTrial','competition
  assert.ok(frames.length>=246,'exit missed the readable before-fade receipt');
  c.clearBonusDeparture();assert.equal(c.bonusDeparture,null);
 }
-console.log('PASS bonus departure: real entry/frame/transition functions hold landing, freeze physics/timers/input, lift render only, reject duplicates and ineligible entries, respect reduced motion and clean up on arrival');
+console.log('PASS bonus departure: real entry/frame/transition functions hold landing, freeze physics/timers/input, lift render only, reject duplicates and ineligible entries, respect reduced motion, start the bonus take from the arrival poses and clean up on arrival');
