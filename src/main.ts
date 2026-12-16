@@ -21,6 +21,7 @@ import { startGameUpdateChecks } from "./gameUpdate";
 import { stabilityReport } from './stabilityReport';
 import { rooAtlasDiagnostics } from './roo-type/atlas';
 import { menuAssetsReady } from './roo-type/menuAssets';
+import { holdSceneryLoads, releaseSceneryLoads, sceneryLoadsHeld, whenSceneryLoadsMayStart } from './sceneryLoadHold';
 import { sceneryDecoderDiagnostics } from './sceneryTextureLoader';
 import { installShadowTextureCleanup } from "./shadowTextureCleanup";
 import { installHomeScreen } from "./homeScreen";
@@ -1602,6 +1603,9 @@ let current: LevelEntry =
   findLevel(DEFAULT_LEVEL_ID)!;
 let level: Level;
 const initialSceneChildren = new Set(scene.children);
+// A launch that opens on the title draws none of this level behind it. Its
+// scenery downloads wait until the title is on screen (sceneryLoadHold.ts).
+if (!shellBypass) holdSceneryLoads();
 try {
   level = new Level(scene, current);
 } catch (error) {
@@ -1771,7 +1775,8 @@ if(!comparisonAnimation){
     characterAnimationRuntime.setDocument(playerAnimationDocument);
     gameplayAnimation=new GameplayAnimationPresentation(player,scene,assets);
   });
-  parkRiderPreparation=Promise.all([animationPreparation,loadParkRiderStock()]).then(([,stock])=>{
+  // Only a park's standing-board footwork reads this stock; it need not delay the title.
+  parkRiderPreparation=Promise.all([animationPreparation,whenSceneryLoadsMayStart().then(loadParkRiderStock)]).then(([,stock])=>{
     const skate=gameplayAnimation!.skate,pose=new ParkRiderPose(player,skate.retarget.board,stock);
     pose.install(skate);
     parkRiderPose=pose;
@@ -5351,9 +5356,13 @@ level.updateSceneryView(camera);
 // from the map. Never freeze a partially loaded park into the intro snapshot.
 async function prepareStartupPresentation(): Promise<void> {
   await prepareLoadingVortexPresentation();
-  await Promise.all([menuAssetsReady, level.prepareJungleAssets(), level.prepareSurfaceImages(),
-    player.preparePresentationAssets(), worldMapController?.preparePresentation(),
-    animationPreparation, level.mountedStart ? parkRiderPreparation : undefined]);
+  // A title-first launch waits for the title's own ink only. The level behind
+  // it is not drawn; starting or loading a game waits for that level under the
+  // loading vortex, as every level entry does.
+  await Promise.all(sceneryLoadsHeld() ? [menuAssetsReady]
+    : [menuAssetsReady, level.prepareJungleAssets(), level.prepareSurfaceImages(),
+      player.preparePresentationAssets(), worldMapController?.preparePresentation(),
+      animationPreparation, level.mountedStart ? parkRiderPreparation : undefined]);
   await gameFlow.prepareMenuPresentation();
   await presentationAssets.waitUntilSettled();
   if(shellBypass&&!editor.active) {
@@ -5380,6 +5389,8 @@ async function prepareStartupPresentation(): Promise<void> {
   gameFlow.setStartupLoading(false);
   recordPresentationStage('startup:ready');
   finishStartup();
+  // The title is on screen: the level's scenery now downloads behind it.
+  releaseSceneryLoads();
   const requestedCutscene = playtestRequested ? playtestParams.get('cutscene') : null;
   if (queuedDebugLevel) applyQueuedDebugLevel();
   else if (requestedCutscene === 'storm' || requestedCutscene === 'storm-trio' || requestedCutscene === 'storm-face-study' || requestedCutscene === 'storm-heads') {
@@ -5393,6 +5404,7 @@ async function prepareStartupPresentation(): Promise<void> {
   startGameUpdateChecks();
 }
 void prepareStartupPresentation().catch(error=>{
+  releaseSceneryLoads();
   loadingVortex.release();
   failStartup();
   console.error('Game startup failed.',error);

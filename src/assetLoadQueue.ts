@@ -1,3 +1,5 @@
+import { whenSceneryLoadsMayStart } from './sceneryLoadHold';
+
 /** Bound encoded buffers and decoder scratch memory during a level load. */
 export class AssetLoadQueue {
   private active=0;
@@ -8,7 +10,8 @@ export class AssetLoadQueue {
       this.queued.push(()=>{
         if(!wanted()){reject(new Error('Asset owner was released before loading'));return;}
         this.active++;
-        Promise.resolve().then(load).then(resolve,reject).finally(()=>{this.active--;this.pump();});
+        // A title-first launch holds scenery downloads until the title is on screen.
+        whenSceneryLoadsMayStart().then(load).then(resolve,reject).finally(()=>{this.active--;this.pump();});
       });
       this.pump();
     });

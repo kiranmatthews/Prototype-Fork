@@ -26,6 +26,7 @@ import { sceneryTerrainSupports, sceneryWorldPoint, MAP_SCENERY_LAYOUTS, MapScen
 import { MapSkySanctuary, shapeCloudIslandCore } from './mapSkySanctuary';
 import { MAP_LANDSCAPES, mapReliefHeight } from "./mapTopography";
 import { accelerateGroundMeshes, disposeGroundAcceleration, type GroundAcceleration } from "./groundAcceleration";
+import { loadSceneryTexture } from "./sceneryLoadHold";
 
 export interface CampaignMapPose {
   position: THREE.Vector3;
@@ -334,9 +335,9 @@ function loadMapSandTextures():MapSandTextures {
   const ready=new Promise<void>((resolve,reject)=>{resolveSurface=resolve;rejectSurface=reject;});
   ready.catch(()=>{});
   const textures:MapSandTextures={sand:new Map(),moss:null!,ready,users:0,disposed:false};
-  textures.moss=new THREE.TextureLoader().load(import.meta.env.BASE_URL+'carlisle-coast/moss-albedo.webp',texture=>{
+  textures.moss=loadSceneryTexture(import.meta.env.BASE_URL+'carlisle-coast/moss-albedo.webp',texture=>{
     if(textures.disposed)texture.dispose();resolveSurface();
-  },undefined,error=>rejectSurface(error));
+  },error=>rejectSurface(error));
   textures.moss.colorSpace=THREE.SRGBColorSpace;textures.moss.wrapS=textures.moss.wrapT=THREE.RepeatWrapping;textures.moss.anisotropy=8;
   return textures;
 }
@@ -344,7 +345,7 @@ function loadMapSandTextures():MapSandTextures {
 function mapSandMaterial(beachTime:{value:number},water:CoastWater,textures:MapSandTextures,dry=false): {material:THREE.MeshStandardMaterial;ready:Promise<void>} {
   const owner = createUnitySandMaterial({name:"World map fine sand and pebbles",ownsTextures:false,loadTexture:url=>{
     let texture=textures.sand.get(url);
-    if(!texture){texture=new THREE.TextureLoader().load(url);textures.sand.set(url,texture);}
+    if(!texture){texture=loadSceneryTexture(url);textures.sand.set(url,texture);}
     return texture;
   }});
   const material = owner.material;

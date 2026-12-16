@@ -1,3 +1,5 @@
+import { whenSceneryLoadsMayStart } from './sceneryLoadHold';
+
 /** One lease per asset per level, including loads still in flight. */
 export class AssetCache<K, V> {
   private entries = new Map<K, { users: number; promise: Promise<V>; value?: V; ready: boolean; dependencies: (() => void)[] }>();
@@ -12,7 +14,8 @@ export class AssetCache<K, V> {
         for (const release of created.dependencies) release();
         created.dependencies.length = 0;
       };
-      created.promise = Promise.resolve().then(() => this.load(key, dependency => {
+      // A title-first launch holds scenery downloads until the title is on screen.
+      created.promise = whenSceneryLoadsMayStart().then(() => this.load(key, dependency => {
         const lease = this.acquire(dependency);
         created.dependencies.push(lease.release);
         return lease.promise;
