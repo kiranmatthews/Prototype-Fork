@@ -3,14 +3,17 @@
 //   node tools/crate-placement-report.mjs                 writes docs/crate-bible/data/current-game-crates.json
 //                                                         and docs/crate-bible/CURRENT_GAME_AUDIT.md
 //   node tools/crate-placement-report.mjs --levels jungle,codex-lab   only these level ids
-//   node tools/crate-placement-report.mjs --stock         ignore public/levels.json overrides
 //   node tools/crate-placement-report.mjs --json a.json --md a.md     other output paths
 //   node tools/crate-placement-report.mjs --render-only   rewrite the report from the existing JSON
+//   node tools/crate-placement-report.mjs --frozen-pack   restore the frozen snapshot public/levels.json first
+//                                                         (how this audit ran until December 2026; for
+//                                                         reproducing those runs, never for the stored record)
 //
 // Every level is built through the real Level class inside the headless
-// withSkateRuntime harness (the tools/audit-crate-layout.mjs pattern). A fresh
-// browser adopts public/levels.json on first run, so the published pack is
-// restored first and whatever findLevel() then returns is what gets measured.
+// withSkateRuntime harness (the tools/audit-crate-layout.mjs pattern), from its
+// published source definition (src/levels/ through the built-in registry): the
+// only copy the game ships. `--stock`, the earlier name for that behaviour, is
+// still accepted and changes nothing.
 // Nothing here asserts: oddities are recorded, and a level that fails to build
 // is reported with its error while the others continue.
 import { supportedPackEntry } from './level-pack-entries.mjs';
@@ -26,7 +29,9 @@ const option = name => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 
 const OUT_JSON = path.resolve(ROOT, option('--json') ?? 'docs/crate-bible/data/current-game-crates.json');
 const OUT_MD = path.resolve(ROOT, option('--md') ?? 'docs/crate-bible/CURRENT_GAME_AUDIT.md');
 const ONLY = option('--levels')?.split(',').filter(Boolean);
-const STOCK = argv.includes('--stock');
+// Published level sources are the default. --frozen-pack restores public/levels.json over them first.
+const FROZEN_PACK = argv.includes('--frozen-pack');
+if (FROZEN_PACK && argv.includes('--stock')) { process.stderr.write('--stock (published sources only) and --frozen-pack contradict each other\n'); process.exit(2); }
 const RENDER_ONLY = argv.includes('--render-only');
 const log = (...a) => process.stdout.write(a.join(' ') + '\n');
 
@@ -689,8 +694,9 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   const { BASE_CHARACTER_HITBOX_HEIGHT: HEAD } = await server.ssrLoadModule('/src/character/collisionDimensions.ts');
   constants = { crateSize: CRATE_SIZE, hitboxHeight: HEAD, jump: Object.fromEntries(Object.entries(JUMP).map(([k, v]) => [k, r2(v)])),
     tntRadius: TUNING.tntRadius, nitroRadius: TUNING.nitroRadius, blastReach: TUNING.tntRadius + .6, smashSpeed: TUNING.smashSpeed, thresholds: T };
-  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry);
-  const restored = !STOCK && api.restoreUserLevels(published);
+  // The frozen snapshot is read only on request; a normal run never opens it.
+  const restored = FROZEN_PACK && api.restoreUserLevels(JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry));
+  if (FROZEN_PACK && !restored) throw new Error('--frozen-pack: public/levels.json could not be restored');
   const overrides = new Set(restored ? api.getUserLevels().map(l => l.id) : []);
   const sourceOf = entry => { const b = api.BUILTIN_LEVELS.find(l => l.id === entry.id); return b === entry ? (b.data ? 'builtin-data' : 'builtin-native') : overrides.has(entry.id) ? 'published-override' : 'source'; };
   const crateComponents = data => (data?.components ?? []).filter(c => ['crate', 'outline', 'metal'].includes(c.t)).length;
@@ -781,7 +787,7 @@ function aggregate(levels) {
 let commit = null;
 try { commit = execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a checkout */ }
 const output = RENDER_ONLY ? JSON.parse(await readFile(OUT_JSON, 'utf8')) : {
-  generatedBy: 'node tools/crate-placement-report.mjs', commit, levelSources: STOCK ? 'stock source only' : 'public/levels.json restored first (fresh-browser state)',
+  generatedBy: 'node tools/crate-placement-report.mjs', commit, levelSources: FROZEN_PACK ? 'public/levels.json restored first (frozen snapshot, --frozen-pack)' : 'published level sources',
   constants, scope: { included: results.map(r => ({ id: r.id, title: r.title, group: r.group, island: r.island, islandName: r.islandName ?? null, source: r.source })), skipped },
   aggregate: { campaign: aggregate(results.filter(r => r.group === 'campaign')), puzzle: aggregate(results.filter(r => r.group === 'puzzle')),
     ...(results.some(r => r.group === 'extra') ? { extra: aggregate(results.filter(r => r.group === 'extra')) } : {}) },
@@ -974,8 +980,8 @@ function renderReport(out) {
     `- Skating: ${A.runs} derived crate rails cover ${A.runCrates} crates (by support: ${topOf(A.runSupport, 3)}). ${A.onRail} crates sit within 1 m of an authored rail line, and ${A.downhill} counted crates are on a ≥ ${T.downhill * 100}% downhill.`, '');
 
   lines.push('## Scope', '', 'Included: every authored campaign platforming course in `CAMPAIGN_LEVELS` (the Codex lab is the campaign course Haunted Hassle, `codex-lab`), plus the three unregistered puzzle-trilogy layouts from `src/levels/puzzle-trilogy.ts` as a contrast group. ' +
-    (out.levelSources.startsWith('stock') ? 'Run with `--stock`: source data only, public/levels.json ignored.'
-      : 'The published pack (public/levels.json) is restored first, as in a fresh browser. "published-override" marks courses whose published copy replaces the source.'), '',
+    (out.levelSources.startsWith('public/levels.json') ? 'This run restored the frozen editor snapshot in public/levels.json before building (the default until December 2026, now `--frozen-pack`); "published-override" marks courses measured from that snapshot instead of their source.'
+      : 'The audit uses the published level sources; the frozen snapshot in public/levels.json is not read.'), '',
     mdTable(['Island', 'Course', 'Level id', 'Source'], out.scope.included.map(s => [s.islandName ?? (s.group === 'puzzle' ? 'puzzle contrast' : '—'), s.title, `\`${s.id}\``, s.source])), '',
     'Skipped:', '', mdTable(['Course', 'Level id', 'Reason'], out.scope.skipped.map(s => [s.title ?? '—', `\`${s.id}\``, s.reason])), '');
 

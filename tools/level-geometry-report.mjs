@@ -4,18 +4,23 @@
 //   node tools/level-geometry-report.mjs                 writes docs/crate-bible/data/current-game-geometry.json
 //                                                        and docs/crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md
 //   node tools/level-geometry-report.mjs --levels jungle,codex-lab   only these level ids
-//   node tools/level-geometry-report.mjs --stock         ignore public/levels.json overrides
 //   node tools/level-geometry-report.mjs --json a.json --md a.md     other output paths
 //   node tools/level-geometry-report.mjs --render-only   rewrite the report from the existing JSON
+//   node tools/level-geometry-report.mjs --frozen-pack   restore the frozen snapshot public/levels.json first
+//                                                        (how this audit ran until December 2026; for
+//                                                        reproducing those runs, never for the stored record)
+//
+// The audit measures the published level sources (src/levels/ through the built-in registry),
+// which are the only copy the game ships. `--stock`, the earlier name for that behaviour, is
+// still accepted and changes nothing.
 //
 // Sibling of tools/crate-placement-report.mjs and deliberately built the same way: every level
-// is constructed through the real Level class inside the headless withSkateRuntime harness,
-// the published pack (public/levels.json) is restored first as a fresh browser does, the scope
-// is the same (authored campaign courses plus the three puzzle-trilogy layouts;
-// competitions, parks and bonus rooms are skipped) and the route line is chosen the same way
-// (camnode lane, else spawn -> checkpoints -> gate), so progress values and checkpoint sections
-// line up with the crate audit. Nothing here asserts: a level that fails to build is recorded
-// with its error and the others continue.
+// is constructed from its published source definition through the real Level class inside the
+// headless withSkateRuntime harness, the scope is the same (authored campaign courses plus the
+// three puzzle-trilogy layouts; competitions, parks and bonus rooms are skipped) and the route
+// line is chosen the same way (camnode lane, else spawn -> checkpoints -> gate), so progress
+// values and checkpoint sections line up with the crate audit. Nothing here asserts: a level
+// that fails to build is recorded with its error and the others continue.
 //
 // The heart of the gap measurement is a "walker" that follows the route line in 0.25 m steps
 // and looks for standable ground (Level.groundMeshes, the same set the player's ground probe
@@ -36,7 +41,9 @@ const option = name => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 
 const OUT_JSON = path.resolve(ROOT, option('--json') ?? 'docs/crate-bible/data/current-game-geometry.json');
 const OUT_MD = path.resolve(ROOT, option('--md') ?? 'docs/crate-bible/CURRENT_GAME_GEOMETRY_AUDIT.md');
 const ONLY = option('--levels')?.split(',').filter(Boolean);
-const STOCK = argv.includes('--stock');
+// Published level sources are the default. --frozen-pack restores public/levels.json over them first.
+const FROZEN_PACK = argv.includes('--frozen-pack');
+if (FROZEN_PACK && argv.includes('--stock')) { process.stderr.write('--stock (published sources only) and --frozen-pack contradict each other\n'); process.exit(2); }
 const RENDER_ONLY = argv.includes('--render-only');
 const log = (...a) => process.stdout.write(a.join(' ') + '\n');
 
@@ -986,8 +993,9 @@ if (!RENDER_ONLY) await withSkateRuntime(async ({ server, THREE, Level }) => {
   try { probe = JSON.parse(await readFile(path.join(ROOT, 'docs/crate-bible/data/skate-crate-probe.json'), 'utf8')); } catch { /* fall back to the recorded numbers */ }
   const model = makeModel(TUNING, probe);
   constants = { crateSize: CRATE_SIZE, model: model.describe, thresholds: T };
-  const published = JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry);
-  const restored = !STOCK && api.restoreUserLevels(published);
+  // The frozen snapshot is read only on request; a normal run never opens it.
+  const restored = FROZEN_PACK && api.restoreUserLevels(JSON.parse(await readFile(path.join(ROOT, 'public/levels.json'), 'utf8')).levels.filter(supportedPackEntry));
+  if (FROZEN_PACK && !restored) throw new Error('--frozen-pack: public/levels.json could not be restored');
   const overrides = new Set(restored ? api.getUserLevels().map(l => l.id) : []);
   const sourceOf = entry => { const b = api.BUILTIN_LEVELS.find(l => l.id === entry.id); return b === entry ? (b.data ? 'builtin-data' : 'builtin-native') : overrides.has(entry.id) ? 'published-override' : 'source'; };
 
@@ -1284,7 +1292,8 @@ function renderReport(out) {
     `- Rhythm: ${A.beatsPer100m} beats per 100 m (per course median ${A.beatsPer100mLevels.median}, range ${A.beatsPer100mLevels.min}–${A.beatsPer100mLevels.max}); by kind per 100 m: ${Object.entries(A.beatsPer100mByKind).map(([k, v]) => `${BEAT_NAMES[k]} ${v}`).join(', ')}. Longest stretch without a beat: median ${A.quiet.median} m per course, longest ${A.quiet.max} m.`, '');
 
   lines.push('## Scope', '', 'Included: every authored campaign platforming course in `CAMPAIGN_LEVELS`, plus the three unregistered puzzle-trilogy layouts from `src/levels/puzzle-trilogy.ts` as a contrast group — the same set as the crate audit. ' +
-    (out.levelSources.startsWith('stock') ? 'Run with `--stock`: source data only, public/levels.json ignored.' : 'The published pack (public/levels.json) is restored first, as in a fresh browser.'), '',
+    (out.levelSources.startsWith('public/levels.json') ? 'This run restored the frozen editor snapshot in public/levels.json before building (the default until December 2026, now `--frozen-pack`); "published-override" marks courses measured from that snapshot instead of their source.'
+      : 'The audit uses the published level sources; the frozen snapshot in public/levels.json is not read.'), '',
     mdTable(['Island', 'Course', 'Level id', 'Source', 'Route quality'], out.scope.included.map(s => { const l = out.levels.find(x => x.id === s.id); return [s.islandName ?? (s.group === 'puzzle' ? 'puzzle contrast' : '—'), s.title, `\`${s.id}\``, s.source, l?.quality ? `${l.quality.grade}${l.quality.notes.length ? `: ${l.quality.notes.join('; ')}` : ''}` : (l?.error ? 'failed to build' : '—')]; })), '',
     'Skipped:', '', mdTable(['Course', 'Level id', 'Reason'], out.scope.skipped.map(s => [s.title ?? '—', `\`${s.id}\``, s.reason])), '');
 
@@ -1460,7 +1469,7 @@ let commit = null;
 try { commit = execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a checkout */ }
 for (const r of results) if (!r.error) r.quality = quality(r);
 const output = RENDER_ONLY ? JSON.parse(await readFile(OUT_JSON, 'utf8')) : {
-  generatedBy: 'node tools/level-geometry-report.mjs', commit, levelSources: STOCK ? 'stock source only' : 'public/levels.json restored first (fresh-browser state)',
+  generatedBy: 'node tools/level-geometry-report.mjs', commit, levelSources: FROZEN_PACK ? 'public/levels.json restored first (frozen snapshot, --frozen-pack)' : 'published level sources',
   constants, scope: { included: results.map(r => ({ id: r.id, title: r.title, group: r.group, island: r.island, islandName: r.islandName ?? null, source: r.source })), skipped },
   legend: {
     gap: 'i index, s0/s1 take-off / landing progress m, w width along route m, j edge-to-edge jump m, dh landing minus take-off height m, y0 take-off floor y, p0/p1 edge points, bot safe|lethal|mixed, lk dominant lethal outcome, dep safe floor depth m, ls lethal share (mixed), how landing class, take/land surface types, ldims landing footprint [short, long] m, tnm/lnm take-off / landing surface names, ld landing depth m, lw landing width m, ru run-up m, x modes that cross (measured flat range, height-adjusted): foot, double, ollie12 = charged ollie from 12 m/s cruise, ollie23 = full ollie at 23 m/s, aids, side lateral distance to ground beside the gap m, sec section',
