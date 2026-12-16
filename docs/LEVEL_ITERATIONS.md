@@ -18394,3 +18394,13 @@ A picture keeps its decoded copy when a texture flips or premultiplies it, when 
 Checked on the release build in Chromium. Every freed picture re-uploads byte for byte and returns identical after a graphics reset in Drowned Crown, the world map, Codex Lab and the beach park, with a clean console. Seven level changes at a phone's full resolution raised no errors. The unit test fails for each of fifteen deliberate faults, and the renderer check group passes. iPhone Safari was not available to test.
 
 Two things were found and left. Graphics-process memory grows on each return to a level with or without this change, from 1,183 to 1,411 MiB over three returns to Drowned Crown. `tools/test-bonus-departure.mjs` already fails on main because it has no stand-in for `poseBeforePlay`.
+
+## 2026-12-16 — Bonus departure test for the replay's start poses
+
+The test passed locally about ten minutes after the request. No game code changed.
+
+`tools/test-bonus-departure.mjs` runs the real bonus entry, frame and transition functions from `src/main.ts` against stand-ins. Since replays began keeping the poses drawn before a take's first step (84b69a0d), the bonus arrival poses the rider through `poseBeforePlay`. The test had no stand-in for it and stopped on its first arrival frame. It now runs the real `poseBeforePlay` with the replay module's real `Recorder` and a stand-in for the replay player.
+
+A new check follows a landing departure into the bonus room and draws the arrival while the reveal waits. Each of the 32 arrival frames poses the rider on the bonus level. The bonus take starts from exactly those poses, so playback poses him the same, and keeps none of the frames drawn on the way out. A replay that lands on the pad still poses him but records nothing.
+
+The test now fails for each of twelve deliberate faults in `src/main.ts`: five in behaviour it already guarded, such as a leaked lift or a missing landing beat, and seven in how the arrival poses the rider and starts the bonus take. No `check:*` group runs this test, because `package.json` does not list it. The build passed.
