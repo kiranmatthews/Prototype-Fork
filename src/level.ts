@@ -166,7 +166,7 @@ import {warehouseContactMesh} from './warehouseContacts';
 import { CrabChiefEncounter } from './boss/crabChief';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
-import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix } from "./jungleAssets";
+import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
 import { createHoldShadowOccluder, type PlanarShadowOccluder } from "./planarShadowOcclusion";
 import { isJungleAssembly, jungleAssemblyWork } from "./jungleAssemblies";
 import { createJungleShoulder, addJungleDepthFade } from "./jungleGround";
@@ -5745,6 +5745,7 @@ export class Level {
   private blockTint = 0xc0a878; // step blocks, stair climbs
   private curbTint = 0xe8a84e; // painted deck-edge strips
   private bermTint = 0x3f8a34; // jungle strip shoulders
+  private bermTexture(kind: string): string { return this.jungleStyle === "greybox" ? "" : kind; }
 
   // Rails come out of rails.ts plain grey; reskin every segment in light steel
   // and the posts in dark iron. They used to carry a drifting violet chrome
@@ -8050,6 +8051,8 @@ export class Level {
     this.jungleDepthFade = data.jungleDepthFade !== false;
     this.jungleStyle=data.jungleStyle;
     if (this.jungleAtmosphere) this.bermTint = 0xd9c5a6;
+    // A grey box draws its terrain kerbs like its scenery: one flat, untextured grey.
+    if (this.jungleStyle === "greybox") this.bermTint = GREYBOX_SCENERY_COLOUR;
     this.skyPreset = asSkyPreset(data.sky); // unknown/absent -> sunset
     this.hudMode = data.hudMode ?? "standard";
     this.skatepark = data.skatepark === true;
@@ -15162,7 +15165,7 @@ export class Level {
       // one draw call. The draw call was cheap, but the silhouette was still a
       // row of teeth and every box restarted its UVs. Build one true swept
       // prism instead; collision remains the forgiving invisible slab chain.
-      const curveMat = this.baseMat("bermCurve", this.bermTint, this.jungleAtmosphere ? "dirt" : "jungle", 1, 1);
+      const curveMat = this.baseMat("bermCurve", this.bermTint, this.bermTexture(this.jungleAtmosphere ? "dirt" : "jungle"), 1, 1);
       if(this.jungleAtmosphere){
         curveMat.userData.jungleTrail=true;
         curveMat.userData.jungleGrassTexture=this.surfaceTexture('grass');
@@ -15421,7 +15424,7 @@ export class Level {
       }
       return;
     }
-    const mat = this.baseMat("berm", this.bermTint, "jungle", 1, 8);
+    const mat = this.baseMat("berm", this.bermTint, this.bermTexture("jungle"), 1, 8);
     for (const side of [-1, 1]) {
       const x = cx + side * (width / 2 - 0.45);
       const berm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, depth), mat);
@@ -15655,8 +15658,10 @@ export class Level {
     // Native slab builders own this patterned clone; the replacement borrows
     // the level's shared metric texture and must retire the old clone here.
     previous.map?.dispose(); previous.dispose(); mesh.material=material;
-    material.map = this.surfaceTexture(c.tex ?? 'stone');
-    material.userData.texKind=c.tex ?? 'stone';
+    // A flat colour carries no texture, as on a static surface.
+    const kind = c.tex ?? 'stone';
+    material.map = kind === 'solid' || kind === 'rubber' ? null : this.surfaceTexture(kind);
+    material.userData.texKind=kind;
     material.color.set(c.color ?? '#ffffff'); material.emissive.set(c.emissive ?? '#000000');
     material.vertexColors = !!c.colors; material.needsUpdate = true;
     mesh.name = c.nm ?? mesh.name;

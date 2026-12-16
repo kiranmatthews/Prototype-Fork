@@ -582,8 +582,8 @@ export class JungleAssetKit {
       cache.set(kind,material);return material;
     }
     if(this.style==='greybox'){
-      // A greybox level draws every model in one flat grey: no atlas, no normal map, no wind.
-      // A placement's own colour still tints it.
+      // A greybox level draws every model in one flat grey: no atlas, no normal map, no wind, and no
+      // tint (neither a placement's colour nor the stone and joint shades of a temple assembly).
       const material=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR,
         side:spec.clay?THREE.FrontSide:spec.wind||spec.doubleSided?THREE.DoubleSide:THREE.FrontSide});
       material.name=spec.label;material.userData.jungleAsset=true;
@@ -699,7 +699,7 @@ export class JungleAssetKit {
         const key=`${part.kind}:${Math.floor(point.x/cell)}:${Math.floor(point.z/cell)}:${c.cameraCutaway===true}:${c.castShadow!==false}:${c.scenerySolid}`;
         let bucket=this.buckets.get(key);
         if(!bucket){bucket={kind:part.kind,scenerySolid:c.scenerySolid,castShadow:c.castShadow,cameraCutaway:c.cameraCutaway,transforms:[],colors:[],bounds:new THREE.Box3()};this.buckets.set(key,bucket);}
-        bucket.transforms.push(part.matrix);bucket.colors.push(new THREE.Color(part.color));
+        bucket.transforms.push(part.matrix);bucket.colors.push(new THREE.Color(this.style==='greybox'?'#ffffff':part.color));
         // Templates are normalized around X/Z and anchored at Y=0. Include
         // wind and overhang before the actual mesh bounds become available.
         bucket.bounds.union(new THREE.Box3(new THREE.Vector3(-.75,-.3,-.75),new THREE.Vector3(.75,1.5,.75)).applyMatrix4(part.matrix));

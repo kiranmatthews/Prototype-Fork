@@ -2658,9 +2658,10 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 /** Downloads a greybox copy (once) and makes it a level like any other: its bonus room is linked
  * first, because building the course counts that room's crates. */
 async function downloadGreyboxLevel(id: string): Promise<void> {
-  const { entry, bonus } = await loadGreyboxLevel(id);
+  const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
   registerLevelSource(entry);
+  if (bonusEntry) registerLevelSource(bonusEntry);
 }
 
 /** Opens the greybox copy of a campaign course from the Island Map. The copy is not a campaign
