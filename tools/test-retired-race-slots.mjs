@@ -15,7 +15,6 @@ try {
   const { CAMPAIGN_LEVELS: levels, CAMPAIGN_MAP_ROUTES: routes, CampaignStore, campaignLevelByKey: byKey } = c;
   // The physical row, serialized editor index and world position are independent.
   const slots = [
-    ['slipstream',    'island-3',      5,  3, [ -7,   3, -215], 'hollowwake-descent', 'waterpark-cup'],
     ['country-club',  'island-4',      2, 32, [140, 2.3,   65], 'carlisle-coast',     'rooftop-relay'],
     ['quagmire-race', 'island-5',      6, 39, [ 42,   3,  237], 'nightworks',         'quagmire-boss'],
     ['secret-6',      'hidden-shores', 6, 46, [ 24, 129,  -33], 'secret-5',           'secret-7'],
@@ -169,7 +168,7 @@ try {
   // built-in disappeared. Neither a bookmark nor a debug menu can revive it.
   const registry = await server.ssrLoadModule('/src/level.ts');
   const retired = [...slots.map(([key]) => byKey(key).levelId),
-    'slip', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous'];
+    'slip', 'slipstream-2', 'astra-chimeworks', 'slipstream-continuous', 'slipstream-race'];
   const data = { v:1, name:'Old save', spawn:[0,1,0], killY:-10, components:[
     {t:'platform', p:[0,0,0], s:[6,1,40]}, {t:'gate', p:[0,0,-12]},
   ] };

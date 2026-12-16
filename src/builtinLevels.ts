@@ -16,6 +16,7 @@ import type { LevelEntry } from './level';
 import { attachLevelSources } from './levelSources';
 import { SKY_BRIDGE_LEVEL } from './levels/sky-bridge';
 import { SKYSTREAM_LEVEL } from './levels/skystream';
+import { SLIPSTREAM_LEVEL } from './levels/slipstream';
 import {HOLLOWWAKE_LEVEL} from './levels/hollowwake-descent';
 import {RIPCORD_RIVER_LEVEL,ROLLING_BONES_LEVEL} from './levels/ripcord-river';
 import {RUMBLEWATER_RUN_LEVEL} from './levels/rumblewater-run';
@@ -72,6 +73,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "flats", name: "Flats & Pipes", data: FLATS_LEVEL }, // sky-deck runway opening into the transition yard
   { id: "sky", name: "Sky Bridge", data: SKY_BRIDGE_LEVEL },
   { id: 'skystream', name: SKYSTREAM_LEVEL.name, data: SKYSTREAM_LEVEL },
+  { id: 'slipstream-descent', name: SLIPSTREAM_LEVEL.name, data: SLIPSTREAM_LEVEL }, // sky ribbon, reservoir and Chimeworks in one descent
   {id:"test",name:CARLISLE_COAST_LEVEL.name,data:CARLISLE_COAST_LEVEL},
   {id:'carlisle-coast',name:CARLISLE_TIDAL_RELAY_LEVEL.name,data:CARLISLE_TIDAL_RELAY_LEVEL},
   {id:"custard-creek",name:CUSTARD_CREEK_LEVEL.name,data:CUSTARD_CREEK_LEVEL},

@@ -1,8 +1,8 @@
 # Six-island campaign
 
-Five main islands and one secret island share **39 map slots**. Of these, **32 are playable, four are inactive and three are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
+Five main islands and one secret island share **39 map slots**. Of these, **33 are playable, three are inactive and three are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
 
-The playable courses offer 32 clears, 29 clear gems, 24 crystals, 28 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
+The playable courses offer 33 clears, 30 clear gems, 25 crystals, 29 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
 
 ## Island roster
 
@@ -26,7 +26,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Ghost Train | Ghost Train · `ghost-train` |
 | | Tunnelbore Tracks | Hollowwake Descent · `hollowwake-descent` |
-| | Slipstream | Inactive |
+| | Slipstream | The Slipstream · `slipstream-descent` (the three-act descent from before its race: an ordinary course with a crystal, a clear gem and a time trial, and no bonus room) |
 | | Deadwater Cup — boss competition | Deadwater Cup · `waterpark-cup` |
 | Maynard Quay | Carlisle Coast | `carlisle-coast` |
 | | Country Club Circuit | Inactive |
@@ -50,7 +50,7 @@ Dusty Road follows Factory Fuss and opens Nightmare Grove. Its Cactus Cache bonu
 
 The five main islands form a winding archipelago. Secret Island floats at Y=125 above its centre. The camera orbits offshore and faces island centre; keyboard, controller and touch directions follow the resulting screen view.
 
-All **32 playable courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
+All **33 playable courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
 
 `src/mapLandmarkLayouts.json` owns placements. `src/mapDioramas.ts` loads the full-detail geometry with no distance-based mesh replacement. The runtime manifest records 76 assets: 69 reused assets and seven new Meshy landmarks. Original LOD0 triangles, UVs and full-resolution colour, normal and material atlases are preserved. Only redundant lower-detail versions and unused animation channels are omitted from static map copies. The source GLBs remain unchanged. Normalized source kits use their authored proportions at placement.
 
@@ -82,7 +82,8 @@ The last two conditions count rewards from playable main courses and earlier pla
 - On localhost, `?playtest&level=warproom` reveals all six islands in an ephemeral session with no saved progress. Add `lockedProgression` to check normal discovery rules. Published hosts never receive this override.
 - Level Stats and Level Select hide locked levels and undiscovered islands. Once an island is discovered, its inactive rows show the original number and name in grey. These rows cannot receive focus or launch a course, even in debug or local inspection. An inactive row alone never reveals an island.
 - Planned slots remain inspectable when unlocked. The menu, host transition and map entry independently block unavailable gameplay. An unbuilt boss still gates progression.
-- The four inactive slots grant no rewards and impose no prerequisites. Clearing Tunnelbore Tracks leads directly to Deadwater Cup, Carlisle Coast to Hogsworth Harbour, and Torchlight Trouble to the planned final boss. Secret Island travel skips slot 6.
+- The three inactive slots grant no rewards and impose no prerequisites. Clearing Carlisle Coast leads directly to Hogsworth Harbour, and Torchlight Trouble to the planned final boss. Secret Island travel skips slot 6.
+- Slipstream is an ordinary course again (16 December 2026), four days after its race was retired. Clearing Tunnelbore Tracks opens it, and clearing it opens Deadwater Cup. Awards banked under the `slipstream` key count again. Its level id is new, so a saved copy of a retired Slipstream (`slip`, `slipstream-2`, `astra-chimeworks`, `slipstream-continuous`, `slipstream-race`) never opens in its place.
 - Saves preserve old records under their original keys. An inactive entry cannot contribute to progress, unlocks or completion totals. Old map focus and save thumbnails fall back to active destinations.
 - Motu Motu places Ripcord River third and Jungle Ruins fourth. Existing medals, records and remembered completed courses retain their stable level keys; untouched older map captures adopt the new positions.
 - Unassigned and retired keys remain in the durable ledger, preserving their earned data. Editor map point indices are append-only; untouched old captures adopt the new layout while custom point coordinates remain untouched.

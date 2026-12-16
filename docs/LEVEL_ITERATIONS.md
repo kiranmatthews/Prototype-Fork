@@ -18679,3 +18679,38 @@ Checks:
   - The rider spawns supported and the kite starts. Checkpoint warps ran the length of the course.
   - Riding through the kite frame opens the grey bonus room.
   - There were no console errors.
+
+## 2026-12-16 — The Slipstream returns to its slot as an ordinary course
+
+First playable about 22 minutes after the request (11:45–12:07 UTC). The playthrough checks, the fix on the crystal route and the control runs that explained it, the release builds and the browser test took about another 110 minutes.
+
+The Slipstream slot on Spooky Shores (slot 5, between Tunnelbore Tracks and Deadwater Cup) opens The Slipstream again. It had been an inactive plaque since the four race courses were retired on 12 December. The level is the one that stood on 14 October 2026, the last version before the eight-rider race: one continuous descent of about 3.1 km through the sky ribbon, the reservoir and the Chimeworks. It has no race, none of the waterslide models and none of the Meshy scenery that arrived on 15 October. Its 1,214 components use only the four built-in surface textures and the built-in block, ruin and vine decor.
+
+The slot is an ordinary course: a crystal on the reservoir's high rail, a clear gem, a time trial (gold 160 s, silver 210 s, bronze 285 s), no bonus room and an ordinary map pad. Clearing Tunnelbore Tracks opens it, and clearing it opens Deadwater Cup, as before the retirement. The campaign now counts 33 clears, 30 clear gems, 25 crystals and 29 time-trial medals. Awards saved under the `slipstream` key count again.
+
+The level's id is new, `slipstream-descent`, so a saved copy of a retired Slipstream cannot open in its place. The old ids (`slip`, `slipstream`, `slipstream-2`, `astra-chimeworks`, `slipstream-continuous`) stay retired, and `slipstream-race` joins them.
+
+The sources came back from history: `src/levels/slipstream-1.ts`, `slipstream-2.ts` and the composer `slipstream.ts`. The Chimeworks act uses today's `astra-chimeworks.ts`. Seven components differ from the October data, each because of an engine rule that changed afterwards:
+
+- Five crates of the two retired kinds are wooden: one `mystery` on the sky ribbon, one `mask` in the reservoir and three `mask` in the Chimeworks.
+- The Chimeworks trampoline uses the current fields (`bounce: 22.8, legacyBounce: 16` in place of `speed: 16`).
+- The life crate beside the crystal rail's exit stands 1.9 m from the line instead of 1.1 m. In October a rider leaving the rail on its full-grind payout (48 m/s) skimmed over that crate's inner edge with his feet 0.05 to 0.26 m above the lid. Two engine changes since then each land him on the crate instead: crates grew by a fifth on 1 November, which raised the lid by 0.19 m, and a crate landing now counts when the feet cross the lid between two frames. The bounce carried him 55 m down the sluice, landed him at 61 m/s and threw him off the course at the next bend. With the crate moved, the route plays as it did: the same 43.2 m/s take-off at the Broken sluice and the same 49.25 m/s top speed as the October run. Three control runs with the crate back at 1.1 m confirmed the cause: the October crate size and landing rule together reproduce the October run, and either change alone brings the bounce back.
+
+The Level Select picture was captured again in today's engine with the recipe of `tools/capture-level-previews.ts`.
+
+Checks:
+
+- `npm run check:slipstream` is new. It checks the slot's wiring, probes the floor under the start, the 15 checkpoints, the gate and both joins between the acts (99 probes), and rides the whole course by device input alone. The main line took 151.4 s with no deaths and all 15 checkpoints (October: 147.5 s). The crystal rail took 148.2 s with the crystal and no deaths (October: 145.1 s).
+- The October pilot needed three changes for today's board rules: Circle brakes and then steps off a stopped board before the stepping keys, Circle is not held in the air (it is a grab there), and at the end he brakes, steps off and walks round the green "!" switch that stands four metres before the gate. Those account for the few extra seconds.
+- Type-check, the level check, the release build and the release-size check passed.
+- Of the 25 campaign checks, 22 passed. Three fail on an untouched copy of `main` in the same way (`test-playtest-level-flow`, `test-campaign-performance` and `test-warp-room-return`): they read `src/main.ts`, which the grey box copies changed and this work did not touch.
+- The level was tested in a browser from the release build at 1440×900:
+  - `?playtest&level=slipstream-descent` opens it, and the rider stands supported on the start pad.
+  - The same pilot rode from the start pad to the finish gate through a controller: 150.8 s of game time, no deaths, all 15 checkpoints, and the gate took the rider.
+  - The M menu lists it as "17· Slipstream" and opens it from another level. L and K warp between checkpoints.
+  - Riding off the side of the sky ribbon kills the rider, costs one life and returns him to the last checkpoint.
+  - Level Select shows "05 SLIPSTREAM" on Spooky Shores with its picture, crystal, clear gem and time trial sockets, and Enter opens the level.
+  - Quitting the level returns to the Island Map on the Slipstream pad, with PLAY and the trail to Tunnelbore Tracks and Deadwater Cup.
+  - There were no console errors and no failed requests.
+
+Found and left: the Island Map still draws the race's waterslide flumes and starting arch beside the Slipstream pad (`src/mapLandmarkLayouts.json`, "Waterslide race flumes and park starting arch").

@@ -190,7 +190,8 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
   },
   {
     progressKey: "slipstream",
-    levelId: "slipstream-race",
+    levelId: "slipstream-descent",
+    bonus: false,
     name: "Slipstream",
     relicTime: 160,
     islandId: "island-1",
@@ -365,7 +366,8 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'codex-switchback': {name:'Haunted Hassle'},
   'ghost-train': {name:'Ghost Train'},
   'hollowwake-descent': {name:'Tunnelbore Tracks',levelId:'hollowwake-descent',previewKey:'hollowwake-descent',relicTime:180},
-  slipstream: {name:'Slipstream',placeholder:true,inactive:true,largeHub:true},
+  // An ordinary course again (16 December 2026): the three-act descent from before the race that held this slot.
+  slipstream: {name:'Slipstream'},
   'waterpark-cup': {name:'Deadwater Cup',boss:true,competition:true},
   'carlisle-coast': {name:'Carlisle Coast',levelId:'carlisle-coast',previewKey:'carlisle-coast',bonus:true,relicTime:500},
   'country-club': {name:'Country Club Circuit',levelId:'country-club',placeholder:true,inactive:true},
