@@ -18431,6 +18431,20 @@ The removed fault lists named problems in particular courses. The design rules b
 
 The stored output of the crate, geometry and crystal audits and the campaign review archive are still under `docs/crate-bible/` and `docs/thps-bible/`. The bible no longer cites them. The build passed.
 
+## 2026-12-16 — Free what a level leaves on the graphics chip
+
+The sweep first freed graphics memory in a level 1 hour 17 minutes after the request. Measuring, spreading the sweep over frames, checking and the write-up took about 2 hours 30 minutes more.
+
+Graphics-process memory grew on each return to a level, and most of it was the game's. Two things outlived the level that used them. Long-lived materials (the rider, the sky, the shared crates, fruit and enemies, the passes) compiled a shader program for each level's fog, lights and shadows and kept every one. Art several levels share kept its copy on the graphics chip, such as the metal crates' 2048-pixel pictures after Codex Lab. One sweep now runs after each level change, once the new level has drawn for a moment, and takes about 2 ms of each frame until it is done. It releases the programs nothing has used since the change and drops the chip copy of shared textures that only the levels left behind used. Both come back during the loading warm-up when their level returns.
+
+As a Pixel 7 against a local copy of the release, the live WebGL objects no longer grow on returns. Drowned Crown held 194 programs, 160 textures (833 MiB) and 1,049 vertex arrays on each of its four returns. Before, it grew to 301 programs, 898 MiB of textures and 1,231 vertex arrays. Graphics-process memory in Drowned Crown read 1,251, 1,291, 1,297 and 1,300 MiB on those returns, against 1,258 rising to 1,393 MiB over three before. The world map fell from 930 and 1,047 MiB to 866 and 903 MiB. What still rises is SwiftShader's, the software renderer the test browser uses. The page's objects are the same each time, and on a blank page SwiftShader keeps memory for every program compiled, deleted or not, less and less as compiles add up.
+
+`?keepgraphics` turns the sweep off for comparison. See [the mobile stability audit](MOBILE_STABILITY_AUDIT.md).
+
+Checked on the release build in Chromium (SwiftShader). Eight level changes at a phone's full resolution raised no errors. Codex Lab's crate pictures were dropped in Drowned Crown and came back byte for byte. Checkpoint warps after the return were clean. The new unit test fails for each of thirty-four deliberate faults, the WebGL browser test passes, and the renderer check group passes. No phone or hardware GPU was available.
+
+Three things were found and left. Three's geometry count still climbs on each return, because some level geometry is dropped without `dispose()`; the browser frees its buffers, so the count is wrong but the memory is not held. A return now compiles about 70 more programs while loading. Bonus rooms and editor rebuilds do not sweep.
+
 ## 2026-12-16 — Grey box copies of Treehouse Trail and Banana Bay
 
 Treehouse Trail's copy was first playable about 35 minutes after the request; Banana Bay's copy was ready to play about 30 minutes after its request.
