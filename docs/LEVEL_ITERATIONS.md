@@ -18460,3 +18460,34 @@ Banana Bay kept 1,586 of 1,604 components. It lost its 15 enemies and the 220 hi
 The M menu's level picker lists each copy right after its parent course and its bonus room, from launch. Picking a copy there, or its edit button, downloads its data first and then opens it. Each copy is built from its own JSON by the ordinary level-data builder, never by its original's hand-coded builder. Each copy's bonus room is stored under the copy's own id. No value in the four files names another level, file or address. The copies share only the game's common models and objects with the other levels.
 
 Checks: the Treehouse copy was played in a browser from the release build (map hint, Circle and G entry, pause, time trial and results, checkpoint, pit respawn, bonus room and exit, an unchanged save, no console errors). The Banana Bay copy was built headlessly: the rider settles at spawn, all 83 boardwalk decks and ramps hold the rider, and all 166 walls are solid end to end with the deck beside them clear; the bonus room's 10 decks and 10 walls pass the same checks. Its crate total (226) and checkpoints (14) match the published course. It has not yet been played in a browser. Type-check and the level check passed.
+
+## 2026-12-16 — Grey box copy of Beach Street
+
+Beach Street's copy was first playable about 26 minutes after the request (10:47–11:13 UTC); browser checks of the bonus room, the M menu and the Island Map followed.
+
+Beach Street now has a grey box copy, `beach-street-greybox`, built like the Treehouse Trail and Banana Bay copies. The Island Map shows GREY BOX beside PLAY on Beach Street. The M menu's level picker lists the copy after Beach Street and its bonus room. Its files are `src/levels/beach-street-greybox.json` and `beach-street-greybox-bonus.json`, registered in `src/greyboxLevels.ts` under Beach Street's progress key, `coastal`. They began as a one-time copy of the course and room as the game builds them. The published course is built by code (`coastal-street-run.ts` and its decorators), but the copy is plain data: no value names another level, file or address.
+
+The course kept 2,963 of 9,442 components:
+
+- Each of the 238 town buildings and shops, all on the left of the street, became one plain grey block.
+- The hand-set stone sea wall became one block for each of its 259 bays, 197 piers and 28 access piers. Its invisible contact walls, rails and caps are unchanged.
+- Removed: the palms, flowers and planter pots; the 172 lampposts; the lighthouse, the clock and its building; the festival bunting; the painted route arrows; the offshore islands; and the painted sky.
+- The animated ocean and its shore became one flat blue sheet named "Flat sea", with no collision. The four pits and `killY` still catch a fall.
+- Every surface, the beach sand included, is flat untextured grey. The sand keeps its beach friction.
+- The kite run is unchanged: its tow kite keeps its own look.
+- Enemies, crates, fruit, checkpoints, the crystal and the gate stay. The four freight crushers keep their mechanic and draw in grey.
+
+Only campaign courses get a bonus pad placed for them, so the copy authors the pad Beach Street places: the kite frame at the course midpoint. The bonus room, Rooftop Deliveries (Grey Box), kept 150 of 981 components:
+
+- Removed: the rooftop town, its palms, lamps and rails, the distant lighthouse, and the two painted bay mattes.
+- Its decks were already plain boxes and are now grey, as are its phase pads, spin bridges, mover and crumble deck.
+
+Checks:
+
+- Type-check, the level check, the release build and the release-size check passed.
+- The copy was tested in a browser from the release build at 1440×900:
+  - The Island Map's GREY BOX action on Beach Street, with G, opens the copy.
+  - The M menu lists the copy.
+  - The rider spawns supported and the kite starts. Checkpoint warps ran the length of the course.
+  - Riding through the kite frame opens the grey bonus room.
+  - There were no console errors.

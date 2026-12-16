@@ -44,6 +44,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
+  // Beach Street's campaign entry has the progress key 'coastal'.
+  { id: 'beach-street-greybox', name: 'Beach Street (Grey Box)', parentKey: 'coastal',
+    load: () => import('./levels/beach-street-greybox').then(module => (
+      { level: module.BEACH_STREET_GREYBOX_LEVEL, bonus: module.BEACH_STREET_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
