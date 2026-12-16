@@ -18459,7 +18459,62 @@ Banana Bay kept 1,586 of 1,604 components. It lost its 15 enemies and the 220 hi
 
 The M menu's level picker lists each copy right after its parent course and its bonus room, from launch. Picking a copy there, or its edit button, downloads its data first and then opens it. Each copy is built from its own JSON by the ordinary level-data builder, never by its original's hand-coded builder. Each copy's bonus room is stored under the copy's own id. No value in the four files names another level, file or address. The copies share only the game's common models and objects with the other levels.
 
+Checks: the Treehouse copy was played in a browser from the release build (map hint, Circle and G entry, pause, time trial and results, checkpoint, pit respawn, bonus room and exit, an unchanged save, no console errors). The Banana Bay copy was built headlessly: the rider settles at spawn, all 83 boardwalk decks and ramps hold the rider, and all 166 walls are solid end to end with the deck beside them clear; the bonus room's 10 decks and 10 walls pass the same checks. Its crate total (226) and checkpoints (14) match the published course. It was then played through on the live site: map hint, Circle entry, a fall into the sea, checkpoint respawn, bonus room and exit, finish gate and results, an unchanged save, and no console errors. Type-check and the level check passed.
+
+## 2026-12-16 — Grey box copy of Ripcord River
+
+First playable about 40 minutes after the request; the cleanup pass and checks took about another 25 minutes.
+
+Ripcord River now has a grey box copy, wired like Treehouse Trail's and Banana Bay's: GREY BOX beside PLAY on the Island Map, `?playtest&level=ripcord-river-greybox`, and a row after Ripcord River and its bonus in the M menu's picker. Its data is two plain JSON files (`src/levels/ripcord-river-greybox.json` and `-bonus.json`) behind a thin wrapper. Nothing in it imports the published course or the builders that make it, so editing either leaves the other alone.
+
+The course kept 1,841 of 2,906 components. It lost 904 plants and trees (grass, ferns, foliage, willows, cliff foliage, bank shrubs, hanging vines), 16 torches, the 48 posts beside the jump take-offs and bowl ends, the 6 sluice-bank posts, the 7 carved aqueduct shells over the bowls (the bowls they hid now show in grey), the waterfall, its foam, its framing rock outcrops and the riverbed. The river's 74 water surfaces are flat blue and still kill on contact. Every surface is untextured grey, and every scenery model draws in one grey. The pursuit boulder, crates, fruit, checkpoints, the bonus pad, the crystal and the gate keep their own look. The bonus room lost all of its background scenery (temple walls, piers, paving, plants, torches, willows); its terraces and stepping stones are plain grey blocks of the same size, its timber teeth are grey, and its millpond is a flat blue sheet.
+
+Engine change: in a grey box level, scenery models no longer take tints, so the stone and joint shades built into the temple assemblies no longer show. Neither earlier copy uses a tinted model, so they look the same.
+
+Checks: build passed; the level-retirement and debug-shortcut tests passed. In a browser at 1920 × 1080 on the release build, the copy opens by address and from the picker before it has downloaded. The rider spawns supported and warps to all four checkpoints. The bonus pad opens the grey bonus room at its spawn. There were no console errors. Overhead views along the whole course show no textures and no floating scenery.
+
+## 2026-12-16 — Grey box copy of Motu Beach Invitational
+
+The copy was ready to play about 23 minutes after the request.
+
+Motu Beach Invitational now has a grey box copy, `src/levels/motu-beach-invitational-greybox.json`. It opens the same ways as the other copies: GREY BOX beside PLAY on the Island Map (Circle or G), and its own row after the course in the M menu's level picker. It is one standalone file, built by the ordinary level-data builder. It records no progress and adds nothing to the totals. It plays as a free skate park: the competition runs only on the published park, and the copy has no bonus room.
+
+It kept 359 of 443 components. These were removed:
+
+- the 54 plant models (hibiscus bushes, flower vines and flower pots);
+- the spectator stands: 8 grandstands, their back fascias and front sponsor barriers, 7 shade sails and their canopy columns;
+- the sponsor logos and stickers, which leaves the billboards as blank boards;
+- the painted floor graphic.
+
+The animated ocean became one flat blue sheet with no collision, so a fall into the water reaches the kill height and respawns the rider. The painted sky became plain grey fog. Every surface, the sand included, is flat untextured grey. Rocks, cliffs, kiosks, floodlight towers, flags, signs and the festival detail stay as grey shapes. The 85 palms keep their trunks, and each crown was moved onto the tip of its trunk with the Banana Bay fix. Names lost their "Motu / " prefix, so the published park's presentation does not attach to the copy: the crowd, its sky and sun, the sign pictures and the floodlight glow.
+
+Checks: built headlessly, the rider settles at spawn and rides the park; no level surface carries a texture, and nothing of the crowd or the presentation is built. It was played in a browser: the Island Map shows GREY BOX beside PLAY on the course; Circle opens the copy, and its data downloads only then; the level picker lists the copy right after the course; the rider is grounded at spawn with no competition; only the rider and the board carry textures; a fall into deep water respawns the rider; and the save gains no progress. There were no console errors. Type-check and the level check passed.
+
 Checks: the Treehouse copy was played in a browser from the release build (map hint, Circle and G entry, pause, time trial and results, checkpoint, pit respawn, bonus room and exit, an unchanged save, no console errors). The Banana Bay copy was built headlessly: the rider settles at spawn, all 83 boardwalk decks and ramps hold the rider, and all 166 walls are solid end to end with the deck beside them clear; the bonus room's 10 decks and 10 walls pass the same checks. Its crate total (226) and checkpoints (14) match the published course. It has not yet been played in a browser. Type-check and the level check passed.
+
+## 2026-12-16 — Grey box copy of Jungle Ruins
+
+The copy was first playable about 20 minutes after the request and ready to publish about 75 minutes after it.
+
+Jungle Ruins now has a grey box copy, Jungle Ruins (Grey Box), with a grey box copy of its bonus room, Fern Reliquary. It uses the same wiring as the Treehouse Trail and Banana Bay copies. On the Island Map, the GREY BOX action beside PLAY opens it (Circle or G). The M menu's level picker lists it right after Jungle Ruins and its bonus room. It records no campaign progress. Its files are `src/levels/jungle-ruins-greybox.json` and `src/levels/jungle-ruins-greybox-bonus.json`, registered in `src/greyboxLevels.ts`. Neither names another level, file or address. Both are built from their own data by the ordinary level-data builder, not by `buildJungle()`.
+
+The course kept 1,005 of the 5,027 components Jungle Ruins builds. It lost 4,022 scenery models: every plant model (palms, canopies, leaves, ferns, ground cover, thickets, trees, vines and boughs), every temple model (stone blocks, roofs, pavers, shafts, arches, cornices and the whole temple kit) and the 64 painted backdrops. The floors those temple models dressed are now plain blocks: the 8 hidden temple platforms and the hidden descent ramp are drawn, and so are the 19 aqueduct and Sunward ascent platforms and the 4 ramps that their art used to cover. The ruin walls and temple pier collision are drawn too, so every wall the rider can touch can be seen. The rocks, cave walls, dirt pit walls, the trunk grind log and the invisible thorn pits stay; they draw in the grey box's single grey. Every surface is untextured flat grey, its shade taken from the original colour's lightness. The cove's animated ocean became one flat blue plane, with an invisible swimming volume over the original swim area, 8 m deep. The beach and seabed lost their sand material. Enemies, crates, fruit, checkpoints, the crystal, the clock, the gate and the speed pads keep their own look.
+
+The campaign course places its bonus pad in code, so the copy carries its own `bonusplatform` at the same spot, with the same return point.
+
+The bonus room lost all of its background scenery and its two reflecting basins. Its seven terraces became plain platforms of the same size. The outlined materialisation bridge and the two spinning bridges became untextured grey.
+
+One engine change: terrain kerbs (berms) had a fixed green, textured material. In a level with `jungleStyle: 'greybox'` they now draw in the same flat grey as its scenery. No other copy has berms.
+
+Checks, in Chromium at 1280×720 against the dev server:
+- The copy loads with no console errors and the rider settles at spawn.
+- All 9 checkpoints hold the rider.
+- Swimming starts in the cove.
+- The bonus pad opens the grey bonus room, whose terraces all hold the rider, and the return lands on the pad's return point.
+- The collision matches the original course: the only wall differences are terrain berm slabs split into a different number of pieces over the same footprint, and the original's start warp plinth, which only campaign courses get.
+- The picker lists the copy.
+
+The Island Map's GREY BOX action was not driven in the browser; it comes from the same registry entry, keyed on Jungle Ruins' progress key `jungle`. The level check, the build and the release size check passed.
 
 ## 2026-12-16 — Grey box copy of Sunset Safari
 
@@ -18471,7 +18526,7 @@ The course kept 2,199 of 4,582 components. It lost every tree and plant (2,305 g
 
 The bonus room lost all 257 background scenery models, including the painted valley, forest and gorge cards. Its three sculpted sandstone shelves are now three plain grey blocks with the same footprint and walking height. The 12 invisible colliders along the old shelves' sides were removed, because the blocks are solid. The creek under the room is one flat blue sheet.
 
-A copy's bonus room is now a level of its own, `bonus-<copy id>`. It is downloaded with its copy and listed in the M menu's level picker under the copy: Sunset Safari, Sunset Safari Bonus, Sunset Safari (Grey Box), Sunset Safari (Grey Box) Bonus. It can be opened straight from the picker or by `?playtest&level=bonus-sunset-safari-greybox`. This also gives Treehouse Trail's and Banana Bay's copies a row for their rooms. The copy's own bonus pad still opens the room.
+A copy's bonus room is now a level of its own, `bonus-<copy id>`. It is downloaded with its copy and listed in the M menu's level picker under the copy: Sunset Safari, Sunset Safari Bonus, Sunset Safari (Grey Box), Sunset Safari (Grey Box) Bonus. It can be opened straight from the picker or by `?playtest&level=bonus-sunset-safari-greybox`. This also gives a row to the rooms of the Treehouse Trail, Banana Bay, Ripcord River and Jungle Ruins copies. Motu Beach Invitational's copy has no room. The copy's own bonus pad still opens the room.
 
 Checks: type-check and `npm run check:levels` passed. In Chromium at 1920×1080 against the dev server:
 - The copy opened from the Island Map's GREY BOX button.
