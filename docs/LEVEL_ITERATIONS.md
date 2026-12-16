@@ -18574,4 +18574,4 @@ Checks, in Chromium at 1920 × 1080 on the release build:
 - Riding through the finish gate ends the run.
 - The save gained no progress, and there were no console errors.
 
-Built headlessly, the copy keeps the published course's 170 crates and 14 checkpoints, and its pad counts the grey room's 25 crates, as the published pad counts its room's. The level check, the build and the release size check passed: the release is 952 MB of its 1 GB budget, and the copy is a 6 MB file that downloads only when it is opened.
+Built headlessly, the copy keeps the published course's 170 crates and 14 checkpoints, and its pad counts the grey room's 25 crates, as the published pad counts its room's. The level check, the build and the release size check passed: the release is 956 MB of its 1 GB budget, and the copy is a 6 MB file that downloads only when it is opened.
