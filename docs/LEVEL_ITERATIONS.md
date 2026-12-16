@@ -18366,3 +18366,17 @@ Hold Right to swing to the left of the rope and look right. Left mirrors the mov
 A rope caught from a skateboard could still steer the leap along the deck's old heading. Letting go now restores walking controls. Older recordings keep the original steering and facing.
 
 Checked both directions on eastbound and westbound stretches, stick drift, climbing through the turn, tap and charged jumps, a reversal on release, and playback of the old board catch. Four matched runs kept the same grip height and vertical path. In Side Platform Lab the rider crossed all four ropes at two different start times and climbed the pendulum chain for all three fruit without leaving the play line.
+
+## 2026-12-16 — Title first, a lighter world map and Shopify's thumb-stick
+
+The title-first launch was playable locally 34 minutes after the request, the lighter world map after 78 minutes and the thumb-stick after about two hours.
+
+A normal launch waited for the whole world map before it showed the title. The title now appears as soon as its own files are ready, and the map downloads behind it. Starting or loading a game before the map has arrived waits under the loading vortex, as it already did. As a Pixel 7 against a local copy of the release, the title needed 36 MB in 182 requests instead of 132 MB in 399, with none of the map's files among them.
+
+A release step now gives the map's landmark models images sized for the map camera: colour at 512 pixels, normals at 256 and packed roughness at 128, each resized from the original art. The authoring models are untouched. The map's sand reads 512-pixel copies of the beach sand maps, and its eight weathered rocks share one upload of their stone and moss detail. The map downloads 48 MB after the title instead of 88 MB, and its scene holds 356 MB of textures instead of 937 MB. Pictures of every island from the map camera, before and after, show no visible difference. The release is 938 MB of the 1,000 MB limit.
+
+The phone's left arrow pad is replaced by the floating thumb-stick from the archived Shopify skate build, to its measurements, colours and timings. That build has no arrow pad: the stick is its left-hand control. It centres wherever the thumb lands in the lower-left half of the screen and is drawn only while touched. Movement is analog, so a gentle push walks and about 60 pixels of travel is a full push. Shopify's tap-to-push, auto-cruise and steering gain were left behind, and the main game's board and on-foot movement are unchanged. See [touch controls](TOUCH_CONTROLS.md).
+
+Checked the release build as a phone in Chromium: the title, New Game and the world map with all 39 dioramas textured, then the stick in Codex Lab in portrait and landscape. The stick matches on the page and in the in-canvas copy used under screen effects, causes no redraws while held still, and the browser logged no errors. The touch release, layout, native-touch, touch-controls and home-screen tests pass. The challenge phone tool was updated but could not be run in this environment.
+
+Two things were found and left. Four 2048-pixel desert plant images on the map are shared with levels. New Game rebuilds a map that is already built behind the title.
