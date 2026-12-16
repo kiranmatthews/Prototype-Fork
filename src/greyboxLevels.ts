@@ -44,6 +44,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
+  // Motu Beach Invitational's campaign entry keeps the progress key of its earlier name, Jungle Cup.
+  { id: 'motu-beach-invitational-greybox', name: 'Motu Beach Invitational (Grey Box)', parentKey: 'jungle-cup',
+    load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
+      { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();
