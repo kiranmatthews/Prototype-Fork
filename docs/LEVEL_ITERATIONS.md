@@ -18380,3 +18380,17 @@ The phone's left arrow pad is replaced by the floating thumb-stick from the arch
 Checked the release build as a phone in Chromium: the title, New Game and the world map with all 39 dioramas textured, then the stick in Codex Lab in portrait and landscape. The stick matches on the page and in the in-canvas copy used under screen effects, causes no redraws while held still, and the browser logged no errors. The touch release, layout, native-touch, touch-controls and home-screen tests pass. The challenge phone tool was updated but could not be run in this environment.
 
 Two things were found and left. Four 2048-pixel desert plant images on the map are shared with levels. New Game rebuilds a map that is already built behind the title.
+
+## 2026-12-16 — Free decoded model pictures once they are uploaded
+
+Freed pictures first worked in a level 2 hours 17 minutes after the request, behind the title, map and thumb-stick work above. Measuring and checking took another 70 minutes.
+
+A model's pictures were held twice: once on the graphics chip and once decoded in page memory, for as long as the level lived. After a texture's first upload the game now swaps the decoded copy for an `<img>` of the same file, which holds only the file's bytes, and closes the copy. The browser decodes it again only if the texture has to be sent a second time, as after a graphics reset.
+
+As a Pixel 7 against a local copy of the release, settled page memory fell from 1,013 to 844 MiB on the world map, from 1,359 to 863 MiB in Drowned Crown and from 1,350 to 1,261 MiB in Codex Lab. On later returns to Drowned Crown it held at about 1,000 MiB instead of 1,559 MiB. Graphics memory and the peak while a level loads are unchanged.
+
+A picture keeps its decoded copy when a texture flips or premultiplies it, when two texture sources hold it, or when another loader decoded it differently. `?keepimages` turns the release off for comparison. See [the mobile stability audit](MOBILE_STABILITY_AUDIT.md).
+
+Checked on the release build in Chromium. Every freed picture re-uploads byte for byte and returns identical after a graphics reset in Drowned Crown, the world map, Codex Lab and the beach park, with a clean console. Seven level changes at a phone's full resolution raised no errors. The unit test fails for each of fifteen deliberate faults, and the renderer check group passes. iPhone Safari was not available to test.
+
+Two things were found and left. Graphics-process memory grows on each return to a level with or without this change, from 1,183 to 1,411 MiB over three returns to Drowned Crown. `tools/test-bonus-departure.mjs` already fails on main because it has no stand-in for `poseBeforePlay`.
