@@ -17207,7 +17207,7 @@ export class Level {
   invalidateWarehouseEnvironment():void {this.warehousePresentation?.invalidateEnvironment();}
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
-  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels();this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
+  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
   private jungleAsset(c: CustomComponent): void {
     if (!isJungleAsset(c.dkind)) return;
     const { t: _type, p: _position, dkind, ...extra } = c;
