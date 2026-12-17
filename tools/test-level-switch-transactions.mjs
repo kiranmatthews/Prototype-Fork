@@ -17,7 +17,7 @@ const fn = name => {
 const selection = ast.statements.find(node => ts.isExpressionStatement(node) &&
   ts.isBinaryExpression(node.expression) && node.expression.left.getText(ast) === "ui.onLevelSelect");
 assert.ok(selection);
-const code = ts.transpileModule([fn("switchLevel"), fn("discardSuspendedBonus"),
+const code = ts.transpileModule([fn("switchLevel"), fn("discardSuspendedBonus"), fn("downloadGreyboxThen"),
   selection.getText(ast)].join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -61,6 +61,11 @@ try {
       THREE, Error, Level, scene, level, current: entry, loadedLevelId: entry.id,
       DEFAULT_LEVEL_ID: regular.id, currentRunBonusBoxes: 7,
       localStorage, findLevel: id => library.get(id),
+      // No greybox copies here: the picker's download-first branch must pass straight through.
+      isGreyboxLevel: () => false,
+      // As with '?keepgraphics': nothing on a graphics chip to release headlessly.
+      graphicsResidency: null,
+      stormCutscene: null,
       campaignLevelById: id => id === "missing-alias" ? { fallbackLevelId: next.id } : undefined,
       setEditorBuild: api.setEditorBuild, bonusSession: null,
       resultsPresentation: { retained: true },
@@ -76,6 +81,8 @@ try {
       puffs, swirls, fieldSwirls, cloudPathPass: {release: mark('cloud.release')},
       desertHeat: {release: mark('desert.release')},
       flameHeat: {release: mark('flame.release')},
+      shopifyToon: {release: mark('toon.release')},
+      parkChaseCamera: {reset: mark('parkcam.reset')},
       player: { lives: 5, fruit: 12, bonusMode: true, hubMode: false, bonusCrates: 3,
         pos: new THREE.Vector3(1, 2, 3), fruitCollectionRevision: 6,
         enterLevel: mark("player.enter"),
