@@ -388,6 +388,10 @@ const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
     x.strokeStyle='#66523b';x.lineWidth=1;
     for(let i=4;i<15;i+=3){x.beginPath();x.moveTo(i-1,17-i);x.lineTo(i+2,15-i);x.stroke();}
   },
+  greenecovent: (x) => {
+    x.fillStyle = "#3d6b2f"; x.fillRect(4, 14, 10, 3);
+    x.fillStyle = "#7dff4a"; for (const [cx, cy, r] of [[9, 10, 3], [7, 6, 2], [11, 4, 1.6]] as const) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
+  },
   roadarrow: (x) => {
     x.fillStyle = "#ffb314";
     x.fillRect(8, 7, 2, 10);
@@ -556,6 +560,7 @@ const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
   block: { s: [10, 8, 10], yaw: 0, color: "#6b5232", tex: "dirt" },
   coastalhouse: { s: [11.5, 10, 39], tn: 0, vr: 0 },
   roadarrow: { amp: 0, yaw: 0 },
+  greenecovent: { w: 1, seed: 1, solid: false },
   trashcan: { w: 1, yaw: 0 },
   braidedrope: { s: [.24,.24,8], yaw: 0 },
   waterparkportal: { w:22, rise:12, bank:0, yaw:0, seed:0, solid:false, scenerySolid:false },

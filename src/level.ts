@@ -28,6 +28,7 @@ import {custardPoolMaterial,custardFoamMaterial,addCustardPoolBedLook,attachCust
 import { NightworksBackdrop } from './nightworksBackdrop';
 import { NightworksLighting } from './nightworksLighting';
 import { MotuBeachPresentation } from './motuBeachPresentation';
+import { GreenEcoFire, type GreenEcoVent } from './greenEcoFire';
 import { NightworksPlume } from './nightworksPlume';
 import { NightworksFogVisibility } from './nightworksFog';
 import { addNightworksStoneLook, createNightworksMagma, NIGHTWORKS_VOLCANO_TEXTURES } from './nightworksMagma';
@@ -1096,6 +1097,7 @@ export const DECOR_KINDS = [
   "trashcan", // ground-based crushable metal prop, w = uniform scale
   "braidedrope", // static decorative rope: s = diameter X/Y and length Z, p = centre
   "roadarrow", // graded three-piece route arrow; visual only
+  "greenecovent", // green eco vent (greenEcoFire.ts): visual-only particles at p; w = scale, seed = particle stream
   // THE LIBRARY FAMILIES. Six kinds backed by fifty-five external meshes (see
   // props.ts). Each one is a whole species rather than a single shape: pick a
   // model, a tint, a size, a spin and a lean and no two placings match.
@@ -1135,6 +1137,7 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   block: "scenery block",
   coastalhouse: "coastal house",
   roadarrow: "road arrow",
+  greenecovent: "green eco vent",
   trashcan: "crushable trashcan",
   braidedrope: "braided support rope",
   waterparkportal: "weathered waterpark portal",
@@ -4856,6 +4859,9 @@ export class Level {
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
   readonly trashcans: Trashcan[] = [];
+  /** One particle system for every 'greenecovent' decor in the level; main.ts updates it each rendered frame. */
+  greenEco: GreenEcoFire | null = null;
+  private readonly greenEcoVents: GreenEcoVent[] = [];
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
   private thornClusters: ProceduralThornCluster[] = [];
@@ -9299,6 +9305,7 @@ export class Level {
         });
       });
       this.bakeDecor(); // one mesh per shape per pass, when batching is on
+      if (this.greenEcoVents.length && !this.greenEco) this.greenEco = new GreenEcoFire(this.root, this.greenEcoVents);
       // the lane itself: a ghost line with direction cones, editor-only and
       // unpickable (no editorIdx — the NODES are the editable things).
       // Corner radii round the STEERING path — the camera and controls sweep
@@ -9400,6 +9407,7 @@ export class Level {
     this.nightworksPlume?.dispose();this.nightworksPlume=undefined;
     this.nightworksLighting?.dispose();this.nightworksLighting=undefined;
     this.motuBeach?.dispose();this.motuBeach=undefined;
+    this.greenEco?.dispose();this.greenEco=null;this.greenEcoVents.length=0;
     this.heightFog?.dispose();this.heightFog=undefined;
     this.rainWeather?.dispose();this.rainWeather=undefined;
     this.hollowwakeTunnels?.dispose();this.hollowwakeTunnels=null;
@@ -17301,6 +17309,12 @@ export class Level {
   }
 
   private buildDecorProp(c: CustomComponent): void {
+    if (c.dkind === 'greenecovent') {
+      // Visual only, like the Jump lab's vents: no collision, pickup or force.
+      this.noteDecor(c.dkind, ...c.p, { w: c.w, seed: c.seed });
+      this.greenEcoVents.push({ position: [c.p[0], c.p[1], c.p[2]], scale: c.w ?? 1, seed: c.seed });
+      return;
+    }
     if (c.dkind === 'trashcan') {
       const can = new Trashcan(c.p, c.w ?? 1, c.yaw ?? 0, (cue, gain, rate) => sfx.play(cue, gain, rate, .025));
       this.root.add(can.root);

@@ -5198,6 +5198,7 @@ function advanceFrame(nowMs: number): void {
   // camera basis that was settled a line ago or they lag the shot by a frame.
   puffStudio?.frame(dt); // spawns from the live preset before the system ticks
   puffs.update(dt, camera);
+  level.greenEco?.update(dt, camera); // the level's green eco vents ('greenecovent' decor), same render clock
   swirlStudio?.frame(dt); // parks the preview disc down the lens
   swirls.update(dt, camera);
   fieldStudio?.frame(dt);
