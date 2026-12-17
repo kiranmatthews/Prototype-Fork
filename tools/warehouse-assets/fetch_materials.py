@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Download licensed source maps; only resize/encode, never paint texture tiles."""
+"""Download licensed source maps; only resize/encode, never paint texture tiles.
+
+Only the concrete and plywood maps remain (Motu Beach uses them). The rust, steel
+and grime maps went with Factory Fuss on 17 December 2026."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import hashlib,json,urllib.request
@@ -7,7 +10,7 @@ from PIL import Image
 ROOT=Path(__file__).resolve().parents[2]
 RAW=ROOT/'.img2threejs/warehouse-art/materials'
 OUT=ROOT/'public/warehouse/materials'
-SOURCES={'concrete':'concrete_floor_worn_001','rust':'rusty_metal_04','plywood':'plywood','steel':'blue_metal_plate','grime':'concrete_floor_02'}
+SOURCES={'concrete':'concrete_floor_worn_001','plywood':'plywood'}
 
 def fetch(task):
  name,asset,kind=task
@@ -16,7 +19,7 @@ def fetch(task):
  if not raw.exists():
   request=urllib.request.Request(url,headers={'User-Agent':'WarehouseAssetImporter/1.0 (CC0 game material download)'})
   with urllib.request.urlopen(request,timeout=90) as response:raw.write_bytes(response.read())
- image=Image.open(raw).convert('RGB');size=2048 if kind=='diff' and name!='grime' else 1024 if kind=='diff' else 512
+ image=Image.open(raw).convert('RGB');size=2048 if kind=='diff' else 512
  image.thumbnail((size,size),Image.Resampling.LANCZOS)
  target=OUT/f'{name}-{kind}.webp';image.save(target,quality=90 if kind=='diff' else 96,method=6)
  record={'asset':asset,'map':kind,'license':'CC0-1.0','source':url,'assetPage':f'https://polyhaven.com/a/{asset}',
@@ -27,5 +30,5 @@ def fetch(task):
 
 if __name__=='__main__':
  RAW.mkdir(parents=True,exist_ok=True);OUT.mkdir(parents=True,exist_ok=True)
- with ThreadPoolExecutor(max_workers=4) as pool:records=list(pool.map(fetch,[(name,asset,kind) for name,asset in SOURCES.items() for kind in (['diff'] if name=='grime' else ['diff','nor_gl','arm'])]))
+ with ThreadPoolExecutor(max_workers=4) as pool:records=list(pool.map(fetch,[(name,asset,kind) for name,asset in SOURCES.items() for kind in ['diff','nor_gl','arm']]))
  (OUT/'provenance.json').write_text(json.dumps({'provider':'Poly Haven','license':'https://polyhaven.com/license','maps':records},indent=2)+'\n')

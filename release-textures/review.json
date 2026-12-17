@@ -415,14 +415,6 @@
       "sourceSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
       "sourceBytes": 695900
     },
-    "ghost-train/haunted-boiler-v3.glb": {
-      "sourceSha256": "848a3b942e00d7b68b815a142355f3ae9bbd41775adeaecc122238b82d2016aa",
-      "sourceBytes": 160224
-    },
-    "ghost-train/haunted-junk-v3.glb": {
-      "sourceSha256": "e44866ff0ea7f506ed89263714b70f22552df0c29e516270cd4538860d6d5037",
-      "sourceBytes": 159952
-    },
     "hazards/iron-link.glb": {
       "sourceSha256": "93ef5544172597f5867db73a2a0ce007fb6a0ed5c8aa7e020c77a345576e1d93",
       "sourceBytes": 761180
@@ -1344,33 +1336,6 @@
       "max": 24,
       "psnr": 42.18926757462783,
       "savedBytes": 173075
-    },
-    {
-      "sourceSha256": "0ed727145e3490758e19bfa314255ca91ec9f32e2a3a5bbd5d0c58d8ef0d2714",
-      "sourceBytes": 64484,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/haunted-boiler-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "949092bb01a7391089f830b9a36dbc96e8ab3fd4bac906d3aea6c64b7f4d39ac",
-        "encodedBytes": 66706,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.7440465291341145,
-        "p99": 8.0,
-        "max": 20,
-        "psnr": 40.39347104669148
-      }
     },
     {
       "sourceSha256": "0ffcb7ff0114b69f5e05b28fefcc56796dcd2fbde2529ee6f6d5164ba9db059a",
@@ -5451,33 +5416,6 @@
       "max": 0,
       "psnr": null,
       "savedBytes": 60354
-    },
-    {
-      "sourceSha256": "90701b4c084dfe626db21d1258e06b1009882710ccbdc9b8ed6e72e52f41df7e",
-      "sourceBytes": 89229,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/haunted-junk-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "ac36a7aef165435d29838ff120834951b504d0d5058b0b101d658d836e0387a0",
-        "encodedBytes": 91378,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.5206960042317708,
-        "p99": 8.0,
-        "max": 24,
-        "psnr": 41.19513531185128
-      }
     },
     {
       "sourceSha256": "90ee0958df89ef37ee9252251bbaa62b586318f203cf9ba32d25d785fdd9c03a",

@@ -8,7 +8,7 @@ await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const reports=[];
 try{
- for(const parentId of process.env.BONUS_SESSION_LEVELS?.split(',')??['jungle-cup','waterpark-cup','jungle-terraces']){
+ for(const parentId of process.env.BONUS_SESSION_LEVELS?.split(',')??['jungle-cup','waterpark-cup','jungle']){
   const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[],retired=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('request',r=>{if(r.url().includes('/bonus-parallax/'))retired.push(r.url());});

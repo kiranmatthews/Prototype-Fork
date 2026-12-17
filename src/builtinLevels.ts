@@ -27,10 +27,9 @@ import { FLATS_LEVEL } from './levels/flats';
 import { NIGHTWORKS_LEVEL } from "./levels/nightworks";
 import { NIGHTWORKS_AFTER_HOURS_LEVEL } from "./levels/nightworks-after-hours";
 import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
-import { JUNGLE_TERRACES_LEVEL } from "./levels/jungle-sequels";
 import { CINDER_SANCTUM_LEVEL } from './levels/cinder-sanctum';
 import { PIRATE_WRECK_LEVEL } from './levels/pirate-wreck';
-import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, SCHOOL_MIAMI_LEVEL, WAREHOUSE_PARK_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
+import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, SCHOOL_MIAMI_LEVEL, ROOFTOP_RELAY_LEVEL, WATERFALL_CLIMB_LEVEL } from "./levels/codex-lab";
 import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
 import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
@@ -66,7 +65,6 @@ import { MOTU_SIGNS, MOTU_PALETTE } from './levels/motu-festival';
 export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "treehouse-trail", name: TREEHOUSE_TRAIL_LEVEL.name, data: TREEHOUSE_TRAIL_LEVEL },
   { id: "jungle", name: "Jungle Ruins" }, // enclosed corridor: pit hops, a trunk grind, a temple climb
-  { id: "jungle-terraces", name: JUNGLE_TERRACES_LEVEL.name, data: JUNGLE_TERRACES_LEVEL },
   { id: 'cinder-sanctum', name: CINDER_SANCTUM_LEVEL.name, data: CINDER_SANCTUM_LEVEL },
   { id: "flats", name: "Flats & Pipes", data: FLATS_LEVEL }, // sky-deck runway opening into the transition yard
   { id: "sky", name: "Sky Bridge", data: SKY_BRIDGE_LEVEL },
@@ -105,7 +103,6 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "shopify-beach", name: SHOPIFY_BEACH_LEVEL.name, data: SHOPIFY_BEACH_LEVEL }, // the archived Shopify skate build's beach park, with none of its goals
   { id: "shopify-atlantis", name: SHOPIFY_ATLANTIS_LEVEL.name, data: SHOPIFY_ATLANTIS_LEVEL },
   { id: "jungle-cup", name: JUNGLE_CUP_LEVEL.name, data: JUNGLE_CUP_LEVEL },
-  { id: 'warehouse', name: WAREHOUSE_PARK_LEVEL.name, data: WAREHOUSE_PARK_LEVEL },
   { id: 'crystal-trials', name: CRYSTAL_TRIALS_LEVEL.name, data: CRYSTAL_TRIALS_LEVEL },
   { id: 'crystal-trials-rejects', name: CRYSTAL_REJECTS_LEVEL.name, data: CRYSTAL_REJECTS_LEVEL },
   { id: 'crystal-trials-grid-reject', name: REJECTED_GRID.name, data: REJECTED_GRID },

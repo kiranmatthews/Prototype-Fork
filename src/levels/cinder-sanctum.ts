@@ -5,8 +5,8 @@ import { TEMPLE_NIGHT_ATMOSPHERE } from './temple-night-atmosphere';
 /**
  * CINDER SANCTUM · the switchback temple (`cinder-sanctum`, Maynard Quay slot 5).
  *
- * It began as the fifth design of Temple of Embers; Codex's Temple of Embers keeps
- * that course's `jungle-terraces` id and Secret Island slot, and this one is its own level.
+ * It began as the fifth design of Temple of Embers, a Secret Island course that was
+ * deleted with its slot on 17 December 2026; this one was always its own level.
  *
  * The course is a chain of seven legs that turn at right angles, climb, and
  * double back over the start, in the manner of the Famitsu isometric maps of

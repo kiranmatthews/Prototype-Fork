@@ -6,18 +6,18 @@ globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.se
 const code=await campaignTestModule();
 const c=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const {CampaignStore,CAMPAIGN_LEVELS:levels,CAMPAIGN_ISLANDS:islands,CAMPAIGN_BOSSES:bosses,campaignLevelByKey:byKey}=c;
-assert.deepEqual(islands.map(i=>[i.name,i.levelKeys.length]),[['Motu Motu',6],['The Uga Isles',6],['Spooky Shores',6],['Maynard Quay',6],['Quagmire Caverns',7],['Secret Island',8]]);
+assert.deepEqual(islands.map(i=>[i.name,i.levelKeys.length]),[['Motu Motu',6],['The Uga Isles',6],['Spooky Shores',6],['Maynard Quay',6],['Quagmire Caverns',6],['Secret Island',7]]);
 const expected=[
  ['treehouse-trail','Treehouse Trail'],['beachfront','Banana Bay'],['rumblewater-run','Ripcord River'],['jungle','Jungle Ruins'],['coastal-street-run','Beach Street'],['jungle-cup','Motu Beach Invitational'],
  ['custard-creek','Sunset Safari'],['tribal-run','Tribal Run'],['waterfall-climb','Waterfall Climb'],['test','Uga Ambush'],['drowned-crown','The Merchant Wreck'],['crab-chief','High Chief Uga Ha ku'],
  ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['hollowwake-descent','Tunnelbore Tracks'],['slipstream-descent','Slipstream'],['waterpark-cup','Deadwater Cup'],
- ['carlisle-coast','Carlisle Coast'],['rooftop-relay','Hogsworth Harbour'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['warehouse','Factory Fuss'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],
- ['sky','Sky Bridge'],['jungle-terraces','Temple of Embers'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],
+ ['carlisle-coast','Carlisle Coast'],['rooftop-relay','Hogsworth Harbour'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],
+ ['sky','Sky Bridge'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],
 ];
 assert.deepEqual(levels.filter(d=>!d.placeholder).map(d=>[d.levelId,d.name]),expected);
-assert.equal(levels.length,39);assert.equal(levels.filter(d=>d.placeholder).length,8);
-assert.equal(new Set(levels.map(d=>d.levelId)).size,39);assert.equal(new Set(levels.map(d=>d.progressKey)).size,39);
-assert.deepEqual(c.validateCampaignMapGraph(),[]);assert.equal(c.CAMPAIGN_MAP_EDGES.length,38);
+assert.equal(levels.length,37);assert.equal(levels.filter(d=>d.placeholder).length,8);
+assert.equal(new Set(levels.map(d=>d.levelId)).size,37);assert.equal(new Set(levels.map(d=>d.progressKey)).size,37);
+assert.deepEqual(c.validateCampaignMapGraph(),[]);assert.equal(c.CAMPAIGN_MAP_EDGES.length,36);
 assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','waterpark-cup','quagmire-boss']);
 // IDs in old point arrays are reserved even when the course is no longer assigned.
 for(const [key,index] of [['jungle',0],['test-course',1],['sky-bridge',2],['island-hopper',7],['codex-switchback',9],['treehouse-trail',12],['crab-chief',23],['ghost-train',24],['rumblewater-run',27]])assert.equal(c.campaignMapPointIndex(key),index);
@@ -59,11 +59,19 @@ assert.equal(c.campaignMapPointIndex('bryce-canyon'),beforeDusty.keys.length);
 assert.deepEqual(c.migrateCampaignMapPoints(beforeDusty.points),currentPoints);
 const editedDustyMap=structuredClone(beforeDusty.points);editedDustyMap[37][0]+=.01;
 assert.equal(c.migrateCampaignMapPoints(editedDustyMap),editedDustyMap);
-assert.deepEqual(byKey('bryce-canyon').unlockAfter,['warehouse']);
+// Factory Fuss and Temple of Embers were deleted with their slots: their map
+// identities stay reserved, and the trail runs straight past them.
+assert.equal(byKey('warehouse'),null);assert.equal(byKey('secret-2'),null);
+assert.equal(c.campaignMapPointIndex('warehouse'),37);assert.equal(c.campaignMapPointIndex('secret-2'),42);
+for(const key of ['warehouse','secret-2'])assert.equal(c.CAMPAIGN_MAP_HUBS[c.campaignMapPointIndex(key)].inactive,true);
+assert.deepEqual(c.CAMPAIGN_ISLAND_SLOTS['island-5'],['warehouse',...islands[4].levelKeys]);
+assert.deepEqual(c.CAMPAIGN_ISLAND_SLOTS['hidden-shores'],['secret-1','secret-2',...islands[5].levelKeys.slice(1)]);
+assert.deepEqual(byKey('bryce-canyon').unlockAfter,['maynard-boss']);
+assert.deepEqual(byKey('secret-3').unlockAfter,['secret-1']);
 assert.deepEqual(byKey('jungle-minefield').unlockAfter,['bryce-canyon']);
 assert.equal(c.levelAllowsBonus('bryce-canyon'),true);
 const desertProgress=new CampaignStore();desertProgress.newGame(4);
-desertProgress.commitClear('warehouse',{});
+desertProgress.commitClear('powderkeg-peak',{});
 assert.equal(desertProgress.levelPlayable('bryce-canyon'),true);
 assert.equal(desertProgress.levelPlayable('jungle-minefield'),false);
 desertProgress.commitClear('bryce-canyon',{crystal:true,boxGem:false,comboGem:false});
@@ -115,7 +123,7 @@ for(const def of levels.filter(d=>d.placeholder)){
  assert.equal(fresh.commitTimeTrial(def.levelId,{time:1,medal:'gold'}),null);
  assert.equal(fresh.active.levels[def.progressKey].cleared,false);
 }
-assert.equal(fresh.levelPlayable('warehouse'),false,'unfinished Maynard boss allowed next island');
+assert.equal(fresh.levelPlayable('bryce-canyon'),false,'unfinished Maynard finale allowed next island');
 fresh.commitClear('test',{crystal:true,boxGem:true,comboGem:false});fresh.commitTimeTrial('test',{time:53,medal:'silver'});
 fresh.active.levels['sky-bridge']={cleared:true,crystal:true,boxGem:true,comboGem:true,timeRelic:true,trialTimes:[42]};
 // Rewards banked before Ghost Train and Mayfield Mall were deleted stay in the save.
@@ -134,10 +142,10 @@ assert.equal(oldUgaSave.levelProgress('tribal-run').cleared,false,'migration inv
 assert.equal(oldUgaSave.levelProgress('waterfall-climb').cleared,false,'migration invented a Waterfall Climb clear');
 assert.equal(oldUgaSave.levelProgress('test').timeMedal,'silver');memory.set('solProtoCampaignSavesV1',savedSlots);
 assert.deepEqual(reload.active.levels['sky-bridge'],{cleared:true,crystal:false,boxGem:true,comboGem:true,timeRelic:true,timeMedal:'gold',bestTime:42,trialTimes:[42]},'Secret Island migration should retain gems and medals');
-assert.equal(reload.totals().maxLevels,31);assert.equal(reload.runModesUnlocked('warehouse'),false);
+assert.equal(reload.totals().maxLevels,29);assert.equal(reload.runModesUnlocked('bryce-canyon'),false);
 assert.deepEqual(reload.levelProgress('sky'),reload.active.levels['sky-bridge'],'reassigned Sky Bridge lost its older rewards');
 assert.equal(reload.levelPlayable('sky'),false,'old completion bypassed the secret-island boss gate');
-for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-2','jungle-terraces','gems-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4','rolling-bones','gems-15'],['secret-5','skystream','medals-20']]){
+for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4','rolling-bones','gems-15'],['secret-5','skystream','medals-20']]){
  assert.equal(byKey(key).levelId,id);assert.equal(byKey(key).secretRequirement,requirement);assert.equal(!!byKey(key).placeholder,false);
 }
 assert.equal(reload.totals().maxCups,2);
@@ -152,7 +160,10 @@ for(const d of bosses)Object.assign(save.levels[d.progressKey],{cleared:true,cup
 assert.equal(c.secretIslandUnlocked(save),true);
 for(const d of bosses){const progress=save.levels[d.progressKey],field=d.competition?'cup':'cleared';progress[field]=false;assert.equal(c.secretIslandUnlocked(save),false,`${d.name} was omitted from all-bosses requirement`);progress[field]=true;}
 for(const d of main)save.levels[d.progressKey].timeMedal=undefined;
-for(const d of main.slice(0,5))save.levels[d.progressKey].boxGem=true;
+// Temple of Embers (gems-5) was the only five-gem opening; the next gem opening is Rolling Bones at fifteen.
+for(const d of main.slice(0,14))save.levels[d.progressKey].boxGem=true;
+assert.equal(c.secretIslandUnlocked(save),false,'fourteen clear gems opened Secret Island without a five-gem course');
+save.levels[main[14].progressKey].boxGem=true;
 assert.equal(c.secretIslandUnlocked(save),true,'clear-gem-only opening wrongly depends on first medal slot');
 assert.equal(secret.levelUnlocked('secret-1'),true,'locked secret nodes must permit travel to independent unlocked slots');
 for(const [key,field,n]of [['secret-3','timeMedal',10],['secret-4','boxGem',15],['secret-5','timeMedal',20]]){
@@ -191,8 +202,7 @@ for(const [key,field,n]of [['secret-3','timeMedal',10],['secret-4','boxGem',15],
  assert.equal(kept.levelPlayable('secret-1'),true);
 }
 for(const d of main)Object.assign(save.levels[d.progressKey],{boxGem:true,timeMedal:'bronze'});
-save.levels.warehouse.boxGem=true;
-for(let i=1;i<=5;i++)Object.assign(save.levels[`secret-${i}`],{boxGem:true,timeMedal:'silver'});
+for(const key of ['secret-1','secret-3','secret-4','secret-5'])Object.assign(save.levels[key],{boxGem:true,timeMedal:'silver'});
 assert.equal(c.secretRequirementMet('secret-7',save),true,'secret 7 requires its own unearned gem');
 assert.equal(c.secretRequirementMet('secret-8',save),false,'unearned yellow gem auto-unlocked finale');
 assert.equal(byKey('bryce-canyon').colouredGem,'yellow');
@@ -240,14 +250,18 @@ console.log('PASS six-island assignments, stable save keys, placeholders, boss v
 
 // Merge retained course records into the new slots without losing better newer runs.
 const reassigned=new CampaignStore();reassigned.newGame(3);
-for(const [slot,old] of [['secret-1','sky-bridge'],['secret-2','jungle-terraces'],['secret-3','jungle-gate']]){
+for(const [slot,old] of [['secret-1','sky-bridge'],['secret-3','jungle-gate']]){
  Object.assign(reassigned.active.levels[old],{cleared:true,crystal:true,boxGem:true,timeMedal:'gold',bestTime:42,trialTimes:[42,50]});
  Object.assign(reassigned.active.levels[slot],{timeMedal:'silver',bestTime:39,trialTimes:[39,45]});
 }
+// Temple of Embers' deleted slot and its older key keep their records apart, unmerged.
+const templeRecord={cleared:true,crystal:true,boxGem:true,comboGem:false,timeRelic:true,timeMedal:'gold',bestTime:42,trialTimes:[42,50]};
+for(const key of ['secret-2','jungle-terraces'])reassigned.active.levels[key]=structuredClone(templeRecord);
 reassigned.active.mapFocus='jungle-gate';reassigned.active.lastFinishedLevel='sky-bridge';reassigned.saveActive();
 const migrated=new CampaignStore();migrated.load(3);
 assert.equal(migrated.active.mapFocus,'secret-3');assert.equal(migrated.active.lastFinishedLevel,'secret-1');
-for(const id of ['sky','jungle-terraces','jungle-gate-run']){
+for(const key of ['secret-2','jungle-terraces'])assert.deepEqual(migrated.active.levels[key],templeRecord,`deleted ${key} lost its banked rewards`);
+for(const id of ['sky','jungle-gate-run']){
  const progress=migrated.levelProgress(id);
  assert.equal(progress.cleared,true);assert.equal(progress.crystal,false);assert.equal(progress.boxGem,true);
  assert.equal(progress.timeMedal,'gold');assert.equal(progress.bestTime,39);assert.deepEqual(progress.trialTimes,[39,42,45]);
@@ -265,6 +279,40 @@ for(const def of levels.filter(level=>level.islandId==='hidden-shores'&&!level.p
  assert.equal(progress.crystal,false);assert.equal(progress.boxGem,true);assert.equal(progress.timeMedal,'gold');
 }
 assert.equal(secretRewards.totals().crystals,0);
-assert.equal(secretRewards.totals().gems,5);assert.equal(secretRewards.totals().relics,5);
+assert.equal(secretRewards.totals().gems,4);assert.equal(secretRewards.totals().relics,4);
 assert.equal(secretRewards.totals().maxCrystals,levels.filter(d=>d.islandId!=='hidden-shores'&&!d.placeholder&&!d.boss&&!d.competition).length);
 console.log('PASS Secret Island awards and counts gems and medals only.');
+
+// Saves made before Factory Fuss and Temple of Embers were deleted: three slots
+// hold records, focus and last finish on the deleted keys. Every slot must load,
+// keep its banked rewards, move its remembered course to the next one along the
+// trail, and survive another slot being saved.
+{
+ const stash=memory.get('solProtoCampaignSavesV1');memory.delete('solProtoCampaignSavesV1');
+ const banked={cleared:true,crystal:true,boxGem:true,comboGem:true,timeRelic:true,timeMedal:'gold',bestTime:61,trialTimes:[61,70]};
+ const builder=new CampaignStore();
+ for(const slot of [1,2,3]){builder.newGame(slot);builder.saveActive();}
+ const raw=JSON.parse(memory.get('solProtoCampaignSavesV1'));
+ const cases=[[1,'warehouse','bryce-canyon'],[2,'secret-2','secret-3'],[3,'jungle-terraces','secret-3']];
+ for(const [slot,key] of cases){
+  const save=raw[slot-1];save.levels[key]=structuredClone(banked);save.mapFocus=key;save.lastFinishedLevel=key;
+ }
+ memory.set('solProtoCampaignSavesV1',JSON.stringify(raw));
+ const shelf=new CampaignStore().listSlots();
+ assert.deepEqual(shelf.map(save=>save?.slot??null),[1,2,3,null],'a deleted course key dropped a save slot');
+ for(const [slot,key,successor] of cases){
+  const loaded=new CampaignStore();assert.ok(loaded.load(slot),`slot ${slot} with ${key} progress did not load`);
+  assert.deepEqual(loaded.active.levels[key],banked,`slot ${slot} lost its ${key} rewards`);
+  assert.equal(loaded.active.mapFocus,successor,`slot ${slot} focus on ${key} was not moved along the trail`);
+  assert.equal(loaded.active.lastFinishedLevel,successor);
+  assert.equal(loaded.recommendedMapLevelKey()!==key,true);
+  assert.equal(loaded.saveActive().ok,true);
+  const after=new CampaignStore();
+  assert.deepEqual(after.listSlots().map(save=>save?.slot??null),[1,2,3,null],`saving slot ${slot} erased another slot`);
+  for(const [other,otherKey] of cases)assert.deepEqual(after.listSlots()[other-1].levels[otherKey],banked,`saving slot ${slot} dropped slot ${other}'s ${otherKey} rewards`);
+ }
+ const totals=new CampaignStore();totals.load(1);
+ assert.equal(totals.totals().crystals,0,'a deleted course crystal counted toward the campaign total');
+ if(stash===undefined)memory.delete('solProtoCampaignSavesV1');else memory.set('solProtoCampaignSavesV1',stash);
+}
+console.log('PASS deleted Factory Fuss and Temple of Embers slots keep three-slot v1 saves, their rewards and remembered courses.');

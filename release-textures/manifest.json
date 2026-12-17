@@ -339,25 +339,6 @@
       "sourceSha256": "7364d966410e25b1fe14d931a31f89bda81d428ac35d9892e6c2a69277cd5fc5"
     },
     {
-      "width": 256,
-      "height": 256,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 512,
-      "sourceHeight": 512,
-      "resampling": {
-        "role": "metallicRoughnessTexture",
-        "filter": "linear-lanczos3"
-      },
-      "sha256": "09825d70a9beacd10e1569bc10fb9c93d9a68a353137308e3094ee7945ef1ffe",
-      "bytes": 67548,
-      "sourceSha256": "a3f634b015a4a9eb7cd2160229721a2444ef0e3df96319e1c4722a4039384148"
-    },
-    {
       "width": 512,
       "height": 512,
       "lossless": true,
@@ -907,25 +888,6 @@
       "sha256": "22b9c82f4d193df9fe25b6e1ed9535801ab79397965a0a852e8600e94116823e",
       "bytes": 77342,
       "sourceSha256": "d061309d3dfd3d7f0657511ce82f2bce7e8b2f368f89e2a18b8209db46a2d130"
-    },
-    {
-      "width": 256,
-      "height": 256,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 1024,
-      "sourceHeight": 1024,
-      "resampling": {
-        "role": "metallicRoughnessTexture",
-        "filter": "linear-lanczos3"
-      },
-      "sha256": "23046ab91512aa721b14df3319ce8a77b1c59d6fb1879b47d0e5be8a7b534ff4",
-      "bytes": 40704,
-      "sourceSha256": "c527e03c300ec6d901594a855ca27c5f4196e60bd07a42c508d06d390095ffeb"
     },
     {
       "width": 512,
@@ -1628,25 +1590,6 @@
       "lossless": true,
       "quality": 100,
       "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 2048,
-      "sourceHeight": 2048,
-      "resampling": {
-        "role": "baseColorTexture",
-        "filter": "linear-light-lanczos3-sharpen-0.6-45-2"
-      },
-      "sha256": "462385136d053e1c3974fdc7d7c71deef18f7b8f3e7ac6e5b605f7296e42aba0",
-      "bytes": 1475718,
-      "sourceSha256": "819570c0d405c79146b30e7ccc56b53abae034452481d20a65b81fc5cef115b7"
-    },
-    {
-      "width": 1024,
-      "height": 1024,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
       "p99": 0,
       "max": 0,
       "meanAbs": 0,
@@ -1955,25 +1898,6 @@
       "sha256": "524a8028d2068b9ef4f027aefc7ed51ef94f00d08f92bc51484d6a877cbecb88",
       "bytes": 62874,
       "sourceSha256": "c7cfea7c8d93c4c9eea3c4d9a30d3a18d7fa8a374c09f7e68f33b2b58376fd3b"
-    },
-    {
-      "width": 1024,
-      "height": 1024,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 2048,
-      "sourceHeight": 2048,
-      "resampling": {
-        "role": "baseColorTexture",
-        "filter": "linear-light-lanczos3-sharpen-0.6-45-2"
-      },
-      "sha256": "52aa85153d4a72afa0b2e80d2273d03a64456be209c80de1bed793b41bb44c27",
-      "bytes": 1297694,
-      "sourceSha256": "2608d6c9fcc782ab84a0d51e6f6d260a46bf2ed5765035249b125f03896b88ad"
     },
     {
       "width": 512,
@@ -2445,19 +2369,6 @@
       "p99": 0.0,
       "max": 0,
       "meanAbs": 0.0,
-      "sha256": "6b4a1ce4ce6a029517d8c731551ac68dc317cdbe52d29f5bc7840e1bdd819173",
-      "bytes": 143958,
-      "sourceSha256": "f1a7c6df6b104975b6bcdb2c7ef27db07b140d9cd36012701dff632e9dbef2ef"
-    },
-    {
-      "width": 512,
-      "height": 512,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
       "sourceWidth": 2048,
       "sourceHeight": 2048,
       "resampling": {
@@ -2745,25 +2656,6 @@
       "sourceSha256": "6055d6be5c286070a84d91d1d72a703b96fc2e6fc0886f03ca467e8383b21852"
     },
     {
-      "width": 256,
-      "height": 256,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 1024,
-      "sourceHeight": 1024,
-      "resampling": {
-        "role": "metallicRoughnessTexture",
-        "filter": "linear-lanczos3"
-      },
-      "sha256": "7b94bb5849b4b1a14b68eae63f1407d063002035fbb1d362aa3f3abfc587c471",
-      "bytes": 51814,
-      "sourceSha256": "00c85a4d9237c42ee4ca547caec0dd5939934a9e2359ce0e81e3cebca09854ed"
-    },
-    {
       "width": 2048,
       "height": 2048,
       "lossless": false,
@@ -2962,19 +2854,6 @@
       "sha256": "8dfcb4990b60c601f89063ce46d37032631b2c9ea37ca8865823bc4ad159be9b",
       "bytes": 1276910,
       "sourceSha256": "08d7657ac656aa28c8bfb7d031e14d4ce6c1ccf9d12767786cd0365fca0c53aa"
-    },
-    {
-      "width": 1024,
-      "height": 1024,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sha256": "8eec245b04e054caccbce0af56ee8497c4409066da7d56eab3df5d196e47d1cc",
-      "bytes": 348414,
-      "sourceSha256": "da71b1232fc98a26c0d6187198497dc03315ab55c2db4666b577c749256044ec"
     },
     {
       "width": 1024,
@@ -3562,25 +3441,6 @@
       "sourceSha256": "321f54775f8456b64599c29aded0d2e0c3faba88ea9313607f453e547ec7d732"
     },
     {
-      "width": 512,
-      "height": 512,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 1024,
-      "sourceHeight": 1024,
-      "resampling": {
-        "role": "normalTexture",
-        "filter": "vector-lanczos3-renormalize"
-      },
-      "sha256": "b30c7762cc476c3c22aa732299ebd3826ca7b92deaf662e2199301de9b346922",
-      "bytes": 206628,
-      "sourceSha256": "9030931bd4c71f376d7ccb835848ac04be39940e8adac29fb31ffd78f5e0f4d3"
-    },
-    {
       "width": 256,
       "height": 256,
       "lossless": true,
@@ -3810,25 +3670,6 @@
       "sha256": "c603874ba8da16b7af5aabd5221cef7b229b315dfa664c67fda2b7ba953d7cb8",
       "bytes": 126006,
       "sourceSha256": "6da755e3c2845645254d50f141c2e1a34c602b967bcc750b35af9f385cfb9c5b"
-    },
-    {
-      "width": 512,
-      "height": 512,
-      "lossless": true,
-      "quality": 100,
-      "psnr": null,
-      "p99": 0.0,
-      "max": 0,
-      "meanAbs": 0.0,
-      "sourceWidth": 1024,
-      "sourceHeight": 1024,
-      "resampling": {
-        "role": "normalTexture",
-        "filter": "vector-lanczos3-renormalize"
-      },
-      "sha256": "c6d96cf211bb0b868b140e03a53d3b7a73f4aa65f15757e841b8bc8f9bc5c839",
-      "bytes": 224522,
-      "sourceSha256": "e1c4199219a2e0cb732a7e9b463047aad1e9b87ceae94665d55e8c7d522b675e"
     },
     {
       "width": 512,
@@ -8649,27 +8490,6 @@
       ]
     },
     {
-      "file": "map-landmarks/shutter.glb",
-      "sourceSha256": "1b9e051c287db2afd4c074bcd4cc7089211c47f1c2d8f89f66448f17f94186f8",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "da71b1232fc98a26c0d6187198497dc03315ab55c2db4666b577c749256044ec",
-          "sha256": "8eec245b04e054caccbce0af56ee8497c4409066da7d56eab3df5d196e47d1cc"
-        },
-        {
-          "index": 1,
-          "sourceSha256": "a3f634b015a4a9eb7cd2160229721a2444ef0e3df96319e1c4722a4039384148",
-          "sha256": "09825d70a9beacd10e1569bc10fb9c93d9a68a353137308e3094ee7945ef1ffe"
-        },
-        {
-          "index": 2,
-          "sourceSha256": "f1a7c6df6b104975b6bcdb2c7ef27db07b140d9cd36012701dff632e9dbef2ef",
-          "sha256": "6b4a1ce4ce6a029517d8c731551ac68dc317cdbe52d29f5bc7840e1bdd819173"
-        }
-      ]
-    },
-    {
       "file": "map-landmarks/sky-spirit-totem.glb",
       "sourceSha256": "bcad5dc64193227ddebd50bb94cf8da3e1c38d75981230561f41dc1a440f86a3",
       "images": [
@@ -8872,48 +8692,6 @@
           "index": 0,
           "sourceSha256": "0d49ed076e95cda40304b93a4c49b2ab34004680639fc7f34a4fe48967fe0f84",
           "sha256": "f66436546d42a2e0d7177dbc3148233683ddf5e0354b453019d0476b991d96a2"
-        }
-      ]
-    },
-    {
-      "file": "map-landmarks/upperwall.glb",
-      "sourceSha256": "1e401bbb3f99d9da6919273e38ec77383186241245a09a105b8676beb245bc30",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "2608d6c9fcc782ab84a0d51e6f6d260a46bf2ed5765035249b125f03896b88ad",
-          "sha256": "52aa85153d4a72afa0b2e80d2273d03a64456be209c80de1bed793b41bb44c27"
-        },
-        {
-          "index": 1,
-          "sourceSha256": "00c85a4d9237c42ee4ca547caec0dd5939934a9e2359ce0e81e3cebca09854ed",
-          "sha256": "7b94bb5849b4b1a14b68eae63f1407d063002035fbb1d362aa3f3abfc587c471"
-        },
-        {
-          "index": 2,
-          "sourceSha256": "9030931bd4c71f376d7ccb835848ac04be39940e8adac29fb31ffd78f5e0f4d3",
-          "sha256": "b30c7762cc476c3c22aa732299ebd3826ca7b92deaf662e2199301de9b346922"
-        }
-      ]
-    },
-    {
-      "file": "map-landmarks/wall.glb",
-      "sourceSha256": "d26021217f53c7317107eca1a1ecd19e78802783793b3df28e52fb917d6e25d8",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "819570c0d405c79146b30e7ccc56b53abae034452481d20a65b81fc5cef115b7",
-          "sha256": "462385136d053e1c3974fdc7d7c71deef18f7b8f3e7ac6e5b605f7296e42aba0"
-        },
-        {
-          "index": 1,
-          "sourceSha256": "c527e03c300ec6d901594a855ca27c5f4196e60bd07a42c508d06d390095ffeb",
-          "sha256": "23046ab91512aa721b14df3319ce8a77b1c59d6fb1879b47d0e5be8a7b534ff4"
-        },
-        {
-          "index": 2,
-          "sourceSha256": "e1c4199219a2e0cb732a7e9b463047aad1e9b87ceae94665d55e8c7d522b675e",
-          "sha256": "c6d96cf211bb0b868b140e03a53d3b7a73f4aa65f15757e841b8bc8f9bc5c839"
         }
       ]
     },

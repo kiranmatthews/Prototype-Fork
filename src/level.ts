@@ -158,8 +158,6 @@ import { migrateDrownedCamera } from "./levels/pirate-camera";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
 import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
-import {WarehouseArt,WAREHOUSE_DECOR_KINDS,WAREHOUSE_DECOR_LABELS} from './warehouseArt';
-import {warehouseContactMesh} from './warehouseContacts';
 import { CrabChiefEncounter } from './boss/crabChief';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -1067,7 +1065,6 @@ export const DECOR_KINDS = [
   ...BLOCKWORKS_SURFACE_KINDS,
   ...BLOCKWORKS_ASSET_KINDS,
   ...BLOCKWORKS_MATTE_KINDS,
-  ...WAREHOUSE_DECOR_KINDS,
   ...JUNGLE_ASSET_KINDS,
   ...CITY_ASSET_KINDS,
   ...TROPICAL_PLANT_KINDS,
@@ -1108,7 +1105,6 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   ...BLOCKWORKS_SURFACE_LABELS,
   ...BLOCKWORKS_ASSET_LABELS,
   ...BLOCKWORKS_MATTE_LABELS,
-  ...WAREHOUSE_DECOR_LABELS,
   ...JUNGLE_ASSET_LABELS,
   ...CITY_ASSET_LABELS,
   ...TROPICAL_PLANT_LABELS,
@@ -1238,6 +1234,14 @@ const RETIRED_GHOST_KINDS = new Set<string>([
   'ghostbathwall', 'ghostbatharch', 'ghostjunk', 'ghostboiler',
   'ghoststeam', 'ghostgraffiti', 'ghostneon', 'ghostslime',
 ]);
+// Factory Fuss's derelict-warehouse props, retired with the course (17 December 2026).
+// Old editor copies import without them; their invisible contact hulls went too.
+const RETIRED_WAREHOUSE_KINDS = new Set<string>([
+  'warehousewindow', 'warehousehoist', 'warehouselight', 'warehousepipes', 'warehouseshutter', 'warehousecabinet',
+  'warehousedumpster', 'warehousefan', 'warehousejunk', 'warehouseboiler', 'warehousecrate', 'warehousegraffiti',
+  'warehousepuddle', 'warehousetoken', 'warehouseplaster', 'warehousestain', 'warehousependant', 'warehouseivy',
+  'warehousewalllower', 'warehousewallupper',
+]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
   'room-shore', 'room-jungle', 'room-balustrade',
@@ -1300,8 +1304,6 @@ export interface CustomLevelData {
   shopifyPark?: string;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
-  /** Derelict warehouse art owner; all native gameplay surfaces are retained. */
-  warehouseArt?: boolean;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
   /** Park-only objective: authored wumpa markers become exploration tokens. */
@@ -1485,6 +1487,7 @@ export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = 
   d.components = d.components.filter(c => (c.dkind as string | undefined) !== 'meshycourtyard');
   // Ghost Train scenery goes; its cart, axe and enemy skins revert to the stock pieces.
   d.components = d.components.filter(c => c.t !== 'decor' || !RETIRED_GHOST_KINDS.has(c.dkind as string));
+  d.components = d.components.filter(c => c.t !== 'decor' || !RETIRED_WAREHOUSE_KINDS.has(c.dkind as string));
   for (const c of d.components) {
     if (c.dkind === undefined || !RETIRED_GHOST_KINDS.has(c.dkind as string)) continue;
     delete c.dkind;
@@ -2762,6 +2765,10 @@ const RETIRED_COURSE_ALIASES = new Set([
   'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
   // Deleted courses whose campaign slots stay as placeholders (17 December 2026).
   'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
+  // Deleted courses whose campaign slots went too (17 December 2026): Factory Fuss,
+  // Temple of Embers with its Ember Reliquary bonus, and the Temple Skyline route
+  // that had merged into Temple of Embers.
+  'warehouse', 'jungle-terraces', 'bonus-jungle-terraces', 'jungle-skyline', 'bonus-jungle-skyline',
 ]);
 function isRetiredCourse(id: string): boolean {
   return campaignLevelById(id)?.inactive === true || RETIRED_COURSE_ALIASES.has(id);
@@ -2850,7 +2857,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce", "legacyBounce",
@@ -3098,9 +3105,10 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const source = value as CustomLevelData | null;
   // Keep the editable geometry when a saved course used a retired effect.
   if (source && typeof source === 'object' && !Array.isArray(source)) {
-    const legacy = source as CustomLevelData & { splatScenery?: unknown; caveCollapse?: unknown };
+    const legacy = source as CustomLevelData & { splatScenery?: unknown; caveCollapse?: unknown; warehouseArt?: unknown };
     delete legacy.splatScenery;
     delete legacy.caveCollapse;
+    delete legacy.warehouseArt; // Factory Fuss's art owner, deleted with the course (17 December 2026)
   }
   if (
     !source ||
@@ -3142,7 +3150,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.skateReference !== undefined && (!source.skatepark || !validSkateReference(source.skateReference))) return null;
   if (source.shopifyPark !== undefined &&
       (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "warehouseArt", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
   if (source.crystalTrials !== undefined &&
@@ -3281,7 +3289,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const vertKinds = new Set(["quarter", "half"]);
   const kinds = VALID_CRATE_KINDS;
   const decorKinds = new Set<string>(DECOR_KINDS);
-  if (migrate) for (const kind of ['meshycourtyard', ...RETIRED_GHOST_KINDS]) decorKinds.add(kind); // import only, removed below
+  if (migrate) for (const kind of ['meshycourtyard', ...RETIRED_GHOST_KINDS, ...RETIRED_WAREHOUSE_KINDS]) decorKinds.add(kind); // import only, removed below
   const foes = new Set<string>([
     "grunt", "spiker", "turtle", "charger", "hopper", "floater", "sentry",
     "spinner", "moa", ...(migrate ? ["car"] : []), // accepted only for legacy removal
@@ -4267,7 +4275,7 @@ export function levelList(): LevelEntry[] {
   // Retired built-in overrides may remain in local/exported editor archives,
   // but must not resurrect a deleted game level as a new custom menu row.
   for (const u of user) {
-    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline") out.push(u);
+    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley") out.push(u);
   }
   return out;
 }
@@ -4283,8 +4291,6 @@ export function findLevel(id: string): LevelEntry | null {
   const levels = levelList();
   const exact = levels.find((level) => level.id === id);
   if (exact) return exact;
-  // Archived Skyline selections open the one merged temple course.
-  if (id === "jungle-skyline") return levels.find(level=>level.id === "jungle-terraces") ?? null;
   // Archived beach/island selections now open the combined Beachside course.
   return id === "beachside-run" || id === 'island-hopper'
     ? levels.find((level) => level.id === "beachfront") ?? null
@@ -5902,8 +5908,6 @@ export class Level {
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
-    if(this.builtFromData?.warehouseArt){this.warehouseKit().dress(this.builtFromData.components);if(this.skateCollectathon)this.warehouseKit().goals(this.skateCollectathon);}
-    this.warehousePresentation?.flush();
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
       this.motuBeach=new MotuBeachPresentation(this.root,this.builtFromData.components);
@@ -8060,8 +8064,8 @@ export class Level {
     this.hudMode = data.hudMode ?? "standard";
     this.skatepark = data.skatepark === true;
     this.skateCollectathon = data.crystalTrials
-      ? new SkateCollectathon(false, data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
-      : data.skateCollectathon ? new SkateCollectathon(data.warehouseArt===true) : null;
+      ? new SkateCollectathon(data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
+      : data.skateCollectathon ? new SkateCollectathon('tokens', data.name) : null;
     this.skateReference = this.skatepark && data.skateReference ? {...data.skateReference, stats: {...data.skateReference.stats}} : undefined;
     this.allBalanceCrates = data.allBalanceCrates === true;
     this.perfectGrindBoost = data.perfectGrindBoost === true;
@@ -9426,7 +9430,6 @@ export class Level {
     this.blockworksSurfaces?.dispose();this.blockworksSurfaces=null;
     this.blockworksAssets?.dispose();this.blockworksAssets=null;
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
-    this.warehousePresentation?.dispose();this.warehousePresentation=null;
     this.emberCourt?.dispose();this.emberCourt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -10797,7 +10800,6 @@ export class Level {
         else { m.torch.group.position.add(m.lastDelta); m.torch.lightAt.add(m.lastDelta); }
       }
     }
-    this.warehousePresentation?.update(dt,this.playerPos);
 
     // TRAVELLING RAILS: rigid translation only. The rail baked its segment
     // directions and arc length at construction, and translation leaves both
@@ -17186,16 +17188,9 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.warehousePresentation?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
-  private warehousePresentation:WarehouseArt|null=null;
-  private warehouseKit():WarehouseArt {return this.warehousePresentation??=new WarehouseArt(this.root,EDITOR_BUILD);}
-  get warehouseDiagnostics(){return this.warehousePresentation?{...this.warehousePresentation.diagnostics,solidProps:this.carlisleScenery.meshes.filter(m=>m.userData.warehouseContact).length}:null;}
-  get warehouseArtEnabled():boolean {return this.builtFromData?.warehouseArt===true;}
-  prepareWarehouseEnvironment(renderer:THREE.WebGLRenderer):void {this.warehousePresentation?.captureEnvironment(renderer,this.scene);}
-  renderWarehouseReflection(renderer:THREE.WebGLRenderer,camera:THREE.Camera):void {this.warehousePresentation?.renderReflection(renderer,this.scene,camera);}
-  invalidateWarehouseEnvironment():void {this.warehousePresentation?.invalidateEnvironment();}
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
   private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
@@ -17320,10 +17315,6 @@ export class Level {
     if(isBlockworksSurface(c.dkind)){this.noteDecor(c.dkind,...c.p,{s:c.s,pts:c.pts,widths:c.widths,w:c.w,rise:c.rise,deck:c.deck});(this.blockworksSurfaces??=new BlockworksSurfaces(this.root,!EDITOR_BUILD)).decorate(c);return;}
     if(isBlockworksAsset(c.dkind)){this.noteDecor(c.dkind,...c.p,{s:c.s,w:c.w,rise:c.rise,yaw:c.yaw});(this.blockworksAssets??=new BlockworksAssetKit(this.root,!EDITOR_BUILD,this.standingWaterClock)).decorate(c);return;}
     if(BLOCKWORKS_MATTE_KINDS.includes(c.dkind as typeof BLOCKWORKS_MATTE_KINDS[number])){this.noteDecor(c.dkind!,...c.p,{s:c.s,yaw:c.yaw});(this.blockworksMattes??=new BlockworksMattes(this.root)).decorate(c);return;}
-    if(WAREHOUSE_DECOR_KINDS.includes(c.dkind as typeof WAREHOUSE_DECOR_KINDS[number])) {
-      this.noteDecor(c.dkind!,...c.p,{s:c.s,w:c.w,yaw:c.yaw,color:c.color,vr:c.vr,solid:c.solid,scenerySolid:c.scenerySolid});
-      const contact=warehouseContactMesh(c);this.warehouseKit().add(c,contact??undefined);if(contact){this.root.add(contact);this.groundMeshes.push(contact);this.carlisleScenery.addMesh(contact);}return;
-    }
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
     const [x, y, z] = c.p;
     const s = c.w ?? 1;

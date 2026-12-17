@@ -28,15 +28,13 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | Deadwater Cup | — | [Evidence](waterpark-cup/README.md) |
 | Carlisle Coast | Bonus: Springtide Skippers | [Evidence](carlisle-coast/README.md) |
 | Hogsworth Harbour | Bonus: The Storm Parlour | [Evidence](rooftop-relay/README.md) |
-| Factory Fuss | — | [Evidence](warehouse/README.md) |
 | Dusty Road | Bonus: Cactus Cache | [Evidence](bryce-canyon/README.md) |
 | Nightmare Grove | Willowmill Cache | [Evidence](jungle-minefield/README.md) |
 | Guptus Eruptus | Bonus: Caldera Counterweights | [Evidence](nightworks-after-hours/README.md) |
 | Torchlight Trouble | Bonus: Nightworks Fuse Store | [Evidence](dark/README.md) |
 | Sky Bridge | Bonus: Cloudtop Lockers | [Evidence](sky/README.md) |
-| Temple of Embers | Bonus: Ember Reliquary | [Evidence](jungle-terraces/README.md) |
 | The Ancient Gates | Bonus: The Gatekeeper’s Hoard | [Evidence](jungle-gate-run/README.md) |
 | Rolling Bones | Bonus: Moonbone Vault | [Evidence](rolling-bones/README.md) |
 | The Skystream | Bonus: Cumulus Cache | [Evidence](skystream/README.md) |
 
-Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. Ghost Train and Mayfield Mall were deleted on 17 December 2026; their reviews remain in the repository history. The archived totals describe the original review.
+Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. Ghost Train, Mayfield Mall, Factory Fuss and Temple of Embers (with Bonus: Ember Reliquary) were deleted on 17 December 2026; their reviews remain in the repository history. The archived totals describe the original review.

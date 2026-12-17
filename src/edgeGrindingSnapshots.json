@@ -12,12 +12,6 @@
         "2061662:fc9a4195:adfddfef"
       ]
     },
-    "jungle-terraces": {
-      "name": "Temple Terraces",
-      "hashes": [
-        "971232:b60c115:5b97a477"
-      ]
-    },
     "jungle-skyline": {
       "name": "Temple Skyline",
       "hashes": [
@@ -156,12 +150,6 @@
       "name": "Bonus: Furnace Reserve",
       "hashes": [
         "45814:87710b26:9779c4b4"
-      ]
-    },
-    "bonus-jungle-terraces": {
-      "name": "Bonus: Jade Reservoir",
-      "hashes": [
-        "21431:edf64bdc:2886ad9e"
       ]
     },
     "bonus-jungle-skyline": {

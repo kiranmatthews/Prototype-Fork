@@ -49,14 +49,18 @@ try {
  ui.render();assert.deepEqual(rowKeys(),['custard-creek','tribal-run','waterfall-climb']);
  campaign.commitClear('waterfall-climb',{crystal:true,boxGem:false,comboGem:false});
  ui.render();assert.deepEqual(rowKeys(),['custard-creek','tribal-run','waterfall-climb','test-course']);
- // Secret discovery is per slot: five clear gems reveal slot 2, not slot 1.
+ // Secret discovery is per slot: fifteen clear gems reveal Rolling Bones, not slot 1.
+ // Temple of Embers, the five-gem course, was deleted with its slot, so fewer gems open nothing.
  campaign.startEphemeral();
- for(const key of islands[0].levelKeys.slice(0,5))campaign.active.levels[key].boxGem=true;
+ const gemCourses=levels.filter(d=>d.islandId!=='hidden-shores'&&!d.placeholder&&!d.boss&&!d.competition);
+ for(const d of gemCourses.slice(0,14))campaign.active.levels[d.progressKey].boxGem=true;
  assert.ok(!ui.levelSelectIslands().some(i=>i.id==='hidden-shores'));
  for(const d of bosses)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,cup:true});
+ assert.ok(!ui.levelSelectIslands().some(i=>i.id==='hidden-shores'),'fourteen clear gems revealed Secret Island');
+ campaign.active.levels[gemCourses[14].progressKey].boxGem=true;
  ui.showMapSection('level-select');ui.changeLevelSelectIsland(-1);
- assert.equal(ui.levelSelectIsland,'hidden-shores');assert.deepEqual(rowKeys(),['secret-2','secret-6']);
- ui.levelSelectKey='secret-1';ui.render();assert.equal(ui.levelSelectKey,'secret-2','locked remembered selection leaked its preview');
+ assert.equal(ui.levelSelectIsland,'hidden-shores');assert.deepEqual(rowKeys(),['secret-4','secret-6']);
+ ui.levelSelectKey='secret-1';ui.render();assert.equal(ui.levelSelectKey,'secret-4','locked remembered selection leaked its preview');
  // Fully progressed fixtures expose every satisfied destination; the finale
  // stays hidden until the authored yellow gem is owned.
  for(const d of levels)Object.assign(campaign.active.levels[d.progressKey],{cleared:true,boxGem:true,timeMedal:'silver',cup:true});
@@ -85,7 +89,7 @@ try {
  // Inspection exposes the whole current roster, including the locked finale.
  const earnedSave=campaign.active;
  campaign.startEphemeral({unlockAll:true});ui.showMapSection('level-select');
- assert.equal(ui.levelSelectKeys().size,39);assert.equal(ui.levelSelectIslands().length,6);
+ assert.equal(ui.levelSelectKeys().size,37);assert.equal(ui.levelSelectIslands().length,6);
  ui.changeLevelSelectIsland(-1);assert.deepEqual(rowKeys(),islands[5].levelKeys);
  ui.updateLevelSelectChoice('secret-8',true);assert.match(ui.levelSelectDetail.textContent,/Unlocked · Coming soon/);
  assert.equal(ui.levelSelectPlay.disabled,true);

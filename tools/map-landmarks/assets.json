@@ -173,15 +173,6 @@
   "oak": {
     "source": "public/country-club-art/oak.glb"
   },
-  "wall": {
-    "source": "public/warehouse/factory-wall-lower.glb"
-  },
-  "upperwall": {
-    "source": "public/warehouse/factory-wall-upper.glb"
-  },
-  "shutter": {
-    "source": "public/warehouse/graffiti-shutter.glb"
-  },
   "hoist": {
     "source": "public/warehouse/rusted-crane-hoist.glb"
   },

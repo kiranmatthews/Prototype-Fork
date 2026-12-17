@@ -14,13 +14,14 @@ try{
   await page.goto(base+'?playtest&level=warproom'+suffix);await ready();
   const roster=await page.evaluate(()=>({removed:window.__game.findLevel('descent')===null,gates:window.__game.findLevel('jungle-gate-run').name}));
   assert.deepEqual(roster,{removed:true,gates:'The Ancient Gates'});
-  for(const [key,id,name] of [['secret-1','sky','Sky Bridge'],['secret-2','jungle-terraces','Temple of Embers'],['secret-3','jungle-gate-run','The Ancient Gates']]){
+  for(const [key,id,name] of [['secret-1','sky','Sky Bridge'],['secret-3','jungle-gate-run','The Ancient Gates']]){
    await page.goto(base+'?playtest&level=warproom'+suffix);await ready();
    await page.getByRole('button',{name:/LEVEL STATS/}).click();
    await page.getByRole('button',{name:'Previous island',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('.game-panel-title')?.textContent==='SECRET ISLAND');
    const rows=await page.locator('.game-level-row').allTextContents();
-   assert.equal(rows.length,8);for(const text of ['SKY BRIDGE','TEMPLE OF EMBERS','THE ANCIENT GATES'])assert.ok(rows.some(row=>row.includes(text)));
+   assert.equal(rows.length,7);for(const text of ['SKY BRIDGE','THE ANCIENT GATES'])assert.ok(rows.some(row=>row.includes(text)));
+   assert.ok(!rows.some(row=>row.includes('TEMPLE OF EMBERS')),'the deleted Temple of Embers kept a Secret Island row');
    const card=page.locator(`[data-level-key="${key}"]`);
    await card.click();
    assert.doesNotMatch(await page.locator('.game-level-detail').textContent(),/COMING SOON/);
@@ -32,8 +33,12 @@ try{
    if(!lite)await page.screenshot({path:`${out}/${key}-course.png`});
    checks.push({mode,key,...state});console.log(JSON.stringify(checks.at(-1)));
   }
-  await page.goto(base+'?playtest&level=warehouse'+suffix);await ready();
-  await page.waitForFunction(()=>window.__game.player.grounded,null,{timeout:60000});
+  // A flat park slab stands in for Factory Fuss's floor (deleted with its slot, 17 December 2026).
+  const slab={id:'secret-jump-slab',name:'Board jump slab',data:{v:1,name:'Board jump slab',spawn:[0,.05,0],killY:-200,skatepark:true,
+   components:[{t:'platform',p:[0,-.5,0],s:[500,1,500]},{t:'gate',p:[0,0,-200]}]}};
+  await page.goto(base+'?playtest&level=warproom'+suffix);await ready();
+  await page.evaluate(fixture=>{const g=window.__game;g.campaign.startEphemeral();g.saveUserLevel(fixture);g.switchLevel(fixture.id);},slab);
+  await page.waitForFunction(id=>window.__game.getCurrentLevel().id===id&&!window.__game.gameFlow.blocksGameplay&&window.__game.player.grounded,slab.id,{timeout:60000});
   const sample=()=>page.evaluate(()=>{const g=window.__game,p=g.player;return{type:p.lastJumpType,board:p.boardRolling,mounted:p.freeSkate,ejected:p.emergencyEjectLandingPending,velocity:p.vVel,double:p.doubleJumpAir,canvas:[g.renderer.domElement.width,g.renderer.domElement.height]};});
   await page.keyboard.down('ArrowUp');await page.keyboard.down('Space');
   await page.waitForFunction(()=>window.__game.player.boardRolling,null,{timeout:10000});await page.keyboard.up('Space');
@@ -56,5 +61,5 @@ try{
   assert.doesNotMatch(await page.locator('.game-shell-panel').textContent(),/SKY BRIDGE|TEMPLE OF EMBERS|ANCIENT GATES|SECRET ISLAND/);
   await page.close();
  }
- assert.deepEqual(errors,[]);console.log('PASS both render modes, all three secret course menu launches, restored skating jumps, deleted catalogue entry and hidden locked names.');
+ assert.deepEqual(errors,[]);console.log('PASS both render modes, both secret course menu launches, restored skating jumps, deleted catalogue entry and hidden locked names.');
 }finally{await writeFile(out+'/report.json',JSON.stringify({checks,errors},null,2));await browser.close();}

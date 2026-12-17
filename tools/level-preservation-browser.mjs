@@ -8,7 +8,7 @@ const native=process.argv.includes('--full'),full=native||process.argv.includes(
 const out=process.env.LEVEL_BROWSER_OUTPUT||root+'/browser-'+(native?'native':full?'normal':'lite');await mkdir(out,{recursive:true});
 const expected=JSON.parse(await readFile(root+'/current-registry.json','utf8'));
 const only=process.argv.find(a=>a.startsWith('--only='))?.slice(7).split(',');
-const entries=expected.filter(e=>only?only.includes(e.id):!full||['jungle-gate-run','bonus-jungle-gate','bonus-jungle-terraces'].includes(e.id));
+const entries=expected.filter(e=>only?only.includes(e.id):!full||['jungle-gate-run','bonus-jungle-gate'].includes(e.id));
 assert.ok(entries.length,'No matching audit levels');
 if(only)assert.equal(entries.length,new Set(only).size,'Unknown audit level');
 // Compile the checked-out definitions independently in the browser's own JS

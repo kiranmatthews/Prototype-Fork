@@ -61,13 +61,14 @@ try {
  const oldCentres=[-95,150,395,640,885,1155];
  const oldMotu=['treehouse-trail','beachside-run','jungle','rumblewater-run','coastal','jungle-cup'];
  const oldQuagmire=['warehouse','jungle-minefield','nightworks-after-hours','nightworks','quagmire-race','quagmire-boss'];
- const old=c.CAMPAIGN_MAP_HUBS.filter(h=>h.progressKey!=='bryce-canyon').map(h=>{const n=islands.findIndex(i=>i.levelKeys.includes(h.progressKey));if(n<0)return[h.mapPosition[0],h.mapPosition[2],0,h.mapPosition[1]];const keys=n===0?oldMotu:n===4?oldQuagmire:islands[n].levelKeys;const i=keys.indexOf(h.progressKey);return[oldCentres[n]+(i-(keys.length-1)/2)*26,22,0,1.8+[0,.3,1.2,.6,.2,1.4,1,.4][i]];});
+ // Old captures were made from the slot lists, including slots whose courses were deleted since.
+ const old=c.CAMPAIGN_MAP_HUBS.filter(h=>h.progressKey!=='bryce-canyon').map(h=>{const n=islands.findIndex(i=>c.CAMPAIGN_ISLAND_SLOTS[i.id].includes(h.progressKey));if(n<0)return[h.mapPosition[0],h.mapPosition[2],0,h.mapPosition[1]];const keys=n===0?oldMotu:n===4?oldQuagmire:c.CAMPAIGN_ISLAND_SLOTS[islands[n].id];const i=keys.indexOf(h.progressKey);return[oldCentres[n]+(i-(keys.length-1)/2)*26,22,0,1.8+[0,.3,1.2,.6,.2,1.4,1,.4][i]];});
  const current=c.CAMPAIGN_MAP_HUBS.map(h=>[h.mapPosition[0],h.mapPosition[2],0,h.mapPosition[1]]);
  assert.deepEqual(c.migrateCampaignMapPoints(old),current);
  const previous=JSON.parse(await readFile(new URL('./fixtures/map-archipelago-before-horizontal.json',import.meta.url),'utf8'));
  assert.deepEqual(c.migrateCampaignMapPoints(previous),current,'Published map captures must adopt the corrected winding');
  const ground=structuredClone(previous);c.CAMPAIGN_MAP_HUBS.forEach((hub,i)=>{
-  if(islands[5].levelKeys.includes(hub.progressKey)){ground[i][0]+=290;ground[i][1]+=195;ground[i][3]=Math.round((ground[i][3]-125)*10)/10;}
+  if(c.CAMPAIGN_ISLAND_SLOTS[islands[5].id].includes(hub.progressKey)){ground[i][0]+=290;ground[i][1]+=195;ground[i][3]=Math.round((ground[i][3]-125)*10)/10;}
  });
  assert.deepEqual(c.migrateCampaignMapPoints(ground),current,'The older ground-level secret island must also migrate');
  const edited=structuredClone(previous);edited[0][0]+=.01;assert.equal(c.migrateCampaignMapPoints(edited),edited,'Edited map positions must survive');

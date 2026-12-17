@@ -12,10 +12,13 @@ try {
   const api = await server.ssrLoadModule('/src/level.ts');
   const { debugLevelMenu } = await server.ssrLoadModule('/src/debugLevelMenu.ts');
   const retired = ['backport-lab', 'warehouse-reference', 'mall', 'cave-collapse', 'meshylook-thorns',
-    'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming', 'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall'];
+    'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming', 'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
+    // Factory Fuss, and Temple of Embers with its bonus and its older Skyline alias (deleted with their slots).
+    'warehouse', 'jungle-terraces', 'bonus-jungle-terraces', 'jungle-skyline', 'bonus-jungle-skyline'];
   const data = {
     v: 1, name: 'My edited copy', spawn: [0, .1, 0], killY: -10,
     caveCollapse: { speed: 2 },
+    warehouseArt: true,
     components: [
       { t: 'decor', dkind: 'meshycourtyard', p: [0, 0, 0] },
       { t: 'platform', p: [0, -.5, 0], s: [10, 1, 10], tex: 'mall-56fd7f01' },
@@ -28,6 +31,10 @@ try {
       { t: 'enemy', foe: 'charger', dkind: 'ghostknight', p: [-3, 0, -3], range: 2, s: [1, 3.05, 1], vr: 1 },
       { t: 'wall', p: [4, 0, 4], s: [1, 2, 1], tex: 'castle-stone' },
       { t: 'platform', p: [0, -.5, 6], s: [2, 1, 2], tex: 'mall-83418a6a' },
+      // Factory Fuss props in an old editor copy (deleted with its slot, 17 December 2026).
+      { t: 'decor', dkind: 'warehouseboiler', p: [5, 0, 5], yaw: 0 },
+      { t: 'decor', dkind: 'warehousewalllower', p: [6, 0, 6], s: [8, 4, .4] },
+      { t: 'decor', dkind: 'warehousegraffiti', p: [7, 2, 7] },
     ],
   };
   const saved = [...retired, 'u1'].map(id => ({ id, name: data.name, data }));
@@ -41,12 +48,14 @@ try {
   }
   const copy = api.findLevel('u1').data;
   assert.ok(!('caveCollapse' in copy));
+  assert.ok(!('warehouseArt' in copy), 'the retired Factory Fuss art flag survived import');
   assert.ok(!copy.components.some(c => c.dkind === 'meshycourtyard'));
   assert.ok(copy.components.some(c => c.t === 'gate'));
   assert.equal(copy.components[0].tex, 'solid');
   // Retired scenery goes; the cart, axe and knight keep their gameplay as stock pieces.
   assert.ok(!copy.components.some(c => c.t === 'decor'));
   assert.ok(!copy.components.some(c => typeof c.dkind === 'string' && c.dkind.startsWith('ghost')));
+  assert.ok(!copy.components.some(c => typeof c.dkind === 'string' && c.dkind.startsWith('warehouse')));
   const mover = copy.components.find(c => c.t === 'mover');
   assert.deepEqual([mover.s, mover.axis, mover.yaw], [[3.2, .35, 6.2], 'z', 90]);
   assert.equal(copy.components.find(c => c.t === 'pendulum').len, 5);
@@ -57,8 +66,10 @@ try {
   const normalized = api.normalizeCustomLevelData(copy);
   assert.ok(normalized);
   assert.deepEqual(api.normalizeCustomLevelData(normalized), normalized);
-  for (const id of ['u1', 'warehouse', 'bonus-custard-creek'])
+  for (const id of ['u1', 'bonus-custard-creek'])
     assert.equal(menu.filter(row => row.id === id).length, 1, id);
+  for (const id of ['warehouse', 'jungle-terraces', 'bonus-jungle-terraces'])
+    assert.equal(menu.filter(row => row.id === id).length, 0, id);
   // Each grey box row sits right below its original, before either copy is downloaded: the course,
   // its copy, the course's bonus room, then the copy's bonus room.
   const parent = menu.findIndex(row => row.id === 'custard-creek');

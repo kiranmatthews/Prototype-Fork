@@ -4,8 +4,8 @@ import {withBlockworksRuntime} from './blockworks-runner.mjs';
 // velocity, hit budgets and collision geometry always remain world-space.
 export async function withTempleRuntime(run,options){
  let route;const config={...options,source:m=>{
-  // Temple of Embers comes from jungle-sequels.ts; Cinder Sanctum from its own module.
-  route=[...(m.JUNGLE_SEQUEL_ROUTES??[]),m.CINDER_SANCTUM_ROUTE].find(r=>r?.id===options.levelId);
+  // Cinder Sanctum's winding route, from its own module (Temple of Embers was deleted on 17 December 2026).
+  route=[m.CINDER_SANCTUM_ROUTE].find(r=>r?.id===options.levelId);
   if(options.start)config.start=route.toWorld(...options.start);
   return route.data;
  },controlFrame:r=>r.p.courseInputDirection(r.l)??{x:r.p.camDir.x,z:r.p.camDir.z}};
