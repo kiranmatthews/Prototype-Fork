@@ -113,7 +113,6 @@ const references = [
   [/^tnt/, '23 · fuse alternation and detonation, also minefields'],
   [/^trashcan/, '25 left · hit the can, watch the body and lid separately'],
   [/^enemy(Bull|Drone|Frog|Sentry)/, '30 · approach, let the attack finish, retreat and return'],
-  [/^enemy(Metal|Goblin)/, 'Ghost Train or Nightworks · variant footsteps and idle'],
   [/^enemy/, '29–30 · patrol, attack and defeat. Alternate variants use the enemy table'],
   [/^moa/, '31 · wait for the two beak beats'],
   [/^boulderCamera/, 'Rolling Bones · let the chase reach the camera'],
@@ -188,7 +187,7 @@ const plans = [
   ],
   [
     'enemy',
-    'Nine base kinds in 29–31. Test ghost, guardian and goblin substitutions in their original levels.',
+    'Nine base kinds in 29–31. Test the guardian substitution in its original level.',
   ],
   [
     'crusher stone firetiki thorn torch',

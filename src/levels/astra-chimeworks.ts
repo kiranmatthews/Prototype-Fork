@@ -193,16 +193,21 @@ const camera: Point[] = [
   [18, 29, -354], [18, 29, -375], [18, 29, -403], [18, 28, -418],
   ...crescendo, [14, 7.2, -614], [14, 5, -629], [14, 5, -668],
 ];
+// The lane ends at the finish gate: resampled nodes past it are dropped and
+// the gate point is the last node, so there is no camera run-out.
+const finalChord = components.find(c => c.t === 'gate')!.p;
 camera.forEach((p, i) => {
   if (i === 0) add({ t: 'camnode', p: [...p], grp: G.camera });
   if (i === camera.length - 1) return;
   const b = camera[i + 1];
   const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - p[0], b[2] - p[2]) / 12));
   for (let k = 1; k <= steps; k++) {
-    const t = k / steps;
-    add({ t: 'camnode', p: [round(p[0] + (b[0] - p[0]) * t), round(p[1] + (b[1] - p[1]) * t), round(p[2] + (b[2] - p[2]) * t)], grp: G.camera });
+    const t = k / steps, z = round(p[2] + (b[2] - p[2]) * t);
+    if (z <= finalChord[2]) continue;
+    add({ t: 'camnode', p: [round(p[0] + (b[0] - p[0]) * t), round(p[1] + (b[1] - p[1]) * t), z], grp: G.camera });
   }
 });
+add({ t: 'camnode', p: [...finalChord], grp: G.camera });
 
 export const ASTRA_CHIMEWORKS_LEVEL: CustomLevelData = {
   v: 1, name: 'The Chimeworks — Astra', spawn: [0, 48.2, 17], killY: -24,

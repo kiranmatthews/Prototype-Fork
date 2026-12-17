@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import {
   CAMPAIGN_ISLANDS,
+  CAMPAIGN_ISLAND_SLOTS,
   CAMPAIGN_LEVELS,
+  CAMPAIGN_MAP_HUBS,
   campaignMapPointIndex,
   CAMPAIGN_START_LEVEL_KEY,
   CAMPAIGN_MAP_EDGES,
@@ -823,9 +825,11 @@ export function createCampaignWorldMap(
     emissiveIntensity: 0.24,
   });
   const playableIslandSpecs = CAMPAIGN_ISLANDS.map((island) => {
-    const hubs = island.levelKeys
-      .map(byKey)
-      .filter((level) => level !== null);
+    // Fit every frozen slot, including the empty point a deleted course left,
+    // so a deletion never shrinks or reshapes the coastline.
+    const hubs = CAMPAIGN_ISLAND_SLOTS[island.id].map((key) => byKey(key) ?? {
+      mapPosition: authoring?.hubs?.[campaignMapPointIndex(key)] ?? CAMPAIGN_MAP_HUBS[campaignMapPointIndex(key)].mapPosition,
+    });
     const x = island.centre[0];
     const z = island.centre[2];
     const rx = Math.max(MAP_LANDSCAPES[island.id].minAxes[0], ...hubs.map(level => Math.abs(level.mapPosition[0] - x) + 5.5));

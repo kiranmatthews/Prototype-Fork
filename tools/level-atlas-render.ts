@@ -58,8 +58,8 @@ document.querySelector<HTMLButtonElement>('#start')!.onclick=async()=>{
    }
    const icons:any[]=[];
    for(const [i,e] of level.enemies.entries()){
-    const skin=e.group.userData.ghostSkin,key=skin||e.kind;
-    icons.push({id:'E'+String(i+1).padStart(4,'0'),kind:'enemy',key,name:skin?e.group.name:ENEMY_NAMES[e.kind],file:await portrait(e.group,'enemy-'+key)});
+    const key=e.kind;
+    icons.push({id:'E'+String(i+1).padStart(4,'0'),kind:'enemy',key,name:ENEMY_NAMES[e.kind],file:await portrait(e.group,'enemy-'+key)});
    }
    for(const [i,c]of level.crates.entries()){
     const key=crateKind(c);icons.push({id:'K'+String(i+1).padStart(4,'0'),kind:'crate',key,name:key.replaceAll('-',' ')+' crate',file:await portrait(c.mesh,'crate-'+key)});

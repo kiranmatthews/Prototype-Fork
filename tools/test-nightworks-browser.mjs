@@ -117,7 +117,7 @@ try {
  }
  const report=await page.evaluate(async()=>{
   const l=window.__game.getLevel();await l.prepareJungleAssets();return {review:window.afterHoursReview,stamp:document.querySelector('.hud-build')?.textContent,
-   assets:{rocks:l.nightworksRocks?.diagnostics,scenery:l.jungleAssetDiagnostics,enemies:l.enemies.map(e=>({kind:e.kind,...e.visual.diagnostics}))}};
+   assets:{rocks:l.nightworksRocks?.diagnostics,scenery:l.jungleAssetDiagnostics,enemies:l.enemies.length}};
  });
  await page.screenshot({path:`${output}/finish-${mode}.png`});
  await writeFile(`${output}/route-${mode}.json`,JSON.stringify({...report,errors,captures},null,2));
@@ -129,18 +129,18 @@ try {
  assert.ok(report.review.evidence.checkpoints.length>0,'the full run banks an authored checkpoint');
  assert.ok(report.assets.rocks.models>0);assert.equal(report.assets.rocks.ready,report.assets.rocks.models);assert.deepEqual(report.assets.rocks.errors,[]);
  if(report.assets.scenery){assert.deepEqual(report.assets.scenery.errors,[]);assert.equal(report.assets.scenery.pendingCells,0);}
- assert.equal(report.assets.enemies.length,report.review.components.filter(c=>c.t==='enemy').length);
- assert.ok(report.assets.enemies.every(e=>e.status==='ready'&&e.appearance==='nightworks'));
+ // The Nightworks goblins were deleted from the game; neither course places an enemy.
+ assert.equal(report.review.components.filter(c=>c.t==='enemy').length,0);assert.equal(report.assets.enemies,0);
  assert.match(report.stamp,/Codex\/sol fork/);assert.deepEqual(errors,[]);
- console.log(`PASS native ${mode} browser: eight chapters, actual required challenge contacts, ${report.review.frame} fixed ticks, continuously mounted; ${report.assets.rocks.ready} rock assets and ${report.assets.enemies.length} goblins ready, clean console.`);
- // Original Nightworks still uses the same prepared enemy asset family.
+ console.log(`PASS native ${mode} browser: eight chapters, actual required challenge contacts, ${report.review.frame} fixed ticks, continuously mounted; ${report.assets.rocks.ready} rock assets ready, no enemies, clean console.`);
+ // Original Nightworks keeps its rock assets and places no enemies.
  await page.goto(`${base}/?playtest&level=dark${full?'':'&lite'}`);
  await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:90000});
- const original=await page.evaluate(async()=>{const l=window.__game.getLevel();await l.prepareJungleAssets();const {NIGHTWORKS_LEVEL}=await import('/src/levels/nightworks.ts');return {expectedEnemies:NIGHTWORKS_LEVEL.components.filter(c=>c.t==='enemy').length,rocks:l.nightworksRocks?.diagnostics,scenery:l.jungleAssetDiagnostics,enemies:l.enemies.map(e=>({kind:e.kind,...e.visual.diagnostics}))};});
+ const original=await page.evaluate(async()=>{const l=window.__game.getLevel();await l.prepareJungleAssets();const {NIGHTWORKS_LEVEL}=await import('/src/levels/nightworks.ts');return {sourceEnemies:NIGHTWORKS_LEVEL.components.filter(c=>c.t==='enemy').length,rocks:l.nightworksRocks?.diagnostics,scenery:l.jungleAssetDiagnostics,enemies:l.enemies.length};});
  await page.screenshot({path:`${output}/original-${mode}.png`});
  await writeFile(`${output}/original-${mode}.json`,JSON.stringify({assets:original,errors},null,2));
- assert.equal(original.enemies.length,original.expectedEnemies);assert.ok(original.enemies.every(e=>e.status==='ready'&&e.appearance==='nightworks'));
+ assert.equal(original.sourceEnemies,0);assert.equal(original.enemies,0);
  assert.equal(original.rocks.ready,original.rocks.models);assert.deepEqual(original.rocks.errors,[]);assert.deepEqual(errors,[]);
  if(original.scenery){assert.deepEqual(original.scenery.errors,[]);assert.equal(original.scenery.pendingCells,0);}
- console.log(`PASS original Nightworks ${mode}: ${original.rocks.ready} rock assets and ${original.expectedEnemies} themed goblins ready, clean console.`);
+ console.log(`PASS original Nightworks ${mode}: ${original.rocks.ready} rock assets ready, no enemies, clean console.`);
 } finally {await browser.close();}

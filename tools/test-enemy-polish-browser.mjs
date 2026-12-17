@@ -34,15 +34,8 @@ try{
   }
   const audio=await page.evaluate(async()=>{const {sfx}=await import('/src/audio.ts');return{
     state:sfx.ctx.state,buffers:[...sfx.buffers.keys()].filter(k=>k.startsWith('enemy')),events:window.__enemyAudio};});
-  assert.equal(audio.state,'running');assert.ok(audio.buffers.length>=24);assert.ok(audio.events.some(e=>e.name==='enemySentryFire'));
+  assert.equal(audio.state,'running');assert.ok(audio.buffers.length>=23);assert.ok(audio.events.some(e=>e.name==='enemySentryFire'));
   rows.push({phase:'review-audio',...audio});
-  await page.goto(new URL('tools/enemies/motion-review.html?appearance=nightworks&paused=1',base).href);
-  await page.waitForFunction(()=>window.__enemyReview?.getDiagnostics().loaded===2);
-  for(const kind of ['grunt','hopper']){
-    await page.evaluate(kind=>{const r=window.__enemyReview;r.setKind(kind);r.setPlaying(true);},kind);
-    await page.waitForTimeout(3000);await page.screenshot({path:`${output}/nightworks-${kind}.png`});
-    rows.push({phase:'nightworks',...await page.evaluate(()=>window.__enemyReview.getDiagnostics())});
-  }
   }
   console.log('Loading actual game with isolated preview dependencies…');
   await page.goto(new URL('?playtest&level=codex-lab&lite',base).href);

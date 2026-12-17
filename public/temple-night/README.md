@@ -1,6 +1,10 @@
-# Temple of Embers tiki asset
+# Fire-tiki head asset
 
-A new environment prop for the merged Temple Terraces / Temple Skyline course.
+A shared environment prop: the fire-breathing tiki head used by Tribal Run,
+The Ancient Gates, Cinder Sanctum, Cinder Vault and the labs. It was made for
+Temple of Embers (the merged Temple Terraces / Temple Skyline course), which was
+deleted with its slot on 17 December 2026; the asset stays because those
+courses use it.
 The built-in ImageGen reference is saved in
 `tools/temple-night-assets/references/tiki-head.png`; its production prompt is
 `tools/temple-night-assets/prompt.txt`.

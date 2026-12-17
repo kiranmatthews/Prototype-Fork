@@ -12,7 +12,7 @@ if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
   assert.deepEqual(Object.fromEntries(Object.entries(source).filter(([k])=>k!=='components')),Object.fromEntries(Object.entries(before).filter(([k])=>k!=='components')));
   report.nonCratesExact=report.settingsExact=true;
  }
- assert.equal(l.crates.length,80);assert.equal(l.totalCrates,112);assert.equal(l.bonusCrateTotal,25);assert.equal(l.checkpoints.length,7);assert.equal(l.enemies.length,4);
+ assert.equal(l.crates.length,80);assert.equal(l.totalCrates,112);assert.equal(l.bonusCrateTotal,25);assert.equal(l.checkpoints.length,7);assert.equal(l.enemies.length,0);
  const approaches=[[0,10,13],[9,10,-38],[-8,12,-96],[-8,12,-96],[-8,12,-178],[-8,12,-178],[20,14,-281],[20,14,-281],[26,14,-377],[34,14,-377],[114,14,-386],[114,14,-386],[114,14,-482],[95,24,-536],[120,34,-595],[132,36,-675]];
  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
  for(const [i,q] of approaches.entries()){
@@ -31,7 +31,7 @@ if(!process.argv.includes('--bonus-only'))await withBlockworksRuntime(async r=>{
   report.harvests.push({name:prefix,count:5,frames:r.frame-first,deaths:0,fromClearedRoute:true});
   await writeFile(out+'/main-progress.json',JSON.stringify(report,null,2));
  }
- assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));assert.ok(l.enemies.every(e=>e.alive));report.reset={crates:80,enemies:4};
+ assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));report.reset={crates:80,enemies:0};
  await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 80 main rewards through 16 separately staged route approaches, supported footprints and reset');
 },{modulePath:'/src/levels/nightworks-after-hours.ts',source:m=>m.NIGHTWORKS_AFTER_HOURS_LEVEL,levelId:'nightworks-after-hours',controlFrame:r=>r.p.courseInputDirection(r.l)??r.p.camDir,maxFrames:36000});
 if(!process.argv.includes('--main-only')){

@@ -1,5 +1,7 @@
 # Guptus Eruptus — crate/enemy review
 
+> **Later change (17 December 2026):** the four goblins were deleted from the game with the goblin enemy itself. The crates and checkpoints are unchanged. The enemy counts below describe the course at the time of this review.
+
 Added **80 main-course crates in sixteen five-box pyramids**, two groups per authored chapter. All sit on permanent ground beside the mounted route, with three masks before the workbay, crown and final exam. The four existing enemies retain their two enemy types and original placement. Moving decks, timed pads, rail transfers and launchbacks remain the course's main challenges. The first cache rewards a short backtrack behind the spawn.
 
 Seven checkpoint crates and the **25-box Caldera Counterweights** room give a **112-box parent tally**. Main clusters average five boxes, with no singles. The route-projection audit reports **10 / 10 / 10 / 10 / 15 / 5 / 10 / 10** boxes between checkpoints: the west workbay cache projects onto the preceding lateral rail leg. The median is ten, and each authored chapter holds two caches.

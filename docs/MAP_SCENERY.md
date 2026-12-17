@@ -1,6 +1,6 @@
 # Campaign map scenery
 
-Local art revision, 21 October 2026. All 25 built campaign courses have map scenery using existing Meshy assets; 13 planned destinations remain placeholders. All proper courses are assigned. Sky Bridge, Temple of Embers and The Ancient Gates occupy the first three secret slots.
+Local art revision, 21 October 2026. All 25 built campaign courses have map scenery using existing Meshy assets; 13 planned destinations remain placeholders. All proper courses are assigned. Sky Bridge, Temple of Embers and The Ancient Gates occupied the first three secret slots; Temple of Embers was deleted with its slot and entrance on 17 December 2026.
 
 ## Reference and composition
 
@@ -8,7 +8,7 @@ The supplied [Crash 1 N. Sane Trilogy map video](https://www.youtube.com/watch?v
 
 The generated [composition studies](../art/island-worlds/README.md) were rejected. They remain archived and are not art targets. The current correction was reviewed against the actual video and native-resolution game views.
 
-Each island now has a shared landform behind its course scenery: Motu's ochre ridge, Uga's twin sandstone peaks, Spooky's cave escarpment, Maynard's low headland, Quagmire's basalt volcano and the elevated secret mesa. Existing rocks, foliage and buildings join the landform to the individual hubs. Plants on mountain ledges are rooted against the actual Meshy surface. Sky Bridge, Temple of Embers and The Ancient Gates have separate entrance arrangements.
+Each island now has a shared landform behind its course scenery: Motu's ochre ridge, Uga's twin sandstone peaks, Spooky's cave escarpment, Maynard's low headland, Quagmire's basalt volcano and the elevated secret mesa. Existing rocks, foliage and buildings join the landform to the individual hubs. Plants on mountain ledges are rooted against the actual Meshy surface. Sky Bridge and The Ancient Gates have separate entrance arrangements.
 
 The offshore camera faces island centre, with the selected hub and enlarged skater in the foreground. Same-island movement orbits the landform. Island changes use a 2.6-second camera pan; the rider is hidden during the sea crossing and revealed on the destination hub. Navigation links remain in the graph but have no visible ocean line, rail, dots or pylons. The secret island's hub foundations are relative to its elevation.
 

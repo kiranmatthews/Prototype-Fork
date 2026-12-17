@@ -1043,60 +1043,6 @@
     "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
     "generation": null
   },
-  "wall": {
-    "source": "public/warehouse/factory-wall-lower.glb",
-    "sourceSha256": "0a1c3665315076ea2f8bc79f21ef57c28af8f0abcce1399a904a3c183e64ef55",
-    "sha256": "d26021217f53c7317107eca1a1ecd19e78802783793b3df28e52fb917d6e25d8",
-    "bytes": 6630528,
-    "triangles": 2776,
-    "size": [
-      1.0,
-      0.5452920198440552,
-      0.04172999784350395
-    ],
-    "textures": "original full resolution; no atlas downsampling",
-    "triangleReduction": false,
-    "distanceLod": false,
-    "originalUVsPreserved": true,
-    "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
-    "generation": null
-  },
-  "upperwall": {
-    "source": "public/warehouse/factory-wall-upper.glb",
-    "sourceSha256": "7ca91d63ae40e31f646476b68c2cdf428c259334087056ad2c3980a407ec656b",
-    "sha256": "1e401bbb3f99d9da6919273e38ec77383186241245a09a105b8676beb245bc30",
-    "bytes": 6003708,
-    "triangles": 2367,
-    "size": [
-      1.0,
-      0.6794489622116089,
-      0.08194199949502945
-    ],
-    "textures": "original full resolution; no atlas downsampling",
-    "triangleReduction": false,
-    "distanceLod": false,
-    "originalUVsPreserved": true,
-    "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
-    "generation": null
-  },
-  "shutter": {
-    "source": "public/warehouse/graffiti-shutter.glb",
-    "sourceSha256": "e7771940ec4c8b3faa012520580388c4152560045e08f4ffa65aaf6ee1c756e7",
-    "sha256": "1b9e051c287db2afd4c074bcd4cc7089211c47f1c2d8f89f66448f17f94186f8",
-    "bytes": 1218064,
-    "triangles": 3567,
-    "size": [
-      1.0,
-      0.9999979734420776,
-      0.32980433106422424
-    ],
-    "textures": "original full resolution; no atlas downsampling",
-    "triangleReduction": false,
-    "distanceLod": false,
-    "originalUVsPreserved": true,
-    "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
-    "generation": null
-  },
   "hoist": {
     "source": "public/warehouse/rusted-crane-hoist.glb",
     "sourceSha256": "7fa2d5f5cc021030e59c9eb1ded34715650e1647f7a23c36776e4119a0a7b4d5",

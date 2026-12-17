@@ -2,8 +2,6 @@ import {meshScenerySolid,decorScenerySolid} from './worldSurfaceBinding';
 import { DEFAULT_TRAMPOLINE_BOUNCE, trampolineBounce } from './trampolineSurface';
 import { ICE_SURFACE, FALL_AWAY_SURFACE, SLIPPERY_COMPONENT_TYPES } from './surfaceBehavior';
 import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksSurfaces';
-import {WAREHOUSE_DECOR_KINDS} from './warehouseArt';
-import {WAREHOUSE_BODY_KINDS} from './warehouseContacts';
 // LEVEL EDITOR: an in-game mode over source-owned level data. The editor keeps
 // a transactional working copy and rebuilds the live preview from that exact
 // copy. A hand-coded built-in is captured only into memory on open; it does not
@@ -192,36 +190,12 @@ const manyDots = (x: CanvasRenderingContext2D): void => {
   }
 };
 const DECOR_ICONS: Record<DecorKind, (x: CanvasRenderingContext2D) => void> = {
-  ...Object.fromEntries(WAREHOUSE_DECOR_KINDS.map(kind=>[kind,(x:CanvasRenderingContext2D)=>{x.fillStyle='#365c67';x.fillRect(2,2,14,16);x.strokeStyle='#c99247';x.lineWidth=2;x.strokeRect(2,2,14,16);x.beginPath();x.moveTo(9,2);x.lineTo(9,18);x.moveTo(2,10);x.lineTo(16,10);x.stroke();}])) as Record<typeof WAREHOUSE_DECOR_KINDS[number],(x:CanvasRenderingContext2D)=>void>,
   ...Object.fromEntries(BLOCKWORKS_SURFACE_KINDS.map(k=>[k,(x:CanvasRenderingContext2D)=>{x.fillStyle=k.includes('metal')?'#367778':'#917aa3';x.fillRect(1,5,16,11);x.strokeStyle='#c8b7cf';x.strokeRect(1,5,16,11);}])) as Record<BlockworksSurfaceKind,(x:CanvasRenderingContext2D)=>void>,
   ...Object.fromEntries(BLOCKWORKS_ASSET_KINDS.map(kind=>[kind,(x:CanvasRenderingContext2D)=>{x.fillStyle='#84739e';x.fillRect(3,6,12,11);x.fillStyle='#4c9690';x.beginPath();x.moveTo(2,6);x.lineTo(9,1);x.lineTo(16,6);x.fill();x.fillStyle='#ffd17f';x.fillRect(7,9,4,5);}])) as Record<BlockworksAssetKind,(x:CanvasRenderingContext2D)=>void>,
   'bw-cobweb':x=>{x.strokeStyle='#cac3cc';for(let i=1;i<5;i++){x.beginPath();x.moveTo(1,i*4);x.lineTo(i*4,1);x.stroke();}},
   'bw-castle-matte':x=>{x.fillStyle='#786090';x.fillRect(3,6,13,11);x.fillRect(6,2,4,15);x.fillStyle='#ffc474';x.fillRect(7,8,2,4);},
   'bw-rides-matte':x=>{x.strokeStyle='#599e9e';x.lineWidth=2;x.beginPath();x.arc(9,8,6,0,7);x.moveTo(9,8);x.lineTo(4,18);x.moveTo(9,8);x.lineTo(14,18);x.stroke();},
   'bw-jungle-matte':x=>{x.fillStyle='#526c83';x.beginPath();x.moveTo(1,18);x.lineTo(6,2);x.lineTo(10,12);x.lineTo(14,5);x.lineTo(18,18);x.fill();},
-
-  ghostbathwall:x=>{x.fillStyle='#4e8e87';x.fillRect(2,1,14,17);x.strokeStyle='#b8c3a0';for(let i=4;i<18;i+=4){x.beginPath();x.moveTo(2,i);x.lineTo(16,i);x.stroke();}},
-  ghostbatharch:x=>{x.strokeStyle='#70ab92';x.lineWidth=4;x.beginPath();x.moveTo(3,18);x.lineTo(3,8);x.bezierCurveTo(3,0,15,0,15,8);x.lineTo(15,18);x.stroke();},
-  ghostjunk:x=>{x.fillStyle='#34403f';for(const a of [5,12]){x.beginPath();x.arc(a,12,5,0,7);x.fill();}x.fillStyle='#c7bea2';x.fillRect(6,13,7,3);},
-  ghostboiler:x=>{x.fillStyle='#46806c';x.fillRect(4,5,11,12);x.strokeStyle='#bf754a';x.lineWidth=3;x.strokeRect(10,1,5,8);x.fillStyle='#9cff58';x.fillRect(7,10,4,4);},
-  ghoststeam:x=>{x.strokeStyle='#82d99a';x.lineWidth=3;for(const a of [4,9,14]){x.beginPath();x.moveTo(a,17);x.bezierCurveTo(a-5,11,a+4,7,a,1);x.stroke();}},
-  ghostgraffiti:x=>{x.strokeStyle='#c165eb';x.lineWidth=3;x.beginPath();x.moveTo(2,4);x.lineTo(15,8);x.lineTo(4,13);x.lineTo(16,16);x.stroke();},
-  ghostneon:x=>{x.strokeStyle='#9aff62';x.lineWidth=2;x.strokeRect(1,4,16,11);x.beginPath();x.moveTo(4,13);x.lineTo(4,7);x.lineTo(13,13);x.lineTo(13,7);x.stroke();},
-  ghostslime:x=>{x.fillStyle='#54bc76';x.beginPath();x.ellipse(9,11,8,5,0,0,7);x.fill();x.strokeStyle='#b1ff9a';x.beginPath();x.ellipse(8,10,4,2,0,0,7);x.stroke();},
-  ghostwallbay:x=>{x.fillStyle='#a59c80';x.fillRect(2,1,14,17);x.fillStyle='#497264';x.fillRect(6,6,6,10);x.beginPath();x.moveTo(6,6);x.lineTo(9,2);x.lineTo(12,6);x.fill();},
-  ghostbanquettable:x=>{x.fillStyle='#97484d';x.fillRect(1,5,16,5);x.fillStyle='#c5a678';x.fillRect(3,10,2,7);x.fillRect(13,10,2,7);},
-  ghostchandelier:x=>{x.strokeStyle='#c5a678';x.lineWidth=2;x.beginPath();x.moveTo(9,1);x.lineTo(9,10);x.moveTo(2,7);x.lineTo(5,12);x.lineTo(13,12);x.lineTo(16,7);x.stroke();},
-  ghosttrestle:x=>{x.strokeStyle='#a5adb5';x.lineWidth=2;x.beginPath();x.moveTo(1,3);x.lineTo(17,3);x.moveTo(4,4);x.lineTo(4,17);x.lineTo(14,4);x.lineTo(14,17);x.lineTo(4,4);x.stroke();},
-  ghostmonsterportal:x=>{x.fillStyle='#8e8b7b';x.fillRect(1,1,16,17);x.fillStyle='#262128';x.fillRect(5,9,8,9);x.fillStyle='#99ff71';x.fillRect(3,4,4,2);x.fillRect(11,4,4,2);},
-  ghostflagstone:x=>{x.fillStyle='#a99e84';x.fillRect(1,5,16,11);x.strokeStyle='#544b43';x.strokeRect(2,6,7,8);x.strokeRect(9,6,7,8);},
-  ghostclockwork:x=>{x.strokeStyle='#cfac64';x.lineWidth=3;x.beginPath();x.arc(8,11,5,0,7);x.stroke();x.beginPath();x.arc(13,4,2.5,0,7);x.stroke();x.fillStyle='#adb6bc';x.fillRect(7,9,2,4);},
-  ghostshowlight:x=>{x.fillStyle='#c5aa70';x.fillRect(5,2,8,5);x.fillStyle='#bdebbc';x.beginPath();x.moveTo(7,8);x.lineTo(2,17);x.lineTo(16,17);x.lineTo(11,8);x.closePath();x.fill();},
-  ghostcart:x=>{x.fillStyle='#89613b';x.fillRect(2,5,14,8);x.fillStyle='#c9b686';x.fillRect(2,4,14,2);x.fillStyle='#21212b';for(const cx of [5,13]){x.beginPath();x.arc(cx,15,2,0,7);x.fill();}x.fillStyle='#9dfa43';x.fillRect(3,6,2,2);x.fillRect(13,6,2,2);},
-  ghostaxe:x=>{x.fillStyle='#967345';x.fillRect(8,1,2,16);x.fillStyle='#c5c9d4';x.beginPath();x.moveTo(8,7);x.lineTo(2,5);x.lineTo(1,13);x.lineTo(8,11);x.moveTo(10,7);x.lineTo(16,5);x.lineTo(17,13);x.lineTo(10,11);x.fill();},
-  ghostknight:x=>{x.fillStyle='#9394a4';x.fillRect(5,1,8,5);x.fillRect(4,7,10,6);x.fillRect(4,13,4,5);x.fillRect(10,13,4,5);x.fillStyle='#a1ff43';x.fillRect(6,3,2,1);x.fillRect(10,3,2,1);},
-  ghostfood:x=>{x.fillStyle='#bc733b';x.beginPath();x.ellipse(9,10,7,5,0,0,7);x.fill();x.fillStyle='#f1daa0';x.fillRect(4,14,2,3);x.fillRect(12,14,2,3);x.fillStyle='#a1ff43';x.fillRect(5,7,2,2);x.fillRect(11,7,2,2);},
-  ghostcake:x=>{x.fillStyle='#dfc5a0';x.fillRect(3,7,12,9);x.fillStyle='#954548';x.fillRect(3,10,12,2);x.fillStyle='#b7ff55';for(const cx of [5,9,13])x.fillRect(cx,2,1,5);},
-  ghostarch:x=>{x.fillStyle='#9a849f';x.fillRect(2,6,4,12);x.fillRect(12,6,4,12);x.beginPath();x.arc(9,7,7,Math.PI,0);x.lineTo(12,7);x.arc(9,7,3,0,Math.PI,true);x.fill();},
   ...Object.fromEntries(CITY_ASSET_KINDS.map(kind => [kind, (x: CanvasRenderingContext2D) => { x.fillStyle="#c8a879"; x.fillRect(2,3,14,14); x.fillStyle="#497b8c"; for(let j=0;j<3;j++)for(let i=0;i<3;i++)x.fillRect(4+i*4,5+j*4,2,2); }])) as Record<CityKind, Draw>,
   junglecup: x => { x.fillStyle="#eabb58"; x.fillRect(5,2,8,8); x.fillRect(8,9,2,6); x.fillRect(4,15,10,3); x.strokeStyle="#eabb58"; x.strokeRect(2,4,14,5); },
   pine: x => { x.fillStyle = "#856044"; x.fillRect(8, 9, 2, 8); x.fillStyle = "#58a66a";
@@ -515,25 +489,12 @@ const RETIRED_DECOR = new Set<DecorKind>(["idol"]);
 // What a freshly dropped prop looks like: the same numbers the hand-coded
 // levels plant with, so a new one matches the ones already standing there.
 const DECOR_DEFAULTS: Record<DecorKind, Partial<CustomComponent>> = {
-  ...Object.fromEntries(WAREHOUSE_DECOR_KINDS.map(kind=>[kind,{w:1,yaw:0,solid:WAREHOUSE_BODY_KINDS.includes(kind),scenerySolid:WAREHOUSE_BODY_KINDS.includes(kind)}])) as Record<typeof WAREHOUSE_DECOR_KINDS[number],Partial<CustomComponent>>,
   ...Object.fromEntries(BLOCKWORKS_SURFACE_KINDS.map(k=>[k,{s:[8,1.2,6],len:6,solid:false}])) as Record<BlockworksSurfaceKind,Partial<CustomComponent>>,
   ...Object.fromEntries(BLOCKWORKS_ASSET_KINDS.map(kind=>[kind,{yaw:0,solid:false}])) as Record<BlockworksAssetKind,Partial<CustomComponent>>,
   'bw-cobweb':{s:[8,8,1],yaw:0,solid:false},
   'bw-castle-matte':{s:[150,100,1],yaw:0,solid:false},
   'bw-rides-matte':{s:[150,85,1],yaw:0,solid:false},
   'bw-jungle-matte':{s:[150,100,1],yaw:0,solid:false},
-  ghostbathwall:{s:[2.63,4.5,.53],yaw:0,solid:false},ghostbatharch:{s:[4.9,4.1,3.63],yaw:0,solid:false},
-  ghostjunk:{s:[1.73,1,1.7],yaw:0,solid:false},ghostboiler:{s:[1.58,2.4,1.35],yaw:0,solid:false},
-  ghoststeam:{w:4,rise:2.4,amp:.4,phase:0,solid:false},ghostgraffiti:{w:3.2,rise:2,vr:0,color:'#bc62e8',yaw:0,solid:false},
-  ghostneon:{w:4.2,rise:1.5,vr:0,color:'#98ff53',yaw:0,solid:false},ghostslime:{s:[4,.01,8],color:'#31ce64',yaw:0,solid:false},
-  ghostwallbay:{s:[2.72,5.4,2.40],yaw:0,solid:false},ghostbanquettable:{s:[1.67,1.3,3.40],yaw:0,solid:false},
-  ghostchandelier:{s:[3.24,3.2,3.24],yaw:0,solid:false},ghosttrestle:{s:[2.15,1.49,6],yaw:0,solid:false},
-  ghostmonsterportal:{s:[9,9,8.84],yaw:0,solid:false},ghostflagstone:{s:[2.4,.0961,2.15],yaw:0,solid:false},
-  ghostclockwork:{s:[6,7,3],yaw:0,solid:false},
-  ghostshowlight:{color:'#ffc98b',amp:120,w:.6,rise:32,vr:0,solid:false},
-  ghostcart:{s:[4,1.8,5],yaw:0,solid:false},ghostaxe:{len:5,yaw:0,solid:false},
-  ghostknight:{yaw:0,solid:false},ghostfood:{yaw:0,solid:false},ghostcake:{yaw:0,solid:false},
-  ghostarch:{s:[12,9,1.6],yaw:0,solid:false},
   ...Object.fromEntries(CITY_ASSET_KINDS.map(kind => [kind, {s:[...CITY_ASSETS[kind].size],w:1,yaw:0,solid:!!(CITY_ASSETS[kind].building||CITY_ASSETS[kind].ground)}])) as Record<CityKind,Partial<CustomComponent>>,
   junglecup: {s:[2,2,2],yaw:0},
   pine: { w: 1, yaw: 0 },
@@ -2024,7 +1985,7 @@ const deepClone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 // Keep them attached through every move path, including copies and cancellation.
 export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]): void {
   const delta = p.map((v, i) => v - c.p[i]);
-  if ((c.t === "returnportal" || c.t === "bonusplatform" || (c.t === "decor" && c.dkind === "ghostshowlight")) && c.to)
+  if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
     c.to = c.to.map((v, i) => v + delta[i]) as CustomComponent["p"];
   if (c.t === "camnode" && c.cameraView)
     for (const key of ["cameraPosition", "cameraTarget"] as const)
@@ -4091,7 +4052,7 @@ export class Editor {
         // Imported asset matrices multiply fitted dimensions by w. The s
         // update above already applies the requested resize; scaling both
         // would square it (a 2× group resize makes the prop 4× as large).
-        if (c.w != null && !isCityAsset(c.dkind) && !isJungleAsset(c.dkind) && c.dkind !== "ghostshowlight")
+        if (c.w != null && !isCityAsset(c.dkind) && !isJungleAsset(c.dkind))
           c.w = Math.max(0.05, c.w * uniform);
         if (c.rise != null) c.rise = Math.max(0.05, c.rise * sy);
         if (c.len != null) c.len = Math.max(0.1, c.len * sLocX);
@@ -4130,7 +4091,7 @@ export class Editor {
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
       ]) as NonNullable<CustomComponent["bridgeSpan"]>;
-      if ((c.t === "returnportal" || c.t === "bonusplatform" || (c.t === "decor" && c.dkind === "ghostshowlight")) && c.to)
+      if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
         c.to = [
           anchor.x + (c.to[0] - anchor.x) * sx,
           anchor.y + (c.to[1] - anchor.y) * sy,
@@ -4741,7 +4702,6 @@ export class Editor {
       c.w = c.w ?? 1;
     } else if (c.t === "decor") {
       const kind = c.dkind ?? "fern";
-      if (kind === "ghostshowlight") c.to ??= [c.p[0], c.p[1] - 5, c.p[2] - 4];
       if (
         [
           ...TROPICAL_PLANT_KINDS,
@@ -7308,8 +7268,6 @@ export class Editor {
     let cx = 0;
     let cz = 0;
     for (const c of comps) {
-      if (c.t === "decor" && c.dkind === "ghostshowlight")
-        c.to ??= [c.p[0], c.p[1] - 5, c.p[2] - 4];
       cx += c.p[0];
       cz += c.p[2];
     }
@@ -7419,7 +7377,7 @@ export class Editor {
             const [x, z] = rot(c[key]![0] - cx, c[key]![2] - cz);
             c[key] = [Math.round((cx + x) * 100) / 100, c[key]![1], Math.round((cz + z) * 100) / 100];
           }
-      if (c.t === "returnportal" || c.t === "bonusplatform" || (c.t === "decor" && c.dkind === "ghostshowlight")) {
+      if (c.t === "returnportal" || c.t === "bonusplatform") {
         if (c.to) {
           const [tx, tz] = rot(c.to[0] - cx, c.to[2] - cz);
           c.to = [
@@ -9208,46 +9166,6 @@ export class Editor {
       });
       this.propsEl.appendChild(kindSel);
       const dk = (c.dkind ?? "fern") as DecorKind;
-      if (dk.startsWith("ghost")) {
-        const defaults = DECOR_DEFAULTS[dk];
-        // Delivered castle models fit uniformly against one semantic size;
-        // expose only dimensions their builder actually reads.
-        if (defaults.s || c.s) {
-          const axes = dk === "ghostarch" ? [0, 1, 2] : dk === "ghostflagstone" || dk === "ghostslime" ? [0, 2]
-            : dk === "ghostchandelier" ? [0] : dk === "ghosttrestle" || dk === "ghostcart" ? [2] : [1];
-          for (const axis of axes) sizeRow(axis, ["width", "height", "depth"][axis]);
-        }
-        if (defaults.yaw !== undefined)
-          num("yaw °", () => c.yaw ?? defaults.yaw!, value => { c.yaw = value; }, 15);
-        for (const [key, label] of [["w", dk === "ghostshowlight" ? "light cone" : "effect width"],
-          ["rise", dk === "ghostshowlight" ? "light range" : "effect height"], ["len", "length"]] as const)
-          if (defaults[key] !== undefined)
-            num(label, () => c[key] ?? defaults[key]!, value => {
-              c[key] = dk === "ghostshowlight" && key === "w"
-                ? Math.max(0.15, Math.min(1.1, value)) : Math.max(0.05, value);
-            }, 0.1);
-        if (defaults.amp !== undefined)
-          num(dk === "ghostshowlight" ? "light power" : "effect density", () => c.amp ?? defaults.amp!, value => { c.amp = value; }, 0.1);
-        if (defaults.phase !== undefined)
-          num("phase", () => c.phase ?? defaults.phase!, value => { c.phase = value; }, 0.1);
-        if (defaults.vr !== undefined)
-          num("variation", () => c.vr ?? defaults.vr!, value => { c.vr = Math.max(0, Math.round(value)); }, 1);
-        if (defaults.color !== undefined) {
-          const row = document.createElement("label"); row.className = "ed-row";
-          const label = document.createElement("span"); label.textContent = "effect color";
-          const input = document.createElement("input"); input.type = "color"; input.value = c.color ?? defaults.color;
-          input.setAttribute("aria-label", "effect color");
-          input.addEventListener("change", () => { c.color = input.value; this.commit(); });
-          row.append(label, input); this.propsEl.appendChild(row);
-        }
-        if (dk === "ghostshowlight") {
-          for (const [axis, i] of ["x", "y", "z"].entries())
-            num(`light target ${i}`, () => c.to?.[axis] ?? [c.p[0], c.p[1] - 5, c.p[2] - 4][axis], value => {
-              c.to ??= [c.p[0], c.p[1] - 5, c.p[2] - 4]; c.to[axis] = value;
-            });
-          boolRow("fixed light aim", () => c.n === 1, value => { if (value) c.n = 1; else delete c.n; });
-        }
-      }
       // LIBRARY FAMILIES. One kind, many models: the panel gets a model picker
       // and a colour picker, plus the size/spin/lean every one of them takes.
       // 'any' on both means the prop keeps rolling its own from where it

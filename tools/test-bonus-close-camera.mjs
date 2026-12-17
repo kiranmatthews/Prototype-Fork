@@ -95,4 +95,4 @@ await withBlockworksRuntime(async r=>{
   assert.equal(camera.fov,35);
  }
  console.log('PASS',courses.length,'uniform 26m bonus cameras: shared angle/lens; stable jumps, tall bounces, raised/lower receivers and respawn; legacy movement and ordinary views preserved; desktop and portrait visible');
-},{modulePath:'/src/level.ts',levelId:'bonus-jungle-terraces',source:m=>m.findLevel('bonus-jungle-terraces').data});
+},{modulePath:'/src/level.ts',levelId:'bonus-jungle',source:m=>m.findLevel('bonus-jungle').data});

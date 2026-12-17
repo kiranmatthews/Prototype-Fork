@@ -5,7 +5,7 @@ const base=(process.argv.find(v=>/^https?:/.test(v))??'http://127.0.0.1:5260').r
 await mkdir(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true});
 const reports=[],errors=[];
 try{
-  for(const id of (process.env.SOLID_WORLD_LEVELS??'custard-creek,treehouse-trail,beachfront,nightworks-after-hours,ghost-train').split(',')){
+  for(const id of (process.env.SOLID_WORLD_LEVELS??'custard-creek,treehouse-trail,beachfront,nightworks-after-hours').split(',')){
     const page=await browser.newPage({viewport:{width:1280,height:720}});page.setDefaultTimeout(180000);
     await page.addInitScript(()=>{Object.defineProperty(navigator,'getGamepads',{value:()=>[]});});
     page.on('pageerror',e=>errors.push({id,message:e.message}));page.on('console',m=>{if(m.type()==='error')errors.push({id,message:m.text()});});

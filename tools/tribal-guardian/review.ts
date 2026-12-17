@@ -12,7 +12,7 @@ let native=true;function resize(){renderer.setPixelRatio(native?devicePixelRatio
 const yaw=[0,40,90],actors=yaw.map((a,i)=>{const v=createEnemyVisual('grunt',{appearance:'tribal'});v.group.position.x=(i-1)*3.1;v.group.rotation.y=a*Math.PI/180;scene.add(v.group);return v;});
 let mode='walk',time=0,playing=true,last=performance.now(),ready=false;
 const status=document.querySelector('#status')!,timeInput=document.querySelector<HTMLInputElement>('#time')!;
-function frame(t:number){const alive=mode!=='defeat'&&mode!=='fling';return {state:alive?(mode==='turn'?'turn':'patrol'):'defeated',stateTime:t,time:t,speed:mode==='walk'?2.8:0,grounded:mode!=='fling',verticalVelocity:0,alive,flung:mode==='fling',inPlace:true};}
+function frame(t:number){const alive=mode!=='defeat'&&mode!=='fling';return {state:alive?(mode==='turn'?'turn':'patrol'):'defeated',stateTime:t,time:t,speed:mode==='walk'?2.8:0,grounded:mode!=='fling',verticalVelocity:0,alive,flung:mode==='fling'};}
 function render(dt:number){
   actors.forEach((v,i)=>{v.group.rotation.y=(yaw[i]+(mode==='turn'?180*Math.min(1,time/.38):0))*Math.PI/180;v.update(dt,frame(time));});
   scene.updateMatrixWorld(true);renderer.render(scene,camera);

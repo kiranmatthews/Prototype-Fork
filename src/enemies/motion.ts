@@ -15,10 +15,10 @@ export const ENEMY_MOTION = {
 } as const satisfies Record<Exclude<EnemyKind,'moa'>,unknown>;
 
 export function enemyWalkRate(kind:Exclude<EnemyKind,'moa'>,speed:number,sourceSpeed:number,
-  duration:number,displayScale:number,state:string,nightworks=false):number {
+  duration:number,displayScale:number,state:string):number {
   if(!Number.isFinite(speed)||speed<=.05)return 0;
   const profile=ENEMY_MOTION[kind];
-  const maxHz=nightworks?1.55:state==='dash'?profile.runHz:profile.walkHz;
+  const maxHz=state==='dash'?profile.runHz:profile.walkHz;
   const authored= Math.max(.1,sourceSpeed)*Math.max(.01,displayScale);
   return Math.min(maxHz*Math.max(.001,duration),Math.abs(speed)/authored);
 }

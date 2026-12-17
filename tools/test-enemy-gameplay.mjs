@@ -119,12 +119,6 @@ try {
   level.playerPos.set(1000, 0, 1000); tick(1.11); assert.equal(charger.state, 'patrol');
 
   reset();
-  charger.group.userData.ghostSkin='ghostknight';
-  tick(.1);near(charger.group.position.x,.2,'ghost charger retains patrol speed');
-  level.playerPos.copy(charger.group.position).add(new THREE.Vector3(10,0,0));
-  tick(.01);tick(.56);assert.equal(charger.state,'dash','ghost charger retains windup');
-  delete charger.group.userData.ghostSkin;
-  reset();
   near(charger.box.min.y,charger.baseY,'enlarged bull collision remains on the floor');
   const hopper = byKind.hopper;
   tick(.46); assert.equal(hopper.state, 'leap'); near(hopper.vy, 8.6, 'hopper launch');
