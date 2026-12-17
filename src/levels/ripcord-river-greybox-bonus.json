@@ -125,7 +125,7 @@
     {"t":"wumpa","p":[64,2.5818314824680297,0],"grp":2},
     {"t":"wumpa","p":[66,2.7749279121818238,0],"grp":2},
     {"t":"wumpa","p":[68,2.2338837391175583,0],"grp":2},
-    {"t":"mesh","p":[40,-5,-8],"vertices":[-80,0,-40,80,0,-40,80,0,28,-80,0,28],"indices":[0,2,1,0,3,2],"solid":false,"doubleSided":true,"tex":"solid","color":"#86aecd","lethal":true,"castShadow":false,"nm":"Flat millpond"},
+    {"t":"mesh","p":[40,-5,-8],"vertices":[-80,0,-40,80,0,-40,80,0,28,-80,0,28],"indices":[0,2,1,0,3,2],"solid":false,"doubleSided":true,"tex":"solid","color":"#86aecd","castShadow":false,"nm":"Flat millpond"},
     {"t":"pit","p":[40,-5.3,0],"s":[120,1,18],"invisible":true,"nm":"Visible millpond contact"},
     {"t":"wall","p":[40,-14,-0.83],"s":[132,52,0.6],"invisible":true,"nm":"Side-view bonus depth boundary"},
     {"t":"wall","p":[40,-14,0.83],"s":[132,52,0.6],"invisible":true,"nm":"Side-view bonus depth boundary"},
