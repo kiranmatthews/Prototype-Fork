@@ -1,4 +1,6 @@
-.boss-hud{position:fixed;top:18px;left:22px;width:440px;height:120px;z-index:34;pointer-events:none;font-family:Roo,sans-serif}
+.boss-hud{position:fixed;top:max(18px,env(safe-area-inset-top));left:calc(22px + env(safe-area-inset-left));width:440px;height:120px;z-index:18;pointer-events:none;font-family:Roo,sans-serif}
+/* under the death curtain (.hud-fade, 19) like the rest of the HUD; right of the touch pause button */
+body.tc-on .boss-hud{left:max(72px,calc(env(safe-area-inset-left) + 64px));top:max(10px,env(safe-area-inset-top))}
 .boss-hud[hidden]{display:none}.boss-hud.boss-composited>*{opacity:0}
 .boss-portrait{position:absolute;left:0;top:0;width:84px;height:84px}
 .boss-name{position:absolute;left:79px;top:14px;color:#ffe9c2;font-size:20px;font-weight:bold;white-space:nowrap;text-shadow:0 0 3px #140907,0 2px 0 #140907}
@@ -8,4 +10,4 @@
 .boss-health span.spent{background:#3a1c14}
 .boss-hint{position:absolute;left:71px;top:70px;color:#f3d9b0;font-size:15px;font-weight:bold;white-space:nowrap;text-shadow:0 0 3px #140907,0 2px 0 #140907}
 .boss-vulnerable .boss-hint{color:#ffd95a}
-@media(max-width:699px),(max-height:479px){.boss-hud{left:10px;top:10px;width:calc(100% - 100px);height:88px}.boss-portrait{width:60px;height:60px}.boss-name{left:59px;top:8px;font-size:15px}.boss-health{left:46px;top:27px;width:min(210px,calc(100vw - 120px));height:16px}.boss-hint{left:51px;top:52px;font-size:12px}}
+@media(max-width:699px),(max-height:479px){.boss-hud{left:calc(10px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:calc(100% - 100px);height:88px}.boss-portrait{width:60px;height:60px}.boss-name{left:59px;top:8px;font-size:15px}.boss-health{left:46px;top:27px;width:min(210px,calc(100vw - 120px));height:16px}.boss-hint{left:51px;top:52px;font-size:12px;white-space:normal;width:max-content;max-width:calc(100vw - 210px)}}

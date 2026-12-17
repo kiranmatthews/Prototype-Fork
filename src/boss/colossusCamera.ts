@@ -45,7 +45,7 @@ export class ColossusCamera {
     const seconds = Math.max(0, Math.min(dt, 0.1));
     this.clock += seconds;
     this.riderWorld.copy(subject).applyMatrix4(boss.frameMatrix);
-    const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget);
+    const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget, camera.aspect);
     if (cut) { this.eye.copy(this.wantEye); this.target.copy(this.wantTarget); this.fov = shot.fov; }
     else {
       const k = 1 - Math.exp(-shot.response * seconds);

@@ -55,6 +55,19 @@ function paintMask(size: number): HTMLCanvasElement {
   return canvas;
 }
 
+/** Break a prompt that will not fit into two lines: at a sentence's end, else a space, else anywhere (scripts written without spaces). */
+function splitHint(ctx: CanvasRenderingContext2D, text: string, room: number): string[] {
+  if (ctx.measureText(text).width <= room) return [text];
+  let best = -1, rank = -1;
+  for (let i = 1; i < text.length; i++) {
+    if (ctx.measureText(text.slice(0, i).trimEnd()).width > room) break;
+    const before = text[i - 1], at = text[i];
+    const here = /[!?.！？。]/.test(before) ? 3 : /[、，,]/.test(before) ? 2 : at === ' ' || before === ' ' ? 1 : 0;
+    if (here >= rank) { best = i; rank = here; }
+  }
+  return best > 0 ? [text.slice(0, best).trimEnd(), text.slice(best).trimStart()] : [text];
+}
+
 /** Name, health and the fight's one-line prompt, painted through the shared pre-CRT surface. */
 export class BossPresentation {
   readonly root = document.createElement('section');
@@ -69,11 +82,16 @@ export class BossPresentation {
   private shownHealth = 9;
   private flash = 0;
   private lastTime = 0;
+  private measure: CanvasRenderingContext2D | null = null;
+  private probe: HTMLElement | null = null;
+  private curtainElement: HTMLElement | null = null;
+  private insetSize = '';
+  private readonly inset = { left: 0, top: 0 };
+  private split = { key: '', lines: [] as string[] };
 
   constructor() {
-    const title = chiefName();
-    this.root.className = 'boss-hud'; this.root.hidden = true; this.root.setAttribute('aria-label', `${title} health`);
-    this.bar.className = 'boss-health'; this.bar.setAttribute('role', 'meter'); this.bar.setAttribute('aria-label', `${title} health`);
+    this.root.className = 'boss-hud'; this.root.hidden = true;
+    this.bar.className = 'boss-health'; this.bar.setAttribute('role', 'meter');
     this.bar.setAttribute('aria-valuemin', '0');
     this.name.className = 'boss-name'; this.hint.className = 'boss-hint'; this.hint.setAttribute('aria-live', 'polite');
     this.mask.className = 'boss-portrait';
@@ -83,8 +101,10 @@ export class BossPresentation {
   render(boss: CalderaColossusEncounter | null, suppressed: boolean): void {
     this.boss = suppressed ? null : boss; this.root.hidden = !this.boss;
     if (!this.boss) { this.key = ''; return; }
-    const title = chiefName().toUpperCase();
+    const name = label(chiefName()), title = label(chiefName().toUpperCase());
     if (this.name.textContent !== title) this.name.textContent = title;
+    // (the meter's own value says how much is left: the name is all it needs to be called)
+    if (this.root.getAttribute('aria-label') !== name) { this.root.setAttribute('aria-label', name); this.bar.setAttribute('aria-label', name); }
     this.bar.setAttribute('aria-valuemax', String(this.boss.maxHealth));
     this.bar.setAttribute('aria-valuenow', String(this.boss.health));
     // The uncomposited page shows the same meter in plain elements.
@@ -96,6 +116,35 @@ export class BossPresentation {
   }
 
   setComposited(value: boolean): void { this.composited = value; this.root.classList.toggle('boss-composited', value); }
+
+  /** The page's safe-area insets, read from a probe whenever the viewport changes size. */
+  private insets(): { left: number; top: number } {
+    const size = `${window.innerWidth}x${window.innerHeight}`;
+    if (size === this.insetSize) return this.inset;
+    this.insetSize = size;
+    if (!this.probe) {
+      this.probe = document.createElement('div');
+      this.probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;'
+        + 'padding:env(safe-area-inset-top) 0 0 env(safe-area-inset-left)';
+      document.body.append(this.probe);
+    }
+    const style = getComputedStyle(this.probe);
+    this.inset.left = parseFloat(style.paddingLeft) || 0; this.inset.top = parseFloat(style.paddingTop) || 0;
+    return this.inset;
+  }
+
+  /** How far the death curtain has come down: the plate goes under it with the rest of the HUD. */
+  private curtain(): number {
+    if (!this.curtainElement?.isConnected) this.curtainElement = document.querySelector<HTMLElement>('.hud-fade');
+    return this.curtainElement ? THREE.MathUtils.clamp(Number(getComputedStyle(this.curtainElement).opacity) || 0, 0, 1) : 0;
+  }
+
+  /** The left edge of the lives counter, where it stands level with `top`..`bottom` (CSS pixels), or the page's width. */
+  private livesEdge(top: number, bottom: number): number {
+    const row = document.querySelector<HTMLElement>('.hud-life-row');
+    const rect = row?.getBoundingClientRect();
+    return rect && rect.width > 0 && rect.bottom > top && rect.top < bottom ? rect.left : window.innerWidth;
+  }
 
   draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
     const boss = this.boss;
@@ -111,16 +160,37 @@ export class BossPresentation {
     const ratio = target === null ? renderer.getPixelRatio() : 1;
     const raster = { width: Math.round(size.width * ratio), height: Math.round(size.height * ratio) };
     const hint = boss.hint ? label(boss.hint) : '';
-    const title = chiefName().toUpperCase();
-    const key = [raster.width, raster.height, window.innerWidth, window.innerHeight, boss.maxHealth, boss.phase,
-      this.shownHealth.toFixed(2), this.flash.toFixed(2), hint, title, boss.vulnerable ? Math.floor(now * 8) : -1].join(':');
+    const title = label(chiefName().toUpperCase());
+    const veil = Math.round(this.curtain() * 20) / 20;
+    // Layout, in CSS pixels. The plate steps right of the touch pause button and inside the safe area.
+    const width = window.innerWidth, small = width < 700 || window.innerHeight < 480;
+    const inset = this.insets(), touch = document.body.classList.contains('tc-on');
+    const x = touch ? Math.max(72, inset.left + 64) : (small ? 10 : 22) + inset.left;
+    const y = Math.max(small ? 10 : 18, inset.top), face = small ? 60 : 84;
+    const barWidth = small ? Math.min(210, width - x - 110) : 300, barHeight = small ? 16 : 20;
+    const left = x + face * 0.82, top = y + face * 0.5;
+    const hintFont = `bold ${small ? 12 : 15}px Roo,sans-serif`, hintTop = top + barHeight + (small ? 17 : 22), hintStep = small ? 15 : 19;
+    // The prompt keeps clear of the lives counter, wrapping onto a second line rather than squeezing.
+    let lines: string[] = [], room = 0;
+    if (hint) {
+      this.measure ??= document.createElement('canvas').getContext('2d');
+      room = Math.max(120, Math.min(left + 2 + 420, this.livesEdge(hintTop - hintStep, hintTop + hintStep + 6) - 12) - (left + 2));
+      const splitKey = `${hintFont}|${room}|${hint}`;
+      if (this.split.key !== splitKey) {
+        if (this.measure) this.measure.font = hintFont;
+        this.split = { key: splitKey, lines: this.measure ? splitHint(this.measure, hint, room) : [hint] };
+      }
+      lines = this.split.lines;
+    }
+    const key = [raster.width, raster.height, width, window.innerHeight, x, y, boss.maxHealth, boss.phase, veil,
+      this.shownHealth.toFixed(2), this.flash.toFixed(2), lines.join('\n'), room, title, boss.vulnerable ? Math.floor(now * 8) : -1].join(':');
     if (key !== this.key) {
-      this.surface.draw(raster, { drawExtra: ctx => {
-        ctx.scale(raster.width / window.innerWidth, raster.height / window.innerHeight);
-        const width = window.innerWidth, small = width < 700 || window.innerHeight < 480;
-        const x = small ? 10 : 22, y = small ? 10 : 18, face = small ? 60 : 84;
-        const barWidth = small ? Math.min(210, width - 120) : 300, barHeight = small ? 16 : 20;
-        const left = x + face * 0.82, top = y + face * 0.5;
+      const sx = raster.width / width, sy = raster.height / window.innerHeight;
+      const right = left + Math.max(barWidth + 6, room + 2) + 16, bottom = (lines.length ? hintTop + hintStep * (lines.length - 1) : top + barHeight) + 14;
+      this.surface.draw(raster, { rasterBounds: { x: 0, y: 0, width: Math.ceil(right * sx), height: Math.ceil(Math.max(bottom, y + face) * sy) }, drawExtra: ctx => {
+        if (veil >= 1) return;
+        ctx.globalAlpha = 1 - veil;
+        ctx.scale(sx, sy);
         // Name plate.
         ctx.font = `bold ${small ? 15 : 20}px Roo,sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.lineJoin = 'round'; ctx.lineWidth = small ? 4 : 5; ctx.strokeStyle = '#140907';
@@ -143,12 +213,14 @@ export class BossPresentation {
           }
         }
         // Prompt under the bar; it brightens while he can be hurt.
-        if (hint) {
+        if (lines.length) {
           const pulse = boss.vulnerable ? 0.75 + 0.25 * Math.sin(now * 9) : 1;
-          ctx.font = `bold ${small ? 12 : 15}px Roo,sans-serif`; ctx.lineWidth = small ? 3 : 4; ctx.strokeStyle = '#140907';
-          ctx.strokeText(hint, left + 2, top + barHeight + (small ? 17 : 22), Math.max(barWidth, 360));
+          ctx.font = hintFont; ctx.lineWidth = small ? 3 : 4; ctx.strokeStyle = '#140907';
           ctx.fillStyle = boss.vulnerable ? `rgba(255,${Math.round(200 + 55 * pulse)},90,1)` : '#f3d9b0';
-          ctx.fillText(hint, left + 2, top + barHeight + (small ? 17 : 22), Math.max(barWidth, 360));
+          lines.forEach((line, i) => {
+            ctx.strokeText(line, left + 2, hintTop + hintStep * i, room);
+            ctx.fillText(line, left + 2, hintTop + hintStep * i, room);
+          });
         }
         ctx.drawImage(this.mask, x, y, face, face);
       } });

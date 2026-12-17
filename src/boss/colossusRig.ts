@@ -212,12 +212,17 @@ varying vec3 vLocalNormal;
 void main() {
   vec4 local = vec4(position, 1.0);
   vec3 localNormal = normal;
+  // Fingers and stretched bones are scaled along one axis: a normal is carried through such a
+  // matrix (a rotation times an axis scale) divided by the squared scale, or it leans toward the
+  // stretch and the stone is lit as if it were flat.
 #ifdef USE_INSTANCING
   local = instanceMatrix * local;
-  localNormal = normalize(mat3(instanceMatrix) * normal);
+  mat3 im = mat3(instanceMatrix);
+  localNormal = normalize(im * (normal / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]))));
 #endif
+  mat3 mm = mat3(modelMatrix);
   vWorld = stageWorld(local.xyz);
-  vWorldNormal = stageNormal(localNormal);
+  vWorldNormal = stageNormal(localNormal / vec3(dot(mm[0], mm[0]), dot(mm[1], mm[1]), dot(mm[2], mm[2])));
   vColor = color;
   vSeam = aSeam;
   vLocal = position;
@@ -629,7 +634,9 @@ export class ColossusRig {
     for (const finger of FINGERS) {
       segment(finger.x, 0.25, COLOSSUS.palm.length * 0.5 - 0.2, finger.x * 0.028 * open, 0.07 + curl * 1.22, 0.1 + curl * 1.42, finger.length, 1);
     }
-    segment(thumbSide * (COLOSSUS.palm.width * 0.5 - 0.6), -0.2, -1.6, thumbSide * (1.15 - curl * 0.35), 0.12 + curl * 0.8, 0.1 + curl * 1.15, 5.1, 1.08);
+    // An open hand spreads its thumb from the palm's edge; a fist folds it in under the palm, so
+    // a blow ends where the palm does and no thumb is left lying in the trough beyond it.
+    segment(thumbSide * (COLOSSUS.palm.width * 0.5 - 0.6 - curl * 2.6), -0.2, -1.6, thumbSide * 1.15 * (1 - curl), 0.12 + curl * 0.8, 0.1 + curl * 1.15, 5.1, 1.08);
   }
 
   dispose(): void {

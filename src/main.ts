@@ -5202,8 +5202,9 @@ function advanceFrame(nowMs: number): void {
     // Ordinary deaths hold the last shot. Authored water deaths frame the
     // visible splash surface; the respawn teleport restores the course rig.
     launchReview?.restoreCamera?.();
-    // The encounter's world is drawn between its last two fixed steps, like the rider.
-    level.boss?.setViewport(renderer.domElement.height);
+    // The encounter's world is drawn between its last two fixed steps, like the rider. Its sparks
+    // are sized against the target the world is drawn into, not the CRT output that scales it up.
+    level.boss?.setViewport(fixedResolutionActive() ? renderQualitySizes.inputHeight : renderer.domElement.height);
     level.boss?.present(renderAlpha);
     if (!level.boulder?.course?.cameraRun && (player.waterDeathSurface!==null||(player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
     else bossCamera.hold(camera, level.boss, dt);

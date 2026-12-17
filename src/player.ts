@@ -8759,6 +8759,8 @@ export class Player {
       },
       get alive() { return player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished'; },
       get immune() { return player.invincible; },
+      // A wipeout's grace covers his blows as it covers every other hazard of the game.
+      get guarded() { return player.invulnTimer > 0 || player.invincible; },
       push: (ax, ay, az, dt) => player.pushOnSurface(ax, ay, az, dt),
       drift: (dvx, dvz) => {
         if (player.state !== 'air' || !(player.vertAir || player.pipeHang)) return;

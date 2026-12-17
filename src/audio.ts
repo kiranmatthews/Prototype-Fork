@@ -157,6 +157,7 @@ class SfxEngine {
   private buffers = new Map<string, AudioBuffer>();
   private loops = new Map<string, LoopChannel>();
   private managedShots = new Map<string,()=>void>();
+  private synthSerial = 0;
   private lastPlay = new Map<string, number>();
   private emitterGain = 1;
   private emitterChannel = "";
@@ -445,7 +446,16 @@ class SfxEngine {
       if(scale<=.001)return;
       const out=ctx.createGain();out.gain.value=scale;out.connect(this.sfxBus);
       const seconds=build(ctx,out,ctx.currentTime);
-      window.setTimeout(()=>{try{out.disconnect();}catch{/* already gone */}},Math.max(.05,seconds)*1000+150);
+      // A managed shot: a pause, a quit or a hidden tab silences it with the loops, mid-sound.
+      const id=`synth:${name}:${++this.synthSerial}`;
+      const release=()=>{if(this.managedShots.get(id)===cancel)this.managedShots.delete(id);try{out.disconnect();}catch{/* already gone */}};
+      const cancel=()=>{
+        try{out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setTargetAtTime(0,ctx.currentTime,.015);}catch{/* already gone */}
+        if(this.managedShots.get(id)===cancel)this.managedShots.delete(id);
+        window.setTimeout(release,90);
+      };
+      this.managedShots.set(id,cancel);
+      window.setTimeout(release,Math.max(.05,seconds)*1000+150);
       this.report(name,name,this.emitterChannel,'play');
     }catch{/* Audio availability never owns the fight. */}
   }

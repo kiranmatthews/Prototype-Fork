@@ -54,14 +54,15 @@ varying vec3 vTint;
 varying float vLife;
 void main() {
   vLife = aData.z;
+  // A spent droplet goes outside the picture: a point drawn at size zero is still a pixel on some GPUs.
+  if (aData.z <= 0.0) { vTint = vec3(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
   // Lava cools from white through orange to a dull red; his eye-fire from white to cyan.
   vec3 lava = mix(vec3(0.7, 0.06, 0.0), mix(vec3(1.0, 0.42, 0.05), vec3(1.0, 0.92, 0.6), smoothstep(0.55, 1.0, vLife)), smoothstep(0.0, 0.55, vLife));
   vec3 cold = mix(vec3(0.0, 0.35, 0.5), vec3(0.75, 1.0, 1.0), vLife);
   vTint = mix(lava, cold, aData.y);
   vec4 view = viewMatrix * modelMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * view;
-  float alive = step(0.0001, aData.z);
-  gl_PointSize = alive * aData.x * (0.45 + 0.55 * vLife) * projectionMatrix[1][1] * uViewport * 0.5 / max(0.5, -view.z);
+  gl_PointSize = aData.x * (0.45 + 0.55 * vLife) * projectionMatrix[1][1] * uViewport * 0.5 / max(0.5, -view.z);
 }`,
       fragmentShader: /* glsl */ `
 varying vec3 vTint;
@@ -239,11 +240,13 @@ void main() {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
-    this.mesh.visible = false;
+    // It stays visible and draws nothing until it burns: the loader then compiles its program and
+    // uploads it with the rest of the scene, and the first breath does not stall a frame.
+    this.mesh.geometry.setDrawRange(0, 0);
   }
 
   publish(): void {
-    this.mesh.visible = this.strength > 0.004;
+    this.mesh.geometry.setDrawRange(0, this.strength > 0.004 ? Infinity : 0);
     this.material.uniforms.uStrength.value = this.strength;
     this.material.uniforms.uReach.value = this.reach;
     this.material.uniforms.uBand.value = this.band;

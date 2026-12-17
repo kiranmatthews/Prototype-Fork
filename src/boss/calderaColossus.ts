@@ -51,7 +51,10 @@ export interface PipeRider {
   /** Speed along the pipe's length (level +X), rolling or in a vert air. */
   readonly glide: number;
   readonly alive: boolean;
+  /** Nothing can touch this rider, the lake included. */
   readonly immune: boolean;
+  /** Still shaken from a wipeout (or immune): his blows pass this rider by, but the lake does not. */
+  readonly guarded: boolean;
   /** Accelerate a rolling rider for one step. Only the part along the surface acts: it speeds and turns the board. */
   push(ax: number, ay: number, az: number, dt: number): void;
   /** Add speed along the coping to a vert air. */
@@ -68,6 +71,8 @@ export interface PipeRider {
 type Script = Generator<number, void, number>;
 
 const PIPE_HALF = CALDERA_PIPE.length / 2;
+/** Where the die starts: the same fight from the same start (see dice()). */
+const FIGHT_SEED = 0x2545f491;
 const FLAT = CALDERA_PIPE.flatHalf;
 const LIP = FLAT + CALDERA_PIPE.radius;
 const COPING = CALDERA_PIPE.radius;
@@ -90,6 +95,8 @@ const GRIP = { x: 0, y: 21, z: -7 } as const;
 const SLAM_AT = 12.5, SLAM_REACH = 8.5;
 const SLAM_WINDUP = 2.5, SLAM_FALL = 0.2, SLAM_PIN = 0.85;
 const FIST_HIGH = 30, FIST_REST = 7.4;
+/** A hand taken off the hull rises this high over its floor before it goes home. */
+const HAND_CLEAR = 22;
 const KICK_SPEED = 40, KICK_WINDOW = 1.6;
 /** How long after the last touch of the controls a rider still counts as working the board. */
 const DRIVEN_MEMORY = 0.5;
@@ -111,8 +118,11 @@ const FIRE_SPEED = 21, FIRE_BAND = 7;
 const FIRE_SECONDS = (CALDERA_PIPE.length + FIRE_BAND + 2) / FIRE_SPEED;
 /** A board carried toward an end is stopped this far short of it: on the floor, and on a wall or over one. */
 const SILL_ROOM = 1.3, WALL_SILL_ROOM = 2.3;
-/** A blow on the near half lands where the lens would hang; it may sit no further back than this (toward the near end). */
-const FORE_DEPTH = 3.5;
+/** A blow on the near half lands where the lens would hang: it comes no further back than this (toward the near
+ *  end), clear of the fist's inner edge, and hangs this low over the hull, climbing this much for a rider beside it. */
+const FORE_DEPTH = 3.5, FORE_LOW = 3.4, FORE_CLIMB = 6;
+/** The lens never looks straighter up or down than this. */
+const LOOK_LIMIT = THREE.MathUtils.degToRad(80);
 const STORM = 0.55;
 
 const ROUND_ONE = ['far', 'near', 'sweep', 'near', 'far', 'near', 'sweep'] as const;
@@ -162,13 +172,22 @@ class HandDriver {
   private strikeDuration = 0;
   private readonly world = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
+  private liftTime = 0;
+  private liftResponse = 0;
+  private readonly lifted = new THREE.Vector3();
 
   /** Drive straight to the goal in exactly `duration` seconds, accelerating: a blow lands on its beat. */
   strike(duration: number, current: THREE.Vector3): void {
+    this.liftTime = 0;
     this.from.copy(current); this.strikeTime = 0; this.strikeDuration = Math.max(1e-3, duration);
   }
 
-  cancel(): void { this.strikeTime = -1; }
+  /** Go straight up from `from` to `height` (world) for `seconds` before making for the goal: a hand taken off the hull clears it first. */
+  lift(from: THREE.Vector3, height: number, seconds: number, response: number): void {
+    this.lifted.set(from.x, Math.max(from.y, height), from.z); this.liftTime = seconds; this.liftResponse = response;
+  }
+
+  cancel(): void { this.strikeTime = -1; this.liftTime = 0; }
 
   private target(raft: PipeRaft): THREE.Vector3 {
     return this.onPipe ? raft.toWorld(this.goal, this.world) : this.world.copy(this.goal);
@@ -179,6 +198,12 @@ class HandDriver {
   }
 
   step(dt: number, raft: PipeRaft, position: THREE.Vector3, quaternion: THREE.Quaternion, curl: number): number {
+    if (this.liftTime > 0) {
+      this.liftTime -= dt;
+      position.lerp(this.lifted, ease(this.liftResponse, dt));
+      quaternion.slerp(this.facing(raft), ease(this.response * 1.3, dt));
+      return curl + (this.goalCurl - curl) * ease(this.response * 2, dt);
+    }
     const target = this.target(raft);
     if (this.strikeTime >= 0) {
       this.strikeTime += dt;
@@ -191,7 +216,7 @@ class HandDriver {
   }
 
   snap(raft: PipeRaft, position: THREE.Vector3, quaternion: THREE.Quaternion): number {
-    this.strikeTime = -1;
+    this.strikeTime = -1; this.liftTime = 0;
     position.copy(this.target(raft)); quaternion.copy(this.facing(raft));
     return this.goalCurl;
   }
@@ -310,7 +335,7 @@ export class CalderaColossusEncounter {
   /** The lake has the rider. He finishes what he was doing and starts nothing new until it is back. */
   private fallen = false;
   private driven = 0;
-  private seed = 0x2545f491;
+  private seed = FIGHT_SEED;
   /** His breath drawn in: m/s² toward the far end. */
   private suction = 0;
   /** Tilt the pinned fist holds the float at. */
@@ -342,6 +367,7 @@ export class CalderaColossusEncounter {
   private readonly riderLocal = new THREE.Vector3();
   private readonly scratch = new THREE.Vector3();
   private readonly scratchB = new THREE.Vector3();
+  private readonly handLocal = new THREE.Vector3();
   private readonly origin = new THREE.Vector3();
   private readonly basis = new THREE.Matrix4();
   /** The rider as last handed over: a dead one is not stepped, so the world looks for it itself. */
@@ -520,7 +546,7 @@ export class CalderaColossusEncounter {
       }
     }
     if (rider.immune) return;
-    if (this.mercy <= 0 && this.struck < 0) {
+    if (this.mercy <= 0 && this.struck < 0 && !rider.guarded) {
       for (let i = 0; i < this.hazardCount; i++) {
         const h = this.hazards[i];
         if (p.x < h.x0 || p.x > h.x1 || p.z < h.z0 || p.z > h.z1 || p.y < h.y0 || p.y > h.y1) continue;
@@ -584,6 +610,7 @@ export class CalderaColossusEncounter {
     const lens = this.lensGoal;
     lens.pull = lens.face = lens.side = lens.wide = lens.fore = 0;
     this.attack = 'rest'; this.hint = null; this.countdown = -1;
+    this.plough.active = false; this.ploughing = 0;
   }
 
   /** A hand hovering over the lake beside the pipe's far end. */
@@ -593,6 +620,13 @@ export class CalderaColossusEncounter {
     driver.onPipe = false; driver.response = response; driver.goalCurl = 0.3;
     driver.goal.set(side * 31, 6.5, COLOSSUS.z + 28);
     driver.goalQuaternion.setFromEuler(EULER.set(0.2, side * -0.45, side * 0.2));
+    // A hand on the hull or low over it is pulled up off it before it goes home: never back
+    // along the trough, through the rider and the lens. (Not one under the keel: that would
+    // come up through the hull.)
+    const at = this.pose.hands[index].position, local = this.raft.toLocal(at, this.handLocal);
+    if (local.y > -1 && local.y < HAND_CLEAR && Math.abs(local.x) < PIPE_HALF + 14 && Math.abs(local.z) < LIP + 12) {
+      driver.lift(at, this.raft.y + HAND_CLEAR, 0.6, 4.5);
+    }
   }
 
   /** A hand under the keel, palm up: the hull lies across his fingers. */
@@ -690,7 +724,12 @@ export class CalderaColossusEncounter {
     this.restHead();
     if (this.fallen) yield* this.gloat();
     const warmup = this.warmup; this.warmup = 0;
-    yield* this.waitFor(seconds + warmup + 0.7 * this.dice());
+    // The lake can take the rider in the pause itself: then the pause ends there, and the blow it
+    // was waiting to throw waits for the rider instead.
+    const total = seconds + warmup + 0.7 * this.dice();
+    let elapsed = 0;
+    yield* this.waitWhile(() => elapsed < total && !this.fallen, dt => { elapsed += dt; });
+    if (this.fallen) yield* this.gloat();
   }
 
   /**
@@ -1285,7 +1324,7 @@ export class CalderaColossusEncounter {
    * The lens follows the rider's place on the lake, never the hull's see-saw: on screen it is
    * the pipe that moves.
    */
-  shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3): { fov: number; response: number } {
+  shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect = 16 / 9): { fov: number; response: number } {
     const raft = this.raft, lens = this.lens, result = this.shotResult;
     const backX = raft.x - COLOSSUS.x, backZ = raft.z - COLOSSUS.z;
     const length = Math.hypot(backX, backZ) || 1;
@@ -1301,20 +1340,41 @@ export class CalderaColossusEncounter {
     // Close behind the board and low over the copings: the rider is the size of the fight, and
     // everything of his stands over the picture. A cue draws it back for what needs the room.
     let reach = along + 17 + lens.pull * 24 + lift * 0.3;
-    if (lens.fore > 0.001) reach = THREE.MathUtils.lerp(reach, Math.min(reach, Math.max(FORE_DEPTH, depth + 6.5)), lens.fore);
-    const height = 6 + lens.pull * 10 + lift * 0.45 + rear * 0.9;
-    const side = across * 0.22 + lens.side * 15;
+    let height = 6 + lens.pull * 10 + lift * 0.45 + rear * 0.9;
+    let side = across * 0.22 + lens.side * 15;
+    if (lens.fore > 0.001) {
+      // A blow on the near half lands where the lens would hang. The lens comes in front of the
+      // fist, low under his arm with his face over it. A rider too close to it to be framed from
+      // behind is framed from the other side of the trough, looked down on if he comes closer.
+      const close = smooth((depth - FORE_DEPTH + 3) / 3), apart = smooth((depth - FORE_DEPTH + 7) / 4);
+      reach = THREE.MathUtils.lerp(reach, Math.min(reach, FORE_DEPTH), lens.fore);
+      height = THREE.MathUtils.lerp(height, FORE_LOW + lift * 0.45 + close * FORE_CLIMB, lens.fore);
+      side = THREE.MathUtils.lerp(side, -across * 0.5, apart * lens.fore);
+    }
     eye.set(raft.x + bx * reach + rx * side, floor + height, raft.z + bz * reach + rz * side);
     target.set(raft.x + bx * (along - 18) + rx * across * 0.45, floor + 8 + lift * 0.62, raft.z + bz * (along - 18) + rz * across * 0.45);
     // The shot always leans a little toward his face; a cue leans it further.
     target.lerp(this.pose.face, 0.1 + lens.face * 0.36);
     result.fov = 66 + lens.pull * 2 + lens.wide * 14;
-    // Whatever the cue, the rider stays in the picture: the shot's pitch is held to within a
-    // margin of the frame's edge of the line from the lens to the board.
-    const throwLength = Math.hypot(target.x - eye.x, target.z - eye.z) || 1;
-    const toRider = Math.atan2(rider.y - eye.y, Math.hypot(rider.x - eye.x, rider.z - eye.z) || 1);
+    // Whatever the cue, the rider stays in the picture: the shot is turned, then pitched, to
+    // within a margin of the frame's edges of the line from the lens to the board.
     const half = THREE.MathUtils.degToRad(result.fov * 0.5), margin = THREE.MathUtils.degToRad(6);
-    const pitch = clamp(Math.atan2(target.y - eye.y, throwLength), toRider - half + margin, toRider + half - margin);
+    const sideways = Math.atan(Math.tan(half) * Math.max(0.3, aspect)) - margin;
+    let throwX = target.x - eye.x, throwZ = target.z - eye.z;
+    const toX = rider.x - eye.x, toZ = rider.z - eye.z;
+    if (Math.hypot(toX, toZ) > 0.5) {
+      const off = Math.atan2(toX * throwZ - toZ * throwX, throwX * toX + throwZ * toZ);   // bearing of the board less the shot's heading
+      if (Math.abs(off) > sideways) {
+        const turn = off - Math.sign(off) * sideways, c = Math.cos(turn), s = Math.sin(turn);
+        [throwX, throwZ] = [throwX * c + throwZ * s, throwZ * c - throwX * s];
+        target.x = eye.x + throwX; target.z = eye.z + throwZ;
+      }
+    }
+    const throwLength = Math.hypot(throwX, throwZ) || 1;
+    // (measured along the line of sight, so a rider under the lens, or just behind it, is held too)
+    const ahead = (toX * throwX + toZ * throwZ) / throwLength;
+    const toRider = Math.atan2(rider.y - eye.y, ahead);
+    const pitch = clamp(clamp(Math.atan2(target.y - eye.y, throwLength), toRider - half + margin, toRider + half - margin), -LOOK_LIMIT, LOOK_LIMIT);
     target.y = eye.y + Math.tan(pitch) * throwLength;
     return result;
   }
@@ -1330,7 +1390,7 @@ export class CalderaColossusEncounter {
   reset(hard: boolean): void {
     if (hard) {
       this.phase = 1; this.health = this.maxHealth; this.defeated = this.canFinish = false;
-      this.beat = 0; this.blows = 0; this.time = 0;
+      this.beat = 0; this.blows = 0; this.time = 0; this.seed = FIGHT_SEED;
       this.eyeDead[0] = this.eyeDead[1] = false; this.eyeCrack[0] = this.eyeCrack[1] = 0;
       this.lava.reset();
     } else if (this.defeated) return;
