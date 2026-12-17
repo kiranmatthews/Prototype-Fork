@@ -50,8 +50,7 @@ the Jungle swimming cove, Crab Chief reef and editor/custom
 oceans. Tagged sheltered surfaces include the wreck moonpool and Deadwater
 maintenance wells. Recovered park authoring data also carries the tag;
 Deadwater Cup deliberately removes those wells and remains drained. Custard
-Creek's reaches retain the flowing treatment. Ghost Train baths keep their
-green glow and static stained surface, with no displacement or animated foam.
+Creek's reaches retain the flowing treatment.
 
 ## Review and checks
 

@@ -542,14 +542,6 @@
         "22304:2cb2a4e9:cc79f24b"
       ]
     },
-    "bonus-mayfield-mall": {
-      "Bonus: After Hours": [
-        "281190:5221b0c6:224fec86",
-        "281243:71b4cfc7:b891568d",
-        "282170:a55163fa:6d089f46",
-        "282209:3f5c7ea7:58399f1d"
-      ]
-    },
     "bonus-nightworks": {
       "Bonus: Nightworks Fuse Store": [
         "29928:e8085de3:454b75d1",
@@ -1341,25 +1333,6 @@
         "6850:abe3229d:2ff4039"
       ]
     },
-    "ghost-train": {
-      "Haunted Castle · Ghost Train": [
-        "1832700:a6656ac:1ecd9a6a",
-        "1832724:9d4fbe27:8840958d",
-        "1832752:c8ee9ea:3d81a976",
-        "1832776:812f9011:591e6f31",
-        "1834943:28df4e3f:ac81e021",
-        "1834967:f7bd944a:ed1d797a",
-        "1835006:c74de17a:9e210064",
-        "1835030:e9a99e97:aa140847",
-        "2238890:a48d66c7:c3d407fb",
-        "2238914:64c6a944:6ccbd7cc",
-        "2240470:1adb35ed:ab69d70f",
-        "2240482:d9c0dbff:90e93443",
-        "2240494:c8e8a6e6:6c0e62e8",
-        "2240506:41a4c78c:fcffc404",
-        "2266856:7b2f92cc:f406dd16"
-      ]
-    },
     "hollowwake-descent": {
       "Hollowwake Descent": [
         "5291158:d2655d4:fa00c26e",
@@ -1575,22 +1548,6 @@
       "Kona · PS1": [
         "5380305:cf1f7e84:fec450fa",
         "5380329:48fd290d:6c69b2e1"
-      ]
-    },
-    "mayfield-mall": {
-      "Mayfield Mall": [
-        "1539136:489c8b0f:2636b731",
-        "1539160:79d7e862:c4f0d56a",
-        "4030049:304d8862:62fb120a",
-        "4030101:945b892:236281a",
-        "4080849:34065c46:cc579e2a",
-        "4080901:bbe7ed7c:efd69fa6",
-        "4951665:74dcc02:cc27d4e0",
-        "4951717:51884f98:1b3ea0dc",
-        "5318118:752c942a:225d8d2",
-        "5318170:9b9b7fa4:7a141e76",
-        "5330032:b24a3299:cb96f1f3",
-        "5330036:f9413f47:b177c8df"
       ]
     },
     "nightworks-after-hours": {

@@ -36,7 +36,7 @@ const registry = new Map([
   ["warproom", { id: "warproom", name: "The Warp Room" }],
   ["waterpark", { id: "waterpark", name: "Deadwater Park" }],
   ["beachfront", { id: "beachfront", name: "Beachside Run" }],
-  ["ghost-train", { id: "ghost-train", name: "Ghost Train" }],
+  ["hollowwake-descent", { id: "hollowwake-descent", name: "Tunnelbore Tracks" }],
 ]);
 function select(search, { saved = "waterpark", lite = false, ocean = false, coast = false, editor = false, hostname = "127.0.0.1", development = false } = {}) {
   const storage = new Map([
@@ -48,16 +48,16 @@ function select(search, { saved = "waterpark", lite = false, ocean = false, coas
     (id) => registry.get(id) ?? null, "jungle", requestedTool, development,
   );
 }
-assert.equal(select("?playtest&level=ghost-train").current.id, "ghost-train");
-assert.equal(select("?playtest&level=ghost-train").shellBypass, true);
+assert.equal(select("?playtest&level=hollowwake-descent").current.id, "hollowwake-descent");
+assert.equal(select("?playtest&level=hollowwake-descent").shellBypass, true);
 assert.equal(select("?playtest&level=not-a-level").current.id, "waterpark");
 assert.equal(select("?playtest&level=").current.id, "waterpark");
 assert.equal(select("?playtest").current.id, "waterpark");
 assert.equal(select("?playtest&level=not-a-level", { saved: "deleted" }).current.id, "jungle");
-assert.equal(select("?level=ghost-train").current.id, "warproom");
-assert.equal(select("?level=ghost-train").shellBypass, false);
-assert.equal(select("?lite&level=ghost-train", { lite: true }).current.id, "waterpark");
-assert.equal(select("?level=ghost-train", { editor: true }).current.id, "waterpark");
+assert.equal(select("?level=hollowwake-descent").current.id, "warproom");
+assert.equal(select("?level=hollowwake-descent").shellBypass, false);
+assert.equal(select("?lite&level=hollowwake-descent", { lite: true }).current.id, "waterpark");
+assert.equal(select("?level=hollowwake-descent", { editor: true }).current.id, "waterpark");
 assert.equal(select("?playtest&level=%3Cscript%3E").current.id, "waterpark");
 assert.equal(select("?tool=tuning").shellBypass, true);
 assert.equal(select("?tool=unknown").shellBypass, false);
@@ -84,7 +84,7 @@ const clear = new Function(
 function finish({ canonical = false, before = null, runMode = false, totalBoxes = 12,
   crates = 9, bonus = 3, collected = true, starting = {}, relicTime = 60, clock = true, crystals = true } = {}) {
   const calls = { bank: 0, progress: [], commits: [], inventory: [], results: [] };
-  const current = registry.get(canonical ? "jungle" : "ghost-train");
+  const current = registry.get(canonical ? "jungle" : "hollowwake-descent");
   const player = {
     cratesBroken: crates, bonusCrates: bonus, hasCrystal: collected,
     gemEarned: false, comboGemEarned: collected, lives: 6, fruit: 28,
@@ -120,7 +120,7 @@ assert.equal(finish({canonical:true,crystals:false}).result.crystal,false,'Secre
 assert.deepEqual(lab.calls.progress, []);
 assert.deepEqual(lab.calls.commits, [], "A debug clear must not create/modify canonical progress");
 assert.deepEqual(lab.result, {
-  kind: "normal", levelName: "Ghost Train", boxes: 12, totalBoxes: 12,
+  kind: "normal", levelName: "Tunnelbore Tracks", boxes: 12, totalBoxes: 12,
   crystal: true, boxGem: true, comboGem: true, firstClear: false,
 });
 assert.equal(lab.player.gemEarned, true, "A complete noncanonical box tally still earns its run gem");

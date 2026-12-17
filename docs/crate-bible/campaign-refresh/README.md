@@ -24,12 +24,10 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | High Chief Uga Ha ku | — | [Evidence](crab-chief/README.md) |
 | Deadwater Park | Bonus: Deadwater Valve House | [Evidence](waterpark/README.md) |
 | Haunted Hassle | Bonus: Haunted Hassle | [Evidence](codex-lab/README.md) |
-| Ghost Train | Willowmill Cache | [Evidence](ghost-train/README.md) |
 | Tunnelbore Tracks | Willowmill Cache | [Evidence](hollowwake-descent/README.md) |
 | Deadwater Cup | — | [Evidence](waterpark-cup/README.md) |
 | Carlisle Coast | Bonus: Springtide Skippers | [Evidence](carlisle-coast/README.md) |
 | Hogsworth Harbour | Bonus: The Storm Parlour | [Evidence](rooftop-relay/README.md) |
-| Mayfield Mall | Bonus: After Hours | [Evidence](mayfield-mall/README.md) |
 | Factory Fuss | — | [Evidence](warehouse/README.md) |
 | Dusty Road | Bonus: Cactus Cache | [Evidence](bryce-canyon/README.md) |
 | Nightmare Grove | Willowmill Cache | [Evidence](jungle-minefield/README.md) |
@@ -41,4 +39,4 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | Rolling Bones | Bonus: Moonbone Vault | [Evidence](rolling-bones/README.md) |
 | The Skystream | Bonus: Cumulus Cache | [Evidence](skystream/README.md) |
 
-Ghost Train, Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. The archived totals describe the original review.
+Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. Ghost Train and Mayfield Mall were deleted on 17 December 2026; their reviews remain in the repository history. The archived totals describe the original review.

@@ -1,14 +1,18 @@
-# Haunted castle ghost train — original Meshy assets
+# Haunted junk and boiler — original Meshy assets
 
-The models in this directory are original Meshy T2 Smart Topology generations
-requested by the project owner for the indoor haunted castle ghost train.
-They use low polygon geometry with compact embedded base-color textures.
-The original five models are joined by nine castle-kit generations; the open
-cart also reuses a measured face region from the generated demon carriage.
-Generation prompts, task records, hashes and measured bounds are recorded in
-`tools/ghost-train-assets/`, `tools/ghost-train-assets-v2/` and the adjacent
-provenance JSON files. The stone, flagstone and timber maps come from actual
-Meshy albedo through the models' original UV coordinates.
+Ghost Train and its castle kit were deleted on 17 December 2026. Only these
+two models remain, because Factory Fuss still loads them through
+`src/warehouseArt.ts` (`warehousejunk` and `warehouseboiler`):
+
+- `haunted-junk-v3.glb`
+- `haunted-boiler-v3.glb`
+
+They are original Meshy T2 Smart Topology generations requested by the project
+owner. They use low polygon geometry with compact embedded base-color textures.
+Hashes and measured bounds are recorded in the adjacent provenance JSON files;
+the generation prompts and task records were in `tools/ghost-train-assets-v3/`
+and remain in the repository history. Remove this directory together with
+Factory Fuss.
 
 **Models created with [Meshy](https://www.meshy.ai/) —
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).**

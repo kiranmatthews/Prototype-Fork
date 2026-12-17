@@ -256,50 +256,6 @@
       "pixelSha256": "5f1785aa3ad23c8d965883b01f7decdd797d20d350fe175e114385af1cc1a0b6"
     },
     {
-      "file": "ghost-train/meshy-bath-tiles-v3.png",
-      "encoded": "e0e263103f9965583c0edd283cce3724b0b74930a5f55f444a118c3676e7cf88.webp",
-      "sourceBytes": 242589,
-      "bytes": 156680,
-      "sourceSha256": "091e78e39475c5b2c246502d8c0a07f4ba847e9e871a2b09001990a52405b370",
-      "sha256": "e0e263103f9965583c0edd283cce3724b0b74930a5f55f444a118c3676e7cf88",
-      "width": 512,
-      "height": 512,
-      "pixelSha256": "3df1f20d73f7720ce78c982c18f297ac9e09aa69d0e889963bb46bd2411c1f40"
-    },
-    {
-      "file": "ghost-train/meshy-castle-floor-v2.png",
-      "encoded": "0031803009366fd43db97d6e58d03a0bb5e580315ea77d34bc678cdceebf6db6.webp",
-      "sourceBytes": 1498761,
-      "bytes": 929504,
-      "sourceSha256": "6c5ba0f8dfb9f4760861740029c7decb6c5b367d6f552755dc54772fa043d6f7",
-      "sha256": "0031803009366fd43db97d6e58d03a0bb5e580315ea77d34bc678cdceebf6db6",
-      "width": 1024,
-      "height": 1024,
-      "pixelSha256": "c4e375cc3c06ded8fdb3237074acbf5467056cebed57051c2be21a7b954c388f"
-    },
-    {
-      "file": "ghost-train/meshy-castle-timber-uv-v2.png",
-      "encoded": "88bf1d98e9fe4d24670c786d9225bc0572ac7067a6dbcbc4d04ec1e6609f9c49.webp",
-      "sourceBytes": 244132,
-      "bytes": 136838,
-      "sourceSha256": "7364747f9069e9caa98d774d7134585c755feac03c2efe1cf1a61a05fa0acfe2",
-      "sha256": "88bf1d98e9fe4d24670c786d9225bc0572ac7067a6dbcbc4d04ec1e6609f9c49",
-      "width": 1024,
-      "height": 1024,
-      "pixelSha256": "9dcf912f232bfc2e05def06793bf571b100faa2b9b4ac22415ae11997868b353"
-    },
-    {
-      "file": "ghost-train/meshy-castle-window-uv-v2.png",
-      "encoded": "10978e5a6516de582c04a15b80837de5fa0319e34b6ed4caefbe5820b991ed02.webp",
-      "sourceBytes": 835634,
-      "bytes": 409418,
-      "sourceSha256": "d9132e677c1823529b202f25c4b4238ce43e1cc610abb03c1691e62e993aa89d",
-      "sha256": "10978e5a6516de582c04a15b80837de5fa0319e34b6ed4caefbe5820b991ed02",
-      "width": 1536,
-      "height": 1536,
-      "pixelSha256": "622a5ab7705488c5f0413acc798cf8f7e78b21df748e146815a22b567b212e49"
-    },
-    {
       "file": "hud/balance-v1/meter-0.png",
       "encoded": "357f6e08eebefa2d7154af8e20849cbe77e5c90ad89a18c6f729ede3740c6dea.webp",
       "sourceBytes": 201806,

@@ -10,7 +10,7 @@ const page=await browser.newPage({viewport:{width:1440,height:810}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 try{
-  await page.goto(base+'?playtest&level=ghost-train&lite',{timeout:180000});
+  await page.goto(base+'?playtest&level=custard-creek&lite',{timeout:180000});
   await page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.blocksGameplay,null,{timeout:180000});
   const report=await page.evaluate(async()=>{
     const moduleSource=await (await fetch('/src/hazardVisuals.ts')).text();
@@ -20,8 +20,7 @@ try{
       .filter(c=>c.t==='crusher'||c.t==='pendulum').map(c=>({...c,nm:entry.id+': '+(c.nm??c.t)})));
     const levels=BUILTIN_LEVELS.filter(entry=>entry.data?.components.some(c=>c.t==='crusher'||c.t==='pendulum')).map(entry=>({id:entry.id,
       crushers:entry.data.components.filter(c=>c.t==='crusher').length,
-      pendulums:entry.data.components.filter(c=>c.t==='pendulum'&&c.dkind!=='ghostaxe').length,
-      axes:entry.data.components.filter(c=>c.t==='pendulum'&&c.dkind==='ghostaxe').length}));
+      pendulums:entry.data.components.filter(c=>c.t==='pendulum').length}));
     const fixture={v:1,name:'Global hazard QA',spawn:[0,1,8],killY:-50,
       components:[{t:'platform',p:[0,-.5,0],s:[30,1,30]},{t:'gate',p:[0,0,-10]},...hazards]};
     const scene=new THREE.Scene(),l=new Level(scene,{id:'hazard-review',name:fixture.name,data:fixture});
@@ -36,9 +35,6 @@ try{
         'crusher '+i+' model no longer fits hitbox '+JSON.stringify({visual:[bounds.min.toArray(),bounds.max.toArray()],hitbox:[cr.box.min.toArray(),cr.box.max.toArray()]}));
     }
     for(const [i,pd]of l.pendulums.entries()){
-      if(pd.pivot.userData.ghostSkin==='ghostaxe'){
-        check(!pd.pivot.userData.hazardAsset,'axe '+i+' received a ball skin');continue;
-      }
       check(pd.pivot.userData.hazardAssetReady,'pendulum '+i+' asset missing');
       const weight=pd.pivot.getObjectByName('Meshy iron weight'),chain=pd.pivot.getObjectByName('Meshy interlocking chain');
       check(!!weight&&!!chain,'pendulum '+i+' missing a part');

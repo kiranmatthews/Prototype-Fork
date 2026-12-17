@@ -364,7 +364,8 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'crab-chief': {name:'High Chief Uga Ha ku',boss:true},
   waterpark: {name:'Deadwater Park'},
   'codex-switchback': {name:'Haunted Hassle'},
-  'ghost-train': {name:'Ghost Train'},
+  // Course and assets deleted (17 December 2026); the slot stays on the map and in Level Select.
+  'ghost-train': {name:'Ghost Train',placeholder:true},
   'hollowwake-descent': {name:'Tunnelbore Tracks',levelId:'hollowwake-descent',previewKey:'hollowwake-descent',relicTime:180},
   // An ordinary course again (16 December 2026): the three-act descent from before the race that held this slot.
   slipstream: {name:'Slipstream'},
@@ -372,7 +373,8 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'carlisle-coast': {name:'Carlisle Coast',levelId:'carlisle-coast',previewKey:'carlisle-coast',bonus:true,relicTime:500},
   'country-club': {name:'Country Club Circuit',levelId:'country-club',placeholder:true,inactive:true},
   'rooftop-relay': {name:'Hogsworth Harbour',levelId:'rooftop-relay',previewKey:'rooftop-relay'},
-  'maynard-course-4': {name:'Mayfield Mall',levelId:'mayfield-mall',previewKey:'mayfield-mall',bonus:true,relicTime:100},
+  // Course, bonus room and assets deleted (17 December 2026); the slot stays on the map and in Level Select.
+  'maynard-course-4': {name:'Mayfield Mall',levelId:'mayfield-mall',placeholder:true},
   // The next two open slots (17 November 2026). The sixth was reserved for a Maynard Quay boss; it now holds an
   // ordinary course, so clearing Powderkeg Peak opens Quagmire Caverns. Both keep their slot keys for saved progress.
   'maynard-course-5': {name:'Cinder Sanctum',levelId:'cinder-sanctum',previewKey:'cinder-sanctum',relicTime:220},
@@ -555,6 +557,11 @@ export function earnedColouredGem(level: CampaignLevelDefinition, progress?: Cam
 export function secretRequirementMet(key: string, save: CampaignSaveV1 | null): boolean {
   const destination = CAMPAIGN_LEVELS.find(level => level.progressKey === key);
   if (!destination?.secretRequirement || !save) return false;
+  // Grandfathered: a secret course this save has already cleared stays open.
+  // Deleted courses (Ghost Train and Mayfield Mall, 17 December 2026) no longer
+  // add gems or medals to the count thresholds, which must not lock a finished
+  // course. The all-rewards finales only got easier, so they keep their rule.
+  if (!destination.secretRequirement.startsWith('all-') && save.levels[destination.progressKey]?.cleared === true) return true;
   const main = CAMPAIGN_LEVELS.filter(level => level.islandId !== 'hidden-shores' && campaignHasCourseRewards(level));
   const secrets = CAMPAIGN_LEVELS.filter(level => level.islandId === 'hidden-shores');
   const earlier = secrets.slice(0,secrets.indexOf(destination)).filter(campaignHasCourseRewards);
@@ -853,7 +860,8 @@ function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelP
   return {
     cleared: raw.cleared === true,
     // Preserve banked awards on retired slots without counting them as goals.
-    crystal: raw.crystal === true && (campaignLevelById(levelId)?.inactive || levelAllowsCrystal(levelId)),
+    // Placeholder slots whose course was deleted keep the crystal the save already banked.
+    crystal: raw.crystal === true && (campaignLevelById(levelId)?.inactive || campaignLevelById(levelId)?.placeholder || levelAllowsCrystal(levelId)),
     boxGem: raw.boxGem === true,
     comboGem: raw.comboGem === true,
     ...(raw.colouredGem === true ? {colouredGem:true} : {}),

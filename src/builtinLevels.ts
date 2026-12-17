@@ -24,7 +24,6 @@ import { CARLISLE_COAST_LEVEL } from "./levels/carlisle-coast";
 import { CARLISLE_TIDAL_RELAY_LEVEL } from './levels/codex-lab';
 import { CUSTARD_CREEK_LEVEL } from "./levels/custard-creek";
 import { FLATS_LEVEL } from './levels/flats';
-import { GHOST_TRAIN_LEVEL } from './levels/ghost-train';
 import { NIGHTWORKS_LEVEL } from "./levels/nightworks";
 import { NIGHTWORKS_AFTER_HOURS_LEVEL } from "./levels/nightworks-after-hours";
 import { JUNGLE_CUP_LEVEL } from "./levels/jungle-cup";
@@ -35,7 +34,6 @@ import { DESERT_CANYON_LEVEL, CODEX_LAB_LEVEL, TRIBAL_RUN_LEVEL, SCHOOL_MIAMI_LE
 import { POWDERKEG_PEAK_LEVEL } from './levels/powderkeg-peak';
 import { JUNGLE_MINEFIELD_LEVEL } from "./levels/jungle-minefield";
 import { CRYSTAL_TRIALS_LEVEL, CRYSTAL_REJECTS_LEVEL, REJECTED_GRID } from './levels/crystal-trials';
-import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { SHOPIFY_ATLANTIS_LEVEL } from './levels/shopify-atlantis';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
@@ -90,7 +88,6 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'drowned-crown', name: PIRATE_WRECK_LEVEL.name, data: PIRATE_WRECK_LEVEL },
   ...BONUS_LEVEL_ENTRIES,
   { id: 'crab-chief', name: CRAB_CHIEF_LEVEL.name, data: CRAB_CHIEF_LEVEL },
-  { id:'ghost-train', name:GHOST_TRAIN_LEVEL.name, data:GHOST_TRAIN_LEVEL },
   {
     id: "codex-lab",
     name: CODEX_LAB_LEVEL.name,
@@ -104,7 +101,6 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },
   { id: "jungle-minefield", name: JUNGLE_MINEFIELD_LEVEL.name, data: JUNGLE_MINEFIELD_LEVEL },
   { id: "rooftop-relay", name: ROOFTOP_RELAY_LEVEL.name, data: ROOFTOP_RELAY_LEVEL },
-  { id: 'mayfield-mall', name: MAYFIELD_MALL_LEVEL.name, data: MAYFIELD_MALL_LEVEL },
   { id: "school-miami", name: SCHOOL_MIAMI_LEVEL.name, data: SCHOOL_MIAMI_LEVEL },
   { id: "shopify-beach", name: SHOPIFY_BEACH_LEVEL.name, data: SHOPIFY_BEACH_LEVEL }, // the archived Shopify skate build's beach park, with none of its goals
   { id: "shopify-atlantis", name: SHOPIFY_ATLANTIS_LEVEL.name, data: SHOPIFY_ATLANTIS_LEVEL },

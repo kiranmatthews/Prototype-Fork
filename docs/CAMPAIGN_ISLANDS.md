@@ -1,8 +1,8 @@
 # Six-island campaign
 
-Five main islands and one secret island share **39 map slots**. Of these, **33 are playable, three are inactive and three are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
+Five main islands and one secret island share **39 map slots**. Of these, **31 are playable, three are inactive and five are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
 
-The playable courses offer 33 clears, 30 clear gems, 25 crystals, 29 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
+The playable courses offer 31 clears, 28 clear gems, 23 crystals, 27 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
 
 ## Island roster
 
@@ -24,14 +24,14 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | High Chief Uga Ha ku — boss | Crab Chief · `crab-chief` |
 | Spooky Shores | Deadwater Park | Deadwater Park · `waterpark` |
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
-| | Ghost Train | Ghost Train · `ghost-train` |
+| | Ghost Train | Coming Soon (course deleted 17 December 2026; the slot keeps `ghost-train`) |
 | | Tunnelbore Tracks | Hollowwake Descent · `hollowwake-descent` |
 | | Slipstream | The Slipstream · `slipstream-descent` (the three-act descent from before its race: an ordinary course with a crystal, a clear gem and a time trial, and no bonus room) |
 | | Deadwater Cup — boss competition | Deadwater Cup · `waterpark-cup` |
 | Maynard Quay | Carlisle Coast | `carlisle-coast` |
 | | Country Club Circuit | Inactive |
 | | Hogsworth Harbour | Rooftop Relay · `rooftop-relay` |
-| | Mayfield Mall | `mayfield-mall` |
+| | Mayfield Mall | Coming Soon (course and bonus room deleted 17 December 2026; the slot keeps `mayfield-mall`) |
 | | Cinder Sanctum | Cinder Sanctum · `cinder-sanctum` (the switchback temple, formerly a Temple of Embers rebuild) |
 | | Powderkeg Peak | Powderkeg Peak · `powderkeg-peak` (in the slot once reserved for a Maynard Quay boss: an ordinary course, so clearing it opens Quagmire Caverns) |
 | Quagmire Caverns | Factory Fuss | Warehouse / Five Lines · `warehouse` |
@@ -50,7 +50,7 @@ Dusty Road follows Factory Fuss and opens Nightmare Grove. Its Cactus Cache bonu
 
 The five main islands form a winding archipelago. Secret Island floats at Y=125 above its centre. The camera orbits offshore and faces island centre; keyboard, controller and touch directions follow the resulting screen view.
 
-All **33 playable courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
+All **31 playable courses** have authored scenery at their entrances. All eight secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
 
 `src/mapLandmarkLayouts.json` owns placements. `src/mapDioramas.ts` loads the full-detail geometry with no distance-based mesh replacement. The runtime manifest records 76 assets: 69 reused assets and seven new Meshy landmarks. Original LOD0 triangles, UVs and full-resolution colour, normal and material atlases are preserved. Only redundant lower-detail versions and unused animation channels are omitted from static map copies. The source GLBs remain unchanged. Normalized source kits use their authored proportions at placement.
 
@@ -82,6 +82,7 @@ The last two conditions count rewards from playable main courses and earlier pla
 - On localhost, `?playtest&level=warproom` reveals all six islands in an ephemeral session with no saved progress. Add `lockedProgression` to check normal discovery rules. Published hosts never receive this override.
 - Level Stats and Level Select hide locked levels and undiscovered islands. Once an island is discovered, its inactive rows show the original number and name in grey. These rows cannot receive focus or launch a course, even in debug or local inspection. An inactive row alone never reveals an island.
 - Planned slots remain inspectable when unlocked. The menu, host transition and map entry independently block unavailable gameplay. An unbuilt boss still gates progression.
+- Ghost Train and Mayfield Mall were deleted on 17 December 2026 and their slots became planned slots. Both keep their pad, map landmark, legacy map point and save key, and read Coming Soon on the Island Map and in Level Select; the debug level menu no longer lists them. Codex Switchback (Haunted Hassle) now opens Tunnelbore Tracks, and Hogsworth Harbour opens Cinder Sanctum. Saves keep the clears, gems, medals, times and crystals banked there, but those rewards no longer count toward totals or secret-course thresholds. A secret course that a save has already cleared stays open and playable even if its gem or medal count is no longer met; the two all-rewards finales keep their full rule.
 - The three inactive slots grant no rewards and impose no prerequisites. Clearing Carlisle Coast leads directly to Hogsworth Harbour, and Torchlight Trouble to the planned final boss. Secret Island travel skips slot 6.
 - Slipstream is an ordinary course again (16 December 2026), four days after its race was retired. Clearing Tunnelbore Tracks opens it, and clearing it opens Deadwater Cup. Awards banked under the `slipstream` key count again. Its level id is new, so a saved copy of a retired Slipstream (`slip`, `slipstream-2`, `astra-chimeworks`, `slipstream-continuous`, `slipstream-race`) never opens in its place.
 - Saves preserve old records under their original keys. An inactive entry cannot contribute to progress, unlocks or completion totals. Old map focus and save thumbnails fall back to active destinations.
@@ -92,6 +93,8 @@ The last two conditions count rewards from playable main courses and earlier pla
 ## Removed and supporting courses
 
 The Descent is deleted from the source catalogue, its native builder, and review launchers. Saved/editor archives with its former ID cannot restore it as a menu entry. Its source history remains recoverable in Git.
+
+Ghost Train (`ghost-train`) and Mayfield Mall (`mayfield-mall`, with its bonus room `bonus-mayfield-mall`) were deleted on 17 December 2026 with their level sources, castle and mall engine code, models, textures and review tools. Their slots stay on the map as planned slots. Saved/editor copies under those IDs cannot restore them. An older editor copy that used their props, rides, enemy skins or textures still imports: castle and mall surfaces become plain `solid`, castle scenery is removed, and a ghost cart, axe or enemy skin falls back to the stock mover, pendulum or enemy. Two Haunted Train models, `haunted-junk-v3.glb` and `haunted-boiler-v3.glb`, stay in `public/ghost-train/` because Factory Fuss still uses them.
 
 Sky Bridge (`sky`), Temple of Embers (`jungle-terraces`) and The Ancient Gates (`jungle-gate-run`) occupy secret slots 1–3. Their editor IDs remain stable. Older progress from `sky-bridge`, `jungle-terraces` and `jungle-gate` merges into the corresponding secret slots with rewards, strongest medals and best times retained. This does not bypass secret-island discovery. Existing bonus rooms and preview images remain attached to their courses.
 

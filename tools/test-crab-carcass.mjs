@@ -117,11 +117,7 @@ try{
    assert.equal(e.body.visible,true);assert.equal(e.group.getObjectByName('CoralCrab_Stomped'),undefined);
    level.killEnemy(e,undefined,undefined,undefined,'stomp');assert.ok(e.crabCarcass);assert.equal(level.killEnemy(e),false);
   }
-  for(const skin of ['ghostknight','ghostfood','ghostcake']){
-   level.reset(true);e.group.userData.ghostSkin=skin;level.update(0);level.killEnemy(e,undefined,undefined,undefined,'stomp');
-   assert.equal(e.crabCarcass,undefined);delete e.group.userData.ghostSkin;
-  }
-  reports.push('soft/hard resets, once-only kill and ghost-skin isolation');
+  reports.push('soft/hard resets and once-only kill');
   console.log('Crab carcass: '+reports.join('; ')+'. Full Meshy geometry/provenance verified.');
  },{levelEntry:{id:'crab-carcass-test',name:'Crab carcass test',data:{v:1,name:'Crab carcass test',spawn:[-1.2,0,0],killY:-20,components:[
   {t:'platform',p:[0,-.5,0],s:[40,1,40]},

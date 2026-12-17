@@ -99,14 +99,7 @@ await withSkateRuntime(async ({THREE,level,player:p,step,TUNING,CONST})=>{
     assert.equal(enemy.state,'patrol');assert.ok(enemy.box.max.y>enemy.box.min.y);
     level.killEnemy(enemy);assert.ok(enemy.shell);assert.equal(level.killEnemy(enemy),false);
   }
-  // Reskinned catalogue slots are not ordinary turtles.
-  for(const skin of ['ghostknight','ghostfood','ghostcake']){
-    level.reset(true);enemy.group.userData.ghostSkin=skin;level.update(0);
-    assert.equal(enemy.spinKill,false);assert.equal(enemy.spinRecoil,true);
-    level.killEnemy(enemy);assert.equal(enemy.shell,undefined,skin);
-    delete enemy.group.userData.ghostSkin;
-  }
-  console.log('Turtle shells: '+reports.join('; ')+'. Reset, score and skin isolation passed.');
+  console.log('Turtle shells: '+reports.join('; ')+'. Reset and score passed.');
 },{levelEntry:{id:'turtle-shell-test',name:'Turtle shell test',data:{v:1,name:'Turtle shell test',spawn:[-1,0,0],killY:-20,components:[
   {t:'platform',p:[0,-.5,0],s:[40,1,40]},
   {t:'enemy',foe:'turtle',p:[0,0,0],range:0,speed:0},

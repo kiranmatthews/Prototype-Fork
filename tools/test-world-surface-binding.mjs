@@ -45,8 +45,8 @@ try {
   for(const kind of ['treehousecavewall','treehousecavearch','treehouseporchhut','treehousebalcony','treehousehost','trialsv2earthbanka','coastv2ledge','templewall'])assert.equal(jungleSolidRole(kind),'mesh',kind);
   for(const kind of ['treehousecanopy','treehousebush','junglefern','trialsv2awning','treehousetrialscavematte'])assert.equal(jungleSolidRole(kind),'none',kind);
   assert.equal(jungleSolidRole('trialsv2treea'),'trunk');checks+=14;
-  for(const kind of ['fern','monstera','ghoststeam','roadarrow'])assert.equal(decorScenerySolid(kind),false);
-  assert.equal(decorScenerySolid('ghostclockwork'),true);checks+=5;
+  for(const kind of ['fern','monstera','roadarrow'])assert.equal(decorScenerySolid(kind),false);
+  assert.equal(decorScenerySolid('ruinblock'),true);checks+=4;
   const arrow={t:'mesh',p:[0,0,0],solid:false,vertices:[-1,0,1,1,0,1,0,0,-1],indices:[0,1,2]};
   assert.equal(meshScenerySolid({...arrow,tex:'treehouse-canvas',vertices:[-1,0,1,1,1,1,0,0,-1]}),false);checks++;
   assert.equal(meshScenerySolid(arrow),false);assert.equal(meshScenerySolid({...arrow,scenerySolid:true}),true);checks+=2;

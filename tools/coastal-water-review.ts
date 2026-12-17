@@ -25,7 +25,7 @@ let fixture:THREE.Group|null=null;let summary:Record<string,unknown>={};
 const scenes=[['fixture','Curved surf + still pool'],['warproom','Island world map'],['beachfront','Beachside Run'],
   ['island-hopper','Island Hopper'],['coastal-street-run','Coastal Street Run'],
   ['jungle','Jungle Ruins swimming cove'],['slip','Slipstream open sea'],['drowned-crown','Drowned Crown moonpool'],
-  ['waterpark','Deadwater service wells'],['custard-creek','Custard Creek'],['ghost-train','Ghost Train baths'],['crab-chief','Crab Chief reef']];
+  ['waterpark','Deadwater service wells'],['custard-creek','Custard Creek'],['crab-chief','Crab Chief reef']];
 for(const [value,label]of scenes)select.add(new Option(label,value));
 document.querySelector('#pause')!.addEventListener('click',()=>{paused=!paused;document.querySelector('#pause')!.textContent=paused?'Resume waves':'Pause waves';});
 document.querySelector('#verify')!.addEventListener('click',()=>{void verifySampler();});
@@ -61,10 +61,6 @@ async function build(id:string):Promise<void>{
     else if(id==='waterpark-cup'){camera.position.set(-32,10,-88);controls.target.set(-48,-4,-109);}
     else if(id==='crab-chief'){camera.position.set(34,16,42);controls.target.set(0,-1,-14);}
     else if(id==='custard-creek'){camera.position.copy(level.spawnPos).add(new THREE.Vector3(30,9,-18));controls.target.copy(level.spawnPos).add(new THREE.Vector3(18,-4,-35));}
-    else if(id==='ghost-train'){
-      const pool=level.root.getObjectByName('Glowing stagnant bath water');const p=pool?.getWorldPosition(new THREE.Vector3())??level.spawnPos;
-      camera.position.copy(p).add(new THREE.Vector3(3,4,5));controls.target.copy(p);level.playerPos.copy(p);
-    }
     else{camera.position.set(12,-24,-150);controls.target.set(50,-34,-190);}
   }
   camera.lookAt(controls.target);controls.update();select.value=id;
