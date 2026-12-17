@@ -5772,7 +5772,7 @@ export class Level {
 
   // A greybox level draws hazard frames and rolling stones in the scenery's one flat grey, with no texture.
   private hazardFrameMat(key: string, color: number, kind: string, rx = 2, ry = 2): THREE.MeshPhongMaterial {
-    return this.jungleStyle === "greybox" ? this.baseMat("greybox hazard", GREYBOX_SCENERY_COLOUR) : this.baseMat(key, color, kind, rx, ry);
+    return this.jungleStyle === "greybox" ? this.baseMat(`greybox ${key}`, GREYBOX_SCENERY_COLOUR) : this.baseMat(key, color, kind, rx, ry);
   }
 
   // Per-level structural palette. Builders re-tint these before placing.

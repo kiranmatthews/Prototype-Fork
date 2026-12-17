@@ -10,6 +10,7 @@ export class HazardVisuals {
   private materials=new Map<string,THREE.MeshStandardMaterial>();
   private ownedGeometries=new Set<THREE.BufferGeometry>();
   private ownedTextures=new Set<THREE.Texture>();
+  private hiddenMaterials=new Set<THREE.Material>();
   private disposed=false;
   private errors:string[]=[];
   private loaded=0;
@@ -42,6 +43,13 @@ export class HazardVisuals {
     }
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.hazardVisual=true;
     mesh.userData.solidSurface='none';return mesh;
+  }
+
+  /** The stand-in body stays as the collider and parent of its visual but is no longer drawn. It gets a hidden
+   * copy of its material, because a rolling stone's material is shared with the stones that have no visual. */
+  private hideBody(body:THREE.Mesh):void {
+    const hide=(m:THREE.Material)=>{const copy=m.clone();copy.visible=false;this.hiddenMaterials.add(copy);return copy;};
+    body.material=Array.isArray(body.material)?body.material.map(hide):hide(body.material);
   }
 
   private queue(owner:THREE.Object3D,work:()=>Promise<void>):void {
@@ -86,7 +94,7 @@ export class HazardVisuals {
       const visual=this.visual(template,template.material);
       visual.name='Round cracked mossy pursuit boulder';visual.scale.setScalar(radius);
       body.add(visual);this.roots.push(visual);
-      for(const m of Array.isArray(body.material)?body.material:[body.material])m.visible=false;
+      this.hideBody(body);
       body.userData.hazardAssetReady=true;this.loaded++;
     });
   }
@@ -123,6 +131,7 @@ export class HazardVisuals {
     }
     this.roots.length=0;this.jobs.length=0;
     for(const material of this.materials.values())material.dispose();this.materials.clear();
+    for(const material of this.hiddenMaterials)material.dispose();this.hiddenMaterials.clear();
     for(const geometry of this.ownedGeometries)geometry.dispose();this.ownedGeometries.clear();
     for(const texture of this.ownedTextures)texture.dispose();this.ownedTextures.clear();
     this.assets.dispose();
