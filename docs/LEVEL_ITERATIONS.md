@@ -18762,3 +18762,80 @@ Checks:
   - The editor still refused the old file contents. It opened the level as it is now, with no lethal components, and closed again.
   - A drop into a water sheet ended in a death and a respawn at the start.
   - There were no console errors and no failed requests.
+
+## 2026-12-17 — Caldera Vert: High Chief Uga Ha ku is a colossus who plays with a halfpipe
+
+First playable about 2 h 20 min after the request (about 11:26 to 13:46 UTC: the first fight played through from his rise to the finish gate). The playtests and the changes they led to, the removal of the retired boss, the code review and the checks took the rest of the day, with an interruption when the session hit its usage limit.
+
+The Uga Isles boss slot ("High Chief Uga Ha ku") opens a new level, `caldera-vert` ("Caldera Vert · Uga Ha ku"). The slot keeps its saved progress key, `crab-chief`, so a save that has cleared the old boss still counts the slot as cleared. Nothing of the old fight is left in it: not the beach, the crab, the pavilion, the braziers, the tongue or the sand.
+
+**The stage.** The whole arena is one halfpipe hull, 48 m long, with a 6 m flat and 5 m walls, floating on a crater lake of lava. The hull is a rigid body: it floats, pitches and rolls, sinks at the end that is struck and comes up at the other like a see-saw. Its riding surface is the ordinary vertramp in the level data, which never moves in the level's own space; the world is drawn around it with the hull's pose inverted, so the board keeps the shared skating physics, grinds and vert airs, and the hull's motion reaches the rider as forces: a tilted floor slides the board downhill, the hull's lurch pushes it the other way, a rising wall throws it.
+
+**The boss.** The chief is a colossus of basalt standing in the lake. His head is about 40 m above it and each palm is 14 m across, wider than the pipe. His eyes are the only soft part of him and the only cyan thing in the crater. On the hull, cyan marks a wall that is about to help the rider and orange or red marks one that is about to kill the rider. He is built from code at load: the rock, the lava, the hull, the crater, his rig and his voice (15 synthesized cries, among them a laugh) need no downloaded model or recording.
+
+**The fight** is three rounds of three hits, nine in all:
+
+1. *Adrift.* He hammers one half of the hull with a fist. That half goes under and the other half kicks up. When he hammers the near half he has to lean right over the pipe, and a rider who is working the board on the far walls when it kicks is thrown up into his eye. Between hammers he rakes the trough with an open hand from the far end to the near end; the walls are the only way over it.
+2. *In His Grip.* He lifts the hull out of the lake and uses it as a cup. He pours it out over the lake (carve uphill or slide out with the lava), pours it toward his own mouth, and breathes fire down the trough (get up the walls, above the flames). After each he peers in to see what is left, close enough for an air from the lip to reach his eye.
+3. *Eruption.* He drops the hull back into the lake. The lake becomes a storm, the blows come faster, and an eye that has been struck goes out, so the last hits must find the other one. With the ninth hit he falls back into the lake, and the finish gate opens.
+
+The HUD gives a short line for each danger and each opening ("Get clear of his fist!", "Far wall! Ride the kick into his eye!", "Up the walls!", "Carve uphill!", "Get above the fire!", "Air into his eye!") in all seven languages.
+
+When the rider dies, the chief finishes the blow he was throwing, straightens up and laughs while the board is gone. On the rider's return the blow that caused the death is the first one thrown again, after a short warm-up, so the lesson is not skipped. Each end of the hull has an invisible sill that stops a rolling board or an air short of the end, and a coping grind is turned back before the coping's end. Only two things take a board over a sill: his rake, and a hull tipped steeply enough to pour.
+
+**Playtests.** Two scripted pilots fought the boss through the game's own input on the release code path: a "skilled" pilot that reads the boss and a "blind" pilot that only pumps, steers toward the far wall and airs at the lip. The pilots and the play sessions led to these changes, among others:
+
+- The see-saw kick throws only a rider who has touched the pump or the stick within the last half second. Before this an idle rider could score hits by standing on the far wall.
+- The coping rails of the invisible vertramp no longer draw posts of their own at the hull's corners (`copingRail` in `src/level.ts` draws nothing for an invisible ramp).
+- A death no longer skips the blow that caused it.
+- The level's gate is only logical (a boss fight ends on his defeat), but the results screen stands the rider at the gate. It was 140 m out over the lava; it is now on the hull's floor, aimed so the results camera looks down the pipe toward where he fell.
+
+**Boss presentation in the menus.** This is the campaign's only playable boss (the other boss slots hold an ordinary course and a placeholder), and the first with nothing to collect. Its Island Map card drew empty Box Gem and Time Medal sockets that could never be filled, and its results card read "BOXES 0 / 0". Like Level Select, the map card now prints "BOSS FIGHT" or "BOSS DEFEATED" in place of sockets, and a boss win's results card shows "BOSS DEFEATED" instead of a box count (`src/worldMapUI.ts`, `src/gameFlowUI.ts`, `src/main.ts`).
+
+**The retired boss.** The old level `crab-chief` and everything only it used are gone: `src/boss/crabChief.ts` and its model code, the boss and pavilion models, its tools and review pages, its design notes, its Level Select picture, its Island Map models (the chief and the pavilion) with their release textures, and its entries in the stock level archive and the edge-grinding snapshots. The tongue assist in `src/player.ts` went with it. The brazier model that the Island Map still uses moved from `public/boss/` to `tools/map-landmarks/sources/` with its provenance record. The Island Map shows a smouldering crater cone between basalt crags on the boss pad. The Level Select picture is a frame of the fight. The dated level-atlas snapshot of 10 October 2026 still includes the old boss and was left as it is.
+
+**Code review.** A ten-agent adversarial review of the fight's code returned 19 findings (17 confirmed, 2 plausible). All are fixed:
+
+- During a near slam the lens could stand inside his fist for up to 1.4 s of the opening. The fist's thumb also lay in the trough 3 m past the crush zone, so a board could ride through stone. Now:
+  - The lens comes in low in front of the fist, under his arm with his face over it.
+  - A rider close to the fist is framed from across the trough.
+  - A sideways clamp keeps the board inside the frame's width, as the pitch clamp already did for its height.
+  - A closing fist folds its thumb under the palm.
+  - A hand taken off the hull rises clear before going home, instead of sliding back along the trough through the rider and the lens.
+- A death in the pause between blows ends the pause, so no blow is thrown at an empty hull and none is skipped.
+- A hard restart resets the die and the rake, so it replays the same fight as a fresh load.
+- Wipeout grace protects the rider from his blows, as it does from every other hazard. The lava still kills.
+- Rendering:
+  - The trough fire is compiled behind the loader instead of on the first breath.
+  - Spent spray points are no longer drawn.
+  - Fingers and stretched arm bones carry their normals through their axis scale, so they are lit as faceted stone.
+  - Sparks are sized against the world's render target in the fixed-resolution presets.
+- Boss HUD:
+  - The name is localised.
+  - The HUD keeps clear of the touch pause button and the safe area.
+  - The prompt wraps before it reaches the lives counter.
+  - Only its corner of the raster is repainted.
+  - It goes under the death curtain.
+- His synthesized voices stop with the other sounds on pause, quit and tab hide.
+
+**Owner feedback.** The owner expected a side-scrolling halfpipe, as in the reference fight, using the side-on halfpipe conventions of the Side Pipe Lab. This version is a behind-the-board 3D fight. The owner will playtest it as it is. A side-on rebuild has been proposed but not started.
+
+Checks:
+- `npm run check:levels` passes.
+- `npm run check:caldera` (`tools/test-caldera-colossus.mjs`, new) runs the fight on the production Level and Player and passes. The test checks the slot, the one pipe, a rider who never moves being killed, and the blow that caused the death being repeated after the respawn. It also checks an input-only pilot that holds the pump and steers by the stick, winning all three rounds.
+- The campaign checks, run one at a time: 22 of 25 pass. The other three also fail on `origin/main` without this change: `test-playtest-level-flow` (`isGreyboxLevel is not defined`), `test-campaign-performance` (`downloadGreyboxThen is not defined`) and `test-warp-room-return` ("5 !== 4").
+- A headless probe tested the near-slam lens against every stone instance of his rig. The rider was held at 12 places from 2 m on the far half to the edge of the crush zone, at 8 moments from impact to 2 s after. Before the fix the lens was in stone in 13 of the 96 samples. After the fix it is in stone in none.
+- Rendered fights in headless Chromium at 1280 × 720 (dev server), with the skilled pilot from the first round:
+  - 9 hits and no deaths. He fell at 129.7 s and the level finished at 137 s.
+  - About 86 draw calls and 208,000 triangles.
+  - No console errors.
+  - The near-slam frames show his face and the open eyes over the trough, with no stone in the lens, for a rider on the far half and for one held beside the fist.
+- The type-check, release build and release size check passed: 3,577 files, 963,484,274 of 1,000,000,000 bytes.
+- In headless Chromium at 1920 × 1080 on the release build (stamp "Codex/sol fork"), through the game's own menus:
+  - The Island Map card on the boss pad reads "BOSS FIGHT".
+  - Level Select for The Uga Isles lists "06 HIGH CHIEF UGA HA KU" with its picture and "BOSS FIGHT". PLAY opens the fight with the rider grounded on the hull.
+  - An idle rider is killed by a near slam at 35 s. The respawn is grounded at the middle of the hull, one life down, and the death curtain covers the boss plate.
+  - The MENU tab lists the fight as the level being played, and its row on the map also opens it.
+  - Pause offers RESUME, LEVEL SELECT, OPTIONS, RESTART and QUIT LEVEL. QUIT LEVEL returns to the map on the boss pad.
+  - A round-three win by the blind pilot: 3 hits and no deaths, and he fell at 30.2 s. The results card reads "BOSS DEFEATED", with the rider standing on the hull.
+  - There were no console errors and no failed requests.
