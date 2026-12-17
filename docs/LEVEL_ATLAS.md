@@ -2,8 +2,8 @@
 
 The [completed Figma atlas](https://www.figma.com/design/kQePXXe2DEBRE4BCTFrEzC?node-id=18-1711)
 replaces the earlier draft in the same file. The portable artifact is
-`public/provenance/level-atlas/Level Atlas.sketch`; import it through Figma's file browser. It contains all 26 current campaign
-levels, including branches, cups and the Crab Chief encounter, on three pages.
+`public/provenance/level-atlas/Level Atlas.sketch`; import it through Figma's file browser. It contains the 26 campaign
+levels of its 10 October 2026 snapshot, including branches, cups and that snapshot's boss encounter, on three pages.
 Each level has actual orthographic game scenery, transparent PNG cutouts for its
 enemies/crates, editable geometry and labels, and an empty annotation group.
 
@@ -34,7 +34,7 @@ and unioned at 1 mm coordinate precision. Actual pit polygons, grind paths,
 crate boxes, checkpoint spawn positions and moving-object centre travel are
 retained. Blocking outlines are runtime bounds, which may be broad-phase
 bounds. Max-Y labels describe whole meshes rather than the exact height under
-the label. Conditional platforms and boss phase geometry are shown separately.
+the label. Conditional platforms are shown separately.
 
 The scenery pass builds the same levels in a real browser, loads the assets,
 and renders registered orthographic tiles at 4 pixels per metre. Every capture

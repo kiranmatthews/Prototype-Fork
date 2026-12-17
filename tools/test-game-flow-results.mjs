@@ -289,6 +289,13 @@ try {
   assert.ok(findClass(normalPanel, "game-results-title"));
   assert.equal(findClass(normalPanel, "game-results-actions")?.children.length, 2);
 
+  // A boss win names the victory; a fight with nothing to break has no box count.
+  gameFlow.showResults({ ...resultState(false), boss: true, boxes: 0, totalBoxes: 0, timeTrialUnlocked: false });
+  const bossTally = findClass(gameFlow.panel, "game-results-tally");
+  assert.match(bossTally.innerHTML, /BOSS DEFEATED/);
+  assert.doesNotMatch(bossTally.innerHTML, /BOXES/, "a boss win counted boxes");
+  assert.equal((bossTally.innerHTML.match(/<div>/g) ?? []).length, 1, "boss results must hold a single tally cell");
+
   gameFlow.showResults({
     ...resultState(false),
     firstClear: false,

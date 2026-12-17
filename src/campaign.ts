@@ -335,7 +335,9 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
     islandId: "hidden-shores", mapPath: "main", mapPosition: [294, 1.4, 14], unlockAfter: [] },
   { progressKey: "bone-yard", levelId: "bone-yard", name: "The Bone Yard", relicTime: 60,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 3, 14], unlockAfter: [] },
-  { progressKey: "crab-chief", levelId: "crab-chief", name: "Tidebreak · Crab Chief", relicTime: 120,
+  // The Uga Isles boss slot. Its durable progress key predates the fight that now fills it; the
+  // level has its own id so a saved copy of the retired encounter can never open in its place.
+  { progressKey: "crab-chief", levelId: "caldera-vert", name: "Caldera Vert · Uga Ha ku", relicTime: 240,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [350, 2, 14], unlockAfter: [], boss: true },
   { progressKey: "ghost-train", levelId: "ghost-train", name: "Ghost Train", relicTime: 340,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 6, 34], unlockAfter: [] },
@@ -361,7 +363,7 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'waterfall-climb': {name:'Waterfall Climb',levelId:'waterfall-climb',previewKey:'waterfall-climb',relicTime:480},
   'test-course': {name:'Uga Ambush',fallbackLevelId:undefined},
   'drowned-crown': {name:'The Merchant Wreck'},
-  'crab-chief': {name:'High Chief Uga Ha ku',boss:true},
+  'crab-chief': {name:'High Chief Uga Ha ku',previewKey:'caldera-vert',boss:true},
   waterpark: {name:'Deadwater Park'},
   'codex-switchback': {name:'Haunted Hassle'},
   'ghost-train': {name:'Ghost Train'},

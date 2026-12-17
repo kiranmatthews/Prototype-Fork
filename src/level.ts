@@ -163,7 +163,7 @@ import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
 import {WarehouseArt,WAREHOUSE_DECOR_KINDS,WAREHOUSE_DECOR_LABELS} from './warehouseArt';
 import {warehouseContactMesh} from './warehouseContacts';
-import { CrabChiefEncounter } from './boss/crabChief';
+import { CalderaColossusEncounter } from './boss/calderaColossus';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
@@ -1272,7 +1272,7 @@ export interface CustomLevelData {
   /** Periodic vertical cell; authored collision stays clear of its seam. */
   verticalLoop?: VerticalLoopData;
   /** Source-authored boss, retained by editor copy/export/import. */
-  encounter?: 'crab-chief';
+  encounter?: 'caldera-colossus';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1453,10 +1453,10 @@ function migrateRetiredCrate(c: CustomComponent): void {
 
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
   migrateDrownedCamera(d);
-  // Boss retries bank phase progress in the encounter and start on the pier.
+  // Boss retries bank round progress in the encounter and start in the pipe.
   // Old editor copies must not restore the retired physical checkpoint crate.
   // Bonus attempts restart from the entrance; saved rooms cannot add checkpoints.
-  if (d.hudMode === 'bonus' || d.encounter === 'crab-chief')
+  if (d.hudMode === 'bonus' || d.encounter === 'caldera-colossus')
     d.components = d.components.filter(component => component.t !== 'checkpoint');
   // Retired vehicles must not return through saved libraries or shared files.
   // Leave the road geometry, groups and other enemies available for editing.
@@ -2735,6 +2735,7 @@ const RETIRED_COURSE_ALIASES = new Set([
   'bonus-slipstream', 'bonus-chimeworks',
   'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',
   'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
+  'crab-chief', 'bonus-crab-chief',
 ]);
 function isRetiredCourse(id: string): boolean {
   return campaignLevelById(id)?.inactive === true || RETIRED_COURSE_ALIASES.has(id);
@@ -3102,7 +3103,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'crab-chief') return null;
+  if (source.encounter !== undefined && source.encounter !== 'caldera-colossus') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -4525,7 +4526,7 @@ export class Level {
     return this.railChoiceNavigation??=new RailChoices(new CoursePath(authored.line,planar),authored,this.rails,planar);
   }
   readonly allowsBonus: boolean;
-  boss: CrabChiefEncounter | null = null;
+  boss: CalderaColossusEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
   parkSurfaces?: ParkSurfaceIndex;
   private standingSurfaces: { meshes: number; surfaces: ClamberSurfaces } | null = null;
@@ -4663,9 +4664,10 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
-  /** A park that holds its rider on the board. Parks let him off it now, so
-   * only a take recorded before they did still reads true here. */
-  get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
+  /** A course that holds its rider on the board. Parks let him off it now, so
+   * this reads true only in a take recorded before they did, and in a boss
+   * fight that starts mounted: there is nowhere to walk on a hull adrift. */
+  get alwaysSkate(): boolean { return this.mountedStart && (!this.boardRules || this.boss !== null); }
   /** A park (or an explicit `alwaysSkate: true` course) puts its rider on the board at the start,
    * and hands the board back after a wipeout taken on it. */
   get mountedStart(): boolean { return this.builtFromData?.alwaysSkate === true || (this.skatepark && this.builtFromData?.alwaysSkate !== false); }
@@ -5835,12 +5837,7 @@ export class Level {
     else if (entry.id === "warproom") this.buildWarpRoom();
     else if (entry.id === "beachfront") this.buildUnityBeachfront();
     else this.buildJungle(); // "jungle": the enclosed corridor course
-    if (this.builtFromData?.encounter === 'crab-chief') {
-      this.boss = new CrabChiefEncounter(this.root);
-      const sand=this.groundMeshes.flatMap(mesh=>Array.isArray(mesh.material)?mesh.material:[mesh.material]).find(material=>material.userData.unitySandTileMetres);
-      this.boss.phaseGeometry.install({rails:this.rails,groundMeshes:this.groundMeshes,sandMaterial:sand});
-      this.walls.push(this.boss.bodyBox);
-    }
+    if (this.builtFromData?.encounter === 'caldera-colossus') this.boss = new CalderaColossusEncounter(this.root);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.
@@ -9385,7 +9382,7 @@ export class Level {
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
     this.boss?.dispose();
-    this.boss = null; // Meshy leases are released before the ordinary root traversal.
+    this.boss = null; // the encounter frees its own world before the ordinary root traversal
     if(this.bonusPlatform)this.bonusPlatform.group.userData.bonusStoneDisposed=true;
     for (const crate of this.crates) {
       crate.art?.contents?.dispose();
@@ -10521,7 +10518,7 @@ export class Level {
     for (const can of this.trashcans) can.update(dt, this);
     for (const bridge of this.spinBridges) bridge.update(dt);
     this.syncSpinBridgeFloors();
-    this.boss?.present(dt);
+    this.boss?.update(dt);
     this.tropicalPlants?.update(dt);
     this.jungleAssets?.update(dt);for(const bridge of this.carlisleBridgeVisuals)bridge.update(dt);
     this.jungleTime.value += Math.max(0, Math.min(dt, 0.1));
@@ -16300,7 +16297,7 @@ export class Level {
   // together SHARE a ridge — that's the classic park shape, and each of them
   // wants a coping rail on it. Two rails on one line make the grind attach
   // flicker between them, so the second one is dropped.
-  private copingRail(pts: THREE.Vector3[]): void {
+  private copingRail(pts: THREE.Vector3[], visual = true): void {
     const same = (a: THREE.Vector3[], b: THREE.Vector3[]): boolean => {
       if (a.length !== b.length) return false;
       const fwd = a.every((p, i) => p.distanceToSquared(b[i]) < 0.04);
@@ -16310,7 +16307,8 @@ export class Level {
       return fwd || rev;
     };
     for (const r of this.rails) if (same(r.points, pts)) { r.coping = true; return; }
-    const rail = new Rail(pts);
+    // A collider-only pipe draws nothing of its own, its lip included.
+    const rail = new Rail(pts, visual);
     rail.coping = true;
     this.rails.push(rail);
     this.root.add(rail.object);
@@ -16427,7 +16425,7 @@ export class Level {
             ? new THREE.Vector3(lipC, y, along - len / 2)
             : new THREE.Vector3(along - len / 2, y, lipC);
         const before=this.rails.length;
-        this.copingRail([a, b]);
+        this.copingRail([a, b], !c.invisible);
         if(c.tex==='coast-bedrock')for(const rail of this.rails.slice(before))rail.object.userData.carlisleRockCoping=true;
       }
       return null;
@@ -17192,7 +17190,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.boss?.prepareAssets(),this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   async prepareGhostTrainAssets():Promise<void> {await Promise.all([this.ghostTrainAssets?.ready(),prepareCastleTextures(),...this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>e.visual.ready)]);}
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   get ghostTrainDiagnostics() {return {scenery:this.ghostTrainAssets?.diagnostics??null,textures:castleTextureDiagnostics(),enemies:this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>({skin:e.group.userData.ghostSkin,...e.visual.diagnostics,articulation:e.group.userData.ghostArticulation,contacts:e.group.userData.ghostFootContacts,servo:e.group.userData.ghostServo,height:e.group.userData.ghostHeight}))};}

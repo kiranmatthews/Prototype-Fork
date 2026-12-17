@@ -21,7 +21,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Waterfall Climb | `waterfall-climb` |
 | | Uga Ambush | Former Carlisle Coast · `test` |
 | | The Merchant Wreck | The Drowned Crown · `drowned-crown` |
-| | High Chief Uga Ha ku — boss | Crab Chief · `crab-chief` |
+| | High Chief Uga Ha ku — boss | Caldera Vert · `caldera-vert` (a halfpipe hull adrift in a crater lake, fought against a mountain-sized colossus; the slot keeps its saved progress key `crab-chief`) |
 | Spooky Shores | Deadwater Park | Deadwater Park · `waterpark` |
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Ghost Train | Ghost Train · `ghost-train` |

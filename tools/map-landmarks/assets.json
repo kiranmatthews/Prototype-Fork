@@ -113,14 +113,8 @@
   "cargo": {
     "source": "public/drowned-crown/cargo-stack.glb"
   },
-  "chief": {
-    "source": "public/boss/crab-chief.glb"
-  },
-  "pavilion": {
-    "source": "public/boss/reef-pavilion.glb"
-  },
   "brazier": {
-    "source": "public/boss/reef-brazier.glb"
+    "source": "tools/map-landmarks/sources/brazier.glb"
   },
   "castle": {
     "source": "public/blockworks-art/ghost-train-castle.glb"

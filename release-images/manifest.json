@@ -69,17 +69,6 @@
       "pixelSha256": "2c694391eced42e7f68af44beef2cd27bb86c4467ff3027439a58d3d4d9d81f6"
     },
     {
-      "file": "boss/chief-portrait.png",
-      "encoded": "0a2a02d51376b46b9cc385376538a56c2802b1f87b382a820efd5c8fe23b3b37.webp",
-      "sourceBytes": 228561,
-      "bytes": 120864,
-      "sourceSha256": "eb68a82d284bc2aa77942920e9af95e8d991b2ff56863d93b2a11dfce3fc6a76",
-      "sha256": "0a2a02d51376b46b9cc385376538a56c2802b1f87b382a820efd5c8fe23b3b37",
-      "width": 384,
-      "height": 384,
-      "pixelSha256": "eedd171caacdfadeb7af4ed479a670149c58ca6c485a03303951bb9785a06fd9"
-    },
-    {
       "file": "boulder-camera/cracks-a.png",
       "encoded": "7105e1347bf2833405c981452a4918f48cd3e766478b9e298e7fbddfd0ca279c.webp",
       "sourceBytes": 2268259,

@@ -83,7 +83,6 @@ function extract(level,data,entry) {
   level.containmentWalls.forEach((b,i)=>addBox(b,serial('CW',i),'wall','Containment collision'));
   level.pitBoxes.forEach((b,i)=>{addBox(b,serial('P',i),'pit','Death volume');const poly=level.pitPolyByBox.get(b);if(poly)objects[objects.length-1].paths=[poly.pts.map(([x,z])=>[round(x+poly.cx),round(z+poly.cz)])];});
   level.rails.forEach((rail,i)=>{
-    if(rail===level.boss?.phaseGeometry.tongueRail)return;
     const points=rail.points.map(vec),source=sourceFor(rail.object);
     objects.push({id:serial('R',i),kind:'rail',name:source.component?.nm|| (rail.coping?'Surface edge rail':'Grind rail'),...source,points,bounds:pointsBox(points),coping:rail.coping,conditional:!rail.grindable});
   });
@@ -129,12 +128,6 @@ function extract(level,data,entry) {
     const c=bridge.component,[span,,width]=c.s??[5,.36,1.2],m=new THREE.Matrix4().makeRotationY((c.yaw??0)*Math.PI/180),points=[[0,0,-width/2],[span,0,-width/2],[span,0,width/2],[0,0,width/2]].map(p=>vec(new THREE.Vector3(...p).applyMatrix4(m).add(new THREE.Vector3(...c.p))));
     objects.push({id:serial('SB',i),kind:'motion',name:'Spin bridge · deployed footprint',...sourceFor(bridge.mesh),paths:[points.map(p=>[p[0],p[2]])],bounds:pointsBox(points)});
   });
-  if(level.boss){
-    const geo=level.boss.phaseGeometry;
-    geo.setRamp(1,0);const p=projectMesh(geo.sandRamp);if(p)objects.push({id:'BOSS-RAMP',kind:'motion',name:'Phase 3 · formed sand kicker',...p});
-    geo.setTongue(level.boss.model.root.position.clone().add(new THREE.Vector3(0,6.4,1)),1,0);
-    const points=geo.tongueRail.points.map(vec);objects.push({id:'BOSS-TONGUE',kind:'motion',name:'Phase 2 · extended tongue rail',points,bounds:pointsBox(points)});
-  }
   // Keep the complete source components in the snapshot; compact metadata in
   // the manifest is enough to identify an object after source insertions.
   for(const o of objects){if(o.component){const c=o.component;o.authored={t:c.t,p:c.p,nm:c.nm,grp:c.grp,yaw:c.yaw,s:c.s};delete o.component;}}

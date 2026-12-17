@@ -10,9 +10,9 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 11326 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
-| solid | 1952 | support | treehouse-trail / Exact visible river stone support 1 |
-| stone | 949 | stone | jungle-terraces / Jade teaching halfpipe solid side retaining wall |
+| (untagged) | 11320 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| solid | 1950 | support | treehouse-trail / Exact visible river stone support 1 |
+| stone | 942 | stone | jungle-terraces / Jade teaching halfpipe solid side retaining wall |
 | pavement | 616 | concrete | flats / ramp |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | coast-terrain | 210 | support | test / Test Course 0 |
@@ -38,7 +38,7 @@ This column runs the material resolver with the texture name alone. A tag marked
 | kook-metal | 41 | metal | rooftop-relay / RR:1 shed roof |
 | treehouse-timber | 40 | wood | treehouse-trail / Long sunlit cavern timber halfpipe |
 | bay-terracotta | 40 | stone | coastal-street-run / Market Canal Gap launch |
-| sand | 39 | sand | coastal-street-run / Bahia continuous Treehouse sand 1 |
+| sand | 38 | sand | coastal-street-run / Bahia continuous Treehouse sand 1 |
 | tribal-weave | 37 | wood | custard-creek / Waterfall spring 1 |
 | bahia-plaster | 37 | concrete | coastal-street-run / Bahia sandstone seawall 1 |
 | coast-timber | 35 | wood | test / Test Course 62 |
@@ -128,7 +128,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-rolling-bones | 111 | 2 | box, crumble, gate, mover, pit, torch, water |
 | bonus-cinder-sanctum | 192 | 3 | box, firetiki, fuse/switch, gate, pit, torch |
 | bonus-powderkeg-peak | 97 | 7 | box, crumble, crusher, fuse/switch, gate, pit, torch |
-| crab-chief | 171 | 4 | box, gate, pit, rail, torch, woodpath |
+| caldera-vert | 2 | 1 | gate, vertramp |
 | ghost-train | 3854 | 4 | box, checkpoint, clock, crystal, enemy, gate, mover, pendulum, pit, rail |
 | codex-lab | 4769 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, fuse/switch, gate, mover, pit, rail, vertramp |
 | side-pipe-lab | 400 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |

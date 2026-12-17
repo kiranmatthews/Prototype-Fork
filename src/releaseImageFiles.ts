@@ -6,7 +6,6 @@ export const RELEASE_IMAGE_FILES: readonly string[] = [
   "blockworks-art/island-jungle.png",
   "blockworks-art/island-rides.png",
   "blockworks-art/sky-v2.png",
-  "boss/chief-portrait.png",
   "boulder-camera/cracks-a.png",
   "boulder-camera/cracks-b.png",
   "boulder-camera/cracks-c.png",

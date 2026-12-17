@@ -46,7 +46,7 @@ Tidewater's engine, FFT, compute simulations, assets, or shader composition.
 
 Every `CoastWater` consumer inherits the upgrade: the campaign map, source
 Beachfront, the native Descent coast, coastal street, Island Hopper,
-the Jungle swimming cove, Crab Chief reef and editor/custom
+the Jungle swimming cove and editor/custom
 oceans. Tagged sheltered surfaces include the wreck moonpool and Deadwater
 maintenance wells. Recovered park authoring data also carries the tag;
 Deadwater Cup deliberately removes those wells and remains drained. Custard

@@ -53,7 +53,6 @@ function reason(c,id){
   if(id==='drowned-crown'&&c.nm==='Bilge bowl · continuous buried foundation')
     return 'buried support below the native transition; the exposed bowl lip uses its continuous coping';
   if(id==='flats'&&['0,89.5,-75','0,89.5,-340'].includes(c.p.join(',')))return 'two explicitly authored legacy practice slabs';
-  if(id==='crab-chief'&&c.nm==='Island Hopper coastal shelf · reused sand/shore geometry')return 'continuous beach/seabed shelf';
   if(id==='jungle-minefield'){
     if(c.t==='platform'&&c.nm==='Continuous buried jungle soil'&&c.tex==='dirt')return 'continuous soil extends underneath the containment banks; no exposed coping';
     if(c.t==='mesh'&&c.nm==='Continuous enclosed tunnel collision'&&c.invisible)return 'continuous interior bore has no exposed edge';

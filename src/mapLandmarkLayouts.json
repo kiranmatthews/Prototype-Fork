@@ -1279,122 +1279,122 @@
     ]
   },
   "crab-chief": {
-    "theme": "High Chief Uga Ha ku in his reef pavilion",
+    "theme": "Caldera Vert: a smouldering crater cone between basalt crags",
     "pieces": [
       {
-        "asset": "pavilion",
+        "asset": "volcano",
         "p": [
+          0.5,
           0,
-          0,
-          -16.6
+          -17
         ],
-        "extent": 20,
-        "yaw": 0
-      },
-      {
-        "asset": "chief",
-        "p": [
-          0,
-          0,
-          -9
-        ],
-        "extent": 13.2,
-        "yaw": -8
-      },
-      {
-        "asset": "brazier",
-        "p": [
-          -8.6,
-          0,
-          -8.0
-        ],
-        "extent": 5.6,
-        "yaw": 0
-      },
-      {
-        "asset": "brazier",
-        "p": [
-          8.6,
-          0,
-          -8.0
-        ],
-        "extent": 5.6,
-        "yaw": 0
-      },
-      {
-        "asset": "tiki",
-        "p": [
-          -13,
-          0,
-          -7
-        ],
-        "extent": 13,
-        "yaw": 0,
+        "extent": 22,
+        "yaw": 10,
         "size": [
-          4.1296,
-          13.0,
-          3.4661
+          22.0,
+          11.0,
+          19.4118
         ]
       },
       {
-        "asset": "tiki",
+        "asset": "basalt",
+        "p": [
+          -12.5,
+          0,
+          -10.5
+        ],
+        "extent": 12,
+        "yaw": 25,
+        "size": [
+          8.8,
+          12,
+          7.2
+        ]
+      },
+      {
+        "asset": "basalt",
         "p": [
           13,
           0,
-          -7
+          -9.5
         ],
-        "extent": 13,
-        "yaw": 0,
+        "extent": 10.5,
+        "yaw": -35,
         "size": [
-          4.1296,
-          13.0,
-          3.4661
+          7.7,
+          10.5,
+          6.3
         ]
       },
       {
-        "asset": "brazier",
+        "asset": "basalt",
         "p": [
-          -8,
+          -7.5,
+          0,
+          -9
+        ],
+        "extent": 6.5,
+        "yaw": 70,
+        "size": [
+          4.77,
+          6.5,
+          3.9
+        ]
+      },
+      {
+        "asset": "basalt",
+        "p": [
+          8.5,
           0,
           6
         ],
         "extent": 4,
-        "yaw": 0
+        "yaw": -40,
+        "size": [
+          2.93,
+          4,
+          2.4
+        ]
       },
       {
-        "asset": "brazier",
+        "asset": "basalt",
         "p": [
-          8,
+          -8.5,
           0,
-          6
+          6.5
         ],
-        "extent": 4,
-        "yaw": 0
+        "extent": 3.2,
+        "yaw": 150,
+        "size": [
+          2.35,
+          3.2,
+          1.92
+        ]
       },
       {
         "asset": "palm",
         "p": [
-          -18,
+          -19,
           0,
-          -11
-        ],
-        "extent": 19,
-        "yaw": 0
-      },
-      {
-        "asset": "palm",
-        "p": [
-          17,
-          0,
-          -12
+          -14
         ],
         "extent": 17,
         "yaw": 0
+      },
+      {
+        "asset": "palm",
+        "p": [
+          19,
+          0,
+          -15
+        ],
+        "extent": 15,
+        "yaw": 40
       }
     ],
     "footprint": [
-      45,
-      37
+      46,
+      38
     ]
   },
   "waterpark": {

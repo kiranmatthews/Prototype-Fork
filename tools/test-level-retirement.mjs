@@ -12,7 +12,7 @@ try {
   const api = await server.ssrLoadModule('/src/level.ts');
   const { debugLevelMenu } = await server.ssrLoadModule('/src/debugLevelMenu.ts');
   const retired = ['backport-lab', 'warehouse-reference', 'mall', 'cave-collapse', 'meshylook-thorns',
-    'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming'];
+    'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming', 'crab-chief', 'bonus-crab-chief'];
   const data = {
     v: 1, name: 'My edited copy', spawn: [0, .1, 0], killY: -10,
     caveCollapse: { speed: 2 },

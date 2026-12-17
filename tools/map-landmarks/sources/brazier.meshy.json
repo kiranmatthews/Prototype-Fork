@@ -1,0 +1,47 @@
+{
+  "note": "Provenance of the world map brazier, packed by tools/map-landmarks/pack.py from brazier.glb. It was generated in October 2026 for an arena that has since been retired. Paths below are as recorded then; the reference image is now brazier-reference.png and the packed source is brazier.glb.",
+  "provider": "Meshy",
+  "cliVersion": "0.3.1",
+  "creditPolicy": "Existing Meshy credits only; no purchase or upgrade. 50-credit internal submission guard, 45 actual credits consumed.",
+  "referenceProvider": "OpenAI built-in imagegen",
+  "reference": {
+    "file": "tools/crab-chief-assets/references/brazier-v2.png",
+    "sha256": "ab24b6fdf0794be9c4470f10b2bc404776176e23c4a5346e46cd9fad046ba4d2",
+    "authoringIntent": "Single orange and ivory conch-shell ceremonial brazier on a rope-wrapped carved timber and aged brass pedestal with turquoise accents; isolated whole object, low-poly textured game prop reference."
+  },
+  "task": {
+    "resource": "image-to-3d",
+    "state": "SUCCEEDED",
+    "operationId": "97588b4c-30c6-4d60-8852-8926c5f0d9ad",
+    "createdAt": "2026-10-02T12:24:13.335584+00:00",
+    "estimatedCredits": 15,
+    "payload": {
+      "image_url": "tools/crab-chief-assets/references/brazier-v2.png",
+      "model_type": "smart-topology",
+      "ai_model": "meshy-t2",
+      "target_polycount": 1500,
+      "should_texture": true,
+      "enable_pbr": false,
+      "texture_resolution": "2k",
+      "target_formats": [
+        "glb"
+      ]
+    },
+    "balanceBefore": 1471,
+    "reference": "tools/crab-chief-assets/references/brazier-v2.png",
+    "referenceSha256": "ab24b6fdf0794be9c4470f10b2bc404776176e23c4a5346e46cd9fad046ba4d2",
+    "id": "01a0fc92-7eb1-7400-b01c-9148795b1f8a",
+    "checkedAt": "2026-10-02T12:54:40.027258+00:00",
+    "progress": 100,
+    "consumedCredits": 15,
+    "finishedAt": 1790943938871,
+    "expiresAt": 1791203138871,
+    "downloads": [
+      {
+        "path": ".img2threejs/crab-chief/brazier-v2/downloads/model.glb",
+        "bytes": 4117960,
+        "sha256": "bda3153030e5cbaa156127d312d8b87949b5d4866581fb76e68cf717449be84e"
+      }
+    ]
+  }
+}

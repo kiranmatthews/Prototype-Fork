@@ -45,7 +45,7 @@ try{
    await page.getByRole('button',{name:'LEVEL SELECT',exact:true}).click();
    await page.locator('[data-level-key="crab-chief"]').dblclick();
    await page.getByRole('button',{name:'SWITCH LEVEL',exact:true}).click();
-   await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='crab-chief'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
+   await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='caldera-vert'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
    assert.ok(await page.evaluate(()=>window.__game.getBossDiagnostics()));
    assert.equal(await page.locator('.boss-name').textContent(),'HIGH CHIEF UGA HA KU');
    await page.keyboard.press('p');await page.waitForTimeout(400);
@@ -56,7 +56,7 @@ try{
    await page.evaluate(()=>{window.__game.campaign.active.levels['crab-chief'].cleared=true;});
    await page.getByRole('button',{name:'Next island',exact:true}).click();
    await page.locator('[data-level-key="crab-chief"]').dblclick();
-   await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='crab-chief'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
+   await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='caldera-vert'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
    assert.equal(await page.locator('.boss-name').textContent(),'HIGH CHIEF UGA HA KU');
    await page.waitForTimeout(500);await page.screenshot({path:output+'/production-chief-full.png'});
    checks.push({render:'full',bossName:'High Chief Uga Ha ku',healthHUD:true});

@@ -8,7 +8,7 @@ import { MapLevelPresentation, mapTrialTime } from "./mapLevelPresentation";
 import { COLOURED_GEMS } from './colouredGems';
 import {
   CAMPAIGN_START_LEVEL_KEY, CAMPAIGN_ISLANDS,
-  campaignLevelByKey, levelAllowsCrystal,
+  campaignLevelByKey, campaignHasCourseRewards, levelAllowsCrystal,
   defaultMedalTimes, earnedTimeMedal, TIME_MEDALS, type MedalTimes,
   type CampaignStore,
 } from "./campaign";
@@ -168,6 +168,16 @@ export class WorldMapUI {
       cup.textContent = progress?.cup ? `🏆 ${definition.name.toUpperCase()} EARNED` : `WIN THE ${definition.name.toUpperCase()}`;
       this.collectibleRow.append(cup);
     }
+    // A boss slot has nothing to collect. As in Level Select, its card names the fight instead of
+    // showing sockets that could never be filled.
+    const fight = !definition.placeholder && !definition.competition && !campaignHasCourseRewards(definition)
+      ? t(progress?.cleared ? "BOSS DEFEATED" : "BOSS FIGHT") : undefined;
+    if (fight) {
+      this.collectibleRow.replaceChildren();
+      const line = node("span", `world-map-collectible${progress?.cleared ? " earned" : ""}`);
+      line.textContent = fight;
+      this.collectibleRow.append(line);
+    }
     const trialUnlocked = this.campaign.runModesUnlocked(definition.levelId);
     const relicTarget = this.callbacks.getRelicTarget?.(definition.levelId) ?? definition.relicTime;
     const targets = this.callbacks.getMedalTargets?.(definition.levelId) ?? defaultMedalTimes(relicTarget);
@@ -183,7 +193,7 @@ export class WorldMapUI {
     this.presentation.select({ key: definition.progressKey, name: label(definition.name),
       allowsCrystal: levelAllowsCrystal(definition.levelId),
       colouredGem: definition.colouredGem,
-      earned: rewards.map(([, earned]) => earned), competition: definition.competition, cup: progress?.cup === true, status:definition.placeholder ? t('COMING SOON') : undefined, trialUnlocked, times: [...times], target: targets.gold, targets, medal }, immediate);
+      earned: rewards.map(([, earned]) => earned), competition: definition.competition, cup: progress?.cup === true, status:definition.placeholder ? t('COMING SOON') : fight, trialUnlocked, times: [...times], target: targets.gold, targets, medal }, immediate);
   }
 
   private actionButton(

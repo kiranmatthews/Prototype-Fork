@@ -67,8 +67,7 @@ try {
     const parentBoss = parentLevel.boss;
     // A partially completed encounter fixture proves that bonus travel neither
     // reconstructs the chief nor resets its phase, health or attack timeline.
-    if (parentBoss) Object.assign(parentBoss, { state: 'volley-tell', stateTime: .4,
-      phase: 2, health: 5, charge: .6, playerHealth: 2, hits: 4 });
+    if (parentBoss) Object.assign(parentBoss, { phase: 2, health: 5 });
     const bossBefore = parentBoss ? JSON.stringify(parentBoss.diagnostics) : null;
     const parentCrate = parentLevel.crates.find(crate => !crate.bang && !crate.nitroBang);
     const count = bonusCrateCount(parentId);

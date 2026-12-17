@@ -340,7 +340,8 @@ function scan(path) {
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const callee = node.expression.getText(file);
       let idx;
-      if (/^(sfx|this\.audio)\.(play|playManaged|setLoop|playJump|countdownBeep|waterPlop)$/.test(callee))
+      if (/^(sfx|this\.audio)\.(play|playManaged|setLoop|playJump|countdownBeep|waterPlop|synth)$/.test(callee))
+        // (a synth voice is named, not a recording, so its name is not looked up)
         idx = /setLoop|playManaged/.test(callee) ? 1 : /\.play$/.test(callee) ? 0 : -1;
       else if (/^(this\.playCrateSound|this\.shot)$/.test(callee)) idx = 1;
       else if (
@@ -369,14 +370,18 @@ function scan(path) {
           .getText(file)
           .replace(/\s+/g, ' ')
           .replace(/\s*\/\/[^\n]*/g, '');
-        calls.push({ path, at, owner, text: callee === 'this.sound.mix' ? 'this.sound.mix(…)' : text });
+        calls.push({
+          path, at, owner,
+          // (a synth voice builds its sound inline: the name is what reads)
+          text: callee === 'this.sound.mix' ? 'this.sound.mix(…)' : callee === 'sfx.synth' ? `sfx.synth(${node.arguments[0].getText(file)}, …)` : text,
+        });
       }
     }
     ts.forEachChild(node, (child) => walk(child, owner));
   };
   walk(file, 'module');
   // Catch an overlooked overload or receiver before accepting the report.
-  const direct = /\bsfx\.(?:play|playJump|setLoop|playManaged|waterPlop|countdownBeep)\s*\(/g;
+  const direct = /\bsfx\.(?:play|playJump|setLoop|playManaged|waterPlop|countdownBeep|synth)\s*\(/g;
   assert.equal(
     calls.slice(before).filter((c) => /^sfx\./.test(c.text)).length,
     (source.match(direct) || []).length,

@@ -54,7 +54,6 @@ function reviewQuery(file) {
   if (/boardwalk-play/.test(file)) level = 'beachfront';
   if (/bone-yard/.test(file)) level = 'bone-yard';
   if (/treehouse-trail/.test(file)) level = 'treehouse-trail';
-  if (/crab-chief/.test(file)) level = 'crab-chief';
   if (/world-map-skid/.test(file)) level = 'warproom';
   if (/bonus-presentation/.test(file)) level = 'crate-primer';
   if (/milk-distance/.test(file)) level = 'test';

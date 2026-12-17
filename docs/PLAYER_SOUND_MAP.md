@@ -498,7 +498,7 @@ These original media files are also pinned. Native park audio uses its own asset
 
 ## Source index
 
-265 direct mixer calls among 361 call sites and table entries. Counts include stop branches, helper layers and multiple uses of shared recordings. Dynamic expressions show the runtime choices. This is a static index, not a count of unique sounds or successful plays.
+272 direct mixer calls among 373 call sites and table entries. Counts include stop branches, helper layers and multiple uses of shared recordings. Dynamic expressions show the runtime choices. This is a static index, not a count of unique sounds or successful plays.
 
 ### src/audio.ts
 
@@ -511,18 +511,30 @@ These original media files are also pinned. Native park audio uses its own asset
 | [441](../src/audio.ts#L441) | `tone` | `ctx.createOscillator()` |
 | [459](../src/audio.ts#L459) | `tone` | `this.ctx.createOscillator()` |
 
-### src/boss/crabChief.ts
+### src/boss/calderaVoice.ts
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [136](../src/boss/crabChief.ts#L136) | `enter` | `sfx.play('woosh', .5, .55)` |
-| [137](../src/boss/crabChief.ts#L137) | `enter` | `sfx.play('tntBoom', .38, .8)` |
-| [139](../src/boss/crabChief.ts#L139) | `enter` | `sfx.play('woosh2', .6, .65)` |
-| [223](../src/boss/crabChief.ts#L223) | `step` | `sfx.play('crystalGet', .7, .8)` |
-| [241](../src/boss/crabChief.ts#L241) | `step` | `sfx.play('crateBreak1',.9,.65)` |
-| [242](../src/boss/crabChief.ts#L242) | `step` | `sfx.play('lifeGet',.9,.9)` |
-| [247](../src/boss/crabChief.ts#L247) | `step` | `sfx.play('takeDamage', .65, .95)` |
-| [279](../src/boss/crabChief.ts#L279) | `fireVolley` | `sfx.play('woosh3', .4, 1.6)` |
+| [68](../src/boss/calderaVoice.ts#L68) | `oscillator` | `ctx.createOscillator()` |
+| [98](../src/boss/calderaVoice.ts#L98) | `lfo` | `ctx.createOscillator()` |
+| [105](../src/boss/calderaVoice.ts#L105) | `oscillator` | `ctx.createOscillator()` |
+| [128](../src/boss/calderaVoice.ts#L128) | `slam` | `sfx.synth('colossusSlam', …)` |
+| [138](../src/boss/calderaVoice.ts#L138) | `splash` | `sfx.synth('colossusSplash', …)` |
+| [146](../src/boss/calderaVoice.ts#L146) | `roar` | `sfx.synth('colossusRoar', …)` |
+| [150](../src/boss/calderaVoice.ts#L150) | `howl` | `sfx.synth('colossusHowl', …)` |
+| [154](../src/boss/calderaVoice.ts#L154) | `laugh` | `sfx.synth('colossusLaugh', …)` |
+| [161](../src/boss/calderaVoice.ts#L161) | `grunt` | `sfx.synth('colossusGrunt', …)` |
+| [165](../src/boss/calderaVoice.ts#L165) | `scrape` | `sfx.synth('colossusScrape', …)` |
+| [167](../src/boss/calderaVoice.ts#L167) | `lfo` | `ctx.createOscillator()` |
+| [178](../src/boss/calderaVoice.ts#L178) | `inhale` | `sfx.synth('colossusInhale', …)` |
+| [185](../src/boss/calderaVoice.ts#L185) | `fire` | `sfx.synth('colossusFire', …)` |
+| [187](../src/boss/calderaVoice.ts#L187) | `lfo` | `ctx.createOscillator()` |
+| [199](../src/boss/calderaVoice.ts#L199) | `kick` | `sfx.synth('colossusKick', …)` |
+| [207](../src/boss/calderaVoice.ts#L207) | `eyeStrike` | `sfx.synth('colossusEyeStrike', …)` |
+| [217](../src/boss/calderaVoice.ts#L217) | `opening` | `sfx.synth('colossusOpening', …)` |
+| [225](../src/boss/calderaVoice.ts#L225) | `crack` | `sfx.synth('colossusCrack', …)` |
+| [236](../src/boss/calderaVoice.ts#L236) | `collapse` | `sfx.synth('colossusCollapse', …)` |
+| [245](../src/boss/calderaVoice.ts#L245) | `fall` | `sfx.synth('colossusFall', …)` |
 
 ### src/carlisleHarbourSound.ts
 

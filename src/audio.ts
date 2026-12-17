@@ -434,6 +434,22 @@ class SfxEngine {
     this.managedShots.set(id,cancel);return cancel;
   }
 
+  /**
+   * A procedural one-shot through the SFX bus. `build` wires its own nodes into `out` and returns
+   * the seconds until it has fallen silent; the bus connection is let go then.
+   */
+  synth(name:string,build:(ctx:AudioContext,out:GainNode,now:number)=>number,vol=1):void {
+    try{
+      const ctx=this.ctx,scale=vol*this.emitterGain;
+      if(!ctx||!this.sfxBus||ctx.state!=='running'){this.report(name,name,this.emitterChannel,'unavailable');return;}
+      if(scale<=.001)return;
+      const out=ctx.createGain();out.gain.value=scale;out.connect(this.sfxBus);
+      const seconds=build(ctx,out,ctx.currentTime);
+      window.setTimeout(()=>{try{out.disconnect();}catch{/* already gone */}},Math.max(.05,seconds)*1000+150);
+      this.report(name,name,this.emitterChannel,'play');
+    }catch{/* Audio availability never owns the fight. */}
+  }
+
   /** A short descending water impact and spray through the existing SFX bus. */
   waterPlop():void {
     try{

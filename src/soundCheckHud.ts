@@ -112,7 +112,7 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
     ['rooftop-relay','Rain and thunder'],
     ['carlisle-coast','Carlisle harbour'], ['nightworks-after-hours','Nightworks enemies'],
     ['ghost-train','Ghost enemies'], ['jungle-cup','Competition skating'],
-    ['crab-chief','Boss phases'], ['rolling-bones','Boulder chase'],
+    ['caldera-vert','Boss phases'], ['rolling-bones','Boulder chase'],
     ['jungle-minefield','Minefields'],
     ['coastal-street-run','Kite towing and scrapes'],
     ['side-platform-lab','Moving rails and creature hazards'], ['shopify-beach','Park skating and transfers'], ['warproom','World map'],

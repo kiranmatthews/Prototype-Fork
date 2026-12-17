@@ -8,7 +8,7 @@ The damage result and the presentation are separate. The controller still owns c
 | Faster balance loss, missed trick, PvP knockdown, ordinary cliff tumble | Intact physics tumble and supported shoulder-roll recovery | Loss of control alone does not imply a destructive impact. |
 | Wall/clothesline, low trip, rail impact, or huge-drop landing at any nonfatal speed | Connected body with incident-specific tumble, loose spring limbs, and supported recovery | Severity changes the motion, never separates a recoverable body. |
 | Fatal TNT/nitro/explosion | All pieces scatter away from the actual blast centre with an upward fan | Explosion direction comes from the source. |
-| Fatal descending metal crate, active crusher, rolling stone, overhead descending hopper, or direct chief claw slam | Low outward scatter, downward impulse and individual segment compression/rebound | A crushing hit spreads pieces close to the floor instead of launching a firework. |
+| Fatal descending metal crate, active crusher, rolling stone, overhead descending hopper, or the caldera colossus's fist slam or a pour into his mouth | Low outward scatter, downward impulse and individual segment compression/rebound | A crushing hit spreads pieces close to the floor instead of launching a firework. |
 | Ordinary enemy/projectile contact, pit, lethal floor or water | Intact authored defeat; unsupported corpses continue into a tumble | Keep quiet/unsupported deaths legible and avoid gratuitous scattering. |
 | A bail becomes fatal | Blast/crush can start the existing fatal breakup; other fatal causes stay intact | Charge one life and hand over to the established death path. |
 

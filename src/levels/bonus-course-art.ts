@@ -1,6 +1,6 @@
 import type { CustomAtmosphereData, CustomComponent, DecorKind } from '../level';
 
-export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate' | 'boneyard' | 'reefchief';
+export type BonusArtTheme = 'desert' | 'treehouse' | 'jungle' | 'coast' | 'cloud' | 'nightworks' | 'beach' | 'street' | 'islands' | 'gate' | 'blockworks' | 'chimeworks' | 'waterpark' | 'afterhours' | 'terraces' | 'skyline' | 'junglecup' | 'waterparkcup' | 'primer' | 'switchyard' | 'gauntlet' | 'pirate' | 'boneyard';
 type P = [number, number, number];
 
 // Each bonus is a little place in its parent's world. All architecture belongs
@@ -398,34 +398,6 @@ export function bonusCourseArt(theme: BonusArtTheme, end: number): CustomCompone
         block('Amber low impact-bay cushion', x + 1.5, -1.9, -22, 3, .8, 1, '#c5af79');
       });
       break;
-    case 'reefchief':
-      block('Warm lagoon beyond the treasury', end / 2, -6, -33, end + 40, .35, 40, '#6b9c95');
-      stations.forEach(x => {
-        for (let tier = 0; tier < 2; tier++) block('Coralstone treasury terrace', x, -3 + tier * 1.2, -25, 23 - tier * 3, 1.2, 14 - tier * 2, '#c4ad86', 'stone');
-        for (const side of [-1, 1]) {
-          block('Pearl treasury coralstone pier', x + side * 6, -.6, -26, 1.8, 10.5, 2.4, '#cbb898', 'stone');
-          block('Sea-green pier capital', x + side * 6, 9.9, -26, 3.1, .7, 3.3, '#79a195', 'stone');
-        }
-        const v: number[] = [0, 0, .3], ids: number[] = [], panels = 12;
-        for (let n = 0; n <= panels; n++) {
-          const a = n / panels * Math.PI;
-          v.push(Math.cos(a) * 8, Math.sin(a) * 8, n % 2 ? -.25 : .25);
-          if (n < panels) ids.push(0, n + 1, n + 2);
-        }
-        mesh('Great Pacific shell treasury fan', [x, 8, -26], v, ids, '#d4b29d');
-        for (let n = 1; n < 6; n++) {
-          const a = n / 6 * Math.PI;
-          beam('Shell fan carved rib', [x, 8, -25.45], [x + Math.cos(a) * 8, 8 + Math.sin(a) * 8, -25.45], .14, '#e1cab0');
-        }
-        block('Ceremonial pearl altar', x, -.6, -21, 5, 2.2, 4, '#769c90', 'stone');
-        oval('Chiefs treasury pearl', [x, 1.6, -21], [3.1, 3.1, 3.1], '#dfd9bf');
-        for (const side of [-1, 1]) mesh('Carved coral claw crest', [x + side * 8.5, -.5, -20],
-          [-.6, 0, 0, .6, 0, 0, -2.1, 2.5, 0, -2.6, 5, 0, -.35, 3.1, 0, .35, 3.1, 0, 2.6, 5, 0, 2.1, 2.5, 0],
-          [0, 2, 4, 0, 4, 1, 2, 3, 4, 1, 5, 7, 1, 0, 5, 5, 6, 7], '#bd8b74');
-        beam('Coral branch trunk', [x - 9, -1.8, -16], [x - 10, 2.3, -16], .35, '#aa8d7b');
-        beam('Forked coral branch', [x - 9.6, .4, -16], [x - 7.8, 2, -16], .28, '#c2a38a');
-      });
-      break;
     case 'terraces':
       land('#658372', 'stone');
       stations.forEach((x, i) => {
@@ -459,7 +431,7 @@ export function bonusArtAtmosphere(theme: BonusArtTheme): { atmosphere: CustomAt
     islands: '#b4d4c7', gate: '#a5b08e', blockworks: '#b9c7c2', chimeworks: '#b7c6b4',
     waterpark: '#ccc9ab', afterhours: '#2d4157', terraces: '#b0c4a2', skyline: '#d3cfad',
     junglecup: '#b6c6a6', waterparkcup: '#c9d0b8', primer: '#bfcaad', switchyard: '#b4c3ae', gauntlet: '#b3ac91',
-    pirate: '#294b58', boneyard: '#859b93', reefchief: '#cfb39c',
+    pirate: '#294b58', boneyard: '#859b93',
   };
   const night = theme === 'nightworks' || theme === 'afterhours' || theme === 'pirate';
   return { keepPlayFog: true, atmosphere: {

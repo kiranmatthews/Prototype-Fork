@@ -39,7 +39,7 @@ import { MAYFIELD_MALL_LEVEL } from './levels/mayfield-mall';
 import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { SHOPIFY_ATLANTIS_LEVEL } from './levels/shopify-atlantis';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
-import { CRAB_CHIEF_LEVEL } from './levels/crab-chief';
+import { CALDERA_VERT_LEVEL } from './levels/caldera-vert';
 import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
 import { BONE_YARD_LEVEL } from "./levels/bone-yard";
@@ -61,7 +61,6 @@ import { jungleFruitClusters } from "./levels/fruit-clusters";
 // Read by the presentation of individual built-ins.
 import { carlislePoint, CARLISLE_RELAY_SECTIONS, CARLISLE_RELAY_STOPS } from './levels/carlisle-tidal-relay';
 import { elevationAtZ } from './levels/desert-canyon';
-import { REEF } from './levels/crab-chief';
 import { MOTU_STANDS, MOTU_SUN, motuStandPoint } from './levels/motu-beach-art';
 import { MOTU_SIGNS, MOTU_PALETTE } from './levels/motu-festival';
 
@@ -89,7 +88,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   ...UNITY_PORT_LEVELS,
   { id: 'drowned-crown', name: PIRATE_WRECK_LEVEL.name, data: PIRATE_WRECK_LEVEL },
   ...BONUS_LEVEL_ENTRIES,
-  { id: 'crab-chief', name: CRAB_CHIEF_LEVEL.name, data: CRAB_CHIEF_LEVEL },
+  { id: 'caldera-vert', name: CALDERA_VERT_LEVEL.name, data: CALDERA_VERT_LEVEL },
   { id:'ghost-train', name:GHOST_TRAIN_LEVEL.name, data:GHOST_TRAIN_LEVEL },
   {
     id: "codex-lab",
@@ -133,8 +132,6 @@ const sources = {
   carlislePoint, CARLISLE_RELAY_SECTIONS, CARLISLE_RELAY_STOPS,
   // src/desertContacts.ts
   elevationAtZ,
-  // src/boss/crabChief.ts, src/boss/meshyChiefModel.ts
-  REEF,
   // src/motuBeachPresentation.ts
   MOTU_STANDS, MOTU_SUN, motuStandPoint, MOTU_SIGNS, MOTU_PALETTE,
 };

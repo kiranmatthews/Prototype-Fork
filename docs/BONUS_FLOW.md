@@ -35,7 +35,7 @@ Campaign courses with bonus platforms use `resolveBonusLevel(parentId)` in `src/
 
 Ordinary courses use their raised bonus platforms. Temple Terraces and Temple Skyline have explicit pads beside their skating line. Crate Primer, Switchyard and Clockwork Gauntlet now supply the three replacement bonus layouts above. They and their former nested bonuses are retired from the campaign, editor menu and published pack. Map point indices remain reserved for old saves; the travel route connects Jungle Gate directly to The Drowned Crown.
 
-Boss and competition levels have no bonus pad, scorecard action, detour or bonus-box tally. Runtime construction ignores authored bonus components in older boss editor exports. Ordinary courses and unknown editor courses retain their bonus behavior.
+Boss and competition levels have no bonus pad, scorecard action, detour or bonus-box tally. Runtime construction ignores authored bonus components in a boss level. Ordinary courses and unknown editor courses retain their bonus behavior.
 
 Parent all-box totals use the selected room's actual breakable crates, excluding metal, metal arrows and switches. Completing a detour banks its broken-box count and locks that visit's entrance. Failing restores the original parent fruit/lives purse and leaves the bonus retryable. An ordinary exit with boxes left behind remains valid. A bonus detour contributes to the **parent's** gem objective; the direct standalone editor versions award their own gem before their gate. Main-only puzzle-course regression runs now correctly finish without a gem until the linked bonus boxes are also earned.
 

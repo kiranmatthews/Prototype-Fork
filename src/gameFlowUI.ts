@@ -77,6 +77,8 @@ export type ResultsScreenState =
       boxGem: boolean;
       comboGem: boolean;
       firstClear: boolean;
+      /** A boss was beaten: the tally names the victory instead of counting boxes. */
+      boss?: boolean;
       timeTrialUnlocked?: boolean;
       relicTarget?: number;
       medalTimes?: MedalTimes;
@@ -1732,7 +1734,10 @@ export class GameFlowUI {
         <div class="game-results-bests"><span>${t("YOUR BEST TIMES")}</span><strong>${bestTimes.map((time) => this.formatTime(time)).join(" · ") || "—"}</strong></div>`;
       tally.querySelector('.game-results-medal')?.append(rewardSlot('medal', !!medal, medal));
     } else {
-      tally.innerHTML = `
+      tally.innerHTML = state.boss
+        ? `
+        <div><strong>${t("BOSS DEFEATED")}</strong></div>`
+        : `
         <div><span>${t("BOXES")}</span><strong>${state.boxes} / ${state.totalBoxes}</strong></div>`;
       if (state.timeTrialUnlocked) {
         const trial = element("div", "game-results-trial-unlocked");

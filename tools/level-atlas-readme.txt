@@ -1,5 +1,5 @@
 LEVEL ATLAS — CODEX / SOL
-26 campaign levels, including branches, cups, and the Crab Chief encounter.
+26 campaign levels, including branches, cups, and the boss encounter.
 Bonus stages, the world-map hub, room interiors, retired levels and debug-only
 courses are outside this pack. Bonus entrances inside main levels are shown.
 
@@ -61,8 +61,8 @@ The faint dashed camera lane is not a guaranteed traversable path.
 Start, checkpoints, crystal, bonus entrance and finish retain world positions.
 Checkpoint dots are respawn feet positions. Fruit, enemies and crates retain
 their runtime positions; small icons exaggerate size for legibility.
-Cups finish through scoring rules. Crab Chief finishes through the encounter;
-its logical gate, fully extended tongue and formed ramp are separately named.
+Cups finish through scoring rules. The boss level finishes through the
+encounter; its logical gate is separately named.
 
 ACCURACY AND SNAPSHOT
 The exporter constructs the real Level with the public level pack loaded

@@ -11,9 +11,9 @@ const output=process.env.PIRATE_WRECK_OUTPUT??join(tmpdir(),'pirate-wreck');awai
 await withBlockworksRuntime(async r=>{
  const {normalizeCustomLevelData,findLevel}=await r.server.ssrLoadModule('/src/level.ts');
  const {campaignLevelById}=await r.server.ssrLoadModule('/src/campaign.ts');
- for(const id of ['drowned-crown','crab-chief']){
+ for(const id of ['drowned-crown','caldera-vert']){
   const def=campaignLevelById(id);assert.ok(def&&findLevel(def.levelId),`${id}: map destination must resolve to a real level`);
-  assert.ok((await stat(new URL(`../public/level-previews/${def.progressKey}.jpg`,import.meta.url))).size>5000,`${id}: missing real preview`);
+  assert.ok((await stat(new URL(`../public/level-previews/${def.previewKey??def.progressKey}.jpg`,import.meta.url))).size>5000,`${id}: missing real preview`);
  }
  // Bone Yard is still an editor playground, deliberately outside the campaign.
  assert.ok(findLevel('bone-yard'));assert.equal(campaignLevelById('bone-yard'),null);

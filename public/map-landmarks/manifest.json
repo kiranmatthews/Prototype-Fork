@@ -683,44 +683,8 @@
     "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
     "generation": null
   },
-  "chief": {
-    "source": "public/boss/crab-chief.glb",
-    "sourceSha256": "0e303a2032f0870dfc13167a81bd7b33c9327294b7530bc62c1b06356d673884",
-    "sha256": "ef7793160c8b48251c93aa09bb94e3a35dea71f0fe7cc8194c6ae5eacb908843",
-    "bytes": 784328,
-    "triangles": 7667,
-    "size": [
-      0.9831990599632263,
-      1.0,
-      0.40254902839660645
-    ],
-    "textures": "original full resolution; no atlas downsampling",
-    "triangleReduction": false,
-    "distanceLod": false,
-    "originalUVsPreserved": true,
-    "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
-    "generation": null
-  },
-  "pavilion": {
-    "source": "public/boss/reef-pavilion.glb",
-    "sourceSha256": "ac4b55d5e93c6c735b8958287827a68cde8d8e8ea279f86c45306b3fce320b3c",
-    "sha256": "fc2b449eba1d3aaa4206b402991cbcaafe8b90272ebb2e2172ab1654abb6acc2",
-    "bytes": 482968,
-    "triangles": 2843,
-    "size": [
-      1.0,
-      0.8560029864311218,
-      0.9176750183105469
-    ],
-    "textures": "original full resolution; no atlas downsampling",
-    "triangleReduction": false,
-    "distanceLod": false,
-    "originalUVsPreserved": true,
-    "geometry": "original near surfaces; existing node transforms baked; duplicate LODs omitted",
-    "generation": null
-  },
   "brazier": {
-    "source": "public/boss/reef-brazier.glb",
+    "source": "tools/map-landmarks/sources/brazier.glb",
     "sourceSha256": "ba03f4fe1ad5db3e6ef30114e207f3558e0b7d9235847aa9c2a4215aee6ba6f8",
     "sha256": "13b566657c9c0b61b4415f3a9b7c6adda358513d8332feaca44b91a788cf869f",
     "bytes": 188096,

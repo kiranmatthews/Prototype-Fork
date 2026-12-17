@@ -108,7 +108,7 @@ import type { WaterStudioHandle } from "./waterstudio";
 import { inputPrompts } from "./inputPrompts";
 import { GameInterfaceSurface } from "./gameInterfaceSurface";
 import { BossPresentation } from './boss/presentation';
-import { ChiefCamera } from './boss/camera';
+import { ColossusCamera } from './boss/colossusCamera';
 import { ResultsPresentation } from "./resultsPresentation";
 import { GameFlowVortexHost } from "./gameFlowVortex";
 import {
@@ -319,6 +319,8 @@ const mapSunOffset = new THREE.Vector3();
 const JUNGLE_SUN_OFFSET = new THREE.Vector3(-36, 62, 28);
 const PAINTERLY_JUNGLE_SUN_OFFSET = new THREE.Vector3(-36, 62, -16);
 const authoredSunOffset = new THREE.Vector3();
+const bossGlowDirection = new THREE.Vector3(.15,-1,.4).normalize();
+let bossLighting = false;
 const desertShadowFocus = new THREE.Vector3();
 let drownedCrownLighting:DrownedCrownLighting|undefined;
 let mapIslandLighting:MapIslandLighting|undefined;
@@ -361,6 +363,14 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   }
   if(!level.isCampaignMap&&level.atmosphere?.sunDirection)
     offset=authoredSunOffset.fromArray(level.atmosphere.sunDirection).normalize().multiplyScalar(desert?400:90);
+  // A boss hull turns under the lights: its level space is the pipe's, so the
+  // world's sun, sky and lava glow are carried into it every frame.
+  if(level.boss){
+    offset=level.boss.worldDirectionToLevel(authoredSunOffset.fromArray(level.atmosphere?.sunDirection??[.3,.8,.5]).normalize(),authoredSunOffset).multiplyScalar(90);
+    level.boss.worldDirectionToLevel(THREE.Object3D.DEFAULT_UP,hemi.position);
+    level.boss.worldDirectionToLevel(bossGlowDirection,fill.position).multiplyScalar(40);
+    bossLighting=true;
+  }else if(bossLighting){hemi.position.set(0,1,0);bossLighting=false;}
   const heatSun = competition && isCompetitionLevel(current.id) && !editorViewActive
     ? (current.id==='jungle-cup'?motuHeatLook(competition.runNumber):competition.heatLook).sunOffset : null;
   if(desert||park){
@@ -2567,7 +2577,7 @@ function showCampaignResults(): void {
       .map((candidate) => candidate.progressKey);
   campaign.updateInventory(player.lives, player.fruit);
   const result: ResultsScreenState = {
-    kind: "normal",
+    kind: "normal", boss: !!level.boss,
     levelName: definition?.name ?? current.name,
     boxes,
     totalBoxes: level.totalCrates,
@@ -4231,7 +4241,7 @@ const cameraViewFraming = new CameraViewFraming();
 const launchCamera = new LaunchCamera();
 const cameraFallHold = new CameraFallHold();
 const carlisleSceneryCamera = new CarlisleSceneryCamera();
-const chiefCamera = new ChiefCamera();
+const bossCamera = new ColossusCamera();
 const cameraHeroFraming = new CameraHeroFraming();
 const loopCameraFraming = new LoopCameraFraming();
 const cameraOverlayHeroFraming = new CameraHeroFraming();
@@ -4244,7 +4254,7 @@ function updateCamera(dt: number): void {
   periodicSightline.restore(camera);
   carlisleSceneryCamera.restore(camera);
   launchCamera.restore(camera);
-  chiefCamera.restore(camera);
+  bossCamera.restore(camera);
   parkChaseCamera.restoreOverlay(camera);
   loopCameraFraming.restore(camera);
   cameraViewFraming.restore(camera);
@@ -4296,8 +4306,9 @@ function updateCamera(dt: number): void {
   const parkOverlay = player.authoredSkateCamera && !((level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder);
   if (parkOverlay || parkChaseCamera.overlayActive)
     parkChaseCamera.overlay(camera, parkOverlay, dt, subject, player, level, input, frameStats.alpha);
-  chiefCamera.apply(camera,level.boss,subject,dt,framingSnap);
-  if(level.boss)camControlDir.copy(chiefCamera.heading);
+  bossCamera.apply(camera,level.boss,subject,dt,framingSnap);
+  // (the stick is read along the pipe itself, so a cue that swings the lens never turns the controls)
+  if(level.boss)camControlDir.copy(level.boss.controlHeading);
   // Bonus framing already holds the ground and tracks tall arcs. Keep side
   // shots parallel to the play plane, including authored side-view volumes.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
@@ -5063,7 +5074,8 @@ function advanceFrame(nowMs: number): void {
 
   settleParkArrival();
   // (nothing is stepped over the hole where a Shopify park's ground will be)
-  acc = level.parkPending ? 0 : acc + dt;
+  // (a boss may hold the simulation's clock for an instant: the blow that tells)
+  acc = level.parkPending ? 0 : acc + (level.boss ? level.boss.scaleTime(dt) : dt);
   let simSteps = 0;
   // Tiny epsilon prevents an exact half+half tick from being stranded one RAF
   // by binary floating-point error (the visible symptom is another repeated
@@ -5190,7 +5202,11 @@ function advanceFrame(nowMs: number): void {
     // Ordinary deaths hold the last shot. Authored water deaths frame the
     // visible splash surface; the respawn teleport restores the course rig.
     launchReview?.restoreCamera?.();
+    // The encounter's world is drawn between its last two fixed steps, like the rider.
+    level.boss?.setViewport(renderer.domElement.height);
+    level.boss?.present(renderAlpha);
     if (!level.boulder?.course?.cameraRun && (player.waterDeathSurface!==null||(player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
+    else bossCamera.hold(camera, level.boss, dt);
     launchReview?.afterCamera?.();
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
   // Puffs integrate on the RENDER clock, not the fixed step: they are pure
@@ -5311,6 +5327,7 @@ requestAnimationFrame(frame);
   getGameFlowSurfaceDiagnostics: () => gameFlow.gameFlowSurfaceDiagnostics,
   getInterfaceSurfaceDiagnostics: () => gameInterface.diagnostics,
   getBossDiagnostics: () => level.boss?.diagnostics ?? null,
+  bossCamera,
   bossUI,
   player,
   level,

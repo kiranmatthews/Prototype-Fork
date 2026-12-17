@@ -5,7 +5,9 @@ const base=process.argv[2]||'http://127.0.0.1:5178/';
 const browser=await chromium.launch({headless:true,channel:'chrome'}),errors=[];
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
- for(const [id,eye,look] of [['drowned-crown',[-42,26,-82],[0,15,-176]],['bone-yard',[20,19,9],[0,0,-45]],['crab-chief',[27,24,20],[0,3,-13]]]){
+ // The Uga Isles boss card (caldera-vert.jpg) is a frame of the fight itself, taken from the game canvas
+ // with the HUD hidden: a still from a free camera here would miss its tone mapping and the colossus's rise.
+ for(const [id,eye,look] of [['drowned-crown',[-42,26,-82],[0,15,-176]],['bone-yard',[20,19,9],[0,0,-45]]]){
   await page.goto(`${base}?playtest&level=${id}`);await page.waitForFunction(id=>window.__game?.getCurrentLevel().id===id&&!window.__game.gameFlow.blocksGameplay,id,{timeout:90000});
   const image=await page.evaluate(async({eye,look})=>{
    const THREE=await import('/node_modules/three/build/three.module.js'),g=window.__game;g.gameFlow.showPause({levelName:g.getLevel().name,inWarpRoom:false});

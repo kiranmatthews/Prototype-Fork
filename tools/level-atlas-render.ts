@@ -64,7 +64,6 @@ document.querySelector<HTMLButtonElement>('#start')!.onclick=async()=>{
    for(const [i,c]of level.crates.entries()){
     const key=crateKind(c);icons.push({id:'K'+String(i+1).padStart(4,'0'),kind:'crate',key,name:key.replaceAll('-',' ')+' crate',file:await portrait(c.mesh,'crate-'+key)});
    }
-   if(level.boss)icons.push({id:'BOSS',kind:'enemy',key:'crab-chief',name:'Crab Chief',point:level.boss.model.root.position.toArray(),file:await portrait(level.boss.model.root,'enemy-crab-chief')});
    const report={levelId:row.levelId,progressKey:row.progressKey,snapshotId:row.snapshotId,tiles,icons,pixelsPerMetre:ppm,groundMeshes:level.groundMeshes.length,sourceGroundMeshes:row.ground,assets:presentationAssets.diagnostics};
    await save(`${String(row.order).padStart(2,'0')}-${row.progressKey}.json`,report);reports.push(report);
    level.dispose();renderer.renderLists.dispose();
