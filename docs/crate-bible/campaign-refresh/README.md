@@ -37,4 +37,4 @@ Final required level checks, build and release-size gate pass: `44bce024d7abb2ed
 | Rolling Bones | Bonus: Moonbone Vault | [Evidence](rolling-bones/README.md) |
 | The Skystream | Bonus: Cumulus Cache | [Evidence](skystream/README.md) |
 
-Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. Ghost Train, Mayfield Mall, Factory Fuss and Temple of Embers (with Bonus: Ember Reliquary) were deleted on 17 December 2026; their reviews remain in the repository history. The archived totals describe the original review.
+Tunnelbore Tracks and Nightmare Grove now use Willowmill Cache. Ghost Train, Mayfield Mall, Factory Fuss and Temple of Embers (with Bonus: Ember Reliquary) were deleted on 17 December 2026; their reviews remain in the repository history. The Nightworks goblins (six in Torchlight Trouble, four in Guptus Eruptus) were deleted on the same day, and the Nightworks Fuse Store lost its background scenery. The archived totals describe the original review.

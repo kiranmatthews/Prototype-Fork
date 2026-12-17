@@ -95,7 +95,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | rumblewater-run | 2906 | 4 | bonusplatform, box, checkpoint, clock, crumble, crystal, gate, pit, rail, torch, tumblezone, vertramp, water |
 | rolling-bones | 4061 | 4 | bonusplatform, box, checkpoint, clock, crumble, crusher, crystal, fuse/switch, gate, pendulum, pit, rail, stone, torch, tumblezone, vertramp, water |
 | hollowwake-descent | 2708 | 2 | box, checkpoint, clock, crumble, enemy, gate, pit, rail, tumblezone, water |
-| nightworks-after-hours | 440 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, gate, mover, pendulum, phasepad, rail, torch, vertramp |
+| nightworks-after-hours | 436 | 3 | bonusplatform, box, checkpoint, clock, crystal, gate, mover, pendulum, phasepad, rail, torch, vertramp |
 | bryce-canyon | 5318 | 5 | bonusplatform, box, checkpoint, colouredgem, crystal, gate, pit, water, woodpath |
 | coastal-street-run | 9442 | 5 | box, checkpoint, crusher, crystal, enemy, gate, pit, rail |
 | jungle-gate-run | 3116 | 4 | bonusplatform, box, checkpoint, clock, crumble, crusher, enemy, firetiki, fuse/switch, gate, mover, pendulum, phasepad, pit, rail, spinbridge, torch |
@@ -105,7 +105,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-jungle | 1682 | 3 | box, enemy, fuse/switch, gate, spinbridge, water |
 | bonus-test-course | 160 | 3 | box, fuse/switch, gate, pit |
 | bonus-sky-bridge | 86 | 3 | box, gate, pit |
-| bonus-nightworks | 100 | 2 | box, fuse/switch, gate, torch |
+| bonus-nightworks | 42 | 2 | box, fuse/switch, gate |
 | bonus-beachside-run | 231 | 2 | box, crumble, enemy, fuse/switch, gate, spinbridge, woodpath |
 | bonus-coastal | 981 | 2 | box, crumble, enemy, fuse/switch, gate, mover, phasepad, spinbridge |
 | bonus-codex-switchback | 174 | 2 | box, fuse/switch, gate, pit |

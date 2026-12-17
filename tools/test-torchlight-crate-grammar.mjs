@@ -10,7 +10,7 @@ await withBlockworksRuntime(async r=>{
   assert.deepEqual(Object.fromEntries(Object.entries(source).filter(([k])=>k!=='components')),Object.fromEntries(Object.entries(before).filter(([k])=>k!=='components')));
   report.nonCratesExact=report.settingsExact=true;
  }
- assert.equal(l.crates.length,120);assert.equal(l.totalCrates,151);assert.equal(l.bonusCrateTotal,20);assert.equal(l.checkpoints.length,11);assert.equal(l.enemies.length,6);
+ assert.equal(l.crates.length,120);assert.equal(l.totalCrates,151);assert.equal(l.bonusCrateTotal,20);assert.equal(l.checkpoints.length,11);assert.equal(l.enemies.length,0);
  const approaches=[[0,0,0],[0,0,0],...l.checkpoints.flatMap(c=>[c.spawnPos.toArray(),c.spawnPos.toArray()])];
  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
  for(const [i,q] of approaches.entries()){
@@ -28,6 +28,6 @@ await withBlockworksRuntime(async r=>{
   report.harvests.push({name:prefix,count:5,frames:r.frame-first,deaths:0,fromClearedRoute:true});
   await writeFile(out+'/main-progress.json',JSON.stringify(report,null,2));
  }
- assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));assert.ok(l.enemies.every(e=>e.alive));report.reset={crates:120,enemies:6};
+ assert.ok(report.maxFloorError<.04);p.respawn(l,true);assert.ok(l.crates.every(b=>b.alive));report.reset={crates:120,enemies:0};
  await writeFile(out+'/main.json',JSON.stringify(report,null,2));console.log('PASS all 120 main rewards through 24 separately staged route approaches, supported footprints and reset');
 },{modulePath:'/src/levels/nightworks.ts',source:m=>m.NIGHTWORKS_LEVEL,levelId:'dark',controlFrame:r=>r.p.courseInputDirection(r.l)??r.p.camDir,maxFrames:48000});

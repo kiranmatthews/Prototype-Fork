@@ -1,6 +1,6 @@
 """Original, deterministic placeholder foley; no recordings or external assets.
 
-Run with Python + NumPy. 24 kHz mono PCM keeps all 23 cues under 500 KiB.
+Run with Python + NumPy. 24 kHz mono PCM keeps all 22 cues under 500 KiB.
 Attack layers, filtered noise and inharmonic resonances avoid bare UI bleeps.
 """
 from pathlib import Path
@@ -100,8 +100,9 @@ cue('spinner-close', .31, lambda t: sum(hit(t, a, 630-i*110, .037, True)*.5 for 
 # Its noise is still drawn so the cues after it keep their exact samples.
 _skip = np.arange(round(.18 * RATE)) / RATE
 hit(_skip, 0, 390, .055, True), hit(_skip, .03, 980, .035, True)
-cue('goblin-mutter', .63, lambda t: tone(t, 135+42*np.sin(t*19), (1,.6,.25))
-    * np.sin(np.pi*t/.63)**2 * (.20+.8*np.sin(t*14)**2) + noise(t, 650)*np.sin(np.pi*t/.63)*.14)
+# The goblins' mutter was deleted with the Nightworks goblins (17 December 2026).
+# Its noise is still drawn so the cues after it keep their exact samples.
+noise(np.arange(round(.63 * RATE)) / RATE, 650)
 cue('organic-down', .32, lambda t: hit(t, 0, 105, .055) + tone(t, 130+380*np.exp(-t*14), (1,.16))
     * np.sin(np.pi*t/.32)*np.exp(-t*8) + noise(t, 1400)*np.exp(-t*20)*.2)
 cue('machine-down', .38, lambda t: hit(t, 0, 270, .10, True) + .4*hit(t, .065, 510, .08, True)

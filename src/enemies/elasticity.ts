@@ -26,10 +26,6 @@ export const ENEMY_ELASTICITY_PROFILES: Record<EnemyKind,EnemyElasticityProfile>
   sentry:  {idle:.3,walk:0,anticipation:.55,rebound:.65,landing:0,defeat:.5},
   spinner: {idle:.2,walk:0,anticipation:.35,rebound:.5,landing:0,defeat:.4},
 };
-/** Quarry goblins share the character curves with their own editable strengths. */
-export const NIGHTWORKS_GOBLIN_ELASTICITY_PROFILE: EnemyElasticityProfile = {
-  idle:1.25,walk:1.6,anticipation:1.5,rebound:1.55,landing:1.2,defeat:1.3,
-};
 /** The guardian's arm/leg segments share the editable character curves. */
 export const TRIBAL_GUARDIAN_ELASTICITY_PROFILE: EnemyElasticityProfile = {
   idle:1.15,walk:1.4,anticipation:1,rebound:1.3,landing:1.2,defeat:1.35,defeatDuration:.65,
@@ -68,8 +64,7 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
   profile=ENEMY_ELASTICITY_PROFILES[kind]):EnemyElasticitySample {
   // Landing still reports the last airborne horizontal displacement. A frog
   // never walks: that one frame must retain its idle/landing deformation.
-  const moving=frame.speed>.05&&frame.grounded&&frame.alive&&
-    (kind!=='hopper'||profile===NIGHTWORKS_GOBLIN_ELASTICITY_PROFILE);
+  const moving=frame.speed>.05&&frame.grounded&&frame.alive&&kind!=='hopper';
   const amplitudes=moving?SHARED.walk:SHARED.idle;
   const strength=moving?profile.walk:profile.idle;
   const idleHz=kind==='moa'?.9:ENEMY_MOTION[kind].breathHz;
@@ -81,10 +76,6 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
     transient=enemyElasticPulse(defeatTime,profile.defeatDuration??(frame.flung?.45:.12))*profile.defeat;
 
     torso=1+SHARED.death[0]*transient*3;
-  }else if(profile===NIGHTWORKS_GOBLIN_ELASTICITY_PROFILE){
-    if(frame.state==='windup')transient=-smooth(frame.stateTime/.3)*profile.anticipation;
-    if(frame.state==='lurch')transient=enemyElasticPulse(frame.stateTime,.52)*profile.rebound;
-    if(frame.state==='stagger')transient=enemyElasticPulse(frame.stateTime,1.1)*profile.landing;
   }else if(kind==='moa'&&frame.state==='windup'){
     transient=-smooth(frame.stateTime/.62)*profile.anticipation;
   }else if(kind==='moa'&&frame.state==='recover'){

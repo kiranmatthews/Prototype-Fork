@@ -6,7 +6,6 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.argv[2]||'http://127.0.0.1:5197/';
 const output=process.env.ENEMY_COVERAGE_OUTPUT||'/private/tmp/enemy-coverage';await mkdir(output,{recursive:true});
 const manifest=JSON.parse(await readFile(new URL('../public/enemies/manifest.json',import.meta.url),'utf8'));
-const nightworks=JSON.parse(await readFile(new URL('../public/enemies/nightworks-manifest.json',import.meta.url),'utf8'));
 const browser=await chromium.launch({headless:true,channel:'chrome'}),rows=[],errors=[];
 try{
  const page=await browser.newPage({viewport:{width:1280,height:720}});
@@ -34,7 +33,7 @@ try{
    }finally{level?.dispose();setEditorBuild(false);}
   },{index,editor});
   assert.equal(row.glError,0);
-  for(const actor of row.actors){const expected=actor.appearance==='nightworks'?nightworks:manifest.enemies.find(e=>e.kind===actor.kind);assert.ok(expected);assert.equal(actor.status,'ready',`${row.id}/${actor.kind}`);assert.equal(actor.triangles,expected.triangles);assert.equal(actor.primitiveBoxes,0);assert.ok(actor.url.includes(`enemies/${actor.appearance==='nightworks'?'nightworks-snot-goblin':actor.kind}.glb`));}
+  for(const actor of row.actors){const expected=manifest.enemies.find(e=>e.kind===actor.kind);assert.ok(expected);assert.equal(actor.status,'ready',`${row.id}/${actor.kind}`);assert.equal(actor.triangles,expected.triangles);assert.equal(actor.primitiveBoxes,0);assert.ok(actor.url.includes(`enemies/${actor.appearance==='nightworks'?'nightworks-snot-goblin':actor.kind}.glb`));}
   assert.deepEqual(row.capturedKinds.sort(),row.actors.map(a=>a.kind).sort(),`${row.id} lost enemy identity in capture`);
   rows.push(row);console.log(`${row.source} ${row.id} ${editor?'editor':'play'}: ${row.actors.length} generated enemies verified`);
  }

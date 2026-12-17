@@ -34,17 +34,14 @@ export function resetEnemySounds(actor:SoundActor):void {memories.delete(actor);
 export function playEnemySound(actor:SoundActor,cue:Cue,listener:Point):void {
   if(actor.kind==='moa')return;
   let clip=BANK[actor.kind][cue];
-  const goblin=actor.visual.diagnostics.appearance==='nightworks';
   const guardian=actor.visual.diagnostics.appearance==='tribal';
   if(cue==='step'&&guardian)clip=sound('footstep2',.24,.85);
   if(cue==='idle'&&guardian)clip=undefined;
-  if(cue==='idle'&&goblin)clip=sound('enemyGoblinMutter',.28);
-  if(cue==='step'&&goblin)clip=sound('enemyTurtleStep',.23,1.15);
   if(!clip)return;
   const p=actor.group.position,d=Math.hypot(p.x-listener.x,p.y-listener.y,p.z-listener.z);
   const gain=enemySoundGain(d,cue==='step'?13:cue==='idle'?17:28);
   // The larger living bull has heavier footfalls and a deeper warning snort.
-  const pitch=actor.kind==='charger'&&!goblin?.84:1;
+  const pitch=actor.kind==='charger'?.84:1;
   if(gain>.006)sfx.play(clip.name,clip.volume*gain,(clip.rate??1)*pitch,.035);
 }
 

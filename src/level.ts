@@ -151,7 +151,6 @@ import {
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
-import { GOBLIN, isNightworksGoblin, stepNightworksGoblin, hitNightworksGoblin, resetNightworksGoblin } from './enemies/nightworksGoblin';
 import { TRIBAL_GUARDIAN, isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
 import { migrateDrownedCamera } from "./levels/pirate-camera";
@@ -351,7 +350,6 @@ const PROJECTILE_PATH_HIT = new THREE.Vector3();
 const PROJECTILE_PREVIOUS = new THREE.Vector3();
 const PROJECTILE_PATH_RAY = new THREE.Ray();
 const PROJECTILE_PATH_RAYCASTER = new THREE.Raycaster();
-const GOBLIN_SUPPORT_RAY = new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.5);
 const SENTRY_MUZZLE = new THREE.Vector3();
 const SENTRY_TARGET = new THREE.Vector3();
 const SENTRY_ATTACK_RANGE = 32; // source stays inside the readable gameplay frame
@@ -1245,6 +1243,8 @@ const RETIRED_WAREHOUSE_KINDS = new Set<string>([
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
   'room-shore', 'room-jungle', 'room-balustrade',
+  // The Nightworks Fuse Store's two image mattes, retired with its scenery (17 December 2026).
+  'night-quarry-moon', 'night-quarry-dispatch',
 ]);
 
 // LEGACY: the old named-layer containers. Migration folds their locks into
@@ -11633,13 +11633,6 @@ export class Level {
 
   killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp", stompView?: THREE.Vector3): boolean {
     if(!enemy.alive)return false;
-    if(isNightworksGoblin(enemy)) {
-      const state=enemy.state;
-      if(!hitNightworksGoblin(enemy, this.playerPos, fling ? spinToken : undefined)) {
-        if(state!=='stagger'&&enemy.state==='stagger')sfx.play("crateBounce", .45, .58);
-        return false;
-      }
-    }
     enemy.alive = false;
     enemy.attackBox?.makeEmpty();
     // A defeated turret is no longer a visible/legible source. Its already-
@@ -11647,7 +11640,7 @@ export class Level {
     this.clearProjectilesFrom(enemy);
     // Only an actual top-face stomp creates this body; slides, shockwaves,
     // spun enemies and other skins retain their original defeat presentation.
-    if (cause === "stomp" && enemy.kind === "grunt" && !isNightworksGoblin(enemy) && !isTribalGuardian(enemy)) {
+    if (cause === "stomp" && enemy.kind === "grunt" && !isTribalGuardian(enemy)) {
       enemy.state = "crab-carcass"; enemy.stateT = 0;
       enemy.crabCarcassYaw = stompView && stompView.x * stompView.x + stompView.z * stompView.z > 1e-8
         ? Math.atan2(-stompView.x, -stompView.z) - enemy.group.rotation.y : 0;
@@ -11662,9 +11655,8 @@ export class Level {
       playEnemySound(enemy, "defeat", this.playerPos);
       return true;
     }
-    // Only the ordinary Mossback becomes a trampoline. Nightworks skins can
-    // reuse its gameplay ID without inheriting a turtle carcass.
-    if (enemy.kind === "turtle" && !isNightworksGoblin(enemy)) {
+    // Only the ordinary Mossback becomes a trampoline.
+    if (enemy.kind === "turtle") {
       enemy.state = "shell"; enemy.stateT = 0;
       enemy.defeatedT = enemy.flungT = undefined; enemy.flungVel = undefined;
       enemy.spinKill = enemy.stompKill = enemy.meleeKill = enemy.touchHurt = false;
@@ -19776,7 +19768,7 @@ export class Level {
 
   /** Imported enemy artwork; gameplay roots and collision remain level-owned. */
   private enemyGroup(kind: EnemyKind, tribal=false): EnemyVisual {
-    const visual = createEnemyVisual(kind, { appearance: tribal ? "tribal" : this.nightworksRocks ? "nightworks" : undefined });
+    const visual = createEnemyVisual(kind, { appearance: tribal ? "tribal" : undefined });
     this.root.add(visual.group);
     return visual;
   }
@@ -19859,7 +19851,6 @@ export class Level {
     e.shell = undefined;
     e.attackBox?.makeEmpty();
     e.visual.reset();
-    if(isNightworksGoblin(e))resetNightworksGoblin(e);
     resetEnemySounds(e);
     e.spinKill = e.stompKill = e.meleeKill = e.touchHurt = true;
     e.spinRecoil = false;
@@ -19912,13 +19903,7 @@ export class Level {
   // (spinKill/stompKill/meleeKill/touchHurt/spinRecoil) the player reads.
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
-      const goblin = isNightworksGoblin(e);
       const beforeX = e.group.position.x, beforeZ = e.group.position.z;
-      if(goblin)stepNightworksGoblin(e, dt, (x,z,y) => {
-        GOBLIN_SUPPORT_RAY.ray.origin.set(x,y+.2,z);
-        const hit=GOBLIN_SUPPORT_RAY.intersectObjects(this.groundMeshes,false)[0];
-        return !!hit&&Math.abs(hit.point.y-y)<.16;
-      });
       if (!e.alive) {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
         if (isTribalGuardian(e) || e.roast || e.shell || e.crabCarcass || e.state === "shell-flung" || e.state === "crab-carcass-flung") e.stateT += dt;
@@ -19940,10 +19925,7 @@ export class Level {
       let boxW = 1.3,
         boxH = 1.1,
         cy = 0.55;
-      if(goblin){
-        boxW=GOBLIN.width;boxH=GOBLIN.height;cy=boxH/2;
-        e.touchHurt=e.state!=="stagger";
-      } else switch (e.kind) {
+      switch (e.kind) {
         case "moa":
           stepMoa(e, dt, this.playerPos);
           boxW = 1.65; boxH = 2.95; cy = 1.475;
@@ -19998,7 +19980,7 @@ export class Level {
         else e.baseY=floor;
         e.group.position.y=e.baseY+lift;
       }
-      this.updateEnemyVisual(e, dt, dt > 0 ? (goblin ? Math.hypot(e.group.position.x-beforeX,e.group.position.z-beforeZ) : Math.abs(this.enemyAlong(e) - beforeAlong)) / dt : 0);
+      this.updateEnemyVisual(e, dt, dt > 0 ? Math.abs(this.enemyAlong(e) - beforeAlong) / dt : 0);
       if(e.kind==='moa')updateMoaAttack(e);
       e.box.setFromCenterAndSize(
         new THREE.Vector3(
@@ -20015,7 +19997,6 @@ export class Level {
     e.visual.update(dt, {
       kind: e.kind, state: e.state, stateTime: e.stateT, time: this.time,
       speed, verticalVelocity: e.vy,
-      locomotionTime: e.group.userData.goblinMotion?.clock,
       grounded: e.kind !== "floater" && e.group.position.y <= e.baseY + 0.06,
       alive: e.alive, flung: e.flungT !== undefined,
       shellBounceTime: e.shell?.bounceT,

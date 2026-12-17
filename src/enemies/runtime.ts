@@ -3,8 +3,6 @@ import { createTurtleShellEyes } from './turtleShellEyes';
 import { TRIBAL_GUARDIAN } from './tribalGuardian';
 import { sampleFrogHop } from './frogHop';
 import { createFrogKick } from './frogRig';
-import { createGoblinStumble } from './goblinStumble';
-import { GOBLIN } from './nightworksGoblin';
 import { BULL } from './bull';
 import { createMoaVisual } from './moa';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -12,7 +10,7 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { AssetCache, disposeTextures } from '../assetLifetime';
 import { sceneryLoads } from '../assetLoadQueue';
-import { sampleEnemyElasticity, enemyElasticPulse, sampleTurtleShellBounce, TURTLE_SHELL_BOUNCE, NIGHTWORKS_GOBLIN_ELASTICITY_PROFILE, TRIBAL_GUARDIAN_ELASTICITY_PROFILE } from './elasticity';
+import { sampleEnemyElasticity, enemyElasticPulse, sampleTurtleShellBounce, TURTLE_SHELL_BOUNCE, TRIBAL_GUARDIAN_ELASTICITY_PROFILE } from './elasticity';
 import {ENEMY_MOTION,enemyWalkRate,enemyGlance,ease,createEnemyPoseBlend} from './motion';
 import { ENEMY_LEGS, type EnemyAnimationFrame, type EnemyKind, type EnemyLeg,
   type EnemyNodeBinding, type EnemyNodeMap, type EnemyNodeRole, type EnemyVisual,
@@ -194,14 +192,14 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   if(kind==='moa')return createMoaVisual(options.url);
   const motionKind=kind;
   const tribal=kind==='grunt'&&options.appearance==='tribal';
-  const bull=kind==='charger'&&options.appearance!=='nightworks';
+  const bull=kind==='charger';
   const startState=kind==='hopper'?'crouch':kind==='floater'?'hover':kind==='sentry'?'track':kind==='spinner'?'out':'patrol';
   const group=new THREE.Group();group.name=`Enemy_${kind}`;
   // Static artwork sizing stays outside animation bindings and gameplay resets.
-  const artwork=new THREE.Group();artwork.name=`Enemy_${kind}_Artwork`;artwork.scale.setScalar(tribal?TRIBAL_GUARDIAN.artworkScale:options.appearance==='nightworks'?GOBLIN.artworkScale:2*(bull?BULL.sizeMultiplier:1));group.add(artwork);
+  const artwork=new THREE.Group();artwork.name=`Enemy_${kind}_Artwork`;artwork.scale.setScalar(tribal?TRIBAL_GUARDIAN.artworkScale:2*(bull?BULL.sizeMultiplier:1));group.add(artwork);
   const body=new THREE.Group();body.name=`Enemy_${kind}_Aim`;artwork.add(body);
   const modelMount=new THREE.Group();modelMount.name=`Enemy_${kind}_ModelMount`;body.add(modelMount);
-  const url=options.url??`${import.meta.env.BASE_URL}enemies/${tribal?'tribal-guardian':options.appearance==='nightworks'?'nightworks-snot-goblin':kind}.glb`;
+  const url=options.url??`${import.meta.env.BASE_URL}enemies/${tribal?'tribal-guardian':kind}.glb`;
   const diagnostic:EnemyVisualDiagnostics={kind,status:'loading',url,appearance:options.appearance,clips:[],activeClip:null,
     mappedNodes:{},skinnedMeshes:0,meshes:0,animationTime:0,gaitPhase:0,state:startState};
   group.userData.enemyVisual=diagnostic;
@@ -217,7 +215,6 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   let turtleEyes:ReturnType<typeof createTurtleShellEyes>;
   let poseBlend:ReturnType<typeof createEnemyPoseBlend>|undefined;
   let frogKick:ReturnType<typeof createFrogKick>;
-  let goblinStumble:ReturnType<typeof createGoblinStumble>|undefined;
   let lastFrame:EnemyAnimationFrame={state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:kind!=='floater',alive:true,flung:false};
   const instanceMaterials=new Set<THREE.Material>(),instanceSkeletons=new Set<THREE.Skeleton>();
   const materialRest=new Map<THREE.Material,{emissive:THREE.Color;intensity:number}>();
@@ -226,7 +223,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   const inverse=new THREE.Matrix4();
   const guardianFallBounds=tribal?new THREE.Box3():null;
   const lease=assets.acquire(url);
-  const carcassUrl=kind==='grunt'&&!tribal&&options.appearance!=='nightworks'&&options.stompCarcassUrl!==false
+  const carcassUrl=kind==='grunt'&&!tribal&&options.stompCarcassUrl!==false
     ?options.stompCarcassUrl??url.slice(0,url.lastIndexOf('/')+1)+'crab-stomped.glb':null;
   const carcassLease=carcassUrl?assets.acquire(carcassUrl):null;
   let carcassModel:THREE.Group|null=null;
@@ -238,7 +235,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     // The drone straddles its origin: grow upward from its original lower edge
     // so the larger ring retains ground clearance at the bottom of a swoop.
     if(kind==='floater')artwork.position.y=-new THREE.Box3().setFromObject(model,true).min.y;
-    if(kind==='turtle'&&options.appearance!=='nightworks'){
+    if(kind==='turtle'){
       const bounds=new THREE.Box3().setFromObject(model,true);
       turtleCenterY=(bounds.min.y+bounds.max.y)/2;
       turtleHalfWidth=(bounds.max.x-bounds.min.x)/2;
@@ -248,11 +245,11 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     walkSpeed=options.walkSpeed??metadata.walkSpeed??2.4;
     walkContacts=options.walkContacts??metadata.walkContacts;
     nodes=resolveNodes(model,{...metadata.mapping,...options.mapping});
-    if(kind==='turtle'&&options.appearance!=='nightworks'&&nodes.torso){
+    if(kind==='turtle'&&nodes.torso){
       model.updateWorldMatrix(true,true);
       turtleStretchHeight-=model.worldToLocal(nodes.torso.node.getWorldPosition(position)).y;
     }
-    if(kind==='hopper'&&options.appearance!=='nightworks')frogKick=createFrogKick(model);
+    if(kind==='hopper')frogKick=createFrogKick(model);
     poseBlend=createEnemyPoseBlend([...Object.values(nodes).map(part=>part.node),...(frogKick?.nodes??[])]);
     // A fixed sentry base must not follow the gameplay-owned aiming pivot.
     const base=kind==='sentry'?nodes.base?.node:null;
@@ -285,7 +282,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       };
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(copy):copy(mesh.material);
     });
-    if(kind==='turtle'&&options.appearance!=='nightworks'){
+    if(kind==='turtle'){
       turtleEyes=createTurtleShellEyes(model);
     }
     poses=[...capturePose(model),...(base?capturePose(base):[])];
@@ -304,15 +301,14 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const fallClip=tribal?clips.find(clip=>clip.name==='fall'):undefined;
       if(fallClip){defeat=mixer.clipAction(fallClip).setLoop(THREE.LoopOnce,1);defeat.clampWhenFinished=true;}
     }
-    if(options.appearance==='nightworks')goblinStumble=createGoblinStumble(model,group);
     diagnostic.status='ready';group.userData.assetReady=true;
     update(0,lastFrame);
   }
   function contacts(frame:EnemyAnimationFrame):Partial<Record<EnemyLeg,boolean>> {
     const result:Partial<Record<EnemyLeg,boolean>>={};
     for(const leg of ENEMY_LEGS){
-      // Goblins are bipedal: arm bindings receive deformation, never foot pins.
-      if((tribal||options.appearance==='nightworks')&&leg.startsWith('front')){result[leg]=false;continue;}
+      // The guardian is bipedal: arm bindings receive deformation, never foot pins.
+      if(tribal&&leg.startsWith('front')){result[leg]=false;continue;}
       const diagonal=leg==='frontLeft'||leg==='hindRight';
       const intervals=currentAction===walk&&walk?walkContacts?.[leg]:undefined;
       const contact=intervals?intervals.some(([start,end])=>start<=end
@@ -533,21 +529,12 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     carcassModel?.removeFromParent();
     if(!model)return;
     if(tribal)modelMount.position.y=0;
-    if(goblinStumble){
-      mixer?.stopAllAction();currentAction=null;fadingActions.clear();
-      const pose=goblinStumble.update(step,frame,deathTime);
-      for(const skeleton of instanceSkeletons)skeleton.update();
-      diagnostic.activeClip=frame.alive?'Authored unstable zombie stumble':null;
-      diagnostic.animationTime=frame.locomotionTime??frame.time;diagnostic.gaitPhase=pose.phase;
-      diagnostic.gaitHz=frame.alive?1/2.8:0;diagnostic.playbackRate=0;diagnostic.plantedFeet=pose.contacts;
-      return;
-    }
     // PropertyMixer deliberately skips unchanged key values. Restore its last
     // clean authored sample, not bind TRS, before updating; otherwise a dt=0
     // sample or constant track gets erased underneath an otherwise valid fade.
     restorePose(mixer&&(frame.alive||tribal)?animationPoses:poses);
     for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
-    const walking=frame.alive&&frame.grounded&&frame.speed>.05&&(kind!=='hopper'||options.appearance==='nightworks')&&kind!=='sentry'&&kind!=='spinner'&&kind!=='floater';
+    const walking=frame.alive&&frame.grounded&&frame.speed>.05&&kind!=='hopper'&&kind!=='sentry'&&kind!=='spinner'&&kind!=='floater';
     const next=frame.alive?(walking?walk:idle):tribal?defeat:null;
     if(!frame.alive&&!tribal){
       // Defeat owns a finite pose from this tick. Neither an active clip nor
@@ -566,7 +553,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     // walkSpeed is measured in the GLB's metres, before the artwork is doubled.
     // Use final display size and a species cadence ceiling, including dash.
     if(walk)walk.timeScale=enemyWalkRate(motionKind,frame.speed,walkSpeed,walk.getClip().duration,
-      artwork.scale.x,frame.state,options.appearance==='nightworks');
+      artwork.scale.x,frame.state);
     mixer?.update(step);
     for(const [action,until] of fadingActions)if(mixer&&mixer.time>=until-1e-9){
       action.stop();fadingActions.delete(action);
@@ -590,7 +577,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     customPose(frame,step);
     poseBlend?.end();
     const elastic=sampleEnemyElasticity(kind,frame,tribal?phase*2:phase,planted,deathTime,
-      tribal?TRIBAL_GUARDIAN_ELASTICITY_PROFILE:options.appearance==='nightworks'?NIGHTWORKS_GOBLIN_ELASTICITY_PROFILE:undefined);
+      tribal?TRIBAL_GUARDIAN_ELASTICITY_PROFILE:undefined);
     const stretchSegment=frogKick||tribal?orientedSegment:segment;
     if(kind!=='sentry'&&kind!=='spinner')stretchSegment(nodes.torso,elastic.torso);
     if(kind==='turtle'&&!frame.alive&&(frame.state==='shell'||frame.state==='shell-flung'))
@@ -643,7 +630,6 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     }
   });
   return {group,body,ready,diagnostics:diagnostic,update,
-    getMouthPosition(target){return goblinStumble?.getMouthPosition(target)??false;},
     getMuzzlePosition(target){
       if(disposed||!muzzle||!nodes.barrel)return false;
       nodes.barrel.node.updateWorldMatrix(true,false);target.copy(muzzle).applyMatrix4(nodes.barrel.node.matrixWorld);return true;
@@ -652,7 +638,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       if(disposed)return;
       mixer?.stopAllAction();currentAction=null;fadingActions.clear();restorePose(poses);rememberPose(animationPoses);
       for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
-      goblinStumble?.reset();turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
+      turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
       body.rotation.set(0,0,0);if(kind==='turtle')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
       diagnostic.activeClip=null;diagnostic.animationTime=diagnostic.gaitPhase=0;
       diagnostic.gaitHz=diagnostic.playbackRate=0;diagnostic.plantedFeet=undefined;
@@ -668,7 +654,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       group.clear();group.removeFromParent();
       for(const skeleton of instanceSkeletons)skeleton.dispose();instanceSkeletons.clear();
       for(const material of instanceMaterials)material.dispose();instanceMaterials.clear();materialRest.clear();
-      goblinStumble=undefined;turtleEyes=undefined;
+      turtleEyes=undefined;
       model=null;nodes={};poses=[];animationPoses=[];footTargets.clear();lease.release();
     },
   };

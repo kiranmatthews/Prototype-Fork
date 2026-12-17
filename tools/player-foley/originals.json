@@ -105,10 +105,6 @@
       "id": "enemyFrogLand",
       "sha256": "35bb561116faed51a41aa8082c30734501acf0c248818a7a36b96c73ddfc16e4"
     },
-    "enemies/goblin-mutter.wav": {
-      "id": "enemyGoblinMutter",
-      "sha256": "e8f8254bf4d257f509e4392c38867738b70fb99290f95f079b299974dfef5bf5"
-    },
     "enemies/karen-notice.wav": {
       "id": null,
       "sha256": "799ba41a2341acc9bfda45b1b89feba6af91d0f2f2747e7edb84fa9f3bcb86da"
@@ -123,7 +119,7 @@
     },
     "enemies/manifest.json": {
       "id": null,
-      "sha256": "944a5850e59529c1911ea5869b9be02c16ba71d03b19a032608929f24cff6383"
+      "sha256": "55205a2f18d6dd47af803e5090d6d002392f3051d2e0f6b22ead9916005b3568"
     },
     "enemies/organic-down.wav": {
       "id": "enemyOrganicDown",

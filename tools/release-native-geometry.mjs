@@ -313,7 +313,6 @@ export const NATIVE_GEOMETRY_FILES=[
  "enemies/moa-clean.glb",
  "enemies/moa-roast-chicken.glb",
  "enemies/moa.glb",
- "enemies/nightworks-snot-goblin.glb",
  "enemies/sentry.glb",
  "enemies/spiker.glb",
  "enemies/spinner.glb",

@@ -1,5 +1,7 @@
 # Torchlight Trouble — crate/enemy review
 
+> **Later change (17 December 2026):** the six goblins and the goblin enemy itself were deleted from the game, and the Nightworks Fuse Store lost its background scenery (rock decor, braziers and both image mattes). The crates, checkpoints, bonus pad and the room's 20-box puzzle are unchanged. The enemy counts and goblin checks below describe the course at the time of this review.
+
 Added **120 main-course crates in twenty-four five-box pyramids**, two deliveries on each permanent reading island. Three masks prepare the arrival, west receiver and summit encounters. All six original goblins remain beside the route, with their two distinct spin counters. The 34 movers, fourteen phase pads, five moving rails, four ropes, eleven checkpoints, camera views and authored artwork are unchanged.
 
 The **twenty-box Nightworks Fuse Store** grows from seven counted boxes to eight groups averaging 2.5. Single-tier arrival, refuge, dispatch and exit rows reward safe recovery. The three high gallery targets share the original reveal circuit, and both earned lives remain elevated. Eleven checkpoints and the bonus make a **151-box parent tally**. Main route-projection counts are **10 / 10 / 12 / 10 / 8 / 15 / 5 / 18 / 8 / 9 / 10 / 5**, with a median of ten; the winding route assigns some island piles across neighboring checkpoint boundaries.

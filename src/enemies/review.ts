@@ -19,14 +19,9 @@ const diagnosticsElement=required<HTMLPreElement>('review-diagnostics');
 const query=new URLSearchParams(location.search);
 if(import.meta.env.PROD)document.querySelector('[data-design-reference]')?.remove();
 const FPS=60;
-const appearance=query.get('appearance')==='nightworks'?'nightworks':undefined;
-const ROSTER:readonly EnemyKind[]=appearance?['grunt','hopper']:ENEMY_KINDS;
-const NAMES=appearance?Object.fromEntries(ENEMY_KINDS.map(kind=>[kind,kind==='hopper'?'Snot Goblin · spring miner':'Snot Goblin · night watch'])) as Record<EnemyKind,string>:ENEMY_NAMES;
-const CYCLES={...ENEMY_REVIEW_CYCLES};
-if(appearance){
-  const cycle=[{state:'shamble',frames:336,speed:.3},{state:'windup',frames:24,speed:0},{state:'lurch',frames:30,speed:5.4},{state:'recover',frames:45,speed:.18},{state:'stagger',frames:66,speed:1.7}];
-  CYCLES.grunt=cycle;CYCLES.hopper=cycle;
-}
+const ROSTER:readonly EnemyKind[]=ENEMY_KINDS;
+const NAMES=ENEMY_NAMES;
+const CYCLES=ENEMY_REVIEW_CYCLES;
 type View='front'|'quarter'|'side'|'back'|'top'|'orbit';
 const initialKind=query.get('kind');
 const review={kind:ROSTER.includes(initialKind as EnemyKind)?initialKind as EnemyKind:'all' as EnemyKind|'all',
@@ -58,7 +53,7 @@ kindInput.options[0].textContent=`Full roster · ${ROSTER.length} enemies`;
 const siteRoot=new URL('../../',location.href);
 for(const [index,kind] of ROSTER.entries()){
   const option=document.createElement('option');option.value=kind;option.textContent=`${NAMES[kind]} · ${kind}`;kindInput.append(option);
-  const visual=createEnemyVisual(kind,{appearance,url:new URL(`enemies/${appearance?'nightworks-snot-goblin':kind==='moa'?'moa-clean':kind}.glb`,siteRoot).href});
+  const visual=createEnemyVisual(kind,{url:new URL(`enemies/${kind==='moa'?'moa-clean':kind}.glb`,siteRoot).href});
   scene.add(visual.group);
   const label=document.createElement('button');label.className='actor-label';label.textContent=NAMES[kind];
   label.addEventListener('click',()=>setKind(kind));stage.append(label);
@@ -91,7 +86,7 @@ function sampleActor(actor:Actor,frame:number):EnemyAnimationFrame {
   const flung=review.motion==='flung'||review.motion==='crab-carcass-flung';
   const alive=review.motion!=='defeat'&&review.motion!=='crab-carcass'&&!flung;
   const leap=actor.kind==='hopper'&&part.state==='leap';
-  return {kind:actor.kind,state:part.state,stateTime:part.time,time,speed:part.speed,inPlace:appearance==='nightworks',
+  return {kind:actor.kind,state:part.state,stateTime:part.time,time,speed:part.speed,
     verticalVelocity:leap?8.6-24*part.time:0,grounded:actor.kind!=='floater'&&!leap,alive,flung};
 }
 function layoutActor(actor:Actor):void {
@@ -138,7 +133,7 @@ function seekFrame(frame:number):void {
 }
 function refreshStateOptions():void {
   const states=review.kind==='all'?[]:CYCLES[review.kind].map(part=>part.state);
-  const carcass=review.kind==='grunt'&&!appearance?[["crab-carcass","Stomped crab · X eyes"],["crab-carcass-flung","Stomped crab · flung"]]:[];
+  const carcass=review.kind==='grunt'?[["crab-carcass","Stomped crab · X eyes"],["crab-carcass-flung","Stomped crab · flung"]]:[];
   const options=[['cycle','Combat cycle'],['idle','Idle / settle'],...states.map(value=>[value,value[0].toUpperCase()+value.slice(1)]),['defeat','Defeat · compression'],['flung','Defeat · airborne tumble'],...carcass];
   if(!options.some(([value])=>value===review.motion))review.motion='cycle';
   stateInput.replaceChildren(...options.map(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;return option;}));
@@ -162,13 +157,13 @@ function setCamera(view:Exclude<View,'orbit'>):void {
   review.camera=view;
   const solo=review.kind!=='all',jumpingHopper=review.kind==='hopper'&&(review.motion==='cycle'||review.motion==='leap');
   const swoopingFloater=review.kind==='floater'&&(review.motion==='cycle'||review.motion==='swoop');
-  const stompedCrab=!appearance&&review.kind==='grunt'&&review.motion.startsWith('crab-carcass');
-  const targetY=stompedCrab?.43:appearance?1.4:review.kind==='moa'?2.05:swoopingFloater?1.45:review.kind==='floater'?2.0:jumpingHopper?1.65:review.kind==='charger'?1.3*BULL.sizeMultiplier:1.05;
+  const stompedCrab=review.kind==='grunt'&&review.motion.startsWith('crab-carcass');
+  const targetY=stompedCrab?.43:review.kind==='moa'?2.05:swoopingFloater?1.45:review.kind==='floater'?2.0:jumpingHopper?1.65:review.kind==='charger'?1.3*BULL.sizeMultiplier:1.05;
   const target=new THREE.Vector3(0,solo?targetY:.85,jumpingHopper?(view==='side'?-1.8:view==='quarter'?-1.1:0):0);
   const direction=view==='front'?new THREE.Vector3(0,solo?.045:.9,1):view==='side'?new THREE.Vector3(1,solo?.045:.9,0)
     :view==='back'?new THREE.Vector3(0,solo?.045:.9,-1):view==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(.643,stompedCrab?.55:solo?.18:.8,.766);
-  const halfWidth=appearance?2.6:solo?(jumpingHopper?(view==='front'||view==='back'?2.1:3.4):review.kind==='charger'?2*BULL.sizeMultiplier:review.kind==='moa'||review.kind==='spinner'?3:2):10,
-    halfHeight=appearance?1.95:solo?(review.kind==='moa'?3.1:jumpingHopper?2.65:review.kind==='charger'?1.8*BULL.sizeMultiplier:swoopingFloater?1.8:1.5):6;
+  const halfWidth=solo?(jumpingHopper?(view==='front'||view==='back'?2.1:3.4):review.kind==='charger'?2*BULL.sizeMultiplier:review.kind==='moa'||review.kind==='spinner'?3:2):10,
+    halfHeight=solo?(review.kind==='moa'?3.1:jumpingHopper?2.65:review.kind==='charger'?1.8*BULL.sizeMultiplier:swoopingFloater?1.8:1.5):6;
   const distance=Math.max(halfHeight,halfWidth/Math.max(.4,camera.aspect))/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   controls.target.copy(target);camera.position.copy(target).addScaledVector(direction.normalize(),distance);controls.update();
   document.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.camera===view)));
@@ -178,7 +173,7 @@ function diagnostics():Record<string,unknown> {
     playbackSpeed:review.speed,camera:review.camera,cameraPosition:camera.position.toArray(),
     loaded:actors.filter(actor=>actor.visual.diagnostics.status==='ready').length,
     assets:actors.filter(actor=>review.kind==='all'||actor.kind===review.kind).map(actor=>({
-      ...actor.visual.diagnostics,stumble:actor.visual.group.userData.goblinStumble,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
+      ...actor.visual.diagnostics,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
       alive:actor.frame.alive,rootPosition:actor.visual.group.position.toArray(),rootScale:actor.visual.group.scale.toArray(),
     }))};
 }
