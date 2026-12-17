@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AssetCache, disposeTextures } from './assetLifetime';
 import type { CustomComponent } from './level';
 import { TempleBreath, templeTikiPhase, type TikiPhase } from './templeBreath';
+import { GREYBOX_SCENERY_COLOUR } from './jungleAssets';
 export { templeTikiPhase, type TikiPhase } from './templeBreath';
 
 const assets=new AssetCache<string,THREE.Group>(async()=>{
@@ -32,7 +33,10 @@ export class TempleFireTiki {
   private lease=assets.acquire('head');
   private glow=new THREE.MeshBasicMaterial({color:0xff6418,vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,opacity:.1});
   private mouth:THREE.Mesh;
-  constructor(readonly spec:CustomComponent){
+  /** A greybox tiki keeps the carved head's shape, drawn in one flat grey with no texture. */
+  private grey:THREE.MeshLambertMaterial|null=null;
+  constructor(readonly spec:CustomComponent,greybox=false){
+    if(greybox)this.grey=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR});
     this.group.position.set(...spec.p);this.group.rotation.y=THREE.MathUtils.degToRad(spec.yaw??0);
     this.group.name=spec.nm??'Turning flame tiki';this.group.add(this.head);
     this.head.scale.setScalar(spec.w??1);
@@ -42,7 +46,9 @@ export class TempleFireTiki {
     this.mouth=new THREE.Mesh(mouthGeometry,this.glow);this.mouth.position.set(0,1.03,1.06);this.mouth.scale.set(1,.6,1);this.head.add(this.mouth);
     this.breath=new TempleBreath(spec.range??7.1,spec.cycle??7.8,spec.phase??0,spec.amp??28);
     this.breath.scale.setScalar(spec.w??1);this.group.add(this.breath);
-    this.ready=this.lease.promise.then(template=>{if(this.disposed)return;this.model=template.clone(true);this.head.add(this.model);});
+    this.ready=this.lease.promise.then(template=>{if(this.disposed)return;this.model=template.clone(true);
+      const grey=this.grey;if(grey)this.model.traverse(object=>{const mesh=object as THREE.Mesh;if(mesh.isMesh)mesh.material=grey;});
+      this.head.add(this.model);});
     // Asset loading is awaited by prepareJungleAssets; avoid an unhandled
     // rejection in headless geometry tests that intentionally have no fetch.
     void this.ready.catch(()=>{});
@@ -56,5 +62,5 @@ export class TempleFireTiki {
     this.breath.update(time,this.state,visible);
   }
 
-  dispose():void {this.disposed=true;this.model?.removeFromParent();this.lease.release();}
+  dispose():void {this.disposed=true;this.model?.removeFromParent();this.grey?.dispose();this.lease.release();}
 }

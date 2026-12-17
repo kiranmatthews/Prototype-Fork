@@ -5746,6 +5746,11 @@ export class Level {
     return m;
   }
 
+  // A greybox level draws hazard frames and rolling stones in the scenery's one flat grey, with no texture.
+  private hazardFrameMat(key: string, color: number, kind: string, rx = 2, ry = 2): THREE.MeshPhongMaterial {
+    return this.jungleStyle === "greybox" ? this.baseMat("greybox hazard", GREYBOX_SCENERY_COLOUR) : this.baseMat(key, color, kind, rx, ry);
+  }
+
   // Per-level structural palette. Builders re-tint these before placing.
   private wallTint = 0xb89a70; // perimeter walls / end wall
   private blockTint = 0xc0a878; // step blocks, stair climbs
@@ -8100,7 +8105,8 @@ export class Level {
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
       this.tribalTrampolines=createTribalTrampolines(data,this.groundMeshes);
       // Every trampoline none of those dressed is the rope one: a knotted net in a timber frame.
-      this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
+      // A greybox level leaves its trampolines as their own plain pads.
+      if(this.jungleStyle!=='greybox')this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
     }
   }
 
@@ -9138,9 +9144,10 @@ export class Level {
             if(!c.slip&&c.dkind!=='trialsv2plank'&&['coast-timber','creek-raft','bridge-timber','bridge-ice'].includes(c.tex??''))dressCarlisleTimberDeck(this.movers[this.movers.length-1].mesh,c,true);
             if(c.dkind==='ghostcart'){const cabin=this.ghostKit().cart(this.movers[this.movers.length-1].mesh,c,s[1]);this.groundMeshes.push(...cabin.support);this.walls.push(...cabin.walls);}
           } else if (c.t === "firetiki") {
-            const tiki = new TempleFireTiki(c);
+            const tiki = new TempleFireTiki(c, this.jungleStyle==='greybox');
             this.fireTikis.push(tiki); this.root.add(tiki.group);
-            this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
+            // A greybox tiki keeps its fire breath but has no burning crown.
+            if(this.jungleStyle!=='greybox')this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
           } else if (c.t === "torch") {
             this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
           } else if (c.t === "phasepad") {
@@ -9353,7 +9360,7 @@ export class Level {
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
         this.stone(start[0],start[1],start[2],start[2],spec.speed,spec.radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals()).rollingBoulder(st.mesh,spec.radius);
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
       this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
@@ -16184,16 +16191,16 @@ export class Level {
     mesh.position.set(x, restY + raise, z);
     mesh.name = "crusher";
     this.root.add(mesh);
-    if(!cutBlock&&appearance?.dkind!=='ancientcanyonrock')(this.hazardVisuals??=new HazardVisuals()).crusher(mesh,[w,h,d],
+    if(!cutBlock&&appearance?.dkind!=='ancientcanyonrock')(this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).crusher(mesh,[w,h,d],
       isJungleAsset(appearance?.dkind)?appearance.dkind:'custardboulder',appearance?.color);
     let frame:THREE.Group|undefined,cables:THREE.Mesh[]|undefined,cableTop:number|undefined;
     if(appearance?.supports){
       frame=new THREE.Group();frame.name='Sluice crusher winch frame';this.root.add(frame);
       cableTop=restY+raise+h/2+1.3;cables=[];
-      const material=this.baseMat('sluice winch',0x8a6a48,'wood',1,2);
+      const material=this.hazardFrameMat('sluice winch',0x8a6a48,'wood',1,2);
       const timber=(sx:number,sy:number,sz:number,px:number,py:number,pz:number,seed:number)=>{
         const beam=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);beam.position.set(px,py,pz);
-        dressCarlisleTimberBeam(beam,seed);frame!.add(beam);
+        if(this.jungleStyle!=='greybox')dressCarlisleTimberBeam(beam,seed);frame!.add(beam);
       };
       const base=deckY-1,postH=cableTop-base;
       for(const side of [-1,1])timber(.7,postH,.85,x+side*(w/2+.85),base+postH/2,z,610+side);
@@ -16248,11 +16255,11 @@ export class Level {
     );
     bob.position.y = -len;
     pivot.add(bob);
-    if(!ghostAxe)(this.hazardVisuals??=new HazardVisuals()).pendulum(pivot,len,[arm,bob]);
+    if(!ghostAxe)(this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).pendulum(pivot,len,[arm,bob]);
     this.root.add(pivot);
     // gallows: two posts + a crossbeam so the thing reads at speed — the
     // whole frame spins with the swing plane
-    const postMat = this.baseMat("gallows", 0x8a6a48, "wood", 1, 2);
+    const postMat = this.hazardFrameMat("gallows", 0x8a6a48, "wood", 1, 2);
     const frame=new THREE.Group();frame.name='Pendulum gallows';this.root.add(frame);
     const postH = len + 2.5;
     const cos = Math.cos(yaw);
@@ -16265,7 +16272,7 @@ export class Level {
       const dx = side * (len + 1.2);
       post.position.set(x + dx * cos, pivotY - postH / 2 + 0.8, z - dx * sin);
       post.rotation.y = yaw;
-      if(coastTimber)dressCarlisleTimberBeam(post,503+side);
+      if(coastTimber&&this.jungleStyle!=='greybox')dressCarlisleTimberBeam(post,503+side);
       frame.add(post);
     }
     const beam = new THREE.Mesh(
@@ -16274,7 +16281,7 @@ export class Level {
     );
     beam.position.set(x, pivotY + 0.3, z);
     beam.rotation.y = yaw;
-    if(coastTimber)dressCarlisleTimberBeam(beam,504);
+    if(coastTimber&&this.jungleStyle!=='greybox')dressCarlisleTimberBeam(beam,504);
     frame.add(beam);
     // Its chain can be held, where there is chain enough above the ball to hang from clear of it. An axe is on a
     // rigid shaft, not a chain: there is nothing on it to hold.
@@ -18001,7 +18008,7 @@ export class Level {
   ): void {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(r, 10, 8),
-      this.baseMat("rock", 0xa08a70, "dirt", 2, 2),
+      this.hazardFrameMat("rock", 0xa08a70, "dirt", 2, 2),
     );
     mesh.position.set(x, this.floorY(x, (z0 + z1) / 2, y) + r, (z0 + z1) / 2);
     mesh.userData.authoredFloorY = mesh.position.y - r;
@@ -18030,7 +18037,7 @@ export class Level {
     const centerX = (x0 + x1) / 2;
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(r, 10, 8),
-      this.baseMat("rock", 0xa08a70, "dirt", 2, 2),
+      this.hazardFrameMat("rock", 0xa08a70, "dirt", 2, 2),
     );
     mesh.position.set(centerX, this.floorY(centerX, z, y) + r, z);
     mesh.userData.authoredFloorY = mesh.position.y - r;

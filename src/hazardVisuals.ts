@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createRoundBoulderGeometry,createRoundBoulderMaterial} from './roundBoulder';
-import {createJungleAssetScope, type JungleAssetKind, type Template} from './jungleAssets';
+import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
 
 /** Cosmetic attachments only: the Level owns every motion curve and collider. */
 export class HazardVisuals {
@@ -13,9 +13,18 @@ export class HazardVisuals {
   private disposed=false;
   private errors:string[]=[];
   private loaded=0;
-  private roundTemplate?:Promise<{geometry:THREE.BufferGeometry;map:THREE.Texture;material:THREE.MeshStandardMaterial}|null>;
+  private roundTemplate?:Promise<{geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial}|null>;
+  /** A greybox level keeps every hazard's shape but draws it in the scenery's one flat grey, with no texture. */
+  constructor(private readonly greybox=false){}
+
+  private grey():THREE.MeshStandardMaterial {
+    let m=this.materials.get('greybox');
+    if(!m){m=new THREE.MeshStandardMaterial({color:GREYBOX_SCENERY_COLOUR,roughness:.9,metalness:0});m.name='Greybox hazard';this.materials.set('greybox',m);}
+    return m;
+  }
 
   private material(kind:JungleAssetKind,template:Template,color='#ffffff'):THREE.MeshStandardMaterial {
+    if(this.greybox)return this.grey();
     const key=kind+color,existing=this.materials.get(key);if(existing)return existing;
     const iron=kind.startsWith('hazardiron');
     const m=new THREE.MeshStandardMaterial({color,map:template.map,normalMap:template.normalMap,
@@ -60,6 +69,10 @@ export class HazardVisuals {
     body.userData.hazardAsset='round-custard-boulder';
     // Separate physical stones share one texture/material and the complete sphere geometry.
     this.roundTemplate??=(async()=>{
+      if(this.greybox){
+        const geometry=createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        return{geometry,map:null,material:this.grey()};
+      }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');
       if(this.disposed){map.dispose();return null;}
       this.ownedTextures.add(map);
