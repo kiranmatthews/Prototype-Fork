@@ -2,6 +2,7 @@ import type { CustomLevelData } from '../level';
 
 // Original published ribbon, captured as ordinary editable components.
 // Retained in source so the continuous course has no runtime capture dependency.
+// The camera lane begins at the spawn's x/z, not 2 m behind it.
 export const SLIPSTREAM_1_LEVEL: CustomLevelData = {
   "v": 1,
   "name": "The Slipstream",
@@ -126,7 +127,7 @@ export const SLIPSTREAM_1_LEVEL: CustomLevelData = {
     {"t":"wumpa","p":[-1.44,12.84,-696.02]},
     {"t":"ropeswing","p":[4,19,-747],"len":9.5,"amp":0.8,"speed":1.08,"phase":0,"yaw":90},
     {"t":"crystal","p":[-55.88,89.56,-317.4]},
-    {"t":"camnode","p":[0,150,20]},
+    {"t":"camnode","p":[0,150,18]},
     {"t":"camnode","p":[0,150,-4]},
     {"t":"camnode","p":[-0.433369,148.989849,-10.891007]},
     {"t":"camnode","p":[-1.099123,148.00833,-17.770197]},

@@ -87,7 +87,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | flats | 332 | 4 | box, checkpoint, clock, crystal, enemy, fuse/switch, gate, rail, vertramp |
 | sky | 479 | 5 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, fuse/switch, gate, hanging bridge, rail, rope |
 | skystream | 1389 | 2 | box, checkpoint, clock, gate, vertramp |
-| slipstream-descent | 1214 | 4 | box, checkpoint, clock, crumble, crusher, crystal, fuse/switch, gate, mover, pit, rail, ropeswing, speedpad, trampoline, vertramp |
+| slipstream-descent | 1213 | 4 | box, checkpoint, clock, crumble, crusher, crystal, fuse/switch, gate, mover, pit, rail, ropeswing, speedpad, trampoline, vertramp |
 | test | 4082 | 4 | box, checkpoint, clock, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pendulum, rail, ropeswing, stone, vertramp |
 | carlisle-coast | 1396 | 2 | bonusplatform, box, checkpoint, clock, crystal, fuse/switch, gate, mover, pit, rail, trampoline |
 | custard-creek | 4582 | 7 | box, checkpoint, clock, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pendulum, pit, rail, stone, trampoline, vertramp, water |
