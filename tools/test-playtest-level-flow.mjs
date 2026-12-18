@@ -26,17 +26,17 @@ assert.ok(startupStart >= 0 && startupEnd > startupStart);
 const startup = new Function(
   "window", "location", "localStorage", "LITE_RENDER", "oceanReview",
   "oceanOverview", "coastPhysicsReview", "ui", "findLevel", "DEFAULT_LEVEL_ID", "requestedTool",
-  "development",
+  "development", "isGreyboxLevel",
   // Vite supplies this module-only constant. Bind it explicitly when executing
   // the same startup code in a classic Function, and exercise both build modes.
-  `${compile(source.slice(startupStart, startupEnd).replaceAll('import.meta.env.DEV', 'development'))}\nreturn { current, shellBypass, playtestUnlockAll, launchReview };`,
+  `${compile(source.slice(startupStart, startupEnd).replaceAll('import.meta.env.DEV', 'development'))}\nreturn { current, shellBypass, playtestUnlockAll, launchReview, startupGreyboxId };`,
 );
 const registry = new Map([
   ["jungle", { id: "jungle", name: "Jungle Ruins" }],
   ["warproom", { id: "warproom", name: "The Warp Room" }],
   ["waterpark", { id: "waterpark", name: "Deadwater Park" }],
   ["beachfront", { id: "beachfront", name: "Beachside Run" }],
-  ["ghost-train", { id: "ghost-train", name: "Ghost Train" }],
+  ["hollowwake-descent", { id: "hollowwake-descent", name: "Tunnelbore Tracks" }],
 ]);
 function select(search, { saved = "waterpark", lite = false, ocean = false, coast = false, editor = false, hostname = "127.0.0.1", development = false } = {}) {
   const storage = new Map([
@@ -46,19 +46,25 @@ function select(search, { saved = "waterpark", lite = false, ocean = false, coas
     { location: { search } }, { search, hash: "", hostname }, { getItem: (key) => storage.get(key) ?? null },
     lite, ocean, false, coast, { setLifeCheatEnabled() {} },
     (id) => registry.get(id) ?? null, "jungle", requestedTool, development,
+    // A greybox copy is not in the launch registry; startup fetches it once the game is up.
+    (id) => id === "jungle-ruins-greybox",
   );
 }
-assert.equal(select("?playtest&level=ghost-train").current.id, "ghost-train");
-assert.equal(select("?playtest&level=ghost-train").shellBypass, true);
+assert.equal(select("?playtest&level=hollowwake-descent").current.id, "hollowwake-descent");
+assert.equal(select("?playtest&level=hollowwake-descent").shellBypass, true);
 assert.equal(select("?playtest&level=not-a-level").current.id, "waterpark");
 assert.equal(select("?playtest&level=").current.id, "waterpark");
 assert.equal(select("?playtest").current.id, "waterpark");
 assert.equal(select("?playtest&level=not-a-level", { saved: "deleted" }).current.id, "jungle");
-assert.equal(select("?level=ghost-train").current.id, "warproom");
-assert.equal(select("?level=ghost-train").shellBypass, false);
-assert.equal(select("?lite&level=ghost-train", { lite: true }).current.id, "waterpark");
-assert.equal(select("?level=ghost-train", { editor: true }).current.id, "waterpark");
+assert.equal(select("?level=hollowwake-descent").current.id, "warproom");
+assert.equal(select("?level=hollowwake-descent").shellBypass, false);
+assert.equal(select("?lite&level=hollowwake-descent", { lite: true }).current.id, "waterpark");
+assert.equal(select("?level=hollowwake-descent", { editor: true }).current.id, "waterpark");
 assert.equal(select("?playtest&level=%3Cscript%3E").current.id, "waterpark");
+assert.equal(select("?playtest&level=jungle-ruins-greybox").startupGreyboxId, "jungle-ruins-greybox");
+assert.equal(select("?playtest&level=jungle-ruins-greybox").current.id, "waterpark");
+assert.equal(select("?level=jungle-ruins-greybox").startupGreyboxId, null);
+assert.equal(select("?playtest&level=waterpark").startupGreyboxId, null);
 assert.equal(select("?tool=tuning").shellBypass, true);
 assert.equal(select("?tool=unknown").shellBypass, false);
 assert.equal(select("?oceanreview", { ocean: true }).current.id, "beachfront");
@@ -84,7 +90,7 @@ const clear = new Function(
 function finish({ canonical = false, before = null, runMode = false, totalBoxes = 12,
   crates = 9, bonus = 3, collected = true, starting = {}, relicTime = 60, clock = true, crystals = true } = {}) {
   const calls = { bank: 0, progress: [], commits: [], inventory: [], results: [] };
-  const current = registry.get(canonical ? "jungle" : "ghost-train");
+  const current = registry.get(canonical ? "jungle" : "hollowwake-descent");
   const player = {
     cratesBroken: crates, bonusCrates: bonus, hasCrystal: collected,
     gemEarned: false, comboGemEarned: collected, lives: 6, fruit: 28,
@@ -120,7 +126,7 @@ assert.equal(finish({canonical:true,crystals:false}).result.crystal,false,'Secre
 assert.deepEqual(lab.calls.progress, []);
 assert.deepEqual(lab.calls.commits, [], "A debug clear must not create/modify canonical progress");
 assert.deepEqual(lab.result, {
-  kind: "normal", levelName: "Ghost Train", boxes: 12, totalBoxes: 12,
+  kind: "normal", levelName: "Tunnelbore Tracks", boxes: 12, totalBoxes: 12,
   crystal: true, boxGem: true, comboGem: true, firstClear: false,
 });
 assert.equal(lab.player.gemEarned, true, "A complete noncanonical box tally still earns its run gem");
@@ -163,13 +169,13 @@ assert.equal(
 );
 
 const medalApi = await import(`data:text/javascript;base64,${Buffer.from(await campaignTestModule()).toString('base64')}`);
-const trial = new Function('player','level','current','recordTT','campaign','campaignLevelById','presentCampaignResults','defaultMedalTimes','medalForTime','time',
+const trial = new Function('player','level','current','recordTT','campaign','campaignLevelById','presentCampaignResults','defaultMedalTimes','medalForTime','isGreyboxLevel','time',
   `${compile(functionSource('showTimeTrialResults'))}\nshowTimeTrialResults(time);`);
 for (const time of [83.75,83.751]) {
   let award, result;
   trial({bankFlyingFruit(){},lives:4,fruit:0,cratesBroken:0}, {relicTime:83.75,totalCrates:0}, {id:'jungle',name:'Trial'},
     () => ({list:[]}), {levelProgress(){return null},commitTimeTrial(_id,rewards){award=rewards},updateInventory(){}},
-    () => ({name:'Jungle Ruins',relicTime:60}), value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, time);
+    () => ({name:'Jungle Ruins',relicTime:60}), value => {result=value}, medalApi.defaultMedalTimes, medalApi.medalForTime, () => false, time);
   assert.equal(result.relicTarget,83.75,'trial results used the campaign fallback over level metadata');
   assert.equal(award.medal,time<=83.75?'gold':'silver','authored medal comparison is not inclusive and exact');
 }

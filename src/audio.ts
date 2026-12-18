@@ -73,8 +73,6 @@ export const FILES: Record<string, string> = {
   enemySentryCool: 'enemies/sentry-cool.wav',
   enemySpinnerOpen: 'enemies/spinner-open.wav',
   enemySpinnerClose: 'enemies/spinner-close.wav',
-  enemyMetalStep: 'enemies/metal-step.wav',
-  enemyGoblinMutter: 'enemies/goblin-mutter.wav',
   enemyOrganicDown: 'enemies/organic-down.wav',
   enemyMachineDown: 'enemies/machine-down.wav',
   fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it

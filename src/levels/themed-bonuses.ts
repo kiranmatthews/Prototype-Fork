@@ -1,6 +1,5 @@
 import { arrangeNightworksBonusCrates, rebuildNightworksBonus } from './nightworks-bonus';
 import { createCalderaBonus } from './nightworks-caldera-bonus';
-import { TEMPLE_NIGHT_ATMOSPHERE } from './temple-night-route';
 import type { CustomLevelData, LevelEntry, SkyPreset } from '../level';
 import { campaignLevelById, campaignLevelByKey, levelAllowsBonus } from '../campaign';
 import {RUMBLEWATER_BONUS_LEVEL} from './rumblewater-bonus';
@@ -24,12 +23,10 @@ import { dressDrownedCrownBonus } from './drowned-crown-bonus';
 import { ROOFTOP_PORCH_BONUS } from './rooftop-porch-bonus';
 import { dressBananaBayBonus } from './banana-bay-bonus';
 import { arrangeSkyBridgeBonusCrates, dressSkyBridgeBonus } from './sky-bridge-bonus';
-import { arrangeEmberReliquary } from './temple-bonus-crates';
 import { WATERFALL_CLIMB_BONUS } from './waterfall-climb-bonus';
 import { ANCIENT_GATES_BONUS } from './ancient-gates-bonus';
 import { SKYSTREAM_BONUS_LEVEL } from './skystream-bonus';
 import { CARLISLE_HARBOUR_BONUS } from './carlisle-harbour-bonus';
-import { MAYFIELD_BONUS_LEVEL } from './mayfield-bonus';
 import { DUSTY_ROAD_BONUS_COURSE } from './dusty-road-bonus';
 import { CINDER_VAULT_BONUS_LEVEL } from './cinder-vault-bonus';
 import { POWDERKEG_BONUS_LEVEL } from './powderkeg-bonus';
@@ -75,8 +72,6 @@ export const THEMED_BONUS_RECIPES: readonly BonusRecipe[] = [
     patterns:['fuse','bridge','return'],color:'#85b6bb',accent:'#df9d77',tex:'pavement',sky:'day'},
   {parentId:'nightworks-after-hours',key:'nightworks-after-hours',name:'Bonus: Caldera Counterweights',theme:'afterhours',
     patterns:[],color:'#666b81',accent:'#73d5ca',tex:'stone',sky:'night'},
-  {parentId:'jungle-terraces',key:'jungle-terraces',name:'Bonus: Ember Reliquary',theme:'terraces',
-    patterns:['finite','bridge','fuse'],color:'#c8bc94',accent:'#79a996',tex:'jungle',sky:'night',jungleAtmosphere:true},
   {parentId:'drowned-crown',key:'drowned-crown',name:"Bonus: The Captain’s Last Ledger",theme:'pirate',
     patterns:['return','fuse','bridge'],color:'#a67e52',accent:'#d2b572',tex:'plank',sky:'night'},
   {parentId:'bone-yard',key:'bone-yard',name:'Bonus: Ivory Salvage',theme:'boneyard',
@@ -105,11 +100,6 @@ export const THEMED_BONUS_COURSES = THEMED_BONUS_RECIPES.filter(recipe => recipe
   else{
     course.data.components.push(...bonusCourseArt(recipe.theme,end));
     Object.assign(course.data,bonusArtAtmosphere(recipe.theme));
-    if (recipe.parentId === 'jungle-terraces') {
-      course.data.sky='night'; course.data.atmosphere={...TEMPLE_NIGHT_ATMOSPHERE};
-      for(let x=4;x<end;x+=18) course.data.components.push({t:'torch',p:[x,0,-4.6],rise:2,w:1.1,nm:'Reliquary torch'});
-      arrangeEmberReliquary(course);
-    }
   }
   if (recipe.parentId === 'test') {rebuildCarlisleBonus(course.data);arrangeQuaysideCrates(course.data);}
   if (recipe.parentId === 'jungle') dressJungleBonus(course.data);
@@ -128,9 +118,6 @@ const BONUS_BY_KEY=new Map(THEMED_BONUS_COURSES.map(course=>[course.progressKey,
 BONUS_BY_PARENT_ID.set('carlisle-coast',CARLISLE_HARBOUR_BONUS);
 BONUS_BY_KEY.set('carlisle-coast',CARLISLE_HARBOUR_BONUS);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-carlisle-coast',name:CARLISLE_HARBOUR_BONUS.name,data:CARLISLE_HARBOUR_BONUS});
-BONUS_BY_PARENT_ID.set('mayfield-mall',MAYFIELD_BONUS_LEVEL);
-BONUS_BY_KEY.set('maynard-course-4',MAYFIELD_BONUS_LEVEL);
-BONUS_LEVEL_ENTRIES.push({id:'bonus-mayfield-mall',name:MAYFIELD_BONUS_LEVEL.name,data:MAYFIELD_BONUS_LEVEL});
 BONUS_BY_PARENT_ID.set('skystream',SKYSTREAM_BONUS_LEVEL);
 BONUS_LEVEL_ENTRIES.push({id:'bonus-skystream',name:SKYSTREAM_BONUS_LEVEL.name,data:SKYSTREAM_BONUS_LEVEL});
 BONUS_BY_PARENT_ID.set('tribal-run',TRIBAL_RUN_BONUS_LEVEL);

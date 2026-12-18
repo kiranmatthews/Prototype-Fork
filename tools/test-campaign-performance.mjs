@@ -33,6 +33,8 @@ for (const screen of [null, "launch", "pause", "results", "gameover"]) {
     ui: {}, shellBypass: false, paused: true, pendingCompletion: { kind: "normal" },
     bonusSession: bonus,
     findLevel: (id) => id === "sky" ? { id } : null,
+    // No greybox copies here: the picker's download-first branch must pass straight through.
+    downloadGreyboxThen: () => false,
     guardGameplayFromMenu: () => events.push("guard"),
     restoreCommittedRunRewards: () => events.push("restore-rewards"),
     player: { lives: 0, fruit: 0, bankFlyingFruit: () => events.push("bank-fruit") },

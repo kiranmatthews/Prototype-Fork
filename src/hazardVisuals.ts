@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createRoundBoulderGeometry,createRoundBoulderMaterial} from './roundBoulder';
-import {createJungleAssetScope, type JungleAssetKind, type Template} from './jungleAssets';
+import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
 
 /** Cosmetic attachments only: the Level owns every motion curve and collider. */
 export class HazardVisuals {
@@ -10,12 +10,22 @@ export class HazardVisuals {
   private materials=new Map<string,THREE.MeshStandardMaterial>();
   private ownedGeometries=new Set<THREE.BufferGeometry>();
   private ownedTextures=new Set<THREE.Texture>();
+  private hiddenMaterials=new Set<THREE.Material>();
   private disposed=false;
   private errors:string[]=[];
   private loaded=0;
-  private roundTemplate?:Promise<{geometry:THREE.BufferGeometry;map:THREE.Texture;material:THREE.MeshStandardMaterial}|null>;
+  private roundTemplate?:Promise<{geometry:THREE.BufferGeometry;map:THREE.Texture|null;material:THREE.MeshStandardMaterial}|null>;
+  /** A greybox level keeps every hazard's shape but draws it in the scenery's one flat grey, with no texture. */
+  constructor(private readonly greybox=false){}
+
+  private grey():THREE.MeshStandardMaterial {
+    let m=this.materials.get('greybox');
+    if(!m){m=new THREE.MeshStandardMaterial({color:GREYBOX_SCENERY_COLOUR,roughness:.9,metalness:0});m.name='Greybox hazard';this.materials.set('greybox',m);}
+    return m;
+  }
 
   private material(kind:JungleAssetKind,template:Template,color='#ffffff'):THREE.MeshStandardMaterial {
+    if(this.greybox)return this.grey();
     const key=kind+color,existing=this.materials.get(key);if(existing)return existing;
     const iron=kind.startsWith('hazardiron');
     const m=new THREE.MeshStandardMaterial({color,map:template.map,normalMap:template.normalMap,
@@ -33,6 +43,13 @@ export class HazardVisuals {
     }
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.hazardVisual=true;
     mesh.userData.solidSurface='none';return mesh;
+  }
+
+  /** The stand-in body stays as the collider and parent of its visual but is no longer drawn. It gets a hidden
+   * copy of its material, because a rolling stone's material is shared with the stones that have no visual. */
+  private hideBody(body:THREE.Mesh):void {
+    const hide=(m:THREE.Material)=>{const copy=m.clone();copy.visible=false;this.hiddenMaterials.add(copy);return copy;};
+    body.material=Array.isArray(body.material)?body.material.map(hide):hide(body.material);
   }
 
   private queue(owner:THREE.Object3D,work:()=>Promise<void>):void {
@@ -60,6 +77,10 @@ export class HazardVisuals {
     body.userData.hazardAsset='round-custard-boulder';
     // Separate physical stones share one texture/material and the complete sphere geometry.
     this.roundTemplate??=(async()=>{
+      if(this.greybox){
+        const geometry=createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        return{geometry,map:null,material:this.grey()};
+      }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');
       if(this.disposed){map.dispose();return null;}
       this.ownedTextures.add(map);
@@ -73,7 +94,7 @@ export class HazardVisuals {
       const visual=this.visual(template,template.material);
       visual.name='Round cracked mossy pursuit boulder';visual.scale.setScalar(radius);
       body.add(visual);this.roots.push(visual);
-      for(const m of Array.isArray(body.material)?body.material:[body.material])m.visible=false;
+      this.hideBody(body);
       body.userData.hazardAssetReady=true;this.loaded++;
     });
   }
@@ -110,6 +131,7 @@ export class HazardVisuals {
     }
     this.roots.length=0;this.jobs.length=0;
     for(const material of this.materials.values())material.dispose();this.materials.clear();
+    for(const material of this.hiddenMaterials)material.dispose();this.hiddenMaterials.clear();
     for(const geometry of this.ownedGeometries)geometry.dispose();this.ownedGeometries.clear();
     for(const texture of this.ownedTextures)texture.dispose();this.ownedTextures.clear();
     this.assets.dispose();

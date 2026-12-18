@@ -24,7 +24,7 @@ export interface EnemyNodeBinding {
 export type EnemyNodeMap = Partial<Record<EnemyNodeRole,string | EnemyNodeBinding>>;
 export interface EnemyVisualOptions {
   /** Costume/theme only; gameplay kind and takedown rules stay independent. */
-  appearance?: "nightworks" | "tribal";
+  appearance?: "tribal";
   /** Files are baked to metres, Y-up, forward +Z before runtime loading. */
   url?: string;
   /** Optional alternate carcass path; false for custom non-crab art/fixtures. */
@@ -57,10 +57,6 @@ export interface EnemyAnimationFrame {
   attackTarget?: THREE.Vector3;
   /** Optional cycle [0,1); otherwise the active walk clip supplies the phase. */
   gaitPhase?: number;
-  /** Authored locomotion clock, independent of imported walk clips. */
-  locomotionTime?: number;
-  /** Animation studio treadmill; gameplay uses actual world movement. */
-  inPlace?: boolean;
   /** Current animated contacts are preserved through procedural deformation. */
   plantedFeet?: Partial<Record<EnemyLeg,boolean>>;
 }
@@ -68,7 +64,7 @@ export interface EnemyVisualDiagnostics {
   kind: EnemyKind;
   status: 'loading' | 'ready' | 'error' | 'disposed';
   url: string;
-  appearance?: "nightworks" | "tribal";
+  appearance?: "tribal";
   carcass?: { url: string; status: "loading" | "ready" | "error" | "disposed"; error?: string };
   error?: string;
   clips: string[];
@@ -93,7 +89,6 @@ export interface EnemyVisual {
   readonly diagnostics: EnemyVisualDiagnostics;
   /** Actual +Z barrel tip including aim/recoil; false until a barrel is loaded. */
   getMuzzlePosition(target:THREE.Vector3):boolean;
-  getMouthPosition?(target:THREE.Vector3):boolean;
   /** Articulated melee tip, sampled after animation. */
   getAttackPosition?(target:THREE.Vector3):boolean;
   update(dt: number, frame: EnemyAnimationFrame): void;

@@ -27,7 +27,7 @@ try {
     assert.equal(copy.map,material.map,'hook changed map ownership');
     copy.dispose();material.dispose();
   }
-  for(const kind of ['treehouse-stone','coast-bedrock','wood','castle-stone',undefined])assert.equal(isMasonryTexture(kind),false);
+  for(const kind of ['treehouse-stone','coast-bedrock','wood',undefined])assert.equal(isMasonryTexture(kind),false);
   const components=[
     {t:'platform',p:[0,-.5,0],s:[6,1,4],tex:'coast-stone',color:'#a69b82'},
     {t:'wall',p:[8,1,0],s:[2,3,8],tex:'stone'},

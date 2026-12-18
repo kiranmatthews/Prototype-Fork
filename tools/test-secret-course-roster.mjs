@@ -10,15 +10,17 @@ try{
  const campaign=await server.ssrLoadModule('/src/campaign.ts');
  const bonuses=await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
  assert.equal(bonuses.resolveBonusLevel('secret-1').name,'Bonus: Cloudtop Lockers');
- assert.equal(bonuses.resolveBonusLevel('secret-2').name,'Bonus: Ember Reliquary');
+ // Temple of Embers and its Ember Reliquary bonus were deleted with their slot.
+ assert.notEqual(bonuses.resolveBonusLevel('jungle-terraces').name,'Bonus: Ember Reliquary');
+ assert.equal(api.findLevel('jungle-terraces'),null);assert.equal(api.findLevel('bonus-jungle-terraces'),null);
  const rows=campaign.CAMPAIGN_LEVELS.filter(l=>l.islandId==='hidden-shores');
- assert.deepEqual(rows.slice(0,5).map(l=>[l.levelId,l.name,l.secretRequirement]),[
-  ['sky','Sky Bridge','medals-5'],['jungle-terraces','Temple of Embers','gems-5'],['jungle-gate-run','The Ancient Gates','medals-10'],
+ assert.deepEqual(rows.slice(0,4).map(l=>[l.levelId,l.name,l.secretRequirement]),[
+  ['sky','Sky Bridge','medals-5'],['jungle-gate-run','The Ancient Gates','medals-10'],
   ['rolling-bones','Rolling Bones','gems-15'],['skystream','The Skystream','medals-20']]);
- assert.ok(rows.slice(0,5).every(l=>!l.placeholder&&!l.boss));
- assert.equal(rows[5].inactive,true);
- assert.deepEqual(rows.slice(6).map(row=>!!row.placeholder&&!row.inactive),[true,true]);
- for(const row of rows.slice(0,5)){
+ assert.ok(rows.slice(0,4).every(l=>!l.placeholder&&!l.boss));
+ assert.equal(rows[4].inactive,true);
+ assert.deepEqual(rows.slice(5).map(row=>!!row.placeholder&&!row.inactive),[true,true]);
+ for(const row of rows.slice(0,4)){
   const entry=api.findLevel(row.levelId);
   assert.ok(entry?.data,row.name+' has no actual course');
   assert.equal(campaign.levelAllowsCrystal(row.levelId),false);
@@ -49,6 +51,10 @@ try{
  assert.equal(renamed.name,'The Ancient Gates');assert.equal(renamed.data.name,'The Ancient Gates');
  assert.deepEqual(renamed.data.components,api.getUserLevels()[0].data.components,'rename changed edited geometry');
  assert.equal(api.getUserLevels()[0].name,'Jungle Gate Run','catalogue view mutated the archived editor entry');
+ api.setUserLevels([{id:'jungle-terraces',name:'Temple of Embers',data},{id:'bonus-jungle-terraces',name:'Bonus: Ember Reliquary',data}]);
+ assert.equal(api.findLevel('jungle-terraces'),null,'saved override resurrected the deleted Temple of Embers');
+ assert.equal(api.findLevel('bonus-jungle-terraces'),null);
+ assert.equal(api.getUserLevels().length,2,'retiring Temple of Embers must not erase the archive');
  api.setUserLevels([]);
- console.log('PASS five playable secret courses, two planned slots and one inactive slot, existing previews, Ancient Gates rename and retired Descent override suppression.');
+ console.log('PASS four playable secret courses, two planned slots and one inactive slot, existing previews, Ancient Gates rename and retired Descent override suppression.');
 }finally{await server.close();}

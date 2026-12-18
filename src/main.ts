@@ -934,7 +934,6 @@ async function prepareActivePresentationAssets(): Promise<void> {
     menuAssetsReady,
   ]);
   await presentationAssets.waitUntilSettled();
-  level.prepareWarehouseEnvironment(renderer);
   await graphicsRecovery.ready();
   settleParkArrival();
   // As the archive does behind its loader: every shader the park's frame will use is made ready before it is shown.
@@ -1102,9 +1101,7 @@ function drawPrimaryScene(
   skyProjection.setStormGlow(storm.glow,storm.azimuth);
   const automaticWorldMatrices = prepareWorldFrame(scene);
   const originalTone=renderer.toneMapping,originalExposure=renderer.toneMappingExposure;
-  if(level.warehouseArtEnabled){renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}
   try {
-    level.renderWarehouseReflection(renderer,camera);
     const toon = shopifyToonActive();
     if (toon) shopifyToon.setCharacter(player.group); else shopifyToon.release();
     const sceneRender = toon ? shopifyToon.render : prepareOcean && level.water ? renderOceanPrimaryScene : renderCloudPrimaryScene;
@@ -4656,7 +4653,6 @@ const renderFrameLimiter = new PresentationFrameLimiter(GAMEPLAY_RENDER_HZ);
 const graphicsRecovery = new GraphicsRecovery(renderer.domElement, () => {
   recordPresentationStage('graphics-lost');
   sfx.stopLoops();suspendStormSquall();
-  level.invalidateWarehouseEnvironment();
   releaseLostGraphicsResources([scene,level,player]);
   level.water?.resetGraphicsContext();
   // Release the post graph's owners as well as the driver's lost storage.
@@ -5215,6 +5211,7 @@ function advanceFrame(nowMs: number): void {
   // camera basis that was settled a line ago or they lag the shot by a frame.
   puffStudio?.frame(dt); // spawns from the live preset before the system ticks
   puffs.update(dt, camera);
+  level.greenEco?.update(dt, camera); // the level's green eco vents ('greenecovent' decor), same render clock
   swirlStudio?.frame(dt); // parks the preview disc down the lens
   swirls.update(dt, camera);
   fieldStudio?.frame(dt);

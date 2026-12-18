@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {MeshBVH,acceleratedRaycast} from 'three-mesh-bvh';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {createJungleAssetScope,type Template} from './jungleAssets';
+import {createJungleAssetScope,GREYBOX_SCENERY_COLOUR,type Template} from './jungleAssets';
 import type {CustomComponent} from './level';
 
 type Node={p:THREE.Vector3;r:number;d?:THREE.Vector3};
@@ -164,16 +164,18 @@ export class HollowwakeTunnels{
  readonly root=new THREE.Group();private scope=createJungleAssetScope();private bores:Bore[]=[];private lamps:Lamp[]=[];
  private lights=Array.from({length:4},()=>new THREE.PointLight(0,0,30,2));private shafts=Array.from({length:2},()=>new THREE.SpotLight(0,0,80,.56,.7,2));private material?:THREE.MeshStandardMaterial;private floorMaterial?:THREE.MeshStandardMaterial;
  private pending?:Promise<void>;private disposed=false;private failures:string[]=[];
- constructor(){this.root.name='Hollowwake generated tunnel interiors';for(const l of this.lights)this.root.add(l);for(const [i,l]of this.shafts.entries()){l.castShadow=i===0;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.5;l.shadow.bias=-.00015;l.shadow.normalBias=.04;this.root.add(l,l.target);}}
+ /** Grey box levels keep the fitted bore silhouette but draw it in the one flat
+  * grey scenery material, with no painted rock atlas and no tunnel lamps. */
+ constructor(private readonly greybox=false){this.root.name='Hollowwake generated tunnel interiors';for(const l of this.lights)this.root.add(l);for(const [i,l]of this.shafts.entries()){l.castShadow=i===0;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.5;l.shadow.bias=-.00015;l.shadow.normalBias=.04;this.root.add(l,l.target);}}
  add(c:CustomComponent):void{
   const path=nodes(c);if(path.length<2)return;const group=new THREE.Group();group.name=c.nm??'Fitted Meshy bore';group.userData.hollowwakeBore=true;
   const box=new THREE.Box3().setFromPoints(path.map(n=>n.p)).expandByScalar(Math.max(...path.map(n=>n.r))*2);
   this.bores.push({c,nodes:path,box,group});this.root.add(group);
-  if(c.arc){const q=sample(path,.5);this.lamps.push({p:q.p.clone().add(new THREE.Vector3(-2,q.r*2.3,0)),target:q.p.clone().addScaledVector(q.d,7),color:new THREE.Color(c.color??'#d5e3ea'),power:2100,range:q.r*6});}
+  if(c.arc&&!this.greybox){const q=sample(path,.5);this.lamps.push({p:q.p.clone().add(new THREE.Vector3(-2,q.r*2.3,0)),target:q.p.clone().addScaledVector(q.d,7),color:new THREE.Color(c.color??'#d5e3ea'),power:2100,range:q.r*6});}
  }
- addGlow(c:CustomComponent):void{const h=(c.s?.[1]??2.1)*(c.w??1);this.lamps.push({p:new THREE.Vector3(...c.p).add(new THREE.Vector3(0,h*.75,0)),color:new THREE.Color('#48bfd0'),power:38,range:18});}
+ addGlow(c:CustomComponent):void{if(this.greybox)return;const h=(c.s?.[1]??2.1)*(c.w??1);this.lamps.push({p:new THREE.Vector3(...c.p).add(new THREE.Vector3(0,h*.75,0)),color:new THREE.Color('#48bfd0'),power:38,range:18});}
  ready():Promise<void>{return this.pending??=Promise.all([this.scope.load('hollowcavebore'),this.scope.load('crowngrottofloor')]).then(async ([template,floorTemplate])=>{
-  if(this.disposed)return;this.material=this.makeMaterial(template);this.floorMaterial=new THREE.MeshStandardMaterial({map:floorTemplate.map,normalMap:floorTemplate.normalMap,normalScale:new THREE.Vector2(.1,.1),roughness:.94,color:'#abb9bf'});this.floorMaterial.userData.jungleAsset=true;
+  if(this.disposed)return;this.material=this.greybox?new THREE.MeshStandardMaterial({color:GREYBOX_SCENERY_COLOUR,roughness:.96,metalness:0,side:THREE.DoubleSide}):this.makeMaterial(template);this.floorMaterial=this.greybox?new THREE.MeshStandardMaterial({color:GREYBOX_SCENERY_COLOUR,roughness:.94}):new THREE.MeshStandardMaterial({map:floorTemplate.map,normalMap:floorTemplate.normalMap,normalScale:new THREE.Vector2(.1,.1),roughness:.94,color:'#abb9bf'});this.material.userData.jungleAsset=true;this.floorMaterial.userData.jungleAsset=true;
   const near=measuredBore(template.geometry),floor=measuredFloor(floorTemplate.geometry);
   let built=0;for(const b of this.bores){if(++built%8===0)await new Promise(resolve=>setTimeout(resolve,0));if(this.disposed)return;const neighbours=b.c.vr?this.bores.filter(o=>o!==b&&o.c.vr&&o.c.vr!==b.c.vr&&b.box.intersectsBox(o.box)):[];
    // Treat the adjoining bore as one continuous volume. Touching per-module

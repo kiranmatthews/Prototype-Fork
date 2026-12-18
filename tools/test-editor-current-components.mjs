@@ -140,14 +140,13 @@ try {
     editor.renderProps(); changeNumber(editor, "height", 0.05);
     assert.equal(editor.data.components[0].s[1], 0.05);
   });
-  check("castle light aim travels with movement, implicit rotation and group scaling", () => {
-    const original = { t: "decor", dkind: "ghostshowlight", p: [4, 6, 8], to: [1, 2, 3], w: 0.6 };
+  check("bonus pad return point travels with movement, rotation and group scaling", () => {
+    const original = { t: "bonusplatform", p: [4, 6, 8], to: [1, 2, 3] };
     const moved = clone(original); setComponentPosition(moved, [7, 8, 4]); assert.deepEqual(moved.to, [4, 4, -1]);
     const editor = editorFor(original); editor.applyScaleNoCommit(2, 3, 4, new THREE.Vector3());
-    assert.deepEqual(editor.data.components[0].to, [2, 6, 12]); assert.equal(editor.data.components[0].w, 0.6);
-    const implicit = editorFor({ t: "decor", dkind: "ghostshowlight", p: [4, 6, 8] });
-    implicit.rotateSelection(90); assert.deepEqual(implicit.data.components[0].to, [0, 1, 8]);
-    implicit.renderProps(); changeNumber(implicit, "light target y", 2); assert.equal(implicit.data.components[0].to[1], 2);
+    assert.deepEqual(editor.data.components[0].to, [2, 6, 12]);
+    const turned = editorFor(original);
+    turned.rotateSelection(90); assert.deepEqual(turned.data.components[0].to, [-1, 2, 11]);
   });
   if (normalizeCustomLevelData(fixture([{ t: "mesh", p: [0, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], solid: false, materialStyle: "jungle-stream" }])))
   check("jungle stream inspector shows its actual omitted material defaults without mutating data", () => {

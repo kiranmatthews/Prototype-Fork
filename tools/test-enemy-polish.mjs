@@ -18,7 +18,6 @@ try{
     assert.ok(rate/duration<=profile.walkHz+1e-8,`${kind}: cadence is bounded independently of clip duration`);
   }
   assert.ok(enemyWalkRate('charger',17,.6,1,2,'dash')>enemyWalkRate('charger',17,.6,1,2,'patrol'));
-  assert.ok(enemyWalkRate('grunt',5,.3,1,2,'patrol',true)<=1.55);
 
   // Quaternion targets must not alias the interpolation receiver. An old pose
   // held until the last blend frame looks like a snap, even if both ends pass.
@@ -58,15 +57,11 @@ try{
   actor.kind='moa';playEnemySound(actor,'defeat',player);updateEnemySounds(actor,10,3,player);assert.equal(events.length,1,'moa bank is untouched');
   actor.kind='charger';playEnemySound(actor,'windup',player);
   near(events.at(-1)[2],.84,'larger bull has a deeper snort');
-  actor.group.userData.ghostSkin='ghostknight';playEnemySound(actor,'windup',player);
-  near(events.at(-1)[2],1,'ghost pitch is unchanged');delete actor.group.userData.ghostSkin;
-  actor.visual.diagnostics.appearance='nightworks';playEnemySound(actor,'windup',player);
-  near(events.at(-1)[2],1,'goblin pitch is unchanged');
   near(enemySoundGain(0),1,'near gain');near(enemySoundGain(28),0,'cull range');
   assert.ok(enemySoundGain(5)>enemySoundGain(15));
 
   const manifest=JSON.parse(await readFile(new URL('../public/sfx/enemies/manifest.json',import.meta.url)));
-  assert.equal(manifest.sounds.length,24);
+  assert.equal(manifest.sounds.length,22);
   let total=0;
   for(const entry of manifest.sounds){
     const bytes=await readFile(new URL('../public/sfx/enemies/'+entry.file,import.meta.url));total+=bytes.length;
@@ -75,5 +70,5 @@ try{
     assert.ok(entry.rms>.025&&entry.peak<.9,'audible, unclipped foley');
   }
   assert.ok(total<500000,'bounded sound-bank size');
-  console.log('PASS size-aware species cadence, smooth additive transitions, contact/state-timed distance-limited SFX, reset/death/moa isolation and 24 valid PCM assets.');
+  console.log('PASS size-aware species cadence, smooth additive transitions, contact/state-timed distance-limited SFX, reset/death/moa isolation and 22 valid PCM assets.');
 }finally{await server.close();}

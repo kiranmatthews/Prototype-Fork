@@ -28,6 +28,7 @@ import {custardPoolMaterial,custardFoamMaterial,addCustardPoolBedLook,attachCust
 import { NightworksBackdrop } from './nightworksBackdrop';
 import { NightworksLighting } from './nightworksLighting';
 import { MotuBeachPresentation } from './motuBeachPresentation';
+import { GreenEcoFire, type GreenEcoVent } from './greenEcoFire';
 import { NightworksPlume } from './nightworksPlume';
 import { NightworksFogVisibility } from './nightworksFog';
 import { addNightworksStoneLook, createNightworksMagma, NIGHTWORKS_VOLCANO_TEXTURES } from './nightworksMagma';
@@ -42,7 +43,6 @@ import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
-import { MALL_TEXTURE_KINDS, mallArt } from './mallArt';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
@@ -85,11 +85,9 @@ import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
 import {playEnemySound,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { stepMoa, updateMoaAttack } from "./enemies/moaBehavior";
-import { GhostTrainAssetKit, GHOST_DECOR_KINDS, GHOST_DECOR_LABELS, createGhostEnemyVisual } from './ghostTrain';
 import {BlockworksSurfaces,BLOCKWORKS_SURFACE_KINDS,BLOCKWORKS_SURFACE_LABELS,isBlockworksSurface} from './blockworksSurfaces';
 import { BlockworksAssetKit, BLOCKWORKS_ASSET_KINDS, BLOCKWORKS_ASSET_LABELS, isBlockworksAsset } from './blockworksAssets';
 import { BlockworksMattes, BLOCKWORKS_MATTE_KINDS, BLOCKWORKS_MATTE_LABELS } from './blockworksMattes';
-import { CASTLE_TEXTURE_KINDS, isCastleTexture, createCastleMaterial, prepareCastleTextures, castleTextureDiagnostics } from './ghostCastleMaterials';
 import { COASTAL_TOWN_TEXTURES } from './coastalTownPalette';
 import { ROOFTOP_KOOK_TEXTURES, applyKookPolygonUVs } from './rooftopKookAssets';
 import {HeightFog} from './heightFog';
@@ -154,15 +152,12 @@ import {
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
-import { GOBLIN, isNightworksGoblin, stepNightworksGoblin, hitNightworksGoblin, resetNightworksGoblin } from './enemies/nightworksGoblin';
 import { TRIBAL_GUARDIAN, isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
 import { migrateDrownedCamera } from "./levels/pirate-camera";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
 import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
-import {WarehouseArt,WAREHOUSE_DECOR_KINDS,WAREHOUSE_DECOR_LABELS} from './warehouseArt';
-import {warehouseContactMesh} from './warehouseContacts';
 import { CalderaColossusEncounter } from './boss/calderaColossus';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -356,7 +351,6 @@ const PROJECTILE_PATH_HIT = new THREE.Vector3();
 const PROJECTILE_PREVIOUS = new THREE.Vector3();
 const PROJECTILE_PATH_RAY = new THREE.Ray();
 const PROJECTILE_PATH_RAYCASTER = new THREE.Raycaster();
-const GOBLIN_SUPPORT_RAY = new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.5);
 const SENTRY_MUZZLE = new THREE.Vector3();
 const SENTRY_TARGET = new THREE.Vector3();
 const SENTRY_ATTACK_RANGE = 32; // source stays inside the readable gameplay frame
@@ -1070,8 +1064,6 @@ export const DECOR_KINDS = [
   ...BLOCKWORKS_SURFACE_KINDS,
   ...BLOCKWORKS_ASSET_KINDS,
   ...BLOCKWORKS_MATTE_KINDS,
-  ...GHOST_DECOR_KINDS,
-  ...WAREHOUSE_DECOR_KINDS,
   ...JUNGLE_ASSET_KINDS,
   ...CITY_ASSET_KINDS,
   ...TROPICAL_PLANT_KINDS,
@@ -1096,6 +1088,7 @@ export const DECOR_KINDS = [
   "trashcan", // ground-based crushable metal prop, w = uniform scale
   "braidedrope", // static decorative rope: s = diameter X/Y and length Z, p = centre
   "roadarrow", // graded three-piece route arrow; visual only
+  "greenecovent", // green eco vent (greenEcoFire.ts): visual-only particles at p; w = scale, seed = particle stream
   // THE LIBRARY FAMILIES. Six kinds backed by fifty-five external meshes (see
   // props.ts). Each one is a whole species rather than a single shape: pick a
   // model, a tint, a size, a spin and a lean and no two placings match.
@@ -1112,8 +1105,6 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   ...BLOCKWORKS_SURFACE_LABELS,
   ...BLOCKWORKS_ASSET_LABELS,
   ...BLOCKWORKS_MATTE_LABELS,
-  ...GHOST_DECOR_LABELS,
-  ...WAREHOUSE_DECOR_LABELS,
   ...JUNGLE_ASSET_LABELS,
   ...CITY_ASSET_LABELS,
   ...TROPICAL_PLANT_LABELS,
@@ -1135,6 +1126,7 @@ export const DECOR_LABELS: Record<DecorKind, string> = {
   block: "scenery block",
   coastalhouse: "coastal house",
   roadarrow: "road arrow",
+  greenecovent: "green eco vent",
   trashcan: "crushable trashcan",
   braidedrope: "braided support rope",
   waterparkportal: "weathered waterpark portal",
@@ -1173,8 +1165,6 @@ export const TEX_KINDS = [
   ...NIGHTWORKS_VOLCANO_TEXTURES,
   ...Object.keys(COASTAL_TOWN_TEXTURES),
   ...Object.keys(ROOFTOP_KOOK_TEXTURES),
-  ...MALL_TEXTURE_KINDS,
-  ...CASTLE_TEXTURE_KINDS,
   "checker",
   "grass",
   "jungle",
@@ -1208,6 +1198,19 @@ export const TEX_KINDS = [
   "metal",
 ] as const;
 
+// Mayfield Mall's texture tags, retired with the course (17 December 2026).
+const RETIRED_MALL_TEXTURES = [
+  '0151aa01 015c1907 01fbfe94 05494124 0678ad6f 076653df 0878c8e8 0a0dabb9 0cb0ea28 0e223e8a 0e48b628 0f3c57e4',
+  '10a83241 14f8a2ff 18d1b68e 1bb48d5c 24f3b77d 2518a77d 268efedc 26b8126a 28c476bd 29722e2f 2973cf9a 2ba14e09',
+  '2e5470ed 2f07da63 2f12b415 30695e4a 33ea832b 34271a53 35d9bcdd 370f3ac3 3ab69b83 3d75acb5 3fcfdb94 40b9752d',
+  '41e88f61 4419904b 44855513 49f80df8 4bcaad65 4cf3c716 523e79fa 54bb3cd9 55531809 5c637d8b 5d4f051c 5e6d5aee',
+  '5ef65936 5f1cd912 66c6b5b6 68555eed 68728fca 6a2f90c8 6a84888f 6add97ee 7024cab5 734e2433 7d7ae129 7e39ab80',
+  '7ee4594c 803e1095 8248b6ae 83418a6a 83c656c1 83d566a1 906665eb 90e926f0 95feb5f6 96a3cbea 97907a6a 9c851878',
+  '9d0a982a 9db64e1e 9deb2f6f 9e254f1f 9f3175c0 9ff4294c a21aad0f a6af69f0 a72a1d04 a789246f a7bfcb6e a8118fcf',
+  'ac3b40e1 b00fbdd9 b5d33734 b65597c7 b7c8c492 beb26e92 c8341b23 ca37278c d0a122ba d1de3b39 d80576f4 dc73ac38',
+  'dc89a365 df75f2f1 df9b98d8 e073f8e1 e68d52ab e6e8778e e7eb5a18 ea2e412e ea727b6d eaf1edd9 f707c419 f85eb3f1',
+  'f9823f9f fbf5e4ce fca15f2c ff16097f',
+].join(' ').split(' ').map(hash => `mall-${hash}`);
 // Import-only material substitutions keep old editor geometry readable.
 // Limit them to the exact retired tags so unknown textures still fail validation.
 const RETIRED_SURFACES = new Map<string, string>([
@@ -1219,10 +1222,32 @@ const RETIRED_SURFACES = new Map<string, string>([
   ['mall-box-e53d8f03', 'solid'],
   ['spaghetti-basalt', 'stone'], ['spaghetti-cavern', 'stone'],
   ['room-timber', 'wood'], ['room-bark', 'waterfall-bark'], ['room-rug', 'solid'],
+  // Ghost Train's castle surfaces, retired with the course (17 December 2026).
+  ['castle-stone', 'solid'], ['castle-floor', 'solid'], ['castle-timber', 'solid'], ['castle-bath', 'solid'],
+  ...RETIRED_MALL_TEXTURES.map(kind => [kind, 'solid'] as [string, string]),
+]);
+// Ghost Train's props, rides and enemy skins, retired with the course (17 December 2026).
+// Old editor copies import: decor of these kinds is removed, and a mover, pendulum
+// or enemy that carried one as its skin keeps its gameplay as the stock version.
+const RETIRED_GHOST_KINDS = new Set<string>([
+  'ghostcart', 'ghostaxe', 'ghostknight', 'ghostfood', 'ghostcake', 'ghostarch', 'ghostshowlight', 'ghostclockwork',
+  'ghostwallbay', 'ghostbanquettable', 'ghostchandelier', 'ghosttrestle', 'ghostmonsterportal', 'ghostflagstone',
+  'ghostbathwall', 'ghostbatharch', 'ghostjunk', 'ghostboiler',
+  'ghoststeam', 'ghostgraffiti', 'ghostneon', 'ghostslime',
+]);
+// Factory Fuss's derelict-warehouse props, retired with the course (17 December 2026).
+// Old editor copies import without them; their invisible contact hulls went too.
+const RETIRED_WAREHOUSE_KINDS = new Set<string>([
+  'warehousewindow', 'warehousehoist', 'warehouselight', 'warehousepipes', 'warehouseshutter', 'warehousecabinet',
+  'warehousedumpster', 'warehousefan', 'warehousejunk', 'warehouseboiler', 'warehousecrate', 'warehousegraffiti',
+  'warehousepuddle', 'warehousetoken', 'warehouseplaster', 'warehousestain', 'warehousependant', 'warehouseivy',
+  'warehousewalllower', 'warehousewallupper',
 ]);
 const RETIRED_ROOM_PICTURES = new Set<string>([
   'room-poster-coast', 'room-poster-canopy', 'room-poster-orbit',
   'room-shore', 'room-jungle', 'room-balustrade',
+  // The Nightworks Fuse Store's two image mattes, retired with its scenery (17 December 2026).
+  'night-quarry-moon', 'night-quarry-dispatch',
 ]);
 
 // LEGACY: the old named-layer containers. Migration folds their locks into
@@ -1282,8 +1307,6 @@ export interface CustomLevelData {
   shopifyPark?: string;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
-  /** Derelict warehouse art owner; all native gameplay surfaces are retained. */
-  warehouseArt?: boolean;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
   /** Park-only objective: authored wumpa markers become exploration tokens. */
@@ -1465,6 +1488,14 @@ export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = 
   d.components = d.components.filter(c => c.t !== "enemy" || c.kookRole === undefined);
   // Old courtyard visuals carried no collision. The separate ride hulls stay editable.
   d.components = d.components.filter(c => (c.dkind as string | undefined) !== 'meshycourtyard');
+  // Ghost Train scenery goes; its cart, axe and enemy skins revert to the stock pieces.
+  d.components = d.components.filter(c => c.t !== 'decor' || !RETIRED_GHOST_KINDS.has(c.dkind as string));
+  d.components = d.components.filter(c => c.t !== 'decor' || !RETIRED_WAREHOUSE_KINDS.has(c.dkind as string));
+  for (const c of d.components) {
+    if (c.dkind === undefined || !RETIRED_GHOST_KINDS.has(c.dkind as string)) continue;
+    delete c.dkind;
+    if (c.t === 'enemy') { delete c.s; delete c.vr; }
+  }
   // Substitute stock materials for retired textures in editor copies.
   if (d.components.some(c => c.tex !== undefined && (RETIRED_ROOM_PICTURES.has(c.tex) || RETIRED_SURFACES.has(c.tex)))) {
     d.components = d.components.filter(c => c.tex === undefined || !RETIRED_ROOM_PICTURES.has(c.tex));
@@ -2736,6 +2767,12 @@ const RETIRED_COURSE_ALIASES = new Set([
   'inside-your-room', 'backport-lab', 'warehouse-reference', 'mall', 'cave-collapse',
   'meshylook-thorns', 'bonus-level', 'bonus-easy', 'spaghetti-rails-platforming',
   'crab-chief', 'bonus-crab-chief',
+  // Deleted courses whose campaign slots stay as placeholders (17 December 2026).
+  'ghost-train', 'mayfield-mall', 'bonus-mayfield-mall',
+  // Deleted courses whose campaign slots went too (17 December 2026): Factory Fuss,
+  // Temple of Embers with its Ember Reliquary bonus, and the Temple Skyline route
+  // that had merged into Temple of Embers.
+  'warehouse', 'jungle-terraces', 'bonus-jungle-terraces', 'jungle-skyline', 'bonus-jungle-skyline',
 ]);
 function isRetiredCourse(id: string): boolean {
   return campaignLevelById(id)?.inactive === true || RETIRED_COURSE_ALIASES.has(id);
@@ -2824,7 +2861,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "warehouseArt", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce", "legacyBounce",
@@ -3072,9 +3109,10 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const source = value as CustomLevelData | null;
   // Keep the editable geometry when a saved course used a retired effect.
   if (source && typeof source === 'object' && !Array.isArray(source)) {
-    const legacy = source as CustomLevelData & { splatScenery?: unknown; caveCollapse?: unknown };
+    const legacy = source as CustomLevelData & { splatScenery?: unknown; caveCollapse?: unknown; warehouseArt?: unknown };
     delete legacy.splatScenery;
     delete legacy.caveCollapse;
+    delete legacy.warehouseArt; // Factory Fuss's art owner, deleted with the course (17 December 2026)
   }
   if (
     !source ||
@@ -3116,7 +3154,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.skateReference !== undefined && (!source.skatepark || !validSkateReference(source.skateReference))) return null;
   if (source.shopifyPark !== undefined &&
       (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "warehouseArt", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
   if (source.crystalTrials !== undefined &&
@@ -3255,7 +3293,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const vertKinds = new Set(["quarter", "half"]);
   const kinds = VALID_CRATE_KINDS;
   const decorKinds = new Set<string>(DECOR_KINDS);
-  if (migrate) decorKinds.add('meshycourtyard'); // import only, removed below
+  if (migrate) for (const kind of ['meshycourtyard', ...RETIRED_GHOST_KINDS, ...RETIRED_WAREHOUSE_KINDS]) decorKinds.add(kind); // import only, removed below
   const foes = new Set<string>([
     "grunt", "spiker", "turtle", "charger", "hopper", "floater", "sentry",
     "spinner", "moa", ...(migrate ? ["car"] : []), // accepted only for legacy removal
@@ -4241,7 +4279,7 @@ export function levelList(): LevelEntry[] {
   // Retired built-in overrides may remain in local/exported editor archives,
   // but must not resurrect a deleted game level as a new custom menu row.
   for (const u of user) {
-    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley" && u.id !== "jungle-skyline" && u.id !== "bonus-jungle-skyline") out.push(u);
+    if (!isBuiltin(u.id) && !isRetiredCourse(u.id) && !RETIRED_PUZZLE_IDS.has(u.id) && !RETIRED_ISLAND_HOPPER_IDS.has(u.id) && !RETIRED_DESCENT_IDS.has(u.id) && u.id !== "jungle-cliff" && u.id !== "splat-valley") out.push(u);
   }
   return out;
 }
@@ -4257,8 +4295,6 @@ export function findLevel(id: string): LevelEntry | null {
   const levels = levelList();
   const exact = levels.find((level) => level.id === id);
   if (exact) return exact;
-  // Archived Skyline selections open the one merged temple course.
-  if (id === "jungle-skyline") return levels.find(level=>level.id === "jungle-terraces") ?? null;
   // Archived beach/island selections now open the combined Beachside course.
   return id === "beachside-run" || id === 'island-hopper'
     ? levels.find((level) => level.id === "beachfront") ?? null
@@ -4539,7 +4575,7 @@ export class Level {
       const still = this.groundMeshes.filter(mesh => mesh.userData.moverId === undefined && mesh.userData.bridgeBoard !== true &&
         mesh.userData.slotStepId === undefined && mesh.userData.solidDynamic !== true &&
         mesh.userData.crumbleId === undefined && mesh.userData.phasePad !== true &&
-        mesh.userData.ghostCartSize === undefined && !this.spinBridgeMeshes.has(mesh));
+        !this.spinBridgeMeshes.has(mesh));
       for (const mesh of still) mesh.updateWorldMatrix(true, false);
       const index = new ParkSurfaceIndex(still, true), clear = new THREE.Box3();
       this.standingSurfaces = { meshes: this.groundMeshes.length, surfaces: {
@@ -4710,7 +4746,6 @@ export class Level {
   private blockworksSurfaces: BlockworksSurfaces | null = null;
   private blockworksAssets: BlockworksAssetKit | null = null;
   private blockworksMattes: BlockworksMattes | null = null;
-  private ghostTrainAssets: GhostTrainAssetKit | null = null;
   ropeSwings: RopeSwing[] = [];
   /** The chains of the swinging balls, as lines to catch and hold (see ChainGrab). */
   chainGrabs: ChainGrab[] = [];
@@ -4858,6 +4893,9 @@ export class Level {
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
   readonly trashcans: Trashcan[] = [];
+  /** One particle system for every 'greenecovent' decor in the level; main.ts updates it each rendered frame. */
+  greenEco: GreenEcoFire | null = null;
+  private readonly greenEcoVents: GreenEcoVent[] = [];
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
   private thornClusters: ProceduralThornCluster[] = [];
@@ -5124,14 +5162,6 @@ export class Level {
     if(kind==='sunny-sand'){
       const texture=Level.finishTex(this.surfaceImage('sunny-beach/sand.webp'));
       this.surfTexCache.set(kind,texture);return texture;
-    }
-    const mall = mallArt(kind);
-    if (mall) {
-      const texture = Level.finishTex(this.surfaceImage(mall.file), true);
-      texture.wrapS = mall.wrap[0] === 0 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-      texture.wrapT = mall.wrap[1] === 0 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-      this.surfTexCache.set(kind, texture);
-      return texture;
     }
     if(kind==='coast-terrain')return this.surfaceTexture('coast-bedrock');
     if(kind==='waterfall-basalt'||kind==='waterfall-timber'||kind==='waterfall-cascade'||kind==='waterfall-bark'){
@@ -5742,6 +5772,11 @@ export class Level {
     return m;
   }
 
+  // A greybox level draws hazard frames and rolling stones in the scenery's one flat grey, with no texture.
+  private hazardFrameMat(key: string, color: number, kind: string, rx = 2, ry = 2): THREE.MeshPhongMaterial {
+    return this.jungleStyle === "greybox" ? this.baseMat(`greybox ${key}`, GREYBOX_SCENERY_COLOUR) : this.baseMat(key, color, kind, rx, ry);
+  }
+
   // Per-level structural palette. Builders re-tint these before placing.
   private wallTint = 0xb89a70; // perimeter walls / end wall
   private blockTint = 0xc0a878; // step blocks, stair climbs
@@ -5881,8 +5916,6 @@ export class Level {
     this.bakeDecor(); // any batched decor the builder didn't flush itself
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
-    if(this.builtFromData?.warehouseArt){this.warehouseKit().dress(this.builtFromData.components);if(this.skateCollectathon)this.warehouseKit().goals(this.skateCollectathon);}
-    this.warehousePresentation?.flush();
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
       this.motuBeach=new MotuBeachPresentation(this.root,this.builtFromData.components);
@@ -6906,14 +6939,6 @@ export class Level {
         this.meshSandMaterials.set(key, sand);
         material = sand;
       }
-    } else if (mallArt(c.tex)) {
-      const art = mallArt(c.tex)!;
-      material = new THREE.MeshBasicMaterial({
-        map: this.surfaceTexture(c.tex!), color: c.color ?? '#ffffff', vertexColors: !!c.colors,
-        side: c.doubleSided ? THREE.DoubleSide : THREE.FrontSide, alphaTest: art.cutoff,
-        transparent: art.transparent || (c.opacity ?? 1) < 1,
-        opacity: c.opacity ?? 1, depthWrite: !art.transparent, fog: c.fog !== false,
-      });
     } else if (c.materialStyle === "crown-quartz") {
       material=createCrownQuartz(c,geometry);
     } else if (nightworksArt(c.tex)?.unlit) {
@@ -6933,7 +6958,6 @@ export class Level {
     else if(c.tex==='rally-sponsors')material=createRallySponsorMaterial(this.surfaceTexture(c.tex));
     else if(c.tex==='waterslide-fiberglass')material=new THREE.MeshStandardMaterial({map:this.surfaceTexture(c.tex),color:c.color??'#ffffff',emissive:c.emissive??'#000000',vertexColors:!!c.colors,roughness:.58,metalness:.02,side:c.doubleSided?THREE.DoubleSide:THREE.FrontSide,fog:c.fog!==false});
     else if(isCrownTexture(c.tex))material=createCrownSurface(c,this.surfaceTexture(c.tex));
-    else if(isCastleTexture(c.tex))material=createCastleMaterial(c);
     else if(c.tex==='ice')material=createIceMaterial();
     else if(c.tex==='custard-foam')material=custardFoamMaterial(this.standingWaterClock,c);
     else if(c.tex==='waterfall-cascade')material=createWaterfallClimbCurtain(this.standingWaterClock,this.surfaceTexture(c.tex),c.color??'#ccefe5');
@@ -7583,8 +7607,6 @@ export class Level {
               terrainSupports: e.terrainSupports || undefined,
               foe,
               yaw: 90,
-              dkind: e.group.userData.ghostSkin as CustomComponent['dkind'],
-              ...(e.group.userData.ghostSkin?{s:[1,e.group.userData.ghostHeight,1] as [number,number,number],vr:e.group.userData.ghostVariant}:{}),
             }
           : {
               t: "enemy",
@@ -7597,8 +7619,6 @@ export class Level {
               speed: r2(e.speed),
               terrainSupports: e.terrainSupports || undefined,
               foe,
-              dkind: e.group.userData.ghostSkin as CustomComponent['dkind'],
-              ...(e.group.userData.ghostSkin?{s:[1,e.group.userData.ghostHeight,1] as [number,number,number],vr:e.group.userData.ghostVariant}:{}),
             },
       );
     }
@@ -7655,7 +7675,7 @@ export class Level {
           r2(mv.base.y + par.height / 2),
           r2(mv.base.z),
         ], // base is the deck CENTER; p is its top
-        s: mv.mesh.userData.ghostCartSize??[r2(par.width), r2(par.height), r2(par.depth)],
+        s: [r2(par.width), r2(par.height), r2(par.depth)],
         axis:
           Math.abs(mv.axisV.x) > 0.5
             ? "x"
@@ -7670,8 +7690,7 @@ export class Level {
         phase: mv.phase,
         ...(mv.axisV.x + mv.axisV.y + mv.axisV.z < 0 ? { travelSign: -1 as const } : {}),
         lit: mv.torch ? true : undefined,
-        dkind: mv.mesh.userData.ghostSkin as CustomComponent['dkind'],
-        yaw: mv.restYaw !== undefined ? THREE.MathUtils.radToDeg(mv.restYaw) : mv.mesh.userData.ghostSkin ? THREE.MathUtils.radToDeg(mv.mesh.rotation.y) : undefined,
+        yaw: mv.restYaw !== undefined ? THREE.MathUtils.radToDeg(mv.restYaw) : undefined,
       });
     }
     // Torches riding a mover are that component's own dressing — it rebuilds
@@ -7766,7 +7785,6 @@ export class Level {
         speed: r2(pe.speed),
         phase: r2(pe.phase),
         yaw: pe.yaw ? Math.round(THREE.MathUtils.radToDeg(pe.yaw)) : undefined,
-        dkind: pe.pivot.userData.ghostSkin as CustomComponent['dkind'],
       });
     }
     for (const rs of this.ropeSwings) {
@@ -8054,8 +8072,8 @@ export class Level {
     this.hudMode = data.hudMode ?? "standard";
     this.skatepark = data.skatepark === true;
     this.skateCollectathon = data.crystalTrials
-      ? new SkateCollectathon(false, data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
-      : data.skateCollectathon ? new SkateCollectathon(data.warehouseArt===true) : null;
+      ? new SkateCollectathon(data.crystalTrials === 'archive' ? 'archive' : 'crystals', data.name)
+      : data.skateCollectathon ? new SkateCollectathon('tokens', data.name) : null;
     this.skateReference = this.skatepark && data.skateReference ? {...data.skateReference, stats: {...data.skateReference.stats}} : undefined;
     this.allBalanceCrates = data.allBalanceCrates === true;
     this.perfectGrindBoost = data.perfectGrindBoost === true;
@@ -8091,7 +8109,8 @@ export class Level {
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
       this.tribalTrampolines=createTribalTrampolines(data,this.groundMeshes);
       // Every trampoline none of those dressed is the rope one: a knotted net in a timber frame.
-      this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
+      // A greybox level leaves its trampolines as their own plain pads.
+      if(this.jungleStyle!=='greybox')this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
     }
   }
 
@@ -8695,7 +8714,7 @@ export class Level {
               // tinted / textured / spun wall: own mesh so the yaw can rotate it
               const mesh = new THREE.Mesh(
                 new THREE.BoxGeometry(s[0], s[1], s[2]),
-                isCastleTexture(c.tex) ? createCastleMaterial(c) : this.patterned(
+                this.patterned(
                   new THREE.MeshLambertMaterial({
                     color: c.color
                       ? new THREE.Color(c.color)
@@ -9079,8 +9098,7 @@ export class Level {
                 c.speed ?? 3,
                 "z",
                 foe,
-                c.dkind,
-                c.s?.[1],c.vr,c.terrainSupports,c.tex==='tribal-weave',
+                c.terrainSupports,c.tex==='tribal-weave',
               );
             } else {
               this.enemy(
@@ -9091,8 +9109,7 @@ export class Level {
                 c.speed ?? 3,
                 "x",
                 foe,
-                c.dkind,
-                c.s?.[1],c.vr,c.terrainSupports,c.tex==='tribal-weave',
+                c.terrainSupports,c.tex==='tribal-weave',
               );
             }
           } else if (c.t === "grindosaurus") {
@@ -9127,11 +9144,11 @@ export class Level {
             this.applyAuthoredMovingSurface(moving.mesh,c);
             if(c.dkind==="citydeck")this.dressCityMovingDeck(this.movers[this.movers.length-1].mesh,c,s[1]);
             if(!c.slip&&c.dkind!=='trialsv2plank'&&['coast-timber','creek-raft','bridge-timber','bridge-ice'].includes(c.tex??''))dressCarlisleTimberDeck(this.movers[this.movers.length-1].mesh,c,true);
-            if(c.dkind==='ghostcart'){const cabin=this.ghostKit().cart(this.movers[this.movers.length-1].mesh,c,s[1]);this.groundMeshes.push(...cabin.support);this.walls.push(...cabin.walls);}
           } else if (c.t === "firetiki") {
-            const tiki = new TempleFireTiki(c);
+            const tiki = new TempleFireTiki(c, this.jungleStyle==='greybox');
             this.fireTikis.push(tiki); this.root.add(tiki.group);
-            this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
+            // A greybox tiki keeps its fire breath but has no burning crown.
+            if(this.jungleStyle!=='greybox')this.torch(c.p[0], c.p[1]+2.85*(c.w??1), c.p[2], 0, 1.4*(c.w??1)).group.userData.tikiCrown=true;
           } else if (c.t === "torch") {
             this.torch(c.p[0], c.p[1], c.p[2], c.rise ?? 2.2, c.w ?? 1);
           } else if (c.t === "phasepad") {
@@ -9212,9 +9229,7 @@ export class Level {
               c.phase ?? 0,
               c.yaw ?? 0,
               c.tex==='coast-timber',
-              c.dkind==='ghostaxe',
             );
-            if(c.dkind==='ghostaxe')this.ghostKit().axe(this.pendulums[this.pendulums.length-1].pivot,c.len??5);
           } else if (c.t === "wumpa") {
             if (this.skateCollectathon?.mode === 'tokens') this.skateCollectathon.add(this.root, c.p, c.nm ?? 'Park token');
             else this.pickup(c.p[0], c.p[1], c.p[2]);
@@ -9296,6 +9311,7 @@ export class Level {
         });
       });
       this.bakeDecor(); // one mesh per shape per pass, when batching is on
+      if (this.greenEcoVents.length && !this.greenEco) this.greenEco = new GreenEcoFire(this.root, this.greenEcoVents);
       // the lane itself: a ghost line with direction cones, editor-only and
       // unpickable (no editorIdx — the NODES are the editable things).
       // Corner radii round the STEERING path — the camera and controls sweep
@@ -9343,7 +9359,7 @@ export class Level {
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
         this.stone(start[0],start[1],start[2],start[2],spec.speed,spec.radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals()).rollingBoulder(st.mesh,spec.radius);
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
       this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
@@ -9397,6 +9413,7 @@ export class Level {
     this.nightworksPlume?.dispose();this.nightworksPlume=undefined;
     this.nightworksLighting?.dispose();this.nightworksLighting=undefined;
     this.motuBeach?.dispose();this.motuBeach=undefined;
+    this.greenEco?.dispose();this.greenEco=null;this.greenEcoVents.length=0;
     this.heightFog?.dispose();this.heightFog=undefined;
     this.rainWeather?.dispose();this.rainWeather=undefined;
     this.hollowwakeTunnels?.dispose();this.hollowwakeTunnels=null;
@@ -9425,8 +9442,6 @@ export class Level {
     this.blockworksSurfaces?.dispose();this.blockworksSurfaces=null;
     this.blockworksAssets?.dispose();this.blockworksAssets=null;
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
-    this.ghostTrainAssets?.dispose();this.ghostTrainAssets=null;
-    this.warehousePresentation?.dispose();this.warehousePresentation=null;
     this.emberCourt?.dispose();this.emberCourt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -10797,8 +10812,6 @@ export class Level {
         else { m.torch.group.position.add(m.lastDelta); m.torch.lightAt.add(m.lastDelta); }
       }
     }
-    this.ghostTrainAssets?.update(dt,this.playerPos);
-    this.warehousePresentation?.update(dt,this.playerPos);
 
     // TRAVELLING RAILS: rigid translation only. The rail baked its segment
     // directions and arc length at construction, and translation leaves both
@@ -11632,13 +11645,6 @@ export class Level {
 
   killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp", stompView?: THREE.Vector3): boolean {
     if(!enemy.alive)return false;
-    if(isNightworksGoblin(enemy)) {
-      const state=enemy.state;
-      if(!hitNightworksGoblin(enemy, this.playerPos, fling ? spinToken : undefined)) {
-        if(state!=='stagger'&&enemy.state==='stagger')sfx.play("crateBounce", .45, .58);
-        return false;
-      }
-    }
     enemy.alive = false;
     enemy.attackBox?.makeEmpty();
     // A defeated turret is no longer a visible/legible source. Its already-
@@ -11646,7 +11652,7 @@ export class Level {
     this.clearProjectilesFrom(enemy);
     // Only an actual top-face stomp creates this body; slides, shockwaves,
     // spun enemies and other skins retain their original defeat presentation.
-    if (cause === "stomp" && enemy.kind === "grunt" && !isNightworksGoblin(enemy) && !isTribalGuardian(enemy) && !enemy.group.userData.ghostSkin) {
+    if (cause === "stomp" && enemy.kind === "grunt" && !isTribalGuardian(enemy)) {
       enemy.state = "crab-carcass"; enemy.stateT = 0;
       enemy.crabCarcassYaw = stompView && stompView.x * stompView.x + stompView.z * stompView.z > 1e-8
         ? Math.atan2(-stompView.x, -stompView.z) - enemy.group.rotation.y : 0;
@@ -11661,9 +11667,8 @@ export class Level {
       playEnemySound(enemy, "defeat", this.playerPos);
       return true;
     }
-    // Only the ordinary Mossback becomes a trampoline. Nightworks and ghost
-    // skins can reuse its gameplay ID without inheriting a turtle carcass.
-    if (enemy.kind === "turtle" && !isNightworksGoblin(enemy) && !enemy.group.userData.ghostSkin) {
+    // Only the ordinary Mossback becomes a trampoline.
+    if (enemy.kind === "turtle") {
       enemy.state = "shell"; enemy.stateT = 0;
       enemy.defeatedT = enemy.flungT = undefined; enemy.flungVel = undefined;
       enemy.spinKill = enemy.stompKill = enemy.meleeKill = enemy.touchHurt = false;
@@ -16173,16 +16178,16 @@ export class Level {
     mesh.position.set(x, restY + raise, z);
     mesh.name = "crusher";
     this.root.add(mesh);
-    if(!cutBlock&&appearance?.dkind!=='ancientcanyonrock')(this.hazardVisuals??=new HazardVisuals()).crusher(mesh,[w,h,d],
+    if(!cutBlock&&appearance?.dkind!=='ancientcanyonrock')(this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).crusher(mesh,[w,h,d],
       isJungleAsset(appearance?.dkind)?appearance.dkind:'custardboulder',appearance?.color);
     let frame:THREE.Group|undefined,cables:THREE.Mesh[]|undefined,cableTop:number|undefined;
     if(appearance?.supports){
       frame=new THREE.Group();frame.name='Sluice crusher winch frame';this.root.add(frame);
       cableTop=restY+raise+h/2+1.3;cables=[];
-      const material=this.baseMat('sluice winch',0x8a6a48,'wood',1,2);
+      const material=this.hazardFrameMat('sluice winch',0x8a6a48,'wood',1,2);
       const timber=(sx:number,sy:number,sz:number,px:number,py:number,pz:number,seed:number)=>{
         const beam=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);beam.position.set(px,py,pz);
-        dressCarlisleTimberBeam(beam,seed);frame!.add(beam);
+        if(this.jungleStyle!=='greybox')dressCarlisleTimberBeam(beam,seed);frame!.add(beam);
       };
       const base=deckY-1,postH=cableTop-base;
       for(const side of [-1,1])timber(.7,postH,.85,x+side*(w/2+.85),base+postH/2,z,610+side);
@@ -16220,7 +16225,6 @@ export class Level {
     phase = 0,
     yawDeg = 0,
     coastTimber = false,
-    ghostAxe = false,
   ): void {
     const yaw = THREE.MathUtils.degToRad(yawDeg);
     const mat = new THREE.MeshLambertMaterial({ color: 0x6a7078 });
@@ -16237,11 +16241,11 @@ export class Level {
     );
     bob.position.y = -len;
     pivot.add(bob);
-    if(!ghostAxe)(this.hazardVisuals??=new HazardVisuals()).pendulum(pivot,len,[arm,bob]);
+    (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).pendulum(pivot,len,[arm,bob]);
     this.root.add(pivot);
     // gallows: two posts + a crossbeam so the thing reads at speed — the
     // whole frame spins with the swing plane
-    const postMat = this.baseMat("gallows", 0x8a6a48, "wood", 1, 2);
+    const postMat = this.hazardFrameMat("gallows", 0x8a6a48, "wood", 1, 2);
     const frame=new THREE.Group();frame.name='Pendulum gallows';this.root.add(frame);
     const postH = len + 2.5;
     const cos = Math.cos(yaw);
@@ -16254,7 +16258,7 @@ export class Level {
       const dx = side * (len + 1.2);
       post.position.set(x + dx * cos, pivotY - postH / 2 + 0.8, z - dx * sin);
       post.rotation.y = yaw;
-      if(coastTimber)dressCarlisleTimberBeam(post,503+side);
+      if(coastTimber&&this.jungleStyle!=='greybox')dressCarlisleTimberBeam(post,503+side);
       frame.add(post);
     }
     const beam = new THREE.Mesh(
@@ -16263,12 +16267,11 @@ export class Level {
     );
     beam.position.set(x, pivotY + 0.3, z);
     beam.rotation.y = yaw;
-    if(coastTimber)dressCarlisleTimberBeam(beam,504);
+    if(coastTimber&&this.jungleStyle!=='greybox')dressCarlisleTimberBeam(beam,504);
     frame.add(beam);
-    // Its chain can be held, where there is chain enough above the ball to hang from clear of it. An axe is on a
-    // rigid shaft, not a chain: there is nothing on it to hold.
+    // Its chain can be held, where there is chain enough above the ball to hang from clear of it.
     const maxGrip = len - CHAIN_HOLD_CLEAR;
-    const chain: ChainGrab | undefined = ghostAxe || maxGrip < CHAIN_HOLD_TOP + CHAIN_HOLD_LEAST ? undefined : {
+    const chain: ChainGrab | undefined = maxGrip < CHAIN_HOLD_TOP + CHAIN_HOLD_LEAST ? undefined : {
       anchor: pivot.position, anchorVel: new THREE.Vector3(), len: len - CHAIN_EYE, yaw, theta: 0, thetaV: 0, bend: 0, sway: 0,
       rigid: true, maxGrip, live: true, amp, speed, phase,
     };
@@ -17190,22 +17193,12 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.ghostTrainAssets?.ready(),this.warehousePresentation?.ready(),this.ghostTrainAssets?prepareCastleTextures():undefined,this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
-  async prepareGhostTrainAssets():Promise<void> {await Promise.all([this.ghostTrainAssets?.ready(),prepareCastleTextures(),...this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>e.visual.ready)]);}
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
-  get ghostTrainDiagnostics() {return {scenery:this.ghostTrainAssets?.diagnostics??null,textures:castleTextureDiagnostics(),enemies:this.enemies.filter(e=>e.group.userData.ghostSkin).map(e=>({skin:e.group.userData.ghostSkin,...e.visual.diagnostics,articulation:e.group.userData.ghostArticulation,contacts:e.group.userData.ghostFootContacts,servo:e.group.userData.ghostServo,height:e.group.userData.ghostHeight}))};}
-  private ghostKit():GhostTrainAssetKit {return this.ghostTrainAssets??=new GhostTrainAssetKit(this.root,()=>this.enemies.filter(e=>e.alive&&e.group.userData.ghostSkin).map(e=>e.group),!EDITOR_BUILD);}
   private emberCourt:EmberCourtPresentation|null=null;
-  private warehousePresentation:WarehouseArt|null=null;
-  private warehouseKit():WarehouseArt {return this.warehousePresentation??=new WarehouseArt(this.root,EDITOR_BUILD);}
-  get warehouseDiagnostics(){return this.warehousePresentation?{...this.warehousePresentation.diagnostics,solidProps:this.carlisleScenery.meshes.filter(m=>m.userData.warehouseContact).length}:null;}
-  get warehouseArtEnabled():boolean {return this.builtFromData?.warehouseArt===true;}
-  prepareWarehouseEnvironment(renderer:THREE.WebGLRenderer):void {this.warehousePresentation?.captureEnvironment(renderer,this.scene);}
-  renderWarehouseReflection(renderer:THREE.WebGLRenderer,camera:THREE.Camera):void {this.warehousePresentation?.renderReflection(renderer,this.scene,camera);}
-  invalidateWarehouseEnvironment():void {this.warehousePresentation?.invalidateEnvironment();}
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
-  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels();this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
+  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
   private jungleAsset(c: CustomComponent): void {
     if (!isJungleAsset(c.dkind)) return;
     const { t: _type, p: _position, dkind, ...extra } = c;
@@ -17299,6 +17292,12 @@ export class Level {
   }
 
   private buildDecorProp(c: CustomComponent): void {
+    if (c.dkind === 'greenecovent') {
+      // Visual only, like the Jump lab's vents: no collision, pickup or force.
+      this.noteDecor(c.dkind, ...c.p, { w: c.w, seed: c.seed });
+      this.greenEcoVents.push({ position: [c.p[0], c.p[1], c.p[2]], scale: c.w ?? 1, seed: c.seed });
+      return;
+    }
     if (c.dkind === 'trashcan') {
       const can = new Trashcan(c.p, c.w ?? 1, c.yaw ?? 0, (cue, gain, rate) => sfx.play(cue, gain, rate, .025));
       this.root.add(can.root);
@@ -17327,11 +17326,6 @@ export class Level {
     if(isBlockworksSurface(c.dkind)){this.noteDecor(c.dkind,...c.p,{s:c.s,pts:c.pts,widths:c.widths,w:c.w,rise:c.rise,deck:c.deck});(this.blockworksSurfaces??=new BlockworksSurfaces(this.root,!EDITOR_BUILD)).decorate(c);return;}
     if(isBlockworksAsset(c.dkind)){this.noteDecor(c.dkind,...c.p,{s:c.s,w:c.w,rise:c.rise,yaw:c.yaw});(this.blockworksAssets??=new BlockworksAssetKit(this.root,!EDITOR_BUILD,this.standingWaterClock)).decorate(c);return;}
     if(BLOCKWORKS_MATTE_KINDS.includes(c.dkind as typeof BLOCKWORKS_MATTE_KINDS[number])){this.noteDecor(c.dkind!,...c.p,{s:c.s,yaw:c.yaw});(this.blockworksMattes??=new BlockworksMattes(this.root)).decorate(c);return;}
-    if(GHOST_DECOR_KINDS.includes(c.dkind as typeof GHOST_DECOR_KINDS[number])) {this.noteDecor(c.dkind!,...c.p,{s:c.s,w:c.w,yaw:c.yaw,len:c.len,to:c.to,color:c.color,amp:c.amp,rise:c.rise,vr:c.vr,phase:c.phase,n:c.n});this.ghostKit().decorate(c);return;}
-    if(WAREHOUSE_DECOR_KINDS.includes(c.dkind as typeof WAREHOUSE_DECOR_KINDS[number])) {
-      this.noteDecor(c.dkind!,...c.p,{s:c.s,w:c.w,yaw:c.yaw,color:c.color,vr:c.vr,solid:c.solid,scenerySolid:c.scenerySolid});
-      const contact=warehouseContactMesh(c);this.warehouseKit().add(c,contact??undefined);if(contact){this.root.add(contact);this.groundMeshes.push(contact);this.carlisleScenery.addMesh(contact);}return;
-    }
     if (isJungleAsset(c.dkind)) return this.jungleAsset(c);
     const [x, y, z] = c.p;
     const s = c.w ?? 1;
@@ -17985,7 +17979,7 @@ export class Level {
   ): void {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(r, 10, 8),
-      this.baseMat("rock", 0xa08a70, "dirt", 2, 2),
+      this.hazardFrameMat("rock", 0xa08a70, "dirt", 2, 2),
     );
     mesh.position.set(x, this.floorY(x, (z0 + z1) / 2, y) + r, (z0 + z1) / 2);
     mesh.userData.authoredFloorY = mesh.position.y - r;
@@ -18014,7 +18008,7 @@ export class Level {
     const centerX = (x0 + x1) / 2;
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(r, 10, 8),
-      this.baseMat("rock", 0xa08a70, "dirt", 2, 2),
+      this.hazardFrameMat("rock", 0xa08a70, "dirt", 2, 2),
     );
     mesh.position.set(centerX, this.floorY(centerX, z, y) + r, z);
     mesh.userData.authoredFloorY = mesh.position.y - r;
@@ -19792,8 +19786,8 @@ export class Level {
   }
 
   /** Imported enemy artwork; gameplay roots and collision remain level-owned. */
-  private enemyGroup(kind: EnemyKind, skin?:CustomComponent['dkind'],height?:number,variant?:number,tribal=false): EnemyVisual {
-    const visual = skin==='ghostknight'||skin==='ghostfood'||skin==='ghostcake'?createGhostEnemyVisual(kind,skin,{height,variant,lookAt:()=>this.playerPos}):createEnemyVisual(kind, { appearance: tribal ? "tribal" : this.nightworksRocks ? "nightworks" : undefined });
+  private enemyGroup(kind: EnemyKind, tribal=false): EnemyVisual {
+    const visual = createEnemyVisual(kind, { appearance: tribal ? "tribal" : undefined });
     this.root.add(visual.group);
     return visual;
   }
@@ -19809,10 +19803,9 @@ export class Level {
     speed: number,
     axis: "x" | "z" = "x",
     kind: EnemyKind = "grunt",
-    skin?:CustomComponent['dkind'],
-    height?:number,variant?:number,terrainSupports=false,tribal=false,
+    terrainSupports=false,tribal=false,
   ): void {
-    const visual = this.enemyGroup(kind,skin,height,variant,tribal);
+    const visual = this.enemyGroup(kind,tribal);
     const { group, body } = visual;
     // snap to real ground (wavy jungle floors), then remember it for resets
     const mid = (a0 + a1) / 2;
@@ -19877,7 +19870,6 @@ export class Level {
     e.shell = undefined;
     e.attackBox?.makeEmpty();
     e.visual.reset();
-    if(isNightworksGoblin(e))resetNightworksGoblin(e);
     resetEnemySounds(e);
     e.spinKill = e.stompKill = e.meleeKill = e.touchHurt = true;
     e.spinRecoil = false;
@@ -19930,13 +19922,7 @@ export class Level {
   // (spinKill/stompKill/meleeKill/touchHurt/spinRecoil) the player reads.
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
-      const goblin = isNightworksGoblin(e);
       const beforeX = e.group.position.x, beforeZ = e.group.position.z;
-      if(goblin)stepNightworksGoblin(e, dt, (x,z,y) => {
-        GOBLIN_SUPPORT_RAY.ray.origin.set(x,y+.2,z);
-        const hit=GOBLIN_SUPPORT_RAY.intersectObjects(this.groundMeshes,false)[0];
-        return !!hit&&Math.abs(hit.point.y-y)<.16;
-      });
       if (!e.alive) {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
         if (isTribalGuardian(e) || e.roast || e.shell || e.crabCarcass || e.state === "shell-flung" || e.state === "crab-carcass-flung") e.stateT += dt;
@@ -19958,10 +19944,7 @@ export class Level {
       let boxW = 1.3,
         boxH = 1.1,
         cy = 0.55;
-      if(goblin){
-        boxW=GOBLIN.width;boxH=GOBLIN.height;cy=boxH/2;
-        e.touchHurt=e.state!=="stagger";
-      } else switch (e.kind) {
+      switch (e.kind) {
         case "moa":
           stepMoa(e, dt, this.playerPos);
           boxW = 1.65; boxH = 2.95; cy = 1.475;
@@ -19977,20 +19960,14 @@ export class Level {
           break;
         case "turtle":
           this.patrolStep(e, dt, 0.7);
-          if (e.group.userData.ghostSkin) {
-            e.spinKill = false; e.spinRecoil = true;
-          }
           boxH = 0.9;
           cy = 0.42;
           break;
         case "charger":
           this.chargerStep(e, dt);
-          boxW = 1.45;
-          if (!e.group.userData.ghostSkin) {
-            boxW *= BULL.sizeMultiplier;
-            boxH *= BULL.sizeMultiplier;
-            cy *= BULL.sizeMultiplier;
-          }
+          boxW = 1.45 * BULL.sizeMultiplier;
+          boxH *= BULL.sizeMultiplier;
+          cy *= BULL.sizeMultiplier;
           break;
         case "hopper":
           this.hopperStep(e, dt);
@@ -20022,10 +19999,8 @@ export class Level {
         else e.baseY=floor;
         e.group.position.y=e.baseY+lift;
       }
-      this.updateEnemyVisual(e, dt, dt > 0 ? (goblin ? Math.hypot(e.group.position.x-beforeX,e.group.position.z-beforeZ) : Math.abs(this.enemyAlong(e) - beforeAlong)) / dt : 0);
+      this.updateEnemyVisual(e, dt, dt > 0 ? Math.abs(this.enemyAlong(e) - beforeAlong) / dt : 0);
       if(e.kind==='moa')updateMoaAttack(e);
-      if(e.group.userData.ghostSkin==='ghostknight'){boxH=e.group.userData.ghostHeight??3.05;boxW=1.35*boxH/2.62;cy=boxH/2;}
-      else if(e.group.userData.ghostSkin==='ghostfood'||e.group.userData.ghostSkin==='ghostcake'){boxH=e.group.userData.ghostHeight??1.8;boxW=1.05*boxH;cy=boxH/2;}
       e.box.setFromCenterAndSize(
         new THREE.Vector3(
           e.group.position.x,
@@ -20041,7 +20016,6 @@ export class Level {
     e.visual.update(dt, {
       kind: e.kind, state: e.state, stateTime: e.stateT, time: this.time,
       speed, verticalVelocity: e.vy,
-      locomotionTime: e.group.userData.goblinMotion?.clock,
       grounded: e.kind !== "floater" && e.group.position.y <= e.baseY + 0.06,
       alive: e.alive, flung: e.flungT !== undefined,
       shellBounceTime: e.shell?.bounceT,
@@ -20055,13 +20029,12 @@ export class Level {
   // touch-kill) → overshoot into a dizzy recover (safe to hit) → amble again.
   private chargerStep(e: Enemy, dt: number): void {
     e.stateT += dt;
-    const bull = !e.group.userData.ghostSkin;
     const along = this.enemyAlong(e);
     const pAlong = this.playerAlong(e);
     const gap = pAlong - along; // +/- ahead along the lane
     const inLane = Math.abs(this.playerCross(e) - e.cross) < 3.6;
     if (e.state === "patrol") {
-      this.patrolStep(e, dt, bull ? BULL.patrolSpeedMultiplier : 0.5);
+      this.patrolStep(e, dt, BULL.patrolSpeedMultiplier);
       if (inLane && Math.abs(gap) > 2.5 && Math.abs(gap) < 26) {
         e.dir = Math.sign(gap) || 1;
         this.faceDir(e, e.dir);
@@ -20070,7 +20043,7 @@ export class Level {
       }
     } else if (e.state === "telegraph") {
       // A deliberate planted windup makes the unchanged fast charge readable.
-      if (e.stateT > (bull ? BULL.windupSeconds : 0.55)) {
+      if (e.stateT > BULL.windupSeconds) {
         e.state = "dash";
         e.stateT = 0;
       }

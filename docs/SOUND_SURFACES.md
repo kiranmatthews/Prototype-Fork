@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-73 registered levels, 69 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+69 registered levels, 65 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,21 +10,17 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 11320 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
-| solid | 1950 | support | treehouse-trail / Exact visible river stone support 1 |
-| stone | 942 | stone | jungle-terraces / Jade teaching halfpipe solid side retaining wall |
-| pavement | 616 | concrete | flats / ramp |
+| (untagged) | 8996 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| solid | 1637 | support | treehouse-trail / Exact visible river stone support 1 |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
+| pavement | 537 | concrete | flats / ramp |
+| stone | 309 | stone | flats / wall |
 | coast-terrain | 210 | support | test / Test Course 0 |
-| castle-stone | 164 | stone | ghost-train / Solid reveal doorway wing |
 | bay-paving | 152 | concrete | coastal-street-run / Market Flat |
 | snow | 129 | snow | bonus-powderkeg-peak / Loading bay: arrival and the opening pile |
 | bridge-timber | 103 | wood | sky / Lashed transverse boards |
-| jungle | 84 | grass | jungle-terraces / Jade teaching halfpipe |
-| castle-bath | 74 | concrete | ghost-train / Supported castle paving and ramp |
-| dirt | 72 | dirt | jungle-terraces / Fern court: learn the reward and skating lanes |
-| wood | 71 | wood | treehouse-trail / Surviving bridge abutment support |
-| plank | 67 | wood | bryce-canyon / Opening boardwalk · raised timber takeoff |
+| plank | 83 | wood | slipstream-descent / Overture / launch balcony |
+| jungle | 70 | grass | cinder-sanctum / Ravine lip: the arrival ledge |
 | treehouse-loam | 60 | dirt | treehouse-trail / Clearing into enclosed jungle |
 | waterfall-basalt | 59 | stone | bonus-waterfall-climb / Spillway arrival |
 | kook-cedar | 57 | wood | rooftop-relay / Coral Cove / 1 · building mass |
@@ -32,6 +28,7 @@ This column runs the material resolver with the texture name alone. A tag marked
 | checker | 53 | concrete | drowned-crown / Wreck challenge · boarding room |
 | custard-sandstone | 51 | stone | custard-creek / Descending return-bend spillway |
 | crown-limestone | 48 | stone | jungle-gate-run / Split Gate fuse court |
+| wood | 46 | wood | treehouse-trail / Surviving bridge abutment support |
 | tribal-sunstone | 44 | stone | tribal-run / Rainwash Chutes · rooted climbing path |
 | nightworks-path | 42 | dirt | nightworks-after-hours / Freight loading dock |
 | desert-sandstone | 42 | stone | bryce-canyon / Packed sandstone trail 2432 |
@@ -42,9 +39,8 @@ This column runs the material resolver with the texture name alone. A tag marked
 | tribal-weave | 37 | wood | custard-creek / Waterfall spring 1 |
 | bahia-plaster | 37 | concrete | coastal-street-run / Bahia sandstone seawall 1 |
 | coast-timber | 35 | wood | test / Test Course 62 |
-| castle-timber | 24 | wood | ghost-train / Solid Meshy carved banquet table |
 | coast-bedrock | 23 | stone | test / Test Course 69 |
-| metal | 23 | metal | side-platform-lab / Loop: the pad carries you round it |
+| metal | 19 | metal | slipstream-descent / Overture / brass downhill |
 | coast-stone | 18 | stone | sky / Cloudhead temple |
 | creek-raft | 18 | wood | custard-creek / Reedbed ferry |
 | waterfall-timber | 15 | wood | bonus-waterfall-climb / First waterwheel |
@@ -52,6 +48,7 @@ This column runs the material resolver with the texture name alone. A tag marked
 | kook-paving | 14 | concrete | rooftop-relay / RR:0 roof |
 | bridge-ice | 11 | ice | sky / Frozen water over lashed boards |
 | crown-timber | 10 | wood | drowned-crown / Optional salvage balance beam |
+| dirt | 10 | dirt | side-platform-lab / Rolling ground: 32 m of hill and hollow |
 | kook-branch-metal | 9 | metal | rooftop-relay / RR:210 roof |
 | asphalt | 7 | asphalt | flats / platform |
 | tribal-wet-moss | 6 | grass | tribal-run / Rainwash Chutes · wet moss chute |
@@ -85,11 +82,11 @@ This table identifies candidate fixtures by their source components. Some cues d
 | Level ID | Pieces | Surface tags | Fixtures |
 | --- | ---: | ---: | --- |
 | treehouse-trail | 2359 | 7 | bonusplatform, box, checkpoint, clock, crystal, enemy, gate, pit, rail, rope, vertramp, water, woodpath |
-| jungle-terraces | 5804 | 4 | bonusplatform, box, checkpoint, clock, crystal, enemy, firetiki, fuse/switch, gate, pit, rail, torch, vertramp |
 | cinder-sanctum | 2758 | 3 | bonusplatform, box, checkpoint, clock, crusher, crystal, enemy, firetiki, fuse/switch, gate, pendulum, pit, rail, torch, vertramp |
 | flats | 332 | 4 | box, checkpoint, clock, crystal, enemy, fuse/switch, gate, rail, vertramp |
 | sky | 479 | 5 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, fuse/switch, gate, hanging bridge, rail, rope |
 | skystream | 1389 | 2 | box, checkpoint, clock, gate, vertramp |
+| slipstream-descent | 1213 | 4 | box, checkpoint, clock, crumble, crusher, crystal, fuse/switch, gate, mover, pit, rail, ropeswing, speedpad, trampoline, vertramp |
 | test | 4082 | 4 | box, checkpoint, clock, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pendulum, rail, ropeswing, stone, vertramp |
 | carlisle-coast | 1396 | 2 | bonusplatform, box, checkpoint, clock, crystal, fuse/switch, gate, mover, pit, rail, trampoline |
 | custard-creek | 4582 | 7 | box, checkpoint, clock, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pendulum, pit, rail, stone, trampoline, vertramp, water |
@@ -97,7 +94,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | rumblewater-run | 2906 | 4 | bonusplatform, box, checkpoint, clock, crumble, crystal, gate, pit, rail, torch, tumblezone, vertramp, water |
 | rolling-bones | 4061 | 4 | bonusplatform, box, checkpoint, clock, crumble, crusher, crystal, fuse/switch, gate, pendulum, pit, rail, stone, torch, tumblezone, vertramp, water |
 | hollowwake-descent | 2708 | 2 | box, checkpoint, clock, crumble, enemy, gate, pit, rail, tumblezone, water |
-| nightworks-after-hours | 440 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, gate, mover, pendulum, phasepad, rail, torch, vertramp |
+| nightworks-after-hours | 436 | 3 | bonusplatform, box, checkpoint, clock, crystal, gate, mover, pendulum, phasepad, rail, torch, vertramp |
 | bryce-canyon | 5318 | 5 | bonusplatform, box, checkpoint, colouredgem, crystal, gate, pit, water, woodpath |
 | coastal-street-run | 9442 | 5 | box, checkpoint, crusher, crystal, enemy, gate, pit, rail |
 | jungle-gate-run | 3116 | 4 | bonusplatform, box, checkpoint, clock, crumble, crusher, enemy, firetiki, fuse/switch, gate, mover, pendulum, phasepad, pit, rail, spinbridge, torch |
@@ -107,18 +104,16 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-jungle | 1682 | 3 | box, enemy, fuse/switch, gate, spinbridge, water |
 | bonus-test-course | 160 | 3 | box, fuse/switch, gate, pit |
 | bonus-sky-bridge | 86 | 3 | box, gate, pit |
-| bonus-nightworks | 100 | 2 | box, fuse/switch, gate, torch |
+| bonus-nightworks | 42 | 2 | box, fuse/switch, gate |
 | bonus-beachside-run | 231 | 2 | box, crumble, enemy, fuse/switch, gate, spinbridge, woodpath |
 | bonus-coastal | 981 | 2 | box, crumble, enemy, fuse/switch, gate, mover, phasepad, spinbridge |
 | bonus-codex-switchback | 174 | 2 | box, fuse/switch, gate, pit |
 | bonus-waterpark | 135 | 2 | box, fuse/switch, gate, pit |
 | bonus-nightworks-after-hours | 119 | 2 | box, gate, mover, phasepad, torch |
-| bonus-jungle-terraces | 152 | 2 | box, fuse/switch, gate, pit, torch |
 | bonus-drowned-crown | 131 | 2 | box, fuse/switch, gate, pit |
 | bonus-bone-yard | 136 | 2 | box, fuse/switch, gate, pit |
 | bonus-custard-creek | 323 | 2 | box, gate, pit, water |
 | bonus-carlisle-coast | 88 | 2 | box, gate, mover, pit, trampoline, water |
-| bonus-mayfield-mall | 126 | 2 | box, fuse/switch, gate, pit |
 | bonus-skystream | 66 | 2 | box, gate |
 | bonus-tribal-run | 305 | 4 | box, crumble, fuse/switch, gate, pit, trampoline, water |
 | bonus-waterfall-climb | 173 | 4 | box, crumble, fuse/switch, gate, mover, pit, spinbridge, water |
@@ -129,7 +124,6 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-cinder-sanctum | 192 | 3 | box, firetiki, fuse/switch, gate, pit, torch |
 | bonus-powderkeg-peak | 97 | 7 | box, crumble, crusher, fuse/switch, gate, pit, torch |
 | caldera-vert | 2 | 1 | gate, vertramp |
-| ghost-train | 3854 | 4 | box, checkpoint, clock, crystal, enemy, gate, mover, pendulum, pit, rail |
 | codex-lab | 4769 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, fuse/switch, gate, mover, pit, rail, vertramp |
 | side-pipe-lab | 400 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |
 | side-pipe-lab-forward | 394 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |
@@ -139,11 +133,10 @@ This table identifies candidate fixtures by their source components. Some cues d
 | powderkeg-peak | 1292 | 6 | bonusplatform, box, checkpoint, colouredgem, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pit, rail, returnportal, stone, torch |
 | jungle-minefield | 2233 | 3 | box, checkpoint, clock, crystal, fuse/switch, gate, rail, terrain, torch |
 | rooftop-relay | 2251 | 6 | box, checkpoint, clock, crumble, crystal, gate, pit, rail |
-| mayfield-mall | 2876 | 6 | bonusplatform, box, checkpoint, clock, crystal, enemy, gate, pit, rail, vertramp |
 | school-miami | 275 | 5 | checkpoint, rail, vertramp |
 | shopify-beach | 4 | 0 | Basic contacts |
+| shopify-atlantis | 1 | 0 | Basic contacts |
 | jungle-cup | 443 | 5 | rail, vertramp |
-| warehouse | 877 | 2 | checkpoint, gate, rail, vertramp |
 | crystal-trials | 159 | 2 | box, checkpoint, crystal, fuse/switch, gate, mover, phasepad, pit, rail, ropeswing, trampoline, vertramp |
 | crystal-trials-rejects | 2553 | 3 | box, checkpoint, crumble, crystal, enemy, fuse/switch, gate, mover, pendulum, phasepad, pit, rail, rope, ropeswing, spinbridge, trampoline, trickgate, vertramp, woodpath |
 | crystal-trials-grid-reject | 80 | 1 | box, checkpoint, crystal, fuse/switch, gate, mover, phasepad, pit, rail, ropeswing, trampoline, vertramp |
@@ -152,4 +145,4 @@ This table identifies candidate fixtures by their source components. Some cues d
 | waterpark-cup | 1077 | 5 | gate, rail, rock, speedpad, vertramp |
 | wallplant-lab | 24 | 4 | box, checkpoint, gate, rail |
 | spin-glide-lab | 119 | 5 | box, checkpoint, fuse/switch, gate, mover, pit |
-| sound-check | 317 | 16 | box, checkpoint, clock, crumble, crusher, crystal, enemy, firetiki, fuse/switch, gate, glass, hanging bridge, mover, pendulum, phasepad, pit, rail, returnportal, rope, ropeswing, sign, slotstep, speedpad, spinbridge, stone, swim, trampoline, trash can, trickgate, vertramp, water |
+| sound-check | 313 | 16 | box, checkpoint, clock, crumble, crusher, crystal, enemy, firetiki, fuse/switch, gate, glass, hanging bridge, mover, pendulum, phasepad, pit, rail, returnportal, rope, ropeswing, sign, slotstep, speedpad, spinbridge, stone, swim, trampoline, trash can, trickgate, vertramp, water |

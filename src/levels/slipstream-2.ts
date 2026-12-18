@@ -193,7 +193,14 @@ for (const s of [64, 132, 210, 272, 358, 396, 482, 540, 608, 674, 728, 834, 875]
   for (const side of [-1, 1]) add({ t: 'decor', dkind: 'ruinblock', p: slipstream2Point(s, side * (width(s) / 2 - 1), -24), s: [2.4, 22, 3], grp: 2, nm: 'Aqueduct support below the deck' });
 }
 add({ t: 'camnode', p: [-16, summit, -10], grp: 2 });
-for (let s = 0; s <= SLIPSTREAM_2_END; s += 5) add({ t: 'camnode', p: slipstream2Point(s), grp: 2 });
+// Through the colonnade (s 538-684) the camera lane follows the slalom line,
+// the open side of each ruined colonnade, at the same height.
+const colonnade = SLIPSTREAM_2_SECTIONS.find(section => section.name === 'Colonnade')!;
+for (let s = 0; s <= SLIPSTREAM_2_END; s += 5) {
+  const p = slipstream2Point(s);
+  if (s >= colonnade.a && s <= colonnade.b) p[0] = slipstream2Line(s)[0];
+  add({ t: 'camnode', p, grp: 2 });
+}
 add({ t: 'gate', p: slipstream2Point(884), grp: 15 });
 export const SLIPSTREAM_2_LEVEL: CustomLevelData = {
   v: 1, name: 'Slipstream 2', spawn: [-16, summit + .08, -10], killY: -38,

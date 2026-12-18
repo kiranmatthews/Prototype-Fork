@@ -64,7 +64,7 @@ Every authored component type has a test location or an explicit decision to sta
 | `tumblezone` | Other context | Death and ejection. Compare 20, 24 and 28 with a forced trip in its own course. |
 | `coastwall` | Other context | Curved and boundary collisions share wall logic. Check the native park and coastline. |
 | `mesh` | 1–31 | Surface flags, shallows, glass, sign, cans and solid props. Leave visual-only pieces silent. |
-| `enemy` | 29–31 | Nine base kinds in 29–31. Test ghost, guardian and goblin substitutions in their original levels. |
+| `enemy` | 29–31 | Nine base kinds in 29–31. Test the guardian substitution in its original level. |
 | `crusher` | 28 | Crusher contact, rolling hazards and fire damage. No separate automatic flame or thorn bed. |
 | `mover` | 26 | Time a collapse or handover. Listen for the warning, drop and return separately. A mover has no dedicated motor. |
 | `spinbridge` | 15 | Spin at the hinge and retry on reset. The separately pinned swinging deck uses platform, rope and decor. |
@@ -147,9 +147,7 @@ Every authored component type has a test location or an explicit decision to sta
 | `enemyFrogCroak` | `enemies/frog-croak.wav` | 30 · approach, let the attack finish, retreat and return |
 | `enemyFrogHop` | `enemies/frog-hop.wav` | 30 · approach, let the attack finish, retreat and return |
 | `enemyFrogLand` | `enemies/frog-land.wav` | 30 · approach, let the attack finish, retreat and return |
-| `enemyGoblinMutter` | `enemies/goblin-mutter.wav` | Ghost Train or Nightworks · variant footsteps and idle |
 | `enemyMachineDown` | `enemies/machine-down.wav` | 29–30 · patrol, attack and defeat. Alternate variants use the enemy table |
-| `enemyMetalStep` | `enemies/metal-step.wav` | Ghost Train or Nightworks · variant footsteps and idle |
 | `enemyOrganicDown` | `enemies/organic-down.wav` | 29–30 · patrol, attack and defeat. Alternate variants use the enemy table |
 | `enemySentryCharge` | `enemies/sentry-charge.wav` | 30 · approach, let the attack finish, retreat and return |
 | `enemySentryCool` | `enemies/sentry-cool.wav` | 30 · approach, let the attack finish, retreat and return |
@@ -606,15 +604,11 @@ These original media files are also pinned. Native park audio uses its own asset
 | [17](../src/enemies/sounds.ts#L17) | `BANK` | `sound('enemySpinnerOpen',.40)` |
 | [17](../src/enemies/sounds.ts#L17) | `BANK` | `sound('enemySpinnerClose',.34)` |
 | [17](../src/enemies/sounds.ts#L17) | `BANK` | `sound('enemyMachineDown',.55,.8)` |
-| [40](../src/enemies/sounds.ts#L40) | `playEnemySound` | `sound('footstep2',.24,.85)` |
-| [42](../src/enemies/sounds.ts#L42) | `playEnemySound` | `sound('enemyMetalStep',.24,ghost==='ghostknight'?.85:1.3)` |
-| [43](../src/enemies/sounds.ts#L43) | `playEnemySound` | `sound('enemyGoblinMutter',.28)` |
-| [44](../src/enemies/sounds.ts#L44) | `playEnemySound` | `sound('enemyTurtleStep',.23,1.15)` |
-| [45](../src/enemies/sounds.ts#L45) | `playEnemySound` | `sound('enemyMachineDown',.5)` |
-| [51](../src/enemies/sounds.ts#L51) | `playEnemySound` | `sfx.play(clip.name,clip.volume*gain,(clip.rate??1)*pitch,.035)` |
-| [73](../src/enemies/sounds.ts#L73) | `updateEnemySounds` | `playEnemySound(actor,cue,listener)` |
-| [76](../src/enemies/sounds.ts#L76) | `updateEnemySounds` | `playEnemySound(actor,'step',listener)` |
-| [78](../src/enemies/sounds.ts#L78) | `updateEnemySounds` | `playEnemySound(actor,'idle',listener)` |
+| [38](../src/enemies/sounds.ts#L38) | `playEnemySound` | `sound('footstep2',.24,.85)` |
+| [45](../src/enemies/sounds.ts#L45) | `playEnemySound` | `sfx.play(clip.name,clip.volume*gain,(clip.rate??1)*pitch,.035)` |
+| [67](../src/enemies/sounds.ts#L67) | `updateEnemySounds` | `playEnemySound(actor,cue,listener)` |
+| [70](../src/enemies/sounds.ts#L70) | `updateEnemySounds` | `playEnemySound(actor,'step',listener)` |
+| [72](../src/enemies/sounds.ts#L72) | `updateEnemySounds` | `playEnemySound(actor,'idle',listener)` |
 
 ### src/footstepAudio.ts
 

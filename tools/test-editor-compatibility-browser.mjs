@@ -22,7 +22,7 @@ const ready=()=>page.waitForFunction(()=>window.__game&&!window.__game.gameFlow.
 try {
  await page.goto(`${base}/?lite&playtest&level=codex-lab`);await ready();
  await page.evaluate(()=>window.__game.campaign.startEphemeral());
- const ids=process.argv.includes('--playtest-only')?[]:['codex-lab','treehouse-trail','jungle','jungle-terraces','test','custard-creek','dark','nightworks-after-hours','warproom','descent','beachfront','island-hopper','crate-primer','switchyard','clockwork-gauntlet','ghost-train','drowned-crown','bone-yard','waterpark','caldera-vert','jungle-cup','waterpark-cup','bonus-jungle-terraces'];
+ const ids=process.argv.includes('--playtest-only')?[]:['codex-lab','treehouse-trail','jungle','test','custard-creek','dark','nightworks-after-hours','warproom','descent','beachfront','island-hopper','crate-primer','switchyard','clockwork-gauntlet','drowned-crown','bone-yard','waterpark','caldera-vert','jungle-cup','waterpark-cup'];
  for(const id of ids) {
   const result=await page.evaluate(id=>{
    const g=window.__game;
@@ -86,15 +86,15 @@ try {
  await page.waitForFunction(()=>window.__game.player.state==='finished',null,{timeout:20000});
  await page.keyboard.up('KeyW');
  report.playtest={edited,checkpoint,respawn,state:'finished'};report.checks.push('Actual import/rotate/undo/redo/TEST yields supported spawn, walking checkpoint, pit respawn and finish');
- await page.goto(`${base}/?playtest&level=ghost-train`);await ready();
- await page.evaluate(async()=>{await window.__game.getLevel().prepareGhostTrainAssets();window.__game.openEditor();});
+ await page.goto(`${base}/?playtest&level=codex-lab`);await ready();
+ await page.evaluate(async()=>{await window.__game.getLevel().prepareJungleAssets();window.__game.openEditor();});
  await page.waitForFunction(()=>window.__game.editor.active);
  assert.equal(await page.locator('.ed-test').isVisible(),true,'Hidden Debug menus must not hide an active editor');
- await page.screenshot({path:`${output}/ghost-train-full-editor.png`});
+ await page.screenshot({path:`${output}/codex-lab-full-editor.png`});
  await page.locator('.ed-test').click();
  await page.waitForFunction(()=>!window.__game.editor.active);
  assert.match(await page.locator('.hud-build').textContent(),/Codex\/sol fork/);
- report.checks.push('Full-render Ghost Train editor and no-op TEST, correct public build stamp');
+ report.checks.push('Full-render Haunted Hassle editor and no-op TEST, correct public build stamp');
  if(!process.argv.includes('--production')){
   await page.goto(`${base}/tools/editor-pointer-review.html`);
   await page.locator('#run').click();

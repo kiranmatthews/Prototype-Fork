@@ -52,7 +52,6 @@
     "check:teeter": "node tools/test-teeter.mjs",
     "check:ledge": "node tools/validate-ledge-traversal.mjs && node tools/test-diagonal-ledges.mjs",
     "check:ledge-crates": "node tools/test-ledge-crates.mjs",
-    "check:ghost-cart-ledges": "node tools/test-ghost-cart-ledges.mjs",
     "check:rope": "node tools/test-rope-board-transfer.mjs && node tools/test-rope-limb-mapping.mjs && node tools/test-rope-release-motion.mjs && node tools/test-chain-climb.mjs",
     "check:rail-air": "node tools/test-rail-air-transfer.mjs",
     "check:rail-bars": "node tools/test-rail-bars.mjs",

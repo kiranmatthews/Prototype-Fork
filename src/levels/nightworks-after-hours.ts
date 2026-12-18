@@ -85,7 +85,6 @@ export function createNightworksAfterHours():CustomLevelData {
   }
  };
  const milk=(p:Point):void=>add({t:'wumpa',p:[p[0],p[1]+1.05,p[2]]});
- const goblin=(p:Point,range=2.5,foe:CustomComponent['foe']='grunt'):void=>add({t:'enemy',nm:'Nightworks Snot Goblin',p,range,speed:1.7,foe});
  const view=(name:string,x0:number,x1:number,z0:number,z1:number,y:number,yaw=0):void=>{
   const side=Math.abs(yaw)===90;
   add({t:'camnode',nm:name,cameraView:true,p:[(x0+x1)/2,y,(z0+z1)/2],s:[side?z1-z0:x1-x0,65,side?x1-x0:z1-z0],yaw,radius:2,cameraFov:60,cameraAspect:16/9});
@@ -102,7 +101,6 @@ export function createNightworksAfterHours():CustomLevelData {
  // visible on the receiving dock, and has enough ground to set the next aim.
  add({t:'platform',nm:'Freight stack',dkind:'nightsteppingrock',p:[13,11.8,-46],s:[5,3.6,5],});
  for(const p of [[0,10,8],[0,10,-9],[2,11,-27],[7,11,-37],[7,10,-48],[-2,13,-69],[-8,12,-83]] as Point[])milk(p);
- goblin([14,10,-52],.7);
  view('Freight: stable takeoff view',-25,25,-102,22,12);
 
  // 2. Two opposing deliveries, then a small rising/falling catch. None has
@@ -157,7 +155,6 @@ export function createNightworksAfterHours():CustomLevelData {
   torch(x,18.2,z,2);
  }
  for(const [z,phase]of [[-421,0],[-448,Math.PI/2]])add({t:'pendulum',nm:'Quarry counterweight',p:[114,22,z],len:7.2,amp:.85,speed:1.1,phase});
- goblin([114,14,-455],2.4,'hopper');
  island('Crown run-up dock',[114,14,-478],24,28,12);
  for(const p of [[114,14,-397],[116.5,14,-412],[114,14,-422],[111.5,14,-435],[114,14,-448],[114,14,-471]] as Point[])milk(p);
  view('Workbay: read the opening and swinging bob',101,128,-491,-365,18);
@@ -170,7 +167,6 @@ export function createNightworksAfterHours():CustomLevelData {
  ramp('East crown ascent',[95,24,-545],[113,32,-572],10);
  island('Last-shift reading dock',[120,34,-590],24,28,15);
  for(const p of [[111,16,-496],[105,21,-513],[98,25,-528],[95,24,-541],[103,28,-557],[112,32,-570],[118,35,-582]] as Point[])milk(p);
- goblin([86,24,-534],2);
  view('Crown launchbacks: stable north view',80,142,-608,-487,30);
 
  // 8. One taught phase approach, one moving grind catch, one higher landing.
@@ -183,7 +179,6 @@ export function createNightworksAfterHours():CustomLevelData {
  add({t:'vertramp',nm:'Summit crystal quarter',p:[143,36,-679],len:15,vkind:'quarter',w:1,rise:4,arc:65,deck:3,yaw:0,rails:true,...stone});
  add({t:'crystal',p:[148,39.8,-679]});
  for(const p of [[139,36,-676],[141.5,36,-677]] as Point[])milk(p);
- goblin([126,36,-682],1.7,'hopper');
  add({t:'gate',p:AFTER_HOURS_FINISH});
  for(const p of [[120,34,-600],[120,34,-613],[130,37,-675]] as Point[])milk(p);
  view('Last shift: phase and moving ridge',103,150,-705,-603,38);

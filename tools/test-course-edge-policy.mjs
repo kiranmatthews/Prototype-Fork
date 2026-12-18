@@ -42,8 +42,6 @@ function reason(c,id){
     return 'mandatory checkpoint board-ejection ridge; the six entrance thresholds intentionally cannot be ground';
   if(id==='descent'&&c.nm==='oil slick')return 'traction/paint overlay on the road, not a separate lip';
   if(id==='codex-lab'&&c.nm==='Continuous ground stratum')return 'under the ground-floor reset volume';
-  if(id==='warehouse'&&c.t==='platform'&&c.nm==='Continuous concrete floor')return 'continuous interior floor: its outer rim is beyond the enclosing walls';
-  if(id==='warehouse'&&c.t==='platform'&&c.nm==='Warehouse roof / real ceiling')return 'enclosing ceiling, not an accessible riding deck';
   if(id==='hollowwake-descent'&&c.t==='mesh'&&c.invisible&&c.vert&&c.solidSides&&
     c.nm==='Seamless circular tunnel collision · no exposed coping')
     return 'continuous circular bore: invisible segment seams are not exposed grindable deck rims';

@@ -1,4 +1,4 @@
-/** Russet Bull presentation and pacing; ghost/goblin reskins keep their own size. */
+/** Russet Bull presentation and pacing; other reskins keep their own size. */
 export const BULL = {
   sizeMultiplier: 1.8,
   patrolSpeedMultiplier: .25,

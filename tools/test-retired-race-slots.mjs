@@ -16,8 +16,8 @@ try {
   // The physical row, serialized editor index and world position are independent.
   const slots = [
     ['country-club',  'island-4',      2, 32, [140, 2.3,   65], 'carlisle-coast',     'rooftop-relay'],
-    ['quagmire-race', 'island-5',      6, 39, [ 42,   3,  237], 'nightworks',         'quagmire-boss'],
-    ['secret-6',      'hidden-shores', 6, 46, [ 24, 129,  -33], 'secret-5',           'secret-7'],
+    ['quagmire-race', 'island-5',      5, 39, [ 42,   3,  237], 'nightworks',         'quagmire-boss'],
+    ['secret-6',      'hidden-shores', 5, 46, [ 24, 129,  -33], 'secret-5',           'secret-7'],
   ];
   assert.deepEqual(levels.filter(d => d.inactive).map(d => d.progressKey), slots.map(([key]) => key));
   assert.deepEqual(routes.flatMap(route => route.segments), c.CAMPAIGN_MAP_EDGES);

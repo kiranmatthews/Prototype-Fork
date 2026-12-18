@@ -53,8 +53,8 @@ production runtime from front, 40° and 90°, with native and normal resolution.
 Only `appearance: 'tribal'` grunts select the new model. Crab accessories,
 clacking, the widened crab stomp and carcass behavior no longer apply to them.
 Their measured body uses a 2.43 m tall, 1.15 m wide combat box; hair and swinging
-hands are artwork. Patrol ends have a short planted turn. Ordinary grunts,
-Nightworks goblins and other species keep their existing behavior.
+hands are artwork. Patrol ends have a short planted turn. Ordinary grunts
+and other species keep their existing behavior.
 
 Run `node tools/test-tribal-guardian.mjs` for the actual GLB, weights, independent
 skins, floor clearance, planted ankle preservation, finite defeat/reset,

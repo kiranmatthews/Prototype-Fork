@@ -11,7 +11,7 @@ const color=new THREE.Color(),vertex=new THREE.Vector3();
 export interface TempleFlameSample {age:number;seed:number;distance:number;travel:number;heat:number;radius:number;length:number;wave:number;x:number;y:number;z:number;yellow:number}
 export const createTempleFlameSample=():TempleFlameSample=>({age:0,seed:0,distance:0,travel:0,heat:0,radius:0,length:0,wave:0,x:0,y:0,z:0,yellow:0});
 
-/** The accepted Temple of Embers flame surface, used by tiki breath.
+/** The accepted temple flame surface (first made for Temple of Embers), used by tiki breath.
  * Two overlapping fans retain the original heat centres, ragged rims and cooling. */
 export function createTempleFlameGeometry(capacity:number){
   const geometry=new THREE.BufferGeometry(),indices:number[]=[];
@@ -31,7 +31,7 @@ export function createTempleFlameGeometry(capacity:number){
 }
 export function createTempleFlameMaterial(){
   const material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false});
-  material.name='Temple of Embers · Gouraud flame lobes';material.userData.gouraud=true;return material;
+  material.name='Temple flame · Gouraud flame lobes';material.userData.gouraud=true;return material;
 }
 export function sampleTempleFlame(age:number,seed:number,range:number,out:TempleFlameSample):boolean {
   const life=.27+hash(seed+3)*.055;if(age<0||age>=life)return false;

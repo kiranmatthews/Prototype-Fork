@@ -7,7 +7,7 @@ const base=(process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:5354').r
 const metadata=JSON.parse(await readFile(new URL('../src/edgeGrindingSnapshots.json',import.meta.url),'utf8'));
 const selected=process.env.EDGE_BROWSER_LEVELS?.split(',');
 const ids=selected??[...Object.keys(metadata.sources),'jungle','flats','dark','descent','beachfront'];
-const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','ghost-train','waterpark-cup','island-hopper','jungle-gate-run']);
+const full=new Set(['drowned-crown','treehouse-trail','test','custard-creek','dark','waterpark-cup','island-hopper','jungle-gate-run']);
 const mode=process.env.EDGE_BROWSER_MODE??'full';
 assert.ok(['full','lite','both'].includes(mode),'EDGE_BROWSER_MODE must be full, lite or both');
 const output=process.env.EDGE_REVIEW_OUTPUT||join(tmpdir(),'course-edges-browser');await mkdir(output,{recursive:true});

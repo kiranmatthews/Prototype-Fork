@@ -19,7 +19,7 @@ export function* runThemedBonusJourney(r) {
   const deaths=p.totalDeaths;
   yield* c.stepFor(20);c.check(p.grounded,'bonus source spawn unsupported');
   const cargo=function*(name){
-    const prefix=course.parentId==='dark'?'Fuse Store':course.parentId==='sky'?'Cloudtop':course.parentId==='jungle-terraces'?'Reliquary':null;
+    const prefix=course.parentId==='dark'?'Fuse Store':course.parentId==='sky'?'Cloudtop':null;
     if(!prefix)return;
     const boxes=l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm?.startsWith(`${prefix} cargo / ${name} /`));
     for(const b of boxes)if(b.alive)yield* c.hit(b,`${prefix} ${name} delivery`);

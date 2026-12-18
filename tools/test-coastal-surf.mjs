@@ -62,15 +62,6 @@ try{
  assert.equal(BUILTIN_LEVELS.find(e=>e.id==='waterpark-cup').data.components.filter(isStandingWater).length,0,'drained competition must remain drained');
  const creek=BUILTIN_LEVELS.find(e=>e.id==='custard-creek');
  assert.ok(creek.data.components.filter(isStandingWater).length>=8,'every creek reach must use the shared water material');
- const {GhostAtmosphere}=await server.ssrLoadModule('/src/ghostAtmosphere.ts');
- const ghostRoot=new THREE.Group(),atmosphere=new GhostAtmosphere(ghostRoot);
- atmosphere.add({t:'decor',dkind:'ghostslime',p:[0,0,0],s:[4,.01,8]});
- const bath=ghostRoot.getObjectByName('Glowing stagnant bath water');
- assert.equal(bath.geometry.attributes.position.count,4,'stagnant baths do not need wave subdivisions');
- const green=bath.material.uniforms.tint.value.clone();atmosphere.update(.25,new THREE.Vector3());
- assert.equal(bath.material.uniforms.time,undefined);assert.equal(bath.material.uniforms.uSurf,undefined);
- assert.ok(bath.material.uniforms.tint.value.equals(green));
- atmosphere.dispose();assert.equal(ghostRoot.children.length,0);
  field.texture.dispose();geometry.dispose();mesh.material.dispose();
  console.log('PASS coastline signs/directions/slope, depth-limited moving surf/runup, bounded rolling waves, full/lite CPU invariance, field lifetime, exact water outlines and source/editor migration');
 }finally{THREE.TextureLoader.prototype.load=load;await server.close();}

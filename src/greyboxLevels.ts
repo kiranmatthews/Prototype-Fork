@@ -95,6 +95,57 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     bonusName: 'Bonus: Rooftop Deliveries (Grey Box)',
     load: () => import('./levels/beach-street-greybox').then(module => (
       { level: module.BEACH_STREET_GREYBOX_LEVEL, bonus: module.BEACH_STREET_GREYBOX_BONUS })) },
+  // Deadwater Park's campaign entry has the progress key 'waterpark'.
+  { id: 'deadwater-park-greybox', name: 'Deadwater Park (Grey Box)', parentKey: 'waterpark',
+    bonusName: 'Bonus: Deadwater Valve House (Grey Box)',
+    load: () => import('./levels/deadwater-park-greybox').then(module => (
+      { level: module.DEADWATER_PARK_GREYBOX_LEVEL, bonus: module.DEADWATER_PARK_GREYBOX_BONUS })) },
+  // Haunted Hassle's campaign entry keeps the progress key of its first form, the Codex switchback.
+  { id: 'haunted-hassle-greybox', name: 'Haunted Hassle (Grey Box)', parentKey: 'codex-switchback',
+    bonusName: 'Bonus: Haunted Hassle (Grey Box)',
+    load: () => import('./levels/haunted-hassle-greybox').then(module => (
+      { level: module.HAUNTED_HASSLE_GREYBOX_LEVEL, bonus: module.HAUNTED_HASSLE_GREYBOX_BONUS })) },
+  // Tunnelbore Tracks' campaign entry keeps the progress key of its data name, Hollowwake Descent.
+  // The published course has no room of its own (its pad opens Willowmill Cache); the copy has its own.
+  { id: 'tunnelbore-tracks-greybox', name: 'Tunnelbore Tracks (Grey Box)', parentKey: 'hollowwake-descent',
+    bonusName: 'Bonus: Willowmill Cache (Tunnelbore Grey Box)',
+    load: () => import('./levels/tunnelbore-tracks-greybox').then(module => (
+      { level: module.TUNNELBORE_TRACKS_GREYBOX_LEVEL, bonus: module.TUNNELBORE_TRACKS_GREYBOX_BONUS })) },
+  { id: 'carlisle-coast-greybox', name: 'Carlisle Coast (Grey Box)', parentKey: 'carlisle-coast',
+    bonusName: 'Bonus: Springtide Skippers (Grey Box)',
+    load: () => import('./levels/carlisle-coast-greybox').then(module => (
+      { level: module.CARLISLE_COAST_GREYBOX_LEVEL, bonus: module.CARLISLE_COAST_GREYBOX_BONUS })) },
+  // Hogsworth Harbour's campaign entry keeps the progress key of its data name, Rooftop Relay.
+  { id: 'hogsworth-harbour-greybox', name: 'Hogsworth Harbour (Grey Box)', parentKey: 'rooftop-relay',
+    bonusName: 'Bonus: The Storm Parlour (Grey Box)',
+    load: () => import('./levels/hogsworth-harbour-greybox').then(module => (
+      { level: module.HOGSWORTH_HARBOUR_GREYBOX_LEVEL, bonus: module.HOGSWORTH_HARBOUR_GREYBOX_BONUS })) },
+  // Cinder Sanctum's campaign entry has the progress key of its Maynard Quay slot, 'maynard-course-5'.
+  { id: 'cinder-sanctum-greybox', name: 'Cinder Sanctum (Grey Box)', parentKey: 'maynard-course-5',
+    bonusName: 'Bonus: Cinder Vault (Grey Box)',
+    load: () => import('./levels/cinder-sanctum-greybox').then(module => (
+      { level: module.CINDER_SANCTUM_GREYBOX_LEVEL, bonus: module.CINDER_SANCTUM_GREYBOX_BONUS })) },
+  // Powderkeg Peak's campaign entry has the progress key of its Maynard Quay slot, 'maynard-boss'.
+  { id: 'powderkeg-peak-greybox', name: 'Powderkeg Peak (Grey Box)', parentKey: 'maynard-boss',
+    bonusName: 'Bonus: Cold Storage (Grey Box)',
+    load: () => import('./levels/powderkeg-peak-greybox').then(module => (
+      { level: module.POWDERKEG_PEAK_GREYBOX_LEVEL, bonus: module.POWDERKEG_PEAK_GREYBOX_BONUS })) },
+  // Nightmare Grove's campaign entry keeps the progress key of its data name, Jungle Minefield. The
+  // published course has no room of its own (its pad opens Willowmill Cache); the copy has its own.
+  { id: 'nightmare-grove-greybox', name: 'Nightmare Grove (Grey Box)', parentKey: 'jungle-minefield',
+    bonusName: 'Bonus: Willowmill Cache (Nightmare Grove Grey Box)',
+    load: () => import('./levels/nightmare-grove-greybox').then(module => (
+      { level: module.NIGHTMARE_GROVE_GREYBOX_LEVEL, bonus: module.NIGHTMARE_GROVE_GREYBOX_BONUS })) },
+  // Guptus Eruptus's campaign entry keeps the progress key of its data name, Nightworks After Hours.
+  { id: 'guptus-eruptus-greybox', name: 'Guptus Eruptus (Grey Box)', parentKey: 'nightworks-after-hours',
+    bonusName: 'Bonus: Caldera Counterweights (Grey Box)',
+    load: () => import('./levels/guptus-eruptus-greybox').then(module => (
+      { level: module.GUPTUS_ERUPTUS_GREYBOX_LEVEL, bonus: module.GUPTUS_ERUPTUS_GREYBOX_BONUS })) },
+  // Rolling Bones's campaign entry is the secret slot 'secret-4'.
+  { id: 'rolling-bones-greybox', name: 'Rolling Bones (Grey Box)', parentKey: 'secret-4',
+    bonusName: 'Bonus: Moonbone Vault (Grey Box)',
+    load: () => import('./levels/rolling-bones-greybox').then(module => (
+      { level: module.ROLLING_BONES_GREYBOX_LEVEL, bonus: module.ROLLING_BONES_GREYBOX_BONUS })) },
 ];
 
 const loading = new Map<string, Promise<LoadedGreyboxLevel>>();

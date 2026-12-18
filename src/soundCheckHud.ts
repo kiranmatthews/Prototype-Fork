@@ -110,8 +110,8 @@ export function createSoundCheckHud(input: Input, inLab: boolean, restart: (inde
   destinations.add(new Option('Other test levels…', ''));
   for (const [id, label] of [
     ['rooftop-relay','Rain and thunder'],
-    ['carlisle-coast','Carlisle harbour'], ['nightworks-after-hours','Nightworks enemies'],
-    ['ghost-train','Ghost enemies'], ['jungle-cup','Competition skating'],
+    ['carlisle-coast','Carlisle harbour'],
+    ['jungle-cup','Competition skating'],
     ['caldera-vert','Boss phases'], ['rolling-bones','Boulder chase'],
     ['jungle-minefield','Minefields'],
     ['coastal-street-run','Kite towing and scrapes'],

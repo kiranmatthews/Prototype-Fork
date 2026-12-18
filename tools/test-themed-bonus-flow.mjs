@@ -36,7 +36,7 @@ try {
     assert.equal(findLevel(entry.id)?.data, entry.data, `room ${entry.id} has no direct editor entry`);
   for (const parent of CAMPAIGN_LEVELS.filter(entry => levelAllowsBonus(entry.levelId))) {
     // Unassigned entrances share the terrace route without adding duplicate menu entries.
-    if (['ghost-train','hollowwake-descent','jungle-minefield'].includes(parent.levelId)) {
+    if (['hollowwake-descent','jungle-minefield'].includes(parent.levelId)) {
       assert.equal(authoredBonusLevel(parent.levelId), undefined);
       assert.equal(resolveBonusLevel(parent.levelId), defaultRoom);
       continue;

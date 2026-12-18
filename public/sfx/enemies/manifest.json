@@ -126,18 +126,6 @@
       "rms": 0.1966
     },
     {
-      "file": "metal-step.wav",
-      "seconds": 0.18,
-      "peak": 0.74,
-      "rms": 0.2276
-    },
-    {
-      "file": "goblin-mutter.wav",
-      "seconds": 0.63,
-      "peak": 0.74,
-      "rms": 0.2402
-    },
-    {
       "file": "organic-down.wav",
       "seconds": 0.32,
       "peak": 0.74,

@@ -3,7 +3,8 @@ import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type {CustomComponent} from './level';
 import {warehouseTextureLoader} from './warehouseTextureLoader';
 
-export type WarehouseSurface='concrete'|'rust'|'plywood'|'steel';
+/** Concrete and plywood (Motu Beach). The rust, steel and grime maps went with Factory Fuss (17 December 2026). */
+export type WarehouseSurface='concrete'|'plywood';
 /** These are licensed Poly Haven maps, not generated surface tiles. */
 export class WarehouseMaterials {
  readonly pending:Promise<void>[]=[];
@@ -31,7 +32,7 @@ export class WarehouseMaterials {
   const key=kind+tint+side+(semantic??'')+bias,old=this.surfaces.get(key);if(old)return old;
   const path='warehouse/materials/'+kind;
   const material=new THREE.MeshStandardMaterial({color:tint,side,
-   roughness:kind==='plywood'?.88:kind==='concrete'?.94:1,metalness:kind==='rust'||kind==='steel'?.8:0,aoMapIntensity:.65,
+   roughness:kind==='plywood'?.88:.94,metalness:0,aoMapIntensity:.65,
    normalScale:new THREE.Vector2(.4,.4)});
   this.bind(material,'map',path+'-diff.webp',true);this.bind(material,'normalMap',path+'-nor_gl.webp');
   for(const slot of['roughnessMap','metalnessMap','aoMap'] as const)this.bind(material,slot,path+'-arm.webp');

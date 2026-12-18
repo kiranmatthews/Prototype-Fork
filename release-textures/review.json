@@ -415,82 +415,6 @@
       "sourceSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
       "sourceBytes": 695900
     },
-    "ghost-train/banquet-cake.glb": {
-      "sourceSha256": "c9d6820379816245d61eb5754faa22d5e7a418846a025fbf1d4e301da8a81892",
-      "sourceBytes": 200236
-    },
-    "ghost-train/banquet-table-v2.glb": {
-      "sourceSha256": "eb857fac589b27f45572fa1fe59aa41524f8f67295a05d8706d7587ccf21ddf5",
-      "sourceBytes": 301524
-    },
-    "ghost-train/banquet-turkey.glb": {
-      "sourceSha256": "6b147e9636e311ed695ee4a6f917a755f921408aa22167d87f3ea99bb1b0e0a1",
-      "sourceBytes": 217352
-    },
-    "ghost-train/bathhouse-arch-v3.glb": {
-      "sourceSha256": "84d100a31a5eb31b801902a8bf8ff70175ace43940c86103daa523553aa98d07",
-      "sourceBytes": 329416
-    },
-    "ghost-train/bathhouse-wall-v3.glb": {
-      "sourceSha256": "5c6ec7dc59da2ce8e20a607eb0b88ad485685b02e49b17f0faae2a1f3dbde45c",
-      "sourceBytes": 235832
-    },
-    "ghost-train/broken-rail-trestle-v2.glb": {
-      "sourceSha256": "ad5f85599588b6a50137a395380e8f829f41954c91d36bb25d60924bf2c7efe9",
-      "sourceBytes": 237036
-    },
-    "ghost-train/castle-arch.glb": {
-      "sourceSha256": "d481b8726653ae161f1f074d34ef2dd93e28f0a199ab7dbdff21b172e366cebc",
-      "sourceBytes": 232448
-    },
-    "ghost-train/castle-chandelier-v2.glb": {
-      "sourceSha256": "7519aa5b6259da8d480e2443f3c3ecc7b08d163ff79b478489cb54cee66f3026",
-      "sourceBytes": 272396
-    },
-    "ghost-train/castle-clockwork-v2.glb": {
-      "sourceSha256": "de674362f2271d06381898efe7e4c49be2b3baa7a0bad02ca0587c62a07d9267",
-      "sourceBytes": 331484
-    },
-    "ghost-train/castle-flagstone-v2.glb": {
-      "sourceSha256": "d39ec796f014122bd1a3312b530749f5308fed7fbb0dc0c3bd54d0b395fbdec5",
-      "sourceBytes": 310672
-    },
-    "ghost-train/castle-wall-window-v2.glb": {
-      "sourceSha256": "ed551f7c05a2de6c8c3b821edfd2fb2f6f62012d2118f5ddf272306dce6a3e61",
-      "sourceBytes": 389620
-    },
-    "ghost-train/clockwork-knight.glb": {
-      "sourceSha256": "cd5a9607f7194bf338c5d8c385cf23064fbc8d4d04e3d067282f7892112295b0",
-      "sourceBytes": 302252
-    },
-    "ghost-train/demon-cart-face-v2.glb": {
-      "sourceSha256": "094cd51253fe74a0f3a59e1cef1623418b52af240eb322e14ee55b1c89da00bc",
-      "sourceBytes": 311908
-    },
-    "ghost-train/demon-ghost-cart-v2.glb": {
-      "sourceSha256": "3aca76c8e9636425a099ce6568f9cf226e636ed3dd0c73a9a18fca9e18bc1c17",
-      "sourceBytes": 459144
-    },
-    "ghost-train/ghost-cart.glb": {
-      "sourceSha256": "05f46bddfc6857569664feac9b831e4727695f1066fe6cecf84680b13ce65647",
-      "sourceBytes": 220432
-    },
-    "ghost-train/haunted-boiler-v3.glb": {
-      "sourceSha256": "848a3b942e00d7b68b815a142355f3ae9bbd41775adeaecc122238b82d2016aa",
-      "sourceBytes": 160224
-    },
-    "ghost-train/haunted-junk-v3.glb": {
-      "sourceSha256": "e44866ff0ea7f506ed89263714b70f22552df0c29e516270cd4538860d6d5037",
-      "sourceBytes": 159952
-    },
-    "ghost-train/monster-face-portal-v2.glb": {
-      "sourceSha256": "3e41d88ef4d27d16810ce29e3da6c5cd7e667245497c26f1a80c24cc191db2eb",
-      "sourceBytes": 454312
-    },
-    "ghost-train/skull-axe-head-v2.glb": {
-      "sourceSha256": "559f3925cdaed730ed46c183c08290b6662b5d1c43a75f98d6d7f5359d9e51e1",
-      "sourceBytes": 202740
-    },
     "hazards/iron-link.glb": {
       "sourceSha256": "93ef5544172597f5867db73a2a0ce007fb6a0ed5c8aa7e020c77a345576e1d93",
       "sourceBytes": 761180
@@ -1258,31 +1182,6 @@
       "savedBytes": 680484
     },
     {
-      "sourceSha256": "0934d0d77f81d6b94ad270eff1d6b0e3fccfdb5cc9125c38899c9ff24cce4b69",
-      "sourceBytes": 70606,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/broken-rail-trestle-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "e451cecce2207552cb87da886e5e0f45072076b2f96e60115b170815f3202cac",
-      "encodedBytes": 54580,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.5796368916829426,
-      "p99": 6.0,
-      "max": 14,
-      "psnr": 41.59422238870498,
-      "savedBytes": 16026
-    },
-    {
       "sourceSha256": "0ab80e9b2fd908b749ed95c581c6f5f9a0d3b05931e9a770df60881eff3fb586",
       "sourceBytes": 325651,
       "mimeType": "image/png",
@@ -1437,33 +1336,6 @@
       "max": 24,
       "psnr": 42.18926757462783,
       "savedBytes": 173075
-    },
-    {
-      "sourceSha256": "0ed727145e3490758e19bfa314255ca91ec9f32e2a3a5bbd5d0c58d8ef0d2714",
-      "sourceBytes": 64484,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/haunted-boiler-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "949092bb01a7391089f830b9a36dbc96e8ab3fd4bac906d3aea6c64b7f4d39ac",
-        "encodedBytes": 66706,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.7440465291341145,
-        "p99": 8.0,
-        "max": 20,
-        "psnr": 40.39347104669148
-      }
     },
     {
       "sourceSha256": "0ffcb7ff0114b69f5e05b28fefcc56796dcd2fbde2529ee6f6d5164ba9db059a",
@@ -1914,56 +1786,6 @@
         "max": 26,
         "psnr": 41.05661989020427
       }
-    },
-    {
-      "sourceSha256": "1a95886eb68381eebae08e9db40353abcd5949a04efc485b78a59619d23214b4",
-      "sourceBytes": 69477,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/clockwork-knight.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "ea331d470a5c6a1b6f5debbddedfe06c1afef703193c2026672e056ee5891f9e",
-      "encodedBytes": 60786,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.790723164876302,
-      "p99": 8.0,
-      "max": 27,
-      "psnr": 40.28841080445015,
-      "savedBytes": 8691
-    },
-    {
-      "sourceSha256": "1bde03445fea69aa9ae7cf79e6cc4481d8b3325e4650cf376dcb9a23382260d6",
-      "sourceBytes": 204732,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/bathhouse-arch-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "57aefeaf3c075be92e321ad794579285a2133e8458af25d037b3599e6fb7ac87",
-      "encodedBytes": 102506,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.798901875813802,
-      "p99": 8.0,
-      "max": 20,
-      "psnr": 40.14415429566192,
-      "savedBytes": 102226
     },
     {
       "sourceSha256": "1cb954c3189988fdd6982e153cd179c565ac74b56bd29d7c31f8d33f0455567c",
@@ -2702,33 +2524,6 @@
       "savedBytes": 183403
     },
     {
-      "sourceSha256": "3b3a574a96ca48b34e39fb85127f39b1502840364210f1c186cf55ba0179f9e5",
-      "sourceBytes": 88210,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/banquet-cake.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "quality threshold",
-      "best": {
-        "encodedSha256": "bca4dd337c41d8dbed9b81e70f16b215dc9328e3681a985962da97b46ac763b9",
-        "encodedBytes": 94772,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.7944857279459636,
-        "p99": 8.0,
-        "max": 27,
-        "psnr": 39.93429355334387
-      }
-    },
-    {
       "sourceSha256": "3ca5b38ff9847d89f5e10dc85ff8624ce83acc1b8600998ffd682a02c963118e",
       "sourceBytes": 1240868,
       "mimeType": "image/jpeg",
@@ -2976,31 +2771,6 @@
       }
     },
     {
-      "sourceSha256": "43d2bd58344d398f87cdc8a5c3f7803f0c80a55d425933186cefd824410cdd24",
-      "sourceBytes": 163674,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/banquet-table-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "c600d25950e4b0ca9bbb23da6ad9ea027b9e8b487d5e6699ef42299b9048f931",
-      "encodedBytes": 65946,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.7521680196126301,
-      "p99": 6.0,
-      "max": 18,
-      "psnr": 40.885021806733086,
-      "savedBytes": 97728
-    },
-    {
       "sourceSha256": "441db61269864680ed64ddef74173454e500d7df7dcc3a160631770af7d26458",
       "sourceBytes": 639361,
       "mimeType": "image/jpeg",
@@ -3051,31 +2821,6 @@
       "max": 28,
       "psnr": 42.314582126486656,
       "savedBytes": 161977
-    },
-    {
-      "sourceSha256": "454c915a6cfda0176e8908fd2f30298d46f1a88b2fe13e5682c91b06cced70a9",
-      "sourceBytes": 235897,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/castle-wall-window-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "4457a352bffac039c080a80353c7fc0fe64c9534c56a83640d7bcbe700baf005",
-      "encodedBytes": 115658,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.7708581288655598,
-      "p99": 8.0,
-      "max": 24,
-      "psnr": 40.20723935613744,
-      "savedBytes": 120239
     },
     {
       "sourceSha256": "45d2a58189faa1122df33995e516a924bb8c2ae1116102f4a38a94aa5b8dcebd",
@@ -3186,31 +2931,6 @@
       "max": 0,
       "psnr": null,
       "savedBytes": 227913
-    },
-    {
-      "sourceSha256": "479827c749b8035e123d9bea3371a92e80bf35c6c10044662b3b10b06b50b1a6",
-      "sourceBytes": 91960,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/skull-axe-head-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "a7f717c71dba9a4eafba268cf6b1a1660aed82c821617cc127dd662bfe9833f3",
-      "encodedBytes": 84910,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.7290573120117188,
-      "p99": 6.0,
-      "max": 14,
-      "psnr": 41.04734631579932,
-      "savedBytes": 7050
     },
     {
       "sourceSha256": "482312c61dc716c0a205b0dd023bab79f9ff0dfb494cf5fd27dbe4320e4a9ccc",
@@ -3338,31 +3058,6 @@
       "max": 33,
       "psnr": 41.547611467398,
       "savedBytes": 1833462
-    },
-    {
-      "sourceSha256": "5048678adc7dd304a1c613afe9f96006dec3e20115c645099c5ecc8578fcd373",
-      "sourceBytes": 185145,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/bathhouse-wall-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "5f7a7ce13e3cda3142e19a03380ce67cf6ae09f0af204395d0a102fbf2efdbc5",
-      "encodedBytes": 91742,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.6893717447916667,
-      "p99": 8.0,
-      "max": 24,
-      "psnr": 40.632665566856254,
-      "savedBytes": 93403
     },
     {
       "sourceSha256": "5160e3605b4af3b06d833ded95246d7b92819b00cbf070bf5fb8ae49d9cca6a2",
@@ -4848,31 +4543,6 @@
       }
     },
     {
-      "sourceSha256": "727b83614ab668ae43d9a7e5f551389bf3cfc59dea91cb805e74d451bb2cb199",
-      "sourceBytes": 251314,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/castle-flagstone-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "9d5bd2f5a0ada864de79bf2808eabdce36bbf6b37bd5a2471b44bc150212ab8d",
-      "encodedBytes": 183050,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.454092025756836,
-      "p99": 6.0,
-      "max": 15,
-      "psnr": 42.29215604717798,
-      "savedBytes": 68264
-    },
-    {
       "sourceSha256": "72fffed8559b19ccff2d3d9e9d67e498f9ae0cd79e9754874060b907868d2679",
       "sourceBytes": 177040,
       "mimeType": "image/jpeg",
@@ -5748,33 +5418,6 @@
       "savedBytes": 60354
     },
     {
-      "sourceSha256": "90701b4c084dfe626db21d1258e06b1009882710ccbdc9b8ed6e72e52f41df7e",
-      "sourceBytes": 89229,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/haunted-junk-v3.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "ac36a7aef165435d29838ff120834951b504d0d5058b0b101d658d836e0387a0",
-        "encodedBytes": 91378,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.5206960042317708,
-        "p99": 8.0,
-        "max": 24,
-        "psnr": 41.19513531185128
-      }
-    },
-    {
       "sourceSha256": "90ee0958df89ef37ee9252251bbaa62b586318f203cf9ba32d25d785fdd9c03a",
       "sourceBytes": 104443,
       "mimeType": "image/jpeg",
@@ -6568,31 +6211,6 @@
       "savedBytes": 55092
     },
     {
-      "sourceSha256": "a88b64922c80dfaa4be63dba88d154a8c79aa1bca9f6ae321290769ec9063c2e",
-      "sourceBytes": 33633,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/castle-arch.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "7c010c950c86505384963b73b47079f1003aca4537a23af8d69989a2118d9f3c",
-      "encodedBytes": 16172,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.575574239095052,
-      "p99": 6.0,
-      "max": 15,
-      "psnr": 41.69585867220989,
-      "savedBytes": 17461
-    },
-    {
       "sourceSha256": "a976712547d2bc40a9b8f4d1e9a6742a6f09ff2ffe31ffa23a2418c0dcd6688e",
       "sourceBytes": 431207,
       "mimeType": "image/jpeg",
@@ -6755,33 +6373,6 @@
       "max": 22,
       "psnr": 41.80310188319047,
       "savedBytes": 209662
-    },
-    {
-      "sourceSha256": "b9ff279bd3a3ed01dbaef2b794a023a8cc79f6b8cde1f10f5bd31175465d6dbf",
-      "sourceBytes": 65855,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/castle-clockwork-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "8af02cbc4a90bf2fb56ac1ebc3bc58920051aa5babe2ed62790e2209dea3b594",
-        "encodedBytes": 74630,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.4628448486328125,
-        "p99": 6.0,
-        "max": 14,
-        "psnr": 42.29920599729459
-      }
     },
     {
       "sourceSha256": "bb0c3b025880f9af11cb715cf293fbbe13469bc97405df996ac1504c6b5d19b0",
@@ -7382,33 +6973,6 @@
       "savedBytes": 243361
     },
     {
-      "sourceSha256": "d0902c8e681a062749053e072408aeb71c571ae49252e1acde2df8d8b2e59fd0",
-      "sourceBytes": 70759,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/banquet-turkey.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "d2e05a4122d00b9cd6a65ada5234ca52fdeb1f8cca27d70f274b940e94f2a594",
-        "encodedBytes": 83804,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.4815381368001301,
-        "p99": 6.0,
-        "max": 17,
-        "psnr": 42.09908903461064
-      }
-    },
-    {
       "sourceSha256": "d21c6999911e238a60edb03769281a154dab82729e31be482c982b2cc6759fd5",
       "sourceBytes": 1175093,
       "mimeType": "image/png",
@@ -7568,33 +7132,6 @@
       "savedBytes": 80809
     },
     {
-      "sourceSha256": "d97ea927f736ea3f2125ad2e0303512e2e4cd1d480bea99b6dd35673b4118e91",
-      "sourceBytes": 77245,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/ghost-cart.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "c85e8071420660e71e1f1ec0eca2b23229a262e85a23da5f0a7f18c83857f9fa",
-        "encodedBytes": 88698,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.4638671875,
-        "p99": 6.0,
-        "max": 21,
-        "psnr": 41.92561412393056
-      }
-    },
-    {
       "sourceSha256": "d9b45955d8b187a592dc6b10435747618120957c241f483cdc398014aaa9df7b",
       "sourceBytes": 1042406,
       "mimeType": "image/jpeg",
@@ -7668,33 +7205,6 @@
       "max": 28,
       "psnr": 40.2522334384793,
       "savedBytes": 1069706
-    },
-    {
-      "sourceSha256": "e0a0c3b40c97be49d82728b73cef89ffe980cc962dba5346d3907d90de279b55",
-      "sourceBytes": 101272,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "ghost-train/castle-chandelier-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "247527a0cc3bf5540dc379d29cb0da1045f0f0c08d7c179d452de66da70855d8",
-        "encodedBytes": 113300,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.4248847961425781,
-        "p99": 7.0,
-        "max": 24,
-        "psnr": 41.953112385567614
-      }
     },
     {
       "sourceSha256": "e1379c605a56bb4ad795e804b9ee9d47b836e16493431ccad735b72edb2e66e1",
@@ -8206,31 +7716,6 @@
       "savedBytes": 2632993
     },
     {
-      "sourceSha256": "eb35b72233e8631db2e27a576b2e893cf3cccc7c4b9ffe9ed4b4eca5e6c21612",
-      "sourceBytes": 185048,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/monster-face-portal-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "d3159c9d355d803a564b9bad6999e76deda1202b11eba811612b966228e03990",
-      "encodedBytes": 91262,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.7273095448811848,
-      "p99": 8.0,
-      "max": 25,
-      "psnr": 40.33133602834631,
-      "savedBytes": 93786
-    },
-    {
       "sourceSha256": "eb55f73bd0b5e3da37f870a012db1e983e6bc2e64b47bd50ffe2c29145b37b6b",
       "sourceBytes": 339583,
       "mimeType": "image/jpeg",
@@ -8306,38 +7791,6 @@
       "max": 33,
       "psnr": 40.53648624363677,
       "savedBytes": 203625
-    },
-    {
-      "sourceSha256": "eebb49bc3f26867091e2a04d27d23e3100dc3b265a8dfb7bb3cc5ee3a1303048",
-      "sourceBytes": 240037,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "ghost-train/demon-cart-face-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        },
-        {
-          "file": "ghost-train/demon-ghost-cart-v2.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "461432f842b549a1f5d2a9efb1eaa12c84d48bbb21abb449b47f2aa1dade89dd",
-      "encodedBytes": 173988,
-      "quality": 90,
-      "lossless": false,
-      "meanAbs": 1.4599396387736003,
-      "p99": 6.0,
-      "max": 17,
-      "psnr": 41.98375140854413,
-      "savedBytes": 66049
     },
     {
       "sourceSha256": "eed01b862e517f1e7e0d60764a2bd141191bcd5c76a573f9007c69622a012d99",

@@ -286,9 +286,13 @@ for (const [name, expectedOrigin] of returningFunctions) {
 const failedEntry = callsNamed(functionNamed(mainAst, "enterCampaignLevel"), "returnToWarpRoom");
 assert.equal(failedEntry.length, 1);
 assert.equal(failedEntry[0].arguments[0]?.getText(mainAst), "targetId");
+// A greybox copy opened from the Island Map goes back the same way when its presentation fails.
+const failedGreybox = callsNamed(functionNamed(mainAst, "enterGreyboxLevel"), "returnToWarpRoom");
+assert.equal(failedGreybox.length, 1);
+assert.equal(failedGreybox[0].arguments[0]?.getText(mainAst), "greyboxId");
 assert.equal(
   callsNamed(mainAst, "returnToWarpRoom").length,
-  returningFunctions.length + failedEntry.length,
+  returningFunctions.length + failedEntry.length + failedGreybox.length,
   "a Warp Room exit bypassed or duplicated the shared return paths",
 );
 
@@ -296,7 +300,9 @@ const returnHelper = functionNamed(mainAst, "returnToWarpRoom");
 const returnHelperText = returnHelper.getText(mainAst).replaceAll(/\s/g, "");
 assert.match(
   returnHelperText,
-  /campaignLevelById\(originLevelId\)\?\.progressKey\?\?null/,
+  // A greybox copy is not a campaign level: it returns to the course it is opened from, and any
+  // other id to no course (greyboxParentKey answers null).
+  /campaignLevelById\(originLevelId\)\?\.progressKey\?\?greyboxParentKey\(originLevelId\)/,
   "the return helper does not canonicalize fallback level ids through progressKey",
 );
 const helperSwitches = callsNamed(returnHelper, "switchLevel");
@@ -309,6 +315,8 @@ for (const [mapId, available, origin, expectedTarget, expectedKey] of [
   ["u-edited-map", true, "flats", "u-edited-map", "test-course"],
   ["deleted-map", false, "sky", "warproom", "sky-bridge"],
   ["u-edited-map", true, "u-level", "u-edited-map", null],
+  // A greybox copy returns to the pad of the course it is opened from.
+  ["u-edited-map", true, "jungle-ruins-greybox", "u-edited-map", "jungle"],
 ]) {
   const events = [];
   const context = {
@@ -316,6 +324,7 @@ for (const [mapId, available, origin, expectedTarget, expectedKey] of [
     findLevel: id => id === mapId && available ? { id } : null,
     campaignLevelById: id => ({ jungle: { progressKey: "jungle" },
       flats: { progressKey: "test-course" }, sky: { progressKey: "sky-bridge" } })[id],
+    greyboxParentKey: id => id === "jungle-ruins-greybox" ? "jungle" : null,
     switchLevel: (...args) => events.push(args),
   };
   runInNewContext(returnHelperCode, context);
@@ -425,7 +434,7 @@ try {
   );
   const { swirls } = await server.ssrLoadModule("/src/swirls.ts");
 
-  assert.equal(CAMPAIGN_LEVELS.length, 39);
+  assert.equal(CAMPAIGN_LEVELS.length, 37);
   const previousMapPoints = [[-151,22,0,1.35],[-111,22,0,4],[-71,22,0,6],[-47,22,0,3],[-111,-1,0,9],
     [48,16,0,1.35],[67,14,0,1.75],[86,14,0,2.4],[104,14,0,3.1],[-71,-1,0,11],[67,26,0,2.3],[-31,22,0,3.8],[-175,22,0,1.35]];
   const previousMap = {v:1,name:'Previous default map',spawn:[0,1,0],killY:-20,hudMode:'hub',
