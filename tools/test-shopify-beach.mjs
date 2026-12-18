@@ -6,7 +6,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 // The beach park of the archived Shopify skate build, as a level of the main game: its ground, rails and
 // copings arrive from the packed file after the level is built, he starts stood on his board on the receipt
 // above the plaza facing the park, as every park starts him, its sea is swum and he walks out of it up the
-// beach, and it is a park like any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
+// beach, it has a relay of six toon springs, and it is a park like any other: no pad to arrive on, no gate or pad to leave by. (The park's picture needs a browser; here it
 // fails to load, and is not needed.)
 
 const PACK = new URL('../public/shopify-park/beach.park.gz', import.meta.url);
@@ -657,7 +657,127 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
         }
       }
     }
-    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), a swim back to the beach, rail grind, and no gate or pad.`);
+    // Six springs stand in a relay across the lower plaza. They throw as high as Carlisle Coast's relay, in the
+    // park's own toon look rather than rope nets. Each throws at its bounce, a held Jump a quarter higher,
+    // the launch camera takes the flight, and he comes down from any of them without a bail.
+    const springs = entry.data.components.filter(c => c.t === 'trampoline');
+    assert.equal(springs.length, 6, 'six springs on the beach');
+    for (const c of springs) assert.ok(c.nm.startsWith('Spring relay · ') && c.bounce >= 39 && c.amp === 1.25,
+      `${c.nm} throws as high as Carlisle's springs`);
+    // Each is a hop from another: no farther apart than the 17 m Carlisle's spring solver rates at 43.6 m/s.
+    for (const c of springs) assert.ok(springs.some(k => k !== c && Math.hypot(k.p[0] - c.p[0], k.p[2] - c.p[2]) <= 17.5),
+      `${c.nm} is out of reach of the others`);
+    // They keep clear of the park's lines. 15 m past the low end of each rail or coping, the way it leaves, is open
+    // floor 3 m either side of its line: a rider off a grind rolls out where he did before the springs.
+    const plaza = springs[0].p[1] - .5;
+    for (const rail of level.rails) {
+      if (rail.closed) continue;
+      const pts = rail.points;
+      for (const [end, from] of [[pts.at(-1), pts.at(-2)], [pts[0], pts[1]]]) {
+        if (end.y < plaza - .5 || end.y > plaza + 4) continue;
+        // (a spring's own grindable edges end at its corners)
+        if (springs.some(c => Math.abs(end.x - c.p[0]) <= c.s[0] / 2 + .5 && Math.abs(end.z - c.p[2]) <= c.s[2] / 2 + .5)) continue;
+        const out = end.clone().sub(from).setY(0);
+        if (out.lengthSq() < 1e-6) continue;
+        out.normalize();
+        for (let s = 0; s <= 15; s += .5) for (const c of springs) {
+          const x = end.x + out.x * s, z = end.z + out.z * s;
+          assert.ok(Math.abs(x - c.p[0]) > c.s[0] / 2 + 3 || Math.abs(z - c.p[2]) > c.s[2] / 2 + 3,
+            `${c.nm} stands ${s} m into the run-out of the rail ending at ${end.toArray().map(v => v.toFixed(1))}`);
+        }
+      }
+    }
+    assert.equal(level.ropeTrampolineDiagnostics, null, 'the springs are not dressed as rope nets');
+    assert.equal(level.shopifyTrampolineDiagnostics?.pads, 6, 'every spring is drawn in the park\'s toon look');
+    assert.equal(level.hugeDropBail, false, 'a spring\'s flight lands in a roll');
+    const pads = level.groundMeshes.filter(m => m.userData.trampolineBounce !== undefined);
+    const springOf = pad => entry.data.components[pad.userData.editorIdx];
+    assert.equal(pads.length, 6);
+    for (const pad of pads) assert.ok(Math.abs(pad.userData.toonTrampolineClearance - .5) < .05,
+      `${springOf(pad).nm}: the bed gives ${pad.userData.toonTrampolineClearance} m over the plaza`);
+
+    const { LaunchCamera } = await server.ssrLoadModule('/src/launchCamera.ts');
+    const shot = new LaunchCamera(), lens = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1000);
+    const film = launch => { shot.restore(lens); lens.position.copy(p.pos).add(new THREE.Vector3(0, 3, 6)); lens.lookAt(p.pos);
+      shot.apply(lens, p.pos, launch, dt, false); };
+    const heading = new THREE.Vector3();
+    const fly = (over = {}) => {
+      Object.assign(input, { moveX: 0, moveY: 0, grabHeld: false, brakeHeld: false, jumpHeld: false, grindHeld: false }, over);
+      p.camDir.copy(heading); p.step(dt, input, level); level.update(dt); input.consumeEdges?.();
+      input.jumpPressed = false; input.jumpReleased = false; input.grindPressed = false;
+      film(p.launchCameraPresentation);
+    };
+    // (he steps off the board as a player does, by holding Circle, rather than by a flag)
+    const ready = mounted => {
+      p.respawn(level, true, true); for (let i = 0; i < 30; i++) fly();
+      if (!mounted) { for (let i = 0; i < 40; i++) fly({ grabHeld: true }); for (let i = 0; i < 20; i++) fly(); }
+      assert.equal(!!p.freeSkate, mounted, mounted ? 'he is on the board' : 'he stepped off the board');
+    };
+    // (he starts above a spring as if he had jumped there: the receipt he was set down on stands far above the
+    // plaza, and being lifted off it is no fall from it, nor is it the rest of the last spring's flight)
+    const perch = (x, y, z) => { put(x, y, z); p.airPeakY = y; p.trampolineAir = false; p.bounceJump = false; };
+    const apexes = [];
+    for (const mounted of [false, true]) {
+      ready(mounted);
+      for (const pad of pads) for (const held of [false, true]) {
+        const c = springOf(pad);
+        perch(c.p[0] + 1.2, c.p[1] + 3, c.p[2] - .8);
+        shot.restore(lens); shot.apply(lens, p.pos, null, dt, true);
+        let launch = 0, top = -Infinity, bail = 0, weight = 0; const deaths = p.totalDeaths;
+        for (let n = 0; n < 60 * 8; n++) {
+          fly({ jumpHeld: held && (launch === 0 || p.vVel > 0) });
+          bail = Math.max(bail, p.bailDownT);
+          if (!launch && p.vVel > 20) launch = p.vVel;
+          if (launch) weight = Math.max(weight, shot.diagnostics.weight);
+          if (launch) { top = Math.max(top, p.pos.y); if (p.vVel < 0 && p.pos.y < top - 1) break; }
+        }
+        const how = `${c.nm} ${mounted ? 'on the board' : 'on foot'}${held ? ', Jump held' : ''}`;
+        const want = c.bounce * (held ? c.amp : 1), apex = top - c.p[1], rise = launch ** 2 / (2 * TUNING.riseGravity);
+        assert.ok(Math.abs(launch - want) < .5, `${how} threw at ${launch.toFixed(2)} m/s, not ${want}`);
+        assert.ok(Math.abs(apex - rise) < rise * .04 + .5, `${how} rose ${apex.toFixed(1)} m, not ${rise.toFixed(1)}`);
+        // (the launch camera climbs over him as far as the throw is high, as on Carlisle Coast)
+        const shotWeight = Math.max(.12, THREE.MathUtils.smoothstep(rise, 12, 55));
+        assert.ok(weight > shotWeight * .95, `${how}: the launch camera reached ${weight.toFixed(2)}, not ${shotWeight.toFixed(2)}`);
+        assert.equal(bail, 0, `${how} bailed in the air`); assert.equal(p.totalDeaths, deaths, `${how} died`);
+        apexes.push(apex);
+      }
+    }
+
+    // The relay is reached as it stands: walk up and jump on, or roll up and ollie on with a tap of Jump.
+    const junction = springs.find(k => k.nm === 'Spring relay · junction'), face = junction.p[2] + junction.s[2] / 2;
+    for (const mounted of [false, true]) {
+      ready(mounted); heading.set(0, 0, -1);
+      p.resetPosition(level, new THREE.Vector3(junction.p[0], plaza + .05, face + (mounted ? 14 : 3)), heading, !mounted);
+      for (let i = 0; i < 20; i++) fly();
+      assert.equal(!!p.freeSkate, mounted, mounted ? 'he rides up to the junction' : 'he walks up to the junction');
+      let launch = 0, jumped = -1; const deaths = p.totalDeaths;
+      for (let n = 0; n < 60 * 8 && !launch; n++) {
+        const press = jumped < 0 && p.pos.z < face + (mounted ? 4.5 : 1.6); if (press) jumped = n;
+        const since = jumped < 0 ? -1 : n - jumped;
+        fly({ moveY: 1, jumpPressed: press, jumpHeld: since >= 0 && since < 6, jumpReleased: since === 6 });
+        if (p.vVel > 30) launch = p.vVel;
+      }
+      assert.ok(Math.abs(launch - junction.bounce) < .5, `${mounted ? 'an ollie' : 'a jump'} onto the junction threw at ${launch.toFixed(2)} m/s`);
+      assert.ok(!p.isBailing && p.totalDeaths === deaths);
+    }
+
+    // Steered off the top of the flight he lands on the plaza around it, on foot or on the board.
+    for (const [name, to] of [['north', [-1, 0, 0]], ['south-east', [1, 0, 0]]]) for (const mounted of [false, true]) {
+      const c = springs.find(k => k.nm === `Spring relay · ${name}`), how = `off the ${name} ${mounted ? 'on the board' : 'on foot'}`;
+      ready(mounted); perch(c.p[0], c.p[1] + 3, c.p[2]);
+      heading.set(...to); p.visualYaw = Math.atan2(-to[0], -to[2]);
+      let last = -1, bail = 0, landed = false; const deaths = p.totalDeaths;
+      for (let n = 0; n < 60 * 30 && !landed; n++) {
+        fly({ moveY: last >= 0 ? 1 : 0, jumpHeld: last < 0 || p.vVel > 0 });
+        bail = Math.max(bail, p.bailDownT);
+        if (p.vVel > 20) last = n;
+        landed = last >= 0 && n - last > 20 && p.grounded;
+      }
+      for (let i = 0; i < 120; i++) { fly(); bail = Math.max(bail, p.bailDownT); }
+      assert.ok(landed, `never came down ${how}`);
+      assert.equal(bail, 0, `bailed landing ${how}`); assert.equal(p.totalDeaths, deaths, `died landing ${how}`);
+    }
+    console.log(`Shopify Beach passed: ${colliders} colliders, ${faces} faces and ${rails} rails adopted; start on the board, step off, walk, roll-in (${drop.toFixed(1)} m drop ${bailed ? 'bailed' : 'ridden'}), a swim back to the beach, rail grind, a relay of six toon springs throwing ${Math.min(...apexes).toFixed(0)}–${Math.max(...apexes).toFixed(0)} m under the launch camera and landed, and no gate or pad.`);
   } finally {
     globalThis.fetch = ownFetch; console.warn = ownWarn;
     level?.dispose();

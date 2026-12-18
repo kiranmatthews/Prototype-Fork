@@ -10,7 +10,7 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 8999 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| (untagged) | 9005 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
 | solid | 1641 | support | treehouse-trail / Exact visible river stone support 1 |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | pavement | 537 | concrete | flats / ramp |
@@ -134,7 +134,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | jungle-minefield | 2233 | 3 | box, checkpoint, clock, crystal, fuse/switch, gate, rail, terrain, torch |
 | rooftop-relay | 2251 | 6 | box, checkpoint, clock, crumble, crystal, gate, pit, rail |
 | school-miami | 275 | 5 | checkpoint, rail, vertramp |
-| shopify-beach | 4 | 0 | Basic contacts |
+| shopify-beach | 10 | 1 | trampoline |
 | shopify-atlantis | 1 | 0 | Basic contacts |
 | jungle-cup | 443 | 5 | rail, vertramp |
 | crystal-trials | 159 | 2 | box, checkpoint, crystal, fuse/switch, gate, mover, phasepad, pit, rail, ropeswing, trampoline, vertramp |
