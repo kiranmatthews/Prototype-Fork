@@ -18951,3 +18951,26 @@ Checks:
   - Pause offers RESUME, LEVEL SELECT, OPTIONS, RESTART and QUIT LEVEL. QUIT LEVEL returns to the map on the boss pad.
   - A round-three win by the blind pilot: 3 hits and no deaths, and he fell at 30.2 s. The results card reads "BOSS DEFEATED", with the rider standing on the hull.
   - There were no console errors and no failed requests.
+
+**Release follow-up (18 December 2026).** Main moved on before this branch was published, and the owner asked for the boss slot's unearnable sockets to be hidden first.
+
+- Main had deleted Ghost Train, Mayfield Mall, Factory Fuss and Temple of Embers, keeping the first two slots as placeholders. The merge kept both sides' deletions in each of the twelve conflicting files: the built-in list, the sound check list, the coastal water review, the edge-grinding snapshots, the map landmark texture manifest, the grey box asset loader, the retired course aliases and the campaign tests. The surface inventory was regenerated for the merged catalogue.
+- Four boss hints in Japanese and Chinese used characters that the Roo lettering font has not painted (拳 and 奥; 躲, 拳, 端, 借, 眼, 睛 and 往). They now use painted characters with the same meaning: こぶしから離れろ！, 向こうの壁へ！跳ね上げに乗って目を狙え！, 避开他的手！, 去对面的墙！跟着弹起直取面门！, 向高处滑！ and 腾空直取面门！.
+- The results state carries `boss` only for a boss win, so every other level keeps the state shape that `test-playtest-level-flow` compares.
+- **Unearnable sockets.** A read-only audit by four agents (two surface finders, each followed by an adversarial verifier) covered, for every boss-type slot: the Island Map card, LEVEL STATS, the 3D map and its dioramas, the Warp Room, Level Select, the in-level HUD, the island and campaign totals, the secrets, the save previews and the results card. It confirmed four problems, and all four are fixed. A check of the fixes in the browser found a fifth, fixed too:
+  - On a planned pad (the unbuilt Quagmire boss, Ghost Train, Mayfield Mall and two secret slots) the drawn card said COMING SOON, but the row a screen reader reads still listed BOX GEM and TIME MEDAL as missing. The row and the deck now share one status (`src/worldMapUI.ts`).
+  - In the fight, opening the inventory showed a 0 / 0 box tally under the boss plate. A level with no boxes no longer opens a box tally (`src/ui.ts`).
+  - The inventory's fruit row, which is earned and stays, opened over the chief's portrait and health bar. While the boss plate is up, the HUD's top-left counters now open below it, on desktop and on the compact phone plate (`src/boss/presentation.ts`, `src/boss/presentation.css`).
+  - A boss win's results card was labelled "No new collectibles earned" for screen readers. It is now labelled BOSS DEFEATED (`src/gameFlowUI.ts`).
+  - `tools/test-map-level-presentation.mjs` never drew a boss, cup or planned card. It now paints all three and checks that each prints its status or cup line and no sockets. It also checks that the deck receives the status and that the accessible row is replaced.
+  - Unchanged on purpose: Powderkeg Peak, an ordinary course in a boss slot, keeps its sockets, and the cups keep their cup line. The audit also noted that the unbuilt Quagmire boss keeps the Secret Island sealed, so a save holding every obtainable reward stops at 89%. That is the documented design in `docs/CAMPAIGN_ISLANDS.md`, so it was left for the owner.
+- Time: about 3 h from the request to the fixes. About 2 h of that was lost when the session's machine restarted during the first audit; the second audit took 25 min and the fixes 10 min.
+
+Checks after the merge and the fixes:
+- The type-check and `npm run check:levels` pass.
+- 29 of the 30 campaign, boss and merge-related tests pass, among them `check:caldera`, the six-island campaign, level retirement, release map textures, edge-grinding migration, game-flow results and map level presentation.
+- Four checks also fail on `origin/main` without this branch, for the same reasons:
+  - `test-course-edge-policy`: Dusty Road, Sky Bridge, Powderkeg Peak and other courses.
+  - `check:sound-check`: the `hedgeRustle` sound path.
+  - `test-roo-locale-font`: 視 in a Japanese rotation hint.
+  - `test-game-hud-pipeline`: the secondary text panel selector.

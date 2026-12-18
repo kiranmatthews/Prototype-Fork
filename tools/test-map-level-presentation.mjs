@@ -32,6 +32,17 @@ for(const allowsCrystal of [true,false]){
   assert.equal(sockets.length,allowsCrystal?3:2,'Secret map card must have no crystal socket');
   if(!allowsCrystal)assert.ok(Math.abs(sockets[0][0]+sockets[1][0]-1536)<.01,'Gem and medal sockets must remain centred');
 }
+// Boss, cup and planned cards print their status or cup line and no reward sockets, even with
+// every reward flag set; their raised reward models stay hidden too.
+for (const card of [{status:'BOSS FIGHT'},{status:'BOSS DEFEATED'},{status:'COMING SOON'},{competition:true,cup:false},{competition:true,cup:true}]) {
+  const sockets=[],texts=[];
+  const ctx=new Proxy({ellipse:(x,y)=>sockets.push([x,y]),fillText:text=>texts.push(text)},{get:(obj,key)=>obj[key]??(()=>{})});
+  MapLevelPresentation.prototype.paint.call({rewards:[{},{},{}],faceTexture:{image:{getContext:()=>ctx}},boardSettings:{value:{}},rooAtlas:{draw:()=>true},paintTrial:()=>{}},
+    {name:'Boss slot',earned:[true,true,true],allowsCrystal:false,...card});
+  assert.equal(sockets.length,0,`boss, cup and planned cards print no reward sockets: ${JSON.stringify(card)}`);
+  assert.deepEqual(texts,[card.status ?? (card.cup ? '🏆 {cup} EARNED' : '3 RUNS · FINISH 1ST')],'the card prints its status or cup line instead');
+}
+assert.match(source,/pivot\.visible = !data\.status && !data\.competition/,'raised reward models must stay hidden on boss, cup and planned cards');
 for (const [medal, expected] of [[null, 0], ['bronze', 1], ['silver', 2], ['gold', 3]]) for (const times of [[], [59.12], [59.12, 62.34, 70.56]]) {
   const labels = [];
   const ctx = new Proxy({ fillText: text => labels.push(text) }, {get: (obj, key) => obj[key] ?? (() => {})});
@@ -66,6 +77,8 @@ assert.doesNotMatch(source, /COMBO_GEM_TINT/, 'retired compulsory combo slot ret
 assert.doesNotMatch(source, /new THREE.WebGLRenderer/, 'map cards must share the existing renderer');
 const ui = await readFile(new URL('../src/worldMapUI.ts', import.meta.url), 'utf8');
 assert.match(ui, /Your best times:.*mapTrialTime\(times\[i\]\)/, 'accessible map records omitted personal times');
+assert.match(ui, /this\.presentation\.select\(\{[^}]*\bstatus\b/, 'boss and planned map decks lost their BOSS FIGHT / COMING SOON status');
+assert.match(ui, /if \(status\) \{\s*this\.collectibleRow\.replaceChildren\(\);/, 'the accessible map row lists sockets on a boss or planned slot');
 assert.match(source, /earned \? t\('EARNED'\) : mapTrialTime\(targets\[tier\]\)/, 'earned medals replace obsolete target times');
 assert.match(source, /renderer\.setRenderTarget\(oldTarget, oldFace, oldMip\)/);
 assert.match(source, /renderer\.setScissorTest\(scissorTest\); renderer\.autoClear = autoClear/);

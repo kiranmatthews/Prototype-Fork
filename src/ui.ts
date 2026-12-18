@@ -1456,6 +1456,9 @@ export class UI {
         showScore: false,
       };
     }
+    // A level with no boxes (the Caldera Vert boss fight) has no box tally to open: never show 0/0.
+    if (!s.bonusMode && s.cratesTotal <= 0 && nextVisibility.showBoxes)
+      nextVisibility = { ...nextVisibility, showBoxes: false };
     this.hudVisibilityFrame = nextVisibility;
     if (s.endlessDeaths !== this.endlessDeaths)
       this.setEndlessDeaths(s.endlessDeaths);

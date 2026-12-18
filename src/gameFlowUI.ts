@@ -1748,7 +1748,9 @@ export class GameFlowUI {
     const rewardNames = state.kind === "time-trial"
       ? (() => { const medal = medalForTime(state.actualTime, state.medalTimes ?? defaultMedalTimes(state.relicTarget)); return medal ? [`${medal} medal`] : []; })()
       : [state.crystal && "Crystal", state.boxGem && "Box gem", state.comboGem && "Secret gem"].filter(Boolean);
-    card.setAttribute("aria-label", rewardNames.length ? `Rewards earned: ${rewardNames.join(", ")}` : "No new collectibles earned");
+    // A boss fight has nothing to collect: name the win rather than report missing rewards.
+    card.setAttribute("aria-label", state.kind === "normal" && state.boss ? t("BOSS DEFEATED")
+      : rewardNames.length ? `Rewards earned: ${rewardNames.join(", ")}` : "No new collectibles earned");
     const actions = element("div", "game-menu-list game-results-actions");
     actions.append(
       this.button("RETRY LEVEL", this.callbacks.onResultsRetry),

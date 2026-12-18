@@ -100,6 +100,8 @@ export class BossPresentation {
 
   render(boss: CalderaColossusEncounter | null, suppressed: boolean): void {
     this.boss = suppressed ? null : boss; this.root.hidden = !this.boss;
+    // While the plate is up, the HUD's top-left counters open below it (presentation.css).
+    if (document.body.classList.contains('boss-hud-on') !== !!this.boss) document.body.classList.toggle('boss-hud-on', !!this.boss);
     if (!this.boss) { this.key = ''; return; }
     const name = label(chiefName()), title = label(chiefName().toUpperCase());
     if (this.name.textContent !== title) this.name.textContent = title;
