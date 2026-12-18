@@ -9,7 +9,7 @@
 // its plants and trees, its torches, the posts beside its jump take-offs, bowl ends and sluice bank,
 // the carved aqueduct shells over its bowls (the bowls themselves now show), and its waterfall,
 // foam, riverbed and the rock outcrops that framed the falls; the river is a flat blue surface that
-// still kills on contact. The room lost all of its background
+// nothing stands on, and the pits under the water end a fall. The room lost all of its background
 // scenery, its decks and stepping stones are plain blocks, and its millpond is a flat blue sheet.
 // Every surface became flat untextured grey. Nothing connects either file to its original any more:
 // edit the JSON by hand (or replace it with an export from the in-game editor) and never regenerate

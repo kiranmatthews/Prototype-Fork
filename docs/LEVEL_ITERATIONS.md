@@ -18735,3 +18735,30 @@ Checks:
   - Clicking "Treehouse Trail (Grey Box)" opens that copy, with the rider grounded.
   - The rows stay the same after each download.
   - There were no console errors and no failed requests.
+
+## 2026-12-17 — Ripcord River and Sunset Safari grey box copies open in the editor again
+
+The fix was ready about 20 minutes after the request (about 21:45 to 22:05 UTC, the first release build with it). The browser check and this entry took about another 15 minutes.
+
+The in-game editor refused four grey box files with EDITOR BUILD REJECTED: Ripcord River's copy and its room, and Sunset Safari's copy and its room. Their flat blue water sheets were non-solid meshes marked `lethal`, with no `materialStyle`. The level schema (`normalizeCustomLevelData` in `src/level.ts`) accepts `lethal` on a non-solid mesh only if it is styled `water` or `jungle-stream`, so it rejected each whole file, and the editor checks every level with it before opening. In play the flag did nothing. Only standing-water and jungle-stream sheets become lethal water, and the other lethal checks read solid ground. The pits under the water, or killY, ended a fall, and they still do.
+
+The flag is gone from those sheets, and nothing else changed:
+
+- 74 in `ripcord-river-greybox.json`: the 73 "Rumblewater flowing creek" pieces and the headwaters pool.
+- 1 in `ripcord-river-greybox-bonus.json`: "Flat millpond".
+- 29 in `sunset-safari-greybox.json`: the 21 "Low flowing custard water" pieces and the 8 waterfall basins.
+- 1 in `sunset-safari-greybox-bonus.json`: "Flat water".
+
+None of these files had a solid lethal mesh, and no pit changed. Each file still has one component per line, and each changed line lost only that key. The copies were edited in place, not regenerated from their courses. The header of `src/levels/ripcord-river-greybox.ts` said the river "still kills on contact". It now says that nothing stands on it and the pits under the water end a fall.
+
+The new Tunnelbore Tracks and Nightmare Grove grey rooms had the same fix earlier on 17 December.
+
+Checks:
+- The game's own `normalizeCustomLevelData` and `parseCustomLevelJson` (through Vite `ssrLoadModule('/src/level.ts')`) rejected all four files before the change. The same data without the flag passed. After the change all four pass (1,841, 79, 2,199 and 54 components), and so do the other 17 grey box files.
+- Each level was built headlessly with `withSkateRuntime` from `tools/jungle-cup-harness.mjs`. The rider was dropped from 1.5 m above the middle of every water sheet (105 drops). Every drop gave the same result before and after the change: the rider fell through the water, died, and respawned grounded at the start. On the two Ripcord levels and the Sunset course, the pit under the water ended the fall. In the Sunset room, killY (−9) ended it. `Level.lethalWater` was empty in all four levels, before and after.
+- `npm run check:levels`, the type-check, the release build and the release size check passed.
+- In Chromium at 1920 × 1080 on the release build, each copy and room was opened with `?playtest&level=<id>`:
+  - The rider stood grounded at the start.
+  - The editor still refused the old file contents. It opened the level as it is now, with no lethal components, and closed again.
+  - A drop into a water sheet ended in a death and a respawn at the start.
+  - There were no console errors and no failed requests.

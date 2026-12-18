@@ -85,7 +85,7 @@
     {"t":"camnode","p":[-18,0,0],"radius":5,"grp":3},
     {"t":"camnode","p":[56,0,0],"radius":5,"grp":3},
     {"t":"gate","p":[50,0,0],"yaw":90,"nm":"Custard bonus return above the millpond","grp":4},
-    {"t":"mesh","p":[19,-2.8,-25],"vertices":[-110,0,-65,110,0,-65,110,0,43,-110,0,43],"indices":[0,2,1,0,3,2],"solid":false,"tex":"solid","color":"#6c9fca","nm":"Flat water","grp":92,"lethal":true,"castShadow":false,"edgeGrinding":false},
+    {"t":"mesh","p":[19,-2.8,-25],"vertices":[-110,0,-65,110,0,-65,110,0,43,-110,0,43],"indices":[0,2,1,0,3,2],"solid":false,"tex":"solid","color":"#6c9fca","nm":"Flat water","grp":92,"castShadow":false,"edgeGrinding":false},
     {"t":"pit","p":[3,-3.1,0],"s":[2,1,9],"invisible":true,"nm":"Custard bonus water contact","grp":92},
     {"t":"pit","p":[21,-3.1,0],"s":[2,1,9],"invisible":true,"nm":"Custard bonus water contact","grp":92},
     {"t":"crate","p":[-9,0,0],"kind":"wood","grp":2,"nm":"WILLOWMILL / TEACH / terrace harvest"},
