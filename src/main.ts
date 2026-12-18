@@ -2574,7 +2574,7 @@ function showCampaignResults(): void {
       .map((candidate) => candidate.progressKey);
   campaign.updateInventory(player.lives, player.fruit);
   const result: ResultsScreenState = {
-    kind: "normal", boss: !!level.boss,
+    kind: "normal", ...(level.boss ? { boss: true } : {}),
     levelName: definition?.name ?? current.name,
     boxes,
     totalBoxes: level.totalCrates,
