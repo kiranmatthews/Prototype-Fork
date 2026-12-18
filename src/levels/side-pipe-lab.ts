@@ -188,15 +188,20 @@ function fruitOverLip(p: SidePipe, side: -1 | 1, heights: number[]): void {
 const START_TOP = 4;
 export const SLOT = { face: -DEPTH / 2, line: -2.2, width: 5, thick: 0.5, cycle: 4.8, debutCycle: 6, gap: 0.08 } as const;
 export const SLOT_START_TOP = START_TOP;
-export const SPAWN_X = -55;
-floor(-61, -47, START_TOP, 'Start: the floor you begin on');
-// On one plane the default stopwatch would stand two strides down the only
-// lane, and a time trial strips the checkpoints. It waits BEHIND the spawn:
-// walking west for it is a decision.
-add({ t: 'clock', p: [SPAWN_X - 4.6, START_TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, behind the start' });
-crate(SPAWN_X + 5.5, START_TOP, 'wood', 'Start: supplies');
-crate(SPAWN_X + 5.5 + G, START_TOP, 'wood', 'Start: supplies');
-crate(SPAWN_X + 5.5 + G, START_TOP + G, 'wood', 'Start: supplies (cap)');
+export const CONVEYOR = { x0: -61, x1: -49, top: START_TOP, speed: 3.5 } as const;
+floor(CONVEYOR.x0, CONVEYOR.x1, r(START_TOP - 0.5), 'Conveyor: footing', STONE_DARK);
+add({ t: 'conveyor', p: [r((CONVEYOR.x0 + CONVEYOR.x1) / 2), START_TOP, 0], s: [r(CONVEYOR.x1 - CONVEYOR.x0), 0.5, DEPTH],
+  axis: 'x', speed: CONVEYOR.speed, grp: GR.hazards, nm: 'Start conveyor belt: carries resting boxes and BoneMan east' });
+floor(CONVEYOR.x1, -47, START_TOP, 'Start: apron before the first slot step');
+// On one plane the default stopwatch waits on the stone floor west of the conveyor.
+add({ t: 'clock', p: [-63.5, START_TOP, 0], grp: GR.floor, nm: 'Time-trial stopwatch, west of the conveyor' });
+// Boxes resting ON the conveyor (single + two-high stack) travel along it;
+// boxes floating OVERHEAD above it remain stationary in midair.
+crate(-59, START_TOP, 'wood', 'Conveyor: riding box');
+crate(-54.5, START_TOP, 'wood', 'Conveyor: riding stack base');
+crate(-54.5, START_TOP + G, 'wood', 'Conveyor: riding stack cap');
+crate(-51, START_TOP, 'wood', 'Conveyor: riding box');
+overhead(-57, START_TOP, ['wood', 'wood', 'wood'], 'Conveyor: floating boxes above belt (stationary)');
 export const SLOT_DEBUT = { x0: -47, x1: -43, beat: 0 };
 pit(-47, -43, START_TOP, 'Slot steps: a gap a jump clears, bridged by the first step');
 floor(-43, -35, START_TOP, 'Slot steps: the floor between');
@@ -290,6 +295,9 @@ for (const x of [1.6, 2.6, 3.6, 4.6]) fruit(YARD_CLIMB.lipX - x, YARD_CLIMB.lipY
 export const YARD_GRAB = yardWall('Wall yard 3: leapt for and caught', YARD_CLIMB.lipX - YARD_CLIMB.deck, YARD_CLIMB.lipY, 2.5, 7);
 for (const x of [1.6, 2.6, 3.6, 4.6]) fruit(YARD_GRAB.lipX - x, YARD_GRAB.lipY + 1.15);
 export const YARD_MISS = yardWall('Wall yard 4: too high', YARD_GRAB.lipX - YARD_GRAB.deck, YARD_GRAB.lipY, 3.65, 4);
+/** Spawn on the deck at the top of the leftmost vert (YARD_MISS), overlooking the Wall Yard and course. */
+export const SPAWN_X = r(YARD_MISS.lipX - YARD_MISS.deck / 2);
+export const SPAWN_Y = r(YARD_MISS.lipY + 0.12);
 fruitOnWall(P0, -1, 3);
 fruitOnWall(P0, 1, 3);
 for (const x of [-1.5, 0, 1.5]) fruit(P0.cross + x, P0.floorY + 1.0);
@@ -655,7 +663,7 @@ for (const z of [-PLANE, PLANE]) { planeWall(X_MIN - 20, W0, z); planeWall(E1, X
 funnel([[W0, PLANE], [SLOT_VIEW.x0, OPEN], [SLOT_VIEW.x1, OPEN], [E1, PLANE]], 'Slot steps: the front of the open stretch, funnelled back to the line');
 funnel([[W0, -PLANE], [SLOT_VIEW.x0, -OPEN]], 'Slot steps: funnel from the line to the cliff (west)');
 funnel([[SLOT_VIEW.x1, -OPEN], [E1, -PLANE]], 'Slot steps: funnel from the cliff back to the line (east)');
-add({ t: 'wall', p: [X_MIN - 0.3, START_TOP + 12, 0], s: [0.6, 40, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
+add({ t: 'wall', p: [X_MIN - 0.3, START_TOP, 0], s: [0.6, 56, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
 add({ t: 'wall', p: [X_MAX + 0.3, FINISH_TOP, 0], s: [0.6, 14, DEPTH], invisible: true, grp: GR.camera, nm: 'East end stop' });
 // `sideOn` on the zone: the floors between pipes are one line too, so a board on
 // them brakes when the stick is held against travel instead of trying to carve round.
@@ -693,7 +701,7 @@ const groups: CustomGroup[] = [
 export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
   v: 1,
   name: 'Side Pipe Lab',
-  spawn: [SPAWN_X, START_TOP + 0.12, 0],
+  spawn: [SPAWN_X, SPAWN_Y, 0],
   killY: -32,
   sky: 'day',
   components,
@@ -710,12 +718,7 @@ export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
 // What replaces that group:
 //   - a lane from the west end to the east end. With no travel zone over it
 //     the lane owns the frame: the camera follows from behind, looking east,
-//     and forward on the stick is down the course;
-//   - a view over the wall yard that turns that frame round to face WEST,
-//     because the yard is played away from the course (the turn is asked
-//     for over the 2.5 m behind the spawn and passes through the side view;
-//     the rig takes about a second to come round, which at a run is the rest
-//     of the way to the first wall);
+//     and forward on the stick is down the course from the very first vert;
 //   - walls at the two edges of the 6 m the floors are deep. The whole width
 //     is play here: a board carves on it, a walker can go round a stack;
 //   - its own follow rig. A pipe met head-on has a near wall, and a camera
@@ -727,34 +730,28 @@ export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
 // crosses it; the side-scrolling lab's zone says so too), so the drop-in over
 // a lip, the pendulum, the hang, the air out and the run-up at a wall are the
 // same moves, met going into the picture instead of across it.
-// (One part moves. On the side-scrolling plane the stopwatch can only stand in
-// the lane behind the spawn; here it stands beside that lane, so walking back
-// to the yard does not start a time trial by accident.)
+// (One part moves. On the side-scrolling plane the stopwatch stands on the
+// lane; here it stands beside that lane so running straight ahead does not
+// start a time trial by accident.)
 const course = components.filter(c => c.grp !== GR.camera)
   .map(c => c.t === 'clock' ? { ...c, p: [c.p[0], c.p[1], 2.2] as [number, number, number] } : c);
 const forwardView: CustomComponent[] = [];
 for (const z of [-(DEPTH / 2 + 0.3), DEPTH / 2 + 0.3])
   forwardView.push({ t: 'wall', p: [MID, -15, z], s: [SPAN + 40, 150, 0.6], invisible: true, grp: GR.camera,
     nm: 'Edge of the course: the floors are 6 m wide and so is the play' });
-forwardView.push({ t: 'wall', p: [X_MIN - 0.3, START_TOP + 12, 0], s: [0.6, 40, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
+forwardView.push({ t: 'wall', p: [X_MIN - 0.3, START_TOP, 0], s: [0.6, 56, DEPTH], invisible: true, grp: GR.camera, nm: 'West end stop' });
 forwardView.push({ t: 'wall', p: [X_MAX + 0.3, FINISH_TOP, 0], s: [0.6, 14, DEPTH], invisible: true, grp: GR.camera, nm: 'East end stop' });
 forwardView.push({ t: 'camnode', p: [X_MIN - 10, START_TOP, 0], radius: 0, grp: GR.camera });
 forwardView.push({ t: 'camnode', p: [X_MAX + 10, FINISH_TOP, 0], radius: 0, grp: GR.camera });
-/** The yard view's east face stands just behind the spawn, and its turn is complete this far in. */
-export const FORWARD_YARD_VIEW = { x1: r(SPAWN_X - 0.2), turn: 2.5 };
-const YARD_VIEW_X0 = X_MIN - 30;
-forwardView.push({ t: 'camnode', p: [r((YARD_VIEW_X0 + FORWARD_YARD_VIEW.x1) / 2), 0, 0],
-  s: [DEPTH + 40, 200, r(FORWARD_YARD_VIEW.x1 - YARD_VIEW_X0)], yaw: 90, cameraView: true, radius: FORWARD_YARD_VIEW.turn,
-  grp: GR.camera, nm: 'Wall yard: the view turns round to face the walls' });
 
 export const SIDE_PIPE_LAB_FORWARD_LEVEL: CustomLevelData = {
   v: 1,
   name: 'Side Pipe Lab (Forward)',
-  spawn: [SPAWN_X, START_TOP + 0.12, 0],
+  spawn: [SPAWN_X, SPAWN_Y, 0],
   killY: -32,
   sky: 'day',
   cameraRig: { camDist: 6.5, camHeight: 7.5, camPitch: 34, camFov: 56 },
   cameraAirLift: 1,
   components: JSON.parse(JSON.stringify([...course, ...forwardView])) as CustomComponent[],
-  groups: groups.map(g => g.id === GR.camera ? { ...g, nm: 'Forward view: lane, yard view and edge walls' } : { ...g }),
+  groups: groups.map(g => g.id === GR.camera ? { ...g, nm: 'Forward view: lane and edge walls' } : { ...g }),
 };

@@ -9,7 +9,7 @@ import { ledgeRebound } from './animation/ledgeMotion';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
-import { STICKY_WALK_CLIP_ID, STICKY_WALK_DURATION, STICKY_WALK_METRES, STICKY_WALK_PLANTED } from './animation/stickyWalk';
+import { STICKY_ENTER_CLIP_ID, STICKY_EXIT_CLIP_ID, STICKY_WALK_CLIP_ID, STICKY_WALK_DURATION, STICKY_WALK_METRES, STICKY_WALK_PLANTED } from './animation/stickyWalk';
 import { SLOPE_SLIDE_CLIP_ID } from './animation/slopeSlide';
 import { LAUNCH_CLIPS, isLaunchClip, tuneLaunchBackLean, balanceVerticalBounce } from './animation/launchJump';
 import { TUNING } from './tuning';
@@ -53,7 +53,7 @@ import {
 } from './animation';
 
 export const LAND_CLIP_ID = 'player.land';
-export const PLAYER_TRANSITION_CLIP_IDS = [LAND_CLIP_ID, CROUCH_CLIP_IDS.enter, CROUCH_CLIP_IDS.exit, RUN_STOP_CLIP_ID] as const;
+export const PLAYER_TRANSITION_CLIP_IDS = [LAND_CLIP_ID, CROUCH_CLIP_IDS.enter, CROUCH_CLIP_IDS.exit, RUN_STOP_CLIP_ID, STICKY_ENTER_CLIP_ID, STICKY_EXIT_CLIP_ID] as const;
 /** Routes allowed to opt into gameplay-phase scrubbing via clip metadata.
  * Manual Studio preview always remains ordinary saved-speed playback. */
 export const ACTION_PROGRESS_TIMELINE_CLIP_IDS = [
@@ -88,7 +88,7 @@ export const LAND_RUN_CANCEL_BLEND_SECONDS = 0.12;
 export const LAND_RUN_LATE_BLEND_SECONDS = 0.12;
 export const LOCOMOTION_BLEND_SECONDS = 0.14;
 
-type RuntimeTransientKind = 'landing' | 'crouch-enter' | 'crouch-exit' | 'run-stop' | 'crawl-rise';
+type RuntimeTransientKind = 'landing' | 'crouch-enter' | 'crouch-exit' | 'run-stop' | 'crawl-rise' | 'sticky-enter' | 'sticky-exit';
 
 interface RuntimeTransient {
   readonly kind: RuntimeTransientKind;
@@ -209,6 +209,10 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   if (isBoardLedgeClip(from)) return .1;
   if (to === ROLL_LANDING_CLIP_ID) return .045;
   if (from === ROLL_LANDING_CLIP_ID) return to === 'player.run' ? 0 : .12;
+  if (to === STICKY_ENTER_CLIP_ID) return .07;
+  if (from === STICKY_ENTER_CLIP_ID) return to === STICKY_WALK_CLIP_ID ? .06 : .12;
+  if (to === STICKY_EXIT_CLIP_ID) return .07;
+  if (from === STICKY_EXIT_CLIP_ID) return to === 'player.run' ? .10 : .12;
   if (to === STICKY_WALK_CLIP_ID) return .14;
   if (from === STICKY_WALK_CLIP_ID) return .16;
   // The stride settles into the brace and pushes out of it: neither is a cut.
@@ -632,6 +636,8 @@ export class CharacterAnimationRuntime {
     this.previousFootSpeed = intent.motion.normalizedSpeed;
     const wasLow = this.previousHint === CROUCH_CLIP_IDS.idle || this.previousHint === CROUCH_CLIP_IDS.move;
     const wasCrawling = this.previousHint === CROUCH_CLIP_IDS.move;
+    const wasSticky = this.previousHint === STICKY_WALK_CLIP_ID;
+    const wasRun = this.previousHint === 'player.run';
     const isLow = hint === CROUCH_CLIP_IDS.idle || hint === CROUCH_CLIP_IDS.move;
     this.previousHint = hint;
 
@@ -654,7 +660,9 @@ export class CharacterAnimationRuntime {
       // Enter/exit are presentation one-shots. A jump, slide, bail, or renewed
       // crouch interrupts them immediately; they never delay gameplay input.
       if ((this.transient?.kind === 'crouch-enter' && hint !== CROUCH_CLIP_IDS.idle) ||
-          (this.transient?.kind === 'crouch-exit' && hint !== 'player.idle')) {
+          (this.transient?.kind === 'crouch-exit' && hint !== 'player.idle') ||
+          (this.transient?.kind === 'sticky-enter' && (!grounded || hint !== STICKY_WALK_CLIP_ID)) ||
+          (this.transient?.kind === 'sticky-exit' && (!grounded || hint !== 'player.run'))) {
         this.cancelTransient();
       }
       // Ice balance and gravity-slope gliding start on contact, without a dry
@@ -715,6 +723,14 @@ export class CharacterAnimationRuntime {
         this.runStopStartSpeed = Math.max(.001, releasedSpeed);
         this.runStopSettleElapsed = 0;
         this.skidSeconds = 0; this.skidCatchSeconds = -1; this.skidSpeed = -1; this.skidSlowing = 0;
+      }
+      // Expressive one-shot handoffs between non-sticky run and sticky goo walk.
+      if (!justLanded && grounded && !this.transient) {
+        if (hint === STICKY_WALK_CLIP_ID && wasRun && this.findPlayableClip(STICKY_ENTER_CLIP_ID)) {
+          this.transient = this.makeTransient('sticky-enter', STICKY_ENTER_CLIP_ID);
+        } else if (hint === 'player.run' && wasSticky && this.findPlayableClip(STICKY_EXIT_CLIP_ID)) {
+          this.transient = this.makeTransient('sticky-exit', STICKY_EXIT_CLIP_ID);
+        }
       }
     } else {
       this.cancelTransient();

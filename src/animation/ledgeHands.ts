@@ -52,6 +52,10 @@ export class LedgeHandMotion {
     for (const point of [this.left, this.right, this.from, this.to, this.previousCentre]) point.add(delta);
   }
 
+  transform(matrix: THREE.Matrix4): void {
+    for (const point of [this.left, this.right, this.from, this.to, this.previousCentre]) point.applyMatrix4(matrix);
+  }
+
   update(dt: number, centre: THREE.Vector3, side: THREE.Vector3, moving: boolean,
     project: (point: THREE.Vector3) => void): void {
     if (!this.ready) {

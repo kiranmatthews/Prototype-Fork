@@ -267,7 +267,9 @@ export interface Crate {
   bang?: boolean; // metal '!' SWITCH: hitting it materializes its group's outline crates; never breaks, uncounted
   bangUsed?: boolean; // the switch fires once, then dims
   fallVel?: number; // >0 while the crate is settling down a smashed stack
+  homeX?: number; // authored X, so a respawn restores conveyor-carried crates
   homeY?: number; // authored height, so a respawn can undo settleCrates
+  homeZ?: number; // authored Z, so a respawn restores conveyor-carried crates
   nitroBang?: boolean; // green '!' crate: breaking it detonates every nitro on the map
   systemicEndNitroBang?: boolean; // derived finish switch: never captured as authored level data
   pending?: boolean; // OUTLINE state: ghost visual, no collision, no interactions — until a '!' fires
@@ -431,7 +433,32 @@ interface Mover {
   spin?: number;
   restYaw?: number;
   carry?: THREE.Matrix4;
+  lastSpinYaw?: number;
   torch?: Torch; // a brazier riding the deck — the mover IS a moving light in a dark level
+}
+
+// Conveyor belt: translates boxes sitting on it (and stacked boxes above them,
+// never boxes floating clear above it) and carries BoneMan whenever he is in
+// contact with the belt while still allowing him to move freely on it.
+export interface Conveyor {
+  mesh: THREE.Mesh;
+  beltTexture: THREE.CanvasTexture;
+  center: THREE.Vector3; // center of top surface (x, topY, z)
+  dir: THREE.Vector3; // unit horizontal travel direction in XZ
+  right: THREE.Vector3; // unit horizontal perpendicular in XZ
+  axis: "x" | "z";
+  yaw: number; // radians
+  width: number;
+  height: number;
+  depth: number;
+  halfLen: number;
+  halfWidth: number;
+  topY: number;
+  speed: number; // m/s along dir
+  uvOffset: number;
+  uvAxis: "x" | "y";
+  uvRepeatPerMeter: number;
+  lastDelta: THREE.Vector3;
 }
 
 // A CYCLE: the sine every moving thing in a dark level runs on. Shared by the
@@ -549,6 +576,7 @@ interface Crumble {
   shakeTime: number; // seconds of shaking before it drops (near-0 = breaks on landing)
   fallSpeed: number; // how hard it drops once it goes (accel, world units/s²) — 30 is the classic tumble
   yaw: number; // resting spin (radians) — restored after the tumble-and-regrow animation
+  lastDelta: THREE.Vector3; // per-tick displacement during shake & fall, used to carry ledge hangs
 }
 
 // Sky-bridge side rope: a grindable rail that SAGS + wobbles under a grinder
@@ -837,6 +865,7 @@ export interface CustomComponent {
     | "enemy" // patrols along X around p, range each way
     | "crusher" // stomping block: p = [x, deckY, z], s = [w,-,d], cycle seconds, phase
     | "mover" // moving platform: p = [x, topY, z], s = [w,-,d], axis x/y/z, amp = travel each way, speed, phase
+    | "conveyor" // conveyor belt: p = [x, topY, z], s = [w,h,d], axis = 'x'|'z' (default 'x'), yaw degrees, speed m/s (default 4); carries resting boxes & BoneMan without moving boxes floating above it
     | "spinbridge" // spin-deployed timber: p = hinge/deployed deck height, s = [span,thickness,width], local +X before yaw, cycle = opening seconds; hold = optional deployed seconds before folding, otherwise latches until reset
     | "firetiki" // turning carved head: yaw base direction, amp sweep degrees, range fire reach, cycle/phase seconds
     | "torch" // fire on a bracket: p = base of the post, rise = post height, w = flame scale. THE light source in a dark level — it burns, flickers, throws embers and lights what's around it
@@ -2831,7 +2860,7 @@ function retainUserLevelEntry(entry: LevelEntry): LevelEntry {
 export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "platform", "ramp", "wall", "wallpath", "rail", "pipe", "vertramp", "crumble",
   "pit", "crate", "metal", "rock", "camnode", "outline", "checkpoint",
-  "enemy", "crusher", "mover", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
+  "enemy", "crusher", "mover", "conveyor", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
   "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
   "returnportal", "grindosaurus", "angryball", "thorn", "decor", "wumpa", "crystal",
@@ -3339,7 +3368,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const singletonKinds = new Set<string>();
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
-  const dynamicKinds = new Set(["enemy", "crusher", "mover", "firetiki", "torch", "phasepad", "slotstep",
+  const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
     "stone", "pendulum", "ropeswing", "grindosaurus", "angryball", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
@@ -3819,6 +3848,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0)
           return null;
         break;
+      case "conveyor": {
+        const size = component.s ?? [8, 0.5, 4];
+        if (size.some((v) => !(v > 0)) || size[0] > 200 || size[1] > 16 || size[2] > 200)
+          return null;
+        if (component.speed !== undefined && !Number.isFinite(component.speed))
+          return null;
+        break;
+      }
       case "phasepad":
         if (
           (component.cycle ?? 4) < 0.5 ||
@@ -4742,6 +4779,7 @@ export class Level {
 
   // --- motion toolkit ---
   movers: Mover[] = [];
+  conveyors: Conveyor[] = [];
   crumbles: Crumble[] = [];
   ropes: SkyRope[] = [];
   readonly ropeBridges = new RopeBridges();
@@ -6505,7 +6543,11 @@ export class Level {
   }
 
   private snapshotHome(): void {
-    for (const c of this.crates) c.homeY = c.mesh.position.y;
+    for (const c of this.crates) {
+      c.homeX = c.mesh.position.x;
+      c.homeY = c.mesh.position.y;
+      c.homeZ = c.mesh.position.z;
+    }
     for (const e of this.enemies) {
       e.homePosition = e.group.position.clone();
       // Historical section shifts sometimes changed the group without these
@@ -6582,9 +6624,12 @@ export class Level {
   // extent so odd-sized crates keep their size.
   private restoreCrateHome(c: Crate): void {
     c.fallVel = undefined;
-    if (c.homeY === undefined || c.mesh.position.y === c.homeY) return;
-    c.mesh.position.y = c.homeY;
-    c.mesh.userData.baseY = c.homeY;
+    const hx = c.homeX ?? c.mesh.position.x;
+    const hy = c.homeY ?? c.mesh.position.y;
+    const hz = c.homeZ ?? c.mesh.position.z;
+    if (c.mesh.position.x === hx && c.mesh.position.y === hy && c.mesh.position.z === hz) return;
+    c.mesh.position.set(hx, hy, hz);
+    c.mesh.userData.baseY = hy;
     const sx = c.box.max.x - c.box.min.x || CRATE_SIZE;
     const sy = c.box.max.y - c.box.min.y || CRATE_SIZE;
     const sz = c.box.max.z - c.box.min.z || CRATE_SIZE;
@@ -7696,6 +7741,16 @@ export class Level {
         ...(mv.axisV.x + mv.axisV.y + mv.axisV.z < 0 ? { travelSign: -1 as const } : {}),
         lit: mv.torch ? true : undefined,
         yaw: mv.restYaw !== undefined ? THREE.MathUtils.radToDeg(mv.restYaw) : undefined,
+      });
+    }
+    for (const cv of this.conveyors) {
+      C.push({
+        t: "conveyor",
+        p: [r2(cv.center.x), r2(cv.topY), r2(cv.center.z)],
+        s: [r2(cv.width), r2(cv.height), r2(cv.depth)],
+        axis: cv.axis,
+        speed: r2(cv.speed),
+        yaw: cv.yaw ? Math.round(THREE.MathUtils.radToDeg(cv.yaw)) : undefined,
       });
     }
     // Torches riding a mover are that component's own dressing — it rebuilds
@@ -9164,6 +9219,20 @@ export class Level {
               { cycle: c.cycle, phase: c.phase, beat: c.beat, beats: c.beats, amp: c.amp }, s[1]);
           } else if (c.t === "slotstep") {
             this.slotStep(c);
+          } else if (c.t === "conveyor") {
+            const s = c.s ?? [8, 0.5, 4];
+            this.conveyor(
+              c.p[0],
+              c.p[1],
+              c.p[2],
+              s[0],
+              s[1],
+              s[2],
+              c.axis === "z" ? "z" : "x",
+              c.yaw ?? 0,
+              c.speed ?? 4,
+              c.color,
+            );
           } else if (c.t === "stone") {
             const half = Math.abs(c.range ?? 20);
             if (c.axis === "x")
@@ -10807,11 +10876,13 @@ export class Level {
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.
     for (const m of this.movers) {
+      const prevYaw = m.mesh.rotation.y;
       m.carry?.copy(m.mesh.matrixWorld).invert();
       kineticPose(m.base, m.axisV, m.amp, m.speed, m.phase, this.time, m.orbit, MR_DELTA);
       m.lastDelta.copy(MR_DELTA).sub(m.mesh.position);
       m.mesh.position.copy(MR_DELTA);
       if (m.spin) m.mesh.rotation.y = (m.restYaw ?? 0) + THREE.MathUtils.degToRad(m.spin) * this.time;
+      m.lastSpinYaw = m.mesh.rotation.y - prevYaw;
       // Player.step can run several fixed ticks before the renderer gets a
       // chance to update matrices. Keep collision on the transform authored
       // by this tick; a local-space BVH itself needs no refit for rigid motion.
@@ -10823,6 +10894,7 @@ export class Level {
         else { m.torch.group.position.add(m.lastDelta); m.torch.lightAt.add(m.lastDelta); }
       }
     }
+    this.updateConveyors(dt);
 
     // TRAVELLING RAILS: rigid translation only. The rail baked its segment
     // directions and arc length at construction, and translation leaves both
@@ -10916,11 +10988,14 @@ export class Level {
     // Crumble pads warn through physical shaking only, then drop and return
     // on one shared ten-second clock. Their authored surfaces stay untouched.
     for (const c of this.crumbles) {
+      c.lastDelta.set(0, 0, 0);
       if (c.state === "idle" || c.state === "gone" && c.mesh.userData.chaseCradleReleased) continue;
+      const prevX = c.mesh.position.x, prevY = c.mesh.position.y, prevZ = c.mesh.position.z;
       c.t += dt;
       if (c.state === "shake") {
         c.mesh.position.x = c.base.x + Math.sin(c.t * 55) * 0.06;
         c.mesh.position.y = c.base.y - c.t * 0.25;
+        c.lastDelta.set(c.mesh.position.x - prevX, c.mesh.position.y - prevY, c.mesh.position.z - prevZ);
         if (c.t > c.shakeTime) {
           c.state = "fall";
           c.t = 0;
@@ -10932,6 +11007,7 @@ export class Level {
         c.mesh.position.y -= c.fallSpeed * c.t * dt;
         c.mesh.rotation.x += 1.6 * dt;
         c.mesh.rotation.z += 0.9 * dt;
+        c.lastDelta.set(c.mesh.position.x - prevX, c.mesh.position.y - prevY, c.mesh.position.z - prevZ);
         // vanish once it has tumbled well out of sight (distance-based so a
         // slow faller stays visible all the way down); time cap catches speed ~0
         if (c.base.y - c.mesh.position.y > 18 || c.t > 8) {
@@ -12039,6 +12115,11 @@ export class Level {
 
     // Crumble pads grow back whole.
     for (const c of this.crumbles) this.restoreCrumble(c);
+    for (const cv of this.conveyors) {
+      cv.uvOffset = 0;
+      cv.lastDelta.set(0, 0, 0);
+      cv.beltTexture.offset.set(0, 0);
+    }
     // Timed steps run on the level clock, which a reset does not stop: put
     // each back in its state for this moment at once, quietly.
     this.syncPhasePads(false);
@@ -15478,6 +15559,38 @@ export class Level {
     return mover?.lastDelta ?? MR_DELTA.set(0, 0, 0);
   }
 
+  moverCarryTransform(id: number): { matrix: THREE.Matrix4 | null; delta: THREE.Vector3; yawDelta: number } | null {
+    const mover = this.movers[id];
+    if (!mover) return null;
+    return {
+      matrix: mover.carry ?? null,
+      delta: mover.lastDelta,
+      yawDelta: mover.lastSpinYaw ?? 0,
+    };
+  }
+
+  conveyorDelta(id: number): THREE.Vector3 {
+    return this.conveyors[id]?.lastDelta ?? MR_DELTA.set(0, 0, 0);
+  }
+
+  conveyorAtPoint(x: number, y: number, z: number): number | undefined {
+    for (let i = 0; i < this.conveyors.length; i++) {
+      const cv = this.conveyors[i];
+      if (Math.abs(y - cv.topY) > 0.16) continue;
+      const dx = x - cv.center.x, dz = z - cv.center.z;
+      const along = dx * cv.dir.x + dz * cv.dir.z;
+      const across = dx * cv.right.x + dz * cv.right.z;
+      if (Math.abs(along) <= cv.halfLen + 0.05 && Math.abs(across) <= cv.halfWidth + 0.05) return i;
+    }
+    return undefined;
+  }
+
+  crumbleCarry(id: number): { delta: THREE.Vector3; state: Crumble["state"] } | null {
+    const c = this.crumbles[id];
+    if (!c) return null;
+    return { delta: c.lastDelta, state: c.state };
+  }
+
   touchCrumble(id: number): void {
     const c = this.crumbles[id];
     if (c && c.state === "idle") {
@@ -15490,6 +15603,7 @@ export class Level {
     delete c.mesh.userData.chaseCradleReleased;
     c.state = "idle";
     c.t = 0;
+    c.lastDelta.set(0, 0, 0);
     c.mesh.visible = true;
     c.mesh.position.copy(c.base);
     c.mesh.rotation.set(0, c.yaw, 0);
@@ -15739,6 +15853,217 @@ export class Level {
         ? this.torch(x + w / 2 - 0.55, topY, z + d / 2 - 0.55, 0.32, 0.7)
         : undefined,
     });
+  }
+
+  private conveyorTexture(axis: "x" | "z", speed: number, colorHex?: string): THREE.CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = colorHex || "#2b3036";
+      ctx.fillRect(0, 0, 128, 128);
+      // Dark ribbed rubber slats + bright directional chevrons so travel direction reads at a glance.
+      ctx.fillStyle = "#1c2025";
+      if (axis === "x") {
+        for (let x = 0; x < 128; x += 32) ctx.fillRect(x, 0, 6, 128);
+      } else {
+        for (let y = 0; y < 128; y += 32) ctx.fillRect(0, y, 128, 6);
+      }
+      const forward = speed >= 0;
+      ctx.strokeStyle = "#f2b830";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const offset of [32, 96]) {
+        ctx.beginPath();
+        if (axis === "x") {
+          const tip = forward ? offset + 14 : offset - 14;
+          const tail = forward ? offset - 12 : offset + 12;
+          ctx.moveTo(tail, 28);
+          ctx.lineTo(tip, 64);
+          ctx.lineTo(tail, 100);
+        } else {
+          const tip = forward ? offset + 14 : offset - 14;
+          const tail = forward ? offset - 12 : offset + 12;
+          ctx.moveTo(28, tail);
+          ctx.lineTo(64, tip);
+          ctx.lineTo(100, tail);
+        }
+        ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  private conveyor(
+    x: number,
+    topY: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    axis: "x" | "z" = "x",
+    yawDeg = 0,
+    speed = 4,
+    colorHex?: string,
+  ): void {
+    const yaw = THREE.MathUtils.degToRad(yawDeg);
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    // Match Three.js rotation.y: local +X -> (cos, 0, -sin), local +Z -> (sin, 0, cos).
+    const dir = axis === "z" ? new THREE.Vector3(sin, 0, cos) : new THREE.Vector3(cos, 0, -sin);
+    const right = new THREE.Vector3(-dir.z, 0, dir.x);
+    const len = axis === "z" ? d : w;
+    const wid = axis === "z" ? w : d;
+    const repeatPerMeter = 0.5;
+    const beltTexture = this.conveyorTexture(axis, speed, colorHex);
+    beltTexture.repeat.set(Math.max(1, w * repeatPerMeter), Math.max(1, d * repeatPerMeter));
+    const topMat = new THREE.MeshLambertMaterial({ map: beltTexture });
+    const sideMat = new THREE.MeshLambertMaterial({ color: 0x3b424c });
+    const materials = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials);
+    mesh.position.set(x, topY - h / 2, z);
+    mesh.rotation.y = yaw;
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    mesh.name = "conveyor belt";
+    const id = this.conveyors.length;
+    mesh.userData.conveyorId = id;
+    mesh.userData.surfaceName = "metal";
+    this.root.add(mesh);
+    mesh.updateMatrixWorld(true);
+    this.groundMeshes.push(mesh);
+
+    // Side guard rails & end rollers (visual framing anchored to the belt mesh).
+    const railMat = new THREE.MeshLambertMaterial({ color: 0xd99b26 });
+    const rollerMat = new THREE.MeshLambertMaterial({ color: 0x7a8490 });
+    const railThick = 0.16, railHeight = Math.min(h + 0.08, 0.56);
+    if (axis === "x") {
+      for (const s of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, railThick), railMat);
+        rail.position.set(0, 0.03, s * (d / 2 - railThick / 2));
+        mesh.add(rail);
+      }
+      const rollerGeo = new THREE.CylinderGeometry(h * 0.44, h * 0.44, d - railThick * 2, 10);
+      rollerGeo.rotateX(Math.PI / 2);
+      for (const s of [-1, 1]) {
+        const roller = new THREE.Mesh(rollerGeo, rollerMat);
+        roller.position.set(s * (w / 2), 0, 0);
+        mesh.add(roller);
+      }
+    } else {
+      for (const s of [-1, 1]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(railThick, railHeight, d), railMat);
+        rail.position.set(s * (w / 2 - railThick / 2), 0.03, 0);
+        mesh.add(rail);
+      }
+      const rollerGeo = new THREE.CylinderGeometry(h * 0.44, h * 0.44, w - railThick * 2, 10);
+      rollerGeo.rotateZ(Math.PI / 2);
+      for (const s of [-1, 1]) {
+        const roller = new THREE.Mesh(rollerGeo, rollerMat);
+        roller.position.set(0, 0, s * (d / 2));
+        mesh.add(roller);
+      }
+    }
+
+    this.conveyors.push({
+      mesh,
+      beltTexture,
+      center: new THREE.Vector3(x, topY, z),
+      dir,
+      right,
+      axis,
+      yaw,
+      width: w,
+      height: h,
+      depth: d,
+      halfLen: len / 2,
+      halfWidth: wid / 2,
+      topY,
+      speed,
+      uvOffset: 0,
+      uvAxis: axis === "x" ? "x" : "y",
+      uvRepeatPerMeter: repeatPerMeter,
+      lastDelta: new THREE.Vector3(),
+    });
+  }
+
+  private updateConveyors(dt: number): void {
+    if (this.conveyors.length === 0) return;
+    let movedAnyCrate = false;
+    for (const cv of this.conveyors) {
+      cv.lastDelta.copy(cv.dir).multiplyScalar(cv.speed * dt);
+      cv.uvOffset = (cv.uvOffset + cv.speed * dt * cv.uvRepeatPerMeter) % 1;
+      if (cv.uvAxis === "x") cv.beltTexture.offset.x = -cv.uvOffset;
+      else cv.beltTexture.offset.y = cv.uvOffset;
+      if (Math.abs(cv.speed) < 1e-4 || dt <= 0) continue;
+
+      // Identify crates resting directly on the belt (NOT floating above it),
+      // plus stacked crates resting on top of carried crates.
+      const baseCrateOf = new Map<Crate, Crate>();
+      for (const cr of this.crates) {
+        if (!cr.alive || cr.pending || cr.concealed) continue;
+        if (Math.abs(cr.box.min.y - cv.topY) > 0.14) continue;
+        const dx = cr.mesh.position.x - cv.center.x;
+        const dz = cr.mesh.position.z - cv.center.z;
+        const along = dx * cv.dir.x + dz * cv.dir.z;
+        const across = dx * cv.right.x + dz * cv.right.z;
+        if (Math.abs(along) <= cv.halfLen + 0.05 && Math.abs(across) <= cv.halfWidth + 0.05) {
+          baseCrateOf.set(cr, cr);
+        }
+      }
+      if (baseCrateOf.size === 0) continue;
+
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const top of this.crates) {
+          if (!top.alive || top.pending || top.concealed || baseCrateOf.has(top)) continue;
+          for (const [bot, root] of baseCrateOf) {
+            if (Math.abs(top.box.min.y - bot.box.max.y) > 0.10) continue;
+            if (Math.abs(top.mesh.position.x - bot.mesh.position.x) > CRATE_SIZE * 0.65) continue;
+            if (Math.abs(top.mesh.position.z - bot.mesh.position.z) > CRATE_SIZE * 0.65) continue;
+            baseCrateOf.set(top, root);
+            grew = true;
+            break;
+          }
+        }
+      }
+
+      // Compute per-column wrap shifts so stacks wrap atomically at belt ends.
+      const wrapShift = new Map<Crate, number>();
+      const span = cv.halfLen * 2;
+      for (const [cr, root] of baseCrateOf) {
+        if (cr !== root) continue;
+        const nx = cr.mesh.position.x + cv.lastDelta.x;
+        const nz = cr.mesh.position.z + cv.lastDelta.z;
+        const along = (nx - cv.center.x) * cv.dir.x + (nz - cv.center.z) * cv.dir.z;
+        if (cv.speed > 0 && along > cv.halfLen) wrapShift.set(root, -span);
+        else if (cv.speed < 0 && along < -cv.halfLen) wrapShift.set(root, span);
+      }
+
+      for (const [cr, root] of baseCrateOf) {
+        const extra = wrapShift.get(root) ?? 0;
+        const sx = cv.lastDelta.x + cv.dir.x * extra;
+        const sz = cv.lastDelta.z + cv.dir.z * extra;
+        cr.mesh.position.x += sx;
+        cr.mesh.position.z += sz;
+        cr.box.min.x += sx;
+        cr.box.max.x += sx;
+        cr.box.min.z += sz;
+        cr.box.max.z += sz;
+        movedAnyCrate = true;
+      }
+    }
+    if (movedAnyCrate) {
+      this.cartonStacksDirty = true;
+      this.crateRailsDirty = true;
+    }
   }
 
   // ------------------------------------------------------- fire and phase --
@@ -16156,6 +16481,7 @@ export class Level {
       shakeTime,
       fallSpeed,
       yaw: mesh.rotation.y,
+      lastDelta: new THREE.Vector3(),
     };
     this.crumbles.push(c);
     return c;

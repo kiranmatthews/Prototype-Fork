@@ -9,7 +9,7 @@ import { JUMP_CHARGE_CLIP_ID } from './jumpCharge';
 import { RUN_STOP_CLIP_ID, RUN_STOP_DURATION } from './runStop';
 import { buildIceGlideClip, buildIceWalkClip, buildLegacyIceWalkClip, ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './iceWalk';
 import { buildSlopeSlideClip, SLOPE_SLIDE_CLIP_ID } from './slopeSlide';
-import { buildStickyWalkClip, STICKY_WALK_CLIP_ID } from './stickyWalk';
+import { buildStickyEnterClip, buildStickyExitClip, buildStickyWalkClip, STICKY_ENTER_CLIP_ID, STICKY_EXIT_CLIP_ID, STICKY_WALK_CLIP_ID } from './stickyWalk';
 import { buildLegacyStickyWalkClip } from './stickyWalkLegacy';
 import { buildRollLandingClip, ROLL_LANDING_CLIP_ID } from './rollLanding';
 import { buildVertRunClips, VERT_RUN_CLIP_IDS } from './vertRunUp';
@@ -121,6 +121,8 @@ export const PLAYER_STARTER_CLIP_IDS = [
   ICE_WALK_CLIP_ID,
   ICE_GLIDE_CLIP_ID,
   STICKY_WALK_CLIP_ID,
+  STICKY_ENTER_CLIP_ID,
+  STICKY_EXIT_CLIP_ID,
   SLOPE_SLIDE_CLIP_ID,
   'player.swim',
   'player.swim-idle',
@@ -165,7 +167,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 48;
+export const PLAYER_STARTER_CATALOG_VERSION = 49;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -428,6 +430,8 @@ const PLAYER_STARTER_CLIP_INTRODUCED_IN_VERSION: Record<
   [ICE_WALK_CLIP_ID]: 32,
   [ICE_GLIDE_CLIP_ID]: 40,
   [STICKY_WALK_CLIP_ID]: 40,
+  [STICKY_ENTER_CLIP_ID]: 49,
+  [STICKY_EXIT_CLIP_ID]: 49,
   [SLOPE_SLIDE_CLIP_ID]: 34,
   [LAUNCH_CLIPS.rise]: 35, [LAUNCH_CLIPS.float]: 35, [LAUNCH_CLIPS.gather]: 35,
   [LAUNCH_CLIPS.boardRise]: 35, [LAUNCH_CLIPS.boardFloat]: 35, [LAUNCH_CLIPS.boardGather]: 35,
@@ -1575,6 +1579,8 @@ function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: b
     buildIceWalkClip(rigId, includeTorsoRoot),
     buildIceGlideClip(rigId, includeTorsoRoot),
     buildStickyWalkClip(rigId, includeTorsoRoot),
+    buildStickyEnterClip(rigId, includeTorsoRoot),
+    buildStickyExitClip(rigId, includeTorsoRoot),
     buildSlopeSlideClip(rigId, includeTorsoRoot),
     buildSwim(rigId, includeTorsoRoot, false),
     buildSwim(rigId, includeTorsoRoot, true),

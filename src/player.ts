@@ -22,7 +22,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
 import { legacyWallPlantReplay } from './wallPlantPolicy';
-import { legacySpinGlideReplay } from './spinGlidePolicy';
+import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
@@ -1143,6 +1143,7 @@ interface GroundHit {
   skateCamera?: boolean;
   crate?: Crate; // identity-bearing temporary lid support
   moverId?: number; // standing on a moving platform: ride along with it
+  conveyorId?: number; // standing on a conveyor belt: carried along while free to move
   crumbleId?: number; // standing on a crumble pad: it starts breaking
   slippy?: boolean; // an icy/slick plank: friction cut so you skate on and can't stop short
   iceGrip?: number; // authored multiplier; absence uses the shared surface default
@@ -1166,6 +1167,8 @@ interface LedgeTop {
   y: number;
   slope?: THREE.Plane;
   moverId?: number;
+  /** A crumble pad's edge: a hang triggers its shake and rides it as it falls. */
+  crumbleId?: number;
   /** A slot step's edge: a hang from it is carried with the step (one standing on it is not). */
   slotStepId?: number;
   receiverDrop?: number;
@@ -1715,9 +1718,11 @@ export class Player {
   private debrisSlamToken: object = {};
   private spinCd = 0;
   // On-foot mid-air spin glide: catches fall with a light buoyant hover and
-  // slows descent while holding Spin (up to TUNING.spinGlideDuration per air).
+  // slows descent ONLY while holding Spin (up to TUNING.spinGlideDuration per air).
   private airSpinGlideFuel = 0;
   private airSpinGlideActive = false;
+  private airSpinHoldArmed = false;
+  private airSpinHoldT = 0;
   private airSpinGlideAge = 0;
   private airSpinGlideEaseT = 0;
   private airSpinGlideCatches = 0;
@@ -2570,6 +2575,8 @@ export class Player {
   private readonly ledgeAnchor = new THREE.Vector3(); // hang position (hands at the lip)
   private readonly ledgeLanding = new THREE.Vector3(); // validated feet point inward of the lip
   private ledgeMoverId: number | undefined; // moving support carried while hanging/climbing
+  private ledgeCrumbleId: number | undefined; // falling crumble support carried while hanging/climbing
+  private ledgeCrumbleVy = 0; // vertical speed inherited if releasing from a falling crumble
   /** The slot step whose edge he hangs from: it carries him, and its wall knocks him off. */
   private ledgeSlotStepId: number | undefined;
   private readonly ledgeFrom = new THREE.Vector3(); // where the catch started (ease origin)
@@ -6402,7 +6409,7 @@ export class Player {
     this.ledgeCoolT = 0;
     this.ledgeEaseT = 0;
     this.ledgeLanding.set(0, 0, 0);
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgePose = 0;
     this.ledgePhase = 'grip';
     this.vertRun = null; this.vertRunScan = null; this.vertRunCoolT = 0; this.vertRunStallT = 0; this.vertRunBlend = 0; this.vertRunGripped = false; this.ledgeOnVert = false;
@@ -7018,6 +7025,10 @@ export class Player {
       level.ropeBridges.carry(this,this.groundHit.mesh,this.pos);
       if (this.groundHit.moverId !== undefined) {
         const delta = level.moverDelta(this.groundHit.moverId, this.pos);
+        this.pos.add(delta);
+        if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
+      } else if (this.groundHit.conveyorId !== undefined) {
+        const delta = level.conveyorDelta(this.groundHit.conveyorId);
         this.pos.add(delta);
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else {
@@ -12118,6 +12129,8 @@ export class Player {
   private rearmAirSpinGlide(): void {
     this.airSpinGlideFuel = TUNING.spinGlideDuration;
     this.airSpinGlideActive = false;
+    this.airSpinHoldArmed = false;
+    this.airSpinHoldT = 0;
     this.airSpinGlideAge = 0;
     this.airSpinGlideEaseT = 0;
     this.airSpinGlideCatches = 0;
@@ -12125,7 +12138,34 @@ export class Player {
     this.airSpinGlidePuffT = 0;
   }
 
+  private startAirSpinGlide(): void {
+    this.airSpinHoldArmed = false;
+    this.airSpinHoldT = 0;
+    this.airSpinGlideActive = true;
+    this.airSpinGlideAge = 0;
+    this.airSpinGlideEaseT = 0;
+    this.airSpinGlidePulseIndex = 0;
+    this.airSpinGlidePuffT = 0;
+    this.slideJumpAir = false;
+    // Crisp buoyant air-catch: arrests downward fall cleanly without
+    // boosting an already-faster upward jump or breaking vertical gates.
+    const catchScale = this.airSpinGlideCatches === 0 ? 1 : 0.4;
+    const fallDamp = Math.max(0, -this.vVel - 8) * 0.1;
+    const targetVy = Math.max(0.25, TUNING.spinGlideLift * catchScale - fallDamp);
+    if (this.vVel < targetVy) this.vVel = targetVy;
+    this.airSpinGlideCatches++;
+    sfx.play('woosh', 0.36, 1.24);
+    puffs.burst('spinGlideBurst', this.pos.x, this.pos.y + 0.32, this.pos.z, {
+      dir: PUFF_UP,
+      strength: 1,
+      parentVel: this.vel3(PUFF_VEL),
+    });
+    this.emitSparks(6, 0xbfe7ff, 1.35);
+  }
+
   private endAirSpinGlide(easeGravity: boolean): void {
+    this.airSpinHoldArmed = false;
+    this.airSpinHoldT = 0;
     if (!this.airSpinGlideActive) return;
     this.airSpinGlideActive = false;
     this.airSpinGlideAge = 0;
@@ -16294,7 +16334,7 @@ export class Player {
     this.teetering = false;
     this.ropeObj = null;
     this.ledgeT = 0;
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgeClimbQueued = false;
     this.hangClipName = null;
     this.hangExitW = 0;
@@ -17841,26 +17881,14 @@ export class Player {
       sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5);
       if (this.isOnFootAirSpinEligible()) {
         if (this.airSpinGlideFuel > 0.02) {
-          this.airSpinGlideActive = true;
-          this.airSpinGlideAge = 0;
-          this.airSpinGlideEaseT = 0;
-          this.airSpinGlidePulseIndex = 0;
-          this.airSpinGlidePuffT = 0;
-          this.slideJumpAir = false;
-          // Crisp buoyant air-catch: arrests downward fall cleanly without
-          // boosting an already-faster upward jump or breaking vertical gates.
-          const catchScale = this.airSpinGlideCatches === 0 ? 1 : 0.4;
-          const fallDamp = Math.max(0, -this.vVel - 8) * 0.1;
-          const targetVy = Math.max(0.25, TUNING.spinGlideLift * catchScale - fallDamp);
-          if (this.vVel < targetVy) this.vVel = targetVy;
-          this.airSpinGlideCatches++;
-          sfx.play('woosh', 0.36, 1.24);
-          puffs.burst('spinGlideBurst', this.pos.x, this.pos.y + 0.32, this.pos.z, {
-            dir: PUFF_UP,
-            strength: 1,
-            parentVel: this.vel3(PUFF_VEL),
-          });
-          this.emitSparks(6, 0xbfe7ff, 1.35);
+          if (spinGlideHoldOnly()) {
+            // Normal quick presses stay crisp regular air spins; hover/glide
+            // engages only if the player keeps holding Spin past the hold gate.
+            this.airSpinHoldArmed = input.spinHeld;
+            this.airSpinHoldT = 0;
+          } else {
+            this.startAirSpinGlide();
+          }
         }
       } else if (this.state === 'air' && !this.airFromSkate && this.vVel < 7) {
         // Legacy Crash-style stall when Mid-Air Spin Glide is disabled or in old replays.
@@ -17901,6 +17929,20 @@ export class Player {
       // The attack can outlast a late shove-it. Once the deck takes the
       // spin, do not give its remaining angle to the rider on touchdown.
       if (boardAir && this.flipT > 0) this.spinOwnedByDeck = true;
+      const holdDelay = 0.14;
+      if (!this.airSpinGlideActive && this.airSpinHoldArmed) {
+        if (!input.spinHeld || !this.isOnFootAirSpinEligible() || this.airSpinGlideFuel <= 0.02) {
+          this.airSpinHoldArmed = false;
+          this.airSpinHoldT = 0;
+        } else {
+          this.airSpinHoldT += dt;
+          if (this.airSpinHoldT >= holdDelay) {
+            const progress = 1 - Math.max(this.spinTimer, 0) / Math.max(TUNING.spinDuration, 0.001);
+            this.startAirSpinGlide();
+            this.spinAngle = (progress * Math.PI * 2) % (Math.PI * 2);
+          }
+        }
+      }
       if (this.airSpinGlideActive) {
         if (!this.isOnFootAirSpinEligible()) {
           this.endAirSpinGlide(false);
@@ -17908,49 +17950,64 @@ export class Player {
           const progress = 1 - Math.max(this.spinTimer, 0) / Math.max(TUNING.spinDuration, 0.001);
           this.spinAngle = progress * Math.PI * 2;
         } else {
-          this.airSpinGlideAge += dt;
-          this.airSpinGlideFuel = Math.max(0, this.airSpinGlideFuel - dt);
-          const pastMinSpin = this.airSpinGlideAge >= TUNING.spinDuration;
+          const holdOnly = spinGlideHoldOnly();
+          const pastMinSpin = (holdOnly ? this.airSpinGlideAge + holdDelay : this.airSpinGlideAge) >= TUNING.spinDuration;
           const keepGliding = input.spinHeld && this.airSpinGlideFuel > 0;
-          if (keepGliding) {
-            // Hold Spin past spinDuration to keep helicoptering smoothly up to
-            // the air's glide budget; releasing ends it immediately.
-            this.spinTimer = Math.max(this.spinTimer - dt, Math.min(0.05, this.airSpinGlideFuel));
-          } else if (pastMinSpin) {
-            // Released Spin (or ran out of fuel) after the minimum spin beat:
-            // instant release-to-drop precision onto the target below.
-            this.spinTimer = 0;
-          } else {
-            this.spinTimer -= dt;
-          }
-          const windDown = THREE.MathUtils.clamp(this.airSpinGlideFuel / 0.18, 0, 1);
-          const spinRate = ((Math.PI * 2) / Math.max(TUNING.spinDuration, 0.05)) * (0.72 + 0.28 * windDown);
-          this.spinAngle = (this.spinAngle + spinRate * dt) % (Math.PI * 2);
-          // Rhythmic tornado-air flutter cues while holding an extended glide.
-          const nextPulseAt = 0.26 * (this.airSpinGlidePulseIndex + 1);
-          if (keepGliding && this.airSpinGlideFuel > 0.08 && this.airSpinGlideAge >= nextPulseAt) {
-            this.airSpinGlidePulseIndex++;
-            const pitch = Math.max(0.88, 1.32 - (this.airSpinGlidePulseIndex - 1) * 0.14);
-            sfx.play('woosh2', 0.24, pitch);
-          }
-          // Subtle swirling air puffs beneath BoneMan that taper as fuel runs low.
-          this.airSpinGlidePuffT += dt;
-          if (this.airSpinGlidePuffT >= 0.055) {
-            this.airSpinGlidePuffT = 0;
-            const r = 0.44;
-            const px = this.pos.x + Math.cos(this.spinAngle) * r;
-            const pz = this.pos.z + Math.sin(this.spinAngle) * r;
-            puffs.burst('spinGlideTrail', px, this.pos.y + 0.22, pz, {
-              dir: PUFF_UP,
-              strength: 0.38 + 0.58 * windDown,
-              parentVel: this.vel3(PUFF_VEL),
-            });
-            if (Math.random() < 0.45 + 0.45 * windDown)
-              this.emitSparks(1, 0xd8f3ff, 0.75 + 0.45 * windDown);
-          }
-          if (this.airSpinGlideFuel <= 0) {
+          if (holdOnly && !keepGliding) {
+            // Releasing Spin drops hover effects immediately; finish any remaining
+            // ordinary spin beat under standard fall gravity.
             this.endAirSpinGlide(true);
             if (pastMinSpin) this.spinTimer = 0;
+            else {
+              this.spinTimer -= dt;
+              const progress = 1 - Math.max(this.spinTimer, 0) / Math.max(TUNING.spinDuration, 0.001);
+              this.spinAngle = progress * Math.PI * 2;
+            }
+          } else {
+            this.airSpinGlideAge += dt;
+            this.airSpinGlideFuel = Math.max(0, this.airSpinGlideFuel - dt);
+            const pastNow = (holdOnly ? this.airSpinGlideAge + holdDelay : this.airSpinGlideAge) >= TUNING.spinDuration;
+            const stillGliding = input.spinHeld && this.airSpinGlideFuel > 0;
+            if (stillGliding) {
+              // Hold Spin past spinDuration to keep helicoptering smoothly up to
+              // the air's glide budget; releasing ends it immediately.
+              this.spinTimer = Math.max(this.spinTimer - dt, Math.min(0.05, this.airSpinGlideFuel));
+            } else if (pastNow) {
+              // Released Spin (or ran out of fuel) after the minimum spin beat:
+              // instant release-to-drop precision onto the target below.
+              this.spinTimer = 0;
+            } else {
+              this.spinTimer -= dt;
+            }
+            const windDown = THREE.MathUtils.clamp(this.airSpinGlideFuel / 0.18, 0, 1);
+            const spinRate = ((Math.PI * 2) / Math.max(TUNING.spinDuration, 0.05)) * (0.72 + 0.28 * windDown);
+            this.spinAngle = (this.spinAngle + spinRate * dt) % (Math.PI * 2);
+            // Rhythmic tornado-air flutter cues while holding an extended glide.
+            const nextPulseAt = 0.26 * (this.airSpinGlidePulseIndex + 1);
+            if (stillGliding && this.airSpinGlideFuel > 0.08 && this.airSpinGlideAge >= nextPulseAt) {
+              this.airSpinGlidePulseIndex++;
+              const pitch = Math.max(0.88, 1.32 - (this.airSpinGlidePulseIndex - 1) * 0.14);
+              sfx.play('woosh2', 0.24, pitch);
+            }
+            // Subtle swirling air puffs beneath BoneMan that taper as fuel runs low.
+            this.airSpinGlidePuffT += dt;
+            if (this.airSpinGlidePuffT >= 0.055) {
+              this.airSpinGlidePuffT = 0;
+              const r = 0.44;
+              const px = this.pos.x + Math.cos(this.spinAngle) * r;
+              const pz = this.pos.z + Math.sin(this.spinAngle) * r;
+              puffs.burst('spinGlideTrail', px, this.pos.y + 0.22, pz, {
+                dir: PUFF_UP,
+                strength: 0.38 + 0.58 * windDown,
+                parentVel: this.vel3(PUFF_VEL),
+              });
+              if (Math.random() < 0.45 + 0.45 * windDown)
+                this.emitSparks(1, 0xd8f3ff, 0.75 + 0.45 * windDown);
+            }
+            if (this.airSpinGlideFuel <= 0) {
+              this.endAirSpinGlide(true);
+              if (pastNow) this.spinTimer = 0;
+            }
           }
         }
       } else {
@@ -17968,7 +18025,7 @@ export class Player {
         this.spinAngle = 0;
         this.spinCd = CONST.spinCooldown;
       }
-    } else if (this.airSpinGlideActive) {
+    } else if (this.airSpinGlideActive || this.airSpinHoldArmed) {
       this.endAirSpinGlide(true);
     }
     // The deck completes its flip: still airborne = the trick is THROWN and
@@ -21551,6 +21608,7 @@ export class Player {
       return {
         y: hit.point.y,
         moverId: hit.object.userData.moverId as number | undefined,
+        crumbleId: hit.object.userData.crumbleId as number | undefined,
         slotStepId: hit.object.userData.slotStepId as number | undefined,
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
@@ -21880,7 +21938,7 @@ export class Player {
     if (resolvedLip === null) return false;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId;
+    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeHasHangingRoom(level)) return false;
     return this.commitLedgeCatch(level);
@@ -22010,20 +22068,53 @@ export class Player {
     if (rise < minimum || rise > catchEnvelope.reach)
       return false;
     // an edge needs OPEN AIR on our side: ground at our own column near that
-    // same height means we're simply landing on top, not falling past a lip
-    const own = probe(0.06);
-    if (own !== null && own > aheadLip - 0.45) return false;
-    // walk the probe inward to locate the edge (first sample that sees the top)
+    // same height means we're simply landing on top, not falling past a lip.
+    // Moving & falling platforms carry no side walls, so if we just crossed
+    // horizontally inside one below its lip from open air, locate its outer rim.
+    const ownHit = this.probeWalkableLedgeTop(
+      level,
+      this.pos.x + hx * 0.06,
+      this.pos.z + hz * 0.06,
+      top,
+      this.pos.y + 0.55,
+      this.pos.y + 0.55,
+      this.pos.y + catchEnvelope.reach,
+    );
     let edgeT = forward;
-    for (let t = 0.14; t < forward + 0.01; t += 0.12) {
-      const y = probe(t);
-      if (y !== null && Math.abs(y - aheadLip) <= 0.4) {
-        edgeT = t;
-        break;
+    if (ownHit !== null && ownHit.y > aheadLip - 0.45) {
+      const dynamicDeck = ownHit.moverId !== undefined || ownHit.crumbleId !== undefined;
+      if (!dynamicDeck) return false;
+      const prevHit = this.probeWalkableLedgeTop(
+        level,
+        this.prevPos.x,
+        this.prevPos.z,
+        top,
+        this.pos.y + 0.55,
+        this.pos.y + 0.55,
+        this.pos.y + catchEnvelope.reach,
+      );
+      if (prevHit !== null && prevHit.y > ownHit.y - 0.45) return false;
+      // Step back toward prevPos to locate the outer face of the dynamic slab.
+      edgeT = -0.06;
+      for (let t = 0.0; t >= -0.65; t -= 0.06) {
+        const y = probe(t);
+        if (y === null || Math.abs(y - aheadLip) > 0.4) {
+          edgeT = t + 0.06;
+          break;
+        }
+      }
+    } else {
+      // walk the probe inward to locate the edge (first sample that sees the top)
+      for (let t = 0.14; t < forward + 0.01; t += 0.12) {
+        const y = probe(t);
+        if (y !== null && Math.abs(y - aheadLip) <= 0.4) {
+          edgeT = t;
+          break;
+        }
       }
     }
-    const fx = face?.point.x ?? this.pos.x + hx * Math.max(0.1, edgeT - 0.06);
-    const fz = face?.point.z ?? this.pos.z + hz * Math.max(0.1, edgeT - 0.06);
+    const fx = face?.point.x ?? this.pos.x + hx * (edgeT < 0.14 ? edgeT - 0.04 : Math.max(0.1, edgeT - 0.06));
+    const fz = face?.point.z ?? this.pos.z + hz * (edgeT < 0.14 ? edgeT - 0.04 : Math.max(0.1, edgeT - 0.06));
     this.ledgeNormal.set(-hx, 0, -hz);
     this.ledgeLip = aheadLip;
     const basis = ledgeBasis(
@@ -22060,7 +22151,7 @@ export class Player {
       this.transitionBelowLip(level, fx, resolvedLip.y, fz, basis.nx, basis.nz));
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId;
+    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeCaughtVert && !this.ledgeHasHangingRoom(level)) return false;
     if (!legacyGeometryReplay()) this.ledgeOnVert = this.ledgeCaughtVert;
@@ -22156,6 +22247,7 @@ export class Player {
     this.setHangClip('catch', 0.45); // the reach-and-grab plays over the settle
     if (this.manualing !== 0) this.endManual();
     this.bankCombo(); // a clean catch banks the pending string, like a landing
+    if (this.ledgeCrumbleId !== undefined) level.touchCrumble(this.ledgeCrumbleId);
     sfx.play('ledgeGrab', 0.7, 1);
     this.emitDust(2);
     return true;
@@ -22511,7 +22603,7 @@ export class Player {
     plan.sample(0, this.vertRun.frame);
     this.vertRunScan = null;
     this.ledgeLip = W.lipY;
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgePhase = 'vert';
     this.ledgeEaseT = 0; this.ledgeClimbT = 0; this.ledgeClimbK = 0; this.ledgeAwayT = 0; this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false; this.ledgeSourceSeconds = 0; this.ledgeRestSeconds = 0; this.ledgeReachLift = this.ledgeReachNeed = 0;
@@ -23662,9 +23754,29 @@ export class Player {
     this.runTime += dt;
     this.ledgeSourceSeconds += dt;
     if (this.ledgeMoverId !== undefined) {
-      const delta = level.moverDelta(this.ledgeMoverId, this.pos);
-      if (delta.lengthSq() > 0) {
+      const carry = level.moverCarryTransform(this.ledgeMoverId);
+      if (carry?.matrix) {
+        this.pos.applyMatrix4(carry.matrix);
+        this.prevPos.applyMatrix4(carry.matrix);
+        this.ledgeAnchor.applyMatrix4(carry.matrix);
+        this.ledgeLanding.applyMatrix4(carry.matrix);
+        this.ledgeFrom.applyMatrix4(carry.matrix);
+        this.ledgeClimbFrom.applyMatrix4(carry.matrix);
+        this.ledgeClimbTo.applyMatrix4(carry.matrix);
+        this.ledgeHands.transform(carry.matrix);
+        this.ledgeVisualCentre?.applyMatrix4(carry.matrix);
+        this.ledgeLip += carry.delta.y;
+        if (Math.abs(carry.yawDelta) > 1e-8) {
+          const c = Math.cos(carry.yawDelta), s = Math.sin(carry.yawDelta);
+          const rx = this.ledgeNormal.x * c + this.ledgeNormal.z * s;
+          const rz = -this.ledgeNormal.x * s + this.ledgeNormal.z * c;
+          const rl = Math.hypot(rx, rz);
+          if (rl > 1e-6) this.ledgeNormal.set(rx / rl, 0, rz / rl);
+        }
+      } else if (carry && carry.delta.lengthSq() > 0) {
+        const delta = carry.delta;
         this.pos.add(delta);
+        this.prevPos.add(delta);
         this.ledgeAnchor.add(delta);
         this.ledgeLanding.add(delta);
         this.ledgeFrom.add(delta);
@@ -23673,6 +23785,36 @@ export class Player {
         this.ledgeHands.carry(delta);
         this.ledgeVisualCentre?.add(delta);
         this.ledgeLip += delta.y;
+      }
+    }
+    // A FALLING CRUMBLE PAD carries the hanging body through its warning shake
+    // and as it tumbles downward, letting him ride it down or hop off at will.
+    let crumbleFalling = false;
+    if (this.ledgeCrumbleId !== undefined) {
+      const carry = level.crumbleCarry(this.ledgeCrumbleId);
+      if (!carry || carry.state === 'gone') {
+        this.ledgeLetGo(this.ledgeCrumbleVy);
+        this.measurePlanar(dt);
+        return;
+      }
+      if (carry.delta.lengthSq() > 0) {
+        const delta = carry.delta;
+        this.pos.add(delta);
+        this.prevPos.add(delta);
+        this.ledgeAnchor.add(delta);
+        this.ledgeLanding.add(delta);
+        this.ledgeFrom.add(delta);
+        this.ledgeClimbFrom.add(delta);
+        this.ledgeClimbTo.add(delta);
+        this.ledgeHands.carry(delta);
+        this.ledgeVisualCentre?.add(delta);
+        this.ledgeLip += delta.y;
+      }
+      this.ledgeCrumbleVy = carry.delta.y / Math.max(dt, 1e-6);
+      crumbleFalling = carry.state === 'fall';
+      if (crumbleFalling && this.pos.y < level.killY) {
+        this.die('pit');
+        return;
       }
     }
     // A SLOT STEP's edge carries the hands with it, in and out of its wall.
@@ -23749,16 +23891,20 @@ export class Player {
       if (t >= 1) {
         // D finishes on the validated deck, with its pose settling while the
         // normal walk controller resumes. Other variants retain their pop.
-        this.state = this.directFootStudy ? 'ride' : 'air';
-        this.grounded = this.directFootStudy;
-        this.vVel = this.directFootStudy ? 0 : TUNING.ledgeClimbPop;
-        this.ledgeClimbRecovery = this.directFootStudy ? 0 : -1;
+        // If a crumble pad began falling mid-climb, step cleanly into air
+        // inheriting its downward velocity rather than standing on thin air.
+        const airborneFinish = crumbleFalling || !this.directFootStudy;
+        this.state = airborneFinish ? 'air' : 'ride';
+        this.grounded = !airborneFinish;
+        this.vVel = crumbleFalling ? Math.min(0, this.ledgeCrumbleVy) : this.directFootStudy ? 0 : TUNING.ledgeClimbPop;
+        this.ledgeClimbRecovery = airborneFinish ? -1 : 0;
         this.airborneT = 0;
         this.launchVy = this.vVel;
         this.airPeakY = this.pos.y;
         this.jumpReleaseRearmRequired = this.rawInput.jumpHeld;
         this.speed = 0;
         this.ledgeCoolT = 0.35;
+        this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
         this.prevPos.copy(this.pos); // fresh sweep origin ON the deck — no back-clip
         sfx.play(this.supportSound()+'.walk1', 0.6, 1.05);
         this.emitDust(3);
@@ -23822,7 +23968,8 @@ export class Player {
           this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
           this.ledgeLanding.copy(LEDGE_LANDING);
           this.ledgeLip = lip.y;
-          this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId;
+          this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
+          if (lip.crumbleId !== undefined) level.touchCrumble(lip.crumbleId);
           didShimmy = true;
         }
       }
@@ -23840,7 +23987,10 @@ export class Player {
       if (climbRequested) {
         this.ledgeClimbQueued = false;
         this.ledgeAwayT = 0;
-        this.startLedgeClimb(level);
+        if (!this.startLedgeClimb(level) && crumbleFalling) {
+          // Once a crumble pad is already falling away, pressing climb/jump hops off cleanly.
+          this.releaseLedgeDrop(level, true);
+        }
       } else if (this.ledgeAwayT > 0.1) {
         this.ledgeHopDown(level); // held away: let go (the debounce eats stick noise at the catch)
       } else if (this.ledgeT <= 0) {
@@ -23875,7 +24025,8 @@ export class Player {
     this.ledgeAnchor.copy(LEDGE_CANDIDATE);
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = lip.y;
-    this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId;
+    this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
+    if (lip.crumbleId !== undefined) level.touchCrumble(lip.crumbleId);
     this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
     this.ledgeLanding.copy(LEDGE_LANDING);
     this.ledgeClimbFrom.copy(this.pos);
@@ -23920,13 +24071,17 @@ export class Player {
   }
 
   /** Hands off: the hop out from the wall, and the fall. */
-  private releaseLedgeDrop(level: Level): void {
+  private releaseLedgeDrop(level: Level, fromFallingJump = false): void {
     const n = this.ledgeNormal;
+    const fallCarry = this.ledgeCrumbleId !== undefined ? Math.min(0, this.ledgeCrumbleVy) : 0;
     this.ledgePhase = 'grip';
     this.pos.copy(this.ledgeAnchor);
     this.state = 'air';
     this.grounded = false;
-    this.vVel = LEDGE_OFF.hop;
+    this.vVel = fromFallingJump
+      ? Math.max(LEDGE_OFF.hop, TUNING.jumpVelocity * 0.72 + fallCarry * 0.35)
+      : LEDGE_OFF.hop + fallCarry;
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.speed = 0;
     this.walkVelocity.set(0, 0, 0);
     this.walkIntent.set(0, 0, 0);
@@ -24054,14 +24209,15 @@ export class Player {
   }
 
   // The grip gives out: peel off the wall and drop straight down.
-  private ledgeLetGo(): void {
+  private ledgeLetGo(carryVy = 0): void {
     const n = this.ledgeNormal;
     this.pos.copy(this.ledgeAnchor);
     this.pos.x += n.x * 0.12;
     this.pos.z += n.z * 0.12;
     this.state = 'air';
     this.grounded = false;
-    this.vVel = -0.5;
+    this.vVel = Math.min(-0.5, carryVy);
+    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.speed = 0;
     this.walkVelocity.set(0, 0, 0);
     this.walkIntent.set(0, 0, 0);
@@ -27409,6 +27565,7 @@ export class Player {
       outOfBounds: hit.object.userData.outOfBounds === true,
       skateCamera: hit.object.userData.skateCamera === true,
       moverId: hit.object.userData.moverId as number | undefined,
+      conveyorId: hit.object.userData.conveyorId as number | undefined,
       crumbleId: hit.object.userData.crumbleId as number | undefined,
       slippy: hit.object.userData.slippy as boolean | undefined,
       iceGrip: hit.object.userData.iceGrip as number | undefined,

@@ -55,7 +55,7 @@ import { setPaddleboardReplayPolicy, setLegacySwimmingReplay, WATER_POLICY, type
 import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } from './trampolineSurface';
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
-import { setLegacySpinGlideReplay } from './spinGlidePolicy';
+import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
 import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
@@ -137,8 +137,8 @@ export interface ReplayFile {
   skateOverdrivePolicy?: 1;
   /** A timed X at a wall plants on it (wall kick / wallplant). */
   wallPlantPolicy?: 1;
-  /** On-foot mid-air spin glide slows descent and extends air time. */
-  spinGlidePolicy?: 1;
+  /** On-foot mid-air spin glide: 1 activates on press; 2 activates only while holding Spin. */
+  spinGlidePolicy?: SpinGlidePolicy;
   /** 1 introduced Shopify skate's board rules. 2 keeps bank jumps on foot.
    * 3 preserves vert hangs and updates catches, recovery and mounting.
    * 4 brakes opposite travel in every direction.
@@ -175,7 +175,7 @@ export interface ReplayFile {
   startPoses?: number[];
 }
 
-const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz, then the take stops honestly
+const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz rolling window; oldest ticks are discarded when full
 const MAX_START_POSES = 4096; // a reveal is about half a second; any display rate fits
 const MAX_BUTTON_MASK = (1 << CHANNELS.length) - 1;
 
@@ -210,7 +210,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.surfaceFrictionPolicy !== undefined && value.surfaceFrictionPolicy !== 1) return false;
   if (value.skateOverdrivePolicy !== undefined && value.skateOverdrivePolicy !== 1) return false;
   if (value.wallPlantPolicy !== undefined && value.wallPlantPolicy !== 1) return false;
-  if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1) return false;
+  if (value.spinGlidePolicy !== undefined && value.spinGlidePolicy !== 1 && value.spinGlidePolicy !== SPIN_GLIDE_POLICY) return false;
   if (value.boardRulesPolicy !== undefined && value.boardRulesPolicy !== 1 && value.boardRulesPolicy !== 2 && value.boardRulesPolicy !== 3 && value.boardRulesPolicy !== 4 && value.boardRulesPolicy !== 5) return false;
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
@@ -307,6 +307,8 @@ export class Recorder {
   private dirs: Array<[number, 0 | 1, number, number]> = [];
   private startPoses: number[] = [];
   private endlessDeaths = false;
+  private head = 0;
+  private dropped = 0;
 
   start(level: string, endlessDeaths = false): void {
     this.level = level;
@@ -320,6 +322,8 @@ export class Recorder {
     this.dirs = [];
     this.startPoses = [];
     this.truncated = false;
+    this.head = 0;
+    this.dropped = 0;
     this.tuning0 = { ...(TUNING as unknown as Record<string, number>) };
     this.tuningPrev = { ...this.tuning0 };
   }
@@ -327,15 +331,26 @@ export class Recorder {
   // Call once per fixed step, BEFORE consumeEdges, with the input the sim saw
   // (and the camera aim it saw, which the lip stall and chase cam both read).
   record(input: InputLike, aim?: { x: number; z: number }): void {
+    const absTick = this.dropped + this.b.length;
     if (this.b.length >= MAX_FRAMES) {
+      // Rolling window: discard the earliest tick in O(1) and keep recording.
+      const oldest = this.dropped;
+      this.dropped++;
       this.truncated = true;
-      return;
+      this.startPoses = [];
+      // Fold any tuning changes that fell off the front into tuning0.
+      while (this.tuningChanges.length > 0 && this.tuningChanges[0][0] <= oldest) {
+        const [, key, value] = this.tuningChanges.shift()!;
+        this.tuning0[key] = value;
+      }
+      while (this.dirs.length > 0 && this.dirs[0][0] <= oldest) this.dirs.shift();
+      while (this.bails.length > 0 && this.bails[0][0] <= oldest) this.bails.shift();
     }
-    // tuner drags mid-take change the physics — diff and stamp them
+    // tuner drags mid-take change the physics — diff and stamp them (absolute tick)
     const t = TUNING as unknown as Record<string, number>;
     for (const k in this.tuningPrev) {
       if (t[k] !== this.tuningPrev[k]) {
-        this.tuningChanges.push([this.b.length, k, t[k]]);
+        this.tuningChanges.push([absTick, k, t[k]]);
         this.tuningPrev[k] = t[k];
       }
     }
@@ -344,18 +359,37 @@ export class Recorder {
       const channel = CHANNELS[i];
       if (channel && input[channel]) mask |= 1 << i;
     }
-    const mx = Math.round(input.moveX * 100) / 100, my = Math.round(input.moveY * 100) / 100;
+    const clampAxis = (v: number): number => Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100 + 0;
+    const mx = clampAxis(input.moveX), my = clampAxis(input.moveY);
+    // Keep the sim's live axes bit-identical to the recorded stream.
+    input.moveX = mx;
+    input.moveY = my;
     (['spin', 'grab'] as const).forEach((action, kind) => {
       const direction = input[`${action}Direction`];
       if (!input[`${action}Pressed`] || !direction) return;
-      const x = Math.round(direction.x * 100) / 100, y = Math.round(direction.y * 100) / 100;
+      const x = clampAxis(direction.x), y = clampAxis(direction.y);
       input[`${action}Direction`] = { x, y }; // the sim consumes exactly what the take keeps
-      if (x !== mx || y !== my) this.dirs.push([this.b.length, kind as 0 | 1, x, y]);
+      if (x !== mx || y !== my) this.dirs.push([absTick, kind as 0 | 1, x, y]);
     });
-    this.mx.push(mx);
-    this.my.push(my);
-    this.b.push(mask);
-    if (aim) this.cy.push(camYawOf(aim));
+    const yaw = aim ? camYawOf(aim) : undefined;
+    if (this.b.length < MAX_FRAMES) {
+      this.mx.push(mx);
+      this.my.push(my);
+      this.b.push(mask);
+      if (yaw !== undefined) this.cy.push(yaw);
+    } else {
+      const slot = this.head;
+      this.mx[slot] = mx;
+      this.my[slot] = my;
+      this.b[slot] = mask;
+      if (yaw !== undefined) {
+        if (this.cy.length < MAX_FRAMES) this.cy = new Array(MAX_FRAMES).fill(yaw);
+        else this.cy[slot] = yaw;
+      } else if (this.cy.length > 0) {
+        this.cy = [];
+      }
+      this.head = (this.head + 1) % MAX_FRAMES;
+    }
   }
 
   get frames(): number {
@@ -364,35 +398,41 @@ export class Recorder {
 
   /** Finish the most recently recorded input with the readings used in its step. */
   recordBail(feedback: BailFeedback): void {
-    if (this.truncated || !this.frames) return;
-    this.bails.push(packBail(this.frames - 1, feedback));
+    if (!this.frames) return;
+    this.bails.push(packBail(this.dropped + this.frames - 1, feedback));
   }
 
   // Call with the seconds of each pass that poses the rider on a frame that
   // steps nothing. Those before the first step are where the take starts.
   notePose(seconds: number): void {
-    if (this.b.length === 0 && this.startPoses.length < MAX_START_POSES)
+    if (this.dropped === 0 && this.b.length === 0 && this.startPoses.length < MAX_START_POSES)
       this.startPoses.push(Math.min(1, Math.max(0, seconds)));
   }
 
   // Call when the rider's presentation starts over (Player.onPresentationRestart):
   // a race placing him on its grid during the reveal undoes the passes before it.
   forgetStartPoses(): void {
-    if (this.b.length === 0) this.startPoses = [];
+    if (this.dropped === 0 && this.b.length === 0) this.startPoses = [];
+  }
+
+  private linearize(stream: number[]): number[] {
+    if (this.head === 0 || stream.length === 0) return stream.slice();
+    return [...stream.slice(this.head), ...stream.slice(0, this.head)];
   }
 
   export(): ReplayFile {
+    const base = this.dropped;
     return {
       v: 2,
       level: this.level,
       date: new Date().toISOString(),
       tuning: { ...this.tuning0 },
-      tuningChanges: this.tuningChanges.slice(),
-      mx: this.mx.slice(),
-      my: this.my.slice(),
-      b: this.b.slice(),
-      cy: this.cy.slice(),
-      ...(this.bails.length ? { bails: this.bails.map((row): BailFrame => [...row]) } : {}),
+      tuningChanges: this.tuningChanges.map(([frame, key, value]): [number, string, number] => [frame - base, key, value]),
+      mx: this.linearize(this.mx),
+      my: this.linearize(this.my),
+      b: this.linearize(this.b),
+      cy: this.linearize(this.cy),
+      ...(this.bails.length ? { bails: this.bails.map((row): BailFrame => [row[0] - base, ...row.slice(1)] as BailFrame) } : {}),
       frames: this.b.length,
       truncated: this.truncated,
       endlessDeaths: this.endlessDeaths,
@@ -402,7 +442,7 @@ export class Recorder {
       trampolinePolicy: TRAMPOLINE_POLICY,
       skateOverdrivePolicy: 1,
       wallPlantPolicy: 1,
-      spinGlidePolicy: 1,
+      spinGlidePolicy: SPIN_GLIDE_POLICY,
       boardRulesPolicy: 5,
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
@@ -414,7 +454,7 @@ export class Recorder {
       ropeLeapPolicy: 1,
       geometryPolicy: GEOMETRY_POLICY,
       ...(this.startPoses.length ? { startPoses: this.startPoses.slice() } : {}),
-      ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame, kind, x, y]) } : {}),
+      ...(this.dirs.length ? { dirs: this.dirs.map(([frame, kind, x, y]): [number, 0 | 1, number, number] => [frame - base, kind, x, y]) } : {}),
     };
   }
 }
@@ -464,7 +504,7 @@ export class Replayer {
     setTrampolineReplayPolicy(data.trampolinePolicy ?? 0);
     setLegacySkateOverdriveReplay(data.skateOverdrivePolicy !== 1);
     setLegacyWallPlantReplay(data.wallPlantPolicy !== 1);
-    setLegacySpinGlideReplay(data.spinGlidePolicy !== 1);
+    setSpinGlideReplayPolicy(data.spinGlidePolicy ?? 0);
     setLegacyBoardRulesReplay(data.boardRulesPolicy === undefined);
     setLegacySlopeMountReplay((data.boardRulesPolicy ?? 0) < 2);
     setLegacySkateMotionReplay((data.boardRulesPolicy ?? 0) < 3);
@@ -572,7 +612,7 @@ export class Replayer {
     setTrampolineReplayPolicy(TRAMPOLINE_POLICY);
     setLegacySkateOverdriveReplay(false);
     setLegacyWallPlantReplay(false);
-    setLegacySpinGlideReplay(false);
+    setSpinGlideReplayPolicy(SPIN_GLIDE_POLICY);
     setLegacyBoardRulesReplay(false);
     setLegacySlopeMountReplay(false);
     setLegacySkateMotionReplay(false);
