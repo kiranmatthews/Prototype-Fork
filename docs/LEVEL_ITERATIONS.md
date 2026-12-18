@@ -18762,3 +18762,115 @@ Checks:
   - The editor still refused the old file contents. It opened the level as it is now, with no lethal components, and closed again.
   - A drop into a water sheet ended in a death and a respawn at the start.
   - There were no console errors and no failed requests.
+
+## 2026-12-17 — Grey box copies of ten courses and their bonus rooms
+
+First playable about 9 hours 45 minutes after the request (11:36–21:21 UTC). That covers scoping the sixteen-level batch, the owner's two answers, the ten copies, the Haunted Hassle smoothing and the type-check with all ten registered. The browser check of all twenty levels, the hazard greying it led to, a review fix and this entry took about another 3 hours, alongside the deletions in the next entries.
+
+Ten courses now have a grey box copy with its own grey bonus room: Deadwater Park, Haunted Hassle, Tunnelbore Tracks, Carlisle Coast, Hogsworth Harbour, Cinder Sanctum, Powderkeg Peak, Nightmare Grove, Guptus Eruptus and Rolling Bones. Each is a one-time copy of the published course and room, taken from a capture (crate layout revision 1) and written as plain data in `src/levels/<id>-greybox.json`, `-greybox-bonus.json` and `-greybox.ts`. They are listed in `src/greyboxLevels.ts`, so the M-menu picker shows each copy and room right below its original, and the Island Map offers GREY BOX beside PLAY. Like the earlier copies they are outside the campaign. The campaign places the crystal and bonus pad in code for its own ids only, so each copy authors both where the published build puts them.
+
+All ten share the earlier copies' look: surfaces are `tex: 'solid'` in greys, the sky is a grey day with grey fog, `jungleStyle` is `greybox`, water is a flat blue sheet with no collision (the pits under it still kill), and slippery floors keep their ice. Crates, fruit, checkpoints, the clock, the crystal, the bonus pad and the rider keep their own looks.
+
+What each copy lost, by the owner's notes:
+
+- Deadwater Park (1,763 components, none removed): every surface and art mesh is grey, the three service-well pools are flat sheets and the painted sky is fog. The room lost its 71 background pieces (135 to 64 components).
+- Haunted Hassle (4,769 to 1,509): all the scenery and track models are gone, platforms are plain blocks and there are no image mattes. Its ramps and wedges were rebuilt so that the lanes which used to stop the board hold full speed in headless rides. The room lost its background scenery. Seven green eco vents from the jump lab line the road (see below).
+- Tunnelbore Tracks (2,708 to 1,714): 996 small scenery models went (glowing fungus and their lamps, timber ribs, skylight rims, light shafts, floodgates, slate). The bores stay, drawn flat grey with no lamps. The published course has no room of its own, so the copy has a grey Willowmill room under its own name.
+- Carlisle Coast (1,396 to 1,386): the copy's own name detaches the shipyard presentation, so the wharf models, timber and painted-steel looks, lanterns, harbour lights, lighthouse haze, animated ocean, harbour sound and the cone guys are gone. The 26 cone rows became 78 plain standing grunts, one at each cone, and the sea is one flat blue sheet. The room lost its pilings, buoys, breakwaters and shader harbour; its boats are plain box hulls that keep their travel.
+- Hogsworth Harbour (2,251 to 718): all 1,493 scenery models and the 41 rooftop-architecture meshes went, with the storm sky, rain and thunder. The room is plain grey boxes over a flat river. killY stays at the published 11.4 m: every walkable surface is above it, and only the building masses reach the street.
+- Cinder Sanctum (2,758 to 723): all scenery models and the 72 torches and braziers went, along with the night. The room lost its scenery and lamps (192 to 81).
+- Powderkeg Peak (1,293 to 731): 507 scenery models, braziers, lamps, cliff faces, ice columns and snow caps went. The five ice floors stay ice. The timber marker poles, fences and hoist tower stay as grey shapes because they mark unseen fences. The room keeps its ice locker floor (97 to 51).
+- Nightmare Grove (2,233 to 567): 1,518 plants and trees, 11 tents, 138 torches and fire baskets and the dark lighting went. The ten clue canvases keep their pictures, because they carry the only safe-path information. The stakes and decoys are grey. It has its own copy of the grey Willowmill room.
+- Guptus Eruptus (440 to 203): all decor, meshes, torches, smoke, plume, embers, glow and backdrop went, with the four Snot Goblins. The rock islands keep their shapes in grey because they are the collision. The room is the same (119 to 60).
+- Rolling Bones (4,061 to 2,779): the same removals as Ripcord River's copy (plants, torches, the posts at the jump take-offs and bowl ends, the aqueduct shells, the waterfall curtains and riverbed). The creek is flat blue sheets. The room lost its 54 background models and painted cards (111 to 53).
+
+Engine changes, each behind `jungleStyle: 'greybox'` or a new decor kind apart from the last fix:
+
+- `src/hollowwakeTunnels.ts` draws tunnel bores in the scenery's flat grey with no lamps.
+- A new visual-only decor kind, `greenecovent`, places the jump lab's green eco fire (`src/greenEcoFire.ts`). `src/level.ts` builds and disposes the vents and `src/main.ts` updates them each frame. The editor has an icon and defaults for it.
+- Hazards keep their shapes and collision but draw in flat grey: pendulum and crusher frames, rolling stones, the Meshy iron weights, chains and crusher boulders, and the chase boulder (`src/hazardVisuals.ts`). Fire tikis keep their fire but draw a grey head with no burning crown (`src/templeFireTiki.ts`). Trampolines stay their own plain pads, with no rope net or timber frame; the nets were presentation only.
+- A boulder chase hid its boulder by hiding the boulder's material, so every other mesh sharing that material vanished too. In the Rolling Bones copy that hid the pendulum gallows and crusher winch frames. Each hazard family now has its own grey, and a chase boulder hides a private copy of its material. The same fix brings back the published Rolling Bones' quarry cross-rolling stone, which shared the chase boulders' rock material and had been invisible.
+
+Four campaign tests that read `src/main.ts` had been failing since the grey box picker change on 16 December, and they now pass again: `test-playtest-level-flow`, `test-campaign-performance`, `test-warp-room-return` and `test-level-switch-transactions`. Their stubs now include `isGreyboxLevel`, `downloadGreyboxThen` and `greyboxParentKey`. They also include four level-switch hooks added in early December (the graphics residency, the storm cutscene, the Shopify toon release and the park camera reset). The last of those tests had not been running: an earlier test in the same check fails first and stops the chain.
+
+Checks:
+
+- The type-check passes. Each copy and room passes the game's level parser and has one gate, a grounded spawn and killY below play.
+- In Chromium at 1920 × 1080 on the dev server, all ten copies and ten rooms opened from `?playtest&level=<id>`. The rider spawned grounded in every one, and L and K (with the developer chrome shown) warped between the first three checkpoints and back with the rider grounded. There were no console errors and no failed requests.
+- The picker lists all ten in the order course, copy, course bonus, copy bonus. Clicking a copy before its data has downloaded opens it.
+- With a save focused on Haunted Hassle, the Island Map shows G GREY BOX beside PLAY, and G opens the copy with the green eco plumes beside the road.
+- The Tunnelbore boulder chase triggers and rolls in its copy. Carlisle has no shipyard, lights or sound loops, and its 78 enemies are grunts.
+- The first browser pass found trampolines, pendulums, crusher frames, the chase boulder, the rolling stone and the fire tikis still textured. After the hazard greying, a second pass over the seven affected levels (Carlisle, Cinder Sanctum and their rooms, Rolling Bones, Guptus Eruptus and Tunnelbore Tracks) found no textured scenery left besides the shared bonus pad, no tiki crown lights, and the same grounded warps with no console errors.
+- After the batch merge, every grey box copy and room passes the game's level normaliser and the editor's strict import with nothing dropped and one gate.
+- In the release build, the Rolling Bones copy shows its gallows and winch frames in flat grey and its quarry stone, and the published Rolling Bones shows its quarry stone again.
+
+Found and left:
+
+- Haunted Hassle's crown tiers 2 and 3 stay 2.4 m wide, because the buildings beside them leave no room, so an off-centre line can still catch.
+- Rolling Bones lost the solid posts beside its jump take-offs, which opens those spots.
+- Guptus's movers, phase pads and rails keep a faint default blue glow, because the level format refuses `emissive` on them.
+- The bonus pad in every copy is the shared masonry question-mark model, as in the earlier copies.
+
+## 2026-12-17 — Four courses deleted, two slots kept
+
+First playable about 10 hours 25 minutes after the request (11:36–22:02 UTC), when the second deletion was committed. It ran after the grey box copies in the same batch. The merge, the integration checks, the browser test and this entry took about another 2 hours 35 minutes, to publishing.
+
+The owner asked for Ghost Train and Mayfield Mall to be deleted from the game with their assets but to keep their slots on the Island Map and in the in-game Level Select. Factory Fuss and Temple of Embers were to go with their slots.
+
+Ghost Train (`ghost-train`, Spooky Shores) and Mayfield Mall (`maynard-course-4`, level `mayfield-mall`, Maynard Quay) are now planned slots that read Coming Soon. They keep their pads, map landmarks, legacy map point and save keys. Their previews, Mayfield's bonus room (`bonus-mayfield-mall`) and both time trials are gone. Haunted Hassle now opens Tunnelbore Tracks, and Hogsworth Harbour opens Cinder Sanctum.
+
+Factory Fuss (`warehouse`, first stop of Quagmire Caverns) and Temple of Embers (`secret-2`, level `jungle-terraces`, with its Ember Reliquary room `bonus-jungle-terraces`) have no pad, landmark, route, Level Select row or debug-menu row. A new list in `src/campaign.ts`, `CAMPAIGN_ISLAND_SLOTS`, keeps each island's old slot order, so the other pads, the island landforms, the append-only map hub indices (stubs at 37 and 42) and the old map-capture migration do not move. Powderkeg Peak now boardslides to Dusty Road, and Sky Bridge's trail runs to The Ancient Gates.
+
+The campaign now counts 29 clears, 26 clear gems, 22 crystals, 26 time-trial medals, 2 cups and 1 coloured gem.
+
+Saves:
+
+- Records under the four deleted keys, and under `mayfield-mall` and `jungle-terraces`, are kept as they are and count toward nothing. A crystal banked on a Coming Soon slot stays banked.
+- A remembered map focus or last finish on Factory Fuss moves to Dusty Road, and one on Temple of Embers moves to The Ancient Gates.
+- A secret course the save has already cleared stays open when its gem or medal count is no longer met. The all-clear-gems and all-rewards finales keep their full rule.
+- Temple of Embers was the only secret course that opened at five clear gems. Secret Island now needs five time-trial medals (Sky Bridge) or fifteen clear gems (Rolling Bones).
+- A new test loads three old-format save slots holding progress on the deleted keys; all three load, keep their rewards, move their focus and survive saving.
+
+Removed with the courses: the level data and dressing; the ghost train, ghost atmosphere, ghost clockwork, castle material and mall art modules; the warehouse art, contact, metric and wall-section modules; the temple sequel, space, night-route, crate and polish modules; `public/ghost-train`, `public/mall-reference`, `public/warehouse` and `art/mayfield-mall`; the previews; the wall, upper wall and shutter map landmarks; the metal-step enemy sound; and the course-only tools, tests and docs. Their rows went from every release, texture, review and landmark manifest, the stock level archive, the edge-grinding snapshots, the landmark layouts and the seven locale catalogues. Haunted Hassle keeps its own castle and interior models, and Motu Beach keeps the warehouse concrete and plywood materials.
+
+Old editor copies still import: castle and mall textures become `solid`, the ghost and warehouse decor kinds are dropped, ghost carts, axes and enemy skins become stock movers, pendulums and enemies, and the deleted ids are retired so a saved copy cannot bring them back.
+
+Checks:
+
+- Type-check, the release build and the release-size check passed: 3,392 files, 956,712,419 bytes against the 1,000,000,000-byte budget (the previous deploy was 965,682,183).
+- `npm run check:levels` passed (17 of 17), and so did all 25 `check:campaign` tests, `check:level-select`, `check:world-solids` and the release texture, image, native-geometry, map-texture, shared-texture, asset and top-40 checks.
+- `check:enemies` passed apart from `test-crab-carcass`, and `check:editor-security` passed apart from `test-editor-ux`. Both fail the same way on `main` before this batch ("supplied recording must actually stomp the crab"; "terrain berm rail missing").
+- The new save test, the secret-course roster and the level-retirement and Level Select checks pass, including old saves with progress on the deleted keys.
+- A read-only review of the merged change checked the unlock chain, totals, save migration, map hubs, dangling references to deleted files and the build's release manifests. A second reviewer tried to refute each finding. It found no missing asset, dangling import or lost progress; the one confirmed bug, in the grey box hazards, is fixed (see the grey box entry). One stale developer-only sound-check destination, "Nightworks enemies", was removed.
+- In a browser test of the release build, Level Select showed Ghost Train (Spooky Shores 03) and Mayfield Mall (Maynard Quay 04) as Coming Soon with SELECT disabled, had no Factory Fuss or Temple of Embers row, and started Quagmire Caverns at Dusty Road. The Island Map had pads for the two kept slots and none for the two deleted ones. There were no console errors or failed requests.
+
+## 2026-12-17 — Torchlight Trouble without goblins, and a bare Fuse Store
+
+First playable about 11 hours 16 minutes after the request (11:36–22:52 UTC). It was the last step of the batch's deletion chain.
+
+The Nightworks Snot Goblins are deleted from the game. That removes the six in Torchlight Trouble (`src/levels/nightworks.ts`) and, as the brief asked, the four in Guptus Eruptus (`src/levels/nightworks-after-hours.ts`), so both courses now have no enemies. The goblin module, its stumble animation, the `nightworks` enemy appearance and its runtime, elasticity, walk-rate, sound, two-hit and support-step branches are gone, with the goblin model and manifest, the mutter sound, the rig, reference and preparation files, and the goblin tests. An old editor copy that still names a goblin loads it as a stock enemy.
+
+The Fuse Store bonus room keeps its slate floors, crates, gate, walls and cameras. It no longer adds the themed-bonus group, the 40 rock decor, the 16 braziers or the two image mattes, and `moon-quarry.webp` and `dispatch-cutout.webp` are deleted. Import strips the two mattes from old editor copies. The painted night sky became a plain fog backdrop in the same colours, and the room still totals 20 bonus crates.
+
+Checks:
+
+- The Torchlight crate grammar, bonus and bonus-entrance tests pass with no enemies, as do the Guptus bonus entrance, checkpoint recovery, collision cache and volcano tests.
+- In the release build, Torchlight Trouble and Guptus Eruptus had no enemies, and their checkpoint warps landed on supported ground. The Fuse Store showed the fog backdrop and no decor, and the HUD counted 20 bonus crates. There were no console errors.
+
+## 2026-12-17 — The Slipstream's camera spine from the race version
+
+First playable about 11 hours 18 minutes after the request (11:36–22:54 UTC). It was committed straight after the Torchlight work.
+
+Three camera-spine edits from the October race version of The Slipstream are back in its act sources. Nothing else from that version came with them: no lift, camera rig, air lift, fall-recovery drop or tuning change.
+
+- The first camera node sits on the spawn's x and z (`src/levels/slipstream-1.ts`).
+- The Chimeworks lane ends at the gate, [12, 17, -2570], instead of running out to -2572.25 and -2582 (`src/levels/astra-chimeworks.ts`).
+- The 26 colonnade nodes between z -1468 and -1614 move up to 3.7 m sideways onto the slalom line at their old heights (`src/levels/slipstream-2.ts`). The lane goes from 451 to 450 nodes.
+
+In a headless camera probe along the main route, the colonnade's mean heading offset fell from 11.1 to 5.5 degrees and its largest offset from 26.2 to 19.2 degrees. Its peak turn rate rose from 59.4 to 95.2 degrees a second, because the camera now follows the slalom.
+
+Checks:
+
+- `npm run check:slipstream` passes on both routes: the main route took 151.7 s with no deaths, and the high route 148.6 s with the crystal and no deaths.
+- `npm run check:chimeworks` passes.
+- In the release build, the camera stayed behind the rider through the colonnade, about 5 m back along the heading, with no console errors.
