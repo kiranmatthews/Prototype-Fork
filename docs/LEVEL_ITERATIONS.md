@@ -18974,3 +18974,35 @@ Checks after the merge and the fixes:
   - `check:sound-check`: the `hedgeRustle` sound path.
   - `test-roo-locale-font`: 視 in a Japanese rotation hint.
   - `test-game-hud-pipeline`: the secondary text panel selector.
+
+## 2026-12-18 — Shopify Beach: a relay of six toon springs
+
+First playable about 1 h after the request (about 04:25 to 05:26 UTC: a real-input bounce off the springs, filmed by the launch camera, and a landing on the plaza). The first layout was a flower around the shop-logo sign. The code review found that it blocked grind lines, so the springs were moved into a relay, which was playable again at about 06:25 UTC. Checks and publishing took the rest.
+
+Shopify Beach (`shopify-beach`) has six trampolines in the manner of Carlisle Coast's relay. They stand on the lower plaza (the archive's 'plaza pool' slab, floor at y 11.2), in front of the shop-logo sign (the standing "G").
+
+**Layout.** The springs form a relay across the plaza from west to east: west (149, −10), junction (164, −4), middle (180, −10), east (196, −12) and south-east (196, 4), with a north spring (164, −20) off the junction. Each spring is at most 17.1 m from the next. 17 m is the hop Carlisle's spring solver rates at 43.6 m/s (a held throw on foot reaches the next pad), and every spring here throws faster, so each one reaches its neighbours. Each spring is 10 m square, with its bed 0.5 m over the plaza. That is low enough for a tap ollie (0.64 m of pop) to land on, so the relay can be ridden onto as well as walked onto. There is at least 5 m of floor between springs.
+
+**Clear of the park's lines.** The first layout, a flower of a hub and five petals with the sign in the sixth place, put the south petal across the run-out of the sign's grind rail and the south-west petal 3 to 5 m past the ends of the pink grind box's rails. A rider leaving either grind would have rolled into a spring's side or been thrown up to 36 m. The plaza is crossed by the run-outs of the sign rail, the pink grind box, the pool roll-in coping and the wavy ramp. The springs now stand where, for 15 m past the low end of every rail or coping (in the direction it leaves), the floor is open 3 m either side of its line. The only spot on the plaza with room for six springs under that rule was a band about 50 m by 12 m, so the flower became a relay. The relay is also closer to Carlisle's island-to-island chain.
+
+**Bounces.** Along the relay the springs throw at 44, 49, 54, 59 and 64 m/s, and the north spring throws at 70 m/s. Carlisle's springs range from 39.6 to 73.5 m/s, with a median of 60.9. A held Jump throws 1.25 times as fast (`amp: 1.25`, as on Carlisle). The measured apexes run from 29 m (the lowest spring, tapped) to 115 m (the north spring, held). Every spring is a tall spring (bounce 39 or more), so the board's speed is clamped in the flight and the throw goes straight up, as on Carlisle. The cushion colours show how high a spring throws: blue for the two lowest, coral for the middle pair and lilac for the top two.
+
+**Camera.** The launch camera is the same one Carlisle uses, blended over the park chase camera. It climbs over the rider as far as the throw is high: about a third of the way for the lowest tapped throw, and all the way for any throw over 55 m.
+
+**Landing.** In a park, the board rules bail every huge drop. The beach now sets `hugeDropBail: false`, which exempts only flights from a spring, so a spring's flight ends in a roll, as on Carlisle. Every other huge drop in the park still bails.
+
+**The toon look.** Every other level's springs (except Carlisle and the tribal ones) are drawn as rope nets. A new dresser, `src/shopifyTrampolines.ts`, draws these in the park's own look instead: rounded cushions in the archive's colours, a deep purple bed with a cream ring and spot, cream skirts and dark legs. The bed is Carlisle's marine net with a new flat `toon` style (`src/carlisleMarineNet.ts`), so it still gives under the rider. Every piece uses a lit material, so the park's toon pass gives it two-tone light and its own ink outline. The pad's collision box is unchanged and only hidden. The floor-clearance probe moved out of `src/ropeTrampolines.ts` into a shared function; the rope nets behave as before.
+
+**Code review.** Three reviewers and three adversarial verifiers read the change. Three findings were confirmed and fixed: the two grind run-outs above, and a camera check in the new test that a previous flight's leftover state could satisfy (each drop now starts with no flight in progress, and the camera is measured only after the new launch). Two findings were refuted: a rider cannot rest on the cushion rim, which stands 0.1 m proud, and no grey box level uses a Shopify park.
+
+**Checks.**
+- `check:shopify-beach` gains the springs. It checks:
+  - the data, the toon dressing (no rope nets) and the bed's 0.5 m of give;
+  - that each spring is within a hop of another, and that no spring stands in a rail's or coping's run-out (this check fails with a spring moved back into the pink grind box's run-out);
+  - each spring's launch speed, tapped and held, on foot and on the board, and each apex against the rise gravity;
+  - the launch camera's weight;
+  - a jump and an ollie onto the junction with real input;
+  - landings steered off the two highest springs, on foot and on the board, with no bail and no death.
+- `check:levels`, `check:trampoline`, `check:park-camera` and the beach's edge policy pass, as does the type check.
+- The build, `check:release` (954.5 MB of the 1 GB budget) and `check:shopify-toon` on the release build pass.
+- Browser at 1920×1080: six toon springs, no rope nets and the toon pass active. A walk onto the junction and a held bounce, with real input, threw him about 55 m; the camera reached full weight, directly overhead, and he landed on the plaza. There were no console errors or failed requests.

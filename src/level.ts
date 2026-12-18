@@ -54,6 +54,7 @@ import { createCarlisleShipyard, isCarlisleShipyard, isCarlisleMassing } from '.
 import { marineNetBounds, trampolineBounce } from './trampolineSurface';
 import {createTribalTrampolines,isTribalTrampoline} from './tribalTrampolines';
 import { createRopeTrampolines } from './ropeTrampolines';
+import { createShopifyTrampolines } from './shopifyTrampolines';
 import { AncientGatesMechanisms } from './ancientGatesMechanisms';
 import { isOriginalTestCourse } from "./levels/carlisleLegacy";
 import { upgradeKnownEdgeDefaults } from './edgeGrindingMigration';
@@ -4908,6 +4909,7 @@ export class Level {
   private carlisleShipyard:ReturnType<typeof createCarlisleShipyard>=null;
   private tribalTrampolines:ReturnType<typeof createTribalTrampolines>=null;
   private ropeTrampolines:ReturnType<typeof createRopeTrampolines>=null;
+  private shopifyTrampolines:ReturnType<typeof createShopifyTrampolines>=null;
   private ancientMechanisms:AncientGatesMechanisms|null=null;
   private cityAssets: CityAssetKit | null = null;
   private cityCutawayObjects:{object:THREE.Object3D;visible:boolean}[]=[];
@@ -8108,6 +8110,8 @@ export class Level {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
       this.tribalTrampolines=createTribalTrampolines(data,this.groundMeshes);
+      // A park of the archived Shopify build draws its trampolines in its own toon look.
+      this.shopifyTrampolines=createShopifyTrampolines(data,this.groundMeshes);
       // Every trampoline none of those dressed is the rope one: a knotted net in a timber frame.
       // A greybox level leaves its trampolines as their own plain pads.
       if(this.jungleStyle!=='greybox')this.ropeTrampolines=createRopeTrampolines(data,this.groundMeshes,()=>this.patterned(new THREE.MeshLambertMaterial({color:0xa9794d}),1,1,'wood'));
@@ -9424,6 +9428,7 @@ export class Level {
     this.shopifyPark?.dispose();this.shopifyPark=null;
     this.tribalTrampolines?.dispose();this.tribalTrampolines=null;
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
+    this.shopifyTrampolines?.dispose();this.shopifyTrampolines=null;
     this.ancientMechanisms?.dispose();this.ancientMechanisms=null;
     this.hazardVisuals?.dispose();this.hazardVisuals=null;
     this.foleyWater.length=0;
@@ -10524,6 +10529,7 @@ export class Level {
     this.shopifyPark?.update(dt);
     this.tribalTrampolines?.update(dt);
     this.ropeTrampolines?.update(dt);
+    this.shopifyTrampolines?.update(dt);
     this.skateCollectathon?.update(this.time);
     this.worldSurfaceBinding?.beginStep();
     this.meshSideCollisions.beginStep();
@@ -17113,6 +17119,7 @@ export class Level {
   get carlisleShipyardDiagnostics() { return this.carlisleShipyard?.diagnostics ?? null; }
   get tribalTrampolineDiagnostics() { return this.tribalTrampolines?.diagnostics ?? null; }
   get ropeTrampolineDiagnostics() { return this.ropeTrampolines?.diagnostics ?? null; }
+  get shopifyTrampolineDiagnostics() { return this.shopifyTrampolines?.diagnostics ?? null; }
   get carlisleConeDiagnostics() { return this.carlisleCones?.diagnostics ?? null; }
   get ancientMechanismDiagnostics(){return this.ancientMechanisms?.diagnostics??null;}
   get hazardAssetDiagnostics() { return this.hazardVisuals?.diagnostics ?? null; }

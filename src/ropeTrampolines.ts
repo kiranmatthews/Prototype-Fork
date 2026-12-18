@@ -28,7 +28,7 @@ const ROPE = 0x8a6a44;
 
 // A rectangular springboard carries the same net as a fixed pad. Keep the
 // authored hull and fittings of custom movers such as the harbour skiff.
-function plainSpring(c: CustomComponent | undefined): boolean {
+export function plainSpring(c: CustomComponent | undefined): boolean {
   return c?.t === 'trampoline' || (c?.t === 'mover' && c.bounce !== undefined && !c.vertices && !c.dkind && !c.lit);
 }
 
@@ -176,17 +176,7 @@ class RopeTrampolines {
   private measure(entry: Entry): void {
     entry.measured = true;
     const { mesh, thick, net, well } = entry;
-    mesh.updateWorldMatrix(true, false);
-    const others = this.ground.filter(object => object !== mesh);
-    const [x0, x1, z0, z1] = net.bounds, from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-    let clear = Infinity;
-    for (const [fx, fz] of [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]]) {
-      mesh.localToWorld(from.set(x0 + (x1 - x0) * fx, thick / 2, z0 + (z1 - z0) * fz));
-      this.probe.set(from.clone().add(new THREE.Vector3(0, 0.01, 0)), down);
-      this.probe.far = thick + 3;
-      const hit = this.probe.intersectObjects(others, false)[0];
-      if (hit) clear = Math.min(clear, hit.distance - 0.01);
-    }
+    const clear = trampolineFloorClearance(mesh, thick, net.bounds, this.ground, this.probe);
     well.visible = clear > thick + 0.03;
     net.setFloor(Math.max(0, Math.min(clear, thick) - 0.05));
     mesh.userData.ropeNetClearance = Number.isFinite(clear) ? clear : null;
@@ -214,6 +204,26 @@ class RopeTrampolines {
     this.entries.length = 0;
     this.dark.dispose(); this.rope.dispose(); this.inner.dispose(); this.timberMaterial.dispose();
   }
+}
+
+/**
+ * How far the nearest floor lies under a pad's net (metres down from its top), or Infinity: probed under five points
+ * of its opening (`bounds`, pad-local), through everything the course stands on but the pad itself.
+ */
+export function trampolineFloorClearance(mesh: THREE.Mesh, thick: number, bounds: readonly [number, number, number, number],
+  ground: readonly THREE.Object3D[], probe = new THREE.Raycaster()): number {
+  mesh.updateWorldMatrix(true, false);
+  const others = ground.filter(object => object !== mesh);
+  const [x0, x1, z0, z1] = bounds, from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  let clear = Infinity;
+  for (const [fx, fz] of [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]]) {
+    mesh.localToWorld(from.set(x0 + (x1 - x0) * fx, thick / 2, z0 + (z1 - z0) * fz));
+    probe.set(from.clone().add(new THREE.Vector3(0, 0.01, 0)), down);
+    probe.far = thick + 3;
+    const hit = probe.intersectObjects(others, false)[0];
+    if (hit) clear = Math.min(clear, hit.distance - 0.01);
+  }
+  return clear;
 }
 
 /** Dress every trampoline of the course that nothing else has dressed. `timber` makes the frame's material. */

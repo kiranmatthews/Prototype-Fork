@@ -49,7 +49,10 @@ const deform = /* glsl */`
     return max(-netFloor,-weight-envelope*(netPreview+(netImpact.z*(rebound*(.30+.70*local)+wave)*settle)));
   }
 `;
-type SharedRopes={geometry:THREE.BufferGeometry;normal:THREE.DataTexture;roughness:THREE.DataTexture;refs:number};
+// (a toon bed is flat paint: it has no braid maps)
+type SharedRopes={geometry:THREE.BufferGeometry;normal?:THREE.DataTexture;roughness?:THREE.DataTexture;refs:number};
+/** A toon bed's two colours: the sheet, and the ring and spot laid on it. */
+export interface ToonBedPaint { bed:THREE.ColorRepresentation; mark:THREE.ColorRepresentation }
 const ropeResources=new Map<string,SharedRopes>();
 
 /** Knotted, braided ropes and threaded lashings. Only their rendered positions bend. */
@@ -64,7 +67,7 @@ export class CarlisleMarineNet {
     netLoad:{value:new THREE.Vector4(0,0,0,1)},
     netAge:{value:2},netPreview:{value:0},netFloor:{value:1e3},
   };
-  private readonly material:THREE.MeshStandardMaterial;
+  private readonly material:THREE.MeshStandardMaterial|THREE.MeshLambertMaterial;
   private readonly depth:THREE.MeshDepthMaterial;
   private readonly distance:THREE.MeshDistanceMaterial;
   private readonly shared:SharedRopes;
@@ -73,8 +76,8 @@ export class CarlisleMarineNet {
   private readonly maxDepth:number;
   private readonly weightDepth:number;
   private pressed=false;
-  constructor(readonly width:number,readonly length:number,readonly frameHeight=marineFrameHeight(width,length),style:'marine'|'tribal'='marine',layout?:MarineNetLayout) {
-    this.group.name=style==='tribal'?'Old brown rope trampoline net':'Laced elastic marine net';this.group.userData.visualOnly=true;
+  constructor(readonly width:number,readonly length:number,readonly frameHeight=marineFrameHeight(width,length),style:'marine'|'tribal'|'toon'='marine',layout?:MarineNetLayout,paint?:ToonBedPaint) {
+    this.group.name=style==='tribal'?'Old brown rope trampoline net':style==='toon'?'Toon trampoline bed':'Laced elastic marine net';this.group.userData.visualOnly=true;
     const w=width,d=length,h=frameHeight;
     const [x0,x1,z0,z1]=layout?.bounds??marineNetBounds(w,d);
     const cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2,hz=(z1-z0)/2;
@@ -84,8 +87,14 @@ export class CarlisleMarineNet {
     this.weightDepth=Math.min(.65,Math.min(w,d)*.085);
     this.uniforms.netLoad.value.w=THREE.MathUtils.clamp(Math.min(w,d)*.18,1.2,3.4);
     this.eyes=(layout?.eyes??MARINE_NET_EYES).map(([x,y,z])=>new THREE.Vector3(x*w,(y-.87)*h,z*d));
-    this.resourceKey=[w,d,h,style,layout?.key??''].join(':');
+    this.resourceKey=[w,d,h,style,layout?.key??'',...(style==='toon'?[x0,x1,z0,z1,String(paint?.bed),String(paint?.mark)]:[])].join(':');
     let shared=ropeResources.get(this.resourceKey);
+    if(!shared&&style==='toon'){
+      const geometry=toonBed(x0,x1,z0,z1,paint??{bed:0x2b0037,mark:0xf4e9c2});
+      geometry.computeBoundingBox();geometry.boundingBox!.min.y-=this.maxDepth*2;geometry.boundingBox!.max.y+=this.maxDepth;geometry.computeBoundingSphere();
+      geometry.userData.shared=true;
+      shared={geometry,refs:0};ropeResources.set(this.resourceKey,shared);
+    }
     if(!shared){
       const radius=Math.min(w,d)*.0038,sag=Math.min(.15,Math.min(w,d)*.012);
       const pieces:THREE.BufferGeometry[]=[];
@@ -166,11 +175,14 @@ export class CarlisleMarineNet {
       const geometry=mergeGeometries(pieces);pieces.forEach(g=>g.dispose());
       geometry.computeBoundingBox();geometry.boundingBox!.min.y-=this.maxDepth*2;geometry.boundingBox!.max.y+=this.maxDepth;geometry.computeBoundingSphere();
       geometry.userData.shared=true;
-      shared={geometry,...braidedMaps(),refs:0};shared.normal.userData.shared=shared.roughness.userData.shared=true;
+      const maps=braidedMaps();maps.normal.userData.shared=maps.roughness.userData.shared=true;
+      shared={geometry,...maps,refs:0};
       ropeResources.set(this.resourceKey,shared);
     }
     this.shared=shared;shared.refs++;
-    this.material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,normalMap:shared.normal,normalScale:new THREE.Vector2(.6,.6),roughnessMap:shared.roughness});
+    // (a toon bed is lit as the park's own paint is: the Shopify toon light takes any lit material)
+    this.material=style==='toon'?new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true})
+      :new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,normalMap:shared.normal,normalScale:new THREE.Vector2(.6,.6),roughnessMap:shared.roughness});
     this.depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});this.distance=new THREE.MeshDistanceMaterial();
     for(const material of [this.material,this.depth,this.distance]){
       material.onBeforeCompile=shader=>{
@@ -253,11 +265,13 @@ export class CarlisleMarineNet {
     }
     const deformed=geometry.clone();deformed.setAttribute('position',compressed);deformed.computeVertexNormals();
     geometry.morphAttributes.position=[compressed];geometry.morphAttributes.normal=[deformed.attributes.normal.clone()];deformed.dispose();
-    const material=this.material.clone(),maps:THREE.Texture[]=[];
+    const material=this.material.clone() as THREE.MeshStandardMaterial,maps:THREE.Texture[]=[];
     // GLTFExporter merges metallic/roughness through a canvas and cannot draw a
     // DataTexture image directly. Make temporary export-only bitmap sources.
     for(const key of ['normalMap','roughnessMap'] as const){
-      const source=material[key] as THREE.DataTexture,bitmap=document.createElement('canvas');
+      const source=material[key] as THREE.DataTexture|null|undefined;
+      if(!source)continue;
+      const bitmap=document.createElement('canvas');
       bitmap.width=source.image.width;bitmap.height=source.image.height;
       const context=bitmap.getContext('2d')!,pixels=context.createImageData(bitmap.width,bitmap.height);
       pixels.data.set(source.image.data as Uint8Array);context.putImageData(pixels,0,0);
@@ -269,9 +283,30 @@ export class CarlisleMarineNet {
     return{group,dispose:()=>{geometry.dispose();material.dispose();maps.forEach(t=>t.dispose());}};
   }
   dispose(){
-    if(--this.shared.refs===0){this.shared.geometry.dispose();this.shared.normal.dispose();this.shared.roughness.dispose();ropeResources.delete(this.resourceKey);}
+    if(--this.shared.refs===0){this.shared.geometry.dispose();this.shared.normal?.dispose();this.shared.roughness?.dispose();ropeResources.delete(this.resourceKey);}
     this.material.dispose();this.depth.dispose();this.distance.dispose();this.group.removeFromParent();
   }
+}
+
+/** A toon trampoline's bed: one flat sheet over the opening in the bed's colour, and a ring and a spot in the mark's
+ * colour laid 2 cm over it, every part fine enough to bend with the sheet. All of it is free to move: the shader pins
+ * the edges and the frame hides where they meet it. */
+function toonBed(x0:number,x1:number,z0:number,z1:number,paint:ToonBedPaint):THREE.BufferGeometry {
+  const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,r=Math.min(w,d)/2,STEP=.25;
+  const sheet=new THREE.PlaneGeometry(w,d,Math.max(8,Math.ceil(w/STEP)),Math.max(8,Math.ceil(d/STEP)));
+  // (rings with radial steps, the spot too, so that their faces follow the sheet's bend and do not cut through it)
+  const ring=new THREE.RingGeometry(r*.46,r*.6,72,3),spot=new THREE.RingGeometry(r*.005,r*.15,40,3);
+  const paintIt=(geometry:THREE.BufferGeometry,color:THREE.ColorRepresentation,lift:number)=>{
+    geometry.rotateX(-Math.PI/2);geometry.translate(cx,lift,cz);
+    const n=geometry.attributes.position.count,c=new THREE.Color(color),colors=new Float32Array(n*3);
+    for(let i=0;i<n;i++)colors.set([c.r,c.g,c.b],i*3);
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometry.setAttribute('netMobility',new THREE.BufferAttribute(new Float32Array(n).fill(1),1));
+    return geometry;
+  };
+  const pieces=[paintIt(sheet,paint.bed,0),paintIt(ring,paint.mark,.02),paintIt(spot,paint.mark,.02)];
+  const geometry=mergeGeometries(pieces);pieces.forEach(piece=>piece.dispose());
+  return geometry;
 }
 
 function braidedMaps() {
