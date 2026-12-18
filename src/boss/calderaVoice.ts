@@ -145,7 +145,7 @@ export const colossusVoice = {
   roar(seconds = 2.1): void {
     sfx.synth('colossusRoar', (ctx, out, now) => { throat(ctx, out, now, seconds, 62, 0.72, 0.6); return seconds + 0.2; }, 0.85);
   },
-  /** Struck in the eye. */
+  /** Beaten: his long howl as he sinks. */
   howl(seconds = 1.5): void {
     sfx.synth('colossusHowl', (ctx, out, now) => { throat(ctx, out, now, seconds, 104, 0.7, 0.42); return seconds + 0.2; }, 0.8);
   },
@@ -202,9 +202,9 @@ export const colossusVoice = {
       return 0.7;
     }, 0.7);
   },
-  /** A blow to his eye: glass, and something heavy under it. */
-  eyeStrike(): void {
-    sfx.synth('colossusEyeStrike', (ctx, out, now) => {
+  /** A stomp on the gem on the back of his hand: glass, and something heavy under it. */
+  stung(): void {
+    sfx.synth('colossusStung', (ctx, out, now) => {
       for (const [pitch, level, at] of [[1318, 0.3, 0], [1976, 0.22, 0.012], [2637, 0.2, 0.02], [3951, 0.12, 0.035], [988, 0.2, 0.05]] as const)
         tone(ctx, out, now, { type: 'triangle', from: pitch, to: pitch * 0.94, gain: level, decay: 0.9, at });
       hiss(ctx, out, now, { type: 'highpass', from: 3000, to: 7000, gain: 0.55, attack: 0.002, decay: 0.22 });
@@ -212,7 +212,7 @@ export const colossusVoice = {
       return 1.1;
     }, 0.85);
   },
-  /** His eyes come open: the moment to strike. */
+  /** The gem on a flat hand lights: the moment to strike. */
   opening(): void {
     sfx.synth('colossusOpening', (ctx, out, now) => {
       tone(ctx, out, now, { type: 'triangle', from: 660, to: 1320, gain: 0.2, attack: 0.03, decay: 0.5, glide: 0.2 });

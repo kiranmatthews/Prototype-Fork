@@ -13,8 +13,8 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // stands still with one of his blows (not a fall), then stand him back at the spawn.
 // Part two steps the debug stops (K and L): each is a round, at its own checkpoint.
 // Part three plays the fight by device input alone, on foot and on the board, from the first round to
-// his fall: getting on and off the board, dropping in, pumping, popping out, jumping into his eye and
-// stomping his hand.
+// his fall: getting on and off the board, dropping in, pumping, popping out, and stomping each hand he
+// leaves lying flat on a deck (the only part of him that can be struck).
 const ID = 'caldera-vert', SLOT = 'crab-chief';
 const MOVES = { 1: ['hammer', 'punch'], 2: ['poke', 'grab'], 3: ['toss', 'bite'] };
 
@@ -22,7 +22,7 @@ await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
   const registry = await r.server.ssrLoadModule('/src/level.ts');
   const campaign = await r.server.ssrLoadModule('/src/campaign.ts');
-  const { TITAN_LIP_X: LIP, TITAN_END_X: END, TITAN_DECK_Y: DECK } = r.sourceModule;
+  const { TITAN_LIP_X: LIP, TITAN_DECK_Y: DECK } = r.sourceModule;
 
   // The slot keeps its durable progress key; the level in it has an id of its own.
   assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
@@ -70,7 +70,9 @@ await withBlockworksRuntime(async r => {
       seen[d.round].add(d.move);
     }
     if (d.health !== last.health && !(last.state === 'dead' || p.state === 'dead')) {
-      events.push({ t: time(), hit: d.health, window: before.window, rider: pos });
+      // (the hand he left flat, as it lay when the step began: a hit lifts it away within the step)
+      const flat = before.solids.find(solid => solid.name.includes('flat hand'));
+      events.push({ t: time(), hit: d.health, window: before.window, rider: pos, flat: flat ? [flat.x0, flat.x1, flat.y1].map(round) : null });
       if (d.health < last.health) {
         assert.equal(d.health, last.health - 1, 'one blow, one point');
         assert.ok(last.vulnerable, 'only an open window can be struck');
@@ -131,12 +133,12 @@ await withBlockworksRuntime(async r => {
     if ((d.move === 'hammer' || d.move === 'grab') && pending) avoid = d.side;
     if (d.move === 'poke' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
     if (d.move === 'flick' && pending) avoid = 1;
-    if (d.move === 'toss' && d.extra) avoid = 2; // both deck ends
+    if (d.move === 'toss' && d.extra && d.beat <= 1) avoid = 2; // a clap: both deck ends
+    if (d.move === 'toss' && d.beat === 3) avoid = d.side; // the slap after the catch
     const flat = d.solids.find(s => s.name.includes('flat'));
     if (d.vulnerable && d.window === 'back' && flat) { want = 'hand'; target = (flat.x0 + flat.x1) / 2; }
-    if (d.vulnerable && d.window === 'face' && d.faceMode === 'deck') { want = 'jump'; target = d.faceSide * (END - 3.6); }
     if (onDeck && (avoid === side || avoid === 2) && want !== 'deck') want = 'pipe';
-    const outSide = want === 'hand' || want === 'jump' ? Math.sign(target) : (avoid && avoid !== 2 ? -avoid : side);
+    const outSide = want === 'hand' ? Math.sign(target) : (avoid && avoid !== 2 ? -avoid : side);
     const out = { moveX: 0, jumpHeld: false, grabHeld: false };
     if (air) bot.chargeT = 0;
     if (perched) {
@@ -148,12 +150,12 @@ await withBlockworksRuntime(async r => {
       if (board) {
         const rollingIn = Math.sign(p.speed) * Math.sign(p.axisF.x) === -side && Math.abs(p.speed) > 1;
         if (!(want === 'pipe' && rollingIn)) out.grabHeld = true; // Circle: brake, and off the board
-      } else if (want === 'pipe' || Math.sign(target || side) !== side && (want === 'hand' || want === 'jump')) {
+      } else if (want === 'pipe' || Math.sign(target || side) !== side && want === 'hand') {
         out.moveX = -side; // to the coping: the board is taken there (and across, for the other deck)
-      } else if (want === 'jump' || want === 'hand') {
-        const dx = target - x, reach = want === 'hand' ? (flat.x1 - flat.x0) / 2 + 2.2 : 2.2;
+      } else if (want === 'hand') {
+        const dx = target - x, reach = (flat.x1 - flat.x0) / 2 + 2.2;
         out.moveX = Math.abs(dx) > .4 ? Math.sign(dx) : 0;
-        if (Math.abs(dx) < reach) { bot.chargeT += dt; out.jumpHeld = bot.chargeT < (want === 'hand' ? .16 : .06); }
+        if (Math.abs(dx) < reach) { bot.chargeT += dt; out.jumpHeld = bot.chargeT < .16; }
         else bot.chargeT = 0;
       } else {
         // Out of the pipe for a blow into it: stand a little way in from the lip.
@@ -162,7 +164,7 @@ await withBlockworksRuntime(async r => {
       }
     } else if (air && !hang && (onDeck || p.pos.y > DECK - .2 && ax > LIP + .3)) {
       // A jump or a pop-out over a deck: steer onto the target, or keep clear of the lip.
-      if (want === 'hand' || want === 'jump') out.moveX = Math.abs(target - x) > .3 ? Math.sign(target - x) : 0;
+      if (want === 'hand') out.moveX = Math.abs(target - x) > .3 ? Math.sign(target - x) : 0;
       else out.moveX = want === 'pipe' ? 0 : outSide;
     } else if (want === 'pipe') {
       bot.popped = false;
@@ -209,6 +211,16 @@ await withBlockworksRuntime(async r => {
   assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.round, 3);
   assert.ok(report.deaths <= 2, `a rider who reads his blows survives the fight (${report.deaths} deaths)`);
   assert.ok(report.fightSeconds < 180, `the fight is over in three minutes (${report.fightSeconds} s)`);
+  // Nine blows took him down. (A death gives a round's points back and they are struck again, so count the blows
+  // that took him to a new low.)
+  const hits = events.filter(e => 'hit' in e);
+  const lows = hits.filter((e, i) => hits.slice(0, i).every(h => h.hit > e.hit));
+  assert.deepEqual(lows.map(e => e.hit), [8, 7, 6, 5, 4, 3, 2, 1, 0], `nine blows (${JSON.stringify(hits.map(e => e.hit))})`);
+  // Every one landed on the back of a hand he left lying flat, the rider on it within the hit test's own reach
+  // (stood on it, or slammed onto it).
+  const onFlat = e => e.window === 'back' && !!e.flat && e.rider[0] + .5 > e.flat[0] && e.rider[0] - .5 < e.flat[1] &&
+    e.rider[1] > e.flat[2] - .6 && e.rider[1] < e.flat[2] + 1.2;
+  assert.ok(hits.every(onFlat), `each on the back of a flat hand (${JSON.stringify(hits)})`);
   // Every round threw the blows that belong to it, and none from another round.
   for (const n of [1, 2, 3]) for (const move of MOVES[n]) assert.ok(seen[n].has(move), `round ${n}: ${move}`);
   for (const n of [1, 2, 3]) for (const move of seen[n])

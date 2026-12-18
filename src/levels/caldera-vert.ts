@@ -46,10 +46,11 @@ const components: CustomComponent[] = [
     wallRise: [S.wall, S.wall], wallDeck: [S.deck, S.deck], tex: 'solid', color: '#c4c4c4', grp: GR.stage,
     nm: 'Stage: the pipe and its decks' },
   // A kerb at each deck end: a board popped out of a high air, or rolled off a kick, stops at the end of
-  // the stage instead of leaving it.
-  { t: 'platform', p: [r(-TITAN_END_X + 0.25), r(TITAN_DECK_Y + 0.5), 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
+  // the stage instead of leaving it. They are walls, not platforms, so they have no top to catch: a kerb a
+  // metre high is no ledge to hang from with the feet on the deck.
+  { t: 'wall', p: [r(-TITAN_END_X + 0.25), TITAN_DECK_Y, 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
     grp: GR.stage, nm: 'Stage: west deck kerb' },
-  { t: 'platform', p: [r(TITAN_END_X - 0.25), r(TITAN_DECK_Y + 0.5), 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
+  { t: 'wall', p: [r(TITAN_END_X - 0.25), TITAN_DECK_Y, 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
     grp: GR.stage, nm: 'Stage: east deck kerb' },
   // Round 2 begins by the west coping (his grip takes the far end of that deck), round 3 by the east one.
   { t: 'checkpoint', p: [r(-TITAN_LIP_X - 1.6), TITAN_DECK_Y, 0], grp: GR.rounds, nm: 'Round 2: the grip' },

@@ -528,7 +528,7 @@ These original media files are also pinned. Native park audio uses its own asset
 | [185](../src/boss/calderaVoice.ts#L185) | `fire` | `sfx.synth('colossusFire', …)` |
 | [187](../src/boss/calderaVoice.ts#L187) | `lfo` | `ctx.createOscillator()` |
 | [199](../src/boss/calderaVoice.ts#L199) | `kick` | `sfx.synth('colossusKick', …)` |
-| [207](../src/boss/calderaVoice.ts#L207) | `eyeStrike` | `sfx.synth('colossusEyeStrike', …)` |
+| [207](../src/boss/calderaVoice.ts#L207) | `stung` | `sfx.synth('colossusStung', …)` |
 | [217](../src/boss/calderaVoice.ts#L217) | `opening` | `sfx.synth('colossusOpening', …)` |
 | [225](../src/boss/calderaVoice.ts#L225) | `crack` | `sfx.synth('colossusCrack', …)` |
 | [236](../src/boss/calderaVoice.ts#L236) | `collapse` | `sfx.synth('colossusCollapse', …)` |

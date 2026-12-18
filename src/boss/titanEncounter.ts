@@ -15,18 +15,21 @@ import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStag
 // would do to a rider is handed to the rider as a pull (EncounterRider.frame) or a throw (launch),
 // measured from the stage's own motion, so every round's stage behaves the way it is drawn.
 //
-// Round 1, THE SEE-SAW. The stage rocks on a pillar. He hammers the deck you are on: the far end
-// kicks up and throws whoever stands on it into the air. After each slam he leans in to look for
-// you; air (or be thrown) into his face. Now and then an open hand sweeps the decks.
-// Round 2, THE GRIP. He tears the stage off the pillar and holds it by its west end. It sways and
-// tilts on slick decks; the free east end drops into the abyss. His other hand pokes, flicks and
-// grabs. A grab that misses leaves his hand flat on the deck: stomp the gem on its back.
-// Round 3, THE TOSS. He holds the stage by both ends and throws it up and catches it. In the air
-// the stage is light: airs float, and at the top his eyes are within reach. Between tosses he bites
-// at a lip and claps the deck ends.
+// His one weak point is the back of his hand. Each opening is a hand left lying flat on a deck, glowing
+// hot with the gem on its back alight: stand on it or slam onto it. Nothing else of him can be struck.
 //
-// Every blow is announced on the stage first (titanArena marks); every hand that strikes is pinned
-// to where the rules say it lands; the colliders a rider stands on are the hands themselves.
+// Round 1, THE SEE-SAW. The stage rocks on a pillar. He slaps the deck you are on: the far end kicks up
+// and throws whoever stands on it into the air, and the hand stays stuck flat on the deck it hit. Now
+// and then his fist drives down into the pipe instead.
+// Round 2, THE GRIP. He tears the stage off the pillar and holds it by its west end. It sways and tilts
+// on slick decks; the free east end drops into the abyss. His other hand pokes, flicks and grabs: a grab
+// comes down flat on the east deck and stays there.
+// Round 3, THE TOSS. He holds the stage by both ends and throws it up and catches it; in the air the
+// stage is light and airs float. Each catch, he slaps the deck you are on flat with one hand while the
+// other holds the stage. Between tosses he bites into the pipe and claps the deck ends.
+//
+// Every blow is announced on the stage first (titanArena marks); every hand that strikes is pinned to
+// where the rules say it lands; the colliders a rider stands on are the hands themselves.
 
 const DECK = TITAN_DECK_Y, LIP = TITAN_LIP_X, END = TITAN_END_X;
 const FLAT = TITAN_STAGE.flatHalf, WALL = TITAN_STAGE.wall;
@@ -49,12 +52,37 @@ const SEESAW_PIVOT: Vec2 = { x: 0, y: -TITAN_STAGE.keel };
 // The kick is sudden and stops hard; the return is slow and never overshoots: a rider high over a stage
 // that turns under him is carried sideways by every degree it turns (19 m up, 14 degrees is 4.7 m).
 const SEESAW_STOP = .25, SEESAW_W = 1.9, SEESAW_ZETA = 1, SEESAW_KICK = 2.05;
-const HAMMER_X = 11.4;
 /** A fist's blow is for a deck: the pipe beside it, and a vert air over its coping, are clear of it. */
 const DECK_CLEAR = LIP + .6, OVER_DECK = DECK + .35;
-/** The back of a flat hand (half its width), and the gap it keeps from the lip. */
-const FLAT_HALF = 2.4, FLAT_LIP = 1;
-const PLANTED = 1.35;
+/** A hand laid flat on a deck (a slap, a grab, a slap after a catch): its palm is this wide each side of its
+ * middle, and keeps FLAT_LIP from the coping, so it covers the deck from there to past its end (a pop-out low
+ * in the hang never meets its side as a wall). Its wrist is behind the stage, its fingers out over the deck's
+ * front edge; the back of the hand is the ground stood on, PALM_TOP high (a charged jump from the deck). */
+const PALM_HALF = 1.55 * SIZE, FLAT_LIP = 1, PRONE_X = LIP + FLAT_LIP + PALM_HALF, PRONE_Z = -4.2;
+const PALM_Y = DECK + .9, PALM_TOP = DECK + 2.05;
+/** How long each round leaves a flat hand down (s): time to come out of the pipe, cross to it and get on. */
+const PRONE_TIME = [5.2, 5.4, 4.2] as const;
+/** A holding hand's wrist (east; x mirrors for the west): just past the stage's end, under its slab and behind its
+ * back face, so the palm cradles the outer bottom corner. A hand on its way to a hold comes this far further out
+ * first, round the end of the deck rather than through it. */
+const GRIP_X = END + 1, GRIP_Y = -TITAN_STAGE.keel - .9, GRIP_Z = -4.4, GRIP_OUT = 6;
+/** How long a slapping hand takes from its hold, round the end of the stage, to over the deck (s). */
+const SLAP_LEAVE = .65;
+/** A clap's wrists: the palms stand up from just over the decks. (Three metres down, as they were, the hands came in
+ * through the ends of the stage and stood half sunk in its decks.) */
+const CLAP_Y = DECK + .3;
+const flatShape = (edit: (shape: HandShape) => void): HandShape => { const shape = createHandShape(HAND_SHAPES.slam); edit(shape); return shape; };
+/** A hand slapped down flat, its thumb kept in to the palm: splayed, the thumb lay over the coping into the pipe. */
+const FLAT_SLAM = flatShape(shape => { shape.thumb = .75; shape.curl.thumb = [.4, .65, .6]; });
+/** Pressed flat on a deck: the fingers hooked down over its front edge, the thumb tucked under the palm. Laid
+ * straight out they stood ten metres out of the deck toward the lens. */
+const FLAT_HOLD = flatShape(shape => {
+  shape.spread = .3; shape.cup = 0; shape.thumb = .95; shape.curl.thumb = [.65, .85, .8];
+  for (const digit of ['index', 'middle', 'ring', 'pinky'] as const) shape.curl[digit] = [.85, .15, .05];
+});
+/** Closing on nothing as a grab lands, the thumb kept in as it is pressed flat: the claw's own thumb reached over the
+ * coping into the pipe's wall. */
+const GRAB_CLAW = (() => { const shape = createHandShape(HAND_SHAPES.claw); shape.thumb = FLAT_HOLD.thumb; shape.curl.thumb = [...FLAT_HOLD.curl.thumb]; return shape; })();
 /** A blow into the pipe fills it to just inside its copings and this high: a vert air over a coping is clear. */
 const PIPE_CLEAR = LIP - .7, PIPE_TOP = DECK + 3;
 /** The see-saw's pillar gives under a blow into the pipe and springs the stage back up (Hz, damping). */
@@ -68,9 +96,7 @@ const HOLD_LIFT = 2.7;
 const TOSS_SPEED = 16, TOSS_GRAVITY = 22;
 
 const HINTS = {
-  fist: 'Get clear of his fist!',
-  face: 'Air into his eye!',
-  jump: 'Jump into his eye!',
+  hand: 'Get clear of his hand!',
   pipe: 'Out of the pipe!',
   slick: 'Slick deck! Mind the tilt!',
   finger: 'Dodge his finger!',
@@ -115,8 +141,10 @@ interface Move {
   extra: boolean;
   /** Which beat of the move has been reached (for one-shot events). */
   beat: number;
-  /** When the move's last beat began (a grab's hand lifting away), in move time. */
+  /** When the move's last beat began (a hand lifting away), in move time. */
   since: number;
+  /** The rider stomped the hand this move laid down: it is snatched away, not dragged free. */
+  stung: boolean;
 }
 
 /** What one hand is told to do this step, before it is carried into the world. */
@@ -181,11 +209,7 @@ class Solid {
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
 const _p2: Vec2 = { x: 0, y: 0 }, _q2: Vec2 = { x: 0, y: 0 };
-const _carry = new THREE.Vector3();
-const _lensRider = new THREE.Vector3(), _lensTarget = new THREE.Vector3();
-/** The screen shape the simulation frames for when it carries his eyes onto the play plane (any 16:9 or
- * wider screen frames the same; a narrower one stands the lens back a little, and the eye moves by cm). */
-const SIM_ASPECT = 16 / 9;
+const _carry = new THREE.Vector3(), _wait = new THREE.Vector3();
 
 export class TitanEncounter implements BossEncounter {
   readonly maxHealth = MAX_HEALTH;
@@ -203,7 +227,7 @@ export class TitanEncounter implements BossEncounter {
   private readonly arena: TitanArena;
   private readonly checkpoints: Checkpoint[];
   private readonly stageMeshes: THREE.Mesh[] = [];
-  private readonly solids: Record<'fistL' | 'fistR' | 'flat' | 'holdW' | 'holdE', Solid>;
+  private readonly solids: Record<'fistL' | 'fistR' | 'flatL' | 'flatR', Solid>;
   private readonly solidList: Solid[];
   private readonly solidMaterial = new THREE.MeshBasicMaterial({ visible: false });
   private readonly solidGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -220,8 +244,6 @@ export class TitanEncounter implements BossEncounter {
   private roundOver = false;
   private riderDead = false;
   private viewport = 720;
-  /** The lens's eye as the simulation sees it (see measureFace). */
-  private readonly eye = new THREE.Vector3(0, 12, 90);
   private bankDue = true;
   private lastPresent = 0;
 
@@ -265,15 +287,14 @@ export class TitanEncounter implements BossEncounter {
   private readonly fromRate = { x: 0, y: 0, rho: 0 };
   private stepDt = 1 / 60;
 
-  // The face, and its windows.
+  // His lean and look, and the opening: a hand flat on a deck, its back the one place he can be struck.
   private readonly faceWant = new THREE.Vector3();
   private faceControl = 0;
   private faceLean = 0;
   private window = 0;
-  private windowKind: 'face' | 'back' | null = null;
-  private readonly faceLevel = new THREE.Vector3();
+  private windowKind: 'back' | null = null;
+  private windowSide: Side = 'l';
   private readonly faceWorld = new THREE.Vector3();
-  private faceRadius = 4;
   private readonly offset = new THREE.Vector3();
   private readonly offsetRate = new THREE.Vector3();
   private readonly offsetWant = new THREE.Vector3();
@@ -281,9 +302,8 @@ export class TitanEncounter implements BossEncounter {
   /** A move that places his whole body itself (rising, sinking) sets this for the step. */
   private readonly bodyForce = new THREE.Vector3();
   private bodyForced = false;
-  /** The toss's vertical speed, and the hands let go of the stage while it flies. */
+  /** The toss's vertical speed. */
   private tossRate = 0;
-  private released = false;
   private readonly lookWant = new THREE.Vector3();
   private lookOn = 0;
   private pitchWant = 0;
@@ -330,8 +350,8 @@ export class TitanEncounter implements BossEncounter {
     data?.components.forEach((c, i) => { if (c.t === 'vertramp' || (c.t === 'platform' && c.grp === 1)) stage.add(i); });
     for (const mesh of level.groundMeshes) if (stage.has(mesh.userData.editorIdx as number)) this.stageMeshes.push(mesh);
     const solid = (name: string): Solid => new Solid(`Titan ${name}`, this.solidGeometry, this.solidMaterial);
-    this.solids = { fistL: solid('left fist'), fistR: solid('right fist'), flat: solid('flat hand'),
-      holdW: solid('west end hold'), holdE: solid('east end hold') };
+    this.solids = { fistL: solid('left fist'), fistR: solid('right fist'), flatL: solid('left flat hand'),
+      flatR: solid('right flat hand') };
     this.solidList = Object.values(this.solids);
     level.addCollisionSurfaces(this.solidList.map(s => s.mesh), []);
     const intent = (): HandIntent => ({ stage: false, at: new THREE.Vector3(), aim: new THREE.Vector3(0, 0, 1),
@@ -342,7 +362,7 @@ export class TitanEncounter implements BossEncounter {
   }
 
   private static blankMove(kind: MoveKind): Move {
-    return { kind, t: 0, last: -1, windup: 0, side: 'l', s: 1, x: 0, extra: false, beat: 0, since: 0 };
+    return { kind, t: 0, last: -1, windup: 0, side: 'l', s: 1, x: 0, extra: false, beat: 0, since: 0, stung: false };
   }
 
   // ---- what the game reads -------------------------------------------------------------------
@@ -361,6 +381,7 @@ export class TitanEncounter implements BossEncounter {
 
   present(alpha: number): void {
     this.frame.present(alpha);
+    this.rig.present(alpha);
     this.world.matrix.copy(this.frame.inverse);
     this.world.matrixWorldNeedsUpdate = true;
     const now = performance.now() / 1000;
@@ -429,9 +450,9 @@ export class TitanEncounter implements BossEncounter {
     this.pattern = 0;
     this.arena.setRound(round);
     this.setSlick(round > 1);
-    this.rho = 0; this.rhoRate = 0; this.pressing = 0; this.bounce = 0; this.bounceRate = 0; this.faceMode = 'lip';
+    this.rho = 0; this.rhoRate = 0; this.pressing = 0; this.bounce = 0; this.bounceRate = 0;
     this.swayT = 0; this.swayGain = 0; this.swayPhase = 0; this.swayAmp = .1; this.jolt = 0; this.joltRate = 0;
-    this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.breath = 0; this.breathRate = 0; this.released = false; this.secondFist = null;
+    this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.breath = 0; this.breathRate = 0;
     this.window = 0; this.windowKind = null; this.vulnerable = false;
     this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.lookOn = 0; this.pitchWant = 0;
     this.loiter = 0; this.lift = 0; this.hint = null;
@@ -457,7 +478,7 @@ export class TitanEncounter implements BossEncounter {
       this.cut = true;
       this.riderFresh = true;
     }
-    if (opening === 'intro' || opening === 'ready') this.hint = round === 1 && this.firstHammer ? HINTS.fist : round === 2 ? HINTS.slick : null;
+    if (opening === 'intro' || opening === 'ready') this.hint = round === 1 && this.firstHammer ? HINTS.hand : round === 2 ? HINTS.slick : null;
   }
 
   dispose(): void {
@@ -480,11 +501,11 @@ export class TitanEncounter implements BossEncounter {
       windup: this.move.windup, target: +this.move.x.toFixed(2), vulnerable: this.vulnerable, window: this.windowKind,
       hint: this.hint, defeated: this.defeated, canFinish: this.canFinish,
       pose: { x: +pose.x.toFixed(3), y: +pose.y.toFixed(3), rho: +pose.rho.toFixed(4) },
-      face: this.faceLevel.toArray().map(v => +v.toFixed(2)),
       hazards: this.hazards.map(h => ({ ...h.box, cause: h.cause })),
       solids: this.solidList.filter(s => s.active).map(s => ({ name: s.mesh.name, ...s.box })),
       slick: this.slick, lift: +this.lift.toFixed(2), pressing: this.pressing, viewport: this.viewport,
-      faceSide: this.faceSide, faceMode: this.faceMode, windowLeft: +this.window.toFixed(2), side: this.move.s, extra: this.move.extra,
+      windowSide: this.windowSide, windowLeft: +this.window.toFixed(2), side: this.move.s, extra: this.move.extra,
+      beat: this.move.beat,
       rig: this.rig.diagnostics,
     };
   }
@@ -567,45 +588,35 @@ export class TitanEncounter implements BossEncounter {
   private applyHits(rider: EncounterRider): void {
     // (a won round takes no more hits until the next one starts)
     if (!this.vulnerable || !this.windowKind || this.roundOver || this.defeated) return;
-    const p = rider.position;
-    if (this.windowKind === 'face') {
-      const cx = p.x, cy = p.y + 1.3;
-      const d = Math.hypot(cx - this.faceLevel.x, cy - this.faceLevel.y);
-      if (d > this.faceRadius + 1.1) return;
-      // Struck, the eye throws him back toward the pipe (a vert air just falls away down its face).
-      rider.rebound(-(Math.sign(p.x) || 1) * 6, 11);
-      this.landHit('face');
-      return;
-    }
-    // The gem on the back of a flat hand: stood on, or slammed onto.
-    const flat = this.solids.flat;
+    // The back of the flat hand, as drawn: stood on, or slammed onto (the rider's own width over it).
+    const flat = this.flatFor(this.windowSide);
     if (!flat.active) return;
+    const p = rider.position, b = flat.box;
     const on = rider.supported && rider.groundMesh === flat.mesh;
-    const slammed = rider.slamming && p.x > flat.box.x0 - .8 && p.x < flat.box.x1 + .8 && p.y < flat.box.y1 + 1.2 && p.y > flat.box.y1 - .6;
+    const slammed = rider.slamming && p.x + .5 > b.x0 && p.x - .5 < b.x1 && p.y < b.y1 + 1.2 && p.y > b.y1 - .6;
     if (!on && !slammed) return;
     // The hand bucks him off, back toward the pipe: out, stomp, and home in one movement.
     rider.rebound(-(Math.sign(p.x) || 1) * 5.5, 15);
-    this.landHit('back');
+    this.landHit();
   }
 
-  private landHit(kind: 'face' | 'back'): void {
+  private landHit(): void {
+    const side = this.windowSide;
     this.health = Math.max(0, this.health - 1);
     this.vulnerable = false;
     this.windowKind = null;
     this.window = 0;
     this.hitStop = .11;
-    this.shake = Math.max(this.shake, .75);
-    this.rig.flinch(kind === 'face' ? 1.2 : .8);
+    this.shake = Math.max(this.shake, .8);
+    this.rig.flinch(1);
     this.rig.glow.flash = 1;
-    if (kind === 'face') voice.eyeStrike(); else voice.grunt();
+    this.rig.glow.back[side] = 0;
+    this.rig.impact(side, 1);
+    voice.stung();
     this.hint = null;
-    if (kind === 'back') {
-      this.rig.glow.back.l = 0;
-      this.rig.impact('l', 1);
-      this.solids.flat.park();
-      if (this.move.kind === 'grab') this.move.beat = 9; // the hand snatches itself away
-      this.loiter = 0; // (the hand is what he was out on the deck for)
-    }
+    this.flatFor(side).park();
+    this.move.stung = true; // the hand is snatched away
+    this.loiter = 0; // (the hand is what he was out on the deck for)
     if (this.health <= 0) { this.defeat(); return; }
     if (this.health === ROUND_HEALTH[1] || this.health === ROUND_HEALTH[2]) this.roundOver = true;
   }
@@ -638,33 +649,20 @@ export class TitanEncounter implements BossEncounter {
     this.rig.update(dt);
     this.measureHands();
     this.measureFace();
-    this.placeHolds();
     this.arena.update(dt);
     this.hideCheckpoints();
     this.vulnerable = this.windowKind !== null && this.window > 0;
-    this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes,
-      this.defeated ? .05 : this.windowKind === 'face' ? 1.25 : .55, 1 - Math.exp(-dt * 6));
+    this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes, this.defeated ? .05 : .55, 1 - Math.exp(-dt * 6));
     if (this.window > 0) {
       this.window -= dt;
       if (this.window <= 0) {
-        this.windowKind = null; this.rig.glow.back.l = 0;
+        this.windowKind = null; this.rig.glow.back[this.windowSide] = 0;
         // (the opening's line goes with it, so it cannot stand over the next blow's windup)
-        if (this.hint === HINTS.face || this.hint === HINTS.jump) this.hint = null;
+        if (this.hint === HINTS.stomp) this.hint = null;
       }
     }
     if (this.round === 2 && this.riderPos.x > LIP + 2.2 && !this.riderDead) this.loiter += dt;
     else this.loiter = Math.max(0, this.loiter - dt * 2);
-  }
-
-  /** His hands on the stage's ends are walls at the ends: the west in the second round, both in the third. */
-  private placeHolds(): void {
-    const kind = this.move.kind;
-    const west = (this.round === 2 && !this.defeated) || (kind === 'tear' && this.move.t > 1.4) ||
-      (this.round === 3 && !this.released && kind !== 'defeat');
-    const east = (this.round === 3 && !this.released && kind !== 'defeat') || (kind === 'shift' && this.move.t > 1.6);
-    // (as tall as his fingers stand over the deck: a float off a toss comes down against them, not past them)
-    if (west) this.solids.holdW.place({ x0: -END - 2.0, x1: -END + 1.25, y0: -3.6, y1: DECK + 5 }); else this.solids.holdW.park();
-    if (east) this.solids.holdE.place({ x0: END - 1.25, x1: END + 2.0, y0: -3.6, y1: DECK + 5 }); else this.solids.holdE.park();
   }
 
   /** The checkpoints the fight owns are never seen or touched. */
@@ -830,15 +828,49 @@ export class TitanEncounter implements BossEncounter {
     }
   }
 
-  /** A hand holding an end of the stage: palm on the end face, fingers up and curled over the deck. */
+  /** A hand holding an end of the stage from beneath: the palm cradles the slab's outer bottom corner, the thumb
+   * stands up the end face and the fingers reach forward along the corner. Nothing of a hand that only holds lies
+   * on a deck or in the pipe. (Palm on the end face with the fingers curled over the deck, as it was, laid a
+   * harmless hand across the deck the rider stands on.) */
   private gripIntent(side: Side, hand: HandIntent): void {
     const k = sideSign(side);
     hand.stage = true;
-    hand.at.set(k * (END + 1.35), -3.4, -.4);
-    hand.aim.set(0, 1, .12).normalize();
-    hand.dorsal.set(k, 0, 0);
-    copyHandShape(hand.shape, HAND_SHAPES.grip);
+    hand.at.set(k * GRIP_X, GRIP_Y, GRIP_Z);
+    hand.aim.set(0, 0, 1);
+    hand.dorsal.set(k * Math.SQRT1_2, -Math.SQRT1_2, 0);
+    copyHandShape(hand.shape, HAND_SHAPES.cradle);
     hand.follow = 6; hand.damping = .8; hand.fingerFollow = 5; hand.pin = true;
+  }
+
+  /** A hand on its way to its hold, `p` from 0 to 1: it heads for a point GRIP_OUT beyond the hold, round the
+   * outside of the stage's end, and slides in under the corner as `p` ends. Unpinned. */
+  private gripApproach(side: Side, hand: HandIntent, p: number): void {
+    this.gripIntent(side, hand);
+    hand.at.x += sideSign(side) * GRIP_OUT * (1 - smooth(p));
+    hand.pin = false;
+  }
+
+  /** From its hold round the end of the stage to hover palm down over level (x, y), `p` from 0 to 1: out from
+   * under the corner, up beside the end, then in over the deck. Unpinned. (Straight from the hold to the deck,
+   * the hand went through the deck's end.) */
+  private gripLeave(side: Side, hand: HandIntent, x: number, y: number, p: number): void {
+    const k = sideSign(side), out = k * (GRIP_X + GRIP_OUT);
+    if (p < .6) {
+      this.gripIntent(side, hand);
+      const b = smooth((p - .15) / .45);
+      hand.at.set(k * GRIP_X + (out - k * GRIP_X) * smooth(p / .2), GRIP_Y + (y - GRIP_Y) * b, GRIP_Z + (PRONE_Z - GRIP_Z) * b);
+    } else this.flatIntent(hand, out + (x - out) * smooth((p - .6) / .4), y, HAND_SHAPES.open);
+    hand.pin = false; hand.follow = 6; hand.damping = .8;
+  }
+
+  /** Back from over a deck, lifted to level (x, y), to its hold, `p` from 0 to 1: out over the end at that
+   * height, down beside the end and in under the corner. Unpinned until it is there. */
+  private gripReturn(side: Side, hand: HandIntent, x: number, y: number, p: number): void {
+    const k = sideSign(side), out = k * (GRIP_X + GRIP_OUT), a = smooth(p / .4);
+    this.gripIntent(side, hand);
+    hand.at.set(x + (out - x) * a + (k * GRIP_X - out) * smooth((p - .75) / .25), y + (GRIP_Y - y) * smooth((p - .35) / .4),
+      PRONE_Z - 2 + (GRIP_Z - PRONE_Z + 2) * a);
+    hand.pin = p >= 1;
   }
 
   private writeHands(): void {
@@ -892,20 +924,10 @@ export class TitanEncounter implements BossEncounter {
 
   // ---- the head ------------------------------------------------------------------------------
 
-  /** The eyes' midpoint, carried onto the play plane along the lens's line, in level space. The lens is the
-   * shot's own solution on this step's pose, never the smoothed and shaken one drawn: a strike lands alike at
-   * any frame rate, in a replay and headless. */
+  /** The eyes' midpoint (world): what the body steps to bring to a wanted point. */
   private measureFace(): void {
     const eyes = this.rig.colliders.eyes;
     this.faceWorld.copy(eyes[0]).add(eyes[1]).multiplyScalar(.5);
-    _v.copy(this.faceWorld);
-    this.toWorld(this.riderPos.x, this.riderPos.y, 0, _lensRider);
-    this.solveShot(this.frame.pose, _lensRider, this.eye, _lensTarget, SIM_ASPECT);
-    if (Math.abs(this.eye.z - _v.z) > 1) {
-      const t = (0 - this.eye.z) / (_v.z - this.eye.z);
-      if (t > 0 && t < 2) _v.sub(this.eye).multiplyScalar(t).add(this.eye);
-    }
-    this.toLevel(_v, this.faceLevel);
   }
 
   /** Lean in so the face comes to level (x, y), just behind the play plane; 0..1 how much. */
@@ -969,7 +991,7 @@ export class TitanEncounter implements BossEncounter {
       case 'intro': return this.stepIntro(m);
       case 'ready': return this.stepReady(m);
       case 'idle': return this.stepIdle(m);
-      case 'hammer': return this.stepHammer(m, dt);
+      case 'hammer': return this.stepHammer(m);
       case 'punch': return this.stepPunch(m);
       case 'tear': return this.stepTear(m, dt);
       case 'poke': return this.stepPoke(m);
@@ -1009,9 +1031,8 @@ export class TitanEncounter implements BossEncounter {
       }
       const s = Math.abs(x) > 1.2 ? Math.sign(x) : (step % 2 ? 1 : -1);
       this.begin('hammer', m => {
-        m.s = s; m.side = s > 0 ? 'l' : 'r'; m.x = s * HAMMER_X;
+        m.s = s; m.side = s > 0 ? 'l' : 'r'; m.x = s * PRONE_X;
         m.windup = (this.firstHammer ? 2.4 : [1.8, 1.55, 1.35][Math.min(2, hits)]) + this.escapeTime(s);
-        m.extra = hits >= 2 && step % 3 === 1;
       });
       this.firstHammer = false;
       return;
@@ -1021,7 +1042,8 @@ export class TitanEncounter implements BossEncounter {
       const s = x >= 0 ? 1 : -1;
       if (this.loiter > 1.6 && x > LIP) { this.begin('flick', m => { m.side = 'l'; m.windup = 1.05 - .1 * hits + this.escapeTime(1); }); return; }
       if (step % 2 === 1) {
-        this.begin('grab', m => { m.side = 'l'; m.s = s; m.windup = [1.6, 1.3, 1.1][Math.min(2, hits)] + this.escapeTime(s); m.x = this.grabRange(x, s); });
+        // (always the east deck: the west end is in his other hand)
+        this.begin('grab', m => { m.side = 'l'; m.s = 1; m.windup = [1.6, 1.3, 1.1][Math.min(2, hits)] + this.escapeTime(1); m.x = PRONE_X; });
         return;
       }
       // (A column, not the deck: off a board stood on it, a stride clears it.)
@@ -1058,37 +1080,31 @@ export class TitanEncounter implements BossEncounter {
 
   // Round 1 -----------------------------------------------------------------------------------
 
-  private stepHammer(m: Move, dt: number): void {
+  private stepHammer(m: Move): void {
     const side = m.side, hand = this.intents[side];
     const W = m.windup, STRIKE = .16;
-    const impactY = DECK;
-    const strike = this.strikeAt(this.knuckleOffset[side], m.x, impactY, _u);
     const high = 9.5;
     const mark = this.marks[side === 'l' ? 0 : 1];
-    hand.stage = true;
-    copyHandShape(hand.shape, HAND_SHAPES.fist);
-    hand.aim.set(0, -1, 0); hand.dorsal.set(-sideSign(side) * .25, 0, 1).normalize();
-    hand.fingerFollow = 7;
     this.lookOn = 1; this.toWorld(m.x, DECK, 0, this.lookWant);
     if (m.t < W) {
-      // Up over the deck, trembling at the top.
-      hand.at.set(strike.x, strike.y + high, 0);
-      hand.follow = 2.4; hand.damping = .62; hand.pin = false;
+      // Up over the deck, palm down and fingers spread, trembling at the top.
+      this.flatIntent(hand, m.x, PALM_Y + high, HAND_SHAPES.open);
+      hand.follow = 2.4; hand.damping = .62; hand.pin = false; hand.fingerFollow = 6;
       if (m.t > W - .22) {
         hand.pin = true;
         hand.at.x += Math.sin(this.time * 61) * .12; hand.at.y += Math.sin(this.time * 47) * .1;
       }
       mark.heat = clamp(m.t / W, .05, 1);
       this.markDeck(mark, m.s);
-      if (this.hint === null || this.hint === HINTS.face || this.hint === HINTS.jump) this.hint = HINTS.fist;
+      if (this.hint === null || this.hint === HINTS.stomp) this.hint = HINTS.hand;
       this.pitchWant = .05;
       return;
     }
     const after = m.t - W;
     if (after < STRIKE) {
       const u = after / STRIKE;
-      hand.pin = true;
-      hand.at.set(strike.x, strike.y + high * (1 - u * u), 0);
+      this.flatIntent(hand, m.x, PALM_Y + high * (1 - u * u), FLAT_SLAM);
+      hand.pin = true; hand.fingerFollow = 9;
       mark.heat = 1;
       this.markDeck(mark, m.s);
       if (u > .35) this.hazards.push({ box: onDeck(this.handBox[side], m.s), cause: 'crush' });
@@ -1097,92 +1113,94 @@ export class TitanEncounter implements BossEncounter {
     if (m.beat === 0) {
       m.beat = 1;
       // IMPACT. The near end goes down, the far end kicks up and stops hard: whoever is on it flies.
-      const kick = SEESAW_KICK * Math.min(1, Math.abs(m.x) / HAMMER_X);
-      this.rhoRate += -m.s * kick;
+      this.rhoRate += -m.s * SEESAW_KICK;
       this.pressing = -m.s;
       this.shake = Math.max(this.shake, .9);
       voice.slam(1);
       this.rig.impact(side, 1);
       mark.hide();
       this.hazards.push({ box: this.deckColumn(m.s), cause: 'crush' });
-      // He leans in over the end that kicked up, to see where the rider was thrown.
-      this.faceSide = -m.s; this.faceMode = 'lip';
-      this.openWindow('face', PLANTED + .8);
-      if (m.extra) {
-        // A second fist follows on the other deck before this one lifts.
-        const other: Side = side === 'l' ? 'r' : 'l';
-        m.beat = 2;
-        this.secondFist = { side: other, s: -m.s, t: 0 };
-      }
+      if (this.hint === HINTS.hand) this.hint = null;
     }
-    if (after < STRIKE + PLANTED) {
-      hand.pin = true;
-      hand.at.set(strike.x, strike.y, 0);
-      this.plantFist(side, m.s);
-      this.stepSecondFist(m, dt);
-      this.leanForFace();
-      return;
-    }
-    // Lift away; the stage springs back.
+    // Stuck flat on the deck it hit, holding that end down; a moment, then the gem on its back lights.
+    if (this.stepProne(m, side, m.s, after - STRIKE, PRONE_TIME[0])) return;
+    // Torn free, or snatched off the stomp: up and away, and the stage springs back.
     if (this.pressing === -m.s) this.pressing = 0;
-    hand.pin = false; hand.follow = 2.8; hand.damping = .7;
-    hand.at.set(strike.x, strike.y + 10, -2);
-    copyHandShape(hand.shape, HAND_SHAPES.relaxed);
-    const lifting = after - STRIKE - PLANTED;
-    if (lifting < .35) this.plantFist(side, m.s); else this.solidFor(side).park();
-    this.stepSecondFist(m, dt);
-    if (this.window > 0) this.leanForFace();
-    if (lifting > 1.1 && !this.secondFist) { this.solidFor(side).park(); this.next(); }
+    this.liftFlat(m, side, 10);
+    if (m.t > m.since + 1.1) this.next();
   }
 
-  /** The double hammer's second fist, on the other deck, while the first is still down. */
-  private secondFist: { side: Side; s: number; t: number } | null = null;
-  private stepSecondFist(m: Move, dt: number): void {
-    const second = this.secondFist;
-    if (!second) return;
-    second.t += dt;
-    const side = second.side, hand = this.intents[side];
-    const x = second.s * HAMMER_X;
-    const strike = this.strikeAt(this.knuckleOffset[side], x, DECK, _w);
-    const W = .8, STRIKE = .15;
-    // Struck in the eye while it wound up: the round is his loss, and the fist is never swung.
-    if ((this.roundOver || this.defeated) && second.t < W) { this.secondFist = null; return; }
-    const mark = this.marks[side === 'l' ? 0 : 1];
+  // ---- a hand laid flat: the opening -------------------------------------------------------------
+
+  private flatFor(side: Side): Solid { return side === 'l' ? this.solids.flatL : this.solids.flatR; }
+
+  /** A hand palm down over level (x, y): its wrist behind the stage, its fingers out toward the lens. */
+  private flatIntent(hand: HandIntent, x: number, y: number, shape: HandShape): void {
     hand.stage = true;
-    copyHandShape(hand.shape, HAND_SHAPES.fist);
-    hand.aim.set(0, -1, 0); hand.dorsal.set(-sideSign(side) * .25, 0, 1).normalize(); hand.fingerFollow = 7;
-    if (second.t < W) {
-      hand.at.set(strike.x, strike.y + 9.5, 0); hand.follow = 3.2; hand.damping = .6; hand.pin = second.t > W - .15;
-      mark.heat = clamp(second.t / W, .1, 1); this.markDeck(mark, second.s);
-      return;
+    hand.at.set(x, y, PRONE_Z);
+    hand.aim.set(0, -.04, 1).normalize(); hand.dorsal.set(0, 1, .04).normalize();
+    copyHandShape(hand.shape, shape);
+  }
+
+  /** The hand on `side` lying flat on deck s, still pressed down: its back is ground, the width it is drawn. */
+  private layFlat(side: Side, s: number, strain: number): void {
+    const hand = this.intents[side];
+    this.flatIntent(hand, s * PRONE_X, PALM_Y, FLAT_HOLD);
+    hand.pin = true; hand.fingerFollow = 6;
+    // Stuck, it strains to come free: the fingers hooked over the deck's edge claw at its face, one after
+    // another (the knuckle opens as the tip curls, so the claw stays in front of the face).
+    DIGITS.forEach((digit, i) => {
+      if (digit === 'thumb') return;
+      const pull = Math.max(0, Math.sin(this.time * 7.5 - i * .9)) * strain;
+      hand.shape.curl[digit][0] -= pull * .2; hand.shape.curl[digit][1] += pull * .3; hand.shape.curl[digit][2] += pull * .3;
+    });
+    hand.at.y += Math.max(0, Math.sin(this.time * 3.1)) * .12 * strain;
+    const x0 = s * PRONE_X - PALM_HALF, x1 = s * PRONE_X + PALM_HALF;
+    this.flatFor(side).place({ x0: s > 0 ? Math.max(x0, LIP + FLAT_LIP) : x0, x1: s > 0 ? x1 : Math.min(x1, -LIP - FLAT_LIP),
+      y0: DECK - .1, y1: PALM_TOP });
+  }
+
+  /** A flat hand's stay on its deck, `down` s after it landed: pressed flat a moment (beat `base`), then its
+   * window (base + 1). True while it lies there; on false the move lifts it (beat base + 2; m.since is when it
+   * began to). */
+  private stepProne(m: Move, side: Side, s: number, down: number, seconds: number, base = 1): boolean {
+    if (m.beat === base) {
+      this.layFlat(side, s, 0);
+      if (down < .3) return true;
+      if (this.roundOver || this.defeated) { m.beat = base + 2; m.since = m.t; return false; }
+      m.beat = base + 1;
+      this.openWindow(side, seconds);
     }
-    const after = second.t - W;
-    if (after < STRIKE) {
-      const u = after / STRIKE;
-      hand.pin = true; hand.at.set(strike.x, strike.y + 9.5 * (1 - u * u), 0);
-      if (u > .35) this.hazards.push({ box: onDeck(this.handBox[side], second.s), cause: 'crush' });
-      return;
+    if (m.beat === base + 1) {
+      this.layFlat(side, s, clamp(1 - this.window / seconds, 0, 1) * .6 + .4);
+      // He glares at his own hand, and leans on it.
+      this.lookOn = 1; this.toWorld(s * PRONE_X, DECK + 2, 0, this.lookWant);
+      this.pitchWant = .06;
+      if (this.windowKind === 'back' && this.windowSide === side) return true;
+      m.beat = base + 2; m.since = m.t;
     }
-    if (m.beat === 2) {
-      m.beat = 3;
-      // The other end slams: the see-saw throws itself the other way, against the first fist's hold.
-      this.pressing = -second.s;
-      this.rhoRate += -second.s * SEESAW_KICK * 1.6;
-      this.shake = Math.max(this.shake, 1);
-      voice.slam(1.1);
-      this.rig.impact(side, 1);
-      mark.hide();
-      this.hazards.push({ box: this.deckColumn(second.s), cause: 'crush' });
-      if (!this.roundOver && !this.defeated) { this.faceSide = -second.s; this.faceMode = 'lip'; this.openWindow('face', PLANTED + .6); }
-      // The first fist lets go as the second lands.
-      m.t = Math.max(m.t, m.windup + .16 + PLANTED);
-    }
-    if (after < STRIKE + PLANTED) { hand.pin = true; hand.at.set(strike.x, strike.y, 0); this.plantFist(side, second.s); return; }
-    if (this.pressing === -second.s) this.pressing = 0;
-    hand.pin = false; hand.follow = 2.8; hand.at.set(strike.x, strike.y + 10, -2);
-    copyHandShape(hand.shape, HAND_SHAPES.relaxed);
-    if (after - STRIKE - PLANTED < .35) this.plantFist(side, second.s); else this.solidFor(side).park();
-    if (after - STRIKE - PLANTED > .6) { this.solidFor(side).park(); this.secondFist = null; }
+    return false;
+  }
+
+  /** Lift a flat hand off its deck: snatched away from a stomp, or dragged free when its window closes. */
+  private liftFlat(m: Move, side: Side, rise: number): void {
+    const hand = this.intents[side];
+    this.flatFor(side).park();
+    this.rig.glow.back[side] = 0;
+    if (this.hint === HINTS.stomp) this.hint = null;
+    this.flatIntent(hand, m.x, PALM_Y + rise, HAND_SHAPES.relaxed);
+    hand.at.z = PRONE_Z - 2;
+    hand.pin = false; hand.follow = m.stung ? 4.2 : 2.4; hand.damping = .7; hand.fingerFollow = 4;
+  }
+
+  private openWindow(side: Side, seconds: number): void {
+    this.windowKind = 'back';
+    this.windowSide = side;
+    this.window = seconds;
+    this.vulnerable = true;
+    this.rig.glow.back[side] = 1;
+    this.hint = HINTS.stomp;
+    voice.opening();
   }
 
   private solidFor(side: Side): Solid { return side === 'l' ? this.solids.fistL : this.solids.fistR; }
@@ -1212,24 +1230,6 @@ export class TitanEncounter implements BossEncounter {
     return reach < DECK + 1.2 ? .75 : .25;
   }
 
-  /** Where the grab comes down on deck s: on the rider if he is on it, and never so near the lip that
-   * the flat hand it leaves (its back FLAT_HALF either side) stands in a hang's column: a pop-out low in
-   * the hang met its side as a wall and was thrown back into the pipe. West, the hand gripping the deck
-   * end leaves it just that one place. */
-  private grabRange(x: number, s: number): number {
-    const near = LIP + FLAT_LIP + FLAT_HALF;
-    if (Math.sign(x) !== s || Math.abs(x) < LIP + 1 || s < 0) return s * near;
-    return clamp(x, near, END - 1.6);
-  }
-
-  /** A fist on the deck is ground: a block the rider bumps into or stands on (never over the pipe). */
-  private plantFist(side: Side, s: number): void {
-    const b = this.handBox[side];
-    if (!Number.isFinite(b.x0)) return;
-    const x0 = s > 0 ? Math.max(b.x0 + .5, LIP + .7) : b.x0 + .5, x1 = s > 0 ? b.x1 - .5 : Math.min(b.x1 - .5, -LIP - .7);
-    this.solidFor(side).place({ x0, x1, y0: Math.max(DECK - .2, b.y0 + .2), y1: Math.min(b.y1, b.y0 + 6.5) });
-  }
-
   /** The deck on side s, from just past its coping to beyond its end, up to the height of a fist. */
   private deckColumn(s: number): Box2 {
     return s > 0 ? { x0: DECK_CLEAR, x1: END + 2, y0: OVER_DECK, y1: DECK + 7 } : { x0: -END - 2, x1: -DECK_CLEAR, y0: OVER_DECK, y1: DECK + 7 };
@@ -1239,29 +1239,8 @@ export class TitanEncounter implements BossEncounter {
     if (s > 0) mark.strike(DECK_CLEAR, END + .5, DECK, 10, true); else mark.strike(-END - .5, -DECK_CLEAR, DECK, 10, true);
   }
 
-  /** The side his face comes down over in a window (-1 west, +1 east), and whether over its coping (air up
-   * the wall into it) or low over its deck (jump into it). */
-  private faceSide = 1;
-  private faceMode: 'lip' | 'deck' = 'lip';
-
-  /** In a window he leans in where the rules put his face, and watches the rider. */
-  private leanForFace(): void {
-    if (this.faceMode === 'deck') this.wantFace(this.faceSide * (LIP + 3.6), DECK + 7, 1);
-    else this.wantFace(this.faceSide * (LIP + 1), DECK + 9, 1);
-    this.lookOn = 1; this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
-  }
-
-  private openWindow(kind: 'face' | 'back', seconds: number): void {
-    this.windowKind = kind;
-    this.window = seconds;
-    this.vulnerable = true;
-    this.faceRadius = this.round === 3 ? 3.6 : 4.2;
-    this.hint = kind === 'back' ? HINTS.stomp : this.faceMode === 'deck' ? HINTS.jump : HINTS.face;
-    voice.opening();
-  }
-
   /** A fist driven down into the pipe: the decks are safe. It stays a moment, a bridge across the pipe, and
-   * the pillar's give throws the decks up; then he looks for the rider on his deck: jump into his eye. */
+   * the pillar's give throws the decks up. */
   private stepPunch(m: Move): void {
     const side = m.side, hand = this.intents[side];
     const W = m.windup, STRIKE = .18, PLANT = 1.25;
@@ -1306,14 +1285,11 @@ export class TitanEncounter implements BossEncounter {
       this.rig.impact(side, 1);
       mark.hide();
       this.hazards.push({ box: { x0: -PIPE_CLEAR, x1: PIPE_CLEAR, y0: -2, y1: PIPE_TOP }, cause: 'crush' });
-      this.faceSide = this.riderPos.x >= 0 ? 1 : -1; this.faceMode = 'deck';
-      this.openWindow('face', PLANT + .75);
     }
     if (after < STRIKE + PLANT) {
       hand.pin = true;
       hand.at.set(strike.x, strike.y, 0);
       this.plantInPipe(side);
-      if (after > STRIKE + .25) this.leanForFace();
       return;
     }
     hand.pin = false; hand.follow = 2.8; hand.damping = .7;
@@ -1321,7 +1297,7 @@ export class TitanEncounter implements BossEncounter {
     copyHandShape(hand.shape, HAND_SHAPES.relaxed);
     const lifting = after - STRIKE - PLANT;
     if (lifting < .3) this.plantInPipe(side); else this.solidFor(side).park();
-    if (this.window > 0) this.leanForFace();
+    if (this.hint === HINTS.pipe && lifting > .2) this.hint = null;
     if (lifting > .7) { this.solidFor(side).park(); this.next(); }
   }
 
@@ -1344,7 +1320,7 @@ export class TitanEncounter implements BossEncounter {
     const pose = this.frame.pose;
     this.lookOn = 1; this.toWorld(0, DECK, 0, this.lookWant);
     if (this.crossed(.2)) { voice.roar(1.8); this.hint = null; }
-    this.gripIntent('r', hand);
+    if (m.t < 1.4) this.gripApproach('r', hand, m.t / 1.2); else this.gripIntent('r', hand);
     if (m.t < 1.4) {
       // The see-saw settles under him (its pillar still ringing) as he reaches for the west end and takes it.
       this.rhoRate += (-SEESAW_W * SEESAW_W * this.rho - 2 * .9 * SEESAW_W * this.rhoRate) * dt;
@@ -1356,8 +1332,7 @@ export class TitanEncounter implements BossEncounter {
       this.poseAbout(SEESAW_PIVOT, SEESAW_PIVOT.x, SEESAW_PIVOT.y + this.bounce, this.rho, pose);
       this.fromRate.x = (pose.x - was.x) * k; this.fromRate.y = (pose.y - was.y) * k; this.fromRate.rho = (pose.rho - was.rho) * k;
       this.fromPose.x = pose.x; this.fromPose.y = pose.y; this.fromPose.rho = pose.rho;
-      hand.pin = false;
-      if (m.t < 1.0) { hand.follow = 2.6; hand.damping = .7; copyHandShape(hand.shape, HAND_SHAPES.open); } else hand.follow = 6;
+      if (m.t < 1.0) { hand.follow = 2.6; hand.damping = .7; copyHandShape(hand.shape, HAND_SHAPES.open); }
       return;
     }
     if (this.crossed(1.4)) { this.arena.dropPillar(); voice.crack(); this.shake = Math.max(this.shake, .7); }
@@ -1415,8 +1390,15 @@ export class TitanEncounter implements BossEncounter {
       voice.kick();
       this.hazards.push({ box: { x0: m.x - .8, x1: m.x + .8, y0: floor - .3, y1: floor + 3.2 }, cause: 'contact' });
     }
-    if (after < STAB + HOLD) { hand.pin = true; hand.at.set(contact.x, contact.y, 0); return; }
-    hand.pin = false; hand.follow = 2.6; hand.at.set(contact.x, contact.y + 10, -3);
+    // Driven into the stage, the finger is a stake there: it kills on touch, up to its knuckles, until it is out.
+    if (after < STAB + HOLD) {
+      hand.pin = true; hand.at.set(contact.x, contact.y, 0);
+      this.hazards.push({ box: { x0: m.x - .8, x1: m.x + .8, y0: floor - .3, y1: floor + 7.5 }, cause: 'contact' });
+      return;
+    }
+    hand.pin = false; hand.follow = 3.4; hand.at.set(contact.x, contact.y + 10, -3);
+    const tip = this.tipL[side];
+    if (tip.y < floor + 2.4) this.hazards.push({ box: { x0: tip.x - .8, x1: tip.x + .8, y0: Math.max(floor - .3, tip.y - .4), y1: tip.y + 6 }, cause: 'contact' });
     if (this.hint === HINTS.finger) this.hint = null;
     if (after > STAB + HOLD + .45) this.next();
   }
@@ -1455,29 +1437,22 @@ export class TitanEncounter implements BossEncounter {
 
   private stepGrab(m: Move): void {
     const hand = this.intents.l;
-    // A pumped hang over the far lip, the crossing and a pop-out thrown early (which carries past the hand to
-    // the deck end), the board braked off and a jump back onto it: 4.8 s, and a moment to see it.
-    const W = m.windup, DROP = .2, GRAB_HOLD = .45, FLAT_TIME = 5.4;
-    if (m.t < W - .3) m.x = this.grabRange(this.riderPos.x, m.s);
+    const W = m.windup, DROP = .2, GRAB_HOLD = .45;
     const mark = this.marks[5];
-    hand.stage = true;
-    hand.aim.set(0, -.08, 1).normalize(); hand.dorsal.set(0, 1, .08).normalize();
     this.lookOn = 1; this.toWorld(m.x, DECK, 0, this.lookWant);
-    const palmY = DECK + 1.3;
     if (m.t < W) {
-      copyHandShape(hand.shape, HAND_SHAPES.open);
+      this.flatIntent(hand, m.x, PALM_Y + 9, HAND_SHAPES.open);
       hand.fingerFollow = 4; hand.pin = false; hand.follow = 2.8; hand.damping = .65;
-      hand.at.set(m.x, palmY + 9, -4.2);
       mark.heat = clamp(m.t / W, .1, 1);
-      mark.strike(m.x - 3.7, m.x + 3.7, DECK, 10, true);
+      mark.strike(LIP + FLAT_LIP, m.x + PALM_HALF, DECK, 10, true);
       this.hint = HINTS.grab;
       return;
     }
     const after = m.t - W;
     if (after < DROP) {
       const u = after / DROP;
-      hand.pin = true; hand.at.set(m.x, palmY + 9 * (1 - u * u), -4.2);
-      copyHandShape(hand.shape, HAND_SHAPES.open);
+      this.flatIntent(hand, m.x, PALM_Y + 9 * (1 - u * u), HAND_SHAPES.open);
+      hand.pin = true;
       mark.heat = 1;
       return;
     }
@@ -1488,30 +1463,20 @@ export class TitanEncounter implements BossEncounter {
       this.rig.impact('l', .7);
       this.joltRate += -.4 * (m.x - GRIP_POINT.x) / (END * 2);
       // Under the palm as it lands: caught.
-      this.hazards.push({ box: onDeck({ x0: m.x - 3.7, x1: m.x + 3.7, y0: DECK - .3, y1: DECK + 3.6 }, m.s), cause: 'crush' });
+      this.hazards.push({ box: onDeck({ x0: m.x - PALM_HALF, x1: m.x + PALM_HALF, y0: DECK - .3, y1: DECK + 3.6 }, m.s), cause: 'crush' });
+      if (this.hint === HINTS.grab) this.hint = null;
     }
-    hand.pin = true; hand.at.set(m.x, palmY, -4.2);
-    if (m.beat === 1) {
+    if (m.beat === 1 && after < DROP + GRAB_HOLD) {
       // The fingers close on nothing, then spread flat: stuck there a moment, the gem on its back alight.
-      if (after < DROP + GRAB_HOLD) { copyHandShape(hand.shape, HAND_SHAPES.claw); hand.fingerFollow = 9; return; }
-      m.beat = 2;
-      this.openWindow('back', FLAT_TIME);
-    }
-    if (m.beat === 2) {
-      copyHandShape(hand.shape, HAND_SHAPES.slam); hand.fingerFollow = 5;
-      this.rig.glow.back.l = 1;
-      const fx0 = m.x - FLAT_HALF, fx1 = m.x + FLAT_HALF;
-      this.solids.flat.place({ x0: m.s > 0 ? Math.max(fx0, LIP + FLAT_LIP) : fx0, x1: m.s > 0 ? fx1 : Math.min(fx1, -LIP - FLAT_LIP), y0: DECK - .1, y1: DECK + 2.05 });
-      if (this.windowKind !== 'back') m.beat = 9;
+      this.layFlat('l', 1, 0);
+      copyHandShape(hand.shape, GRAB_CLAW); hand.fingerFollow = 9;
       return;
     }
+    if (this.stepProne(m, 'l', 1, after - DROP, PRONE_TIME[1])) return;
     // Lifted away (missed, or stung).
-    this.solids.flat.park();
-    this.rig.glow.back.l = 0;
-    hand.pin = false; hand.follow = 2.6; hand.at.set(m.x + 4, palmY + 11, -6);
-    copyHandShape(hand.shape, HAND_SHAPES.relaxed);
-    if (this.hint === HINTS.stomp || this.hint === HINTS.grab) this.hint = null;
-    if (m.beat === 9) { m.beat = 10; m.since = m.t; }
+    this.liftFlat(m, 'l', 11);
+    hand.at.x += 4;
+    if (this.hint === HINTS.grab) this.hint = null;
     if (m.t > m.since + .7) this.next();
   }
 
@@ -1525,8 +1490,11 @@ export class TitanEncounter implements BossEncounter {
     this.carry(to, m.t / 2.6, 2.6, pose);
     this.gripIntent('r', this.intents.r);
     const left = this.intents.l;
-    this.gripIntent('l', left);
-    if (m.t < 1.6) { left.pin = false; left.follow = m.t < 1.0 ? 2.2 : 5; if (m.t < 1.0) copyHandShape(left.shape, HAND_SHAPES.open); }
+    if (m.t < 1.6) {
+      this.gripApproach('l', left, m.t / 1.4);
+      left.follow = m.t < 1.0 ? 2.2 : 5;
+      if (m.t < 1.0) copyHandShape(left.shape, HAND_SHAPES.open);
+    } else this.gripIntent('l', left);
     if (m.t > 2.9) {
       this.startRound(3, 'idle', false);
       this.move.windup = .7;
@@ -1536,11 +1504,17 @@ export class TitanEncounter implements BossEncounter {
   // Round 3 -----------------------------------------------------------------------------------
 
   private stepToss(m: Move, dt: number): void {
-    const DIP = m.windup, THROW = .22, CATCH = .32, SETTLE = .7;
+    const DIP = m.windup, THROW = .22, CATCH = .32, SETTLE = .45;
     const flight = 2 * TOSS_SPEED / TOSS_GRAVITY;
     const t = m.t;
     const thrown = -2 + .5 * (TOSS_SPEED / THROW) * THROW * THROW; // where the throw lets go
     this.lookOn = 1;
+    if (m.beat >= 3) {
+      // Caught and settled: the slap, held steady in his other hand.
+      this.holdCaught(dt);
+      this.stepCatchSlap(m);
+      return;
+    }
     if (t < DIP) {
       // He dips the stage to throw it: heavy underfoot, then light.
       const k = t / DIP;
@@ -1559,45 +1533,29 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     const f = t - DIP - THROW;
-    if (m.beat === 0) {
-      m.beat = 1; voice.grunt(); this.shake = Math.max(this.shake, .35);
-      // (an air from either lip: the window's own geometry, not the last bite's deck)
-      this.faceMode = 'lip'; this.faceSide = this.riderPos.x >= 0 ? 1 : -1;
-      if (!this.defeated) this.openWindow('face', flight - .12);
-    }
+    if (m.beat === 0) { m.beat = 1; voice.grunt(); this.shake = Math.max(this.shake, .35); }
     if (f < flight) {
       // In the air. His hands let go and wait where the ends will come down.
-      this.released = true;
       this.tossY = thrown + TOSS_SPEED * f - .5 * TOSS_GRAVITY * f * f;
       this.tossRate = TOSS_SPEED - TOSS_GRAVITY * f;
       // (squared: the tilt sets in and lets go at no speed, so its ends do not jolt at the throw or the catch)
       this.tossRho = m.s * .1 * Math.sin(Math.PI * f / flight) ** 2;
       const risen = this.tossY - thrown;
+      const clapping = m.extra && !this.defeated;
       for (const side of SIDES) {
         const hand = this.intents[side];
         hand.at.y -= risen;
         hand.pin = false; hand.follow = 3.4; hand.damping = .75;
         copyHandShape(hand.shape, HAND_SHAPES.relaxed);
       }
-      // (the last blow ends the fight: no clap after the howl)
-      if (m.extra && !this.defeated) this.stepClap(f, flight);
-      if (!this.defeated && this.windowKind === 'face') {
-        // He looks up as it passes his face, the eye nearer the rider over that lip.
-        this.faceSide = this.riderPos.x >= 0 ? 1 : -1;
-        const lip = this.faceSide * LIP;
-        this.wantFace(lip * .62, DECK + 6.8 - risen * .4, 1);
-        this.pitchWant = -.08;
-      }
+      this.waitForCatch(f, flight);
+      if (clapping) this.stepClap(f, flight);
       this.toWorld(this.riderPos.x, this.riderPos.y, 0, this.lookWant);
       return;
     }
     // The catch: the stage comes down into his hands and is stopped, then settles.
-    this.released = false;
     const c = f - flight;
-    if (m.beat === 1) {
-      m.beat = 2; this.shake = Math.max(this.shake, .45); voice.slam(.5);
-      if (this.windowKind === 'face') { this.windowKind = null; this.window = 0; if (this.hint === HINTS.face) this.hint = null; }
-    }
+    if (m.beat === 1) { m.beat = 2; this.shake = Math.max(this.shake, .45); voice.slam(.5); }
     if (c < CATCH) {
       this.tossRate = -TOSS_SPEED * (1 - c / CATCH);
       this.tossY += this.tossRate * dt;
@@ -1605,18 +1563,85 @@ export class TitanEncounter implements BossEncounter {
       this.toWorld(0, DECK, 0, this.lookWant);
       return;
     }
-    // Sprung back up to the hold, critically damped.
+    this.holdCaught(dt);
+    this.toWorld(0, DECK, 0, this.lookWant);
+    if (this.hint === HINTS.toss || this.hint === HINTS.clap) this.hint = null;
+    if (c - CATCH < SETTLE) return;
+    if (this.defeated) { this.leaveFrom(); this.begin('defeat'); return; }
+    // Settled. He lets go of one end and comes over the deck the rider is on (the pipe is safe from it).
+    const s = this.riderPos.x >= 0 ? 1 : -1, hits = ROUND_HEALTH[2] - this.health;
+    m.beat = 3; m.since = m.t;
+    m.s = s; m.side = s > 0 ? 'l' : 'r'; m.x = s * PRONE_X;
+    m.windup = [1.3, 1.15, 1][Math.min(2, hits)] + this.escapeTime(s);
+  }
+
+  /** The stage sprung back up to the hold in both hands, critically damped. */
+  private holdCaught(dt: number): void {
     const w = 7;
     this.tossRate += (-w * w * this.tossY - 2 * w * this.tossRate) * dt;
     this.tossY += this.tossRate * dt;
     this.tossRho *= Math.exp(-dt * 6);
-    this.toWorld(0, DECK, 0, this.lookWant);
-    if (this.hint === HINTS.toss || this.hint === HINTS.clap || this.hint === HINTS.face) this.hint = null;
-    if (c - CATCH > SETTLE) {
-      if (this.defeated) {
-        this.leaveFrom();
-        this.begin('defeat');
-      } else this.next();
+  }
+
+  /** In flight with no clap: the hands come back under the ends ahead of the catch, so it lands in them. */
+  private waitForCatch(f: number, flight: number): void {
+    const k = smooth((f - (flight - .55)) / .45);
+    if (k <= 0) return;
+    for (const side of SIDES) { const hand = this.intents[side]; hand.follow = 3.4 + 2.6 * k; }
+  }
+
+  /** After a catch: one hand lets go of its end, comes up over the deck the rider is on and slaps it flat while
+   * the other holds the stage. That hand is the opening; then it goes back to its end. Beats: 3 the slap, 4
+   * pressed flat, 5 the window, 6 back to its end. */
+  private stepCatchSlap(m: Move): void {
+    const side = m.side, hand = this.intents[side];
+    const W = m.windup, STRIKE = .16, high = 8.5;
+    const mark = this.marks[side === 'l' ? 0 : 1];
+    const u = m.t - m.since;
+    if (m.beat === 3) {
+      this.lookOn = 1; this.toWorld(m.x, DECK, 0, this.lookWant);
+      if (u < W) {
+        // Out from under its end and round it, then over the deck.
+        if (u < SLAP_LEAVE) this.gripLeave(side, hand, m.x, PALM_Y + high, u / SLAP_LEAVE);
+        else { this.flatIntent(hand, m.x, PALM_Y + high, HAND_SHAPES.open); hand.follow = 2.6; hand.damping = .65; hand.pin = false; }
+        hand.fingerFollow = 6;
+        if (u > W - .22) {
+          hand.pin = true;
+          hand.at.x += Math.sin(this.time * 61) * .12; hand.at.y += Math.sin(this.time * 47) * .1;
+        }
+        mark.heat = clamp(u / W, .05, 1);
+        this.markDeck(mark, m.s);
+        if (this.hint === null || this.hint === HINTS.stomp) this.hint = HINTS.hand;
+        return;
+      }
+      if (u < W + STRIKE) {
+        const k = (u - W) / STRIKE;
+        this.flatIntent(hand, m.x, PALM_Y + high * (1 - k * k), FLAT_SLAM);
+        hand.pin = true; hand.fingerFollow = 9;
+        mark.heat = 1;
+        this.markDeck(mark, m.s);
+        if (k > .35) this.hazards.push({ box: onDeck(this.handBox[side], m.s), cause: 'crush' });
+        return;
+      }
+      // IMPACT: the stage is knocked down in his other hand and springs back.
+      m.beat = 4;
+      this.tossRate -= 2.6;
+      this.shake = Math.max(this.shake, .85);
+      voice.slam(.9);
+      this.rig.impact(side, 1);
+      mark.hide();
+      this.hazards.push({ box: this.deckColumn(m.s), cause: 'crush' });
+      if (this.hint === HINTS.hand) this.hint = null;
+    }
+    if (m.beat === 4 || m.beat === 5) {
+      if (this.stepProne(m, side, m.s, u - W - STRIKE, PRONE_TIME[2], 4)) return;
+    }
+    // Back to its end of the stage: lifted off, out over the end, down beside it and in under its corner.
+    const back = m.t - m.since;
+    if (back < .4) { this.liftFlat(m, side, 7); return; }
+    this.gripReturn(side, hand, m.x, PALM_Y + 7, (back - .4) / .9);
+    if (back > 1.45) {
+      if (this.defeated) { this.leaveFrom(); this.begin('defeat'); } else this.next();
     }
   }
 
@@ -1628,21 +1653,29 @@ export class TitanEncounter implements BossEncounter {
     }
   }
 
-  /** During a clapping toss both hands come in at the deck ends as the stage tops out. */
+  /** During a clapping toss both hands come in at the deck ends as the stage tops out, then go back under its
+   * ends for the catch: the flight's own wait under each end, which the hand's intent holds on the way in.
+   * (Left out wide until the catch, they were put on the ends in a step, seven metres off.) */
   private stepClap(f: number, flight: number): void {
     const apex = flight / 2;
     const into = f - (apex - .45);
     for (const side of SIDES) {
       const hand = this.intents[side], k = sideSign(side);
+      const back = smooth((into - .5) / .35);
+      if (back >= 1) continue; // under its end, waiting with the flight's defaults
+      _wait.copy(hand.at);
       hand.stage = true;
-      hand.aim.set(0, 1, .1).normalize(); hand.dorsal.set(k, 0, 0);
-      copyHandShape(hand.shape, HAND_SHAPES.slam);
-      if (into < 0) { hand.at.set(k * (END + 7), DECK - 3, -.5); hand.pin = false; hand.follow = 3.5; continue; }
+      if (back < .5) {
+        hand.aim.set(0, 1, .1).normalize(); hand.dorsal.set(k, 0, 0);
+        copyHandShape(hand.shape, HAND_SHAPES.slam);
+      }
+      if (into < 0) { hand.at.set(k * (END + 7), CLAP_Y, -.5); hand.pin = false; hand.follow = 3.5; continue; }
       const u = clamp(into / .16, 0, 1);
-      const back = clamp((into - .5) / .3, 0, 1);
       hand.pin = true;
-      hand.at.set(k * (END + 7 - (10.4 * u) * (1 - back)), DECK - 3, -.5);
-      if (u > .4 && back < .5) {
+      // (the recoil goes back out past the end before it goes home under the corner: straight home ran the hand
+      // through the deck end)
+      hand.at.set(k * (END + 7 - 10.4 * u * (1 - smooth(back * 2))), CLAP_Y, -.5).lerp(_wait, smooth(back * 2 - 1));
+      if (u > .4 && back < .25) {
         const b = this.handBox[side];
         this.hazards.push({ box: { x0: Math.max(b.x0, k > 0 ? 9.4 : -END - 2), x1: Math.min(b.x1, k > 0 ? END + 2 : -9.4), y0: DECK - .2, y1: DECK + 7 }, cause: 'crush' });
       }
@@ -1651,10 +1684,9 @@ export class TitanEncounter implements BossEncounter {
     this.clapMarks(into < 0 ? 1 : into < .5 ? 1 : 0);
   }
 
-  /** He bites down into the pipe: out of it, onto a deck. Missed, he lifts his head and looks for the rider on
-   * his deck: jump into his eye. */
+  /** He bites down into the pipe: out of it, onto a deck. A moment with his teeth in it, then he pulls back. */
   private stepBite(m: Move): void {
-    const W = m.windup, SNAP = .16, STAY = 1.7;
+    const W = m.windup, SNAP = .16, STAY = .55;
     const mark = this.marks[2];
     this.lookOn = 1;
     if (m.t < W) {
@@ -1671,29 +1703,21 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     const after = m.t - W;
-    if (after < SNAP) {
+    if (after < SNAP + STAY) {
       this.wantFace(0, DECK + 3, 1);
       this.jawWant = 0;
       this.pitchWant = .16;
-      mark.heat = 1; mark.strike(-PIPE_CLEAR, PIPE_CLEAR, 0, PIPE_TOP, false);
       this.toWorld(0, 1.5, 0, this.lookWant);
-      if (after > SNAP * .4) this.hazards.push({ box: { x0: -PIPE_CLEAR, x1: PIPE_CLEAR, y0: -2, y1: PIPE_TOP }, cause: 'crush' });
+      if (after < SNAP) {
+        mark.heat = 1; mark.strike(-PIPE_CLEAR, PIPE_CLEAR, 0, PIPE_TOP, false);
+        if (after > SNAP * .4) this.hazards.push({ box: { x0: -PIPE_CLEAR, x1: PIPE_CLEAR, y0: -2, y1: PIPE_TOP }, cause: 'crush' });
+      }
       if (m.beat === 0) { m.beat = 1; voice.slam(.8); this.shake = Math.max(this.shake, .7); this.tossRate -= 3.5; }
       return;
     }
     mark.hide();
-    if (after < SNAP + STAY) {
-      // Missed: he rears up and peers at the rider's deck. Jump into it.
-      if (m.beat === 1) {
-        m.beat = 2;
-        this.faceSide = this.riderPos.x >= 0 ? 1 : -1; this.faceMode = 'deck';
-        this.openWindow('face', STAY);
-      }
-      if (this.windowKind === 'face') this.leanForFace();
-      return;
-    }
-    if (this.hint === HINTS.pipe || this.hint === HINTS.jump) this.hint = null;
-    if (after > SNAP + STAY + .5) this.next();
+    if (this.hint === HINTS.pipe) this.hint = null;
+    if (after > SNAP + STAY + .45) this.next();
   }
 
   private stepDefeat(m: Move): void {

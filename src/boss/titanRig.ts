@@ -62,6 +62,8 @@ export const HAND_SHAPES = {
   claw: shape(.12, .78, .9, .85, .45, .3),
   /** Closed round a beam or a lip: the fingers wrap, the thumb comes round the other side. */
   grip: shape(.58, .72, .6, .12, .8, .38),
+  /** Bearing an edge from beneath: the palm cups it, the fingers lie loosely along it, the thumb stands up. */
+  cradle: shape(.18, .16, .12, .05, .35, .25),
   point: shape(1, 1, .85, .05, .7, .45, { index: [0, .02, .02], thumb: [.45, .6, .4] }),
   /** The middle finger cocked behind the thumb, ready to flick. */
   flickLoad: shape(.4, .5, .4, .3, .85, .3, { middle: [.85, 1, .9], thumb: [.5, .7, .55] }),
@@ -309,6 +311,13 @@ function springStep(x: number, v: number, target: number, hz: number, zeta: numb
   return [x + nv * dt, nv];
 }
 
+/** A spring whose speed and change of speed are bounded: a big move ramps up over a few steps. */
+function springLimited(x: number, v: number, target: number, hz: number, zeta: number, dt: number, rate: number, accel: number): [number, number] {
+  const [, sprung] = springStep(x, v, target, hz, zeta, dt);
+  const nv = THREE.MathUtils.clamp(THREE.MathUtils.clamp(sprung, v - accel * dt, v + accel * dt), -rate, rate);
+  return [x + nv * dt, nv];
+}
+
 interface ElasticSegment {
   bone: THREE.Bone;
   /** Rest length (m). */
@@ -324,6 +333,10 @@ interface ElasticSegment {
   max: number;
   /** Children, with their rest local positions. */
   children: { bone: THREE.Bone; rest: THREE.Vector3 }[];
+  /** The length scale after the last two steps, and the one drawn between them (only the greybox reads it). */
+  s0: number;
+  s1: number;
+  shown: number;
 }
 
 interface Segment {
@@ -369,6 +382,17 @@ interface HandRig {
   cup: number; cupRate: number;
   /** Elastic kick held in the hand after an impact (fingers splay, palm spreads). */
   splay: number; splayRate: number;
+  /** The hand's turn from its forearm as last solved, kept on the side of half a turn it was bent to. */
+  bend: THREE.Quaternion;
+  /** The forearm's roll about its own length (rad): the twist the wrist does not bend. */
+  roll: number;
+  /** How far (0..1) a pin has taken the wrist over from its spring. */
+  pinned: number;
+  /** The wrist's own spring, run on under a pin's takeover, and its rate: the takeover blends from it. */
+  free: THREE.Vector3;
+  freeRate: THREE.Vector3;
+  /** How fast the hand turned last step (rad/s): a turn speeds up from it, never starts at full speed. */
+  spin: number;
 }
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -376,6 +400,20 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
 const _p = new THREE.Vector3(), _target = new THREE.Vector3(), _pole = new THREE.Vector3();
 const _m3 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _color = new THREE.Color();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ta = new THREE.Vector3(), _td = new THREE.Vector3(), _hm = new THREE.Matrix4();
+const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _dv = new THREE.Vector3();
+/** The turn whose +Y is `aim` and +Z is `dorsal` (made square to it); false when the two are parallel. */
+function handBasis(aim: THREE.Vector3, dorsal: THREE.Vector3, out: THREE.Quaternion): boolean {
+  _hx.crossVectors(aim, dorsal);
+  if (_hx.lengthSq() < 1e-8) return false;
+  _hx.normalize();
+  const y = _hy.copy(aim).normalize();
+  const z = _hz.crossVectors(_hx, y).normalize();
+  _hm.makeBasis(_hx, y, z);
+  out.setFromRotationMatrix(_hm);
+  return true;
+}
 /** A detached rig's world (nothing writes it: the scratch matrices are rewritten while the segments draw). */
 const IDENTITY = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -383,6 +421,25 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 /** Bend of each joint at a curl of 1 (radians): a full fist. */
 const CURL_ANGLE: [number, number, number] = [1.45, 1.7, 1.15];
 const THUMB_CURL: [number, number, number] = [.55, 1.0, 1.1];
+/** The most a wrist bends from its forearm (rad, about 85°), and the fastest it turns (rad/s). */
+/** How far a wrist bends from its forearm (rad), how fast it can be seen to turn (rad/s), and how much shorter
+ * the other way round must be before a wrist wound near half a turn crosses over to it (rad). */
+const WRIST_BEND = 1.48, WRIST_TURN = 12, WRIST_KEEP = .5;
+/** How fast a forearm rolls about its own length to take a hand's twist (rad/s). */
+const FOREARM_TURN = 12;
+const wrapAngle = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+/** Seconds a pin takes to take a wrist over from its spring when it begins away from its target. */
+const PIN_IN = .12;
+/** The arm's soft end, as a share of its length, and the most it stretches to reach. */
+const SOFT_REACH = .045, ARM_STRETCH = 1.14;
+/** The fastest a hand turns (rad/s) and how fast it may speed up its turn (rad/s²). The fingertips are 17 m from
+ * the wrist: a turn that started at full speed moved them metres in one step. */
+const HAND_TURN = 7, HAND_SPIN = 90;
+/** The fastest a finger joint curls (curl/s; 1 is closed) and how fast it may speed up (curl/s²). Sprung at
+ * eight hertz a closing fist swept a ten-metre finger most of its arc in one step. */
+const CURL_RATE = 6, CURL_ACCEL = 80;
+/** How fast a sprung wrist may change its velocity (m/s²): a move begins over a few steps, not with a kick. */
+const WRIST_ACCEL = 900;
 
 export interface TitanRigOptions {
   /** Metres per unit of the joint table (1 = about 12 m waist to crown). */
@@ -406,6 +463,8 @@ export class TitanRig {
 
   private readonly specs: JointSpec[];
   private readonly rest = new Map<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }>();
+  /** Every bone's local pose after the last two fixed steps: a frame is drawn between them (present). */
+  private readonly kept: { bone: THREE.Bone; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion }[] = [];
   private readonly segments: Segment[] = [];
   private readonly elastic: ElasticSegment[] = [];
   private readonly elasticById = new Map<string, ElasticSegment>();
@@ -421,6 +480,13 @@ export class TitanRig {
   private readonly eyeMeshes: THREE.Mesh[] = [];
   private readonly palmTargets: Record<Side, THREE.Mesh>;
   private readonly backTargets: Record<Side, THREE.Mesh>;
+  /** A ring round each back gem, swelling out from it: the bullseye on a hand that can be stomped. */
+  private readonly backRings: Record<Side, THREE.Mesh>;
+  /** Every drawn piece of each hand (palm, fingers, knuckles, claws) and its own colour: the whole hand
+   * glows hot while its gem is lit. */
+  private readonly handTint: Record<Side, { mesh: THREE.InstancedMesh; instance: number; base: THREE.Color }[]> = { l: [], r: [] };
+  private readonly tintShown = { l: 0, r: 0 };
+  private readonly hot = new THREE.Color();
   private readonly materials: THREE.Material[] = [];
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly amplitude = { torso: .065, upper: .03, fore: .05 };
@@ -463,6 +529,7 @@ export class TitanRig {
       }
       this.bones.set(spec.id, bone);
       this.rest.set(spec.id, { position: bone.position.clone(), quaternion: bone.quaternion.clone() });
+      this.kept.push({ bone, p0: bone.position.clone(), q0: bone.quaternion.clone(), p1: bone.position.clone(), q1: bone.quaternion.clone() });
     }
     this.root = this.bones.get('root')!;
     this.object.add(this.root);
@@ -483,6 +550,7 @@ export class TitanRig {
         min: tags.includes('finger') ? .72 : .8, max: tags.includes('finger') ? 1.32 : 1.22,
         children: bone.children.filter((c): c is THREE.Bone => (c as THREE.Bone).isBone)
           .map(child => ({ bone: child, rest: child.position.clone() })),
+        s0: 1, s1: 1, shown: 1,
       };
       this.elastic.push(segment);
       this.elasticById.set(spec.id, segment);
@@ -527,10 +595,39 @@ export class TitanRig {
       const c = segment.kind === 'trunk' ? colors.body : segment.kind === 'limb' ? colors.limb : colors.hand;
       (segment.mesh === 'trunk' ? this.trunkMesh : this.limbMesh).setColorAt(segment.instance, color.setHex(c));
     }
-    this.capMesh = new THREE.InstancedMesh(capGeometry, surface(colors.joint), this.caps.length);
+    // (white, with each cap's colour its own: on the joint's near-black albedo a hot hand's tint scaled the black
+    // and its caps stayed dark between glowing bones)
+    this.capMesh = new THREE.InstancedMesh(capGeometry, white, this.caps.length);
     this.capMesh.name = 'Titan joints';
     this.clawMesh = new THREE.InstancedMesh(clawGeometry, surface(colors.claw), this.claws.length);
     this.clawMesh.name = 'Titan claws';
+    // The hands' pieces, for their glow (knuckles and claws take a colour each now, so the shader they are
+    // drawn with is the one a hot hand needs: nothing compiles mid-fight).
+    color.setHex(colors.joint);
+    for (let i = 0; i < this.caps.length; i++) this.capMesh.setColorAt(i, color);
+    color.setRGB(1, 1, 1);
+    for (let i = 0; i < this.claws.length; i++) this.clawMesh.setColorAt(i, color);
+    const kindOf = new Map(this.specs.map(spec => [spec.id, spec.kind]));
+    const handPiece = (bone: THREE.Bone): Side | null => {
+      const kind = kindOf.get(bone.name);
+      if (kind !== 'palm' && kind !== 'finger') return null;
+      return bone.name.endsWith('_l') ? 'l' : bone.name.endsWith('_r') ? 'r' : null;
+    };
+    for (const segment of this.segments) {
+      const side = handPiece(segment.bone);
+      if (!side) continue;
+      const mesh = segment.mesh === 'trunk' ? this.trunkMesh : this.limbMesh;
+      this.handTint[side].push({ mesh, instance: segment.instance, base: new THREE.Color(colors.hand) });
+    }
+    this.caps.forEach((cap, i) => {
+      const side = handPiece(cap.bone);
+      if (side) this.handTint[side].push({ mesh: this.capMesh, instance: i, base: new THREE.Color(colors.joint) });
+    });
+    this.claws.forEach((bone, i) => {
+      const side = handPiece(bone);
+      if (side) this.handTint[side].push({ mesh: this.clawMesh, instance: i, base: new THREE.Color(1, 1, 1) });
+    });
+    this.hot.setHex(colors.target).multiplyScalar(2.4);
     for (const mesh of [this.trunkMesh, this.limbMesh, this.capMesh, this.clawMesh]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -590,6 +687,21 @@ export class TitanRig {
       return gem;
     };
     this.backTargets = { l: backTarget('l'), r: backTarget('r') };
+    const ringGeometry = new THREE.RingGeometry(.92 * S, 1.22 * S, 40);
+    this.geometries.push(ringGeometry);
+    const backRing = (sx: Side): THREE.Mesh => {
+      const material = new THREE.MeshBasicMaterial({ color: colors.target, toneMapped: false, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, depthWrite: false });
+      this.materials.push(material);
+      const ring = new THREE.Mesh(ringGeometry, material);
+      ring.name = `Titan back ring ${sx}`;
+      // Bone frame: flat on the back of the hand (+Z), round the gem.
+      ring.position.set(0, PALM_LENGTH * .5 * S, .47 * S + .05);
+      ring.visible = false;
+      this.bone(`hand_${sx}`).add(ring);
+      return ring;
+    };
+    this.backRings = { l: backRing('l'), r: backRing('r') };
 
     // Hands.
     const handRig = (side: Side): HandRig => {
@@ -610,6 +722,7 @@ export class TitanRig {
         hand, digits, thumbSign, wrist: new THREE.Vector3(), wristRate: new THREE.Vector3(),
         aim: new THREE.Vector3(), dorsal: new THREE.Vector3(),
         spread: 0, spreadRate: 0, thumb: 0, thumbRate: 0, cup: 0, cupRate: 0, splay: 0, splayRate: 0,
+        bend: new THREE.Quaternion(), pinned: 0, free: new THREE.Vector3(), freeRate: new THREE.Vector3(), roll: 0, spin: 0,
       };
     };
     this.handRigs = { l: handRig('l'), r: handRig('r') };
@@ -664,6 +777,7 @@ export class TitanRig {
       }
       rig.spread = control.shape.spread; rig.thumb = control.shape.thumb; rig.cup = control.shape.cup;
       rig.spreadRate = rig.thumbRate = rig.cupRate = 0; rig.splay = rig.splayRate = 0;
+      rig.pinned = control.pin ? 1 : 0;
     }
     this.lean.copy(this.body.lean); this.leanRate.set(0, 0, 0);
     if (this.body.look) this.look.copy(this.body.look);
@@ -713,6 +827,31 @@ export class TitanRig {
   update(dt: number): void {
     this.time += dt;
     this.sync(dt);
+  }
+
+  /** Draw the frame `alpha` of the way from the last step's pose to this step's, as the stage he holds is
+   * drawn (StageFrame.present). Drawn at the step's own pose, a hand gripping a stage that moves 16 m/s
+   * shook against it by up to a step's travel on any screen faster than the step. Only the drawing moves:
+   * each step starts again from the rest pose, and the colliders are the step's own. */
+  present(alpha: number): void {
+    const k = THREE.MathUtils.clamp(alpha, 0, 1);
+    for (const kept of this.kept) {
+      kept.bone.position.lerpVectors(kept.p0, kept.p1, k);
+      kept.bone.quaternion.slerpQuaternions(kept.q0, kept.q1, k);
+    }
+    for (const segment of this.elastic) segment.shown = segment.s0 + (segment.s1 - segment.s0) * k;
+    this.object.updateMatrixWorld(true);
+    this.drawSegments();
+  }
+
+  /** Keep this step's pose to draw from; a step that is not blended from the last (a cut) starts afresh. */
+  private keepStep(blend: boolean): void {
+    for (const kept of this.kept) {
+      if (blend) { kept.p0.copy(kept.p1); kept.q0.copy(kept.q1); }
+      kept.p1.copy(kept.bone.position); kept.q1.copy(kept.bone.quaternion);
+      if (!blend) { kept.p0.copy(kept.p1); kept.q0.copy(kept.q1); }
+    }
+    for (const segment of this.elastic) { segment.s0 = blend ? segment.s1 : segment.s; segment.s1 = segment.shown = segment.s; }
   }
 
   // -------------------------------------------------------------------------------------------
@@ -794,6 +933,7 @@ export class TitanRig {
     // 5. Arms and hands.
     for (const side of SIDES) this.solveHand(side, dt, live, toWorld);
     this.object.updateMatrixWorld(true);
+    this.keepStep(live);
     this.settled = true;
     // 6. Greybox and colliders.
     this.drawSegments();
@@ -819,6 +959,21 @@ export class TitanRig {
       gem.visible = back > .01;
       const beat = 1 + .16 * Math.sin(this.time * 10) * back;
       gem.scale.set(beat, .7 * beat, beat);
+      // The bullseye swells out from the gem and fades, over and over.
+      const ring = this.backRings[side], ringMaterial = ring.material as THREE.MeshBasicMaterial;
+      const swell = (this.time * 1.6) % 1;
+      ring.visible = back > .01;
+      ring.scale.setScalar(.85 + .75 * swell);
+      ringMaterial.opacity = Math.min(1, back) * (1 - swell) * .95;
+      // The whole hand runs hot with it, throbbing on the gem's beat.
+      const hot = back > .01 ? Math.min(1, back) * (.72 + .28 * Math.sin(this.time * 10)) : 0;
+      if (hot !== this.tintShown[side]) {
+        this.tintShown[side] = hot;
+        for (const piece of this.handTint[side]) {
+          piece.mesh.setColorAt(piece.instance, _color.copy(piece.base).lerp(this.hot, hot * .8));
+          piece.mesh.instanceColor!.needsUpdate = true;
+        }
+      }
     }
   }
 
@@ -841,28 +996,59 @@ export class TitanRig {
     bone.quaternion.copy(_q4.multiply(_q3).multiply(_q2));
   }
 
+  /** Turn the hand's aim and dorsal `turn` (0..1) of the way toward the control's, no faster than HAND_TURN and
+   * speeding up by at most HAND_SPIN each second. */
+  private turnHand(rig: HandRig, control: HandControl, turn: number, dt: number): void {
+    if (!handBasis(rig.aim, rig.dorsal, _qa)) { rig.aim.copy(control.aim); rig.dorsal.copy(control.dorsal); rig.spin = 0; return; }
+    _ta.copy(rig.aim).lerp(control.aim, turn);
+    _td.copy(rig.dorsal).lerp(control.dorsal, turn);
+    if (!handBasis(_ta, _td, _qb)) return;
+    const angle = 2 * Math.acos(THREE.MathUtils.clamp(Math.abs(_qa.dot(_qb)), 0, 1));
+    const most = Math.min(HAND_TURN, rig.spin + HAND_SPIN * dt) * dt;
+    if (angle > most) _qa.slerp(_qb, most / angle); else _qa.copy(_qb);
+    rig.spin = Math.min(angle, most) / dt;
+    rig.aim.copy(Y).applyQuaternion(_qa);
+    rig.dorsal.copy(Z).applyQuaternion(_qa);
+  }
+
+  /** One step of a free wrist's spring to its target, the change in its speed capped (WRIST_ACCEL). */
+  private springWrist(at: THREE.Vector3, rate: THREE.Vector3, control: HandControl, dt: number): void {
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const [, v] = springStep(at[axis], rate[axis], control.target[axis], control.follow, control.damping, dt);
+      _dv[axis] = v - rate[axis];
+    }
+    if (_dv.lengthSq() > (WRIST_ACCEL * dt) ** 2) _dv.setLength(WRIST_ACCEL * dt);
+    rate.add(_dv);
+    at.addScaledVector(rate, dt);
+  }
+
   private solveHand(side: Side, dt: number, live: boolean, toWorld: THREE.Matrix4): void {
     const rig = this.handRigs[side], control = this.hands[side];
     // Sprung wrist (parent space): the follow-through that sells weight. A pinned wrist is put on its
-    // target and keeps the speed it moved at, for the stretch and for the spring that takes it back.
+    // target and keeps the speed it moved at, for the stretch and for the spring that takes it back. A pin
+    // takes the wrist over in a few steps (put there in one, it was drawn blinking from one place to the
+    // other): the wrist's own spring runs on beneath, and the pin blends from it to the target. (Blended from
+    // where the wrist stood, a hand moving to its pin stopped dead for a step and then lunged after it.)
     if (live && control.pin) {
-      rig.wristRate.copy(control.target).sub(rig.wrist).divideScalar(dt);
+      const was = rig.pinned;
+      rig.pinned = Math.min(1, rig.pinned + dt / PIN_IN);
+      _p.copy(rig.wrist);
+      if (was < 1) {
+        if (was === 0) { rig.free.copy(rig.wrist); rig.freeRate.copy(rig.wristRate); }
+        this.springWrist(rig.free, rig.freeRate, control, dt);
+        rig.wrist.copy(rig.free).lerp(control.target, rig.pinned * rig.pinned * (3 - 2 * rig.pinned));
+      } else rig.wrist.copy(control.target);
+      rig.wristRate.copy(rig.wrist).sub(_p).divideScalar(dt);
       if (rig.wristRate.lengthSq() > 120 * 120) rig.wristRate.setLength(120);
-      rig.wrist.copy(control.target);
-      const turn = 1 - Math.exp(-dt * Math.max(10, control.follow) * 4);
-      rig.aim.lerp(control.aim, turn).normalize();
-      rig.dorsal.lerp(control.dorsal, turn).normalize();
+      this.turnHand(rig, control, 1 - Math.exp(-dt * Math.max(10, control.follow) * 4), dt);
     } else if (live) {
-      for (const axis of ['x', 'y', 'z'] as const) {
-        const [x, v] = springStep(rig.wrist[axis], rig.wristRate[axis], control.target[axis], control.follow, control.damping, dt);
-        rig.wrist[axis] = x; rig.wristRate[axis] = v;
-      }
-      const turn = 1 - Math.exp(-dt * control.follow * 4);
-      rig.aim.lerp(control.aim, turn).normalize();
-      rig.dorsal.lerp(control.dorsal, turn).normalize();
+      rig.pinned = 0;
+      this.springWrist(rig.wrist, rig.wristRate, control, dt);
+      this.turnHand(rig, control, 1 - Math.exp(-dt * control.follow * 4), dt);
     } else {
+      rig.pinned = control.pin ? 1 : 0;
       rig.wrist.copy(control.target); rig.wristRate.set(0, 0, 0);
-      rig.aim.copy(control.aim); rig.dorsal.copy(control.dorsal);
+      rig.aim.copy(control.aim); rig.dorsal.copy(control.dorsal); rig.spin = 0;
     }
     // Motion stretch: a fast hand draws its arm long down the line it travels.
     const speed = rig.wristRate.length() * (live ? 1 : 0);
@@ -872,20 +1058,28 @@ export class TitanRig {
       segment.goal = 1 + stretch * this.amplitudeOf(segment) * 1.6;
     }
     if (control.weight > 0) {
-      // Reach: lengthen the arm (within its stretch) when the target is past the bones' reach.
+      // Reach: lengthen the arm (within its stretch) when the target is past the bones' reach, far enough
+      // to leave the elbow a soft bend short of straight.
       const shoulder = rig.upper.getWorldPosition(_u);
       const wristWorld = _v.copy(rig.wrist).applyMatrix4(toWorld);
-      const upperLength = this.elasticById.get(`upperarm_${side}`)!.length, lowerLength = this.elasticById.get(`lowerarm_${side}`)!.length;
-      const reach = (upperLength + lowerLength) * .995;
+      const upper = this.elasticById.get(`upperarm_${side}`)!, lower = this.elasticById.get(`lowerarm_${side}`)!;
+      const soft = SOFT_REACH * (upper.length + lower.length);
       const distance = shoulder.distanceTo(wristWorld);
-      if (distance > reach) {
-        const need = Math.min(1.14, distance / reach);
-        for (const id of [`upperarm_${side}`, `lowerarm_${side}`]) {
-          const segment = this.elasticById.get(id)!;
-          segment.goal = Math.max(segment.goal, need);
-        }
+      const need = (distance + soft) / (upper.length + lower.length);
+      if (need > 1) {
+        upper.goal = Math.max(upper.goal, Math.min(ARM_STRETCH, need));
+        lower.goal = Math.max(lower.goal, Math.min(ARM_STRETCH, need));
       }
+      // Soft reach: in the last `soft` of the arm's length the hand eases toward full stretch and never quite
+      // gets there. An elbow bends by the square root of the arm's slack, so an arm let go straight and
+      // a hair short of it swung its elbow metres each time its spring crossed full length.
+      const elbow = rig.lower.getWorldPosition(_p);
+      const length = shoulder.distanceTo(elbow) + elbow.distanceTo(rig.hand.getWorldPosition(_target)), start = length - soft;
       _target.copy(wristWorld);
+      if (distance > start) {
+        const eased = start + soft * (1 - Math.exp(-(distance - start) / soft));
+        _target.sub(shoulder).multiplyScalar(eased / distance).add(shoulder);
+      }
       _pole.copy(control.pole).applyMatrix4(toWorld);
       solveTwoBoneIk({ root: rig.upper, mid: rig.lower, end: rig.hand, target: _target, pole: _pole, weight: control.weight });
       // Aim the hand: +Y along `aim`, +Z out of the back of the hand along `dorsal`.
@@ -900,9 +1094,35 @@ export class TitanRig {
         rig.lower.updateMatrixWorld(true);
         rig.lower.getWorldQuaternion(_q);
         const local = _q.invert().multiply(_q2);
-        // Keep the wrist inside 85° of the forearm so a wild aim cannot break it.
-        const angle = 2 * Math.acos(THREE.MathUtils.clamp(Math.abs(local.w), -1, 1));
-        if (angle > 1.48) local.slerp(_q3.identity(), 1 - 1.48 / angle);
+        // The twist about the forearm's own length is the forearm's to take: it rolls. What is left is the
+        // wrist's bend. (Clamped as one turn, a hand turned palm out from its forearm's roll read as a bend near
+        // half a turn: it sat on the clamp's edge in most poses, and flipped across it.)
+        const twist = 2 * Math.atan2(local.y, local.w);
+        rig.roll = live ? wrapAngle(rig.roll + THREE.MathUtils.clamp(wrapAngle(twist - rig.roll), -FOREARM_TURN * dt, FOREARM_TURN * dt))
+          : wrapAngle(twist);
+        _q3.setFromAxisAngle(Y, rig.roll);
+        rig.lower.quaternion.multiply(_q3);
+        local.premultiply(_q3.invert());
+        // The short way round: a bend of at most half a turn.
+        if (local.w < 0) local.set(-local.x, -local.y, -local.z, -local.w);
+        // Wound near half a turn, the short way round changes side from one step to the next: clamped, the hand
+        // flipped to the other side of its forearm and the fingers jumped the length of the hand. A wrist bent
+        // one way keeps that side until the other way is WRIST_KEEP shorter than half a turn, and the turn
+        // limit below carries it across.
+        if (live && 2 * Math.acos(Math.min(1, local.w)) > Math.PI - WRIST_KEEP &&
+          local.x * rig.bend.x + local.y * rig.bend.y + local.z * rig.bend.z < 0) local.set(-local.x, -local.y, -local.z, -local.w);
+        // Keep the wrist inside WRIST_BEND of the forearm, along the bend's own arc, so a wild aim cannot break it.
+        const half = Math.acos(THREE.MathUtils.clamp(local.w, -1, 1));
+        if (2 * half > WRIST_BEND) {
+          const k = Math.sin(WRIST_BEND / 2) / Math.max(1e-6, Math.sin(half));
+          local.set(local.x * k, local.y * k, local.z * k, Math.cos(WRIST_BEND / 2));
+        }
+        if (live) {
+          // ...and turn it no faster than a wrist can be seen to turn.
+          const turn = 2 * Math.acos(THREE.MathUtils.clamp(Math.abs(local.dot(rig.bend)), 0, 1)), most = WRIST_TURN * dt;
+          if (turn > most) local.copy(_q3.copy(rig.bend).slerp(local, most / turn));
+        }
+        rig.bend.copy(local);
         rig.hand.quaternion.slerp(local, control.weight);
       }
     }
@@ -910,14 +1130,17 @@ export class TitanRig {
     const shape = control.shape;
     if (live) {
       const hz = control.fingerFollow;
-      [rig.spread, rig.spreadRate] = springStep(rig.spread, rig.spreadRate, shape.spread, hz, .6, dt);
-      [rig.thumb, rig.thumbRate] = springStep(rig.thumb, rig.thumbRate, shape.thumb, hz, .6, dt);
-      [rig.cup, rig.cupRate] = springStep(rig.cup, rig.cupRate, shape.cup, hz * .8, .65, dt);
+      // (a snap, such as a flick, asks for a fast follow and is let go faster)
+      const boost = Math.max(1, hz / 8), rate = CURL_RATE * boost, accel = CURL_ACCEL * boost * boost;
+      [rig.spread, rig.spreadRate] = springLimited(rig.spread, rig.spreadRate, shape.spread, hz, .6, dt, rate, accel);
+      [rig.thumb, rig.thumbRate] = springLimited(rig.thumb, rig.thumbRate, shape.thumb, hz, .6, dt, rate, accel);
+      [rig.cup, rig.cupRate] = springLimited(rig.cup, rig.cupRate, shape.cup, hz * .8, .65, dt, rate, accel);
       [rig.splay, rig.splayRate] = springStep(rig.splay, rig.splayRate, 0, 3.2, .3, dt);
       for (const digit of rig.digits) {
         for (let i = 0; i < 3; i++) {
           const goal = shape.curl[digit.digit][i];
-          const [x, v] = springStep(digit.curl[i], digit.rate[i], goal, hz * (1 - digit.lag * .35) * (1 + i * .12), .52 + i * .06, dt);
+          const [x, v] = springLimited(digit.curl[i], digit.rate[i], goal, hz * (1 - digit.lag * .35) * (1 + i * .12), .52 + i * .06, dt,
+            rate, accel);
           digit.curl[i] = x; digit.rate[i] = v;
         }
       }
@@ -958,7 +1181,7 @@ export class TitanRig {
   private drawSegments(): void {
     _inv.copy(this.object.matrixWorld).invert();
     for (const segment of this.segments) {
-      const s = segment.elastic?.s ?? 1;
+      const s = segment.elastic?.shown ?? 1;
       const across = 1 / Math.sqrt(s);
       _m.copy(_inv).multiply(segment.bone.matrixWorld);
       _m2.makeScale(segment.half[0] * 2 * across, segment.length * s * segment.draw, segment.half[1] * 2 * across);
@@ -970,7 +1193,7 @@ export class TitanRig {
     this.caps.forEach((cap, i) => {
       _m.copy(_inv).multiply(cap.bone.matrixWorld);
       if (cap.at === 'tail') {
-        const s = this.elasticById.get(cap.bone.name)?.s ?? 1;
+        const s = this.elasticById.get(cap.bone.name)?.shown ?? 1;
         _m.multiply(_m2.makeTranslation(0, cap.length * s, 0));
       }
       _m.multiply(_m2.makeScale(cap.radius, cap.radius, cap.radius));
@@ -979,7 +1202,7 @@ export class TitanRig {
     this.capMesh.instanceMatrix.needsUpdate = true;
     this.claws.forEach((bone, i) => {
       const segment = this.segments.find(seg => seg.bone === bone)!;
-      const s = segment.elastic?.s ?? 1;
+      const s = segment.elastic?.shown ?? 1;
       _m.copy(_inv).multiply(bone.matrixWorld)
         .multiply(_m2.makeTranslation(0, segment.length * s * .96, -segment.half[1] * .25))
         .multiply(_m3.makeRotationX(-.32))
@@ -1078,7 +1301,7 @@ export class TitanRig {
       segments: this.segments.length,
       caps: this.caps.length,
       claws: this.claws.length,
-      drawCalls: 4 + 2 + this.eyeMeshes.length + 4,
+      drawCalls: 4 + 2 + this.eyeMeshes.length + 6,
     };
   }
 

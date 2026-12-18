@@ -19060,3 +19060,47 @@ Final pilot runs: from the first round, 9 hits and no deaths, with the fight ove
 - `tools/test-level-lifecycle-browser.mjs` expected the old boss's diagnostics; it checks the titan's round and health now. `tools/test-caldera-titan.mjs` counted parts one and two toward the fight's own record (the idle rider's time on the deck, a blow's tilt, the moves seen during the warps), so two of its checks could not fail. It starts the record afresh for the fight, and asks for at least one mount and one dismount, which is what the pilot does in the fight itself.
 
 **Checks.** The type check passes, and so does `npm run check:caldera`: the slot and the level's rules, an idle rider killed by a hammer and stood back up at the spawn, the K and L stops, and the pilot's win, now in 64.6 s with no deaths (3.7 s on foot, 15 s rolling, two mounts and a dismount, worst tilt 0.25 rad). `npm run check:levels` and the lifecycle sweep for this level pass. A targeted slam onto the gem was struck and bucked the rider up at 15 m/s and back toward the pipe at 5.5 m/s. The scripted pilot fought the whole fight in the browser: 9 hits, no deaths, his fall at 68 s, no console errors. `npm run build` passes, and the release is 954.4 MB of its 1 GB budget. A browser smoke of the built game at 1920 × 1080 went from the Island Map's boss pad through Level Select into the fight, was killed by the hammer and stood back up, stepped L, L, L, K, K through the rounds with the debug menus shown, restarted from the pause menu during a toss, went out to Level Select and back in, and quit to the map, with no console errors or failed requests. `tools/test-roo-locale-font.mjs` fails on main at a Japanese line that predates this work (視, in the rotation hint); every line this work added is drawable.
+
+## 2026-12-18 — Caldera Vert: steady hands, a hand to stomp, and no idle fingers on the stage
+
+The owner's notes after playing the side-on fight: his fingers flickered between very different positions at certain points; his fingers rested on the parts of the pipe that are safe to stand on when they were no threat (in round 3 they lay across the east deck), and should either be deadly or be somewhere else; and striking his eye was hard to read and not much fun, a hit that mostly came by accident. A prone body part, plainly exposed, should be the target instead.
+
+Time: the notes about the fingers arrived shortly before 20:24 UTC, when the first scratch files of this work were made; the note about the eye arrived while that work was under way. The scripted pilot first won the fight with the new weak point at 20:54 UTC, nine hits, every one on the back of a hand, so prompt to playable for the new weak point was about half an hour. The finger fixes, the measurements and the checks followed.
+
+**The weak point.** His eyes are no longer a target. Every opening is now a hand pressed flat on a deck: palm down, thumb tucked, fingers hooked over the deck's front edge, its back glowing hot orange with the gem in the middle and a ring that pulses out from it. Stand on it or slam onto it to strike. A hit stings him (a new cry), bounces the rider back toward the pipe, and the hand pulls away.
+
+1. Round 1: he hammers the deck the rider stands on and leaves the hand lying there for 5.2 s.
+2. Round 2: his grab on the east deck leaves the hand flat for 5.4 s.
+3. Round 3: after each toss is caught, one hand lets go of its end, slaps the deck the rider is on, and lies there for 4.2 s while the other holds the stage.
+
+The punch and the bite are now threats only. The HUD says "Stomp his hand!" when a hand is down and "Get clear of his hand!" before a slap, in all seven languages; the two eye lines are gone.
+
+**The flicker.** A probe recorded every wrist, fingertip and elbow in level space at every step of a whole fight, and ranked each jump by its cause.
+
+- The worst, up to 68 m in one step, was the wrist clamp. The hand's turn from its forearm was clamped as a single rotation, so a twist about the forearm counted as bend, and near half a turn the short way round changed sides from one step to the next: the hand flipped to the other side of its forearm. The forearm now rolls to take the twist (at most 12 rad/s), the wrist bends only what is left, keeps the side it is bent to until the other side is clearly shorter, and turns at most 12 rad/s.
+- A hand's turn now speeds up from rest (at most 7 rad/s, 90 rad/s²); finger joints curl at a limited speed and acceleration; a sprung wrist's acceleration is capped; and a pin that begins away from the wrist takes it over in 0.12 s instead of one step.
+- At full stretch the elbow swung up to 2 m in a step, because an arm a hair short of straight bends by the square root of its slack and the arm's spring crossed full length. The hand now eases into the last 4.5 % of the arm's length, and the stretch keeps that soft bend.
+- The rig's bones and segment lengths are now drawn between fixed steps, as the camera is; before, the titan moved in 60 Hz steps under a smoothed lens.
+
+The worst step-to-step jolt of a wrist, fingertip or elbow fell from 68 m to about 2 m, and what remains is the start of his fastest blows. Easing the forearm's roll and the wrist's turn as well was tried and measured no better, so it was left out.
+
+**The fingers on the stage.** The same probe classified every finger sample lying on a walkable surface (a deck top or the pipe) at every step: inside a live blow, the hand pressed flat (the target), a solid (the punch's fist), or harmless. Over a whole fight, harmless fingers lay on the stage for 4,836 hand-steps (each hand counted once a step), nearly all from the hands that hold the stage: the old grip set the palm on the stage's end face and curled the fingers over the deck, so through rounds 2 and 3 a harmless hand lay across each deck up to its coping, as in the owner's picture.
+
+- A holding hand now cradles the stage from beneath. The palm cups the slab's outer bottom corner, the thumb stands up the end face and the fingers lie along the corner toward the lens. No part of it lies on a deck or in the pipe.
+- A hand that takes a hold, leaves one to slap a deck, or comes back to one goes round the end of the stage (out past it, up or down beside it, then in) instead of through the end of the deck.
+- The poke's finger, driven into the stage, kills on touch up to its knuckles until it is pulled out. Before, it stood harmless in the deck for half a second after its strike.
+- The clap's palms stand up from just over the decks. Their wrists were 3 m down, so the hands came in through the ends of the stage and stood half sunk in its decks.
+- A grab's claw keeps its thumb in, as a flat hand does. The claw's own thumb reached over the coping into the pipe's wall.
+
+Harmless fingers on the stage now total 83 hand-steps a fight, about 1.4 s, and none of them rests there: a thumb comes up through the deck as a flat hand lifts away, or dips over a coping in the first frames of a slam.
+
+The kerbs at the deck ends are walls now. Once the old grip's fingers no longer covered them, a rider popped out over a deck could catch the metre-high kerb as a ledge and hang from it with his feet in the deck until the clap killed him. A wall has no top to catch.
+
+**Code review.** Three reviewers read the change (the rig, the fight's state machine and its test, and the strings, sound and support code), and a second reader tried to refute each finding. All six were confirmed, all minor, and all are fixed:
+
+- A pin took the wrist over from where it stood and dropped its speed, so a hand moving to its pin stopped dead for a step and then lunged after it (the slapping hand settling into its grip went 30, 4, 10 m/s). The wrist's own spring now runs on under the takeover and the pin blends from it (30, 27, 21, 13 m/s). Onsets that lost over half their speed fell from five to one a fight.
+- A hot hand's joint caps stayed near black: the glow tinted the instance colour, which multiplies the joints' dark material. The caps are drawn white with each cap's colour its own, so they glow with the rest of the hand.
+- The fight test's check that every hit landed "on the back of a flat hand" could not fail, and its exact count of nine hits broke if the pilot died after a stomp (a death gives the round's points back). It now checks, for every hit, that the rider stood on the flat hand or slammed onto it within the hit test's own reach, and it counts the blows that took him to a new low.
+- The foley listening guide still asked for an eye strike, and the howl's comment still said "struck in the eye". The guide now lists the hand stomp, and the comment calls the howl his defeat.
+
+**Checks.** On top of the latest main: the type check, `npm run check:levels` and `npm run check:caldera` pass. The pilot wins in 89.7 s with no deaths, landing every one of nine blows on a flat hand, with 11 s on foot, 19 s rolling, six mounts and five dismounts. The build passes, and the release fits its budget (954 MB of 1 GB). Rounds 1 to 3 were played at 1920 × 1080 in a browser, from the dev server and from the built release, with no console errors.
