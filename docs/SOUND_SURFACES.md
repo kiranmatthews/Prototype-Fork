@@ -10,8 +10,8 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 8996 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
-| solid | 1637 | support | treehouse-trail / Exact visible river stone support 1 |
+| (untagged) | 8999 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| solid | 1641 | support | treehouse-trail / Exact visible river stone support 1 |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | pavement | 537 | concrete | flats / ramp |
 | stone | 309 | stone | flats / wall |
@@ -123,7 +123,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-rolling-bones | 111 | 2 | box, crumble, gate, mover, pit, torch, water |
 | bonus-cinder-sanctum | 192 | 3 | box, firetiki, fuse/switch, gate, pit, torch |
 | bonus-powderkeg-peak | 97 | 7 | box, crumble, crusher, fuse/switch, gate, pit, torch |
-| caldera-vert | 2 | 1 | gate, vertramp |
+| caldera-vert | 12 | 2 | checkpoint, gate, vertramp |
 | codex-lab | 4769 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, fuse/switch, gate, mover, pit, rail, vertramp |
 | side-pipe-lab | 400 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |
 | side-pipe-lab-forward | 394 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |

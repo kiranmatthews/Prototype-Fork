@@ -158,7 +158,8 @@ import { migrateDrownedCamera } from "./levels/pirate-camera";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
 import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
-import { CalderaColossusEncounter } from './boss/calderaColossus';
+import type { BossEncounter } from './boss/encounter';
+import { TitanEncounter } from './boss/titanEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
@@ -1296,8 +1297,10 @@ export interface CustomLevelData {
   fallRecoveryDrop?: number;
   /** Periodic vertical cell; authored collision stays clear of its seam. */
   verticalLoop?: VerticalLoopData;
-  /** Source-authored boss, retained by editor copy/export/import. */
-  encounter?: 'caldera-colossus';
+  /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
+   * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts); its rounds start at the level's
+   * checkpoints, in order. */
+  encounter?: 'titan';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1476,10 +1479,8 @@ function migrateRetiredCrate(c: CustomComponent): void {
 
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
   migrateDrownedCamera(d);
-  // Boss retries bank round progress in the encounter and start in the pipe.
-  // Old editor copies must not restore the retired physical checkpoint crate.
   // Bonus attempts restart from the entrance; saved rooms cannot add checkpoints.
-  if (d.hudMode === 'bonus' || d.encounter === 'caldera-colossus')
+  if (d.hudMode === 'bonus')
     d.components = d.components.filter(component => component.t !== 'checkpoint');
   // Retired vehicles must not return through saved libraries or shared files.
   // Leave the road geometry, groups and other enemies available for editing.
@@ -3113,6 +3114,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     delete legacy.splatScenery;
     delete legacy.caveCollapse;
     delete legacy.warehouseArt; // Factory Fuss's art owner, deleted with the course (17 December 2026)
+    // The retired lava-lake boss (18 December 2026): a saved copy of its level keeps its geometry as a plain
+    // course. (Retired here, before the encounter is validated, or the copy would be rejected whole.)
+    if ((legacy as { encounter?: unknown }).encounter === 'caldera-colossus') delete (legacy as { encounter?: unknown }).encounter;
   }
   if (
     !source ||
@@ -3141,7 +3145,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'caldera-colossus') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -4562,7 +4566,7 @@ export class Level {
     return this.railChoiceNavigation??=new RailChoices(new CoursePath(authored.line,planar),authored,this.rails,planar);
   }
   readonly allowsBonus: boolean;
-  boss: CalderaColossusEncounter | null = null;
+  boss: BossEncounter | null = null;
   groundMeshes: THREE.Mesh[] = [];
   parkSurfaces?: ParkSurfaceIndex;
   private standingSurfaces: { meshes: number; surfaces: ClamberSurfaces } | null = null;
@@ -4701,9 +4705,8 @@ export class Level {
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
   /** A course that holds its rider on the board. Parks let him off it now, so
-   * this reads true only in a take recorded before they did, and in a boss
-   * fight that starts mounted: there is nowhere to walk on a hull adrift. */
-  get alwaysSkate(): boolean { return this.mountedStart && (!this.boardRules || this.boss !== null); }
+   * this reads true only in a take recorded before they did. */
+  get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
   /** A park (or an explicit `alwaysSkate: true` course) puts its rider on the board at the start,
    * and hands the board back after a wipeout taken on it. */
   get mountedStart(): boolean { return this.builtFromData?.alwaysSkate === true || (this.skatepark && this.builtFromData?.alwaysSkate !== false); }
@@ -5872,7 +5875,7 @@ export class Level {
     else if (entry.id === "warproom") this.buildWarpRoom();
     else if (entry.id === "beachfront") this.buildUnityBeachfront();
     else this.buildJungle(); // "jungle": the enclosed corridor course
-    if (this.builtFromData?.encounter === 'caldera-colossus') this.boss = new CalderaColossusEncounter(this.root);
+    if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.
@@ -9579,11 +9582,13 @@ export class Level {
     // Still out: the two '!' switches and the metal arrow crate, because they
     // genuinely never break — counting them would put the gem out of reach.
     // Run modes strip the checkpoints out of the level, so they leave the
-    // tally too or the gem could never be earned in a trial.
+    // tally too or the gem could never be earned in a trial. A boss fight's
+    // checkpoints are its rounds' starts, banked by the encounter and never
+    // broken, so they stay out of it as well.
     const boxes = this.crates.filter(
       (c) => !c.bang && !c.nitroBang && !c.metalBounce && !c.metal,
     ).length;
-    return boxes + (this.runMode ? 0 : this.checkpoints.length + this.bonusCrateTotal);
+    return boxes + (this.runMode ? 0 : (this.boss ? 0 : this.checkpoints.length) + this.bonusCrateTotal);
   }
 
   get nitroClearDiagnostics(): {

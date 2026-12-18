@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { campaignLevelById } from '../campaign';
 import { GameHudSurface } from '../gameHudSurface';
 import { label } from '../i18n';
-import type { CalderaColossusEncounter } from './calderaColossus';
+import type { BossEncounter } from './encounter';
 import './presentation.css';
 
 const chiefName = (): string => campaignLevelById('caldera-vert')?.name ?? 'High Chief Uga Ha ku';
 
-/** The chief's mask, drawn once: basalt, a crown of slabs, two furnace eyes. No image file. */
+/** The titan's face, drawn once in the greybox's own greys: a block skull, a brow shelf over two
+ * amber eyes, a jaw with tusks. No image file. */
 function paintMask(size: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -16,41 +17,37 @@ function paintMask(size: number): HTMLCanvasElement {
   const u = size / 100;
   c.save(); c.scale(u, u);
   // Medallion.
-  const glow = c.createRadialGradient(50, 58, 6, 50, 52, 50);
-  glow.addColorStop(0, '#ffb13a'); glow.addColorStop(0.55, '#b3260d'); glow.addColorStop(1, '#2a0a08');
-  c.fillStyle = glow; c.beginPath(); c.arc(50, 50, 47, 0, Math.PI * 2); c.fill();
-  c.lineWidth = 4; c.strokeStyle = '#140907'; c.stroke();
+  const disc = c.createRadialGradient(50, 44, 8, 50, 50, 50);
+  disc.addColorStop(0, '#c9d2da'); disc.addColorStop(0.6, '#79838c'); disc.addColorStop(1, '#2b3036');
+  c.fillStyle = disc; c.beginPath(); c.arc(50, 50, 47, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 4; c.strokeStyle = '#15181b'; c.stroke();
   c.save(); c.beginPath(); c.arc(50, 50, 45, 0, Math.PI * 2); c.clip();
-  // Crown of basalt slabs.
-  c.fillStyle = '#241718'; c.strokeStyle = '#0d0707'; c.lineWidth = 1.6;
-  for (let i = -3; i <= 3; i++) {
-    const x = 50 + i * 9.5, h = 30 - Math.abs(i) * 4.5, lean = i * 2.4;
-    c.beginPath(); c.moveTo(x - 4.6, 36); c.lineTo(x - 3.2 + lean, 36 - h); c.lineTo(x + 3.2 + lean, 34 - h); c.lineTo(x + 4.6, 36); c.closePath();
-    c.fill(); c.stroke();
-  }
-  // Face block.
-  const stone = c.createLinearGradient(0, 30, 0, 96);
-  stone.addColorStop(0, '#5a4442'); stone.addColorStop(1, '#231516');
-  c.fillStyle = stone;
-  c.beginPath(); c.moveTo(20, 34); c.lineTo(80, 34); c.lineTo(84, 70); c.lineTo(68, 98); c.lineTo(32, 98); c.lineTo(16, 70); c.closePath();
-  c.fill(); c.stroke();
-  // Brow.
-  c.fillStyle = '#1b1011';
-  c.beginPath(); c.moveTo(17, 40); c.lineTo(50, 49); c.lineTo(83, 40); c.lineTo(83, 47); c.lineTo(50, 57); c.lineTo(17, 47); c.closePath(); c.fill();
-  // Eyes.
+  c.strokeStyle = '#15181b'; c.lineWidth = 1.6; c.lineJoin = 'round';
+  const block = (x: number, y: number, w: number, h: number, fill: string): void => {
+    c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 3); c.fill(); c.stroke();
+  };
+  // Crown, temples and skull.
+  block(31, 10, 38, 14, '#4b545c');
+  block(13, 32, 10, 26, '#4b545c'); block(77, 32, 10, 26, '#4b545c');
+  block(20, 18, 60, 50, '#5f6973');
+  // The face: a flat mask under a heavy brow.
+  block(24, 46, 52, 22, '#6e7882');
+  block(17, 36, 66, 11, '#3c444b');
+  block(45, 44, 10, 16, '#4b545c');
+  // Eyes in the hollow under the brow.
   for (const side of [-1, 1]) {
-    const ex = 50 + side * 17, ey = 58;
-    const eye = c.createRadialGradient(ex, ey, 0.5, ex, ey, 9);
-    eye.addColorStop(0, '#f2ffff'); eye.addColorStop(0.4, '#36e6dc'); eye.addColorStop(1, 'rgba(10,150,170,0)');
-    c.fillStyle = eye; c.beginPath(); c.ellipse(ex, ey, 9, 6.2, side * -0.22, 0, Math.PI * 2); c.fill();
+    const ex = 50 + side * 14, ey = 51;
+    const eye = c.createRadialGradient(ex, ey, 0.5, ex, ey, 8);
+    eye.addColorStop(0, '#fff6d8'); eye.addColorStop(0.45, '#ffb04a'); eye.addColorStop(1, 'rgba(255,120,40,0)');
+    c.fillStyle = eye; c.beginPath(); c.ellipse(ex, ey, 8, 5.6, 0, 0, Math.PI * 2); c.fill();
   }
-  // Nose ridge and furnace mouth.
-  c.fillStyle = '#2c1c1c'; c.beginPath(); c.moveTo(46, 56); c.lineTo(54, 56); c.lineTo(57, 74); c.lineTo(43, 74); c.closePath(); c.fill();
-  const mouth = c.createLinearGradient(0, 78, 0, 92);
-  mouth.addColorStop(0, '#ffd24a'); mouth.addColorStop(1, '#c2280a');
-  c.fillStyle = mouth; c.beginPath(); c.moveTo(31, 79); c.lineTo(69, 79); c.lineTo(64, 91); c.lineTo(36, 91); c.closePath(); c.fill();
-  c.fillStyle = '#1b1011';
-  for (let i = 0; i < 5; i++) { const x = 34 + i * 7.2; c.fillRect(x, 79, 4.2, 5.2); c.fillRect(x + 1.6, 86.4, 4.2, 4.8); }
+  // Jaw, teeth and tusks.
+  block(27, 68, 46, 22, '#525b64');
+  c.fillStyle = '#d3d7db';
+  for (let i = 0; i < 4; i++) { c.beginPath(); c.roundRect(34 + i * 8.4, 66, 5.4, 6, 1.2); c.fill(); c.stroke(); }
+  for (const side of [-1, 1]) {
+    c.beginPath(); c.moveTo(50 + side * 21, 74); c.lineTo(50 + side * 27, 60); c.lineTo(50 + side * 17, 70); c.closePath(); c.fill(); c.stroke();
+  }
   c.restore(); c.restore();
   return canvas;
 }
@@ -76,7 +73,7 @@ export class BossPresentation {
   private readonly hint = document.createElement('div');
   private readonly mask = paintMask(192);
   private surface: GameHudSurface | null = null;
-  private boss: CalderaColossusEncounter | null = null;
+  private boss: BossEncounter | null = null;
   private key = '';
   private composited = false;
   private shownHealth = 9;
@@ -98,7 +95,7 @@ export class BossPresentation {
     this.root.append(this.mask, this.name, this.bar, this.hint); document.body.append(this.root);
   }
 
-  render(boss: CalderaColossusEncounter | null, suppressed: boolean): void {
+  render(boss: BossEncounter | null, suppressed: boolean): void {
     this.boss = suppressed ? null : boss; this.root.hidden = !this.boss;
     // While the plate is up, the HUD's top-left counters open below it (presentation.css).
     if (document.body.classList.contains('boss-hud-on') !== !!this.boss) document.body.classList.toggle('boss-hud-on', !!this.boss);

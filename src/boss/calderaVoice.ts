@@ -149,7 +149,7 @@ export const colossusVoice = {
   howl(seconds = 1.5): void {
     sfx.synth('colossusHowl', (ctx, out, now) => { throat(ctx, out, now, seconds, 104, 0.7, 0.42); return seconds + 0.2; }, 0.8);
   },
-  /** The lake has the board: four slow heaves out of his chest. */
+  /** He has the rider: four slow heaves out of his chest. */
   laugh(): void {
     sfx.synth('colossusLaugh', (ctx, out, now) => {
       for (let i = 0; i < 4; i++) throat(ctx, out, now + i * 0.34, 0.27, 60 - i * 4, 0.5 - i * 0.05, 0.72);

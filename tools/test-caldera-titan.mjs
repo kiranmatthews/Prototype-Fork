@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { withBlockworksRuntime } from './blockworks-runner.mjs';
+
+// Caldera Vert: the Uga Isles boss, side on. A halfpipe stage with a deck either side, and the titan
+// behind it who rocks it on its pillar, tears it off and tilts it in one hand, then throws and catches
+// it. The whole fight runs on the production Level and Player; the stage never moves in level space,
+// the encounter hands the rider the pull its motion would give him.
+//
+// Part one leaves the controls alone: nothing may be won that way, and the fight must kill a rider who
+// stands still with one of his blows (not a fall), then stand him back at the spawn.
+// Part two steps the debug stops (K and L): each is a round, at its own checkpoint.
+// Part three plays the fight by device input alone, on foot and on the board, from the first round to
+// his fall: getting on and off the board, dropping in, pumping, popping out, jumping into his eye and
+// stomping his hand.
+const ID = 'caldera-vert', SLOT = 'crab-chief';
+const MOVES = { 1: ['hammer', 'punch'], 2: ['poke', 'grab'], 3: ['toss', 'bite'] };
+
+await withBlockworksRuntime(async r => {
+  const { p, l } = r, boss = l.boss, dt = r.dt;
+  const registry = await r.server.ssrLoadModule('/src/level.ts');
+  const campaign = await r.server.ssrLoadModule('/src/campaign.ts');
+  const { TITAN_LIP_X: LIP, TITAN_END_X: END, TITAN_DECK_Y: DECK } = r.sourceModule;
+
+  // The slot keeps its durable progress key; the level in it has an id of its own.
+  assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
+  assert.equal(registry.findLevel(ID)?.data, r.source, 'the registry serves the source itself');
+  assert.equal(registry.findLevel(SLOT), null, 'no level answers to the slot key');
+  const slot = campaign.campaignLevelByKey(SLOT);
+  assert.equal(slot.levelId, ID); assert.equal(slot.boss, true);
+  assert.equal(campaign.campaignLevelById(ID), slot);
+  assert.equal(campaign.campaignLevelById(SLOT), null, 'a saved copy of a retired fight cannot open here');
+  assert.equal(campaign.isCampaignLevel(ID), true);
+  for (const reward of ['campaignHasCourseRewards', 'campaignHasTimeTrial']) assert.equal(campaign[reward](slot), false, reward);
+  assert.equal(campaign.levelAllowsCrystal(ID), false); assert.equal(campaign.levelAllowsBonus(ID), false);
+  assert.deepEqual(campaign.validateCampaignMapGraph(), []);
+  assert.equal(l.isBossLevel, true); assert.equal(l.allowsCrystal, false); assert.equal(l.allowsBonus, false);
+  assert.notEqual(l.alwaysSkate, true, 'the rider gets on and off his board');
+
+  // One side-on pipe with its decks, one gate, a checkpoint for each later round, and nothing he moves:
+  // the encounter draws him and moves the world round the stage.
+  assert.equal(r.source.encounter, 'titan'); assert.ok(boss, 'the level owns its encounter');
+  const kinds = r.source.components.map(c => c.t);
+  assert.equal(kinds.filter(k => k === 'gate').length, 1, 'one gate');
+  assert.equal(kinds.filter(k => k === 'checkpoint').length, 2, 'a checkpoint for rounds two and three');
+  assert.equal(l.halfpipes.length, 1); assert.equal(l.halfpipes[0].sideOn, true, 'the pipe is side on');
+  assert.ok(r.source.killY < -20, 'killY sits far under the stage');
+  assert.equal(l.checkpoints.length, 2);
+  assert.ok(l.checkpoints[0].spawnPos.x < -LIP && l.checkpoints[1].spawnPos.x > LIP, 'round two starts on the west deck, three on the east');
+  assert.ok(p.grounded && !p.freeSkate, 'the rider starts on foot');
+  assert.ok(p.pos.x < -LIP && Math.abs(p.pos.y - DECK) < .3, 'on the west deck');
+  const spawn = p.pos.clone();
+
+  const tuning = JSON.stringify(r.TUNING), events = [], seen = { 1: new Set(), 2: new Set(), 3: new Set() };
+  const round = v => +v.toFixed(2), time = () => round(r.frame * dt);
+  let last = { move: '', health: 9, round: 1, state: p.state, vulnerable: false, board: p.freeSkate }, worstRho = 0;
+  const feet = { walked: 0, rode: 0, mounts: 0, dismounts: 0 };
+  /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
+  const step = sample => {
+    const before = boss.diagnostics;
+    r.tick(sample);
+    const d = boss.diagnostics, pos = p.pos.toArray().map(round);
+    assert.ok(pos.every(Number.isFinite), 'the rider is somewhere');
+    assert.ok([d.pose.x, d.pose.y, d.pose.rho].every(Number.isFinite), 'the stage is somewhere');
+    worstRho = Math.max(worstRho, Math.abs(d.pose.rho));
+    if (d.move !== last.move) {
+      events.push({ t: time(), move: d.move, round: d.round, rider: pos });
+      seen[d.round].add(d.move);
+    }
+    if (d.health !== last.health && !(last.state === 'dead' || p.state === 'dead')) {
+      events.push({ t: time(), hit: d.health, window: before.window, rider: pos });
+      if (d.health < last.health) {
+        assert.equal(d.health, last.health - 1, 'one blow, one point');
+        assert.ok(last.vulnerable, 'only an open window can be struck');
+      }
+    }
+    if (d.round !== last.round && d.health === last.health) assert.equal(d.round, last.round + 1, 'rounds follow in order');
+    if (p.state !== last.state && (p.state === 'dead' || last.state === 'dead')) events.push({ t: time(), state: p.state, during: d.move, rider: pos });
+    if (p.grounded && p.state === 'ride') { if (p.freeSkate) feet.rode++; else feet.walked++; }
+    if (p.freeSkate !== last.board && p.state !== 'dead' && last.state !== 'dead') feet[p.freeSkate ? 'mounts' : 'dismounts']++;
+    last = { move: d.move, health: d.health, round: d.round, state: p.state, vulnerable: d.vulnerable, board: p.freeSkate };
+    return d;
+  };
+
+  // Part one. Nobody at the controls.
+  let d = boss.diagnostics;
+  for (let i = 0; i < 60 * 60 && p.state !== 'dead'; i++) d = step({});
+  assert.equal(p.state, 'dead', 'a rider who never moves is killed');
+  assert.equal(d.health, 9, 'and has not scratched him');
+  const killer = d.move;
+  assert.ok(MOVES[1].includes(killer), `killed by one of his round one blows (${killer})`);
+  assert.ok(p.pos.y > -10, 'by a blow, not a fall');
+  for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) d = step({});
+  assert.notEqual(p.state, 'dead', 'the rider is stood back up');
+  assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn');
+  assert.equal(d.round, 1); assert.equal(d.health, 9);
+  assert.equal(p.totalDeaths, 1);
+
+  // Part two. The debug stops are the rounds, each at its own checkpoint, from wherever he stands.
+  const stops = [];
+  for (const dir of [1, 1, 1, -1, -1, -1]) {
+    const moved = p.warpCheckpoint(l, dir);
+    // (a debug stop sets the round's health itself: no blow was struck)
+    d = boss.diagnostics; Object.assign(last, { health: d.health, round: d.round, vulnerable: d.vulnerable });
+    d = step({});
+    stops.push({ dir, moved, round: d.round, health: d.health, x: round(p.pos.x) });
+  }
+  assert.deepEqual(stops.map(s => [s.moved, s.round, s.health]),
+    [[true, 2, 6], [true, 3, 3], [false, 3, 3], [true, 2, 6], [true, 1, 9], [false, 1, 9]], JSON.stringify(stops));
+  assert.ok(stops[0].x < -LIP && stops[1].x > LIP && stops[4].x < -LIP, 'each round at its own stop');
+  for (let i = 0; i < 30; i++) d = step({});
+  assert.equal(p.state === 'dead', false);
+
+  // Part three. A rider who reads the blow in hand and plays the stage: the pipe is home; a blow into it
+  // sends him out over a coping; a deck is played on foot (braked off the board, run, jumped) and the
+  // pipe taken back at a coping, where the board waits and Jump drops in.
+  const bot = { px: null, py: null, popped: false, popT: 0, tapT: 0, chargeT: 0, jump: false };
+  const pilot = () => {
+    const d = boss.diagnostics, x = p.pos.x, ax = Math.abs(x), side = x >= 0 ? 1 : -1;
+    const board = p.freeSkate, ground = p.grounded && p.state === 'ride', air = p.state === 'air';
+    const hang = air && (p.vertAir || p.pipeHang);
+    const onDeck = ax > LIP + .05 && p.pos.y > DECK - .2;
+    const perched = board && p.lipStallT > 0;
+    const vx = (x - (bot.px ?? x)) / dt, vy = (p.pos.y - (bot.py ?? p.pos.y)) / dt;
+    bot.px = x; bot.py = p.pos.y;
+    const pending = d.moveT < d.windup + .35;
+    let want = 'pipe', avoid = 0, target = 0;
+    if ((d.move === 'punch' || d.move === 'bite') && pending) want = 'deck';
+    if ((d.move === 'hammer' || d.move === 'grab') && pending) avoid = d.side;
+    if (d.move === 'poke' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
+    if (d.move === 'flick' && pending) avoid = 1;
+    if (d.move === 'toss' && d.extra) avoid = 2; // both deck ends
+    const flat = d.solids.find(s => s.name.includes('flat'));
+    if (d.vulnerable && d.window === 'back' && flat) { want = 'hand'; target = (flat.x0 + flat.x1) / 2; }
+    if (d.vulnerable && d.window === 'face' && d.faceMode === 'deck') { want = 'jump'; target = d.faceSide * (END - 3.6); }
+    if (onDeck && (avoid === side || avoid === 2) && want !== 'deck') want = 'pipe';
+    const outSide = want === 'hand' || want === 'jump' ? Math.sign(target) : (avoid && avoid !== 2 ? -avoid : side);
+    const out = { moveX: 0, jumpHeld: false, grabHeld: false };
+    if (air) bot.chargeT = 0;
+    if (perched) {
+      // Tail on the coping: Jump drops in; the stick pressed back steps him off onto the deck.
+      if (want === 'pipe') out.jumpHeld = (bot.tapT += dt) % .3 < .15;
+      else out.moveX = side;
+    } else if (onDeck && ground) {
+      bot.popped = false; bot.popT = 0;
+      if (board) {
+        const rollingIn = Math.sign(p.speed) * Math.sign(p.axisF.x) === -side && Math.abs(p.speed) > 1;
+        if (!(want === 'pipe' && rollingIn)) out.grabHeld = true; // Circle: brake, and off the board
+      } else if (want === 'pipe' || Math.sign(target || side) !== side && (want === 'hand' || want === 'jump')) {
+        out.moveX = -side; // to the coping: the board is taken there (and across, for the other deck)
+      } else if (want === 'jump' || want === 'hand') {
+        const dx = target - x, reach = want === 'hand' ? (flat.x1 - flat.x0) / 2 + 2.2 : 2.2;
+        out.moveX = Math.abs(dx) > .4 ? Math.sign(dx) : 0;
+        if (Math.abs(dx) < reach) { bot.chargeT += dt; out.jumpHeld = bot.chargeT < (want === 'hand' ? .16 : .06); }
+        else bot.chargeT = 0;
+      } else {
+        // Out of the pipe for a blow into it: stand a little way in from the lip.
+        const home = side * (LIP + 2.6);
+        out.moveX = Math.abs(home - x) > .5 ? Math.sign(home - x) : 0;
+      }
+    } else if (air && !hang && (onDeck || p.pos.y > DECK - .2 && ax > LIP + .3)) {
+      // A jump or a pop-out over a deck: steer onto the target, or keep clear of the lip.
+      if (want === 'hand' || want === 'jump') out.moveX = Math.abs(target - x) > .3 ? Math.sign(target - x) : 0;
+      else out.moveX = want === 'pipe' ? 0 : outSide;
+    } else if (want === 'pipe') {
+      bot.popped = false;
+      if (!board && ground) out.moveX = side; // on foot in the pipe: the wall is the run-up
+      else if (ground && board) {
+        out.moveX = Math.abs(vx) > .3 ? Math.sign(vx) : 0;
+        out.jumpHeld = p.pos.y > .15 && ax < LIP; // X held on the walls pumps
+      }
+    } else if (hang && side === outSide) {
+      // Out of the pipe: let go, then a fresh tap with the stick held out in the hang (for a flat hand,
+      // near the top of the hang: an early press carries past it).
+      out.moveX = outSide;
+      const early = want === 'hand' && vy > 3;
+      if (!bot.popped) { if (bot.jump || early) out.jumpHeld = false; else { out.jumpHeld = true; bot.popped = true; bot.popT = 0; } }
+      else out.jumpHeld = (bot.popT += dt) < .05;
+    } else if (air) {
+      out.moveX = ax > LIP - .5 ? outSide : 0;
+    } else if (ground) {
+      out.moveX = board ? (Math.abs(vx) > .3 ? Math.sign(vx) : outSide) : side;
+      out.jumpHeld = board && ax < LIP; // X held throughout: it pumps every face and drives the flat
+      bot.popped = false; bot.popT = 0;
+    }
+    bot.jump = out.jumpHeld;
+    return out;
+  };
+  const partThree = r.frame, deathsBefore = p.totalDeaths, errors = [];
+  // What parts one and two saw (an idle rider on the deck, a blow that tilts the stage, the warps' moves)
+  // must not count toward the fight's own record.
+  worstRho = 0;
+  Object.assign(feet, { walked: 0, rode: 0, mounts: 0, dismounts: 0 });
+  for (const set of Object.values(seen)) set.clear();
+  try {
+    for (let i = 0; i < 60 * 240 && p.state !== 'finished'; i++) d = step(pilot());
+  } catch (e) { errors.push(String(e)); }
+  d = boss.diagnostics;
+  const report = { frames: r.frame, seconds: time(), fightSeconds: round((r.frame - partThree) * dt), state: p.state,
+    deaths: p.totalDeaths - deathsBefore, health: d.health, round: d.round, defeated: d.defeated, killer, stops, feet,
+    worstRho: round(worstRho), moves: Object.fromEntries(Object.entries(seen).map(([n, set]) => [n, [...set]])), errors, events };
+  await writeFile(process.env.CALDERA_REPORT ?? join(tmpdir(), 'caldera-titan.json'), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify({ ...report, events: events.length }, null, 2));
+
+  assert.deepEqual(errors, []);
+  assert.equal(p.state, 'finished', 'his fall finishes the level');
+  assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.round, 3);
+  assert.ok(report.deaths <= 2, `a rider who reads his blows survives the fight (${report.deaths} deaths)`);
+  assert.ok(report.fightSeconds < 180, `the fight is over in three minutes (${report.fightSeconds} s)`);
+  // Every round threw the blows that belong to it, and none from another round.
+  for (const n of [1, 2, 3]) for (const move of MOVES[n]) assert.ok(seen[n].has(move), `round ${n}: ${move}`);
+  for (const n of [1, 2, 3]) for (const move of seen[n])
+    assert.ok(!Object.entries(MOVES).some(([m, list]) => +m !== n && list.includes(move)), `round ${n} threw ${move}`);
+  // On and off the board: he walked the decks, rode the pipe, and took and left the board by himself.
+  assert.ok(feet.walked > 60 && feet.rode > 60, `walked and rode (${JSON.stringify(feet)})`);
+  assert.ok(feet.mounts >= 1 && feet.dismounts >= 1, `took and left the board (${JSON.stringify(feet)})`);
+  // The stage is thrown about but stays a pipe that can be ridden: it never goes over.
+  assert.ok(worstRho > .15 && worstRho < .45, `tilt ${worstRho}`);
+  assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
+  console.log('PASS Caldera Vert: the boss slot and its side-on stage, a blow for an idle rider, the round stops, and an input-only win on foot and on the board over all three rounds.');
+}, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 30000 });

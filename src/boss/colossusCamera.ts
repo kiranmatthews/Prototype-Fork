@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { CalderaColossusEncounter } from './calderaColossus';
+import type { BossEncounter } from './encounter';
 
-// The fight is filmed in the WORLD: the lens hangs over the lake and the pipe
-// heaves, see-saws and is carried about in front of it. The level's own space
-// is the pipe's, so the solved shot is carried into it through the hull's pose
-// for the frame being drawn. Restore before the ordinary rig updates.
+// A boss fight is filmed in the WORLD: the lens hangs in front of the arena and
+// the stage tilts, heaves and is carried about in front of it. The level's own
+// space is the stage's, so the solved shot is carried into it through the
+// stage's pose for the frame being drawn. Restore before the ordinary rig updates.
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -14,7 +14,7 @@ export class ColossusCamera {
   private readonly baseQuaternion = new THREE.Quaternion();
   private readonly baseUp = new THREE.Vector3();
   private baseFov = 49;
-  private active: CalderaColossusEncounter | null = null;
+  private active: BossEncounter | null = null;
   // The shot, in the world.
   private readonly eye = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
@@ -37,7 +37,7 @@ export class ColossusCamera {
   }
 
   /** Solve this frame's shot round the rider (given in the level's own space) and take over the lens. */
-  apply(camera: THREE.PerspectiveCamera, boss: CalderaColossusEncounter | null, subject: THREE.Vector3, dt: number, snap = false): void {
+  apply(camera: THREE.PerspectiveCamera, boss: BossEncounter | null, subject: THREE.Vector3, dt: number, snap = false): void {
     if (!boss) { this.active = null; return; }
     const cut = snap || this.active !== boss || boss.consumeCameraCut();
     this.active = boss;
@@ -56,7 +56,7 @@ export class ColossusCamera {
   }
 
   /** Keep the last shot fixed in the world while the ordinary rig is not running (a death watch). */
-  hold(camera: THREE.PerspectiveCamera, boss: CalderaColossusEncounter | null, dt: number): void {
+  hold(camera: THREE.PerspectiveCamera, boss: BossEncounter | null, dt: number): void {
     if (!boss || this.active !== boss) return;
     if (!this.applied) this.save(camera);
     this.clock += Math.max(0, Math.min(dt, 0.1));
@@ -68,7 +68,7 @@ export class ColossusCamera {
     this.baseFov = camera.fov; this.applied = true;
   }
 
-  private write(camera: THREE.PerspectiveCamera, boss: CalderaColossusEncounter): void {
+  private write(camera: THREE.PerspectiveCamera, boss: BossEncounter): void {
     // Impacts shake the lens, never the simulation.
     const trauma = boss.shake * boss.shake, t = this.clock;
     this.shakenEye.copy(this.eye); this.shakenTarget.copy(this.target);
@@ -76,12 +76,11 @@ export class ColossusCamera {
       this.shakenEye.x += Math.sin(t * 47.1) * trauma * 0.9; this.shakenEye.y += Math.sin(t * 61.7 + 1.3) * trauma * 1.1;
       this.shakenTarget.x += Math.sin(t * 39.3 + 2.1) * trauma * 1.4; this.shakenTarget.y += Math.sin(t * 53.9 + 0.4) * trauma * 1.6;
     }
-    boss.setEye(this.shakenEye);
     this.levelEye.copy(this.shakenEye).applyMatrix4(boss.frameInverse);
     this.levelTarget.copy(this.shakenTarget).applyMatrix4(boss.frameInverse);
     this.inverse.copy(boss.frameQuaternion).invert();
     camera.position.copy(this.levelEye);
-    // The horizon stays the world's: the pipe tilts in frame, the lake does not.
+    // The horizon stays the world's: the stage tilts in frame, the arena does not.
     camera.up.copy(UP).applyQuaternion(this.inverse);
     camera.lookAt(this.levelTarget);
     if (Math.abs(camera.fov - this.fov) > 1e-3) { camera.fov = this.fov; camera.updateProjectionMatrix(); }

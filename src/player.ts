@@ -56,8 +56,7 @@ import {
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
-import { BossInputFrame, type BossDeviceInput, type BossInputDirection } from './boss/inputFrame';
-import type { PipeRider } from './boss/calderaColossus';
+import type { EncounterRider } from './boss/encounter';
 import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } from './skateImpact';
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
 import type { BonusAlignmentPose } from './bonusDeparture';
@@ -1046,6 +1045,7 @@ const _plantML = new THREE.Matrix4();
 const _plantV = new THREE.Vector3();
 const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
+const _boardLine = new THREE.Vector3(); // Player.boardLine
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -1301,10 +1301,15 @@ const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
-// A board at rest on an encounter's pipe: the pull (m/s²) along the floor that tips it off its rider's
+// A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
 const PIPE_RIDER_WAKE_SPEED = 0.6;
+// ...and braking, the pull he holds a slow board against (about the 20 degree slope a board is stood on,
+// PARK_STAND_NORMAL), under this speed: a slick deck's weak brake was beaten by a few degrees of lean, and
+// the board was pinned rolling against the stage's end where it could neither stop nor be got off.
+const PIPE_RIDER_BRAKE_HOLD = 12;
+const PIPE_RIDER_BRAKE_SPEED = 2;
 const VERT_UP = new THREE.Vector3(0, 1, 0);
 const VERT_Q = new THREE.Quaternion();
 const VERT_Q2 = new THREE.Quaternion();
@@ -1444,7 +1449,6 @@ export class Player {
   readonly laneCursor: LaneCursor = newLaneCursor();
   private readonly laneSupportPoint = new THREE.Vector3();
   private viewInput = new CameraInputFrame();
-  private readonly bossInput = new BossInputFrame();
   speed = 0; // signed along-course velocity (+ = forward, - = toward camera)
   vVel = 0;
   state: MoveState = 'ride';
@@ -1753,6 +1757,7 @@ export class Player {
   private slideEndPending = false; // a slide is running; its end (scrub+recharge) not yet resolved
   private slideGraceHold = false; // preserve freshly refreshed grace through the first ordinary tick after an exact partial-step finish
   private slideAirLat = 0; // slide-jump: launch velocity component ACROSS the heading (keeps sideways slide-jumps sideways)
+  private frameDriftX = 0; // a boss stage's sideways pull on this air, level +X (applyFrameForce)
   private slideJumpAir = false; // in a committed slide-jump arc: no input air-steer (no diagonal drift)
   private slideRecoverT = 0; // dry-ground get-up beat after a slide: movement locked while the skater gets off the ground
   private skateBlockT = 0; // brief window after a slide-jump touchdown where the board CAN'T pop (a slide jump lands on foot, period — slope re-accel or a held direction mustn't flip it out)
@@ -5863,7 +5868,7 @@ export class Player {
     // A respawn teleports you: the camera lane must forget where it thought
     // you were, or the continuity bias pins the frame to the stretch you just
     // left. -1 means "take the global best next query".
-    this.laneCursor.s = -1; this.viewInput.reset();this.bossInput.reset();
+    this.laneCursor.s = -1; this.viewInput.reset();
     // any respawn drops a live trial or combo run: back to normal dress
     if (this.ttActive || level.timeTrial) {
       this.ttActive = false;
@@ -5948,7 +5953,7 @@ export class Player {
     this.comboGemEarned = state.comboGem;
     this.gemSpawned = state.gemSpawned;
     this.simSeed = state.simSeed;
-    this.laneCursor.s = -1; this.viewInput.reset();this.bossInput.reset();
+    this.laneCursor.s = -1; this.viewInput.reset();
     this.pos.copy(position);
     level.playerPos.copy(this.pos);
     this.settle(level);
@@ -6224,6 +6229,7 @@ export class Player {
     this.slideEndPending = false;
     this.slideGraceHold = false;
     this.slideAirLat = 0;
+    this.frameDriftX = 0;
     this.slideJumpAir = false;
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
@@ -6439,12 +6445,6 @@ export class Player {
       this.axisF.set(lf0.x, 0, lf0.z);
       this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     }
-    // (an encounter's pipe is entered square to a wall: the first push is a pump, not a roll out of its end)
-    const bossHeading = level.boss?.spawnHeading;
-    if (bossHeading) {
-      this.axisF.set(bossHeading.x, 0, bossHeading.z);
-      this.axisL.set(-this.axisF.z, 0, this.axisF.x);
-    }
     this.charging = false;
     this.chargePlanted = false;
     this.chargeTimer = 0;
@@ -6485,7 +6485,6 @@ export class Player {
     // he starts a park facing the way its travel zone points him (his frame there is the camera's, not the zone's).
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
-      : bossHeading ? wrapAngle(Math.atan2(bossHeading.x, bossHeading.z) - Math.PI)
       : level.parkCamera ? travelYaw : 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
@@ -6528,6 +6527,8 @@ export class Player {
         near = i;
       }
     }
+    // A boss fight's stops are its rounds, all on one stage: step from the round it is in, wherever he is.
+    if (level.boss) near = Math.min(stops.length - 1, level.boss.checkpointStop);
     // In Sound Check the stops mark entrances. Skating past a section's
     // midpoint must not make the next keypress skip an entire material.
     const inLab = level.id === SOUND_CHECK_ID;
@@ -6539,13 +6540,14 @@ export class Player {
     // A direct station or lane audition is a fresh take, including boxes,
     // breakable scenery and enemies. K/L retain their normal progression.
     if (lab) this.respawn(level, true);
-    this.laneCursor.s = -1; this.viewInput.reset();this.bossInput.reset(); // a teleport invalidates the lane's continuity bias
+    this.laneCursor.s = -1; this.viewInput.reset(); // a teleport invalidates the lane's continuity bias
     this.pos.copy(stop.at);
     if (inLab) this.pos.x = lab?.x ?? 0;
     level.playerPos.copy(this.pos);
     level.clearProjectiles(); // no orange orb may follow a debug warp from the old section
     this.settle(level);
-    if (stop.cp && !stop.cp.active)
+    if (level.boss) level.boss.debugRound(i + 1); // the round banks its own checkpoint
+    else if (stop.cp && !stop.cp.active)
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
@@ -7018,6 +7020,13 @@ export class Player {
         const delta = level.moverDelta(this.groundHit.moverId, this.pos);
         this.pos.add(delta);
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
+      } else {
+        // A boss's hand he stands on carries him as it moves.
+        const delta = this.groundHit.mesh ? level.boss?.carryDelta(this.groundHit.mesh, this.pos) : null;
+        if (delta) {
+          this.pos.add(delta);
+          if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
+        }
       }
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
     }
@@ -7291,17 +7300,14 @@ export class Player {
         ? (this.courseInputDirection(level) ??
           (chaseMode ? (level.alwaysSkate ? this.axisF : this.camDir) : null))
         : null;
-    if (laneDir && !this.isBailing && !(this.state === 'air' && this.emergencyEjectLandingPending) &&
-        (!level.boss || this.grounded && this.state === 'ride' && this.slideTimer <= 0 && !this.isBailing && !this.wallriding)) {
-      // A boss's lens may swing a long way while the board is in the air. Input
-      // changes its screen frame, never the physical launch/board heading.
+    if (laneDir && !this.isBailing && !(this.state === 'air' && this.emergencyEjectLandingPending)) {
       // Supported walking/swimming owns a control frame, not the board's
       // previous travel heading. Normalized vector easing cannot turn an
       // exactly opposite heading: it stays reversed indefinitely after a
       // backward skate enters water. The lane is already spatially blended.
       // Keep airborne easing/launch momentum under its existing rules.
       // A ragdoll owns world momentum and bypasses this lane steering.
-      const k = this.grounded || this.swimming || this.airSpinGlideActive || level.boss || level.cameraViews.length && !chaseMode
+      const k = this.grounded || this.swimming || this.airSpinGlideActive || level.cameraViews.length && !chaseMode
         ? 1 : Math.min(1, 6 * dt);
       this.axisF.x += (laneDir.x - this.axisF.x) * k;
       this.axisF.z += (laneDir.z - this.axisF.z) * k;
@@ -7372,14 +7378,7 @@ export class Player {
         : this.travelDir === 'E'
           ? ({ ...input, moveY: input.moveX, moveX: input.moveY } as unknown as Input)
           : ({ ...input, moveY: -input.moveX, moveX: input.moveY } as unknown as Input);
-    if (level.boss && this.state !== 'grind') {
-      const cf = this.courseInputDirection(level)!;
-      const scale = 1 / Math.max(1, Math.hypot(input.moveX, input.moveY));
-      const wx = (cf.x * input.moveY - cf.z * input.moveX) * scale;
-      const wz = (cf.z * input.moveY + cf.x * input.moveX) * scale;
-      ctl = { ...input, moveY: wx * this.axisF.x + wz * this.axisF.z,
-        moveX: wx * this.axisL.x + wz * this.axisL.z } as Input;
-    } else if (this.freeSkate) {
+    if (this.freeSkate) {
       // Decompose the screen-space stick onto the CURRENT heading axes, so
       // downstream code (acceleration, slides, air control, lean) reads
       // "forward" as "along the board" no matter where it points.
@@ -8730,56 +8729,76 @@ export class Player {
 
   private stepBossEncounter(dt: number, level: Level): void {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
-    if (!level.boss) return;
-    level.boss.interact(dt, this.pipeRider);
+    // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
+    if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
+    if (level.boss) level.boss.interact(dt, this.encounterRider);
   }
 
-  // The halfpipe of a boss fight never moves in the level's own space; the encounter moves the
-  // world round it and reaches the board through this port. Everything here acts on the ordinary
-  // ride and air states, so a rider on a heaving hull is still riding the same analytic pipe.
-  private pipeRiderPort: PipeRider | null = null;
-  private get pipeRider(): PipeRider {
-    if (this.pipeRiderPort) return this.pipeRiderPort;
+  // A boss's stage never moves in the level's own space: the encounter moves the world round it and
+  // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
+  // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
+  private encounterRiderPort: EncounterRider | null = null;
+  private get encounterRider(): EncounterRider {
+    if (this.encounterRiderPort) return this.encounterRiderPort;
     const player = this;
-    return this.pipeRiderPort = {
+    return this.encounterRiderPort = {
       get position() { return player.pos; },
-      get speed() { return Math.abs(player.state === 'grind' ? player.grindVel : player.speed); },
-      get verticalSpeed() { return player.vVel; },
       get supported() { return player.state === 'ride' && player.grounded && !player.isBailing && player.groundHit !== null; },
+      get onBoard() { return player.freeSkate; },
       get vertAir() { return player.state === 'air' && (player.vertAir || player.pipeHang); },
-      get holding() { return player.state === 'grind' || player.lipStallT > 0 || player.wallriding; },
-      get footing() { return player.rideNormal.y; },
-      get driven() {
-        const input = player.rawInput;
-        return !!input && (input.jumpHeld || Math.hypot(input.moveX, input.moveY) > 0.3);
+      get holding() {
+        return player.state === 'grind' || player.state === 'hang' || player.state === 'rope' ||
+          player.lipStallT > 0 || player.wallriding;
       },
-      get glide() {
-        if (player.state === 'air') return player.vertAir || player.pipeHang ? player.vertLatVel * -player.vertNormal.z : 0;
-        return player.state === 'ride' && player.grounded ? player.axisF.x * player.speed : 0;
-      },
+      get groundMesh() { return player.grounded && player.groundHit ? player.groundHit.mesh ?? null : null; },
+      get groundNormal() { return player.rideNormal; },
+      get slamming() { return player.slamActive; },
+      get spinning() { return player.spinning; },
+      get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get alive() { return player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished'; },
       get immune() { return player.invincible; },
       // A wipeout's grace covers his blows as it covers every other hazard of the game.
       get guarded() { return player.invulnTimer > 0 || player.invincible; },
-      push: (ax, ay, az, dt) => player.pushOnSurface(ax, ay, az, dt),
-      drift: (dvx, dvz) => {
-        if (player.state !== 'air' || !(player.vertAir || player.pipeHang)) return;
-        // (the same (-n.z, n.x) frame enterVertAir seeded the lateral speed with)
-        player.vertLatVel += dvx * -player.vertNormal.z + dvz * player.vertNormal.x;
-      },
-      launch: speed => player.launchFromSurface(speed),
-      lift: dv => {
-        if (player.state === 'air') player.vVel = THREE.MathUtils.clamp(player.vVel + dv, -CONST.maxFallSpeed, CONST.maxFallSpeed);
-      },
-      rebound: speed => {
-        if (player.state !== 'air') return;
-        player.vVel = speed; player.vertLatVel *= 0.35;
-      },
+      frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
+      launch: speed => player.launchFromFrame(speed),
+      rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       kill: (cause, origin) => player.die(cause, origin),
+      bank: checkpoint => {
+        const level = player.runLevel;
+        if (!level) return;
+        if (checkpoint) level.activateCheckpoint(checkpoint, player.cratesBroken, player.fruit, player.points, 'silent');
+        else { level.activeCheckpoint = null; level.currentSpawn.copy(level.spawnPos); }
+      },
     };
   }
 
-  /** An outside acceleration on a rolling rider: its part along the surface speeds and turns the board. */
+  /** An acceleration from the frame the level is drawn in (a boss's tilting, heaving stage), in level
+   * space. Grounded, its part along the ground acts: it rolls the board, and moves the walk, which only
+   * slick ground lets it keep. In the air it all acts, the sideways part as a drift beside the flight's
+   * own control; in a vert air only its part along the face (the face is upright in level space). */
+  private applyFrameForce(ax: number, ay: number, dt: number): void {
+    if (this.state === 'dead' || this.state === 'gameover' || this.state === 'finished' || this.isBailing) return;
+    if (this.state === 'air') {
+      this.vVel = THREE.MathUtils.clamp(this.vVel + ay * dt, -CONST.maxFallSpeed, CONST.maxFallSpeed);
+      if (!(this.vertAir || this.pipeHang)) this.frameDriftX += ax * dt;
+      return;
+    }
+    if (this.state !== 'ride' || !this.grounded) { this.frameDriftX = 0; return; }
+    // The drift of the air he just landed from is speed along the ground now: on the board, its part along
+    // the board's line on the ground's plane (the landing has already laid the board's own velocity onto it).
+    if (this.frameDriftX !== 0) {
+      if (this.freeSkate) this.speed += this.frameDriftX * this.boardLineX();
+      else this.walkVelocity.x += this.frameDriftX;
+      this.frameDriftX = 0;
+    }
+    this.pushOnSurface(ax, ay, 0, dt);
+  }
+
+  /** An outside acceleration on a rolling rider: its part along the board's line speeds or slows the
+   * board. It never turns it: a side-on stage's pull lies in the plane of the line, and a board that
+   * slows to a stop and rolls back goes fakie as it would on any slope. (Turning the heading toward the
+   * pull's direction snapped a board stood on a barely tilted deck downhill every step, so the board
+   * rules' turn on the spot could never finish.) */
   private pushOnSurface(ax: number, ay: number, az: number, dt: number): void {
     if (this.state !== 'ride' || !this.grounded || this.isBailing || !this.groundHit) return;
     const n = this.rideNormal;
@@ -8790,53 +8809,65 @@ export class Player {
       this.walkVelocity.x += px * dt; this.walkVelocity.z += pz * dt;
       return;
     }
-    // Present velocity along the surface: the heading projected onto the ride plane (axisF.y is 0).
-    const f = this.axisF, fdotn = f.x * n.x + f.z * n.z;
-    let tx = f.x - n.x * fdotn, ty = -n.y * fdotn, tz = f.z - n.z * fdotn;
-    const tl = Math.hypot(tx, ty, tz);
-    if (tl > 1e-4) { tx /= tl; ty /= tl; tz /= tl; } else { tx = 0; ty = -Math.sign(fdotn); tz = 0; }
-    let vx = tx * this.speed + px * dt, vy = ty * this.speed + py * dt, vz = tz * this.speed + pz * dt;
-    let speed = Math.hypot(vx, vy, vz);
-    // A board stood at rest is held by its rider's foot, and that foot gives way once the floor
-    // leans in earnest: it starts to roll downhill instead of standing planted on a tilting hull.
-    const pull = Math.hypot(px, py, pz);
-    if (speed < PIPE_RIDER_WAKE_SPEED && pull > PIPE_RIDER_WAKE_PULL) {
-      const k = PIPE_RIDER_WAKE_SPEED / pull;
-      vx = px * k; vy = py * k; vz = pz * k; speed = PIPE_RIDER_WAKE_SPEED;
+    const t = this.boardLine(_boardLine);
+    const along = px * t.x + py * t.y + pz * t.z;
+    // Braking, he holds a slow board against a lean as steep as one he could stand a board on (the brake
+    // brings it to rest and Circle takes him off it, as on any slope); otherwise a board stood at rest is
+    // held by his foot until the floor leans in earnest, and then starts to roll downhill (backward if
+    // downhill is behind him).
+    const braking = !!(this.rawInput?.grabHeld || this.rawInput?.brakeHeld);
+    if (Math.abs(this.speed) < (braking ? PIPE_RIDER_BRAKE_SPEED : PIPE_RIDER_WAKE_SPEED)) {
+      if (Math.abs(along) <= (braking ? PIPE_RIDER_BRAKE_HOLD : PIPE_RIDER_WAKE_PULL)) return;
+      if (Math.abs(this.speed) < PIPE_RIDER_WAKE_SPEED) this.speed = Math.sign(along) * PIPE_RIDER_WAKE_SPEED;
     }
-    if (speed < 1e-4) return;
-    // The flat heading whose projection onto the surface is that velocity. On a face too near
-    // upright to hold one, the pipe axis part still turns the board and the climb keeps its sign.
-    let hx = vx, hz = vz;
-    if (n.y > 0.1) { const k = vy / n.y; hx = vx - n.x * k; hz = vz - n.z * k; }
-    const hl = Math.hypot(hx, hz);
-    if (hl < 1e-4) { this.speed = Math.sign(this.speed || 1) * speed; return; }
-    const backward = this.speed < 0 ? -1 : 1;
-    this.axisF.set(backward * hx / hl, 0, backward * hz / hl);
-    this.axisL.set(this.axisF.z, 0, -this.axisF.x);
-    this.speed = backward * speed;
+    this.speed += along * dt;
   }
 
-  /** Thrown by the surface underfoot: a rolling rider leaves it in a board air; one already flying is lifted. */
-  private launchFromSurface(speed: number): void {
+  /** The board's line on the ground it rides, a unit vector: the heading laid onto the ride plane (axisF.y
+   * is 0); on a face too near upright to hold a heading, straight up or down it. */
+  private boardLine(out: THREE.Vector3): THREE.Vector3 {
+    const n = this.rideNormal, f = this.axisF, fdotn = f.x * n.x + f.z * n.z;
+    out.set(f.x - n.x * fdotn, -n.y * fdotn, f.z - n.z * fdotn);
+    const length = out.length();
+    return length > 1e-4 ? out.divideScalar(length) : out.set(0, -Math.sign(fdotn), 0);
+  }
+
+  private boardLineX(): number { return this.boardLine(_boardLine).x; }
+
+  /** Thrown by the ground underfoot (a deck that kicks up under him): he leaves it on foot or on the board
+   * as he stood, at this upward speed. One already flying is lifted to at least that speed. */
+  private launchFromFrame(speed: number): void {
     if (this.isBailing || speed <= 0) return;
-    if (this.state === 'air') { this.vVel = Math.max(this.vVel, 0) + speed * 0.5; return; }
-    if (this.state !== 'ride' || !this.grounded) return;
-    this.lipStallT = 0;
-    this.vVel = Math.min(speed, CONST.maxFallSpeed);
-    const pipe = this.groundHit?.halfpipe;
-    this.state = 'air'; this.grounded = false;
-    this.airFromSkate = this.freeSkate; this.airMomentum = true;
-    this.airGrav = 'board'; this.airPeakY = this.pos.y;
-    this.airborneT = 0; this.launchVy = this.vVel;
-    this.charging = false; this.chargeTimer = 0; this.crawling = false;
-    if (pipe && this.freeSkate && this.rideNormal.y < 0.9) {
-      // Off a wall it is a vert air: straight up the face he stood on and back down onto it.
-      this.hangPipe = pipe;
-      this.pipeRideT = Math.max(this.pipeRideT, 0.05);
-      this.speed = 0;
-      this.enterVertAir(false);
+    if (this.state === 'air') {
+      if (!(this.vertAir || this.pipeHang)) this.vVel = Math.max(this.vVel, Math.min(speed, CONST.maxFallSpeed));
+      return;
     }
+    if (this.state !== 'ride' || !this.grounded) return;
+    if (this.manualing !== 0) this.endManual();
+    this.cancelSlideTraversal(true);
+    this.lipStallT = 0;
+    this.charging = this.chargePlanted = false; this.chargeTimer = 0; this.jumpBufferT = 0; this.crawling = false;
+    this.vVel = Math.min(speed, CONST.maxFallSpeed);
+    this.state = 'air'; this.grounded = false;
+    this.airFromSkate = this.freeSkate; this.airMomentum = this.freeSkate;
+    this.floatAir = false;
+    // A fresh air: the double jump and the spin glide are his again.
+    this.bounceRefresh();
+    this.airGrav = this.freeSkate ? 'board' : 'foot';
+    this.bounceJump = false;
+    this.launchVy = this.vVel;
+  }
+
+  /** Turned round against something hard in the air: he leaves it at (vx, vy), level space. A vert air
+   * keeps to its face and only falls away. */
+  private reboundFromFrame(vx: number, vy: number): void {
+    if (this.state === 'ride' && this.grounded) this.launchFromFrame(Math.max(vy, 1));
+    if (this.state !== 'air' || this.isBailing) return;
+    if (this.vertAir || this.pipeHang) { this.vVel = Math.min(this.vVel, Math.min(vy, -2)); return; }
+    // A slam turned back up ends there, as one bounced off a crate does (its plunge would take the bounce back).
+    if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; this.bounceRefresh(); }
+    this.vVel = THREE.MathUtils.clamp(vy, -CONST.maxFallSpeed, CONST.maxFallSpeed);
+    this.frameDriftX = this.freeSkate ? vx - this.speed * this.axisF.x : vx;
   }
 
   /** Start or refresh timed invincibility. No gameplay trigger is currently assigned. */
@@ -9335,12 +9366,6 @@ export class Player {
     this.speed = velocity;
   }
 
-  /** Last sampled camera frame for boss movement; reading it is side-effect free. */
-  get bossInputBasis():BossInputDirection {return this.bossInput.basis;}
-
-  /** Convert world intent to genuine device samples for authoring/review pilots. */
-  bossInputForWorld(x:number,z:number):BossDeviceInput {return this.bossInput.inputForWorld(x,z,this.camDir);}
-
   /** Course or camera frame for playtest tools steering the rider. */
   inputBasis(level: Level): { x: number; z: number } {
     return this.courseInputDirection(level) ?? this.camDir;
@@ -9353,9 +9378,7 @@ export class Player {
 
   private courseInputDirection(level:Level):{x:number;z:number}|null {
     if(this.twistingSpaceAir)return this.camDir;
-    if (level.boss) return this.bossInput.sample(this.camDir);
     if (level.skatepark || (TUNING.chaseCam > .5 && !level.boulder)) {
-      this.bossInput.reset();
       // The chase camera follows velocity. Keep a held dismount input in its
       // sampled screen frame while braking or reversing turns the rider.
       if ((this.boardAbandonActive || ((level.parkSurfaces || level.parkCamera) && !this.freeSkate)) && !this.isBailing)
@@ -9372,7 +9395,7 @@ export class Player {
       this.authoredVertReturnInput=null;this.laneCursor.s=-1;
     }
     if(!level.cameraViews.length) {
-      this.viewInput.reset();this.bossInput.reset();
+      this.viewInput.reset();
       // A real lower-road touchdown must also release the steering frame's
       // old branch. Keep continuity through air and ordinary banked bends;
       // eight metres exceeds Skystream's road banking, below its stacked legs.
@@ -9932,7 +9955,7 @@ export class Player {
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
     if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
     this.loseCombo();this.grindBoostT=0;
-    this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();this.bossInput.reset();
+    this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();
     this.settle(level,this.recoveryHeading);
     this.axisF.copy(this.recoveryHeading);this.axisL.set(this.axisF.z,0,-this.axisF.x);
     this.groundHit=this.queryGround(level);this.grounded=!!this.groundHit;
@@ -12663,7 +12686,7 @@ export class Player {
       // Input already limits diagonals to the unit circle. Only trim excess
       // from rounding (.71, .71) or a raw input, keeping partial stick travel.
       let diag = 1;
-      if (this.airSpinGlideActive || (footAir && !level.boss)) {
+      if (this.airSpinGlideActive || footAir) {
         if (!this.airSpinGlideActive && legacyFootMovementReplay())
           diag = input.moveX !== 0 && input.moveY !== 0 ? Math.SQRT1_2 : 1;
         else diag = 1 / Math.max(1, Math.hypot(input.moveX, input.moveY));
@@ -12726,6 +12749,7 @@ export class Player {
       // Both campaign and park controls carry it through the complete flight.
       if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
       if (this.slideAirLat !== 0) this.pos.addScaledVector(this.axisL, this.slideAirLat * dt); // slide-jump cross-heading launch
+      if (this.frameDriftX !== 0) this.pos.x += this.frameDriftX * travelDt; // a boss stage's pull (applyFrameForce)
       this.pos.y += this.vVel * verticalDt;
       // Semi-implicit Euler loses half a step of lift. Retain the same
       // correction as the original arc at every spring rate.
@@ -15044,8 +15068,6 @@ export class Player {
 
   private canManual(): boolean {
     return (
-      // (on a boss's hull the stick's up and down are the carve along the pipe: no flick is a manual there)
-      !this.runLevel?.boss &&
       !this.isBailing &&
       this.state === 'ride' &&
       this.grounded &&
@@ -16185,12 +16207,19 @@ export class Player {
       out.z += this.vertNormal.x * this.vertLatVel;
       vectorOwned = true;
     }
+    // A boss stage's drift is part of how he is really moving (applyFrameForce).
+    if (Math.abs(this.frameDriftX) > 0.01) {
+      out.x += this.frameDriftX;
+      vectorOwned = true;
+    }
     out.y = 0;
     return vectorOwned;
   }
 
   private cancelWipeoutActions(): void {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
+    // (the wipeout's velocity has taken in a boss stage's drift: it must not move him again when he stands up)
+    this.frameDriftX = 0;
     // A wipeout owns every gameplay layer until recovery. Centralising this
     // matters because ordinary bails, snapped boards, rail falls, and PvP all
     // enter through different call sites; none may resume a stale move later.
@@ -16432,6 +16461,7 @@ export class Player {
     this.slideSpd *= TUNING.bailSpeedKeep;
     this.slideAirLat *= TUNING.bailSpeedKeep;
     this.vertLatVel *= TUNING.bailSpeedKeep;
+    this.frameDriftX *= TUNING.bailSpeedKeep;
     this.armBailRecovery(bailDuration);
     if (this.bailPhysics === 'active') {
       this.bailEntryTravel.set(entryX, entryVertical, entryZ);
@@ -16837,15 +16867,6 @@ export class Player {
       return;
     }
     this.grindT = rail.wrapDistance(nextGrindT);
-    // A boss's halfpipe is open at both ends and its copings end in horns: a grind that reaches
-    // one is turned back along the coping, not carried off the end of the pipe.
-    const copingGuard = rail.coping && !rail.closed ? level.boss?.copingGuard ?? 0 : 0;
-    if (copingGuard > 0 && (this.grindDir < 0 ? this.grindT < copingGuard : this.grindT > rail.totalLength - copingGuard)) {
-      this.grindT = THREE.MathUtils.clamp(this.grindT, copingGuard, rail.totalLength - copingGuard);
-      this.grindDir = -this.grindDir;
-      sfx.play('railLand', 0.5, 0.8);
-      this.emitSparks(7, 0xffd166, 1.5);
-    }
 
     if (!rail.closed && (this.grindT <= 0 || this.grindT >= rail.totalLength)) {
       // Ran off the end of the rail: small pop, keep carrying grind speed.
@@ -18434,7 +18455,7 @@ export class Player {
         this.launchVy = this.vVel;
         this.airFromSkate = portalBoard;
         this.airMomentum = portalBoard;
-        this.laneCursor.s = -1; this.viewInput.reset();this.bossInput.reset();
+        this.laneCursor.s = -1; this.viewInput.reset();
         this.returnPortalCoolT = 0.35;
         this.emitSparks(12, 0x9f72ff, 2);
         sfx.play('portal', .85, 1.2);
@@ -24250,7 +24271,7 @@ export class Player {
     return level.wallPlants && !legacyWallPlantReplay() &&
       this.state === 'air' && !this.grounded && !this.isBailing && !this.wallriding &&
       !this.vertAir && !this.pipeHang && !this.slamActive && !this.grabbing &&
-      !this.hubMode && !this.kiteTowing && !level.kiteTow && !level.boss &&
+      !this.hubMode && !this.kiteTowing && !level.kiteTow &&
       !this.loopRide && !this.loopFall && !this.gravityTrackAir && this.competitionFinishT < 0;
   }
 
@@ -25247,7 +25268,7 @@ export class Player {
   /** May a ledge be gone up with the board at all this step? (What the ledge itself must be is planBoardLedge's.) */
   private boardLedgeOpen(level: Level): boolean {
     if (this.boardLedge || this.boardLedgeCoolT > 0 || this.ledgeCoolT > 0) return false;
-    if (level.kiteTow || level.ledgeGrabs === false || this.alwaysSkate || this.hubMode || level.boss) return false;
+    if (level.kiteTow || level.ledgeGrabs === false || this.alwaysSkate || this.hubMode) return false;
     if (!this.freeSkate || this.isBailing || this.wallriding || this.vertAir || this.pipeHang || this.slamActive ||
         this.sliding || this.crawling || this.grabbing || this.grabPhase !== 'none' || this.manualing !== 0 ||
         this.wallPlantStickT > 0 || this.wallPlantBufferT > 0 || this.railVault || this.loopRide || this.loopFall ||

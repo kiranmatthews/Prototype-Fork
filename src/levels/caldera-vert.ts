@@ -1,33 +1,85 @@
-import type { CustomComponent, CustomLevelData } from '../level';
+import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 
-/** The one skated surface of the fight: a straight vert half floating on the caldera lake.
- * It stays where it is in the level's own coordinates for the whole encounter. The colossus,
- * the lava and the sky move round it instead (src/boss/pipeRaft.ts), so the board always
- * rides the ordinary analytic halfpipe. */
-export const CALDERA_PIPE = {
-  /** Open ends at x = +-length / 2. */
-  length: 48,
-  /** Half the width of the flat. */
-  flatHalf: 3,
-  /** Transition radius; the copings stand this far above the flat. */
-  radius: 5,
+/**
+ * CALDERA VERT · UGA HA KU — a side-on boss fight on one stage, in grey box.
+ *
+ * The stage is a side-on halfpipe with a deck either side (docs/SIDE_ON_PIPES.md): it is walked,
+ * mounted at a coping, dropped into, ridden, popped out of and braked off like any pipe of Side Pipe
+ * Lab. Behind it a titan stands in the caldera (src/boss/titanEncounter.ts). He knocks the stage
+ * about on its pillar, tears it off and tilts it in one hand, then throws and catches it. None of
+ * that moves anything here: these components are the stage's own frame, and the encounter moves the
+ * world, the titan and the lens round them and hands the rider the pull the motion would have given
+ * him. The rider always walks and rides static ground.
+ *
+ * Each round starts at its own stop: the spawn for the first, then the checkpoints in order. The
+ * encounter owns those checkpoints (no box is drawn or broken): a death goes back to the start of the
+ * round, and K / L step between the rounds.
+ */
+
+/** The stage, in its own frame. The pipe's cross section is centred on x = 0. */
+export const TITAN_STAGE = {
+  /** Half the width of the pipe's flat, and the radius of each wall (the lips stand this high). */
+  flatHalf: 2.5,
+  wall: 4.5,
+  /** Deck depth behind each coping. */
+  deck: 7,
+  /** Depth of the stage's own slab under the pipe's floor. */
+  keel: 3,
+  /** The play plane's half width. */
+  plane: 0.83,
 } as const;
+const S = TITAN_STAGE;
+/** World x of a coping, and of the end of its deck. */
+export const TITAN_LIP_X = S.flatHalf + S.wall;
+export const TITAN_END_X = TITAN_LIP_X + S.deck;
+export const TITAN_DECK_Y = S.wall;
+
+const r = (v: number): number => Math.round(v * 100) / 100;
+const GR = { stage: 1, rounds: 2, frame: 3 } as const;
+const DEPTH = 6; // the pipe and its slab are this deep; the play plane is z = 0
 
 const components: CustomComponent[] = [
-  { t: 'vertramp', p: [0, 0, 0], vkind: 'half', yaw: 90, arc: 90,
-    len: CALDERA_PIPE.length, w: CALDERA_PIPE.flatHalf, rise: CALDERA_PIPE.radius,
-    invisible: true, nm: 'Basalt halfpipe · the encounter draws its hull' },
-  // Victory completes on the colossus's defeat, not here. The gate only says where the results screen stands the rider: on the hull's floor, the lens looking down the pipe to where he fell.
-  { t: 'gate', p: [0, 0, 0], yaw: 90, invisible: true, nm: 'Logical exit · the fight ends on the final blow' },
+  // The stage's slab, seated a few centimetres under the pipe's floor across its whole footprint.
+  { t: 'platform', p: [0, r((-0.06 - S.keel) / 2), 0], s: [r(2 * TITAN_END_X), r(S.keel - 0.06), DEPTH],
+    tex: 'solid', color: '#9e9e9e', grp: GR.stage, nm: 'Stage: slab under the pipe' },
+  { t: 'vertramp', vkind: 'half', sideOn: true, p: [0, 0, 0], len: DEPTH, yaw: 0, w: S.flatHalf, rise: S.wall,
+    wallRise: [S.wall, S.wall], wallDeck: [S.deck, S.deck], tex: 'solid', color: '#c4c4c4', grp: GR.stage,
+    nm: 'Stage: the pipe and its decks' },
+  // A kerb at each deck end: a board popped out of a high air, or rolled off a kick, stops at the end of
+  // the stage instead of leaving it.
+  { t: 'platform', p: [r(-TITAN_END_X + 0.25), r(TITAN_DECK_Y + 0.5), 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
+    grp: GR.stage, nm: 'Stage: west deck kerb' },
+  { t: 'platform', p: [r(TITAN_END_X - 0.25), r(TITAN_DECK_Y + 0.5), 0], s: [0.5, 1, DEPTH], tex: 'solid', color: '#8a8a8a',
+    grp: GR.stage, nm: 'Stage: east deck kerb' },
+  // Round 2 begins by the west coping (his grip takes the far end of that deck), round 3 by the east one.
+  { t: 'checkpoint', p: [r(-TITAN_LIP_X - 1.6), TITAN_DECK_Y, 0], grp: GR.rounds, nm: 'Round 2: the grip' },
+  { t: 'checkpoint', p: [r(TITAN_LIP_X + 1.6), TITAN_DECK_Y, 0], grp: GR.rounds, nm: 'Round 3: the toss' },
+  // Victory completes on the titan's defeat, not here: the gate only says where the results stand the rider.
+  { t: 'gate', p: [0, 0, 0], yaw: 90, invisible: true, grp: GR.rounds, nm: 'Logical exit · the fight ends on the final blow' },
+  // One line, read left to right.
+  { t: 'wall', p: [0, -20, -S.plane - 0.3], s: [120, 90, 0.6], invisible: true, grp: GR.frame, nm: 'Play plane (back)' },
+  { t: 'wall', p: [0, -20, S.plane + 0.3], s: [120, 90, 0.6], invisible: true, grp: GR.frame, nm: 'Play plane (front)' },
+  // The stage's ends, over the decks: a pop-out thrown from a pumped hang carries further than a deck is
+  // long, and stops at its end instead of sailing off it. (Every death in this fight is one of his blows.)
+  { t: 'wall', p: [r(-TITAN_END_X - 0.25), TITAN_DECK_Y, 0], s: [0.5, 30, DEPTH], invisible: true, grp: GR.frame, nm: 'Stage end (west)' },
+  { t: 'wall', p: [r(TITAN_END_X + 0.25), TITAN_DECK_Y, 0], s: [0.5, 30, DEPTH], invisible: true, grp: GR.frame, nm: 'Stage end (east)' },
+  { t: 'zone', p: [0, 0, 0], s: [160, 1, 18], dir: 'E', sideOn: true, grp: GR.frame, nm: 'The stage reads left to right, on one line' },
+];
+
+const groups: CustomGroup[] = [
+  { id: GR.stage, nm: 'The stage', editorOnly: true },
+  { id: GR.rounds, nm: 'Round starts and the logical exit', editorOnly: true },
+  { id: GR.frame, nm: 'Play plane and travel zone', editorOnly: true },
 ];
 
 export const CALDERA_VERT_LEVEL: CustomLevelData = {
-  v: 1, name: 'Caldera Vert · Uga Ha ku', encounter: 'caldera-colossus',
-  spawn: [0, .12, 0], startWarpPad: false, killY: -90, alwaysSkate: true,
-  hugeDropBail: false, wallPlants: false, ledgeGrabs: false, keepPlayFog: true,
-  atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#2a0d0a', fogNear: 150, fogFar: 900, drawDistance: 1400,
-    ambientSky: '#8a5a52', ambientGround: '#ff6a1f', ambientIntensity: 1.15,
-    sunColor: '#ffd2a0', sunIntensity: 1.5, sunDirection: [-.35, .8, .5],
-    fillColor: '#ff7a2a', fillIntensity: .55, shadowStrength: .7 },
+  v: 1, name: 'Caldera Vert · Uga Ha ku', encounter: 'titan',
+  spawn: [r(-TITAN_END_X + 3.5), r(TITAN_DECK_Y + 0.12), 0], startWarpPad: false, killY: -40,
+  hugeDropBail: false, keepPlayFog: true,
+  atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#8d969e', fogNear: 160, fogFar: 760, drawDistance: 1400,
+    ambientSky: '#c9d2da', ambientGround: '#6b6259', ambientIntensity: 1.1,
+    sunColor: '#fff4e6', sunIntensity: 1.55, sunDirection: [-.4, .85, .45],
+    fillColor: '#ffb26b', fillIntensity: .35, shadowStrength: .65 },
   components,
+  groups,
 };

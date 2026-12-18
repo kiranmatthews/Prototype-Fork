@@ -1,0 +1,93 @@
+import type * as THREE from 'three';
+import type { WipeoutCause } from '../character/wipeoutPolicy';
+import type { Checkpoint } from '../level';
+
+// What the game asks of a boss encounter, and what an encounter may see and do to the rider.
+//
+// An encounter lives in a level whose collision never moves: the level's own space is its stage's
+// frame. When the stage tilts, heaves or is carried, the encounter moves the WORLD (the boss, the
+// backdrop, the lens) round it instead, and hands the rider the accelerations that motion would
+// have given him (`EncounterRider.frame`). The rider therefore always runs the ordinary walk, ride,
+// pipe and air code on static ground.
+
+/** The rider as the encounter may see and move it. Implemented by Player. */
+export interface EncounterRider {
+  /** Live position in the level's (the stage's) own space. Read only. */
+  readonly position: THREE.Vector3;
+  /** On the ground (walking, standing or rolling). */
+  readonly supported: boolean;
+  /** On the board, rolling or in a board air. */
+  readonly onBoard: boolean;
+  /** In a vert air: glued to the line of a pipe's face above its coping. */
+  readonly vertAir: boolean;
+  /** Grinding, stalled on a lip, wall-riding, or hanging from a ledge or a rope. */
+  readonly holding: boolean;
+  /** The surface underfoot and its normal (level space), while supported. */
+  readonly groundMesh: THREE.Object3D | null;
+  readonly groundNormal: THREE.Vector3;
+  /** A body slam is falling, or a spin attack is out. */
+  readonly slamming: boolean;
+  readonly spinning: boolean;
+  /** The jump button is down this step. */
+  readonly jumpHeld: boolean;
+  readonly alive: boolean;
+  /** Nothing can touch this rider. */
+  readonly immune: boolean;
+  /** Still shaken from a wipeout (or immune): blows pass this rider by; a fall does not. */
+  readonly guarded: boolean;
+  /** Accelerate the rider for one step by (ax, ay), in level space. Grounded, the part along the
+   * ground acts (it rolls the board, and slides a walker on slick ground); in the air all of it; in a
+   * vert air only its part along the face. */
+  frame(ax: number, ay: number, dt: number): void;
+  /** Throw a grounded rider (on foot or on the board) into the air at this upward speed. One already
+   * flying is lifted to at least that speed. */
+  launch(speed: number): void;
+  /** Turn an air round against something hard: it leaves with this velocity (level space). */
+  rebound(vx: number, vy: number): void;
+  kill(cause: WipeoutCause, origin?: THREE.Vector3): void;
+  /** Make this checkpoint (or, with null, the level's spawn) where a death returns the rider, with the
+   * rider's own counters banked as reaching it would bank them. Silent: no box is broken. */
+  bank(checkpoint: Checkpoint | null): void;
+}
+
+/** One frame of the camera, solved in the world. */
+export interface EncounterShot { fov: number; response: number; }
+
+/** What main, level and player call on an encounter. */
+export interface BossEncounter {
+  readonly maxHealth: number;
+  readonly health: number;
+  /** 1-based round, for the HUD. */
+  readonly phase: number;
+  readonly vulnerable: boolean;
+  /** The fight's one-line prompt in English, or null; the HUD translates it. */
+  readonly hint: string | null;
+  readonly defeated: boolean;
+  /** The results screen may run. */
+  readonly canFinish: boolean;
+  /** Lens trauma, 0..1. */
+  readonly shake: number;
+  /** World from level, level from world, and the world-from-level rotation, for the frame being drawn. */
+  readonly frameMatrix: THREE.Matrix4;
+  readonly frameInverse: THREE.Matrix4;
+  readonly frameQuaternion: THREE.Quaternion;
+  /** Index of the checkpoint stop (0 = the spawn) the fight is at: K and L step from here. */
+  readonly checkpointStop: number;
+  update(dt: number): void;
+  interact(dt: number, rider: EncounterRider): void;
+  /** Hit-stop: how much of this frame's time the simulation gets. */
+  scaleTime(dt: number): number;
+  present(alpha: number): void;
+  setViewport(height: number): void;
+  consumeCameraCut(): boolean;
+  shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot;
+  worldDirectionToLevel(direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+  /** The displacement of a point riding this collider since the last step, or null if it is not the encounter's. */
+  carryDelta(mesh: THREE.Object3D, at: THREE.Vector3): THREE.Vector3 | null;
+  /** A death or a run restart: back to the start of the round (hard: of the fight). */
+  reset(hard: boolean): void;
+  /** Start round n (1-based) from its checkpoint, as a debug skip does. */
+  debugRound(round: number): void;
+  dispose(): void;
+  readonly diagnostics: Record<string, unknown>;
+}

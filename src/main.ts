@@ -363,8 +363,8 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   }
   if(!level.isCampaignMap&&level.atmosphere?.sunDirection)
     offset=authoredSunOffset.fromArray(level.atmosphere.sunDirection).normalize().multiplyScalar(desert?400:90);
-  // A boss hull turns under the lights: its level space is the pipe's, so the
-  // world's sun, sky and lava glow are carried into it every frame.
+  // A boss stage turns under the lights: its level space is the stage's, so the
+  // world's sun, sky and glow are carried into it every frame.
   if(level.boss){
     offset=level.boss.worldDirectionToLevel(authoredSunOffset.fromArray(level.atmosphere?.sunDirection??[.3,.8,.5]).normalize(),authoredSunOffset).multiplyScalar(90);
     level.boss.worldDirectionToLevel(THREE.Object3D.DEFAULT_UP,hemi.position);
@@ -4303,9 +4303,8 @@ function updateCamera(dt: number): void {
   const parkOverlay = player.authoredSkateCamera && !((level.skatepark || TUNING.chaseCam > 0.5) && !level.boulder);
   if (parkOverlay || parkChaseCamera.overlayActive)
     parkChaseCamera.overlay(camera, parkOverlay, dt, subject, player, level, input, frameStats.alpha);
+  // (the stick keeps the side-on course frame published above: a stage that tilts in the lens never turns it)
   bossCamera.apply(camera,level.boss,subject,dt,framingSnap);
-  // (the stick is read along the pipe itself, so a cue that swings the lens never turns the controls)
-  if(level.boss)camControlDir.copy(level.boss.controlHeading);
   // Bonus framing already holds the ground and tracks tall arcs. Keep side
   // shots parallel to the play plane, including authored side-view volumes.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
