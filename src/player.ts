@@ -2896,6 +2896,7 @@ export class Player {
   private readonly naturalGrindVelocity = new THREE.Vector3();
   private readonly naturalGrindEnd = new THREE.Vector3();
   private prevPos = new THREE.Vector3(); // for travel-direction facing
+  private readonly conveyorCarry = new THREE.Vector3(); // world carry applied by conveyor/conveyor-crate this tick
   /** Cumulative coordinate rebases, consumed by the camera (never a respawn). */
   verticalLoopOffset = 0;
   private readonly loopRebaseMatrix=new THREE.Matrix4();
@@ -4137,7 +4138,8 @@ export class Player {
           skateCharge,
           crawl: THREE.MathUtils.clamp(crawlMotion, 0, 1),
           crawlSpeed: this.crawling ? Math.hypot(
-            this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z,
+            this.pos.x - this.prevPos.x - this.conveyorCarry.x,
+            this.pos.z - this.prevPos.z - this.conveyorCarry.z,
           ) / CONST.fixedStep : 0,
           crouch: THREE.MathUtils.clamp(crouchPose, 0, 1),
           skate: THREE.MathUtils.clamp(this.skatePose, 0, 1),
@@ -6586,6 +6588,7 @@ export class Player {
     for (const f of this.fruits) this.retireFruit(f);
     this.characterBounds.makeEmpty();this.previousCharacterBounds.makeEmpty();
     this.groundHit = null;
+    this.conveyorCarry.set(0, 0, 0);
     this.loopRide = null;
     this.loopFall = false;
     this.sideView = null;
@@ -7233,6 +7236,7 @@ export class Player {
         }
       }
     }
+    this.conveyorCarry.set(0, 0, 0);
     if (this.grounded && this.groundHit) {
       level.ropeBridges.carry(this,this.groundHit.mesh,this.pos);
       if (this.groundHit.moverId !== undefined) {
@@ -7242,6 +7246,12 @@ export class Player {
       } else if (this.groundHit.conveyorId !== undefined) {
         const delta = level.conveyorDelta(this.groundHit.conveyorId);
         this.pos.add(delta);
+        this.conveyorCarry.copy(delta);
+        if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
+      } else if (this.groundHit.crate?.lastDelta && this.groundHit.crate.lastDelta.lengthSq() > 0) {
+        const delta = this.groundHit.crate.lastDelta;
+        this.pos.add(delta);
+        this.conveyorCarry.copy(delta);
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else {
         // A boss's hand he stands on carries him as it moves.
@@ -9348,7 +9358,10 @@ export class Player {
     // in any direction — a fast sideways walk stores nothing in `speed` (that
     // scalar is the forward axis), but it still deserves a Forward Flip.
     const planar =
-      Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z) / Math.max(dt, 1e-4);
+      Math.hypot(
+        this.pos.x - this.prevPos.x - this.conveyorCarry.x,
+        this.pos.z - this.prevPos.z - this.conveyorCarry.z,
+      ) / Math.max(dt, 1e-4);
     const spd = Math.max(Math.abs(this.speed), planar); // direction-agnostic
     this.crawling = false;
     this.vVel =
@@ -27962,8 +27975,8 @@ export class Player {
    * the magnitude was ever the lie.
    */
   private measurePlanar(dt: number): void {
-    this.lastVelX = (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-4);
-    this.lastVelZ = (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-4);
+    this.lastVelX = (this.pos.x - this.prevPos.x - this.conveyorCarry.x) / Math.max(dt, 1e-4);
+    this.lastVelZ = (this.pos.z - this.prevPos.z - this.conveyorCarry.z) / Math.max(dt, 1e-4);
     this.lastPlanar = Math.min(
       Math.hypot(this.lastVelX, this.lastVelZ),
       Math.max(Math.abs(this.speed), TUNING.walkSpeed),

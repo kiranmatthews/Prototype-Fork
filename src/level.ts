@@ -270,6 +270,7 @@ export interface Crate {
   homeX?: number; // authored X, so a respawn restores conveyor-carried crates
   homeY?: number; // authored height, so a respawn can undo settleCrates
   homeZ?: number; // authored Z, so a respawn restores conveyor-carried crates
+  lastDelta?: THREE.Vector3; // horizontal displacement carried by a conveyor this tick
   nitroBang?: boolean; // green '!' crate: breaking it detonates every nitro on the map
   systemicEndNitroBang?: boolean; // derived finish switch: never captured as authored level data
   pending?: boolean; // OUTLINE state: ghost visual, no collision, no interactions — until a '!' fires
@@ -12120,6 +12121,7 @@ export class Level {
       cv.lastDelta.set(0, 0, 0);
       cv.beltTexture.offset.set(0, 0);
     }
+    for (const cr of this.crates) cr.lastDelta?.set(0, 0, 0);
     // Timed steps run on the level clock, which a reset does not stop: put
     // each back in its state for this moment at once, quietly.
     this.syncPhasePads(false);
@@ -15920,54 +15922,106 @@ export class Level {
     const right = new THREE.Vector3(-dir.z, 0, dir.x);
     const len = axis === "z" ? d : w;
     const wid = axis === "z" ? w : d;
+    const edgeGap = 0.008;
+    const railThick = 0.16;
+    const railGap = 0.008;
+    const railHeight = Math.min(h + 0.06, 0.54);
+    const beltLen = Math.max(0.2, len - edgeGap * 2);
+    const beltWid = Math.max(0.2, wid - (railThick + edgeGap + railGap) * 2);
     const repeatPerMeter = 0.5;
+    const repeatAlong = Math.max(1, beltLen * repeatPerMeter);
+    const repeatAcross = Math.max(1, beltWid * repeatPerMeter);
+    const actualRepeatPerMeter = repeatAlong / beltLen;
     const beltTexture = this.conveyorTexture(axis, speed, colorHex);
-    beltTexture.repeat.set(Math.max(1, w * repeatPerMeter), Math.max(1, d * repeatPerMeter));
+    beltTexture.repeat.set(
+      axis === "x" ? repeatAlong : repeatAcross,
+      axis === "x" ? repeatAcross : repeatAlong,
+    );
     const topMat = new THREE.MeshLambertMaterial({ map: beltTexture });
     const sideMat = new THREE.MeshLambertMaterial({ color: 0x3b424c });
-    const materials = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials);
+    // Keep the exact BoxGeometry(w, h, d) as an invisible collision collider so
+    // physics/raycasts stay untouched, and build clean non-overlapping visual
+    // sub-meshes (top belt strip, inset chassis, guard rails, end rollers) so
+    // arrows only render on the belt top and never Z-fight rails or stone walls.
+    const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), colliderMat);
     mesh.position.set(x, topY - h / 2, z);
     mesh.rotation.y = yaw;
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
     mesh.name = "conveyor belt";
     const id = this.conveyors.length;
     mesh.userData.conveyorId = id;
     mesh.userData.surfaceName = "metal";
+    mesh.userData.collisionOnly = true;
     this.root.add(mesh);
     mesh.updateMatrixWorld(true);
     this.groundMeshes.push(mesh);
 
-    // Side guard rails & end rollers (visual framing anchored to the belt mesh).
+    const visualPart = (geo: THREE.BufferGeometry, material: THREE.Material, px: number, py: number, pz: number, name: string): THREE.Mesh => {
+      const part = new THREE.Mesh(geo, material);
+      part.position.set(px, py, pz);
+      part.receiveShadow = true;
+      part.castShadow = true;
+      part.name = name;
+      part.userData.visualOnly = true;
+      part.raycast = () => {};
+      mesh.add(part);
+      return part;
+    };
+
+    // Dedicated top belt strip (only mesh using beltTexture, exact world-speed UV scroll).
+    const beltGeo = new THREE.PlaneGeometry(axis === "x" ? beltLen : beltWid, axis === "x" ? beltWid : beltLen);
+    beltGeo.rotateX(-Math.PI / 2);
+    const beltMesh = visualPart(beltGeo, topMat, 0, h / 2, 0, "conveyor belt top");
+    beltMesh.castShadow = false;
+
+    // Inset dark metal chassis strictly clear of footing bottom, belt top, rails, and abutting floors.
+    const chassisH = Math.max(0.05, h - 0.024);
+    visualPart(
+      new THREE.BoxGeometry(axis === "x" ? beltLen : beltWid, chassisH, axis === "x" ? beltWid : beltLen),
+      sideMat,
+      0,
+      -0.004,
+      0,
+      "conveyor chassis",
+    );
+
+    // Side guard rails & end rollers (inset clear of abutting walls/floors and rail inner faces).
     const railMat = new THREE.MeshLambertMaterial({ color: 0xd99b26 });
     const rollerMat = new THREE.MeshLambertMaterial({ color: 0x7a8490 });
-    const railThick = 0.16, railHeight = Math.min(h + 0.08, 0.56);
+    const railY = -h / 2 + railHeight / 2 + 0.01;
+    const rollerR = Math.min(h * 0.42, 0.21);
+    const rollerLen = Math.max(0.1, beltWid - 0.016);
     if (axis === "x") {
       for (const s of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, railThick), railMat);
-        rail.position.set(0, 0.03, s * (d / 2 - railThick / 2));
-        mesh.add(rail);
+        visualPart(
+          new THREE.BoxGeometry(beltLen, railHeight, railThick),
+          railMat,
+          0,
+          railY,
+          s * (d / 2 - railThick / 2 - edgeGap),
+          "conveyor rail",
+        );
       }
-      const rollerGeo = new THREE.CylinderGeometry(h * 0.44, h * 0.44, d - railThick * 2, 10);
+      const rollerGeo = new THREE.CylinderGeometry(rollerR, rollerR, rollerLen, 10);
       rollerGeo.rotateX(Math.PI / 2);
       for (const s of [-1, 1]) {
-        const roller = new THREE.Mesh(rollerGeo, rollerMat);
-        roller.position.set(s * (w / 2), 0, 0);
-        mesh.add(roller);
+        visualPart(rollerGeo, rollerMat, s * (w / 2 - rollerR - edgeGap), 0, 0, "conveyor roller");
       }
     } else {
       for (const s of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(railThick, railHeight, d), railMat);
-        rail.position.set(s * (w / 2 - railThick / 2), 0.03, 0);
-        mesh.add(rail);
+        visualPart(
+          new THREE.BoxGeometry(railThick, railHeight, beltLen),
+          railMat,
+          s * (w / 2 - railThick / 2 - edgeGap),
+          railY,
+          0,
+          "conveyor rail",
+        );
       }
-      const rollerGeo = new THREE.CylinderGeometry(h * 0.44, h * 0.44, w - railThick * 2, 10);
+      const rollerGeo = new THREE.CylinderGeometry(rollerR, rollerR, rollerLen, 10);
       rollerGeo.rotateZ(Math.PI / 2);
       for (const s of [-1, 1]) {
-        const roller = new THREE.Mesh(rollerGeo, rollerMat);
-        roller.position.set(0, 0, s * (d / 2));
-        mesh.add(roller);
+        visualPart(rollerGeo, rollerMat, 0, 0, s * (d / 2 - rollerR - edgeGap), "conveyor roller");
       }
     }
 
@@ -15988,17 +16042,18 @@ export class Level {
       speed,
       uvOffset: 0,
       uvAxis: axis === "x" ? "x" : "y",
-      uvRepeatPerMeter: repeatPerMeter,
+      uvRepeatPerMeter: actualRepeatPerMeter,
       lastDelta: new THREE.Vector3(),
     });
   }
 
   private updateConveyors(dt: number): void {
     if (this.conveyors.length === 0) return;
+    for (const cr of this.crates) cr.lastDelta?.set(0, 0, 0);
     let movedAnyCrate = false;
     for (const cv of this.conveyors) {
       cv.lastDelta.copy(cv.dir).multiplyScalar(cv.speed * dt);
-      cv.uvOffset = (cv.uvOffset + cv.speed * dt * cv.uvRepeatPerMeter) % 1;
+      cv.uvOffset = (((cv.uvOffset + cv.speed * dt * cv.uvRepeatPerMeter) % 1) + 1) % 1;
       if (cv.uvAxis === "x") cv.beltTexture.offset.x = -cv.uvOffset;
       else cv.beltTexture.offset.y = cv.uvOffset;
       if (Math.abs(cv.speed) < 1e-4 || dt <= 0) continue;
@@ -16057,6 +16112,9 @@ export class Level {
         cr.box.max.x += sx;
         cr.box.min.z += sz;
         cr.box.max.z += sz;
+        if (!cr.lastDelta) cr.lastDelta = new THREE.Vector3();
+        if (extra === 0) cr.lastDelta.set(sx, 0, sz);
+        else cr.lastDelta.set(0, 0, 0);
         movedAnyCrate = true;
       }
     }
@@ -16330,7 +16388,19 @@ export class Level {
     // `gap` all round), so no face of theirs lies in the plane of one of the
     // wall's and flickers against it.
     const { gap, frame, inset } = SLOT_STEP, sleeveDepth = depth + 0.3;
-    drawing(new THREE.BoxGeometry(w + 2 * (gap - inset), th + 2 * (gap - inset), sleeveDepth),
+    // Open-front 5-sided sleeve (omit +Z mouth face, group 4 = indices 24..29)
+    // so the mouth never places a coplanar quad at z=0 in TwoSided renderers.
+    const sleeveGeo = new THREE.BoxGeometry(w + 2 * (gap - inset), th + 2 * (gap - inset), sleeveDepth);
+    const sleeveIdx = sleeveGeo.getIndex();
+    if (sleeveIdx) {
+      const kept: number[] = [];
+      for (let i = 0; i < sleeveIdx.count; i++) {
+        if (i < 24 || i >= 30) kept.push(sleeveIdx.getX(i));
+      }
+      sleeveGeo.setIndex(kept);
+      sleeveGeo.clearGroups();
+    }
+    drawing(sleeveGeo,
       new THREE.MeshLambertMaterial({ color: 0x15120f, side: THREE.BackSide }), holder, 0, -th / 2, -sleeveDepth / 2);
     const lip = gap - 2 * inset, outerW = w + 2 * lip + 2 * frame, frameDepth = 0.42;
     for (const y of [lip + frame / 2, -th - lip - frame / 2])
