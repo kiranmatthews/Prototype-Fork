@@ -39,8 +39,8 @@ export class CrackedDisplay {
    this.shown=true;this.impacts++;
    const hits=run.sounds?.hits;sfx.play(hits?.length?hits[this.variant%hits.length]:'boulderCameraHit'+(this.variant+1),1,1,0);
   }
-  // (a run may knock it less: a face on the glass would shrink away from it under the boulder's kick)
-  const t=run.hitAge,fade=Math.exp(-t*9),kick=(run.kick??1.8)*(1-Math.exp(-t*48))*Math.exp(-t*4);
+  // (a run may knock it less: a face on the glass would shrink away under the boulder's kick and slide about under the crack in its shake)
+  const t=run.hitAge,knock=run.knock??1,fade=Math.exp(-t*9)*knock,kick=1.8*knock*(1-Math.exp(-t*48))*Math.exp(-t*4);
   camera.position.copy(run.cameraPosition).addScaledVector(run.cameraDirection,-kick)
    .addScaledVector(this.right,Math.sin(t*73)*.18*fade).addScaledVector(this.up,Math.sin(t*91)*.14*fade);
   camera.quaternion.copy(this.rotation);this.shake.setFromAxisAngle(this.rollAxis,Math.sin(t*64)*.028*fade);camera.quaternion.multiply(this.shake);

@@ -13,9 +13,10 @@ export interface LensImpactRun {
   /** The loop heard on the way in (none for a silent approach) and the hits heard at the glass, one per
    * crack variant. Left out, the boulder's own. */
   readonly sounds?: { readonly rush: string | null; readonly hits: readonly string[] };
-  /** How hard the hit knocks the camera back along its view, in metres before the kick's shaping (it peaks at
-   * about three quarters of this, 50 ms after the hit). Left out, the boulder's 1.8. */
-  readonly kick?: number;
+  /** How hard the hit knocks the camera, as a share of a boulder's: both its kick back along the view (1.8 m
+   * before the kick's shaping, which peaks at about three quarters of that 50 ms after the hit) and its shake.
+   * Left out, 1. */
+  readonly knock?: number;
   /** The camera's owner places it afresh every frame (a boss's held shot moves with his stage): the impact's
    * kick and shake go on top of where it is now, and the run is told where that is. */
   track?(camera: THREE.Camera): void;
@@ -46,14 +47,16 @@ export interface LensBody {
 /** How much of the frame's height the skull fills as it lands on the glass, and how far above the middle of
  * the frame its middle lands (a share of half the frame's height). */
 const FILL = .65, LIFT = .07;
-/** ...and the most of the frame's width it may fill (a narrow, upright frame: the skull fills that instead). */
+/** ...and the most of the frame's width it may fill once it has settled on the glass, flattened a little wider
+ * (a narrow, upright frame: the skull fills that instead). */
 const FILL_ACROSS = .8;
 /** However small a skull measures or wide a shot is, the glass is never nearer the eye than this (metres). */
 const NEAREST = 1;
 /** Head over heels on the way in (whole turns, so it arrives the way it is meant to), and the roll it lands with. */
 const TURNS = 2, LAND_ROLL = .1;
-/** The camera's knock as the face hits: a jolt, where a boulder's throws the camera back (that would shrink the face). */
-const KICK = .15;
+/** The camera's knock as the face hits, a twelfth of a boulder's (a kick back of 0.15 m): a boulder's would throw
+ * the camera back from the face and shrink it, and shake the face about under the crack, which stays put. */
+const KNOCK = 1 / 12;
 /** On the glass: the breath held there, then the slide down it, a frame's height in SLIDE seconds (and on). */
 const HOLD = .5, SLIDE = 1.5;
 /** The face on the glass: how quickly it flattens, how flat (1 at the most), how its spring back rings out
@@ -78,7 +81,7 @@ export class BodyLensRun implements LensImpactRun {
   /** The shot's own up (a boss's held shot keeps the world's horizon while his stage tilts in it). */
   readonly cameraUp = new THREE.Vector3(0, 1, 0);
   readonly sounds = { rush: null, hits: ['boulderCameraHit1', 'boulderCameraHit2', 'boulderCameraHit3'] } as const;
-  readonly kick = KICK;
+  readonly knock = KNOCK;
   readonly duration: number;
   /** Where the body's pivot is this step: its hips as it leaves the stage, its skull's centre on the glass. */
   readonly point = new THREE.Vector3();
@@ -93,10 +96,10 @@ export class BodyLensRun implements LensImpactRun {
   private readonly rootOffset = new THREE.Vector3();
 
   /** `root`: the body's root (his feet) when struck, and `hips` where his hips are drawn then. `skull`: his
-   * skull's size. `fov` and `aspect`: the shot's vertical field of view (degrees) and its width over its
-   * height as the run begins; track() keeps them. */
+   * skull's size (the glass is where its face stands out to). `fov` and `aspect`: the shot's vertical field
+   * of view (degrees) and its width over its height as the run begins; track() keeps them. */
   constructor(root: THREE.Vector3, hips: THREE.Vector3, eye: THREE.Vector3, view: THREE.Vector3,
-    private readonly skull: LensSkull, fov: number, aspect = 16 / 9) {
+    readonly skull: LensSkull, fov: number, aspect = 16 / 9) {
     this.from.copy(hips);
     this.point.copy(hips);
     this.rootOffset.copy(root).sub(hips);
@@ -116,10 +119,11 @@ export class BodyLensRun implements LensImpactRun {
   /** Half the frame's height a metre out from the eye. */
   private get halfHeight(): number { return Math.tan(THREE.MathUtils.degToRad(this.fov) / 2); }
   /** How far from the eye the skull's centre comes to rest: where the skull fills FILL of the frame's height
-   * (and no more than FILL_ACROSS of its width). */
+   * (and, settled, no more than FILL_ACROSS of its width). */
   get stop(): number {
-    const half = 2 * this.halfHeight;
-    return Math.max(NEAREST, this.skull.height / (half * FILL), this.skull.width / (half * this.aspect * FILL_ACROSS));
+    const frame = 2 * this.halfHeight;
+    return Math.max(NEAREST, this.skull.height / (frame * FILL),
+      this.skull.width * (1 + SQUASH_WIDE * SQUASH_SETTLE) / (frame * this.aspect * FILL_ACROSS));
   }
 
   track(camera: THREE.Camera): void {

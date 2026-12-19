@@ -1340,7 +1340,7 @@ const SCREEN_UP = { x: 0, z: -1 };
 const _lensBody = { hips: new THREE.Vector3(), head: new THREE.Vector3(), headOrientation: new THREE.Quaternion() };
 const _lensX = new THREE.Vector3(), _lensY = new THREE.Vector3(), _lensZ = new THREE.Vector3(), _lensBasis = new THREE.Matrix4();
 const _lensSquash = new THREE.Vector3(), _lensInverse = new THREE.Matrix4(), _lensBox = new THREE.Box3(), _lensPartBox = new THREE.Box3();
-const _splatTurn = new THREE.Quaternion(), _splatEuler = new THREE.Euler(), _splatParent = new THREE.Quaternion();
+const _splatTurn = new THREE.Quaternion(), _splatParent = new THREE.Quaternion();
 const _splatCentre = new THREE.Vector3(), _splatShoulder = new THREE.Vector3(), _splatReach = new THREE.Vector3();
 const _splatPole = new THREE.Vector3(), _splatUpper = new THREE.Vector3(), _splatFore = new THREE.Vector3();
 const _splatAxis = new THREE.Vector3(), _splatFingers = new THREE.Vector3(), _splatPalm = new THREE.Vector3();
@@ -1350,12 +1350,13 @@ const _splatShoulderQ = new THREE.Quaternion(), _splatElbowQ = new THREE.Quatern
  * to its head, shoulders shrugged up, and legs splayed below like a frog's on a window. */
 const LENS_SPLAT_TURNS: ReadonlyArray<readonly [string, number, number, number]> = [
   ['hips', 0, 0, 0], ['torso-root', 0, 0, 0], ['spine', 0, 0, 0], ['chest', 0, 0, 0], ['neck', 0, 0, 0], ['head', 0, 0, 0],
-  ['clavicle-left', 0, 0, .2], ['hip-left', .1, 0, .55], ['knee-left', .15, 0, -.6], ['ankle-left', .6, 0, 0],
+  ['clavicle-left', 0, 0, .2], ['hip-left', .1, 0, .85], ['knee-left', .3, 0, -.75], ['ankle-left', .6, 0, 0],
 ];
-/** ...and its hands, flat on the glass either side of its face: where each wrist goes from the skull's visual
- * centre (rider units: x out to that hand's side, y up, z out of the face), which way its fingers point and
- * which way its elbow bends (x outward). */
-const LENS_SPLAT_HAND = { wrist: [.5, -.12, .26], fingers: [.35, 1, 0], elbow: [1, -.5, -.6] } as const;
+/** ...and its hands, flat on the glass either side of its face: where each wrist goes (rider units: out to that
+ * hand's side of the skull's visual centre, up from it, and back from the glass its face is pressed to, so that
+ * its glove's palm, which stands out in front of the wrist, just meets the glass), which way its fingers point
+ * and which way its elbow bends (x outward). */
+const LENS_SPLAT_HAND = { wrist: { out: .5, up: -.12, back: .14 }, fingers: [.35, 1, 0], elbow: [1, -.5, -.6] } as const;
 
 const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
 
@@ -1978,10 +1979,13 @@ export class Player {
   private lensFlick = false;
   private lensRun: BodyLensRun | null = null;
   /** What a lens run measures and poses the drawn body by: its hips, its head's presentation mount and its
-   * skull's visual centre, and its named joints for the splat (looked up as each run begins; false: the model
-   * has none of the first three). */
+   * skull's visual centre, and for the splat the joints it turns outright (each with its turn) and the arms it
+   * solves (side: 1 its left, -1 its right). Looked up as each run begins; false: the model has none of the
+   * first three. */
   private lensBones: { hips: THREE.Object3D; head: THREE.Object3D; centre: THREE.Object3D;
-    joints: ReadonlyMap<string, THREE.Object3D> } | false | null = null;
+    turns: ReadonlyArray<{ readonly joint: THREE.Object3D; readonly turn: THREE.Quaternion }>;
+    arms: ReadonlyArray<{ readonly side: number; readonly shoulder: THREE.Object3D; readonly elbow: THREE.Object3D;
+      readonly wrist: THREE.Object3D; readonly mount: THREE.Object3D }> } | false | null = null;
   private deathElapsed = 0;
   private deathRagdoll = false;
   private breakApart: CharacterBreakApart | null = null;
@@ -4222,7 +4226,23 @@ export class Player {
       const joints = new Map<string, THREE.Object3D>();
       this.bodyGroup.traverse(o => { if (o.name && !joints.has(o.name)) joints.set(o.name, o); });
       const hips = joints.get('hips'), head = joints.get('head-presentation'), centre = joints.get('socket-head-visual-center');
-      this.lensBones = hips && head && centre ? { hips, head, centre, joints } : false;
+      const turns: { joint: THREE.Object3D; turn: THREE.Quaternion }[] = [];
+      const turn = (name: string, x: number, y: number, z: number) => {
+        const joint = joints.get(name);
+        if (joint) turns.push({ joint, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)) });
+      };
+      for (const [name, x, y, z] of LENS_SPLAT_TURNS) {
+        turn(name, x, y, z);
+        if (name.endsWith('-left')) turn(`${name.slice(0, -5)}-right`, x, -y, -z);
+      }
+      const arms: { side: number; shoulder: THREE.Object3D; elbow: THREE.Object3D; wrist: THREE.Object3D; mount: THREE.Object3D }[] = [];
+      for (const [side, name] of [[1, 'left'], [-1, 'right']] as const) {
+        const shoulder = joints.get(`shoulder-${name}`), elbow = joints.get(`elbow-${name}`);
+        const wrist = joints.get(`wrist-${name}`), mount = joints.get(`hand-rest-orientation-${name}`);
+        if (shoulder && elbow && wrist && mount && elbow.parent === shoulder && wrist.parent === elbow && mount.parent === wrist)
+          arms.push({ side, shoulder, elbow, wrist, mount });
+      }
+      this.lensBones = hips && head && centre ? { hips, head, centre, turns, arms } : false;
     }
     return this.lensBones;
   }
@@ -4288,37 +4308,31 @@ export class Player {
     }
   }
 
-  /** A flicked body's splat on the lens (BodyLensRun), `weight` of the way over the death clip: upright from
-   * its hips to its head, shoulders shrugged and legs splayed below (LENS_SPLAT_TURNS), and each arm solved to
-   * put its hand flat on the glass beside its face (LENS_SPLAT_HAND). On the pose as it will be drawn, after
-   * the proportions; the next step's clip starts from its own pose again, so nothing builds up. */
-  private poseLensSplat(weight: number): void {
-    const b = this.lensRig();
-    if (!b || !this.riderG || !(weight > 0)) return;
-    const w = Math.min(1, weight);
-    for (const [name, x, y, z] of LENS_SPLAT_TURNS) {
-      b.joints.get(name)?.quaternion.slerp(_splatTurn.setFromEuler(_splatEuler.set(x, y, z)), w);
-      if (name.endsWith('-left')) b.joints.get(`${name.slice(0, -5)}-right`)?.quaternion
-        .slerp(_splatTurn.setFromEuler(_splatEuler.set(x, -y, -z)), w);
-    }
+  /** A flicked body's splat on the lens (`run`), spread over the death clip as it flies in (run.spread): upright
+   * from its hips to its head, shoulders shrugged and legs splayed below (LENS_SPLAT_TURNS), and each arm solved
+   * to put its hand flat on the glass beside its face (LENS_SPLAT_HAND), where the glass is as the face flattens
+   * on it. On the pose as it will be drawn, after the proportions; the next step's clip starts from its own pose
+   * again, so nothing builds up. */
+  private poseLensSplat(run: BodyLensRun): void {
+    const b = this.lensRig(), w = Math.min(1, run.spread);
+    if (!b || !this.riderG || !(w > 0)) return;
+    for (const { joint, turn } of b.turns) joint.quaternion.slerp(turn, w);
     this.riderSpace(b.centre, _splatCentre, _splatParent);
-    const [hx, hy, hz] = LENS_SPLAT_HAND.wrist, [fx, fy, fz] = LENS_SPLAT_HAND.fingers, [ex, ey, ez] = LENS_SPLAT_HAND.elbow;
-    for (const side of [1, -1]) {
-      const name = side > 0 ? 'left' : 'right';
-      const shoulder = b.joints.get(`shoulder-${name}`), elbow = b.joints.get(`elbow-${name}`);
-      const wrist = b.joints.get(`wrist-${name}`), mount = b.joints.get(`hand-rest-orientation-${name}`);
-      if (!shoulder || !elbow || !wrist || !mount || elbow.parent !== shoulder || wrist.parent !== elbow ||
-        mount.parent !== wrist) continue;
+    const hand = LENS_SPLAT_HAND, fingers = hand.fingers, bend = hand.elbow;
+    // The glass, out from the skull's centre: where its face stands out to, flattened against it (rider units).
+    const glass = run.skull.front * run.faceSquash(_lensSquash).z /
+      (this.riderG.scale.z * this.bodyGroup.scale.z * this.group.scale.z);
+    for (const { side, shoulder, elbow, wrist, mount } of b.arms) {
       // The arm's two bones in the rider's space, from the shoulder (turned in its parent's frame) to the
       // wrist beside the face, the elbow out, down and back off the line between them.
       this.riderSpace(shoulder, _splatShoulder, _splatParent);
       _splatParent.multiply(_splatTurn.copy(shoulder.quaternion).invert());
       const upper = elbow.position.length(), fore = wrist.position.length();
-      _splatReach.set(side * hx, hy, hz).add(_splatCentre).sub(_splatShoulder);
+      _splatReach.set(side * hand.wrist.out, hand.wrist.up, glass - hand.wrist.back).add(_splatCentre).sub(_splatShoulder);
       if (upper < 1e-4 || fore < 1e-4 || _splatReach.lengthSq() < 1e-8) continue;
       const reach = THREE.MathUtils.clamp(_splatReach.length(), Math.abs(upper - fore) + 1e-4, (upper + fore) * .999);
       _splatReach.normalize();
-      _splatPole.set(side * ex, ey, ez).addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
+      _splatPole.set(side * bend[0], bend[1], bend[2]).addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
       const cos = (upper * upper + reach * reach - fore * fore) / (2 * upper * reach);
       _splatUpper.copy(_splatReach).multiplyScalar(cos).addScaledVector(_splatPole, Math.sqrt(Math.max(0, 1 - cos * cos)));
       _splatFore.copy(_splatReach).multiplyScalar(reach).addScaledVector(_splatUpper, -upper).normalize();
@@ -4331,7 +4345,7 @@ export class Player {
       _splatParent.multiply(_splatElbowQ);
       // The hand flat on the glass: its palm (the mount's -z) at it, its fingers (the mount's -y) up and out.
       _splatPalm.set(0, 0, 1);
-      _splatFingers.set(side * fx, fy, fz).addScaledVector(_splatPalm, -fz).normalize();
+      _splatFingers.set(side * fingers[0], fingers[1], fingers[2]).addScaledVector(_splatPalm, -fingers[2]).normalize();
       _splatAxis.crossVectors(_splatFingers, _splatPalm);
       _splatWristQ.setFromRotationMatrix(_lensBasis.makeBasis(_splatAxis, _splatFingers.negate(), _splatPalm.negate()))
         .premultiply(_splatTurn.copy(_splatParent).invert()).multiply(_splatTurn.copy(mount.quaternion).invert());
@@ -32992,7 +33006,7 @@ export class Player {
       // Its exact gameplay skin bounds need that pass, not a second one here.
       deferWorldMatrices: this.isBailing || this.bailRiseAge >= 0 && Number.isFinite(this.bailSupportHeight()) });
     // Flicked at the lens: the body spreads into its splat over the death clip as it flies in.
-    if (this.lensRun) this.poseLensSplat(this.lensRun.spread);
+    if (this.lensRun) this.poseLensSplat(this.lensRun);
     if (this.authoredCrawlContactPhase !== null) {
       this.alignCrawlHandsToGround(
         crawlMove * this.authoredCrawlContactWeight,

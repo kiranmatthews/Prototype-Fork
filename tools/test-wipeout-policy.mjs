@@ -3,6 +3,8 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const { selectWipeoutStyle } = await server.ssrLoadModule('/src/character/wipeoutPolicy.ts');
+  const { CrackedDisplay } = await server.ssrLoadModule('/src/crackedDisplay.ts');
+  globalThis.Image.prototype.decode ??= () => Promise.resolve(); // (the headless DOM's images never load)
   const boundaries = [['wall', 18], ['trip', 16], ['rail', 16], ['landing', 22]];
   for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water', 'blast', 'crush', 'flick']) {
     for (const impact of [0, 16, 18, 22, 100, NaN])
@@ -27,11 +29,16 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   // A boss's flick keeps the body whole and, once the game asks (main's onDeath), sends it at the lens: face
   // first onto the glass, its skull about two thirds of the frame's height and its hands flat either side,
   // the face flattened there (the head alone, never the whole skeleton), held, then down and out of the
-  // frame. Nothing comes within the lens's near plane, and the flattening is gone once he is back.
+  // frame. The crack's knock on the camera leaves the face where it is under the crack, and the hands stay on
+  // the glass as the face flattens. Nothing comes within the lens's near plane, and the flattening is gone
+  // once he is back.
   const flickAtTheLens = () => {
     const camera = new THREE.PerspectiveCamera(24, 16 / 9, .1, 500);
     camera.position.set(0, 9, 60); camera.lookAt(0, 1, 0); camera.updateMatrixWorld(true);
     const view = camera.getWorldDirection(new THREE.Vector3());
+    const eye = camera.position.clone(), aim = camera.quaternion.clone(), crack = new CrackedDisplay();
+    // (the shot as its owner places it every frame, a boss's held one, before the crack knocks it)
+    const shoot = () => { camera.position.copy(eye); camera.quaternion.copy(aim); camera.updateMatrixWorld(true); };
     reset(); p.die('contact'); tick();
     assert.equal(p.beginLensRun(camera.position, view), null, 'only a flick flies at the lens');
     reset();
@@ -46,6 +53,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(run, 'a flick death should fly at the lens');
     assert.equal(p.beginLensRun(camera.position, view), null, 'a second lens run for one death');
     p.holdDeathPresentation(run.watchSeconds);
+    crack.begin(run, camera);
     const v = new THREE.Vector3(), depth = o => o.getWorldPosition(v).sub(camera.position).dot(view);
     const screen = o => o.getWorldPosition(v).project(camera);
     const fill = () => {
@@ -59,6 +67,23 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       }
       return (high - low) / 2;
     };
+    // The nearest any of these meshes comes to the lens, along its view.
+    const front = meshes => {
+      let near = Infinity;
+      for (const mesh of meshes) {
+        const position = mesh.geometry.attributes.position;
+        for (let i = 0; i < position.count; i++)
+          near = Math.min(near, mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(camera.position).dot(view));
+      }
+      return near;
+    };
+    const gloveMeshes = [];
+    for (const side of ['left', 'right']) joints.get(`wrist-${side}`).traverseVisible(o => {
+      if (o.isMesh && !o.userData.characterRenderProxy && o.geometry.attributes.position) gloveMeshes.push(o);
+    });
+    assert.ok(gloveMeshes.length, 'no gloves drawn on the wrists');
+    // How far behind the face's front the gloves' fronts are (metres; less than nothing: in front of it).
+    const gloves = () => front(gloveMeshes) - front(skullMeshes);
     const box = new THREE.Box3();
     const nearest = () => {
       let near = Infinity;
@@ -72,9 +97,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       });
       return near;
     };
-    const seen = { near: Infinity };
+    const seen = { near: Infinity, wander: [], gloves: [] };
     for (let i = 0; i < 600 && p.state === 'dead'; i++) {
-      tick(); p.commitRenderStep(level); run.track(camera); p.group.updateMatrixWorld(true);
+      tick(); p.commitRenderStep(level); shoot(); crack.frame(camera); p.group.updateMatrixWorld(true);
       seen.near = Math.min(seen.near, nearest());
       const age = run.hitAge, centre = joints.get('socket-head-visual-center');
       if (run.hit && !seen.hit) {
@@ -84,8 +109,10 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
         seen.hips = screen(joints.get('hips')).y;
       }
       if (run.hit && age >= .05 && !seen.flat) seen.flat = { x: mount.scale.x / rest.x, y: mount.scale.y / rest.y, z: mount.scale.z / rest.z };
-      if (run.hit && age >= .45 && !seen.held) seen.held = { fill: fill(), centre: screen(centre).y,
+      if (run.hit && age >= .45 && !seen.held) seen.held = { fill: fill(), centre: screen(centre).toArray().slice(0, 2),
         x: mount.scale.x / rest.x, z: mount.scale.z / rest.z };
+      if (run.hit && age <= .2) seen.wander.push(screen(centre).toArray().slice(0, 2));
+      if (run.hit && age <= .5) seen.gloves.push(gloves());
       if (run.hit && age >= 2 && !seen.slid) seen.slid = screen(centre).y;
     }
     const { hit, hands, flat, held } = seen;
@@ -99,15 +126,27 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       `the hands should be up and either side of the face: ${JSON.stringify(seen)}`);
     assert.ok(flat.z < .8 && flat.x > 1.15 && flat.y >= 1, `the face should flatten on the glass: ${JSON.stringify(flat)}`);
     assert.ok(held.z > .75 && held.z < .95 && held.x > 1.03 && held.x < 1.2, `the face should settle a little flat: ${JSON.stringify(held)}`);
-    assert.ok(Math.abs(held.centre - hit.centre[1]) < .05, `the face should hold on the glass before it slides: ${JSON.stringify(seen)}`);
+    assert.ok(Math.abs(held.centre[1] - hit.centre[1]) < .05, `the face should hold on the glass before it slides: ${JSON.stringify(seen)}`);
+    const wander = Math.max(...seen.wander.map(([x, y]) => Math.hypot(x - held.centre[0], y - held.centre[1])));
+    assert.ok(wander < .04, `the crack's knock should leave the face where it is under the crack: ${wander}`);
+    const glass = [Math.min(...seen.gloves), Math.max(...seen.gloves)];
+    assert.ok(glass[0] > -.03 && glass[1] < .05, `the gloves should stay on the glass beside the face: ${glass}`);
     assert.ok(seen.slid < -1, `the face should slide down out of the frame: ${seen.slid}`);
     assert.ok(seen.near > camera.near * 10, `the body came within the lens's near plane: ${seen.near}`);
     assert.notEqual(p.state, 'dead', 'the flicked rider never came back');
     assert.equal(p.lensRun, null, 'the lens run outlived the respawn');
     tick();
     assert.ok(mount.scale.distanceTo(rest) < 1e-6, `the flattened face outlived the respawn: ${mount.scale.toArray()}`);
+    // A run that sets no knock of its own (a chase boulder's) still throws the camera back the boulder's way.
+    const boulder = { duration: 1, elapsed: 1.05, hit: true, hitAge: .05, watchSeconds: 9,
+      cameraPosition: eye.clone(), cameraDirection: view.clone() };
+    shoot(); crack.begin(boulder, camera); crack.frame(camera);
+    const kick = 1.8 * (1 - Math.exp(-.05 * 48)) * Math.exp(-.05 * 4);
+    assert.ok(Math.abs(camera.position.clone().sub(eye).dot(view) + kick) < 1e-9, 'a boulder run lost its kick');
+    crack.dispose();
     return { duration: +hit.duration.toFixed(3), stop: +hit.stop.toFixed(2), fill: +hit.fill.toFixed(3),
-      heldFill: +held.fill.toFixed(3), nearest: +seen.near.toFixed(2), flat: +flat.z.toFixed(3) };
+      heldFill: +held.fill.toFixed(3), wander: +wander.toFixed(3), gloves: glass.map(g => +g.toFixed(3)),
+      nearest: +seen.near.toFixed(2), flat: +flat.z.toFixed(3) };
   };
   const evidence = [];
   try {
