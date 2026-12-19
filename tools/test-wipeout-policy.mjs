@@ -4,11 +4,11 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   const { selectWipeoutStyle } = await server.ssrLoadModule('/src/character/wipeoutPolicy.ts');
   const boundaries = [['wall', 18], ['trip', 16], ['rail', 16], ['landing', 22]];
-  for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water', 'blast', 'crush']) {
+  for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water', 'blast', 'crush', 'flick']) {
     for (const impact of [0, 16, 18, 22, 100, NaN])
       assert.equal(selectWipeoutStyle(cause, impact, false), null, `${cause}/${impact} detached a nonfatal body`);
   }
-  for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water'])
+  for (const cause of ['balance', 'wall', 'trip', 'rail', 'landing', 'pvp', 'contact', 'pit', 'water', 'flick'])
     assert.equal(selectWipeoutStyle(cause, 100, true), null);
   assert.equal(selectWipeoutStyle('blast', 0, true), 'blast');
   assert.equal(selectWipeoutStyle('crush', 0, true), 'crush');
@@ -24,6 +24,91 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
   };
   const active = () => !!p.breakApartDiagnostics?.active;
   const tick = () => p.step(CONST.fixedStep, input, level);
+  // A boss's flick keeps the body whole and, once the game asks (main's onDeath), sends it at the lens: face
+  // first onto the glass, its skull about two thirds of the frame's height and its hands flat either side,
+  // the face flattened there (the head alone, never the whole skeleton), held, then down and out of the
+  // frame. Nothing comes within the lens's near plane, and the flattening is gone once he is back.
+  const flickAtTheLens = () => {
+    const camera = new THREE.PerspectiveCamera(24, 16 / 9, .1, 500);
+    camera.position.set(0, 9, 60); camera.lookAt(0, 1, 0); camera.updateMatrixWorld(true);
+    const view = camera.getWorldDirection(new THREE.Vector3());
+    reset(); p.die('contact'); tick();
+    assert.equal(p.beginLensRun(camera.position, view), null, 'only a flick flies at the lens');
+    reset();
+    const joints = new Map(); p.bodyGroup.traverse(o => { if (o.name && !joints.has(o.name)) joints.set(o.name, o); });
+    const mount = joints.get('head-presentation'), rest = mount.scale.clone(), skullMeshes = [];
+    mount.traverseVisible(o => { if (o.isMesh && !o.userData.characterRenderProxy) skullMeshes.push(o); });
+    assert.ok(skullMeshes.length, 'no skull drawn on the head mount');
+    p.die('flick'); tick();
+    assert.equal(active(), false, 'a flick detached pieces'); assert.equal(p.breakApart, null, 'a flick allocated debris');
+    assert.equal(p.state, 'dead'); assert.equal(p.lives, 4);
+    const run = p.beginLensRun(camera.position, view);
+    assert.ok(run, 'a flick death should fly at the lens');
+    assert.equal(p.beginLensRun(camera.position, view), null, 'a second lens run for one death');
+    p.holdDeathPresentation(run.watchSeconds);
+    const v = new THREE.Vector3(), depth = o => o.getWorldPosition(v).sub(camera.position).dot(view);
+    const screen = o => o.getWorldPosition(v).project(camera);
+    const fill = () => {
+      let low = Infinity, high = -Infinity;
+      for (const mesh of skullMeshes) {
+        const position = mesh.geometry.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+          mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).project(camera);
+          low = Math.min(low, v.y); high = Math.max(high, v.y);
+        }
+      }
+      return (high - low) / 2;
+    };
+    const box = new THREE.Box3();
+    const nearest = () => {
+      let near = Infinity;
+      for (const o of joints.values()) near = Math.min(near, depth(o));
+      p.bodyGroup.traverseVisible(o => {
+        if (!o.isMesh || o.isSkinnedMesh || o.userData.characterRenderProxy || !o.geometry.attributes.position) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z])
+          near = Math.min(near, v.set(x, y, z).sub(camera.position).dot(view));
+      });
+      return near;
+    };
+    const seen = { near: Infinity };
+    for (let i = 0; i < 600 && p.state === 'dead'; i++) {
+      tick(); p.commitRenderStep(level); run.track(camera); p.group.updateMatrixWorld(true);
+      seen.near = Math.min(seen.near, nearest());
+      const age = run.hitAge, centre = joints.get('socket-head-visual-center');
+      if (run.hit && !seen.hit) {
+        seen.hit = { elapsed: run.elapsed, duration: run.duration, depth: depth(centre), stop: run.stop, fill: fill(),
+          centre: screen(centre).toArray().slice(0, 2) };
+        seen.hands = ['left', 'right'].map(side => screen(joints.get(`wrist-${side}`)).toArray().slice(0, 2));
+        seen.hips = screen(joints.get('hips')).y;
+      }
+      if (run.hit && age >= .05 && !seen.flat) seen.flat = { x: mount.scale.x / rest.x, y: mount.scale.y / rest.y, z: mount.scale.z / rest.z };
+      if (run.hit && age >= .45 && !seen.held) seen.held = { fill: fill(), centre: screen(centre).y,
+        x: mount.scale.x / rest.x, z: mount.scale.z / rest.z };
+      if (run.hit && age >= 2 && !seen.slid) seen.slid = screen(centre).y;
+    }
+    const { hit, hands, flat, held } = seen;
+    assert.ok(hit && held && flat && seen.slid !== undefined, `the flicked body never reached the lens: ${JSON.stringify(seen)}`);
+    assert.ok(hit.duration >= .55 && hit.duration <= .9 && hit.elapsed - hit.duration < CONST.fixedStep + 1e-9,
+      `the flight should take most of a second: ${JSON.stringify(hit)}`);
+    assert.ok(Math.abs(hit.depth - hit.stop) < .15 * hit.stop, `the skull should land on the glass: ${JSON.stringify(hit)}`);
+    assert.ok(Math.abs(hit.centre[0]) < .1 && hit.centre[1] > -.1 && hit.centre[1] < .25, `the face should land mid-frame: ${JSON.stringify(hit)}`);
+    for (const f of [hit.fill, held.fill]) assert.ok(f >= .6 && f <= .8, `the skull should fill about two thirds of the frame: ${JSON.stringify(seen)}`);
+    assert.ok(hands[0][0] > hit.centre[0] + .2 && hands[1][0] < hit.centre[0] - .2 && Math.min(hands[0][1], hands[1][1]) > seen.hips,
+      `the hands should be up and either side of the face: ${JSON.stringify(seen)}`);
+    assert.ok(flat.z < .8 && flat.x > 1.15 && flat.y >= 1, `the face should flatten on the glass: ${JSON.stringify(flat)}`);
+    assert.ok(held.z > .75 && held.z < .95 && held.x > 1.03 && held.x < 1.2, `the face should settle a little flat: ${JSON.stringify(held)}`);
+    assert.ok(Math.abs(held.centre - hit.centre[1]) < .05, `the face should hold on the glass before it slides: ${JSON.stringify(seen)}`);
+    assert.ok(seen.slid < -1, `the face should slide down out of the frame: ${seen.slid}`);
+    assert.ok(seen.near > camera.near * 10, `the body came within the lens's near plane: ${seen.near}`);
+    assert.notEqual(p.state, 'dead', 'the flicked rider never came back');
+    assert.equal(p.lensRun, null, 'the lens run outlived the respawn');
+    tick();
+    assert.ok(mount.scale.distanceTo(rest) < 1e-6, `the flattened face outlived the respawn: ${mount.scale.toArray()}`);
+    return { duration: +hit.duration.toFixed(3), stop: +hit.stop.toFixed(2), fill: +hit.fill.toFixed(3),
+      heldFill: +held.fill.toFixed(3), nearest: +seen.near.toFixed(2), flat: +flat.z.toFixed(3) };
+  };
   const evidence = [];
   try {
     for (const [cause, threshold] of boundaries) {
@@ -40,6 +125,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     for (const cause of ['contact', 'pit', 'water']) {
       reset(); p.die(cause); tick(); assert.equal(active(), false, `${cause} should remain intact`);
     }
+    evidence.push({ flick: flickAtTheLens() });
     // Real blast collision and invincibility, including the hanging path.
     for (const hanging of [false, true]) for (const protection of ['none', 'invulnerable', 'uber']) {
       reset();

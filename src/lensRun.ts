@@ -13,102 +13,195 @@ export interface LensImpactRun {
   /** The loop heard on the way in (none for a silent approach) and the hits heard at the glass, one per
    * crack variant. Left out, the boulder's own. */
   readonly sounds?: { readonly rush: string | null; readonly hits: readonly string[] };
+  /** How hard the hit knocks the camera back along its view, in metres before the kick's shaping (it peaks at
+   * about three quarters of this, 50 ms after the hit). Left out, the boulder's 1.8. */
+  readonly kick?: number;
   /** The camera's owner places it afresh every frame (a boss's held shot moves with his stage): the impact's
    * kick and shake go on top of where it is now, and the run is told where that is. */
   track?(camera: THREE.Camera): void;
 }
 
-const BODY_MIDDLE = .9;
+/** The rider's skull, measured off his drawn head as he is struck (metres, along the head's own axes). */
+export interface LensSkull {
+  /** From the bottom of its jaw to its crown. */
+  readonly height: number;
+  /** From side to side. */
+  readonly width: number;
+  /** How far its face stands out in front of its visual centre. */
+  readonly front: number;
+  /** How far the middle of its height is above its visual centre. */
+  readonly middle: number;
+}
+
+/** The body as it is drawn this frame without the run (world): what BodyLensRun.pose turns and places. */
+export interface LensBody {
+  /** Its hips: it tumbles off the stage about them. */
+  readonly hips: THREE.Vector3;
+  /** Its skull's visual centre: it arrives on the glass by it. */
+  readonly head: THREE.Vector3;
+  /** Its head's own axes: x its left, y its crown, z out of its face. */
+  readonly headOrientation: THREE.Quaternion;
+}
+
+/** How much of the frame's height the skull fills as it lands on the glass, and how far above the middle of
+ * the frame its middle lands (a share of half the frame's height). */
+const FILL = .65, LIFT = .07;
+/** ...and the most of the frame's width it may fill (a narrow, upright frame: the skull fills that instead). */
+const FILL_ACROSS = .8;
+/** However small a skull measures or wide a shot is, the glass is never nearer the eye than this (metres). */
+const NEAREST = 1;
 /** Head over heels on the way in (whole turns, so it arrives the way it is meant to), and the roll it lands with. */
-const TURNS = 2, LAND_ROLL = .22;
+const TURNS = 2, LAND_ROLL = .1;
+/** The camera's knock as the face hits: a jolt, where a boulder's throws the camera back (that would shrink the face). */
+const KICK = .15;
+/** On the glass: the breath held there, then the slide down it, a frame's height in SLIDE seconds (and on). */
+const HOLD = .5, SLIDE = 1.5;
+/** The face on the glass: how quickly it flattens, how flat (1 at the most), how its spring back rings out
+ * (seconds to fall by e, radians a second) and how flat it stays. */
+const SQUASH_IN = .035, SQUASH_DECAY = .1, SQUASH_RING = 24, SQUASH_SETTLE = .35;
+/** ...and what that flattening is, at the most, along the head's axes: wider, a little taller, shallower. */
+const SQUASH_WIDE = .3, SQUASH_TALL = .12, SQUASH_FLAT = .42;
 const _view = new THREE.Vector3(), _end = new THREE.Vector3(), _q = new THREE.Quaternion(), _mid = new THREE.Vector3();
-const _up = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _pivot = new THREE.Vector3();
 const _axis = new THREE.Vector3(), _m = new THREE.Matrix4(), _face = new THREE.Quaternion(), _turn = new THREE.Quaternion();
-const _land = new THREE.Quaternion();
+const _land = new THREE.Quaternion(), _squash = new THREE.Vector3();
 const IDENTITY = new THREE.Quaternion();
 
 /** A rider flicked out of the play plane at the lens: from where he was struck, up and straight at the
- * camera, tumbling head over heels, to stop a few metres short of the glass (a body nearly fills the frame
- * there) face first and spread on it, crack it and slide down it. The end of the flight follows the camera,
- * so a body on the glass stays on the glass while the shot moves with a boss's stage. */
+ * camera, tumbling head over heels, to land face first on the glass, so close his skull fills most of the
+ * frame (spread on it: the pose is the player's), crack it, flatten against it, hold and slide down it. The
+ * end of the flight follows the camera, so a body on the glass stays on the glass while the shot moves with
+ * a boss's stage. */
 export class BodyLensRun implements LensImpactRun {
   readonly cameraPosition = new THREE.Vector3();
   readonly cameraDirection = new THREE.Vector3(0, 0, -1);
   /** The shot's own up (a boss's held shot keeps the world's horizon while his stage tilts in it). */
   readonly cameraUp = new THREE.Vector3(0, 1, 0);
   readonly sounds = { rush: null, hits: ['boulderCameraHit1', 'boulderCameraHit2', 'boulderCameraHit3'] } as const;
+  readonly kick = KICK;
   readonly duration: number;
+  /** Where the body's pivot is this step: its hips as it leaves the stage, its skull's centre on the glass. */
+  readonly point = new THREE.Vector3();
   elapsed = 0;
   hit = false;
+  /** The shot's vertical field of view, in degrees, and its width over its height. */
+  private fov: number;
+  private aspect: number;
+  /** How far along its flight the body is (1 on the glass). */
+  private flight = 0;
   private readonly from = new THREE.Vector3();
+  private readonly rootOffset = new THREE.Vector3();
 
-  /** `from`: the body's root (his feet) when struck. `stop`: how far short of the eye the body's middle
-   * comes to rest. */
-  constructor(from: THREE.Vector3, eye: THREE.Vector3, view: THREE.Vector3, private readonly stop = 6.2) {
-    this.from.copy(from);
+  /** `root`: the body's root (his feet) when struck, and `hips` where his hips are drawn then. `skull`: his
+   * skull's size. `fov` and `aspect`: the shot's vertical field of view (degrees) and its width over its
+   * height as the run begins; track() keeps them. */
+  constructor(root: THREE.Vector3, hips: THREE.Vector3, eye: THREE.Vector3, view: THREE.Vector3,
+    private readonly skull: LensSkull, fov: number, aspect = 16 / 9) {
+    this.from.copy(hips);
+    this.point.copy(hips);
+    this.rootOffset.copy(root).sub(hips);
     this.cameraPosition.copy(eye);
     this.cameraDirection.copy(view).normalize();
-    this.duration = THREE.MathUtils.clamp(this.end(_end).distanceTo(from) / 95, .55, .9);
+    this.fov = fov;
+    this.aspect = aspect;
+    this.duration = THREE.MathUtils.clamp(this.glass(_end).distanceTo(hips) / 95, .55, .9);
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
   get watchSeconds(): number { return this.duration + 2.3; }
+  /** How far into its splat on the glass the body has spread: none as it leaves the stage, all of it before it
+   * lands (the player poses it). */
+  get spread(): number { return this.hit ? 1 : THREE.MathUtils.smoothstep(this.flight, .12, .8); }
+
+  /** Half the frame's height a metre out from the eye. */
+  private get halfHeight(): number { return Math.tan(THREE.MathUtils.degToRad(this.fov) / 2); }
+  /** How far from the eye the skull's centre comes to rest: where the skull fills FILL of the frame's height
+   * (and no more than FILL_ACROSS of its width). */
+  get stop(): number {
+    const half = 2 * this.halfHeight;
+    return Math.max(NEAREST, this.skull.height / (half * FILL), this.skull.width / (half * this.aspect * FILL_ACROSS));
+  }
 
   track(camera: THREE.Camera): void {
     this.cameraPosition.copy(camera.position);
     this.cameraDirection.copy(camera.getWorldDirection(_view));
     this.cameraUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const lens = camera as THREE.PerspectiveCamera;
+    if (lens.isPerspectiveCamera && lens.fov > 0) this.fov = lens.fov;
+    if (lens.isPerspectiveCamera && lens.aspect > 0) this.aspect = lens.aspect;
   }
 
-  /** Where the body's root rests on the glass. */
-  private end(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.cameraPosition).addScaledVector(this.cameraDirection, this.stop).setY(out.y - BODY_MIDDLE);
+  /** Where the skull's centre rests on the glass: `stop` out along the view, its middle a little above the
+   * middle of the frame. */
+  private glass(out: THREE.Vector3): THREE.Vector3 {
+    const stop = this.stop;
+    return out.copy(this.cameraPosition).addScaledVector(this.cameraDirection, stop)
+      .addScaledVector(this.cameraUp, LIFT * stop * this.halfHeight - this.skull.middle);
   }
 
-  /** One fixed step: the body's root (`out`) along the flight, then down the glass. */
-  step(dt: number, out: THREE.Vector3): void {
+  /** The face against the glass, as scales along the head's own axes (x across, y up, z out of the face):
+   * none before the hit, flattened as it hits, sprung back and settled a little flat. */
+  faceSquash(out: THREE.Vector3): THREE.Vector3 {
+    if (!this.hit) return out.set(1, 1, 1);
+    const t = this.hitAge, after = t - SQUASH_IN;
+    const k = after < 0 ? t / SQUASH_IN
+      : SQUASH_SETTLE + (1 - SQUASH_SETTLE) * Math.exp(-after / SQUASH_DECAY) * Math.cos(after * SQUASH_RING);
+    return out.set(1 + SQUASH_WIDE * k, 1 + SQUASH_TALL * k, 1 - SQUASH_FLAT * k);
+  }
+
+  /** One fixed step: the body's pivot along the flight, then on the glass and down it; `root`, the body's root
+   * (where it was drawn from when struck, carried along with the pivot). */
+  step(dt: number, root: THREE.Vector3): void {
     this.elapsed += dt;
-    this.end(_end);
+    this.glass(_end);
+    // It lands a step before it hits: frames are drawn between the last two steps, so the first one that
+    // shows the crack shows the face on the glass, not on its way there.
+    this.flight = Math.min(1, this.elapsed / Math.max(dt, this.duration - dt));
     if (this.elapsed < this.duration) {
-      const u = this.elapsed / this.duration, w = 1 - u;
+      const u = this.flight, w = 1 - u;
       // A quadratic arc whose top is lifted a little over the straight line.
       const lift = Math.max(3, this.from.distanceTo(_end) * .1);
       _mid.copy(this.from).lerp(_end, .5); _mid.y += lift;
-      out.set(0, 0, 0).addScaledVector(this.from, w * w).addScaledVector(_mid, 2 * w * u).addScaledVector(_end, u * u);
-      return;
+      this.point.set(0, 0, 0).addScaledVector(this.from, w * w).addScaledVector(_mid, 2 * w * u).addScaledVector(_end, u * u);
+    } else {
+      this.hit = true;
+      // Pressed to the glass: as the face flattens its centre comes up to it, so the face stays on it...
+      this.faceSquash(_squash);
+      this.point.copy(_end).addScaledVector(this.cameraDirection, -this.skull.front * (1 - _squash.z));
+      // ...a breath, and then down it, slowly at first, a frame's height in SLIDE seconds (down the shot,
+      // which a stage's tilt rolls).
+      const s = Math.max(0, this.hitAge - HOLD) / SLIDE;
+      const frame = 2 * this.stop * this.halfHeight;
+      this.point.addScaledVector(this.cameraUp, -frame * (s < 1 ? s * s : 2 * s - 1));
     }
-    this.hit = true;
-    // Flattened on the glass, a breath, then sliding down it.
-    const t = Math.max(0, this.hitAge - .35);
-    out.copy(_end).addScaledVector(this.cameraDirection, .25 * (1 - Math.exp(-this.hitAge * 9)));
-    out.addScaledVector(this.cameraUp, -Math.min(2.4, 1.6 * t * t)); // (down the shot, which a stage's tilt rolls)
+    root.copy(this.point).add(this.rootOffset);
   }
 
-  /** Turn the drawn body (its root group) about its own middle and carry that middle along the flight, from
-   * `root` (where his feet would be) up by a body's middle. `body` is the drawn body's orientation without the
-   * run (x its left, y from its hips to its head, z its front) and `middle` where its middle is drawn without
-   * the run: head over heels on the way in, turning to face the lens as it comes, and on the glass face first,
-   * upright in the shot and rolled a little, however it was lying when struck. */
-  pose(group: THREE.Object3D, root: THREE.Vector3, body: THREE.Quaternion, middle: THREE.Vector3): void {
-    const u = Math.min(1, this.elapsed / this.duration);
+  /** Turn the drawn body (its root group) and carry it along the flight. `body` is how it is drawn without
+   * the run: head over heels on the way in, about its hips as it leaves the stage and about its skull as it
+   * arrives, turning to face the lens as it comes; on the glass, its face square to the lens, its crown up
+   * the shot and rolled a little, however it was lying when struck. */
+  pose(group: THREE.Object3D, body: LensBody): void {
+    const u = this.flight;
     if (u <= 0) return;
-    // The landing: its front at the lens and its head up the shot.
+    // The landing: its face at the lens and its crown up the shot.
     _z.copy(this.cameraDirection).negate();
     _y.copy(this.cameraUp).addScaledVector(_z, -this.cameraUp.dot(_z)).normalize();
     _x.crossVectors(_y, _z);
     _face.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
     _face.premultiply(_turn.setFromAxisAngle(_z, LAND_ROLL));
-    // What takes the body from how it is drawn to that, eased in over the flight...
-    _land.copy(body).invert().premultiply(_face);
+    // What takes the head from how it is drawn to that, eased in over the flight...
+    _land.copy(body.headOrientation).invert().premultiply(_face);
     _q.slerpQuaternions(IDENTITY, _land, u * u * (3 - 2 * u));
     // ...under whole turns forward about the shot's horizontal (with a little twist), quick off the finger
     // and run down to nothing at the glass.
     const spin = 1 - (1 - u) * (1 - u);
     _axis.copy(_x).addScaledVector(_z, .3).normalize();
     _q.premultiply(_turn.setFromAxisAngle(_axis, Math.PI * 2 * TURNS * spin));
-    // Turned about its middle, and that middle on the flight.
-    _mid.copy(middle).sub(group.position).applyQuaternion(_q);
+    // Turned about its pivot, which goes from its hips to its skull, and that pivot on the flight.
+    _pivot.copy(body.hips).lerp(body.head, THREE.MathUtils.smoothstep(u, .25, .9));
+    _mid.copy(_pivot).sub(group.position).applyQuaternion(_q);
     group.quaternion.premultiply(_q);
-    group.position.copy(root).add(_up.set(0, BODY_MIDDLE, 0)).sub(_mid);
+    group.position.copy(this.point).sub(_mid);
   }
 }
