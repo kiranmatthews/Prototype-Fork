@@ -1978,6 +1978,12 @@ export class Player {
   /** Flicked out of a boss's stage at the lens: the death's body flies there (BodyLensRun), once the game asks. */
   private lensFlick = false;
   private lensRun: BodyLensRun | null = null;
+  /** Where the last step drew a flicked body's root on its lens run (a pause draws it there), and how a frame
+   * drew it before holding it to the shot (holdLensRunToShot; put back after the draw). */
+  private readonly lensDrawnAt = new THREE.Vector3();
+  private readonly lensHeldAt = new THREE.Vector3();
+  private readonly lensHeldTurn = new THREE.Quaternion();
+  private lensHeld = false;
   /** What a lens run measures and poses the drawn body by: its hips, its head's presentation mount and its
    * skull's visual centre, and for the splat the joints it turns outright (each with its turn) and the arms it
    * solves (side: 1 its left, -1 its right). Looked up as each run begins; false: the model has none of the
@@ -4222,6 +4228,36 @@ export class Player {
     return this.lensRun;
   }
 
+  /** Hold a flicked body, as this frame draws it, to the shot as it is drawn (BodyLensRun.holdToShot): after the
+   * camera is placed, knock and all, before the draw; `alpha` as applyRenderInterpolation drew it. For the frame
+   * only: restoreRenderPose puts it back. */
+  holdLensRunToShot(camera: THREE.Camera, alpha: number): void {
+    if (!this.lensRun || this.state !== 'dead') return;
+    if (!this.lensHeld) {
+      this.lensHeldAt.copy(this.group.position);
+      this.lensHeldTurn.copy(this.group.quaternion);
+      this.lensHeld = true;
+    }
+    this.lensRun.holdToShot(this.group, camera, alpha);
+  }
+
+  /** The end of a flick's lens run, if he is on one (a respawn, or a placement that brings him back without
+   * one: a debug stop's warp). The joints its splat set outright are stood as they were built: the animation
+   * runtime starts each step from its own pose, but a bare native controller leaves some of them alone (his
+   * shoulders' shrug) and would carry them into the next life. */
+  private endLensRun(): void {
+    const b = this.lensRun ? this.lensBones : null;
+    if (b) {
+      const stand = (joint: THREE.Object3D) => {
+        const pose = this.takeStartPose.get(joint);
+        if (pose) joint.quaternion.copy(pose.quaternion);
+      };
+      for (const { joint } of b.turns) stand(joint);
+      for (const { shoulder, elbow, wrist } of b.arms) { stand(shoulder); stand(elbow); stand(wrist); }
+    }
+    this.lensFlick = false; this.lensRun = null;
+  }
+
   /** What a lens run measures and poses the body by (see lensBones). */
   private lensRig() {
     if (this.lensBones === null) {
@@ -4313,8 +4349,9 @@ export class Player {
   /** A flicked body's splat on the lens (`run`), spread over the death clip as it flies in (run.spread): upright
    * from its hips to its head, shoulders shrugged and legs splayed below (LENS_SPLAT_TURNS), and each arm solved
    * to put its hand flat on the glass beside its face (LENS_SPLAT_HAND), where the glass is as the face flattens
-   * on it. On the pose as it will be drawn, after the proportions; the next step's clip starts from its own pose
-   * again, so nothing builds up. */
+   * on it. On the pose as it will be drawn, after the proportions; the animation runtime starts each step's
+   * pose from its own again, so nothing builds up, and the run's end stands the joints it set outright as they
+   * were built (endLensRun). */
   private poseLensSplat(run: BodyLensRun): void {
     const b = this.lensRig(), w = Math.min(1, run.spread);
     if (!b || !this.riderG || !(w > 0)) return;
@@ -5178,6 +5215,14 @@ export class Player {
     this.wallPlantHoldBackBefore.copy(this.wallPlantHoldBackDrawn);
     this.renderInterpolator.collapse();
     this.group.position.copy(this.pos);
+    // A flicked body on its lens run is drawn where its last step put it (off its root, which is where it slides
+    // from), held to the shot as it stands: a pause draws it in a frame of its own, without the frame's hold.
+    // (The next step turns it afresh.)
+    if (this.lensRun) {
+      if (this.lensHeld) { this.group.quaternion.copy(this.lensHeldTurn); this.lensHeld = false; }
+      this.group.position.copy(this.lensDrawnAt);
+      if (this.cam && this.state === 'dead') this.lensRun.holdToShot(this.group, this.cam, 1);
+    }
     this.renderPosition.copy(this.pos);
   }
 
@@ -5377,7 +5422,7 @@ export class Player {
     const dy = this.pos.y + held.y - this.group.position.y;
     const dz = this.pos.z + held.z - this.group.position.z;
     this.group.position.copy(this.pos).add(held);
-    if (this.lensRun) this.lensRun.pose(this.group, this.measureLensBody());
+    if (this.lensRun) { this.lensRun.pose(this.group, this.measureLensBody()); this.lensDrawnAt.copy(this.group.position); }
     if (dx * dx + dy * dy + dz * dz > 1e-12) {
       if (this.boostGlow.visible) this.boostGlow.position.add(_renderDelta.set(dx, dy, dz));
     }
@@ -5514,6 +5559,11 @@ export class Player {
 
   /** Put authoritative fixed-step transforms back immediately after drawing. */
   restoreRenderPose(): void {
+    if (this.lensHeld) {
+      this.group.position.copy(this.lensHeldAt);
+      this.group.quaternion.copy(this.lensHeldTurn);
+      this.lensHeld = false;
+    }
     this.landingX.restore(this.pos);
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
@@ -6067,7 +6117,7 @@ export class Player {
   ): void {
     this.animationResetVersion++;
     this.fatalChaseBoulder=-1;
-    this.lensFlick = false; this.lensRun = null;
+    this.endLensRun();
     this.kiteMotion.reset();
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.kiteScrape.reset();
@@ -6355,6 +6405,7 @@ export class Player {
   // now four hundred units behind you.
   private settle(level: Level, facing?: THREE.Vector3): void {
     this.runLevel = level;
+    this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
     this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteReleaseT = -1; this.kiteFinishJump = false;
@@ -33018,8 +33069,12 @@ export class Player {
       // The finite rise still ends with a complete pose/support measurement.
       // Its exact gameplay skin bounds need that pass, not a second one here.
       deferWorldMatrices: this.isBailing || this.bailRiseAge >= 0 && Number.isFinite(this.bailSupportHeight()) });
-    // Flicked at the lens: the body spreads into its splat over the death clip as it flies in.
-    if (this.lensRun) this.poseLensSplat(this.lensRun);
+    // Flicked at the lens: the body spreads into its splat over the death clip as it flies in. Once it has, its
+    // skull is measured again, stood up as it will land on the glass.
+    if (this.lensRun) {
+      this.poseLensSplat(this.lensRun);
+      if (this.lensRun.spread >= 1 && !this.lensRun.hit && !this.lensRun.resized) this.lensRun.resize(this.measureLensSkull());
+    }
     if (this.authoredCrawlContactPhase !== null) {
       this.alignCrawlHandsToGround(
         crawlMove * this.authoredCrawlContactWeight,

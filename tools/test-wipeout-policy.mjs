@@ -37,6 +37,7 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     camera.position.set(0, 9, 60); camera.lookAt(0, 1, 0); camera.updateMatrixWorld(true);
     const view = camera.getWorldDirection(new THREE.Vector3());
     const eye = camera.position.clone(), aim = camera.quaternion.clone(), crack = new CrackedDisplay();
+    p.cam = camera; // (as main sets it: the shot a pause holds a body on the lens to)
     // (the shot as its owner places it every frame, a boss's held one, before the crack knocks it)
     const shoot = () => { camera.position.copy(eye); camera.quaternion.copy(aim); camera.updateMatrixWorld(true); };
     reset(); p.die('contact'); tick();
@@ -98,10 +99,12 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       return near;
     };
     const seen = { near: Infinity, wander: [], gloves: [] };
+    const centre = joints.get('socket-head-visual-center');
     for (let i = 0; i < 600 && p.state === 'dead'; i++) {
-      tick(); p.commitRenderStep(level); shoot(); crack.frame(camera); p.group.updateMatrixWorld(true);
+      // (as main draws a frame: the shot, the crack's knock on it, and the body held to the shot as drawn)
+      tick(); p.commitRenderStep(level); shoot(); crack.frame(camera); p.holdLensRunToShot(camera, 1); p.group.updateMatrixWorld(true);
       seen.near = Math.min(seen.near, nearest());
-      const age = run.hitAge, centre = joints.get('socket-head-visual-center');
+      const age = run.hitAge;
       if (run.hit && !seen.hit) {
         seen.hit = { elapsed: run.elapsed, duration: run.duration, depth: depth(centre), stop: run.stop, fill: fill(),
           centre: screen(centre).toArray().slice(0, 2) };
@@ -114,6 +117,12 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
       if (run.hit && age <= .2) seen.wander.push(screen(centre).toArray().slice(0, 2));
       if (run.hit && age <= .5) seen.gloves.push(gloves());
       if (run.hit && age >= 2 && !seen.slid) seen.slid = screen(centre).y;
+      p.restoreRenderPose();
+      // A pause draws the last step's pose without the frame's interpolation: the face still on the glass.
+      if (run.hit && age >= .3 && !seen.paused) {
+        p.collapseRenderInterpolation(); p.group.updateMatrixWorld(true);
+        seen.paused = screen(centre).toArray().slice(0, 2);
+      }
     }
     const { hit, hands, flat, held } = seen;
     assert.ok(hit && held && flat && seen.slid !== undefined, `the flicked body never reached the lens: ${JSON.stringify(seen)}`);
@@ -128,7 +137,9 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.ok(held.z > .75 && held.z < .95 && held.x > 1.03 && held.x < 1.2, `the face should settle a little flat: ${JSON.stringify(held)}`);
     assert.ok(Math.abs(held.centre[1] - hit.centre[1]) < .05, `the face should hold on the glass before it slides: ${JSON.stringify(seen)}`);
     const wander = Math.max(...seen.wander.map(([x, y]) => Math.hypot(x - held.centre[0], y - held.centre[1])));
-    assert.ok(wander < .04, `the crack's knock should leave the face where it is under the crack: ${wander}`);
+    assert.ok(wander < .01, `the crack's knock should leave the face where it is under the crack: ${wander}`);
+    const paused = Math.hypot(seen.paused[0] - held.centre[0], seen.paused[1] - held.centre[1]);
+    assert.ok(paused < .02, `a pause should leave the face on the glass: ${JSON.stringify(seen.paused)} against ${held.centre}`);
     const glass = [Math.min(...seen.gloves), Math.max(...seen.gloves)];
     assert.ok(glass[0] > -.03 && glass[1] < .05, `the gloves should stay on the glass beside the face: ${glass}`);
     assert.ok(seen.slid < -1, `the face should slide down out of the frame: ${seen.slid}`);
@@ -137,6 +148,70 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     assert.equal(p.lensRun, null, 'the lens run outlived the respawn');
     tick();
     assert.ok(mount.scale.distanceTo(rest) < 1e-6, `the flattened face outlived the respawn: ${mount.scale.toArray()}`);
+    // A boss's held shot moves every frame: his stage sways under it and his blows shake it. Each step places
+    // the body against the shot the frame before left, and each frame draws it between two steps and holds it to
+    // the shot as drawn (as main does, after the crack's knock), so the face lands on its mark and stays there.
+    const turn = new THREE.Quaternion(), tilt = new THREE.Euler(), drift = marks => {
+      const mid = marks.reduce(([x, y], [a, b]) => [x + a / marks.length, y + b / marks.length], [0, 0]);
+      return { off: Math.hypot(mid[0] - held.centre[0], mid[1] - held.centre[1]),
+        spread: Math.max(...marks.map(([x, y]) => Math.hypot(x - mid[0], y - mid[1]))) };
+    };
+    const sway = k => {
+      const t = k * CONST.fixedStep * 1.37; // (frames drawn at another rate than the steps)
+      camera.position.copy(eye).add(v.set(.4 * Math.sin(t * 2.1) + .12 * Math.sin(t * 61.7),
+        .3 * Math.cos(t * 1.7) + .1 * Math.sin(t * 47.1), .2 * Math.sin(t * 1.3)));
+      camera.quaternion.copy(aim).multiply(turn.setFromEuler(tilt.set(.03 * Math.sin(t * 1.3), .03 * Math.sin(t * 1.1), .04 * Math.sin(t * 2.3))));
+      camera.updateMatrixWorld(true);
+    };
+    reset(); p.die('flick'); tick(); sway(0);
+    const swayed = p.beginLensRun(camera.position, camera.getWorldDirection(new THREE.Vector3()));
+    p.holdDeathPresentation(swayed.watchSeconds); crack.begin(swayed, camera);
+    const marks = { loose: [], held: [] };
+    for (let i = 1; i < 600 && p.state === 'dead'; i++) {
+      const alpha = (i % 4) / 4, onGlass = swayed.hit && swayed.hitAge >= .05 && swayed.hitAge <= .45;
+      p.beginFixedStep(); tick(); p.commitRenderStep(level); p.applyRenderInterpolation(alpha);
+      sway(i); crack.frame(camera);
+      if (onGlass) marks.loose.push(screen(centre).toArray().slice(0, 2));
+      p.holdLensRunToShot(camera, alpha);
+      if (onGlass) marks.held.push(screen(centre).toArray().slice(0, 2));
+      p.restoreRenderPose();
+      // (a pause draws the last step's pose in a frame of its own, with the shot a frame on from where it was placed)
+      if (swayed.hit && swayed.hitAge >= .3 && !marks.paused) { p.collapseRenderInterpolation(); marks.paused = screen(centre).toArray().slice(0, 2); }
+    }
+    assert.ok(marks.held.length > 10 && p.state !== 'dead', `the swayed run never held on the glass: ${marks.held.length}`);
+    const swayLoose = drift(marks.loose), swayHeld = drift(marks.held);
+    assert.ok(swayLoose.spread > .05, `the shot should move under the body as placed: ${JSON.stringify(swayLoose)}`);
+    assert.ok(swayHeld.off < .02 && swayHeld.spread < .02,
+      `a moving shot should leave the face on its mark under the crack: ${JSON.stringify({ swayHeld, swayLoose })}`);
+    const swayPaused = Math.hypot(marks.paused[0] - held.centre[0], marks.paused[1] - held.centre[1]);
+    assert.ok(swayPaused < .02, `a pause under a moving shot should leave the face on the glass: ${marks.paused} against ${held.centre}`);
+    // A debug stop's warp (K or L) brings a flicked rider back without a respawn: the run ends with it, so he is
+    // drawn where he stands, his face round again and his splat's joints as they were built.
+    const stops = new Level(new THREE.Scene(), { id: 'wipeout-policy-stops', name: 'Wipeout policy stops', data: {
+      v: 1, name: 'Wipeout policy stops', spawn: [0, .04, 0], killY: -30,
+      components: [{ t: 'platform', p: [0, -.5, 0], s: [100, 1, 100], edgeGrinding: false },
+        { t: 'checkpoint', p: [0, 0, -20] }, { t: 'gate', p: [35, 0, -40] }],
+    } });
+    const step = () => { p.step(CONST.fixedStep, input, stops); p.commitRenderStep(stops); };
+    p.respawn(stops, true); p.invulnTimer = p.uberTimer = 0; scene.updateMatrixWorld(true); step();
+    const shrugged = ['clavicle-left', 'clavicle-right'].map(name => joints.get(name));
+    const built = shrugged.map(joint => joint.quaternion.clone());
+    p.die('flick'); step(); shoot();
+    const warped = p.beginLensRun(camera.position, view);
+    p.holdDeathPresentation(warped.watchSeconds); crack.begin(warped, camera);
+    for (let i = 0; i < 120 && !(warped.hit && warped.hitAge > .3); i++) { step(); shoot(); crack.frame(camera); }
+    assert.ok(warped.hit && p.state === 'dead', 'the warped run never reached the glass');
+    assert.equal(p.warpCheckpoint(stops, 1), true, 'the debug stop did not warp');
+    for (let i = 0; i < 3; i++) step();
+    p.group.updateMatrixWorld(true);
+    const after = { state: p.state, run: p.lensRun, drawn: p.group.position.distanceTo(p.pos), face: mount.scale.distanceTo(rest) };
+    // (his shoulders a second on, where an animation runtime has drawn him back out of the death; the splat's
+    // shrug is 0.2 rad, which a bare native controller would have kept)
+    for (let i = 0; i < 60; i++) step();
+    after.shrug = Math.max(...shrugged.map((joint, i) => joint.quaternion.angleTo(built[i])));
+    assert.ok(after.state !== 'dead' && after.run === null && after.drawn < .5 && after.face < 1e-6 && after.shrug < .1,
+      `the lens run outlived the warp: ${JSON.stringify({ ...after, run: !!after.run })}`);
+    reset();
     // A run that sets no knock of its own (a chase boulder's) still throws the camera back the boulder's way.
     const boulder = { duration: 1, elapsed: 1.05, hit: true, hitAge: .05, watchSeconds: 9,
       cameraPosition: eye.clone(), cameraDirection: view.clone() };
@@ -144,9 +219,12 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     const kick = 1.8 * (1 - Math.exp(-.05 * 48)) * Math.exp(-.05 * 4);
     assert.ok(Math.abs(camera.position.clone().sub(eye).dot(view) + kick) < 1e-9, 'a boulder run lost its kick');
     crack.dispose();
+    p.cam = null;
     return { duration: +hit.duration.toFixed(3), stop: +hit.stop.toFixed(2), fill: +hit.fill.toFixed(3),
       heldFill: +held.fill.toFixed(3), wander: +wander.toFixed(3), gloves: glass.map(g => +g.toFixed(3)),
-      nearest: +seen.near.toFixed(2), flat: +flat.z.toFixed(3) };
+      nearest: +seen.near.toFixed(2), flat: +flat.z.toFixed(3), paused: +paused.toFixed(4),
+      sway: { placed: +swayLoose.spread.toFixed(3), held: +swayHeld.spread.toFixed(4), off: +swayHeld.off.toFixed(4), paused: +swayPaused.toFixed(4) },
+      warp: { drawn: +after.drawn.toFixed(3), shrug: +after.shrug.toFixed(4) } };
   };
   const evidence = [];
   try {

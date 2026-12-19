@@ -54,8 +54,9 @@ const FILL_ACROSS = .8;
 const NEAREST = 1;
 /** Head over heels on the way in (whole turns, so it arrives the way it is meant to), and the roll it lands with. */
 const TURNS = 2, LAND_ROLL = .1;
-/** The camera's knock as the face hits, a twelfth of a boulder's (a kick back of 0.15 m): a boulder's would throw
- * the camera back from the face and shrink it, and shake the face about under the crack, which stays put. */
+/** The camera's knock as the face hits, a twelfth of a boulder's (a kick back of 0.15 m). The face on the glass
+ * goes with the lens (holdToShot), so the knock jolts the world behind it; a boulder's would throw the whole shot
+ * about under it. */
 const KNOCK = 1 / 12;
 /** On the glass: the breath held there, then the slide down it, a frame's height in SLIDE seconds (and on). */
 const HOLD = .5, SLIDE = 1.5;
@@ -68,13 +69,29 @@ const _view = new THREE.Vector3(), _end = new THREE.Vector3(), _q = new THREE.Qu
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _pivot = new THREE.Vector3();
 const _axis = new THREE.Vector3(), _m = new THREE.Matrix4(), _face = new THREE.Quaternion(), _turn = new THREE.Quaternion();
 const _land = new THREE.Quaternion(), _squash = new THREE.Vector3();
+const _placedShot = new THREE.Matrix4(), _drawnShot = new THREE.Matrix4(), _change = new THREE.Matrix4();
+const _eye = new THREE.Vector3(), _look = new THREE.Vector3(), _up = new THREE.Vector3(), _moved = new THREE.Vector3();
+const _changeTurn = new THREE.Quaternion(), _heldTurn = new THREE.Quaternion(), _changeScale = new THREE.Vector3();
+const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
 const IDENTITY = new THREE.Quaternion();
+
+/** The shot a step placed the body against (its eye, which way it looked, its up) and how far along its flight
+ * the body was then. */
+interface PlacedShot { readonly eye: THREE.Vector3; readonly view: THREE.Vector3; readonly up: THREE.Vector3; flight: number }
+
+/** A shot's frame, as a camera's world matrix: x its right, y its up, z back out of it, at its eye. */
+function shotFrame(out: THREE.Matrix4, eye: THREE.Vector3, view: THREE.Vector3, up: THREE.Vector3): THREE.Matrix4 {
+  _bz.copy(view).normalize().negate();
+  _by.copy(up).addScaledVector(_bz, -up.dot(_bz)).normalize();
+  _bx.crossVectors(_by, _bz);
+  return out.makeBasis(_bx, _by, _bz).setPosition(eye);
+}
 
 /** A rider flicked out of the play plane at the lens: from where he was struck, up and straight at the
  * camera, tumbling head over heels, to land face first on the glass, so close his skull fills most of the
  * frame (spread on it: the pose is the player's), crack it, flatten against it, hold and slide down it. The
- * end of the flight follows the camera, so a body on the glass stays on the glass while the shot moves with
- * a boss's stage. */
+ * end of the flight follows the camera, and the body is held to the shot as it is drawn (holdToShot), so a
+ * body on the glass stays on the glass while a boss's shot sways with his stage and shakes with his blows. */
 export class BodyLensRun implements LensImpactRun {
   readonly cameraPosition = new THREE.Vector3();
   readonly cameraDirection = new THREE.Vector3(0, 0, -1);
@@ -94,20 +111,34 @@ export class BodyLensRun implements LensImpactRun {
   private flight = 0;
   private readonly from = new THREE.Vector3();
   private readonly rootOffset = new THREE.Vector3();
+  /** The shots the last two steps placed the body against, the earlier first (what holdToShot moves it from). */
+  private readonly placed: readonly [PlacedShot, PlacedShot];
+  /** Whether the skull has been measured again as the splat stands it up (resize). */
+  resized = false;
 
   /** `root`: the body's root (his feet) when struck, and `hips` where his hips are drawn then. `skull`: his
    * skull's size (the glass is where its face stands out to). `fov` and `aspect`: the shot's vertical field
    * of view (degrees) and its width over its height as the run begins; track() keeps them. */
   constructor(root: THREE.Vector3, hips: THREE.Vector3, eye: THREE.Vector3, view: THREE.Vector3,
-    readonly skull: LensSkull, fov: number, aspect = 16 / 9) {
+    public skull: LensSkull, fov: number, aspect = 16 / 9) {
     this.from.copy(hips);
     this.point.copy(hips);
     this.rootOffset.copy(root).sub(hips);
     this.cameraPosition.copy(eye);
     this.cameraDirection.copy(view).normalize();
+    const shot = (): PlacedShot => ({ eye: eye.clone(), view: this.cameraDirection.clone(), up: this.cameraUp.clone(), flight: 0 });
+    this.placed = [shot(), shot()];
     this.fov = fov;
     this.aspect = aspect;
     this.duration = THREE.MathUtils.clamp(this.glass(_end).distanceTo(hips) / 95, .55, .9);
+  }
+
+  /** The skull measured again as the splat stands it up on the way in (the player does, once it has spread):
+   * struck crouched or crawling, his head was pitched through his body's stretch and measured smaller than it
+   * is drawn on the glass. The glass moves a few centimetres to it, mid-flight. */
+  resize(skull: LensSkull): void {
+    this.skull = skull;
+    this.resized = true;
   }
 
   get hitAge(): number { return Math.max(0, this.elapsed - this.duration); }
@@ -179,6 +210,32 @@ export class BodyLensRun implements LensImpactRun {
       this.point.addScaledVector(this.cameraUp, -frame * (s < 1 ? s * s : 2 * s - 1));
     }
     root.copy(this.point).add(this.rootOffset);
+    // (the shot this step placed it against)
+    const [earlier, last] = this.placed;
+    earlier.eye.copy(last.eye); earlier.view.copy(last.view); earlier.up.copy(last.up); earlier.flight = last.flight;
+    last.eye.copy(this.cameraPosition); last.view.copy(this.cameraDirection); last.up.copy(this.cameraUp);
+    last.flight = this.flight;
+  }
+
+  /** Hold the body, as it is drawn this frame, to the shot as it is drawn. Each step placed it against the shot
+   * as the frame before had left it (track), and it is drawn `alpha` of the way from the last step but one to
+   * the last; but a boss's held shot has moved on since (it sways with his stage and shakes with his blows), and
+   * the glass has moved with it. So the drawn body (`group`) is moved by the shot's change since: all of it on
+   * the glass, where the face stays put under the crack; on the way in as much as the flight has come (where it
+   * is headed is the shot's), and none as it leaves the stage. `camera` is the shot as drawn, its knock and
+   * shake on, and the face on the glass goes with it. For the frame only: the player puts the body back. */
+  holdToShot(group: THREE.Object3D, camera: THREE.Camera, alpha: number): void {
+    const [earlier, last] = this.placed;
+    const weight = THREE.MathUtils.lerp(earlier.flight, last.flight, alpha);
+    if (!(weight > 0)) return;
+    shotFrame(_placedShot, _eye.lerpVectors(earlier.eye, last.eye, alpha), _look.lerpVectors(earlier.view, last.view, alpha),
+      _up.lerpVectors(earlier.up, last.up, alpha));
+    shotFrame(_drawnShot, camera.position, camera.getWorldDirection(_look), _up.set(0, 1, 0).applyQuaternion(camera.quaternion));
+    // (from the shot as placed to the shot as drawn)
+    _change.copy(_placedShot).invert().premultiply(_drawnShot).decompose(_eye, _changeTurn, _changeScale);
+    _moved.copy(group.position).applyQuaternion(_changeTurn).add(_eye);
+    group.position.lerp(_moved, weight);
+    group.quaternion.premultiply(_heldTurn.slerpQuaternions(IDENTITY, _changeTurn, weight));
   }
 
   /** Turn the drawn body (its root group) and carry it along the flight. `body` is how it is drawn without
