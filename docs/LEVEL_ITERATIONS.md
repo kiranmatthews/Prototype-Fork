@@ -19213,3 +19213,85 @@ A recheck then found one more stall. At easy pace an imp 2.85 m from the rider w
   - Round 2 ran its brood (six imps spun away), three flicks and grabs, and three hits.
   - The finale ran from the roar to the fall in 18.1 s.
 - Main's Sound Check fix landed during this work. After merging it, the sound map was regenerated for this work's new sound calls (the imps', the rocks' and the lens hit's) and its moved lines, and `npm run check:sound-check` passes.
+
+## 2026-12-19 — Caldera Vert: a flick that follows, the stage heaved over his head, and dropped onto the rock
+
+The owner's notes after playing the fight with the flick, the imps and the eruption:
+
+- The flick should follow the rider to some extent. A rider who sat in the middle bowl was never flicked.
+- The flick death should throw the body right up to the camera, filling the screen, like the Double Header death in Crash Bandicoot 3 (the owner sent a screenshot of it).
+- No text hints.
+- The stage must never float unexplained. He always holds it with at least one hand. If he does not, it is falling or thrown.
+- Right before the finale's rocks, he throws the stage up very high and hard. The rider stays with it through wild gravity and has a tumbling landing when he catches it.
+- After the finale he drops the stage. The rider skates it as it falls to the ground and settles, then a beat, and the level finishes.
+
+Time: the notes arrived at about 07:53 UTC. The scripted pilot first won the whole fight with the following flick, the heave, the catch's knockdown and the drop at 09:25 UTC, so prompt to playable was about an hour and a half. The flick death at the lens, built alongside in a separate checkout, was first playable at 09:34 UTC, so the whole brief was playable about an hour and three quarters after the notes. The two reviews, their fixes and a merge with main took until about 12:40 UTC.
+
+**The flick follows.** The flick used to be laid only on a deck, or 2.3 m past a coping for a rider in the pipe, so a rider who stayed in the bowl was never under it. Its mark now runs along the stage after the rider:
+
+- It can lie anywhere in the bowl, on its walls as far as 5 m from the middle, and on the decks from 8.1 m out to their ends (the west one stops 1.6 m short of the hand that holds that end). Between a wall's top and its deck it hops rather than resting on the steep face.
+- It chases at 6.5 m/s, then 8 and 9.5 m/s as he takes blows. A rider who keeps moving outruns it; one who stops does not.
+- It still stops half a second before the snap, at his grunt, so the dodge is unchanged: get off the mark or jump the finger.
+
+In the browser, a rider left standing in the middle of the bowl was flicked 1.3 s into the move, and a rider left on the west deck was flicked at every one of four flicks. In the fight test the pilot's flicks locked at 2.24, 2, −2.77 and 3.74 m, all in the bowl.
+
+**No text hints.** The HUD's one-line prompt is gone, with its eleven strings in all seven languages ("Get clear of his hand!", "Out of the pipe!", "Slick deck! Mind the tilt!", "Dodge his flick!", "Dodge his grab!", "Stomp his hand!", "Clear the deck end!", "Ride the toss!", "Stay inside the lips!", "Spin or stomp the imps!" and "Spin the rock back at him!"). The boss HUD keeps his portrait, name and health.
+
+**Something always holds the stage up.** The encounter now says, every step, what holds the stage: the pillar in round 1; a hand in rounds 2 and 3, counted only while that hand is pinned to the stage and its measured wrist is within 1.5 m of the grip; the stage thrown, in the toss and the heave; or, after his defeat, falling and then lying on the rock. The fight test checks every step of the whole fight and fails if nothing holds it. Before this, his defeat let go of the stage with both hands and carried it to rest in mid-air; the drop below replaces that.
+
+**The heave.** The finale now opens with it, before his rocks. He dips the stage 4.5 m in both hands over 1.45 s, roaring, then drives it up for 0.35 s and lets go at 46 m/s. It flies for 2.57 s and climbs 29 m over the point of release, rolling up to 0.3 rad toward the end its rider is on. The camera pulls back and leads it. His arms follow through over his head, then wait under it with the hands open. They catch it 3 m over his hold at 46 m/s and give 6.5 m under it in 0.28 s, with a slam, a camera shake and a short hit stop. The stage settles in his hands for 1.25 s, and he roars into the eruption.
+
+- In the flight the rider and the stage fall together. The stage falls at 36 m/s² against the world's 45, so the rider weighs a fifth of normal over it, whatever their own air's pull. A jump floats high (the fight test's pilot rose 11 m over the deck). From 7 m over the deck a soft pull, stronger the higher they go, draws them back down, so they stay under the stage's invisible end walls and in the shot.
+- The thrust and the catch press on the rider with at most 45 m/s² over their weight, so at most twice their weight. In full, a rider on a pipe wall came out of the thrust at 40 m/s.
+- The catch knocks the rider down: as soon as they are back on the stage within 2.5 s, they tumble in the direction they were moving, any board thrown, and get up as from any wipeout. It costs no life. A rider already down from a wipeout, or still in its grace, is spared it.
+
+A probe let a rider stand still through the heave, and another jump all through it. Neither died. The still rider tumbled 0.02 s after the catch, and the jumping one on landing, 0.35 s after it. In the fight test the pilot was knocked down 0.23 s after the catch and floated at most 11 m over the deck.
+
+**The drop.** The last rock still bursts in his mouth, and he still reels and topples back. Now the stage falls first:
+
+- His grip slips for 0.55 s: the stage lurches 1.3 m and shudders. His east hand goes to his face, and the stage swings from his west hand for 0.1 s. Then that hand goes too.
+- From there the stage is a rigid body. It falls at 31 m/s², so the rider weighs about a third of normal on it and can skate it down. It lands on a corner on a rock shelf 24 m below, bounces with up to 22% of the impact speed, rocks on the rock's grip and settles flat. Each landing thuds with a shake, a slam and dust from the corner.
+- The level finishes 1.5 s after the stage comes to rest, once the rider stands on it (or 3 s later, wherever the rider is).
+
+In the probe the stage landed 1.7 s after the last rock, came to rest 0.8 s later, and the results opened 2.1 s after that. In the fight test it came to rest 0.93 s after landing, and the results opened 2.7 s after that.
+
+**The flick death at the lens.** A flicked rider no longer just leaves the shot. The whole body flies out of the play plane at the camera in about 0.6 s, turning head over heels, and lands face first on the glass:
+
+- The skull fills about two thirds of the frame's height, centred. The distance comes from the shot's live field of view and the skull as drawn, and the body is placed and turned by its head, not its hips.
+- A splat pose, set after the death clip, puts both gloved hands flat on the glass either side of the face, each arm solved to reach it, and splays the legs below.
+- The glass cracks, and the camera takes a twelfth of a boulder's knock. Each frame holds the body to the shot as it draws it, so the face stays put under the crack while the stage sways and the titan's blows shake the shot.
+- The face flattens on the glass, wider, a little taller and shallower, through a new head-only squash in the proportion layer that cannot compound. It springs back and stays a little flat, and the hands stay on the glass while it does.
+- After half a second it slides down out of the frame, a frame's height in 1.5 s, before the usual fade.
+- On a narrow upright frame the skull is capped at 80% of the width, and the glass is never nearer the eye than 1 m. The boulder's own camera hit is unchanged.
+
+`node tools/test-wipeout-policy.mjs` now covers the flick. The body stays whole, flies only for a flick, and lands in 0.60 s filling 74% of the frame's height (73% held). Under the crack's knock the face moved 0.2% of the half frame, the gloves stayed within 1.1 cm of the face's front, and nothing came nearer the lens than 2.19 m. The squash is gone after the respawn. In the browser, a rider standing in the middle of the bowl was flicked, tumbled out of the pipe and landed face first on the glass, hands either side, then slid down it.
+
+The lens work ran as its own workflow. This session's worker restarted after that workflow had written its follow-up fixes but before it reported, so those fixes were checked here (a type check and the wipeout test) and given a review of their own.
+
+**The lens death's review.** An adversarial review of the lens death alone confirmed six findings, all fixed:
+
+- Important: on round 2's swaying stage the face landed up to 0.19 of the half frame off its mark and drifted under the crack while it held. Each step placed the body against the shot as the frame before had left it, but a boss's held shot moves on every frame, and at 3.2 m from the lens that lag showed. Now each frame holds the drawn body to the shot as it is drawn, after the crack's knock. The wipeout test now draws a run under a shot that sways and shakes every frame, with frames drawn between the steps: the shot moved 0.3 of the half frame under the body as placed, and the face held within 0.0013 of its mark. In the browser, on round 2's stage, the face held within 0.002 of its mark while the camera travelled 0.24 m.
+- A blow's camera shake while the face was on the glass jumped it the same way, by up to 0.42 of the half frame. The same hold fixes it.
+- A debug stop's warp (K or L) during the death left the run on. The rider was drawn tens of metres from where he stood, flattened and splatted, under a crack that stayed over the play. A warp now ends the run, and its crack and fade. The wipeout test warps out of a flick on a level with a checkpoint, and the browser check warps back from round 2.
+- A pause drew the face 0.4 of the half frame higher, and smaller. That bug was older, and the nearer glass doubled it. A pause now draws the body where its last step put it, held to the shot: 0.0002 off in the test and 0.0001 in the browser.
+- The skull was measured as the rider was struck, so a crouched or crawling rider's skull measured short and filled up to 80% of the frame. It is now measured again once the splat stands it up: struck standing, crouched or crawling, the skull stops 3.23 m from the lens and fills 73% of the frame as it holds.
+- On a bare native animation controller, which only the test harnesses run, the splat's shoulder shrug stayed on into the next life. The run's end now stands the splat's joints as they were built. With that taken out, the new check fails on the 0.2 rad shrug.
+
+**Code review.** An adversarial review of the change raised six findings: five confirmed and one refuted.
+
+- Important: over a stage in free flight (the heave's flight, and the drop's fall), a rider who jumped hovered at the top of the jump. The encounter swaps the rider's own gravity for the world's. It read the rider's gravity after the rider's step, and at the top of a jump that is the fall's (119 m/s² on foot) where the step had applied the rise's (33). Each crossing kicked the rider back up by 1.3 m/s on foot and 0.6 m/s on the board, so they crept upward until the catch slammed them down. The player now records the gravity its own air step applied, none on a jump's own step, and the boss port reports that. With the fix, a board ollie 0.3 s into the flight lands back on the stage before the catch, which knocks the rider down there, and a foot jump falls 3.7 m from its top by the catch. The fight test now jumps in the heave's flight, and checks that no step lifts the floating rider and that the jump falls back from its top before the catch.
+- The rock shelf showed through rounds 2 and 3 on a portrait screen, appearing at the end of the tear. It now appears only in the flash of the rock that ends him.
+- Comments and docs: the flick's reach (a single jump never clears the snap: it takes a double jump), round 2's "a rider in the pipe is safe from it", the felt limit's "twice the ground's pull", and who is spared the catch's knockdown, in the wipeout table and the rider port.
+- The boss interface's `vulnerable` member had no reader once the hint was gone, and is removed.
+- Refuted: that the test never stands a still rider in the bowl against the flick. Its check that a flick locks in the bowl already fails on the old code, which never laid one there, and the browser check above covers the still rider.
+
+**Checks.** This revision was merged with main's conveyor fix (b81e5ddd, which also changes the player). These were run on the merged tree with the lens fixes:
+
+- `npx tsc --noEmit -p .` passes.
+- `node tools/test-caldera-titan.mjs` passes, with the same numbers as before the merge and the lens fixes. The pilot wins the whole fight in 139.6 s with one death, and the stage tilts at most 0.3 rad. The catch knocked the pilot down 0.23 s after it. In the new float check, a jump from the bowl peaked 7.83 m over its floor and had come down to 3.96 m by the catch, slowing on every one of its 133 steps in the air.
+- `node tools/test-wipeout-policy.mjs` passes, with the flick numbers above, and with the game's animation runtime (`GAMEPLAY_ANIMATION_SCHEME=D`).
+- `npm run check:levels` passes.
+- The sound map was regenerated for the heave's and the drop's sounds and for the lines this work and the merge moved, and `npm run check:sound-check` passes.
+- `npm run build` and `npm run check:release` pass: 3,382 files, 954,495,515 of 1,000,000,000 bytes.
+- The built release was played in Chromium at 1920×1080 with no console errors or failed requests. Through the Island Map and Level Select: an idle death and the respawn, L to each round and the finale, the heave's flight and catch (the rider knocked down), K back through the rounds, then pause and quit to the map. On the same build, a flick on round 2's swaying stage held the face on its mark, and a pause and a warp on the glass behaved as above.
+- On the dev build, captures covered the flick on a still rider in the bowl and on the west deck, the lens death from the bowl and on round 2's stage, the heave, and the drop onto the shelf.
