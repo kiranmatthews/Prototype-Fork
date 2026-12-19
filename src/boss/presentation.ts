@@ -52,25 +52,11 @@ function paintMask(size: number): HTMLCanvasElement {
   return canvas;
 }
 
-/** Break a prompt that will not fit into two lines: at a sentence's end, else a space, else anywhere (scripts written without spaces). */
-function splitHint(ctx: CanvasRenderingContext2D, text: string, room: number): string[] {
-  if (ctx.measureText(text).width <= room) return [text];
-  let best = -1, rank = -1;
-  for (let i = 1; i < text.length; i++) {
-    if (ctx.measureText(text.slice(0, i).trimEnd()).width > room) break;
-    const before = text[i - 1], at = text[i];
-    const here = /[!?.！？。]/.test(before) ? 3 : /[、，,]/.test(before) ? 2 : at === ' ' || before === ' ' ? 1 : 0;
-    if (here >= rank) { best = i; rank = here; }
-  }
-  return best > 0 ? [text.slice(0, best).trimEnd(), text.slice(best).trimStart()] : [text];
-}
-
-/** Name, health and the fight's one-line prompt, painted through the shared pre-CRT surface. */
+/** Name and health, painted through the shared pre-CRT surface. */
 export class BossPresentation {
   readonly root = document.createElement('section');
   private readonly bar = document.createElement('div');
   private readonly name = document.createElement('div');
-  private readonly hint = document.createElement('div');
   private readonly mask = paintMask(192);
   private surface: GameHudSurface | null = null;
   private boss: BossEncounter | null = null;
@@ -79,20 +65,18 @@ export class BossPresentation {
   private shownHealth = 9;
   private flash = 0;
   private lastTime = 0;
-  private measure: CanvasRenderingContext2D | null = null;
   private probe: HTMLElement | null = null;
   private curtainElement: HTMLElement | null = null;
   private insetSize = '';
   private readonly inset = { left: 0, top: 0 };
-  private split = { key: '', lines: [] as string[] };
 
   constructor() {
     this.root.className = 'boss-hud'; this.root.hidden = true;
     this.bar.className = 'boss-health'; this.bar.setAttribute('role', 'meter');
     this.bar.setAttribute('aria-valuemin', '0');
-    this.name.className = 'boss-name'; this.hint.className = 'boss-hint'; this.hint.setAttribute('aria-live', 'polite');
+    this.name.className = 'boss-name';
     this.mask.className = 'boss-portrait';
-    this.root.append(this.mask, this.name, this.bar, this.hint); document.body.append(this.root);
+    this.root.append(this.mask, this.name, this.bar); document.body.append(this.root);
   }
 
   render(boss: BossEncounter | null, suppressed: boolean): void {
@@ -109,9 +93,6 @@ export class BossPresentation {
     // The uncomposited page shows the same meter in plain elements.
     while (this.bar.childElementCount < this.boss.maxHealth) this.bar.append(document.createElement('span'));
     for (let i = 0; i < this.bar.childElementCount; i++) this.bar.children[i].classList.toggle('spent', i >= this.boss.health);
-    this.root.classList.toggle('boss-vulnerable', this.boss.vulnerable);
-    const hint = this.boss.hint ? label(this.boss.hint) : '';
-    if (this.hint.textContent !== hint) this.hint.textContent = hint;
   }
 
   setComposited(value: boolean): void { this.composited = value; this.root.classList.toggle('boss-composited', value); }
@@ -138,13 +119,6 @@ export class BossPresentation {
     return this.curtainElement ? THREE.MathUtils.clamp(Number(getComputedStyle(this.curtainElement).opacity) || 0, 0, 1) : 0;
   }
 
-  /** The left edge of the lives counter, where it stands level with `top`..`bottom` (CSS pixels), or the page's width. */
-  private livesEdge(top: number, bottom: number): number {
-    const row = document.querySelector<HTMLElement>('.hud-life-row');
-    const rect = row?.getBoundingClientRect();
-    return rect && rect.width > 0 && rect.bottom > top && rect.top < bottom ? rect.left : window.innerWidth;
-  }
-
   draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
     const boss = this.boss;
     if (!boss) return;
@@ -158,7 +132,6 @@ export class BossPresentation {
     this.flash = Math.max(0, this.flash - dt * 2.4);
     const ratio = target === null ? renderer.getPixelRatio() : 1;
     const raster = { width: Math.round(size.width * ratio), height: Math.round(size.height * ratio) };
-    const hint = boss.hint ? label(boss.hint) : '';
     const title = label(chiefName().toUpperCase());
     const veil = Math.round(this.curtain() * 20) / 20;
     // Layout, in CSS pixels. The plate steps right of the touch pause button and inside the safe area.
@@ -168,24 +141,11 @@ export class BossPresentation {
     const y = Math.max(small ? 10 : 18, inset.top), face = small ? 60 : 84;
     const barWidth = small ? Math.min(210, width - x - 110) : 300, barHeight = small ? 16 : 20;
     const left = x + face * 0.82, top = y + face * 0.5;
-    const hintFont = `bold ${small ? 12 : 15}px Roo,sans-serif`, hintTop = top + barHeight + (small ? 17 : 22), hintStep = small ? 15 : 19;
-    // The prompt keeps clear of the lives counter, wrapping onto a second line rather than squeezing.
-    let lines: string[] = [], room = 0;
-    if (hint) {
-      this.measure ??= document.createElement('canvas').getContext('2d');
-      room = Math.max(120, Math.min(left + 2 + 420, this.livesEdge(hintTop - hintStep, hintTop + hintStep + 6) - 12) - (left + 2));
-      const splitKey = `${hintFont}|${room}|${hint}`;
-      if (this.split.key !== splitKey) {
-        if (this.measure) this.measure.font = hintFont;
-        this.split = { key: splitKey, lines: this.measure ? splitHint(this.measure, hint, room) : [hint] };
-      }
-      lines = this.split.lines;
-    }
     const key = [raster.width, raster.height, width, window.innerHeight, x, y, boss.maxHealth, boss.phase, veil,
-      this.shownHealth.toFixed(2), this.flash.toFixed(2), lines.join('\n'), room, title, boss.vulnerable ? Math.floor(now * 8) : -1].join(':');
+      this.shownHealth.toFixed(2), this.flash.toFixed(2), title].join(':');
     if (key !== this.key) {
       const sx = raster.width / width, sy = raster.height / window.innerHeight;
-      const right = left + Math.max(barWidth + 6, room + 2) + 16, bottom = (lines.length ? hintTop + hintStep * (lines.length - 1) : top + barHeight) + 14;
+      const right = left + barWidth + 6 + 16, bottom = top + barHeight + 14;
       this.surface.draw(raster, { rasterBounds: { x: 0, y: 0, width: Math.ceil(right * sx), height: Math.ceil(Math.max(bottom, y + face) * sy) }, drawExtra: ctx => {
         if (veil >= 1) return;
         ctx.globalAlpha = 1 - veil;
@@ -211,16 +171,6 @@ export class BossPresentation {
             ctx.fillStyle = `rgba(255,255,255,${(this.flash * 0.85).toFixed(3)})`; ctx.fillRect(px, top, pipWidth, barHeight);
           }
         }
-        // Prompt under the bar; it brightens while he can be hurt.
-        if (lines.length) {
-          const pulse = boss.vulnerable ? 0.75 + 0.25 * Math.sin(now * 9) : 1;
-          ctx.font = hintFont; ctx.lineWidth = small ? 3 : 4; ctx.strokeStyle = '#140907';
-          ctx.fillStyle = boss.vulnerable ? `rgba(255,${Math.round(200 + 55 * pulse)},90,1)` : '#f3d9b0';
-          lines.forEach((line, i) => {
-            ctx.strokeText(line, left + 2, hintTop + hintStep * i, room);
-            ctx.fillText(line, left + 2, hintTop + hintStep * i, room);
-          });
-        }
         ctx.drawImage(this.mask, x, y, face, face);
       } });
       this.key = key;
@@ -229,7 +179,7 @@ export class BossPresentation {
   }
 
   get diagnostics() {
-    return { visible: !!this.boss, composited: this.composited, health: this.boss?.health, hint: this.boss?.hint ?? null,
+    return { visible: !!this.boss, composited: this.composited, health: this.boss?.health,
       surface: this.surface?.diagnostics ?? null };
   }
 }

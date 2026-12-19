@@ -35,6 +35,10 @@ export interface EncounterRider {
   readonly immune: boolean;
   /** Still shaken from a wipeout (or immune): blows pass this rider by; a fall does not. */
   readonly guarded: boolean;
+  /** The pull the rider's own flight took off his vertical speed this step (m/s²: a board's rise, its fall, a vert
+   * air's, a walk jump's; none on a step that applied none, such as a jump's own), so a stage that falls can give
+   * back exactly that; on the ground, the ground's. */
+  readonly airGravity: number;
   /** Accelerate the rider for one step by (ax, ay), in level space. Grounded, the part along the
    * ground acts (it rolls the board, and slides a walker on slick ground); in the air all of it; in a
    * vert air only its part along the face. */
@@ -44,6 +48,11 @@ export interface EncounterRider {
   launch(speed: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */
   rebound(vx: number, vy: number): void;
+  /** Knocked down where he is, not killed: a grind or a lip stall he is on is let go of, the board is thrown and he
+   * tumbles, turning about the play plane's normal at `spin` rad/s (its sign picks the way), the ordinary wipeout's
+   * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
+   * hang, a rope or a wall ride (try again once he is off it). */
+  tumble(spin: number): boolean;
   /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
    * while a slam punches through, or on a pipe's vert air). */
   stomped(): void;
@@ -64,9 +73,6 @@ export interface BossEncounter {
   readonly health: number;
   /** 1-based round, for the HUD. */
   readonly phase: number;
-  readonly vulnerable: boolean;
-  /** The fight's one-line prompt in English, or null; the HUD translates it. */
-  readonly hint: string | null;
   readonly defeated: boolean;
   /** The results screen may run. */
   readonly canFinish: boolean;

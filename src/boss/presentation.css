@@ -10,6 +10,4 @@ body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl{top:calc(max(18px,env(s
 .boss-health span{flex:1;background:linear-gradient(#ffe07a,#ff8a1c 50%,#d1300a)}
 .boss-health span:nth-child(3n):not(:last-child){margin-right:7px}
 .boss-health span.spent{background:#3a1c14}
-.boss-hint{position:absolute;left:71px;top:70px;color:#f3d9b0;font-size:15px;font-weight:bold;white-space:nowrap;text-shadow:0 0 3px #140907,0 2px 0 #140907}
-.boss-vulnerable .boss-hint{color:#ffd95a}
-@media(max-width:699px),(max-height:479px){body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}.boss-hud{left:calc(10px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:calc(100% - 100px);height:88px}.boss-portrait{width:60px;height:60px}.boss-name{left:59px;top:8px;font-size:15px}.boss-health{left:46px;top:27px;width:min(210px,calc(100vw - 120px));height:16px}.boss-hint{left:51px;top:52px;font-size:12px;white-space:normal;width:max-content;max-width:calc(100vw - 210px)}}
+@media(max-width:699px),(max-height:479px){body.boss-hud-on .game-hud-layer:not(.hud-bonus) .hud-tl{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}.boss-hud{left:calc(10px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:calc(100% - 100px);height:88px}.boss-portrait{width:60px;height:60px}.boss-name{left:59px;top:8px;font-size:15px}.boss-health{left:46px;top:27px;width:min(210px,calc(100vw - 120px));height:16px}}

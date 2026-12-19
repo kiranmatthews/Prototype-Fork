@@ -1047,6 +1047,7 @@ const _plantV = new THREE.Vector3();
 const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
+const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -6726,6 +6727,7 @@ export class Player {
 
   step(dt: number, input: Input, level: Level): void {
     this.cameraContactShift.set(0, 0, 0);
+    this.stepAirGravity = 0;
     this.bailFeedback = input.replayBail;
     // Keep the take-off controls through a jump across a camera boundary. Sample
     // before a side lane removes depth input and before the assisted air turn.
@@ -8825,6 +8827,10 @@ export class Player {
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
+   * none (a jump's own step, a plant, a slam's dive). The port reports it: read after the step, the pull at his
+   * new speed is the fall's where the step applied the rise's, and a stage in free flight held him at his apex. */
+  private stepAirGravity = 0;
   private get encounterRider(): EncounterRider {
     if (this.encounterRiderPort) return this.encounterRiderPort;
     const player = this;
@@ -8846,10 +8852,12 @@ export class Player {
       get immune() { return player.invincible; },
       // A wipeout's grace covers his blows as it covers every other hazard of the game.
       get guarded() { return player.invulnTimer > 0 || player.invincible; },
+      get airGravity() { return player.state === 'air' ? player.stepAirGravity : TUNING.groundGravity; },
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
+      tumble: spin => player.tumbleFromFrame(spin),
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {
@@ -9019,6 +9027,32 @@ export class Player {
     this.bounceRefresh();
     this.charging = false;
     this.chargeTimer = 0;
+  }
+
+  /** Knocked down by the stage under him (a catch that slams it up into his feet): a grind or a lip stall is let
+   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal at
+   * `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
+  private tumbleFromFrame(spin: number): boolean {
+    if (this.state === 'dead' || this.state === 'gameover' || this.state === 'finished' || this.isBailing || this.invincible) return false;
+    if (this.state === 'hang' || this.state === 'rope' || this.wallriding) return false;
+    if (this.state === 'grind') this.exitGrind(0, this.runLevel ?? undefined);
+    if (this.state !== 'ride' && this.state !== 'air') return false;
+    if (this.manualing !== 0) this.endManual();
+    this.cancelSlideTraversal(true);
+    this.lipStallT = 0;
+    this.charging = this.chargePlanted = false; this.chargeTimer = 0; this.jumpBufferT = 0; this.crawling = false;
+    if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
+    this.landingScoring = false;
+    const grounded = this.state === 'ride' && this.grounded, hit = this.groundHit;
+    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), _tumbleSpin.set(0, 0, spin));
+    if (grounded) {
+      // (slapped down where he stood, the body kicks back up off the deck: grounded, the sprawl would end at once)
+      if (hit) this.noteRagdollGroundImpact(hit);
+      this.vVel = 4.2 + Math.min(2.2, Math.abs(this.speed) * .12);
+      this.state = 'air'; this.grounded = false;
+      this.airFromSkate = false; this.airGrav = 'foot'; this.airMomentum = true;
+    }
+    return true;
   }
 
   /** Start or refresh timed invincibility. No gameplay trigger is currently assigned. */
@@ -12844,6 +12878,7 @@ export class Player {
       }
       const g = this.airGravityAt();
       this.vVel = this.airFallSpeed(this.vVel - g * verticalDt, dt);
+      this.stepAirGravity = g * verticalDt / dt;
     }
 
     // A wipeout/board-abandon air gets its own dependable rescue steering.
