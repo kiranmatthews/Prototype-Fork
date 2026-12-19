@@ -269,7 +269,9 @@ export const P0 = pipe('P0 roll-in pipe', 4, START_TOP - 3.5, 2.5, [3.5, 3.5], [
 /** A quarter facing east (its wall rises to the west), with a deck behind its lip, on solid ground. */
 function yardWall(name: string, baseX: number, floorY: number, lipRise: number, deck: number): YardWall {
   const RADIUS = 2.5, lipX = baseX - RADIUS, lipY = r(floorY + RADIUS + lipRise);
-  floor(lipX - deck, baseX, floorY, `${name}: footing`, STONE_DARK);
+  // Seat footing 6 cm below floorY (matching pipe()) so it never fights the
+  // quarterpipe profile on Z = ±3 or pokes through the lower deck's Y plane.
+  floor(lipX - deck, baseX, r(floorY - 0.06), `${name}: footing`, STONE_DARK);
   add({ t: 'vertramp', vkind: 'quarter', sideOn: true, p: [baseX, floorY, 0], len: DEPTH, yaw: 180, rise: RADIUS, w: 0, deck, lipRise,
     tex: 'pavement', color: PIPE, grp: GR.pipes, nm: name });
   // Fruit up the face: a line the eye follows to the lip (and what a short leap still collects).
