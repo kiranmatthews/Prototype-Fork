@@ -67,6 +67,7 @@ Every authored component type has a test location or an explicit decision to sta
 | `enemy` | 29–31 | Nine base kinds in 29–31. Test the guardian substitution in its original level. |
 | `crusher` | 28 | Crusher contact, rolling hazards and fire damage. No separate automatic flame or thorn bed. |
 | `mover` | 26 | Time a collapse or handover. Listen for the warning, drop and return separately. A mover has no dedicated motor. |
+| `conveyor` | Other context | Side Pipe Lab start belt. Walk, ride and land on its metal top while it carries boxes. No belt motor. |
 | `spinbridge` | 15 | Spin at the hinge and retry on reset. The separately pinned swinging deck uses platform, rope and decor. |
 | `firetiki` | 28 | Crusher contact, rolling hazards and fire damage. No separate automatic flame or thorn bed. |
 | `torch` | Other context | Crusher contact, rolling hazards and fire damage. No separate automatic flame or thorn bed. |
@@ -97,7 +98,7 @@ Every authored component type has a test location or an explicit decision to sta
 
 ## Original library
 
-96 registered IDs. The [receipt](../tools/player-foley/originals.json) pins all 106 files and original assignments at `3ff71526ffbf6b329d9b7b2953589bd8f60041d1`. A suggested test is not a listening approval.
+95 registered IDs. The [receipt](../tools/player-foley/originals.json) pins all 104 files and original assignments at `3ff71526ffbf6b329d9b7b2953589bd8f60041d1`. A suggested test is not a listening approval.
 
 | ID | File under public/sfx | Test |
 | --- | --- | --- |
@@ -163,6 +164,7 @@ Every authored component type has a test location or an explicit decision to sta
 | `footstep3` | `foot-step-3.wav` | 01–14 · shoe contact, jump fallback, vault and clamber |
 | `fruitSpun` | `spin-away.wav` | 22 · collect or spin away. Checkpoint and tally reuse rewards |
 | `grindLoop` | `grinding-loop.wav` | 01–14 left, 18 · lock on, grind, brake, balance or vault |
+| `hedgeRustle` | `../skate/assets/hedge-SWLp1Qh9.m4a` | Shopify Beach · brush through a hedge slow and fast, turn inside it, then stop |
 | `ledgeGrab` | `ledge-grab.wav` | 16–17 · jump from the stripe, catch rope, chain or ledge |
 | `lifeGet` | `life-get.wav` | 22 · collect or spin away. Checkpoint and tally reuse rewards |
 | `moaPeck` | `moa-caw-peck.wav` | 31 · wait for the two beak beats |
@@ -496,7 +498,7 @@ These original media files are also pinned. Native park audio uses its own asset
 
 ## Source index
 
-272 direct mixer calls among 373 call sites and table entries. Counts include stop branches, helper layers and multiple uses of shared recordings. Dynamic expressions show the runtime choices. This is a static index, not a count of unique sounds or successful plays.
+291 direct mixer calls among 389 call sites and table entries. Counts include stop branches, helper layers and multiple uses of shared recordings. Dynamic expressions show the runtime choices. This is a static index, not a count of unique sounds or successful plays.
 
 ### src/audio.ts
 
@@ -506,8 +508,8 @@ These original media files are also pinned. Native park audio uses its own asset
 | [378](../src/audio.ts#L378) | `playJump` | `this.play(choices[index], second ? .6 : .55, 1, 0)` |
 | [380](../src/audio.ts#L380) | `playJump` | `this.play('footstep2', second ? .6 : .55, second ? 1.8 : 1.5)` |
 | [431](../src/audio.ts#L431) | `stop` | `this.play(name,vol,rate,0)` |
-| [441](../src/audio.ts#L441) | `tone` | `ctx.createOscillator()` |
-| [459](../src/audio.ts#L459) | `tone` | `this.ctx.createOscillator()` |
+| [466](../src/audio.ts#L466) | `tone` | `ctx.createOscillator()` |
+| [484](../src/audio.ts#L484) | `tone` | `this.ctx.createOscillator()` |
 
 ### src/boss/calderaVoice.ts
 
@@ -534,6 +536,27 @@ These original media files are also pinned. Native park audio uses its own asset
 | [236](../src/boss/calderaVoice.ts#L236) | `collapse` | `sfx.synth('colossusCollapse', …)` |
 | [245](../src/boss/calderaVoice.ts#L245) | `fall` | `sfx.synth('colossusFall', …)` |
 
+### src/boss/titanBrood.ts
+
+| Line | Owner | Call |
+| --- | --- | --- |
+| [172](../src/boss/titanBrood.ts#L172) | `play` | `sfx.play(name, volume, pitch, .08)` |
+| [368](../src/boss/titanBrood.ts#L368) | `contact` | `sfx.play('crunch', .7, 1.3, .05)` |
+| [369](../src/boss/titanBrood.ts#L369) | `contact` | `sfx.play('enemyOrganicDown', .55, 1.25, .06)` |
+| [399](../src/boss/titanBrood.ts#L399) | `fling` | `sfx.play('fruitSpun', .8, 1.1, .05)` |
+
+### src/boss/titanEncounter.ts
+
+| Line | Owner | Call |
+| --- | --- | --- |
+| [623](../src/boss/titanEncounter.ts#L623) | `applyRock` | `sfx.play('fruitSpun', 1, .75, 0)` |
+| [624](../src/boss/titanEncounter.ts#L624) | `applyRock` | `sfx.play('boulderCameraHit2', .45, 1.5, .05)` |
+| [1874](../src/boss/titanEncounter.ts#L1874) | `stepBrood` | `sfx.play('woosh', .55, 1.25, .05)` |
+| [1991](../src/boss/titanEncounter.ts#L1991) | `stepVolley` | `sfx.play('crunch', .8, .6, 0)` |
+| [2039](../src/boss/titanEncounter.ts#L2039) | `spit` | `sfx.play('woosh', .8, .7, .05)` |
+| [2048](../src/boss/titanEncounter.ts#L2048) | `burstRock` | `sfx.play('tntBoom', .85, 1.05, .05)` |
+| [2066](../src/boss/titanEncounter.ts#L2066) | `rockHit` | `sfx.play('tntBoom', 1, final ? .62 : .85, 0)` |
+
 ### src/carlisleHarbourSound.ts
 
 | Line | Owner | Call |
@@ -547,9 +570,9 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [34](../src/crackedDisplay.ts#L34) | `frame` | `sfx.setLoop('camera-boulder','boulderCameraRush',approaching,.22+.48*Math.min(1,run.elapsed/run.duration),.85+.35*Math.min(1,run.elapsed/run.duration))` |
-| [36](../src/crackedDisplay.ts#L36) | `frame` | `sfx.play('boulderCameraHit'+(this.variant+1),1,1,0)` |
-| [52](../src/crackedDisplay.ts#L52) | `reset` | `sfx.setLoop('camera-boulder','boulderCameraRush',false,0)` |
+| [34](../src/crackedDisplay.ts#L34) | `frame` | `sfx.setLoop('camera-boulder',rush,approaching,.22+.48*Math.min(1,run.elapsed/run.duration),.85+.35*Math.min(1,run.elapsed/run.duration))` |
+| [40](../src/crackedDisplay.ts#L40) | `frame` | `sfx.play(hits?.length?hits[this.variant%hits.length]:'boulderCameraHit'+(this.variant+1),1,1,0)` |
+| [57](../src/crackedDisplay.ts#L57) | `reset` | `sfx.setLoop('camera-boulder','boulderCameraRush',false,0)` |
 
 ### src/cutscene/sequencer.ts
 
@@ -569,7 +592,7 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [118](../src/enemies/review.ts#L118) | `applyFrame` | `updateEnemySounds(actor,dt,actor.frame.speed,camera.position)` |
+| [113](../src/enemies/review.ts#L113) | `applyFrame` | `updateEnemySounds(actor,dt,actor.frame.speed,camera.position)` |
 
 ### src/enemies/sounds.ts
 
@@ -621,59 +644,58 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [5781](../src/level.ts#L5781) | `Level` | `sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3)` |
-| [5784](../src/level.ts#L5784) | `Level` | `sfx.play(material + '.palm1', volume * .7, 1.18)` |
-| [5787](../src/level.ts#L5787) | `Level` | `sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15)` |
-| [5791](../src/level.ts#L5791) | `Level` | `sfx.play(removed ? 'crateBounce' : 'crateBreak1', removed ? .18 : .35, removed ? 1.5 : 1.15)` |
-| [9355](../src/level.ts#L9355) | `strikeChaseLightning` | `sfx.play('tntBoom',.8,.65)` |
-| [10471](../src/level.ts#L10471) | `triggerSpinBridges` | `sfx.play('woosh2', .7, .9)` |
-| [10659](../src/level.ts#L10659) | `update` | `sfx.play('crunch',.9,.55)` |
-| [10667](../src/level.ts#L10667) | `update` | `sfx.play('crunch',1,event.kind==='gate'?.4:.5)` |
-| [10710](../src/level.ts#L10710) | `update` | `sfx.play("crunch", 0.9, 0.55)` |
-| [10891](../src/level.ts#L10891) | `update` | `this.playNearbySound("crunch", c.base, 0.45, 0.9, 45)` |
-| [10980](../src/level.ts#L10980) | `update` | `this.playNearbySound("crunch", r.rest[0], 0.5, 1.15, 55)` |
-| [11026](../src/level.ts#L11026) | `update` | `this.playNearbySound("crunch", {x:cr.x,y:cr.restY,z:cr.z}, 0.4, 0.5, 45)` |
-| [11077](../src/level.ts#L11077) | `update` | `sfx.play("woosh", 0.28, 1.25)` |
-| [11151](../src/level.ts#L11151) | `update` | `sfx.play(digit % 2 === 0 ? "tntCount2" : "tntCount", 0.7)` |
-| [11404](../src/level.ts#L11404) | `settleCrates` | `sfx.play("crateBounce", 0.5, 0.95)` |
-| [11405](../src/level.ts#L11405) | `settleCrates` | `sfx.play("crateBounce", 0.35, 1.15)` |
-| [11416](../src/level.ts#L11416) | `playNearbySound` | `sfx.play(name,volume*gain,rate)` |
-| [11447](../src/level.ts#L11447) | `breakCrate` | `sfx.play('crunch',.9,.65)` |
-| [11449](../src/level.ts#L11449) | `breakCrate` | `sfx.play(Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8)` |
-| [11461](../src/level.ts#L11461) | `smashChaseHazard` | `sfx.play('crunch',1,.55)` |
-| [11532](../src/level.ts#L11532) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.2)` |
-| [11538](../src/level.ts#L11538) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.4)` |
-| [11596](../src/level.ts#L11596) | `detonate` | `sfx.play("tntBoom", 0.9)` |
-| [11624](../src/level.ts#L11624) | `killEnemy` | `sfx.play("crateBounce", .45, .58)` |
-| [11647](../src/level.ts#L11647) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [11665](../src/level.ts#L11665) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [11678](../src/level.ts#L11678) | `killEnemy` | `sfx.play("enemyDown", .7, .9)` |
-| [11686](../src/level.ts#L11686) | `killEnemy` | `sfx.play("fruitSpun", 0.8)` |
-| [11694](../src/level.ts#L11694) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [11705](../src/level.ts#L11705) | `flingCrabCarcass` | `sfx.play("fruitSpun", .8)` |
-| [11714](../src/level.ts#L11714) | `flingTurtleShell` | `sfx.play("fruitSpun", .8)` |
-| [11723](../src/level.ts#L11723) | `clearMoaRoast` | `sfx.play("fruitSpun", .6, 1.15)` |
-| [11746](../src/level.ts#L11746) | `activateCheckpoint` | `sfx.play("lifeGet", 0.8)` |
-| [14899](../src/level.ts#L14899) | `defeatGrindosaurus` | `sfx.play("enemyDown", 0.8, 0.75)` |
-| [14915](../src/level.ts#L14915) | `defeatAngryBall` | `sfx.play("enemyDown", 0.7, 1.3)` |
-| [15903](../src/level.ts#L15903) | `showPhasePad` | `this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40)` |
-| [16016](../src/level.ts#L16016) | `updateSlotSteps` | `this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40)` |
-| [17278](../src/level.ts#L17278) | `can` | `sfx.play(cue, gain, rate, .025)` |
-| [20026](../src/level.ts#L20026) | `updateEnemyVisual` | `updateEnemySounds(e, dt, speed, this.playerPos)` |
+| [5871](../src/level.ts#L5871) | `Level` | `sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3)` |
+| [5874](../src/level.ts#L5874) | `Level` | `sfx.play(material + '.palm1', volume * .7, 1.18)` |
+| [5877](../src/level.ts#L5877) | `Level` | `sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15)` |
+| [5881](../src/level.ts#L5881) | `Level` | `sfx.play(removed ? 'crateBounce' : 'crateBreak1', removed ? .18 : .35, removed ? 1.5 : 1.15)` |
+| [9457](../src/level.ts#L9457) | `strikeChaseLightning` | `sfx.play('tntBoom',.8,.65)` |
+| [10579](../src/level.ts#L10579) | `triggerSpinBridges` | `sfx.play('woosh2', .7, .9)` |
+| [10768](../src/level.ts#L10768) | `update` | `sfx.play('crunch',.9,.55)` |
+| [10776](../src/level.ts#L10776) | `update` | `sfx.play('crunch',1,event.kind==='gate'?.4:.5)` |
+| [10819](../src/level.ts#L10819) | `update` | `sfx.play("crunch", 0.9, 0.55)` |
+| [11004](../src/level.ts#L11004) | `update` | `this.playNearbySound("crunch", c.base, 0.45, 0.9, 45)` |
+| [11094](../src/level.ts#L11094) | `update` | `this.playNearbySound("crunch", r.rest[0], 0.5, 1.15, 55)` |
+| [11140](../src/level.ts#L11140) | `update` | `this.playNearbySound("crunch", {x:cr.x,y:cr.restY,z:cr.z}, 0.4, 0.5, 45)` |
+| [11191](../src/level.ts#L11191) | `update` | `sfx.play("woosh", 0.28, 1.25)` |
+| [11265](../src/level.ts#L11265) | `update` | `sfx.play(digit % 2 === 0 ? "tntCount2" : "tntCount", 0.7)` |
+| [11518](../src/level.ts#L11518) | `settleCrates` | `sfx.play("crateBounce", 0.5, 0.95)` |
+| [11519](../src/level.ts#L11519) | `settleCrates` | `sfx.play("crateBounce", 0.35, 1.15)` |
+| [11530](../src/level.ts#L11530) | `playNearbySound` | `sfx.play(name,volume*gain,rate)` |
+| [11561](../src/level.ts#L11561) | `breakCrate` | `sfx.play('crunch',.9,.65)` |
+| [11563](../src/level.ts#L11563) | `breakCrate` | `sfx.play(Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8)` |
+| [11575](../src/level.ts#L11575) | `smashChaseHazard` | `sfx.play('crunch',1,.55)` |
+| [11646](../src/level.ts#L11646) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.2)` |
+| [11652](../src/level.ts#L11652) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.4)` |
+| [11710](../src/level.ts#L11710) | `detonate` | `sfx.play("tntBoom", 0.9)` |
+| [11754](../src/level.ts#L11754) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [11771](../src/level.ts#L11771) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [11784](../src/level.ts#L11784) | `killEnemy` | `sfx.play("enemyDown", .7, .9)` |
+| [11792](../src/level.ts#L11792) | `killEnemy` | `sfx.play("fruitSpun", 0.8)` |
+| [11800](../src/level.ts#L11800) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [11811](../src/level.ts#L11811) | `flingCrabCarcass` | `sfx.play("fruitSpun", .8)` |
+| [11820](../src/level.ts#L11820) | `flingTurtleShell` | `sfx.play("fruitSpun", .8)` |
+| [11829](../src/level.ts#L11829) | `clearMoaRoast` | `sfx.play("fruitSpun", .6, 1.15)` |
+| [11852](../src/level.ts#L11852) | `activateCheckpoint` | `sfx.play("lifeGet", 0.8)` |
+| [15018](../src/level.ts#L15018) | `defeatGrindosaurus` | `sfx.play("enemyDown", 0.8, 0.75)` |
+| [15034](../src/level.ts#L15034) | `defeatAngryBall` | `sfx.play("enemyDown", 0.7, 1.3)` |
+| [16268](../src/level.ts#L16268) | `showPhasePad` | `this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40)` |
+| [16381](../src/level.ts#L16381) | `updateSlotSteps` | `this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40)` |
+| [17640](../src/level.ts#L17640) | `can` | `sfx.play(cue, gain, rate, .025)` |
+| [20363](../src/level.ts#L20363) | `updateEnemyVisual` | `updateEnemySounds(e, dt, speed, this.playerPos)` |
 
 ### src/main.ts
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [396](../src/main.ts#L396) | `stormSquall` | `sfx.playManaged('rooftop-thunder','rooftopThunder',gain,rate)` |
-| [2160](../src/main.ts#L2160) | `syncCompetitionLevel` | `sfx.countdownBeep()` |
-| [2203](../src/main.ts#L2203) | `handleCompetitionAction` | `sfx.countdownBeep()` |
-| [2654](../src/main.ts#L2654) | `renderWarpArrival` | `sfx.play('woosh2',.5,.9,0)` |
-| [2693](../src/main.ts#L2693) | `renderBonusDeparture` | `sfx.play('woosh2',.75,1.1,0)` |
-| [3962](../src/main.ts#L3962) | `module` | `sfx.play("lifeGet", 0.8)` |
-| [4596](../src/main.ts#L4596) | `updateAudio` | `sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0))` |
-| [4598](../src/main.ts#L4598) | `updateAudio` | `sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1)` |
-| [4602](../src/main.ts#L4602) | `updateAudio` | `sfx.setLoop( "boulder", "grindLoop", !!bo && bo.active, Math.max(0.12, Math.min(0.85, 1.05 - bDist / 55)), 0.3, )` |
+| [417](../src/main.ts#L417) | `stormSquall` | `sfx.playManaged('rooftop-thunder','rooftopThunder',gain,rate)` |
+| [2191](../src/main.ts#L2191) | `syncCompetitionLevel` | `sfx.countdownBeep()` |
+| [2234](../src/main.ts#L2234) | `handleCompetitionAction` | `sfx.countdownBeep()` |
+| [2731](../src/main.ts#L2731) | `renderWarpArrival` | `sfx.play('woosh2',.5,.9,0)` |
+| [2770](../src/main.ts#L2770) | `renderBonusDeparture` | `sfx.play('woosh2',.75,1.1,0)` |
+| [4061](../src/main.ts#L4061) | `module` | `sfx.play("lifeGet", 0.8)` |
+| [4702](../src/main.ts#L4702) | `updateAudio` | `sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0))` |
+| [4704](../src/main.ts#L4704) | `updateAudio` | `sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1)` |
+| [4708](../src/main.ts#L4708) | `updateAudio` | `sfx.setLoop( "boulder", "grindLoop", !!bo && bo.active, Math.max(0.12, Math.min(0.85, 1.05 - bDist / 55)), 0.3, )` |
 
 ### src/minefields.ts
 
@@ -685,213 +707,220 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [5123](../src/player.ts#L5123) | `updateMovementAudio` | `this.sound.mix(…)` |
-| [5144](../src/player.ts#L5144) | `updateHandAudio` | `this.footstepAudio.palm(side,motion==='swim' ? 'water' : this.supportSound(),motion==='swim')` |
-| [5185](../src/player.ts#L5185) | `updateFootstepAudio` | `bridge.step(side, speed)` |
-| [5186](../src/player.ts#L5186) | `updateFootstepAudio` | `this.footstepAudio.play(side, surface, speed)` |
-| [5292](../src/player.ts#L5292) | `slingFromSpinBridge` | `sfx.play('woosh2', 0.9, 0.7)` |
-| [5366](../src/player.ts#L5366) | `applySpeedPad` | `sfx.play('pad', .75, 1.35)` |
-| [5367](../src/player.ts#L5367) | `applySpeedPad` | `sfx.play('dash',.35)` |
-| [5422](../src/player.ts#L5422) | `launchFromTrampoline` | `sfx.play('trampoline', .8, input.jumpHeld ? 1.25 : 1.05)` |
-| [6366](../src/player.ts#L6366) | `stepKiteTow` | `sfx.play('woosh2',.7,1.3)` |
-| [6381](../src/player.ts#L6381) | `stepKiteTow` | `sfx.play('woosh2',.5,1.1)` |
-| [6458](../src/player.ts#L6458) | `stepKiteTow` | `sfx.play('lifeGet', .9)` |
-| [6483](../src/player.ts#L6483) | `landKiteGrab` | `sfx.play('crystalGet',.55,1.35)` |
-| [6506](../src/player.ts#L6506) | `releaseKite` | `sfx.play('woosh2', .45, 1.15)` |
-| [7258](../src/player.ts#L7258) | `stepSimulation` | `sfx.play('getUp',.27)` |
-| [7432](../src/player.ts#L7432) | `stepSimulation` | `sfx.play('revert', .55, 1.3)` |
-| [7433](../src/player.ts#L7433) | `stepSimulation` | `this.sound.hit(this.supportSound(),.38)` |
-| [7516](../src/player.ts#L7516) | `stepSimulation` | `sfx.play('slide', 0.75)` |
-| [7724](../src/player.ts#L7724) | `stepSimulation` | `sfx.play('lifeGet', 0.9)` |
-| [7773](../src/player.ts#L7773) | `enterSwimming` | `sfx.play('splash', .42 + Math.min(.36, Math.abs(this.vVel)*.018))` |
-| [7849](../src/player.ts#L7849) | `stepSwimming` | `sfx.play('swimExit', .57)` |
-| [7879](../src/player.ts#L7879) | `confirmSpecial` | `sfx.play('specialTrick', 0.82, 1, 0)` |
-| [8076](../src/player.ts#L8076) | `beginCompetitionFinish` | `sfx.play('skateHalt', 0.35)` |
-| [8158](../src/player.ts#L8158) | `startInvincibility` | `sfx.play('lifeGet', 1.0)` |
-| [8220](../src/player.ts#L8220) | `chargedJump` | `this.sound.hit(this.supportSound(), this.freeSkate ? .38 : .22)` |
-| [8304](../src/player.ts#L8304) | `chargedJump` | `sfx.play('ollie', 0.7)` |
-| [8385](../src/player.ts#L8385) | `chargedJump` | `sfx.play('slideJump', 0.7)` |
-| [8413](../src/player.ts#L8413) | `chargedJump` | `sfx.play('ollie', 0.7)` |
-| [8418](../src/player.ts#L8418) | `chargedJump` | `sfx.playJump()` |
-| [8422](../src/player.ts#L8422) | `chargedJump` | `sfx.playJump()` |
-| [8440](../src/player.ts#L8440) | `noteRagdollGroundImpact` | `this.sound.hit(this.supportSound(hit), .48 + this.bailSeverity / 55, true)` |
-| [8504](../src/player.ts#L8504) | `stepRagdollFlailInput` | `sfx.play('woosh2', 0.45, 0.72 + Math.random() * 0.18)` |
-| [9244](../src/player.ts#L9244) | `returnFromOutOfBounds` | `sfx.waterPlop()` |
-| [9379](../src/player.ts#L9379) | `stepParkBoardStop` | `this.sound.hit(this.supportSound(),.36)` |
-| [9380](../src/player.ts#L9380) | `stepParkBoardStop` | `sfx.play(boardTake('boardPush'), .45, 1, .023)` |
-| [9380](../src/player.ts#L9380) | `stepParkBoardStop` | `boardTake('boardPush')` |
-| [9397](../src/player.ts#L9397) | `stepParkBoardStop` | `sfx.play(boardTake('boardDown'), .45, .95, .03)` |
-| [9397](../src/player.ts#L9397) | `stepParkBoardStop` | `boardTake('boardDown')` |
-| [9408](../src/player.ts#L9408) | `stepParkBoardStop` | `sfx.play(boardTake('boardDown'), .5, 1.05, .03)` |
-| [9408](../src/player.ts#L9408) | `stepParkBoardStop` | `boardTake('boardDown')` |
-| [9408](../src/player.ts#L9408) | `stepParkBoardStop` | `sfx.play(this.supportSound()+'.walk1', .5, 1.1)` |
-| [9445](../src/player.ts#L9445) | `soundParkPivot` | `sfx.play(boardTake('boardScuff'), .3, 1, .045)` |
-| [9445](../src/player.ts#L9445) | `soundParkPivot` | `boardTake('boardScuff')` |
-| [9449](../src/player.ts#L9449) | `soundParkPivot` | `sfx.play(boardTake('boardScuff'), .26, 1.05, .045)` |
-| [9449](../src/player.ts#L9449) | `soundParkPivot` | `boardTake('boardScuff')` |
-| [9454](../src/player.ts#L9454) | `soundParkPivot` | `sfx.play(boardTake('boardDown'), .3, 1.1, .03)` |
-| [9454](../src/player.ts#L9454) | `soundParkPivot` | `boardTake('boardDown')` |
-| [9542](../src/player.ts#L9542) | `stepRide` | `sfx.play('skateTransition', 0.35)` |
-| [9781](../src/player.ts#L9781) | `stepRide` | `sfx.play(boardTake('boardDown'), .31)` |
-| [9781](../src/player.ts#L9781) | `stepRide` | `boardTake('boardDown')` |
-| [9782](../src/player.ts#L9782) | `stepRide` | `this.sound.hit(this.supportSound(), .25)` |
-| [9833](../src/player.ts#L9833) | `stepRide` | `sfx.play('dismount', .35)` |
-| [9834](../src/player.ts#L9834) | `stepRide` | `this.sound.hit(this.supportSound(), .29)` |
-| [10156](../src/player.ts#L10156) | `stepRide` | `sfx.play('skateHalt', 0.6)` |
-| [10260](../src/player.ts#L10260) | `stepRide` | `sfx.play('skateHalt', 0.6)` |
-| [11204](../src/player.ts#L11204) | `boardDoubleJump` | `sfx.play('ollie', 0.7, 1.12)` |
-| [11297](../src/player.ts#L11297) | `performBoardAbandon` | `sfx.play('dismount',.54)` |
-| [11338](../src/player.ts#L11338) | `performBoardAbandon` | `sfx.play('ollie', 0.75, 0.9 + charge * 0.2)` |
-| [11339](../src/player.ts#L11339) | `performBoardAbandon` | `sfx.play('woosh2', 0.6)` |
-| [11605](../src/player.ts#L11605) | `stepAir` | `sfx.playJump(true)` |
-| [11774](../src/player.ts#L11774) | `stepAir` | `sfx.play('woosh3', 0.8)` |
-| [12465](../src/player.ts#L12465) | `stepAir` | `sfx.play('crunch', 0.3, 1.35)` |
-| [12558](../src/player.ts#L12558) | `stepAir` | `this.sound.hit(this.supportSound(hit),.27+this.footStudyImpact/32,rollLanding \|\| this.footStudyImpact>17)` |
-| [12572](../src/player.ts#L12572) | `stepAir` | `sfx.play('skateTransition', 0.5)` |
-| [12612](../src/player.ts#L12612) | `beginRollLanding` | `sfx.play('rollRecovery', .65, .85)` |
-| [12864](../src/player.ts#L12864) | `resolveRagdollGroundBounce` | `sfx.play('crunch', Math.min(.55, into / 32), THREE.MathUtils.clamp(1.3 - into * .02, .78, 1.28), .06)` |
-| [12866](../src/player.ts#L12866) | `resolveRagdollGroundBounce` | `this.sound.hit(this.supportSound(hit),Math.min(.64,into/27),true)` |
-| [12902](../src/player.ts#L12902) | `beginHugeDropLandingBail` | `sfx.play('crunch', .9, .55)` |
-| [12932](../src/player.ts#L12932) | `slamImpact` | `this.sound.hit(this.supportSound(),.9,true)` |
-| [12933](../src/player.ts#L12933) | `slamImpact` | `sfx.play('bodySlam', .9)` |
-| [13466](../src/player.ts#L13466) | `tryRopeGrab` | `sfx.play(rs.rigid ? 'chainCatch' : 'ropeCatch', .6, .85)` |
-| [13609](../src/player.ts#L13609) | `ropeLeap` | `sfx.play('woosh', 0.5, 1.1)` |
-| [13924](../src/player.ts#L13924) | `alignHandsToRopeGrip` | `sfx.play(rope?.rigid ? 'chainGrip' : 'ropeGrip', .23, .85)` |
-| [14272](../src/player.ts#L14272) | `enterManual` | `sfx.play('manual', .35)` |
-| [14518](../src/player.ts#L14518) | `enterLipStall` | `sfx.play('railLand', 0.7)` |
-| [14812](../src/player.ts#L14812) | `beginDropInPerch` | `sfx.play('railLand', 0.45)` |
-| [14864](../src/player.ts#L14864) | `backOutOfDropInPerch` | `sfx.play('skateTransition', 0.4)` |
-| [14879](../src/player.ts#L14879) | `mountBoardFromFoot` | `sfx.play(boardTake('boardDown'), .31)` |
-| [14879](../src/player.ts#L14879) | `mountBoardFromFoot` | `boardTake('boardDown')` |
-| [14956](../src/player.ts#L14956) | `seatPipeDropIn` | `sfx.play('skateTransition', 0.6)` |
-| [15038](../src/player.ts#L15038) | `stepSideOnCarry` | `sfx.play('woosh2', 0.5)` |
-| [15139](../src/player.ts#L15139) | `finishSpineTransfer` | `sfx.play('woosh2', 0.7)` |
-| [15222](../src/player.ts#L15222) | `lipExit` | `sfx.play('skateTransition', 0.5)` |
-| [15288](../src/player.ts#L15288) | `lipDrop` | `sfx.play('ollie', 0.6)` |
-| [15290](../src/player.ts#L15290) | `lipDrop` | `sfx.play('skateTransition', 0.45)` |
-| [15608](../src/player.ts#L15608) | `bail` | `this.sound.reaction(cause==='rail' \|\| impact>14 \|\| Math.abs(entryVertical)>14)` |
-| [15876](../src/player.ts#L15876) | `stepGrind` | `sfx.play('railLand', 0.45, 1.25)` |
-| [15995](../src/player.ts#L15995) | `stepGrind` | `sfx.play('railLand', 0.55, 1.35)` |
-| [16025](../src/player.ts#L16025) | `stepGrind` | `sfx.play('railLand', 0.42, 1.25)` |
-| [16057](../src/player.ts#L16057) | `handleGrindJump` | `sfx.play('ollie', 0.7)` |
-| [16468](../src/player.ts#L16468) | `enterGrind` | `sfx.play('railLand', .8)` |
-| [16469](../src/player.ts#L16469) | `enterGrind` | `this.sound.hit(sound, .74)` |
-| [16543](../src/player.ts#L16543) | `applyPerfectGrind` | `sfx.play('crystalGet', 0.7, 1.5)` |
-| [16727](../src/player.ts#L16727) | `tryGrindDropIn` | `sfx.play('skateTransition', 0.6)` |
-| [16767](../src/player.ts#L16767) | `bailFromRail` | `this.sound.reaction(false)` |
-| [16829](../src/player.ts#L16829) | `tryStartDeckTrick` | `sfx.play('flip',.42)` |
-| [16862](../src/player.ts#L16862) | `completeDeckTrick` | `sfx.play('boardCatch',.35)` |
-| [16948](../src/player.ts#L16948) | `updateSpin` | `sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5)` |
-| [16964](../src/player.ts#L16964) | `updateSpin` | `sfx.play('woosh', 0.36, 1.24)` |
-| [17038](../src/player.ts#L17038) | `updateSpin` | `sfx.play('woosh2', 0.24, pitch)` |
-| [17164](../src/player.ts#L17164) | `startGrab` | `sfx.play('boardCatch',.25,.88)` |
-| [17165](../src/player.ts#L17165) | `startGrab` | `sfx.play('woosh2',.4)` |
-| [17475](../src/player.ts#L17475) | `checkpointTrip` | `sfx.play('crunch',.65,.85)` |
-| [17556](../src/player.ts#L17556) | `collide` | `sfx.play('portal', .85, 1.2)` |
-| [17579](../src/player.ts#L17579) | `collide` | `sfx.play('skateHalt', 0.7)` |
-| [17728](../src/player.ts#L17728) | `collide` | `sfx.play('skateHalt', 0.8, 0.85)` |
-| [17788](../src/player.ts#L17788) | `collide` | `sfx.play('crystalGet', 0.65, 1.35)` |
-| [17891](../src/player.ts#L17891) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [17939](../src/player.ts#L17939) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18006](../src/player.ts#L18006) | `collide` | `sfx.play('bouncyBounce', 0.9, 0.8)` |
-| [18022](../src/player.ts#L18022) | `collide` | `sfx.play('bouncyBounce', 0.9, perfect ? 1.3 : 1)` |
-| [18052](../src/player.ts#L18052) | `collide` | `sfx.play('crateBounce', 0.45, 0.7)` |
-| [18098](../src/player.ts#L18098) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18156](../src/player.ts#L18156) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18170](../src/player.ts#L18170) | `collide` | `sfx.play('crateBounce', 0.55, 1.3)` |
-| [18220](../src/player.ts#L18220) | `collide` | `sfx.play('bouncyBounce', .9, perfect ? 1.3 : 1)` |
-| [18254](../src/player.ts#L18254) | `collide` | `sfx.play('crateBounce', 0.5, 0.7)` |
-| [18278](../src/player.ts#L18278) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18296](../src/player.ts#L18296) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18362](../src/player.ts#L18362) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18738](../src/player.ts#L18738) | `collide` | `sfx.play('crateBounce', 0.7)` |
-| [18764](../src/player.ts#L18764) | `collide` | `sfx.play('crystalGet', .9)` |
-| [18778](../src/player.ts#L18778) | `collide` | `sfx.play('crystalGet', 0.9)` |
-| [18789](../src/player.ts#L18789) | `collide` | `sfx.play('crystalGet', 0.9)` |
-| [18798](../src/player.ts#L18798) | `collide` | `sfx.play('crystalGet',1.0)` |
-| [18810](../src/player.ts#L18810) | `collide` | `sfx.play('crystalGet', 0.9)` |
-| [18826](../src/player.ts#L18826) | `collide` | `sfx.play('crystalGet', 0.9, 1.25)` |
-| [18840](../src/player.ts#L18840) | `collide` | `sfx.play('crystalGet', 1.0)` |
-| [18880](../src/player.ts#L18880) | `collide` | `sfx.play('gate', 1)` |
-| [18913](../src/player.ts#L18913) | `failComboRun` | `sfx.play('skateHalt', 0.5, 0.8)` |
-| [19058](../src/player.ts#L19058) | `bankCheckpoint` | `sfx.play('checkpoint', .52)` |
-| [19187](../src/player.ts#L19187) | `crateReward` | `sfx.play('crystalGet', 0.55, 1.4)` |
-| [19191](../src/player.ts#L19191) | `crateReward` | `sfx.play('crystalGet', 0.5, 1.2)` |
-| [19213](../src/player.ts#L19213) | `gainLife` | `sfx.play('lifeGet', 1.0)` |
-| [19227](../src/player.ts#L19227) | `collectFruit` | `sfx.play(['wumpa1', 'wumpa2', 'wumpa3'][this.fruit % 3], 0.6)` |
-| [19975](../src/player.ts#L19975) | `softSkateImpact` | `sfx.play('skateHalt', 0.35, 1.12)` |
-| [20018](../src/player.ts#L20018) | `wallSmack` | `sfx.play('woosh3', 0.8)` |
-| [20036](../src/player.ts#L20036) | `wallSmack` | `sfx.play('crunch', 0.85, 0.7)` |
-| [20075](../src/player.ts#L20075) | `resolveBailWallImpact` | `sfx.play('crunch', Math.min(.9, .35 + into * .025), .72 + Math.min(.3, into * .008))` |
-| [20146](../src/player.ts#L20146) | `railLandSmack` | `sfx.play('crunch', 0.9, 0.55)` |
-| [20184](../src/player.ts#L20184) | `crateTrip` | `sfx.play('woosh3', 0.7)` |
-| [20314](../src/player.ts#L20314) | `pushOutOfWallPath` | `sfx.play('skateHalt', 0.7)` |
-| [20423](../src/player.ts#L20423) | `pushOutOf` | `sfx.play('skateHalt', 0.7)` |
-| [20538](../src/player.ts#L20538) | `tryWallride` | `this.sound.hit(this.wallMaterial,.46)` |
-| [20557](../src/player.ts#L20557) | `tryWallride` | `sfx.play('woosh2', 0.5)` |
-| [21168](../src/player.ts#L21168) | `commitLedgeCatch` | `sfx.play('ledgeGrab', 0.7, 1)` |
-| [21614](../src/player.ts#L21614) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.55, frame.beat === 'step' ? 1.15 : 1)` |
-| [21615](../src/player.ts#L21615) | `stepVertRun` | `sfx.play('ledgeGrab', 0.45, 1.1)` |
-| [21616](../src/player.ts#L21616) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.6, 1.25)` |
-| [21617](../src/player.ts#L21617) | `stepVertRun` | `sfx.play('ledgeGrab', 0.35, 0.7)` |
-| [21618](../src/player.ts#L21618) | `stepVertRun` | `sfx.play('woosh3', 0.3, 0.6)` |
-| [21619](../src/player.ts#L21619) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.7, 0.75)` |
-| [21620](../src/player.ts#L21620) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.8, 0.7)` |
-| [22709](../src/player.ts#L22709) | `stepHang` | `sfx.play(this.supportSound()+'.walk1', 0.6, 1.05)` |
-| [22835](../src/player.ts#L22835) | `startLedgeClimb` | `sfx.play('ollie', 0.4, 1.15)` |
-| [22861](../src/player.ts#L22861) | `ledgeHopDown` | `sfx.play('woosh', 0.3, 1.25)` |
-| [22890](../src/player.ts#L22890) | `releaseLedgeDrop` | `sfx.play('woosh', 0.4, 1.1)` |
-| [22995](../src/player.ts#L22995) | `knockedOffSlotStep` | `sfx.play('woosh3', 0.45, 0.55)` |
-| [23021](../src/player.ts#L23021) | `ledgeLetGo` | `sfx.play('woosh3', 0.35, 0.7)` |
-| [23053](../src/player.ts#L23053) | `stepWallride` | `sfx.play('ollie', 0.6 + 0.4 * charge, 1 - 0.15 * charge)` |
-| [23054](../src/player.ts#L23054) | `stepWallride` | `sfx.play('woosh2', 0.7)` |
-| [23598](../src/player.ts#L23598) | `beginWallPlant` | `this.sound.hit(this.wallSound(this.wallPlantWall,this.runLevel,this.wallPlantMesh??undefined),.55)` |
-| [23601](../src/player.ts#L23601) | `beginWallPlant` | `sfx.play('skateTransition', 0.6, 1.25 + chain * 0.05)` |
-| [23605](../src/player.ts#L23605) | `beginWallPlant` | `sfx.play('wallKick', .9, 0.8 + chain * 0.06)` |
-| [23606](../src/player.ts#L23606) | `beginWallPlant` | `sfx.play('ledgeGrab', 0.45, 1.2 + chain * 0.05)` |
-| [23641](../src/player.ts#L23641) | `launchWallPlant` | `sfx.play('ollie', 0.7, 1.05 + chain * 0.04)` |
-| [23642](../src/player.ts#L23642) | `launchWallPlant` | `sfx.play('woosh2', 0.55)` |
-| [23664](../src/player.ts#L23664) | `launchWallPlant` | `sfx.playJump(true)` |
-| [23665](../src/player.ts#L23665) | `launchWallPlant` | `sfx.play('woosh2', 0.55, 1.15 + chain * 0.05)` |
-| [24109](../src/player.ts#L24109) | `beginRailVault` | `sfx.play('woosh3', 0.3, skate ? 1.1 : 1.25)` |
-| [24146](../src/player.ts#L24146) | `stepRailVault` | `sfx.play(this.supportSound()+'.walk1', 0.5, 1.15)` |
-| [24147](../src/player.ts#L24147) | `stepRailVault` | `sfx.play('ledgeGrab', 0.4, 1.15)` |
-| [24148](../src/player.ts#L24148) | `stepRailVault` | `sfx.play('woosh3', 0.3, v.skate ? 1.1 : 1.25)` |
-| [24149](../src/player.ts#L24149) | `stepRailVault` | `sfx.play(this.supportSound()+'.walk1', 0.7, 0.85)` |
-| [24150](../src/player.ts#L24150) | `stepRailVault` | `sfx.play('skateTransition', 0.55, 1.2)` |
-| [24477](../src/player.ts#L24477) | `beginBoardLedge` | `sfx.play('woosh3', 0.3, b.kind === 'grab' ? 1.0 : 1.15)` |
-| [24519](../src/player.ts#L24519) | `stepBoardLedge` | `sfx.play(this.supportSound()+'.walk1', 0.5, 1.15)` |
-| [24520](../src/player.ts#L24520) | `stepBoardLedge` | `sfx.play('ledgeGrab', b.kind === 'grab' ? 0.65 : 0.45, 1.1)` |
-| [24522](../src/player.ts#L24522) | `stepBoardLedge` | `sfx.play(this.supportSound()+'.walk0', 0.6, 0.9)` |
-| [24525](../src/player.ts#L24525) | `stepBoardLedge` | `sfx.play('woosh3', 0.3, 1.15)` |
-| [24526](../src/player.ts#L24526) | `stepBoardLedge` | `sfx.play(boardTake('boardDown'), .31)` |
-| [24526](../src/player.ts#L24526) | `stepBoardLedge` | `boardTake('boardDown')` |
-| [24623](../src/player.ts#L24623) | `railBarAir` | `sfx.play('crunch', 0.8, 0.6)` |
-| [24909](../src/player.ts#L24909) | `enterTightrope` | `sfx.play('footstep2', .55, ropeInfo.isRope ? 1.04 : 1.18)` |
-| [24910](../src/player.ts#L24910) | `enterTightrope` | `sfx.play('railLand', ropeInfo.isRope ? .16 : .24, ropeInfo.isRope ? 1.15 : 1.48)` |
-| [25010](../src/player.ts#L25010) | `stepTightrope` | `sfx.play('skateHalt', 0.55, 1.35)` |
-| [25011](../src/player.ts#L25011) | `stepTightrope` | `sfx.play('woosh2', 0.38, 1.42)` |
-| [25128](../src/player.ts#L25128) | `stepTightrope` | `sfx.play(this.supportSound()+'.walk1', 0.45, 1.05)` |
-| [25158](../src/player.ts#L25158) | `stepTightrope` | `sfx.play('footstep2', .34, speed < 0 ? 1.08 : 1.24)` |
-| [25159](../src/player.ts#L25159) | `stepTightrope` | `sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75)` |
-| [25218](../src/player.ts#L25218) | `jumpOffTightrope` | `sfx.playJump(false)` |
-| [25445](../src/player.ts#L25445) | `slipOffTightrope` | `sfx.play('railLand', 0.72, 0.56)` |
-| [25446](../src/player.ts#L25446) | `slipOffTightrope` | `sfx.play('crunch', 0.78, 0.52)` |
-| [25447](../src/player.ts#L25447) | `slipOffTightrope` | `sfx.play('takeDamage', .72, 1.36)` |
-| [25450](../src/player.ts#L25450) | `slipOffTightrope` | `sfx.play('railLand', 0.68, 0.62)` |
-| [25451](../src/player.ts#L25451) | `slipOffTightrope` | `sfx.play('crunch', 0.65, 0.64)` |
-| [25452](../src/player.ts#L25452) | `slipOffTightrope` | `sfx.play('woosh3', 0.55, 0.88)` |
-| [25455](../src/player.ts#L25455) | `slipOffTightrope` | `sfx.play('woosh3', 0.65, 0.94)` |
-| [25456](../src/player.ts#L25456) | `slipOffTightrope` | `sfx.play('railLand', 0.44, 0.72)` |
-| [25644](../src/player.ts#L25644) | `beginRailNutshotBail` | `sfx.play('railLand', heavy ? 1.0 : 0.85, heavy ? 0.44 : 0.56)` |
-| [25645](../src/player.ts#L25645) | `beginRailNutshotBail` | `sfx.play('crunch', heavy ? 1.0 : 0.88, heavy ? 0.4 : 0.5)` |
-| [25646](../src/player.ts#L25646) | `beginRailNutshotBail` | `sfx.play('takeDamage', heavy ? 1 : .85, heavy ? 1.28 : 1.38)` |
-| [25749](../src/player.ts#L25749) | `beginRailSlamBail` | `sfx.play('railLand', 1.0, 0.42)` |
-| [25750](../src/player.ts#L25750) | `beginRailSlamBail` | `sfx.play('crunch', 1.0, 0.38)` |
-| [25751](../src/player.ts#L25751) | `beginRailSlamBail` | `sfx.play('takeDamage', 1, 1.2)` |
-| [25891](../src/player.ts#L25891) | `enterWaterDeath` | `sfx.waterPlop()` |
-| [25976](../src/player.ts#L25976) | `die` | `sfx.play('death', .9)` |
-| [30731](../src/player.ts#L30731) | `syncVisual` | `sfx.play('crunch', 0.3, 1.25 + Math.random() * 0.3)` |
+| [4190](../src/player.ts#L4190) | `beginLensRun` | `sfx.play('woosh2', .9, .8, 0)` |
+| [5485](../src/player.ts#L5485) | `updateMovementAudio` | `this.sound.mix(…)` |
+| [5513](../src/player.ts#L5513) | `updateStrokeAudio` | `this.footstepAudio.palm(side,motion==='crawl' ? this.supportSound() : 'water',motion!=='crawl')` |
+| [5554](../src/player.ts#L5554) | `updateFootstepAudio` | `bridge.step(side, speed)` |
+| [5555](../src/player.ts#L5555) | `updateFootstepAudio` | `this.footstepAudio.play(side, surface, speed)` |
+| [5661](../src/player.ts#L5661) | `slingFromSpinBridge` | `sfx.play('woosh2', 0.9, 0.7)` |
+| [5735](../src/player.ts#L5735) | `applySpeedPad` | `sfx.play('pad', .75, 1.35)` |
+| [5736](../src/player.ts#L5736) | `applySpeedPad` | `sfx.play('dash',.35)` |
+| [5832](../src/player.ts#L5832) | `launchFromTrampoline` | `sfx.play('trampoline', .8, boosted ? 1.25 : 1.05)` |
+| [6865](../src/player.ts#L6865) | `stepKiteTow` | `sfx.play('woosh2',.7,1.3)` |
+| [6880](../src/player.ts#L6880) | `stepKiteTow` | `sfx.play('woosh2',.5,1.1)` |
+| [6957](../src/player.ts#L6957) | `stepKiteTow` | `sfx.play('lifeGet', .9)` |
+| [6982](../src/player.ts#L6982) | `landKiteGrab` | `sfx.play('crystalGet',.55,1.35)` |
+| [7005](../src/player.ts#L7005) | `releaseKite` | `sfx.play('woosh2', .45, 1.15)` |
+| [7800](../src/player.ts#L7800) | `stepSimulation` | `sfx.play('getUp',.27)` |
+| [7971](../src/player.ts#L7971) | `stepSimulation` | `sfx.play('revert', .55, 1.3)` |
+| [7972](../src/player.ts#L7972) | `stepSimulation` | `this.sound.hit(this.supportSound(),.38)` |
+| [8055](../src/player.ts#L8055) | `stepSimulation` | `sfx.play('slide', 0.75)` |
+| [8284](../src/player.ts#L8284) | `stepSimulation` | `sfx.play('lifeGet', 0.9)` |
+| [8353](../src/player.ts#L8353) | `enterSwimming` | `sfx.play('splash', .42 + Math.min(.36, Math.abs(this.vVel)*.018))` |
+| [8424](../src/player.ts#L8424) | `discardPaddleboard` | `sfx.play('splash', .42)` |
+| [8469](../src/player.ts#L8469) | `remountPaddleboard` | `sfx.play('swimExit', .57)` |
+| [8515](../src/player.ts#L8515) | `stepSwimming` | `sfx.play('swimExit', .57)` |
+| [8572](../src/player.ts#L8572) | `confirmSpecial` | `sfx.play('specialTrick', 0.82, 1, 0)` |
+| [8769](../src/player.ts#L8769) | `beginCompetitionFinish` | `sfx.play('skateHalt', 0.35)` |
+| [8929](../src/player.ts#L8929) | `pushOnSurface` | `sfx.play(boardTake('boardScuff'), .32, 1.05, .045)` |
+| [8929](../src/player.ts#L8929) | `pushOnSurface` | `boardTake('boardScuff')` |
+| [9017](../src/player.ts#L9017) | `stompFromFrame` | `sfx.play('crateBounce', 0.7)` |
+| [9029](../src/player.ts#L9029) | `startInvincibility` | `sfx.play('lifeGet', 1.0)` |
+| [9091](../src/player.ts#L9091) | `chargedJump` | `this.sound.hit(this.supportSound(), this.freeSkate ? .38 : .22)` |
+| [9175](../src/player.ts#L9175) | `chargedJump` | `sfx.play('ollie', 0.7)` |
+| [9256](../src/player.ts#L9256) | `chargedJump` | `sfx.play('slideJump', 0.7)` |
+| [9284](../src/player.ts#L9284) | `chargedJump` | `sfx.play('ollie', 0.7)` |
+| [9289](../src/player.ts#L9289) | `chargedJump` | `sfx.playJump()` |
+| [9293](../src/player.ts#L9293) | `chargedJump` | `sfx.playJump()` |
+| [9311](../src/player.ts#L9311) | `noteRagdollGroundImpact` | `this.sound.hit(this.supportSound(hit), .48 + this.bailSeverity / 55, true)` |
+| [9375](../src/player.ts#L9375) | `stepRagdollFlailInput` | `sfx.play('woosh2', 0.45, 0.72 + Math.random() * 0.18)` |
+| [10107](../src/player.ts#L10107) | `returnFromOutOfBounds` | `sfx.waterPlop()` |
+| [10268](../src/player.ts#L10268) | `stepParkBoardStop` | `this.sound.hit(this.supportSound(),.36)` |
+| [10269](../src/player.ts#L10269) | `stepParkBoardStop` | `sfx.play(boardTake('boardPush'), .45, 1, .023)` |
+| [10269](../src/player.ts#L10269) | `stepParkBoardStop` | `boardTake('boardPush')` |
+| [10286](../src/player.ts#L10286) | `stepParkBoardStop` | `sfx.play(boardTake('boardDown'), .45, .95, .03)` |
+| [10286](../src/player.ts#L10286) | `stepParkBoardStop` | `boardTake('boardDown')` |
+| [10297](../src/player.ts#L10297) | `stepParkBoardStop` | `sfx.play(boardTake('boardDown'), .5, 1.05, .03)` |
+| [10297](../src/player.ts#L10297) | `stepParkBoardStop` | `boardTake('boardDown')` |
+| [10297](../src/player.ts#L10297) | `stepParkBoardStop` | `sfx.play(this.supportSound()+'.walk1', .5, 1.1)` |
+| [10334](../src/player.ts#L10334) | `soundParkPivot` | `sfx.play(boardTake('boardScuff'), .3, 1, .045)` |
+| [10334](../src/player.ts#L10334) | `soundParkPivot` | `boardTake('boardScuff')` |
+| [10338](../src/player.ts#L10338) | `soundParkPivot` | `sfx.play(boardTake('boardScuff'), .26, 1.05, .045)` |
+| [10338](../src/player.ts#L10338) | `soundParkPivot` | `boardTake('boardScuff')` |
+| [10343](../src/player.ts#L10343) | `soundParkPivot` | `sfx.play(boardTake('boardDown'), .3, 1.1, .03)` |
+| [10343](../src/player.ts#L10343) | `soundParkPivot` | `boardTake('boardDown')` |
+| [10431](../src/player.ts#L10431) | `stepRide` | `sfx.play('skateTransition', 0.35)` |
+| [10661](../src/player.ts#L10661) | `stepRide` | `sfx.play(boardTake('boardDown'), .31)` |
+| [10661](../src/player.ts#L10661) | `stepRide` | `boardTake('boardDown')` |
+| [10662](../src/player.ts#L10662) | `stepRide` | `this.sound.hit(this.supportSound(), .25)` |
+| [10713](../src/player.ts#L10713) | `stepRide` | `sfx.play('dismount', .35)` |
+| [10714](../src/player.ts#L10714) | `stepRide` | `this.sound.hit(this.supportSound(), .29)` |
+| [11038](../src/player.ts#L11038) | `stepRide` | `sfx.play('skateHalt', 0.6)` |
+| [11089](../src/player.ts#L11089) | `stepRide` | `sfx.play('skateHalt', 0.6)` |
+| [11158](../src/player.ts#L11158) | `stepRide` | `sfx.play('skateHalt', 0.6)` |
+| [12133](../src/player.ts#L12133) | `boardDoubleJump` | `sfx.play('woosh2', 0.65, 1.08)` |
+| [12226](../src/player.ts#L12226) | `performBoardAbandon` | `sfx.play('dismount',.54)` |
+| [12267](../src/player.ts#L12267) | `performBoardAbandon` | `sfx.play('ollie', 0.75, 0.9 + charge * 0.2)` |
+| [12268](../src/player.ts#L12268) | `performBoardAbandon` | `sfx.play('woosh2', 0.6)` |
+| [12331](../src/player.ts#L12331) | `startAirSpinGlide` | `sfx.play('woosh', 0.36, 1.24)` |
+| [12588](../src/player.ts#L12588) | `stepAir` | `sfx.playJump(true)` |
+| [12758](../src/player.ts#L12758) | `stepAir` | `sfx.play('woosh3', 0.8)` |
+| [13468](../src/player.ts#L13468) | `stepAir` | `sfx.play('crunch', 0.3, 1.35)` |
+| [13561](../src/player.ts#L13561) | `stepAir` | `this.sound.hit(this.supportSound(hit),.27+this.footStudyImpact/32,rollLanding \|\| this.footStudyImpact>17)` |
+| [13575](../src/player.ts#L13575) | `stepAir` | `sfx.play('skateTransition', 0.5)` |
+| [13615](../src/player.ts#L13615) | `beginRollLanding` | `sfx.play('rollRecovery', .65, .85)` |
+| [13868](../src/player.ts#L13868) | `resolveRagdollGroundBounce` | `sfx.play('crunch', Math.min(.55, into / 32), THREE.MathUtils.clamp(1.3 - into * .02, .78, 1.28), .06)` |
+| [13870](../src/player.ts#L13870) | `resolveRagdollGroundBounce` | `this.sound.hit(this.supportSound(hit),Math.min(.64,into/27),true)` |
+| [13906](../src/player.ts#L13906) | `beginHugeDropLandingBail` | `sfx.play('crunch', .9, .55)` |
+| [13936](../src/player.ts#L13936) | `slamImpact` | `this.sound.hit(this.supportSound(),.9,true)` |
+| [13937](../src/player.ts#L13937) | `slamImpact` | `sfx.play('bodySlam', .9)` |
+| [14469](../src/player.ts#L14469) | `tryRopeGrab` | `sfx.play(rs.rigid ? 'chainCatch' : 'ropeCatch', .6, .85)` |
+| [14620](../src/player.ts#L14620) | `ropeLeap` | `sfx.play('woosh', 0.5, 1.1)` |
+| [14973](../src/player.ts#L14973) | `alignHandsToRopeGrip` | `sfx.play(rope?.rigid ? 'chainGrip' : 'ropeGrip', .23, .85)` |
+| [15321](../src/player.ts#L15321) | `enterManual` | `sfx.play('manual', .35)` |
+| [15566](../src/player.ts#L15566) | `enterLipStall` | `sfx.play('railLand', 0.7)` |
+| [15860](../src/player.ts#L15860) | `beginDropInPerch` | `sfx.play('railLand', 0.45)` |
+| [15912](../src/player.ts#L15912) | `backOutOfDropInPerch` | `sfx.play('skateTransition', 0.4)` |
+| [15927](../src/player.ts#L15927) | `mountBoardFromFoot` | `sfx.play(boardTake('boardDown'), .31)` |
+| [15927](../src/player.ts#L15927) | `mountBoardFromFoot` | `boardTake('boardDown')` |
+| [16004](../src/player.ts#L16004) | `seatPipeDropIn` | `sfx.play('skateTransition', 0.6)` |
+| [16115](../src/player.ts#L16115) | `stepSideOnCarry` | `sfx.play('woosh2', 0.5)` |
+| [16216](../src/player.ts#L16216) | `finishSpineTransfer` | `sfx.play('woosh2', 0.7)` |
+| [16299](../src/player.ts#L16299) | `lipExit` | `sfx.play('skateTransition', 0.5)` |
+| [16365](../src/player.ts#L16365) | `lipDrop` | `sfx.play('ollie', 0.6)` |
+| [16367](../src/player.ts#L16367) | `lipDrop` | `sfx.play('skateTransition', 0.45)` |
+| [16693](../src/player.ts#L16693) | `bail` | `this.sound.reaction(cause==='rail' \|\| impact>14 \|\| Math.abs(entryVertical)>14)` |
+| [16961](../src/player.ts#L16961) | `stepGrind` | `sfx.play('railLand', 0.45, 1.25)` |
+| [17080](../src/player.ts#L17080) | `stepGrind` | `sfx.play('railLand', 0.55, 1.35)` |
+| [17110](../src/player.ts#L17110) | `stepGrind` | `sfx.play('railLand', 0.42, 1.25)` |
+| [17142](../src/player.ts#L17142) | `handleGrindJump` | `sfx.play('ollie', 0.7)` |
+| [17573](../src/player.ts#L17573) | `enterGrind` | `sfx.play('railLand', .8)` |
+| [17574](../src/player.ts#L17574) | `enterGrind` | `this.sound.hit(sound, .74)` |
+| [17648](../src/player.ts#L17648) | `applyPerfectGrind` | `sfx.play('crystalGet', 0.7, 1.5)` |
+| [17832](../src/player.ts#L17832) | `tryGrindDropIn` | `sfx.play('skateTransition', 0.6)` |
+| [17872](../src/player.ts#L17872) | `bailFromRail` | `this.sound.reaction(false)` |
+| [17934](../src/player.ts#L17934) | `tryStartDeckTrick` | `sfx.play('flip',.42)` |
+| [17967](../src/player.ts#L17967) | `completeDeckTrick` | `sfx.play('boardCatch',.35)` |
+| [18055](../src/player.ts#L18055) | `updateSpin` | `sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5)` |
+| [18164](../src/player.ts#L18164) | `updateSpin` | `sfx.play('woosh2', 0.24, pitch)` |
+| [18292](../src/player.ts#L18292) | `startGrab` | `sfx.play('boardCatch',.25,.88)` |
+| [18293](../src/player.ts#L18293) | `startGrab` | `sfx.play('woosh2',.4)` |
+| [18611](../src/player.ts#L18611) | `checkpointTrip` | `sfx.play('crunch',.65,.85)` |
+| [18692](../src/player.ts#L18692) | `collide` | `sfx.play('portal', .85, 1.2)` |
+| [18715](../src/player.ts#L18715) | `collide` | `sfx.play('skateHalt', 0.7)` |
+| [18864](../src/player.ts#L18864) | `collide` | `sfx.play('skateHalt', 0.8, 0.85)` |
+| [18924](../src/player.ts#L18924) | `collide` | `sfx.play('crystalGet', 0.65, 1.35)` |
+| [19027](../src/player.ts#L19027) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19075](../src/player.ts#L19075) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19142](../src/player.ts#L19142) | `collide` | `sfx.play('bouncyBounce', 0.9, 0.8)` |
+| [19158](../src/player.ts#L19158) | `collide` | `sfx.play('bouncyBounce', 0.9, perfect ? 1.3 : 1)` |
+| [19188](../src/player.ts#L19188) | `collide` | `sfx.play('crateBounce', 0.45, 0.7)` |
+| [19234](../src/player.ts#L19234) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19292](../src/player.ts#L19292) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19306](../src/player.ts#L19306) | `collide` | `sfx.play('crateBounce', 0.55, 1.3)` |
+| [19356](../src/player.ts#L19356) | `collide` | `sfx.play('bouncyBounce', .9, perfect ? 1.3 : 1)` |
+| [19390](../src/player.ts#L19390) | `collide` | `sfx.play('crateBounce', 0.5, 0.7)` |
+| [19414](../src/player.ts#L19414) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19432](../src/player.ts#L19432) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19498](../src/player.ts#L19498) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19921](../src/player.ts#L19921) | `collide` | `sfx.play('crateBounce', 0.7)` |
+| [19947](../src/player.ts#L19947) | `collide` | `sfx.play('crystalGet', .9)` |
+| [19961](../src/player.ts#L19961) | `collide` | `sfx.play('crystalGet', 0.9)` |
+| [19972](../src/player.ts#L19972) | `collide` | `sfx.play('crystalGet', 0.9)` |
+| [19981](../src/player.ts#L19981) | `collide` | `sfx.play('crystalGet',1.0)` |
+| [19993](../src/player.ts#L19993) | `collide` | `sfx.play('crystalGet', 0.9)` |
+| [20009](../src/player.ts#L20009) | `collide` | `sfx.play('crystalGet', 0.9, 1.25)` |
+| [20023](../src/player.ts#L20023) | `collide` | `sfx.play('crystalGet', 1.0)` |
+| [20063](../src/player.ts#L20063) | `collide` | `sfx.play('gate', 1)` |
+| [20096](../src/player.ts#L20096) | `failComboRun` | `sfx.play('skateHalt', 0.5, 0.8)` |
+| [20241](../src/player.ts#L20241) | `bankCheckpoint` | `sfx.play('checkpoint', .52)` |
+| [20370](../src/player.ts#L20370) | `crateReward` | `sfx.play('crystalGet', 0.55, 1.4)` |
+| [20374](../src/player.ts#L20374) | `crateReward` | `sfx.play('crystalGet', 0.5, 1.2)` |
+| [20396](../src/player.ts#L20396) | `gainLife` | `sfx.play('lifeGet', 1.0)` |
+| [20410](../src/player.ts#L20410) | `collectFruit` | `sfx.play(['wumpa1', 'wumpa2', 'wumpa3'][this.fruit % 3], 0.6)` |
+| [21158](../src/player.ts#L21158) | `softSkateImpact` | `sfx.play('skateHalt', 0.35, 1.12)` |
+| [21201](../src/player.ts#L21201) | `wallSmack` | `sfx.play('woosh3', 0.8)` |
+| [21219](../src/player.ts#L21219) | `wallSmack` | `sfx.play('crunch', 0.85, 0.7)` |
+| [21258](../src/player.ts#L21258) | `resolveBailWallImpact` | `sfx.play('crunch', Math.min(.9, .35 + into * .025), .72 + Math.min(.3, into * .008))` |
+| [21328](../src/player.ts#L21328) | `railLandSmack` | `sfx.play('crunch', 0.9, 0.55)` |
+| [21366](../src/player.ts#L21366) | `crateTrip` | `sfx.play('woosh3', 0.7)` |
+| [21496](../src/player.ts#L21496) | `pushOutOfWallPath` | `sfx.play('skateHalt', 0.7)` |
+| [21605](../src/player.ts#L21605) | `pushOutOf` | `sfx.play('skateHalt', 0.7)` |
+| [21720](../src/player.ts#L21720) | `tryWallride` | `this.sound.hit(this.wallMaterial,.46)` |
+| [21739](../src/player.ts#L21739) | `tryWallride` | `sfx.play('woosh2', 0.5)` |
+| [22425](../src/player.ts#L22425) | `commitLedgeCatch` | `sfx.play('ledgeGrab', 0.7, 1)` |
+| [22871](../src/player.ts#L22871) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.55, frame.beat === 'step' ? 1.15 : 1)` |
+| [22872](../src/player.ts#L22872) | `stepVertRun` | `sfx.play('ledgeGrab', 0.45, 1.1)` |
+| [22873](../src/player.ts#L22873) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.6, 1.25)` |
+| [22874](../src/player.ts#L22874) | `stepVertRun` | `sfx.play('ledgeGrab', 0.35, 0.7)` |
+| [22875](../src/player.ts#L22875) | `stepVertRun` | `sfx.play('woosh3', 0.3, 0.6)` |
+| [22876](../src/player.ts#L22876) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.7, 0.75)` |
+| [22877](../src/player.ts#L22877) | `stepVertRun` | `sfx.play(this.supportSound()+'.walk1', 0.8, 0.7)` |
+| [24083](../src/player.ts#L24083) | `stepHang` | `sfx.play(this.supportSound()+'.walk1', 0.6, 1.05)` |
+| [24216](../src/player.ts#L24216) | `startLedgeClimb` | `sfx.play('ollie', 0.4, 1.15)` |
+| [24244](../src/player.ts#L24244) | `ledgeHopDown` | `sfx.play('woosh', 0.3, 1.25)` |
+| [24277](../src/player.ts#L24277) | `releaseLedgeDrop` | `sfx.play('woosh', 0.4, 1.1)` |
+| [24382](../src/player.ts#L24382) | `knockedOffSlotStep` | `sfx.play('woosh3', 0.45, 0.55)` |
+| [24409](../src/player.ts#L24409) | `ledgeLetGo` | `sfx.play('woosh3', 0.35, 0.7)` |
+| [24441](../src/player.ts#L24441) | `stepWallride` | `sfx.play('ollie', 0.6 + 0.4 * charge, 1 - 0.15 * charge)` |
+| [24442](../src/player.ts#L24442) | `stepWallride` | `sfx.play('woosh2', 0.7)` |
+| [24984](../src/player.ts#L24984) | `beginWallPlant` | `this.sound.hit(this.wallSound(this.wallPlantWall,this.runLevel,this.wallPlantMesh??undefined),.55)` |
+| [24987](../src/player.ts#L24987) | `beginWallPlant` | `sfx.play('skateTransition', 0.6, 1.25 + chain * 0.05)` |
+| [24991](../src/player.ts#L24991) | `beginWallPlant` | `sfx.play('wallKick', .9, 0.8 + chain * 0.06)` |
+| [24992](../src/player.ts#L24992) | `beginWallPlant` | `sfx.play('ledgeGrab', 0.45, 1.2 + chain * 0.05)` |
+| [25027](../src/player.ts#L25027) | `launchWallPlant` | `sfx.play('ollie', 0.7, 1.05 + chain * 0.04)` |
+| [25028](../src/player.ts#L25028) | `launchWallPlant` | `sfx.play('woosh2', 0.55)` |
+| [25050](../src/player.ts#L25050) | `launchWallPlant` | `sfx.playJump(true)` |
+| [25051](../src/player.ts#L25051) | `launchWallPlant` | `sfx.play('woosh2', 0.55, 1.15 + chain * 0.05)` |
+| [25523](../src/player.ts#L25523) | `beginRailVault` | `sfx.play('woosh3', 0.3, skate ? 1.1 : 1.25)` |
+| [25560](../src/player.ts#L25560) | `stepRailVault` | `sfx.play(this.supportSound()+'.walk1', 0.5, 1.15)` |
+| [25561](../src/player.ts#L25561) | `stepRailVault` | `sfx.play('ledgeGrab', 0.4, 1.15)` |
+| [25562](../src/player.ts#L25562) | `stepRailVault` | `sfx.play('woosh3', 0.3, v.skate ? 1.1 : 1.25)` |
+| [25563](../src/player.ts#L25563) | `stepRailVault` | `sfx.play(this.supportSound()+'.walk1', 0.7, 0.85)` |
+| [25564](../src/player.ts#L25564) | `stepRailVault` | `sfx.play('skateTransition', 0.55, 1.2)` |
+| [25907](../src/player.ts#L25907) | `beginBoardLedge` | `sfx.play('woosh3', 0.3, b.kind === 'grab' ? 1.0 : 1.15)` |
+| [25949](../src/player.ts#L25949) | `stepBoardLedge` | `sfx.play(this.supportSound()+'.walk1', 0.5, 1.15)` |
+| [25950](../src/player.ts#L25950) | `stepBoardLedge` | `sfx.play('ledgeGrab', b.kind === 'grab' ? 0.65 : 0.45, 1.1)` |
+| [25952](../src/player.ts#L25952) | `stepBoardLedge` | `sfx.play(this.supportSound()+'.walk0', 0.6, 0.9)` |
+| [25955](../src/player.ts#L25955) | `stepBoardLedge` | `sfx.play('woosh3', 0.3, 1.15)` |
+| [25956](../src/player.ts#L25956) | `stepBoardLedge` | `sfx.play(boardTake('boardDown'), .31)` |
+| [25956](../src/player.ts#L25956) | `stepBoardLedge` | `boardTake('boardDown')` |
+| [26053](../src/player.ts#L26053) | `railBarAir` | `sfx.play('crunch', 0.8, 0.6)` |
+| [26340](../src/player.ts#L26340) | `enterTightrope` | `sfx.play('footstep2', .55, ropeInfo.isRope ? 1.04 : 1.18)` |
+| [26341](../src/player.ts#L26341) | `enterTightrope` | `sfx.play('railLand', ropeInfo.isRope ? .16 : .24, ropeInfo.isRope ? 1.15 : 1.48)` |
+| [26441](../src/player.ts#L26441) | `stepTightrope` | `sfx.play('skateHalt', 0.55, 1.35)` |
+| [26442](../src/player.ts#L26442) | `stepTightrope` | `sfx.play('woosh2', 0.38, 1.42)` |
+| [26559](../src/player.ts#L26559) | `stepTightrope` | `sfx.play(this.supportSound()+'.walk1', 0.45, 1.05)` |
+| [26589](../src/player.ts#L26589) | `stepTightrope` | `sfx.play('footstep2', .34, speed < 0 ? 1.08 : 1.24)` |
+| [26590](../src/player.ts#L26590) | `stepTightrope` | `sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75)` |
+| [26649](../src/player.ts#L26649) | `jumpOffTightrope` | `sfx.playJump(false)` |
+| [26877](../src/player.ts#L26877) | `slipOffTightrope` | `sfx.play('railLand', 0.72, 0.56)` |
+| [26878](../src/player.ts#L26878) | `slipOffTightrope` | `sfx.play('crunch', 0.78, 0.52)` |
+| [26879](../src/player.ts#L26879) | `slipOffTightrope` | `sfx.play('takeDamage', .72, 1.36)` |
+| [26882](../src/player.ts#L26882) | `slipOffTightrope` | `sfx.play('railLand', 0.68, 0.62)` |
+| [26883](../src/player.ts#L26883) | `slipOffTightrope` | `sfx.play('crunch', 0.65, 0.64)` |
+| [26884](../src/player.ts#L26884) | `slipOffTightrope` | `sfx.play('woosh3', 0.55, 0.88)` |
+| [26887](../src/player.ts#L26887) | `slipOffTightrope` | `sfx.play('woosh3', 0.65, 0.94)` |
+| [26888](../src/player.ts#L26888) | `slipOffTightrope` | `sfx.play('railLand', 0.44, 0.72)` |
+| [27077](../src/player.ts#L27077) | `beginRailNutshotBail` | `sfx.play('railLand', heavy ? 1.0 : 0.85, heavy ? 0.44 : 0.56)` |
+| [27078](../src/player.ts#L27078) | `beginRailNutshotBail` | `sfx.play('crunch', heavy ? 1.0 : 0.88, heavy ? 0.4 : 0.5)` |
+| [27079](../src/player.ts#L27079) | `beginRailNutshotBail` | `sfx.play('takeDamage', heavy ? 1 : .85, heavy ? 1.28 : 1.38)` |
+| [27183](../src/player.ts#L27183) | `beginRailSlamBail` | `sfx.play('railLand', 1.0, 0.42)` |
+| [27184](../src/player.ts#L27184) | `beginRailSlamBail` | `sfx.play('crunch', 1.0, 0.38)` |
+| [27185](../src/player.ts#L27185) | `beginRailSlamBail` | `sfx.play('takeDamage', 1, 1.2)` |
+| [27334](../src/player.ts#L27334) | `enterWaterDeath` | `sfx.waterPlop()` |
+| [27420](../src/player.ts#L27420) | `die` | `sfx.play('death', .9)` |
+| [32287](../src/player.ts#L32287) | `syncVisual` | `sfx.play('crunch', 0.3, 1.25 + Math.random() * 0.3)` |
 
 ### src/playerSound.ts
 
@@ -916,12 +945,19 @@ These original media files are also pinned. Native park audio uses its own asset
 | [218](../src/ropeBridges.ts#L218) | `bindDeck` | `sfx.play(side==='left'?'bridgeStepLeft':'bridgeStepRight',.26+.15*Math.min(1,speed),1,.025)` |
 | [253](../src/ropeBridges.ts#L253) | `observe` | `sfx.play('bridgeLand',Math.min(.65,.3+speed*.016),1,.035)` |
 
+### src/shopifyHedgeEffects.ts
+
+| Line | Owner | Call |
+| --- | --- | --- |
+| [177](../src/shopifyHedgeEffects.ts#L177) | `step` | `sfx.setLoop('hedge', 'hedgeRustle', this.silent <= 2, this.level * 10**(-5/20), .9 + .15 * this.level)` |
+| [181](../src/shopifyHedgeEffects.ts#L181) | `dispose` | `sfx.setLoop('hedge', 'hedgeRustle', false, 0)` |
+
 ### src/shopifySkate/spineTransfer.ts
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [340](../src/shopifySkate/spineTransfer.ts#L340) | `cross` | `sfx.play('woosh2', .7)` |
-| [545](../src/shopifySkate/spineTransfer.ts#L545) | `stepExit` | `sfx.play('woosh2', .5)` |
+| [341](../src/shopifySkate/spineTransfer.ts#L341) | `cross` | `sfx.play('woosh2', .7)` |
+| [548](../src/shopifySkate/spineTransfer.ts#L548) | `stepExit` | `sfx.play('woosh2', .5)` |
 
 ### src/skateboard/discarded.ts
 
@@ -944,9 +980,9 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [568](../src/touch.ts#L568) | `buildPauseButton` | `sfx.play('footstep1', 0.32, 2.5)` |
-| [742](../src/touch.ts#L742) | `moveButton` | `sfx.play('woosh3', 0.4, 1.6)` |
-| [832](../src/touch.ts#L832) | `refreshButtons` | `sfx.play('footstep1', 0.28, b.tickRate)` |
+| [596](../src/touch.ts#L596) | `buildPauseButton` | `sfx.play('footstep1', 0.32, 2.5)` |
+| [802](../src/touch.ts#L802) | `moveButton` | `sfx.play('woosh3', 0.4, 1.6)` |
+| [894](../src/touch.ts#L894) | `refreshButtons` | `sfx.play('footstep1', 0.28, b.tickRate)` |
 
 ### src/trashcan.ts
 
@@ -975,9 +1011,10 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [168](../src/worldMapController.ts#L168) | `navigate` | `sfx.play("enemyDown", 0.22, 1.25)` |
-| [193](../src/worldMapController.ts#L193) | `beginTravel` | `sfx.play( initial.style === "boardslide" ? "skateTransition" : "stone.walk0", initial.style === "boardslide" ? 0.5 : 0.32, 1.08, )` |
-| [262](../src/worldMapController.ts#L262) | `enterSelected` | `sfx.play("enemyDown", 0.28, 0.9)` |
-| [313](../src/worldMapController.ts#L313) | `step` | `sfx.play("railLand", 0.72, 1.08)` |
-| [361](../src/worldMapController.ts#L361) | `step` | `sfx.play("skateHalt", 0.4, 1.2)` |
-| [362](../src/worldMapController.ts#L362) | `step` | `sfx.play("crystalGet", 0.2, 1.65)` |
+| [171](../src/worldMapController.ts#L171) | `navigate` | `sfx.play("enemyDown", 0.22, 1.25)` |
+| [196](../src/worldMapController.ts#L196) | `beginTravel` | `sfx.play( initial.style === "boardslide" ? "skateTransition" : "stone.walk0", initial.style === "boardslide" ? 0.5 : 0.32, 1.08, )` |
+| [265](../src/worldMapController.ts#L265) | `enterSelected` | `sfx.play("enemyDown", 0.28, 0.9)` |
+| [278](../src/worldMapController.ts#L278) | `enterGreybox` | `sfx.play("enemyDown", 0.28, 0.9)` |
+| [329](../src/worldMapController.ts#L329) | `step` | `sfx.play("railLand", 0.72, 1.08)` |
+| [377](../src/worldMapController.ts#L377) | `step` | `sfx.play("skateHalt", 0.4, 1.2)` |
+| [378](../src/worldMapController.ts#L378) | `step` | `sfx.play("crystalGet", 0.2, 1.65)` |

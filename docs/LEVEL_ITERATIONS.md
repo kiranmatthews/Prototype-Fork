@@ -19105,6 +19105,19 @@ The kerbs at the deck ends are walls now. Once the old grip's fingers no longer 
 
 **Checks.** On top of the latest main: the type check, `npm run check:levels` and `npm run check:caldera` pass. The pilot wins in 89.7 s with no deaths, landing every one of nine blows on a flat hand, with 11 s on foot, 19 s rolling, six mounts and five dismounts. The build passes, and the release fits its budget (954 MB of 1 GB). Rounds 1 to 3 were played at 1920 × 1080 in a browser, from the dev server and from the built release, with no console errors.
 
+## 2026-12-19 — Sound Check coverage passes again: a borrowed hedge recording and the conveyor
+
+Time: the request arrived at about 03:14 UTC and `npm run check:sound-check` passed at about 03:29 UTC, so about 15 minutes. The browser decode check, the build and this note followed.
+
+`check:sound-check` had failed on main since 13 December, when `ca76aa75` (Restore Shopify hedge foliage and contact effects) registered `hedgeRustle` in the mixer's `FILES` table as `../skate/assets/hedge-SWLp1Qh9.m4a`, the embedded Shopify park's own hedge recording. `coverage.mjs` requires `FILES` to equal the original assignments that `tools/player-foley/originals.json` pins at `3ff71526` (11 December), so it stopped before it could write the sound map. In a shallow clone `git log -S hedgeRustle` names `9dd0054f`, which is only the clone's boundary.
+
+- **Not an original.** The ID did not exist at the baseline, and its file is not under `public/sfx`. Adding it to the receipt's `files` would record an original assignment that never existed and would break the check that the receipt lists exactly the `public/sfx` tree. The receipt already pins the recording's hash under `otherMedia`. The `../` path loads: the release keeps `skate/assets`, and in headless Chromium the mixer decoded all 95 IDs, `hedgeRustle` among them, with no load failures. So the receipt, the audio and the game are unchanged.
+- **Borrowed instead.** `coverage.mjs` now lists `hedgeRustle` as a borrowed ID. `FILES` must equal the originals plus that list, and each borrowed path must resolve to a recording pinned under `otherMedia`. Re-pointing it, registering another path outside `public/sfx` or borrowing an unpinned file still fails; each was tried. Its listening test is Shopify Beach, the only park whose model has hedges.
+- **A second failure behind the first.** The `conveyor` component (19 December, `9f56ccbd`) had no audio plan. The belt has no sound of its own and its top is metal, so its row says to test it on Side Pipe Lab's start belt and that it has no motor sound.
+- **The sound map.** The map had been edited by hand while the generator could not run. Regenerating it adds the `hedgeRustle` and `conveyor` rows and the two hedge loop calls, and corrects the counts: 95 IDs, 104 receipt files, and 276 direct calls among 373 sites (the old table claimed 373 sites but listed 369). It drops a crate bounce that the goblin removal deleted, picks up current calls in `player.ts` and `worldMapController.ts`, and moves 267 line links. All 373 links land on their calls.
+
+**Checks.** `npm run check:sound-check` passes (`coverage.mjs` and `course.mjs`), and `tools/player-foley/browser.mjs` passes against the dev server. The build passes. The built `skate/assets/hedge-SWLp1Qh9.m4a` matches its pinned hash, and `coverage.mjs --release` passes on the build.
+
 ## 2026-12-19 — Caldera Vert: a flick at the lens, imps between the rounds, and an eruption to finish
 
 The owner's notes after playing the fight with the stomped hand:
@@ -19199,4 +19212,4 @@ A recheck then found one more stall. At easy pace an imp 2.85 m from the rider w
   - Real arrow keys braked a board in the stage's pipe to a stop and turned the rider round, and a fresh press pushed off.
   - Round 2 ran its brood (six imps spun away), three flicks and grabs, and three hits.
   - The finale ran from the roar to the fall in 18.1 s.
-- The sound coverage tool (`tools/player-foley/coverage.mjs`) fails on a hedge-rustle asset mismatch that predates this work and is not on the release path.
+- Main's Sound Check fix landed during this work. After merging it, the sound map was regenerated for this work's new sound calls (the imps', the rocks' and the lens hit's) and its moved lines, and `npm run check:sound-check` passes.
