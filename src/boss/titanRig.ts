@@ -158,6 +158,8 @@ export interface TitanColliders {
   hands: Record<Side, HandColliders>;
   head: { center: THREE.Vector3; radius: number };
   eyes: [THREE.Vector3, THREE.Vector3];
+  /** Between his upper lip and his lower teeth: where anything he spits leaves from. */
+  mouth: THREE.Vector3;
   chest: { center: THREE.Vector3; radius: number };
 }
 
@@ -403,6 +405,7 @@ const _m3 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _euler = new THRE
 const _color = new THREE.Color();
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ta = new THREE.Vector3(), _td = new THREE.Vector3(), _hm = new THREE.Matrix4();
 const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _dv = new THREE.Vector3();
+const _mouthA = new THREE.Vector3(), _mouthB = new THREE.Vector3();
 /** The turn whose +Y is `aim` and +Z is `dorsal` (made square to it); false when the two are parallel. */
 function handBasis(aim: THREE.Vector3, dorsal: THREE.Vector3, out: THREE.Quaternion): boolean {
   _hx.crossVectors(aim, dorsal);
@@ -458,8 +461,9 @@ export class TitanRig {
   readonly body: BodyControl;
   readonly colliders: TitanColliders;
   /** Glow of the weak points: each palm's eye, the gem on the back of each hand and the head's two
-   * eyes (0..1, plus a hit flash). */
-  readonly glow = { palm: { l: 0, r: 0 }, back: { l: 0, r: 0 }, eyes: .6, flash: 0, rage: 0 };
+   * eyes (0..1, plus a hit flash); `maw` the magma pooled in his open mouth and `rage` the heat of his
+   * head (0..1). */
+  readonly glow = { palm: { l: 0, r: 0 }, back: { l: 0, r: 0 }, eyes: .6, flash: 0, rage: 0, maw: 0 };
 
   private readonly specs: JointSpec[];
   private readonly rest = new Map<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }>();
@@ -475,8 +479,10 @@ export class TitanRig {
   private readonly clawMesh: THREE.InstancedMesh;
   private readonly caps: { bone: THREE.Bone; radius: number; at: 'head' | 'tail'; length: number }[] = [];
   private readonly claws: THREE.Bone[] = [];
-  private readonly headMesh: THREE.Mesh;
-  private readonly jawMesh: THREE.Mesh;
+  private readonly headMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly jawMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** Magma pooled on his tongue: seen only with the jaw open. */
+  private readonly mawMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private readonly eyeMeshes: THREE.Mesh[] = [];
   private readonly palmTargets: Record<Side, THREE.Mesh>;
   private readonly backTargets: Record<Side, THREE.Mesh>;
@@ -645,6 +651,18 @@ export class TitanRig {
     this.jawMesh.name = 'Titan jaw';
     this.jawMesh.castShadow = true;
     this.bone('jaw').add(this.jawMesh);
+    // (jaw bone frame: +Y forward and down to the chin, +Z up: a flat pool on top of the jaw, inside the head
+    // while the jaw is shut)
+    const mawGeometry = new THREE.SphereGeometry(.95 * S, 20, 12);
+    this.geometries.push(mawGeometry);
+    const mawMaterial = new THREE.MeshBasicMaterial({ color: 0xff8a24, toneMapped: false, transparent: true, opacity: 0 });
+    this.materials.push(mawMaterial);
+    this.mawMesh = new THREE.Mesh(mawGeometry, mawMaterial);
+    this.mawMesh.name = 'Titan maw';
+    this.mawMesh.position.set(0, 1.75 * S, .5 * S);
+    this.mawMesh.scale.set(1.45, 1, .5);
+    this.mawMesh.visible = false;
+    this.bone('jaw').add(this.mawMesh);
     const eyeGeometry = new THREE.SphereGeometry(.42 * S, 16, 12);
     this.geometries.push(eyeGeometry);
     for (const sx of SIDES) {
@@ -755,6 +773,7 @@ export class TitanRig {
       hands: { l: handColliders(), r: handColliders() },
       head: { center: new THREE.Vector3(), radius: 2.2 * S },
       eyes: [new THREE.Vector3(), new THREE.Vector3()],
+      mouth: new THREE.Vector3(),
       chest: { center: new THREE.Vector3(), radius: 3.6 * S },
     };
     this.sync(0);
@@ -928,7 +947,7 @@ export class TitanRig {
       this.aimJoint(headBone, this.look, .65 * body.lookWeight, .7);
     }
     headBone.quaternion.multiply(_q.setFromAxisAngle(X, -this.flinchHead * .22));
-    this.bone('jaw').quaternion.multiply(_q.setFromAxisAngle(X, -this.jawOpen * .62));
+    this.bone('jaw').quaternion.multiply(_q.setFromAxisAngle(X, -this.jawOpen * .8));
     this.object.updateMatrixWorld(true);
     // 5. Arms and hands.
     for (const side of SIDES) this.solveHand(side, dt, live, toWorld);
@@ -941,6 +960,18 @@ export class TitanRig {
     // Glow.
     this.glow.flash = Math.max(0, this.glow.flash - dt * 3);
     const eyeHeat = THREE.MathUtils.clamp(this.glow.eyes + this.glow.flash * .8, 0, 1.6);
+    // The magma in his mouth shows as the jaw drops.
+    const maw = THREE.MathUtils.clamp(this.glow.maw, 0, 1) * THREE.MathUtils.smoothstep(this.jawOpen, .08, .3);
+    this.mawMesh.visible = maw > .01;
+    this.mawMesh.material.opacity = maw;
+    this.mawMesh.material.color.setRGB(1, .45 + .35 * Math.sin(this.time * 11) ** 2 * maw, .1);
+    // His head runs hot with rage on a heartbeat, a hard thump and a softer echo, between which the stone
+    // cools back toward its grey: a steady tint would read as a different material rather than heat.
+    const beat = (this.time * 1.6) % 1;
+    const thump = Math.exp(-(((beat - .08) / .07) ** 2)) + .55 * Math.exp(-(((beat - .3) / .08) ** 2));
+    const rage = THREE.MathUtils.clamp(this.glow.rage, 0, 1) * (.1 + .72 * thump) + this.glow.flash * .35;
+    this.headMesh.material.emissive.setRGB(rage * .62, rage * .13, rage * .02);
+    this.jawMesh.material.emissive.setRGB(rage * .62, rage * .13, rage * .02);
     for (const eye of this.eyeMeshes) {
       const material = eye.material as THREE.MeshBasicMaterial;
       material.color.setRGB(1, .45 + .4 * Math.min(1, eyeHeat), .18 + .5 * Math.max(0, eyeHeat - 1));
@@ -1254,6 +1285,10 @@ export class TitanRig {
     at(head, 1.6 * this.size, this.colliders.head.center, .9 * this.size);
     at(this.bone('eye_l'), 0, this.colliders.eyes[0]);
     at(this.bone('eye_r'), 0, this.colliders.eyes[1]);
+    // The mouth: midway between the upper teeth and the lower ones, at the front of the open mouth.
+    at(head, .3 * this.size, _mouthA, 2.45 * this.size);
+    at(this.bone('jaw'), 2.25 * this.size, _mouthB, 1 * this.size);
+    this.colliders.mouth.copy(_mouthA).add(_mouthB).multiplyScalar(.5);
     at(this.bone('spine_03'), 1.2 * this.size, this.colliders.chest.center);
   }
 
@@ -1340,7 +1375,8 @@ function buildHeadGeometry(S: number): THREE.BufferGeometry {
   // Head bone frame: +Y up the head from the top of the neck, +Z out of the face. The eyes (their own
   // bones) sit at y 2.1, z 2.9, in the hollow under the brow.
   block(5.2, 4.0, 4.0, 0, 2.0, -.2, .7);           // cranium
-  block(4.8, 2.2, .9, 0, 1.15, 2.05, .35);         // the face: a flat mask below the eyes
+  block(4.8, 1.7, .9, 0, 1.4, 2.05, .35);          // the face: a flat mask below the eyes, over the mouth
+  for (const x of [-1.5, -.5, .5, 1.5]) block(.5, .42, .5, x, .44, 2.2, .1); // the upper teeth, hung from it
   block(5.6, .95, 1.5, 0, 2.95, 2.25, .4);         // brow shelf, overhanging the eyes
   block(.9, 1.5, .9, 0, 1.6, 2.65, .3);            // nose ridge between them
   block(1.5, .5, .8, 1.25, 1.42, 2.45, .2);        // the sockets' lower rims

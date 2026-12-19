@@ -44,6 +44,11 @@ export interface EncounterRider {
   launch(speed: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */
   rebound(vx: number, vy: number): void;
+  /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
+   * while a slam punches through, or on a pipe's vert air). */
+  stomped(): void;
+  /** An enemy of the encounter beaten: the ordinary points for it (a stomp's or a spin's). */
+  takedown(stomp: boolean): void;
   kill(cause: WipeoutCause, origin?: THREE.Vector3): void;
   /** Make this checkpoint (or, with null, the level's spawn) where a death returns the rider, with the
    * rider's own counters banked as reaching it would bank them. Silent: no box is broken. */

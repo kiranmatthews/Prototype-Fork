@@ -3,7 +3,9 @@ import type { BreakApartStyle } from './breakApart';
 /** Presentation severity only: damage, movement and recovery remain
  * owned by the controller. Speed is the incoming impact, before rebound. */
 export type WipeoutCause = 'balance' | 'wall' | 'trip' | 'rail' | 'landing' |
-  'pvp' | 'contact' | 'pit' | 'water' | 'blast' | 'crush' | 'lightning';
+  'pvp' | 'contact' | 'pit' | 'water' | 'blast' | 'crush' | 'lightning' |
+  // A boss's flick: the body is sent out of the play plane at the lens, whole.
+  'flick';
 
 export function selectWipeoutStyle(
   cause: WipeoutCause, _impact: number, fatal: boolean,

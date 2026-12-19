@@ -1,6 +1,6 @@
 import { releaseImageUrl } from './releaseImageUrls';
 import * as THREE from 'three';
-import type {BoulderCameraRun} from './boulderCameraRun';
+import type {LensImpactRun} from './lensRun';
 import type {GameHudFrameState} from './gameHudSurface';
 import {sfx} from './audio';
 
@@ -12,7 +12,7 @@ export class CrackedDisplay {
  private readonly right=new THREE.Vector3();
  private readonly up=new THREE.Vector3();
  private readonly rollAxis=new THREE.Vector3(0,0,1);
- private run:BoulderCameraRun|null=null;
+ private run:LensImpactRun|null=null;
  private shown=false;
  private fadeRequested=false;
  private sequence=0;
@@ -23,17 +23,22 @@ export class CrackedDisplay {
   if(this.images.length)return;
   for(const file of CRACK_VARIANTS){const image=new Image();image.src=releaseImageUrl(import.meta.env.BASE_URL+'boulder-camera/'+file);this.images.push(image);void image.decode().catch(()=>{});}
  }
- begin(run:BoulderCameraRun,camera:THREE.Camera):void {
+ begin(run:LensImpactRun,camera:THREE.Camera):void {
   this.reset();this.prepare();this.run=run;this.rotation.copy(camera.quaternion);
   this.right.set(1,0,0).applyQuaternion(this.rotation);this.up.set(0,1,0).applyQuaternion(this.rotation);
   this.variant=this.sequence++%CRACK_VARIANTS.length;
  }
  frame(camera:THREE.Camera):boolean {
   const run=this.run;if(!run)return false;
-  const approaching=!run.hit;
-  sfx.setLoop('camera-boulder','boulderCameraRush',approaching,.22+.48*Math.min(1,run.elapsed/run.duration),.85+.35*Math.min(1,run.elapsed/run.duration));
+  const approaching=!run.hit,rush=run.sounds?run.sounds.rush:'boulderCameraRush';
+  if(rush)sfx.setLoop('camera-boulder',rush,approaching,.22+.48*Math.min(1,run.elapsed/run.duration),.85+.35*Math.min(1,run.elapsed/run.duration));
+  // (a shot its owner places every frame: the kick and shake go on top of it as it is now)
+  if(run.track){run.track(camera);this.rotation.copy(camera.quaternion);this.right.set(1,0,0).applyQuaternion(this.rotation);this.up.set(0,1,0).applyQuaternion(this.rotation);}
   if(approaching)return false;
-  if(!this.shown){this.shown=true;this.impacts++;sfx.play('boulderCameraHit'+(this.variant+1),1,1,0);}
+  if(!this.shown){
+   this.shown=true;this.impacts++;
+   const hits=run.sounds?.hits;sfx.play(hits?.length?hits[this.variant%hits.length]:'boulderCameraHit'+(this.variant+1),1,1,0);
+  }
   const t=run.hitAge,fade=Math.exp(-t*9),kick=1.8*(1-Math.exp(-t*48))*Math.exp(-t*4);
   camera.position.copy(run.cameraPosition).addScaledVector(run.cameraDirection,-kick)
    .addScaledVector(this.right,Math.sin(t*73)*.18*fade).addScaledVector(this.up,Math.sin(t*91)*.14*fade);

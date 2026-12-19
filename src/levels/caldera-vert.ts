@@ -11,9 +11,9 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  * world, the titan and the lens round them and hands the rider the pull the motion would have given
  * him. The rider always walks and rides static ground.
  *
- * Each round starts at its own stop: the spawn for the first, then the checkpoints in order. The
- * encounter owns those checkpoints (no box is drawn or broken): a death goes back to the start of the
- * round, and K / L step between the rounds.
+ * Each round starts at its own stop: the spawn for the first, then the checkpoints in order, and the
+ * finale at the last. The encounter owns those checkpoints (no box is drawn or broken): a death goes
+ * back to the start of the round (or of the finale), and K / L step between the rounds and the finale.
  */
 
 /** The stage, in its own frame. The pipe's cross section is centred on x = 0. */
@@ -55,6 +55,8 @@ const components: CustomComponent[] = [
   // Round 2 begins by the west coping (his grip takes the far end of that deck), round 3 by the east one.
   { t: 'checkpoint', p: [r(-TITAN_LIP_X - 1.6), TITAN_DECK_Y, 0], grp: GR.rounds, nm: 'Round 2: the grip' },
   { t: 'checkpoint', p: [r(TITAN_LIP_X + 1.6), TITAN_DECK_Y, 0], grp: GR.rounds, nm: 'Round 3: the toss' },
+  // The finale (his rocks, spun back at him) begins on the pipe's floor.
+  { t: 'checkpoint', p: [-1.2, 0, 0], grp: GR.rounds, nm: 'Finale: the eruption' },
   // Victory completes on the titan's defeat, not here: the gate only says where the results stand the rider.
   { t: 'gate', p: [0, 0, 0], yaw: 90, invisible: true, grp: GR.rounds, nm: 'Logical exit · the fight ends on the final blow' },
   // One line, read left to right.

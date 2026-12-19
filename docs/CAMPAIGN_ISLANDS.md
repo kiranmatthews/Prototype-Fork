@@ -21,7 +21,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Waterfall Climb | `waterfall-climb` |
 | | Uga Ambush | Former Carlisle Coast · `test` |
 | | The Merchant Wreck | The Drowned Crown · `drowned-crown` |
-| | High Chief Uga Ha ku — boss | Caldera Vert · `caldera-vert` (a side-on halfpipe stage that a titan rocks, tilts in one hand and tosses, fought in grey box over three rounds; the slot keeps its saved progress key `crab-chief`) |
+| | High Chief Uga Ha ku — boss | Caldera Vert · `caldera-vert` (a side-on halfpipe stage that a titan rocks, tilts in one hand and tosses, fought in grey box over three rounds, with waves of his imps between them and an eruption of spat rocks to finish; the slot keeps its saved progress key `crab-chief`) |
 | Spooky Shores | Deadwater Park | Deadwater Park · `waterpark` |
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Ghost Train | Coming Soon (course deleted 17 December 2026; the slot keeps `ghost-train`) |

@@ -11,12 +11,15 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 //
 // Part one leaves the controls alone: nothing may be won that way, and the fight must kill a rider who
 // stands still with one of his blows (not a fall), then stand him back at the spawn.
-// Part two steps the debug stops (K and L): each is a round, at its own checkpoint.
+// Part two steps the debug stops (K and L): each round, and the finale, at its own checkpoint.
 // Part three plays the fight by device input alone, on foot and on the board, from the first round to
-// his fall: getting on and off the board, dropping in, pumping, popping out, and stomping each hand he
-// leaves lying flat on a deck (the only part of him that can be struck).
+// his fall: getting on and off the board, dropping in, pumping, popping out, stomping each hand he
+// leaves lying flat on a deck, spinning his imps off the stage between rounds, and in the finale
+// spinning his rocks back into his face.
 const ID = 'caldera-vert', SLOT = 'crab-chief';
-const MOVES = { 1: ['hammer', 'punch'], 2: ['poke', 'grab'], 3: ['toss', 'bite'] };
+const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'bite', 'fury', 'volley', 'defeat'] };
+/** Moves that belong to more than one round. */
+const SHARED = new Set(['brood']);
 
 await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
@@ -44,11 +47,12 @@ await withBlockworksRuntime(async r => {
   assert.equal(r.source.encounter, 'titan'); assert.ok(boss, 'the level owns its encounter');
   const kinds = r.source.components.map(c => c.t);
   assert.equal(kinds.filter(k => k === 'gate').length, 1, 'one gate');
-  assert.equal(kinds.filter(k => k === 'checkpoint').length, 2, 'a checkpoint for rounds two and three');
+  assert.equal(kinds.filter(k => k === 'checkpoint').length, 3, 'a checkpoint for rounds two and three, and the finale');
   assert.equal(l.halfpipes.length, 1); assert.equal(l.halfpipes[0].sideOn, true, 'the pipe is side on');
   assert.ok(r.source.killY < -20, 'killY sits far under the stage');
-  assert.equal(l.checkpoints.length, 2);
+  assert.equal(l.checkpoints.length, 3);
   assert.ok(l.checkpoints[0].spawnPos.x < -LIP && l.checkpoints[1].spawnPos.x > LIP, 'round two starts on the west deck, three on the east');
+  assert.ok(Math.abs(l.checkpoints[2].spawnPos.x) < LIP - 2 && l.checkpoints[2].spawnPos.y < .5, 'the finale starts on the pipe floor');
   assert.ok(p.grounded && !p.freeSkate, 'the rider starts on foot');
   assert.ok(p.pos.x < -LIP && Math.abs(p.pos.y - DECK) < .3, 'on the west deck');
   const spawn = p.pos.clone();
@@ -73,7 +77,11 @@ await withBlockworksRuntime(async r => {
       // (the hand he left flat, as it lay when the step began: a hit lifts it away within the step)
       const flat = before.solids.find(solid => solid.name.includes('flat hand'));
       events.push({ t: time(), hit: d.health, window: before.window, rider: pos, flat: flat ? [flat.x0, flat.x1, flat.y1].map(round) : null });
-      if (d.health < last.health) {
+      if (d.health < last.health && before.finale) {
+        // (the finale: a rock spun back into his face takes a third of his last point)
+        assert.ok(Math.abs(last.health - d.health - 1 / 3) < 1e-6, `a rock, a third of a point (${last.health} -> ${d.health})`);
+        events[events.length - 1].rock = true;
+      } else if (d.health < last.health) {
         assert.equal(d.health, last.health - 1, 'one blow, one point');
         assert.ok(last.vulnerable, 'only an open window can be struck');
       }
@@ -102,7 +110,7 @@ await withBlockworksRuntime(async r => {
 
   // Part two. The debug stops are the rounds, each at its own checkpoint, from wherever he stands.
   const stops = [];
-  for (const dir of [1, 1, 1, -1, -1, -1]) {
+  for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) {
     const moved = p.warpCheckpoint(l, dir);
     // (a debug stop sets the round's health itself: no blow was struck)
     d = boss.diagnostics; Object.assign(last, { health: d.health, round: d.round, vulnerable: d.vulnerable });
@@ -110,15 +118,15 @@ await withBlockworksRuntime(async r => {
     stops.push({ dir, moved, round: d.round, health: d.health, x: round(p.pos.x) });
   }
   assert.deepEqual(stops.map(s => [s.moved, s.round, s.health]),
-    [[true, 2, 6], [true, 3, 3], [false, 3, 3], [true, 2, 6], [true, 1, 9], [false, 1, 9]], JSON.stringify(stops));
-  assert.ok(stops[0].x < -LIP && stops[1].x > LIP && stops[4].x < -LIP, 'each round at its own stop');
+    [[true, 2, 6], [true, 3, 3], [true, 3, 1], [false, 3, 1], [true, 3, 3], [true, 2, 6], [true, 1, 9], [false, 1, 9]], JSON.stringify(stops));
+  assert.ok(stops[0].x < -LIP && stops[1].x > LIP && Math.abs(stops[2].x) < LIP && stops[6].x < -LIP, 'each round, and the finale, at its own stop');
   for (let i = 0; i < 30; i++) d = step({});
   assert.equal(p.state === 'dead', false);
 
   // Part three. A rider who reads the blow in hand and plays the stage: the pipe is home; a blow into it
   // sends him out over a coping; a deck is played on foot (braked off the board, run, jumped) and the
   // pipe taken back at a coping, where the board waits and Jump drops in.
-  const bot = { px: null, py: null, popped: false, popT: 0, tapT: 0, chargeT: 0, jump: false };
+  const bot = { px: null, py: null, popped: false, popT: 0, tapT: 0, chargeT: 0, jump: false, spin: false };
   const pilot = () => {
     const d = boss.diagnostics, x = p.pos.x, ax = Math.abs(x), side = x >= 0 ? 1 : -1;
     const board = p.freeSkate, ground = p.grounded && p.state === 'ride', air = p.state === 'air';
@@ -131,10 +139,12 @@ await withBlockworksRuntime(async r => {
     let want = 'pipe', avoid = 0, target = 0;
     if ((d.move === 'punch' || d.move === 'bite') && pending) want = 'deck';
     if ((d.move === 'hammer' || d.move === 'grab') && pending) avoid = d.side;
-    if (d.move === 'poke' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
-    if (d.move === 'flick' && pending) avoid = 1;
+    if (d.move === 'flick' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
+    if (d.move === 'swat' && pending) avoid = 1;
     if (d.move === 'toss' && d.extra && d.beat <= 1) avoid = 2; // a clap: both deck ends
     if (d.move === 'toss' && d.beat === 3) avoid = d.side; // the slap after the catch
+    // The finale is played standing on a deck, on foot: his rocks are aimed where the rider will be.
+    if (d.move === 'fury' || d.move === 'volley') want = 'deck';
     const flat = d.solids.find(s => s.name.includes('flat'));
     if (d.vulnerable && d.window === 'back' && flat) { want = 'hand'; target = (flat.x0 + flat.x1) / 2; }
     if (onDeck && (avoid === side || avoid === 2) && want !== 'deck') want = 'pipe';
@@ -187,6 +197,12 @@ await withBlockworksRuntime(async r => {
       out.jumpHeld = board && ax < LIP; // X held throughout: it pumps every face and drives the flat
       bot.popped = false; bot.popT = 0;
     }
+    // Square for an imp within reach, or a rock coming in: a tap (the spin is read as it is pressed).
+    const reach = (ix, iy) => Math.abs(ix - x) < 2.4 && iy < p.pos.y + 2 && iy > p.pos.y - 1.6;
+    const imp = d.imps.some(i => i.state !== 'flung' && i.state !== 'squash' && i.state !== 'drop' && reach(i.x, i.y));
+    const rock = d.bomb.state === 'fly' && Math.hypot(d.bomb.x - x, d.bomb.y - (p.pos.y + .9)) < 2.4;
+    out.spinHeld = (imp || rock) && !bot.spin;
+    bot.spin = out.spinHeld;
     bot.jump = out.jumpHeld;
     return out;
   };
@@ -197,7 +213,7 @@ await withBlockworksRuntime(async r => {
   Object.assign(feet, { walked: 0, rode: 0, mounts: 0, dismounts: 0 });
   for (const set of Object.values(seen)) set.clear();
   try {
-    for (let i = 0; i < 60 * 240 && p.state !== 'finished'; i++) d = step(pilot());
+    for (let i = 0; i < 60 * 300 && p.state !== 'finished'; i++) d = step(pilot());
   } catch (e) { errors.push(String(e)); }
   d = boss.diagnostics;
   const report = { frames: r.frame, seconds: time(), fightSeconds: round((r.frame - partThree) * dt), state: p.state,
@@ -210,20 +226,24 @@ await withBlockworksRuntime(async r => {
   assert.equal(p.state, 'finished', 'his fall finishes the level');
   assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.round, 3);
   assert.ok(report.deaths <= 2, `a rider who reads his blows survives the fight (${report.deaths} deaths)`);
-  assert.ok(report.fightSeconds < 180, `the fight is over in three minutes (${report.fightSeconds} s)`);
-  // Nine blows took him down. (A death gives a round's points back and they are struck again, so count the blows
-  // that took him to a new low.)
-  const hits = events.filter(e => 'hit' in e);
-  const lows = hits.filter((e, i) => hits.slice(0, i).every(h => h.hit > e.hit));
-  assert.deepEqual(lows.map(e => e.hit), [8, 7, 6, 5, 4, 3, 2, 1, 0], `nine blows (${JSON.stringify(hits.map(e => e.hit))})`);
-  // Every one landed on the back of a hand he left lying flat, the rider on it within the hit test's own reach
+  assert.ok(report.fightSeconds < 240, `the fight is over in four minutes (${report.fightSeconds} s)`);
+  // Eight stomps took him to his last point, and three rocks spun back into his face took that. (A death gives
+  // a round's points back and they are struck again, so count the blows that took him to a new low.)
+  const hits = events.filter(e => 'hit' in e), stomps = hits.filter(e => !e.rock), rocks = hits.filter(e => e.rock);
+  const lows = list => list.filter((e, i) => list.slice(0, i).every(h => h.hit > e.hit)).map(e => round(e.hit));
+  assert.deepEqual(lows(stomps), [8, 7, 6, 5, 4, 3, 2, 1], `eight stomps (${JSON.stringify(stomps.map(e => e.hit))})`);
+  assert.deepEqual(lows(rocks), [.67, .33, 0], `three rocks (${JSON.stringify(rocks.map(e => e.hit))})`);
+  // Every stomp landed on the back of a hand he left lying flat, the rider on it within the hit test's own reach
   // (stood on it, or slammed onto it).
   const onFlat = e => e.window === 'back' && !!e.flat && e.rider[0] + .5 > e.flat[0] && e.rider[0] - .5 < e.flat[1] &&
     e.rider[1] > e.flat[2] - .6 && e.rider[1] < e.flat[2] + 1.2;
-  assert.ok(hits.every(onFlat), `each on the back of a flat hand (${JSON.stringify(hits)})`);
+  assert.ok(stomps.every(onFlat), `each stomp on the back of a flat hand (${JSON.stringify(stomps)})`);
+  // Both broods were beaten, not outwaited.
+  assert.deepEqual(d.broodDone, [true, true], 'the brood of rounds two and three beaten');
+  assert.equal(d.broodTimeouts, 0, 'no wave ran out its time');
   // Every round threw the blows that belong to it, and none from another round.
   for (const n of [1, 2, 3]) for (const move of MOVES[n]) assert.ok(seen[n].has(move), `round ${n}: ${move}`);
-  for (const n of [1, 2, 3]) for (const move of seen[n])
+  for (const n of [1, 2, 3]) for (const move of seen[n]) if (!SHARED.has(move))
     assert.ok(!Object.entries(MOVES).some(([m, list]) => +m !== n && list.includes(move)), `round ${n} threw ${move}`);
   // On and off the board: he walked the decks, rode the pipe, and took and left the board by himself.
   assert.ok(feet.walked > 60 && feet.rode > 60, `walked and rode (${JSON.stringify(feet)})`);
@@ -231,5 +251,5 @@ await withBlockworksRuntime(async r => {
   // The stage is thrown about but stays a pipe that can be ridden: it never goes over.
   assert.ok(worstRho > .15 && worstRho < .45, `tilt ${worstRho}`);
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
-  console.log('PASS Caldera Vert: the boss slot and its side-on stage, a blow for an idle rider, the round stops, and an input-only win on foot and on the board over all three rounds.');
-}, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 30000 });
+  console.log('PASS Caldera Vert: the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
+}, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });

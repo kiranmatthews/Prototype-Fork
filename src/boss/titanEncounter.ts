@@ -3,8 +3,11 @@ import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint, CustomLevelData, Level } from '../level';
 import { TITAN_DECK_Y, TITAN_END_X, TITAN_LIP_X, TITAN_STAGE } from '../levels/caldera-vert';
 import { colossusVoice as voice } from './calderaVoice';
+import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
 import { TitanArena, type TitanMark } from './titanArena';
+import { TitanBrood, type ImpPace } from './titanBrood';
+import { MagmaBomb, TitanEmbers } from './titanMagma';
 import { DIGITS, HAND_SHAPES, SIDES, TitanRig, copyHandShape, createHandShape, type HandShape, type Side } from './titanRig';
 import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStage';
 
@@ -15,18 +18,25 @@ import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStag
 // would do to a rider is handed to the rider as a pull (EncounterRider.frame) or a throw (launch),
 // measured from the stage's own motion, so every round's stage behaves the way it is drawn.
 //
-// His one weak point is the back of his hand. Each opening is a hand left lying flat on a deck, glowing
-// hot with the gem on its back alight: stand on it or slam onto it. Nothing else of him can be struck.
+// Through the three rounds his one weak point is the back of his hand. Each opening is a hand left lying flat
+// on a deck, glowing hot with the gem on its back alight: stand on it or slam onto it. Nothing else of him can be
+// struck, until the finale, where his own rocks, spun back into his mouth, take his last point.
 //
 // Round 1, THE SEE-SAW. The stage rocks on a pillar. He slaps the deck you are on: the far end kicks up
 // and throws whoever stands on it into the air, and the hand stays stuck flat on the deck it hit. Now
 // and then his fist drives down into the pipe instead.
 // Round 2, THE GRIP. He tears the stage off the pillar and holds it by its west end. It sways and tilts
-// on slick decks; the free east end drops into the abyss. His other hand pokes, flicks and grabs: a grab
-// comes down flat on the east deck and stays there.
+// on slick decks; the free east end drops into the abyss. His other hand flicks the rider off the stage from
+// behind, at the lens, swats a loiterer off the east end and grabs: a grab comes down flat on the east deck
+// and stays there.
 // Round 3, THE TOSS. He holds the stage by both ends and throws it up and catches it; in the air the
 // stage is light and airs float. Each catch, he slaps the deck you are on flat with one hand while the
 // other holds the stage. Between tosses he bites into the pipe and claps the deck ends.
+// Between the rounds, THE BROOD: his imps (titanBrood) are thrown onto the stage from his free hand, or crawl
+// out of his grip, two waves of them; a spin flings one off, a jump squashes one. Then his blows resume.
+// The finale, THE ERUPTION: two stomps into round three he roars and spits molten rock at the rider. A spin
+// sends a rock back into his face; the third rock he catches in his teeth and spits straight back, and the
+// rock that comes back from that one ends him. Nothing of the finale is a hand on a deck.
 //
 // Every blow is announced on the stage first (titanArena marks); every hand that strikes is pinned to
 // where the rules say it lands; the colliders a rider stands on are the hands themselves.
@@ -71,6 +81,13 @@ const SLAP_LEAVE = .65;
 /** A clap's wrists: the palms stand up from just over the decks. (Three metres down, as they were, the hands came in
  * through the ends of the stage and stood half sunk in its decks.) */
 const CLAP_Y = DECK + .3;
+// The flick: the cocked middle finger's knuckle sits this far over the floor at the mark, and this far behind the
+// play plane (its curled finger hangs behind the stage's back face, z -3), so the straightened finger crosses the
+// plane at a body's height.
+const FLICK_Y = 1.45, FLICK_Z = -5.2;
+/** The flick's reach: half its width along the stage, and how far over the finger's line it still strikes (a jump
+ * that keeps the feet above that clears it); and how long before the snap its mark stops following the rider. */
+const FLICK_HALF = .8, FLICK_OVER = .6, FLICK_LOCK = .5;
 const flatShape = (edit: (shape: HandShape) => void): HandShape => { const shape = createHandShape(HAND_SHAPES.slam); edit(shape); return shape; };
 /** A hand slapped down flat, its thumb kept in to the palm: splayed, the thumb lay over the coping into the pipe. */
 const FLAT_SLAM = flatShape(shape => { shape.thumb = .75; shape.curl.thumb = [.4, .65, .6]; });
@@ -94,17 +111,36 @@ const GRIP_LIFT = 4.5;
 const HOLD_POINT: Vec2 = { x: 0, y: .75 };
 const HOLD_LIFT = 2.7;
 const TOSS_SPEED = 16, TOSS_GRAVITY = 22;
+// Between rounds: the brood. Each wave's size and pace (the second of each pair quicker), and how long a wave
+// may last before the imps left pop of themselves.
+const PACE_EASY: ImpPace = { hop: 1.2, air: .36, ground: .2, reach: 2.8, crouch: .5, lunge: 3.2 };
+const PACE_BRISK: ImpPace = { hop: 1.35, air: .33, ground: .14, reach: 3.1, crouch: .42, lunge: 3.5 };
+const PACE_FAST: ImpPace = { hop: 1.5, air: .3, ground: .1, reach: 3.3, crouch: .36, lunge: 3.8 };
+const BROOD: Record<2 | 3, readonly { count: number; pace: ImpPace }[]> = {
+  2: [{ count: 3, pace: PACE_EASY }, { count: 3, pace: PACE_BRISK }],
+  3: [{ count: 4, pace: PACE_BRISK }, { count: 4, pace: PACE_FAST }],
+};
+const BROOD_LIMIT = 30;
+/** Where his round-two hand drops them: spread over the stage, away from the rider. */
+const BROOD_SPOTS = [-11.5, -9, -4.6, -1.6, 1.6, 4.6, 9, 11.5] as const;
+// The finale: his eyes' height over the pipe, each rock's inhale and flight by rocks returned so far, how far a
+// spin reaches for a rock, how fast a returned rock flies home, and how far a rock that lands bursts.
+const FACE_Y = DECK + 13;
+const VOLLEY_INHALE = [1.05, .9, .8] as const, VOLLEY_FLIGHT = [1.5, 1.28, 1.1] as const, VOLLEY_SPITBACK = .9;
+const RETURN_REACH = 3, RETURN_FLIGHT = .5, BLAST_REACH = 1.5;
 
 const HINTS = {
   hand: 'Get clear of his hand!',
   pipe: 'Out of the pipe!',
   slick: 'Slick deck! Mind the tilt!',
-  finger: 'Dodge his finger!',
+  flick: 'Dodge his flick!',
   grab: 'Dodge his grab!',
   stomp: 'Stomp his hand!',
-  flick: 'Clear the deck end!',
+  swat: 'Clear the deck end!',
   toss: 'Ride the toss!',
   clap: 'Stay inside the lips!',
+  imps: 'Spin or stomp the imps!',
+  volley: 'Spin the rock back at him!',
 } as const;
 
 /** The pipe's surface height under level x. */
@@ -123,8 +159,8 @@ const sideSign = (side: Side): number => (side === 'l' ? 1 : -1);
 interface Box2 { x0: number; x1: number; y0: number; y1: number; }
 interface Hazard { box: Box2; cause: WipeoutCause; }
 
-type MoveKind = 'intro' | 'ready' | 'idle' | 'hammer' | 'punch' | 'tear' | 'poke' | 'flick' | 'grab' | 'shift'
-  | 'toss' | 'bite' | 'defeat';
+type MoveKind = 'intro' | 'ready' | 'idle' | 'hammer' | 'punch' | 'tear' | 'flick' | 'swat' | 'grab' | 'shift'
+  | 'toss' | 'bite' | 'brood' | 'fury' | 'volley' | 'defeat';
 
 interface Move {
   kind: MoveKind;
@@ -253,6 +289,7 @@ export class TitanEncounter implements BossEncounter {
   private readonly riderVel = new THREE.Vector3();
   private riderFresh = true;
   private riderSupported = false;
+  private riderGuarded = false;
   private lift = 0;
   /** Seconds the rider has spent on the east deck's free end (round 2). */
   private loiter = 0;
@@ -302,8 +339,9 @@ export class TitanEncounter implements BossEncounter {
   /** A move that places his whole body itself (rising, sinking) sets this for the step. */
   private readonly bodyForce = new THREE.Vector3();
   private bodyForced = false;
-  /** The toss's vertical speed. */
+  /** The toss's vertical speed, and the held stage's roll rate (a blow in the finale loosens his grip). */
   private tossRate = 0;
+  private tossRhoRate = 0;
   private readonly lookWant = new THREE.Vector3();
   private lookOn = 0;
   private pitchWant = 0;
@@ -311,16 +349,32 @@ export class TitanEncounter implements BossEncounter {
   // Hands.
   private readonly intents: Record<Side, HandIntent>;
   private readonly idleShapes: Record<Side, HandShape>;
-  /** Measured, in level space: each wrist, index fingertip and the box the hand fills. */
+  /** Measured, in level space: each wrist and the box the hand fills. */
   private readonly wristL: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
-  private readonly tipL: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
   private readonly handBox: Record<Side, Box2> = { l: { x0: 0, x1: 0, y0: 0, y1: 0 }, r: { x0: 0, x1: 0, y0: 0, y1: 0 } };
-  /** Contact offsets (level): the lowest middle of a fist and the index tip, from the wrist. */
+  /** Contact offset (level): the lowest middle of a fist, from the wrist. */
   private readonly knuckleOffset: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(0, -8.4, 0), r: new THREE.Vector3(0, -8.4, 0) };
-  private readonly pokeOffset: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(0, -16, 0), r: new THREE.Vector3(0, -16, 0) };
+  /** Measured, in level space: each middle finger's knuckle and tip (the flicking finger). */
+  private readonly flickKnuckle: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+  private readonly flickTip: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
   private readonly hazards: Hazard[] = [];
   private readonly marks: TitanMark[];
-  /** A pointing hand's learned aim correction (level x), so its fingertip lands on its mark. */
+  // The brood, the finale's rock and the embers both throw.
+  private readonly embers = new TitanEmbers();
+  private readonly brood: TitanBrood;
+  private readonly bomb: MagmaBomb;
+  private bombEvent: 'landed' | 'arrived' | null = null;
+  /** Each round's brood beaten (rounds two and three): a death after it does not bring it back. */
+  private readonly broodDone = [false, false, false, false];
+  /** The finale: due once round three's second stomp lands, begun, and how many rocks have come back to him. */
+  private finaleDue = false;
+  private finale = false;
+  private volleyHits = 0;
+  /** Waves that ran out of time and popped (a test reads it: every wave should be beaten). */
+  private broodTimeouts = 0;
+  /** His mouth, in level space. */
+  private readonly mouth = new THREE.Vector3();
+  /** The flicking hand's learned aim correction (level x, y): what its cocked knuckle missed the mark by. */
   private readonly aimFix: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
 
   constructor(level: Level, root: THREE.Object3D, data: CustomLevelData | null) {
@@ -331,10 +385,12 @@ export class TitanEncounter implements BossEncounter {
     this.rig.object.position.copy(HOME);
     this.arena = new TitanArena();
     this.world.add(this.arena.world, this.rig.object);
-    root.add(this.world, this.arena.stage);
+    this.brood = new TitanBrood(titanSurfaceY, this.embers, { lip: LIP, end: END });
+    this.bomb = new MagmaBomb(this.embers);
+    root.add(this.world, this.arena.stage, this.brood.group, this.bomb.group, this.embers.mesh);
     this.marks = this.arena.marks;
-    // His checkpoints are the round starts: invisible and untouchable, banked by the fight itself.
-    this.checkpoints = level.checkpoints.slice(0, 2);
+    // His checkpoints are the round starts and the finale's: invisible and untouchable, banked by the fight itself.
+    this.checkpoints = level.checkpoints.slice(0, 3);
     // They are the rounds' starts, not crates: hidden from the first frame (the level's reveal is drawn before
     // its first step), and again when a crate sculpt still loading arrives and shows itself. (Their boxes stay
     // until the first step: the level reads them to settle its crate layout and spawn.)
@@ -371,7 +427,7 @@ export class TitanEncounter implements BossEncounter {
   get frameMatrix(): THREE.Matrix4 { return this.frame.matrix; }
   get frameInverse(): THREE.Matrix4 { return this.frame.inverse; }
   get frameQuaternion(): THREE.Quaternion { return this.frame.quaternion; }
-  get checkpointStop(): number { return this.round - 1; }
+  get checkpointStop(): number { return this.finale ? 3 : this.round - 1; }
 
   scaleTime(dt: number): number {
     if (this.hitStop <= 0) return dt;
@@ -388,6 +444,9 @@ export class TitanEncounter implements BossEncounter {
     const dt = this.lastPresent > 0 ? Math.min(.1, Math.max(0, now - this.lastPresent)) : 0;
     this.lastPresent = now;
     this.arena.present(dt);
+    this.brood.present(alpha);
+    this.bomb.present(alpha, now);
+    this.embers.present(alpha);
   }
 
   setViewport(height: number): void { this.viewport = height; }
@@ -429,19 +488,26 @@ export class TitanEncounter implements BossEncounter {
   reset(hard: boolean): void {
     if (hard) {
       this.health = MAX_HEALTH; this.round = 1; this.defeated = false; this.canFinish = false; this.firstHammer = true; this.firstPunch = true;
+      this.broodDone.fill(false); this.finale = false;
     } else if (!this.defeated) {
-      // Back to the start of the round the blows so far have reached (a round won but not yet begun counts).
-      this.round = clamp(1 + Math.floor((MAX_HEALTH - this.health) / 3), 1, 3);
-      this.health = ROUND_HEALTH[this.round - 1];
+      if (this.finale) { this.round = 3; this.health = 1; } else {
+        // Back to the start of the round the blows so far have reached (a round won but not yet begun counts).
+        this.round = clamp(1 + Math.floor((MAX_HEALTH - this.health) / 3), 1, 3);
+        this.health = ROUND_HEALTH[this.round - 1];
+      }
     }
-    this.startRound(this.round, hard ? 'intro' : this.defeated ? 'defeat' : 'ready', true);
+    this.finaleDue = false;
+    this.startRound(this.round, hard ? 'intro' : this.defeated ? 'defeat' : this.finale ? 'fury' : 'ready', true);
   }
 
+  /** A debug stop: rounds one to three from their starts, or (4) the finale. */
   debugRound(round: number): void {
-    const r = clamp(Math.round(round), 1, 3);
-    this.defeated = false; this.canFinish = false;
-    this.health = ROUND_HEALTH[r - 1];
-    this.startRound(r, 'ready', true);
+    const r = clamp(Math.round(round), 1, 4);
+    this.defeated = false; this.canFinish = false; this.finaleDue = false;
+    this.finale = r === 4;
+    for (let n = r; n <= 3; n++) this.broodDone[n] = false; // (a round warped to opens with its brood)
+    this.health = r === 4 ? 1 : ROUND_HEALTH[r - 1];
+    this.startRound(Math.min(3, r), r === 4 ? 'fury' : 'ready', true);
   }
 
   private startRound(round: number, opening: MoveKind, settle: boolean): void {
@@ -452,8 +518,11 @@ export class TitanEncounter implements BossEncounter {
     this.setSlick(round > 1);
     this.rho = 0; this.rhoRate = 0; this.pressing = 0; this.bounce = 0; this.bounceRate = 0;
     this.swayT = 0; this.swayGain = 0; this.swayPhase = 0; this.swayAmp = .1; this.jolt = 0; this.joltRate = 0;
-    this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.breath = 0; this.breathRate = 0;
+    this.tossY = 0; this.tossRho = 0; this.tossRate = 0; this.tossRhoRate = 0; this.breath = 0; this.breathRate = 0;
     this.window = 0; this.windowKind = null; this.vulnerable = false;
+    this.brood.clear(); this.bomb.clear(); this.embers.clear(); this.bombEvent = null;
+    this.volleyHits = 0;
+    this.rig.glow.maw = 0; this.rig.glow.rage = this.finale ? .3 : 0;
     this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.lookOn = 0; this.pitchWant = 0;
     this.loiter = 0; this.lift = 0; this.hint = null;
     this.rig.glow.palm.l = this.rig.glow.palm.r = 0;
@@ -464,6 +533,7 @@ export class TitanEncounter implements BossEncounter {
     for (const solid of this.solidList) solid.park();
     this.bankDue = true;
     this.move = TitanEncounter.blankMove(opening);
+    if (opening === 'fury') this.move.windup = 1.6;
     if (settle) {
       this.restPose(round, this.frame.pose);
       this.frame.settle();
@@ -489,6 +559,7 @@ export class TitanEncounter implements BossEncounter {
       if (at >= 0) this.level.groundMeshes.splice(at, 1);
     }
     this.solidGeometry.dispose(); this.solidMaterial.dispose();
+    this.brood.dispose(); this.bomb.dispose(); this.embers.dispose();
     this.arena.dispose();
     this.rig.dispose();
     this.world.removeFromParent();
@@ -506,6 +577,11 @@ export class TitanEncounter implements BossEncounter {
       slick: this.slick, lift: +this.lift.toFixed(2), pressing: this.pressing, viewport: this.viewport,
       windowSide: this.windowSide, windowLeft: +this.window.toFixed(2), side: this.move.s, extra: this.move.extra,
       beat: this.move.beat,
+      imps: this.brood.diagnostics, broodDone: this.broodDone.slice(2), broodTimeouts: this.broodTimeouts,
+      finale: this.finale, volleyHits: this.volleyHits,
+      bomb: { state: this.bomb.state, x: +this.bomb.pos.x.toFixed(2), y: +this.bomb.pos.y.toFixed(2),
+        tx: +this.bomb.to.x.toFixed(2), ty: +this.bomb.to.y.toFixed(2) },
+      mouth: this.mouth.toArray().map(v => +v.toFixed(2)),
       rig: this.rig.diagnostics,
     };
   }
@@ -515,21 +591,46 @@ export class TitanEncounter implements BossEncounter {
   interact(dt: number, rider: EncounterRider): void {
     const p = rider.position;
     if (this.riderFresh) { this.riderPrev.copy(p); this.riderFresh = false; }
+    const prevY = this.riderPrev.y;
     this.riderVel.copy(p).sub(this.riderPrev).divideScalar(Math.max(1e-4, dt));
     this.riderPrev.copy(p);
     this.riderPos.copy(p);
     this.riderSupported = rider.supported;
+    this.riderGuarded = rider.guarded;
     if (this.bankDue) {
-      rider.bank(this.round === 1 ? null : this.checkpoints[this.round - 2] ?? null);
+      const stop = this.checkpointStop;
+      rider.bank(stop === 0 ? null : this.checkpoints[stop - 1] ?? null);
       this.bankDue = false;
     }
     if (!rider.alive) { this.riderDown(); return; }
     this.riderDead = false;
     this.applyFrame(dt, rider);
     if (rider.alive) this.applyHazards(rider);
+    if (rider.alive && !this.defeated) this.brood.contact(rider, prevY);
+    if (rider.alive) this.applyRock(rider);
     // (a blow kills on this step, and a dead rider is not stepped again until he stands back up)
     if (!rider.alive) { this.riderDown(); return; }
     this.applyHits(rider);
+  }
+
+  /** The finale's rock against the rider: a spin within reach sends it back at him; walked into, it bursts. */
+  private applyRock(rider: EncounterRider): void {
+    const rock = this.bomb;
+    if (rock.state !== 'fly' || this.defeated) return;
+    const p = rider.position, d = Math.hypot(rock.pos.x - p.x, rock.pos.y - (p.y + .9));
+    if (rider.spinning && d < RETURN_REACH) {
+      rock.sendBack(this.mouth, RETURN_FLIGHT * (this.move.extra ? .8 : 1));
+      sfx.play('fruitSpun', 1, .75, 0);
+      sfx.play('boulderCameraHit2', .45, 1.5, .05);
+      this.shake = Math.max(this.shake, .35);
+      this.hitStop = Math.max(this.hitStop, .07);
+      if (this.hint === HINTS.volley) this.hint = null;
+      return;
+    }
+    if (!rider.guarded && d < rock.radius + .45) {
+      this.burstRock();
+      rider.kill('blast', rock.pos);
+    }
   }
 
   /** The rider is down: he laughs, once, and stops reading the deck under him. */
@@ -619,6 +720,8 @@ export class TitanEncounter implements BossEncounter {
     this.loiter = 0; // (the hand is what he was out on the deck for)
     if (this.health <= 0) { this.defeat(); return; }
     if (this.health === ROUND_HEALTH[1] || this.health === ROUND_HEALTH[2]) this.roundOver = true;
+    // Two stomps into round three: the next thing he does is the finale.
+    if (this.round === 3 && this.health <= 1 && !this.finale) this.finaleDue = true;
   }
 
   private defeat(): void {
@@ -626,7 +729,7 @@ export class TitanEncounter implements BossEncounter {
     this.roundOver = false;
     this.hazards.length = 0;
     for (const mark of this.marks) mark.hide();
-    voice.howl(2.4);
+    // (his howl is the defeat move's, which a respawn into it replays)
     this.leaveFrom();
     if (this.move.kind !== 'toss') this.begin('defeat');
   }
@@ -639,6 +742,10 @@ export class TitanEncounter implements BossEncounter {
     this.shake = Math.max(0, this.shake - dt * 1.5);
     this.hazards.length = 0;
     for (const mark of this.marks) mark.touched = false;
+    this.bombEvent = this.bomb.step(dt);
+    this.brood.update(dt, this.riderPos.x, this.riderPos.y, !this.riderDead, this.riderGuarded);
+    this.embers.update(dt);
+    this.rig.glow.maw = Math.max(0, this.rig.glow.maw - dt * 1.6);
     this.idleIntents(dt);
     this.stepMove(dt);
     for (const mark of this.marks) if (!mark.touched && mark.group.visible) mark.hide();
@@ -649,10 +756,11 @@ export class TitanEncounter implements BossEncounter {
     this.rig.update(dt);
     this.measureHands();
     this.measureFace();
+    this.toLevel(this.rig.colliders.mouth, this.mouth);
     this.arena.update(dt);
     this.hideCheckpoints();
     this.vulnerable = this.windowKind !== null && this.window > 0;
-    this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes, this.defeated ? .05 : .55, 1 - Math.exp(-dt * 6));
+    this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes, this.defeated ? .05 : this.finale ? 1 : .55, 1 - Math.exp(-dt * 6));
     if (this.window > 0) {
       this.window -= dt;
       if (this.window <= 0) {
@@ -753,7 +861,10 @@ export class TitanEncounter implements BossEncounter {
     if (kind !== 'toss') {
       this.tossRate += (-49 * this.tossY - 2 * .7 * 7 * this.tossRate) * dt;
       this.tossY += this.tossRate * dt;
-    }
+      // (a roll knocked into his grip springs back level)
+      this.tossRhoRate += (-30 * this.tossRho - 2 * .55 * 5.5 * this.tossRhoRate) * dt;
+      this.tossRho += this.tossRhoRate * dt;
+    } else this.tossRhoRate = 0;
     const bw = kind === 'toss' ? 9 : 3.5;
     this.breathRate += (bw * bw * ((kind === 'toss' ? 0 : 1) - this.breath) - 2 * bw * this.breathRate) * dt;
     this.breath += this.breathRate * dt;
@@ -891,12 +1002,13 @@ export class TitanEncounter implements BossEncounter {
     }
   }
 
-  /** Read each hand back into level space: its wrist, index tip, the box it fills, contact offsets. */
+  /** Read each hand back into level space: its wrist, flicking finger, the box it fills, contact offset. */
   private measureHands(): void {
     for (const side of SIDES) {
       const c = this.rig.colliders.hands[side];
       this.toLevel(c.wrist, this.wristL[side]);
-      this.toLevel(c.fingertips[1], this.tipL[side]);
+      this.toLevel(c.fingers[6].a, this.flickKnuckle[side]);
+      this.toLevel(c.fingertips[2], this.flickTip[side]);
       const box = this.handBox[side];
       box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity;
       const grow = (p: THREE.Vector3, r: number): void => {
@@ -910,10 +1022,8 @@ export class TitanEncounter implements BossEncounter {
         _w.copy(b.center).addScaledVector(b.x, sx * b.half.x).addScaledVector(b.y, sy * b.half.y).addScaledVector(b.z, sz * b.half.z);
         grow(_w, 0);
       }
-      // The fist's lowest middle and the index tip, from the wrist: where a strike lands.
+      // The fist's lowest middle, from the wrist: where a strike lands.
       this.knuckleOffset[side].set((box.x0 + box.x1) / 2 - this.wristL[side].x, box.y0 - this.wristL[side].y, 0);
-      const tipR = c.fingers[5].r;
-      this.pokeOffset[side].set(this.tipL[side].x - this.wristL[side].x, this.tipL[side].y - tipR - this.wristL[side].y, 0);
     }
   }
 
@@ -948,7 +1058,7 @@ export class TitanEncounter implements BossEncounter {
     } else this.restOffset(this.offsetWant);
     this.offsetWant.x = clamp(this.offsetWant.x, -10, 10);
     this.offsetWant.y = clamp(this.offsetWant.y, -32, 6);
-    this.offsetWant.z = clamp(this.offsetWant.z, -6, 5.5);
+    this.offsetWant.z = clamp(this.offsetWant.z, this.defeated ? -30 : -6, 5.5);
     const hz = this.move.kind === 'intro' ? .7 : this.move.kind === 'bite' ? 3.4 : 1.6;
     const w = hz * Math.PI * 2;
     for (const axis of ['x', 'y', 'z'] as const) {
@@ -958,7 +1068,7 @@ export class TitanEncounter implements BossEncounter {
     body.offset.copy(this.offset);
     this.faceLean += ((this.faceControl > 0 ? .16 : 0) + this.pitchWant - this.faceLean) * (1 - Math.exp(-dt * 3));
     const roll = this.faceControl > 0 ? -clamp((this.faceWant.x - HOME.x) / 60, -.18, .18) * this.faceControl : 0;
-    body.lean.set(this.faceLean + (this.defeated ? .3 : 0), roll, 0);
+    body.lean.set(this.faceLean, roll, 0);
     body.jaw = this.jawWant;
     if (this.lookOn > 0) { body.look = this.lookWant; body.lookWeight = this.lookOn; }
     else { body.look = this.lookWant; this.toWorld(this.riderPos.x, this.riderPos.y + 1.2, 0, this.lookWant); body.lookWeight = this.riderDead ? .3 : .85; }
@@ -994,12 +1104,15 @@ export class TitanEncounter implements BossEncounter {
       case 'hammer': return this.stepHammer(m);
       case 'punch': return this.stepPunch(m);
       case 'tear': return this.stepTear(m, dt);
-      case 'poke': return this.stepPoke(m);
       case 'flick': return this.stepFlick(m);
+      case 'swat': return this.stepSwat(m);
       case 'grab': return this.stepGrab(m);
       case 'shift': return this.stepShift(m);
       case 'toss': return this.stepToss(m, dt);
       case 'bite': return this.stepBite(m);
+      case 'brood': return this.stepBrood(m);
+      case 'fury': return this.stepFury(m);
+      case 'volley': return this.stepVolley(m);
       case 'defeat': return this.stepDefeat(m);
     }
   }
@@ -1013,6 +1126,14 @@ export class TitanEncounter implements BossEncounter {
       this.begin(this.round === 1 ? 'tear' : 'shift');
       return;
     }
+    if (this.finaleDue || this.finale) {
+      if (!this.finale) { this.finale = true; this.bankDue = true; }
+      this.finaleDue = false;
+      this.begin('fury', m => { m.windup = 2.7; });
+      return;
+    }
+    // A new round opens with his brood.
+    if (this.round > 1 && !this.broodDone[this.round]) { this.begin('brood'); return; }
     const hits = ROUND_HEALTH[this.round - 1] - this.health;
     const x = this.riderPos.x;
     const step = this.pattern++;
@@ -1040,15 +1161,16 @@ export class TitanEncounter implements BossEncounter {
     if (this.round === 2) {
       // His free hand works the decks: a rider in the pipe is safe from it until he comes out.
       const s = x >= 0 ? 1 : -1;
-      if (this.loiter > 1.6 && x > LIP) { this.begin('flick', m => { m.side = 'l'; m.windup = 1.05 - .1 * hits + this.escapeTime(1); }); return; }
+      if (this.loiter > 1.6 && x > LIP) { this.begin('swat', m => { m.side = 'l'; m.windup = 1.05 - .1 * hits + this.escapeTime(1); }); return; }
       if (step % 2 === 1) {
         // (always the east deck: the west end is in his other hand)
         this.begin('grab', m => { m.side = 'l'; m.s = 1; m.windup = [1.6, 1.3, 1.1][Math.min(2, hits)] + this.escapeTime(1); m.x = PRONE_X; });
         return;
       }
-      // (A column, not the deck: off a board stood on it, a stride clears it.)
+      // (A column, not the deck: a rider moving clears it, as does a jump; one stood on a deck has half a second
+      // more to see it coming, on a slick deck.)
       const onIt = this.escapeTime(s) > 0 ? .5 : 0;
-      this.begin('poke', m => { m.side = 'l'; m.s = s; m.windup = [1.25, 1.05, .9][Math.min(2, hits)] + onIt; m.x = this.pokeAim(x, s); });
+      this.begin('flick', m => { m.side = 'l'; m.s = s; m.windup = [1.25, 1.05, .9][Math.min(2, hits)] + onIt; m.x = this.flickAim(x, s); });
       return;
     }
     const cycle = ['toss', 'bite', 'toss', 'bite'] as const;
@@ -1205,8 +1327,8 @@ export class TitanEncounter implements BossEncounter {
 
   private solidFor(side: Side): Solid { return side === 'l' ? this.solids.fistL : this.solids.fistR; }
 
-  /** A finger is for a rider on a deck; one in the pipe has it aimed where he would come out (round 2). */
-  private pokeAim(x: number, s: number): number {
+  /** The flick is for a rider on a deck; one in the pipe has it aimed where he would come out (round 2). */
+  private flickAim(x: number, s: number): number {
     const inPipe = Math.abs(x) < LIP + .9 && (!this.riderSupported || Math.abs(x) < LIP);
     if (inPipe) return s * (LIP + 2.3);
     return s > 0 ? clamp(x, LIP + 1.1, END - .4) : clamp(x, -END + 1.6, -LIP - 1.1);
@@ -1350,60 +1472,66 @@ export class TitanEncounter implements BossEncounter {
 
   // Round 2 -----------------------------------------------------------------------------------
 
-  private stepPoke(m: Move): void {
+  /** He sets a hand behind the rider, the middle finger cocked against the thumb, and flicks whatever stands on
+   * the mark out of the stage at the lens. The mark follows the rider until FLICK_LOCK before the snap (his grunt);
+   * the finger crosses the play plane at a body's height: a rider gets off the mark, or jumps over the finger. */
+  private stepFlick(m: Move): void {
     const side = m.side, hand = this.intents[side];
-    const W = m.windup, STAB = .12, HOLD = .45;
-    if (m.t < W - .38) { m.s = this.riderPos.x >= 0 ? 1 : -1; m.x = this.pokeAim(this.riderPos.x, m.s); }
+    const W = m.windup, SNAP = .1, HOLD = .3;
+    if (m.t < W - FLICK_LOCK) { m.s = this.riderPos.x >= 0 ? 1 : -1; m.x = this.flickAim(this.riderPos.x, m.s); }
     const floor = titanSurfaceY(m.x);
-    // The fingertip is steered onto the mark: what the last step missed by is taken off this one.
-    const fix = this.aimFix[side];
-    if (m.t > W * .5) fix.x = clamp(fix.x + clamp(m.x - this.tipL[side].x, -2, 2) * .25, -4, 4);
-    const contact = this.strikeAt(this.pokeOffset[side], m.x + fix.x, floor + .1, _u);
-    const high = 8.5;
-    const mark = this.marks[3];
+    // The cocked finger's knuckle is steered onto the mark: what the last step missed by is taken off this one.
+    // (Only once the hand has come down: its way down is not a miss.)
+    const fix = this.aimFix[side], knuckle = this.flickKnuckle[side];
+    if (m.t > W * .5 && m.t < W) fix.x = clamp(fix.x + clamp(m.x - knuckle.x, -2, 2) * .25, -4, 4);
+    if (m.t > W * .62 && m.t < W) fix.y = clamp(fix.y + clamp(floor + FLICK_Y - knuckle.y, -2, 2) * .25, -4, 4);
+    const wx = m.x + fix.x - (knuckle.x - this.wristL[side].x);
+    const wy = floor + FLICK_Y + fix.y - (knuckle.y - this.wristL[side].y);
+    const wz = FLICK_Z - (knuckle.z - this.wristL[side].z);
+    const mark = this.marks[3], ring = this.marks[5];
     hand.stage = true;
-    copyHandShape(hand.shape, HAND_SHAPES.point);
-    hand.aim.set(0, -1, 0); hand.dorsal.set(0, 0, 1);
-    hand.fingerFollow = 8;
-    this.lookOn = 1; this.toWorld(m.x, floor, 0, this.lookWant);
+    hand.aim.set(0, 0, 1); hand.dorsal.set(0, 1, 0);
+    this.lookOn = 1; this.toWorld(m.x, floor + 1, 0, this.lookWant);
     if (m.t < W) {
-      hand.at.set(contact.x, contact.y + high, 0); hand.follow = 3.4; hand.damping = .65; hand.pin = m.t > W - .12;
+      // Behind him, and lower as it settles: a hand coming down behind the stage, then the finger loaded.
+      const k = smooth(m.t / (W * .6));
+      copyHandShape(hand.shape, m.t < W * .35 ? HAND_SHAPES.relaxed : HAND_SHAPES.flickLoad);
+      hand.fingerFollow = 7;
+      hand.at.set(wx, wy + 7 * (1 - k), wz - 4 * (1 - k)); hand.follow = 3.4; hand.damping = .65; hand.pin = m.t > W - .12;
       mark.heat = clamp(m.t / W, .1, 1);
-      mark.strike(m.x - 1.1, m.x + 1.1, floor, 9, true);
-      if (this.hint === null || this.hint === HINTS.slick) this.hint = HINTS.finger;
+      mark.strike(m.x - FLICK_HALF - .1, m.x + FLICK_HALF + .1, floor, 3.2, Math.abs(m.x) > LIP);
+      ring.heat = mark.heat; ring.circle(m.x, floor + FLICK_Y, 1.05 + .25 * (1 - mark.heat));
+      if (this.hint === null || this.hint === HINTS.slick) this.hint = HINTS.flick;
+      if (this.crossed(W - FLICK_LOCK)) voice.grunt();
       return;
     }
     const after = m.t - W;
-    if (after < STAB) {
-      const u = after / STAB;
-      hand.pin = true; hand.at.set(contact.x, contact.y + high * (1 - u * u), 0);
-      mark.heat = 1;
-      const tipY = floor + high * (1 - u * u);
-      if (u > .3) this.hazards.push({ box: { x0: m.x - .8, x1: m.x + .8, y0: tipY - .4, y1: tipY + 3 }, cause: 'contact' });
+    copyHandShape(hand.shape, HAND_SHAPES.flick);
+    hand.fingerFollow = 40;
+    if (after < SNAP + HOLD) {
+      // The flick: the finger springs straight through the play plane, and the hand follows it a little.
+      const u = clamp(after / SNAP, 0, 1);
+      hand.pin = true; hand.at.set(wx, wy, wz + 1.4 * smooth(u));
+      mark.heat = 1; ring.heat = 1;
+      if (after < SNAP) { mark.strike(m.x - FLICK_HALF - .1, m.x + FLICK_HALF + .1, floor, 3.2, Math.abs(m.x) > LIP); ring.circle(m.x, floor + FLICK_Y, 1.05); }
+      if (u > .45) this.hazards.push({ box: { x0: m.x - FLICK_HALF, x1: m.x + FLICK_HALF, y0: floor - .3, y1: floor + FLICK_Y + FLICK_OVER }, cause: 'flick' });
+      if (m.beat === 0 && u > .45) { m.beat = 1; voice.kick(); this.shake = Math.max(this.shake, .35); }
       return;
     }
-    if (m.beat === 0) {
-      m.beat = 1;
-      mark.hide();
-      this.joltRate += -.55 * (m.x - GRIP_POINT.x) / (END * 2);
-      this.shake = Math.max(this.shake, .45);
-      voice.kick();
-      this.hazards.push({ box: { x0: m.x - .8, x1: m.x + .8, y0: floor - .3, y1: floor + 3.2 }, cause: 'contact' });
-    }
-    // Driven into the stage, the finger is a stake there: it kills on touch, up to its knuckles, until it is out.
-    if (after < STAB + HOLD) {
-      hand.pin = true; hand.at.set(contact.x, contact.y, 0);
-      this.hazards.push({ box: { x0: m.x - .8, x1: m.x + .8, y0: floor - .3, y1: floor + 7.5 }, cause: 'contact' });
-      return;
-    }
-    hand.pin = false; hand.follow = 3.4; hand.at.set(contact.x, contact.y + 10, -3);
-    const tip = this.tipL[side];
-    if (tip.y < floor + 2.4) this.hazards.push({ box: { x0: tip.x - .8, x1: tip.x + .8, y0: Math.max(floor - .3, tip.y - .4), y1: tip.y + 6 }, cause: 'contact' });
-    if (this.hint === HINTS.finger) this.hint = null;
-    if (after > STAB + HOLD + .45) this.next();
+    mark.hide(); ring.hide();
+    // Drawn back behind the stage and away; until the finger is out of the play plane it still flicks, low (it
+    // lifts as it goes: a rider who jumped it is over it).
+    hand.pin = false; hand.follow = 3; hand.at.set(wx, wy + 5, wz - 9);
+    const tip = this.flickTip[side];
+    if (tip.z > -3.4 && tip.y < floor + FLICK_Y + FLICK_OVER)
+      this.hazards.push({ box: { x0: tip.x - FLICK_HALF, x1: tip.x + FLICK_HALF, y0: Math.max(floor - .3, tip.y - 1.1), y1: tip.y + FLICK_OVER }, cause: 'flick' });
+    if (this.hint === HINTS.flick) this.hint = null;
+    if (after > SNAP + HOLD + .5) this.next();
   }
 
-  private stepFlick(m: Move): void {
+  /** A rider who loiters on the east deck's free end is swatted off it: the hand at the end snaps its fingers
+   * along the deck. */
+  private stepSwat(m: Move): void {
     const hand = this.intents.l;
     const W = m.windup, SNAP = .14;
     const mark = this.marks[4];
@@ -1416,7 +1544,7 @@ export class TitanEncounter implements BossEncounter {
       hand.at.set(END + 11.5, DECK + 1.6, 0);
       mark.heat = clamp(m.t / W, .1, 1);
       mark.strike(LIP + 1.3, END + .5, DECK, 4, true);
-      this.hint = HINTS.flick;
+      this.hint = HINTS.swat;
       return;
     }
     const after = m.t - W;
@@ -1431,7 +1559,7 @@ export class TitanEncounter implements BossEncounter {
     mark.hide();
     this.loiter = 0;
     hand.pin = false; hand.follow = 2.4; hand.at.set(END + 13, DECK + 6, -3);
-    if (this.hint === HINTS.flick) this.hint = null;
+    if (this.hint === HINTS.swat) this.hint = null;
     if (after > .8) this.next();
   }
 
@@ -1720,24 +1848,271 @@ export class TitanEncounter implements BossEncounter {
     if (after > SNAP + STAY + .45) this.next();
   }
 
+  // Between rounds ----------------------------------------------------------------------------
+
+  /** The beat between rounds: his brood. Round two's are thrown out of his free hand across the stage; round
+   * three's crawl out of his grip at both ends. Each wave is beaten (or pops of itself after BROOD_LIMIT), then
+   * the next, quicker; after the last his blows begin. m.x is the wave. */
+  private stepBrood(m: Move): void {
+    const round = this.round === 2 ? 2 : 3, waves = BROOD[round], wave = waves[Math.min(waves.length - 1, m.x)];
+    const last = m.x >= waves.length - 1;
+    this.lookOn = 1; this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+    if (m.beat === 0) {
+      if (m.last === 0) this.brood.setPace(wave.pace); // (a move's first step)
+      if (round === 2) {
+        // His free hand comes over the stage closed, rattles them, and flings them out as it opens.
+        const RELEASE = .95, hand = this.intents.l;
+        hand.stage = true; hand.pin = false; hand.follow = 2.6; hand.damping = .7; hand.fingerFollow = m.t < RELEASE ? 5 : 16;
+        const rattle = m.t > RELEASE - .35 && m.t < RELEASE ? Math.sin(this.time * 47) * .35 : 0;
+        hand.at.set(4 + rattle, DECK + 8.5 + Math.max(0, m.t - RELEASE) * 3, -2.6);
+        hand.aim.set(0, -.15, 1).normalize(); hand.dorsal.set(0, 1, .15).normalize();
+        copyHandShape(hand.shape, m.t < RELEASE ? HAND_SHAPES.fist : HAND_SHAPES.open);
+        if (this.crossed(.35)) voice.grunt();
+        if (this.crossed(RELEASE)) {
+          const box = this.handBox.l, x = (box.x0 + box.x1) / 2, y = (box.y0 + box.y1) / 2 - .4;
+          this.broodSpots(wave.count).forEach((to, i) => this.brood.release(x, y, -2.4, to, i * .07, .75 + .1 * i));
+          sfx.play('woosh', .55, 1.25, .05);
+          this.shake = Math.max(this.shake, .2);
+        }
+        if (m.t > RELEASE + .55) { m.beat = 1; m.since = m.t; }
+        return;
+      }
+      // Round three: his grip at each end squeezes, and they climb out of it onto the decks.
+      const RELEASE = .8;
+      if (this.crossed(.15)) { voice.grunt(); this.tossRate -= 1.4; }
+      if (this.crossed(RELEASE)) {
+        const each = Math.ceil(wave.count / 2);
+        for (let i = 0; i < wave.count; i++) {
+          const k = i % 2 ? -1 : 1, j = Math.floor(i / 2);
+          if (j >= each) continue;
+          this.brood.emerge(k * (END + .9), DECK + .8, -3.4, k * (END - 1.5 - j * 1.7), j * .45 + (k < 0 ? .2 : 0));
+        }
+        this.shake = Math.max(this.shake, .2);
+      }
+      if (m.t > RELEASE + .3) { m.beat = 1; m.since = m.t; }
+      return;
+    }
+    if (m.beat === 1) {
+      if (this.hint === null || this.hint === HINTS.slick) this.hint = HINTS.imps;
+      if (this.brood.alive > 0 && m.t - m.since < BROOD_LIMIT) return;
+      if (this.brood.alive > 0) { this.brood.burst(); this.broodTimeouts++; }
+      m.beat = 2; m.since = m.t;
+      if (this.hint === HINTS.imps) this.hint = null;
+      // The last of them beaten: he takes it badly.
+      if (last) { voice.roar(1.3); this.shake = Math.max(this.shake, .35); }
+      return;
+    }
+    if (m.t - m.since < (last ? 1.4 : .9)) return;
+    if (!last) { this.begin('brood', next => { next.x = m.x + 1; }); return; }
+    this.broodDone[round] = true;
+    this.next();
+  }
+
+  /** Where round two's imps land: spread over the stage, at least a few metres from the rider. */
+  private broodSpots(count: number): number[] {
+    const rx = this.riderPos.x;
+    let spots: number[] = BROOD_SPOTS.filter(x => Math.abs(x - rx) >= 4.5);
+    if (spots.length < count) spots = BROOD_SPOTS.filter(x => Math.abs(x - rx) >= 3);
+    const out: number[] = [];
+    for (let i = 0; i < count; i++) out.push(spots[Math.min(spots.length - 1, Math.floor((i + .5) * spots.length / count))]);
+    return out;
+  }
+
+  // The finale --------------------------------------------------------------------------------
+
+  /** Two stomps into round three he has had enough: the stage hauled level before his face, a roar, magma
+   * rising in his throat. (Shorter after a death in the finale.) */
+  private stepFury(m: Move): void {
+    const T = m.windup, roarAt = T * .3;
+    this.hint = null;
+    this.wantFace(0, FACE_Y, smooth(m.t / Math.min(1.2, T * .5)));
+    this.lookOn = 1; this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+    if (this.crossed(.1)) { this.tossRate -= 2.4; this.shake = Math.max(this.shake, .4); }
+    if (this.crossed(roarAt)) { voice.roar(2.2); this.shake = Math.max(this.shake, .7); this.rig.glow.flash = .6; }
+    const roaring = clamp((m.t - roarAt) / .25, 0, 1) * clamp((T - .2 - m.t) / .4, 0, 1);
+    this.jawWant = roaring;
+    this.pitchWant = -.22 * roaring;
+    this.rig.glow.maw = Math.max(this.rig.glow.maw, roaring * .85);
+    this.rig.glow.rage = Math.max(this.rig.glow.rage, .3 * smooth(m.t / T));
+    if (roaring > .5 && Math.floor(m.t * 10) !== Math.floor(m.last * 10))
+      this.embers.burst(this.mouth.x, this.mouth.y, this.mouth.z + 1, 3, 6, .22, 1, .8);
+    if (m.t > T) this.begin('volley', next => { next.windup = VOLLEY_INHALE[0]; });
+  }
+
+  /** One rock: inhaled (beat 0, the mark on the rider), spat (1), and then sent back at him by a spin (2), or
+   * burst on the stage (3); a rock that strikes him leaves him reeling (4) before the next. The third rock is
+   * caught in his teeth and spat straight back (m.extra): only the one that comes back from that ends him. */
+  private stepVolley(m: Move): void {
+    const hits = Math.min(2, this.volleyHits);
+    this.wantFace(clamp(this.riderPos.x * .3, -4, 4), FACE_Y, 1);
+    this.lookOn = 1;
+    const mark = this.marks[3], ring = this.marks[5];
+    if (m.beat === 0) {
+      // He draws breath, the rock swelling in his mouth, the mark on the rider.
+      const W = m.windup, k = clamp(m.t / W, 0, 1);
+      if (m.last === 0) voice.inhale(W);
+      // (reared back as he draws it in, the mouth turned up to the lens: the lunge forward is the spit)
+      this.pitchWant = -.2 * smooth(k);
+      this.jawWant = .25 + .75 * smooth(k);
+      this.rig.glow.maw = Math.max(this.rig.glow.maw, .45 + .55 * k);
+      this.bomb.hold(this.mouth, k);
+      m.x = this.rockAim();
+      this.rockMarks(m.x, .15 + .85 * k);
+      this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+      if (this.hint === null) this.hint = HINTS.volley;
+      if (m.t < W) return;
+      this.spit(m.x, VOLLEY_FLIGHT[hits]);
+      m.beat = 1; m.since = m.t;
+      return;
+    }
+    if (m.beat === 1) {
+      // In flight: the mark burns. A spin sends it back (applyRock); otherwise it lands.
+      this.jawWant = .2 + .6 * Math.exp(-(m.t - m.since) * 5);
+      this.pitchWant = .22 * Math.exp(-(m.t - m.since) * 4);
+      this.rockMarks(m.x, 1);
+      this.toWorld(this.bomb.pos.x, this.bomb.pos.y, 0, this.lookWant);
+      if (this.bomb.state === 'back') { m.beat = 2; m.since = m.t; mark.hide(); ring.hide(); return; }
+      if (this.bombEvent === 'landed') { this.burstRock(); m.beat = 3; m.since = m.t; mark.hide(); ring.hide(); return; }
+      // (burst on the rider, who walked into it: its flight is over all the same)
+      if (this.bomb.state === 'boom' || this.bomb.state === 'off') { m.beat = 3; m.since = m.t; mark.hide(); ring.hide(); }
+      return;
+    }
+    if (m.beat === 2) {
+      // Coming back at him: he sees it, too late.
+      this.bomb.retarget(this.mouth);
+      this.toWorld(this.bomb.pos.x, this.bomb.pos.y, 0, this.lookWant);
+      this.jawWant = .55;
+      if (this.bombEvent !== 'arrived') return;
+      if (this.volleyHits === 2 && !m.extra) {
+        // The last rock: caught in his teeth and spat straight back, faster.
+        m.extra = true;
+        this.jawWant = 0;
+        this.rig.flinch(.35);
+        sfx.play('crunch', .8, .6, 0);
+        voice.grunt();
+        this.shake = Math.max(this.shake, .45);
+        m.x = this.rockAim();
+        this.spit(m.x, VOLLEY_SPITBACK);
+        m.beat = 1; m.since = m.t;
+        return;
+      }
+      this.rockHit();
+      m.beat = 4; m.since = m.t;
+      return;
+    }
+    if (m.beat === 3) {
+      // Burst on the stage: a moment, then another at the same pace.
+      if (m.t - m.since < .06) this.hazards.push({ box: { x0: this.bomb.pos.x - BLAST_REACH, x1: this.bomb.pos.x + BLAST_REACH,
+        y0: this.bomb.pos.y - BLAST_REACH - .9, y1: this.bomb.pos.y + BLAST_REACH - .9 }, cause: 'blast' });
+      this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+      if (m.t - m.since > 1.1) this.begin('volley', next => { next.windup = VOLLEY_INHALE[Math.min(2, this.volleyHits)]; });
+      return;
+    }
+    // Struck in the face and reeling; then the next rock.
+    if (this.defeated) return;
+    const u = m.t - m.since;
+    this.pitchWant = -.22 * Math.exp(-u * 2.5);
+    this.jawWant = .35 * Math.exp(-u * 3);
+    this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+    if (u > 1.35) this.begin('volley', next => { next.windup = VOLLEY_INHALE[Math.min(2, this.volleyHits)]; });
+  }
+
+  /** Where the rock is aimed: at the rider, a little ahead of how he moves, on the stage. */
+  private rockAim(): number {
+    return clamp(this.riderPos.x + this.riderVel.x * .22, -END + .9, END - .9);
+  }
+
+  /** The rock's mark: a beam over where it will land, as wide as its burst reaches a body (BLAST_REACH and a
+   * body's half width), and a ring where it will be at a body's middle. */
+  private rockMarks(x: number, heat: number): void {
+    const floor = titanSurfaceY(x), mark = this.marks[3], ring = this.marks[5];
+    mark.heat = heat; mark.strike(x - BLAST_REACH - .5, x + BLAST_REACH + .5, floor, 4.5, Math.abs(x) > LIP);
+    ring.heat = heat; ring.circle(x, floor + .9, 1.5 + .4 * (1 - heat));
+  }
+
+  /** Spit the rock from his mouth to land on x, `flight` seconds on, lobbed over the line between them. */
+  private spit(x: number, flight: number): void {
+    _v.set(x, titanSurfaceY(x) + .9, 0);
+    if (this.bomb.state !== 'held') this.bomb.hold(this.mouth, 1);
+    this.bomb.throwAt(_v, flight, 3.5 + flight * 2);
+    voice.kick();
+    sfx.play('woosh', .8, .7, .05);
+    this.jawWant = 1;
+    this.shake = Math.max(this.shake, .3);
+    this.embers.burst(this.mouth.x, this.mouth.y, this.mouth.z + 1, 10, 7, .25, 1, .7);
+  }
+
+  /** A rock bursts where it is (landed, or walked into). */
+  private burstRock(): void {
+    this.bomb.explode(1);
+    sfx.play('tntBoom', .85, 1.05, .05);
+    this.shake = Math.max(this.shake, .55);
+  }
+
+  /** A rock sent back strikes him in the mouth: a third of his last pip. The third ends him. */
+  private rockHit(): void {
+    this.volleyHits++;
+    const final = this.volleyHits >= 3;
+    this.health = Math.max(0, 1 - this.volleyHits / 3);
+    if (this.health < 1e-6) this.health = 0;
+    this.bomb.explode(final ? 1.9 : 1.15);
+    this.embers.burst(this.mouth.x, this.mouth.y, this.mouth.z + 1.5, final ? 70 : 26, final ? 17 : 10, .34, 4, 1.2);
+    this.hitStop = final ? .32 : .12;
+    this.shake = Math.max(this.shake, final ? 1 : .8);
+    this.rig.flinch(final ? 1.5 : 1.1);
+    this.rig.glow.flash = 1;
+    this.rig.glow.rage = Math.min(1, this.rig.glow.rage + (final ? 1 : .3));
+    voice.stung(); voice.crack();
+    sfx.play('tntBoom', 1, final ? .62 : .85, 0);
+    this.hint = null;
+    if (final) { this.defeat(); return; }
+    // His grip slips: the stage lurches in his hands and rolls.
+    this.tossRate -= 3.2;
+    this.tossRhoRate += (this.volleyHits % 2 ? 1 : -1) * .35;
+  }
+
+  /** The last rock bursts in his mouth: he reels with his hands to his face, the stage left level in the mist's
+   * updraft, then topples back into the abyss. */
   private stepDefeat(m: Move): void {
-    // He sets the stage level, lets it go into the mist's updraft, and sinks.
     const pose = this.frame.pose;
     this.hint = null;
     this.windowKind = null;
     const to = { x: 0, y: 0, rho: 0 };
     this.restPose(this.round === 1 ? 1 : 3, to);
-    this.carry(to, m.t / 2.2, 2.2, pose);
-    if (this.crossed(1.2)) voice.collapse(3.5);
-    if (m.t > 1.6) {
+    this.carry(to, m.t / 2.4, 2.4, pose);
+    this.rig.glow.maw = 1; this.rig.glow.rage = 1;
+    // Magma gushes from his mouth while he reels.
+    if (m.t < 2.8 && Math.floor(m.t * 12) !== Math.floor(m.last * 12))
+      this.embers.burst(this.mouth.x, this.mouth.y - .5, this.mouth.z + 1, 5, 7, .3, 1, 1);
+    if (this.crossed(.35)) voice.howl(2.6);
+    if (this.crossed(2.5)) voice.collapse(3.5);
+    if (this.crossed(3.1)) voice.fall(1.6);
+    this.jawWant = m.t < 2.4 ? .9 : .6;
+    if (m.t < 2.4) {
+      // Reeling: his hands to his face, staggering back.
+      const head = this.rig.colliders.head.center;
       for (const side of SIDES) {
-        const hand = this.intents[side];
-        hand.stage = false; hand.pin = false; hand.follow = 1.2; hand.damping = .7;
-        hand.at.set(sideSign(side) * 16, -18 - (m.t - 1.6) * 6, -10);
-        copyHandShape(hand.shape, HAND_SHAPES.relaxed);
+        const hand = this.intents[side], k = sideSign(side);
+        hand.stage = false; hand.pin = false; hand.follow = 2.2; hand.damping = .65; hand.fingerFollow = 4;
+        hand.at.set(head.x + k * 5.5, head.y - 1.5 + Math.sin(m.t * 5 + k) * .8, head.z + 6);
+        hand.aim.set(-k * .7, .5, -.4).normalize(); hand.dorsal.set(k * .3, 0, 1).normalize();
+        copyHandShape(hand.shape, HAND_SHAPES.claw);
       }
-      this.bodyForce.set(0, -6 - (m.t - 1.6) * 9, -2); this.bodyForced = true;
+      this.bodyForce.set(Math.sin(m.t * 2.3) * 2.2, -1 - m.t * .6, -1 - m.t * 1.6); this.bodyForced = true;
+      this.pitchWant = -.18 - .1 * Math.sin(m.t * 3);
+      return;
     }
-    if (m.t > 3.4) this.canFinish = true;
+    // Toppling back into the abyss, arms thrown up.
+    const f = m.t - 2.4;
+    for (const side of SIDES) {
+      const hand = this.intents[side], k = sideSign(side);
+      hand.stage = false; hand.pin = false; hand.follow = 1.6; hand.damping = .7; hand.fingerFollow = 3;
+      hand.at.set(k * (14 + f * 3), 8 - f * f * 9, -14 - f * 5);
+      copyHandShape(hand.shape, HAND_SHAPES.open);
+    }
+    this.bodyForce.set(0, -2.4 - f * f * 10, -4.8 - f * 7); this.bodyForced = true;
+    this.pitchWant = -.4;
+    if (this.crossed(4.3)) { this.shake = Math.max(this.shake, .6); voice.splash(1.2); }
+    if (m.t > 4.6) this.canFinish = true;
   }
 }

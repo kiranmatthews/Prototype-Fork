@@ -19104,3 +19104,99 @@ The kerbs at the deck ends are walls now. Once the old grip's fingers no longer 
 - The foley listening guide still asked for an eye strike, and the howl's comment still said "struck in the eye". The guide now lists the hand stomp, and the comment calls the howl his defeat.
 
 **Checks.** On top of the latest main: the type check, `npm run check:levels` and `npm run check:caldera` pass. The pilot wins in 89.7 s with no deaths, landing every one of nine blows on a flat hand, with 11 s on foot, 19 s rolling, six mounts and five dismounts. The build passes, and the release fits its budget (954 MB of 1 GB). Rounds 1 to 3 were played at 1920 × 1080 in a browser, from the dev server and from the built release, with no console errors.
+
+## 2026-12-19 — Caldera Vert: a flick at the lens, imps between the rounds, and an eruption to finish
+
+The owner's notes after playing the fight with the stomped hand:
+
+- A board standing still on the tilted stage could not be turned round on the spot. If the slick, tilted deck was the cause, the rider should instead be unable to stop. They should change direction by holding the direction and pumping uphill, or by an ollie for more speed.
+- His one-finger smoosh should be a flick, with the same setup but from behind the rider, sending them toward the camera.
+- The ending was an anticlimax. It needed a final attack other than the same stomp on his hand.
+- Between the phases, he could set the rhythm by sending out little creatures that attack, to be spun away or jumped on.
+
+Time: the notes arrived shortly before 03:14 UTC, when the first scratch files of this work were made. The scripted pilot first won the whole fight with all four changes at 04:14 UTC, so prompt to playable was about an hour. After that came browser passes on the flick's landing and on the finale's mouth, rock and glow, then the review and the release.
+
+**The stuck board.** The stage's tilt reaches a rolling rider as a pull along the board. A board standing still and facing up a leant deck was pushed backward by that pull every step. The ride's floor at zero speed then stopped it again. The board stayed fixed where it stood, and the turn on the spot never began, because it waits for the board to stop. Now a lean too steep for a board to stand on turns it the way a slope does:
+
+- With nothing pressed, a board pulled backward rolls back down fakie. The stance turns and the facing is kept.
+- A stick held against the board below 2.5 m/s kicks it round on its tail, and the rider pushes off up the lean.
+- A push up the lean holds the climb, as on a hill, up to 15°, about the steepest deck a board stands on. On anything steeper the push only slows the slide, and an ollie is the way up.
+
+The pull comes only from the boss stage's own motion, so riding everywhere else is unchanged. A probe stopped a board on the west deck at tilts from 3° to 20°, facing each way, and then held the stick uphill.
+
+- At 3° the board stood, and the ordinary turn on the spot worked as before.
+- From 5° to 16° it would not stand and slid to the kerb. It kicked round within 0.15 s and was a metre up the deck within 0.45 s.
+- At 20° it kicked round and slid back down, as intended.
+
+On the pipe's walls the lean and the wall's own slope are judged together. A board rolls back only when it is heading down a wall. Heading up one, the pendulum's apex flip turns it, and the flip waits while a lean is still carrying the board up. A board swinging in the pipe at tilts up to 14° never stuck, and its heading never changed twice within 1.17 s.
+
+**The flick.** The poke is gone. In round 2 he sets his free hand behind the rider, middle finger cocked against the thumb, with a mark on the deck. The windup is 1.25 s, then 1.05 s, then 0.9 s, plus half a second for a rider on a deck. Then he snaps the finger through the play plane at body height, 1.45 m. The rider must get off the mark or jump over the finger. The mark stops following the rider half a second before the snap, and the finger sweeps a column 1.6 m wide that reaches 0.6 m above it. For a rider in the pipe, it is aimed 2.3 m past the coping, where they would come out.
+
+A rider who is caught is flicked out of the stage toward the lens. The intact body turns head over heels twice on the way, then lands face first, spread on the glass. The glass cracks as it does for a boulder's camera hit, and the body slides down it. The landing pose is measured from the body's own skeleton, because the death pose lays it flat inside its group. So it arrives upright and centred on the crack, whatever pose it died in.
+
+**The brood.** Rounds 2 and 3 each open with two waves of his imps, which set the fight's rhythm between his blows.
+
+- Round 2: his free hand comes over the stage as a fist, rattles, and flings out three imps as it opens. They land spread over the stage, at least 4.5 m from the rider. The first wave is easy-paced; the second is brisker.
+- Round 3: his grip at each end squeezes, and four imps climb out onto the decks, two from each end. The first wave is brisk; the second is fast.
+- An imp hops toward the rider, crouches, then lunges 3.2 to 3.8 m. The crouch lasts 0.5, 0.42 or 0.36 s, depending on the pace. A lunge that misses leaves the imp dizzy.
+- A spin flings any imp off the stage toward the lens. Landing on one squashes it and gives the usual enemy-stomp bounce.
+- A touch from a hostile imp kills. A dizzy imp, or one still tumbling in from his throw, is only knocked away.
+- Imps follow the rider over the coping, between the pipe and the decks. They give a rider who has just respawned, and is still protected, room instead of crowding them. A squash counts only when the rider comes down on an imp from the air.
+- When the rider dies, the imps cheer. A wave not cleared within 30 s bursts by itself. He roars when the last imp is beaten.
+- The hint "Spin or stomp the imps!" is in all seven languages.
+
+**The eruption.** The last pip is no longer a stomp. Two stomps into round 3 he has had enough. He hauls the stage level before his face, throws his head back and roars, with magma glowing in his open mouth. Then he spits molten rocks:
+
+- He draws breath while the rock swells between his teeth, rears back, and lunges forward to lob it at the rider. A beam marks where it will land, and a ring marks where it will pass at body height.
+- A spin within 3 m sends the rock back into his mouth. A rock that lands, or that the rider walks into, bursts and kills. The burst reaches 1.5 m, and the beam marks all of it.
+- Each rock sent back takes a third of the last pip. His grip slips, and the stage lurches and rolls in his hands.
+- He catches the third rock in his teeth and spits it straight back, faster. Only the rock sent back from that one ends him.
+- The last rock bursts in his mouth. He reels with his hands to his face, magma gushing from it, then topples back into the abyss.
+
+His mouth was rebuilt so that this reads clearly. The jaw opens wider, and the face block is shorter, with a row of upper teeth over the glowing maw. The rock is larger (1.45 m) and sits at his lips. His rage used to be a steady orange tint over his whole head, which read as a different material, like clay. It is now a heartbeat: a hard thump and a softer echo, with the stone cooling back toward grey between them. The hint is "Spin the rock back at him!". A fourth checkpoint, "Finale: the eruption", lets K and L warp straight to it.
+
+**The pipe brake.** A further note arrived during the release, at about 06:31 UTC: holding the arrow against the travel while pumping the pipe did not slow the board, and there was no way to slow down. The side-on pipe zeroed the stick before the brake could read it, so that the stick could not turn the board out of the picture. Worse, the carve pump added speed for any held direction, so the opposite arrow pumped the swing harder. In every side-on pipe, the stick pressed against the travel now brakes:
+
+- It bites as the pull-back brake does on other ground, 35 m/s² easing off near rest, and no pump works while it does, neither the carve's nor X's.
+- Heading down a wall, it takes at most 60% of the wall's own pull, so a braked board still runs down any face it cannot stand on, only slower. Heading up a wall, it stalls the board early, and the apex flip turns it round lower down.
+- On the floor it stops the board. Under the board rules the held stick then turns the rider round on the spot, and a fresh press or X pushes off, as on the decks.
+- A direction held as the board turns round, or as it arrives on the pipe, is stale until it is let go or turned. So a brake held into a turn becomes the push the other way, and a direction held throughout still carves every wall, as the side-on pipes have always documented. The first version used a 0.35 s grace after each turn instead, and that stopped a rider who simply held one direction.
+
+A probe in the pipe measured it.
+
+- Pressed against the travel from the floor's centre at 4 and 8 m/s, the board stopped in 0.28 and 0.47 s, within 0.65 and 1.8 m.
+- At 16 m/s it was turned round 0.31 m up the wall, where an unbraked swing climbs 2.83 m.
+- Pressed against the travel just after the flip at a 1.1 m and a 2.2 m apex, it stopped on the floor 1.1 and 1.2 s later, short of the centre.
+- Held through a flip, let go and pressed again, it braked to a stop.
+- Held one way throughout, it built the floor speed from 10.7 to 24.2 m/s over four swings and flew over the coping, exactly as pumping with the travel does.
+- No board stuck on a wall in any case, at tilts of up to 11° either way.
+- After a stop, a fresh press or X pushed off within 0.08 s.
+
+The brake first passed this probe at 06:41 UTC, about 10 minutes after the note. The latch passed it at about 06:48.
+
+**Code review.** An adversarial review of the change raised 22 findings: 21 confirmed and 1 plausible. All were fixed but one, which was kept by choice.
+
+- Movement: the kick fired on a level stage, the level-ground test took in the low pipe walls and fought the apex flip, and a backward wake welded boards to the walls. The stick was also read on every step. The rules above are the result.
+- The flick: the aim correction started before the finger moved, the dodge margin was thin, and the slide down the glass followed the world's up rather than the camera's. The mark lock and the column above were the fix for the margin, the one plausible finding.
+- The brood: imps stalled at the coping, crowded a protected rider, and could be squashed without the rider leaving the ground. Some state was left unused.
+- The eruption: the burst reached 2.6 m, past its beam. A volley could stall on its first beat after a rock burst on the rider, and he howled twice as he fell.
+- Clean-up: a debug jump between rounds left later broods marked as done, some comments were stale, and an array was allocated every frame.
+- Kept: the pointing hand pose, which the flick no longer uses, stays in the rig's pose catalogue for skinning and later moves.
+
+A recheck then found one more stall. At easy pace an imp 2.85 m from the rider waited for ever, because its hop over the coping would have landed too close. A hop may now land 1 m from the rider.
+
+**Checks.**
+
+- Probes for the stuck board and the pipe brake are given above. For the imps: at every pace and rider position by the coping, an imp crouched before it lunged, with the first crouch at 1.8 to 2.7 s and the kill at 2.5 to 3.5 s. Protected riders were kept 3.0 to 4.3 m clear, with no death within 0.3 s of the protection ending, and a roll squashed nothing.
+- `node tools/test-caldera-titan.mjs` passes. The pilot wins the whole fight in 132.8 s with one death, and the stage tilts at most 0.25 rad.
+- `npm run check:levels` passes.
+- `check:side-pipe` was run because the brake changes every side-on pipe. The halfpipe contact, rail exit and vert run-up tests pass. Four tests fail in the same way on the commit before this work, so the failures predate it:
+  - the Side Pipe Lab and its forward copy: stale slot-stretch and camera-view checks, and a route bot that dies near the start, since the lab's spawn and camera changed;
+  - the vert air motion reference;
+  - the spine transfer flip count.
+- `npm run build` and `npm run check:release` pass: 3,382 files, 954,485,111 of 1,000,000,000 bytes.
+- The built release was played in Chromium at 1920×1080, with no deaths and no console errors:
+  - Real arrow keys braked a board in the stage's pipe to a stop and turned the rider round, and a fresh press pushed off.
+  - Round 2 ran its brood (six imps spun away), three flicks and grabs, and three hits.
+  - The finale ran from the roar to the fall in 18.1 s.
+- The sound coverage tool (`tools/player-foley/coverage.mjs`) fails on a hedge-rustle asset mismatch that predates this work and is not on the release path.

@@ -238,6 +238,7 @@ import { CharacterRigidMeshBatches } from './character/rigidMeshBatch';
 import { captureSpinCharacter } from './spin-effects/smear';
 import { withSpinArmPose, SPIN_ELBOW_BEND_DEGREES } from './spin-effects/armPose';
 import { SPIN_SMEAR_POSE_REVISION } from './spin-effects/storageKeys';
+import { BodyLensRun } from './lensRun';
 import { CharacterBreakApart } from './character/breakApart';
 import { BailMotion } from './character/bailMotion';
 import { resolveBailGroundVelocity, stepBailGroundSpin } from './character/bailGroundContact';
@@ -1313,12 +1314,30 @@ const PIPE_RIDER_WAKE_SPEED = 0.6;
 // the board was pinned rolling against the stage's end where it could neither stop nor be got off.
 const PIPE_RIDER_BRAKE_HOLD = 12;
 const PIPE_RIDER_BRAKE_SPEED = 2;
+// A lean that will not let a board stand: under this speed a stick held against the board kicks it round on its
+// tail (and he pushes off up the lean at the board rules' climbHoldSpeed), and a board the lean pulls backward with
+// nothing asked of it rolls back fakie. The pull-back brake eases off near rest, so a stage leant hard keeps a braked
+// board sliding at a metre a second or so: the kick has to come above that.
+const PIPE_RIDER_KICK_SPEED = 2.5;
+// The steepest lean a push holds a climb against, as up a hill: about the 20 degrees a board is stood on
+// (PARK_STAND_NORMAL). Steeper, the push only slows the slide, and an ollie is the way up.
+const PIPE_RIDER_PUSH_HOLD = 15;
+// Ground this level is a deck or the pipe's floor (the pipe's apex flip takes over at the same line).
+const PIPE_LEVEL_NORMAL = .9995;
+// The stick pressed against the travel brakes a side-on pipe's swing; heading down a wall, at most this share of
+// the wall's own pull, so a braked board still runs down every face it cannot be stood on, only slower.
+const SIDE_PIPE_BRAKE_DESCENT = .6;
 const VERT_UP = new THREE.Vector3(0, 1, 0);
 const VERT_Q = new THREE.Quaternion();
 const VERT_Q2 = new THREE.Quaternion();
 const LEAN_AXIS = new THREE.Vector3(); // heading, for the carve/balance roll
 const LEAN_Q = new THREE.Quaternion();
 const _renderDelta = new THREE.Vector3(); // post-step root correction
+/** Up the screen, as the stick reads it with no camera to follow (read only, by every caller). */
+const SCREEN_UP = { x: 0, z: -1 };
+const _lensBody = new THREE.Quaternion(); // the body as drawn, under a lens run
+const _lensMiddle = new THREE.Vector3(), _lensUp = new THREE.Vector3(), _lensLeft = new THREE.Vector3();
+const _lensRight = new THREE.Vector3(), _lensFront = new THREE.Vector3(), _lensBasis = new THREE.Matrix4();
 
 const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
 
@@ -1937,6 +1956,11 @@ export class Player {
   private slamSquash = 0; // pancake pose timer after a slam lands
   private bailing = false; // visible fatal fall through the death watch/fade
   fatalChaseBoulder=-1;
+  /** Flicked out of a boss's stage at the lens: the death's body flies there (BodyLensRun), once the game asks. */
+  private lensFlick = false;
+  private lensRun: BodyLensRun | null = null;
+  /** The bones a lens run measures the drawn body by (looked up as each run begins; false: the model has none). */
+  private lensBones: { hips: THREE.Object3D; head: THREE.Object3D; left: THREE.Object3D; right: THREE.Object3D } | false | null = null;
   private deathElapsed = 0;
   private deathRagdoll = false;
   private breakApart: CharacterBreakApart | null = null;
@@ -2551,6 +2575,12 @@ export class Player {
   // beat that stale hold must not read as a pull-back brake (the skateHalt
   // stall) or carve you back up the face: the drop-in flows.
   private pipeLandGraceT = 0;
+  // A side-on pipe's travel on its line (1, -1, or 0 when the last step did not end riding one), the stick on
+  // that line at the last step (1, -1, or 0), and the stick held as the board last turned round there or
+  // arrived on it: until it is let go or turned, that hold is stale.
+  private sideTravel = 0;
+  private sideStickHeld = 0;
+  private sideStickLatch = 0;
   private grindDropSteerT = 0; // retire the balance hold during the first drop-in beat
   // One grounded physics beat after an air landing cannot be mistaken for a
   // new automatic coping crest while the previous steep rideNormal settles.
@@ -4150,6 +4180,48 @@ export class Player {
 
   get breakApartDiagnostics() { return this.breakApart?.diagnostics ?? null; }
 
+  /** A death by a boss's flick: the body flies out of the play plane at the lens (eye, looking along view, in
+   * the level's space) and cracks it. Null for any other death. */
+  beginLensRun(eye: THREE.Vector3, view: THREE.Vector3): BodyLensRun | null {
+    if (!this.lensFlick || this.state !== 'dead' || this.lensRun) return null;
+    this.lensFlick = false;
+    this.lensRun = new BodyLensRun(this.pos, eye, view);
+    this.lensBones = null;
+    sfx.play('woosh2', .9, .8, 0);
+    return this.lensRun;
+  }
+
+  /** The body as it is drawn (a death pose lays the skeleton down inside its group), measured off its skeleton:
+   * its left from hip to hip, its up from the hips to the head, its front from those; its middle at the hips.
+   * Without the bones, the group's own. */
+  private measureDrawnBody(orientation: THREE.Quaternion, middle: THREE.Vector3): THREE.Quaternion {
+    orientation.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion);
+    middle.copy(this.group.position).add(_lensUp.set(0, .9, 0));
+    if (this.lensBones === null) {
+      const bones = new Map<string, THREE.Object3D>();
+      this.bodyGroup.traverse(o => { if ((o as THREE.Bone).isBone && !bones.has(o.name)) bones.set(o.name, o); });
+      const hips = bones.get('hips'), head = bones.get('head'), left = bones.get('hip-left'), right = bones.get('hip-right');
+      this.lensBones = hips && head && left && right ? { hips, head, left, right } : false;
+    }
+    const b = this.lensBones;
+    if (!b) return orientation;
+    b.hips.getWorldPosition(middle);
+    b.head.getWorldPosition(_lensUp).sub(middle);
+    b.left.getWorldPosition(_lensLeft).sub(b.right.getWorldPosition(_lensRight));
+    if (_lensUp.lengthSq() < 1e-6) return orientation;
+    _lensUp.normalize();
+    // (the left as the group has it, if the hips are named the other way round, or lie along the spine)
+    _lensRight.set(1, 0, 0).applyQuaternion(orientation);
+    if (_lensLeft.dot(_lensRight) < 0) _lensLeft.negate();
+    _lensLeft.addScaledVector(_lensUp, -_lensLeft.dot(_lensUp));
+    if (_lensLeft.lengthSq() < 1e-6) _lensLeft.copy(_lensRight).addScaledVector(_lensUp, -_lensRight.dot(_lensUp));
+    if (_lensLeft.lengthSq() < 1e-6) return orientation;
+    _lensLeft.normalize();
+    _lensFront.crossVectors(_lensLeft, _lensUp);
+    return orientation.setFromRotationMatrix(_lensBasis.makeBasis(_lensLeft, _lensUp, _lensFront));
+  }
+
+
   /** Keep a death-only presentation visible before the normal blackout/reset. */
   holdDeathPresentation(watchSeconds: number): void {
     if (this.state === 'dead' && Number.isFinite(watchSeconds))
@@ -5167,6 +5239,7 @@ export class Player {
     const dy = this.pos.y + held.y - this.group.position.y;
     const dz = this.pos.z + held.z - this.group.position.z;
     this.group.position.copy(this.pos).add(held);
+    if (this.lensRun) this.lensRun.pose(this.group, this.pos, this.measureDrawnBody(_lensBody, _lensMiddle), _lensMiddle);
     if (dx * dx + dy * dy + dz * dz > 1e-12) {
       if (this.boostGlow.visible) this.boostGlow.position.add(_renderDelta.set(dx, dy, dz));
     }
@@ -5856,6 +5929,7 @@ export class Player {
   ): void {
     this.animationResetVersion++;
     this.fatalChaseBoulder=-1;
+    this.lensFlick = false; this.lensRun = null;
     this.kiteMotion.reset();
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.kiteScrape.reset();
@@ -6326,6 +6400,7 @@ export class Player {
     this.pipeHang = false;
     this.pipeRideT = 0;
     this.pipeLandGraceT = 0;
+    this.sideTravel = this.sideStickHeld = this.sideStickLatch = 0;
     this.grindDropSteerT = 0;
     this.vertLandGraceT = 0;
     this.landingLaunchLockT = 0;
@@ -7571,6 +7646,7 @@ export class Player {
     }
     this.pipeRideT = Math.max(0, this.pipeRideT - dt);
     this.pipeLandGraceT = Math.max(0, this.pipeLandGraceT - dt);
+    if (this.state !== 'ride' || !this.grounded || !this.groundHit?.halfpipe?.sideOn) this.sideTravel = 0;
     this.grindDropSteerT = Math.max(0, this.grindDropSteerT - dt);
     this.landingLaunchLockT = Math.max(0, this.landingLaunchLockT - dt);
     this.lipCoolT = Math.max(0, this.lipCoolT - dt);
@@ -8773,6 +8849,8 @@ export class Player {
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
+      stomped: () => player.stompFromFrame(),
+      takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {
         const level = player.runLevel;
@@ -8806,10 +8884,15 @@ export class Player {
   }
 
   /** An outside acceleration on a rolling rider: its part along the board's line speeds or slows the
-   * board. It never turns it: a side-on stage's pull lies in the plane of the line, and a board that
-   * slows to a stop and rolls back goes fakie as it would on any slope. (Turning the heading toward the
-   * pull's direction snapped a board stood on a barely tilted deck downhill every step, so the board
-   * rules' turn on the spot could never finish.) */
+   * board. It does not steer it: a side-on stage's pull lies in the plane of the line. (Turning the heading
+   * toward the pull's direction snapped a board stood on a barely tilted deck downhill every step, so the
+   * board rules' turn on the spot could never finish.) The board keeps its speed along its heading, never
+   * below zero, so a lean it cannot stand on turns it as a slope does. On level ground (a deck, the pipe's
+   * floor) leant that far, pulled backward it rolls back fakie, and a stick held against it kicks it round,
+   * because the stop the turn on the spot waits for never comes. On the pipe's walls the lean and the wall's
+   * own slope are judged together: the pendulum's apex flip turns a board stalling up a wall, and this turns
+   * one held back low on a wall that a lean tips the other way. A pull never wakes a board backward: woken
+   * backward and stopped again by the ride's floor at zero, every step, a board was welded where it stood. */
   private pushOnSurface(ax: number, ay: number, az: number, dt: number): void {
     if (this.state !== 'ride' || !this.grounded || this.isBailing || !this.groundHit) return;
     const n = this.rideNormal;
@@ -8820,18 +8903,63 @@ export class Player {
       this.walkVelocity.x += px * dt; this.walkVelocity.z += pz * dt;
       return;
     }
+    // A turn on the spot under way: his foot is down and pivots the board, and nothing rolls it.
+    if (this.parkTurnLeft !== 0) return;
     const t = this.boardLine(_boardLine);
     const along = px * t.x + py * t.y + pz * t.z;
     // Braking, he holds a slow board against a lean as steep as one he could stand a board on (the brake
     // brings it to rest and Circle takes him off it, as on any slope); otherwise a board stood at rest is
-    // held by his foot until the floor leans in earnest, and then starts to roll downhill (backward if
-    // downhill is behind him).
+    // held by his foot until the floor leans in earnest, and then starts to roll downhill.
     const braking = !!(this.rawInput?.grabHeld || this.rawInput?.brakeHeld);
-    if (Math.abs(this.speed) < (braking ? PIPE_RIDER_BRAKE_SPEED : PIPE_RIDER_WAKE_SPEED)) {
-      if (Math.abs(along) <= (braking ? PIPE_RIDER_BRAKE_HOLD : PIPE_RIDER_WAKE_PULL)) return;
-      if (Math.abs(this.speed) < PIPE_RIDER_WAKE_SPEED) this.speed = Math.sign(along) * PIPE_RIDER_WAKE_SPEED;
+    if (Math.abs(this.speed) < (braking ? PIPE_RIDER_BRAKE_SPEED : PIPE_RIDER_WAKE_SPEED) &&
+        Math.abs(along) <= (braking ? PIPE_RIDER_BRAKE_HOLD : PIPE_RIDER_WAKE_PULL)) return;
+    // All the board feels along its line: the pull, and its own slope's (a pipe wall's), which the ride applies.
+    const net = along - TUNING.groundGravity * this.lastTy;
+    const level = n.y >= PIPE_LEVEL_NORMAL;
+    // Level ground leant further than a board stands on: the stick, not a stop, turns it there.
+    const leant = level && Math.abs(along) > PIPE_RIDER_WAKE_PULL;
+    const stick = leant ? this.stickAlongBoard() : 0;
+    // (a push up the lean holds the climb, as a push up a hill does)
+    const climbing = leant && !braking && stick > .35 && along < 0 && -along <= PIPE_RIDER_PUSH_HOLD;
+    if (leant && !braking && stick < -.35 && this.speed < PIPE_RIDER_KICK_SPEED && this.pipeLandGraceT <= 0) {
+      // He wants the other way and the lean will not let him stand to turn: he kicks the board round on
+      // its tail and pushes off.
+      this.axisF.negate(); this.axisL.negate();
+      this.speed = TUNING.climbHoldSpeed;
+      sfx.play(boardTake('boardScuff'), .32, 1.05, .045);
+      return;
     }
+    // Pulled to a stop with no push up the lean, it rolls back down fakie: the stance turns and the facing is
+    // kept (the board rules' roll back down a hill). On a wall, only heading down it, below where the lean
+    // and the wall's slope balance: heading up one, the apex flip turns it. A stick still held up the lean
+    // is the climb's, not a brake or a kick, for a moment.
+    if (net < 0 && !climbing && this.speed + net * dt <= 0 && (leant || (!level && this.lastTy < -.05))) {
+      this.axisF.negate(); this.axisL.negate();
+      const stance = this.stance;
+      this.stance = -stance as 1 | -1;
+      this.visualYaw = wrapAngle(this.visualYaw + stance * Math.PI * this.sidePose);
+      this.pipeLandGraceT = Math.max(this.pipeLandGraceT, .4);
+      this.pipeFlipCd = Math.max(this.pipeFlipCd, .3);
+      this.speed = Math.max(PIPE_RIDER_WAKE_SPEED, -(this.speed + net * dt));
+      return;
+    }
+    // Carried up a wall by a lean steeper than the wall, a board is not stalling there: the apex flip waits.
+    if (!level && this.lastTy > .05 && net > 0) this.pipeFlipCd = Math.max(this.pipeFlipCd, 2 * dt);
+    // A pull along the heading wakes a board at rest (else the stop would take it straight back); one against
+    // it only slows it.
+    if (net > 0 && Math.abs(this.speed) < PIPE_RIDER_WAKE_SPEED) this.speed = PIPE_RIDER_WAKE_SPEED;
     this.speed += along * dt;
+    if (climbing) this.speed = Math.max(this.speed, TUNING.climbHoldSpeed);
+  }
+
+  /** The stick along the board's heading on a side-on line, read across the screen: 1 held the way the board
+   * points, -1 held against it. */
+  private stickAlongBoard(): number {
+    const raw = this.rawInput, level = this.runLevel;
+    if (!raw || !level) return 0;
+    const up = this.boardInputBasis(level);
+    const x = up.x * raw.moveY - up.z * raw.moveX, z = up.z * raw.moveY + up.x * raw.moveX;
+    return x * this.axisF.x + z * this.axisF.z;
   }
 
   /** The board's line on the ground it rides, a unit vector: the heading laid onto the ride plane (axisF.y
@@ -8879,6 +9007,18 @@ export class Player {
     if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; this.bounceRefresh(); }
     this.vVel = THREE.MathUtils.clamp(vy, -CONST.maxFallSpeed, CONST.maxFallSpeed);
     this.frameDriftX = this.freeSkate ? vx - this.speed * this.axisF.x : vx;
+  }
+
+  /** An encounter's enemy stomped from above: the bounce every enemy stomp gives (a slam punches straight
+   * through; a vert air stays glued to its pipe's face). */
+  private stompFromFrame(): void {
+    if (this.state !== 'air' || this.isBailing || this.slamActive || this.vertAir || this.pipeHang) return;
+    this.vVel = TUNING.crateBounce;
+    sfx.play('crateBounce', 0.7);
+    this.grounded = false;
+    this.bounceRefresh();
+    this.charging = false;
+    this.chargeTimer = 0;
   }
 
   /** Start or refresh timed invincibility. No gameplay trigger is currently assigned. */
@@ -9384,7 +9524,7 @@ export class Player {
 
   private boardInputBasis(level: Level): { x: number; z: number } {
     const chase = (level.skatepark || TUNING.chaseCam > .5) && !level.boulder;
-    return this.courseInputDirection(level) ?? (chase ? this.camDir : { x: 0, z: -1 });
+    return this.courseInputDirection(level) ?? (chase ? this.camDir : SCREEN_UP);
   }
 
   private courseInputDirection(level:Level):{x:number;z:number}|null {
@@ -10819,6 +10959,7 @@ export class Player {
       // easy; no input bleeds friction back toward walking pace. A slide is
       // canned: it ignores the stick entirely and keeps its momentum.
       let braking = false; // set by either brake, so the downhill boost yields to it
+      let pipeBrake = 0; // a side-on pipe's brake (m/s²): it slows the swing without cancelling the walls' pull
       const hill = this.ridingHill;
       let climbAsked = false;
       if (this.slideTimer > 0) {
@@ -10918,14 +11059,39 @@ export class Player {
           ? iceGrip : this.greaseT > 0 ? 0.22 : 1; // authored grip is relative to dry steering
         this.iceSkateSteering = 0;
         // Across a side-on pipe the ride is one line: the stick works the
-        // walls (the carve below still reads it) but can neither turn the
-        // board out of the picture nor skid it to a halt mid-swing.
+        // walls (the carve below still reads it) and cannot turn the board
+        // out of the picture. Pressed against the travel it brakes the swing
+        // (applied below the slope response, where the wall's pull is known):
+        // the swing bleeds, the apex flip turns him round lower down, and on
+        // the floor he stops and turns on the spot. A stick held through the
+        // board turning round (the flip, a kick, a roll back) or onto the
+        // pipe is stale until let go or turned: held one way throughout, it
+        // carves every wall, as it always has.
         // A nearly released stick should coast up and back without steering
         // into a turn when the camera starts following the return.
         const coast = hill && !this.manualing &&
           Math.hypot(this.rawInput.moveX, this.rawInput.moveY) <= CLIMB_INPUT;
         const rx = sidePipe || coast ? 0 : this.rawInput.moveX;
         const ry = sidePipe || coast || this.manualing !== 0 ? 0 : this.rawInput.moveY;
+        if (sidePipe) {
+          const along = this.stickAlongBoard();
+          const travel = Math.sign(sidePipe.axis === 'x' ? this.axisF.z : this.axisF.x);
+          const held = Math.abs(along) > 0.35 ? Math.sign(along) * travel : 0;
+          // (arrived: whatever he holds as he arrives; turned round, at the end of the last step: what he held then)
+          if (travel !== this.sideTravel) {
+            this.sideStickLatch = this.sideTravel === 0 ? held : this.sideStickHeld;
+            this.sideTravel = travel;
+          }
+          if (held !== this.sideStickLatch) this.sideStickLatch = 0;
+          this.sideStickHeld = held;
+          if (along < -0.35 && held !== this.sideStickLatch && this.manualing === 0 && this.speed > .15) {
+            if (this.speed > 12 && this.haltCd <= 0) {
+              sfx.play('skateHalt', 0.6);
+              this.haltCd = 0.6;
+            }
+            pipeBrake = TUNING.turnaround * (0.25 + 0.75 * Math.min(1, this.speed / Math.max(TUNING.cruiseSpeed, 1))) * slick;
+          }
+        } else this.sideTravel = 0;
         // During a manual, up/down controls balance and left/right only steers.
         if (rx !== 0 || ry !== 0) {
           // screen-up = the camera's forward: -Z normally, the LANE tangent on
@@ -11035,7 +11201,7 @@ export class Player {
               this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
             else if (!this.charging && !onPipe) this.cruiseEase(dt, steepGround);
           }
-        } else if (this.charging && this.speed > 1) {
+        } else if (this.charging && this.speed > 1 && pipeBrake === 0) {
           this.chaseBrakeAngle = null;
           if (this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
             this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
@@ -11084,7 +11250,7 @@ export class Player {
         const drop = TUNING.friction * dt;
         this.speed -= Math.sign(this.speed) * Math.min(drop, Math.abs(this.speed));
       }
-      this.parkBraking = braking && this.freeSkate && this.grounded && !this.isBailing &&
+      this.parkBraking = (braking || pipeBrake > 0) && this.freeSkate && this.grounded && !this.isBailing &&
         this.manualing === 0 && Math.abs(this.speed) > .15;
 
       // Slope response from the SMOOTHED ride plane: project the heading onto
@@ -11150,7 +11316,8 @@ export class Player {
               this.groundHit.vert ? 1 - TUNING.steepStand : 0,
             )
           : 0;
-      if ((onPipe || this.onTransition) && (input.moveX !== 0 || input.moveY !== 0)) {
+      // (a stick held against the travel on a side-on pipe is its brake, and works nothing)
+      if ((onPipe || this.onTransition) && (input.moveX !== 0 || input.moveY !== 0) && pipeBrake === 0) {
         this.speed += TUNING.pipeCarve * transWeight * dt;
       }
       // PUMP: hold X to work the transition for EXTRA speed — the hard pump on
@@ -11160,10 +11327,17 @@ export class Player {
       // be a second, gentler pipePump for general steep banks; the single gain
       // replaced it and the slider was retired. Scales with steepness, so the
       // pump is hardest below the coping.
-      if (this.charging && this.onTransition) {
+      if (this.charging && this.onTransition && pipeBrake === 0) {
         // full pump on ANY transition face — analytic pipe, mesh bowl wall, or
         // anything the level flagged as vert
         this.speed += TUNING.pipePumpGain * transWeight * dt;
+      }
+      // THE SIDE-ON PIPE BRAKE (asked for above). Heading down a wall it takes at most a share of the wall's
+      // pull, so the board keeps running down a face it cannot be stood on; up a wall it stalls him early for
+      // the apex flip to turn; on the floor it stops him.
+      if (pipeBrake > 0) {
+        const bite = ty < -0.02 ? Math.min(pipeBrake, SIDE_PIPE_BRAKE_DESCENT * TUNING.groundGravity * -ty) : pipeBrake;
+        this.speed = Math.max(0, this.speed - bite * dt);
       }
       // X alone can cruise up a gentle road. A steep bank needs a
       // deliberate forward push and enough grip for a running step.
@@ -11210,8 +11384,8 @@ export class Player {
       // than a linear countdown. Transitions get their own, higher ceiling —
       // vert is where the big speed is supposed to live.
       const onTrans = this.onTransition;
-      const overdriveHeld = this.stepSkateOverdrive(dt, input, braking, ty);
-      if(braking)this.trickSpeedBoost=this.trickSpeedBoostHold=0;
+      const overdriveHeld = this.stepSkateOverdrive(dt, input, braking || pipeBrake > 0, ty);
+      if(braking||pipeBrake>0)this.trickSpeedBoost=this.trickSpeedBoostHold=0;
       let hardCap = (onTrans ? TUNING.vertMax : TUNING.downhillMax)+this.trickSpeedBoost;
       hardCap = Math.max(hardCap, this.skateOverdriveCeiling);
       if (this.groundHit?.gravityTrack) hardCap = Math.max(hardCap,Math.abs(this.speed));
@@ -27077,6 +27251,13 @@ export class Player {
 
   // Corpse-only motion: no pickups, attacks, recovery or repeated damage.
   private stepDeathFall(dt: number, level: Level): void {
+    if (this.lensRun) {
+      // Flicked at the lens: the run owns the body until it has slid down the glass.
+      this.deathElapsed += dt;
+      this.lensRun.step(dt, this.pos);
+      this.grounded = false; this.speed = this.vVel = 0; this.deathSupport = null;
+      return;
+    }
     if(this.drowningY===null){
       const water=level.lethalWaterSurfaceAt(this.pos.x,this.pos.z);
       if(water!==null&&this.pos.y<=water-.12)this.enterWaterDeath(water);
@@ -27187,6 +27368,7 @@ export class Player {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.state = 'dead';
+    this.lensFlick = cause === 'flick'; this.lensRun = null;
     this.runLevel?.lockTrialClock();
     this.gameOverPending = false;
     if (this.competitionMode) this.totalDeaths++;

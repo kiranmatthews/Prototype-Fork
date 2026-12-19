@@ -4103,7 +4103,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 player.onDeath = () => {
-  const run=level.boulder?.course?.beginCameraRun(player.fatalChaseBoulder,camera.position,camera.getWorldDirection(new THREE.Vector3()));
+  const view=camera.getWorldDirection(new THREE.Vector3());
+  const run=level.boulder?.course?.beginCameraRun(player.fatalChaseBoulder,camera.position,view)??player.beginLensRun(camera.position,view);
   if(run){player.holdDeathPresentation(run.watchSeconds);crackedDisplay.begin(run,camera);return;}
   ui.deathFade(true,player.deathPresentationDelay);
 };
@@ -4115,7 +4116,7 @@ player.onFinish = () => {
 player.onBonusDeath = () => returnFromBonus(false);
 player.onRespawn = () => {
   parkRiderPose?.reset();
-  crackedDisplay.reset();if(level.boulder?.course)crackedDisplay.prepare();
+  crackedDisplay.reset();if(level.boulder?.course||level.boss)crackedDisplay.prepare();
   if (!bonusSession && (isCampaignLevel(current.id) || !!level.bonusPlatformDiagnostics))
     player.bonusCrates = currentRunBonusBoxes;
   ui.resetHudTransients(player.fruitCollectionRevision, input.inventoryHeld);
@@ -4126,7 +4127,7 @@ player.onRespawn = () => {
   ui.deathFade(false); // world's back in place behind the black — reveal it
 };
 
-if(level.boulder?.course)crackedDisplay.prepare();
+if(level.boulder?.course||level.boss)crackedDisplay.prepare();
 
 // ---- time trial: ranked times per level, kept in this browser --------------
 function recordTT(
