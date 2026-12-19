@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { build } from 'esbuild';
 import ts from 'typescript';
 
@@ -67,7 +68,12 @@ const result = await build({
 globalThis.window = { addEventListener() {} };
 const { FILES, MATERIALS, cues, soundRoutes, resolveSound, SOUND_BAYS, SOUND_STOPS, SOUND_CHECK_LEVEL } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
-assert.deepEqual(FILES, original, 'original logical name or path changed');
+// Registered after the baseline, so not original assignments: IDs that play
+// another owner's recording, pinned above under otherMedia, from public/sfx.
+const borrowed = { hedgeRustle: '../skate/assets/hedge-SWLp1Qh9.m4a' };
+for (const [id, path] of Object.entries(borrowed))
+  assert.ok(Object.hasOwn(snapshot.otherMedia, posix.join(root, path)), 'unpinned recording for ' + id);
+assert.deepEqual(FILES, { ...original, ...borrowed }, 'original logical name or path changed');
 assert.equal(cues.size, 0, 'unapproved sample regions');
 assert.deepEqual(
   SOUND_BAYS.map((b) => b.material),
@@ -118,6 +124,7 @@ const references = [
   [/^boulderCamera/, 'Rolling Bones · let the chase reach the camera'],
   [/^carlisle/, 'Carlisle shipyard · change height over water'],
   [/^rooftop/, 'Rooftop Relay · wait for a storm and pause during thunder'],
+  [/^hedge/, 'Shopify Beach · brush through a hedge slow and fast, turn inside it, then stop'],
 ];
 const rows = [],
   line = (text) => rows.push(text ?? '');
@@ -169,6 +176,10 @@ const plans = [
   [
     'crumble phasepad slotstep mover',
     'Time a collapse or handover. Listen for the warning, drop and return separately. A mover has no dedicated motor.',
+  ],
+  [
+    'conveyor',
+    'Side Pipe Lab start belt. Walk, ride and land on its metal top while it carries boxes. No belt motor.',
   ],
   ['pit tumblezone', 'Death and ejection. Compare 20, 24 and 28 with a forced trip in its own course.'],
   [
